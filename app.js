@@ -614,8 +614,7 @@ document.addEventListener("input", ev => {
 /* ================= boot ================= */
 // iOS ignores user-scalable=no for pinch; block the gesture events directly.
 ["gesturestart","gesturechange","gestureend"].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
-let lastTouch = 0;
-document.addEventListener("touchend", e => { const n = Date.now(); if (n - lastTouch < 300 && !e.target.closest("input,textarea,select")) e.preventDefault(); lastTouch = n; }, { passive: false });
+// Double-tap zoom is off through touch-action: manipulation in app.css, so fast taps on + and ✓ still count.
 
 function showSignIn(msg) {
   $("tabs").hidden = true; $("top").innerHTML = "";
