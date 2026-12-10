@@ -500,7 +500,7 @@ function viewMe() {
     <div class="f wide"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet</span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"><div class="fx"><a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open the sheet</a></div></div>
     <div class="f"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
     <div class="f"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
-    <div class="f"><label>App version</label><div class="ro" style="color:var(--mut)">${esc(CFG.version || "")}</div></div></div></details>`;
+    <div class="f"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div></div></details>`;
   $("view").innerHTML = h;
 }
 function applyTheme() { const t = settings.theme || "auto"; if (t === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; }
@@ -515,6 +515,11 @@ document.addEventListener("click", async ev => {
   if (act === "flush") return flush();
   if (act === "drop") { queue = []; ls.set("gl.queue", queue); syncBadge(); return; }
   if (act === "reload") { await refresh(true); return; }
+  if (act === "update") {
+    b.textContent = "…";
+    try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (_) {}
+    location.reload(); return;
+  }
   if (act === "signout") { ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; showSignIn(); return; }
   // today
   if (act === "dprev" || act === "dnext") { tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
@@ -640,7 +645,12 @@ function signInBanner() { $("banner").dataset.kind = "auth"; $("banner").innerHT
 async function boot() {
   applyTheme();
   handleRedirect();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator) {
+    const hadSW = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
+    // A new version took over: reload once so the new files show now, not on the next launch.
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSW && !sessionStorage.getItem("gl.swr")) { sessionStorage.setItem("gl.swr", "1"); location.reload(); } });
+  }
   if (!CFG.clientId) return showSignIn();
   const err = ls.get("gl.authErr");
   const signedBefore = ls.get("gl.signedIn", false);
