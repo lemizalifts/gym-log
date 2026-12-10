@@ -131,7 +131,7 @@ const tgt = label => { const r = (D?.targets || []).find(v => String(v[0] || "")
 const tgtRow = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").startsWith(label)); return i < 0 ? null : i + 1; };
 
 async function loadAll() {
-  const [mach, log, pr, tg, dy, rv, lib, tape] = await getRanges(["Machines!A2:G200", "Log!A5:AR700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U150", "Tape!A5:H200"]);
+  const [mach, log, pr, tg, dy, rv, lib, tape] = await getRanges(["Machines!A2:H200", "Log!A5:AR700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U150", "Tape!A5:H200"]);
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, lib, mach, tape, at: Date.now() };
   ls.set("gl.cache", D); digest();
 }
@@ -388,7 +388,7 @@ function range(t) { const m = String(t).match(/(\d+)\s*[-–]\s*(\d+)/); if (m) 
 function rirT(t) { const m = String(t).match(/(\d+)(?:\s*[-–]\s*(\d+))?/); if (!m) return 2; return m[2] ? (+m[1] + +m[2]) / 2 : +m[1]; }
 const isDB = x => /\bDB\b|dumbbell/i.test(x.plain);
 const machRow = n => (D.mach || []).findIndex(v => v && v[0] === n);
-function machOf(n) { const v = (D.mach || [])[machRow(n)] || []; return { ratio: num(v[1]) ?? 1, start: num(v[2]) ?? 0, step: num(v[3]), bar: num(v[4]), demo: v[5] || "" }; }
+function machOf(n) { const v = (D.mach || [])[machRow(n)] || []; return { ratio: num(v[1]) ?? 1, start: num(v[2]) ?? 0, step: num(v[3]), bar: num(v[4]), demo: v[5] || "", cal: v[7] || "" }; }
 const trueLoad = (x, w) => { const m = machOf(x.plain); return w == null ? null : w * m.ratio + m.start; };
 const stepFor = (x, L) => machOf(x.plain).step || (isDB(x) ? 2 : (L != null && L < 20 ? 1 : 2.5));
 const roundTo = (v, st) => Math.max(st, Math.round(v / st) * st);
@@ -830,11 +830,12 @@ function viewPlan() {
       const li = libRowOf(n), ta = li >= 0 && String(D.lib[li][20] || "") === "TA";
       const mp = machOf(n), mi = machRow(n), raw = (D.mach || [])[mi] || [];
       return `<div class="mrow"><b>${esc(nice(n))}</b><input type="text" class="txt" data-mach="${esc(n)}" value="${esc(prog[n].machine || "")}" placeholder="Machine, seat, settings">
-        <div class="mprof" data-prof="${esc(n)}"><label>Pulley<select data-pf="1">${[["1", "1:1"], ["0.5", "2:1"], ["0.25", "4:1"]].map(([v, l]) => `<option value="${v}" ${String(mp.ratio) === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <div class="mprof" data-prof="${esc(n)}"><label>Pulley<select data-pf="1">${[["1", "1:1"], ["0.5", "2:1"], ["0.25", "4:1"]].map(([v, l]) => `<option value="${v}" ${String(mp.ratio) === v ? "selected" : ""}>${l}</option>`).join("")}${[1, 0.5, 0.25].includes(mp.ratio) ? "" : `<option value="${mp.ratio}" selected>× ${mp.ratio} measured</option>`}</select></label>
         <label>Start kg<input inputmode="decimal" data-pf="2" value="${esc(raw[2] ?? "")}" placeholder="0"></label>
         <label>Step kg<input inputmode="decimal" data-pf="3" value="${esc(raw[3] ?? "")}" placeholder="2.5"></label>
         <label>Bar kg<input inputmode="decimal" data-pf="4" value="${esc(raw[4] ?? "")}" placeholder="–"></label></div>
-        <input type="url" class="txt" data-pf="5" data-profurl="${esc(n)}" value="${esc(mp.demo)}" placeholder="Demo video link (YouTube)"><button type="button" class="tatog ${ta ? "on" : ""}" data-taplain="${esc(n)}" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button></div>`;
+        <input type="url" class="txt" data-pf="5" data-profurl="${esc(n)}" value="${esc(mp.demo)}" placeholder="Demo video link (YouTube)"><button type="button" class="tatog ${ta ? "on" : ""}" data-taplain="${esc(n)}" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button>
+        <div class="calrow"><span>${mp.cal === "scale" ? `Measured: stack × ${mp.ratio}${mp.start ? (mp.start > 0 ? " + " : " − ") + fmtKg(Math.abs(mp.start)) + " kg" : ""} at the handles` : "Not measured. The strength score uses the number on the stack."}</span><button type="button" class="btn alt" data-cal="${esc(n)}">${mp.cal === "scale" ? "Measure again" : "Measure"}</button></div></div>`;
     }).join("")}</section>`;
   }
   $("view").innerHTML = h;
@@ -848,8 +849,8 @@ document.addEventListener("change", ev => {
   const el = ev.target; const pn = el.closest("[data-prof]")?.dataset.prof || el.dataset.profurl; if (!pn || el.dataset.pf == null) return;
   let i = machRow(pn); D.mach = D.mach || [];
   if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [pn, 1, "", "", "", "", ""]; }
-  const row = D.mach[i]; while (row.length < 7) row.push(""); row[+el.dataset.pf] = el.value.trim(); ls.set("gl.cache", D);
-  enqueue([{ range: `Machines!A${i + 2}:F${i + 2}`, values: [row.slice(0, 6).map(v => textSafe(String(v)))] }]);
+  const row = D.mach[i]; while (row.length < 7) row.push(""); row[+el.dataset.pf] = el.value.trim(); if (el.dataset.pf === "1" && [1, 0.5, 0.25].includes(+el.value)) row[7] = ""; ls.set("gl.cache", D);
+  enqueue([{ range: `Machines!A${i + 2}:F${i + 2}`, values: [row.slice(0, 6).map(v => textSafe(String(v)))] }, ...(el.dataset.pf === "1" ? [{ range: `Machines!H${i + 2}`, values: [[row[7] || ""]] }] : [])]);
 });
 document.addEventListener("change", ev => {
   const el = ev.target; if (!el.dataset.mach) return;
@@ -1421,7 +1422,13 @@ const STD = [
 ];
 const BWSTD = { pull: [1, 1.1, 1.35, 1.6, 1.85], dip: [1, 1.2, 1.5, 1.8, 2.1] };
 // a cable fly done on a plate or stack pec-fly machine (machine text says so) uses the machine standard
-const stdOf = n => { const m = ((prog[n] || {}).machine || "") + " " + (((D.mach || [])[machRow(n)] || [])[6] || ""); if (/cable fly/i.test(n) && /pec|hoist|machine/i.test(m)) n = "machine fly";
+/* A machine measured with a luggage scale gives the real force at the handles (both handles together). That is compared with
+   the cable or barbell standard for the movement, where the number on the stack is close to the force at the handle. */
+const FORCE = [[/fly|pec deck/i, [10, 36, 78, 136, 206]], [/lateral/i, [2, 14, 36, 72, 116]], [/incline.*press/i, [49, 70, 96, 127, 160], .85], [/press/i, [49, 70, 96, 127, 160]],
+  [/row\b/i, [41, 61, 86, 115, 147]], [/pulldown/i, [39, 58, 82, 110, 142]], [/curl/i, [13, 29, 51, 81, 115]], [/extension|pushdown/i, [17, 34, 57, 86, 119]]];
+const FREE = /\bDB\b|dumbbell|barbell|romanian|\brdl\b|pull-?up|chin-?up|\bdip/i;
+const stdOf = n => { if (machOf(n).cal === "scale" && !/\bleg\b|calf|squat|adduction|shrug|crunch|reverse/i.test(n)) { const f = FORCE.find(s => s[0].test(n)); if (f) return { t: f[1], f: f[2] || 1, bw: false, measured: true }; }
+  const m = ((prog[n] || {}).machine || "") + " " + (((D.mach || [])[machRow(n)] || [])[6] || ""); if (/cable fly/i.test(n) && /pec|hoist|machine/i.test(m)) n = "machine fly";
   const e = STD.find(s => s[0].test(n)); return e ? { t: e[1], f: e[2] || 1, bw: typeof e[1] === "string" } : null; };
 const TIERS = [["Beginner", 0, "#8C877C"], ["Novice", 20, "#19D3DA"], ["Intermediate", 40, "#B8F03A"], ["Advanced", 60, "#FF5A1F"], ["Elite", 80, "#FF2E7E"], ["World Class", 95, "#FFC83D"]];
 const SG = [["Chest", [0, 1]], ["Shoulders", [8, 9, 10]], ["Back", [11, 12]], ["Traps", [13]], ["Biceps", [14]], ["Triceps", [15, 16]], ["Forearms", [17]], ["Abs", [18]], ["Quads", [2, 3]], ["Hamstrings", [4]], ["Glutes", [6]], ["Adductors", [5]], ["Calves", [7]]];
@@ -1465,11 +1472,13 @@ function strength(win = "now") {
     if (win === "start" && ex[y.plain]) continue;
     const { e1, top } = sessE1(y, st, bw); if (!e1) continue;
     const sc = scoreFor(st, e1, bw);
-    if (!ex[y.plain] || sc > ex[y.plain].score) ex[y.plain] = { name: y.plain, st, cred, e1, top, bw, score: sc, y };
+    if (!ex[y.plain] || sc > ex[y.plain].score) ex[y.plain] = { name: y.plain, st, cred, e1, top, bw, score: sc, y, trusted: !!st.measured || FREE.test(y.plain) };
   }
   const groups = SG.map(([g, idx]) => {
     const parts = Object.values(ex).map(e => ({ e, c: Math.max(...idx.map(k => e.cred[k])) })).filter(p => p.c >= 0.5);
     if (!parts.length) return { g, score: null, parts: [] };
+    // guard: an unmeasured machine scoring a full rank (20+ points) above the other lifts for this muscle counts a quarter until measured
+    parts.forEach(p => { const o = parts.filter(q => q !== p).map(q => q.e.score).sort((a, b) => a - b); if (!o.length || p.e.trusted) return; if (p.e.score > o[Math.floor(o.length / 2)] + 20) { p.c *= 0.25; p.heavy = true; } });
     const cs = parts.reduce((a, p) => a + p.c, 0), score = parts.reduce((a, p) => a + p.e.score * p.c, 0) / cs;
     return { g, score, parts: parts.sort((a, b) => b.e.score * b.c - a.e.score * a.c), cs };
   });
@@ -1525,7 +1534,7 @@ function openMuscle(g) {
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="muscleclose" aria-label="Close">✕</button><h2>${esc(g)}</h2><span></span></div><div class="sheetbody">
     <section class="card"><div class="ssh">${badgeSVG(t.k, 54)}<div><div class="sst" style="--tc:${t.color}">${esc(t.label)}</div><div class="sub">${t.next != null ? Math.max(1, Math.ceil(t.next - G.score)) + " points to " + esc(t.nextLabel) : "Top rank"}</div></div><div class="ssn"><span class="num">${Math.round(G.score)}</span><small>of 100</small></div></div>${tip}</section>
     <section class="card"><h2>Lifts that count</h2><div class="plist">${G.parts.map(p => { const tt = tierOf(p.e.score);
-      return `<button type="button" data-hist="${esc(p.e.name)}"><b>${esc(nice(p.e.name))}</b><span><em class="rk" style="background:${tt.color}">${esc(tt.label)}</em> est. 1RM ${fmtKg(Math.round(p.e.e1))} kg${p.e.top ? " · best set " + fmtKg(p.e.top.w) + " kg × " + p.e.top.r : ""}${p.c < 1 ? " · half credit" : ""}</span></button>`; }).join("")}</div></section></div>`;
+      return `<button type="button" data-hist="${esc(p.e.name)}"><b>${esc(nice(p.e.name))}</b><span><em class="rk" style="background:${tt.color}">${esc(tt.label)}</em> est. 1RM ${fmtKg(Math.round(p.e.e1))} kg${p.e.top ? " · best set " + fmtKg(p.e.top.w) + " kg × " + p.e.top.r : ""}${p.heavy ? "" : p.c < 1 ? " · half credit" : ""}</span><span class="calst ${p.heavy ? "warn" : p.e.st.measured ? "ok" : ""}">${p.heavy ? "Reads heavy against your other lifts. Counts ¼ until measured." : p.e.st.measured ? "Measured with a scale" : FREE.test(p.e.name) ? "Free weight" : "Number on the stack, not measured"}</span></button>${!FREE.test(p.e.name) && !p.e.st.measured ? `<button type="button" class="btn alt calbtn" data-cal="${esc(p.e.name)}">Measure this machine</button>` : ""}`; }).join("")}</div></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 function openCompare() {
@@ -1902,6 +1911,59 @@ document.addEventListener("change", async ev => {
   try { await uploadPhoto(ev.target.files[0], ppose); l.firstChild.textContent = "Saved"; drawPhotos(); }
   catch (e) { l.firstChild.textContent = e.code === "auth" ? "Reconnect Drive first" : "Upload failed. Try again"; }
 });
+
+
+/* ================= MACHINE CALIBRATION with a luggage scale =================
+   Hook the scale to the handle, pull slowly in the line the handle moves, at the start of the rep, until the stack just lifts.
+   Two readings (a light pin and a heavy pin) give the line: force = stack × ratio + offset. The ratio and offset go into the
+   machine's Pulley and Start fields, so tonnage, equivalents and the strength score use the real load. The coach keeps using
+   the number on the stack, so your progression does not change. */
+function openCal(n) {
+  const mp = machOf(n), two = /fly|pec|lateral|converging|press/i.test(n);
+  let el = $("calsheet"); if (!el) { el = document.createElement("div"); el.id = "calsheet"; el.className = "sheet"; document.body.append(el); }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="calclose" aria-label="Close">✕</button><h2>Measure</h2><span></span></div><div class="sheetbody" data-calfor="${esc(n)}">
+    <section class="card"><h2>${esc(nice(n))}</h2><p class="sub">The number on a stack is not the force at the handle. Levers, cams and pulleys change it. A luggage scale measures it in 2 minutes.</p>
+    <ol class="calsteps"><li>Hook a luggage scale to one handle.</li><li>Put the pin on a light weight. Pull slowly, the way the handle moves, from the start position, until the stack just lifts. Note the reading.</li><li>Do it again with the pin on a heavy weight.</li></ol>
+    <label class="calchk"><input type="checkbox" id="calTwo" ${two ? "checked" : ""}> Two handles that move together: I measured one, double it</label>
+    <div class="calgrid"><span></span><span>Pin kg</span><span>Scale kg</span>
+      <b>Light</b><input inputmode="decimal" id="calP1" placeholder="e.g. 30"><input inputmode="decimal" id="calS1" placeholder="reading">
+      <b>Heavy</b><input inputmode="decimal" id="calP2" placeholder="e.g. 93"><input inputmode="decimal" id="calS2" placeholder="reading"></div>
+    <div id="calOut" class="nexttip">Enter at least one pin and reading.</div>
+    <button type="button" class="btn full" data-act="calsave" style="margin-top:12px">Save</button>
+    ${mp.cal === "scale" ? `<button type="button" class="btn alt full" data-act="calclear" style="margin-top:10px">Clear the measurement</button>` : ""}</section></div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+}
+function calFit() {
+  const p1 = num($("calP1").value), s1 = num($("calS1").value), p2 = num($("calP2").value), s2 = num($("calS2").value), k = $("calTwo").checked ? 2 : 1;
+  if (!p1 || s1 == null) return null;
+  let ratio, start;
+  if (p2 && s2 != null && Math.abs(p2 - p1) >= 5) { ratio = (s2 - s1) / (p2 - p1); start = s1 - ratio * p1; } else { ratio = s1 / p1; start = 0; }
+  ratio *= k; start *= k;
+  if (!(ratio > 0.05 && ratio < 3)) return { bad: true };
+  return { ratio: Math.round(ratio * 1000) / 1000, start: Math.round(start * 10) / 10 };
+}
+document.addEventListener("input", ev => {
+  if (!ev.target.closest("#calsheet")) return;
+  const f = calFit(), n = ev.target.closest("[data-calfor]").dataset.calfor, last = sessionsOf({ plain: n, week: 99, day: "D6" })[0], L = last ? num(last.load) : null;
+  $("calOut").innerHTML = !f ? "Enter at least one pin and reading." : f.bad ? "Those numbers do not fit. Check the pin and the reading." :
+    `Real load = stack × ${f.ratio}${f.start ? (f.start > 0 ? " + " : " − ") + fmtKg(Math.abs(f.start)) : ""} kg.${L ? ` Your last ${fmtKg(L)} kg on the stack is <b>${fmtKg(L * f.ratio + f.start)} kg</b> at the handles.` : ""}`;
+});
+document.addEventListener("change", ev => { if (ev.target.id === "calTwo") $("calP1")?.dispatchEvent(new Event("input", { bubbles: true })); });
+function saveMach(n, vals) {
+  let i = machRow(n); D.mach = D.mach || [];
+  if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; }
+  const row = D.mach[i]; while (row.length < 8) row.push(""); Object.assign(row, vals); ls.set("gl.cache", D);
+  enqueue([{ range: `Machines!A${i + 2}:H${i + 2}`, values: [row.slice(0, 8).map(v => textSafe(String(v ?? "")))] }]);
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-cal],[data-act=calclose],[data-act=calsave],[data-act=calclear]"); if (!b) return;
+  if (b.dataset.cal) { ev.stopPropagation(); return openCal(b.dataset.cal); }
+  const n = b.closest("[data-calfor]")?.dataset.calfor;
+  if (b.dataset.act === "calclose") return $("calsheet")?.classList.remove("on");
+  if (b.dataset.act === "calclear") { saveMach(n, { 1: 1, 2: "", 7: "" }); }
+  if (b.dataset.act === "calsave") { const f = calFit(); if (!f || f.bad) { $("calOut").textContent = "Enter a pin and a reading that fit."; return; } saveMach(n, { 1: f.ratio, 2: f.start || "", 7: "scale" }); }
+  $("calsheet")?.classList.remove("on"); $("muscle")?.classList.remove("on"); render();
+}, true);
 
 /* ================= boot ================= */
 // iOS ignores user-scalable=no for pinch; block the gesture events directly.
