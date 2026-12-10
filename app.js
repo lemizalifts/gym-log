@@ -3,7 +3,7 @@
 "use strict";
 const CFG = window.GYM_CONFIG || {};
 const SCOPE = "openid email https://www.googleapis.com/auth/spreadsheets";
-const REDIRECT = location.origin + location.pathname;
+const REDIRECT = CFG.redirectUri || (location.origin + location.pathname.replace(/index\.html$/, "").replace(/\/?$/, "/"));
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nice = s => String(s ?? "").replace(/ deg\)/g, "°)").replace(/ - /g, " – ");
