@@ -497,7 +497,7 @@ function viewMe() {
   h += `<details class="sec" open><summary><div><h2>Settings</h2></div></summary><div class="secbody">
     <div class="f wide"><label>Rest timer sound</label><div class="chips" data-set="sound">${[["on",true],["off",false]].map(([l, v]) => `<button type="button" data-v="${v}" class="${settings.sound === v ? "on" : ""}">${l === "on" ? "On" : "Off"}</button>`).join("")}</div></div>
     <div class="f wide"><label>Theme</label><div class="chips" data-set="theme">${["auto","light","dark"].map(v => `<button type="button" data-v="${v}" class="${(settings.theme || "auto") === v ? "on" : ""}">${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}</div></div>
-    <div class="f wide"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet</span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:13px"><div class="fx"><a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open the sheet</a></div></div>
+    <div class="f wide"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet</span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"><div class="fx"><a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open the sheet</a></div></div>
     <div class="f"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
     <div class="f"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
     <div class="f"><label>App version</label><div class="ro" style="color:var(--mut)">${esc(CFG.version || "")}</div></div></div></details>`;
@@ -612,6 +612,11 @@ document.addEventListener("input", ev => {
 });
 
 /* ================= boot ================= */
+// iOS ignores user-scalable=no for pinch; block the gesture events directly.
+["gesturestart","gesturechange","gestureend"].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+let lastTouch = 0;
+document.addEventListener("touchend", e => { const n = Date.now(); if (n - lastTouch < 300 && !e.target.closest("input,textarea,select")) e.preventDefault(); lastTouch = n; }, { passive: false });
+
 function showSignIn(msg) {
   $("tabs").hidden = true; $("top").innerHTML = "";
   $("view").innerHTML = `<div class="splash"><img src="icons/icon-192.png" alt=""><h1>Gym log</h1>

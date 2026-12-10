@@ -10,7 +10,12 @@
 :root{color-scheme:light dark;--bg:light-dark(#f6f5f2,#111214);--card:light-dark(#fff,#1b1c1f);--ink:light-dark(#141414,#f1f1f1);--mut:light-dark(#6b6b6b,#a3a3a3);--line:light-dark(#e4e2dc,#2c2d31);--red:#d7263d;--grn:#1f9d55;--blu:#2563eb;--amb:#c77700;--soft:light-dark(#f0efeb,#24252a);--tabh:calc(58px + env(safe-area-inset-bottom))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;touch-action:manipulation}
+/* app feel: no double-tap zoom, no text selection or callouts on controls, no rubber-band past the page */
+*{touch-action:manipulation}
+html,body{overscroll-behavior:none}
+button,a,summary,.tabs,.chips,.sh,label,h1,h2,h3,.sub,.tick,.meta,.timer{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,select,textarea{font-size:16px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(var(--tabh) + 90px);-webkit-tap-highlight-color:transparent}
 .num,h1,h2,h3{font-family:"Barlow Condensed",Inter,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
