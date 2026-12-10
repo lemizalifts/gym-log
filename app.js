@@ -101,14 +101,16 @@ addEventListener("online", () => flush());
 const REPS = ["I","K","M","O","Q"], RIRC = ["J","L","N","P","R"];
 const INTRO = { I1: ["Thu","Intro 1: Upper"], I2: ["Fri","Intro 2: Lower"], I3: ["Sat","Intro 3: Upper"] };
 const WD = { D1:"Mon", D2:"Tue", D3:"Wed", D4:"Thu", D5:"Fri", D6:"Sat" };
-const D0 = 6, DLAST = 177, WR0 = 7;
+const D0 = 6, DLAST = 177, WR0 = 7, ADD0 = 399, ADDN = 700, LIB0 = 5, LIBN = 150;
 const colIdx = c => [...c].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 let D = ls.get("gl.cache", null);   // {log, prog, targets, daily, review, at}
 let rows = [], prog = {}, sessNames = {}, start = null;
 
+const stripTags = n => String(n || "").replace(/\s*\(SS-[A-Z]\)|\s*\[(LP|SH)\]|\s*\(added\)/g, "").trim();
 function parseRow(v, i) {
+  v = v || [];
   const g = k => v[k] ?? "";
-  return { r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: g(4), rir: g(5), last: g(6),
+  return { added: i + 5 >= ADD0, orig: stripTags(g(2)), r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: g(4), rir: g(5), last: g(6),
     load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k) })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26) };
 }
 function digest() {
@@ -127,8 +129,8 @@ const tgt = label => { const r = (D?.targets || []).find(v => String(v[0] || "")
 const tgtRow = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").startsWith(label)); return i < 0 ? null : i + 1; };
 
 async function loadAll() {
-  const [log, pr, tg, dy, rv] = await getRanges(["Log!A5:AC420", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31"]);
-  D = { log, prog: pr, targets: tg, daily: dy, review: rv, at: Date.now() };
+  const [log, pr, tg, dy, rv, lib] = await getRanges(["Log!A5:AC700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:T150"]);
+  D = { log, prog: pr, targets: tg, daily: dy, review: rv, lib, at: Date.now() };
   ls.set("gl.cache", D); digest();
 }
 
@@ -154,11 +156,13 @@ function go() {
   if ($("tabs").hidden) return;
   route = (location.hash.replace("#", "") || "today").split("/")[0];
   if (!VIEWS[route]) route = "today";
+  if (route !== "train") wake(false);
   document.querySelectorAll(".tabs a").forEach(a => a.classList.toggle("on", a.dataset.r === route));
   render(); scrollTo(0, 0);
+  const v = $("view"); v.classList.remove("enter"); void v.offsetWidth; v.classList.add("enter");
 }
 function render() {
-  if (!D) { $("top").innerHTML = ""; $("view").innerHTML = `<div class="empty">Loading your sheet…</div>`; return; }
+  if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   VIEWS[route]();
 }
 addEventListener("hashchange", go);
@@ -304,8 +308,11 @@ function trainHeader() {
   $("top").innerHTML = `<div class="wrap"><div class="tr"><div><h1>${esc(nm)}</h1><div class="sub">${week === 0 ? "" : (week === 9 ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>
     <div class="wk"><button type="button" data-act="wdown" aria-label="Previous week">‹</button><span class="num">${week === 0 ? "Intro" : "Week " + week}</span><button type="button" data-act="wup" aria-label="Next week">›</button></div></div>
     <div class="days">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${dayDone(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : WD[c]}</button>`).join("")}</div>
-    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div></div>`;
+    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>
+    ${rs.length ? `<div class="exstrip" id="exstrip">${rs.map((x, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${x.sets && loggedSets(x) >= x.sets ? "done" : ""}">${k + 1}. ${esc(shortName(x))}</button>`).join("")}<button type="button" data-ex="${rs.length}" class="${curEx === rs.length ? "on" : ""}">＋ Add</button></div>` : ""}</div>`;
 }
+const shortName = x => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, 3).join(" ");
+let curEx = 0;
 function card(x, i) {
   const tags = [...x.name.matchAll(/\(SS-([A-Z])\)|\[(LP|SH)\]/g)];
   const ss = tags.find(t => t[1])?.[1], fin = tags.find(t => t[2])?.[2];
@@ -316,7 +323,7 @@ function card(x, i) {
   const done = x.sets && loggedSets(x) >= x.sets;
   const draft = ls.get("gl.loaddraft", {})[x.r];
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
-  <div class="ch"><div><h2>${esc(nice(x.plain))}</h2><div class="tags">${ss ? `<span class="tag a">Superset ${esc(ss)}${partner ? " · with " + esc(nice(partner.plain)) : ""}</span>` : ""}${fin ? `<span class="tag f">${fin === "LP" ? "Partials on last set" : "15 s stretch hold on last set"}</span>` : ""}${/^swap:/.test(x.notes) ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
+  <div class="ch"><div><h2>${esc(nice(x.plain))}</h2><div class="tags">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss ? `<span class="tag a">Superset ${esc(ss)}${partner ? " · with " + esc(nice(partner.plain)) : ""}</span>` : ""}${fin ? `<span class="tag f">${fin === "LP" ? "Partials on last set" : "15 s stretch hold on last set"}</span>` : ""}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}</b></span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${x.last ? "Last week: " + esc(x.last) : "No previous session yet"}</div>
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
@@ -340,9 +347,10 @@ function card(x, i) {
     <button type="button" data-a="fF" class="${/\bF\b/.test(fl) ? "on" : ""}">Failure test</button></div>
     <div class="chips pain" hidden>${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<button type="button" data-a="pv" data-v="${v}">${v}</button>`).join("")}</div>
   <div class="notes"><input placeholder="Notes" value="${esc(x.notes)}" data-a="notes" aria-label="Notes">
-  <select data-a="swap" aria-label="Swap exercise"><option value="">Swap…</option>${[p.alt1, p.alt2].filter(Boolean).map(a => `<option>${esc(a)}</option>`).join("")}</select></div>
+  <select data-a="swap" aria-label="Swap exercise"><option value="">Swap…</option>${x.added ? "" : [p.alt1, p.alt2, ...(prog[x.orig] && x.orig !== x.plain ? [prog[x.orig].alt1, prog[x.orig].alt2] : [])].filter(Boolean).map(a => `<option>${esc(a)}</option>`).join("")}${x.added ? "" : `<option value="__other">Other exercise…</option>`}${!x.added && x.plain !== x.orig ? `<option value="__undo">Back to ${esc(nice(x.orig))}</option>` : ""}</select></div>
   <div class="fb">${feedback(x)}</div>
-  ${loggedSets(x) || x.flag || x.notes ? `<div class="hint">To clear one set: tap its ✓ twice.</div><button type="button" class="reset" data-a="reset">Reset this exercise</button>` : ""}</section>`;
+  ${loggedSets(x) || x.flag || x.notes ? `<div class="hint">To clear one set: tap its ✓ twice.</div><button type="button" class="reset" data-a="reset">Reset this exercise</button>` : ""}
+  ${x.added ? `<button type="button" class="reset" data-a="remove">Remove from this session</button>` : ""}</section>`;
   return h;
 }
 function feedback(x) {
@@ -352,12 +360,39 @@ function feedback(x) {
   return bits.join(" · ");
 }
 function viewTrain() {
-  if (week == null) { const ui = ls.get("gl.ui", {}); [week, day] = ui.week != null ? [ui.week, ui.day] : defaultPick(); }
-  ls.set("gl.ui", { week, day });
-  trainHeader();
+  if (week == null) { const ui = ls.get("gl.ui", {}); [week, day] = ui.week != null ? [ui.week, ui.day] : defaultPick(); curEx = ui.ex || 0; }
+  ls.set("gl.ui", { week, day, ex: curEx });
   const rs = dayRows(week, day);
-  $("view").innerHTML = rs.length ? rs.map(x => card(x, rows.indexOf(x))).join("") : `<div class="empty">No session here. Pick another day.</div>`;
+  if (curEx > rs.length) curEx = 0;
+  trainHeader();
+  const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button></section>`;
+  $("view").innerHTML = rs.length ? `<div class="deck" id="deck">${rs.map(x => card(x, rows.indexOf(x))).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
+  const deck = $("deck"); if (!deck) return;
+  deck.scrollLeft = curEx * deck.clientWidth;
+  requestAnimationFrame(() => $("exstrip")?.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
+  let t; deck.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(() => { const k = Math.round(deck.scrollLeft / deck.clientWidth); if (k !== curEx) { curEx = k; markStrip(); } }, 80); }, { passive: true });
+  wake(true);
 }
+function markStrip() {
+  const st = $("exstrip"); if (!st) return;
+  st.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === curEx));
+  st.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  ls.set("gl.ui", { week, day, ex: curEx });
+}
+function goEx(k, smooth = true) {
+  const deck = $("deck"); if (!deck) return;
+  curEx = k; deck.scrollTo({ left: k * deck.clientWidth, behavior: smooth ? "smooth" : "auto" }); markStrip();
+  const top = deck.getBoundingClientRect().top; if (top < 0) scrollBy({ top: top - 150, behavior: smooth ? "smooth" : "auto" });
+}
+/* keep the screen on while training */
+let wl = null;
+async function wake(on) {
+  try {
+    if (on && !wl && "wakeLock" in navigator && document.visibilityState === "visible") { wl = await navigator.wakeLock.request("screen"); wl.addEventListener("release", () => { wl = null; }); }
+    if (!on && wl) { await wl.release(); wl = null; }
+  } catch (_) { wl = null; }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && route === "train") wake(true); });
 function rowVals(x) { return [x.load, ...x.s.flatMap(s => [s.reps, s.rir])]; }
 async function writeLog(x, kind) {
   const data = kind === "sets" ? [{ range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }]
@@ -500,6 +535,7 @@ function viewMe() {
     <div class="f wide"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet</span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"><div class="fx"><a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open the sheet</a></div></div>
     <div class="f"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
     <div class="f"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
+    <div class="f"><label>Wearable<span class="u">${esc(settings.source || "Not set")}</span></label><button class="btn alt" type="button" data-act="intro">Replay intro</button></div>
     <div class="f"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div></div></details>`;
   $("view").innerHTML = h;
 }
@@ -515,6 +551,7 @@ document.addEventListener("click", async ev => {
   if (act === "flush") return flush();
   if (act === "drop") { queue = []; ls.set("gl.queue", queue); syncBadge(); return; }
   if (act === "reload") { await refresh(true); return; }
+  if (act === "intro") { showOnboarding(); return; }
   if (act === "update") {
     b.textContent = "…";
     try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (_) {}
@@ -523,7 +560,7 @@ document.addEventListener("click", async ev => {
   if (act === "signout") { ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; showSignIn(); return; }
   // today
   if (act === "dprev" || act === "dnext") { tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
-  if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; return; }
+  if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; curEx = 0; return; }
   const fc = b.closest(".f .chips[data-col]");
   if (fc) { const was = b.classList.contains("on"); fc.querySelectorAll("button").forEach(z => z.classList.remove("on")); if (!was) b.classList.add("on"); queueCell(fc.dataset.col, was ? "" : b.dataset.v, fc.closest(".f")); return; }
   // me
@@ -546,8 +583,10 @@ document.addEventListener("click", async ev => {
     return;
   }
   // train
-  if (act === "wdown" || act === "wup") { week = Math.min(maxWeek(), Math.max(0, week + (act === "wup" ? 1 : -1))); render(); return; }
-  if (b.dataset.tday) { day = b.dataset.tday; render(); scrollTo(0, 0); return; }
+  if (act === "wdown" || act === "wup") { week = Math.min(maxWeek(), Math.max(0, week + (act === "wup" ? 1 : -1))); curEx = 0; render(); return; }
+  if (b.dataset.tday) { day = b.dataset.tday; curEx = 0; render(); scrollTo(0, 0); return; }
+  if (b.dataset.ex != null) { goEx(+b.dataset.ex); return; }
+  if (act === "addex") { openPicker("add"); return; }
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
   const rerender = () => { trainHeader(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl; fresh.outerHTML = card(x, rows.indexOf(x)); };
@@ -559,6 +598,12 @@ document.addEventListener("click", async ev => {
     x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…";
     rerender(); await writeLog(x, "all"); rerender(); return;
   }
+  if (a === "remove") {
+    if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
+    const r = x.r; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render();
+    enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }]);
+    return;
+  }
   if (a === "save") {
     const k = +setEl.dataset.k, reps = setEl.querySelector("[data-a=reps]").value.trim(), on = setEl.querySelector(".rir .on"), cur = x.s[k];
     if (cur.reps !== "" && reps === String(cur.reps) && on && String(Math.min(4, +cur.rir)) === on.dataset.v) {
@@ -568,7 +613,7 @@ document.addEventListener("click", async ev => {
     }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
     x.load = ld.value.trim(); x.s[k] = { reps, rir: on.dataset.v };
-    audioInit(); startRest(x, k); rerender(); markSessionDone();
+    audioInit(); startRest(x, k); rerender(); markSessionDone(); autoAdvance(x);
     const ok = await writeLog(x, "sets"); rerender();
     if (!ok) { const fb = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fb`); if (fb) fb.innerHTML = `<span style="color:var(--amb)">Saved on this phone. It goes to the sheet when the sign-in or signal is back.</span>`; }
     return;
@@ -580,6 +625,98 @@ document.addEventListener("click", async ev => {
   if (a === "fP") { const p = cardEl.querySelector(".pain"); p.hidden = !p.hidden; return; }
   if (flagActs[a]) { x.flag = flagActs[a](x.flag.split(/\s+/).filter(Boolean)).join(" "); rerender(); await writeLog(x, "flags"); return; }
 });
+function autoAdvance(x) {
+  const rs = dayRows(week, day), k = rs.indexOf(x), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
+  const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
+  let to = null;
+  if (partner && loggedSets(partner) < partner.sets) to = rs.indexOf(partner);
+  else if (x.sets && loggedSets(x) >= x.sets) { const nx = rs.findIndex((y, j) => j > k && loggedSets(y) < y.sets); to = nx >= 0 ? nx : null; }
+  if (to != null && to !== k) setTimeout(() => goEx(to), 700);
+}
+async function setPlain(x, plain, note) {
+  x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
+  const v = D.log[x.r - 5]; if (v) { while (v.length < 27) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; } ls.set("gl.cache", D);
+  render();
+  if (await enqueue([{ range: `Log!AA${x.r}`, values: [[plain]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }])) {
+    try { const [v2] = await getRanges([`Log!G${x.r}:G${x.r}`]); x.last = (v2[0] || [])[0] || ""; if (D.log[x.r - 5]) D.log[x.r - 5][6] = x.last; ls.set("gl.cache", D); if (route === "train") render(); } catch (_) {}
+  }
+}
+const MUSC = ["Chest - upper","Chest - mid/lower","Quads - vasti","Quads - rectus femoris","Hamstrings","Adductors","Glutes","Calves","Front delts","Side delts","Rear delts","Lats","Upper back","Traps","Biceps","Triceps - long head","Triceps - lateral/medial","Forearms","Abs"];
+const libList = () => (D.lib || []).filter(v => v[0]).map(v => ({ name: v[0], cred: MUSC.map((_, k) => num(v[1 + k]) || 0) }));
+const credText = c => MUSC.map((m, k) => c[k] ? (c[k] === 1 ? m : m + " ½") : "").filter(Boolean).join(", ");
+let pick = null;
+function openPicker(mode, x) {
+  pick = { mode, x, q: "", custom: null };
+  let el = $("picker"); if (!el) { el = document.createElement("div"); el.id = "picker"; el.className = "sheet"; document.body.append(el); }
+  drawPicker(); requestAnimationFrame(() => el.classList.add("on"));
+}
+function closePicker() { const el = $("picker"); if (el) el.classList.remove("on"); pick = null; }
+function drawPicker() {
+  const el = $("picker"); if (!el || !pick) return;
+  const title = pick.mode === "add" ? "Add exercise" : "Swap " + nice(pick.x.plain);
+  let body;
+  if (pick.custom) {
+    const c = pick.custom;
+    body = `<div class="f wide"><label for="cName">Name</label><input id="cName" type="text" class="txt" value="${esc(c.name)}" placeholder="e.g. Cable crossover" autocomplete="off"></div>
+      <div class="f wide"><label>Muscles it trains<span class="u">Tap once = main muscle (1 set). Tap twice = helper (½ set). Three times = off.</span></label>
+      <div class="chips musc">${MUSC.map((m, k) => `<button type="button" data-mc="${k}" class="${c.cred[k] === 1 ? "on" : c.cred[k] ? "half" : ""}">${esc(m)}${c.cred[k] === 0.5 ? " ½" : ""}</button>`).join("")}</div></div>
+      <button type="button" class="btn full" data-act="pcustomok" style="margin-top:12px">Use this exercise</button>`;
+  } else if (pick.chosen) {
+    const ch = pick.chosen;
+    body = `<div class="card" style="margin:0 0 12px"><h2>${esc(nice(ch.name))}</h2><div class="sub">${esc(credText(ch.cred) || "No muscle credit")}</div></div>
+      <div class="f wide"><label>Sets</label><div class="chips eq" style="--n:5" data-pf="sets">${[1,2,3,4,5].map(n => `<button type="button" data-v="${n}" class="${pick.sets === n ? "on" : ""}">${n}</button>`).join("")}</div></div>
+      <div class="g2"><div class="f tile"><label for="pReps">Reps</label><input id="pReps" type="text" class="txt" value="${esc(pick.reps)}" style="text-align:center"></div>
+      <div class="f tile"><label for="pRir">RIR</label><input id="pRir" type="text" class="txt" value="${esc(pick.rir)}" style="text-align:center"></div></div>
+      <button type="button" class="btn full" data-act="paddok" style="margin-top:12px">Add to ${week === 0 ? INTRO[day][1].split(":")[0] : (sessNames[day] || day).split(" - ")[0]}</button>`;
+  } else {
+    body = `<input id="pSearch" type="search" class="search" placeholder="Search exercises" value="${esc(pick.q)}" autocomplete="off"><div class="plist" id="plist">${plistHTML()}</div>`;
+  }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="pback" aria-label="Back">${pick.custom || pick.chosen ? "‹" : "✕"}</button><h2>${esc(title)}</h2><span></span></div><div class="sheetbody">${body}</div>`;
+}
+function plistHTML() {
+  const q = pick.q.toLowerCase(), list = libList().filter(e => !q || e.name.toLowerCase().includes(q));
+  return (list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}</b><span>${esc(credText(e.cred))}</span></button>`).join("") || `<div class="empty" style="padding:16px">No match.</div>`)
+    + `<button type="button" data-act="pnew"><b>＋ New exercise${pick.q ? ": " + esc(pick.q) : ""}</b><span>Name it and pick the muscles it trains</span></button>`;
+}
+async function addExercise(name, sets, reps, rir) {
+  const used = new Set(D.log.map((v, i) => (v && v[0] !== undefined && v[0] !== "") ? i + 5 : 0));
+  let r = ADD0; while (r <= ADDN && used.has(r)) r++;
+  if (r > ADDN) { alertMsg("The sheet has no free rows for added exercises."); return; }
+  const v = [String(week), day, name + " (added)", String(sets), reps, rir, "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", name];
+  D.log[r - 5] = v; ls.set("gl.cache", D); digest();
+  curEx = dayRows(week, day).findIndex(x => x.r === r); render();
+  await enqueue([{ range: `Log!A${r}:F${r}`, values: [[week, day, name + " (added)", sets, reps, rir]] }, { range: `Log!AA${r}`, values: [[name]] }]);
+}
+async function ensureLibrary(name, cred) {
+  if (libList().some(e => e.name.toLowerCase() === name.toLowerCase())) return;
+  let i = (D.lib || []).findIndex(v => !v || !v[0]); if (i < 0) i = (D.lib || []).length;
+  if (LIB0 + i > LIBN) return;
+  (D.lib = D.lib || [])[i] = [name, ...cred.map(String)]; ls.set("gl.cache", D);
+  await enqueue([{ range: `Library!A${LIB0 + i}:T${LIB0 + i}`, values: [[name, ...cred]] }]);
+}
+function alertMsg(t) { $("banner").innerHTML = `<div class="msg bad">${esc(t)}</div>`; }
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("#picker button"); if (!b || !pick) return;
+  ev.stopImmediatePropagation();
+  const act = b.dataset.act;
+  if (act === "pback") { if (pick.custom) pick.custom = null; else if (pick.chosen) pick.chosen = null; else return closePicker(); return drawPicker(); }
+  if (act === "pnew") { pick.custom = { name: pick.q, cred: MUSC.map(() => 0) }; return drawPicker(); }
+  if (b.dataset.mc != null) { const k = +b.dataset.mc, c = pick.custom; c.name = $("cName").value; c.cred[k] = c.cred[k] === 0 ? 1 : c.cred[k] === 1 ? 0.5 : 0; return drawPicker(); }
+  if (act === "pcustomok") {
+    const c = pick.custom; c.name = $("cName").value.trim();
+    if (!c.name) { $("cName").focus(); return; }
+    if (!c.cred.some(Boolean)) { b.textContent = "Pick at least one muscle"; return; }
+    await ensureLibrary(c.name, c.cred); pick.custom = null; return choose(c.name, c.cred);
+  }
+  if (b.dataset.pick) { const e = libList().find(z => z.name === b.dataset.pick); return choose(e.name, e.cred); }
+  if (b.closest("[data-pf=sets]")) { pick.sets = +b.dataset.v; return drawPicker(); }
+  if (act === "paddok") { const reps = $("pReps").value.trim() || "8-12", rir = $("pRir").value.trim() || "1-2", n = pick.sets || 3, nm = pick.chosen.name; closePicker(); return addExercise(nm, n, reps, rir); }
+}, true);
+document.addEventListener("input", ev => { if (ev.target.id === "pSearch" && pick) { pick.q = ev.target.value; $("plist").innerHTML = plistHTML(); } });
+function choose(name, cred) {
+  if (pick.mode === "swap") { const x = pick.x; closePicker(); return setPlain(x, name, "swap: " + name); }
+  pick.chosen = { name, cred }; pick.sets = 3; pick.reps = "8-12"; pick.rir = "1-2"; drawPicker();
+}
 function flash(setEl, t) { let e = setEl.querySelector(".err"); if (!e) { e = document.createElement("span"); e.className = "err"; setEl.append(e); } e.textContent = t; }
 function draftLoad(x) { const d = ls.get("gl.loaddraft", {}); d[x.r] = x.load; ls.set("gl.loaddraft", d); }
 
@@ -604,6 +741,8 @@ document.addEventListener("change", async ev => {
   const x = rows[+cardEl.dataset.i];
   if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); return; }
   if (el.dataset.a === "notes" || el.dataset.a === "swap") {
+    if (el.dataset.a === "swap" && el.value === "__other") { el.value = ""; openPicker("swap", x); return; }
+    if (el.dataset.a === "swap" && el.value === "__undo") { el.value = ""; await setPlain(x, x.orig, ""); return; }
     if (el.dataset.a === "swap") { if (!el.value) return; const ni = cardEl.querySelector("[data-a=notes]"); ni.value = "swap: " + el.value + (x.notes && !x.notes.startsWith("swap:") ? " · " + x.notes : ""); }
     x.notes = cardEl.querySelector("[data-a=notes]").value.trim();
     await writeLog(x, "flags");
@@ -616,6 +755,63 @@ document.addEventListener("input", ev => {
   clearTimeout(el._t); el._t = setTimeout(() => el.dispatchEvent(new Event("change", { bubbles: true })), 1200);
 });
 
+/* ================= onboarding (first open after sign-in) ================= */
+const OB_STEPS = 5;
+let ob = null;
+function showOnboarding() {
+  ob = { step: 0, weight: "", source: settings.source || "" };
+  let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
+  drawOnboarding(); requestAnimationFrame(() => el.classList.add("on"));
+}
+function drawOnboarding() {
+  const el = $("onboard"); if (!el || !ob) return;
+  const tw = D ? tgt("Current bodyweight") : "";
+  const pages = [
+    `<div class="wordmark">Gym<br>Nut<span class="k">TRAIN · LOG · GROW</span></div><p class="lead" style="margin-top:18px">Your plan, your log and your coach in one app.</p>
+     <ul class="obl"><li><b>Train</b> with every set, rest and cue for today's session.</li><li><b>Check in</b> each morning in under a minute.</li><li><b>Review</b> each Sunday: the app suggests ADD, HOLD or CUT for each muscle group.</li></ul>`,
+    `<h1>About you</h1><p class="lead">Stored on this phone. Your weight goes to today's row in the sheet.</p>
+     <div class="f wide"><label for="obName">Name</label><input id="obName" type="text" class="txt" value="${esc(settings.name)}" autocomplete="off"></div>
+     <div class="g2"><div class="f tile"><label for="obH">Height<span class="u">cm</span></label><input id="obH" inputmode="numeric" value="${esc(settings.height)}"></div>
+     <div class="f tile"><label for="obW">Weight today<span class="u">kg, optional</span></label><input id="obW" inputmode="decimal" value="${esc(ob.weight)}" placeholder="${esc(tw)}"></div></div>`,
+    `<h1>Your wearable</h1><p class="lead">The app can fill sleep, recovery and strain from a data export, so you type less.</p>
+     <div class="chips obsrc">${["Whoop","Garmin","Fitbit","Apple Watch","None"].map(v => `<button type="button" data-src="${v}" class="${ob.source === v ? "on" : ""}">${v}</button>`).join("")}</div>
+     <p class="hint">Import for Whoop comes first. The others follow later. You can change this in Me.</p>`,
+    `<h1>Preferences</h1><p class="lead">You can change these later in Me.</p>
+     <div class="f wide"><label>Rest timer sound</label><div class="chips eq" style="--n:2" data-set="sound">${[["On",true],["Off",false]].map(([l, v]) => `<button type="button" data-v="${v}" class="${settings.sound === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
+     <div class="f wide"><label>Theme</label><div class="chips eq" style="--n:3" data-set="theme">${["auto","light","dark"].map(v => `<button type="button" data-v="${v}" class="${(settings.theme || "auto") === v ? "on" : ""}">${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}</div></div>`,
+    `<h1>How it works</h1>
+     <div class="obtour"><div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><b>Today</b><span>Morning check-in, training details, food and day. Every value saves as you type.</span></div>
+     <div><svg viewBox="0 0 24 24"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg><b>Train</b><span>Swipe between exercises. Tap reps, pick RIR, tap Save. The rest timer starts at once. Add or swap any exercise; it still counts.</span></div>
+     <div><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg><b>Progress</b><span>Sunday review, weight trend, sets per muscle, anchor lifts.</span></div>
+     <div><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><b>Me</b><span>Targets, settings and this intro again.</span></div></div>`
+  ];
+  el.innerHTML = `<div class="obwrap">${ob.step === 0 ? '<div class="blocks" aria-hidden="true"><i style="right:-40px;top:3%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(3% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-20px;bottom:14%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:40px;bottom:8%;width:28px;height:28px;background:#FF2E7E"></i><i style="right:24px;bottom:22%;width:14px;height:90px;background:#ECE8DF"></i></div>' : ""}<div class="obpage">${pages[ob.step]}</div>
+    <div class="obfoot"><div class="dots">${pages.map((_, k) => `<i class="${k === ob.step ? "on" : ""}"></i>`).join("")}</div>
+    <div class="row">${ob.step ? `<button type="button" class="btn alt" data-ob="back">Back</button>` : `<button type="button" class="btn alt" data-ob="skip">Skip</button>`}
+    <button type="button" class="btn" data-ob="next" style="flex:1">${ob.step === OB_STEPS - 1 ? "Start" : "Next"}</button></div></div></div>`;
+}
+function obCollect() {
+  if (ob.step === 1) { settings.name = $("obName").value.trim() || settings.name; settings.height = $("obH").value.trim(); ob.weight = $("obW").value.trim(); saveSettings(); }
+}
+async function obFinish() {
+  ls.set("gl.onboarded", true); settings.source = ob.source; saveSettings();
+  const w = num(ob.weight), el = $("onboard"); ob = null;
+  el.classList.remove("on"); setTimeout(() => el.remove(), 300);
+  if (w != null && D) { const i = dailyIndexFor(today0()); if (i >= 0 && i < D.daily.length) { const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 8) row.push(""); row[8] = String(w); ls.set("gl.cache", D); enqueue([{ range: `Daily!I${D0 + i}`, values: [[w]] }]); } }
+  render();
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("#onboard button"); if (!b || !ob) return;
+  ev.stopImmediatePropagation();
+  if (b.dataset.src) { ob.source = b.dataset.src; return drawOnboarding(); }
+  const sc = b.closest(".chips[data-set]");
+  if (sc) { const k = sc.dataset.set; let v = b.dataset.v; if (k === "sound") v = v === "true"; settings[k] = v; saveSettings(); applyTheme(); return drawOnboarding(); }
+  const a = b.dataset.ob;
+  if (a === "skip") return obFinish();
+  if (a === "back") { obCollect(); ob.step--; return drawOnboarding(); }
+  if (a === "next") { obCollect(); if (ob.step === OB_STEPS - 1) return obFinish(); ob.step++; return drawOnboarding(); }
+}, true);
+
 /* ================= boot ================= */
 // iOS ignores user-scalable=no for pinch; block the gesture events directly.
 ["gesturestart","gesturechange","gestureend"].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
@@ -623,7 +819,7 @@ document.addEventListener("input", ev => {
 
 function showSignIn(msg) {
   $("tabs").hidden = true; $("top").innerHTML = "";
-  $("view").innerHTML = `<div class="splash"><img src="icons/icon-192.png" alt=""><h1>Gym log</h1>
+  $("view").innerHTML = `<div class="splash"><div class="blocks" aria-hidden="true"><i style="right:-40px;top:3%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(3% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-20px;bottom:14%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:40px;bottom:8%;width:28px;height:28px;background:#FF2E7E"></i><i style="right:24px;bottom:22%;width:14px;height:90px;background:#ECE8DF"></i></div><div class="wordmark">Gym<br>Nut<span class="k">TRAIN · LOG · GROW</span></div>
     <p>${msg || "Sign in with the Google account that owns your training sheet."}</p>
     ${CFG.clientId ? `<button class="btn full" type="button" data-act="signin">Sign in with Google</button>` : `<div class="msg warn">Setup is not finished: the Google client ID is missing.</div>`}
     ${navigator.standalone === false && /iPhone|iPad/.test(navigator.userAgent) ? `<p class="hint">Tip: Share → Add to Home Screen to use it like an app.</p>` : ""}</div>`;
@@ -659,6 +855,7 @@ async function boot() {
   if (!token() && !D) return showSignIn(err ? "Please sign in again." : undefined);
   $("tabs").hidden = false;
   digest(); go();
+  if (!ls.get("gl.onboarded")) showOnboarding();
   if (token()) { fetchEmail(); await flush(); await refresh(false); }
   else signInBanner();
 }
