@@ -535,7 +535,7 @@ function viewMe() {
     <div class="f wide"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet</span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"><div class="fx"><a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open the sheet</a></div></div>
     <div class="f"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
     <div class="f"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
-    <div class="f"><label>Wearable<span class="u">${esc(settings.source || "Not set")}</span></label><button class="btn alt" type="button" data-act="intro">Replay intro</button></div>
+    <div class="f"><label>Intro and setup<span class="u">Wearable: ${esc(settings.source || "not set")}</span></label><button class="btn alt" type="button" data-act="intro">Replay intro</button></div>
     <div class="f"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div></div></details>`;
   $("view").innerHTML = h;
 }

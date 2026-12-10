@@ -325,3 +325,6 @@ body:has(.splash){background:#0E0E0E}
 @font-face{font-family:"Space Mono";font-weight:700;font-display:swap;src:url(fonts/space-mono-latin-700-normal.woff2) format("woff2")}
 .lockup{display:block;width:min(56vw,220px);height:auto;margin:0 0 14px -6px}
 .wordmark{font-size:44px;line-height:1}
+/* settings rows: buttons size to their label and never wrap */
+.f:has(> .btn){grid-template-columns:1fr auto}
+.f > .btn{white-space:nowrap;min-width:128px;padding:0 14px;font-size:17px}
