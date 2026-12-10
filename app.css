@@ -373,3 +373,8 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 .hsets span{font:700 18px/1 "Barlow Condensed",sans-serif;padding:6px 8px;border:1.5px solid var(--line);border-radius:4px}
 .hsets small{font-size:12px;color:var(--mut);margin-left:2px}
 .hrow.best .hsets span{border-color:var(--cyan,#19D3DA)}
+.bump{margin-top:8px;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:6px;border:2px solid var(--ink);font-size:14px;font-weight:600}
+.bump span{flex:1}
+.bump.up{background:color-mix(in srgb,var(--cyan,#19D3DA) 22%,var(--card))}
+.bump.down{background:color-mix(in srgb,var(--orange,#FF5A1F) 16%,var(--card))}
+.bump button{height:40px;padding:0 12px;border-radius:6px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:400 15px "Dela Gothic One",sans-serif;text-transform:uppercase;white-space:nowrap}

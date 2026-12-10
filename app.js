@@ -115,6 +115,7 @@ function parseRow(v, i) {
 }
 function digest() {
   if (!D) return;
+  biasCache = null;
   rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain);
   prog = {}; sessNames = {};
   for (const v of (D.prog || [])) {
@@ -337,9 +338,29 @@ function prevDone(x) {
 function sessionsOf(x, before = true) {
   return rows.filter(y => y.plain === x.plain && loggedSets(y) && num(y.load) != null && (!before || tkey(y) < tkey(x)) && y !== x).sort((a, b) => tkey(b) - tkey(a));
 }
+/* RIR calibration: sets taken to failure (RIR 0) are objective. From every session that has an earlier
+   rated set and a later failure set, learn how far off the rated RIR was (true minus logged). Humans judge
+   RIR 0-1 well and RIR 3+ poorly, so the offset applies fully at RIR 3+, partly at 2, not at 0-1. */
+let biasCache = null;
+function rirBias() {
+  if (biasCache) return biasCache;
+  const diffs = [];
+  for (const y of rows) {
+    const L = num(y.load); if (L == null) continue;
+    const ss = y.s.map(z => ({ r: num(z.reps), q: num(z.rir), w: sLoad(y, z) ?? L })).filter(z => z.r != null && z.q != null);
+    const f = ss.findIndex(z => z.q === 0); if (f <= 0) continue;
+    const capF = ss[f].w * (1 + ss[f].r / 30);
+    for (let j = 0; j < f; j++) { const e = ss[j]; if (e.q < 2) continue;
+      const capJ = capF * (1 + 0.025 * (f - j)); diffs.push((30 * (capJ / e.w - 1) - e.r) - e.q); }
+  }
+  const n = diffs.length, mean = n ? diffs.reduce((a, b) => a + b, 0) / n : 0;
+  biasCache = { n, bias: Math.max(-1, Math.min(3, mean * n / (n + 3))) };
+  return biasCache;
+}
+const effQ = q => q >= 3 ? q + rirBias().bias : q >= 2 ? q + 0.6 * rirBias().bias : q;
 function capOf(p, t) {
   const L = num(p.load);
-  const sets = p.s.filter(z => z.reps !== "").map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, w: sLoad(p, z) ?? L }));
+  const sets = p.s.filter(z => z.reps !== "").map(z => ({ r: +z.reps, q: effQ(z.rir === "" ? t : +z.rir), w: sLoad(p, z) ?? L }));
   return { cap: Math.max(...sets.map((z, k) => z.w * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k))), sets, Lw: sets.reduce((a, z) => Math.max(a, z.w), 0) || L };
 }
 function coach(x) {
@@ -467,6 +488,7 @@ function card(x, i) {
     <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}</div>
     <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
   }
+  if (x._bump) h += `<div class="bump ${x._bump.up ? "up" : "down"}"><span>${esc(x._bump.msg)}</span><button type="button" data-a="bump" data-w="${x._bump.w}">Use ${fmtKg(x._bump.w)} kg</button></div>`;
   if (fin) h += `<div class="fin">Last set: ${fin === "LP" ? "after failure, 4–6 half reps in the stretched half." : "after the last rep, hold the stretch for 15 s."}</div>`;
   const fl = x.flag, gN = (fl.match(/\bG\b/g) || []).length, pv = (fl.match(/\bP(\d+)/) || [])[1];
   h += `<div class="chips flags">
@@ -681,6 +703,7 @@ function viewMe() {
     <div class="f"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
     <div class="f wide"><label>Import Whoop data<span class="u">Whoop app → More → App Settings → Data Export. Open the email on your phone and pick the zip. Fills sleep, recovery, strain and workouts; it never overwrites what you typed.</span></label>
       <label class="btn alt full" style="display:grid;place-items:center;margin-top:6px">Choose Whoop zip<input id="whoopFile" type="file" accept=".zip,.csv" hidden></label><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>
+    <div class="f"><label>Coach effort calibration<span class="u">${(b => b.n ? `From ${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps vs true` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>
     <div class="f"><label>Intro and setup<span class="u">Wearable: ${esc(settings.source || "not set")}</span></label><button class="btn alt" type="button" data-act="intro">Replay intro</button></div>
     <div class="f"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div></div></details>`;
   $("view").innerHTML = h;
@@ -742,6 +765,12 @@ document.addEventListener("click", async ev => {
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
   const rerender = () => { trainHeader(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl; fresh.outerHTML = card(x, rows.indexOf(x)); };
+  if (a === "bump") {
+    const W = +b.dataset.w;
+    if (isTA(x)) { const hs = cardEl.querySelectorAll("[data-a=horn]"), tot = [...hs].reduce((s2, h) => s2 + (num(h.value) || 0), 0); hs[0].value = fmtKg(Math.max(0, (num(hs[0].value) || 0) + W - tot)); hs[0].dispatchEvent(new Event("input", { bubbles: true })); }
+    else { ld.value = fmtKg(W); x.load = x.load || ld.value; draftLoad(x); }
+    x._bump = null; b.closest(".bump").remove(); return;
+  }
   if (a === "tatoggle") {
     const li = libRowOf(x.plain); if (li < 0) { alertMsg("This exercise is not in the library yet."); return; }
     const on = !isTA(x); const v = D.lib[li]; while (v.length < 21) v.push(""); v[20] = on ? "TA" : ""; ls.set("gl.cache", D);
@@ -770,7 +799,7 @@ document.addEventListener("click", async ev => {
     }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
     const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; x.s[k] = { reps, rir: on.dataset.v, load: lv, split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
-    audioInit(); startRest(x, k); stampSession(); rerender(); markSessionDone();
+    audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); markSessionDone();
     if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
     const ok = await writeLog(x, "sets"); rerender();
     if (!ok) { const fb = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fb`); if (fb) fb.innerHTML = `<span style="color:var(--amb)">Saved on this phone. It goes to the sheet when the sign-in or signal is back.</span>`; }
@@ -810,6 +839,17 @@ function nutshell() {
   requestAnimationFrame(() => el.classList.add("on"));
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-act=nutclose]")) { $("nutshell")?.classList.remove("on"); } });
+/* first-set calibration: if a set was clearly easier or harder than planned, offer a new load for the next sets */
+function liveCalibrate(x, k) {
+  x._bump = null;
+  if (k >= x.sets - 1 || x.week === 9) return;
+  const z = x.s[k], q = +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
+  if (/\bF\b/.test(x.flag) && q === 0) return;
+  const c = w * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), target = Math.max(lo, Math.min(hi, coach(x).reps || lo));
+  const W = roundTo(c / (1 + (target + t) / 30), st);
+  if (q >= t + 2 && W > w) x._bump = { up: true, w: W, msg: "Stronger than the plan today." };
+  else if ((q <= t - 2 || r < lo) && W < w) x._bump = { up: false, w: W, msg: "Heavier than planned. Drop a little to stay on target." };
+}
 function autoAdvance(x) {
   const rs = dayRows(week, day), k = rs.indexOf(x), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
   const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
@@ -934,6 +974,11 @@ document.addEventListener("change", async ev => {
     await writeLog(x, "flags");
     const fb = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fb`); if (fb) fb.innerHTML = feedback(x);
   }
+});
+// text boxes: put the cursor at the end when you tap back in (iOS puts it where you tapped, often the start)
+document.addEventListener("focusin", ev => {
+  const el = ev.target; if (!(el.matches && el.matches('input[data-a=notes], input.txt, textarea'))) return;
+  setTimeout(() => { try { const n = el.value.length; el.setSelectionRange(n, n); el.scrollLeft = el.scrollWidth; } catch (_) {} }, 0);
 });
 // torque-arm horns: keep the total in step while typing
 document.addEventListener("input", ev => {
