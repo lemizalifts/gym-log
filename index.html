@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gym log</title>
+<meta name="theme-color" content="#111214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gym log">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="stylesheet" href="app.css">
+</head><body>
+<div id="app">
+  <header class="top" id="top"></header>
+  <div id="banner"></div>
+  <main id="view"><div class="empty">Loading…</div></main>
+</div>
+<div class="timer" id="timer"><div class="wrap"><span class="t num" id="tT">0:00</span><span class="x" id="tX">Rest</span>
+  <button id="tMinus" type="button">−15</button><button id="tPlus" type="button">+15</button><button id="tSkip" type="button">Done</button></div></div>
+<nav class="tabs" id="tabs" aria-label="Sections">
+  <a href="#today" data-r="today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Today</span></a>
+  <a href="#train" data-r="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg><span>Train</span></a>
+  <a href="#progress" data-r="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg><span>Progress</span></a>
+  <a href="#me" data-r="me"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Me</span></a>
+</nav>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body></html>

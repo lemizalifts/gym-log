@@ -1,0 +1,652 @@
+/* Gym log — single-user PWA. Data lives in the user's Google Sheet (Sheets API, OAuth implicit redirect flow). */
+(() => {
+"use strict";
+const CFG = window.GYM_CONFIG || {};
+const SCOPE = "openid email https://www.googleapis.com/auth/spreadsheets";
+const REDIRECT = location.origin + location.pathname;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nice = s => String(s ?? "").replace(/ deg\)/g, "°)").replace(/ - /g, " – ");
+const num = v => { const n = parseFloat(String(v ?? "").replace(",", ".").replace(/[^\d.\-]/g, "")); return isFinite(n) ? n : null; };
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (_) {} }
+};
+const settings = Object.assign({ sheetId: CFG.sheetId || "", sound: true, name: "Kyle", height: "175" }, ls.get("gl.settings", {}));
+const saveSettings = () => ls.set("gl.settings", settings);
+
+/* ---------------- auth ---------------- */
+const AUTH = "gl.auth";
+const token = (marginSec = 30) => { const a = ls.get(AUTH); return a && a.exp > Date.now() + marginSec * 1000 ? a.token : null; };
+function signIn(silent) {
+  if (!CFG.clientId) return;
+  const st = { n: Math.random().toString(36).slice(2), route: location.hash && !/token=|error=/.test(location.hash) ? location.hash : "#today", silent: !!silent };
+  ls.set("gl.authstate", st);
+  const p = new URLSearchParams({ client_id: CFG.clientId, redirect_uri: REDIRECT, response_type: "token", scope: SCOPE, include_granted_scopes: "true", state: st.n });
+  if (silent) p.set("prompt", "none");
+  const hint = ls.get("gl.email"); if (hint) p.set("login_hint", hint);
+  location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + p);
+}
+function handleRedirect() {
+  const h = location.hash;
+  if (!/access_token=|error=/.test(h)) return;
+  const p = new URLSearchParams(h.slice(1)), st = ls.get("gl.authstate", {});
+  ls.del("gl.authstate");
+  if (p.get("state") === st.n) {
+    if (p.get("access_token")) {
+      ls.set(AUTH, { token: p.get("access_token"), exp: Date.now() + (+p.get("expires_in") || 3600) * 1000 });
+      ls.set("gl.signedIn", true); ls.del("gl.authErr");
+    } else ls.set("gl.authErr", { e: p.get("error"), t: Date.now(), silent: st.silent });
+  }
+  history.replaceState(null, "", location.pathname + (st.route || "#today"));
+}
+async function fetchEmail() {
+  if (ls.get("gl.email")) return;
+  try { const r = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { Authorization: "Bearer " + token() } });
+    if (r.ok) { const j = await r.json(); if (j.email) ls.set("gl.email", j.email); } } catch (_) {}
+}
+
+/* ---------------- Sheets API ---------------- */
+async function api(method, path, body) {
+  const t = token(20);
+  if (!t) throw { code: "auth" };
+  let r;
+  try {
+    r = await fetch("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(settings.sheetId) + path, {
+      method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  } catch (_) { throw { code: "offline" }; }
+  if (r.status === 401) { ls.del(AUTH); throw { code: "auth" }; }
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw { code: "http", status: r.status, msg: j?.error?.message || ("HTTP " + r.status) }; }
+  return r.json();
+}
+async function getRanges(ranges) {
+  const q = ranges.map(r => "ranges=" + encodeURIComponent(r)).join("&");
+  const j = await api("GET", "/values:batchGet?" + q + "&valueRenderOption=FORMATTED_VALUE");
+  return (j.valueRanges || []).map(v => v.values || []);
+}
+const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d/.test(v)) ? "'" + v : v;
+
+/* write queue: survives reloads and sign-in redirects */
+let queue = ls.get("gl.queue", []);
+let flushing = null;
+function enqueue(data) { queue.push({ data, t: Date.now() }); ls.set("gl.queue", queue); syncBadge(); return flush(); }
+function flush() {
+  if (flushing) return flushing.then(() => queue.length ? flush() : true);
+  flushing = (async () => {
+    while (queue.length) {
+      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }); queue.shift(); ls.set("gl.queue", queue); }
+      catch (e) { syncBadge(e); return false; }
+    }
+    syncBadge(); return true;
+  })().finally(() => { flushing = null; });
+  return flushing;
+}
+function syncBadge(err) {
+  const n = queue.length, b = $("banner");
+  if (!n && !err) { if (b.dataset.kind === "sync") { b.innerHTML = ""; b.dataset.kind = ""; } return; }
+  if (!n) return;
+  b.dataset.kind = "sync";
+  if (err?.code === "auth") {
+    b.innerHTML = `<div class="msg warn"><b>${n} change${n > 1 ? "s" : ""} waiting.</b> Your Google sign-in ran out (it lasts 1 hour).<br><button type="button" data-act="reauth">Sign in again and save</button></div>`;
+  } else if (err?.code === "offline") {
+    b.innerHTML = `<div class="msg warn"><b>${n} change${n > 1 ? "s" : ""} waiting</b> — no signal. They save when you are back online.<br><button type="button" data-act="flush">Try now</button></div>`;
+  } else if (err) {
+    b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${esc(err.msg || "Google Sheets refused the change.")}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Discard</button></div>`;
+  }
+}
+addEventListener("online", () => flush());
+
+/* ---------------- data ---------------- */
+const REPS = ["I","K","M","O","Q"], RIRC = ["J","L","N","P","R"];
+const INTRO = { I1: ["Thu","Intro 1: Upper"], I2: ["Fri","Intro 2: Lower"], I3: ["Sat","Intro 3: Upper"] };
+const WD = { D1:"Mon", D2:"Tue", D3:"Wed", D4:"Thu", D5:"Fri", D6:"Sat" };
+const D0 = 6, DLAST = 177, WR0 = 7;
+const colIdx = c => [...c].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+let D = ls.get("gl.cache", null);   // {log, prog, targets, daily, review, at}
+let rows = [], prog = {}, sessNames = {}, start = null;
+
+function parseRow(v, i) {
+  const g = k => v[k] ?? "";
+  return { r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: g(4), rir: g(5), last: g(6),
+    load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k) })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26) };
+}
+function digest() {
+  if (!D) return;
+  rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain);
+  prog = {}; sessNames = {};
+  for (const v of (D.prog || [])) {
+    const plain = v[16]; if (!plain) continue;
+    if (v[2]) sessNames[v[0]] = v[2];
+    if (!prog[plain]) prog[plain] = { alt1: v[4] || "", alt2: v[5] || "", rest: v[13] || "90 s", cue: v[14] || "" };
+  }
+  const sd = String(tgt("Week 1 start") || "2026-12-14").split("-").map(Number);
+  start = new Date(sd[0], sd[1] - 1, sd[2]);
+}
+const tgt = label => { const r = (D?.targets || []).find(v => String(v[0] || "").startsWith(label)); return r ? r[1] : ""; };
+const tgtRow = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").startsWith(label)); return i < 0 ? null : i + 1; };
+
+async function loadAll() {
+  const [log, pr, tg, dy, rv] = await getRanges(["Log!A5:AC420", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31"]);
+  D = { log, prog: pr, targets: tg, daily: dy, review: rv, at: Date.now() };
+  ls.set("gl.cache", D); digest();
+}
+
+/* dates */
+const dayMs = 864e5;
+const today0 = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; };
+const dailyIndexFor = dt => Math.round((dt - start) / dayMs) + 4;              // Daily row 6 = 4 days before week 1
+const dateForIndex = i => new Date(start.getTime() + (i - 4) * dayMs);
+const fmtDate = d => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+function planFor(dt) {
+  const d = Math.round((dt - start) / dayMs);
+  if (d < -4) return null;
+  if (d < 0) return { week: 0, code: ["I1","I2","I3",null][d + 4] };
+  const w = Math.floor(d / 7) + 1, dw = d % 7;
+  if (w > 24) return null;
+  return { week: w, code: dw === 6 ? null : "D" + (dw + 1) };
+}
+
+/* ---------------- router ---------------- */
+const VIEWS = { today: viewToday, train: viewTrain, progress: viewProgress, me: viewMe };
+let route = "today";
+function go() {
+  if ($("tabs").hidden) return;
+  route = (location.hash.replace("#", "") || "today").split("/")[0];
+  if (!VIEWS[route]) route = "today";
+  document.querySelectorAll(".tabs a").forEach(a => a.classList.toggle("on", a.dataset.r === route));
+  render(); scrollTo(0, 0);
+}
+function render() {
+  if (!D) { $("top").innerHTML = ""; $("view").innerHTML = `<div class="empty">Loading your sheet…</div>`; return; }
+  VIEWS[route]();
+}
+addEventListener("hashchange", go);
+
+/* ================= TODAY ================= */
+const F = {
+  morning: [
+    ["Body"], ["I","Weight","kg, morning, after the toilet","num",{auto:"J",autoL:"7-day avg"}],
+    ["Whoop recovery"], ["T","Recovery","%","int"], ["U","HRV","ms","num"], ["V","Resting HR","bpm","int"], ["W","Respiratory rate","rpm","num"], ["X","SpO2","%","num"], ["Y","Skin temp","°C from baseline","num"],
+    ["Whoop sleep (last night)"], ["Z","Bedtime","","time"], ["AA","Wake time","","time"], ["AB","Time in bed","h:mm or decimal","hours"], ["AC","Hours of sleep","h:mm or decimal","hours",{auto:"AE",autoL:"Shortfall h"}],
+    ["AD","Sleep needed","h:mm or decimal","hours"], ["AF","Sleep performance","%","int"], ["AG","Sleep efficiency","%","int"], ["AH","Sleep consistency","%","int"],
+    ["AI","Light","h:mm","hours"], ["AJ","Deep (SWS)","h:mm","hours"], ["AK","REM","h:mm","hours",{auto:"AL",autoL:"Restorative h"}], ["AM","Awake","h:mm","hours"], ["AN","Disturbances","","int"],
+    ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["BB","Soreness: chest","1 = none, 5 = very","scale",{min:1,max:5}], ["BC","Soreness: quads","","scale",{min:1,max:5}], ["BD","Soreness: back","","scale",{min:1,max:5}]
+  ],
+  training: [
+    ["Session"], ["G","Session done","","session"], ["H","Low-priority day","drop sets allowed","yn"], ["BA","Session RPE","1–10, whole session","scale",{min:1,max:10}],
+    ["Whoop workout"], ["AP","Workout strain","","num"], ["AQ","Duration","min","int"], ["AR","Average HR","bpm","int"], ["AS","Max HR","bpm","int"], ["AT","Calories","kcal","int"], ["AU","HR zones 1–3","min","int"], ["AV","HR zones 4–5","min","int"],
+    ["From the log"], ["BG","Hard sets done","","ro"], ["BH","Performance vs last week","","ro"]
+  ],
+  day: [
+    ["Food"], ["K","Calories","kcal","int",{target:"Calorie target, now"}], ["L","Protein","g","int",{target:"Protein target"}], ["M","Carbs","g","int",{target:"Carbohydrate target"}], ["N","Fat","g","int",{target:"Fat target"}],
+    ["O","Fibre","g","int"], ["P","Water","L","num"], ["Q","Caffeine","mg","int",{target:"Caffeine dose",targetL:"pre-workout"}], ["R","Last caffeine","time","time"], ["S","Creatine taken","","yn"],
+    ["Whoop day"], ["AO","Day strain","end of day","num"], ["AW","Calories burned","kcal","int"], ["AX","Steps","","int"], ["AY","Whoop stress","0–3","num"],
+    ["Check-out"], ["BE","Stress","1 = calm, 5 = high","scale",{min:1,max:5}], ["BF","Worst joint pain","0–10","scale",{min:0,max:10}], ["BK","Notes","","text"]
+  ]
+};
+const SECS = [["morning","Morning","Weight, recovery, sleep, how you feel"],["training","Training","Session and Whoop workout"],["day","Food and day","Food, steps, strain, check-out"]];
+let tDay = null;  // Daily index (0-based) being edited
+const pending = {};  // col -> value waiting to save
+let pendTimer = null;
+
+function dval(i, col) { return (D.daily[i] || [])[colIdx(col)] ?? ""; }
+function hoursIn(v) {
+  const s = String(v).trim(); if (!s) return "";
+  const m = s.match(/^(\d{1,2})\s*[:h]\s*(\d{1,2})\s*m?$/i);
+  if (m) return String(Math.round((+m[1] + +m[2] / 60) * 100) / 100);
+  const n = num(s); return n == null ? null : String(n);
+}
+const hoursOut = v => { const n = num(v); if (n == null) return ""; const h = Math.floor(n), m = Math.round((n - h) * 60); return h + ":" + String(m).padStart(2, "0"); };
+
+function field(i, f) {
+  const [col, label, unit, type, o = {}] = f;
+  let v = dval(i, col);
+  const id = "f_" + col;
+  let ctl;
+  if (type === "ro") return `<div class="f tile" data-col="${col}"><label>${esc(label)}</label><div class="ro">${esc(v || "–")}</div></div>`;
+  if (type === "scale" || type === "yn" || type === "session") {
+    let opts;
+    if (type === "scale") { opts = []; for (let k = o.min; k <= o.max; k++) opts.push(String(k)); }
+    else if (type === "yn") opts = ["Y","N"];
+    else { const p = planFor(dateForIndex(i)); const codes = p?.week === 0 ? ["I1","I2","I3"] : ["D1","D2","D3","D4","D5","D6"]; opts = [...codes, "Rest", "Missed"]; }
+    ctl = `<div class="chips eq" style="--n:${opts.length > 6 ? Math.ceil(opts.length / 2) : opts.length}" data-col="${col}" role="group" aria-label="${esc(label)}">${opts.map(x => `<button type="button" data-v="${x}" class="${String(v) === x ? "on" : ""}">${x}</button>`).join("")}</div>`;
+    return `<div class="f wide" data-col="${col}"><label>${esc(label)}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx"></div></div>`;
+  }
+  if (type === "hours") v = v === "" ? "" : hoursOut(v);
+  if (type === "time") v = String(v).slice(0, 5);
+  const im = type === "int" ? "numeric" : (type === "text" || type === "time") ? "text" : "decimal";
+  const extra = [];
+  if (o.auto) { const a = dval(i, o.auto); if (a !== "") extra.push(`${o.autoL}: <b>${esc(a)}</b>`); }
+  if (o.target) { const t = tgt(o.target); if (t !== "") extra.push(`${o.targetL || "Target"}: <b>${esc(t)}</b>`); }
+  if (type === "text") ctl = `<input id="${id}" type="text" class="txt" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">`;
+  else if (type === "time") ctl = `<input id="${id}" type="time" data-col="${col}" data-type="${type}" value="${esc(v)}">`;
+  else ctl = `<input id="${id}" inputmode="${im}" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">`;
+  return `<div class="f ${type === "text" ? "wide" : "tile"}" data-col="${col}"><label for="${id}">${esc(label)}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx">${extra.join(" · ")}</div></div>`;
+}
+function secCount(i, key) { const fs = F[key].filter(f => f.length > 1 && f[3] !== "ro"); return [fs.filter(f => dval(i, f[0]) !== "").length, fs.length]; }
+
+function viewToday() {
+  const t0 = today0();
+  if (tDay == null) tDay = Math.min(Math.max(0, dailyIndexFor(t0)), D.daily.length - 1);
+  const i = tDay, dt = dateForIndex(i), p = planFor(dt);
+  const isToday = dt.getTime() === t0.getTime();
+  const pcode = p?.code, pname = pcode ? (p.week === 0 ? INTRO[pcode][1] : (sessNames[pcode] || pcode)).replace(" - ", ": ") : "Rest day";
+  const wk = dval(i, "C"), phase = dval(i, "E");
+  $("top").innerHTML = `<div class="wrap"><div class="tr"><div><h1>${isToday ? "Today" : fmtDate(dt)}</h1><div class="sub">${esc(fmtDate(dt))} · ${wk === "0" ? "Intro" : "Week " + esc(wk)}${phase && phase !== "Intro" ? " · " + esc(phase) : ""}</div></div>
+    <div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div></div></div>`;
+  const hr = new Date().getHours(), openKey = !isToday ? "" : hr < 11 ? "morning" : hr < 19 ? "training" : "day";
+  let h = `<section class="card"><div class="plan"><div><div class="sub">Plan</div><b>${esc(pname)}</b></div>${pcode ? `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>` : ""}</div></section>`;
+  for (const [key, title, sub] of SECS) {
+    const [n, tot] = secCount(i, key);
+    h += `<details class="sec" data-sec="${key}" ${key === openKey || (!openKey && key === "morning") ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span></summary><div class="secbody">`;
+    let buf = [];
+    const flushBuf = () => { if (buf.length) h += `<div class="g2">${buf.join("")}</div>`; buf = []; };
+    for (const f of F[key]) {
+      if (f.length === 1) { flushBuf(); h += `<h3>${esc(f[0])}</h3>`; continue; }
+      const html = field(i, f);
+      if (/class="f (wide)/.test(html)) { flushBuf(); h += html; } else buf.push(html);
+    }
+    flushBuf();
+    h += `</div></details>`;
+  }
+  $("view").innerHTML = h;
+}
+function queueCell(col, val, fEl) {
+  pending[col] = val; fEl?.classList.remove("saved", "bad"); fEl?.classList.add("saving");
+  clearTimeout(pendTimer); pendTimer = setTimeout(saveCells, 500);
+}
+async function saveCells() {
+  const i = tDay, r = D0 + i, cols = Object.keys(pending); if (!cols.length) return;
+  const data = cols.map(c => ({ range: `Daily!${c}${r}`, values: [[textSafe(pending[c])]] }));
+  for (const c of cols) { const row = D.daily[i] || (D.daily[i] = []); while (row.length <= colIdx(c)) row.push(""); row[colIdx(c)] = pending[c]; delete pending[c]; }
+  ls.set("gl.cache", D);
+  const ok = await enqueue(data);
+  for (const c of cols) { const el = document.querySelector(`.f[data-col="${c}"]`); if (el) { el.classList.remove("saving"); el.classList.add(ok ? "saved" : "bad"); } }
+  if (ok) refreshDailyRow(i);
+  updateSecTicks();
+}
+async function refreshDailyRow(i) {
+  try {
+    const [v] = await getRanges([`Daily!A${D0 + i}:BK${D0 + i}`]);
+    D.daily[i] = v[0] || []; ls.set("gl.cache", D);
+    if (route !== "today" || tDay !== i) return;
+    for (const f of [...F.morning, ...F.training, ...F.day]) {
+      if (f.length < 2) continue;
+      const el = document.querySelector(`.f[data-col="${f[0]}"]`); if (!el) continue;
+      if (f[3] === "ro") el.querySelector(".ro").textContent = dval(i, f[0]) || "–";
+      else if (f[4]?.auto) { const a = dval(i, f[4].auto); const fx = el.querySelector(".fx"); if (a !== "" && fx) fx.innerHTML = `${f[4].autoL}: <b>${esc(a)}</b>`; }
+    }
+  } catch (_) {}
+}
+function updateSecTicks() {
+  document.querySelectorAll("details.sec").forEach(d => { const [n, t] = secCount(tDay, d.dataset.sec); const tk = d.querySelector(".tick"); tk.textContent = n + "/" + t; tk.classList.toggle("ok", n === t); });
+}
+
+/* ================= TRAIN ================= */
+let week = null, day = null;
+function defaultPick() {
+  const p = planFor(today0());
+  if (!p) return [0, "I1"];
+  if (p.code) return [p.week, p.code];
+  return p.week === 0 ? [1, "D1"] : [Math.min(24, p.week + 1), "D1"];
+}
+const dayRows = (w, d) => rows.filter(x => x.week === w && x.day === d);
+const loggedSets = x => x.s.filter(s => s.reps !== "").length;
+const dayDone = (w, d) => { const rs = dayRows(w, d); return rs.length && rs.every(x => loggedSets(x) >= x.sets); };
+const maxWeek = () => rows.reduce((a, x) => Math.max(a, x.week), 0);
+
+function trainHeader() {
+  const codes = week === 0 ? ["I1","I2","I3"] : ["D1","D2","D3","D4","D5","D6"];
+  if (!codes.includes(day)) day = codes[0];
+  const nm = (week === 0 ? INTRO[day][1] : (sessNames[day] || day)).replace(" - ", ": ");
+  const rs = dayRows(week, day), tot = rs.reduce((a, x) => a + x.sets, 0), done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0);
+  $("top").innerHTML = `<div class="wrap"><div class="tr"><div><h1>${esc(nm)}</h1><div class="sub">${week === 0 ? "" : (week === 9 ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>
+    <div class="wk"><button type="button" data-act="wdown" aria-label="Previous week">‹</button><span class="num">${week === 0 ? "Intro" : "Week " + week}</span><button type="button" data-act="wup" aria-label="Next week">›</button></div></div>
+    <div class="days">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${dayDone(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : WD[c]}</button>`).join("")}</div>
+    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div></div>`;
+}
+function card(x, i) {
+  const tags = [...x.name.matchAll(/\(SS-([A-Z])\)|\[(LP|SH)\]/g)];
+  const ss = tags.find(t => t[1])?.[1], fin = tags.find(t => t[2])?.[2];
+  const p = prog[x.plain] || {}, rs = dayRows(week, day);
+  const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
+  const n = Math.max(x.sets, loggedSets(x) ? x.s.reduce((a, s, k) => s.reps !== "" ? k + 1 : a, 0) : 0);
+  const lastReps = (x.last.split(" x ")[1] || "").split(",").map(t => t.trim());
+  const done = x.sets && loggedSets(x) >= x.sets;
+  const draft = ls.get("gl.loaddraft", {})[x.r];
+  let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
+  <div class="ch"><div><h2>${esc(nice(x.plain))}</h2><div class="tags">${ss ? `<span class="tag a">Superset ${esc(ss)}${partner ? " · with " + esc(nice(partner.plain)) : ""}</span>` : ""}${fin ? `<span class="tag f">${fin === "LP" ? "Partials on last set" : "15 s stretch hold on last set"}</span>` : ""}${/^swap:/.test(x.notes) ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
+  <div class="meta"><span><b>${x.sets}</b> sets</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}</b></span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
+  <div class="last">${x.last ? "Last week: " + esc(x.last) : "No previous session yet"}</div>
+  ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
+  <div class="load"><label for="ld${i}">Load kg</label><button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(x.load || draft || (x.last.split(" kg")[0] || ""))}" data-a="load"><button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>
+  <div class="sh"><span>Set</span><span style="text-align:center">Reps</span><span style="text-align:center">Reps in reserve</span><span></span></div>`;
+  for (let k = 0; k < Math.max(1, n); k++) {
+    const s = x.s[k], saved = s.reps !== "";
+    h += `<div class="set ${saved ? "saved" : ""}" data-k="${k}"><span class="n">${k + 1}</span>
+    <input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(lastReps[k] || "reps")}" value="${esc(s.reps)}" data-a="reps">
+    <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}</div>
+    <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
+  }
+  if (fin) h += `<div class="fin">Last set: ${fin === "LP" ? "after failure, 4–6 half reps in the stretched half." : "after the last rep, hold the stretch for 15 s."}</div>`;
+  const fl = x.flag, gN = (fl.match(/\bG\b/g) || []).length, pv = (fl.match(/\bP(\d+)/) || [])[1];
+  h += `<div class="chips flags">
+    <button type="button" data-a="fG" class="${gN ? "on" : ""}">Grip/other limited${gN ? " ×" + gN : ""}</button>
+    <button type="button" data-a="fC" class="${/\bC\b/.test(fl) ? "on" : ""}">Elbow click</button>
+    <button type="button" data-a="fP" class="${pv ? "on" : ""}">Pain${pv ? " " + pv + "/10" : ""}</button>
+    ${fin === "LP" ? [4,5,6].map(v => `<button type="button" data-a="fLP" data-v="${v}" class="${fl.includes("LP" + v) ? "on" : ""}">LP${v}</button>`).join("") : ""}
+    ${fin === "SH" ? `<button type="button" data-a="fSH" class="${/SH\d+/.test(fl) ? "on" : ""}">SH15</button>` : ""}
+    <button type="button" data-a="fF" class="${/\bF\b/.test(fl) ? "on" : ""}">Failure test</button></div>
+    <div class="chips pain" hidden>${[0,1,2,3,4,5,6,7,8,9,10].map(v => `<button type="button" data-a="pv" data-v="${v}">${v}</button>`).join("")}</div>
+  <div class="notes"><input placeholder="Notes" value="${esc(x.notes)}" data-a="notes" aria-label="Notes">
+  <select data-a="swap" aria-label="Swap exercise"><option value="">Swap…</option>${[p.alt1, p.alt2].filter(Boolean).map(a => `<option>${esc(a)}</option>`).join("")}</select></div>
+  <div class="fb">${feedback(x)}</div>
+  ${loggedSets(x) || x.flag || x.notes ? `<div class="hint">To clear one set: tap its ✓ twice.</div><button type="button" class="reset" data-a="reset">Reset this exercise</button>` : ""}</section>`;
+  return h;
+}
+function feedback(x) {
+  const bits = [];
+  if (loggedSets(x)) bits.push("Hard sets <b>" + esc(x.hard || "0") + "</b>");
+  if (x.vs) bits.push("Set 1 vs last week <b>" + esc(x.vs) + "</b>");
+  return bits.join(" · ");
+}
+function viewTrain() {
+  if (week == null) { const ui = ls.get("gl.ui", {}); [week, day] = ui.week != null ? [ui.week, ui.day] : defaultPick(); }
+  ls.set("gl.ui", { week, day });
+  trainHeader();
+  const rs = dayRows(week, day);
+  $("view").innerHTML = rs.length ? rs.map(x => card(x, rows.indexOf(x))).join("") : `<div class="empty">No session here. Pick another day.</div>`;
+}
+function rowVals(x) { return [x.load, ...x.s.flatMap(s => [s.reps, s.rir])]; }
+async function writeLog(x, kind) {
+  const data = kind === "sets" ? [{ range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }]
+    : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }]
+    : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
+  cacheLog(x);
+  const ok = await enqueue(data);
+  if (ok) {
+    try { const [v] = await getRanges([`Log!U${x.r}:W${x.r}`]); const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); } catch (_) {}
+  }
+  return ok;
+}
+function cacheLog(x) {
+  const v = D.log[x.r - 5] || (D.log[x.r - 5] = []); while (v.length < 23) v.push("");
+  [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
+  ls.set("gl.cache", D);
+}
+function markSessionDone() {
+  // first saved set of today's planned session -> Daily "Session done"
+  const p = planFor(today0()); if (!p || p.week !== week || p.code !== day) return;
+  const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length || dval(i, "G")) return;
+  const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 6) row.push(""); row[6] = day;
+  enqueue([{ range: `Daily!G${D0 + i}`, values: [[day]] }]);
+}
+
+/* rest timer */
+let tEnd = 0, tInt = null, ac = null;
+const fmtT = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+function restSec(t) { const m = String(t).match(/([\d.]+)\s*(min|s)/); return m ? Math.round(+m[1] * (m[2] === "min" ? 60 : 1)) : 90; }
+function audioInit() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (_) {} }
+function beep() { if (!settings.sound) return; try { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + .35); } catch (_) {} }
+function startRest(x, k) {
+  const p = prog[x.plain] || {}, rs = dayRows(week, day), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
+  const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
+  let txt = x.sets - loggedSets(x) > 0 ? "Set " + (k + 2) + " next · " + nice(x.plain) : "Exercise done · next exercise";
+  if (partner && loggedSets(partner) < partner.sets) txt = "Superset · go to " + nice(partner.plain);
+  $("tX").textContent = txt; tEnd = Date.now() + restSec(p.rest) * 1000;
+  $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
+}
+function tick() { const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("tT").textContent = fmtT(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
+$("tMinus").onclick = () => { tEnd -= 15000; tick(); };
+$("tPlus").onclick = () => { tEnd += 15000; $("timer").classList.remove("go"); tick(); };
+$("tSkip").onclick = () => { clearInterval(tInt); $("timer").classList.remove("on", "go", "keep"); };
+
+/* ================= PROGRESS ================= */
+const RV = { week: 0, start: 1, bw: 2, chg: 3, kcal: 4, prot: 5, steps: 6, sleep: 7, rest: 8, rec: 9, hrv: 10, rhr: 11, sessions: 23 };
+const REGIONS = ["Chest - upper","Chest - mid/lower","Quads - vasti","Quads - rectus femoris","Hamstrings","Adductors","Glutes","Calves","Front delts","Side delts","Rear delts","Lats","Upper back","Traps","Biceps","Triceps - long head","Triceps - lateral/medial","Forearms","Abs"];
+const PRI = new Set(["Chest - upper","Chest - mid/lower","Quads - vasti","Lats","Upper back"]);
+const GROUPS = [["Chest","BB","BC","AY","AZ"],["Quads","BG","BH","BD","BE"],["Back","BL","BM","BI","BJ"],["Everything else","BN","BO",null,null]];
+let pWeek = null;
+const rv = (w, col) => (D.review[w] || [])[typeof col === "number" ? col : colIdx(col)] ?? "";
+function reviewWeekDefault() {
+  const d = Math.round((today0() - start) / dayMs);
+  if (d < 6) return 0;                      // nothing to review before the first Sunday of week 1
+  return Math.min(24, Math.floor((d + 1) / 7));  // on Sunday of week w, review week w
+}
+function lineChart(pts, avg) {
+  const W = 340, H = 140, L = 30, R = 8, T = 10, B = 22;
+  const all = [...pts, ...avg].map(p => p[1]); if (!all.length) return `<div class="empty" style="padding:20px">No weigh-ins yet.</div>`;
+  const xs = [...pts, ...avg].map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 6);
+  let y0 = Math.floor(Math.min(...all) - .5), y1 = Math.ceil(Math.max(...all) + .5);
+  const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Body weight chart">`;
+  for (let g = 0; g <= 2; g++) { const yv = y0 + (y1 - y0) * g / 2; s += `<line x1="${L}" x2="${W - R}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="var(--line)"/><text x="${L - 4}" y="${Y(yv) + 4}" text-anchor="end">${yv.toFixed(1)}</text>`; }
+  s += pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.5" fill="var(--mut)" opacity=".6"/>`).join("");
+  if (avg.length > 1) s += `<polyline fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round" points="${avg.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>`;
+  const lbl = d => { const dt = dateForIndex(d); return dt.getDate() + " " + dt.toLocaleDateString("en-GB", { month: "short" }); };
+  s += `<text x="${L}" y="${H - 6}">${lbl(x0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${lbl(x1)}</text></svg>`;
+  return s;
+}
+function spark(vals) {
+  const v = vals.map((y, x) => [x, y]).filter(p => p[1] != null); if (v.length < 2) return "";
+  const W = 80, H = 24, ys = v.map(p => p[1]), a = Math.min(...ys), b = Math.max(...ys) || a + 1, xm = v[v.length - 1][0] || 1;
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline fill="none" stroke="var(--red)" stroke-width="2" points="${v.map(p => (p[0] / xm * (W - 4) + 2) + "," + (H - 3 - (p[1] - a) / ((b - a) || 1) * (H - 6))).join(" ")}"/></svg>`;
+}
+function viewProgress() {
+  if (pWeek == null) pWeek = reviewWeekDefault();
+  const w = pWeek;
+  $("top").innerHTML = `<div class="wrap"><div class="tr"><div><h1>Progress</h1><div class="sub">Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}</div></div>
+    <div class="wk"><button type="button" data-act="pdown" aria-label="Previous week">‹</button><span class="num">${w === 0 ? "Intro" : "Week " + w}</span><button type="button" data-act="pup" aria-label="Next week">›</button></div></div></div>`;
+  let h = "";
+  // Sunday review
+  if (w >= 1) {
+    h += `<section class="card"><div class="ch"><div><h2>Sunday review</h2><div class="sub">Your decision sets the sets for week ${w + 1}. Blue outline = the plan's suggestion. Blank = HOLD.</div></div></div>`;
+    for (const [g, sug, dec, idx, vs] of GROUPS) {
+      const s = rv(w, sug), d = rv(w, dec);
+      h += `<div class="grp"><div class="tr"><b>${g}</b><span class="sub">${idx ? "Index " + esc(rv(w, idx) || "–") + (rv(w, vs) ? " · " + esc(rv(w, vs)) + " vs last wk" : "") : ""}</span></div>
+        <div class="sub">Suggested: <b>${esc(s || "–")}</b></div>
+        <div class="dec" data-dec="${dec}">${["ADD","HOLD","CUT","DELOAD"].map(o => `<button type="button" data-v="${o}" class="${d === o ? "on" : ""} ${String(s).toUpperCase().startsWith(o) ? "sug" : ""}">${o}</button>`).join("")}</div></div>`;
+    }
+    h += `<div class="notes"><input placeholder="Review note" value="${esc(rv(w, "BP"))}" data-act="rnote" aria-label="Review note"></div></section>`;
+  }
+  // body weight
+  const pts = [], avg = [];
+  D.daily.forEach((r, i) => { const a = num(r[colIdx("I")]), b = num(r[colIdx("J")]); if (r[colIdx("I")] !== undefined && r[colIdx("I")] !== "" && a != null) pts.push([i, a]); if (r[colIdx("J")] !== "" && b != null && pts.length) avg.push([i, b]); });
+  const lastAvg = avg.length ? avg[avg.length - 1][1] : null, sw = num(tgt("Start bodyweight"));
+  h += `<section class="card"><h2>Body weight</h2><div class="kpis">
+    <div class="kpi"><div class="v">${lastAvg != null ? lastAvg.toFixed(1) : "–"}</div><div class="l">7-day avg kg</div></div>
+    <div class="kpi"><div class="v">${esc(rv(w, RV.chg) || "–")}</div><div class="l">Change this week</div></div>
+    <div class="kpi"><div class="v ${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "up" : "down") : ""}">${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "+" : "") + (lastAvg - sw).toFixed(1) : "–"}</div><div class="l">Since start (${sw ?? "–"} kg)</div></div></div>
+    ${lineChart(pts, avg)}<div class="hint">Dots = morning weigh-ins. Red line = 7-day average. Target gain from week 3: ${esc(tgt("Target gain, low"))}–${esc(tgt("Target gain, high"))} kg a week.</div>
+    <div class="hint">${esc(tgt("Calorie advice"))}</div></section>`;
+  // sets per region
+  const vals = REGIONS.map((n, k) => [n, num(rv(w, 24 + k)) || 0]);
+  const mx = Math.max(10, ...vals.map(v => v[1]));
+  h += `<section class="card"><h2>Hard sets this week</h2><div class="sub">Sessions done: ${esc(rv(w, RV.sessions) || "0")}. Red = priority muscles.</div><div class="bars">${vals.map(([n, v]) => `<div class="bar ${PRI.has(n) ? "p" : ""}"><span>${esc(n)}</span><span class="tr2"><i style="width:${100 * v / mx}%"></i></span><span class="v">${v ? (Math.round(v * 10) / 10) : "–"}</span></div>`).join("")}</div></section>`;
+  // anchors
+  const anchorCols = [43,44,45,46,47,48,49];
+  const names = ["Pendulum squat (D1)","Incline press machine (30°) (D2)","Chest-supported T-bar row (D2)","Lat pulldown, neutral close (D2)","Romanian deadlift (D3)","Hack squat (D3)","Converging chest press (D4)"];
+  h += `<section class="card"><h2>Anchor lifts</h2><div class="sub">Set-1 index = load × (1 + (reps + RIR) / 30). Up = stronger in that rep range.</div><table class="t"><tr><th>Lift</th><th></th><th style="text-align:right">Wk ${w}</th></tr>
+    ${anchorCols.map((c, k) => { const series = D.review.slice(1, w + 1).map(r => num((r || [])[c])); return `<tr><td>${esc(names[k])}</td><td>${spark(series)}</td><td class="n">${esc(rv(w, c) || "–")}</td></tr>`; }).join("")}</table></section>`;
+  // recovery
+  const prev = w > 0 ? w - 1 : null;
+  const rec = [["Sleep h", RV.sleep],["Restorative h", RV.rest],["Recovery %", RV.rec],["HRV ms", RV.hrv],["RHR bpm", RV.rhr],["Calories", RV.kcal],["Protein g", RV.prot],["Steps", RV.steps]];
+  h += `<section class="card"><h2>Recovery and food</h2><div class="sub">Weekly averages from your daily check-ins.</div><table class="t"><tr><th></th><th style="text-align:right">Last wk</th><th style="text-align:right">This wk</th></tr>
+    ${rec.map(([l, c]) => `<tr><td>${l}</td><td class="n" style="color:var(--mut)">${prev != null ? esc(rv(prev, c) || "–") : "–"}</td><td class="n">${esc(rv(w, c) || "–")}</td></tr>`).join("")}</table></section>`;
+  $("view").innerHTML = h;
+}
+
+/* ================= ME ================= */
+function viewMe() {
+  const email = ls.get("gl.email", "");
+  $("top").innerHTML = `<div class="wrap"><h1>${esc(settings.name || "Me")}</h1><div class="sub">${esc(email || "Signed in with Google")}</div></div>`;
+  const tr = l => tgtRow(l);
+  let h = `<details class="sec" open><summary><div><h2>Profile</h2><div class="sub">Stored on this phone</div></div></summary><div class="secbody">
+    <div class="f"><label for="pName">Name</label><input id="pName" type="text" class="txt" data-set="name" value="${esc(settings.name)}"></div>
+    <div class="f"><label for="pH">Height<span class="u">cm</span></label><input id="pH" inputmode="numeric" data-set="height" value="${esc(settings.height)}"></div>
+    <div class="f"><label>Start weight<span class="u">kg</span></label><div class="ro">${esc(tgt("Start bodyweight") || "–")}</div></div>
+    <div class="f"><label>Current 7-day average<span class="u">kg</span></label><div class="ro">${esc(tgt("Current bodyweight") || "–")}</div></div></div></details>`;
+  h += `<details class="sec" open><summary><div><h2>Targets</h2><div class="sub">From the Targets tab. Protein, fat and carbs follow your weight.</div></div></summary><div class="secbody">
+    <div class="f wide" data-col="tcal"><label>Calorie target<span class="u">kcal a day · change only when the advice says so</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(tgt("Calorie advice"))}</div></div>
+    <div class="f"><label>Protein<span class="u">g a day</span></label><div class="ro">${esc(tgt("Protein target") || "–")}</div></div>
+    <div class="f"><label>Fat<span class="u">g a day</span></label><div class="ro">${esc(tgt("Fat target") || "–")}</div></div>
+    <div class="f"><label>Carbs<span class="u">g a day</span></label><div class="ro">${esc(tgt("Carbohydrate target") || "–")}</div></div>
+    <div class="f"><label>Caffeine before training<span class="u">mg</span></label><div class="ro">${esc(tgt("Caffeine dose") || "–")}</div></div>
+    <div class="f"><label for="pStart">Week 1 start<span class="u">a Monday · move it if you miss days</span></label><input id="pStart" type="date" data-act="start" value="${esc(tgt("Week 1 start"))}"></div></div></details>`;
+  h += `<details class="sec" open><summary><div><h2>Settings</h2></div></summary><div class="secbody">
+    <div class="f wide"><label>Rest timer sound</label><div class="chips" data-set="sound">${[["on",true],["off",false]].map(([l, v]) => `<button type="button" data-v="${v}" class="${settings.sound === v ? "on" : ""}">${l === "on" ? "On" : "Off"}</button>`).join("")}</div></div>
+    <div class="f wide"><label>Theme</label><div class="chips" data-set="theme">${["auto","light","dark"].map(v => `<button type="button" data-v="${v}" class="${(settings.theme || "auto") === v ? "on" : ""}">${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}</div></div>
+    <div class="f wide"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet</span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:13px"><div class="fx"><a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open the sheet</a></div></div>
+    <div class="f"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
+    <div class="f"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
+    <div class="f"><label>App version</label><div class="ro" style="color:var(--mut)">${esc(CFG.version || "")}</div></div></div></details>`;
+  $("view").innerHTML = h;
+}
+function applyTheme() { const t = settings.theme || "auto"; if (t === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; }
+
+/* ================= events ================= */
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("button,a[data-act]"); if (!b) return;
+  const act = b.dataset.act;
+  // global
+  if (act === "signin") return signIn(false);
+  if (act === "reauth") return signIn(true);
+  if (act === "flush") return flush();
+  if (act === "drop") { queue = []; ls.set("gl.queue", queue); syncBadge(); return; }
+  if (act === "reload") { await refresh(true); return; }
+  if (act === "signout") { ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; showSignIn(); return; }
+  // today
+  if (act === "dprev" || act === "dnext") { tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
+  if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; return; }
+  const fc = b.closest(".f .chips[data-col]");
+  if (fc) { const was = b.classList.contains("on"); fc.querySelectorAll("button").forEach(z => z.classList.remove("on")); if (!was) b.classList.add("on"); queueCell(fc.dataset.col, was ? "" : b.dataset.v, fc.closest(".f")); return; }
+  // me
+  const sc = b.closest(".chips[data-set]");
+  if (sc) { const k = sc.dataset.set; let v = b.dataset.v; if (k === "sound") v = v === "true"; settings[k] = v; saveSettings(); applyTheme(); render(); return; }
+  if (act === "cal-" || act === "cal+") {
+    const r = tgtRow("Calorie target, now"); const cur = num(tgt("Calorie target, now")) || 2300; const nv = cur + (act === "cal+" ? 50 : -50);
+    D.targets[r - 1][1] = String(nv); ls.set("gl.cache", D); $("calV").textContent = nv;
+    clearTimeout(viewMe.t); viewMe.t = setTimeout(async () => { if (await enqueue([{ range: `Targets!B${r}`, values: [[nv]] }])) refresh(false); }, 700);
+    return;
+  }
+  // progress
+  if (act === "pdown" || act === "pup") { pWeek = Math.min(24, Math.max(0, pWeek + (act === "pup" ? 1 : -1))); render(); return; }
+  const dc = b.closest(".dec[data-dec]");
+  if (dc) {
+    const was = b.classList.contains("on"), v = was ? "" : b.dataset.v;
+    dc.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === b && !was));
+    const r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []); while (rowv.length <= colIdx(dc.dataset.dec)) rowv.push(""); rowv[colIdx(dc.dataset.dec)] = v;
+    if (await enqueue([{ range: `'Weekly Review'!${dc.dataset.dec}${r}`, values: [[v]] }])) refresh(false);
+    return;
+  }
+  // train
+  if (act === "wdown" || act === "wup") { week = Math.min(maxWeek(), Math.max(0, week + (act === "wup" ? 1 : -1))); render(); return; }
+  if (b.dataset.tday) { day = b.dataset.tday; render(); scrollTo(0, 0); return; }
+  const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
+  const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
+  const rerender = () => { trainHeader(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl; fresh.outerHTML = card(x, rows.indexOf(x)); };
+  if (a === "ld-" || a === "ld+") { const v = num(ld.value) || 0; ld.value = Math.max(0, v + (a === "ld+" ? 2.5 : -2.5)); x.load = ld.value; draftLoad(x); return; }
+  const setEl = b.closest(".set");
+  if (a === "rir") { setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); return; }
+  if (a === "reset") {
+    if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
+    x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…";
+    rerender(); await writeLog(x, "all"); rerender(); return;
+  }
+  if (a === "save") {
+    const k = +setEl.dataset.k, reps = setEl.querySelector("[data-a=reps]").value.trim(), on = setEl.querySelector(".rir .on"), cur = x.s[k];
+    if (cur.reps !== "" && reps === String(cur.reps) && on && String(Math.min(4, +cur.rir)) === on.dataset.v) {
+      if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Clear"; setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
+      x.s[k] = { reps: "", rir: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; }
+      rerender(); await writeLog(x, "sets"); rerender(); return;
+    }
+    if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
+    x.load = ld.value.trim(); x.s[k] = { reps, rir: on.dataset.v };
+    audioInit(); startRest(x, k); rerender(); markSessionDone();
+    const ok = await writeLog(x, "sets"); rerender();
+    if (!ok) { const fb = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fb`); if (fb) fb.innerHTML = `<span style="color:var(--amb)">Saved on this phone. It goes to the sheet when the sign-in or signal is back.</span>`; }
+    return;
+  }
+  const flagActs = { fG: f => { const n = (f.filter(t => t === "G").length + 1) % 4; return [...f.filter(t => t !== "G"), ...Array(n).fill("G")]; },
+    fC: f => f.includes("C") ? f.filter(t => t !== "C") : [...f, "C"], fF: f => f.includes("F") ? f.filter(t => t !== "F") : [...f, "F"],
+    fSH: f => f.some(t => /^SH/.test(t)) ? f.filter(t => !/^SH/.test(t)) : [...f, "SH15"], fLP: f => [...f.filter(t => !/^LP/.test(t)), "LP" + b.dataset.v],
+    pv: f => [...f.filter(t => !/^P\d/.test(t)), ...(+b.dataset.v > 0 ? ["P" + b.dataset.v] : [])] };
+  if (a === "fP") { const p = cardEl.querySelector(".pain"); p.hidden = !p.hidden; return; }
+  if (flagActs[a]) { x.flag = flagActs[a](x.flag.split(/\s+/).filter(Boolean)).join(" "); rerender(); await writeLog(x, "flags"); return; }
+});
+function flash(setEl, t) { let e = setEl.querySelector(".err"); if (!e) { e = document.createElement("span"); e.className = "err"; setEl.append(e); } e.textContent = t; }
+function draftLoad(x) { const d = ls.get("gl.loaddraft", {}); d[x.r] = x.load; ls.set("gl.loaddraft", d); }
+
+document.addEventListener("change", async ev => {
+  const el = ev.target;
+  // today fields
+  if (el.dataset.col && el.dataset.type) {
+    const fEl = el.closest(".f"), type = el.dataset.type; let v = el.value.trim();
+    const fx = fEl.querySelector(".fx");
+    if (type === "hours") { const h2 = hoursIn(v); if (h2 == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Use 8:18 or 8.3"; return; } v = h2; }
+    else if (type === "num" || type === "int") { if (v !== "" && num(v) == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Numbers only"; return; } if (v !== "") v = String(num(v)); }
+    fx.classList.remove("bad"); fEl.classList.remove("bad");
+    if (String(dval(tDay, el.dataset.col)) === v && !(el.dataset.col in pending)) return;
+    queueCell(el.dataset.col, v, fEl); return;
+  }
+  // me
+  if (el.dataset.set) { settings[el.dataset.set] = el.value.trim(); saveSettings(); if (el.dataset.set === "sheetId") refresh(true); return; }
+  if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; D.targets[r - 1][1] = el.value; digest(); if (await enqueue([{ range: `Targets!B${r}`, values: [[el.value]] }])) refresh(false); return; }
+  if (el.dataset.act === "rnote") { const r = WR0 + pWeek; enqueue([{ range: `'Weekly Review'!BP${r}`, values: [[textSafe(el.value.trim())]] }]); return; }
+  // train
+  const cardEl = el.closest(".card[data-i]"); if (!cardEl) return;
+  const x = rows[+cardEl.dataset.i];
+  if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); return; }
+  if (el.dataset.a === "notes" || el.dataset.a === "swap") {
+    if (el.dataset.a === "swap") { if (!el.value) return; const ni = cardEl.querySelector("[data-a=notes]"); ni.value = "swap: " + el.value + (x.notes && !x.notes.startsWith("swap:") ? " · " + x.notes : ""); }
+    x.notes = cardEl.querySelector("[data-a=notes]").value.trim();
+    await writeLog(x, "flags");
+    const fb = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fb`); if (fb) fb.innerHTML = feedback(x);
+  }
+});
+// Today number fields: save while typing stops, not only on blur
+document.addEventListener("input", ev => {
+  const el = ev.target; if (!el.dataset.col || !el.dataset.type || ["time","hours"].includes(el.dataset.type)) return;
+  clearTimeout(el._t); el._t = setTimeout(() => el.dispatchEvent(new Event("change", { bubbles: true })), 1200);
+});
+
+/* ================= boot ================= */
+function showSignIn(msg) {
+  $("tabs").hidden = true; $("top").innerHTML = "";
+  $("view").innerHTML = `<div class="splash"><img src="icons/icon-192.png" alt=""><h1>Gym log</h1>
+    <p>${msg || "Sign in with the Google account that owns your training sheet."}</p>
+    ${CFG.clientId ? `<button class="btn full" type="button" data-act="signin">Sign in with Google</button>` : `<div class="msg warn">Setup is not finished: the Google client ID is missing.</div>`}
+    ${navigator.standalone === false && /iPhone|iPad/.test(navigator.userAgent) ? `<p class="hint">Tip: Share → Add to Home Screen to use it like an app.</p>` : ""}</div>`;
+}
+async function refresh(full) {
+  try {
+    await loadAll();
+    if (document.activeElement && document.activeElement.matches("input,select,textarea")) return;  // do not re-render under the thumb
+    render();
+  } catch (e) {
+    if (e.code === "auth") { if (!queue.length) signInBanner(); }
+    else if (e.code === "offline") { if (!D) $("view").innerHTML = `<div class="empty">No signal and nothing saved on this phone yet.</div>`; }
+    else { $("banner").innerHTML = `<div class="msg bad">Could not read the sheet: ${esc(e.msg || e.code)}<br><button type="button" data-act="reload">Try again</button></div>`; $("banner").dataset.kind = "err"; }
+    if (full) render();
+  }
+}
+function signInBanner() { $("banner").dataset.kind = "auth"; $("banner").innerHTML = `<div class="msg warn">Your Google sign-in ran out. <button type="button" data-act="reauth">Sign in again</button></div>`; }
+
+async function boot() {
+  applyTheme();
+  handleRedirect();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (!CFG.clientId) return showSignIn();
+  const err = ls.get("gl.authErr");
+  const signedBefore = ls.get("gl.signedIn", false);
+  // Proactive silent refresh: a token with under 25 min left will not last a session.
+  if (!token(25 * 60) && signedBefore && navigator.onLine && !(err && Date.now() - err.t < 60000)) { signIn(true); return; }
+  if (!token() && !D) return showSignIn(err ? "Please sign in again." : undefined);
+  $("tabs").hidden = false;
+  digest(); go();
+  if (token()) { fetchEmail(); await flush(); await refresh(false); }
+  else signInBanner();
+}
+boot();
+})();
