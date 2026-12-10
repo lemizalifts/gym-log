@@ -343,3 +343,4 @@ body:has(.splash){background:#0E0E0E}
 .prs b{font-family:"Dela Gothic One",sans-serif;font-weight:400;text-transform:uppercase}
 .prs span{font-size:14px;color:var(--mut)}
 .wordmark{font-size:34px}
+.chips.eq button{font-size:13px;line-height:1.1;padding:0 4px}

@@ -178,7 +178,7 @@ const F = {
     ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["BB","Soreness: chest","1 = none, 5 = very","scale",{min:1,max:5}], ["BC","Soreness: quads","","scale",{min:1,max:5}], ["BD","Soreness: back","","scale",{min:1,max:5}]
   ],
   training: [
-    ["Session"], ["G","Session done","","session"], ["H","Low-priority day","drop sets allowed","yn"], ["BA","Session RPE","1–10, whole session","scale",{min:1,max:10}],
+    ["Session"], ["G","Session done","fills itself when you log your first set","session"], ["H","Low-priority day","drop sets allowed","yn"], ["BA","Session RPE","1–10, whole session","scale",{min:1,max:10}],
     ["Whoop workout"], ["AP","Workout strain","","num"], ["AQ","Duration","min","int"], ["AR","Average HR","bpm","int"], ["AS","Max HR","bpm","int"], ["AT","Calories","kcal","int"], ["AU","HR zones 1–3","min","int"], ["AV","HR zones 4–5","min","int"],
     ["From the log"], ["BG","Hard sets done","","ro"], ["BH","Performance vs last week","","ro"]
   ],
@@ -203,6 +203,7 @@ function hoursIn(v) {
 }
 const hoursOut = v => { const n = num(v); if (n == null) return ""; const h = Math.floor(n), m = Math.round((n - h) * 60); return h + ":" + String(m).padStart(2, "0"); };
 
+const sessLabel = c => INTRO[c] ? "Intro " + c.slice(1) : (sessNames[c] ? sessNames[c].split(" - ")[0] : c);
 function field(i, f) {
   const [col, label, unit, type, o = {}] = f;
   let v = dval(i, col);
@@ -214,7 +215,7 @@ function field(i, f) {
     if (type === "scale") { opts = []; for (let k = o.min; k <= o.max; k++) opts.push(String(k)); }
     else if (type === "yn") opts = ["Y","N"];
     else { const p = planFor(dateForIndex(i)); const codes = p?.week === 0 ? ["I1","I2","I3"] : ["D1","D2","D3","D4","D5","D6"]; opts = [...codes, "Rest", "Missed"]; }
-    ctl = `<div class="chips eq" style="--n:${opts.length > 6 ? Math.ceil(opts.length / 2) : opts.length}" data-col="${col}" role="group" aria-label="${esc(label)}">${opts.map(x => `<button type="button" data-v="${x}" class="${String(v) === x ? "on" : ""}">${x}</button>`).join("")}</div>`;
+    ctl = `<div class="chips eq" style="--n:${type === "session" ? (opts.length > 6 ? 4 : 3) : (opts.length > 6 ? Math.ceil(opts.length / 2) : opts.length)}" data-col="${col}" role="group" aria-label="${esc(label)}">${opts.map(x => `<button type="button" data-v="${x}" class="${String(v) === x ? "on" : ""}">${type === "session" ? sessLabel(x) : x}</button>`).join("")}</div>`;
     return `<div class="f wide" data-col="${col}"><label>${esc(label)}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx"></div></div>`;
   }
   if (type === "hours") v = v === "" ? "" : hoursOut(v);
