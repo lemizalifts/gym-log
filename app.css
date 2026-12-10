@@ -323,3 +323,5 @@ body:has(.splash){background:#0E0E0E}
 .onboard .obtour>div{border-color:#3A3833}
 
 @font-face{font-family:"Space Mono";font-weight:700;font-display:swap;src:url(fonts/space-mono-latin-700-normal.woff2) format("woff2")}
+.lockup{display:block;width:min(56vw,220px);height:auto;margin:0 0 14px -6px}
+.wordmark{font-size:44px;line-height:1}

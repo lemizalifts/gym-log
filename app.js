@@ -767,7 +767,7 @@ function drawOnboarding() {
   const el = $("onboard"); if (!el || !ob) return;
   const tw = D ? tgt("Current bodyweight") : "";
   const pages = [
-    `<div class="wordmark">Gym<br>Nut<span class="k">TRAIN · LOG · GROW</span></div><p class="lead" style="margin-top:18px">Your plan, your log and your coach in one app.</p>
+    `<img src="icons/lockup.svg" class="lockup" alt=""><div class="wordmark">Gym Nut<span class="k">TRAIN · LOG · GROW</span></div><p class="lead" style="margin-top:18px">Your plan, your log and your coach in one app.</p>
      <ul class="obl"><li><b>Train</b> with every set, rest and cue for today's session.</li><li><b>Check in</b> each morning in under a minute.</li><li><b>Review</b> each Sunday: the app suggests ADD, HOLD or CUT for each muscle group.</li></ul>`,
     `<h1>About you</h1><p class="lead">Stored on this phone. Your weight goes to today's row in the sheet.</p>
      <div class="f wide"><label for="obName">Name</label><input id="obName" type="text" class="txt" value="${esc(settings.name)}" autocomplete="off"></div>
@@ -819,7 +819,7 @@ document.addEventListener("click", ev => {
 
 function showSignIn(msg) {
   $("tabs").hidden = true; $("top").innerHTML = "";
-  $("view").innerHTML = `<div class="splash"><div class="blocks" aria-hidden="true"><i style="right:-40px;top:3%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(3% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-20px;bottom:14%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:40px;bottom:8%;width:28px;height:28px;background:#FF2E7E"></i><i style="right:24px;bottom:22%;width:14px;height:90px;background:#ECE8DF"></i></div><div class="wordmark">Gym<br>Nut<span class="k">TRAIN · LOG · GROW</span></div>
+  $("view").innerHTML = `<div class="splash"><div class="blocks" aria-hidden="true"><i style="right:-40px;top:3%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(3% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-20px;bottom:14%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:40px;bottom:8%;width:28px;height:28px;background:#FF2E7E"></i><i style="right:24px;bottom:22%;width:14px;height:90px;background:#ECE8DF"></i></div><img src="icons/lockup.svg" class="lockup" alt=""><div class="wordmark">Gym Nut<span class="k">TRAIN · LOG · GROW</span></div>
     <p>${msg || "Sign in with the Google account that owns your training sheet."}</p>
     ${CFG.clientId ? `<button class="btn full" type="button" data-act="signin">Sign in with Google</button>` : `<div class="msg warn">Setup is not finished: the Google client ID is missing.</div>`}
     ${navigator.standalone === false && /iPhone|iPad/.test(navigator.userAgent) ? `<p class="hint">Tip: Share → Add to Home Screen to use it like an app.</p>` : ""}</div>`;
