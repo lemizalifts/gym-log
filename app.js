@@ -274,8 +274,10 @@ function viewToday() {
   $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${esc(fmtDate(dt))} · ${wk === "0" ? "Intro" : "Week " + esc(wk)}${phase && phase !== "Intro" ? " · " + esc(phase) : ""}`,
     `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div>${isToday ? "" : `<button type="button" class="linkbtn" data-act="dtoday">Back to today</button>`}</div>`);
   const hr = new Date().getHours(), openKey = !isToday ? "" : hr < 11 ? "morning" : hr < 19 ? "training" : "day";
-  const rd = readiness(i, pcode, p?.week);
-  let h = `<section class="card"><div class="plan"><div><div class="sub">Plan</div><b>${esc(pname)}</b>${rd ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}</div>` : ""}</div>${pcode ? `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>` : ""}</div></section>`;
+  const sdone = !!(pcode && dayDone(p.week, pcode)), parts = dayParts(i), allDone = parts.every(q => q[1]);
+  const rd = sdone ? { lvl: "done", text: allDone ? "Everything logged. Eat well, sleep 8 h, grow." : "Session done. Now food, protein and sleep." } : readiness(i, pcode, p?.week);
+  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}">${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}</div>` : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
+    <div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div></section>`;
   h += nudges(i, isToday);
   for (const [key, title, sub] of SECS) {
     const [n, tot] = secCount(i, key);
@@ -291,6 +293,25 @@ function viewToday() {
     h += `</div></details>`;
   }
   $("view").innerHTML = h;
+  if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => celebrate(document.querySelector(".plancard"), 46, true), 350); }
+}
+/* the day's checklist: the session (if one is planned) plus each check-in section (training section only on a training day) */
+function dayParts(i) {
+  const p = planFor(dateForIndex(i)), out = [];
+  if (p && p.code) out.push(["Session", dayDone(p.week, p.code)]);
+  for (const [k, title] of SECS) { if (k === "training" && !(p && p.code)) continue; const [n, t] = secCount(i, k); out.push([title, n === t]); }
+  return out;
+}
+/* confetti burst from an element; shapes come from the theme (--cf) */
+function celebrate(el, n = 40, big) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !el) return;
+  const R = el.getBoundingClientRect(), cs = getComputedStyle(document.documentElement), shapes = (cs.getPropertyValue("--cf").replace(/['"]/g, "").trim() || "■ ▲ ●").split(/\s+/), cols = ["--red", "--cyan", "--pink", "--grn"].map(v => cs.getPropertyValue(v).trim() || "#FF5A1F");
+  const box = document.createElement("div"); box.className = "confetti"; box.style.left = R.left + R.width / 2 + "px"; box.style.top = R.top + Math.min(R.height / 2, 80) + "px";
+  for (let k = 0; k < n; k++) { const sp = document.createElement("i"), a = Math.random() * Math.PI * 2, d = (big ? 90 : 50) + Math.random() * (big ? 170 : 90);
+    sp.textContent = shapes[k % shapes.length]; sp.style.setProperty("--dx", Math.cos(a) * d + "px"); sp.style.setProperty("--dy", Math.sin(a) * d - (big ? 60 : 30) + "px"); sp.style.setProperty("--r", (Math.random() * 720 - 360) + "deg");
+    sp.style.color = cols[k % cols.length]; sp.style.fontSize = (10 + Math.random() * (big ? 16 : 10)) + "px"; sp.style.animationDelay = Math.random() * 120 + "ms"; box.append(sp); }
+  document.body.append(box); setTimeout(() => box.remove(), 1900);
+  if (big) el.classList.add("popped");
 }
 /* readiness: Whoop recovery, sleep and soreness of the muscles trained today */
 function readiness(i, code, w) {
@@ -326,6 +347,7 @@ async function saveCells() {
   for (const c of cols) { const el = document.querySelector(`.f[data-col="${c}"]`); if (el) { el.classList.remove("saving"); el.classList.add(ok ? "saved" : "bad"); } }
   if (ok) refreshDailyRow(i);
   updateSecTicks();
+  if (route === "today" && dayParts(i).every(q => q[1]) && !document.querySelector(".plancard.alldone")) render();
 }
 async function refreshDailyRow(i) {
   try {
@@ -963,7 +985,7 @@ function viewMe() {
     <div class="f wide"><label>Import Whoop data<span class="u">Whoop app → More → App Settings → Data Export. Open the email on your phone and pick the zip. Fills sleep, recovery, strain and workouts; it never overwrites what you typed.</span></label>
       <label class="btn alt full" style="display:grid;place-items:center;margin-top:6px">Choose Whoop zip<input id="whoopFile" type="file" accept=".zip,.csv" hidden></label><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>
     <div class="f"><label>Coach effort calibration<span class="u">${(b => b.n ? `From ${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps vs true` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>
-    ${accentRow()}
+    ${themeRow()}
     ${shortcutRow()}
     <div class="f"><label>Intro and setup<span class="u">Wearable: ${esc(settings.source || "not set")}</span></label><button class="btn alt" type="button" data-act="intro">Replay intro</button></div>
     <div class="f"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div></div></details>`;
@@ -1028,6 +1050,7 @@ document.addEventListener("click", async ev => {
   if (act === "addex") { openPicker("add"); return; }
   if (act === "tools") { openTools(); return; }
   if (act === "finish") { nutshell(); return; }
+  if (act === "todayrecap") { week = +b.dataset.w; day = b.dataset.d; nutshell(); return; }
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
   const rerender = () => { trainHeader(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl; fresh.outerHTML = card(x, rows.indexOf(x)); };
@@ -1801,12 +1824,18 @@ function lastVoice(x) { const p = sessionsOf(x)[0], m = p ? [...(p.notes || "").
 
 /* ================= COLOUR THEMES (brand-safe pairs) ================= */
 const ACCENTS = { nut: ["Nut", "#FF5A1F", "#19D3DA", "#FF2E7E"], neon: ["Neon", "#FF2E7E", "#B8F03A", "#19D3DA"], ice: ["Ice", "#19D3DA", "#FF5A1F", "#FF2E7E"], gold: ["Gold", "#FFC83D", "#FF2E7E", "#19D3DA"], lime: ["Lime", "#B8F03A", "#FF2E7E", "#FF5A1F"] };
+const SKINS = { nut: ["Nut", "Streetwear drop sheet"], sugar: ["Sugar", "Sweet, pink and soft"], midnight: ["Midnight", "Neon glow after dark"], iron: ["Iron", "Old-school iron and chalk"], zen: ["Zen", "Calm, light and clean"], arcade: ["Arcade", "8-bit game night"] };
 function applyAccent() {
+  const sk = SKINS[settings.skin] ? settings.skin : "nut", R = document.documentElement;
+  if (sk === "nut") delete R.dataset.skin; else R.dataset.skin = sk;
+  if (sk !== "nut") { ["--orange", "--red", "--cyan", "--pink"].forEach(p => R.style.removeProperty(p)); requestAnimationFrame(() => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(R).getPropertyValue("--bg").trim() || "#0E0E0E")); return; }
   const a = ACCENTS[settings.accent] || ACCENTS.nut, r = document.documentElement.style;
   r.setProperty("--orange", a[1]); r.setProperty("--red", a[1]); r.setProperty("--cyan", a[2]); r.setProperty("--pink", a[3]);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0E0E0E");
 }
-const accentRow = () => `<div class="f wide"><label>Colours<span class="u">Brand pairs. Changes the whole app and your share cards.</span></label><div class="swatches" data-set="accent">${Object.entries(ACCENTS).map(([k, a]) => `<button type="button" data-v="${k}" class="${(settings.accent || "nut") === k ? "on" : ""}" aria-label="${a[0]}"><i style="background:${a[1]}"></i><i style="background:${a[2]}"></i><i style="background:${a[3]}"></i><span>${a[0]}</span></button>`).join("")}</div></div>`;
+const themeRow = () => `<div class="f wide"><label>Theme<span class="u">Changes the whole feel: background, panels, buttons, fonts and celebrations. Your data and layout stay the same.</span></label><div class="themes">${Object.entries(SKINS).map(([k, [n, d]]) => `<button type="button" class="thtile th-${k} ${(settings.skin || "nut") === k ? "on" : ""}" data-skinv="${k}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span><span class="thsub">${d}</span></button>`).join("")}</div></div>${(settings.skin || "nut") === "nut" ? accentRow() : ""}`;
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-skinv]"); if (!b) return; settings.skin = b.dataset.skinv; saveSettings(); applyTheme(); render(); celebrate(document.querySelector(".thtile.on") || b, 18); });
+const accentRow = () => `<div class="f wide"><label>Colours<span class="u">Accent pairs for the Nut theme. Also used on your share cards.</span></label><div class="swatches" data-set="accent">${Object.entries(ACCENTS).map(([k, a]) => `<button type="button" data-v="${k}" class="${(settings.accent || "nut") === k ? "on" : ""}" aria-label="${a[0]}"><i style="background:${a[1]}"></i><i style="background:${a[2]}"></i><i style="background:${a[3]}"></i><span>${a[0]}</span></button>`).join("")}</div></div>`;
 
 /* ================= EDIT YOUR PLAN (Program tab) ================= */
 function openPlanEdit(code, plain) {
