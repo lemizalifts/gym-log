@@ -152,11 +152,12 @@ function planFor(dt) {
 }
 
 /* ---------------- router ---------------- */
-const VIEWS = { today: viewToday, train: viewTrain, progress: viewProgress, me: viewMe };
-let route = "today";
+const VIEWS = { today: viewToday, train: viewTrain, progress: viewProgress, plan: viewPlan, me: viewMe };
+let route = "today", meBack = "#today";
 function go() {
   if ($("tabs").hidden) return;
-  route = (location.hash.replace("#", "") || "today").split("/")[0];
+  const parts = (location.hash.replace("#", "") || "today").split("/");
+  route = parts[0]; subRoute = parts[1] || "";
   if (!VIEWS[route]) route = "today";
   if (route !== "train") wake(false);
   document.querySelectorAll(".tabs a").forEach(a => a.classList.toggle("on", a.dataset.r === route));
@@ -169,6 +170,13 @@ function render() {
 }
 addEventListener("hashchange", go);
 
+/* ================= shared header ================= */
+const initials = () => (settings.name || "Me").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+const avatarBtn = () => `<button type="button" class="avatar" data-act="me" aria-label="You and settings">${esc(initials())}</button>`;
+function head(title, sub, row2 = "") { return `<div class="wrap"><div class="tr"><div class="ttl"><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ""}</div>${avatarBtn()}</div>${row2}</div>`; }
+const stepper = (dn, up, label) => `<div class="wk"><button type="button" data-act="${dn}" aria-label="Previous">‹</button><span class="num">${label}</span><button type="button" data-act="${up}" aria-label="Next">›</button></div>`;
+const segs = (tab, cur, items) => `<div class="seg" role="tablist">${items.map(([k, l]) => `<a href="#${tab}/${k}" role="tab" class="${k === cur ? "on" : ""}">${l}</a>`).join("")}</div>`;
+let subRoute = "";
 /* ================= TODAY ================= */
 const F = {
   morning: [
@@ -240,10 +248,11 @@ function viewToday() {
   const isToday = dt.getTime() === t0.getTime();
   const pcode = p?.code, pname = pcode ? (p.week === 0 ? INTRO[pcode][1] : (sessNames[pcode] || pcode)).replace(" - ", ": ") : "Rest day";
   const wk = dval(i, "C"), phase = dval(i, "E");
-  $("top").innerHTML = `<div class="wrap"><div class="tr"><div><h1>${isToday ? "Today" : fmtDate(dt)}</h1><div class="sub">${esc(fmtDate(dt))} · ${wk === "0" ? "Intro" : "Week " + esc(wk)}${phase && phase !== "Intro" ? " · " + esc(phase) : ""}</div></div>
-    <div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div></div></div>`;
+  $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${esc(fmtDate(dt))} · ${wk === "0" ? "Intro" : "Week " + esc(wk)}${phase && phase !== "Intro" ? " · " + esc(phase) : ""}`,
+    `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div>${isToday ? "" : `<button type="button" class="linkbtn" data-act="dtoday">Back to today</button>`}</div>`);
   const hr = new Date().getHours(), openKey = !isToday ? "" : hr < 11 ? "morning" : hr < 19 ? "training" : "day";
   let h = `<section class="card"><div class="plan"><div><div class="sub">Plan</div><b>${esc(pname)}</b></div>${pcode ? `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>` : ""}</div></section>`;
+  h += nudges(i, isToday);
   for (const [key, title, sub] of SECS) {
     const [n, tot] = secCount(i, key);
     h += `<details class="sec" data-sec="${key}" ${key === openKey || (!openKey && key === "morning") ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span></summary><div class="secbody">`;
@@ -258,6 +267,16 @@ function viewToday() {
     h += `</div></details>`;
   }
   $("view").innerHTML = h;
+}
+/* contextual cards on Today: surface deeper features when they matter */
+function nudges(i, isToday) {
+  if (!isToday) return "";
+  const out = [], dow = new Date().getDay(), rw = reviewWeekDefault();
+  if (rw >= 1 && (dow === 0 || dow === 1) && GROUPS.some(([, , dec]) => !rv(rw, dec))) out.push(["review", "Sunday review is ready", `Week ${rw}: pick ADD, HOLD or CUT. One tap with Accept all.`, "#progress/review"]);
+  if (settings.source === "Whoop" && dval(i, "U") === "") out.push(["whoop", "Import last night's Whoop data", "Fills sleep and recovery for today.", "#me"]);
+  const prs = rows.filter(x => loggedSets(x) && isPR(x) && tkey(x) >= (planFor(today0())?.week || 0) * 10 - 10);
+  if (prs.length) out.push(["pr", prs.length + " new best" + (prs.length > 1 ? "s" : "") + " recently", prs.slice(0, 3).map(x => shortName(x)).join(" · "), "#progress/strength"]);
+  return out.map(([k, t, d, href]) => `<a class="nudge n-${k}" href="${href}"><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></a>`).join("");
 }
 function queueCell(col, val, fEl) {
   pending[col] = val; fEl?.classList.remove("saved", "bad"); fEl?.classList.add("saving");
@@ -308,8 +327,8 @@ function trainHeader() {
   if (!codes.includes(day)) day = codes[0];
   const nm = (week === 0 ? INTRO[day][1] : (sessNames[day] || day)).replace(" - ", ": ");
   const rs = dayRows(week, day), tot = rs.reduce((a, x) => a + x.sets, 0), done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0);
-  $("top").innerHTML = `<div class="wrap"><div class="tr"><div><h1>${esc(nm)}</h1><div class="sub">${week === 0 ? "" : (week === 9 ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>
-    <div class="wk"><button type="button" data-act="wdown" aria-label="Previous week">‹</button><span class="num">${week === 0 ? "Intro" : "Week " + week}</span><button type="button" data-act="wup" aria-label="Next week">›</button></div></div>
+  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${week === 0 ? "" : (week === 9 ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>${avatarBtn()}</div>
+    <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}</div>
     <div class="days">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${dayDone(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : WD[c]}</button>`).join("")}</div>
     <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>
     ${rs.length ? `<div class="exstrip" id="exstrip">${rs.map((x, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${x.sets && loggedSets(x) >= x.sets ? "done" : ""}">${k + 1}. ${esc(shortName(x))}</button>`).join("")}<button type="button" data-ex="${rs.length}" class="${curEx === rs.length ? "on" : ""}">＋ Add</button></div>` : ""}</div>`;
@@ -444,6 +463,8 @@ function openHistory(x) {
 }
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-act=histclose]")) { $("history")?.classList.remove("on"); return; }
+  const hl = ev.target.closest("[data-hist]");
+  if (hl) { const n = hl.dataset.hist; const x = rows.find(y => y.plain === n) || { plain: n, rir: "2", reps: "8-12", week: 99, day: "D6", s: [] }; openHistory(x); return; }
   const h = ev.target.closest("[data-a=hist]"); if (!h) return;
   const c = h.closest(".card[data-i]"); if (c) openHistory(rows[+c.dataset.i]);
 });
@@ -627,10 +648,13 @@ function spark(vals) {
 function viewProgress() {
   if (pWeek == null) pWeek = reviewWeekDefault();
   const w = pWeek;
-  $("top").innerHTML = `<div class="wrap"><div class="tr"><div><h1>Progress</h1><div class="sub">Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}</div></div>
-    <div class="wk"><button type="button" data-act="pdown" aria-label="Previous week">‹</button><span class="num">${w === 0 ? "Intro" : "Week " + w}</span><button type="button" data-act="pup" aria-label="Next week">›</button></div></div></div>`;
+  const sub = ["overview", "strength", "body", "review"].includes(subRoute) ? subRoute : "overview";
+  $("top").innerHTML = head("Progress", `Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}`,
+    `<div class="row2">${stepper("pdown", "pup", w === 0 ? "Intro" : "Week " + w)}</div>${segs("progress", sub, [["overview", "Overview"], ["strength", "Strength"], ["body", "Body"], ["review", "Review"]])}`);
   let h = "";
+  const S = {};
   // week in a nutshell
+  h = "";
   if (w >= 1) {
     const wr = rows.filter(x => x.week === w), hardW = wr.reduce((a, x) => a + (num(x.hard) || 0), 0), prW = wr.filter(isPR).length;
     const daysDone = ["D1","D2","D3","D4","D5","D6"].filter(d => dayRows(w, d).some(loggedSets)).length;
@@ -639,6 +663,7 @@ function viewProgress() {
       <div class="kpi"><div class="v">${Math.round(hardW)}</div><div class="l">Hard sets</div></div>
       <div class="kpi"><div class="v">${prW}</div><div class="l">New bests</div></div></div></section>`;
   }
+  S.nut = h; h = "";
   // Sunday review
   if (w >= 1) {
     h += `<section class="card"><div class="ch"><div><h2>Sunday review</h2><div class="sub">Your decision sets the sets for week ${w + 1}. Blue outline = the plan's suggestion. Blank = HOLD.</div></div></div>`;
@@ -650,7 +675,8 @@ function viewProgress() {
     }
     h += `<button type="button" class="btn alt full" data-act="acceptall" style="margin-top:12px">Accept all suggestions</button>`;
     h += `<div class="notes"><input placeholder="Review note" value="${esc(rv(w, "BP"))}" data-act="rnote" aria-label="Review note"></div></section>`;
-  }
+  } else h += `<section class="card"><h2>Sunday review</h2><p class="sub">The first review is on the Sunday of week 1. Use ‹ › to pick a week.</p></section>`;
+  S.review = h; h = "";
   // body weight
   const pts = [], avg = [];
   D.daily.forEach((r, i) => { const a = num(r[colIdx("I")]), b = num(r[colIdx("J")]); if (r[colIdx("I")] !== undefined && r[colIdx("I")] !== "" && a != null) pts.push([i, a]); if (r[colIdx("J")] !== "" && b != null && pts.length) avg.push([i, b]); });
@@ -661,27 +687,96 @@ function viewProgress() {
     <div class="kpi"><div class="v ${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "up" : "down") : ""}">${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "+" : "") + (lastAvg - sw).toFixed(1) : "–"}</div><div class="l">Since start (${sw ?? "–"} kg)</div></div></div>
     ${lineChart(pts, avg)}<div class="hint">Dots = morning weigh-ins. Red line = 7-day average. Target gain from week 3: ${esc(tgt("Target gain, low"))}–${esc(tgt("Target gain, high"))} kg a week.</div>
     <div class="hint">${esc(tgt("Calorie advice"))}</div></section>`;
+  S.weight = h; h = "";
   // sets per region
   const vals = REGIONS.map((n, k) => [n, num(rv(w, 24 + k)) || 0]);
   const mx = Math.max(10, ...vals.map(v => v[1]));
   h += `<section class="card"><h2>Hard sets this week</h2><div class="sub">Sessions done: ${esc(rv(w, RV.sessions) || "0")}. Red = priority muscles.</div><div class="bars">${vals.map(([n, v]) => `<div class="bar ${PRI.has(n) ? "p" : ""}"><span>${esc(n)}</span><span class="tr2"><i style="width:${100 * v / mx}%"></i></span><span class="v">${v ? (Math.round(v * 10) / 10) : "–"}</span></div>`).join("")}</div></section>`;
+  S.sets = h; h = "";
   // anchors
   const anchorCols = [43,44,45,46,47,48,49];
   const names = ["Pendulum squat (D1)","Incline press machine (30°) (D2)","Chest-supported T-bar row (D2)","Lat pulldown, neutral close (D2)","Romanian deadlift (D3)","Hack squat (D3)","Converging chest press (D4)"];
   h += `<section class="card"><h2>Anchor lifts</h2><div class="sub">Set-1 index = load × (1 + (reps + RIR) / 30). Up = stronger in that rep range.</div><table class="t"><tr><th>Lift</th><th></th><th style="text-align:right">Wk ${w}</th></tr>
     ${anchorCols.map((c, k) => { const series = D.review.slice(1, w + 1).map(r => num((r || [])[c])); return `<tr><td>${esc(names[k])}</td><td>${spark(series)}</td><td class="n">${esc(rv(w, c) || "–")}</td></tr>`; }).join("")}</table></section>`;
+  S.anchors = h; h = "";
   // recovery
   const prev = w > 0 ? w - 1 : null;
   const rec = [["Sleep h", RV.sleep],["Restorative h", RV.rest],["Recovery %", RV.rec],["HRV ms", RV.hrv],["RHR bpm", RV.rhr],["Calories", RV.kcal],["Protein g", RV.prot],["Steps", RV.steps]];
   h += `<section class="card"><h2>Recovery and food</h2><div class="sub">Weekly averages from your daily check-ins.</div><table class="t"><tr><th></th><th style="text-align:right">Last wk</th><th style="text-align:right">This wk</th></tr>
     ${rec.map(([l, c]) => `<tr><td>${l}</td><td class="n" style="color:var(--mut)">${prev != null ? esc(rv(prev, c) || "–") : "–"}</td><td class="n">${esc(rv(w, c) || "–")}</td></tr>`).join("")}</table></section>`;
+  S.recovery = h;
+  const prList = rows.filter(x => loggedSets(x) && isPR(x)).sort((a, b) => tkey(b) - tkey(a)).slice(0, 8);
+  S.prs = `<section class="card"><h2>Personal bests</h2>${prList.length ? `<div class="plist">${prList.map(x => `<button type="button" data-hist="${esc(x.plain)}"><b>${esc(nice(x.plain))}</b><span>${x.week === 0 ? "Intro" : "Week " + x.week} · ${esc(setsText(x))}</span></button>`).join("")}</div>` : `<p class="sub">No bests yet. A best is a first set that beats every earlier session of that exercise.</p>`}</section>`;
+  const exs = [...new Set(rows.filter(loggedSets).map(x => x.plain))].sort();
+  S.exlist = `<section class="card"><h2>Every exercise</h2><p class="sub">Tap one for its full history.</p><div class="plist">${exs.map(n => `<button type="button" data-hist="${esc(n)}"><b>${esc(nice(n))}</b><span>${sessionsOf({ plain: n, week: 99, day: "D6" }).length} sessions</span></button>`).join("") || `<p class="sub">Nothing logged yet.</p>`}</div></section>`;
+  const pick = { overview: [S.nut, S.prs, S.sets], strength: [S.anchors, S.exlist], body: [S.weight, S.recovery], review: [S.review] }[sub];
+  $("view").innerHTML = pick.join("");
+}
+
+/* ================= PLAN ================= */
+let planWeek = null;
+function viewPlan() {
+  const sub = ["week", "program", "library", "machines"].includes(subRoute) ? subRoute : "week";
+  const cur = planFor(today0()); if (planWeek == null) planWeek = cur ? cur.week : 0;
+  const w = planWeek;
+  $("top").innerHTML = head("Plan", sub === "week" || sub === "program" ? (w === 0 ? "Intro days" : "Week " + w) : (sub === "library" ? "Exercises and muscle credit" : "Machine settings"),
+    `${sub === "week" || sub === "program" ? `<div class="row2">${stepper("plw-", "plw+", w === 0 ? "Intro" : "Week " + w)}</div>` : ""}${segs("plan", sub, [["week", "Week"], ["program", "Program"], ["library", "Library"], ["machines", "Machines"]])}`);
+  let h = "";
+  const codes = w === 0 ? ["I1", "I2", "I3"] : ["D1", "D2", "D3", "D4", "D5", "D6"];
+  const nameOf = c => (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).replace(" - ", ": ");
+  if (sub === "week") {
+    const base = w === 0 ? dateForIndex(0) : dateForIndex((w - 1) * 7 + 4);
+    h += `<section class="card"><h2>${w === 0 ? "Intro days" : "Week " + w}</h2><div class="plist">`;
+    const days = w === 0 ? 4 : 7;
+    for (let k = 0; k < days; k++) {
+      const dt = new Date(base.getTime() + k * dayMs), c = codes[k], isT = dt.getTime() === today0().getTime();
+      const rs = c ? dayRows(w, c) : [], done = c && rs.length && rs.every(x => loggedSets(x) >= x.sets), some = c && rs.some(loggedSets);
+      h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}"><span class="dd">${esc(fmtDate(dt))}</span><b>${esc(nameOf(c))}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : ""}</span></a>`
+              : `<div class="dayrow rest ${isT ? "today" : ""}"><span class="dd">${esc(fmtDate(dt))}</span><b>Rest</b><span class="st"></span></div>`;
+    }
+    h += `</div></section>`;
+  } else if (sub === "program") {
+    for (const c of codes) {
+      const rs = dayRows(w, c);
+      h += `<section class="card"><h2>${esc(nameOf(c))}</h2><div class="sub">${w === 0 ? INTRO[c][0] : WD[c]}</div><table class="t"><tr><th>Exercise</th><th style="text-align:right">Sets</th><th style="text-align:right">Reps</th><th style="text-align:right">RIR</th></tr>
+        ${rs.map(x => `<tr><td><button type="button" class="linkbtn" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button></td><td class="n">${x.sets}</td><td class="n">${esc(x.reps)}</td><td class="n">${esc(x.rir).replace(", last set F", " · F")}</td></tr>`).join("")}</table></section>`;
+    }
+    h += `<p class="hint" style="text-align:center">Editing the plan in the app is coming next. Sets follow your Sunday review.</p>`;
+  } else if (sub === "library") {
+    h += `<section class="card"><input id="libSearch" type="search" class="search" placeholder="Search exercises" autocomplete="off"><div class="plist" id="libList">${libHTML("")}</div></section>`;
+  } else {
+    const names = Object.keys(prog).sort();
+    h += `<section class="card"><h2>Machines</h2><p class="sub">Settings show on the exercise card. Changes save to the plan.</p>${names.map(n => {
+      const li = libRowOf(n), ta = li >= 0 && String(D.lib[li][20] || "") === "TA";
+      return `<div class="mrow"><b>${esc(nice(n))}</b><input type="text" class="txt" data-mach="${esc(n)}" value="${esc(prog[n].machine || "")}" placeholder="Machine, seat, settings"><button type="button" class="tatog ${ta ? "on" : ""}" data-taplain="${esc(n)}" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button></div>`;
+    }).join("")}</section>`;
+  }
   $("view").innerHTML = h;
 }
+function libHTML(q) {
+  q = q.toLowerCase();
+  return libList().filter(e => !q || e.name.toLowerCase().includes(q)).map(e => `<button type="button" data-hist="${esc(e.name)}"><b>${esc(nice(e.name))}</b><span>${esc(credText(e.cred))}</span></button>`).join("") || `<div class="empty">No match.</div>`;
+}
+document.addEventListener("input", ev => { if (ev.target.id === "libSearch") $("libList").innerHTML = libHTML(ev.target.value); });
+document.addEventListener("change", ev => {
+  const el = ev.target; if (!el.dataset.mach) return;
+  const n = el.dataset.mach, v = el.value.trim(), data = [];
+  (D.prog || []).forEach((r, k) => { if (r[16] === n) { while (r.length < 17) r.push(""); r[15] = v; data.push({ range: `Program!P${5 + k}`, values: [[textSafe(v)]] }); } });
+  if (prog[n]) prog[n].machine = v; ls.set("gl.cache", D);
+  if (data.length) enqueue(data);
+});
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-taplain]"); if (!b) return;
+  const n = b.dataset.taplain, li = libRowOf(n); if (li < 0) return;
+  const on = !(String(D.lib[li][20] || "") === "TA"); const v = D.lib[li]; while (v.length < 21) v.push(""); v[20] = on ? "TA" : ""; ls.set("gl.cache", D);
+  b.classList.toggle("on", on); b.setAttribute("aria-checked", on);
+  enqueue([{ range: `Library!U${LIB0 + li}`, values: [[on ? "TA" : ""]] }]);
+});
 
 /* ================= ME ================= */
 function viewMe() {
   const email = ls.get("gl.email", "");
-  $("top").innerHTML = `<div class="wrap"><h1>${esc(settings.name || "Me")}</h1><div class="sub">${esc(email || "Signed in with Google")}</div></div>`;
+  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>You</h1><div class="sub">${esc(settings.name || "")} · ${esc(email || "Signed in with Google")}</div></div><button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div></div>`;
   const tr = l => tgtRow(l);
   let h = `<details class="sec" open><summary><div><h2>Profile</h2><div class="sub">Stored on this phone</div></div></summary><div class="secbody">
     <div class="f"><label for="pName">Name</label><input id="pName" type="text" class="txt" data-set="name" value="${esc(settings.name)}"></div>
@@ -728,6 +823,9 @@ document.addEventListener("click", async ev => {
   }
   if (act === "signout") { ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; showSignIn(); return; }
   // today
+  if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
+  if (act === "meback") { location.hash = meBack || "#today"; return; }
+  if (act === "dtoday") { tDay = null; render(); return; }
   if (act === "dprev" || act === "dnext") { tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
   if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; curEx = 0; return; }
   const fc = b.closest(".f .chips[data-col]");
@@ -742,6 +840,7 @@ document.addEventListener("click", async ev => {
     return;
   }
   // progress
+  if (act === "plw-" || act === "plw+") { planWeek = Math.min(maxWeek(), Math.max(0, planWeek + (act === "plw+" ? 1 : -1))); render(); return; }
   if (act === "pdown" || act === "pup") { pWeek = Math.min(24, Math.max(0, pWeek + (act === "pup" ? 1 : -1))); render(); return; }
   if (act === "acceptall") {
     const data = [], r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []);
