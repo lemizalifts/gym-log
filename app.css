@@ -328,3 +328,18 @@ body:has(.splash){background:#0E0E0E}
 /* settings rows: buttons size to their label and never wrap */
 .f:has(> .btn){grid-template-columns:1fr auto}
 .f > .btn{white-space:nowrap;min-width:128px;padding:0 14px;font-size:17px}
+/* coach + warm-up lines on exercise cards */
+.coach{margin-top:8px;padding:8px 10px;border-radius:6px;background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card));font-size:14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.coach b,.wu b{font-family:"Space Mono",ui-monospace,monospace;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.coach .cv{font:700 20px/1.1 "Barlow Condensed",sans-serif}
+.coach .why{font-size:12px;color:var(--mut);flex-basis:100%}
+.wu{margin-top:6px;padding:6px 10px;border-radius:6px;border:1.5px dashed var(--line);font-size:14px}
+/* nutshell recaps */
+.nutlabel{font-family:"Space Mono",ui-monospace,monospace;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--pink,#FF2E7E)}
+.nut{display:flex;flex-direction:column;justify-content:center;max-width:520px;margin:0 auto;width:100%}
+.nutbig{font-size:84px;line-height:1;margin:10px 0 14px;font-weight:700}.nutbig small{font-size:24px;color:var(--mut);margin-left:6px}
+.kpi .v small{font-size:14px;color:var(--mut)}
+.prs{margin-top:14px;display:flex;flex-direction:column;gap:4px;padding:12px;border:2px solid var(--line);border-radius:6px}
+.prs b{font-family:"Dela Gothic One",sans-serif;font-weight:400;text-transform:uppercase}
+.prs span{font-size:14px;color:var(--mut)}
+.wordmark{font-size:34px}

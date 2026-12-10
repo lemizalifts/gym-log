@@ -1,4 +1,4 @@
-/* Gym log — single-user PWA. Data lives in the user's Google Sheet (Sheets API, OAuth implicit redirect flow). */
+/* GN Training Log (Gym Nut) — single-user PWA. Data lives in the user's Google Sheet (Sheets API, OAuth implicit redirect flow). */
 (() => {
 "use strict";
 const CFG = window.GYM_CONFIG || {};
@@ -313,6 +313,58 @@ function trainHeader() {
 }
 const shortName = x => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, 3).join(" ");
 let curEx = 0;
+/* ===== adaptive coach: next-session target from the last time you did this exercise =====
+   Rules (encyclopedia, double progression with RIR):
+   - all sets at the top of the rep range at or below target effort -> add load, reps back down
+   - last time too heavy (set 1 under the range, or 2+ reps harder than target) -> one load step down
+   - otherwise same load, +1 rep (+2 if it was clearly easier than target)
+   - deload week: about 10% lighter, bottom of the range */
+const DAYI = { I1: 0, I2: 1, I3: 2, D1: 0, D2: 1, D3: 2, D4: 3, D5: 4, D6: 5 };
+const tkey = x => x.week * 10 + (DAYI[x.day] ?? 0);
+function range(t) { const m = String(t).match(/(\d+)\s*[-–]\s*(\d+)/); if (m) return [+m[1], +m[2]]; const n = parseInt(t); return isFinite(n) ? [n, n] : [8, 12]; }
+function rirT(t) { const m = String(t).match(/(\d+)(?:\s*[-–]\s*(\d+))?/); if (!m) return 2; return m[2] ? (+m[1] + +m[2]) / 2 : +m[1]; }
+const isDB = x => /\bDB\b|dumbbell/i.test(x.plain);
+const stepFor = (x, L) => isDB(x) ? 2 : (L != null && L < 20 ? 1 : 2.5);
+const roundTo = (v, st) => Math.max(st, Math.round(v / st) * st);
+const fmtKg = v => (Math.round(v * 10) / 10).toString();
+function prevDone(x) {
+  let best = null;
+  for (const y of rows) if (y !== x && y.plain === x.plain && tkey(y) < tkey(x) && loggedSets(y) && num(y.load) != null) if (!best || tkey(y) > tkey(best)) best = y;
+  return best;
+}
+function coach(x) {
+  const [lo, hi] = range(x.reps), t = rirT(x.rir), p = prevDone(x);
+  if (!p) return { none: true, reps: lo, hi, t };
+  const L = num(p.load), sets = p.s.filter(z => z.reps !== "").map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir }));
+  const r1 = sets[0].r, q1 = sets[0].q, st = stepFor(x, L), qAvg = sets.reduce((a, z) => a + z.q, 0) / sets.length;
+  if (x.week === 9) return { load: roundTo(L * 0.9, st), reps: lo, t, why: "Deload · lighter, stop early" };
+  if (sets.every(z => z.r >= hi) && q1 >= t - 0.5) {
+    const P = L * (1 + (r1 + q1) / 30) * 1.01;
+    let nl = L + st; while (30 * (P / nl - 1) - t > hi) nl += st;
+    const rp = Math.max(lo, Math.min(hi, Math.floor(30 * (P / nl - 1) - t)));
+    return { load: nl, reps: rp, t, why: "↑ +" + fmtKg(nl - L) + " kg · you hit " + hi + "s" };
+  }
+  if (r1 < lo - 1 || q1 <= t - 2) return { load: Math.max(0, L - st), reps: lo, t, why: "↓ −" + fmtKg(st) + " kg · last time was too heavy" };
+  const add = qAvg > t + 1 ? 2 : (q1 >= t ? 1 : 0);
+  const rp = Math.min(hi, r1 + add);
+  return { load: L, reps: rp, t, why: add ? "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · same load" : "Hold · match last time" };
+}
+const fmtRir = t => (Number.isInteger(t) ? t : t.toFixed(1)).toString();
+/* warm-up: only the first exercise of each muscle group in today's session */
+const MGROUP = ["Chest","Chest","Quads","Quads","Hamstrings","Legs","Glutes","Calves","Shoulders","Shoulders","Shoulders","Back","Back","Back","Arms","Arms","Arms","Arms","Abs"];
+function exInfo(x) {
+  const e = (D.lib || []).find(v => v && v[0] === x.plain); if (!e) return { group: null, compound: false };
+  const c = Array.from({ length: 19 }, (_, k) => num(e[1 + k]) || 0); const mx = Math.max(...c); if (!mx) return { group: null, compound: false };
+  return { group: MGROUP[c.indexOf(mx)], compound: c.filter(v => v >= 0.5).length >= 2 };
+}
+function warmup(x, W) {
+  const rs = dayRows(x.week, x.day), info = exInfo(x); if (!info.group) return null;
+  const k = rs.indexOf(x); if (rs.slice(0, k).some(y => exInfo(y).group === info.group)) return null;
+  const st = stepFor(x, W);
+  if (!W || W < 15) return info.compound ? "2 easy ramp-up sets, then go" : "1 light set × 10";
+  if (!info.compound) return fmtKg(roundTo(W * 0.5, st)) + " × 10";
+  return [[0.5, 8], [0.7, 4], [0.85, 2]].map(([f, n]) => fmtKg(roundTo(W * f, st)) + " × " + n).join(" · ");
+}
 function card(x, i) {
   const tags = [...x.name.matchAll(/\(SS-([A-Z])\)|\[(LP|SH)\]/g)];
   const ss = tags.find(t => t[1])?.[1], fin = tags.find(t => t[2])?.[2];
@@ -322,17 +374,22 @@ function card(x, i) {
   const lastReps = (x.last.split(" x ")[1] || "").split(",").map(t => t.trim());
   const done = x.sets && loggedSets(x) >= x.sets;
   const draft = ls.get("gl.loaddraft", {})[x.r];
+  const co = coach(x), [clo, chi] = range(x.reps);
+  const loadVal = x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || ""));
+  const wu = warmup(x, num(loadVal));
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
   <div class="ch"><div><h2>${esc(nice(x.plain))}</h2><div class="tags">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss ? `<span class="tag a">Superset ${esc(ss)}${partner ? " · with " + esc(nice(partner.plain)) : ""}</span>` : ""}${fin ? `<span class="tag f">${fin === "LP" ? "Partials on last set" : "15 s stretch hold on last set"}</span>` : ""}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}</b></span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
-  <div class="last">${x.last ? "Last week: " + esc(x.last) : "No previous session yet"}</div>
+  <div class="last">${x.last ? "Last week: " + esc(x.last) : (pv => pv ? "Last time: " + esc(pv.load) + " kg × " + pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", ") : "No previous session yet")(prevDone(x))}</div>
+  <div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${fmtKg(co.load)} kg × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
+  ${wu ? `<div class="wu"><b>Warm-up</b> ${esc(wu)}</div>` : ""}
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
-  <div class="load"><label for="ld${i}">Load kg</label><button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(x.load || draft || (x.last.split(" kg")[0] || ""))}" data-a="load"><button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>
+  <div class="load"><label for="ld${i}">Load kg</label><button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load"><button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>
   <div class="sh"><span>Set</span><span style="text-align:center">Reps</span><span style="text-align:center">Reps in reserve</span><span></span></div>`;
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
     h += `<div class="set ${saved ? "saved" : ""}" data-k="${k}"><span class="n">${k + 1}</span>
-    <input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(lastReps[k] || "reps")}" value="${esc(s.reps)}" data-a="reps">
+    <input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (lastReps[k] || clo) : co.reps)}" value="${esc(s.reps)}" data-a="reps">
     <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}</div>
     <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
   }
@@ -365,7 +422,7 @@ function viewTrain() {
   const rs = dayRows(week, day);
   if (curEx > rs.length) curEx = 0;
   trainHeader();
-  const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button></section>`;
+  const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button><button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button></section>`;
   $("view").innerHTML = rs.length ? `<div class="deck" id="deck">${rs.map(x => card(x, rows.indexOf(x))).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
   const deck = $("deck"); if (!deck) return;
   deck.scrollLeft = curEx * deck.clientWidth;
@@ -474,6 +531,15 @@ function viewProgress() {
   $("top").innerHTML = `<div class="wrap"><div class="tr"><div><h1>Progress</h1><div class="sub">Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}</div></div>
     <div class="wk"><button type="button" data-act="pdown" aria-label="Previous week">‹</button><span class="num">${w === 0 ? "Intro" : "Week " + w}</span><button type="button" data-act="pup" aria-label="Next week">›</button></div></div></div>`;
   let h = "";
+  // week in a nutshell
+  if (w >= 1) {
+    const wr = rows.filter(x => x.week === w), hardW = wr.reduce((a, x) => a + (num(x.hard) || 0), 0), prW = wr.filter(isPR).length;
+    const daysDone = ["D1","D2","D3","D4","D5","D6"].filter(d => dayRows(w, d).some(loggedSets)).length;
+    h += `<section class="card"><div class="nutlabel">Week ${w} in a nutshell</div><div class="kpis">
+      <div class="kpi"><div class="v">${daysDone}<small>/6</small></div><div class="l">Sessions</div></div>
+      <div class="kpi"><div class="v">${Math.round(hardW)}</div><div class="l">Hard sets</div></div>
+      <div class="kpi"><div class="v">${prW}</div><div class="l">New bests</div></div></div></section>`;
+  }
   // Sunday review
   if (w >= 1) {
     h += `<section class="card"><div class="ch"><div><h2>Sunday review</h2><div class="sub">Your decision sets the sets for week ${w + 1}. Blue outline = the plan's suggestion. Blank = HOLD.</div></div></div>`;
@@ -483,6 +549,7 @@ function viewProgress() {
         <div class="sub">Suggested: <b>${esc(s || "–")}</b></div>
         <div class="dec" data-dec="${dec}">${["ADD","HOLD","CUT","DELOAD"].map(o => `<button type="button" data-v="${o}" class="${d === o ? "on" : ""} ${String(s).toUpperCase().startsWith(o) ? "sug" : ""}">${o}</button>`).join("")}</div></div>`;
     }
+    h += `<button type="button" class="btn alt full" data-act="acceptall" style="margin-top:12px">Accept all suggestions</button>`;
     h += `<div class="notes"><input placeholder="Review note" value="${esc(rv(w, "BP"))}" data-act="rnote" aria-label="Review note"></div></section>`;
   }
   // body weight
@@ -535,6 +602,8 @@ function viewMe() {
     <div class="f wide"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet</span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"><div class="fx"><a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open the sheet</a></div></div>
     <div class="f"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
     <div class="f"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
+    <div class="f wide"><label>Import Whoop data<span class="u">Whoop app → More → App Settings → Data Export. Open the email on your phone and pick the zip. Fills sleep, recovery, strain and workouts; it never overwrites what you typed.</span></label>
+      <label class="btn alt full" style="display:grid;place-items:center;margin-top:6px">Choose Whoop zip<input id="whoopFile" type="file" accept=".zip,.csv" hidden></label><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>
     <div class="f"><label>Intro and setup<span class="u">Wearable: ${esc(settings.source || "not set")}</span></label><button class="btn alt" type="button" data-act="intro">Replay intro</button></div>
     <div class="f"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div></div></details>`;
   $("view").innerHTML = h;
@@ -574,6 +643,11 @@ document.addEventListener("click", async ev => {
   }
   // progress
   if (act === "pdown" || act === "pup") { pWeek = Math.min(24, Math.max(0, pWeek + (act === "pup" ? 1 : -1))); render(); return; }
+  if (act === "acceptall") {
+    const data = [], r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []);
+    for (const [, sug, dec] of GROUPS) { const sv = String(rv(pWeek, sug)).toUpperCase(), o = ["ADD","HOLD","CUT","DELOAD"].find(z => sv.startsWith(z)); if (!o) continue; while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); }
+    render(); if (data.length && await enqueue(data)) refresh(false); return;
+  }
   const dc = b.closest(".dec[data-dec]");
   if (dc) {
     const was = b.classList.contains("on"), v = was ? "" : b.dataset.v;
@@ -587,6 +661,7 @@ document.addEventListener("click", async ev => {
   if (b.dataset.tday) { day = b.dataset.tday; curEx = 0; render(); scrollTo(0, 0); return; }
   if (b.dataset.ex != null) { goEx(+b.dataset.ex); return; }
   if (act === "addex") { openPicker("add"); return; }
+  if (act === "finish") { nutshell(); return; }
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
   const rerender = () => { trainHeader(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl; fresh.outerHTML = card(x, rows.indexOf(x)); };
@@ -613,7 +688,8 @@ document.addEventListener("click", async ev => {
     }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
     x.load = ld.value.trim(); x.s[k] = { reps, rir: on.dataset.v };
-    audioInit(); startRest(x, k); rerender(); markSessionDone(); autoAdvance(x);
+    audioInit(); startRest(x, k); stampSession(); rerender(); markSessionDone();
+    if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
     const ok = await writeLog(x, "sets"); rerender();
     if (!ok) { const fb = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fb`); if (fb) fb.innerHTML = `<span style="color:var(--amb)">Saved on this phone. It goes to the sheet when the sign-in or signal is back.</span>`; }
     return;
@@ -625,6 +701,33 @@ document.addEventListener("click", async ev => {
   if (a === "fP") { const p = cardEl.querySelector(".pain"); p.hidden = !p.hidden; return; }
   if (flagActs[a]) { x.flag = flagActs[a](x.flag.split(/\s+/).filter(Boolean)).join(" "); rerender(); await writeLog(x, "flags"); return; }
 });
+function sessKey() { return week + "|" + day; }
+function stampSession() { const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now(); m[k] = m[k] || { start: n }; m[k].end = n; ls.set("gl.sess", m); }
+const setIdx = (L, s) => L * (1 + (+s.reps + (s.rir === "" ? 0 : +s.rir)) / 30);
+function isPR(x) {
+  const L = num(x.load); if (L == null || x.s[0].reps === "") return false;
+  const me = setIdx(L, x.s[0]); let best = 0, any = false;
+  for (const y of rows) if (y !== x && y.plain === x.plain && tkey(y) < tkey(x) && y.s[0].reps !== "" && num(y.load) != null) { any = true; best = Math.max(best, setIdx(num(y.load), y.s[0])); }
+  return any && me > best * 1.005;
+}
+function nutshell() {
+  const rs = dayRows(week, day), m = ls.get("gl.sess", {})[sessKey()] || {};
+  const done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), plan = rs.reduce((a, x) => a + x.sets, 0);
+  const hard = rs.reduce((a, x) => a + (num(x.hard) || 0), 0), prs = rs.filter(isPR);
+  const mins = m.start ? Math.max(1, Math.round((m.end - m.start) / 60000)) : null;
+  const vol = rs.reduce((a, x) => a + (num(x.load) || 0) * x.s.reduce((b, z) => b + (+z.reps || 0), 0), 0);
+  const nm = (week === 0 ? INTRO[day][1] : (sessNames[day] || day)).split(/[:\-–]/)[0].trim();
+  let el = $("nutshell"); if (!el) { el = document.createElement("div"); el.id = "nutshell"; el.className = "sheet"; document.body.append(el); }
+  el.innerHTML = `<div class="sheetbody nut"><div class="nutlabel">${esc(nm)} in a nutshell</div>
+    <div class="nutbig num">${done}<small>/${plan} sets</small></div>
+    <div class="kpis"><div class="kpi"><div class="v">${Math.round(hard * 10) / 10}</div><div class="l">Hard sets</div></div>
+    <div class="kpi"><div class="v">${mins ?? "–"}</div><div class="l">Minutes</div></div>
+    <div class="kpi"><div class="v">${(vol / 1000).toFixed(1)}</div><div class="l">Tonnes moved</div></div></div>
+    ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))} · ${esc(x.load)} kg × ${esc(x.s[0].reps)}</span>`).join("")}</div>` : `<div class="prs"><b>No new bests</b><span>Matched or built on last time. That still counts.</span></div>`}
+    <button type="button" class="btn full" data-act="nutclose" style="margin-top:18px">Done</button></div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+}
+document.addEventListener("click", ev => { if (ev.target.closest("[data-act=nutclose]")) { $("nutshell")?.classList.remove("on"); } });
 function autoAdvance(x) {
   const rs = dayRows(week, day), k = rs.indexOf(x), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
   const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
@@ -755,6 +858,69 @@ document.addEventListener("input", ev => {
   clearTimeout(el._t); el._t = setTimeout(() => el.dispatchEvent(new Event("change", { bubbles: true })), 1200);
 });
 
+/* ================= Whoop import (zip from Whoop's data export) ================= */
+function loadFflate() { return window.fflate ? Promise.resolve(window.fflate) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "vendor/fflate.min.js"; sc.onload = () => ok(window.fflate); sc.onerror = no; document.head.append(sc); }); }
+function parseCSV(t) {
+  const out = []; let row = [], f = "", q = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ",") { row.push(f); f = ""; } else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(f); out.push(row); row = []; f = ""; } else f += c; }
+  if (f || row.length) { row.push(f); out.push(row); }
+  const head = out.shift() || []; return out.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, k) => [h, r[k] ?? ""])));
+}
+const dOnly = ts => String(ts).slice(0, 10), hm = ts => String(ts).slice(11, 16), h2 = m => m === "" || m == null ? "" : String(Math.round(+m / 60 * 100) / 100);
+function whoopRows(files) {
+  // map: Daily date (yyyy-mm-dd) -> {col: value}
+  const cyc = parseCSV(files["physiological_cycles.csv"] || ""), wk = parseCSV(files["workouts.csv"] || "");
+  const out = {}, put = (d, c, v) => { if (v === "" || v == null) return; (out[d] = out[d] || {})[c] = String(v); };
+  const temps = cyc.map(r => +r["Skin temp (celsius)"]).filter(Boolean), base = temps.length ? temps.slice(0, 30).sort((a, b) => a - b)[Math.floor(Math.min(30, temps.length) / 2)] : null;
+  for (const r of cyc) {
+    const d = dOnly(r["Wake onset"]); if (!d) continue;
+    put(d, "T", r["Recovery score %"]); put(d, "U", r["Heart rate variability (ms)"]); put(d, "V", r["Resting heart rate (bpm)"]);
+    put(d, "W", r["Respiratory rate (rpm)"]); put(d, "X", r["Blood oxygen %"]);
+    if (r["Skin temp (celsius)"] && base) put(d, "Y", (Math.round((+r["Skin temp (celsius)"] - base) * 100) / 100));
+    put(d, "Z", hm(r["Sleep onset"])); put(d, "AA", hm(r["Wake onset"]));
+    put(d, "AB", h2(r["In bed duration (min)"])); put(d, "AC", h2(r["Asleep duration (min)"])); put(d, "AD", h2(r["Sleep need (min)"]));
+    put(d, "AF", r["Sleep performance %"]); put(d, "AG", r["Sleep efficiency %"]); put(d, "AH", r["Sleep consistency %"]);
+    put(d, "AI", h2(r["Light sleep duration (min)"])); put(d, "AJ", h2(r["Deep (SWS) duration (min)"])); put(d, "AK", h2(r["REM duration (min)"])); put(d, "AM", h2(r["Awake duration (min)"]));
+    if (r["Cycle end time"]) { put(d, "AO", r["Day Strain"]); put(d, "AW", r["Energy burned (cal)"]); }
+  }
+  const byDay = {};
+  for (const r of wk) { const d = dOnly(r["Workout start time"]); if (d) (byDay[d] = byDay[d] || []).push(r); }
+  for (const [d, list] of Object.entries(byDay)) {
+    const mins = list.reduce((a, r) => a + (+r["Duration (min)"] || 0), 0); if (!mins) continue;
+    put(d, "AP", Math.max(...list.map(r => +r["Activity Strain"] || 0)));
+    put(d, "AQ", mins); put(d, "AT", Math.round(list.reduce((a, r) => a + (+r["Energy burned (cal)"] || 0), 0)));
+    put(d, "AS", Math.max(...list.map(r => +r["Max HR (bpm)"] || 0)));
+    put(d, "AR", Math.round(list.reduce((a, r) => a + (+r["Average HR (bpm)"] || 0) * (+r["Duration (min)"] || 0), 0) / mins));
+    const z = k => list.reduce((a, r) => a + (+r["HR Zone " + k + " %"] || 0) / 100 * (+r["Duration (min)"] || 0), 0);
+    put(d, "AU", Math.round(z(1) + z(2) + z(3))); put(d, "AV", Math.round(z(4) + z(5)));
+  }
+  return out;
+}
+const isoOf = dt => dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
+let whoopMsg = "";
+async function importWhoop(file, statusEl) {
+  const say = t => { whoopMsg = t; const el = $("whoopStatus"); if (el) el.textContent = t; };
+  try {
+    say("Reading…");
+    let files = {};
+    if (/\.zip$/i.test(file.name)) { const ff = await loadFflate(); const z = ff.unzipSync(new Uint8Array(await file.arrayBuffer())); for (const [n, b] of Object.entries(z)) files[n.split("/").pop()] = ff.strFromU8(b); }
+    else files[file.name] = await file.text();
+    const map = whoopRows(files), data = []; let days = 0;
+    D.daily.forEach((row, i) => {
+      const v = map[isoOf(dateForIndex(i))]; if (!v) return; days++;
+      for (const [c, val] of Object.entries(v)) { if (dval(i, c) !== "" && ls.get("gl.whoopOverwrite") !== true) continue; data.push({ range: `Daily!${c}${D0 + i}`, values: [[val]] }); }
+    });
+    if (!data.length) { say(days ? "Nothing new: those days are already filled." : "No Whoop days inside the block dates yet."); return; }
+    say("Saving " + data.length + " values…");
+    const ok = await enqueue(data);
+    say(ok ? `Done: ${data.length} values over ${days} day${days > 1 ? "s" : ""}.` : "Saved on this phone; it goes to the sheet when you are back online.");
+    if (ok) refresh(false);
+  } catch (e) { say("Could not read that file. Use the zip from Whoop's data export."); }
+}
+document.addEventListener("change", ev => { if (ev.target.id === "whoopFile" && ev.target.files[0]) importWhoop(ev.target.files[0], $("whoopStatus")); });
+
 /* ================= onboarding (first open after sign-in) ================= */
 const OB_STEPS = 5;
 let ob = null;
@@ -767,7 +933,7 @@ function drawOnboarding() {
   const el = $("onboard"); if (!el || !ob) return;
   const tw = D ? tgt("Current bodyweight") : "";
   const pages = [
-    `<img src="icons/lockup.svg" class="lockup" alt=""><div class="wordmark">Gym Nut<span class="k">TRAIN · LOG · GROW</span></div><p class="lead" style="margin-top:18px">Your plan, your log and your coach in one app.</p>
+    `<img src="icons/lockup.svg" class="lockup" alt=""><div class="wordmark">GN Training Log<span class="k">BY GYM NUT</span></div><p class="lead" style="margin-top:18px">Your plan, your log and your coach in one app.</p>
      <ul class="obl"><li><b>Train</b> with every set, rest and cue for today's session.</li><li><b>Check in</b> each morning in under a minute.</li><li><b>Review</b> each Sunday: the app suggests ADD, HOLD or CUT for each muscle group.</li></ul>`,
     `<h1>About you</h1><p class="lead">Stored on this phone. Your weight goes to today's row in the sheet.</p>
      <div class="f wide"><label for="obName">Name</label><input id="obName" type="text" class="txt" value="${esc(settings.name)}" autocomplete="off"></div>
@@ -819,7 +985,7 @@ document.addEventListener("click", ev => {
 
 function showSignIn(msg) {
   $("tabs").hidden = true; $("top").innerHTML = "";
-  $("view").innerHTML = `<div class="splash"><div class="blocks" aria-hidden="true"><i style="right:-40px;top:3%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(3% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-20px;bottom:14%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:40px;bottom:8%;width:28px;height:28px;background:#FF2E7E"></i><i style="right:24px;bottom:22%;width:14px;height:90px;background:#ECE8DF"></i></div><img src="icons/lockup.svg" class="lockup" alt=""><div class="wordmark">Gym Nut<span class="k">TRAIN · LOG · GROW</span></div>
+  $("view").innerHTML = `<div class="splash"><div class="blocks" aria-hidden="true"><i style="right:-40px;top:3%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(3% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-20px;bottom:14%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:40px;bottom:8%;width:28px;height:28px;background:#FF2E7E"></i><i style="right:24px;bottom:22%;width:14px;height:90px;background:#ECE8DF"></i></div><img src="icons/lockup.svg" class="lockup" alt=""><div class="wordmark">GN Training Log<span class="k">BY GYM NUT</span></div>
     <p>${msg || "Sign in with the Google account that owns your training sheet."}</p>
     ${CFG.clientId ? `<button class="btn full" type="button" data-act="signin">Sign in with Google</button>` : `<div class="msg warn">Setup is not finished: the Google client ID is missing.</div>`}
     ${navigator.standalone === false && /iPhone|iPad/.test(navigator.userAgent) ? `<p class="hint">Tip: Share → Add to Home Screen to use it like an app.</p>` : ""}</div>`;
