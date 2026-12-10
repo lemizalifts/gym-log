@@ -364,3 +364,12 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 .horn:first-child input{border-color:var(--orange,#FF5A1F)}
 .htot{display:flex;flex-direction:column;gap:4px}
 .htot b{height:48px;display:grid;place-items:center;border-radius:6px;background:#0D0D0F;color:var(--orange,#FF5A1F);font-size:24px;box-shadow:3px 3px 0 var(--cyan,#19D3DA)}
+/* history */
+.h2btn{all:unset;cursor:pointer;display:block;font:inherit;text-transform:inherit}
+.histico{display:inline-block;margin-left:8px;vertical-align:middle;font:700 10px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#0D0D0F;background:var(--cyan,#19D3DA);padding:4px 6px;border-radius:3px;transform:translateY(-3px)}
+.hrow{padding:12px 0;border-top:1px solid var(--line)}
+.hrow .tr b{font-family:"Space Mono",ui-monospace,monospace;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.hsets{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.hsets span{font:700 18px/1 "Barlow Condensed",sans-serif;padding:6px 8px;border:1.5px solid var(--line);border-radius:4px}
+.hsets small{font-size:12px;color:var(--mut);margin-left:2px}
+.hrow.best .hsets span{border-color:var(--cyan,#19D3DA)}

@@ -334,6 +334,14 @@ function prevDone(x) {
   for (const y of rows) if (y !== x && y.plain === x.plain && tkey(y) < tkey(x) && loggedSets(y) && num(y.load) != null) if (!best || tkey(y) > tkey(best)) best = y;
   return best;
 }
+function sessionsOf(x, before = true) {
+  return rows.filter(y => y.plain === x.plain && loggedSets(y) && num(y.load) != null && (!before || tkey(y) < tkey(x)) && y !== x).sort((a, b) => tkey(b) - tkey(a));
+}
+function capOf(p, t) {
+  const L = num(p.load);
+  const sets = p.s.filter(z => z.reps !== "").map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, w: sLoad(p, z) ?? L }));
+  return { cap: Math.max(...sets.map((z, k) => z.w * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k))), sets, Lw: sets.reduce((a, z) => Math.max(a, z.w), 0) || L };
+}
 function coach(x) {
   const [lo, hi] = range(x.reps), t = rirT(x.rir), p = prevDone(x);
   if (!p) return { none: true, reps: lo, hi, t };
@@ -341,14 +349,21 @@ function coach(x) {
   const sets = p.s.filter(z => z.reps !== "").map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, w: sLoad(p, z) ?? L }));
   if (x.week === 9) return { load: roundTo(L * 0.9, st), reps: lo, t, why: "Deload · lighter, stop early" };
   // capacity: best set estimate; later sets are done tired, so they count a little more (about 1 rep per set)
-  const cap = Math.max(...sets.map((z, k) => z.w * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k))) * 1.01;
-  const Lw = sets.reduce((a, z) => Math.max(a, z.w), 0) || L;
+  // lookback: the last 3 sessions. One bad day (3%+ below the session before) holds; two in a row lowers the target.
+  const hist = sessionsOf(x).slice(0, 3).map(y => capOf(y, t));
+  let cap = hist[0].cap, oneOff = false;
+  if (hist[1] && cap < hist[1].cap * 0.97 && !(hist[2] && hist[1].cap < hist[2].cap * 0.97)) { cap = hist[1].cap * 0.985; oneOff = true; }
+  cap *= 1.01;
+  const Lw = hist[0].Lw;
+  const pain = /\bP([4-9]|10)\b/.test(p.flag || "");
   const repsAt = W => Math.floor(30 * (cap / W - 1) - t + 1e-9);
   let W = Lw;
   while (repsAt(W) > hi) W += st;
   while (repsAt(W) < lo && W - st > 0) W -= st;
   const rp = Math.max(lo, Math.min(hi, repsAt(W))), r1 = sets[0].r;
   let why;
+  if (pain) return { load: Lw, reps: Math.min(hi, sets[0].r), t, why: "Pain last time · hold, or use the first alternative" };
+  if (oneOff && W <= Lw) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · last time looks like an off day" };
   if (W > Lw) why = "↑ +" + fmtKg(W - Lw) + " kg · you had more in the tank";
   else if (W < Lw) why = "↓ −" + fmtKg(Lw - W) + " kg · last time was too heavy";
   else if (rp > r1) why = "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · same load";
@@ -384,6 +399,33 @@ function taPrefill(x, co) {
   if (sp && co && co.load != null) { const d = co.load - splitTot(sp); if (d) { sp = sp.slice(); sp[0] = Math.max(0, sp[0] + d); } }
   return sp;
 }
+/* ===== exercise history ===== */
+function sessDate(y) { const i = y.week === 0 ? DAYI[y.day] : (y.week - 1) * 7 + 4 + DAYI[y.day]; return fmtDate(dateForIndex(i)); }
+function openHistory(x) {
+  const all = rows.filter(y => y.plain === x.plain && loggedSets(y)).sort((a, b) => tkey(b) - tkey(a));
+  const t = rirT(x.rir), caps = all.map(y => capOf(y, t).cap);
+  const best = all.length ? Math.max(...caps) : 0;
+  const W = 340, H = 110, L = 8, Rr = 8, T = 10, B = 18, pts = all.map((y, k) => [all.length - 1 - k, caps[k]]).reverse();
+  let chart = "";
+  if (pts.length > 1) {
+    const ys = pts.map(p => p[1]), y0 = Math.min(...ys) * 0.98, y1 = Math.max(...ys) * 1.02, xm = pts.length - 1;
+    const X = v => L + v / xm * (W - L - Rr), Y = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
+    chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Strength trend"><polyline fill="none" stroke="var(--orange,#FF5A1F)" stroke-width="3" stroke-linejoin="round" points="${pts.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>${pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="${p[1] === best ? "var(--cyan,#19D3DA)" : "var(--ink)"}"/>`).join("")}<text x="${L}" y="${H - 4}">First</text><text x="${W - Rr}" y="${H - 4}" text-anchor="end">Latest</text></svg>`;
+  }
+  const list = all.map((y, k) => {
+    const sets = y.s.filter(z => z.reps !== "").map(z => `<span>${esc(z.split ? z.split.replace(/\//g, "·") : (z.load || y.load))} × ${esc(z.reps)}<small>@${esc(z.rir === "4" ? "4+" : z.rir)}</small></span>`).join("");
+    return `<div class="hrow ${caps[k] === best ? "best" : ""}"><div class="tr"><b>${y.week === 0 ? "Intro" : "Week " + y.week} · ${esc(sessDate(y))}</b>${caps[k] === best ? `<span class="tag g">Best</span>` : ""}</div><div class="hsets">${sets}</div>${y.notes ? `<div class="hint">${esc(y.notes)}</div>` : ""}</div>`;
+  }).join("") || `<div class="empty">No sessions logged yet.</div>`;
+  let el = $("history"); if (!el) { el = document.createElement("div"); el.id = "history"; el.className = "sheet"; document.body.append(el); }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="histclose" aria-label="Close">✕</button><h2>${esc(shortName(x))}</h2><span></span></div>
+    <div class="sheetbody"><div class="sub">${all.length} session${all.length === 1 ? "" : "s"} · line = strength estimate (load × reps × effort)</div>${chart}${list}</div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+}
+document.addEventListener("click", ev => {
+  if (ev.target.closest("[data-act=histclose]")) { $("history")?.classList.remove("on"); return; }
+  const h = ev.target.closest("[data-a=hist]"); if (!h) return;
+  const c = h.closest(".card[data-i]"); if (c) openHistory(rows[+c.dataset.i]);
+});
 function perSetDiff(p) { return !!p && p.s.some(z => z.reps !== "" && z.load && num(z.load) !== num(p.load)); }
 function setsText(p) {
   const ss = p.s.filter(z => z.reps !== "");
@@ -404,7 +446,7 @@ function card(x, i) {
   const loadVal = ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || ""));
   const wu = warmup(x, num(loadVal));
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
-  <div class="ch"><div><h2>${esc(nice(x.plain))}</h2><div class="tags">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss ? `<span class="tag a">Superset ${esc(ss)}${partner ? " · with " + esc(nice(partner.plain)) : ""}</span>` : ""}${fin ? `<span class="tag f">${fin === "LP" ? "Partials on last set" : "15 s stretch hold on last set"}</span>` : ""}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
+  <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}<span class="histico">History ›</span></button></h2><div class="tags">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss ? `<span class="tag a">Superset ${esc(ss)}${partner ? " · with " + esc(nice(partner.plain)) : ""}</span>` : ""}${fin ? `<span class="tag f">${fin === "LP" ? "Partials on last set" : "15 s stretch hold on last set"}</span>` : ""}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}</b></span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x))}</div>
   <div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${fmtKg(co.load)} kg × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
