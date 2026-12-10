@@ -111,7 +111,7 @@ function parseRow(v, i) {
   v = v || [];
   const g = k => v[k] ?? "";
   return { added: i + 5 >= ADD0, orig: stripTags(g(2)), r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: g(4), rir: g(5), last: g(6),
-    load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k) })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26) };
+    load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(29 + k) })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26) };
 }
 function digest() {
   if (!D) return;
@@ -120,7 +120,8 @@ function digest() {
   for (const v of (D.prog || [])) {
     const plain = v[16]; if (!plain) continue;
     if (v[2]) sessNames[v[0]] = v[2];
-    if (!prog[plain]) prog[plain] = { alt1: v[4] || "", alt2: v[5] || "", rest: v[13] || "90 s", cue: v[14] || "" };
+    if (!prog[plain]) prog[plain] = { alt1: v[4] || "", alt2: v[5] || "", rest: v[13] || "90 s", cue: v[14] || "", machine: v[15] || "" };
+    else if (!prog[plain].machine && v[15]) prog[plain].machine = v[15];
   }
   const sd = String(tgt("Week 1 start") || "2026-12-14").split("-").map(Number);
   start = new Date(sd[0], sd[1] - 1, sd[2]);
@@ -129,7 +130,7 @@ const tgt = label => { const r = (D?.targets || []).find(v => String(v[0] || "")
 const tgtRow = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").startsWith(label)); return i < 0 ? null : i + 1; };
 
 async function loadAll() {
-  const [log, pr, tg, dy, rv, lib] = await getRanges(["Log!A5:AC700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:T150"]);
+  const [log, pr, tg, dy, rv, lib] = await getRanges(["Log!A5:AH700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:T150"]);
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, lib, at: Date.now() };
   ls.set("gl.cache", D); digest();
 }
@@ -336,19 +337,23 @@ function prevDone(x) {
 function coach(x) {
   const [lo, hi] = range(x.reps), t = rirT(x.rir), p = prevDone(x);
   if (!p) return { none: true, reps: lo, hi, t };
-  const L = num(p.load), sets = p.s.filter(z => z.reps !== "").map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir }));
-  const r1 = sets[0].r, q1 = sets[0].q, st = stepFor(x, L), qAvg = sets.reduce((a, z) => a + z.q, 0) / sets.length;
+  const L = num(p.load), st = stepFor(x, L);
+  const sets = p.s.filter(z => z.reps !== "").map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, w: sLoad(p, z) ?? L }));
   if (x.week === 9) return { load: roundTo(L * 0.9, st), reps: lo, t, why: "Deload · lighter, stop early" };
-  if (sets.every(z => z.r >= hi) && q1 >= t - 0.5) {
-    const P = L * (1 + (r1 + q1) / 30) * 1.01;
-    let nl = L + st; while (30 * (P / nl - 1) - t > hi) nl += st;
-    const rp = Math.max(lo, Math.min(hi, Math.floor(30 * (P / nl - 1) - t)));
-    return { load: nl, reps: rp, t, why: "↑ +" + fmtKg(nl - L) + " kg · you hit " + hi + "s" };
-  }
-  if (r1 < lo - 1 || q1 <= t - 2) return { load: Math.max(0, L - st), reps: lo, t, why: "↓ −" + fmtKg(st) + " kg · last time was too heavy" };
-  const add = qAvg > t + 1 ? 2 : (q1 >= t ? 1 : 0);
-  const rp = Math.min(hi, r1 + add);
-  return { load: L, reps: rp, t, why: add ? "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · same load" : "Hold · match last time" };
+  // capacity: best set estimate; later sets are done tired, so they count a little more (about 1 rep per set)
+  const cap = Math.max(...sets.map((z, k) => z.w * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k))) * 1.01;
+  const Lw = sets.reduce((a, z) => Math.max(a, z.w), 0) || L;
+  const repsAt = W => Math.floor(30 * (cap / W - 1) - t + 1e-9);
+  let W = Lw;
+  while (repsAt(W) > hi) W += st;
+  while (repsAt(W) < lo && W - st > 0) W -= st;
+  const rp = Math.max(lo, Math.min(hi, repsAt(W))), r1 = sets[0].r;
+  let why;
+  if (W > Lw) why = "↑ +" + fmtKg(W - Lw) + " kg · you had more in the tank";
+  else if (W < Lw) why = "↓ −" + fmtKg(Lw - W) + " kg · last time was too heavy";
+  else if (rp > r1) why = "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · same load";
+  else why = "Hold · match last time";
+  return { load: W, reps: rp, t, why };
 }
 const fmtRir = t => (Number.isInteger(t) ? t : t.toFixed(1)).toString();
 /* warm-up: only the first exercise of each muscle group in today's session */
@@ -366,6 +371,12 @@ function warmup(x, W) {
   if (!info.compound) return fmtKg(roundTo(W * 0.5, st)) + " × 10";
   return [[0.5, 8], [0.7, 4], [0.85, 2]].map(([f, n]) => fmtKg(roundTo(W * f, st)) + " × " + n).join(" · ");
 }
+function perSetDiff(p) { return !!p && p.s.some(z => z.reps !== "" && z.load && num(z.load) !== num(p.load)); }
+function setsText(p) {
+  const ss = p.s.filter(z => z.reps !== "");
+  if (!perSetDiff(p)) return p.load + " kg × " + ss.map(z => z.reps).join(", ");
+  return ss.map(z => (z.load || p.load) + "×" + z.reps).join(", ") + " kg";
+}
 function card(x, i) {
   const tags = [...x.name.matchAll(/\(SS-([A-Z])\)|\[(LP|SH)\]/g)];
   const ss = tags.find(t => t[1])?.[1], fin = tags.find(t => t[2])?.[2];
@@ -376,14 +387,15 @@ function card(x, i) {
   const done = x.sets && loggedSets(x) >= x.sets;
   const draft = ls.get("gl.loaddraft", {})[x.r];
   const co = coach(x), [clo, chi] = range(x.reps);
-  const loadVal = x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || ""));
+  const loadVal = ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || ""));
   const wu = warmup(x, num(loadVal));
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
   <div class="ch"><div><h2>${esc(nice(x.plain))}</h2><div class="tags">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss ? `<span class="tag a">Superset ${esc(ss)}${partner ? " · with " + esc(nice(partner.plain)) : ""}</span>` : ""}${fin ? `<span class="tag f">${fin === "LP" ? "Partials on last set" : "15 s stretch hold on last set"}</span>` : ""}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}</b></span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
-  <div class="last">${x.last ? "Last week: " + esc(x.last) : (pv => pv ? "Last time: " + esc(pv.load) + " kg × " + pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", ") : "No previous session yet")(prevDone(x))}</div>
+  <div class="last">${x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x))}</div>
   <div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${fmtKg(co.load)} kg × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
   ${wu ? `<div class="wu"><b>Warm-up</b> ${esc(wu)}</div>` : ""}
+  ${p.machine ? `<div class="mach"><b>Machine</b> ${esc(p.machine)}</div>` : ""}
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
   <div class="load"><label for="ld${i}">Load kg</label><button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load"><button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>
   <div class="sh"><span>Set</span><span style="text-align:center">Reps</span><span style="text-align:center">Reps in reserve</span><span></span></div>`;
@@ -452,9 +464,11 @@ async function wake(on) {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && route === "train") wake(true); });
 function rowVals(x) { return [x.load, ...x.s.flatMap(s => [s.reps, s.rir])]; }
+const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || x.load));
+const sLoad = (x, z) => num(z.load) ?? num(x.load);
 async function writeLog(x, kind) {
-  const data = kind === "sets" ? [{ range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }]
-    : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }]
+  const data = kind === "sets" ? [{ range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }]
+    : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   cacheLog(x);
   const ok = await enqueue(data);
@@ -466,6 +480,7 @@ async function writeLog(x, kind) {
 function cacheLog(x) {
   const v = D.log[x.r - 5] || (D.log[x.r - 5] = []); while (v.length < 23) v.push("");
   [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
+  while (v.length < 34) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val);
   ls.set("gl.cache", D);
 }
 function markSessionDone() {
@@ -671,24 +686,24 @@ document.addEventListener("click", async ev => {
   if (a === "rir") { setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); return; }
   if (a === "reset") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
-    x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…";
+    x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…";
     rerender(); await writeLog(x, "all"); rerender(); return;
   }
   if (a === "remove") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
     const r = x.r; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render();
-    enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }]);
+    enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AH${r}`, values: [["", "", "", "", ""]] }]);
     return;
   }
   if (a === "save") {
     const k = +setEl.dataset.k, reps = setEl.querySelector("[data-a=reps]").value.trim(), on = setEl.querySelector(".rir .on"), cur = x.s[k];
     if (cur.reps !== "" && reps === String(cur.reps) && on && String(Math.min(4, +cur.rir)) === on.dataset.v) {
       if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Clear"; setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
-      x.s[k] = { reps: "", rir: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; }
+      x.s[k] = { reps: "", rir: "", load: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; }
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
-    x.load = ld.value.trim(); x.s[k] = { reps, rir: on.dataset.v };
+    const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; x.s[k] = { reps, rir: on.dataset.v, load: lv };
     audioInit(); startRest(x, k); stampSession(); rerender(); markSessionDone();
     if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
     const ok = await writeLog(x, "sets"); rerender();
@@ -716,7 +731,7 @@ function nutshell() {
   const done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), plan = rs.reduce((a, x) => a + x.sets, 0);
   const hard = rs.reduce((a, x) => a + (num(x.hard) || 0), 0), prs = rs.filter(isPR);
   const mins = m.start ? Math.max(1, Math.round((m.end - m.start) / 60000)) : null;
-  const vol = rs.reduce((a, x) => a + (num(x.load) || 0) * x.s.reduce((b, z) => b + (+z.reps || 0), 0), 0);
+  const vol = rs.reduce((a, x) => a + x.s.reduce((b, z) => b + (sLoad(x, z) || 0) * (+z.reps || 0), 0), 0);
   const nm = (week === 0 ? INTRO[day][1] : (sessNames[day] || day)).split(/[:\-–]/)[0].trim();
   let el = $("nutshell"); if (!el) { el = document.createElement("div"); el.id = "nutshell"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheetbody nut"><div class="nutlabel">${esc(nm)} in a nutshell</div>
