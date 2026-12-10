@@ -111,7 +111,7 @@ function parseRow(v, i) {
   v = v || [];
   const g = k => v[k] ?? "";
   return { added: i + 5 >= ADD0, orig: stripTags(g(2)), r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: g(4), rir: g(5), last: g(6),
-    load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(29 + k) })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26) };
+    load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(29 + k), split: g(34 + k) })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26) };
 }
 function digest() {
   if (!D) return;
@@ -130,7 +130,7 @@ const tgt = label => { const r = (D?.targets || []).find(v => String(v[0] || "")
 const tgtRow = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").startsWith(label)); return i < 0 ? null : i + 1; };
 
 async function loadAll() {
-  const [log, pr, tg, dy, rv, lib] = await getRanges(["Log!A5:AH700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:T150"]);
+  const [log, pr, tg, dy, rv, lib] = await getRanges(["Log!A5:AM700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U150"]);
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, lib, at: Date.now() };
   ls.set("gl.cache", D); digest();
 }
@@ -371,9 +371,23 @@ function warmup(x, W) {
   if (!info.compound) return fmtKg(roundTo(W * 0.5, st)) + " × 10";
   return [[0.5, 8], [0.7, 4], [0.85, 2]].map(([f, n]) => fmtKg(roundTo(W * f, st)) + " × " + n).join(" · ");
 }
+/* ===== torque arm (Prime-style plate-loaded): plates on Beginning / Middle / End horns ===== */
+const libRowOf = name => (D.lib || []).findIndex(v => v && v[0] === name);
+const isTA = x => { const i = libRowOf(x.plain); return i >= 0 && String(D.lib[i][20] || "") === "TA"; };
+const parseSplit = t => { const m = String(t || "").split("/").map(v => num(v) || 0); return m.length === 3 ? m : null; };
+const splitTot = sp => sp ? sp[0] + sp[1] + sp[2] : null;
+const HORN = ["Begin", "Mid", "End"];
+function taPrefill(x, co) {
+  const own = [...x.s].reverse().find(z => z.reps !== "" && z.split); if (own) return parseSplit(own.split);
+  const p = prevDone(x); const last = p && [...p.s].reverse().find(z => z.reps !== "" && z.split);
+  let sp = last ? parseSplit(last.split) : null;
+  if (sp && co && co.load != null) { const d = co.load - splitTot(sp); if (d) { sp = sp.slice(); sp[0] = Math.max(0, sp[0] + d); } }
+  return sp;
+}
 function perSetDiff(p) { return !!p && p.s.some(z => z.reps !== "" && z.load && num(z.load) !== num(p.load)); }
 function setsText(p) {
   const ss = p.s.filter(z => z.reps !== "");
+  if (ss.some(z => z.split)) return ss.map(z => (z.split ? z.split.replace(/\//g, "·") : (z.load || p.load)) + "×" + z.reps).join(", ") + " (B·M·E kg)";
   if (!perSetDiff(p)) return p.load + " kg × " + ss.map(z => z.reps).join(", ");
   return ss.map(z => (z.load || p.load) + "×" + z.reps).join(", ") + " kg";
 }
@@ -397,7 +411,12 @@ function card(x, i) {
   ${wu ? `<div class="wu"><b>Warm-up</b> ${esc(wu)}</div>` : ""}
   ${p.machine ? `<div class="mach"><b>Machine</b> ${esc(p.machine)}</div>` : ""}
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
-  <div class="load"><label for="ld${i}">Load kg</label><button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load"><button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>
+  ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
+    const tog = `<button type="button" class="tatog ${ta ? "on" : ""}" data-a="tatoggle" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button>`;
+    if (!ta) return `<div class="load"><label for="ld${i}">Load kg</label><button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load"><button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>${tog}`;
+    return `<div class="horns">${HORN.map((h, k) => `<label class="horn"><span>${h}</span><input inputmode="decimal" data-a="horn" data-k="${k}" value="${sp[k] || ""}" placeholder="0"></label>`).join("")}<div class="htot"><span>Total</span><b class="num" data-tot>${fmtKg(splitTot(sp))}</b></div></div>
+      <input type="hidden" id="ld${i}" data-a="load" value="${fmtKg(splitTot(sp))}">
+      ${co.load != null && !co.none ? `<div class="hint">Coach: ${fmtKg(co.load)} kg total. Change goes on <b>Begin</b> (stretch hardest).</div>` : ""}${tog}`; })()}
   <div class="sh"><span>Set</span><span style="text-align:center">Reps</span><span style="text-align:center">Reps in reserve</span><span></span></div>`;
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
@@ -467,8 +486,8 @@ function rowVals(x) { return [x.load, ...x.s.flatMap(s => [s.reps, s.rir])]; }
 const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || x.load));
 const sLoad = (x, z) => num(z.load) ?? num(x.load);
 async function writeLog(x, kind) {
-  const data = kind === "sets" ? [{ range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }]
-    : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }]
+  const data = kind === "sets" ? [{ range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }]
+    : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   cacheLog(x);
   const ok = await enqueue(data);
@@ -480,7 +499,7 @@ async function writeLog(x, kind) {
 function cacheLog(x) {
   const v = D.log[x.r - 5] || (D.log[x.r - 5] = []); while (v.length < 23) v.push("");
   [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
-  while (v.length < 34) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val);
+  while (v.length < 39) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => v[34 + k] = z.split || "");
   ls.set("gl.cache", D);
 }
 function markSessionDone() {
@@ -681,29 +700,34 @@ document.addEventListener("click", async ev => {
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
   const rerender = () => { trainHeader(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl; fresh.outerHTML = card(x, rows.indexOf(x)); };
+  if (a === "tatoggle") {
+    const li = libRowOf(x.plain); if (li < 0) { alertMsg("This exercise is not in the library yet."); return; }
+    const on = !isTA(x); const v = D.lib[li]; while (v.length < 21) v.push(""); v[20] = on ? "TA" : ""; ls.set("gl.cache", D);
+    rerender(); enqueue([{ range: `Library!U${LIB0 + li}`, values: [[on ? "TA" : ""]] }]); return;
+  }
   if (a === "ld-" || a === "ld+") { const v = num(ld.value) || 0; ld.value = Math.max(0, v + (a === "ld+" ? 2.5 : -2.5)); x.load = ld.value; draftLoad(x); return; }
   const setEl = b.closest(".set");
   if (a === "rir") { setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); return; }
   if (a === "reset") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
-    x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…";
+    x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…";
     rerender(); await writeLog(x, "all"); rerender(); return;
   }
   if (a === "remove") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
     const r = x.r; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render();
-    enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AH${r}`, values: [["", "", "", "", ""]] }]);
+    enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AM${r}`, values: [Array(10).fill("")] }]);
     return;
   }
   if (a === "save") {
     const k = +setEl.dataset.k, reps = setEl.querySelector("[data-a=reps]").value.trim(), on = setEl.querySelector(".rir .on"), cur = x.s[k];
     if (cur.reps !== "" && reps === String(cur.reps) && on && String(Math.min(4, +cur.rir)) === on.dataset.v) {
       if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Clear"; setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
-      x.s[k] = { reps: "", rir: "", load: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; }
+      x.s[k] = { reps: "", rir: "", load: "", split: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; }
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
-    const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; x.s[k] = { reps, rir: on.dataset.v, load: lv };
+    const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; x.s[k] = { reps, rir: on.dataset.v, load: lv, split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     audioInit(); startRest(x, k); stampSession(); rerender(); markSessionDone();
     if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
     const ok = await writeLog(x, "sets"); rerender();
@@ -859,6 +883,7 @@ document.addEventListener("change", async ev => {
   const cardEl = el.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i];
   if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); return; }
+  if (el.dataset.a === "horn") return;
   if (el.dataset.a === "notes" || el.dataset.a === "swap") {
     if (el.dataset.a === "swap" && el.value === "__other") { el.value = ""; openPicker("swap", x); return; }
     if (el.dataset.a === "swap" && el.value === "__undo") { el.value = ""; await setPlain(x, x.orig, ""); return; }
@@ -867,6 +892,12 @@ document.addEventListener("change", async ev => {
     await writeLog(x, "flags");
     const fb = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fb`); if (fb) fb.innerHTML = feedback(x);
   }
+});
+// torque-arm horns: keep the total in step while typing
+document.addEventListener("input", ev => {
+  const el = ev.target; if (el.dataset.a !== "horn") return;
+  const c = el.closest(".card"), tot = [...c.querySelectorAll("[data-a=horn]")].reduce((a, h) => a + (num(h.value) || 0), 0);
+  c.querySelector("[data-tot]").textContent = fmtKg(tot); c.querySelector("[data-a=load]").value = fmtKg(tot);
 });
 // Today number fields: save while typing stops, not only on blur
 document.addEventListener("input", ev => {
