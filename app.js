@@ -199,7 +199,7 @@ addEventListener("hashchange", go);
 const initials = () => (settings.name || "Me").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
 const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="You and settings">${esc(initials())}</button></div>`;
 /* feedback (roadmap 35): a note with the screen and version, appended to the Feedback tab; kept on the phone if offline */
-function screenName() { const r = route + (subRoute ? "/" + subRoute : ""); if (route === "train") { const x = dayRows(week, day)[curEx]; return r + " · " + (week === 0 ? "Intro" : "W" + week) + " " + day + (x ? " · " + nice(x.plain) : ""); } return r; }
+function screenName() { const r = route + (subRoute ? "/" + subRoute : ""); if (route === "train") { const x = (slides(dayRows(week, day))[curEx] || [])[0]; return r + " · " + (week === 0 ? "Intro" : "W" + week) + " " + day + (x ? " · " + nice(x.plain) : ""); } return r; }
 function openFeedback() {
   let el = $("fbsheet"); if (!el) { el = document.createElement("div"); el.id = "fbsheet"; el.className = "sheet"; document.body.append(el); }
   const where = screenName();
@@ -444,10 +444,13 @@ function trainHeader() {
     <div class="days">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${dayDone(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : WD[c]}</button>`).join("")}</div>
     <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>
     ${weekVolLine(week)}
-    ${rs.length ? `<div class="exstrip" id="exstrip">${rs.map((x, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${x.sets && loggedSets(x) >= x.sets ? "done" : ""}">${k + 1}. ${esc(shortName(x))}</button>`).join("")}<button type="button" data-ex="${rs.length}" class="${curEx === rs.length ? "on" : ""}">＋ Add</button></div>` : ""}</div>`;
+    ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
 }
-const shortName = x => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, 3).join(" ");
-let curEx = 0;
+const shortName = (x, n = 3) => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, n).join(" ");
+let curEx = 0;   // index of the slide (a superset pair is one slide)
+const ssOf = x => (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
+function slides(rs) { const out = [], at = {}; for (const x of rs) { const s = ssOf(x); if (s && at[s] != null) out[at[s]].push(x); else { if (s) at[s] = out.length; out.push([x]); } } return out; }
+const slideIx = (rs, x) => slides(rs).findIndex(g => g.includes(x));
 /* ===== adaptive coach: next-session target from the last time you did this exercise =====
    Rules (encyclopedia, double progression with RIR):
    - all sets at the top of the rep range at or below target effort -> add load, reps back down
@@ -467,6 +470,8 @@ const sideK = n => ({ each: 2, uni: 2 })[machOf(n).sides] || 1;
 const trueLoad = (x, w) => { const m = machOf(x.plain); return w == null ? null : (w * m.ratio + m.start) * sideK(x.plain); };
 const stepFor = (x, L) => machOf(x.plain).step || (isDB(x) ? 2 : (L != null && L < 20 ? 1 : 2.5));
 const roundTo = (v, st) => Math.max(st, Math.round(v / st) * st);
+// snap to the loads this machine really has: whole steps away from a load you know exists (a stack of 82, 89, 96 ... is not on a 0-based grid)
+const snapFrom = (v, W, st) => { const out = W - Math.round((W - v) / st) * st; return out > 0 ? out : roundTo(v, st); };
 const fmtKg = v => (Math.round(v * 10) / 10).toString();
 function prevDone(x) {
   let best = null;
@@ -539,14 +544,19 @@ function exInfo(x) {
   const c = Array.from({ length: 19 }, (_, k) => num(e[1 + k]) || 0); const mx = Math.max(...c); if (!mx) return { group: null, compound: false };
   return { group: MGROUP[c.indexOf(mx)], compound: c.filter(v => v >= 0.5).length >= 2 };
 }
-function warmup(x, W) {   // plan: 2-3 ramp sets (50/70/85%, 3-6 reps) before the first exercise per muscle; later ones get 1 feeder set
+function warmup(x, W) {   // full ramp only at the start of the session; already warm later, so a short ramp for a new muscle; feeder only while the machine is new
   if (x.lpd === "skip") return null;
   const rs = dayRows(x.week, x.day).filter(y => y.lpd !== "skip"), info = exInfo(x); if (!info.group) return null;
   const st = machOf(x.plain).bar != null ? Math.max(5, stepFor(x, W)) : stepFor(x, W);   // barbell warm-ups in 5 kg steps: fewer small plates
-  const k = rs.indexOf(x);
-  if (rs.slice(0, k).some(y => exInfo(y).group === info.group)) return !W || W < 15 ? "1 feeder set: light × 5" : "1 feeder set: " + fmtKg(roundTo(W * 0.6, st)) + " × 5";
+  const k = rs.indexOf(x), before = rs.slice(0, k), isNew = sessionsOf(x).length < 2;
+  const at = f => fmtKg(snapFrom(W * f, W, st));
+  if (before.some(y => exInfo(y).group === info.group)) return !isNew ? null : !W || W < 15 ? "1 feeder set: light × 5 (new machine: find the groove)" : "1 feeder set: " + at(0.6) + " × 5 (new machine: find the groove)";
+  if (before.length) {   // already warm from earlier exercises
+    if (!W || W < 15) return info.compound ? "Already warm: 2 light sets (5, 3 reps)" : "Already warm: 1 light set × 5";
+    return "Already warm: " + (info.compound ? [[0.6, 5], [0.8, 3]] : [[0.6, 5]]).map(([f, n]) => at(f) + " × " + n).join(" · ");
+  }
   if (!W || W < 15) return info.compound ? "3 easy ramp-up sets (6, 4, 3 reps), then go" : "2 easy ramp-up sets (6, 4 reps)";
-  return (info.compound ? [[0.5, 6], [0.7, 4], [0.85, 3]] : [[0.5, 6], [0.75, 4]]).map(([f, n]) => fmtKg(roundTo(W * f, st)) + " × " + n).join(" · ");
+  return (info.compound ? [[0.5, 6], [0.7, 4], [0.85, 3]] : [[0.5, 6], [0.75, 4]]).map(([f, n]) => at(f) + " × " + n).join(" · ");
 }
 /* failure-set calibration (plan): one set to failure per machine or isolation exercise every 3-4 weeks, from week 3 */
 function failDue(x) {
@@ -675,7 +685,7 @@ function card(x, i) {
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}<span class="histico">History ›</span></button></h2><div class="tags">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss ? `<span class="tag a">Superset ${esc(ss)}${partner ? " · with " + esc(nice(partner.plain)) : ""}</span>` : ""}${fin ? `<span class="tag f">${fin === "LP" ? "Partials on last set" : "15 s stretch hold on last set"}</span>` : ""}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}</b></span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x))}</div>
-  ${lastVoice(x)}${travelLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${fmtKg(co.load)} kg × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
+  ${lastVoice(x)}${travelLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${fmtKg(co.load)} kg × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}${!isTA(x) && ["machine", "cable"].includes(eqOf(x.plain)) && !machOf(x.plain).step && machOf(x.plain).bar == null ? `<label class="stepq">Weight goes up by <input inputmode="decimal" data-mstep="${esc(x.plain)}" placeholder="2.5"> kg per pin on this machine</label>` : ""}</div>
   ${wu ? `<div class="wu"><b>${/^1 feeder/.test(wu) ? "Feeder" : "Warm-up"}</b> ${esc(wu.replace(/^1 feeder set: /, ""))}</div>` : ""}${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${isUni(x) ? (() => `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}`)() : ""}
   ${p.machine || machOf(x.plain).demo ? `<div class="mach">${p.machine ? `<b>Machine</b> ${esc(p.machine)}` : ""}${demoBtn(x)}</div>` : `<div class="mach">${demoBtn(x)}</div>`}
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
@@ -801,10 +811,10 @@ function viewTrain() {
   ls.set("gl.ui", { week, day, ex: curEx });
   applyMode();
   const rs = dayRows(week, day);
-  if (curEx > rs.length) curEx = 0;
+  const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button><button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button></section>`;
-  $("view").innerHTML = rs.length ? `<div class="deck" id="deck">${rs.map(x => card(x, rows.indexOf(x))).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
+  $("view").innerHTML = rs.length ? `<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>Superset ${esc(ssOf(g[0]))}</b> One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat.</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
   const deck = $("deck"); if (!deck) return;
   deck.scrollLeft = curEx * deck.clientWidth;
   requestAnimationFrame(() => $("exstrip")?.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
@@ -1315,7 +1325,7 @@ function liveCalibrate(x, k) {
   if (k >= x.sets - 1 || x.week === 9) return;
   const z = x.s[k], q = +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
   const c = w * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), target = Math.max(lo, Math.min(hi, coach(x).reps || lo));
-  const W = roundTo(c / (1 + (target + t) / 30), st);
+  const W = snapFrom(c / (1 + (target + t) / 30), w, st);
   if (q >= t + 2 && W > w) x._bump = { up: true, w: W, msg: "Stronger than the plan today." };
   else if ((q <= t - 2 || r < lo) && W < w) x._bump = { up: false, w: W, msg: "Heavier than planned. Drop a little to stay on target." };
 }
@@ -1350,12 +1360,12 @@ document.addEventListener("click", ev => {
   if (t.dataset.act === "resetorder") { const all = ls.get("gl.order", {}); delete all[k]; ls.set("gl.order", all); openTools(); }
 }, true);
 function autoAdvance(x) {
-  const rs = dayRows(week, day), k = rs.indexOf(x), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
-  const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
-  let to = null;
-  if (partner && loggedSets(partner) < partner.sets) to = rs.indexOf(partner);
-  else if (x.sets && loggedSets(x) >= x.sets) { const nx = rs.findIndex((y, j) => j > k && loggedSets(y) < y.sets); to = nx >= 0 ? nx : null; }
-  if (to != null && to !== k) setTimeout(() => goEx(to), 700);
+  const rs = dayRows(week, day), sl = slides(rs), k = slideIx(rs, x), g = sl[k] || [x];
+  const partner = g.find(y => y !== x && loggedSets(y) < y.sets);
+  if (partner) { setTimeout(() => document.querySelector(`.card[data-i="${rows.indexOf(partner)}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" }), 500); return; }
+  if (!g.every(y => y.sets && loggedSets(y) >= y.sets)) return;
+  const nx = sl.findIndex((h, j) => j > k && h.some(y => loggedSets(y) < y.sets));
+  if (nx >= 0) setTimeout(() => goEx(nx), 700);
 }
 async function setPlain(x, plain, note) {
   x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
@@ -1411,7 +1421,7 @@ async function addExercise(name, sets, reps, rir) {
   if (r > ADDN) { alertMsg("The sheet has no free rows for added exercises."); return; }
   const v = [String(week), day, name + " (added)", String(sets), reps, rir, "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", name];
   D.log[r - 5] = v; ls.set("gl.cache", D); digest();
-  curEx = dayRows(week, day).findIndex(x => x.r === r); render();
+  { const rs = dayRows(week, day); curEx = slideIx(rs, rs.find(x => x.r === r)); } render();
   await enqueue([{ range: `Log!A${r}:F${r}`, values: [[week, day, name + " (added)", sets, reps, rir]] }, { range: `Log!AA${r}`, values: [[name]] }]);
 }
 async function ensureLibrary(name, cred) {
@@ -2276,7 +2286,7 @@ function quickLog() {
   if (!x.load) x.load = load;
   x.s[k] = { reps, rir, load, part: "", split: prev ? prev.split || "" : "" };
   stampSession(); markSessionDone(); writeLog(x, "sets");
-  curEx = rs.indexOf(x); ls.set("gl.ui", { week, day, ex: curEx });
+  curEx = slideIx(rs, x); ls.set("gl.ui", { week, day, ex: curEx });
   quickMsg(`Logged set ${k + 1} of ${nice(shortName(x))}: ${load} kg × ${reps}, RIR ${rir}. Wrong? Change it on the card.`, true);
 }
 function quickMsg(t, ok) { $("banner").dataset.kind = "quick"; $("banner").innerHTML = `<div class="msg ${ok ? "" : "warn"}">${esc(t)} <button type="button" data-act="quickok">OK</button></div>`; setTimeout(() => { if ($("banner").dataset.kind === "quick") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } }, 9000); }
@@ -2418,6 +2428,10 @@ document.addEventListener("input", ev => {
     `Real load = stack × ${f.ratio}${f.start ? (f.start > 0 ? " + " : " − ") + fmtKg(Math.abs(f.start)) : ""} kg.${L ? ` Your last ${fmtKg(L)} kg on the stack is <b>${fmtKg(L * f.ratio + f.start)} kg</b> at the handles.` : ""}`;
 });
 document.addEventListener("change", ev => { if (ev.target.id === "calTwo") $("calP1")?.dispatchEvent(new Event("input", { bubbles: true })); });
+document.addEventListener("change", ev => {
+  const el = ev.target; if (!el.dataset.mstep) return; const v = num(el.value); if (!(v > 0 && v < 50)) return;
+  saveMach(el.dataset.mstep, { 3: String(v) }); el.blur(); setTimeout(render, 0);
+});
 function saveMach(n, vals) {
   let i = machRow(n); D.mach = D.mach || [];
   if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; }
