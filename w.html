@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Steal this workout · GN Training</title>
+<meta name="description" content="A workout shared from GN Training Log.">
+<meta property="og:title" content="Steal this workout">
+<meta property="og:description" content="A workout shared from GN Training Log. Open it in one tap.">
+<meta property="og:image" content="icons/icon-512.png">
+<meta name="theme-color" content="#0E0E0E">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<style>
+@font-face{font-family:"Dela Gothic One";src:url(fonts/dela-gothic-one-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Condensed";font-weight:700;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Inter;font-weight:400;src:url(fonts/inter-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Inter;font-weight:600;src:url(fonts/inter-latin-600-normal.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light dark;--bg:#F5F1E8;--card:#FFFDF7;--ink:#111;--mut:#6B675E;--line:#D9D3C4;--orange:#FF5A1F;--cyan:#19D3DA}
+@media (prefers-color-scheme:dark){:root{--bg:#0E0E0E;--card:#1A1A1A;--ink:#F4F1EA;--mut:#A39E93;--line:#333}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;padding:max(20px,env(safe-area-inset-top)) 16px 40px}
+.wrap{max-width:480px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;font:400 14px "Dela Gothic One",sans-serif;letter-spacing:.02em}
+.brand img{width:36px;height:36px}
+h1{font:400 30px/1.1 "Dela Gothic One",sans-serif;margin:22px 0 4px}
+.sub{color:var(--mut);font-size:14px}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:14px;box-shadow:4px 4px 0 var(--orange);padding:6px 14px;margin-top:18px}
+.row{display:grid;grid-template-columns:1fr auto;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row b{font-weight:600}
+.row span{font:700 18px "Barlow Condensed",sans-serif;white-space:nowrap}
+.row small{display:block;color:var(--mut);font-size:12px;font-weight:400}
+.btn{display:grid;place-items:center;height:54px;margin-top:22px;border-radius:14px;border:2px solid var(--ink);background:var(--orange);color:#0D0D0F;font:400 16px "Dela Gothic One",sans-serif;text-decoration:none;box-shadow:3px 3px 0 var(--cyan)}
+.how{margin-top:22px;font-size:14px;color:var(--mut)}
+.how b{color:var(--ink)}
+.err{margin-top:30px}
+</style>
+</head><body>
+<div class="wrap">
+  <div class="brand"><img src="icons/mark.svg" alt="">GN TRAINING LOG</div>
+  <div id="out"></div>
+</div>
+<script>
+(() => {
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const raw = location.hash.slice(1), out = document.getElementById("out");
+  let w = null;
+  try { w = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(raw.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)))); } catch (_) {}
+  if (!w || !Array.isArray(w.ex)) { out.innerHTML = `<p class="err">This workout link is incomplete. Ask for the link again.</p>`; return; }
+  document.title = (w.n || "Workout") + " · Steal this workout";
+  const sets = w.ex.reduce((a, e) => a + (+e[1] || 0), 0);
+  out.innerHTML = `<h1>Steal this workout</h1><div class="sub">${esc(w.n || "Workout")}${w.by ? " · shared by " + esc(w.by) : ""} · ${w.ex.length} exercises · ${sets} sets</div>
+    <div class="card">${w.ex.map(e => `<div class="row"><div><b>${esc(String(e[0]).replace(/ deg\)/g, "°)").replace(/ - /g, " – "))}</b>${e[4] ? `<small>Rest ${esc(e[4])}</small>` : ""}</div><span>${esc(e[1])} × ${esc(e[2])} · RIR ${esc(e[3])}</span></div>`).join("")}</div>
+    <a class="btn" href="./#steal=${encodeURIComponent(raw)}">Open in GN Training</a>
+    <p class="how"><b>No app yet?</b> It runs in your browser, free. Tap the button, sign in with Google, then on iPhone use Share › Add to Home Screen. RIR = reps in reserve: how many more reps you could do at the end of a set.</p>`;
+})();
+</script>
+</body></html>
