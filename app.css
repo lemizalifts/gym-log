@@ -732,3 +732,13 @@ svg.body .bl{font-size:10px}
 .pmrow{display:grid;grid-template-columns:44px 1fr;gap:6px;align-items:stretch}
 .pm{border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:700 20px/1 Inter,sans-serif;min-height:44px}
 html[data-skin] .pm{border-radius:inherit}
+/* 1.11: plate path, travel, demo clips */
+.ppath{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:6px;font-size:13px}
+.ppath>b{font:700 10px/1 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-right:2px}
+.ppath span{padding:3px 6px;border:1.5px solid var(--line);border-radius:4px;background:var(--card)}.ppath span b{margin-right:4px}.ppath i{font-style:normal;color:var(--mut)}
+.plates{flex-wrap:wrap}
+.travel{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-top:8px;padding:8px 10px;border-left:4px solid var(--cyan,#19D3DA);background:color-mix(in srgb,var(--cyan,#19D3DA) 10%,var(--card));border-radius:0 6px 6px 0;font-size:14px}
+.travel .btn{height:36px;font-size:15px;padding:0 12px}
+.demo.add{cursor:pointer;opacity:.85}button.demo{border:0;cursor:pointer}.demo.add{background:var(--soft);color:var(--ink);border:1.5px dashed var(--line)}
+.vidwrap video{width:100%;max-height:70vh;border:2px solid var(--line);border-radius:6px;background:#000}
+.ready .linkbtn{display:inline;margin-left:4px;font-size:14px}

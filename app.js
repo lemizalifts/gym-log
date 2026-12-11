@@ -282,7 +282,7 @@ function viewToday() {
   const hr = new Date().getHours(), openKey = !isToday ? "" : hr < 11 ? "morning" : hr < 19 ? "training" : "day";
   const sdone = !!(pcode && dayDone(p.week, pcode)), parts = dayParts(i), allDone = parts.every(q => q[1]);
   const rd = sdone ? { lvl: "done", text: allDone ? "Everything logged. Eat well, sleep 8 h, grow." : "Session done. Now food, protein and sleep." } : readiness(i, pcode, p?.week);
-  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}">${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}</div>` : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
+  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}">${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).energy === 60 ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Shorter session on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="60">Make today shorter</button>`) : ""}</div>` : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
     <div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div></section>`;
   h += nudges(i, isToday);
   for (const [key, title, sub] of SECS) {
@@ -504,7 +504,7 @@ function exInfo(x) {
 function warmup(x, W) {
   const rs = dayRows(x.week, x.day), info = exInfo(x); if (!info.group) return null;
   const k = rs.indexOf(x); if (rs.slice(0, k).some(y => exInfo(y).group === info.group)) return null;
-  const st = stepFor(x, W);
+  const st = machOf(x.plain).bar != null ? Math.max(5, stepFor(x, W)) : stepFor(x, W);   // barbell warm-ups in 5 kg steps: fewer small plates
   if (!W || W < 15) return info.compound ? "2 easy ramp-up sets, then go" : "1 light set × 10";
   if (!info.compound) return fmtKg(roundTo(W * 0.5, st)) + " × 10";
   return [[0.5, 8], [0.7, 4], [0.85, 2]].map(([f, n]) => fmtKg(roundTo(W * f, st)) + " × " + n).join(" · ");
@@ -560,7 +560,33 @@ function platesFor(perSide) {
 function platesLine(x, W) {
   const m = machOf(x.plain); if (m.bar == null || !W || W <= m.bar) return "";
   const { out, left } = platesFor((W - m.bar) / 2);
-  return `<div class="plates" data-plates><b>Each side</b> ${out.map(v => `<i class="pl pl${String(v).replace(".", "_")}">${fmtKg(v)}</i>`).join("")}${left ? ` <span class="sub">+${fmtKg(left)} kg short</span>` : ""}</div>`;
+  return `<div class="plates" data-plates><b>Each side</b> ${out.map(v => `<i class="pl pl${String(v).replace(".", "_")}">${fmtKg(v)}</i>`).join("")}${left ? ` <span class="sub">+${fmtKg(left)} kg short</span>` : ""}${platePathLine(x, W, m.bar)}</div>`;
+}
+/* plate path: the order to load plates from the warm-ups to the working weight with the fewest changes.
+   Plates come off a sleeve last-on-first-off, so only plates on the outside can be swapped without unloading. */
+const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
+function plateCombos(p) {
+  const out = [], rec = (rem, start, cur) => { if (out.length > 60) return; if (Math.abs(rem) < 1e-6) { out.push(cur.slice()); return; } if (cur.length >= 7) return;
+    for (let i = start; i < PLATES.length; i++) if (PLATES[i] <= rem + 1e-6) { cur.push(PLATES[i]); rec(Math.round((rem - PLATES[i]) * 100) / 100, i, cur); cur.pop(); } };
+  rec(Math.round(p * 100) / 100, 0, []); return out;
+}
+function platePath(loads, bar) {
+  const C = loads.map(W => (W - bar) / 2 <= 0 ? [[]] : plateCombos((W - bar) / 2)); if (C.some(c => !c.length)) return null;
+  const cost = (a, b) => { let k = 0; while (k < a.length && k < b.length && a[k] === b[k]) k++; return a.length - k + b.length - k; };
+  // score = plate changes + 0.6 per plate on the bar (a long stack of small plates is slow too)
+  let dp = C[0].map(c => ({ c: c.length * 1.6, path: [c] }));
+  for (let i = 1; i < C.length; i++) dp = C[i].map(c => dp.reduce((best, d) => { const v = d.c + cost(d.path[d.path.length - 1], c) + 0.6 * c.length; return !best || v < best.c ? { c: v, path: [...d.path, c] } : best; }, null));
+  return dp.reduce((a, b) => a.c <= b.c ? a : b);
+}
+function platePathLine(x, W, bar) {
+  const wu = warmup(x, W), loads = wu && /×/.test(wu) ? [...wu.matchAll(/([\d.]+) ×/g)].map(m => +m[1]).filter(v => v > bar && v < W) : [];
+  if (!loads.length) return "";
+  const best = platePath([...loads, W], bar); if (!best) return "";
+  const steps = best.path.map((c, i) => { const prev = i ? best.path[i - 1] : []; let k = 0; while (k < prev.length && k < c.length && prev[k] === c[k]) k++;
+    const off = prev.slice(k), on = c.slice(k), L = i < loads.length ? loads[i] : W;
+    const P = v => String(v);
+    return `<span><b>${fmtKg(L)}</b> ${off.length ? "−" + off.map(P).join(" −") + " " : ""}${on.length ? "+" + on.map(P).join(" +") : (off.length ? "" : "same")}</span>`; });
+  return `<div class="ppath"><b>Load order, each side</b> ${steps.join("<i>›</i>")}</div>`;
 }
 function perSetDiff(p) { return !!p && p.s.some(z => z.reps !== "" && z.load && num(z.load) !== num(p.load)); }
 function setsText(p) {
@@ -585,9 +611,9 @@ function card(x, i) {
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}<span class="histico">History ›</span></button></h2><div class="tags">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss ? `<span class="tag a">Superset ${esc(ss)}${partner ? " · with " + esc(nice(partner.plain)) : ""}</span>` : ""}${fin ? `<span class="tag f">${fin === "LP" ? "Partials on last set" : "15 s stretch hold on last set"}</span>` : ""}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}</b></span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x))}</div>
-  ${lastVoice(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${fmtKg(co.load)} kg × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
+  ${lastVoice(x)}${travelLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${fmtKg(co.load)} kg × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
   ${wu ? `<div class="wu"><b>Warm-up</b> ${esc(wu)}</div>` : ""}
-  ${p.machine || machOf(x.plain).demo ? `<div class="mach">${p.machine ? `<b>Machine</b> ${esc(p.machine)}` : ""}${machOf(x.plain).demo ? ` <a class="demo" href="${esc(machOf(x.plain).demo)}" target="_blank" rel="noopener">▶ Demo</a>` : ""}</div>` : ""}
+  ${p.machine || machOf(x.plain).demo ? `<div class="mach">${p.machine ? `<b>Machine</b> ${esc(p.machine)}` : ""}${demoBtn(x)}</div>` : `<div class="mach">${demoBtn(x)}</div>`}
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
     const sd = machOf(x.plain).sides, tog = `<div class="togrow"><button type="button" class="tatog ${ta ? "on" : ""}" data-a="tatoggle" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button>
@@ -633,6 +659,18 @@ function feedback(x) {
   return bits.join(" · ");
 }
 /* time / energy mode: compress today's session, keep the first compound lift intact */
+/* travel: what each exercise needs, and the closest swap the gym you are in can do */
+const KITS = { full: "Full gym", db: "Dumbbells + bench", mc: "Machines + cables", bw: "Bodyweight only" };
+function eqOf(n) { if (/push-up|inverted row|plank|pull-up|chin-up|\bdip|single-leg calf/i.test(n)) return "bw"; if (/\bDB\b|dumbbell|goblet|bulgarian/i.test(n)) return "db"; if (/romanian|barbell|t-bar/i.test(n)) return "bar"; if (/cable|pulldown|pushdown|crunch/i.test(n)) return "cable"; return "machine"; }
+const kitHas = (kit, e) => !kit || kit === "full" || (kit === "db" ? ["db", "bw"].includes(e) : kit === "mc" ? ["machine", "cable", "bw"].includes(e) : e === "bw");
+function travelSwap(x) {
+  const kit = (ls.get("gl.mode", {})[x.week + "|" + x.day] || {}).kit; if (!kit || kitHas(kit, eqOf(x.plain))) return null;
+  const me = libList().find(e => e.name === x.plain); if (!me) return null;
+  const c = libList().filter(e => e.name !== me.name && kitHas(kit, eqOf(e.name))).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim - a.sim)[0];
+  return c && c.sim > 0.3 ? c : null;
+}
+function travelLine(x) { const c = travelSwap(x); return c ? `<div class="travel"><span><b>Away</b> ${esc(KITS[(ls.get("gl.mode", {})[x.week + "|" + x.day] || {}).kit])}: do <b>${esc(nice(c.name))}</b> instead</span><button type="button" class="btn alt" data-tswap="${esc(c.name)}">Swap</button></div>` : ""; }
+document.addEventListener("click", async ev => { const b = ev.target.closest("[data-tswap]"); if (!b) return; const c = b.closest(".card[data-i]"); if (!c) return; const x = rows[+c.dataset.i]; await setPlain(x, b.dataset.tswap, "swap: " + b.dataset.tswap + " (away)"); });
 function applyMode() {
   const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {};
   rs.forEach(x => { if (x.setsBase == null) x.setsBase = x.sets; x.sets = x.setsBase; x.modeNote = ""; });
@@ -1069,6 +1107,7 @@ document.addEventListener("click", async ev => {
     render(); if (act === "skiprest") { const el = document.querySelector(`details[data-sec="${b.dataset.sec}"] .tick`); if (el) celebrate(el, 12); } return;
   }
   if (act === "fieldtog") { const c = b.dataset.col, hs = new Set(settings.hideF || []); hs.has(c) ? hs.delete(c) : hs.add(c); settings.hideF = [...hs]; saveSettings(); b.classList.toggle("on", !hs.has(c)); b.setAttribute("aria-pressed", String(!hs.has(c))); return; }
+  if (act === "shrink") { const all = ls.get("gl.mode", {}), k = b.dataset.w + "|" + b.dataset.d, m = all[k] || {}; m.energy = +b.dataset.v || null; all[k] = m; ls.set("gl.mode", all); render(); return; }
   if (act === "todayrecap") { week = +b.dataset.w; day = b.dataset.d; nutshell(); return; }
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
@@ -1169,6 +1208,7 @@ function openTools() {
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="toolsclose" aria-label="Close">✕</button><h2>Session tools</h2><span></span></div><div class="sheetbody">
     <section class="card"><h2>Time</h2><p class="sub">Trims isolation sets first. The first big lift stays whole.</p>${ch("time", [["", "Full"], [60, "60 min"], [45, "45 min"], [35, "35 min"]])}</section>
     <section class="card"><h2>Energy</h2><p class="sub">80%: one set less on isolation. 60%: one set less on everything but the first big lift.</p>${ch("energy", [["", "100%"], [80, "80%"], [60, "60%"]])}</section>
+    <section class="card"><h2>Away from your gym?</h2><p class="sub">Pick what the gym has. Each exercise you cannot do shows the closest swap for the same muscles.</p><div class="chips eq" style="--n:2" data-mode="kit">${Object.entries(KITS).map(([v, l]) => `<button type="button" data-v="${v}" class="${(m.kit || "full") === v ? "on" : ""}">${l}</button>`).join("")}</div></section>
     <section class="card"><h2>Equipment busy?</h2><p class="sub">Tap Later to move a lift to the end. Warm-ups follow the new order.</p><div class="plist">${rs.filter(x => loggedSets(x) < x.sets).map(x => `<div class="busyrow"><b>${esc(shortName(x))}</b><button type="button" class="btn alt" data-busy="${x.r}">Later</button><button type="button" class="btn alt" data-busyswap="${x.r}">Swap</button></div>`).join("") || `<p class="sub">Everything is done.</p>`}</div>
     ${(ls.get("gl.order", {})[k] || []).length ? `<button type="button" class="btn alt full" data-act="resetorder" style="margin-top:10px">Back to the planned order</button>` : ""}</section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
@@ -1179,7 +1219,7 @@ document.addEventListener("click", ev => {
   const k = week + "|" + day;
   if (t.dataset.act === "toolsclose") { $("tools").classList.remove("on"); render(); return; }
   const mc = t.closest("[data-mode]");
-  if (mc) { const all = ls.get("gl.mode", {}), m = all[k] || {}; m[mc.dataset.mode] = t.dataset.v ? +t.dataset.v : null; all[k] = m; ls.set("gl.mode", all); openTools(); return; }
+  if (mc) { const all = ls.get("gl.mode", {}), m = all[k] || {}; m[mc.dataset.mode] = mc.dataset.mode === "kit" ? (t.dataset.v === "full" ? null : t.dataset.v) : (t.dataset.v ? +t.dataset.v : null); all[k] = m; ls.set("gl.mode", all); openTools(); return; }
   if (t.dataset.busy || t.dataset.busyswap) {
     const r = +(t.dataset.busy || t.dataset.busyswap), rs = dayRows(week, day), all = ls.get("gl.order", {});
     if (t.dataset.busy) { const ord = rs.map(x => x.r).filter(v => v !== r); ord.push(r); all[k] = ord; ls.set("gl.order", all); openTools(); return; }
@@ -1479,6 +1519,9 @@ document.addEventListener("click", ev => {
    exercises that train it (Library credits). Machines differ between gyms, so this is an estimate, not a world rank. */
 // Male 1RM standards in kg for a lifter of about 80 kg: Beginner, Novice, Intermediate, Advanced, Elite (Strength Level community data). f = factor for a variant.
 const STD = [
+  // travel and dumbbell lifts (per hand for one-arm dumbbell lifts); bodyweight-only moves have no score
+  [/inverted row|push-up|plank|single-leg calf/i, null], [/db row|dumbbell row/i, [16, 28, 44, 62, 82]], [/db shoulder press/i, [10, 18, 28, 40, 53]], [/db lateral raise/i, [4, 8, 14, 21, 29]],
+  [/rear delt fly/i, [3, 7, 12, 18, 25]], [/goblet/i, [12, 24, 40, 60, 82]], [/bulgarian/i, [10, 24, 44, 70, 100]], [/db hammer/i, [9, 15, 23, 32, 42]], [/db overhead triceps/i, [8, 15, 25, 37, 50]],
   [/pendulum/i, [54, 98, 157, 231, 315], .9], [/hack squat/i, [54, 98, 157, 231, 315]], [/belt squat/i, [64, 93, 130, 173, 219], 1.1],
   [/leg press/i, [96, 153, 227, 316, 414]], [/leg extension/i, [35, 61, 96, 139, 186]], [/seated leg curl/i, [29, 50, 79, 114, 154]],
   [/leg curl/i, [23, 40, 64, 93, 126]], [/calf/i, [39, 72, 119, 177, 243]], [/romanian|\brdl\b/i, [55, 84, 120, 164, 211]],
@@ -1505,7 +1548,7 @@ const FORCE = [[/fly|pec deck/i, [10, 36, 78, 136, 206]], [/lateral/i, [2, 14, 3
 const FREE = /\bDB\b|dumbbell|barbell|romanian|\brdl\b|pull-?up|chin-?up|\bdip/i;
 const stdOf = n => { if (machOf(n).cal === "scale" && !/\bleg\b|calf|squat|adduction|shrug|crunch|reverse/i.test(n)) { const f = FORCE.find(s => s[0].test(n)); if (f) return { t: f[1], f: f[2] || 1, bw: false, measured: true, low: false }; }
   const m = ((prog[n] || {}).machine || "") + " " + (((D.mach || [])[machRow(n)] || [])[6] || ""); if (/cable fly/i.test(n) && /pec|hoist|machine/i.test(m)) n = "machine fly";
-  const e = STD.find(s => s[0].test(n)); return e ? { t: e[1], f: e[2] || 1, bw: typeof e[1] === "string", low: LOWER.test(n) } : null; };
+  const e = STD.find(s => s[0].test(n)); return e && e[1] ? { t: e[1], f: e[2] || 1, bw: typeof e[1] === "string", low: LOWER.test(n) } : null; };
 const TIERS = [["Beginner", 0, "#8C877C"], ["Novice", 20, "#19D3DA"], ["Intermediate", 40, "#B8F03A"], ["Advanced", 60, "#FF5A1F"], ["Elite", 80, "#FF2E7E"], ["World Class", 95, "#FFC83D"]];
 // rank colours per theme: Beginner -> World Class, from quiet to loud in that theme's palette
 const TIER_SKIN = {
@@ -1974,6 +2017,38 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-act=quic
 const shortcutRow = () => `<div class="f wide"><label>iPhone Shortcut: +1 set<span class="u">Shortcuts app → + → Add action "Open URLs" → paste the link → name it "+1 set". Add it to the Home Screen, or to Settings → Accessibility → Touch → Back Tap. It logs the next set like your last one. It opens in Safari, so sign in there once.</span></label><div class="row"><input readonly value="${esc(QUICK_URL)}" class="txt" id="qurl"><button type="button" class="btn alt" data-act="copyq">Copy</button></div></div>`;
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=copyq]"); if (!b) return; navigator.clipboard?.writeText(QUICK_URL).then(() => { b.textContent = "Copied"; }).catch(() => { $("qurl").select(); }); });
 
+/* ================= YOUR OWN DEMO CLIPS (saved to your Google Drive, played in the app) ================= */
+function demoBtn(x) {
+  const d = machOf(x.plain).demo;
+  if (d && d.startsWith("drive:")) return ` <button type="button" class="demo" data-demoplay="${esc(d.slice(6))}" data-demoname="${esc(x.plain)}">▶ Your demo</button>`;
+  if (d) return ` <a class="demo" href="${esc(d)}" target="_blank" rel="noopener">▶ Demo</a>`;
+  return settings.drive ? ` <label class="demo add">＋ Film a demo<input type="file" accept="video/*" data-demofile="${esc(x.plain)}" hidden></label>` : ` <button type="button" class="demo add" data-act="democonnect">＋ Film a demo</button>`;
+}
+async function uploadClip(file, name) {
+  const parent = await photoFolder(), type = file.type || "video/quicktime", ext = (file.name.split(".").pop() || "mov").slice(0, 5);
+  const r = await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(file.size) },
+    body: JSON.stringify({ name: `GN demo - ${name}.${ext}`, parents: [parent], mimeType: type, appProperties: { gn: "demo" } }) });
+  const loc = r.headers.get("Location"); if (!loc) throw { code: "http", msg: "Drive gave no upload link." };
+  const r2 = await fetch(loc, { method: "PUT", headers: { "Content-Type": type }, body: file }); if (!r2.ok) throw { code: "http", msg: "Upload failed (" + r2.status + ")." };
+  return (await r2.json()).id;
+}
+document.addEventListener("change", async ev => {
+  const inp = ev.target; if (!inp.dataset || !inp.dataset.demofile || !inp.files[0]) return;
+  const lab = inp.closest("label"), n = inp.dataset.demofile; lab.firstChild.textContent = "Uploading… ";
+  try { const id = await uploadClip(inp.files[0], n); saveMach(n, { 5: "drive:" + id }); render(); }
+  catch (e) { lab.firstChild.textContent = e.code === "auth" ? "Reconnect Drive in Progress › Body " : (e.msg || "Upload failed ") ; }
+});
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-demoplay],[data-act=democonnect],[data-act=democlose]"); if (!b) return;
+  if (b.dataset.act === "democonnect") { if (confirm("Demo clips are saved in your own Google Drive. Connect Drive now? You come back to the app after.")) { settings.drive = true; saveSettings(); signIn(false); } return; }
+  let el = $("demosheet"); if (!el) { el = document.createElement("div"); el.id = "demosheet"; el.className = "sheet"; document.body.append(el); }
+  if (b.dataset.act === "democlose") { el.querySelector("video")?.pause(); el.classList.remove("on"); return; }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="democlose" aria-label="Close">✕</button><h2>${esc(nice(b.dataset.demoname))}</h2><span></span></div><div class="sheetbody"><div class="vidwrap"><div class="sk" style="height:320px"></div></div><button type="button" class="linkbtn" data-act="demoremove" data-n="${esc(b.dataset.demoname)}">Remove this clip from the exercise</button></div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+  try { const src = await photoSrc(b.dataset.demoplay); el.querySelector(".vidwrap").innerHTML = `<video src="${src}" controls playsinline autoplay muted loop></video>`; }
+  catch (e) { el.querySelector(".vidwrap").innerHTML = `<p class="sub">${e.code === "auth" ? "Drive needs permission again. Reconnect in Progress › Body." : esc(e.msg || "Could not load the clip.")}</p>`; }
+});
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=demoremove]"); if (!b) return; saveMach(b.dataset.n, { 5: "" }); $("demosheet")?.classList.remove("on"); render(); });
 /* ================= PROGRESS PHOTOS in your own Google Drive (drive.file: the app sees only files it made) ================= */
 const DRIVE = "https://www.googleapis.com/auth/drive.file";
 async function gfetch(url, opt = {}) {
