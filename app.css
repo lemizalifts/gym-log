@@ -771,3 +771,12 @@ html[data-skin] .pm{border-radius:inherit}
 .pbx{display:grid;gap:2px;padding:8px 0;border-top:1px dashed var(--line)}.pbx span{font-size:13px;color:var(--mut)}
 .warnc{border-color:var(--amb,#F5A524)!important}.warnc p{margin:4px 0;font-size:14px}
 .seg a{padding-left:6px;padding-right:6px}
+/* superset: both exercises on one slide */
+.deck>.ssgroup{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;flex-direction:column}
+@media (min-width:700px){.deck>.ssgroup{flex-basis:640px;margin:0 calc((100% - 640px)/2)}}
+.ssgroup>.card{max-width:none;margin:0;border-radius:0;border-left-width:0;border-right-width:0;box-shadow:none}
+.ssgroup>.card+.card{border-top:3px solid var(--ink)}
+.ssh{padding:10px 14px;font-size:14px;background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card));border-bottom:1.5px solid var(--line)}
+.ssh b{display:block;font:700 18px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;margin-bottom:2px}
+.stepq{flex-basis:100%;font-size:12px;color:var(--mut);display:flex;align-items:center;gap:6px}
+.stepq input{width:56px;height:30px;border:1.5px solid var(--line);border-radius:4px;background:var(--card);padding:0 6px;font-size:16px}
