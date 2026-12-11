@@ -521,7 +521,7 @@ function failDue(x) {
 }
 /* fatigue in the wrong place: something other than the target muscle stopped the set, so it counts as half (plan).
    Tokens G / LB / B / OM in the Log flag column; the sheet counts each as -0.5. One per set. */
-const FATLOC = { G: ["Grip", "use straps"], LB: ["Lower back", "use Alt 1 or a supported version"], B: ["Breathing", "rest a little longer before the set"], OM: ["Another muscle", "use Alt 1, or pick a version that takes that muscle out"] };
+const FATLOC = { G: ["Grip", "use straps"], LB: ["Lower back", "use Alt 1 or a supported version"], B: ["Out of breath", "rest longer before the set, until your breathing is calm"], OM: ["Another muscle", "use Alt 1, or pick a version that takes that muscle out"] };
 const FATRX = k => new RegExp("(^|[^A-Za-z@-])" + k + "([^A-Za-z]|$)");
 const fatKey = fl => Object.keys(FATLOC).find(k => FATRX(k).test(fl)) || "";
 function limiterLine(fl) { const k = fatKey(fl), bal = FATRX("S").test(fl); const fix = [k ? FATLOC[k][1] : "", bal ? "brace with a free hand or use a machine" : ""].filter(Boolean); return fix.length ? `<div class="limfix">Counts as ½ set. Next time: ${fix.join("; ")}.</div>` : ""; }
