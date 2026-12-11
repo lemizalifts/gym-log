@@ -742,3 +742,7 @@ html[data-skin] .pm{border-radius:inherit}
 .demo.add{cursor:pointer;opacity:.85}button.demo{border:0;cursor:pointer}.demo.add{background:var(--soft);color:var(--ink);border:1.5px dashed var(--line)}
 .vidwrap video{width:100%;max-height:70vh;border:2px solid var(--line);border-radius:6px;background:#000}
 .ready .linkbtn{display:inline;margin-left:4px;font-size:14px}
+/* 1.11.1 */
+.travel{grid-template-columns:1fr auto auto}
+.travel .linkbtn{font-size:13px}
+.wu.calib{border-style:solid;border-color:color-mix(in srgb,var(--accent,#FF3D7F) 55%,var(--line))}

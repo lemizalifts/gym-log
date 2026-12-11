@@ -282,7 +282,7 @@ function viewToday() {
   const hr = new Date().getHours(), openKey = !isToday ? "" : hr < 11 ? "morning" : hr < 19 ? "training" : "day";
   const sdone = !!(pcode && dayDone(p.week, pcode)), parts = dayParts(i), allDone = parts.every(q => q[1]);
   const rd = sdone ? { lvl: "done", text: allDone ? "Everything logged. Eat well, sleep 8 h, grow." : "Session done. Now food, protein and sleep." } : readiness(i, pcode, p?.week);
-  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}">${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).energy === 60 ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Shorter session on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="60">Make today shorter</button>`) : ""}</div>` : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
+  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}">${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Low-priority day on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use low-priority day</button>`) : ""}</div>` : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
     <div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div></section>`;
   h += nudges(i, isToday);
   for (const [key, title, sub] of SECS) {
@@ -323,15 +323,17 @@ function celebrate(el, n = 40, big) {
   document.body.append(box); setTimeout(() => box.remove(), 1900);
   if (big) el.classList.add("popped");
 }
-/* readiness: Whoop recovery, sleep and soreness of the muscles trained today */
+/* readiness, plan rules: Whoop is logged but makes no decisions in block 1 (it is tested at the week 6 check).
+   Low-priority day when sleep is under 6 h or yesterday's stress was 4-5. Soreness never changes the plan. */
 function readiness(i, code, w) {
   if (!code) return null;
-  const rec = num(dval(i, "T")), sl = num(dval(i, "AC")), sore = { Chest: num(dval(i, "BB")), Quads: num(dval(i, "BC")), Back: num(dval(i, "BD")) };
+  const sl = num(dval(i, "AC")), st = num(dval(i - 1, "BE")), sore = { Chest: num(dval(i, "BB")), Quads: num(dval(i, "BC")), Back: num(dval(i, "BD")) };
   const groups = new Set(dayRows(w, code).map(x => exInfo(x).group));
   const soreHi = Object.entries(sore).filter(([g, v]) => v != null && v >= 4 && groups.has(g)).map(([g]) => g);
-  if ((rec != null && rec < 34) || (sl != null && sl < 6) || soreHi.length) return { lvl: "low", text: "Take it steadier: stop sets at RIR 2–3, skip failure sets" + (soreHi.length ? " · " + soreHi.join(", ") + " still sore" : "") + "." };
-  if (rec != null && rec >= 67 && (sl == null || sl >= 7)) return { lvl: "high", text: "Green light: push the last set of each exercise." };
-  if (rec != null) return { lvl: "mid", text: "Normal day: train as planned." };
+  const why = [sl != null && sl < 6 ? "under 6 h sleep" : "", st != null && st >= 4 ? "high stress yesterday" : ""].filter(Boolean);
+  if (why.length) return { lvl: "low", text: "Low-priority day (" + why.join(", ") + "): 25–35 min, 2 machine exercises, 0–1 RIR." };
+  if (soreHi.length) return { lvl: "mid", text: soreHi.join(", ") + " still sore. Soreness does not change the plan: train as planned." };
+  if (sl != null) return { lvl: "mid", text: "Normal day: train as planned." };
   return null;
 }
 /* contextual cards on Today: surface deeper features when they matter */
@@ -468,7 +470,7 @@ function coach(x) {
   if (!p) return { none: true, reps: lo, hi, t };
   const L = num(p.load), st = stepFor(x, L);
   const sets = p.s.filter(z => z.reps !== "").map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, w: sLoad(p, z) ?? L }));
-  if (x.week === 9) return { load: roundTo(L * 0.9, st), reps: lo, t, why: "Deload · lighter, stop early" };
+  if (x.week === 9) return { load: Math.max(...sets.map(z => z.w)) || L, reps: lo, t: 3.5, why: "Deload · same load, stop at RIR 3–4, no finisher" };
   // capacity: best set estimate; later sets are done tired, so they count a little more (about 1 rep per set)
   // lookback: the last 3 sessions. One bad day (3%+ below the session before) holds; two in a row lowers the target.
   const hist = sessionsOf(x).slice(0, 3).map(y => capOf(y, t));
@@ -501,14 +503,23 @@ function exInfo(x) {
   const c = Array.from({ length: 19 }, (_, k) => num(e[1 + k]) || 0); const mx = Math.max(...c); if (!mx) return { group: null, compound: false };
   return { group: MGROUP[c.indexOf(mx)], compound: c.filter(v => v >= 0.5).length >= 2 };
 }
-function warmup(x, W) {
-  const rs = dayRows(x.week, x.day), info = exInfo(x); if (!info.group) return null;
-  const k = rs.indexOf(x); if (rs.slice(0, k).some(y => exInfo(y).group === info.group)) return null;
+function warmup(x, W) {   // plan: 2-3 ramp sets (50/70/85%, 3-6 reps) before the first exercise per muscle; later ones get 1 feeder set
+  if (x.lpd === "skip") return null;
+  const rs = dayRows(x.week, x.day).filter(y => y.lpd !== "skip"), info = exInfo(x); if (!info.group) return null;
   const st = machOf(x.plain).bar != null ? Math.max(5, stepFor(x, W)) : stepFor(x, W);   // barbell warm-ups in 5 kg steps: fewer small plates
-  if (!W || W < 15) return info.compound ? "2 easy ramp-up sets, then go" : "1 light set × 10";
-  if (!info.compound) return fmtKg(roundTo(W * 0.5, st)) + " × 10";
-  return [[0.5, 8], [0.7, 4], [0.85, 2]].map(([f, n]) => fmtKg(roundTo(W * f, st)) + " × " + n).join(" · ");
+  const k = rs.indexOf(x);
+  if (rs.slice(0, k).some(y => exInfo(y).group === info.group)) return !W || W < 15 ? "1 feeder set: light × 5" : "1 feeder set: " + fmtKg(roundTo(W * 0.6, st)) + " × 5";
+  if (!W || W < 15) return info.compound ? "3 easy ramp-up sets (6, 4, 3 reps), then go" : "2 easy ramp-up sets (6, 4 reps)";
+  return (info.compound ? [[0.5, 6], [0.7, 4], [0.85, 3]] : [[0.5, 6], [0.75, 4]]).map(([f, n]) => fmtKg(roundTo(W * f, st)) + " × " + n).join(" · ");
 }
+/* failure-set calibration (plan): one set to failure per machine or isolation exercise every 3-4 weeks, from week 3 */
+function failDue(x) {
+  if (x.week < 3 || x.week === 9 || x.lpd || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
+  const past = sessionsOf(x); if (!past.length) return false;
+  const lastF = past.find(y => y.s.some(z => z.reps !== "" && num(z.rir) === 0));
+  return !lastF || x.week - lastF.week >= 3;
+}
+const isUni = x => machOf(x.plain).sides === "uni" || /one-arm|one arm|single-arm|single-leg|single leg|unilateral|bulgarian/i.test(x.plain);
 /* ===== torque arm (Prime-style plate-loaded): plates on Beginning / Middle / End horns ===== */
 const libRowOf = name => (D.lib || []).findIndex(v => v && v[0] === name);
 const isTA = x => { const i = libRowOf(x.plain); return i >= 0 && String(D.lib[i][20] || "") === "TA"; };
@@ -612,7 +623,7 @@ function card(x, i) {
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}</b></span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x))}</div>
   ${lastVoice(x)}${travelLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${fmtKg(co.load)} kg × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
-  ${wu ? `<div class="wu"><b>Warm-up</b> ${esc(wu)}</div>` : ""}
+  ${wu ? `<div class="wu"><b>${/^1 feeder/.test(wu) ? "Feeder" : "Warm-up"}</b> ${esc(wu.replace(/^1 feeder set: /, ""))}</div>` : ""}${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${isUni(x) ? `<div class="wu"><b>One side at a time</b> Start with your weaker side. Match its reps on the other side.</div>` : ""}
   ${p.machine || machOf(x.plain).demo ? `<div class="mach">${p.machine ? `<b>Machine</b> ${esc(p.machine)}` : ""}${demoBtn(x)}</div>` : `<div class="mach">${demoBtn(x)}</div>`}
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
@@ -666,14 +677,28 @@ const kitHas = (kit, e) => !kit || kit === "full" || (kit === "db" ? ["db", "bw"
 function travelSwap(x) {
   const kit = (ls.get("gl.mode", {})[x.week + "|" + x.day] || {}).kit; if (!kit || kitHas(kit, eqOf(x.plain))) return null;
   const me = libList().find(e => e.name === x.plain); if (!me) return null;
-  const c = libList().filter(e => e.name !== me.name && kitHas(kit, eqOf(e.name))).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim - a.sim)[0];
+  const c = libList().filter(e => e.name !== me.name && kitHas(kit, eqOf(e.name)) && !(settings.avoid || []).includes(e.name)).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim - a.sim)[0];
   return c && c.sim > 0.3 ? c : null;
 }
-function travelLine(x) { const c = travelSwap(x); return c ? `<div class="travel"><span><b>Away</b> ${esc(KITS[(ls.get("gl.mode", {})[x.week + "|" + x.day] || {}).kit])}: do <b>${esc(nice(c.name))}</b> instead</span><button type="button" class="btn alt" data-tswap="${esc(c.name)}">Swap</button></div>` : ""; }
+function travelLine(x) { const c = travelSwap(x); return c ? `<div class="travel"><span><b>Away</b> ${esc(KITS[(ls.get("gl.mode", {})[x.week + "|" + x.day] || {}).kit])}: do <b>${esc(nice(c.name))}</b> instead</span><button type="button" class="btn alt" data-tswap="${esc(c.name)}">Swap</button><button type="button" class="linkbtn" data-tavoid="${esc(c.name)}">Never suggest</button></div>` : ""; }
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-tavoid]"); if (!b) return; settings.avoid = [...new Set([...(settings.avoid || []), b.dataset.tavoid])]; saveSettings(); render(); });
 document.addEventListener("click", async ev => { const b = ev.target.closest("[data-tswap]"); if (!b) return; const c = b.closest(".card[data-i]"); if (!c) return; const x = rows[+c.dataset.i]; await setPlain(x, b.dataset.tswap, "swap: " + b.dataset.tswap + " (away)"); });
+function setLpd(k, on) {
+  const all = ls.get("gl.mode", {}), m = all[k] || {}; m.lpd = on || null; all[k] = m; ls.set("gl.mode", all);
+  const [w, d] = k.split("|"), p = planFor(today0());
+  if (p && String(p.week) === w && p.code === d) { const i = dailyIndexFor(today0()); if (i >= 0 && i < D.daily.length) { const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 7) row.push(""); row[7] = on ? "Y" : ""; enqueue([{ range: `Daily!H${D0 + i}`, values: [[row[7]]] }]); } }
+}
 function applyMode() {
   const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {};
-  rs.forEach(x => { if (x.setsBase == null) x.setsBase = x.sets; x.sets = x.setsBase; x.modeNote = ""; });
+  rs.forEach(x => { if (x.setsBase == null) x.setsBase = x.sets; if (x.rirBase == null) x.rirBase = x.rir; x.sets = x.setsBase; x.rir = x.rirBase; x.modeNote = ""; x.lpd = ""; });
+  if (m.lpd) {   // plan: first 2 exercises for the priority group, machines or cables, 2-3 sets at 0-1 RIR, drop set or partials on the last set; no heavy free weights, no RDL
+    const pri = ["Chest", "Quads", "Back"], g0 = (rs.map(x => exInfo(x).group).find(g => pri.includes(g))) || exInfo(rs[0] || {}).group;
+    const ok = x => ["machine", "cable"].includes(eqOf(x.plain)) && !/romanian|RDL/i.test(x.plain);
+    const keep = rs.filter(x => exInfo(x).group === g0 && ok(x)).slice(0, 2);
+    rs.forEach(x => { if (keep.includes(x)) { x.sets = Math.min(3, Math.max(2, x.setsBase)); x.rir = "0–1"; x.lpd = "keep"; x.modeNote = "low-priority day · last set: drop set (D) or partials (LP)"; }
+      else if (!loggedSets(x)) { x.sets = 0; x.lpd = "skip"; x.modeNote = "low-priority day: skip"; } });
+    return;
+  }
   if (!m.energy && !m.time) return;
   const firstCompound = rs.find(x => exInfo(x).compound);
   const restMin = x => restSec((prog[x.plain] || {}).rest) / 60;
@@ -1107,7 +1132,7 @@ document.addEventListener("click", async ev => {
     render(); if (act === "skiprest") { const el = document.querySelector(`details[data-sec="${b.dataset.sec}"] .tick`); if (el) celebrate(el, 12); } return;
   }
   if (act === "fieldtog") { const c = b.dataset.col, hs = new Set(settings.hideF || []); hs.has(c) ? hs.delete(c) : hs.add(c); settings.hideF = [...hs]; saveSettings(); b.classList.toggle("on", !hs.has(c)); b.setAttribute("aria-pressed", String(!hs.has(c))); return; }
-  if (act === "shrink") { const all = ls.get("gl.mode", {}), k = b.dataset.w + "|" + b.dataset.d, m = all[k] || {}; m.energy = +b.dataset.v || null; all[k] = m; ls.set("gl.mode", all); render(); return; }
+  if (act === "shrink") { setLpd(b.dataset.w + "|" + b.dataset.d, +b.dataset.v === 1); render(); return; }
   if (act === "todayrecap") { week = +b.dataset.w; day = b.dataset.d; nutshell(); return; }
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
@@ -1207,6 +1232,7 @@ function openTools() {
   const ch = (key, opts) => `<div class="chips eq" style="--n:${opts.length}" data-mode="${key}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(m[key] || "") === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="toolsclose" aria-label="Close">✕</button><h2>Session tools</h2><span></span></div><div class="sheetbody">
     <section class="card"><h2>Time</h2><p class="sub">Trims isolation sets first. The first big lift stays whole.</p>${ch("time", [["", "Full"], [60, "60 min"], [45, "45 min"], [35, "35 min"]])}</section>
+    <section class="card"><h2>Low-priority day</h2><p class="sub">Under 6 h sleep, mildly ill, high stress or no drive. 25–35 min: the first 2 machine exercises for the main muscle, 2–3 sets at 0–1 RIR, drop set or partials on the last set.</p><div class="chips eq" style="--n:2" data-lpd="1"><button type="button" data-v="0" class="${m.lpd ? "" : "on"}">Normal</button><button type="button" data-v="1" class="${m.lpd ? "on" : ""}">Low-priority</button></div></section>
     <section class="card"><h2>Energy</h2><p class="sub">80%: one set less on isolation. 60%: one set less on everything but the first big lift.</p>${ch("energy", [["", "100%"], [80, "80%"], [60, "60%"]])}</section>
     <section class="card"><h2>Away from your gym?</h2><p class="sub">Pick what the gym has. Each exercise you cannot do shows the closest swap for the same muscles.</p><div class="chips eq" style="--n:2" data-mode="kit">${Object.entries(KITS).map(([v, l]) => `<button type="button" data-v="${v}" class="${(m.kit || "full") === v ? "on" : ""}">${l}</button>`).join("")}</div></section>
     <section class="card"><h2>Equipment busy?</h2><p class="sub">Tap Later to move a lift to the end. Warm-ups follow the new order.</p><div class="plist">${rs.filter(x => loggedSets(x) < x.sets).map(x => `<div class="busyrow"><b>${esc(shortName(x))}</b><button type="button" class="btn alt" data-busy="${x.r}">Later</button><button type="button" class="btn alt" data-busyswap="${x.r}">Swap</button></div>`).join("") || `<p class="sub">Everything is done.</p>`}</div>
@@ -1218,6 +1244,7 @@ document.addEventListener("click", ev => {
   ev.stopImmediatePropagation();
   const k = week + "|" + day;
   if (t.dataset.act === "toolsclose") { $("tools").classList.remove("on"); render(); return; }
+  const lp = t.closest("[data-lpd]"); if (lp) { setLpd(k, t.dataset.v === "1"); openTools(); return; }
   const mc = t.closest("[data-mode]");
   if (mc) { const all = ls.get("gl.mode", {}), m = all[k] || {}; m[mc.dataset.mode] = mc.dataset.mode === "kit" ? (t.dataset.v === "full" ? null : t.dataset.v) : (t.dataset.v ? +t.dataset.v : null); all[k] = m; ls.set("gl.mode", all); openTools(); return; }
   if (t.dataset.busy || t.dataset.busyswap) {
