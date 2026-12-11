@@ -133,7 +133,7 @@ const tgt = label => { const r = (D?.targets || []).find(v => String(v[0] || "")
 const tgtRow = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").startsWith(label)); return i < 0 ? null : i + 1; };
 
 async function loadAll() {
-  const [mach, log, pr, tg, dy, rv, lib, tape] = await getRanges(["Machines!A2:I200", "Log!A5:AS700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U150", "Tape!A5:H200"]);
+  const [mach, log, pr, tg, dy, rv, lib, tape] = await getRanges(["Machines!A2:J200", "Log!A5:AS700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U150", "Tape!A5:H200"]);
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, lib, mach, tape, at: Date.now() };
   ls.set("gl.cache", D); digest();
 }
@@ -464,11 +464,24 @@ function rirT(t) { const m = String(t).match(/(\d+)(?:\s*[-–]\s*(\d+))?/); if 
 const PAINLOC = { shoulder: "Shoulder", elbow: "Elbow", wrist: "Wrist", neck: "Neck", back: "Lower back", hip: "Hip", knee: "Knee", other: "Other" };
 const isDB = x => /\bDB\b|dumbbell/i.test(x.plain);
 const machRow = n => (D.mach || []).findIndex(v => v && v[0] === n);
-function machOf(n) { const v = (D.mach || [])[machRow(n)] || []; return { ratio: num(v[1]) ?? 1, start: num(v[2]) ?? 0, step: num(v[3]), bar: num(v[4]), demo: v[5] || "", cal: v[7] || "", sides: v[8] || "" }; }
+function machOf(n) { const v = (D.mach || [])[machRow(n)] || []; return { ratio: num(v[1]) ?? 1, start: num(v[2]) ?? 0, step: num(v[3]), bar: num(v[4]), demo: v[5] || "", cal: v[7] || "", sides: v[8] || "", unit: v[9] || "" }; }
+/* units: what the numbers on this machine mean. kg (default), lb, pin (pin or level number), num (a number, unit not known).
+   You log the number the machine shows; the app converts only for strength scores. */
+const UNITS = [["kg", "kg"], ["lb", "lb"], ["pin", "Pin / level number"], ["num", "A number, unit not shown"]];
+const unitOf = n => machOf(n).unit || "kg";
+const uLbl = n => ({ kg: "kg", lb: "lb", pin: "pin", num: "" })[unitOf(n)];
+const fmtL = (n, v) => { const u = unitOf(n), t = fmtKg(v); return u === "pin" ? "pin " + t : u === "num" ? t : t + " " + u; };
+const fmtD = (n, d) => { const u = unitOf(n), t = fmtKg(d); return u === "pin" ? t + (d === 1 ? " pin" : " pins") : u === "num" ? t + (d === 1 ? " step" : "") : t + " " + u; };
+const relabel = (n, str) => { const u = unitOf(n); str = String(str); return u === "kg" ? str : u === "pin" ? str.replace(/(\d+(?:\.\d+)?) ?kg\b/g, "pin $1").replace(/ ?\bkg\b/g, "") : str.replace(/ ?\bkg\b/g, u === "lb" ? " lb" : ""); };
+const needsSetup = x => !isTA(x) && ["machine", "cable"].includes(eqOf(x.plain)) && machOf(x.plain).bar == null;
+const STEPCH = { kg: [1, 2.5, 5, 7, 10], lb: [5, 10, 15, 20], num: [1, 2, 5, 7, 10] };
 // "each" = the load is per side and both sides move together; "uni" = per side, one side at a time (work counts for both sides)
 const sideK = n => ({ each: 2, uni: 2 })[machOf(n).sides] || 1;
-const trueLoad = (x, w) => { const m = machOf(x.plain); return w == null ? null : (w * m.ratio + m.start) * sideK(x.plain); };
-const stepFor = (x, L) => machOf(x.plain).step || (isDB(x) ? 2 : (L != null && L < 20 ? 1 : 2.5));
+const trueLoad = (x, w) => { const m = machOf(x.plain), u = m.unit || "kg"; if (w == null) return null;
+  if (m.cal === "scale") return (w * m.ratio + m.start) * sideK(x.plain);   // measured: stack number -> kg
+  if (u === "pin" || u === "num") return null;                              // no real weight until measured
+  return ((u === "lb" ? w * 0.4536 : w) * m.ratio + m.start) * sideK(x.plain); };
+const stepFor = (x, L) => { const m = machOf(x.plain); return m.step || ({ pin: 1, num: 1, lb: 5 })[m.unit] || (isDB(x) ? 2 : (L != null && L < 20 ? 1 : 2.5)); };
 const roundTo = (v, st) => Math.max(st, Math.round(v / st) * st);
 // snap to the loads this machine really has: whole steps away from a load you know exists (a stack of 82, 89, 96 ... is not on a 0-based grid)
 const snapFrom = (v, W, st) => { const out = W - Math.round((W - v) / st) * st; return out > 0 ? out : roundTo(v, st); };
@@ -529,8 +542,8 @@ function coach(x) {
   let why;
   if (pain) return { load: Lw, reps: Math.min(hi, sets[0].r), t, why: "Pain last time · hold, or use the first alternative" };
   if (oneOff && W <= Lw) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · last time looks like an off day" };
-  if (W > Lw) why = "↑ +" + fmtKg(W - Lw) + " kg · you had more in the tank";
-  else if (W < Lw) why = "↓ −" + fmtKg(Lw - W) + " kg · last time was too heavy";
+  if (W > Lw) why = "↑ +" + fmtD(x.plain, W - Lw) + " · you had more in the tank";
+  else if (W < Lw) why = "↓ −" + fmtD(x.plain, Lw - W) + " · last time was too heavy";
   else if (rp > r1) why = "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · same load";
   else why = "Hold · match last time";
   if (stalled) why += " · Stalled 3 sessions: try a swap or a new rep range";
@@ -668,6 +681,14 @@ function setsText(p) {
   if (!perSetDiff(p)) return p.load + " kg × " + ss.map(z => z.reps).join(", ");
   return ss.map(z => (z.load || p.load) + "×" + z.reps).join(", ") + " kg";
 }
+function setupBox(x) {
+  const m = machOf(x.plain), u = m.unit, ch = STEPCH[u] || [];
+  return `<div class="msetup"><div class="mq">${u ? "This machine" : "First time on this machine"}: how does it show the weight?</div>
+    <div class="chips">${UNITS.map(([v, l]) => `<button type="button" data-a="munit" data-v="${v}" class="${u === v ? "on" : ""}">${l}</button>`).join("")}</div>
+    ${u && u !== "pin" ? `<div class="mq">Each pin adds how much?</div><div class="chips">${ch.map(v => `<button type="button" data-a="mstep" data-v="${v}" class="${m.step === v ? "on" : ""}">${v}${u === "num" ? "" : " " + u}</button>`).join("")}<input inputmode="decimal" data-a="mstepin" aria-label="Other step" placeholder="other" value="${m.step && !ch.includes(m.step) ? m.step : ""}"></div>` : ""}
+    ${u ? `<button type="button" class="btn alt" data-a="mdone">Done</button>` : ""}
+    <p class="sub">You log the number the machine shows. Change this later in Plan › Machines, or tap "Load" on this card.</p></div>`;
+}
 function card(x, i) {
   const tags = [...x.name.matchAll(/\(SS-([A-Z])\)|\[(LP|SH)\]/g)];
   const ss = tags.find(t => t[1])?.[1], fin = tags.find(t => t[2])?.[2];
@@ -684,18 +705,19 @@ function card(x, i) {
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}<span class="histico">History ›</span></button></h2><div class="tags">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss ? `<span class="tag a">Superset ${esc(ss)}${partner ? " · with " + esc(nice(partner.plain)) : ""}</span>` : ""}${fin ? `<span class="tag f">${fin === "LP" ? "Partials on last set" : "15 s stretch hold on last set"}</span>` : ""}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}</b></span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
-  <div class="last">${x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x))}</div>
-  ${lastVoice(x)}${travelLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${fmtKg(co.load)} kg × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}${!isTA(x) && ["machine", "cable"].includes(eqOf(x.plain)) && !machOf(x.plain).step && machOf(x.plain).bar == null ? `<label class="stepq">Weight goes up by <input inputmode="decimal" data-mstep="${esc(x.plain)}" placeholder="2.5"> kg per pin on this machine</label>` : ""}</div>
+  <div class="last">${relabel(x.plain, x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x)))}</div>
+  ${lastVoice(x)}${travelLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${esc(fmtL(x.plain, co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
   ${wu ? `<div class="wu"><b>${/^1 feeder/.test(wu) ? "Feeder" : "Warm-up"}</b> ${esc(wu.replace(/^1 feeder set: /, ""))}</div>` : ""}${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${isUni(x) ? (() => `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}`)() : ""}
   ${p.machine || machOf(x.plain).demo ? `<div class="mach">${p.machine ? `<b>Machine</b> ${esc(p.machine)}` : ""}${demoBtn(x)}</div>` : `<div class="mach">${demoBtn(x)}</div>`}
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
     const sd = machOf(x.plain).sides, tog = `<div class="togrow"><button type="button" class="tatog ${ta ? "on" : ""}" data-a="tatoggle" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button>
       <label class="sides"><span>Load is</span><select data-a="sides" aria-label="Load is">${[["", "Total"], ["each", "Per side, both move"], ["uni", "Per side, one at a time"]].map(([v, l]) => `<option value="${v}" ${sd === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>`;
-    if (!ta) return platesLine(x, num(loadVal)) + `<div class="load"><label for="ld${i}">Load kg</label><button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load"><button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>${tog}`;
+    if (!ta) return platesLine(x, num(loadVal)) + `<div class="load">${needsSetup(x) ? `<button type="button" class="ldlbl" data-a="msetup" aria-label="Machine units and steps">${unitOf(x.plain) === "pin" ? "Pin" : "Load" + (uLbl(x.plain) ? " " + uLbl(x.plain) : "")} ✎</button>` : `<label for="ld${i}">Load kg</label>`}<button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load"><button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>${tog}`;
     return `<div class="horns">${HORN.map((h, k) => `<label class="horn"><span>${h}</span><input inputmode="decimal" data-a="horn" data-k="${k}" value="${sp[k] || ""}" placeholder="0"></label>`).join("")}<div class="htot"><span>Total</span><b class="num" data-tot>${fmtKg(splitTot(sp))}</b></div></div>
       <input type="hidden" id="ld${i}" data-a="load" value="${fmtKg(splitTot(sp))}">
       ${co.load != null && !co.none ? `<div class="hint">Coach: ${fmtKg(co.load)} kg total. Change goes on <b>Begin</b> (stretch hardest).</div>` : ""}${tog}`; })()}
+  ${needsSetup(x) && (!machOf(x.plain).unit || x._setup) ? setupBox(x) : ""}
   <div class="sh"><span>Set</span><span style="text-align:center">${uni ? "Reps L · R" : "Reps"}</span><span style="text-align:center">Reps in reserve</span><span></span></div>`;
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
@@ -704,7 +726,7 @@ function card(x, i) {
     <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}</div>
     <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
   }
-  if (x._bump) h += `<div class="bump ${x._bump.up ? "up" : "down"}"><span>${esc(x._bump.msg)}</span><button type="button" data-a="bump" data-w="${x._bump.w}">Use ${fmtKg(x._bump.w)} kg</button></div>`;
+  if (x._bump) h += `<div class="bump ${x._bump.up ? "up" : "down"}"><span>${esc(x._bump.msg)}</span><button type="button" data-a="bump" data-w="${x._bump.w}">Use ${esc(fmtL(x.plain, x._bump.w))}</button></div>`;
   if (fin) h += `<div class="fin">Last set: ${fin === "LP" ? "after failure, 4–6 half reps in the stretched half." : "after the last rep, hold the stretch for 15 s."}</div>`;
   const fl = x.flag, pm = fl.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
   h += `<div class="flaglbl">What stopped the set?</div><div class="chips flags">
@@ -1033,7 +1055,8 @@ function viewPlan() {
       return `<div class="mrow"><b>${esc(nice(n))}</b><input type="text" class="txt" data-mach="${esc(n)}" value="${esc(prog[n].machine || "")}" placeholder="Machine, seat, settings">
         <div class="mprof" data-prof="${esc(n)}"><label>Pulley<select data-pf="1">${[["1", "1:1"], ["0.5", "2:1"], ["0.25", "4:1"]].map(([v, l]) => `<option value="${v}" ${String(mp.ratio) === v ? "selected" : ""}>${l}</option>`).join("")}${[1, 0.5, 0.25].includes(mp.ratio) ? "" : `<option value="${mp.ratio}" selected>× ${mp.ratio} measured</option>`}</select></label>
         <label>Start kg<input inputmode="decimal" data-pf="2" value="${esc(raw[2] ?? "")}" placeholder="0"></label>
-        <label>Step kg<input inputmode="decimal" data-pf="3" value="${esc(raw[3] ?? "")}" placeholder="2.5"></label>
+        <label>Unit<select data-pf="9">${UNITS.map(([v, l]) => `<option value="${v}" ${(mp.unit || "kg") === v ? "selected" : ""}>${v === "num" ? "Number" : v === "pin" ? "Pin" : l}</option>`).join("")}</select></label>
+        <label>Step<input inputmode="decimal" data-pf="3" value="${esc(raw[3] ?? "")}" placeholder="2.5"></label>
         <label>Bar kg<input inputmode="decimal" data-pf="4" value="${esc(raw[4] ?? "")}" placeholder="–"></label></div>
         <input type="url" class="txt" data-pf="5" data-profurl="${esc(n)}" value="${esc(mp.demo)}" placeholder="Demo video link (YouTube)"><button type="button" class="tatog ${ta ? "on" : ""}" data-taplain="${esc(n)}" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button>
         <div class="calrow"><span>${mp.cal === "scale" ? `Measured: stack × ${mp.ratio}${mp.start ? (mp.start > 0 ? " + " : " − ") + fmtKg(Math.abs(mp.start)) + " kg" : ""} at the handles` : "Not measured. The strength score uses the number on the stack."}</span><button type="button" class="btn alt" data-cal="${esc(n)}">${mp.cal === "scale" ? "Measure again" : "Measure"}</button></div></div>`;
@@ -1050,8 +1073,8 @@ document.addEventListener("change", ev => {
   const el = ev.target; const pn = el.closest("[data-prof]")?.dataset.prof || el.dataset.profurl; if (!pn || el.dataset.pf == null) return;
   let i = machRow(pn); D.mach = D.mach || [];
   if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [pn, 1, "", "", "", "", ""]; }
-  const row = D.mach[i]; while (row.length < 7) row.push(""); row[+el.dataset.pf] = el.value.trim(); if (el.dataset.pf === "1" && [1, 0.5, 0.25].includes(+el.value)) row[7] = ""; ls.set("gl.cache", D);
-  enqueue([{ range: `Machines!A${i + 2}:F${i + 2}`, values: [row.slice(0, 6).map(v => textSafe(String(v)))] }, ...(el.dataset.pf === "1" ? [{ range: `Machines!H${i + 2}`, values: [[row[7] || ""]] }] : [])]);
+  const row = D.mach[i]; while (row.length < 10) row.push(""); row[+el.dataset.pf] = el.value.trim(); if (el.dataset.pf === "1" && [1, 0.5, 0.25].includes(+el.value)) row[7] = ""; ls.set("gl.cache", D);
+  enqueue([{ range: `Machines!A${i + 2}:F${i + 2}`, values: [row.slice(0, 6).map(v => textSafe(String(v)))] }, ...(el.dataset.pf === "9" ? [{ range: `Machines!J${i + 2}`, values: [[row[9]]] }] : []), ...(el.dataset.pf === "1" ? [{ range: `Machines!H${i + 2}`, values: [[row[7] || ""]] }] : [])]);
 });
 document.addEventListener("change", ev => {
   const el = ev.target; if (!el.dataset.mach) return;
@@ -1241,6 +1264,10 @@ document.addEventListener("click", async ev => {
     else { ld.value = fmtKg(W); x.load = x.load || ld.value; draftLoad(x); }
     x._bump = null; b.closest(".bump").remove(); return;
   }
+  if (a === "msetup") { x._setup = !x._setup; rerender(); return; }
+  if (a === "munit") { const v = b.dataset.v; saveMach(x.plain, v === "pin" ? { 9: v, 3: "1" } : { 9: v }); x._setup = true; rerender(); return; }
+  if (a === "mstep") { saveMach(x.plain, { 3: b.dataset.v }); x._setup = false; rerender(); return; }
+  if (a === "mdone") { x._setup = false; rerender(); return; }
   if (a === "tatoggle") {
     const li = libRowOf(x.plain); if (li < 0) { alertMsg("This exercise is not in the library yet."); return; }
     const on = !isTA(x); const v = D.lib[li]; while (v.length < 21) v.push(""); v[20] = on ? "TA" : ""; ls.set("gl.cache", D);
@@ -1312,7 +1339,7 @@ function nutshell() {
     <div class="kpis"><div class="kpi"><div class="v">${Math.round(hard * 10) / 10}</div><div class="l">Hard sets</div></div>
     <div class="kpi"><div class="v">${mins ?? "–"}</div><div class="l">Minutes</div></div>
     <div class="kpi"><div class="v">${(vol / 1000).toFixed(1)}</div><div class="l">Tonnes moved</div></div></div>
-    ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))} · ${esc(x.load)} kg × ${esc(x.s[0].reps)}</span>`).join("")}</div>` : `<div class="prs"><b>No new bests</b><span>Matched or built on last time. That still counts.</span></div>`}
+    ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))} · ${esc(fmtL(x.plain, num(x.load) || 0))} × ${esc(x.s[0].reps)}</span>`).join("")}</div>` : `<div class="prs"><b>No new bests</b><span>Matched or built on last time. That still counts.</span></div>`}
     ${(eqs => eqs.length ? `<div class="eqs">${eqs.map(t => `<p>${esc(t)}</p>`).join("")}</div>` : "")(equivalents(rs, "s|" + sessKey()))}
     ${(ru => ru.length ? `<div class="rankup"><div class="nutlabel">Rank up</div>${ru.map(r => `<div class="rurow">${badgeSVG(r.k, 34)}<b>${esc(r.g)}</b><span>${esc(r.label)}</span></div>`).join("")}</div>` : "")(rankUps())}
     <div class="ssbtns" style="margin-top:18px"><button type="button" class="btn alt" data-act="shareSession">Share</button><button type="button" class="btn" data-act="nutclose">Done</button></div></div>`;
@@ -1487,6 +1514,7 @@ document.addEventListener("change", async ev => {
   if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(el.value)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); return; }
   if (el.dataset.a === "horn") return;
   if (el.dataset.a === "sides") { saveMach(x.plain, { 8: el.value }); return; }
+  if (el.dataset.a === "mstepin") { const v = num(el.value); if (v > 0 && v < 100) { saveMach(x.plain, { 3: String(v) }); x._setup = false; el.blur(); setTimeout(() => { const c = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (c) c.outerHTML = card(x, rows.indexOf(x)); }, 0); } return; }
   if (el.dataset.a === "notes" || el.dataset.a === "swap") {
     if (el.dataset.a === "swap" && el.value === "__other") { el.value = ""; openPicker("swap", x); return; }
     if (el.dataset.a === "swap" && el.value === "__undo") { el.value = ""; await setPlain(x, x.orig, ""); return; }
@@ -2287,7 +2315,7 @@ function quickLog() {
   x.s[k] = { reps, rir, load, part: "", split: prev ? prev.split || "" : "" };
   stampSession(); markSessionDone(); writeLog(x, "sets");
   curEx = slideIx(rs, x); ls.set("gl.ui", { week, day, ex: curEx });
-  quickMsg(`Logged set ${k + 1} of ${nice(shortName(x))}: ${load} kg × ${reps}, RIR ${rir}. Wrong? Change it on the card.`, true);
+  quickMsg(`Logged set ${k + 1} of ${nice(shortName(x))}: ${fmtL(x.plain, num(load) || 0)} × ${reps}, RIR ${rir}. Wrong? Change it on the card.`, true);
 }
 function quickMsg(t, ok) { $("banner").dataset.kind = "quick"; $("banner").innerHTML = `<div class="msg ${ok ? "" : "warn"}">${esc(t)} <button type="button" data-act="quickok">OK</button></div>`; setTimeout(() => { if ($("banner").dataset.kind === "quick") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } }, 9000); }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-act=quickok]")) { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } });
@@ -2404,7 +2432,7 @@ function openCal(n) {
     <section class="card"><h2>${esc(nice(n))}</h2><p class="sub">The number on a stack is not the force at the handle. Levers, cams and pulleys change it. A luggage scale measures it in 2 minutes.</p>
     <ol class="calsteps"><li>Hook a luggage scale to one handle.</li><li>Put the pin on a light weight. Pull slowly, the way the handle moves, from the start position, until the stack just lifts. Note the reading.</li><li>Do it again with the pin on a heavy weight.</li></ol>
     <label class="calchk"><input type="checkbox" id="calTwo" ${two ? "checked" : ""}> Two handles that move together: I measured one, double it</label>
-    <div class="calgrid"><span></span><span>Pin kg</span><span>Scale kg</span>
+    <div class="calgrid"><span></span><span>On the stack</span><span>Scale kg</span>
       <b>Light</b><input inputmode="decimal" id="calP1" placeholder="e.g. 30"><input inputmode="decimal" id="calS1" placeholder="reading">
       <b>Heavy</b><input inputmode="decimal" id="calP2" placeholder="e.g. 93"><input inputmode="decimal" id="calS2" placeholder="reading"></div>
     <div id="calOut" class="nexttip">Enter at least one pin and reading.</div>
@@ -2428,15 +2456,11 @@ document.addEventListener("input", ev => {
     `Real load = stack × ${f.ratio}${f.start ? (f.start > 0 ? " + " : " − ") + fmtKg(Math.abs(f.start)) : ""} kg.${L ? ` Your last ${fmtKg(L)} kg on the stack is <b>${fmtKg(L * f.ratio + f.start)} kg</b> at the handles.` : ""}`;
 });
 document.addEventListener("change", ev => { if (ev.target.id === "calTwo") $("calP1")?.dispatchEvent(new Event("input", { bubbles: true })); });
-document.addEventListener("change", ev => {
-  const el = ev.target; if (!el.dataset.mstep) return; const v = num(el.value); if (!(v > 0 && v < 50)) return;
-  saveMach(el.dataset.mstep, { 3: String(v) }); el.blur(); setTimeout(render, 0);
-});
 function saveMach(n, vals) {
   let i = machRow(n); D.mach = D.mach || [];
   if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; }
-  const row = D.mach[i]; while (row.length < 9) row.push(""); Object.assign(row, vals); ls.set("gl.cache", D);
-  enqueue([{ range: `Machines!A${i + 2}:I${i + 2}`, values: [row.slice(0, 9).map(v => textSafe(String(v ?? "")))] }]);
+  const row = D.mach[i]; while (row.length < 10) row.push(""); Object.assign(row, vals); ls.set("gl.cache", D);
+  enqueue([{ range: `Machines!A${i + 2}:J${i + 2}`, values: [row.slice(0, 10).map(v => textSafe(String(v ?? "")))] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])]);
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-cal],[data-act=calclose],[data-act=calsave],[data-act=calclear]"); if (!b) return;

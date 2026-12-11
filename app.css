@@ -778,5 +778,11 @@ html[data-skin] .pm{border-radius:inherit}
 .ssgroup>.card+.card{border-top:3px solid var(--ink)}
 .ssh{padding:10px 14px;font-size:14px;background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card));border-bottom:1.5px solid var(--line)}
 .ssh b{display:block;font:700 18px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;margin-bottom:2px}
-.stepq{flex-basis:100%;font-size:12px;color:var(--mut);display:flex;align-items:center;gap:6px}
-.stepq input{width:56px;height:30px;border:1.5px solid var(--line);border-radius:4px;background:var(--card);padding:0 6px;font-size:16px}
+.ldlbl{font-weight:600;font-size:14px;width:62px;text-align:left;background:none;border:0;padding:0;color:inherit;white-space:nowrap}
+.msetup{margin:4px 0 10px;padding:10px;border-radius:6px;border:1.5px dashed var(--line)}
+.msetup .mq{font-size:14px;font-weight:600;margin:2px 0 6px}
+.msetup .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.msetup .chips button{height:34px;padding:0 10px;border-radius:4px;border:1.5px solid var(--line);background:var(--card);font-size:13px;font-weight:600}
+.msetup .chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.msetup .chips input{width:70px;height:34px;border:1.5px solid var(--line);border-radius:4px;background:var(--card);padding:0 8px;font-size:16px}
+.msetup .sub{font-size:12px;color:var(--mut);margin:6px 0 0}
