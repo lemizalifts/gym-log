@@ -204,10 +204,10 @@ let subRoute = "";
 const F = {
   morning: [
     ["Body"], ["I","Weight","kg, morning, after the toilet","num",{auto:"J",autoL:"7-day avg"}],
-    ["Whoop recovery"], ["T","Recovery","%","int"], ["U","HRV","ms","num"], ["V","Resting HR","bpm","int"], ["W","Respiratory rate","rpm","num"], ["X","SpO2","%","num"], ["Y","Skin temp","°C from baseline","num"],
-    ["Whoop sleep (last night)"], ["Z","Bedtime","","time"], ["AA","Wake time","","time"], ["AB","Time in bed","h:mm or decimal","hours"], ["AC","Hours of sleep","h:mm or decimal","hours",{auto:"AE",autoL:"Shortfall h"}],
-    ["AD","Sleep needed","h:mm or decimal","hours"], ["AF","Sleep performance","%","int"], ["AG","Sleep efficiency","%","int"], ["AH","Sleep consistency","%","int"],
-    ["AI","Light","h:mm","hours"], ["AJ","Deep (SWS)","h:mm","hours"], ["AK","REM","h:mm","hours",{auto:"AL",autoL:"Restorative h"}], ["AM","Awake","h:mm","hours"], ["AN","Disturbances","","int"],
+    ["Whoop recovery"], ["T","Recovery","%","int"], ["U","HRV","ms","num"], ["V","Resting HR","bpm","int"], ["W","Respiratory rate","rpm","num"], ["X","SpO2","%","num"], ["Y","Skin temp","°C from baseline","num",{signed:true}],
+    ["Whoop sleep (last night)"], ["Z","Bedtime","","time"], ["AA","Wake time","","time"], ["AB","Time in bed","","hours"], ["AC","Hours of sleep","","hours",{auto:"AE",autoL:"Shortfall h"}],
+    ["AD","Sleep needed","","hours"], ["AF","Sleep performance","%","int"], ["AG","Sleep efficiency","%","int"], ["AH","Sleep consistency","%","int"],
+    ["AI","Light","","hours"], ["AJ","Deep (SWS)","","hours"], ["AK","REM","","hours",{auto:"AL",autoL:"Restorative h"}], ["AM","Awake","","hours"], ["AN","Disturbances","","int"],
     ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["BB","Soreness: chest","1 = none, 5 = very","scale",{min:1,max:5}], ["BC","Soreness: quads","","scale",{min:1,max:5}], ["BD","Soreness: back","","scale",{min:1,max:5}]
   ],
   training: [
@@ -251,7 +251,6 @@ function field(i, f) {
     ctl = `<div class="chips eq" style="--n:${type === "session" ? (opts.length > 6 ? 4 : 3) : (opts.length > 6 ? Math.ceil(opts.length / 2) : opts.length)}" data-col="${col}" role="group" aria-label="${esc(label)}">${opts.map(x => `<button type="button" data-v="${x}" class="${String(v) === x ? "on" : ""}">${type === "session" ? sessLabel(x) : x}</button>`).join("")}</div>`;
     return `<div class="f wide" data-col="${col}"><label>${esc(label)}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx"></div></div>`;
   }
-  if (type === "hours") v = v === "" ? "" : hoursOut(v);
   if (type === "time") v = String(v).slice(0, 5);
   const im = type === "int" ? "numeric" : (type === "text" || type === "time") ? "text" : "decimal";
   const extra = [];
@@ -259,7 +258,11 @@ function field(i, f) {
   if (o.target) { const t = tgt(o.target); if (t !== "") extra.push(`${o.targetL || "Target"}: <b>${esc(t)}</b>`); }
   if (type === "text") ctl = `<input id="${id}" type="text" class="txt" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">`;
   else if (type === "time") ctl = `<input id="${id}" type="time" data-col="${col}" data-type="${type}" value="${esc(v)}">`;
-  else ctl = `<input id="${id}" inputmode="${im}" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">`;
+  else if (type === "hours") {   // two number boxes: the iPhone number pad has no ":" key
+    const n = num(dval(i, col)), H = n == null ? "" : Math.floor(n), M = n == null ? "" : String(Math.round((n - Math.floor(n)) * 60)).padStart(2, "0");
+    ctl = `<div class="hm"><input id="${id}" inputmode="numeric" data-col="${col}" data-hm="h" value="${H}" placeholder="0" aria-label="${esc(label)} hours" autocomplete="off"><span>h</span><input inputmode="numeric" data-col="${col}" data-hm="m" value="${M}" placeholder="00" aria-label="${esc(label)} minutes" autocomplete="off"><span>m</span></div>`;
+  }
+  else ctl = `${o.signed ? `<div class="pmrow"><button type="button" class="pm" data-act="pm" data-for="${id}" aria-label="Change plus or minus">±</button>` : ""}<input id="${id}" inputmode="${im}" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">${o.signed ? "</div>" : ""}`;
   return `<div class="f ${type === "text" ? "wide" : "tile"}" data-col="${col}"><label for="${id}">${esc(label)}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx">${extra.join(" · ")}</div></div>`;
 }
 /* fields you never use can be hidden (You › Check-in fields); fields you skip for one day still count as done */
@@ -1059,6 +1062,7 @@ document.addEventListener("click", async ev => {
   if (act === "addex") { openPicker("add"); return; }
   if (act === "tools") { openTools(); return; }
   if (act === "finish") { nutshell(); return; }
+  if (act === "pm") { const inp = $(b.dataset.for); if (!inp) return; const v = inp.value.trim(); inp.value = v.startsWith("-") ? v.slice(1) : v === "" ? "-" : "-" + v; if (inp.value !== "-") inp.dispatchEvent(new Event("change", { bubbles: true })); inp.focus(); return; }
   if (act === "skiprest" || act === "unskip") {
     const i = tDay, cols = F[b.dataset.sec].filter(f => f.length > 1 && f[3] !== "ro" && !hiddenF(f[0]) && dval(i, f[0]) === "").map(f => f[0]), cur = ls.get(skipKey(i), []) || [];
     ls.set(skipKey(i), act === "skiprest" ? [...new Set([...cur, ...cols])] : cur.filter(c => !cols.includes(c)));
@@ -1283,6 +1287,14 @@ function draftLoad(x) { const d = ls.get("gl.loaddraft", {}); d[x.r] = x.load; l
 
 document.addEventListener("change", async ev => {
   const el = ev.target;
+  if (el.dataset.hm) {   // hours + minutes boxes -> decimal hours
+    const fEl = el.closest(".f"), box = el.closest(".hm"), h = box.querySelector("[data-hm=h]").value.trim(), m = box.querySelector("[data-hm=m]").value.trim(), fx = fEl.querySelector(".fx");
+    if (h === "" && m === "") { if (dval(tDay, el.dataset.col) !== "") queueCell(el.dataset.col, "", fEl); return; }
+    const H = num(h || "0"), Mi = num(m || "0");
+    if (H == null || Mi == null || Mi > 59 || H > 24) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Hours 0–24, minutes 0–59"; return; }
+    fEl.classList.remove("bad"); fx.classList.remove("bad"); const v = String(Math.round((H + Mi / 60) * 100) / 100);
+    if (String(dval(tDay, el.dataset.col)) !== v) queueCell(el.dataset.col, v, fEl); return;
+  }
   // today fields
   if (el.dataset.col && el.dataset.type) {
     const fEl = el.closest(".f"), type = el.dataset.type; let v = el.value.trim();
@@ -1325,7 +1337,13 @@ document.addEventListener("input", ev => {
 });
 // Today number fields: save while typing stops, not only on blur
 document.addEventListener("input", ev => {
-  const el = ev.target; if (!el.dataset.col || !el.dataset.type || ["time","hours"].includes(el.dataset.type)) return;
+  const el = ev.target;
+  if (el.dataset.hm) {   // jump to minutes once the hours are clear (2+ or two digits); save when typing stops
+    if (el.dataset.hm === "h" && (el.value.length >= 2 || +el.value >= 3)) el.closest(".hm").querySelector("[data-hm=m]").focus();
+    if (el.dataset.hm === "m" && el.value.length > 2) el.value = el.value.slice(0, 2);
+    clearTimeout(el._t); el._t = setTimeout(() => el.dispatchEvent(new Event("change", { bubbles: true })), 1200); return;
+  }
+  if (!el.dataset.col || !el.dataset.type || ["time","hours"].includes(el.dataset.type)) return;
   clearTimeout(el._t); el._t = setTimeout(() => el.dispatchEvent(new Event("change", { bubbles: true })), 1200);
 });
 
