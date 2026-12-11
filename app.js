@@ -830,7 +830,7 @@ function viewProgress() {
   S.streak = `<section class="card"><div class="kpis"><div class="kpi"><div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[1]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
     <div class="badges">${bd.map(([n, ok]) => `<span class="badge ${ok ? "ok" : ""}">${esc(n)}</span>`).join("")}</div></section>`;
   S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, plus life-adjusted records: your best on low sleep, red recovery, a deficit day or a comeback.</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(r.y.plain)}"><b>${esc(nice(r.y.plain))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet. Beat an earlier session of any exercise to start the list.</p>`}</section>`;
-  const pick = { overview: [S.nut, strengthCard(), S.streak], strength: [S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
+  const pick = { overview: [strengthCard(), S.nut, S.streak], strength: [S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
   if (sub === "body" && settings.drive) drawPhotos();
 }
@@ -1507,6 +1507,19 @@ const stdOf = n => { if (machOf(n).cal === "scale" && !/\bleg\b|calf|squat|adduc
   const m = ((prog[n] || {}).machine || "") + " " + (((D.mach || [])[machRow(n)] || [])[6] || ""); if (/cable fly/i.test(n) && /pec|hoist|machine/i.test(m)) n = "machine fly";
   const e = STD.find(s => s[0].test(n)); return e ? { t: e[1], f: e[2] || 1, bw: typeof e[1] === "string", low: LOWER.test(n) } : null; };
 const TIERS = [["Beginner", 0, "#8C877C"], ["Novice", 20, "#19D3DA"], ["Intermediate", 40, "#B8F03A"], ["Advanced", 60, "#FF5A1F"], ["Elite", 80, "#FF2E7E"], ["World Class", 95, "#FFC83D"]];
+// rank colours per theme: Beginner -> World Class, from quiet to loud in that theme's palette
+const TIER_SKIN = {
+  nut: ["#8C877C", "#19D3DA", "#B8F03A", "#FF5A1F", "#FF2E7E", "#FFC83D"],
+  sugar: ["#D9B8C6", "#FFB8D6", "#FF85BE", "#FF4FA3", "#B054F0", "#FFC83D"],
+  raven: ["#5E5662", "#5B4A7A", "#8E74C0", "#8E1B3A", "#D12A52", "#C9A227"],
+  amp: ["#5C5C5C", "#A8B2BD", "#F2B705", "#FF7A00", "#E3242B", "#FFD400"],
+  rodeo: ["#A08A70", "#2E9C9C", "#8FB352", "#D98A3D", "#B5482C", "#E8C547"],
+  daisy: ["#C9B79C", "#A9BB4E", "#E8A33D", "#D9622B", "#B23A48", "#7E4CA0"],
+  flannel: ["#7A766C", "#5A6630", "#9AA85A", "#C27A2C", "#B23A3A", "#D4A017"],
+  varsity: ["#A7A99F", "#4A7BB7", "#3FA27A", "#C9A44C", "#B3243A", "#6B3FA0"],
+  arcade: ["#6A5A9A", "#00F0FF", "#39FF14", "#FFE600", "#FF3CAC", "#FF9100"]
+};
+function applyTierColours() { const p = TIER_SKIN[settings.skin] || TIER_SKIN.nut; TIERS.forEach((t, i) => t[2] = p[i]); }
 const SG = [["Chest", [0, 1]], ["Shoulders", [8, 9, 10]], ["Back", [11, 12]], ["Traps", [13]], ["Biceps", [14]], ["Triceps", [15, 16]], ["Forearms", [17]], ["Abs", [18]], ["Quads", [2, 3]], ["Hamstrings", [4]], ["Glutes", [6]], ["Adductors", [5]], ["Calves", [7]]];
 function tierOf(s) {
   let k = 0; TIERS.forEach((t, i) => { if (s >= t[1]) k = i; });
@@ -1893,6 +1906,7 @@ function lastVoice(x) { const p = sessionsOf(x)[0], m = p ? [...(p.notes || "").
 const ACCENTS = { nut: ["Nut", "#FF5A1F", "#19D3DA", "#FF2E7E"], neon: ["Neon", "#FF2E7E", "#B8F03A", "#19D3DA"], ice: ["Ice", "#19D3DA", "#FF5A1F", "#FF2E7E"], gold: ["Gold", "#FFC83D", "#FF2E7E", "#19D3DA"], lime: ["Lime", "#B8F03A", "#FF2E7E", "#FF5A1F"] };
 const SKINS = { nut: ["Nut", "Streetwear"], sugar: ["Sugar", "Sweet and pink"], raven: ["Raven", "Goth"], amp: ["Amp", "Rock"], rodeo: ["Rodeo", "Western"], daisy: ["Daisy", "70s hippie"], flannel: ["Flannel", "Grunge"], varsity: ["Varsity", "Preppy"], arcade: ["Arcade", "8-bit gamer"] };
 function applyAccent() {
+  applyTierColours();
   const sk = SKINS[settings.skin] ? settings.skin : "nut", R = document.documentElement;
   if (sk === "nut") delete R.dataset.skin; else R.dataset.skin = sk;
   if (sk !== "nut") { ["--orange", "--red", "--cyan", "--pink"].forEach(p => R.style.removeProperty(p)); requestAnimationFrame(() => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(document.body).backgroundColor || "#0E0E0E")); return; }
