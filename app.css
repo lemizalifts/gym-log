@@ -749,4 +749,5 @@ html[data-skin] .pm{border-radius:inherit}
 .chips.flags{display:flex;flex-wrap:wrap;gap:6px}
 .chips.flags>button{flex:1 1 auto;min-width:0;white-space:nowrap}
 .limfix{margin-top:6px;font-size:13px;color:var(--mut)}
-.chips.flags>[data-a=fP]{flex-basis:100%}
+
+.fatbox{border-left-color:var(--amb,#F5A524);background:color-mix(in srgb,var(--amb,#F5A524) 9%,var(--card))}

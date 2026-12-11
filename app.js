@@ -519,11 +519,12 @@ function failDue(x) {
   const lastF = past.find(y => y.s.some(z => z.reps !== "" && num(z.rir) === 0));
   return !lastF || x.week - lastF.week >= 3;
 }
-/* lower back as a limiter (fatigue, not pain): only offered where the spine holds the load */
-const spineLoad = x => /romanian|\bRDL\b|deadlift|good morning|bent[- ]over|barbell row|pendlay|t-bar|squat|lunge|split|step-up|back extension|hyperextension|shrug|overhead press|military|standing (calf|press)/i.test(x.plain) && !/chest-supported|seated|lying/i.test(x.plain);
-/* wrong limiter: the set counts as half (plan). One line with the fix for next time. */
-const LIMFIX = { G: ["Grip", "use straps"], LB: ["Lower back", "use Alt 1 or a supported version"], B: ["Breathing", "rest a little longer before the set"], S: ["Balance", "brace with a free hand or use a machine"] };
-function limiterLine(fl) { const on = Object.keys(LIMFIX).filter(k => new RegExp("(^|[^A-Za-z@-])" + k + "([^A-Za-z]|$)").test(fl)); return on.length ? `<div class="limfix">Counts as ½ set. Next time: ${on.map(k => LIMFIX[k][1]).join("; ")}.</div>` : ""; }
+/* fatigue in the wrong place: something other than the target muscle stopped the set, so it counts as half (plan).
+   Tokens G / LB / B / OM in the Log flag column; the sheet counts each as -0.5. One per set. */
+const FATLOC = { G: ["Grip", "use straps"], LB: ["Lower back", "use Alt 1 or a supported version"], B: ["Breathing", "rest a little longer before the set"], OM: ["Another muscle", "use Alt 1, or pick a version that takes that muscle out"] };
+const FATRX = k => new RegExp("(^|[^A-Za-z@-])" + k + "([^A-Za-z]|$)");
+const fatKey = fl => Object.keys(FATLOC).find(k => FATRX(k).test(fl)) || "";
+function limiterLine(fl) { const k = fatKey(fl), bal = FATRX("S").test(fl); const fix = [k ? FATLOC[k][1] : "", bal ? "brace with a free hand or use a machine" : ""].filter(Boolean); return fix.length ? `<div class="limfix">Counts as ½ set. Next time: ${fix.join("; ")}.</div>` : ""; }
 const isUni = x => machOf(x.plain).sides === "uni" || /one-arm|one arm|single-arm|single-leg|single leg|unilateral|bulgarian/i.test(x.plain);
 /* ===== torque arm (Prime-style plate-loaded): plates on Beginning / Middle / End horns ===== */
 const libRowOf = name => (D.lib || []).findIndex(v => v && v[0] === name);
@@ -648,16 +649,16 @@ function card(x, i) {
   }
   if (x._bump) h += `<div class="bump ${x._bump.up ? "up" : "down"}"><span>${esc(x._bump.msg)}</span><button type="button" data-a="bump" data-w="${x._bump.w}">Use ${fmtKg(x._bump.w)} kg</button></div>`;
   if (fin) h += `<div class="fin">Last set: ${fin === "LP" ? "after failure, 4–6 half reps in the stretched half." : "after the last rep, hold the stretch for 15 s."}</div>`;
-  const fl = x.flag, pm = fl.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [];
+  const fl = x.flag, pm = fl.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
   h += `<div class="flaglbl">What stopped the set?</div><div class="chips flags">
-    <button type="button" data-a="fG" class="${/\bG\b/.test(fl) ? "on" : ""}">Grip</button>
-    ${spineLoad(x) || /\bLB\b/.test(fl) ? `<button type="button" data-a="fLB" class="${/\bLB\b/.test(fl) ? "on" : ""}">Lower back</button>` : ""}
-    <button type="button" data-a="fB" class="${/\bB\b/.test(fl) ? "on" : ""}">Breathing</button>
+    <button type="button" data-a="fF" class="${fk ? "on" : ""}">Fatigue${fk ? " · " + esc(FATLOC[fk][0]) : ""}</button>
     <button type="button" data-a="fS" class="${/\bS\b/.test(fl) ? "on" : ""}">Balance</button>
     <button type="button" data-a="fP" class="${pv ? "on" : ""}">Pain${pv ? ` ${pv}/10${ploc[0] ? " · " + esc(PAINLOC[ploc[0]] || ploc[0]) + (ploc[1] ? " " + ploc[1].toUpperCase() : "") : ""}` : ""}</button>
     ${fin === "LP" ? [4,5,6].map(v => `<button type="button" data-a="fLP" data-v="${v}" class="${fl.includes("LP" + v) ? "on" : ""}">LP${v}</button>`).join("") : ""}
     ${fin === "SH" ? `<button type="button" data-a="fSH" class="${/SH\d+/.test(fl) ? "on" : ""}">SH15</button>` : ""}
     </div>${limiterLine(fl)}
+    <div class="painbox fatbox" hidden><div class="pq">What gave out before the muscle you are training?</div><div class="chips sm" data-grp="floc">${Object.entries(FATLOC).map(([k, [l]]) => `<button type="button" data-a="fat" data-v="${k}" class="${fk === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      ${fk ? `<button type="button" class="linkbtn" data-a="fat" data-v="${fk}">Remove fatigue flag</button>` : ""}</div>
     <div class="painbox" hidden><div class="pq">Where?</div><div class="chips sm" data-grp="ploc">${Object.entries(PAINLOC).map(([k, l]) => `<button type="button" data-a="ploc" data-v="${k}" class="${ploc[0] === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="chips sm" data-grp="pside">${[["l", "Left"], ["r", "Right"], ["b", "Both"]].map(([k, l]) => `<button type="button" data-a="pside" data-v="${k}" class="${ploc[1] === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="pq">How bad? 1 = barely there, 10 = had to stop</div><div class="chips sm nums">${[1,2,3,4,5,6,7,8,9,10].map(v => `<button type="button" data-a="pv" data-v="${v}" class="${String(v) === pv ? "on" : ""}">${v}</button>`).join("")}</div>
@@ -1186,11 +1187,12 @@ document.addEventListener("click", async ev => {
   }
   const tg = k => f => f.includes(k) ? f.filter(t => t !== k) : [...f, k];
   if (a === "ploc" || a === "pside") { const grp = b.closest("[data-grp]"), was = b.classList.contains("on"); grp.querySelectorAll("button").forEach(q => q.classList.remove("on")); if (!was) b.classList.add("on"); return; }
-  const pbox = cardEl.querySelector(".painbox"), pl = pbox?.querySelector("[data-grp=ploc] .on")?.dataset.v, ps = pbox?.querySelector("[data-grp=pside] .on")?.dataset.v;
-  const flagActs = { fG: tg("G"), fLB: tg("LB"), fB: tg("B"), fS: tg("S"),
+  const pbox = cardEl.querySelector(".painbox:not(.fatbox)"), pl = pbox?.querySelector("[data-grp=ploc] .on")?.dataset.v, ps = pbox?.querySelector("[data-grp=pside] .on")?.dataset.v;
+  const flagActs = { fS: tg("S"), fat: f => { const v = b.dataset.v, had = f.includes(v), o = f.filter(t => !(t in FATLOC)); return had ? o : [...o, v]; },
     fSH: f => f.some(t => /^SH/.test(t)) ? f.filter(t => !/^SH/.test(t)) : [...f, "SH15"], fLP: f => [...f.filter(t => !/^LP/.test(t)), "LP" + b.dataset.v],
     pv: f => [...f.filter(t => !/^P\d/.test(t)), ...(+b.dataset.v > 0 ? ["P" + b.dataset.v + (pl ? "@" + pl + (ps ? "-" + ps : "") : "")] : [])] };
-  if (a === "fP") { pbox.hidden = !pbox.hidden; if (!pbox.hidden) pbox.classList.add("open"); return; }
+  if (a === "fF") { const fb = cardEl.querySelector(".fatbox"); fb.hidden = !fb.hidden; if (!fb.hidden) pbox.hidden = true; return; }
+  if (a === "fP") { const fb = cardEl.querySelector(".fatbox"); if (fb) fb.hidden = true; pbox.hidden = !pbox.hidden; if (!pbox.hidden) pbox.classList.add("open"); return; }
   if (flagActs[a]) { x.flag = flagActs[a](x.flag.split(/\s+/).filter(Boolean)).join(" "); rerender(); await writeLog(x, "flags"); return; }
 });
 function sessKey() { return week + "|" + day; }
