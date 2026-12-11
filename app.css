@@ -724,3 +724,6 @@ html[data-skin=sugar] .dayok,html[data-skin=daisy] .dayok{border-radius:999px;co
 .f.skipped{opacity:.45}.f.skipped label::after{content:" · not today";font-size:11px;color:var(--mut)}
 .skiprest{display:block;margin:14px auto 4px;font-size:14px}
 .chips.ftog{flex-wrap:wrap;margin:6px 0 12px}.chips.ftog button{height:36px;font-size:13px}.chips.ftog button:not(.on){text-decoration:line-through;opacity:.55}
+svg.body .sil{fill:color-mix(in srgb,var(--ink) 14%,var(--card))}svg.body .neu{fill:color-mix(in srgb,var(--ink) 24%,var(--card))}svg.body .hair{fill:color-mix(in srgb,var(--ink) 60%,var(--card))}
+svg.body .bl{font-size:10px}
+.ssbtns .btn{white-space:nowrap;font-size:clamp(13px,4vw,17px);padding:0 8px}
