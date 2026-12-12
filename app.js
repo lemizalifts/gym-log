@@ -289,11 +289,15 @@ const initials = () => (settings.name || "Me").split(/\s+/).map(w => w[0]).join(
 const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="You and settings">${esc(initials())}</button></div>`;
 /* feedback (roadmap 35): a note with the screen and version, appended to the Feedback tab; kept on the phone if offline */
 function screenName() { const r = (ls.get("gl.preview") ? "[preview] " : "") + route + (subRoute ? "/" + subRoute : ""); if (route === "train") { const x = (slides(dayRows(week, day))[curEx] || [])[0]; return r + " · " + (week === 0 ? "Intro" : "W" + week) + " " + day + (x ? " · " + nice(x.plain) : ""); } return r; }
+/* feedback kinds: pre-sorted so each report goes to the right fix (sent as the Kind column) */
+const FBKINDS = [["Bug", "Broken, crashed, wrong data"], ["Visual / layout", "Text spills, alignment, dead space"], ["Confusing / UX", "Unclear or hard to find"],
+  ["Missing exercise / equipment", "Library, machine or plate options"], ["Workout / plan logic", "Coach, volume, sets, swaps"], ["Saving / sync", "Did not save, slow, offline"],
+  ["Feature idea", "Something new"], ["Works well", "Keep this, do not change it"], ["Other", "Anything else"]];
 function openFeedback() {
   let el = $("fbsheet"); if (!el) { el = document.createElement("div"); el.id = "fbsheet"; el.className = "sheet"; document.body.append(el); }
   const where = screenName();
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="fbclose" aria-label="Close">✕</button><h2>Feedback</h2><span></span></div><div class="sheetbody"><section class="card">
-    <div class="chips eq" style="--n:3" data-grp="fbkind">${["Bug", "Idea", "Confusing"].map((k, i) => `<button type="button" data-a="fbk" data-v="${k}" class="${i ? "" : "on"}">${k}</button>`).join("")}</div>
+    <div class="pq">What kind?</div><div class="fbkinds" data-grp="fbkind">${FBKINDS.map(([k, d], i) => `<button type="button" data-a="fbk" data-v="${k}" class="${i ? "" : "on"}"><b>${k}</b><small>${d}</small></button>`).join("")}</div>
     <textarea id="fbtext" rows="5" placeholder="What happened, or what would make this better?"></textarea>
     <p class="sub">Sent with: ${esc(where)} · v${esc(CFG.version || "")}</p>
     <button type="button" class="btn full" data-act="fbsend">Send</button></section></div>`;
@@ -762,20 +766,39 @@ document.addEventListener("click", ev => {
   const c = h.closest(".card[data-i]"); if (c) openHistory(rows[+c.dataset.i]);
 });
 /* plate calculator: barbell exercises with a bar weight set in Plan > Machines */
+/* plates: the sizes this person's gym has (settings.plates; gyms differ, many have no 25 kg plates), and how they
+   loaded one exercise when it differs from the fewest-plates answer (settings.plateMix[exercise] = one side, e.g. 4 x 10).
+   A saved mix is used while it still adds up to the load on the card. */
+const fmtP = v => String(Math.round(v * 100) / 100);   // plate sizes keep 2 decimals (1.25, not 1.3)
+const PLATE_ALL = [25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5], PLATE_DEF = [20, 15, 10, 5, 2.5, 1.25];
+const gymPlates = () => { const p = (settings.plates || []).map(Number).filter(v => PLATE_ALL.includes(v)); return (p.length ? p : PLATE_DEF).slice().sort((a, b) => b - a); };
 function platesFor(perSide) {
   const out = []; let r = Math.round(perSide * 100) / 100;
-  for (const pl of [25, 20, 15, 10, 5, 2.5, 1.25]) while (r >= pl - 1e-6) { out.push(pl); r = Math.round((r - pl) * 100) / 100; }
+  for (const pl of gymPlates()) while (r >= pl - 1e-6) { out.push(pl); r = Math.round((r - pl) * 100) / 100; }
   return { out, left: r };
 }
+const perSideOf = (x, W) => (W - machOf(x.plain).bar) / (sideK(x.plain) > 1 ? 1 : 2);
+const mixFor = (x, W) => { const m = (settings.plateMix || {})[x.plain]; if (!m || !m.length) return null; const t = m.reduce((a, v) => a + v, 0); return Math.abs(t - perSideOf(x, W)) < 1e-6 ? m : null; };
 function platesLine(x, W) {
   const m = machOf(x.plain); if (m.bar == null || !W || W <= m.bar) return "";
-  const { out, left } = platesFor((W - m.bar) / (sideK(x.plain) > 1 ? 1 : 2));
-  return `<div class="plates" data-plates><b>Each side</b> ${out.map(v => `<i class="pl pl${String(v).replace(".", "_")}">${fmtKg(v)}</i>`).join("")}${left ? ` <span class="sub">+${fmtKg(left)} kg short</span>` : ""}${platePathLine(x, W, m.bar)}</div>`;
+  const mix = mixFor(x, W), { out, left } = mix ? { out: mix, left: 0 } : platesFor(perSideOf(x, W));
+  return `<div data-plates><div class="plates"><b>Each side</b> ${out.map(v => `<i class="pl pl${String(v).replace(".", "_")}">${fmtP(v)}</i>`).join("")}${left ? ` <span class="sub">+${fmtKg(left)} kg short</span>` : ""}<button type="button" class="plchg" data-a="plateedit" aria-expanded="${plateOpen.has(x.plain)}">${mix ? "Your way ✎" : "Change ✎"}</button>${mix ? "" : platePathLine(x, W, m.bar)}</div>${plateOpen.has(x.plain) ? plateEdit(x, W) : ""}</div>`;
+}
+const plateOpen = new Set();   // exercises with the plate editor open (survives a re-read of the log)
+function plateEdit(x, W) {
+  const have = gymPlates(), ps = perSideOf(x, W), cur = (settings.plateMix || {})[x.plain] || [], tot = cur.reduce((a, v) => a + v, 0);
+  return `<div class="msetup plateedit"><div class="mq">Plates at your gym</div><div class="chips sm">${PLATE_ALL.map(v => `<button type="button" data-a="plategym" data-v="${v}" class="${have.includes(v) ? "on" : ""}">${fmtP(v)}</button>`).join("")}</div>
+    <p class="sub">Tap to add or take away. Used for every plate-loaded lift.</p>
+    <div class="mq">How you loaded it, each side <span class="sub">${fmtKg(tot)} of ${fmtKg(ps)} kg</span></div>
+    <div class="plates">${cur.length ? cur.map((v, k) => `<button type="button" class="pl pl${String(v).replace(".", "_")}" data-a="platepop" data-k="${k}" aria-label="Take off ${fmtP(v)}">${fmtP(v)}</button>`).join("") : `<span class="sub">Tap plates below, in the order they go on.</span>`}</div>
+    <div class="chips sm">${have.map(v => `<button type="button" data-a="plateadd" data-v="${v}">+ ${fmtP(v)}</button>`).join("")}</div>
+    ${cur.length && Math.abs(tot - ps) > 1e-6 ? `<p class="sub">${tot < ps ? fmtKg(ps - tot) + " kg to go" : fmtKg(tot - ps) + " kg too much"}. The card shows your way once it adds up.</p>` : ""}
+    <div class="row2"><button type="button" class="linkbtn" data-a="plateclear">Fewest plates</button><button type="button" class="btn alt" data-a="platedone">Done</button></div></div>`;
 }
 /* plate path: the order to load plates from the warm-ups to the working weight with the fewest changes.
    Plates come off a sleeve last-on-first-off, so only plates on the outside can be swapped without unloading. */
-const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
 function plateCombos(p) {
+  const PLATES = gymPlates();
   const out = [], rec = (rem, start, cur) => { if (out.length > 60) return; if (Math.abs(rem) < 1e-6) { out.push(cur.slice()); return; } if (cur.length >= 7) return;
     for (let i = start; i < PLATES.length; i++) if (PLATES[i] <= rem + 1e-6) { cur.push(PLATES[i]); rec(Math.round((rem - PLATES[i]) * 100) / 100, i, cur); cur.pop(); } };
   rec(Math.round(p * 100) / 100, 0, []); return out;
@@ -860,10 +883,10 @@ function card(x, i) {
     <button type="button" data-a="fF" class="${fk ? "on" : ""}" aria-label="Something else tired first">${ico("F")}${fk ? esc(fk === "OM" && omOf(fl) ? omOf(fl) : FATLOC[fk][0]) : "Tired"}</button>
     ${Object.entries(TECH).map(([k, [l]]) => `<button type="button" data-a="fT" data-v="${k}" class="${FATRX(k).test(fl) ? "on" : ""}" aria-label="${k === "FM" ? "Form broke down" : "Range got shorter"}">${ico(k)}${l}</button>`).join("")}
     <button type="button" data-a="fS" class="${/\bS\b/.test(fl) ? "on" : ""}">${ico("S")}Balance</button>
-    <button type="button" data-a="fP" class="${pv ? "on" : ""}">${ico("P")}Pain${pv ? ` ${pv}/10${ploc[0] ? " · " + esc(PAINLOC[ploc[0]] || ploc[0]) + (ploc[1] ? " " + ploc[1].toUpperCase() : "") : ""}` : ""}</button>
+    <button type="button" data-a="fP" class="${pv ? "on" : ""}">${ico("P")}Pain${pv ? ` ${pv}/10` : ""}</button>
     ${fin === "LP" ? [4,5,6].map(v => `<button type="button" data-a="fLP" data-v="${v}" class="${fl.includes("LP" + v) ? "on" : ""}">LP${v}</button>`).join("") : ""}
     ${fin === "SH" ? `<button type="button" data-a="fSH" class="${/SH\d+/.test(fl) ? "on" : ""}">SH15</button>` : ""}
-    </div>${limiterLine(fl)}
+    </div>${pv ? `<div class="limfix">Pain ${pv}/10${ploc[0] ? " · " + esc(PAINLOC[ploc[0]] || ploc[0]) + (ploc[1] ? " (" + ({ l: "left", r: "right", b: "both sides" })[ploc[1]] + ")" : "") : ""}</div>` : ""}${limiterLine(fl)}
     <div class="painbox fatbox" hidden><div class="pq">What gave out before the muscle you are training?</div><div class="fatopts" data-grp="floc">${Object.entries(FATLOC).map(([k, [l, , d]]) => `<button type="button" data-a="fat" data-v="${k}" class="${fk === k ? "on" : ""}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>
       ${fk === "OM" ? `<div class="pq">Which muscle?</div><div class="chips sm">${FGRP.map(([g], j) => `<button type="button" data-a="fom" data-v="${j}" class="${omOf(fl) === g ? "on" : ""}">${esc(g)}</button>`).join("")}</div>` : ""}
       <p class="sub">It counts as ½ set for the muscle you train, and the card shows the fix.</p>
@@ -872,7 +895,7 @@ function card(x, i) {
       <div class="chips sm" data-grp="pside">${[["l", "Left"], ["r", "Right"], ["b", "Both"]].map(([k, l]) => `<button type="button" data-a="pside" data-v="${k}" class="${ploc[1] === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="pq">How bad? 1 = barely there, 10 = had to stop</div><div class="chips sm nums">${[1,2,3,4,5,6,7,8,9,10].map(v => `<button type="button" data-a="pv" data-v="${v}" class="${String(v) === pv ? "on" : ""}">${v}</button>`).join("")}</div>
       ${pv ? `<button type="button" class="linkbtn" data-a="pv" data-v="0">Remove pain flag</button>` : ""}</div>
-  ${issueHits(x.plain).length ? `<div class="issuehint">Loads your ${issueHits(x.plain).map(k => (ISSUES.find(i => i[0] === k) || [, k])[1].toLowerCase()).join(" and ")}. If it hurts, use Swap below.</div>` : ""}
+  ${issueHint(x.plain)}
   <div class="notes"><input placeholder="Notes" value="${esc(x.notes)}" data-a="notes" aria-label="Notes">
   <select data-a="swap" aria-label="Swap exercise"><option value="">Swap…</option>${x.added ? "" : [p.alt1, p.alt2, ...(prog[x.orig] && x.orig !== x.plain ? [prog[x.orig].alt1, prog[x.orig].alt2] : [])].filter(Boolean).map(a => `<option>${esc(a)}</option>`).join("")}${x.added ? "" : `<option value="__other">Other exercise…</option>`}${!x.added && x.plain !== x.orig ? `<option value="__undo">Back to ${esc(nice(x.orig))}</option>` : ""}</select></div>
   <div class="fb">${feedback(x)}</div>
@@ -971,9 +994,21 @@ function viewTrain() {
   const deck = $("deck"); if (!deck) return;
   deck.scrollLeft = curEx * deck.clientWidth;
   requestAnimationFrame(() => $("exstrip")?.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
-  let t; deck.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(() => { const k = Math.round(deck.scrollLeft / deck.clientWidth); if (k !== curEx) { curEx = k; markStrip(); } }, 80); }, { passive: true });
+  let t; deck.addEventListener("scroll", () => { fitDeck(); clearTimeout(t); t = setTimeout(() => { const k = Math.round(deck.scrollLeft / deck.clientWidth); if (k !== curEx) { curEx = k; markStrip(); } fitDeck(); }, 80); }, { passive: true });
+  new MutationObserver(() => fitDeck()).observe(deck, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open", "class"] });
+  deck.addEventListener("toggle", () => fitDeck(), true);
+  fitDeck();
   wake(true);
 }
+/* the deck is as tall as the slide on screen (while swiping: the taller of the two in view), so a short card has no
+   empty scroll space under "Reset this exercise" left over from a taller card next to it */
+let fitRaf = 0;
+function fitDeck() {
+  cancelAnimationFrame(fitRaf);
+  fitRaf = requestAnimationFrame(() => { const d = $("deck"); if (!d) return; const w = d.clientWidth || 1, a = d.scrollLeft / w, ch = d.children;
+    const h = Math.max(ch[Math.floor(a)]?.offsetHeight || 0, ch[Math.ceil(a)]?.offsetHeight || 0); if (h) d.style.height = h + "px"; });
+}
+addEventListener("resize", () => fitDeck());
 function markStrip() {
   const st = $("exstrip"); if (!st) return;
   st.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === curEx));
@@ -1104,16 +1139,26 @@ function reviewWeekDefault() {
   if (d < 6) return 0;                      // nothing to review before the first Sunday of week 1
   return Math.min(24, Math.floor((d + 1) / 7));  // on Sunday of week w, review week w
 }
-function lineChart(pts, avg) {
+/* projected body weight: the slope of the 7-day average over the last 14 days (least squares), drawn 14 days ahead
+   from today. Needs 7+ days of averages. */
+function bwProjection(avg, tIdx) {
+  const a = avg.filter(p => p[0] >= tIdx - 14 && p[0] <= tIdx); if (a.length < 7) return null;
+  const n = a.length, mx = a.reduce((s, p) => s + p[0], 0) / n, my = a.reduce((s, p) => s + p[1], 0) / n;
+  const sxx = a.reduce((s, p) => s + (p[0] - mx) ** 2, 0); if (!sxx) return null;
+  const k = a.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / sxx, last = avg[avg.length - 1];
+  return { from: last, to: [last[0] + 14, last[1] + k * 14], rate: k * 7 };
+}
+function lineChart(pts, avg, proj) {
   const W = 340, H = 140, L = 30, R = 8, T = 10, B = 22;
-  const all = [...pts, ...avg].map(p => p[1]); if (!all.length) return `<div class="empty" style="padding:20px">No weigh-ins yet.</div>`;
-  const xs = [...pts, ...avg].map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 6);
+  const all = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[1]); if (!all.length) return `<div class="empty" style="padding:20px">No weigh-ins yet.</div>`;
+  const xs = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 6);
   let y0 = Math.floor(Math.min(...all) - .5), y1 = Math.ceil(Math.max(...all) + .5);
   const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
   let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Body weight chart">`;
   for (let g = 0; g <= 2; g++) { const yv = y0 + (y1 - y0) * g / 2; s += `<line x1="${L}" x2="${W - R}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="var(--line)"/><text x="${L - 4}" y="${Y(yv) + 4}" text-anchor="end">${yv.toFixed(1)}</text>`; }
   s += pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.5" fill="var(--mut)" opacity=".6"/>`).join("");
   if (avg.length > 1) s += `<polyline fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round" points="${avg.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>`;
+  if (proj) s += `<line class="proj" x1="${X(proj.from[0])}" y1="${Y(proj.from[1])}" x2="${X(proj.to[0])}" y2="${Y(proj.to[1])}" stroke="var(--cyan,#19D3DA)" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round"/><circle cx="${X(proj.to[0])}" cy="${Y(proj.to[1])}" r="3" fill="none" stroke="var(--cyan,#19D3DA)" stroke-width="2"/><line x1="${X(proj.from[0])}" x2="${X(proj.from[0])}" y1="${T}" y2="${H - B}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${X(proj.from[0]) + 3}" y="${T + 8}">Today</text>`;
   const lbl = d => { const dt = dateForIndex(d); return dt.getDate() + " " + dt.toLocaleDateString("en-GB", { month: "short" }); };
   s += `<text x="${L}" y="${H - 6}">${lbl(x0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${lbl(x1)}</text></svg>`;
   return s;
@@ -1157,13 +1202,15 @@ function viewProgress() {
   S.review = h; h = "";
   // body weight
   const pts = [], avg = [];
-  D.daily.forEach((r, i) => { const a = num(r[colIdx("I")]), b = num(r[colIdx("J")]); if (r[colIdx("I")] !== undefined && r[colIdx("I")] !== "" && a != null) pts.push([i, a]); if (r[colIdx("J")] !== "" && b != null && pts.length) avg.push([i, b]); });
+  // only up to today: the sheet's 7-day average formula repeats the last value on days that have not happened yet
+  const tIdx = dailyIndexFor(today0());
+  D.daily.forEach((r, i) => { if (i > tIdx) return; const a = num(r[colIdx("I")]), b = num(r[colIdx("J")]); if (r[colIdx("I")] !== undefined && r[colIdx("I")] !== "" && a != null) pts.push([i, a]); if (r[colIdx("J")] !== "" && b != null && pts.length) avg.push([i, b]); });
   const lastAvg = avg.length ? avg[avg.length - 1][1] : null, sw = num(tgt("Start bodyweight"));
   h += `<section class="card"><h2>Body weight</h2><div class="kpis">
     <div class="kpi"><div class="v">${lastAvg != null ? lastAvg.toFixed(1) : "–"}</div><div class="l">7-day avg kg</div></div>
     <div class="kpi"><div class="v">${esc(rv(w, RV.chg) || "–")}</div><div class="l">Change this week</div></div>
     <div class="kpi"><div class="v ${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "up" : "down") : ""}">${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "+" : "") + (lastAvg - sw).toFixed(1) : "–"}</div><div class="l">Since start (${sw ?? "–"} kg)</div></div></div>
-    ${lineChart(pts, avg)}<div class="hint">Dots = morning weigh-ins. Red line = 7-day average. Target gain from week 3: ${esc(tgt("Target gain, low"))}–${esc(tgt("Target gain, high"))} kg a week.</div>
+    ${(() => { const pr = bwProjection(avg, tIdx); return lineChart(pts, avg, pr) + `<div class="hint">Dots = morning weigh-ins. Red line = 7-day average.${pr ? ` <span class="projkey">Dashed line</span> = where you are heading at your current rate (${pr.rate >= 0 ? "+" : "−"}${Math.abs(pr.rate).toFixed(2)} kg a week). Not a weigh-in.` : ""}`; })()} Target gain from week 3: ${esc(tgt("Target gain, low"))}–${esc(tgt("Target gain, high"))} kg a week.</div>
     <div class="hint">${esc(tgt("Calorie advice"))}</div></section>`;
   S.weight = h; h = "";
   // sets per region
@@ -1231,12 +1278,12 @@ function viewPlan() {
     h += `<section class="card"><input id="libSearch" type="search" class="search" placeholder="Search exercises" autocomplete="off"><div class="plist" id="libList">${libHTML("")}</div></section>`;
   } else {
     // every lift in the plan plus every lift swapped or added in the log, grouped by main muscle, closed by default
-    const names = [...new Set([...Object.keys(prog), ...rows.map(x => x.plain)])].filter(Boolean).sort();
+    const names = [...new Set([...Object.keys(prog), ...rows.map(x => x.plain)])].filter(Boolean).sort((a, b) => nice(a).localeCompare(nice(b), "en", { sensitivity: "base" }));
     const credOf = n => (libList().find(e => e.name === n) || {}).cred || MUSC.map(() => 0);
     const grpOf = n => (FGRP.find(([g]) => inGrp(credOf(n), g) && credOf(n).some(Boolean)) || ["Other"])[0];
     const open = ls.get("gl.machOpen", {});
     h += `<section class="card"><h2>Machines</h2><p class="sub">Settings show on the exercise card. Changes save to the plan.</p><input id="machSearch" type="search" class="search" placeholder="Search machines" autocomplete="off">
-      ${[...FGRP.map(f => f[0]), "Other"].map(g => { const ns = names.filter(n => grpOf(n) === g); return ns.length ? `<details class="mgrp" data-mg="${esc(g)}" ${open[g] ? "open" : ""}><summary><b>${esc(g)}</b><span class="sub">${ns.length}</span></summary>${ns.map(n => machRowHTML(n)).join("")}</details>` : ""; }).join("")}</section>`;
+      ${[...FGRP.map(f => f[0]).sort((a, b) => a.localeCompare(b)), "Other"].map(g => { const ns = names.filter(n => grpOf(n) === g); return ns.length ? `<details class="mgrp" data-mg="${esc(g)}" ${open[g] ? "open" : ""}><summary><b>${esc(g)}</b><span class="sub">${ns.length}</span></summary>${ns.map(n => machRowHTML(n)).join("")}</details>` : ""; }).join("")}</section>`;
   }
   $("view").innerHTML = h;
 }
@@ -1252,7 +1299,7 @@ function machRowHTML(n) {
         <label>Step<input inputmode="decimal" data-pf="3" value="${esc(raw[3] ?? "")}" placeholder="2.5"></label>
         <label>Plates: empty kg<input inputmode="decimal" data-pf="4" value="${esc(raw[4] ?? "")}" placeholder="not plates"></label>
         <label>Load is<select data-pf="8">${[["", "Total"], ["each", "Per side, both move"], ["uni", "One side at a time"]].map(([v, l]) => `<option value="${v}" ${(mp.sides || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
-        <input type="url" class="txt" data-pf="5" data-profurl="${esc(n)}" value="${esc(mp.demo)}" placeholder="Demo video link (YouTube)"><button type="button" class="tatog ${ta ? "on" : ""}" data-taplain="${esc(n)}" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button>
+        ${isAdmin() ? `<input type="url" class="txt" data-pf="5" data-profurl="${esc(n)}" value="${esc(mp.demo)}" placeholder="Demo video link (YouTube)">` : ""}<button type="button" class="tatog ${ta ? "on" : ""}" data-taplain="${esc(n)}" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button>
         <div class="calrow"><span>${mp.cal === "scale" ? `Measured: stack × ${mp.ratio}${mp.start ? (mp.start > 0 ? " + " : " − ") + fmtKg(Math.abs(mp.start)) + " kg" : ""} at the handles` : "Not measured. The strength score uses the number on the stack."}</span><button type="button" class="btn alt" data-cal="${esc(n)}">${mp.cal === "scale" ? "Measure again" : "Measure"}</button></div></div>`;
     }
 }
@@ -1310,6 +1357,7 @@ async function renameLift(from, to, cred) {
   if (data.length) await enqueue(data);
 }
 document.addEventListener("input", ev => { if (ev.target.id === "libSearch") $("libList").innerHTML = libHTML(ev.target.value); });
+document.addEventListener("change", ev => { if (ev.target.dataset?.act !== "issuenote") return; settings.issueNote = ev.target.value.trim(); saveSettings(); });
 document.addEventListener("change", ev => {
   const el = ev.target; const pn = el.closest("[data-prof]")?.dataset.prof || el.dataset.profurl; if (!pn || el.dataset.pf == null) return;
   let i = machRow(pn); D.mach = D.mach || [];
@@ -1507,7 +1555,10 @@ document.addEventListener("click", async ev => {
   const fc = b.closest(".f .chips[data-col]");
   if (fc) { const was = b.classList.contains("on"); fc.querySelectorAll("button").forEach(z => z.classList.remove("on")); if (!was) b.classList.add("on"); queueCell(fc.dataset.col, was ? "" : b.dataset.v, fc.closest(".f")); return; }
   // me
-  if (act === "issuetog") { const g = new Set(settings.issues || []), v = b.dataset.v; g.has(v) ? g.delete(v) : g.add(v); settings.issues = [...g]; saveSettings(); pb = null; render(); return; }
+  if (act === "issuetog" || act === "issuetype") {
+    if (act === "issuetog") { const g = new Set(settings.issues || []), v = b.dataset.v; g.has(v) ? g.delete(v) : g.add(v); settings.issues = [...g]; }
+    else settings.issueType = Object.assign({}, settings.issueType, { [b.dataset.k]: b.dataset.v });
+    saveSettings(); if (pb) { pb.o.inj = (settings.issues || []).slice(); pb.plan = null; } render(); return; }
   if (act === "actset") { settings.activity = b.dataset.v; saveSettings(); nutriApply(); render(); return; }
   if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : g.add(v); settings.goals = [...g]; saveSettings(); nutriApply(); render(); return; }
   const sc = b.closest(".chips[data-set],.swatches[data-set]");
@@ -1579,6 +1630,12 @@ document.addEventListener("click", async ev => {
   if (a === "munit") { const v = b.dataset.v; saveMach(x.plain, v === "pin" ? { 9: v, 3: "1" } : { 9: v }); x._setup = true; rerender(); return; }
   if (a === "mstep") { saveMach(x.plain, { 3: b.dataset.v }); x._setup = false; rerender(); return; }
   if (a === "mdone") { x._setup = false; rerender(); return; }
+  if (a === "plateedit") { plateOpen.has(x.plain) ? plateOpen.delete(x.plain) : plateOpen.add(x.plain); rerender(); return; }
+  if (a === "platedone") { plateOpen.delete(x.plain); rerender(); return; }
+  if (a === "plategym") { const v = +b.dataset.v, g = new Set(gymPlates()); g.has(v) ? g.delete(v) : g.add(v); if (!g.size) return; settings.plates = [...g].sort((p, q) => q - p); saveSettings(); rerender(); return; }
+  if (["plateadd", "platepop", "plateclear"].includes(a)) { const mx = settings.plateMix = settings.plateMix || {}, cur = (mx[x.plain] || []).slice();
+    if (a === "plateadd") cur.push(+b.dataset.v); else if (a === "platepop") cur.splice(+b.dataset.k, 1); else cur.length = 0;
+    if (cur.length) mx[x.plain] = cur; else delete mx[x.plain]; saveSettings(); rerender(); return; }
   if (a === "platetog") { const on = machOf(x.plain).bar == null; saveMach(x.plain, on ? { 4: "0", 9: "kg", 3: "" } : { 4: "", 3: "" }); x._setup = on; rerender(); return; }
   if (a === "minp") { saveMach(x.plain, { 3: plateStep(x.plain, +b.dataset.v) }); x._setup = false; rerender(); return; }
   if (a === "tatoggle") {
@@ -2189,7 +2246,7 @@ function profileRows() {
   const gs = settings.goals || [];
   return `<div class="f wide" data-k="gender sex male female"><label>Gender<span class="u">Sets the body map and standards below.</span></label><div class="chips" data-set="gender">${GENDERS.map(([v, l]) => `<button type="button" data-v="${v}" class="${settings.gender === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="f wide" data-k="activity steps job active outside calories"><label>Activity outside the gym<span class="u">Sets your calorie target.</span></label><div class="chips">${OB_ACT.map(([v, l]) => `<button type="button" data-act="actset" data-v="${v}" class="${settings.activity === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
-    <div class="f wide" data-k="issues injury injuries pain joint knee shoulder back neck wrist ankle hip"><label>Existing issues<span class="u">New blocks leave out lifts that load them. Train flags those lifts in your plan now.</span></label><div class="chips">${ISSUES.map(([v, l]) => `<button type="button" data-act="issuetog" data-v="${v}" class="${(settings.issues || []).includes(v) ? "on" : ""}" aria-pressed="${(settings.issues || []).includes(v)}">${l}</button>`).join("")}</div></div>
+    <div class="f wide" data-k="issues injury injuries pain joint knee shoulder back neck wrist ankle hip"><label>Existing issues<span class="u">Pick the area, then what kind. Active pain: new blocks leave out lifts that load it. Train flags those lifts in your plan now.</span></label>${issuesHTML()}</div>
     <div class="f wide" data-k="goals aim"><label>Goals<span class="u">Pick all that fit. The first leads.</span></label><div class="chips">${GOALS.map(([v, l]) => { const n = gs.indexOf(v); return `<button type="button" data-act="goaltog" data-v="${v}" class="${n >= 0 ? "on" : ""}">${n >= 0 ? n + 1 + " · " : ""}${l}</button>`; }).join("")}</div></div>
     <div class="f wide" data-k="body map muscle map figure drawing"><label>Body map<span class="u">Changes the drawing only.</span></label><div class="chips eq" style="--n:3" data-set="figure">${[["m", "Male"], ["f", "Female"], ["n", "Neutral"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.figure || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="f wide" data-k="strength standards score rank compare"><label>Strength standards<span class="u">Who your strength score compares you with.</span></label><div class="chips eq" style="--n:2" data-set="std">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.std || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
@@ -2907,8 +2964,10 @@ function strengthCard() {
   if (!S || S.overall == null) return `<section class="card"><h2>Strength score</h2><p class="sub">Log a session to get your first score. Each muscle gets a rank from Beginner to World Class, by what you lift against your bodyweight.</p></section>`;
   const t = tierOf(S.overall), start = sWin === "now" ? strength("start") : null;
   return `<section class="card sscore"><div class="ssh"><div class="ssb">${badgeSVG(t.k, 54)}</div><div class="ssl"><div class="nutlabel">Strength score</div></div><div class="ssc"><div class="sst" style="--tc:${t.color}">${esc(t.label)}</div>
-      <div class="sub">${t.next != null ? `<b>${Math.max(1, Math.ceil(t.next - S.overall))}</b> point${Math.ceil(t.next - S.overall) > 1 ? "s" : ""} to ${esc(t.nextLabel)}` : "Top rank"}${start && start.overall != null && S.overall - start.overall >= 0.5 ? ` · <span class="up">+${Math.round(S.overall - start.overall)} since day 1</span>` : ""}</div></div>
+      </div>
       <div class="ssn"><span class="num">${Math.round(S.overall)}</span><small>of 100</small></div></div>
+    ${(() => { const lo = t.next != null ? t.next - (TIERS[t.k + 1] ? (TIERS[t.k + 1][1] - TIERS[t.k][1]) / 3 : 0) : 0, pct = t.next != null ? Math.max(4, Math.min(100, (S.overall - lo) / (t.next - lo) * 100)) : 100, pts = t.next != null ? Math.max(1, Math.ceil(t.next - S.overall)) : 0;
+      return `<div class="ssnext" style="--tc:${t.color}"><div class="ssbar" role="img" aria-label="${Math.round(pct)}% of the way to ${esc(t.nextLabel || "the top")}"><i style="width:${pct}%"></i></div><span>${t.next != null ? `<b>${pts} pt${pts > 1 ? "s" : ""}</b> to ${esc(t.nextLabel)}` : "Top rank"}${start && start.overall != null && S.overall - start.overall >= 0.5 ? `<span class="up">+${Math.round(S.overall - start.overall)} since day 1</span>` : ""}</span></div>`; })()}
     <div class="chips eq" style="--n:3" data-swin>${[["now", "Now"], ["start", "Day 1"], ["best", "All-time best"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${sWin === v ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="bodywrap">${bodySVG(S, { sel: sSel })}</div>
     <div class="tlegend">${TIERS.map(x => `<span><i style="background:${x[2]}"></i>${x[0]}</span>`).join("")}</div>
@@ -3280,10 +3339,13 @@ document.addEventListener("click", ev => {
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=copyq]"); if (!b) return; navigator.clipboard?.writeText(QUICK_URL).then(() => { b.textContent = "Copied"; }).catch(() => { $("qurl").select(); }); });
 
 /* ================= YOUR OWN DEMO CLIPS (saved to your Google Drive, played in the app) ================= */
+/* the owner (admin): the phone that uses the owner's linked sheet, not in new-user preview. Friends have sheetMode "own". */
+const isAdmin = () => settings.sheetMode !== "own" && !ls.get("gl.preview");
 function demoBtn(x) {
   const d = machOf(x.plain).demo;
   if (d && d.startsWith("drive:")) return ` <button type="button" class="demo" data-demoplay="${esc(d.slice(6))}" data-demoname="${esc(x.plain)}">▶ Your demo</button>`;
   if (d) return ` <a class="demo" href="${esc(d)}" target="_blank" rel="noopener">▶ Demo</a>`;
+  if (!isAdmin()) return "";   // filming demos is the owner's tool (coaches get their own later); friends only watch them
   return settings.drive ? ` <label class="demo add">＋ Film a demo<input type="file" accept="video/*" data-demofile="${esc(x.plain)}" hidden></label>` : ` <button type="button" class="demo add" data-act="democonnect">＋ Film a demo</button>`;
 }
 async function uploadClip(file, name) {
@@ -3708,11 +3770,30 @@ const PB_SPLITS = {
 };
 /* existing issues (settings.issues): exercises that load that area are left out of a new block, and flagged in Train
    with a swap hint when they are already in the plan, so an issue that starts mid-block can still be worked around */
-const ISSUES = [["neck", "Neck"], ["shoulder", "Shoulder"], ["elbow", "Elbow"], ["wrist", "Wrist"], ["fingers", "Fingers or grip"], ["back", "Lower back"], ["hip", "Hip"], ["knee", "Knee"], ["ankle", "Ankle"], ["toes", "Toes or feet"]];
+const ISSUES = [["neck", "Neck"], ["collarbone", "Collarbone"], ["shoulder", "Shoulder"], ["arm", "Upper arm"], ["elbow", "Elbow"], ["wrist", "Wrist or forearm"], ["fingers", "Fingers or grip"], ["back", "Lower back"], ["hip", "Hip"], ["knee", "Knee"], ["ankle", "Ankle"], ["toes", "Toes or feet"]];
+/* second step per area: what kind of issue. Only "pain" leaves lifts out of a new block (as before); a past surgery or
+   fracture and an asymmetry keep the lifts but change the hint on the card. No type saved (older phones) = pain. */
+const ISSUE_TYPES = [["pain", "Active pain"], ["past", "Past surgery or fracture"], ["asym", "Asymmetry or stiff"]];
+const issueType = k => ((settings.issueType || {})[k]) || "pain";
+const painIssues = list => (list || []).filter(k => issueType(k) === "pain");
+function issuesHTML() {
+  const on = settings.issues || [];
+  return `<div class="chips">${ISSUES.map(([v, l]) => `<button type="button" data-act="issuetog" data-v="${v}" class="${on.includes(v) ? "on" : ""}" aria-pressed="${on.includes(v)}">${l}</button>`).join("")}</div>
+    ${on.length ? `<div class="isslist">${on.map(k => `<div class="issrow"><b>${esc((ISSUES.find(i => i[0] === k) || [, k])[1])}</b><div class="chips sm">${ISSUE_TYPES.map(([t, l]) => `<button type="button" data-act="issuetype" data-k="${k}" data-v="${t}" class="${issueType(k) === t ? "on" : ""}">${l}</button>`).join("")}</div></div>`).join("")}</div>` : ""}
+    <input type="text" class="txt issnote" data-act="issuenote" value="${esc(settings.issueNote || "")}" placeholder="Other / details (optional), e.g. broke left collarbone 2019" maxlength="200" aria-label="Other issue details">`;
+}
 const PB_INJ = { shoulder: /overhead|military|dip|upright row|behind/i, back: /romanian|\bRDL\b|deadlift|bent[- ]over|barbell row|good morning|t-bar/i, knee: /lunge|split|step-up|sissy|jump/i, elbow: /skull|french|overhead.*extension|close[- ]grip/i,
   neck: /shrug|upright row|behind[- ]the[- ]neck|military|neck/i, wrist: /barbell curl|skull|front squat|push-up|\bdip|preacher|wrist/i, fingers: /deadlift|romanian|\bRDL\b|shrug|farmer|pull-?up|chin-?up|hang/i,
-  hip: /sumo|adduct|lunge|split|bulgarian|deep squat|step-up/i, ankle: /jump|lunge|split|step-up|sissy|standing calf/i, toes: /standing calf|calf raise|lunge|split|jump|sissy|step-up/i };
+  hip: /sumo|adduct|lunge|split|bulgarian|deep squat|step-up/i, ankle: /jump|lunge|split|step-up|sissy|standing calf/i, toes: /standing calf|calf raise|lunge|split|jump|sissy|step-up/i,
+  collarbone: /bench|\bdip|push-up|overhead|military|barbell (?:incline|decline)/i, arm: /curl|skull|french|overhead.*extension|close[- ]grip|\bdip/i };
 const issueHits = n => (settings.issues || []).filter(k => PB_INJ[k] && PB_INJ[k].test(n));
+function issueHint(n) {
+  const h = issueHits(n); if (!h.length) return "";
+  const nm = k => (ISSUES.find(i => i[0] === k) || [, k])[1].toLowerCase(), by = t => h.filter(k => issueType(k) === t).map(nm).join(" and ");
+  return [by("pain") && `Loads your ${by("pain")}. If it hurts, use Swap below.`,
+    by("past") && `Loads your ${by("past")} (past surgery or fracture). Warm it up well and add load in small steps. Stop if it hurts.`,
+    by("asym") && `Loads your ${by("asym")} (asymmetry or limited mobility). Use the range you own without pain; a one-side version lets the weaker side set the reps.`].filter(Boolean).map(t => `<div class="issuehint">${t}</div>`).join("");
+}
 let pb = null;
 function pbDefaults() { const o = Object.assign({ exp: "adv", days: 6, mins: 75, kit: "full", pri: ["Chest", "Back", "Quads"], inj: [], weeks: 9 }, ls.get("gl.pb", {})); if (settings.issues) o.inj = settings.issues.slice(); o.days = Math.max(1, Math.min(6, o.days)); return o; }
 function pbGcred(cred, g) { return Math.max(...PB_GROUPS[g].map(k => cred[k] || 0)); }
@@ -3732,7 +3813,7 @@ function pbBuild(o) {
   }
   ses.forEach(s => s.groups.sort((a, b) => (priG.has(b) ? 1 : 0) - (priG.has(a) ? 1 : 0)));
   // exercise pool per group, best direct credit first, compounds first for big groups
-  const ok = e => kitHas(o.kit, eqOf(e.name)) && !avoid.has(e.name) && !o.inj.some(k => PB_INJ[k].test(e.name));
+  const ok = e => kitHas(o.kit, eqOf(e.name)) && !avoid.has(e.name) && !painIssues(o.inj).some(k => PB_INJ[k] && PB_INJ[k].test(e.name));
   // compound = real work for 2+ muscle groups, led by a big one (a rear delt fly that touches the upper back stays isolation)
   const mainG = e => Object.keys(PB_GROUPS).reduce((m, g) => pbGcred(e.cred, g) > pbGcred(e.cred, m) ? g : m, "Abs");
   const isComp = e => Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 0.5).length >= 2 && ["Chest", "Back", "Quads", "Hamstrings", "Glutes"].includes(mainG(e));
@@ -3797,7 +3878,7 @@ function viewBuilder() {
     <div class="pbq"><label>Minutes a session</label>${ch("mins", [[45, "45"], [60, "60"], [75, "75"], [90, "90"]])}</div>
     <div class="pbq"><label>Equipment</label>${ch("kit", Object.entries(KITS), false, 2)}</div>
     <div class="pbq"><label>Priority muscles <span class="u">up to 3</span></label>${ch("pri", PB_PRI.map(([l]) => [l, l]), true)}</div>
-    <div class="pbq"><label>Any existing issues? <span class="u">The block spares them. Change it any time in You; Train then flags the lifts that load it.</span></label>${ch("inj", ISSUES, true)}</div>
+    <div class="pbq"><label>Any existing issues? <span class="u">Pick the area, then what kind. Active pain: the block leaves out lifts that load it. Change it any time in You.</span></label>${issuesHTML()}</div>
     <div class="pbq"><label>Block length <span class="u">weeks, deload included</span></label>${ch("weeks", [[6, "6"], [8, "8"], [9, "9"], [12, "12"]])}</div>
     <button type="button" class="btn full pbgo" data-act="pbbuild">Build the block</button></section>`;
   const p = pb.plan;
@@ -3815,7 +3896,7 @@ async function pbSave(btn) {
   const p = pb.plan; if (!p) return;
   const title = "Next block", rows = [["Week", "Day", "Session", "Exercise", "Sets", "Reps", "RIR", "Rest", "Muscle"]];
   p.weeks.forEach(w => w.sessions.forEach(s => s.ex.forEach(x => rows.push([w.w + (w.deload ? " (deload)" : ""), s.code, s.name, x.name, x.sets, x.reps, x.rir, x.rest, x.group]))));
-  const o = p.o, note = [`Built ${new Date().toISOString().slice(0, 10)} · ${({ new: "under 1 yr", int: "1–3 yrs", adv: "3+ yrs" })[o.exp]} · ${o.days} days · ${o.mins} min · ${KITS[o.kit]} · priority: ${o.pri.join(", ") || "none"}${o.inj.length ? " · avoid: " + o.inj.join(", ") : ""}`];
+  const o = p.o, note = [`Built ${new Date().toISOString().slice(0, 10)} · ${({ new: "under 1 yr", int: "1–3 yrs", adv: "3+ yrs" })[o.exp]} · ${o.days} days · ${o.mins} min · ${KITS[o.kit]} · priority: ${o.pri.join(", ") || "none"}${painIssues(o.inj).length ? " · avoid: " + painIssues(o.inj).join(", ") : ""}${settings.issueNote ? " · note: " + settings.issueNote : ""}`];
   btn.disabled = true; btn.textContent = "Saving…";
   try {
     const meta = await api("GET", "?fields=sheets.properties.title");

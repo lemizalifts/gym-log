@@ -200,7 +200,7 @@ table.t td.n{text-align:right;font:700 18px "Barlow Condensed",sans-serif}
 .exstrip button.done::before{content:"✓ "}
 .exstrip button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 main:has(.deck){padding-left:0;padding-right:0}
-.deck{display:flex;gap:0;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;align-items:flex-start}
+.deck{display:flex;gap:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;align-items:flex-start}
 .deck::-webkit-scrollbar{display:none}
 .deck>.card{flex:0 0 100%;max-width:none;margin:0;scroll-snap-align:center;scroll-snap-stop:always;border-left-width:0;border-right-width:0;border-radius:0}
 @media (min-width:700px){.deck>.card{flex-basis:640px;margin:0 calc((100% - 640px)/2)}}
@@ -521,6 +521,9 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--orange,#FF5A1F)}
 .btn.mic.on{background:var(--pink,#FF2E7E);animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--pink,#FF2E7E) 25%,transparent)}}
 .row2 .toolsbtn+.toolsbtn{margin-left:6px}
+.row2 .toolsbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.row2 .toolsbtn[data-act=voice]{padding:0 10px;min-width:64px}
+.row2 .toolsbtn[data-act=tools]{flex:0 1 auto;min-width:0;line-height:1.15;padding:0 8px}
 .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:6px}
 .swatches button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border:2px solid var(--line);border-radius:6px;background:var(--card);font:700 10px/1 "Space Mono",monospace;text-transform:uppercase;color:var(--ink)}
 .swatches button i{display:block;width:100%;height:8px}.swatches button i:first-child{height:18px}
@@ -776,8 +779,8 @@ html[data-skin] .pm{border-radius:inherit}
 @media (min-width:700px){.deck>.ssgroup{flex-basis:640px;margin:0 calc((100% - 640px)/2)}}
 .ssgroup>.card{max-width:none;margin:0;border-radius:0;border-left-width:0;border-right-width:0;box-shadow:none}
 .ssgroup>.card+.card{border-top:3px solid var(--ink)}
-.ssh{padding:10px 14px;font-size:14px;background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card));border-bottom:1.5px solid var(--line)}
-.ssh b{display:block;font:700 18px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;margin-bottom:2px}
+.ssgroup>.ssh{padding:10px 14px;font-size:14px;background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card));border-bottom:1.5px solid var(--line)}
+.ssgroup>.ssh b{display:block;font:700 18px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;margin-bottom:2px}
 .ldlbl{font-weight:600;font-size:14px;width:62px;text-align:left;background:none;border:0;padding:0;color:inherit;white-space:nowrap}
 .msetup{margin:4px 0 10px;padding:10px;border-radius:6px;border:1.5px dashed var(--line)}
 .msetup .mq{font-size:14px;font-weight:600;margin:2px 0 6px}
@@ -1076,6 +1079,38 @@ table.t .editbtn{padding:0 7px}
 #libedit .card{margin:0 0 12px}#libedit .mrow{border-top:0;padding-top:0}
 .timer #tMinus{margin-left:auto}
 .chips.flags{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.chips.flags>button{flex-direction:column;height:54px;padding:4px 2px;gap:3px;font-size:12px;line-height:1.1;border-radius:8px}
+.chips.flags>button{flex-direction:column;height:auto;min-height:54px;padding:5px 3px;gap:3px;font-size:12px;line-height:1.1;border-radius:8px;white-space:normal;text-align:center;overflow:hidden;overflow-wrap:anywhere;hyphens:auto}
 .chips.flags>button .fic{margin:0;width:17px;height:17px}
 #pvbar{white-space:nowrap;max-width:calc(100vw - 24px)}
+/* Train: the page ends just under the card (no dead scroll space); room for the rest timer only while it shows */
+body:has(#deck){padding-bottom:calc(var(--tabh) + 8px)}
+body:has(#deck):has(.timer.on){padding-bottom:calc(var(--tabh) + 90px)}
+/* feedback kinds: two columns, label + one line of help */
+.fbkinds{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 10px}
+.fbkinds button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:8px 10px;min-height:52px;border:1.5px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font-size:13px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+.fbkinds button small{font-size:11px;color:var(--mut)}
+.fbkinds button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fbkinds button.on small{color:var(--bg);opacity:.75}
+/* strength score header: badge beside the rank, then one line with a bar to the next rank (no wrapped number, no gap under the badge) */
+.sscore .ssh{grid-template-areas:"b l n" "b c n";align-items:center;row-gap:0}
+.sscore .ssb{align-self:center;padding-top:0}
+.sscore .ssc .sst{margin:4px 0 0}
+.ssnext{display:flex;align-items:center;gap:10px;margin:10px 0 2px;font-size:13px;color:var(--mut)}
+.ssnext .ssbar{flex:1 1 auto;height:8px;border:1.5px solid var(--line);border-radius:99px;overflow:hidden;background:var(--soft)}
+.ssnext .ssbar i{display:block;height:100%;background:var(--tc,var(--orange))}
+.ssnext span{flex:none;white-space:nowrap}.ssnext b{color:var(--ink)}
+.ssnext .up{display:block;font-size:12px}
+.sscore .ssc .sst{font-size:clamp(10px,2.95vw,14px);max-width:none;overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
+.projkey{color:var(--cyan,#19D3DA);font-weight:700}
+html[data-cv=safe] .proj,html[data-cv=grey] .proj{stroke:var(--ink)}
+.plchg{margin-left:auto;border:0;background:none;color:var(--ink);font:700 11px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.06em;text-decoration:underline;padding:6px 2px}
+.plateedit .plates button.pl{border:0;cursor:pointer}
+.plateedit .mq{margin-top:8px}.plateedit .mq .sub{font-weight:400;margin-left:6px}
+.plateedit .row2{margin-top:10px}
+/* existing issues: area chips, then one row per picked area with the kind of issue */
+.isslist{display:grid;gap:8px;margin-top:10px}
+.issrow{padding:8px 10px;border:1.5px solid var(--line);border-radius:8px}
+.issrow>b{display:block;font-size:13px;margin-bottom:6px}
+.issrow .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.issrow .chips button{height:auto;min-height:40px;min-width:0;padding:5px 6px;font-size:12px;line-height:1.15;white-space:normal;text-align:center;overflow-wrap:anywhere}
+.issnote{margin-top:10px;width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:14px}
