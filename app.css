@@ -1176,3 +1176,4 @@ html[data-cv=safe] .proj,html[data-cv=grey] .proj{stroke:var(--ink)}
 .badge.lock{border-color:var(--rc,var(--line))}
 .rlegend{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:12px;font-size:11px;color:var(--mut)}.rlegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;border:1px solid var(--ink)}
 #bdtoast span{min-width:0;overflow-wrap:anywhere}
+.hint.nosc{text-align:left;margin:8px 0}

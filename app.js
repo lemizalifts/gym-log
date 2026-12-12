@@ -3088,7 +3088,10 @@ function strength(win = "now") {
 const BODY = () => { const g = window.GN_BODY || {}; return settings.figure === "f" ? g.f : g.m; };
 const noHair = () => settings.figure === "n";
 
-const sgColor = (S, g) => { const x = S && S.groups.find(v => v.g === g); return x && x.score != null ? tierOf(x.score).color : "var(--soft)"; };
+const sgColor = (S, g) => { const x = S && S.groups.find(v => v.g === g); return x && x.score != null ? tierOf(x.score).color : "url(#nosc)"; };
+// muscles with no scored lift: which logged lift would give them a score (indirect work such as bracing or grip does not)
+const SG_HOW = { Abs: "log a cable or machine crunch", Forearms: "no lift scores forearms yet (grip work has no strength standard)", Traps: "log shrugs", Calves: "log calf raises", Adductors: "log the adduction machine",
+  Biceps: "log a curl", Triceps: "log a pushdown or extension", Chest: "log a press or fly", Shoulders: "log a shoulder press or lateral raise", Back: "log a row or pulldown", Quads: "log a squat, leg press or extension", Hamstrings: "log a leg curl or Romanian deadlift", Glutes: "log a Romanian deadlift or hip thrust" };
 function bodySVG(S, opts = {}) {
   const B = BODY(); if (!B) return "";
   const sel = opts.sel || "", views = opts.front ? [["front", 0, "FRONT"]] : [["front", 0, "FRONT"], ["back", 230, "BACK"]];
@@ -3099,7 +3102,7 @@ function bodySVG(S, opts = {}) {
       : g ? `<path d="${d}" fill="${sgColor(S, g)}"${dim(g)} stroke="var(--card)" stroke-width="3"/><path d="${d}" fill="url(#gsh)"${dim(g)} pointer-events="none"/>`
       : `<path d="${d}" class="neu" stroke="var(--card)" stroke-width="2.5"/>`).join("")).join("")}</svg>${hit ? "" : `<text x="${x + 110}" y="446" text-anchor="middle" class="bl">${l}</text>`}`; };
   const W = opts.front ? 220 : 450;
-  return `<svg class="body" viewBox="0 0 ${W} 452" role="img" aria-label="Strength by muscle"><defs><linearGradient id="gsh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient></defs>${views.map(([v, x, l]) => one(v, x, l)).join("")}${opts.nohit ? "" : views.map(([v, x]) => one(v, x, "", true)).join("")}</svg>`;
+  return `<svg class="body" viewBox="0 0 ${W} 452" role="img" aria-label="Strength by muscle"><defs><pattern id="nosc" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="var(--soft)"/><rect width="3" height="8" fill="var(--line)" opacity=".25"/></pattern><linearGradient id="gsh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient></defs>${views.map(([v, x, l]) => one(v, x, l)).join("")}${opts.nohit ? "" : views.map(([v, x]) => one(v, x, "", true)).join("")}</svg>`;
 }
 /* rank badge: shape follows the theme, colour follows the rank */
 function badgeSVG(k, size = 44) {
@@ -3132,6 +3135,7 @@ function strengthCard() {
     <div class="chips eq" style="--n:3" data-swin>${[["now", "Now"], ["start", "Day 1"], ["best", "All-time best"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${sWin === v ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="bodywrap">${bodySVG(S, { sel: sSel })}</div>
     <div class="tlegend">${TIERS.map(x => `<span><i style="background:${x[2]}"></i>${x[0]}</span>`).join("")}</div>
+    ${(un => un.length ? `<p class="hint nosc"><b>Striped = no score yet.</b> Only lifts that train a muscle directly score it. ${un.map(g => `${g.g}: ${SG_HOW[g.g] || "log a lift that trains it"}.`).join(" ")} The lower back has no score: it is not one of the tracked muscles.</p>` : "")(S.groups.filter(g => g.score == null))}
     <div class="sglist">${S.groups.filter(g => g.score != null).sort((a, b) => b.score - a.score).map(g => { const tt = tierOf(g.score);
       return `<button type="button" data-sg="${g.g}" class="${sSel === g.g ? "on" : ""}"><span class="sgn">${esc(g.g)}</span><span class="sgb"><i style="width:${g.score}%;background:${tt.color}"></i></span><span class="sgv" style="color:${tt.color}">${Math.round(g.score)}</span><span class="sgt">${esc(tt.label)}</span></button>`; }).join("")}</div>
     <div class="ssbtns"><button type="button" class="btn alt" data-act="compare">Day 1 vs now</button><button type="button" class="btn alt" data-act="shareStrength">Share</button></div>
