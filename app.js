@@ -910,7 +910,7 @@ function setupBox(x) {
     <div class="chips">${UNITS.map(([v, l]) => `<button type="button" data-a="munit" data-v="${v}" class="${u === v ? "on" : ""}">${l}</button>`).join("")}<button type="button" data-a="platetog">Plates I load</button></div>
     ${u && u !== "pin" ? `<div class="mq">Each pin adds how much?</div><div class="chips">${ch.map(v => `<button type="button" data-a="mstep" data-v="${v}" class="${m.step === v ? "on" : ""}">${v}${u === "num" ? "" : " " + u}</button>`).join("")}<input inputmode="decimal" data-a="mstepin" aria-label="Other step" placeholder="other" value="${m.step && !ch.includes(m.step) ? m.step : ""}"></div>` : ""}
     ${u ? `<button type="button" class="btn alt" data-a="mdone">Done</button>` : ""}
-    <p class="sub">You log the number the machine shows. Change this later in Plan › Machines, or tap "Load" on this card.</p></div>`;
+    <p class="sub">You log the number the machine shows. Change this later in Plan › Exercises, or tap "Load" on this card.</p></div>`;
 }
 function card(x, i) {
   const tags = [...x.name.matchAll(/\(SS-([A-Z])\)|\[(LP|SH)\]/g)];
@@ -1404,7 +1404,7 @@ function libHTML(q) {
   q = q.toLowerCase();
   return libList().filter(e => qHit(e.name, q)).map(e => `<button type="button" data-libedit="${esc(e.name)}"><b>${esc(nice(e.name))}</b><span>${esc(credText(e.cred))}</span></button>`).join("") || `<div class="empty">No match.</div>`;
 }
-/* Plan › Library: tap an exercise to edit it in one place: name, muscle credit, and the machine fields (same as Plan › Machines) */
+/* Plan › Library: tap an exercise to edit it in one place: name, muscle credit, and the machine fields (same as Plan › Exercises) */
 let led = null;
 function openLibEdit(n) {
   const e = libList().find(z => z.name === n); if (!e) return;
@@ -1887,7 +1887,7 @@ async function setPlain(x, plain, note) {
   }
 }
 /* one way to swap: the row's exercise changes at once (card, L/R boxes, coach, sets). An alt that is not in the
-   Library yet joins it with the muscle credit of the exercise it replaces, so search and Plan › Machines find it. */
+   Library yet joins it with the muscle credit of the exercise it replaces, so search and Plan › Exercises find it. */
 async function swapTo(x, name, cred) {
   if (!libList().some(e => e.name === name)) { const src = libList().find(e => e.name === x.orig) || libList().find(e => e.name === x.plain); ensureLibrary(name, cred || (src ? src.cred : MUSC.map(() => 0))); }
   const keep = x.notes && !/^swap:/.test(x.notes) ? " · " + x.notes : (x.notes || "").split(" · ").slice(1).map(t => " · " + t).join("");
@@ -2961,12 +2961,12 @@ const FREE = /\bDB\b|dumbbell|barbell|romanian|\brdl\b|pull-?up|chin-?up|\bdip/i
 const stdOf = n => { if (machOf(n).cal === "scale" && !/\bleg\b|calf|squat|adduction|shrug|crunch|reverse/i.test(n)) { const f = FORCE.find(s => s[0].test(n)); if (f) return { t: f[1], f: f[2] || 1, bw: false, measured: true, low: false }; }
   const m = ((prog[n] || {}).machine || "") + " " + (((D.mach || [])[machRow(n)] || [])[6] || ""); if (/cable fly/i.test(n) && /pec|hoist|machine/i.test(m)) n = "machine fly";
   const e = STD.find(s => s[0].test(n)); return e && e[1] ? { t: e[1], f: e[2] || 1, bw: typeof e[1] === "string", low: LOWER.test(n) } : null; };
-const TIERS = [["Beginner", 0, "#8C877C"], ["Novice", 20, "#19D3DA"], ["Intermediate", 40, "#B8F03A"], ["Advanced", 60, "#FF5A1F"], ["Elite", 80, "#FF2E7E"], ["World Class", 95, "#FFC83D"]];
+const TIERS = [["Beginner", 0, "#A29D93"], ["Novice", 20, "#3CCB5A"], ["Intermediate", 40, "#3B8CFF"], ["Advanced", 60, "#A45CFF"], ["Elite", 80, "#FFC23D"], ["World Class", 95, "#FF3B4E"]];
 // rank colours per theme: Beginner -> World Class, from quiet to loud in that theme's palette
 // colour-blind safe ranks (cividis): ordered from dark to light, so they stay apart for red-green, blue-yellow and no-colour sight
 const TIER_CVD = ["#163770", "#4f576c", "#777777", "#a39a74", "#d4c15f", "#fee838"];
 const TIER_SKIN = {
-  nut: ["#8C877C", "#19D3DA", "#B8F03A", "#FF5A1F", "#FF2E7E", "#FFC83D"],
+  nut: ["#A29D93", "#3CCB5A", "#3B8CFF", "#A45CFF", "#FFC23D", "#FF3B4E"],   // game rarity: common grey, uncommon green, rare blue, epic purple, legendary gold, mythic red
   sugar: ["#8E6F7E", "#D9468F", "#B0127A", "#8A3FD1", "#5B2FB5", "#C99700"],   // darker: the pale pinks were unreadable on the pink card
   raven: ["#5E5662", "#5B4A7A", "#8E74C0", "#8E1B3A", "#D12A52", "#C9A227"],
   amp: ["#5C5C5C", "#A8B2BD", "#F2B705", "#FF7A00", "#E3242B", "#FFD400"],
@@ -3084,7 +3084,7 @@ function strengthCard() {
     <div class="sglist">${S.groups.filter(g => g.score != null).sort((a, b) => b.score - a.score).map(g => { const tt = tierOf(g.score);
       return `<button type="button" data-sg="${g.g}" class="${sSel === g.g ? "on" : ""}"><span class="sgn">${esc(g.g)}</span><span class="sgb"><i style="width:${g.score}%;background:${tt.color}"></i></span><span class="sgv" style="color:${tt.color}">${Math.round(g.score)}</span><span class="sgt">${esc(tt.label)}</span></button>`; }).join("")}</div>
     <div class="ssbtns"><button type="button" class="btn alt" data-act="compare">Day 1 vs now</button><button type="button" class="btn alt" data-act="shareStrength">Share</button></div>
-    <p class="hint">Estimate from your best set in the window against community standards at your bodyweight. Machines differ between gyms; set the pulley ratio in Plan › Machines.</p></section>`;
+    <p class="hint">Estimate from your best set in the window against community standards at your bodyweight. Machines differ between gyms; set the pulley ratio in Plan › Exercises.</p></section>`;
 }
 function openMuscle(g) {
   const S = strength(sWin), G = S && S.groups.find(v => v.g === g); if (!G || G.score == null) return;
