@@ -1013,3 +1013,6 @@ html[data-motion=less] *,html[data-motion=less] *::before,html[data-motion=less]
 .rh svg{width:22px;height:22px;fill:none;stroke:#9D978C;stroke-width:2.2;stroke-linecap:round}
 .obcut{display:flex;align-items:center;gap:10px;margin:6px 2px 2px;font:700 10px "Space Mono",ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:#5A5650}
 .obcut::before,.obcut::after{content:"";flex:1;height:1px;background:#2A2926}
+/* new-user preview */
+#pvbar{position:fixed;z-index:60;left:50%;transform:translateX(-50%);top:calc(6px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px;padding:5px 6px 5px 14px;border-radius:999px;background:#FF2E7E;color:#fff;font:600 13px/1 Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#pvbar button{border:0;border-radius:999px;background:#fff;color:#111;font:700 13px/1 Inter,system-ui,sans-serif;padding:7px 12px}
