@@ -2988,7 +2988,7 @@ const STD = [
   [/pendulum/i, [54, 98, 157, 231, 315], .9], [/hack squat/i, [54, 98, 157, 231, 315]], [/belt squat/i, [64, 93, 130, 173, 219], 1.1],
   [/leg press/i, [96, 153, 227, 316, 414]], [/leg extension/i, [35, 61, 96, 139, 186]], [/seated leg curl/i, [29, 50, 79, 114, 154]],
   [/leg curl/i, [23, 40, 64, 93, 126]], [/calf/i, [39, 72, 119, 177, 243]], [/romanian|\brdl\b/i, [55, 84, 120, 164, 211]],
-  [/adduction/i, [32, 64, 109, 167, 233]], [/machine lateral|atlantis|lateral raise machine/i, [15, 32, 57, 89, 126]], [/lateral raise/i, [1, 7, 18, 36, 58]],
+  [/adduction/i, [41, 67, 102, 145, 192]], [/machine lateral|atlantis|lateral raise machine/i, [15, 32, 57, 89, 126]], [/lateral raise/i, [1, 7, 18, 36, 58]],
   [/reverse pec deck|reverse machine fly/i, [23, 40, 64, 93, 126]], [/reverse.*fly/i, [9, 16, 26, 37, 50]],
   [/incline press machine|incline.*press.*machine/i, [32, 57, 90, 131, 177], .85], [/chest press|converging/i, [32, 57, 90, 131, 177]],
   [/db press|dumbbell press|db bench/i, [16, 27, 41, 59, 78], .9], [/pec deck|machine fly|pec fly|hoist/i, [37, 58, 85, 118, 154]], [/fly/i, [5, 18, 39, 68, 103]],
