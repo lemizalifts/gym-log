@@ -791,3 +791,6 @@ html[data-skin] .pm{border-radius:inherit}
 .spin{width:28px;height:28px;margin:18px auto 0;border-radius:50%;border:3px solid color-mix(in srgb,currentColor 20%,transparent);border-top-color:var(--pink,#FF2E7E);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+.setup h1{font-size:30px;line-height:1.05;margin:6px 0 10px}
+.setup input{display:block;width:100%;box-sizing:border-box;margin:16px 0 12px;padding:14px 12px;font-size:16px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);background:color-mix(in srgb,currentColor 6%,transparent);color:inherit}
+.setup .msg{text-align:left}
