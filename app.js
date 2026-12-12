@@ -251,7 +251,7 @@ const F = {
     ["Sleep (last night)"], ["Z","Bedtime","","time"], ["AA","Wake time","","time"], ["AB","Time in bed","","hours"], ["AC","Hours of sleep","","hours",{auto:"AE",autoL:"Shortfall h"}],
     ["AD","Sleep needed","","hours"], ["AF","Sleep performance","%","int"], ["AG","Sleep efficiency","%","int"], ["AH","Sleep consistency","%","int"],
     ["AI","Light","","hours"], ["AJ","Deep (SWS)","","hours"], ["AK","REM","","hours",{auto:"AL",autoL:"Restorative h"}], ["AM","Awake","","hours"], ["AN","Disturbances","","int"],
-    ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["SORE","Soreness","muscles in today's session","sorelist"]
+    ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["SORE","Soreness","chest, quads, back on days that train them","sorelist"]
   ],
   training: [
     ["Session"], ["G","Session done","fills itself when you log your first set","session"], ["H","Low-priority day","drop sets allowed","yn"], ["BA","Session RPE","1–10, whole session","scale",{min:1,max:10}],
@@ -271,9 +271,11 @@ const pending = {};  // col -> value waiting to save
 let pendTimer = null;
 
 function dval(i, col) { if (col.startsWith("s:")) return (ls.get("gl.sore", {})[dayKey(i)] || {})[col.slice(2)] ?? ""; return (D.daily[i] || [])[colIdx(col)] ?? ""; }
-/* soreness: asked only for the muscles in the day's session (whole muscles, no heads). Chest, quads and back keep their
-   sheet columns (BB, BC, BD); the others stay on this phone, because the Daily tab has no columns for them.
-   Order: the person's priority ranking first, then the session order. Soreness never changes the plan (encyclopedia). */
+/* soreness: asked only where an answer changes a decision. The Weekly Review formulas average Daily BB, BC, BD
+   (chest, quads, back) and suggest HOLD instead of ADD for that group when the weekly average is 3 or more
+   (encyclopedia 6.2: add sets only if soreness resolves before the next session for that muscle). No formula reads
+   soreness for any other muscle, so the app asks only for chest, quads and back, and only on a day that trains them.
+   Order: the person's priority ranking first, then the session order. ("s:" columns: phone-only, no longer asked.) */
 const SORE_COL = { Chest: "BB", Quads: "BC", Back: "BD" };
 const dayKey = i => { const d = dateForIndex(i); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 function dayMuscles(i) {
@@ -287,7 +289,7 @@ function dayMuscles(i) {
   const pr = settings.priority || [];
   return seen.sort((a, b) => ((pr.indexOf(a) + 1) || 99) - ((pr.indexOf(b) + 1) || 99) || seen.indexOf(a) - seen.indexOf(b));
 }
-const soreFields = i => hiddenF("SORE") ? [] : dayMuscles(i).map((g, k) => [SORE_COL[g] || "s:" + g, "Soreness: " + g.toLowerCase(), k ? "" : "1 = none, 5 = very", "scale", { min: 1, max: 5 }]);
+const soreFields = i => hiddenF("SORE") ? [] : dayMuscles(i).filter(g => SORE_COL[g]).map((g, k) => [SORE_COL[g] || "s:" + g, "Soreness: " + g.toLowerCase(), k ? "" : "1 = none, 5 = very", "scale", { min: 1, max: 5 }]);
 // the fields of a section for one day: the soreness placeholder becomes one row per muscle trained that day
 const fieldsOf = (key, i) => F[key].flatMap(f => f[3] === "sorelist" ? soreFields(i) : [f]);
 function hoursIn(v) {
@@ -395,7 +397,7 @@ function readiness(i, code, w) {
   const soreHi = Object.entries(sore).filter(([g, v]) => v != null && v >= 4).map(([g]) => g);
   const why = [sl != null && sl < 6 ? "under 6 h sleep" : "", st != null && st >= 4 ? "high stress yesterday" : ""].filter(Boolean);
   if (why.length) return { lvl: "low", text: "Low-priority day (" + why.join(", ") + "): 25–35 min, 2 machine exercises, 0–1 RIR." };
-  if (soreHi.length) return { lvl: "mid", text: soreHi.join(", ") + " still sore. Soreness does not change the plan: train as planned." };
+  if (soreHi.length) return { lvl: "mid", text: soreHi.join(", ") + " still sore. Train as planned; Sunday's review uses this to hold or add sets." };
   if (sl != null) return { lvl: "mid", text: "Normal day: train as planned." };
   return null;
 }
