@@ -448,7 +448,8 @@ button:active,.seg a:active,.nudge:active,.dayrow:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){.in-left,.in-right,.in-fade,.rise{animation:none}}
 .badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .badge{font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.04em;padding:7px 8px;border-radius:4px;border:1.5px dashed var(--line);color:var(--mut)}
-.badge.ok{border:2px solid var(--ink);background:var(--orange,#FF5A1F);color:#0D0D0F;box-shadow:2px 2px 0 var(--cyan,#19D3DA)}
+.badge.ok{border:2px solid var(--ink);background:var(--orange,#FF5A1F);color:#0D0D0F;box-shadow:2px 2px 0 var(--ink)}
+.badge.lock{opacity:.5;background:transparent}
 svg.heat{max-width:420px;margin:8px auto 0}
 svg.heat g[data-region]{cursor:pointer}
 svg.heat g[data-region]:active rect{filter:brightness(1.15)}
@@ -991,7 +992,7 @@ details.msec[open] .chev{transform:rotate(-135deg)}
 .linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--ink);text-decoration:underline}
 .msec .fx.hrow,.msec .fx:has(>.how){border-top:0;padding-top:2px}
 /* friends' feedback inbox */
-.badge{display:inline-block;vertical-align:middle;margin-right:4px;padding:1px 8px;border-radius:999px;background:var(--pink,#FF2E7E);color:#fff;font:600 11px/1.5 Inter,system-ui,sans-serif}
+.fbbadge{display:inline-block;vertical-align:middle;margin-right:4px;padding:1px 8px;border-radius:999px;background:var(--pink,#FF2E7E);color:#fff;font:600 11px/1.5 Inter,system-ui,sans-serif}
 .fbitem{padding:12px 0;border-bottom:1px solid var(--line)}
 .fbitem.new{box-shadow:inset 3px 0 0 var(--pink,#FF2E7E);padding-left:10px}
 .fbmeta{display:flex;justify-content:space-between;gap:8px;font-size:14px}.fbmeta span{color:var(--mut);font-size:12px}
@@ -1164,3 +1165,10 @@ html[data-cv=safe] .proj,html[data-cv=grey] .proj{stroke:var(--ink)}
 #libedit .libedbtn{display:none}
 .mlite>.mrow>b:first-child,.mlite>.mrow>b:first-child+p.sub{display:none}
 .issT{margin-bottom:4px}.isssum{margin-top:8px;line-height:1.5}
+
+#bdtoast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translate(-50%,-140%);z-index:90;display:flex;gap:10px;align-items:center;max-width:min(92vw,420px);padding:10px 14px;border:2px solid var(--ink);border-radius:8px;background:var(--orange,#FF5A1F);color:#0D0D0F;box-shadow:4px 4px 0 var(--ink);text-decoration:none;transition:transform .35s cubic-bezier(.2,.9,.3,1.2)}
+#bdtoast.on{transform:translate(-50%,0)}
+#bdtoast i{font-style:normal;font-size:24px}
+#bdtoast span{display:flex;flex-direction:column;font-size:13px;line-height:1.25}
+#bdtoast b{font:400 15px/1.1 "Dela Gothic One",sans-serif;text-transform:uppercase}
+@media (prefers-reduced-motion:reduce){#bdtoast{transition:none}}
