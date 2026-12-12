@@ -13,7 +13,7 @@ const ls = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
   del(k) { try { localStorage.removeItem(k); } catch (_) {} }
 };
-const settings = Object.assign({ sheetId: CFG.sheetId || "", sound: true, name: "Kyle", height: "175" }, ls.get("gl.settings", {}));
+const settings = Object.assign({ sheetId: CFG.sheetId || "", sound: true, haptics: true, name: "", height: "" }, ls.get("gl.settings", {}));
 const saveSettings = () => ls.set("gl.settings", settings);
 /* Trial users (friends): a phone that never used the owner's sheet picks its own sheet after sign-in. The app adds
    its tabs inside that file and leaves the user's own tabs alone (see sheet setup). "linked" = a phone that already
@@ -246,25 +246,25 @@ let subRoute = "";
 const F = {
   morning: [
     ["Body"], ["I","Weight","kg, morning, after the toilet","num",{auto:"J",autoL:"7-day avg"}],
-    ["Whoop recovery"], ["T","Recovery","%","int"], ["U","HRV","ms","num"], ["V","Resting HR","bpm","int"], ["W","Respiratory rate","rpm","num"], ["X","SpO2","%","num"], ["Y","Skin temp","°C from baseline","num",{signed:true}],
-    ["Whoop sleep (last night)"], ["Z","Bedtime","","time"], ["AA","Wake time","","time"], ["AB","Time in bed","","hours"], ["AC","Hours of sleep","","hours",{auto:"AE",autoL:"Shortfall h"}],
+    ["Recovery"], ["T","Recovery","%","int"], ["U","HRV","ms","num"], ["V","Resting HR","bpm","int"], ["W","Respiratory rate","rpm","num"], ["X","SpO2","%","num"], ["Y","Skin temp","°C from baseline","num",{signed:true}],
+    ["Sleep (last night)"], ["Z","Bedtime","","time"], ["AA","Wake time","","time"], ["AB","Time in bed","","hours"], ["AC","Hours of sleep","","hours",{auto:"AE",autoL:"Shortfall h"}],
     ["AD","Sleep needed","","hours"], ["AF","Sleep performance","%","int"], ["AG","Sleep efficiency","%","int"], ["AH","Sleep consistency","%","int"],
     ["AI","Light","","hours"], ["AJ","Deep (SWS)","","hours"], ["AK","REM","","hours",{auto:"AL",autoL:"Restorative h"}], ["AM","Awake","","hours"], ["AN","Disturbances","","int"],
     ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["BB","Soreness: chest","1 = none, 5 = very","scale",{min:1,max:5}], ["BC","Soreness: quads","","scale",{min:1,max:5}], ["BD","Soreness: back","","scale",{min:1,max:5}]
   ],
   training: [
     ["Session"], ["G","Session done","fills itself when you log your first set","session"], ["H","Low-priority day","drop sets allowed","yn"], ["BA","Session RPE","1–10, whole session","scale",{min:1,max:10}],
-    ["Whoop workout"], ["AP","Workout strain","","num"], ["AQ","Duration","min","int"], ["AR","Average HR","bpm","int"], ["AS","Max HR","bpm","int"], ["AT","Calories","kcal","int"], ["AU","HR zones 1–3","min","int"], ["AV","HR zones 4–5","min","int"],
+    ["Workout (wearable)"], ["AP","Workout strain","","num"], ["AQ","Duration","min","int"], ["AR","Average HR","bpm","int"], ["AS","Max HR","bpm","int"], ["AT","Calories","kcal","int"], ["AU","HR zones 1–3","min","int"], ["AV","HR zones 4–5","min","int"],
     ["From the log"], ["BG","Hard sets done","","ro"], ["BH","Performance vs last week","","ro"]
   ],
   day: [
     ["Food"], ["K","Calories","kcal","int",{target:"Calorie target, now"}], ["L","Protein","g","int",{target:"Protein target"}], ["M","Carbs","g","int",{target:"Carbohydrate target"}], ["N","Fat","g","int",{target:"Fat target"}],
     ["O","Fibre","g","int"], ["P","Water","L","num"], ["Q","Caffeine","mg","int",{target:"Caffeine dose",targetL:"pre-workout"}], ["R","Last caffeine","time","time"], ["S","Creatine taken","","yn"],
-    ["Whoop day"], ["AO","Day strain","end of day","num"], ["AW","Calories burned","kcal","int"], ["AX","Steps","","int"], ["AY","Whoop stress","0–3","num"],
+    ["Day (wearable)"], ["AO","Day strain","end of day","num"], ["AW","Calories burned","kcal","int"], ["AX","Steps","","int"], ["AY","Wearable stress","0–3","num"],
     ["Check-out"], ["BE","Stress","1 = calm, 5 = high","scale",{min:1,max:5}], ["BF","Worst joint pain","0–10","scale",{min:0,max:10}], ["BK","Notes","","text"]
   ]
 };
-const SECS = [["morning","Morning","Weight, recovery, sleep, how you feel"],["training","Training","Session and Whoop workout"],["day","Food and day","Food, steps, strain, check-out"]];
+const SECS = [["morning","Morning","Weight, recovery, sleep, how you feel"],["training","Training","Session and workout data"],["day","Food and day","Food, steps, strain, check-out"]];
 let tDay = null;  // Daily index (0-based) being edited
 const pending = {};  // col -> value waiting to save
 let pendTimer = null;
@@ -1167,7 +1167,7 @@ function viewMe() {
   let h = `<details class="sec" open><summary><div><h2>Profile</h2><div class="sub">Stored on this phone</div></div></summary><div class="secbody">
     <div class="f"><label for="pName">Name</label><input id="pName" type="text" class="txt" data-set="name" value="${esc(settings.name)}"></div>
     <div class="f"><label for="pH">Height<span class="u">cm</span></label><input id="pH" inputmode="numeric" data-set="height" value="${esc(settings.height)}"></div>
-    ${bodyRows()}
+    ${profileRows()}
     <div class="f"><label>Start weight<span class="u">kg</span></label><div class="ro">${esc(tgt("Start bodyweight") || "–")}</div></div>
     <div class="f"><label>Current 7-day average<span class="u">kg</span></label><div class="ro">${esc(tgt("Current bodyweight") || "–")}</div></div></div></details>`;
   h += `<details class="sec" open><summary><div><h2>Targets</h2><div class="sub">From the Targets tab. Protein, fat and carbs follow your weight.</div></div></summary><div class="secbody">
@@ -1183,12 +1183,13 @@ function viewMe() {
     <div class="f wide"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet</span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"><div class="fx"><a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open the sheet</a></div></div>
     <div class="f"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
     <div class="f"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
-    <div class="f wide"><label>Import wearable data<span class="u">${esc(WEAR_HOW[settings.source] || WEAR_HOW.Whoop)} It never overwrites what you typed.</span></label>
-      <label class="btn alt full" style="display:grid;place-items:center;margin-top:6px">Choose ${esc(["Garmin", "Fitbit"].includes(settings.source) ? settings.source : "Whoop")} export (zip)<input id="whoopFile" type="file" accept=".zip,.csv,.json" hidden></label><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>
+    <div class="f wide"><label>Wearable<span class="u">None hides the recovery, sleep-stage and strain fields on Today.</span></label><div class="chips" data-set="source">${WEAR_SRC.map(v => `<button type="button" data-v="${v}" class="${settings.source === v ? "on" : ""}">${v}</button>`).join("")}</div></div>
+    ${!settings.source || ["Whoop", "Garmin", "Fitbit"].includes(settings.source) ? `<div class="f wide"><label>Import wearable data<span class="u">${esc(WEAR_HOW[settings.source] || WEAR_HOW.Whoop)} It never overwrites what you typed.</span></label>
+      <label class="btn alt full" style="display:grid;place-items:center;margin-top:6px">Choose ${esc(["Garmin", "Fitbit"].includes(settings.source) ? settings.source : "Whoop")} export (zip)<input id="whoopFile" type="file" accept=".zip,.csv,.json" hidden></label><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>` : ""}
     <div class="f"><label>Coach effort calibration<span class="u">${(b => b.n ? `From ${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps vs true` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>
     ${themeRow()}
     ${shortcutRow()}
-    <div class="f"><label>Intro and setup<span class="u">Wearable: ${esc(settings.source || "not set")}</span></label><button class="btn alt" type="button" data-act="intro">Replay intro</button></div>
+    <div class="f"><label>Intro<span class="u">Runs the first-open questions again</span></label><button class="btn alt" type="button" data-act="intro">Replay intro</button></div>
     <div class="f"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div></div></details>`;
   h += `<details class="sec"><summary><div><h2>Old workouts</h2><div class="sub">Bring your history from Strong, Hevy or a spreadsheet.</div></div></summary><div class="secbody">${histRow()}</div></details>`;
   h += `<details class="sec"><summary><div><h2>Check-in fields</h2><div class="sub">Turn off what you never track. Hidden fields do not count towards a complete day.</div></div></summary><div class="secbody"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}</button>`).join("")}</div>`).join("")}</div></details>`;
@@ -1223,7 +1224,10 @@ document.addEventListener("click", async ev => {
   const fc = b.closest(".f .chips[data-col]");
   if (fc) { const was = b.classList.contains("on"); fc.querySelectorAll("button").forEach(z => z.classList.remove("on")); if (!was) b.classList.add("on"); queueCell(fc.dataset.col, was ? "" : b.dataset.v, fc.closest(".f")); return; }
   // me
+  if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : g.add(v); settings.goals = [...g]; saveSettings(); render(); return; }
   const sc = b.closest(".chips[data-set],.swatches[data-set]");
+  if (sc && sc.dataset.set === "gender") { genderSet(b.dataset.v); render(); return; }
+  if (sc && sc.dataset.set === "source") { sourceSet(b.dataset.v); render(); return; }
   if (sc) { const k = sc.dataset.set; let v = b.dataset.v; if (k === "sound") v = v === "true"; settings[k] = v; saveSettings(); applyTheme(); render(); return; }
   if (act === "cal-" || act === "cal+") {
     const r = tgtRow("Calorie target, now"); const cur = num(tgt("Calorie target, now")) || 2300; const nv = cur + (act === "cal+" ? 50 : -50);
@@ -1298,6 +1302,7 @@ document.addEventListener("click", async ev => {
     return;
   }
   if (a === "save") {
+    haptic("tap");
     const k = +setEl.dataset.k, on = setEl.querySelector(".rir .on"), cur = x.s[k], coSave = coach(x);
     const lrL = setEl.querySelector("[data-a=repsL]"), lrR = setEl.querySelector("[data-a=repsR]");
     const sv = lrL ? [lrL.value.trim(), lrR.value.trim()] : null, side = sv && sv.some(Boolean) ? sv.join("/") : "";
@@ -1765,6 +1770,88 @@ async function importWhoop(file, statusEl) {
 }
 document.addEventListener("change", ev => { if (ev.target.id === "whoopFile" && ev.target.files[0]) importWhoop(ev.target.files[0], $("whoopStatus")); });
 
+/* ================= onboarding (first open after sign-in) =================
+   One question per screen, so each answer feels like it counts. Answers stay on this phone (settings):
+   name, gender (sets the body map and strength standards), height in cm, units, goals (pick order kept:
+   goals[0] is the main one). Weight goes to today's Daily row in kg, only if the person moved the wheel.
+   Wearable is not asked: it starts as None and the last screen says where to change it. */
+const GENDERS = [["male", "Male"], ["female", "Female"], ["nonbinary", "Non-binary"], ["other", "Other"], ["na", "Prefer not to say"]];
+const GOALS = [
+  ["muscle", "Build muscle", "Size and shape", '<path d="M7 14c-2-1-3-4-1-6s4-1 5 0l2 2c2-2 5-2 7 0s1 6-2 7l-5 2H8z"/>'],
+  ["strength", "Get stronger", "Lift heavier", '<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>'],
+  ["fatloss", "Lose fat", "Lean out", '<path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-2 1-4 3-6 0 2 1 3 2 3 0-3-1-5 1-8z"/>'],
+  ["fitness", "Get fitter", "All-round fitness", '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>'],
+  ["cardio", "Better cardio", "Heart and lungs", '<path d="M3 12h4l2-5 4 10 2-5h6"/>'],
+  ["health", "Health", "Live longer, feel better", '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>'],
+  ["sport", "Sport", "Perform in my sport", '<path d="M5 19 19 5M14 5h5v5M5 14v5h5"/>'],
+  ["mobility", "Mobility", "Move freely, no aches", '<path d="M12 4v4M8 21l4-8 4 8M5 10l7 2 7-2"/><circle cx="12" cy="3" r="1"/>']
+];
+const OB = ["hello", "name", "gender", "height", "weight", "goals", "exp", "sched", "split", "why", "phone", "done"];
+const OB_EXP = [["start", "Just starting", "new", "New to the gym"], ["lt1", "Under a year", "new", "Still learning the lifts"], ["1to3", "1 to 3 years", "int", "The lifts feel natural"], ["3plus", "3 years or more", "adv", "Gains come slowly now"]];
+/* splits the block builder can make. Rules (Hypertrophy Encyclopedia 1.6, 1.7, 8.2, Part 9): frequency spreads the weekly sets,
+   so each muscle 2-3x a week; at most ~11 sets per muscle per session; short sessions favour full body;
+   new lifters need less volume, so 3 full-body days is the start point even when more days are free. */
+const SPLITS = {
+  fb2: { days: 2, name: "Full body ×2", code: "FF", why: "Every muscle twice a week. Most results for the least gym time." },
+  fb3: { days: 3, name: "Full body ×3", code: "FFF", why: "Everything three times a week. Short, focused sessions." },
+  ul4: { days: 4, name: "Upper / Lower", code: "ULUL", why: "Upper one day, lower the next. Each muscle twice a week with room to push hard." },
+  ulppl5: { days: 5, name: "Upper / Lower + Push / Pull / Legs", code: "ULPPL", why: "Five days, each muscle about twice a week." },
+  ppl6: { days: 6, name: "Push / Pull / Legs ×2", code: "PPLPPL", why: "Six days, every muscle twice. Most volume, for people who love the gym." }
+};
+const SPLIT_BY_DAYS = { 2: "fb2", 3: "fb3", 4: "ul4", 5: "ulppl5", 6: "ppl6" };
+const SPLIT_DAYS = { 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5] };
+function splitRecs(exp, days, mins) {
+  const tier = (OB_EXP.find(e => e[0] === exp) || [])[2] || "int", main = SPLIT_BY_DAYS[days] || "fb3", out = [];
+  if (tier === "new" && days >= 5) out.push(["fb3", "Start here: three full-body days. Add days once the weights stop moving."]);
+  if (mins && mins <= 45 && days >= 4 && !out.length) out.push(["fb3", "Short sessions work best as full body."]);
+  out.push([main, ""]);
+  if (days >= 4 && !out.some(o => o[0] === SPLIT_BY_DAYS[days - 1])) out.push([SPLIT_BY_DAYS[days - 1], "One day fewer, same results if life gets busy."]);
+  return out.slice(0, 3);
+}
+const WEAR_SRC = ["None", "Whoop", "Garmin", "Fitbit", "Apple Watch", "Other"];
+let ob = null, obInstall = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); obInstall = e; });
+
+/* haptics: Android has navigator.vibrate. iPhone Safari (iOS 18+) gives a light tap when a switch checkbox toggles,
+   so a hidden one is clicked. Off with settings.haptics = false. */
+const haptic = (() => { let lb; return (kind = "tick") => {
+  if (settings.haptics === false) return;
+  try {
+    if (navigator.vibrate) { navigator.vibrate(kind === "ok" ? [10, 50, 16] : kind === "tap" ? 14 : 6); return; }
+    if (!lb) { const box = document.createElement("div"), i = document.createElement("input"); box.setAttribute("aria-hidden", "true"); box.style.cssText = "position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none"; i.type = "checkbox"; i.setAttribute("switch", ""); i.id = "gnHap"; i.tabIndex = -1; lb = document.createElement("label"); lb.htmlFor = "gnHap"; box.append(i, lb); document.body.append(box); }
+    lb.click(); if (kind === "ok") setTimeout(() => lb.click(), 90);
+  } catch (_) {}
+}; })();
+
+const cmToFtIn = cm => { const t = Math.round(cm / 2.54); return [Math.floor(t / 12), t % 12]; };
+const kgToStLb = kg => { const t = Math.round(kg / 0.45359237); return [Math.floor(t / 14), t % 14]; };
+const hLabel = (cm, u) => u === "ftin" ? (([f, i]) => `${f}′ ${i}″`)(cmToFtIn(cm)) : Math.round(cm) + " cm";
+const wLabel = (kg, u) => u === "lb" ? Math.round(kg / 0.45359237) + " lb" : u === "st" ? (([s, l]) => `${s} st ${l} lb`)(kgToStLb(kg)) : (Math.round(kg * 2) / 2) + " kg";
+function genderSet(g) {
+  settings.gender = g;
+  if (g === "male") { settings.figure = "m"; settings.std = "m"; }
+  else if (g === "female") { settings.figure = "f"; settings.std = "f"; }
+  else settings.figure = "n";
+  saveSettings();
+}
+// Me › Profile: gender sets the body map and strength standards; the two rows under it can override each one
+function profileRows() {
+  const gs = settings.goals || [];
+  return `<div class="f wide"><label>Gender<span class="u">Sets the body map and strength standards. Change either one below.</span></label><div class="chips" data-set="gender">${GENDERS.map(([v, l]) => `<button type="button" data-v="${v}" class="${settings.gender === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
+    <div class="f wide"><label>Goals<span class="u">Pick all that fit. The first one leads.</span></label><div class="chips">${GOALS.map(([v, l]) => { const n = gs.indexOf(v); return `<button type="button" data-act="goaltog" data-v="${v}" class="${n >= 0 ? "on" : ""}">${n >= 0 ? n + 1 + " · " : ""}${l}</button>`; }).join("")}</div></div>
+    <div class="f wide"><label>Body for the muscle map<span class="u">Only changes the drawing. Neutral uses the Male build with no hair.</span></label><div class="chips eq" style="--n:3" data-set="figure">${[["m", "Male"], ["f", "Female"], ["n", "Neutral"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.figure || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
+    <div class="f wide"><label>Strength standards<span class="u">Who your strength score compares you with.</span></label><div class="chips eq" style="--n:2" data-set="std">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.std || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
+}
+/* wearable-only fields on Today: hidden when the wearable is None (they can be turned back on in Check-in fields) */
+const WEAR_ONLY = ["T", "U", "V", "W", "X", "Y", "AD", "AF", "AG", "AH", "AI", "AJ", "AK", "AM", "AN", "AP", "AQ", "AR", "AS", "AT", "AU", "AV", "AO", "AW", "AY"];
+function sourceSet(src) {
+  const was = settings.source, hs = new Set(settings.hideF || []);
+  settings.source = src;
+  if (src === "None") WEAR_ONLY.forEach(c => hs.add(c));
+  else if (was === "None" || !was) WEAR_ONLY.forEach(c => hs.delete(c));
+  settings.hideF = [...hs]; saveSettings();
+}
+
 /* ================= Old workouts import (Strong, Hevy, any spreadsheet saved as CSV) =================
    One row per set goes to a History tab. Nothing in Log changes. Field names follow real exports:
    Strong: Date, Workout Name, Duration, Exercise Name, Set Order, Weight, Reps, Distance, Seconds, Notes, Workout Notes, RPE
@@ -1953,67 +2040,199 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-act=hist
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=histunit] button"); if (!b) return; ev.stopImmediatePropagation();
   settings.histUnit = b.dataset.v; saveSettings(); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); }, true);
 
-/* ================= onboarding (first open after sign-in) ================= */
-const OB_STEPS = 5;
-let ob = null;
 function showOnboarding() {
-  ob = { step: 0, weight: "", source: settings.source || "" };
+  const us = /^en-US|^en-LR|^my/i.test(navigator.language || "");
+  const g = settings.gender || "", base = g === "female" ? [164, 65] : g === "male" ? [178, 80] : [171, 72];
+  const tw = num(D ? tgt("Current bodyweight") : "");
+  ob = { step: 0, dir: 1, name: settings.name || "", gender: g, std: settings.std || "",
+    hcm: num(settings.height) || base[0], hu: settings.units?.h || (us ? "ftin" : "cm"),
+    wkg: tw || base[1], wu: settings.units?.w || (us ? "lb" : "kg"), wTouched: false,
+    goals: [...(settings.goals || [])], skin: settings.skin || "nut",
+    exp: settings.exp || "", days: settings.days || 0, mins: settings.mins || 0, split: settings.split || "" };
   let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
-  drawOnboarding(); requestAnimationFrame(() => el.classList.add("on"));
+  el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div></div>
+    <div class="obstage" id="obStage"></div>
+    <div class="obfoot"><button type="button" class="btn obgo" data-ob="next" id="obGo">Continue</button><button type="button" class="linkbtn obskip" data-ob="skip" id="obSkip">I have used it before</button></div></div>`;
+  obShow();
+  requestAnimationFrame(() => el.classList.add("on"));
 }
-function drawOnboarding() {
-  const el = $("onboard"); if (!el || !ob) return;
-  const tw = D ? tgt("Current bodyweight") : "";
-  const pages = [
-    `<img src="icons/lockup.svg" class="lockup" alt=""><div class="wordmark">GN Training Log<span class="k">BY GYM NUT</span></div><p class="lead" style="margin-top:18px">Your plan, your log and your coach in one app.</p>
-     <ul class="obl"><li><b>Train</b> with every set, rest and cue for today's session.</li><li><b>Check in</b> each morning in under a minute.</li><li><b>Review</b> each Sunday: the app suggests ADD, HOLD or CUT for each muscle group.</li></ul>`,
-    `<h1>About you</h1><p class="lead">Stored on this phone. Your weight goes to today's row in the sheet.</p>
-     <div class="f wide"><label for="obName">Name</label><input id="obName" type="text" class="txt" value="${esc(settings.name)}" autocomplete="off"></div>
-     <div class="g2"><div class="f tile"><label for="obH">Height<span class="u">cm</span></label><input id="obH" inputmode="numeric" value="${esc(settings.height)}"></div>
-     <div class="f tile"><label for="obW">Weight today<span class="u">kg, optional</span></label><input id="obW" inputmode="decimal" value="${esc(ob.weight)}" placeholder="${esc(tw)}"></div></div>
-     ${bodyRows()}`,
-    `<h1>Your wearable</h1><p class="lead">The app can fill sleep, recovery and strain from a data export, so you type less.</p>
-     <div class="chips obsrc">${["Whoop","Garmin","Fitbit","Apple Watch","None"].map(v => `<button type="button" data-src="${v}" class="${ob.source === v ? "on" : ""}">${v}</button>`).join("")}</div>
-     <p class="hint">Whoop, Garmin and Fitbit exports can be imported. Apple Watch needs a native app, so it is not possible yet. You can change this in Me.</p>`,
-    `<h1>Preferences</h1><p class="lead">You can change these later in Me.</p>
-     <div class="f wide"><label>Rest timer sound</label><div class="chips eq" style="--n:2" data-set="sound">${[["On",true],["Off",false]].map(([l, v]) => `<button type="button" data-v="${v}" class="${settings.sound === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
-     <div class="f wide"><label>Light or dark</label><div class="chips eq" style="--n:3" data-set="theme">${["auto","light","dark"].map(v => `<button type="button" data-v="${v}" class="${(settings.theme || "auto") === v ? "on" : ""}">${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}</div></div>`,
-    `<h1>How it works</h1>
-     <div class="obtour"><div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><b>Today</b><span>Morning check-in, training details, food and day. Every value saves as you type.</span></div>
-     <div><svg viewBox="0 0 24 24"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg><b>Train</b><span>Swipe between exercises. Tap reps, pick RIR, tap Save. The rest timer starts at once. Add or swap any exercise; it still counts.</span></div>
-     <div><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg><b>Progress</b><span>Sunday review, weight trend, sets per muscle, anchor lifts.</span></div>
-     <div><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><b>Me</b><span>Targets, settings and this intro again.</span></div></div>`
-  ];
-  el.innerHTML = `<div class="obwrap">${ob.step === 0 ? '<div class="blocks" aria-hidden="true"><i style="right:-40px;top:3%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(3% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-20px;bottom:14%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:40px;bottom:8%;width:28px;height:28px;background:#FF2E7E"></i><i style="right:24px;bottom:22%;width:14px;height:90px;background:#ECE8DF"></i></div>' : ""}<div class="obpage">${pages[ob.step]}</div>
-    <div class="obfoot"><div class="dots">${pages.map((_, k) => `<i class="${k === ob.step ? "on" : ""}"></i>`).join("")}</div>
-    <div class="row">${ob.step ? `<button type="button" class="btn alt" data-ob="back">Back</button>` : `<button type="button" class="btn alt" data-ob="skip">Skip</button>`}
-    <button type="button" class="btn" data-ob="next" style="flex:1">${ob.step === OB_STEPS - 1 ? "Start" : "Next"}</button></div></div></div>`;
+function obValid() {
+  const k = OB[ob.step];
+  if (k === "name") return ob.name.trim().length > 0;
+  if (k === "gender") return !!ob.gender && (["male", "female"].includes(ob.gender) || !!ob.std);
+  if (k === "goals") return ob.goals.length > 0;
+  if (k === "exp") return !!ob.exp;
+  if (k === "sched") return !!ob.days && !!ob.mins;
+  if (k === "split") return !!ob.split;
+  return true;
 }
-// two separate, optional choices: how the muscle map looks, and which lifters you are compared with
-function bodyRows() {
-  return `<div class="f wide"><label>Body for the muscle map<span class="u">Only changes the drawing. Neutral uses the Male build with no hair.</span></label><div class="chips eq" style="--n:3" data-set="figure">${[["m", "Male"], ["f", "Female"], ["n", "Neutral"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.figure || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
-    <div class="f wide"><label>Strength standards<span class="u">Who your strength score compares you with. Pick the one closest to your body; change it any time.</span></label><div class="chips eq" style="--n:2" data-set="std">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.std || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
+function obFoot() {
+  const k = OB[ob.step], go = $("obGo"), el = $("onboard");
+  go.textContent = k === "hello" ? "Let's go" : k === "done" ? (ob.split && ob.split !== "own" ? "Build my plan" : "Start training") : "Continue";
+  go.disabled = !obValid();
+  $("obSkip").hidden = k !== "hello";
+  el.querySelector(".obback").style.visibility = ob.step ? "visible" : "hidden";
+  el.querySelectorAll(".obprog i").forEach((p, n) => p.classList.toggle("on", n < ob.step));
+  el.querySelector(".obbar").classList.toggle("hide", k === "hello");
 }
-function obCollect() {
-  if (ob.step === 1) { settings.name = $("obName").value.trim() || settings.name; settings.height = $("obH").value.trim(); ob.weight = $("obW").value.trim(); saveSettings(); }
+const obInitials = n => n.trim().split(/\s+/).filter(w => /^[\p{L}]/u.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?";
+// body map preview for a gender answer (male and female maps; everyone else the neutral one)
+function obFig(g) { const f = settings.figure; settings.figure = g === "female" ? "f" : g === "male" ? "m" : "n"; const svg = bodySVG(null, { front: true, nohit: true }); settings.figure = f; return svg; }
+// a name never breaks mid-word: its line shrinks until it fits, then ends in "…"
+function obFit(root) {
+  root.querySelectorAll(".obnm").forEach(el => { let px = parseFloat(getComputedStyle(el.parentElement).fontSize); el.style.fontSize = px + "px"; while (el.scrollWidth > el.clientWidth && px > 18) { px -= 1; el.style.fontSize = px + "px"; } });
+  const i = root.querySelector("#obName"); if (i) obNameSize(i);
 }
-async function obFinish() {
-  ls.set("gl.onboarded", true); settings.source = ob.source; saveSettings();
-  const w = num(ob.weight), el = $("onboard"); ob = null;
-  el.classList.remove("on"); setTimeout(() => el.remove(), 300);
+const obSchedTxt = () => { if (!ob.days) return "Pick your days"; const h = ob.days * (ob.mins || 0) / 60; return `<b>${ob.days}</b> days${ob.mins ? ` · <b>${h % 1 ? h.toFixed(1) : h}</b> h a week` : ""}`; };
+const obNameSize = i => { i.style.fontSize = Math.max(18, Math.min(32, Math.round(32 * 13 / Math.max(13, i.value.length)))) + "px"; };
+const st = (n, html, cls = "") => `<div class="st ${cls}" style="--i:${n}">${html}</div>`;
+function obPage() {
+  const k = OB[ob.step], nm = esc(ob.name.trim().split(/\s+/)[0] || "");
+  if (k === "hello") return `<div class="blocks" aria-hidden="true"><i style="right:-40px;top:4%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(4% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-24px;bottom:10%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:38px;bottom:5%;width:28px;height:28px;background:#FF2E7E"></i></div><div class="obhello">${st(0, `<img src="icons/mark.svg" class="obmark" alt="Gym Nut">`)}
+    ${st(1, `<div class="wordmark obwm">Training Log<span class="k">BY GYM NUT</span></div>`)}
+    ${st(2, `<p class="oblead">Not just a log. A coach that tells you what to lift next.</p>`)}</div>`;
+  if (k === "name") return `${st(0, `<h1>What should we call you?</h1>`)}${st(1, `<div class="obava" id="obAva" aria-hidden="true"><span>${esc(obInitials(ob.name))}</span></div>`)}
+    ${st(2, `<input id="obName" class="obbig" type="text" maxlength="60" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="Your name" value="${esc(ob.name)}" aria-label="Your name">`)}
+    ${st(3, `<p class="obnote">Your coach uses it. Nobody else sees it.</p>`)}`;
+  if (k === "gender") return `${st(0, `<h1>${nm ? `Nice to meet you,<span class="obnm">${nm}.</span>` : "About you"}</h1>`)}${st(1, `<p class="oblead">How do you describe yourself?</p>`)}
+    ${st(2, `<div class="obgrow"><div class="oblist" data-obg="1">${GENDERS.map(([v, l]) => `<button type="button" class="obopt ${ob.gender === v ? "on" : ""}" data-v="${v}">${l}<i></i></button>`).join("")}</div><div class="obgfig" id="obGfig">${obFig(ob.gender)}</div></div>`)}
+    ${ob.gender && !["male", "female"].includes(ob.gender) ? st(3, `<div class="obfollow"><p>Strength scores compare you with men's or women's standards. Which fits your body better?</p><div class="obseg" data-obstd="1">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" class="${ob.std === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div></div>`, "pop") : ""}`;
+  if (k === "height") return `${st(0, `<h1>How tall are you?</h1>`)}${st(1, `<div class="obseg obunit" data-obu="hu">${[["cm", "cm"], ["ftin", "ft / in"]].map(([v, l]) => `<button type="button" class="${ob.hu === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}
+    ${st(2, `<div class="obread num" id="obRead">${hLabel(ob.hcm, ob.hu)}</div>${ob.hu === "cm" ? wheels([["hcm", obRange(120, 230, 1), Math.round(ob.hcm), "cm"]]) : (([f, i]) => wheels([["hft", obRange(4, 7, 1), f, "ft"], ["hin", obRange(0, 11, 1), i, "in"]]))(cmToFtIn(ob.hcm))}`)}`;
+  if (k === "weight") return `${st(0, `<h1>What do you weigh?</h1>`)}${st(1, `<div class="obseg obunit" data-obu="wu">${[["kg", "kg"], ["lb", "lb"], ["st", "st / lb"]].map(([v, l]) => `<button type="button" class="${ob.wu === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}
+    ${st(2, `<div class="obread num" id="obRead">${wLabel(ob.wkg, ob.wu)}</div>${ob.wu === "kg" ? wheels([["wkg", obRange(35, 250, 0.5), Math.round(ob.wkg * 2) / 2, "kg"]]) : ob.wu === "lb" ? wheels([["wlb", obRange(75, 550, 1), Math.round(ob.wkg / 0.45359237), "lb"]]) : (([s, l]) => wheels([["wst", obRange(5, 39, 1), s, "st"], ["wsl", obRange(0, 13, 1), l, "lb"]]))(kgToStLb(ob.wkg))}`)}
+    ${st(3, `<p class="obnote">Sets your strength score and food targets. Log it each morning to see the trend.</p>`)}`;
+  if (k === "goals") return `${st(0, `<h1>What are you training for?</h1>`)}${st(1, `<p class="oblead">Pick all that fit. Your first pick leads.</p>`)}
+    ${st(2, `<div class="obgoals">${GOALS.map(([v, l, d, ic]) => { const n = ob.goals.indexOf(v); return `<button type="button" class="obgoal ${n >= 0 ? "on" : ""}" data-goal="${v}" aria-pressed="${n >= 0}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><b>${l}</b><span>${d}</span><em>${n >= 0 ? n + 1 : ""}</em></button>`; }).join("")}</div>`)}`;
+  if (k === "exp") return `${st(0, `<h1>How long have you been lifting?</h1>`)}${st(1, `<p class="oblead">Count the time you trained regularly.</p>`)}
+    ${st(2, `<div class="oblist" data-obexp="1">${OB_EXP.map(([v, l, , d]) => `<button type="button" class="obopt two ${ob.exp === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
+  if (k === "sched") return `${st(0, `<h1>How often can you train?</h1>`)}${st(1, `<p class="oblead">Days a week you can really make, not the dream week.</p>`)}
+    ${st(2, `<div class="obnums" data-obn="days">${[2, 3, 4, 5, 6].map(d => `<button type="button" class="${ob.days === d ? "on" : ""}" data-v="${d}"><b>${d}</b></button>`).join("")}</div><div class="obweek" aria-hidden="true">${"MTWTFSS".split("").map((l, n) => `<i class="${(SPLIT_DAYS[ob.days] || []).includes(n) ? "on" : ""}" style="--n:${n}">${l}</i>`).join("")}</div>`)}
+    ${st(3, `<h3 class="obh3">Time per session</h3><div class="obseg" data-obn="mins">${[[45, "45 min"], [60, "1 h"], [75, "1 h 15"], [90, "1 h 30+"]].map(([v, l]) => `<button type="button" class="${ob.mins === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}${st(4, `<div class="obsched" id="obSched">${obSchedTxt()}</div>`)}`;
+  if (k === "split") {
+    const recs = splitRecs(ob.exp, ob.days, ob.mins);
+    if (!ob.split || (ob.split !== "own" && !recs.some(r => r[0] === ob.split))) ob.split = recs[0][0];
+    const strip = id => `<div class="obstrip">${"MTWTFSS".split("").map((l, n) => { const at = SPLIT_DAYS[SPLITS[id].days].indexOf(n); return `<i class="${at >= 0 ? "on" : ""}"><small>${l}</small>${at >= 0 ? SPLITS[id].code[at] : ""}</i>`; }).join("")}</div>`;
+    return `${st(0, `<h1>Your best fit</h1>`)}${st(1, `<p class="oblead">From your goals, experience and week. Pick one; the app builds it.</p>`)}
+    ${recs.map(([id, note], n) => st(2 + n, `<button type="button" class="obsplit ${ob.split === id ? "on" : ""}" data-split="${id}">${n === 0 ? `<em>Best fit</em>` : ""}<b>${SPLITS[id].name}</b>${strip(id)}<span>${esc(note || SPLITS[id].why)}</span></button>`)).join("")}
+    ${st(5, `<button type="button" class="obsplit own ${ob.split === "own" ? "on" : ""}" data-split="own"><b>I have my own plan</b><span>Build it yourself in Plan, or bring it in from your spreadsheet.</span></button>`)}`;
+  }
+  if (k === "why") {
+    const gl = ob.goals.map(g => (GOALS.find(x => x[0] === g) || [])[1]).filter(Boolean);
+    return `${st(0, `<h1>${nm ? `<span class="obnm">${nm},</span>other apps log.` : "Other apps log."}<br><span class="hl">This one coaches.</span></h1>`)}
+    ${gl.length ? st(1, `<div class="obchips">${gl.map(l => `<span>${esc(l)}</span>`).join("")}</div>`) : ""}
+    ${st(2, `<a class="obhow"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><div><b>Today</b><span>Check in each morning. 30 seconds.</span></div></a>`)}
+    ${st(3, `<a class="obhow"><svg viewBox="0 0 24 24"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg><div><b>Train</b><span>Every set has a target load from your last session. Rest timer starts itself.</span></div></a>`)}
+    ${st(4, `<a class="obhow"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg><div><b>Progress</b><span>Each Sunday it tells you which muscles get more sets, the same, or fewer.</span></div></a>`)}
+    ${st(5, `<p class="obnote">Your data stays in your own Google Sheet.</p>`)}`;
+  }
+  if (k === "phone") {
+    const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches, ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const inst = standalone ? `<div class="obrow"><div><b>On your home screen</b><span>Full screen, opens in one tap.</span></div><span class="obok">✓</span></div>`
+      : obInstall ? `<div class="obrow"><div><b>Add to home screen</b><span>Full screen, opens in one tap.</span></div><button type="button" class="obsmall" data-ob="install">Add</button></div>`
+      : ios ? `<div class="obrow col"><div><b>Add to home screen</b><span>Tap <svg class="ishare" viewBox="0 0 24 24" aria-label="Share"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg> then “Add to Home Screen”. It then opens full screen, like an app.</span></div></div>` : "";
+    const tog = (key, l, d) => `<div class="obrow"><div><b>${l}</b><span>${d}</span></div><button type="button" class="obsw ${settings[key] !== false ? "on" : ""}" data-obsw="${key}" role="switch" aria-checked="${settings[key] !== false}" aria-label="${l}"><i></i></button></div>`;
+    return `${st(0, `<h1>Set up your phone</h1>`)}${st(1, `<p class="oblead">Three seconds. Change any of it later.</p>`)}
+      ${inst ? st(2, inst) : ""}${st(3, tog("sound", "Rest timer sound", "A beep when rest is over."))}${st(4, tog("haptics", "Haptics", "A small tap when you save a set or pick an answer."))}
+      ${st(5, `<div class="obrow"><div><b>Light or dark</b></div><div class="obseg sm" data-obtheme="1">${["auto", "light", "dark"].map(v => `<button type="button" class="${(settings.theme || "auto") === v ? "on" : ""}" data-v="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}</div></div>`)}`;
+  }
+  // done: a summary that can be tapped to change, plus what lives in You
+  const gl = ob.goals.map(g => (GOALS.find(x => x[0] === g) || [])[1]).filter(Boolean);
+  const row = (to, l, v) => `<button type="button" class="obsum" data-jump="${to}"><span>${l}</span><b>${esc(v)}</b></button>`;
+  return `${st(0, `<h1>${nm ? `You're set,<span class="obnm">${nm}.</span>` : "You're set."}</h1>`)}<div class="obdone">${st(1, `<div class="obfig">${bodySVG(null, { front: true, nohit: true })}</div>`)}<div>
+    ${st(2, `<div class="obsums">${row("gender", "You", (GENDERS.find(g => g[0] === ob.gender) || ["", "–"])[1])}${row("height", "Height", hLabel(ob.hcm, ob.hu))}${row("weight", "Weight", wLabel(ob.wkg, ob.wu))}${row("goals", "Goals", gl.join(", ") || "–")}${row("split", "Plan", ob.split === "own" ? "My own" : (SPLITS[ob.split] || {}).name || "–")}</div>`)}</div></div>
+    ${st(3, `<h3 class="obh3">Theme</h3><div class="obskins">${Object.entries(SKINS).map(([s, [n]]) => `<button type="button" class="thtile th-${s} ${ob.skin === s ? "on" : ""}" data-obskin="${s}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span></button>`).join("")}</div>`)}
+    ${st(4, `<h3 class="obh3">Later, in You (tap your initials)</h3><ul class="oblater"><li><b>Wearable</b> None. Pick Whoop, Garmin or Fitbit to fill sleep and recovery for you.</li><li><b>Check-in fields</b> Hide what you never track.</li><li><b>Profile</b> Change any answer above.</li></ul>`)}`;
+}
+const obRange = (a, b, s) => { const o = []; for (let v = a; v <= b + 1e-9; v += s) o.push(Math.round(v * 10) / 10); return o; };
+/* scroll wheel: CSS scroll-snap does the physics; JS reads the centre item */
+const WH = 44;
+function wheels(cols) {
+  return `<div class="wheels">${cols.map(([id, vals, sel, unit]) => `<div class="wheelc"><div class="wheel" id="wh_${id}" data-wh="${id}" tabindex="0" role="spinbutton" aria-label="${unit}" aria-valuenow="${sel}" data-sel="${Math.max(0, vals.indexOf(sel))}"><div class="wl">${vals.map(v => `<div class="wi">${v}</div>`).join("")}</div></div><span class="wu">${unit}</span></div>`).join("")}</div>`;
+}
+function wheelInit(root) {
+  root.querySelectorAll(".wheel").forEach(w => {
+    const items = [...w.querySelectorAll(".wi")]; let cur = +w.dataset.sel, raf = 0;
+    w.scrollTop = cur * WH;
+    const paint = () => { raf = 0; const t = w.scrollTop / WH, k = Math.max(0, Math.min(items.length - 1, Math.round(t)));
+      for (let n = Math.max(0, k - 5); n <= Math.min(items.length - 1, k + 5); n++) { const d = n - t; items[n].style.transform = `rotateX(${(-d * 18).toFixed(1)}deg) scale(${(1 - Math.min(Math.abs(d), 3) * 0.06).toFixed(3)})`; items[n].style.opacity = String(Math.max(0.15, 1 - Math.abs(d) * 0.28).toFixed(2)); items[n].classList.toggle("on", n === k); }
+      if (k !== cur) { cur = k; w.setAttribute("aria-valuenow", items[k].textContent); haptic("tick"); obWheel(w.dataset.wh, +items[k].textContent); } };
+    paint();
+    w.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
+    w.addEventListener("click", e => { const it = e.target.closest(".wi"); if (it) w.scrollTo({ top: items.indexOf(it) * WH, behavior: "smooth" }); });
+    w.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); w.scrollTo({ top: Math.max(0, Math.min(items.length - 1, cur + (e.key === "ArrowDown" ? 1 : -1))) * WH, behavior: "smooth" }); } });
+  });
+}
+function obWheel(id, v) {
+  const g = i => { const w = $("wh_" + i); return w ? +w.querySelector(".wi.on")?.textContent || 0 : 0; };
+  if (id === "hcm") ob.hcm = v;
+  else if (id === "hft" || id === "hin") ob.hcm = (g("hft") * 12 + g("hin")) * 2.54;
+  else { ob.wTouched = true;
+    if (id === "wkg") ob.wkg = v; else if (id === "wlb") ob.wkg = v * 0.45359237; else ob.wkg = (g("wst") * 14 + g("wsl")) * 0.45359237; }
+  const r = $("obRead"); if (r) r.textContent = OB[ob.step] === "height" ? hLabel(ob.hcm, ob.hu) : wLabel(ob.wkg, ob.wu);
+}
+function obShow(swap) {
+  const stage = $("obStage"); if (!stage) return;
+  const old = stage.querySelector(".obpage:not(.out-f):not(.out-b)"), pg = document.createElement("div");
+  pg.className = "obpage " + (old ? (ob.dir > 0 ? "in-f" : "in-b") : "in-0") + " ob-" + OB[ob.step];
+  pg.innerHTML = obPage();
+  if (old && swap) { old.replaceWith(pg); pg.classList.remove("in-f", "in-b"); pg.classList.add("same"); }
+  else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), 380); } stage.append(pg); stage.scrollTop = 0; }
+  wheelInit(pg); obFit(pg); obFoot();
+  if (OB[ob.step] === "name" && !swap) { const i = $("obName"); i.addEventListener("input", () => { ob.name = i.value; obNameSize(i); const a = $("obAva"), t = esc(obInitials(i.value)); if (a && a.firstChild.textContent !== obInitials(i.value)) { a.innerHTML = `<span>${t}</span>`; a.classList.remove("tapped"); void a.offsetWidth; a.classList.add("tapped"); haptic("tick"); } obFoot(); }); setTimeout(() => i.focus({ preventScroll: true }), 60); }
+}
+function obGo(d) {
+  if (d > 0 && !obValid()) return;
+  document.activeElement?.blur?.();
+  ob.dir = d; ob.step = Math.max(0, Math.min(OB.length - 1, ob.step + d));
+  haptic("tap"); obShow();
+}
+async function obFinish(quick) {
+  if (!quick) {
+    settings.name = ob.name.trim() || settings.name; settings.height = String(Math.round(ob.hcm));
+    settings.units = { h: ob.hu, w: ob.wu }; settings.goals = ob.goals;
+    Object.assign(settings, { exp: ob.exp, days: ob.days, mins: ob.mins, split: ob.split });
+    if (ob.gender) genderSet(ob.gender); if (ob.std && !["male", "female"].includes(ob.gender)) settings.std = ob.std;
+  }
+  if (!settings.source && !ls.get("gl.onboarded")) sourceSet("None");   // new people only: an existing log keeps its fields
+  ls.set("gl.onboarded", true); saveSettings();
+  const w = quick || !ob.wTouched ? null : Math.round(ob.wkg * 10) / 10, el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
+  // a picked split opens the block builder with the answers filled in (it does not save anything by itself)
+  if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: sp.days, mins: ob.mins || 60 })); pb = null; }
+  ob = null; haptic("ok");
+  el.classList.add("bye"); el.classList.remove("on"); setTimeout(() => el.remove(), 450);
   if (w != null && D) { const i = dailyIndexFor(today0()); if (i >= 0 && i < D.daily.length) { const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 8) row.push(""); row[8] = String(w); ls.set("gl.cache", D); enqueue([{ range: `Daily!I${D0 + i}`, values: [[w]] }]); } }
-  render();
+  if (sp) location.hash = "#plan/build"; else render();
+  if (!quick && !sp) setTimeout(() => celebrate(document.querySelector(".plancard") || $("top"), 36, true), 380);
 }
+document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.id === "obName" && ob) { ev.preventDefault(); obGo(1); } });
 document.addEventListener("click", ev => {
   const b = ev.target.closest("#onboard button"); if (!b || !ob) return;
   ev.stopImmediatePropagation();
-  if (b.dataset.src) { ob.source = b.dataset.src; return drawOnboarding(); }
-  const sc = b.closest(".chips[data-set],.swatches[data-set]");
-  if (sc) { const k = sc.dataset.set; let v = b.dataset.v; if (k === "sound") v = v === "true"; settings[k] = v; saveSettings(); applyTheme(); return drawOnboarding(); }
-  const a = b.dataset.ob;
-  if (a === "skip") return obFinish();
-  if (a === "back") { obCollect(); ob.step--; return drawOnboarding(); }
-  if (a === "next") { obCollect(); if (ob.step === OB_STEPS - 1) return obFinish(); ob.step++; return drawOnboarding(); }
+  const a = b.dataset.ob, pop = () => { b.classList.remove("tapped"); void b.offsetWidth; b.classList.add("tapped"); };
+  if (a === "next") { if (OB[ob.step] === "done") return obFinish(); return obGo(1); }
+  if (a === "back") return obGo(-1);
+  if (a === "skip") return obFinish(true);
+  if (a === "install" && obInstall) { obInstall.prompt(); obInstall.userChoice.finally(() => { obInstall = null; obShow(true); }); return; }
+  if (b.closest("[data-obg]")) {
+    ob.gender = b.dataset.v; haptic("tap");
+    if (["male", "female"].includes(ob.gender)) { ob.std = ob.gender === "male" ? "m" : "f"; const gf = $("obGfig"); if (gf) { gf.innerHTML = obFig(ob.gender); gf.classList.remove("swap"); void gf.offsetWidth; gf.classList.add("swap"); } b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); setTimeout(() => ob && OB[ob.step] === "gender" && obGo(1), 280); return; }
+    ob.std = ""; return obShow(true);
+  }
+  if (b.closest("[data-obexp]")) { ob.exp = b.dataset.v; haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); setTimeout(() => ob && OB[ob.step] === "exp" && obGo(1), 280); return; }
+  const nb = b.closest("[data-obn]"); if (nb) { ob[nb.dataset.obn] = +b.dataset.v; haptic("tap"); nb.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); const ss = $("obSched"); if (ss) ss.innerHTML = obSchedTxt(); if (nb.dataset.obn === "days") { pop(); $("onboard").querySelectorAll(".obweek i").forEach((c, n) => c.classList.toggle("on", SPLIT_DAYS[ob.days].includes(n))); } obFoot(); return; }
+  if (b.dataset.split) { ob.split = b.dataset.split; haptic("tap"); $("onboard").querySelectorAll(".obsplit").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); return; }
+  if (b.closest("[data-obstd]")) { ob.std = b.dataset.v; haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); obFoot(); return; }
+  const u = b.closest("[data-obu]"); if (u) { if (ob[u.dataset.obu] === b.dataset.v) return; ob[u.dataset.obu] = b.dataset.v; haptic("tap"); return obShow(true); }
+  if (b.dataset.goal) {
+    const g = b.dataset.goal, n = ob.goals.indexOf(g); n >= 0 ? ob.goals.splice(n, 1) : ob.goals.push(g); haptic("tap");
+    $("onboard").querySelectorAll(".obgoal").forEach(q => { const k = ob.goals.indexOf(q.dataset.goal); q.classList.toggle("on", k >= 0); q.setAttribute("aria-pressed", String(k >= 0)); q.querySelector("em").textContent = k >= 0 ? k + 1 : ""; });
+    if (n < 0) pop(); obFoot(); return;
+  }
+  if (b.dataset.obsw) { const k = b.dataset.obsw, on = settings[k] === false; settings[k] = on; saveSettings(); b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); if (on) haptic("tap"); if (k === "sound" && on) { audioInit(); beep(); } return; }
+  if (b.closest("[data-obtheme]")) { settings.theme = b.dataset.v; saveSettings(); applyTheme(); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); return; }
+  if (b.dataset.obskin) { ob.skin = settings.skin = b.dataset.obskin; saveSettings(); applyTheme(); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); return; }
+  if (b.dataset.jump) { ob.dir = -1; ob.step = OB.indexOf(b.dataset.jump); haptic("tap"); obShow(); return; }
 }, true);
 
 /* ================= STRENGTH SCORE (replaces the heatmap) =================
@@ -2823,6 +3042,7 @@ const PB_PRI = [["Chest", ["Chest"]], ["Back", ["Back"]], ["Quads", ["Quads"]], 
 const PB_VOL = { new: { pri: 12, grow: 9, low: 4 }, int: { pri: 18, grow: 12, low: 5 }, adv: { pri: 24, grow: 14, low: 5 } };   // weekly fractional sets at the peak
 const PB_LOW = ["Calves", "Abs"];   // low volume unless picked as a priority
 const PB_SPLITS = {
+  2: [["Full body A", ["Chest", "Back", "Quads", "Hamstrings", "Shoulders", "Biceps", "Calves"]], ["Full body B", ["Back", "Chest", "Glutes", "Quads", "Shoulders", "Triceps", "Abs"]]],
   3: [["Full body A", ["Chest", "Back", "Quads", "Shoulders", "Biceps", "Calves"]], ["Full body B", ["Back", "Hamstrings", "Chest", "Triceps", "Shoulders", "Abs"]], ["Full body C", ["Quads", "Glutes", "Chest", "Back", "Shoulders", "Biceps", "Triceps"]]],
   4: [["Upper 1", ["Chest", "Back", "Shoulders", "Biceps", "Triceps"]], ["Lower 1", ["Quads", "Hamstrings", "Glutes", "Calves", "Abs"]], ["Upper 2", ["Back", "Chest", "Shoulders", "Triceps", "Biceps"]], ["Lower 2", ["Hamstrings", "Quads", "Glutes", "Calves", "Abs"]]],
   5: [["Upper", ["Chest", "Back", "Shoulders", "Biceps", "Triceps"]], ["Lower", ["Quads", "Hamstrings", "Glutes", "Calves"]], ["Push", ["Chest", "Shoulders", "Triceps"]], ["Pull", ["Back", "Biceps", "Shoulders"]], ["Legs", ["Hamstrings", "Quads", "Glutes", "Calves", "Abs"]]],
@@ -2909,7 +3129,7 @@ function viewBuilder() {
   const o = pb.o, ch = (key, opts, multi) => `<div class="chips ${multi ? "" : "eq"}" ${multi ? "" : `style="--n:${opts.length}"`} data-pb="${key}" ${multi ? 'data-multi="1"' : ""}>${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${(multi ? o[key].includes(v) : String(o[key]) === String(v)) ? "on" : ""}">${l}</button>`).join("")}</div>`;
   let h = `<section class="card"><h2>Build a new block</h2><p class="sub">Answers in, a full block out: weekly sets per muscle, exercises from your Library, a ramp to the peak and a deload. Same rules as your current plan.</p>
     <div class="pbq"><label>Training age</label>${ch("exp", [["new", "Under 1 yr"], ["int", "1–3 yrs"], ["adv", "3+ yrs"]])}</div>
-    <div class="pbq"><label>Days a week</label>${ch("days", [[3, "3"], [4, "4"], [5, "5"], [6, "6"]])}</div>
+    <div class="pbq"><label>Days a week</label>${ch("days", [[2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]])}</div>
     <div class="pbq"><label>Minutes a session</label>${ch("mins", [[45, "45"], [60, "60"], [75, "75"], [90, "90"]])}</div>
     <div class="pbq"><label>Equipment</label>${ch("kit", Object.entries(KITS))}</div>
     <div class="pbq"><label>Priority muscles <span class="u">up to 3</span></label>${ch("pri", PB_PRI.map(([l]) => [l, l]), true)}</div>
