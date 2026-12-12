@@ -163,7 +163,8 @@ function planFor(dt) {
 /* ---------------- router ---------------- */
 const VIEWS = { today: viewToday, train: viewTrain, progress: viewProgress, plan: viewPlan, me: viewMe };
 let route = "today", meBack = "#today", lastRoute = "today";
-const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motionMQ = matchMedia("(prefers-reduced-motion: reduce)");
+let reduceMotion = motionMQ.matches || settings.motion === "less";
 /* motion: the page slides in from the side of the tab you came from, cards rise one after another, numbers count up */
 function animateIn(dir) {
   if (reduceMotion) return;
@@ -358,7 +359,7 @@ function dayParts(i) {
 }
 /* confetti burst from an element; shapes come from the theme (--cf) */
 function celebrate(el, n = 40, big) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !el) return;
+  if (reduceMotion || !el) return;
   const R = el.getBoundingClientRect(), cs = getComputedStyle(document.documentElement), shapes = (cs.getPropertyValue("--cf").replace(/['"]/g, "").trim() || "■ ▲ ●").split(/\s+/), cols = ["--red", "--cyan", "--pink", "--grn"].map(v => cssCol(v, "#FF5A1F"));
   const box = document.createElement("div"); box.className = "confetti"; box.style.left = R.left + R.width / 2 + "px"; box.style.top = R.top + Math.min(R.height / 2, 80) + "px";
   for (let k = 0; k < n; k++) { const sp = document.createElement("i"), a = Math.random() * Math.PI * 2, d = (big ? 90 : 50) + Math.random() * (big ? 170 : 90);
@@ -1161,9 +1162,9 @@ function regionPlan(w) {
   return plan;
 }
 /* ================= ME =================
-   Grouped sections with a sticky search and jump bar. Sections start closed; the open ones are kept on this phone.
+   Grouped sections with a sticky search (the jump bar went in 1.18.0: all sections fit on about one screen when closed). Sections start closed; the open ones are kept on this phone.
    Search hides every row whose text (or data-k words) does not hold all the typed words. */
-const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["import", "Import"], ["quick", "Quick log"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
+const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["access", "Accessibility"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
 let meOpen = new Set(ls.get("gl.meOpen", [])), meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
 const meSec = (id, sub, body) => `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
 const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
@@ -1172,8 +1173,7 @@ function viewMe() {
   if (ME_SECS.some(x => x[0] === subRoute) && !meOpen.has(subRoute)) { meOpen = new Set([subRoute]); ls.set("gl.meOpen", [subRoute]); }
   const email = ls.get("gl.email", "");
   $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>You</h1><div class="sub">${esc(settings.name || "")} · ${esc(email || "Signed in with Google")}</div></div><button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div>
-    <div class="msearch"><input id="meQ" type="search" class="txt" placeholder="Search settings" autocomplete="off" enterkeyhint="search" value="${esc(meQ)}" aria-label="Search settings"></div>
-    <nav class="mjump" aria-label="Jump to">${ME_SECS.map(([k, l]) => `<button type="button" data-mj="${k}">${l.split(" ")[0]}</button>`).join("")}</nav></div>`;
+    <div class="msearch"><input id="meQ" type="search" class="txt" placeholder="Search settings" autocomplete="off" enterkeyhint="search" value="${esc(meQ)}" aria-label="Search settings"></div></div>`;
   const src = settings.source, wh = WEAR_HOW[src], hid = (settings.hideF || []).length, skin = (SKINS[settings.skin || "nut"] || ["Nut"])[0];
   let h = meSec("profile", esc(settings.name || "Name, body, goals"), `
     <div class="f" data-k="name"><label for="pName">Name</label><input id="pName" type="text" class="txt" data-set="name" value="${esc(settings.name)}"></div>
@@ -1188,17 +1188,16 @@ function viewMe() {
     <div class="f" data-k="block date monday week start"><label for="pStart">Week 1 start<span class="u">A Monday. Move it if you miss days.</span></label><input id="pStart" type="date" data-act="start" value="${esc(tgt("Week 1 start"))}"></div>`);
   h += meSec("look", `${esc(skin)} · ${esc((settings.theme || "auto")[0].toUpperCase() + (settings.theme || "auto").slice(1))}`, `
     <div class="f wide" data-k="dark mode light mode night"><label>Light or dark<span class="u">Auto follows your phone.</span></label>${chipsRow("theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], settings.theme || "auto")}</div>
-    ${themeRow()}
-    <div class="f wide" data-k="rest timer beep audio sound"><label>Rest timer sound</label>${chipsRow("sound", [[true, "On"], [false, "Off"]], settings.sound)}</div>
-    <div class="f wide" data-k="haptics vibrate vibration buzz tap"><label>Haptics<span class="u">A small tap when you save.</span></label>${chipsRow("haptics", [[true, "On"], [false, "Off"]], settings.haptics !== false)}</div>`);
+    ${themeRow()}`);
+  h += meSec("access", accSub(), accRows());
   h += meSec("wear", esc(src || "Not set"), `
     <div class="f wide" data-k="whoop garmin fitbit apple watch device tracker"><label>Your wearable${src === "None" ? `<span class="u">Recovery and sleep-stage fields are hidden on Today.</span>` : ""}</label><div class="chips" data-set="source">${WEAR_SRC.map(v => `<button type="button" data-v="${v}" class="${src === v ? "on" : ""}">${v}</button>`).join("")}</div></div>
     ${wh ? `<div class="f" data-k="import sync zip export ${esc(src)} sleep recovery"><label>Import ${esc(src)} data<span class="u">Fills ${esc(wh.fills)}. Keeps what you typed.</span></label><label class="btn alt">Choose zip<input id="whoopFile" type="file" accept=".zip,.csv,.json" hidden></label>
       <div class="fx">${how(wh.get, "How to get the zip")}</div><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>`
     : src && src !== "None" ? `<p class="fx mrow">No ${esc(src)} import yet. Type the values on Today.</p>` : !src ? `<p class="fx mrow">Pick yours to see how to import its data.</p>` : ""}`);
-  h += meSec("import", "Old workouts, your own tabs", histRow());
+  h += meSec("import", "Came from another app?", histRow());
   h += friendFeedbackSec();
-  h += meSec("quick", "+1 set in one tap", quickRows());
+  h += meSec("quick", "Log a set from your home screen", quickRows());
   h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein. Turn off what you never track.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}</button>`).join("")}</div>`).join("")}</div>`);
   h += spotifyRows();
   h += meSec("app", `v${esc(CFG.version || "")} · ${queue.length ? queue.length + " waiting" : "all saved"}`, `
@@ -1210,6 +1209,17 @@ function viewMe() {
     <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>`);
   $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + h;
   if (meQ) meFilter();
+}
+const accSub = () => [settings.cv === "safe" ? "Colour-blind safe" : settings.cv === "grey" ? "Greyscale" : "", settings.ts === "l" ? "Large text" : settings.ts === "xl" ? "Larger text" : "", settings.motion === "less" ? "Less motion" : "", settings.contrast === "more" ? "More contrast" : ""].filter(Boolean).join(" · ") || "Colours, text size, motion, sound";
+function accRows() {
+  return `    <div class="f wide" data-k="colour blind color blind colourblind protanopia deuteranopia tritanopia achromatopsia red green blue yellow greyscale grayscale vision"><label>Colour vision<span class="u">Colour-blind safe: for red-green and blue-yellow colour blindness. Greyscale: for no colour vision.</span></label>${chipsRow("cv", [["", "Standard"], ["safe", "Colour-blind safe"], ["grey", "Greyscale"]], settings.cv || "")}</div>
+    <div class="f wide" data-k="text size font size bigger larger zoom read"><label>Text size<span class="u">Makes everything in the app bigger.</span></label>${chipsRow("ts", [["", "Standard"], ["l", "Large"], ["xl", "Larger"]], settings.ts || "")}</div>
+    <div class="f wide" data-k="contrast high contrast faint grey text readability"><label>Contrast<span class="u">Darker small text and lines.</span></label>${chipsRow("contrast", [["", "Standard"], ["more", "More"]], settings.contrast || "")}</div>
+    <div class="f wide" data-k="motion animation reduce motion dizzy vestibular"><label>Motion<span class="u">Less stops slides and confetti. Auto follows your phone.</span></label>${chipsRow("motion", [["", "Auto"], ["less", "Less"]], settings.motion || "")}</div>
+    <div class="f wide" data-k="rest timer beep audio sound hearing"><label>Rest timer sound<span class="u">A beep when rest is over.</span></label>${chipsRow("sound", [[true, "On"], [false, "Off"]], settings.sound)}</div>
+    <div class="f wide" data-k="haptics vibrate vibration buzz tap"><label>Haptics<span class="u">A small tap when you save a set.</span></label>${chipsRow("haptics", [[true, "On"], [false, "Off"]], settings.haptics !== false)}</div>
+    <div class="f wide" data-k="dictation diction speak voice talk typing microphone mic"><label>Speak instead of typing<span class="u">Tap the mic on your keyboard in any text box.</span></label></div>
+    <div class="f wide" data-k="screen reader voiceover talkback blind read aloud"><label>Screen readers<span class="u">VoiceOver (iPhone) and TalkBack (Android) read the app aloud. Turn them on in your phone's Accessibility settings.</span></label></div>`;
 }
 function meFilter() {
   const words = meQ.toLowerCase().split(/\s+/).filter(Boolean); let any = false;
@@ -1226,17 +1236,14 @@ document.addEventListener("toggle", ev => {
   const s = ev.target; if (!s.matches || !s.matches("details.msec") || meQ) return;
   s.open ? meOpen.add(s.dataset.ms) : meOpen.delete(s.dataset.ms); ls.set("gl.meOpen", [...meOpen]);
 }, true);
-document.addEventListener("click", ev => {
-  const b = ev.target.closest("[data-mj]"); if (!b) return;
-  const id = b.dataset.mj;
-  if (meQ) { meQ = ""; $("meQ").value = ""; meFilter(); }
-  meOpen = new Set([id]); ls.set("gl.meOpen", [id]);
-  document.querySelectorAll("details.msec").forEach(s => { s.open = s.dataset.ms === id; });
-  const el = $("ms-" + id); if (!el) return;
-  const y = el.getBoundingClientRect().top + scrollY - $("top").offsetHeight - 8;
-  scrollTo({ top: Math.max(0, y), behavior: reduceMotion ? "auto" : "smooth" });
-});
-function applyTheme() { applyAccent(); const t = settings.theme || "auto"; if (t === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; }
+function applyTheme() {
+  applyAccent(); const R = document.documentElement, t = settings.theme || "auto"; if (t === "auto") delete R.dataset.theme; else R.dataset.theme = t;
+  // accessibility: colour vision (safe / grey), text size (l / xl), motion (less), contrast (more)
+  const put = (k, v) => v ? (R.dataset[k] = v) : delete R.dataset[k];
+  put("cv", ["safe", "grey"].includes(settings.cv) ? settings.cv : ""); put("ts", ["l", "xl"].includes(settings.ts) ? settings.ts : "");
+  put("motion", settings.motion === "less" ? "less" : ""); put("contrast", settings.contrast === "more" ? "more" : "");
+  reduceMotion = motionMQ.matches || settings.motion === "less";
+}
 
 /* ================= events ================= */
 document.addEventListener("click", async ev => {
@@ -1992,8 +1999,10 @@ async function importHistory(file) {
     const text = await file.text(), res = histRows(text, settings.histUnit || "kg");
     if (res.err) return say(res.err);
     if (!res.rows.length) return say("No sets found in that file.");
+    histLast = { rows: res.rows, source: res.source };
     say(await saveHistory(res.rows, res.source, say));
   } catch (e) { say(e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read that file. Use a CSV export."); }
+  finally { if (histLast && route === "me") render(); }
 }
 async function saveHistory(rows, source, say) {
     const res = { rows, source };
@@ -2094,13 +2103,62 @@ function askColumns(scan) {
   });
 }
 
-function histRow() {   // Me › Import: compact rows; ids histFile / histStatus and data-act histunit / histtabs are used by the import code
-  const own = settings.sheetMode === "own";
-  return `<div class="f" data-k="old workouts history strong hevy csv spreadsheet import"><label>Old workouts<span class="u">Strong, Hevy or any CSV. Your log stays as it is.</span></label><label class="btn alt">Choose CSV<input id="histFile" type="file" accept=".csv,text/csv,text/plain" hidden></label>
-    <div class="fx hrow"><div class="chips mini" data-act="histunit">${["kg", "lb"].map(u => `<button type="button" data-v="${u}" class="${(settings.histUnit || "kg") === u ? "on" : ""}">${u}</button>`).join("")}</div>${how(["Strong: Settings → Export data.", "Hevy: Settings → Export &amp; import data → Export workouts.", "Other apps or sheets: save as CSV with Date, Exercise, Weight and Reps.", "Pick kg or lb to match the file, then Choose CSV. Sets go to a History tab."])}</div>
-    <div class="fx" id="histStatus">${esc(histMsg)}</div></div>
+function histRow() {   // Me › Import; ids histFile / histStatus and data-act histunit / histtabs are used by the import code
+  const own = settings.sheetMode === "own", n = histLast ? new Set(histLast.rows.map(r => r[0])).size : 0;
+  return `<p class="sub mrow" data-k="import another app switch strong hevy fitbod">Bring your workouts here. The app turns your last 4 weeks into a plan.</p>
+    <div class="f" data-k="old workouts history strong hevy fitbod csv spreadsheet import export"><label>From another app<span class="u">Strong, Hevy, Fitbod, or any CSV file</span></label><label class="btn alt">Choose file<input id="histFile" type="file" accept=".csv,text/csv,text/plain" hidden></label>
+    <div class="fx hrow"><div class="chips mini" data-act="histunit" aria-label="Weight unit in the file">${["kg", "lb"].map(u => `<button type="button" data-v="${u}" class="${(settings.histUnit || "kg") === u ? "on" : ""}">${u}</button>`).join("")}</div>${how([
+      "<b>Strong</b>: Profile → Settings → Export data. Save the CSV to Files.",
+      "<b>Hevy</b>: Profile → Settings → Export &amp; import data → Export workouts.",
+      "<b>Fitbod</b>: Log → Settings → Export workout data. It comes by email.",
+      "<b>Other apps or a spreadsheet</b>: save it as CSV with Date, Exercise, Weight and Reps columns.",
+      "Pick kg or lb to match the file. Then tap Choose file.",
+      "No export in your app? Make the plan in Plan → Build."], "How to export")}</div>
+    <div class="fx" id="histStatus">${esc(histMsg)}</div>
+    ${histLast ? `<button type="button" class="btn full" data-act="histplan" style="grid-column:1/-1;margin-top:6px">Make it my plan</button><div class="fx">From your last 4 weeks of ${esc(histLast.source)} workouts (${n} day${n === 1 ? "" : "s"} in the file). You see the plan before it is saved.</div>` : ""}</div>
     ${own ? `<div class="f wide" data-k="own sheet tabs plan read import"><label>Your own sheet<span class="u">Read sets and a plan from your own tabs.</span></label><div class="b2"><button type="button" class="btn alt" data-act="histtabs">Read my tabs</button><a class="btn alt" href="#plan/import">Use my plan</a></div></div>` : ""}`;
 }
+/* Plan from imported history: apps export workouts, not routines, so the routine is rebuilt from the last 4 weeks.
+   Sessions = workout names (or weekdays when there is none), exercises in their usual order, sets = median per session,
+   reps = the middle half of the reps done, RIR from RPE when the file has it. */
+let histLast = null;   // { rows, source } from the last CSV read
+function planFromHistory(rows) {
+  const ok = rows.filter(r => ["normal", "failure", ""].includes(String(r[6] || "normal")) && num(r[8]) > 0);
+  if (!ok.length) return null;
+  const last = ok.reduce((m, r) => r[0] > m ? r[0] : m, ""), from = new Date(new Date(last).getTime() - 27 * 864e5).toISOString().slice(0, 10);
+  const rec = ok.filter(r => r[0] >= from), WDN = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  const ses = new Map();   // name -> { dates:Set, wd:{}, ex: Map(name -> { pos:[], sets:{date:n}, reps:[], rpe:[] }) }
+  for (const r of rec) {
+    const wd = new Date(r[0] + "T12:00:00").getDay(), name = String(r[3] || "").trim() || WDN[wd][0].toUpperCase() + WDN[wd].slice(1);
+    const s = ses.get(name) || (ses.set(name, { name, dates: new Set(), wd: {}, ex: new Map() }), ses.get(name));
+    if (!s.dates.has(r[0])) { s.dates.add(r[0]); s.wd[wd] = (s.wd[wd] || 0) + 1; }
+    const e = s.ex.get(r[4]) || (s.ex.set(r[4], { name: r[4], first: {}, sets: {}, reps: [], rpe: [] }), s.ex.get(r[4]));
+    if (e.first[r[0]] == null) e.first[r[0]] = Object.keys(e.first).length + s.ex.size * 100;
+    e.sets[r[0]] = (e.sets[r[0]] || 0) + 1; e.reps.push(num(r[8])); if (num(r[9])) e.rpe.push(num(r[9]));
+  }
+  const med = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[Math.floor((b.length - 1) / 2)] : null; };
+  const q = (a, f) => { const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(f * b.length))]; };
+  let list = [...ses.values()].sort((a, b) => b.dates.size - a.dates.size).slice(0, 6);
+  list = list.map(s => {
+    const order = [...s.ex.values()].map((e, k) => ({ e, k })).sort((a, b) => a.k - b.k).map(o => o.e)
+      .filter(e => Object.keys(e.sets).length >= Math.min(2, s.dates.size) || s.dates.size === 1);
+    const wd = +Object.entries(s.wd).sort((a, b) => b[1] - a[1])[0][0];
+    return { name: s.name, day: wd >= 1 && wd <= 6 ? WDN[wd] : "", count: s.dates.size, ex: order.map(e => {
+      const lo = q(e.reps, .25), hi = q(e.reps, .75), rpe = med(e.rpe);
+      return { name: e.name, sets: Math.max(1, Math.min(10, Math.round(med(Object.values(e.sets))))), reps: lo === hi ? String(lo) : lo + "-" + hi, rir: rpe != null ? String(Math.max(0, Math.round(10 - rpe))) : "1-2", group: guessGroup(e.name) };
+    }) };
+  }).filter(s => s.ex.length);
+  if (!list.length) return null;
+  const days = list.map(s => s.day); if (!(days.every(Boolean) && new Set(days).size === days.length)) list.forEach(s => s.day = "");
+  else list.sort((a, b) => WDN.indexOf(a.day) - WDN.indexOf(b.day));
+  return { weeks: Array.from({ length: 9 }, (_, i) => ({ w: i + 1, deload: false, sessions: list })) };
+}
+document.addEventListener("click", ev => {
+  if (!ev.target.closest("[data-act=histplan]") || !histLast) return; ev.stopImmediatePropagation();
+  const plan = planFromHistory(histLast.rows);
+  if (!plan) { histMsg = "No working sets with reps in the last 4 weeks of that file."; return render(); }
+  imp = { plan, msg: "", src: histLast.source }; location.hash = "#plan/import";
+}, true);
 document.addEventListener("change", ev => { if (ev.target.id === "histFile" && ev.target.files[0]) { importHistory(ev.target.files[0]); ev.target.value = ""; } });
 document.addEventListener("click", ev => { if (ev.target.closest("[data-act=histtabs]")) { ev.stopImmediatePropagation(); importOwnTabs(); } }, true);
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=histunit] button"); if (!b) return; ev.stopImmediatePropagation();
@@ -2339,6 +2397,8 @@ const stdOf = n => { if (machOf(n).cal === "scale" && !/\bleg\b|calf|squat|adduc
   const e = STD.find(s => s[0].test(n)); return e && e[1] ? { t: e[1], f: e[2] || 1, bw: typeof e[1] === "string", low: LOWER.test(n) } : null; };
 const TIERS = [["Beginner", 0, "#8C877C"], ["Novice", 20, "#19D3DA"], ["Intermediate", 40, "#B8F03A"], ["Advanced", 60, "#FF5A1F"], ["Elite", 80, "#FF2E7E"], ["World Class", 95, "#FFC83D"]];
 // rank colours per theme: Beginner -> World Class, from quiet to loud in that theme's palette
+// colour-blind safe ranks (cividis): ordered from dark to light, so they stay apart for red-green, blue-yellow and no-colour sight
+const TIER_CVD = ["#163770", "#4f576c", "#777777", "#a39a74", "#d4c15f", "#fee838"];
 const TIER_SKIN = {
   nut: ["#8C877C", "#19D3DA", "#B8F03A", "#FF5A1F", "#FF2E7E", "#FFC83D"],
   sugar: ["#8E6F7E", "#D9468F", "#B0127A", "#8A3FD1", "#5B2FB5", "#C99700"],   // darker: the pale pinks were unreadable on the pink card
@@ -2350,7 +2410,7 @@ const TIER_SKIN = {
   varsity: ["#A7A99F", "#4A7BB7", "#3FA27A", "#C9A44C", "#B3243A", "#6B3FA0"],
   arcade: ["#6A5A9A", "#00F0FF", "#39FF14", "#FFE600", "#FF3CAC", "#FF9100"]
 };
-function applyTierColours() { const p = TIER_SKIN[settings.skin] || TIER_SKIN.nut; TIERS.forEach((t, i) => t[2] = p[i]); }
+function applyTierColours() { const p = ["safe", "grey"].includes(settings.cv) ? TIER_CVD : TIER_SKIN[settings.skin] || TIER_SKIN.nut; TIERS.forEach((t, i) => t[2] = p[i]); }
 const SG = [["Chest", [0, 1]], ["Shoulders", [8, 9, 10]], ["Back", [11, 12]], ["Traps", [13]], ["Biceps", [14]], ["Triceps", [15, 16]], ["Forearms", [17]], ["Abs", [18]], ["Quads", [2, 3]], ["Hamstrings", [4]], ["Glutes", [6]], ["Adductors", [5]], ["Calves", [7]]];
 function tierOf(s) {
   let k = 0; TIERS.forEach((t, i) => { if (s >= t[1]) k = i; });
@@ -2808,7 +2868,7 @@ function quickRows() {   // +1 set: iPhone uses a Shortcut; Android uses the ins
     inst ? "The app is installed." : `Install the app: Chrome menu ⋮ → <b>Add to Home screen</b> or <b>Install app</b>.${obInstall ? ` <button type="button" class="linkbtn" data-act="meinstall">Install now</button>` : ""}`,
     "Press and hold the app icon. Tap <b>+1 set</b>.", "To make it one tap: drag <b>+1 set</b> from that menu to your home screen."]
     : ["Copy the link.", "Shortcuts app → + → <b>Open URLs</b> → paste the link. Name it “+1 set”.", "Add it to the Home Screen, or to Settings → Accessibility → Touch → <b>Back Tap</b>.", "It opens Safari, so sign in there once."];
-  return `<div class="f wide" data-k="shortcut quick log +1 set one tap iphone android back tap home screen"><label>+1 set<span class="u">Logs the next set like your last one.</span></label>
+  return `<div class="f wide" data-k="shortcut quick log +1 set one tap iphone android back tap home screen"><label>+1 set button<span class="u">One tap logs your next set with the same weight and reps as the last one, so you do not open the app between sets. To change a set, edit it on the card.</span></label>
     <div class="chips eq mini" style="--n:2" data-act="meos">${[["iphone", "iPhone"], ["android", "Android"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${meOS === v ? "on" : ""}">${l}</button>`).join("")}</div>
     <ol class="steps">${steps.map(t => `<li>${t}</li>`).join("")}</ol>
     ${meOS === "iphone" ? `<div class="row"><input readonly value="${esc(QUICK_URL)}" class="txt" id="qurl" aria-label="Link"><button type="button" class="btn alt" data-act="copyq">Copy</button></div>` : ""}</div>`;
@@ -3196,21 +3256,23 @@ function viewImport() {
   const own = settings.sheetMode === "own";
   if (!imp && own && (settings.planTabs || []).length) { imp = { msg: "Reading your plan…" }; readPlanTabs().then(p => { imp = { plan: p, msg: p ? "" : "No exercises found in your plan tabs." }; if (route === "plan" && subRoute === "import") render(); }).catch(e => { imp = { msg: "Could not read your sheet: " + (e.msg || e.code || "error") }; render(); }); }
   const p = imp && imp.plan, chk = p ? planCheck(p) : null;
+  if (imp && imp.src) return `<section class="card"><h2>Your plan from ${esc(imp.src)}</h2><p class="sub">Made from your last 4 weeks: each workout, its exercises in your usual order, and your usual sets and reps. The same every week. You can change anything later in Plan.</p></section>` + impPreview(p, chk);
   return `<section class="card"><h2>Bring in your own plan</h2>
     ${!own ? `<p class="sub">This works for people who set up the app with their own Google Sheet. You can also build a plan in Build.</p>` :
       !(settings.planTabs || []).length ? `<p class="sub">No plan tabs found yet. A plan tab has an Exercise column (and usually Day, Sets and Reps). Read your sheet again after you add one.</p>` :
       `<p class="sub">From your tab${settings.planTabs.length > 1 ? "s" : ""}: ${esc(settings.planTabs.join(", "))}. Same sets every week; change anything later in Plan.</p>`}
     ${own ? `<button type="button" class="btn alt full" data-act="impscan">Read my sheet again</button>` : ""}
     ${imp && imp.msg ? `<p class="fx">${esc(imp.msg)}</p>` : ""}</section>
-    ${p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(WD["D" + planDays(p.weeks[0].sessions)[si]] || "")} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b><span>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}</span></div>`).join("")}</div></section>`).join("")}
-      <section class="card">${chk.err ? `<p class="msg warn">${esc(chk.err)}</p>` : `<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>` : ""}`;
+    ${impPreview(p, chk)}`;
 }
+const impPreview = (p, chk) => p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(WD["D" + planDays(p.weeks[0].sessions)[si]] || "")} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b><span>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}</span></div>`).join("")}</div></section>`).join("")}
+      <section class="card">${chk.err ? `<p class="msg warn">${esc(chk.err)}</p>` : `<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>`  : "";
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=impscan],[data-act=impuse],[data-act=pbuse]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = null; return render(); }
   const plan = b.dataset.act === "pbuse" ? pb && pb.plan : imp && imp.plan, out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
   b.disabled = true; b.textContent = "Saving…";
-  try { const warn = await writePlan(plan); haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { location.hash = "#plan/week"; }, 900); }
+  try { const warn = await writePlan(plan); haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { imp = null; location.hash = "#plan/week"; }, 900); }
   catch (e) { out.textContent = e.msg || ("Could not save: " + (e.code || "error")); b.disabled = false; b.textContent = "Try again"; }
 }, true);
 /* ================= Block builder (roadmap 27 + 28) =================
