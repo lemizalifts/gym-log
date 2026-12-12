@@ -1,6 +1,6 @@
 // Network first for the app files (so updates show at once), cache as the fallback when offline.
-const CACHE = "gymnut-v59";
-const SHELL = ["./", "./index.html", "./app.css", "./app.js", "./exercises.js", "./config.js", "./manifest.webmanifest",
+const CACHE = "gymnut-v60";
+const SHELL = ["./", "./index.html", "./app.css", "./app.js", "./exercises.js", "./standards.js", "./config.js", "./manifest.webmanifest",
   "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./fonts/barlow-condensed-latin-600-normal.woff2",
   "./fonts/barlow-condensed-latin-700-normal.woff2", "./fonts/inter-latin-400-normal.woff2",
   "./fonts/inter-latin-500-normal.woff2", "./fonts/inter-latin-600-normal.woff2", "./fonts/dela-gothic-one-latin-400-normal.woff2"];

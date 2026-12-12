@@ -2980,38 +2980,16 @@ document.addEventListener("click", ev => {
    Per exercise: best estimated 1RM (load x (1 + (reps + RIR) / 30), machine pulley ratio applied) against
    community standards for that movement, scaled to your bodyweight. Per muscle: credit-weighted average of the
    exercises that train it (Library credits). Machines differ between gyms, so this is an estimate, not a world rank. */
-// Male 1RM standards in kg for a lifter of about 80 kg: Beginner, Novice, Intermediate, Advanced, Elite (Strength Level community data). f = factor for a variant.
-const STD = [
-  // travel and dumbbell lifts (per hand for one-arm dumbbell lifts); bodyweight-only moves have no score
-  [/inverted row|push-up|plank|single-leg calf/i, null], [/db row|dumbbell row/i, [16, 28, 44, 62, 82]], [/db shoulder press/i, [10, 18, 28, 40, 53]], [/db lateral raise/i, [4, 8, 14, 21, 29]],
-  [/rear delt fly/i, [3, 7, 12, 18, 25]], [/goblet/i, [12, 24, 40, 60, 82]], [/bulgarian/i, [10, 24, 44, 70, 100]], [/db hammer/i, [9, 15, 23, 32, 42]], [/db overhead triceps/i, [8, 15, 25, 37, 50]],
-  [/pendulum/i, [54, 98, 157, 231, 315], .9], [/hack squat/i, [54, 98, 157, 231, 315]], [/belt squat/i, [64, 93, 130, 173, 219], 1.1],
-  [/leg press/i, [96, 153, 227, 316, 414]], [/leg extension/i, [35, 61, 96, 139, 186]], [/seated leg curl/i, [29, 50, 79, 114, 154]],
-  [/leg curl/i, [23, 40, 64, 93, 126]], [/calf/i, [39, 72, 119, 177, 243]], [/romanian|\brdl\b/i, [55, 84, 120, 164, 211]],
-  [/adduction/i, [32, 64, 109, 167, 233]], [/machine lateral|atlantis|lateral raise machine/i, [15, 32, 57, 89, 126]], [/lateral raise/i, [1, 7, 18, 36, 58]],
-  [/reverse pec deck|reverse machine fly/i, [23, 40, 64, 93, 126]], [/reverse.*fly/i, [9, 16, 26, 37, 50]],
-  [/incline press machine|incline.*press.*machine/i, [32, 57, 90, 131, 177], .85], [/chest press|converging/i, [32, 57, 90, 131, 177]],
-  [/db press|dumbbell press|db bench/i, [16, 27, 41, 59, 78], .9], [/pec deck|machine fly|pec fly|hoist/i, [37, 58, 85, 118, 154]], [/fly/i, [5, 18, 39, 68, 103]],
-  [/pull-?up|chin-?up/i, "pull"], [/\bdip/i, "dip"],
-  [/single-arm cable pulldown/i, [39, 58, 82, 110, 142], .5], [/pulldown/i, [39, 58, 82, 110, 142]],
-  [/t-bar/i, [37, 59, 89, 124, 164]], [/machine row|chest-supported/i, [37, 59, 89, 124, 164]], [/row\b/i, [41, 61, 86, 115, 147]],
-  [/shrug/i, [60, 95, 140, 190, 245]], [/crunch/i, [18, 42, 77, 122, 175]], [/pushdown/i, [17, 34, 57, 86, 119]],
-  [/cross-body|single-arm.*extension/i, [13, 24, 40, 60, 83], .5], [/extension/i, [13, 24, 40, 60, 83]],
-  [/preacher/i, [18, 29, 43, 60, 79]], [/overhead bicep curl machine/i, [21, 36, 57, 81, 109], .85], [/machine.*curl|curl machine/i, [21, 36, 57, 81, 109]],
-  [/db curl|dumbbell curl/i, [9, 15, 23, 32, 42], .85], [/hammer|cable.*curl/i, [13, 29, 51, 81, 115], .9], [/curl/i, [13, 29, 51, 81, 115]]
-];
-const BWSTD = { pull: [1, 1.1, 1.35, 1.6, 1.85], dip: [1, 1.2, 1.5, 1.8, 2.1] }, BWSTD_F = { pull: [.6, .8, 1.05, 1.25, 1.45], dip: [.6, .85, 1.1, 1.35, 1.6] };
-// women's standards (Strength Level): about 35-50% of the men's numbers for upper-body machines, 55-73% for legs; women's numbers are for a lifter of about 65 kg
-const FEM_UP = [.33, .4, .45, .48, .5], FEM_LO = [.54, .61, .67, .7, .73], LOWER = /squat|leg|calf|romanian|\brdl\b|adduction|hip|glute|lunge|deadlift/i;
-// a cable fly done on a plate or stack pec-fly machine (machine text says so) uses the machine standard
-/* A machine measured with a luggage scale gives the real force at the handles (both handles together). That is compared with
-   the cable or barbell standard for the movement, where the number on the stack is close to the force at the handle. */
-const FORCE = [[/fly|pec deck/i, [10, 36, 78, 136, 206]], [/lateral/i, [2, 14, 36, 72, 116]], [/incline.*press/i, [49, 70, 96, 127, 160], .85], [/press/i, [49, 70, 96, 127, 160]],
-  [/row\b/i, [41, 61, 86, 115, 147]], [/pulldown/i, [39, 58, 82, 110, 142]], [/curl/i, [13, 29, 51, 81, 115]], [/extension|pushdown/i, [17, 34, 57, 86, 119]]];
+// Strength standards: our own tables (standards.js, window.GN_STD): squat, bench and deadlift from OpenPowerlifting (public domain),
+// other lifts from published study ratios (grade B/C) or our estimates (grade D, shown as "estimate"). Men and women,
+// bodyweight rows 50-140 kg, interpolated at the lifter's bodyweight on the day. First matching regex wins (specific first).
+const GSTD = ((window.GN_STD || {}).lifts || []).map(x => Object.assign({}, x, { rx: new RegExp(x.re, "i") })), GSTD_BW = (window.GN_STD || {}).bw || [];
 const FREE = /\bDB\b|dumbbell|barbell|romanian|\brdl\b|pull-?up|chin-?up|\bdip/i;
-const stdOf = n => { if (machOf(n).cal === "scale" && !/\bleg\b|calf|squat|adduction|shrug|crunch|reverse/i.test(n)) { const f = FORCE.find(s => s[0].test(n)); if (f) return { t: f[1], f: f[2] || 1, bw: false, measured: true, low: false }; }
+const stdOf = n => {
   const m = ((prog[n] || {}).machine || "") + " " + (((D.mach || [])[machRow(n)] || [])[6] || ""); if (/cable fly/i.test(n) && /pec|hoist|machine/i.test(m)) n = "machine fly";
-  const e = STD.find(s => s[0].test(n)); return e && e[1] ? { t: e[1], f: e[2] || 1, bw: typeof e[1] === "string", low: LOWER.test(n) } : null; };
+  const e = GSTD.find(s => s.rx.test(n)); if (!e || e.g === "-" || !e.M) return null;
+  return { t: e, g: e.g, key: e.k, unit: e.u, bw: /^bodyweight/.test(e.u), est: e.g === "D", measured: machOf(n).cal === "scale" };
+};
 const TIERS = [["Beginner", 0, "#A29D93"], ["Novice", 20, "#3CCB5A"], ["Intermediate", 40, "#3B8CFF"], ["Advanced", 60, "#A45CFF"], ["Elite", 80, "#FFC23D"], ["World Class", 95, "#FF3B4E"]];
 // rank colours per theme: Beginner -> World Class, from quiet to loud in that theme's palette
 // colour-blind safe ranks (cividis): ordered from dark to light, so they stay apart for red-green, blue-yellow and no-colour sight
@@ -3037,8 +3015,11 @@ function tierOf(s) {
 }
 // score <-> 1RM ratio, piecewise linear through the standards
 function curve(st, bw) {
-  const fem = settings.std === "f", fk = st.low ? FEM_LO : FEM_UP;
-  const t = st.bw ? (fem ? BWSTD_F : BWSTD)[st.t].map(r => r * bw) : st.t.map((v, k) => v * st.f * (fem ? fk[k] : 1) * bw / (fem ? 65 : 80));
+  const rows = st.t[settings.std === "f" ? "F" : "M"], B = GSTD_BW;
+  let k = 0; while (k < B.length - 2 && bw > B[k + 1]) k++;
+  const f = Math.max(0, Math.min(1, (bw - B[k]) / (B[k + 1] - B[k]))), lo = rows[k], hi = rows[k + 1];
+  // below 50 kg or above 140 kg: hold the end row (no straight-line guess past the data)
+  const t = lo.map((v, i) => v + (hi[i] - v) * (bw < B[0] ? 0 : bw > B[B.length - 1] ? 1 : f));
   return [[0, 0], [t[0], 10], [t[1], 20], [t[2], 40], [t[3], 60], [t[4], 80], [t[4] * 1.3, 95], [t[4] * 1.6, 100]];
 }
 function scoreFor(st, e1, bw) { const c = curve(st, bw); if (e1 >= c[7][0]) return 100; for (let i = 1; i < c.length; i++) if (e1 <= c[i][0]) return c[i - 1][1] + (e1 - c[i - 1][0]) / (c[i][0] - c[i - 1][0]) * (c[i][1] - c[i - 1][1]); return 100; }
@@ -3139,7 +3120,7 @@ function strengthCard() {
     <div class="sglist">${S.groups.filter(g => g.score != null).sort((a, b) => b.score - a.score).map(g => { const tt = tierOf(g.score);
       return `<button type="button" data-sg="${g.g}" class="${sSel === g.g ? "on" : ""}"><span class="sgn">${esc(g.g)}</span><span class="sgb"><i style="width:${g.score}%;background:${tt.color}"></i></span><span class="sgv" style="color:${tt.color}">${Math.round(g.score)}</span><span class="sgt">${esc(tt.label)}</span></button>`; }).join("")}</div>
     <div class="ssbtns"><button type="button" class="btn alt" data-act="compare">Day 1 vs now</button><button type="button" class="btn alt" data-act="shareStrength">Share</button></div>
-    <p class="hint">Estimate from your best set in the window against community standards at your bodyweight. Machines differ between gyms; set the pulley ratio in Plan › Exercises.</p></section>`;
+    <p class="hint">Estimate from your best set in the window against Gym Nut standards (open meet data and published studies) at your bodyweight. Machines differ between gyms; set the pulley ratio in Plan › Exercises.</p></section>`;
 }
 function openMuscle(g) {
   const S = strength(sWin), G = S && S.groups.find(v => v.g === g); if (!G || G.score == null) return;
@@ -3158,7 +3139,7 @@ function openMuscle(g) {
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="muscleclose" aria-label="Close">✕</button><h2>${esc(g)}</h2><span></span></div><div class="sheetbody">
     <section class="card"><div class="ssh"><div class="ssb">${badgeSVG(t.k, 54)}</div><div class="ssl"><div class="nutlabel">Rank</div></div><div class="ssc"><div class="sst" style="--tc:${t.color}">${esc(t.label)}</div><div class="sub">${t.next != null ? Math.max(1, Math.ceil(t.next - G.score)) + " points to " + esc(t.nextLabel) : "Top rank"}</div></div><div class="ssn"><span class="num">${Math.round(G.score)}</span><small>of 100</small></div></div>${tip}</section>
     <section class="card"><h2>Lifts that count</h2><div class="plist">${G.parts.map(p => { const tt = tierOf(p.e.score);
-      return `<button type="button" data-hist="${esc(p.e.name)}"><b>${esc(nice(p.e.name))}</b><span><em class="rk" style="background:${tt.color}">${esc(tt.label)}</em> est. 1RM ${fmtKg(Math.round(p.e.e1))} kg${p.e.top ? " · best set " + fmtKg(p.e.top.w) + " kg × " + p.e.top.r : ""}${p.heavy ? "" : p.c < 1 ? " · half credit" : ""}</span><span class="calst ${p.heavy ? "warn" : p.e.st.measured ? "ok" : ""}">${p.heavy ? "Reads heavy against your other lifts. Counts ¼ until measured." : p.e.st.measured ? "Measured with a scale" : FREE.test(p.e.name) ? "Free weight" : "Number on the stack, not measured"}</span></button>${!FREE.test(p.e.name) && !p.e.st.measured ? `<button type="button" class="btn alt calbtn" data-cal="${esc(p.e.name)}">Measure (optional)</button>` : ""}`; }).join("")}</div></section></div>`;
+      return `<button type="button" data-hist="${esc(p.e.name)}"><b>${esc(nice(p.e.name))}</b><span><em class="rk" style="background:${tt.color}">${esc(tt.label)}</em> est. 1RM ${fmtKg(Math.round(p.e.e1))} kg${p.e.top ? " · best set " + fmtKg(p.e.top.w) + " kg × " + p.e.top.r : ""}${p.heavy ? "" : p.c < 1 ? " · half credit" : ""}</span><span class="calst ${p.heavy ? "warn" : p.e.st.measured ? "ok" : ""}">${p.heavy ? "Reads heavy against your other lifts. Counts ¼ until measured." : p.e.st.measured ? "Measured with a scale" : FREE.test(p.e.name) ? "Free weight" : "Number on the stack, not measured"}${p.e.st.est ? " · standard is an estimate" : " · standard grade " + p.e.st.g}</span></button>${!FREE.test(p.e.name) && !p.e.st.measured ? `<button type="button" class="btn alt calbtn" data-cal="${esc(p.e.name)}">Measure (optional)</button>` : ""}`; }).join("")}</div></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 function openCompare() {
