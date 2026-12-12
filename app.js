@@ -135,6 +135,7 @@ function digest() {
   }
   start = parseDay(tgt("Week 1 start")) || new Date(2026, 11, 14);
   nutriApply();
+  setTimeout(badgeCheck, 0);
 }
 /* a sheet date as the app reads it: "2026-12-14" (the template's format), a sheet serial number ("46370", when the cell
    lost its date format), or "14/12/2026" (UK format typed by hand). Anything else = null, so Today never shows "Invalid Date". */
@@ -1312,7 +1313,7 @@ function viewProgress() {
   S.exlist = `<section class="card"><h2>Every exercise</h2><p class="sub">Tap one for its full history.</p><div class="plist">${exs.map(n => `<button type="button" data-hist="${esc(n)}"><b>${esc(nice(n))}</b><span>${sessionsOf({ plain: n, week: 99, day: "D6" }).length} sessions</span></button>`).join("") || `<p class="sub">Nothing logged yet.</p>`}</div></section>`;
   const st = streaks(), bd = badges(), recs = records();
   S.streak = `<section class="card"><div class="kpis"><div class="kpi"><div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[1]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
-    <div class="badges">${bd.map(([n, ok]) => `<span class="badge ${ok ? "ok" : ""}">${esc(n)}</span>`).join("")}</div></section>`;
+    <div class="badges">${bd.map(([n, ok]) => `<span class="badge ${ok ? "ok" : "lock"}">${ok ? "✓ " : ""}${esc(n)}</span>`).join("")}</div></section>`;
   S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, plus life-adjusted records: your best on low sleep, red recovery, a deficit day or a comeback.</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(r.y.plain)}"><b>${esc(nice(r.y.plain))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet. Beat an earlier session of any exercise to start the list.</p>`}</section>`;
   const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
@@ -1517,6 +1518,17 @@ function streaks() {
     if (dval(i, "I") !== "") check++; else if (dateForIndex(i).getTime() === t.getTime()) continue; else break;
   }
   return { train, check };
+}
+/* unlock pop-up: a badge earned since the last check shows for a few seconds. The first check on a phone only
+   records what is already earned, so old badges never pop up. */
+function badgeCheck() {
+  if (!D || !rows.length) return;
+  const key = "gl.badgesSeen", seen = ls.get(key, null), now = badges().filter(b => b[1]).map(b => b[0]);
+  ls.set(key, now); if (!seen) return;
+  const fresh = now.filter(n => !seen.includes(n)); if (!fresh.length) return;
+  let el = $("bdtoast"); if (!el) { el = document.createElement("a"); el.id = "bdtoast"; el.href = "#progress"; el.setAttribute("role", "status"); document.body.append(el); }
+  el.innerHTML = `<i aria-hidden="true">★</i><span><b>Badge unlocked</b>${fresh.map(esc).join(" · ")}</span>`;
+  el.classList.add("on"); haptic && haptic("ok"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 4500);
 }
 function badges() {
   const sessions = new Set(rows.filter(loggedSets).map(x => x.week + "|" + x.day)).size, recs = records(), st = streaks();
@@ -2412,7 +2424,7 @@ function friendFeedbackSec() {
   if (settings.sheetMode === "own") return "";
   if (!fbIn) { fbIn = { loading: true, rows: [] }; loadFriendFeedback().then(() => { if (route === "me") render(); }); }
   const seen = ls.get("gl.fbseen", 0), n = fbIn.rows.length, fresh = Math.max(0, n - seen);
-  return meSec("friends", (fresh ? `<span class="badge">${fresh} new</span> ` : "") + (fbIn.loading ? "Loading…" : n ? n + " note" + (n > 1 ? "s" : "") + " from friends' Feedback button" : "Notes from friends' Feedback button show here"), `
+  return meSec("friends", (fresh ? `<span class="fbbadge">${fresh} new</span> ` : "") + (fbIn.loading ? "Loading…" : n ? n + " note" + (n > 1 ? "s" : "") + " from friends' Feedback button" : "Notes from friends' Feedback button show here"), `
     ${fbIn.err ? `<p class="sub mrow">${esc(fbIn.err)}</p>` : ""}
     ${fbIn.rows.slice(0, 60).map((r, k) => `<div class="mrow fbitem${k < fresh ? " new" : ""}"><div class="fbmeta"><b>${esc(r.name)}</b><span>${esc(r.kind)} · ${esc(r.t)}</span></div><p>${esc(r.note)}</p><div class="fbwhere">${esc(r.screen)}${r.ver ? " · v" + esc(r.ver) : ""}</div></div>`).join("")}
     <button type="button" class="btn alt full" data-act="fbinload" style="margin-top:8px">Refresh</button>`);

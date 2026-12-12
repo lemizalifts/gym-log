@@ -28,6 +28,9 @@ Kyle, 12 Dec 2026. Only for powerlifting (squat, bench, deadlift), weightlifting
 Levels: 1 Personal, 2 Gym / Club, 3 Local, 4 Regional (county or Home Nation), 5 National, 6 International, 7 Continental, 8 Global (world top 10), 9 World / Olympic (#1), 10 All-Time (world record).
 Colours above gold: red, cyan, pink, rainbow. Cut-offs must come from real meet results by sex, bodyweight class and federation (OpenPowerlifting for powerlifting; IWF results for weightlifting; Strongman Archives for strongman), tested vs untested kept apart. Research first, then build.
 
+## Badges and call card (social profile)
+Kyle, 12 Dec 2026. Badges come only from real progress (sessions, streaks, new bests, strength tiers, blocks, hard sets, bodyweight-ratio lifts), never from taps. Each badge has a rarity colour by how hard it is. Later, when profiles go social, a user picks badges and a strength tier to show on a call card (like a game insignia).
+
 ## Personal protocol log (strictly passive)
 
 13. **Compound / medication notebook.** Blank, user-typed fields only: name, schedule, injection-site rotation, bloodwork dates. Rules that must not change: no pre-loaded PED or compound lists, no dosing templates, no reminders that suggest a dose, no AI advice on what to take or change, and the coach never reads it to make a decision. It is context the person sees next to their own recovery and biomarker trends, nothing more.
