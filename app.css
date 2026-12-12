@@ -381,7 +381,8 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 /* ===== navigation 1.6 ===== */
 .top .tr{align-items:flex-start}
 .ttl{flex:1;min-width:0}
-.ttl h1{overflow-wrap:anywhere}
+.ttl h1{overflow-wrap:break-word;hyphens:none}
+.ttl .sub .focus{display:block;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
 .avatar{flex:none;width:42px;height:42px;border-radius:50%;border:2px solid var(--ink);background:var(--orange,#FF5A1F);color:#0D0D0F;font:400 15px/1 "Dela Gothic One",sans-serif;box-shadow:2px 2px 0 var(--cyan,#19D3DA);padding:0;display:grid;place-items:center}
 .linkbtn{all:unset;cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:3px;font-size:14px}
@@ -1135,3 +1136,30 @@ html[data-cv=safe] .proj,html[data-cv=grey] .proj{stroke:var(--ink)}
 .pedex .iconbtn.sm[disabled]{opacity:.3}
 .pedpick{display:flex;gap:6px;align-items:center;margin-top:8px}.pedpick input{flex:1;min-width:0}
 .pedsess .linkbtn{margin-top:6px}.pedex .linkbtn{margin-top:0}
+
+/* 1.29.0: Exercises list (lite rows), Cardio tab */
+.mlite>summary{display:flex;justify-content:space-between;align-items:baseline;gap:8px;cursor:pointer;list-style:none}
+.mlite>summary::-webkit-details-marker{display:none}
+.mlite>summary .sub{text-align:right;font-size:12px;min-width:0}
+.mlite[open]>summary{margin-bottom:6px}
+.mlite>.mrow{border:0;padding:0;margin:0}
+.cdrow{display:flex;gap:8px;align-items:flex-end;margin:8px 0}
+.cdrow label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600}
+.cdrow .txt{width:100%}
+.cdlbl{display:block;font-size:12px;font-weight:600;margin:8px 0 4px}
+[data-cd] button small{display:block;font-size:10px;font-weight:400;opacity:.75}
+[data-cd=e] button{height:auto;min-height:40px;flex-direction:column;padding:4px 8px;line-height:1.15}
+.cdbars{display:flex;gap:6px;height:80px;align-items:flex-end;margin:10px 0 4px}
+.cdbars>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
+.cdbars i{display:block;width:100%;min-height:2px;background:var(--line);opacity:.35;border-radius:3px 3px 0 0}
+.cdbars i.ok{background:var(--orange);opacity:1}
+.cdbars span{font-size:11px}
+.cditem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--line) 20%,transparent)}
+.cditem>span{display:flex;flex-direction:column;min-width:0}
+.chips[data-cd=e]{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.chips[data-cd=e] button{min-width:0}
+#cdDet{width:100%;box-sizing:border-box;margin-top:10px}
+.libedbtn{display:block;margin:-4px 0 10px;font-size:13px}
+#libedit .libedbtn{display:none}
+.mlite>.mrow>b:first-child,.mlite>.mrow>b:first-child+p.sub{display:none}
+.issT{margin-bottom:4px}.isssum{margin-top:8px;line-height:1.5}

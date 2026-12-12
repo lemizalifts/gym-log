@@ -23,6 +23,11 @@ Added 12 Dec 2026 from Kyle's app review. Order = what to build first. The rule 
 11. **Coach / sub-admin plans.** The core app stays free; nothing Kyle has built goes behind a paywall. Coaches pay for a seat or roster size; their clients use the app free under that coach; coaches charge their own rates.
 12. **Dedicated coach / creator-code model.** A user pays a small fee to follow one coach; the coach gets a revenue share for the clients they bring (like a creator code). Needs items 2 and 3 first, plus payments, a coach dashboard and UK consumer-law checks.
 
+## Competition levels (lifts with real leaderboards only)
+Kyle, 12 Dec 2026. Only for powerlifting (squat, bench, deadlift), weightlifting (snatch, clean and jerk) and strongman max-load lifts (log press, axle press, axle deadlift, Atlas stone to shoulder or platform at max weight). Strongman timed or distance events (yoke, farmers, loading races) vary by implement and course, so they get no level. Machines and the heatmap keep Beginner to World Class (gym standards, rarity colours since 1.29.0).
+Levels: 1 Personal, 2 Gym / Club, 3 Local, 4 Regional (county or Home Nation), 5 National, 6 International, 7 Continental, 8 Global (world top 10), 9 World / Olympic (#1), 10 All-Time (world record).
+Colours above gold: red, cyan, pink, rainbow. Cut-offs must come from real meet results by sex, bodyweight class and federation (OpenPowerlifting for powerlifting; IWF results for weightlifting; Strongman Archives for strongman), tested vs untested kept apart. Research first, then build.
+
 ## Personal protocol log (strictly passive)
 
 13. **Compound / medication notebook.** Blank, user-typed fields only: name, schedule, injection-site rotation, bloodwork dates. Rules that must not change: no pre-loaded PED or compound lists, no dosing templates, no reminders that suggest a dose, no AI advice on what to take or change, and the coach never reads it to make a decision. It is context the person sees next to their own recovery and biomarker trends, nothing more.
