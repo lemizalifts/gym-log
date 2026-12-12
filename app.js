@@ -603,7 +603,7 @@ function rirBias() {
   if (biasCache) return biasCache;
   const diffs = [];
   for (const y of rows) {
-    const L = num(y.load); if (L == null) continue;
+    const L = num(y.load); if (L == null || techOf(y.flag).length) continue;
     const ss = y.s.map(z => ({ r: num(z.reps), q: num(z.rir), w: sLoad(y, z) ?? L })).filter(z => z.r != null && z.q != null);
     const f = ss.findIndex(z => z.q === 0); if (f <= 0) continue;
     const capF = ss[f].w * (1 + ss[f].r / 30);
@@ -642,6 +642,7 @@ function coach(x) {
   const rp = Math.max(lo, Math.min(hi, repsAt(W))), r1 = sets[0].r;
   let why;
   if (pain) return { load: Lw, reps: Math.min(hi, sets[0].r), t, why: "Pain last time · hold, or use the first alternative" };
+  if (techOf(p.flag).length && W > Lw) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
   if (oneOff && W <= Lw) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · last time looks like an off day" };
   if (W > Lw) why = "↑ +" + fmtD(x.plain, W - Lw) + " · you had more in the tank";
   else if (W < Lw) why = "↓ −" + fmtD(x.plain, Lw - W) + " · last time was too heavy";
@@ -681,10 +682,19 @@ function failDue(x) {
 }
 /* fatigue in the wrong place: something other than the target muscle stopped the set, so it counts as half (plan).
    Tokens G / LB / B / OM in the Log flag column; the sheet counts each as -0.5. One per set. */
-const FATLOC = { G: ["Grip", "use straps"], LB: ["Lower back", "use Alt 1 or a supported version"], B: ["Out of breath", "rest longer before the set, until your breathing is calm"], OM: ["Another muscle", "use Alt 1, or pick a version that takes that muscle out"] };
+const FATLOC = { G: ["Grip", "use straps", "Hands or forearms gave out first"], LB: ["Lower back", "use Alt 1 or a supported version", "Your back tired before the target"], B: ["Breathing", "rest longer before the set, until your breathing is calm", "Out of breath before the muscle"], OM: ["Other muscle", "use Alt 1, or pick a version that takes that muscle out", "Pick which one below"] };
+/* form broke down (FM) or the range got shorter (RM): the set ended before the target muscle did, so it is not true failure.
+   The coach holds the load next time (no add) and the RIR check does not learn from it. No G in these tokens: the sheet counts G as half a set. */
+const TECH = { FM: ["Form", "Form broke down. Not true failure: the coach holds the load next time."], RM: ["Range", "Range got shorter. Not true failure: the coach holds the load next time."] };
+const techOf = fl => Object.keys(TECH).filter(k => FATRX(k).test(fl || ""));
+const ICO = { F: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', FM: '<path d="M4 20 12 4l8 16"/><path d="M8 13h8"/>', RM: '<path d="M3 12h18"/><path d="m7 8-4 4 4 4"/><path d="m17 8 4 4-4 4"/>', S: '<path d="M12 3v18"/><path d="M5 8h14"/><path d="m5 8-3 6h6z"/><path d="m19 8-3 6h6z"/>', P: '<path d="M12 3v12"/><circle cx="12" cy="19.5" r="1"/>' };
+const ico = k => `<svg class="fic" viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
 const FATRX = k => new RegExp("(^|[^A-Za-z@-])" + k + "([^A-Za-z]|$)");
 const fatKey = fl => Object.keys(FATLOC).find(k => FATRX(k).test(fl)) || "";
-function limiterLine(fl) { const k = fatKey(fl), bal = FATRX("S").test(fl); const fix = [k ? FATLOC[k][1] : "", bal ? "brace with a free hand or use a machine" : ""].filter(Boolean); return fix.length ? `<div class="limfix">Counts as ½ set. Next time: ${fix.join("; ")}.</div>` : ""; }
+const omOf = fl => { const m = String(fl || "").match(/(?:^|\s)OM@(\d)/); return m ? FGRP[+m[1]]?.[0] || "" : ""; };
+function limiterLine(fl) { const k = fatKey(fl), bal = FATRX("S").test(fl), om = k === "OM" ? omOf(fl) : "";
+  const fix = [k ? (om ? `use Alt 1, or a version that takes your ${om.toLowerCase()} out` : FATLOC[k][1]) : "", bal ? "brace with a free hand or use a machine" : ""].filter(Boolean);
+  return (fix.length ? `<div class="limfix">Counts as ½ set. Next time: ${fix.join("; ")}.</div>` : "") + techOf(fl).map(t => `<div class="limfix">${TECH[t][1]}</div>`).join(""); }
 /* weaker side (plan): start with it and match its reps; if one side stays over 10% behind for 3 weeks, add 1 set for it */
 function sideGap(y) { let L = 0, R = 0; y.s.forEach(z => { const p = String(z.side || "").split("/"); if (p.length === 2 && p[0] !== "" && p[1] !== "") { L += +p[0]; R += +p[1]; } }); return L + R ? { L, R, weak: L < R ? "left" : L > R ? "right" : "", gap: Math.abs(L - R) / Math.max(L, R) } : null; }
 function sideInfo(x) {
@@ -746,7 +756,7 @@ function platesFor(perSide) {
 }
 function platesLine(x, W) {
   const m = machOf(x.plain); if (m.bar == null || !W || W <= m.bar) return "";
-  const { out, left } = platesFor((W - m.bar) / 2);
+  const { out, left } = platesFor((W - m.bar) / (sideK(x.plain) > 1 ? 1 : 2));
   return `<div class="plates" data-plates><b>Each side</b> ${out.map(v => `<i class="pl pl${String(v).replace(".", "_")}">${fmtKg(v)}</i>`).join("")}${left ? ` <span class="sub">+${fmtKg(left)} kg short</span>` : ""}${platePathLine(x, W, m.bar)}</div>`;
 }
 /* plate path: the order to load plates from the warm-ups to the working weight with the fewest changes.
@@ -785,7 +795,7 @@ function setsText(p) {
 function setupBox(x) {
   const m = machOf(x.plain), u = m.unit, ch = STEPCH[u] || [];
   return `<div class="msetup"><div class="mq">${u ? "This machine" : "First time on this machine"}: how does it show the weight?</div>
-    <div class="chips">${UNITS.map(([v, l]) => `<button type="button" data-a="munit" data-v="${v}" class="${u === v ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="chips">${UNITS.map(([v, l]) => `<button type="button" data-a="munit" data-v="${v}" class="${u === v ? "on" : ""}">${l}</button>`).join("")}<button type="button" data-a="platetog">Plates I load</button></div>
     ${u && u !== "pin" ? `<div class="mq">Each pin adds how much?</div><div class="chips">${ch.map(v => `<button type="button" data-a="mstep" data-v="${v}" class="${m.step === v ? "on" : ""}">${v}${u === "num" ? "" : " " + u}</button>`).join("")}<input inputmode="decimal" data-a="mstepin" aria-label="Other step" placeholder="other" value="${m.step && !ch.includes(m.step) ? m.step : ""}"></div>` : ""}
     ${u ? `<button type="button" class="btn alt" data-a="mdone">Done</button>` : ""}
     <p class="sub">You log the number the machine shows. Change this later in Plan › Machines, or tap "Load" on this card.</p></div>`;
@@ -813,12 +823,13 @@ function card(x, i) {
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
     const sd = machOf(x.plain).sides, tog = `<div class="togrow"><button type="button" class="tatog ${ta ? "on" : ""}" data-a="tatoggle" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button>
-      <label class="sides"><span>Load is</span><select data-a="sides" aria-label="Load is">${[["", "Total"], ["each", "Per side, both move"], ["uni", "Per side, one at a time"]].map(([v, l]) => `<option value="${v}" ${sd === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>`;
+      <button type="button" class="tatog ${machOf(x.plain).bar != null ? "on" : ""}" data-a="platetog" role="switch" aria-checked="${machOf(x.plain).bar != null}"><span class="trk"><i></i></span>Plates</button>
+      <label class="sides"><span>Load is</span><select data-a="sides" aria-label="Load is">${[["", "Total"], ["each", "Per side, both move"], ["uni", "One side at a time"]].map(([v, l]) => `<option value="${v}" ${sd === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>`;
     if (!ta) return platesLine(x, num(loadVal)) + `<div class="load">${needsSetup(x) ? `<button type="button" class="ldlbl" data-a="msetup" aria-label="Machine units and steps">${unitOf(x.plain) === "pin" ? "Pin" : "Load" + (uLbl(x.plain) ? " " + uLbl(x.plain) : "")} ✎</button>` : `<label for="ld${i}">Load kg</label>`}<button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load"><button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>${tog}`;
     return `<div class="horns">${HORN.map((h, k) => `<label class="horn"><span>${h}</span><input inputmode="decimal" data-a="horn" data-k="${k}" value="${sp[k] || ""}" placeholder="0"></label>`).join("")}<div class="htot"><span>Total</span><b class="num" data-tot>${fmtKg(splitTot(sp))}</b></div></div>
       <input type="hidden" id="ld${i}" data-a="load" value="${fmtKg(splitTot(sp))}">
       ${co.load != null && !co.none ? `<div class="hint">Coach: ${fmtKg(co.load)} kg total. Change goes on <b>Begin</b> (stretch hardest).</div>` : ""}${tog}`; })()}
-  ${needsSetup(x) && (!machOf(x.plain).unit || x._setup) ? setupBox(x) : ""}
+  ${needsSetup(x) && (!machOf(x.plain).unit || x._setup) ? setupBox(x) : ""}${!isTA(x) && machOf(x.plain).bar != null && ["machine", "cable"].includes(eqOf(x.plain)) && (!minPlate(x.plain) || x._setup) ? plateSetup(x) : ""}${machOf(x.plain).sides === "uni" && x._sidehint ? `<p class="sub">Log what one side moves. On a pin stack moved by one arm, that is the whole stack.</p>` : ""}
   <div class="sh"><span>Set</span><span style="text-align:center">${uni ? "Reps L · R" : "Reps"}</span><span style="text-align:center">Reps in reserve</span><span></span></div>`;
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
@@ -827,17 +838,22 @@ function card(x, i) {
     <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}</div>
     <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
   }
-  if (x._bump) h += `<div class="bump ${x._bump.up ? "up" : "down"}"><span>${esc(x._bump.msg)}</span><button type="button" data-a="bump" data-w="${x._bump.w}">Use ${esc(fmtL(x.plain, x._bump.w))}</button></div>`;
+  if (x._fresh != null) h += freshAsk(x);
+  if (x._bump) h += `<div class="bump ${x._bump.up ? "up" : "down"}"><span>${esc(x._bump.msg)}</span><button type="button" data-a="bump" data-w="${x._bump.w}">Use ${esc(fmtL(x.plain, x._bump.w))}</button><button type="button" class="bumpx" data-a="bumpx" aria-label="Keep my load">✕</button></div>`;
+  if (x._kept) h += `<div class="bump keep"><span>${esc(x._kept)}</span></div>`;
   if (fin) h += `<div class="fin">Last set: ${fin === "LP" ? "after failure, 4–6 half reps in the stretched half." : "after the last rep, hold the stretch for 15 s."}</div>`;
   const fl = x.flag, pm = fl.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
   h += `<div class="flaglbl">What stopped the set?</div><div class="chips flags">
-    <button type="button" data-a="fF" class="${fk ? "on" : ""}">Fatigue${fk ? " · " + esc(FATLOC[fk][0]) : ""}</button>
-    <button type="button" data-a="fS" class="${/\bS\b/.test(fl) ? "on" : ""}">Balance</button>
-    <button type="button" data-a="fP" class="${pv ? "on" : ""}">Pain${pv ? ` ${pv}/10${ploc[0] ? " · " + esc(PAINLOC[ploc[0]] || ploc[0]) + (ploc[1] ? " " + ploc[1].toUpperCase() : "") : ""}` : ""}</button>
+    <button type="button" data-a="fF" class="${fk ? "on" : ""}" aria-label="Something else tired first">${ico("F")}${fk ? esc(fk === "OM" && omOf(fl) ? omOf(fl) : FATLOC[fk][0]) : "Tired"}</button>
+    ${Object.entries(TECH).map(([k, [l]]) => `<button type="button" data-a="fT" data-v="${k}" class="${FATRX(k).test(fl) ? "on" : ""}" aria-label="${k === "FM" ? "Form broke down" : "Range got shorter"}">${ico(k)}${l}</button>`).join("")}
+    <button type="button" data-a="fS" class="${/\bS\b/.test(fl) ? "on" : ""}">${ico("S")}Balance</button>
+    <button type="button" data-a="fP" class="${pv ? "on" : ""}">${ico("P")}Pain${pv ? ` ${pv}/10${ploc[0] ? " · " + esc(PAINLOC[ploc[0]] || ploc[0]) + (ploc[1] ? " " + ploc[1].toUpperCase() : "") : ""}` : ""}</button>
     ${fin === "LP" ? [4,5,6].map(v => `<button type="button" data-a="fLP" data-v="${v}" class="${fl.includes("LP" + v) ? "on" : ""}">LP${v}</button>`).join("") : ""}
     ${fin === "SH" ? `<button type="button" data-a="fSH" class="${/SH\d+/.test(fl) ? "on" : ""}">SH15</button>` : ""}
     </div>${limiterLine(fl)}
-    <div class="painbox fatbox" hidden><div class="pq">What gave out before the muscle you are training?</div><div class="chips sm" data-grp="floc">${Object.entries(FATLOC).map(([k, [l]]) => `<button type="button" data-a="fat" data-v="${k}" class="${fk === k ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="painbox fatbox" hidden><div class="pq">What gave out before the muscle you are training?</div><div class="fatopts" data-grp="floc">${Object.entries(FATLOC).map(([k, [l, , d]]) => `<button type="button" data-a="fat" data-v="${k}" class="${fk === k ? "on" : ""}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>
+      ${fk === "OM" ? `<div class="pq">Which muscle?</div><div class="chips sm">${FGRP.map(([g], j) => `<button type="button" data-a="fom" data-v="${j}" class="${omOf(fl) === g ? "on" : ""}">${esc(g)}</button>`).join("")}</div>` : ""}
+      <p class="sub">It counts as ½ set for the muscle you train, and the card shows the fix.</p>
       ${fk ? `<button type="button" class="linkbtn" data-a="fat" data-v="${fk}">Remove fatigue flag</button>` : ""}</div>
     <div class="painbox" hidden><div class="pq">Where?</div><div class="chips sm" data-grp="ploc">${Object.entries(PAINLOC).map(([k, l]) => `<button type="button" data-a="ploc" data-v="${k}" class="${ploc[0] === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="chips sm" data-grp="pside">${[["l", "Left"], ["r", "Right"], ["b", "Both"]].map(([k, l]) => `<button type="button" data-a="pside" data-v="${k}" class="${ploc[1] === k ? "on" : ""}">${l}</button>`).join("")}</div>
@@ -1003,8 +1019,9 @@ function beep() { if (!settings.sound) return; try { if (!ac) return; const o = 
 function startRest(x, k) {
   const p = prog[x.plain] || {}, rs = dayRows(week, day), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
   const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
-  let txt = x.sets - loggedSets(x) > 0 ? "Set " + (k + 2) + " next · " + nice(x.plain) : "Exercise done · next exercise";
-  if (partner && loggedSets(partner) < partner.sets) txt = "Superset · go to " + nice(partner.plain);
+  // short names: the full name ran past two lines on a phone and ended in "…"
+  let txt = x.sets - loggedSets(x) > 0 ? "Set " + (loggedSets(x) + 1) + " next · " + shortName(x) : "Exercise done · next exercise";
+  if (partner && loggedSets(partner) < partner.sets) txt = "Superset · go to " + shortName(partner);
   $("tX").textContent = txt; tEnd = Date.now() + restSec(p.rest) * 1000;
   $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
 }
@@ -1200,25 +1217,84 @@ function viewPlan() {
   } else if (sub === "library") {
     h += `<section class="card"><input id="libSearch" type="search" class="search" placeholder="Search exercises" autocomplete="off"><div class="plist" id="libList">${libHTML("")}</div></section>`;
   } else {
-    const names = Object.keys(prog).sort();
-    h += `<section class="card"><h2>Machines</h2><p class="sub">Settings show on the exercise card. Changes save to the plan.</p>${names.map(n => {
+    // every lift in the plan plus every lift swapped or added in the log, grouped by main muscle, closed by default
+    const names = [...new Set([...Object.keys(prog), ...rows.map(x => x.plain)])].filter(Boolean).sort();
+    const credOf = n => (libList().find(e => e.name === n) || {}).cred || MUSC.map(() => 0);
+    const grpOf = n => (FGRP.find(([g]) => inGrp(credOf(n), g) && credOf(n).some(Boolean)) || ["Other"])[0];
+    const open = ls.get("gl.machOpen", {});
+    h += `<section class="card"><h2>Machines</h2><p class="sub">Settings show on the exercise card. Changes save to the plan.</p><input id="machSearch" type="search" class="search" placeholder="Search machines" autocomplete="off">
+      ${[...FGRP.map(f => f[0]), "Other"].map(g => { const ns = names.filter(n => grpOf(n) === g); return ns.length ? `<details class="mgrp" data-mg="${esc(g)}" ${open[g] ? "open" : ""}><summary><b>${esc(g)}</b><span class="sub">${ns.length}</span></summary>${ns.map(n => machRowHTML(n)).join("")}</details>` : ""; }).join("")}</section>`;
+  }
+  $("view").innerHTML = h;
+}
+function machRowHTML(n) {
+    {
+      const p = prog[n] || {};
       const li = libRowOf(n), ta = li >= 0 && String(D.lib[li][20] || "") === "TA";
       const mp = machOf(n), mi = machRow(n), raw = (D.mach || [])[mi] || [];
-      return `<div class="mrow"><b>${esc(nice(n))}</b><input type="text" class="txt" data-mach="${esc(n)}" value="${esc(prog[n].machine || "")}" placeholder="Machine, seat, settings">
+      return `<div class="mrow" data-mname="${esc(normQ(n))}"><b>${esc(nice(n))}</b>${prog[n] ? `<input type="text" class="txt" data-mach="${esc(n)}" value="${esc(p.machine || "")}" placeholder="Machine, seat, settings">` : `<p class="sub">Swapped in. Seat and pin notes go in the card's Notes.</p>`}
         <div class="mprof" data-prof="${esc(n)}"><label>Pulley<select data-pf="1">${[["1", "1:1"], ["0.5", "2:1"], ["0.25", "4:1"]].map(([v, l]) => `<option value="${v}" ${String(mp.ratio) === v ? "selected" : ""}>${l}</option>`).join("")}${[1, 0.5, 0.25].includes(mp.ratio) ? "" : `<option value="${mp.ratio}" selected>× ${mp.ratio} measured</option>`}</select></label>
         <label>Start kg<input inputmode="decimal" data-pf="2" value="${esc(raw[2] ?? "")}" placeholder="0"></label>
         <label>Unit<select data-pf="9">${UNITS.map(([v, l]) => `<option value="${v}" ${(mp.unit || "kg") === v ? "selected" : ""}>${v === "num" ? "Number" : v === "pin" ? "Pin" : l}</option>`).join("")}</select></label>
         <label>Step<input inputmode="decimal" data-pf="3" value="${esc(raw[3] ?? "")}" placeholder="2.5"></label>
-        <label>Bar kg<input inputmode="decimal" data-pf="4" value="${esc(raw[4] ?? "")}" placeholder="–"></label></div>
+        <label>Plates: empty kg<input inputmode="decimal" data-pf="4" value="${esc(raw[4] ?? "")}" placeholder="not plates"></label>
+        <label>Load is<select data-pf="8">${[["", "Total"], ["each", "Per side, both move"], ["uni", "One side at a time"]].map(([v, l]) => `<option value="${v}" ${(mp.sides || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
         <input type="url" class="txt" data-pf="5" data-profurl="${esc(n)}" value="${esc(mp.demo)}" placeholder="Demo video link (YouTube)"><button type="button" class="tatog ${ta ? "on" : ""}" data-taplain="${esc(n)}" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button>
         <div class="calrow"><span>${mp.cal === "scale" ? `Measured: stack × ${mp.ratio}${mp.start ? (mp.start > 0 ? " + " : " − ") + fmtKg(Math.abs(mp.start)) + " kg" : ""} at the handles` : "Not measured. The strength score uses the number on the stack."}</span><button type="button" class="btn alt" data-cal="${esc(n)}">${mp.cal === "scale" ? "Measure again" : "Measure"}</button></div></div>`;
-    }).join("")}</section>`;
-  }
-  $("view").innerHTML = h;
+    }
 }
+document.addEventListener("input", ev => { if (ev.target.id !== "machSearch") return; const q = ev.target.value;
+  document.querySelectorAll(".mgrp").forEach(d => { let any = 0; d.querySelectorAll(".mrow").forEach(r => { const hit = qHit(r.dataset.mname, q); r.hidden = !hit; any += hit; }); d.hidden = !any; if (q) d.open = !!any; }); });
+document.addEventListener("toggle", ev => { const d = ev.target; if (!d.matches || !d.matches(".mgrp") || $("machSearch")?.value) return; const o = ls.get("gl.machOpen", {}); o[d.dataset.mg] = d.open; ls.set("gl.machOpen", o); }, true);
 function libHTML(q) {
   q = q.toLowerCase();
-  return libList().filter(e => !q || e.name.toLowerCase().includes(q)).map(e => `<button type="button" data-hist="${esc(e.name)}"><b>${esc(nice(e.name))}</b><span>${esc(credText(e.cred))}</span></button>`).join("") || `<div class="empty">No match.</div>`;
+  return libList().filter(e => qHit(e.name, q)).map(e => `<button type="button" data-libedit="${esc(e.name)}"><b>${esc(nice(e.name))}</b><span>${esc(credText(e.cred))}</span></button>`).join("") || `<div class="empty">No match.</div>`;
+}
+/* Plan › Library: tap an exercise to edit it in one place: name, muscle credit, and the machine fields (same as Plan › Machines) */
+let led = null;
+function openLibEdit(n) {
+  const e = libList().find(z => z.name === n); if (!e) return;
+  led = { orig: n, name: n, cred: e.cred.slice() };
+  let el = $("libedit"); if (!el) { el = document.createElement("div"); el.id = "libedit"; el.className = "sheet"; document.body.append(el); }
+  drawLibEdit(); requestAnimationFrame(() => el.classList.add("on"));
+}
+function drawLibEdit() {
+  const el = $("libedit"); if (!el || !led) return; const n = led.orig;
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="ledclose" aria-label="Close">✕</button><h2>Edit exercise</h2><span></span></div><div class="sheetbody">
+    <div class="f wide"><label for="ledName">Name<span class="u">A new name moves its history, plan and machine with it.</span></label><input id="ledName" type="text" class="txt" value="${esc(led.name)}" autocomplete="off"></div>
+    <div class="f wide"><label>Muscles it trains<span class="u">Tap once = main muscle (1 set). Twice = helper (½ set). Three times = off.</span></label>
+    <div class="chips musc">${MUSC.map((m, k) => `<button type="button" data-ledmc="${k}" class="${led.cred[k] === 1 ? "on" : led.cred[k] ? "half" : ""}">${esc(m)}${led.cred[k] === 0.5 ? " ½" : ""}</button>`).join("")}</div></div>
+    <button type="button" class="btn full" data-act="ledsave" style="margin:12px 0">Save name and muscles</button>
+    <section class="card"><h2>Machine</h2><p class="sub">Saves as you change it.</p>${machRowHTML(n)}</section>
+    <button type="button" class="btn alt full" data-hist="${esc(n)}">History</button></div>`;
+}
+document.addEventListener("click", async ev => {
+  const o = ev.target.closest("[data-libedit]"); if (o) { openLibEdit(o.dataset.libedit); return; }
+  const b = ev.target.closest("#libedit button"); if (!b || !led) return;
+  if (b.dataset.act === "ledclose") { $("libedit").classList.remove("on"); led = null; render(); return; }
+  if (b.dataset.ledmc != null) { const k = +b.dataset.ledmc, c = led.cred; led.name = $("ledName").value; c[k] = c[k] === 0 ? 1 : c[k] === 1 ? 0.5 : 0; drawLibEdit(); return; }
+  if (b.dataset.act === "ledsave") {
+    const nn = $("ledName").value.trim(); if (!nn) { $("ledName").focus(); return; }
+    if (!led.cred.some(Boolean)) { b.textContent = "Pick at least one muscle"; return; }
+    if (nn !== led.orig && libList().some(e => e.name.toLowerCase() === nn.toLowerCase() && e.name !== led.orig)) { b.textContent = "That name is taken"; return; }
+    const p = renameLift(led.orig, nn, led.cred); led.orig = led.name = nn; drawLibEdit(); const sb = document.querySelector("#libedit [data-act=ledsave]"); if (sb) sb.textContent = "Saved ✓"; await p;
+  }
+});
+/* rename everywhere the app keys on the name: Library A (+ credit), Machines A, Log AA and the planned name in Log C,
+   Program D (keeps its tags) and Q. One batch, so the sheet never holds half a rename. */
+async function renameLift(from, to, cred) {
+  const data = [], rep = v => String(v || "").replace(from, to);
+  const li = libRowOf(from); if (li >= 0) { const v = D.lib[li]; v[0] = to; cred.forEach((c, k) => v[1 + k] = String(c)); data.push({ range: `Library!A${LIB0 + li}:T${LIB0 + li}`, values: [[textSafe(to), ...cred]] }); }
+  if (to !== from) {
+    const mi = machRow(from); if (mi >= 0) { D.mach[mi][0] = to; data.push({ range: `Machines!A${mi + 2}`, values: [[textSafe(to)]] }); }
+    (D.log || []).forEach((v, k) => { if (!v) return; const r = k + 5;
+      if (v[26] === from) { v[26] = to; data.push({ range: `Log!AA${r}`, values: [[textSafe(to)]] }); }
+      if (stripTags(v[2]) === from) { v[2] = rep(v[2]); data.push({ range: `Log!C${r}`, values: [[textSafe(v[2])]] }); } });
+    (D.prog || []).forEach((v, k) => { if (!v) return; const r = k + 5;
+      if (v[16] === from) { v[16] = to; data.push({ range: `Program!Q${r}`, values: [[textSafe(to)]] }); if (stripTags(v[3]) === from) { v[3] = rep(v[3]); data.push({ range: `Program!D${r}`, values: [[textSafe(v[3])]] }); } } });
+  }
+  ls.set("gl.cache", D); digest();
+  if (data.length) await enqueue(data);
 }
 document.addEventListener("input", ev => { if (ev.target.id === "libSearch") $("libList").innerHTML = libHTML(ev.target.value); });
 document.addEventListener("change", ev => {
@@ -1226,7 +1302,7 @@ document.addEventListener("change", ev => {
   let i = machRow(pn); D.mach = D.mach || [];
   if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [pn, 1, "", "", "", "", ""]; }
   const row = D.mach[i]; while (row.length < 10) row.push(""); row[+el.dataset.pf] = el.value.trim(); if (el.dataset.pf === "1" && [1, 0.5, 0.25].includes(+el.value)) row[7] = ""; ls.set("gl.cache", D);
-  enqueue([{ range: `Machines!A${i + 2}:F${i + 2}`, values: [row.slice(0, 6).map(v => textSafe(String(v)))] }, ...(el.dataset.pf === "9" ? [{ range: `Machines!J${i + 2}`, values: [[row[9]]] }] : []), ...(el.dataset.pf === "1" ? [{ range: `Machines!H${i + 2}`, values: [[row[7] || ""]] }] : [])]);
+  enqueue([{ range: `Machines!A${i + 2}:J${i + 2}`, values: [row.slice(0, 10).map(v => textSafe(String(v ?? "")))] }]);
 });
 document.addEventListener("change", ev => {
   const el = ev.target; if (!el.dataset.mach) return;
@@ -1476,10 +1552,22 @@ document.addEventListener("click", async ev => {
     else { ld.value = fmtKg(W); x.load = x.load || ld.value; draftLoad(x); }
     x._bump = null; b.closest(".bump").remove(); return;
   }
+  if (a === "bumpx") {   // keep my load: the logged sets still drive the next load, so say what happens next
+    const [lo, hi] = range(x.reps), L = num(ld.value), t = rirT(x.rir);
+    x._bump = null; x._kept = `Kept ${fmtL(x.plain, L || 0)}. Aim for ${lo}–${hi} reps at RIR ${fmtRir(t)}. Reach ${hi} and the coach adds load next time.`;
+    rerender(); return;
+  }
+  if (a === "fresh") {   // first time on this lift, logged 4+: how many were left? The real number goes in the RIR cell
+    const k = x._fresh, v = +b.dataset.v; x._fresh = null;
+    if (x.s[k] && x.s[k].reps !== "") { x.s[k].rir = String(v); liveCalibrate(x, k); if (v >= 16) x._bump = null, x._kept = "Too light to learn from. Clear this set (tap its ✓ twice), then try single reps with more load until one feels like a real set of 10–15."; }
+    rerender(); await writeLog(x, "sets"); rerender(); return;
+  }
   if (a === "msetup") { x._setup = !x._setup; rerender(); return; }
   if (a === "munit") { const v = b.dataset.v; saveMach(x.plain, v === "pin" ? { 9: v, 3: "1" } : { 9: v }); x._setup = true; rerender(); return; }
   if (a === "mstep") { saveMach(x.plain, { 3: b.dataset.v }); x._setup = false; rerender(); return; }
   if (a === "mdone") { x._setup = false; rerender(); return; }
+  if (a === "platetog") { const on = machOf(x.plain).bar == null; saveMach(x.plain, on ? { 4: "0", 9: "kg", 3: "" } : { 4: "", 3: "" }); x._setup = on; rerender(); return; }
+  if (a === "minp") { saveMach(x.plain, { 3: plateStep(x.plain, +b.dataset.v) }); x._setup = false; rerender(); return; }
   if (a === "tatoggle") {
     const li = libRowOf(x.plain); if (li < 0) { alertMsg("This exercise is not in the library yet."); return; }
     const on = !isTA(x); const v = D.lib[li]; while (v.length < 21) v.push(""); v[20] = on ? "TA" : ""; ls.set("gl.cache", D);
@@ -1514,6 +1602,7 @@ document.addEventListener("click", async ev => {
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Reps must be whole numbers"); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
     const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; x.s[k] = { reps, rir: on.dataset.v, load: lv, part: setEl.dataset.part || "", side, split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
+    x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     stampSet(x, k, coSave); audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); markSessionDone();
     if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
     const ok = await writeLog(x, "sets"); rerender();
@@ -1523,12 +1612,16 @@ document.addEventListener("click", async ev => {
   const tg = k => f => f.includes(k) ? f.filter(t => t !== k) : [...f, k];
   if (a === "ploc" || a === "pside") { const grp = b.closest("[data-grp]"), was = b.classList.contains("on"); grp.querySelectorAll("button").forEach(q => q.classList.remove("on")); if (!was) b.classList.add("on"); return; }
   const pbox = cardEl.querySelector(".painbox:not(.fatbox)"), pl = pbox?.querySelector("[data-grp=ploc] .on")?.dataset.v, ps = pbox?.querySelector("[data-grp=pside] .on")?.dataset.v;
-  const flagActs = { fS: tg("S"), fat: f => { const v = b.dataset.v, had = f.includes(v), o = f.filter(t => !(t in FATLOC)); return had ? o : [...o, v]; },
+  const fkey = t => t.split("@")[0];
+  const flagActs = { fS: tg("S"), fat: f => { const v = b.dataset.v, had = f.some(t => fkey(t) === v), o = f.filter(t => !(fkey(t) in FATLOC)); return had ? o : [...o, v]; },
+    fom: f => [...f.filter(t => fkey(t) !== "OM"), "OM@" + b.dataset.v], fT: tg(b.dataset.v),
     fSH: f => f.some(t => /^SH/.test(t)) ? f.filter(t => !/^SH/.test(t)) : [...f, "SH15"], fLP: f => [...f.filter(t => !/^LP/.test(t)), "LP" + b.dataset.v],
     pv: f => [...f.filter(t => !/^P\d/.test(t)), ...(+b.dataset.v > 0 ? ["P" + b.dataset.v + (pl ? "@" + pl + (ps ? "-" + ps : "") : "")] : [])] };
   if (a === "fF") { const fb = cardEl.querySelector(".fatbox"); fb.hidden = !fb.hidden; if (!fb.hidden) pbox.hidden = true; return; }
   if (a === "fP") { const fb = cardEl.querySelector(".fatbox"); if (fb) fb.hidden = true; pbox.hidden = !pbox.hidden; if (!pbox.hidden) pbox.classList.add("open"); return; }
-  if (flagActs[a]) { x.flag = flagActs[a](x.flag.split(/\s+/).filter(Boolean)).join(" "); rerender(); await writeLog(x, "flags"); return; }
+  if (flagActs[a]) { x.flag = flagActs[a](x.flag.split(/\s+/).filter(Boolean)).join(" "); rerender();
+    if ((a === "fat" && b.dataset.v === "OM" && fatKey(x.flag) === "OM") || a === "fom") { const fb2 = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fatbox`); if (fb2) fb2.hidden = false; }
+    await writeLog(x, "flags"); return; }
 });
 function sessKey() { return week + "|" + day; }
 function stampSession() { const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now(); m[k] = m[k] || { start: n }; m[k].end = n; ls.set("gl.sess", m); }
@@ -1560,14 +1653,18 @@ function nutshell() {
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-act=nutclose]")) { $("nutshell")?.classList.remove("on"); } });
 /* first-set calibration: if a set was clearly easier or harder than planned, offer a new load for the next sets */
+/* first time on a lift and the set was 4+ in reserve: 4+ can mean 5 or 25, and the next load depends on which */
+function freshAsk(x) {
+  return `<div class="fresh"><div class="pq">First time on this one. About how many reps were left?</div><div class="chips sm">${[[5, "4–6"], [8, "7–10"], [13, "11–15"], [16, "16+"]].map(([v, l]) => `<button type="button" data-a="fresh" data-v="${v}">${l}</button>`).join("")}</div></div>`;
+}
 function liveCalibrate(x, k) {
   x._bump = null;
   if (k >= x.sets - 1 || x.week === 9) return;
-  const z = x.s[k], q = +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
+  const z = x.s[k], q = +z.rir > 4 ? +z.rir : +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
   const c = w * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), target = Math.max(lo, Math.min(hi, coach(x).reps || lo));
   const W = snapFrom(c / (1 + (target + t) / 30), w, st);
   if (q >= t + 2 && W > w) x._bump = { up: true, w: W, msg: "Stronger than the plan today." };
-  else if ((q <= t - 2 || r < lo) && W < w) x._bump = { up: false, w: W, msg: "Heavier than planned. Drop a little to stay on target." };
+  else if ((x.week <= 2 ? r < lo : (q <= t - 2 || r < lo)) && W < w) x._bump = { up: false, w: W, msg: "Heavier than planned. Drop a little to stay on target." };
 }
 function openTools() {
   const k = week + "|" + day, m = ls.get("gl.mode", {})[k] || {}, rs = dayRows(week, day);
@@ -1615,6 +1712,14 @@ async function setPlain(x, plain, note) {
     try { const [v2] = await getRanges([`Log!G${x.r}:G${x.r}`]); x.last = (v2[0] || [])[0] || ""; if (D.log[x.r - 5]) D.log[x.r - 5][6] = x.last; ls.set("gl.cache", D); if (route === "train") render(); } catch (_) {}
   }
 }
+/* one way to swap: the row's exercise changes at once (card, L/R boxes, coach, sets). An alt that is not in the
+   Library yet joins it with the muscle credit of the exercise it replaces, so search and Plan › Machines find it. */
+async function swapTo(x, name, cred) {
+  if (!libList().some(e => e.name === name)) { const src = libList().find(e => e.name === x.orig) || libList().find(e => e.name === x.plain); ensureLibrary(name, cred || (src ? src.cred : MUSC.map(() => 0))); }
+  const keep = x.notes && !/^swap:/.test(x.notes) ? " · " + x.notes : (x.notes || "").split(" · ").slice(1).map(t => " · " + t).join("");
+  x._bump = null; x._fresh = null;
+  await setPlain(x, name, name === x.orig ? keep.replace(/^ · /, "") : "swap: " + name + keep);
+}
 const MUSC = ["Chest - upper","Chest - mid/lower","Quads - vasti","Quads - rectus femoris","Hamstrings","Adductors","Glutes","Calves","Front delts","Side delts","Rear delts","Lats","Upper back","Traps","Biceps","Triceps - long head","Triceps - lateral/medial","Forearms","Abs"];
 const libList = () => (D.lib || []).filter(v => v[0]).map(v => ({ name: v[0], cred: MUSC.map((_, k) => num(v[1 + k]) || 0) }));
 const credText = c => MUSC.map((m, k) => c[k] ? (c[k] === 1 ? m : m + " ½") : "").filter(Boolean).join(", ");
@@ -1643,14 +1748,26 @@ function drawPicker() {
       <div class="f tile"><label for="pRir">RIR</label><input id="pRir" type="text" class="txt" value="${esc(pick.rir)}" style="text-align:center"></div></div>
       <button type="button" class="btn full" data-act="paddok" style="margin-top:12px">Add to ${week === 0 ? INTRO[day][1].split(":")[0] : (sessNames[day] || day).split(" - ")[0]}</button>`;
   } else {
-    body = `<input id="pSearch" type="search" class="search" placeholder="Search exercises" value="${esc(pick.q)}" autocomplete="off"><div class="plist" id="plist">${plistHTML()}</div>`;
+    body = `<input id="pSearch" type="search" class="search" placeholder="Search exercises" value="${esc(pick.q)}" autocomplete="off">${fgrpChips(pick.g, "pg")}<div class="plist" id="plist">${plistHTML()}</div>`;
   }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="pback" aria-label="Back">${pick.custom || pick.chosen ? "‹" : "✕"}</button><h2>${esc(title)}</h2><span></span></div><div class="sheetbody">${body}</div>`;
 }
 function simil(a, b) { let d = 0, na = 0, nb = 0; for (let k = 0; k < a.length; k++) { d += a[k] * b[k]; na += a[k] * a[k]; nb += b[k] * b[k]; } return na && nb ? d / Math.sqrt(na * nb) : 0; }
+/* muscle filter for exercise lists: a lift is in a group when it is a main muscle there (credit 1), or the group holds its biggest credit */
+const FGRP = [["Chest", [0, 1]], ["Back", [11, 12, 13]], ["Shoulders", [8, 9, 10]], ["Arms", [14, 15, 16, 17]], ["Quads", [2, 3]], ["Hams + glutes", [4, 5, 6]], ["Calves", [7]], ["Abs", [18]]];
+const inGrp = (cred, g) => { const ix = (FGRP.find(f => f[0] === g) || [])[1]; if (!ix) return true; const mx = Math.max(...cred); return ix.some(k => cred[k] === 1 || (mx > 0 && cred[k] === mx)); };
+const fgrpChips = (cur, attr) => `<div class="chips fgrp" role="group" aria-label="Filter by muscle"><button type="button" data-${attr}="" class="${cur ? "" : "on"}">All</button>${FGRP.map(([g]) => `<button type="button" data-${attr}="${esc(g)}" class="${cur === g ? "on" : ""}">${esc(g)}</button>`).join("")}</div>`;
+const normQ = t => String(t || "").toLowerCase().replace(/[()\-–,]/g, " ").replace(/\s+/g, " ").trim();
+const qHit = (name, q) => { const n = normQ(name); return normQ(q).split(" ").every(w => !w || n.includes(w)); };   // every word, any order
+/* the plan's Alt 1 / Alt 2 that are not in the Library yet: searchable too, with the muscle credit of the lift they replace */
+function altList() {
+  const have = new Set(libList().map(e => e.name.toLowerCase())), out = [];
+  for (const [plain, p] of Object.entries(prog)) for (const a of [p.alt1, p.alt2]) { if (!a || have.has(a.toLowerCase())) continue; const src = libList().find(e => e.name === plain); have.add(a.toLowerCase()); out.push({ name: a, cred: src ? src.cred : MUSC.map(() => 0), alt: true }); }
+  return out;
+}
 function plistHTML() {
-  const q = pick.q.toLowerCase();
-  let list = libList().filter(e => !q || e.name.toLowerCase().includes(q));
+  const q = pick.q;
+  let list = [...libList(), ...altList()].filter(e => qHit(e.name, q) && inGrp(e.cred, pick.g));
   if (pick.mode === "swap" && !q) { const me = libList().find(e => e.name === pick.x.plain); if (me) { list = list.filter(e => e.name !== me.name).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim - a.sim); return `<div class="nutlabel" style="margin:6px 0">Same muscles first</div>` + list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}${e.sim > 0.8 ? ` <em class="rk">Match</em>` : ""}</b><span>${esc(credText(e.cred))}</span></button>`).join(""); } }
   return (list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}</b><span>${esc(credText(e.cred))}</span></button>`).join("") || `<div class="empty" style="padding:16px">No match.</div>`)
     + `<button type="button" data-act="pnew"><b>＋ New exercise${pick.q ? ": " + esc(pick.q) : ""}</b><span>Name it and pick the muscles it trains</span></button>`;
@@ -1676,6 +1793,7 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest("#picker button"); if (!b || !pick) return;
   ev.stopImmediatePropagation();
   const act = b.dataset.act;
+  if (b.dataset.pg != null) { pick.g = b.dataset.pg; b.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === b)); $("plist").innerHTML = plistHTML(); return; }
   if (act === "pback") { if (pick.custom) pick.custom = null; else if (pick.chosen) pick.chosen = null; else return closePicker(); return drawPicker(); }
   if (act === "pnew") { pick.custom = { name: pick.q, cred: MUSC.map(() => 0) }; return drawPicker(); }
   if (b.dataset.mc != null) { const k = +b.dataset.mc, c = pick.custom; c.name = $("cName").value; c.cred[k] = c.cred[k] === 0 ? 1 : c.cred[k] === 1 ? 0.5 : 0; return drawPicker(); }
@@ -1685,13 +1803,14 @@ document.addEventListener("click", async ev => {
     if (!c.cred.some(Boolean)) { b.textContent = "Pick at least one muscle"; return; }
     await ensureLibrary(c.name, c.cred); pick.custom = null; return choose(c.name, c.cred);
   }
-  if (b.dataset.pick) { const e = libList().find(z => z.name === b.dataset.pick); return choose(e.name, e.cred); }
+  if (b.dataset.pick) { const e = [...libList(), ...altList()].find(z => z.name === b.dataset.pick); return choose(e.name, e.cred); }
   if (b.closest("[data-pf=sets]")) { pick.sets = +b.dataset.v; return drawPicker(); }
   if (act === "paddok") { const reps = $("pReps").value.trim() || "8-12", rir = $("pRir").value.trim() || "1-2", n = pick.sets || 3, nm = pick.chosen.name; closePicker(); return addExercise(nm, n, reps, rir); }
 }, true);
 document.addEventListener("input", ev => { if (ev.target.id === "pSearch" && pick) { pick.q = ev.target.value; $("plist").innerHTML = plistHTML(); } });
 function choose(name, cred) {
-  if (pick.mode === "swap") { const x = pick.x; closePicker(); return setPlain(x, name, "swap: " + name); }
+  if (pick.mode === "swap") { const x = pick.x; closePicker(); return swapTo(x, name, cred); }
+  if (!libList().some(e => e.name === name)) ensureLibrary(name, cred);
   pick.chosen = { name, cred }; pick.sets = 3; pick.reps = "8-12"; pick.rir = "1-2"; drawPicker();
 }
 function flash(setEl, t) { let e = setEl.querySelector(".err"); if (!e) { e = document.createElement("span"); e.className = "err"; setEl.append(e); } e.textContent = t; }
@@ -1727,12 +1846,12 @@ document.addEventListener("change", async ev => {
   const x = rows[+cardEl.dataset.i];
   if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(el.value)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); return; }
   if (el.dataset.a === "horn") return;
-  if (el.dataset.a === "sides") { saveMach(x.plain, { 8: el.value }); return; }
+  if (el.dataset.a === "sides") { const mp0 = minPlate(x.plain); saveMach(x.plain, { 8: el.value }); if (mp0) saveMach(x.plain, { 3: plateStep(x.plain, mp0) }); x._sidehint = el.value === "uni"; const c = el.closest(".card[data-i]"); if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
   if (el.dataset.a === "mstepin") { const v = num(el.value); if (v > 0 && v < 100) { saveMach(x.plain, { 3: String(v) }); x._setup = false; el.blur(); setTimeout(() => { const c = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (c) c.outerHTML = card(x, rows.indexOf(x)); }, 0); } return; }
   if (el.dataset.a === "notes" || el.dataset.a === "swap") {
     if (el.dataset.a === "swap" && el.value === "__other") { el.value = ""; openPicker("swap", x); return; }
     if (el.dataset.a === "swap" && el.value === "__undo") { el.value = ""; await setPlain(x, x.orig, ""); return; }
-    if (el.dataset.a === "swap") { if (!el.value) return; const ni = cardEl.querySelector("[data-a=notes]"); ni.value = "swap: " + el.value + (x.notes && !x.notes.startsWith("swap:") ? " · " + x.notes : ""); }
+    if (el.dataset.a === "swap") { if (!el.value) return; const nm = el.value; el.value = ""; await swapTo(x, nm); return; }   // the card becomes the new exercise at once (was: a note only, so sets still counted for the old one)
     x.notes = cardEl.querySelector("[data-a=notes]").value.trim();
     await writeLog(x, "flags");
     const fb = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fb`); if (fb) fb.innerHTML = feedback(x);
@@ -3286,6 +3405,15 @@ function saveMach(n, vals) {
   if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; }
   const row = D.mach[i]; while (row.length < 10) row.push(""); Object.assign(row, vals); ls.set("gl.cache", D);
   enqueue([{ range: `Machines!A${i + 2}:J${i + 2}`, values: [row.slice(0, 10).map(v => textSafe(String(v ?? "")))] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])]);
+}
+/* plate-loaded (Bar kg set): the step is the smallest plate the person can add. Per-side machines step by one plate, others by a pair.
+   Only the step is stored (Machines col D); the plate is worked back from it, so the sheet needs no new column. */
+const plateStep = (n, minp) => String(minp * (sideK(n) > 1 ? 1 : 2));
+const minPlate = n => { const m = machOf(n); return m.bar != null && m.step ? m.step / (sideK(n) > 1 ? 1 : 2) : null; };
+function plateSetup(x) {
+  const m = { minp: minPlate(x.plain) };
+  return `<div class="msetup"><div class="mq">Plate-loaded. Smallest plate you can add, each side?</div><div class="chips">${[0.5, 1.25, 2.5, 5].map(v => `<button type="button" data-a="minp" data-v="${v}" class="${m.minp === v ? "on" : ""}">${v} kg</button>`).join("")}</div>
+    <p class="sub">Gyms differ, so this is per machine. ${sideK(x.plain) > 1 ? "You log one side, so" : "You log the total, so"} + and − move by ${m.minp ? plateStep(x.plain, m.minp) + " kg" : "that much"}.</p>${m.minp ? `<button type="button" class="btn alt" data-a="mdone">Done</button>` : ""}</div>`;
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-cal],[data-act=calclose],[data-act=calsave],[data-act=calclear]"); if (!b) return;
