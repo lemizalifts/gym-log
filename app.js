@@ -1777,7 +1777,7 @@ const GOALS = [
   ["mobility", "Mobility", "Move freely, no aches", '<path d="M12 4v4M8 21l4-8 4 8M5 10l7 2 7-2"/><circle cx="12" cy="3" r="1"/>']
 ];
 const OB = ["hello", "name", "gender", "height", "weight", "goals", "exp", "sched", "split", "why", "phone", "done"];
-const OB_EXP = [["start", "Just starting", "new"], ["lt1", "Under a year", "new"], ["1to3", "1 to 3 years", "int"], ["3plus", "3 years or more", "adv"]];
+const OB_EXP = [["start", "Just starting", "new", "New to the gym"], ["lt1", "Under a year", "new", "Still learning the lifts"], ["1to3", "1 to 3 years", "int", "The lifts feel natural"], ["3plus", "3 years or more", "adv", "Gains come slowly now"]];
 /* splits the block builder can make. Rules (Hypertrophy Encyclopedia 1.6, 1.7, 8.2, Part 9): frequency spreads the weekly sets,
    so each muscle 2-3x a week; at most ~11 sets per muscle per session; short sessions favour full body;
    new lifters need less volume, so 3 full-body days is the start point even when more days are free. */
@@ -1877,15 +1877,27 @@ function obFoot() {
   el.querySelectorAll(".obprog i").forEach((p, n) => p.classList.toggle("on", n < ob.step));
   el.querySelector(".obbar").classList.toggle("hide", k === "hello");
 }
+const obInitials = n => n.trim().split(/\s+/).filter(w => /^[\p{L}]/u.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?";
+// body map preview for a gender answer (male and female maps; everyone else the neutral one)
+function obFig(g) { const f = settings.figure; settings.figure = g === "female" ? "f" : g === "male" ? "m" : "n"; const svg = bodySVG(null, { front: true, nohit: true }); settings.figure = f; return svg; }
+// a name never breaks mid-word: its line shrinks until it fits, then ends in "…"
+function obFit(root) {
+  root.querySelectorAll(".obnm").forEach(el => { let px = parseFloat(getComputedStyle(el.parentElement).fontSize); el.style.fontSize = px + "px"; while (el.scrollWidth > el.clientWidth && px > 18) { px -= 1; el.style.fontSize = px + "px"; } });
+  const i = root.querySelector("#obName"); if (i) obNameSize(i);
+}
+const obSchedTxt = () => { if (!ob.days) return "Pick your days"; const h = ob.days * (ob.mins || 0) / 60; return `<b>${ob.days}</b> days${ob.mins ? ` · <b>${h % 1 ? h.toFixed(1) : h}</b> h a week` : ""}`; };
+const obNameSize = i => { i.style.fontSize = Math.max(18, Math.min(32, Math.round(32 * 13 / Math.max(13, i.value.length)))) + "px"; };
 const st = (n, html, cls = "") => `<div class="st ${cls}" style="--i:${n}">${html}</div>`;
 function obPage() {
   const k = OB[ob.step], nm = esc(ob.name.trim().split(/\s+/)[0] || "");
   if (k === "hello") return `<div class="blocks" aria-hidden="true"><i style="right:-40px;top:4%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(4% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-24px;bottom:10%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:38px;bottom:5%;width:28px;height:28px;background:#FF2E7E"></i></div><div class="obhello">${st(0, `<img src="icons/mark.svg" class="obmark" alt="Gym Nut">`)}
     ${st(1, `<div class="wordmark obwm">Training Log<span class="k">BY GYM NUT</span></div>`)}
     ${st(2, `<p class="oblead">Not just a log. A coach that tells you what to lift next.</p>`)}</div>`;
-  if (k === "name") return `${st(0, `<h1>What should we call you?</h1>`)}${st(1, `<input id="obName" class="obbig" type="text" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="Your name" value="${esc(ob.name)}" aria-label="Your name">`)}`;
-  if (k === "gender") return `${st(0, `<h1>${nm ? `Nice to meet you, ${nm}.` : "About you"}</h1>`)}${st(1, `<p class="oblead">How do you describe yourself?</p>`)}
-    ${st(2, `<div class="oblist" data-obg="1">${GENDERS.map(([v, l]) => `<button type="button" class="obopt ${ob.gender === v ? "on" : ""}" data-v="${v}">${l}<i></i></button>`).join("")}</div>`)}
+  if (k === "name") return `${st(0, `<h1>What should we call you?</h1>`)}${st(1, `<div class="obava" id="obAva" aria-hidden="true"><span>${esc(obInitials(ob.name))}</span></div>`)}
+    ${st(2, `<input id="obName" class="obbig" type="text" maxlength="60" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="Your name" value="${esc(ob.name)}" aria-label="Your name">`)}
+    ${st(3, `<p class="obnote">Your coach uses it. Nobody else sees it.</p>`)}`;
+  if (k === "gender") return `${st(0, `<h1>${nm ? `Nice to meet you,<span class="obnm">${nm}.</span>` : "About you"}</h1>`)}${st(1, `<p class="oblead">How do you describe yourself?</p>`)}
+    ${st(2, `<div class="obgrow"><div class="oblist" data-obg="1">${GENDERS.map(([v, l]) => `<button type="button" class="obopt ${ob.gender === v ? "on" : ""}" data-v="${v}">${l}<i></i></button>`).join("")}</div><div class="obgfig" id="obGfig">${obFig(ob.gender)}</div></div>`)}
     ${ob.gender && !["male", "female"].includes(ob.gender) ? st(3, `<div class="obfollow"><p>Strength scores compare you with men's or women's standards. Which fits your body better?</p><div class="obseg" data-obstd="1">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" class="${ob.std === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div></div>`, "pop") : ""}`;
   if (k === "height") return `${st(0, `<h1>How tall are you?</h1>`)}${st(1, `<div class="obseg obunit" data-obu="hu">${[["cm", "cm"], ["ftin", "ft / in"]].map(([v, l]) => `<button type="button" class="${ob.hu === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}
     ${st(2, `<div class="obread num" id="obRead">${hLabel(ob.hcm, ob.hu)}</div>${ob.hu === "cm" ? wheels([["hcm", obRange(120, 230, 1), Math.round(ob.hcm), "cm"]]) : (([f, i]) => wheels([["hft", obRange(4, 7, 1), f, "ft"], ["hin", obRange(0, 11, 1), i, "in"]]))(cmToFtIn(ob.hcm))}`)}`;
@@ -1895,10 +1907,10 @@ function obPage() {
   if (k === "goals") return `${st(0, `<h1>What are you training for?</h1>`)}${st(1, `<p class="oblead">Pick all that fit. Your first pick leads.</p>`)}
     ${st(2, `<div class="obgoals">${GOALS.map(([v, l, d, ic]) => { const n = ob.goals.indexOf(v); return `<button type="button" class="obgoal ${n >= 0 ? "on" : ""}" data-goal="${v}" aria-pressed="${n >= 0}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><b>${l}</b><span>${d}</span><em>${n >= 0 ? n + 1 : ""}</em></button>`; }).join("")}</div>`)}`;
   if (k === "exp") return `${st(0, `<h1>How long have you been lifting?</h1>`)}${st(1, `<p class="oblead">Count the time you trained regularly.</p>`)}
-    ${st(2, `<div class="oblist" data-obexp="1">${OB_EXP.map(([v, l]) => `<button type="button" class="obopt ${ob.exp === v ? "on" : ""}" data-v="${v}">${l}<i></i></button>`).join("")}</div>`)}`;
+    ${st(2, `<div class="oblist" data-obexp="1">${OB_EXP.map(([v, l, , d]) => `<button type="button" class="obopt two ${ob.exp === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
   if (k === "sched") return `${st(0, `<h1>How often can you train?</h1>`)}${st(1, `<p class="oblead">Days a week you can really make, not the dream week.</p>`)}
     ${st(2, `<div class="obnums" data-obn="days">${[2, 3, 4, 5, 6].map(d => `<button type="button" class="${ob.days === d ? "on" : ""}" data-v="${d}"><b>${d}</b></button>`).join("")}</div><div class="obweek" aria-hidden="true">${"MTWTFSS".split("").map((l, n) => `<i class="${(SPLIT_DAYS[ob.days] || []).includes(n) ? "on" : ""}" style="--n:${n}">${l}</i>`).join("")}</div>`)}
-    ${st(3, `<h3 class="obh3">Time per session</h3><div class="obseg" data-obn="mins">${[[45, "45 min"], [60, "1 h"], [75, "1 h 15"], [90, "1 h 30+"]].map(([v, l]) => `<button type="button" class="${ob.mins === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}`;
+    ${st(3, `<h3 class="obh3">Time per session</h3><div class="obseg" data-obn="mins">${[[45, "45 min"], [60, "1 h"], [75, "1 h 15"], [90, "1 h 30+"]].map(([v, l]) => `<button type="button" class="${ob.mins === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}${st(4, `<div class="obsched" id="obSched">${obSchedTxt()}</div>`)}`;
   if (k === "split") {
     const recs = splitRecs(ob.exp, ob.days, ob.mins);
     if (!ob.split || (ob.split !== "own" && !recs.some(r => r[0] === ob.split))) ob.split = recs[0][0];
@@ -1909,7 +1921,7 @@ function obPage() {
   }
   if (k === "why") {
     const gl = ob.goals.map(g => (GOALS.find(x => x[0] === g) || [])[1]).filter(Boolean);
-    return `${st(0, `<h1>${nm ? nm + ", other apps log." : "Other apps log."}<br><span class="hl">This one coaches.</span></h1>`)}
+    return `${st(0, `<h1>${nm ? `<span class="obnm">${nm},</span>other apps log.` : "Other apps log."}<br><span class="hl">This one coaches.</span></h1>`)}
     ${gl.length ? st(1, `<div class="obchips">${gl.map(l => `<span>${esc(l)}</span>`).join("")}</div>`) : ""}
     ${st(2, `<a class="obhow"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><div><b>Today</b><span>Check in each morning. 30 seconds.</span></div></a>`)}
     ${st(3, `<a class="obhow"><svg viewBox="0 0 24 24"><path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/></svg><div><b>Train</b><span>Every set has a target load from your last session. Rest timer starts itself.</span></div></a>`)}
@@ -1929,7 +1941,7 @@ function obPage() {
   // done: a summary that can be tapped to change, plus what lives in You
   const gl = ob.goals.map(g => (GOALS.find(x => x[0] === g) || [])[1]).filter(Boolean);
   const row = (to, l, v) => `<button type="button" class="obsum" data-jump="${to}"><span>${l}</span><b>${esc(v)}</b></button>`;
-  return `<div class="obdone">${st(0, `<div class="obfig">${bodySVG(null, { front: true, nohit: true })}</div>`)}<div>${st(1, `<h1>You're set${nm ? ", " + nm : ""}.</h1>`)}
+  return `${st(0, `<h1>${nm ? `You're set,<span class="obnm">${nm}.</span>` : "You're set."}</h1>`)}<div class="obdone">${st(1, `<div class="obfig">${bodySVG(null, { front: true, nohit: true })}</div>`)}<div>
     ${st(2, `<div class="obsums">${row("gender", "You", (GENDERS.find(g => g[0] === ob.gender) || ["", "–"])[1])}${row("height", "Height", hLabel(ob.hcm, ob.hu))}${row("weight", "Weight", wLabel(ob.wkg, ob.wu))}${row("goals", "Goals", gl.join(", ") || "–")}${row("split", "Plan", ob.split === "own" ? "My own" : (SPLITS[ob.split] || {}).name || "–")}</div>`)}</div></div>
     ${st(3, `<h3 class="obh3">Theme</h3><div class="obskins">${Object.entries(SKINS).map(([s, [n]]) => `<button type="button" class="thtile th-${s} ${ob.skin === s ? "on" : ""}" data-obskin="${s}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span></button>`).join("")}</div>`)}
     ${st(4, `<h3 class="obh3">Later, in You (tap your initials)</h3><ul class="oblater"><li><b>Wearable</b> None. Pick Whoop, Garmin or Fitbit to fill sleep and recovery for you.</li><li><b>Check-in fields</b> Hide what you never track.</li><li><b>Profile</b> Change any answer above.</li></ul>`)}`;
@@ -1968,8 +1980,8 @@ function obShow(swap) {
   pg.innerHTML = obPage();
   if (old && swap) { old.replaceWith(pg); pg.classList.remove("in-f", "in-b"); pg.classList.add("same"); }
   else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), 380); } stage.append(pg); stage.scrollTop = 0; }
-  wheelInit(pg); obFoot();
-  if (OB[ob.step] === "name" && !swap) { const i = $("obName"); i.addEventListener("input", () => { ob.name = i.value; obFoot(); }); setTimeout(() => i.focus({ preventScroll: true }), 60); }
+  wheelInit(pg); obFit(pg); obFoot();
+  if (OB[ob.step] === "name" && !swap) { const i = $("obName"); i.addEventListener("input", () => { ob.name = i.value; obNameSize(i); const a = $("obAva"), t = esc(obInitials(i.value)); if (a && a.firstChild.textContent !== obInitials(i.value)) { a.innerHTML = `<span>${t}</span>`; a.classList.remove("tapped"); void a.offsetWidth; a.classList.add("tapped"); haptic("tick"); } obFoot(); }); setTimeout(() => i.focus({ preventScroll: true }), 60); }
 }
 function obGo(d) {
   if (d > 0 && !obValid()) return;
@@ -2006,11 +2018,11 @@ document.addEventListener("click", ev => {
   if (a === "install" && obInstall) { obInstall.prompt(); obInstall.userChoice.finally(() => { obInstall = null; obShow(true); }); return; }
   if (b.closest("[data-obg]")) {
     ob.gender = b.dataset.v; haptic("tap");
-    if (["male", "female"].includes(ob.gender)) { ob.std = ob.gender === "male" ? "m" : "f"; b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); setTimeout(() => ob && OB[ob.step] === "gender" && obGo(1), 280); return; }
+    if (["male", "female"].includes(ob.gender)) { ob.std = ob.gender === "male" ? "m" : "f"; const gf = $("obGfig"); if (gf) { gf.innerHTML = obFig(ob.gender); gf.classList.remove("swap"); void gf.offsetWidth; gf.classList.add("swap"); } b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); setTimeout(() => ob && OB[ob.step] === "gender" && obGo(1), 280); return; }
     ob.std = ""; return obShow(true);
   }
   if (b.closest("[data-obexp]")) { ob.exp = b.dataset.v; haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); setTimeout(() => ob && OB[ob.step] === "exp" && obGo(1), 280); return; }
-  const nb = b.closest("[data-obn]"); if (nb) { ob[nb.dataset.obn] = +b.dataset.v; haptic("tap"); nb.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); if (nb.dataset.obn === "days") { pop(); $("onboard").querySelectorAll(".obweek i").forEach((c, n) => c.classList.toggle("on", SPLIT_DAYS[ob.days].includes(n))); } obFoot(); return; }
+  const nb = b.closest("[data-obn]"); if (nb) { ob[nb.dataset.obn] = +b.dataset.v; haptic("tap"); nb.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); const ss = $("obSched"); if (ss) ss.innerHTML = obSchedTxt(); if (nb.dataset.obn === "days") { pop(); $("onboard").querySelectorAll(".obweek i").forEach((c, n) => c.classList.toggle("on", SPLIT_DAYS[ob.days].includes(n))); } obFoot(); return; }
   if (b.dataset.split) { ob.split = b.dataset.split; haptic("tap"); $("onboard").querySelectorAll(".obsplit").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); return; }
   if (b.closest("[data-obstd]")) { ob.std = b.dataset.v; haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); obFoot(); return; }
   const u = b.closest("[data-obu]"); if (u) { if (ob[u.dataset.obu] === b.dataset.v) return; ob[u.dataset.obu] = b.dataset.v; haptic("tap"); return obShow(true); }
