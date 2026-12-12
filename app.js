@@ -1026,15 +1026,16 @@ function viewProgress() {
 /* ================= PLAN ================= */
 let planWeek = null;
 function viewPlan() {
-  const sub = ["week", "program", "library", "machines", "build"].includes(subRoute) ? subRoute : "week";
+  const sub = ["week", "program", "library", "machines", "build", "import"].includes(subRoute) ? subRoute : "week";
   const cur = planFor(today0()); if (planWeek == null) planWeek = cur ? cur.week : 0;
   const w = planWeek;
-  $("top").innerHTML = head("Plan", sub === "week" || sub === "program" ? (w === 0 ? "Intro days" : "Week " + w) : (sub === "library" ? "Exercises and muscle credit" : sub === "build" ? "Block builder" : "Machine settings"),
+  $("top").innerHTML = head("Plan", sub === "week" || sub === "program" ? (w === 0 ? "Intro days" : "Week " + w) : (sub === "library" ? "Exercises and muscle credit" : sub === "build" ? "Block builder" : sub === "import" ? "Your own plan" : "Machine settings"),
     `${sub === "week" || sub === "program" ? `<div class="row2">${stepper("plw-", "plw+", w === 0 ? "Intro" : "Week " + w)}</div>` : ""}${segs("plan", sub, [["week", "Week"], ["program", "Program"], ["library", "Library"], ["machines", "Machines"], ["build", "Build"]])}`);
   let h = "";
   const codes = w === 0 ? ["I1", "I2", "I3"] : ["D1", "D2", "D3", "D4", "D5", "D6"];
   const nameOf = c => (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).replace(" - ", ": ");
   if (sub === "build") { $("view").innerHTML = viewBuilder(); return; }
+  if (sub === "import") { $("view").innerHTML = viewImport(); return; }
   if (sub === "week") {
     const base = w === 0 ? dateForIndex(0) : dateForIndex((w - 1) * 7 + 4);
     h += `<section class="card"><h2>${w === 0 ? "Intro days" : "Week " + w}</h2><div class="plist">`;
@@ -2032,7 +2033,7 @@ function askColumns(scan) {
 function histRow() {
   return `<div class="f wide"><label>Import old workouts<span class="u">Strong: Settings → Export data. Hevy: Settings → Export & import data → Export workouts. Any other app or spreadsheet: save it as CSV with Date, Exercise, Weight and Reps columns. Sets go to a History tab; your log does not change.</span></label>
     <div class="chips eq" style="--n:2" data-act="histunit">${["kg", "lb"].map(u => `<button type="button" data-v="${u}" class="${(settings.histUnit || "kg") === u ? "on" : ""}">Weights in ${u}</button>`).join("")}</div>
-    ${settings.sheetMode === "own" ? `<button type="button" class="btn alt full" data-act="histtabs" style="margin-top:6px">Read my own tabs</button>` : ""}
+    ${settings.sheetMode === "own" ? `<button type="button" class="btn alt full" data-act="histtabs" style="margin-top:6px">Read my own tabs</button><a class="btn alt full" href="#plan/import" style="display:grid;place-items:center;margin-top:6px">Use my own plan</a>` : ""}
     <label class="btn alt full" style="display:grid;place-items:center;margin-top:6px">Choose CSV file<input id="histFile" type="file" accept=".csv,text/csv,text/plain" hidden></label><div class="fx" id="histStatus">${esc(histMsg)}</div></div>`;
 }
 document.addEventListener("change", ev => { if (ev.target.id === "histFile" && ev.target.files[0]) { importHistory(ev.target.files[0]); ev.target.value = ""; } });
@@ -2202,7 +2203,7 @@ async function obFinish(quick) {
   ob = null; haptic("ok");
   el.classList.add("bye"); el.classList.remove("on"); setTimeout(() => el.remove(), 450);
   if (w != null && D) { const i = dailyIndexFor(today0()); if (i >= 0 && i < D.daily.length) { const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 8) row.push(""); row[8] = String(w); ls.set("gl.cache", D); enqueue([{ range: `Daily!I${D0 + i}`, values: [[w]] }]); } }
-  if (sp) location.hash = "#plan/build"; else render();
+  if (sp) location.hash = "#plan/build"; else if (!quick && settings.split === "own") location.hash = "#plan/import"; else render();
   if (!quick && !sp) setTimeout(() => celebrate(document.querySelector(".plancard") || $("top"), 36, true), 380);
 }
 document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.id === "obName" && ob) { ev.preventDefault(); obGo(1); } });
@@ -3027,6 +3028,111 @@ async function boot() {
   else signInBanner();
   if (Date.now() - ls.get("gl.quick", 0) < 120000) { quickLog(); render(); }
 }
+/* ================= Plan writer + plan import from the user's own sheet =================
+   writePlan(plan) puts any plan in the app's own layout: Program (one row per exercise slot, rows 5-45), Log (one row
+   per week x slot, rows 5-398, sets fixed per week as the plan says) and Daily F (which session falls on each date).
+   plan = { weeks: [{ w, deload, sessions: [{ code, name, day?, ex: [{ name, group?, sets, reps, rir, rest? }] }] }] }
+   (the block builder's pbBuild output, or a plan read from the user's own tabs). Sessions go to weekdays: a session
+   named after a weekday keeps it, the rest spread over the week. Refuses when sets are already logged in this block. */
+const PLAN_MAXROWS = 41, LOG_ROWS = 394, WDAYS = ["mon", "tue", "wed", "thu", "fri", "sat"];
+const SPREAD = { 1: [1], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6] };
+const GROUP_RE = [["Chest", /bench|chest|pec|fly|flye|dip|push.?up|incline|decline/i], ["Quads", /squat|leg press|lunge|leg ext|hack|split|step.?up|sissy/i],
+  ["Back", /row|pulldown|pull.?up|chin|lat\b|lats|pullover|t-bar/i], ["Hamstrings", /rdl|romanian|deadlift|leg curl|ham|good morning|nordic/i], ["Glutes", /hip thrust|glute|kickback|abduct/i],
+  ["Shoulders", /shoulder|overhead press|ohp|military|lateral|delt|face pull|upright|arnold/i], ["Biceps", /curl|bicep/i], ["Triceps", /tricep|pushdown|skull|extension|jm press|close.?grip/i],
+  ["Calves", /calf|calves/i], ["Abs", /crunch|\bab\b|abs|plank|leg raise|core|sit.?up/i]];
+const guessGroup = n => { const s = String(n); if (/leg curl/i.test(s)) return "Hamstrings"; if (/leg ext/i.test(s)) return "Quads"; return (GROUP_RE.find(([, re]) => re.test(s)) || ["Other"])[0]; };
+const STAGE_G = { Chest: 1, Quads: 2, Back: 3 };
+function planDays(sessions) {   // -> weekday number (1 = Mon) per session
+  const named = sessions.map(s => { const m = String(s.day || s.name || "").toLowerCase().match(/\b(mon|tue|wed|thu|fri|sat)/); return m ? WDAYS.indexOf(m[1]) + 1 : 0; });
+  if (named.every(Boolean) && new Set(named).size === named.length) return named;
+  return SPREAD[Math.min(6, sessions.length)];
+}
+function planCheck(plan) {
+  const warn = [], base = plan.weeks[0]; if (!base) return { err: "The plan has no weeks." };
+  if (base.sessions.length > 6) return { err: "The app runs up to 6 sessions a week, Monday to Saturday. This plan has " + base.sessions.length + "." };
+  const slots = base.sessions.reduce((a, s) => a + s.ex.length, 0); if (!slots) return { err: "The plan has no exercises." };
+  if (slots > PLAN_MAXROWS) return { err: `The app holds up to ${PLAN_MAXROWS} exercises a week. This plan has ${slots}.` };
+  let weeks = plan.weeks.length; if (weeks * slots > LOG_ROWS) { weeks = Math.floor(LOG_ROWS / slots); warn.push(`Only the first ${weeks} weeks fit.`); }
+  if (rows.some(x => x.week > 0 && loggedSets(x))) return { err: "You have already logged sets in this block. Finish it first; a new plan starts a new block." };
+  return { warn, weeks, slots };
+}
+async function writePlan(plan) {
+  const chk = planCheck(plan); if (chk.err) throw { code: "plan", msg: chk.err };
+  const base = plan.weeks[0], days = planDays(base.sessions), lib = libList();
+  const slots = []; base.sessions.forEach((s, si) => s.ex.forEach((x, xi) => slots.push({ si, xi, s, x, code: "D" + days[si] })));
+  const order = slots.slice().sort((a, b) => days[a.si] - days[b.si] || a.xi - b.xi);
+  const at = w => plan.weeks[Math.min(plan.weeks.length, w) - 1];
+  const setsAt = (w, sl) => { const s = at(w).sessions[sl.si], x = s && s.ex[sl.xi]; return x ? x.sets : sl.x.sets; };
+  const lastW = plan.weeks.length, dl = plan.weeks[lastW - 1].deload ? lastW : 0;
+  const prog = [], log = [], logX = [];
+  order.forEach((sl, k) => {
+    const x = sl.x, plain = stripTags(x.name), g = x.group || guessGroup(x.name), e = lib.find(v => v.name === plain) || lib.find(v => v.name === libMatch(plain));
+    const cred = e ? e.cred.slice(0, 19) : Array.from({ length: 19 }, (_, c) => (PB_GROUPS[g] || []).includes(c) ? 1 : "");
+    prog.push([sl.code, WD[sl.code], k === 0 || order[k - 1].code !== sl.code ? sl.s.name : "", x.name, "", "", setsAt(1, sl), setsAt(3, sl), setsAt(5, sl), setsAt(7, sl), dl ? setsAt(dl, sl) : Math.max(1, Math.ceil(x.sets / 2)),
+      String(x.reps), String(x.rir ?? ""), x.rest || "", "", "", plain, g, "", "", ...cred.map(v => v === 0 ? "" : v)]);
+  });
+  for (let w = 1; w <= chk.weeks; w++) order.forEach((sl, k) => {
+    const s = at(w).sessions[sl.si], x = (s && s.ex[sl.xi]) || sl.x;
+    log.push([w, sl.code, x.name, x.sets, String(x.reps), String(x.rir ?? "")]); logX.push([stripTags(x.name), k + 1, STAGE_G[x.group || guessGroup(x.name)] || 4]);
+  });
+  while (prog.length < PLAN_MAXROWS) prog.push(Array(39).fill(""));
+  while (log.length < LOG_ROWS) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
+  const dayCode = {}; order.forEach(sl => dayCode[sl.code.slice(1)] = sl.code);
+  const daily = (D.daily || []).map((_, i) => { if (i < 4) return ["Rest"]; const wd = dateForIndex(i).getDay(); return [dayCode[wd] || "Rest"]; });
+  await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [
+    { range: "Program!A5:AM45", values: prog }, { range: "Log!A5:F398", values: log }, { range: "Log!AA5:AC398", values: logX }, { range: `Daily!F6:F${5 + daily.length}`, values: daily }] });
+  await loadAll();
+  return chk.warn;
+}
+/* read the plan tabs found by "Read my own tabs" (settings.planTabs, columns from settings.colMap) */
+async function readPlanTabs() {
+  const src = settings.sheetFrom || settings.sheetId, tabs = settings.planTabs || [];
+  if (!tabs.length) return null;
+  const j = await sheetsCall("GET", SS + "/" + encodeURIComponent(src) + "/values:batchGet?" + tabs.map(t => "ranges=" + encodeURIComponent(`'${t.replace(/'/g, "''")}'!A1:Z400`)).join("&") + "&valueRenderOption=FORMATTED_VALUE");
+  const sessions = [];
+  (j.valueRanges || []).forEach((vr, k) => {
+    const v = vr.values || [], map = (settings.colMap || {})[tabs[k]] || {};
+    let hi = -1; for (let r = 0; r < Math.min(15, v.length); r++) if ((v[r] || []).some(h => map[String(h || "").trim()] === "ex")) { hi = r; break; }
+    if (hi < 0) return;
+    const H = v[hi].map((h, c) => String(h || "").trim() || "Column " + colName(c)), ci = f => H.findIndex(h => map[h] === f);
+    const cEx = ci("ex"), cWo = ci("wo"), cSet = ci("set"), cReps = ci("reps"), cRir = ci("rir"), cRpe = ci("rpe");
+    let cur = null;
+    for (const r of v.slice(hi + 1)) {
+      const name = String(r[cEx] ?? "").trim(), wo = cWo >= 0 ? String(r[cWo] ?? "").trim() : "";
+      if (wo || !cur) { const label = wo || tabs[k]; cur = sessions.find(s => s.name === label && s.tab === tabs[k]) || (sessions.push({ name: label, tab: tabs[k], ex: [] }), sessions[sessions.length - 1]); }
+      if (!name || map[name] === "ex") continue;
+      let sets = num(r[cSet]), reps = cReps >= 0 ? String(r[cReps] ?? "").trim() : "";
+      const sx = reps.match(/^(\d+)\s*[x×]\s*(\d+(?:\s*[-–]\s*\d+)?)$/i); if (sx && !sets) { sets = +sx[1]; reps = sx[2]; }
+      const rpe = cRpe >= 0 ? num(r[cRpe]) : null, rir = cRir >= 0 ? String(r[cRir] ?? "").trim() : rpe != null ? String(Math.max(0, Math.round(10 - rpe))) : "";
+      cur.ex.push({ name, sets: Math.max(1, Math.min(10, Math.round(sets || 3))), reps: reps || "8-12", rir: rir || "1-2", group: guessGroup(name) });
+    }
+  });
+  const ses = sessions.filter(s => s.ex.length);
+  if (!ses.length) return null;
+  return { weeks: Array.from({ length: 9 }, (_, i) => ({ w: i + 1, deload: false, sessions: ses })) };
+}
+let imp = null;   // { plan, msg }
+function viewImport() {
+  const own = settings.sheetMode === "own";
+  if (!imp && own && (settings.planTabs || []).length) { imp = { msg: "Reading your plan…" }; readPlanTabs().then(p => { imp = { plan: p, msg: p ? "" : "No exercises found in your plan tabs." }; if (route === "plan" && subRoute === "import") render(); }).catch(e => { imp = { msg: "Could not read your sheet: " + (e.msg || e.code || "error") }; render(); }); }
+  const p = imp && imp.plan, chk = p ? planCheck(p) : null;
+  return `<section class="card"><h2>Bring in your own plan</h2>
+    ${!own ? `<p class="sub">This works for people who set up the app with their own Google Sheet. You can also build a plan in Build.</p>` :
+      !(settings.planTabs || []).length ? `<p class="sub">No plan tabs found yet. A plan tab has an Exercise column (and usually Day, Sets and Reps). Read your sheet again after you add one.</p>` :
+      `<p class="sub">From your tab${settings.planTabs.length > 1 ? "s" : ""}: ${esc(settings.planTabs.join(", "))}. Same sets every week; change anything later in Plan.</p>`}
+    ${own ? `<button type="button" class="btn alt full" data-act="impscan">Read my sheet again</button>` : ""}
+    ${imp && imp.msg ? `<p class="fx">${esc(imp.msg)}</p>` : ""}</section>
+    ${p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(WD["D" + planDays(p.weeks[0].sessions)[si]] || "")} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b><span>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}</span></div>`).join("")}</div></section>`).join("")}
+      <section class="card">${chk.err ? `<p class="msg warn">${esc(chk.err)}</p>` : `<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>` : ""}`;
+}
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-act=impscan],[data-act=impuse],[data-act=pbuse]"); if (!b) return; ev.stopImmediatePropagation();
+  if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = null; return render(); }
+  const plan = b.dataset.act === "pbuse" ? pb && pb.plan : imp && imp.plan, out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
+  b.disabled = true; b.textContent = "Saving…";
+  try { const warn = await writePlan(plan); haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { location.hash = "#plan/week"; }, 900); }
+  catch (e) { out.textContent = e.msg || ("Could not save: " + (e.code || "error")); b.disabled = false; b.textContent = "Try again"; }
+}, true);
 /* ================= Block builder (roadmap 27 + 28) =================
    Builds a multi-week hypertrophy block from a few answers, with the same rules as the plan
    (gym bible): weekly sets per muscle by training age, priority muscles 3x a week, at most 11
@@ -3143,7 +3249,7 @@ function viewBuilder() {
       <section class="card"><h2>Weekly sets per muscle</h2><p class="sub">Fractional sets (indirect work counts half). Week 1 → peak → deload.</p><div class="pbvol">${Object.keys(PB_GROUPS).map(g => `<div class="${p.priG.includes(g) ? "pri" : ""}"><b>${g}</b><span>${Math.round(w1[g])} → ${Math.round(wp[g])} → ${Math.round(wd[g])}</span></div>`).join("")}</div></section>
       <section class="card"><h2>Sessions</h2><p class="sub">Sets shown as week 1 → peak. Week 1 is at RIR 2 to find your loads.</p>${p.ses.map((s, si) => `<details class="pbs"><summary><b>${esc(s.code)} · ${esc(s.name)}</b><span>${s.ex.length} exercises · ~${s.mins} min</span></summary><div class="plist">${s.ex.map((x, k) => `<div class="pbx"><b>${esc(nice(x.name))}</b><span>${p.weeks[0].sessions[si].ex[k].sets}→${x.peak} × ${esc(x.reps)} · RIR ${esc(x.rir)} · ${esc(x.rest)}</span></div>`).join("")}</div></details>`).join("")}</section>
       <section class="card"><h2>Use it</h2><p class="sub">Save writes the whole block, week by week, to a "Next block" tab in your sheet. It does not touch your current block. Switching the app to it happens when the current block ends.</p>
-      <button type="button" class="btn full" data-act="pbsave">Save to my sheet</button><div class="fx" id="pbmsg"></div></section>`;
+      ${settings.sheetMode === "own" ? `<button type="button" class="btn full" data-act="pbuse">Use as my plan</button>` : ""}<button type="button" class="btn ${settings.sheetMode === "own" ? "alt " : ""}full" data-act="pbsave"${settings.sheetMode === "own" ? ' style="margin-top:8px"' : ""}>Save to my sheet</button><div class="fx" id="pbmsg"></div></section>`;
   }
   return h;
 }
