@@ -251,7 +251,7 @@ const F = {
     ["Sleep (last night)"], ["Z","Bedtime","","time"], ["AA","Wake time","","time"], ["AB","Time in bed","","hours"], ["AC","Hours of sleep","","hours",{auto:"AE",autoL:"Shortfall h"}],
     ["AD","Sleep needed","","hours"], ["AF","Sleep performance","%","int"], ["AG","Sleep efficiency","%","int"], ["AH","Sleep consistency","%","int"],
     ["AI","Light","","hours"], ["AJ","Deep (SWS)","","hours"], ["AK","REM","","hours",{auto:"AL",autoL:"Restorative h"}], ["AM","Awake","","hours"], ["AN","Disturbances","","int"],
-    ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["BB","Soreness: chest","1 = none, 5 = very","scale",{min:1,max:5}], ["BC","Soreness: quads","","scale",{min:1,max:5}], ["BD","Soreness: back","","scale",{min:1,max:5}]
+    ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["SORE","Soreness","muscles in today's session","sorelist"]
   ],
   training: [
     ["Session"], ["G","Session done","fills itself when you log your first set","session"], ["H","Low-priority day","drop sets allowed","yn"], ["BA","Session RPE","1–10, whole session","scale",{min:1,max:10}],
@@ -270,7 +270,26 @@ let tDay = null;  // Daily index (0-based) being edited
 const pending = {};  // col -> value waiting to save
 let pendTimer = null;
 
-function dval(i, col) { return (D.daily[i] || [])[colIdx(col)] ?? ""; }
+function dval(i, col) { if (col.startsWith("s:")) return (ls.get("gl.sore", {})[dayKey(i)] || {})[col.slice(2)] ?? ""; return (D.daily[i] || [])[colIdx(col)] ?? ""; }
+/* soreness: asked only for the muscles in the day's session (whole muscles, no heads). Chest, quads and back keep their
+   sheet columns (BB, BC, BD); the others stay on this phone, because the Daily tab has no columns for them.
+   Order: the person's priority ranking first, then the session order. Soreness never changes the plan (encyclopedia). */
+const SORE_COL = { Chest: "BB", Quads: "BC", Back: "BD" };
+const dayKey = i => { const d = dateForIndex(i); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+function dayMuscles(i) {
+  const p = planFor(dateForIndex(i)); if (!p || !p.code || !D) return [];
+  const lib = libList(), seen = [];
+  for (const x of dayRows(p.week, p.code)) {
+    const e = lib.find(v => v.name === x.plain);
+    const gs = e ? Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 1) : [guessGroup(x.plain || x.name || "")];
+    gs.forEach(g => { if (PB_GROUPS[g] && !seen.includes(g)) seen.push(g); });
+  }
+  const pr = settings.priority || [];
+  return seen.sort((a, b) => ((pr.indexOf(a) + 1) || 99) - ((pr.indexOf(b) + 1) || 99) || seen.indexOf(a) - seen.indexOf(b));
+}
+const soreFields = i => hiddenF("SORE") ? [] : dayMuscles(i).map((g, k) => [SORE_COL[g] || "s:" + g, "Soreness: " + g.toLowerCase(), k ? "" : "1 = none, 5 = very", "scale", { min: 1, max: 5 }]);
+// the fields of a section for one day: the soreness placeholder becomes one row per muscle trained that day
+const fieldsOf = (key, i) => F[key].flatMap(f => f[3] === "sorelist" ? soreFields(i) : [f]);
 function hoursIn(v) {
   const s = String(v).trim(); if (!s) return "";
   const m = s.match(/^(\d{1,2})\s*[:h]\s*(\d{1,2})\s*m?$/i);
@@ -311,7 +330,7 @@ function field(i, f) {
 /* fields you never use can be hidden (You › Check-in fields); fields you skip for one day still count as done */
 const hiddenF = c => (settings.hideF || []).includes(c);
 const skipKey = i => "gl.skip." + i, skippedF = (i, c) => (ls.get(skipKey(i), []) || []).includes(c);
-function secCount(i, key) { const fs = F[key].filter(f => f.length > 1 && f[3] !== "ro" && !hiddenF(f[0])); return [fs.filter(f => dval(i, f[0]) !== "" || skippedF(i, f[0])).length, fs.length]; }
+function secCount(i, key) { const fs = fieldsOf(key, i).filter(f => f.length > 1 && f[3] !== "ro" && !hiddenF(f[0])); return [fs.filter(f => dval(i, f[0]) !== "" || skippedF(i, f[0])).length, fs.length]; }
 
 function viewToday() {
   const t0 = today0();
@@ -333,7 +352,7 @@ function viewToday() {
     h += `<details class="sec" data-sec="${key}" ${key === openKey || (!openKey && key === "morning") ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span></summary><div class="secbody">`;
     let buf = [];
     const flushBuf = () => { if (buf.length) h += `<div class="g2">${buf.join("")}</div>`; buf = []; };
-    const vis = []; for (const f of F[key]) { if (f.length > 1 && hiddenF(f[0])) continue; if (f.length === 1 && vis.length && vis[vis.length - 1].length === 1) vis.pop(); vis.push(f); }
+    const vis = []; for (const f of fieldsOf(key, i)) { if (f.length > 1 && hiddenF(f[0])) continue; if (f.length === 1 && vis.length && vis[vis.length - 1].length === 1) vis.pop(); vis.push(f); }
     if (vis.length && vis[vis.length - 1].length === 1) vis.pop();
     for (const f of vis) {
       if (f.length === 1) { flushBuf(); h += `<h3>${esc(f[0])}</h3>`; continue; }
@@ -341,7 +360,7 @@ function viewToday() {
       if (/class="f (wide)/.test(html)) { flushBuf(); h += html; } else buf.push(html);
     }
     flushBuf();
-    const sk = F[key].some(f => f.length > 1 && skippedF(i, f[0]) && dval(i, f[0]) === "");
+    const sk = fieldsOf(key, i).some(f => f.length > 1 && skippedF(i, f[0]) && dval(i, f[0]) === "");
     h += n < tot ? `<button type="button" class="linkbtn skiprest" data-act="skiprest" data-sec="${key}">Not today: count the empty ones as done</button>` : sk ? `<button type="button" class="linkbtn skiprest" data-act="unskip" data-sec="${key}">Undo "not today"</button>` : "";
     h += `</div></details>`;
   }
@@ -372,9 +391,8 @@ function celebrate(el, n = 40, big) {
    Low-priority day when sleep is under 6 h or yesterday's stress was 4-5. Soreness never changes the plan. */
 function readiness(i, code, w) {
   if (!code) return null;
-  const sl = num(dval(i, "AC")), st = num(dval(i - 1, "BE")), sore = { Chest: num(dval(i, "BB")), Quads: num(dval(i, "BC")), Back: num(dval(i, "BD")) };
-  const groups = new Set(dayRows(w, code).map(x => exInfo(x).group));
-  const soreHi = Object.entries(sore).filter(([g, v]) => v != null && v >= 4 && groups.has(g)).map(([g]) => g);
+  const sl = num(dval(i, "AC")), st = num(dval(i - 1, "BE")), sore = Object.fromEntries(dayMuscles(i).map(g => [g, num(dval(i, SORE_COL[g] || "s:" + g))]));
+  const soreHi = Object.entries(sore).filter(([g, v]) => v != null && v >= 4).map(([g]) => g);
   const why = [sl != null && sl < 6 ? "under 6 h sleep" : "", st != null && st >= 4 ? "high stress yesterday" : ""].filter(Boolean);
   if (why.length) return { lvl: "low", text: "Low-priority day (" + why.join(", ") + "): 25–35 min, 2 machine exercises, 0–1 RIR." };
   if (soreHi.length) return { lvl: "mid", text: soreHi.join(", ") + " still sore. Soreness does not change the plan: train as planned." };
@@ -392,6 +410,7 @@ function nudges(i, isToday) {
   return out.map(([k, t, d, href]) => `<a class="nudge n-${k}" href="${href}"><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></a>`).join("");
 }
 function queueCell(col, val, fEl) {
+  if (col.startsWith("s:")) { const all = ls.get("gl.sore", {}), k = dayKey(tDay); all[k] = Object.assign(all[k] || {}, { [col.slice(2)]: val }); ls.set("gl.sore", all); fEl?.classList.add("saved"); updateSecTicks(); return; }
   pending[col] = val; fEl?.classList.remove("saved", "bad"); fEl?.classList.add("saving");
   clearTimeout(pendTimer); pendTimer = setTimeout(saveCells, 500);
 }
@@ -1308,7 +1327,7 @@ document.addEventListener("click", async ev => {
   if (act === "finish") { nutshell(); return; }
   if (act === "pm") { const inp = $(b.dataset.for); if (!inp) return; const v = inp.value.trim(); inp.value = v.startsWith("-") ? v.slice(1) : v === "" ? "-" : "-" + v; if (inp.value !== "-") inp.dispatchEvent(new Event("change", { bubbles: true })); inp.focus(); return; }
   if (act === "skiprest" || act === "unskip") {
-    const i = tDay, cols = F[b.dataset.sec].filter(f => f.length > 1 && f[3] !== "ro" && !hiddenF(f[0]) && dval(i, f[0]) === "").map(f => f[0]), cur = ls.get(skipKey(i), []) || [];
+    const i = tDay, cols = fieldsOf(b.dataset.sec, i).filter(f => f.length > 1 && f[3] !== "ro" && !hiddenF(f[0]) && dval(i, f[0]) === "").map(f => f[0]), cur = ls.get(skipKey(i), []) || [];
     ls.set(skipKey(i), act === "skiprest" ? [...new Set([...cur, ...cols])] : cur.filter(c => !cols.includes(c)));
     render(); if (act === "skiprest") { const el = document.querySelector(`details[data-sec="${b.dataset.sec}"] .tick`); if (el) celebrate(el, 12); } return;
   }
@@ -1835,7 +1854,9 @@ const GOALS = [
   ["sport", "Sport", "Perform in my sport", '<path d="M5 19 19 5M14 5h5v5M5 14v5h5"/>'],
   ["mobility", "Mobility", "Move freely, no aches", '<path d="M12 4v4M8 21l4-8 4 8M5 10l7 2 7-2"/><circle cx="12" cy="3" r="1"/>']
 ];
-const OB = ["hello", "name", "gender", "height", "weight", "goals", "exp", "sched", "split", "why", "phone", "done"];
+const OB_MUSCLES = ["Chest", "Back", "Shoulders", "Quads", "Glutes", "Hamstrings", "Biceps", "Triceps", "Calves", "Abs"];
+const PRI_LABEL = { Chest: "Chest", Back: "Back", Quads: "Quads", Shoulders: "Shoulders", Biceps: "Arms", Triceps: "Arms", Hamstrings: "Hamstrings + glutes", Glutes: "Hamstrings + glutes", Calves: "Calves" };
+const OB = ["hello", "name", "gender", "height", "weight", "goals", "prio", "exp", "sched", "split", "why", "phone", "done"];
 const OB_EXP = [["start", "Just starting", "new", "New to the gym"], ["lt1", "Under a year", "new", "Still learning the lifts"], ["1to3", "1 to 3 years", "int", "The lifts feel natural"], ["3plus", "3 years or more", "adv", "Gains come slowly now"]];
 /* splits the block builder can make. Rules (Hypertrophy Encyclopedia 1.6, 1.7, 8.2, Part 9): frequency spreads the weekly sets,
    so each muscle 2-3x a week; at most ~11 sets per muscle per session; short sessions favour full body;
@@ -2197,6 +2218,7 @@ function showOnboarding() {
     hcm: num(settings.height) || base[0], hu: settings.units?.h || (us ? "ftin" : "cm"),
     wkg: tw || base[1], wu: settings.units?.w || (us ? "lb" : "kg"), wTouched: false,
     goals: [...(settings.goals || [])], skin: settings.skin || "nut",
+    prio: (settings.priority || []).filter(m => OB_MUSCLES.includes(m)).concat(OB_MUSCLES.filter(m => !(settings.priority || []).includes(m))),
     exp: settings.exp || "", days: settings.days || 0, mins: settings.mins || 0, split: settings.split || "" };
   let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
   el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div></div>
@@ -2234,6 +2256,30 @@ function obFit(root) {
 }
 const obSchedTxt = () => { if (!ob.days) return "Pick your days"; const h = ob.days * (ob.mins || 0) / 60; return `<b>${ob.days}</b> days${ob.mins ? ` · <b>${h % 1 ? h.toFixed(1) : h}</b> h a week` : ""}`; };
 const obNameSize = i => { i.style.fontSize = Math.max(18, Math.min(32, Math.round(32 * 13 / Math.max(13, i.value.length)))) + "px"; };
+const obRankRows = () => ob.prio.map((m, n) => `${n === 3 ? '<li class="obcut" aria-hidden="true"><span>The rest</span></li>' : ""}<li class="obrk ${n < 3 ? "top" : ""}" data-m="${m}"><em>${n + 1}</em><b>${m}</b><button type="button" class="rh" aria-label="Move ${m}. Use the arrow keys" data-rh="${m}"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></button></li>`).join("");
+/* drag to rank: the handle follows the finger, the other rows slide out of the way, a tick on each new position */
+function rankInit(root) {
+  const list = root.querySelector("#obRank"); if (!list) return;
+  const redraw = () => { list.innerHTML = obRankRows(); };
+  list.addEventListener("keydown", e => { const h = e.target.closest(".rh"); if (!h || !["ArrowUp", "ArrowDown"].includes(e.key)) return; e.preventDefault();
+    const m = h.dataset.rh, a = ob.prio.indexOf(m), b = Math.max(0, Math.min(ob.prio.length - 1, a + (e.key === "ArrowUp" ? -1 : 1))); if (a === b) return;
+    ob.prio.splice(a, 1); ob.prio.splice(b, 0, m); haptic("tick"); redraw(); list.querySelector(`[data-rh="${m}"]`).focus(); });
+  list.addEventListener("pointerdown", e => {
+    const h = e.target.closest(".rh"); if (!h) return; e.preventDefault();
+    const row = h.closest("li"), rows = [...list.querySelectorAll(".obrk")], from = rows.indexOf(row);
+    const tops = rows.map(r => r.offsetTop), y0 = e.clientY; let to = from;
+    row.classList.add("drag"); h.setPointerCapture(e.pointerId); haptic("tap");
+    const move = ev => {
+      const dy = ev.clientY - y0, y = tops[from] + dy; row.style.transform = `translateY(${dy}px) scale(1.03)`;
+      let t = 0; tops.forEach((tp, n) => { if (y > tp - rows[n].offsetHeight / 2) t = n; });
+      if (t !== to) { to = t; haptic("tick"); }
+      rows.forEach((r, n) => { if (r === row) return; const shift = (from < to && n > from && n <= to) ? tops[n - 1] - tops[n] : (from > to && n >= to && n < from) ? tops[n + 1] - tops[n] : 0; r.style.transform = shift ? `translateY(${shift}px)` : ""; });
+    };
+    const up = () => { h.removeEventListener("pointermove", move); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up);
+      const m = ob.prio.splice(from, 1)[0]; ob.prio.splice(to, 0, m); redraw(); const nr = list.querySelector(`[data-m="${m}"]`); if (nr) { nr.classList.add("tapped"); } };
+    h.addEventListener("pointermove", move); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
+  });
+}
 const st = (n, html, cls = "") => `<div class="st ${cls}" style="--i:${n}">${html}</div>`;
 function obPage() {
   const k = OB[ob.step], nm = esc(ob.name.trim().split(/\s+/)[0] || "");
@@ -2253,6 +2299,8 @@ function obPage() {
     ${st(3, `<p class="obnote">Sets your strength score and food targets. Log it each morning to see the trend.</p>`)}`;
   if (k === "goals") return `${st(0, `<h1>What are you training for?</h1>`)}${st(1, `<p class="oblead">Pick all that fit. Your first pick leads.</p>`)}
     ${st(2, `<div class="obgoals">${GOALS.map(([v, l, d, ic]) => { const n = ob.goals.indexOf(v); return `<button type="button" class="obgoal ${n >= 0 ? "on" : ""}" data-goal="${v}" aria-pressed="${n >= 0}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><b>${l}</b><span>${d}</span><em>${n >= 0 ? n + 1 : ""}</em></button>`; }).join("")}</div>`)}`;
+  if (k === "prio") return `${st(0, `<h1>Which muscles matter most?</h1>`)}${st(1, `<p class="oblead">Drag to rank. Your top 3 get the most work.</p>`)}
+    ${st(2, `<ol class="obrank" id="obRank">${obRankRows()}</ol>`)}`;
   if (k === "exp") return `${st(0, `<h1>How long have you been lifting?</h1>`)}${st(1, `<p class="oblead">Count the time you trained regularly.</p>`)}
     ${st(2, `<div class="oblist" data-obexp="1">${OB_EXP.map(([v, l, , d]) => `<button type="button" class="obopt two ${ob.exp === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
   if (k === "sched") return `${st(0, `<h1>How often can you train?</h1>`)}${st(1, `<p class="oblead">Days a week you can really make, not the dream week.</p>`)}
@@ -2289,7 +2337,7 @@ function obPage() {
   const gl = ob.goals.map(g => (GOALS.find(x => x[0] === g) || [])[1]).filter(Boolean);
   const row = (to, l, v) => `<button type="button" class="obsum" data-jump="${to}"><span>${l}</span><b>${esc(v)}</b></button>`;
   return `${st(0, `<h1>${nm ? `You're set,<span class="obnm">${nm}.</span>` : "You're set."}</h1>`)}<div class="obdone">${st(1, `<div class="obfig">${bodySVG(null, { front: true, nohit: true })}</div>`)}<div>
-    ${st(2, `<div class="obsums">${row("gender", "You", (GENDERS.find(g => g[0] === ob.gender) || ["", "–"])[1])}${row("height", "Height", hLabel(ob.hcm, ob.hu))}${row("weight", "Weight", wLabel(ob.wkg, ob.wu))}${row("goals", "Goals", gl.join(", ") || "–")}${row("split", "Plan", ob.split === "own" ? "My own" : (SPLITS[ob.split] || {}).name || "–")}</div>`)}</div></div>
+    ${st(2, `<div class="obsums">${row("gender", "You", (GENDERS.find(g => g[0] === ob.gender) || ["", "–"])[1])}${row("height", "Height", hLabel(ob.hcm, ob.hu))}${row("weight", "Weight", wLabel(ob.wkg, ob.wu))}${row("goals", "Goals", gl.join(", ") || "–")}${row("prio", "Focus", ob.prio.slice(0, 3).join(", "))}${row("split", "Plan", ob.split === "own" ? "My own" : (SPLITS[ob.split] || {}).name || "–")}</div>`)}</div></div>
     ${st(3, `<h3 class="obh3">Theme</h3><div class="obskins">${Object.entries(SKINS).map(([s, [n]]) => `<button type="button" class="thtile th-${s} ${ob.skin === s ? "on" : ""}" data-obskin="${s}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span></button>`).join("")}</div>`)}
     ${st(4, `<h3 class="obh3">Later, in You (tap your initials)</h3><ul class="oblater"><li><b>Wearable</b> None. Pick Whoop, Garmin or Fitbit to fill sleep and recovery for you.</li><li><b>Check-in fields</b> Hide what you never track.</li><li><b>Profile</b> Change any answer above.</li></ul>`)}`;
 }
@@ -2327,7 +2375,7 @@ function obShow(swap) {
   pg.innerHTML = obPage();
   if (old && swap) { old.replaceWith(pg); pg.classList.remove("in-f", "in-b"); pg.classList.add("same"); }
   else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), 380); } stage.append(pg); stage.scrollTop = 0; }
-  wheelInit(pg); obFit(pg); obFoot();
+  wheelInit(pg); rankInit(pg); obFit(pg); obFoot();
   if (OB[ob.step] === "name" && !swap) { const i = $("obName"); i.addEventListener("input", () => { ob.name = i.value; obNameSize(i); const a = $("obAva"), t = esc(obInitials(i.value)); if (a && a.firstChild.textContent !== obInitials(i.value)) { a.innerHTML = `<span>${t}</span>`; a.classList.remove("tapped"); void a.offsetWidth; a.classList.add("tapped"); haptic("tick"); } obFoot(); }); setTimeout(() => i.focus({ preventScroll: true }), 60); }
 }
 function obGo(d) {
@@ -2339,7 +2387,7 @@ function obGo(d) {
 async function obFinish(quick) {
   if (!quick) {
     settings.name = ob.name.trim() || settings.name; settings.height = String(Math.round(ob.hcm));
-    settings.units = { h: ob.hu, w: ob.wu }; settings.goals = ob.goals;
+    settings.units = { h: ob.hu, w: ob.wu }; settings.goals = ob.goals; settings.priority = ob.prio.slice();
     Object.assign(settings, { exp: ob.exp, days: ob.days, mins: ob.mins, split: ob.split });
     if (ob.gender) genderSet(ob.gender); if (ob.std && !["male", "female"].includes(ob.gender)) settings.std = ob.std;
   }
@@ -2347,7 +2395,7 @@ async function obFinish(quick) {
   ls.set("gl.onboarded", true); saveSettings();
   const w = quick || !ob.wTouched ? null : Math.round(ob.wkg * 10) / 10, el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
   // a picked split opens the block builder with the answers filled in (it does not save anything by itself)
-  if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: sp.days, mins: ob.mins || 60 })); pb = null; }
+  if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: sp.days, mins: ob.mins || 60, pri: [...new Set(ob.prio.map(m => PRI_LABEL[m]).filter(Boolean))].slice(0, 3) })); pb = null; }
   ob = null; haptic("ok");
   el.classList.add("bye"); el.classList.remove("on"); setTimeout(() => el.remove(), 450);
   if (w != null && D) { const i = dailyIndexFor(today0()); if (i >= 0 && i < D.daily.length) { const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 8) row.push(""); row[8] = String(w); ls.set("gl.cache", D); enqueue([{ range: `Daily!I${D0 + i}`, values: [[w]] }]); } }
