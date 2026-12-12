@@ -140,9 +140,11 @@ const tgt = label => { const r = (D?.targets || []).find(v => String(v[0] || "")
 const tgtRow = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").startsWith(label)); return i < 0 ? null : i + 1; };
 
 async function loadAll() {
-  const [mach, log, pr, tg, dy, rv, lib, tape] = await getRanges(["Machines!A2:J200", "Log!A5:AS700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U150", "Tape!A5:H200"]);
-  D = { log, prog: pr, targets: tg, daily: dy, review: rv, lib, mach, tape, at: Date.now() };
-  ls.set("gl.cache", D); digest();
+  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:J200", "Log!A5:AS700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U150", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
+  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
+  digest();
+  try { if (await syncReview()) [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BP31", "'Weekly Review'!A3:BP6"]); } catch (_) {}   // next load tries again
+  ls.set("gl.cache", D);
 }
 
 /* dates */
@@ -261,7 +263,7 @@ const F = {
     ["Sleep (last night)"], ["Z","Bedtime","","time"], ["AA","Wake time","","time"], ["AB","Time in bed","","hours"], ["AC","Hours of sleep","","hours",{auto:"AE",autoL:"Shortfall h"}],
     ["AD","Sleep needed","","hours"], ["AF","Sleep performance","%","int"], ["AG","Sleep efficiency","%","int"], ["AH","Sleep consistency","%","int"],
     ["AI","Light","","hours"], ["AJ","Deep (SWS)","","hours"], ["AK","REM","","hours",{auto:"AL",autoL:"Restorative h"}], ["AM","Awake","","hours"], ["AN","Disturbances","","int"],
-    ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["SORE","Soreness","chest, quads, back on days that train them","sorelist"]
+    ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["SORE","Soreness","your top 3 muscles, on days that train them","sorelist"]
   ],
   training: [
     ["Session"], ["G","Session done","fills itself when you log your first set","session"], ["H","Low-priority day","drop sets allowed","yn"], ["BA","Session RPE","1–10, whole session","scale",{min:1,max:10}],
@@ -282,11 +284,10 @@ let pendTimer = null;
 
 function dval(i, col) { if (col.startsWith("s:")) return (ls.get("gl.sore", {})[dayKey(i)] || {})[col.slice(2)] ?? ""; return (D.daily[i] || [])[colIdx(col)] ?? ""; }
 /* soreness: asked only where an answer changes a decision. The Weekly Review formulas average Daily BB, BC, BD
-   (chest, quads, back) and suggest HOLD instead of ADD for that group when the weekly average is 3 or more
-   (encyclopedia 6.2: add sets only if soreness resolves before the next session for that muscle). No formula reads
-   soreness for any other muscle, so the app asks only for chest, quads and back, and only on a day that trains them.
-   Order: the person's priority ranking first, then the session order. ("s:" columns: phone-only, no longer asked.) */
-const SORE_COL = { Chest: "BB", Quads: "BC", Back: "BD" };
+   (the 3 review groups: the person's top 3 muscles, see RV_SLOTS) and suggest HOLD instead of ADD for that group when
+   the weekly average is 3 or more (encyclopedia 6.2: add sets only if soreness resolves before the next session for
+   that muscle). No formula reads soreness for any other muscle, so the app asks only for those 3, and only on a day
+   that trains them. Order: the priority ranking first, then the session order. ("s:" columns: phone-only, not asked.) */
 const dayKey = i => { const d = dateForIndex(i); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 function dayMuscles(i) {
   const p = planFor(dateForIndex(i)); if (!p || !p.code || !D) return [];
@@ -299,9 +300,10 @@ function dayMuscles(i) {
   const pr = settings.priority || [];
   return seen.sort((a, b) => ((pr.indexOf(a) + 1) || 99) - ((pr.indexOf(b) + 1) || 99) || seen.indexOf(a) - seen.indexOf(b));
 }
-const soreFields = i => hiddenF("SORE") ? [] : dayMuscles(i).filter(g => SORE_COL[g]).map((g, k) => [SORE_COL[g] || "s:" + g, "Soreness: " + g.toLowerCase(), k ? "" : "1 = none, 5 = very", "scale", { min: 1, max: 5 }]);
+const soreFields = i => hiddenF("SORE") ? [] : dayMuscles(i).filter(g => soreCol()[g]).map((g, k) => [soreCol()[g] || "s:" + g, "Soreness: " + g.toLowerCase(), k ? "" : "1 = none, 5 = very", "scale", { min: 1, max: 5 }]);
 // the fields of a section for one day: the soreness placeholder becomes one row per muscle trained that day
-const fieldsOf = (key, i) => F[key].flatMap(f => f[3] === "sorelist" ? soreFields(i) : [f]);
+// "Session done" (type session) fills itself from the first logged set, so it is not shown or counted
+const fieldsOf = (key, i) => F[key].flatMap(f => f[3] === "sorelist" ? soreFields(i) : f[3] === "session" ? [] : [f]);
 function hoursIn(v) {
   const s = String(v).trim(); if (!s) return "";
   const m = s.match(/^(\d{1,2})\s*[:h]\s*(\d{1,2})\s*m?$/i);
@@ -406,7 +408,7 @@ function celebrate(el, n = 40, big) {
    Low-priority day when sleep is under 6 h or yesterday's stress was 4-5. Soreness never changes the plan. */
 function readiness(i, code, w) {
   if (!code) return null;
-  const sl = num(dval(i, "AC")), st = num(dval(i - 1, "BE")), sore = Object.fromEntries(dayMuscles(i).map(g => [g, num(dval(i, SORE_COL[g] || "s:" + g))]));
+  const sl = num(dval(i, "AC")), st = num(dval(i - 1, "BE")), sore = Object.fromEntries(dayMuscles(i).map(g => [g, num(dval(i, soreCol()[g] || "s:" + g))]));
   const soreHi = Object.entries(sore).filter(([g, v]) => v != null && v >= 4).map(([g]) => g);
   const why = [sl != null && sl < 6 ? "under 6 h sleep" : "", st != null && st >= 4 ? "high stress yesterday" : ""].filter(Boolean);
   if (why.length) return { lvl: "low", text: "Low-priority day (" + why.join(", ") + "): 25–35 min, 2 machine exercises, 0–1 RIR." };
@@ -418,7 +420,7 @@ function readiness(i, code, w) {
 function nudges(i, isToday) {
   if (!isToday) return "";
   const out = [], rd = ((Math.round((today0() - start) / dayMs) % 7) + 7) % 7, rw = reviewWeekDefault();   // review day = last day of their block week, and the day after
-  if (rw >= 1 && (rd === 6 || rd === 0) && GROUPS.some(([, , dec]) => !rv(rw, dec))) out.push(["review", "Sunday review is ready", `Week ${rw}: pick ADD, HOLD or CUT. One tap with Accept all.`, "#progress/review"]);
+  if (rw >= 1 && (rd === 6 || rd === 0) && reviewGroups().some(([, , dec]) => !rv(rw, dec))) out.push(["review", "Sunday review is ready", `Week ${rw}: pick ADD, HOLD or CUT. One tap with Accept all.`, "#progress/review"]);
   if (settings.source === "Whoop" && dval(i, "U") === "") out.push(["whoop", "Import last night's Whoop data", "Fills sleep and recovery for today.", "#me/wear"]);
   const prs = rows.filter(x => loggedSets(x) && isPR(x) && tkey(x) >= (planFor(today0())?.week || 0) * 10 - 10);
   if (prs.length) out.push(["pr", prs.length + " new best" + (prs.length > 1 ? "s" : "") + " recently", prs.slice(0, 3).map(x => shortName(x)).join(" · "), "#progress/strength"]);
@@ -959,7 +961,56 @@ $("tSkip").onclick = () => { clearInterval(tInt); $("timer").classList.remove("o
 const RV = { week: 0, start: 1, bw: 2, chg: 3, kcal: 4, prot: 5, steps: 6, sleep: 7, rest: 8, rec: 9, hrv: 10, rhr: 11, sessions: 23 };
 const REGIONS = ["Chest - upper","Chest - mid/lower","Quads - vasti","Quads - rectus femoris","Hamstrings","Adductors","Glutes","Calves","Front delts","Side delts","Rear delts","Lats","Upper back","Traps","Biceps","Triceps - long head","Triceps - lateral/medial","Forearms","Abs"];
 const PRI = new Set(["Chest - upper","Chest - mid/lower","Quads - vasti","Lats","Upper back"]);
-const GROUPS = [["Chest","BB","BC","AY","AZ"],["Quads","BG","BH","BD","BE"],["Back","BL","BM","BI","BJ"],["Everything else","BN","BO",null,null]];
+/* Sunday review groups = the person's own top 3 muscles (settings.priority). The Weekly Review keeps 3 group slots;
+   a slot keeps its columns (index, suggestion, decision, soreness average, Daily soreness column) and only its muscle,
+   its 2 anchor lifts and its labels change. Slot muscle = the label in row 6 of the index column ("Chest index"). */
+const RV_SLOTS = [
+  { idx: "AY", vs: "AZ", vs2: "BA", sug: "BB", dec: "BC", savg: "S", sore: "BB", anc: ["AS", "AX"] },
+  { idx: "BD", vs: "BE", vs2: "BF", sug: "BG", dec: "BH", savg: "T", sore: "BC", anc: ["AR", "AW"] },
+  { idx: "BI", vs: "BJ", vs2: "BK", sug: "BL", dec: "BM", savg: "U", sore: "BD", anc: ["AT", "AU"] }];
+const RV_DEF = ["Chest", "Quads", "Back"], RV_LAST = 31;   // review rows 7..31 = weeks 0..24
+const rvHead = (r, col) => String(((D && D.rvHead) || [])[r - 3]?.[colIdx(col)] ?? "").trim();
+function reviewMuscles() { return RV_SLOTS.map((s, k) => { const m = rvHead(6, s.idx).replace(/\s+index$/i, ""); return PB_GROUPS[m] ? m : RV_DEF[k]; }); }
+function reviewGroups() { const m = reviewMuscles(); return [...RV_SLOTS.map((s, k) => [m[k], s.sug, s.dec, s.idx, s.vs]), ["Everything else", "BN", "BO", null, null]]; }
+function soreCol() { const m = reviewMuscles(); return Object.fromEntries(m.map((g, k) => [g, RV_SLOTS[k].sore])); }
+// 2 anchor lifts for a muscle from the Program tab: direct work (credit 1), multi-muscle lifts first, then plan order;
+// the second one on another day when the plan allows it
+function pickAnchors(g) {
+  const lib = libList(), seen = new Set(), c = [];
+  (D.prog || []).forEach((v, k) => {
+    const code = String(v[0] || "").trim(), n = v[16]; if (!/^D\d$/.test(code) || !n || seen.has(code + "|" + n)) return; seen.add(code + "|" + n);
+    const e = lib.find(x => x.name === n); if (!e || pbGcred(e.cred, g) < 1) return;
+    c.push({ code, n, k, multi: Object.keys(PB_GROUPS).filter(h => pbGcred(e.cred, h) >= 0.5).length >= 2 });
+  });
+  c.sort((a, b) => (b.multi - a.multi) || (a.k - b.k));
+  const a = c[0]; if (!a) return [];
+  const b = c.find(x => x.n !== a.n && x.code !== a.code) || c.find(x => x.n !== a.n);
+  return b ? [a, b] : [a];
+}
+/* Make the sheet's review match the ranking. Writes only what differs, so it is a no-op once done. A slot is rebuilt when
+   its muscle changes or when its anchors are not in the Program tab (a friend's own plan never has the owner's lifts). */
+async function syncReview() {
+  if (!D || !D.rvHead || !(D.prog || []).length || !libList().length) return false;
+  const cur = reviewMuscles(), want = (settings.priority || []).filter(m => PB_GROUPS[m]).slice(0, 3);
+  let next = cur;
+  if (want.length === 3) { next = cur.map(m => want.includes(m) ? m : null); const rest = want.filter(m => !next.includes(m)); next = next.map(m => m || rest.shift()); }
+  const inProg = (code, n) => (D.prog || []).some(v => String(v[0] || "").trim() === code && v[16] === n);
+  const data = [], WR = "'Weekly Review'!";
+  RV_SLOTS.forEach((s, k) => {
+    const g = next[k], have = s.anc.map(c => [rvHead(3, c), rvHead(4, c)]).filter(([, n]) => n);
+    if (g === cur[k] && have.length && have.every(([code, n]) => inProg(code, n))) return;
+    const an = pickAnchors(g), lc = g.toLowerCase();
+    s.anc.forEach((c, j) => { const x = an[j]; data.push({ range: `${WR}${c}3:${c}4`, values: [[x ? x.code : ""], [x ? x.n : ""]] }, { range: `${WR}${c}6`, values: [[x ? `${x.n} (${x.code})` : ""]] }); });
+    [[s.idx, `${g} index`], [s.vs, `${g} vs last week`], [s.vs2, `${g} vs 2 weeks ago`], [s.sug, `SUGGESTED: ${g}`], [s.dec, `DECISION: ${g}`], [s.savg, `Soreness ${lc} avg`]]
+      .forEach(([c, t]) => data.push({ range: `${WR}${c}6`, values: [[t]] }));
+    const [p, q] = s.anc, f = [];   // index = sum of the anchors that are set; blank until every set anchor is logged
+    for (let r = 7; r <= RV_LAST; r++) f.push([`=IF(AND(COUNTA(${p}$4,${q}$4)>0,COUNT(${p}${r},${q}${r})=COUNTA(${p}$4,${q}$4)),SUM(${p}${r},${q}${r}),"")`]);
+    data.push({ range: `${WR}${s.idx}7:${s.idx}${RV_LAST}`, values: f }, { range: `Daily!${s.sore}5`, values: [[`Soreness ${lc} 1-5`]] });
+  });
+  if (!data.length) return false;
+  await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data });
+  return true;
+}
 let pWeek = null;
 const rv = (w, col) => (D.review[w] || [])[typeof col === "number" ? col : colIdx(col)] ?? "";
 function reviewWeekDefault() {
@@ -1007,8 +1058,8 @@ function viewProgress() {
   S.nut = h; h = "";
   // Sunday review
   if (w >= 1) {
-    h += `<section class="card"><div class="ch"><div><h2>Sunday review</h2><div class="sub">Your decision sets the sets for week ${w + 1}. Blue outline = the plan's suggestion. Blank = HOLD.</div></div></div>`;
-    for (const [g, sug, dec, idx, vs] of GROUPS) {
+    h += `<section class="card"><div class="ch"><div><h2>Sunday review</h2><div class="sub">Your decision sets the sets for week ${w + 1}. Blue outline = the plan's suggestion. Blank = HOLD. Groups = your top 3 muscles from your setup ranking.</div></div></div>`;
+    for (const [g, sug, dec, idx, vs] of reviewGroups()) {
       const s = rv(w, sug), d = rv(w, dec);
       h += `<div class="grp"><div class="tr"><b>${g}</b><span class="sub">${idx ? "Index " + esc(rv(w, idx) || "–") + (rv(w, vs) ? " · " + esc(rv(w, vs)) + " vs last wk" : "") : ""}</span></div>
         <div class="sub">Suggested: <b>${esc(s || "–")}</b></div>
@@ -1233,7 +1284,7 @@ function viewMe() {
   h += meSec("import", "Came from another app?", histRow());
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
-  h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein. Turn off what you never track.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}</button>`).join("")}</div>`).join("")}</div>`);
+  h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein. Turn off what you never track.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}</button>`).join("")}</div>`).join("")}</div>`);
   h += spotifyRows();
   h += meSec("app", `v${esc(CFG.version || "")} · ${queue.length ? queue.length + " waiting" : "all saved"}`, `
     <div class="f wide" data-k="google sheet spreadsheet id link"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet. <a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open it</a></span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"></div>
@@ -1325,7 +1376,7 @@ document.addEventListener("click", async ev => {
   if (act === "pdown" || act === "pup") { pWeek = Math.min(24, Math.max(0, pWeek + (act === "pup" ? 1 : -1))); render(); return; }
   if (act === "acceptall") {
     const data = [], r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []);
-    for (const [, sug, dec] of GROUPS) { const sv = String(rv(pWeek, sug)).toUpperCase(), o = ["ADD","HOLD","CUT","DELOAD"].find(z => sv.startsWith(z)); if (!o) continue; while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); }
+    for (const [, sug, dec] of reviewGroups()) { const sv = String(rv(pWeek, sug)).toUpperCase(), o = ["ADD","HOLD","CUT","DELOAD"].find(z => sv.startsWith(z)); if (!o) continue; while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); }
     render(); if (data.length && await enqueue(data)) refresh(false); return;
   }
   const dc = b.closest(".dec[data-dec]");
