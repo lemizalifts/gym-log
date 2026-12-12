@@ -2,7 +2,7 @@
 (() => {
 "use strict";
 const CFG = window.GYM_CONFIG || {};
-const SCOPE = "openid email https://www.googleapis.com/auth/spreadsheets";
+const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets", FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const REDIRECT = CFG.redirectUri || (location.origin + location.pathname.replace(/index\.html$/, "").replace(/\/?$/, "/"));
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -15,6 +15,13 @@ const ls = {
 };
 const settings = Object.assign({ sheetId: CFG.sheetId || "", sound: true, haptics: true, name: "", height: "" }, ls.get("gl.settings", {}));
 const saveSettings = () => ls.set("gl.settings", settings);
+/* Trial users (friends): a phone that never used the owner's sheet picks its own sheet after sign-in. The app adds
+   its tabs inside that file and leaves the user's own tabs alone (see sheet setup). "linked" = a phone that already
+   used a sheet before this version (the owner's), kept as it is. */
+if (!settings.sheetMode) {
+  const st = ls.get("gl.settings", {});
+  if (st.sheetId) { settings.sheetMode = "linked"; saveSettings(); } else settings.sheetId = "";
+}
 
 /* ---------------- auth ---------------- */
 const AUTH = "gl.auth";
@@ -23,7 +30,7 @@ function signIn(silent) {
   if (!CFG.clientId) return;
   const st = { n: Math.random().toString(36).slice(2), route: location.hash && !/token=|error=/.test(location.hash) ? location.hash : "#today", silent: !!silent };
   ls.set("gl.authstate", st);
-  const p = new URLSearchParams({ client_id: CFG.clientId, redirect_uri: REDIRECT, response_type: "token", scope: SCOPE + (settings.drive ? " " + DRIVE : ""), include_granted_scopes: "true", state: st.n });
+  const p = new URLSearchParams({ client_id: CFG.clientId, redirect_uri: REDIRECT, response_type: "token", scope: "openid email " + SHEETS_SCOPE + (settings.drive ? " " + FILE_SCOPE : ""), include_granted_scopes: "true", state: st.n });
   if (silent) p.set("prompt", "none");
   const hint = ls.get("gl.email"); if (hint) p.set("login_hint", hint);
   location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + p);
@@ -226,7 +233,8 @@ document.addEventListener("click", async ev => {
   const t = $("fbtext").value.trim(); if (!t) { $("fbtext").focus(); return; }
   const kind = el.querySelector("[data-a=fbk].on")?.dataset.v || "Bug";
   b.textContent = "Sending…";
-  const ok = await sendFeedback([new Date().toISOString().slice(0, 16).replace("T", " "), CFG.version || "", el.dataset.where || "", kind, t]);
+  const fr = [new Date().toISOString().slice(0, 16).replace("T", " "), CFG.version || "", el.dataset.where || "", kind, t];
+  const [ok] = await Promise.all([sendFeedback(fr.slice()), formFeedback(fr)]);
   b.textContent = ok ? "Sent. Thank you." : "Saved. It sends when you are online.";
   setTimeout(() => el.classList.remove("on"), 900);
 });
@@ -1183,6 +1191,7 @@ function viewMe() {
     ${shortcutRow()}
     <div class="f"><label>Intro<span class="u">Runs the first-open questions again</span></label><button class="btn alt" type="button" data-act="intro">Replay intro</button></div>
     <div class="f"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div></div></details>`;
+  h += `<details class="sec"><summary><div><h2>Old workouts</h2><div class="sub">Bring your history from Strong, Hevy or a spreadsheet.</div></div></summary><div class="secbody">${histRow()}</div></details>`;
   h += `<details class="sec"><summary><div><h2>Check-in fields</h2><div class="sub">Turn off what you never track. Hidden fields do not count towards a complete day.</div></div></summary><div class="secbody"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}</button>`).join("")}</div>`).join("")}</div></details>`;
   h += spotifyRows();
   $("view").innerHTML = h;
@@ -1637,11 +1646,12 @@ function spotifyRows() {
 }
 /* ================= Whoop import (zip from Whoop's data export) ================= */
 function loadFflate() { return window.fflate ? Promise.resolve(window.fflate) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "vendor/fflate.min.js"; sc.onload = () => ok(window.fflate); sc.onerror = no; document.head.append(sc); }); }
-function parseCSV(t) {
+function parseCSV(t, dl = ",") {
   const out = []; let row = [], f = "", q = false;
+  t = String(t || "").replace(/^\uFEFF/, "");
   for (let i = 0; i < t.length; i++) { const c = t[i];
     if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
-    else if (c === '"') q = true; else if (c === ",") { row.push(f); f = ""; } else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(f); out.push(row); row = []; f = ""; } else f += c; }
+    else if (c === '"') q = true; else if (c === dl) { row.push(f); f = ""; } else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(f); out.push(row); row = []; f = ""; } else f += c; }
   if (f || row.length) { row.push(f); out.push(row); }
   const head = out.shift() || []; return out.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, k) => [h, r[k] ?? ""])));
 }
@@ -1841,6 +1851,194 @@ function sourceSet(src) {
   else if (was === "None" || !was) WEAR_ONLY.forEach(c => hs.delete(c));
   settings.hideF = [...hs]; saveSettings();
 }
+
+/* ================= Old workouts import (Strong, Hevy, any spreadsheet saved as CSV) =================
+   One row per set goes to a History tab. Nothing in Log changes. Field names follow real exports:
+   Strong: Date, Workout Name, Duration, Exercise Name, Set Order, Weight, Reps, Distance, Seconds, Notes, Workout Notes, RPE
+   Hevy: title, start_time, end_time, description, exercise_title, superset_id, exercise_notes, set_index, set_type, weight_kg|weight_lbs, reps, distance_km, duration_seconds, rpe */
+const HIST = "History", HIST_HEAD = ["Date", "Time", "Source", "Workout", "Exercise", "Set", "Type", "Weight kg", "Reps", "RPE", "RIR", "Distance", "Seconds", "Notes", "Matches"];
+const LB = 0.45359237, MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const p2 = n => String(n).padStart(2, "0");
+function histDate(s) {   // -> [yyyy-mm-dd, hh:mm] or null. Day-first for slashed dates (UK), unless that cannot be a date.
+  s = String(s || "").trim(); let m;
+  const tm = (s.match(/(\d{1,2}):(\d{2})/) || []), t = tm[1] ? p2(tm[1]) + ":" + tm[2] : "";
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return [m[1] + "-" + p2(m[2]) + "-" + p2(m[3]), t];
+  if ((m = s.match(/^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})/)) && MON[m[2].toLowerCase()]) return [m[3] + "-" + p2(MON[m[2].toLowerCase()]) + "-" + p2(m[1]), t];
+  if ((m = s.match(/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/)) && MON[m[1].toLowerCase()]) return [m[3] + "-" + p2(MON[m[1].toLowerCase()]) + "-" + p2(m[2]), t];
+  if ((m = s.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})/))) { let d = +m[1], mo = +m[2]; if (mo > 12 && d <= 12) [d, mo] = [mo, d]; const y = m[3].length === 2 ? "20" + m[3] : m[3]; return mo <= 12 ? [y + "-" + p2(mo) + "-" + p2(d), t] : null; }
+  return null;
+}
+const nz = v => { const n = num(v); return n == null ? "" : n; };
+const kgOf = (w, unit) => { const n = num(w); if (n == null) return ""; return Math.round((/lb/i.test(unit) ? n * LB : n) * 100) / 100; };
+// generic header names, lower case, without spaces or symbols
+const GEN = { date: /^(date|day|workoutdate|starttime|datetime|when)$/, ex: /^(exercise|exercisename|exercisetitle|movement|lift|name)$/, w: /^(weight|load|kg|weightkg|lbs|lb|weightlbs|weightlb|resistance)$/,
+  reps: /^(reps|rep|repetitions)$/, set: /^(set|sets|setorder|setindex|setno|setnumber)$/, rpe: /^(rpe)$/, rir: /^(rir|repsinreserve)$/, notes: /^(notes|note|comment|comments)$/, wo: /^(workout|workoutname|title|session)$/ };
+function histRows(text, unit) {   // -> {source, rows:[...HIST_HEAD order], err}
+  const first = text.replace(/^﻿/, "").split(/\r?\n/)[0] || "", dl = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ";" : first.includes("\t") && !first.includes(",") ? "\t" : ",";
+  const recs = parseCSV(text, dl), H = Object.keys(recs[0] || {}), has = k => H.includes(k), out = [];
+  if (!recs.length) return { err: "The file has no rows." };
+  if (has("exercise_title") && has("start_time")) {
+    const wk = H.find(h => /^weight_(kg|lbs?)$/.test(h)) || "weight_kg";
+    for (const r of recs) { const d = histDate(r.start_time); if (!d || !r.exercise_title) continue;
+      const ty = (r.set_type || "normal").toLowerCase();
+      out.push([d[0], d[1], "Hevy", r.title || "", r.exercise_title, (+r.set_index || 0) + 1, ty === "dropset" ? "drop" : ty, kgOf(r[wk], wk), nz(r.reps), nz(r.rpe), "", num(r.distance_km) || "", num(r.duration_seconds) || "", r.exercise_notes || "", ""]); }
+    return { source: "Hevy", rows: out };
+  }
+  if (has("Exercise Name") && has("Set Order") && has("Date")) {
+    let n = {};
+    for (const r of recs) { const d = histDate(r.Date); if (!d || !r["Exercise Name"]) continue;
+      if (/^rest timer$/i.test(r["Exercise Name"]) || (!num(r.Reps) && !num(r.Weight) && !num(r.Seconds) && !num(r.Distance))) continue;
+      const so = String(r["Set Order"] || "").trim(), key = r.Date + "|" + r["Exercise Name"]; n[key] = (n[key] || 0) + 1;
+      const ty = /^w/i.test(so) ? "warmup" : /^d/i.test(so) ? "drop" : /^f/i.test(so) ? "failure" : "normal";
+      out.push([d[0], d[1], "Strong", r["Workout Name"] || "", r["Exercise Name"], num(so) || n[key], ty, kgOf(r.Weight, r["Weight Unit"] || unit), nz(r.Reps), nz(r.RPE), "", num(r.Distance) || "", num(r.Seconds) || "", r.Notes || "", ""]); }
+    return { source: "Strong", rows: out };
+  }
+  return histGeneric(recs, H, unit, "Spreadsheet");
+}
+function genKeys(H) { const key = {}; for (const h of H) { const k = String(h).toLowerCase().replace(/[^a-z]/g, ""); for (const [f, re] of Object.entries(GEN)) if (!key[f] && re.test(k)) key[f] = h; } return key; }
+function histGeneric(recs, H, unit, label, key0) {
+  const key = key0 || genKeys(H), out = [];
+  const miss = ["date", "ex", "reps"].filter(f => !key[f]).map(f => ({ date: "date", ex: "exercise", reps: "reps" })[f]);
+  if (miss.length) return { err: `Could not find a ${miss.join(", ")} column. Name the columns Date, Exercise, Weight, Reps (Set, RPE, RIR and Notes are optional), save as CSV and try again.` };
+  const wu = key.w && /lb/i.test(key.w) ? "lb" : unit, n = {};
+  for (const r of recs) { const d = histDate(r[key.date]); if (!d || !r[key.ex]) continue; const k2 = d[0] + "|" + r[key.ex]; n[k2] = (n[k2] || 0) + 1;
+    const rir = key.rir ? nz(r[key.rir]) : "";
+    out.push([d[0], d[1], label, key.wo ? r[key.wo] : "", r[key.ex], key.set ? (num(r[key.set]) || n[k2]) : n[k2], "normal", key.w ? kgOf(r[key.w], wu) : "", nz(r[key.reps]), key.rpe ? nz(r[key.rpe]) : "", rir, "", "", key.notes ? r[key.notes] : "", ""]); }
+  return { source: label, rows: out };
+}
+// Library match: shared words, and the kit (barbell, dumbbell, cable, machine, smith) must not clash
+const KIT = [["barbell", /barbell|\bbb\b/], ["dumbbell", /dumbbell|\bdb\b/], ["cable", /cable/], ["smith", /smith/], ["machine", /machine|lever|plate.?loaded|hammer strength/]];
+const STOPW = /^(the|with|and|on|of|a|to|deg|grip|style|exercise)$/;
+const words = s => String(s).toLowerCase().replace(/\(.*?\)/g, m => " " + m.slice(1, -1) + " ").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 1 && !STOPW.test(w)).map(w => w.replace(/(es|s)$/, ""));
+function libMatch(name) {
+  const lib = (D?.lib || []).map(v => v && v[0]).filter(Boolean); if (!lib.length) return "";
+  const kitOf = s => KIT.filter(([, re]) => re.test(s.toLowerCase())).map(([k]) => k), wa = words(name), ka = kitOf(name); let best = "", bs = 0;
+  for (const l of lib) { const kb = kitOf(l); if (ka.length && kb.length && !ka.some(k => kb.includes(k))) continue;
+    const wb = words(l), kitW = new Set(KIT.map(([k]) => k)), A = wa.filter(w => !kitW.has(w)), B = wb.filter(w => !kitW.has(w));
+    const common = A.filter(w => B.includes(w)).length, sc = common / Math.max(1, new Set([...A, ...B]).size);
+    if (sc > bs) { bs = sc; best = l; } }
+  return bs >= 0.5 ? best : "";
+}
+let histMsg = "";
+async function importHistory(file) {
+  const say = t => { histMsg = t; const el = $("histStatus"); if (el) el.textContent = t; };
+  try {
+    say("Reading…");
+    const text = await file.text(), res = histRows(text, settings.histUnit || "kg");
+    if (res.err) return say(res.err);
+    if (!res.rows.length) return say("No sets found in that file.");
+    say(await saveHistory(res.rows, res.source, say));
+  } catch (e) { say(e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read that file. Use a CSV export."); }
+}
+async function saveHistory(rows, source, say) {
+    const res = { rows, source };
+    const cache = {}; for (const r of res.rows) r[14] = cache[r[4]] ?? (cache[r[4]] = libMatch(r[4]));
+    const meta = await api("GET", "?fields=sheets.properties.title");
+    if (!(meta.sheets || []).some(s => s.properties.title === HIST)) {
+      await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: HIST, gridProperties: { rowCount: 1000, columnCount: HIST_HEAD.length, frozenRowCount: 1 } } } }] });
+      await api("PUT", "/values/" + encodeURIComponent(HIST + "!A1") + "?valueInputOption=RAW", { values: [HIST_HEAD] });
+    }
+    const [have] = await getRanges([HIST + "!A2:F"]), seen = new Set((have || []).map(v => [v[0], v[1], v[4], v[5]].join("|")));
+    const fresh = res.rows.filter(r => !seen.has([r[0], r[1], r[4], r[5]].join("|")));
+    if (!fresh.length) return `Nothing new: those ${res.source} sets are already in History.`;
+    for (let k = 0; k < fresh.length; k += 2000) { say(`Saving ${Math.min(k + 2000, fresh.length)} of ${fresh.length} sets…`);
+      await api("POST", "/values/" + encodeURIComponent(HIST + "!A:O") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: fresh.slice(k, k + 2000).map(r => r.map(textSafe)) }); }
+    const days = new Set(fresh.map(r => r[0])).size, ex = new Set(fresh.map(r => r[4])), matched = [...ex].filter(n => cache[n]).length;
+    return `${res.source}: ${fresh.length} sets over ${days} workout day${days > 1 ? "s" : ""}. ${matched} of ${ex.size} exercises matched to the Library.`;
+}
+/* Read the user's own tabs (their old tracking sheet): every tab that is not one of the app's, where a header row in the
+   first 15 rows has a date, an exercise and a reps column. Tabs without dates (plans, one tab per week) are listed, not guessed. */
+const APP_TABS = ["Start Here", "Log", "Daily", "Weekly Review", "Program", "Insights", "Tape", "Tape Summary", "Targets", "Library", "Stages", "Machines", "Feedback", HIST];
+async function importOwnTabs() {
+  const say = t => { histMsg = t; const el = $("histStatus"); if (el) el.textContent = t; };
+  const src = settings.sheetFrom || settings.sheetId;
+  try {
+    say("Reading your tabs…");
+    const m = await sheetsCall("GET", SS + "/" + encodeURIComponent(src) + "?fields=sheets.properties.title");
+    const tabs = (m.sheets || []).map(s => s.properties.title).filter(t => !APP_TABS.includes(t));
+    if (!tabs.length) return say("Your sheet has no tabs of its own to read.");
+    const j = await sheetsCall("GET", SS + "/" + encodeURIComponent(src) + "/values:batchGet?" + tabs.map(t => "ranges=" + encodeURIComponent(`'${t.replace(/'/g, "''")}'!A1:Z3000`)).join("&") + "&valueRenderOption=FORMATTED_VALUE");
+    const scan = [], skipped = [];
+    (j.valueRanges || []).forEach((vr, k) => {
+      const v = vr.values || []; let hi = -1, best = 1;   // header row = the row in the first 15 with the most known column names (at least 2)
+      for (let r = 0; r < Math.min(15, v.length); r++) { const n = Object.keys(genKeys(v[r] || [])).length; if (n > best) { best = n; hi = r; } }
+      if (hi < 0) { skipped.push(tabs[k]); return; }
+      const H = v[hi].map((h, c) => String(h || "").trim() || "Column " + colName(c)), body = v.slice(hi + 1).filter(r => r.some(x => String(x).trim()));
+      const map = Object.fromEntries(Object.entries(genKeys(H)).map(([f, h]) => [h, f]));
+      for (const [h, f] of Object.entries(map)) if (f === "date") { const ci = H.indexOf(h), vals = body.map(r => r[ci]).filter(x => String(x || "").trim()); if (vals.filter(x => histDate(x)).length < vals.length / 2) map[h] = "wo"; }   // "Day: Mon" is a plan day, not a date
+      scan.push({ tab: tabs[k], H, body, map: Object.assign(map, (settings.colMap || {})[tabs[k]] || {}) });
+    });
+    if (!scan.length) return say(`No training tabs found. Tabs read: ${tabs.join(", ")}.`);
+    if (scan.some(s => s.H.some(h => !s.map[h]))) { say("Match your columns…"); await askColumns(scan); }
+    const all = [], plans = [];
+    for (const s of scan) {
+      const key = {}; for (const [h, f] of Object.entries(s.map)) if (GEN[f] && !key[f]) key[f] = h;
+      const recs = s.body.map(r => Object.fromEntries(s.H.map((h, c) => [h, r[c] ?? ""])));
+      if (key.date && key.ex && key.reps) { const res = histGeneric(recs, s.H, settings.histUnit || "kg", "My sheet: " + s.tab, key); if (res.rows) all.push(...res.rows); }
+      else if (key.ex) plans.push(s.tab);
+    }
+    settings.planTabs = plans; saveSettings();
+    const tail = (plans.length ? ` Plan tab${plans.length > 1 ? "s" : ""} kept for your plan: ${plans.join(", ")}.` : "") + (skipped.length ? ` Not training tabs: ${skipped.join(", ")}.` : "");
+    if (!all.length) return say("No dated sets found." + tail);
+    say((await saveHistory(all, "Your sheet", say)) + tail);
+  } catch (e) { say(e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read your sheet: " + ((e && (e.msg || e.message)) || "error") + "."); }
+}
+const colName = c => (c >= 26 ? String.fromCharCode(64 + Math.floor(c / 26)) : "") + String.fromCharCode(65 + c % 26);
+/* "What does this column do?" for every column the auto-match could not name. Options = the app's fields, best guess
+   from the column's values first; Other lets them type it, and that answer is sent to the owner with the feedback. */
+const COLF = [["date", "Date"], ["ex", "Exercise"], ["w", "Weight"], ["reps", "Reps"], ["set", "Set or sets"], ["rpe", "RPE"], ["rir", "RIR"], ["notes", "Notes"], ["wo", "Workout or day"], ["skip", "Not needed"]];
+function guessCol(vals) {
+  const v = vals.map(x => String(x || "").trim()).filter(Boolean).slice(0, 20); if (!v.length) return ["skip"];
+  const all = re => v.every(x => re.test(x)), nums = v.map(num).filter(n => n != null);
+  const g = [];
+  if (v.every(x => histDate(x))) g.push("date");
+  if (nums.length === v.length) { const mx = Math.max(...nums); if (mx <= 10 && v.some(x => /\./.test(x))) g.push("rpe"); if (mx <= 5) g.push("rir", "set"); if (mx <= 30) g.push("reps"); if (mx > 5) g.push("w"); }
+  else if (all(/^\d+\s*[-–x×]\s*\d+$/)) g.push("reps");
+  else if (v.some(x => /[a-z]{3,}/i.test(x))) g.push(v.some(x => x.split(/\s+/).length > 5) ? "notes" : "ex", "wo", "notes");
+  return [...new Set(g)];
+}
+function askColumns(scan) {
+  return new Promise(done => {
+    let el = $("colsheet"); if (!el) { el = document.createElement("div"); el.id = "colsheet"; el.className = "sheet"; document.body.append(el); }
+    const other = {}; for (const s of scan) s.asked = s.H.filter(h => !s.map[h]);
+    const draw = () => {
+      el.innerHTML = `<div class="sheethead"><span></span><h2>Your columns</h2><span></span></div><div class="sheetbody">
+        ${scan.map((s, si) => !s.asked.length ? "" : `<section class="card"><h3>${esc(s.tab)}</h3>${s.H.map((h, ci) => { if (!s.asked.includes(h)) return "";
+          const sample = s.body.slice(0, 3).map(r => r[ci]).filter(x => String(x || "").trim()), gs = guessCol(s.body.map(r => r[ci])), opts = [...gs, ...COLF.map(f => f[0]).filter(f => !gs.includes(f))];
+          return `<div class="f wide colq"><label>What does “${esc(h)}” do?<span class="u">${sample.length ? "e.g. " + esc(sample.join(", ")) : "empty so far"}</span></label>
+            <div class="chips" data-col="${si}|${ci}">${opts.map(f => `<button type="button" data-v="${f}" class="${s.map[h] === f ? "on" : ""}">${esc(COLF.find(x => x[0] === f)[1])}</button>`).join("")}<button type="button" data-v="other" class="${s.map[h] === "other" ? "on" : ""}">Other</button></div>
+            ${s.map[h] === "other" ? `<input type="text" class="txt" data-other="${si}|${ci}" placeholder="What is it?" value="${esc(other[si + "|" + ci] || "")}">` : ""}</div>`; }).join("")}</section>`).join("")}
+        <button type="button" class="btn full" data-act="colsdone">Done</button></div>`;
+    };
+    el.addEventListener("click", ev => {
+      const b = ev.target.closest("button"); if (!b) return; ev.stopImmediatePropagation();
+      if (b.dataset.act === "colsdone") {
+        settings.colMap = settings.colMap || {};
+        for (const s of scan) settings.colMap[s.tab] = Object.fromEntries(Object.entries(s.map).filter(([, f]) => f !== "other"));
+        saveSettings();
+        const notes = Object.entries(other).filter(([, t]) => t.trim()).map(([k, t]) => { const [si, ci] = k.split("|").map(Number); return `${scan[si].tab} / ${scan[si].H[ci]}: ${t.trim()}`; });
+        if (notes.length) formFeedback([new Date().toISOString().slice(0, 16).replace("T", " "), CFG.version || "", "setup · columns", "Column", notes.join("\n")]);
+        el.classList.remove("on"); setTimeout(() => el.remove(), 300); return done();
+      }
+      const g = b.parentElement.dataset.col; if (!g) return;
+      const [si, ci] = g.split("|").map(Number); scan[si].map[scan[si].H[ci]] = b.dataset.v;
+      draw(); if (b.dataset.v === "other") el.querySelector(`[data-other="${g}"]`)?.focus();
+    }, true);
+    el.addEventListener("input", ev => { const k = ev.target.dataset.other; if (k) other[k] = ev.target.value; });
+    draw(); requestAnimationFrame(() => el.classList.add("on"));
+  });
+}
+
+function histRow() {
+  return `<div class="f wide"><label>Import old workouts<span class="u">Strong: Settings → Export data. Hevy: Settings → Export & import data → Export workouts. Any other app or spreadsheet: save it as CSV with Date, Exercise, Weight and Reps columns. Sets go to a History tab; your log does not change.</span></label>
+    <div class="chips eq" style="--n:2" data-act="histunit">${["kg", "lb"].map(u => `<button type="button" data-v="${u}" class="${(settings.histUnit || "kg") === u ? "on" : ""}">Weights in ${u}</button>`).join("")}</div>
+    ${settings.sheetMode === "own" ? `<button type="button" class="btn alt full" data-act="histtabs" style="margin-top:6px">Read my own tabs</button>` : ""}
+    <label class="btn alt full" style="display:grid;place-items:center;margin-top:6px">Choose CSV file<input id="histFile" type="file" accept=".csv,text/csv,text/plain" hidden></label><div class="fx" id="histStatus">${esc(histMsg)}</div></div>`;
+}
+document.addEventListener("change", ev => { if (ev.target.id === "histFile" && ev.target.files[0]) { importHistory(ev.target.files[0]); ev.target.value = ""; } });
+document.addEventListener("click", ev => { if (ev.target.closest("[data-act=histtabs]")) { ev.stopImmediatePropagation(); importOwnTabs(); } }, true);
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=histunit] button"); if (!b) return; ev.stopImmediatePropagation();
+  settings.histUnit = b.dataset.v; saveSettings(); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); }, true);
 
 function showOnboarding() {
   const us = /^en-US|^en-LR|^my/i.test(navigator.language || "");
@@ -2699,7 +2897,7 @@ document.addEventListener("click", ev => {
 function showSignIn(msg) {
   $("tabs").hidden = true; $("top").innerHTML = "";
   $("view").innerHTML = `<div class="splash"><div class="blocks" aria-hidden="true"><i style="right:-40px;top:3%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(3% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-20px;bottom:14%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:40px;bottom:8%;width:28px;height:28px;background:#FF2E7E"></i><i style="right:24px;bottom:22%;width:14px;height:90px;background:#ECE8DF"></i></div><img src="icons/lockup.svg" class="lockup" alt=""><div class="wordmark">GN Training Log<span class="k">BY GYM NUT</span></div>
-    <p>${msg || "Sign in with the Google account that owns your training sheet."}</p>
+    <p>${msg || (settings.sheetMode === "linked" ? "Sign in with the Google account that owns your training sheet." : "Sign in with Google. Next you pick your own training sheet, or start a new one.")}</p>
     ${CFG.clientId ? `<button class="btn full" type="button" data-act="signin">Sign in with Google</button>` : `<div class="msg warn">Setup is not finished: the Google client ID is missing.</div>`}
     ${navigator.standalone === false && /iPhone|iPad/.test(navigator.userAgent) ? `<p class="hint">Tip: Share → Add to Home Screen to use it like an app.</p>` : ""}</div>`;
 }
@@ -2717,6 +2915,94 @@ async function refresh(full) {
 }
 function signInBanner() { $("banner").dataset.kind = "auth"; $("banner").innerHTML = `<div class="msg warn">Your Google sign-in ran out. <button type="button" data-act="reauth">Sign in again</button></div>`; }
 
+/* ================= Trial users: set up their own sheet (first sign-in) =================
+   template.json = the owner's sheet with every formula, label, number format, the Library and the starter plan, and none
+   of the owner's entries (built by tools/make-template.py). The app adds these tabs inside the user's own sheet and never
+   edits the user's tabs; if a tab name is already taken there, it makes a new file instead and reads the user's sheet
+   from there. "I don't have one" makes a new file. */
+const SERIAL0 = Date.UTC(1899, 11, 30);
+function nextMonday(d = new Date()) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + (((8 - x.getDay()) % 7) || 7)); return x; }
+async function sheetsCall(method, url, body) {
+  const t = token(20); if (!t) throw { code: "auth" };
+  let r; try { r = await fetch(url, { method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); } catch (_) { throw { code: "offline" }; }
+  if (r.status === 401) { ls.del(AUTH); throw { code: "auth" }; }
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw { code: "http", status: r.status, msg: j?.error?.message || ("HTTP " + r.status) }; }
+  return r.json();
+}
+const SS = "https://sheets.googleapis.com/v4/spreadsheets";
+const sheetIdOf = v => (String(v || "").match(/\/d\/([-\w]{25,})/) || String(v || "").match(/^\s*([-\w]{25,})\s*$/) || [])[1] || "";
+function setupSay(t, retry) {
+  $("tabs").hidden = true; $("top").innerHTML = "";
+  $("view").innerHTML = `<div class="splash"><img src="icons/lockup.svg" class="lockup" alt=""><p>${esc(t)}</p>${retry ? `<button class="btn full" type="button" data-act="setupagain">Try again</button>` : `<div class="spin" aria-hidden="true"></div>`}</div>`;
+}
+function showSheetSetup(msg) {
+  $("tabs").hidden = true; $("top").innerHTML = "";
+  $("view").innerHTML = `<div class="splash setup"><img src="icons/lockup.svg" class="lockup" alt="">
+    <h1>Your training sheet</h1>
+    <p>Paste the link to the Google Sheet you track in now. The app adds its own tabs to it and never changes yours.</p>
+    <input id="sheetLink" type="url" class="txt" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(settings.sheetFrom || "")}">
+    ${msg ? `<p class="msg warn">${esc(msg)}</p>` : ""}
+    <button class="btn full" type="button" data-act="usesheet">Use my sheet</button>
+    <button class="linkbtn" type="button" data-act="newsheet">I don't have one. Start a new sheet</button></div>`;
+}
+async function setupSheet(from) {
+  try {
+    setupSay("Setting up your training log…");
+    const tpl = await (await fetch("template.json?v=" + encodeURIComponent(CFG.version || ""))).json();
+    const mon = nextMonday(), serial = Math.round((Date.UTC(mon.getFullYear(), mon.getMonth(), mon.getDate()) - SERIAL0) / 864e5);
+    const tg = tpl.sheets.find(s => s.properties.title === "Targets");
+    for (const d of tg ? tg.data : []) if (d.startRow === 4) (d.rowData[0].values[1 - d.startColumn] || {}).userEnteredValue = { numberValue: serial };   // B5 week 1 start: next Monday
+    const names = tpl.sheets.map(s => s.properties.title);
+    let target = settings.sheetId, ids = settings.sheetIds;
+    if (!target) {
+      let have = [];
+      if (from) { const m = await sheetsCall("GET", SS + "/" + encodeURIComponent(from) + "?fields=sheets.properties(title,sheetId)"); have = (m.sheets || []).map(s => s.properties.title); }
+      if (from && names.every(n => have.includes(n))) { settings.sheetId = from; settings.sheetReady = true; settings.sheetFrom = ""; saveSettings(); return true; }   // already a Gym Nut sheet
+      if (from && !names.some(n => have.includes(n))) {
+        const j = await sheetsCall("POST", SS + "/" + encodeURIComponent(from) + ":batchUpdate", { requests: tpl.sheets.map(s => ({ addSheet: { properties: s.properties } })) });
+        target = from; ids = j.replies.map(r => r.addSheet.properties.sheetId);
+      } else {
+        const j = await sheetsCall("POST", SS, { properties: { title: "Gym Nut training log" }, sheets: tpl.sheets.map((s, k) => ({ properties: Object.assign({}, s.properties, { sheetId: k + 1, index: k }) })) });
+        target = j.spreadsheetId; ids = tpl.sheets.map((_, k) => k + 1);
+      }
+      Object.assign(settings, { sheetId: target, sheetIds: ids, sheetReady: false, sheetMode: "own", sheetFrom: from || "" }); saveSettings();
+    }
+    const reqs = [];
+    tpl.sheets.forEach((s, k) => s.data.forEach(d => reqs.push({ updateCells: { start: { sheetId: ids[k], rowIndex: d.startRow, columnIndex: d.startColumn }, rows: d.rowData, fields: "userEnteredValue,userEnteredFormat.numberFormat" } })));
+    for (let i = 0; i < reqs.length; i += 250) {
+      setupSay(`Setting up your training log… ${Math.round(i / reqs.length * 100)}%`);
+      await api("POST", ":batchUpdate", { requests: reqs.slice(i, i + 250) });
+    }
+    settings.sheetReady = true; delete settings.sheetIds; saveSettings();
+    return true;
+  } catch (e) {
+    if (e && e.code === "auth") { signIn(false); return false; }
+    if (!settings.sheetId) { showSheetSetup(e && e.status === 404 ? "Could not find that sheet. Check the link, and that you are signed in with the account that owns it." : e && e.code === "offline" ? "No signal. Try again when you are online." : "Could not open that sheet: " + ((e && (e.msg || e.message)) || "error") + "."); return false; }
+    setupSay(e && e.code === "offline" ? "No signal. Setup finishes the next time you open the app online." : "Setup stopped: " + ((e && (e.msg || e.message)) || "error") + ".", true);
+    return false;
+  }
+}
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-act=usesheet],[data-act=newsheet],[data-act=setupagain]"); if (!b) return; ev.stopImmediatePropagation();
+  if (b.dataset.act === "setupagain") return location.reload();
+  let from = "";
+  if (b.dataset.act === "usesheet") { from = sheetIdOf($("sheetLink").value); if (!from) return showSheetSetup("Paste the whole link from the address bar or the Share button."); settings.sheetFrom = from; saveSettings(); }
+  if (!(await setupSheet(from))) return;
+  if (from) { setupSay("Copying your old sets…"); try { await loadAll(); } catch (_) {} await importOwnTabs(); }   // no extra step: read their tabs straight away
+  location.reload();
+}, true);
+/* Trial feedback also goes to the owner's Google Form (config.js feedbackForm), so it reaches them from every user's phone.
+   The owner's own phones skip it: their Feedback tab already is the owner's. */
+async function formFeedback(row) {
+  const F = CFG.feedbackForm; if (!F || !F.id || !Array.isArray(F.entries) || settings.sheetMode !== "own") return true;
+  const q = ls.get("gl.formq", []); if (row) q.push(row.concat([settings.name || ""]));
+  while (q.length) {
+    const body = new URLSearchParams(); F.entries.forEach((e, k) => { if (e) body.append(e, String(q[0][k] ?? "")); });
+    try { await fetch("https://docs.google.com/forms/d/e/" + encodeURIComponent(F.id) + "/formResponse", { method: "POST", mode: "no-cors", body }); q.shift(); }
+    catch (_) { ls.set("gl.formq", q); return false; }
+  }
+  ls.set("gl.formq", []); return true;
+}
 async function boot() {
   applyTheme();
   handleRedirect();
@@ -2733,10 +3019,11 @@ async function boot() {
   // Proactive silent refresh: a token with under 25 min left will not last a session.
   if (!token(25 * 60) && signedBefore && navigator.onLine && !(err && Date.now() - err.t < 60000)) { signIn(true); return; }
   if (!token() && !D) return showSignIn(err ? "Please sign in again." : undefined);
+  if (!settings.sheetId || settings.sheetReady === false) { if (!token()) return showSignIn(); return showSheetSetup(); }
   $("tabs").hidden = false;
   digest(); go();
   if (!ls.get("gl.onboarded")) showOnboarding();
-  if (token()) { fetchEmail(); await flush(); await refresh(false); sendFeedback(); spSync().then(() => { if (route === "progress") render(); }).catch(() => {}); }
+  if (token()) { fetchEmail(); await flush(); await refresh(false); sendFeedback(); formFeedback(); spSync().then(() => { if (route === "progress") render(); }).catch(() => {}); }
   else signInBanner();
   if (Date.now() - ls.get("gl.quick", 0) < 120000) { quickLog(); render(); }
 }
