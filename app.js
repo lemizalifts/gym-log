@@ -1163,7 +1163,7 @@ function regionPlan(w) {
 /* ================= ME =================
    Grouped sections with a sticky search and jump bar. Sections start closed; the open ones are kept on this phone.
    Search hides every row whose text (or data-k words) does not hold all the typed words. */
-const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["import", "Import"], ["quick", "Quick log"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["app", "App and account"]];
+const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["import", "Import"], ["quick", "Quick log"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
 let meOpen = new Set(ls.get("gl.meOpen", [])), meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
 const meSec = (id, sub, body) => `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
 const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
@@ -1197,6 +1197,7 @@ function viewMe() {
       <div class="fx">${how(wh.get, "How to get the zip")}</div><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>`
     : src && src !== "None" ? `<p class="fx mrow">No ${esc(src)} import yet. Type the values on Today.</p>` : !src ? `<p class="fx mrow">Pick yours to see how to import its data.</p>` : ""}`);
   h += meSec("import", "Old workouts, your own tabs", histRow());
+  h += friendFeedbackSec();
   h += meSec("quick", "+1 set in one tap", quickRows());
   h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein. Turn off what you never track.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}</button>`).join("")}</div>`).join("")}</div>`);
   h += spotifyRows();
@@ -1892,6 +1893,30 @@ function sourceSet(src) {
   settings.hideF = [...hs]; saveSettings();
 }
 
+/* ================= Friends' feedback inbox (owner only) =================
+   Friends' in-app feedback is posted to the owner's Google Form; the form's responses are linked to the owner's own
+   training sheet (a "Form responses" tab). This reads that tab and lists the notes, newest first. */
+let fbIn = null;   // { rows, err } once loaded
+async function loadFriendFeedback() {
+  try {
+    const m = await api("GET", "?fields=sheets.properties.title"), tab = (m.sheets || []).map(s => s.properties.title).find(t => /^form responses/i.test(t));
+    if (!tab) { fbIn = { rows: [], err: "No form responses tab yet. In the form: Responses, Link to Sheets, Select existing spreadsheet, pick this training sheet." }; return; }
+    const [v] = await getRanges([`'${tab.replace(/'/g, "''")}'!A1:H1000`]), H = (v[0] || []).map(h => String(h).toLowerCase()), c = k => H.findIndex(h => h.startsWith(k));
+    const ix = { t: c("timestamp"), screen: c("screen"), kind: c("kind"), note: c("note"), name: c("name"), ver: c("version") };
+    fbIn = { rows: v.slice(1).filter(r => r[ix.note]).map(r => ({ t: r[ix.t] || "", screen: r[ix.screen] || "", kind: r[ix.kind] || "", note: r[ix.note] || "", name: r[ix.name] || "Someone", ver: r[ix.ver] || "" })).reverse() };
+  } catch (e) { fbIn = { rows: [], err: "Could not read friends' feedback: " + (e.msg || e.code || "error") }; }
+}
+function friendFeedbackSec() {
+  if (settings.sheetMode === "own") return "";
+  if (!fbIn) { fbIn = { loading: true, rows: [] }; loadFriendFeedback().then(() => { if (route === "me") render(); }); }
+  const seen = ls.get("gl.fbseen", 0), n = fbIn.rows.length, fresh = Math.max(0, n - seen);
+  return meSec("friends", (fresh ? `<span class="badge">${fresh} new</span> ` : "") + (fbIn.loading ? "Loading…" : n ? n + " note" + (n > 1 ? "s" : "") + " from friends' Feedback button" : "Notes from friends' Feedback button show here"), `
+    ${fbIn.err ? `<p class="sub mrow">${esc(fbIn.err)}</p>` : ""}
+    ${fbIn.rows.slice(0, 60).map((r, k) => `<div class="mrow fbitem${k < fresh ? " new" : ""}"><div class="fbmeta"><b>${esc(r.name)}</b><span>${esc(r.kind)} · ${esc(r.t)}</span></div><p>${esc(r.note)}</p><div class="fbwhere">${esc(r.screen)}${r.ver ? " · v" + esc(r.ver) : ""}</div></div>`).join("")}
+    <button type="button" class="btn alt full" data-act="fbinload" style="margin-top:8px">Refresh</button>`);
+}
+document.addEventListener("toggle", ev => { if (ev.target.dataset && ev.target.dataset.ms === "friends" && ev.target.open && fbIn && fbIn.rows) ls.set("gl.fbseen", fbIn.rows.length); }, true);
+document.addEventListener("click", async ev => { const b = ev.target.closest("[data-act=fbinload]"); if (!b) return; ev.stopImmediatePropagation(); b.textContent = "Loading…"; await loadFriendFeedback(); ls.set("gl.fbseen", fbIn.rows.length); render(); }, true);
 /* ================= Old workouts import (Strong, Hevy, any spreadsheet saved as CSV) =================
    One row per set goes to a History tab. Nothing in Log changes. Field names follow real exports:
    Strong: Date, Workout Name, Duration, Exercise Name, Set Order, Weight, Reps, Distance, Seconds, Notes, Workout Notes, RPE
