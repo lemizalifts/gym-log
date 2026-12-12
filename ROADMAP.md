@@ -1,0 +1,37 @@
+# Roadmap: next ideas (not built yet)
+
+Added 12 Dec 2026 from Kyle's app review. Order = what to build first. The rule for every item: add a field or a screen only if it changes what the coach does, or it saves the lifter a real step.
+
+## Build first
+
+1. **Offline-first set logging: mostly in place, finish it.** Already built: the app opens from the copy of the sheet kept on the phone, and every change goes into a write queue that survives reloads and sends when signal returns ("N changes waiting" banner). Missing: a clear per-set state ("saved on phone" vs "in your sheet"), and a test on a real dropping connection (a set saved while the request hangs must not freeze the card). Low risk, high value in basement gyms.
+2. **Demo access levels (admin, coach, user).** 1.25.0 made "Film a demo" owner-only (`isAdmin()`). Next: a real role field per user (admin / coach / user), so a coach's own demo replaces Kyle's for that coach's clients. This is the base for the coach plans below, so it comes before them.
+3. **Three-tier demos per exercise.** Same template for Kyle and for coaches: *Set-up* (novice: how to set the machine), *Feel it* (cues for lifters who cannot feel the target muscle), *Optimise* (tempo and advanced techniques). On the card: one demo button with three tabs (Set-up / Feel / Optimise); default tab = the user's training age from onboarding; the others are one tap away. No filter screen needed.
+4. **Next-session sticky note on the exercise card, with coach push-back.** A 3-word pinned note ("Seat on 4", "use straps") that shows the next time the lift comes up. The coach reads it: if the note says "don't go heavier" but the last sessions' reps and RIR say the lifter is ready, the coach says so and explains why. Small build, clear use.
+5. **Smart rest timer.** Default rest from the set just logged, using the Hypertrophy Encyclopedia (2026.1): about 3-4 min after a heavy compound at 0-1 RIR, 90-120 s after an isolation set at 2+ RIR. Keep the current layout: one tap to override, +15 / -15 s.
+
+## Build next
+
+6. **Context-only feeder ramp.** No warm-up bloat. A 1-2 set feeder (snapped to the machine's plates or stack steps) only when (a) it is the first exercise for a fresh muscle group in the session, or (b) the lifter uses a new machine variant (saved machines, 1.26.0) for the first time. Today's rules: full ramp at session start, feeder while an exercise has fewer than 2 sessions.
+7. **Asymmetry trend alert in Progress.** One-side reps and the weaker-side +1 set rule already exist. Add a Progress alert when one limb stays behind for 3+ weeks on unilateral work, with a prompt to lead with the weaker side and to check mobility or joint limits.
+8. **Superset and intensity-technique UI on Train.** Backend ideas exist (form breakdown, cluster / rest-pause, lengthened partials, superset slides). Build the visual flow: link two or more exercises into a superset or giant set with alternating rest timers; log myo-reps or partials after failure in 1-2 taps without making the card longer.
+9. **Cardio and steps log in the main flow.** Move steps out of Wearables. A plain log for incline walk, stair climber, Zone 2: duration, speed / incline, steps. For people with no wearable. The coach uses it only where it changes a decision (e.g. weekly energy budget).
+10. **QR / NFC machine profiles.** Instead of camera recognition: a shareable machine profile link (pulley ratio, sled weight, stack steps, set-up demo) on a QR sticker or NFC tag. Scanning opens that machine as a saved variant. Builds on saved machine variants (1.26.0).
+
+## Later (business)
+
+11. **Coach / sub-admin plans.** The core app stays free; nothing Kyle has built goes behind a paywall. Coaches pay for a seat or roster size; their clients use the app free under that coach; coaches charge their own rates.
+12. **Dedicated coach / creator-code model.** A user pays a small fee to follow one coach; the coach gets a revenue share for the clients they bring (like a creator code). Needs items 2 and 3 first, plus payments, a coach dashboard and UK consumer-law checks.
+
+## Personal protocol log (strictly passive)
+
+13. **Compound / medication notebook.** Blank, user-typed fields only: name, schedule, injection-site rotation, bloodwork dates. Rules that must not change: no pre-loaded PED or compound lists, no dosing templates, no reminders that suggest a dose, no AI advice on what to take or change, and the coach never reads it to make a decision. It is context the person sees next to their own recovery and biomarker trends, nothing more.
+   - Legal note: the Fuel Encyclopedia's UK law part (26A) found that software which gives medical advice from a person's own health data can be a medical device under MHRA rules, and a disclaimer does not fix that. AAS, clenbuterol and somatropin are Class C drugs. So the log must stay a notebook. Get a UK solicitor's view before launch (already an open item in Fuel 26A).
+
+## Equipment tags: other places to use them
+
+1.26.0 added equipment tags per exercise (pin, plate, cable, Smith, barbell, dumbbells / kettlebells, one side, bodyweight, bands / chains). Places that should read them next:
+- the block builder's "Equipment" question (today it guesses from the exercise name);
+- the add-exercise picker and swaps (filter by what the gym has);
+- the strength score (bodyweight / assisted and bands need their own load maths; today only pull-ups and dips add bodyweight, by name);
+- the exercise library expansion (one base exercise + tags, instead of one name per variant).

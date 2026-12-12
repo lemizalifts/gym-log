@@ -1114,3 +1114,15 @@ html[data-cv=safe] .proj,html[data-cv=grey] .proj{stroke:var(--ink)}
 .issrow .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .issrow .chips button{height:auto;min-height:40px;min-width:0;padding:5px 6px;font-size:12px;line-height:1.15;white-space:normal;text-align:center;overflow-wrap:anywhere}
 .issnote{margin-top:10px;width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:14px}
+/* equipment box on the card (closed by default) and the tag chips in Plan > Machines */
+.eqbox{margin-top:10px;border:1.5px dashed var(--line);border-radius:8px;padding:0 10px}
+.eqbox>summary{display:flex;align-items:baseline;gap:8px;padding:10px 0;cursor:pointer;list-style:none}
+.eqbox>summary::-webkit-details-marker{display:none}
+.eqbox>summary b{font:700 11px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.06em;flex:none}
+.eqbox>summary span{font-size:13px;color:var(--mut);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.eqbox>summary::after{content:"✎";margin-left:auto;flex:none}
+.eqbox[open]{padding-bottom:10px}
+.eqtags{gap:6px}.eqtags button{height:auto;min-height:34px;padding:5px 10px;font-size:13px;line-height:1.15;white-space:normal}
+.eqbox .vsel{margin-top:10px}.eqbox .vsel select{flex:1;min-width:0}
+.vnew input{display:block;width:100%;box-sizing:border-box;margin-top:6px}
+.mrow .eqtags{margin:8px 0}
