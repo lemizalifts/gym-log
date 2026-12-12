@@ -1078,3 +1078,4 @@ table.t .editbtn{padding:0 7px}
 .chips.flags{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .chips.flags>button{flex-direction:column;height:54px;padding:4px 2px;gap:3px;font-size:12px;line-height:1.1;border-radius:8px}
 .chips.flags>button .fic{margin:0;width:17px;height:17px}
+#pvbar{white-space:nowrap;max-width:calc(100vw - 24px)}
