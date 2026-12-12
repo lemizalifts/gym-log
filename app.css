@@ -985,3 +985,9 @@ details.msec[open] .chev{transform:rotate(-135deg)}
 .g3 b{font:700 22px "Barlow Condensed",sans-serif;color:var(--blu)}
 .linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--ink);text-decoration:underline}
 .msec .fx.hrow,.msec .fx:has(>.how){border-top:0;padding-top:2px}
+/* friends' feedback inbox */
+.badge{display:inline-block;vertical-align:middle;margin-right:4px;padding:1px 8px;border-radius:999px;background:var(--pink,#FF2E7E);color:#fff;font:600 11px/1.5 Inter,system-ui,sans-serif}
+.fbitem{padding:12px 0;border-bottom:1px solid var(--line)}
+.fbitem.new{box-shadow:inset 3px 0 0 var(--pink,#FF2E7E);padding-left:10px}
+.fbmeta{display:flex;justify-content:space-between;gap:8px;font-size:14px}.fbmeta span{color:var(--mut);font-size:12px}
+.fbitem p{margin:6px 0 4px;white-space:pre-wrap}.fbwhere{font-size:12px;color:var(--mut)}
