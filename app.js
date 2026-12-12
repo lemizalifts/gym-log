@@ -135,9 +135,65 @@ function digest() {
   }
   const sd = String(tgt("Week 1 start") || "2026-12-14").split("-").map(Number);
   start = new Date(sd[0], sd[1] - 1, sd[2]);
+  nutriApply();
 }
 const tgt = label => { const r = (D?.targets || []).find(v => String(v[0] || "").startsWith(label)); return r ? r[1] : ""; };
 const tgtRow = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").startsWith(label)); return i < 0 ? null : i + 1; };
+/* ===== nutrition targets: worked out from body, activity, training and goals (Fuel Encyclopedia Parts 1, 2, 4, 8) =====
+   settings.nutri === "auto": the app sets calories, protein g/kg and fat g/kg in Targets (B8, B9, B10), so the sheet's own
+   formulas agree. Anything else (Kyle's original sheet): the sheet's numbers stay as they are.
+   RMR: Ten Haaf 2014 (PMID 25275434) when training 3+ days a week, else Mifflin-St Jeor. The seed is corrected later by the
+   weight trend (Calorie advice). Activity factors exclude the gym; training is added as 5 MET x session time [EXTRAPOLATION]. */
+const ACTIVITY = [["desk", "Mostly sitting", "Desk job, car, sofa", 1.25], ["some", "On my feet some", "Some walking or standing", 1.4], ["most", "On my feet most of the day", "Shop, ward, waiting tables", 1.55], ["hard", "Hard physical work", "Building, farming, labouring", 1.75]];
+const tgtExact = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").trim() === label); return i < 0 ? null : i + 1; };
+const todayWeight = () => { const i = D ? dailyIndexFor(today0()) : -1; return i >= 0 ? (D.daily[i] || [])[8] || "" : ""; };
+function setTodayWeight(w) {   // Me › Weight today and onboarding: today's Daily row, and the profile as a fallback before the log starts
+  settings.weight = w; saveSettings(); if (!D) return;
+  const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return;
+  const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 8) row.push(""); row[8] = String(w); ls.set("gl.cache", D);
+  enqueue([{ range: `Daily!I${D0 + i}`, values: [[w]] }]);
+}
+function bwNow() {   // mean of the weights logged in the 7 days up to the latest one; then the sheet; then the profile
+  const ws = []; (D?.daily || []).forEach((r, i) => { const v = num(r && r[8]); if (v) ws.push([i, v]); });
+  if (ws.length) { const last = ws[ws.length - 1][0], wk = ws.filter(([i]) => i > last - 7).map(w => w[1]); return Math.round(wk.reduce((a, b) => a + b, 0) / wk.length * 10) / 10; }
+  return num(tgt("Start bodyweight")) || num(settings.weight) || null;
+}
+const expLevel = () => (typeof OB_EXP !== "undefined" && (OB_EXP.find(e => e[0] === settings.exp) || [])[2]) || "int";
+function nutriPlan() {
+  const kg = bwNow(), cm = num(settings.height), age = num(settings.age) || 30;
+  if (!kg || !cm) return null;
+  const g = settings.gender, sex = g === "male" ? 1 : g === "female" ? 0 : settings.std === "f" ? 0 : settings.std === "m" ? 1 : 0.5;
+  const days = +settings.days || 3, mins = +settings.mins || 60, act = ACTIVITY.find(a => a[0] === settings.activity) || ACTIVITY[0];
+  const rmr = days >= 3 ? 11.936 * kg + 587.728 * cm / 100 - 8.129 * age + 191.027 * sex + 29.279 : 9.99 * kg + 6.25 * cm - 4.92 * age + 166 * sex - 161;
+  const train = 4 * kg * days * mins / 60 / 7;   // net 4 MET above rest, spread over the week
+  const maint = rmr * act[3] + train;
+  const gs = settings.goals || [], fi = gs.indexOf("fatloss"), mi = gs.indexOf("muscle"), lvl = expLevel();
+  const goal = fi >= 0 && (mi < 0 || fi < mi) ? (mi >= 0 ? "recomp-loss" : "loss") : mi >= 0 ? (fi >= 0 ? "recomp" : "gain") : gs.includes("strength") ? "gain-slow" : "maintain";
+  const adj = { loss: -0.15, "recomp-loss": -0.1, recomp: 0, gain: { new: 0.1, int: 0.075, adv: 0.05 }[lvl], "gain-slow": 0.05, maintain: 0 }[goal];
+  const floor = Math.max(rmr, sex === 1 ? 1500 : sex === 0 ? 1200 : 1350);
+  const kcal = Math.round(Math.max(floor, maint * (1 + adj) + (num(settings.kcalAdj) || 0)) / 10) * 10;
+  const cut = adj < 0, bmi = kg / (cm / 100) ** 2, pkg = bmi > 30 ? 27.5 * (cm / 100) ** 2 : kg;   // very heavy: protein from a BMI 27.5 weight
+  const pPer = Math.min(2.4, { new: 1.6, int: 1.8, adv: 2 }[lvl] + (cut ? 0.4 : 0));
+  const prot = Math.round(pkg * pPer), fat = Math.round(Math.max(kg * (cut ? 0.5 : 0.6), kcal * (cut ? 0.25 : 0.3) / 9));
+  const carb = Math.max(0, Math.round((kcal - prot * 4 - fat * 9) / 4));
+  return { kg, rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), act, goal, adj, kcal, prot, fat, carb, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
+}
+const NGOAL = { loss: "Lose fat: 15% under maintenance", "recomp-loss": "Lose fat, keep muscle: 10% under", recomp: "Build muscle and lose fat: at maintenance", gain: "Build muscle: a small surplus", "gain-slow": "Get stronger: 5% over", maintain: "Maintenance" };
+// put the worked-out numbers in the cached targets now, and in the sheet when they changed
+function nutriApply() {
+  if (settings.nutri !== "auto" || !D || !D.targets) return null;
+  const n = nutriPlan(); if (!n) return null;
+  const put = (row, v) => { if (!row) return null; const r = D.targets[row - 1] || (D.targets[row - 1] = []); while (r.length < 2) r.push(""); if (num(r[1]) === v) return null; r[1] = String(v); return { range: `Targets!B${row}`, values: [[v]] }; };
+  const w = [put(tgtRow("Calorie target, now"), n.kcal), put(tgtExact("Protein"), n.pPer), put(tgtExact("Fat"), n.fPer)].filter(Boolean);
+  if (!num(tgt("Start bodyweight"))) { const r = put(tgtRow("Start bodyweight"), n.kg); if (r) w.push(r); }
+  put(tgtRow("Current bodyweight"), n.kg); put(tgtRow("Protein target"), n.prot); put(tgtRow("Fat target"), n.fat); put(tgtRow("Carbohydrate target"), n.carb);
+  ls.set("gl.cache", D);
+  if (w.length) {   // several changes in a row go out as one write
+    nutriApply.q = Object.assign(nutriApply.q || {}, Object.fromEntries(w.map(x => [x.range, x])));
+    clearTimeout(nutriApply.t); nutriApply.t = setTimeout(() => { const q = Object.values(nutriApply.q || {}); nutriApply.q = {}; if (q.length) enqueue(q); }, 600);
+  }
+  return n;
+}
 
 async function loadAll() {
   const [mach, log, pr, tg, dy, rv, lib, tape] = await getRanges(["Machines!A2:J200", "Log!A5:AS700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U150", "Tape!A5:H200"]);
@@ -430,7 +486,7 @@ async function saveCells() {
 async function refreshDailyRow(i) {
   try {
     const [v] = await getRanges([`Daily!A${D0 + i}:BK${D0 + i}`]);
-    D.daily[i] = v[0] || []; ls.set("gl.cache", D);
+    D.daily[i] = v[0] || []; ls.set("gl.cache", D); nutriApply();
     if (route !== "today" || tDay !== i) return;
     for (const f of [...F.morning, ...F.training, ...F.day]) {
       if (f.length < 2) continue;
@@ -1199,12 +1255,17 @@ function viewMe() {
   let h = meSec("profile", esc(settings.name || "Name, body, goals"), `
     <div class="f" data-k="name"><label for="pName">Name</label><input id="pName" type="text" class="txt" data-set="name" value="${esc(settings.name)}"></div>
     <div class="f" data-k="height tall"><label for="pH">Height<span class="u">cm</span></label><input id="pH" inputmode="numeric" data-set="height" value="${esc(settings.height)}"></div>
-    ${profileRows()}
-    <div class="f" data-k="bodyweight weight"><label>Start weight<span class="u">kg</span></label><div class="ro">${esc(tgt("Start bodyweight") || "–")}</div></div>
-    <div class="f" data-k="bodyweight weight average"><label>7-day average<span class="u">kg</span></label><div class="ro">${esc(tgt("Current bodyweight") || "–")}</div></div>`);
+    <div class="f" data-k="age years old birthday"><label for="pAge">Age<span class="u">years</span></label><input id="pAge" inputmode="numeric" data-set="age" value="${esc(settings.age || "")}" placeholder="–"></div>
+    <div class="f" data-k="bodyweight weight scale"><label for="pW">Weight today<span class="u">kg · goes in today's log</span></label><input id="pW" inputmode="decimal" data-act="bwnow" value="${esc(todayWeight())}" placeholder="${esc(bwNow() || "–")}"></div>
+    <div class="f" data-k="bodyweight weight average"><label>7-day average<span class="u">kg</span></label><div class="ro">${esc(bwNow() || tgt("Current bodyweight") || "–")}</div></div>
+    <div class="f wide" data-k="activity job steps active nutrition calories"><label>Outside the gym<span class="u">How active your day is. Sets your calories.</span></label><div class="chips" data-set="activity">${ACTIVITY.map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.activity || "desk") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
+    ${profileRows()}`);
+  const auto = settings.nutri === "auto", np = auto ? nutriApply() : null;
   h += meSec("targets", "Calories, macros, block start", `
+    <div class="f wide" data-k="calories macros auto worked out manual"><label>Calories and macros<span class="u">${auto ? "Worked out from your body, activity, training and goals. Changes when they change." : "You set calories. Protein and fat follow your bodyweight."}</span></label>${chipsRow("nutri", [["auto", "Work them out for me"], ["", "I set them"]], auto ? "auto" : "")}</div>
     <div class="f wide" data-col="tcal" data-k="calories kcal diet"><label>Calories<span class="u">kcal a day · change when the advice says</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(tgt("Calorie advice"))}</div></div>
-    <div class="g3" data-k="macros protein fat carbs carbohydrate"><div><span>Protein</span><b>${esc(tgt("Protein target") || "–")}</b></div><div><span>Fat</span><b>${esc(tgt("Fat target") || "–")}</b></div><div><span>Carbs</span><b>${esc(tgt("Carbohydrate target") || "–")}</b></div></div>
+    <div class="g3" data-k="macros protein fat carbs carbohydrate"><div><span>Protein g</span><b>${esc(tgt("Protein target") || "–")}</b></div><div><span>Fat g</span><b>${esc(tgt("Fat target") || "–")}</b></div><div><span>Carbs g</span><b>${esc(tgt("Carbohydrate target") || "–")}</b></div></div>
+    ${np ? how([`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training = maintenance about ${np.maint} kcal.`, `${NGOAL[np.goal]}${np.adj ? ` (${np.adj > 0 ? "+" : ""}${Math.round(np.adj * 100)}%)` : ""}${num(settings.kcalAdj) ? `, ${settings.kcalAdj > 0 ? "+" : ""}${settings.kcalAdj} kcal from your own changes` : ""}.`, `Protein ${np.pPer} g per kg${np.adj < 0 ? ", higher while losing fat to keep muscle" : ""}${np.heavy ? " (worked out from a BMI 27.5 weight, not your full weight)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, "This is a start point. From week 3 the advice above checks it against your weight trend."], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
     <div class="f" data-k="caffeine coffee pre workout"><label>Caffeine before training<span class="u">mg</span></label><div class="ro">${esc(tgt("Caffeine dose") || "–")}</div></div>
     <div class="f" data-k="block date monday week start"><label for="pStart">Week 1 start<span class="u">A Monday. Move it if you miss days.</span></label><input id="pStart" type="date" data-act="start" value="${esc(tgt("Week 1 start"))}"></div>`);
   h += meSec("look", `${esc(skin)} · ${esc((settings.theme || "auto")[0].toUpperCase() + (settings.theme || "auto").slice(1))}`, `
@@ -1293,11 +1354,14 @@ document.addEventListener("click", async ev => {
   const fc = b.closest(".f .chips[data-col]");
   if (fc) { const was = b.classList.contains("on"); fc.querySelectorAll("button").forEach(z => z.classList.remove("on")); if (!was) b.classList.add("on"); queueCell(fc.dataset.col, was ? "" : b.dataset.v, fc.closest(".f")); return; }
   // me
-  if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : g.add(v); settings.goals = [...g]; saveSettings(); render(); return; }
+  if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : g.add(v); settings.goals = [...g]; saveSettings(); nutriApply(); render(); return; }
   const sc = b.closest(".chips[data-set],.swatches[data-set]");
-  if (sc && sc.dataset.set === "gender") { genderSet(b.dataset.v); render(); return; }
+  if (sc && sc.dataset.set === "gender") { genderSet(b.dataset.v); nutriApply(); render(); return; }
   if (sc && sc.dataset.set === "source") { sourceSet(b.dataset.v); render(); return; }
-  if (sc) { const k = sc.dataset.set; let v = b.dataset.v; if (k === "sound" || k === "haptics") v = v === "true"; settings[k] = v; saveSettings(); applyTheme(); render(); return; }
+  if (sc) { const k = sc.dataset.set; let v = b.dataset.v; if (k === "sound" || k === "haptics") v = v === "true"; settings[k] = v; saveSettings(); applyTheme(); if (k === "activity" || k === "nutri") nutriApply(); render(); return; }
+  if ((act === "cal-" || act === "cal+") && settings.nutri === "auto") {   // worked-out calories: keep the change as an offset, so it survives the next re-calculation
+    settings.kcalAdj = (num(settings.kcalAdj) || 0) + (act === "cal+" ? 50 : -50); saveSettings(); nutriApply(); render(); return;
+  }
   if (act === "cal-" || act === "cal+") {
     const r = tgtRow("Calorie target, now"); const cur = num(tgt("Calorie target, now")) || 2300; const nv = cur + (act === "cal+" ? 50 : -50);
     D.targets[r - 1][1] = String(nv); ls.set("gl.cache", D); $("calV").textContent = nv;
@@ -1588,7 +1652,8 @@ document.addEventListener("change", async ev => {
     queueCell(el.dataset.col, v, fEl); return;
   }
   // me
-  if (el.dataset.set) { settings[el.dataset.set] = el.value.trim(); saveSettings(); if (el.dataset.set === "sheetId") refresh(true); return; }
+  if (el.dataset.set) { settings[el.dataset.set] = el.value.trim(); saveSettings(); if (el.dataset.set === "sheetId") refresh(true); if (["height", "age"].includes(el.dataset.set) && nutriApply()) render(); return; }
+  if (el.dataset.act === "bwnow") { const v = num(el.value); if (v == null || v < 25 || v > 350) return; setTodayWeight(v); if (nutriApply()) render(); return; }
   if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; D.targets[r - 1][1] = el.value; digest(); if (await enqueue([{ range: `Targets!B${r}`, values: [[el.value]] }])) refresh(false); return; }
   if (el.dataset.act === "rnote") { const r = WR0 + pWeek; enqueue([{ range: `'Weekly Review'!BP${r}`, values: [[textSafe(el.value.trim())]] }]); return; }
   // train
@@ -2392,6 +2457,7 @@ async function obFinish(quick) {
     settings.units = { h: ob.hu, w: ob.wu }; settings.goals = ob.goals; settings.priority = ob.prio.slice();
     Object.assign(settings, { exp: ob.exp, days: ob.days, mins: ob.mins, split: ob.split });
     if (ob.gender) genderSet(ob.gender); if (ob.std && !["male", "female"].includes(ob.gender)) settings.std = ob.std;
+    if (settings.nutri == null) settings.nutri = "auto";   // new people: calories and macros follow their answers
   }
   if (!settings.source && !ls.get("gl.onboarded")) sourceSet("None");   // new people only: an existing log keeps its fields
   ls.set("gl.onboarded", true); saveSettings();
@@ -2400,7 +2466,8 @@ async function obFinish(quick) {
   if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: sp.days, mins: ob.mins || 60, pri: [...new Set(ob.prio.map(m => PRI_LABEL[m]).filter(Boolean))].slice(0, 3) })); pb = null; }
   ob = null; haptic("ok");
   el.classList.add("bye"); el.classList.remove("on"); setTimeout(() => el.remove(), 450);
-  if (w != null && D) { const i = dailyIndexFor(today0()); if (i >= 0 && i < D.daily.length) { const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 8) row.push(""); row[8] = String(w); ls.set("gl.cache", D); enqueue([{ range: `Daily!I${D0 + i}`, values: [[w]] }]); } }
+  if (w != null) setTodayWeight(w);
+  nutriApply();
   if (sp) location.hash = "#plan/build"; else if (!quick && settings.split === "own") location.hash = "#plan/import"; else render();
   if (!quick && !sp) setTimeout(() => celebrate(document.querySelector(".plancard") || $("top"), 36, true), 380);
 }
