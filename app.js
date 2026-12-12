@@ -385,7 +385,7 @@ function nudges(i, isToday) {
   if (!isToday) return "";
   const out = [], dow = new Date().getDay(), rw = reviewWeekDefault();
   if (rw >= 1 && (dow === 0 || dow === 1) && GROUPS.some(([, , dec]) => !rv(rw, dec))) out.push(["review", "Sunday review is ready", `Week ${rw}: pick ADD, HOLD or CUT. One tap with Accept all.`, "#progress/review"]);
-  if (settings.source === "Whoop" && dval(i, "U") === "") out.push(["whoop", "Import last night's Whoop data", "Fills sleep and recovery for today.", "#me"]);
+  if (settings.source === "Whoop" && dval(i, "U") === "") out.push(["whoop", "Import last night's Whoop data", "Fills sleep and recovery for today.", "#me/wear"]);
   const prs = rows.filter(x => loggedSets(x) && isPR(x) && tkey(x) >= (planFor(today0())?.week || 0) * 10 - 10);
   if (prs.length) out.push(["pr", prs.length + " new best" + (prs.length > 1 ? "s" : "") + " recently", prs.slice(0, 3).map(x => shortName(x)).join(" · "), "#progress/strength"]);
   return out.map(([k, t, d, href]) => `<a class="nudge n-${k}" href="${href}"><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></a>`).join("");
@@ -1160,43 +1160,81 @@ function regionPlan(w) {
   for (const x of rows.filter(y => y.week === w)) { const e = (D.lib || []).find(v => v && v[0] === x.plain); if (!e) continue; REGIONS.forEach((r, k) => plan[r] += x.sets * (num(e[1 + k]) || 0)); }
   return plan;
 }
-/* ================= ME ================= */
+/* ================= ME =================
+   Grouped sections with a sticky search and jump bar. Sections start closed; the open ones are kept on this phone.
+   Search hides every row whose text (or data-k words) does not hold all the typed words. */
+const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["import", "Import"], ["quick", "Quick log"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["app", "App and account"]];
+let meOpen = new Set(ls.get("gl.meOpen", [])), meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
+const meSec = (id, sub, body) => `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
+const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
+const chipsRow = (set, opts, cur) => `<div class="chips eq" style="--n:${opts.length}" data-set="${set}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(cur) === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
 function viewMe() {
+  if (ME_SECS.some(x => x[0] === subRoute) && !meOpen.has(subRoute)) { meOpen = new Set([subRoute]); ls.set("gl.meOpen", [subRoute]); }
   const email = ls.get("gl.email", "");
-  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>You</h1><div class="sub">${esc(settings.name || "")} · ${esc(email || "Signed in with Google")}</div></div><button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div></div>`;
-  const tr = l => tgtRow(l);
-  let h = `<details class="sec" open><summary><div><h2>Profile</h2><div class="sub">Stored on this phone</div></div></summary><div class="secbody">
-    <div class="f"><label for="pName">Name</label><input id="pName" type="text" class="txt" data-set="name" value="${esc(settings.name)}"></div>
-    <div class="f"><label for="pH">Height<span class="u">cm</span></label><input id="pH" inputmode="numeric" data-set="height" value="${esc(settings.height)}"></div>
+  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>You</h1><div class="sub">${esc(settings.name || "")} · ${esc(email || "Signed in with Google")}</div></div><button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div>
+    <div class="msearch"><input id="meQ" type="search" class="txt" placeholder="Search settings" autocomplete="off" enterkeyhint="search" value="${esc(meQ)}" aria-label="Search settings"></div>
+    <nav class="mjump" aria-label="Jump to">${ME_SECS.map(([k, l]) => `<button type="button" data-mj="${k}">${l.split(" ")[0]}</button>`).join("")}</nav></div>`;
+  const src = settings.source, wh = WEAR_HOW[src], hid = (settings.hideF || []).length, skin = (SKINS[settings.skin || "nut"] || ["Nut"])[0];
+  let h = meSec("profile", esc(settings.name || "Name, body, goals"), `
+    <div class="f" data-k="name"><label for="pName">Name</label><input id="pName" type="text" class="txt" data-set="name" value="${esc(settings.name)}"></div>
+    <div class="f" data-k="height tall"><label for="pH">Height<span class="u">cm</span></label><input id="pH" inputmode="numeric" data-set="height" value="${esc(settings.height)}"></div>
     ${profileRows()}
-    <div class="f"><label>Start weight<span class="u">kg</span></label><div class="ro">${esc(tgt("Start bodyweight") || "–")}</div></div>
-    <div class="f"><label>Current 7-day average<span class="u">kg</span></label><div class="ro">${esc(tgt("Current bodyweight") || "–")}</div></div></div></details>`;
-  h += `<details class="sec" open><summary><div><h2>Targets</h2><div class="sub">From the Targets tab. Protein, fat and carbs follow your weight.</div></div></summary><div class="secbody">
-    <div class="f wide" data-col="tcal"><label>Calorie target<span class="u">kcal a day · change only when the advice says so</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(tgt("Calorie advice"))}</div></div>
-    <div class="f"><label>Protein<span class="u">g a day</span></label><div class="ro">${esc(tgt("Protein target") || "–")}</div></div>
-    <div class="f"><label>Fat<span class="u">g a day</span></label><div class="ro">${esc(tgt("Fat target") || "–")}</div></div>
-    <div class="f"><label>Carbs<span class="u">g a day</span></label><div class="ro">${esc(tgt("Carbohydrate target") || "–")}</div></div>
-    <div class="f"><label>Caffeine before training<span class="u">mg</span></label><div class="ro">${esc(tgt("Caffeine dose") || "–")}</div></div>
-    <div class="f"><label for="pStart">Week 1 start<span class="u">a Monday · move it if you miss days</span></label><input id="pStart" type="date" data-act="start" value="${esc(tgt("Week 1 start"))}"></div></div></details>`;
-  h += `<details class="sec" open><summary><div><h2>Settings</h2></div></summary><div class="secbody">
-    <div class="f wide"><label>Rest timer sound</label><div class="chips" data-set="sound">${[["on",true],["off",false]].map(([l, v]) => `<button type="button" data-v="${v}" class="${settings.sound === v ? "on" : ""}">${l === "on" ? "On" : "Off"}</button>`).join("")}</div></div>
-    <div class="f wide"><label>Light or dark<span class="u">Works with every theme. Auto follows your phone.</span></label><div class="chips" data-set="theme">${["auto","light","dark"].map(v => `<button type="button" data-v="${v}" class="${(settings.theme || "auto") === v ? "on" : ""}">${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}</div></div>
-    <div class="f wide"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet</span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"><div class="fx"><a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open the sheet</a></div></div>
-    <div class="f"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
-    <div class="f"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
-    <div class="f wide"><label>Wearable<span class="u">None hides the recovery, sleep-stage and strain fields on Today.</span></label><div class="chips" data-set="source">${WEAR_SRC.map(v => `<button type="button" data-v="${v}" class="${settings.source === v ? "on" : ""}">${v}</button>`).join("")}</div></div>
-    ${!settings.source || ["Whoop", "Garmin", "Fitbit"].includes(settings.source) ? `<div class="f wide"><label>Import wearable data<span class="u">${esc(WEAR_HOW[settings.source] || WEAR_HOW.Whoop)} It never overwrites what you typed.</span></label>
-      <label class="btn alt full" style="display:grid;place-items:center;margin-top:6px">Choose ${esc(["Garmin", "Fitbit"].includes(settings.source) ? settings.source : "Whoop")} export (zip)<input id="whoopFile" type="file" accept=".zip,.csv,.json" hidden></label><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>` : ""}
-    <div class="f"><label>Coach effort calibration<span class="u">${(b => b.n ? `From ${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps vs true` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>
+    <div class="f" data-k="bodyweight weight"><label>Start weight<span class="u">kg</span></label><div class="ro">${esc(tgt("Start bodyweight") || "–")}</div></div>
+    <div class="f" data-k="bodyweight weight average"><label>7-day average<span class="u">kg</span></label><div class="ro">${esc(tgt("Current bodyweight") || "–")}</div></div>`);
+  h += meSec("targets", "Calories, macros, block start", `
+    <div class="f wide" data-col="tcal" data-k="calories kcal diet"><label>Calories<span class="u">kcal a day · change when the advice says</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(tgt("Calorie advice"))}</div></div>
+    <div class="g3" data-k="macros protein fat carbs carbohydrate"><div><span>Protein</span><b>${esc(tgt("Protein target") || "–")}</b></div><div><span>Fat</span><b>${esc(tgt("Fat target") || "–")}</b></div><div><span>Carbs</span><b>${esc(tgt("Carbohydrate target") || "–")}</b></div></div>
+    <div class="f" data-k="caffeine coffee pre workout"><label>Caffeine before training<span class="u">mg</span></label><div class="ro">${esc(tgt("Caffeine dose") || "–")}</div></div>
+    <div class="f" data-k="block date monday week start"><label for="pStart">Week 1 start<span class="u">A Monday. Move it if you miss days.</span></label><input id="pStart" type="date" data-act="start" value="${esc(tgt("Week 1 start"))}"></div>`);
+  h += meSec("look", `${esc(skin)} · ${esc((settings.theme || "auto")[0].toUpperCase() + (settings.theme || "auto").slice(1))}`, `
+    <div class="f wide" data-k="dark mode light mode night"><label>Light or dark<span class="u">Auto follows your phone.</span></label>${chipsRow("theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], settings.theme || "auto")}</div>
     ${themeRow()}
-    ${shortcutRow()}
-    <div class="f"><label>Intro<span class="u">Runs the first-open questions again</span></label><button class="btn alt" type="button" data-act="intro">Replay intro</button></div>
-    <div class="f"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div></div></details>`;
-  h += `<details class="sec"><summary><div><h2>Old workouts</h2><div class="sub">Bring your history from Strong, Hevy or a spreadsheet.</div></div></summary><div class="secbody">${histRow()}</div></details>`;
-  h += `<details class="sec"><summary><div><h2>Check-in fields</h2><div class="sub">Turn off what you never track. Hidden fields do not count towards a complete day.</div></div></summary><div class="secbody"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}</button>`).join("")}</div>`).join("")}</div></details>`;
+    <div class="f wide" data-k="rest timer beep audio sound"><label>Rest timer sound</label>${chipsRow("sound", [[true, "On"], [false, "Off"]], settings.sound)}</div>
+    <div class="f wide" data-k="haptics vibrate vibration buzz tap"><label>Haptics<span class="u">A small tap when you save.</span></label>${chipsRow("haptics", [[true, "On"], [false, "Off"]], settings.haptics !== false)}</div>`);
+  h += meSec("wear", esc(src || "Not set"), `
+    <div class="f wide" data-k="whoop garmin fitbit apple watch device tracker"><label>Your wearable${src === "None" ? `<span class="u">Recovery and sleep-stage fields are hidden on Today.</span>` : ""}</label><div class="chips" data-set="source">${WEAR_SRC.map(v => `<button type="button" data-v="${v}" class="${src === v ? "on" : ""}">${v}</button>`).join("")}</div></div>
+    ${wh ? `<div class="f" data-k="import sync zip export ${esc(src)} sleep recovery"><label>Import ${esc(src)} data<span class="u">Fills ${esc(wh.fills)}. Keeps what you typed.</span></label><label class="btn alt">Choose zip<input id="whoopFile" type="file" accept=".zip,.csv,.json" hidden></label>
+      <div class="fx">${how(wh.get, "How to get the zip")}</div><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>`
+    : src && src !== "None" ? `<p class="fx mrow">No ${esc(src)} import yet. Type the values on Today.</p>` : !src ? `<p class="fx mrow">Pick yours to see how to import its data.</p>` : ""}`);
+  h += meSec("import", "Old workouts, your own tabs", histRow());
+  h += meSec("quick", "+1 set in one tap", quickRows());
+  h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein. Turn off what you never track.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}</button>`).join("")}</div>`).join("")}</div>`);
   h += spotifyRows();
-  $("view").innerHTML = h;
+  h += meSec("app", `v${esc(CFG.version || "")} · ${queue.length ? queue.length + " waiting" : "all saved"}`, `
+    <div class="f wide" data-k="google sheet spreadsheet id link"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet. <a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open it</a></span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"></div>
+    <div class="f" data-k="data sync refresh reload saved offline"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
+    <div class="f" data-k="coach effort rir calibration failure"><label>Effort calibration<span class="u">${(b => b.n ? `${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>
+    <div class="f" data-k="intro onboarding questions setup"><label>Intro<span class="u">Ask the first-open questions again</span></label><button class="btn alt" type="button" data-act="intro">Replay</button></div>
+    <div class="f" data-k="version update cache new"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div>
+    <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>`);
+  $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + h;
+  if (meQ) meFilter();
 }
+function meFilter() {
+  const words = meQ.toLowerCase().split(/\s+/).filter(Boolean); let any = false;
+  document.querySelectorAll("details.msec").forEach(sec => {
+    const title = sec.querySelector("summary h2").textContent.toLowerCase(), units = [...sec.querySelector(".secbody").children];
+    let hit = 0;
+    units.forEach(u => { const t = title + " " + u.textContent.toLowerCase() + " " + (u.dataset.k || ""); const ok = !words.length || words.every(w => t.includes(w)); u.classList.toggle("mhide", !ok); if (ok) hit++; });
+    sec.hidden = words.length > 0 && !hit; sec.open = words.length ? hit > 0 : meOpen.has(sec.dataset.ms); if (hit) any = true;
+  });
+  const n = $("meNone"); if (n) { n.hidden = !words.length || any; n.querySelector("b").textContent = meQ; }
+}
+document.addEventListener("input", ev => { if (ev.target.id !== "meQ") return; meQ = ev.target.value; meFilter(); scrollTo(0, 0); });
+document.addEventListener("toggle", ev => {
+  const s = ev.target; if (!s.matches || !s.matches("details.msec") || meQ) return;
+  s.open ? meOpen.add(s.dataset.ms) : meOpen.delete(s.dataset.ms); ls.set("gl.meOpen", [...meOpen]);
+}, true);
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-mj]"); if (!b) return;
+  const id = b.dataset.mj;
+  if (meQ) { meQ = ""; $("meQ").value = ""; meFilter(); }
+  meOpen = new Set([id]); ls.set("gl.meOpen", [id]);
+  document.querySelectorAll("details.msec").forEach(s => { s.open = s.dataset.ms === id; });
+  const el = $("ms-" + id); if (!el) return;
+  const y = el.getBoundingClientRect().top + scrollY - $("top").offsetHeight - 8;
+  scrollTo({ top: Math.max(0, y), behavior: reduceMotion ? "auto" : "smooth" });
+});
 function applyTheme() { applyAccent(); const t = settings.theme || "auto"; if (t === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; }
 
 /* ================= events ================= */
@@ -1229,7 +1267,7 @@ document.addEventListener("click", async ev => {
   const sc = b.closest(".chips[data-set],.swatches[data-set]");
   if (sc && sc.dataset.set === "gender") { genderSet(b.dataset.v); render(); return; }
   if (sc && sc.dataset.set === "source") { sourceSet(b.dataset.v); render(); return; }
-  if (sc) { const k = sc.dataset.set; let v = b.dataset.v; if (k === "sound") v = v === "true"; settings[k] = v; saveSettings(); applyTheme(); render(); return; }
+  if (sc) { const k = sc.dataset.set; let v = b.dataset.v; if (k === "sound" || k === "haptics") v = v === "true"; settings[k] = v; saveSettings(); applyTheme(); render(); return; }
   if (act === "cal-" || act === "cal+") {
     const r = tgtRow("Calorie target, now"); const cur = num(tgt("Calorie target, now")) || 2300; const nv = cur + (act === "cal+" ? 50 : -50);
     D.targets[r - 1][1] = String(nv); ls.set("gl.cache", D); $("calV").textContent = nv;
@@ -1638,12 +1676,13 @@ document.addEventListener("click", ev => {
   spConnect();
 });
 function spotifyRows() {
-  return `<details class="sec"><summary><div><h2>Spotify</h2><div class="sub">Hype tracks: which songs play during your best sets.</div></div></summary><div class="secbody">
-    <p class="sub">One-time setup (free, needs your Spotify Premium): go to developer.spotify.com › Dashboard › Create app. Name it anything. Redirect URI: <b>${esc(SP_REDIRECT)}</b>. Tick Web API. Save, then copy the Client ID here.</p>
+  return meSec("spotify", settings.spotifyId ? (spTok() ? "Connected" : "Not connected") : "Hype tracks for your best sets", `<div class="mrow" data-k="spotify music songs hype tracks">
+    <p class="sub">Shows which songs played during your best sets. Needs Spotify Premium.</p>
+    ${how([`developer.spotify.com → Dashboard → Create app. Any name.`, `Redirect URI: <b>${esc(SP_REDIRECT)}</b>. Tick Web API. Save.`, "Copy the Client ID into the box below."], "Set up (once)")}
     <div class="f wide"><label for="spId">Client ID</label><input id="spId" class="txt" autocomplete="off" value="${esc(settings.spotifyId || "")}"></div>
     <button type="button" class="btn alt full" data-act="spsave">Save client ID</button>
     ${settings.spotifyId ? (spTok() ? `<button type="button" class="btn alt full" data-act="spdisc" style="margin-top:8px">Disconnect Spotify</button>` : `<button type="button" class="btn full" data-act="spconnect" style="margin-top:8px">Connect Spotify</button>`) : ""}
-    ${spMsg ? `<p class="sub">${esc(spMsg)}</p>` : ""}</div></details>`;
+    ${spMsg ? `<p class="sub">${esc(spMsg)}</p>` : ""}</div>`);
 }
 /* ================= Whoop import (zip from Whoop's data export) ================= */
 function loadFflate() { return window.fflate ? Promise.resolve(window.fflate) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "vendor/fflate.min.js"; sc.onload = () => ok(window.fflate); sc.onerror = no; document.head.append(sc); }); }
@@ -1689,9 +1728,9 @@ function whoopRows(files) {
 /* Garmin and Fitbit (roadmap 33): same design as Whoop, from each brand's own data export. Field names follow the
    exports as documented by users; missing fields are skipped, never guessed. */
 const WEAR_HOW = {
-  Whoop: "Whoop app → More → App Settings → Data Export. Open the email on your phone and pick the zip. Fills sleep, recovery, strain and workouts.",
-  Garmin: "Garmin account → Data Management → Export Your Data. Open the email link on your phone and pick the zip. Fills sleep, steps, resting heart rate and calories.",
-  Fitbit: "Google Takeout → select Fitbit only → export. Pick the zip on your phone. Fills sleep, steps, resting heart rate and calories."
+  Whoop: { fills: "sleep, recovery, strain and workouts", get: ["Whoop app → More → App Settings → Data Export.", "Open the email on this phone.", "Tap Choose zip and pick the file."] },
+  Garmin: { fills: "sleep, steps, resting heart rate and calories", get: ["Garmin account → Data Management → Export Your Data.", "Open the email link on this phone.", "Tap Choose zip and pick the file."] },
+  Fitbit: { fills: "sleep, steps, resting heart rate and calories", get: ["Google Takeout → select Fitbit only → export.", "Open the email link on this phone.", "Tap Choose zip and pick the file."] }
 };
 const jparse = t => { try { return JSON.parse(t); } catch (_) { return null; } };
 const locHM = v => { if (v == null || v === "") return ""; if (typeof v === "number") { const d = new Date(v); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); } const m = String(v).match(/T?(\d{2}):(\d{2})/); return m ? m[1] + ":" + m[2] : ""; };
@@ -1838,10 +1877,10 @@ function genderSet(g) {
 // Me › Profile: gender sets the body map and strength standards; the two rows under it can override each one
 function profileRows() {
   const gs = settings.goals || [];
-  return `<div class="f wide"><label>Gender<span class="u">Sets the body map and strength standards. Change either one below.</span></label><div class="chips" data-set="gender">${GENDERS.map(([v, l]) => `<button type="button" data-v="${v}" class="${settings.gender === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
-    <div class="f wide"><label>Goals<span class="u">Pick all that fit. The first one leads.</span></label><div class="chips">${GOALS.map(([v, l]) => { const n = gs.indexOf(v); return `<button type="button" data-act="goaltog" data-v="${v}" class="${n >= 0 ? "on" : ""}">${n >= 0 ? n + 1 + " · " : ""}${l}</button>`; }).join("")}</div></div>
-    <div class="f wide"><label>Body for the muscle map<span class="u">Only changes the drawing. Neutral uses the Male build with no hair.</span></label><div class="chips eq" style="--n:3" data-set="figure">${[["m", "Male"], ["f", "Female"], ["n", "Neutral"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.figure || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
-    <div class="f wide"><label>Strength standards<span class="u">Who your strength score compares you with.</span></label><div class="chips eq" style="--n:2" data-set="std">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.std || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
+  return `<div class="f wide" data-k="gender sex male female"><label>Gender<span class="u">Sets the body map and standards below.</span></label><div class="chips" data-set="gender">${GENDERS.map(([v, l]) => `<button type="button" data-v="${v}" class="${settings.gender === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
+    <div class="f wide" data-k="goals aim"><label>Goals<span class="u">Pick all that fit. The first leads.</span></label><div class="chips">${GOALS.map(([v, l]) => { const n = gs.indexOf(v); return `<button type="button" data-act="goaltog" data-v="${v}" class="${n >= 0 ? "on" : ""}">${n >= 0 ? n + 1 + " · " : ""}${l}</button>`; }).join("")}</div></div>
+    <div class="f wide" data-k="body map muscle map figure drawing"><label>Body map<span class="u">Changes the drawing only.</span></label><div class="chips eq" style="--n:3" data-set="figure">${[["m", "Male"], ["f", "Female"], ["n", "Neutral"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.figure || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
+    <div class="f wide" data-k="strength standards score rank compare"><label>Strength standards<span class="u">Who your strength score compares you with.</span></label><div class="chips eq" style="--n:2" data-set="std">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.std || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
 }
 /* wearable-only fields on Today: hidden when the wearable is None (they can be turned back on in Check-in fields) */
 const WEAR_ONLY = ["T", "U", "V", "W", "X", "Y", "AD", "AF", "AG", "AH", "AI", "AJ", "AK", "AM", "AN", "AP", "AQ", "AR", "AS", "AT", "AU", "AV", "AO", "AW", "AY"];
@@ -2030,11 +2069,12 @@ function askColumns(scan) {
   });
 }
 
-function histRow() {
-  return `<div class="f wide"><label>Import old workouts<span class="u">Strong: Settings → Export data. Hevy: Settings → Export & import data → Export workouts. Any other app or spreadsheet: save it as CSV with Date, Exercise, Weight and Reps columns. Sets go to a History tab; your log does not change.</span></label>
-    <div class="chips eq" style="--n:2" data-act="histunit">${["kg", "lb"].map(u => `<button type="button" data-v="${u}" class="${(settings.histUnit || "kg") === u ? "on" : ""}">Weights in ${u}</button>`).join("")}</div>
-    ${settings.sheetMode === "own" ? `<button type="button" class="btn alt full" data-act="histtabs" style="margin-top:6px">Read my own tabs</button><a class="btn alt full" href="#plan/import" style="display:grid;place-items:center;margin-top:6px">Use my own plan</a>` : ""}
-    <label class="btn alt full" style="display:grid;place-items:center;margin-top:6px">Choose CSV file<input id="histFile" type="file" accept=".csv,text/csv,text/plain" hidden></label><div class="fx" id="histStatus">${esc(histMsg)}</div></div>`;
+function histRow() {   // Me › Import: compact rows; ids histFile / histStatus and data-act histunit / histtabs are used by the import code
+  const own = settings.sheetMode === "own";
+  return `<div class="f" data-k="old workouts history strong hevy csv spreadsheet import"><label>Old workouts<span class="u">Strong, Hevy or any CSV. Your log stays as it is.</span></label><label class="btn alt">Choose CSV<input id="histFile" type="file" accept=".csv,text/csv,text/plain" hidden></label>
+    <div class="fx hrow"><div class="chips mini" data-act="histunit">${["kg", "lb"].map(u => `<button type="button" data-v="${u}" class="${(settings.histUnit || "kg") === u ? "on" : ""}">${u}</button>`).join("")}</div>${how(["Strong: Settings → Export data.", "Hevy: Settings → Export &amp; import data → Export workouts.", "Other apps or sheets: save as CSV with Date, Exercise, Weight and Reps.", "Pick kg or lb to match the file, then Choose CSV. Sets go to a History tab."])}</div>
+    <div class="fx" id="histStatus">${esc(histMsg)}</div></div>
+    ${own ? `<div class="f wide" data-k="own sheet tabs plan read import"><label>Your own sheet<span class="u">Read sets and a plan from your own tabs.</span></label><div class="b2"><button type="button" class="btn alt" data-act="histtabs">Read my tabs</button><a class="btn alt" href="#plan/import">Use my plan</a></div></div>` : ""}`;
 }
 document.addEventListener("change", ev => { if (ev.target.id === "histFile" && ev.target.files[0]) { importHistory(ev.target.files[0]); ev.target.value = ""; } });
 document.addEventListener("click", ev => { if (ev.target.closest("[data-act=histtabs]")) { ev.stopImmediatePropagation(); importOwnTabs(); } }, true);
@@ -2680,9 +2720,9 @@ function applyAccent() {
   r.setProperty("--orange", a[1]); r.setProperty("--red", a[1]); r.setProperty("--cyan", a[2]); r.setProperty("--pink", a[3]);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0E0E0E");
 }
-const themeRow = () => `<div class="f wide"><label>Theme<span class="u">Changes the whole feel: background, panels, buttons, fonts, rank badges and celebrations. Every theme has a light and a dark version (set below).</span></label><div class="themes">${Object.entries(SKINS).map(([k, [n, d]]) => `<button type="button" class="thtile th-${k} ${(settings.skin || "nut") === k ? "on" : ""}" data-skinv="${k}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span><span class="thsub">${d}</span></button>`).join("")}</div></div>${(settings.skin || "nut") === "nut" ? accentRow() : ""}`;
+const themeRow = () => `<div class="f wide" data-k="theme skin style look font colour color"><label>Theme<span class="u">Each has a light and a dark version.</span></label><div class="themes">${Object.entries(SKINS).map(([k, [n, d]]) => `<button type="button" class="thtile th-${k} ${(settings.skin || "nut") === k ? "on" : ""}" data-skinv="${k}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span><span class="thsub">${d}</span></button>`).join("")}</div></div>${(settings.skin || "nut") === "nut" ? accentRow() : ""}`;
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-skinv]"); if (!b) return; settings.skin = b.dataset.skinv; saveSettings(); applyTheme(); render(); celebrate(document.querySelector(".thtile.on") || b, 18); });
-const accentRow = () => `<div class="f wide"><label>Colours<span class="u">Accent pairs for the Nut theme. Also used on your share cards.</span></label><div class="swatches" data-set="accent">${Object.entries(ACCENTS).map(([k, a]) => `<button type="button" data-v="${k}" class="${(settings.accent || "nut") === k ? "on" : ""}" aria-label="${a[0]}"><i style="background:${a[1]}"></i><i style="background:${a[2]}"></i><i style="background:${a[3]}"></i><span>${a[0]}</span></button>`).join("")}</div></div>`;
+const accentRow = () => `<div class="f wide" data-k="colours colors accent share cards"><label>Colours<span class="u">Nut theme accents. Also on share cards.</span></label><div class="swatches" data-set="accent">${Object.entries(ACCENTS).map(([k, a]) => `<button type="button" data-v="${k}" class="${(settings.accent || "nut") === k ? "on" : ""}" aria-label="${a[0]}"><i style="background:${a[1]}"></i><i style="background:${a[2]}"></i><i style="background:${a[3]}"></i><span>${a[0]}</span></button>`).join("")}</div></div>`;
 
 /* ================= EDIT YOUR PLAN (Program tab) ================= */
 function openPlanEdit(code, plain) {
@@ -2737,7 +2777,22 @@ function quickLog() {
 }
 function quickMsg(t, ok) { $("banner").dataset.kind = "quick"; $("banner").innerHTML = `<div class="msg ${ok ? "" : "warn"}">${esc(t)} <button type="button" data-act="quickok">OK</button></div>`; setTimeout(() => { if ($("banner").dataset.kind === "quick") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } }, 9000); }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-act=quickok]")) { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } });
-const shortcutRow = () => `<div class="f wide"><label>iPhone Shortcut: +1 set<span class="u">Shortcuts app → + → Add action "Open URLs" → paste the link → name it "+1 set". Add it to the Home Screen, or to Settings → Accessibility → Touch → Back Tap. It logs the next set like your last one. It opens in Safari, so sign in there once.</span></label><div class="row"><input readonly value="${esc(QUICK_URL)}" class="txt" id="qurl"><button type="button" class="btn alt" data-act="copyq">Copy</button></div></div>`;
+function quickRows() {   // +1 set: iPhone uses a Shortcut; Android uses the installed app's long-press shortcut (manifest "shortcuts")
+  const inst = matchMedia("(display-mode: standalone)").matches;
+  const steps = meOS === "android" ? [
+    inst ? "The app is installed." : `Install the app: Chrome menu ⋮ → <b>Add to Home screen</b> or <b>Install app</b>.${obInstall ? ` <button type="button" class="linkbtn" data-act="meinstall">Install now</button>` : ""}`,
+    "Press and hold the app icon. Tap <b>+1 set</b>.", "To make it one tap: drag <b>+1 set</b> from that menu to your home screen."]
+    : ["Copy the link.", "Shortcuts app → + → <b>Open URLs</b> → paste the link. Name it “+1 set”.", "Add it to the Home Screen, or to Settings → Accessibility → Touch → <b>Back Tap</b>.", "It opens Safari, so sign in there once."];
+  return `<div class="f wide" data-k="shortcut quick log +1 set one tap iphone android back tap home screen"><label>+1 set<span class="u">Logs the next set like your last one.</span></label>
+    <div class="chips eq mini" style="--n:2" data-act="meos">${[["iphone", "iPhone"], ["android", "Android"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${meOS === v ? "on" : ""}">${l}</button>`).join("")}</div>
+    <ol class="steps">${steps.map(t => `<li>${t}</li>`).join("")}</ol>
+    ${meOS === "iphone" ? `<div class="row"><input readonly value="${esc(QUICK_URL)}" class="txt" id="qurl" aria-label="Link"><button type="button" class="btn alt" data-act="copyq">Copy</button></div>` : ""}</div>`;
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act=meos] button,[data-act=meinstall]"); if (!b) return; ev.stopImmediatePropagation();
+  if (b.dataset.act === "meinstall") { if (obInstall) { obInstall.prompt(); obInstall.userChoice.finally(() => { obInstall = null; render(); }); } return; }
+  meOS = b.dataset.v; render();
+}, true);
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=copyq]"); if (!b) return; navigator.clipboard?.writeText(QUICK_URL).then(() => { b.textContent = "Copied"; }).catch(() => { $("qurl").select(); }); });
 
 /* ================= YOUR OWN DEMO CLIPS (saved to your Google Drive, played in the app) ================= */
