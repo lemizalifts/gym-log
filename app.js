@@ -110,7 +110,7 @@ addEventListener("online", () => flush());
 const REPS = ["I","K","M","O","Q"], RIRC = ["J","L","N","P","R"];
 const INTRO = { I1: ["Thu","Intro 1: Upper"], I2: ["Fri","Intro 2: Lower"], I3: ["Sat","Intro 3: Upper"] };
 const WD = { D1:"Mon", D2:"Tue", D3:"Wed", D4:"Thu", D5:"Fri", D6:"Sat" };
-const D0 = 6, DLAST = 177, WR0 = 7, ADD0 = 399, ADDN = 700, LIB0 = 5, LIBN = 150;
+const D0 = 6, DLAST = 177, WR0 = 7, ADD0 = 399, ADDN = 700, LIB0 = 5, LIBN = 400;
 const colIdx = c => [...c].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 let D = ls.get("gl.cache", null);   // {log, prog, targets, daily, review, at}
 let rows = [], prog = {}, sessNames = {}, start = null;
@@ -216,7 +216,7 @@ async function ensureGrid() {
 }
 async function loadAll() {
   await ensureGrid();
-  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:M200", "Log!A5:AT700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U150", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
+  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:M200", "Log!A5:AT700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
   digest();
   try { if (await syncReview()) [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BP31", "'Weekly Review'!A3:BP6"]); } catch (_) {}   // next load tries again
@@ -618,7 +618,8 @@ const EQTAGS = [["pin", "Pin-loaded"], ["plate", "Plate-loaded"], ["cable", "Cab
 const baseOf = key => String(key).split(VSEP)[0];
 function tagsOf(key) {
   const m = machOf(key); if (m.tags) return m.tags.split(",").map(t => t.trim()).filter(Boolean);
-  const n = baseOf(key), e = eqOf(n), t = new Set();
+  const n = baseOf(key), e = eqOf(n), t = new Set(), ce = catOf(n);
+  if (ce && m.bar == null && !m.sides) return ce.tags.split(",");
   if (libRowOf(n) >= 0 && String(D.lib[libRowOf(n)][20] || "") === "TA") t.add("plate");
   if (m.bar != null) t.add(e === "bar" && !/t-bar/i.test(n) ? "bar" : /smith/i.test(n) ? "smith" : "plate");
   else if (/smith/i.test(n)) t.add("smith"); else if (e === "bar") t.add(/t-bar/i.test(n) ? "plate" : "bar"); else if (e === "db") t.add("free"); else if (e === "bw") t.add("bw"); else if (e === "cable") t.add("cable"); else t.add("pin");
@@ -630,7 +631,7 @@ const hasTag = (key, ...ts) => { const t = tagsOf(key); return ts.some(z => t.in
 const eqSummary = key => tagsOf(key).sort((a, b) => EQTAGS.findIndex(e => e[0] === a) - EQTAGS.findIndex(e => e[0] === b)).map(t => (EQTAGS.find(e => e[0] === t) || [, t])[1]).join(" · ");
 // one tag on or off -> the old machine fields follow, so the coach, plates and scores keep working
 function setTag(key, tag) {
-  const t = new Set(tagsOf(key)), m = machOf(key), was = hasTag(key, "plate", "smith", "bar"); t.has(tag) ? t.delete(tag) : t.add(tag);
+  const t = new Set(tagsOf(key)), m = machOf(key), was = m.bar != null; t.has(tag) ? t.delete(tag) : t.add(tag);
   if (!t.size) return false;
   const plates = ["plate", "smith", "bar"].some(z => t.has(z)), stack = t.has("pin") || t.has("cable"), v = { 10: [...t].join(",") };
   if (plates && m.bar == null) { v[4] = t.has("bar") ? "20" : "0"; v[3] = ""; if (!stack) v[9] = "kg"; }
@@ -975,12 +976,13 @@ function feedback(x) {
 /* time / energy mode: compress today's session, keep the first compound lift intact */
 /* travel: what each exercise needs, and the closest swap the gym you are in can do */
 const KITS = { full: "Full gym", db: "Dumbbells + bench", mc: "Machines + cables", bw: "Bodyweight only" };
-function eqOf(n) { if (/push-up|inverted row|plank|pull-up|chin-up|\bdip|single-leg calf/i.test(n)) return "bw"; if (/\bDB\b|dumbbell|goblet|bulgarian/i.test(n)) return "db"; if (/romanian|barbell|t-bar/i.test(n)) return "bar"; if (/cable|pulldown|pushdown|crunch/i.test(n)) return "cable"; return "machine"; }
+function eqOf(n) { const ce = catOf(n); if (ce) { const t = ce.tags.split(","); return t.includes("bw") ? "bw" : t.includes("free") ? "db" : t.includes("bar") ? "bar" : t.includes("cable") ? "cable" : "machine"; }
+  if (/push-up|inverted row|plank|pull-up|chin-up|\bdip|single-leg calf/i.test(n)) return "bw"; if (/\bDB\b|dumbbell|goblet|bulgarian/i.test(n)) return "db"; if (/romanian|barbell|t-bar/i.test(n)) return "bar"; if (/cable|pulldown|pushdown|crunch/i.test(n)) return "cable"; return "machine"; }
 const kitHas = (kit, e) => !kit || kit === "full" || (kit === "db" ? ["db", "bw"].includes(e) : kit === "mc" ? ["machine", "cable", "bw"].includes(e) : e === "bw");
 function travelSwap(x) {
   const kit = (ls.get("gl.mode", {})[x.week + "|" + x.day] || {}).kit; if (!kit || kitHas(kit, eqOf(x.plain))) return null;
   const me = libList().find(e => e.name === x.plain); if (!me) return null;
-  const c = libList().filter(e => e.name !== me.name && kitHas(kit, eqOf(e.name)) && !(settings.avoid || []).includes(e.name)).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim - a.sim)[0];
+  const c = [...libList(), ...catList()].filter(e => e.name !== me.name && kitHas(kit, eqOf(e.name)) && !(settings.avoid || []).includes(e.name)).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim - a.sim)[0];
   return c && c.sim > 0.3 ? c : null;
 }
 function travelLine(x) { const c = travelSwap(x); return c ? `<div class="travel"><span><b>Away</b> ${esc(KITS[(ls.get("gl.mode", {})[x.week + "|" + x.day] || {}).kit])}: do <b>${esc(nice(c.name))}</b> instead</span><button type="button" class="btn alt" data-tswap="${esc(c.name)}">Swap</button><button type="button" class="linkbtn" data-tavoid="${esc(c.name)}">Never suggest</button></div>` : ""; }
@@ -1873,6 +1875,11 @@ async function swapTo(x, name, cred) {
   await setPlain(x, name, name === x.orig ? keep.replace(/^ · /, "") : "swap: " + name + keep);
 }
 const MUSC = ["Chest - upper","Chest - mid/lower","Quads - vasti","Quads - rectus femoris","Hamstrings","Adductors","Glutes","Calves","Front delts","Side delts","Rear delts","Lats","Upper back","Traps","Biceps","Triceps - long head","Triceps - lateral/medial","Forearms","Abs"];
+/* built-in catalogue (exercises.js): listed next to the person's Library; written to the Library tab only when used */
+const CAT_K = ["cu", "cm", "qv", "qr", "hm", "ad", "gl", "ca", "fd", "sd", "rd", "la", "ub", "tr", "bi", "tl", "tm", "fa", "ab"];
+const CAT = (window.GN_EXERCISES || []).map(([name, c, tags]) => { const cred = CAT_K.map(() => 0); String(c).split(" ").forEach(t => { const [k, h] = t.split(":"), i = CAT_K.indexOf(k); if (i >= 0) cred[i] = h ? 0.5 : 1; }); return { name, cred, tags, cat: true }; });
+const catOf = n => CAT.find(e => e.name.toLowerCase() === String(n).toLowerCase());
+const catList = () => { const have = new Set([...libList(), ...altList()].map(e => e.name.toLowerCase())); return CAT.filter(e => !have.has(e.name.toLowerCase())); };
 const libList = () => (D.lib || []).filter(v => v[0]).map(v => ({ name: v[0], cred: MUSC.map((_, k) => num(v[1 + k]) || 0) }));
 const credText = c => MUSC.map((m, k) => c[k] ? (c[k] === 1 ? m : m + " ½") : "").filter(Boolean).join(", ");
 let pick = null;
@@ -1919,7 +1926,7 @@ function altList() {
 }
 function plistHTML() {
   const q = pick.q;
-  let list = [...libList(), ...altList()].filter(e => qHit(e.name, q) && inGrp(e.cred, pick.g));
+  let list = [...libList(), ...altList(), ...catList()].filter(e => qHit(e.name, q) && inGrp(e.cred, pick.g));
   if (pick.mode === "swap" && !q) { const me = libList().find(e => e.name === pick.x.plain); if (me) { list = list.filter(e => e.name !== me.name).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim - a.sim); return `<div class="nutlabel" style="margin:6px 0">Same muscles first</div>` + list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}${e.sim > 0.8 ? ` <em class="rk">Match</em>` : ""}</b><span>${esc(credText(e.cred))}</span></button>`).join(""); } }
   return (list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}</b><span>${esc(credText(e.cred))}</span></button>`).join("") || `<div class="empty" style="padding:16px">No match.</div>`)
     + `<button type="button" data-act="pnew"><b>＋ New exercise${pick.q ? ": " + esc(pick.q) : ""}</b><span>Name it and pick the muscles it trains</span></button>`;
@@ -1955,7 +1962,7 @@ document.addEventListener("click", async ev => {
     if (!c.cred.some(Boolean)) { b.textContent = "Pick at least one muscle"; return; }
     await ensureLibrary(c.name, c.cred); pick.custom = null; return choose(c.name, c.cred);
   }
-  if (b.dataset.pick) { const e = [...libList(), ...altList()].find(z => z.name === b.dataset.pick); return choose(e.name, e.cred); }
+  if (b.dataset.pick) { const e = [...libList(), ...altList(), ...catList()].find(z => z.name === b.dataset.pick); return choose(e.name, e.cred); }
   if (b.closest("[data-pf=sets]")) { pick.sets = +b.dataset.v; return drawPicker(); }
   if (act === "paddok") { const reps = $("pReps").value.trim() || "8-12", rir = $("pRir").value.trim() || "1-2", n = pick.sets || 3, nm = pick.chosen.name; closePicker(); return addExercise(nm, n, reps, rir); }
 }, true);
