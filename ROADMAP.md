@@ -34,4 +34,4 @@ Added 12 Dec 2026 from Kyle's app review. Order = what to build first. The rule 
 - the block builder's "Equipment" question (today it guesses from the exercise name);
 - the add-exercise picker and swaps (filter by what the gym has);
 - the strength score (bodyweight / assisted and bands need their own load maths; today only pull-ups and dips add bodyweight, by name);
-- the exercise library expansion (one base exercise + tags, instead of one name per variant).
+- the block builder: 1.27.0 added a built-in catalogue (exercises.js, about 217 exercises with tags) to Add exercise and Swap; the builder still picks only from the Library tab until Kyle OKs it.
