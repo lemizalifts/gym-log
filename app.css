@@ -1052,3 +1052,29 @@ table.t .editbtn{padding:0 7px}
   .obopt.two{height:60px}.obopt.tall{min-height:54px;padding-top:7px;padding-bottom:7px}
   .obsum{padding:7px 12px}.obh3{margin:12px 0 6px}.obskins .thbg{height:52px}
 }
+/* 1.23.0: what stopped the set (icon chips), fatigue options with one-line meaning, keep-my-load, first-time 4+ ask, muscle filter, machine groups */
+.fic{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;margin-right:5px}
+.chips.flags>button{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 10px;font-size:13px}
+.fatopts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fatopts button{display:grid;gap:2px;text-align:left;padding:8px 10px;border-radius:6px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+.fatopts button b{font-size:14px}.fatopts button small{font-size:11.5px;color:var(--mut);line-height:1.25}
+.fatopts button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.fatopts button.on small{color:inherit;opacity:.8}
+.fatbox .sub{font-size:12px;color:var(--mut);margin:8px 0 0}
+.bump .bumpx{width:40px;padding:0;background:transparent;color:var(--ink);font-family:inherit}
+.bump.keep{border-style:dashed;font-weight:500;background:var(--card)}
+.fresh{margin-top:8px;padding:10px 12px;border-left:4px solid var(--cyan,#19D3DA);background:color-mix(in srgb,var(--cyan,#19D3DA) 10%,var(--card));border-radius:0 6px 6px 0}
+.fresh .pq{font-size:14px;font-weight:600;margin-bottom:6px}.fresh .chips{display:flex;gap:6px}.fresh .chips button{flex:1}
+.chips.fgrp{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px 0 4px;padding-bottom:2px}.chips.fgrp::-webkit-scrollbar{display:none}
+.chips.fgrp button{flex:none;height:34px;font-size:13px;white-space:nowrap}
+.mgrp{border-top:1px solid var(--line)}.mgrp>summary{display:flex;justify-content:space-between;align-items:center;min-height:48px;cursor:pointer;list-style:none}.mgrp>summary::-webkit-details-marker{display:none}
+.mgrp>summary .sub{margin:0}.mgrp[open]>summary{border-bottom:1px solid var(--line)}
+#machSearch{margin:8px 0}
+.mprof{grid-template-columns:repeat(3,1fr)}
+/* timer: the label gets its own line under the clock and buttons, so "Set 3 next · Converging chest press" is never cut */
+.timer .wrap{flex-wrap:wrap;row-gap:4px}
+.timer .x{order:9;flex:1 0 100%;-webkit-line-clamp:1;font-size:13px}
+#libedit .card{margin:0 0 12px}#libedit .mrow{border-top:0;padding-top:0}
+.timer #tMinus{margin-left:auto}
+.chips.flags{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.chips.flags>button{flex-direction:column;height:54px;padding:4px 2px;gap:3px;font-size:12px;line-height:1.1;border-radius:8px}
+.chips.flags>button .fic{margin:0;width:17px;height:17px}
