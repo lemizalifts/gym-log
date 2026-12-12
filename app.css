@@ -1016,8 +1016,39 @@ html[data-motion=less] *,html[data-motion=less] *::before,html[data-motion=less]
 /* new-user preview */
 #pvbar{position:fixed;z-index:60;left:50%;transform:translateX(-50%);top:calc(6px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px;padding:5px 6px 5px 14px;border-radius:999px;background:#FF2E7E;color:#fff;font:600 13px/1 Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #pvbar button{border:0;border-radius:999px;background:#fff;color:#111;font:700 13px/1 Inter,system-ui,sans-serif;padding:7px 12px}
-/* 1.20.1 layout fixes: Plan tabs size to their label; Program table keeps Edit clear of the RIR column */
-.seg{grid-auto-columns:minmax(min-content,1fr)}
+/* 1.20.1 layout fixes: Program table keeps Edit clear of the RIR column */
 table.t td:has(>.editbtn){width:1%;padding-left:10px;text-align:right}
 table.t .editbtn{padding:0 7px}
 @media (max-width:400px){table.t td.n,table.t th[style*="right"]{padding-left:10px}}
+
+/* v1.20 setup fixes: nothing scrolls, one tap moves on, own training days */
+.onboard .obpage{scrollbar-width:none}.onboard .obpage::-webkit-scrollbar{display:none}
+.whu{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:600 13px Inter,sans-serif;color:#9D978C;z-index:2;pointer-events:none;line-height:1}
+.obnums.n7{grid-template-columns:repeat(7,1fr);gap:6px}
+.obnums.n7 button{height:54px;border-radius:13px}.obnums.n7 button b{font-size:28px}
+.obnote.left{text-align:left;margin:14px 0 8px}
+.obweek.tap{margin-top:0}
+.obweek.tap button{font:700 12px "Space Mono",ui-monospace,monospace;text-align:center;padding:14px 0;border-radius:10px;border:2px solid #2A2926;background:#1A1918;color:#9D978C;transition:background .2s,color .2s,border-color .2s,transform .15s}
+.obweek.tap button.on{background:color-mix(in srgb,var(--red) 22%,#181818);border-color:var(--red);color:var(--red)}
+.obweek.tap button:active{transform:scale(.94)}
+.obopt.tall{height:auto;min-height:62px;padding-top:9px;padding-bottom:9px}
+.oblist[data-obfocus]{gap:8px}
+.obhow{padding:12px 14px;margin-bottom:8px}.obhow span{font-size:14px}
+.obgoal{min-height:88px;padding:11px 11px 10px}.obgoal svg{width:24px;height:24px;margin-bottom:5px}
+.obgoals{gap:8px}
+.obrank{gap:5px}.obrk{height:42px}
+.issuehint{margin:8px 0 0;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);font-size:13px;color:var(--mut)}
+.pbgo{margin-top:24px}
+.seg{display:flex;gap:5px}
+.seg a{flex:1 1 auto;min-width:0;padding:0 6px;letter-spacing:0}
+.plancard.prestart .ready{color:var(--mut)}
+.obopt i{flex:none}
+@media (max-height:720px){
+  .onboard .obpage{padding-top:8px;padding-bottom:8px}
+  .onboard .obpage h1{font-size:clamp(24px,7vw,30px);margin-bottom:6px}
+  .obpage .oblead{margin-bottom:10px}
+  .obrk{height:32px}.obrank{gap:4px}.obcut{margin:0!important;padding:2px 0!important}
+  .obgoal{min-height:76px;padding:9px 10px 8px}.obgoal svg{width:22px;height:22px;margin-bottom:3px}
+  .obopt.two{height:60px}.obopt.tall{min-height:54px;padding-top:7px;padding-bottom:7px}
+  .obsum{padding:7px 12px}.obh3{margin:12px 0 6px}.obskins .thbg{height:52px}
+}
