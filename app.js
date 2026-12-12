@@ -1809,8 +1809,8 @@ function histRows(text, unit) {   // -> {source, rows:[...HIST_HEAD order], err}
   return histGeneric(recs, H, unit, "Spreadsheet");
 }
 function genKeys(H) { const key = {}; for (const h of H) { const k = String(h).toLowerCase().replace(/[^a-z]/g, ""); for (const [f, re] of Object.entries(GEN)) if (!key[f] && re.test(k)) key[f] = h; } return key; }
-function histGeneric(recs, H, unit, label) {
-  const key = genKeys(H), out = [];
+function histGeneric(recs, H, unit, label, key0) {
+  const key = key0 || genKeys(H), out = [];
   const miss = ["date", "ex", "reps"].filter(f => !key[f]).map(f => ({ date: "date", ex: "exercise", reps: "reps" })[f]);
   if (miss.length) return { err: `Could not find a ${miss.join(", ")} column. Name the columns Date, Exercise, Weight, Reps (Set, RPE, RIR and Notes are optional), save as CSV and try again.` };
   const wu = key.w && /lb/i.test(key.w) ? "lb" : unit, n = {};
@@ -1871,18 +1871,77 @@ async function importOwnTabs() {
     const tabs = (m.sheets || []).map(s => s.properties.title).filter(t => !APP_TABS.includes(t));
     if (!tabs.length) return say("Your sheet has no tabs of its own to read.");
     const j = await sheetsCall("GET", SS + "/" + encodeURIComponent(src) + "/values:batchGet?" + tabs.map(t => "ranges=" + encodeURIComponent(`'${t.replace(/'/g, "''")}'!A1:Z3000`)).join("&") + "&valueRenderOption=FORMATTED_VALUE");
-    const all = [], notes = [];
+    const scan = [], skipped = [];
     (j.valueRanges || []).forEach((vr, k) => {
-      const v = vr.values || []; let hi = -1;
-      for (let r = 0; r < Math.min(15, v.length); r++) { const key = genKeys(v[r] || []); if (key.date && key.ex && key.reps) { hi = r; break; } }
-      if (hi < 0) { notes.push(tabs[k]); return; }
-      const H = v[hi].map((h, c) => String(h || "").trim() || "col" + c), recs = v.slice(hi + 1).map(r => Object.fromEntries(H.map((h, c) => [h, r[c] ?? ""])));
-      const res = histGeneric(recs, H, settings.histUnit || "kg", "My sheet: " + tabs[k]); if (res.rows) all.push(...res.rows);
+      const v = vr.values || []; let hi = -1, best = 1;   // header row = the row in the first 15 with the most known column names (at least 2)
+      for (let r = 0; r < Math.min(15, v.length); r++) { const n = Object.keys(genKeys(v[r] || [])).length; if (n > best) { best = n; hi = r; } }
+      if (hi < 0) { skipped.push(tabs[k]); return; }
+      const H = v[hi].map((h, c) => String(h || "").trim() || "Column " + colName(c)), body = v.slice(hi + 1).filter(r => r.some(x => String(x).trim()));
+      const map = Object.fromEntries(Object.entries(genKeys(H)).map(([f, h]) => [h, f]));
+      for (const [h, f] of Object.entries(map)) if (f === "date") { const ci = H.indexOf(h), vals = body.map(r => r[ci]).filter(x => String(x || "").trim()); if (vals.filter(x => histDate(x)).length < vals.length / 2) map[h] = "wo"; }   // "Day: Mon" is a plan day, not a date
+      scan.push({ tab: tabs[k], H, body, map: Object.assign(map, (settings.colMap || {})[tabs[k]] || {}) });
     });
-    if (!all.length) return say(`No dated sets found. Tabs without a Date, Exercise and Reps header: ${notes.join(", ")}.`);
-    say((await saveHistory(all, "Your sheet", say)) + (notes.length ? ` Not read (no Date, Exercise and Reps header): ${notes.join(", ")}.` : ""));
+    if (!scan.length) return say(`No training tabs found. Tabs read: ${tabs.join(", ")}.`);
+    if (scan.some(s => s.H.some(h => !s.map[h]))) { say("Match your columns…"); await askColumns(scan); }
+    const all = [], plans = [];
+    for (const s of scan) {
+      const key = {}; for (const [h, f] of Object.entries(s.map)) if (GEN[f] && !key[f]) key[f] = h;
+      const recs = s.body.map(r => Object.fromEntries(s.H.map((h, c) => [h, r[c] ?? ""])));
+      if (key.date && key.ex && key.reps) { const res = histGeneric(recs, s.H, settings.histUnit || "kg", "My sheet: " + s.tab, key); if (res.rows) all.push(...res.rows); }
+      else if (key.ex) plans.push(s.tab);
+    }
+    settings.planTabs = plans; saveSettings();
+    const tail = (plans.length ? ` Plan tab${plans.length > 1 ? "s" : ""} kept for your plan: ${plans.join(", ")}.` : "") + (skipped.length ? ` Not training tabs: ${skipped.join(", ")}.` : "");
+    if (!all.length) return say("No dated sets found." + tail);
+    say((await saveHistory(all, "Your sheet", say)) + tail);
   } catch (e) { say(e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read your sheet: " + ((e && (e.msg || e.message)) || "error") + "."); }
 }
+const colName = c => (c >= 26 ? String.fromCharCode(64 + Math.floor(c / 26)) : "") + String.fromCharCode(65 + c % 26);
+/* "What does this column do?" for every column the auto-match could not name. Options = the app's fields, best guess
+   from the column's values first; Other lets them type it, and that answer is sent to the owner with the feedback. */
+const COLF = [["date", "Date"], ["ex", "Exercise"], ["w", "Weight"], ["reps", "Reps"], ["set", "Set or sets"], ["rpe", "RPE"], ["rir", "RIR"], ["notes", "Notes"], ["wo", "Workout or day"], ["skip", "Not needed"]];
+function guessCol(vals) {
+  const v = vals.map(x => String(x || "").trim()).filter(Boolean).slice(0, 20); if (!v.length) return ["skip"];
+  const all = re => v.every(x => re.test(x)), nums = v.map(num).filter(n => n != null);
+  const g = [];
+  if (v.every(x => histDate(x))) g.push("date");
+  if (nums.length === v.length) { const mx = Math.max(...nums); if (mx <= 10 && v.some(x => /\./.test(x))) g.push("rpe"); if (mx <= 5) g.push("rir", "set"); if (mx <= 30) g.push("reps"); if (mx > 5) g.push("w"); }
+  else if (all(/^\d+\s*[-–x×]\s*\d+$/)) g.push("reps");
+  else if (v.some(x => /[a-z]{3,}/i.test(x))) g.push(v.some(x => x.split(/\s+/).length > 5) ? "notes" : "ex", "wo", "notes");
+  return [...new Set(g)];
+}
+function askColumns(scan) {
+  return new Promise(done => {
+    let el = $("colsheet"); if (!el) { el = document.createElement("div"); el.id = "colsheet"; el.className = "sheet"; document.body.append(el); }
+    const other = {}; for (const s of scan) s.asked = s.H.filter(h => !s.map[h]);
+    const draw = () => {
+      el.innerHTML = `<div class="sheethead"><span></span><h2>Your columns</h2><span></span></div><div class="sheetbody">
+        ${scan.map((s, si) => !s.asked.length ? "" : `<section class="card"><h3>${esc(s.tab)}</h3>${s.H.map((h, ci) => { if (!s.asked.includes(h)) return "";
+          const sample = s.body.slice(0, 3).map(r => r[ci]).filter(x => String(x || "").trim()), gs = guessCol(s.body.map(r => r[ci])), opts = [...gs, ...COLF.map(f => f[0]).filter(f => !gs.includes(f))];
+          return `<div class="f wide colq"><label>What does “${esc(h)}” do?<span class="u">${sample.length ? "e.g. " + esc(sample.join(", ")) : "empty so far"}</span></label>
+            <div class="chips" data-col="${si}|${ci}">${opts.map(f => `<button type="button" data-v="${f}" class="${s.map[h] === f ? "on" : ""}">${esc(COLF.find(x => x[0] === f)[1])}</button>`).join("")}<button type="button" data-v="other" class="${s.map[h] === "other" ? "on" : ""}">Other</button></div>
+            ${s.map[h] === "other" ? `<input type="text" class="txt" data-other="${si}|${ci}" placeholder="What is it?" value="${esc(other[si + "|" + ci] || "")}">` : ""}</div>`; }).join("")}</section>`).join("")}
+        <button type="button" class="btn full" data-act="colsdone">Done</button></div>`;
+    };
+    el.addEventListener("click", ev => {
+      const b = ev.target.closest("button"); if (!b) return; ev.stopImmediatePropagation();
+      if (b.dataset.act === "colsdone") {
+        settings.colMap = settings.colMap || {};
+        for (const s of scan) settings.colMap[s.tab] = Object.fromEntries(Object.entries(s.map).filter(([, f]) => f !== "other"));
+        saveSettings();
+        const notes = Object.entries(other).filter(([, t]) => t.trim()).map(([k, t]) => { const [si, ci] = k.split("|").map(Number); return `${scan[si].tab} / ${scan[si].H[ci]}: ${t.trim()}`; });
+        if (notes.length) formFeedback([new Date().toISOString().slice(0, 16).replace("T", " "), CFG.version || "", "setup · columns", "Column", notes.join("\n")]);
+        el.classList.remove("on"); setTimeout(() => el.remove(), 300); return done();
+      }
+      const g = b.parentElement.dataset.col; if (!g) return;
+      const [si, ci] = g.split("|").map(Number); scan[si].map[scan[si].H[ci]] = b.dataset.v;
+      draw(); if (b.dataset.v === "other") el.querySelector(`[data-other="${g}"]`)?.focus();
+    }, true);
+    el.addEventListener("input", ev => { const k = ev.target.dataset.other; if (k) other[k] = ev.target.value; });
+    draw(); requestAnimationFrame(() => el.classList.add("on"));
+  });
+}
+
 function histRow() {
   return `<div class="f wide"><label>Import old workouts<span class="u">Strong: Settings → Export data. Hevy: Settings → Export & import data → Export workouts. Any other app or spreadsheet: save it as CSV with Date, Exercise, Weight and Reps columns. Sets go to a History tab; your log does not change.</span></label>
     <div class="chips eq" style="--n:2" data-act="histunit">${["kg", "lb"].map(u => `<button type="button" data-v="${u}" class="${(settings.histUnit || "kg") === u ? "on" : ""}">Weights in ${u}</button>`).join("")}</div>
