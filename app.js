@@ -369,7 +369,7 @@ const F = {
   day: [
     ["Food"], ["K","Calories","kcal","int",{target:"Calorie target, now"}], ["L","Protein","g","int",{target:"Protein target"}], ["M","Carbs","g","int",{target:"Carbohydrate target"}], ["N","Fat","g","int",{target:"Fat target"}],
     ["O","Fibre","g","int"], ["P","Water","L","num"], ["Q","Caffeine","mg","int",{target:"Caffeine dose",targetL:"pre-workout"}], ["R","Last caffeine","time","time"], ["S","Creatine taken","","yn"],
-    ["Day (wearable)"], ["AO","Day strain","end of day","num"], ["AW","Calories burned","kcal","int"], ["AX","Steps","","int"], ["AY","Wearable stress","0–3","num"],
+    ["Day (wearable)"], ["AO","Day strain","end of day","num"], ["AW","Calories burned","kcal","int"], ["AY","Wearable stress","0–3","num"],
     ["Check-out"], ["BE","Stress","1 = calm, 5 = high","scale",{min:1,max:5}], ["BF","Worst joint pain","0–10","scale",{min:0,max:10}], ["BK","Notes","","text"]
   ]
 };
@@ -578,9 +578,9 @@ function weekVolLine(w) {
 function trainHeader() {
   const codes = week === 0 ? ["I1","I2","I3"] : weekCodes();
   if (!codes.includes(day)) day = codes[0];
-  const nm = (week === 0 ? INTRO[day][1] : (sessNames[day] || day)).replace(" - ", ": ");
+  const full = week === 0 ? INTRO[day][1] : (sessNames[day] || day), nm = week === 0 ? full : full.split(" - ")[0], focus = week === 0 ? "" : full.split(" - ").slice(1).join(" - ");
   const rs = dayRows(week, day), tot = rs.reduce((a, x) => a + x.sets, 0), done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0);
-  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${week === 0 ? "" : (week === 9 ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>${avatarBtn()}</div>
+  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (week === 9 ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>${avatarBtn()}</div>
     <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button></div>
     <div class="days">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${dayDone(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
     <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>
@@ -1322,11 +1322,11 @@ function viewProgress() {
 /* ================= PLAN ================= */
 let planWeek = null;
 function viewPlan() {
-  const sub = ["week", "program", "library", "machines", "build", "import"].includes(subRoute) ? subRoute : "week";
+  const sub0 = subRoute === "library" ? "machines" : subRoute, sub = ["week", "program", "machines", "cardio", "build", "import"].includes(sub0) ? sub0 : "week";
   const cur = planFor(today0()); if (planWeek == null) planWeek = cur ? cur.week : 0;
   const w = planWeek;
-  $("top").innerHTML = head("Plan", sub === "week" || sub === "program" ? (w === 0 ? "Intro days" : "Week " + w) : (sub === "library" ? "Exercises and muscle credit" : sub === "build" ? "Block builder" : sub === "import" ? "Your own plan" : "Machine settings"),
-    `${sub === "week" || sub === "program" ? `<div class="row2">${stepper("plw-", "plw+", w === 0 ? "Intro" : "Week " + w)}</div>` : ""}${segs("plan", sub, [["week", "Week"], ["program", "Program"], ["library", "Library"], ["machines", "Machines"], ["build", "Build"]])}`);
+  $("top").innerHTML = head("Plan", sub === "week" || sub === "program" ? (w === 0 ? "Intro days" : "Week " + w) : (sub === "cardio" ? "Cardio and steps" : sub === "build" ? "Block builder" : sub === "import" ? "Your own plan" : "Exercises and machines"),
+    `${sub === "week" || sub === "program" ? `<div class="row2">${stepper("plw-", "plw+", w === 0 ? "Intro" : "Week " + w)}</div>` : ""}${segs("plan", sub, [["week", "Week"], ["program", "Program"], ["machines", "Exercises"], ["cardio", "Cardio"], ["build", "Build"]])}`);
   let h = "";
   const codes = w === 0 ? ["I1", "I2", "I3"] : weekCodes();
   const nameOf = c => (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).replace(" - ", ": ");
@@ -1351,19 +1351,25 @@ function viewPlan() {
     }
     h += `<p class="hint" style="text-align:center">Tap Edit to change sets, reps, RIR, rest or the cue. Sets still follow your Sunday review.</p>`;
     h = `<button type="button" class="btn full" data-act="pled" style="margin-bottom:12px">Edit plan: days and exercises</button>` + h;
-  } else if (sub === "library") {
-    h += `<section class="card"><input id="libSearch" type="search" class="search" placeholder="Search exercises" autocomplete="off"><div class="plist" id="libList">${libHTML("")}</div></section>`;
+  } else if (sub === "cardio") {
+    h += viewCardio();
   } else {
     // every lift in the plan plus every lift swapped or added in the log, grouped by main muscle, closed by default
-    const names = [...new Set([...Object.keys(prog), ...rows.map(x => x.plain)])].filter(Boolean).sort((a, b) => nice(a).localeCompare(nice(b), "en", { sensitivity: "base" }));
-    const credOf = n => (libList().find(e => e.name === n) || {}).cred || MUSC.map(() => 0);
+    // plus every exercise in your Library tab and the app's built-in list: lifts you use show their settings, the rest open on tap
+    const used = new Set([...Object.keys(prog), ...rows.map(x => x.plain)].filter(Boolean)), lib = libList(), cat = catList();
+    const names = [...new Set([...used, ...lib.map(e => e.name), ...cat.map(e => e.name)])].filter(Boolean).sort((a, b) => nice(a).localeCompare(nice(b), "en", { sensitivity: "base" }));
+    const credOf = n => (lib.find(e => e.name === n) || cat.find(e => e.name === n) || catOf(n) || {}).cred || MUSC.map(() => 0);
+    const row = n => used.has(n) || machRow(n) >= 0 ? machRowHTML(n) + libEdBtn(n) + variantsOf(n).map(v => machRowHTML(n + VSEP + v.name)).join("")
+      : `<details class="mrow mlite" data-mname="${esc(normQ(n))}" data-lite="${esc(n)}"><summary><b>${esc(nice(n))}</b><span class="sub">${esc(credText(credOf(n)))}</span></summary></details>`;
     const grpOf = n => (FGRP.find(([g]) => inGrp(credOf(n), g) && credOf(n).some(Boolean)) || ["Other"])[0];
     const open = ls.get("gl.machOpen", {});
-    h += `<section class="card"><h2>Machines</h2><p class="sub">Settings show on the exercise card. Changes save to the plan.</p><input id="machSearch" type="search" class="search" placeholder="Search machines" autocomplete="off">
-      ${[...FGRP.map(f => f[0]).sort((a, b) => a.localeCompare(b)), "Other"].map(g => { const ns = names.filter(n => grpOf(n) === g); return ns.length ? `<details class="mgrp" data-mg="${esc(g)}" ${open[g] ? "open" : ""}><summary><b>${esc(g)}</b><span class="sub">${ns.length}</span></summary>${ns.map(n => machRowHTML(n) + variantsOf(n).map(v => machRowHTML(n + VSEP + v.name)).join("")).join("")}</details>` : ""; }).join("")}</section>`;
+    h += `<section class="card"><h2>Exercises</h2><p class="sub">${names.length} exercises. The ones you use show their machine settings. Tap any other one to set it up.</p><input id="machSearch" type="search" class="search" placeholder="Search exercises" autocomplete="off">
+      ${[...FGRP.map(f => f[0]).sort((a, b) => a.localeCompare(b)), "Other"].map(g => { const ns = names.filter(n => grpOf(n) === g); return ns.length ? `<details class="mgrp" data-mg="${esc(g)}" ${open[g] ? "open" : ""}><summary><b>${esc(g)}</b><span class="sub">${ns.length}</span></summary>${ns.map(row).join("")}</details>` : ""; }).join("")}</section>`;
   }
   $("view").innerHTML = h;
 }
+document.addEventListener("toggle", ev => { const d = ev.target; if (!d.matches || !d.matches(".mlite") || !d.open || d.dataset.filled) return; d.dataset.filled = 1; d.insertAdjacentHTML("beforeend", machRowHTML(d.dataset.lite) + libEdBtn(d.dataset.lite)); }, true);
+const libEdBtn = n => libRowOf(n) >= 0 ? `<button type="button" class="linkbtn libedbtn" data-libedit="${esc(n)}">Edit name and muscles</button>` : "";
 function machRowHTML(n) {
   const p = prog[n] || {}, base = baseOf(n), isV = base !== n;
   const li = libRowOf(base), ta = li >= 0 && String(D.lib[li][20] || "") === "TA";
@@ -1643,9 +1649,11 @@ document.addEventListener("click", async ev => {
   const fc = b.closest(".f .chips[data-col]");
   if (fc) { const was = b.classList.contains("on"); fc.querySelectorAll("button").forEach(z => z.classList.remove("on")); if (!was) b.classList.add("on"); queueCell(fc.dataset.col, was ? "" : b.dataset.v, fc.closest(".f")); return; }
   // me
-  if (act === "issuetog" || act === "issuetype") {
-    if (act === "issuetog") { const g = new Set(settings.issues || []), v = b.dataset.v; g.has(v) ? g.delete(v) : g.add(v); settings.issues = [...g]; }
-    else settings.issueType = Object.assign({}, settings.issueType, { [b.dataset.k]: b.dataset.v });
+  if (act === "issuepick") { issT = b.dataset.t; render(); return; }
+  if (act === "issuearea") {
+    const g = new Set(settings.issues || []), v = b.dataset.v, t = b.dataset.t;
+    if (g.has(v) && issueType(v) === t) g.delete(v); else { g.add(v); settings.issueType = Object.assign({}, settings.issueType, { [v]: t }); }
+    settings.issues = [...g];
     saveSettings(); if (pb) { pb.o.inj = (settings.issues || []).slice(); pb.plan = null; } render(); return; }
   if (act === "actset") { settings.activity = b.dataset.v; saveSettings(); nutriApply(); render(); return; }
   if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : g.add(v); settings.goals = [...g]; saveSettings(); nutriApply(); render(); return; }
@@ -2348,7 +2356,7 @@ function profileRows() {
   const gs = settings.goals || [];
   return `<div class="f wide" data-k="gender sex male female"><label>Gender<span class="u">Sets the body map and standards below.</span></label><div class="chips" data-set="gender">${GENDERS.map(([v, l]) => `<button type="button" data-v="${v}" class="${settings.gender === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="f wide" data-k="activity steps job active outside calories"><label>Activity outside the gym<span class="u">Sets your calorie target.</span></label><div class="chips">${OB_ACT.map(([v, l]) => `<button type="button" data-act="actset" data-v="${v}" class="${settings.activity === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
-    <div class="f wide" data-k="issues injury injuries pain joint knee shoulder back neck wrist ankle hip"><label>Existing issues<span class="u">Pick the area, then what kind. Active pain: new blocks leave out lifts that load it. Train flags those lifts in your plan now.</span></label>${issuesHTML()}</div>
+    <div class="f wide" data-k="issues injury injuries pain joint knee shoulder back neck wrist ankle hip"><label>Existing issues<span class="u">Pick the kind of issue, then where. Active pain: new blocks leave out lifts that load it. Train flags those lifts in your plan now.</span></label>${issuesHTML()}</div>
     <div class="f wide" data-k="goals aim"><label>Goals<span class="u">Pick all that fit. The first leads.</span></label><div class="chips">${GOALS.map(([v, l]) => { const n = gs.indexOf(v); return `<button type="button" data-act="goaltog" data-v="${v}" class="${n >= 0 ? "on" : ""}">${n >= 0 ? n + 1 + " · " : ""}${l}</button>`; }).join("")}</div></div>
     <div class="f wide" data-k="body map muscle map figure drawing"><label>Body map<span class="u">Changes the drawing only.</span></label><div class="chips eq" style="--n:3" data-set="figure">${[["m", "Male"], ["f", "Female"], ["n", "Neutral"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.figure || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="f wide" data-k="strength standards score rank compare"><label>Strength standards<span class="u">Who your strength score compares you with.</span></label><div class="chips eq" style="--n:2" data-set="std">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.std || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
@@ -3975,10 +3983,15 @@ const ISSUES = [["neck", "Neck"], ["collarbone", "Collarbone"], ["shoulder", "Sh
 const ISSUE_TYPES = [["pain", "Active pain"], ["past", "Past surgery or fracture"], ["asym", "Asymmetry or stiff"]];
 const issueType = k => ((settings.issueType || {})[k]) || "pain";
 const painIssues = list => (list || []).filter(k => issueType(k) === "pain");
+let issT = "pain";
 function issuesHTML() {
   const on = settings.issues || [];
-  return `<div class="chips">${ISSUES.map(([v, l]) => `<button type="button" data-act="issuetog" data-v="${v}" class="${on.includes(v) ? "on" : ""}" aria-pressed="${on.includes(v)}">${l}</button>`).join("")}</div>
-    ${on.length ? `<div class="isslist">${on.map(k => `<div class="issrow"><b>${esc((ISSUES.find(i => i[0] === k) || [, k])[1])}</b><div class="chips sm">${ISSUE_TYPES.map(([t, l]) => `<button type="button" data-act="issuetype" data-k="${k}" data-v="${t}" class="${issueType(k) === t ? "on" : ""}">${l}</button>`).join("")}</div></div>`).join("")}</div>` : ""}
+  // type first, then the areas: an area has one type, so tapping it under another type moves it there
+  const nm = k => (ISSUES.find(i => i[0] === k) || [, k])[1], of = t => on.filter(v => issueType(v) === t);
+  return `<div class="chips issT">${ISSUE_TYPES.map(([t, tl]) => `<button type="button" data-act="issuepick" data-t="${t}" class="${issT === t ? "on" : ""}" aria-pressed="${issT === t}">${tl}${of(t).length ? ` (${of(t).length})` : ""}</button>`).join("")}</div>
+    <p class="hint">Where? Tap each area with ${ISSUE_TYPES.find(x => x[0] === issT)[1].toLowerCase()}.</p>
+    <div class="chips">${ISSUES.map(([v, l]) => { const o = on.includes(v) && issueType(v) === issT; return `<button type="button" data-act="issuearea" data-t="${issT}" data-v="${v}" class="${o ? "on" : ""}" aria-pressed="${o}">${l}</button>`; }).join("")}</div>
+    ${on.length ? `<p class="sub isssum">${ISSUE_TYPES.filter(([t]) => of(t).length).map(([t, tl]) => `<b>${tl}:</b> ${of(t).map(nm).join(", ")}`).join("<br>")}</p>` : ""}
     <input type="text" class="txt issnote" data-act="issuenote" value="${esc(settings.issueNote || "")}" placeholder="Other / details (optional), e.g. broke left collarbone 2019" maxlength="200" aria-label="Other issue details">`;
 }
 const PB_INJ = { shoulder: /overhead|military|dip|upright row|behind/i, back: /romanian|\bRDL\b|deadlift|bent[- ]over|barbell row|good morning|t-bar/i, knee: /lunge|split|step-up|sissy|jump/i, elbow: /skull|french|overhead.*extension|close[- ]grip/i,
@@ -4077,7 +4090,7 @@ function viewBuilder() {
     <div class="pbq"><label>Minutes a session</label>${ch("mins", [[45, "45"], [60, "60"], [75, "75"], [90, "90"]])}</div>
     <div class="pbq"><label>Equipment</label>${ch("kit", Object.entries(KITS), false, 2)}</div>
     <div class="pbq"><label>Priority muscles <span class="u">up to 3</span></label>${ch("pri", PB_PRI.map(([l]) => [l, l]), true)}</div>
-    <div class="pbq"><label>Any existing issues? <span class="u">Pick the area, then what kind. Active pain: the block leaves out lifts that load it. Change it any time in You.</span></label>${issuesHTML()}</div>
+    <div class="pbq"><label>Any existing issues? <span class="u">Pick the kind of issue, then where. Active pain: the block leaves out lifts that load it. Change it any time in You.</span></label>${issuesHTML()}</div>
     <div class="pbq"><label>Block length <span class="u">weeks, deload included</span></label>${ch("weeks", [[6, "6"], [8, "8"], [9, "9"], [12, "12"]])}</div>
     <button type="button" class="btn full pbgo" data-act="pbbuild">Build the block</button></section>`;
   const p = pb.plan;
@@ -4086,7 +4099,7 @@ function viewBuilder() {
     h += `${p.warn.length ? `<section class="card warnc">${p.warn.map(t => `<p>${esc(t)}</p>`).join("")}</section>` : ""}
       <section class="card"><h2>Weekly sets per muscle</h2><p class="sub">Fractional sets (indirect work counts half). Week 1 → peak → deload.</p><div class="pbvol">${Object.keys(PB_GROUPS).map(g => `<div class="${p.priG.includes(g) ? "pri" : ""}"><b>${g}</b><span>${Math.round(w1[g])} → ${Math.round(wp[g])} → ${Math.round(wd[g])}</span></div>`).join("")}</div></section>
       <section class="card"><h2>Sessions</h2><p class="sub">Sets shown as week 1 → peak. Week 1 is at RIR 2 to find your loads.</p>${p.ses.map((s, si) => `<details class="pbs"><summary><b>${esc(s.code)} · ${esc(s.name)}</b><span>${s.ex.length} exercises · ~${s.mins} min</span></summary><div class="plist">${s.ex.map((x, k) => `<div class="pbx"><b>${esc(nice(x.name))}</b><span>${p.weeks[0].sessions[si].ex[k].sets}→${x.peak} × ${esc(x.reps)} · RIR ${esc(x.rir)} · ${esc(x.rest)}</span></div>`).join("")}</div></details>`).join("")}</section>
-      <section class="card"><h2>Use it</h2><p class="sub">Save writes the whole block, week by week, to a "Next block" tab in your sheet. It does not touch your current block. Switching the app to it happens when the current block ends.</p>
+      <section class="card"><h2>Use it</h2><p class="sub">${settings.sheetMode === "own" ? "Use as my plan replaces your current plan now. " : ""}Save to my sheet writes the whole block, week by week, to a \"Next block\" tab. It does not touch your current plan, and the app does not run that tab yet: it is a copy to read or share.</p>
       ${settings.sheetMode === "own" ? `<button type="button" class="btn full" data-act="pbuse">Use as my plan</button>` : ""}<button type="button" class="btn ${settings.sheetMode === "own" ? "alt " : ""}full" data-act="pbsave"${settings.sheetMode === "own" ? ' style="margin-top:8px"' : ""}>Save to my sheet</button><div class="fx" id="pbmsg"></div></section>`;
   }
   return h;
@@ -4117,4 +4130,67 @@ document.addEventListener("click", ev => {
 });
 
 boot();
+/* ================= Plan › Cardio: steps + a plain cardio log =================
+   Steps live in Daily AX (the same cell Whoop / Garmin / Fitbit imports fill). Cardio goes to a "Cardio" tab, one row
+   per session: Date, Type, Minutes, Effort, Details, Avg HR. Data only for now: the coach does not act on it yet. */
+const CARDIO_T = [["Incline walk"], ["Stair climber"], ["Bike"], ["Rower"], ["Cross-trainer"], ["Run"], ["Other"]].map(a => a[0]);
+const CARDIO_E = [["easy", "Easy", "can talk in full sentences"], ["mod", "Moderate", "short sentences"], ["hard", "Hard", "a few words"]];
+const cdForm = { t: "Incline walk", e: "easy" };
+const stepGoal = () => +settings.stepGoal || ({ desk: 7000, some: 8000, most: 10000, hard: 12000 })[settings.activity] || 8000;
+let cdLoading = false;
+async function loadCardio() {
+  if (cdLoading) return; cdLoading = true;
+  try { const [v] = await getRanges(["Cardio!A2:F1000"]); D.cardio = v || []; } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  cdLoading = false; if (route === "plan") render();
+}
+async function cardioTab() {   // make the tab once, the first time someone saves a session
+  if (D.cardio !== null) return;
+  await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "Cardio" } } }] });
+  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Cardio!A1:F1", values: [["Date", "Type", "Minutes", "Effort", "Details", "Avg HR"]] }] });
+  D.cardio = [];
+}
+function viewCardio() {
+  if (D.cardio === undefined) { loadCardio(); return `<section class="card"><p class="sub">Loading…</p></section>`; }
+  const t0 = today0(), ti = dailyIndexFor(t0), g = stepGoal();
+  const days = [...Array(7)].map((_, k) => { const dt = new Date(t0.getTime() - (6 - k) * dayMs), i = dailyIndexFor(dt); return { dt, v: i >= 0 && i < (D.daily || []).length ? num(dval(i, "AX")) || 0 : 0 }; });
+  const logged = days.filter(d => d.v), avg = logged.length ? Math.round(logged.reduce((a, d) => a + d.v, 0) / logged.length) : 0;
+  const mon = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * dayMs), monK = isoDay(mon);
+  const wk = (D.cardio || []).map((r, k) => ({ r, k })).filter(({ r }) => r[0] && r[0] >= monK).sort((a, b) => b.r[0].localeCompare(a.r[0]));
+  const mins = e => wk.filter(({ r }) => r[3] === e).reduce((a, { r }) => a + (num(r[2]) || 0), 0);
+  const eff = v => (CARDIO_E.find(e => e[0] === v) || [, v])[1];
+  return `<section class="card"><h2>Steps</h2><p class="sub">A wearable import fills these. Type them here if you have none.</p>
+    <div class="cdrow"><label>Today<input id="cdSteps" inputmode="numeric" class="txt" value="${ti >= 0 && ti < (D.daily || []).length ? esc(String(dval(ti, "AX"))) : ""}" placeholder="0"></label>
+      <label>Daily goal<input id="cdGoal" inputmode="numeric" class="txt" value="${g}"></label><button type="button" class="btn" data-act="cdsteps">Save</button></div>
+    <div class="cdbars">${days.map(d => `<div><i style="height:${Math.min(100, 100 * d.v / g)}%" class="${d.v >= g ? "ok" : ""}"></i><span>${d.dt.toLocaleDateString("en-GB", { weekday: "narrow" })}</span></div>`).join("")}</div>
+    <p class="sub">${logged.length ? `Last 7 days: ${avg.toLocaleString("en-GB")} a day on average. Goal ${g.toLocaleString("en-GB")}.` : "No steps in the last 7 days yet."}</p></section>
+  <section class="card"><h2>Log cardio</h2>
+    <div class="chips sm" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
+    <div class="cdrow"><label>Minutes<input id="cdMin" inputmode="numeric" class="txt" placeholder="30"></label><label>Avg heart rate<input id="cdHr" inputmode="numeric" class="txt" placeholder="optional"></label></div>
+    <label class="cdlbl">How hard</label><div class="chips sm" data-cd="e">${CARDIO_E.map(([v, l, d]) => `<button type="button" data-v="${v}" class="${cdForm.e === v ? "on" : ""}">${l}<small>${d}</small></button>`).join("")}</div>
+    <input id="cdDet" type="text" class="txt" maxlength="80" placeholder="Details (optional), e.g. 5.5 km/h at 12% incline">
+    <button type="button" class="btn full" data-act="cdsave" style="margin-top:10px">Save session</button><p class="hint" id="cdmsg"></p></section>
+  <section class="card"><h2>This week</h2>${wk.length ? `<p class="sub">${CARDIO_E.map(([v, l]) => mins(v) ? `${l} ${mins(v)} min` : "").filter(Boolean).join(" · ")}</p><div class="plist">${wk.map(({ r, k }) =>
+      `<div class="cditem"><span><b>${esc(r[1])} · ${esc(r[2])} min</b><span class="sub">${esc(fmtDate(new Date(r[0] + "T00:00")))} · ${esc(eff(r[3]))}${r[5] ? " · " + esc(r[5]) + " bpm" : ""}${r[4] ? " · " + esc(r[4]) : ""}</span></span><button type="button" class="iconbtn" data-cddel="${k}" aria-label="Delete">✕</button></div>`).join("")}</div>`
+    : `<p class="sub">No cardio logged since Monday.</p>`}<p class="hint">The coach does not use cardio yet. It is saved so later versions can count it in your weekly energy and recovery.</p></section>`;
+}
+document.addEventListener("click", async ev => {
+  const c = ev.target.closest("[data-cd] button"); if (c) { cdForm[c.parentElement.dataset.cd] = c.dataset.v; c.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === c)); return; }
+  const del = ev.target.closest("[data-cddel]");
+  if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = ["", "", "", "", "", ""]; enqueue([{ range: `Cardio!A${k + 2}:F${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
+  const b = ev.target.closest("[data-act=cdsteps],[data-act=cdsave]"); if (!b) return;
+  if (b.dataset.act === "cdsteps") {
+    const g = Math.round(num($("cdGoal").value)); if (g >= 1000) { settings.stepGoal = g; saveSettings(); }
+    const v = String($("cdSteps").value).replace(/[^\d]/g, ""), i = dailyIndexFor(today0());
+    if (v !== "" && i >= 0 && i < D.daily.length) { const row = D.daily[i] || (D.daily[i] = []); while (row.length <= colIdx("AX")) row.push(""); row[colIdx("AX")] = v; enqueue([{ range: `Daily!AX${D0 + i}`, values: [[+v]] }]); }
+    haptic && haptic("ok"); render(); return;
+  }
+  const m = Math.round(num($("cdMin").value)); if (!(m > 0 && m < 600)) { $("cdmsg").textContent = "Add the minutes first."; return; }
+  const hr = Math.round(num($("cdHr").value)) || "", det = textSafe($("cdDet").value.trim());
+  b.disabled = true; b.textContent = "Saving…";
+  try { await cardioTab(); } catch (e) { $("cdmsg").textContent = "Could not make the Cardio tab: " + (e.msg || e.code || "error") + ". Try again when you are online."; b.disabled = false; b.textContent = "Save session"; return; }
+  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr]; D.cardio.push(row);
+  enqueue([{ range: `Cardio!A${D.cardio.length + 1}:F${D.cardio.length + 1}`, values: [row] }]);
+  haptic && haptic("ok"); render();
+});
+
 })();
