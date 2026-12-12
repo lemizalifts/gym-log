@@ -207,7 +207,7 @@ addEventListener("hashchange", go);
 const initials = () => (settings.name || "Me").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
 const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="You and settings">${esc(initials())}</button></div>`;
 /* feedback (roadmap 35): a note with the screen and version, appended to the Feedback tab; kept on the phone if offline */
-function screenName() { const r = route + (subRoute ? "/" + subRoute : ""); if (route === "train") { const x = (slides(dayRows(week, day))[curEx] || [])[0]; return r + " · " + (week === 0 ? "Intro" : "W" + week) + " " + day + (x ? " · " + nice(x.plain) : ""); } return r; }
+function screenName() { const r = (ls.get("gl.preview") ? "[preview] " : "") + route + (subRoute ? "/" + subRoute : ""); if (route === "train") { const x = (slides(dayRows(week, day))[curEx] || [])[0]; return r + " · " + (week === 0 ? "Intro" : "W" + week) + " " + day + (x ? " · " + nice(x.plain) : ""); } return r; }
 function openFeedback() {
   let el = $("fbsheet"); if (!el) { el = document.createElement("div"); el.id = "fbsheet"; el.className = "sheet"; document.body.append(el); }
   const where = screenName();
@@ -1205,6 +1205,7 @@ function viewMe() {
     <div class="f" data-k="data sync refresh reload saved offline"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
     <div class="f" data-k="coach effort rir calibration failure"><label>Effort calibration<span class="u">${(b => b.n ? `${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>
     <div class="f" data-k="intro onboarding questions setup"><label>Intro<span class="u">Ask the first-open questions again</span></label><button class="btn alt" type="button" data-act="intro">Replay</button></div>
+    ${settings.sheetMode !== "own" && !ls.get("gl.preview") ? `<div class="f" data-k="preview new user friend test fresh start trial"><label>See it as a new user<span class="u">Sheet setup, onboarding and an empty log, as a friend sees them. Your log is put aside and comes back when you tap Exit.</span></label><button class="btn alt" type="button" data-act="pvstart">Preview</button></div>` : ""}
     <div class="f" data-k="version update cache new"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div>
     <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>`);
   $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + h;
@@ -1900,6 +1901,30 @@ function sourceSet(src) {
   settings.hideF = [...hs]; saveSettings();
 }
 
+/* ================= Preview as a new user (owner) =================
+   Puts this phone's own data aside (every gl.* key except the Google sign-in), so the app opens exactly as it does for
+   a friend: sheet setup, onboarding, empty log. Exit puts everything back. Nothing in the owner's sheet changes; a sheet
+   made during the preview is a new file in the owner's Drive. */
+const PV_KEEP = ["gl.auth", "gl.email", "gl.signedIn", "gl.authstate", "gl.authErr"], PV_BAK = "glpreview.backup";
+const glKeys = () => Object.keys(localStorage).filter(k => k.startsWith("gl.") && !PV_KEEP.includes(k));
+function previewStart() {
+  if (queue.length) return alertMsg ? alertMsg("Wait until every change is saved, then try again.") : null;
+  const bak = {}; for (const k of glKeys()) bak[k] = localStorage.getItem(k);
+  localStorage.setItem(PV_BAK, JSON.stringify(bak));
+  for (const k of glKeys()) localStorage.removeItem(k);
+  ls.set("gl.preview", true); location.hash = ""; location.reload();
+}
+function previewExit() {
+  const bak = JSON.parse(localStorage.getItem(PV_BAK) || "null"); if (!bak) { ls.del("gl.preview"); return location.reload(); }
+  for (const k of glKeys()) localStorage.removeItem(k);
+  for (const [k, v] of Object.entries(bak)) localStorage.setItem(k, v);
+  localStorage.removeItem(PV_BAK); location.hash = "#me"; location.reload();
+}
+function previewBar() {
+  if (!ls.get("gl.preview") || $("pvbar")) return;
+  const b = document.createElement("div"); b.id = "pvbar"; b.innerHTML = `<span>New-user preview</span><button type="button" data-act="pvexit">Exit</button>`; document.body.append(b);
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=pvstart],[data-act=pvexit]"); if (!b) return; ev.stopImmediatePropagation(); b.dataset.act === "pvstart" ? previewStart() : previewExit(); }, true);
 /* ================= Friends' feedback inbox (owner only) =================
    Friends' in-app feedback is posted to the owner's Google Form; the form's responses are linked to the owner's own
    training sheet (a "Form responses" tab). This reads that tab and lists the notes, newest first. */
@@ -3145,7 +3170,7 @@ async function formFeedback(row) {
   ls.set("gl.formq", []); return true;
 }
 async function boot() {
-  applyTheme();
+  applyTheme(); previewBar();
   handleRedirect();
   await spRedirect();
   if ("serviceWorker" in navigator) {
