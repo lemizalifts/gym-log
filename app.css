@@ -1126,3 +1126,12 @@ html[data-cv=safe] .proj,html[data-cv=grey] .proj{stroke:var(--ink)}
 .eqbox .vsel{margin-top:10px}.eqbox .vsel select{flex:1;min-width:0}
 .vnew input{display:block;width:100%;box-sizing:border-box;margin-top:6px}
 .mrow .eqtags{margin:8px 0}
+/* plan editor */
+.pedhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.pedhead select{height:36px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:500 14px Inter,sans-serif;padding:0 6px}
+.pedex{display:grid;grid-template-columns:1fr auto auto auto auto;align-items:center;gap:4px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.pedex>span{min-width:0;overflow-wrap:anywhere}.pedex .tag{display:block;width:fit-content;font-style:normal;margin:3px 0 0;font-size:10px}
+.pedex .iconbtn.sm{width:32px;height:32px;font-size:15px;box-shadow:none}
+.pedex .iconbtn.sm[disabled]{opacity:.3}
+.pedpick{display:flex;gap:6px;align-items:center;margin-top:8px}.pedpick input{flex:1;min-width:0}
+.pedsess .linkbtn{margin-top:6px}.pedex .linkbtn{margin-top:0}

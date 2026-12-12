@@ -124,7 +124,7 @@ function parseRow(v, i) {
 }
 function digest() {
   if (!D) return;
-  biasCache = null;
+  biasCache = null; cdCache = null;
   rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain);
   prog = {}; sessNames = {};
   for (const v of (D.prog || [])) {
@@ -241,16 +241,27 @@ function trainOrder() {
   const w = settings.wdays; if (!w || !w.length || !start) return null;
   const s0 = (start.getDay() + 6) % 7; return w.slice().sort((a, b) => ((a - s0 + 7) % 7) - ((b - s0 + 7) % 7)).slice(0, 6);
 }
-const wdName = c => { const o = trainOrder(); if (!o) return WD[c] || ""; return WDN3[o[+String(c).slice(1) - 1]] || ""; };
+/* the weekday of each session (Mon = 0), read from Program col B ("Mon".."Sun"), so the plan editor can move days and
+   every phone follows the sheet. Used only when every planned session names a different weekday; else the old rules. */
+let cdCache = null;
+function codeDays() {
+  if (cdCache && cdCache.p === D?.prog) return cdCache.m;
+  let m = {};
+  for (const v of (D?.prog || [])) { const c = String(v?.[0] || "").trim(); if (!/^D[1-6]$/.test(c) || m[c] != null) continue;
+    const i = WDN3.findIndex(d => d.toLowerCase() === String(v[1] || "").trim().slice(0, 3).toLowerCase()); if (i < 0) { m = null; break; } m[c] = i; }
+  if (m && (!Object.keys(m).length || new Set(Object.values(m)).size !== Object.keys(m).length)) m = null;
+  cdCache = { p: D?.prog, m }; return m;
+}
+const wdName = c => { const m = codeDays(); if (m && m[c] != null) return WDN3[m[c]]; const o = trainOrder(); if (!o) return WD[c] || ""; return WDN3[o[+String(c).slice(1) - 1]] || ""; };
+const weekCodes = () => { const m = codeDays(), cs = ["D1", "D2", "D3", "D4", "D5", "D6"]; return m ? cs.filter(c => m[c] != null).sort((a, b) => m[a] - m[b]).concat(cs.filter(c => m[c] == null)) : cs; };
 function planFor(dt) {
-  const d = Math.round((dt - start) / dayMs), to = trainOrder();
-  if (to) { if (d < 0) return d < -4 ? null : { week: 0, code: null, pre: true }; const w = Math.floor(d / 7) + 1; if (w > 24) return null;
-    const k = to.indexOf((dt.getDay() + 6) % 7); return { week: w, code: k < 0 ? null : "D" + (k + 1) }; }
-  if (d < -4) return null;
-  if (d < 0) return { week: 0, code: ["I1","I2","I3",null][d + 4] };
-  const w = Math.floor(d / 7) + 1, dw = d % 7;
-  if (w > 24) return null;
-  return { week: w, code: dw === 6 ? null : "D" + (dw + 1) };
+  const d = Math.round((dt - start) / dayMs), to = trainOrder(), map = codeDays();
+  if (d < 0) { if (d < -4) return null; return to ? { week: 0, code: null, pre: true } : { week: 0, code: ["I1","I2","I3",null][d + 4] }; }
+  const w = Math.floor(d / 7) + 1; if (w > 24) return null;
+  const wd = (dt.getDay() + 6) % 7;
+  if (map) return { week: w, code: Object.keys(map).find(k => map[k] === wd) || null };
+  if (to) { const k = to.indexOf(wd); return { week: w, code: k < 0 ? null : "D" + (k + 1) }; }
+  const dw = d % 7; return { week: w, code: dw === 6 ? null : "D" + (dw + 1) };
 }
 
 /* ---------------- router ---------------- */
@@ -565,13 +576,13 @@ function weekVolLine(w) {
   return `<div class="wvol">${g.map(([n, rs]) => { const d = rs.reduce((a, r) => a + done[r], 0), pl = rs.reduce((a, r) => a + plan[r], 0); return `<span><b>${n}</b> ${fmtKg(Math.round(d))}/${fmtKg(Math.round(pl))}<i style="width:${pl ? Math.min(100, 100 * d / pl) : 0}%"></i></span>`; }).join("")}</div>`;
 }
 function trainHeader() {
-  const codes = week === 0 ? ["I1","I2","I3"] : ["D1","D2","D3","D4","D5","D6"];
+  const codes = week === 0 ? ["I1","I2","I3"] : weekCodes();
   if (!codes.includes(day)) day = codes[0];
   const nm = (week === 0 ? INTRO[day][1] : (sessNames[day] || day)).replace(" - ", ": ");
   const rs = dayRows(week, day), tot = rs.reduce((a, x) => a + x.sets, 0), done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0);
   $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${week === 0 ? "" : (week === 9 ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>${avatarBtn()}</div>
     <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button></div>
-    <div class="days">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${dayDone(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : WD[c]}</button>`).join("")}</div>
+    <div class="days">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${dayDone(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
     <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>
     ${weekVolLine(week)}
     ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
@@ -1317,7 +1328,7 @@ function viewPlan() {
   $("top").innerHTML = head("Plan", sub === "week" || sub === "program" ? (w === 0 ? "Intro days" : "Week " + w) : (sub === "library" ? "Exercises and muscle credit" : sub === "build" ? "Block builder" : sub === "import" ? "Your own plan" : "Machine settings"),
     `${sub === "week" || sub === "program" ? `<div class="row2">${stepper("plw-", "plw+", w === 0 ? "Intro" : "Week " + w)}</div>` : ""}${segs("plan", sub, [["week", "Week"], ["program", "Program"], ["library", "Library"], ["machines", "Machines"], ["build", "Build"]])}`);
   let h = "";
-  const codes = w === 0 ? ["I1", "I2", "I3"] : ["D1", "D2", "D3", "D4", "D5", "D6"];
+  const codes = w === 0 ? ["I1", "I2", "I3"] : weekCodes();
   const nameOf = c => (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).replace(" - ", ": ");
   if (sub === "build") { $("view").innerHTML = viewBuilder(); return; }
   if (sub === "import") { $("view").innerHTML = viewImport(); return; }
@@ -1326,7 +1337,7 @@ function viewPlan() {
     h += `<section class="card"><h2>${w === 0 ? "Intro days" : "Week " + w}</h2><div class="plist">`;
     const days = w === 0 ? 4 : 7;
     for (let k = 0; k < days; k++) {
-      const dt = new Date(base.getTime() + k * dayMs), c = codes[k], isT = dt.getTime() === today0().getTime();
+      const dt = new Date(base.getTime() + k * dayMs), c = w === 0 ? codes[k] : planFor(dt)?.code, isT = dt.getTime() === today0().getTime();
       const rs = c ? dayRows(w, c) : [], done = c && rs.length && rs.every(x => loggedSets(x) >= x.sets), some = c && rs.some(loggedSets);
       h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}"><span class="dd">${esc(fmtDate(dt))}</span><b>${esc(nameOf(c))}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : ""}</span></a>`
               : `<div class="dayrow rest ${isT ? "today" : ""}"><span class="dd">${esc(fmtDate(dt))}</span><b>Rest</b><span class="st"></span></div>`;
@@ -1339,6 +1350,7 @@ function viewPlan() {
         ${rs.map(x => `<tr><td><button type="button" class="linkbtn" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button></td><td class="n">${x.sets}</td><td class="n">${esc(x.reps)}</td><td class="n">${esc(x.rir).replace(", last set F", " · F")}</td><td>${w > 0 && (D.prog || []).some(v => v && v[0] === c && v[16] === x.orig) ? `<button type="button" class="editbtn" data-pedit="${esc(c + "|" + x.orig)}" aria-label="Edit ${esc(nice(x.orig))}">Edit</button>` : ""}</td></tr>`).join("")}</table></section>`;
     }
     h += `<p class="hint" style="text-align:center">Tap Edit to change sets, reps, RIR, rest or the cue. Sets still follow your Sunday review.</p>`;
+    h = `<button type="button" class="btn full" data-act="pled" style="margin-bottom:12px">Edit plan: days and exercises</button>` + h;
   } else if (sub === "library") {
     h += `<section class="card"><input id="libSearch" type="search" class="search" placeholder="Search exercises" autocomplete="off"><div class="plist" id="libList">${libHTML("")}</div></section>`;
   } else {
@@ -3390,6 +3402,103 @@ document.addEventListener("click", async ev => {
   }
 });
 
+/* ================= PLAN EDITOR (Plan › Program › Edit plan) =================
+   Anyone can change their own plan: which weekday each session falls on, and the exercises in it (swap, add, remove,
+   reorder). Before the first set of the block is logged everything can change, and the weeks are rewritten from the
+   first week-1 row (intro rows stay). Once sets are logged, the block keeps its shape: days can move and exercises can
+   be swapped from this week on; adding, removing or reordering waits for the next block (the coach compares like with
+   like, and logged rows must keep their slots). Kept exercises keep their cue, alts, machine notes, anchor and credit. */
+let ped = null;
+const pedLocked = () => rows.some(x => x.week > 0 && loggedSets(x));
+function openPlanEditor() {
+  const ss = {}, m = codeDays() || {};
+  (D.prog || []).forEach((v, i) => { const c = String(v?.[0] || "").trim(); if (!/^D[1-6]$/.test(c) || !v[3]) return;
+    const S = ss[c] || (ss[c] = { code: c, name: sessNames[c] || c, day: m[c] ?? WDN3.findIndex(d => d === wdName(c)), ex: [] }); S.ex.push({ name: v[3], src: i }); });
+  ped = { sessions: Object.values(ss).sort((a, b) => a.day - b.day), locked: pedLocked(), err: "" };
+  ped.sessions.forEach(S => { if (S.day < 0) S.day = +S.code.slice(1) - 1; });
+  let el = $("pled"); if (!el) { el = document.createElement("div"); el.id = "pled"; el.className = "sheet"; document.body.append(el); }
+  drawPlanEditor(); requestAnimationFrame(() => el.classList.add("on"));
+}
+function drawPlanEditor() {
+  const el = $("pled"); if (!el || !ped) return; const L = ped.locked;
+  const names = [...new Set([...libList(), ...catList()].map(e => e.name))].sort((a, b) => a.localeCompare(b));
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="pedclose" aria-label="Close">✕</button><h2>Edit plan</h2><span></span></div><div class="sheetbody">
+    <p class="sub">${L ? "Your block has started. You can move days and swap exercises from this week on. Adding, removing or reordering exercises comes with your next block." : "Your block has not started, so you can change anything. Sets, reps and RIR per exercise: tap Edit in Program."}</p>
+    <datalist id="pedNames">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+    ${ped.sessions.map((S, si) => `<section class="card pedsess"><div class="pedhead"><b>${esc(S.name)}</b><select data-pedday="${si}" aria-label="Day for ${esc(S.name)}">${WDN3.map((d, k) => `<option value="${k}" ${S.day === k ? "selected" : ""}>${d}</option>`).join("")}</select></div>
+      ${S.ex.map((x, xi) => `<div class="pedex"><span>${esc(nice(stripTags(x.name)))}${x.src < 0 ? ` <i class="tag g">New</i>` : x.was ? ` <i class="tag">was ${esc(nice(stripTags(x.was)))}</i>` : ""}</span>
+        ${L ? "" : `<button type="button" class="iconbtn sm" data-ped="up" data-s="${si}" data-x="${xi}" aria-label="Move up" ${xi ? "" : "disabled"}>↑</button><button type="button" class="iconbtn sm" data-ped="dn" data-s="${si}" data-x="${xi}" aria-label="Move down" ${xi < S.ex.length - 1 ? "" : "disabled"}>↓</button><button type="button" class="iconbtn sm" data-ped="rm" data-s="${si}" data-x="${xi}" aria-label="Remove">✕</button>`}
+        <button type="button" class="linkbtn" data-ped="sw" data-s="${si}" data-x="${xi}">Swap</button></div>`).join("")}
+      ${ped.pick && ped.pick.s === si ? `<div class="pedpick"><input type="text" class="txt" list="pedNames" id="pedIn" placeholder="${ped.pick.x != null ? "Swap to…" : "Add exercise…"}" autocomplete="off"><button type="button" class="btn alt" data-ped="ok">${ped.pick.x != null ? "Swap" : "Add"}</button><button type="button" class="linkbtn" data-ped="cx">Cancel</button></div>`
+        : L ? "" : `<button type="button" class="linkbtn" data-ped="add" data-s="${si}">＋ Add exercise</button>`}</section>`).join("")}
+    ${ped.err ? `<div class="msg bad">${esc(ped.err)}</div>` : ""}
+    <button type="button" class="btn full" data-act="pedsave">Save plan</button></div>`;
+  if (ped.pick) setTimeout(() => $("pedIn")?.focus(), 30);
+}
+document.addEventListener("change", ev => { const sel = ev.target.closest("[data-pedday]"); if (!sel || !ped) return; ped.sessions[+sel.dataset.pedday].day = +sel.value; ped.err = ""; });
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-act=pled],[data-act=pedclose],[data-act=pedsave],[data-ped]"); if (!b) return;
+  ev.stopImmediatePropagation();
+  const a = b.dataset.act;
+  if (a === "pled") return openPlanEditor();
+  if (a === "pedclose") { $("pled")?.classList.remove("on"); ped = null; return; }
+  if (!ped) return;
+  if (a === "pedsave") { b.disabled = true; b.textContent = "Saving…"; try { await savePlanEditor(); $("pled")?.classList.remove("on"); ped = null; render(); } catch (e) { ped.err = e.msg || "Could not save the plan."; drawPlanEditor(); } return; }
+  const k = b.dataset.ped, S = ped.sessions[+b.dataset.s], xi = +b.dataset.x;
+  if (k === "up" || k === "dn") { const j = xi + (k === "up" ? -1 : 1); [S.ex[xi], S.ex[j]] = [S.ex[j], S.ex[xi]]; }
+  else if (k === "rm") S.ex.splice(xi, 1);
+  else if (k === "sw") ped.pick = { s: +b.dataset.s, x: xi };
+  else if (k === "add") ped.pick = { s: +b.dataset.s, x: null };
+  else if (k === "cx") ped.pick = null;
+  else if (k === "ok") { const n = ($("pedIn")?.value || "").trim(); if (!n) return; const P = ped.sessions[ped.pick.s];
+    if (ped.pick.x != null) { const x = P.ex[ped.pick.x], tags = String(x.name).slice(stripTags(x.name).length); if (!x.was) x.was = x.name; x.name = n + (ped.locked ? "" : tags); }
+    else { if (P.ex.length >= 10) { ped.err = "Up to 10 exercises a session."; } else P.ex.push({ name: n, src: -1 }); }
+    ped.pick = null; }
+  ped.err = ""; drawPlanEditor();
+});
+async function savePlanEditor() {
+  const days = ped.sessions.map(S => S.day); if (new Set(days).size !== days.length) throw { msg: "Two sessions are on the same day. Give each its own day." };
+  if (ped.sessions.some(S => !S.ex.length)) throw { msg: "Each session needs at least one exercise." };
+  const slots = ped.sessions.reduce((a, S) => a + S.ex.length, 0); if (slots > PLAN_MAXROWS) throw { msg: `The plan holds up to ${PLAN_MAXROWS} exercises a week. This has ${slots}.` };
+  const [full] = await getRanges(["Program!A5:AM45"]), lib = [...libList(), ...catList()], data = [];
+  const order = ped.sessions.slice().sort((a, b) => a.day - b.day);
+  const credOf = n => { const e = lib.find(v => v.name.toLowerCase() === n.toLowerCase()); return e ? e.cred : null; };
+  for (const S of order) for (const x of S.ex) { const pl = stripTags(x.name); if (!libList().some(e => e.name === pl)) { const c = credOf(pl); if (c) await ensureLibrary(pl, c); } }
+  if (ped.locked) {
+    // same rows; new weekday in col B, swapped names in D/Q and in this and later weeks' unlogged Log rows
+    const cw = Math.max(1, planFor(today0())?.week || 1);
+    for (const S of order) for (const x of S.ex) { const v = D.prog[x.src]; if (!v) continue; const r = x.src + 5; v[1] = WDN3[S.day]; data.push({ range: `Program!B${r}`, values: [[v[1]]] });
+      if (x.was) { const from = stripTags(v[3]), to = stripTags(x.name);
+        v[3] = x.name; v[16] = to; data.push({ range: `Program!D${r}`, values: [[textSafe(x.name)]] }, { range: `Program!Q${r}`, values: [[textSafe(to)]] });
+        for (const y of rows) if (y.day === S.code && y.orig === from && y.week >= cw && !loggedSets(y)) { const L = D.log[y.r - 5]; if (L) { L[2] = x.name; L[26] = to; } data.push({ range: `Log!C${y.r}`, values: [[textSafe(x.name)]] }, { range: `Log!AA${y.r}`, values: [[textSafe(to)]] }); } } }
+  } else {
+    // rewrite Program (kept rows keep every column) and the Log from the first week-1 row
+    const prog = [], codeOf = new Map();
+    order.forEach((S, si) => { const code = "D" + (si + 1); codeOf.set(S, code); S.ex.forEach((x, xi) => {
+      const pl = stripTags(x.name), old = x.src >= 0 ? (full[x.src] || []).slice() : null, g = guessGroup(pl), cred = credOf(pl);
+      let v;
+      if (old && !x.was) { v = old; while (v.length < 39) v.push(""); }
+      else { v = Array(39).fill(""); if (old) { for (const c of [6, 7, 8, 9, 10, 11, 12, 13]) v[c] = old[c] ?? ""; } else { v[6] = v[7] = 3; v[8] = v[9] = 4; v[10] = 2; v[11] = "8-12"; v[12] = "1-2"; v[13] = "2 min"; }
+        v[17] = g; (cred || []).forEach((c, k) => v[20 + k] = c || ""); }
+      v[0] = code; v[1] = WDN3[S.day]; v[2] = xi === 0 ? S.name : ""; v[3] = x.name; v[16] = pl; prog.push(v); }); });
+    while (prog.length < PLAN_MAXROWS) prog.push(Array(39).fill(""));
+    const w1 = rows.filter(x => x.week > 0).map(x => x.r), w0 = rows.filter(x => x.week === 0).map(x => x.r);
+    const r0 = w1.length ? Math.min(...w1) : w0.length ? Math.max(...w0) + 1 : 5, W = Math.max(1, ...rows.map(x => x.week)), log = [], logX = [];
+    const oldSets = (w, S, x) => { const y = rows.find(z => z.week === w && z.day === S.code && z.orig === stripTags(x.was || x.name)); return y ? [(D.log[y.r - 5] || [])[3] || y.sets || "", y.reps, y.rir] : null; };
+    for (let w = 1; w <= W; w++) { let k = 0; order.forEach(S => S.ex.forEach(x => { const v = prog[k++], ph = w <= 2 ? 6 : w <= 4 ? 7 : w <= 6 ? 8 : w < W ? 9 : 10, o = x.src >= 0 ? oldSets(w, S, x) : null;
+      log.push([w, codeOf.get(S), x.name, (o && o[0]) || v[ph], (o && o[1]) || v[11], (o && o[2]) || v[12]]); logX.push([stripTags(x.name), k, STAGE_G[v[17] || guessGroup(x.name)] || 4]); })); }
+    const room = 398 - r0 + 1; if (log.length > room) throw { msg: `The sheet has room for ${room} rows of weeks; this plan needs ${log.length}. Remove some exercises.` };
+    while (log.length < room) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
+    data.push({ range: "Program!A5:AM45", values: prog.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!A${r0}:F398`, values: log.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!AA${r0}:AC398`, values: logX });
+    D.prog = prog.map(v => v.slice(0, 17));
+  }
+  cdCache = null; ls.set("gl.cache", D); digest();
+  // Daily F: the session code of every day from today on, by the new weekdays
+  const i0 = Math.max(4, dailyIndexFor(today0())), daily = [];
+  for (let i = i0; i < (D.daily || []).length; i++) { const q = planFor(dateForIndex(i)); daily.push([q && q.week > 0 && q.code ? q.code : "Rest"]); }
+  if (daily.length) data.push({ range: `Daily!F${6 + i0}:F${5 + i0 + daily.length}`, values: daily });
+  await enqueue(data); await refresh(true);
+}
 /* ================= iPhone SHORTCUT "+1 set" =================
    A Shortcut opens …/gym-log/#quick. That logs the next set of today's current exercise with the same load,
    reps and RIR as your last set (or the coach's target for set 1), then shows Train so you can fix it. */
