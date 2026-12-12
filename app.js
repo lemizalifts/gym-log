@@ -1312,8 +1312,9 @@ function viewProgress() {
   const exs = [...new Set(rows.filter(loggedSets).map(x => x.plain))].sort();
   S.exlist = `<section class="card"><h2>Every exercise</h2><p class="sub">Tap one for its full history.</p><div class="plist">${exs.map(n => `<button type="button" data-hist="${esc(n)}"><b>${esc(nice(n))}</b><span>${sessionsOf({ plain: n, week: 99, day: "D6" }).length} sessions</span></button>`).join("") || `<p class="sub">Nothing logged yet.</p>`}</div></section>`;
   const st = streaks(), bd = badges(), recs = records();
-  S.streak = `<section class="card"><div class="kpis"><div class="kpi"><div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[1]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
-    <div class="badges">${bd.map(([n, ok]) => `<span class="badge ${ok ? "ok" : "lock"}">${ok ? "✓ " : ""}${esc(n)}</span>`).join("")}</div></section>`;
+  S.streak = `<section class="card"><div class="kpis"><div class="kpi"><div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
+    ${[...new Set(bd.map(b => b[0]))].map(f => `<div class="bdfam"><b>${f}</b><div class="badges">${bd.filter(b => b[0] === f).map(([, n, ok, r]) => `<span class="badge ${ok ? "ok" : "lock"}" style="--rc:${RARITY[r]}" title="${RARITY_N[r]}">${ok ? "✓ " : ""}${esc(n)}</span>`).join("")}</div></div>`).join("")}
+    <div class="rlegend">${RARITY.map((c, k) => `<span><i style="background:${c}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, plus life-adjusted records: your best on low sleep, red recovery, a deficit day or a comeback.</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(r.y.plain)}"><b>${esc(nice(r.y.plain))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet. Beat an earlier session of any exercise to start the list.</p>`}</section>`;
   const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
@@ -1523,22 +1524,38 @@ function streaks() {
    records what is already earned, so old badges never pop up. */
 function badgeCheck() {
   if (!D || !rows.length) return;
-  const key = "gl.badgesSeen", seen = ls.get(key, null), now = badges().filter(b => b[1]).map(b => b[0]);
-  ls.set(key, now); if (!seen) return;
+  const key = "gl.badgesSeen", seen = ls.get(key, null), now = badges().filter(b => b[2]).map(b => b[1]);
+  ls.set(key, [...new Set([...(seen || []), ...now])]); if (!seen) return;
   const fresh = now.filter(n => !seen.includes(n)); if (!fresh.length) return;
   let el = $("bdtoast"); if (!el) { el = document.createElement("a"); el.id = "bdtoast"; el.href = "#progress"; el.setAttribute("role", "status"); document.body.append(el); }
   el.innerHTML = `<i aria-hidden="true">★</i><span><b>Badge unlocked</b>${fresh.map(esc).join(" · ")}</span>`;
   el.classList.add("on"); haptic && haptic("ok"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 4500);
 }
+/* Badges (1.31.0): only from real progress. [family, name, earned, rarity 0-5]. Rarity uses the game ladder: grey common,
+   green uncommon, blue rare, purple epic, gold legendary, red mythic. Once earned, a badge stays earned (gl.badgesSeen). */
+const RARITY = ["#A29D93", "#3CCB5A", "#3B8CFF", "#A45CFF", "#FFC23D", "#FF3B4E"], RARITY_N = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic"];
 function badges() {
-  const sessions = new Set(rows.filter(loggedSets).map(x => x.week + "|" + x.day)).size, recs = records(), st = streaks();
-  const fullWeek = [1, 2, 3, 4, 5, 6, 7, 8].some(w => ["D1","D2","D3","D4","D5","D6"].every(d => dayRows(w, d).length && dayRows(w, d).every(x => loggedSets(x) >= x.sets)));
-  return [
-    ["First session", sessions >= 1], ["10 sessions", sessions >= 10], ["25 sessions", sessions >= 25],
-    ["First new best", recs.some(r => r.kind === "best")], ["10 new bests", recs.filter(r => r.kind === "best").length >= 10],
-    ["Life-adjusted record", recs.some(r => r.kind !== "best")], ["Full week", fullWeek], ["7-day check-in streak", st.check >= 7],
-    ["Deload done", dayRows(9, "D1").some(loggedSets)]
-  ];
+  const done = rows.filter(loggedSets), sessions = new Set(done.map(x => x.week + "|" + x.day)).size, recs = records(), st = streaks();
+  const bests = recs.filter(r => r.kind === "best").length, hard = rows.reduce((a, x) => a + (num(x.hard) || 0), 0);
+  const fullW = w => ["D1","D2","D3","D4","D5","D6"].filter(d => dayRows(w, d).length).every(d => dayRows(w, d).every(x => loggedSets(x) > 0 && loggedSets(x) >= x.sets)) && dayRows(w, "D1").length > 0;
+  let run = 0, bestRun = 0; for (let w = 1; w <= 9; w++) { run = fullW(w) ? run + 1 : 0; bestRun = Math.max(bestRun, run); }
+  const S = done.length ? strength("best") : null, top = S ? Math.max(-1, ...S.groups.filter(g => g.score != null).map(g => tierOf(g.score).k)) : -1, ov = S && S.overall != null ? tierOf(S.overall).k : -1;
+  // bodyweight ratios from the best logged set: estimated 1RM against bodyweight on that day
+  const ratio = re => Math.max(0, ...done.filter(x => re.test(x.plain)).map(x => { const bw = bwAt(dIndexOf(x)); return sessE1(x, { bw: false }, bw).e1 / bw; }));
+  const pull = done.filter(x => /pull-?up|chin-?up/i.test(x.plain) && !/assist|band/i.test(x.plain)), pullMax = Math.max(0, ...pull.flatMap(x => x.s.map(z => +z.reps || 0)));
+  const B = [];
+  const add = (f, list) => list.forEach(([n, ok, r]) => B.push([f, n, !!ok, r]));
+  add("Sessions", [[1, 0], [10, 0], [25, 1], [50, 2], [100, 3], [250, 4]].map(([n, r]) => [n === 1 ? "First session" : n + " sessions", sessions >= n, r]));
+  add("Full weeks in a row", [[1, 0], [2, 1], [4, 2], [8, 3], [12, 4]].map(([n, r]) => [n === 1 ? "Full week" : n + " full weeks", bestRun >= n, r]));
+  add("Check-in streak", [[7, 1], [30, 2], [100, 4]].map(([n, r]) => [n + "-day check-in streak", st.check >= n, r]));
+  add("New bests", [[1, 0], [10, 1], [25, 2], [50, 3], [100, 4]].map(([n, r]) => [n === 1 ? "First new best" : n + " new bests", bests >= n, r]));
+  add("Hard sets", [[100, 1], [500, 2], [1000, 3], [5000, 5]].map(([n, r]) => [n.toLocaleString("en-GB") + " hard sets", hard >= n, r]));
+  add("Strength", [[1, 1], [2, 2], [3, 3], [4, 4]].map(([k, r]) => ["First muscle " + TIERS[k][0], top >= k, r]).concat([[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["Overall " + TIERS[k][0], ov >= k, r])));
+  add("Blocks", [["Life-adjusted record", recs.some(r => r.kind !== "best"), 1], ["Deload done", dayRows(9, "D1").some(loggedSets), 2], ["Block finished", [1,2,3,4,5,6,7,8,9].every(fullW), 3]]);
+  add("Bodyweight", [["First pull-up", pullMax >= 1, 1], ["10 pull-ups", pullMax >= 10, 3], ["Bench 1× bodyweight", ratio(/bench press/i) >= 1, 2],
+    ["Squat 1.5× bodyweight", ratio(/(?<!split |hack |belt |goblet |sissy )squat\b/i) >= 1.5, 3], ["Deadlift 2× bodyweight", ratio(/^(?!.*romanian).*deadlift/i) >= 2, 4]]);
+  const kept = ls.get("gl.badgesSeen", []) || []; B.forEach(b => { if (kept.includes(b[1])) b[2] = true; });
+  return B;
 }
 function regionPlan(w) {
   // planned weekly sets per region = sum over the week's exercises of sets x credit
