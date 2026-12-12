@@ -101,7 +101,7 @@ function syncBadge(err) {
   } else if (err?.code === "offline") {
     b.innerHTML = `<div class="msg warn"><b>${n} change${n > 1 ? "s" : ""} waiting</b> — no signal. They save when you are back online.<br><button type="button" data-act="flush">Try now</button></div>`;
   } else if (err) {
-    b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${esc(err.msg || "Google Sheets refused the change.")}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Discard</button></div>`;
+    b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${esc(err.msg || "Google Sheets refused the change.")}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`;
   }
 }
 addEventListener("online", () => flush());
@@ -133,9 +133,17 @@ function digest() {
     if (!prog[plain]) prog[plain] = { alt1: v[4] || "", alt2: v[5] || "", rest: v[13] || "90 s", cue: v[14] || "", machine: v[15] || "" };
     else if (!prog[plain].machine && v[15]) prog[plain].machine = v[15];
   }
-  const sd = String(tgt("Week 1 start") || "2026-12-14").split("-").map(Number);
-  start = new Date(sd[0], sd[1] - 1, sd[2]);
+  start = parseDay(tgt("Week 1 start")) || new Date(2026, 11, 14);
   nutriApply();
+}
+/* a sheet date as the app reads it: "2026-12-14" (the template's format), a sheet serial number ("46370", when the cell
+   lost its date format), or "14/12/2026" (UK format typed by hand). Anything else = null, so Today never shows "Invalid Date". */
+function parseDay(v) {
+  const t = String(v ?? "").trim(); let m;
+  if ((m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return new Date(+m[1], +m[2] - 1, +m[3]);
+  if ((m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) return new Date(+m[3], +m[2] - 1, +m[1]);
+  if (/^\d{5}(\.\d+)?$/.test(t)) { const d = new Date(SERIAL0 + Math.floor(+t) * 864e5); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); }
+  return null;
 }
 const tgt = label => { const r = (D?.targets || []).find(v => String(v[0] || "").startsWith(label)); return r ? r[1] : ""; };
 const tgtRow = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").startsWith(label)); return i < 0 ? null : i + 1; };
@@ -201,6 +209,11 @@ async function loadAll() {
   digest();
   try { if (await syncReview()) [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BP31", "'Weekly Review'!A3:BP6"]); } catch (_) {}   // next load tries again
   ls.set("gl.cache", D);
+  // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
+  // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
+  const mig = ls.get("gl.migW5", {});
+  if (settings.sheetId && !mig[settings.sheetId]) { mig[settings.sheetId] = 1; ls.set("gl.migW5", mig);
+    enqueue([{ range: "Log!W5", values: [['=MAX(0,AND($I5<>"",$J5<>"",N($J5)<=3)*1+AND($K5<>"",$L5<>"",N($L5)<=3)*1+AND($M5<>"",$N5<>"",N($N5)<=3)*1+AND($O5<>"",$P5<>"",N($P5)<=3)*1+AND($Q5<>"",$R5<>"",N($R5)<=3)*1-0.5*(REGEXMATCH($S5,"(^|[^A-Za-z@-])(G|LB|B|OM)([^A-Za-z]|$)")+REGEXMATCH($S5,"(^|[^A-Za-z@-])S([^A-Za-z]|$)")))']] }]); }
 }
 
 /* dates */
@@ -1476,7 +1489,7 @@ document.addEventListener("click", async ev => {
   if (act === "signin") return signIn(false);
   if (act === "reauth") return signIn(false);   // a tap = normal Google sign-in; the silent one runs on its own at start
   if (act === "flush") return flush();
-  if (act === "drop") { queue = []; ls.set("gl.queue", queue); syncBadge(); return; }
+  if (act === "drop") { queue.shift(); ls.set("gl.queue", queue); syncBadge(); flush(); return; }   // only the change Google refused; the sets behind it still save
   if (act === "reload") { await refresh(true); return; }
   if (act === "intro") { showOnboarding(); return; }
   if (act === "update") {
