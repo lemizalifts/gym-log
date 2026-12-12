@@ -1522,14 +1522,23 @@ function streaks() {
 }
 /* unlock pop-up: a badge earned since the last check shows for a few seconds. The first check on a phone only
    records what is already earned, so old badges never pop up. */
+const BADGE_VER = 3;   // raise when badges are added, so ones already earned from old logs are recorded without a pop-up
+let bdQueue = [];
 function badgeCheck() {
   if (!D || !rows.length) return;
-  const key = "gl.badgesSeen", seen = ls.get(key, null), now = badges().filter(b => b[2]).map(b => b[1]);
-  ls.set(key, [...new Set([...(seen || []), ...now])]); if (!seen) return;
+  const key = "gl.badgesSeen", seen = ls.get(key, null), now = badges().filter(b => b[2]).map(b => b[1]), newVer = ls.get("gl.badgeVer", 0) !== BADGE_VER;
+  ls.set(key, [...new Set([...(seen || []), ...now])]); ls.set("gl.badgeVer", BADGE_VER); if (!seen || newVer) return;
   const fresh = now.filter(n => !seen.includes(n)); if (!fresh.length) return;
+  const idle = !bdQueue.length; bdQueue.push(...fresh); if (idle) badgeShow();
+}
+// one pop-up at a time, 3 s each; more than 3 waiting become one "and N more"
+function badgeShow() {
+  if (!bdQueue.length) return;
   let el = $("bdtoast"); if (!el) { el = document.createElement("a"); el.id = "bdtoast"; el.href = "#progress"; el.setAttribute("role", "status"); document.body.append(el); }
-  el.innerHTML = `<i aria-hidden="true">★</i><span><b>Badge unlocked</b>${fresh.map(esc).join(" · ")}</span>`;
-  el.classList.add("on"); haptic && haptic("ok"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 4500);
+  const n = bdQueue.length > 3 ? bdQueue.length : 1, items = bdQueue.splice(0, n);
+  el.innerHTML = `<i aria-hidden="true">★</i><span><b>${n > 1 ? n + " badges unlocked" : "Badge unlocked"}</b>${esc(n > 1 ? items.slice(0, 2).join(" · ") + " and " + (n - 2) + " more" : items[0])}</span>`;
+  el.classList.add("on"); haptic && haptic("ok"); clearTimeout(el._t);
+  el._t = setTimeout(() => { el.classList.remove("on"); setTimeout(badgeShow, 450); }, 3000);
 }
 /* Badges (1.31.0): only from real progress. [family, name, earned, rarity 0-5]. Rarity uses the game ladder: grey common,
    green uncommon, blue rare, purple epic, gold legendary, red mythic. Once earned, a badge stays earned (gl.badgesSeen). */
@@ -1553,7 +1562,16 @@ function badges() {
   add("Strength", [[1, 1], [2, 2], [3, 3], [4, 4]].map(([k, r]) => ["First muscle " + TIERS[k][0], top >= k, r]).concat([[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["Overall " + TIERS[k][0], ov >= k, r])));
   add("Blocks", [["Life-adjusted record", recs.some(r => r.kind !== "best"), 1], ["Deload done", dayRows(9, "D1").some(loggedSets), 2], ["Block finished", [1,2,3,4,5,6,7,8,9].every(fullW), 3]]);
   const rb = ratio(/bench press/i), rs = ratio(/(?<!split |hack |belt |goblet |sissy )squat\b/i), rd = ratio(/^(?!.*romanian).*deadlift/i);
-  add("Bodyweight", [["First pull-up", pullMax >= 1, 1], ["10 pull-ups", pullMax >= 10, 3], ["20 pull-ups", pullMax >= 20, 4]]);
+  // best reps in one set of a bodyweight move (assisted, banded, machine, knee and incline versions do not count)
+  const repMax = re => Math.max(0, ...done.filter(x => re.test(x.plain) && !/assist|band|machine|knee|incline|kneel/i.test(x.plain)).flatMap(x => x.s.map(z => +z.reps || 0)));
+  const bwr = (label, re, steps) => { const m = repMax(re); return steps.map(([n, r]) => [n === 1 ? "First " + label.replace(/s$/, "") : n + " " + label, m >= n, r]); };
+  add("Bodyweight", [["First pull-up", pullMax >= 1, 1], ["10 pull-ups", pullMax >= 10, 3], ["20 pull-ups", pullMax >= 20, 4], ["30 pull-ups", pullMax >= 30, 5],
+    ...bwr("push-ups", /push-?up|press-?up/i, [[10, 0], [25, 1], [50, 3], [75, 4], [100, 5]]),
+    ...bwr("dips", /\bdips?\b/i, [[10, 1], [20, 2], [30, 3], [50, 5]]),
+    ...bwr("inverted rows", /inverted row/i, [[10, 0], [20, 2], [30, 4]]),
+    ...bwr("pistol squats", /pistol/i, [[1, 2], [10, 4]]),
+    ...bwr("muscle-ups", /muscle-?up/i, [[1, 3], [10, 5]]),
+    ...bwr("hanging leg raises", /hanging (leg|knee) raise|toes[- ]to[- ]bar/i, [[10, 1], [20, 3]])]);
   // estimated 1RM ÷ bodyweight; goals to aim for; top steps are flat numbers just under the best raw ratios on record (2026: bench 2.96x, squat 4.81x, deadlift 5.16x).
   add("Bench × bodyweight", [[1, 0], [1.25, 1], [1.5, 2], [2, 4], [2.5, 5]].map(([x, r]) => ["Bench " + x + "×", rb >= x, r]));
   add("Squat × bodyweight", [[1.5, 0], [2, 1], [2.5, 2], [3, 3], [3.5, 4], [4, 4], [4.5, 5]].map(([x, r]) => ["Squat " + x + "×", rs >= x, r]));
