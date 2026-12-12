@@ -24,9 +24,9 @@ Added 12 Dec 2026 from Kyle's app review. Order = what to build first. The rule 
 12. **Dedicated coach / creator-code model.** A user pays a small fee to follow one coach; the coach gets a revenue share for the clients they bring (like a creator code). Needs items 2 and 3 first, plus payments, a coach dashboard and UK consumer-law checks.
 
 ## Competition levels (lifts with real leaderboards only)
-Kyle, 12 Dec 2026. Only for squat, bench, deadlift, snatch, clean and jerk (and strongman events if data exists). Machines and the heatmap keep Beginner to World Class (gym standards, rarity colours since 1.29.0).
+Kyle, 12 Dec 2026. Only for powerlifting (squat, bench, deadlift), weightlifting (snatch, clean and jerk) and strongman max-load lifts (log press, axle press, axle deadlift, Atlas stone to shoulder or platform at max weight). Strongman timed or distance events (yoke, farmers, loading races) vary by implement and course, so they get no level. Machines and the heatmap keep Beginner to World Class (gym standards, rarity colours since 1.29.0).
 Levels: 1 Personal, 2 Gym / Club, 3 Local, 4 Regional (county or Home Nation), 5 National, 6 International, 7 Continental, 8 Global (world top 10), 9 World / Olympic (#1), 10 All-Time (world record).
-Colours above gold: red, cyan, pink, rainbow. Cut-offs must come from real meet results by sex, bodyweight class and federation (OpenPowerlifting for powerlifting; IWF results for weightlifting), tested vs untested kept apart. Research first, then build.
+Colours above gold: red, cyan, pink, rainbow. Cut-offs must come from real meet results by sex, bodyweight class and federation (OpenPowerlifting for powerlifting; IWF results for weightlifting; Strongman Archives for strongman), tested vs untested kept apart. Research first, then build.
 
 ## Personal protocol log (strictly passive)
 
