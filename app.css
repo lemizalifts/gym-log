@@ -858,7 +858,7 @@ html[data-skin] .pm{border-radius:inherit}
 .wl{padding:88px 0}
 .wi{height:44px;line-height:44px;text-align:center;scroll-snap-align:center;font:700 28px "Barlow Condensed",sans-serif;color:#ECE8DF;transform-origin:center;transition:color .15s;cursor:pointer}
 .wi.on{color:var(--red)}
-.wu{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:600 13px Inter,sans-serif;color:#9D978C;z-index:2;pointer-events:none}
+.wheelc .wu{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:600 13px Inter,sans-serif;color:#9D978C;z-index:2;pointer-events:none}
 /* goals */
 .obgoals{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .obgoal{position:relative;text-align:left;border-radius:16px;border:2px solid #3A3833;background:#181818;color:#ECE8DF;padding:14px 12px 12px;display:flex;flex-direction:column;gap:2px;min-height:106px;transition:transform .15s cubic-bezier(.2,.8,.2,1),border-color .2s,background .2s}
@@ -938,7 +938,7 @@ html[data-skin] .pm{border-radius:inherit}
 .obsched{margin-top:26px;text-align:center;font:600 16px Inter,sans-serif;color:#9D978C}
 .obsched b{font:700 44px/1 "Barlow Condensed",sans-serif;color:#ECE8DF;margin-right:2px}
 /* trial sign-up */
-.linkbtn{display:block;margin:14px auto 0;background:none;border:0;color:var(--mut);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:8px}
+.splash .linkbtn,.obfoot .linkbtn{display:block;margin:14px auto 0;background:none;border:0;color:var(--mut);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:8px}
 .spin{width:28px;height:28px;margin:18px auto 0;border-radius:50%;border:3px solid color-mix(in srgb,currentColor 20%,transparent);border-top-color:var(--pink,#FF2E7E);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
@@ -1016,6 +1016,10 @@ html[data-motion=less] *,html[data-motion=less] *::before,html[data-motion=less]
 /* new-user preview */
 #pvbar{position:fixed;z-index:60;left:50%;transform:translateX(-50%);top:calc(6px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px;padding:5px 6px 5px 14px;border-radius:999px;background:#FF2E7E;color:#fff;font:600 13px/1 Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #pvbar button{border:0;border-radius:999px;background:#fff;color:#111;font:700 13px/1 Inter,system-ui,sans-serif;padding:7px 12px}
+/* 1.20.1 layout fixes: Program table keeps Edit clear of the RIR column */
+table.t td:has(>.editbtn){width:1%;padding-left:10px;text-align:right}
+table.t .editbtn{padding:0 7px}
+@media (max-width:400px){table.t td.n,table.t th[style*="right"]{padding-left:10px}}
 
 /* v1.20 setup fixes: nothing scrolls, one tap moves on, own training days */
 .onboard .obpage{scrollbar-width:none}.onboard .obpage::-webkit-scrollbar{display:none}
