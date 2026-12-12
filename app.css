@@ -991,3 +991,13 @@ details.msec[open] .chev{transform:rotate(-135deg)}
 .fbitem.new{box-shadow:inset 3px 0 0 var(--pink,#FF2E7E);padding-left:10px}
 .fbmeta{display:flex;justify-content:space-between;gap:8px;font-size:14px}.fbmeta span{color:var(--mut);font-size:12px}
 .fbitem p{margin:6px 0 4px;white-space:pre-wrap}.fbwhere{font-size:12px;color:var(--mut)}
+
+/* Accessibility (1.18.0). Colour-blind safe: Okabe-Ito blue / yellow for good / warning, kept apart from each theme's
+   red for protan, deutan and tritan sight (checked with CVD simulation). Greyscale: no colour at all. */
+html[data-cv=safe]{--grn:light-dark(#0072B2,#56B4E9);--blu:light-dark(#0072B2,#56B4E9);--amb:light-dark(#9A7B00,#F0E442)}
+html[data-cv=grey]{filter:grayscale(1)}
+html[data-ts=l] body{zoom:1.12}
+html[data-ts=xl] body{zoom:1.25}
+html[data-contrast=more]{--mut:color-mix(in srgb,var(--ink) 82%,var(--bg));--line:color-mix(in srgb,var(--ink) 55%,var(--bg));--rule:color-mix(in srgb,var(--ink) 40%,var(--bg))}
+html[data-motion=less] *,html[data-motion=less] *::before,html[data-motion=less] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+.msec .secbody>p.mrow{border-top:0;margin:0;padding:6px 0 2px}
