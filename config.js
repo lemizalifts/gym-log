@@ -3,7 +3,7 @@ window.GYM_CONFIG = {
   clientId: "540297267904-dg1ugvr07lucp8d33gu139k73srqg3tl.apps.googleusercontent.com",
   redirectUri: "https://lemizalifts.github.io/gym-log/",
   sheetId: "1sBC_VKar7W9KgpwbaoNog4CvIOmywQFQ8mb3pok0b68",
-  version: "1.19.0",
+  version: "1.19.1",
   // Trial feedback: a Google Form the owner made (Note, Kind, Screen, Version, When, Name as short-answer questions).
   // id = the long id in the form's /d/e/<id>/viewform link; entries = entry.<n> names in this order: when, version, screen, kind, note, name.
   feedbackForm: { id: "1FAIpQLSfzVc8FYSiKZl-bFrOnYT1WsoNK8iX-BRED4ZkWodRGW04Zew", entries: ["entry.1533243561", "entry.432235491", "entry.1113937583", "entry.866719734", "entry.843062622", "entry.192226022"] }
