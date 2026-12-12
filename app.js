@@ -1554,10 +1554,10 @@ function badges() {
   add("Blocks", [["Life-adjusted record", recs.some(r => r.kind !== "best"), 1], ["Deload done", dayRows(9, "D1").some(loggedSets), 2], ["Block finished", [1,2,3,4,5,6,7,8,9].every(fullW), 3]]);
   const rb = ratio(/bench press/i), rs = ratio(/(?<!split |hack |belt |goblet |sissy )squat\b/i), rd = ratio(/^(?!.*romanian).*deadlift/i);
   add("Bodyweight", [["First pull-up", pullMax >= 1, 1], ["10 pull-ups", pullMax >= 10, 3], ["20 pull-ups", pullMax >= 20, 4]]);
-  // estimated 1RM ÷ bodyweight; the top step of each lift is world-class (mythic)
-  add("Bench × bodyweight", [[1, 1], [1.25, 2], [1.5, 3], [2, 4], [2.5, 5]].map(([x, r]) => ["Bench " + x + "×", rb >= x, r]));
-  add("Squat × bodyweight", [[1.5, 1], [2, 2], [2.5, 4], [3, 5]].map(([x, r]) => ["Squat " + x + "×", rs >= x, r]));
-  add("Deadlift × bodyweight", [[2, 1], [2.5, 2], [3, 3], [3.5, 4], [4, 5]].map(([x, r]) => ["Deadlift " + x + "×", rd >= x, r]));
+  // estimated 1RM ÷ bodyweight; goals to aim for: the top steps are raw world-record territory (mythic)
+  add("Bench × bodyweight", [[1, 0], [1.25, 1], [1.5, 2], [2, 3], [2.5, 4], [3, 5]].map(([x, r]) => ["Bench " + x + "×", rb >= x, r]));
+  add("Squat × bodyweight", [[1.5, 0], [2, 1], [2.5, 2], [3, 3], [3.5, 4], [4, 5], [4.5, 5]].map(([x, r]) => ["Squat " + x + "×", rs >= x, r]));
+  add("Deadlift × bodyweight", [[2, 0], [2.5, 1], [3, 2], [3.5, 3], [4, 4], [4.5, 5], [5, 5]].map(([x, r]) => ["Deadlift " + x + "×", rd >= x, r]));
   const kept = ls.get("gl.badgesSeen", []) || []; B.forEach(b => { if (kept.includes(b[1])) b[2] = true; });
   return B;
 }
