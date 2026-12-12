@@ -1554,10 +1554,10 @@ function badges() {
   add("Blocks", [["Life-adjusted record", recs.some(r => r.kind !== "best"), 1], ["Deload done", dayRows(9, "D1").some(loggedSets), 2], ["Block finished", [1,2,3,4,5,6,7,8,9].every(fullW), 3]]);
   const rb = ratio(/bench press/i), rs = ratio(/(?<!split |hack |belt |goblet |sissy )squat\b/i), rd = ratio(/^(?!.*romanian).*deadlift/i);
   add("Bodyweight", [["First pull-up", pullMax >= 1, 1], ["10 pull-ups", pullMax >= 10, 3], ["20 pull-ups", pullMax >= 20, 4]]);
-  // estimated 1RM ÷ bodyweight; goals to aim for; each top step is the best raw ratio on record (IPF raw, 2026: Perkins bench 2.96x and squat 4.81x, Slabic deadlift 5.16x). Equipped lifts left out.
-  add("Bench × bodyweight", [[1, 0], [1.25, 1], [1.5, 2], [2, 3], [2.5, 4], [2.96, 5]].map(([x, r]) => ["Bench " + x + "×" + (r === 5 ? " (raw record)" : ""), rb >= x, r]));
-  add("Squat × bodyweight", [[1.5, 0], [2, 1], [2.5, 2], [3, 3], [3.5, 4], [4, 4], [4.5, 5], [4.81, 5]].map(([x, r], k, a) => ["Squat " + x + "×" + (k === a.length - 1 ? " (raw record)" : ""), rs >= x, r]));
-  add("Deadlift × bodyweight", [[2, 0], [2.5, 1], [3, 2], [3.5, 3], [4, 4], [4.5, 4], [5, 5], [5.16, 5]].map(([x, r], k, a) => ["Deadlift " + x + "×" + (k === a.length - 1 ? " (raw record)" : ""), rd >= x, r]));
+  // estimated 1RM ÷ bodyweight; goals to aim for; top steps are flat numbers just under the best raw ratios on record (2026: bench 2.96x, squat 4.81x, deadlift 5.16x).
+  add("Bench × bodyweight", [[1, 0], [1.25, 1], [1.5, 2], [2, 4], [2.5, 5]].map(([x, r]) => ["Bench " + x + "×", rb >= x, r]));
+  add("Squat × bodyweight", [[1.5, 0], [2, 1], [2.5, 2], [3, 3], [3.5, 4], [4, 4], [4.5, 5]].map(([x, r]) => ["Squat " + x + "×", rs >= x, r]));
+  add("Deadlift × bodyweight", [[2, 0], [2.5, 1], [3, 2], [3.5, 3], [4, 4], [4.5, 4], [5, 5]].map(([x, r]) => ["Deadlift " + x + "×", rd >= x, r]));
   const kept = ls.get("gl.badgesSeen", []) || []; B.forEach(b => { if (kept.includes(b[1])) b[2] = true; });
   return B;
 }
