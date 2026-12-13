@@ -958,8 +958,8 @@ function modsDrawer() {
   const on = modsOf(x.name), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
   let el = $("modsheet"); if (!el) { el = document.createElement("div"); el.id = "modsheet"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="modclose" aria-label="Close">✕</button><h2>Modifiers</h2><span></span></div><div class="sheetbody">
-    <section class="card"><div class="nutlabel">${esc(nice(x.plain))}</div><p class="sub">Tap to turn on or off for today. Later weeks keep the plan. The card shows how to do each one.</p>
-    <div class="modlist">${MODORD.map(k => `<button type="button" class="modrow${on.includes(k) ? " on" : ""}" data-act="modtog" data-k="${k}" aria-pressed="${on.includes(k)}"><span class="mmain">${modBadge(k, MODFULL[k])}</span><span class="mchk" aria-hidden="true"></span></button>`).join("")}</div>
+    <section class="card"><div class="nutlabel">${esc(nice(x.plain))}</div><p class="sub">Tap a badge to turn it on or off for today. Later weeks keep the plan.</p>
+    <div class="chips modpick">${MODORD.map(k => `<button type="button" class="${on.includes(k) ? "on" : ""}" data-act="modtog" data-k="${k}" aria-pressed="${on.includes(k)}">${modBadge(k, MODFULL[k])}</button>`).join("")}</div>
     ${ss ? `<p class="sub">${modBadge("SS")} This exercise is in a superset. To change the pair, use Session tools › Add exercise.</p>` : ""}</section>
     <section class="card"><div class="nutlabel">Badge key</div><div class="modkey">${Object.keys(MODS).map(k => `<div class="mkrow">${modBadge(k)}<span><b>${esc(MODFULL[k])}.</b> ${esc(MODKEY[k])}</span></div>`).join("")}</div></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));

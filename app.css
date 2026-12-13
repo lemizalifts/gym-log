@@ -1239,14 +1239,8 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .chips.modpick button.on{opacity:1;outline:2.5px solid var(--ink);outline-offset:1px;border-radius:8px}
 .chips.modpick .mb{height:30px;font-size:13px}
 /* modifiers drawer */
-.modlist{display:grid;gap:8px;margin-top:10px}
-.modrow{appearance:none;display:grid;grid-template-columns:1fr 26px;align-items:center;gap:10px;text-align:left;width:100%;padding:10px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
-.mmain{display:flex;align-items:center}.modrow .mb{height:30px;font-size:13px}
-.mchk{width:24px;height:24px;border:2px solid var(--line);border-radius:4px;box-sizing:border-box}
-.modrow.on{border-color:var(--ink);box-shadow:3px 3px 0 var(--pink,#FF2E7E)}
-.modrow.on .mchk{background:var(--ink);border-color:var(--ink);position:relative}
-.modrow.on .mchk::after{content:"";position:absolute;left:6px;top:2px;width:6px;height:11px;border:solid var(--card);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
-.modkey{display:grid;gap:10px;margin-top:8px}
+#modsheet .modpick{margin-top:10px}
+.modkey{display:grid;gap:8px;margin-top:8px}
 .mkrow{display:grid;grid-template-columns:124px 1fr;gap:10px;align-items:start;font-size:13px;line-height:1.35;color:var(--mut)}
 .mkrow .mb{justify-self:start}.mkrow b{color:var(--ink)}
 #pSS{height:44px;border:2px solid var(--line);border-radius:6px;background:var(--card);padding:0 10px;font-size:16px;width:100%;color:var(--ink)}
