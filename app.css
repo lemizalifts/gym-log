@@ -1226,17 +1226,18 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .tags{align-items:center;gap:6px}
 .tags.compact{gap:8px}
 .tags .mb{margin:0}
-/* the merge: each label is pulled in on itself, comes back as a tile a little too big, then shakes into place */
+/* the merge: each label is pulled in on itself, comes back as a tile a little too big, then shakes into place.
+   It waits .7 s: the Modifiers drawer needs .42 s to slide away, and the card must be in full view first */
 @keyframes mbIn{0%{width:var(--w,96px);height:26px;border-radius:4px;background:var(--card);border-color:var(--ink);--ic:var(--c);box-shadow:none;transform:none}
   38%{width:30px;height:30px;border-radius:7px;background:var(--c);border-color:var(--c);transform:scale(.45)}
   58%{transform:scale(1.22) rotate(0)}70%{transform:scale(1) rotate(-9deg)}82%{transform:rotate(6deg)}92%{transform:rotate(-3deg)}100%{transform:none}}
 @keyframes mbInT{0%{max-width:120px;padding-left:5px;opacity:1}30%,100%{max-width:0;padding-left:0;opacity:0}}
 @keyframes mbOut{0%{transform:scale(.7)}55%{transform:scale(1.08)}100%{transform:none}}
 @keyframes mbOutT{0%{max-width:0;opacity:0}100%{max-width:220px;opacity:1}}
-.tags.morph-in .mb{animation:mbIn .62s cubic-bezier(.3,.7,.3,1) both;animation-delay:calc(.34s + var(--i,0) * .05s)}
-.tags.morph-in .mbt{animation:mbInT .62s ease both;animation-delay:calc(.34s + var(--i,0) * .05s)}
-.tags.morph-out .mb{animation:mbOut .4s cubic-bezier(.3,.7,.3,1) both;animation-delay:calc(.34s + var(--i,0) * .05s)}
-.tags.morph-out .mbt{animation:mbOutT .4s ease both;animation-delay:calc(.34s + var(--i,0) * .05s)}
+.tags.morph-in .mb{animation:mbIn .62s cubic-bezier(.3,.7,.3,1) both;animation-delay:calc(.7s + var(--i,0) * .05s)}
+.tags.morph-in .mbt{animation:mbInT .62s ease both;animation-delay:calc(.7s + var(--i,0) * .05s)}
+.tags.morph-out .mb{animation:mbOut .4s cubic-bezier(.3,.7,.3,1) both;animation-delay:calc(.7s + var(--i,0) * .05s)}
+.tags.morph-out .mbt{animation:mbOutT .4s ease both;animation-delay:calc(.7s + var(--i,0) * .05s)}
 .ssgroup>.ssh b .mb{height:28px;font-size:11px}
 .fin>div+div{margin-top:6px}.fin b{font-weight:700}
 /* 1.36.0: superset cards are tighter (same content: setup, first-time boxes and loads all stay) */
