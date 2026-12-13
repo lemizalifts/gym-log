@@ -1254,3 +1254,7 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .issrow b{margin-right:6px}.issrow .iconbtn{width:32px;height:32px;flex:none}
 .pq .sub{font-weight:400;font-size:12px}
 .chips.issT~.pq,.issT~.pq,.f>.pq:first-of-type{font-size:14px;font-weight:600;margin:10px 0 6px}
+/* 1.39.0 lift variants: picker on the card, tag on saved sets, sibling chips in history */
+.vpick{margin:8px 0 4px;font-size:14px}.vpick summary{cursor:pointer;color:var(--mut)}.vpick summary b{color:var(--ink)}.vpick .chips{margin-top:6px;flex-wrap:wrap}.vpick .sub{margin:6px 0 0;font-size:12px}
+.set .n .vtag{display:block;font-size:9px;line-height:1.1;letter-spacing:.02em;text-transform:uppercase;color:var(--orange,#FF5A1F)}
+.vsib{margin:6px 0 10px;flex-wrap:wrap}

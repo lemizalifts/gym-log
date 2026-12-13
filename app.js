@@ -138,7 +138,7 @@ function parseRow(v, i) {
   v = v || [];
   const g = k => v[k] ?? "";
   return { added: i + 5 >= ADD0, orig: stripTags(g(2)), r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: g(4), rir: g(5), last: g(6),
-    load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(29 + k), split: g(34 + k), part: g(39 + k), side: (String(g(44) || "").split(",")[k] || "") })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26), vr: g(45) };
+    load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(29 + k), split: g(34 + k), part: g(39 + k), side: (String(g(44) || "").split(",")[k] || ""), v: (String(g(46) || "").split(",")[k] || "").trim() })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26), vr: g(45) };
 }
 function digest() {
   if (!D) return;
@@ -225,17 +225,17 @@ function nutriApply() {
 /* columns added in 1.26.0: Log AT = machine variant used; Machines K = equipment tags, L = gym tag, M = spare.
    Older sheets are 45 (Log) and 10 (Machines) columns wide, so the grid grows once per sheet before the first read. */
 async function ensureGrid() {
-  const g = ls.get("gl.grid26", {}); if (!settings.sheetId || g[settings.sheetId]) return;
+  const g = ls.get("gl.grid37", {}); if (!settings.sheetId || g[settings.sheetId]) return;
   const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), reqs = [];
-  for (const [t, n] of [["Log", 46], ["Machines", 13]]) { const sh = (m.sheets || []).find(z => z.properties.title === t)?.properties;
+  for (const [t, n] of [["Log", 47], ["Machines", 13]]) { const sh = (m.sheets || []).find(z => z.properties.title === t)?.properties;
     if (sh && sh.gridProperties.columnCount < n) reqs.push({ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: n - sh.gridProperties.columnCount } }); }
   if (reqs.length) await api("POST", ":batchUpdate", { requests: reqs });
-  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4", values: [["Machine variant"]] }, { range: "Machines!K1:L1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym"]] }] });
-  g[settings.sheetId] = 1; ls.set("gl.grid26", g);
+  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4:AU4", values: [["Machine variant", "Set variants (paused, closegrip ...)"]] }, { range: "Machines!K1:L1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym"]] }] });
+  g[settings.sheetId] = 1; ls.set("gl.grid37", g);
 }
 async function loadAll() {
   await ensureGrid();
-  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:M200", "Log!A5:AT700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
+  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:M200", "Log!A5:AU700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
   digest();
   try { if (await syncReview()) [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BP31", "'Weekly Review'!A3:BP6"]); } catch (_) {}   // next load tries again
@@ -710,7 +710,7 @@ function sessionsOf(x, before = true) {
    R4 = R3 on the same exercise in 2 sessions in a row: the lift goes to the weekly review. A good set never adds load. */
 const dnum = y => y.week === 0 ? (DAYI[y.day] ?? 0) - 4 : (y.week - 1) * 7 + (DAYI[y.day] ?? 0);
 function firstSet(y) {
-  const z = y.s.find(q => q.reps !== ""); if (!z) return null;
+  const z = y.s.find(q => q.reps !== "" && !q.v); if (!z) return null;
   const r = num(z.reps), q = z.rir === "" ? rirT(y.rirBase ?? y.rir) : num(z.rir), w = sLoad(y, z);
   if (r == null || q == null || !w || r > 12 || q >= 4) return null;
   return { r, q, w, e: w * (1 + (r + q) / 30) };
@@ -762,7 +762,7 @@ function rirBias() {
   const diffs = [];
   for (const y of rows) {
     const L = num(y.load); if (L == null || techOf(y.flag).length) continue;
-    const ss = y.s.map(z => ({ r: num(z.reps), q: num(z.rir), w: sLoad(y, z) ?? L })).filter(z => z.r != null && z.q != null);
+    const ss = y.s.filter(z => !z.v).map(z => ({ r: num(z.reps), q: num(z.rir), w: sLoad(y, z) ?? L })).filter(z => z.r != null && z.q != null);
     const f = ss.findIndex(z => z.q === 0); if (f <= 0) continue;
     const capF = ss[f].w * (1 + ss[f].r / 30);
     for (let j = 0; j < f; j++) { const e = ss[j]; if (e.q < 2) continue;
@@ -775,18 +775,21 @@ function rirBias() {
 const effQ = q => q >= 3 ? q + rirBias().bias : q >= 2 ? q + 0.6 * rirBias().bias : q;
 function capOf(p, t) {
   const L = num(p.load);
-  const sets = p.s.filter(z => z.reps !== "").map(z => ({ r: +z.reps, q: effQ(z.rir === "" ? t : +z.rir), w: sLoad(p, z) ?? L }));
+  const sets = p.s.filter(z => z.reps !== "" && (p._real || !z.v)).map(z => ({ r: +z.reps, q: effQ(z.rir === "" ? t : +z.rir), w: sLoad(p, z) ?? L }));
+  if (!sets.length) return { cap: 0, sets, Lw: L };
   return { cap: Math.max(...sets.map((z, k) => z.w * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k))), sets, Lw: sets.reduce((a, z) => Math.max(a, z.w), 0) || L };
 }
 function coach(x) {
   const [lo, hi] = range(x.reps), t = rirT(x.rir), p = prevDone(x);
   if (!p) return { none: true, reps: lo, hi, t };
   const L = num(p.load), st = stepFor(x, L);
-  const sets = p.s.filter(z => z.reps !== "").map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, w: sLoad(p, z) ?? L }));
+  const sets = p.s.filter(z => z.reps !== "" && !z.v).map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, w: sLoad(p, z) ?? L }));
+  if (!sets.length) return { none: true, reps: lo, hi, t };
   if (x.week === 9) return { load: Math.max(...sets.map(z => z.w)) || L, reps: lo, t: 3.5, why: "Deload · same load, stop at RIR 3–4, no finisher" };
   // capacity: best set estimate; later sets are done tired, so they count a little more (about 1 rep per set)
   // lookback: the last 3 sessions. One bad day (3%+ below the session before) holds; two in a row lowers the target.
-  const hist = sessionsOf(x).slice(0, 3).map(y => capOf(y, t));
+  const hist = sessionsOf(x).slice(0, 3).map(y => capOf(y, t)).filter(h => h.cap > 0);
+  if (!hist.length) return { none: true, reps: lo, hi, t };
   let cap = hist[0].cap, oneOff = false;
   if (hist[1] && cap < hist[1].cap * 0.97 && !(hist[2] && hist[1].cap < hist[2].cap * 0.97)) { cap = hist[1].cap * 0.985; oneOff = true; }
   cap *= 1.01;
@@ -879,8 +882,10 @@ function taPrefill(x, co) {
 }
 /* ===== exercise history ===== */
 function sessDate(y) { const i = y.week === 0 ? DAYI[y.day] : (y.week - 1) * 7 + 4 + DAYI[y.day]; return fmtDate(dateForIndex(i)); }
+const histKey = n => { const v = varOfName(n); return v ? varKey(v.parent, v.code) : n; };
 function openHistory(x) {
-  const all = rows.filter(y => y.plain === x.plain && loggedSets(y)).sort((a, b) => tkey(b) - tkey(a));
+  const hk = x.key || histKey(x.plain), V = vrows(), all = V.filter(y => keyOf(y) === hk && loggedSets(y)).sort((a, b) => tkey(b) - tkey(a));
+  const par = (vMeta[hk] || {}).parent || hk, sib = [...new Set(V.map(keyOf))].filter(k => k !== hk && (k === par || (vMeta[k] || {}).parent === par) && V.some(y => keyOf(y) === k && loggedSets(y)));
   const t = rirT(x.rir), caps = all.map(y => capOf(y, t).cap);
   const best = all.length ? Math.max(...caps) : 0;
   const W = 340, H = 110, L = 8, Rr = 8, T = 10, B = 18, pts = all.map((y, k) => [all.length - 1 - k, caps[k]]).reverse();
@@ -896,13 +901,13 @@ function openHistory(x) {
   }).join("") || `<div class="empty">No sessions logged yet.</div>`;
   let el = $("history"); if (!el) { el = document.createElement("div"); el.id = "history"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="histclose" aria-label="Close">✕</button><h2>${esc(shortName(x))}</h2><span></span></div>
-    <div class="sheetbody"><div class="sub">${all.length} session${all.length === 1 ? "" : "s"} · line = strength estimate (load × reps × effort)</div>${chart}${list}</div>`;
+    <div class="sheetbody"><div class="sub">${all.length} session${all.length === 1 ? "" : "s"} · line = strength estimate (load × reps × effort)${vMeta[hk] ? ". Own PBs and score; does not count for " + esc(nice(par)) : ""}</div>${sib.length ? `<div class="chips sm vsib">${sib.map(k => `<button type="button" data-hist="${esc(k)}">${esc(k === par ? nice(par) + " (standard)" : varLabel(vMeta[k].code))}</button>`).join("")}</div>` : ""}${chart}${list}</div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-act=histclose]")) { $("history")?.classList.remove("on"); return; }
   const hl = ev.target.closest("[data-hist]");
-  if (hl) { const n = hl.dataset.hist; const x = rows.find(y => y.plain === n) || { plain: n, rir: "2", reps: "8-12", week: 99, day: "D6", s: [] }; openHistory(x); return; }
+  if (hl) { const n = hl.dataset.hist; const x = rows.find(y => y.plain === n) || { plain: n, key: n, rir: "2", reps: "8-12", week: 99, day: "D6", s: [] }; openHistory(x); return; }
   const h = ev.target.closest("[data-a=hist]"); if (!h) return;
   const c = h.closest(".card[data-i]"); if (c) openHistory(rows[+c.dataset.i]);
 });
@@ -964,7 +969,7 @@ function platePathLine(x, W, bar) {
 }
 function perSetDiff(p) { return !!p && p.s.some(z => z.reps !== "" && z.load && num(z.load) !== num(p.load)); }
 function setsText(p) {
-  const ss = p.s.filter(z => z.reps !== "").map(z => z.part ? Object.assign({}, z, { reps: z.reps + "+" + z.part + "p" }) : z);
+  const ss = p.s.filter(z => z.reps !== "").map(z => z.part ? Object.assign({}, z, { reps: z.reps + "+" + z.part + "p" }) : z).map(z => z.v ? Object.assign({}, z, { reps: z.reps + " " + varLabel(z.v).toLowerCase() }) : z);
   if (ss.some(z => z.split)) return ss.map(z => (z.split ? z.split.replace(/\//g, "·") : (z.load || p.load)) + "×" + z.reps).join(", ") + " (B·M·E kg)";
   if (!perSetDiff(p)) return p.load + " kg × " + ss.map(z => z.reps).join(", ");
   return ss.map(z => (z.load || p.load) + "×" + z.reps).join(", ") + " kg";
@@ -1000,6 +1005,12 @@ function setupBox(x) {
     ${u ? `<button type="button" class="btn alt" data-a="mdone">Done</button>` : ""}
     <p class="sub">You log the number the machine shows. Change this later in Plan › Exercises, or tap "Load" on this card.</p></div>`;
 }
+// variant for the next sets saved on this card (paused, close grip ...): own PB and score, not the standard lift's
+function varPick(x) {
+  const ch = varOfName(x.plain) ? [] : varChoices(x.plain) || []; if (!ch.length) return "";
+  const cur = x._var || "";
+  return `<details class="vpick"${cur ? " open" : ""}><summary>Variant: <b>${esc(cur ? varLabel(cur) : "Standard")}</b></summary><div class="chips sm">${["", ...ch].map(c => `<button type="button" data-a="var" data-v="${c}" class="${cur === c ? "on" : ""}">${esc(c ? varLabel(c) : "Standard")}</button>`).join("")}</div><p class="sub">Sets saved while a variant is picked get their own PB and score, and don't count for ${esc(nice(x.plain))}.</p></details>`;
+}
 function card(x, i) {
   const ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1], mods = modsOf(x.name), fin = mods.includes("LP") ? "LP" : mods.includes("SH") ? "SH" : null;
   const p = prog[x.plain] || {}, rs = dayRows(week, day), inSS = ss && slides(rs).some(g => g.length > 1 && g.includes(x));
@@ -1031,10 +1042,10 @@ function card(x, i) {
       <input type="hidden" id="ld${i}" data-a="load" value="${fmtKg(splitTot(sp))}">
       ${co.load != null && !co.none ? `<div class="hint">Coach: ${fmtKg(co.load)} kg total. Change goes on <b>Begin</b> (stretch hardest).</div>` : ""}${tog}`; })()}
   ${needsSetup(x) && (!machOf(mk(x)).unit || x._setup) ? setupBox(x) : ""}${!isTA(x) && machOf(mk(x)).bar != null && hasTag(mk(x), "plate", "smith") && (!minPlate(mk(x)) || x._setup) ? plateSetup(x) : ""}${machOf(mk(x)).sides === "uni" && x._sidehint ? `<p class="sub">Log what one side moves. On a pin stack moved by one arm, that is the whole stack.</p>` : ""}
-  <div class="sh"><span>Set</span><span style="text-align:center">${uni ? "Reps L · R" : "Reps"}</span><span style="text-align:center">Reps in reserve</span><span></span></div>`;
+  ${varPick(x)}<div class="sh"><span>Set</span><span style="text-align:center">${uni ? "Reps L · R" : "Reps"}</span><span style="text-align:center">Reps in reserve</span><span></span></div>`;
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
-    h += `<div class="set ${saved ? "saved" : ""}" data-k="${k}" data-part="${esc(s.part || "")}"><button type="button" class="n" data-a="part" aria-label="Set ${k + 1}: add sloppy or partial reps">${k + 1}${s.part ? `<small>+${esc(s.part)}</small>` : ""}</button>
+    h += `<div class="set ${saved ? "saved" : ""}" data-k="${k}" data-part="${esc(s.part || "")}"><button type="button" class="n" data-a="part" aria-label="Set ${k + 1}: add sloppy or partial reps">${k + 1}${s.part ? `<small>+${esc(s.part)}</small>` : ""}${s.v && saved ? `<small class="vtag">${esc(varLabel(s.v))}</small>` : ""}</button>
     ${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (lastReps[k] || clo) : co.reps)}" value="${esc(s.reps)}" data-a="reps">`}
     <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}</div>
     <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
@@ -1213,10 +1224,11 @@ async function wake(on) {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && route === "train") wake(true); });
 function rowVals(x) { return [x.load, ...x.s.flatMap(s => [s.reps, s.rir])]; }
 const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(",") : "";
+const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
 const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || x.load));
 const sLoad = (x, z) => num(z.load) ?? num(x.load);
 async function writeLog(x, kind) {
-  const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AT${x.r}`, values: [["'" + sideStr(x), textSafe(x.vr || "")]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => z.part || "")] }]
+  const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AU${x.r}`, values: [["'" + sideStr(x), textSafe(x.vr || ""), varStr(x)]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => z.part || "")] }]
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   cacheLog(x);
@@ -1229,7 +1241,7 @@ async function writeLog(x, kind) {
 function cacheLog(x) {
   const v = D.log[x.r - 5] || (D.log[x.r - 5] = []); while (v.length < 23) v.push("");
   [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
-  while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x);
+  while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 47) v.push(""); v[46] = varStr(x);
   ls.set("gl.cache", D);
 }
 function markSessionDone() {
@@ -1444,7 +1456,7 @@ function viewProgress() {
   S.streak = `<section class="card"><div class="kpis"><div class="kpi"><div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
     ${[...new Set(bd.map(b => b[0]))].map(f => `<div class="bdfam"><b>${f}</b><div class="badges">${bd.filter(b => b[0] === f).map(([, n, ok, r]) => `<span class="badge ${ok ? "ok" : "lock"}" style="--rc:${RARITY[r]}" title="${RARITY_N[r]}">${ok ? "✓ " : ""}${esc(n)}</span>`).join("")}</div></div>`).join("")}
     <div class="rlegend">${RARITY.map((c, k) => `<span><i style="background:${c}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
-  S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, plus life-adjusted records: your best on low sleep, red recovery, a deficit day or a comeback.</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(r.y.plain)}"><b>${esc(nice(r.y.plain))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet. Beat an earlier session of any exercise to start the list.</p>`}</section>`;
+  S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, plus life-adjusted records: your best on low sleep, red recovery, a deficit day or a comeback.</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(nice(keyOf(r.y)))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet. Beat an earlier session of any exercise to start the list.</p>`}</section>`;
   const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
   if (sub === "body" && settings.drive) drawPhotos();
@@ -1623,9 +1635,9 @@ function lifeTags(y) {
 function records() {
   // every logged session, newest first, with what it achieved
   const out = [], byEx = {};
-  const sess = rows.filter(y => loggedSets(y) && num(y.load) != null).sort((a, b) => tkey(a) - tkey(b));
+  const sess = vrows().filter(y => loggedSets(y) && num(y.load) != null).sort((a, b) => tkey(a) - tkey(b));
   for (const y of sess) {
-    const c = capOf(y, rirT(y.rir)).cap, hist = byEx[y.plain] || [], tags = lifeTags(y);
+    const c = capOf(y, rirT(y.rir)).cap, hist = byEx[keyOf(y)] || [], tags = lifeTags(y);
     const best = hist.length ? Math.max(...hist.map(h => h.c)) : null;
     const top = y.s.filter(z => z.reps !== "").reduce((a, z) => { const w = sLoad(y, z) || 0; return !a || w > a.w || (w === a.w && +z.reps > a.r) ? { w, r: +z.reps } : a; }, null);
     if (best != null && c > best * 1.005) out.push({ y, kind: "best", label: "New best", tags, top });
@@ -1635,7 +1647,7 @@ function records() {
         if ((!same.length || c > Math.max(...same.map(h => h.c))) && c >= best * 0.95) { out.push({ y, kind: k, label: "Best on " + l.toLowerCase().replace(/^slept /, "") , tags, top }); break; }
       }
     }
-    hist.push({ c, tags }); byEx[y.plain] = hist;
+    hist.push({ c, tags }); byEx[keyOf(y)] = hist;
   }
   return out.reverse();
 }
@@ -1943,7 +1955,7 @@ document.addEventListener("click", async ev => {
   if (a === "rir") { setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); return; }
   if (a === "reset") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
-    x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…";
+    x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…";
     rerender(); await writeLog(x, "all"); rerender(); return;
   }
   if (a === "remove") {
@@ -1952,6 +1964,7 @@ document.addEventListener("click", async ev => {
     enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AR${r}`, values: [Array(15).fill("")] }]);
     return;
   }
+  if (a === "var") { x._var = b.dataset.v || ""; rerender(); return; }
   if (a === "save") {
     haptic("tap");
     const k = +setEl.dataset.k, on = setEl.querySelector(".rir .on"), cur = x.s[k], coSave = coach(x);
@@ -1960,12 +1973,12 @@ document.addEventListener("click", async ev => {
     const reps = sv ? (sv.filter(Boolean).length ? String(Math.min(...sv.filter(Boolean).map(Number))) : "") : setEl.querySelector("[data-a=reps]").value.trim();   // one-side lifts: the weaker side counts (plan: match it)
     if (cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && String(Math.min(4, +cur.rir)) === on.dataset.v) {
       if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Clear"; setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
-      x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; }
+      x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; }
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Reps must be whole numbers"); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
-    const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; x.s[k] = { reps, rir: on.dataset.v, load: lv, part: setEl.dataset.part || "", side, split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
+    const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; x.s[k] = { reps, rir: on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     stampSet(x, k, coSave); audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); markSessionDone();
     if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
@@ -1990,11 +2003,14 @@ document.addEventListener("click", async ev => {
 function sessKey() { return week + "|" + day; }
 function stampSession() { const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now(); m[k] = m[k] || { start: n }; m[k].end = n; ls.set("gl.sess", m); }
 const setIdx = (L, s) => L * (1 + (+s.reps + (s.rir === "" ? 0 : +s.rir)) / 30);
+// first set of the session against first sets of earlier sessions of the same lift; variant sets only against that variant
 function isPR(x) {
-  const L = num(x.load); if (L == null || x.s[0].reps === "") return false;
-  const me = setIdx(L, x.s[0]); let best = 0, any = false;
-  for (const y of rows) if (y !== x && y.plain === x.plain && tkey(y) < tkey(x) && y.s[0].reps !== "" && num(y.load) != null) { any = true; best = Math.max(best, setIdx(num(y.load), y.s[0])); }
-  return any && me > best * 1.005;
+  const L = num(x.load); if (L == null) return false;
+  const V = vrows(), first = y => y.s.find(z => z.reps !== "");
+  return V.filter(p => (p._real || p) === x && first(p)).some(p => {
+    const me = setIdx(sLoad(p, first(p)) ?? L, first(p)); let best = 0, any = false;
+    for (const y of V) if ((y._real || y) !== x && keyOf(y) === keyOf(p) && tkey(y) < tkey(x) && first(y) && num(y.load) != null) { any = true; best = Math.max(best, setIdx(sLoad(y, first(y)) ?? num(y.load), first(y))); }
+    return any && me > best * 1.005; });
 }
 function nutshell() {
   const rs = dayRows(week, day), m = ls.get("gl.sess", {})[sessKey()] || {};
@@ -3144,7 +3160,7 @@ const FREE = /\bDB\b|dumbbell|barbell|romanian|\brdl\b|pull-?up|chin-?up|\bdip/i
 const stdOf = n => {
   const m = ((prog[n] || {}).machine || "") + " " + (((D.mach || [])[machRow(n)] || [])[6] || ""); if (/cable fly/i.test(n) && /pec|hoist|machine/i.test(m)) n = "machine fly";
   const e0 = GSTD.find(s => s.rx.test(n)); if (!e0 || e0.g === "-" || !e0.M) return null;
-  const e = e0.k === "dip" && isMachDip(n) ? stdMachDip() : e0.k === "calf" && isStandCalf(n) ? stdCalf() : e0;
+  const e = e0.k === "dip" && isMachDip(n) ? stdMachDip() : e0.k === "calf" ? (isStandCalf(n) ? stdCalf("calf") : stdCalf0(e0)) : e0.k === "seated_calf" ? stdCalf("seated_calf") || e0 : e0.k === "bench" ? stdTng(e0) : e0;
   return { t: e, g: e.g, key: e.k, unit: e.u, bw: /^bodyweight/.test(e.u), est: e.g === "D", measured: machOf(n).cal === "scale" };
 };
 /* 1.37.0 (feedback items 2 and 5). A seated dip machine is not a bodyweight dip: the number on the machine is the load, no
@@ -3160,12 +3176,18 @@ function stdDerived(key, base, f, extra) {
   return (stdCache[key] = Object.assign({}, base, { k: key, M: mk2(base.M), F: base.F ? mk2(base.F) : mk2(base.M) }, extra));
 }
 function stdMachDip() { const d = GSTD.find(s => s.k === "dip"), c = RULES().machineDip || {}; return stdDerived("machine_dip", d, v => v * (c.factor ?? 1), { g: c.grade || "D", u: "total", re: "machine dip" }); }
-function stdCalf() {
-  const b = GSTD.find(s => s.k === "calf"), c = RULES().calf || {};
-  if (c.M) return stdCache.calf_standing || (stdCache.calf_standing = Object.assign({}, b, { k: "calf_standing", M: c.M, F: c.F || c.M, g: c.grade || "C", u: "bodyweight + added" }));
-  const s0 = c.scale0 ?? 1, s1 = c.topScale ?? 1.35;
-  return stdDerived("calf_standing", b, (v, j, bw) => v * (s0 + (s1 - s0) * j / 4) + bw, { g: c.grade || "D", u: "bodyweight + added", re: "standing calf" });
+// calf tables from the research file (rules.js): standing = total incl. bodyweight, seated = machine only
+function stdCalf(k) {
+  const b = GSTD.find(s => s.k === (k === "calf" ? "calf" : "seated_calf")), c = (RULES().calf || {})[k]; if (!b) return null;
+  if (!c) return k === "calf" ? stdDerived("calf_standing", b, (v, j, bw) => v * (1 + 0.35 * j / 4) + bw, { g: "D", u: "bodyweight + added" }) : b;
+  const key = k === "calf" ? "calf_standing" : "seated_calf_v2";
+  return stdCache[key] || (stdCache[key] = Object.assign({}, b, { k: key, M: c.M, F: c.F, g: c.grade || b.g, u: c.bw ? "bodyweight + added" : "total" }));
 }
+// leg-press / smith / donkey calf raises that do not carry the body keep the old machine-only table
+const stdCalf0 = e0 => e0;
+// the bench table is competition (paused) bench from OPL; a normal touch-and-go gym bench is ~4% stronger (Garcia-Ramos 2021)
+const TNG = 1.04;
+const stdTng = e0 => stdDerived("bench_tng", e0, v => v * TNG, { g: e0.g });
 // uncertainty of one lift as a fraction of the load (SCORING-RULES.md rule 1): standard grade term + machine term
 const SIG_G = { A: 0.05, B: 0.15, C: 0.25, D: 0.40 };
 function sigOf(n, st) { const T = tagsOf(n), mach = !st.measured && !T.some(t => ["bar", "free", "bw"].includes(t)) && T.some(t => ["pin", "plate", "cable", "smith"].includes(t)) ? 0.2 : 0, g = SIG_G[st.g] ?? 0.4; return Math.sqrt(g * g + mach * mach); }
@@ -3208,51 +3230,157 @@ function bwAt(i) {
   for (let j = Math.min(i ?? 1e9, D.daily.length - 1); j >= 0; j--) { const v = num(dval(j, "J")) ?? num(dval(j, "I")); if (v) return v; }
   return num(tgt("Current bodyweight")) || num(tgt("Start bodyweight")) || 77;
 }
-/* e1RM (1.37.0, feedback item 5, agreed 13 Dec). L1: reps in reserve count as reps (full credit to 2 RIR, part credit 3-5).
-   L2: each lift class has its own rep curve (lower body and machines give more reps per % of 1RM), reps above 12 taper.
-   L3: soft ceiling: near the record for the lift at this bodyweight each extra rep adds only ~1.5 kg (no hard cap).
-   The estimate is a confidence-weighted blend of the sets near the best one, shown as a range. Machine leverage is NOT
-   in here; it stays in the score's sigma. Constants: rules.js (placeholders until the research file). */
+/* Lift variants (1.39.0, feedback item 11, agreed 13 Dec). A variant (paused, close grip, Larsen ...) is a tag on a set, or
+   part of the exercise name ("Paused bench press"). It has its own PB, e1RM, history and strength table (parent table x ratio,
+   rules.js), does NOT feed the parent lift's score or PBs, and still feeds the muscle scores. Flat / incline / decline stay
+   their own standard lifts. Competition levels take bench from paused sets (competition form) when there are any. */
+const VAR_LBL = { paused: "Paused", longpause: "Long pause", closegrip: "Close grip", larsen: "Larsen", spoto: "Spoto", feetup: "Feet up", tempo: "Tempo", tempo5: "Slow tempo", pin: "Pin", floor: "Floor press", board: "Board", box: "Box", deficit: "Deficit", block: "Block pull", rackpull: "Rack pull", snatchgrip: "Snatch grip", pushpress: "Push press", zpress: "Z press" };
+const VAR_FAM = { bench: ["paused", "longpause", "closegrip", "larsen", "spoto", "pin", "floor", "board", "tempo", "tempo5"], squat: ["paused", "box", "pin", "tempo"], deadlift: ["paused", "deficit", "block", "rackpull", "snatchgrip", "tempo"], ohp: ["paused", "pushpress", "zpress", "tempo"], any: ["paused", "tempo"] };
+// our code -> the research file's variant tag (start of it); ratio and grade come from rules.js
+const VAR_TAG = { bench: { paused: "paused", longpause: "long pause", closegrip: "close grip", larsen: "larsen", feetup: "larsen", spoto: "spoto", pin: "dead stop", floor: "floor press", board: "board press", tempo: "tempo 3-4", tempo5: "tempo 5" },
+  squat: { paused: "paused", tempo: "tempo", pin: "pin", box: "box" }, deadlift: { paused: "paused", deficit: "deficit", block: "block pull", rackpull: "rack pull", snatchgrip: "snatch grip", tempo: "tempo" },
+  ohp: { pushpress: "push press", zpress: "z press", paused: "paused", tempo: "paused" } };
+function varRatio(fam, code) {
+  const tag = (VAR_TAG[fam] || {})[code], v = tag && (RULES().variants || []).find(x => x.parent === fam && x.tag.startsWith(tag));
+  return v ? { ratio: v.ratio, grade: v.grade } : { ratio: 0.93, grade: "D" };   // a lift with no study: paused / tempo ~7% down, estimate
+}
+const varLabel = c => VAR_LBL[c] || c;
+function varFam(n) {
+  n = String(n || "");
+  if (/bench|larsen|spoto/i.test(n) && !/incline|decline|\bdb\b|dumbbell|machine|smith/i.test(n)) return "bench";
+  if (/squat/i.test(n) && !/front|hack|smith|goblet|split|leg press|belt|pendulum|sissy|v-squat|\bdb\b|dumbbell/i.test(n)) return "squat";
+  if (/dead ?lift/i.test(n) && !/romanian|\brdl\b|stiff|trap|hex|single|\bdb\b|dumbbell|smith/i.test(n)) return "deadlift";
+  if (/overhead press|military|\bohp\b|push press/i.test(n) && !/\bdb\b|dumbbell|machine|seated|smith/i.test(n)) return "ohp";
+  return "any";
+}
+const varChoices = n => /machine|cable|smith|\bdb\b|dumbbell/i.test(n) && varFam(n) === "any" ? [] : VAR_FAM[varFam(n)];
+// a variant written into the exercise name -> { parent, code }
+const VAR_NAME = [["paused", /\bpause[ds]?\b/i, /\s*\bpause[ds]?\b\s*/i], ["closegrip", /close[- ]grip/i, /\s*close[- ]grip\s*/i], ["larsen", /larsen/i, null], ["spoto", /spoto/i, null], ["feetup", /feet[- ]up/i, /\s*feet[- ]up\s*/i],
+  ["tempo", /\btempo\b/i, /\s*\btempo\b\s*/i], ["deficit", /deficit dead/i, /\s*deficit\s*/i], ["rackpull", /rack pull/i, null], ["block", /block pull/i, null], ["snatchgrip", /snatch[- ]grip dead/i, /\s*snatch[- ]grip\s*/i], ["box", /box squat/i, /\s*box\s*/i], ["pin", /pin (press|squat)|anderson/i, null], ["floor", /floor press/i, null], ["board", /board press/i, null], ["pushpress", /push press/i, null], ["zpress", /\bz[- ]press/i, null]];
+function varOfName(n) {
+  for (const [code, rx, strip] of VAR_NAME) if (rx.test(n)) {
+    if (code === "deficit" && /push-?up/i.test(n)) return null;
+    const fam = ["larsen", "spoto", "board", "floor"].includes(code) || (code === "pin" && /press/i.test(n)) ? "bench" : ["block", "rackpull"].includes(code) ? "deadlift" : ["pushpress", "zpress"].includes(code) ? "ohp" : code === "box" || (code === "pin" && /squat|anderson/i.test(n)) ? "squat" : varFam(n);
+    const parent = strip ? n.replace(strip, " ").replace(/\s+/g, " ").trim().replace(/^./, c => c.toUpperCase()) : { bench: "Bench press", squat: "Squat", deadlift: "Deadlift", ohp: "Overhead press" }[fam] || n;
+    if (VAR_FAM[fam] && VAR_FAM[fam].includes(code)) return { parent, code, fam }; }
+  return null;
+}
+const varKey = (parent, code) => parent + " · " + varLabel(code);
+// rows as the analysis sees them: one row per (lift, variant). A logged row with tagged sets splits into a standard part and
+// one part per variant; each part keeps the real row's sheet position but gets .key (the lift it counts for).
+let vrMemo = null, vMeta = {};
+function vrows() {
+  if (vrMemo && vrMemo.src === rows && vrMemo.n === rows.length) return vrMemo.out;
+  const out = []; vMeta = {};
+  for (const y of rows) {
+    const nv = varOfName(y.plain), codes = [...new Set(y.s.filter(z => z.reps !== "").map(z => z.v || ""))];
+    if (!nv && !codes.some(Boolean)) { out.push(y); continue; }
+    for (const c of codes.length ? codes : [""]) {
+      const parent = nv ? nv.parent : y.plain, code = c || (nv ? nv.code : ""), fam = nv && !c ? nv.fam : varFam(parent);
+      const key = code ? varKey(parent, code) : y.plain;
+      if (code) vMeta[key] = { parent, code, fam, own: y.plain };
+      out.push(Object.assign({}, y, { s: y.s.map(z => (z.v || "") === c ? z : Object.assign({}, z, { reps: "" })), key, _code: code, _real: y }));
+    }
+  }
+  vrMemo = { src: rows, n: rows.length, out };
+  queueMicrotask(() => { vrMemo = null; });
+  return out;
+}
+const keyOf = y => y.key || y.plain;
+// standard + credits for a lift key; a variant uses its parent's table x the variant ratio (estimate until research)
+function liftInfo(key) {
+  const m = vMeta[key];
+  if (!m) return { st: stdOf(key), cred: libCred(key) };
+  const ps = stdOf(m.parent) || stdOf(m.own), cred = libCred(m.own) || libCred(m.parent); if (!ps) return { st: null, cred };
+  // ratio against the parent's own table (bench: the paused competition table, not the touch-and-go one)
+  const vr = varRatio(m.fam, m.code), base = ps.key === "bench_tng" ? GSTD.find(s => s.k === "bench") : ps.t, G = "ABCD", g = G[Math.max(G.indexOf(base.g), G.indexOf(vr.grade))] || "D";
+  const t = stdDerived("v_" + base.k + "_" + m.code, base, v => v * vr.ratio, { g, re: key, ratio: vr.ratio });
+  return { st: { t, g: t.g, key: t.k, unit: t.u, bw: ps.bw, est: t.g === "D", measured: ps.measured, variant: m }, cred };
+}
+/* e1RM (1.37.0 / 1.39.0, feedback item 5). L1: reps in reserve count as reps (full stated RIR, max 5; Kyle 13 Dec).
+   L2: measured rep curve per lift family (Nuzzo 2024 meta-regression; it already tapers at high reps).
+   L3: soft ceiling near the raw record for the lift at this bodyweight (no hard cap; a logged single is never cut).
+   Per set a spread (curve + RIR error); per session the best set; sessions blended on ln(e1RM), shown as a range.
+   Machine leverage is NOT in here; it stays in the score's sigma. Numbers: rules.js (tools/make-rules.py). */
 const E1R = () => RULES().e1 || {};
 const LOWER_RX = /squat|leg press|lunge|split|step-?up|dead ?lift|\brdl\b|romanian|good ?morning|hip thrust|glute|leg ext|leg curl|hamstring|calf|adduct|abduct|hack|pendulum|nordic|kickback/i;
-function e1Kind(n) {
-  const T = tagsOf(n), mach = T.some(t => ["pin", "plate", "cable", "smith"].includes(t)) && !T.some(t => ["bar", "free", "bw"].includes(t)), low = LOWER_RX.test(n);
-  return mach ? (low ? "machineLower" : "machine") : low ? "lower" : "upper";
+// curve family of a lift: from its standard key (research key_to_family), else by name, else the main curve
+function e1Fam(n, st) {
+  const R = E1R(), kf = R.keyFam || {}, key = st && st.variant ? (stdOf(st.variant.parent) || {}).key : st && st.key;
+  if (key && kf[key]) return kf[key];
+  if (key === "machine_dip") return "press_machine";
+  if (/calf/i.test(n)) return "calf";
+  if (/leg press/i.test(n)) return "leg_press";
+  if (/leg (ext|curl)|adduct|abduct/i.test(n)) return "knee_single";
+  if (/curl|raise|fly|pec deck|face pull/i.test(n)) return "arm_curl";
+  if (/pushdown|extension|skull|kickback/i.test(n)) return "triceps";
+  if (/pulldown|pull-?up|chin-?up/i.test(n)) return "pulldown";
+  if (/row/i.test(n)) return "row";
+  if (/squat|lunge|split/i.test(n)) return "squat";
+  if (/dead ?lift|rdl|romanian|hip thrust|good ?morning|shrug/i.test(n)) return "hinge";
+  if (/press|dip/i.test(n)) return tagsOf(n).some(t => ["pin", "plate", "cable"].includes(t)) ? "press_machine" : "bench";
+  return "main";
 }
-function rirCredit(q) { const R = E1R(), f = R.rirFull ?? 2; if (q == null || !(q > 0)) return 0; return q <= f ? q : f + (Math.min(q, R.rirMax ?? 5) - f) * (R.rirPart ?? 0.25); }
-function countedReps(r, q) { const R = E1R(), t = r + rirCredit(q), a = R.taperAt ?? 12; return Math.min(R.maxReps ?? 30, t <= a ? t : a + (t - a) * (R.taperRate ?? 0.5)); }
-const kOf = kind => (E1R().k || {})[kind] || 30;
-// one set: w = effective load (kg), r = reps, q = RIR (null if not logged), ref = record 1RM for the soft ceiling (or null)
-function setE1(w, r, q, kind, ref) {
-  const R = E1R(), n = countedReps(r, q), k = kOf(kind), S = R.sd || {};
-  let e = n <= 1 ? w : w * (1 + (n - 1) / k);
-  if (ref && n > 1) { const T = ref * (R.ceilAt ?? 0.9), pr = R.perRepKg ?? 1.5;
-    if (w >= T) e = Math.min(e, w + (n - 1) * pr);
-    else if (e > T) { const nT = 1 + k * (T / w - 1); e = Math.min(e, T + (n - nT) * pr); } }
-  const sd = (S.base ?? 0.02) + (S.perRep ?? 0.006) * (n - 1) + (S.perRir ?? 0.02) * Math.max(0, (q ?? 0) - 2) + (q == null ? (S.noRir ?? 0.03) : 0);
-  return { e, sd, n };
+const e1Kind = n => e1Fam(n, stdOf(n));
+// L1: reps in reserve as reps. "partial" (agreed 13 Dec): full to 2 RIR, a quarter rep per RIR from 3 to 5. "full": stated RIR, max 5.
+function rirCredit(q) { const R = E1R(); if (q == null || !(q > 0)) return 0; if (R.rirMode === "full") return Math.min(q, R.rirMax ?? 5); const f = R.rirFull ?? 2; return q <= f ? q : f + (Math.min(q, R.rirMax ?? 5) - f) * (R.rirPart ?? 0.25); }
+// L2: %1RM for R reps to failure on the measured curve (Nuzzo 2024), bent per family; it already tapers at high reps
+const pctMain = r => { const R = E1R(), P = R.pct || [100, 15], M = (R.repsMain || [1, 88]).map(Math.log), lr = Math.log(Math.max(r, 1));
+  if (lr >= M[M.length - 1]) return P[P.length - 1];
+  for (let i = 0; i < M.length - 1; i++) if (lr >= M[i] && lr <= M[i + 1]) return P[i] + (lr - M[i]) / (M[i + 1] - M[i]) * (P[i + 1] - P[i]);
+  return 100; };
+function pctFor(R, fam) {
+  const F = (E1R().fam || {})[fam] || [1, 1], kOf2 = p => { const kk = F[0] + (F[1] - F[0]) * Math.min(1, Math.max(0, (85 - p) / 30)); return 1 + (kk - 1) * Math.min(1, (R - 1) / 4); };
+  let p = pctMain(R); for (let i = 0; i < 25; i++) p = pctMain(R / kOf2(p)); return p;
+}
+const countedReps = (r, q) => r + rirCredit(q);
+// spread of one set as a fraction of its e1RM: curve spread between people + RIR guess error (research model)
+function relSd(R, q, fam) {
+  const sdRir = !(q > 0) ? 0.5 : 0.6 + 0.35 * q + 0.08 * Math.max(0, R - 10);
+  const sdCurve = R <= 1 ? 0 : R * (R <= 10 ? 0.26 : Math.max(0.22, 0.26 - 0.04 * (R - 10) / 4.8)) * Math.min(1, (R - 1) / 3);
+  const p = pctFor(R, fam) / 100, sl = (pctFor(Math.max(1, R - 0.5), fam) - pctFor(R + 0.5, fam)) / 100;
+  return Math.max(0.01, Math.hypot(sl * sdCurve, sl * sdRir) / p) + (q == null ? 0.02 : 0);
+}
+// L3: soft ceiling. Above T x record, each extra kg of raw estimate counts 1 / (1 + ((u - T R) / (h R))^k). A logged single is never cut.
+function ceilE1(w, x, rec) {
+  const C = E1R().ceil || {}, t = (C.T ?? 0.9) * rec, h = (C.h ?? 0.12) * rec, k = C.k ?? 3; if (x <= t) return x;
+  const a = Math.max(w, t); let g = 0; if (x > a) { const n = 100, du = (x - a) / n; for (let i = 0; i < n; i++) { const u = a + (i + 0.5) * du; g += du / (1 + ((u - t) / h) ** k); } }
+  return a + g;
+}
+// one set: w = effective load (kg), r = reps, q = RIR (null if not logged), fam = curve family, ref = record 1RM (or null)
+function setE1(w, r, q, fam, ref) {
+  const R = countedReps(r, q), raw = w * 100 / pctFor(R, fam);
+  return { e: ref ? ceilE1(w, raw, ref) : raw, sd: relSd(R, q, fam), n: R };
 }
 // load that would give this e1RM at r reps to failure (the curve's inverse; for "what gets you to the next rank")
-const loadFor = (e1, r, kind) => e1 / (1 + (Math.max(1, r) - 1) / kOf(kind));
-// confidence-weighted blend of sets: those within "near" of the best estimate, weight 1 / spread^2, halved every
-// halfLife days before "now" (so the latest sessions lead and an old strong day fades)
+const loadFor = (e1, r, fam) => e1 * pctFor(Math.max(1, r), fam) / 100;
+// blend: per session keep the set with the highest e1RM x (1 - spread); weighted mean of ln(e1RM), weight 1 / spread^2,
+// halved every halfLife days before "now"; range = +-1 combined spread (never narrower than the best single set)
 function blendE1(list, now) {
   if (!list.length) return null;
-  const best = Math.max(...list.map(x => x.e)), use = list.filter(x => x.e >= best * (E1R().near ?? 0.9)), hl = E1R().halfLife ?? 14;
+  const bySess = {}; for (const x of list) { const k = x.sk ?? 0; if (!bySess[k] || x.e * (1 - x.sd) > bySess[k].e * (1 - bySess[k].sd)) bySess[k] = x; }
+  const use = Object.values(bySess), hl = E1R().halfLife ?? 28;
   const wt = x => 1 / (x.sd * x.sd) * (now == null || x.di == null ? 1 : Math.pow(0.5, Math.max(0, now - x.di) / hl));
-  const W = use.reduce((a, x) => a + wt(x), 0), e1 = use.reduce((a, x) => a + x.e * wt(x), 0) / W;
-  const sd = Math.min(...use.map(x => x.sd)) * 0.7 + Math.sqrt(use.reduce((a, x) => a + wt(x) * (x.e - e1) ** 2, 0) / W) / e1, top = list.reduce((a, x) => (x.e > a.e ? x : a)).top;
-  return { e1, lo: e1 * (1 - sd), hi: e1 * (1 + sd), sd, top, n: use.length };
+  let W = 0, mu = 0, minSd = 1; for (const x of use) { W += wt(x); mu += wt(x) * Math.log(x.e); minSd = Math.min(minSd, x.sd); }
+  mu /= W; const sd = Math.max(Math.sqrt(1 / W), minSd), e1 = Math.exp(mu), top = list.reduce((a, x) => (x.e > a.e ? x : a)).top;
+  return { e1, lo: Math.exp(mu - sd), hi: Math.exp(mu + sd), sd, top, n: use.length };
 }
 // every logged set of one row as an estimate (effective load: pulley ratio, scale start weight; bodyweight for dips, pull-ups, standing calf)
 function rowSets(y, st, bw, ref) {
-  const out = [], kind = e1Kind(y.plain);
+  const out = [], fam = e1Fam(y.plain, st);
   for (const z of y.s) { if (z.reps === "" || !(+z.reps > 0)) continue;
     let w = trueLoad(y, sLoad(y, z)); if (w == null) continue; if (machOf(y.plain).sides === "uni") w *= 0.9; if (st.bw) w += bw;
-    const q = z.rir === "" ? null : effQ(+z.rir), x = setE1(w, +z.reps, q, kind, ref); x.top = { w: sLoad(y, z), r: +z.reps }; x.di = dIndexOf(y); out.push(x); }
+    const q = z.rir === "" ? null : effQ(+z.rir), x = setE1(w, +z.reps, q, fam, ref); x.top = { w: sLoad(y, z), r: +z.reps }; x.di = dIndexOf(y); x.sk = tkey(y); out.push(x); }
   return out;
 }
-const refOf = (st, bw) => st && st.t && st.t.M ? curve(st, bw)[7][0] : null;
+// record 1RM for the soft ceiling: raw OPL record for squat / bench / deadlift at this bodyweight row, else Elite x factor
+function refOf(st, bw) {
+  if (!st || !st.t || !st.t.M) return null;
+  const C = E1R().ceil || {}, sx = settings.std === "f" ? "F" : "M", base = st.variant ? (stdOf(st.variant.parent) || {}).key : st.key;
+  const an = { bench: "bench", bench_tng: "bench", squat: "squat", deadlift: "deadlift" }[base], rr = an && C.rec && C.rec[sx] && C.rec[sx][an];
+  if (rr) { let k = 0; GSTD_BW.forEach((b, i) => { if (b <= bw + 2.5) k = i; }); return rr[k] * (st.variant ? st.t.ratio || 1 : 1); }
+  return curve(st, bw)[5][0] * ((C.elite || {})[sx] || 1.64);
+}
 // e1RM of one logged session
 function sessE1(y, st, bw) { const b = blendE1(rowSets(y, st, bw, st.t ? refOf(st, bw) : null)); return b ? Object.assign(b, { e1: b.e1 }) : { e1: 0, top: null }; }
 /* Baseline (1.37.0, feedback item 4; replaces "Day 1"): frozen at the end of calibration (weeks 0-2) from the last two
@@ -3268,14 +3396,14 @@ function baseRows(list) {   // list: this lift's logged rows, oldest first
 const libCred = n => { const v = (D.lib || []).find(r => r && r[0] === n); return v ? MUSC.map((_, k) => num(v[1 + k]) || 0) : null; };
 // window: "now" = last 28 days of training, "start" = first session of each lift, "best" = all time
 function strength(win = "now") {
-  const logged = rows.filter(y => loggedSets(y) && num(y.load) != null);
+  const logged = vrows().filter(y => loggedSets(y) && num(y.load) != null);
   if (!logged.length) return null;
   const last = Math.max(...logged.map(dIndexOf));
   const ex = {}, byLift = {};
-  for (const y of logged.sort((a, b) => tkey(a) - tkey(b))) (byLift[y.plain] = byLift[y.plain] || []).push(y);
+  for (const y of logged.sort((a, b) => tkey(a) - tkey(b))) (byLift[keyOf(y)] = byLift[keyOf(y)] || []).push(y);
   const building = win === "start" && !baseDone();
   for (const [n, list] of Object.entries(byLift)) {
-    const st = stdOf(n), cred = libCred(n); if (!st || !cred) continue;
+    const { st, cred } = liftInfo(n); if (!st || !cred) continue;
     // "now" = sets of the last 2 sessions within 28 days blended; "start" = baseline sessions blended; "best" = best single session
     let groups;
     if (win === "now") groups = [list.filter(y => dIndexOf(y) >= last - 28).slice(-2)];
@@ -3301,8 +3429,10 @@ function strength(win = "now") {
     return { g, score, parts: parts.sort((a, b) => b.c * b.e.w - a.c * a.e.w), cs, est: cs < 28 };
   });
   // calves with no calf lift: leg press / hack squat give a starting guess (striped estimate) until a calf raise is logged
-  const cg = groups.find(x => x.g === "Calves"), legs = all.filter(e => /leg press|hack squat|v-squat/i.test(e.name) && !/calf/i.test(e.name));
-  if (cg && cg.score == null && legs.length) Object.assign(cg, { score: legs.reduce((a, e) => a + e.used, 0) / legs.length * ((RULES().calf || {}).fromLegs ?? 1), est: true, guess: legs.map(e => e.name) });
+  // standing calf total = 0.55 x leg press e1RM or 1.45 x hack squat e1RM (research start guess), scored on the calf table
+  const cg = groups.find(x => x.g === "Calves"), CG = RULES().calfGuess || { legPress: 0.55, hack: 1.45 }, sc0 = stdCalf("calf");
+  const legs = all.filter(e => /leg press|hack squat|v-squat/i.test(e.name) && !/calf/i.test(e.name)).map(e => ({ e, tot: e.e1 * (/leg press/i.test(e.name) ? CG.legPress : CG.hack) }));
+  if (cg && cg.score == null && legs.length && sc0) { const st = { t: sc0 }; Object.assign(cg, { score: legs.reduce((a, l) => a + scoreFor(st, l.tot, l.e.bw), 0) / legs.length, est: true, guess: legs.map(l => l.e.name) }); }
   const ow = all.reduce((a, e) => a + e.w * Math.max(...e.cred), 0);
   return { groups, ex, L, building, overall: ow ? all.reduce((a, e) => a + e.used * e.w * Math.max(...e.cred), 0) / ow : null };
 }
@@ -3384,13 +3514,18 @@ function compPlace(key, kg, bw) {
 // best single estimate per competition lift: a 1-rep max from sets of 10 reps or fewer (setE1: RIR-credited, lift curve, soft ceiling at the record; a true single = the load)
 function compBest() {
   const out = {};
-  for (const y of rows.filter(y => loggedSets(y) && num(y.load) != null)) {
-    const c = compOf(y.plain); if (!c) continue;
-    const bw0 = bwAt(dIndexOf(y)), lad = compLadder(c[0], bw0), ref = lad ? lad[2][9] : null, kind = e1Kind(y.plain);
+  for (const y of vrows().filter(y => loggedSets(y) && num(y.load) != null)) {
+    const vm = vMeta[keyOf(y)], c = compOf(vm ? vm.parent : y.plain); if (!c) continue;
+    const paused = vm && vm.code === "paused"; if (vm && !(paused && c[0] === "bench")) continue;   // other variants never count
+    const bw0 = bwAt(dIndexOf(y)), lad = compLadder(c[0], bw0), ref = lad ? lad[2][9] : null, kind = e1Fam(y.plain, stdOf(y.plain));
     for (const z of y.s) { if (z.reps === "" || +z.reps < 1 || +z.reps > 10) continue;
       const w = trueLoad(y, sLoad(y, z)); if (!w) continue;
-      const e = setE1(w, +z.reps, z.rir === "" ? null : effQ(+z.rir), kind, ref).e;
-      if (!out[c[0]] || e > out[c[0]].e1) out[c[0]] = { key: c[0], label: c[1], e1: e, w: sLoad(y, z), r: +z.reps, y, bw: bwAt(dIndexOf(y)) }; } }
+      let e = setE1(w, +z.reps, z.rir === "" ? null : effQ(+z.rir), kind, ref).e;
+      const slot = c[0] === "bench" && !paused ? "_bench_tng" : c[0]; if (slot === "_bench_tng") e /= TNG;   // meet bench is paused: touch-and-go is ~4% higher
+      if (!out[slot] || e > out[slot].e1) out[slot] = { key: c[0], label: c[1], e1: e, w: sLoad(y, z), r: +z.reps, y, bw: bwAt(dIndexOf(y)), paused }; } }
+  // competition bench = paused; touch-and-go sets stand in (marked) until a paused set is logged
+  if (!out.bench && out._bench_tng) out.bench = Object.assign(out._bench_tng, { tng: true });
+  delete out._bench_tng;
   return out;
 }
 function compData() {
@@ -3408,7 +3543,7 @@ function compCard() {
   const kgT = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
   return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Your best set on each competition lift as a 1-rep max, against ${sex} meet results in your bodyweight class. Tap a lift for its full ladder.</p>
     <div class="clist">${L.map(p => { const lv = COMP_LV[p.k], e = p.est[p.k], nx = p.next;
-      return `<details class="crow"><summary>${compChip(p.k)}<span class="cn"><b>${esc(p.label)}</b><small>${kgT(p.kg)} kg · ${p.open ? "open class" : esc(p.cls) + " kg class"}${p.parts ? "" : p.b.r === 1 ? " · single" : ` · from ${esc(String(p.b.w))} × ${p.b.r}`}</small></span><span class="cl"><b>${esc(lv[0])}</b>${e ? '<i class="cest" title="Our own estimate: meet results for this level are thin">est.</i>' : ""}<small>${nx == null ? "Top of the ladder" : `${kgT(p.cut[nx] - p.kg)} kg to ${esc(COMP_LV[nx][0])}`}</small></span></summary>
+      return `<details class="crow"><summary>${compChip(p.k)}<span class="cn"><b>${esc(p.label)}</b><small>${kgT(p.kg)} kg · ${p.open ? "open class" : esc(p.cls) + " kg class"}${p.parts ? "" : p.b.r === 1 ? " · single" : ` · from ${esc(String(p.b.w))} × ${p.b.r}`}${p.b && p.b.tng ? " · touch-and-go (log a paused set for meet form)" : p.b && p.b.paused ? " · paused" : ""}</small></span><span class="cl"><b>${esc(lv[0])}</b>${e ? '<i class="cest" title="Our own estimate: meet results for this level are thin">est.</i>' : ""}<small>${nx == null ? "Top of the ladder" : `${kgT(p.cut[nx] - p.kg)} kg to ${esc(COMP_LV[nx][0])}`}</small></span></summary>
         <table class="t cladder">${[9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map(i => `<tr class="${i === p.k ? "on" : ""}"><td>${compChip(i)}</td><td>${esc(COMP_LV[i][0])}${p.est[i] ? ' <i class="cest">est.</i>' : ""}</td><td class="n">${i === 0 ? "under " + kgT(p.cut[1]) : kgT(p.cut[i]) + "+"} kg</td></tr>`).join("")}</table></details>`; }).join("")}</div>
     <div class="tlegend clegend">${COMP_LV.map((l, i) => `<span><i style="background:${l[1]}"></i>${esc(l[0])}</span>`).join("")}</div>
     <p class="hint">Levels: Personal is under 80% of a typical local meet win; Gym / Club is 80% up to it; Local, Regional and National are typical winning lifts at those meets; Global is world top 10, World is the best active lifter and All-Time is the world record. Tested and untested lifters are pooled. <b>est.</b> = our own estimate where meet results are thin. Your 1-rep max is estimated from sets of 10 reps or fewer, so a meet single may differ.</p></section>`;
@@ -3435,7 +3570,7 @@ function strengthCard() {
     <div class="ssbtns"><button type="button" class="btn alt" data-act="compare">Baseline vs now</button><button type="button" class="btn alt" data-act="shareStrength">Share</button></div>
     </section>`;
 }
-// e1RM as a range ("provisional" while rules.js still holds placeholder constants)
+// e1RM as a range
 const e1Txt = e => { const a = Math.round(e.e1lo ?? e.e1), b = Math.round(e.e1hi ?? e.e1); return (b - a >= 2 ? fmtKg(a) + "–" + fmtKg(b) : fmtKg(Math.round(e.e1))) + " kg"; };
 function openMuscle(g) {
   const S = strength(sWin), G = S && S.groups.find(v => v.g === g); if (!G || G.score == null) return;
@@ -3446,7 +3581,7 @@ function openMuscle(g) {
     const opts = G.parts.map(q => ({ q, need: q.e.used + (t.next - G.score) * G.cs / (q.c * q.e.w) + 0.3 })).filter(o => o.need <= 100 && o.need > o.q.e.score && !(o.q.e.sig >= 0.25 && o.need > S.L + 25)).sort((a2, b2) => a2.q.e.score - b2.q.e.score);
     const o = opts[0] || { q: G.parts.find(q => !q.e.guard), need: 100 }, p = o.q, need = o.need, e = p.e, e1 = e1For(e.st, Math.min(100, need), e.bw);
     const [lo, hi] = range((rows.find(y => y.plain === e.name) || {}).reps || "8-12"), R = Math.round((lo + hi) / 2), m = machOf(e.name);
-    let w = loadFor(e1, R, e1Kind(e.name)); if (e.st.bw) w -= e.bw; w = w / sideK(e.name) / (m.sides === "uni" ? 0.9 : 1); w = (w - (m.cal === "scale" ? m.start : 0)) / (m.ratio || 1);
+    let w = loadFor(e1, R, e1Fam(e.name, e.st)); if (e.st.bw) w -= e.bw; w = w / sideK(e.name) / (m.sides === "uni" ? 0.9 : 1); w = (w - (m.cal === "scale" ? m.start : 0)) / (m.ratio || 1);
     const stp = m.step || 2.5; w = Math.ceil(w / stp) * stp;
     tip = `<div class="nexttip"><b>Next: ${esc(t.nextLabel)}</b> ${esc(nice(e.name))} at <b>${fmtKg(w)} kg × ${R}</b> to failure gets you there.</div>`;
   }
