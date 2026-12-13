@@ -1519,12 +1519,25 @@ function soreAbove(w, g) {
   base.sort((a, b) => a - b); const med = (base[Math.floor((base.length - 1) / 2)] + base[Math.ceil((base.length - 1) / 2)]) / 2;
   return wk.reduce((a, v) => a + v, 0) / wk.length >= med + 1;
 }
+/* Goal rules (1.53.0): the goals from setup now change two coach decisions. Both come from the Hypertrophy Encyclopedia 2026.1.
+   "cut" = Lose fat leads (it is ahead of Build muscle, or Build muscle is not picked): the same test that sets calories under
+   maintenance. Part 8, interaction 7 "Energy x volume": deficits lower tolerance, keep RIR low but do not add sets while
+   cutting. So the Sunday review never suggests ADD in a cut; it says HOLD. Strength is not impaired in a deficit (Murphy &
+   Koehler 2022, PMID 34623696), so loads still progress set by set as before.
+   "strength" = Get stronger is the first goal: heavy loads win for strength (Schoenfeld 2017, PMID 28834797; Part 2 load
+   rule "5-8 on stable compounds"). So a new block puts compound lifts at 5-8 reps with longer rests. Accessory lifts stay.
+   Goals with no research in the encyclopedias yet (Health, Sport, Mobility) change nothing. */
+function goalMode() {
+  const gs = settings.goals || [], fi = gs.indexOf("fatloss"), mi = gs.indexOf("muscle");
+  return fi >= 0 && (mi < 0 || fi < mi) ? "cut" : gs[0] === "strength" ? "strength" : "";
+}
 const r4For = (w, g) => { const lib = libList(); return r4Week(w).filter(y => { const e = lib.find(v => v.name === y.plain); return e && pbGcred(e.cred, g) >= 1; }); };
 function sugOf(w, k) {
   const [g, sug] = reviewGroups()[k], slot = RV_SLOTS[k]; let s = String(rv(w, sug) || "");
   if (!slot) return s;
   if (/^HOLD/i.test(s)) { const st = num(rv(w, "R")), so = num(rv(w, slot.savg)), v2 = pctNum(rv(w, slot.vs2)); if (!(st != null && st >= 4) && so != null && so >= 3 && !(v2 != null && v2 < 0.0105)) s = "ADD"; }
   if (/^ADD/i.test(s) && soreAbove(w, g) && r4For(w, g).length) s = "HOLD";
+  if (/^ADD/i.test(s) && goalMode() === "cut") s = "HOLD (fat loss goal: no added sets)";
   return s;
 }
 // 2 anchor lifts for a muscle from the Program tab: direct work (credit 1), multi-muscle lifts first, then plan order;
@@ -4831,15 +4844,16 @@ function pbBuild(o) {
   const fract = () => { const t = {}; Object.keys(PB_GROUPS).forEach(g => t[g] = credOf(g, all())); return t; };
   let tot = fract();
   // order: priority first, then compounds before isolation; reps, RIR and rest from the plan rules
+  const strong = goalMode() === "strength";   // goal rule: heavier compounds, longer rests (see goalMode)
   ses.forEach((s, si) => {
     const rank = x => (x.comp ? 0 : 2) + (priG.has(x.group) ? 0 : 1);   // priority compounds, other compounds, priority isolation, the rest
     s.ex.sort((a, b) => rank(a) - rank(b));
     s.code = "B" + (si + 1);
     s.ex.forEach((x, k) => {
       const first = k === 0 && x.comp, low = PB_LOW.includes(x.group);
-      x.reps = x.comp ? (first ? "6-10" : "8-12") : low ? "12-20" : "10-15";
+      x.reps = x.comp ? (strong ? "5-8" : first ? "6-10" : "8-12") : low ? "12-20" : "10-15";
       x.rir = x.comp ? (/romanian|\bRDL\b|deadlift/i.test(x.name) ? "2" : "1-2") : "0-1";
-      x.rest = first ? "2.5 min" : x.comp ? "2 min" : "90 s";
+      x.rest = strong && x.comp ? (first ? "3 min" : "2.5 min") : first ? "2.5 min" : x.comp ? "2 min" : "90 s";
     });
     // time cap at the peak: trim the last isolation sets (never below 2), then report
     const est = () => 8 + s.ex.reduce((a, x) => a + x.peak * (restSec(x.rest) / 60 + 0.75), 0);
@@ -4872,7 +4886,8 @@ function viewBuilder() {
   const p = pb.plan;
   if (p) {
     const w1 = pbWeekly(p, 1), wp = pbWeekly(p, Math.max(1, p.weeks.length - 1)), wd = pbWeekly(p, p.weeks.length);
-    h += `${p.warn.length ? `<section class="card warnc">${p.warn.map(t => `<p>${esc(t)}</p>`).join("")}</section>` : ""}
+    const gm = goalMode();
+    h += `${gm ? `<section class="card" id="pbgoal"><h2>Your goal</h2><p class="sub">${gm === "strength" ? "Get stronger is your first goal, so compound lifts are at 5–8 reps with 2.5–3 min rest. Heavy loads build strength best. Accessory lifts keep the muscle-building ranges." : "Lose fat leads your goals. The plan keeps its sets and effort; in the Sunday review the coach will hold sets, not add them, while you are in a deficit. Your loads still go up when your reps allow."}</p></section>` : ""}${p.warn.length ? `<section class="card warnc">${p.warn.map(t => `<p>${esc(t)}</p>`).join("")}</section>` : ""}
       <section class="card"><h2>Weekly sets per muscle</h2><p class="sub">Fractional sets (indirect work counts half). Week 1 → peak → deload.</p><div class="pbvol">${Object.keys(PB_GROUPS).map(g => `<div class="${p.priG.includes(g) ? "pri" : ""}"><b>${g}</b><span>${Math.round(w1[g])} → ${Math.round(wp[g])} → ${Math.round(wd[g])}</span></div>`).join("")}</div></section>
       <section class="card"><h2>Sessions</h2><p class="sub">Sets shown as week 1 → peak. Week 1 is at RIR 2 to find your loads.</p>${p.ses.map((s, si) => `<details class="pbs"><summary><b>${esc(s.code)} · ${esc(s.name)}</b><span>${s.ex.length} exercises · ~${s.mins} min</span></summary><div class="plist">${s.ex.map((x, k) => `<div class="pbx"><b>${esc(nice(x.name))}</b><span>${p.weeks[0].sessions[si].ex[k].sets}→${x.peak} × ${esc(x.reps)} · RIR ${esc(x.rir)} · ${esc(x.rest)}</span></div>`).join("")}</div></details>`).join("")}</section>
       <section class="card"><h2>Use it</h2><p class="sub">${settings.sheetMode === "own" ? "Use as my plan replaces your current plan now. " : ""}Save to my sheet writes the whole block, week by week, to a \"Next block\" tab. It does not touch your current plan, and the app does not run that tab yet: it is a copy to read or share.</p>
