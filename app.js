@@ -1436,13 +1436,29 @@ const fmtT = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 function restSec(t) { const m = String(t).match(/([\d.]+)\s*(min|s)/); return m ? Math.round(+m[1] * (m[2] === "min" ? 60 : 1)) : 90; }
 function audioInit() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (_) {} }
 function beep() { if (!settings.sound) return; try { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + .35); } catch (_) {} }
+/* Smart rest (1.44.0, roadmap item 5; Hypertrophy Encyclopedia 2026.1 rest rules): the plan's rest is the base. The set just
+   logged can move it: a compound lift at 0-1 RIR gets at least 3 min; an isolation lift at 2+ RIR gets 90-120 s. Inside a
+   superset (partner still to do) the plan's rest stays. The timer keeps -15 / +15 / Done, so one tap overrides it. */
+function restIsComp(x) {
+  const e = libList().find(v => v.name === x.plain); if (!e) return false;
+  const gs = Object.keys(PB_GROUPS), top = gs.reduce((m, g) => pbGcred(e.cred, g) > pbGcred(e.cred, m) ? g : m, "Abs");
+  return gs.filter(g => pbGcred(e.cred, g) >= 0.5).length >= 2 && ["Chest", "Back", "Quads", "Hamstrings", "Glutes"].includes(top);
+}
+function smartRest(x, k, base, inSuperset) {
+  const z = x.s[k], rir = z && z.rir !== "" ? +z.rir : null;
+  if (settings.smartRest === false || inSuperset || rir == null || isNaN(rir)) return { sec: base, why: "" };
+  if (restIsComp(x)) { if (rir <= 1 && base < 180) return { sec: 180, why: "hard set: 3 min" }; }
+  else if (rir >= 2) { const s = Math.max(90, Math.min(120, base)); if (s !== base) return { sec: s, why: s < base ? "easy set: shorter rest" : "rest 90 s" }; }
+  return { sec: base, why: "" };
+}
 function startRest(x, k) {
   const p = prog[x.plain] || {}, rs = dayRows(week, day), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
   const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
   // short names: the full name ran past two lines on a phone and ended in "…"
   let txt = x.sets - loggedSets(x) > 0 ? "Set " + (loggedSets(x) + 1) + " next · " + shortName(x) : "Exercise done · next exercise";
   if (partner && loggedSets(partner) < partner.sets) txt = "Superset · go to " + shortName(partner);
-  $("tX").textContent = txt; tEnd = Date.now() + restSec(p.rest) * 1000;
+  const sr = smartRest(x, k, restSec(p.rest), partner && loggedSets(partner) < partner.sets);
+  $("tX").textContent = txt + (sr.why ? " · " + sr.why : ""); tEnd = Date.now() + sr.sec * 1000;
   $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
 }
 function tick() { const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("tT").textContent = fmtT(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
