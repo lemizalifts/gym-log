@@ -1,6 +1,6 @@
 # Roadmap: next ideas (not built yet)
 
-Added 12 Dec 2026 from Kyle's app review. Order = what to build first. The rule for every item: add a field or a screen only if it changes what the coach does, or it saves the lifter a real step.
+Added 12 Dec 2026 from Kyle's app review. Status notes updated 14 Dec 2026 (app 1.43.0). Order = what to build first. The rule for every item: add a field or a screen only if it changes what the coach does, or it saves the lifter a real step.
 
 ## Build first
 
@@ -12,10 +12,10 @@ Added 12 Dec 2026 from Kyle's app review. Order = what to build first. The rule 
 
 ## Build next
 
-6. **Context-only feeder ramp.** No warm-up bloat. A 1-2 set feeder (snapped to the machine's plates or stack steps) only when (a) it is the first exercise for a fresh muscle group in the session, or (b) the lifter uses a new machine variant (saved machines, 1.26.0) for the first time. Today's rules: full ramp at session start, feeder while an exercise has fewer than 2 sessions.
+6. **Context-only feeder ramp.** No warm-up bloat. A 1-2 set feeder (snapped to the machine's plates or stack steps) only when (a) it is the first exercise for a fresh muscle group in the session, or (b) the lifter uses a new machine variant (saved machines, 1.26.0) for the first time. Today's rules: full ramp at session start; since 1.36.0 a feeder only on a machine that was never logged. Still open: the feeder for the first exercise of a fresh muscle group.
 7. **Asymmetry trend alert in Progress.** One-side reps and the weaker-side +1 set rule already exist. Add a Progress alert when one limb stays behind for 3+ weeks on unilateral work, with a prompt to lead with the weaker side and to check mobility or joint limits.
-8. **Superset and intensity-technique UI on Train.** Backend ideas exist (form breakdown, cluster / rest-pause, lengthened partials, superset slides). Build the visual flow: link two or more exercises into a superset or giant set with alternating rest timers; log myo-reps or partials after failure in 1-2 taps without making the card longer.
-9. **Cardio and steps log in the main flow.** Move steps out of Wearables. A plain log for incline walk, stair climber, Zone 2: duration, speed / incline, steps. For people with no wearable. The coach uses it only where it changes a decision (e.g. weekly energy budget).
+8. **Superset and intensity-technique UI on Train. Mostly built (1.36.0 to 1.43.0):** supersets as one slide, paired by kit; a Modifiers drawer with badges for lengthened partials, stretch hold, drop set, rest-pause and BFR; partials after failure in one tap. Still open: giant sets (3+ exercises) and alternating rest timers. Original note: backend ideas exist (form breakdown, cluster / rest-pause, lengthened partials, superset slides). Build the visual flow: link two or more exercises into a superset or giant set with alternating rest timers; log myo-reps or partials after failure in 1-2 taps without making the card longer.
+9. **Cardio and steps log in the main flow. Log built in 1.29.0** (Plan > Cardio: steps in Daily, sessions in a Cardio tab). Still open: the coach does not read it; a rule is needed first (which decision it changes). Original note: move steps out of Wearables. A plain log for incline walk, stair climber, Zone 2: duration, speed / incline, steps. For people with no wearable. The coach uses it only where it changes a decision (e.g. weekly energy budget).
 10. **QR / NFC machine profiles.** Instead of camera recognition: a shareable machine profile link (pulley ratio, sled weight, stack steps, set-up demo) on a QR sticker or NFC tag. Scanning opens that machine as a saved variant. Builds on saved machine variants (1.26.0).
 
 ## Later (business)
@@ -35,7 +35,7 @@ Kyle, 12 Dec 2026. Badges come only from real progress (sessions, streaks, new b
 ## Personal protocol log (strictly passive)
 
 13. **Compound / medication notebook.** Blank, user-typed fields only: name, schedule, injection-site rotation, bloodwork dates. Rules that must not change: no pre-loaded PED or compound lists, no dosing templates, no reminders that suggest a dose, no AI advice on what to take or change, and the coach never reads it to make a decision. It is context the person sees next to their own recovery and biomarker trends, nothing more.
-   - Legal note: the Fuel Encyclopedia's UK law part (26A) found that software which gives medical advice from a person's own health data can be a medical device under MHRA rules, and a disclaimer does not fix that. AAS, clenbuterol and somatropin are Class C drugs. So the log must stay a notebook. Get a UK solicitor's view before launch (already an open item in Fuel 26A).
+   - Legal note: the Fuel Encyclopedia's UK law part (26A) found that software which gives medical advice from a person's own health data can be a medical device under MHRA rules, and a disclaimer does not fix that. AAS, clenbuterol and somatropin are Class C drugs. So the log must stay a notebook. Kyle's rule, 13 Dec 2026: no solicitor will review, and where the law is not clear the app does not act. This item stays not built until that changes.
 
 ## Equipment tags: other places to use them
 

@@ -55,13 +55,13 @@ async function fetchEmail() {
 }
 
 /* ---------------- Sheets API ---------------- */
-async function api(method, path, body) {
+async function api(method, path, body, ms) {
   const t = token(20);
   if (!t) throw { code: "auth" };
   let r;
   try {
     r = await fetch("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(settings.sheetId) + path, {
-      method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: ms && window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined });
   } catch (_) { throw { code: "offline" }; }
   if (r.status === 401) { ls.del(AUTH); throw { code: "auth" }; }
   if (r.status === 403) { const j = await r.json().catch(() => ({})); if (/scope|insufficient/i.test(j?.error?.message || "")) throw { code: "auth" }; throw { code: "http", status: 403, msg: j?.error?.message || "HTTP 403" }; }
@@ -84,12 +84,23 @@ function flush() {
   if (flushing) return flushing.then(() => queue.length ? flush() : true);
   flushing = (async () => {
     while (queue.length) {
-      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }); queue.shift(); ls.set("gl.queue", queue); }
-      catch (e) { syncBadge(e); return false; }
+      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); }
+      catch (e) { syncBadge(e); markPending(); return false; }
     }
-    syncBadge(); return true;
+    syncBadge(); markPending(); return true;
   })().finally(() => { flushing = null; });
   return flushing;
+}
+/* Per-set state (1.47.0, roadmap item 1): a Train card whose sets are still in the write queue says "On this phone", and
+   says "In your sheet" for a moment when they land. rowWaiting reads the queue, so it is right after a reload too. */
+const rowWaiting = r => queue.some(q => (q.data || []).some(d => new RegExp("^Log![A-Z]+" + r + "(:|$)").test(d.range || "")));
+const PEND_TXT = "On this phone. It goes to your sheet when the signal or sign-in is back.";
+function markPending() {
+  document.querySelectorAll(".card[data-i] .pendline").forEach(el => {
+    const x = rows[+el.closest(".card").dataset.i]; if (!x) return; const w = rowWaiting(x.r), was = el.dataset.w === "1";
+    if (w) { el.hidden = false; el.dataset.w = "1"; el.classList.remove("ok"); el.textContent = PEND_TXT; }
+    else if (was) { el.dataset.w = ""; el.classList.add("ok"); el.textContent = "In your sheet ✓"; setTimeout(() => { if (el.isConnected && el.dataset.w !== "1") el.hidden = true; }, 2500); }
+  });
 }
 function syncBadge(err) {
   const n = queue.length, b = $("banner");
@@ -1208,7 +1219,7 @@ function card(x, i) {
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length ? "Modifiers · " + mods.length : "＋ Modifiers"}</button></div><div class="tags${nb >= 3 ? " compact" : ""}${morph ? " morph-" + morph : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss && !inSS ? modBadge("SS", ssLabel(rs, ss) + (partner ? " · with " + shortName(partner) : "")) : ""}${mods.map((k, j) => modBadge(k, null, j + (ss && !inSS ? 1 : 0))).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x)))}</div>
-  ${lastVoice(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
+  ${lastNote(x)}${lastVoice(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
   ${wu ? `<div class="wu"><b>${/^1 feeder/.test(wu) ? "Feeder" : "Warm-up"}</b> ${esc(wu.replace(/^1 feeder set: /, ""))}</div>` : ""}${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${isUni(x) ? (() => `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}`)() : ""}
   ${setupLine(x, p)}
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
@@ -1252,6 +1263,7 @@ function card(x, i) {
   ${issueHint(x.plain)}
   <div class="notes"><input placeholder="Notes" value="${esc(x.notes)}" data-a="notes" aria-label="Notes">
   <select data-a="swap" aria-label="Swap exercise"><option value="">Swap…</option>${x.added ? "" : [p.alt1, p.alt2, ...(prog[x.orig] && x.orig !== x.plain ? [prog[x.orig].alt1, prog[x.orig].alt2] : [])].filter(Boolean).map(a => `<option>${esc(a)}</option>`).join("")}${x.added ? "" : `<option value="__other">Other exercise…</option>`}${!x.added && x.plain !== x.orig ? `<option value="__undo">Back to ${esc(nice(x.orig))}</option>` : ""}</select></div>
+  <div class="pendline"${rowWaiting(x.r) ? ' data-w="1"' : " hidden"}>${rowWaiting(x.r) ? PEND_TXT : ""}</div>
   <div class="fb">${feedback(x)}</div>
   ${loggedSets(x) || x.flag || x.notes ? `<div class="hint">To clear one set: tap its ✓ twice.</div><button type="button" class="reset" data-a="reset">Reset this exercise</button>` : ""}
   ${x.added ? `<button type="button" class="reset" data-a="remove">Remove from this session</button>` : ""}</section>`;
@@ -1436,13 +1448,29 @@ const fmtT = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 function restSec(t) { const m = String(t).match(/([\d.]+)\s*(min|s)/); return m ? Math.round(+m[1] * (m[2] === "min" ? 60 : 1)) : 90; }
 function audioInit() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (_) {} }
 function beep() { if (!settings.sound) return; try { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + .35); } catch (_) {} }
+/* Smart rest (1.44.0, roadmap item 5; Hypertrophy Encyclopedia 2026.1 rest rules): the plan's rest is the base. The set just
+   logged can move it: a compound lift at 0-1 RIR gets at least 3 min; an isolation lift at 2+ RIR gets 90-120 s. Inside a
+   superset (partner still to do) the plan's rest stays. The timer keeps -15 / +15 / Done, so one tap overrides it. */
+function restIsComp(x) {
+  const e = libList().find(v => v.name === x.plain); if (!e) return false;
+  const gs = Object.keys(PB_GROUPS), top = gs.reduce((m, g) => pbGcred(e.cred, g) > pbGcred(e.cred, m) ? g : m, "Abs");
+  return gs.filter(g => pbGcred(e.cred, g) >= 0.5).length >= 2 && ["Chest", "Back", "Quads", "Hamstrings", "Glutes"].includes(top);
+}
+function smartRest(x, k, base, inSuperset) {
+  const z = x.s[k], rir = z && z.rir !== "" ? +z.rir : null;
+  if (settings.smartRest === false || inSuperset || rir == null || isNaN(rir)) return { sec: base, why: "" };
+  if (restIsComp(x)) { if (rir <= 1 && base < 180) return { sec: 180, why: "hard set: 3 min" }; }
+  else if (rir >= 2) { const s = Math.max(90, Math.min(120, base)); if (s !== base) return { sec: s, why: s < base ? "easy set: shorter rest" : "rest 90 s" }; }
+  return { sec: base, why: "" };
+}
 function startRest(x, k) {
   const p = prog[x.plain] || {}, rs = dayRows(week, day), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
   const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
   // short names: the full name ran past two lines on a phone and ended in "…"
   let txt = x.sets - loggedSets(x) > 0 ? "Set " + (loggedSets(x) + 1) + " next · " + shortName(x) : "Exercise done · next exercise";
   if (partner && loggedSets(partner) < partner.sets) txt = "Superset · go to " + shortName(partner);
-  $("tX").textContent = txt; tEnd = Date.now() + restSec(p.rest) * 1000;
+  const sr = smartRest(x, k, restSec(p.rest), partner && loggedSets(partner) < partner.sets);
+  $("tX").textContent = txt + (sr.why ? " · " + sr.why : ""); tEnd = Date.now() + sr.sec * 1000;
   $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
 }
 /* The rest timer survives a reload (1.50.0): phones often restart the app when the screen locks or another app opens.
@@ -1644,9 +1672,27 @@ function viewProgress() {
     ${[...new Set(bd.map(b => b[0]))].map(f => `<div class="bdfam"><b>${f}</b><div class="badges">${bd.filter(b => b[0] === f).map(([, n, ok, r]) => `<span class="badge ${ok ? "ok" : "lock"}" style="--rc:${RARITY[r]}" title="${RARITY_N[r]}">${ok ? "✓ " : ""}${esc(n)}</span>`).join("")}</div></div>`).join("")}
     <div class="rlegend">${RARITY.map((c, k) => `<span><i style="background:${c}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, plus life-adjusted records: your best on low sleep, red recovery, a deficit day or a comeback.</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(nice(keyOf(r.y)) + (r.y.vr ? " @ " + r.y.vr : ""))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet. Beat an earlier session of any exercise to start the list.</p>`}</section>`;
-  const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
+  const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
   if (sub === "body" && settings.drive) drawPhotos();
+}
+
+/* One side behind (1.46.0, roadmap item 7): Progress > Strength lists each one-side lift where the same side was over 10%
+   behind in the last 3 logged weeks in a row (the Train card's +1 set rule uses the same test, sideInfo). Reads the
+   left/right reps already logged; no new field. No such lift = no card. */
+function asymList() {
+  const out = [];
+  for (const n of [...new Set(rows.filter(y => y.s.some(z => String(z.side || "").includes("/"))).map(y => y.plain))]) {
+    const hist = rows.filter(y => y.plain === n && loggedSets(y)).sort((a, b) => tkey(b) - tkey(a)).map(y => ({ week: y.week, g: sideGap(y) })).filter(h => h.g);
+    const byWeek = []; hist.forEach(h => { if (!byWeek.some(b => b.week === h.week)) byWeek.push(h); });
+    const l3 = byWeek.slice(0, 3), weak = l3[0] && l3[0].g.weak;
+    if (l3.length === 3 && weak && l3.every(h => h.g.weak === weak && h.g.gap > 0.10) && l3[0].week - l3[2].week === 2) out.push({ name: n, weak, gap: l3.reduce((a, h) => a + h.g.gap, 0) / 3, week: l3[0].week });
+  }
+  return out.sort((a, b) => b.gap - a.gap);
+}
+function asymCard() {
+  const a = asymList(); if (!a.length) return "";
+  return `<section class="card" id="asymcard"><h2>One side behind</h2><p class="sub">Same side over 10% behind for 3 weeks in a row. Start each set with that side and let it set the reps for both. Check that the seat, the handle and the range are the same on both sides.</p><div class="plist">${a.map(x => `<button type="button" data-hist="${esc(x.name)}"><b>${esc(nice(x.name))}</b><span>${x.weak} side · ${Math.round(x.gap * 100)}% fewer reps · weeks ${x.week - 2}–${x.week}</span></button>`).join("")}</div></section>`;
 }
 
 /* ================= PLAN ================= */
@@ -2041,6 +2087,10 @@ document.addEventListener("click", async ev => {
     settings.issues = [...g]; settings.issueType = T;
     saveSettings(); if (pb) { pb.o.inj = (settings.issues || []).slice(); pb.plan = null; } render(); return; }
   if (act === "actset") { settings.activity = b.dataset.v; saveSettings(); nutriApply(); render(); return; }
+  if (act === "prioup" || act === "priodn") { const l = prioDraft || prioCur(), a = l.indexOf(b.dataset.v), c = a + (act === "prioup" ? -1 : 1); if (a < 0 || c < 0 || c >= l.length) return;
+    l.splice(a, 1); l.splice(c, 0, b.dataset.v); prioDraft = l; haptic("tick"); const y = scrollY; render(); scrollTo(0, y); return; }
+  if (act === "priocancel") { prioDraft = null; render(); return; }
+  if (act === "priosave") { if (!prioDraft) return; settings.priority = prioDraft.slice(); prioDraft = null; saveSettings(); render(); if (token()) refresh(true).then(() => { if (route === "me") render(); }).catch(() => {}); return; }
   if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : g.add(v); settings.goals = [...g]; saveSettings(); nutriApply(); render(); return; }
   const sc = b.closest(".chips[data-set],.swatches[data-set]");
   if (sc && sc.dataset.set === "gender") { genderSet(b.dataset.v); nutriApply(); render(); return; }
@@ -2173,7 +2223,6 @@ document.addEventListener("click", async ev => {
     stampSet(x, k, coSave); audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); markSessionDone();
     if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
     const ok = await writeLog(x, "sets"); rerender();
-    if (!ok) { const fb = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fb`); if (fb) fb.innerHTML = `<span style="color:var(--amb)">Saved on this phone. It goes to the sheet when the sign-in or signal is back.</span>`; }
     return;
   }
   const tg = k => f => f.includes(k) ? f.filter(t => t !== k) : [...f, k];
@@ -2326,7 +2375,7 @@ function drawPicker() {
       <div class="f tile"><label for="pRir">RIR</label><input id="pRir" type="text" class="txt" value="${esc(pick.rir)}" style="text-align:center"></div></div>
       <button type="button" class="btn full" data-act="paddok" style="margin-top:12px">Add to ${week === 0 ? INTRO[day][1].split(":")[0] : (sessNames[day] || day).split(" - ")[0]}</button>`;
   } else {
-    body = `<input id="pSearch" type="search" class="search" placeholder="Search exercises" value="${esc(pick.q)}" autocomplete="off">${fgrpChips(pick.g, "pg")}<div class="plist" id="plist">${plistHTML()}</div>`;
+    body = `<input id="pSearch" type="search" class="search" placeholder="Search exercises" value="${esc(pick.q)}" autocomplete="off">${fgrpChips(pick.g, "pg")}${kitChips(pick.k)}<div class="plist" id="plist">${plistHTML()}</div>`;
   }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="pback" aria-label="Back">${pick.custom || pick.chosen ? "‹" : "✕"}</button><h2>${esc(title)}</h2><span></span></div><div class="sheetbody">${body}</div>`;
 }
@@ -2343,9 +2392,14 @@ function altList() {
   for (const [plain, p] of Object.entries(prog)) for (const a of [p.alt1, p.alt2]) { if (!a || have.has(a.toLowerCase())) continue; const src = libList().find(e => e.name === plain); have.add(a.toLowerCase()); out.push({ name: a, cred: src ? src.cred : MUSC.map(() => 0), alt: true }); }
   return out;
 }
+/* Kit filter in Add exercise and Swap (1.49.0; roadmap "Equipment tags: other places to use them"): a second chip row
+   under the muscle chips. It reads the equipment tags (Machines col K for your own lifts, the catalogue's tags for the rest). */
+const PKITS = [["machine", "Machine", ["pin", "plate", "smith"]], ["cable", "Cable", ["cable"]], ["free", "Free weights", ["bar", "free"]], ["bw", "Bodyweight", ["bw"]]];
+const inKit = (name, k) => { const want = (PKITS.find(p => p[0] === k) || [])[2]; if (!want) return true; const ce = catOf(name), t = ce ? String(ce.tags || "").split(",") : tagsOf(name); return want.some(w => t.includes(w)); };
+const kitChips = cur => `<div class="chips fgrp" role="group" aria-label="Filter by equipment"><button type="button" data-pk="" class="${cur ? "" : "on"}">Any kit</button>${PKITS.map(([k, l]) => `<button type="button" data-pk="${k}" class="${cur === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
 function plistHTML() {
   const q = pick.q;
-  let list = [...libList(), ...altList(), ...catList()].filter(e => qHit(e.name, q) && inGrp(e.cred, pick.g));
+  let list = [...libList(), ...altList(), ...catList()].filter(e => qHit(e.name, q) && inGrp(e.cred, pick.g) && inKit(e.name, pick.k));
   if (pick.mode === "swap" && !q) { const me = libList().find(e => e.name === pick.x.plain); if (me) { list = list.filter(e => e.name !== me.name).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim - a.sim); return `<div class="nutlabel" style="margin:6px 0">Same muscles first</div>` + list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}${e.sim > 0.8 ? ` <em class="rk">Match</em>` : ""}</b><span>${esc(credText(e.cred))}</span></button>`).join(""); } }
   return (list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}</b><span>${esc(credText(e.cred))}</span></button>`).join("") || `<div class="empty" style="padding:16px">No match.</div>`)
     + `<button type="button" data-act="pnew"><b>＋ New exercise${pick.q ? ": " + esc(pick.q) : ""}</b><span>Name it and pick the muscles it trains</span></button>`;
@@ -2381,6 +2435,7 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest("#picker button"); if (!b || !pick) return;
   ev.stopImmediatePropagation();
   const act = b.dataset.act;
+  if (b.dataset.pk != null) { pick.k = b.dataset.pk; b.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === b)); $("plist").innerHTML = plistHTML(); return; }
   if (b.dataset.pg != null) { pick.g = b.dataset.pg; b.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === b)); $("plist").innerHTML = plistHTML(); return; }
   if (act === "pback") { if (pick.custom) pick.custom = null; else if (pick.chosen) pick.chosen = null; else return closePicker(); return drawPicker(); }
   if (act === "pnew") { pick.custom = { name: pick.q, cred: MUSC.map(() => 0) }; return drawPicker(); }
@@ -2762,12 +2817,25 @@ function genderSet(g) {
   saveSettings();
 }
 // Me › Profile: gender sets the body map and strength standards; the two rows under it can override each one
+/* Me > Profile > Muscle ranking (1.48.0): the ranking from setup can now be changed later. The list is a draft until Save:
+   a ranking that was never saved stays unsaved (the Sunday review and the sheet stay as they are). Save writes
+   settings.priority; the next load makes the Weekly Review follow the top 3 (syncReview). */
+let prioDraft = null;
+// no ranking saved yet: the list starts with the 3 groups the Sunday review uses now, so Save with the same top 3 changes nothing in the sheet
+const prioCur = () => { const base = ((settings.priority || []).length ? settings.priority : D && D.rvHead ? reviewMuscles() : []).filter(m => OB_MUSCLES.includes(m)); return base.concat(OB_MUSCLES.filter(m => !base.includes(m))); };
+function prioRow() {
+  const cur = prioCur(), list = prioDraft || cur, dirty = !!prioDraft && (prioDraft.join() !== cur.join() || !(settings.priority || []).length), saved = (settings.priority || []).length > 0;
+  return `<div class="f wide" data-k="muscle ranking priority priorities focus top three order review"><label>Muscle ranking<span class="u">${saved ? "Your top 3 lead your Sunday review and new blocks." : "Not set. Your Sunday review uses the plan's own 3 groups."} Move a muscle with the arrows.</span></label>
+    <ol class="prk" id="prioList">${list.map((m, n) => `<li class="${n < 3 ? "top" : ""}"><em>${n + 1}</em><b>${m}</b><button type="button" data-act="prioup" data-v="${m}" aria-label="Move ${m} up"${n === 0 ? " disabled" : ""}>↑</button><button type="button" data-act="priodn" data-v="${m}" aria-label="Move ${m} down"${n === list.length - 1 ? " disabled" : ""}>↓</button></li>`).join("")}</ol>
+    ${dirty ? `<p class="sub">Saving changes the 3 review groups in your sheet's Weekly Review tab to ${list.slice(0, 3).join(", ")}, with 2 anchor lifts each from your own plan.</p><div class="chips eq" style="--n:2"><button type="button" data-act="priosave" class="on">Save ranking</button><button type="button" data-act="priocancel">Cancel</button></div>` : ""}</div>`;
+}
 function profileRows() {
   const gs = settings.goals || [];
   return `<div class="f wide" data-k="gender sex male female"><label>Gender<span class="u">Sets the body map and standards below.</span></label><div class="chips" data-set="gender">${GENDERS.map(([v, l]) => `<button type="button" data-v="${v}" class="${settings.gender === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="f wide" data-k="activity steps job active outside calories"><label>Activity outside the gym<span class="u">Sets your calorie target.</span></label><div class="chips">${OB_ACT.map(([v, l]) => `<button type="button" data-act="actset" data-v="${v}" class="${settings.activity === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="f wide" data-k="issues injury injuries pain joint knee shoulder back neck wrist ankle hip"><label>Existing issues<span class="u">Pick the kind of issue, then where. Active pain: new blocks leave out lifts that load it. Train flags those lifts in your plan now.</span></label>${issuesHTML()}</div>
     <div class="f wide" data-k="goals aim"><label>Goals<span class="u">Pick all that fit. The first leads.</span></label><div class="chips">${GOALS.map(([v, l]) => { const n = gs.indexOf(v); return `<button type="button" data-act="goaltog" data-v="${v}" class="${n >= 0 ? "on" : ""}">${n >= 0 ? n + 1 + " · " : ""}${l}</button>`; }).join("")}</div></div>
+    ${prioRow()}
     <div class="f wide" data-k="body map muscle map figure drawing"><label>Body map<span class="u">Changes the drawing only.</span></label><div class="chips eq" style="--n:3" data-set="figure">${[["m", "Male"], ["f", "Female"], ["n", "Neutral"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.figure || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="f wide" data-k="strength standards score rank compare"><label>Strength standards<span class="u">Who your strength score compares you with.</span></label><div class="chips eq" style="--n:2" data-set="std">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.std || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
 }
@@ -4044,6 +4112,18 @@ document.addEventListener("input", ev => {
   $("vprev").innerHTML = [...[...out].map(([x, ss]) => `<div><b>${esc(nice(shortName(x)))}</b> ${esc(ss.join(" "))}</div>`), ...(rest.length ? [`<div><b>Day notes</b> ${esc(rest.join(" "))}</div>`] : [])].join("");
 });
 // on the card: what you said last time
+/* Note from last time (1.45.0, roadmap item 4): the note typed on this lift's last session shows on the card the next time
+   the lift comes up, so "seat on 4" or "use straps" is not lost in the sheet. Nothing new is stored: it is the Log note.
+   Coach push-back: when the note says to hold the load but the coach's rule (last session's reps and RIR) says go up,
+   the card says so and gives the reason. The lifter decides. Voice notes and swap notes keep their own lines. */
+const HOLD_NOTE = /\b(don'?t|do not|not)\s+(go|add|increase)\b|\bno\s+(heavier|more weight|increase)\b|\b(stay|hold|keep)\b[^.·]*\b(load|weight|kg|here|same)\b|\bsame\s+(load|weight)\b|\btoo heavy\b/i;
+function lastNote(x) {
+  const p = sessionsOf(x)[0]; if (!p) return "";
+  const txt = String(p.notes || "").split(" · ").map(t => t.trim()).filter(t => t && !/^(Voice|swap):/i.test(t)).join(" · "); if (!txt) return "";
+  let push = "";
+  if (HOLD_NOTE.test(txt)) { const c = coach(x), was = num(p.load); if (c && c.load != null && was != null && c.load > was) push = `<div class="vlast push"><b>Coach</b> Your note says hold, but last time's reps and RIR say you are ready for ${esc(fmtL(mk(x), c.load))}${c.why ? " (" + esc(c.why) + ")" : ""}. Your call.</div>`; }
+  return `<div class="vlast"><b>Your note from last time</b> ${esc(txt)}</div>${push}`;
+}
 function lastVoice(x) { const p = sessionsOf(x)[0], m = p ? [...(p.notes || "").matchAll(/Voice: ([^·]*)/g)].map(v => v[1].trim()) : []; return m.length ? `<div class="vlast"><b>You said last time</b> ${esc(m.join(". "))}</div>` : ""; }
 
 /* ================= COLOUR THEMES (brand-safe pairs) ================= */
