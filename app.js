@@ -345,7 +345,19 @@ function animateIn(dir) {
   const v = $("view"), t = $("top");
   for (const el of [v, t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
   [...v.children].slice(0, 10).forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); void c.offsetWidth; c.classList.add("rise"); });
-  countUp(v); drawCharts(v);
+  countUp(v); drawCharts(v); growBars(v);
+}
+/* bars fill from zero and the "done" marks land one after the other when a page opens */
+function growBars(root) {
+  if (reduceMotion || !root || !root.animate) return;
+  const E = "cubic-bezier(.22,1,.36,1)";
+  [...root.querySelectorAll('i[style*="width"]')].slice(0, 40).forEach((b, k) => {
+    if (!b.offsetWidth) return;
+    b.animate([{ transform: "scaleX(0)", transformOrigin: "0 50%" }, { transform: "none", transformOrigin: "0 50%" }], { duration: 700, delay: 160 + Math.min(k, 12) * 35, easing: E, fill: "backwards" });
+  });
+  root.querySelectorAll(".days button.done, .dayprog .ok").forEach((d, k) => {
+    d.animate([{ transform: "scale(1.45) rotate(-6deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 360, delay: 260 + k * 90, easing: E, fill: "backwards" });
+  });
 }
 /* a chart line draws itself from left to right (dashed lines stay as they are) */
 function drawCharts(root) {
