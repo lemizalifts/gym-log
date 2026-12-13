@@ -1475,10 +1475,19 @@ function startRest(x, k) {
   $("tX").textContent = txt + (sr.why ? " · " + sr.why : ""); tEnd = Date.now() + sr.sec * 1000;
   $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
 }
-function tick() { const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("tT").textContent = fmtT(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
+/* The rest timer survives a reload (1.50.0): phones often restart the app when the screen locks or another app opens.
+   The end time and the line of text are kept on the phone and the running timer comes back on the next open.
+   A rest that ended while the app was closed does not come back. */
+let tKept = 0;
+function restKeep() { if (tEnd !== tKept) { tKept = tEnd; ls.set("gl.rest", { end: tEnd, txt: $("tX").textContent }); } }
+function restRestore() {
+  const r = ls.get("gl.rest", null); if (!r || !(r.end > Date.now())) { ls.del("gl.rest"); return; }
+  tEnd = tKept = r.end; $("tX").textContent = r.txt || "Rest"; $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
+}
+function tick() { restKeep(); const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("tT").textContent = fmtT(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
 $("tMinus").onclick = () => { tEnd -= 15000; tick(); };
 $("tPlus").onclick = () => { tEnd += 15000; $("timer").classList.remove("go"); tick(); };
-$("tSkip").onclick = () => { clearInterval(tInt); $("timer").classList.remove("on", "go", "keep"); };
+$("tSkip").onclick = () => { ls.del("gl.rest"); clearInterval(tInt); $("timer").classList.remove("on", "go", "keep"); };
 
 /* ================= PROGRESS ================= */
 const RV = { week: 0, start: 1, bw: 2, chg: 3, kcal: 4, prot: 5, steps: 6, sleep: 7, rest: 8, rec: 9, hrv: 10, rhr: 11, sessions: 23 };
@@ -2368,7 +2377,7 @@ function drawPicker() {
       <div class="f tile"><label for="pRir">RIR</label><input id="pRir" type="text" class="txt" value="${esc(pick.rir)}" style="text-align:center"></div></div>
       <button type="button" class="btn full" data-act="paddok" style="margin-top:12px">Add to ${week === 0 ? INTRO[day][1].split(":")[0] : (sessNames[day] || day).split(" - ")[0]}</button>`;
   } else {
-    body = `<input id="pSearch" type="search" class="search" placeholder="Search exercises" value="${esc(pick.q)}" autocomplete="off">${fgrpChips(pick.g, "pg")}<div class="plist" id="plist">${plistHTML()}</div>`;
+    body = `<input id="pSearch" type="search" class="search" placeholder="Search exercises" value="${esc(pick.q)}" autocomplete="off">${fgrpChips(pick.g, "pg")}${kitChips(pick.k)}<div class="plist" id="plist">${plistHTML()}</div>`;
   }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="pback" aria-label="Back">${pick.custom || pick.chosen ? "‹" : "✕"}</button><h2>${esc(title)}</h2><span></span></div><div class="sheetbody">${body}</div>`;
 }
@@ -2385,9 +2394,14 @@ function altList() {
   for (const [plain, p] of Object.entries(prog)) for (const a of [p.alt1, p.alt2]) { if (!a || have.has(a.toLowerCase())) continue; const src = libList().find(e => e.name === plain); have.add(a.toLowerCase()); out.push({ name: a, cred: src ? src.cred : MUSC.map(() => 0), alt: true }); }
   return out;
 }
+/* Kit filter in Add exercise and Swap (1.49.0; roadmap "Equipment tags: other places to use them"): a second chip row
+   under the muscle chips. It reads the equipment tags (Machines col K for your own lifts, the catalogue's tags for the rest). */
+const PKITS = [["machine", "Machine", ["pin", "plate", "smith"]], ["cable", "Cable", ["cable"]], ["free", "Free weights", ["bar", "free"]], ["bw", "Bodyweight", ["bw"]]];
+const inKit = (name, k) => { const want = (PKITS.find(p => p[0] === k) || [])[2]; if (!want) return true; const ce = catOf(name), t = ce ? String(ce.tags || "").split(",") : tagsOf(name); return want.some(w => t.includes(w)); };
+const kitChips = cur => `<div class="chips fgrp" role="group" aria-label="Filter by equipment"><button type="button" data-pk="" class="${cur ? "" : "on"}">Any kit</button>${PKITS.map(([k, l]) => `<button type="button" data-pk="${k}" class="${cur === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
 function plistHTML() {
   const q = pick.q;
-  let list = [...libList(), ...altList(), ...catList()].filter(e => qHit(e.name, q) && inGrp(e.cred, pick.g));
+  let list = [...libList(), ...altList(), ...catList()].filter(e => qHit(e.name, q) && inGrp(e.cred, pick.g) && inKit(e.name, pick.k));
   if (pick.mode === "swap" && !q) { const me = libList().find(e => e.name === pick.x.plain); if (me) { list = list.filter(e => e.name !== me.name).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim - a.sim); return `<div class="nutlabel" style="margin:6px 0">Same muscles first</div>` + list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}${e.sim > 0.8 ? ` <em class="rk">Match</em>` : ""}</b><span>${esc(credText(e.cred))}</span></button>`).join(""); } }
   return (list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}</b><span>${esc(credText(e.cred))}</span></button>`).join("") || `<div class="empty" style="padding:16px">No match.</div>`)
     + `<button type="button" data-act="pnew"><b>＋ New exercise${pick.q ? ": " + esc(pick.q) : ""}</b><span>Name it and pick the muscles it trains</span></button>`;
@@ -2423,6 +2437,7 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest("#picker button"); if (!b || !pick) return;
   ev.stopImmediatePropagation();
   const act = b.dataset.act;
+  if (b.dataset.pk != null) { pick.k = b.dataset.pk; b.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === b)); $("plist").innerHTML = plistHTML(); return; }
   if (b.dataset.pg != null) { pick.g = b.dataset.pg; b.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === b)); $("plist").innerHTML = plistHTML(); return; }
   if (act === "pback") { if (pick.custom) pick.custom = null; else if (pick.chosen) pick.chosen = null; else return closePicker(); return drawPicker(); }
   if (act === "pnew") { pick.custom = { name: pick.q, cred: MUSC.map(() => 0) }; return drawPicker(); }
@@ -4591,7 +4606,7 @@ async function boot() {
   if (!token() && !D) return showSignIn(err ? "Please sign in again." : undefined);
   if (!settings.sheetId || settings.sheetReady === false) { if (!token()) return showSignIn(); return showSheetSetup(); }
   $("tabs").hidden = false;
-  digest(); go();
+  digest(); go(); restRestore();
   if (!ls.get("gl.onboarded")) showOnboarding();
   if (token()) { fetchEmail(); await flush(); await refresh(false); sendFeedback(); formFeedback(); spSync().then(() => { if (route === "progress") render(); }).catch(() => {}); }
   else signInBanner();
