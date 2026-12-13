@@ -3230,7 +3230,7 @@ function bwAt(i) {
   for (let j = Math.min(i ?? 1e9, D.daily.length - 1); j >= 0; j--) { const v = num(dval(j, "J")) ?? num(dval(j, "I")); if (v) return v; }
   return num(tgt("Current bodyweight")) || num(tgt("Start bodyweight")) || 77;
 }
-/* Lift variants (1.38.0, feedback item 11, agreed 13 Dec). A variant (paused, close grip, Larsen ...) is a tag on a set, or
+/* Lift variants (1.39.0, feedback item 11, agreed 13 Dec). A variant (paused, close grip, Larsen ...) is a tag on a set, or
    part of the exercise name ("Paused bench press"). It has its own PB, e1RM, history and strength table (parent table x ratio,
    rules.js), does NOT feed the parent lift's score or PBs, and still feeds the muscle scores. Flat / incline / decline stay
    their own standard lifts. Competition levels take bench from paused sets (competition form) when there are any. */
@@ -3297,7 +3297,7 @@ function liftInfo(key) {
   const t = stdDerived("v_" + base.k + "_" + m.code, base, v => v * vr.ratio, { g, re: key, ratio: vr.ratio });
   return { st: { t, g: t.g, key: t.k, unit: t.u, bw: ps.bw, est: t.g === "D", measured: ps.measured, variant: m }, cred };
 }
-/* e1RM (1.37.0 / 1.38.0, feedback item 5). L1: reps in reserve count as reps (full stated RIR, max 5; Kyle 13 Dec).
+/* e1RM (1.37.0 / 1.39.0, feedback item 5). L1: reps in reserve count as reps (full stated RIR, max 5; Kyle 13 Dec).
    L2: measured rep curve per lift family (Nuzzo 2024 meta-regression; it already tapers at high reps).
    L3: soft ceiling near the raw record for the lift at this bodyweight (no hard cap; a logged single is never cut).
    Per set a spread (curve + RIR error); per session the best set; sessions blended on ln(e1RM), shown as a range.
