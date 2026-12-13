@@ -1208,7 +1208,7 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .eqbox.eqset:not([open])>summary span{flex:none;font-size:12px}
 .eqbox.eqset:not([open])>summary::after{margin-left:0;font-size:12px;color:var(--mut)}
 .sidespick{margin-top:10px}.sidespick .mq{font-size:14px;font-weight:600;margin-bottom:6px}.sidespick .sub{margin-top:6px}
-/* modifier badges (1.41.0): one shape for all, so a row of them looks tidy; the colour and the icon tell them apart */
+/* modifier badges (1.43.0): one shape for all, so a row of them looks tidy; the colour and the icon tell them apart */
 .mb{display:inline-flex;align-items:center;gap:6px;flex:none;box-sizing:border-box;height:26px;max-width:100%;font:700 12px/1 Inter,sans-serif;letter-spacing:.01em;text-transform:none;padding:0 9px 0 3px;border:1.5px solid currentColor;border-radius:6px;white-space:nowrap;overflow:hidden;vertical-align:middle}
 .mbt{overflow:hidden;text-overflow:ellipsis;color:light-dark(currentColor,color-mix(in srgb,currentColor 50%,#fff))}
 .mbi{flex:none;display:grid;place-items:center;width:20px;height:20px;background:currentColor;border-radius:4px}
@@ -1219,6 +1219,7 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .mb-sh{color:#7A4CC2;background:color-mix(in srgb,#7A4CC2 12%,var(--card))}
 .mb-ds{color:#A87A05;background:color-mix(in srgb,#B8860B 13%,var(--card))}
 .mb-mr{color:#0F8C7A;background:color-mix(in srgb,#0F8C7A 12%,var(--card))}
+.mb-rp{color:#4B5B7C;background:color-mix(in srgb,#4B5B7C 13%,var(--card))}
 .mb-bfr{color:#B3122E;background:color-mix(in srgb,#B3122E 12%,var(--card))}
 
 /* several badges: one height, one gap across and down, so they line up in clean rows */
@@ -1241,7 +1242,7 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 /* modifiers drawer */
 .modlist{display:grid;gap:8px;margin-top:10px}
 .modrow{appearance:none;display:grid;grid-template-columns:1fr 26px;align-items:center;gap:10px;text-align:left;width:100%;padding:10px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
-.mmain{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.mmain b{font-size:15px;font-weight:600}
+.mmain{display:flex;align-items:center}.modrow .mb{height:30px;font-size:13px}
 .mchk{width:24px;height:24px;border:2px solid var(--line);border-radius:4px;box-sizing:border-box}
 .modrow.on{border-color:var(--ink);box-shadow:3px 3px 0 var(--pink,#FF2E7E)}
 .modrow.on .mchk{background:var(--ink);border-color:var(--ink);position:relative}
@@ -1279,3 +1280,11 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .vpick{margin:8px 0 4px;font-size:14px}.vpick summary{cursor:pointer;color:var(--mut)}.vpick summary b{color:var(--ink)}.vpick .chips{margin-top:6px;flex-wrap:wrap}.vpick .sub{margin:6px 0 0;font-size:12px}
 .set .n .vtag{display:block;font-size:9px;line-height:1.1;letter-spacing:.02em;text-transform:uppercase;color:var(--orange,#FF5A1F)}
 .vsib{margin:6px 0 10px;flex-wrap:wrap}
+/* 1.40.0 gyms and machine setup */
+.gymq{margin:8px 0 2px;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--card);display:flex;flex-direction:column;gap:6px;font-size:14px}
+.gymq>span{color:var(--mut);font-size:13px}.gymq .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gymq .txt{flex:1;min-width:120px}.gymq .chips{flex-wrap:wrap}
+.gymat{margin:6px 0 0;font-size:13px;color:var(--mut)}.gymat b{color:var(--ink)}
+.mach .setup{margin-right:8px}.mach .linkbtn{font-size:13px;margin-right:8px}
+.setupedit .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.setupedit .sgrid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}.setupedit .sgrid label:last-child,.setupedit .sgrid label:first-child{grid-column:1/-1}
+.gklist{display:flex;flex-direction:column;margin:10px 0 14px}.gk{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}.gk input{width:22px;height:22px}
+.ssh .ssx{margin-left:6px;font-size:13px}.sssplit{margin:6px 0;font-size:13px;color:var(--mut)}
