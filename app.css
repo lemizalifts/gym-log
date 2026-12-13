@@ -523,6 +523,7 @@ svg.body polygon[data-sg]{cursor:pointer}
 .tape b{font-size:14px}.tape input{height:42px;font-size:16px;text-align:center;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);padding:0;width:100%}
 .tm{font:400 15px/1 "Dela Gothic One",sans-serif;text-align:right}
 td.n.up{color:var(--grn)}td.n.down{color:var(--orange,#FF5A1F)}
+.vlast.push{border-left:3px solid var(--pink,#FF2E7E);margin-top:4px}
 .vlast{margin-top:8px;padding:8px 10px;border-radius:6px;background:color-mix(in srgb,var(--pink,#FF2E7E) 12%,var(--card));font-size:14px}.vlast b{font:700 10px/1 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.08em;margin-right:6px;color:var(--pink,#FF2E7E)}
 #vtext{width:100%;margin-top:12px;font:16px/1.4 Inter,sans-serif;padding:10px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);resize:vertical}
 .vprev{margin-top:10px;display:flex;flex-direction:column;gap:6px;font-size:14px}.vprev b{color:var(--orange,#FF5A1F);margin-right:6px}
