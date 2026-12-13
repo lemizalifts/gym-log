@@ -1351,3 +1351,7 @@ html.vtwipe::view-transition-new(root){animation:thwipe .55s cubic-bezier(.22,1,
 .pbstick{position:fixed;z-index:60;pointer-events:none;padding:8px 12px;border:2px solid #0D0D0F;border-radius:6px;background:var(--cyan,#19D3DA);color:#0D0D0F;font:400 15px/1 "Dela Gothic One",sans-serif;text-transform:uppercase;box-shadow:3px 3px 0 #0D0D0F;transform:rotate(-7deg);animation:pbSlap .45s cubic-bezier(.2,1.5,.4,1) both;transition:transform .45s cubic-bezier(.5,0,.8,.3),opacity .45s}
 .pbstick.off{transform:rotate(14deg) translate(30px,-90px);opacity:0}
 @keyframes pbSlap{0%{transform:scale(2.6) rotate(12deg);opacity:0}60%{transform:scale(.92) rotate(-9deg);opacity:1}100%{transform:rotate(-7deg)}}
+
+/* 1.61.0 motion batch 7 (motion lab A3): setup headlines rise word by word */
+.obw{display:inline-block;animation:obW .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--w) * 70ms + 140ms)}
+@keyframes obW{from{opacity:0;transform:translateY(.7em) rotate(4deg)}}
