@@ -380,11 +380,10 @@ const pending = {};  // col -> value waiting to save
 let pendTimer = null;
 
 function dval(i, col) { if (col.startsWith("s:")) return (ls.get("gl.sore", {})[dayKey(i)] || {})[col.slice(2)] ?? ""; return (D.daily[i] || [])[colIdx(col)] ?? ""; }
-/* soreness: asked only where an answer changes a decision. The Weekly Review formulas average Daily BB, BC, BD
-   (the 3 review groups: the person's top 3 muscles, see RV_SLOTS) and suggest HOLD instead of ADD for that group when
-   the weekly average is 3 or more (encyclopedia 6.2: add sets only if soreness resolves before the next session for
-   that muscle). No formula reads soreness for any other muscle, so the app asks only for those 3, and only on a day
-   that trains them. Order: the priority ranking first, then the session order. ("s:" columns: phone-only, not asked.) */
+/* soreness: asked only where an answer changes a decision. It is rated for the 3 review groups (the person's top 3
+   muscles, see RV_SLOTS; Daily BB, BC, BD), and only on a day that trains them. Soreness alone never holds sets
+   (rule R5, see sugOf): it counts only beside a drop in logged performance.
+   Order: the priority ranking first, then the session order. ("s:" columns: phone-only, not asked.) */
 const dayKey = i => { const d = dateForIndex(i); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 function dayMuscles(i) {
   const p = planFor(dateForIndex(i)); if (!p || !p.code || !D) return [];
@@ -501,16 +500,30 @@ function celebrate(el, n = 40, big) {
   document.body.append(box); setTimeout(() => box.remove(), 1900);
   if (big) el.classList.add("popped");
 }
-/* readiness, plan rules: Whoop is logged but makes no decisions in block 1 (it is tested at the week 6 check).
-   Low-priority day when sleep is under 6 h or yesterday's stress was 4-5. Soreness never changes the plan. */
+/* Recovery rules on Today (Recovery Encyclopedia 24.3; thresholds are Grade D choices). No wearable score makes a decision.
+   R1 effort cap: Readiness 2 or less, or one night under 6 h (typed time in bed under 6.5 h when hours of sleep are blank).
+      Train. Every set stops with 2+ reps in reserve; no failure or all-out sets.
+   R2 short session (low-priority day): Readiness 2 or less AND (that short night OR yesterday's stress 4-5);
+      or 2 short nights in a row; or one night under 4 h. One night or one stress rating alone never shortens the session.
+   Soreness alone never changes the week (R5, see sugOf). Every message says train: none offers a day off. */
+const nightH = i => { const s = num(dval(i, "AC")); if (s != null) return s; const b = num(dval(i, "AB")); return b == null ? null : b - 0.5; };
+function recRules(i) {
+  const rd = num(dval(i, "AZ")), st = num(dval(i - 1, "BE")), h0 = nightH(i), h1 = i > 0 ? nightH(i - 1) : null;
+  const lowR = rd != null && rd <= 2, s0 = h0 != null && h0 < 6, s1 = h1 != null && h1 < 6, s4 = h0 != null && h0 < 4, hiSt = st != null && st >= 4;
+  const lpd = (lowR && (s0 || hiSt)) || (s0 && s1) || s4;
+  const why = [lowR ? "readiness " + rd : "", s4 ? "under 4 h sleep" : s0 && s1 ? "2 short nights" : s0 ? "under 6 h sleep" : "", lpd && lowR && hiSt ? "high stress yesterday" : ""].filter(Boolean);
+  return { lpd, cap: lpd || lowR || s0, why, any: rd != null || h0 != null };
+}
+/* the effort cap follows the session planned for today only (the check-in is today's) */
+function capToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return false; const i = dailyIndexFor(today0()); return i >= 0 && i < D.daily.length && recRules(i).cap; }
 function readiness(i, code, w) {
   if (!code) return null;
-  const sl = num(dval(i, "AC")), st = num(dval(i - 1, "BE")), sore = Object.fromEntries(dayMuscles(i).map(g => [g, num(dval(i, soreCol()[g] || "s:" + g))]));
+  const r = recRules(i), sore = Object.fromEntries(dayMuscles(i).map(g => [g, num(dval(i, soreCol()[g] || "s:" + g))]));
   const soreHi = Object.entries(sore).filter(([g, v]) => v != null && v >= 4).map(([g]) => g);
-  const why = [sl != null && sl < 6 ? "under 6 h sleep" : "", st != null && st >= 4 ? "high stress yesterday" : ""].filter(Boolean);
-  if (why.length) return { lvl: "low", text: "Low-priority day (" + why.join(", ") + "): 25–35 min, 2 machine exercises, 0–1 RIR." };
-  if (soreHi.length) return { lvl: "mid", text: soreHi.join(", ") + " still sore. Train as planned; Sunday's review uses this to hold or add sets." };
-  if (sl != null) return { lvl: "mid", text: "Normal day: train as planned." };
+  if (r.lpd) return { lvl: "low", text: "Short session today (" + r.why.join(", ") + "): 25–35 min, 2 machine exercises, every set with 2+ reps in reserve. Start it. 25 minutes often turns into 60." };
+  if (r.cap) return { lvl: "mid", text: "Train as planned (" + r.why.join(", ") + "). Today every set stops with 2+ reps in reserve. No failure or all-out sets." };
+  if (soreHi.length) return { lvl: "mid", text: soreHi.join(", ") + " still sore. Train as planned. Stop those sets with 3 reps in reserve, or use the first alternative." };
+  if (r.any) return { lvl: "mid", text: "Normal day: train as planned." };
   return null;
 }
 /* contextual cards on Today: surface deeper features when they matter */
@@ -672,6 +685,56 @@ function prevDone(x) {
 function sessionsOf(x, before = true) {
   return rows.filter(y => y.plain === x.plain && (y.vr || "") === (x.vr || "") && loggedSets(y) && num(y.load) != null && (!before || tkey(y) < tkey(x)) && y !== x).sort((a, b) => tkey(b) - tkey(a));
 }
+/* In-session rule R3 and two-session flag R4 (Recovery Encyclopedia 13.7, 24.3). All from the set log, no new field.
+   First work set of an exercise against the first work sets of its last 2-3 sessions within 21 days (same exercise and
+   machine variant). Same load and RIR: 2+ reps short = "cut", 4+ short = "stop". Any load: e1RM 5% or more down = "cut".
+   Needs 2 earlier sessions. Sets over 12 reps or RIR 4+ are left out, and so are deload and calibration weeks.
+   R4 = R3 on the same exercise in 2 sessions in a row: the lift goes to the weekly review. A good set never adds load. */
+const dnum = y => y.week === 0 ? (DAYI[y.day] ?? 0) - 4 : (y.week - 1) * 7 + (DAYI[y.day] ?? 0);
+function firstSet(y) {
+  const z = y.s.find(q => q.reps !== ""); if (!z) return null;
+  const r = num(z.reps), q = z.rir === "" ? rirT(y.rirBase ?? y.rir) : num(z.rir), w = sLoad(y, z);
+  if (r == null || q == null || !w || r > 12 || q >= 4) return null;
+  return { r, q, w, e: w * (1 + (r + q) / 30) };
+}
+let r3Memo = null;   // one answer per row per render: the rule looks back through earlier sessions
+function r3Of(x) {
+  if (!r3Memo) { r3Memo = new Map(); queueMicrotask(() => { r3Memo = null; }); }
+  if (!r3Memo.has(x)) r3Memo.set(x, r3Calc(x));
+  return r3Memo.get(x);
+}
+function r3Calc(x) {
+  if (x.week < 3 || x.week === 9) return null;
+  const f = firstSet(x); if (!f) return null;
+  // an earlier session that was itself under par is not part of "expected": without this a lasting drop flags only once
+  const prior = rows.filter(y => y !== x && y.plain === x.plain && (y.vr || "") === (x.vr || "") && tkey(y) < tkey(x) && y.week !== 9 && loggedSets(y) && dnum(x) - dnum(y) <= 21 && !r3Of(y))
+    .sort((a, b) => tkey(b) - tkey(a)).slice(0, 3).map(firstSet).filter(Boolean);
+  if (prior.length < 2) return null;
+  const avg = a => a.reduce((t, v) => t + v, 0) / a.length;
+  const same = prior.filter(p => p.w === f.w && p.q === f.q), short = same.length >= 2 ? avg(same.map(p => p.r)) - f.r : null, drop = 1 - f.e / avg(prior.map(p => p.e));
+  const lvl = short != null && short >= 4 ? "stop" : (short != null && short >= 2) || drop >= 0.05 ? "cut" : null;
+  return lvl ? { lvl, short, drop, w: f.w } : null;
+}
+function r4Of(x) { if (!r3Of(x)) return false; const p = rows.filter(y => y !== x && y.plain === x.plain && (y.vr || "") === (x.vr || "") && tkey(y) < tkey(x) && loggedSets(y)).sort((a, b) => tkey(b) - tkey(a))[0]; return !!(p && r3Of(p)); }
+const r4Week = w => rows.filter(y => y.week === w && loggedSets(y) && r4Of(y)).filter((y, k, a) => a.findIndex(z => z.plain === y.plain) === k);
+/* R3 on the card: say it, and one tap applies it to the rest of the session (stored with the session's other modes) */
+const r3Mode = (w, d) => (ls.get("gl.mode", {})[w + "|" + d] || {}).r3 || [];
+function r3Load(x, w) { const st = stepFor(x, w), W = snapFrom(w * 0.925, w, st); return W < w ? W : Math.max(st, w - st); }
+function r3Box(x) {
+  if (x.lpd) return "";
+  const f = r3Of(x); if (!f) return "";
+  const g = exInfo(x).group, on = r3Mode(x.week, x.day).some(e => e.r === x.r); if (!on && loggedSets(x) >= x.sets) return "";
+  const mus = g ? g.toLowerCase() : "this muscle";
+  const what = f.short != null && f.short >= 2 ? `${Math.round(f.short)} rep${Math.round(f.short) === 1 ? "" : "s"} under your recent sessions` : `${Math.round(f.drop * 100)}% under your recent sessions`;
+  const plan = f.lvl === "stop" ? `The hard work for ${mus} is done for today. Move to the next muscle in the plan and keep the session going.`
+    : `Keep going with ${esc(fmtL(mk(x), r3Load(x, f.w)))}, 1 set fewer on each ${mus} exercise, and stop each set with 2+ reps in reserve.`;
+  return `<div class="bump down r3"><span><b>First set: ${what}.</b> ${plan}</span>${on ? `<button type="button" data-a="r3" data-v="0">Applied · undo</button>` : `<button type="button" data-a="r3" data-v="1" data-lvl="${f.lvl}" data-w="${r3Load(x, f.w)}">Apply</button>`}</div>`;
+}
+function setR3(x, lvl) {
+  const all = ls.get("gl.mode", {}), k = x.week + "|" + x.day, m = all[k] || {};
+  m.r3 = (m.r3 || []).filter(e => e.r !== x.r); if (lvl) m.r3.push({ r: x.r, g: exInfo(x).group || null, lvl });
+  if (!m.r3.length) delete m.r3; all[k] = m; ls.set("gl.mode", all);
+}
 /* RIR calibration: sets taken to failure (RIR 0) are objective. From every session that has an earlier
    rated set and a later failure set, learn how far off the rated RIR was (true minus logged). Humans judge
    RIR 0-1 well and RIR 3+ poorly, so the offset applies fully at RIR 3+, partly at 2, not at 0-1. */
@@ -752,7 +815,7 @@ function warmup(x, W) {   // full ramp only at the start of the session; already
 }
 /* failure-set calibration (plan): one set to failure per machine or isolation exercise every 3-4 weeks, from week 3 */
 function failDue(x) {
-  if (x.week < 3 || x.week === 9 || x.lpd || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
+  if (x.week < 3 || x.week === 9 || x.lpd || x.capped || x.r3cut || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
   const past = sessionsOf(x); if (!past.length) return false;
   const lastF = past.find(y => y.s.some(z => z.reps !== "" && num(z.rir) === 0));
   return !lastF || x.week - lastF.week >= 3;
@@ -924,12 +987,15 @@ function card(x, i) {
   const done = x.sets && loggedSets(x) >= x.sets;
   const draft = ls.get("gl.loaddraft", {})[x.r];
   if (!x.vr && !loggedSets(x) && x._vdef == null) { const last = rows.filter(y => y.plain === x.plain && loggedSets(y) && tkey(y) < tkey(x)).sort((p, q) => tkey(q) - tkey(p))[0]; x._vdef = 1; if (last && last.vr && variantsOf(x.plain).some(v => v.name === last.vr)) x.vr = last.vr; }
-  const co = coach(x), [clo, chi] = range(x.reps);
-  const loadVal = ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || ""));
+  let co = coach(x); const [clo, chi] = range(x.reps);
+  const r3own = x.r3cut && r3Mode(x.week, x.day).some(e => e.r === x.r) ? r3Of(x) : null;   // this exercise set the rule off: the rest of its sets go lighter
+  if (r3own) co = { ...co, none: false, load: r3Load(x, r3own.w), reps: co.reps || clo, why: "↓ 5–10% for the rest of today · first set came in under your recent sessions" };
+  else if (x.r3cut && !loggedSets(x) && co.load != null && !co.none) co = { ...co, load: r3Load(x, co.load), why: "↓ 5–10% today · an earlier first set came in under your recent sessions" };
+  const loadVal = (r3own && loggedSets(x) === 1 && !isTA(x) ? fmtKg(co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || ""));
   const wu = warmup(x, num(loadVal)), uni = isUni(x);
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}<span class="histico">History ›</span></button></h2><div class="tags">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss ? `<span class="tag a">Superset ${esc(ss)}${partner ? " · with " + esc(nice(partner.plain)) : ""}</span>` : ""}${fin ? `<span class="tag f">${fin === "LP" ? "Partials on last set" : "15 s stretch hold on last set"}</span>` : ""}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
-  <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}</b></span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
+  <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x)))}</div>
   ${lastVoice(x)}${travelLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
   ${wu ? `<div class="wu"><b>${/^1 feeder/.test(wu) ? "Feeder" : "Warm-up"}</b> ${esc(wu.replace(/^1 feeder set: /, ""))}</div>` : ""}${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${isUni(x) ? (() => `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}`)() : ""}
@@ -951,7 +1017,8 @@ function card(x, i) {
     <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
   }
   if (x._fresh != null) h += freshAsk(x);
-  if (x._bump) h += `<div class="bump ${x._bump.up ? "up" : "down"}"><span>${esc(x._bump.msg)}</span><button type="button" data-a="bump" data-w="${x._bump.w}">Use ${esc(fmtL(mk(x), x._bump.w))}</button><button type="button" class="bumpx" data-a="bumpx" aria-label="Keep my load">✕</button></div>`;
+  const r3h = r3Box(x); h += r3h;
+  if (x._bump && !r3h) h += `<div class="bump ${x._bump.up ? "up" : "down"}"><span>${esc(x._bump.msg)}</span><button type="button" data-a="bump" data-w="${x._bump.w}">Use ${esc(fmtL(mk(x), x._bump.w))}</button><button type="button" class="bumpx" data-a="bumpx" aria-label="Keep my load">✕</button></div>`;
   if (x._kept) h += `<div class="bump keep"><span>${esc(x._kept)}</span></div>`;
   if (fin) h += `<div class="fin">Last set: ${fin === "LP" ? "after failure, 4–6 half reps in the stretched half." : "after the last rep, hold the stretch for 15 s."}</div>`;
   const fl = x.flag, pm = fl.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
@@ -1036,8 +1103,21 @@ document.addEventListener("click", async ev => {
   el.classList.remove("on");
 });
 function applyMode() {
+  applyMode0();
+  /* after the time / energy / low-priority modes: R3 (first set under par) and the R1 effort cap. The stricter rule wins. */
+  const rs = dayRows(week, day), r3 = r3Mode(week, day), cap = capToday(week, day);
+  const rir2 = (x, note) => { if (rirT(x.rir) < 2) { x.rir = "2"; x.rirNote = note; } };
+  for (const e of r3) for (const x of rs) {
+    if (x.lpd === "skip" || !(x.r === e.r || (e.g && exInfo(x).group === e.g))) continue;
+    const n = loggedSets(x), g = (e.g || "this muscle").toLowerCase();
+    if (e.lvl === "stop") { x.sets = n; x.modeNote = "hard work for " + g + " is done for today"; }
+    else { x.sets = Math.max(n, 1, x.sets - (x.sets === x.setsBase ? 1 : 0)); x.modeNote = "first set under par · 1 set fewer"; rir2(x, "first set under par"); x.r3cut = true; }
+  }
+  if (cap) rs.forEach(x => { x.capped = true; rir2(x, "effort cap today"); });
+}
+function applyMode0() {
   const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {};
-  rs.forEach(x => { if (x.setsBase == null) x.setsBase = x.sets; if (x.rirBase == null) x.rirBase = x.rir; x.sets = x.setsBase; x.rir = x.rirBase; x.modeNote = ""; x.lpd = ""; });
+  rs.forEach(x => { if (x.setsBase == null) x.setsBase = x.sets; if (x.rirBase == null) x.rirBase = x.rir; x.sets = x.setsBase; x.rir = x.rirBase; x.modeNote = ""; x.lpd = ""; x.rirNote = ""; x.capped = false; x.r3cut = false; });
   if (m.lpd) {   // plan: first 2 exercises for the priority group, machines or cables, 2-3 sets at 0-1 RIR, drop set or partials on the last set; no heavy free weights, no RDL
     const pri = ["Chest", "Quads", "Back"], g0 = (rs.map(x => exInfo(x).group).find(g => pri.includes(g))) || exInfo(rs[0] || {}).group;
     const ok = x => ["machine", "cable"].includes(eqOf(x.plain)) && !/romanian|RDL/i.test(x.plain);
@@ -1171,6 +1251,28 @@ const rvHead = (r, col) => String(((D && D.rvHead) || [])[r - 3]?.[colIdx(col)] 
 function reviewMuscles() { return RV_SLOTS.map((s, k) => { const m = rvHead(6, s.idx).replace(/\s+index$/i, ""); return PB_GROUPS[m] ? m : RV_DEF[k]; }); }
 function reviewGroups() { const m = reviewMuscles(); return [...RV_SLOTS.map((s, k) => [m[k], s.sug, s.dec, s.idx, s.vs]), ["Everything else", "BN", "BO", null, null]]; }
 function soreCol() { const m = reviewMuscles(); return Object.fromEntries(m.map((g, k) => [g, RV_SLOTS[k].sore])); }
+/* Weekly suggestion, rule R5 (Recovery Encyclopedia 24.3): HOLD sets for a muscle only when its soreness that week is
+   above the person's own baseline AND a lift of that muscle was under par 2 sessions in a row (R4). This replaces
+   "weekly soreness average 3 or more = HOLD". Older sheets still hold that clause in their SUGGESTED formula, so the
+   app reads the sheet's answer, takes a soreness-only HOLD back out, and then adds R5.
+   Baseline = median of that muscle's ratings in the 28 days before the week (6 ratings or more); above = 1 point or more. */
+const pctNum = v => { const n = num(v); return n == null ? null : /%/.test(String(v)) ? n / 100 : n; };
+function soreAbove(w, g) {
+  const col = soreCol()[g]; if (!col || !D) return false;
+  const ix = D.daily.map((_, i) => i).filter(i => String(dval(i, "C")) === String(w)), wk = ix.map(i => num(dval(i, col))).filter(v => v != null); if (!wk.length) return false;
+  const base = []; for (let i = Math.max(0, ix[0] - 28); i < ix[0]; i++) { const v = num(dval(i, col)); if (v != null) base.push(v); }
+  if (base.length < 6) return false;
+  base.sort((a, b) => a - b); const med = (base[Math.floor((base.length - 1) / 2)] + base[Math.ceil((base.length - 1) / 2)]) / 2;
+  return wk.reduce((a, v) => a + v, 0) / wk.length >= med + 1;
+}
+const r4For = (w, g) => { const lib = libList(); return r4Week(w).filter(y => { const e = lib.find(v => v.name === y.plain); return e && pbGcred(e.cred, g) >= 1; }); };
+function sugOf(w, k) {
+  const [g, sug] = reviewGroups()[k], slot = RV_SLOTS[k]; let s = String(rv(w, sug) || "");
+  if (!slot) return s;
+  if (/^HOLD/i.test(s)) { const st = num(rv(w, "R")), so = num(rv(w, slot.savg)), v2 = pctNum(rv(w, slot.vs2)); if (!(st != null && st >= 4) && so != null && so >= 3 && !(v2 != null && v2 < 0.0105)) s = "ADD"; }
+  if (/^ADD/i.test(s) && soreAbove(w, g) && r4For(w, g).length) s = "HOLD";
+  return s;
+}
 // 2 anchor lifts for a muscle from the Program tab: direct work (credit 1), multi-muscle lifts first, then plan order;
 // the second one on another day when the plan allows it
 function pickAnchors(g) {
@@ -1267,8 +1369,10 @@ function viewProgress() {
   // Sunday review
   if (w >= 1) {
     h += `<section class="card"><div class="ch"><div><h2>Sunday review</h2><div class="sub">Your decision sets the sets for week ${w + 1}. Blue outline = the plan's suggestion. Blank = HOLD. Groups = your top 3 muscles from your setup ranking.</div></div></div>`;
-    for (const [g, sug, dec, idx, vs] of reviewGroups()) {
-      const s = rv(w, sug), d = rv(w, dec);
+    const r4 = r4Week(w);
+    if (r4.length) h += `<div class="grp"><div class="tr"><b>First set under par, 2 sessions in a row</b></div><div class="sub">${r4.map(y => esc(nice(y.plain))).join(" · ")}. Hold the sets for ${r4.length > 1 ? "these lifts" : "this lift"} this week and look at your sleep and food before you add more.</div></div>`;
+    for (const [k, [g, sug, dec, idx, vs]] of reviewGroups().entries()) {
+      const s = sugOf(w, k), d = rv(w, dec);
       h += `<div class="grp"><div class="tr"><b>${g}</b><span class="sub">${idx ? "Index " + esc(rv(w, idx) || "–") + (rv(w, vs) ? " · " + esc(rv(w, vs)) + " vs last wk" : "") : ""}</span></div>
         <div class="sub">Suggested: <b>${esc(s || "–")}</b></div>
         <div class="dec" data-dec="${dec}">${["ADD","HOLD","CUT","DELOAD"].map(o => `<button type="button" data-v="${o}" class="${d === o ? "on" : ""} ${String(s).toUpperCase().startsWith(o) ? "sug" : ""}">${o}</button>`).join("")}</div></div>`;
@@ -1626,7 +1730,7 @@ function viewMe() {
   h += meSec("import", "Came from another app?", histRow());
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
-  h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein. Turn off what you never track.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}</button>`).join("")}</div>`).join("")}</div>`);
+  h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein. Turn off what you never track.</p><p class="sub">Fields with a note in brackets are extras. Track them if you like them: the coach does not use them, and an import still saves them when they are off.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}${EXTRA_F[f[0]] ? ` <small>(${esc(EXTRA_F[f[0]])})</small>` : ""}</button>`).join("")}</div>`).join("")}</div>`);
   h += spotifyRows();
   h += meSec("app", `v${esc(CFG.version || "")} · ${queue.length ? queue.length + " waiting" : "all saved"}`, `
     <div class="f wide" data-k="google sheet spreadsheet id link"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet. <a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open it</a></span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"></div>
@@ -1726,7 +1830,7 @@ document.addEventListener("click", async ev => {
   if (act === "pdown" || act === "pup") { pWeek = Math.min(24, Math.max(0, pWeek + (act === "pup" ? 1 : -1))); render(); return; }
   if (act === "acceptall") {
     const data = [], r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []);
-    for (const [, sug, dec] of reviewGroups()) { const sv = String(rv(pWeek, sug)).toUpperCase(), o = ["ADD","HOLD","CUT","DELOAD"].find(z => sv.startsWith(z)); if (!o) continue; while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); }
+    for (const [k, [, sug, dec]] of reviewGroups().entries()) { const sv = String(sugOf(pWeek, k)).toUpperCase(), o = ["ADD","HOLD","CUT","DELOAD"].find(z => sv.startsWith(z)); if (!o) continue; while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); }
     render(); if (data.length && await enqueue(data)) refresh(false); return;
   }
   const dc = b.closest(".dec[data-dec]");
@@ -1757,6 +1861,10 @@ document.addEventListener("click", async ev => {
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
   const rerender = () => { trainHeader(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl; fresh.outerHTML = card(x, rows.indexOf(x)); };
+  if (a === "r3") {   // apply or undo the in-session rule for this muscle, then draw the session again
+    const on = b.dataset.v === "1"; setR3(x, on ? b.dataset.lvl : null);
+    x._bump = null; render(); return;
+  }
   if (a === "bump") {
     const W = +b.dataset.w;
     if (isTA(x)) { const hs = cardEl.querySelectorAll("[data-a=horn]"), tot = [...hs].reduce((s2, h) => s2 + (num(h.value) || 0), 0); hs[0].value = fmtKg(Math.max(0, (num(hs[0].value) || 0) + W - tot)); hs[0].dispatchEvent(new Event("input", { bubbles: true })); }
@@ -1897,7 +2005,7 @@ function openTools() {
   const ch = (key, opts) => `<div class="chips eq" style="--n:${opts.length}" data-mode="${key}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(m[key] || "") === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="toolsclose" aria-label="Close">✕</button><h2>Session tools</h2><span></span></div><div class="sheetbody">
     <section class="card"><h2>Time</h2><p class="sub">Trims isolation sets first. The first big lift stays whole.</p>${ch("time", [["", "Full"], [60, "60 min"], [45, "45 min"], [35, "35 min"]])}</section>
-    <section class="card"><h2>Low-priority day</h2><p class="sub">Under 6 h sleep, mildly ill, high stress or no drive. 25–35 min: the first 2 machine exercises for the main muscle, 2–3 sets at 0–1 RIR, drop set or partials on the last set.</p><div class="chips eq" style="--n:2" data-lpd="1"><button type="button" data-v="0" class="${m.lpd ? "" : "on"}">Normal</button><button type="button" data-v="1" class="${m.lpd ? "on" : ""}">Low-priority</button></div></section>
+    <section class="card"><h2>Low-priority day</h2><p class="sub">A short session for a rough day. 25–35 min: the first 2 machine exercises for the main muscle, 2–3 sets at 0–1 RIR, drop set or partials on the last set. On a day with the effort cap, sets stop with 2+ reps in reserve.</p><div class="chips eq" style="--n:2" data-lpd="1"><button type="button" data-v="0" class="${m.lpd ? "" : "on"}">Normal</button><button type="button" data-v="1" class="${m.lpd ? "on" : ""}">Low-priority</button></div></section>
     <section class="card"><h2>Energy</h2><p class="sub">80%: one set less on isolation. 60%: one set less on everything but the first big lift.</p>${ch("energy", [["", "100%"], [80, "80%"], [60, "60%"]])}</section>
     <section class="card"><h2>Away from your gym?</h2><p class="sub">Pick what the gym has. Each exercise you cannot do shows the closest swap for the same muscles.</p><div class="chips eq" style="--n:2" data-mode="kit">${Object.entries(KITS).map(([v, l]) => `<button type="button" data-v="${v}" class="${(m.kit || "full") === v ? "on" : ""}">${l}</button>`).join("")}</div></section>
     <section class="card"><h2>Share this workout</h2><p class="sub">A link a friend can open in one tap. People without the app see a preview page.</p><button type="button" class="btn alt full" data-act="steal">Share link</button></section>
@@ -2413,12 +2521,16 @@ function profileRows() {
     <div class="f wide" data-k="strength standards score rank compare"><label>Strength standards<span class="u">Who your strength score compares you with.</span></label><div class="chips eq" style="--n:2" data-set="std">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.std || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
 }
 /* wearable-only fields on Today: hidden when the wearable is None (they can be turned back on in Check-in fields) */
+/* optional extras: fields that failed the Recovery research as inputs to a decision (Recovery Encyclopedia 24.1, 24.10).
+   No rule reads them. Imports still store them. A new person starts with them off and can switch any of them on
+   (Me › Check-in fields); a log that already shows them keeps them. The label says in plain words how far to trust each. */
+const EXTRA_F = { T: "brand score", W: "not checked", X: "rough, ±3–6%", Y: "trend only", AD: "brand value", AF: "brand score", AG: "rough", AH: "brand score", AI: "rough", AJ: "rough", AK: "rough", AM: "rough", AN: "rough", AP: "activity only", AO: "activity only", AY: "follows heart rate" };
 const WEAR_ONLY = ["T", "U", "V", "W", "X", "Y", "AD", "AF", "AG", "AH", "AI", "AJ", "AK", "AM", "AN", "AP", "AQ", "AR", "AS", "AT", "AU", "AV", "AO", "AW", "AY"];
 function sourceSet(src) {
   const was = settings.source, hs = new Set(settings.hideF || []);
   settings.source = src;
   if (src === "None") WEAR_ONLY.forEach(c => hs.add(c));
-  else if (was === "None" || !was) WEAR_ONLY.forEach(c => hs.delete(c));
+  else if (was === "None" || !was) WEAR_ONLY.forEach(c => EXTRA_F[c] ? hs.add(c) : hs.delete(c));
   settings.hideF = [...hs]; saveSettings();
 }
 
