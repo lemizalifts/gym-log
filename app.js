@@ -117,19 +117,24 @@ let rows = [], prog = {}, sessNames = {}, start = null;
 
 const stripTags = n => String(n || "").replace(/\s*\(SS-[A-Z]\)|\s*\[(LP|SH|DS|MR|BFR)\]|\s*\(added\)/g, "").trim();
 /* execution modifiers, written into the Log name as tags: (SS-A) superset, [LP] lengthened partials, [SH] stretch hold,
-   [DS] drop set, [MR] myo-reps, [BFR] blood flow restriction. One lift can carry several. Each has its own colour, shape
-   and icon (1.36.0) so they can be told apart at a glance, and without colour. */
+   [DS] drop set, [MR] myo-reps, [BFR] blood flow restriction. One lift can carry several. Each has its own colour, tile
+   shape and icon so they can be told apart at a glance, and without colour. 1.40.0: the icon sits on a solid tile in the
+   badge's colour (white glyph), so it reads as an icon, not a line drawing. Glyphs are drawn on a 24 grid. */
 const MODS = {
-  SS: ["Superset", '<path d="M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/>'],
-  LP: ["Partials", '<path d="M4 18a8 8 0 0 1 16 0"/><path d="M12 18 7 11"/>'],
-  SH: ["Stretch hold", '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/>'],
-  DS: ["Drop set", '<path d="M4 5h5v5h5v5h5v4"/><path d="m16 16 3 3 3-3"/>'],
-  MR: ["Myo-reps", '<path d="M13 2 5 14h6l-1 8 8-12h-6z"/>'],
-  BFR: ["BFR", '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>']
+  SS: ["Superset", '<path d="M5 8h12.5"/><path d="m14.5 4.5 3.5 3.5-3.5 3.5"/><path d="M19 16H6.5"/><path d="m9.5 12.5-3.5 3.5 3.5 3.5"/>'],
+  LP: ["Partials", '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="f"/>'],
+  SH: ["Stretch hold", '<circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V9.6M9.5 3h5M12 3v3.5M18.2 6.3l1.3-1.3"/>'],
+  DS: ["Drop set", '<rect x="3.5" y="4" width="4.4" height="16" rx="1" class="f"/><rect x="9.8" y="9" width="4.4" height="11" rx="1" class="f" fill-opacity=".8"/><rect x="16.1" y="14" width="4.4" height="6" rx="1" class="f" fill-opacity=".6"/>'],
+  MR: ["Myo-reps", '<path d="M13.5 2.5 5.5 13.5h5.5l-1 8 8-11h-5.5z" class="f"/>'],
+  BFR: ["BFR", '<path d="M12 3.2s6.2 6.9 6.2 11a6.2 6.2 0 0 1-12.4 0c0-4.1 6.2-11 6.2-11z" class="f"/><path d="M9.4 15.2a2.7 2.7 0 0 0 2.4 2.5" stroke-opacity=".55"/>']
 };
 const MODFULL = { SS: "Superset", LP: "Lengthened partials", SH: "Stretch hold", DS: "Drop set", MR: "Myo-reps", BFR: "Blood flow restriction" };
 const modsOf = n => [...String(n || "").matchAll(/\[(LP|SH|DS|MR|BFR)\]/g)].map(m => m[1]);
-const modBadge = (k, label) => `<span class="mb mb-${k.toLowerCase()}" title="${esc(MODFULL[k])}"><svg viewBox="0 0 24 24" aria-hidden="true">${MODS[k][1]}</svg>${esc(label || MODS[k][0])}</span>`;
+const modIcon = k => `<i class="mbi"><svg viewBox="0 0 24 24" aria-hidden="true">${MODS[k][1]}</svg></i>`;
+const modBadge = (k, label) => `<span class="mb mb-${k.toLowerCase()}" title="${esc(MODFULL[k])}">${modIcon(k)}<span class="mbt">${esc(label || MODS[k][0])}</span></span>`;
+const MODKEY = { SS: "Two exercises back to back: one set of each, then rest.", LP: "Half reps in the stretched half of the range, after failure.",
+  SH: "Hold the stretched position for 15 s after the last rep.", DS: "Take about 25% off and go again to failure, no rest.",
+  MR: "Short rests, then mini-sets of 3–5 reps until one falls short.", BFR: "Cuff high on the limb, light load (20–40%), short rests." };
 // "Superset A" only when the session has more than one superset; with one it is just "Superset"
 const ssLabel = (rs, l) => new Set(rs.map(y => (y.name.match(/\(SS-([A-Z])\)/) || [])[1]).filter(Boolean)).size > 1 ? "Superset " + l : "Superset";
 const MODFIN = { LP: "after failure, 4–6 half reps in the stretched half.", SH: "after the last rep, hold the stretch for 15 s.", DS: "after failure, take about 25% off and go to failure again.",
@@ -937,6 +942,40 @@ document.addEventListener("click", ev => {
   const h = ev.target.closest("[data-a=hist]"); if (!h) return;
   const c = h.closest(".card[data-i]"); if (c) openHistory(rows[+c.dataset.i]);
 });
+/* ===== modifiers drawer (1.40.0): turn modifiers on or off for one exercise today, plus a key of every badge =====
+   The tags live in the Log name (col C), as Add exercise writes them: "Leg curl (SS-B) [LP] [SH] (added)". Only this
+   row changes, so later weeks keep their plan. A superset is set by pairing in Add exercise, so it is in the key only. */
+const MODORD = ["LP", "SH", "DS", "MR", "BFR"];
+let modFor = null;   // Log row number of the exercise the drawer is open for
+function modsName(name, on) {
+  const added = /\s*\(added\)$/.test(name), base = name.replace(/\s*\[(?:LP|SH|DS|MR|BFR)\]/g, "").replace(/\s*\(added\)$/, "").trim();
+  return base + MODORD.filter(k => on.includes(k)).map(k => " [" + k + "]").join("") + (added ? " (added)" : "");
+}
+function modsDrawer() {
+  const x = rows.find(y => y.r === modFor); if (!x) return;
+  const on = modsOf(x.name), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
+  let el = $("modsheet"); if (!el) { el = document.createElement("div"); el.id = "modsheet"; el.className = "sheet"; document.body.append(el); }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="modclose" aria-label="Close">✕</button><h2>Modifiers</h2><span></span></div><div class="sheetbody">
+    <section class="card"><div class="nutlabel">${esc(nice(x.plain))}</div><p class="sub">Tap to turn on or off. This changes today's session only; later weeks keep the plan.</p>
+    <div class="modlist">${MODORD.map(k => `<button type="button" class="modrow${on.includes(k) ? " on" : ""}" data-act="modtog" data-k="${k}" aria-pressed="${on.includes(k)}"><span class="mmain">${modBadge(k)}<span class="mdesc"><b>${esc(MODFULL[k])}.</b> ${k === "BFR" ? "Every set: " : "Last set: "}${esc(MODFIN[k])}</span></span><span class="mchk" aria-hidden="true"></span></button>`).join("")}</div>
+    ${ss ? `<p class="sub">${modBadge("SS")} This exercise is in a superset. To change the pair, use Session tools › Add exercise.</p>` : ""}</section>
+    <section class="card"><div class="nutlabel">Badge key</div><div class="modkey">${Object.keys(MODS).map(k => `<div class="mkrow">${modBadge(k)}<span><b>${esc(MODFULL[k])}.</b> ${esc(MODKEY[k])}</span></div>`).join("")}</div></section></div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+}
+async function setMods(x, on) {
+  const nn = modsName(x.name, on); if (nn === x.name) return;
+  const v = D.log[x.r - 5]; if (v) v[2] = nn; x.name = nn; ls.set("gl.cache", D);
+  digest(); if (route === "train") render(); modsDrawer();
+  await enqueue([{ range: `Log!C${x.r}`, values: [[nn]] }]);
+}
+document.addEventListener("click", ev => {
+  if (ev.target.closest("[data-act=modclose]")) { ev.stopImmediatePropagation(); $("modsheet")?.classList.remove("on"); modFor = null; return; }
+  const t = ev.target.closest("[data-act=modtog]");
+  if (t) { ev.stopImmediatePropagation(); const x = rows.find(y => y.r === modFor); if (!x) return; const on = modsOf(x.name), k = t.dataset.k; setMods(x, on.includes(k) ? on.filter(q => q !== k) : [...on, k]); return; }
+  const m = ev.target.closest("[data-a=mods]"); if (!m) return;
+  const c = m.closest(".card[data-i]"); if (!c) return; ev.stopImmediatePropagation();
+  modFor = rows[+c.dataset.i].r; modsDrawer();
+});
 /* plate calculator: barbell exercises with a bar weight set in Plan > Machines */
 /* plates: the sizes this person's gym has (settings.plates; gyms differ, many have no 25 kg plates), and how they
    loaded one exercise when it differs from the fewest-plates answer (settings.plateMix[exercise] = one side, e.g. 4 x 10).
@@ -1157,7 +1196,7 @@ function card(x, i) {
   const loadVal = (r3own && loggedSets(x) === 1 && !isTA(x) ? fmtKg(co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || ""));
   const wu = warmup(x, num(loadVal)), uni = isUni(x);
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
-  <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}<span class="histico">History ›</span></button></h2><div class="tags">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss && !inSS ? modBadge("SS", ssLabel(rs, ss) + (partner ? " · with " + shortName(partner) : "")) : ""}${mods.map(k => modBadge(k)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
+  <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length ? "Modifiers · " + mods.length : "＋ Modifiers"}</button></div><div class="tags">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss && !inSS ? modBadge("SS", ssLabel(rs, ss) + (partner ? " · with " + shortName(partner) : "")) : ""}${mods.map(k => modBadge(k)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x)))}</div>
   ${lastVoice(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
