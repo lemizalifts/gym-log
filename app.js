@@ -312,7 +312,16 @@ function animateIn(dir) {
   const v = $("view"), t = $("top");
   for (const el of [v, t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
   [...v.children].slice(0, 10).forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); void c.offsetWidth; c.classList.add("rise"); });
-  countUp(v);
+  countUp(v); drawCharts(v);
+}
+/* a chart line draws itself from left to right (dashed lines stay as they are) */
+function drawCharts(root) {
+  if (reduceMotion || !root) return;
+  root.querySelectorAll("svg.chart polyline").forEach(p => {
+    if (p.getAttribute("stroke-dasharray") || !p.getTotalLength || !p.animate) return;
+    const n = p.getTotalLength(); if (!n) return;
+    p.animate([{ strokeDasharray: n, strokeDashoffset: n }, { strokeDasharray: n, strokeDashoffset: 0 }], { duration: 900, delay: 180, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" });
+  });
 }
 function countUp(root) {
   if (reduceMotion) return;
@@ -2097,7 +2106,12 @@ document.addEventListener("click", async ev => {
   const sc = b.closest(".chips[data-set],.swatches[data-set]");
   if (sc && sc.dataset.set === "gender") { genderSet(b.dataset.v); nutriApply(); render(); return; }
   if (sc && sc.dataset.set === "source") { sourceSet(b.dataset.v); render(); return; }
-  if (sc) { const k = sc.dataset.set; let v = b.dataset.v; if (k === "sound" || k === "haptics") v = v === "true"; settings[k] = v; saveSettings(); applyTheme(); if (k === "activity" || k === "nutri") nutriApply(); render(); return; }
+  if (sc) { const k = sc.dataset.set; let v = b.dataset.v; if (k === "sound" || k === "haptics") v = v === "true"; settings[k] = v; saveSettings();
+    const go = () => { applyTheme(); if (k === "activity" || k === "nutri") nutriApply(); render(); };
+    // light / dark change: the new look wipes across the screen (where the browser can do it)
+    if (k === "theme" && !reduceMotion && document.startViewTransition) { const R = document.documentElement; R.classList.add("vtwipe"); document.startViewTransition(go).finished.finally(() => R.classList.remove("vtwipe")); }
+    else go();
+    return; }
   if ((act === "cal-" || act === "cal+") && settings.nutri === "auto") {   // worked-out calories: keep the change as an offset, so it survives the next re-calculation
     settings.kcalAdj = (num(settings.kcalAdj) || 0) + (act === "cal+" ? 50 : -50); saveSettings(); nutriApply(); render(); return;
   }
