@@ -370,7 +370,7 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 .cpills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .cpill{appearance:none;border:0;cursor:pointer;display:inline-flex;align-items:center;height:24px;font:700 10px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#0D0D0F;padding:0 8px;border-radius:3px;box-shadow:2px 2px 0 var(--shadow,#121212)}
 .cp-hist{background:var(--cyan,#19D3DA)}
-.cp-mod{background:var(--pink,#FF2E7E)}
+.cp-mod{background:#F0352B}
 .cpill:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--shadow,#121212)}
 .tags>.tag{box-sizing:border-box;height:26px;display:inline-flex;align-items:center;margin:0}
 .hrow{padding:12px 0;border-top:1px solid var(--line)}
