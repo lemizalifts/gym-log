@@ -1188,3 +1188,69 @@ html[data-cv=safe] .proj,html[data-cv=grey] .proj{stroke:var(--ink)}
 .cest{font-style:normal;font:700 10px/1 "Space Mono",monospace;text-transform:uppercase;color:var(--mut);border:1px dashed var(--mut);border-radius:3px;padding:2px 4px;margin-left:4px}
 table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:first-child{width:34px}table.t.cladder tr.on td{font-weight:700;background:var(--soft)}
 .clegend i{border-radius:50%}
+
+/* 1.36.0: hidden blocks in Plan › Exercises search stay hidden (the grid display used to override [hidden]) */
+.mitem[hidden],.mgrp[hidden],.mrow[hidden]{display:none!important}
+/* 1.36.0: training days share the row evenly (5, 6 or 7 days fit with no clipped letters and no sideways scroll) */
+.days{display:grid;grid-template-columns:repeat(var(--n,6),minmax(0,1fr));gap:5px;overflow:visible}
+.days button{min-width:0;width:100%;padding:0 2px;white-space:nowrap;overflow:hidden;font-size:clamp(12px,calc(30px - var(--n,6) * 2.4px),15px)}
+.days button.done::after{font-size:.8em}
+/* 1.36.0: once the equipment is set, the box shrinks to one small line; tap it to change */
+.eqbox.eqset:not([open]){border:0;padding:0;margin-top:6px}
+.eqbox.eqset:not([open])>summary{padding:4px 0;justify-content:flex-start;gap:6px}
+.eqbox.eqset:not([open])>summary b{display:none}
+.eqbox.eqset:not([open])>summary span{flex:none;font-size:12px}
+.eqbox.eqset:not([open])>summary::after{margin-left:0;font-size:12px;color:var(--mut)}
+.sidespick{margin-top:10px}.sidespick .mq{font-size:14px;font-weight:600;margin-bottom:6px}.sidespick .sub{margin-top:6px}
+/* 1.36.0: modifier badges. Each one has its own colour, shape and icon: superset = pill, partials = square,
+   stretch hold = dashed pill, drop set = notched tag, myo-reps = slanted, BFR = drop-red rounded square */
+.mb{display:inline-flex;align-items:center;gap:4px;flex:none;width:auto;max-width:100%;font:700 11px/1 Inter,sans-serif;letter-spacing:.02em;text-transform:none;padding:4px 8px 4px 6px;border:1.5px solid currentColor;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.mb-ss{color:#2F6FE0;background:color-mix(in srgb,#2F6FE0 12%,var(--card));border-radius:999px}
+.mb-lp{color:#D2551B;background:color-mix(in srgb,#D2551B 12%,var(--card));border-radius:2px}
+.mb-sh{color:#7A4CC2;background:color-mix(in srgb,#7A4CC2 10%,var(--card));border-radius:999px;border-style:dashed}
+.mb-ds{color:#B8860B;background:color-mix(in srgb,#B8860B 12%,var(--card));border-radius:2px 10px 10px 2px}
+.mb-mr{color:#0F8C7A;background:color-mix(in srgb,#0F8C7A 12%,var(--card));border-radius:6px 0 6px 0}
+.mb-bfr{color:#B3122E;background:color-mix(in srgb,#B3122E 12%,var(--card));border-radius:6px}
+.mb-bfr svg{fill:currentColor}
+.tags .mb{margin:0}
+.ssgroup>.ssh b .mb{font-size:13px;padding:5px 10px 5px 8px}
+.fin>div+div{margin-top:6px}.fin b{font-weight:700}
+/* 1.36.0: superset cards are tighter (same content: setup, first-time boxes and loads all stay) */
+.ssgroup>.card{padding-top:12px;padding-bottom:12px}
+.ssgroup>.card h2{font-size:22px}
+.ssgroup>.card .meta{margin-top:6px;gap:10px;font-size:13px}
+.ssgroup>.card .last,.ssgroup>.card .coach,.ssgroup>.card .wu,.ssgroup>.card .mach{margin-top:6px}
+.ssgroup>.card .coach{padding:8px 10px}
+.ssgroup>.card .set{padding:4px 0}
+.ssgroup>.ssh{padding:8px 14px;font-size:13px}
+.chips.modpick{flex-wrap:wrap;gap:8px}
+.chips.modpick button,.chips.modpick button.on{background:transparent;border:0;padding:2px;height:auto;min-height:0;opacity:.5;box-shadow:none}
+.chips.modpick button.on{opacity:1;outline:2.5px solid var(--ink);outline-offset:1px;border-radius:8px}
+.chips.modpick .mb{font-size:13px;padding:6px 10px 6px 8px}
+#pSS{height:44px;border:2px solid var(--line);border-radius:6px;background:var(--card);padding:0 10px;font-size:16px;width:100%;color:var(--ink)}
+/* 1.36.0: cardio panel matches the others: inputs and button one height; steps chart with axes and tappable days */
+.cdrow{align-items:flex-end}
+.cdrow .txt{height:44px;font-size:16px}
+.cdrow .btn{height:44px;min-height:44px;padding:0 18px;flex:none}
+.cdchart{display:grid;grid-template-columns:34px 1fr;grid-template-rows:140px auto;column-gap:6px;margin:14px 0 4px}
+.cdy{position:relative;border-right:1.5px solid var(--ink)}
+.cdy span{position:absolute;right:5px;transform:translateY(50%);font:600 10px/1 "Space Mono",monospace;color:var(--mut)}
+.cdplot{position:relative;display:flex;gap:6px;align-items:flex-end;border-bottom:1.5px solid var(--ink);padding:0 4px}
+.cdgrid{position:absolute;left:0;right:0;height:0;border-top:1px dashed var(--line);pointer-events:none}
+.cdgoal{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--grn);pointer-events:none;z-index:1}
+.cdgoal b{position:absolute;right:0;top:-15px;font:700 10px/1 "Space Mono",monospace;color:var(--grn);text-transform:uppercase}
+.cdplot button{flex:1;height:100%;display:flex;align-items:flex-end;background:none;border:0;padding:0;cursor:pointer;position:relative;z-index:2}
+.cdplot button i{display:block;width:100%;min-height:2px;border-radius:3px 3px 0 0;background:color-mix(in srgb,var(--ink) 28%,transparent)}
+.cdplot button.ok i{background:color-mix(in srgb,var(--orange) 55%,transparent)}
+.cdplot button.on i{background:var(--orange);box-shadow:0 0 0 2px var(--ink)}
+.cdx{grid-column:2;display:flex;gap:6px;padding:4px 4px 0}
+.cdx span{flex:1;text-align:center;font-size:11px;color:var(--mut)}.cdx span.on{color:var(--orange);font-weight:700}
+.cdread{min-height:22px;margin:6px 0 2px;font-size:14px}.cdread b{color:var(--orange)}
+/* 1.36.0: existing issues: kinds (several at once), then where, then a list with ✕ to remove */
+.issT+.issnote{margin-top:6px}
+.isslist{margin-top:10px;border-top:1px solid var(--line)}
+.issrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.issrow b{margin-right:6px}.issrow .iconbtn{width:32px;height:32px;flex:none}
+.pq .sub{font-weight:400;font-size:12px}
+.chips.issT~.pq,.issT~.pq,.f>.pq:first-of-type{font-size:14px;font-weight:600;margin:10px 0 6px}
