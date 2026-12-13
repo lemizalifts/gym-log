@@ -2990,6 +2990,10 @@ const stdOf = n => {
   const e = GSTD.find(s => s.rx.test(n)); if (!e || e.g === "-" || !e.M) return null;
   return { t: e, g: e.g, key: e.k, unit: e.u, bw: /^bodyweight/.test(e.u), est: e.g === "D", measured: machOf(n).cal === "scale" };
 };
+// uncertainty of one lift as a fraction of the load (SCORING-RULES.md rule 1): standard grade term + machine term
+const SIG_G = { A: 0.05, B: 0.15, C: 0.25, D: 0.40 };
+function sigOf(n, st) { const T = tagsOf(n), mach = !st.measured && !T.some(t => ["bar", "free", "bw"].includes(t)) && T.some(t => ["pin", "plate", "cable", "smith"].includes(t)) ? 0.2 : 0, g = SIG_G[st.g] ?? 0.4; return Math.sqrt(g * g + mach * mach); }
+const wOf = sg => 1 / (0.01 + sg * sg);   // trust weight: A barbell 80, B machine 14, D machine 5
 const TIERS = [["Beginner", 0, "#A29D93"], ["Novice", 20, "#3CCB5A"], ["Intermediate", 40, "#3B8CFF"], ["Advanced", 60, "#A45CFF"], ["Elite", 80, "#FFC23D"], ["World Class", 95, "#FF3B4E"]];
 // rank colours per theme: Beginner -> World Class, from quiet to loud in that theme's palette
 // colour-blind safe ranks (cividis): ordered from dark to light, so they stay apart for red-green, blue-yellow and no-colour sight
@@ -3051,25 +3055,32 @@ function strength(win = "now") {
     if (win === "start" && ex[y.plain]) continue;
     const { e1, top } = sessE1(y, st, bw); if (!e1) continue;
     const sc = scoreFor(st, e1, bw);
-    if (!ex[y.plain] || sc > ex[y.plain].score) ex[y.plain] = { name: y.plain, st, cred, e1, top, bw, score: sc, y, trusted: !!st.measured || FREE.test(y.plain) };
+    if (!ex[y.plain] || sc > ex[y.plain].score) ex[y.plain] = { name: y.plain, st, cred, e1, top, bw, score: sc, y };
   }
+  // rule 2: band from the standard table x and / (1 + sigma); rule 3: level L = weighted median, guard +-25 for sigma >= 0.25
+  const all = Object.values(ex);
+  all.forEach(e => { e.sig = sigOf(e.name, e.st); e.w = wOf(e.sig); e.lo = scoreFor(e.st, e.e1 / (1 + e.sig), e.bw); e.hi = scoreFor(e.st, e.e1 * (1 + e.sig), e.bw); });
+  const srt = [...all].sort((a, b) => a.score - b.score), half = all.reduce((a, e) => a + e.w, 0) / 2; let acc = 0, L = srt.length ? srt[srt.length - 1].score : 0;
+  for (const e of srt) { acc += e.w; if (acc >= half) { L = e.score; break; } }
+  all.forEach(e => { e.used = e.sig >= 0.25 ? Math.max(L - 25, Math.min(L + 25, e.score)) : e.score; e.guard = Math.abs(e.used - e.score) > 0.5; });
   const groups = SG.map(([g, idx]) => {
     const parts = Object.values(ex).map(e => ({ e, c: Math.max(...idx.map(k => e.cred[k])) })).filter(p => p.c >= 0.5);
     if (!parts.length) return { g, score: null, parts: [] };
-    // guard: an unmeasured machine scoring a full rank (20+ points) above the other lifts for this muscle counts a quarter until measured
-    parts.forEach(p => { const o = parts.filter(q => q !== p).map(q => q.e.score).sort((a, b) => a - b); if (!o.length || p.e.trusted) return; if (p.e.score > o[Math.floor(o.length / 2)] + 20) { p.c *= 0.25; p.heavy = true; } });
-    const cs = parts.reduce((a, p) => a + p.c, 0), score = parts.reduce((a, p) => a + p.e.score * p.c, 0) / cs;
-    return { g, score, parts: parts.sort((a, b) => b.e.score * b.c - a.e.score * a.c), cs };
+    const cs = parts.reduce((a, p) => a + p.c * p.e.w, 0), score = parts.reduce((a, p) => a + p.e.used * p.c * p.e.w, 0) / cs;
+    // below the weight of two grade-B machine lifts the muscle tier is an estimate (striped)
+    return { g, score, parts: parts.sort((a, b) => b.c * b.e.w - a.c * a.e.w), cs, est: cs < 28 };
   });
-  const have = groups.filter(g => g.score != null);
-  return { groups, ex, overall: have.length ? have.reduce((a, g) => a + g.score, 0) / have.length : null };
+  const ow = all.reduce((a, e) => a + e.w * Math.max(...e.cred), 0);
+  return { groups, ex, L, overall: ow ? all.reduce((a, e) => a + e.used * e.w * Math.max(...e.cred), 0) / ow : null };
 }
 /* body figures: drawings from react-native-body-highlighter (MIT, ELABBASSI Hicham), loaded from body.js.
    Each piece is mapped to one of our muscle groups; pieces we do not track (obliques, lower back, neck, shins, knees, hands, feet) are plain body. */
 const BODY = () => { const g = window.GN_BODY || {}; return settings.figure === "f" ? g.f : g.m; };
 const noHair = () => settings.figure === "n";
 
-const sgColor = (S, g) => { const x = S && S.groups.find(v => v.g === g); return x && x.score != null ? tierOf(x.score).color : "url(#nosc)"; };
+const sgColor = (S, g) => { const x = S && S.groups.find(v => v.g === g); return x && x.score != null ? (x.est ? `url(#est${tierOf(x.score).k})` : tierOf(x.score).color) : "url(#nosc)"; };
+// single lift: one tier, or a band when the uncertainty crosses a tier line
+const liftRank = e => { const a = tierOf(e.lo), b = tierOf(e.hi), t = tierOf(e.score); return a.k === b.k ? { label: t.label, color: t.color, band: false } : { label: a.name + " to " + b.name, color: t.color, band: true, c2: b.color, c1: a.color }; };
 // muscles with no scored lift: which logged lift would give them a score (indirect work such as bracing or grip does not)
 const SG_HOW = { Abs: "log a cable or machine crunch", Forearms: "no lift scores forearms yet (grip work has no strength standard)", Traps: "log shrugs", Calves: "log calf raises", Adductors: "log the adduction machine",
   Biceps: "log a curl", Triceps: "log a pushdown or extension", Chest: "log a press or fly", Shoulders: "log a shoulder press or lateral raise", Back: "log a row or pulldown", Quads: "log a squat, leg press or extension", Hamstrings: "log a leg curl or Romanian deadlift", Glutes: "log a Romanian deadlift or hip thrust" };
@@ -3083,7 +3094,7 @@ function bodySVG(S, opts = {}) {
       : g ? `<path d="${d}" fill="${sgColor(S, g)}"${dim(g)} stroke="var(--card)" stroke-width="3"/><path d="${d}" fill="url(#gsh)"${dim(g)} pointer-events="none"/>`
       : `<path d="${d}" class="neu" stroke="var(--card)" stroke-width="2.5"/>`).join("")).join("")}</svg>${hit ? "" : `<text x="${x + 110}" y="446" text-anchor="middle" class="bl">${l}</text>`}`; };
   const W = opts.front ? 220 : 450;
-  return `<svg class="body" viewBox="0 0 ${W} 452" role="img" aria-label="Strength by muscle"><defs><pattern id="nosc" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="var(--soft)"/><rect width="3" height="8" fill="var(--line)" opacity=".25"/></pattern><linearGradient id="gsh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient></defs>${views.map(([v, x, l]) => one(v, x, l)).join("")}${opts.nohit ? "" : views.map(([v, x]) => one(v, x, "", true)).join("")}</svg>`;
+  return `<svg class="body" viewBox="0 0 ${W} 452" role="img" aria-label="Strength by muscle"><defs><pattern id="nosc" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="var(--soft)"/><rect width="3" height="8" fill="var(--line)" opacity=".25"/></pattern>${TIERS.map((t, i) => `<pattern id="est${i}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="${t[2]}"/><rect width="3" height="8" fill="var(--soft)" opacity=".55"/></pattern>`).join("")}<linearGradient id="gsh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient></defs>${views.map(([v, x, l]) => one(v, x, l)).join("")}${opts.nohit ? "" : views.map(([v, x]) => one(v, x, "", true)).join("")}</svg>`;
 }
 /* rank badge: shape follows the theme, colour follows the rank */
 function badgeSVG(k, size = 44) {
@@ -3116,20 +3127,21 @@ function strengthCard() {
     <div class="chips eq" style="--n:3" data-swin>${[["now", "Now"], ["start", "Day 1"], ["best", "All-time best"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${sWin === v ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="bodywrap">${bodySVG(S, { sel: sSel })}</div>
     <div class="tlegend">${TIERS.map(x => `<span><i style="background:${x[2]}"></i>${x[0]}</span>`).join("")}</div>
-    ${(un => un.length ? `<p class="hint nosc"><b>Striped = no score yet.</b> Only lifts that train a muscle directly score it. ${un.map(g => `${g.g}: ${SG_HOW[g.g] || "log a lift that trains it"}.`).join(" ")} The lower back has no score: it is not one of the tracked muscles.</p>` : "")(S.groups.filter(g => g.score == null))}
+    ${S.groups.some(g => g.est) ? `<p class="hint">Colour stripes = estimate: only machine lifts with a loose standard score that muscle so far. A free-weight lift or a measured machine firms it up.</p>` : ""}
+    ${(un => un.length ? `<p class="hint nosc"><b>Grey stripes = no score yet.</b> Only lifts that train a muscle directly score it. ${un.map(g => `${g.g}: ${SG_HOW[g.g] || "log a lift that trains it"}.`).join(" ")} The lower back has no score: it is not one of the tracked muscles.</p>` : "")(S.groups.filter(g => g.score == null))}
     <div class="sglist">${S.groups.filter(g => g.score != null).sort((a, b) => b.score - a.score).map(g => { const tt = tierOf(g.score);
-      return `<button type="button" data-sg="${g.g}" class="${sSel === g.g ? "on" : ""}"><span class="sgn">${esc(g.g)}</span><span class="sgb"><i style="width:${g.score}%;background:${tt.color}"></i></span><span class="sgv" style="color:${tt.color}">${Math.round(g.score)}</span><span class="sgt">${esc(tt.label)}</span></button>`; }).join("")}</div>
+      return `<button type="button" data-sg="${g.g}" class="${sSel === g.g ? "on" : ""}"><span class="sgn">${esc(g.g)}</span><span class="sgb"><i style="width:${g.score}%;background:${tt.color}"></i></span><span class="sgv" style="color:${tt.color}">${Math.round(g.score)}</span><span class="sgt">${esc(tt.label)}${g.est ? " · est." : ""}</span></button>`; }).join("")}</div>
     <div class="ssbtns"><button type="button" class="btn alt" data-act="compare">Day 1 vs now</button><button type="button" class="btn alt" data-act="shareStrength">Share</button></div>
-    <p class="hint">Estimate from your best set in the window against Gym Nut standards (open meet data and published studies) at your bodyweight. Machines differ between gyms; set the pulley ratio in Plan › Exercises.</p></section>`;
+    <p class="hint">Estimate from your best set in the window against Gym Nut standards (open meet data and published studies) at your bodyweight. Machines differ between gyms, so each lift counts by how much its standard can be trusted, and a machine lift far from your other lifts counts as at most 25 points away from them. Set the pulley ratio in Plan › Exercises.</p></section>`;
 }
 function openMuscle(g) {
   const S = strength(sWin), G = S && S.groups.find(v => v.g === g); if (!G || G.score == null) return;
   const t = tierOf(G.score);
   let tip = "";
-  if (t.next != null && G.parts.length) {   // what the top lift needs for the next rank
+  if (t.next != null && G.parts.length && G.parts.some(q => !q.e.guard)) {   // what the top lift needs for the next rank (a capped machine lift can't move it)
     // the weakest lift that can still close the gap on its own: most room to grow
-    const opts = G.parts.map(q => ({ q, need: q.e.score + (t.next - G.score) * G.cs / q.c + 0.3 })).filter(o => o.need <= 100).sort((a2, b2) => a2.q.e.score - b2.q.e.score);
-    const o = opts[0] || { q: G.parts[G.parts.length - 1], need: 100 }, p = o.q, need = o.need, e = p.e, e1 = e1For(e.st, Math.min(100, need), e.bw);
+    const opts = G.parts.map(q => ({ q, need: q.e.used + (t.next - G.score) * G.cs / (q.c * q.e.w) + 0.3 })).filter(o => o.need <= 100 && o.need > o.q.e.score && !(o.q.e.sig >= 0.25 && o.need > S.L + 25)).sort((a2, b2) => a2.q.e.score - b2.q.e.score);
+    const o = opts[0] || { q: G.parts.find(q => !q.e.guard), need: 100 }, p = o.q, need = o.need, e = p.e, e1 = e1For(e.st, Math.min(100, need), e.bw);
     const [lo, hi] = range((rows.find(y => y.plain === e.name) || {}).reps || "8-12"), R = Math.round((lo + hi) / 2), m = machOf(e.name);
     let w = e1 / (1 + R / 30); if (e.st.bw) w -= e.bw; w = w / sideK(e.name) / (m.sides === "uni" ? 0.9 : 1); w = (w - m.start) / (m.ratio || 1);
     const stp = m.step || 2.5; w = Math.ceil(w / stp) * stp;
@@ -3138,8 +3150,8 @@ function openMuscle(g) {
   let el = $("muscle"); if (!el) { el = document.createElement("div"); el.id = "muscle"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="muscleclose" aria-label="Close">✕</button><h2>${esc(g)}</h2><span></span></div><div class="sheetbody">
     <section class="card"><div class="ssh"><div class="ssb">${badgeSVG(t.k, 54)}</div><div class="ssl"><div class="nutlabel">Rank</div></div><div class="ssc"><div class="sst" style="--tc:${t.color}">${esc(t.label)}</div><div class="sub">${t.next != null ? Math.max(1, Math.ceil(t.next - G.score)) + " points to " + esc(t.nextLabel) : "Top rank"}</div></div><div class="ssn"><span class="num">${Math.round(G.score)}</span><small>of 100</small></div></div>${tip}</section>
-    <section class="card"><h2>Lifts that count</h2><div class="plist">${G.parts.map(p => { const tt = tierOf(p.e.score);
-      return `<button type="button" data-hist="${esc(p.e.name)}"><b>${esc(nice(p.e.name))}</b><span><em class="rk" style="background:${tt.color}">${esc(tt.label)}</em> est. 1RM ${fmtKg(Math.round(p.e.e1))} kg${p.e.top ? " · best set " + fmtKg(p.e.top.w) + " kg × " + p.e.top.r : ""}${p.heavy ? "" : p.c < 1 ? " · half credit" : ""}</span><span class="calst ${p.heavy ? "warn" : p.e.st.measured ? "ok" : ""}">${p.heavy ? "Reads heavy against your other lifts. Counts ¼ until measured." : p.e.st.measured ? "Measured with a scale" : FREE.test(p.e.name) ? "Free weight" : "Number on the stack, not measured"}${p.e.st.est ? " · standard is an estimate" : " · standard grade " + p.e.st.g}</span></button>${!FREE.test(p.e.name) && !p.e.st.measured ? `<button type="button" class="btn alt calbtn" data-cal="${esc(p.e.name)}">Measure (optional)</button>` : ""}`; }).join("")}</div></section></div>`;
+    <section class="card"><h2>Lifts that count</h2><div class="plist">${G.parts.map(p => { const tt = liftRank(p.e);
+      return `<button type="button" data-hist="${esc(p.e.name)}"><b>${esc(nice(p.e.name))}</b><span><em class="rk" style="background:${tt.band ? `linear-gradient(90deg,${tt.c1},${tt.c2})` : tt.color}">${esc(tt.label)}</em> est. 1RM ${fmtKg(Math.round(p.e.e1))} kg${p.e.top ? " · best set " + fmtKg(p.e.top.w) + " kg × " + p.e.top.r : ""}${p.c < 1 ? " · half credit" : ""}</span><span class="calst ${p.e.guard ? "warn" : p.e.st.measured ? "ok" : ""}">${p.e.guard ? `Far ${p.e.score > p.e.used ? "above" : "below"} your other lifts. Counts as ${Math.round(p.e.used)} in the average (one machine can be off by 25%).` : p.e.st.measured ? "Measured with a scale" : FREE.test(p.e.name) ? "Free weight" : "Number on the stack, not measured"}${p.e.st.est ? " · standard is an estimate" : " · standard grade " + p.e.st.g}</span></button>${!FREE.test(p.e.name) && !p.e.st.measured ? `<button type="button" class="btn alt calbtn" data-cal="${esc(p.e.name)}">Measure (optional)</button>` : ""}`; }).join("")}</div></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 function openCompare() {
