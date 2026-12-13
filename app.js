@@ -230,13 +230,13 @@ function nutriApply() {
 /* columns added in 1.26.0: Log AT = machine variant used; Machines K = equipment tags, L = gym tag, M = spare.
    Older sheets are 45 (Log) and 10 (Machines) columns wide, so the grid grows once per sheet before the first read. */
 async function ensureGrid() {
-  const g = ls.get("gl.grid37", {}); if (!settings.sheetId || g[settings.sheetId]) return;
+  const g = ls.get("gl.grid40", {}); if (!settings.sheetId || g[settings.sheetId]) return;
   const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), reqs = [];
   for (const [t, n] of [["Log", 47], ["Machines", 13]]) { const sh = (m.sheets || []).find(z => z.properties.title === t)?.properties;
     if (sh && sh.gridProperties.columnCount < n) reqs.push({ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: n - sh.gridProperties.columnCount } }); }
   if (reqs.length) await api("POST", ":batchUpdate", { requests: reqs });
-  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4:AU4", values: [["Machine variant", "Set variants (paused, closegrip ...)"]] }, { range: "Machines!K1:L1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym"]] }] });
-  g[settings.sheetId] = 1; ls.set("gl.grid37", g);
+  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4:AU4", values: [["Machine variant", "Set variants (paused, closegrip ...)"]] }, { range: "Machines!K1:M1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym", "Setup (seat, pad, handles, range)"]] }] });
+  g[settings.sheetId] = 1; ls.set("gl.grid40", g);
 }
 async function loadAll() {
   await ensureGrid();
@@ -620,14 +620,40 @@ function trainHeader() {
   $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (week === 9 ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>${avatarBtn()}</div>
     <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button></div>
     <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${dayDone(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
-    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>
+    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${gymBar()}
     ${weekVolLine(week)}
     ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
 }
 const shortName = (x, n = 3) => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, n).join(" ");
 let curEx = 0;   // index of the slide (a superset pair is one slide)
 const ssOf = x => (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
-function slides(rs) { const out = [], at = {}; for (const x of rs) { const s = ssOf(x); if (s && at[s] != null) out[at[s]].push(x); else { if (s) at[s] = out.length; out.push([x]); } } return out; }
+/* Supersets by kit (1.40.0, feedback item 16, agreed 13 Dec): a planned pair runs as one slide only when both lifts
+   share kit: the same cable station, a dumbbell pair, one barbell, the same machine (calf raise on the hack squat), or one
+   of them is bodyweight. Across kit types the pair is split by default. "Too far apart" splits any pair and "Pair them
+   anyway" joins one; the answer is remembered for the gym you are at (or for everywhere when no gym is set). */
+function ssKitOf(n) {
+  const T = tagsOf(n), nm = n.toLowerCase();
+  if (T.includes("bw") && !T.some(t => ["pin", "plate", "cable", "smith", "bar", "free"].includes(t))) return "bw";
+  if (T.includes("cable") || /\bcable\b/.test(nm)) return "cable";
+  if (/\bdb\b|dumbbell/.test(nm)) return "db";
+  if (T.includes("smith") || /smith/.test(nm)) return "m:smith";
+  const mm = nm.match(/hack|leg.?press|pendulum|belt squat|pec deck|leg extension|leg curl/); if (mm && !T.includes("bar")) return "m:" + mm[0].replace(/\W/, " ");   // "Leg-press calf raise" shares the leg press
+  if (T.includes("bar") || /barbell|ez\b/.test(nm)) return "bar";
+  return "m:" + nm;   // any other machine is its own station
+}
+const ssKitOK = (a, b) => { const x = ssKitOf(a), y = ssKitOf(b); return x === "bw" || y === "bw" || x === y; };
+const ssStore = () => { const g = gymNow(); if (g) return (g.ss = g.ss || {}); return (settings.ss = settings.ss || {}); };
+const ssKey = (a, b) => [a, b].sort().join(" + ");
+function ssJoined(a, b) { const v = ssStore()[ssKey(a.plain, b.plain)]; return v === "keep" ? true : v === "split" ? false : ssKitOK(mk(a), mk(b)); }
+function slides(rs) {
+  const out = [], at = {};
+  for (const x of rs) { const s = ssOf(x); if (s && at[s] != null && out[at[s]].every(y => ssJoined(y, x))) out[at[s]].push(x); else { if (s && at[s] == null) at[s] = out.length; out.push([x]); } }
+  return out;
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-ssx]"); if (!b) return; const [how, a, c] = [b.dataset.ssx, b.dataset.a1, b.dataset.a2];
+  ssStore()[ssKey(a, c)] = how; saveSettings(); haptic("tap"); render();
+});
 const slideIx = (rs, x) => slides(rs).findIndex(g => g.includes(x));
 /* ===== adaptive coach: next-session target from the last time you did this exercise =====
    Rules (encyclopedia, double progression with RIR):
@@ -647,7 +673,7 @@ const VSEP = " @ ";
 const mk = x => x.vr ? x.plain + VSEP + x.vr : x.plain;
 const variantsOf = n => (D.mach || []).filter(v => v && String(v[0] || "").startsWith(n + VSEP)).map(v => ({ name: v[0].slice(n.length + VSEP.length), gym: v[11] || "" }));
 const machRow = n => (D.mach || []).findIndex(v => v && v[0] === n);
-function machOf(n) { const v = (D.mach || [])[machRow(n)] || []; return { ratio: num(v[1]) ?? 1, start: num(v[2]) ?? 0, step: num(v[3]), bar: num(v[4]), demo: v[5] || "", cal: v[7] || "", sides: v[8] || "", unit: v[9] || "", tags: v[10] || "", gym: v[11] || "" }; }
+function machOf(n) { const v = (D.mach || [])[machRow(n)] || []; return { ratio: num(v[1]) ?? 1, start: num(v[2]) ?? 0, step: num(v[3]), bar: num(v[4]), demo: v[5] || "", cal: v[7] || "", sides: v[8] || "", unit: v[9] || "", tags: v[10] || "", gym: v[11] || "", setup: v[12] || "" }; }
 /* units: what the numbers on this machine mean. kg (default), lb, pin (pin or level number), num (a number, unit not known).
    You log the number the machine shows; the app converts only for strength scores. */
 const UNITS = [["kg", "kg"], ["lb", "lb"], ["pin", "Pin / level number"], ["num", "A number, unit not shown"]];
@@ -1028,7 +1054,7 @@ function eqBox(x) {
     <p class="sub">Mix and match how you did it. The app works out the load from it.</p>
     ${plates ? `<div class="togrow"><button type="button" class="tatog ${ta ? "on" : ""}" data-a="tatoggle" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button></div>${T.includes("uni") ? `<p class="sub">One arm / one leg: you train one side at a time. Type what that one side lifts.</p>` : sidesPick(k, 'data-a="eachtog" data-k')}` : ""}
     <label class="sides vsel"><span>Machine</span><select data-a="variant" aria-label="Which machine">${[["", "Standard"], ...vs.map(v => [v.name, v.name + (v.gym ? " · " + v.gym : "")])].map(([v, l]) => `<option value="${esc(v)}" ${(x.vr || "") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}<option value="__new">＋ Save as a new machine…</option></select></label>
-    ${x._vnew ? `<div class="msetup vnew"><div class="mq">Save these settings as a machine</div><input type="text" class="txt" data-vn="name" placeholder="Name, e.g. Hammer Strength row" maxlength="40"><input type="text" class="txt" data-vn="gym" placeholder="Gym (optional)" maxlength="30">
+    ${x._vnew ? `<div class="msetup vnew"><div class="mq">Save these settings as a machine</div><input type="text" class="txt" data-vn="name" placeholder="Name, e.g. Hammer Strength row" maxlength="40"><input type="text" class="txt" data-vn="gym" placeholder="Gym (optional)" maxlength="30" value="${esc((gymNow() || {}).name || "")}">
       <p class="sub">Each machine keeps its own pulley, stack, plates and coach history, so a new machine does not change your other numbers.</p><div class="row2"><button type="button" class="linkbtn" data-a="vcancel">Cancel</button><button type="button" class="btn alt" data-a="vsave">Save</button></div></div>` : ""}
   </details>`;
 }
@@ -1044,6 +1070,108 @@ function setupBox(x) {
     ${u ? `<button type="button" class="btn alt" data-a="mdone">Done</button>` : ""}
     <p class="sub">You log the number the machine shows. Change this later in Plan › Exercises, or tap "Load" on this card.</p></div>`;
 }
+/* Machine setup (1.40.0, feedback item 10): each machine (movement > machine > setup) keeps its own seat / pad / handle
+   settings in Machines column M, shown on the card, instead of notes piling up on one exercise. */
+const SETUP_F = [["machine", "Machine"], ["seat", "Seat"], ["pad", "Pad"], ["handles", "Handles"], ["range", "Range"], ["other", ""]];
+function setupParse(t) { const o = {}; String(t || "").split(" · ").forEach(p => { const f = SETUP_F.find(([k, l]) => l && p.startsWith(l + " ")); if (f) o[f[0]] = p.slice(f[1].length + 1); else if (p) o.other = (o.other ? o.other + " " : "") + p; }); return o; }
+function setupLine(x, p) {
+  const m = machOf(mk(x)), su = m.setup, who = x.vr || "", has = tagsOf(mk(x)).some(t => ["pin", "plate", "cable", "smith"].includes(t));
+  const head = `<div class="mach">${who ? `<b>${esc(who)}</b>` : p.machine && !su ? `<b>Machine</b> ${esc(p.machine)}` : ""}${su ? `<span class="setup"><b>${who ? "Setup" : "Machine"}</b> ${esc(su.replace(/^Machine /, ""))}</span>` : ""}${has || su ? `<button type="button" class="linkbtn" data-a="setupedit">${su ? "Edit setup" : "Add setup"}</button>` : ""}${demoBtn(x)}</div>`;
+  if (!x._sedit) return head;
+  const o = setupParse(su);
+  return head + `<div class="msetup setupedit"><div class="mq">${esc(who || nice(x.plain))}: your setup</div><div class="sgrid">${SETUP_F.map(([k, l]) => `<label><span>${l || "Other"}</span><input type="text" class="txt" data-sf="${k}" value="${esc(o[k] || "")}" maxlength="${k === "other" || k === "machine" ? 60 : 24}" placeholder="${k === "other" ? "e.g. back rest 2" : k === "machine" ? "Brand and model" : "–"}"></label>`).join("")}</div>
+    <p class="sub">Saved to this machine${m.gym ? " at " + esc(m.gym) : ""}. Next time you pick it, the setup comes with it.</p><div class="row2"><button type="button" class="linkbtn" data-a="setupedit">Cancel</button><button type="button" class="btn alt" data-a="setupsave">Save</button></div></div>`;
+}
+/* Gyms (1.40.0, feedback item 10, agreed 13 Dec 14:25-14:35). Only gyms are stored (name + where, optional), in this
+   person's own settings on this phone. Location is read only while the app is open and only after they allowed it.
+   Session start: at a known other gym "Back at X today?"; somewhere unknown "Trying out a new gym?"; no location and
+   3+ days since the last session "Same gym as last time?". A gym other than the main one asks "Just today, or for a trip
+   until...?" and then once per lift what it has; missing kit gets a muscle-matched swap that the gym remembers. */
+const GYM_R = 250;
+const gyms = () => settings.gyms || [];
+const gymBy = id => gyms().find(g => g.id === id) || null;
+function gymNow() { const a = settings.gymAt, t = isoDay(today0()); if (a && (a.day === t || (a.until && t <= a.until))) return gymBy(a.id); return gymBy(settings.gymMain); }
+function setGymToday(g, until) { settings.gymAt = { id: g.id, day: isoDay(today0()), until: until || null }; saveSettings(); }
+function addGym(name, pos) {
+  const ex = gyms().find(g => g.name.toLowerCase() === name.toLowerCase()); if (ex) { if (pos) ex.pts = [...(ex.pts || []), pos].slice(-5); saveSettings(); return ex; }
+  const g = { id: "g" + Date.now().toString(36), name, pts: pos ? [pos] : [], has: {}, swaps: {} };
+  settings.gyms = [...gyms(), g]; if (!settings.gymMain) settings.gymMain = g.id; saveSettings(); return g;
+}
+const distM = (a, b) => { const r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r, h = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 12742000 * Math.asin(Math.sqrt(h)); };
+const nearGym = pos => (gyms().map(g => ({ g, d: Math.min(1e9, ...(g.pts || []).map(p => distM(p, pos))) })).filter(x => x.d <= GYM_R).sort((a, b) => a.d - b.d)[0] || {}).g || null;
+const getPos = () => new Promise(res => { if (!navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(p => res({ lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5) }), () => res(null), { timeout: 9000, maximumAge: 600000 }); });
+async function geoOK() { if (!settings.gymGeo || !navigator.geolocation) return false; try { return (await navigator.permissions.query({ name: "geolocation" })).state === "granted"; } catch (_) { return true; } }
+let gymQ = null, gymChecked = "";
+const gymDone = () => { ls.set("gl.gymAsk", isoDay(today0())); gymQ = null; };
+// is the Train view on today's planned session with nothing logged yet?
+function gymTodayOpen() { const p = planFor(today0()); return !!p && p.week === week && p.code === day && !dayRows(week, day).some(loggedSets); }
+async function gymCheck() {
+  const t = isoDay(today0()); if (gymQ || gymChecked === t || ls.get("gl.gymAsk") === t || !gymTodayOpen()) return; gymChecked = t;
+  if (!gyms().length) { if (!settings.gymSkip || settings.gymSkip <= t) { gymQ = { k: "first" }; trainHeader(); } return; }
+  const cur = gymNow();
+  if (await geoOK()) { const pos = await getPos();
+    if (pos) { const n = nearGym(pos);
+      if (n && cur && n.id === cur.id) { gymDone(); trainHeader(); return; }
+      gymQ = n ? { k: "back", g: n } : { k: "new", pos }; trainHeader(); return; } }
+  const lastDi = Math.max(-1e9, ...rows.filter(loggedSets).map(dIndexOf));
+  if (cur && dailyIndexFor(today0()) - lastDi >= 3) { gymQ = { k: "same", g: cur }; trainHeader(); }
+}
+function gymBar() {
+  const g = gymNow(), q = gymQ, B = (a, l, cls = "btn alt") => `<button type="button" class="${cls}" data-gym="${a}">${esc(l)}</button>`;
+  const list = () => gyms().length ? `<div class="chips sm">${gyms().map(x => `<button type="button" data-gym="at" data-id="${x.id}">${esc(x.name)}</button>`).join("")}</div>` : "";
+  if (q && q.k === "first") return `<div class="gymq"><b>Where do you train?</b><span>We'll notice when you're somewhere new, like on holiday, so your plan stays right.</span><div class="row2">${B("find", "Find it for me")}${B("type", "Type it in")}${B("later", "Not now", "linkbtn")}</div></div>`;
+  if (q && q.k === "back") return `<div class="gymq"><b>Back at ${esc(q.g.name)} today?</b><div class="row2">${B("yes", "Yes")}${B("pick", "No")}</div></div>`;
+  if (q && q.k === "same") return `<div class="gymq"><b>Same gym as last time?</b><span>${esc(q.g.name)}</span><div class="row2">${B("yes", "Yes")}${B("pick", "No, somewhere else")}</div></div>`;
+  if (q && q.k === "new") return `<div class="gymq"><b>Trying out a new gym?</b><div class="row2">${B("name", "Yes")}${g ? B("here", "No, I'm at " + g.name) : B("pick", "No")}</div></div>`;
+  if (q && q.k === "pick") return `<div class="gymq"><b>Where are you training today?</b>${list()}<div class="row2"><input type="text" class="txt" id="gymName" maxlength="40" placeholder="New gym name">${B("add", "Add")}</div></div>`;
+  if (q && q.k === "name") return `<div class="gymq"><b>${q.first ? "Where do you train?" : "What's this gym called?"}</b>${q.first && q.pos === null ? `<span>Couldn't find you, so type the name.</span>` : ""}<div class="row2"><input type="text" class="txt" id="gymName" maxlength="40" placeholder="Gym name">${B("add", "Save")}</div>${list()}</div>`;
+  if (q && q.k === "trip") return `<div class="gymq"><b>Just today, or for a trip until...?</b><div class="row2">${B("today", "Just today")}<input type="date" class="txt" id="gymUntil" min="${isoDay(today0())}">${B("trip", "Until then")}</div></div>`;
+  const away = g && settings.gymAt && settings.gymAt.id !== settings.gymMain && gymBy(settings.gymAt.id) === g;
+  return g && (gyms().length > 1 || away) ? `<div class="gymat">At <b>${esc(g.name)}</b>${away && settings.gymAt.until ? " until " + esc(new Date(settings.gymAt.until + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })) : ""} · <button type="button" class="linkbtn" data-gym="pick">change</button></div>` : "";
+}
+// after a gym is picked: a trip question for any gym but the main one, then the once-per-lift kit check
+function gymPicked(g) { setGymToday(g); gymQ = g.id !== settings.gymMain ? { k: "trip", g } : null; if (!gymQ) gymDone(); render(); }
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-gym]"); if (!b) return; const a = b.dataset.gym; haptic("tap");
+  if (a === "later") { const d = today0(); d.setDate(d.getDate() + 7); settings.gymSkip = isoDay(d); saveSettings(); gymDone(); trainHeader(); return; }
+  if (a === "find") { b.textContent = "Finding…"; const pos = await getPos(); settings.gymGeo = !!pos; saveSettings(); gymQ = { k: "name", pos, first: true }; trainHeader(); return; }
+  if (a === "type") { gymQ = { k: "name", first: true }; trainHeader(); return; }
+  if (a === "yes") { gymPicked(gymQ.g); return; }
+  if (a === "pick") { gymQ = { k: "pick" }; trainHeader(); return; }
+  if (a === "name") { gymQ = { k: "name", pos: gymQ && gymQ.pos }; trainHeader(); return; }
+  if (a === "here") { const g = gymNow(); if (gymQ && gymQ.pos) { g.pts = [...(g.pts || []), gymQ.pos].slice(-5); saveSettings(); } gymPicked(g); return; }
+  if (a === "at") { gymPicked(gymBy(b.dataset.id)); return; }
+  if (a === "add") { const nm = (($("gymName") || {}).value || "").trim(); if (!nm) { $("gymName")?.focus(); return; } const first = gymQ && gymQ.first, g = addGym(nm, gymQ && gymQ.pos); if (first) { settings.gymMain = g.id; saveSettings(); } gymPicked(g); return; }
+  if (a === "today") { gymDone(); render(); gymKit(); return; }
+  if (a === "trip") { const u = ($("gymUntil") || {}).value; if (!u) { $("gymUntil")?.focus(); return; } setGymToday(gymQ.g, u); gymDone(); render(); gymKit(); return; }
+});
+// best muscle match for a lift this gym does not have (same idea as the away-kit swap)
+function gymSwap(n, g) {
+  const all = [...libList(), ...catList()], me = all.find(e => e.name === n); if (!me) return null;
+  const c = all.filter(e => e.name !== n && g.has[e.name] !== false && !(settings.avoid || []).includes(e.name)).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim - a.sim)[0];
+  return c && c.sim > 0.3 ? c.name : null;
+}
+// once per lift per gym (not the main gym, which the plan was built for): what does it have?
+function gymKit() {
+  const g = gymNow(); if (!g || g.id === settings.gymMain || gymQ || !gymTodayOpen()) return;
+  const todo = [...new Set(dayRows(week, day).map(x => x.orig || x.plain))].filter(n => g.has[n] == null); if (!todo.length) return;
+  let el = $("gymkit"); if (!el) { el = document.createElement("div"); el.id = "gymkit"; el.className = "sheet"; document.body.append(el); }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="gymkitclose" aria-label="Close">✕</button><h2>${esc(g.name)}</h2><span></span></div><div class="sheetbody"><section class="card"><h2>Tick what this gym has</h2><p class="sub">Only once per lift. For anything it doesn't have, you get the closest swap for the same muscles, and ${esc(g.name)} remembers it.</p>
+    <div class="gklist">${todo.map(n => `<label class="gk"><input type="checkbox" data-gk="${esc(n)}" checked><span>${esc(nice(n))}</span></label>`).join("")}</div><button type="button" class="btn full" data-act="gymkitsave">Save</button></section></div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act=gymkitsave],[data-act=gymkitclose]"); if (!b) return;
+  const el = $("gymkit"), g = gymNow();
+  if (b.dataset.act === "gymkitsave" && g) { el.querySelectorAll("[data-gk]").forEach(c => { const n = c.dataset.gk; g.has[n] = c.checked; if (!c.checked) { const s2 = gymSwap(n, g); if (s2) g.swaps[n] = s2; } }); saveSettings(); render(); }
+  el.classList.remove("on");
+});
+// on the card: this gym lacks the lift -> its remembered swap, one tap
+function gymLine(x) {
+  const g = gymNow(), n = x.orig || x.plain; if (!g || x.plain !== n || g.has[n] !== false || !g.swaps[n]) return "";
+  return `<div class="travel"><span><b>${esc(g.name)}</b> has no ${esc(nice(n))}: do <b>${esc(nice(g.swaps[n]))}</b> instead</span><button type="button" class="btn alt" data-tswap="${esc(g.swaps[n])}">Swap</button><button type="button" class="linkbtn" data-gymhas="${esc(n)}">It has it</button></div>`;
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-gymhas]"), g = gymNow(); if (!b || !g) return; g.has[b.dataset.gymhas] = true; delete g.swaps[b.dataset.gymhas]; saveSettings(); render(); });
 // variant for the next sets saved on this card (paused, close grip ...): own PB and score, not the standard lift's
 function varPick(x) {
   const ch = varOfName(x.plain) ? [] : varChoices(x.plain) || []; if (!ch.length) return "";
@@ -1059,7 +1187,8 @@ function card(x, i) {
   const lastReps = (x.last.split(" x ")[1] || "").split(",").map(t => t.trim());
   const done = x.sets && loggedSets(x) >= x.sets;
   const draft = ls.get("gl.loaddraft", {})[x.r];
-  if (!x.vr && !loggedSets(x) && x._vdef == null) { const last = rows.filter(y => y.plain === x.plain && loggedSets(y) && tkey(y) < tkey(x)).sort((p, q) => tkey(q) - tkey(p))[0]; x._vdef = 1; if (last && last.vr && variantsOf(x.plain).some(v => v.name === last.vr)) x.vr = last.vr; }
+  if (!x.vr && !loggedSets(x) && x._vdef == null) { const last = rows.filter(y => y.plain === x.plain && loggedSets(y) && tkey(y) < tkey(x)).sort((p, q) => tkey(q) - tkey(p))[0]; x._vdef = 1; const gv = gymNow() && variantsOf(x.plain).find(v => v.gym && v.gym === gymNow().name);
+    if (gv) x.vr = gv.name; else if (last && last.vr && variantsOf(x.plain).some(v => v.name === last.vr)) x.vr = last.vr; }
   let co = coach(x); const [clo, chi] = range(x.reps);
   const r3own = x.r3cut && r3Mode(x.week, x.day).some(e => e.r === x.r) ? r3Of(x) : null;   // this exercise set the rule off: the rest of its sets go lighter
   if (r3own) co = { ...co, none: false, load: r3Load(x, r3own.w), reps: co.reps || clo, why: "↓ 5–10% for the rest of today · first set came in under your recent sessions" };
@@ -1070,9 +1199,9 @@ function card(x, i) {
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length ? "Modifiers · " + mods.length : "＋ Modifiers"}</button></div><div class="tags">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss && !inSS ? modBadge("SS", ssLabel(rs, ss) + (partner ? " · with " + shortName(partner) : "")) : ""}${mods.map(k => modBadge(k)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x)))}</div>
-  ${lastVoice(x)}${travelLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
+  ${lastVoice(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
   ${wu ? `<div class="wu"><b>${/^1 feeder/.test(wu) ? "Feeder" : "Warm-up"}</b> ${esc(wu.replace(/^1 feeder set: /, ""))}</div>` : ""}${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${isUni(x) ? (() => `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}`)() : ""}
-  ${p.machine || machOf(mk(x)).demo ? `<div class="mach">${p.machine ? `<b>Machine</b> ${esc(p.machine)}` : ""}${demoBtn(x)}</div>` : `<div class="mach">${demoBtn(x)}</div>`}
+  ${setupLine(x, p)}
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
     const tog = eqBox(x);
@@ -1220,7 +1349,7 @@ function viewTrain() {
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button><button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button></section>`;
-  $("view").innerHTML = rs.length ? `<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b> One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat.</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
+  $("view").innerHTML = rs.length ? `<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b> One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat. <button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button></div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
   const deck = $("deck"); if (!deck) return;
   deck.scrollLeft = curEx * deck.clientWidth;
   requestAnimationFrame(() => $("exstrip")?.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
@@ -1231,6 +1360,7 @@ function viewTrain() {
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => fitDeck()); [...deck.children].forEach(c => ro.observe(c)); }
   fitDeck();
   wake(true);
+  gymCheck().then(() => gymKit());
 }
 /* the deck is as tall as the slide on screen (while swiping: the taller of the two in view), so a short card has no
    empty scroll space under "Reset this exercise" left over from a taller card next to it */
@@ -2004,6 +2134,9 @@ document.addEventListener("click", async ev => {
     return;
   }
   if (a === "var") { x._var = b.dataset.v || ""; rerender(); return; }
+  if (a === "setupedit") { x._sedit = !x._sedit; rerender(); return; }
+  if (a === "setupsave") { const box = b.closest(".setupedit"), v = SETUP_F.map(([k, l]) => { const t = box.querySelector(`[data-sf="${k}"]`).value.trim().replace(/[·|]/g, " "); return t ? (k === "other" ? t : l + " " + t) : ""; }).filter(Boolean).join(" · ");
+    saveMach(mk(x), { 12: v }); x._sedit = false; rerender(); return; }
   if (a === "save") {
     haptic("tap");
     const k = +setEl.dataset.k, on = setEl.querySelector(".rir .on"), cur = x.s[k], coSave = coach(x);
@@ -2124,6 +2257,7 @@ function autoAdvance(x) {
   if (nx >= 0) setTimeout(() => goEx(nx), 700);
 }
 async function setPlain(x, plain, note) {
+  { const g = gymNow(), o = x.orig || x.plain; if (g && g.id !== settings.gymMain && /^swap:/.test(note || "") && plain !== o) { g.has[o] = false; g.swaps[o] = plain; saveSettings(); } }
   x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
   const v = D.log[x.r - 5]; if (v) { while (v.length < 27) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; } ls.set("gl.cache", D);
   render();
@@ -2546,7 +2680,7 @@ const GOALS = [
 ];
 const OB_MUSCLES = ["Chest", "Back", "Shoulders", "Quads", "Glutes", "Hamstrings", "Biceps", "Triceps", "Calves", "Abs"];
 const PRI_LABEL = { Chest: "Chest", Back: "Back", Quads: "Quads", Shoulders: "Shoulders", Biceps: "Arms", Triceps: "Arms", Hamstrings: "Hamstrings + glutes", Glutes: "Hamstrings + glutes", Calves: "Calves" };
-const OB = ["hello", "name", "gender", "age", "height", "weight", "act", "goals", "focus", "prio", "exp", "sched", "split", "start", "why", "phone", "done"];
+const OB = ["hello", "name", "gender", "age", "height", "weight", "act", "goals", "focus", "prio", "exp", "sched", "split", "start", "gym", "why", "phone", "done"];
 // pages where one tap answers and moves on: no Continue button (a second tap on it skipped a page)
 const OB_AUTO = ["gender", "act", "focus", "exp", "start"];
 // activity outside training (for the calorie target): steps a day is the plain measure people know
@@ -3049,6 +3183,10 @@ function obPage() {
     return `${st(0, `<h1>When do you want to start?</h1>`)}${st(1, `<p class="oblead">Your first session. Before it, look around and log a check-in if you like.</p>`)}
     ${st(2, `<div class="oblist" data-obstart="1">${ds.map(d => `<button type="button" class="obopt two ${ob.start === isoDay(d) ? "on" : ""}" data-v="${isoDay(d)}"><span>${lbl(d)}<small>${d.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</small></span><i></i></button>`).join("")}</div>`)}`;
   }
+  if (k === "gym") return `${st(0, `<h1>Where do you train?</h1>`)}${st(1, `<p class="oblead">We'll notice when you're somewhere new, like on holiday, so your plan stays right.</p>`)}
+    ${st(2, `<input id="obGym" class="obbig" type="text" maxlength="40" autocapitalize="words" enterkeyhint="next" placeholder="Gym name" value="${esc(ob.gym || "")}" aria-label="Gym name">`)}
+    ${st(3, `<div class="obrow"><div><b>Find it for me</b><span>${ob.gymPos ? "Got it. Only this gym's spot is saved, on your phone." : ob.gymPos === null ? "Couldn't find you. The name is enough." : "Uses your location once now, then only while the app is open."}</span></div><button type="button" class="obsmall" data-ob="gymfind">${ob.gymPos ? "✓" : "Find"}</button></div>`)}
+    ${st(4, `<p class="obnote">Optional. Leave it empty to skip.</p>`)}`;
   if (k === "why") {
     const how = (ic, t, d) => `<div class="obhow"><svg viewBox="0 0 24 24">${ic}</svg><div><b>${t}</b><span>${d}</span></div></div>`;
     return `${st(0, `<h1>Other apps log.<br><span class="hl">This one coaches.</span></h1>`)}
@@ -3121,6 +3259,7 @@ function obGo(d) {
   haptic("tap"); obShow();
 }
 async function obFinish(quick) {
+  if (!quick && (ob.gym || "").trim()) { const g = addGym(ob.gym.trim(), ob.gymPos || null); settings.gymMain = settings.gymMain || g.id; if (ob.gymPos) settings.gymGeo = true; saveSettings(); }
   if (!quick) {
     settings.name = ob.name.trim() || settings.name; settings.height = String(Math.round(ob.hcm));
     settings.units = { h: ob.hu, w: ob.wu }; settings.goals = ob.goals; settings.priority = ob.prio.slice();
@@ -3148,6 +3287,7 @@ async function obFinish(quick) {
   if (!quick && !sp) setTimeout(() => celebrate(document.querySelector(".plancard") || $("top"), 36, true), 380);
 }
 document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.id === "obName" && ob) { ev.preventDefault(); obGo(1); } });
+document.addEventListener("input", ev => { if (ev.target.id === "obGym" && ob) ob.gym = ev.target.value; });
 document.addEventListener("click", ev => {
   const b = ev.target.closest("#onboard button"); if (!b || !ob) return;
   ev.stopImmediatePropagation();
@@ -3155,6 +3295,7 @@ document.addEventListener("click", ev => {
   if (a === "next") { if (OB[ob.step] === "done") return obFinish(); return obGo(1); }
   if (a === "back") return obGo(-1);
   if (a === "skip") return obFinish(true);
+  if (a === "gymfind") { b.textContent = "…"; getPos().then(pos => { if (!ob) return; ob.gym = ($("obGym") || {}).value || ob.gym || ""; ob.gymPos = pos; obShow(true); }); return; }
   if (a === "install" && obInstall) { obInstall.prompt(); obInstall.userChoice.finally(() => { obInstall = null; obShow(true); }); return; }
   if (b.closest("[data-obg]")) {
     ob.gender = b.dataset.v; haptic("tap");
@@ -4210,8 +4351,8 @@ document.addEventListener("change", ev => { if (ev.target.id === "calTwo") $("ca
 function saveMach(n, vals) {
   let i = machRow(n); D.mach = D.mach || [];
   if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; }
-  const row = D.mach[i]; while (row.length < 12) row.push(""); Object.assign(row, vals); ls.set("gl.cache", D);
-  enqueue([{ range: `Machines!A${i + 2}:L${i + 2}`, values: [row.slice(0, 12).map(v => textSafe(String(v ?? "")))] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])]);
+  const row = D.mach[i]; while (row.length < 13) row.push(""); Object.assign(row, vals); ls.set("gl.cache", D);
+  enqueue([{ range: `Machines!A${i + 2}:M${i + 2}`, values: [row.slice(0, 13).map(v => textSafe(String(v ?? "")))] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])]);
 }
 /* plate-loaded (Bar kg set): the step is the smallest plate the person can add. Per-side machines step by one plate, others by a pair.
    Only the step is stored (Machines col D); the plate is worked back from it, so the sheet needs no new column. */
