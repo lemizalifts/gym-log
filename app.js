@@ -2352,6 +2352,8 @@ function nutshell() {
     ${(ru => ru.length ? `<div class="rankup"><div class="nutlabel">Rank up</div>${ru.map(r => `<div class="rurow">${badgeSVG(r.k, 34)}<b>${esc(r.g)}</b><span>${esc(r.label)}</span></div>`).join("")}</div>` : "")(rankUps())}
     <div class="ssbtns" style="margin-top:18px"><button type="button" class="btn alt" data-act="shareSession">Share</button><button type="button" class="btn" data-act="nutclose">Done</button></div></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
+  // the numbers count up when the sheet has arrived; new bests get a small burst (motion lab H1)
+  setTimeout(() => { if (!el.classList.contains("on")) return; countUp(el); if (prs.length) celebrate(el.querySelector(".prs b"), 24); }, 430);
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-act=nutclose]")) { $("nutshell")?.classList.remove("on"); } });
 /* first-set calibration: if a set was clearly easier or harder than planned, offer a new load for the next sets */
