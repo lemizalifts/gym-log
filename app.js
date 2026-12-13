@@ -55,13 +55,13 @@ async function fetchEmail() {
 }
 
 /* ---------------- Sheets API ---------------- */
-async function api(method, path, body) {
+async function api(method, path, body, ms) {
   const t = token(20);
   if (!t) throw { code: "auth" };
   let r;
   try {
     r = await fetch("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(settings.sheetId) + path, {
-      method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: ms && window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined });
   } catch (_) { throw { code: "offline" }; }
   if (r.status === 401) { ls.del(AUTH); throw { code: "auth" }; }
   if (r.status === 403) { const j = await r.json().catch(() => ({})); if (/scope|insufficient/i.test(j?.error?.message || "")) throw { code: "auth" }; throw { code: "http", status: 403, msg: j?.error?.message || "HTTP 403" }; }
@@ -84,12 +84,23 @@ function flush() {
   if (flushing) return flushing.then(() => queue.length ? flush() : true);
   flushing = (async () => {
     while (queue.length) {
-      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }); queue.shift(); ls.set("gl.queue", queue); }
-      catch (e) { syncBadge(e); return false; }
+      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); }
+      catch (e) { syncBadge(e); markPending(); return false; }
     }
-    syncBadge(); return true;
+    syncBadge(); markPending(); return true;
   })().finally(() => { flushing = null; });
   return flushing;
+}
+/* Per-set state (1.47.0, roadmap item 1): a Train card whose sets are still in the write queue says "On this phone", and
+   says "In your sheet" for a moment when they land. rowWaiting reads the queue, so it is right after a reload too. */
+const rowWaiting = r => queue.some(q => (q.data || []).some(d => new RegExp("^Log![A-Z]+" + r + "(:|$)").test(d.range || "")));
+const PEND_TXT = "On this phone. It goes to your sheet when the signal or sign-in is back.";
+function markPending() {
+  document.querySelectorAll(".card[data-i] .pendline").forEach(el => {
+    const x = rows[+el.closest(".card").dataset.i]; if (!x) return; const w = rowWaiting(x.r), was = el.dataset.w === "1";
+    if (w) { el.hidden = false; el.dataset.w = "1"; el.classList.remove("ok"); el.textContent = PEND_TXT; }
+    else if (was) { el.dataset.w = ""; el.classList.add("ok"); el.textContent = "In your sheet ✓"; setTimeout(() => { if (el.isConnected && el.dataset.w !== "1") el.hidden = true; }, 2500); }
+  });
 }
 function syncBadge(err) {
   const n = queue.length, b = $("banner");
@@ -1252,6 +1263,7 @@ function card(x, i) {
   ${issueHint(x.plain)}
   <div class="notes"><input placeholder="Notes" value="${esc(x.notes)}" data-a="notes" aria-label="Notes">
   <select data-a="swap" aria-label="Swap exercise"><option value="">Swap…</option>${x.added ? "" : [p.alt1, p.alt2, ...(prog[x.orig] && x.orig !== x.plain ? [prog[x.orig].alt1, prog[x.orig].alt2] : [])].filter(Boolean).map(a => `<option>${esc(a)}</option>`).join("")}${x.added ? "" : `<option value="__other">Other exercise…</option>`}${!x.added && x.plain !== x.orig ? `<option value="__undo">Back to ${esc(nice(x.orig))}</option>` : ""}</select></div>
+  <div class="pendline"${rowWaiting(x.r) ? ' data-w="1"' : " hidden"}>${rowWaiting(x.r) ? PEND_TXT : ""}</div>
   <div class="fb">${feedback(x)}</div>
   ${loggedSets(x) || x.flag || x.notes ? `<div class="hint">To clear one set: tap its ✓ twice.</div><button type="button" class="reset" data-a="reset">Reset this exercise</button>` : ""}
   ${x.added ? `<button type="button" class="reset" data-a="remove">Remove from this session</button>` : ""}</section>`;
@@ -2164,7 +2176,6 @@ document.addEventListener("click", async ev => {
     stampSet(x, k, coSave); audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); markSessionDone();
     if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
     const ok = await writeLog(x, "sets"); rerender();
-    if (!ok) { const fb = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fb`); if (fb) fb.innerHTML = `<span style="color:var(--amb)">Saved on this phone. It goes to the sheet when the sign-in or signal is back.</span>`; }
     return;
   }
   const tg = k => f => f.includes(k) ? f.filter(t => t !== k) : [...f, k];
