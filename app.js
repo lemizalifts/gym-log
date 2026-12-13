@@ -2121,6 +2121,15 @@ document.addEventListener("toggle", ev => {
   const s = ev.target; if (!s.matches || !s.matches("details.msec") || meQ) return;
   s.open ? meOpen.add(s.dataset.ms) : meOpen.delete(s.dataset.ms); ls.set("gl.meOpen", [...meOpen]);
 }, true);
+/* light / dark change: the new look grows out of the button that was tapped, as a ripple (Kyle, 13 Dec).
+   Where the browser has no view transitions, or with reduced motion, the look changes at once. */
+function themeFx(btn, go) {
+  if (reduceMotion || !document.startViewTransition || !btn) { go(); return; }
+  const R = document.documentElement, r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  R.style.setProperty("--vx", x + "px"); R.style.setProperty("--vy", y + "px");
+  R.style.setProperty("--vr", Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + "px");
+  R.classList.add("vtwipe"); document.startViewTransition(go).finished.finally(() => R.classList.remove("vtwipe"));
+}
 function applyTheme() {
   applyAccent(); const R = document.documentElement, t = settings.theme || "auto"; if (t === "auto") delete R.dataset.theme; else R.dataset.theme = t;
   // accessibility: colour vision (safe / grey), text size (l / xl), motion (less), contrast (more)
@@ -2175,9 +2184,7 @@ document.addEventListener("click", async ev => {
   if (sc && sc.dataset.set === "source") { sourceSet(b.dataset.v); render(); return; }
   if (sc) { const k = sc.dataset.set; let v = b.dataset.v; if (k === "sound" || k === "haptics") v = v === "true"; settings[k] = v; saveSettings();
     const go = () => { applyTheme(); if (k === "activity" || k === "nutri") nutriApply(); render(); };
-    // light / dark change: the new look wipes across the screen (where the browser can do it)
-    if (k === "theme" && !reduceMotion && document.startViewTransition) { const R = document.documentElement; R.classList.add("vtwipe"); document.startViewTransition(go).finished.finally(() => R.classList.remove("vtwipe")); }
-    else go();
+    if (k === "theme") themeFx(b, go); else go();
     return; }
   if ((act === "cal-" || act === "cal+") && settings.nutri === "auto") {   // worked-out calories: keep the change as an offset, so it survives the next re-calculation
     settings.kcalAdj = (num(settings.kcalAdj) || 0) + (act === "cal+" ? 50 : -50); saveSettings(); nutriApply(); render(); return;
@@ -3527,7 +3534,7 @@ document.addEventListener("click", ev => {
     if (n < 0) pop(); obFoot(); return;
   }
   if (b.dataset.obsw) { const k = b.dataset.obsw, on = settings[k] === false; settings[k] = on; saveSettings(); b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); if (on) haptic("tap"); if (k === "sound" && on) { audioInit(); beep(); } return; }
-  if (b.closest("[data-obtheme]")) { settings.theme = b.dataset.v; saveSettings(); applyTheme(); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); return; }
+  if (b.closest("[data-obtheme]")) { settings.theme = b.dataset.v; saveSettings(); themeFx(b, applyTheme); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); return; }
   if (b.dataset.obskin) { ob.skin = settings.skin = b.dataset.obskin; saveSettings(); applyTheme(); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); return; }
   if (b.dataset.jump) { ob.dir = -1; ob.step = OB.indexOf(b.dataset.jump); haptic("tap"); obShow(); return; }
 }, true);
