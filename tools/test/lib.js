@@ -1,0 +1,51 @@
+/* Test harness for the app. No Google sign-in and no real sheet: the repo is served from disk on a fake origin, the
+   phone cache (gl.cache) is seeded from seed.json, and every Google request is caught.
+   open(opt) -> { page, ev, errs, writes, state, browser }
+     ev("code")        runs code inside the app's own scope (rows, settings, coach(x) ...) and returns the value
+     errs              page errors and console errors
+     writes            bodies of the writes the app sent to the Sheets API
+     state.mode        "ok" (writes succeed), "offline" (writes fail), "hang" (writes never answer)
+   opt: hash ("#train"), now ("2026-12-14T09:00:00", fakes the clock), mut (D => {...} changes the seed first),
+        settings ({...} merged into gl.settings), ls ({key: value} extra localStorage), token (true = signed in), mode. */
+const { chromium } = require("playwright"); const fs = require("fs"), path = require("path");
+const REPO = path.resolve(__dirname, "..", ".."), SEED = path.join(__dirname, "seed.json");
+const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
+exports.open = async (opt = {}) => {
+  if (!fs.existsSync(SEED)) throw new Error("Run: python3 tools/test/make-seed.py");
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: opt.dsf || 1, serviceWorkers: "block" });
+  const page = await ctx.newPage(), errs = [], writes = [], state = { mode: opt.mode || "ok" };
+  page.on("pageerror", e => errs.push(String(e)));
+  page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|net::/.test(m.text())) errs.push(m.text()); });
+  await ctx.route("**/*", route => {
+    const u = new URL(route.request().url());
+    if (u.hostname !== "gn.test") {   // Google: writes are recorded, reads fail (the app then runs from its cache)
+      if (/sheets\.googleapis/.test(u.hostname) && route.request().method() !== "GET") {
+        if (state.mode === "offline") return route.abort(); if (state.mode === "hang") return;
+        writes.push(route.request().postData()); return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+      }
+      return route.abort();
+    }
+    const p = u.pathname === "/" ? "/index.html" : u.pathname, f = path.join(REPO, p);
+    if (!f.startsWith(REPO) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
+    let body = fs.readFileSync(f);
+    // the app is one closed function; this line lets a test reach inside it
+    if (p === "/app.js") body = Buffer.from(body.toString().replace('"use strict";', '"use strict"; window.__ev = s => eval(s);'));
+    route.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body });
+  });
+  const D = JSON.parse(fs.readFileSync(SEED)); if (opt.mut) opt.mut(D);
+  const items = Object.assign({ "gl.cache": D, "gl.settings": Object.assign({ sheetId: "x", sheetMode: "linked", sound: false, haptics: false }, opt.settings || {}), "gl.onboarded": true, "gl.migW5": { x: 1 } }, opt.ls || {});
+  if (opt.token) { items["gl.auth"] = { token: "t", exp: 4102444800000 }; items["gl.signedIn"] = true; }
+  await page.addInitScript(o => { if (!sessionStorage.getItem("seeded")) { for (const k in o) localStorage.setItem(k, JSON.stringify(o[k])); sessionStorage.setItem("seeded", "1"); } }, items);
+  if (opt.now) await page.clock.install({ time: new Date(opt.now) });
+  await page.goto("http://gn.test/" + (opt.hash || "#today")); await page.waitForTimeout(400);
+  return { browser, page, errs, writes, state, ev: s => page.evaluate(x => window.__ev(x), s) };
+};
+exports.check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); if (!ok) process.exitCode = 1; };
+/* Log a set on the Train card of rows[i] by script. Use this, not a mouse click: the header and tab bar cover part of the card. */
+exports.logSet = (h, i, k, reps, rir, load) => h.page.evaluate(([i, k, reps, rir, load]) => {
+  const c = document.querySelector('.card[data-i="' + i + '"]'), set = c.querySelector('[data-k="' + k + '"]'), fire = (el, t) => el.dispatchEvent(new Event(t, { bubbles: true }));
+  const ld = c.querySelector("[data-a=load]"); if (ld && load != null) { ld.value = String(load); fire(ld, "input"); fire(ld, "change"); }
+  const r = set.querySelector("[data-a=reps]"); r.value = String(reps); fire(r, "input");
+  set.querySelector('.rir button[data-v="' + rir + '"]').click(); set.querySelector("[data-a=save]").click();
+}, [i, k, reps, rir, load]);
