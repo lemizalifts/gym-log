@@ -1445,10 +1445,19 @@ function startRest(x, k) {
   $("tX").textContent = txt; tEnd = Date.now() + restSec(p.rest) * 1000;
   $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
 }
-function tick() { const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("tT").textContent = fmtT(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
+/* The rest timer survives a reload (1.50.0): phones often restart the app when the screen locks or another app opens.
+   The end time and the line of text are kept on the phone and the running timer comes back on the next open.
+   A rest that ended while the app was closed does not come back. */
+let tKept = 0;
+function restKeep() { if (tEnd !== tKept) { tKept = tEnd; ls.set("gl.rest", { end: tEnd, txt: $("tX").textContent }); } }
+function restRestore() {
+  const r = ls.get("gl.rest", null); if (!r || !(r.end > Date.now())) { ls.del("gl.rest"); return; }
+  tEnd = tKept = r.end; $("tX").textContent = r.txt || "Rest"; $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
+}
+function tick() { restKeep(); const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("tT").textContent = fmtT(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
 $("tMinus").onclick = () => { tEnd -= 15000; tick(); };
 $("tPlus").onclick = () => { tEnd += 15000; $("timer").classList.remove("go"); tick(); };
-$("tSkip").onclick = () => { clearInterval(tInt); $("timer").classList.remove("on", "go", "keep"); };
+$("tSkip").onclick = () => { ls.del("gl.rest"); clearInterval(tInt); $("timer").classList.remove("on", "go", "keep"); };
 
 /* ================= PROGRESS ================= */
 const RV = { week: 0, start: 1, bw: 2, chg: 3, kcal: 4, prot: 5, steps: 6, sleep: 7, rest: 8, rec: 9, hrv: 10, rhr: 11, sessions: 23 };
@@ -4515,7 +4524,7 @@ async function boot() {
   if (!token() && !D) return showSignIn(err ? "Please sign in again." : undefined);
   if (!settings.sheetId || settings.sheetReady === false) { if (!token()) return showSignIn(); return showSheetSetup(); }
   $("tabs").hidden = false;
-  digest(); go();
+  digest(); go(); restRestore();
   if (!ls.get("gl.onboarded")) showOnboarding();
   if (token()) { fetchEmail(); await flush(); await refresh(false); sendFeedback(); formFeedback(); spSync().then(() => { if (route === "progress") render(); }).catch(() => {}); }
   else signInBanner();
