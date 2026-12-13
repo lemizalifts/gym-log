@@ -1333,3 +1333,9 @@ html.vtwipe::view-transition-new(root){animation:thwipe .55s cubic-bezier(.22,1,
 /* E4: a bar on the rest timer drains as the rest runs out */
 .timer::after{content:"";position:absolute;left:0;top:0;width:100%;height:5px;background:currentColor;transform-origin:0 50%;transform:scaleX(var(--rest,0));transition:transform .26s linear}
 .timer.go::after{transform:scaleX(0)}
+
+/* 1.58.0 motion batch 4 (motion lab F4): a new badge shakes until it is tapped */
+.badge.bnew{cursor:pointer;animation:bdShake 1.6s ease-in-out infinite;position:relative;z-index:1}
+.badge.bnew::after{content:"NEW";position:absolute;right:-8px;top:-9px;font:700 8px/1 "Space Mono",ui-monospace,monospace;padding:2px 3px;border:1.5px solid var(--ink);border-radius:3px;background:var(--card);color:var(--ink)}
+@keyframes bdShake{0%,62%,100%{transform:none}68%{transform:rotate(-5deg) scale(1.06)}76%{transform:rotate(5deg) scale(1.06)}84%{transform:rotate(-3deg)}92%{transform:rotate(2deg)}}
+#bdtoast.on i{display:inline-block;animation:bdShake 1.2s ease-in-out infinite}
