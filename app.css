@@ -1177,3 +1177,14 @@ html[data-cv=safe] .proj,html[data-cv=grey] .proj{stroke:var(--ink)}
 .rlegend{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:12px;font-size:11px;color:var(--mut)}.rlegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;border:1px solid var(--ink)}
 #bdtoast span{min-width:0;overflow-wrap:anywhere}
 .hint.nosc{text-align:left;margin:8px 0}
+/* competition levels (1.35.0) */
+.clist{display:grid;gap:8px;margin-top:10px}
+.crow{border:1.5px solid var(--line);border-radius:6px;background:var(--card)}
+.crow summary{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;min-height:48px;padding:8px 10px;cursor:pointer;list-style:none}
+.crow summary::-webkit-details-marker{display:none}
+.crow .cn,.crow .cl{display:flex;flex-direction:column;gap:2px;min-width:0}.crow .cl{text-align:right;align-items:flex-end}
+.crow small{font-size:12px;color:var(--mut)}
+.cbadge{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--cc);color:var(--ci);border:1.5px solid var(--line);font:700 12px/1 "Space Mono",monospace;flex:none}
+.cest{font-style:normal;font:700 10px/1 "Space Mono",monospace;text-transform:uppercase;color:var(--mut);border:1px dashed var(--mut);border-radius:3px;padding:2px 4px;margin-left:4px}
+table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:first-child{width:34px}table.t.cladder tr.on td{font-weight:700;background:var(--soft)}
+.clegend i{border-radius:50%}
