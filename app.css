@@ -1297,6 +1297,14 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .gklist{display:flex;flex-direction:column;margin:10px 0 14px}.gk{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}.gk input{width:22px;height:22px}
 .ssh .ssx{margin-left:6px;font-size:13px}.sssplit{margin:6px 0;font-size:13px;color:var(--mut)}
 
+/* 1.48.0: Me > Profile > Muscle ranking */
+.prk{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.prk li{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 6px 0 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--card)}
+.prk li.top{border-color:var(--red)}
+.prk em{font:700 17px/1 "Barlow Condensed",sans-serif;font-style:normal;width:20px;text-align:center;color:var(--mut)}.prk li.top em{color:var(--red)}
+.prk b{flex:1;font-weight:600}
+.prk button{width:40px;height:36px;border-radius:6px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font-size:18px;font-weight:700}
+.prk button:disabled{opacity:.3}
 /* 1.47.0: per-set state line on the Train card */
 .pendline{margin-top:8px;padding:6px 10px;border-radius:6px;font-size:13px;line-height:1.3;background:color-mix(in srgb,var(--amb,#E8A200) 18%,var(--card));border-left:3px solid var(--amb,#E8A200)}
 .pendline.ok{background:color-mix(in srgb,var(--grn,#1E9E5A) 16%,var(--card));border-left-color:var(--grn,#1E9E5A)}
