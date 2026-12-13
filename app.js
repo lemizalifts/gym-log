@@ -2267,7 +2267,11 @@ document.addEventListener("click", async ev => {
   if (a === "tatoggle") {
     const li = libRowOf(x.plain); if (li < 0) { alertMsg("This exercise is not in the library yet."); return; }
     const on = !isTA(x); const v = D.lib[li]; while (v.length < 21) v.push(""); v[20] = on ? "TA" : ""; ls.set("gl.cache", D);
-    rerender(); enqueue([{ range: `Library!U${LIB0 + li}`, values: [[on ? "TA" : ""]] }]); return;
+    rerender(); enqueue([{ range: `Library!U${LIB0 + li}`, values: [[on ? "TA" : ""]] }]);
+    // the card was drawn again, so the thumb is rolled across by script (motion lab I4)
+    const th = document.querySelector(`.card[data-i="${cardEl.dataset.i}"] .tatog .trk i`);
+    if (th && th.animate && !reduceMotion) th.animate([{ transform: on ? "none" : "translateX(20px)" }, { transform: on ? "translateX(20px) rotate(90deg)" : "rotate(-90deg)" }], { duration: 320, easing: "cubic-bezier(.3,1.4,.5,1)" });
+    return;
   }
   if (a === "ld-" || a === "ld+") { const v = num(ld.value) || 0, st = stepFor(x, v); ld.value = fmtKg(Math.max(0, v + (a === "ld+" ? st : -st))); ld.dispatchEvent(new Event("change", { bubbles: true })); return; }
   if (a === "part") { const se = b.closest(".set"), cur = +(se.dataset.part || 0), nx = (cur + 1) % 5; se.dataset.part = nx ? String(nx) : ""; b.innerHTML = (+se.dataset.k + 1) + (nx ? `<small>+${nx}</small>` : ""); if (x.s[+se.dataset.k].reps !== "") { x.s[+se.dataset.k].part = se.dataset.part; writeLog(x, "sets"); } return; }
@@ -3432,11 +3436,24 @@ function obShow(swap) {
   const stage = $("obStage"); if (!stage) return;
   const old = stage.querySelector(".obpage:not(.out-f):not(.out-b)"), pg = document.createElement("div");
   pg.className = "obpage " + (old ? (ob.dir > 0 ? "in-f" : "in-b") : "in-0") + " ob-" + OB[ob.step];
-  pg.innerHTML = obPage();
+  pg.innerHTML = obPage(); if (!swap) obWords(pg);
   if (old && swap) { old.replaceWith(pg); pg.classList.remove("in-f", "in-b"); pg.classList.add("same"); }
   else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), 380); } stage.append(pg); stage.scrollTop = 0; }
   wheelInit(pg); rankInit(pg); obFit(pg); obFoot();
   if (OB[ob.step] === "name" && !swap) { const i = $("obName"); i.addEventListener("input", () => { ob.name = i.value; obNameSize(i); const a = $("obAva"), t = esc(obInitials(i.value)); if (a && a.firstChild.textContent !== obInitials(i.value)) { a.innerHTML = `<span>${t}</span>`; a.classList.remove("tapped"); void a.offsetWidth; a.classList.add("tapped"); } obFoot(); }); setTimeout(() => i.focus({ preventScroll: true }), 60); }
+}
+/* the headline of a setup page rises word by word (motion lab A3) */
+function obWords(pg) {
+  const h = pg.querySelector("h1"); if (reduceMotion || !h) return;
+  let n = 0; const tw = document.createTreeWalker(h, NodeFilter.SHOW_TEXT), nodes = []; while (tw.nextNode()) nodes.push(tw.currentNode);
+  for (const t of nodes) {
+    const f = document.createDocumentFragment();
+    for (const part of t.textContent.split(/(\s+)/)) {
+      if (!part) continue; if (/^\s+$/.test(part)) { f.append(" "); continue; }
+      const s = document.createElement("span"); s.className = "obw"; s.style.setProperty("--w", n++); s.textContent = part; f.append(s);
+    }
+    t.replaceWith(f);
+  }
 }
 function obGo(d) {
   if (d > 0 && !obValid()) return;
