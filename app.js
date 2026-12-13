@@ -2032,6 +2032,10 @@ document.addEventListener("click", async ev => {
     settings.issues = [...g]; settings.issueType = T;
     saveSettings(); if (pb) { pb.o.inj = (settings.issues || []).slice(); pb.plan = null; } render(); return; }
   if (act === "actset") { settings.activity = b.dataset.v; saveSettings(); nutriApply(); render(); return; }
+  if (act === "prioup" || act === "priodn") { const l = prioDraft || prioCur(), a = l.indexOf(b.dataset.v), c = a + (act === "prioup" ? -1 : 1); if (a < 0 || c < 0 || c >= l.length) return;
+    l.splice(a, 1); l.splice(c, 0, b.dataset.v); prioDraft = l; haptic("tick"); const y = scrollY; render(); scrollTo(0, y); return; }
+  if (act === "priocancel") { prioDraft = null; render(); return; }
+  if (act === "priosave") { if (!prioDraft) return; settings.priority = prioDraft.slice(); prioDraft = null; saveSettings(); render(); if (token()) refresh(true).then(() => { if (route === "me") render(); }).catch(() => {}); return; }
   if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : g.add(v); settings.goals = [...g]; saveSettings(); nutriApply(); render(); return; }
   const sc = b.closest(".chips[data-set],.swatches[data-set]");
   if (sc && sc.dataset.set === "gender") { genderSet(b.dataset.v); nutriApply(); render(); return; }
@@ -2753,12 +2757,25 @@ function genderSet(g) {
   saveSettings();
 }
 // Me › Profile: gender sets the body map and strength standards; the two rows under it can override each one
+/* Me > Profile > Muscle ranking (1.48.0): the ranking from setup can now be changed later. The list is a draft until Save:
+   a ranking that was never saved stays unsaved (the Sunday review and the sheet stay as they are). Save writes
+   settings.priority; the next load makes the Weekly Review follow the top 3 (syncReview). */
+let prioDraft = null;
+// no ranking saved yet: the list starts with the 3 groups the Sunday review uses now, so Save with the same top 3 changes nothing in the sheet
+const prioCur = () => { const base = ((settings.priority || []).length ? settings.priority : D && D.rvHead ? reviewMuscles() : []).filter(m => OB_MUSCLES.includes(m)); return base.concat(OB_MUSCLES.filter(m => !base.includes(m))); };
+function prioRow() {
+  const cur = prioCur(), list = prioDraft || cur, dirty = !!prioDraft && (prioDraft.join() !== cur.join() || !(settings.priority || []).length), saved = (settings.priority || []).length > 0;
+  return `<div class="f wide" data-k="muscle ranking priority priorities focus top three order review"><label>Muscle ranking<span class="u">${saved ? "Your top 3 lead your Sunday review and new blocks." : "Not set. Your Sunday review uses the plan's own 3 groups."} Move a muscle with the arrows.</span></label>
+    <ol class="prk" id="prioList">${list.map((m, n) => `<li class="${n < 3 ? "top" : ""}"><em>${n + 1}</em><b>${m}</b><button type="button" data-act="prioup" data-v="${m}" aria-label="Move ${m} up"${n === 0 ? " disabled" : ""}>↑</button><button type="button" data-act="priodn" data-v="${m}" aria-label="Move ${m} down"${n === list.length - 1 ? " disabled" : ""}>↓</button></li>`).join("")}</ol>
+    ${dirty ? `<p class="sub">Saving changes the 3 review groups in your sheet's Weekly Review tab to ${list.slice(0, 3).join(", ")}, with 2 anchor lifts each from your own plan.</p><div class="chips eq" style="--n:2"><button type="button" data-act="priosave" class="on">Save ranking</button><button type="button" data-act="priocancel">Cancel</button></div>` : ""}</div>`;
+}
 function profileRows() {
   const gs = settings.goals || [];
   return `<div class="f wide" data-k="gender sex male female"><label>Gender<span class="u">Sets the body map and standards below.</span></label><div class="chips" data-set="gender">${GENDERS.map(([v, l]) => `<button type="button" data-v="${v}" class="${settings.gender === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="f wide" data-k="activity steps job active outside calories"><label>Activity outside the gym<span class="u">Sets your calorie target.</span></label><div class="chips">${OB_ACT.map(([v, l]) => `<button type="button" data-act="actset" data-v="${v}" class="${settings.activity === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="f wide" data-k="issues injury injuries pain joint knee shoulder back neck wrist ankle hip"><label>Existing issues<span class="u">Pick the kind of issue, then where. Active pain: new blocks leave out lifts that load it. Train flags those lifts in your plan now.</span></label>${issuesHTML()}</div>
     <div class="f wide" data-k="goals aim"><label>Goals<span class="u">Pick all that fit. The first leads.</span></label><div class="chips">${GOALS.map(([v, l]) => { const n = gs.indexOf(v); return `<button type="button" data-act="goaltog" data-v="${v}" class="${n >= 0 ? "on" : ""}">${n >= 0 ? n + 1 + " · " : ""}${l}</button>`; }).join("")}</div></div>
+    ${prioRow()}
     <div class="f wide" data-k="body map muscle map figure drawing"><label>Body map<span class="u">Changes the drawing only.</span></label><div class="chips eq" style="--n:3" data-set="figure">${[["m", "Male"], ["f", "Female"], ["n", "Neutral"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.figure || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="f wide" data-k="strength standards score rank compare"><label>Strength standards<span class="u">Who your strength score compares you with.</span></label><div class="chips eq" style="--n:2" data-set="std">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${(settings.std || "m") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
 }
