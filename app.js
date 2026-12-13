@@ -1651,9 +1651,27 @@ function viewProgress() {
     ${[...new Set(bd.map(b => b[0]))].map(f => `<div class="bdfam"><b>${f}</b><div class="badges">${bd.filter(b => b[0] === f).map(([, n, ok, r]) => `<span class="badge ${ok ? "ok" : "lock"}" style="--rc:${RARITY[r]}" title="${RARITY_N[r]}">${ok ? "✓ " : ""}${esc(n)}</span>`).join("")}</div></div>`).join("")}
     <div class="rlegend">${RARITY.map((c, k) => `<span><i style="background:${c}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, plus life-adjusted records: your best on low sleep, red recovery, a deficit day or a comeback.</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(nice(keyOf(r.y)) + (r.y.vr ? " @ " + r.y.vr : ""))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet. Beat an earlier session of any exercise to start the list.</p>`}</section>`;
-  const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
+  const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
   if (sub === "body" && settings.drive) drawPhotos();
+}
+
+/* One side behind (1.46.0, roadmap item 7): Progress > Strength lists each one-side lift where the same side was over 10%
+   behind in the last 3 logged weeks in a row (the Train card's +1 set rule uses the same test, sideInfo). Reads the
+   left/right reps already logged; no new field. No such lift = no card. */
+function asymList() {
+  const out = [];
+  for (const n of [...new Set(rows.filter(y => y.s.some(z => String(z.side || "").includes("/"))).map(y => y.plain))]) {
+    const hist = rows.filter(y => y.plain === n && loggedSets(y)).sort((a, b) => tkey(b) - tkey(a)).map(y => ({ week: y.week, g: sideGap(y) })).filter(h => h.g);
+    const byWeek = []; hist.forEach(h => { if (!byWeek.some(b => b.week === h.week)) byWeek.push(h); });
+    const l3 = byWeek.slice(0, 3), weak = l3[0] && l3[0].g.weak;
+    if (l3.length === 3 && weak && l3.every(h => h.g.weak === weak && h.g.gap > 0.10) && l3[0].week - l3[2].week === 2) out.push({ name: n, weak, gap: l3.reduce((a, h) => a + h.g.gap, 0) / 3, week: l3[0].week });
+  }
+  return out.sort((a, b) => b.gap - a.gap);
+}
+function asymCard() {
+  const a = asymList(); if (!a.length) return "";
+  return `<section class="card" id="asymcard"><h2>One side behind</h2><p class="sub">Same side over 10% behind for 3 weeks in a row. Start each set with that side and let it set the reps for both. Check that the seat, the handle and the range are the same on both sides.</p><div class="plist">${a.map(x => `<button type="button" data-hist="${esc(x.name)}"><b>${esc(nice(x.name))}</b><span>${x.weak} side · ${Math.round(x.gap * 100)}% fewer reps · weeks ${x.week - 2}–${x.week}</span></button>`).join("")}</div></section>`;
 }
 
 /* ================= PLAN ================= */
