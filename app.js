@@ -117,8 +117,8 @@ let rows = [], prog = {}, sessNames = {}, start = null;
 
 const stripTags = n => String(n || "").replace(/\s*\(SS-[A-Z]\)|\s*\[(LP|SH|DS|MR|BFR)\]|\s*\(added\)/g, "").trim();
 /* execution modifiers, written into the Log name as tags: (SS-A) superset, [LP] lengthened partials, [SH] stretch hold,
-   [DS] drop set, [MR] myo-reps, [BFR] blood flow restriction. One lift can carry several. Each has its own colour, tile
-   shape and icon so they can be told apart at a glance, and without colour. 1.40.0: the icon sits on a solid tile in the
+   [DS] drop set, [MR] myo-reps, [BFR] blood flow restriction. One lift can carry several. Each has its own colour and icon
+   (one shared badge shape, Kyle 13 Dec: mixed shapes looked untidy side by side). 1.40.0: the icon sits on a solid tile in the
    badge's colour (white glyph), so it reads as an icon, not a line drawing. Glyphs are drawn on a 24 grid. */
 const MODS = {
   SS: ["Superset", '<path d="M5 8h12.5"/><path d="m14.5 4.5 3.5 3.5-3.5 3.5"/><path d="M19 16H6.5"/><path d="m9.5 12.5-3.5 3.5 3.5 3.5"/>'],
@@ -930,8 +930,8 @@ function modsDrawer() {
   const on = modsOf(x.name), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
   let el = $("modsheet"); if (!el) { el = document.createElement("div"); el.id = "modsheet"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="modclose" aria-label="Close">✕</button><h2>Modifiers</h2><span></span></div><div class="sheetbody">
-    <section class="card"><div class="nutlabel">${esc(nice(x.plain))}</div><p class="sub">Tap to turn on or off. This changes today's session only; later weeks keep the plan.</p>
-    <div class="modlist">${MODORD.map(k => `<button type="button" class="modrow${on.includes(k) ? " on" : ""}" data-act="modtog" data-k="${k}" aria-pressed="${on.includes(k)}"><span class="mmain">${modBadge(k)}<span class="mdesc"><b>${esc(MODFULL[k])}.</b> ${k === "BFR" ? "Every set: " : "Last set: "}${esc(MODFIN[k])}</span></span><span class="mchk" aria-hidden="true"></span></button>`).join("")}</div>
+    <section class="card"><div class="nutlabel">${esc(nice(x.plain))}</div><p class="sub">Tap to turn on or off for today. Later weeks keep the plan. The card shows how to do each one.</p>
+    <div class="modlist">${MODORD.map(k => `<button type="button" class="modrow${on.includes(k) ? " on" : ""}" data-act="modtog" data-k="${k}" aria-pressed="${on.includes(k)}"><span class="mmain">${modBadge(k)}${MODFULL[k] !== MODS[k][0] ? `<b>${esc(MODFULL[k])}</b>` : ""}</span><span class="mchk" aria-hidden="true"></span></button>`).join("")}</div>
     ${ss ? `<p class="sub">${modBadge("SS")} This exercise is in a superset. To change the pair, use Session tools › Add exercise.</p>` : ""}</section>
     <section class="card"><div class="nutlabel">Badge key</div><div class="modkey">${Object.keys(MODS).map(k => `<div class="mkrow">${modBadge(k)}<span><b>${esc(MODFULL[k])}.</b> ${esc(MODKEY[k])}</span></div>`).join("")}</div></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
