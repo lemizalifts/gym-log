@@ -1514,7 +1514,7 @@ function startRest(x, k) {
   let txt = x.sets - loggedSets(x) > 0 ? "Set " + (loggedSets(x) + 1) + " next · " + shortName(x) : "Exercise done · next exercise";
   if (partner && loggedSets(partner) < partner.sets) txt = "Superset · go to " + shortName(partner);
   const sr = smartRest(x, k, restSec(p.rest), partner && loggedSets(partner) < partner.sets);
-  $("tX").textContent = txt + (sr.why ? " · " + sr.why : ""); tEnd = Date.now() + sr.sec * 1000;
+  $("tX").textContent = txt + (sr.why ? " · " + sr.why : ""); tEnd = Date.now() + sr.sec * 1000; tTot = sr.sec * 1000;
   $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
 }
 /* The rest timer survives a reload (1.50.0): phones often restart the app when the screen locks or another app opens.
@@ -1526,7 +1526,8 @@ function restRestore() {
   const r = ls.get("gl.rest", null); if (!r || !(r.end > Date.now())) { ls.del("gl.rest"); return; }
   tEnd = tKept = r.end; $("tX").textContent = r.txt || "Rest"; $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
 }
-function tick() { restKeep(); const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("tT").textContent = fmtT(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
+let tTot = 0;   // full length of this rest in ms: the bar on the timer drains against it
+function tick() { restKeep(); { const rem = tEnd - Date.now(); if (rem > tTot) tTot = rem; $("timer").style.setProperty("--rest", tTot ? Math.max(0, Math.min(1, rem / tTot)).toFixed(3) : 0); } const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("tT").textContent = fmtT(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
 $("tMinus").onclick = () => { tEnd -= 15000; tick(); };
 $("tPlus").onclick = () => { tEnd += 15000; $("timer").classList.remove("go"); tick(); };
 $("tSkip").onclick = () => { ls.del("gl.rest"); clearInterval(tInt); $("timer").classList.remove("on", "go", "keep"); };
@@ -2282,9 +2283,9 @@ document.addEventListener("click", async ev => {
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
     const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; x.s[k] = { reps, rir: on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
-    stampSet(x, k, coSave); audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); markSessionDone();
+    stampSet(x, k, coSave); audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); markSessionDone();
     if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
-    const ok = await writeLog(x, "sets"); rerender();
+    const ok = await writeLog(x, "sets"); rerender(); savedFx(cardEl.dataset.i, k, fx0);   // the card was drawn again: the stamp goes on from where it was
     return;
   }
   const tg = k => f => f.includes(k) ? f.filter(t => t !== k) : [...f, k];
@@ -2626,6 +2627,11 @@ async function spGet(path) {
   return r.ok ? r.json() : null;
 }
 /* each saved set: time + effort vs the coach target, kept 3 days for matching */
+/* the tick lands like a stamp on the set that was saved just now */
+function savedFx(i, k, t0) {
+  const dt = Date.now() - t0; if (reduceMotion || dt > 600) return;
+  const el = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`); if (el) { el.style.setProperty("--fxd", -dt + "ms"); el.classList.add("justsaved"); }
+}
 function stampSet(x, k, co) {
   const z = x.s[k], m = ls.get("gl.settimes", []).filter(e => Date.now() - e.t < 3 * 864e5);
   const d = co && !co.none && z.reps !== "" ? (+z.reps + Math.min(4, +z.rir)) - (co.reps + co.t) : null;
