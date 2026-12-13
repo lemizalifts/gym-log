@@ -3133,7 +3133,7 @@ document.addEventListener("click", ev => {
 }, true);
 
 /* ================= STRENGTH SCORE (replaces the heatmap) =================
-   Per exercise: best estimated 1RM (load x (1 + (reps + RIR) / 30), machine pulley ratio applied) against
+   Per exercise: estimated 1RM from setE1/blendE1 (RIR-credited reps, per-lift curve, soft ceiling; rules.js), machine pulley ratio applied against
    community standards for that movement, scaled to your bodyweight. Per muscle: credit-weighted average of the
    exercises that train it (Library credits). Machines differ between gyms, so this is an estimate, not a world rank. */
 // Strength standards: our own tables (standards.js, window.GN_STD): squat, bench and deadlift from OpenPowerlifting (public domain),
@@ -3143,9 +3143,29 @@ const GSTD = ((window.GN_STD || {}).lifts || []).map(x => Object.assign({}, x, {
 const FREE = /\bDB\b|dumbbell|barbell|romanian|\brdl\b|pull-?up|chin-?up|\bdip/i;
 const stdOf = n => {
   const m = ((prog[n] || {}).machine || "") + " " + (((D.mach || [])[machRow(n)] || [])[6] || ""); if (/cable fly/i.test(n) && /pec|hoist|machine/i.test(m)) n = "machine fly";
-  const e = GSTD.find(s => s.rx.test(n)); if (!e || e.g === "-" || !e.M) return null;
+  const e0 = GSTD.find(s => s.rx.test(n)); if (!e0 || e0.g === "-" || !e0.M) return null;
+  const e = e0.k === "dip" && isMachDip(n) ? stdMachDip() : e0.k === "calf" && isStandCalf(n) ? stdCalf() : e0;
   return { t: e, g: e.g, key: e.k, unit: e.u, bw: /^bodyweight/.test(e.u), est: e.g === "D", measured: machOf(n).cal === "scale" };
 };
+/* 1.37.0 (feedback items 2 and 5). A seated dip machine is not a bodyweight dip: the number on the machine is the load, no
+   bodyweight added (120 kg x 16 used to read as a 300 kg 1RM). A standing calf raise carries the body too: load = machine +
+   bodyweight, against its own table with a higher top end. Seated and leg-press calf raises stay machine-only. */
+const isMachDip = n => /\bdip/i.test(n) && !/assist|band/i.test(n) && (/machine|seated/i.test(n) || tagsOf(n).some(t => ["pin", "plate"].includes(t)));
+const isStandCalf = n => /calf/i.test(n) && !/seated|leg press|sled|single/i.test(n);
+const RULES = () => window.GN_RULES || {};
+const stdCache = {};
+function stdDerived(key, base, f, extra) {
+  if (stdCache[key]) return stdCache[key];
+  const mk2 = rows0 => rows0.map((r, i) => r.map((v, j) => Math.round(f(v, j, GSTD_BW[i]) * 2) / 2));
+  return (stdCache[key] = Object.assign({}, base, { k: key, M: mk2(base.M), F: base.F ? mk2(base.F) : mk2(base.M) }, extra));
+}
+function stdMachDip() { const d = GSTD.find(s => s.k === "dip"), c = RULES().machineDip || {}; return stdDerived("machine_dip", d, v => v * (c.factor ?? 1), { g: c.grade || "D", u: "total", re: "machine dip" }); }
+function stdCalf() {
+  const b = GSTD.find(s => s.k === "calf"), c = RULES().calf || {};
+  if (c.M) return stdCache.calf_standing || (stdCache.calf_standing = Object.assign({}, b, { k: "calf_standing", M: c.M, F: c.F || c.M, g: c.grade || "C", u: "bodyweight + added" }));
+  const s0 = c.scale0 ?? 1, s1 = c.topScale ?? 1.35;
+  return stdDerived("calf_standing", b, (v, j, bw) => v * (s0 + (s1 - s0) * j / 4) + bw, { g: c.grade || "D", u: "bodyweight + added", re: "standing calf" });
+}
 // uncertainty of one lift as a fraction of the load (SCORING-RULES.md rule 1): standard grade term + machine term
 const SIG_G = { A: 0.05, B: 0.15, C: 0.25, D: 0.40 };
 function sigOf(n, st) { const T = tagsOf(n), mach = !st.measured && !T.some(t => ["bar", "free", "bw"].includes(t)) && T.some(t => ["pin", "plate", "cable", "smith"].includes(t)) ? 0.2 : 0, g = SIG_G[st.g] ?? 0.4; return Math.sqrt(g * g + mach * mach); }
@@ -3188,14 +3208,62 @@ function bwAt(i) {
   for (let j = Math.min(i ?? 1e9, D.daily.length - 1); j >= 0; j--) { const v = num(dval(j, "J")) ?? num(dval(j, "I")); if (v) return v; }
   return num(tgt("Current bodyweight")) || num(tgt("Start bodyweight")) || 77;
 }
-// best e1RM of one logged session (effective load: pulley ratio and start weight; bodyweight added for pull-ups and dips)
-function sessE1(y, st, bw) {
-  let best = 0, top = null;
-  for (const z of y.s) { if (z.reps === "") continue;
+/* e1RM (1.37.0, feedback item 5, agreed 13 Dec). L1: reps in reserve count as reps (full credit to 2 RIR, part credit 3-5).
+   L2: each lift class has its own rep curve (lower body and machines give more reps per % of 1RM), reps above 12 taper.
+   L3: soft ceiling: near the record for the lift at this bodyweight each extra rep adds only ~1.5 kg (no hard cap).
+   The estimate is a confidence-weighted blend of the sets near the best one, shown as a range. Machine leverage is NOT
+   in here; it stays in the score's sigma. Constants: rules.js (placeholders until the research file). */
+const E1R = () => RULES().e1 || {};
+const LOWER_RX = /squat|leg press|lunge|split|step-?up|dead ?lift|\brdl\b|romanian|good ?morning|hip thrust|glute|leg ext|leg curl|hamstring|calf|adduct|abduct|hack|pendulum|nordic|kickback/i;
+function e1Kind(n) {
+  const T = tagsOf(n), mach = T.some(t => ["pin", "plate", "cable", "smith"].includes(t)) && !T.some(t => ["bar", "free", "bw"].includes(t)), low = LOWER_RX.test(n);
+  return mach ? (low ? "machineLower" : "machine") : low ? "lower" : "upper";
+}
+function rirCredit(q) { const R = E1R(), f = R.rirFull ?? 2; if (q == null || !(q > 0)) return 0; return q <= f ? q : f + (Math.min(q, R.rirMax ?? 5) - f) * (R.rirPart ?? 0.25); }
+function countedReps(r, q) { const R = E1R(), t = r + rirCredit(q), a = R.taperAt ?? 12; return Math.min(R.maxReps ?? 30, t <= a ? t : a + (t - a) * (R.taperRate ?? 0.5)); }
+const kOf = kind => (E1R().k || {})[kind] || 30;
+// one set: w = effective load (kg), r = reps, q = RIR (null if not logged), ref = record 1RM for the soft ceiling (or null)
+function setE1(w, r, q, kind, ref) {
+  const R = E1R(), n = countedReps(r, q), k = kOf(kind), S = R.sd || {};
+  let e = n <= 1 ? w : w * (1 + (n - 1) / k);
+  if (ref && n > 1) { const T = ref * (R.ceilAt ?? 0.9), pr = R.perRepKg ?? 1.5;
+    if (w >= T) e = Math.min(e, w + (n - 1) * pr);
+    else if (e > T) { const nT = 1 + k * (T / w - 1); e = Math.min(e, T + (n - nT) * pr); } }
+  const sd = (S.base ?? 0.02) + (S.perRep ?? 0.006) * (n - 1) + (S.perRir ?? 0.02) * Math.max(0, (q ?? 0) - 2) + (q == null ? (S.noRir ?? 0.03) : 0);
+  return { e, sd, n };
+}
+// load that would give this e1RM at r reps to failure (the curve's inverse; for "what gets you to the next rank")
+const loadFor = (e1, r, kind) => e1 / (1 + (Math.max(1, r) - 1) / kOf(kind));
+// confidence-weighted blend of sets: those within "near" of the best estimate, weight 1 / spread^2, halved every
+// halfLife days before "now" (so the latest sessions lead and an old strong day fades)
+function blendE1(list, now) {
+  if (!list.length) return null;
+  const best = Math.max(...list.map(x => x.e)), use = list.filter(x => x.e >= best * (E1R().near ?? 0.9)), hl = E1R().halfLife ?? 14;
+  const wt = x => 1 / (x.sd * x.sd) * (now == null || x.di == null ? 1 : Math.pow(0.5, Math.max(0, now - x.di) / hl));
+  const W = use.reduce((a, x) => a + wt(x), 0), e1 = use.reduce((a, x) => a + x.e * wt(x), 0) / W;
+  const sd = Math.min(...use.map(x => x.sd)) * 0.7 + Math.sqrt(use.reduce((a, x) => a + wt(x) * (x.e - e1) ** 2, 0) / W) / e1, top = list.reduce((a, x) => (x.e > a.e ? x : a)).top;
+  return { e1, lo: e1 * (1 - sd), hi: e1 * (1 + sd), sd, top, n: use.length };
+}
+// every logged set of one row as an estimate (effective load: pulley ratio, scale start weight; bodyweight for dips, pull-ups, standing calf)
+function rowSets(y, st, bw, ref) {
+  const out = [], kind = e1Kind(y.plain);
+  for (const z of y.s) { if (z.reps === "" || !(+z.reps > 0)) continue;
     let w = trueLoad(y, sLoad(y, z)); if (w == null) continue; if (machOf(y.plain).sides === "uni") w *= 0.9; if (st.bw) w += bw;
-    const r = Math.min(20, +z.reps), e = w * (1 + (r + (z.rir === "" ? 0 : Math.min(4, +z.rir))) / 30);
-    if (e > best) { best = e; top = { w: sLoad(y, z), r: +z.reps }; } }
-  return { e1: best, top };
+    const q = z.rir === "" ? null : effQ(+z.rir), x = setE1(w, +z.reps, q, kind, ref); x.top = { w: sLoad(y, z), r: +z.reps }; x.di = dIndexOf(y); out.push(x); }
+  return out;
+}
+const refOf = (st, bw) => st && st.t && st.t.M ? curve(st, bw)[7][0] : null;
+// e1RM of one logged session
+function sessE1(y, st, bw) { const b = blendE1(rowSets(y, st, bw, st.t ? refOf(st, bw) : null)); return b ? Object.assign(b, { e1: b.e1 }) : { e1: 0, top: null }; }
+/* Baseline (1.37.0, feedback item 4; replaces "Day 1"): frozen at the end of calibration (weeks 0-2) from the last two
+   calibration sessions of each lift. A lift first logged after week 2 gets its own baseline from its first two sessions.
+   Until week 3 starts the card says "Baseline: building". Same rule for new lifters. */
+const CALIB_END = 2;
+const baseDone = () => rows.some(y => y.week > CALIB_END && loggedSets(y));
+function baseRows(list) {   // list: this lift's logged rows, oldest first
+  const cal = list.filter(y => y.week <= CALIB_END);
+  if (cal.length) return { use: cal.slice(-2), building: !baseDone() };
+  return { use: list.slice(0, 2), building: list.length < 2 };
 }
 const libCred = n => { const v = (D.lib || []).find(r => r && r[0] === n); return v ? MUSC.map((_, k) => num(v[1 + k]) || 0) : null; };
 // window: "now" = last 28 days of training, "start" = first session of each lift, "best" = all time
@@ -3203,19 +3271,25 @@ function strength(win = "now") {
   const logged = rows.filter(y => loggedSets(y) && num(y.load) != null);
   if (!logged.length) return null;
   const last = Math.max(...logged.map(dIndexOf));
-  const ex = {};
-  for (const y of logged.sort((a, b) => tkey(a) - tkey(b))) {
-    const st = stdOf(y.plain), cred = libCred(y.plain); if (!st || !cred) continue;
-    const di = dIndexOf(y), bw = bwAt(di);
-    if (win === "now" && di < last - 28) continue;
-    if (win === "start" && ex[y.plain]) continue;
-    const { e1, top } = sessE1(y, st, bw); if (!e1) continue;
-    const sc = scoreFor(st, e1, bw);
-    if (!ex[y.plain] || sc > ex[y.plain].score) ex[y.plain] = { name: y.plain, st, cred, e1, top, bw, score: sc, y };
+  const ex = {}, byLift = {};
+  for (const y of logged.sort((a, b) => tkey(a) - tkey(b))) (byLift[y.plain] = byLift[y.plain] || []).push(y);
+  const building = win === "start" && !baseDone();
+  for (const [n, list] of Object.entries(byLift)) {
+    const st = stdOf(n), cred = libCred(n); if (!st || !cred) continue;
+    // "now" = sets of the last 2 sessions within 28 days blended; "start" = baseline sessions blended; "best" = best single session
+    let groups;
+    if (win === "now") groups = [list.filter(y => dIndexOf(y) >= last - 28).slice(-2)];
+    else if (win === "start") { const b = baseRows(list); if (!b.use.length || (b.building && baseDone())) continue; groups = [b.use]; }
+    else groups = list.map(y => [y]);
+    for (const g of groups) { if (!g.length) continue;
+      const y = g[g.length - 1], bw = bwAt(dIndexOf(y)), ref = refOf(st, bw);
+      const b = blendE1(g.flatMap(r => rowSets(r, st, bwAt(dIndexOf(r)), ref)), dIndexOf(y)); if (!b || !b.e1) continue;
+      const sc = scoreFor(st, b.e1, bw);
+      if (!ex[n] || sc > ex[n].score) ex[n] = { name: n, st, cred, e1: b.e1, e1lo: b.lo, e1hi: b.hi, esd: b.sd, top: b.top, bw, score: sc, y, date: sessDate(y) }; }
   }
   // rule 2: band from the standard table x and / (1 + sigma); rule 3: level L = weighted median, guard +-25 for sigma >= 0.25
   const all = Object.values(ex);
-  all.forEach(e => { e.sig = sigOf(e.name, e.st); e.w = wOf(e.sig); e.lo = scoreFor(e.st, e.e1 / (1 + e.sig), e.bw); e.hi = scoreFor(e.st, e.e1 * (1 + e.sig), e.bw); });
+  all.forEach(e => { e.sig = Math.sqrt(sigOf(e.name, e.st) ** 2 + (e.esd || 0) ** 2); e.w = wOf(sigOf(e.name, e.st)); e.lo = scoreFor(e.st, e.e1 / (1 + e.sig), e.bw); e.hi = scoreFor(e.st, e.e1 * (1 + e.sig), e.bw); });
   const srt = [...all].sort((a, b) => a.score - b.score), half = all.reduce((a, e) => a + e.w, 0) / 2; let acc = 0, L = srt.length ? srt[srt.length - 1].score : 0;
   for (const e of srt) { acc += e.w; if (acc >= half) { L = e.score; break; } }
   all.forEach(e => { e.used = e.sig >= 0.25 ? Math.max(L - 25, Math.min(L + 25, e.score)) : e.score; e.guard = Math.abs(e.used - e.score) > 0.5; });
@@ -3226,8 +3300,11 @@ function strength(win = "now") {
     // below the weight of two grade-B machine lifts the muscle tier is an estimate (striped)
     return { g, score, parts: parts.sort((a, b) => b.c * b.e.w - a.c * a.e.w), cs, est: cs < 28 };
   });
+  // calves with no calf lift: leg press / hack squat give a starting guess (striped estimate) until a calf raise is logged
+  const cg = groups.find(x => x.g === "Calves"), legs = all.filter(e => /leg press|hack squat|v-squat/i.test(e.name) && !/calf/i.test(e.name));
+  if (cg && cg.score == null && legs.length) Object.assign(cg, { score: legs.reduce((a, e) => a + e.used, 0) / legs.length * ((RULES().calf || {}).fromLegs ?? 1), est: true, guess: legs.map(e => e.name) });
   const ow = all.reduce((a, e) => a + e.w * Math.max(...e.cred), 0);
-  return { groups, ex, L, overall: ow ? all.reduce((a, e) => a + e.used * e.w * Math.max(...e.cred), 0) / ow : null };
+  return { groups, ex, L, building, overall: ow ? all.reduce((a, e) => a + e.used * e.w * Math.max(...e.cred), 0) / ow : null };
 }
 /* body figures: drawings from react-native-body-highlighter (MIT, ELABBASSI Hicham), loaded from body.js.
    Each piece is mapped to one of our muscle groups; pieces we do not track (obliques, lower back, neck, shins, knees, hands, feet) are plain body. */
@@ -3304,14 +3381,15 @@ function compPlace(key, kg, bw) {
   const nk = c[2].findIndex((v, i) => i > k && v > kg);
   return { key, kg, bw, cls: c[0], open: c[1] == null, cut: c[2], est: c[3], k, next: nk < 0 ? null : nk };
 }
-// best single estimate per competition lift: a 1-rep max from sets of 10 reps or fewer (load x (1 + (reps + RIR) / 30); a true single = the load)
+// best single estimate per competition lift: a 1-rep max from sets of 10 reps or fewer (setE1: RIR-credited, lift curve, soft ceiling at the record; a true single = the load)
 function compBest() {
   const out = {};
   for (const y of rows.filter(y => loggedSets(y) && num(y.load) != null)) {
     const c = compOf(y.plain); if (!c) continue;
+    const bw0 = bwAt(dIndexOf(y)), lad = compLadder(c[0], bw0), ref = lad ? lad[2][9] : null, kind = e1Kind(y.plain);
     for (const z of y.s) { if (z.reps === "" || +z.reps < 1 || +z.reps > 10) continue;
       const w = trueLoad(y, sLoad(y, z)); if (!w) continue;
-      const rr = +z.reps + (z.rir === "" ? 0 : Math.min(4, +z.rir)), e = rr <= 1 ? w : w * (1 + rr / 30);
+      const e = setE1(w, +z.reps, z.rir === "" ? null : effQ(+z.rir), kind, ref).e;
       if (!out[c[0]] || e > out[c[0]].e1) out[c[0]] = { key: c[0], label: c[1], e1: e, w: sLoad(y, z), r: +z.reps, y, bw: bwAt(dIndexOf(y)) }; } }
   return out;
 }
@@ -3337,24 +3415,28 @@ function compCard() {
 }
 let sWin = "now", sSel = "";
 function strengthCard() {
-  const S = strength(sWin);
+  let S = strength(sWin);
+  if (sWin === "start" && (!S || S.overall == null)) { sWin = "now"; S = strength("now"); }
   if (!S || S.overall == null) return `<section class="card"><h2>Strength score</h2><p class="sub">Log a session to get your first score. Each muscle gets a rank from Beginner to World Class, by what you lift against your bodyweight.</p></section>`;
   const t = tierOf(S.overall), start = sWin === "now" ? strength("start") : null;
   return `<section class="card sscore"><div class="ssh"><div class="ssb">${badgeSVG(t.k, 54)}</div><div class="ssl"><div class="nutlabel">Strength score</div></div><div class="ssc"><div class="sst" style="--tc:${t.color}">${esc(t.label)}</div>
       </div>
       <div class="ssn"><span class="num">${Math.round(S.overall)}</span><small>of 100</small></div></div>
     ${(() => { const lo = t.next != null ? t.next - (TIERS[t.k + 1] ? (TIERS[t.k + 1][1] - TIERS[t.k][1]) / 3 : 0) : 0, pct = t.next != null ? Math.max(4, Math.min(100, (S.overall - lo) / (t.next - lo) * 100)) : 100, pts = t.next != null ? Math.max(1, Math.ceil(t.next - S.overall)) : 0;
-      return `<div class="ssnext" style="--tc:${t.color}"><div class="ssbar" role="img" aria-label="${Math.round(pct)}% of the way to ${esc(t.nextLabel || "the top")}"><i style="width:${pct}%"></i></div><span>${t.next != null ? `<b>${pts} pt${pts > 1 ? "s" : ""}</b> to ${esc(t.nextLabel)}` : "Top rank"}${start && start.overall != null && S.overall - start.overall >= 0.5 ? `<span class="up">+${Math.round(S.overall - start.overall)} since day 1</span>` : ""}</span></div>`; })()}
-    <div class="chips eq" style="--n:3" data-swin>${[["now", "Now"], ["start", "Day 1"], ["best", "All-time best"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${sWin === v ? "on" : ""}">${l}</button>`).join("")}</div>
+      return `<div class="ssnext" style="--tc:${t.color}"><div class="ssbar" role="img" aria-label="${Math.round(pct)}% of the way to ${esc(t.nextLabel || "the top")}"><i style="width:${pct}%"></i></div><span>${t.next != null ? `<b>${pts} pt${pts > 1 ? "s" : ""}</b> to ${esc(t.nextLabel)}` : "Top rank"}${start && !start.building && start.overall != null && S.overall - start.overall >= 0.5 ? `<span class="up">+${Math.round(S.overall - start.overall)} since baseline</span>` : ""}</span></div>`; })()}
+    <div class="chips eq" style="--n:3" data-swin>${[["now", "Now"], ["start", "Baseline"], ["best", "All-time best"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${sWin === v ? "on" : ""}">${l}</button>`).join("")}</div>
+    ${sWin === "start" && S.building ? `<p class="hint"><b>Baseline: building.</b> It locks in when week ${CALIB_END + 1} starts, from your last 2 sessions of each lift in the calibration weeks.</p>` : ""}
     <div class="bodywrap">${bodySVG(S, { sel: sSel })}</div>
     <div class="tlegend">${TIERS.map(x => `<span><i style="background:${x[2]}"></i>${x[0]}</span>`).join("")}</div>
     ${S.groups.some(g => g.est) ? `<p class="hint">Colour stripes = estimate: only machine lifts with a loose standard score that muscle so far. A free-weight lift or a measured machine firms it up.</p>` : ""}
     ${S.groups.some(g => g.score == null) ? `<p class="hint nosc"><b>Grey stripes = no score yet.</b> Only lifts that train a muscle directly score it.</p>` : ""}
     <div class="sglist">${S.groups.filter(g => g.score != null).sort((a, b) => b.score - a.score).map(g => { const tt = tierOf(g.score);
       return `<button type="button" data-sg="${g.g}" class="${sSel === g.g ? "on" : ""}"><span class="sgn">${esc(g.g)}</span><span class="sgb"><i style="width:${g.score}%;background:${tt.color}"></i></span><span class="sgv" style="color:${tt.color}">${Math.round(g.score)}</span><span class="sgt">${esc(tt.label)}${g.est ? " · est." : ""}</span></button>`; }).join("")}</div>
-    <div class="ssbtns"><button type="button" class="btn alt" data-act="compare">Day 1 vs now</button><button type="button" class="btn alt" data-act="shareStrength">Share</button></div>
+    <div class="ssbtns"><button type="button" class="btn alt" data-act="compare">Baseline vs now</button><button type="button" class="btn alt" data-act="shareStrength">Share</button></div>
     </section>`;
 }
+// e1RM as a range ("provisional" while rules.js still holds placeholder constants)
+const e1Txt = e => { const a = Math.round(e.e1lo ?? e.e1), b = Math.round(e.e1hi ?? e.e1); return (b - a >= 2 ? fmtKg(a) + "–" + fmtKg(b) : fmtKg(Math.round(e.e1))) + " kg"; };
 function openMuscle(g) {
   const S = strength(sWin), G = S && S.groups.find(v => v.g === g); if (!G || G.score == null) return;
   const t = tierOf(G.score);
@@ -3364,27 +3446,27 @@ function openMuscle(g) {
     const opts = G.parts.map(q => ({ q, need: q.e.used + (t.next - G.score) * G.cs / (q.c * q.e.w) + 0.3 })).filter(o => o.need <= 100 && o.need > o.q.e.score && !(o.q.e.sig >= 0.25 && o.need > S.L + 25)).sort((a2, b2) => a2.q.e.score - b2.q.e.score);
     const o = opts[0] || { q: G.parts.find(q => !q.e.guard), need: 100 }, p = o.q, need = o.need, e = p.e, e1 = e1For(e.st, Math.min(100, need), e.bw);
     const [lo, hi] = range((rows.find(y => y.plain === e.name) || {}).reps || "8-12"), R = Math.round((lo + hi) / 2), m = machOf(e.name);
-    let w = e1 / (1 + R / 30); if (e.st.bw) w -= e.bw; w = w / sideK(e.name) / (m.sides === "uni" ? 0.9 : 1); w = (w - (m.cal === "scale" ? m.start : 0)) / (m.ratio || 1);
+    let w = loadFor(e1, R, e1Kind(e.name)); if (e.st.bw) w -= e.bw; w = w / sideK(e.name) / (m.sides === "uni" ? 0.9 : 1); w = (w - (m.cal === "scale" ? m.start : 0)) / (m.ratio || 1);
     const stp = m.step || 2.5; w = Math.ceil(w / stp) * stp;
     tip = `<div class="nexttip"><b>Next: ${esc(t.nextLabel)}</b> ${esc(nice(e.name))} at <b>${fmtKg(w)} kg × ${R}</b> to failure gets you there.</div>`;
   }
   let el = $("muscle"); if (!el) { el = document.createElement("div"); el.id = "muscle"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="muscleclose" aria-label="Close">✕</button><h2>${esc(g)}</h2><span></span></div><div class="sheetbody">
     <section class="card"><div class="ssh"><div class="ssb">${badgeSVG(t.k, 54)}</div><div class="ssl"><div class="nutlabel">Rank</div></div><div class="ssc"><div class="sst" style="--tc:${t.color}">${esc(t.label)}</div><div class="sub">${t.next != null ? Math.max(1, Math.ceil(t.next - G.score)) + " points to " + esc(t.nextLabel) : "Top rank"}</div></div><div class="ssn"><span class="num">${Math.round(G.score)}</span><small>of 100</small></div></div>${tip}</section>
-    <section class="card"><h2>Lifts that count</h2><div class="plist">${G.parts.map(p => { const tt = liftRank(p.e);
-      return `<button type="button" data-hist="${esc(p.e.name)}"><b>${esc(nice(p.e.name))}</b><span><em class="rk" style="background:${tt.band ? `linear-gradient(90deg,${tt.c1},${tt.c2})` : tt.color}">${esc(tt.label)}</em> est. 1RM ${fmtKg(Math.round(p.e.e1))} kg${p.e.top ? " · best set " + fmtKg(p.e.top.w) + " kg × " + p.e.top.r : ""}${p.c < 1 ? " · half credit" : ""}</span><span class="calst ${p.e.guard ? "warn" : p.e.st.measured ? "ok" : ""}">${p.e.guard ? `Far ${p.e.score > p.e.used ? "above" : "below"} your other lifts. Counts as ${Math.round(p.e.used)} in the average (one machine can be off by 25%).` : p.e.st.measured ? "Measured with a scale" : FREE.test(p.e.name) ? "Free weight" : "Number on the stack, not measured"}</span></button>${!FREE.test(p.e.name) && !p.e.st.measured ? `<button type="button" class="btn alt calbtn" data-cal="${esc(p.e.name)}">Measure (optional)</button>` : ""}`; }).join("")}</div></section></div>`;
+    ${G.guess ? `<section class="card"><p class="sub">No calf raise logged yet, so this is a starting guess from your ${esc(G.guess.map(nice).join(" and ").toLowerCase())}. Log a calf raise to score calves properly.</p></section>` : ""}<section class="card"><h2>Lifts that count</h2><div class="plist">${G.parts.map(p => { const tt = liftRank(p.e);
+      return `<button type="button" data-hist="${esc(p.e.name)}"><b>${esc(nice(p.e.name))}</b><span><em class="rk" style="background:${tt.band ? `linear-gradient(90deg,${tt.c1},${tt.c2})` : tt.color}">${esc(tt.label)}</em> est. 1RM ${e1Txt(p.e)}${p.e.top ? " · best set " + fmtKg(p.e.top.w) + " kg × " + p.e.top.r : ""}${p.c < 1 ? " · half credit" : ""}</span><span class="calst ${p.e.guard ? "warn" : p.e.st.measured ? "ok" : ""}">${p.e.guard ? `Far ${p.e.score > p.e.used ? "above" : "below"} your other lifts. Counts as ${Math.round(p.e.used)} in the average (one machine can be off by 25%).` : p.e.st.measured ? "Measured with a scale" : FREE.test(p.e.name) ? "Free weight" : "Number on the stack, not measured"}</span></button>${!FREE.test(p.e.name) && !p.e.st.measured ? `<button type="button" class="btn alt calbtn" data-cal="${esc(p.e.name)}">Measure (optional)</button>` : ""}`; }).join("")}</div></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 function openCompare() {
   const A = strength("start"), B = strength("now"); if (!A || !B) return;
   const ta = tierOf(A.overall ?? 0), tb = tierOf(B.overall ?? 0);
   let el = $("compare"); if (!el) { el = document.createElement("div"); el.id = "compare"; el.className = "sheet"; document.body.append(el); }
-  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="compareclose" aria-label="Close">✕</button><h2>Day 1 vs now</h2><span></span></div><div class="sheetbody">
-    <section class="card"><div class="cmp"><div><div class="nutlabel">Day 1</div>${bodySVG(A, { front: true, nohit: true })}<div class="sst" style="--tc:${ta.color}">${esc(ta.label)}</div><div class="num">${Math.round(A.overall ?? 0)}</div></div>
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="compareclose" aria-label="Close">✕</button><h2>Baseline vs now</h2><span></span></div><div class="sheetbody">
+    <section class="card"><div class="cmp"><div><div class="nutlabel">Baseline${A.building ? " (building)" : ""}</div>${bodySVG(A, { front: true, nohit: true })}<div class="sst" style="--tc:${ta.color}">${esc(ta.label)}</div><div class="num">${Math.round(A.overall ?? 0)}</div></div>
       <div class="arrow">›</div><div><div class="nutlabel">Now</div>${bodySVG(B, { front: true, nohit: true })}<div class="sst" style="--tc:${tb.color}">${esc(tb.label)}</div><div class="num">${Math.round(B.overall ?? 0)}</div></div></div>
       <div class="cmplist">${B.groups.filter(g => g.score != null).map(g => { const a = A.groups.find(v => v.g === g.g), d = a && a.score != null ? g.score - a.score : null;
         return `<div class="cmprow"><span>${esc(g.g)}</span><span>${a && a.score != null ? esc(tierOf(a.score).label) : "–"}</span><span>›</span><span class="tl" style="--tc:${tierOf(g.score).color}">${esc(tierOf(g.score).label)}</span><span class="${d > 0.5 ? "up" : ""}">${d == null ? "" : (d >= 0 ? "+" : "") + Math.round(d)}</span></div>`; }).join("")}</div>
-      <button type="button" class="btn full" data-act="shareCompare" style="margin-top:14px">Share Day 1 vs now</button></section></div>`;
+      <button type="button" class="btn full" data-act="shareCompare" style="margin-top:14px">Share baseline vs now</button></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 /* rank-ups: compare with the last snapshot after a session */
@@ -3501,7 +3583,7 @@ async function shareCard(kind) {
     g.font = "700 22px 'Space Mono', monospace"; TIERS.forEach((tr, i) => { const x = 110 + (i % 3) * 300, y = 1265 + Math.floor(i / 3) * 40; g.fillStyle = tr[2]; g.fillRect(x, y - 18, 20, 20); g.fillStyle = "#ECE8DF"; g.textAlign = "left"; g.fillText(tr[0].toUpperCase(), x + 30, y); });
   } else {
     const A0 = strength("start"), B0 = strength("now"), ta = tierOf(A0.overall ?? 0), tb = tierOf(B0.overall ?? 0);
-    T("DAY 1", 230, 210, "400 54px 'Dela Gothic One', sans-serif", "#ECE8DF", "center"); T("NOW", 850, 210, "400 54px 'Dela Gothic One', sans-serif", "#ECE8DF", "center");
+    T("BASELINE", 230, 210, "400 54px 'Dela Gothic One', sans-serif", "#ECE8DF", "center"); T("NOW", 850, 210, "400 54px 'Dela Gothic One', sans-serif", "#ECE8DF", "center");
     body(A0, 30, 230, 1.95, true); body(B0, 650, 230, 1.95, true);
     T("›", 540, 700, "400 140px 'Dela Gothic One', sans-serif", ac, "center");
     T(ta.label.toUpperCase(), 230, 1170, "400 38px 'Dela Gothic One', sans-serif", ta.color, "center"); T(tb.label.toUpperCase(), 850, 1170, "400 38px 'Dela Gothic One', sans-serif", tb.color, "center");
