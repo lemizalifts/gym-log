@@ -1316,7 +1316,7 @@ function viewProgress() {
     ${[...new Set(bd.map(b => b[0]))].map(f => `<div class="bdfam"><b>${f}</b><div class="badges">${bd.filter(b => b[0] === f).map(([, n, ok, r]) => `<span class="badge ${ok ? "ok" : "lock"}" style="--rc:${RARITY[r]}" title="${RARITY_N[r]}">${ok ? "✓ " : ""}${esc(n)}</span>`).join("")}</div></div>`).join("")}
     <div class="rlegend">${RARITY.map((c, k) => `<span><i style="background:${c}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, plus life-adjusted records: your best on low sleep, red recovery, a deficit day or a comeback.</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(r.y.plain)}"><b>${esc(nice(r.y.plain))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet. Beat an earlier session of any exercise to start the list.</p>`}</section>`;
-  const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
+  const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
   if (sub === "body" && settings.drive) drawPhotos();
 }
@@ -3113,6 +3113,73 @@ function badgeSVG(k, size = 44) {
     arcade: `${[[3, 0, 3], [2, 1, 5], [1, 2, 7], [0, 3, 9], [1, 4, 7], [2, 5, 5], [3, 6, 3], [4, 7, 1]].map(([x, y, w]) => `<rect x="${4 + x * 4}" y="${6 + y * 4}" width="${w * 4}" height="4" fill="${c}"/>`).join("")}<rect x="16" y="10" width="4" height="4" fill="#fff"/><rect x="12" y="14" width="4" height="4" fill="#fff" opacity=".7"/><path d="M16 6h12v4h4v4h4v4h4v4h-4v4h-4v4h-4v4h-4v4h-4v-4h-4v-4h-4v-4H8v-4H4v-4h4v-4h4v-4h4z" fill="none" stroke="${ink}" stroke-width="2"/>`
   };
   return `<svg class="rbadge" width="${size}" height="${size}" viewBox="0 0 44 44" aria-hidden="true">${B[sk] || B.nut}</svg>`;
+}
+/* Competition levels (1.34.0, Kyle 12-13 Dec 2026): only lifts with real leaderboards (powerlifting, weightlifting, strongman
+   max-load lifts). Cut-offs from comp.js (tools/make-comp.py). Tested and untested pooled. Level 1 Personal = under 80% of
+   Local, 2 Gym / Club = 80% to Local. Colours must differ from the heatmap rarity colours: Slate, Copper, Amber, Peridot,
+   Malachite, Diamond (Aether), Cobalt, Amethyst, Crimson, Prismatic. Levels the data file marks as an estimate show "est.". */
+const COMP_PRISM = "linear-gradient(115deg,#FF6B8B,#FFB648 25%,#7BE38A 45%,#4FC6FF 65%,#B98CFF 85%,#FF6B8B)";
+const COMP_LV = [["Personal", "#5E6B7A"], ["Gym / Club", "#B87333"], ["Local", "#E58A1F"], ["Regional", "#A9C934"], ["National", "#0F9E7B"],
+  ["International", "#8FE3EE"], ["Continental", "#2343C6"], ["Global", "#D45CC8"], ["World", "#99142E"], ["All-Time", COMP_PRISM]];
+const compBg = k => COMP_LV[k][1];
+const compInk = k => [0, 1, 4, 6, 8].includes(k) ? "#fff" : "#0D0D0F";
+const COMP_SQ_X = /front|smith|safety|ssb|hack|goblet|split|box|belt|\bdb\b|dumbbell|machine|sissy|pistol|cyclist|v-squat|sumo squat|spanish|zercher|overhead|\bpin\b|anderson|cambered|kettlebell|landmine|pendulum|jump|pause|tempo/i;
+const COMP_BP_X = /incline|decline|close|smith|\bdb\b|dumbbell|machine|floor|board|\bpin\b|spoto|larsen|feet[- ]?up|reverse|swiss|football|cambered|1[- ]?arm|single|tempo/i;
+const COMP_DL_X = /romanian|\brdl\b|stiff|trap|hex|smith|single|deficit|block|rack|axle|snatch|\bdb\b|dumbbell|kettlebell|jefferson|suitcase|elevated|pause|band|partial|silver|elephant|hummer|\bcar\b|frame|tempo/i;
+// [key, label, test]; first match wins, so the strongman lifts come before the barbell lifts
+const COMP_LIFTS = [
+  ["axle_deadlift", "Axle deadlift", n => /\baxle\b/i.test(n) && /dead ?lift/i.test(n)],
+  ["axle_press", "Axle press", n => /\baxle\b/i.test(n) && /press|jerk/i.test(n)],
+  ["log_press", "Log press", n => /\blog\b/i.test(n) && /press|jerk|clean/i.test(n)],
+  ["atlas_stone", "Atlas stone", n => /atlas|\bstones?\b/i.test(n) && !/carry|hold|walk/i.test(n)],
+  ["cleanjerk", "Clean and jerk", n => /clean\s*(and|&|\+|n)\s*jerk|\bc\s*&\s*j\b/i.test(n)],
+  ["snatch", "Snatch", n => /\bsnatch\b/i.test(n) && !/power|hang|pull|grip|balance|block|muscle|press|dead|high|squat|push/i.test(n)],
+  ["squat", "Squat", n => /squat/i.test(n) && (/back|barbell|low-?bar|high-?bar|competition/i.test(n) || /^\s*squat\s*$/i.test(n)) && !COMP_SQ_X.test(n)],
+  ["bench", "Bench press", n => /bench press|^\s*bench\s*$/i.test(n) && !COMP_BP_X.test(n)],
+  ["deadlift", "Deadlift", n => /dead ?lift/i.test(n) && !COMP_DL_X.test(n)]];
+const compOf = n => { const c = COMP_LIFTS.find(l => l[2](n)); return c && (window.GN_COMP || {})[c[0]] ? c : null; };
+function compLadder(key, bw) {
+  const d = (window.GN_COMP || {})[key]; if (!d) return null;
+  const L = d[settings.std === "f" ? "F" : "M"]; if (!L || !L.length) return null;
+  return L.find(c => c[1] == null || bw <= c[1]) || L[L.length - 1];
+}
+function compPlace(key, kg, bw) {
+  const c = compLadder(key, bw); if (!c) return null;
+  let k = 0; c[2].forEach((v, i) => { if (kg >= v) k = i; });
+  while (k < 9 && c[2][k + 1] === c[2][k] && kg >= c[2][k + 1]) k++;
+  const nk = c[2].findIndex((v, i) => i > k && v > kg);
+  return { key, kg, bw, cls: c[0], open: c[1] == null, cut: c[2], est: c[3], k, next: nk < 0 ? null : nk };
+}
+// best single estimate per competition lift: a 1-rep max from sets of 10 reps or fewer (load x (1 + (reps + RIR) / 30); a true single = the load)
+function compBest() {
+  const out = {};
+  for (const y of rows.filter(y => loggedSets(y) && num(y.load) != null)) {
+    const c = compOf(y.plain); if (!c) continue;
+    for (const z of y.s) { if (z.reps === "" || +z.reps < 1 || +z.reps > 10) continue;
+      const w = trueLoad(y, sLoad(y, z)); if (!w) continue;
+      const rr = +z.reps + (z.rir === "" ? 0 : Math.min(4, +z.rir)), e = rr <= 1 ? w : w * (1 + rr / 30);
+      if (!out[c[0]] || e > out[c[0]].e1) out[c[0]] = { key: c[0], label: c[1], e1: e, w: sLoad(y, z), r: +z.reps, y, bw: bwAt(dIndexOf(y)) }; } }
+  return out;
+}
+function compData() {
+  const B = compBest(), list = [];
+  for (const key of ["squat", "bench", "deadlift", "snatch", "cleanjerk", "log_press", "axle_press", "axle_deadlift", "atlas_stone"]) { const b = B[key], label = (COMP_LIFTS.find(l => l[0] === key) || [])[1]; if (!b) continue; const p = compPlace(key, b.e1, b.bw); if (p) list.push(Object.assign(p, { label, b })); }
+  const bw = bwAt(), tot = (k, parts, label) => { if (parts.every(p => B[p])) { const kg = parts.reduce((a, p) => a + B[p].e1, 0), p = compPlace(k, kg, bw); if (p) list.push(Object.assign(p, { label, parts })); } };
+  tot("pl_total", ["squat", "bench", "deadlift"], "Powerlifting total"); tot("wl_total", ["snatch", "cleanjerk"], "Weightlifting total");
+  const ord = ["squat", "bench", "deadlift", "pl_total", "snatch", "cleanjerk", "wl_total", "log_press", "axle_press", "axle_deadlift", "atlas_stone"];
+  return list.sort((a, b) => ord.indexOf(a.key) - ord.indexOf(b.key));
+}
+const compChip = (k, est) => `<span class="cbadge${k === 9 ? " prism" : ""}" style="--cc:${k === 9 ? "#fff" : compBg(k)};--ci:${compInk(k)}${k === 9 ? ";background:" + COMP_PRISM : ""}">${k + 1}</span>`;
+function compCard() {
+  const L = compData(), sex = settings.std === "f" ? "women's" : "men's";
+  if (!L.length) return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Log a barbell back squat, bench press or deadlift (or a snatch, clean and jerk, log press, axle lift or Atlas stone) to see where it would place at a meet, from your local gym up to the all-time record.</p></section>`;
+  const kgT = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
+  return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Your best set on each competition lift as a 1-rep max, against ${sex} meet results in your bodyweight class. Tap a lift for its full ladder.</p>
+    <div class="clist">${L.map(p => { const lv = COMP_LV[p.k], e = p.est[p.k], nx = p.next;
+      return `<details class="crow"><summary>${compChip(p.k)}<span class="cn"><b>${esc(p.label)}</b><small>${kgT(p.kg)} kg · ${p.open ? "open class" : esc(p.cls) + " kg class"}${p.parts ? "" : p.b.r === 1 ? " · single" : ` · from ${esc(String(p.b.w))} × ${p.b.r}`}</small></span><span class="cl"><b>${esc(lv[0])}</b>${e ? '<i class="cest" title="Our own estimate: meet results for this level are thin">est.</i>' : ""}<small>${nx == null ? "Top of the ladder" : `${kgT(p.cut[nx] - p.kg)} kg to ${esc(COMP_LV[nx][0])}`}</small></span></summary>
+        <table class="t cladder">${[9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map(i => `<tr class="${i === p.k ? "on" : ""}"><td>${compChip(i)}</td><td>${esc(COMP_LV[i][0])}${p.est[i] ? ' <i class="cest">est.</i>' : ""}</td><td class="n">${i === 0 ? "under " + kgT(p.cut[1]) : kgT(p.cut[i]) + "+"} kg</td></tr>`).join("")}</table></details>`; }).join("")}</div>
+    <div class="tlegend clegend">${COMP_LV.map((l, i) => `<span><i style="background:${l[1]}"></i>${esc(l[0])}</span>`).join("")}</div>
+    <p class="hint">Levels: Personal is under 80% of a typical local meet win; Gym / Club is 80% up to it; Local, Regional and National are typical winning lifts at those meets; Global is world top 10, World is the best active lifter and All-Time is the world record. Tested and untested lifters are pooled. <b>est.</b> = our own estimate where meet results are thin. Your 1-rep max is estimated from sets of 10 reps or fewer, so a meet single may differ.</p></section>`;
 }
 let sWin = "now", sSel = "";
 function strengthCard() {
