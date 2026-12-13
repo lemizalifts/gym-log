@@ -1218,8 +1218,7 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .mb-lp{color:#D2551B;background:color-mix(in srgb,#D2551B 12%,var(--card))}
 .mb-sh{color:#7A4CC2;background:color-mix(in srgb,#7A4CC2 12%,var(--card))}
 .mb-ds{color:#A87A05;background:color-mix(in srgb,#B8860B 13%,var(--card))}
-.mb-mr{color:#0F8C7A;background:color-mix(in srgb,#0F8C7A 12%,var(--card))}
-.mb-rp{color:#4B5B7C;background:color-mix(in srgb,#4B5B7C 13%,var(--card))}
+.mb-rp{color:#0F8C7A;background:color-mix(in srgb,#0F8C7A 12%,var(--card))}
 .mb-bfr{color:#B3122E;background:color-mix(in srgb,#B3122E 12%,var(--card))}
 
 /* several badges: one height, one gap across and down, so they line up in clean rows */

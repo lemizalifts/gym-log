@@ -117,7 +117,7 @@ let rows = [], prog = {}, sessNames = {}, start = null;
 
 const stripTags = n => String(n || "").replace(/\s*\(SS-[A-Z]\)|\s*\[(LP|SH|DS|MR|RP|BFR)\]|\s*\(added\)/g, "").trim();
 /* execution modifiers, written into the Log name as tags: (SS-A) superset, [LP] lengthened partials, [SH] stretch hold,
-   [DS] drop set, [MR] myo-reps, [RP] rest-pause (1.43.0), [BFR] blood flow restriction. One lift can carry several. Each has its own colour and icon
+   [DS] drop set, [RP] rest-pause (1.43.0; old [MR] myo-reps tags read as RP), [BFR] blood flow restriction. One lift can carry several. Each has its own colour and icon
    (one shared badge shape, Kyle 13 Dec: mixed shapes looked untidy side by side). 1.40.0: the icon sits on a solid tile in the
    badge's colour (white glyph), so it reads as an icon, not a line drawing. Glyphs are drawn on a 24 grid. */
 const MODS = {
@@ -125,21 +125,21 @@ const MODS = {
   LP: ["Partials", '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="f"/>'],
   SH: ["Stretch hold", '<circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V9.6M9.5 3h5M12 3v3.5M18.2 6.3l1.3-1.3"/>'],
   DS: ["Drop set", '<rect x="3.5" y="4" width="4.4" height="16" rx="1" class="f"/><rect x="9.8" y="9" width="4.4" height="11" rx="1" class="f" fill-opacity=".8"/><rect x="16.1" y="14" width="4.4" height="6" rx="1" class="f" fill-opacity=".6"/>'],
-  MR: ["Myo-reps", '<path d="M13.5 2.5 5.5 13.5h5.5l-1 8 8-11h-5.5z" class="f"/>'],
   RP: ["Rest-pause", '<rect x="5.5" y="4.5" width="4.6" height="15" rx="1.2" class="f"/><rect x="13.9" y="4.5" width="4.6" height="15" rx="1.2" class="f"/>'],
   BFR: ["BFR", '<path d="M12 3.2s6.2 6.9 6.2 11a6.2 6.2 0 0 1-12.4 0c0-4.1 6.2-11 6.2-11z" class="f"/><path d="M9.4 15.2a2.7 2.7 0 0 0 2.4 2.5" stroke-opacity=".55"/>']
 };
-const MODFULL = { SS: "Superset", LP: "Lengthened partials", SH: "Stretch hold", DS: "Drop set", MR: "Myo-reps", RP: "Rest-pause", BFR: "Blood flow restriction" };
-const modsOf = n => [...String(n || "").matchAll(/\[(LP|SH|DS|MR|RP|BFR)\]/g)].map(m => m[1]);
+const MODFULL = { SS: "Superset", LP: "Lengthened partials", SH: "Stretch hold", DS: "Drop set", RP: "Rest-pause", BFR: "Blood flow restriction" };
+// [MR] (myo-reps, the name used before 1.43.0) is the same method as rest-pause: old tags read as RP, new ones are written as [RP]
+const modsOf = n => [...new Set([...String(n || "").matchAll(/\[(LP|SH|DS|MR|RP|BFR)\]/g)].map(m => m[1] === "MR" ? "RP" : m[1]))];
 const modIcon = k => `<i class="mbi"><svg viewBox="0 0 24 24" aria-hidden="true">${MODS[k][1]}</svg></i>`;
 const modBadge = (k, label) => `<span class="mb mb-${k.toLowerCase()}" title="${esc(MODFULL[k])}">${modIcon(k)}<span class="mbt">${esc(label || MODS[k][0])}</span></span>`;
 const MODKEY = { SS: "Two exercises back to back: one set of each, then rest.", LP: "Half reps in the stretched half of the range, after failure.",
   SH: "Hold the stretched position for 15 s after the last rep.", DS: "Take about 25% off and go again to failure, no rest.",
-  MR: "Short rests, then mini-sets of 3–5 reps until one falls short.", RP: "Go to failure, rest 20 s, go to failure again. Do that twice.", BFR: "Cuff high on the limb, light load (20–40%), short rests." };
+  RP: "Go to failure, rest 20 s, go to failure again with the same load. Do that twice.", BFR: "Cuff high on the limb, light load (20–40%), short rests." };
 // "Superset A" only when the session has more than one superset; with one it is just "Superset"
 const ssLabel = (rs, l) => new Set(rs.map(y => (y.name.match(/\(SS-([A-Z])\)/) || [])[1]).filter(Boolean)).size > 1 ? "Superset " + l : "Superset";
 const MODFIN = { LP: "after failure, 4–6 half reps in the stretched half.", SH: "after the last rep, hold the stretch for 15 s.", DS: "after failure, take about 25% off and go to failure again.",
-  MR: "after the first set to failure, rest 15 s, then mini-sets of 3–5 reps with 15 s rest until a mini-set falls short.", RP: "after failure, rest 20 s and go to failure again with the same load. Do that twice.",
+  RP: "after failure, rest 20 s and go to failure again with the same load. Do that twice.",
   BFR: "cuff high on the arm or leg, light load (20–40%), short rests." };
 function parseRow(v, i) {
   v = v || [];
@@ -947,7 +947,7 @@ document.addEventListener("click", ev => {
 /* ===== modifiers drawer (1.40.0): turn modifiers on or off for one exercise today, plus a key of every badge =====
    The tags live in the Log name (col C), as Add exercise writes them: "Leg curl (SS-B) [LP] [SH] (added)". Only this
    row changes, so later weeks keep their plan. A superset is set by pairing in Add exercise, so it is in the key only. */
-const MODORD = ["LP", "SH", "DS", "MR", "RP", "BFR"];
+const MODORD = ["LP", "SH", "DS", "RP", "BFR"];
 let modFor = null;   // Log row number of the exercise the drawer is open for
 function modsName(name, on) {
   const added = /\s*\(added\)$/.test(name), base = name.replace(/\s*\[(?:LP|SH|DS|MR|RP|BFR)\]/g, "").replace(/\s*\(added\)$/, "").trim();
@@ -2304,7 +2304,7 @@ function drawPicker() {
     const ch = pick.chosen;
     body = `<div class="card" style="margin:0 0 12px"><h2>${esc(nice(ch.name))}</h2><div class="sub">${esc(credText(ch.cred) || "No muscle credit")}</div></div>
       <div class="f wide"><label>Sets</label><div class="chips eq" style="--n:5" data-pf="sets">${[1,2,3,4,5].map(n => `<button type="button" data-v="${n}" class="${pick.sets === n ? "on" : ""}">${n}</button>`).join("")}</div></div>
-      <div class="f wide"><label>Extras<span class="u">Tap all that apply.</span></label><div class="chips modpick">${["DS", "MR", "RP", "LP", "SH", "BFR"].map(k => `<button type="button" data-pmod="${k}" aria-pressed="${(pick.mods || []).includes(k)}" class="${(pick.mods || []).includes(k) ? "on" : ""}">${modBadge(k, MODFULL[k])}</button>`).join("")}</div></div>
+      <div class="f wide"><label>Extras<span class="u">Tap all that apply.</span></label><div class="chips modpick">${["DS", "RP", "LP", "SH", "BFR"].map(k => `<button type="button" data-pmod="${k}" aria-pressed="${(pick.mods || []).includes(k)}" class="${(pick.mods || []).includes(k) ? "on" : ""}">${modBadge(k, MODFULL[k])}</button>`).join("")}</div></div>
       <div class="f wide"><label for="pSS">Superset with</label><select id="pSS" class="txt"><option value="">No superset</option>${dayRows(week, day).filter(y => loggedSets(y) < y.sets || !y.sets).map(y => `<option value="${y.r}" ${String(pick.ssWith || "") === String(y.r) ? "selected" : ""}>${esc(nice(y.plain))}${ssOf(y) ? " (already in a superset)" : ""}</option>`).join("")}</select></div>
       <div class="g2"><div class="f tile"><label for="pReps">Reps</label><input id="pReps" type="text" class="txt" value="${esc(pick.reps)}" style="text-align:center"></div>
       <div class="f tile"><label for="pRir">RIR</label><input id="pRir" type="text" class="txt" value="${esc(pick.rir)}" style="text-align:center"></div></div>
