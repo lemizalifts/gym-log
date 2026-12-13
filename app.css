@@ -1208,23 +1208,36 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .eqbox.eqset:not([open])>summary span{flex:none;font-size:12px}
 .eqbox.eqset:not([open])>summary::after{margin-left:0;font-size:12px;color:var(--mut)}
 .sidespick{margin-top:10px}.sidespick .mq{font-size:14px;font-weight:600;margin-bottom:6px}.sidespick .sub{margin-top:6px}
-/* modifier badges (1.43.0): one shape for all, so a row of them looks tidy; the colour and the icon tell them apart */
-.mb{display:inline-flex;align-items:center;gap:6px;flex:none;box-sizing:border-box;height:26px;max-width:100%;font:700 12px/1 Inter,sans-serif;letter-spacing:.01em;text-transform:none;padding:0 9px 0 3px;border:1.5px solid currentColor;border-radius:6px;white-space:nowrap;overflow:hidden;vertical-align:middle}
-.mbt{overflow:hidden;text-overflow:ellipsis;color:light-dark(currentColor,color-mix(in srgb,currentColor 50%,#fff))}
-.mbi{flex:none;display:grid;place-items:center;width:20px;height:20px;background:currentColor;border-radius:4px}
-.mbi svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.mbi svg .f{fill:#fff;stroke:none}
-.mb-ss{color:#2F6FE0;background:color-mix(in srgb,#2F6FE0 12%,var(--card))}
-.mb-lp{color:#D2551B;background:color-mix(in srgb,#D2551B 12%,var(--card))}
-.mb-sh{color:#7A4CC2;background:color-mix(in srgb,#7A4CC2 12%,var(--card))}
-.mb-ds{color:#A87A05;background:color-mix(in srgb,#B8860B 13%,var(--card))}
-.mb-rp{color:#0F8C7A;background:color-mix(in srgb,#0F8C7A 12%,var(--card))}
-.mb-bfr{color:#B3122E;background:color-mix(in srgb,#B3122E 12%,var(--card))}
-
+/* modifier badges (1.43.0). Two forms of one badge, same icon:
+   - Spec label: thin ink outline, mono capitals, colour icon. Used for 1 or 2 badges on a card, in the drawer and in pickers.
+   - Icon tile (.tags.compact, or .mb.tile): a solid colour square with a white icon. Used from 3 badges on a card.
+   When a change in the drawer crosses 3, the labels fold into tiles (.morph-in) or open again (.morph-out). */
+.mb{--c:#555;--cl:#bbb;--ic:light-dark(var(--c),var(--cl));display:inline-flex;align-items:center;flex:none;box-sizing:border-box;height:26px;max-width:100%;padding:0 8px 0 5px;border:1.5px solid var(--ink);border-radius:4px;background:var(--card);color:var(--ink);font:700 10px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;overflow:hidden;vertical-align:middle}
+.mbt{overflow:hidden;text-overflow:ellipsis;max-width:220px;padding-left:5px}
+.mbi{flex:none;display:grid;place-items:center;width:18px;height:18px}
+.mbi svg{width:16px;height:16px;fill:none;stroke:var(--ic);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.mbi svg .f{fill:var(--ic);stroke:none}
+.mb-ss{--c:#2F6FE0;--cl:#6FA4FF}.mb-lp{--c:#D2551B;--cl:#FF8A4F}.mb-sh{--c:#7A4CC2;--cl:#B595F5}
+.mb-ds{--c:#A87A05;--cl:#F2BC2B}.mb-rp{--c:#0F8C7A;--cl:#36D1B7}.mb-bfr{--c:#B3122E;--cl:#FF6B7F}
+.tags.compact .mb,.mb.tile{--ic:#fff;width:30px;height:30px;padding:0;justify-content:center;border-color:var(--c);border-radius:7px;background:var(--c);box-shadow:2px 2px 0 var(--shadow,#121212);overflow:visible}
+.tags.compact .mbt,.mb.tile .mbt{max-width:0;padding:0;opacity:0}
+.tags.compact .mbi svg,.mb.tile .mbi svg{width:19px;height:19px}
 /* several badges: one height, one gap across and down, so they line up in clean rows */
 .tags{align-items:center;gap:6px}
+.tags.compact{gap:8px}
 .tags .mb{margin:0}
-.ssgroup>.ssh b .mb{height:30px;font-size:13px}
+/* the merge: each label is pulled in on itself, comes back as a tile a little too big, then shakes into place */
+@keyframes mbIn{0%{width:var(--w,96px);height:26px;border-radius:4px;background:var(--card);border-color:var(--ink);--ic:var(--c);box-shadow:none;transform:none}
+  38%{width:30px;height:30px;border-radius:7px;background:var(--c);border-color:var(--c);transform:scale(.45)}
+  58%{transform:scale(1.22) rotate(0)}70%{transform:scale(1) rotate(-9deg)}82%{transform:rotate(6deg)}92%{transform:rotate(-3deg)}100%{transform:none}}
+@keyframes mbInT{0%{max-width:120px;padding-left:5px;opacity:1}30%,100%{max-width:0;padding-left:0;opacity:0}}
+@keyframes mbOut{0%{transform:scale(.7)}55%{transform:scale(1.08)}100%{transform:none}}
+@keyframes mbOutT{0%{max-width:0;opacity:0}100%{max-width:220px;opacity:1}}
+.tags.morph-in .mb{animation:mbIn .62s cubic-bezier(.3,.7,.3,1) both;animation-delay:calc(.34s + var(--i,0) * .05s)}
+.tags.morph-in .mbt{animation:mbInT .62s ease both;animation-delay:calc(.34s + var(--i,0) * .05s)}
+.tags.morph-out .mb{animation:mbOut .4s cubic-bezier(.3,.7,.3,1) both;animation-delay:calc(.34s + var(--i,0) * .05s)}
+.tags.morph-out .mbt{animation:mbOutT .4s ease both;animation-delay:calc(.34s + var(--i,0) * .05s)}
+.ssgroup>.ssh b .mb{height:28px;font-size:11px}
 .fin>div+div{margin-top:6px}.fin b{font-weight:700}
 /* 1.36.0: superset cards are tighter (same content: setup, first-time boxes and loads all stay) */
 .ssgroup>.card{padding-top:12px;padding-bottom:12px}
@@ -1235,14 +1248,15 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .ssgroup>.card .set{padding:4px 0}
 .ssgroup>.ssh{padding:8px 14px;font-size:13px}
 .chips.modpick{flex-wrap:wrap;gap:8px}
-.chips.modpick button,.chips.modpick button.on{background:transparent;border:0;padding:2px;height:auto;min-height:0;opacity:.5;box-shadow:none}
-.chips.modpick button.on{opacity:1;outline:2.5px solid var(--ink);outline-offset:1px;border-radius:8px}
-.chips.modpick .mb{height:30px;font-size:13px}
+.chips.modpick button,.chips.modpick button.on{background:transparent;border:0;padding:0;height:auto;min-height:0;box-shadow:none}
+.chips.modpick .mb{height:32px;font-size:11px;padding:0 10px 0 7px}
+/* on = the label fills with ink; off = outline only */
+.chips.modpick button.on .mb{background:var(--ink);color:var(--card);--ic:light-dark(var(--cl),var(--c))}
 /* modifiers drawer */
 #modsheet .modpick{margin-top:10px}
 .modkey{display:grid;gap:8px;margin-top:8px}
-.mkrow{display:grid;grid-template-columns:124px 1fr;gap:10px;align-items:start;font-size:13px;line-height:1.35;color:var(--mut)}
-.mkrow .mb{justify-self:start}.mkrow b{color:var(--ink)}
+.mkrow{display:grid;grid-template-columns:30px 1fr;gap:12px;align-items:center;font-size:13px;line-height:1.35;color:var(--mut)}
+.mkrow b{color:var(--ink)}
 #pSS{height:44px;border:2px solid var(--line);border-radius:6px;background:var(--card);padding:0 10px;font-size:16px;width:100%;color:var(--ink)}
 /* 1.36.0: cardio panel matches the others: inputs and button one height; steps chart with axes and tappable days */
 .cdrow{align-items:flex-end}
