@@ -1680,8 +1680,8 @@ function viewProgress() {
   S.exlist = `<section class="card"><h2>Every exercise</h2><p class="sub">Tap one for its full history.</p><div class="plist">${exs.map(n => `<button type="button" data-hist="${esc(n)}"><b>${esc(nice(n))}</b><span>${sessionsOf({ plain: n, week: 99, day: "D6" }).length} sessions</span></button>`).join("") || `<p class="sub">Nothing logged yet.</p>`}</div></section>`;
   const st = streaks(), bd = badges(), recs = records();
   S.streak = `<section class="card"><div class="kpis"><div class="kpi"><div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
-    ${[...new Set(bd.map(b => b[0]))].map(f => `<div class="bdfam"><b>${f}</b><div class="badges">${bd.filter(b => b[0] === f).map(([, n, ok, r]) => `<span class="badge ${ok ? "ok" : "lock"}" style="--rc:${RARITY[r]}" title="${RARITY_N[r]}">${ok ? "✓ " : ""}${esc(n)}</span>`).join("")}</div></div>`).join("")}
-    <div class="rlegend">${RARITY.map((c, k) => `<span><i style="background:${c}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
+    ${[...new Set(bd.map(b => b[0]))].map(f => `<div class="bdfam"><b>${f}</b><div class="badges">${bd.filter(b => b[0] === f).map(([, n, ok, r]) => `<span class="badge ${ok ? "ok" : "lock"}" style="--rc:${rarityCol(r)}" title="${RARITY_N[r]}">${ok ? "✓ " : ""}${esc(n)}</span>`).join("")}</div></div>`).join("")}
+    <div class="rlegend">${RARITY.map((_, k) => `<span><i style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, plus life-adjusted records: your best on low sleep, red recovery, a deficit day or a comeback.</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(nice(keyOf(r.y)) + (r.y.vr ? " @ " + r.y.vr : ""))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet. Beat an earlier session of any exercise to start the list.</p>`}</section>`;
   const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
@@ -3765,8 +3765,15 @@ function badgeSVG(k, size = 44) {
 const COMP_PRISM = "linear-gradient(115deg,#FF6B8B,#FFB648 25%,#7BE38A 45%,#4FC6FF 65%,#B98CFF 85%,#FF6B8B)";
 const COMP_LV = [["Personal", "#5E6B7A"], ["Gym / Club", "#B87333"], ["Local", "#E58A1F"], ["Regional", "#A9C934"], ["National", "#0F9E7B"],
   ["International", "#8FE3EE"], ["Continental", "#2343C6"], ["Global", "#D45CC8"], ["World", "#99142E"], ["All-Time", COMP_PRISM]];
-const compBg = k => COMP_LV[k][1];
-const compInk = k => [0, 1, 4, 6, 8].includes(k) ? "#fff" : "#0D0D0F";
+/* Colour-blind safe and Greyscale (Me > Accessibility > Colour vision), 1.52.0: the parts added after that setting was built
+   now follow it. Badge rarity uses the same 6 dark-to-light steps as the strength ranks (TIER_CVD); the 10 competition
+   levels use 10 dark-to-light steps of the same scale (cividis), so a higher level is always lighter, for red-green,
+   blue-yellow and no-colour sight. Level 10 loses its rainbow there: a rainbow has no order without colour. */
+const cvOn = () => ["safe", "grey"].includes(settings.cv);
+const COMP_CVD = ["#00224E", "#123570", "#3B496C", "#575D6D", "#707173", "#8A8678", "#A59C74", "#C3B369", "#E1CC55", "#FEE838"];
+const rarityCol = r => cvOn() ? TIER_CVD[r] : RARITY[r];
+const compBg = k => cvOn() ? COMP_CVD[k] : COMP_LV[k][1];
+const compInk = k => cvOn() ? (k < 5 ? "#fff" : "#0D0D0F") : [0, 1, 4, 6, 8].includes(k) ? "#fff" : "#0D0D0F";
 const COMP_SQ_X = /front|smith|safety|ssb|hack|goblet|split|box|belt|\bdb\b|dumbbell|machine|sissy|pistol|cyclist|v-squat|sumo squat|spanish|zercher|overhead|\bpin\b|anderson|cambered|kettlebell|landmine|pendulum|jump|pause|tempo/i;
 const COMP_BP_X = /incline|decline|close|smith|\bdb\b|dumbbell|machine|floor|board|\bpin\b|spoto|larsen|feet[- ]?up|reverse|swiss|football|cambered|1[- ]?arm|single|tempo/i;
 const COMP_DL_X = /romanian|\brdl\b|stiff|trap|hex|smith|single|deficit|block|rack|axle|snatch|\bdb\b|dumbbell|kettlebell|jefferson|suitcase|elevated|pause|band|partial|silver|elephant|hummer|\bcar\b|frame|tempo/i;
@@ -3819,7 +3826,7 @@ function compData() {
   const ord = ["squat", "bench", "deadlift", "pl_total", "snatch", "cleanjerk", "wl_total", "log_press", "axle_press", "axle_deadlift", "atlas_stone"];
   return list.sort((a, b) => ord.indexOf(a.key) - ord.indexOf(b.key));
 }
-const compChip = (k, est) => `<span class="cbadge${k === 9 ? " prism" : ""}" style="--cc:${k === 9 ? "#fff" : compBg(k)};--ci:${compInk(k)}${k === 9 ? ";background:" + COMP_PRISM : ""}">${k + 1}</span>`;
+const compChip = (k, est) => `<span class="cbadge${k === 9 && !cvOn() ? " prism" : ""}" style="--cc:${k === 9 && !cvOn() ? "#fff" : compBg(k)};--ci:${compInk(k)}${k === 9 && !cvOn() ? ";background:" + COMP_PRISM : ""}">${k + 1}</span>`;
 function compCard() {
   const L = compData(), sex = settings.std === "f" ? "women's" : "men's";
   if (!L.length) return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Log a barbell back squat, bench press or deadlift (or a snatch, clean and jerk, log press, axle lift or Atlas stone) to see where it would place at a meet, from your local gym up to the all-time record.</p></section>`;
@@ -3828,7 +3835,7 @@ function compCard() {
     <div class="clist">${L.map(p => { const lv = COMP_LV[p.k], e = p.est[p.k], nx = p.next;
       return `<details class="crow"><summary>${compChip(p.k)}<span class="cn"><b>${esc(p.label)}</b><small>${kgT(p.kg)} kg · ${p.open ? "open class" : esc(p.cls) + " kg class"}${p.parts ? "" : p.b.r === 1 ? " · single" : ` · from ${esc(String(p.b.w))} × ${p.b.r}`}${p.b && p.b.tng ? " · touch-and-go (log a paused set for meet form)" : p.b && p.b.paused ? " · paused" : ""}</small></span><span class="cl"><b>${esc(lv[0])}</b>${e ? '<i class="cest" title="Our own estimate: meet results for this level are thin">est.</i>' : ""}<small>${nx == null ? "Top of the ladder" : `${kgT(p.cut[nx] - p.kg)} kg to ${esc(COMP_LV[nx][0])}`}</small></span></summary>
         <table class="t cladder">${[9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map(i => `<tr class="${i === p.k ? "on" : ""}"><td>${compChip(i)}</td><td>${esc(COMP_LV[i][0])}${p.est[i] ? ' <i class="cest">est.</i>' : ""}</td><td class="n">${i === 0 ? "under " + kgT(p.cut[1]) : kgT(p.cut[i]) + "+"} kg</td></tr>`).join("")}</table></details>`; }).join("")}</div>
-    <div class="tlegend clegend">${COMP_LV.map((l, i) => `<span><i style="background:${l[1]}"></i>${esc(l[0])}</span>`).join("")}</div>
+    <div class="tlegend clegend">${COMP_LV.map((l, i) => `<span><i style="background:${compBg(i)}"></i>${esc(l[0])}</span>`).join("")}</div>
     <p class="hint">Levels: Personal is under 80% of a typical local meet win; Gym / Club is 80% up to it; Local, Regional and National are typical winning lifts at those meets; Global is world top 10, World is the best active lifter and All-Time is the world record. Tested and untested lifters are pooled. <b>est.</b> = our own estimate where meet results are thin. Your 1-rep max is estimated from sets of 10 reps or fewer, so a meet single may differ.</p></section>`;
 }
 let sWin = "now", sSel = "";
