@@ -203,6 +203,36 @@ function bwNow() {   // mean of the weights logged in the 7 days up to the lates
   if (ws.length) { const last = ws[ws.length - 1][0], wk = ws.filter(([i]) => i > last - 7).map(w => w[1]); return Math.round(wk.reduce((a, b) => a + b, 0) / wk.length * 10) / 10; }
   return num(tgt("Start bodyweight")) || num(settings.weight) || null;
 }
+/* ===== Cardio rules (1.54.0): the coach now reads the Cardio tab. Source: Hypertrophy Encyclopedia 2026.1, Part 4 =====
+   (Wilson 2012, PMID 22002517; Schumann 2022, PMID 34757594; Lundberg 2022, PMID 35476184) and its practical rule:
+   up to about 150 min a week shows no detectable cost to muscle; running costs more than cycling, incline walking or
+   rowing; keep hard cardio 6-24 h away from leg training or do it after lifting; cut cardio before lifting; conditioning
+   goals make cardio a first-rank item.
+   Rule 1 (energy): with automatic targets, logged cardio is added to maintenance, as the mean of the last 28 days so the
+   target does not jump day to day. Net cost above rest: easy 3, moderate 5, hard 7 MET [EXTRAPOLATION, same method as
+   the 4 MET used for lifting]. No cardio logged = no change.
+   Rule 2 (dose): Plan > Cardio and the Sunday review say where the last 7 days stand against 150 min. With a cardio or
+   fitness goal there is no cap. Rule 3 (leg day): a run or a hard session today or yesterday puts one line on leg lifts. */
+const CARDIO_MET = { easy: 3, mod: 5, hard: 7 }, CARDIO_CAP = 150;
+function cardioSince(days) {   // sessions in the last N days (today included)
+  const from = isoDay(new Date(today0().getTime() - (days - 1) * dayMs)), to = isoDay(today0());
+  return ((D && D.cardio) || []).filter(r => r && r[0] && r[0] >= from && r[0] <= to && num(r[2]) > 0);
+}
+function cardioKcalDay(kg) { const rs = cardioSince(28); return rs.reduce((a, r) => a + num(r[2]) * (CARDIO_MET[r[3]] || 3) * kg / 60, 0) / 28; }
+const cardioGoal = () => (settings.goals || []).some(g => g === "cardio" || g === "fitness");
+function cardioNote() {
+  const rs = cardioSince(7); if (!rs.length) return "";
+  const tot = Math.round(rs.reduce((a, r) => a + num(r[2]), 0)), run = rs.some(r => /^run/i.test(r[1] || ""));
+  if (cardioGoal()) return `${tot} min of cardio in the last 7 days. Cardio is one of your goals, so the coach sets no cap on it.`;
+  return tot > CARDIO_CAP ? `${tot} min of cardio in the last 7 days. Up to about ${CARDIO_CAP} min a week shows no cost to muscle. Above that, if you must drop something, cut cardio before lifting.${run ? " Running costs more than cycling, incline walking or rowing." : ""}`
+    : `${tot} min of cardio in the last 7 days. At this dose there is no detectable cost to muscle.${run ? " Running costs more than cycling, incline walking or rowing." : ""}`;
+}
+function cardioLegLine(x) {   // leg lifts only: a run or a hard session today or yesterday
+  if (!D || !(D.cardio || []).length || !(p => p && p.week === x.week && p.code === x.day)(planFor(today0()))) return "";
+  const e = libList().find(v => v.name === x.plain); if (!e || Math.max(pbGcred(e.cred, "Quads"), pbGcred(e.cred, "Hamstrings"), pbGcred(e.cred, "Glutes")) < 1) return "";
+  const y = isoDay(new Date(today0().getTime() - dayMs)), hit = D.cardio.find(r => r && (r[0] === isoDay(today0()) || r[0] === y) && num(r[2]) > 0 && (r[3] === "hard" || /^run/i.test(r[1] || "")));
+  return hit ? `<div class="wu"><b>Cardio</b> ${esc(hit[1])} ${hit[0] === y ? "yesterday" : "today"}: this lift can be under par. Next time do hard cardio after lifting, or 6+ hours away from leg work.</div>` : "";
+}
 const expLevel = () => (typeof OB_EXP !== "undefined" && (OB_EXP.find(e => e[0] === settings.exp) || [])[2]) || "int";
 function nutriPlan() {
   const kg = bwNow(), cm = num(settings.height), age = num(settings.age) || 30;
@@ -211,7 +241,7 @@ function nutriPlan() {
   const days = +settings.days || 3, mins = +settings.mins || 60, act = ACTIVITY.find(a => a[0] === settings.activity) || ACTIVITY[0];
   const rmr = days >= 3 ? 11.936 * kg + 587.728 * cm / 100 - 8.129 * age + 191.027 * sex + 29.279 : 9.99 * kg + 6.25 * cm - 4.92 * age + 166 * sex - 161;
   const train = 4 * kg * days * mins / 60 / 7;   // net 4 MET above rest, spread over the week
-  const maint = rmr * act[3] + train;
+  const cardio = cardioKcalDay(kg), maint = rmr * act[3] + train + cardio;
   const gs = settings.goals || [], fi = gs.indexOf("fatloss"), mi = gs.indexOf("muscle"), lvl = expLevel();
   const goal = fi >= 0 && (mi < 0 || fi < mi) ? (mi >= 0 ? "recomp-loss" : "loss") : mi >= 0 ? (fi >= 0 ? "recomp" : "gain") : gs.includes("strength") ? "gain-slow" : "maintain";
   const adj = { loss: -0.15, "recomp-loss": -0.1, recomp: 0, gain: { new: 0.1, int: 0.075, adv: 0.05 }[lvl], "gain-slow": 0.05, maintain: 0 }[goal];
@@ -221,7 +251,7 @@ function nutriPlan() {
   const pPer = Math.min(2.4, { new: 1.6, int: 1.8, adv: 2 }[lvl] + (cut ? 0.4 : 0));
   const prot = Math.round(pkg * pPer), fat = Math.round(Math.max(kg * (cut ? 0.5 : 0.6), kcal * (cut ? 0.25 : 0.3) / 9));
   const carb = Math.max(0, Math.round((kcal - prot * 4 - fat * 9) / 4));
-  return { kg, rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), act, goal, adj, kcal, prot, fat, carb, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
+  return { kg, rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), cardio: Math.round(cardio), act, goal, adj, kcal, prot, fat, carb, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
 }
 const NGOAL = { loss: "Lose fat: 15% under maintenance", "recomp-loss": "Lose fat, keep muscle: 10% under", recomp: "Build muscle and lose fat: at maintenance", gain: "Build muscle: a small surplus", "gain-slow": "Get stronger: 5% over", maintain: "Maintenance" };
 // put the worked-out numbers in the cached targets now, and in the sheet when they changed
@@ -254,7 +284,10 @@ async function ensureGrid() {
 async function loadAll() {
   await ensureGrid();
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:M200", "Log!A5:AU700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
+  const cardioWas = D ? D.cardio : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
+  if (cardioWas !== undefined) D.cardio = cardioWas;
+  setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
   digest();
   try { if (await syncReview()) [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BP31", "'Weekly Review'!A3:BP6"]); } catch (_) {}   // next load tries again
   ls.set("gl.cache", D);
@@ -1221,7 +1254,7 @@ function card(x, i) {
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length ? "Modifiers · " + mods.length : "＋ Modifiers"}</button></div><div class="tags${nb >= 3 ? " compact" : ""}${morph ? " morph-" + morph : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss && !inSS ? modBadge("SS", ssLabel(rs, ss) + (partner ? " · with " + shortName(partner) : "")) : ""}${mods.map((k, j) => modBadge(k, null, j + (ss && !inSS ? 1 : 0))).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x)))}</div>
-  ${lastNote(x)}${lastVoice(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
+  ${lastNote(x)}${lastVoice(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
   ${wu ? `<div class="wu"><b>${/^1 feeder/.test(wu) ? "Feeder" : "Warm-up"}</b> ${esc(wu.replace(/^1 feeder set: /, ""))}</div>` : ""}${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${isUni(x) ? (() => `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}`)() : ""}
   ${setupLine(x, p)}
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
@@ -1645,7 +1678,7 @@ function viewProgress() {
         <div class="dec" data-dec="${dec}">${["ADD","HOLD","CUT","DELOAD"].map(o => `<button type="button" data-v="${o}" class="${d === o ? "on" : ""} ${String(s).toUpperCase().startsWith(o) ? "sug" : ""}">${o}</button>`).join("")}</div></div>`;
     }
     h += `<button type="button" class="btn alt full" data-act="acceptall" style="margin-top:12px">Accept all suggestions</button>`;
-    h += `<div class="notes"><input placeholder="Review note" value="${esc(rv(w, "BP"))}" data-act="rnote" aria-label="Review note"></div></section>`;
+    h += `${cardioNote() ? `<p class="sub" id="rvcardio"><b>Cardio</b> ${esc(cardioNote())}</p>` : ""}<div class="notes"><input placeholder="Review note" value="${esc(rv(w, "BP"))}" data-act="rnote" aria-label="Review note"></div></section>`;
   } else h += `<section class="card"><h2>Sunday review</h2><p class="sub">The first review is on the Sunday of week 1. Use ‹ › to pick a week.</p></section>`;
   S.review = h; h = "";
   // body weight
@@ -2004,7 +2037,7 @@ function viewMe() {
     <div class="f wide" data-k="calories macros auto worked out manual"><label>Calories and macros<span class="u">${auto ? "Worked out from your body, activity, training and goals. Changes when they change." : "You set calories. Protein and fat follow your bodyweight."}</span></label>${chipsRow("nutri", [["auto", "Work them out for me"], ["", "I set them"]], auto ? "auto" : "")}</div>
     <div class="f wide" data-col="tcal" data-k="calories kcal diet"><label>Calories<span class="u">kcal a day · change when the advice says</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(tgt("Calorie advice"))}</div></div>
     <div class="g3" data-k="macros protein fat carbs carbohydrate"><div><span>Protein g</span><b>${esc(tgt("Protein target") || "–")}</b></div><div><span>Fat g</span><b>${esc(tgt("Fat target") || "–")}</b></div><div><span>Carbs g</span><b>${esc(tgt("Carbohydrate target") || "–")}</b></div></div>
-    ${np ? how([`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training = maintenance about ${np.maint} kcal.`, `${NGOAL[np.goal]}${np.adj ? ` (${np.adj > 0 ? "+" : ""}${Math.round(np.adj * 100)}%)` : ""}${num(settings.kcalAdj) ? `, ${settings.kcalAdj > 0 ? "+" : ""}${settings.kcalAdj} kcal from your own changes` : ""}.`, `Protein ${np.pPer} g per kg${np.adj < 0 ? ", higher while losing fat to keep muscle" : ""}${np.heavy ? " (worked out from a BMI 27.5 weight, not your full weight)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, "This is a start point. From week 3 the advice above checks it against your weight trend."], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
+    ${np ? how([`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training${np.cardio ? ` + ${np.cardio} kcal a day for the cardio you logged (28-day mean)` : ""} = maintenance about ${np.maint} kcal.`, `${NGOAL[np.goal]}${np.adj ? ` (${np.adj > 0 ? "+" : ""}${Math.round(np.adj * 100)}%)` : ""}${num(settings.kcalAdj) ? `, ${settings.kcalAdj > 0 ? "+" : ""}${settings.kcalAdj} kcal from your own changes` : ""}.`, `Protein ${np.pPer} g per kg${np.adj < 0 ? ", higher while losing fat to keep muscle" : ""}${np.heavy ? " (worked out from a BMI 27.5 weight, not your full weight)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, "This is a start point. From week 3 the advice above checks it against your weight trend."], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
     <div class="f" data-k="caffeine coffee pre workout"><label>Caffeine before training<span class="u">mg</span></label><div class="ro">${esc(tgt("Caffeine dose") || "–")}</div></div>
     <div class="f" data-k="block date monday week start"><label for="pStart">Week 1 start<span class="u">A Monday. Move it if you miss days.</span></label><input id="pStart" type="date" data-act="start" value="${esc(tgt("Week 1 start"))}"></div>`);
   h += meSec("look", `${esc(skin)} · ${esc((settings.theme || "auto")[0].toUpperCase() + (settings.theme || "auto").slice(1))}`, `
@@ -4939,7 +4972,7 @@ let cdLoading = false;
 async function loadCardio() {
   if (cdLoading) return; cdLoading = true;
   try { const [v] = await getRanges(["Cardio!A2:F1000"]); D.cardio = v || []; } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
-  cdLoading = false; if (route === "plan") render();
+  cdLoading = false; ls.set("gl.cache", D); nutriApply(); if (route === "plan") render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;
@@ -4983,7 +5016,7 @@ function viewCardio() {
     <button type="button" class="btn full" data-act="cdsave" style="margin-top:10px">Save session</button><p class="hint" id="cdmsg"></p></section>
   <section class="card"><h2>This week</h2>${wk.length ? `<p class="sub">${CARDIO_E.map(([v, l]) => mins(v) ? `${l} ${mins(v)} min` : "").filter(Boolean).join(" · ")}</p><div class="plist">${wk.map(({ r, k }) =>
       `<div class="cditem"><span><b>${esc(r[1])} · ${esc(r[2])} min</b><span class="sub">${esc(fmtDate(new Date(r[0] + "T00:00")))} · ${esc(eff(r[3]))}${r[5] ? " · " + esc(r[5]) + " bpm" : ""}${r[4] ? " · " + esc(r[4]) : ""}</span></span><button type="button" class="iconbtn" data-cddel="${k}" aria-label="Delete">✕</button></div>`).join("")}</div>`
-    : `<p class="sub">No cardio logged since Monday.</p>`}<p class="hint">The coach does not use cardio yet. It is saved so later versions can count it in your weekly energy and recovery.</p></section>`;
+    : `<p class="sub">No cardio logged since Monday.</p>`}${cardioNote() ? `<p class="sub" id="cdnote">${esc(cardioNote())}</p>` : ""}<p class="hint">The coach reads this log: it counts cardio in your calorie target (automatic targets only), checks the weekly dose, and tells you when hard cardio sits next to leg work.</p></section>`;
 }
 document.addEventListener("click", async ev => {
   const c = ev.target.closest("[data-cd] button"); if (c) { cdForm[c.parentElement.dataset.cd] = c.dataset.v; c.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === c)); return; }
