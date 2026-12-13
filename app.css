@@ -366,7 +366,13 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 .htot b{height:48px;display:grid;place-items:center;border-radius:6px;background:#0D0D0F;color:var(--orange,#FF5A1F);font-size:24px;box-shadow:3px 3px 0 var(--cyan,#19D3DA)}
 /* history */
 .h2btn{all:unset;cursor:pointer;display:block;font:inherit;text-transform:inherit}
-.histico{display:inline-block;margin-left:8px;vertical-align:middle;font:700 10px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#0D0D0F;background:var(--cyan,#19D3DA);padding:4px 6px;border-radius:3px;transform:translateY(-3px)}
+/* 1.38.0: History and Modifiers sit on their own row under the name, so long names and descenders (g, p, y) never crowd them */
+.cpills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.cpill{appearance:none;border:0;cursor:pointer;display:inline-flex;align-items:center;height:24px;font:700 10px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#0D0D0F;padding:0 8px;border-radius:3px;box-shadow:2px 2px 0 var(--shadow,#121212)}
+.cp-hist{background:var(--cyan,#19D3DA)}
+.cp-mod{background:var(--pink,#FF2E7E);color:#fff}
+.cpill:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--shadow,#121212)}
+.tags>.tag{box-sizing:border-box;height:26px;display:inline-flex;align-items:center;margin:0}
 .hrow{padding:12px 0;border-top:1px solid var(--line)}
 .hrow .tr b{font-family:"Space Mono",ui-monospace,monospace;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 .hsets{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
@@ -1204,17 +1210,23 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .sidespick{margin-top:10px}.sidespick .mq{font-size:14px;font-weight:600;margin-bottom:6px}.sidespick .sub{margin-top:6px}
 /* 1.36.0: modifier badges. Each one has its own colour, shape and icon: superset = pill, partials = square,
    stretch hold = dashed pill, drop set = notched tag, myo-reps = slanted, BFR = drop-red rounded square */
-.mb{display:inline-flex;align-items:center;gap:4px;flex:none;width:auto;max-width:100%;font:700 11px/1 Inter,sans-serif;letter-spacing:.02em;text-transform:none;padding:4px 8px 4px 6px;border:1.5px solid currentColor;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mb svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.mb{display:inline-flex;align-items:center;gap:6px;flex:none;box-sizing:border-box;height:26px;max-width:100%;font:700 12px/1 Inter,sans-serif;letter-spacing:.01em;text-transform:none;padding:0 9px 0 3px;border:1.5px solid currentColor;white-space:nowrap;overflow:hidden;vertical-align:middle}
+.mbt{overflow:hidden;text-overflow:ellipsis;color:light-dark(currentColor,color-mix(in srgb,currentColor 50%,#fff))}
+.mbi{flex:none;display:grid;place-items:center;width:20px;height:20px;background:currentColor;border-radius:inherit}
+.mbi svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.mbi svg .f{fill:#fff;stroke:none}
 .mb-ss{color:#2F6FE0;background:color-mix(in srgb,#2F6FE0 12%,var(--card));border-radius:999px}
-.mb-lp{color:#D2551B;background:color-mix(in srgb,#D2551B 12%,var(--card));border-radius:2px}
-.mb-sh{color:#7A4CC2;background:color-mix(in srgb,#7A4CC2 10%,var(--card));border-radius:999px;border-style:dashed}
-.mb-ds{color:#B8860B;background:color-mix(in srgb,#B8860B 12%,var(--card));border-radius:2px 10px 10px 2px}
-.mb-mr{color:#0F8C7A;background:color-mix(in srgb,#0F8C7A 12%,var(--card));border-radius:6px 0 6px 0}
-.mb-bfr{color:#B3122E;background:color-mix(in srgb,#B3122E 12%,var(--card));border-radius:6px}
-.mb-bfr svg{fill:currentColor}
+.mb-lp{color:#D2551B;background:color-mix(in srgb,#D2551B 12%,var(--card));border-radius:3px}
+.mb-sh{color:#7A4CC2;background:color-mix(in srgb,#7A4CC2 12%,var(--card));border-radius:999px;border-style:dashed}
+.mb-ds{color:#A87A05;background:color-mix(in srgb,#B8860B 13%,var(--card));border-radius:3px 13px 13px 3px}
+.mb-mr{color:#0F8C7A;background:color-mix(in srgb,#0F8C7A 12%,var(--card));border-radius:8px 2px 8px 2px}
+.mb-bfr{color:#B3122E;background:color-mix(in srgb,#B3122E 12%,var(--card));border-radius:7px}
+.mb-ss .mbi,.mb-sh .mbi{border-radius:50%}
+.mb-lp .mbi{border-radius:2px}.mb-ds .mbi{border-radius:2px 6px 6px 2px}.mb-mr .mbi{border-radius:6px 1px 6px 1px}.mb-bfr .mbi{border-radius:5px}
+/* several badges: one height, one gap across and down, so they line up in clean rows */
+.tags{align-items:center;gap:6px}
 .tags .mb{margin:0}
-.ssgroup>.ssh b .mb{font-size:13px;padding:5px 10px 5px 8px}
+.ssgroup>.ssh b .mb{height:30px;font-size:13px}
 .fin>div+div{margin-top:6px}.fin b{font-weight:700}
 /* 1.36.0: superset cards are tighter (same content: setup, first-time boxes and loads all stay) */
 .ssgroup>.card{padding-top:12px;padding-bottom:12px}
@@ -1227,7 +1239,19 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .chips.modpick{flex-wrap:wrap;gap:8px}
 .chips.modpick button,.chips.modpick button.on{background:transparent;border:0;padding:2px;height:auto;min-height:0;opacity:.5;box-shadow:none}
 .chips.modpick button.on{opacity:1;outline:2.5px solid var(--ink);outline-offset:1px;border-radius:8px}
-.chips.modpick .mb{font-size:13px;padding:6px 10px 6px 8px}
+.chips.modpick .mb{height:30px;font-size:13px}
+/* modifiers drawer */
+.modlist{display:grid;gap:8px;margin-top:10px}
+.modrow{appearance:none;display:grid;grid-template-columns:1fr 26px;align-items:center;gap:10px;text-align:left;width:100%;padding:10px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.mmain{display:grid;gap:6px;justify-items:start}
+.modrow .mdesc{font-size:13px;line-height:1.4;color:var(--mut)}.modrow .mdesc b{color:var(--ink);font-weight:600}
+.mchk{width:24px;height:24px;border:2px solid var(--line);border-radius:4px;box-sizing:border-box}
+.modrow.on{border-color:var(--ink);box-shadow:3px 3px 0 var(--pink,#FF2E7E)}
+.modrow.on .mchk{background:var(--ink);border-color:var(--ink);position:relative}
+.modrow.on .mchk::after{content:"";position:absolute;left:6px;top:2px;width:6px;height:11px;border:solid var(--card);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.modkey{display:grid;gap:10px;margin-top:8px}
+.mkrow{display:grid;grid-template-columns:124px 1fr;gap:10px;align-items:start;font-size:13px;line-height:1.35;color:var(--mut)}
+.mkrow .mb{justify-self:start}.mkrow b{color:var(--ink)}
 #pSS{height:44px;border:2px solid var(--line);border-radius:6px;background:var(--card);padding:0 10px;font-size:16px;width:100%;color:var(--ink)}
 /* 1.36.0: cardio panel matches the others: inputs and button one height; steps chart with axes and tappable days */
 .cdrow{align-items:flex-end}
