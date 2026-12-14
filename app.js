@@ -691,7 +691,7 @@ function trainHeader() {
     <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${dayDone(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
     <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${gymBar()}
     ${weekVolLine(week)}
-    ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
+    ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 2 ? " (Giant)" : g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
 }
 const shortName = (x, n = 3) => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, n).join(" ");
 let curEx = 0;   // index of the slide (a superset pair is one slide)
@@ -721,9 +721,21 @@ function slides(rs) {
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-ssx]"); if (!b) return; const [how, a, c] = [b.dataset.ssx, b.dataset.a1, b.dataset.a2];
-  ssStore()[ssKey(a, c)] = how; saveSettings(); haptic("tap"); render();
+  if (b.dataset.all) { const all = JSON.parse(b.dataset.all); all.forEach((m, i) => all.slice(i + 1).forEach(o => { ssStore()[ssKey(m, o)] = how; })); }   // a giant set splits as a whole
+  else ssStore()[ssKey(a, c)] = how; saveSettings(); haptic("tap"); render();
 });
 const slideIx = (rs, x) => slides(rs).findIndex(g => g.includes(x));
+/* Giant sets (1.64.0): three or more lifts with the same (SS-x) letter run as one slide, like a pair. The lifts are done
+   in rounds: one set of each, in the order of the slide, then the rest. ssNext says where to go after a set of x:
+   { to, rest: false } = another lift in this round still needs its set; { to, rest: true } = the round is complete,
+   rest and start the next round with "to"; null = x is not in a joined group, or every lift in the group is done. */
+function ssNext(x) {
+  const rs = dayRows(week, day), g = slides(rs)[slideIx(rs, x)] || [x]; if (g.length < 2) return null;
+  const n = loggedSets(x), i = g.indexOf(x), inRound = g.slice(i + 1).concat(g.slice(0, i)).find(y => loggedSets(y) < Math.min(n, y.sets));
+  if (inRound) return { to: inRound, rest: false, size: g.length };
+  const first = g.find(y => loggedSets(y) < y.sets); return first ? { to: first, rest: true, size: g.length } : null;
+}
+const ssWord = n => n > 2 ? "Giant set" : "Superset";
 /* ===== adaptive coach: next-session target from the last time you did this exercise =====
    Rules (encyclopedia, double progression with RIR):
    - all sets at the top of the rep range at or below target effort -> add load, reps back down
@@ -1427,7 +1439,7 @@ function viewTrain() {
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button><button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button></section>`;
-  $("view").innerHTML = rs.length ? `<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b> One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat. <button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button></div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
+  $("view").innerHTML = rs.length ? `<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", g.length > 2 ? ssLabel(rs, ssOf(g[0])).replace("Superset", "Giant set") : ssLabel(rs, ssOf(g[0])))}</b> ${g.length > 2 ? `One set of each, in this order: ${g.map(y => esc(shortName(y))).join(", then ")}. No rest between them. Then rest. Repeat.` : `One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat.`} <button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}"${g.length > 2 ? ` data-all="${esc(JSON.stringify(g.map(y => y.plain)))}"` : ""}>Too far apart</button></div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
   const deck = $("deck"); if (!deck) return;
   deck.scrollLeft = curEx * deck.clientWidth;
   requestAnimationFrame(() => $("exstrip")?.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
@@ -1525,7 +1537,9 @@ function startRest(x, k) {
   const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
   // short names: the full name ran past two lines on a phone and ended in "…"
   let txt = x.sets - loggedSets(x) > 0 ? "Set " + (loggedSets(x) + 1) + " next · " + shortName(x) : "Exercise done · next exercise";
-  if (partner && loggedSets(partner) < partner.sets) txt = "Superset · go to " + shortName(partner);
+  const nx = ssNext(x);
+  if (nx) txt = ssWord(nx.size) + (nx.rest ? " · rest, then " : " · go to ") + shortName(nx.to);
+  else if (partner && loggedSets(partner) < partner.sets) txt = "Superset · go to " + shortName(partner);   // a split pair: two slides, same wording as before
   const sr = smartRest(x, k, restSec(p.rest), partner && loggedSets(partner) < partner.sets);
   $("tX").textContent = txt + (sr.why ? " · " + sr.why : ""); tEnd = Date.now() + sr.sec * 1000; tTot = sr.sec * 1000;
   $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
@@ -2415,7 +2429,8 @@ document.addEventListener("click", ev => {
 }, true);
 function autoAdvance(x) {
   const rs = dayRows(week, day), sl = slides(rs), k = slideIx(rs, x), g = sl[k] || [x];
-  const partner = g.find(y => y !== x && loggedSets(y) < y.sets);
+  const sn = ssNext(x), partner = sn ? (sn.to !== x ? sn.to : null) : g.find(y => y !== x && loggedSets(y) < y.sets);
+  if (sn && sn.to === x) return;   // the round starts again with this lift: stay on its card
   if (partner) { setTimeout(() => document.querySelector(`.card[data-i="${rows.indexOf(partner)}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" }), 500); return; }
   if (!g.every(y => y.sets && loggedSets(y) >= y.sets)) return;
   const nx = sl.findIndex((h, j) => j > k && h.some(y => loggedSets(y) < y.sets));
