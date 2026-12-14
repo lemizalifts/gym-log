@@ -2242,7 +2242,9 @@ function viewMe() {
     <div class="f wide" data-k="whoop garmin fitbit apple watch device tracker"><label>Your wearable${src === "None" ? `<span class="u">Recovery and sleep-stage fields are hidden on Today.</span>` : ""}</label><div class="chips" data-set="source">${WEAR_SRC.map(v => `<button type="button" data-v="${v}" class="${src === v ? "on" : ""}">${v}</button>`).join("")}</div></div>
     ${wh ? `<div class="f" data-k="import sync zip export ${esc(src)} sleep recovery"><label>Import ${esc(src)} data<span class="u">Fills ${esc(wh.fills)}. Keeps what you typed.</span></label><label class="btn alt">Choose zip<input id="whoopFile" type="file" accept=".zip,.csv,.json" hidden></label>
       <div class="fx">${how(wh.get, "How to get the zip")}</div><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>`
-    : src && src !== "None" ? `<p class="fx mrow">No ${esc(src)} import yet. Type the values on Today.</p>` : !src ? `<p class="fx mrow">Pick yours to see how to import its data.</p>` : ""}`);
+    : src && src !== "None" ? `<div class="f" data-k="import sync csv export file ${esc(src)} sleep hrv steps"><label>Import a data file<span class="u">Any CSV or zip export. The app finds the date, sleep, HRV, resting heart rate and steps columns. Keeps what you typed.</span></label><label class="btn alt">Choose file<input id="whoopFile" type="file" accept=".zip,.csv,.tsv,.txt,.json" hidden></label>
+      <div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>` : !src ? `<p class="fx mrow">Pick yours to see how to import its data.</p>` : ""}
+    <div class="f" data-k="export csv download daily data backup"><label>Export your daily data<span class="u">One CSV file, a row a day. It opens in any spreadsheet, and this app can read it back.</span></label><button type="button" class="btn alt" data-act="dailycsv">Download CSV</button></div>`);
   h += meSec("import", "Came from another app?", histRow());
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
@@ -2987,6 +2989,85 @@ function wearRows(files) {
   if (names.some(n => /sleepData|UDSFile/i.test(n))) return [garminRows(files), "Garmin"];
   return [{}, ""];
 }
+/* Any wearable (1.68.0; Kyle's decision on research open item 22): a file from a brand the app does not know is read as a
+   table. The app finds the date column, then matches each other column to a Daily field by its header, and works out the
+   unit (hours, minutes or seconds) from the header or from the size of the numbers. Nothing is guessed from a column it
+   cannot name. The person's own check-in fields (Readiness, Soreness, Stress) are never filled from a file. */
+const GEN_F = [   // Daily column, label, kind, header test, header words that rule it out
+  ["U", "HRV", "num", /hrv|heart ?rate ?variability|rmssd/, /score|status|balance|baseline/, [5, 300]],
+  ["V", "Resting HR", "int", /resting ?(heart|hr|pulse)|\brhr\b|lowest ?(heart|hr)/, /variab/, [25, 150]],
+  ["AB", "Time in bed", "dur", /in ?bed|time ?in ?bed|bed ?duration/, /start|end|score/, [0, 24]],
+  ["AC", "Hours of sleep", "dur", /asleep|total ?sleep|sleep ?(duration|time|hours|total)|hours ?(of )?sleep|slept|^sleep( \(|$)/, /need|goal|score|effic|latency|deep|rem\b|light|awake|start|end|onset|perform|consist|debt|target|in ?bed/, [0, 24]],
+  ["AJ", "Deep (SWS)", "dur", /deep|\bsws\b|slow ?wave/, /score|%|percent/, [0, 12]],
+  ["AK", "REM", "dur", /\brem\b/, /score|%|percent/, [0, 12]],
+  ["AI", "Light", "dur", /light ?sleep|\blight\b/, /score|%|percent/, [0, 16]],
+  ["AM", "Awake", "dur", /awake|wake ?after|\bwaso\b/, /score|%|percent|time$|onset|count/, [0, 12]],
+  ["Z", "Bedtime", "time", /bed ?time|sleep ?(start|onset)|fell ?asleep|start ?time|bedtime ?start/, /duration|end|wake/, null],
+  ["AA", "Wake time", "time", /wake ?(time|onset|up)|woke|sleep ?end|end ?time|bedtime ?end/, /duration|after|count/, null],
+  ["AX", "Steps", "int", /\bsteps?\b|step ?count/, /goal|target|length|cadence/, [0, 200000]],
+  ["AW", "Calories burned", "int", /(total|burned|out|expend)[a-z ]*(kilo)?cal|(kilo)?cal[a-z ]*(burn|out|total|expend)|energy ?burned/, /goal|target|intake|eaten|food|consumed|active|bmr/, [300, 12000]],
+  ["W", "Respiratory rate", "num", /respirat|breath/, /score/, [5, 40]],
+  ["X", "SpO2", "num", /spo2|blood ?oxygen|oxygen ?sat/, /score/, [70, 100]]
+];
+const genNorm = h => String(h || "").toLowerCase().replace(/[_\-.]+/g, " ").replace(/\s+/g, " ").trim();
+/* dates: 2026-12-14, 2026/12/14, 14/12/2026, 12/14/2026, 14.12.2026, with or without a time. mdy: true when the file is month-first. */
+function genDate(v, mdy) {
+  const s = String(v || "").trim(); let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); let y, mo, d;
+  if (m) [y, mo, d] = [+m[1], +m[2], +m[3]];
+  else if ((m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/))) { y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; [d, mo] = mdy ? [+m[2], +m[1]] : [+m[1], +m[2]]; }
+  else return "";
+  if (!(y >= 2000 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) return "";
+  return y + "-" + String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+}
+const genTime = v => { const m = String(v || "").match(/(?:^|[T\s])(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?/i); if (!m) return ""; let h = +m[1]; if (m[3]) h = h % 12 + (/p/i.test(m[3]) ? 12 : 0); return h < 24 && +m[2] < 60 ? String(h).padStart(2, "0") + ":" + m[2] : ""; };
+/* one duration cell to hours. unit: "h", "min", "s" or "" (then "7:30", "7h 30m" or a plain number of hours) */
+function genDur(v, unit) {
+  const s = String(v ?? "").trim(); if (!s) return null; let m;
+  if ((m = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/))) return +m[1] + +m[2] / 60 + (+m[3] || 0) / 3600;
+  if ((m = s.match(/^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+(?:\.\d+)?)\s*m(?:in(?:utes?)?)?)?$/i)) && (m[1] || m[2])) return (+m[1] || 0) + (+m[2] || 0) / 60;
+  const n = +s.replace(",", "."); if (!isFinite(n)) return null;
+  return unit === "s" ? n / 3600 : unit === "min" ? n / 60 : n;
+}
+function genUnit(header, vals) {
+  const h = genNorm(header);
+  if (/\b(sec|secs|seconds?|s)\b|\(s\)/.test(h)) return "s"; if (/\b(min|mins|minutes?|m)\b|\(m\)/.test(h)) return "min"; if (/\b(h|hr|hrs|hours?)\b/.test(h)) return "h";
+  const nums = vals.map(v => +String(v).replace(",", ".")).filter(n => isFinite(n) && n > 0).sort((a, b) => a - b); if (!nums.length) return "";
+  const med = nums[nums.length >> 1]; return med > 1500 ? "s" : med > 24 ? "min" : "h";
+}
+function genericRows(files) {
+  const out = {}, used = [], put = (d, c, v) => { if (v === "" || v == null) return; (out[d] = out[d] || {})[c] = String(v); };
+  for (const [name, text] of Object.entries(files)) {
+    if (/\.(json|xml)$/i.test(name) || !text || text.length > 2e7) continue;
+    const first = text.slice(0, 2000).split(/\r?\n/)[0] || "", dl = [",", ";", "\t"].reduce((a, c) => first.split(c).length > first.split(a).length ? c : a, ",");
+    const objs = parseCSV(text, dl); if (!objs.length) continue;
+    const keys = Object.keys(objs[0]), head = keys.map(h => String(h).trim()), body = objs.map(o => keys.map(h => o[h])), sample = body.slice(0, 40), col = k => sample.map(r => r[k]);
+    // the date column: most cells are dates; a header with "date" or "day" wins over a time stamp
+    const isD = k => col(k).filter(v => genDate(v) || genDate(v, true)).length >= Math.max(1, sample.length * 0.6);
+    const dCols = head.map((_, k) => k).filter(isD); if (!dCols.length) continue;
+    const dk = dCols.find(k => /date|day/.test(genNorm(head[k])) && !/start|bed|onset/.test(genNorm(head[k]))) ?? dCols.find(k => /wake|end/.test(genNorm(head[k]))) ?? dCols[0];
+    // month first? only when a second part is over 12 and no first part is
+    const parts = body.map(r => String(r[dk] || "").match(/^(\d{1,2})[-/.](\d{1,2})[-/.]\d{2,4}/)).filter(Boolean), mdy = parts.some(p => +p[2] > 12) && !parts.some(p => +p[1] > 12);
+    const taken = new Set(), map = [];
+    head.forEach((h, k) => { const n = genNorm(h); if (!n) return;
+      const f = GEN_F.find(g => !taken.has(g[0]) && g[3].test(n) && !g[4].test(n)); if (!f) return;
+      if (k === dk && f[2] !== "time") return; taken.add(f[0]); map.push([k, f, f[2] === "dur" ? genUnit(h, col(k)) : ""]); });
+    if (!map.length) continue;
+    for (const r of body) { const d = genDate(r[dk], mdy); if (!d) continue;
+      for (const [k, f, unit] of map) { const raw = String(r[k] ?? "").trim(); if (raw === "") continue; let v;
+        if (f[2] === "time") v = genTime(raw);
+        else { const n = f[2] === "dur" ? genDur(raw, unit) : +raw.replace(/[^\d.,-]/g, "").replace(",", "."); if (n == null || !isFinite(n) || n < f[5][0] || n > f[5][1]) continue; v = f[2] === "int" ? Math.round(n) : Math.round(n * 100) / 100; }
+        put(d, f[0], v); } }
+    map.forEach(([k, f, unit]) => used.push(head[k] + " → " + f[1] + (unit && unit !== "h" ? " (from " + (unit === "s" ? "seconds" : "minutes") + ")" : "")));
+  }
+  return { out, used };
+}
+/* export: the Daily tab as one CSV file, a row a day, with the same column names the import reads back */
+function dailyCsv() {
+  const cols = [...F.morning, ...F.training, ...F.day].filter(f => f.length > 1 && /^[A-Z]{1,2}$/.test(f[0])).map(f => [f[0], f[1] + (f[2] && !/[=,]/.test(f[2]) && f[2].length < 8 ? " (" + f[2] + ")" : "")]).concat([["AX", "Steps"]]);
+  const q = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') : v, lines = [["Date", ...cols.map(c => c[1])].map(q).join(",")];
+  (D.daily || []).forEach((row, i) => { const vals = cols.map(c => String(dval(i, c[0]) ?? "")); if (vals.some(v => v !== "")) lines.push([isoOf(dateForIndex(i)), ...vals].map(q).join(",")); });
+  return lines.join("\n");
+}
 const isoOf = dt => dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
 let whoopMsg = "";
 async function importWhoop(file, statusEl) {
@@ -2996,20 +3077,24 @@ async function importWhoop(file, statusEl) {
     let files = {};
     if (/\.zip$/i.test(file.name)) { const ff = await loadFflate(); const z = ff.unzipSync(new Uint8Array(await file.arrayBuffer())); for (const [n, b] of Object.entries(z)) files[n.split("/").pop()] = ff.strFromU8(b); }
     else files[file.name] = await file.text();
-    const [map, brand] = wearRows(files), data = []; let days = 0;
-    if (!brand) { say("No Whoop, Garmin or Fitbit data found in that file."); return; }
+    let [map, brand] = wearRows(files), matched = ""; const data = []; let days = 0;
+    if (!brand) { const g = genericRows(files); if (!Object.keys(g.out).length) { say("No columns found that the app can read. The file needs a date column and one of: sleep, HRV, resting heart rate, steps."); return; } map = g.out; brand = "File"; matched = " Matched: " + g.used.join("; ") + "."; }
     D.daily.forEach((row, i) => {
       const v = map[isoOf(dateForIndex(i))]; if (!v) return; days++;
       for (const [c, val] of Object.entries(v)) { if (dval(i, c) !== "" && ls.get("gl.whoopOverwrite") !== true) continue; data.push({ range: `Daily!${c}${D0 + i}`, values: [[val]] }); }
     });
-    if (!data.length) { say(days ? "Nothing new: those days are already filled." : "No " + brand + " days inside the block dates yet."); return; }
+    if (!data.length) { say((days ? "Nothing new: those days are already filled." : "No " + (brand === "File" ? "" : brand + " ") + "days inside the block dates yet.") + matched); return; }
     say("Saving " + data.length + " values…");
     const ok = await enqueue(data);
-    say(ok ? `${brand}: ${data.length} values over ${days} day${days > 1 ? "s" : ""}.` : "Saved on this phone; it goes to the sheet when you are back online.");
+    say((ok ? `${brand}: ${data.length} values over ${days} day${days > 1 ? "s" : ""}.` : "Saved on this phone; it goes to the sheet when you are back online.") + matched);
     if (ok) refresh(false);
-  } catch (e) { say("Could not read that file. Use the zip from your wearable's data export."); }
+  } catch (e) { say("Could not read that file. Use the zip or the CSV file from your wearable's data export."); }
 }
 document.addEventListener("change", ev => { if (ev.target.id === "whoopFile" && ev.target.files[0]) importWhoop(ev.target.files[0], $("whoopStatus")); });
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act=dailycsv]"); if (!b || !D) return; ev.stopImmediatePropagation();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([dailyCsv()], { type: "text/csv" })); a.download = "gym-nut-daily-" + isoOf(new Date()) + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}, true);
 
 /* ================= onboarding (first open after sign-in) =================
    One question per screen, so each answer feels like it counts. Answers stay on this phone (settings):
