@@ -44,7 +44,7 @@ exports.open = async (opt = {}) => {
 exports.check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); if (!ok) process.exitCode = 1; };
 /* Log a set on the Train card of rows[i] by script. Use this, not a mouse click: the header and tab bar cover part of the card. */
 exports.logSet = (h, i, k, reps, rir, load) => h.page.evaluate(([i, k, reps, rir, load]) => {
-  const c = document.querySelector('.card[data-i="' + i + '"]'), set = c.querySelector('[data-k="' + k + '"]'), fire = (el, t) => el.dispatchEvent(new Event(t, { bubbles: true }));
+  const c = document.querySelector('.card[data-i="' + i + '"]'), set = [...c.querySelectorAll("[data-a=reps]")].map(r => r.closest("[data-k]"))[k], fire = (el, t) => el.dispatchEvent(new Event(t, { bubbles: true }));
   const ld = c.querySelector("[data-a=load]"); if (ld && load != null) { ld.value = String(load); fire(ld, "input"); fire(ld, "change"); }
   const r = set.querySelector("[data-a=reps]"); r.value = String(reps); fire(r, "input");
   set.querySelector('.rir button[data-v="' + rir + '"]').click(); set.querySelector("[data-a=save]").click();
