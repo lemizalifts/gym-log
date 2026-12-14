@@ -84,7 +84,7 @@ function flush() {
   if (flushing) return flushing.then(() => queue.length ? flush() : true);
   flushing = (async () => {
     while (queue.length) {
-      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); }
+      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); syncCount(); }
       catch (e) { syncBadge(e); markPending(); return false; }
     }
     syncBadge(); markPending(); return true;
@@ -99,12 +99,33 @@ function markPending() {
   document.querySelectorAll(".card[data-i] .pendline").forEach(el => {
     const x = rows[+el.closest(".card").dataset.i]; if (!x) return; const w = rowWaiting(x.r), was = el.dataset.w === "1";
     if (w) { el.hidden = false; el.dataset.w = "1"; el.classList.remove("ok"); el.textContent = PEND_TXT; }
-    else if (was) { el.dataset.w = ""; el.classList.add("ok"); flapText(el, "In your sheet ✓"); setTimeout(() => { if (el.isConnected && el.dataset.w !== "1") el.hidden = true; }, 2500); }
+    else if (was) { el.dataset.w = ""; el.classList.add("ok"); flyHome(el); flapText(el, "In your sheet ✓"); setTimeout(() => { if (el.isConnected && el.dataset.w !== "1") el.hidden = true; }, 2500); }
   });
+}
+/* B5 (1.75.0): when the signal is back, each waiting set flies from its card into the sync banner, the banner count
+   rolls down, and the banner says "All saved" for a moment before it goes */
+function flyHome(from) {
+  if (reduceMotion || !from || !from.animate || !from.offsetWidth) return;
+  const b = $("banner"), tg = (b.dataset.kind === "sync" && b.firstElementChild) || $("top"); if (!tg) return;
+  const a = from.getBoundingClientRect(), t = tg.getBoundingClientRect(), c = document.createElement("span");
+  c.className = "flychip"; c.textContent = "1 set"; c.style.left = a.left + 12 + "px"; c.style.top = a.top + "px"; document.body.append(c);
+  const dx = t.left + Math.min(t.width, 220) / 2 - a.left - 40, dy = t.top + t.height / 2 - a.top - 12;
+  c.animate([{ transform: "none", opacity: 0 }, { transform: `translate(${dx * .45}px,${dy * .45 - 40}px) rotate(-12deg) scale(.95)`, opacity: 1, offset: .45 }, { transform: `translate(${dx}px,${dy}px) rotate(18deg) scale(.25)`, opacity: 0 }],
+    { duration: 620, easing: "cubic-bezier(.5,0,.6,1)" }).finished.finally(() => c.remove());
+}
+function syncCount() {
+  const b = $("banner"), n = queue.length, el = b.dataset.kind === "sync" && b.querySelector(".msg b"); if (!el || !n) return;
+  el.textContent = `${n} change${n > 1 ? "s" : ""} waiting`;
+  if (!reduceMotion && el.animate) el.animate([{ transform: "translateY(-60%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.34,1.4,.5,1)" });
 }
 function syncBadge(err) {
   const n = queue.length, b = $("banner");
-  if (!n && !err) { if (b.dataset.kind === "sync") { b.innerHTML = ""; b.dataset.kind = ""; } return; }
+  if (!n && !err) { if (b.dataset.kind === "sync") {
+      if (b.querySelector(".msg") && !b.querySelector(".msg.ok")) { b.innerHTML = `<div class="msg ok"><b>All saved ✓</b> Your sets are in your sheet.</div>`; const m = b.firstElementChild;
+        if (!reduceMotion && m.animate) m.animate([{ transform: "scale(.96)" }, { transform: "scale(1.03)", offset: .5 }, { transform: "none" }], { duration: 360 });
+        setTimeout(() => { if (!queue.length && b.dataset.kind === "sync") { b.innerHTML = ""; b.dataset.kind = ""; } }, 1600); }
+      else if (!b.querySelector(".msg.ok")) { b.innerHTML = ""; b.dataset.kind = ""; } }
+    return; }
   if (!n) return;
   b.dataset.kind = "sync";
   if (err?.code === "auth") {
@@ -345,7 +366,15 @@ function animateIn(dir) {
   const v = $("view"), t = $("top");
   for (const el of [v, t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
   [...v.children].slice(0, 10).forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); void c.offsetWidth; c.classList.add("rise"); });
-  countUp(v); drawCharts(v); growBars(v); flipHeat(v);
+  countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v);
+}
+/* G1 (1.75.0): the days of a Plan week are dealt out from the header, one after the other, each with a small turn */
+function dealDays(root, from) {
+  if (reduceMotion || !root || !root.animate) return;
+  const ds = [...root.querySelectorAll(".plist .dayrow")]; if (!ds.length || ds[0].closest(".sheet")) return;
+  const up = from === -1 ? -1 : 1;
+  ds.forEach((d, i) => d.animate([{ transform: `translateY(${-up * Math.min(i + 1, 5) * 26}px) rotate(${i % 2 ? 4 : -4}deg) scale(.92)`, opacity: 0 }, { transform: "none", opacity: 1 }],
+    { duration: 440, delay: 90 + i * 60, easing: "cubic-bezier(.34,1.4,.5,1)", fill: "backwards" }));
 }
 /* bars fill from zero and the "done" marks land one after the other when a page opens */
 function growBars(root) {
@@ -2367,14 +2396,14 @@ function unmergeFx(tags, oldHTML) {
   const nb = [...tags.querySelectorAll(".mb")]; if (!nb.length) return;
   const W = {}, cs0 = getComputedStyle(nb[0]); nb.forEach(b => W[key(b)] = b.offsetWidth);
   const lbBg = cs0.backgroundColor, lbBd = cs0.borderTopColor;
-  tags.innerHTML = oldHTML; tags.classList.add("compact"); tags.style.position = "relative";
+  tags.innerHTML = oldHTML; tags.classList.add("compact"); tags.style.position = "relative"; tags.style.contain = "layout";
   const bs = [...tags.querySelectorAll(".mb")], stay = bs.filter(b => key(b) in W), go = bs.filter(b => !(key(b) in W));
-  let ended = false; const end = () => { if (ended) return; ended = true; if (tags.isConnected) { tags.getAnimations({ subtree: true }).forEach(a => a.cancel()); tags.innerHTML = newHTML; tags.classList.remove("compact"); tags.style.position = ""; } };
+  let ended = false; const end = () => { if (ended) return; ended = true; if (tags.isConnected) { tags.getAnimations({ subtree: true }).forEach(a => a.cancel()); tags.innerHTML = newHTML; tags.classList.remove("compact"); tags.style.position = ""; tags.style.contain = ""; } };
   const T = (x, y, r) => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${r.toFixed(1)}deg)`;
   const rum = []; for (let j = 0; j < 9; j++) { const g = (j + 1) / 9, sg = j % 2 ? 1 : -1; rum.push({ transform: T(sg * 1.8 * g, ((j % 3) - 1) * .9 * g, sg * 2 * g) }); } rum.push({ transform: "none" });
   setTimeout(() => {
     if (!tags.isConnected) return;
-    bs.forEach(b => b.animate(rum, { duration: 300, easing: "linear" }));
+    bs.forEach(b => b.animate(rum, { duration: 380, easing: "linear" }));
     setTimeout(() => {
       if (!tags.isConnected) return;
       const rt = tags.getBoundingClientRect();
@@ -2383,9 +2412,9 @@ function unmergeFx(tags, oldHTML) {
         b.style.visibility = "hidden";
         for (let i = 0; i < 16; i++) { const p = document.createElement("i"), z = 3 + (i % 3) * 2; p.className = "mbbit"; p.style.cssText = `width:${z}px;height:${z}px;background:${col};left:${r.left - rt.left + Math.random() * (r.width - z)}px;top:${r.top - rt.top + Math.random() * (r.height - z)}px`; tags.appendChild(p);
           const dx = (Math.random() - .5) * 26, rr = (Math.random() - .5) * 300;
-          p.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx * .4}px,-6px) rotate(${rr * .2}deg)`, offset: .15 }, { transform: `translate(${dx}px,46px) rotate(${rr}deg)`, opacity: 0 }], { duration: 620 + Math.random() * 200, delay: i * 12, easing: "cubic-bezier(.5,0,.9,.6)", fill: "both" }).finished.catch(() => {}).then(() => p.remove()); }
-        setTimeout(() => b.animate([{ width: b.offsetWidth + "px", marginRight: "0px" }, { width: "0px", marginRight: "-8px", padding: "0px", borderWidth: "0px" }], { duration: 380, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" }), 60);
-      }, j * 90));
+          p.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx * .4}px,-6px) rotate(${rr * .2}deg)`, offset: .15 }, { transform: `translate(${dx}px,46px) rotate(${rr}deg)`, opacity: 0 }], { duration: 900 + Math.random() * 260, delay: i * 16, easing: "cubic-bezier(.45,0,.8,.7)", fill: "both" }).finished.catch(() => {}).then(() => p.remove()); }
+        setTimeout(() => b.animate([{ width: b.offsetWidth + "px", marginRight: "0px" }, { width: "0px", marginRight: "-8px", padding: "0px", borderWidth: "0px" }], { duration: 560, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" }), 90);
+      }, j * 130));
       setTimeout(() => {
         if (!tags.isConnected) return;
         stay.forEach(b => b.classList.add("tile")); tags.classList.remove("compact");
@@ -2393,15 +2422,15 @@ function unmergeFx(tags, oldHTML) {
           if (!b.isConnected) return;
           const w = W[key(b)], col = getComputedStyle(b).getPropertyValue("--c").trim() || "#555", t = b.querySelector(".mbt");
           b.style.setProperty("--ic", col); haptic();
-          b.animate([{ width: "30px", height: "30px", borderRadius: "7px", background: col, borderColor: col, transform: "scale(.85)" }, { width: w * 1.04 + "px", height: "26px", borderRadius: "4px", background: lbBg, borderColor: lbBd, transform: "none", offset: .55 }, { width: w + "px", height: "26px", borderRadius: "4px", background: lbBg, borderColor: lbBd, transform: "none" }], { duration: 460, easing: "cubic-bezier(.34,1.25,.5,1)", fill: "forwards" });
-          if (t) t.animate([{ maxWidth: "0px", opacity: 0, paddingLeft: "0px" }, { maxWidth: "220px", opacity: 1, paddingLeft: "5px" }], { duration: 460, easing: "cubic-bezier(.3,.7,.3,1)", fill: "forwards" });
-          if (i === stay.length - 1) setTimeout(end, 520);
-        }, i * 110));
-        if (!stay.length) setTimeout(end, 700);
-      }, 170);
-    }, 300);
+          b.animate([{ width: "30px", height: "30px", borderRadius: "7px", background: col, borderColor: col, transform: "scale(.85)" }, { width: w * 1.04 + "px", height: "26px", borderRadius: "4px", background: lbBg, borderColor: lbBd, transform: "none", offset: .62 }, { width: w + "px", height: "26px", borderRadius: "4px", background: lbBg, borderColor: lbBd, transform: "none" }], { duration: 700, easing: "cubic-bezier(.3,1.12,.45,1)", fill: "forwards" });
+          if (t) t.animate([{ maxWidth: "0px", opacity: 0, paddingLeft: "0px" }, { maxWidth: "220px", opacity: 0, paddingLeft: "5px", offset: .3 }, { maxWidth: "220px", opacity: 1, paddingLeft: "5px" }], { duration: 650, easing: "cubic-bezier(.25,.8,.35,1)", fill: "forwards" });
+          if (i === stay.length - 1) setTimeout(end, 760);
+        }, i * 150));
+        if (!stay.length) setTimeout(end, 1000);
+      }, 260);
+    }, 380);
   }, 700);
-  setTimeout(end, 4000);   // safety: the final labels are always put back
+  setTimeout(end, 5500);   // safety: the final labels are always put back
 }
 function mergeFx(tags) {
   if (!tags) return;
@@ -2629,7 +2658,7 @@ document.addEventListener("click", async ev => {
     return;
   }
   // progress
-  if (act === "plw-" || act === "plw+") { planWeek = Math.min(maxWeek(), Math.max(0, planWeek + (act === "plw+" ? 1 : -1))); render(); return; }
+  if (act === "plw-" || act === "plw+") { const w0 = planWeek; planWeek = Math.min(maxWeek(), Math.max(0, planWeek + (act === "plw+" ? 1 : -1))); render(); if (planWeek !== w0) dealDays($("view"), act === "plw+" ? 1 : -1); return; }
   if (act === "pdown" || act === "pup") { pWeek = Math.min(24, Math.max(0, pWeek + (act === "pup" ? 1 : -1))); render(); return; }
   if (act === "acceptall") {
     const data = [], r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []);
@@ -2819,6 +2848,19 @@ function liveCalibrate(x, k) {
   if (q >= t + 2 && W > w) x._bump = { up: true, w: W, msg: "Stronger than the plan today." };
   else if ((x.week <= 2 ? r < lo : (q <= t - 2 || r < lo)) && W < w) x._bump = { up: false, w: W, msg: "Heavier than planned. Drop a little to stay on target." };
 }
+/* G2 (1.75.0): a lift moved in Session tools is picked up (lifts on a bigger shadow) and the other rows slide under it (FLIP) */
+function reorderFx(picked, redraw) {
+  const q = () => [...document.querySelectorAll("#tools .busyrow[data-r]")], at = new Map(q().map(e => [e.dataset.r, e.getBoundingClientRect().top]));
+  redraw();
+  if (reduceMotion || !document.body.animate) return;
+  q().forEach(e => {
+    const y0 = at.get(e.dataset.r); if (y0 == null) return; const dy = y0 - e.getBoundingClientRect().top; if (!dy && +e.dataset.r !== picked) return;
+    if (+e.dataset.r === picked) { e.classList.add("lift"); setTimeout(() => e.classList.remove("lift"), 560);
+      e.animate([{ transform: `translateY(${dy}px)` }, { transform: `translateY(${dy * .5}px) scale(1.04) rotate(-1.5deg)`, offset: .4 }, { transform: "none" }], { duration: 560, easing: "cubic-bezier(.3,.9,.4,1)" }); }
+    else e.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 420, delay: 40, easing: "cubic-bezier(.34,1.2,.5,1)", fill: "backwards" });
+  });
+  if (picked != null) haptic("tap");
+}
 function openTools() {
   const k = week + "|" + day, m = ls.get("gl.mode", {})[k] || {}, rs = dayRows(week, day);
   let el = $("tools"); if (!el) { el = document.createElement("div"); el.id = "tools"; el.className = "sheet"; document.body.append(el); }
@@ -2829,7 +2871,7 @@ function openTools() {
     <section class="card"><h2>Energy</h2><p class="sub">80%: one set less on isolation. 60%: one set less on everything but the first big lift.</p>${ch("energy", [["", "100%"], [80, "80%"], [60, "60%"]])}</section>
     <section class="card"><h2>Away from your gym?</h2><p class="sub">Pick what the gym has. Each exercise you cannot do shows the closest swap for the same muscles.</p><div class="chips eq" style="--n:2" data-mode="kit">${Object.entries(KITS).map(([v, l]) => `<button type="button" data-v="${v}" class="${(m.kit || "full") === v ? "on" : ""}">${l}</button>`).join("")}</div></section>
     <section class="card"><h2>Share this workout</h2><p class="sub">A link a friend can open in one tap. People without the app see a preview page.</p><button type="button" class="btn alt full" data-act="steal">Share link</button></section>
-    <section class="card"><h2>Equipment busy?</h2><p class="sub">Tap Later to move a lift to the end. Warm-ups follow the new order.</p><div class="plist">${rs.filter(x => loggedSets(x) < x.sets).map(x => `<div class="busyrow"><b>${esc(shortName(x))}</b><button type="button" class="btn alt" data-busy="${x.r}">Later</button><button type="button" class="btn alt" data-busyswap="${x.r}">Swap</button></div>`).join("") || `<p class="sub">Everything is done.</p>`}</div>
+    <section class="card"><h2>Equipment busy?</h2><p class="sub">Tap Later to move a lift to the end. Warm-ups follow the new order.</p><div class="plist">${rs.filter(x => loggedSets(x) < x.sets).map(x => `<div class="busyrow" data-r="${x.r}"><b>${esc(shortName(x))}</b><button type="button" class="btn alt" data-busy="${x.r}">Later</button><button type="button" class="btn alt" data-busyswap="${x.r}">Swap</button></div>`).join("") || `<p class="sub">Everything is done.</p>`}</div>
     ${(ls.get("gl.order", {})[k] || []).length ? `<button type="button" class="btn alt full" data-act="resetorder" style="margin-top:10px">Back to the planned order</button>` : ""}</section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
@@ -2844,10 +2886,10 @@ document.addEventListener("click", ev => {
   if (mc) { const all = ls.get("gl.mode", {}), m = all[k] || {}; m[mc.dataset.mode] = mc.dataset.mode === "kit" ? (t.dataset.v === "full" ? null : t.dataset.v) : (t.dataset.v ? +t.dataset.v : null); all[k] = m; ls.set("gl.mode", all); openTools(); return; }
   if (t.dataset.busy || t.dataset.busyswap) {
     const r = +(t.dataset.busy || t.dataset.busyswap), rs = dayRows(week, day), all = ls.get("gl.order", {});
-    if (t.dataset.busy) { const ord = rs.map(x => x.r).filter(v => v !== r); ord.push(r); all[k] = ord; ls.set("gl.order", all); openTools(); return; }
+    if (t.dataset.busy) { const ord = rs.map(x => x.r).filter(v => v !== r); ord.push(r); all[k] = ord; ls.set("gl.order", all); reorderFx(r, openTools); return; }
     $("tools").classList.remove("on"); openPicker("swap", rows.find(x => x.r === r)); return;
   }
-  if (t.dataset.act === "resetorder") { const all = ls.get("gl.order", {}); delete all[k]; ls.set("gl.order", all); openTools(); }
+  if (t.dataset.act === "resetorder") { const all = ls.get("gl.order", {}); delete all[k]; ls.set("gl.order", all); reorderFx(null, openTools); }
 }, true);
 function autoAdvance(x) {
   const rs = dayRows(week, day), sl = slides(rs), k = slideIx(rs, x), g = sl[k] || [x];
@@ -3989,7 +4031,36 @@ function obGo(d) {
   ob.dir = d; ob.step = Math.max(0, Math.min(OB.length - 1, ob.step + d));
   haptic("tap"); obShow();
 }
+/* A2 (1.75.0): the wait at the end of setup. Plates slide onto a bar, one pair per step, each step ticks, then the bar
+   lifts and the plan is stamped ready. About 2.4 s; a tap anywhere skips it. */
+function planBuildFx(host) {
+  if (reduceMotion || !host || !host.animate) return Promise.resolve();
+  const steps = ["Reading your goals", "Picking your split", "Setting start loads"], P = [[64, "var(--red)"], [50, "var(--blu)"], [36, "var(--grn)"]];
+  const o = document.createElement("div"); o.className = "pbuild";
+  o.innerHTML = `<div class="pbin"><div class="pbb"><div class="pbbar"></div></div><ul>${steps.map(t => `<li><b></b>${t}</li>`).join("")}</ul><span class="pbstamp">Plan ready</span></div>`;
+  host.append(o);
+  const bar = o.querySelector(".pbbar"), li = [...o.querySelectorAll("li")], st = o.querySelector(".pbstamp"), E = "cubic-bezier(.34,1.4,.5,1)";
+  let done = false, tm = [];
+  return new Promise(res => {
+    const fin = () => { if (done) return; done = true; tm.forEach(clearTimeout); o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: "forwards" }).finished.then(() => { o.remove(); res(); }); };
+    o.addEventListener("pointerdown", fin);
+    const at = (ms, f) => tm.push(setTimeout(() => { if (!done) f(); }, ms));
+    P.forEach(([h, c], k) => {
+      at(250 + k * 520, () => {
+        [-1, 1].forEach(sd => { const p = document.createElement("i"); p.style.cssText = `height:${h}px;margin-top:${-h / 2}px;background:${c};${sd < 0 ? "left" : "right"}:${18 + (2 - k) * 13}px`; bar.append(p);
+          p.animate([{ transform: `translateX(${sd * -80}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 360, easing: E }); });
+      });
+      at(250 + k * 520 + 320, () => { bar.animate([{ transform: "translateY(2px)" }, { transform: "translateY(-1px)" }, { transform: "none" }], { duration: 180 }); haptic();
+        li[k].classList.add("on"); li[k].firstChild.textContent = "✓"; li[k].firstChild.animate([{ transform: "scale(1.9) rotate(-14deg)" }, { transform: "none" }], { duration: 300, easing: E }); });
+    });
+    at(1900, () => { bar.parentElement.animate([{ transform: "none" }, { transform: "translateY(-16px)" }], { duration: 380, easing: "cubic-bezier(.3,.7,.3,1)", fill: "forwards" });
+      st.animate([{ transform: "scale(2.2) rotate(-12deg)", opacity: 0 }, { transform: "rotate(-8deg)", opacity: 1 }], { duration: 300, easing: "cubic-bezier(.2,.9,.3,1.2)", fill: "forwards" }); haptic("ok"); });
+    at(2700, fin); at(6000, fin);
+  });
+}
 async function obFinish(quick) {
+  if (ob && ob.building) return;
+  if (!quick && ob) { ob.building = true; await planBuildFx($("onboard")); if (!ob) return; }
   if (!quick && (ob.gym || "").trim()) { const g = addGym(ob.gym.trim(), ob.gymPos || null); settings.gymMain = settings.gymMain || g.id; if (ob.gymPos) settings.gymGeo = true; saveSettings(); }
   if (!quick) {
     settings.name = ob.name.trim() || settings.name; settings.height = String(Math.round(ob.hcm));
