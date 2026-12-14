@@ -600,13 +600,43 @@ function celebrate(el, n = 40, big) {
    R2 short session (low-priority day): Readiness 2 or less AND (that short night OR yesterday's stress 4-5);
       or 2 short nights in a row; or one night under 4 h. One night or one stress rating alone never shortens the session.
    Soreness alone never changes the week (R5, see sugOf). Every message says train: none offers a day off. */
+/* The shared baseline function (1.67.0; Recovery Encyclopedia 24.2, build step 3 of 24.4). Every threshold is a Grade D choice.
+   A signal is judged against the person's own recent normal, never against other people:
+   - baseline = days -35 to -8 before day i; centre = median; spread = MAD x 1.4826, never under the signal's floor;
+   - values beyond 3.5 robust SD are left out (24.5); no gap is filled; a gap of 14 days or more restarts the baseline;
+   - the current value is the 7-day mean (4 or more valid days); a flag = more than 0.5 SD in the bad direction;
+   - below the minimum data (10 days for check-ins, 14 nights for a wearable) there is no baseline yet.
+   get(k) returns the value of day k, or null. opt: { floor, need, bad: -1 (lower is worse) or 1 (higher is worse) }. */
+function baseStat(i, get, opt) {
+  const vals = []; let gap = 0;
+  for (let k = i - 8; k >= i - 35 && k >= 0; k--) { const v = get(k); if (v == null || !isFinite(v)) { if (++gap >= 14) break; continue; } gap = 0; vals.push(v); }
+  const med = a => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+  const out = { n: vals.length, need: opt.need, ready: false, centre: null, sd: null, cur: null, z: null, flag: false };
+  if (vals.length < opt.need) return out;
+  let c = med(vals), sd = Math.max(opt.floor, med(vals.map(v => Math.abs(v - c))) * 1.4826);
+  const kept = vals.filter(v => Math.abs(v - c) <= 3.5 * sd); if (kept.length >= opt.need && kept.length < vals.length) { out.n = kept.length; c = med(kept); sd = Math.max(opt.floor, med(kept.map(v => Math.abs(v - c))) * 1.4826); }
+  const week = []; for (let k = i; k > i - 7 && k >= 0; k--) { const v = get(k); if (v != null && isFinite(v)) week.push(v); }
+  out.ready = true; out.centre = c; out.sd = sd;
+  if (week.length >= 4) { out.cur = week.reduce((a, b) => a + b, 0) / week.length; out.z = (out.cur - c) / sd; out.flag = out.z * opt.bad > 0.5; }
+  return out;
+}
+const BASE = { ready: { col: "AZ", floor: 0.5, need: 10, bad: -1 }, hrv: { col: "U", floor: 0.10, need: 14, bad: -1, ln: true }, rhr: { col: "V", floor: 2, need: 14, bad: 1 } };
+const baseOfSig = (i, k) => { const b = BASE[k]; return baseStat(i, d => { const v = num(dval(d, b.col)); return v == null || (b.ln && v <= 0) ? null : b.ln ? Math.log(v) : v; }, b); };
+/* autonomic flag (R8): the 7-day HRV is down or the 7-day resting heart rate is up against the person's own baseline.
+   The two count once. It never acts alone: it is only a second signal beside a low Readiness check-in (R2). */
+const autoFlag = i => baseOfSig(i, "hrv").flag || baseOfSig(i, "rhr").flag;
 const nightH = i => { const s = num(dval(i, "AC")); if (s != null) return s; const b = num(dval(i, "AB")); return b == null ? null : b - 0.5; };
 function recRules(i) {
   const rd = num(dval(i, "AZ")), st = num(dval(i - 1, "BE")), h0 = nightH(i), h1 = i > 0 ? nightH(i - 1) : null;
   const lowR = rd != null && rd <= 2, s0 = h0 != null && h0 < 6, s1 = h1 != null && h1 < 6, s4 = h0 != null && h0 < 4, hiSt = st != null && st >= 4;
-  const lpd = (lowR && (s0 || hiSt)) || (s0 && s1) || s4;
-  const why = [lowR ? "readiness " + rd : "", s4 ? "under 4 h sleep" : s0 && s1 ? "2 short nights" : s0 ? "under 6 h sleep" : "", lpd && lowR && hiSt ? "high stress yesterday" : ""].filter(Boolean);
-  return { lpd, cap: lpd || lowR || s0, why, any: rd != null || h0 != null };
+  // 1.67.0: Readiness 1.5 or more under the person's own normal also caps effort (R1); an autonomic flag is a second
+  // signal beside low Readiness (R2), on at most 2 days in any 7 (the earlier days are counted without this limit).
+  const bs = rd != null ? baseOfSig(i, "ready") : null, underR = !!bs && bs.ready && rd <= bs.centre - 1.5 && !lowR;
+  const autoLedAt = k => { const r = num(dval(k, "AZ")), a = nightH(k), stp = k > 0 ? num(dval(k - 1, "BE")) : null; return r != null && r <= 2 && !(a != null && a < 6) && !(stp != null && stp >= 4) && autoFlag(k); };
+  let auto = lowR && !s0 && !hiSt && autoFlag(i); if (auto) { let used = 0; for (let k = i - 1; k > i - 7 && k >= 0; k--) if (autoLedAt(k)) used++; if (used >= 2) auto = false; }
+  const lpd = (lowR && (s0 || hiSt)) || (s0 && s1) || s4 || auto;
+  const why = [lowR ? "readiness " + rd : underR ? "readiness " + rd + ", your normal is " + fmtKg(Math.round(bs.centre * 2) / 2) : "", s4 ? "under 4 h sleep" : s0 && s1 ? "2 short nights" : s0 ? "under 6 h sleep" : "", lpd && lowR && hiSt ? "high stress yesterday" : "", auto ? "your wearable's 7-day trend is off your normal" : ""].filter(Boolean);
+  return { lpd, cap: lpd || lowR || s0 || underR, why, any: rd != null || h0 != null, auto, underR, building: bs && !bs.ready ? bs : null };
 }
 /* the effort cap follows the session planned for today only (the check-in is today's) */
 function capToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return false; const i = dailyIndexFor(today0()); return i >= 0 && i < D.daily.length && recRules(i).cap; }
@@ -617,7 +647,7 @@ function readiness(i, code, w) {
   if (r.lpd) return { lvl: "low", text: "Short session today (" + r.why.join(", ") + "): 25–35 min, 2 machine exercises, every set with 2+ reps in reserve. Start it. 25 minutes often turns into 60." };
   if (r.cap) return { lvl: "mid", text: "Train as planned (" + r.why.join(", ") + "). Today every set stops with 2+ reps in reserve. No failure or all-out sets." };
   if (soreHi.length) return { lvl: "mid", text: soreHi.join(", ") + " still sore. Train as planned. Stop those sets with 3 reps in reserve, or use the first alternative." };
-  if (r.any) return { lvl: "mid", text: "Normal day: train as planned." };
+  if (r.any) return { lvl: "mid", text: "Normal day: train as planned." + (r.building ? " Building your baseline: it needs about 3 weeks of check-ins." : "") };
   return null;
 }
 /* contextual cards on Today: surface deeper features when they matter */

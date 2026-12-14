@@ -29,5 +29,6 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | goal-rules | goals change the coach |
 | cardio-rules | coach reads the Cardio tab |
 | machine-link | machine profile link, QR code, import sheet (QR read-back needs `npm i jsqr`; skipped without it) |
+| baseline | shared baseline function (Recovery 24.2), Readiness against the own normal, autonomic second signal |
 
 Add a file to `cases/` with each new feature. Run only that file while you work, and `all.js` once before the pull request.
