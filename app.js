@@ -1104,7 +1104,7 @@ function platePathLine(x, W, bar) {
     const off = prev.slice(k), on = c.slice(k), L = i < loads.length ? loads[i] : W;
     const P = v => String(v);
     return `<span><b>${fmtKg(L)}</b>${on.length ? `<em class="on">+ ${on.map(P).join(", ")}</em>` : ""}${off.length ? `<em class="off">− ${off.map(P).join(", ")}</em>` : ""}${!on.length && !off.length ? "<em>same</em>" : ""}</span>`; });
-  // 1.62.0: one line. Each step = the load, then what goes on (+) and what comes off (−), each side
+  // 1.63.0: one line. Each step = the load, then what goes on (+) and what comes off (−), each side
   return `<div class="ppath"><b>Order</b>${steps.join("")}</div>`;
 }
 function perSetDiff(p) { return !!p && p.s.some(z => z.reps !== "" && z.load && num(z.load) !== num(p.load)); }
@@ -2122,6 +2122,15 @@ document.addEventListener("toggle", ev => {
   const s = ev.target; if (!s.matches || !s.matches("details.msec") || meQ) return;
   s.open ? meOpen.add(s.dataset.ms) : meOpen.delete(s.dataset.ms); ls.set("gl.meOpen", [...meOpen]);
 }, true);
+/* light / dark change: the new look grows out of the button that was tapped, as a ripple (Kyle, 13 Dec).
+   Where the browser has no view transitions, or with reduced motion, the look changes at once. */
+function themeFx(btn, go) {
+  if (reduceMotion || !document.startViewTransition || !btn) { go(); return; }
+  const R = document.documentElement, r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  R.style.setProperty("--vx", x + "px"); R.style.setProperty("--vy", y + "px");
+  R.style.setProperty("--vr", Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + "px");
+  R.classList.add("vtwipe"); document.startViewTransition(go).finished.finally(() => R.classList.remove("vtwipe"));
+}
 function applyTheme() {
   applyAccent(); const R = document.documentElement, t = settings.theme || "auto"; if (t === "auto") delete R.dataset.theme; else R.dataset.theme = t;
   // accessibility: colour vision (safe / grey), text size (l / xl), motion (less), contrast (more)
@@ -2176,9 +2185,7 @@ document.addEventListener("click", async ev => {
   if (sc && sc.dataset.set === "source") { sourceSet(b.dataset.v); render(); return; }
   if (sc) { const k = sc.dataset.set; let v = b.dataset.v; if (k === "sound" || k === "haptics") v = v === "true"; settings[k] = v; saveSettings();
     const go = () => { applyTheme(); if (k === "activity" || k === "nutri") nutriApply(); render(); };
-    // light / dark change: the new look wipes across the screen (where the browser can do it)
-    if (k === "theme" && !reduceMotion && document.startViewTransition) { const R = document.documentElement; R.classList.add("vtwipe"); document.startViewTransition(go).finished.finally(() => R.classList.remove("vtwipe")); }
-    else go();
+    if (k === "theme") themeFx(b, go); else go();
     return; }
   if ((act === "cal-" || act === "cal+") && settings.nutri === "auto") {   // worked-out calories: keep the change as an offset, so it survives the next re-calculation
     settings.kcalAdj = (num(settings.kcalAdj) || 0) + (act === "cal+" ? 50 : -50); saveSettings(); nutriApply(); render(); return;
@@ -2268,7 +2275,11 @@ document.addEventListener("click", async ev => {
   if (a === "tatoggle") {
     const li = libRowOf(x.plain); if (li < 0) { alertMsg("This exercise is not in the library yet."); return; }
     const on = !isTA(x); const v = D.lib[li]; while (v.length < 21) v.push(""); v[20] = on ? "TA" : ""; ls.set("gl.cache", D);
-    rerender(); enqueue([{ range: `Library!U${LIB0 + li}`, values: [[on ? "TA" : ""]] }]); return;
+    rerender(); enqueue([{ range: `Library!U${LIB0 + li}`, values: [[on ? "TA" : ""]] }]);
+    // the card was drawn again, so the thumb is rolled across by script (motion lab I4)
+    const th = document.querySelector(`.card[data-i="${cardEl.dataset.i}"] .tatog .trk i`);
+    if (th && th.animate && !reduceMotion) th.animate([{ transform: on ? "none" : "translateX(20px)" }, { transform: on ? "translateX(20px) rotate(90deg)" : "rotate(-90deg)" }], { duration: 320, easing: "cubic-bezier(.3,1.4,.5,1)" });
+    return;
   }
   if (a === "ld-" || a === "ld+") { const v = num(ld.value) || 0, st = stepFor(x, v); ld.value = fmtKg(Math.max(0, v + (a === "ld+" ? st : -st))); ld.dispatchEvent(new Event("change", { bubbles: true })); return; }
   if (a === "part") { const se = b.closest(".set"), cur = +(se.dataset.part || 0), nx = (cur + 1) % 5; se.dataset.part = nx ? String(nx) : ""; b.innerHTML = (+se.dataset.k + 1) + (nx ? `<small>+${nx}</small>` : ""); if (x.s[+se.dataset.k].reps !== "") { x.s[+se.dataset.k].part = se.dataset.part; writeLog(x, "sets"); } return; }
@@ -3433,11 +3444,24 @@ function obShow(swap) {
   const stage = $("obStage"); if (!stage) return;
   const old = stage.querySelector(".obpage:not(.out-f):not(.out-b)"), pg = document.createElement("div");
   pg.className = "obpage " + (old ? (ob.dir > 0 ? "in-f" : "in-b") : "in-0") + " ob-" + OB[ob.step];
-  pg.innerHTML = obPage();
+  pg.innerHTML = obPage(); if (!swap) obWords(pg);
   if (old && swap) { old.replaceWith(pg); pg.classList.remove("in-f", "in-b"); pg.classList.add("same"); }
   else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), 380); } stage.append(pg); stage.scrollTop = 0; }
   wheelInit(pg); rankInit(pg); obFit(pg); obFoot();
   if (OB[ob.step] === "name" && !swap) { const i = $("obName"); i.addEventListener("input", () => { ob.name = i.value; obNameSize(i); const a = $("obAva"), t = esc(obInitials(i.value)); if (a && a.firstChild.textContent !== obInitials(i.value)) { a.innerHTML = `<span>${t}</span>`; a.classList.remove("tapped"); void a.offsetWidth; a.classList.add("tapped"); } obFoot(); }); setTimeout(() => i.focus({ preventScroll: true }), 60); }
+}
+/* the headline of a setup page rises word by word (motion lab A3) */
+function obWords(pg) {
+  const h = pg.querySelector("h1"); if (reduceMotion || !h) return;
+  let n = 0; const tw = document.createTreeWalker(h, NodeFilter.SHOW_TEXT), nodes = []; while (tw.nextNode()) nodes.push(tw.currentNode);
+  for (const t of nodes) {
+    const f = document.createDocumentFragment();
+    for (const part of t.textContent.split(/(\s+)/)) {
+      if (!part) continue; if (/^\s+$/.test(part)) { f.append(" "); continue; }
+      const s = document.createElement("span"); s.className = "obw"; s.style.setProperty("--w", n++); s.textContent = part; f.append(s);
+    }
+    t.replaceWith(f);
+  }
 }
 function obGo(d) {
   if (d > 0 && !obValid()) return;
@@ -3511,7 +3535,7 @@ document.addEventListener("click", ev => {
     if (n < 0) pop(); obFoot(); return;
   }
   if (b.dataset.obsw) { const k = b.dataset.obsw, on = settings[k] === false; settings[k] = on; saveSettings(); b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); if (on) haptic("tap"); if (k === "sound" && on) { audioInit(); beep(); } return; }
-  if (b.closest("[data-obtheme]")) { settings.theme = b.dataset.v; saveSettings(); applyTheme(); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); return; }
+  if (b.closest("[data-obtheme]")) { settings.theme = b.dataset.v; saveSettings(); themeFx(b, applyTheme); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); return; }
   if (b.dataset.obskin) { ob.skin = settings.skin = b.dataset.obskin; saveSettings(); applyTheme(); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); return; }
   if (b.dataset.jump) { ob.dir = -1; ob.step = OB.indexOf(b.dataset.jump); haptic("tap"); obShow(); return; }
 }, true);
@@ -4231,7 +4255,7 @@ function lastNote(x) {
   const txt = String(p.notes || "").split(" · ").map(t => t.trim()).filter(t => t && !/^(Voice|swap):/i.test(t)).join(" · "); if (!txt) return "";
   let push = "";
   if (HOLD_NOTE.test(txt)) { const c = coach(x), was = num(p.load); if (c && c.load != null && was != null && c.load > was) push = `<div class="vlast push"><b>Coach</b> Your note says hold, but last time's reps and RIR say you are ready for ${esc(fmtL(mk(x), c.load))}${c.why ? " (" + esc(c.why) + ")" : ""}. Your call.</div>`; }
-  // 1.62.0: the note is closed by default (most notes repeat the setup the card shows already). The "Last note" pill
+  // 1.63.0: the note is closed by default (most notes repeat the setup the card shows already). The "Last note" pill
   // opens it. It starts open only when the coach pushes back on it, because that line refers to the note.
   const open = !!push || noteOpen.has(x.plain);
   return `<div class="vlast" data-lnote${open ? "" : " hidden"}><b>Your note from last time</b> ${esc(txt)}</div>${push}`;
