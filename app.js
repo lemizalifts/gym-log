@@ -5185,31 +5185,37 @@ function stepChart(days, g) {
     <div class="cdread" aria-live="polite">${sel ? `<b>${sel.v.toLocaleString("en-GB")} steps</b> ${esc(fmtDate(sel.dt))}${sel.v >= g ? " · goal met" : sel.v ? " · " + (g - sel.v).toLocaleString("en-GB") + " short of the goal" : ""}` : `<span class="sub">Tap a day to see its steps.</span>`}</div>`;
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-cdday]"); if (!b) return; const j = +b.dataset.cdday; cdSel = cdSel === j ? -1 : j; haptic && haptic("tap"); render(); });
+/* Cardio page (1.71.0, Kyle's pick "C: week strip and quick log", 14 Dec): one 7-day strip shows steps (bar against the
+   goal) and cardio minutes (tag) together; the log is type tiles, one-tap minute presets and a 3-part effort switch.
+   Heart rate, details and the typed steps / goal are one tap away. Same fields and sheet writes as before. */
 function viewCardio() {
   if (D.cardio === undefined) { loadCardio(); return `<section class="card"><p class="sub">Loading…</p></section>`; }
-  const t0 = today0(), ti = dailyIndexFor(t0), g = stepGoal();
-  const days = [...Array(7)].map((_, k) => { const dt = new Date(t0.getTime() - (6 - k) * dayMs), i = dailyIndexFor(dt); return { dt, v: i >= 0 && i < (D.daily || []).length ? num(dval(i, "AX")) || 0 : 0 }; });
-  const logged = days.filter(d => d.v), avg = logged.length ? Math.round(logged.reduce((a, d) => a + d.v, 0) / logged.length) : 0;
+  const t0 = today0(), ti = dailyIndexFor(t0), g = stepGoal(), nf = v => v.toLocaleString("en-GB");
+  const days = [...Array(7)].map((_, k) => { const dt = new Date(t0.getTime() - (6 - k) * dayMs), i = dailyIndexFor(dt); return { dt, iso: isoDay(dt), v: i >= 0 && i < (D.daily || []).length ? num(dval(i, "AX")) || 0 : 0 }; });
+  const logged = days.filter(d => d.v), avg = logged.length ? Math.round(logged.reduce((a, d) => a + d.v, 0) / logged.length) : 0, td = days[6].v;
   const mon = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * dayMs), monK = isoDay(mon);
   const wk = (D.cardio || []).map((r, k) => ({ r, k })).filter(({ r }) => r[0] && r[0] >= monK).sort((a, b) => b.r[0].localeCompare(a.r[0]));
-  const mins = e => wk.filter(({ r }) => r[3] === e).reduce((a, { r }) => a + (num(r[2]) || 0), 0);
-  const eff = v => (CARDIO_E.find(e => e[0] === v) || [, v])[1];
-  return `<section class="card"><h2>Steps</h2>
-    <div class="cdrow"><label>Today<input id="cdSteps" inputmode="numeric" class="txt" value="${ti >= 0 && ti < (D.daily || []).length ? esc(String(dval(ti, "AX"))) : ""}" placeholder="0"></label>
-      <label>Daily goal<input id="cdGoal" inputmode="numeric" class="txt" value="${g}"></label><button type="button" class="btn" data-act="cdsteps">Save</button></div>
-    ${stepChart(days, g)}
-    <p class="sub">${logged.length ? `Last 7 days: ${avg.toLocaleString("en-GB")} a day on average. Goal ${g.toLocaleString("en-GB")}.` : "No steps in the last 7 days yet."}</p></section>
-  <section class="card"><h2>Log cardio</h2>
-    <div class="chips sm cdtypes" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
-    <div class="cdrow"><label>Minutes<input id="cdMin" inputmode="numeric" class="txt" placeholder="30"></label><label>Avg heart rate<input id="cdHr" inputmode="numeric" class="txt" placeholder="optional"></label></div>
-    <label class="cdlbl">How hard</label><div class="chips sm cdeff" data-cd="e">${CARDIO_E.map(([v, l, d]) => `<button type="button" data-v="${v}" class="${cdForm.e === v ? "on" : ""}">${l}<small>${d}</small></button>`).join("")}</div>
-    <input id="cdDet" type="text" class="txt" maxlength="80" placeholder="Details (optional), e.g. 5.5 km/h at 12% incline">
-    <button type="button" class="btn full" data-act="cdsave" style="margin-top:10px">Save session</button><p class="hint" id="cdmsg"></p></section>
-  <section class="card"><h2>This week</h2>${wk.length ? `<p class="sub">${CARDIO_E.map(([v, l]) => mins(v) ? `${l} ${mins(v)} min` : "").filter(Boolean).join(" · ")}</p><div class="plist">${wk.map(({ r, k }) =>
-      `<div class="cditem"><span><b>${esc(r[1])} · ${esc(r[2])} min</b><span class="sub">${esc(fmtDate(new Date(r[0] + "T00:00")))} · ${esc(eff(r[3]))}${r[5] ? " · " + esc(r[5]) + " bpm" : ""}${r[4] ? " · " + esc(r[4]) : ""}</span></span><button type="button" class="iconbtn" data-cddel="${k}" aria-label="Delete">✕</button></div>`).join("")}</div>`
-    : `<p class="sub">No cardio logged since Monday.</p>`}${cardioNote() ? `<p class="sub" id="cdnote">${esc(cardioNote())}</p>` : ""}<details class="more"><summary>How the coach uses this</summary><p class="hint">It counts cardio in your calorie target (automatic targets only), checks the weekly dose, and tells you when hard cardio sits next to leg work.</p></details></section>`;
+  const mins = e => wk.filter(({ r }) => r[3] === e).reduce((a, { r }) => a + (num(r[2]) || 0), 0), tot = mins("easy") + mins("mod") + mins("hard");
+  const eff = v => (CARDIO_E.find(e => e[0] === v) || [, v])[1], dn = dt => ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][dt.getDay()];
+  const stepsVal = ti >= 0 && ti < (D.daily || []).length ? esc(String(dval(ti, "AX"))) : "";
+  const list = wk.length ? `<div class="plist cl-list">${wk.map(({ r, k }) => `<div class="cditem"><span><b>${esc(r[1])} · ${esc(r[2])} min</b><span class="sub">${esc(fmtDate(new Date(r[0] + "T00:00")))} · ${esc(eff(r[3]))}${r[5] ? " · " + esc(r[5]) + " bpm" : ""}${r[4] ? " · " + esc(r[4]) : ""}</span></span><button type="button" class="iconbtn" data-cddel="${k}" aria-label="Delete">✕</button></div>`).join("")}</div>` : `<p class="sub">No cardio logged since Monday.</p>`;
+  const note = cardioNote() ? `<p class="sub" id="cdnote">${esc(cardioNote())}</p>` : "";
+  const effSeg = `<div class="cl-seg" data-cd="e">${CARDIO_E.map(([v, l, d]) => `<button type="button" data-v="${v}" class="${cdForm.e === v ? "on" : ""}">${l}<small>${d}</small></button>`).join("")}</div>`;
+  const stepForm = `<div class="cl-g3"><label class="cl-f"><span class="cl-lab">Today</span><input id="cdSteps" inputmode="numeric" class="cl-in" value="${stepsVal}" placeholder="0"></label><label class="cl-f"><span class="cl-lab">Daily goal</span><input id="cdGoal" inputmode="numeric" class="cl-in" value="${g}"></label><button type="button" class="btn" data-act="cdsteps" style="height:48px">Save</button></div>`;
+  const save = `<button type="button" class="btn full" data-act="cdsave" style="margin-top:12px">Save session</button><p class="hint" id="cdmsg"></p>`;
+  const byDay = iso => (D.cardio || []).filter(r => r[0] === iso).reduce((a, r) => a + (num(r[2]) || 0), 0);
+  return `<section class="card"><div class="cl-row"><span class="nutlabel">Last 7 days</span><span class="cl-lab">Steps · cardio min</span></div>
+      <div class="cl-week">${days.map((d, k) => `<div class="${k === 6 ? "now" : ""}"><b>${dn(d.dt)}</b><span class="col"><i class="${d.v >= g ? "hit" : ""}" style="height:${Math.min(100, 100 * d.v / g)}%"></i></span><small>${d.v ? (d.v / 1000).toFixed(1) + "k" : "–"}</small><em class="${byDay(d.iso) ? "c" : ""}">${byDay(d.iso) || ""}</em></div>`).join("")}</div>
+      <div class="kpis"><div class="kpi"><div class="v">${nf(td)}</div><div class="l">Steps today</div></div><div class="kpi"><div class="v">${nf(avg)}</div><div class="l">7-day average</div></div><div class="kpi"><div class="v">${tot}<small>/150</small></div><div class="l">Cardio min</div></div></div>${note}</section>
+    <section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
+      <div class="cl-lab" style="margin-top:14px">Minutes</div><div class="cl-pre">${[15, 20, 30, 45, 60].map(v => `<button type="button" data-cdmin="${v}">${v}</button>`).join("")}<input id="cdMin" inputmode="numeric" class="cl-in" placeholder="other"></div>
+      <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}
+      <details class="more"><summary>Heart rate and details</summary><div class="cl-g2" style="margin-top:4px"><label class="cl-f"><span class="cl-lab">Avg heart rate</span><input id="cdHr" inputmode="numeric" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Details</span><input id="cdDet" type="text" class="cl-in t" maxlength="80" placeholder="optional" style="height:48px"></label></div></details>${save}</section>
+    <section class="card"><div class="nutlabel">Sessions since Monday</div>${list}<details class="more"><summary>Type in steps or change the goal</summary>${stepForm}</details></section>`;
 }
+document.addEventListener("input", ev => { if (ev.target.id === "cdMin") document.querySelectorAll("[data-cdmin].on").forEach(z => z.classList.remove("on")); });
 document.addEventListener("click", async ev => {
+  const pm = ev.target.closest("[data-cdmin]"); if (pm) { $("cdMin").value = pm.dataset.cdmin; pm.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === pm)); return; }
   const c = ev.target.closest("[data-cd] button"); if (c) { cdForm[c.parentElement.dataset.cd] = c.dataset.v; c.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === c)); return; }
   const del = ev.target.closest("[data-cddel]");
   if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = ["", "", "", "", "", ""]; enqueue([{ range: `Cardio!A${k + 2}:F${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
