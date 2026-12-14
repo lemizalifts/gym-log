@@ -1375,3 +1375,12 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 /* machine profile link (1.66.0): QR code on white in every theme, so a phone camera reads it from the screen too */
 .qrbox{display:flex;justify-content:center;margin:12px 0}.qrbox svg{width:min(240px,70vw);height:auto;border-radius:8px;border:2px solid var(--line)}
 .machsharebtn{display:block;margin:10px 0 2px}.machshare .txt{width:100%;margin:6px 0 10px}
+
+/* 1.64.0: execution marker (the lifter's own words; own history like a machine variant) */
+.exrow{display:flex;gap:8px;margin-top:10px}.exrow .txt{flex:1;min-width:0;height:44px;font-size:16px}.exrow .btn{height:44px;min-height:44px;padding:0 16px;flex:none}
+.exrow .txt{border:2px solid var(--ink);border-radius:6px;background:var(--card);color:var(--ink);padding:0 10px}
+.exold{flex-wrap:wrap;gap:6px;margin-top:10px}
+.tag.extag{border:1.5px dashed var(--ink);background:var(--card);color:var(--ink)}.tag.extag b{font:700 10px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;margin-right:5px;color:var(--mut)}
+/* 1.63.0: the stepped load rolls like a counter */
+.rollfx{position:fixed;z-index:60;pointer-events:none;overflow:hidden;text-align:center}
+.rollfx span{position:absolute;inset:0;display:block}
