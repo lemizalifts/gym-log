@@ -1103,8 +1103,9 @@ function platePathLine(x, W, bar) {
   const steps = best.path.map((c, i) => { const prev = i ? best.path[i - 1] : []; let k = 0; while (k < prev.length && k < c.length && prev[k] === c[k]) k++;
     const off = prev.slice(k), on = c.slice(k), L = i < loads.length ? loads[i] : W;
     const P = v => String(v);
-    return `<span><b>${fmtKg(L)}</b> ${off.length ? "−" + off.map(P).join(" −") + " " : ""}${on.length ? "+" + on.map(P).join(" +") : (off.length ? "" : "same")}</span>`; });
-  return `<div class="ppath"><b>Load order, each side</b> ${steps.join("<i>›</i>")}</div>`;
+    return `<span><b>${fmtKg(L)}</b>${on.length ? `<em class="on">+ ${on.map(P).join(", ")}</em>` : ""}${off.length ? `<em class="off">− ${off.map(P).join(", ")}</em>` : ""}${!on.length && !off.length ? "<em>same</em>" : ""}</span>`; });
+  // 1.63.0: one line. Each step = the load, then what goes on (+) and what comes off (−), each side
+  return `<div class="ppath"><b>Order</b>${steps.join("")}</div>`;
 }
 function perSetDiff(p) { return !!p && p.s.some(z => z.reps !== "" && z.load && num(z.load) !== num(p.load)); }
 function setsText(p) {
@@ -1272,7 +1273,7 @@ function card(x, i) {
   const loadVal = (r3own && loggedSets(x) === 1 && !isTA(x) ? fmtKg(co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || ""));
   const wu = warmup(x, num(loadVal)), uni = isUni(x);
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
-  <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length ? "Modifiers · " + mods.length : "＋ Modifiers"}</button></div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}${morph === "out" ? " morph-out" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss && !inSS ? modBadge("SS", ssLabel(rs, ss) + (partner ? " · with " + shortName(partner) : "")) : ""}${mods.map((k, j) => modBadge(k, null, j + (ss && !inSS ? 1 : 0))).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
+  <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length ? "Modifiers · " + mods.length : "＋ Modifiers"}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}${morph === "out" ? " morph-out" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss && !inSS ? modBadge("SS", ssLabel(rs, ss) + (partner ? " · with " + shortName(partner) : "")) : ""}${mods.map((k, j) => modBadge(k, null, j + (ss && !inSS ? 1 : 0))).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x)))}</div>
   ${lastNote(x)}${lastVoice(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
@@ -1724,7 +1725,7 @@ function viewProgress() {
   // anchors
   const anchorCols = [43,44,45,46,47,48,49];
   const names = ["Pendulum squat (D1)","Incline press machine (30°) (D2)","Chest-supported T-bar row (D2)","Lat pulldown, neutral close (D2)","Romanian deadlift (D3)","Hack squat (D3)","Converging chest press (D4)"];
-  h += `<section class="card"><h2>Anchor lifts</h2><div class="sub">Set-1 index = load × (1 + (reps + RIR) / 30). Up = stronger in that rep range.</div><table class="t"><tr><th>Lift</th><th></th><th style="text-align:right">Wk ${w}</th></tr>
+  h += `<section class="card"><h2>Anchor lifts</h2><div class="sub">First-set index by week. Up = stronger.</div><table class="t"><tr><th>Lift</th><th></th><th style="text-align:right">Wk ${w}</th></tr>
     ${anchorCols.map((c, k) => { const series = D.review.slice(1, w + 1).map(r => num((r || [])[c])); return `<tr><td>${esc(names[k])}</td><td>${spark(series)}</td><td class="n">${esc(rv(w, c) || "–")}</td></tr>`; }).join("")}</table></section>`;
   S.anchors = h; h = "";
   // recovery
@@ -1736,12 +1737,12 @@ function viewProgress() {
   const prList = rows.filter(x => loggedSets(x) && isPR(x)).sort((a, b) => tkey(b) - tkey(a)).slice(0, 8);
   S.prs = `<section class="card"><h2>Personal bests</h2>${prList.length ? `<div class="plist">${prList.map(x => `<button type="button" data-hist="${esc(x.plain)}"><b>${esc(nice(x.plain))}</b><span>${x.week === 0 ? "Intro" : "Week " + x.week} · ${esc(setsText(x))}</span></button>`).join("")}</div>` : `<p class="sub">No bests yet. A best is a first set that beats every earlier session of that exercise.</p>`}</section>`;
   const exs = [...new Set(rows.filter(loggedSets).map(x => x.plain))].sort();
-  S.exlist = `<section class="card"><h2>Every exercise</h2><p class="sub">Tap one for its full history.</p><div class="plist">${exs.map(n => `<button type="button" data-hist="${esc(n)}"><b>${esc(nice(n))}</b><span>${sessionsOf({ plain: n, week: 99, day: "D6" }).length} sessions</span></button>`).join("") || `<p class="sub">Nothing logged yet.</p>`}</div></section>`;
+  S.exlist = `<section class="card"><details class="more big"><summary><h2>Every exercise</h2><span class="sub">${exs.length} · tap for history</span></summary><div class="plist exgrid">${exs.map(n => `<button type="button" data-hist="${esc(n)}"><b>${esc(nice(n))}</b><span>${(k => k + (k === 1 ? " session" : " sessions"))(sessionsOf({ plain: n, week: 99, day: "D6" }).length)}</span></button>`).join("") || `<p class="sub">Nothing logged yet.</p>`}</div></details></section>`;
   const st = streaks(), bd = badges(), recs = records(), bdNew = ls.get("gl.badgesNew", []) || [];
   S.streak = `<section class="card"><div class="kpis"><div class="kpi"><div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
     ${[...new Set(bd.map(b => b[0]))].map(f => `<div class="bdfam"><b>${f}</b><div class="badges">${bd.filter(b => b[0] === f).map(([, n, ok, r]) => `<span class="badge ${ok ? "ok" : "lock"}${ok && bdNew.includes(n) ? " bnew" : ""}" ${ok && bdNew.includes(n) ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : ""} style="--rc:${rarityCol(r)}" title="${RARITY_N[r]}">${ok ? "✓ " : ""}${esc(n)}</span>`).join("")}</div></div>`).join("")}
     <div class="rlegend">${RARITY.map((_, k) => `<span><i style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
-  S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, plus life-adjusted records: your best on low sleep, red recovery, a deficit day or a comeback.</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(nice(keyOf(r.y)) + (r.y.vr ? " @ " + r.y.vr : ""))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet. Beat an earlier session of any exercise to start the list.</p>`}</section>`;
+  S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, and bests on a hard day (low sleep, red recovery, a deficit, a comeback).</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(nice(keyOf(r.y)) + (r.y.vr ? " @ " + r.y.vr : ""))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet.</p>`}</section>`;
   const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
   if (sub === "body" && settings.drive) drawPhotos();
@@ -4002,14 +4003,14 @@ function compData() {
 const compChip = (k, est) => `<span class="cbadge${k === 9 && !cvOn() ? " prism" : ""}" style="--cc:${k === 9 && !cvOn() ? "#fff" : compBg(k)};--ci:${compInk(k)}${k === 9 && !cvOn() ? ";background:" + COMP_PRISM : ""}">${k + 1}</span>`;
 function compCard() {
   const L = compData(), sex = settings.std === "f" ? "women's" : "men's";
-  if (!L.length) return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Log a barbell back squat, bench press or deadlift (or a snatch, clean and jerk, log press, axle lift or Atlas stone) to see where it would place at a meet, from your local gym up to the all-time record.</p></section>`;
+  if (!L.length) return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Log a squat, bench press or deadlift (or a weightlifting or strongman lift) to see its level at a meet.</p></section>`;
   const kgT = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
-  return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Your best set on each competition lift as a 1-rep max, against ${sex} meet results in your bodyweight class. Tap a lift for its full ladder.</p>
+  return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Best 1-rep max against ${sex} meet results in your class. Tap a lift for the ladder.</p>
     <div class="clist">${L.map(p => { const lv = COMP_LV[p.k], e = p.est[p.k], nx = p.next;
       return `<details class="crow"><summary>${compChip(p.k)}<span class="cn"><b>${esc(p.label)}</b><small>${kgT(p.kg)} kg · ${p.open ? "open class" : esc(p.cls) + " kg class"}${p.parts ? "" : p.b.r === 1 ? " · single" : ` · from ${esc(String(p.b.w))} × ${p.b.r}`}${p.b && p.b.tng ? " · touch-and-go (log a paused set for meet form)" : p.b && p.b.paused ? " · paused" : ""}</small></span><span class="cl"><b>${esc(lv[0])}</b>${e ? '<i class="cest" title="Our own estimate: meet results for this level are thin">est.</i>' : ""}<small>${nx == null ? "Top of the ladder" : `${kgT(p.cut[nx] - p.kg)} kg to ${esc(COMP_LV[nx][0])}`}</small></span></summary>
         <table class="t cladder">${[9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map(i => `<tr class="${i === p.k ? "on" : ""}"><td>${compChip(i)}</td><td>${esc(COMP_LV[i][0])}${p.est[i] ? ' <i class="cest">est.</i>' : ""}</td><td class="n">${i === 0 ? "under " + kgT(p.cut[1]) : kgT(p.cut[i]) + "+"} kg</td></tr>`).join("")}</table></details>`; }).join("")}</div>
     <div class="tlegend clegend">${COMP_LV.map((l, i) => `<span><i style="background:${compBg(i)}"></i>${esc(l[0])}</span>`).join("")}</div>
-    <p class="hint">Levels: Personal is under 80% of a typical local meet win; Gym / Club is 80% up to it; Local, Regional and National are typical winning lifts at those meets; Global is world top 10, World is the best active lifter and All-Time is the world record. Tested and untested lifters are pooled. <b>est.</b> = our own estimate where meet results are thin. Your 1-rep max is estimated from sets of 10 reps or fewer, so a meet single may differ.</p></section>`;
+    <details class="more"><summary>What the levels mean</summary><p class="hint">Levels: Personal is under 80% of a typical local meet win; Gym / Club is 80% up to it; Local, Regional and National are typical winning lifts at those meets; Global is world top 10, World is the best active lifter and All-Time is the world record. Tested and untested lifters are pooled. <b>est.</b> = our own estimate where meet results are thin. Your 1-rep max is estimated from sets of 10 reps or fewer, so a meet single may differ.</p></details></section>`;
 }
 let sWin = "now", sSel = "";
 function strengthCard() {
@@ -4318,8 +4319,18 @@ function lastNote(x) {
   const txt = String(p.notes || "").split(" · ").map(t => t.trim()).filter(t => t && !/^(Voice|swap):/i.test(t)).join(" · "); if (!txt) return "";
   let push = "";
   if (HOLD_NOTE.test(txt)) { const c = coach(x), was = num(p.load); if (c && c.load != null && was != null && c.load > was) push = `<div class="vlast push"><b>Coach</b> Your note says hold, but last time's reps and RIR say you are ready for ${esc(fmtL(mk(x), c.load))}${c.why ? " (" + esc(c.why) + ")" : ""}. Your call.</div>`; }
-  return `<div class="vlast"><b>Your note from last time</b> ${esc(txt)}</div>${push}`;
+  // 1.63.0: the note is closed by default (most notes repeat the setup the card shows already). The "Last note" pill
+  // opens it. It starts open only when the coach pushes back on it, because that line refers to the note.
+  const open = !!push || noteOpen.has(x.plain);
+  return `<div class="vlast" data-lnote${open ? "" : " hidden"}><b>Your note from last time</b> ${esc(txt)}</div>${push}`;
 }
+const noteOpen = new Set();
+const hasLastNote = x => { const p = sessionsOf(x)[0]; return !!p && String(p.notes || "").split(" · ").some(t => t.trim() && !/^(Voice|swap):/i.test(t.trim())); };
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-a=lnote]"); if (!b) return; ev.stopImmediatePropagation();
+  const c = b.closest(".card[data-i]"), x = c && rows[+c.dataset.i], el = c && c.querySelector("[data-lnote]"); if (!x || !el) return;
+  const on = el.hidden; el.hidden = !on; b.setAttribute("aria-expanded", on); on ? noteOpen.add(x.plain) : noteOpen.delete(x.plain);
+}, true);
 function lastVoice(x) { const p = sessionsOf(x)[0], m = p ? [...(p.notes || "").matchAll(/Voice: ([^·]*)/g)].map(v => v[1].trim()) : []; return m.length ? `<div class="vlast"><b>You said last time</b> ${esc(m.join(". "))}</div>` : ""; }
 
 /* ================= COLOUR THEMES (brand-safe pairs) ================= */
@@ -5144,20 +5155,20 @@ function viewCardio() {
   const wk = (D.cardio || []).map((r, k) => ({ r, k })).filter(({ r }) => r[0] && r[0] >= monK).sort((a, b) => b.r[0].localeCompare(a.r[0]));
   const mins = e => wk.filter(({ r }) => r[3] === e).reduce((a, { r }) => a + (num(r[2]) || 0), 0);
   const eff = v => (CARDIO_E.find(e => e[0] === v) || [, v])[1];
-  return `<section class="card"><h2>Steps</h2><p class="sub">A wearable import fills these. Type them here if you have none.</p>
+  return `<section class="card"><h2>Steps</h2>
     <div class="cdrow"><label>Today<input id="cdSteps" inputmode="numeric" class="txt" value="${ti >= 0 && ti < (D.daily || []).length ? esc(String(dval(ti, "AX"))) : ""}" placeholder="0"></label>
       <label>Daily goal<input id="cdGoal" inputmode="numeric" class="txt" value="${g}"></label><button type="button" class="btn" data-act="cdsteps">Save</button></div>
     ${stepChart(days, g)}
     <p class="sub">${logged.length ? `Last 7 days: ${avg.toLocaleString("en-GB")} a day on average. Goal ${g.toLocaleString("en-GB")}.` : "No steps in the last 7 days yet."}</p></section>
   <section class="card"><h2>Log cardio</h2>
-    <div class="chips sm" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
+    <div class="chips sm cdtypes" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
     <div class="cdrow"><label>Minutes<input id="cdMin" inputmode="numeric" class="txt" placeholder="30"></label><label>Avg heart rate<input id="cdHr" inputmode="numeric" class="txt" placeholder="optional"></label></div>
-    <label class="cdlbl">How hard</label><div class="chips sm" data-cd="e">${CARDIO_E.map(([v, l, d]) => `<button type="button" data-v="${v}" class="${cdForm.e === v ? "on" : ""}">${l}<small>${d}</small></button>`).join("")}</div>
+    <label class="cdlbl">How hard</label><div class="chips sm cdeff" data-cd="e">${CARDIO_E.map(([v, l, d]) => `<button type="button" data-v="${v}" class="${cdForm.e === v ? "on" : ""}">${l}<small>${d}</small></button>`).join("")}</div>
     <input id="cdDet" type="text" class="txt" maxlength="80" placeholder="Details (optional), e.g. 5.5 km/h at 12% incline">
     <button type="button" class="btn full" data-act="cdsave" style="margin-top:10px">Save session</button><p class="hint" id="cdmsg"></p></section>
   <section class="card"><h2>This week</h2>${wk.length ? `<p class="sub">${CARDIO_E.map(([v, l]) => mins(v) ? `${l} ${mins(v)} min` : "").filter(Boolean).join(" · ")}</p><div class="plist">${wk.map(({ r, k }) =>
       `<div class="cditem"><span><b>${esc(r[1])} · ${esc(r[2])} min</b><span class="sub">${esc(fmtDate(new Date(r[0] + "T00:00")))} · ${esc(eff(r[3]))}${r[5] ? " · " + esc(r[5]) + " bpm" : ""}${r[4] ? " · " + esc(r[4]) : ""}</span></span><button type="button" class="iconbtn" data-cddel="${k}" aria-label="Delete">✕</button></div>`).join("")}</div>`
-    : `<p class="sub">No cardio logged since Monday.</p>`}${cardioNote() ? `<p class="sub" id="cdnote">${esc(cardioNote())}</p>` : ""}<p class="hint">The coach reads this log: it counts cardio in your calorie target (automatic targets only), checks the weekly dose, and tells you when hard cardio sits next to leg work.</p></section>`;
+    : `<p class="sub">No cardio logged since Monday.</p>`}${cardioNote() ? `<p class="sub" id="cdnote">${esc(cardioNote())}</p>` : ""}<details class="more"><summary>How the coach uses this</summary><p class="hint">It counts cardio in your calorie target (automatic targets only), checks the weekly dose, and tells you when hard cardio sits next to leg work.</p></details></section>`;
 }
 document.addEventListener("click", async ev => {
   const c = ev.target.closest("[data-cd] button"); if (c) { cdForm[c.parentElement.dataset.cd] = c.dataset.v; c.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === c)); return; }

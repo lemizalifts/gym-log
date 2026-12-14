@@ -1352,6 +1352,23 @@ html.vtwipe::view-transition-new(root){animation:thrip .7s cubic-bezier(.3,.7,.2
 .pbstick.off{transform:rotate(14deg) translate(30px,-90px);opacity:0}
 @keyframes pbSlap{0%{transform:scale(2.6) rotate(12deg);opacity:0}60%{transform:scale(.92) rotate(-9deg);opacity:1}100%{transform:rotate(-7deg)}}
 
+/* 1.63.0 (Kyle 13 Dec 23:31-23:37): less text, tighter rows */
+.cp-note{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--ink),2px 2px 0 var(--shadow,#121212);color:var(--ink)}
+.cp-note::after{content:"›";margin-left:5px}.cp-note[aria-expanded=true]::after{content:"×"}
+.ppath{gap:4px 10px;font-size:12px;line-height:1.2}
+.ppath>b{margin-right:0}
+.ppath span{padding:0;border:0;background:none;white-space:nowrap;font-family:"Space Mono",ui-monospace,monospace}
+.ppath span+span::before{content:"›";color:var(--mut);margin-right:10px}
+.ppath span b{margin-right:5px}.ppath em{font-style:normal;margin-right:4px}.ppath em.on{color:var(--grn)}.ppath em.off{color:var(--mut)}
+details.more{margin-top:10px}details.more>summary{cursor:pointer;list-style:none;font:700 10px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);padding:6px 0}
+details.more>summary::-webkit-details-marker{display:none}details.more>summary::after{content:" +"}details.more[open]>summary::after{content:" −"}
+details.more.big{margin-top:0}details.more.big>summary{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:0}
+details.more.big>summary{font:inherit;text-transform:none;letter-spacing:0;color:var(--ink)}details.more.big>summary h2{margin:0}details.more.big>summary .sub{font-size:13px;white-space:nowrap}
+details.more.big>summary::after{display:none}details.more.big[open]>.plist{margin-top:12px}
+.plist.exgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.plist.exgrid button{padding:8px 10px;min-width:0}.plist.exgrid button b{font-size:13px;line-height:1.2}
+.cdtypes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}.cdtypes button{min-width:0;padding:0 4px;height:40px;font-size:12px;line-height:1.1;white-space:normal}
+.cdeff{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.cdeff button{min-width:0;height:auto;min-height:48px;padding:6px 4px;flex-direction:column;white-space:normal}
+.cdeff button small{display:block;font-size:10px;line-height:1.15;font-weight:500;opacity:.75;margin-top:2px}
 /* 1.61.0 motion batch 7 (motion lab A3): setup headlines rise word by word */
 .obw{display:inline-block;animation:obW .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--w) * 70ms + 140ms)}
 @keyframes obW{from{opacity:0;transform:translateY(.7em) rotate(4deg)}}
