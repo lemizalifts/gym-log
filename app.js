@@ -379,6 +379,7 @@ function countUp(root) {
 }
 function go() {
   if (location.hash.startsWith("#steal=")) { ls.set("gl.steal", location.hash.slice(7)); history.replaceState(null, "", location.pathname + "#train"); }
+  if (location.hash.startsWith("#machine=")) { ls.set("gl.machlink", location.hash.slice(9)); history.replaceState(null, "", location.pathname + "#train"); }
   if (location.hash === "#quick") { ls.set("gl.quick", Date.now()); history.replaceState(null, "", location.pathname + "#train"); if (D) quickLog(); }
   if ($("tabs").hidden) return;
   const parts = (location.hash.replace("#", "") || "today").split("/");
@@ -394,6 +395,7 @@ function go() {
 function render() {
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   VIEWS[route]();
+  if (ls.get("gl.machlink", "")) { const t = ls.get("gl.machlink", ""); ls.del("gl.machlink"); setTimeout(() => openMachLink(t), 300); }
   if (ls.get("gl.steal", "")) { const t = ls.get("gl.steal", ""); ls.del("gl.steal"); setTimeout(() => openSteal(t), 300); }
 }
 addEventListener("hashchange", go);
@@ -598,13 +600,43 @@ function celebrate(el, n = 40, big) {
    R2 short session (low-priority day): Readiness 2 or less AND (that short night OR yesterday's stress 4-5);
       or 2 short nights in a row; or one night under 4 h. One night or one stress rating alone never shortens the session.
    Soreness alone never changes the week (R5, see sugOf). Every message says train: none offers a day off. */
+/* The shared baseline function (1.67.0; Recovery Encyclopedia 24.2, build step 3 of 24.4). Every threshold is a Grade D choice.
+   A signal is judged against the person's own recent normal, never against other people:
+   - baseline = days -35 to -8 before day i; centre = median; spread = MAD x 1.4826, never under the signal's floor;
+   - values beyond 3.5 robust SD are left out (24.5); no gap is filled; a gap of 14 days or more restarts the baseline;
+   - the current value is the 7-day mean (4 or more valid days); a flag = more than 0.5 SD in the bad direction;
+   - below the minimum data (10 days for check-ins, 14 nights for a wearable) there is no baseline yet.
+   get(k) returns the value of day k, or null. opt: { floor, need, bad: -1 (lower is worse) or 1 (higher is worse) }. */
+function baseStat(i, get, opt) {
+  const vals = []; let gap = 0;
+  for (let k = i - 8; k >= i - 35 && k >= 0; k--) { const v = get(k); if (v == null || !isFinite(v)) { if (++gap >= 14) break; continue; } gap = 0; vals.push(v); }
+  const med = a => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+  const out = { n: vals.length, need: opt.need, ready: false, centre: null, sd: null, cur: null, z: null, flag: false };
+  if (vals.length < opt.need) return out;
+  let c = med(vals), sd = Math.max(opt.floor, med(vals.map(v => Math.abs(v - c))) * 1.4826);
+  const kept = vals.filter(v => Math.abs(v - c) <= 3.5 * sd); if (kept.length >= opt.need && kept.length < vals.length) { out.n = kept.length; c = med(kept); sd = Math.max(opt.floor, med(kept.map(v => Math.abs(v - c))) * 1.4826); }
+  const week = []; for (let k = i; k > i - 7 && k >= 0; k--) { const v = get(k); if (v != null && isFinite(v)) week.push(v); }
+  out.ready = true; out.centre = c; out.sd = sd;
+  if (week.length >= 4) { out.cur = week.reduce((a, b) => a + b, 0) / week.length; out.z = (out.cur - c) / sd; out.flag = out.z * opt.bad > 0.5; }
+  return out;
+}
+const BASE = { ready: { col: "AZ", floor: 0.5, need: 10, bad: -1 }, hrv: { col: "U", floor: 0.10, need: 14, bad: -1, ln: true }, rhr: { col: "V", floor: 2, need: 14, bad: 1 } };
+const baseOfSig = (i, k) => { const b = BASE[k]; return baseStat(i, d => { const v = num(dval(d, b.col)); return v == null || (b.ln && v <= 0) ? null : b.ln ? Math.log(v) : v; }, b); };
+/* autonomic flag (R8): the 7-day HRV is down or the 7-day resting heart rate is up against the person's own baseline.
+   The two count once. It never acts alone: it is only a second signal beside a low Readiness check-in (R2). */
+const autoFlag = i => baseOfSig(i, "hrv").flag || baseOfSig(i, "rhr").flag;
 const nightH = i => { const s = num(dval(i, "AC")); if (s != null) return s; const b = num(dval(i, "AB")); return b == null ? null : b - 0.5; };
 function recRules(i) {
   const rd = num(dval(i, "AZ")), st = num(dval(i - 1, "BE")), h0 = nightH(i), h1 = i > 0 ? nightH(i - 1) : null;
   const lowR = rd != null && rd <= 2, s0 = h0 != null && h0 < 6, s1 = h1 != null && h1 < 6, s4 = h0 != null && h0 < 4, hiSt = st != null && st >= 4;
-  const lpd = (lowR && (s0 || hiSt)) || (s0 && s1) || s4;
-  const why = [lowR ? "readiness " + rd : "", s4 ? "under 4 h sleep" : s0 && s1 ? "2 short nights" : s0 ? "under 6 h sleep" : "", lpd && lowR && hiSt ? "high stress yesterday" : ""].filter(Boolean);
-  return { lpd, cap: lpd || lowR || s0, why, any: rd != null || h0 != null };
+  // 1.67.0: Readiness 1.5 or more under the person's own normal also caps effort (R1); an autonomic flag is a second
+  // signal beside low Readiness (R2), on at most 2 days in any 7 (the earlier days are counted without this limit).
+  const bs = rd != null ? baseOfSig(i, "ready") : null, underR = !!bs && bs.ready && rd <= bs.centre - 1.5 && !lowR;
+  const autoLedAt = k => { const r = num(dval(k, "AZ")), a = nightH(k), stp = k > 0 ? num(dval(k - 1, "BE")) : null; return r != null && r <= 2 && !(a != null && a < 6) && !(stp != null && stp >= 4) && autoFlag(k); };
+  let auto = lowR && !s0 && !hiSt && autoFlag(i); if (auto) { let used = 0; for (let k = i - 1; k > i - 7 && k >= 0; k--) if (autoLedAt(k)) used++; if (used >= 2) auto = false; }
+  const lpd = (lowR && (s0 || hiSt)) || (s0 && s1) || s4 || auto;
+  const why = [lowR ? "readiness " + rd : underR ? "readiness " + rd + ", your normal is " + fmtKg(Math.round(bs.centre * 2) / 2) : "", s4 ? "under 4 h sleep" : s0 && s1 ? "2 short nights" : s0 ? "under 6 h sleep" : "", lpd && lowR && hiSt ? "high stress yesterday" : "", auto ? "your wearable's 7-day trend is off your normal" : ""].filter(Boolean);
+  return { lpd, cap: lpd || lowR || s0 || underR, why, any: rd != null || h0 != null, auto, underR, building: bs && !bs.ready ? bs : null };
 }
 /* the effort cap follows the session planned for today only (the check-in is today's) */
 function capToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return false; const i = dailyIndexFor(today0()); return i >= 0 && i < D.daily.length && recRules(i).cap; }
@@ -615,7 +647,7 @@ function readiness(i, code, w) {
   if (r.lpd) return { lvl: "low", text: "Short session today (" + r.why.join(", ") + "): 25–35 min, 2 machine exercises, every set with 2+ reps in reserve. Start it. 25 minutes often turns into 60." };
   if (r.cap) return { lvl: "mid", text: "Train as planned (" + r.why.join(", ") + "). Today every set stops with 2+ reps in reserve. No failure or all-out sets." };
   if (soreHi.length) return { lvl: "mid", text: soreHi.join(", ") + " still sore. Train as planned. Stop those sets with 3 reps in reserve, or use the first alternative." };
-  if (r.any) return { lvl: "mid", text: "Normal day: train as planned." };
+  if (r.any) return { lvl: "mid", text: "Normal day: train as planned." + (r.building ? " Building your baseline: it needs about 3 weeks of check-ins." : "") };
   return null;
 }
 /* contextual cards on Today: surface deeper features when they matter */
@@ -901,6 +933,18 @@ function capOf(p, t) {
   if (!sets.length) return { cap: 0, sets, Lw: L };
   return { cap: Math.max(...sets.map((z, k) => z.w * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k))), sets, Lw: sets.reduce((a, z) => Math.max(a, z.w), 0) || L };
 }
+/* R6, hold load progression (1.70.0; Recovery Encyclopedia 24.3, Grade D): the 7-day sleep mean is under 6 h (4 or more
+   nights logged), or the 7-day Stress mean is 1 point or more above the person's own baseline now and a week ago.
+   The coach then keeps the load of last time for this week's sessions (reps to the top of the range at most). No session is dropped.
+   The research's third clause (1 h under a sleep target on 5 of 7 nights) is not built: the app has no sleep target. */
+function r6Hold() {
+  if (!D || !D.daily) return ""; const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return "";
+  const hs = []; for (let k = i; k > i - 7 && k >= 0; k--) { const h = nightH(k); if (h != null) hs.push(h); }
+  if (hs.length >= 4) { const m = hs.reduce((a, b) => a + b, 0) / hs.length; if (m < 6) return "your sleep averaged " + fmtKg(m) + " h over the last 7 nights"; }
+  const st = k => baseStat(k, d => num(dval(d, "BE")), { floor: 0.5, need: 10, bad: 1 }), a = st(i), b = i >= 7 ? st(i - 7) : null;
+  if (a.ready && a.cur != null && a.cur - a.centre >= 1 && b && b.ready && b.cur != null && b.cur - b.centre >= 1) return "your stress has been above your normal for 2 weeks";
+  return "";
+}
 function coach(x) {
   const [lo, hi] = range(x.reps), t = rirT(x.rir), p = prevDone(x);
   if (!p) return { none: true, reps: lo, hi, t };
@@ -927,6 +971,7 @@ function coach(x) {
   if (pain) return { load: Lw, reps: Math.min(hi, sets[0].r), t, why: "Pain last time · hold, or use the first alternative" };
   if (techOf(p.flag).length && W > Lw) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
   if (oneOff && W <= Lw) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · last time looks like an off day" };
+  if (W > Lw && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); if (h6) return { load: Lw, reps: Math.max(lo, Math.min(hi, repsAt(Lw))), t, why: "Hold the load · " + h6, r6: true }; }
   if (W > Lw) why = "↑ +" + fmtD(mk(x), W - Lw) + " · you had more in the tank";
   else if (W < Lw) why = "↓ −" + fmtD(mk(x), Lw - W) + " · last time was too heavy";
   else if (rp > r1) why = "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · same load";
@@ -1162,6 +1207,7 @@ function eqBox(x) {
     <p class="sub">Mix and match how you did it. The app works out the load from it.</p>
     ${plates ? `<div class="togrow"><button type="button" class="tatog ${ta ? "on" : ""}" data-a="tatoggle" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button></div>${T.includes("uni") ? `<p class="sub">One arm / one leg: you train one side at a time. Type what that one side lifts.</p>` : sidesPick(k, 'data-a="eachtog" data-k')}` : ""}
     <label class="sides vsel"><span>Machine</span><select data-a="variant" aria-label="Which machine">${[["", "Standard"], ...vs.map(v => [v.name, v.name + (v.gym ? " · " + v.gym : "")])].map(([v, l]) => `<option value="${esc(v)}" ${(x.vr || "") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}<option value="__new">＋ Save as a new machine…</option></select></label>
+    <button type="button" class="linkbtn machsharebtn" data-act="machshare" data-k="${esc(k)}">Share this machine (link or QR code)</button>
     ${x._vnew ? `<div class="msetup vnew"><div class="mq">Save these settings as a machine</div><input type="text" class="txt" data-vn="name" placeholder="Name, e.g. Hammer Strength row" maxlength="40"><input type="text" class="txt" data-vn="gym" placeholder="Gym (optional)" maxlength="30" value="${esc((gymNow() || {}).name || "")}">
       <p class="sub">Each machine keeps its own pulley, stack, plates and coach history, so a new machine does not change your other numbers.</p><div class="row2"><button type="button" class="linkbtn" data-a="vcancel">Cancel</button><button type="button" class="btn alt" data-a="vsave">Save</button></div></div>` : ""}
   </details>`;
@@ -1392,6 +1438,136 @@ function setLpd(k, on) {
 /* "Steal this workout" (roadmap 32): the session travels inside the link, so no server is needed */
 const b64u = str => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = t => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)));
+/* ===== Machine profile link and QR code (1.66.0, roadmap item 10) =====
+   A saved machine travels inside a link, like a shared workout: no server. The link holds only how the machine works
+   (exercise, machine name, pulley ratio, start load, step, bar, unit, equipment tags, set-up note, the exercise's muscle
+   credits). It holds no gym, no loads and no history. Opening the link (a QR sticker or an NFC tag on the machine holds
+   the same link) offers to save it as one more machine for that exercise; nothing is saved without a tap. */
+function machProfile(key) {
+  const m = machOf(key), n = baseOf(key), vr = key.includes(VSEP) ? key.slice(n.length + VSEP.length) : "", e = libList().find(v => v.name === n);
+  return [1, n, vr, m.ratio, m.start, m.step ?? "", m.bar ?? "", m.unit, tagsOf(key).join(","), m.sides, m.setup, /^https:\/\//.test(m.demo) ? m.demo : "", e && e.cred.some(Number) ? e.cred : []];
+}
+const machLinkOf = key => location.href.split("#")[0] + "#machine=" + b64u(JSON.stringify(machProfile(key)));
+/* a link is other people's text: every field is checked and cut to size before it is shown or saved */
+function machParse(data) {
+  let a; try { a = JSON.parse(unb64u(data)); } catch (_) { return null; }
+  if (!Array.isArray(a) || a[0] !== 1) return null;
+  const str = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n), nn = v => v === "" || v == null || !isFinite(+v) ? "" : +v;
+  const name = str(a[1], 60); if (!name) return null;
+  const ratio = +a[3] > 0 && +a[3] <= 4 ? +a[3] : 1, start = Math.abs(+a[4]) <= 200 ? +a[4] || 0 : 0, step = nn(a[5]), bar = nn(a[6]);
+  return { name, vr: str(a[2], 40).replace(/@/g, ""), ratio, start, step: step !== "" && step > 0 && step <= 50 ? step : "", bar: bar !== "" && bar >= 0 && bar <= 100 ? bar : "",
+    unit: UNITS.some(u => u[0] === a[7]) ? a[7] : "", tags: str(a[8], 60).split(",").filter(t => EQTAGS.some(e => e[0] === t)).join(","), sides: ["each", "uni"].includes(a[9]) ? a[9] : "",
+    setup: str(a[10], 120), demo: /^https:\/\/[^\s"'<>]{4,200}$/.test(a[11] || "") ? a[11] : "", cred: Array.isArray(a[12]) && a[12].length === 19 && a[12].every(v => +v >= 0 && +v <= 1) ? a[12].map(Number) : null };
+}
+const machFacts = p => [p.tags && p.tags.split(",").map(t => (EQTAGS.find(e => e[0] === t) || [, t])[1]).join(" · "), p.unit && "Shows " + (UNITS.find(u => u[0] === p.unit) || [, p.unit])[1], p.ratio !== 1 && "Pulley ratio " + p.ratio, p.start ? "Start load " + fmtKg(p.start) + " kg" : "", p.step !== "" && "Step " + fmtKg(p.step), p.bar !== "" && "Bar or sled " + fmtKg(p.bar) + " kg", p.sides === "each" && "Load typed per side"].filter(Boolean);
+function machSheet(html, title) {
+  let el = $("machsheet"); if (!el) { el = document.createElement("div"); el.id = "machsheet"; el.className = "sheet"; document.body.append(el); }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="machclose" aria-label="Close">✕</button><h2>${esc(title)}</h2><span></span></div><div class="sheetbody">${html}</div>`;
+  requestAnimationFrame(() => el.classList.add("on")); return el;
+}
+function openMachShare(key) {
+  const url = machLinkOf(key), p = machParse(url.split("#machine=")[1]), svg = qrSvg(url, 240);
+  const el = machSheet(`<section class="card machshare"><h2>${esc(nice(p.name))}${p.vr ? ` <span class="sub">${esc(p.vr)}</span>` : ""}</h2>
+    <p class="sub">${esc(machFacts(p).join(" · ") || "Standard settings")}${p.setup ? "<br>Set-up: " + esc(p.setup) : ""}</p>
+    ${svg ? `<div class="qrbox">${svg}</div><p class="sub">Print this code and put it on the machine. A scan opens the app with these settings ready to save.</p>` : `<p class="sub">This machine has too much text for a QR code. Shorten the set-up note, or send the link.</p>`}
+    <button type="button" class="btn full" data-act="machsend">Send the link</button>
+    ${svg ? `<button type="button" class="btn alt full" data-act="machqr" style="margin-top:10px">Save the QR code as a picture</button>` : ""}
+    ${"NDEFReader" in window ? `<button type="button" class="btn alt full" data-act="machnfc" style="margin-top:10px">Write to an NFC tag</button>` : ""}
+    <p class="sub">The link holds the machine's settings only. It does not hold your gym, your loads or your history.</p></section>`, "Share this machine");
+  el._url = url; el._name = p.name + (p.vr ? " - " + p.vr : "");
+}
+function openMachLink(data) {
+  const p = machParse(data); if (!p) return alertMsg("That machine link is broken.");
+  const el = machSheet(`<section class="card machshare"><h2>${esc(nice(p.name))}</h2>
+    <p class="sub">${esc(machFacts(p).join(" · ") || "Standard settings")}${p.setup ? "<br>Set-up: " + esc(p.setup) : ""}</p>
+    <label class="f wide" for="machlinkname">Name for this machine</label><input type="text" class="txt" id="machlinkname" maxlength="40" value="${esc(p.vr || "Shared machine")}">
+    <p class="sub">Saves this as one more machine for ${esc(nice(p.name))}. It gets its own settings and its own coach history, so your other numbers do not change.${libList().some(e => e.name === p.name) ? "" : " This exercise is not in your Library yet" + (p.cred ? ": it is added too." : ". Add it in Plan › Library to use the machine.")}</p>
+    <button type="button" class="btn full" data-act="machkeep">Save to my machines</button><p class="sub" id="machlinkmsg" role="status"></p></section>`, "Machine from a link");
+  el._p = p;
+}
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-act=machshare],[data-act=machclose],[data-act=machsend],[data-act=machqr],[data-act=machnfc],[data-act=machkeep]"); if (!b) return;
+  ev.stopImmediatePropagation(); const el = $("machsheet"), act = b.dataset.act;
+  if (act === "machshare") return openMachShare(b.dataset.k);
+  if (act === "machclose") return el.classList.remove("on");
+  if (act === "machsend") {
+    try { if (navigator.share) { await navigator.share({ title: el._name, url: el._url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(el._url); b.textContent = "Link copied"; } catch (_) { prompt("Copy this link", el._url); }
+    return;
+  }
+  if (act === "machqr") {   // a PNG with a white border: sticker printers and photo apps take PNG, not SVG
+    const q = qrMatrix(el._url); if (!q) return; const sc = 12, n = q.length + 8, c = document.createElement("canvas"); c.width = c.height = n * sc; const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#000"; q.forEach((row, r) => row.forEach((v, k) => { if (v) g.fillRect((k + 4) * sc, (r + 4) * sc, sc, sc); }));
+    c.toBlob(blob => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = el._name.replace(/[^\w -]+/g, "").trim().replace(/\s+/g, "-") + "-qr.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, "image/png");
+    return;
+  }
+  if (act === "machnfc") {
+    try { b.textContent = "Hold the tag to the back of the phone…"; await new NDEFReader().write({ records: [{ recordType: "url", data: el._url }] }); b.textContent = "Written to the tag"; }
+    catch (_) { b.textContent = "Could not write the tag. Try again"; }
+    return;
+  }
+  if (act === "machkeep") {
+    const p = el._p, nm = $("machlinkname").value.trim().replace(/@/g, ""), msg = $("machlinkmsg"); if (!nm) { $("machlinkname").focus(); return; }
+    const key = p.name + VSEP + nm; if (machRow(key) >= 0) { msg.textContent = "You already have a machine with this name for this exercise. Change the name."; return; }
+    b.disabled = true;
+    if (p.cred && !libList().some(e => e.name === p.name)) { try { await ensureLibrary(p.name, p.cred); } catch (_) {} }
+    saveMach(key, { 1: p.ratio, 2: p.start || "", 3: p.step, 4: p.bar, 5: p.demo, 8: p.sides, 9: p.unit, 10: p.tags, 12: p.setup });
+    haptic("ok"); el.classList.remove("on"); $("banner").innerHTML = `<div class="msg ok">Saved "${esc(nm)}". Pick it on the lift's card: Equipment › Machine.</div>`; render();
+  }
+}, true);
+/* QR code maker (byte mode, error level L, versions 1 to 20, up to 858 bytes). Returns rows of 0 / 1. */
+const QR_L = [[1, 19, 7], [1, 34, 10], [1, 55, 15], [1, 80, 20], [1, 108, 26], [2, 68, 18], [2, 78, 20], [2, 97, 24], [2, 116, 30], [4, 68, 18, 2], [4, 81, 20], [4, 92, 24, 2], [4, 107, 26], [4, 115, 30, 3], [6, 87, 22, 5], [6, 98, 24, 5], [6, 107, 28, 1], [6, 120, 30, 5], [7, 113, 28, 3], [8, 107, 28, 3]];   // blocks, data bytes in a short block, EC bytes a block, number of short blocks (all when absent)
+const QR_AL = [[], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50], [6, 30, 54], [6, 32, 58], [6, 34, 62], [6, 26, 46, 66], [6, 26, 48, 70], [6, 26, 50, 74], [6, 30, 54, 78], [6, 30, 56, 82], [6, 30, 58, 86], [6, 34, 62, 90]];
+function qrMatrix(text) {
+  const bytes = [...new TextEncoder().encode(text)];
+  const cap = v => { const [b, d, , s] = QR_L[v - 1]; return b * d + (s == null ? 0 : b - s); };
+  let v = 1; while (v <= 20 && bytes.length + (v < 10 ? 2 : 3) > cap(v)) v++; if (v > 20) return null;
+  // data bits: mode 0100, length, bytes, terminator, pad bytes
+  const bits = []; const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+  put(4, 4); put(bytes.length, v < 10 ? 8 : 16); bytes.forEach(b => put(b, 8)); const total = cap(v) * 8;
+  put(0, Math.min(4, total - bits.length)); while (bits.length % 8) bits.push(0);
+  const data = []; for (let i = 0; i < bits.length; i += 8) data.push(bits.slice(i, i + 8).reduce((a, b) => a * 2 + b, 0));
+  for (let i = 0; data.length < cap(v); i++) data.push(i % 2 ? 17 : 236);
+  // Reed-Solomon over GF(256), polynomial 0x11d
+  const exp = [], log = []; for (let i = 0, x = 1; i < 255; i++) { exp[i] = x; log[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
+  const mul = (a, b) => a && b ? exp[(log[a] + log[b]) % 255] : 0;
+  const [nb, dShort, ne, nShortRaw] = QR_L[v - 1], nShort = nShortRaw == null ? nb : nShortRaw;
+  let gen = [1]; for (let i = 0; i < ne; i++) { const g = gen.concat(0); for (let j = 0; j < gen.length; j++) g[j + 1] ^= mul(gen[j], exp[i]); gen = g; }
+  const blocks = [], ecs = []; let at = 0;
+  for (let b = 0; b < nb; b++) { const len = dShort + (b < nShort ? 0 : 1), d = data.slice(at, at + len); at += len;
+    const r = Array(ne).fill(0); for (const x of d) { const f = x ^ r.shift(); r.push(0); for (let j = 0; j < ne; j++) r[j] ^= mul(gen[j + 1], f); }
+    blocks.push(d); ecs.push(r); }
+  const out = []; for (let i = 0; i <= dShort; i++) blocks.forEach(d => { if (i < d.length) out.push(d[i]); }); for (let i = 0; i < ne; i++) ecs.forEach(r => out.push(r[i]));
+  // matrix: function patterns first (res marks cells that data must not use)
+  const n = 17 + 4 * v, m = Array.from({ length: n }, () => Array(n).fill(0)), res = Array.from({ length: n }, () => Array(n).fill(false));
+  const set = (r, c, val) => { if (r >= 0 && r < n && c >= 0 && c < n) { m[r][c] = val ? 1 : 0; res[r][c] = true; } };
+  const finder = (r, c) => { for (let i = -1; i <= 7; i++) for (let j = -1; j <= 7; j++) set(r + i, c + j, i >= 0 && i <= 6 && j >= 0 && j <= 6 && (i === 0 || i === 6 || j === 0 || j === 6 || (i >= 2 && i <= 4 && j >= 2 && j <= 4))); };
+  finder(0, 0); finder(0, n - 7); finder(n - 7, 0);
+  const al = QR_AL[v - 1]; for (const r of al) for (const c of al) { if ((r === 6 && c === 6) || (r === 6 && c === n - 7) || (r === n - 7 && c === 6)) continue; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) set(r + i, c + j, Math.max(Math.abs(i), Math.abs(j)) !== 1); }
+  for (let i = 8; i < n - 8; i++) { if (!res[6][i]) set(6, i, i % 2 === 0); if (!res[i][6]) set(i, 6, i % 2 === 0); }
+  set(n - 8, 8, 1);
+  for (let i = 0; i < 9; i++) { if (!res[8][i]) set(8, i, 0); if (!res[i][8]) set(i, 8, 0); } for (let i = 0; i < 8; i++) { set(8, n - 1 - i, 0); if (!res[n - 1 - i][8]) set(n - 1 - i, 8, 0); }
+  if (v >= 7) { let rem = v; for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >> 11) * 0x1f25); const vb = (v << 12) | rem; for (let i = 0; i < 18; i++) { const bit = (vb >> i) & 1, a = n - 11 + (i % 3), b = Math.floor(i / 3); set(a, b, bit); set(b, a, bit); } }
+  // data, in the zigzag from the bottom right
+  const cells = []; for (let right = n - 1; right >= 1; right -= 2) { if (right === 6) right = 5; for (let k = 0; k < n; k++) { const up = ((right + 1) & 2) === 0, r = up ? n - 1 - k : k; for (const c of [right, right - 1]) if (!res[r][c]) cells.push([r, c]); } }
+  cells.forEach(([r, c], i) => { m[r][c] = i < out.length * 8 ? (out[i >> 3] >> (7 - (i & 7))) & 1 : 0; });
+  const MASK = [(r, c) => (r + c) % 2 === 0, r => r % 2 === 0, (r, c) => c % 3 === 0, (r, c) => (r + c) % 3 === 0, (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0, (r, c) => (r * c) % 2 + (r * c) % 3 === 0, (r, c) => ((r * c) % 2 + (r * c) % 3) % 2 === 0, (r, c) => ((r + c) % 2 + (r * c) % 3) % 2 === 0];
+  const build = k => { const q = m.map(r => r.slice()); cells.forEach(([r, c]) => { if (MASK[k](r, c)) q[r][c] ^= 1; });
+    let f = (1 << 3) | k, rem = f; for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >> 9) * 0x537); f = ((f << 10) | rem) ^ 0x5412;
+    const bit = i => (f >> i) & 1;
+    for (let i = 0; i <= 5; i++) q[i][8] = bit(i); q[7][8] = bit(6); q[8][8] = bit(7); q[8][7] = bit(8); for (let i = 9; i < 15; i++) q[8][14 - i] = bit(i);
+    for (let i = 0; i < 8; i++) q[8][n - 1 - i] = bit(i); for (let i = 8; i < 15; i++) q[n - 15 + i][8] = bit(i);
+    return q; };
+  const penalty = q => { let p = 0;
+    for (let a = 0; a < 2; a++) for (let i = 0; i < n; i++) { let run = 1; for (let j = 1; j <= n; j++) { const cur = j < n ? (a ? q[j][i] : q[i][j]) : -1, prev = a ? q[j - 1][i] : q[i][j - 1]; if (cur === prev) run++; else { if (run >= 5) p += run - 2; run = 1; } }
+      const line = Array.from({ length: n }, (_, j) => a ? q[j][i] : q[i][j]).join(""); for (const pat of ["10111010000", "00001011101"]) { let k = -1; while ((k = line.indexOf(pat, k + 1)) >= 0) p += 40; } }
+    for (let r = 0; r < n - 1; r++) for (let c = 0; c < n - 1; c++) if (q[r][c] === q[r][c + 1] && q[r][c] === q[r + 1][c] && q[r][c] === q[r + 1][c + 1]) p += 3;
+    const dark = q.flat().reduce((a, b) => a + b, 0); p += Math.floor(Math.abs(dark * 20 - n * n * 10) / (n * n)) * 10; return p; };
+  let best = null, bp = Infinity; for (let k = 0; k < 8; k++) { const q = build(k), p = penalty(q); if (p < bp) { bp = p; best = q; } }
+  return best;
+}
+function qrSvg(text, px) { const q = qrMatrix(text); if (!q) return ""; const n = q.length, s = n + 8; let d = ""; q.forEach((row, r) => row.forEach((b, c) => { if (b) d += `M${c + 4} ${r + 4}h1v1h-1z`; }));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" width="${px || 240}" height="${px || 240}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${s}" height="${s}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; }
 function workoutData(w, d) {
   const rs = dayRows(w, d).filter(x => x.sets > 0);
   return { v: 1, n: sessNames[d] || d, by: settings.name || "", ex: rs.map(x => { const e = libList().find(v => v.name === x.plain); return [x.plain, x.setsBase ?? x.sets, String(x.reps), String(x.rirBase ?? x.rir), (prog[x.plain] || {}).rest || "", e ? e.cred : []]; }) };
@@ -2118,7 +2294,9 @@ function viewMe() {
     <div class="f wide" data-k="whoop garmin fitbit apple watch device tracker"><label>Your wearable${src === "None" ? `<span class="u">Recovery and sleep-stage fields are hidden on Today.</span>` : ""}</label><div class="chips" data-set="source">${WEAR_SRC.map(v => `<button type="button" data-v="${v}" class="${src === v ? "on" : ""}">${v}</button>`).join("")}</div></div>
     ${wh ? `<div class="f" data-k="import sync zip export ${esc(src)} sleep recovery"><label>Import ${esc(src)} data<span class="u">Fills ${esc(wh.fills)}. Keeps what you typed.</span></label><label class="btn alt">Choose zip<input id="whoopFile" type="file" accept=".zip,.csv,.json" hidden></label>
       <div class="fx">${how(wh.get, "How to get the zip")}</div><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>`
-    : src && src !== "None" ? `<p class="fx mrow">No ${esc(src)} import yet. Type the values on Today.</p>` : !src ? `<p class="fx mrow">Pick yours to see how to import its data.</p>` : ""}`);
+    : src && src !== "None" ? `<div class="f" data-k="import sync csv export file ${esc(src)} sleep hrv steps"><label>Import a data file<span class="u">Any CSV or zip export. The app finds the date, sleep, HRV, resting heart rate and steps columns. Keeps what you typed.</span></label><label class="btn alt">Choose file<input id="whoopFile" type="file" accept=".zip,.csv,.tsv,.txt,.json" hidden></label>
+      <div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>` : !src ? `<p class="fx mrow">Pick yours to see how to import its data.</p>` : ""}
+    <div class="f" data-k="export csv download daily data backup"><label>Export your daily data<span class="u">One CSV file, a row a day. It opens in any spreadsheet, and this app can read it back.</span></label><button type="button" class="btn alt" data-act="dailycsv">Download CSV</button></div>`);
   h += meSec("import", "Came from another app?", histRow());
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
@@ -2927,6 +3105,85 @@ function wearRows(files) {
   if (names.some(n => /sleepData|UDSFile/i.test(n))) return [garminRows(files), "Garmin"];
   return [{}, ""];
 }
+/* Any wearable (1.68.0; Kyle's decision on research open item 22): a file from a brand the app does not know is read as a
+   table. The app finds the date column, then matches each other column to a Daily field by its header, and works out the
+   unit (hours, minutes or seconds) from the header or from the size of the numbers. Nothing is guessed from a column it
+   cannot name. The person's own check-in fields (Readiness, Soreness, Stress) are never filled from a file. */
+const GEN_F = [   // Daily column, label, kind, header test, header words that rule it out
+  ["U", "HRV", "num", /hrv|heart ?rate ?variability|rmssd/, /score|status|balance|baseline/, [5, 300]],
+  ["V", "Resting HR", "int", /resting ?(heart|hr|pulse)|\brhr\b|lowest ?(heart|hr)/, /variab/, [25, 150]],
+  ["AB", "Time in bed", "dur", /in ?bed|time ?in ?bed|bed ?duration/, /start|end|score/, [0, 24]],
+  ["AC", "Hours of sleep", "dur", /asleep|total ?sleep|sleep ?(duration|time|hours|total)|hours ?(of )?sleep|slept|^sleep( \(|$)/, /need|goal|score|effic|latency|deep|rem\b|light|awake|start|end|onset|perform|consist|debt|target|in ?bed/, [0, 24]],
+  ["AJ", "Deep (SWS)", "dur", /deep|\bsws\b|slow ?wave/, /score|%|percent/, [0, 12]],
+  ["AK", "REM", "dur", /\brem\b/, /score|%|percent/, [0, 12]],
+  ["AI", "Light", "dur", /light ?sleep|\blight\b/, /score|%|percent/, [0, 16]],
+  ["AM", "Awake", "dur", /awake|wake ?after|\bwaso\b/, /score|%|percent|time$|onset|count/, [0, 12]],
+  ["Z", "Bedtime", "time", /bed ?time|sleep ?(start|onset)|fell ?asleep|start ?time|bedtime ?start/, /duration|end|wake/, null],
+  ["AA", "Wake time", "time", /wake ?(time|onset|up)|woke|sleep ?end|end ?time|bedtime ?end/, /duration|after|count/, null],
+  ["AX", "Steps", "int", /\bsteps?\b|step ?count/, /goal|target|length|cadence/, [0, 200000]],
+  ["AW", "Calories burned", "int", /(total|burned|out|expend)[a-z ]*(kilo)?cal|(kilo)?cal[a-z ]*(burn|out|total|expend)|energy ?burned/, /goal|target|intake|eaten|food|consumed|active|bmr/, [300, 12000]],
+  ["W", "Respiratory rate", "num", /respirat|breath/, /score/, [5, 40]],
+  ["X", "SpO2", "num", /spo2|blood ?oxygen|oxygen ?sat/, /score/, [70, 100]]
+];
+const genNorm = h => String(h || "").toLowerCase().replace(/[_\-.]+/g, " ").replace(/\s+/g, " ").trim();
+/* dates: 2026-12-14, 2026/12/14, 14/12/2026, 12/14/2026, 14.12.2026, with or without a time. mdy: true when the file is month-first. */
+function genDate(v, mdy) {
+  const s = String(v || "").trim(); let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); let y, mo, d;
+  if (m) [y, mo, d] = [+m[1], +m[2], +m[3]];
+  else if ((m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/))) { y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; [d, mo] = mdy ? [+m[2], +m[1]] : [+m[1], +m[2]]; }
+  else return "";
+  if (!(y >= 2000 && y <= 2100 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) return "";
+  return y + "-" + String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+}
+const genTime = v => { const m = String(v || "").match(/(?:^|[T\s])(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?/i); if (!m) return ""; let h = +m[1]; if (m[3]) h = h % 12 + (/p/i.test(m[3]) ? 12 : 0); return h < 24 && +m[2] < 60 ? String(h).padStart(2, "0") + ":" + m[2] : ""; };
+/* one duration cell to hours. unit: "h", "min", "s" or "" (then "7:30", "7h 30m" or a plain number of hours) */
+function genDur(v, unit) {
+  const s = String(v ?? "").trim(); if (!s) return null; let m;
+  if ((m = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/))) return +m[1] + +m[2] / 60 + (+m[3] || 0) / 3600;
+  if ((m = s.match(/^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+(?:\.\d+)?)\s*m(?:in(?:utes?)?)?)?$/i)) && (m[1] || m[2])) return (+m[1] || 0) + (+m[2] || 0) / 60;
+  const n = +s.replace(",", "."); if (!isFinite(n)) return null;
+  return unit === "s" ? n / 3600 : unit === "min" ? n / 60 : n;
+}
+function genUnit(header, vals) {
+  const h = genNorm(header);
+  if (/\b(sec|secs|seconds?|s)\b|\(s\)/.test(h)) return "s"; if (/\b(min|mins|minutes?|m)\b|\(m\)/.test(h)) return "min"; if (/\b(h|hr|hrs|hours?)\b/.test(h)) return "h";
+  const nums = vals.map(v => +String(v).replace(",", ".")).filter(n => isFinite(n) && n > 0).sort((a, b) => a - b); if (!nums.length) return "";
+  const med = nums[nums.length >> 1]; return med > 1500 ? "s" : med > 24 ? "min" : "h";
+}
+function genericRows(files) {
+  const out = {}, used = [], put = (d, c, v) => { if (v === "" || v == null) return; (out[d] = out[d] || {})[c] = String(v); };
+  for (const [name, text] of Object.entries(files)) {
+    if (/\.(json|xml)$/i.test(name) || !text || text.length > 2e7) continue;
+    const first = text.slice(0, 2000).split(/\r?\n/)[0] || "", dl = [",", ";", "\t"].reduce((a, c) => first.split(c).length > first.split(a).length ? c : a, ",");
+    const objs = parseCSV(text, dl); if (!objs.length) continue;
+    const keys = Object.keys(objs[0]), head = keys.map(h => String(h).trim()), body = objs.map(o => keys.map(h => o[h])), sample = body.slice(0, 40), col = k => sample.map(r => r[k]);
+    // the date column: most cells are dates; a header with "date" or "day" wins over a time stamp
+    const isD = k => col(k).filter(v => genDate(v) || genDate(v, true)).length >= Math.max(1, sample.length * 0.6);
+    const dCols = head.map((_, k) => k).filter(isD); if (!dCols.length) continue;
+    const dk = dCols.find(k => /date|day/.test(genNorm(head[k])) && !/start|bed|onset/.test(genNorm(head[k]))) ?? dCols.find(k => /wake|end/.test(genNorm(head[k]))) ?? dCols[0];
+    // month first? only when a second part is over 12 and no first part is
+    const parts = body.map(r => String(r[dk] || "").match(/^(\d{1,2})[-/.](\d{1,2})[-/.]\d{2,4}/)).filter(Boolean), mdy = parts.some(p => +p[2] > 12) && !parts.some(p => +p[1] > 12);
+    const taken = new Set(), map = [];
+    head.forEach((h, k) => { const n = genNorm(h); if (!n) return;
+      const f = GEN_F.find(g => !taken.has(g[0]) && g[3].test(n) && !g[4].test(n)); if (!f) return;
+      if (k === dk && f[2] !== "time") return; taken.add(f[0]); map.push([k, f, f[2] === "dur" ? genUnit(h, col(k)) : ""]); });
+    if (!map.length) continue;
+    for (const r of body) { const d = genDate(r[dk], mdy); if (!d) continue;
+      for (const [k, f, unit] of map) { const raw = String(r[k] ?? "").trim(); if (raw === "") continue; let v;
+        if (f[2] === "time") v = genTime(raw);
+        else { const n = f[2] === "dur" ? genDur(raw, unit) : +raw.replace(/[^\d.,-]/g, "").replace(",", "."); if (n == null || !isFinite(n) || n < f[5][0] || n > f[5][1]) continue; v = f[2] === "int" ? Math.round(n) : Math.round(n * 100) / 100; }
+        put(d, f[0], v); } }
+    map.forEach(([k, f, unit]) => used.push(head[k] + " → " + f[1] + (unit && unit !== "h" ? " (from " + (unit === "s" ? "seconds" : "minutes") + ")" : "")));
+  }
+  return { out, used };
+}
+/* export: the Daily tab as one CSV file, a row a day, with the same column names the import reads back */
+function dailyCsv() {
+  const cols = [...F.morning, ...F.training, ...F.day].filter(f => f.length > 1 && /^[A-Z]{1,2}$/.test(f[0])).map(f => [f[0], f[1] + (f[2] && !/[=,]/.test(f[2]) && f[2].length < 8 ? " (" + f[2] + ")" : "")]).concat([["AX", "Steps"]]);
+  const q = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') : v, lines = [["Date", ...cols.map(c => c[1])].map(q).join(",")];
+  (D.daily || []).forEach((row, i) => { const vals = cols.map(c => String(dval(i, c[0]) ?? "")); if (vals.some(v => v !== "")) lines.push([isoOf(dateForIndex(i)), ...vals].map(q).join(",")); });
+  return lines.join("\n");
+}
 const isoOf = dt => dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
 let whoopMsg = "";
 async function importWhoop(file, statusEl) {
@@ -2936,20 +3193,24 @@ async function importWhoop(file, statusEl) {
     let files = {};
     if (/\.zip$/i.test(file.name)) { const ff = await loadFflate(); const z = ff.unzipSync(new Uint8Array(await file.arrayBuffer())); for (const [n, b] of Object.entries(z)) files[n.split("/").pop()] = ff.strFromU8(b); }
     else files[file.name] = await file.text();
-    const [map, brand] = wearRows(files), data = []; let days = 0;
-    if (!brand) { say("No Whoop, Garmin or Fitbit data found in that file."); return; }
+    let [map, brand] = wearRows(files), matched = ""; const data = []; let days = 0;
+    if (!brand) { const g = genericRows(files); if (!Object.keys(g.out).length) { say("No columns found that the app can read. The file needs a date column and one of: sleep, HRV, resting heart rate, steps."); return; } map = g.out; brand = "File"; matched = " Matched: " + g.used.join("; ") + "."; }
     D.daily.forEach((row, i) => {
       const v = map[isoOf(dateForIndex(i))]; if (!v) return; days++;
       for (const [c, val] of Object.entries(v)) { if (dval(i, c) !== "" && ls.get("gl.whoopOverwrite") !== true) continue; data.push({ range: `Daily!${c}${D0 + i}`, values: [[val]] }); }
     });
-    if (!data.length) { say(days ? "Nothing new: those days are already filled." : "No " + brand + " days inside the block dates yet."); return; }
+    if (!data.length) { say((days ? "Nothing new: those days are already filled." : "No " + (brand === "File" ? "" : brand + " ") + "days inside the block dates yet.") + matched); return; }
     say("Saving " + data.length + " values…");
     const ok = await enqueue(data);
-    say(ok ? `${brand}: ${data.length} values over ${days} day${days > 1 ? "s" : ""}.` : "Saved on this phone; it goes to the sheet when you are back online.");
+    say((ok ? `${brand}: ${data.length} values over ${days} day${days > 1 ? "s" : ""}.` : "Saved on this phone; it goes to the sheet when you are back online.") + matched);
     if (ok) refresh(false);
-  } catch (e) { say("Could not read that file. Use the zip from your wearable's data export."); }
+  } catch (e) { say("Could not read that file. Use the zip or the CSV file from your wearable's data export."); }
 }
 document.addEventListener("change", ev => { if (ev.target.id === "whoopFile" && ev.target.files[0]) importWhoop(ev.target.files[0], $("whoopStatus")); });
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act=dailycsv]"); if (!b || !D) return; ev.stopImmediatePropagation();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([dailyCsv()], { type: "text/csv" })); a.download = "gym-nut-daily-" + isoOf(new Date()) + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}, true);
 
 /* ================= onboarding (first open after sign-in) =================
    One question per screen, so each answer feels like it counts. Answers stay on this phone (settings):

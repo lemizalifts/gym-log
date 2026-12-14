@@ -1,0 +1,20 @@
+const { open, check } = require('../lib.js');
+const list = h => h.page.evaluate(() => [...document.querySelectorAll('#prioList b')].map(b => b.textContent));
+const tap = (h, act, v) => h.page.evaluate(([a, v]) => document.querySelector(`[data-act="${a}"]` + (v ? `[data-v="${v}"]` : '')).click(), [act, v]);
+(async () => {
+  let h = await open({ hash: '#me/profile' }); await h.page.waitForTimeout(300);
+  let l = await list(h); check('no ranking saved: default order shown, nothing stored', l.length === 10 && l.slice(0, 3).join() === 'Chest,Quads,Back' && (await h.ev('(settings.priority || []).length')) === 0, l);
+  check('no save button before a change', !(await h.page.locator('[data-act=priosave]').count()));
+  await tap(h, 'prioup', 'Glutes'); await tap(h, 'prioup', 'Glutes'); await tap(h, 'prioup', 'Glutes'); await tap(h, 'prioup', 'Glutes'); await h.page.waitForTimeout(100);
+  l = await list(h); check('Glutes moved to place 1', l[0] === 'Glutes' && l[1] === 'Chest' && l[2] === 'Quads', l);
+  check('still not stored before Save', (await h.ev('(settings.priority || []).length')) === 0);
+  const sub = await h.page.locator('#ms-profile').innerText(); check('warning names the new top 3', /Weekly Review tab to Glutes, Chest, Quads/.test(sub));
+  await h.page.locator('#prioList').scrollIntoViewIfNeeded(); 
+  await tap(h, 'priocancel'); await h.page.waitForTimeout(100); l = await list(h); check('Cancel restores', l[0] === 'Chest' && (await h.ev('(settings.priority || []).length')) === 0, l.slice(0, 3));
+  await tap(h, 'priodn', 'Chest'); await tap(h, 'priosave'); await h.page.waitForTimeout(200);
+  const pr = await h.ev('settings.priority'); check('Save stores the ranking', pr[0] === 'Quads' && pr[1] === 'Chest' && pr.length === 10, pr.slice(0, 4));
+  check('stored on the phone', JSON.parse(await h.page.evaluate(() => localStorage.getItem('gl.settings'))).priority[0] === 'Quads');
+  check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+  h = await open({ hash: '#me/profile', settings: { priority: ['Quads', 'Glutes', 'Hamstrings'] } }); await h.page.waitForTimeout(300); l = await list(h);
+  check('saved ranking shows first, rest follow', l.slice(0, 4).join() === 'Quads,Glutes,Hamstrings,Chest' && l.length === 10, l); await h.browser.close();
+})();

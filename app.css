@@ -1372,6 +1372,9 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 /* 1.61.0 motion batch 7 (motion lab A3): setup headlines rise word by word */
 .obw{display:inline-block;animation:obW .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--w) * 70ms + 140ms)}
 @keyframes obW{from{opacity:0;transform:translateY(.7em) rotate(4deg)}}
+/* machine profile link (1.66.0): QR code on white in every theme, so a phone camera reads it from the screen too */
+.qrbox{display:flex;justify-content:center;margin:12px 0}.qrbox svg{width:min(240px,70vw);height:auto;border-radius:8px;border:2px solid var(--line)}
+.machsharebtn{display:block;margin:10px 0 2px}.machshare .txt{width:100%;margin:6px 0 10px}
 
 /* 1.64.0: execution marker (the lifter's own words; own history like a machine variant) */
 .exrow{display:flex;gap:8px;margin-top:10px}.exrow .txt{flex:1;min-width:0;height:44px;font-size:16px}.exrow .btn{height:44px;min-height:44px;padding:0 16px;flex:none}

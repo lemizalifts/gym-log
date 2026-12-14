@@ -11,3 +11,26 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 - `ev("code")` runs inside the app's own scope, so a test can call the app's functions and read its data.
 - `mut` changes the seed before the app starts (for example, a logged week 1 so the coach has history).
 - Click by script (`logSet`, or `el.click()` in `page.evaluate`). A mouse click on a Train card can land on the header or the tab bar.
+
+## Feature tests
+
+`node tools/test/all.js` runs the smoke test and every file in `cases/` (about 4 minutes), and prints one line per file. `node tools/test/all.js cardio` runs only the files whose name holds that word. Each file in `cases/` tests one feature against its rule:
+
+| File | Feature |
+|---|---|
+| smart-rest | rest timer from the set just logged |
+| last-note | last session's note on the card, coach push-back |
+| asymmetry | "One side behind" card in Progress |
+| pending-state | "On this phone" / "In your sheet" per card, hung write |
+| muscle-ranking | ranking editor in Me > Profile |
+| kit-filter | kit chips in Add exercise and Swap |
+| rest-reload | rest timer after a reload |
+| colour-vision | colour-blind safe and greyscale colours |
+| goal-rules | goals change the coach |
+| cardio-rules | coach reads the Cardio tab |
+| machine-link | machine profile link, QR code, import sheet (QR read-back needs `npm i jsqr`; skipped without it) |
+| baseline | shared baseline function (Recovery 24.2), Readiness against the own normal, autonomic second signal |
+| any-wearable | import from any wearable file by column headers, daily data export |
+| sleep-hold | rule R6: a week of short sleep or 2 weeks of raised stress holds the load |
+
+Add a file to `cases/` with each new feature. Run only that file while you work, and `all.js` once before the pull request.
