@@ -24,7 +24,7 @@ Added 12 Dec 2026 from Kyle's app review. Status notes updated 14 Dec 2026 (app 
 12. **Dedicated coach / creator-code model.** A user pays a small fee to follow one coach; the coach gets a revenue share for the clients they bring (like a creator code). Needs items 2 and 3 first, plus payments, a coach dashboard and UK consumer-law checks.
 
 ## Recovery rules (Recovery Encyclopedia Part 24.4 build list)
-Steps 1 and 2 (R1 to R5) are in the app since 1.34.0. Step 3 (the shared baseline function, Readiness against the own normal, the autonomic second signal) is PR 68. Rule R6 (a week of short sleep holds the load) is PR 70. Import from any wearable by column headers, and the daily data export, are PR 69. Steps 4 to 7, R12 and the time-of-day match need Kyle's choices: see the plan document of 14 Dec.
+Steps 1 and 2 (R1 to R5) are in the app since 1.34.0. Step 3 (the shared baseline function, Readiness against the own normal, the autonomic second signal) is in 1.68.0. Rule R6 (a week of short sleep holds the load) is in 1.70.0. Import from any wearable by column headers, and the daily data export, are in 1.69.0. Steps 4 to 7, R12 and the time-of-day match need Kyle's choices: see the plan document of 14 Dec.
 
 ## Competition levels (lifts with real leaderboards only)
 **Built in 1.35.0 (13 Dec 2026):** Progress › Strength › Competition levels card, from comp.js (tools/make-comp.py, project file "Competition levels - cut-offs for app build.csv"). Tested and untested pooled (Kyle, 12 Dec); weightlifting and strongman levels partly our own estimates, marked "est.". Open: competition badges on the call card; a meet-day mode that uses true singles only.
