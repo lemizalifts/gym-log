@@ -28,8 +28,6 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | colour-vision | colour-blind safe and greyscale colours |
 | goal-rules | goals change the coach |
 | cardio-rules | coach reads the Cardio tab |
-| giant-sets | giant sets run in rounds, timer names the next lift |
-| builder-tags | builder and kit filter read the saved equipment tags |
 | machine-link | machine profile link, QR code, import sheet (QR read-back needs `npm i jsqr`; skipped without it) |
 
 Add a file to `cases/` with each new feature. Run only that file while you work, and `all.js` once before the pull request.
