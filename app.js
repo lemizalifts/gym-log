@@ -4616,20 +4616,64 @@ document.addEventListener("click", ev => {
   if (a === "shareCompare") shareCard("compare");
 });
 
-/* ================= SESSION EQUIVALENTS: "you lifted 14 grand pianos" =================
-   Several metrics from the session, each compared with a catalogue item. A metric+item pair shows once, ever.
-   The picks for a session are stored, so reopening the same session shows the same lines. */
-// [id, singular, plural, kg]  (weights are typical adults or standard items, rounded)
-const EQ_MASS = `house cat|house cats|4.5;corgi|corgis|12;labrador|labradors|32;golden retriever|golden retrievers|32;St Bernard|St Bernards|75;Great Dane|Great Danes|65;English bulldog|English bulldogs|23;chihuahua|chihuahuas|2;grey squirrel|grey squirrels|0.55;red squirrel|red squirrels|0.3;hedgehog|hedgehogs|0.8;red fox|red foxes|7;badger|badgers|12;beaver|beavers|20;otter|otters|10;grey wolf|grey wolves|40;cheetah|cheetahs|50;male lion|male lions|190;Bengal tiger|Bengal tigers|220;snow leopard|snow leopards|45;jaguar|jaguars|90;grizzly bear|grizzly bears|270;polar bear|polar bears|450;giant panda|giant pandas|100;koala|koalas|10;sloth|sloths|5;red kangaroo|red kangaroos|85;emperor penguin|emperor penguins|23;king penguin|king penguins|14;ostrich|ostriches|120;emu|emus|40;mute swan|mute swans|11;golden eagle|golden eagles|5;flamingo|flamingos|3;silverback gorilla|silverback gorillas|160;chimpanzee|chimpanzees|50;orangutan|orangutans|80;capybara|capybaras|50;alpaca|alpacas|65;llama|llamas|150;sheep|sheep|70;goat|goats|60;pig|pigs|120;dairy cow|dairy cows|650;Highland cow|Highland cows|550;bison|bison|900;yak|yaks|580;horse|horses|500;Shire horse|Shire horses|900;Shetland pony|Shetland ponies|180;donkey|donkeys|250;zebra|zebras|380;giraffe|giraffes|1200;moose|moose|500;reindeer|reindeer|120;red deer stag|red deer stags|190;camel|camels|600;hippo|hippos|1500;white rhino|white rhinos|2300;African elephant|African elephants|6000;baby elephant|baby elephants|110;walrus|walruses|1200;grey seal|grey seals|230;sea lion|sea lions|300;manatee|manatees|500;bottlenose dolphin|bottlenose dolphins|200;orca|orcas|5500;great white shark|great white sharks|1100;bluefin tuna|bluefin tuna|250;giant tortoise|giant tortoises|250;saltwater crocodile|saltwater crocodiles|450;Komodo dragon|Komodo dragons|80;green anaconda|green anacondas|70;blue whale heart|blue whale hearts|180;wild boar|wild boars|100;wolverine|wolverines|14;gorilla-sized gym bro|gorilla-sized gym bros|130;
-Olympic barbell|Olympic barbells|20;20 kg plate|20 kg plates|20;48 kg kettlebell|48 kg kettlebells|48;leg press sled|leg press sleds|50;Atlas stone (Strongman)|Atlas stones|160;washing machine|washing machines|70;fridge-freezer|fridge-freezers|90;upright piano|upright pianos|250;grand piano|grand pianos|450;three-seat sofa|three-seat sofas|70;cast-iron bathtub|cast-iron bathtubs|150;anvil|anvils|100;bowling ball|bowling balls|7;traffic cone|traffic cones|4;vending machine|vending machines|300;full wheelie bin|full wheelie bins|50;shopping trolley|shopping trolleys|20;red phone box|red phone boxes|750;post box|post boxes|300;hot tub (empty)|hot tubs|400;snooker table|snooker tables|600;oak wine barrel|oak barrels|230;beer keg (full)|full beer kegs|60;pallet of bricks|pallets of bricks|1000;sack of cement|sacks of cement|25;car tyre|car tyres|10;motorbike|motorbikes|200;jet ski|jet skis|350;Mini|Minis|1200;Ford Fiesta|Ford Fiestas|1100;VW Beetle (classic)|classic Beetles|800;black cab|black cabs|1900;Smart car|Smart cars|900;Formula 1 car|Formula 1 cars|800;tractor|tractors|4000;mini digger|mini diggers|1600;double-decker bus|double-decker buses|12000;Routemaster bus|Routemaster buses|7500;Mars rover (Curiosity)|Curiosity rovers|900;Apollo lunar module|lunar modules|15000;church bell (Big Ben)|Big Bens|13700;Christmas tree|Christmas trees|30;garden shed|garden sheds|300;rowing boat|rowing boats|100;canal narrowboat|narrowboats|15000;shipping container (empty)|empty shipping containers|2200;park bench|park benches|60;suit of armour|suits of armour|25;sumo wrestler|sumo wrestlers|150;rugby prop|rugby props|120;jockey|jockeys|52`;
-const EQ_HEIGHT = `a double-decker bus|4.4;a giraffe|5.5;the Angel of the North|20;Nelson's Column|52;the Leaning Tower of Pisa|56;the Statue of Liberty|93;Big Ben's tower|96;St Paul's Cathedral|111;the London Eye|135;Blackpool Tower|158;the Gherkin|180;Spinnaker Tower|170;the Golden Gate Bridge tower|227;the Shard|310;the Eiffel Tower|330;the Empire State Building|443;the Roaches in Staffordshire|505;Mam Tor|517;CN Tower|553;Kinder Scout|636;Burj Khalifa|828;Scafell Pike|978;Snowdon|1085;Ben Nevis|1345;Mont Blanc|4808;Kilimanjaro|5895;Everest|8849`;
-const EQ_LEN = `a red London bus|11;a tennis court|24;a blue whale|25;a cricket pitch|20;an Olympic pool|50;a football pitch|105;Tower Bridge|244;the Titanic|269;Wembley's arch|315;the Humber Bridge|2220`;
-const EQ_ENERGY = `phone charge|phone charges|54000;minute of an 8 W LED bulb|minutes of an 8 W LED bulb|480;kettle boil (1 L)|kettle boils (1 L)|335000;second of a 2 kW hair dryer|seconds of a 2 kW hair dryer|2000;AA battery|AA batteries|10000;minute of a PS5|minutes of a PS5|12000`;
-const eqParse = (s, k) => s.split(";").map(r => r.trim()).filter(Boolean).map(r => { const p = r.split("|"); return k === 2 ? { n: p[0], v: +p[1] } : { s: p[0], p: p[1], v: +p[2] }; });
-const EQM = eqParse(EQ_MASS, 3).filter(x => x.v > 0), EQH = eqParse(EQ_HEIGHT, 2), EQL = eqParse(EQ_LEN, 2), EQE = eqParse(EQ_ENERGY, 3);
+/* ================= SESSION FACTS THAT FEEL MASSIVE (1.77.0, Kyle 14 Dec) =================
+   Kyle's rules: few big things anyone can picture (3 elephants, not 87 zebras), odd scaled facts, distance facts, and a
+   small feat must feel big. Honesty rules: every number is true; a scaled fact says it is scaled to body weight; a distance
+   is never inflated (part of a long route = "x% of the way", a long route = the running total of all logged steps);
+   "about" where a reference value is a typical size. Variety rule: a theme (elephant, bus, Great Wall ...) does not come back
+   in the same block while unused ones are left, then not in the same week, and never twice in one session. The lines for a
+   session are stored, so reopening it shows the same lines. Reference values and their sources: FACTS.md. */
+const eqI = a => a.map(([s, p, v, th, one]) => ({ s, p, v, th, one }));
+// [singular, plural, kg, theme, how to say "one"]   big things for tonnage and scaled-up facts
+const BIG = eqI([["small family car", "small family cars", 1300, "car"], ["London black cab", "London black cabs", 2200, "cab"],
+  ["hippo", "hippos", 1500, "hippo"], ["white rhino", "white rhinos", 2300, "rhino"], ["giraffe", "giraffes", 1200, "giraffe"],
+  ["Shire horse", "Shire horses", 900, "shire"], ["Asian elephant", "Asian elephants", 4000, "elephant"], ["African elephant", "African elephants", 6000, "elephant"],
+  ["orca", "orcas", 5500, "orca"], ["T. rex", "T. rexes", 8000, "trex"], ["Monster Jam truck", "Monster Jam trucks", 5400, "monster"],
+  ["London double-decker bus", "London double-decker buses", 12000, "bus"], ["Great Bell of Big Ben", "Great Bells of Big Ben", 13700, "bigben", "Big Ben's Great Bell"],
+  ["Stonehenge sarsen stone", "Stonehenge sarsen stones", 25000, "stonehenge"], ["humpback whale", "humpback whales", 30000, "humpback"],
+  ["empty Boeing 737", "empty Boeing 737s", 41000, "plane"], ["Space Shuttle orbiter", "Space Shuttle orbiters", 78000, "shuttle"],
+  ["blue whale", "blue whales", 150000, "bluewhale"], ["Angel of the North", "Angels of the North", 200000, "angel", "the Angel of the North"],
+  ["Statue of Liberty", "Statues of Liberty", 225000, "liberty", "the Statue of Liberty"], ["Christ the Redeemer statue", "Christ the Redeemer statues", 635000, "redeemer", "Christ the Redeemer"],
+  ["Eiffel Tower", "Eiffel Towers", 10100000, "eiffel", "the Eiffel Tower"], ["London Eye capsule", "London Eye capsules", 10000, "eye"],
+  ["Titanic anchor", "Titanic anchors", 15600, "titanic", "the Titanic's main anchor"], ["fully fuelled Apollo lunar module", "fully fuelled Apollo lunar modules", 15000, "apollo"],
+  ["Challenger 2 tank", "Challenger 2 tanks", 62500, "tank"], ["empty Concorde", "empty Concordes", 79000, "concorde"], ["empty Airbus A380", "empty Airbus A380s", 277000, "a380"]]);
+// things one set can match
+const TOPM = eqI([["Labrador", "Labradors", 32, "dog"], ["washing machine", "washing machines", 70, "washer"], ["giant panda", "giant pandas", 100, "panda"],
+  ["newborn elephant", "newborn elephants", 110, "elephant"], ["ostrich", "ostriches", 120, "ostrich"], ["top-division sumo wrestler", "top-division sumo wrestlers", 160, "sumo"],
+  ["silverback gorilla", "silverback gorillas", 160, "gorilla"], ["male lion", "male lions", 190, "lion"], ["giant tortoise", "giant tortoises", 250, "tortoise"],
+  ["grizzly bear", "grizzly bears", 270, "grizzly"], ["big touring motorbike", "big touring motorbikes", 350, "motorbike"], ["polar bear", "polar bears", 450, "polarbear"],
+  ["grand piano", "grand pianos", 480, "piano"], ["horse", "horses", 500, "horse"], ["dairy cow", "dairy cows", 650, "cow"],
+  ["red kangaroo", "red kangaroos", 85, "kangaroo"], ["upright piano", "upright pianos", 250, "upright"], ["red phone box", "red phone boxes", 750, "phonebox"]]);
+// pound for pound: [animal, its kg, theme, (scale down) what it would carry]
+const SC_UP = [["African elephant", 6000, "elephant"], ["T. rex", 8000, "trex"], ["blue whale", 150000, "bluewhale"], ["polar bear", 450, "polarbear"], ["hippo", 1500, "hippo"],
+  ["giraffe", 1200, "giraffe"], ["orca", 5500, "orca"], ["humpback whale", 30000, "humpback"]];
+const SC_DOWN = [["grey squirrel", 0.55, "squirrel", eqI([["acorn", "acorns", 0.004]])[0]], ["hamster", 0.13, "hamster", eqI([["tin of beans (415 g)", "tins of beans (415 g)", 0.415]])[0]],
+  ["house cat", 4.5, "cat", eqI([["bowling ball (16 lb)", "bowling balls (16 lb)", 7.26]])[0]], ["house mouse", 0.02, "mouse", eqI([["AA battery", "AA batteries", 0.023]])[0]],
+  ["chihuahua", 2, "chihuahua", eqI([["bag of sugar (1 kg)", "bags of sugar (1 kg)", 1]])[0]], ["hedgehog", 0.8, "hedgehog", eqI([["hen's egg", "hen's eggs", 0.06]])[0]],
+  ["robin", 0.018, "robin", eqI([["£1 coin", "£1 coins", 0.00875]])[0]], ["rat", 0.3, "rat", eqI([["full can of Coke", "full cans of Coke", 0.35]])[0]],
+  ["rabbit", 2, "rabbit", eqI([["big bottle of water (2 litres)", "big bottles of water (2 litres)", 2]])[0]], ["red fox", 7, "fox", eqI([["car tyre", "car tyres", 10]])[0]],
+  ["emperor penguin", 23, "penguin", eqI([["gym plate (20 kg)", "gym plates (20 kg)", 20]])[0]], ["Labrador", 32, "dog", eqI([["full suitcase (23 kg)", "full suitcases (23 kg)", 23]])[0]]];
+// [name, km, theme, preposition]   walking routes, short to very long
+const ROUTES = [["across Tower Bridge", 0.244, "towerbridge"], ["across the Golden Gate Bridge", 2.737, "goldengate"], ["across the English Channel at its narrowest", 33.3, "channel"],
+  ["along Loch Ness", 36.2, "lochness"], ["a marathon's distance", 42.195, "marathon", "of a marathon"], ["through the Channel Tunnel", 50.5, "tunnel"], ["along Hadrian's Wall", 117.5, "hadrian"],
+  ["from London to Paris as the crow flies", 344, "paris"], ["along the River Thames", 346, "thames"], ["from Land's End to John o' Groats by road", 1400, "lejog"],
+  ["along Route 66", 3940, "route66"], ["along the Great Wall of China's main Ming wall", 8850, "greatwall"], ["round the equator", 40075, "equator"], ["to the Moon", 384400, "moon"]];
+const EQ_HEIGHT = `Big Ben's tower|96|bigben;the London Eye|135|eye;Blackpool Tower|158|blackpool;the Shard|310|shard;the Eiffel Tower|330|eiffel;the Empire State Building|443|empire;Burj Khalifa|828|burj;Snowdon|1085|snowdon;Ben Nevis|1345|nevis;Mont Blanc|4808|montblanc;Everest|8849|everest`;
+const EQH = EQ_HEIGHT.split(";").map(r => { const p = r.split("|"); return { n: p[0], v: +p[1], th: p[2] }; });
+const STEP_M = 0.75, BLINKS = 7, BLOCK_T = 2.5, PYR = k => k * (k + 1) * (2 * k + 1) / 6;   // blocks in a k-layer square pyramid
 const nfmt = n => n >= 100 ? Math.round(n).toLocaleString("en-GB") : n >= 10 ? String(Math.round(n)) : String(Math.round(n * 10) / 10);
-const cnt = (n, it) => (Math.abs(n - 1) < 0.05 ? "one " + it.s : nfmt(n) + " " + it.p);
+const cap = s => s[0].toUpperCase() + s.slice(1), one = it => it.one || ((/^[aeiou]/i.test(it.s) ? "an " : "a ") + it.s);
+// a count in words that never claims more than the true number: "2 elephants", "almost 3 buses", "1½ hippos", "more than 4 ..."
+function howMany(n, it) {
+  const k = Math.round(n), f = Math.floor(n), c = Math.ceil(n), w = m => (m === 1 ? one(it) : m + " " + it.p);
+  if (n >= 10) return nfmt(n) + " " + it.p;
+  if (n >= k && n - k < 0.08) return w(k);
+  if (f >= 1 && n >= f + 0.5 && n - f - 0.5 < 0.08) return f + "½ " + it.p;
+  if (c - n <= Math.min(0.3, 0.15 * c)) return "almost " + w(c);
+  return "more than " + w(f);
+}
 function frac(n) { return n < 0.15 ? null : n < 0.3 ? "a quarter of" : n < 0.42 ? "a third of" : n < 0.6 ? "half of" : n < 0.8 ? "two-thirds of" : n < 0.95 ? "most of" : n < 1.1 ? "all of" : nfmt(n) + " times"; }
+const pct = n => n >= 0.1 ? Math.floor(n * 100) + "%" : (Math.floor(n * 1000) / 10) + "%";
 function sessionFacts(rs) {
   const bw = bwAt(dIndexOf(rs[0] || { week: 0, day: "I1" }));
   let ton = 0, reps = 0, top = null, bigSet = null, fail = null, parts = 0;
@@ -4641,29 +4685,60 @@ function sessionFacts(rs) {
     if (+z.rir === 0 && (!fail || r * w > fail.r * fail.w)) fail = { x, w, r }; }
   return { bw, ton, reps, top, bigSet, fail, parts, prs: rs.filter(isPR) };
 }
+// everything logged up to and including this session (kg), and steps on this day and up to it
+function lifeFacts(rs) {
+  const r0 = rs[0] || { week: 0, day: "I1" }, me = dIndexOf(r0); let life = 0;
+  for (const x of rows) { if (dIndexOf(x) > me) continue; for (const z of x.s) if (z.reps !== "") life += (trueLoad(x, sLoad(x, z)) || 0) * +z.reps; }
+  let stepsLife = 0; const D0 = (D && D.daily) || []; for (let j = 0; j <= Math.min(me, D0.length - 1); j++) stepsLife += num(dval(j, "AX")) || 0;
+  return { life, steps: num(dval(me, "AX")) || 0, stepsLife };
+}
+/* Pure: the fact lines from the numbers. f = sessionFacts, L = lifeFacts, nm = lift name, rnd = seeded random,
+   seen = { blk: Set, wk: Set } of themes already shown. Returns [{ t, th: [themes] }]. */
+function factLines(f, L, nm, rnd, seen, key) {
+  const used = new Set(), out = [];
+  const take = (cands, best) => { cands = cands.filter(Boolean);
+    for (const bad of [seen.blk, seen.wk, new Set()]) { const ok = cands.filter(c => c.th.every(t => !used.has(t) && !bad.has(t))); if (ok.length) { const pool = best ? ok.slice(0, 3) : ok, c = pool[Math.floor(rnd() * pool.length)]; c.th.forEach(t => used.add(t)); return c; } }
+    return null; };
+  const T = f.ton / 1000, kg = v => fmtKg(v) + " kg", R = f.top && f.bw ? f.top.w / f.bw : 0, avg = f.reps ? f.ton / f.reps : 0;
+  const fits = (list, n, lo, hi) => list.filter(it => n / it.v >= lo && n / it.v <= hi).sort((a, b) => b.v - a.v);
+  const F = {
+    passed: () => take(BIG.filter(it => it.v >= 13700 && L.life >= it.v && L.life - f.ton < it.v).sort((a, b) => b.v - a.v).map(it => ({ th: [it.th], t: `Milestone: everything you've logged now weighs more than ${one(it)} (${nfmt(it.v / 1000)} t). You did that, one rep at a time.` })), true),
+    ton: () => take(fits(BIG, f.ton, 0.85, 12).map(it => ({ th: [it.th], t: `You moved ${nfmt(T)} tonnes today. That's ${howMany(f.ton / it.v, it)}.` })), true),
+    top: () => f.top && take(fits(TOPM, f.top.w, 0.85, 6).map(it => ({ th: [it.th], t: `Heaviest set: ${nm(f.top.x)} at ${kg(f.top.w)}. That's ${howMany(f.top.w / it.v, it)} on the end of the handle.` })), true),
+    up: () => R >= 0.5 && take(SC_UP.flatMap(([a, m, th]) => { const it = fits(BIG.concat(TOPM), R * m, 1, 12).find(i => i.th !== th); return it ? [{ th: [th, it.th], t: `Pound for pound: ${nm(f.top.x)} at ${kg(f.top.w)} is ${nfmt(R)}× your body weight. ${cap(one({ s: a }))} that strong would lift ${R * m >= 1000 ? nfmt(R * m / 1000) + " tonnes" : Math.round(R * m) + " kg"}: ${howMany(R * m / it.v, it)}.` }] : []; })),
+    down: () => R >= 0.5 && take(SC_DOWN.map(([a, m, th, it]) => R * m / it.v >= 1 && { th: [th], t: `Scale it down: ${nm(f.top.x)} at ${kg(f.top.w)} is ${nfmt(R)}× your body weight. A ${a} that strong could carry ${howMany(R * m / it.v, it)} at once.` })),
+    blink: () => f.reps >= 20 && take([{ th: ["blink"], t: `${f.reps} reps today. Scrolling a phone, people blink about ${BLINKS} times a minute, so ${f.reps} blinks takes about ${Math.round(f.reps / BLINKS)} minutes. Each of your reps moved ${Math.round(avg)} kg. No blink comes close.` }]),
+    coins: () => take([{ th: ["coins"], t: `Today's ${nfmt(T)} tonnes weigh the same as £${f.ton / 0.00875 >= 1e6 ? nfmt(f.ton / 0.00875 / 1e6) + " million" : nfmt(f.ton / 0.00875)} in £1 coins.` }]),
+    next: () => { const it = BIG.filter(i => i.v >= 13700 && i.v > L.life).sort((a, b) => a.v - b.v)[0]; if (!it) return null; const s = Math.ceil((it.v - L.life) / f.ton); return s <= 150 && take([{ th: [it.th], t: `Everything you've logged: ${nfmt(L.life / 1000)} tonnes. ${s} more session${s > 1 ? "s" : ""} like today and you'll have lifted the weight of ${one(it)} (${nfmt(it.v / 1000)} t).` }]); },
+    pyramid: () => { const b = L.life / 1000 / BLOCK_T; let k = 0; while (PYR(k + 1) <= b) k++; if (!k) return null; const s = Math.ceil((PYR(k + 1) - b) * BLOCK_T * 1000 / f.ton);
+      return take([{ th: ["pyramid"], t: `Everything you've logged weighs ${nfmt(b)} Great Pyramid blocks (about ${BLOCK_T} t each). That's your own ${k}-layer pyramid. ${s} more session${s > 1 ? "s" : ""} like today and it grows to ${k + 1} layers.` }]); },
+    climb: () => { const h = f.ton * 0.5 / f.bw; return take(EQH.map(it => ({ it, n: h / it.v })).filter(c => c.n >= 0.25 && c.n <= 20).map(c => ({ th: [c.it.th], t: `Put into climbing, today's lifting would carry you about ${nfmt(h)} m up: ${frac(c.n)} ${c.it.n}.` }))); },
+    walk: (km, scope) => take(ROUTES.flatMap(([go, len, th, part]) => { const r = km / len, head = `${scope} about ${nfmt(km)} km on foot (at ${STEP_M} m a step): `;
+      if (r >= 1 && r <= 10) return [{ th: [th], v: len, t: head + `${go} ${r < 1.08 ? "once" : Math.abs(r - 2) < 0.08 ? "twice" : howMany(r, { s: "time", p: "times" })}.` }];
+      if (r >= 0.1 && r < 1) return [{ th: [th], v: len, t: head + `${pct(r)} ${part || "of the way " + go}.` }];
+      return []; }).sort((a, b) => b.v - a.v), true),
+    stepsDay: () => L.steps >= 1000 && F.walk(L.steps * STEP_M / 1000, `${L.steps.toLocaleString("en-GB")} steps today:`),
+    stepsLife: () => L.stepsLife >= 20000 && F.walk(L.stepsLife * STEP_M / 1000, `All the steps you've logged come to`),
+    pr: () => f.prs.length && take([{ th: ["pr|" + key], t: `${f.prs.map(nm).join(" and ")}: better than every earlier session.` }]),
+    fail: () => f.fail && take([{ th: ["fail|" + key], t: `You took ${nm(f.fail.x)} to failure: ${f.fail.r} reps at ${kg(f.fail.w)}. That set taught the coach the most.` }]),
+    part: () => f.parts && take([{ th: ["part|" + key], t: `${f.parts} extra partial rep${f.parts > 1 ? "s" : ""} squeezed out past the clean ones.` }])
+  };
+  const usedF = new Set(), first = (names) => { for (const n of names) { const fam = n === "up" || n === "down" ? "scale" : n; if (usedF.has(fam)) continue; const c = F[n](); if (c) { usedF.add(fam); return c; } } return null; };
+  const shuf = a => a.map(v => [rnd(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
+  // 1 headline (a milestone passed today beats tonnage), 2 something odd, 3 a journey, 4 a moment from the session, else one more odd one
+  const odd = shuf(["up", "down", "blink", "coins", "top"]);
+  for (const slot of [["passed", "ton"], odd, shuf(["next", "pyramid", "stepsDay", "stepsLife", "climb"]), ["pr", "fail", "part", ...odd]]) { const c = first(slot); if (c) out.push(c); }
+  return out;
+}
 function equivalents(rs, key) {
-  const map = ls.get("gl.eq.map", {}); if (map[key]) return map[key];
+  const map = ls.get("gl.eq2.map", {}); if (map[key]) return map[key];
   const f = sessionFacts(rs); if (!f.ton) return [];
-  const seen = new Set(ls.get("gl.eq.seen", [])), out = [], used = new Set();
+  const hist = ls.get("gl.eq.hist", []), blk = start ? isoDay(start) : "", wk = (rs[0] || {}).week ?? week;
+  const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])) };
   const rnd = (() => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296); })();
-  const pick = (cands) => { const fresh = cands.filter(c => !seen.has(c.id) && !used.has(c.id)); const pool = fresh.length ? fresh : []; if (!pool.length) return null; const c = pool[Math.floor(rnd() * pool.length)]; used.add(c.id); return c; };
-  const nm = x => nice(shortName(x));
-  const tries = [
-    () => pick(EQM.filter(it => f.ton / it.v >= 2 && f.ton / it.v <= 3000).map(it => ({ id: "ton|" + it.s, t: `You moved ${(f.ton / 1000).toFixed(1)} tonnes today. That is ${cnt(f.ton / it.v, it)}.` }))),
-    () => f.top && pick(EQM.filter(it => f.top.w / it.v >= 0.8 && f.top.w / it.v <= 40).map(it => ({ id: "top|" + it.s, t: `Heaviest set: ${nm(f.top.x)} at ${fmtKg(f.top.w)} kg. About ${cnt(f.top.w / it.v, it)} on the end of the handle.` }))),
-    () => f.bigSet && pick(EQM.filter(it => f.bigSet.v / it.v >= 1.5 && f.bigSet.v / it.v <= 400).map(it => ({ id: "set|" + it.s, t: `Your biggest single set (${nm(f.bigSet.x)}, ${fmtKg(f.bigSet.w)} kg × ${f.bigSet.r}) moved ${cnt(f.bigSet.v / it.v, it)}.` }))),
-    () => { const h = f.ton * 0.5 / f.bw; return pick(EQH.map(it => ({ id: "climb|" + it.n, n: h / it.v, it })).filter(c => c.n >= 0.15 && c.n <= 60).map(c => ({ id: c.id, t: `The work you did would carry you up ${nfmt(h)} m. That is ${frac(c.n)} ${c.it.n}.` }))); },
-    () => { const J = f.ton * 0.5 * 9.81; return pick(EQE.map(it => ({ it, n: J / it.v })).filter(c => c.n >= 0.5 && c.n <= 5000).map(c => ({ id: "j|" + c.it.s, t: `Pure lifting work: ${nfmt(J / 1000)} kJ. Enough for ${cnt(c.n, c.it)}.` }))); },
-    () => { const m = f.reps * 0.6; return pick(EQL.map(it => ({ it, n: m / it.v })).filter(c => c.n >= 0.3 && c.n <= 50).map(c => ({ id: "rom|" + c.it.n, t: `${f.reps} reps. Lay every rep's path end to end and you cover ${nfmt(m)} m: ${frac(c.n)} ${c.it.n}.` }))); },
-    () => f.fail && pick([{ id: "fail|" + key, t: `You took ${nm(f.fail.x)} to failure: ${f.fail.r} reps at ${fmtKg(f.fail.w)} kg. That set taught the coach the most.` }]),
-    () => f.parts && pick([{ id: "part|" + key, t: `${f.parts} extra partial rep${f.parts > 1 ? "s" : ""} squeezed out past the clean ones.` }]),
-    () => f.prs.length && pick([{ id: "pr|" + key, t: `${f.prs.map(nm).join(" and ")}: better than every earlier session.` }])
-  ];
-  // order: tonnage first, then one "moment" from the session, then one more comparison
-  const order = [0, ...[6, 8, 7, 1, 2].sort(() => rnd() - .5), ...[3, 4, 5].sort(() => rnd() - .5)];
-  for (const k of order) { if (out.length >= 3) break; const c = tries[k](); if (c) { out.push(c.t); seen.add(c.id); } }
-  if (!out.length) out.push(`You moved ${nfmt(f.ton / 1000)} tonnes today. You have seen every comparison we have. New ones come with updates.`);
-  ls.set("gl.eq.seen", [...seen]); map[key] = out; ls.set("gl.eq.map", map);
+  const lines = factLines(f, lifeFacts(rs), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
+  lines.forEach(c => c.th.forEach(t => hist.push([t, wk, blk]))); ls.set("gl.eq.hist", hist.slice(-600));
+  map[key] = out; ls.set("gl.eq2.map", map);
   return out;
 }
 
