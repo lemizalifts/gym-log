@@ -99,7 +99,7 @@ function markPending() {
   document.querySelectorAll(".card[data-i] .pendline").forEach(el => {
     const x = rows[+el.closest(".card").dataset.i]; if (!x) return; const w = rowWaiting(x.r), was = el.dataset.w === "1";
     if (w) { el.hidden = false; el.dataset.w = "1"; el.classList.remove("ok"); el.textContent = PEND_TXT; }
-    else if (was) { el.dataset.w = ""; el.classList.add("ok"); el.textContent = "In your sheet ✓"; setTimeout(() => { if (el.isConnected && el.dataset.w !== "1") el.hidden = true; }, 2500); }
+    else if (was) { el.dataset.w = ""; el.classList.add("ok"); flapText(el, "In your sheet ✓"); setTimeout(() => { if (el.isConnected && el.dataset.w !== "1") el.hidden = true; }, 2500); }
   });
 }
 function syncBadge(err) {
@@ -1081,7 +1081,7 @@ function openHistory(x) {
   const list = all.map((y, k) => {
     const sets = y.s.filter(z => z.reps !== "").map(z => `<span>${esc(z.split ? z.split.replace(/\//g, "·") : (z.load || y.load))} × ${esc(z.reps)}<small>@${esc(z.rir === "4" ? "4+" : z.rir)}</small></span>`).join("");
     return `<div class="hrow ${caps[k] === best ? "best" : ""}"><div class="tr"><b>${y.week === 0 ? "Intro" : "Week " + y.week} · ${esc(sessDate(y))}</b>${caps[k] === best ? `<span class="tag g">Best</span>` : ""}</div><div class="hsets">${sets}</div>${y.notes ? `<div class="hint">${esc(y.notes)}</div>` : ""}</div>`;
-  }).join("") || `<div class="empty">No sessions logged yet.</div>`;
+  }).join("") || `<div class="empty" data-drop="GROW">No sessions logged yet.</div>`;
   let el = $("history"); if (!el) { el = document.createElement("div"); el.id = "history"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="histclose" aria-label="Close">✕</button><h2>${esc(shortName(x))}</h2><span></span></div>
     <div class="sheetbody"><div class="sub">${all.length} session${all.length === 1 ? "" : "s"} · line = strength estimate (load × reps × effort)${vMeta[hk] ? ". Own PBs and score; does not count for " + esc(nice(par)) : ""}</div>${sib.length ? `<div class="chips sm vsib">${sib.map(k => `<button type="button" data-hist="${esc(k)}">${esc(k === par ? nice(par) + " (standard)" : varLabel(vMeta[k].code))}</button>`).join("")}</div>` : ""}${chart}${list}</div>`;
@@ -1883,7 +1883,7 @@ function bwProjection(avg, tIdx) {
 }
 function lineChart(pts, avg, proj) {
   const W = 340, H = 140, L = 30, R = 8, T = 10, B = 22;
-  const all = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[1]); if (!all.length) return `<div class="empty" style="padding:20px">No weigh-ins yet.</div>`;
+  const all = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[1]); if (!all.length) return `<div class="empty" data-drop="WEIGH" style="padding:20px">No weigh-ins yet.</div>`;
   const xs = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 6);
   let y0 = Math.floor(Math.min(...all) - .5), y1 = Math.ceil(Math.max(...all) + .5);
   const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
@@ -2442,6 +2442,62 @@ new MutationObserver(ms => {
     setTimeout(() => drawCharts(el), 260);
   }
 }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
+// I6: an odd number asks once when you save, and never blocks: "Yes, save it" saves at once. Two cases offer the likely fix.
+function oddAsk(x, k, lv, reps) {
+  const r = +reps; if (r > 50) return { msg: `Are you sure? That is ${r} reps in one set.` };
+  const u = unitOf(mk(x)); if (u === "pin" || u === "num" || lv === "") return null;
+  const v = num(lv); if (!(v > 0)) return null;
+  const prev = [...x.s].filter((z, j) => j !== k && z.reps !== "" && num(z.load) > 0).map(z => num(z.load)).pop() || num(String(x.last || "").split(" x ")[0]) || 0;
+  const U = u === "lb" ? " lb" : " kg", f = n => fmtKg(n) + U;
+  if (!prev) return v > 250 ? { msg: `Are you sure? ${f(v)} is a big first set on this lift.` } : null;
+  if (v > prev * 1.5 && v - prev >= 20) { const d = v / 10; return { msg: `Are you sure? Your last set was ${f(prev)}.` + (Math.abs(d - prev) <= prev * .25 ? ` Did you mean ${f(d)}?` : ""), fix: Math.abs(d - prev) <= prev * .25 ? fmtKg(d) : null, fixL: f(d) }; }
+  if (v < prev * .5 && prev - v >= 10) return { msg: `Are you sure? Your last set was ${f(prev)}.` };
+  return null;
+}
+function showOdd(setEl, ld, q) {
+  setEl.querySelector(".oddask")?.remove();
+  const d = document.createElement("div"); d.className = "oddask"; d.setAttribute("role", "alert");
+  d.innerHTML = `<span></span><div class="oddb">${q.fix ? `<button type="button" class="btn sm" data-a="oddfix" data-v="${q.fix}">Use ${q.fixL}</button>` : ""}<button type="button" class="btn sm alt" data-a="oddyes">Yes, save it</button><button type="button" class="btn sm alt" data-a="oddno">Change it</button></div>`;
+  d.firstChild.textContent = q.msg; setEl.appendChild(d); haptic("warn");
+  if (reduceMotion || !d.animate) return;
+  d.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(.2,.8,.2,1)" });
+  const inp = ld && ld.isConnected ? ld : setEl.querySelector("[data-a=reps]");
+  inp && inp.animate([{ transform: "none" }, { transform: "translateX(-6px)" }, { transform: "translateX(5px)" }, { transform: "none" }], { duration: 300, easing: "ease-in-out" });
+}
+// B4: a status text flips in letter by letter, like a station board, and each letter takes the colour as it lands.
+function flapText(el, txt) {
+  if (reduceMotion || !el.animate) { el.textContent = txt; return; }
+  el.textContent = ""; const G = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  [...txt].forEach((ch, i) => { const s = document.createElement("span"); s.className = "flap"; s.textContent = ch === " " ? " " : G[(i * 7) % 26]; el.appendChild(s);
+    if (ch === " ") return; let n = 0; const t = setInterval(() => { if (!s.isConnected) return clearInterval(t); if (++n >= 3 + i % 3) { clearInterval(t); s.textContent = ch; s.classList.add("in"); s.animate([{ transform: "rotateX(90deg)" }, { transform: "none" }], { duration: 120 }); } else s.textContent = G[(i * 7 + n * 5) % 26]; }, 45 + i * 6); });
+  setTimeout(() => { if (el.isConnected && el.querySelector(".flap")) el.textContent = txt; }, 1400);
+}
+// I1: on a screen that is empty because the account is new, big letters drop in and bounce. Each word plays twice in an account's life at most.
+function dropWords(root) {
+  if (reduceMotion) return;
+  (root || document).querySelectorAll(".empty[data-drop]").forEach(e => {
+    const w = e.dataset.drop, seen = ls.get("gl.dropSeen", {}) || {}; if ((seen[w] || 0) >= 2 || e.querySelector(".dropL")) return;
+    seen[w] = (seen[w] || 0) + 1; ls.set("gl.dropSeen", seen);
+    const row = document.createElement("div"); row.className = "droprow"; row.setAttribute("aria-hidden", "true"); e.prepend(row);
+    [...w].forEach((ch, i) => { const L = document.createElement("span"); L.className = "dropL"; L.textContent = ch; row.appendChild(L); const r = [-9, 7, -5, 10, -6][i % 5], y = i % 2 ? 3 : -2;
+      L.animate([{ transform: `translateY(-260px) rotate(${r - 80}deg)`, easing: "cubic-bezier(.5,0,1,.6)" }, { transform: `translateY(${y}px) rotate(${r + 6}deg)`, offset: .52, easing: "ease-out" }, { transform: `translateY(${y - 16}px) rotate(${r - 3}deg)`, offset: .7, easing: "cubic-bezier(.5,0,1,.6)" }, { transform: `translateY(${y}px) rotate(${r}deg)`, offset: .86 }, { transform: `translateY(${y}px) rotate(${r}deg)` }], { duration: 900, delay: 120 + i * 90, fill: "both" }); });
+  });
+}
+new MutationObserver(() => { if (document.querySelector(".empty[data-drop]:not(:has(.droprow))")) dropWords(document); }).observe(document.body, { childList: true, subtree: true });
+// I5: a button marked data-hold works only when held: it fills while you hold, drains back if you let go early.
+(() => {
+  let cur = null;
+  const stop = () => { if (!cur) return; const { b, a } = cur; cur = null; if (a.playState === "running") { a.reverse(); } };
+  document.addEventListener("pointerdown", ev => { const b = ev.target.closest("[data-hold]"); if (!b) return;
+    let f = b.querySelector(".holdfill"); if (!f) { f = document.createElement("i"); f.className = "holdfill"; f.setAttribute("aria-hidden", "true"); b.prepend(f); }
+    const a = f.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 900, easing: "linear", fill: "forwards" }); cur = { b, a };
+    a.finished.then(() => { if (cur && cur.b === b) { cur = null; haptic("ok"); b.dataset.held = "1"; b.click(); delete b.dataset.held; } }).catch(() => {});
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(t => document.addEventListener(t, stop, true));
+  // a tap does nothing; keyboard (Enter or Space, ev.detail 0) still works
+  document.addEventListener("click", ev => { const b = ev.target.closest("[data-hold]"); if (!b || b.dataset.held === "1" || ev.detail === 0) return; ev.stopImmediatePropagation(); ev.preventDefault();
+    if (!b.querySelector(".holdtip")) { const t = document.createElement("small"); t.className = "holdtip"; t.textContent = "Hold it"; b.appendChild(t); setTimeout(() => t.remove(), 1200); } }, true);
+})();
 // The stepped load rolls like a counter: the old number leaves the way the load went, the new one follows it in.
 function rollFx(inp, was, now, dir) {
   if (reduceMotion || !inp || !inp.animate || !inp.isConnected) return;
@@ -2616,6 +2672,8 @@ document.addEventListener("click", async ev => {
   if (a === "ld-" || a === "ld+") { const v = num(ld.value) || 0, st = stepFor(x, v); const was = ld.value, lid = ld.id; ld.value = fmtKg(Math.max(0, v + (a === "ld+" ? st : -st))); const now = ld.value; ld.dispatchEvent(new Event("change", { bubbles: true })); if (now !== was) rollFx(document.getElementById(lid) || ld, was, now, a === "ld+" ? 1 : -1); return; }
   if (a === "part") { const se = b.closest(".set"), cur = +(se.dataset.part || 0), nx = (cur + 1) % 5; se.dataset.part = nx ? String(nx) : ""; b.innerHTML = (+se.dataset.k + 1) + (nx ? `<small>+${nx}</small>` : ""); if (x.s[+se.dataset.k].reps !== "") { x.s[+se.dataset.k].part = se.dataset.part; writeLog(x, "sets"); } return; }
   const setEl = b.closest(".set");
+  if (a === "oddyes" || a === "oddfix") { if (a === "oddfix") { ld.value = b.dataset.v; ld.dispatchEvent(new Event("change", { bubbles: true })); } const se = document.querySelector(`.card[data-i="${cardEl.dataset.i}"] .set[data-k="${setEl.dataset.k}"]`) || setEl; se.dataset.oddok = "1"; se.querySelector(".oddask")?.remove(); se.querySelector("[data-a=save]").click(); return; }
+  if (a === "oddno") { setEl.querySelector(".oddask")?.remove(); (document.getElementById(ld.id) || ld).focus(); return; }
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); return; }
   if (a === "reset") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
@@ -2645,6 +2703,8 @@ document.addEventListener("click", async ev => {
     }
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Reps must be whole numbers"); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
+    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, ld.value.trim(), reps); if (q) { showOdd(setEl, ld, q); return; } }
+    delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x);
     const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; x.s[k] = { reps, rir: on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
@@ -4897,7 +4957,7 @@ document.addEventListener("click", async ev => {
   if (b.dataset.act === "democonnect") { if (confirm("Demo clips are saved in your own Google Drive. Connect Drive now? You come back to the app after.")) { settings.drive = true; saveSettings(); signIn(false); } return; }
   let el = $("demosheet"); if (!el) { el = document.createElement("div"); el.id = "demosheet"; el.className = "sheet"; document.body.append(el); }
   if (b.dataset.act === "democlose") { el.querySelector("video")?.pause(); el.classList.remove("on"); return; }
-  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="democlose" aria-label="Close">✕</button><h2>${esc(nice(b.dataset.demoname))}</h2><span></span></div><div class="sheetbody"><div class="vidwrap"><div class="sk" style="height:320px"></div></div><button type="button" class="linkbtn" data-act="demoremove" data-n="${esc(b.dataset.demoname)}">Remove this clip from the exercise</button></div>`;
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="democlose" aria-label="Close">✕</button><h2>${esc(nice(b.dataset.demoname))}</h2><span></span></div><div class="sheetbody"><div class="vidwrap"><div class="sk" style="height:320px"></div></div><button type="button" class="linkbtn" data-act="demoremove" data-hold="1" data-n="${esc(b.dataset.demoname)}">Hold to remove this clip</button></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
   try { const src = await photoSrc(b.dataset.demoplay); el.querySelector(".vidwrap").innerHTML = `<video src="${src}" controls playsinline autoplay muted loop></video>`; }
   catch (e) { el.querySelector(".vidwrap").innerHTML = `<p class="sub">${e.code === "auth" ? "Drive needs permission again. Reconnect in Progress › Body." : esc(e.msg || "Could not load the clip.")}</p>`; }
@@ -4986,7 +5046,7 @@ function openCal(n) {
       <b>Heavy</b><input inputmode="decimal" id="calP2" placeholder="e.g. 93"><input inputmode="decimal" id="calS2" placeholder="reading"></div>
     <div id="calOut" class="nexttip">Enter at least one pin and reading.</div>
     <button type="button" class="btn full" data-act="calsave" style="margin-top:12px">Save</button>
-    ${mp.cal === "scale" ? `<button type="button" class="btn alt full" data-act="calclear" style="margin-top:10px">Clear the measurement</button>` : ""}</section></div>`;
+    ${mp.cal === "scale" ? `<button type="button" class="btn alt full" data-act="calclear" data-hold="1" style="margin-top:10px">Hold to clear the measurement</button>` : ""}</section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 function calFit() {
