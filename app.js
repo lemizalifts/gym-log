@@ -345,7 +345,7 @@ function animateIn(dir) {
   const v = $("view"), t = $("top");
   for (const el of [v, t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
   [...v.children].slice(0, 10).forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); void c.offsetWidth; c.classList.add("rise"); });
-  countUp(v); drawCharts(v); growBars(v);
+  countUp(v); drawCharts(v); growBars(v); flipHeat(v);
 }
 /* bars fill from zero and the "done" marks land one after the other when a page opens */
 function growBars(root) {
@@ -1073,7 +1073,7 @@ async function setMods(x, on) {
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-act=modclose]")) { ev.stopImmediatePropagation(); $("modsheet")?.classList.remove("on");
     const x = rows.find(y => y.r === modFor), n = x ? modCount(x) : 0; modFor = null;
-    if (x && route === "train" && (n >= 3) !== (modN0 >= 3)) { modMorph = { r: x.r, dir: n >= 3 ? "in" : "out" }; const c = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (c) c.outerHTML = card(x, rows.indexOf(x)); modMorph = null; }
+    if (x && route === "train" && (n >= 3) !== (modN0 >= 3)) { modMorph = { r: x.r, dir: n >= 3 ? "in" : "out" }; const c = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (c) c.outerHTML = card(x, rows.indexOf(x)); if (modMorph.dir === "in") mergeFx(document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .tags`)); modMorph = null; }
     return; }
   const e1 = ev.target.closest("[data-act=exsave],[data-act=exset]");
   if (e1) { ev.stopImmediatePropagation(); const x = rows.find(y => y.r === modFor); if (x) setEx(x, e1.dataset.act === "exsave" ? $("exIn").value : e1.dataset.v); return; }
@@ -1306,7 +1306,7 @@ function card(x, i) {
   const loadVal = (r3own && loggedSets(x) === 1 && !isTA(x) ? fmtKg(co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || ""));
   const wu = warmup(x, num(loadVal)), uni = isUni(x);
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
-  <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "＋ Modifiers"}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 ? " compact" : ""}${morph ? " morph-" + morph : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss && !inSS ? modBadge("SS", ssLabel(rs, ss) + (partner ? " · with " + shortName(partner) : "")) : ""}${mods.map((k, j) => modBadge(k, null, j + (ss && !inSS ? 1 : 0))).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
+  <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "＋ Modifiers"}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}${morph === "out" ? " morph-out" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss && !inSS ? modBadge("SS", ssLabel(rs, ss) + (partner ? " · with " + shortName(partner) : "")) : ""}${mods.map((k, j) => modBadge(k, null, j + (ss && !inSS ? 1 : 0))).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x)))}</div>
   ${lastNote(x)}${lastVoice(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
@@ -2163,6 +2163,70 @@ document.addEventListener("toggle", ev => {
 }, true);
 /* light / dark change: the new look grows out of the button that was tapped, as a ripple (Kyle, 13 Dec).
    Where the browser has no view transitions, or with reduced motion, the look changes at once. */
+// Badge merge, "chain reaction": the labels stand at full size, then one after the other each label rumbles, is pulled into
+// itself and lands as an icon tile. Script-driven, so the start state is the real label on every browser.
+function mergeFx(tags) {
+  if (!tags) return;
+  const done = () => { tags.style.gap = ""; if (tags.isConnected) tags.classList.add("compact"); };
+  const bs = [...tags.querySelectorAll(".mb")];
+  if (reduceMotion || !bs.length || !bs[0].animate) { done(); return; }
+  tags.style.gap = "8px";
+  const T = (x, y, r) => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${r.toFixed(1)}deg)`;
+  const rum = []; for (let j = 0; j < 9; j++) { const g = (j + 1) / 9, sg = j % 2 ? 1 : -1; rum.push({ transform: T(sg * 1.8 * g, ((j % 3) - 1) * .9 * g, sg * 2 * g) }); } rum.push({ transform: "none" });
+  const IN = "cubic-bezier(.6,0,.9,.4)", W0 = 700, ST = 110, RD = 300, CD = 200;
+  bs.forEach((b, i) => setTimeout(() => {
+    if (!b.isConnected) return;
+    b.animate(rum, { duration: RD, easing: "linear" });
+    setTimeout(() => {
+      if (!b.isConnected) return;
+      const cs = getComputedStyle(b), col = cs.getPropertyValue("--c").trim() || "#555", t = b.querySelector(".mbt");
+      b.animate([{ width: b.offsetWidth + "px", height: "26px", borderRadius: "4px", background: cs.backgroundColor, borderColor: cs.borderTopColor, transform: "none" },
+        { width: "30px", height: "30px", borderRadius: "7px", background: col, borderColor: col, transform: "scale(.45)" }], { duration: CD, easing: IN, fill: "forwards" });
+      if (t) t.animate([{ maxWidth: "220px", opacity: 1, paddingLeft: "5px" }, { maxWidth: "0px", opacity: 0, paddingLeft: "0px" }], { duration: CD * .85, easing: IN, fill: "forwards" });
+      setTimeout(() => b.style.setProperty("--ic", "#fff"), CD * .55);
+      setTimeout(() => {
+        b.getAnimations({ subtree: true }).forEach(a => a.cancel()); b.classList.add("tile"); b.style.removeProperty("--ic");
+        if (!b.isConnected) return;
+        haptic();
+        b.animate(["scale(.45)", "scale(1.2)", "none"].map(x => ({ transform: x })), { duration: 300, easing: "cubic-bezier(.3,1.3,.5,1)" });
+        if (i === bs.length - 1) setTimeout(done, 320);
+      }, CD);
+    }, RD);
+  }, W0 + ST * i));
+}
+// Reps in reserve: the dark block slides from the old number to the new one and stretches on the way.
+function rirSlide(b, r0) {
+  if (reduceMotion || !b.animate) return;
+  const r1 = b.getBoundingClientRect(), dx = r0.left - r1.left;
+  if (!dx) return;
+  b.style.animation = "none";
+  b.animate([{ transform: `translateX(${dx}px)`, zIndex: 1 }, { transform: `translateX(${dx * .45}px) scaleX(${1 + Math.min(.6, Math.abs(dx) / r1.width * .22)})`, zIndex: 1, offset: .45 }, { transform: "none", zIndex: 1 }],
+    { duration: 240, easing: "cubic-bezier(.3,.9,.3,1)" });
+}
+// Body figure: the muscle groups take their colour in a wave, one group after the other.
+function flipHeat(root) {
+  if (reduceMotion) return;
+  const ord = {};
+  (root || document).querySelectorAll("svg.body [data-sg]").forEach(p => {
+    if (!p.animate) return;
+    const k = p.dataset.sg; if (!(k in ord)) ord[k] = Object.keys(ord).length;
+    p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 140 + ord[k] * 45, easing: "ease-out", fill: "backwards" });
+  });
+}
+// The stepped load rolls like a counter: the old number leaves the way the load went, the new one follows it in.
+function rollFx(inp, was, now, dir) {
+  if (reduceMotion || !inp || !inp.animate || !inp.isConnected) return;
+  document.querySelectorAll(".rollfx").forEach(z => { if (z._inp) z._inp.style.color = ""; z.remove(); });
+  const r = inp.getBoundingClientRect(), cs = getComputedStyle(inp), g = document.createElement("div");
+  g.className = "rollfx"; g._inp = inp; g.setAttribute("aria-hidden", "true");
+  g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;font:${cs.font};color:${cs.color};line-height:${r.height}px`;
+  g.innerHTML = `<span></span><span></span>`; g.children[0].textContent = was; g.children[1].textContent = now;
+  document.body.appendChild(g); inp.style.color = "transparent";
+  const d = dir > 0 ? -1 : 1, o = { duration: 190, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" };
+  g.children[0].animate([{ transform: "translateY(0)", opacity: 1 }, { transform: `translateY(${d * 70}%)`, opacity: 0 }], o);
+  g.children[1].animate([{ transform: `translateY(${-d * 70}%)`, opacity: 0 }, { transform: "translateY(0)", opacity: 1 }], o)
+    .finished.catch(() => {}).then(() => { if (g.isConnected) { inp.style.color = ""; g.remove(); } });
+}
 function themeFx(btn, go) {
   if (reduceMotion || !document.startViewTransition || !btn) { go(); return; }
   const R = document.documentElement, r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -2320,10 +2384,10 @@ document.addEventListener("click", async ev => {
     if (th && th.animate && !reduceMotion) th.animate([{ transform: on ? "none" : "translateX(20px)" }, { transform: on ? "translateX(20px) rotate(90deg)" : "rotate(-90deg)" }], { duration: 320, easing: "cubic-bezier(.3,1.4,.5,1)" });
     return;
   }
-  if (a === "ld-" || a === "ld+") { const v = num(ld.value) || 0, st = stepFor(x, v); ld.value = fmtKg(Math.max(0, v + (a === "ld+" ? st : -st))); ld.dispatchEvent(new Event("change", { bubbles: true })); return; }
+  if (a === "ld-" || a === "ld+") { const v = num(ld.value) || 0, st = stepFor(x, v); const was = ld.value, lid = ld.id; ld.value = fmtKg(Math.max(0, v + (a === "ld+" ? st : -st))); const now = ld.value; ld.dispatchEvent(new Event("change", { bubbles: true })); if (now !== was) rollFx(document.getElementById(lid) || ld, was, now, a === "ld+" ? 1 : -1); return; }
   if (a === "part") { const se = b.closest(".set"), cur = +(se.dataset.part || 0), nx = (cur + 1) % 5; se.dataset.part = nx ? String(nx) : ""; b.innerHTML = (+se.dataset.k + 1) + (nx ? `<small>+${nx}</small>` : ""); if (x.s[+se.dataset.k].reps !== "") { x.s[+se.dataset.k].part = se.dataset.part; writeLog(x, "sets"); } return; }
   const setEl = b.closest(".set");
-  if (a === "rir") { setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); return; }
+  if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); return; }
   if (a === "reset") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
     x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…";

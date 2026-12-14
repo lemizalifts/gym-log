@@ -1378,3 +1378,6 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .exrow .txt{border:2px solid var(--ink);border-radius:6px;background:var(--card);color:var(--ink);padding:0 10px}
 .exold{flex-wrap:wrap;gap:6px;margin-top:10px}
 .tag.extag{border:1.5px dashed var(--ink);background:var(--card);color:var(--ink)}.tag.extag b{font:700 10px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;margin-right:5px;color:var(--mut)}
+/* 1.63.0: the stepped load rolls like a counter */
+.rollfx{position:fixed;z-index:60;pointer-events:none;overflow:hidden;text-align:center}
+.rollfx span{position:absolute;inset:0;display:block}
