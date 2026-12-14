@@ -1042,7 +1042,7 @@ async function setMods(x, on) {
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-act=modclose]")) { ev.stopImmediatePropagation(); $("modsheet")?.classList.remove("on");
     const x = rows.find(y => y.r === modFor), n = x ? modCount(x) : 0; modFor = null;
-    if (x && route === "train" && (n >= 3) !== (modN0 >= 3)) { modMorph = { r: x.r, dir: n >= 3 ? "in" : "out" }; const c = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (c) c.outerHTML = card(x, rows.indexOf(x)); modMorph = null; }
+    if (x && route === "train" && (n >= 3) !== (modN0 >= 3)) { modMorph = { r: x.r, dir: n >= 3 ? "in" : "out" }; const c = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (c) c.outerHTML = card(x, rows.indexOf(x)); if (modMorph.dir === "in") mergeFx(document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .tags`)); modMorph = null; }
     return; }
   const t = ev.target.closest("[data-act=modtog]");
   if (t) { ev.stopImmediatePropagation(); const x = rows.find(y => y.r === modFor); if (!x) return; const on = modsOf(x.name), k = t.dataset.k; setMods(x, on.includes(k) ? on.filter(q => q !== k) : [...on, k]); return; }
@@ -1272,7 +1272,7 @@ function card(x, i) {
   const loadVal = (r3own && loggedSets(x) === 1 && !isTA(x) ? fmtKg(co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || ""));
   const wu = warmup(x, num(loadVal)), uni = isUni(x);
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
-  <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length ? "Modifiers · " + mods.length : "＋ Modifiers"}</button></div><div class="tags${nb >= 3 ? " compact" : ""}${morph ? " morph-" + morph : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss && !inSS ? modBadge("SS", ssLabel(rs, ss) + (partner ? " · with " + shortName(partner) : "")) : ""}${mods.map((k, j) => modBadge(k, null, j + (ss && !inSS ? 1 : 0))).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
+  <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length ? "Modifiers · " + mods.length : "＋ Modifiers"}</button></div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}${morph === "out" ? " morph-out" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss && !inSS ? modBadge("SS", ssLabel(rs, ss) + (partner ? " · with " + shortName(partner) : "")) : ""}${mods.map((k, j) => modBadge(k, null, j + (ss && !inSS ? 1 : 0))).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : "No previous session yet")(prevDone(x)))}</div>
   ${lastNote(x)}${lastVoice(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
@@ -2123,6 +2123,37 @@ document.addEventListener("toggle", ev => {
 }, true);
 /* light / dark change: the new look grows out of the button that was tapped, as a ripple (Kyle, 13 Dec).
    Where the browser has no view transitions, or with reduced motion, the look changes at once. */
+// Badge merge, "chain reaction": the labels stand at full size, then one after the other each label rumbles, is pulled into
+// itself and lands as an icon tile. Script-driven, so the start state is the real label on every browser.
+function mergeFx(tags) {
+  if (!tags) return;
+  const done = () => { tags.style.gap = ""; if (tags.isConnected) tags.classList.add("compact"); };
+  const bs = [...tags.querySelectorAll(".mb")];
+  if (reduceMotion || !bs.length || !bs[0].animate) { done(); return; }
+  tags.style.gap = "8px";
+  const T = (x, y, r) => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${r.toFixed(1)}deg)`;
+  const rum = []; for (let j = 0; j < 9; j++) { const g = (j + 1) / 9, sg = j % 2 ? 1 : -1; rum.push({ transform: T(sg * 1.8 * g, ((j % 3) - 1) * .9 * g, sg * 2 * g) }); } rum.push({ transform: "none" });
+  const IN = "cubic-bezier(.6,0,.9,.4)", W0 = 700, ST = 110, RD = 300, CD = 200;
+  bs.forEach((b, i) => setTimeout(() => {
+    if (!b.isConnected) return;
+    b.animate(rum, { duration: RD, easing: "linear" });
+    setTimeout(() => {
+      if (!b.isConnected) return;
+      const cs = getComputedStyle(b), col = cs.getPropertyValue("--c").trim() || "#555", t = b.querySelector(".mbt");
+      b.animate([{ width: b.offsetWidth + "px", height: "26px", borderRadius: "4px", background: cs.backgroundColor, borderColor: cs.borderTopColor, transform: "none" },
+        { width: "30px", height: "30px", borderRadius: "7px", background: col, borderColor: col, transform: "scale(.45)" }], { duration: CD, easing: IN, fill: "forwards" });
+      if (t) t.animate([{ maxWidth: "220px", opacity: 1, paddingLeft: "5px" }, { maxWidth: "0px", opacity: 0, paddingLeft: "0px" }], { duration: CD * .85, easing: IN, fill: "forwards" });
+      setTimeout(() => b.style.setProperty("--ic", "#fff"), CD * .55);
+      setTimeout(() => {
+        b.getAnimations({ subtree: true }).forEach(a => a.cancel()); b.classList.add("tile"); b.style.removeProperty("--ic");
+        if (!b.isConnected) return;
+        haptic();
+        b.animate(["scale(.45)", "scale(1.2)", "none"].map(x => ({ transform: x })), { duration: 300, easing: "cubic-bezier(.3,1.3,.5,1)" });
+        if (i === bs.length - 1) setTimeout(done, 320);
+      }, CD);
+    }, RD);
+  }, W0 + ST * i));
+}
 // The stepped load rolls like a counter: the old number leaves the way the load went, the new one follows it in.
 function rollFx(inp, was, now, dir) {
   if (reduceMotion || !inp || !inp.animate || !inp.isConnected) return;
