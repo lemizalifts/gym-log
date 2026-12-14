@@ -1321,8 +1321,8 @@ html[data-cv=safe] .mb-ds{--c:#8A6D00;--cl:#F0E442}html[data-cv=safe] .mb-rp{--c
 .gk input:focus-visible,.calchk input:focus-visible{outline:2px solid var(--cyan,#19D3DA);outline-offset:2px}
 /* I7: light / dark change wipes across */
 html.vtwipe::view-transition-old(root){animation:none}
-html.vtwipe::view-transition-new(root){animation:thwipe .55s cubic-bezier(.22,1,.36,1) both}
-@keyframes thwipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+html.vtwipe::view-transition-new(root){animation:thrip .7s cubic-bezier(.3,.7,.2,1) both}
+@keyframes thrip{from{clip-path:circle(0 at var(--vx,50%) var(--vy,50%))}to{clip-path:circle(var(--vr,150vmax) at var(--vx,50%) var(--vy,50%))}}
 
 /* 1.56.0 motion batch 2 (motion lab E2, E4) */
 /* E2: the tick lands like a stamp on the set that was saved just now */
