@@ -1347,7 +1347,12 @@ function feedback(x) {
 /* time / energy mode: compress today's session, keep the first compound lift intact */
 /* travel: what each exercise needs, and the closest swap the gym you are in can do */
 const KITS = { full: "Full gym", db: "Dumbbells + bench", mc: "Machines + cables", bw: "Bodyweight only" };
-function eqOf(n) { const ce = catOf(n); if (ce) { const t = ce.tags.split(","); return t.includes("bw") ? "bw" : t.includes("free") ? "db" : t.includes("bar") ? "bar" : t.includes("cable") ? "cable" : "machine"; }
+/* 1.65.0: the tags the person saved for an exercise (Machines col K) come first. A "Seated row" they do with dumbbells is
+   dumbbell work for the block builder's Equipment question, the kit filter and the calibration set. Without saved tags the
+   catalogue and then the name decide, as before. */
+function eqSaved(n) { const t = machOf(n).tags; if (!t) return ""; const a = t.split(",").map(v => v.trim());
+  return a.some(v => ["pin", "plate", "smith"].includes(v)) ? "machine" : a.includes("cable") ? "cable" : a.includes("bar") ? "bar" : a.includes("free") ? "db" : a.includes("bw") ? "bw" : ""; }
+function eqOf(n) { const sv = eqSaved(n); if (sv) return sv; const ce = catOf(n); if (ce) { const t = ce.tags.split(","); return t.includes("bw") ? "bw" : t.includes("free") ? "db" : t.includes("bar") ? "bar" : t.includes("cable") ? "cable" : "machine"; }
   if (/push-up|inverted row|plank|pull-up|chin-up|\bdip|single-leg calf/i.test(n)) return "bw"; if (/\bDB\b|dumbbell|goblet|bulgarian/i.test(n)) return "db"; if (/romanian|barbell|t-bar/i.test(n)) return "bar"; if (/cable|pulldown|pushdown|crunch/i.test(n)) return "cable"; return "machine"; }
 const kitHas = (kit, e) => !kit || kit === "full" || (kit === "db" ? ["db", "bw"].includes(e) : kit === "mc" ? ["machine", "cable", "bw"].includes(e) : e === "bw");
 function travelSwap(x) {
@@ -2508,7 +2513,7 @@ function altList() {
 /* Kit filter in Add exercise and Swap (1.49.0; roadmap "Equipment tags: other places to use them"): a second chip row
    under the muscle chips. It reads the equipment tags (Machines col K for your own lifts, the catalogue's tags for the rest). */
 const PKITS = [["machine", "Machine", ["pin", "plate", "smith"]], ["cable", "Cable", ["cable"]], ["free", "Free weights", ["bar", "free"]], ["bw", "Bodyweight", ["bw"]]];
-const inKit = (name, k) => { const want = (PKITS.find(p => p[0] === k) || [])[2]; if (!want) return true; const ce = catOf(name), t = ce ? String(ce.tags || "").split(",") : tagsOf(name); return want.some(w => t.includes(w)); };
+const inKit = (name, k) => { const want = (PKITS.find(p => p[0] === k) || [])[2]; if (!want) return true; const ce = catOf(name), t = ce && !machOf(name).tags ? String(ce.tags || "").split(",") : tagsOf(name); return want.some(w => t.includes(w)); };
 const kitChips = cur => `<div class="chips fgrp" role="group" aria-label="Filter by equipment"><button type="button" data-pk="" class="${cur ? "" : "on"}">Any kit</button>${PKITS.map(([k, l]) => `<button type="button" data-pk="${k}" class="${cur === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
 function plistHTML() {
   const q = pick.q;
