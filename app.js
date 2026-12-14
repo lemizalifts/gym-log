@@ -345,7 +345,7 @@ function animateIn(dir) {
   const v = $("view"), t = $("top");
   for (const el of [v, t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
   [...v.children].slice(0, 10).forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); void c.offsetWidth; c.classList.add("rise"); });
-  countUp(v); drawCharts(v); growBars(v);
+  countUp(v); drawCharts(v); growBars(v); flipHeat(v);
 }
 /* bars fill from zero and the "done" marks land one after the other when a page opens */
 function growBars(root) {
@@ -2154,6 +2154,25 @@ function mergeFx(tags) {
     }, RD);
   }, W0 + ST * i));
 }
+// Reps in reserve: the dark block slides from the old number to the new one and stretches on the way.
+function rirSlide(b, r0) {
+  if (reduceMotion || !b.animate) return;
+  const r1 = b.getBoundingClientRect(), dx = r0.left - r1.left;
+  if (!dx) return;
+  b.style.animation = "none";
+  b.animate([{ transform: `translateX(${dx}px)`, zIndex: 1 }, { transform: `translateX(${dx * .45}px) scaleX(${1 + Math.min(.6, Math.abs(dx) / r1.width * .22)})`, zIndex: 1, offset: .45 }, { transform: "none", zIndex: 1 }],
+    { duration: 240, easing: "cubic-bezier(.3,.9,.3,1)" });
+}
+// Body figure: the muscle groups take their colour in a wave, one group after the other.
+function flipHeat(root) {
+  if (reduceMotion) return;
+  const ord = {};
+  (root || document).querySelectorAll("svg.body [data-sg]").forEach(p => {
+    if (!p.animate) return;
+    const k = p.dataset.sg; if (!(k in ord)) ord[k] = Object.keys(ord).length;
+    p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 140 + ord[k] * 45, easing: "ease-out", fill: "backwards" });
+  });
+}
 // The stepped load rolls like a counter: the old number leaves the way the load went, the new one follows it in.
 function rollFx(inp, was, now, dir) {
   if (reduceMotion || !inp || !inp.animate || !inp.isConnected) return;
@@ -2328,7 +2347,7 @@ document.addEventListener("click", async ev => {
   if (a === "ld-" || a === "ld+") { const v = num(ld.value) || 0, st = stepFor(x, v); const was = ld.value, lid = ld.id; ld.value = fmtKg(Math.max(0, v + (a === "ld+" ? st : -st))); const now = ld.value; ld.dispatchEvent(new Event("change", { bubbles: true })); if (now !== was) rollFx(document.getElementById(lid) || ld, was, now, a === "ld+" ? 1 : -1); return; }
   if (a === "part") { const se = b.closest(".set"), cur = +(se.dataset.part || 0), nx = (cur + 1) % 5; se.dataset.part = nx ? String(nx) : ""; b.innerHTML = (+se.dataset.k + 1) + (nx ? `<small>+${nx}</small>` : ""); if (x.s[+se.dataset.k].reps !== "") { x.s[+se.dataset.k].part = se.dataset.part; writeLog(x, "sets"); } return; }
   const setEl = b.closest(".set");
-  if (a === "rir") { setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); return; }
+  if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); return; }
   if (a === "reset") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
     x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…";
