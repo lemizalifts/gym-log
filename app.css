@@ -1433,3 +1433,20 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 
 /* 1.74.0: badge unfold bits (crumble) */
 .tags .mbbit{position:absolute;pointer-events:none;border-radius:1px;z-index:2}
+/* 1.75.0 batch 3: B5 sets fly home, G2 lifted row, A2 plan builds */
+.flychip{position:fixed;z-index:60;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--grn);color:#fff;font:600 12px/1.4 system-ui,sans-serif;will-change:transform}
+.msg.ok{background:color-mix(in srgb,var(--grn) 16%,var(--card))}
+#tools .busyrow{position:relative;background:var(--card);border-radius:10px;transition:box-shadow .3s}
+#tools .busyrow.lift{z-index:2;box-shadow:0 12px 26px rgba(0,0,0,.28)}
+.tags .mbbit{will-change:transform,opacity}
+.pbuild{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:var(--bg)}
+.pbin{position:relative;width:min(320px,84vw)}
+.pbb{position:relative;height:80px}
+.pbbar{position:absolute;left:0;right:0;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:var(--mut)}
+.pbbar i{position:absolute;top:50%;width:11px;border-radius:3px}
+.pbin ul{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:10px}
+.pbin li{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:16px;transition:color .2s}
+.pbin li.on{color:var(--ink)}
+.pbin li b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);color:var(--grn);font-size:13px}
+.pbin li.on b{border-color:var(--grn)}
+.pbstamp{position:absolute;right:-6px;top:-46px;opacity:0;padding:4px 10px;border:3px solid var(--red);border-radius:6px;color:var(--red);font:800 16px/1 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}

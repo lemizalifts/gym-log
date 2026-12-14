@@ -13,9 +13,9 @@ const start = async mode => { const h = await open({ hash: '#train', token: true
   
   await h.page.reload(); await h.page.waitForTimeout(500); await h.ev('week = 1; day = "D1"; curEx = 1; render()'); await h.page.waitForTimeout(300);
   l = await line(h); check('after reload: still says on this phone', l && !l[0] && /On this phone/.test(l[1]), l);
-  h.state.mode = 'ok'; await h.ev('flush()'); await h.page.waitForTimeout(400);
+  h.state.mode = 'ok'; await h.ev('flush()'); await h.page.waitForTimeout(1000);   // the text flips letter by letter first (B4)
   l = await line(h); check('signal back: says in your sheet', l && !l[0] && /In your sheet/.test(l[1]), l);
-  await h.page.waitForTimeout(2700); l = await line(h); check('then the line goes', l && l[0] === true, l); check('offline run: no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+  await h.page.waitForTimeout(2100); l = await line(h); check('then the line goes', l && l[0] === true, l); check('offline run: no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   h = await start('hang'); await save(h, 0); await h.page.waitForTimeout(600); await save(h, 1); await h.page.waitForTimeout(600);
   const logged = await h.ev('loggedSets(dayRows(week, day)[1])'); l = await line(h);
