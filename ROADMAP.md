@@ -40,7 +40,7 @@ Kyle, 12 Dec 2026. Badges come only from real progress (sessions, streaks, new b
 ## Equipment tags: other places to use them
 
 1.26.0 added equipment tags per exercise (pin, plate, cable, Smith, barbell, dumbbells / kettlebells, one side, bodyweight, bands / chains). Places that should read them next:
-- the block builder's "Equipment" question (today it guesses from the exercise name);
+- the block builder's "Equipment" question: **done in 1.66.0.** It reads the person's own tags first, then the built-in catalogue, then the name;
 - the add-exercise picker and swaps (filter by what the gym has);
 - the strength score (bodyweight / assisted and bands need their own load maths; today only pull-ups and dips add bodyweight, by name);
 - the block builder: 1.27.0 added a built-in catalogue (exercises.js, about 217 exercises with tags) to Add exercise and Swap; the builder still picks only from the Library tab until Kyle OKs it.

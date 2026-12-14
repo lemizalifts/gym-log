@@ -1368,7 +1368,11 @@ function feedback(x) {
 /* time / energy mode: compress today's session, keep the first compound lift intact */
 /* travel: what each exercise needs, and the closest swap the gym you are in can do */
 const KITS = { full: "Full gym", db: "Dumbbells + bench", mc: "Machines + cables", bw: "Bodyweight only" };
-function eqOf(n) { const ce = catOf(n); if (ce) { const t = ce.tags.split(","); return t.includes("bw") ? "bw" : t.includes("free") ? "db" : t.includes("bar") ? "bar" : t.includes("cable") ? "cable" : "machine"; }
+// kit class of an exercise, for the block builder's Equipment question and the away-from-gym swaps.
+// 1.66.0: the tags the person set themselves (Machines col K) come first, then the catalogue, then the name.
+const eqFromTags = t => t.includes("bw") && !t.some(v => ["pin", "plate", "cable", "smith", "bar", "free"].includes(v)) ? "bw" : t.includes("free") ? "db" : t.includes("bar") ? "bar" : t.includes("cable") ? "cable" : t.some(v => ["pin", "plate", "smith"].includes(v)) ? "machine" : "";
+function eqOf(n) { { const own = machOf(n).tags, k = own ? eqFromTags(own.split(",").map(v => v.trim())) : ""; if (k) return k; }
+  const ce = catOf(n); if (ce) { const t = ce.tags.split(","); return t.includes("bw") ? "bw" : t.includes("free") ? "db" : t.includes("bar") ? "bar" : t.includes("cable") ? "cable" : "machine"; }
   if (/push-up|inverted row|plank|pull-up|chin-up|\bdip|single-leg calf/i.test(n)) return "bw"; if (/\bDB\b|dumbbell|goblet|bulgarian/i.test(n)) return "db"; if (/romanian|barbell|t-bar/i.test(n)) return "bar"; if (/cable|pulldown|pushdown|crunch/i.test(n)) return "cable"; return "machine"; }
 const kitHas = (kit, e) => !kit || kit === "full" || (kit === "db" ? ["db", "bw"].includes(e) : kit === "mc" ? ["machine", "cable", "bw"].includes(e) : e === "bw");
 function travelSwap(x) {
