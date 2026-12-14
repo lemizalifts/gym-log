@@ -31,5 +31,6 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | machine-link | machine profile link, QR code, import sheet (QR read-back needs `npm i jsqr`; skipped without it) |
 | baseline | shared baseline function (Recovery 24.2), Readiness against the own normal, autonomic second signal |
 | any-wearable | import from any wearable file by column headers, daily data export |
+| sleep-hold | rule R6: a week of short sleep or 2 weeks of raised stress holds the load |
 
 Add a file to `cases/` with each new feature. Run only that file while you work, and `all.js` once before the pull request.

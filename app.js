@@ -933,6 +933,18 @@ function capOf(p, t) {
   if (!sets.length) return { cap: 0, sets, Lw: L };
   return { cap: Math.max(...sets.map((z, k) => z.w * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k))), sets, Lw: sets.reduce((a, z) => Math.max(a, z.w), 0) || L };
 }
+/* R6, hold load progression (1.70.0; Recovery Encyclopedia 24.3, Grade D): the 7-day sleep mean is under 6 h (4 or more
+   nights logged), or the 7-day Stress mean is 1 point or more above the person's own baseline now and a week ago.
+   The coach then keeps the load of last time for this week's sessions (reps to the top of the range at most). No session is dropped.
+   The research's third clause (1 h under a sleep target on 5 of 7 nights) is not built: the app has no sleep target. */
+function r6Hold() {
+  if (!D || !D.daily) return ""; const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return "";
+  const hs = []; for (let k = i; k > i - 7 && k >= 0; k--) { const h = nightH(k); if (h != null) hs.push(h); }
+  if (hs.length >= 4) { const m = hs.reduce((a, b) => a + b, 0) / hs.length; if (m < 6) return "your sleep averaged " + fmtKg(m) + " h over the last 7 nights"; }
+  const st = k => baseStat(k, d => num(dval(d, "BE")), { floor: 0.5, need: 10, bad: 1 }), a = st(i), b = i >= 7 ? st(i - 7) : null;
+  if (a.ready && a.cur != null && a.cur - a.centre >= 1 && b && b.ready && b.cur != null && b.cur - b.centre >= 1) return "your stress has been above your normal for 2 weeks";
+  return "";
+}
 function coach(x) {
   const [lo, hi] = range(x.reps), t = rirT(x.rir), p = prevDone(x);
   if (!p) return { none: true, reps: lo, hi, t };
@@ -959,6 +971,7 @@ function coach(x) {
   if (pain) return { load: Lw, reps: Math.min(hi, sets[0].r), t, why: "Pain last time · hold, or use the first alternative" };
   if (techOf(p.flag).length && W > Lw) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
   if (oneOff && W <= Lw) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · last time looks like an off day" };
+  if (W > Lw && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); if (h6) return { load: Lw, reps: Math.max(lo, Math.min(hi, repsAt(Lw))), t, why: "Hold the load · " + h6, r6: true }; }
   if (W > Lw) why = "↑ +" + fmtD(mk(x), W - Lw) + " · you had more in the tank";
   else if (W < Lw) why = "↓ −" + fmtD(mk(x), Lw - W) + " · last time was too heavy";
   else if (rp > r1) why = "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · same load";
