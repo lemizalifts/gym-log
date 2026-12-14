@@ -1384,3 +1384,31 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 /* 1.63.0: the stepped load rolls like a counter */
 .rollfx{position:fixed;z-index:60;pointer-events:none;overflow:hidden;text-align:center}
 .rollfx span{position:absolute;inset:0;display:block}
+
+/* 1.71.0: Cardio page, look C (week strip and quick log) */
+.cl-lab{font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--mut)}
+.cl-in{height:48px;width:100%;border:2px solid var(--ink);border-radius:6px;background:var(--card);text-align:center;font:700 24px "Barlow Condensed",sans-serif;color:var(--ink)}
+.cl-in.t{font:15px Inter,sans-serif;text-align:left;padding:0 10px;height:44px}
+.cl-f{display:flex;flex-direction:column;gap:6px;min-width:0}.cl-g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.cl-g3{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-top:12px;align-items:end}
+.cl-seg{display:grid;grid-template-columns:repeat(var(--n,3),1fr);border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-top:6px}
+.cl-seg button{appearance:none;border:0;border-right:2px solid var(--ink);background:var(--card);color:var(--ink);min-height:46px;padding:6px 2px;font:600 13px/1.1 Inter,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.cl-seg button:last-child{border-right:0}.cl-seg button.on{background:var(--ink);color:var(--bg)}.cl-seg small{font-size:10px;font-weight:500;opacity:.7;margin-top:2px}
+.cl-hero .cl-lab{color:color-mix(in srgb,var(--bg) 65%,transparent)}
+.cl-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.cl-week{display:grid;grid-template-columns:repeat(7,1fr);border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-top:12px}
+.cl-week>div{border-right:1.5px solid var(--ink);padding:6px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;min-height:112px;justify-content:space-between}
+.cl-week>div:last-child{border-right:0}.cl-week>div.now{background:color-mix(in srgb,var(--cyan,#19D3DA) 22%,var(--card))}
+.cl-week b{font:700 10px/1 "Space Mono",monospace;text-transform:uppercase}
+.cl-week .col{flex:1;width:14px;border:1.5px solid var(--ink);border-radius:2px;display:flex;align-items:flex-end;min-height:44px;background:var(--card)}.cl-week .col i{display:block;width:100%;background:var(--ink)}.cl-week .col i.hit{background:var(--grn)}
+.cl-week em{font:700 10px/1 "Space Mono",monospace;font-style:normal;min-height:22px;display:flex;align-items:center;justify-content:center;padding:0 3px;border-radius:3px}
+.cl-week em.c{background:var(--red,#FF5A1F);color:#0D0D0F}
+.cl-pre{display:grid;grid-template-columns:repeat(5,1fr) 1.3fr;gap:6px;margin-top:6px}
+.cl-pre button{appearance:none;height:44px;border:1.5px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);font:700 18px "Barlow Condensed",sans-serif}
+.cl-pre button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.cl-pre .cl-in{height:44px;font-size:18px}
+.cl-tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+.cl-tiles button{appearance:none;text-align:left;min-height:48px;padding:0 12px;border:2px solid var(--ink);border-radius:6px;background:var(--card);color:var(--ink);font:700 12px/1.1 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.04em;box-shadow:3px 3px 0 var(--shadow,#121212)}
+.cl-tiles button.on{background:var(--cyan,#19D3DA);color:#0D0D0F;transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow,#121212)}
+.cl-tiles button:last-child:nth-child(odd){grid-column:1/-1}
+.cl-list .cditem b{font-size:15px}
+.cl-week small{font:700 9px/1 "Space Mono",monospace;color:var(--mut)}.cl-week>div{min-height:126px}
