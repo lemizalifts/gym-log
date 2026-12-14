@@ -2828,7 +2828,7 @@ function nutshell() {
     ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))} · ${esc(fmtL(mk(x), num(x.load) || 0))} × ${esc(x.s[0].reps)}</span>`).join("")}</div>` : `<div class="prs"><b>No new bests</b><span>Matched or built on last time. That still counts.</span></div>`}
     ${(eqs => eqs.length ? `<div class="eqs">${eqs.map(t => `<p>${esc(t)}</p>`).join("")}</div>` : "")(equivalents(rs, "s|" + sessKey()))}
     ${(ru => ru.length ? `<div class="rankup"><div class="nutlabel">Rank up</div>${ru.map(r => `<div class="rurow">${badgeSVG(r.k, 34)}<b>${esc(r.g)}</b><span>${esc(r.label)}</span></div>`).join("")}</div>` : "")(rankUps())}
-    <div class="ssbtns" style="margin-top:18px"><button type="button" class="btn alt" data-act="shareSession">Share</button><button type="button" class="btn" data-act="nutclose">Done</button></div></div>`;
+    <div class="ssbtns" style="margin-top:18px"><button type="button" class="btn alt" data-act="shareSession">Share</button><button type="button" class="btn alt" data-act="sticker">Sticker</button><button type="button" class="btn" data-act="nutclose">Done</button></div></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
   // the numbers count up when the sheet has arrived; new bests get a small burst (motion lab H1)
   setTimeout(() => { if (!el.classList.contains("on")) return; countUp(el); if (prs.length) celebrate(el.querySelector(".prs b"), 24); }, 430);
@@ -4721,6 +4721,92 @@ async function shareCard(kind) {
   requestAnimationFrame(() => el.classList.add("on"));
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-act=shareclose]")) $("sharecard")?.classList.remove("on"); if (ev.target.closest("[data-act=shareSession]")) shareCard("session"); });
+
+/* H3d (1.76.0): a see-through stats sticker to lay on a gym photo (as running apps do). Three layouts: Stack, Headline,
+   Lifts. A day with no new best never prints a zero: the slot goes to the next fact, in this order: new bests, top set,
+   this week's sessions, total sets. Each layout change slaps the sticker on again. */
+let stkLay = 0;
+function stickerFacts() {
+  const rs = dayRows(week, day), f = sessionFacts(rs), m = ls.get("gl.sess", {})[sessKey()] || {};
+  let top = null; for (const x of rs) for (const z of x.s) { if (z.reps === "") continue; const w = sLoad(x, z) || 0, r = +z.reps, e = w * (1 + r / 30); if (w && (!top || e > top.e)) top = { x, w, r, e }; }
+  const codes = week === 0 ? ["I1", "I2", "I3"] : weekCodes(), wkDone = codes.filter(c => { const q = dayRows(week, c); return q.length && q.every(x => loggedSets(x) >= x.sets); }).length;
+  const sets = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), mins = m.start && m.end ? Math.max(1, Math.round((m.end - m.start) / 60000)) : null;
+  const nm = (week === 0 ? INTRO[day][1] : (sessNames[day] || day)).split(/[:\-–]/)[0].trim();
+  const setTxt = (x, w, r) => `${fmtL(mk(x), w)} × ${r}`, best = x => { let b = null; for (const z of x.s) { if (z.reps === "") continue; const w = sLoad(x, z) || 0, r = +z.reps; if (!b || w * (1 + r / 30) > b.e) b = { w, r, e: w * (1 + r / 30) }; } return b; };
+  const slots = [];
+  if (f.prs.length) slots.push(["New bests", String(f.prs.length)]);
+  if (top) slots.push(["Top set", `${shortName(top.x)} ${setTxt(top.x, top.w, top.r)}`]);
+  if (codes.length) slots.push(["This week", `${wkDone} of ${codes.length} done`]);
+  slots.push(["Sets", String(sets)]);
+  return { rs, f, top, slots, nm, mins, sets, setTxt, best,
+    vol: f.ton >= 1000 ? Math.round(f.ton).toLocaleString("en-GB") + " kg" : Math.round(f.ton) + " kg",
+    date: new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) };
+}
+async function stickerCanvas(lay) {
+  try { await document.fonts.ready; } catch (_) {}
+  const F = stickerFacts(), W = 900, c = document.createElement("canvas"), g = c.getContext("2d"), ac = cssCol("--orange", "#FF5A1F");
+  const lines = [];   // [kind, a, b]: measured first, drawn second, so the canvas is exactly as tall as it needs
+  const head = `${F.nm} · ${F.date}`;
+  if (lay === 0) { lines.push(["lbl", head]); lines.push(["row", "Volume", F.vol]); F.slots.slice(0, 2).forEach(sl => lines.push(["row", sl[0], sl[1]])); }
+  else if (lay === 1) {
+    const pr = F.f.prs;
+    lines.push(["lbl", head]);
+    if (pr.length) { lines.push(["xl", `${pr.length} new best${pr.length > 1 ? "s" : ""}`]); lines.push(["sub", pr.slice(0, 3).map(x => { const b = F.best(x); return `${shortName(x)} ${b ? F.setTxt(x, b.w, b.r) : ""}`; }).join(" · ")]); }
+    else if (F.top) { lines.push(["xl", F.setTxt(F.top.x, F.top.w, F.top.r)]); lines.push(["sub", `${shortName(F.top.x)} · top set today`]); }
+    else lines.push(["xl", `${F.sets} sets`]);
+    lines.push(["row", "Volume", F.vol + (F.mins ? ` · ${F.mins} min` : "")]);
+  } else {
+    lines.push(["lbl", F.nm + (F.mins ? ` · ${F.mins} min` : ` · ${F.date}`)]);
+    const pr = new Set(F.f.prs);
+    F.rs.filter(x => loggedSets(x)).slice(0, 8).forEach(x => { const b = F.best(x); lines.push(["lift", shortName(x) + (pr.has(x) ? " ★" : ""), b ? F.setTxt(x, b.w, b.r) : ""]); });
+    lines.push(["tot", "Total", F.vol]);
+  }
+  const Hs = { lbl: 54, row: 128, xl: 140, sub: 56, lift: 58, tot: 74 };
+  const H = 40 + lines.reduce((a, l) => a + Hs[l[0]], 0) + 90;
+  c.width = W; c.height = H;
+  g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 14; g.shadowOffsetY = 2; g.textBaseline = "alphabetic";
+  const T = (t, x, y, font, col = "#fff", al = "left", maxW) => { g.font = font; g.fillStyle = col; g.textAlign = al; let tt = t; if (maxW) while (g.measureText(tt).width > maxW && tt.length > 4) tt = tt.slice(0, -2) + "…"; g.fillText(tt, x, y); };
+  const BIG = "400 64px 'Dela Gothic One', sans-serif", MONO = "700 26px 'Space Mono', monospace";
+  let y = 40;
+  for (const l of lines) {
+    if (l[0] === "lbl") { T(l[1].toUpperCase(), 0, y + 34, MONO, "#fff", "left", W); }
+    else if (l[0] === "row") { T(l[1].toUpperCase(), 0, y + 32, MONO, "rgba(255,255,255,.85)"); T(l[2], 0, y + 104, BIG, "#fff", "left", W); }
+    else if (l[0] === "xl") { T(l[1], 0, y + 112, "400 100px 'Dela Gothic One', sans-serif", "#fff", "left", W); }
+    else if (l[0] === "sub") { T(l[1], 0, y + 38, "600 32px Inter, sans-serif", "#fff", "left", W); }
+    else if (l[0] === "lift") { T(l[1], 0, y + 42, "600 36px Inter, sans-serif", "#fff", "left", W * .6); T(l[2], W, y + 42, "700 36px Inter, sans-serif", "#fff", "right"); }
+    else if (l[0] === "tot") { g.fillStyle = "#fff"; g.fillRect(0, y + 10, W, 3); T("TOTAL", 0, y + 58, MONO); T(l[2], W, y + 60, "400 40px 'Dela Gothic One', sans-serif", "#fff", "right"); }
+    y += Hs[l[0]];
+  }
+  g.fillStyle = ac; g.beginPath(); g.arc(14, H - 46, 14, 0, 7); g.fill();
+  T("GYM NUT", 40, H - 36, "700 30px 'Space Mono', monospace");
+  return c;
+}
+async function openSticker(lay) {
+  if (lay != null) stkLay = lay;
+  let el = $("sticker"); if (!el) { el = document.createElement("div"); el.id = "sticker"; el.className = "sheet"; document.body.append(el); }
+  const c = await stickerCanvas(stkLay), src = c.toDataURL("image/png"), first = !el.classList.contains("on");
+  const LAYS = ["Stack", "Headline", "Lifts"];
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="stkclose" aria-label="Close">✕</button><h2>Photo sticker</h2><span></span></div><div class="sheetbody">
+    <p class="sub">See-through. Lay it on a gym photo in your story or photo app.</p>
+    <div class="stkstage"><img class="stkimg" alt="Stats sticker" src="${src}"></div>
+    <div class="chips eq" style="--n:3;margin-top:14px">${LAYS.map((t, i) => `<button type="button" data-stk="${i}" class="${i === stkLay ? "on" : ""}">${t}</button>`).join("")}</div>
+    <button type="button" class="btn full" data-act="stkshare" style="margin-top:14px">Share sticker</button></div>`;
+  if (first) requestAnimationFrame(() => el.classList.add("on"));
+  const im = el.querySelector(".stkimg");
+  if (!reduceMotion && im.animate) im.animate([{ transform: "scale(1.6) rotate(-10deg)", opacity: 0 }, { transform: "scale(.96) rotate(2deg)", opacity: 1, offset: .6 }, { transform: "none", opacity: 1 }], { duration: 420, delay: first ? 300 : 0, easing: "cubic-bezier(.34,1.4,.5,1)", fill: "backwards" });
+  if (!first) haptic("tap");
+}
+async function shareSticker() {
+  const c = await stickerCanvas(stkLay), blob = await new Promise(r => c.toBlob(r, "image/png")), file = new File([blob], "gym-nut-sticker.png", { type: "image/png" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+  const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "gym-nut-sticker.png"; document.body.append(a); a.click(); a.remove();
+}
+document.addEventListener("click", ev => {
+  if (ev.target.closest("[data-act=sticker]")) return openSticker();
+  if (ev.target.closest("[data-act=stkclose]")) return $("sticker")?.classList.remove("on");
+  if (ev.target.closest("[data-act=stkshare]")) return shareSticker();
+  const b = ev.target.closest("#sticker [data-stk]"); if (b) openSticker(+b.dataset.stk);
+});
 
 /* ================= MEASUREMENTS (Tape tab: 3 readings per site, every 2 weeks) ================= */
 const TAPE0 = 5;
