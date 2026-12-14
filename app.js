@@ -379,6 +379,7 @@ function countUp(root) {
 }
 function go() {
   if (location.hash.startsWith("#steal=")) { ls.set("gl.steal", location.hash.slice(7)); history.replaceState(null, "", location.pathname + "#train"); }
+  if (location.hash.startsWith("#machine=")) { ls.set("gl.machlink", location.hash.slice(9)); history.replaceState(null, "", location.pathname + "#train"); }
   if (location.hash === "#quick") { ls.set("gl.quick", Date.now()); history.replaceState(null, "", location.pathname + "#train"); if (D) quickLog(); }
   if ($("tabs").hidden) return;
   const parts = (location.hash.replace("#", "") || "today").split("/");
@@ -394,6 +395,7 @@ function go() {
 function render() {
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   VIEWS[route]();
+  if (ls.get("gl.machlink", "")) { const t = ls.get("gl.machlink", ""); ls.del("gl.machlink"); setTimeout(() => openMachLink(t), 300); }
   if (ls.get("gl.steal", "")) { const t = ls.get("gl.steal", ""); ls.del("gl.steal"); setTimeout(() => openSteal(t), 300); }
 }
 addEventListener("hashchange", go);
@@ -1162,6 +1164,7 @@ function eqBox(x) {
     <p class="sub">Mix and match how you did it. The app works out the load from it.</p>
     ${plates ? `<div class="togrow"><button type="button" class="tatog ${ta ? "on" : ""}" data-a="tatoggle" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button></div>${T.includes("uni") ? `<p class="sub">One arm / one leg: you train one side at a time. Type what that one side lifts.</p>` : sidesPick(k, 'data-a="eachtog" data-k')}` : ""}
     <label class="sides vsel"><span>Machine</span><select data-a="variant" aria-label="Which machine">${[["", "Standard"], ...vs.map(v => [v.name, v.name + (v.gym ? " · " + v.gym : "")])].map(([v, l]) => `<option value="${esc(v)}" ${(x.vr || "") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}<option value="__new">＋ Save as a new machine…</option></select></label>
+    <button type="button" class="linkbtn machsharebtn" data-act="machshare" data-k="${esc(k)}">Share this machine (link or QR code)</button>
     ${x._vnew ? `<div class="msetup vnew"><div class="mq">Save these settings as a machine</div><input type="text" class="txt" data-vn="name" placeholder="Name, e.g. Hammer Strength row" maxlength="40"><input type="text" class="txt" data-vn="gym" placeholder="Gym (optional)" maxlength="30" value="${esc((gymNow() || {}).name || "")}">
       <p class="sub">Each machine keeps its own pulley, stack, plates and coach history, so a new machine does not change your other numbers.</p><div class="row2"><button type="button" class="linkbtn" data-a="vcancel">Cancel</button><button type="button" class="btn alt" data-a="vsave">Save</button></div></div>` : ""}
   </details>`;
@@ -1392,6 +1395,136 @@ function setLpd(k, on) {
 /* "Steal this workout" (roadmap 32): the session travels inside the link, so no server is needed */
 const b64u = str => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = t => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)));
+/* ===== Machine profile link and QR code (1.66.0, roadmap item 10) =====
+   A saved machine travels inside a link, like a shared workout: no server. The link holds only how the machine works
+   (exercise, machine name, pulley ratio, start load, step, bar, unit, equipment tags, set-up note, the exercise's muscle
+   credits). It holds no gym, no loads and no history. Opening the link (a QR sticker or an NFC tag on the machine holds
+   the same link) offers to save it as one more machine for that exercise; nothing is saved without a tap. */
+function machProfile(key) {
+  const m = machOf(key), n = baseOf(key), vr = key.includes(VSEP) ? key.slice(n.length + VSEP.length) : "", e = libList().find(v => v.name === n);
+  return [1, n, vr, m.ratio, m.start, m.step ?? "", m.bar ?? "", m.unit, tagsOf(key).join(","), m.sides, m.setup, /^https:\/\//.test(m.demo) ? m.demo : "", e && e.cred.some(Number) ? e.cred : []];
+}
+const machLinkOf = key => location.href.split("#")[0] + "#machine=" + b64u(JSON.stringify(machProfile(key)));
+/* a link is other people's text: every field is checked and cut to size before it is shown or saved */
+function machParse(data) {
+  let a; try { a = JSON.parse(unb64u(data)); } catch (_) { return null; }
+  if (!Array.isArray(a) || a[0] !== 1) return null;
+  const str = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n), nn = v => v === "" || v == null || !isFinite(+v) ? "" : +v;
+  const name = str(a[1], 60); if (!name) return null;
+  const ratio = +a[3] > 0 && +a[3] <= 4 ? +a[3] : 1, start = Math.abs(+a[4]) <= 200 ? +a[4] || 0 : 0, step = nn(a[5]), bar = nn(a[6]);
+  return { name, vr: str(a[2], 40).replace(/@/g, ""), ratio, start, step: step !== "" && step > 0 && step <= 50 ? step : "", bar: bar !== "" && bar >= 0 && bar <= 100 ? bar : "",
+    unit: UNITS.some(u => u[0] === a[7]) ? a[7] : "", tags: str(a[8], 60).split(",").filter(t => EQTAGS.some(e => e[0] === t)).join(","), sides: ["each", "uni"].includes(a[9]) ? a[9] : "",
+    setup: str(a[10], 120), demo: /^https:\/\/[^\s"'<>]{4,200}$/.test(a[11] || "") ? a[11] : "", cred: Array.isArray(a[12]) && a[12].length === 19 && a[12].every(v => +v >= 0 && +v <= 1) ? a[12].map(Number) : null };
+}
+const machFacts = p => [p.tags && p.tags.split(",").map(t => (EQTAGS.find(e => e[0] === t) || [, t])[1]).join(" · "), p.unit && "Shows " + (UNITS.find(u => u[0] === p.unit) || [, p.unit])[1], p.ratio !== 1 && "Pulley ratio " + p.ratio, p.start ? "Start load " + fmtKg(p.start) + " kg" : "", p.step !== "" && "Step " + fmtKg(p.step), p.bar !== "" && "Bar or sled " + fmtKg(p.bar) + " kg", p.sides === "each" && "Load typed per side"].filter(Boolean);
+function machSheet(html, title) {
+  let el = $("machsheet"); if (!el) { el = document.createElement("div"); el.id = "machsheet"; el.className = "sheet"; document.body.append(el); }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="machclose" aria-label="Close">✕</button><h2>${esc(title)}</h2><span></span></div><div class="sheetbody">${html}</div>`;
+  requestAnimationFrame(() => el.classList.add("on")); return el;
+}
+function openMachShare(key) {
+  const url = machLinkOf(key), p = machParse(url.split("#machine=")[1]), svg = qrSvg(url, 240);
+  const el = machSheet(`<section class="card machshare"><h2>${esc(nice(p.name))}${p.vr ? ` <span class="sub">${esc(p.vr)}</span>` : ""}</h2>
+    <p class="sub">${esc(machFacts(p).join(" · ") || "Standard settings")}${p.setup ? "<br>Set-up: " + esc(p.setup) : ""}</p>
+    ${svg ? `<div class="qrbox">${svg}</div><p class="sub">Print this code and put it on the machine. A scan opens the app with these settings ready to save.</p>` : `<p class="sub">This machine has too much text for a QR code. Shorten the set-up note, or send the link.</p>`}
+    <button type="button" class="btn full" data-act="machsend">Send the link</button>
+    ${svg ? `<button type="button" class="btn alt full" data-act="machqr" style="margin-top:10px">Save the QR code as a picture</button>` : ""}
+    ${"NDEFReader" in window ? `<button type="button" class="btn alt full" data-act="machnfc" style="margin-top:10px">Write to an NFC tag</button>` : ""}
+    <p class="sub">The link holds the machine's settings only. It does not hold your gym, your loads or your history.</p></section>`, "Share this machine");
+  el._url = url; el._name = p.name + (p.vr ? " - " + p.vr : "");
+}
+function openMachLink(data) {
+  const p = machParse(data); if (!p) return alertMsg("That machine link is broken.");
+  const el = machSheet(`<section class="card machshare"><h2>${esc(nice(p.name))}</h2>
+    <p class="sub">${esc(machFacts(p).join(" · ") || "Standard settings")}${p.setup ? "<br>Set-up: " + esc(p.setup) : ""}</p>
+    <label class="f wide" for="machlinkname">Name for this machine</label><input type="text" class="txt" id="machlinkname" maxlength="40" value="${esc(p.vr || "Shared machine")}">
+    <p class="sub">Saves this as one more machine for ${esc(nice(p.name))}. It gets its own settings and its own coach history, so your other numbers do not change.${libList().some(e => e.name === p.name) ? "" : " This exercise is not in your Library yet" + (p.cred ? ": it is added too." : ". Add it in Plan › Library to use the machine.")}</p>
+    <button type="button" class="btn full" data-act="machkeep">Save to my machines</button><p class="sub" id="machlinkmsg" role="status"></p></section>`, "Machine from a link");
+  el._p = p;
+}
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-act=machshare],[data-act=machclose],[data-act=machsend],[data-act=machqr],[data-act=machnfc],[data-act=machkeep]"); if (!b) return;
+  ev.stopImmediatePropagation(); const el = $("machsheet"), act = b.dataset.act;
+  if (act === "machshare") return openMachShare(b.dataset.k);
+  if (act === "machclose") return el.classList.remove("on");
+  if (act === "machsend") {
+    try { if (navigator.share) { await navigator.share({ title: el._name, url: el._url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(el._url); b.textContent = "Link copied"; } catch (_) { prompt("Copy this link", el._url); }
+    return;
+  }
+  if (act === "machqr") {   // a PNG with a white border: sticker printers and photo apps take PNG, not SVG
+    const q = qrMatrix(el._url); if (!q) return; const sc = 12, n = q.length + 8, c = document.createElement("canvas"); c.width = c.height = n * sc; const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#000"; q.forEach((row, r) => row.forEach((v, k) => { if (v) g.fillRect((k + 4) * sc, (r + 4) * sc, sc, sc); }));
+    c.toBlob(blob => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = el._name.replace(/[^\w -]+/g, "").trim().replace(/\s+/g, "-") + "-qr.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, "image/png");
+    return;
+  }
+  if (act === "machnfc") {
+    try { b.textContent = "Hold the tag to the back of the phone…"; await new NDEFReader().write({ records: [{ recordType: "url", data: el._url }] }); b.textContent = "Written to the tag"; }
+    catch (_) { b.textContent = "Could not write the tag. Try again"; }
+    return;
+  }
+  if (act === "machkeep") {
+    const p = el._p, nm = $("machlinkname").value.trim().replace(/@/g, ""), msg = $("machlinkmsg"); if (!nm) { $("machlinkname").focus(); return; }
+    const key = p.name + VSEP + nm; if (machRow(key) >= 0) { msg.textContent = "You already have a machine with this name for this exercise. Change the name."; return; }
+    b.disabled = true;
+    if (p.cred && !libList().some(e => e.name === p.name)) { try { await ensureLibrary(p.name, p.cred); } catch (_) {} }
+    saveMach(key, { 1: p.ratio, 2: p.start || "", 3: p.step, 4: p.bar, 5: p.demo, 8: p.sides, 9: p.unit, 10: p.tags, 12: p.setup });
+    haptic("ok"); el.classList.remove("on"); $("banner").innerHTML = `<div class="msg ok">Saved "${esc(nm)}". Pick it on the lift's card: Equipment › Machine.</div>`; render();
+  }
+}, true);
+/* QR code maker (byte mode, error level L, versions 1 to 20, up to 858 bytes). Returns rows of 0 / 1. */
+const QR_L = [[1, 19, 7], [1, 34, 10], [1, 55, 15], [1, 80, 20], [1, 108, 26], [2, 68, 18], [2, 78, 20], [2, 97, 24], [2, 116, 30], [4, 68, 18, 2], [4, 81, 20], [4, 92, 24, 2], [4, 107, 26], [4, 115, 30, 3], [6, 87, 22, 5], [6, 98, 24, 5], [6, 107, 28, 1], [6, 120, 30, 5], [7, 113, 28, 3], [8, 107, 28, 3]];   // blocks, data bytes in a short block, EC bytes a block, number of short blocks (all when absent)
+const QR_AL = [[], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50], [6, 30, 54], [6, 32, 58], [6, 34, 62], [6, 26, 46, 66], [6, 26, 48, 70], [6, 26, 50, 74], [6, 30, 54, 78], [6, 30, 56, 82], [6, 30, 58, 86], [6, 34, 62, 90]];
+function qrMatrix(text) {
+  const bytes = [...new TextEncoder().encode(text)];
+  const cap = v => { const [b, d, , s] = QR_L[v - 1]; return b * d + (s == null ? 0 : b - s); };
+  let v = 1; while (v <= 20 && bytes.length + (v < 10 ? 2 : 3) > cap(v)) v++; if (v > 20) return null;
+  // data bits: mode 0100, length, bytes, terminator, pad bytes
+  const bits = []; const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+  put(4, 4); put(bytes.length, v < 10 ? 8 : 16); bytes.forEach(b => put(b, 8)); const total = cap(v) * 8;
+  put(0, Math.min(4, total - bits.length)); while (bits.length % 8) bits.push(0);
+  const data = []; for (let i = 0; i < bits.length; i += 8) data.push(bits.slice(i, i + 8).reduce((a, b) => a * 2 + b, 0));
+  for (let i = 0; data.length < cap(v); i++) data.push(i % 2 ? 17 : 236);
+  // Reed-Solomon over GF(256), polynomial 0x11d
+  const exp = [], log = []; for (let i = 0, x = 1; i < 255; i++) { exp[i] = x; log[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
+  const mul = (a, b) => a && b ? exp[(log[a] + log[b]) % 255] : 0;
+  const [nb, dShort, ne, nShortRaw] = QR_L[v - 1], nShort = nShortRaw == null ? nb : nShortRaw;
+  let gen = [1]; for (let i = 0; i < ne; i++) { const g = gen.concat(0); for (let j = 0; j < gen.length; j++) g[j + 1] ^= mul(gen[j], exp[i]); gen = g; }
+  const blocks = [], ecs = []; let at = 0;
+  for (let b = 0; b < nb; b++) { const len = dShort + (b < nShort ? 0 : 1), d = data.slice(at, at + len); at += len;
+    const r = Array(ne).fill(0); for (const x of d) { const f = x ^ r.shift(); r.push(0); for (let j = 0; j < ne; j++) r[j] ^= mul(gen[j + 1], f); }
+    blocks.push(d); ecs.push(r); }
+  const out = []; for (let i = 0; i <= dShort; i++) blocks.forEach(d => { if (i < d.length) out.push(d[i]); }); for (let i = 0; i < ne; i++) ecs.forEach(r => out.push(r[i]));
+  // matrix: function patterns first (res marks cells that data must not use)
+  const n = 17 + 4 * v, m = Array.from({ length: n }, () => Array(n).fill(0)), res = Array.from({ length: n }, () => Array(n).fill(false));
+  const set = (r, c, val) => { if (r >= 0 && r < n && c >= 0 && c < n) { m[r][c] = val ? 1 : 0; res[r][c] = true; } };
+  const finder = (r, c) => { for (let i = -1; i <= 7; i++) for (let j = -1; j <= 7; j++) set(r + i, c + j, i >= 0 && i <= 6 && j >= 0 && j <= 6 && (i === 0 || i === 6 || j === 0 || j === 6 || (i >= 2 && i <= 4 && j >= 2 && j <= 4))); };
+  finder(0, 0); finder(0, n - 7); finder(n - 7, 0);
+  const al = QR_AL[v - 1]; for (const r of al) for (const c of al) { if ((r === 6 && c === 6) || (r === 6 && c === n - 7) || (r === n - 7 && c === 6)) continue; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) set(r + i, c + j, Math.max(Math.abs(i), Math.abs(j)) !== 1); }
+  for (let i = 8; i < n - 8; i++) { if (!res[6][i]) set(6, i, i % 2 === 0); if (!res[i][6]) set(i, 6, i % 2 === 0); }
+  set(n - 8, 8, 1);
+  for (let i = 0; i < 9; i++) { if (!res[8][i]) set(8, i, 0); if (!res[i][8]) set(i, 8, 0); } for (let i = 0; i < 8; i++) { set(8, n - 1 - i, 0); if (!res[n - 1 - i][8]) set(n - 1 - i, 8, 0); }
+  if (v >= 7) { let rem = v; for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >> 11) * 0x1f25); const vb = (v << 12) | rem; for (let i = 0; i < 18; i++) { const bit = (vb >> i) & 1, a = n - 11 + (i % 3), b = Math.floor(i / 3); set(a, b, bit); set(b, a, bit); } }
+  // data, in the zigzag from the bottom right
+  const cells = []; for (let right = n - 1; right >= 1; right -= 2) { if (right === 6) right = 5; for (let k = 0; k < n; k++) { const up = ((right + 1) & 2) === 0, r = up ? n - 1 - k : k; for (const c of [right, right - 1]) if (!res[r][c]) cells.push([r, c]); } }
+  cells.forEach(([r, c], i) => { m[r][c] = i < out.length * 8 ? (out[i >> 3] >> (7 - (i & 7))) & 1 : 0; });
+  const MASK = [(r, c) => (r + c) % 2 === 0, r => r % 2 === 0, (r, c) => c % 3 === 0, (r, c) => (r + c) % 3 === 0, (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0, (r, c) => (r * c) % 2 + (r * c) % 3 === 0, (r, c) => ((r * c) % 2 + (r * c) % 3) % 2 === 0, (r, c) => ((r + c) % 2 + (r * c) % 3) % 2 === 0];
+  const build = k => { const q = m.map(r => r.slice()); cells.forEach(([r, c]) => { if (MASK[k](r, c)) q[r][c] ^= 1; });
+    let f = (1 << 3) | k, rem = f; for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >> 9) * 0x537); f = ((f << 10) | rem) ^ 0x5412;
+    const bit = i => (f >> i) & 1;
+    for (let i = 0; i <= 5; i++) q[i][8] = bit(i); q[7][8] = bit(6); q[8][8] = bit(7); q[8][7] = bit(8); for (let i = 9; i < 15; i++) q[8][14 - i] = bit(i);
+    for (let i = 0; i < 8; i++) q[8][n - 1 - i] = bit(i); for (let i = 8; i < 15; i++) q[n - 15 + i][8] = bit(i);
+    return q; };
+  const penalty = q => { let p = 0;
+    for (let a = 0; a < 2; a++) for (let i = 0; i < n; i++) { let run = 1; for (let j = 1; j <= n; j++) { const cur = j < n ? (a ? q[j][i] : q[i][j]) : -1, prev = a ? q[j - 1][i] : q[i][j - 1]; if (cur === prev) run++; else { if (run >= 5) p += run - 2; run = 1; } }
+      const line = Array.from({ length: n }, (_, j) => a ? q[j][i] : q[i][j]).join(""); for (const pat of ["10111010000", "00001011101"]) { let k = -1; while ((k = line.indexOf(pat, k + 1)) >= 0) p += 40; } }
+    for (let r = 0; r < n - 1; r++) for (let c = 0; c < n - 1; c++) if (q[r][c] === q[r][c + 1] && q[r][c] === q[r + 1][c] && q[r][c] === q[r + 1][c + 1]) p += 3;
+    const dark = q.flat().reduce((a, b) => a + b, 0); p += Math.floor(Math.abs(dark * 20 - n * n * 10) / (n * n)) * 10; return p; };
+  let best = null, bp = Infinity; for (let k = 0; k < 8; k++) { const q = build(k), p = penalty(q); if (p < bp) { bp = p; best = q; } }
+  return best;
+}
+function qrSvg(text, px) { const q = qrMatrix(text); if (!q) return ""; const n = q.length, s = n + 8; let d = ""; q.forEach((row, r) => row.forEach((b, c) => { if (b) d += `M${c + 4} ${r + 4}h1v1h-1z`; }));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" width="${px || 240}" height="${px || 240}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${s}" height="${s}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; }
 function workoutData(w, d) {
   const rs = dayRows(w, d).filter(x => x.sets > 0);
   return { v: 1, n: sessNames[d] || d, by: settings.name || "", ex: rs.map(x => { const e = libList().find(v => v.name === x.plain); return [x.plain, x.setsBase ?? x.sets, String(x.reps), String(x.rirBase ?? x.rir), (prog[x.plain] || {}).rest || "", e ? e.cred : []]; }) };
