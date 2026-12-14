@@ -1412,3 +1412,10 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .cl-tiles button:last-child:nth-child(odd){grid-column:1/-1}
 .cl-list .cditem b{font-size:15px}
 .cl-week small{font:700 9px/1 "Space Mono",monospace;color:var(--mut)}.cl-week>div{min-height:126px}
+
+/* 1.72.0: tab bar line that stretches (C1), rest seconds on the Train tab (C3), drawer overshoot cover (I3) */
+.tabs .tind{position:absolute;top:-2px;left:calc(var(--ti,0) * 25%);width:25%;height:4px;background:var(--orange,#FF5A1F);pointer-events:none}
+.tabs:has(.tind)::before{visibility:hidden}
+.tabs a{position:relative}
+.tabs .trest{position:absolute;top:4px;left:calc(50% + 6px);min-width:20px;height:18px;padding:0 5px;border-radius:9px;background:var(--orange,#FF5A1F);color:#fff;font:700 11px/18px "Space Mono",ui-monospace,monospace;text-align:center;letter-spacing:0;pointer-events:none}
+.sheet::after{content:"";position:absolute;left:0;right:0;top:100%;height:40px;background:var(--bg)}

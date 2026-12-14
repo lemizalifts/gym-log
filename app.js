@@ -390,7 +390,7 @@ function go() {
   const order = ["today", "train", "progress", "plan", "me"], ni = order.indexOf(route), dir = lastRoute === route ? "fade" : (ni >= order.indexOf(lastRoute) ? "left" : "right");
   lastRoute = route;
   render(); scrollTo(0, 0); animateIn(dir);
-  const ti = ["today", "train", "progress", "plan"].indexOf(route); if (ti >= 0) $("tabs").style.setProperty("--ti", ti);
+  const ti = ["today", "train", "progress", "plan"].indexOf(route), ti0 = +($("tabs").style.getPropertyValue("--ti") || 0); if (ti >= 0) { $("tabs").style.setProperty("--ti", ti); if (ti !== ti0) tabFx(ti0, ti); }
 }
 function render() {
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
@@ -556,7 +556,7 @@ function viewToday() {
   for (const [key, title, sub] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;   // nothing to train before the first session or on a rest day
     const [n, tot] = secCount(i, key);
-    h += `<details class="sec" data-sec="${key}" ${key === openKey || (!openKey && key === "morning") ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span></summary><div class="secbody">`;
+    h += `<details class="sec" data-sec="${key}" ${(key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key) ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span></summary><div class="secbody">`;
     let buf = [];
     const flushBuf = () => { if (buf.length) h += `<div class="g2">${buf.join("")}</div>`; buf = []; };
     const vis = []; for (const f of fieldsOf(key, i)) { if (f.length > 1 && hiddenF(f[0])) continue; if (f.length === 1 && vis.length && vis[vis.length - 1].length === 1) vis.pop(); vis.push(f); }
@@ -690,8 +690,24 @@ async function refreshDailyRow(i) {
   } catch (_) {}
 }
 function updateSecTicks() {
-  document.querySelectorAll("details.sec").forEach(d => { const [n, t] = secCount(tDay, d.dataset.sec); const tk = d.querySelector(".tick"); tk.textContent = n + "/" + t; tk.classList.toggle("ok", n === t); });
+  document.querySelectorAll("details.sec").forEach(d => { const [n, t] = secCount(tDay, d.dataset.sec); const tk = d.querySelector(".tick"), was = tk.classList.contains("ok"); tk.textContent = n + "/" + t; tk.classList.toggle("ok", n === t); if (!was && n === t && t > 0) secFold(d); });
 }
+/* D2: when the last field of an open check-in section is filled, the section folds shut and its tick is stamped, so the
+   rest of the day moves up. It stays shut on this day until the person opens it again. */
+const secFolded = new Set();
+function secFold(d) {
+  const key = dayKey(tDay) + "|" + d.dataset.sec; secFolded.add(key);
+  const tk = d.querySelector(".tick");
+  if (reduceMotion || !d.open) { d.open = false; return; }
+  setTimeout(() => {
+    if (!d.isConnected || !d.open || d.contains(document.activeElement) && document.activeElement.matches("input,select,textarea")) return;
+    const b = d.querySelector(".secbody"); if (!b || !b.animate) { d.open = false; return; }
+    d._folding = true;
+    b.animate([{ height: b.offsetHeight + "px", opacity: 1, transform: "none" }, { height: "0px", opacity: 0, transform: "scaleY(.6)" }], { duration: 420, easing: "cubic-bezier(.6,0,.3,1)" })
+      .finished.catch(() => {}).then(() => { d.open = false; d._folding = false; if (tk && tk.animate) tk.animate([{ transform: "scale(1.9) rotate(-10deg)", opacity: 0 }, { transform: "scale(.9) rotate(3deg)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.3,1.3,.5,1)" }); haptic(); });
+  }, 650);
+}
+document.addEventListener("click", ev => { const sm = ev.target.closest && ev.target.closest("details.sec > summary"); if (sm && !sm.parentElement.open) secFolded.delete(dayKey(tDay) + "|" + sm.parentElement.dataset.sec); }, true);
 
 /* ================= TRAIN ================= */
 let week = null, day = null;
@@ -1755,10 +1771,10 @@ function restRestore() {
   tEnd = tKept = r.end; $("tX").textContent = r.txt || "Rest"; $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
 }
 let tTot = 0;   // full length of this rest in ms: the bar on the timer drains against it
-function tick() { restKeep(); { const rem = tEnd - Date.now(); if (rem > tTot) tTot = rem; $("timer").style.setProperty("--rest", tTot ? Math.max(0, Math.min(1, rem / tTot)).toFixed(3) : 0); } const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("tT").textContent = fmtT(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
+function tick() { restKeep(); { const rem = tEnd - Date.now(); if (rem > tTot) tTot = rem; $("timer").style.setProperty("--rest", tTot ? Math.max(0, Math.min(1, rem / tTot)).toFixed(3) : 0); } const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("tT").textContent = fmtT(s); restTab(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
 $("tMinus").onclick = () => { tEnd -= 15000; tick(); };
 $("tPlus").onclick = () => { tEnd += 15000; $("timer").classList.remove("go"); tick(); };
-$("tSkip").onclick = () => { ls.del("gl.rest"); clearInterval(tInt); $("timer").classList.remove("on", "go", "keep"); };
+$("tSkip").onclick = () => { ls.del("gl.rest"); clearInterval(tInt); $("timer").classList.remove("on", "go", "keep"); document.querySelector(".tabs .trest")?.remove(); restTabS = -1; };
 
 /* ================= PROGRESS ================= */
 const RV = { week: 0, start: 1, bw: 2, chg: 3, kcal: 4, prot: 5, steps: 6, sleep: 7, rest: 8, rec: 9, hrv: 10, rhr: 11, sessions: 23 };
@@ -2391,6 +2407,41 @@ function flipHeat(root) {
     p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 140 + ord[k] * 45, easing: "ease-out", fill: "backwards" });
   });
 }
+// C1: the tab bar line stretches from the old tab to the new one, and the new tab's icon makes its own small move.
+function tabFx(from, to) {
+  if (reduceMotion) return;
+  const nav = $("tabs"); if (!nav || !nav.animate) return;
+  let ind = nav.querySelector(".tind"); if (!ind) { ind = document.createElement("i"); ind.className = "tind"; ind.setAttribute("aria-hidden", "true"); nav.appendChild(ind); }
+  ind.animate([{ left: from * 25 + "%", width: "25%" }, { left: Math.min(from, to) * 25 + "%", width: (Math.abs(to - from) + 1) * 25 + "%", offset: .45 }, { left: to * 25 + "%", width: "25%" }], { duration: 460, easing: "cubic-bezier(.4,0,.2,1)" });
+  const svg = nav.querySelectorAll("a")[to]?.querySelector("svg"); if (!svg) return;
+  const K = [[{ transform: "rotate(-90deg) scale(.8)" }, { transform: "none" }],
+    [{ transform: "rotate(0)" }, { transform: "rotate(-28deg) translateY(-4px)", offset: .4 }, { transform: "rotate(10deg)", offset: .75 }, { transform: "none" }],
+    [{ transform: "translateY(3px) scaleY(.6)" }, { transform: "translateY(-3px) scaleY(1.1)", offset: .6 }, { transform: "none" }],
+    [{ transform: "perspective(60px) rotateX(80deg) translateY(-3px)" }, { transform: "none" }]][to];
+  svg.animate(K, { duration: 520, easing: "cubic-bezier(.3,1.3,.5,1)", composite: "add" });
+}
+// C3: while a rest runs and you are on another tab, its seconds sit on the Train tab. The last 3 seconds thump, and at zero the tab jumps.
+let restTabS = -1;
+function restTab(s) {
+  const a = document.querySelector('.tabs a[data-r="train"]'); if (!a) return;
+  let b = a.querySelector(".trest");
+  const show = $("timer").classList.contains("on") && route !== "train" && s > 0;
+  if (!show) { if (b) b.remove(); if (s === 0 && restTabS > 0 && route !== "train" && !reduceMotion && a.animate) a.animate([{ transform: "none" }, { transform: "translateY(-10px)", offset: .3 }, { transform: "none", offset: .6 }, { transform: "translateY(-5px)", offset: .8 }, { transform: "none" }], { duration: 700 }); restTabS = s; return; }
+  if (!b) { b = document.createElement("b"); b.className = "trest num"; b.setAttribute("aria-hidden", "true"); a.appendChild(b); }
+  b.textContent = s >= 60 ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : s;
+  if (s <= 3 && s !== restTabS && !reduceMotion && b.animate) b.animate([{ transform: "scale(1.4)" }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.3,1.3,.5,1)" });
+  restTabS = s;
+}
+// I3: drawers come up fast, go a little too far and settle; the first rows inside rise after it. Charts in a drawer draw themselves.
+new MutationObserver(ms => {
+  for (const m of ms) {
+    const el = m.target; if (!el.classList || !el.classList.contains("sheet") || !el.classList.contains("on") || (m.oldValue || "").split(" ").includes("on")) continue;
+    if (reduceMotion || !el.animate) continue;
+    el.animate([{ transform: "translateY(100%)" }, { transform: "translateY(-12px)", offset: .62 }, { transform: "none" }], { duration: 480, easing: "cubic-bezier(.2,.8,.3,1)" });
+    [...el.querySelectorAll(".sheetbody > *")].slice(0, 8).forEach((c, k) => c.animate([{ transform: "translateY(16px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 340, delay: 170 + k * 55, easing: "cubic-bezier(.3,1.2,.5,1)", fill: "backwards" }));
+    setTimeout(() => drawCharts(el), 260);
+  }
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
 // The stepped load rolls like a counter: the old number leaves the way the load went, the new one follows it in.
 function rollFx(inp, was, now, dir) {
   if (reduceMotion || !inp || !inp.animate || !inp.isConnected) return;
@@ -2504,7 +2555,7 @@ document.addEventListener("click", async ev => {
   if (act === "skiprest" || act === "unskip") {
     const i = tDay, cols = fieldsOf(b.dataset.sec, i).filter(f => f.length > 1 && f[3] !== "ro" && !hiddenF(f[0]) && dval(i, f[0]) === "").map(f => f[0]), cur = ls.get(skipKey(i), []) || [];
     ls.set(skipKey(i), act === "skiprest" ? [...new Set([...cur, ...cols])] : cur.filter(c => !cols.includes(c)));
-    render(); if (act === "skiprest") { const el = document.querySelector(`details[data-sec="${b.dataset.sec}"] .tick`); if (el) celebrate(el, 12); } return;
+    render(); if (act === "skiprest") { const el = document.querySelector(`details[data-sec="${b.dataset.sec}"] .tick`); if (el) { celebrate(el, 12); secFold(el.closest("details")); } } return;
   }
   if (act === "daycore") { settings.dayCore = b.dataset.v === "1"; saveSettings(); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); return; }
   if (act === "fieldtog") { const c = b.dataset.col, hs = new Set(settings.hideF || []); hs.has(c) ? hs.delete(c) : hs.add(c); settings.hideF = [...hs]; saveSettings(); b.classList.toggle("on", !hs.has(c)); b.setAttribute("aria-pressed", String(!hs.has(c))); return; }
