@@ -2123,6 +2123,20 @@ document.addEventListener("toggle", ev => {
 }, true);
 /* light / dark change: the new look grows out of the button that was tapped, as a ripple (Kyle, 13 Dec).
    Where the browser has no view transitions, or with reduced motion, the look changes at once. */
+// The stepped load rolls like a counter: the old number leaves the way the load went, the new one follows it in.
+function rollFx(inp, was, now, dir) {
+  if (reduceMotion || !inp || !inp.animate || !inp.isConnected) return;
+  document.querySelectorAll(".rollfx").forEach(z => { if (z._inp) z._inp.style.color = ""; z.remove(); });
+  const r = inp.getBoundingClientRect(), cs = getComputedStyle(inp), g = document.createElement("div");
+  g.className = "rollfx"; g._inp = inp; g.setAttribute("aria-hidden", "true");
+  g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;font:${cs.font};color:${cs.color};line-height:${r.height}px`;
+  g.innerHTML = `<span></span><span></span>`; g.children[0].textContent = was; g.children[1].textContent = now;
+  document.body.appendChild(g); inp.style.color = "transparent";
+  const d = dir > 0 ? -1 : 1, o = { duration: 190, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" };
+  g.children[0].animate([{ transform: "translateY(0)", opacity: 1 }, { transform: `translateY(${d * 70}%)`, opacity: 0 }], o);
+  g.children[1].animate([{ transform: `translateY(${-d * 70}%)`, opacity: 0 }, { transform: "translateY(0)", opacity: 1 }], o)
+    .finished.catch(() => {}).then(() => { if (g.isConnected) { inp.style.color = ""; g.remove(); } });
+}
 function themeFx(btn, go) {
   if (reduceMotion || !document.startViewTransition || !btn) { go(); return; }
   const R = document.documentElement, r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -2280,7 +2294,7 @@ document.addEventListener("click", async ev => {
     if (th && th.animate && !reduceMotion) th.animate([{ transform: on ? "none" : "translateX(20px)" }, { transform: on ? "translateX(20px) rotate(90deg)" : "rotate(-90deg)" }], { duration: 320, easing: "cubic-bezier(.3,1.4,.5,1)" });
     return;
   }
-  if (a === "ld-" || a === "ld+") { const v = num(ld.value) || 0, st = stepFor(x, v); ld.value = fmtKg(Math.max(0, v + (a === "ld+" ? st : -st))); ld.dispatchEvent(new Event("change", { bubbles: true })); return; }
+  if (a === "ld-" || a === "ld+") { const v = num(ld.value) || 0, st = stepFor(x, v); const was = ld.value, lid = ld.id; ld.value = fmtKg(Math.max(0, v + (a === "ld+" ? st : -st))); const now = ld.value; ld.dispatchEvent(new Event("change", { bubbles: true })); if (now !== was) rollFx(document.getElementById(lid) || ld, was, now, a === "ld+" ? 1 : -1); return; }
   if (a === "part") { const se = b.closest(".set"), cur = +(se.dataset.part || 0), nx = (cur + 1) % 5; se.dataset.part = nx ? String(nx) : ""; b.innerHTML = (+se.dataset.k + 1) + (nx ? `<small>+${nx}</small>` : ""); if (x.s[+se.dataset.k].reps !== "") { x.s[+se.dataset.k].part = se.dataset.part; writeLog(x, "sets"); } return; }
   const setEl = b.closest(".set");
   if (a === "rir") { setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); return; }
