@@ -14,7 +14,7 @@ const ls = {
   del(k) { try { localStorage.removeItem(k); } catch (_) {} }
 };
 const settings = Object.assign({ sheetId: CFG.sheetId || "", sound: true, haptics: true, name: "", height: "" }, ls.get("gl.settings", {}));
-const saveSettings = () => ls.set("gl.settings", settings);
+const saveSettings = () => { ls.set("gl.settings", settings); if (typeof gymSyncSoon === "function") gymSyncSoon(); };
 /* Trial users (friends): a phone that never used the owner's sheet picks its own sheet after sign-in. The app adds
    its tabs inside that file and leaves the user's own tabs alone (see sheet setup). "linked" = a phone that already
    used a sheet before this version (the owner's), kept as it is. */
@@ -224,7 +224,7 @@ function bwNow() {   // mean of the weights logged in the 7 days up to the lates
   if (ws.length) { const last = ws[ws.length - 1][0], wk = ws.filter(([i]) => i > last - 7).map(w => w[1]); return Math.round(wk.reduce((a, b) => a + b, 0) / wk.length * 10) / 10; }
   return num(tgt("Start bodyweight")) || num(settings.weight) || null;
 }
-/* ===== Cardio rules (1.54.0, corrected in 1.93.0): the coach reads the Cardio tab =====
+/* ===== Cardio rules (1.54.0, corrected in 1.96.0): the coach reads the Cardio tab =====
    Source: Conditioning Encyclopedia Part 23.1 and 23.4 (Schumann 2022, PMID 34757594, for muscle size). The 1.54.0 rules
    came from Hypertrophy 2026.1 Part 4; the Conditioning research corrected three points: 150 min a week is the top of
    the range that trials tested and not a limit, "running costs more than cycling" fails for muscle, and the flat
@@ -312,21 +312,22 @@ function nutriApply() {
 /* columns added in 1.26.0: Log AT = machine variant used; Machines K = equipment tags, L = gym tag, M = spare.
    Older sheets are 45 (Log) and 10 (Machines) columns wide, so the grid grows once per sheet before the first read. */
 async function ensureGrid() {
-  const g = ls.get("gl.grid40", {}); if (!settings.sheetId || g[settings.sheetId]) return;
+  const g = ls.get("gl.grid41", {}); if (!settings.sheetId || g[settings.sheetId]) return;   // grid41 (pinned note, Machines N): the check runs once more on each sheet
   const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), reqs = [];
-  for (const [t, n] of [["Log", 47], ["Machines", 13]]) { const sh = (m.sheets || []).find(z => z.properties.title === t)?.properties;
+  for (const [t, n] of [["Log", 47], ["Machines", 14]]) { const sh = (m.sheets || []).find(z => z.properties.title === t)?.properties;
     if (sh && sh.gridProperties.columnCount < n) reqs.push({ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: n - sh.gridProperties.columnCount } }); }
   if (reqs.length) await api("POST", ":batchUpdate", { requests: reqs });
-  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4:AU4", values: [["Machine variant", "Set variants (paused, closegrip ...)"]] }, { range: "Machines!K1:M1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym", "Setup (seat, pad, handles, range)"]] }] });
-  g[settings.sheetId] = 1; ls.set("gl.grid40", g);
+  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4:AU4", values: [["Machine variant", "Set variants (paused, closegrip ...)"]] }, { range: "Machines!K1:N1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym", "Setup (seat, pad, handles, range)", "Pinned note (stays on the card)"]] }] });
+  g[settings.sheetId] = 1; ls.set("gl.grid41", g);
 }
 async function loadAll() {
   await ensureGrid();
-  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:M200", "Log!A5:AU700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
+  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AU700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
   const cardioWas = D ? D.cardio : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
+  setTimeout(() => loadGyms(), 0);     // gyms follow the sheet (Gyms tab), so a new phone has them
   digest();
   try { if (await syncReview()) [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BP31", "'Weekly Review'!A3:BP6"]); } catch (_) {}   // next load tries again
   ls.set("gl.cache", D);
@@ -417,12 +418,19 @@ function drawCharts(root) {
   // CH14: the best set drops onto its point as a PB pin once the line is drawn
   root.querySelectorAll("svg.chart .pbpin").forEach(g => g.animate && g.animate([{ transform: "translateY(-40px)", opacity: 0 }, { transform: "translateY(2px)", opacity: 1, offset: .75 }, { transform: "none", opacity: 1 }], { duration: 420, delay: 1050, easing: "ease-in", fill: "backwards" }));
 }
+/* AP13: when the Progress week changes, each number rolls from its old value to the new one, like an odometer. */
+let rollFrom = null, rollDir = 1;
+const kpiNum = el => { const n = [...el.childNodes].find(n => n.nodeType === 3 && /^\s*-?\d+(\.\d+)?\s*$/.test(n.textContent)); return n ? parseFloat(n.textContent) : null; };
 function countUp(root) {
+  const from = rollFrom, dir = rollDir; rollFrom = null;
   if (reduceMotion) return;
-  root.querySelectorAll(".kpi .v, .nutbig").forEach(el => {
+  root.querySelectorAll(".kpi .v, .nutbig").forEach((el, ix) => {
     const node = [...el.childNodes].find(n => n.nodeType === 3 && /^\s*-?\d+(\.\d+)?\s*$/.test(n.textContent)); if (!node) return;
     const end = parseFloat(node.textContent), dec = (node.textContent.split(".")[1] || "").trim().length, t0 = performance.now(), D2 = 600;
-    const step = now => { const k = Math.min(1, (now - t0) / D2), e = 1 - Math.pow(1 - k, 3); node.textContent = (end * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); };
+    const start = from && el.matches(".kpi .v") && from[ix] != null ? from[ix] : 0;
+    if (from && start === end) return;
+    if (from && el.animate) el.animate([{ transform: `translateY(${dir * 10}px)`, opacity: .35 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+    const step = now => { const k = Math.min(1, (now - t0) / D2), e = 1 - Math.pow(1 - k, 3); node.textContent = (start + (end - start) * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   });
 }
@@ -624,7 +632,7 @@ function viewToday() {
     h += `</div></details>`;
   }
   $("view").innerHTML = h;
-  if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => celebrate(document.querySelector(".plancard"), 46, true), 350); }
+  if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => { dayStamp(); celebrate(document.querySelector(".plancard"), 46, true); }, 350); }
 }
 /* the day's checklist: the session (if one is planned) plus each check-in section (training section only on a training day) */
 const CORE_F = ["I", "AC", "K", "L"];   // weight, sleep, calories, protein
@@ -941,7 +949,7 @@ const vrJoin = x => ((x.vr || "") + (x.ex ? EXSEP + x.ex : "")).trim();
 const vk = y => [y.vr, y.ex].filter(Boolean).join(" · ");
 const variantsOf = n => (D.mach || []).filter(v => v && String(v[0] || "").startsWith(n + VSEP)).map(v => ({ name: v[0].slice(n.length + VSEP.length), gym: v[11] || "" }));
 const machRow = n => (D.mach || []).findIndex(v => v && v[0] === n);
-function machOf(n) { const v = (D.mach || [])[machRow(n)] || []; return { ratio: num(v[1]) ?? 1, start: num(v[2]) ?? 0, step: num(v[3]), bar: num(v[4]), demo: v[5] || "", cal: v[7] || "", sides: v[8] || "", unit: v[9] || "", tags: v[10] || "", gym: v[11] || "", setup: v[12] || "" }; }
+function machOf(n) { const v = (D.mach || [])[machRow(n)] || []; return { ratio: num(v[1]) ?? 1, start: num(v[2]) ?? 0, step: num(v[3]), bar: num(v[4]), demo: v[5] || "", cal: v[7] || "", sides: v[8] || "", unit: v[9] || "", tags: v[10] || "", gym: v[11] || "", setup: v[12] || "", pin: v[13] || "" }; }
 /* units: what the numbers on this machine mean. kg (default), lb, pin (pin or level number), num (a number, unit not known).
    You log the number the machine shows; the app converts only for strength scores. */
 const UNITS = [["kg", "kg"], ["lb", "lb"], ["pin", "Pin / level number"], ["num", "A number, unit not shown"]];
@@ -969,8 +977,14 @@ function tagsOf(key) {
   if (/band|chain/i.test(n)) t.add("band");
   return [...t];
 }
+/* Assisted lifts (Kyle 15 Dec, B10): on an assisted pull-up or dip machine the stack helps, so the load for the strength
+   score is bodyweight minus the number typed. A name with "assist" starts with the switch on. The switch lives in the
+   Equipment box and is stored with the tags as "assist" (or "unassist" to switch a name-based one off); neither is a chip.
+   Bands and chains: the tag gives no score, because the app cannot know the load they add through the rep. */
+const isAssist = key => { const t = tagsOf(key); return t.includes("assist") || (/assist/i.test(baseOf(key)) && !t.includes("unassist")); };
+function setAssist(key, on) { const t = new Set(tagsOf(key)); t.delete("assist"); t.delete("unassist"); if (on && !/assist/i.test(baseOf(key))) t.add("assist"); if (!on && /assist/i.test(baseOf(key))) t.add("unassist"); saveMach(key, { 10: [...t].join(",") }); }
 const hasTag = (key, ...ts) => { const t = tagsOf(key); return ts.some(z => t.includes(z)); };
-const eqSummary = key => tagsOf(key).sort((a, b) => EQTAGS.findIndex(e => e[0] === a) - EQTAGS.findIndex(e => e[0] === b)).map(t => (EQTAGS.find(e => e[0] === t) || [, t])[1]).join(" · ");
+const eqSummary = key => tagsOf(key).filter(t => EQTAGS.some(e => e[0] === t)).sort((a, b) => EQTAGS.findIndex(e => e[0] === a) - EQTAGS.findIndex(e => e[0] === b)).map(t => (EQTAGS.find(e => e[0] === t) || [, t])[1]).join(" · ");
 // one tag on or off -> the old machine fields follow, so the coach, plates and scores keep working
 function setTag(key, tag) {
   const t = new Set(tagsOf(key)), m = machOf(key), was = m.bar != null; t.has(tag) ? t.delete(tag) : t.add(tag);
@@ -1367,6 +1381,8 @@ function eqBox(x) {
   return `<details class="eqbox${T.length ? " eqset" : ""}" data-eqbox ${eqOpen.has(x.plain) ? "open" : ""}><summary><b>Equipment</b><span>${esc(eqSummary(k))}${x.vr ? ` · <i>${esc(x.vr)}</i>` : ""}</span></summary>
     <div class="chips sm eqtags">${EQTAGS.map(([t, l]) => `<button type="button" data-a="eqtag" data-v="${t}" class="${T.includes(t) ? "on" : ""}" aria-pressed="${T.includes(t)}">${l}</button>`).join("")}</div>
     <p class="sub">Mix and match how you did it. The app works out the load from it.</p>
+    ${T.includes("bw") || /assist/i.test(x.plain) || T.includes("assist") ? `<div class="togrow"><button type="button" class="tatog ${isAssist(k) ? "on" : ""}" data-a="assisttog" role="switch" aria-checked="${isAssist(k)}"><span class="trk"><i></i></span>The stack helps me</button></div>${isAssist(k) ? `<p class="sub">Type the number on the stack. Your strength score uses your bodyweight minus that number.</p>` : ""}` : ""}
+    ${T.includes("band") ? `<p class="sub">Bands or chains: the sets are logged, but they give no strength score.</p>` : ""}
     ${plates ? `<div class="togrow"><button type="button" class="tatog ${ta ? "on" : ""}" data-a="tatoggle" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button></div>${T.includes("uni") ? `<p class="sub">One arm / one leg: you train one side at a time. Type what that one side lifts.</p>` : sidesPick(k, 'data-a="eachtog" data-k')}` : ""}
     <label class="sides vsel"><span>Machine</span><select data-a="variant" aria-label="Which machine">${[["", "Standard"], ...vs.map(v => [v.name, v.name + (v.gym ? " · " + v.gym : "")])].map(([v, l]) => `<option value="${esc(v)}" ${(x.vr || "") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}<option value="__new">＋ Save as a new machine…</option></select></label>
     <button type="button" class="linkbtn machsharebtn" data-act="machshare" data-k="${esc(k)}">Share this machine (link or QR code)</button>
@@ -1391,11 +1407,13 @@ function setupBox(x) {
 const SETUP_F = [["machine", "Machine"], ["seat", "Seat"], ["pad", "Pad"], ["handles", "Handles"], ["range", "Range"], ["other", ""]];
 function setupParse(t) { const o = {}; String(t || "").split(" · ").forEach(p => { const f = SETUP_F.find(([k, l]) => l && p.startsWith(l + " ")); if (f) o[f[0]] = p.slice(f[1].length + 1); else if (p) o.other = (o.other ? o.other + " " : "") + p; }); return o; }
 function setupLine(x, p) {
-  const m = machOf(mk(x)), su = m.setup, who = x.vr || "", has = tagsOf(mk(x)).some(t => ["pin", "plate", "cable", "smith"].includes(t));
-  const head = `<div class="mach">${who ? `<b>${esc(who)}</b>` : p.machine && !su ? `<b>Machine</b> ${esc(p.machine)}` : ""}${su ? `<span class="setup"><b>${who ? "Setup" : "Machine"}</b> ${esc(su.replace(/^Machine /, ""))}</span>` : ""}${has || su ? `<button type="button" class="linkbtn" data-a="setupedit">${su ? "Edit setup" : "Add setup"}</button>` : ""}${demoBtn(x)}</div>`;
+  /* Pinned note (Kyle 15 Dec, B3): one note of 40 characters per machine that stays on the card every week (straps, a cue).
+     Machines column N. It is edited and cleared in the same box as the set-up. */
+  const m = machOf(mk(x)), su = m.setup, pin = m.pin, who = x.vr || "", has = tagsOf(mk(x)).some(t => ["pin", "plate", "cable", "smith"].includes(t));
+  const head = `<div class="mach">${who ? `<b>${esc(who)}</b>` : p.machine && !su ? `<b>Machine</b> ${esc(p.machine)}` : ""}${su ? `<span class="setup"><b>${who ? "Setup" : "Machine"}</b> ${esc(su.replace(/^Machine /, ""))}</span>` : ""}${pin ? `<span class="pinnote"><b>Note</b> ${esc(pin)}</span>` : ""}<button type="button" class="linkbtn" data-a="setupedit">${has || su ? (su ? "Edit setup" : "Add setup") : pin ? "Edit note" : "Add note"}</button>${demoBtn(x)}</div>`;
   if (!x._sedit) return head;
   const o = setupParse(su);
-  return head + `<div class="msetup setupedit"><div class="mq">${esc(who || nice(x.plain))}: your setup</div><div class="sgrid">${SETUP_F.map(([k, l]) => `<label><span>${l || "Other"}</span><input type="text" class="txt" data-sf="${k}" value="${esc(o[k] || "")}" maxlength="${k === "other" || k === "machine" ? 60 : 24}" placeholder="${k === "other" ? "e.g. back rest 2" : k === "machine" ? "Brand and model" : "–"}"></label>`).join("")}</div>
+  return head + `<div class="msetup setupedit"><div class="mq">${esc(who || nice(x.plain))}: your ${has || su ? "setup" : "note"}</div><div class="sgrid${has || su ? "" : " noteonly"}">${SETUP_F.map(([k, l]) => `<label><span>${l || "Other"}</span><input type="text" class="txt" data-sf="${k}" value="${esc(o[k] || "")}" maxlength="${k === "other" || k === "machine" ? 60 : 24}" placeholder="${k === "other" ? "e.g. back rest 2" : k === "machine" ? "Brand and model" : "–"}"></label>`).join("")}<label class="pinf"><span>Pinned note</span><input type="text" class="txt" data-sf="pin" value="${esc(pin)}" maxlength="40" placeholder="Stays on the card, e.g. use straps"></label></div>
     <p class="sub">Saved to this machine${m.gym ? " at " + esc(m.gym) : ""}. Next time you pick it, the setup comes with it.</p><div class="row2"><button type="button" class="linkbtn" data-a="setupedit">Cancel</button><button type="button" class="btn alt" data-a="setupsave">Save</button></div></div>`;
 }
 /* Gyms (1.40.0, feedback item 10, agreed 13 Dec 14:25-14:35). Only gyms are stored (name + where, optional), in this
@@ -1417,6 +1435,53 @@ const distM = (a, b) => { const r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn 
 const nearGym = pos => (gyms().map(g => ({ g, d: Math.min(1e9, ...(g.pts || []).map(p => distM(p, pos))) })).filter(x => x.d <= GYM_R).sort((a, b) => a.d - b.d)[0] || {}).g || null;
 const getPos = () => new Promise(res => { if (!navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(p => res({ lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5) }), () => res(null), { timeout: 9000, maximumAge: 600000 }); });
 async function geoOK() { if (!settings.gymGeo || !navigator.geolocation) return false; try { return (await navigator.permissions.query({ name: "geolocation" })).state === "granted"; } catch (_) { return true; } }
+/* Gyms tab (Kyle 15 Dec, B2): the gyms were kept on one phone only, so a new phone or a cleared browser started with none.
+   Now each gym is one row of a "Gyms" tab in the person's own sheet: id, name, main mark, saved places, the kit it has,
+   the swaps, and when it last changed. On load the newer of phone and sheet wins for each gym. The tab is made the first
+   time there is a gym to save. The places stay in the person's own sheet and go to nobody else. */
+const GYM_HEAD = ["Id", "Name", "Main gym (1)", "Places (lat,lon; lat,lon)", "Kit (JSON)", "Swaps (JSON)", "Changed"];
+const gymJ = (t, d) => { try { const v = JSON.parse(t || ""); return v && typeof v === "object" ? v : d; } catch (_) { return d; } };
+const gymRowOf = g => [g.id, g.name, g.id === settings.gymMain ? "1" : "", (g.pts || []).map(p => p.lat + "," + p.lon).join("; "), JSON.stringify(g.has || {}), JSON.stringify(g.swaps || {}), g.upd || ""];
+const gymOfRow = r => ({ id: String(r[0]), name: String(r[1]).slice(0, 40), pts: String(r[3] || "").split(";").map(t => t.split(",").map(Number)).filter(a => a.length === 2 && a.every(isFinite) && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180).map(([lat, lon]) => ({ lat, lon })).slice(-5), has: gymJ(r[4], {}), swaps: gymJ(r[5], {}), upd: String(r[6] || "") });
+const gymSig = g => JSON.stringify([g.name, g.pts || [], g.has || {}, g.swaps || {}, g.id === settings.gymMain]);
+let gymTab;   // undefined = not read yet (nothing is written before the first read), null = the sheet has no Gyms tab, true = it has
+async function loadGyms() {
+  if (!settings.sheetId) return; let v = [];
+  try { [v] = await getRanges(["Gyms!A2:G60"]); gymTab = true; } catch (e) { if (e && e.code === "http" && e.status === 400) gymTab = null; else return; }
+  let ch = false; const snap = ls.get("gl.gymSnap", {});
+  for (const r of v || []) { if (!r || !r[0] || !r[1]) continue; const sh = gymOfRow(r), me = gymBy(sh.id);
+    if (!me) { settings.gyms = [...gyms(), sh]; if (String(r[2]) === "1" && !settings.gymMain) settings.gymMain = sh.id; snap[sh.id] = gymSig(sh); ch = true; }
+    else if (sh.upd > (me.upd || "") && snap[me.id] === gymSig(me)) { Object.assign(me, sh); snap[me.id] = gymSig(me); ch = true; } }   // a change waiting on this phone is not overwritten
+  if (ch) { ls.set("gl.gymSnap", snap); ls.set("gl.settings", settings); if (route === "me" || route === "train") render(); }
+  gymSync();
+}
+let gymSyncT = 0;
+function gymSyncSoon() { if (gymTab === undefined) return; clearTimeout(gymSyncT); gymSyncT = setTimeout(gymSync, 1200); }
+async function gymSync() {
+  if (gymTab === undefined || !settings.sheetId || !gyms().length) return;
+  const snap = ls.get("gl.gymSnap", {}), now = new Date().toISOString(); let ch = gymTab === null;
+  for (const g of gyms()) if (snap[g.id] !== gymSig(g)) { g.upd = now; ch = true; }
+  if (!ch) return;
+  if (gymTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "Gyms", gridProperties: { rowCount: 60, columnCount: GYM_HEAD.length, frozenRowCount: 1 } } } }] }); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) return; }
+    gymTab = true; enqueue([{ range: "Gyms!A1:G1", values: [GYM_HEAD] }]); }
+  for (const g of gyms()) snap[g.id] = gymSig(g);
+  ls.set("gl.gymSnap", snap); ls.set("gl.settings", settings);
+  enqueue([{ range: `Gyms!A2:G${gyms().length + 1}`, values: gyms().map(g => gymRowOf(g).map(v => textSafe(String(v)))) }]);
+}
+/* Location again after a "no" (Kyle 15 Dec): Me > Gyms shows the state and one button. A web page can ask only while the
+   browser has not blocked it; after a block the person must allow it in the browser, so the row says where. */
+let geoSt = "", gymMsg = "";
+async function geoRead() { let st = !navigator.geolocation ? "none" : "ask"; try { const p = (await navigator.permissions.query({ name: "geolocation" })).state; st = p === "denied" ? "blocked" : p === "granted" && settings.gymGeo ? "on" : "ask"; } catch (_) { st = settings.gymGeo ? "on" : "ask"; } if (st !== geoSt) { geoSt = st; if (route === "me" && meOpen.has("gyms")) render(); } }
+function gymRows() {
+  if (!geoSt) geoRead();
+  const mapUrl = p => "https://www.google.com/maps/search/?api=1&query=" + p.lat + "," + p.lon;
+  const loc = geoSt === "on" ? ["On", "The app reads it only while it is open.", ""] : geoSt === "blocked" ? ["Blocked", meOS === "iphone" ? "Your browser blocks it. Open Settings › Apps › Safari › Location, choose Ask or Allow, then tap Try again." : "Your browser blocks it. Tap the icon left of the address, open Permissions, allow Location, then tap Try again.", "Try again"] : geoSt === "none" ? ["Not available", "This browser has no location.", ""] : ["Off", "Turn it on and the app notices when you train somewhere new.", "Turn on"];
+  const msg = gymMsg; gymMsg = "";
+  return (msg ? `<p class="sub gymmsg" role="status">${esc(msg)}</p>` : "") + `<div class="f wide" data-k="location gps find gym allow deny permission"><label>Location<span class="u">${loc[1]}</span></label><div class="row2"><div class="ro">${loc[0]}</div>${loc[2] ? `<button class="btn alt" type="button" data-act="gymloc">${loc[2]}</button>` : ""}</div></div>` +
+    (gyms().length ? gyms().map(g => `<div class="f wide gymrow" data-k="gym ${esc(g.name.toLowerCase())}"><label>${esc(g.name)}${g.id === settings.gymMain ? ` <em class="rk">Main</em>` : ""}<span class="u">${(g.pts || []).length ? `Place saved · <a href="${mapUrl(g.pts[g.pts.length - 1])}" target="_blank" rel="noopener">Show on map</a>` : "No place saved: the app cannot notice when you are here"}</span></label><div class="row2">${geoSt === "on" || geoSt === "ask" ? `<button class="btn alt" type="button" data-act="gymhere" data-id="${g.id}">I am here now</button>` : ""}${g.id === settings.gymMain ? "" : `<button class="linkbtn" type="button" data-act="gymmain" data-id="${g.id}">Make main</button>`}</div></div>`).join("")
+      : `<p class="sub">No gym yet. The app asks at the start of your next session.</p>`) +
+    `<div class="f wide" data-k="gym add new name"><label for="meGym">Add a gym<span class="u">The name you use for it</span></label><div class="row2"><input id="meGym" type="text" class="txt" maxlength="40" placeholder="Gym name"><button class="btn alt" type="button" data-act="gymaddme">Add</button></div></div>`;
+}
 let gymQ = null, gymChecked = "";
 const gymDone = () => { ls.set("gl.gymAsk", isoDay(today0())); gymQ = null; };
 // is the Train view on today's planned session with nothing logged yet?
@@ -2576,7 +2641,7 @@ function regionPlan(w) {
 /* ================= ME =================
    Grouped sections with a sticky search (the jump bar went in 1.18.0: all sections fit on about one screen when closed). Sections start closed; the open ones are kept on this phone.
    Search hides every row whose text (or data-k words) does not hold all the typed words. */
-const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["access", "Accessibility"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
+const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
 let meOpen = new Set(ls.get("gl.meOpen", [])), meSubDone = "", meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
 const meSec = (id, sub, body) => `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
 const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
@@ -2607,6 +2672,7 @@ function viewMe() {
     <div class="f wide" data-k="dark mode light mode night"><label>Light or dark<span class="u">Auto follows your phone.</span></label>${chipsRow("theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], settings.theme || "auto")}</div>
     ${themeRow()}`);
   h += meSec("access", accSub(), accRows());
+  h += meSec("gyms", gyms().length ? gyms().length + (gyms().length === 1 ? " gym" : " gyms") + " · kept in your sheet" : "None yet", gymRows());
   h += meSec("wear", esc(src || "Not set"), `
     <div class="f wide" data-k="whoop garmin fitbit apple watch device tracker"><label>Your wearable${src === "None" ? `<span class="u">Recovery and sleep-stage fields are hidden on Today.</span>` : ""}</label><div class="chips" data-set="source">${WEAR_SRC.map(v => `<button type="button" data-v="${v}" class="${src === v ? "on" : ""}">${v}</button>`).join("")}</div></div>
     ${wh ? `<div class="f" data-k="import sync zip export ${esc(src)} sleep recovery"><label>Import ${esc(src)} data<span class="u">Fills ${esc(wh.fills)}. Keeps what you typed.</span></label><label class="btn alt">Choose zip<input id="whoopFile" type="file" accept=".zip,.csv,.json" hidden></label>
@@ -2631,9 +2697,15 @@ function viewMe() {
   $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + h;
   if (meQ) meFilter();
 }
-const accSub = () => [settings.cv === "safe" ? "Colour-blind safe" : settings.cv === "grey" ? "Greyscale" : "", settings.ts === "l" ? "Large text" : settings.ts === "xl" ? "Larger text" : "", settings.motion === "less" ? "Less motion" : "", settings.contrast === "more" ? "More contrast" : ""].filter(Boolean).join(" · ") || "Colours, text size, motion, sound";
+/* Colour vision (Kyle 15 Dec, B13: every type gets its own colours). Modes: protan (red-weak), deutan (green-weak),
+   tritan (blue-yellow), safe (one set for all three, the mode of 1.18.0), grey (no colour vision). Each type mode changes
+   the status colours, the modifier badge colours, the 6 rank colours and the 10 competition level colours. The colours were
+   chosen with a simulation of each type (Machado 2009): tools/test/cases/colour-vision-types.js holds the numbers. */
+const CV_MODES = [["", "Standard"], ["protan", "Red-weak"], ["deutan", "Green-weak"], ["tritan", "Blue-yellow"], ["safe", "All-round safe"], ["grey", "Greyscale"]];
+const cvMode = () => CV_MODES.some(m => m[0] && m[0] === settings.cv) ? settings.cv : "";
+const accSub = () => [cvMode() ? "Colour vision: " + CV_MODES.find(m => m[0] === cvMode())[1] : "", settings.ts === "l" ? "Large text" : settings.ts === "xl" ? "Larger text" : "", settings.motion === "less" ? "Less motion" : "", settings.contrast === "more" ? "More contrast" : ""].filter(Boolean).join(" · ") || "Colours, text size, motion, sound";
 function accRows() {
-  return `    <div class="f wide" data-k="colour blind color blind colourblind protanopia deuteranopia tritanopia achromatopsia red green blue yellow greyscale grayscale vision"><label>Colour vision<span class="u">Colour-blind safe: for red-green and blue-yellow colour blindness. Greyscale: for no colour vision.</span></label>${chipsRow("cv", [["", "Standard"], ["safe", "Colour-blind safe"], ["grey", "Greyscale"]], settings.cv || "")}</div>
+  return `    <div class="f wide" data-k="colour blind color blind colourblind protanopia deuteranopia tritanopia achromatopsia red green blue yellow greyscale grayscale vision"><label>Colour vision<span class="u">Red-weak and green-weak: the two kinds of red-green colour blindness. Blue-yellow: the rare kind. All-round safe: one set for all three. Greyscale: for no colour vision.</span></label>${chipsRow("cv", CV_MODES, cvMode())}${cvPreview()}</div>
     <div class="f wide" data-k="text size font size bigger larger zoom read"><label>Text size<span class="u">Makes everything in the app bigger.</span></label>${chipsRow("ts", [["", "Standard"], ["l", "Large"], ["xl", "Larger"]], settings.ts || "")}</div>
     <div class="f wide" data-k="contrast high contrast faint grey text readability"><label>Contrast<span class="u">Darker small text and lines.</span></label>${chipsRow("contrast", [["", "Standard"], ["more", "More"]], settings.contrast || "")}</div>
     <div class="f wide" data-k="motion animation reduce motion dizzy vestibular"><label>Motion<span class="u">Less stops slides and confetti. Auto follows your phone.</span></label>${chipsRow("motion", [["", "Auto"], ["less", "Less"]], settings.motion || "")}</div>
@@ -2858,6 +2930,17 @@ function rollFx(inp, was, now, dir) {
   g.children[1].animate([{ transform: `translateY(${-d * 70}%)`, opacity: 0 }, { transform: "translateY(0)", opacity: 1 }], o)
     .finished.catch(() => {}).then(() => { if (g.isConnected) { inp.style.color = ""; g.remove(); } });
 }
+/* AP1: the first time a day is complete, "Day complete" lands on the plan card like a rubber stamp. */
+function dayStamp() {
+  const d = document.querySelector(".plancard .dayok"); haptic("done"); if (!d || reduceMotion || !d.animate) return;
+  d.animate([{ transform: "scale(2.3) rotate(-9deg)", opacity: 0 }, { transform: "scale(.94) rotate(-2deg)", opacity: 1, offset: .55 }, { transform: "scale(1.04) rotate(-1deg)", offset: .78 }, { transform: "none" }], { duration: 520, easing: "cubic-bezier(.3,.9,.4,1)" });
+}
+/* AP24: main buttons fill from the point you tap. */
+document.addEventListener("pointerdown", ev => {
+  const b = ev.target.closest && ev.target.closest(".btn"); if (!b || b.disabled || reduceMotion) return;
+  const r = b.getBoundingClientRect(); b.style.setProperty("--tx", (ev.clientX - r.left) + "px"); b.style.setProperty("--ty", (ev.clientY - r.top) + "px");
+  b.classList.remove("tapfill"); void b.offsetWidth; b.classList.add("tapfill"); setTimeout(() => b.classList.remove("tapfill"), 520);
+}, { passive: true });
 function themeFx(btn, go) {
   if (reduceMotion || !document.startViewTransition || !btn) { go(); return; }
   const R = document.documentElement, r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -2869,7 +2952,7 @@ function applyTheme() {
   applyAccent(); const R = document.documentElement, t = settings.theme || "auto"; if (t === "auto") delete R.dataset.theme; else R.dataset.theme = t;
   // accessibility: colour vision (safe / grey), text size (l / xl), motion (less), contrast (more)
   const put = (k, v) => v ? (R.dataset[k] = v) : delete R.dataset[k];
-  put("cv", ["safe", "grey"].includes(settings.cv) ? settings.cv : ""); put("ts", ["l", "xl"].includes(settings.ts) ? settings.ts : "");
+  put("cv", cvMode()); put("ts", ["l", "xl"].includes(settings.ts) ? settings.ts : "");
   put("motion", settings.motion === "less" ? "less" : ""); put("contrast", settings.contrast === "more" ? "more" : "");
   reduceMotion = motionMQ.matches || settings.motion === "less";
 }
@@ -2932,7 +3015,7 @@ document.addEventListener("click", async ev => {
   }
   // progress
   if (act === "plw-" || act === "plw+") { const w0 = planWeek; planWeek = Math.min(maxWeek(), Math.max(0, planWeek + (act === "plw+" ? 1 : -1))); render(); if (planWeek !== w0) dealDays($("view"), act === "plw+" ? 1 : -1); return; }
-  if (act === "pdown" || act === "pup") { pWeek = Math.min(24, Math.max(0, pWeek + (act === "pup" ? 1 : -1))); render(); return; }
+  if (act === "pdown" || act === "pup") { rollFrom = [...document.querySelectorAll("#view .kpi .v")].map(kpiNum); rollDir = act === "pup" ? 1 : -1; pWeek = Math.min(24, Math.max(0, pWeek + rollDir)); render(); if (rollFrom) countUp($("view")); return; }
   if (act === "acceptall") {
     const data = [], r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []);
     for (const [k, [, sug, dec]] of reviewGroups().entries()) { const sv = String(sugOf(pWeek, k)).toUpperCase(), o = ["ADD","HOLD","CUT","DELOAD"].find(z => sv.startsWith(z)); if (!o) continue; while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); }
@@ -2967,6 +3050,10 @@ document.addEventListener("click", async ev => {
   if (act === "illset") { illSet(b.dataset.v); render(); return; }
   if (act === "illbetter") { illBetter(); render(); return; }
   if (act === "illclear") { illClear(); render(); return; }
+  if (act === "gymloc") { b.textContent = "Asking…"; const pos = await getPos(); settings.gymGeo = !!pos; saveSettings(); geoSt = ""; await geoRead(); if (!pos && geoSt !== "blocked") gymMsg = "No location yet. Try again outside, or allow it in the browser."; render(); return; }
+  if (act === "gymhere") { const g = gymBy(b.dataset.id); b.textContent = "Finding…"; const pos = await getPos(); if (pos && g) { g.pts = [...(g.pts || []), pos].slice(-5); settings.gymGeo = true; saveSettings(); gymMsg = "Saved this place for " + g.name + "."; } else gymMsg = "Could not find you. Check Location above."; geoSt = ""; await geoRead(); render(); return; }
+  if (act === "gymmain") { settings.gymMain = b.dataset.id; saveSettings(); render(); return; }
+  if (act === "gymaddme") { const nm = (($("meGym") || {}).value || "").trim(); if (!nm) { $("meGym")?.focus(); return; } addGym(nm, null); render(); return; }
   if (act === "shrink") { setLpd(b.dataset.w + "|" + b.dataset.d, +b.dataset.v === 1); render(); return; }
   if (act === "todayrecap") { week = +b.dataset.w; day = b.dataset.d; nutshell(); return; }
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
@@ -3015,6 +3102,7 @@ document.addEventListener("click", async ev => {
     if (cur.length) mx[x.plain] = cur; else delete mx[x.plain]; saveSettings(); rerender(); return; }
   if (a === "platetog") { const on = machOf(mk(x)).bar == null; saveMach(mk(x), on ? { 4: "0", 9: "kg", 3: "" } : { 4: "", 3: "" }); x._setup = on; rerender(); return; }
   if (a === "minp") { saveMach(mk(x), { 3: plateStep(mk(x), +b.dataset.v) }); x._setup = false; rerender(); return; }
+  if (a === "assisttog") { eqOpen.add(x.plain); setAssist(mk(x), !isAssist(mk(x))); rerender(); return; }
   if (a === "tatoggle") {
     const li = libRowOf(x.plain); if (li < 0) { alertMsg("This exercise is not in the library yet."); return; }
     const on = !isTA(x); const v = D.lib[li]; while (v.length < 21) v.push(""); v[20] = on ? "TA" : ""; ls.set("gl.cache", D);
@@ -3044,7 +3132,7 @@ document.addEventListener("click", async ev => {
   if (a === "var") { x._var = b.dataset.v || ""; rerender(); return; }
   if (a === "setupedit") { x._sedit = !x._sedit; rerender(); return; }
   if (a === "setupsave") { const box = b.closest(".setupedit"), v = SETUP_F.map(([k, l]) => { const t = box.querySelector(`[data-sf="${k}"]`).value.trim().replace(/[·|]/g, " "); return t ? (k === "other" ? t : l + " " + t) : ""; }).filter(Boolean).join(" · ");
-    saveMach(mk(x), { 12: v }); x._sedit = false; rerender(); return; }
+    saveMach(mk(x), { 12: v, 13: (box.querySelector("[data-sf=pin]")?.value || "").trim().slice(0, 40) }); x._sedit = false; rerender(); return; }
   if (a === "save") {
     haptic("tap");
     const k = +setEl.dataset.k, on = setEl.querySelector(".rir .on"), cur = x.s[k], coSave = coach(x);
@@ -3377,7 +3465,12 @@ function choose(name, cred) {
   if (!libList().some(e => e.name === name)) ensureLibrary(name, cred);
   pick.chosen = { name, cred }; pick.sets = 3; pick.reps = "8-12"; pick.rir = "1-2"; drawPicker();
 }
-function flash(setEl, t) { let e = setEl.querySelector(".err"); if (!e) { e = document.createElement("span"); e.className = "err"; setEl.append(e); } e.textContent = t; }
+function flash(setEl, t) { let e = setEl.querySelector(".err"); if (!e) { e = document.createElement("span"); e.className = "err"; setEl.append(e); } e.textContent = t; nope(setEl); }
+/* AP22: a wrong entry shakes side to side, like a head that says no, with its own vibration. */
+function nope(el) {
+  haptic("nope"); if (reduceMotion || !el || !el.animate) return;
+  el.animate([{ transform: "translateX(0)" }, { transform: "translateX(-7px)" }, { transform: "translateX(6px)" }, { transform: "translateX(-4px)" }, { transform: "translateX(3px)" }, { transform: "none" }], { duration: 360, easing: "ease-out" });
+}
 function draftLoad(x) { const d = ls.get("gl.loaddraft", {}); d[x.r] = x.load; ls.set("gl.loaddraft", d); }
 
 document.addEventListener("change", async ev => {
@@ -3402,7 +3495,7 @@ document.addEventListener("change", async ev => {
   }
   // me
   if (el.dataset.set) { settings[el.dataset.set] = el.value.trim(); saveSettings(); if (el.dataset.set === "sheetId") refresh(true); if (["height", "age"].includes(el.dataset.set) && nutriApply()) render(); return; }
-  if (el.dataset.act === "bwnow") { const v = num(el.value); if (v == null || v < 25 || v > 350) return; setTodayWeight(v); if (nutriApply()) render(); return; }
+  if (el.dataset.act === "bwnow") { const v = num(el.value); if (v == null || v < 25 || v > 350) { if (el.value.trim()) nope(el); return; } setTodayWeight(v); if (nutriApply()) render(); return; }
   if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; D.targets[r - 1][1] = el.value; digest(); if (await enqueue([{ range: `Targets!B${r}`, values: [[el.value]] }])) refresh(false); return; }
   if (el.dataset.act === "rnote") { const r = WR0 + pWeek; enqueue([{ range: `'Weekly Review'!BP${r}`, values: [[textSafe(el.value.trim())]] }]); return; }
   // train
@@ -3494,7 +3587,7 @@ function savedFx(i, k, t0) {
 function pbFx(i) {
   const card = document.querySelector(`.card[data-i="${i}"]`); if (!card) return;
   const r = card.getBoundingClientRect(), el = document.createElement("div");
-  el.className = "pbstick"; el.setAttribute("role", "status"); el.textContent = "New best";
+  el.className = "pbstick"; el.setAttribute("role", "status"); el.textContent = "New best"; haptic("pb");
   el.style.left = Math.max(8, r.right - 132) + "px"; el.style.top = Math.max(70, Math.min(innerHeight - 160, r.top + 10)) + "px";
   document.body.append(el); haptic("ok"); celebrate(el, 18);
   setTimeout(() => el.classList.add("off"), 2400); setTimeout(() => el.remove(), 2900);
@@ -3814,12 +3907,14 @@ window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); obInst
 
 /* haptics: Android has navigator.vibrate. iPhone Safari (iOS 18+) gives a light tap when a switch checkbox toggles,
    so a hidden one is clicked. Off with settings.haptics = false. */
+/* AP25: each big moment has its own pattern (Android). iPhone has one tap strength, so there the count of taps differs. */
+const HAP = { pb: [14, 40, 14, 40, 36], done: [24, 70, 24, 70, 60], badge: [8, 30, 8, 30, 8, 30, 24], nope: [28, 46, 28] }, HAPN = { pb: 3, done: 3, badge: 4, nope: 2 };
 const haptic = (() => { let lb; return (kind = "tick") => {
   if (settings.haptics === false) return;
   try {
-    if (navigator.vibrate) { navigator.vibrate(kind === "ok" ? [10, 50, 16] : kind === "tap" ? 14 : 6); return; }
+    if (navigator.vibrate) { navigator.vibrate(HAP[kind] || (kind === "ok" ? [10, 50, 16] : kind === "tap" ? 14 : 6)); return; }
     if (!lb) { const box = document.createElement("div"), i = document.createElement("input"); box.setAttribute("aria-hidden", "true"); box.style.cssText = "position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none"; i.type = "checkbox"; i.setAttribute("switch", ""); i.id = "gnHap"; i.tabIndex = -1; lb = document.createElement("label"); lb.htmlFor = "gnHap"; box.append(i, lb); document.body.append(box); }
-    lb.click(); if (kind === "ok") setTimeout(() => lb.click(), 90);
+    lb.click(); if (kind === "ok") setTimeout(() => lb.click(), 90); for (let n = 1; n < (HAPN[kind] || 0); n++) setTimeout(() => lb.click(), n * 95);
   } catch (_) {}
 }; })();
 
@@ -4534,7 +4629,8 @@ const TIER_SKIN = {
   varsity: ["#A7A99F", "#4A7BB7", "#3FA27A", "#C9A44C", "#B3243A", "#6B3FA0"],
   arcade: ["#6A5A9A", "#00F0FF", "#39FF14", "#FFE600", "#FF3CAC", "#FF9100"]
 };
-function applyTierColours() { const p = ["safe", "grey"].includes(settings.cv) ? TIER_CVD : TIER_SKIN[settings.skin] || TIER_SKIN.nut; TIERS.forEach((t, i) => t[2] = p[i]); }
+const TIER_TRI = ["#2A0A3A", "#6A1B5A", "#A8325A", "#DB5A4A", "#F49A6C", "#FDE0C0"];   // blue-yellow type: a dark-to-light ramp on the red axis, which that type sees well
+function applyTierColours() { const p = cvMode() === "tritan" ? TIER_TRI : cvMode() ? TIER_CVD : TIER_SKIN[settings.skin] || TIER_SKIN.nut; TIERS.forEach((t, i) => t[2] = p[i]); }
 const SG = [["Chest", [0, 1]], ["Shoulders", [8, 9, 10]], ["Back", [11, 12]], ["Traps", [13]], ["Biceps", [14]], ["Triceps", [15, 16]], ["Forearms", [17]], ["Abs", [18]], ["Quads", [2, 3]], ["Hamstrings", [4]], ["Glutes", [6]], ["Adductors", [5]], ["Calves", [7]]];
 function tierOf(s) {
   let k = 0; TIERS.forEach((t, i) => { if (s >= t[1]) k = i; });
@@ -4695,9 +4791,10 @@ function blendE1(list, now) {
 }
 // every logged set of one row as an estimate (effective load: pulley ratio, scale start weight; bodyweight for dips, pull-ups, standing calf)
 function rowSets(y, st, bw, ref) {
-  const out = [], fam = e1Fam(y.plain, st);
+  const out = [], fam = e1Fam(y.plain, st), T = tagsOf(mk(y)), assist = st.bw && isAssist(mk(y));
+  if (T.includes("band")) return out;   // bands or chains: no score
   for (const z of y.s) { if (z.reps === "" || !(+z.reps > 0)) continue;
-    let w = trueLoad(y, sLoad(y, z)); if (w == null) continue; if (machOf(mk(y)).sides === "uni") w *= 0.9; if (st.bw) w += bw;
+    let w = trueLoad(y, sLoad(y, z)); if (w == null) continue; if (machOf(mk(y)).sides === "uni") w *= 0.9; if (st.bw) w = assist ? bw - w : w + bw; if (!(w > 0)) continue;
     const q = z.v === "str" ? 1 : z.rir === "" ? null : effQ(+z.rir), x = setE1(w, +z.reps, q, fam, ref); x.top = { w: sLoad(y, z), r: +z.reps }; x.di = dIndexOf(y); x.sk = tkey(y); out.push(x); }
   return out;
 }
@@ -4824,11 +4921,21 @@ const COMP_LV = [["Novice", "#5E6B7A"], ["Club", "#B87333"], ["Local", "#E58A1F"
    now follow it. Badge rarity uses the same 6 dark-to-light steps as the strength ranks (TIER_CVD); the 10 competition
    levels use 10 dark-to-light steps of the same scale (cividis), so a higher level is always lighter, for red-green,
    blue-yellow and no-colour sight. Level 10 loses its rainbow there: a rainbow has no order without colour. */
-const cvOn = () => ["safe", "grey"].includes(settings.cv);
+const cvOn = () => !!cvMode();
+const COMP_TRI = ["#1B0626", "#3D0F47", "#63195A", "#882460", "#AD325C", "#CE4A52", "#E66B50", "#F3915F", "#F9B786", "#FDE0C0"];
+const hexLum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+/* the row under the Colour vision choice: the colours of the chosen mode, as the app uses them */
+function cvPreview() {
+  const sw = (bg, t, ink) => `<i style="background:${bg};color:${ink || (hexLum(bg) > 0.18 ? "#0D0D0F" : "#fff")}">${t}</i>`;
+  return `<div class="cvprev" aria-label="The colours of this mode"><div><span>Good · watch · accent</span><b>${["var(--grn)", "var(--amb)", "var(--red)"].map((c, i) => `<i style="background:${c}">${["Aa", "Aa", "Aa"][i]}</i>`).join("")}</b></div>
+    <div><span>Modifier badges</span><b class="cvmb">${["ss", "lp", "sh", "ds", "rp", "bfr"].map(k => `<i class="mb-${k}"></i>`).join("")}</b></div>
+    <div><span>Ranks, Beginner to World Class</span><b>${TIERS.map((t, i) => sw(t[2], i + 1)).join("")}</b></div>
+    <div><span>Competition levels 1 to 10</span><b>${COMP_LV.map((l, k) => sw(compBg(k), k + 1, compInk(k))).join("")}</b></div></div>`;
+}
 const COMP_CVD = ["#00224E", "#123570", "#3B496C", "#575D6D", "#707173", "#8A8678", "#A59C74", "#C3B369", "#E1CC55", "#FEE838"];
-const rarityCol = r => cvOn() ? TIER_CVD[r] : RARITY[r];
-const compBg = k => cvOn() ? COMP_CVD[k] : COMP_LV[k][1];
-const compInk = k => cvOn() ? (k < 5 ? "#fff" : "#0D0D0F") : [0, 1, 4, 6, 8].includes(k) ? "#fff" : "#0D0D0F";
+const rarityCol = r => cvMode() === "tritan" ? TIER_TRI[r] : cvOn() ? TIER_CVD[r] : RARITY[r];
+const compBg = k => cvMode() === "tritan" ? COMP_TRI[k] : cvOn() ? COMP_CVD[k] : COMP_LV[k][1];
+const compInk = k => cvOn() ? (hexLum(compBg(k)) > 0.18 ? "#0D0D0F" : "#fff") : [0, 1, 4, 6, 8].includes(k) ? "#fff" : "#0D0D0F";
 const COMP_SQ_X = /front|smith|safety|ssb|hack|goblet|split|box|belt|\bdb\b|dumbbell|machine|sissy|pistol|cyclist|v-squat|sumo squat|spanish|zercher|overhead|\bpin\b|anderson|cambered|kettlebell|landmine|pendulum|jump|pause|tempo/i;
 const COMP_BP_X = /incline|decline|close|smith|\bdb\b|dumbbell|machine|floor|board|\bpin\b|spoto|larsen|feet[- ]?up|reverse|swiss|football|cambered|1[- ]?arm|single|tempo/i;
 const COMP_DL_X = /romanian|\brdl\b|stiff|trap|hex|smith|single|deficit|block|rack|axle|snatch|\bdb\b|dumbbell|kettlebell|jefferson|suitcase|elevated|pause|band|partial|silver|elephant|hummer|\bcar\b|frame|tempo/i;
@@ -4955,7 +5062,7 @@ function openMuscle(g) {
     const opts = G.parts.map(q => ({ q, need: q.used + (t.next - G.score) * G.cs / (q.c * q.e.w) + 0.3 })).filter(o => o.need <= 100 && o.need > o.q.e.score && !(o.q.e.sig >= 0.25 && o.q.ref != null && o.need > o.q.ref + 25)).sort((a2, b2) => a2.q.e.score - b2.q.e.score);
     const o = opts[0] || { q: G.parts.find(q => !q.guard), need: 100 }, p = o.q, need = o.need, e = p.e, e1 = e1For(e.st, Math.min(100, need), e.bw);
     const [lo, hi] = range((e.y || {}).reps || "8-12"), R = Math.round((lo + hi) / 2), m = machOf(e.mkey);
-    let w = loadFor(e1, R, e1Fam(e.name, e.st)); if (e.st.bw) w -= e.bw; w = w / sideK(e.mkey) / (m.sides === "uni" ? 0.9 : 1); w = (w - (m.cal === "scale" ? m.start : 0)) / (m.ratio || 1);
+    let w = loadFor(e1, R, e1Fam(e.name, e.st)); if (e.st.bw) w = isAssist(e.mkey) ? Math.max(0, e.bw - w) : w - e.bw; w = w / sideK(e.mkey) / (m.sides === "uni" ? 0.9 : 1); w = (w - (m.cal === "scale" ? m.start : 0)) / (m.ratio || 1);
     if (m.unit === "lb" && m.cal !== "scale") w = w / 0.4536;   // the stack shows lb: say it in lb
     const stp = m.step || 2.5; w = Math.ceil(w / stp) * stp;
     tip = `<div class="nexttip"><b>Next: ${esc(t.nextLabel)}</b> ${esc(nice(e.name))} at <b>${esc(fmtL(e.mkey, w))} × ${R}</b> to failure gets you there.</div>`;
@@ -5371,6 +5478,10 @@ document.addEventListener("click", ev => {
   if (a === "mic") {
     if (rec) { rec.stop(); return; }
     rec = new SR(); rec.lang = "en-GB"; rec.continuous = true; rec.interimResults = false; const ta = $("vtext");
+    // AP10: the button pulses while the phone hears your voice, and bumps when words land
+    rec.onspeechstart = () => b.classList.add("hear"); rec.onspeechend = () => b.classList.remove("hear");
+    rec.addEventListener("result", () => { if (!reduceMotion && b.animate) b.animate([{ transform: "scale(1.08)" }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.3,1.3,.5,1)" }); });
+    rec.addEventListener("end", () => b.classList.remove("hear"));
     rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) ta.value += (ta.value && !/\s$/.test(ta.value) ? ". " : "") + e.results[i][0].transcript.trim(); ta.dispatchEvent(new Event("input", { bubbles: true })); };
     rec.onend = () => { rec = null; b.textContent = "● Start talking"; b.classList.remove("on"); };
     rec.onerror = () => { $("vprev").innerHTML = `<span class="hint">The microphone is not available here. Use the keyboard microphone instead.</span>`; };
@@ -5427,7 +5538,7 @@ function applyAccent() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0E0E0E");
 }
 const themeRow = () => `<div class="f wide" data-k="theme skin style look font colour color"><label>Theme<span class="u">Each has a light and a dark version.</span></label><div class="themes">${Object.entries(SKINS).map(([k, [n, d]]) => `<button type="button" class="thtile th-${k} ${(settings.skin || "nut") === k ? "on" : ""}" data-skinv="${k}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span><span class="thsub">${d}</span></button>`).join("")}</div></div>${(settings.skin || "nut") === "nut" ? accentRow() : ""}`;
-document.addEventListener("click", ev => { const b = ev.target.closest("[data-skinv]"); if (!b) return; settings.skin = b.dataset.skinv; saveSettings(); applyTheme(); render(); celebrate(document.querySelector(".thtile.on") || b, 18); });
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-skinv]"); if (!b) return; settings.skin = b.dataset.skinv; saveSettings(); themeFx(b, () => { applyTheme(); render(); }); celebrate(document.querySelector(".thtile.on") || b, 18); });
 const accentRow = () => `<div class="f wide" data-k="colours colors accent share cards"><label>Colours<span class="u">Nut theme accents. Also on share cards.</span></label><div class="swatches" data-set="accent">${Object.entries(ACCENTS).map(([k, a]) => `<button type="button" data-v="${k}" class="${(settings.accent || "nut") === k ? "on" : ""}" aria-label="${a[0]}"><i style="background:${a[1]}"></i><i style="background:${a[2]}"></i><i style="background:${a[3]}"></i><span>${a[0]}</span></button>`).join("")}</div></div>`;
 
 /* ================= EDIT YOUR PLAN (Program tab) ================= */
@@ -5738,8 +5849,8 @@ document.addEventListener("change", ev => { if (ev.target.id === "calTwo") $("ca
 function saveMach(n, vals) {
   let i = machRow(n); D.mach = D.mach || [];
   if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; }
-  const row = D.mach[i]; while (row.length < 13) row.push(""); Object.assign(row, vals); ls.set("gl.cache", D);
-  enqueue([{ range: `Machines!A${i + 2}:M${i + 2}`, values: [row.slice(0, 13).map(v => textSafe(String(v ?? "")))] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])]);
+  const row = D.mach[i]; while (row.length < 14) row.push(""); Object.assign(row, vals); ls.set("gl.cache", D);
+  enqueue([{ range: `Machines!A${i + 2}:N${i + 2}`, values: [row.slice(0, 14).map(v => textSafe(String(v ?? "")))] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])]);
 }
 /* plate-loaded (Bar kg set): the step is the smallest plate the person can add. Per-side machines step by one plate, others by a pair.
    Only the step is stored (Machines col D); the plate is worked back from it, so the sheet needs no new column. */
@@ -6196,7 +6307,7 @@ document.addEventListener("click", ev => {
 boot();
 /* ================= Plan › Cardio: steps + a plain cardio log =================
    Steps live in Daily AX (the same cell Whoop / Garmin / Fitbit imports fill). Cardio goes to a "Cardio" tab, one row
-   per session: Date, Type, Minutes, Effort, Details, Avg HR, Time (1.93.0: the time of day of the session, HH:MM, for the
+   per session: Date, Type, Minutes, Effort, Details, Avg HR, Time (1.96.0: the time of day of the session, HH:MM, for the
    leg-day line). The coach reads it: see "Cardio rules" above. */
 const CARDIO_T = [["Incline walk"], ["Stair climber"], ["Bike"], ["Rower"], ["Cross-trainer"], ["Run"], ["Other"]].map(a => a[0]);
 const CARDIO_E = [["easy", "Easy", "can talk in full sentences"], ["mod", "Moderate", "can talk, but only in short sentences"], ["hard", "Hard", "a few words"]];
@@ -6281,7 +6392,7 @@ document.addEventListener("click", async ev => {
   try { await cardioTab(); } catch (e) { $("cdmsg").textContent = "Could not make the Cardio tab: " + (e.msg || e.code || "error") + ". Try again when you are online."; b.disabled = false; b.textContent = "Save session"; return; }
   const nw = new Date(), at = /^\d{2}:\d{2}$/.test($("cdTime").value) ? $("cdTime").value : hhmm(nw);
   const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at]; D.cardio.push(row);
-  enqueue([{ range: "Cardio!G1", values: [["Time"]] }, { range: `Cardio!A${D.cardio.length + 1}:G${D.cardio.length + 1}`, values: [row] }]);   // G1: sheets made before 1.93.0 have no header there
+  enqueue([{ range: "Cardio!G1", values: [["Time"]] }, { range: `Cardio!A${D.cardio.length + 1}:G${D.cardio.length + 1}`, values: [row] }]);   // G1: sheets made before 1.96.0 have no header there
   haptic && haptic("ok"); render();
 });
 
