@@ -1570,3 +1570,8 @@ input[data-a=reps][data-last].beat{background-image:linear-gradient(var(--amb,#E
 .nightmarks .pq{font-size:14px;font-weight:600;margin-bottom:6px}.nightmarks .pq .u{font-weight:400;font-size:12px;color:var(--mut)}
 .nightmarks .chips{margin-bottom:6px}
 .dec.dec2{grid-template-columns:2fr 1fr}
+
+/* pinned note per machine (Machines N) */
+.mach .pinnote{margin-right:8px;color:var(--ink)}
+.setupedit .sgrid label.pinf{grid-column:1/-1}
+.setupedit .sgrid.noteonly label:not(.pinf){display:none}

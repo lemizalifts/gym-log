@@ -36,6 +36,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | pain-actions | rule R11: pain 3 to 5 offers a lower load, 6+ stops the lift and offers a swap |
 | feel-ill | rule R10: "I feel ill" on Today, effort cap or pause, steps back in, ill days leave the baselines |
 | strength-bodyweight | strength score: assisted lifts use bodyweight minus the stack, band tag gives no score |
+| pinned-note | one pinned note per machine in Machines column N, shown on the card every week |
 | session-done | 1.79.0: session-done screen, STR strength sets, competition looks a/b/c |
 | feedback-15dec | 15 Dec feedback: Progress week, unscored lifts, guard per muscle, swap in later weeks, partials / hold strip, Cardio day detail, dumbbell label |
 | recovery-steps | 1.90.0: night marks and the baseline, new device, deload suggestion (R7), maintenance week (R9), Hunger in a cut, ill days and the streak |
