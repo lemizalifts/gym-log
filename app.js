@@ -1418,7 +1418,7 @@ function card(x, i) {
     const s = x.s[k], saved = s.reps !== "";
     h += `<div class="set ${saved ? "saved" : ""}" data-k="${k}" data-part="${esc(s.part || "")}"><button type="button" class="n" data-a="part" aria-label="Set ${k + 1}: add sloppy or partial reps">${k + 1}${s.part ? `<small>+${esc(s.part)}</small>` : ""}${s.v && saved ? `<small class="vtag">${esc(varLabel(s.v))}</small>` : ""}</button>
     ${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (lastReps[k] || clo) : co.reps)}" value="${esc(s.reps)}" data-a="reps">`}
-    <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}</div>
+    <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.v !== "str" && s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}${strOK(x) ? `<button type="button" data-a="rir" data-v="S" class="str ${s.v === "str" && s.reps !== "" ? "on" : ""}" aria-label="Strength set: near your best, no RIR">STR</button>` : ""}</div>
     <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
     if (k === Math.max(1, n) - 1) h += finRow(x);
   }
@@ -1686,6 +1686,7 @@ function viewTrain() {
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
+  if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey())) { $("view").innerHTML = sessDone(rs, sl); countUp($("view")); return; }
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button><button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button></section>`;
   $("view").innerHTML = rs.length ? `<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b> ${g.length > 2 ? `Giant set: one set of ${g.map(y => esc(shortName(y))).join(", then ")}, with no rest between. Then rest. Repeat.` : `One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat. <button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
   const deck = $("deck"); if (!deck) return;
@@ -2686,7 +2687,9 @@ document.addEventListener("click", async ev => {
   if (b.dataset.ex != null) { goEx(+b.dataset.ex); return; }
   if (act === "addex") { openPicker("add"); return; }
   if (act === "tools") { openTools(); return; }
-  if (act === "finish") { nutshell(); return; }
+  if (act === "finish") { const f = ls.get("gl.fin", {}); f[sessKey()] = 1; ls.set("gl.fin", f); sdOpen.delete(sessKey()); nutshell(); render(); return; }
+  if (act === "sdopen") { sdOpen.add(sessKey()); curEx = +b.dataset.k || 0; render(); return; }
+  if (act === "sdrecap") { nutshell(); return; }
   if (act === "pm") { const inp = $(b.dataset.for); if (!inp) return; const v = inp.value.trim(); inp.value = v.startsWith("-") ? v.slice(1) : v === "" ? "-" : "-" + v; if (inp.value !== "-") inp.dispatchEvent(new Event("change", { bubbles: true })); inp.focus(); return; }
   if (act === "skiprest" || act === "unskip") {
     const i = tDay, cols = fieldsOf(b.dataset.sec, i).filter(f => f.length > 1 && f[3] !== "ro" && !hiddenF(f[0]) && dval(i, f[0]) === "").map(f => f[0]), cur = ls.get(skipKey(i), []) || [];
@@ -2778,7 +2781,7 @@ document.addEventListener("click", async ev => {
     const lrL = setEl.querySelector("[data-a=repsL]"), lrR = setEl.querySelector("[data-a=repsR]");
     const sv = lrL ? [lrL.value.trim(), lrR.value.trim()] : null, side = sv && sv.some(Boolean) ? sv.join("/") : "";
     const reps = sv ? (sv.filter(Boolean).length ? String(Math.min(...sv.filter(Boolean).map(Number))) : "") : setEl.querySelector("[data-a=reps]").value.trim();   // one-side lifts: the weaker side counts (plan: match it)
-    if (cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && String(Math.min(4, +cur.rir)) === on.dataset.v) {
+    if (cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v)) {
       if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Clear"; setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
       x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; }
       rerender(); await writeLog(x, "sets"); rerender(); return;
@@ -2788,7 +2791,7 @@ document.addEventListener("click", async ev => {
     if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, ld.value.trim(), reps); if (q) { showOdd(setEl, ld, q); return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x);
-    const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; x.s[k] = { reps, rir: on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
+    const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     stampSet(x, k, coSave); audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); markSessionDone();
     if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
@@ -2822,6 +2825,34 @@ function isPR(x) {
     for (const y of V) if ((y._real || y) !== x && keyOf(y) === keyOf(p) && vk(y) === vk(x) && tkey(y) < tkey(x) && first(y) && num(y.load) != null) { any = true; best = Math.max(best, setIdx(sLoad(y, first(y)) ?? num(y.load), first(y))); }
     return any && me > best * 1.005; });
 }
+/* strength set (Kyle 15 Dec): a low-rep set near your best, logged with STR in place of an RIR. No RIR is stored, so the sheet's
+   hard-set formula counts it as 0 (Kyle's view; the research range for equal growth is 30-85% 1RM). The coach's load
+   rules and the mid-session drop / raise skip it (like a variant set), but it feeds the lift's own e1RM and PBs (taken as ~1 RIR).
+   Offered on free-weight and machine compounds; anything with a 1-5 rep range or a barbell. */
+const strOK = x => !isTA(x) && (tagsOf(mk(x)).some(t => ["bar", "smith"].includes(t)) || /bench|squat|deadlift|press|row|pull-?up|dip/i.test(x.plain));
+/* session done (Kyle 15 Dec): once a session is finished, the Train tab shows a done screen for that day in place of the
+   exercise cards, so it no longer looks like you are still on exercise 5. Each exercise opens its card for edits.
+   The week strip builds up: "That's 2 in the books". Finished = every planned set logged, or "Finish" tapped. */
+const sdOpen = new Set();
+const sessPast = (w, d) => { const i = w === 0 ? DAYI[d] : (w - 1) * 7 + 4 + DAYI[d], dt = dateForIndex(i); return !!dt && dt < today0(); };
+// finished = every planned set logged, or "Finish" tapped, or a past day with sets logged (it can't be carried on)
+const sessFinished = (w, d) => dayDone(w, d) || (dayRows(w, d).some(loggedSets) && (!!ls.get("gl.fin", {})[w + "|" + d] || sessPast(w, d)));
+function sessDone(rs, sl) {
+  const m = ls.get("gl.sess", {})[sessKey()] || {}, done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), plan = rs.reduce((a, x) => a + x.sets, 0);
+  const hard = rs.reduce((a, x) => a + (num(x.hard) || 0), 0), prs = rs.filter(isPR), mins = m.start && m.end ? Math.max(1, Math.round((m.end - m.start) / 60000)) : null;
+  const vol = rs.reduce((a, x) => a + x.s.reduce((b, z) => b + (trueLoad(x, sLoad(x, z)) || 0) * (+z.reps || 0), 0), 0);
+  const codes = week === 0 ? ["I1", "I2", "I3"] : weekCodes(), fin = codes.filter(c => sessFinished(week, c)), n = fin.length;
+  const words = ["", "First one", "That's 2", "That's 3", "That's 4", "That's 5", "That's 6"], nm = c => (week === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(/[:\-–]/)[0].trim();
+  const left = codes.filter(c => !fin.includes(c) && !sessPast(week, c));
+  return `<section class="card sdone"><div class="sdtop"><span class="sdtick" aria-hidden="true">✓</span><div><div class="nutlabel">Session done</div><h2>${esc(nm(day))}</h2></div></div>
+    <div class="kpis"><div class="kpi"><div class="v">${done}<small>/${plan}</small></div><div class="l">Sets</div></div><div class="kpi"><div class="v">${Math.round(hard * 10) / 10}</div><div class="l">Hard sets</div></div><div class="kpi"><div class="v">${mins ?? "–"}</div><div class="l">Minutes</div></div><div class="kpi"><div class="v">${(vol / 1000).toFixed(1)}</div><div class="l">Tonnes</div></div></div>
+    ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))}</span>`).join("")}</div>` : ""}
+    <div class="ssbtns"><button type="button" class="btn alt" data-act="sdrecap">Recap</button><button type="button" class="btn alt" data-act="shareSession">Share</button></div></section>
+    <section class="card"><h2>Exercises</h2><p class="sub">Tap one to see or change its sets.</p><div class="sdlist">${sl.map((g, k) => g.map(x => `<button type="button" data-act="sdopen" data-k="${k}"><b>${esc(shortName(x))}${isPR(x) ? ' <span class="sdpb">PB</span>' : ""}</b><span>${loggedSets(x) ? esc(relabel(mk(x), setsText(x))) : "Not done"}</span><i aria-hidden="true">›</i></button>`).join("")).join("")}</div></section>
+    <section class="card"><div class="nutlabel">${week === 0 ? "Intro" : "Week " + week}</div><h2>${n ? esc(words[Math.min(6, n)]) + " in the books" : ""}</h2>
+      <div class="sdweek">${codes.map(c => `<div class="${fin.includes(c) ? "on" : ""} ${c === day ? "now" : ""}"><b>${esc(week === 0 ? c : wdName(c))}</b><span>${fin.includes(c) ? "✓" : ""}</span><small>${esc(nm(c))}</small></div>`).join("")}</div>
+      <p class="sub">${left.length ? `Next: ${esc(nm(left[0]))}${week ? " on " + esc(wdName(left[0])) : ""}.` : "Every session this week is done."}</p></section>`;
+}
 function nutshell() {
   const rs = dayRows(week, day), m = ls.get("gl.sess", {})[sessKey()] || {};
   const done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), plan = rs.reduce((a, x) => a + x.sets, 0);
@@ -2852,6 +2883,7 @@ function freshAsk(x) {
 function liveCalibrate(x, k) {
   x._bump = null;
   if (k >= x.sets - 1 || x.week === 9) return;
+  if (x.s[k].v === "str") return;   // strength set: no "go lower / go higher" from a near-max single
   const z = x.s[k], q = +z.rir > 4 ? +z.rir : +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
   const c = w * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), target = Math.max(lo, Math.min(hi, coach(x).reps || lo));
   const W = snapFrom(c / (1 + (target + t) / 30), w, st);
@@ -4249,7 +4281,7 @@ function bwAt(i) {
    part of the exercise name ("Paused bench press"). It has its own PB, e1RM, history and strength table (parent table x ratio,
    rules.js), does NOT feed the parent lift's score or PBs, and still feeds the muscle scores. Flat / incline / decline stay
    their own standard lifts. Competition levels take bench from paused sets (competition form) when there are any. */
-const VAR_LBL = { paused: "Paused", longpause: "Long pause", closegrip: "Close grip", larsen: "Larsen", spoto: "Spoto", feetup: "Feet up", tempo: "Tempo", tempo5: "Slow tempo", pin: "Pin", floor: "Floor press", board: "Board", box: "Box", deficit: "Deficit", block: "Block pull", rackpull: "Rack pull", snatchgrip: "Snatch grip", pushpress: "Push press", zpress: "Z press" };
+const VAR_LBL = { str: "Strength", paused: "Paused", longpause: "Long pause", closegrip: "Close grip", larsen: "Larsen", spoto: "Spoto", feetup: "Feet up", tempo: "Tempo", tempo5: "Slow tempo", pin: "Pin", floor: "Floor press", board: "Board", box: "Box", deficit: "Deficit", block: "Block pull", rackpull: "Rack pull", snatchgrip: "Snatch grip", pushpress: "Push press", zpress: "Z press" };
 const VAR_FAM = { bench: ["paused", "longpause", "closegrip", "larsen", "spoto", "pin", "floor", "board", "tempo", "tempo5"], squat: ["paused", "box", "pin", "tempo"], deadlift: ["paused", "deficit", "block", "rackpull", "snatchgrip", "tempo"], ohp: ["paused", "pushpress", "zpress", "tempo"], any: ["paused", "tempo"] };
 // our code -> the research file's variant tag (start of it); ratio and grade come from rules.js
 const VAR_TAG = { bench: { paused: "paused", longpause: "long pause", closegrip: "close grip", larsen: "larsen", feetup: "larsen", spoto: "spoto", pin: "dead stop", floor: "floor press", board: "board press", tempo: "tempo 3-4", tempo5: "tempo 5" },
@@ -4288,13 +4320,14 @@ function vrows() {
   if (vrMemo && vrMemo.src === rows && vrMemo.n === rows.length) return vrMemo.out;
   const out = []; vMeta = {};
   for (const y of rows) {
-    const nv = varOfName(y.plain), codes = [...new Set(y.s.filter(z => z.reps !== "").map(z => z.v || ""))];
+    const cv = z => z.v === "str" ? "" : (z.v || "");   // a strength set is the lift itself, not a variant (own PB and score stay shared)
+    const nv = varOfName(y.plain), codes = [...new Set(y.s.filter(z => z.reps !== "").map(cv))];
     if (!nv && !codes.some(Boolean)) { out.push(y); continue; }
     for (const c of codes.length ? codes : [""]) {
       const parent = nv ? nv.parent : y.plain, code = c || (nv ? nv.code : ""), fam = nv && !c ? nv.fam : varFam(parent);
       const key = code ? varKey(parent, code) : y.plain;
       if (code) vMeta[key] = { parent, code, fam, own: y.plain };
-      out.push(Object.assign({}, y, { s: y.s.map(z => (z.v || "") === c ? z : Object.assign({}, z, { reps: "" })), key, _code: code, _real: y }));
+      out.push(Object.assign({}, y, { s: y.s.map(z => cv(z) === c ? z : Object.assign({}, z, { reps: "" })), key, _code: code, _real: y }));
     }
   }
   vrMemo = { src: rows, n: rows.length, out };
@@ -4385,7 +4418,7 @@ function rowSets(y, st, bw, ref) {
   const out = [], fam = e1Fam(y.plain, st);
   for (const z of y.s) { if (z.reps === "" || !(+z.reps > 0)) continue;
     let w = trueLoad(y, sLoad(y, z)); if (w == null) continue; if (machOf(mk(y)).sides === "uni") w *= 0.9; if (st.bw) w += bw;
-    const q = z.rir === "" ? null : effQ(+z.rir), x = setE1(w, +z.reps, q, fam, ref); x.top = { w: sLoad(y, z), r: +z.reps }; x.di = dIndexOf(y); x.sk = tkey(y); out.push(x); }
+    const q = z.v === "str" ? 1 : z.rir === "" ? null : effQ(+z.rir), x = setE1(w, +z.reps, q, fam, ref); x.top = { w: sLoad(y, z), r: +z.reps }; x.di = dIndexOf(y); x.sk = tkey(y); out.push(x); }
   return out;
 }
 // record 1RM for the soft ceiling: raw OPL record for squat / bench / deadlift at this bodyweight row, else Elite x factor
@@ -4567,8 +4600,38 @@ function compData() {
   return list.sort((a, b) => ord.indexOf(a.key) - ord.indexOf(b.key));
 }
 const compChip = (k, est) => `<span class="cbadge${k === 9 && !cvOn() ? " prism" : ""}" style="--cc:${k === 9 && !cvOn() ? "#fff" : compBg(k)};--ci:${compInk(k)}${k === 9 && !cvOn() ? ";background:" + COMP_PRISM : ""}">${k + 1}</span>`;
+/* competition section looks (Kyle 15 Dec: "feels slapped together"; some users get the app for SBD and meets).
+   settings.compLook: "" = the old list, "a" scoreboard, "b" ladder, "c" meet planner. Kyle picks one. */
+const r25 = v => Math.floor(v / 2.5 + 1e-9) * 2.5;   // attempts round down: never plan above the estimate
+function compLook(L, look) {
+  const kgT = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
+  const T = L.find(p => p.parts), lifts = L.filter(p => !p.parts), tag = p => ({ squat: "S", bench: "B", deadlift: "D" })[p.key] || p.label[0];
+  const togo = p => p.next != null && p.cut[p.next] ? Math.max(0, p.cut[p.next] - p.kg) : null;
+  const bar = p => { const lo = p.cut[p.k] || 0, hi = p.next != null ? p.cut[p.next] : lo; const pc = hi > lo ? Math.max(3, Math.min(100, (p.kg - lo) / (hi - lo) * 100)) : 100; return `<div class="cpbar"><i style="width:${pc}%;background:${compBg(p.k)}"></i></div>`; };
+  const nextTxt = p => togo(p) != null ? `<b>${kgT(togo(p))} kg</b> to ${esc(COMP_LV[p.next][0])}` : "Top level";
+  const cls = (T || L[0]).cls ? `${esc((T || L[0]).cls)} kg class` : "open class";
+  if (look === "a") return `<section class="card comp cpa"><div class="nutlabel">Meet total · ${cls}</div>
+      ${T ? `<div class="cpa-hero"><span class="num">${kgT(T.kg)}</span><small>kg</small>${compChip(T.k)}</div>${bar(T)}<div class="cpa-nx">${nextTxt(T)}</div>` : ""}
+      <div class="cpa-tiles">${lifts.map(p => `<div class="cpa-t"><span class="cpa-l">${tag(p)}</span><span class="num">${kgT(p.kg)}</span>${compChip(p.k)}${bar(p)}<small>${nextTxt(p)}</small></div>`).join("")}</div>
+      <p class="hint">Estimated 1-rep max from your best recent set, against meet results in your class.</p></section>`;
+  if (look === "b") return `<section class="card comp cpb"><div class="nutlabel">Where you stand · ${cls}</div>
+      <div class="cpb-lad">${[9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map(i => { const here = L.filter(p => p.k === i);
+        return `<div class="cpb-r ${here.length ? "on" : ""}"><span class="cpb-c" style="background:${compBg(i)}"></span><span class="cpb-n">${esc(COMP_LV[i][0])}</span><span class="cpb-k">${T && T.cut[i] ? (i ? kgT(T.cut[i]) + "+" : "") : ""}</span><span class="cpb-d">${here.map(p => `<i class="${p.parts ? "tot" : ""}">${p.parts ? "Total" : tag(p)}</i>`).join("")}</span></div>`; }).join("")}</div>
+      <div class="cpb-nx">${L.map(p => `<span><b>${p.parts ? "Total" : tag(p)}</b> ${kgT(p.kg)} kg · ${nextTxt(p)}</span>`).join("")}</div>
+      <p class="hint">Right column = total needed for each level. Letters = where your squat, bench, deadlift and total sit.</p></section>`;
+  // c: meet planner
+  const att = p => [0.91, 0.96, 1.0].map(f => r25(p.kg * f));
+  const sum3 = lifts.reduce((a, p) => a + att(p)[2], 0);
+  return `<section class="card comp cpc"><div class="nutlabel">Meet planner · ${cls}</div>
+    ${T ? `<div class="cpc-top"><div><span class="num">${kgT(T.kg)}</span><small> kg total</small></div>${compChip(T.k)}</div><div class="cpa-nx">${nextTxt(T)}</div>` : ""}
+    <table class="t cpc-t"><tr><th></th><th>Opener</th><th>2nd</th><th>3rd</th><th>Level</th></tr>
+      ${lifts.map(p => `<tr><td><b>${esc(p.label.replace(" press", ""))}</b><small>${kgT(p.kg)} e1RM</small></td>${att(p).map(v => `<td class="n">${kgT(v)}</td>`).join("")}<td>${compChip(p.k)}</td></tr>`).join("")}
+      <tr class="cpc-sum"><td><b>Total</b></td><td colspan="2"></td><td class="n"><b>${kgT(sum3)}</b></td><td></td></tr></table>
+    <p class="hint">Opener about 91%, second about 96%, third = today's estimated max, in 2.5 kg steps. A plan, not a promise: adjust on the day.</p></section>`;
+}
 function compCard() {
   const L = compData(), sex = settings.std === "f" ? "women's" : "men's";
+  if (L.length && settings.compLook) return compLook(L, settings.compLook);
   if (!L.length) return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Log a squat, bench press or deadlift (or a weightlifting or strongman lift) to see its level at a meet.</p></section>`;
   const kgT = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
   return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Best 1-rep max against ${sex} meet results in your class. Tap a lift for the ladder.</p>
