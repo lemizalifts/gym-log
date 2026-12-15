@@ -1434,7 +1434,7 @@ function card(x, i) {
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
     h += `<div class="set ${saved ? "saved" : ""}" data-k="${k}" data-part="${esc(s.part || "")}"><button type="button" class="n" data-a="part" aria-label="Set ${k + 1}: add sloppy or partial reps">${k + 1}${s.part ? `<small>+${esc(s.part)}</small>` : ""}${s.v && saved ? `<small class="vtag">${esc(varLabel(s.v))}</small>` : ""}</button>
-    ${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (lastReps[k] || clo) : co.reps)}" value="${esc(s.reps)}" data-a="reps">`}
+    ${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (lastReps[k] || clo) : co.reps)}" value="${esc(s.reps)}" data-a="reps"${/^\d+$/.test(lastReps[k] || "") ? ` data-last="${lastReps[k]}" data-lastload="${esc(x.last.split(" x ")[0])}" style="${raceStyle(+lastReps[k], +s.reps || 0)}"` : ""}>`}
     <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.v !== "str" && s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}${strOK(x) ? `<button type="button" data-a="rir" data-v="S" class="str ${s.v === "str" && s.reps !== "" ? "on" : ""}" aria-label="Strength set: near your best, no RIR">STR</button>` : ""}</div>
     <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
     if (k === Math.max(1, n) - 1) h += finRow(x);
@@ -1957,6 +1957,22 @@ function spark(vals) {
   const W = 80, H = 24, ys = v.map(p => p[1]), a = Math.min(...ys), b = Math.max(...ys) || a + 1, xm = v[v.length - 1][0] || 1;
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline fill="none" stroke="var(--red)" stroke-width="2" points="${v.map(p => (p[0] / xm * (W - 4) + 2) + "," + (H - 3 - (p[1] - a) / ((b - a) || 1) * (H - 6))).join(" ")}"/></svg>`;
 }
+/* TR4: when the load changes, plates that are new slide onto the row from the right, biggest first. */
+function platesFx(cardEl, was) {
+  if (reduceMotion) return;
+  const now = [...cardEl.querySelectorAll("[data-plates] .plates > .pl")]; let k = 0; while (k < now.length && k < was.length && now[k].textContent === was[k]) k++;
+  now.slice(k).forEach((e, j) => e.animate && e.animate([{ transform: "translateX(26px) scale(.7)", opacity: 0 }, { transform: "translateX(-2px) scale(1.06)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 300, delay: j * 70, easing: "cubic-bezier(.3,1.3,.5,1)", fill: "backwards" }));
+}
+/* TR7: a thin bar under the reps field. The grey mark is last time's reps; your bar grows as you type and turns gold when you pass it
+   (only at the same load or more). */
+function raceStyle(last, mine) { const top = Math.max(last, mine, 1) * 1.25; return `--rg:${(last / top * 100).toFixed(1)}%;--ry:${(Math.min(mine, top) / top * 100).toFixed(1)}%`; }
+document.addEventListener("input", ev => {
+  const el = ev.target; if (!el.matches || !el.matches("[data-a=reps][data-last]")) return;
+  const last = +el.dataset.last, mine = parseInt(el.value, 10) || 0, ld = el.closest(".card")?.querySelector("[data-a=load]"), okLoad = !ld || (num(ld.value) || 0) >= (num(el.dataset.lastload) || 0);
+  raceStyle(last, mine).split(";").forEach(p => { const [a, b] = p.split(":"); el.style.setProperty(a, b); });
+  const beat = okLoad && mine > last, had = el.classList.contains("beat"); el.classList.toggle("beat", beat);
+  if (beat && !had) { haptic("ok"); if (!reduceMotion && el.animate) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.3,1.3,.5,1)" }); }
+});
 /* CH15: a chart with no data yet shows a dotted ghost line that breathes, with what it needs. */
 function ghostChart(msg) {
   return `<div class="ghostc"><svg class="ghost" viewBox="0 0 340 90" aria-hidden="true"><polyline points="10,70 60,62 110,66 160,50 210,44 260,36 330,22"/></svg><div class="hint">${esc(msg)}</div></div>`;
@@ -3173,7 +3189,7 @@ document.addEventListener("change", async ev => {
   // train
   const cardEl = el.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i];
-  if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(el.value)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(el.value)) || "<span data-wu></span>"; return; }
+  if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(el.value)), was = pl ? [...pl.querySelectorAll(".plates > .pl")].map(e => e.textContent) : []; if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); platesFx(cardEl, was); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(el.value)) || "<span data-wu></span>"; return; }
   if (el.dataset.a === "horn") return;
   if (el.dataset.a === "variant") { const c = el.closest(".card[data-i]"); eqOpen.add(x.plain); if (el.value === "__new") x._vnew = true; else { x._vnew = false; setVariant(x, el.value); } if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
   if (el.dataset.a === "sides") { const mp0 = minPlate(mk(x)); saveMach(mk(x), { 8: el.value }); if (mp0) saveMach(mk(x), { 3: plateStep(mk(x), mp0) }); x._sidehint = el.value === "uni"; const c = el.closest(".card[data-i]"); if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }

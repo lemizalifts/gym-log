@@ -1541,3 +1541,6 @@ svg.chart .pbpin line{stroke:var(--ink);stroke-width:2}svg.chart .pbpin circle{f
 @keyframes ghostb{50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.ghostc svg.ghost polyline{animation:none}}
 svg.chart:has(.scrub.on) .pbpin{opacity:0}
+/* TR7 reps race bar */
+input[data-a=reps][data-last]{background-image:linear-gradient(var(--red),var(--red)),linear-gradient(var(--mut),var(--mut));background-repeat:no-repeat;background-size:var(--ry,0%) 4px,2px 9px;background-position:0 100%,var(--rg,0%) 100%;transition:background-size .2s cubic-bezier(.2,.8,.2,1)}
+input[data-a=reps][data-last].beat{background-image:linear-gradient(var(--amb,#E8A100),var(--amb,#E8A100)),linear-gradient(var(--ink),var(--ink))}

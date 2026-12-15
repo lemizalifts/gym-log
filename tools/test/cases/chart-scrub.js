@@ -1,4 +1,4 @@
-/* 1.82.0: chart scrub ruler (CH4), PB pin on the lift chart (CH14), ghost chart when no weigh-ins (CH15). */
+/* 1.82.0 batch: chart scrub ruler (CH4), PB pin on the lift chart (CH14), ghost chart when no weigh-ins (CH15). */
 const { open, check } = require('../lib.js');
 const fill = (v, load, sets) => { while (v.length < 47) v.push(''); v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
 const mut = D => { ['1', '2', '3'].forEach((w, n) => D.log.filter(r => r[0] === w && r[1] === 'D1').forEach(r => fill(r, String(50 + n * 5), Array.from({ length: +r[3] || 3 }, () => ['10', '1'])))); };
