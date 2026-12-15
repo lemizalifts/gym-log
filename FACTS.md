@@ -10,17 +10,17 @@ Every item is tagged worldwide ("w") or local: "gb", "us", "in". A user sees wor
 (`eqRegion()`: settings.region, else the phone's language region, else its time zone). Coins only show where the coin is
 known: UK (£1 coins, 8.75 g) and US (quarters, 5.67 g, $0.25).
 
-## Big things (tonnage, one lift's total)
-Worldwide (kg): family car 1,300 (T), giraffe 1,200 (T), hippo 1,500 (T), white rhino 2,300 (T), orca 5,500 (T), African
-elephant 6,000 (T, adult bull), T. rex 8,000 (E), city bus 11,000 (T, 12 m single deck), humpback whale 30,000 (T), empty
-Boeing 737 41,000 (C), Space Shuttle orbiter 78,000 (C), blue whale 150,000 (T), Statue of Liberty 225,000 (C), empty Airbus
-A380 277,000 (C), Christ the Redeemer 635,000 (C), Eiffel Tower 10,100,000 (C).
-UK: London double-decker bus 12,000 (T), London black cab 2,200 (C), Big Ben's Great Bell 13,700 (C), Angel of the North 200,000 (C).
-US: yellow school bus 11,000 (T), monster truck 5,400 (C, Monster Jam minimum), Liberty Bell 943 (C).
+## Things to compare with (`ALL` in app.js)
+One list of about 90 animals and heavy objects, 2 kg to 10,100 t (typical adult or standard weights, rounded), from
+chickens, foxes and Labradors through sumo wrestlers, lions, horses, cars, hippos, elephants, buses, whales and planes to the
+Statue of Liberty and the Eiffel Tower. Each line uses 1 to 5 of one thing (Kyle 15 Dec), so every lift finds things that fit
+its size: a 120 kg set is a sumo wrestler, a 7 t leg press total is an orca. Local extras: UK (London bus and cab, Big Ben's
+Great Bell 13,700, narrowboat, Angel of the North), US (school bus, monster truck, Liberty Bell 943), India (auto rickshaw).
+Estimates that vary a lot are marked in the list's comment: T. rex 8 t (E), king-size bed with frame 100 kg (T), train
+carriage 45 t (T), diesel train engine 120 t (T, class 66 is 127 t).
 
-## One heavy set
-Adult man 80, giant panda 100, sumo wrestler 160, silverback gorilla 160, male lion 190, motorbike 200, grizzly bear 270,
-polar bear 450, grand piano 480, horse 500, cow 650 (all T, kg).
+## Moon and Mars
+Same push, weaker gravity: mass lifted = load × 9.81 ÷ g. Moon g = 1.62 (6.1×), Mars g = 3.71 (2.6×). C.
 
 Not used (Kyle 15 Dec): "if an animal were as strong as you" facts. They do not make sense to a reader, and a mouse with
 3 AA batteries does not sound hard.
