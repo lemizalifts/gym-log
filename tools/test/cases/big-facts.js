@@ -26,7 +26,7 @@ const { open, check } = require('../lib.js');
   check('no theme twice in one session', r.same === 0, r.same);
   console.log('block of 24 sessions: ' + r.n + ' themes shown, ' + r.rep + ' repeats');
   check('counts never round up: 9.4 t is not "a city bus" (11 t)', !/^You moved 9.4 tonnes today\. That's (a|one) city bus/.test(r.out[0][0]), r.out[0][0]);
-  check('milestone passed shows first', /^Milestone: /.test(r.out[2][0]), r.out[2][0]);
+  check('milestone passed shows first', /^Big one: /.test(r.out[2][0]), r.out[2][0]);
   check('US user: no UK-only things or pounds', !r.usUK); check('UK user: UK things can show', r.gbUK);
   check('no "as strong as an animal" facts (Kyle 15 Dec)', !r.scaled);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
@@ -45,4 +45,12 @@ const { open, check } = require('../lib.js');
   check('nutshell shows the new lines', a.length >= 2 && !/zebra|alpaca|as strong/i.test(a.join(' ')), a);
   check('reopening shows the same lines', JSON.stringify(a) === JSON.stringify(b));
   check('no errors (end to end)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+})();
+// pace: tonnage per minute from the session's real length (Feedback note 13 Dec: not only weight facts)
+(async () => {
+  const h = await open({ hash: '#train' });
+  const t = await h.ev(`factLines({ bw: 80, ton: 12000, reps: 150, prs: [], parts: 0 }, { life: 12000, steps: 0, stepsLife: 0, mins: 60, only: ["pace"] }, x => x.n, () => 0.3, { blk: new Set(), wk: new Set() }, "p").map(c => c.t)`);
+  console.log(t[0]); check('pace line: 12 t in 60 min = 200 kg a minute', t.length === 1 && /200 kg/.test(t[0]) && /60 minutes|60 seconds|today's 60/.test(t[0]), t);
+  const n = await h.ev(`factLines({ bw: 80, ton: 12000, reps: 150, prs: [], parts: 0 }, { life: 12000, steps: 0, stepsLife: 0, mins: 0, only: ["pace"] }, x => x.n, () => 0.3, { blk: new Set(), wk: new Set() }, "p").length`);
+  check('no session length: no pace line', n === 0, n); await h.browser.close();
 })();
