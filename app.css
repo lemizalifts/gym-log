@@ -1529,3 +1529,15 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .wud .wupl::after{content:"";width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
 .wud[open] .wupl::after{transform:rotate(-135deg) translate(-1px,-1px)}
 .wud .ppath{margin-top:8px}
+
+/* CH4 chart scrub, CH14 PB pin, CH15 ghost chart */
+svg[data-scrub]{touch-action:pan-y;cursor:crosshair}
+svg.chart .scrub{opacity:0;transition:opacity .2s;pointer-events:none}svg.chart .scrub.on{opacity:1}
+svg.chart .scrub line{stroke:var(--mut);stroke-dasharray:3 3}svg.chart .scrub circle{fill:var(--card);stroke:var(--ink);stroke-width:2}
+svg.chart .scrub rect{fill:var(--ink)}svg.chart .scrub text{fill:var(--bg);font:700 11px Inter,sans-serif}
+svg.chart .pbpin line{stroke:var(--ink);stroke-width:2}svg.chart .pbpin circle{fill:var(--amb,#E8A100);stroke:var(--ink);stroke-width:2}svg.chart .pbpin text{font:800 8px Inter,sans-serif;fill:#121212}
+.ghostc{padding:6px 0 4px;text-align:center}.ghostc svg.ghost{width:100%;height:auto;display:block}
+.ghostc svg.ghost polyline{fill:none;stroke:var(--mut);stroke-width:3;stroke-dasharray:4 7;stroke-linecap:round;animation:ghostb 2.4s ease-in-out infinite}
+@keyframes ghostb{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.ghostc svg.ghost polyline{animation:none}}
+svg.chart:has(.scrub.on) .pbpin{opacity:0}

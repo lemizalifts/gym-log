@@ -396,6 +396,8 @@ function drawCharts(root) {
     const n = p.getTotalLength(); if (!n) return;
     p.animate([{ strokeDasharray: n, strokeDashoffset: n }, { strokeDasharray: n, strokeDashoffset: 0 }], { duration: 900, delay: 180, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" });
   });
+  // CH14: the best set drops onto its point as a PB pin once the line is drawn
+  root.querySelectorAll("svg.chart .pbpin").forEach(g => g.animate && g.animate([{ transform: "translateY(-40px)", opacity: 0 }, { transform: "translateY(2px)", opacity: 1, offset: .75 }, { transform: "none", opacity: 1 }], { duration: 420, delay: 1050, easing: "ease-in", fill: "backwards" }));
 }
 function countUp(root) {
   if (reduceMotion) return;
@@ -1107,7 +1109,9 @@ function openHistory(x) {
   if (pts.length > 1) {
     const ys = pts.map(p => p[1]), y0 = Math.min(...ys) * 0.98, y1 = Math.max(...ys) * 1.02, xm = pts.length - 1;
     const X = v => L + v / xm * (W - L - Rr), Y = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
-    chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Strength trend"><polyline fill="none" stroke="var(--orange,#FF5A1F)" stroke-width="3" stroke-linejoin="round" points="${pts.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>${pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="${p[1] === best ? "var(--cyan,#19D3DA)" : "var(--ink)"}"/>`).join("")}<text x="${L}" y="${H - 4}">First</text><text x="${W - Rr}" y="${H - 4}" text-anchor="end">Latest</text></svg>`;
+    const rev = [...all].reverse(), sp = pts.map((p, k) => [+X(p[0]).toFixed(1), +Y(p[1]).toFixed(1), (rev[k].week === 0 ? "Intro" : "Week " + rev[k].week) + " · " + Math.round(p[1]) + " kg"]);
+    const bi = pts.findIndex(p => p[1] === best), pin = bi >= 0 ? `<g class="pbpin" aria-hidden="true"><line x1="${X(pts[bi][0])}" x2="${X(pts[bi][0])}" y1="${Y(best) - 5}" y2="${Math.max(12, Y(best) - 22)}"/><circle cx="${X(pts[bi][0])}" cy="${Math.max(10, Y(best) - 26)}" r="8"/><text x="${X(pts[bi][0])}" y="${Math.max(10, Y(best) - 26) + 3}" text-anchor="middle">PB</text></g>` : "";
+    chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Strength trend" data-scrub='${esc(JSON.stringify(sp))}'><polyline fill="none" stroke="var(--orange,#FF5A1F)" stroke-width="3" stroke-linejoin="round" points="${pts.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>${pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="${p[1] === best ? "var(--cyan,#19D3DA)" : "var(--ink)"}"/>`).join("")}<text x="${L}" y="${H - 4}">First</text><text x="${W - Rr}" y="${H - 4}" text-anchor="end">Latest</text>${pin}</svg>`;
   }
   const list = all.map((y, k) => {
     const sets = y.s.filter(z => z.reps !== "").map(z => `<span>${esc(z.split ? z.split.replace(/\//g, "·") : (z.load || y.load))} × ${esc(z.reps)}<small>@${esc(z.rir === "4" ? "4+" : z.rir)}</small></span>`).join("");
@@ -1933,11 +1937,13 @@ function bwProjection(avg, tIdx) {
 }
 function lineChart(pts, avg, proj) {
   const W = 340, H = 140, L = 30, R = 8, T = 10, B = 22;
-  const all = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[1]); if (!all.length) return `<div class="empty" data-drop="WEIGH" style="padding:20px">No weigh-ins yet.</div>`;
+  const all = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[1]); if (!all.length) return ghostChart("Two weigh-ins to draw this line.");
   const xs = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 6);
   let y0 = Math.floor(Math.min(...all) - .5), y1 = Math.ceil(Math.max(...all) + .5);
   const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Body weight chart">`;
+  const lblS = d => { const dt = dateForIndex(d); return dt.getDate() + " " + dt.toLocaleDateString("en-GB", { month: "short" }); };
+  const sp = avg.map(p => [+X(p[0]).toFixed(1), +Y(p[1]).toFixed(1), lblS(p[0]) + " · " + p[1].toFixed(1) + " kg"]);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Body weight chart"${sp.length > 1 ? ` data-scrub='${esc(JSON.stringify(sp))}'` : ""}>`;
   for (let g = 0; g <= 2; g++) { const yv = y0 + (y1 - y0) * g / 2; s += `<line x1="${L}" x2="${W - R}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="var(--line)"/><text x="${L - 4}" y="${Y(yv) + 4}" text-anchor="end">${yv.toFixed(1)}</text>`; }
   s += pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.5" fill="var(--mut)" opacity=".6"/>`).join("");
   if (avg.length > 1) s += `<polyline fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round" points="${avg.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>`;
@@ -1951,6 +1957,30 @@ function spark(vals) {
   const W = 80, H = 24, ys = v.map(p => p[1]), a = Math.min(...ys), b = Math.max(...ys) || a + 1, xm = v[v.length - 1][0] || 1;
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline fill="none" stroke="var(--red)" stroke-width="2" points="${v.map(p => (p[0] / xm * (W - 4) + 2) + "," + (H - 3 - (p[1] - a) / ((b - a) || 1) * (H - 6))).join(" ")}"/></svg>`;
 }
+/* CH15: a chart with no data yet shows a dotted ghost line that breathes, with what it needs. */
+function ghostChart(msg) {
+  return `<div class="ghostc"><svg class="ghost" viewBox="0 0 340 90" aria-hidden="true"><polyline points="10,70 60,62 110,66 160,50 210,44 260,36 330,22"/></svg><div class="hint">${esc(msg)}</div></div>`;
+}
+/* CH4: drag a finger across a chart: a ruler snaps to each point with a tick, and its value shows above. */
+function scrubAt(svg, ev) {
+  let P; try { P = JSON.parse(svg.dataset.scrub); } catch (_) { return; } if (!P || P.length < 2) return;
+  const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, x = (ev.clientX - r.left) / r.width * vb.width;
+  let k = 0; P.forEach((p, i) => { if (Math.abs(p[0] - x) < Math.abs(P[k][0] - x)) k = i; });
+  let g = svg.querySelector(".scrub");
+  if (!g) { g = document.createElementNS("http://www.w3.org/2000/svg", "g"); g.setAttribute("class", "scrub"); g.innerHTML = `<line y1="0" y2="${vb.height - 16}"/><circle r="5"/><rect height="18" rx="4"/><text text-anchor="middle"></text>`; svg.append(g); }
+  if (svg._k === k) return; svg._k = k;
+  const [px, py, lb] = P[k], t = g.querySelector("text"), w = lb.length * 6.2 + 12, tx = Math.min(vb.width - w / 2 - 2, Math.max(w / 2 + 2, px));
+  g.querySelector("line").setAttribute("x1", px); g.querySelector("line").setAttribute("x2", px);
+  g.querySelector("circle").setAttribute("cx", px); g.querySelector("circle").setAttribute("cy", py);
+  const rc = g.querySelector("rect"); rc.setAttribute("x", tx - w / 2); rc.setAttribute("width", w); rc.setAttribute("y", 1);
+  t.setAttribute("x", tx); t.setAttribute("y", 14); t.textContent = lb;
+  g.classList.add("on"); haptic("tick");
+}
+document.addEventListener("pointerdown", ev => { const s = ev.target.closest("svg[data-scrub]"); if (!s) return; s._k = -1; s._drag = true; scrubAt(s, ev); });
+document.addEventListener("pointermove", ev => { const s = ev.target.closest("svg[data-scrub]"); if (s && (s._drag || ev.pointerType === "mouse")) scrubAt(s, ev); });
+const scrubEnd = () => document.querySelectorAll("svg[data-scrub]").forEach(s => { if (!s._drag) return; s._drag = false; const g = s.querySelector(".scrub"); if (g) setTimeout(() => { if (!s._drag) g.classList.remove("on"); }, 1400); });
+document.addEventListener("pointerup", scrubEnd); document.addEventListener("pointercancel", scrubEnd);
+document.addEventListener("pointerleave", ev => { const s = ev.target.closest?.("svg[data-scrub]"); if (s && !s._drag) s.querySelector(".scrub")?.classList.remove("on"); }, true);
 function viewProgress() {
   if (pWeek == null) pWeek = progWeekDefault();
   const w = pWeek;
