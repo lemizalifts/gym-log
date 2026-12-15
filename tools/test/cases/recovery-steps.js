@@ -40,7 +40,7 @@ const key = d => d.toISOString().slice(0, 10);
     const NOW5 = "2027-01-17T10:00:00", I = 38, dk = k => { const d = new Date("2027-01-17T12:00:00"); d.setDate(d.getDate() - (I - k)); return key(d); };
     // two lifts, first set of weeks 3, 4, 5: 100 kg x 11, 10, 9 at RIR 1 (e1RM -4.8%); "big" = 11, 10, 8 (-7.1%)
     const lifts = big => D => { for (const n of ["Leg press (feet low)", "Pendulum squat"]) [[2, 12], [3, 11], [4, 10], [5, big ? 8 : 9]].forEach(([w, r]) => { const v = D.log.find(q => q[0] === String(w) && q[1] === "D1" && q[26] === n); while (v.length < 32) v.push(""); v[7] = "100"; v[8] = String(r); v[9] = "1"; v[29] = "100"; }); };
-    const run = async (o = {}) => { const h = await open({ now: NOW5, hash: "#progress/review", token: true, settings: o.settings, ls: o.ls, mut: D => { (o.lifts === false ? () => {} : lifts(o.big))(D); fill(D, I, (k, put) => { put("AZ", o.steady ? 4 : k >= 18 ? 2 : 4); put("AC", 7.5); put("J", (90 - k * 0.05).toFixed(2)); if (o.kcal) put("K", o.kcal); }); } });
+    const run = async (o = {}) => { const h = await open({ now: NOW5, hash: "#progress/review", token: true, settings: o.settings, ls: o.ls, mut: D => { (o.lifts === false ? () => {} : lifts(o.big))(D); fill(D, I, (k, put) => { put("AZ", o.steady ? 4 : k >= 18 ? 2 : 4); put("AC", 7.5); put("J", (90 - k * 0.05).toFixed(2)); if (o.kcal) put("K", o.kcal); if (o.hungry) put("BL", k >= 18 ? 4 : 2); }); } });
       const r = await h.ev(`(() => { const d = deloadSug(5), m = maintSug(5); return { pw: pWeek, d: d && { lvl: d.lvl, next: d.next, lifts: (d.lifts || []).map(l => l.n) }, m, sup: r7Support(${I}) }; })()`);
       r.txt = await h.page.evaluate(() => [...document.querySelectorAll("#rvdeload, #rvmaint")].map(e => e.innerText.replace(/\s+/g, " ")).join(" || ")); r.h = h; return r; };
     let a = await run(); check("review opens on week 5", a.pw === 5, a.pw);
@@ -62,11 +62,10 @@ const key = d => d.toISOString().slice(0, 10);
     a = await run({ settings: { goals: ["fatloss"] } }); check("fat loss goal, lifts down 4.8%: under the 5% line, no deload", a.d === null, a.d);
     check("fat loss goal, readiness alone: no maintenance week", a.m === null, a.m); await a.h.browser.close();
     a = await run({ settings: { goals: ["fatloss"] }, big: true }); check("fat loss goal, lifts down 7% + readiness, hunger quiet: the deload week only", a.d && a.d.lvl === 2 && /deload week is suggested/.test(a.txt) && !/maintenance/.test(a.txt), a.txt); await a.h.browser.close();
-    const hungry = Object.fromEntries(Array.from({ length: I + 1 }, (_, k) => [dk(k), { hunger: k >= 18 ? 4 : 2 }]));
-    a = await run({ settings: { goals: ["fatloss"] }, ls: { "gl.sore": hungry } });
+    a = await run({ settings: { goals: ["fatloss"] }, hungry: true });
     check("fat loss goal, hunger up + readiness down for 2 weeks: maintenance week suggested", a.m && a.m.hunger && a.m.ready && !a.m.perf && /A week at maintenance calories is suggested/.test(a.txt) && /Train as planned/.test(a.txt), { m: a.m, txt: a.txt });
     check("targets set by hand: no Use it button, the card says so", !/USE IT/i.test(a.txt) && /set by hand/.test(a.txt), a.txt); await a.h.browser.close();
-    a = await run({ settings: { goals: ["fatloss"], nutri: "auto", height: "180", weight: "90", age: "30", gender: "male" }, ls: { "gl.sore": hungry }, big: true, kcal: 2000 });
+    a = await run({ settings: { goals: ["fatloss"], nutri: "auto", height: "180", weight: "90", age: "30", gender: "male" }, hungry: true, big: true, kcal: 2000 });
     check("all three flagged: maintenance week and deload week together", /maintenance calories is suggested/.test(a.txt) && /deload week is suggested/.test(a.txt), a.txt);
     const before = await a.h.ev(`(() => { const n = nutriPlan(); return { kcal: n.kcal, maint: n.maint, adj: n.adj }; })()`);
     await a.h.page.evaluate(() => document.querySelector('[data-rec="mwyes"]').click()); await a.h.page.waitForTimeout(900);
@@ -82,11 +81,11 @@ const key = d => d.toISOString().slice(0, 10);
   /* ---- 3. hunger is asked only in a cut ---- */
   {
     let h = await open({ now: "2026-12-21T09:00:00", token: true, settings: { goals: ["fatloss"] } });
-    check("fat loss goal: Hunger is on the morning check-in", await h.page.evaluate(() => !!document.querySelector('[data-col="s:hunger"]')));
-    await h.page.evaluate(() => document.querySelector('.chips[data-col="s:hunger"] button[data-v="4"]').click()); await h.page.waitForTimeout(200);
-    check("a Hunger tap is kept on this phone", (await h.ev(`dval(dailyIndexFor(today0()), "s:hunger")`)) == 4 && !h.writes.some(w => /hunger/i.test(w))); await h.browser.close();
+    check("fat loss goal: Hunger is on the morning check-in", await h.page.evaluate(() => !!document.querySelector('[data-col="BL"]')));
+    await h.page.evaluate(() => document.querySelector('.chips[data-col="BL"] button[data-v="4"]').click()); await h.page.waitForTimeout(200);
+    await h.page.waitForTimeout(700); check("a Hunger tap goes to Daily column BL", (await h.ev(`dval(dailyIndexFor(today0()), "BL")`)) == 4 && h.writes.some(w => /Daily!BL17/.test(w)), h.writes.slice(-1)); await h.browser.close();
     h = await open({ now: "2026-12-21T09:00:00", token: true, settings: { goals: ["muscle"] } });
-    check("muscle goal: no Hunger field", await h.page.evaluate(() => !document.querySelector('[data-col="s:hunger"]'))); await h.browser.close();
+    check("muscle goal: no Hunger field", await h.page.evaluate(() => !document.querySelector('[data-col="BL"]'))); await h.browser.close();
   }
   /* ---- 4. ill days and the streak; pain and step-back sessions stay out of the first-set rule ---- */
   {
