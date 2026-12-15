@@ -1596,7 +1596,10 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .mach .pinnote{margin-right:8px;color:var(--ink)}
 .setupedit .sgrid label.pinf{grid-column:1/-1}
 .setupedit .sgrid.noteonly label:not(.pinf){display:none}
-/* 1.96.0 demo library: three tiers in the demo sheet */
+/* AP16 review call: the others fade. AP14 rank key: your rank has a ring. */
+.dec:has(button.on) button:not(.on){opacity:.42}
+.tladder span.you{font-weight:800;color:var(--ink);outline:2px solid var(--ink);outline-offset:2px;border-radius:4px;padding:0 3px}
+/* 1.97.0 demo library: three tiers in the demo sheet */
 .dtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
 .dtabs button{height:40px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:700 12px/1 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.03em;cursor:pointer}
 .dtabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
