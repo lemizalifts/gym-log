@@ -15,8 +15,8 @@ known: UK (£1 coins, 8.75 g) and US (quarters, 5.67 g, $0.25).
 p person, o object, v vehicle, l landmark; region empty = worldwide, gb/us/in = local only). **templates**: sentence
 formulas per metric (top set, biggest set, one lift's total, session, week, everything logged, average rep, Moon, Mars)
 with slots {lift} {load} {reps} {sets} {total} {thing} {setdesc} {x}. A line = one formula + one thing that fits 1 to 5
-times. The app stores every formula+thing pair a user has seen and picks unseen pairs first. With 282 things and 37
-formulas, Kyle's current numbers give about 1,760 different lines; more things or formulas plug in with no code change.
+times. The app stores every formula+thing pair a user has seen and picks unseen pairs first. With 420 things and 57
+formulas, Kyle's current numbers give about 3,950 different lines; more things or formulas plug in with no code change.
 Weights are typical adult or standard values. Wikidata's mass data was tried for bulk import on 15 Dec and rejected: it mixes
 birth and adult weights (tiger 1.2 kg, Asian elephant 95 kg), so every added thing must be checked by hand.
 

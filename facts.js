@@ -218,7 +218,6 @@ baby giraffe|baby giraffes|70|a
 foal|foals|50|a
 calf|calves|40|a
 piglet|piglets|2|a
-kitten|kittens|1|a
 garden tortoise|garden tortoises|2|a
 Dachshund|Dachshunds|10|a
 standard Poodle|standard Poodles|25|a
@@ -285,7 +284,146 @@ F-16 fighter jet|F-16 fighter jets|8600|v
 Chinook helicopter|Chinook helicopters|10000|v
 London Tube carriage|London Tube carriages|27000|v|gb
 tram|trams|35000|v
-steam locomotive|steam locomotives|100000|v`,
+steam locomotive|steam locomotives|100000|v
+dodo|dodos|12|a
+wild turkey|wild turkeys|8|a
+Canada goose|Canada geese|4|a
+golden eagle|golden eagles|5|a
+flamingo|flamingos|3|a
+pelican|pelicans|9|a
+albatross|albatrosses|9|a
+king penguin|king penguins|14|a
+red panda|red pandas|5|a
+sloth|sloths|5|a
+armadillo|armadillos|5|a
+honey badger|honey badgers|10|a
+wolverine|wolverines|14|a
+Tasmanian devil|Tasmanian devils|8|a
+dingo|dingoes|15|a
+African wild dog|African wild dogs|25|a
+spotted hyena|spotted hyenas|60|a
+baboon|baboons|25|a
+mandrill|mandrills|30|a
+bonobo|bonobos|40|a
+howler monkey|howler monkeys|7|a
+gibbon|gibbons|7|a
+lemur|lemurs|3|a
+impala|impalas|55|a
+gazelle|gazelles|25|a
+springbok|springboks|40|a
+fallow deer|fallow deer|60|a
+roe deer|roe deer|25|a
+white-tailed deer|white-tailed deer|70|a|us
+mule deer|mule deer|80|a|us
+bighorn sheep|bighorn sheep|100|a|us
+mountain goat|mountain goats|85|a
+ibex|ibexes|80|a
+kudu|kudus|250|a
+oryx|oryxes|200|a
+Cape buffalo|Cape buffalo|700|a
+gaur|gaur|1000|a
+banteng|bantengs|700|a
+Texas longhorn|Texas longhorns|700|a|us
+Highland pony|Highland ponies|400|a|gb
+Arabian horse|Arabian horses|450|a
+Belgian draft horse|Belgian draft horses|900|a
+mule|mules|400|a
+pony|ponies|250|a
+miniature horse|miniature horses|90|a
+Vietnamese pot-bellied pig|pot-bellied pigs|60|a
+green sea turtle|green sea turtles|160|a
+loggerhead turtle|loggerhead turtles|135|a
+hammerhead shark|hammerhead sharks|450|a
+tiger shark|tiger sharks|500|a
+ocean sunfish|ocean sunfish|1000|a
+swordfish|swordfish|90|a
+Atlantic salmon|Atlantic salmon|5|a
+giant Pacific octopus|giant Pacific octopuses|15|a
+harbour seal|harbour seals|100|a
+leopard seal|leopard seals|450|a
+fur seal|fur seals|150|a
+bottlenose dolphin|bottlenose dolphins|200|a
+minke whale|minke whales|8000|a
+pilot whale|pilot whales|2500|a
+fin whale|fin whales|60000|a
+bowhead whale|bowhead whales|80000|a
+right whale|right whales|60000|a
+Velociraptor|Velociraptors|15|a
+Spinosaurus|Spinosaurus|7000|a
+woolly mammoth|woolly mammoths|6000|a
+sabre-toothed cat|sabre-toothed cats|300|a
+megalodon|megalodons|50000|a
+breeze block|breeze blocks|20|o|gb
+cinder block|cinder blocks|17|o|us
+paving slab|paving slabs|25|o
+big sack of potatoes|big sacks of potatoes|25|o
+crate of beer|crates of beer|14|o
+full water cooler bottle|full water cooler bottles|19|o
+fire extinguisher|fire extinguishers|14|o
+traffic cone|traffic cones|4|o
+manhole cover|manhole covers|50|o
+grandfather clock|grandfather clocks|90|o
+arcade machine|arcade machines|120|o
+pinball machine|pinball machines|110|o
+jukebox|jukeboxes|150|o
+piano stool|piano stools|10|o
+double bed mattress|double bed mattresses|30|o
+bunk bed|bunk beds|80|o
+oak dining table|oak dining tables|80|o
+under-counter fridge|under-counter fridges|30|o
+tumble dryer|tumble dryers|40|o
+range cooker|range cookers|150|o
+cast-iron radiator|cast-iron radiators|70|o
+boiler|boilers|40|o
+ride-on lawn mower|ride-on lawn mowers|200|v
+Segway|Segways|50|v
+BMX bike|BMX bikes|11|v
+tandem bike|tandem bikes|20|v
+go-kart|go-karts|80|v
+snowmobile|snowmobiles|250|v
+dirt bike|dirt bikes|110|v
+Vespa scooter|Vespa scooters|130|v
+tuk-tuk|tuk-tuks|350|v
+golf cart|golf carts|400|v
+Fiat 500|Fiat 500s|900|v
+Mini Cooper|Mini Coopers|1200|v
+Ford Mustang|Ford Mustangs|1700|v
+Toyota Prius|Toyota Priuses|1400|v
+Jeep Wrangler|Jeep Wranglers|2000|v
+Hummer H1|Hummer H1s|3500|v
+New York yellow cab|New York yellow cabs|1800|v|us
+police car|police cars|1800|v
+horse trailer|horse trailers|1000|v
+caravan|caravans|1300|v
+camper van|camper vans|3500|v
+milk float|milk floats|2000|v|gb
+ice cream van|ice cream vans|3500|v
+food truck|food trucks|6000|v
+bulldozer|bulldozers|20000|v
+steamroller|steamrollers|10000|v
+small hovercraft|small hovercraft|1500|v
+jet boat|jet boats|2000|v
+small fishing boat|small fishing boats|2000|v
+glider|gliders|300|v
+hot air balloon|hot air balloons|300|v
+microlight|microlights|200|v
+Piper Cub|Piper Cubs|350|v
+light helicopter|light helicopters|700|v
+air ambulance helicopter|air ambulance helicopters|3000|v
+seaplane|seaplanes|2500|v
+Lear jet|Lear jets|6000|v
+Red Arrows Hawk jet|Red Arrows Hawk jets|4500|v|gb
+F-35 fighter jet|F-35 fighter jets|13000|v
+Harrier jump jet|Harrier jump jets|6300|v
+Lancaster bomber|Lancaster bombers|17000|v|gb
+empty Hercules plane|empty Hercules planes|34000|v
+Apollo command module|Apollo command modules|5800|v
+lunar lander|lunar landers|15000|v
+Hubble Space Telescope|Hubble Space Telescopes|11000|v||the Hubble Space Telescope
+Stonehenge bluestone|Stonehenge bluestones|3000|l|gb
+Easter Island statue|Easter Island statues|12000|l
+Great Pyramid block|Great Pyramid blocks|2500|l
+giant manta ray|giant manta rays|1300|a`,
   templates: [
     [
     "t1",
@@ -475,6 +613,107 @@ steam locomotive|steam locomotives|100000|v`,
     "a2",
     "rep",
     "{reps} reps, each one about {load} on average: {thing}, every time."
+    ],
+    [
+    "t9",
+    "top",
+    "{load} for {reps} on {lift}. Imagine picking up {thing}. Same weight."
+    ],
+    [
+    "t10",
+    "top",
+    "Top weight of the day: {load} on {lift}. That's {thing}, {reps} times."
+    ],
+    [
+    "t11",
+    "top",
+    "You handled {load} on {lift} today: the weight of {thing}."
+    ],
+    [
+    "s6",
+    "set",
+    "{setdesc} on {lift}: {total} moved before you put it down. That's {thing}."
+    ],
+    [
+    "s7",
+    "set",
+    "One set. {total}. {lift} just moved the weight of {thing}."
+    ],
+    [
+    "s8",
+    "set",
+    "Your best set of the day ({lift}) weighed in at {total}: {thing}."
+    ],
+    [
+    "l6",
+    "lift",
+    "Count every rep of {lift} today: {total}. That's {thing}."
+    ],
+    [
+    "l7",
+    "lift",
+    "{reps} reps of {lift} moved {total} in all: the weight of {thing}."
+    ],
+    [
+    "l8",
+    "lift",
+    "{lift} was today's big mover: {total}. Picture {thing}.",
+    "av"
+    ],
+    [
+    "n8",
+    "ton",
+    "Whole session: {total}. That's {thing}, lifted by one person."
+    ],
+    [
+    "n9",
+    "ton",
+    "{total} today. That's the weight of {thing}, and you moved all of it."
+    ],
+    [
+    "w4",
+    "week",
+    "Week so far: {total}. You've now moved the weight of {thing}."
+    ],
+    [
+    "w5",
+    "week",
+    "This week's sessions weigh {total} together: {thing}."
+    ],
+    [
+    "f3",
+    "life",
+    "All your logged sessions together: {total}. That's {thing}."
+    ],
+    [
+    "f4",
+    "life",
+    "Your running total is {total}: the weight of {thing}, and it only goes up."
+    ],
+    [
+    "m4",
+    "moon",
+    "Take today's {lift} to the Moon and the same push moves {total}: {thing}."
+    ],
+    [
+    "m5",
+    "moon",
+    "Your {load} {lift} is a Moon lift of {total}. That's {thing}."
+    ],
+    [
+    "r4",
+    "mars",
+    "Take today's {lift} to Mars and the same push moves {total}: {thing}."
+    ],
+    [
+    "r5",
+    "mars",
+    "Your {load} {lift} is a Mars lift of {total}. That's {thing}."
+    ],
+    [
+    "a3",
+    "rep",
+    "Average rep today: {load}. Think {thing}, {reps} times over."
     ]
     ]
 };
