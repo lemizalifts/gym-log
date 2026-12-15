@@ -224,7 +224,7 @@ function bwNow() {   // mean of the weights logged in the 7 days up to the lates
   if (ws.length) { const last = ws[ws.length - 1][0], wk = ws.filter(([i]) => i > last - 7).map(w => w[1]); return Math.round(wk.reduce((a, b) => a + b, 0) / wk.length * 10) / 10; }
   return num(tgt("Start bodyweight")) || num(settings.weight) || null;
 }
-/* ===== Cardio rules (1.54.0, corrected in 1.96.0): the coach reads the Cardio tab =====
+/* ===== Cardio rules (1.54.0, corrected in 1.93.0): the coach reads the Cardio tab =====
    Source: Conditioning Encyclopedia Part 23.1 and 23.4 (Schumann 2022, PMID 34757594, for muscle size). The 1.54.0 rules
    came from Hypertrophy 2026.1 Part 4; the Conditioning research corrected three points: 150 min a week is the top of
    the range that trials tested and not a limit, "running costs more than cycling" fails for muscle, and the flat
@@ -5093,7 +5093,7 @@ function factLines(f, L, nm, rnd, seen, key) {
       setdesc: f.bigSet ? (f.bigSet.uni ? kg(f.bigSet.w / 2) + " each arm" : kg(f.bigSet.w)) + " × " + f.bigSet.r : "" }; };
   // every template for this metric × every thing that fits (1 to 5 of it); pairs the user has seen go last
   const mass = m => { if (!M[m]) return null; const ts = TPL.filter(t => t.m === m), its = fits(ALL, M[m]); const c = [];
-    for (const t of ts) for (const it of its) if (!t.k || t.k.includes(it.k)) c.push({ th: [it.th], pair: t.id + "|" + it.s, t: cap(t.t.replace(/\{(\w+)\}/g, (_, k) => String(slot(m, it)[k] ?? ""))) });
+    for (const t of ts) for (const it of its) if (!t.k || t.k.includes(it.k)) c.push({ th: [it.th], pair: t.id + "|" + it.s, t: cap(t.t.replace(/\{(\w+)\}/g, (_, k) => String(slot(m, it)[k] ?? "")).replace(/\b1 (set|rep)s\b/g, "1 $1")) });
     const fresh = c.filter(x => !pairs.has(x.pair)); return take(fresh.length ? fresh : c); };
   const F = {
     passed: () => take(P(ALL).filter(it => it.v >= 10000 && L.life >= it.v && L.life - f.ton < it.v).sort((a, b) => b.v - a.v).map(it => ({ th: [it.th], t: `Big one: add up everything you've ever logged and it now outweighs ${one(it)} (${nfmt(it.v / 1000)} t). You did that, one rep at a time.` })), true),
@@ -6196,7 +6196,7 @@ document.addEventListener("click", ev => {
 boot();
 /* ================= Plan › Cardio: steps + a plain cardio log =================
    Steps live in Daily AX (the same cell Whoop / Garmin / Fitbit imports fill). Cardio goes to a "Cardio" tab, one row
-   per session: Date, Type, Minutes, Effort, Details, Avg HR, Time (1.96.0: the time of day of the session, HH:MM, for the
+   per session: Date, Type, Minutes, Effort, Details, Avg HR, Time (1.93.0: the time of day of the session, HH:MM, for the
    leg-day line). The coach reads it: see "Cardio rules" above. */
 const CARDIO_T = [["Incline walk"], ["Stair climber"], ["Bike"], ["Rower"], ["Cross-trainer"], ["Run"], ["Other"]].map(a => a[0]);
 const CARDIO_E = [["easy", "Easy", "can talk in full sentences"], ["mod", "Moderate", "can talk, but only in short sentences"], ["hard", "Hard", "a few words"]];
@@ -6281,7 +6281,7 @@ document.addEventListener("click", async ev => {
   try { await cardioTab(); } catch (e) { $("cdmsg").textContent = "Could not make the Cardio tab: " + (e.msg || e.code || "error") + ". Try again when you are online."; b.disabled = false; b.textContent = "Save session"; return; }
   const nw = new Date(), at = /^\d{2}:\d{2}$/.test($("cdTime").value) ? $("cdTime").value : hhmm(nw);
   const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at]; D.cardio.push(row);
-  enqueue([{ range: "Cardio!G1", values: [["Time"]] }, { range: `Cardio!A${D.cardio.length + 1}:G${D.cardio.length + 1}`, values: [row] }]);   // G1: sheets made before 1.96.0 have no header there
+  enqueue([{ range: "Cardio!G1", values: [["Time"]] }, { range: `Cardio!A${D.cardio.length + 1}:G${D.cardio.length + 1}`, values: [row] }]);   // G1: sheets made before 1.93.0 have no header there
   haptic && haptic("ok"); render();
 });
 
