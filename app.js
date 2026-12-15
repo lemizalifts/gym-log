@@ -952,8 +952,14 @@ function tagsOf(key) {
   if (/band|chain/i.test(n)) t.add("band");
   return [...t];
 }
+/* Assisted lifts (Kyle 15 Dec, B10): on an assisted pull-up or dip machine the stack helps, so the load for the strength
+   score is bodyweight minus the number typed. A name with "assist" starts with the switch on. The switch lives in the
+   Equipment box and is stored with the tags as "assist" (or "unassist" to switch a name-based one off); neither is a chip.
+   Bands and chains: the tag gives no score, because the app cannot know the load they add through the rep. */
+const isAssist = key => { const t = tagsOf(key); return t.includes("assist") || (/assist/i.test(baseOf(key)) && !t.includes("unassist")); };
+function setAssist(key, on) { const t = new Set(tagsOf(key)); t.delete("assist"); t.delete("unassist"); if (on && !/assist/i.test(baseOf(key))) t.add("assist"); if (!on && /assist/i.test(baseOf(key))) t.add("unassist"); saveMach(key, { 10: [...t].join(",") }); }
 const hasTag = (key, ...ts) => { const t = tagsOf(key); return ts.some(z => t.includes(z)); };
-const eqSummary = key => tagsOf(key).sort((a, b) => EQTAGS.findIndex(e => e[0] === a) - EQTAGS.findIndex(e => e[0] === b)).map(t => (EQTAGS.find(e => e[0] === t) || [, t])[1]).join(" · ");
+const eqSummary = key => tagsOf(key).filter(t => EQTAGS.some(e => e[0] === t)).sort((a, b) => EQTAGS.findIndex(e => e[0] === a) - EQTAGS.findIndex(e => e[0] === b)).map(t => (EQTAGS.find(e => e[0] === t) || [, t])[1]).join(" · ");
 // one tag on or off -> the old machine fields follow, so the coach, plates and scores keep working
 function setTag(key, tag) {
   const t = new Set(tagsOf(key)), m = machOf(key), was = m.bar != null; t.has(tag) ? t.delete(tag) : t.add(tag);
@@ -1350,6 +1356,8 @@ function eqBox(x) {
   return `<details class="eqbox${T.length ? " eqset" : ""}" data-eqbox ${eqOpen.has(x.plain) ? "open" : ""}><summary><b>Equipment</b><span>${esc(eqSummary(k))}${x.vr ? ` · <i>${esc(x.vr)}</i>` : ""}</span></summary>
     <div class="chips sm eqtags">${EQTAGS.map(([t, l]) => `<button type="button" data-a="eqtag" data-v="${t}" class="${T.includes(t) ? "on" : ""}" aria-pressed="${T.includes(t)}">${l}</button>`).join("")}</div>
     <p class="sub">Mix and match how you did it. The app works out the load from it.</p>
+    ${T.includes("bw") || /assist/i.test(x.plain) || T.includes("assist") ? `<div class="togrow"><button type="button" class="tatog ${isAssist(k) ? "on" : ""}" data-a="assisttog" role="switch" aria-checked="${isAssist(k)}"><span class="trk"><i></i></span>The stack helps me</button></div>${isAssist(k) ? `<p class="sub">Type the number on the stack. Your strength score uses your bodyweight minus that number.</p>` : ""}` : ""}
+    ${T.includes("band") ? `<p class="sub">Bands or chains: the sets are logged, but they give no strength score.</p>` : ""}
     ${plates ? `<div class="togrow"><button type="button" class="tatog ${ta ? "on" : ""}" data-a="tatoggle" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button></div>${T.includes("uni") ? `<p class="sub">One arm / one leg: you train one side at a time. Type what that one side lifts.</p>` : sidesPick(k, 'data-a="eachtog" data-k')}` : ""}
     <label class="sides vsel"><span>Machine</span><select data-a="variant" aria-label="Which machine">${[["", "Standard"], ...vs.map(v => [v.name, v.name + (v.gym ? " · " + v.gym : "")])].map(([v, l]) => `<option value="${esc(v)}" ${(x.vr || "") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}<option value="__new">＋ Save as a new machine…</option></select></label>
     <button type="button" class="linkbtn machsharebtn" data-act="machshare" data-k="${esc(k)}">Share this machine (link or QR code)</button>
@@ -3000,6 +3008,7 @@ document.addEventListener("click", async ev => {
     if (cur.length) mx[x.plain] = cur; else delete mx[x.plain]; saveSettings(); rerender(); return; }
   if (a === "platetog") { const on = machOf(mk(x)).bar == null; saveMach(mk(x), on ? { 4: "0", 9: "kg", 3: "" } : { 4: "", 3: "" }); x._setup = on; rerender(); return; }
   if (a === "minp") { saveMach(mk(x), { 3: plateStep(mk(x), +b.dataset.v) }); x._setup = false; rerender(); return; }
+  if (a === "assisttog") { eqOpen.add(x.plain); setAssist(mk(x), !isAssist(mk(x))); rerender(); return; }
   if (a === "tatoggle") {
     const li = libRowOf(x.plain); if (li < 0) { alertMsg("This exercise is not in the library yet."); return; }
     const on = !isTA(x); const v = D.lib[li]; while (v.length < 21) v.push(""); v[20] = on ? "TA" : ""; ls.set("gl.cache", D);
@@ -4680,9 +4689,10 @@ function blendE1(list, now) {
 }
 // every logged set of one row as an estimate (effective load: pulley ratio, scale start weight; bodyweight for dips, pull-ups, standing calf)
 function rowSets(y, st, bw, ref) {
-  const out = [], fam = e1Fam(y.plain, st);
+  const out = [], fam = e1Fam(y.plain, st), T = tagsOf(mk(y)), assist = st.bw && isAssist(mk(y));
+  if (T.includes("band")) return out;   // bands or chains: no score
   for (const z of y.s) { if (z.reps === "" || !(+z.reps > 0)) continue;
-    let w = trueLoad(y, sLoad(y, z)); if (w == null) continue; if (machOf(mk(y)).sides === "uni") w *= 0.9; if (st.bw) w += bw;
+    let w = trueLoad(y, sLoad(y, z)); if (w == null) continue; if (machOf(mk(y)).sides === "uni") w *= 0.9; if (st.bw) w = assist ? bw - w : w + bw; if (!(w > 0)) continue;
     const q = z.v === "str" ? 1 : z.rir === "" ? null : effQ(+z.rir), x = setE1(w, +z.reps, q, fam, ref); x.top = { w: sLoad(y, z), r: +z.reps }; x.di = dIndexOf(y); x.sk = tkey(y); out.push(x); }
   return out;
 }
@@ -4940,7 +4950,7 @@ function openMuscle(g) {
     const opts = G.parts.map(q => ({ q, need: q.used + (t.next - G.score) * G.cs / (q.c * q.e.w) + 0.3 })).filter(o => o.need <= 100 && o.need > o.q.e.score && !(o.q.e.sig >= 0.25 && o.q.ref != null && o.need > o.q.ref + 25)).sort((a2, b2) => a2.q.e.score - b2.q.e.score);
     const o = opts[0] || { q: G.parts.find(q => !q.guard), need: 100 }, p = o.q, need = o.need, e = p.e, e1 = e1For(e.st, Math.min(100, need), e.bw);
     const [lo, hi] = range((e.y || {}).reps || "8-12"), R = Math.round((lo + hi) / 2), m = machOf(e.mkey);
-    let w = loadFor(e1, R, e1Fam(e.name, e.st)); if (e.st.bw) w -= e.bw; w = w / sideK(e.mkey) / (m.sides === "uni" ? 0.9 : 1); w = (w - (m.cal === "scale" ? m.start : 0)) / (m.ratio || 1);
+    let w = loadFor(e1, R, e1Fam(e.name, e.st)); if (e.st.bw) w = isAssist(e.mkey) ? Math.max(0, e.bw - w) : w - e.bw; w = w / sideK(e.mkey) / (m.sides === "uni" ? 0.9 : 1); w = (w - (m.cal === "scale" ? m.start : 0)) / (m.ratio || 1);
     if (m.unit === "lb" && m.cal !== "scale") w = w / 0.4536;   // the stack shows lb: say it in lb
     const stp = m.step || 2.5; w = Math.ceil(w / stp) * stp;
     tip = `<div class="nexttip"><b>Next: ${esc(t.nextLabel)}</b> ${esc(nice(e.name))} at <b>${esc(fmtL(e.mkey, w))} × ${R}</b> to failure gets you there.</div>`;
