@@ -1495,3 +1495,17 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 /* strength set button: last in the RIR row, a different look so it reads as "instead of RIR" */
 .rir button.str{flex:1.25;font:700 10px/1 "Space Mono",monospace;letter-spacing:-.02em;border-style:dashed;margin-left:2px}
 .rir button.str.on{background:var(--gold,#FFC23D);color:#0D0D0F;border:1.5px solid var(--ink)}
+/* competition looks (choice pending, settings.compLook a/b/c) */
+.cpbar{height:8px;border:1.5px solid var(--ink);border-radius:3px;background:var(--card);overflow:hidden;margin:6px 0 4px}.cpbar i{display:block;height:100%}
+.cpa-hero{display:flex;align-items:baseline;gap:6px;margin-top:4px}.cpa-hero .num{font-size:52px;line-height:1}.cpa-hero small{font-weight:700}.cpa-hero .cbadge{margin-left:auto;align-self:center}
+.cpa-nx{font-size:13px;margin-bottom:10px}
+.cpa-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cpa-t{border:2px solid var(--ink);border-radius:6px;padding:8px;display:grid;gap:4px;box-shadow:2px 2px 0 var(--ink)}
+.cpa-l{font:700 11px/1 "Space Mono",monospace;color:var(--mut)}.cpa-t .num{font-size:26px;line-height:1}.cpa-t small{font-size:11px;line-height:1.25}.cpa-t .cbadge{justify-self:start;font-size:10px}
+.cpb-lad{border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-top:8px}
+.cpb-r{display:grid;grid-template-columns:10px 1fr 64px 86px;align-items:center;gap:8px;padding:5px 8px 5px 0;border-top:1px solid var(--line);font-size:13px}.cpb-r:first-child{border-top:0}
+.cpb-r.on{background:color-mix(in srgb,var(--ink) 8%,var(--card));font-weight:700}.cpb-c{align-self:stretch}.cpb-k{font:400 11px/1 "Space Mono",monospace;text-align:right;color:var(--mut)}
+.cpb-d{display:flex;gap:3px;justify-content:flex-end}.cpb-d i{font:700 11px/1 "Space Mono",monospace;font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--card)}.cpb-d i.tot{width:auto;padding:0 6px;border-radius:10px;background:var(--red,#FF5A1F);color:#0D0D0F}
+.cpb-nx{display:grid;gap:2px;margin-top:10px;font-size:13px}
+.cpc-top{display:flex;align-items:center;justify-content:space-between}.cpc-top .num{font-size:40px}
+.cpc-t{margin-top:8px}.cpc-t td small{display:block;font:400 10px/1.2 "Space Mono",monospace;color:var(--mut)}.cpc-t th{font:700 10px/1 "Space Mono",monospace;text-transform:uppercase}.cpc-t td .cbadge{font-size:9px}.cpc-sum td{border-top:2px solid var(--ink)}
+.cpc-t td:last-child{padding-left:10px}

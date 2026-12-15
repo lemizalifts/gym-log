@@ -4600,8 +4600,38 @@ function compData() {
   return list.sort((a, b) => ord.indexOf(a.key) - ord.indexOf(b.key));
 }
 const compChip = (k, est) => `<span class="cbadge${k === 9 && !cvOn() ? " prism" : ""}" style="--cc:${k === 9 && !cvOn() ? "#fff" : compBg(k)};--ci:${compInk(k)}${k === 9 && !cvOn() ? ";background:" + COMP_PRISM : ""}">${k + 1}</span>`;
+/* competition section looks (Kyle 15 Dec: "feels slapped together"; some users get the app for SBD and meets).
+   settings.compLook: "" = the old list, "a" scoreboard, "b" ladder, "c" meet planner. Kyle picks one. */
+const r25 = v => Math.floor(v / 2.5 + 1e-9) * 2.5;   // attempts round down: never plan above the estimate
+function compLook(L, look) {
+  const kgT = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
+  const T = L.find(p => p.parts), lifts = L.filter(p => !p.parts), tag = p => ({ squat: "S", bench: "B", deadlift: "D" })[p.key] || p.label[0];
+  const togo = p => p.next != null && p.cut[p.next] ? Math.max(0, p.cut[p.next] - p.kg) : null;
+  const bar = p => { const lo = p.cut[p.k] || 0, hi = p.next != null ? p.cut[p.next] : lo; const pc = hi > lo ? Math.max(3, Math.min(100, (p.kg - lo) / (hi - lo) * 100)) : 100; return `<div class="cpbar"><i style="width:${pc}%;background:${compBg(p.k)}"></i></div>`; };
+  const nextTxt = p => togo(p) != null ? `<b>${kgT(togo(p))} kg</b> to ${esc(COMP_LV[p.next][0])}` : "Top level";
+  const cls = (T || L[0]).cls ? `${esc((T || L[0]).cls)} kg class` : "open class";
+  if (look === "a") return `<section class="card comp cpa"><div class="nutlabel">Meet total · ${cls}</div>
+      ${T ? `<div class="cpa-hero"><span class="num">${kgT(T.kg)}</span><small>kg</small>${compChip(T.k)}</div>${bar(T)}<div class="cpa-nx">${nextTxt(T)}</div>` : ""}
+      <div class="cpa-tiles">${lifts.map(p => `<div class="cpa-t"><span class="cpa-l">${tag(p)}</span><span class="num">${kgT(p.kg)}</span>${compChip(p.k)}${bar(p)}<small>${nextTxt(p)}</small></div>`).join("")}</div>
+      <p class="hint">Estimated 1-rep max from your best recent set, against meet results in your class.</p></section>`;
+  if (look === "b") return `<section class="card comp cpb"><div class="nutlabel">Where you stand · ${cls}</div>
+      <div class="cpb-lad">${[9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map(i => { const here = L.filter(p => p.k === i);
+        return `<div class="cpb-r ${here.length ? "on" : ""}"><span class="cpb-c" style="background:${compBg(i)}"></span><span class="cpb-n">${esc(COMP_LV[i][0])}</span><span class="cpb-k">${T && T.cut[i] ? (i ? kgT(T.cut[i]) + "+" : "") : ""}</span><span class="cpb-d">${here.map(p => `<i class="${p.parts ? "tot" : ""}">${p.parts ? "Total" : tag(p)}</i>`).join("")}</span></div>`; }).join("")}</div>
+      <div class="cpb-nx">${L.map(p => `<span><b>${p.parts ? "Total" : tag(p)}</b> ${kgT(p.kg)} kg · ${nextTxt(p)}</span>`).join("")}</div>
+      <p class="hint">Right column = total needed for each level. Letters = where your squat, bench, deadlift and total sit.</p></section>`;
+  // c: meet planner
+  const att = p => [0.91, 0.96, 1.0].map(f => r25(p.kg * f));
+  const sum3 = lifts.reduce((a, p) => a + att(p)[2], 0);
+  return `<section class="card comp cpc"><div class="nutlabel">Meet planner · ${cls}</div>
+    ${T ? `<div class="cpc-top"><div><span class="num">${kgT(T.kg)}</span><small> kg total</small></div>${compChip(T.k)}</div><div class="cpa-nx">${nextTxt(T)}</div>` : ""}
+    <table class="t cpc-t"><tr><th></th><th>Opener</th><th>2nd</th><th>3rd</th><th>Level</th></tr>
+      ${lifts.map(p => `<tr><td><b>${esc(p.label.replace(" press", ""))}</b><small>${kgT(p.kg)} e1RM</small></td>${att(p).map(v => `<td class="n">${kgT(v)}</td>`).join("")}<td>${compChip(p.k)}</td></tr>`).join("")}
+      <tr class="cpc-sum"><td><b>Total</b></td><td colspan="2"></td><td class="n"><b>${kgT(sum3)}</b></td><td></td></tr></table>
+    <p class="hint">Opener about 91%, second about 96%, third = today's estimated max, in 2.5 kg steps. A plan, not a promise: adjust on the day.</p></section>`;
+}
 function compCard() {
   const L = compData(), sex = settings.std === "f" ? "women's" : "men's";
+  if (L.length && settings.compLook) return compLook(L, settings.compLook);
   if (!L.length) return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Log a squat, bench press or deadlift (or a weightlifting or strongman lift) to see its level at a meet.</p></section>`;
   const kgT = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
   return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Best 1-rep max against ${sex} meet results in your class. Tap a lift for the ladder.</p>
