@@ -579,7 +579,8 @@ function viewToday() {
   const hr = new Date().getHours(), openKey = !isToday ? "" : hr < 11 ? "morning" : hr < 19 && !noTrain ? "training" : "day";
   const sdone = !!(pcode && dayDone(p.week, pcode)), parts = dayParts(i), allDone = parts.every(q => q[1]);
   const rd = sdone ? { lvl: "done", text: allDone ? "Everything logged. Eat well, sleep 8 h, grow." : "Session done. Now food, protein and sleep." } : readiness(i, pcode, p?.week);
-  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}">${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Low-priority day on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use low-priority day</button>`) : ""}</div>` : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
+  const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
+  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}">${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Low-priority day on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use low-priority day</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
     <div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div></section>`;
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>Nothing here but us chickens</b>
     <div class="ready">Your first session is ${esc(fmtDate(start))}. Until then there is nothing to do. Look around, and log a check-in below if you like.</div></div></div></section>`;
@@ -638,6 +639,40 @@ function celebrate(el, n = 40, big) {
    - the current value is the 7-day mean (4 or more valid days); a flag = more than 0.5 SD in the bad direction;
    - below the minimum data (10 days for check-ins, 14 nights for a wearable) there is no baseline yet.
    get(k) returns the value of day k, or null. opt: { floor, need, bad: -1 (lower is worse) or 1 (higher is worse) }. */
+/* R10, "I feel ill" (Recovery Encyclopedia 18.2-18.3, 24.3; Kyle 13 Dec: the lifter may say it, the app then adjusts the
+   training; the app never says it first; training words only, no card). settings.ill = { from, kind: "head" | "body", better,
+   s2, s3 }. While ill: head = effort cap, body = no training. After "I feel better": day 1 = easy movement, no lifting;
+   the next session = half of the sets with 4+ reps in reserve; the session after = three quarters with 2-3 in reserve;
+   then the plan. A head cold of 3 days or less skips the stages. settings.illLog keeps the past spans: those days and the
+   7 days after them are left out of every baseline. No sensor sets or clears it. Not built: the research's follow-up
+   question and its card. */
+const illSpan = il => Math.round((Date.parse(il.better) - Date.parse(il.from)) / dayMs);
+function illState(w, d) {
+  const il = settings.ill; if (!il || !il.from) return null;
+  const t = isoDay(today0()); if (t < il.from) return null;
+  if (!il.better) return { on: true, kind: il.kind };
+  if (il.kind === "head" && illSpan(il) <= 3) return null;
+  if (t === il.better) return { stage: 1 };
+  if (w == null) { const p = planFor(today0()); if (!p || !p.code) return il.s3 ? null : { stage: il.s2 ? 3 : 2, rest: true }; w = p.week; d = p.code; }
+  const k = w + "|" + d, tk = (p => p && p.code ? p.week + "|" + p.code : "")(planFor(today0()));
+  if (il.s2 === k) return { stage: 2 }; if (il.s3 === k) return { stage: 3 };
+  if (k !== tk) return null;
+  if (!il.s2) { il.s2 = k; il.d2 = t; saveSettings(); return { stage: 2 }; }
+  if (!il.s3 && il.d2 < t) { il.s3 = k; saveSettings(); return { stage: 3 }; }
+  return null;
+}
+function illSet(kind) { settings.ill = { from: isoDay(today0()), kind }; saveSettings(); }
+function illBetter() { const il = settings.ill; if (!il || il.better) return; il.better = isoDay(today0()); settings.illLog = [...(settings.illLog || []), [il.from, il.better]].slice(-20); saveSettings(); }
+function illClear() { const il = settings.ill; if (il && il.better) settings.illLog = (settings.illLog || []).filter(e => e[0] !== il.from); delete settings.ill; saveSettings(); }
+const illOut = i => { const t = isoDay(dateForIndex(i)), il = settings.ill, add7 = e => isoDay(new Date(Date.parse(e + "T00:00:00") + 7 * dayMs));
+  return (il && !il.better && t >= il.from) || (settings.illLog || []).some(e => t >= e[0] && t <= add7(e[1])); };
+const ILL_TXT = { head: "Head cold: train if you want to. Every set stops with 2+ reps in reserve.", body: "No training today. The session stays in your plan.",
+  1: "First day back: a walk or easy cardio, 30 min or less. No lifting today.", 2: "Second step back: half of the sets, 4+ reps in reserve.", 3: "Third step back: three quarters of the sets, 2 to 3 reps in reserve." };
+function illLine() {
+  const st = illState(); if (!st) return `<button type="button" class="linkbtn illbtn" data-act="illask">I feel ill</button>`;
+  if (st.on) return `<div class="ready r-low illline">${ILL_TXT[st.kind]} <button type="button" class="linkbtn" data-act="illbetter">I feel better</button> <button type="button" class="linkbtn" data-act="illclear">Undo</button></div>`;
+  return `<div class="ready r-mid illline">${st.rest && st.stage > 1 ? "Next session: " + ILL_TXT[st.stage].replace(/^\w+ step back: /, "") : ILL_TXT[st.stage]} <button type="button" class="linkbtn" data-act="illclear">Back to the plan</button></div>`;
+}
 function baseStat(i, get, opt) {
   const vals = []; let gap = 0;
   for (let k = i - 8; k >= i - 35 && k >= 0; k--) { const v = get(k); if (v == null || !isFinite(v)) { if (++gap >= 14) break; continue; } gap = 0; vals.push(v); }
@@ -652,7 +687,7 @@ function baseStat(i, get, opt) {
   return out;
 }
 const BASE = { ready: { col: "AZ", floor: 0.5, need: 10, bad: -1 }, hrv: { col: "U", floor: 0.10, need: 14, bad: -1, ln: true }, rhr: { col: "V", floor: 2, need: 14, bad: 1 } };
-const baseOfSig = (i, k) => { const b = BASE[k]; return baseStat(i, d => { const v = num(dval(d, b.col)); return v == null || (b.ln && v <= 0) ? null : b.ln ? Math.log(v) : v; }, b); };
+const baseOfSig = (i, k) => { const b = BASE[k]; return baseStat(i, d => { if (illOut(d)) return null; const v = num(dval(d, b.col)); return v == null || (b.ln && v <= 0) ? null : b.ln ? Math.log(v) : v; }, b); };
 /* autonomic flag (R8): the 7-day HRV is down or the 7-day resting heart rate is up against the person's own baseline.
    The two count once. It never acts alone: it is only a second signal beside a low Readiness check-in (R2). */
 const autoFlag = i => baseOfSig(i, "hrv").flag || baseOfSig(i, "rhr").flag;
@@ -667,7 +702,8 @@ function recRules(i) {
   let auto = lowR && !s0 && !hiSt && autoFlag(i); if (auto) { let used = 0; for (let k = i - 1; k > i - 7 && k >= 0; k--) if (autoLedAt(k)) used++; if (used >= 2) auto = false; }
   const lpd = (lowR && (s0 || hiSt)) || (s0 && s1) || s4 || auto;
   const why = [lowR ? "readiness " + rd : underR ? "readiness " + rd + ", your normal is " + fmtKg(Math.round(bs.centre * 2) / 2) : "", s4 ? "under 4 h sleep" : s0 && s1 ? "2 short nights" : s0 ? "under 6 h sleep" : "", lpd && lowR && hiSt ? "high stress yesterday" : "", auto ? "your wearable's 7-day trend is off your normal" : ""].filter(Boolean);
-  return { lpd, cap: lpd || lowR || s0 || underR, why, any: rd != null || h0 != null, auto, underR, building: bs && !bs.ready ? bs : null };
+  const ill = (st => st && st.on && st.kind === "head")(i === dailyIndexFor(today0()) ? illState() : null); if (ill) why.unshift("you feel ill");
+  return { lpd, cap: lpd || lowR || s0 || underR || ill, why, any: rd != null || h0 != null, auto, underR, building: bs && !bs.ready ? bs : null };
 }
 /* the effort cap follows the session planned for today only (the check-in is today's) */
 function capToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return false; const i = dailyIndexFor(today0()); return i >= 0 && i < D.daily.length && recRules(i).cap; }
@@ -1672,6 +1708,9 @@ function applyMode() {
     else { x.sets = Math.max(n, 1, x.sets - (x.sets === x.setsBase ? 1 : 0)); x.modeNote = "first set under par · 1 set fewer"; rir2(x, "first set under par"); x.r3cut = true; }
   }
   if (cap) rs.forEach(x => { x.capped = true; rir2(x, "effort cap today"); });
+  const ill = illState(week, day);   // R10 return steps: fewer sets and more reps in reserve; logged sets always stay
+  if (ill && (ill.stage === 2 || ill.stage === 3)) rs.forEach(x => { if (x.lpd === "skip") return; const n = Math.max(loggedSets(x), 1, Math.ceil(x.setsBase * (ill.stage === 2 ? 0.5 : 0.75)));
+    if (n < x.sets) { x.sets = n; x.modeNote = "step back in"; } const need = ill.stage === 2 ? 4 : 2; if (rirT(x.rir) < need) { x.rir = String(need); x.rirNote = "step back in"; } x.capped = true; });
 }
 function applyMode0() {
   const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {};
@@ -2758,6 +2797,10 @@ document.addEventListener("click", async ev => {
   }
   if (act === "daycore") { settings.dayCore = b.dataset.v === "1"; saveSettings(); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); return; }
   if (act === "fieldtog") { const c = b.dataset.col, hs = new Set(settings.hideF || []); hs.has(c) ? hs.delete(c) : hs.add(c); settings.hideF = [...hs]; saveSettings(); b.classList.toggle("on", !hs.has(c)); b.setAttribute("aria-pressed", String(!hs.has(c))); return; }
+  if (act === "illask") { b.outerHTML = `<div class="illask"><button type="button" class="chipbtn" data-act="illset" data-v="head">Head cold only</button><button type="button" class="chipbtn" data-act="illset" data-v="body">Whole body</button></div>`; return; }
+  if (act === "illset") { illSet(b.dataset.v); render(); return; }
+  if (act === "illbetter") { illBetter(); render(); return; }
+  if (act === "illclear") { illClear(); render(); return; }
   if (act === "shrink") { setLpd(b.dataset.w + "|" + b.dataset.d, +b.dataset.v === 1); render(); return; }
   if (act === "todayrecap") { week = +b.dataset.w; day = b.dataset.d; nutshell(); return; }
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
