@@ -423,7 +423,105 @@ Hubble Space Telescope|Hubble Space Telescopes|11000|v||the Hubble Space Telesco
 Stonehenge bluestone|Stonehenge bluestones|3000|l|gb
 Easter Island statue|Easter Island statues|12000|l
 Great Pyramid block|Great Pyramid blocks|2500|l
-giant manta ray|giant manta rays|1300|a`,
+giant manta ray|giant manta rays|1300|a
+caracal|caracals|14|a
+serval|servals|12|a
+golden jackal|golden jackals|11|a
+black-backed jackal|black-backed jackals|8|a
+white stork|white storks|3.5|a
+griffon vulture|griffon vultures|7.5|a
+Andean condor|Andean condors|10|a
+California condor|California condors|9|a|us
+Tasmanian tiger|Tasmanian tigers|25|a
+ocelot|ocelots|10|a
+Asian black bear|Asian black bears|100|a
+chamois|chamois|35|a
+black swan|black swans|5.5|a
+shoebill stork|shoebill storks|5.5|a
+dugong|dugongs|360|a
+sun bear|sun bears|46|a
+Iberian lynx|Iberian lynxes|10|a
+vicuña|vicuñas|50|a
+saiga antelope|saiga antelopes|38|a
+rhesus macaque|rhesus macaques|6.5|a
+Indian rhino|Indian rhinos|1600|a
+striped hyena|striped hyenas|35|a
+blackbuck|blackbucks|38|a|in
+sika deer|sika deer|53|a
+spectacled bear|spectacled bears|110|a
+sloth bear|sloth bears|100|a
+fossa|fossas|9.5|a
+binturong|binturongs|13|a
+quokka|quokkas|3|a
+proboscis monkey|proboscis monkeys|13|a
+sambar deer|sambar deer|180|a|in
+pronghorn|pronghorns|45|a|us
+maned wolf|maned wolves|22|a
+Japanese snow monkey|Japanese snow monkeys|9|a
+sei whale|sei whales|20000|a
+African penguin|African penguins|3.5|a
+hawksbill turtle|hawksbill turtles|67|a
+bat-eared fox|bat-eared foxes|4|a
+waterbuck|waterbucks|180|a
+harbour porpoise|harbour porpoises|53|a
+hartebeest|hartebeests|160|a
+gerenuk|gerenuks|41|a
+gentoo penguin|gentoo penguins|6|a
+Ethiopian wolf|Ethiopian wolves|14|a
+bongo antelope|bongo antelopes|270|a
+giant otter|giant otters|24|a
+rhea|rheas|23|a
+sable antelope|sable antelopes|220|a
+Asian small-clawed otter|Asian small-clawed otters|3|a
+muntjac deer|muntjac deer|18|a
+rock hyrax|rock hyraxes|3|a
+Alpine marmot|Alpine marmots|3.5|a
+goliath heron|goliath herons|4.5|a
+coati|coatis|4|a
+groundhog|groundhogs|3.5|a|us
+klipspringer|klipspringers|13|a
+Weddell seal|Weddell seals|410|a
+spider monkey|spider monkeys|7.5|a
+dik-dik|dik-diks|5|a
+tree kangaroo|tree kangaroos|7.5|a
+red-necked wallaby|red-necked wallabies|16|a
+wallaroo|wallaroos|30|a
+collared peccary|collared peccaries|20|a
+babirusa|babirusas|93|a
+Bryde's whale|Bryde's whales|20000|a
+Dall sheep|Dall sheep|70|a|us
+red river hog|red river hogs|71|a
+Hanuman langur|Hanuman langurs|13|a|in
+paca|pacas|9|a
+pudu|pudus|9.5|a
+nilgai|nilgai|180|a|in
+European bison|European bison|620|a
+clouded leopard|clouded leopards|20|a
+fishing cat|fishing cats|11|a
+ring-tailed lemur|ring-tailed lemurs|2.5|a
+aye-aye|aye-ayes|2.5|a
+Philippine eagle|Philippine eagles|5.5|a
+harpy eagle|harpy eagles|5|a
+gannet|gannets|3|a|gb
+Grévy's zebra|Grévy's zebras|380|a
+mountain zebra|mountain zebras|300|a
+hamadryas baboon|hamadryas baboons|18|a
+gelada|geladas|16|a
+bush dog|bush dogs|6|a
+gray fox|gray foxes|4|a|us
+Malayan tapir|Malayan tapirs|300|a
+Arctic fox|Arctic foxes|3.5|a
+bobcat|bobcats|9.5|a|us
+striped skunk|striped skunks|3|a|us
+echidna|echidnas|3|a
+takin|takins|290|a
+chital deer|chital deer|46|a|in
+eastern grey kangaroo|eastern grey kangaroos|42|a
+nyala|nyalas|100|a
+crested porcupine|crested porcupines|19|a
+giant armadillo|giant armadillos|45|a
+Spanish ibex|Spanish ibexes|61|a
+argali sheep|argali sheep|160|a`,
   templates: [
     [
     "t1",

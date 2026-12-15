@@ -5076,7 +5076,7 @@ function factLines(f, L, nm, rnd, seen, key) {
       setdesc: f.bigSet ? (f.bigSet.uni ? kg(f.bigSet.w / 2) + " each arm" : kg(f.bigSet.w)) + " × " + f.bigSet.r : "" }; };
   // every template for this metric × every thing that fits (1 to 5 of it); pairs the user has seen go last
   const mass = m => { if (!M[m]) return null; const ts = TPL.filter(t => t.m === m), its = fits(ALL, M[m]); const c = [];
-    for (const t of ts) for (const it of its) if (!t.k || t.k.includes(it.k)) c.push({ th: [it.th], pair: t.id + "|" + it.s, t: cap(t.t.replace(/\{(\w+)\}/g, (_, k) => String(slot(m, it)[k] ?? ""))) });
+    for (const t of ts) for (const it of its) if (!t.k || t.k.includes(it.k)) c.push({ th: [it.th], pair: t.id + "|" + it.s, t: cap(t.t.replace(/\{(\w+)\}/g, (_, k) => String(slot(m, it)[k] ?? "")).replace(/\b1 (set|rep)s\b/g, "1 $1")) });
     const fresh = c.filter(x => !pairs.has(x.pair)); return take(fresh.length ? fresh : c); };
   const F = {
     passed: () => take(P(ALL).filter(it => it.v >= 10000 && L.life >= it.v && L.life - f.ton < it.v).sort((a, b) => b.v - a.v).map(it => ({ th: [it.th], t: `Big one: add up everything you've ever logged and it now outweighs ${one(it)} (${nfmt(it.v / 1000)} t). You did that, one rep at a time.` })), true),
