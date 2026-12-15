@@ -1580,3 +1580,8 @@ input[data-a=reps][data-last].beat{background-image:linear-gradient(var(--amb,#E
 @keyframes micwait{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red) 45%,transparent)}50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--red) 0%,transparent)}}
 @keyframes michear{0%,100%{box-shadow:0 0 0 2px color-mix(in srgb,var(--red) 60%,transparent)}50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--red) 0%,transparent)}}
 @media (prefers-reduced-motion:reduce){[data-act=mic].on,[data-act=mic].on.hear{animation:none}}
+
+/* pinned note per machine (Machines N) */
+.mach .pinnote{margin-right:8px;color:var(--ink)}
+.setupedit .sgrid label.pinf{grid-column:1/-1}
+.setupedit .sgrid.noteonly label:not(.pinf){display:none}
