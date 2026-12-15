@@ -265,14 +265,15 @@ function nutriPlan() {
   const cardio = cardioKcalDay(kg), maint = rmr * act[3] + train + cardio;
   const gs = settings.goals || [], fi = gs.indexOf("fatloss"), mi = gs.indexOf("muscle"), lvl = expLevel();
   const goal = fi >= 0 && (mi < 0 || fi < mi) ? (mi >= 0 ? "recomp-loss" : "loss") : mi >= 0 ? (fi >= 0 ? "recomp" : "gain") : gs.includes("strength") ? "gain-slow" : "maintain";
-  const adj = { loss: -0.15, "recomp-loss": -0.1, recomp: 0, gain: { new: 0.1, int: 0.075, adv: 0.05 }[lvl], "gain-slow": 0.05, maintain: 0 }[goal];
+  const adj0 = { loss: -0.15, "recomp-loss": -0.1, recomp: 0, gain: { new: 0.1, int: 0.075, adv: 0.05 }[lvl], "gain-slow": 0.05, maintain: 0 }[goal];
+  const mwk = settings.maintWk, td = isoDay(today0()), mw = !!(mwk && adj0 < 0 && td >= mwk.from && td <= mwk.to), adj = mw ? 0 : adj0;   // R9: an accepted maintenance week
   const floor = Math.max(rmr, sex === 1 ? 1500 : sex === 0 ? 1200 : 1350);
-  const kcal = Math.round(Math.max(floor, maint * (1 + adj) + (num(settings.kcalAdj) || 0)) / 10) * 10;
-  const cut = adj < 0, bmi = kg / (cm / 100) ** 2, pkg = bmi > 30 ? 27.5 * (cm / 100) ** 2 : kg;   // very heavy: protein from a BMI 27.5 weight
+  const kcal = Math.round(Math.max(floor, maint * (1 + adj) + (mw ? 0 : num(settings.kcalAdj) || 0)) / 10) * 10;
+  const cut = adj0 < 0, bmi = kg / (cm / 100) ** 2, pkg = bmi > 30 ? 27.5 * (cm / 100) ** 2 : kg;   // very heavy: protein from a BMI 27.5 weight
   const pPer = Math.min(2.4, { new: 1.6, int: 1.8, adv: 2 }[lvl] + (cut ? 0.4 : 0));
   const prot = Math.round(pkg * pPer), fat = Math.round(Math.max(kg * (cut ? 0.5 : 0.6), kcal * (cut ? 0.25 : 0.3) / 9));
   const carb = Math.max(0, Math.round((kcal - prot * 4 - fat * 9) / 4));
-  return { kg, rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), cardio: Math.round(cardio), act, goal, adj, kcal, prot, fat, carb, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
+  return { kg, rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), cardio: Math.round(cardio), act, goal, adj, kcal, prot, fat, carb, mw, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
 }
 const NGOAL = { loss: "Lose fat: 15% under maintenance", "recomp-loss": "Lose fat, keep muscle: 10% under", recomp: "Build muscle and lose fat: at maintenance", gain: "Build muscle: a small surplus", "gain-slow": "Get stronger: 5% over", maintain: "Maintenance" };
 // put the worked-out numbers in the cached targets now, and in the sheet when they changed
@@ -483,7 +484,7 @@ const F = {
     ["Sleep (last night)"], ["Z","Bedtime","","time"], ["AA","Wake time","","time"], ["AB","Time in bed","","hours"], ["AC","Hours of sleep","","hours",{auto:"AE",autoL:"Shortfall h"}],
     ["AD","Sleep needed","","hours"], ["AF","Sleep performance","%","int"], ["AG","Sleep efficiency","%","int"], ["AH","Sleep consistency","%","int"],
     ["AI","Light","","hours"], ["AJ","Deep (SWS)","","hours"], ["AK","REM","","hours",{auto:"AL",autoL:"Restorative h"}], ["AM","Awake","","hours"], ["AN","Disturbances","","int"],
-    ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["SORE","Soreness","your top 3 muscles, on days that train them","sorelist"]
+    ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["SORE","Soreness","your top 3 muscles, on days that train them","sorelist"], ["HUNG","Hunger","asked only while your goal is fat loss","hunglist"]
   ],
   training: [
     ["Session"], ["G","Session done","fills itself when you log your first set","session"], ["H","Low-priority day","drop sets allowed","yn"], ["BA","Session RPE","1–10, whole session","scale",{min:1,max:10}],
@@ -522,7 +523,8 @@ function dayMuscles(i) {
 const soreFields = i => hiddenF("SORE") ? [] : dayMuscles(i).filter(g => soreCol()[g]).map((g, k) => [soreCol()[g] || "s:" + g, "Soreness: " + g.toLowerCase(), k ? "" : "1 = none, 5 = very", "scale", { min: 1, max: 5 }]);
 // the fields of a section for one day: the soreness placeholder becomes one row per muscle trained that day
 // "Session done" (type session) fills itself from the first logged set, so it is not shown or counted
-const fieldsOf = (key, i) => F[key].flatMap(f => f[3] === "sorelist" ? soreFields(i) : f[3] === "session" ? [] : [f]);
+// Hunger (1.90.0, rule R9): asked only in a cut, because only there does the answer change a suggestion. Kept on this phone.
+const fieldsOf = (key, i) => F[key].flatMap(f => f[3] === "sorelist" ? soreFields(i) : f[3] === "hunglist" ? (goalMode() === "cut" && !hiddenF("HUNG") ? [["s:hunger", "Hunger", "1 = none, 5 = very hungry", "scale", { min: 1, max: 5 }]] : []) : f[3] === "session" ? [] : [f]);
 function hoursIn(v) {
   const s = String(v).trim(); if (!s) return "";
   const m = s.match(/^(\d{1,2})\s*[:h]\s*(\d{1,2})\s*m?$/i);
@@ -599,6 +601,7 @@ function viewToday() {
       if (/class="f (wide)/.test(html)) { flushBuf(); h += html; } else buf.push(html);
     }
     flushBuf();
+    if (key === "morning") h += nightMarks(i);
     const sk = fieldsOf(key, i).some(f => f.length > 1 && skippedF(i, f[0]) && dval(i, f[0]) === "");
     h += n < tot ? `<button type="button" class="linkbtn skiprest" data-act="skiprest" data-sec="${key}">Not today: count the empty ones as done</button>` : sk ? `<button type="button" class="linkbtn skiprest" data-act="unskip" data-sec="${key}">Undo "not today"</button>` : "";
     h += `</div></details>`;
@@ -687,11 +690,51 @@ function baseStat(i, get, opt) {
   return out;
 }
 const BASE = { ready: { col: "AZ", floor: 0.5, need: 10, bad: -1 }, hrv: { col: "U", floor: 0.10, need: 14, bad: -1, ln: true }, rhr: { col: "V", floor: 2, need: 14, bad: 1 } };
-const baseOfSig = (i, k) => { const b = BASE[k]; return baseStat(i, d => { if (illOut(d)) return null; const v = num(dval(d, b.col)); return v == null || (b.ln && v <= 0) ? null : b.ln ? Math.log(v) : v; }, b); };
+const baseOfSig = (i, k) => { const b = BASE[k]; return baseStat(i, d => { if (illOut(d) || (k !== "ready" && wearOut(d))) return null; const v = num(dval(d, b.col)); return v == null || (b.ln && v <= 0) ? null : b.ln ? Math.log(v) : v; }, b); };
 /* autonomic flag (R8): the 7-day HRV is down or the 7-day resting heart rate is up against the person's own baseline.
    The two count once. It never acts alone: it is only a second signal beside a low Readiness check-in (R2). */
 const autoFlag = i => baseOfSig(i, "hrv").flag || baseOfSig(i, "rhr").flag;
 const nightH = i => { const s = num(dval(i, "AC")); if (s != null) return s; const b = num(dval(i, "AB")); return b == null ? null : b - 0.5; };
+
+/* ===== Recovery build steps 5 to 7 (1.90.0; Recovery Encyclopedia 24.4, 24.5, 18.2-18.3, 22.3, 23.5-23.7) =====
+   Every threshold is a Grade D choice. Training words only: the app names no cause and gives no health advice.
+   Day marks = what the person tells the app about one day. They are stored on this phone (gl.marks, by date).
+     alc, heat, tz (zones, + east, - west): last night's context. That night is left out of the HRV and resting heart
+       rate baseline (24.5). tz leaves out 1 day per zone east and half a day per zone west, from 3 zones. heat leaves
+       nights out only when it is frequent (4 or more marks in the 14 days around the night).
+   settings.wearSince (date): a new device. Older nights do not count for the HRV and resting heart rate baseline. */
+let markMemo = null;
+const marksAll = () => { if (!markMemo) { markMemo = ls.get("gl.marks", {}) || {}; queueMicrotask(() => { markMemo = null; }); } return markMemo; };
+const markOf = i => marksAll()[dayKey(i)] || {};
+function setMark(i, k, v) { const all = ls.get("gl.marks", {}) || {}, key = dayKey(i), m = all[key] || {}; if (v == null || v === false || v === "") delete m[k]; else m[k] = v; if (Object.keys(m).length) all[key] = m; else delete all[key]; ls.set("gl.marks", all); markMemo = null; }
+function wearOut(d) {
+  const M = marksAll(), m = M[dayKey(d)] || {};
+  if (m.alc) return true;
+  if (settings.wearSince && dayKey(d) < settings.wearSince) return true;
+  for (let k = 0; k < 12; k++) { const t = (M[dayKey(d - k)] || {}).tz; if (t && Math.abs(t) >= 3 && k < Math.ceil(t > 0 ? t : -t / 2)) return true; }
+  if (m.heat) { let n = 0; for (let k = -7; k <= 6; k++) if ((M[dayKey(d + k)] || {}).heat) n++; if (n >= 4) return true; }
+  return false;
+}
+/* the marks row on the morning check-in. Shown only when HRV or resting heart rate is on Today: a mark changes nothing else. */
+function nightMarks(i) {
+  if (hiddenF("U") && hiddenF("V")) return "";
+  const m = markOf(i), tz = m.tz || 0, on = v => v ? "on" : "";
+  return `<div class="nightmarks" data-k="marks"><div class="pq">Last night<span class="u"> A marked night is left out of your HRV and resting heart rate normal.</span></div>
+    <div class="chips sm"><button type="button" data-rec="alc" class="${on(m.alc)}" aria-pressed="${!!m.alc}">Alcohol</button><button type="button" data-rec="heat" class="${on(m.heat)}" aria-pressed="${!!m.heat}">Hot room</button><button type="button" data-rec="tz" class="${on(tz)}" aria-pressed="${!!tz}">New time zone</button></div>
+    ${tz ? `<div class="chips sm"><button type="button" data-rec="tzdir" data-v="1" class="${on(tz > 0)}">Flew east</button><button type="button" data-rec="tzdir" data-v="-1" class="${on(tz < 0)}">Flew west</button></div><div class="chips sm nums">${[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(v => `<button type="button" data-rec="tzn" data-v="${v}" class="${on(Math.abs(tz) === v)}">${v}</button>`).join("")}</div><div class="sub">Time zones crossed. ${Math.ceil(tz > 0 ? tz : -tz / 2)} night${Math.ceil(tz > 0 ? tz : -tz / 2) === 1 ? "" : "s"} left out.</div>` : ""}</div>`;
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-rec]"); if (!b || !D) return;
+  const a = b.dataset.rec, i = tDay, m = markOf(i);
+  if (a === "alc" || a === "heat") setMark(i, a, m[a] ? null : 1);
+  else if (a === "tz") setMark(i, "tz", m.tz ? null : 3);
+  else if (a === "tzdir") setMark(i, "tz", Math.abs(m.tz || 3) * +b.dataset.v);
+  else if (a === "tzn") setMark(i, "tz", +b.dataset.v * (m.tz < 0 ? -1 : 1));
+  else if (a === "wearnew") { if (b.dataset.v === "0") delete settings.wearSince; else settings.wearSince = isoDay(today0()); saveSettings(); }
+  else if (a === "dlyes" || a === "dlno" || a === "dlundo" || a === "mwyes" || a === "mwno" || a === "mwundo") recReview(a, b);
+  else return;
+  haptic("tap"); render();
+});
 function recRules(i) {
   const rd = num(dval(i, "AZ")), st = num(dval(i - 1, "BE")), h0 = nightH(i), h1 = i > 0 ? nightH(i - 1) : null;
   const lowR = rd != null && rd <= 2, s0 = h0 != null && h0 < 6, s1 = h1 != null && h1 < 6, s4 = h0 != null && h0 < 4, hiSt = st != null && st >= 4;
@@ -801,7 +844,7 @@ function trainHeader() {
   if (!codes.includes(day)) day = codes[0];
   const full = week === 0 ? INTRO[day][1] : (sessNames[day] || day), nm = week === 0 ? full : full.split(" - ")[0], focus = week === 0 ? "" : full.split(" - ").slice(1).join(" - ");
   const rs = dayRows(week, day), tot = rs.reduce((a, x) => a + x.sets, 0), done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0);
-  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (week === 9 ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>${avatarBtn()}</div>
+  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (isDl(week) ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>${avatarBtn()}</div>
     <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button></div>
     <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${dayDone(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
     <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${gymBar()}
@@ -960,11 +1003,13 @@ function r3Of(x) {
   if (!r3Memo.has(x)) r3Memo.set(x, r3Calc(x));
   return r3Memo.get(x);
 }
+const painHi = y => /\bP([3-9]|10)\b/.test(y.flag || "");   // pain 3+ on the lift: it never feeds the readiness rules (R11)
+const illSess = y => { const il = settings.ill, k = y.week + "|" + y.day; return !!il && (il.s2 === k || il.s3 === k); };   // a step-back session (R10)
 function r3Calc(x) {
-  if (x.week < 3 || x.week === 9) return null;
+  if (x.week < 3 || isDl(x.week) || painHi(x) || illSess(x)) return null;
   const f = firstSet(x); if (!f) return null;
   // an earlier session that was itself under par is not part of "expected": without this a lasting drop flags only once
-  const prior = rows.filter(y => y !== x && y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && y.week !== 9 && loggedSets(y) && dnum(x) - dnum(y) <= 21 && !r3Of(y))
+  const prior = rows.filter(y => y !== x && y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && !isDl(y.week) && !painHi(y) && !illSess(y) && loggedSets(y) && dnum(x) - dnum(y) <= 21 && !r3Of(y))
     .sort((a, b) => tkey(b) - tkey(a)).slice(0, 3).map(firstSet).filter(Boolean);
   if (prior.length < 2) return null;
   const avg = a => a.reduce((t, v) => t + v, 0) / a.length;
@@ -1036,7 +1081,7 @@ function coach(x) {
   const L = num(p.load), st = stepFor(x, L);
   const sets = p.s.filter(z => z.reps !== "" && !z.v).map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, w: sLoad(p, z) ?? L }));
   if (!sets.length) return { none: true, reps: lo, hi, t };
-  if (x.week === 9) return { load: Math.max(...sets.map(z => z.w)) || L, reps: lo, t: 3.5, why: "Deload · same load, stop at RIR 3–4, no finisher" };
+  if (isDl(x.week)) return { load: Math.max(...sets.map(z => z.w)) || L, reps: lo, t: 3.5, why: "Deload · same load, stop at RIR 3–4, no finisher" };
   // capacity: best set estimate; later sets are done tired, so they count a little more (about 1 rep per set)
   // lookback: the last 3 sessions. One bad day (3%+ below the session before) holds; two in a row lowers the target.
   const hist = sessionsOf(x).slice(0, 3).map(y => capOf(y, t)).filter(h => h.cap > 0);
@@ -1088,7 +1133,7 @@ function warmup(x, W) {   // full ramp only at the start of the session; already
 }
 /* failure-set calibration (plan): one set to failure per machine or isolation exercise every 3-4 weeks, from week 3 */
 function failDue(x) {
-  if (x.week < 3 || x.week === 9 || x.lpd || x.capped || x.r3cut || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
+  if (x.week < 3 || isDl(x.week) || x.lpd || x.capped || x.r3cut || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
   const past = sessionsOf(x); if (!past.length) return false;
   const lastF = past.find(y => y.s.some(z => z.reps !== "" && num(z.rir) === 0));
   return !lastF || x.week - lastF.week >= 3;
@@ -1696,6 +1741,7 @@ document.addEventListener("click", async ev => {
   for (const e of el._w.ex) { if (Array.isArray(e[5]) && e[5].length === 19 && e[5].some(Number)) await ensureLibrary(e[0], e[5].map(Number)); await addExercise(e[0], +e[1] || 3, e[2] || "8-12", e[3] || "1-2"); }
   el.classList.remove("on");
 });
+const isDl = w => w === 9 || (settings.deloadW || []).includes(w);   // week 9 of the plan, or a deload week the person accepted in the review (R7)
 function applyMode() {
   applyMode0();
   /* after the time / energy / low-priority modes: R3 (first set under par) and the R1 effort cap. The stricter rule wins. */
@@ -1715,6 +1761,7 @@ function applyMode() {
 function applyMode0() {
   const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {};
   rs.forEach(x => { if (x.setsBase == null) x.setsBase = x.sets; if (x.rirBase == null) x.rirBase = x.rir; x.sets = x.setsBase; x.rir = x.rirBase; x.modeNote = ""; x.lpd = ""; x.rirNote = ""; x.capped = false; x.r3cut = false; });
+  if ((settings.deloadW || []).includes(week)) rs.forEach(x => { x.sets = Math.max(1, Math.round(x.setsBase * 0.6)); x.rir = "3–4"; x.rirNote = x.modeNote = "deload week · fewer sets, same loads"; });
   if (m.lpd) {   // plan: first 2 exercises for the priority group, machines or cables, 2-3 sets at 0-1 RIR, drop set or partials on the last set; no heavy free weights, no RDL
     const pri = ["Chest", "Quads", "Back"], g0 = (rs.map(x => exInfo(x).group).find(g => pri.includes(g))) || exInfo(rs[0] || {}).group;
     const ok = x => ["machine", "cable"].includes(eqOf(x.plain)) && !/romanian|RDL/i.test(x.plain);
@@ -1903,6 +1950,104 @@ function soreAbove(w, g) {
    "strength" = Get stronger is the first goal: heavy loads win for strength (Schoenfeld 2017, PMID 28834797; Part 2 load
    rule "5-8 on stable compounds"). So a new block puts compound lifts at 5-8 reps with longer rests. Accessory lifts stay.
    Goals with no research in the encyclopedias yet (Health, Sport, Mobility) change nothing. */
+/* ===== R7 deload ladder and R9 maintenance week, in the Sunday review (Recovery Encyclopedia 23.5-23.7; Grade D rules) =====
+   Lift trend: a lift with 3 or more sessions in the 21 days to the end of week w, where the first work set (e1RM) of the
+   last session is down by the threshold against the first session (14+ days earlier) and the session before it is down too.
+   Left out: deload weeks, eased sessions, lifts with pain 3+, sets over 12 reps or RIR 4+ (see firstSet).
+   Level 2 = 2 or more lifts down 2.5% (5% in a cut) AND a second signal on 7 or more of the last 14 days: Readiness 7-day
+   mean 1 point under the own baseline, or a 7-day sleep mean under 6 h, or the HRV / resting heart rate flag on all 14 days.
+   Needs week 4 or later and Readiness on 10 of the last 14 days. Not within 3 weeks after a deload week, or 2 weeks
+   after a skip. No suggestion within 14 days of an "I feel ill" day (that span and 7 days after). The person accepts or skips.
+   Level 3 = 2 weeks after an accepted deload, 2 or more of those lifts are still 2.5% under their start: one more
+   deload week (in a cut: the maintenance week). Levels 0 and 1 are R3 and R4. Level 4 is not built.
+   R9 (cut only) = 2 of 3 on two 7-day means in a row: Hunger 1 point above the own baseline, Readiness 1 point under,
+   2 or more lifts down 5%. Accept = calories at maintenance for 7 days (automatic targets only).
+   Order with R7 (23.6): hunger raised = maintenance week first; the deload shows beside it only when all 3 are flagged. */
+function liftTrend(w, thr) {
+  const end = (w - 1) * 7 + 6, by = {};
+  for (const y of rows) {
+    if (y.week < 1 || isDl(y.week) || !loggedSets(y) || painHi(y) || illSess(y)) continue;
+    const d = dnum(y); if (d > end || end - d > 21) continue;
+    const f = firstSet(y); if (!f) continue;
+    (by[y.plain + "|" + vk(y)] = by[y.plain + "|" + vk(y)] || []).push({ d, e: f.e, n: y.plain });
+  }
+  const out = [];
+  for (const g of Object.values(by)) { g.sort((a, b) => a.d - b.d); if (g.length < 3) continue;
+    const a = g[0], z = g[g.length - 1], q = g[g.length - 2];
+    if (z.d - a.d >= 14 && z.e <= a.e * (1 - thr) && q.e < a.e) out.push({ n: a.n, base: a.e, drop: 1 - z.e / a.e }); }
+  return out;
+}
+const rvEndIdx = w => Math.min(dailyIndexFor(today0()), (w - 1) * 7 + 6 + 4, D.daily.length - 1);
+function r7Support(i) {
+  let n = 0, auto = 0;
+  for (let k = i - 13; k <= i; k++) { if (k < 0) continue;
+    const b = baseOfSig(k, "ready"), hs = []; for (let j = k; j > k - 7 && j >= 0; j--) { const h = nightH(j); if (h != null) hs.push(h); }
+    if ((b.ready && b.cur != null && b.cur - b.centre <= -1) || (hs.length >= 4 && hs.reduce((a, v) => a + v, 0) / hs.length < 6)) n++;
+    if (autoFlag(k)) auto++; }
+  return auto >= 14 ? 14 : n;
+}
+function deloadSug(w) {
+  const next = w + 1, dl = settings.deloadW || []; if (!D || w < 4 || next > 24 || isDl(next)) return dl.includes(next) ? { on: next } : null;
+  const i = rvEndIdx(w), lastDl = Math.max(0, ...[9, ...dl].filter(v => v < next)), userDl = Math.max(0, ...dl.filter(v => v < next));
+  for (let k = 0; k < 14; k++) if (illOut(i - k)) return null;
+  const cut = goalMode() === "cut", base = (settings.deloadBase || {})[userDl];
+  if (userDl && w === userDl + 2 && base) {   // level 3
+    const end = (w - 1) * 7 + 6, still = Object.entries(base).filter(([n, e0]) => { const ys = rows.filter(y => y.plain === n && y.week > userDl && dnum(y) <= end && loggedSets(y) && firstSet(y)).sort((a, b) => dnum(b) - dnum(a)); return ys.length && firstSet(ys[0]).e < e0 * 0.975; }).map(([n]) => n);
+    if (still.length >= 2) return { lvl: 3, next, lifts: still.map(n => ({ n })), cut };
+  }
+  if (lastDl && next - lastDl <= 3) return null;
+  if (settings.deloadSkip && next - settings.deloadSkip < 2 && next >= settings.deloadSkip) return null;
+  let chk = 0; for (let k = i - 13; k <= i; k++) if (k >= 0 && num(dval(k, "AZ")) != null) chk++;
+  if (chk < 10) return null;
+  const lifts = liftTrend(w, cut ? 0.05 : 0.025); if (lifts.length < 2) return null;
+  if (r7Support(i) < 7) return null;
+  return { lvl: 2, next, lifts, cut };
+}
+const hungerBase = i => baseStat(i, d => illOut(d) ? null : num(dval(d, "s:hunger")), { floor: 0.5, need: 10, bad: 1 });
+function maintSug(w) {
+  if (!D || goalMode() !== "cut") return null;
+  const mw = settings.maintWk, t = isoDay(today0());
+  if (mw && t <= mw.to) return { on: mw };
+  if (mw && t <= isoDay(new Date(new Date(mw.to + "T00:00:00").getTime() + 14 * dayMs))) return null;   // check again 14 days after the week
+  if (settings.maintSkip && t <= isoDay(new Date(new Date(settings.maintSkip + "T00:00:00").getTime() + 14 * dayMs))) return null;
+  const i = rvEndIdx(w); if (i < 25) return null;
+  // in a deficit for 21 days: logged calories under maintenance on average, or the 7-day weight average is lower than 21 days ago
+  const np = nutriPlan(), ks = []; for (let k = i - 20; k <= i; k++) { const v = num(dval(k, "K")); if (v != null) ks.push(v); }
+  const wNow = num(dval(i, "J")), wOld = num(dval(i - 21, "J"));
+  const def = np && ks.length >= 10 ? ks.reduce((a, v) => a + v, 0) / ks.length < np.maint - 100 : wNow != null && wOld != null && wNow < wOld;
+  if (!def) return null;
+  const two = f => f(i) && f(i - 7);
+  const hunger = two(k => { const b = hungerBase(k); return b.ready && b.cur != null && b.cur - b.centre >= 1; });
+  const ready = two(k => { const b = baseOfSig(k, "ready"); return b.ready && b.cur != null && b.cur - b.centre <= -1; });
+  const perf = liftTrend(w, 0.05).length >= 2;
+  if (hunger + ready + perf < 2) return null;
+  return { hunger, ready, perf, kcal: np ? Math.round(np.maint / 10) * 10 : null, auto: settings.nutri === "auto" && !!np };
+}
+function recReviewHTML(w) {
+  let h = ""; const names = a => a.map(l => esc(nice(l.n))).join(" and ");
+  let ms = maintSug(w); const ds = deloadSug(w), d2 = ds && ds.lvl === 3 && ds.cut ? null : ds;
+  const forceM = ds && ds.lvl === 3 && ds.cut && !(ms && ms.on);
+  if (ms && !ms.on && !ms.hunger && d2 && d2.lvl === 2) ms = null;   // 23.6 case A: lifts and readiness down, hunger quiet = the deload week only
+  if (ms && ms.on) h += `<div class="grp" id="rvmaint"><div class="tr"><b>Maintenance week is on</b></div><div class="sub">Calories are at maintenance until ${esc(fmtDate(new Date(ms.on.to + "T00:00:00")))}. Train as planned. Your target goes back by itself.</div><button type="button" class="linkbtn" data-rec="mwundo">Undo</button></div>`;
+  else if (ms || forceM) { const np = nutriPlan(), kcal = ms ? ms.kcal : np ? Math.round(np.maint / 10) * 10 : null, auto = ms ? ms.auto : settings.nutri === "auto" && !!np;
+    const why = ms ? [ms.hunger && "hunger above your normal", ms.ready && "readiness under your normal", ms.perf && "two lifts down"].filter(Boolean).join(", ") + " for 2 weeks in your cut" : "your lifts did not come back after the deload week";
+    h += `<div class="grp" id="rvmaint"><div class="tr"><b>A week at maintenance calories is suggested</b></div><div class="sub">Why: ${why}. ${kcal ? "About " + kcal + " kcal a day for 7 days. " : ""}Train as planned. Then the cut goes on.</div>
+      <div class="dec dec2">${auto ? `<button type="button" class="sug" data-rec="mwyes">Use it</button>` : ""}<button type="button" data-rec="mwno">Skip</button></div>${auto ? "" : `<div class="sub">Your targets are set by hand, so change the calorie target yourself.</div>`}</div>`; }
+  if (d2 && d2.on) h += `<div class="grp" id="rvdeload"><div class="tr"><b>Deload week set for week ${d2.on}</b></div><div class="sub">Fewer sets, same loads, 3–4 reps in reserve. Then back to the normal plan.</div><button type="button" class="linkbtn" data-rec="dlundo" data-w="${d2.on}">Undo</button></div>`;
+  else if (d2 && !(ms && !ms.on && ms.hunger && !(ms.ready && ms.perf))) h += `<div class="grp" id="rvdeload"><div class="tr"><b>${d2.lvl === 3 ? "One more deload week is suggested" : "A deload week is suggested"}</b></div><div class="sub">${names(d2.lifts.slice(0, 3))} ${d2.lvl === 3 ? "are not back to where they were" : "have slipped over the last 3 weeks, and your check-ins are under your normal"}. Week ${d2.next}: about 40% fewer sets, same loads, 3–4 reps in reserve. Every session stays in.</div>
+      <div class="dec dec2"><button type="button" class="sug" data-rec="dlyes" data-w="${d2.next}" data-base="${esc(JSON.stringify(Object.fromEntries(d2.lifts.filter(l => l.base).map(l => [l.n, Math.round(l.base * 10) / 10]))))}">Use it for week ${d2.next}</button><button type="button" data-rec="dlno" data-w="${d2.next}">Skip</button></div></div>`;
+  return h;
+}
+function recReview(a, b) {
+  const w = +b.dataset.w;
+  if (a === "dlyes") { settings.deloadW = [...new Set([...(settings.deloadW || []), w])]; let base = {}; try { base = JSON.parse(b.dataset.base || "{}"); } catch (_) {} if (Object.keys(base).length) settings.deloadBase = Object.assign({}, settings.deloadBase, { [w]: base }); }
+  if (a === "dlno") settings.deloadSkip = w;
+  if (a === "dlundo") { settings.deloadW = (settings.deloadW || []).filter(v => v !== w); if (settings.deloadBase) delete settings.deloadBase[w]; }
+  if (a === "mwyes") settings.maintWk = { from: isoDay(today0()), to: isoDay(new Date(today0().getTime() + 6 * dayMs)) };
+  if (a === "mwno") settings.maintSkip = isoDay(today0());
+  if (a === "mwundo") delete settings.maintWk;
+  saveSettings(); if (a[0] === "m") nutriApply();
+}
 function goalMode() {
   const gs = settings.goals || [], fi = gs.indexOf("fatloss"), mi = gs.indexOf("muscle");
   return fi >= 0 && (mi < 0 || fi < mi) ? "cut" : gs[0] === "strength" ? "strength" : "";
@@ -2061,6 +2206,7 @@ function viewProgress() {
     h += `<section class="card"><div class="ch"><div><h2>Sunday review</h2><div class="sub">Your decision sets the sets for week ${w + 1}. Blue outline = the plan's suggestion. Blank = HOLD. Groups = your top 3 muscles from your setup ranking.</div></div></div>`;
     const r4 = r4Week(w);
     if (r4.length) h += `<div class="grp"><div class="tr"><b>First set under par, 2 sessions in a row</b></div><div class="sub">${r4.map(y => esc(nice(y.plain))).join(" · ")}. Hold the sets for ${r4.length > 1 ? "these lifts" : "this lift"} this week and look at your sleep and food before you add more.</div></div>`;
+    h += recReviewHTML(w);
     for (const [k, [g, sug, dec, idx, vs]] of reviewGroups().entries()) {
       const s = sugOf(w, k), d = rv(w, dec);
       h += `<div class="grp"><div class="tr"><b>${g}</b><span class="sub">${idx ? "Index " + esc(rv(w, idx) || "–") + (rv(w, vs) ? " · " + esc(rv(w, vs)) + " vs last wk" : "") : ""}</span></div>
@@ -2323,13 +2469,14 @@ function records() {
   }
   return out.reverse();
 }
+const illDay = i => { const t = isoDay(dateForIndex(i)), il = settings.ill; return !!(il && t >= il.from && (!il.better || t <= il.better)) || (settings.illLog || []).some(e => t >= e[0] && t <= e[1]); };
 function streaks() {
   const t = today0(); let train = 0, check = 0;
   // training streak: planned sessions done in a row (rest days skip), counting back from the last planned day before or on today
   for (let i = Math.min(D.daily.length - 1, dailyIndexFor(t)); i >= 0; i--) {
     const p = planFor(dateForIndex(i)); if (!p || !p.code) continue;
     const done = dayRows(p.week, p.code).some(loggedSets);
-    if (done) train++; else if (dateForIndex(i).getTime() === t.getTime()) continue; else break;
+    if (done) train++; else if (dateForIndex(i).getTime() === t.getTime() || illDay(i)) continue; else break;   // a day the person said they were ill does not break the streak
   }
   for (let i = Math.min(D.daily.length - 1, dailyIndexFor(t)); i >= 0; i--) {
     if (dval(i, "I") !== "") check++; else if (dateForIndex(i).getTime() === t.getTime()) continue; else break;
@@ -2436,7 +2583,7 @@ function viewMe() {
     <div class="f wide" data-k="calories macros auto worked out manual"><label>Calories and macros<span class="u">${auto ? "Worked out from your body, activity, training and goals. Changes when they change." : "You set calories. Protein and fat follow your bodyweight."}</span></label>${chipsRow("nutri", [["auto", "Work them out for me"], ["", "I set them"]], auto ? "auto" : "")}</div>
     <div class="f wide" data-col="tcal" data-k="calories kcal diet"><label>Calories<span class="u">kcal a day · change when the advice says</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(tgt("Calorie advice"))}</div></div>
     <div class="g3" data-k="macros protein fat carbs carbohydrate"><div><span>Protein g</span><b>${esc(tgt("Protein target") || "–")}</b></div><div><span>Fat g</span><b>${esc(tgt("Fat target") || "–")}</b></div><div><span>Carbs g</span><b>${esc(tgt("Carbohydrate target") || "–")}</b></div></div>
-    ${np ? how([`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training${np.cardio ? ` + ${np.cardio} kcal a day for the cardio you logged (28-day mean)` : ""} = maintenance about ${np.maint} kcal.`, `${NGOAL[np.goal]}${np.adj ? ` (${np.adj > 0 ? "+" : ""}${Math.round(np.adj * 100)}%)` : ""}${num(settings.kcalAdj) ? `, ${settings.kcalAdj > 0 ? "+" : ""}${settings.kcalAdj} kcal from your own changes` : ""}.`, `Protein ${np.pPer} g per kg${np.adj < 0 ? ", higher while losing fat to keep muscle" : ""}${np.heavy ? " (worked out from a BMI 27.5 weight, not your full weight)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, "This is a start point. From week 3 the advice above checks it against your weight trend."], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
+    ${np ? how([`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training${np.cardio ? ` + ${np.cardio} kcal a day for the cardio you logged (28-day mean)` : ""} = maintenance about ${np.maint} kcal.`, `${np.mw ? "Maintenance week until " + settings.maintWk.to + ", then back to your goal" : NGOAL[np.goal]}${np.adj ? ` (${np.adj > 0 ? "+" : ""}${Math.round(np.adj * 100)}%)` : ""}${num(settings.kcalAdj) ? `, ${settings.kcalAdj > 0 ? "+" : ""}${settings.kcalAdj} kcal from your own changes` : ""}.`, `Protein ${np.pPer} g per kg${np.adj < 0 ? ", higher while losing fat to keep muscle" : ""}${np.heavy ? " (worked out from a BMI 27.5 weight, not your full weight)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, "This is a start point. From week 3 the advice above checks it against your weight trend."], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
     <div class="f" data-k="caffeine coffee pre workout"><label>Caffeine before training<span class="u">mg</span></label><div class="ro">${esc(tgt("Caffeine dose") || "–")}</div></div>
     <div class="f" data-k="block date monday week start"><label for="pStart">Week 1 start<span class="u">A Monday. Move it if you miss days.</span></label><input id="pStart" type="date" data-act="start" value="${esc(tgt("Week 1 start"))}"></div>`);
   h += meSec("look", `${esc(skin)} · ${esc((settings.theme || "auto")[0].toUpperCase() + (settings.theme || "auto").slice(1))}`, `
@@ -2449,7 +2596,8 @@ function viewMe() {
       <div class="fx">${how(wh.get, "How to get the zip")}</div><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>`
     : src && src !== "None" ? `<div class="f" data-k="import sync csv export file ${esc(src)} sleep hrv steps"><label>Import a data file<span class="u">Any CSV or zip export. The app finds the date, sleep, HRV, resting heart rate and steps columns. Keeps what you typed.</span></label><label class="btn alt">Choose file<input id="whoopFile" type="file" accept=".zip,.csv,.tsv,.txt,.json" hidden></label>
       <div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>` : !src ? `<p class="fx mrow">Pick yours to see how to import its data.</p>` : ""}
-    <div class="f" data-k="export csv download daily data backup"><label>Export your daily data<span class="u">One CSV file, a row a day. It opens in any spreadsheet, and this app can read it back.</span></label><button type="button" class="btn alt" data-act="dailycsv">Download CSV</button></div>`);
+    <div class="f" data-k="export csv download daily data backup"><label>Export your daily data<span class="u">One CSV file, a row a day. It opens in any spreadsheet, and this app can read it back.</span></label><button type="button" class="btn alt" data-act="dailycsv">Download CSV</button></div>
+    ${src && src !== "None" ? `<div class="f" data-k="new device changed wearable watch ring strap baseline normal"><label>New device?<span class="u">${settings.wearSince ? `Your HRV and resting heart rate normal starts again from ${esc(settings.wearSince)}. It takes about 3 weeks.` : "Devices measure in different ways. Tap this on the day you change, and your HRV and resting heart rate normal starts again."}</span></label>${settings.wearSince ? `<button type="button" class="btn alt" data-rec="wearnew" data-v="0">Undo</button>` : `<button type="button" class="btn alt" data-rec="wearnew" data-v="1">I changed my device today</button>`}</div>` : ""}`);
   h += meSec("import", "Came from another app?", histRow());
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
@@ -2996,7 +3144,7 @@ function freshAsk(x) {
 }
 function liveCalibrate(x, k) {
   x._bump = null;
-  if (k >= x.sets - 1 || x.week === 9) return;
+  if (k >= x.sets - 1 || isDl(x.week)) return;
   if (x.s[k].v === "str") return;   // strength set: no "go lower / go higher" from a near-max single
   const z = x.s[k], q = +z.rir > 4 ? +z.rir : +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
   const c = w * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), target = Math.max(lo, Math.min(hi, coach(x).reps || lo));
