@@ -295,17 +295,17 @@ function nutriApply() {
 /* columns added in 1.26.0: Log AT = machine variant used; Machines K = equipment tags, L = gym tag, M = spare.
    Older sheets are 45 (Log) and 10 (Machines) columns wide, so the grid grows once per sheet before the first read. */
 async function ensureGrid() {
-  const g = ls.get("gl.grid40", {}); if (!settings.sheetId || g[settings.sheetId]) return;
+  const g = ls.get("gl.grid41", {}); if (!settings.sheetId || g[settings.sheetId]) return;   // grid41 (pinned note, Machines N): the check runs once more on each sheet
   const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), reqs = [];
-  for (const [t, n] of [["Log", 47], ["Machines", 13]]) { const sh = (m.sheets || []).find(z => z.properties.title === t)?.properties;
+  for (const [t, n] of [["Log", 47], ["Machines", 14]]) { const sh = (m.sheets || []).find(z => z.properties.title === t)?.properties;
     if (sh && sh.gridProperties.columnCount < n) reqs.push({ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: n - sh.gridProperties.columnCount } }); }
   if (reqs.length) await api("POST", ":batchUpdate", { requests: reqs });
-  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4:AU4", values: [["Machine variant", "Set variants (paused, closegrip ...)"]] }, { range: "Machines!K1:M1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym", "Setup (seat, pad, handles, range)"]] }] });
-  g[settings.sheetId] = 1; ls.set("gl.grid40", g);
+  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4:AU4", values: [["Machine variant", "Set variants (paused, closegrip ...)"]] }, { range: "Machines!K1:N1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym", "Setup (seat, pad, handles, range)", "Pinned note (stays on the card)"]] }] });
+  g[settings.sheetId] = 1; ls.set("gl.grid41", g);
 }
 async function loadAll() {
   await ensureGrid();
-  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:M200", "Log!A5:AU700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
+  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AU700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
   const cardioWas = D ? D.cardio : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
@@ -925,7 +925,7 @@ const vrJoin = x => ((x.vr || "") + (x.ex ? EXSEP + x.ex : "")).trim();
 const vk = y => [y.vr, y.ex].filter(Boolean).join(" · ");
 const variantsOf = n => (D.mach || []).filter(v => v && String(v[0] || "").startsWith(n + VSEP)).map(v => ({ name: v[0].slice(n.length + VSEP.length), gym: v[11] || "" }));
 const machRow = n => (D.mach || []).findIndex(v => v && v[0] === n);
-function machOf(n) { const v = (D.mach || [])[machRow(n)] || []; return { ratio: num(v[1]) ?? 1, start: num(v[2]) ?? 0, step: num(v[3]), bar: num(v[4]), demo: v[5] || "", cal: v[7] || "", sides: v[8] || "", unit: v[9] || "", tags: v[10] || "", gym: v[11] || "", setup: v[12] || "" }; }
+function machOf(n) { const v = (D.mach || [])[machRow(n)] || []; return { ratio: num(v[1]) ?? 1, start: num(v[2]) ?? 0, step: num(v[3]), bar: num(v[4]), demo: v[5] || "", cal: v[7] || "", sides: v[8] || "", unit: v[9] || "", tags: v[10] || "", gym: v[11] || "", setup: v[12] || "", pin: v[13] || "" }; }
 /* units: what the numbers on this machine mean. kg (default), lb, pin (pin or level number), num (a number, unit not known).
    You log the number the machine shows; the app converts only for strength scores. */
 const UNITS = [["kg", "kg"], ["lb", "lb"], ["pin", "Pin / level number"], ["num", "A number, unit not shown"]];
@@ -953,8 +953,14 @@ function tagsOf(key) {
   if (/band|chain/i.test(n)) t.add("band");
   return [...t];
 }
+/* Assisted lifts (Kyle 15 Dec, B10): on an assisted pull-up or dip machine the stack helps, so the load for the strength
+   score is bodyweight minus the number typed. A name with "assist" starts with the switch on. The switch lives in the
+   Equipment box and is stored with the tags as "assist" (or "unassist" to switch a name-based one off); neither is a chip.
+   Bands and chains: the tag gives no score, because the app cannot know the load they add through the rep. */
+const isAssist = key => { const t = tagsOf(key); return t.includes("assist") || (/assist/i.test(baseOf(key)) && !t.includes("unassist")); };
+function setAssist(key, on) { const t = new Set(tagsOf(key)); t.delete("assist"); t.delete("unassist"); if (on && !/assist/i.test(baseOf(key))) t.add("assist"); if (!on && /assist/i.test(baseOf(key))) t.add("unassist"); saveMach(key, { 10: [...t].join(",") }); }
 const hasTag = (key, ...ts) => { const t = tagsOf(key); return ts.some(z => t.includes(z)); };
-const eqSummary = key => tagsOf(key).sort((a, b) => EQTAGS.findIndex(e => e[0] === a) - EQTAGS.findIndex(e => e[0] === b)).map(t => (EQTAGS.find(e => e[0] === t) || [, t])[1]).join(" · ");
+const eqSummary = key => tagsOf(key).filter(t => EQTAGS.some(e => e[0] === t)).sort((a, b) => EQTAGS.findIndex(e => e[0] === a) - EQTAGS.findIndex(e => e[0] === b)).map(t => (EQTAGS.find(e => e[0] === t) || [, t])[1]).join(" · ");
 // one tag on or off -> the old machine fields follow, so the coach, plates and scores keep working
 function setTag(key, tag) {
   const t = new Set(tagsOf(key)), m = machOf(key), was = m.bar != null; t.has(tag) ? t.delete(tag) : t.add(tag);
@@ -1351,6 +1357,8 @@ function eqBox(x) {
   return `<details class="eqbox${T.length ? " eqset" : ""}" data-eqbox ${eqOpen.has(x.plain) ? "open" : ""}><summary><b>Equipment</b><span>${esc(eqSummary(k))}${x.vr ? ` · <i>${esc(x.vr)}</i>` : ""}</span></summary>
     <div class="chips sm eqtags">${EQTAGS.map(([t, l]) => `<button type="button" data-a="eqtag" data-v="${t}" class="${T.includes(t) ? "on" : ""}" aria-pressed="${T.includes(t)}">${l}</button>`).join("")}</div>
     <p class="sub">Mix and match how you did it. The app works out the load from it.</p>
+    ${T.includes("bw") || /assist/i.test(x.plain) || T.includes("assist") ? `<div class="togrow"><button type="button" class="tatog ${isAssist(k) ? "on" : ""}" data-a="assisttog" role="switch" aria-checked="${isAssist(k)}"><span class="trk"><i></i></span>The stack helps me</button></div>${isAssist(k) ? `<p class="sub">Type the number on the stack. Your strength score uses your bodyweight minus that number.</p>` : ""}` : ""}
+    ${T.includes("band") ? `<p class="sub">Bands or chains: the sets are logged, but they give no strength score.</p>` : ""}
     ${plates ? `<div class="togrow"><button type="button" class="tatog ${ta ? "on" : ""}" data-a="tatoggle" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button></div>${T.includes("uni") ? `<p class="sub">One arm / one leg: you train one side at a time. Type what that one side lifts.</p>` : sidesPick(k, 'data-a="eachtog" data-k')}` : ""}
     <label class="sides vsel"><span>Machine</span><select data-a="variant" aria-label="Which machine">${[["", "Standard"], ...vs.map(v => [v.name, v.name + (v.gym ? " · " + v.gym : "")])].map(([v, l]) => `<option value="${esc(v)}" ${(x.vr || "") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}<option value="__new">＋ Save as a new machine…</option></select></label>
     <button type="button" class="linkbtn machsharebtn" data-act="machshare" data-k="${esc(k)}">Share this machine (link or QR code)</button>
@@ -1375,11 +1383,13 @@ function setupBox(x) {
 const SETUP_F = [["machine", "Machine"], ["seat", "Seat"], ["pad", "Pad"], ["handles", "Handles"], ["range", "Range"], ["other", ""]];
 function setupParse(t) { const o = {}; String(t || "").split(" · ").forEach(p => { const f = SETUP_F.find(([k, l]) => l && p.startsWith(l + " ")); if (f) o[f[0]] = p.slice(f[1].length + 1); else if (p) o.other = (o.other ? o.other + " " : "") + p; }); return o; }
 function setupLine(x, p) {
-  const m = machOf(mk(x)), su = m.setup, who = x.vr || "", has = tagsOf(mk(x)).some(t => ["pin", "plate", "cable", "smith"].includes(t));
-  const head = `<div class="mach">${who ? `<b>${esc(who)}</b>` : p.machine && !su ? `<b>Machine</b> ${esc(p.machine)}` : ""}${su ? `<span class="setup"><b>${who ? "Setup" : "Machine"}</b> ${esc(su.replace(/^Machine /, ""))}</span>` : ""}${has || su ? `<button type="button" class="linkbtn" data-a="setupedit">${su ? "Edit setup" : "Add setup"}</button>` : ""}${demoBtn(x)}</div>`;
+  /* Pinned note (Kyle 15 Dec, B3): one note of 40 characters per machine that stays on the card every week (straps, a cue).
+     Machines column N. It is edited and cleared in the same box as the set-up. */
+  const m = machOf(mk(x)), su = m.setup, pin = m.pin, who = x.vr || "", has = tagsOf(mk(x)).some(t => ["pin", "plate", "cable", "smith"].includes(t));
+  const head = `<div class="mach">${who ? `<b>${esc(who)}</b>` : p.machine && !su ? `<b>Machine</b> ${esc(p.machine)}` : ""}${su ? `<span class="setup"><b>${who ? "Setup" : "Machine"}</b> ${esc(su.replace(/^Machine /, ""))}</span>` : ""}${pin ? `<span class="pinnote"><b>Note</b> ${esc(pin)}</span>` : ""}<button type="button" class="linkbtn" data-a="setupedit">${has || su ? (su ? "Edit setup" : "Add setup") : pin ? "Edit note" : "Add note"}</button>${demoBtn(x)}</div>`;
   if (!x._sedit) return head;
   const o = setupParse(su);
-  return head + `<div class="msetup setupedit"><div class="mq">${esc(who || nice(x.plain))}: your setup</div><div class="sgrid">${SETUP_F.map(([k, l]) => `<label><span>${l || "Other"}</span><input type="text" class="txt" data-sf="${k}" value="${esc(o[k] || "")}" maxlength="${k === "other" || k === "machine" ? 60 : 24}" placeholder="${k === "other" ? "e.g. back rest 2" : k === "machine" ? "Brand and model" : "–"}"></label>`).join("")}</div>
+  return head + `<div class="msetup setupedit"><div class="mq">${esc(who || nice(x.plain))}: your ${has || su ? "setup" : "note"}</div><div class="sgrid${has || su ? "" : " noteonly"}">${SETUP_F.map(([k, l]) => `<label><span>${l || "Other"}</span><input type="text" class="txt" data-sf="${k}" value="${esc(o[k] || "")}" maxlength="${k === "other" || k === "machine" ? 60 : 24}" placeholder="${k === "other" ? "e.g. back rest 2" : k === "machine" ? "Brand and model" : "–"}"></label>`).join("")}<label class="pinf"><span>Pinned note</span><input type="text" class="txt" data-sf="pin" value="${esc(pin)}" maxlength="40" placeholder="Stays on the card, e.g. use straps"></label></div>
     <p class="sub">Saved to this machine${m.gym ? " at " + esc(m.gym) : ""}. Next time you pick it, the setup comes with it.</p><div class="row2"><button type="button" class="linkbtn" data-a="setupedit">Cancel</button><button type="button" class="btn alt" data-a="setupsave">Save</button></div></div>`;
 }
 /* Gyms (1.40.0, feedback item 10, agreed 13 Dec 14:25-14:35). Only gyms are stored (name + where, optional), in this
@@ -3051,6 +3061,7 @@ document.addEventListener("click", async ev => {
     if (cur.length) mx[x.plain] = cur; else delete mx[x.plain]; saveSettings(); rerender(); return; }
   if (a === "platetog") { const on = machOf(mk(x)).bar == null; saveMach(mk(x), on ? { 4: "0", 9: "kg", 3: "" } : { 4: "", 3: "" }); x._setup = on; rerender(); return; }
   if (a === "minp") { saveMach(mk(x), { 3: plateStep(mk(x), +b.dataset.v) }); x._setup = false; rerender(); return; }
+  if (a === "assisttog") { eqOpen.add(x.plain); setAssist(mk(x), !isAssist(mk(x))); rerender(); return; }
   if (a === "tatoggle") {
     const li = libRowOf(x.plain); if (li < 0) { alertMsg("This exercise is not in the library yet."); return; }
     const on = !isTA(x); const v = D.lib[li]; while (v.length < 21) v.push(""); v[20] = on ? "TA" : ""; ls.set("gl.cache", D);
@@ -3080,7 +3091,7 @@ document.addEventListener("click", async ev => {
   if (a === "var") { x._var = b.dataset.v || ""; rerender(); return; }
   if (a === "setupedit") { x._sedit = !x._sedit; rerender(); return; }
   if (a === "setupsave") { const box = b.closest(".setupedit"), v = SETUP_F.map(([k, l]) => { const t = box.querySelector(`[data-sf="${k}"]`).value.trim().replace(/[·|]/g, " "); return t ? (k === "other" ? t : l + " " + t) : ""; }).filter(Boolean).join(" · ");
-    saveMach(mk(x), { 12: v }); x._sedit = false; rerender(); return; }
+    saveMach(mk(x), { 12: v, 13: (box.querySelector("[data-sf=pin]")?.value || "").trim().slice(0, 40) }); x._sedit = false; rerender(); return; }
   if (a === "save") {
     haptic("tap");
     const k = +setEl.dataset.k, on = setEl.querySelector(".rir .on"), cur = x.s[k], coSave = coach(x);
@@ -4731,9 +4742,10 @@ function blendE1(list, now) {
 }
 // every logged set of one row as an estimate (effective load: pulley ratio, scale start weight; bodyweight for dips, pull-ups, standing calf)
 function rowSets(y, st, bw, ref) {
-  const out = [], fam = e1Fam(y.plain, st);
+  const out = [], fam = e1Fam(y.plain, st), T = tagsOf(mk(y)), assist = st.bw && isAssist(mk(y));
+  if (T.includes("band")) return out;   // bands or chains: no score
   for (const z of y.s) { if (z.reps === "" || !(+z.reps > 0)) continue;
-    let w = trueLoad(y, sLoad(y, z)); if (w == null) continue; if (machOf(mk(y)).sides === "uni") w *= 0.9; if (st.bw) w += bw;
+    let w = trueLoad(y, sLoad(y, z)); if (w == null) continue; if (machOf(mk(y)).sides === "uni") w *= 0.9; if (st.bw) w = assist ? bw - w : w + bw; if (!(w > 0)) continue;
     const q = z.v === "str" ? 1 : z.rir === "" ? null : effQ(+z.rir), x = setE1(w, +z.reps, q, fam, ref); x.top = { w: sLoad(y, z), r: +z.reps }; x.di = dIndexOf(y); x.sk = tkey(y); out.push(x); }
   return out;
 }
@@ -4991,7 +5003,7 @@ function openMuscle(g) {
     const opts = G.parts.map(q => ({ q, need: q.used + (t.next - G.score) * G.cs / (q.c * q.e.w) + 0.3 })).filter(o => o.need <= 100 && o.need > o.q.e.score && !(o.q.e.sig >= 0.25 && o.q.ref != null && o.need > o.q.ref + 25)).sort((a2, b2) => a2.q.e.score - b2.q.e.score);
     const o = opts[0] || { q: G.parts.find(q => !q.guard), need: 100 }, p = o.q, need = o.need, e = p.e, e1 = e1For(e.st, Math.min(100, need), e.bw);
     const [lo, hi] = range((e.y || {}).reps || "8-12"), R = Math.round((lo + hi) / 2), m = machOf(e.mkey);
-    let w = loadFor(e1, R, e1Fam(e.name, e.st)); if (e.st.bw) w -= e.bw; w = w / sideK(e.mkey) / (m.sides === "uni" ? 0.9 : 1); w = (w - (m.cal === "scale" ? m.start : 0)) / (m.ratio || 1);
+    let w = loadFor(e1, R, e1Fam(e.name, e.st)); if (e.st.bw) w = isAssist(e.mkey) ? Math.max(0, e.bw - w) : w - e.bw; w = w / sideK(e.mkey) / (m.sides === "uni" ? 0.9 : 1); w = (w - (m.cal === "scale" ? m.start : 0)) / (m.ratio || 1);
     if (m.unit === "lb" && m.cal !== "scale") w = w / 0.4536;   // the stack shows lb: say it in lb
     const stp = m.step || 2.5; w = Math.ceil(w / stp) * stp;
     tip = `<div class="nexttip"><b>Next: ${esc(t.nextLabel)}</b> ${esc(nice(e.name))} at <b>${esc(fmtL(e.mkey, w))} × ${R}</b> to failure gets you there.</div>`;
@@ -5129,7 +5141,7 @@ function factLines(f, L, nm, rnd, seen, key) {
       setdesc: f.bigSet ? (f.bigSet.uni ? kg(f.bigSet.w / 2) + " each arm" : kg(f.bigSet.w)) + " × " + f.bigSet.r : "" }; };
   // every template for this metric × every thing that fits (1 to 5 of it); pairs the user has seen go last
   const mass = m => { if (!M[m]) return null; const ts = TPL.filter(t => t.m === m), its = fits(ALL, M[m]); const c = [];
-    for (const t of ts) for (const it of its) if (!t.k || t.k.includes(it.k)) c.push({ th: [it.th], pair: t.id + "|" + it.s, t: cap(t.t.replace(/\{(\w+)\}/g, (_, k) => String(slot(m, it)[k] ?? ""))) });
+    for (const t of ts) for (const it of its) if (!t.k || t.k.includes(it.k)) c.push({ th: [it.th], pair: t.id + "|" + it.s, t: cap(t.t.replace(/\{(\w+)\}/g, (_, k) => String(slot(m, it)[k] ?? "")).replace(/\b1 (set|rep)s\b/g, "1 $1")) });
     const fresh = c.filter(x => !pairs.has(x.pair)); return take(fresh.length ? fresh : c); };
   const F = {
     passed: () => take(P(ALL).filter(it => it.v >= 10000 && L.life >= it.v && L.life - f.ton < it.v).sort((a, b) => b.v - a.v).map(it => ({ th: [it.th], t: `Big one: add up everything you've ever logged and it now outweighs ${one(it)} (${nfmt(it.v / 1000)} t). You did that, one rep at a time.` })), true),
@@ -5774,8 +5786,8 @@ document.addEventListener("change", ev => { if (ev.target.id === "calTwo") $("ca
 function saveMach(n, vals) {
   let i = machRow(n); D.mach = D.mach || [];
   if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; }
-  const row = D.mach[i]; while (row.length < 13) row.push(""); Object.assign(row, vals); ls.set("gl.cache", D);
-  enqueue([{ range: `Machines!A${i + 2}:M${i + 2}`, values: [row.slice(0, 13).map(v => textSafe(String(v ?? "")))] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])]);
+  const row = D.mach[i]; while (row.length < 14) row.push(""); Object.assign(row, vals); ls.set("gl.cache", D);
+  enqueue([{ range: `Machines!A${i + 2}:N${i + 2}`, values: [row.slice(0, 14).map(v => textSafe(String(v ?? "")))] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])]);
 }
 /* plate-loaded (Bar kg set): the step is the smallest plate the person can add. Per-side machines step by one plate, others by a pair.
    Only the step is stored (Machines col D); the plate is worked back from it, so the sheet needs no new column. */

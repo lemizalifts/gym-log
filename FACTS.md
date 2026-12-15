@@ -15,10 +15,20 @@ known: UK (£1 coins, 8.75 g) and US (quarters, 5.67 g, $0.25).
 p person, o object, v vehicle, l landmark; region empty = worldwide, gb/us/in = local only). **templates**: sentence
 formulas per metric (top set, biggest set, one lift's total, session, week, everything logged, average rep, Moon, Mars)
 with slots {lift} {load} {reps} {sets} {total} {thing} {setdesc} {x}. A line = one formula + one thing that fits 1 to 5
-times. The app stores every formula+thing pair a user has seen and picks unseen pairs first. With 420 things and 57
+times. The app stores every formula+thing pair a user has seen and picks unseen pairs first. With 518 things and 61
 formulas, Kyle's current numbers give about 3,950 different lines; more things or formulas plug in with no code change.
 Weights are typical adult or standard values. Wikidata's mass data was tried for bulk import on 15 Dec and rejected: it mixes
 birth and adult weights (tiger 1.2 kg, Asian elephant 95 kg), so every added thing must be checked by hand.
+
+Bulk import of 15 Dec (98 animals, 518 things in total). An animal was added only when all four checks passed:
+1. The weight is the adult body mass in the Amniote life-history database (Myhrvold et al. 2015, released CC0, so no
+   credit line is needed). That value, rounded, is the one stored.
+2. A second data set (AnAge or PanTHERIA) gives an adult weight within 35% of it. These two were read to check only.
+3. The value is inside the adult range known from general reference works (this caught a sea otter at 0.9 kg).
+4. People know the animal by name (Wikipedia pages in 45+ languages was the first filter, then a hand pick).
+About 1,000 species of 1.5 kg or more pass checks 1 and 2, but most have names few people know (hirola, dibatag,
+tucuxi), so they stay out. Snakes and lizards stay out too: the data sets agree with each other on values that are
+false (black mamba 31 kg, ball python 9 kg), because they copy from one another.
 
 ## Moon and Mars
 Same push, weaker gravity: mass lifted = load × 9.81 ÷ g. Moon g = 1.62 (6.1×), Mars g = 3.71 (2.6×). C.
