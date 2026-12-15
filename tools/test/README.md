@@ -32,6 +32,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | baseline | shared baseline function (Recovery 24.2), Readiness against the own normal, autonomic second signal |
 | any-wearable | import from any wearable file by column headers, daily data export |
 | sleep-hold | rule R6: a week of short sleep or 2 weeks of raised stress holds the load |
+| pain-actions | rule R11: pain 3 to 5 offers a lower load, 6+ stops the lift and offers a swap |
 | session-done | 1.79.0: session-done screen, STR strength sets, competition looks a/b/c |
 | feedback-15dec | 15 Dec feedback: Progress week, unscored lifts, guard per muscle, swap in later weeks, partials / hold strip, Cardio day detail, dumbbell label |
 
