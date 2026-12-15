@@ -1,4 +1,4 @@
-/* 1.83.0: reps race bar under the reps field (TR7) and plates that slide on when the load changes (TR4). */
+/* 1.83.0 batch: reps race bar under the reps field (TR7) and plates that slide on when the load changes (TR4). */
 const { open, check } = require('../lib.js');
 const fill = (v, load, sets) => { while (v.length < 47) v.push(''); v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
 const mut = D => { D.log.filter(r => r[0] === '1' && r[1] === 'D1').forEach(r => fill(r, '50', Array.from({ length: +r[3] || 3 }, () => ['10', '1']))); D.log.filter(r => r[0] === '2' && r[1] === 'D1').forEach(r => { r[6] = '50 x 10, 10, 10'; }); };   // col G = the sheet's "last week" text
