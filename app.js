@@ -224,35 +224,52 @@ function bwNow() {   // mean of the weights logged in the 7 days up to the lates
   if (ws.length) { const last = ws[ws.length - 1][0], wk = ws.filter(([i]) => i > last - 7).map(w => w[1]); return Math.round(wk.reduce((a, b) => a + b, 0) / wk.length * 10) / 10; }
   return num(tgt("Start bodyweight")) || num(settings.weight) || null;
 }
-/* ===== Cardio rules (1.54.0): the coach now reads the Cardio tab. Source: Hypertrophy Encyclopedia 2026.1, Part 4 =====
-   (Wilson 2012, PMID 22002517; Schumann 2022, PMID 34757594; Lundberg 2022, PMID 35476184) and its practical rule:
-   up to about 150 min a week shows no detectable cost to muscle; running costs more than cycling, incline walking or
-   rowing; keep hard cardio 6-24 h away from leg training or do it after lifting; cut cardio before lifting; conditioning
-   goals make cardio a first-rank item.
-   Rule 1 (energy): with automatic targets, logged cardio is added to maintenance, as the mean of the last 28 days so the
-   target does not jump day to day. Net cost above rest: easy 3, moderate 5, hard 7 MET [EXTRAPOLATION, same method as
-   the 4 MET used for lifting]. No cardio logged = no change.
-   Rule 2 (dose): Plan > Cardio and the Sunday review say where the last 7 days stand against 150 min. With a cardio or
-   fitness goal there is no cap. Rule 3 (leg day): a run or a hard session today or yesterday puts one line on leg lifts. */
-const CARDIO_MET = { easy: 3, mod: 5, hard: 7 }, CARDIO_CAP = 150;
+/* ===== Cardio rules (1.54.0, corrected in 1.94.0): the coach reads the Cardio tab =====
+   Source: Conditioning Encyclopedia Part 23.1 and 23.4 (Schumann 2022, PMID 34757594, for muscle size). The 1.54.0 rules
+   came from Hypertrophy 2026.1 Part 4; the Conditioning research corrected three points: 150 min a week is the top of
+   the range that trials tested and not a limit, "running costs more than cycling" fails for muscle, and the flat
+   3 / 5 / 7 energy values fail for Run and Stair climber.
+   Rule 1 (energy): with automatic targets, logged cardio is added to maintenance as the mean of the last 28 days.
+   Net cost above rest comes from the Type x Effort table below; 75% of the result is credited (free-living trials lose
+   30-65% of the predicted loss). No cardio logged = no change. Session calories are never shown.
+   Rule 2 (dose): Plan > Cardio and the Sunday review give the minutes of the last 7 days. "Cut cardio first" shows
+   only when all three are true: the first goal is Build muscle or Get stronger, the coach has flagged a stalled leg
+   lift, and cardio is over 150 min or 4+ sessions in the 7 days.
+   Rule 3 (leg day): one line on leg lifts. Same day, cardio entered before the lift: a run of 20+ min, any Hard
+   session, a Moderate session of 30+ min or an Easy session of 45+ min. Yesterday: a Hard run or sprint session, a run
+   of 60+ min (45+ with fewer than 4 runs in 28 days) or any session of 90+ min. The minute thresholds are the
+   editor's [EXTRAPOLATION]. The entry time is Cardio column G ("Time", HH:MM). */
+const CARDIO_MET = { "Run": [6, 7, 9], "Stair climber": [4, 6, 8], "Cross-trainer": [3, 5, 8] }, CARDIO_MET0 = [3, 5, 7], CARDIO_CREDIT = 0.75, CARDIO_CAP = 150;
+const cardioMet = (type, eff) => (CARDIO_MET[type] || CARDIO_MET0)[Math.max(0, ["easy", "mod", "hard"].indexOf(eff))];
 function cardioSince(days) {   // sessions in the last N days (today included)
   const from = isoDay(new Date(today0().getTime() - (days - 1) * dayMs)), to = isoDay(today0());
   return ((D && D.cardio) || []).filter(r => r && r[0] && r[0] >= from && r[0] <= to && num(r[2]) > 0);
 }
-function cardioKcalDay(kg) { const rs = cardioSince(28); return rs.reduce((a, r) => a + num(r[2]) * (CARDIO_MET[r[3]] || 3) * kg / 60, 0) / 28; }
-const cardioGoal = () => (settings.goals || []).some(g => g === "cardio" || g === "fitness");
+function cardioKcalDay(kg) { const rs = cardioSince(28); return CARDIO_CREDIT * rs.reduce((a, r) => a + num(r[2]) * cardioMet(r[1], r[3]) * kg / 60, 0) / 28; }
+const isRun = r => /^run/i.test(r[1] || "");
+const legLift = x => { const e = libList().find(v => v.name === x.plain); return !!e && Math.max(pbGcred(e.cred, "Quads"), pbGcred(e.cred, "Hamstrings"), pbGcred(e.cred, "Glutes")) >= 1; };
+function legStall() {   // the coach's own stall flag (3 sessions inside 1%) on a leg lift of this plan week
+  const p = planFor(today0()); if (!p) return false;
+  try { return rows.some(x => x.week === p.week && legLift(x) && coach(x).stalled); } catch (e) { return false; }
+}
 function cardioNote() {
   const rs = cardioSince(7); if (!rs.length) return "";
-  const tot = Math.round(rs.reduce((a, r) => a + num(r[2]), 0)), run = rs.some(r => /^run/i.test(r[1] || ""));
-  if (cardioGoal()) return `${tot} min of cardio in the last 7 days. Cardio is one of your goals, so the coach sets no cap on it.`;
-  return tot > CARDIO_CAP ? `${tot} min of cardio in the last 7 days. Up to about ${CARDIO_CAP} min a week shows no cost to muscle. Above that, if you must drop something, cut cardio before lifting.${run ? " Running costs more than cycling, incline walking or rowing." : ""}`
-    : `${tot} min of cardio in the last 7 days. At this dose there is no detectable cost to muscle.${run ? " Running costs more than cycling, incline walking or rowing." : ""}`;
+  const tot = Math.round(rs.reduce((a, r) => a + num(r[2]), 0)), g = (settings.goals || [])[0];
+  const cut = (g === "muscle" || g === "strength") && (tot > CARDIO_CAP || rs.length >= 4) && legStall();
+  return `${tot} min of cardio in the last 7 days. Inside the range that trials tested, cardio shows no cost to muscle size.${cut ? " A leg lift has stalled for 3 sessions. If you drop something, cut cardio first." : ""}`;
 }
-function cardioLegLine(x) {   // leg lifts only: a run or a hard session today or yesterday
+const cardioTime = r => { const m = /^(\d{1,2}):(\d{2})/.exec(String((r && r[6]) || "")); return m ? +m[1] * 60 + +m[2] : null; };
+function cardioLegHit() {   // the session that triggers the leg-day line, or null
+  if (!D || !(D.cardio || []).length) return null;
+  const t = isoDay(today0()), y = isoDay(new Date(today0().getTime() - dayMs)), now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+  const rs = D.cardio.filter(r => r && num(r[2]) > 0), runs28 = cardioSince(28).filter(isRun).length;
+  const same = rs.find(r => { const m = num(r[2]), at = cardioTime(r); return r[0] === t && (at == null || at <= nowMin) && (r[3] === "hard" || (isRun(r) && m >= 20) || (r[3] === "mod" && m >= 30) || m >= 45); });
+  return same || rs.find(r => { const m = num(r[2]); return r[0] === y && ((r[3] === "hard" && (isRun(r) || /sprint/i.test((r[1] || "") + " " + (r[4] || "")))) || (isRun(r) && m >= (runs28 < 4 ? 45 : 60)) || m >= 90); }) || null;
+}
+function cardioLegLine(x) {   // today's leg lifts that still have sets to do; never on upper-body lifts, never from steps
   if (!D || !(D.cardio || []).length || !(p => p && p.week === x.week && p.code === x.day)(planFor(today0()))) return "";
-  const e = libList().find(v => v.name === x.plain); if (!e || Math.max(pbGcred(e.cred, "Quads"), pbGcred(e.cred, "Hamstrings"), pbGcred(e.cred, "Glutes")) < 1) return "";
-  const y = isoDay(new Date(today0().getTime() - dayMs)), hit = D.cardio.find(r => r && (r[0] === isoDay(today0()) || r[0] === y) && num(r[2]) > 0 && (r[3] === "hard" || /^run/i.test(r[1] || "")));
-  return hit ? `<div class="wu"><b>Cardio</b> ${esc(hit[1])} ${hit[0] === y ? "yesterday" : "today"}: this lift can be under par. Next time do hard cardio after lifting, or 6+ hours away from leg work.</div>` : "";
+  if (!legLift(x) || (x.sets && loggedSets(x) >= x.sets)) return "";
+  return cardioLegHit() ? `<div class="wu"><b>Cardio earlier:</b> reps may be 1-3 lower. Next time lift first, or leave 6+ hours, or use another day.</div>` : "";
 }
 const expLevel = () => (typeof OB_EXP !== "undefined" && (OB_EXP.find(e => e[0] === settings.exp) || [])[2]) || "int";
 function nutriPlan() {
@@ -6179,21 +6196,23 @@ document.addEventListener("click", ev => {
 boot();
 /* ================= Plan › Cardio: steps + a plain cardio log =================
    Steps live in Daily AX (the same cell Whoop / Garmin / Fitbit imports fill). Cardio goes to a "Cardio" tab, one row
-   per session: Date, Type, Minutes, Effort, Details, Avg HR. Data only for now: the coach does not act on it yet. */
+   per session: Date, Type, Minutes, Effort, Details, Avg HR, Time (1.94.0: the time of day of the session, HH:MM, for the
+   leg-day line). The coach reads it: see "Cardio rules" above. */
 const CARDIO_T = [["Incline walk"], ["Stair climber"], ["Bike"], ["Rower"], ["Cross-trainer"], ["Run"], ["Other"]].map(a => a[0]);
-const CARDIO_E = [["easy", "Easy", "can talk in full sentences"], ["mod", "Moderate", "short sentences"], ["hard", "Hard", "a few words"]];
+const CARDIO_E = [["easy", "Easy", "can talk in full sentences"], ["mod", "Moderate", "can talk, but only in short sentences"], ["hard", "Hard", "a few words"]];
 const cdForm = { t: "Incline walk", e: "easy" };
+const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 const stepGoal = () => +settings.stepGoal || ({ desk: 7000, some: 8000, most: 10000, hard: 12000 })[settings.activity] || 8000;
 let cdLoading = false;
 async function loadCardio() {
   if (cdLoading) return; cdLoading = true;
-  try { const [v] = await getRanges(["Cardio!A2:F1000"]); D.cardio = v || []; } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  try { const [v] = await getRanges(["Cardio!A2:G1000"]); D.cardio = v || []; } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
   cdLoading = false; ls.set("gl.cache", D); nutriApply(); if (route === "plan") render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;
   await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "Cardio" } } }] });
-  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Cardio!A1:F1", values: [["Date", "Type", "Minutes", "Effort", "Details", "Avg HR"]] }] });
+  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Cardio!A1:G1", values: [["Date", "Type", "Minutes", "Effort", "Details", "Avg HR", "Time"]] }] });
   D.cardio = [];
 }
 /* steps chart (1.36.0): y axis with round step counts and the goal line, x axis with the days; tap a day to see its count */
@@ -6225,7 +6244,7 @@ function viewCardio() {
   const mins = e => wk.filter(({ r }) => r[3] === e).reduce((a, { r }) => a + (num(r[2]) || 0), 0), tot = mins("easy") + mins("mod") + mins("hard");
   const eff = v => (CARDIO_E.find(e => e[0] === v) || [, v])[1], dn = dt => ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][dt.getDay()];
   const stepsVal = ti >= 0 && ti < (D.daily || []).length ? esc(String(dval(ti, "AX"))) : "";
-  const list = wk.length ? `<div class="plist cl-list">${wk.map(({ r, k }) => `<div class="cditem"><span><b>${esc(r[1])} · ${esc(r[2])} min</b><span class="sub">${esc(fmtDate(new Date(r[0] + "T00:00")))} · ${esc(eff(r[3]))}${r[5] ? " · " + esc(r[5]) + " bpm" : ""}${r[4] ? " · " + esc(r[4]) : ""}</span></span><button type="button" class="iconbtn" data-cddel="${k}" aria-label="Delete">✕</button></div>`).join("")}</div>` : `<p class="sub">No cardio logged since Monday.</p>`;
+  const list = wk.length ? `<div class="plist cl-list">${wk.map(({ r, k }) => `<div class="cditem"><span><b>${esc(r[1])} · ${esc(r[2])} min</b><span class="sub">${esc(fmtDate(new Date(r[0] + "T00:00")))} · ${r[6] ? esc(String(r[6]).slice(0, 5)) + " · " : ""}${esc(eff(r[3]))}${r[5] ? " · " + esc(r[5]) + " bpm" : ""}${r[4] ? " · " + esc(r[4]) : ""}</span></span><button type="button" class="iconbtn" data-cddel="${k}" aria-label="Delete">✕</button></div>`).join("")}</div>` : `<p class="sub">No cardio logged since Monday.</p>`;
   const note = cardioNote() ? `<p class="sub" id="cdnote">${esc(cardioNote())}</p>` : "";
   const effSeg = `<div class="cl-seg" data-cd="e">${CARDIO_E.map(([v, l, d]) => `<button type="button" data-v="${v}" class="${cdForm.e === v ? "on" : ""}">${l}<small>${d}</small></button>`).join("")}</div>`;
   const stepForm = `<div class="cl-g3"><label class="cl-f"><span class="cl-lab">Today</span><input id="cdSteps" inputmode="numeric" class="cl-in" value="${stepsVal}" placeholder="0"></label><label class="cl-f"><span class="cl-lab">Daily goal</span><input id="cdGoal" inputmode="numeric" class="cl-in" value="${g}"></label><button type="button" class="btn" data-act="cdsteps" style="height:48px">Save</button></div>`;
@@ -6240,7 +6259,7 @@ function viewCardio() {
     <section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
       <div class="cl-lab" style="margin-top:14px">Minutes</div><div class="cl-pre">${[15, 20, 30, 45, 60].map(v => `<button type="button" data-cdmin="${v}">${v}</button>`).join("")}<input id="cdMin" inputmode="numeric" class="cl-in" placeholder="other"></div>
       <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}
-      <details class="more"><summary>Heart rate and details</summary><div class="cl-g2" style="margin-top:4px"><label class="cl-f"><span class="cl-lab">Avg heart rate</span><input id="cdHr" inputmode="numeric" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Details</span><input id="cdDet" type="text" class="cl-in t" maxlength="80" placeholder="optional" style="height:48px"></label></div></details>${save}</section>
+      <details class="more"><summary>Time, heart rate and details</summary><label class="cl-f" style="margin-top:4px"><span class="cl-lab">Time of the session</span><input id="cdTime" type="time" class="cl-in" value="${hhmm(new Date())}"></label><div class="cl-g2" style="margin-top:8px"><label class="cl-f"><span class="cl-lab">Avg heart rate</span><input id="cdHr" inputmode="numeric" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Details</span><input id="cdDet" type="text" class="cl-in t" maxlength="80" placeholder="optional" style="height:48px"></label></div></details>${save}</section>
     <section class="card"><div class="nutlabel">Sessions since Monday</div>${list}<details class="more"><summary>Type in steps or change the goal</summary>${stepForm}</details></section>`;
 }
 document.addEventListener("input", ev => { if (ev.target.id === "cdMin") document.querySelectorAll("[data-cdmin].on").forEach(z => z.classList.remove("on")); });
@@ -6248,7 +6267,7 @@ document.addEventListener("click", async ev => {
   const pm = ev.target.closest("[data-cdmin]"); if (pm) { $("cdMin").value = pm.dataset.cdmin; pm.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === pm)); return; }
   const c = ev.target.closest("[data-cd] button"); if (c) { cdForm[c.parentElement.dataset.cd] = c.dataset.v; c.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === c)); return; }
   const del = ev.target.closest("[data-cddel]");
-  if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = ["", "", "", "", "", ""]; enqueue([{ range: `Cardio!A${k + 2}:F${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
+  if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = ["", "", "", "", "", "", ""]; enqueue([{ range: `Cardio!A${k + 2}:G${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
   const b = ev.target.closest("[data-act=cdsteps],[data-act=cdsave]"); if (!b) return;
   if (b.dataset.act === "cdsteps") {
     const g = Math.round(num($("cdGoal").value)); if (g >= 1000) { settings.stepGoal = g; saveSettings(); }
@@ -6260,8 +6279,9 @@ document.addEventListener("click", async ev => {
   const hr = Math.round(num($("cdHr").value)) || "", det = textSafe($("cdDet").value.trim());
   b.disabled = true; b.textContent = "Saving…";
   try { await cardioTab(); } catch (e) { $("cdmsg").textContent = "Could not make the Cardio tab: " + (e.msg || e.code || "error") + ". Try again when you are online."; b.disabled = false; b.textContent = "Save session"; return; }
-  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr]; D.cardio.push(row);
-  enqueue([{ range: `Cardio!A${D.cardio.length + 1}:F${D.cardio.length + 1}`, values: [row] }]);
+  const nw = new Date(), at = /^\d{2}:\d{2}$/.test($("cdTime").value) ? $("cdTime").value : hhmm(nw);
+  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at]; D.cardio.push(row);
+  enqueue([{ range: "Cardio!G1", values: [["Time"]] }, { range: `Cardio!A${D.cardio.length + 1}:G${D.cardio.length + 1}`, values: [row] }]);   // G1: sheets made before 1.94.0 have no header there
   haptic && haptic("ok"); render();
 });
 
