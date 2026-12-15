@@ -1582,3 +1582,7 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .cvprev b{display:flex;gap:4px;flex-wrap:wrap}.cvprev i{display:grid;place-items:center;min-width:28px;height:28px;border-radius:6px;font:600 12px/1 inherit;font-style:normal;color:#fff;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent)}
 .cvprev .cvmb i{background:light-dark(var(--c),var(--cl))}
 .chips.eq[data-set=cv]{grid-template-columns:repeat(3,1fr)}
+/* pinned note per machine (Machines N) */
+.mach .pinnote{margin-right:8px;color:var(--ink)}
+.setupedit .sgrid label.pinf{grid-column:1/-1}
+.setupedit .sgrid.noteonly label:not(.pinf){display:none}
