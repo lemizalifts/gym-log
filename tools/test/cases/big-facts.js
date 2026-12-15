@@ -46,3 +46,11 @@ const { open, check } = require('../lib.js');
   check('reopening shows the same lines', JSON.stringify(a) === JSON.stringify(b));
   check('no errors (end to end)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
+// pace: tonnage per minute from the session's real length (Feedback note 13 Dec: not only weight facts)
+(async () => {
+  const h = await open({ hash: '#train' });
+  const t = await h.ev(`factLines({ bw: 80, ton: 12000, reps: 150, prs: [], parts: 0 }, { life: 12000, steps: 0, stepsLife: 0, mins: 60, only: ["pace"] }, x => x.n, () => 0.3, { blk: new Set(), wk: new Set() }, "p").map(c => c.t)`);
+  console.log(t[0]); check('pace line: 12 t in 60 min = 200 kg a minute', t.length === 1 && /200 kg/.test(t[0]) && /60 minutes|60 seconds|today's 60/.test(t[0]), t);
+  const n = await h.ev(`factLines({ bw: 80, ton: 12000, reps: 150, prs: [], parts: 0 }, { life: 12000, steps: 0, stepsLife: 0, mins: 0, only: ["pace"] }, x => x.n, () => 0.3, { blk: new Set(), wk: new Set() }, "p").length`);
+  check('no session length: no pace line', n === 0, n); await h.browser.close();
+})();

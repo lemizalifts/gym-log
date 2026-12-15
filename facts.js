@@ -533,7 +533,7 @@ giant manta ray|giant manta rays|1300|a`,
     [
     "n4",
     "ton",
-    "Add up every rep from today: {total}. You moved {thing} before dinner."
+    "Add up every rep from today: {total}. You moved {thing}. In one session."
     ],
     [
     "n5",
@@ -709,6 +709,26 @@ giant manta ray|giant manta rays|1300|a`,
     "a3",
     "rep",
     "Think about it: {reps} times today you moved {thing} ({load} a rep on average)."
+    ],
+    [
+    "p1",
+    "min",
+    "{mins} minutes in the gym, and every single minute you moved {thing} ({total} a minute)."
+    ],
+    [
+    "p2",
+    "min",
+    "Your pace today: {total} a minute for {mins} minutes. That's {thing}, every 60 seconds."
+    ],
+    [
+    "p3",
+    "min",
+    "For {mins} minutes straight you averaged {thing} a minute. That's {total}, on repeat."
+    ],
+    [
+    "p4",
+    "min",
+    "Every minute of today's {mins}, you shifted {total}. Picture {thing}, once a minute."
     ]
     ]
 };

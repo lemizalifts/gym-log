@@ -4865,10 +4865,10 @@ function factLines(f, L, nm, rnd, seen, key) {
   const fits = (list, n, lo = 0.85, hi = 5.08) => P(list).filter(it => n / it.v >= lo && n / it.v <= hi).sort((a, b) => b.v - a.v);
   const coin = COINS[rg], pairs = seen.pairs || new Set();
   const M = { top: f.top && f.top.w, set: f.bigSet && f.bigSet.v, lift: f.bigLift && f.bigLift.v, ton: f.ton, week: L.wk, life: L.life, rep: avg,
-    moon: f.top && f.top.w * EARTH_G / G.Moon, mars: f.top && f.top.w * EARTH_G / G.Mars };
+    min: L.mins >= 10 && f.ton / L.mins, moon: f.top && f.top.w * EARTH_G / G.Moon, mars: f.top && f.top.w * EARTH_G / G.Mars };
   const slot = (m, it) => { const n = M[m] / it.v, x = m === "moon" || m === "mars" ? nfmt(EARTH_G / G[m === "moon" ? "Moon" : "Mars"]) : "";
     const lift = m === "top" || m === "moon" || m === "mars" ? f.top : m === "set" ? f.bigSet : m === "lift" ? f.bigLift : null;
-    return { thing: howMany(n, it), lift: lift ? nm(lift.x) : "", load: m === "rep" ? kg(Math.round(avg)) : f.top ? kg(f.top.w) : "", total: tn(M[m]), x,
+    return { thing: howMany(n, it), lift: lift ? nm(lift.x) : "", load: m === "rep" ? kg(Math.round(avg)) : f.top ? kg(f.top.w) : "", total: tn(M[m]), x, mins: L.mins || "",
       reps: m === "lift" ? f.bigLift.reps : m === "set" ? f.bigSet.r : m === "rep" ? f.reps : f.top ? f.top.r : "", sets: f.bigLift ? f.bigLift.sets : "",
       setdesc: f.bigSet ? (f.bigSet.uni ? kg(f.bigSet.w / 2) + " each arm" : kg(f.bigSet.w)) + " × " + f.bigSet.r : "" }; };
   // every template for this metric × every thing that fits (1 to 5 of it); pairs the user has seen go last
@@ -4878,7 +4878,7 @@ function factLines(f, L, nm, rnd, seen, key) {
   const F = {
     passed: () => take(P(ALL).filter(it => it.v >= 10000 && L.life >= it.v && L.life - f.ton < it.v).sort((a, b) => b.v - a.v).map(it => ({ th: [it.th], t: `Big one: add up everything you've ever logged and it now outweighs ${one(it)} (${nfmt(it.v / 1000)} t). You did that, one rep at a time.` })), true),
     ton: () => mass("ton"), lift: () => mass("lift"), set: () => mass("set"), top: () => mass("top"), week: () => L.wk > f.ton * 1.05 && mass("week"),
-    life: () => mass("life"), space: () => mass(rnd() < 0.5 ? "moon" : "mars") || mass("moon") || mass("mars"), rep: () => f.reps >= 10 && mass("rep"),
+    life: () => mass("life"), pace: () => mass("min"), space: () => mass(rnd() < 0.5 ? "moon" : "mars") || mass("moon") || mass("mars"), rep: () => f.reps >= 10 && mass("rep"),
     blink: () => f.reps >= 20 && take([{ th: ["blink"], t: `${f.reps} reps today. Someone scrolling their phone blinks that many times in about ${Math.round(f.reps / BLINKS)} minutes. The difference? Each of yours moved about ${Math.round(avg)} kg.` }]),
     coins: () => coin && take([{ th: ["coins"], t: `If today's ${nfmt(T)} tonnes were ${coin[0]}, you'd be looking at ${(v => coin[3](v >= 1e6 ? nfmt(v / 1e6) + " million" : v >= 1000 ? Number(v.toPrecision(2)).toLocaleString("en-GB") : nfmt(v)))(f.ton * 1000 / coin[1] * coin[2])}. Shame it's iron.` }]),
     next: () => { const it = P(ALL).filter(i => i.v >= 10000 && i.v > L.life).sort((a, b) => a.v - b.v)[0]; if (!it) return null; const s = Math.ceil((it.v - L.life) / f.ton); return s <= 150 && take([{ th: [it.th], t: `You're ${s} session${s > 1 ? "s" : ""} like today away from having lifted ${one(it)} (${nfmt(it.v / 1000)} t) in total. You're at ${nfmt(L.life / 1000)} tonnes now.` }]); },
@@ -4898,7 +4898,7 @@ function factLines(f, L, nm, rnd, seen, key) {
   const usedF = new Set(), first = (names) => { for (const n of names) { if (usedF.has(n) || (L.only && !L.only.includes(n))) continue; const c = F[n](); if (c) { usedF.add(n); c.fam = n; return c; } } return null; };
   const shuf = a => a.map(v => [rnd(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
   // 1 headline (a milestone passed today beats tonnage), 2 one lift or one set, or reps, 3 a journey, 4 a moment from the session, else one more of 2
-  const odd = shuf(["lift", "set", "top", "space", "rep", "week", "blink", "coins"]);
+  const odd = shuf(["lift", "set", "top", "space", "rep", "week", "pace", "blink", "coins"]);
   for (const slot of [["passed", "ton"], odd, shuf(["next", "pyramid", "stepsDay", "stepsLife", "climb", "life"]), ["pr", "fail", "part", ...odd]]) { const c = first(slot); if (c) out.push(c); }
   return out;
 }
@@ -4908,7 +4908,8 @@ function equivalents(rs, key) {
   const hist = ls.get("gl.eq.hist", []), blk = start ? isoDay(start) : "", wk = (rs[0] || {}).week ?? week;
   const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])), pairs: new Set(ls.get("gl.eq.pairs", [])) };
   const rnd = (() => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296); })();
-  const lines = factLines(f, Object.assign(lifeFacts(rs), { rg: eqRegion() }), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
+  const sm = ls.get("gl.sess", {})[key.replace(/^s\|/, "")] || {}, mins = sm.start && sm.end ? Math.round((sm.end - sm.start) / 60000) : 0;
+  const lines = factLines(f, Object.assign(lifeFacts(rs), { rg: eqRegion(), mins }), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
   lines.forEach(c => c.th.forEach(t => hist.push([t, wk, blk]))); ls.set("gl.eq.hist", hist.slice(-600));
   ls.set("gl.eq.pairs", [...seen.pairs, ...lines.filter(c => c.pair).map(c => c.pair)].slice(-8000));
   map[key] = out; ls.set("gl.eq2.map", map);
