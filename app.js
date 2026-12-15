@@ -368,7 +368,7 @@ function animateIn(dir) {
   const v = $("view"), t = $("top");
   for (const el of [v, t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
   [...v.children].slice(0, 10).forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); void c.offsetWidth; c.classList.add("rise"); });
-  countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v);
+  countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v); ladderFx(v);
 }
 /* G1 (1.75.0): the days of a Plan week are dealt out from the header, one after the other, each with a small turn */
 function dealDays(root, from) {
@@ -2913,6 +2913,18 @@ function rollFx(inp, was, now, dir) {
   g.children[1].animate([{ transform: `translateY(${-d * 70}%)`, opacity: 0 }, { transform: "translateY(0)", opacity: 1 }], o)
     .finished.catch(() => {}).then(() => { if (g.isConnected) { inp.style.color = ""; g.remove(); } });
 }
+/* AP16: a picked review call stamps down; "Accept all" stamps every row in a wave. */
+function decStamp(b, delay) {
+  if (!delay) haptic("tap"); if (reduceMotion || !b || !b.animate) return;
+  b.animate([{ transform: "scale(1.5) rotate(-7deg)", opacity: .2 }, { transform: "scale(.92) rotate(-1deg)", opacity: 1, offset: .6 }, { transform: "none" }], { duration: 340, delay, easing: "cubic-bezier(.3,.9,.4,1)", fill: "backwards" });
+}
+/* AP14: on the strength card, the rank key lights rung by rung up to your rank, and your rank gets a ring. */
+function ladderFx(root) {
+  if (reduceMotion || !root) return;
+  root.querySelectorAll(".tladder").forEach(l => { const sp = [...l.children], top = sp.findIndex(x => x.classList.contains("you")); if (top < 0) return;
+    sp.slice(0, top + 1).forEach((x, k) => x.animate && x.animate([{ opacity: .25, transform: "translateY(5px)" }, { opacity: 1, transform: k === top ? "translateY(-3px) scale(1.12)" : "none", offset: .7 }, { opacity: 1, transform: "none" }], { duration: 300, delay: 250 + k * 110, easing: "cubic-bezier(.3,1.3,.5,1)", fill: "backwards" }));
+    setTimeout(() => { if (l.isConnected) haptic("tick"); }, 250 + top * 110 + 200); });
+}
 /* AP1: the first time a day is complete, "Day complete" lands on the plan card like a rubber stamp. */
 function dayStamp() {
   const d = document.querySelector(".plancard .dayok"); haptic("done"); if (!d || reduceMotion || !d.animate) return;
@@ -3002,12 +3014,12 @@ document.addEventListener("click", async ev => {
   if (act === "acceptall") {
     const data = [], r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []);
     for (const [k, [, sug, dec]] of reviewGroups().entries()) { const sv = String(sugOf(pWeek, k)).toUpperCase(), o = ["ADD","HOLD","CUT","DELOAD"].find(z => sv.startsWith(z)); if (!o) continue; while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); }
-    render(); if (data.length && await enqueue(data)) refresh(false); return;
+    render(); document.querySelectorAll("#view .dec button.on").forEach((z, n) => decStamp(z, n * 90)); if (data.length && await enqueue(data)) refresh(false); return;
   }
   const dc = b.closest(".dec[data-dec]");
   if (dc) {
     const was = b.classList.contains("on"), v = was ? "" : b.dataset.v;
-    dc.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === b && !was));
+    dc.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === b && !was)); if (!was) decStamp(b, 0);
     const r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []); while (rowv.length <= colIdx(dc.dataset.dec)) rowv.push(""); rowv[colIdx(dc.dataset.dec)] = v;
     if (await enqueue([{ range: `'Weekly Review'!${dc.dataset.dec}${r}`, values: [[v]] }])) refresh(false);
     return;
@@ -5026,7 +5038,7 @@ function strengthCard() {
     <div class="chips eq" style="--n:3" data-swin>${[["now", "Now"], ["start", "Baseline"], ["best", "All-time best"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${sWin === v ? "on" : ""}">${l}</button>`).join("")}</div>
     ${sWin === "start" && S.building ? `<p class="hint"><b>Baseline: building.</b> It locks in when week ${CALIB_END + 1} starts, from your last 2 sessions of each lift in the calibration weeks.</p>` : ""}
     <div class="bodywrap">${bodySVG(S, { sel: sSel })}</div>
-    <div class="tlegend">${TIERS.map(x => `<span><i style="background:${x[2]}"></i>${x[0]}</span>`).join("")}</div>
+    <div class="tlegend tladder">${TIERS.map((x, k) => `<span class="${k === t.k ? "you" : k < t.k ? "past" : ""}"><i style="background:${x[2]}"></i>${x[0]}</span>`).join("")}</div>
     ${S.groups.some(g => g.est) ? `<p class="hint">Colour stripes = estimate: only machine lifts with a loose standard score that muscle so far. A free-weight lift or a measured machine firms it up.</p>` : ""}
     ${S.groups.some(g => g.score == null) ? `<p class="hint nosc"><b>Grey stripes = no score yet.</b> Only lifts that train a muscle directly score it.</p>` : ""}
     <div class="sglist">${S.groups.filter(g => g.score != null).sort((a, b) => b.score - a.score).map(g => { const tt = tierOf(g.score);

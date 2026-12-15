@@ -1596,3 +1596,6 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .mach .pinnote{margin-right:8px;color:var(--ink)}
 .setupedit .sgrid label.pinf{grid-column:1/-1}
 .setupedit .sgrid.noteonly label:not(.pinf){display:none}
+/* AP16 review call: the others fade. AP14 rank key: your rank has a ring. */
+.dec:has(button.on) button:not(.on){opacity:.42}
+.tladder span.you{font-weight:800;color:var(--ink);outline:2px solid var(--ink);outline-offset:2px;border-radius:4px;padding:0 3px}
