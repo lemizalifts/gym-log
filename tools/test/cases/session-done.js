@@ -1,4 +1,4 @@
-/* 1.79.0: session-done screen on Train, strength set (STR) in place of RIR, competition looks. */
+/* 1.79.0 (+1.81.0 fold): session-done screen on Train, strength set (STR) in place of RIR, competition looks. */
 const { open, check } = require('../lib.js');
 const fill = (v, plain, load, sets) => { while (v.length < 47) v.push(''); if (plain) v[26] = plain; v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
 const mut = D => { D.log.filter(r => r[0] === '1' && r[1] === 'D1').forEach(r => fill(r, '', '50', Array.from({ length: +r[3] || 3 }, () => ['10', '1']))); };
@@ -6,7 +6,9 @@ const mut = D => { D.log.filter(r => r[0] === '1' && r[1] === 'D1').forEach(r =>
   let h = await open({ now: '2026-12-14T20:00:00', hash: '#train', mut });
   await h.ev('week = 1; day = "D1"; render()'); await h.page.waitForTimeout(300);
   check('finished session shows the done screen', await h.page.evaluate(() => !!document.querySelector('.sdone') && !document.getElementById('deck')));
-  check('week strip counts it', /First one in the books/.test(await h.page.evaluate(() => document.querySelector('#view').innerText)));
+  check('no exercise bar, no "in the books" card', await h.page.evaluate(() => !document.getElementById('exstrip') && !/in the books/.test(document.querySelector('#view').innerText)));
+  check('exercise list starts folded', await h.page.evaluate(() => !document.querySelector('[data-sdex]').open));
+  await h.page.evaluate(() => document.querySelector('[data-sdex] summary').click()); await h.page.waitForTimeout(200);
   await h.page.evaluate(() => document.querySelectorAll('[data-act=sdopen]')[1].click()); await h.page.waitForTimeout(300);
   check('an exercise opens its card', await h.ev('!!document.getElementById("deck") && curEx === 1'));
   check('no errors (done)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
