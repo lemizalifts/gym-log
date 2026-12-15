@@ -1,4 +1,4 @@
-/* Recovery build steps 5 to 7 (1.88.0): night marks and the baseline, the deload suggestion (R7) and the maintenance
+/* Recovery build steps 5 to 7 (1.90.0): night marks and the baseline, the deload suggestion (R7) and the maintenance
    week (R9) in the Sunday review, Hunger in a cut. ("I feel ill" and pain actions have their own files.) */
 const { open, check } = require("../lib.js");
 const ci = c => [...c].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;

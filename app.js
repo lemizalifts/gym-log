@@ -523,7 +523,7 @@ function dayMuscles(i) {
 const soreFields = i => hiddenF("SORE") ? [] : dayMuscles(i).filter(g => soreCol()[g]).map((g, k) => [soreCol()[g] || "s:" + g, "Soreness: " + g.toLowerCase(), k ? "" : "1 = none, 5 = very", "scale", { min: 1, max: 5 }]);
 // the fields of a section for one day: the soreness placeholder becomes one row per muscle trained that day
 // "Session done" (type session) fills itself from the first logged set, so it is not shown or counted
-// Hunger (1.88.0, rule R9): asked only in a cut, because only there does the answer change a suggestion. Kept on this phone.
+// Hunger (1.90.0, rule R9): asked only in a cut, because only there does the answer change a suggestion. Kept on this phone.
 const fieldsOf = (key, i) => F[key].flatMap(f => f[3] === "sorelist" ? soreFields(i) : f[3] === "hunglist" ? (goalMode() === "cut" && !hiddenF("HUNG") ? [["s:hunger", "Hunger", "1 = none, 5 = very hungry", "scale", { min: 1, max: 5 }]] : []) : f[3] === "session" ? [] : [f]);
 function hoursIn(v) {
   const s = String(v).trim(); if (!s) return "";
@@ -696,7 +696,7 @@ const baseOfSig = (i, k) => { const b = BASE[k]; return baseStat(i, d => { if (i
 const autoFlag = i => baseOfSig(i, "hrv").flag || baseOfSig(i, "rhr").flag;
 const nightH = i => { const s = num(dval(i, "AC")); if (s != null) return s; const b = num(dval(i, "AB")); return b == null ? null : b - 0.5; };
 
-/* ===== Recovery build steps 5 to 7 (1.88.0; Recovery Encyclopedia 24.4, 24.5, 18.2-18.3, 22.3, 23.5-23.7) =====
+/* ===== Recovery build steps 5 to 7 (1.90.0; Recovery Encyclopedia 24.4, 24.5, 18.2-18.3, 22.3, 23.5-23.7) =====
    Every threshold is a Grade D choice. Training words only: the app names no cause and gives no health advice.
    Day marks = what the person tells the app about one day. They are stored on this phone (gl.marks, by date).
      alc, heat, tz (zones, + east, - west): last night's context. That night is left out of the HRV and resting heart
@@ -2258,6 +2258,7 @@ function viewProgress() {
   S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, and bests on a hard day (low sleep, red recovery, a deficit, a comeback).</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(nice(keyOf(r.y)) + (vk(r.y) ? " @ " + vk(r.y) : ""))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet.</p>`}</section>`;
   const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
+  if (sub === "strength") gemsOn($("view"));
   if (sub === "body" && settings.drive) drawPhotos();
 }
 
@@ -4798,8 +4799,10 @@ function badgeSVG(k, size = 44) {
    Local, 2 Gym / Club = 80% to Local. Colours must differ from the heatmap rarity colours: Slate, Copper, Amber, Peridot,
    Malachite, Diamond (Aether), Cobalt, Amethyst, Crimson, Prismatic. Levels the data file marks as an estimate show "est.". */
 const COMP_PRISM = "linear-gradient(115deg,#FF6B8B,#FFB648 25%,#7BE38A 45%,#4FC6FF 65%,#B98CFF 85%,#FF6B8B)";
-const COMP_LV = [["Personal", "#5E6B7A"], ["Gym / Club", "#B87333"], ["Local", "#E58A1F"], ["Regional", "#A9C934"], ["National", "#0F9E7B"],
-  ["International", "#8FE3EE"], ["Continental", "#2343C6"], ["Global", "#D45CC8"], ["World", "#99142E"], ["All-Time", COMP_PRISM]];
+// names (Kyle 15 Dec 21:19, one word each, in real meet order): 6 = podium at international opens (Arnold, Commonwealths),
+// 8 = world top 10, 9 = best active lifter, 10 = world record. Change the names here only.
+const COMP_LV = [["Novice", "#5E6B7A"], ["Club", "#B87333"], ["Local", "#E58A1F"], ["Regional", "#A9C934"], ["National", "#0F9E7B"],
+  ["Invitational", "#8FE3EE"], ["Continental", "#2343C6"], ["Elite", "#D45CC8"], ["Champion", "#99142E"], ["Legend", COMP_PRISM]];
 /* Colour-blind safe and Greyscale (Me > Accessibility > Colour vision), 1.52.0: the parts added after that setting was built
    now follow it. Badge rarity uses the same 6 dark-to-light steps as the strength ranks (TIER_CVD); the 10 competition
    levels use 10 dark-to-light steps of the same scale (cividis), so a higher level is always lighter, for red-green,
@@ -4861,47 +4864,46 @@ function compData() {
   const ord = ["squat", "bench", "deadlift", "pl_total", "snatch", "cleanjerk", "wl_total", "log_press", "axle_press", "axle_deadlift", "atlas_stone"];
   return list.sort((a, b) => ord.indexOf(a.key) - ord.indexOf(b.key));
 }
-const compChip = (k, est) => `<span class="cbadge${k === 9 && !cvOn() ? " prism" : ""}" style="--cc:${k === 9 && !cvOn() ? "#fff" : compBg(k)};--ci:${compInk(k)}${k === 9 && !cvOn() ? ";background:" + COMP_PRISM : ""}">${k + 1}</span>`;
-/* competition section looks (Kyle 15 Dec: "feels slapped together"; some users get the app for SBD and meets).
-   settings.compLook: "" = the old list, "a" scoreboard, "b" ladder, "c" meet planner. Kyle picks one. */
-const r25 = v => Math.floor(v / 2.5 + 1e-9) * 2.5;   // attempts round down: never plan above the estimate
-function compLook(L, look) {
-  const kgT = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
-  const T = L.find(p => p.parts), lifts = L.filter(p => !p.parts), tag = p => ({ squat: "S", bench: "B", deadlift: "D" })[p.key] || p.label[0];
-  const togo = p => p.next != null && p.cut[p.next] ? Math.max(0, p.cut[p.next] - p.kg) : null;
-  const bar = p => { const lo = p.cut[p.k] || 0, hi = p.next != null ? p.cut[p.next] : lo; const pc = hi > lo ? Math.max(3, Math.min(100, (p.kg - lo) / (hi - lo) * 100)) : 100; return `<div class="cpbar"><i style="width:${pc}%;background:${compBg(p.k)}"></i></div>`; };
-  const nextTxt = p => togo(p) != null ? `<b>${kgT(togo(p))} kg</b> to ${esc(COMP_LV[p.next][0])}` : "Top level";
-  const cls = (T || L[0]).cls ? `${esc((T || L[0]).cls)} kg class` : "open class";
-  if (look === "a") return `<section class="card comp cpa"><div class="nutlabel">Meet total · ${cls}</div>
-      ${T ? `<div class="cpa-hero"><span class="num">${kgT(T.kg)}</span><small>kg</small>${compChip(T.k)}</div>${bar(T)}<div class="cpa-nx">${nextTxt(T)}</div>` : ""}
-      <div class="cpa-tiles">${lifts.map(p => `<div class="cpa-t"><span class="cpa-l">${tag(p)}</span><span class="num">${kgT(p.kg)}</span>${compChip(p.k)}${bar(p)}<small>${nextTxt(p)}</small></div>`).join("")}</div>
-      <p class="hint">Estimated 1-rep max from your best recent set, against meet results in your class.</p></section>`;
-  if (look === "b") return `<section class="card comp cpb"><div class="nutlabel">Where you stand · ${cls}</div>
-      <div class="cpb-lad">${[9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map(i => { const here = L.filter(p => p.k === i);
-        return `<div class="cpb-r ${here.length ? "on" : ""}"><span class="cpb-c" style="background:${compBg(i)}"></span><span class="cpb-n">${esc(COMP_LV[i][0])}</span><span class="cpb-k">${T && T.cut[i] ? (i ? kgT(T.cut[i]) + "+" : "") : ""}</span><span class="cpb-d">${here.map(p => `<i class="${p.parts ? "tot" : ""}">${p.parts ? "Total" : tag(p)}</i>`).join("")}</span></div>`; }).join("")}</div>
-      <div class="cpb-nx">${L.map(p => `<span><b>${p.parts ? "Total" : tag(p)}</b> ${kgT(p.kg)} kg · ${nextTxt(p)}</span>`).join("")}</div>
-      <p class="hint">Right column = total needed for each level. Letters = where your squat, bench, deadlift and total sit.</p></section>`;
-  // c: meet planner
-  const att = p => [0.91, 0.96, 1.0].map(f => r25(p.kg * f));
-  const sum3 = lifts.reduce((a, p) => a + att(p)[2], 0);
-  return `<section class="card comp cpc"><div class="nutlabel">Meet planner · ${cls}</div>
-    ${T ? `<div class="cpc-top"><div><span class="num">${kgT(T.kg)}</span><small> kg total</small></div>${compChip(T.k)}</div><div class="cpa-nx">${nextTxt(T)}</div>` : ""}
-    <table class="t cpc-t"><tr><th></th><th>Opener</th><th>2nd</th><th>3rd</th><th>Level</th></tr>
-      ${lifts.map(p => `<tr><td><b>${esc(p.label.replace(" press", ""))}</b><small>${kgT(p.kg)} e1RM</small></td>${att(p).map(v => `<td class="n">${kgT(v)}</td>`).join("")}<td>${compChip(p.k)}</td></tr>`).join("")}
-      <tr class="cpc-sum"><td><b>Total</b></td><td colspan="2"></td><td class="n"><b>${kgT(sum3)}</b></td><td></td></tr></table>
-    <p class="hint">Opener about 91%, second about 96%, third = today's estimated max, in 2.5 kg steps. A plan, not a promise: adjust on the day.</p></section>`;
+/* competition section (Kyle 15 Dec 21:15): scoreboard + attempt strip, levels shown as cut gems with no number (gem.js, drawn
+   with pixelfx) and a colour key. The names live only in COMP_LV. Attempts: about 91%, 96% and 100% of the estimated max,
+   rounded down to 2.5 kg (never plan above the estimate). */
+const r25 = v => Math.floor(v / 2.5 + 1e-9) * 2.5;
+const compGem = (k, px = 2) => `<canvas class="cgem" data-gem="${k}" width="36" height="34" style="width:${36 * px / 2}px" role="img" aria-label="${esc(COMP_LV[k][0])}"></canvas>`;
+const gemCol = k => k === 9 && !cvOn() ? "prism" : compBg(k);   // level 10 = moving rainbow, except in the colour-vision modes
+const gemLive = new Set(), gemIO = typeof IntersectionObserver === "function" ? new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? gemLive.add(e.target) : gemLive.delete(e.target))) : null;
+let gemRaf = 0;
+function gemTick(ms) {
+  gemRaf = 0; if (!window.GNGEM) return;
+  const still = reduceMotion, t = still ? 1 : ms / 1000;
+  for (const c of gemLive) { if (!c.isConnected) { gemLive.delete(c); continue; } const k = +c.dataset.gem; GNGEM.draw(c, k, gemCol(k), t + k * 0.37); }
+  if (gemLive.size && !still) gemRaf = requestAnimationFrame(gemTick);
+}
+function gemsOn(root) {
+  if (!gemIO || !window.GNGEM) return;
+  root.querySelectorAll("canvas.cgem").forEach(c => { gemIO.observe(c); GNGEM.draw(c, +c.dataset.gem, gemCol(+c.dataset.gem), 1); });
+  setTimeout(() => { if (!gemRaf) gemRaf = requestAnimationFrame(gemTick); }, 50);
 }
 function compCard() {
   const L = compData(), sex = settings.std === "f" ? "women's" : "men's";
-  if (L.length && settings.compLook) return compLook(L, settings.compLook);
   if (!L.length) return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Log a squat, bench press or deadlift (or a weightlifting or strongman lift) to see its level at a meet.</p></section>`;
   const kgT = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
-  return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Best 1-rep max against ${sex} meet results in your class. Tap a lift for the ladder.</p>
-    <div class="clist">${L.map(p => { const lv = COMP_LV[p.k], e = p.est[p.k], nx = p.next;
-      return `<details class="crow"><summary>${compChip(p.k)}<span class="cn"><b>${esc(p.label)}</b><small>${kgT(p.kg)} kg · ${p.open ? "open class" : esc(p.cls) + " kg class"}${p.parts ? "" : p.b.r === 1 ? " · single" : ` · from ${esc(String(p.b.w))} × ${p.b.r}`}${p.b && p.b.tng ? " · touch-and-go (log a paused set for meet form)" : p.b && p.b.paused ? " · paused" : ""}</small></span><span class="cl"><b>${esc(lv[0])}</b>${e ? '<i class="cest" title="Our own estimate: meet results for this level are thin">est.</i>' : ""}<small>${nx == null ? "Top of the ladder" : `${kgT(p.cut[nx] - p.kg)} kg to ${esc(COMP_LV[nx][0])}`}</small></span></summary>
-        <table class="t cladder">${[9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map(i => `<tr class="${i === p.k ? "on" : ""}"><td>${compChip(i)}</td><td>${esc(COMP_LV[i][0])}${p.est[i] ? ' <i class="cest">est.</i>' : ""}</td><td class="n">${i === 0 ? "under " + kgT(p.cut[1]) : kgT(p.cut[i]) + "+"} kg</td></tr>`).join("")}</table></details>`; }).join("")}</div>
-    <div class="tlegend clegend">${COMP_LV.map((l, i) => `<span><i style="background:${compBg(i)}"></i>${esc(l[0])}</span>`).join("")}</div>
-    <details class="more"><summary>What the levels mean</summary><p class="hint">Levels: Personal is under 80% of a typical local meet win; Gym / Club is 80% up to it; Local, Regional and National are typical winning lifts at those meets; Global is world top 10, World is the best active lifter and All-Time is the world record. Tested and untested lifters are pooled. <b>est.</b> = our own estimate where meet results are thin. Your 1-rep max is estimated from sets of 10 reps or fewer, so a meet single may differ.</p></details></section>`;
+  const tots = L.filter(p => p.parts), T = tots[0], lifts = L.filter(p => !p.parts);
+  const tag = p => ({ squat: "S", bench: "B", deadlift: "D", snatch: "Sn", cleanjerk: "C&J" })[p.key] || p.label;
+  const togo = p => p.next != null && p.cut[p.next] ? Math.max(0, p.cut[p.next] - p.kg) : null;
+  const bar = p => { const lo = p.cut[p.k] || 0, hi = p.next != null ? p.cut[p.next] : lo, pc = hi > lo ? Math.max(3, Math.min(100, (p.kg - lo) / (hi - lo) * 100)) : 100;
+    return `<div class="cpbar"><i style="width:${pc}%;background:${p.k === 9 && !cvOn() ? COMP_PRISM : compBg(p.k)}"></i></div>`; };
+  const nextTxt = p => togo(p) != null ? `<b>${kgT(togo(p))} kg</b> to ${esc(COMP_LV[p.next][0])}` : "Top level";
+  const lvl = p => `<span class="cpa-lv">${esc(COMP_LV[p.k][0])}${p.est[p.k] ? ' <i class="cest" title="Our own estimate: meet results for this level are thin">est.</i>' : ""}</span>`;
+  const att = p => [0.91, 0.96, 1].map(f => r25(p.kg * f));
+  const cls = (T || L[0]).open ? "open class" : esc((T || L[0]).cls) + " kg class";
+  const hero = (P, big) => `<div class="cpa-hero${big ? "" : " sm"}"><div><span class="num">${kgT(P.kg)}</span><small>kg${big ? "" : " " + esc(P.label.toLowerCase())}</small></div>${compGem(P.k, big ? 5 : 3)}</div>${lvl(P)}${bar(P)}<div class="cpa-nx">${nextTxt(P)}</div>`;
+  return `<section class="card comp cpa"><div class="nutlabel">${T ? esc(T.label) : "Competition lifts"} · ${cls}</div>
+    ${T ? hero(T, true) : ""}${tots.slice(1).map(P => hero(P, false)).join("")}
+    <div class="cpa-tiles${lifts.length < 3 ? " few" : ""}">${lifts.map(p => `<div class="cpa-t"><div class="cpa-th"><span class="cpa-l">${esc(tag(p))}</span>${compGem(p.k, 3)}</div><span class="num">${kgT(p.kg)}</span>${lvl(p)}${bar(p)}<small>${nextTxt(p)}</small>
+      <div class="cpa-att">${att(p).map((a, i) => `<div><i>${["1st", "2nd", "3rd"][i]}</i><b>${kgT(a)}</b></div>`).join("")}</div>${p.b && p.b.tng ? `<small class="cpa-tng">From touch-and-go sets. Log a paused set for meet form.</small>` : ""}</div>`).join("")}</div>
+    <details class="more cpa-key"><summary>Level key</summary><div class="cpa-keyg">${COMP_LV.map((l, i) => `<div>${compGem(i)}<span>${esc(l[0])}</span></div>`).join("")}</div>
+      <p class="hint">Estimated 1-rep max from your best set of 10 reps or fewer, against ${sex} meet results in your class. Level 1 is under 80% of a typical local meet win and level 2 is 80% up to it. Levels 3 to 7 are typical winning (or podium) lifts at ${COMP_LV.slice(2, 7).map(l => esc(l[0])).join(", ")} meets. ${esc(COMP_LV[7][0])} is world top 10, ${esc(COMP_LV[8][0])} the best active lifter and ${esc(COMP_LV[9][0])} the world record. <b>est.</b> = our own estimate where meet results are thin.</p>
+      <p class="hint">Attempts: about 91%, 96% and 100% of the estimated max, rounded down to 2.5 kg. A plan, not a promise: adjust on the day.</p></details></section>`;
 }
 let sWin = "now", sSel = "";
 function strengthCard() {
@@ -5002,7 +5004,7 @@ const ALL = FX.things.split("\n").map(r => r.trim()).filter(Boolean).map(r => { 
 const TPL = FX.templates.map(([id, m, t, k]) => ({ id, m, t, k }));
 const G = { Moon: 1.62, Mars: 3.71 }, EARTH_G = 9.81;
 // [route, km, theme, partial wording, region]   walking routes, short to very long
-const ROUTES = [["a marathon's distance", 42.195, "marathon", "of a marathon"], ["along the Panama Canal", 82, "panama"], ["along the Grand Canyon", 446, "canyon"],
+const ROUTES = [["a marathon's distance", 42.195, "marathon", "of the way through a marathon"], ["along the Panama Canal", 82, "panama"], ["along the Grand Canyon", 446, "canyon"],
   ["along the River Nile", 6650, "nile"], ["along the Great Wall of China's main wall", 8850, "greatwall"], ["round the equator", 40075, "equator"], ["to the Moon", 384400, "moon"],
   ["across Sydney Harbour Bridge", 1.149, "sydney"],
   ["across Tower Bridge", 0.244, "towerbridge", 0, "gb"], ["along Loch Ness", 36.2, "lochness", 0, "gb"], ["along Hadrian's Wall", 117.5, "hadrian", 0, "gb"],
@@ -5066,10 +5068,10 @@ function factLines(f, L, nm, rnd, seen, key) {
   const fits = (list, n, lo = 0.85, hi = 5.08) => P(list).filter(it => n / it.v >= lo && n / it.v <= hi).sort((a, b) => b.v - a.v);
   const coin = COINS[rg], pairs = seen.pairs || new Set();
   const M = { top: f.top && f.top.w, set: f.bigSet && f.bigSet.v, lift: f.bigLift && f.bigLift.v, ton: f.ton, week: L.wk, life: L.life, rep: avg,
-    moon: f.top && f.top.w * EARTH_G / G.Moon, mars: f.top && f.top.w * EARTH_G / G.Mars };
+    min: L.mins >= 10 && f.ton / L.mins, moon: f.top && f.top.w * EARTH_G / G.Moon, mars: f.top && f.top.w * EARTH_G / G.Mars };
   const slot = (m, it) => { const n = M[m] / it.v, x = m === "moon" || m === "mars" ? nfmt(EARTH_G / G[m === "moon" ? "Moon" : "Mars"]) : "";
     const lift = m === "top" || m === "moon" || m === "mars" ? f.top : m === "set" ? f.bigSet : m === "lift" ? f.bigLift : null;
-    return { thing: howMany(n, it), lift: lift ? nm(lift.x) : "", load: m === "rep" ? kg(Math.round(avg)) : f.top ? kg(f.top.w) : "", total: tn(M[m]), x,
+    return { thing: howMany(n, it), lift: lift ? nm(lift.x) : "", load: m === "rep" ? kg(Math.round(avg)) : f.top ? kg(f.top.w) : "", total: tn(M[m]), x, mins: L.mins || "",
       reps: m === "lift" ? f.bigLift.reps : m === "set" ? f.bigSet.r : m === "rep" ? f.reps : f.top ? f.top.r : "", sets: f.bigLift ? f.bigLift.sets : "",
       setdesc: f.bigSet ? (f.bigSet.uni ? kg(f.bigSet.w / 2) + " each arm" : kg(f.bigSet.w)) + " × " + f.bigSet.r : "" }; };
   // every template for this metric × every thing that fits (1 to 5 of it); pairs the user has seen go last
@@ -5077,29 +5079,29 @@ function factLines(f, L, nm, rnd, seen, key) {
     for (const t of ts) for (const it of its) if (!t.k || t.k.includes(it.k)) c.push({ th: [it.th], pair: t.id + "|" + it.s, t: cap(t.t.replace(/\{(\w+)\}/g, (_, k) => String(slot(m, it)[k] ?? ""))) });
     const fresh = c.filter(x => !pairs.has(x.pair)); return take(fresh.length ? fresh : c); };
   const F = {
-    passed: () => take(P(ALL).filter(it => it.v >= 10000 && L.life >= it.v && L.life - f.ton < it.v).sort((a, b) => b.v - a.v).map(it => ({ th: [it.th], t: `Milestone: everything you've logged now weighs more than ${one(it)} (${nfmt(it.v / 1000)} t). You did that, one rep at a time.` })), true),
+    passed: () => take(P(ALL).filter(it => it.v >= 10000 && L.life >= it.v && L.life - f.ton < it.v).sort((a, b) => b.v - a.v).map(it => ({ th: [it.th], t: `Big one: add up everything you've ever logged and it now outweighs ${one(it)} (${nfmt(it.v / 1000)} t). You did that, one rep at a time.` })), true),
     ton: () => mass("ton"), lift: () => mass("lift"), set: () => mass("set"), top: () => mass("top"), week: () => L.wk > f.ton * 1.05 && mass("week"),
-    life: () => mass("life"), space: () => mass(rnd() < 0.5 ? "moon" : "mars") || mass("moon") || mass("mars"), rep: () => f.reps >= 10 && mass("rep"),
-    blink: () => f.reps >= 20 && take([{ th: ["blink"], t: `${f.reps} reps today. Scrolling a phone, people blink about ${BLINKS} times a minute, so ${f.reps} blinks takes about ${Math.round(f.reps / BLINKS)} minutes. Each of your reps moved ${Math.round(avg)} kg on average. No blink comes close.` }]),
-    coins: () => coin && take([{ th: ["coins"], t: `Today's ${nfmt(T)} tonnes weigh the same as ${(v => coin[3](v >= 1e6 ? nfmt(v / 1e6) + " million" : v >= 1000 ? Number(v.toPrecision(2)).toLocaleString("en-GB") : nfmt(v)))(f.ton * 1000 / coin[1] * coin[2])} in ${coin[0]}.` }]),
-    next: () => { const it = P(ALL).filter(i => i.v >= 10000 && i.v > L.life).sort((a, b) => a.v - b.v)[0]; if (!it) return null; const s = Math.ceil((it.v - L.life) / f.ton); return s <= 150 && take([{ th: [it.th], t: `Everything you've logged: ${nfmt(L.life / 1000)} tonnes. ${s} more session${s > 1 ? "s" : ""} like today and you'll have lifted the weight of ${one(it)} (${nfmt(it.v / 1000)} t).` }]); },
+    life: () => mass("life"), pace: () => mass("min"), space: () => mass(rnd() < 0.5 ? "moon" : "mars") || mass("moon") || mass("mars"), rep: () => f.reps >= 10 && mass("rep"),
+    blink: () => f.reps >= 20 && take([{ th: ["blink"], t: `${f.reps} reps today. Someone scrolling their phone blinks that many times in about ${Math.round(f.reps / BLINKS)} minutes. The difference? Each of yours moved about ${Math.round(avg)} kg.` }]),
+    coins: () => coin && take([{ th: ["coins"], t: `If today's ${nfmt(T)} tonnes were ${coin[0]}, you'd be looking at ${(v => coin[3](v >= 1e6 ? nfmt(v / 1e6) + " million" : v >= 1000 ? Number(v.toPrecision(2)).toLocaleString("en-GB") : nfmt(v)))(f.ton * 1000 / coin[1] * coin[2])}. Shame it's iron.` }]),
+    next: () => { const it = P(ALL).filter(i => i.v >= 10000 && i.v > L.life).sort((a, b) => a.v - b.v)[0]; if (!it) return null; const s = Math.ceil((it.v - L.life) / f.ton); return s <= 150 && take([{ th: [it.th], t: `You're ${s} session${s > 1 ? "s" : ""} like today away from having lifted ${one(it)} (${nfmt(it.v / 1000)} t) in total. You're at ${nfmt(L.life / 1000)} tonnes now.` }]); },
     pyramid: () => { const b = L.life / 1000 / BLOCK_T; let k = 0; while (PYR(k + 1) <= b) k++; if (!k) return null; const s = Math.ceil((PYR(k + 1) - b) * BLOCK_T * 1000 / f.ton);
-      return take([{ th: ["pyramid"], t: `Everything you've logged weighs ${nfmt(b)} Great Pyramid blocks (about ${BLOCK_T} t each). That's your own ${k}-layer pyramid. ${s} more session${s > 1 ? "s" : ""} like today and it grows to ${k + 1} layers.` }]); },
-    climb: () => { const h = f.ton * 0.5 / f.bw; return take(P(EQH).map(it => ({ it, n: h / it.v })).filter(c => c.n >= 0.25 && c.n <= 20).map(c => ({ th: [c.it.th], t: `Put into climbing, today's lifting would carry you about ${nfmt(h)} m up: ${frac(c.n)} ${c.it.n}.` }))); },
-    walk: (km, scope) => take(P(ROUTES).flatMap(({ go, km: len, th, part }) => { const r = km / len, head = `${scope} about ${nfmt(km)} km on foot (at ${STEP_M} m a step): `;
-      if (r >= 1 && r <= 10) return [{ th: [th], v: len, t: head + `${go} ${r < 1.08 ? "once" : Math.abs(r - 2) < 0.08 ? "twice" : howMany(r, { s: "time", p: "times" })}.` }];
-      if (r >= 0.1 && r < 1) return [{ th: [th], v: len, t: head + `${pct(r)} ${part || "of the way " + go}.` }];
+      return take([{ th: ["pyramid"], t: `You've now lifted enough to stack your own ${k}-layer pyramid: ${nfmt(b)} Great Pyramid blocks' worth (about ${BLOCK_T} t each). ${s} more session${s > 1 ? "s" : ""} like today and you add layer ${k + 1}.` }]); },
+    climb: () => { const h = f.ton * 0.5 / f.bw; return take(P(EQH).map(it => ({ it, n: h / it.v })).filter(c => c.n >= 0.25 && c.n <= 20).map(c => ({ th: [c.it.th], t: `If you'd spent today's effort climbing instead, you'd be about ${nfmt(h)} m up. That's ${frac(c.n)} ${c.it.n}.` }))); },
+    walk: (km, scope) => take(P(ROUTES).flatMap(({ go, km: len, th, part }) => { const r = km / len, head = `${scope} about ${nfmt(km)} km on foot. `;
+      if (r >= 1 && r <= 10) return [{ th: [th], v: len, t: head + `That's ${go} ${r < 1.08 ? "once" : Math.abs(r - 2) < 0.08 ? "twice" : howMany(r, { s: "time", p: "times" })}.` }];
+      if (r >= 0.1 && r < 1) return [{ th: [th], v: len, t: head + `You're ${pct(r)} ${part || "of the way " + go}.` }];
       return []; }).sort((a, b) => b.v - a.v), true),
-    stepsDay: () => L.steps >= 1000 && F.walk(L.steps * STEP_M / 1000, `${L.steps.toLocaleString("en-GB")} steps today:`),
-    stepsLife: () => L.stepsLife >= 20000 && F.walk(L.stepsLife * STEP_M / 1000, `All the steps you've logged come to`),
-    pr: () => f.prs.length && take([{ th: ["pr|" + key], t: `${(a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0])(f.prs.map(nm))}: better than every earlier session.` }]),
-    fail: () => f.fail && take([{ th: ["fail|" + key], t: `You took ${nm(f.fail.x)} to failure: ${f.fail.r} reps at ${kg(f.fail.w)}. That set taught the coach the most.` }]),
-    part: () => f.parts && take([{ th: ["part|" + key], t: `${f.parts} extra partial rep${f.parts > 1 ? "s" : ""} squeezed out past the clean ones.` }])
+    stepsDay: () => L.steps >= 1000 && F.walk(L.steps * STEP_M / 1000, `${L.steps.toLocaleString("en-GB")} steps today, so`),
+    stepsLife: () => L.stepsLife >= 20000 && F.walk(L.stepsLife * STEP_M / 1000, `Every step you've logged adds up to`),
+    pr: () => f.prs.length && take([{ th: ["pr|" + key], t: `${(a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0])(f.prs.map(nm))}: your best ever. Nobody can take that one back.` }]),
+    fail: () => f.fail && take([{ th: ["fail|" + key], t: `You took ${nm(f.fail.x)} all the way to failure: ${f.fail.r} reps at ${kg(f.fail.w)}. Nothing left in the tank. That's the set that makes you grow.` }]),
+    part: () => f.parts && take([{ th: ["part|" + key], t: `You squeezed out ${f.parts} extra partial rep${f.parts > 1 ? "s" : ""} when the clean ones ran out. That's heart.` }])
   };
   const usedF = new Set(), first = (names) => { for (const n of names) { if (usedF.has(n) || (L.only && !L.only.includes(n))) continue; const c = F[n](); if (c) { usedF.add(n); c.fam = n; return c; } } return null; };
   const shuf = a => a.map(v => [rnd(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
   // 1 headline (a milestone passed today beats tonnage), 2 one lift or one set, or reps, 3 a journey, 4 a moment from the session, else one more of 2
-  const odd = shuf(["lift", "set", "top", "space", "rep", "week", "blink", "coins"]);
+  const odd = shuf(["lift", "set", "top", "space", "rep", "week", "pace", "blink", "coins"]);
   for (const slot of [["passed", "ton"], odd, shuf(["next", "pyramid", "stepsDay", "stepsLife", "climb", "life"]), ["pr", "fail", "part", ...odd]]) { const c = first(slot); if (c) out.push(c); }
   return out;
 }
@@ -5109,7 +5111,8 @@ function equivalents(rs, key) {
   const hist = ls.get("gl.eq.hist", []), blk = start ? isoDay(start) : "", wk = (rs[0] || {}).week ?? week;
   const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])), pairs: new Set(ls.get("gl.eq.pairs", [])) };
   const rnd = (() => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296); })();
-  const lines = factLines(f, Object.assign(lifeFacts(rs), { rg: eqRegion() }), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
+  const sm = ls.get("gl.sess", {})[key.replace(/^s\|/, "")] || {}, mins = sm.start && sm.end ? Math.round((sm.end - sm.start) / 60000) : 0;
+  const lines = factLines(f, Object.assign(lifeFacts(rs), { rg: eqRegion(), mins }), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
   lines.forEach(c => c.th.forEach(t => hist.push([t, wk, blk]))); ls.set("gl.eq.hist", hist.slice(-600));
   ls.set("gl.eq.pairs", [...seen.pairs, ...lines.filter(c => c.pair).map(c => c.pair)].slice(-8000));
   map[key] = out; ls.set("gl.eq2.map", map);
