@@ -10,14 +10,15 @@ Every item is tagged worldwide ("w") or local: "gb", "us", "in". A user sees wor
 (`eqRegion()`: settings.region, else the phone's language region, else its time zone). Coins only show where the coin is
 known: UK (£1 coins, 8.75 g) and US (quarters, 5.67 g, $0.25).
 
-## Things to compare with (`ALL` in app.js)
-One list of about 90 animals and heavy objects, 2 kg to 10,100 t (typical adult or standard weights, rounded), from
-chickens, foxes and Labradors through sumo wrestlers, lions, horses, cars, hippos, elephants, buses, whales and planes to the
-Statue of Liberty and the Eiffel Tower. Each line uses 1 to 5 of one thing (Kyle 15 Dec), so every lift finds things that fit
-its size: a 120 kg set is a sumo wrestler, a 7 t leg press total is an orca. Local extras: UK (London bus and cab, Big Ben's
-Great Bell 13,700, narrowboat, Angel of the North), US (school bus, monster truck, Liberty Bell 943), India (auto rickshaw).
-Estimates that vary a lot are marked in the list's comment: T. rex 8 t (E), king-size bed with frame 100 kg (T), train
-carriage 45 t (T), diesel train engine 120 t (T, class 66 is 127 t).
+## Things and sentence formulas (`facts.js`)
+`facts.js` holds two lists. **things**: one per line, `name|plural|kg|kind|region|how to say "one"` (kind: a animal,
+p person, o object, v vehicle, l landmark; region empty = worldwide, gb/us/in = local only). **templates**: sentence
+formulas per metric (top set, biggest set, one lift's total, session, week, everything logged, average rep, Moon, Mars)
+with slots {lift} {load} {reps} {sets} {total} {thing} {setdesc} {x}. A line = one formula + one thing that fits 1 to 5
+times. The app stores every formula+thing pair a user has seen and picks unseen pairs first. With 282 things and 37
+formulas, Kyle's current numbers give about 1,760 different lines; more things or formulas plug in with no code change.
+Weights are typical adult or standard values. Wikidata's mass data was tried for bulk import on 15 Dec and rejected: it mixes
+birth and adult weights (tiger 1.2 kg, Asian elephant 95 kg), so every added thing must be checked by hand.
 
 ## Moon and Mars
 Same push, weaker gravity: mass lifted = load × 9.81 ÷ g. Moon g = 1.62 (6.1×), Mars g = 3.71 (2.6×). C.

@@ -4627,26 +4627,10 @@ document.addEventListener("click", ev => {
 // [singular, plural, kg, theme, how to say "one", region]. Region "w" = known worldwide; "gb", "us", "in" = local extras
 // that only users in that country see (Kyle 15 Dec: a user in India or the US may not know Big Ben or Loch Ness).
 const eqI = a => a.map(([s, p, v, th, one, rg]) => ({ s, p, v, th, one, rg: rg || "w" }));
-// Every animal and heavy thing a lift can be compared with, from 2 kg to 10,000 t. A line uses 1 to 5 of one thing
-// (Kyle 15 Dec: "the range can be 1-5 of something"), so each lift finds the things that fit its size. Typical adult weights.
-const ALL = eqI(`chicken|chickens|2.5;rabbit|rabbits|2;Chihuahua|Chihuahuas|2;house cat|house cats|4.5;bowling ball|bowling balls|7;red fox|red foxes|6;
-beagle|beagles|10;car tyre|car tyres|10;microwave|microwaves|15;Border Collie|Border Collies|18;beaver|beavers|20;bulldog|bulldogs|23;bag of cement|bags of cement|25;
-emperor penguin|emperor penguins|30;Labrador|Labradors|32;German Shepherd|German Shepherds|35;grey wolf|grey wolves|40;cheetah|cheetahs|50;chimpanzee|chimpanzees|50;
-capybara|capybaras|50;goat|goats|60;alpaca|alpacas|65;Great Dane|Great Danes|65;sheep|sheep|70;washing machine|washing machines|70;St Bernard|St Bernards|75;
-adult man|adult men|80;fridge-freezer|fridge-freezers|80;red kangaroo|red kangaroos|85;giant panda|giant pandas|100;king-size bed|king-size beds|100;
-ostrich|ostriches|120;reindeer|reindeer|120;llama|llamas|150;sumo wrestler|sumo wrestlers|160;silverback gorilla|silverback gorillas|160;male lion|male lions|190;
-motorbike|motorbikes|200;Bengal tiger|Bengal tigers|220;donkey|donkeys|250;upright piano|upright pianos|250;grizzly bear|grizzly bears|270;vending machine|vending machines|300;
-zebra|zebras|380;polar bear|polar bears|450;grand piano|grand pianos|480;horse|horses|500;moose|moose|500;camel|camels|600;cow|cows|650;
-Cessna light aircraft|Cessna light aircraft|750;Smart car|Smart cars|900;bison|bison|900;Shire horse|Shire horses|900;giraffe|giraffes|1200;walrus|walruses|1200;
-family car|family cars|1300;hippo|hippos|1500;delivery van|delivery vans|2000;pickup truck|pickup trucks|2300;white rhino|white rhinos|2300;Asian elephant|Asian elephants|4000;
-Black Hawk helicopter|Black Hawk helicopters|4800;orca|orcas|5500;African elephant|African elephants|6000;T. rex|T. rexes|8000;city bus|city buses|11000;
-whale shark|whale sharks|15000;humpback whale|humpback whales|30000;train carriage|train carriages|45000;empty Boeing 737|empty Boeing 737s|41000;
-Space Shuttle|Space Shuttles|78000;diesel train engine|diesel train engines|120000;blue whale|blue whales|150000;Statue of Liberty|Statues of Liberty|225000|the Statue of Liberty;
-empty Airbus A380|empty Airbus A380s|277000;Christ the Redeemer statue|Christ the Redeemer statues|635000|Christ the Redeemer;Eiffel Tower|Eiffel Towers|10100000|the Eiffel Tower;
-London double-decker bus|London double-decker buses|12000||gb;London black cab|London black cabs|2200||gb;Great Bell of Big Ben|Great Bells of Big Ben|13700|Big Ben's Great Bell|gb;
-canal narrowboat|canal narrowboats|15000||gb;Angel of the North|Angels of the North|200000|the Angel of the North|gb;
-yellow school bus|yellow school buses|11000||us;monster truck|monster trucks|5400||us;Liberty Bell|Liberty Bells|943|the Liberty Bell|us;
-auto rickshaw|auto rickshaws|350||in`.split(";").map(r => { const p = r.trim().split("|"); return [p[0], p[1], +p[2], p[0], p[3] || 0, p[4]]; }));
+// Things and sentence formulas live in facts.js (window.GN_FACTS), so they can grow to thousands with no code change.
+const FX = window.GN_FACTS || { things: "", templates: [] };
+const ALL = FX.things.split("\n").map(r => r.trim()).filter(Boolean).map(r => { const p = r.split("|"); return { s: p[0], p: p[1], v: +p[2], k: p[3] || "o", rg: p[4] || "w", one: p[5] || 0, th: p[0] }; }).filter(it => it.v > 0);
+const TPL = FX.templates.map(([id, m, t, k]) => ({ id, m, t, k }));
 const G = { Moon: 1.62, Mars: 3.71 }, EARTH_G = 9.81;
 // [route, km, theme, partial wording, region]   walking routes, short to very long
 const ROUTES = [["a marathon's distance", 42.195, "marathon", "of a marathon"], ["along the Panama Canal", 82, "panama"], ["along the Grand Canyon", 446, "canyon"],
@@ -4699,7 +4683,8 @@ function lifeFacts(rs) {
   const r0 = rs[0] || { week: 0, day: "I1" }, me = dIndexOf(r0); let life = 0;
   for (const x of rows) { if (dIndexOf(x) > me) continue; for (const z of x.s) if (z.reps !== "") life += (trueLoad(x, sLoad(x, z)) || 0) * +z.reps; }
   let stepsLife = 0; const D0 = (D && D.daily) || []; for (let j = 0; j <= Math.min(me, D0.length - 1); j++) stepsLife += num(dval(j, "AX")) || 0;
-  return { life, steps: num(dval(me, "AX")) || 0, stepsLife };
+  let wk = 0; for (const x of rows) { if (x.week !== r0.week || dIndexOf(x) > me) continue; for (const z of x.s) if (z.reps !== "") wk += (trueLoad(x, sLoad(x, z)) || 0) * +z.reps; }
+  return { life, wk, steps: num(dval(me, "AX")) || 0, stepsLife };
 }
 /* Pure: the fact lines from the numbers. f = sessionFacts, L = lifeFacts + { rg: region, only: [families] (tests and demos) },
    nm = lift name, rnd = seeded random, seen = { blk: Set, wk: Set } of themes already shown. Returns [{ t, th: [themes], fam }]. */
@@ -4710,14 +4695,22 @@ function factLines(f, L, nm, rnd, seen, key) {
     return null; };
   const T = f.ton / 1000, kg = v => fmtKg(v) + " kg", avg = f.reps ? f.ton / f.reps : 0, tn = v => v >= 1000 ? nfmt(v / 1000) + " tonnes" : Math.round(v) + " kg";
   const fits = (list, n, lo = 0.85, hi = 5.08) => P(list).filter(it => n / it.v >= lo && n / it.v <= hi).sort((a, b) => b.v - a.v);
-  const coin = COINS[rg];
+  const coin = COINS[rg], pairs = seen.pairs || new Set();
+  const M = { top: f.top && f.top.w, set: f.bigSet && f.bigSet.v, lift: f.bigLift && f.bigLift.v, ton: f.ton, week: L.wk, life: L.life, rep: avg,
+    moon: f.top && f.top.w * EARTH_G / G.Moon, mars: f.top && f.top.w * EARTH_G / G.Mars };
+  const slot = (m, it) => { const n = M[m] / it.v, x = m === "moon" || m === "mars" ? nfmt(EARTH_G / G[m === "moon" ? "Moon" : "Mars"]) : "";
+    const lift = m === "top" || m === "moon" || m === "mars" ? f.top : m === "set" ? f.bigSet : m === "lift" ? f.bigLift : null;
+    return { thing: howMany(n, it), lift: lift ? nm(lift.x) : "", load: m === "rep" ? kg(Math.round(avg)) : f.top ? kg(f.top.w) : "", total: tn(M[m]), x,
+      reps: m === "lift" ? f.bigLift.reps : m === "set" ? f.bigSet.r : m === "rep" ? f.reps : f.top ? f.top.r : "", sets: f.bigLift ? f.bigLift.sets : "",
+      setdesc: f.bigSet ? (f.bigSet.uni ? kg(f.bigSet.w / 2) + " each arm" : kg(f.bigSet.w)) + " × " + f.bigSet.r : "" }; };
+  // every template for this metric × every thing that fits (1 to 5 of it); pairs the user has seen go last
+  const mass = m => { if (!M[m]) return null; const ts = TPL.filter(t => t.m === m), its = fits(ALL, M[m]); const c = [];
+    for (const t of ts) for (const it of its) if (!t.k || t.k.includes(it.k)) c.push({ th: [it.th], pair: t.id + "|" + it.s, t: cap(t.t.replace(/\{(\w+)\}/g, (_, k) => String(slot(m, it)[k] ?? ""))) });
+    const fresh = c.filter(x => !pairs.has(x.pair)); return take(fresh.length ? fresh : c); };
   const F = {
     passed: () => take(P(ALL).filter(it => it.v >= 10000 && L.life >= it.v && L.life - f.ton < it.v).sort((a, b) => b.v - a.v).map(it => ({ th: [it.th], t: `Milestone: everything you've logged now weighs more than ${one(it)} (${nfmt(it.v / 1000)} t). You did that, one rep at a time.` })), true),
-    ton: () => take(fits(ALL, f.ton).map(it => ({ th: [it.th], t: `You moved ${tn(f.ton)} today. That's ${howMany(f.ton / it.v, it)}.` }))),
-    lift: () => f.bigLift && take(fits(ALL, f.bigLift.v).map(it => ({ th: [it.th], t: `${nm(f.bigLift.x)} alone: ${f.bigLift.sets} set${f.bigLift.sets > 1 ? "s" : ""}, ${f.bigLift.reps} reps, ${tn(f.bigLift.v)} moved. That's ${howMany(f.bigLift.v / it.v, it)}.` }))),
-    set: () => f.bigSet && take(fits(ALL, f.bigSet.v).map(it => ({ th: [it.th], t: `Your biggest set: ${nm(f.bigSet.x)}, ${f.bigSet.uni ? kg(f.bigSet.w / 2) + " each arm" : kg(f.bigSet.w)} × ${f.bigSet.r} = ${tn(f.bigSet.v)} in one set. That's ${howMany(f.bigSet.v / it.v, it)}.` }))),
-    top: () => f.top && take(fits(ALL, f.top.w).map(it => ({ th: [it.th], t: `Heaviest set: ${nm(f.top.x)} at ${kg(f.top.w)}. That's ${howMany(f.top.w / it.v, it)}, moved ${f.top.r} times.` }))),
-    space: () => f.top && take(Object.keys(G).flatMap(pl => { const m = f.top.w * EARTH_G / G[pl]; return fits(ALL, m).map(it => ({ th: [pl, it.th], t: `On ${pl === "Moon" ? "the Moon" : "Mars"}, the same push as your ${nm(f.top.x)} (${kg(f.top.w)}) would lift ${tn(m)}, ${nfmt(EARTH_G / G[pl])}× as much, because gravity there is weaker. That's ${howMany(m / it.v, it)}.` })); })),
+    ton: () => mass("ton"), lift: () => mass("lift"), set: () => mass("set"), top: () => mass("top"), week: () => L.wk > f.ton * 1.05 && mass("week"),
+    life: () => mass("life"), space: () => mass(rnd() < 0.5 ? "moon" : "mars") || mass("moon") || mass("mars"), rep: () => f.reps >= 10 && mass("rep"),
     blink: () => f.reps >= 20 && take([{ th: ["blink"], t: `${f.reps} reps today. Scrolling a phone, people blink about ${BLINKS} times a minute, so ${f.reps} blinks takes about ${Math.round(f.reps / BLINKS)} minutes. Each of your reps moved ${Math.round(avg)} kg on average. No blink comes close.` }]),
     coins: () => coin && take([{ th: ["coins"], t: `Today's ${nfmt(T)} tonnes weigh the same as ${(v => coin[3](v >= 1e6 ? nfmt(v / 1e6) + " million" : v >= 1000 ? Number(v.toPrecision(2)).toLocaleString("en-GB") : nfmt(v)))(f.ton * 1000 / coin[1] * coin[2])} in ${coin[0]}.` }]),
     next: () => { const it = P(ALL).filter(i => i.v >= 10000 && i.v > L.life).sort((a, b) => a.v - b.v)[0]; if (!it) return null; const s = Math.ceil((it.v - L.life) / f.ton); return s <= 150 && take([{ th: [it.th], t: `Everything you've logged: ${nfmt(L.life / 1000)} tonnes. ${s} more session${s > 1 ? "s" : ""} like today and you'll have lifted the weight of ${one(it)} (${nfmt(it.v / 1000)} t).` }]); },
@@ -4737,18 +4730,19 @@ function factLines(f, L, nm, rnd, seen, key) {
   const usedF = new Set(), first = (names) => { for (const n of names) { if (usedF.has(n) || (L.only && !L.only.includes(n))) continue; const c = F[n](); if (c) { usedF.add(n); c.fam = n; return c; } } return null; };
   const shuf = a => a.map(v => [rnd(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
   // 1 headline (a milestone passed today beats tonnage), 2 one lift or one set, or reps, 3 a journey, 4 a moment from the session, else one more of 2
-  const odd = shuf(["lift", "set", "top", "space", "blink", "coins"]);
-  for (const slot of [["passed", "ton"], odd, shuf(["next", "pyramid", "stepsDay", "stepsLife", "climb"]), ["pr", "fail", "part", ...odd]]) { const c = first(slot); if (c) out.push(c); }
+  const odd = shuf(["lift", "set", "top", "space", "rep", "week", "blink", "coins"]);
+  for (const slot of [["passed", "ton"], odd, shuf(["next", "pyramid", "stepsDay", "stepsLife", "climb", "life"]), ["pr", "fail", "part", ...odd]]) { const c = first(slot); if (c) out.push(c); }
   return out;
 }
 function equivalents(rs, key) {
   const map = ls.get("gl.eq2.map", {}); if (map[key]) return map[key];
   const f = sessionFacts(rs); if (!f.ton) return [];
   const hist = ls.get("gl.eq.hist", []), blk = start ? isoDay(start) : "", wk = (rs[0] || {}).week ?? week;
-  const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])) };
+  const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])), pairs: new Set(ls.get("gl.eq.pairs", [])) };
   const rnd = (() => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296); })();
   const lines = factLines(f, Object.assign(lifeFacts(rs), { rg: eqRegion() }), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
   lines.forEach(c => c.th.forEach(t => hist.push([t, wk, blk]))); ls.set("gl.eq.hist", hist.slice(-600));
+  ls.set("gl.eq.pairs", [...seen.pairs, ...lines.filter(c => c.pair).map(c => c.pair)].slice(-8000));
   map[key] = out; ls.set("gl.eq2.map", map);
   return out;
 }
