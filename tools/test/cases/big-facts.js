@@ -16,14 +16,19 @@ const { open, check } = require('../lib.js');
     for (let s = 0; s < 24; s++) { const seen = { blk: new Set(hist), wk: new Set() }, f = { bw: 80, ton: 8000 + s * 300, reps: 120 + s, top: { x: { n: "Squat" }, w: 120 + s * 2, r: 5 }, prs: [], parts: 0 };
       const ls = factLines(f, { life: 8000 * (s + 1), steps: 7000, stepsLife: 7000 * (s + 1) * 7 }, nm, mkR(s + 9), seen, "b" + s);
       const th = ls.flatMap(c => c.th); if (new Set(th).size < th.length) same++; th.forEach(t => { if (hist.includes(t)) rep++; hist.push(t); }); }
-    return { out: out.map(o => o.map(c => c.t)), rep, same, n: hist.length };
+    // region: a US user never sees UK-only things; a UK user can
+    const all = rg => { const t = []; for (let s = 0; s < 40; s++) factLines({ bw: 80, ton: 9000 + s * 900, reps: 150, top: { x: { n: "Squat" }, w: 150, r: 5 }, bigLift: { x: { n: "Squat" }, v: 3000 + s * 200, sets: 3, reps: 15 }, prs: [], parts: 0 }, { life: 12000 * (s + 1), steps: 6000 + s * 900, stepsLife: 9e4 * (s + 1), rg }, nm, mkR(s + 50), none, "r" + s).forEach(c => t.push(c.t)); return t.join(" "); };
+    const us = all("us"), gb = all("gb");
+    return { out: out.map(o => o.map(c => c.t)), rep, same, n: hist.length, usUK: /Big Ben|London|Loch Ness|Hadrian|Thames|Shard|£/.test(us), gbUK: /Big Ben|London|Loch Ness|Hadrian|Thames|Shard|£/.test(gb), scaled: /as strong|Pound for pound|Scale it down/.test(us + gb) };
   })()`);
   r.out.forEach((o, i) => { console.log('--- case ' + i); o.forEach(t => console.log('  ' + t)); });
   check('every case has 3-4 lines', r.out.every(o => o.length >= 3 && o.length <= 4), r.out.map(o => o.length));
   check('no theme twice in one session', r.same === 0, r.same);
   console.log('block of 24 sessions: ' + r.n + ' themes shown, ' + r.rep + ' repeats');
-  check('true maths: 9.4 t = more than 1 elephant? no claim over the real count', !/^You moved 9.4 tonnes today\. That's (2|3)/.test(r.out[0][0]), r.out[0][0]);
-  check('milestone passed shows first', /^Milestone: .*Statue of Liberty|Angel of the North/.test(r.out[2][0]), r.out[2][0]);
+  check('counts never round up: 9.4 t is not "a city bus" (11 t)', !/^You moved 9.4 tonnes today\. That's (a|one) city bus/.test(r.out[0][0]), r.out[0][0]);
+  check('milestone passed shows first', /^Milestone: /.test(r.out[2][0]), r.out[2][0]);
+  check('US user: no UK-only things or pounds', !r.usUK); check('UK user: UK things can show', r.gbUK);
+  check('no "as strong as an animal" facts (Kyle 15 Dec)', !r.scaled);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
 // end to end: log a set, open the nutshell sheet, the lines show and reopening gives the same lines
@@ -37,7 +42,7 @@ const { open, check } = require('../lib.js');
   await h.ev('nutshell()'); await h.page.waitForTimeout(300);
   const b = await h.page.evaluate(() => [...document.querySelectorAll('#nutshell .eqs p')].map(p => p.innerText));
   console.log(a.join('\n'));
-  check('nutshell shows the new lines', a.length >= 2 && !/zebra|alpaca/i.test(a.join(' ')), a);
+  check('nutshell shows the new lines', a.length >= 2 && !/zebra|alpaca|as strong/i.test(a.join(' ')), a);
   check('reopening shows the same lines', JSON.stringify(a) === JSON.stringify(b));
   check('no errors (end to end)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
