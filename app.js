@@ -1213,8 +1213,8 @@ function plateCombos(p) {
     for (let i = start; i < PLATES.length; i++) if (PLATES[i] <= rem + 1e-6) { cur.push(PLATES[i]); rec(Math.round((rem - PLATES[i]) * 100) / 100, i, cur); cur.pop(); } };
   rec(Math.round(p * 100) / 100, 0, []); return out;
 }
-function platePath(loads, bar) {
-  const C = loads.map(W => (W - bar) / 2 <= 0 ? [[]] : plateCombos((W - bar) / 2)); if (C.some(c => !c.length)) return null;
+function platePath(loads, bar, div = 2) {
+  const C = loads.map(W => (W - bar) / div <= 0 ? [[]] : plateCombos((W - bar) / div)); if (C.some(c => !c.length)) return null;
   const cost = (a, b) => { let k = 0; while (k < a.length && k < b.length && a[k] === b[k]) k++; return a.length - k + b.length - k; };
   // score = plate changes + 0.6 per plate on the bar (a long stack of small plates is slow too)
   let dp = C[0].map(c => ({ c: c.length * 1.6, path: [c] }));
@@ -1224,13 +1224,16 @@ function platePath(loads, bar) {
 function platePathLine(x, W, bar) {
   const wu = warmup(x, W), sets = wu && /×/.test(wu) ? [...wu.matchAll(/([\d.]+) × (\d+)/g)].map(m => ({ L: +m[1], r: m[2] })).filter(v => v.L > bar && v.L < W) : [], loads = sets.map(v => v.L);
   if (!loads.length) return "";
-  const best = platePath([...loads, W], bar); if (!best) return "";
+  const best = platePath([...loads, W], bar, sideK(mk(x)) > 1 ? 1 : 2); if (!best) return "";   // a load typed per side is not halved again
   // 15 Dec (Kyle: "write it more clearly so I know what weight and reps"): one row per step, named, with the reps,
   // then what goes on (+) and comes off (−) each side
+  // 15 Dec 20:20 (Kyle: "+15 −10" meant nothing): each row shows the whole stack on each side, then the change in words
+  const chip = v => `<i class="pl pl${String(v).replace(".", "_")}">${fmtP(v)}</i>`, said = a => a.map(fmtP).join(" and ");
   const steps = best.path.map((c, i) => { const prev = i ? best.path[i - 1] : []; let k = 0; while (k < prev.length && k < c.length && prev[k] === c[k]) k++;
     const off = prev.slice(k), on = c.slice(k), w = i < loads.length;
-    return `<div class="pp"><span class="ppn">${w ? "Warm-up " + (i + 1) : "Work sets"}</span><b>${fmtKg(w ? loads[i] : W)} kg${w ? " × " + sets[i].r : ""}</b><span class="ppc">${on.length ? `<em class="on">+${on.join(" +")}</em>` : ""}${off.length ? `<em class="off">−${off.join(" −")}</em>` : ""}${!on.length && !off.length ? "<em>no change</em>" : ""}</span></div>`; });
-  return `<div class="ppath"><div class="pph">Warm-up to work sets <small>plates each side</small></div>${steps.join("")}</div>`;
+    const how = !i ? (c.length ? "Load these plates" : "Empty bar") : [off.length ? "Take off " + said(off) : "", on.length ? (off.length ? "then add " : "Add ") + said(on) : ""].filter(Boolean).join(", ") || "No change";
+    return `<div class="pp"><span class="ppn">${w ? "Warm-up " + (i + 1) : "Work sets"}</span><b>${fmtKg(w ? loads[i] : W)} kg${w ? " × " + sets[i].r : ""}</b><span class="ppst">${c.length ? c.map(chip).join("") : "<em>bar only</em>"}</span><span class="ppc">${how}</span></div>`; });
+  return `<div class="ppath"><div class="pph">Warm-up to work sets <small>plates on each side, inside first</small></div>${steps.join("")}</div>`;
 }
 function perSetDiff(p) { return !!p && p.s.some(z => z.reps !== "" && z.load && num(z.load) !== num(p.load)); }
 function setsText(p) {
