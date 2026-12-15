@@ -1,4 +1,4 @@
-/* 1.79.0 (+1.81.0 fold): session-done screen on Train, strength set (STR) in place of RIR, competition looks. */
+/* 1.79.0 (+1.81.0 fold): session-done screen on Train, strength set (STR) in place of RIR, competition section (1.82.0: scoreboard + attempt strip with gems). */
 const { open, check } = require('../lib.js');
 const fill = (v, plain, load, sets) => { while (v.length < 47) v.push(''); if (plain) v[26] = plain; v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
 const mut = D => { D.log.filter(r => r[0] === '1' && r[1] === 'D1').forEach(r => fill(r, '', '50', Array.from({ length: +r[3] || 3 }, () => ['10', '1']))); };
@@ -23,6 +23,11 @@ const mut = D => { D.log.filter(r => r[0] === '1' && r[1] === 'D1').forEach(r =>
   check('no mid-session bump from a strength set', await h.ev(`rows[${i}]._bump == null`));
   check('no errors (str)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
-  for (const look of ['a', 'b', 'c']) { h = await open({ now: '2026-12-17T19:00:00', hash: '#progress/strength', settings: { compLook: look }, mut: D => { const r = D.log.find(r => r[0] === '1' && r[1] === 'D3'); fill(r, 'Deadlift', '200', [['3', '1']]); } });
-    await h.page.waitForTimeout(400); check('competition look ' + look + ' renders', await h.page.evaluate(l => !!document.querySelector('.cp' + l), look)); check('no errors (' + look + ')', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }
+  h = await open({ now: '2026-12-17T19:00:00', hash: '#progress/strength', mut: D => { const r = D.log.find(r => r[0] === '1' && r[1] === 'D3'); fill(r, 'Deadlift', '200', [['3', '1']]); } });
+  await h.page.waitForTimeout(600);
+  check('competition scoreboard renders with gems', await h.page.evaluate(() => !!document.querySelector('.cpa .cpa-hero, .cpa .cpa-t') && document.querySelectorAll('.cpa canvas.cgem').length >= 11));
+  check('gems are drawn', await h.page.evaluate(() => { const c = document.querySelector('.cpa-t canvas.cgem'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 50; }));
+  check('three attempts, rounded down to 2.5 kg', await h.page.evaluate(() => [...document.querySelectorAll('.cpa-att b')].slice(0, 3).every(b => Number(b.textContent.replace(/,/g, '')) % 2.5 === 0)));
+  check('level key lists all 10 names', await h.page.evaluate(() => document.querySelectorAll('.cpa-keyg > div').length === 10));
+  check('no errors (comp)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
