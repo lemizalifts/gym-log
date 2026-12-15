@@ -400,12 +400,19 @@ function drawCharts(root) {
   // CH14: the best set drops onto its point as a PB pin once the line is drawn
   root.querySelectorAll("svg.chart .pbpin").forEach(g => g.animate && g.animate([{ transform: "translateY(-40px)", opacity: 0 }, { transform: "translateY(2px)", opacity: 1, offset: .75 }, { transform: "none", opacity: 1 }], { duration: 420, delay: 1050, easing: "ease-in", fill: "backwards" }));
 }
+/* AP13: when the Progress week changes, each number rolls from its old value to the new one, like an odometer. */
+let rollFrom = null, rollDir = 1;
+const kpiNum = el => { const n = [...el.childNodes].find(n => n.nodeType === 3 && /^\s*-?\d+(\.\d+)?\s*$/.test(n.textContent)); return n ? parseFloat(n.textContent) : null; };
 function countUp(root) {
+  const from = rollFrom, dir = rollDir; rollFrom = null;
   if (reduceMotion) return;
-  root.querySelectorAll(".kpi .v, .nutbig").forEach(el => {
+  root.querySelectorAll(".kpi .v, .nutbig").forEach((el, ix) => {
     const node = [...el.childNodes].find(n => n.nodeType === 3 && /^\s*-?\d+(\.\d+)?\s*$/.test(n.textContent)); if (!node) return;
     const end = parseFloat(node.textContent), dec = (node.textContent.split(".")[1] || "").trim().length, t0 = performance.now(), D2 = 600;
-    const step = now => { const k = Math.min(1, (now - t0) / D2), e = 1 - Math.pow(1 - k, 3); node.textContent = (end * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); };
+    const start = from && el.matches(".kpi .v") && from[ix] != null ? from[ix] : 0;
+    if (from && start === end) return;
+    if (from && el.animate) el.animate([{ transform: `translateY(${dir * 10}px)`, opacity: .35 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+    const step = now => { const k = Math.min(1, (now - t0) / D2), e = 1 - Math.pow(1 - k, 3); node.textContent = (start + (end - start) * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   });
 }
@@ -607,7 +614,7 @@ function viewToday() {
     h += `</div></details>`;
   }
   $("view").innerHTML = h;
-  if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => celebrate(document.querySelector(".plancard"), 46, true), 350); }
+  if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => { dayStamp(); celebrate(document.querySelector(".plancard"), 46, true); }, 350); }
 }
 /* the day's checklist: the session (if one is planned) plus each check-in section (training section only on a training day) */
 const CORE_F = ["I", "AC", "K", "L"];   // weight, sleep, calories, protein
@@ -2841,6 +2848,17 @@ function rollFx(inp, was, now, dir) {
   g.children[1].animate([{ transform: `translateY(${-d * 70}%)`, opacity: 0 }, { transform: "translateY(0)", opacity: 1 }], o)
     .finished.catch(() => {}).then(() => { if (g.isConnected) { inp.style.color = ""; g.remove(); } });
 }
+/* AP1: the first time a day is complete, "Day complete" lands on the plan card like a rubber stamp. */
+function dayStamp() {
+  const d = document.querySelector(".plancard .dayok"); haptic("done"); if (!d || reduceMotion || !d.animate) return;
+  d.animate([{ transform: "scale(2.3) rotate(-9deg)", opacity: 0 }, { transform: "scale(.94) rotate(-2deg)", opacity: 1, offset: .55 }, { transform: "scale(1.04) rotate(-1deg)", offset: .78 }, { transform: "none" }], { duration: 520, easing: "cubic-bezier(.3,.9,.4,1)" });
+}
+/* AP24: main buttons fill from the point you tap. */
+document.addEventListener("pointerdown", ev => {
+  const b = ev.target.closest && ev.target.closest(".btn"); if (!b || b.disabled || reduceMotion) return;
+  const r = b.getBoundingClientRect(); b.style.setProperty("--tx", (ev.clientX - r.left) + "px"); b.style.setProperty("--ty", (ev.clientY - r.top) + "px");
+  b.classList.remove("tapfill"); void b.offsetWidth; b.classList.add("tapfill"); setTimeout(() => b.classList.remove("tapfill"), 520);
+}, { passive: true });
 function themeFx(btn, go) {
   if (reduceMotion || !document.startViewTransition || !btn) { go(); return; }
   const R = document.documentElement, r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -2915,7 +2933,7 @@ document.addEventListener("click", async ev => {
   }
   // progress
   if (act === "plw-" || act === "plw+") { const w0 = planWeek; planWeek = Math.min(maxWeek(), Math.max(0, planWeek + (act === "plw+" ? 1 : -1))); render(); if (planWeek !== w0) dealDays($("view"), act === "plw+" ? 1 : -1); return; }
-  if (act === "pdown" || act === "pup") { pWeek = Math.min(24, Math.max(0, pWeek + (act === "pup" ? 1 : -1))); render(); return; }
+  if (act === "pdown" || act === "pup") { rollFrom = [...document.querySelectorAll("#view .kpi .v")].map(kpiNum); rollDir = act === "pup" ? 1 : -1; pWeek = Math.min(24, Math.max(0, pWeek + rollDir)); render(); if (rollFrom) countUp($("view")); return; }
   if (act === "acceptall") {
     const data = [], r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []);
     for (const [k, [, sug, dec]] of reviewGroups().entries()) { const sv = String(sugOf(pWeek, k)).toUpperCase(), o = ["ADD","HOLD","CUT","DELOAD"].find(z => sv.startsWith(z)); if (!o) continue; while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); }
@@ -3360,7 +3378,12 @@ function choose(name, cred) {
   if (!libList().some(e => e.name === name)) ensureLibrary(name, cred);
   pick.chosen = { name, cred }; pick.sets = 3; pick.reps = "8-12"; pick.rir = "1-2"; drawPicker();
 }
-function flash(setEl, t) { let e = setEl.querySelector(".err"); if (!e) { e = document.createElement("span"); e.className = "err"; setEl.append(e); } e.textContent = t; }
+function flash(setEl, t) { let e = setEl.querySelector(".err"); if (!e) { e = document.createElement("span"); e.className = "err"; setEl.append(e); } e.textContent = t; nope(setEl); }
+/* AP22: a wrong entry shakes side to side, like a head that says no, with its own vibration. */
+function nope(el) {
+  haptic("nope"); if (reduceMotion || !el || !el.animate) return;
+  el.animate([{ transform: "translateX(0)" }, { transform: "translateX(-7px)" }, { transform: "translateX(6px)" }, { transform: "translateX(-4px)" }, { transform: "translateX(3px)" }, { transform: "none" }], { duration: 360, easing: "ease-out" });
+}
 function draftLoad(x) { const d = ls.get("gl.loaddraft", {}); d[x.r] = x.load; ls.set("gl.loaddraft", d); }
 
 document.addEventListener("change", async ev => {
@@ -3385,7 +3408,7 @@ document.addEventListener("change", async ev => {
   }
   // me
   if (el.dataset.set) { settings[el.dataset.set] = el.value.trim(); saveSettings(); if (el.dataset.set === "sheetId") refresh(true); if (["height", "age"].includes(el.dataset.set) && nutriApply()) render(); return; }
-  if (el.dataset.act === "bwnow") { const v = num(el.value); if (v == null || v < 25 || v > 350) return; setTodayWeight(v); if (nutriApply()) render(); return; }
+  if (el.dataset.act === "bwnow") { const v = num(el.value); if (v == null || v < 25 || v > 350) { if (el.value.trim()) nope(el); return; } setTodayWeight(v); if (nutriApply()) render(); return; }
   if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; D.targets[r - 1][1] = el.value; digest(); if (await enqueue([{ range: `Targets!B${r}`, values: [[el.value]] }])) refresh(false); return; }
   if (el.dataset.act === "rnote") { const r = WR0 + pWeek; enqueue([{ range: `'Weekly Review'!BP${r}`, values: [[textSafe(el.value.trim())]] }]); return; }
   // train
@@ -3477,7 +3500,7 @@ function savedFx(i, k, t0) {
 function pbFx(i) {
   const card = document.querySelector(`.card[data-i="${i}"]`); if (!card) return;
   const r = card.getBoundingClientRect(), el = document.createElement("div");
-  el.className = "pbstick"; el.setAttribute("role", "status"); el.textContent = "New best";
+  el.className = "pbstick"; el.setAttribute("role", "status"); el.textContent = "New best"; haptic("pb");
   el.style.left = Math.max(8, r.right - 132) + "px"; el.style.top = Math.max(70, Math.min(innerHeight - 160, r.top + 10)) + "px";
   document.body.append(el); haptic("ok"); celebrate(el, 18);
   setTimeout(() => el.classList.add("off"), 2400); setTimeout(() => el.remove(), 2900);
@@ -3797,12 +3820,14 @@ window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); obInst
 
 /* haptics: Android has navigator.vibrate. iPhone Safari (iOS 18+) gives a light tap when a switch checkbox toggles,
    so a hidden one is clicked. Off with settings.haptics = false. */
+/* AP25: each big moment has its own pattern (Android). iPhone has one tap strength, so there the count of taps differs. */
+const HAP = { pb: [14, 40, 14, 40, 36], done: [24, 70, 24, 70, 60], badge: [8, 30, 8, 30, 8, 30, 24], nope: [28, 46, 28] }, HAPN = { pb: 3, done: 3, badge: 4, nope: 2 };
 const haptic = (() => { let lb; return (kind = "tick") => {
   if (settings.haptics === false) return;
   try {
-    if (navigator.vibrate) { navigator.vibrate(kind === "ok" ? [10, 50, 16] : kind === "tap" ? 14 : 6); return; }
+    if (navigator.vibrate) { navigator.vibrate(HAP[kind] || (kind === "ok" ? [10, 50, 16] : kind === "tap" ? 14 : 6)); return; }
     if (!lb) { const box = document.createElement("div"), i = document.createElement("input"); box.setAttribute("aria-hidden", "true"); box.style.cssText = "position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none"; i.type = "checkbox"; i.setAttribute("switch", ""); i.id = "gnHap"; i.tabIndex = -1; lb = document.createElement("label"); lb.htmlFor = "gnHap"; box.append(i, lb); document.body.append(box); }
-    lb.click(); if (kind === "ok") setTimeout(() => lb.click(), 90);
+    lb.click(); if (kind === "ok") setTimeout(() => lb.click(), 90); for (let n = 1; n < (HAPN[kind] || 0); n++) setTimeout(() => lb.click(), n * 95);
   } catch (_) {}
 }; })();
 
@@ -5354,6 +5379,10 @@ document.addEventListener("click", ev => {
   if (a === "mic") {
     if (rec) { rec.stop(); return; }
     rec = new SR(); rec.lang = "en-GB"; rec.continuous = true; rec.interimResults = false; const ta = $("vtext");
+    // AP10: the button pulses while the phone hears your voice, and bumps when words land
+    rec.onspeechstart = () => b.classList.add("hear"); rec.onspeechend = () => b.classList.remove("hear");
+    rec.addEventListener("result", () => { if (!reduceMotion && b.animate) b.animate([{ transform: "scale(1.08)" }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.3,1.3,.5,1)" }); });
+    rec.addEventListener("end", () => b.classList.remove("hear"));
     rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) ta.value += (ta.value && !/\s$/.test(ta.value) ? ". " : "") + e.results[i][0].transcript.trim(); ta.dispatchEvent(new Event("input", { bubbles: true })); };
     rec.onend = () => { rec = null; b.textContent = "● Start talking"; b.classList.remove("on"); };
     rec.onerror = () => { $("vprev").innerHTML = `<span class="hint">The microphone is not available here. Use the keyboard microphone instead.</span>`; };
@@ -5410,7 +5439,7 @@ function applyAccent() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0E0E0E");
 }
 const themeRow = () => `<div class="f wide" data-k="theme skin style look font colour color"><label>Theme<span class="u">Each has a light and a dark version.</span></label><div class="themes">${Object.entries(SKINS).map(([k, [n, d]]) => `<button type="button" class="thtile th-${k} ${(settings.skin || "nut") === k ? "on" : ""}" data-skinv="${k}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span><span class="thsub">${d}</span></button>`).join("")}</div></div>${(settings.skin || "nut") === "nut" ? accentRow() : ""}`;
-document.addEventListener("click", ev => { const b = ev.target.closest("[data-skinv]"); if (!b) return; settings.skin = b.dataset.skinv; saveSettings(); applyTheme(); render(); celebrate(document.querySelector(".thtile.on") || b, 18); });
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-skinv]"); if (!b) return; settings.skin = b.dataset.skinv; saveSettings(); themeFx(b, () => { applyTheme(); render(); }); celebrate(document.querySelector(".thtile.on") || b, 18); });
 const accentRow = () => `<div class="f wide" data-k="colours colors accent share cards"><label>Colours<span class="u">Nut theme accents. Also on share cards.</span></label><div class="swatches" data-set="accent">${Object.entries(ACCENTS).map(([k, a]) => `<button type="button" data-v="${k}" class="${(settings.accent || "nut") === k ? "on" : ""}" aria-label="${a[0]}"><i style="background:${a[1]}"></i><i style="background:${a[2]}"></i><i style="background:${a[3]}"></i><span>${a[0]}</span></button>`).join("")}</div></div>`;
 
 /* ================= EDIT YOUR PLAN (Program tab) ================= */
