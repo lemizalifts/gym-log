@@ -1544,3 +1544,16 @@ svg.chart:has(.scrub.on) .pbpin{opacity:0}
 /* TR7 reps race bar */
 input[data-a=reps][data-last]{background-image:linear-gradient(var(--red),var(--red)),linear-gradient(var(--mut),var(--mut));background-repeat:no-repeat;background-size:var(--ry,0%) 4px,2px 9px;background-position:0 100%,var(--rg,0%) 100%;transition:background-size .2s cubic-bezier(.2,.8,.2,1)}
 input[data-a=reps][data-last].beat{background-image:linear-gradient(var(--amb,#E8A100),var(--amb,#E8A100)),linear-gradient(var(--ink),var(--ink))}
+/* OB20: setup progress is a bar that loads one plate per step. OB22: Continue flashes a tick. */
+.obprog{position:relative;align-items:center;gap:4px;height:30px;padding:0 6px}
+.obprog::before{content:"";position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;border-radius:2px;background:#3A3833}
+.obprog i{position:relative;height:8px;border-radius:2px;background:#2A2926;overflow:visible;transition:height .45s cubic-bezier(.3,1.5,.5,1),background-color .25s}
+.obprog i b{display:none}
+.obprog i.on{height:24px;background:var(--red)}
+.obprog i.on:nth-child(3n+2){height:19px;background:#19D3DA}
+.obprog i.on:nth-child(3n){height:14px;background:#E8A100}
+#obGo{position:relative;overflow:hidden}
+#obGo::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;background:inherit;font-size:24px;opacity:0;transform:scale(.4);pointer-events:none}
+#obGo.ticked::after{animation:obTick .46s cubic-bezier(.3,1.3,.5,1)}
+@keyframes obTick{0%{opacity:0;transform:scale(.4)}35%{opacity:1;transform:scale(1.15)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.obprog i{transition:none}}

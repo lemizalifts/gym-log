@@ -4155,6 +4155,7 @@ function obGo(d) {
   document.activeElement?.blur?.();
   ob.dir = d; ob.step = Math.max(0, Math.min(OB.length - 1, ob.step + d));
   haptic("tap"); obShow();
+  if (d > 0 && !reduceMotion) { const g = $("obGo"); if (g && !g.hidden) { g.classList.remove("ticked"); void g.offsetWidth; g.classList.add("ticked"); setTimeout(() => g.classList.remove("ticked"), 460); } }   // OB22: the button flashes a tick as the page turns
 }
 /* A2 (1.75.0): the wait at the end of setup. Plates slide onto a bar, one pair per step, each step ticks, then the bar
    lifts and the plan is stamped ready. About 2.4 s; a tap anywhere skips it. */
