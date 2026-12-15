@@ -1321,7 +1321,7 @@ html[data-cv=safe] .mb-ds{--c:#8A6D00;--cl:#F0E442}html[data-cv=safe] .mb-rp{--c
 .gk input:focus-visible,.calchk input:focus-visible{outline:2px solid var(--cyan,#19D3DA);outline-offset:2px}
 /* I7: light / dark change wipes across */
 html.vtwipe::view-transition-old(root){animation:none}
-html.vtwipe::view-transition-new(root){animation:thrip .7s cubic-bezier(.3,.7,.2,1) both}
+html.vtwipe::view-transition-new(root){animation:thrip 1s cubic-bezier(.35,.6,.25,1) both}
 @keyframes thrip{from{clip-path:circle(0 at var(--vx,50%) var(--vy,50%))}to{clip-path:circle(var(--vr,150vmax) at var(--vx,50%) var(--vy,50%))}}
 
 /* 1.56.0 motion batch 2 (motion lab E2, E4) */
@@ -1397,8 +1397,8 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .cl-hero .cl-lab{color:color-mix(in srgb,var(--bg) 65%,transparent)}
 .cl-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .cl-week{display:grid;grid-template-columns:repeat(7,1fr);border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-top:12px}
-.cl-week>div{border-right:1.5px solid var(--ink);padding:6px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;min-height:112px;justify-content:space-between}
-.cl-week>div:last-child{border-right:0}.cl-week>div.now{background:color-mix(in srgb,var(--cyan,#19D3DA) 22%,var(--card))}
+.cl-week>div,.cl-week>button{border-right:1.5px solid var(--ink);padding:6px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;min-height:112px;justify-content:space-between}
+.cl-week>:last-child{border-right:0}.cl-week>.now{background:color-mix(in srgb,var(--cyan,#19D3DA) 22%,var(--card))}
 .cl-week b{font:700 10px/1 "Space Mono",monospace;text-transform:uppercase}
 .cl-week .col{flex:1;width:14px;border:1.5px solid var(--ink);border-radius:2px;display:flex;align-items:flex-end;min-height:44px;background:var(--card)}.cl-week .col i{display:block;width:100%;background:var(--ink)}.cl-week .col i.hit{background:var(--grn)}
 .cl-week em{font:700 10px/1 "Space Mono",monospace;font-style:normal;min-height:22px;display:flex;align-items:center;justify-content:center;padding:0 3px;border-radius:3px}
@@ -1411,7 +1411,7 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .cl-tiles button.on{background:var(--cyan,#19D3DA);color:#0D0D0F;transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow,#121212)}
 .cl-tiles button:last-child:nth-child(odd){grid-column:1/-1}
 .cl-list .cditem b{font-size:15px}
-.cl-week small{font:700 9px/1 "Space Mono",monospace;color:var(--mut)}.cl-week>div{min-height:126px}
+.cl-week small{font:700 9px/1 "Space Mono",monospace;color:var(--mut)}.cl-week>div,.cl-week>button{min-height:126px}
 
 /* 1.72.0: tab bar line that stretches (C1), rest seconds on the Train tab (C3), drawer overshoot cover (I3) */
 .tabs .tind{position:absolute;top:-2px;left:calc(var(--ti,0) * 25%);width:25%;height:4px;background:var(--orange,#FF5A1F);pointer-events:none}
@@ -1454,3 +1454,78 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .stkstage{display:grid;place-items:center;padding:26px 18px;border-radius:14px;min-height:260px;background:linear-gradient(160deg,#5a4a3c,#1d2228 60%,#3a2e2a);overflow:hidden}
 .stkimg{max-width:82%;height:auto;display:block}
 .nut .ssbtns:has(> :nth-child(3)){grid-template-columns:1fr 1fr 1fr}
+
+/* 1.78.0 feedback batch (15 Dec) */
+.ldeach{line-height:1.05}.ldeach small{display:block;font:500 10px/1.1 "Space Mono",monospace;color:var(--mut);text-transform:none}
+.cl-week>button{background:var(--card);color:inherit;font:inherit;border-top:0;border-bottom:0;border-left:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cl-week>button.sel{background:color-mix(in srgb,var(--ink) 10%,var(--card));box-shadow:inset 0 -3px 0 var(--ink)}
+.cl-week .col{position:relative}.cl-week .col u{position:absolute;top:3px;left:50%;transform:translateX(-50%);font:700 8px/1 "Space Mono",monospace;letter-spacing:-.04em;text-decoration:none;color:#0D0D0F;z-index:1}
+.cl-day{display:grid;gap:2px;margin-top:10px;padding:8px 10px;border:2px solid var(--ink);border-radius:6px;font-size:13px}.cl-day b{font:700 11px/1.2 "Space Mono",monospace;text-transform:uppercase}
+.cl-tip{margin-top:8px}
+.fwdbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 0;padding:8px 10px;border:2px solid var(--ink);border-radius:6px;font-size:13px}.fwdbar span{flex:1 1 160px}.fwdbar.done{color:var(--grn);font-weight:600}
+.btn.sm{height:34px;padding:0 12px;font-size:13px}
+.finrow{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;padding:6px 0 8px;border-top:1px dashed var(--line)}
+.finrow .fl{font:700 10px/1.2 "Space Mono",monospace;text-transform:uppercase;color:var(--mut);max-width:74px}
+.finrow .fu{font:700 12px/1 "Space Mono",monospace;min-width:62px;text-align:right}
+.roll{position:relative;display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);padding:2px 12px}
+.roll::-webkit-scrollbar{display:none}
+.roll button{flex:none;scroll-snap-align:center;width:36px;height:36px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);font:700 15px/1 "Barlow Condensed",sans-serif;color:inherit}
+.roll button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.ppath{display:block}
+.ppath .pph{font:700 10px/1.2 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:3px}.ppath .pph small{text-transform:none;letter-spacing:0;font-weight:400;margin-left:4px}
+.ppath .pp{display:grid;grid-template-columns:72px 92px 1fr;gap:6px;align-items:baseline;padding:2px 0;font-size:12px}
+.ppath .pp+.pp{border-top:1px dotted var(--line)}
+.ppath .ppn{font:400 11px/1.2 "Space Mono",monospace;color:var(--mut)}.ppath .pp b{font:700 13px/1.2 "Space Mono",monospace;white-space:nowrap}
+.ppath .ppc em{font-style:normal;margin-right:6px;font-family:"Space Mono",monospace}.ppath .ppc em.on{color:var(--grn)}.ppath .ppc em.off{color:var(--red,#FF5A1F)}
+.ppath span+span::before{content:none}
+.unitfix{display:flex;gap:8px;margin:6px 0 12px}.unitfix .btn{flex:1;height:40px}
+
+/* 1.79.0 session done screen (Kyle 15 Dec) */
+.sdone .sdtop{display:flex;align-items:center;gap:12px;margin-bottom:10px}.sdone h2{margin:2px 0 0}
+.sdtick{flex:none;width:44px;height:44px;border:2px solid var(--ink);border-radius:50%;display:grid;place-items:center;background:var(--grn);color:#0D0D0F;font:700 22px/1 sans-serif;box-shadow:2px 2px 0 var(--ink)}
+.sdone .kpis{grid-template-columns:repeat(4,1fr)}.sdone .ssbtns{margin-top:12px}
+.sdlist{display:grid;gap:6px;margin-top:8px}.sdlist button{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:8px;text-align:left;padding:9px 12px;border:2px solid var(--ink);border-radius:6px;background:var(--card);color:inherit;font:inherit}
+.sdlist b{font-size:15px}.sdlist span{grid-column:1;font:400 12px/1.3 "Space Mono",monospace;color:var(--mut)}.sdlist i{grid-column:2;grid-row:1/3;align-self:center;font-style:normal;font-size:20px}
+.sdpb{display:inline-block;font:700 10px/1 "Space Mono",monospace;padding:2px 4px;border-radius:3px;background:var(--ink);color:var(--card);vertical-align:2px}
+.sdweek{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin:10px 0 8px}
+.sdweek>div{display:grid;justify-items:center;gap:3px;padding:7px 2px;border-right:1.5px solid var(--ink);min-width:0}.sdweek>div:last-child{border-right:0}
+.sdweek b{font:700 10px/1 "Space Mono",monospace;text-transform:uppercase}.sdweek span{width:22px;height:22px;border:1.5px solid var(--ink);border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700}
+.sdweek .on span{background:var(--grn);color:#0D0D0F}.sdweek .now{background:color-mix(in srgb,var(--cyan,#19D3DA) 22%,var(--card))}
+.sdweek small{font:400 9px/1.1 "Space Mono",monospace;color:var(--mut);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+/* strength set button: last in the RIR row, a different look so it reads as "instead of RIR" */
+.rir button.str{flex:1.25;font:700 10px/1 "Space Mono",monospace;letter-spacing:-.02em;border-style:dashed;margin-left:2px}
+.rir button.str.on{background:var(--gold,#FFC23D);color:#0D0D0F;border:1.5px solid var(--ink)}
+/* competition looks (choice pending, settings.compLook a/b/c) */
+.cpbar{height:8px;border:1.5px solid var(--ink);border-radius:3px;background:var(--card);overflow:hidden;margin:6px 0 4px}.cpbar i{display:block;height:100%}
+.cpa-hero{display:flex;align-items:baseline;gap:6px;margin-top:4px}.cpa-hero .num{font-size:52px;line-height:1}.cpa-hero small{font-weight:700}.cpa-hero .cbadge{margin-left:auto;align-self:center}
+.cpa-nx{font-size:13px;margin-bottom:10px}
+.cpa-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cpa-t{border:2px solid var(--ink);border-radius:6px;padding:8px;display:grid;gap:4px;box-shadow:2px 2px 0 var(--ink)}
+.cpa-l{font:700 11px/1 "Space Mono",monospace;color:var(--mut)}.cpa-t .num{font-size:26px;line-height:1}.cpa-t small{font-size:11px;line-height:1.25}.cpa-t .cbadge{justify-self:start;font-size:10px}
+.cpb-lad{border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-top:8px}
+.cpb-r{display:grid;grid-template-columns:10px 1fr 64px 86px;align-items:center;gap:8px;padding:5px 8px 5px 0;border-top:1px solid var(--line);font-size:13px}.cpb-r:first-child{border-top:0}
+.cpb-r.on{background:color-mix(in srgb,var(--ink) 8%,var(--card));font-weight:700}.cpb-c{align-self:stretch}.cpb-k{font:400 11px/1 "Space Mono",monospace;text-align:right;color:var(--mut)}
+.cpb-d{display:flex;gap:3px;justify-content:flex-end}.cpb-d i{font:700 11px/1 "Space Mono",monospace;font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--card)}.cpb-d i.tot{width:auto;padding:0 6px;border-radius:10px;background:var(--red,#FF5A1F);color:#0D0D0F}
+.cpb-nx{display:grid;gap:2px;margin-top:10px;font-size:13px}
+.cpc-top{display:flex;align-items:center;justify-content:space-between}.cpc-top .num{font-size:40px}
+.cpc-t{margin-top:8px}.cpc-t td small{display:block;font:400 10px/1.2 "Space Mono",monospace;color:var(--mut)}.cpc-t th{font:700 10px/1 "Space Mono",monospace;text-transform:uppercase}.cpc-t td .cbadge{font-size:9px}.cpc-sum td{border-top:2px solid var(--ink)}
+.cpc-t td:last-child{padding-left:10px}
+/* 1.80.0 plate path: full stack per step + the change in words */
+.ppath .pp{grid-template-columns:86px 84px 1fr;align-items:center;padding:4px 0}
+.ppath .ppst{display:flex;flex-wrap:wrap;gap:3px;align-items:center}.ppath .ppst .pl{margin:0}.ppath .ppst em{font-style:normal;color:var(--mut)}
+.ppath .ppc{grid-column:2/-1;font-size:12px;color:var(--mut);font-family:inherit}
+.ppath .ppst .pl{font-size:11px;padding:3px 4px;min-width:20px}
+.ppath i.pl:not(.pl25,.pl20,.pl15,.pl10){color:var(--bg)}
+/* 1.81.0 session done: the exercise list folds */
+.sdex>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:1fr auto;align-items:baseline;column-gap:8px}
+.sdex>summary::-webkit-details-marker{display:none}
+.sdex>summary h2{margin:0}.sdex>summary .sub{grid-column:1;margin-top:2px}
+.sdex>summary::after{content:"";grid-column:2;grid-row:1/3;align-self:center;width:9px;height:9px;border-right:2.5px solid var(--ink);border-bottom:2.5px solid var(--ink);transform:rotate(45deg);transition:transform .25s}
+.sdex[open]>summary::after{transform:rotate(-135deg)}
+.sdone .sdnext{margin:10px 0 0}
+/* 1.81.0 warm-up: one line, plate steps fold under it */
+.wud>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wud>summary::-webkit-details-marker{display:none}
+.wud .wupl{margin-left:auto;font:700 10px/1 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);display:inline-flex;align-items:center;gap:5px}
+.wud .wupl::after{content:"";width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+.wud[open] .wupl::after{transform:rotate(-135deg) translate(-1px,-1px)}
+.wud .ppath{margin-top:8px}
