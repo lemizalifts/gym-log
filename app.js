@@ -396,6 +396,8 @@ function drawCharts(root) {
     const n = p.getTotalLength(); if (!n) return;
     p.animate([{ strokeDasharray: n, strokeDashoffset: n }, { strokeDasharray: n, strokeDashoffset: 0 }], { duration: 900, delay: 180, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" });
   });
+  // CH14: the best set drops onto its point as a PB pin once the line is drawn
+  root.querySelectorAll("svg.chart .pbpin").forEach(g => g.animate && g.animate([{ transform: "translateY(-40px)", opacity: 0 }, { transform: "translateY(2px)", opacity: 1, offset: .75 }, { transform: "none", opacity: 1 }], { duration: 420, delay: 1050, easing: "ease-in", fill: "backwards" }));
 }
 function countUp(root) {
   if (reduceMotion) return;
@@ -1107,7 +1109,9 @@ function openHistory(x) {
   if (pts.length > 1) {
     const ys = pts.map(p => p[1]), y0 = Math.min(...ys) * 0.98, y1 = Math.max(...ys) * 1.02, xm = pts.length - 1;
     const X = v => L + v / xm * (W - L - Rr), Y = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
-    chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Strength trend"><polyline fill="none" stroke="var(--orange,#FF5A1F)" stroke-width="3" stroke-linejoin="round" points="${pts.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>${pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="${p[1] === best ? "var(--cyan,#19D3DA)" : "var(--ink)"}"/>`).join("")}<text x="${L}" y="${H - 4}">First</text><text x="${W - Rr}" y="${H - 4}" text-anchor="end">Latest</text></svg>`;
+    const rev = [...all].reverse(), sp = pts.map((p, k) => [+X(p[0]).toFixed(1), +Y(p[1]).toFixed(1), (rev[k].week === 0 ? "Intro" : "Week " + rev[k].week) + " · " + Math.round(p[1]) + " kg"]);
+    const bi = pts.findIndex(p => p[1] === best), pin = bi >= 0 ? `<g class="pbpin" aria-hidden="true"><line x1="${X(pts[bi][0])}" x2="${X(pts[bi][0])}" y1="${Y(best) - 5}" y2="${Math.max(12, Y(best) - 22)}"/><circle cx="${X(pts[bi][0])}" cy="${Math.max(10, Y(best) - 26)}" r="8"/><text x="${X(pts[bi][0])}" y="${Math.max(10, Y(best) - 26) + 3}" text-anchor="middle">PB</text></g>` : "";
+    chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Strength trend" data-scrub='${esc(JSON.stringify(sp))}'><polyline fill="none" stroke="var(--orange,#FF5A1F)" stroke-width="3" stroke-linejoin="round" points="${pts.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>${pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="${p[1] === best ? "var(--cyan,#19D3DA)" : "var(--ink)"}"/>`).join("")}<text x="${L}" y="${H - 4}">First</text><text x="${W - Rr}" y="${H - 4}" text-anchor="end">Latest</text>${pin}</svg>`;
   }
   const list = all.map((y, k) => {
     const sets = y.s.filter(z => z.reps !== "").map(z => `<span>${esc(z.split ? z.split.replace(/\//g, "·") : (z.load || y.load))} × ${esc(z.reps)}<small>@${esc(z.rir === "4" ? "4+" : z.rir)}</small></span>`).join("");
@@ -1430,7 +1434,7 @@ function card(x, i) {
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
     h += `<div class="set ${saved ? "saved" : ""}" data-k="${k}" data-part="${esc(s.part || "")}"><button type="button" class="n" data-a="part" aria-label="Set ${k + 1}: add sloppy or partial reps">${k + 1}${s.part ? `<small>+${esc(s.part)}</small>` : ""}${s.v && saved ? `<small class="vtag">${esc(varLabel(s.v))}</small>` : ""}</button>
-    ${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (lastReps[k] || clo) : co.reps)}" value="${esc(s.reps)}" data-a="reps">`}
+    ${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (lastReps[k] || clo) : co.reps)}" value="${esc(s.reps)}" data-a="reps"${/^\d+$/.test(lastReps[k] || "") ? ` data-last="${lastReps[k]}" data-lastload="${esc(x.last.split(" x ")[0])}" style="${raceStyle(+lastReps[k], +s.reps || 0)}"` : ""}>`}
     <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.v !== "str" && s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}${strOK(x) ? `<button type="button" data-a="rir" data-v="S" class="str ${s.v === "str" && s.reps !== "" ? "on" : ""}" aria-label="Strength set: near your best, no RIR">STR</button>` : ""}</div>
     <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
     if (k === Math.max(1, n) - 1) h += finRow(x);
@@ -1933,11 +1937,13 @@ function bwProjection(avg, tIdx) {
 }
 function lineChart(pts, avg, proj) {
   const W = 340, H = 140, L = 30, R = 8, T = 10, B = 22;
-  const all = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[1]); if (!all.length) return `<div class="empty" data-drop="WEIGH" style="padding:20px">No weigh-ins yet.</div>`;
+  const all = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[1]); if (!all.length) return ghostChart("Two weigh-ins to draw this line.");
   const xs = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 6);
   let y0 = Math.floor(Math.min(...all) - .5), y1 = Math.ceil(Math.max(...all) + .5);
   const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Body weight chart">`;
+  const lblS = d => { const dt = dateForIndex(d); return dt.getDate() + " " + dt.toLocaleDateString("en-GB", { month: "short" }); };
+  const sp = avg.map(p => [+X(p[0]).toFixed(1), +Y(p[1]).toFixed(1), lblS(p[0]) + " · " + p[1].toFixed(1) + " kg"]);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Body weight chart"${sp.length > 1 ? ` data-scrub='${esc(JSON.stringify(sp))}'` : ""}>`;
   for (let g = 0; g <= 2; g++) { const yv = y0 + (y1 - y0) * g / 2; s += `<line x1="${L}" x2="${W - R}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="var(--line)"/><text x="${L - 4}" y="${Y(yv) + 4}" text-anchor="end">${yv.toFixed(1)}</text>`; }
   s += pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.5" fill="var(--mut)" opacity=".6"/>`).join("");
   if (avg.length > 1) s += `<polyline fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round" points="${avg.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>`;
@@ -1951,6 +1957,46 @@ function spark(vals) {
   const W = 80, H = 24, ys = v.map(p => p[1]), a = Math.min(...ys), b = Math.max(...ys) || a + 1, xm = v[v.length - 1][0] || 1;
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline fill="none" stroke="var(--red)" stroke-width="2" points="${v.map(p => (p[0] / xm * (W - 4) + 2) + "," + (H - 3 - (p[1] - a) / ((b - a) || 1) * (H - 6))).join(" ")}"/></svg>`;
 }
+/* TR4: when the load changes, plates that are new slide onto the row from the right, biggest first. */
+function platesFx(cardEl, was) {
+  if (reduceMotion) return;
+  const now = [...cardEl.querySelectorAll("[data-plates] .plates > .pl")]; let k = 0; while (k < now.length && k < was.length && now[k].textContent === was[k]) k++;
+  now.slice(k).forEach((e, j) => e.animate && e.animate([{ transform: "translateX(26px) scale(.7)", opacity: 0 }, { transform: "translateX(-2px) scale(1.06)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 300, delay: j * 70, easing: "cubic-bezier(.3,1.3,.5,1)", fill: "backwards" }));
+}
+/* TR7: a thin bar under the reps field. The grey mark is last time's reps; your bar grows as you type and turns gold when you pass it
+   (only at the same load or more). */
+function raceStyle(last, mine) { const top = Math.max(last, mine, 1) * 1.25; return `--rg:${(last / top * 100).toFixed(1)}%;--ry:${(Math.min(mine, top) / top * 100).toFixed(1)}%`; }
+document.addEventListener("input", ev => {
+  const el = ev.target; if (!el.matches || !el.matches("[data-a=reps][data-last]")) return;
+  const last = +el.dataset.last, mine = parseInt(el.value, 10) || 0, ld = el.closest(".card")?.querySelector("[data-a=load]"), okLoad = !ld || (num(ld.value) || 0) >= (num(el.dataset.lastload) || 0);
+  raceStyle(last, mine).split(";").forEach(p => { const [a, b] = p.split(":"); el.style.setProperty(a, b); });
+  const beat = okLoad && mine > last, had = el.classList.contains("beat"); el.classList.toggle("beat", beat);
+  if (beat && !had) { haptic("ok"); if (!reduceMotion && el.animate) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.3,1.3,.5,1)" }); }
+});
+/* CH15: a chart with no data yet shows a dotted ghost line that breathes, with what it needs. */
+function ghostChart(msg) {
+  return `<div class="ghostc"><svg class="ghost" viewBox="0 0 340 90" aria-hidden="true"><polyline points="10,70 60,62 110,66 160,50 210,44 260,36 330,22"/></svg><div class="hint">${esc(msg)}</div></div>`;
+}
+/* CH4: drag a finger across a chart: a ruler snaps to each point with a tick, and its value shows above. */
+function scrubAt(svg, ev) {
+  let P; try { P = JSON.parse(svg.dataset.scrub); } catch (_) { return; } if (!P || P.length < 2) return;
+  const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, x = (ev.clientX - r.left) / r.width * vb.width;
+  let k = 0; P.forEach((p, i) => { if (Math.abs(p[0] - x) < Math.abs(P[k][0] - x)) k = i; });
+  let g = svg.querySelector(".scrub");
+  if (!g) { g = document.createElementNS("http://www.w3.org/2000/svg", "g"); g.setAttribute("class", "scrub"); g.innerHTML = `<line y1="0" y2="${vb.height - 16}"/><circle r="5"/><rect height="18" rx="4"/><text text-anchor="middle"></text>`; svg.append(g); }
+  if (svg._k === k) return; svg._k = k;
+  const [px, py, lb] = P[k], t = g.querySelector("text"), w = lb.length * 6.2 + 12, tx = Math.min(vb.width - w / 2 - 2, Math.max(w / 2 + 2, px));
+  g.querySelector("line").setAttribute("x1", px); g.querySelector("line").setAttribute("x2", px);
+  g.querySelector("circle").setAttribute("cx", px); g.querySelector("circle").setAttribute("cy", py);
+  const rc = g.querySelector("rect"); rc.setAttribute("x", tx - w / 2); rc.setAttribute("width", w); rc.setAttribute("y", 1);
+  t.setAttribute("x", tx); t.setAttribute("y", 14); t.textContent = lb;
+  g.classList.add("on"); haptic("tick");
+}
+document.addEventListener("pointerdown", ev => { const s = ev.target.closest("svg[data-scrub]"); if (!s) return; s._k = -1; s._drag = true; scrubAt(s, ev); });
+document.addEventListener("pointermove", ev => { const s = ev.target.closest("svg[data-scrub]"); if (s && (s._drag || ev.pointerType === "mouse")) scrubAt(s, ev); });
+const scrubEnd = () => document.querySelectorAll("svg[data-scrub]").forEach(s => { if (!s._drag) return; s._drag = false; const g = s.querySelector(".scrub"); if (g) setTimeout(() => { if (!s._drag) g.classList.remove("on"); }, 1400); });
+document.addEventListener("pointerup", scrubEnd); document.addEventListener("pointercancel", scrubEnd);
+document.addEventListener("pointerleave", ev => { const s = ev.target.closest?.("svg[data-scrub]"); if (s && !s._drag) s.querySelector(".scrub")?.classList.remove("on"); }, true);
 function viewProgress() {
   if (pWeek == null) pWeek = progWeekDefault();
   const w = pWeek;
@@ -3143,7 +3189,7 @@ document.addEventListener("change", async ev => {
   // train
   const cardEl = el.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i];
-  if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(el.value)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(el.value)) || "<span data-wu></span>"; return; }
+  if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(el.value)), was = pl ? [...pl.querySelectorAll(".plates > .pl")].map(e => e.textContent) : []; if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); platesFx(cardEl, was); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(el.value)) || "<span data-wu></span>"; return; }
   if (el.dataset.a === "horn") return;
   if (el.dataset.a === "variant") { const c = el.closest(".card[data-i]"); eqOpen.add(x.plain); if (el.value === "__new") x._vnew = true; else { x._vnew = false; setVariant(x, el.value); } if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
   if (el.dataset.a === "sides") { const mp0 = minPlate(mk(x)); saveMach(mk(x), { 8: el.value }); if (mp0) saveMach(mk(x), { 3: plateStep(mk(x), mp0) }); x._sidehint = el.value === "uni"; const c = el.closest(".card[data-i]"); if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
@@ -4109,6 +4155,7 @@ function obGo(d) {
   document.activeElement?.blur?.();
   ob.dir = d; ob.step = Math.max(0, Math.min(OB.length - 1, ob.step + d));
   haptic("tap"); obShow();
+  if (d > 0 && !reduceMotion) { const g = $("obGo"); if (g && !g.hidden) { g.classList.remove("ticked"); void g.offsetWidth; g.classList.add("ticked"); setTimeout(() => g.classList.remove("ticked"), 460); } }   // OB22: the button flashes a tick as the page turns
 }
 /* A2 (1.75.0): the wait at the end of setup. Plates slide onto a bar, one pair per step, each step ticks, then the bar
    lifts and the plan is stamped ready. About 2.4 s; a tap anywhere skips it. */
