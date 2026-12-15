@@ -2673,9 +2673,15 @@ function viewMe() {
   $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + h;
   if (meQ) meFilter();
 }
-const accSub = () => [settings.cv === "safe" ? "Colour-blind safe" : settings.cv === "grey" ? "Greyscale" : "", settings.ts === "l" ? "Large text" : settings.ts === "xl" ? "Larger text" : "", settings.motion === "less" ? "Less motion" : "", settings.contrast === "more" ? "More contrast" : ""].filter(Boolean).join(" · ") || "Colours, text size, motion, sound";
+/* Colour vision (Kyle 15 Dec, B13: every type gets its own colours). Modes: protan (red-weak), deutan (green-weak),
+   tritan (blue-yellow), safe (one set for all three, the mode of 1.18.0), grey (no colour vision). Each type mode changes
+   the status colours, the modifier badge colours, the 6 rank colours and the 10 competition level colours. The colours were
+   chosen with a simulation of each type (Machado 2009): tools/test/cases/colour-vision-types.js holds the numbers. */
+const CV_MODES = [["", "Standard"], ["protan", "Red-weak"], ["deutan", "Green-weak"], ["tritan", "Blue-yellow"], ["safe", "All-round safe"], ["grey", "Greyscale"]];
+const cvMode = () => CV_MODES.some(m => m[0] && m[0] === settings.cv) ? settings.cv : "";
+const accSub = () => [cvMode() ? "Colour vision: " + CV_MODES.find(m => m[0] === cvMode())[1] : "", settings.ts === "l" ? "Large text" : settings.ts === "xl" ? "Larger text" : "", settings.motion === "less" ? "Less motion" : "", settings.contrast === "more" ? "More contrast" : ""].filter(Boolean).join(" · ") || "Colours, text size, motion, sound";
 function accRows() {
-  return `    <div class="f wide" data-k="colour blind color blind colourblind protanopia deuteranopia tritanopia achromatopsia red green blue yellow greyscale grayscale vision"><label>Colour vision<span class="u">Colour-blind safe: for red-green and blue-yellow colour blindness. Greyscale: for no colour vision.</span></label>${chipsRow("cv", [["", "Standard"], ["safe", "Colour-blind safe"], ["grey", "Greyscale"]], settings.cv || "")}</div>
+  return `    <div class="f wide" data-k="colour blind color blind colourblind protanopia deuteranopia tritanopia achromatopsia red green blue yellow greyscale grayscale vision"><label>Colour vision<span class="u">Red-weak and green-weak: the two kinds of red-green colour blindness. Blue-yellow: the rare kind. All-round safe: one set for all three. Greyscale: for no colour vision.</span></label>${chipsRow("cv", CV_MODES, cvMode())}${cvPreview()}</div>
     <div class="f wide" data-k="text size font size bigger larger zoom read"><label>Text size<span class="u">Makes everything in the app bigger.</span></label>${chipsRow("ts", [["", "Standard"], ["l", "Large"], ["xl", "Larger"]], settings.ts || "")}</div>
     <div class="f wide" data-k="contrast high contrast faint grey text readability"><label>Contrast<span class="u">Darker small text and lines.</span></label>${chipsRow("contrast", [["", "Standard"], ["more", "More"]], settings.contrast || "")}</div>
     <div class="f wide" data-k="motion animation reduce motion dizzy vestibular"><label>Motion<span class="u">Less stops slides and confetti. Auto follows your phone.</span></label>${chipsRow("motion", [["", "Auto"], ["less", "Less"]], settings.motion || "")}</div>
@@ -2911,7 +2917,7 @@ function applyTheme() {
   applyAccent(); const R = document.documentElement, t = settings.theme || "auto"; if (t === "auto") delete R.dataset.theme; else R.dataset.theme = t;
   // accessibility: colour vision (safe / grey), text size (l / xl), motion (less), contrast (more)
   const put = (k, v) => v ? (R.dataset[k] = v) : delete R.dataset[k];
-  put("cv", ["safe", "grey"].includes(settings.cv) ? settings.cv : ""); put("ts", ["l", "xl"].includes(settings.ts) ? settings.ts : "");
+  put("cv", cvMode()); put("ts", ["l", "xl"].includes(settings.ts) ? settings.ts : "");
   put("motion", settings.motion === "less" ? "less" : ""); put("contrast", settings.contrast === "more" ? "more" : "");
   reduceMotion = motionMQ.matches || settings.motion === "less";
 }
@@ -4581,7 +4587,8 @@ const TIER_SKIN = {
   varsity: ["#A7A99F", "#4A7BB7", "#3FA27A", "#C9A44C", "#B3243A", "#6B3FA0"],
   arcade: ["#6A5A9A", "#00F0FF", "#39FF14", "#FFE600", "#FF3CAC", "#FF9100"]
 };
-function applyTierColours() { const p = ["safe", "grey"].includes(settings.cv) ? TIER_CVD : TIER_SKIN[settings.skin] || TIER_SKIN.nut; TIERS.forEach((t, i) => t[2] = p[i]); }
+const TIER_TRI = ["#2A0A3A", "#6A1B5A", "#A8325A", "#DB5A4A", "#F49A6C", "#FDE0C0"];   // blue-yellow type: a dark-to-light ramp on the red axis, which that type sees well
+function applyTierColours() { const p = cvMode() === "tritan" ? TIER_TRI : cvMode() ? TIER_CVD : TIER_SKIN[settings.skin] || TIER_SKIN.nut; TIERS.forEach((t, i) => t[2] = p[i]); }
 const SG = [["Chest", [0, 1]], ["Shoulders", [8, 9, 10]], ["Back", [11, 12]], ["Traps", [13]], ["Biceps", [14]], ["Triceps", [15, 16]], ["Forearms", [17]], ["Abs", [18]], ["Quads", [2, 3]], ["Hamstrings", [4]], ["Glutes", [6]], ["Adductors", [5]], ["Calves", [7]]];
 function tierOf(s) {
   let k = 0; TIERS.forEach((t, i) => { if (s >= t[1]) k = i; });
@@ -4872,11 +4879,21 @@ const COMP_LV = [["Novice", "#5E6B7A"], ["Club", "#B87333"], ["Local", "#E58A1F"
    now follow it. Badge rarity uses the same 6 dark-to-light steps as the strength ranks (TIER_CVD); the 10 competition
    levels use 10 dark-to-light steps of the same scale (cividis), so a higher level is always lighter, for red-green,
    blue-yellow and no-colour sight. Level 10 loses its rainbow there: a rainbow has no order without colour. */
-const cvOn = () => ["safe", "grey"].includes(settings.cv);
+const cvOn = () => !!cvMode();
+const COMP_TRI = ["#1B0626", "#3D0F47", "#63195A", "#882460", "#AD325C", "#CE4A52", "#E66B50", "#F3915F", "#F9B786", "#FDE0C0"];
+const hexLum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+/* the row under the Colour vision choice: the colours of the chosen mode, as the app uses them */
+function cvPreview() {
+  const sw = (bg, t, ink) => `<i style="background:${bg};color:${ink || (hexLum(bg) > 0.18 ? "#0D0D0F" : "#fff")}">${t}</i>`;
+  return `<div class="cvprev" aria-label="The colours of this mode"><div><span>Good · watch · accent</span><b>${["var(--grn)", "var(--amb)", "var(--red)"].map((c, i) => `<i style="background:${c}">${["Aa", "Aa", "Aa"][i]}</i>`).join("")}</b></div>
+    <div><span>Modifier badges</span><b class="cvmb">${["ss", "lp", "sh", "ds", "rp", "bfr"].map(k => `<i class="mb-${k}"></i>`).join("")}</b></div>
+    <div><span>Ranks, Beginner to World Class</span><b>${TIERS.map((t, i) => sw(t[2], i + 1)).join("")}</b></div>
+    <div><span>Competition levels 1 to 10</span><b>${COMP_LV.map((l, k) => sw(compBg(k), k + 1, compInk(k))).join("")}</b></div></div>`;
+}
 const COMP_CVD = ["#00224E", "#123570", "#3B496C", "#575D6D", "#707173", "#8A8678", "#A59C74", "#C3B369", "#E1CC55", "#FEE838"];
-const rarityCol = r => cvOn() ? TIER_CVD[r] : RARITY[r];
-const compBg = k => cvOn() ? COMP_CVD[k] : COMP_LV[k][1];
-const compInk = k => cvOn() ? (k < 5 ? "#fff" : "#0D0D0F") : [0, 1, 4, 6, 8].includes(k) ? "#fff" : "#0D0D0F";
+const rarityCol = r => cvMode() === "tritan" ? TIER_TRI[r] : cvOn() ? TIER_CVD[r] : RARITY[r];
+const compBg = k => cvMode() === "tritan" ? COMP_TRI[k] : cvOn() ? COMP_CVD[k] : COMP_LV[k][1];
+const compInk = k => cvOn() ? (hexLum(compBg(k)) > 0.18 ? "#0D0D0F" : "#fff") : [0, 1, 4, 6, 8].includes(k) ? "#fff" : "#0D0D0F";
 const COMP_SQ_X = /front|smith|safety|ssb|hack|goblet|split|box|belt|\bdb\b|dumbbell|machine|sissy|pistol|cyclist|v-squat|sumo squat|spanish|zercher|overhead|\bpin\b|anderson|cambered|kettlebell|landmine|pendulum|jump|pause|tempo/i;
 const COMP_BP_X = /incline|decline|close|smith|\bdb\b|dumbbell|machine|floor|board|\bpin\b|spoto|larsen|feet[- ]?up|reverse|swiss|football|cambered|1[- ]?arm|single|tempo/i;
 const COMP_DL_X = /romanian|\brdl\b|stiff|trap|hex|smith|single|deficit|block|rack|axle|snatch|\bdb\b|dumbbell|kettlebell|jefferson|suitcase|elevated|pause|band|partial|silver|elephant|hummer|\bcar\b|frame|tempo/i;
