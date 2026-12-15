@@ -26,7 +26,7 @@ const { open, check } = require('../lib.js');
   check('no theme twice in one session', r.same === 0, r.same);
   console.log('block of 24 sessions: ' + r.n + ' themes shown, ' + r.rep + ' repeats');
   check('counts never round up: 9.4 t is not "a city bus" (11 t)', !/^You moved 9.4 tonnes today\. That's (a|one) city bus/.test(r.out[0][0]), r.out[0][0]);
-  check('milestone passed shows first', /^Milestone: /.test(r.out[2][0]), r.out[2][0]);
+  check('milestone passed shows first', /^Big one: /.test(r.out[2][0]), r.out[2][0]);
   check('US user: no UK-only things or pounds', !r.usUK); check('UK user: UK things can show', r.gbUK);
   check('no "as strong as an animal" facts (Kyle 15 Dec)', !r.scaled);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
