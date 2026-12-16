@@ -1627,3 +1627,4 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .dby{margin-top:8px}
 .dpub{margin:14px 0 6px;padding-top:12px;border-top:2px solid var(--line)}
 .dpub h3{margin:0 0 8px}
+.calchk[hidden]{display:none}

@@ -28,7 +28,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | colour-vision | colour-blind safe and greyscale colours |
 | colour-vision-types | a colour set per type of colour blindness, checked with a simulation of each type |
 | goal-rules | goals change the coach |
-| cardio-rules | coach reads the Cardio tab: Type x Effort energy table with 75% credit, dose text, three-condition "cut cardio first", leg-day line triggers, session time in column G (Conditioning Part 23.1, 23.4) |
+| cardio-rules | coach reads the Cardio tab: Type x Effort energy table with 75% credit, dose text, three-condition "cut cardio first", leg-day line triggers, session time, workload, Hot and "legs worked hard" in columns G to J (Conditioning Part 23.1, 23.4, 23.5) |
 | big-facts | post-session facts: true counts, no theme twice in a session, nutshell lines |
 | machine-link | machine profile link, QR code, import sheet (QR read-back needs `npm i jsqr`; skipped without it) |
 | baseline | shared baseline function (Recovery 24.2), Readiness against the own normal, autonomic second signal |
@@ -45,3 +45,4 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | gap-return | 1.99.0: Log AV "Done at", rule R12 (back after a gap per muscle), time-of-day match of the first-set rule, Hunger moved to Daily BL |
 
 Add a file to `cases/` with each new feature. Run only that file while you work, and `all.js` once before the pull request.
+| warmup-ramp | 1.101.0: warm-up sets by rep range on the first exercise (Conditioning 17.3) |
