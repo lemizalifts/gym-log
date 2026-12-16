@@ -1,6 +1,6 @@
 /* 1.100.0: Powerlifting section, parts 1 and 2 (Progress > SBD): countdown home, today's top set, peaking blocks, forecast, milestones, points,
    fatigue check, Prilepin table and tonnage, overload dial, weight class, clubs and badges.
-   1.107.0, part 3 (meet day): attempt plan, goal total, warm-up room rail, on the platform, kit list; scoreboard colour strip. */
+   1.110.0, part 3 (meet day): attempt plan, goal total, warm-up room rail, on the platform, kit list; scoreboard colour strip. */
 const { open, check } = require('../lib.js');
 const fill = (v, plain, load, sets) => { while (v.length < 47) v.push(''); if (plain) v[26] = plain; v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
 // squat, bench and deadlift logged in weeks 1 to 4, a little heavier each week
