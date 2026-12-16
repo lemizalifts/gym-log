@@ -4477,9 +4477,22 @@ function obGstack() {
   return ob.goals.length ? ob.goals.map((g, n) => `<span data-g="${g}"><em>${n + 1}</em><b>${esc((GOALS.find(x => x[0] === g) || [])[1] || g)}</b></span>`).join("") : "Pick all that fit. Your first pick leads.";
 }
 /* when many goals are picked, the later ones show only their number (it matches the number on the tile), so every pick stays in view (Kyle 16 Dec) */
+/* last setup page: the themes open in a sheet at full size, 3 to a row, with their names */
+function obThemeSheet(on) {
+  const root = $("onboard"); let sh = root && root.querySelector(".obthsheet"); if (!root) return;
+  if (!on) { if (sh) { sh.classList.remove("on"); setTimeout(() => sh.remove(), 300); } return; }
+  if (sh) sh.remove();
+  root.insertAdjacentHTML("beforeend", `<div class="obthsheet" role="dialog" aria-label="Pick a theme"><div class="obthpanel"><div class="obthhead"><b>Pick a theme</b><button type="button" class="obsmall" data-obthx="1">Done</button></div><div class="themes">${Object.entries(SKINS).map(([s, [n]]) => `<button type="button" class="thtile th-${s} ${ob.skin === s ? "on" : ""}" data-obskin="${s}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span></button>`).join("")}</div><p class="obnote left">You can change it any time in You › Look and feel.</p></div></div>`);
+  sh = root.querySelector(".obthsheet"); requestAnimationFrame(() => sh.classList.add("on"));
+  sh.addEventListener("click", e => { if (e.target === sh) obThemeSheet(false); });
+}
 function obGfit(box) {
-  const ps = [...box.querySelectorAll("span")]; ps.forEach(p => p.classList.remove("sm"));
-  for (let i = ps.length - 1; i > 0 && box.scrollWidth > box.clientWidth + 1; i--) ps[i].classList.add("sm");
+  box.querySelector(".obgmore")?.remove(); const ps = [...box.querySelectorAll("span[data-g]")]; ps.forEach(p => { p.hidden = false; });
+  // when the row is full, the later picks fold into one "+N more" chip; the tiles below still show every pick's number (Kyle 16 Dec)
+  for (let n = 1; n < ps.length && box.scrollWidth > box.clientWidth + 1; n++) {
+    ps.slice(ps.length - n).forEach(p => { p.hidden = true; }); box.querySelector(".obgmore")?.remove();
+    box.insertAdjacentHTML("beforeend", `<span class="obgmore">+${n} more</span>`);
+  }
 }
 function obGstackFx(btn, g, added) {
   const box = $("obGstack"); if (!box) return;
@@ -4640,7 +4653,7 @@ function obPage() {
   const row = (to, l, v) => `<button type="button" class="obsum" data-jump="${to}"><span>${l}</span><b>${esc(v)}</b></button>`;
   return `${st(0, `<h1 data-alt="You're set.">${nm ? `You're set,<span class="obnm">${nm}.</span>` : "You're set."}</h1>`)}<div class="obdone">${st(1, `<div class="obfig">${bodySVG(null, { front: true, nohit: true })}</div>`)}<div>
     ${st(2, `<div class="obsums">${row("gender", "You", (GENDERS.find(g => g[0] === ob.gender) || ["", "–"])[1])}${row("age", "Age", ob.age + "")}${row("height", "Height", hLabel(ob.hcm, ob.hu))}${row("weight", "Weight", wLabel(ob.wkg, ob.wu))}${row("goals", "Goals", gl.join(", ") || "–")}${row("prio", "Focus", ob.prio.slice(0, 3).join(", "))}${row("split", "Plan", ob.split === "own" ? "My own" : (SPLITS[ob.split] || {}).name || "–")}${ob.start ? row("start", "Start", new Date(ob.start + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })) : ""}</div>`)}</div></div>
-    ${st(3, `<h3 class="obh3">Theme <span id="obSkinN">${esc((SKINS[ob.skin] || SKINS.nut || [""])[0])}</span></h3><div class="obskins">${Object.entries(SKINS).map(([s, [n]]) => `<button type="button" class="thtile th-${s} ${ob.skin === s ? "on" : ""}" data-obskin="${s}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span></button>`).join("")}</div>`)}
+    ${st(3, `<div class="obrow obthrow"><span class="obthsw th-${esc(ob.skin || "nut")}" aria-hidden="true"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span></span><div><b>Theme · <span id="obSkinN">${esc((SKINS[ob.skin] || SKINS.nut || [""])[0])}</span></b><span>Change it any time in You › Look and feel.</span></div><button type="button" class="obsmall" data-obthemes="1">Change</button></div>`)}
     ${st(4, `<p class="obnote left">Change any answer later in You (tap your initials).</p>`)}`;
 }
 const obRange = (a, b, s) => { const o = []; for (let v = a; v <= b + 1e-9; v += s) o.push(Math.round(v * 10) / 10); return o; };
@@ -4798,7 +4811,10 @@ document.addEventListener("click", ev => {
   }
   if (b.dataset.obsw) { const k = b.dataset.obsw, on = settings[k] === false; settings[k] = on; saveSettings(); b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); if (on) haptic("tap"); if (k === "sound" && on) { audioInit(); beep(); } return; }
   if (b.closest("[data-obtheme]")) { settings.theme = b.dataset.v; saveSettings(); themeFx(b, applyTheme); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); return; }
-  if (b.dataset.obskin) { ob.skin = settings.skin = b.dataset.obskin; saveSettings(); applyTheme(); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); if ($("obSkinN")) $("obSkinN").textContent = (SKINS[ob.skin] || [""])[0]; pop(); return; }
+  if (b.dataset.obthemes) { obThemeSheet(true); return; }
+  if (b.dataset.obthx) { obThemeSheet(false); return; }
+  if (b.dataset.obskin) { ob.skin = settings.skin = b.dataset.obskin; saveSettings(); applyTheme(); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b));
+    const sw = document.querySelector(".obthsw"); if (sw) sw.className = "obthsw th-" + ob.skin; if (b.closest(".obthsheet")) setTimeout(() => obThemeSheet(false), 380); if ($("obSkinN")) $("obSkinN").textContent = (SKINS[ob.skin] || [""])[0]; pop(); return; }
   if (b.dataset.jump) { ob.dir = -1; ob.step = OB.indexOf(b.dataset.jump); haptic("tap"); obShow(); return; }
 }, true);
 
