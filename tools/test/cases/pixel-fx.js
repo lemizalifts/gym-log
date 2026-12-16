@@ -30,5 +30,19 @@ const inked = sel => { const c = document.querySelector(sel); if (!c || !c.width
   if (process.env.SHOT) await h.page.screenshot({ path: process.env.SHOT + '-pb.png' });
   await h.page.waitForTimeout(1600);
   check('and removes itself', await h.page.evaluate(() => !document.querySelector('canvas.pfxfly')));
+  // batch D2
+  await h.ev(`orbFx(${i}, 0); 1`); await h.page.waitForTimeout(500);
+  check('saved set: an orb flies to the day button', await h.page.evaluate(() => document.querySelectorAll('canvas.pfxfly').length >= 1));
+  await h.page.waitForTimeout(1200);
+  check('the orb removes itself', await h.page.evaluate(() => !document.querySelector('canvas.pfxfly')));
+  check('aurora only from 100 sessions', await h.ev('auroraHead() === ""'));
+  await h.ev('ls.set("gl.dlfx", []); settings.deloadW = [week]; deloadFx(); 1'); await h.page.waitForTimeout(900);
+  check('deload week: feathers play once', await h.page.evaluate(inked, 'canvas.pfxfly') > 30 && await h.ev('ls.get("gl.dlfx", []).includes(week)'));
+  await h.ev('deloadFx(); 1'); await h.page.waitForTimeout(100);
+  check('not a second time', await h.page.evaluate(() => document.querySelectorAll('canvas.pfxfly').length) === 1);
+  if (process.env.SHOT) await h.page.screenshot({ path: process.env.SHOT + '-feather.png' });
+  await h.ev('celebrate(document.getElementById("view"), 30, true); 1'); await h.page.waitForTimeout(700);
+  if (process.env.SHOT) await h.page.screenshot({ path: process.env.SHOT + '-conf.png' });
+  check('big confetti gets the soft pixel layer', await h.page.evaluate(() => [...document.querySelectorAll('canvas.pfxfly')].some(c => c.style.filter.includes('blur'))));
   check('no errors (pb)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();

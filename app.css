@@ -1658,3 +1658,5 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .pfxfrost{position:absolute;left:50%;top:50%;transform:translate(-50%,-72%);pointer-events:none;opacity:.85}
 .tabs a.iced:not(.on) svg{stroke:#8fdfe6}
 .sdnext{position:relative}.pfxstar{display:inline-block;vertical-align:middle;margin:-14px 0 -10px 4px;pointer-events:none}
+.empty.hasfly{position:relative;overflow:hidden}.pfxflies{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:.9}
+#top{position:sticky;overflow:hidden}.pfxaur{position:absolute;left:50%;top:0;transform:translateX(-50%);pointer-events:none;opacity:.35;z-index:0}#top .wrap{position:relative;z-index:1}

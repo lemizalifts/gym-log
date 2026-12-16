@@ -396,7 +396,7 @@ function animateIn(dir) {
   const v = $("view"), t = $("top");
   for (const el of [v, t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
   [...v.children].slice(0, 10).forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); void c.offsetWidth; c.classList.add("rise"); });
-  countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v); ladderFx(v); pfxScan(v); tabFrost();
+  countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v); ladderFx(v); fireflyFx(v); pfxScan(v); pfxScan($("top")); tabFrost(); if (route === "train") deloadFx();
 }
 /* G1 (1.75.0): the days of a Plan week are dealt out from the header, one after the other, each with a small turn */
 function dealDays(root, from) {
@@ -661,6 +661,7 @@ function dayParts(i) {
 /* confetti burst from an element; shapes come from the theme (--cf) */
 function celebrate(el, n = 40, big) {
   if (reduceMotion || !el) return;
+  if (big) pfxAt(el, "ui/confetti", {}, { ramp: "orange", scale: 1.9, smooth: true, dy: -30 });   /* PX35 */
   const R = el.getBoundingClientRect(), cs = getComputedStyle(document.documentElement), shapes = (cs.getPropertyValue("--cf").replace(/['"]/g, "").trim() || "■ ▲ ●").split(/\s+/), cols = ["--red", "--cyan", "--pink", "--grn"].map(v => cssCol(v, "#FF5A1F"));
   const box = document.createElement("div"); box.className = "confetti"; box.style.left = R.left + R.width / 2 + "px"; box.style.top = R.top + Math.min(R.height / 2, 80) + "px";
   for (let k = 0; k < n; k++) { const sp = document.createElement("i"), a = Math.random() * Math.PI * 2, d = (big ? 90 : 50) + Math.random() * (big ? 170 : 90);
@@ -1913,7 +1914,7 @@ function viewTrain() {
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
-  if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey())) { $("view").innerHTML = sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); return; }
+  if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey())) { $("view").innerHTML = sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); if ($("view").querySelector(".pfxrib")) setTimeout(() => pfxAt(document.querySelector(".days button.on"), "ui/coin-collect", { count: 3 }, { ramp: "gold", scale: 0.9, dy: -10 }), 900);   /* PX20 */ return; }
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button><button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button></section>`;
   $("view").innerHTML = rs.length ? `<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b> ${g.length > 2 ? `Giant set: one set of ${g.map(y => esc(shortName(y))).join(", then ")}, with no rest between. Then rest. Repeat.` : `One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat. <button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
   const deck = $("deck"); if (!deck) return;
@@ -2685,7 +2686,7 @@ function viewMe() {
   // a link such as #me/wear opens its section once when you arrive; a later redraw (Refresh, weight saved) keeps what you opened
   if (ME_SECS.some(x => x[0] === subRoute) && meSubDone !== subRoute) { meSubDone = subRoute; if (!meOpen.has(subRoute)) { meOpen = new Set([subRoute]); ls.set("gl.meOpen", [subRoute]); } }
   const email = ls.get("gl.email", "");
-  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>You</h1><div class="sub">${esc(settings.name || "")} · ${esc(email || "Signed in with Google")}</div></div><button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div>
+  $("top").innerHTML = `${auroraHead()}<div class="wrap"><div class="tr"><div class="ttl"><h1>You</h1><div class="sub">${esc(settings.name || "")} · ${esc(email || "Signed in with Google")}</div></div><button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div>
     <div class="msearch"><input id="meQ" type="search" class="txt" placeholder="Search settings" autocomplete="off" enterkeyhint="search" value="${esc(meQ)}" aria-label="Search settings"></div></div>`;
   const src = settings.source, wh = WEAR_HOW[src], hid = (settings.hideF || []).length, skin = (SKINS[settings.skin || "nut"] || ["Nut"])[0];
   let h = meSec("profile", esc(settings.name || "Name, body, goals"), `
@@ -3199,7 +3200,7 @@ document.addEventListener("click", async ev => {
     const wasPR = isPR(x);
     const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
-    stampSet(x, k, coSave); audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); markSessionDone();
+    stampSet(x, k, coSave); audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); orbFx(cardEl.dataset.i, k); comboFx(x, cardEl.dataset.i); markSessionDone();
     if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
     const ok = await writeLog(x, "sets"); rerender(); savedFx(cardEl.dataset.i, k, fx0);   // the card was drawn again: the stamp goes on from where it was
     return;
@@ -3692,6 +3693,40 @@ function tabFrost() {
   const cv = a.querySelector("canvas.pfxfrost");
   if (rest && !cv) { a.insertAdjacentHTML("beforeend", `<canvas class="pfxfrost" data-pfx="status/frozen|cyan|.6" aria-hidden="true"></canvas>`); a.classList.add("iced"); pfxScan(a); }
   else if (!rest && cv) { cv.remove(); a.classList.remove("iced"); }
+}
+/* PX19: a small orb flies from the saved set to the day's button in the week row. */
+function orbFx(i, k) {
+  if (reduceMotion) return;
+  const from = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`), to = document.querySelector(".days button.on"); if (!from || !to) return;
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), cv = document.createElement("canvas"); cv.className = "pfxfly"; cv.setAttribute("aria-hidden", "true");
+  cv.style.left = a.left + a.width / 2 + "px"; cv.style.top = a.top + a.height / 2 + "px"; document.body.append(cv);
+  pfxPlay(cv, "pickups/xp-orb", {}, { ramp: "cyan", scale: 0.9, loop: true });
+  const dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top + b.height / 2 - a.top - a.height / 2;
+  const an = cv.animate([{ transform: "translate(-50%,-50%) scale(.6)", opacity: 0 }, { transform: `translate(calc(-50% + ${dx * 0.25}px),calc(-50% + ${dy * 0.25 - 30}px)) scale(1)`, opacity: 1, offset: 0.3 }, { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.5)`, opacity: 0.9 }], { duration: 900, delay: 250, easing: "cubic-bezier(.5,0,.3,1)", fill: "both" });
+  an.onfinish = () => { cv.remove(); if (to.isConnected && to.animate) to.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "none" }], { duration: 260 }); };
+  setTimeout(() => cv.remove(), 2500);
+}
+/* PX27: each finished round of a superset from the second one shows x2, x3 as a combo counter. */
+function comboFx(x, i) {
+  if (reduceMotion) return; let nx = null; try { nx = ssNext(x); } catch (_) {}
+  if (!nx || !nx.round) return; const n = loggedSets(x); if (n < 2) return;
+  pfxAt(document.querySelector(`.card[data-i="${i}"]`) || $("view"), "ui/combo-counter", { count: n, label: "ROUND" }, { ramp: "orange", scale: 1.3, dy: -40 });
+}
+/* PX30: the first time a deload week opens on Train, feathers burst: it is lighter on purpose. Once per week. */
+function deloadFx() {
+  if (reduceMotion || !week || !isDl(week)) return; const seen = ls.get("gl.dlfx", []); if (seen.includes(week)) return;
+  ls.set("gl.dlfx", [...seen, week].slice(-12)); setTimeout(() => pfxAt($("top") || $("view"), "holy/feather-burst", {}, { ramp: "cyan", scale: 1.8, dy: 120 }), 350);
+}
+/* PX22: late at night (21:00 to 04:59) an empty panel gets a few fireflies. */
+function fireflyFx(root) {
+  const h = new Date().getHours(); if (reduceMotion || (h < 21 && h >= 5)) return;
+  const e = [...root.querySelectorAll(".empty")].find(x => !x.querySelector("canvas") && x.offsetWidth > 200); if (!e) return;
+  e.classList.add("hasfly"); e.insertAdjacentHTML("afterbegin", `<canvas class="pfxflies" data-pfx="weather/fireflies|gold|1" aria-hidden="true"></canvas>`);
+}
+/* PX39: from 100 logged sessions an aurora moves behind the header of You. */
+function auroraHead() {
+  let n = 0; try { n = new Set(rows.filter(loggedSets).map(x => x.week + "|" + x.day)).size; } catch (_) {}
+  return n >= 100 ? `<canvas class="pfxaur" data-pfx="weather/aurora|cyan|1.25" aria-hidden="true"></canvas>` : "";
 }
 function streakFire(n) {
   if (n < 2) return "";
