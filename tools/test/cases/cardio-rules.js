@@ -40,8 +40,8 @@ const STALL = `(() => { const _c = coach; coach = x => Object.assign(_c(x), { st
   // Rule 3, same day (now = 09:00)
   const T = (type, min, eff, at, det) => [[day(7), type, String(min), eff, det || '', '', at]];
   const sameDay = async (name, rows, want) => { const b = await run(rows); const l = legs(b);
-    check(name, want ? l.length >= 3 && l.every(z => z[1] === LINE) && !b.lines.find(z => /lateral raise|calf/i.test(z[0]))[1] : none(b), b.lines.map(z => [z[0], !!z[1]])); await b.h.browser.close(); };
-  await sameDay('today: run 20 min easy at 07:00 = line on leg lifts only, exact text', T('Run', 20, 'easy', '07:00'), true);
+    check(name, want ? l.length === 1 && l[0][1] === LINE && b.lines.find(z => z[1]) === l[0] && !b.lines.find(z => /lateral raise|calf/i.test(z[0]))[1] : none(b), b.lines.map(z => [z[0], !!z[1]])); await b.h.browser.close(); };
+  await sameDay('today: run 20 min easy at 07:00 = line on the first leg lift only, exact text', T('Run', 20, 'easy', '07:00'), true);
   await sameDay('today: run 15 min easy = no line', T('Run', 15, 'easy', '07:00'), false);
   await sameDay('today: hard bike 10 min = line', T('Bike', 10, 'hard', '07:00'), true);
   await sameDay('today: moderate bike 30 min = line', T('Bike', 30, 'mod', '08:59'), true);
@@ -54,7 +54,7 @@ const STALL = `(() => { const _c = coach; coach = x => Object.assign(_c(x), { st
   // Rule 3, yesterday
   const Y = (type, min, eff, det) => [day(6), type, String(min), eff, det || '', '', '18:00'];
   const runs4 = [1, 2, 3, 4].map(n => [day(n - 14), 'Run', '10', 'easy']);   // 4 short runs in the last 28 days
-  const yest = async (name, rows, want) => { const b = await run(rows); check(name, want ? legs(b).length >= 3 : none(b), b.lines.map(z => [z[0], !!z[1]])); await b.h.browser.close(); };
+  const yest = async (name, rows, want) => { const b = await run(rows); check(name, want ? legs(b).length === 1 : none(b), b.lines.map(z => [z[0], !!z[1]])); await b.h.browser.close(); };
   await yest('yesterday: hard run = line', [Y('Run', 20, 'hard')], true);
   await yest('yesterday: hard bike = no line', [Y('Bike', 40, 'hard')], false);
   await yest('yesterday: hard bike sprints (in details) = line', [Y('Bike', 20, 'hard', '6 x 30 s sprints')], true);
@@ -72,7 +72,9 @@ const STALL = `(() => { const _c = coach; coach = x => Object.assign(_c(x), { st
   // the line leaves a lift once all its sets are logged (the cardio was before the sets still to do)
   a = await run(T('Run', 30, 'mod', '07:00')); const first = legs(a)[0][0];
   const after = await a.h.ev(`(() => { const x = dayRows(week, day).find(v => v.plain === ${JSON.stringify(first)}); x.s.forEach((s, k) => { if (k < x.sets) s.reps = "8"; }); return cardioLegLine(x); })()`);
-  check('lift with all sets logged: no line', after === '', after); await a.h.browser.close();
+  check('lift with all sets logged: no line', after === '', after);
+  const nexts = await a.h.ev(`dayRows(week, day).filter(legLift).slice(1).map(cardioLegLine)`);
+  check('CR2: no other leg lift gets the line, before or after the first is done', nexts.length >= 1 && nexts.every(v => v === ''), nexts.length); await a.h.browser.close();
 
   // saving a session writes time, workload, conditions and the legs tick (columns G to J) and the header G1:J1
   a = await run([], null); await a.h.page.evaluate(() => { location.hash = '#plan/cardio'; }); await a.h.page.waitForTimeout(300);
