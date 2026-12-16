@@ -177,7 +177,7 @@ function parseRow(v, i) {
   v = v || [];
   const g = k => v[k] ?? "";
   return { added: i + 5 >= ADD0, orig: stripTags(g(2)), r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: g(4), rir: g(5), last: g(6),
-    load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(29 + k), split: g(34 + k), part: g(39 + k), side: (String(g(44) || "").split(",")[k] || ""), v: (String(g(46) || "").split(",")[k] || "").trim() })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26), vr: vrPart(g(45), 0), ex: vrPart(g(45), 1) };
+    load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(29 + k), split: g(34 + k), part: g(39 + k), side: (String(g(44) || "").split(",")[k] || ""), v: (String(g(46) || "").split(",")[k] || "").trim() })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26), vr: vrPart(g(45), 0), ex: vrPart(g(45), 1), at: String(g(47) || "") };
 }
 function digest() {
   if (!D) return;
@@ -312,17 +312,26 @@ function nutriApply() {
 /* columns added in 1.26.0: Log AT = machine variant used; Machines K = equipment tags, L = gym tag, M = spare.
    Older sheets are 45 (Log) and 10 (Machines) columns wide, so the grid grows once per sheet before the first read. */
 async function ensureGrid() {
-  const g = ls.get("gl.grid41", {}); if (!settings.sheetId || g[settings.sheetId]) return;   // grid41 (pinned note, Machines N): the check runs once more on each sheet
+  // 1.99.0 (Kyle's yes of 15 Dec): Log AV = "Done at" (date and time of the first set of the row), Daily BL = Hunger 1-5.
+  const g = ls.get("gl.grid48", {}); if (!settings.sheetId || g[settings.sheetId]) return;
   const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), reqs = [];
-  for (const [t, n] of [["Log", 47], ["Machines", 14]]) { const sh = (m.sheets || []).find(z => z.properties.title === t)?.properties;
+  for (const [t, n] of [["Log", 48], ["Machines", 14], ["Daily", 64]]) { const sh = (m.sheets || []).find(z => z.properties.title === t)?.properties;
     if (sh && sh.gridProperties.columnCount < n) reqs.push({ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: n - sh.gridProperties.columnCount } }); }
   if (reqs.length) await api("POST", ":batchUpdate", { requests: reqs });
-  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4:AU4", values: [["Machine variant", "Set variants (paused, closegrip ...)"]] }, { range: "Machines!K1:N1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym", "Setup (seat, pad, handles, range)", "Pinned note (stays on the card)"]] }] });
-  g[settings.sheetId] = 1; ls.set("gl.grid41", g);
+  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4:AV4", values: [["Machine variant", "Set variants (paused, closegrip ...)", "Done at (first set)"]] }, { range: "Daily!BL5", values: [["Hunger 1-5"]] }, { range: "Machines!K1:N1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym", "Setup (seat, pad, handles, range)", "Pinned note (stays on the card)"]] }] });
+  g[settings.sheetId] = 1; ls.set("gl.grid48", g);
+}
+/* Hunger typed before 1.99.0 was kept on the phone (gl.sore). It goes to Daily column BL once per sheet; a typed cell is never overwritten. */
+function migHunger() {
+  const mh = ls.get("gl.migHung", {});
+  if (settings.sheetId && !mh[settings.sheetId]) { mh[settings.sheetId] = 1; ls.set("gl.migHung", mh);
+    const w = []; for (const [k, v] of Object.entries(ls.get("gl.sore", {}) || {})) { const i = v && v.hunger != null ? dailyIndexFor(new Date(k + "T00:00:00")) : -1; if (i < 0 || i >= DLAST - D0 + 1 || dval(i, "BL") !== "") continue;
+      const row = D.daily[i] || (D.daily[i] = []); while (row.length < 64) row.push(""); row[63] = String(v.hunger); w.push({ range: `Daily!BL${D0 + i}`, values: [[v.hunger]] }); }
+    if (w.length) { ls.set("gl.cache", D); enqueue(w); } }
 }
 async function loadAll() {
   await ensureGrid();
-  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AU700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
+  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BL177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
   const cardioWas = D ? D.cardio : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
@@ -334,6 +343,7 @@ async function loadAll() {
   ls.set("gl.cache", D);
   // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
   // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
+  migHunger();
   const mig = ls.get("gl.migW5", {});
   if (settings.sheetId && !mig[settings.sheetId]) { mig[settings.sheetId] = 1; ls.set("gl.migW5", mig);
     enqueue([{ range: "Log!W5", values: [['=MAX(0,AND($I5<>"",$J5<>"",N($J5)<=3)*1+AND($K5<>"",$L5<>"",N($L5)<=3)*1+AND($M5<>"",$N5<>"",N($N5)<=3)*1+AND($O5<>"",$P5<>"",N($P5)<=3)*1+AND($Q5<>"",$R5<>"",N($R5)<=3)*1-0.5*(REGEXMATCH($S5,"(^|[^A-Za-z@-])(G|LB|B|OM)([^A-Za-z]|$)")+REGEXMATCH($S5,"(^|[^A-Za-z@-])S([^A-Za-z]|$)")))']] }]); }
@@ -553,8 +563,8 @@ function dayMuscles(i) {
 const soreFields = i => hiddenF("SORE") ? [] : dayMuscles(i).filter(g => soreCol()[g]).map((g, k) => [soreCol()[g] || "s:" + g, "Soreness: " + g.toLowerCase(), k ? "" : "1 = none, 5 = very", "scale", { min: 1, max: 5 }]);
 // the fields of a section for one day: the soreness placeholder becomes one row per muscle trained that day
 // "Session done" (type session) fills itself from the first logged set, so it is not shown or counted
-// Hunger (1.90.0, rule R9): asked only in a cut, because only there does the answer change a suggestion. Kept on this phone.
-const fieldsOf = (key, i) => F[key].flatMap(f => f[3] === "sorelist" ? soreFields(i) : f[3] === "hunglist" ? (goalMode() === "cut" && !hiddenF("HUNG") ? [["s:hunger", "Hunger", "1 = none, 5 = very hungry", "scale", { min: 1, max: 5 }]] : []) : f[3] === "session" ? [] : [f]);
+// Hunger (rule R9): asked only in a cut, because only there does the answer change a suggestion. Daily column BL since 1.99.0.
+const fieldsOf = (key, i) => F[key].flatMap(f => f[3] === "sorelist" ? soreFields(i) : f[3] === "hunglist" ? (goalMode() === "cut" && !hiddenF("HUNG") ? [["BL", "Hunger", "1 = none, 5 = very hungry", "scale", { min: 1, max: 5 }]] : []) : f[3] === "session" ? [] : [f]);
 function hoursIn(v) {
   const s = String(v).trim(); if (!s) return "";
   const m = s.match(/^(\d{1,2})\s*[:h]\s*(\d{1,2})\s*m?$/i);
@@ -1039,14 +1049,37 @@ function r3Of(x) {
   if (!r3Memo.has(x)) r3Memo.set(x, r3Calc(x));
   return r3Memo.get(x);
 }
+/* R12, back after a gap (Recovery Encyclopedia 22.6, 23.3, 24.3; detraining is Grade B, the numbers are Grade D).
+   The gap is counted per muscle group from the "Done at" stamps (Log AV), so it is known only for sessions logged
+   since 1.99.0. Days since that muscle was last trained: under 14 = no change; 14-27 = about 10% less load and 1 set
+   fewer; 28+ = half the sets and about 25% less load. (84+ in the research is a new novice block: not built, it
+   gets the 28+ rule.) No failure set and no first-set rule in that session; it is left out of the lift trend (24.5).
+   Time-of-day match (Part 10): the first-set rule compares only sessions within 3 h of the usual start time. */
+const atMs = y => { const t = y.at ? Date.parse(y.at) : NaN; return isFinite(t) ? t : null; };
+const atHour = y => { const m = /T(\d\d):(\d\d)/.exec(y.at || ""); return m ? +m[1] + +m[2] / 60 : null; };
+let gapMemo = null;
+function gapOf(x) {
+  if (!gapMemo) { gapMemo = new Map(); queueMicrotask(() => { gapMemo = null; }); }
+  if (gapMemo.has(x)) return gapMemo.get(x);
+  const g = exInfo(x).group, ref = atMs(x) ?? (loggedSets(x) ? null : Date.now()); let out = 0;
+  if (g && ref != null && x.week >= 1) { let last = null;
+    for (const y of rows) { if (y.week === x.week && y.day === x.day) continue; const t = atMs(y); if (t == null || t >= ref || (last != null && t <= last) || exInfo(y).group !== g) continue; last = t; }
+    if (last != null) { const d0 = new Date(last), d1 = new Date(ref); d0.setHours(0, 0, 0, 0); d1.setHours(0, 0, 0, 0); const days = Math.round((d1 - d0) / dayMs); if (days >= 14) out = days; } }
+  gapMemo.set(x, out); return out;
+}
+function gapLoad(x, w, days) { const st = stepFor(x, w), W = snapFrom(w * (days >= 28 ? 0.75 : 0.9), w, st); return W < w ? W : Math.max(st, w - st); }
 const painHi = y => /\bP([3-9]|10)\b/.test(y.flag || "");   // pain 3+ on the lift: it never feeds the readiness rules (R11)
 const illSess = y => { const il = settings.ill, k = y.week + "|" + y.day; return !!il && (il.s2 === k || il.s3 === k); };   // a step-back session (R10)
 function r3Calc(x) {
-  if (x.week < 3 || isDl(x.week) || painHi(x) || illSess(x)) return null;
+  if (x.week < 3 || isDl(x.week) || painHi(x) || illSess(x) || gapOf(x)) return null;
   const f = firstSet(x); if (!f) return null;
   // an earlier session that was itself under par is not part of "expected": without this a lasting drop flags only once
-  const prior = rows.filter(y => y !== x && y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && !isDl(y.week) && !painHi(y) && !illSess(y) && loggedSets(y) && dnum(x) - dnum(y) <= 21 && !r3Of(y))
-    .sort((a, b) => tkey(b) - tkey(a)).slice(0, 3).map(firstSet).filter(Boolean);
+  const prior0 = rows.filter(y => y !== x && y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && !isDl(y.week) && !painHi(y) && !illSess(y) && loggedSets(y) && dnum(x) - dnum(y) <= 21 && !r3Of(y))
+    .sort((a, b) => tkey(b) - tkey(a));
+  // time-of-day match: with 2 or more stamped earlier sessions, their median hour is the usual time
+  const hs = prior0.map(atHour).filter(h => h != null).sort((a, b) => a - b), usual = hs.length >= 2 ? (hs[(hs.length - 1) >> 1] + hs[hs.length >> 1]) / 2 : null, far = y => { const h = atHour(y); return usual != null && h != null && Math.abs(h - usual) > 3; };
+  if (far(x)) return null;
+  const prior = prior0.filter(y => !far(y)).slice(0, 3).map(firstSet).filter(Boolean);
   if (prior.length < 2) return null;
   const avg = a => a.reduce((t, v) => t + v, 0) / a.length;
   const same = prior.filter(p => p.w === f.w && p.q === f.q), short = same.length >= 2 ? avg(same.map(p => p.r)) - f.r : null, drop = 1 - f.e / avg(prior.map(p => p.e));
@@ -1169,7 +1202,7 @@ function warmup(x, W) {   // full ramp only at the start of the session; already
 }
 /* failure-set calibration (plan): one set to failure per machine or isolation exercise every 3-4 weeks, from week 3 */
 function failDue(x) {
-  if (x.week < 3 || isDl(x.week) || x.lpd || x.capped || x.r3cut || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
+  if (x.week < 3 || isDl(x.week) || x.gap || x.lpd || x.capped || x.r3cut || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
   const past = sessionsOf(x); if (!past.length) return false;
   const lastF = past.find(y => y.s.some(z => z.reps !== "" && num(z.rir) === 0));
   return !lastF || x.week - lastF.week >= 3;
@@ -1581,6 +1614,7 @@ function card(x, i) {
   const r3own = x.r3cut && r3Mode(x.week, x.day).some(e => e.r === x.r) ? r3Of(x) : null;   // this exercise set the rule off: the rest of its sets go lighter
   if (r3own) co = { ...co, none: false, load: r3Load(x, r3own.w), reps: co.reps || clo, why: "↓ 5–10% for the rest of today · first set came in under your recent sessions" };
   else if (x.r3cut && !loggedSets(x) && co.load != null && !co.none) co = { ...co, load: r3Load(x, co.load), why: "↓ 5–10% today · an earlier first set came in under your recent sessions" };
+  else if (x.gap && !loggedSets(x) && co.load != null && !co.none) co = { ...co, load: gapLoad(x, co.load, x.gap), why: `↓ about ${x.gap >= 28 ? 25 : 10}% today · ${exInfo(x).group ? exInfo(x).group.toLowerCase() : "this muscle"} last trained ${x.gap} days ago` };
   const loadVal = (r3own && loggedSets(x) === 1 && !isTA(x) ? fmtKg(co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || ""));
   const wu = warmup(x, num(loadVal)), uni = isUni(x);
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
@@ -1841,6 +1875,8 @@ function applyMode() {
     else { x.sets = Math.max(n, 1, x.sets - (x.sets === x.setsBase ? 1 : 0)); x.modeNote = "first set under par · 1 set fewer"; rir2(x, "first set under par"); x.r3cut = true; }
   }
   if (cap) rs.forEach(x => { x.capped = true; rir2(x, "effort cap today"); });
+  rs.forEach(x => { const d = gapOf(x); x.gap = d; if (!d || x.lpd === "skip") return; const n = loggedSets(x);   // R12
+    x.sets = Math.max(n, 1, Math.min(x.sets, d >= 28 ? Math.round(x.setsBase * 0.5) : x.setsBase - 1)); if (!x.modeNote) x.modeNote = `back after ${d} days · ${d >= 28 ? "half the sets" : "1 set fewer"}`; });
   const ill = illState(week, day);   // R10 return steps: fewer sets and more reps in reserve; logged sets always stay
   if (ill && (ill.stage === 2 || ill.stage === 3)) rs.forEach(x => { if (x.lpd === "skip") return; const n = Math.max(loggedSets(x), 1, Math.ceil(x.setsBase * (ill.stage === 2 ? 0.5 : 0.75)));
     if (n < x.sets) { x.sets = n; x.modeNote = "step back in"; } const need = ill.stage === 2 ? 4 : 2; if (rirT(x.rir) < need) { x.rir = String(need); x.rirNote = "step back in"; } x.capped = true; });
@@ -1926,9 +1962,11 @@ const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(","
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
 const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || x.load));
 const sLoad = (x, z) => num(z.load) ?? num(x.load);
+const nowStamp = () => { const d = new Date(); return isoDay(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 async function writeLog(x, kind) {
-  const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AU${x.r}`, values: [["'" + sideStr(x), textSafe(vrJoin(x)), varStr(x)]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => z.part || "")] }]
-    : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }]
+  if (kind === "sets" || kind === "all") { if (!loggedSets(x)) x.at = ""; else if (!x.at) x.at = nowStamp(); }   // Done at: when the first set of the row was logged
+  const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), textSafe(vrJoin(x)), varStr(x), x.at ? "'" + x.at : ""]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => z.part || "")] }]
+    : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AV${x.r}`, values: [[x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   cacheLog(x);
   const ok = await enqueue(data);
@@ -1940,7 +1978,7 @@ async function writeLog(x, kind) {
 function cacheLog(x) {
   const v = D.log[x.r - 5] || (D.log[x.r - 5] = []); while (v.length < 23) v.push("");
   [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
-  while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 47) v.push(""); v[46] = varStr(x);
+  while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 48) v.push(""); v[46] = varStr(x); v[47] = x.at || "";
   ls.set("gl.cache", D);
 }
 function markSessionDone() {
@@ -2053,7 +2091,7 @@ function soreAbove(w, g) {
 function liftTrend(w, thr) {
   const end = (w - 1) * 7 + 6, by = {};
   for (const y of rows) {
-    if (y.week < 1 || isDl(y.week) || !loggedSets(y) || painHi(y) || illSess(y)) continue;
+    if (y.week < 1 || isDl(y.week) || !loggedSets(y) || painHi(y) || illSess(y) || gapOf(y)) continue;
     const d = dnum(y); if (d > end || end - d > 21) continue;
     const f = firstSet(y); if (!f) continue;
     (by[y.plain + "|" + vk(y)] = by[y.plain + "|" + vk(y)] || []).push({ d, e: f.e, n: y.plain });
@@ -2077,6 +2115,7 @@ function deloadSug(w) {
   const next = w + 1, dl = settings.deloadW || []; if (!D || w < 4 || next > 24 || isDl(next)) return dl.includes(next) ? { on: next } : null;
   const i = rvEndIdx(w), lastDl = Math.max(0, ...[9, ...dl].filter(v => v < next)), userDl = Math.max(0, ...dl.filter(v => v < next));
   for (let k = 0; k < 14; k++) if (illOut(i - k)) return null;
+  { const end = (w - 1) * 7 + 6; if (rows.some(y => y.week >= 1 && loggedSets(y) && dnum(y) <= end && end - dnum(y) <= 21 && gapOf(y))) return null; }   // 24.5: 21 days after a gap of 14 days or more
   const cut = goalMode() === "cut", base = (settings.deloadBase || {})[userDl];
   if (userDl && w === userDl + 2 && base) {   // level 3
     const end = (w - 1) * 7 + 6, still = Object.entries(base).filter(([n, e0]) => { const ys = rows.filter(y => y.plain === n && y.week > userDl && dnum(y) <= end && loggedSets(y) && firstSet(y)).sort((a, b) => dnum(b) - dnum(a)); return ys.length && firstSet(ys[0]).e < e0 * 0.975; }).map(([n]) => n);
@@ -2090,7 +2129,7 @@ function deloadSug(w) {
   if (r7Support(i) < 7) return null;
   return { lvl: 2, next, lifts, cut };
 }
-const hungerBase = i => baseStat(i, d => illOut(d) ? null : num(dval(d, "s:hunger")), { floor: 0.5, need: 10, bad: 1 });
+const hungerBase = i => baseStat(i, d => illOut(d) ? null : num(dval(d, "BL")), { floor: 0.5, need: 10, bad: 1 });
 function maintSug(w) {
   if (!D || goalMode() !== "cut") return null;
   const mw = settings.maintWk, t = isoDay(today0());
@@ -3264,7 +3303,7 @@ function freshAsk(x) {
 }
 function liveCalibrate(x, k) {
   x._bump = null;
-  if (k >= x.sets - 1 || isDl(x.week)) return;
+  if (k >= x.sets - 1 || isDl(x.week) || x.gap) return;
   if (x.s[k].v === "str") return;   // strength set: no "go lower / go higher" from a near-max single
   const z = x.s[k], q = +z.rir > 4 ? +z.rir : +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
   const c = w * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), target = Math.max(lo, Math.min(hi, coach(x).reps || lo));
