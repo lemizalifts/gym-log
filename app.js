@@ -4579,8 +4579,8 @@ function obPage() {
   const row = (to, l, v) => `<button type="button" class="obsum" data-jump="${to}"><span>${l}</span><b>${esc(v)}</b></button>`;
   return `${st(0, `<h1 data-alt="You're set.">${nm ? `You're set,<span class="obnm">${nm}.</span>` : "You're set."}</h1>`)}<div class="obdone">${st(1, `<div class="obfig">${bodySVG(null, { front: true, nohit: true })}</div>`)}<div>
     ${st(2, `<div class="obsums">${row("gender", "You", (GENDERS.find(g => g[0] === ob.gender) || ["", "–"])[1])}${row("age", "Age", ob.age + "")}${row("height", "Height", hLabel(ob.hcm, ob.hu))}${row("weight", "Weight", wLabel(ob.wkg, ob.wu))}${row("goals", "Goals", gl.join(", ") || "–")}${row("prio", "Focus", ob.prio.slice(0, 3).join(", "))}${row("split", "Plan", ob.split === "own" ? "My own" : (SPLITS[ob.split] || {}).name || "–")}${ob.start ? row("start", "Start", new Date(ob.start + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })) : ""}</div>`)}</div></div>
-    ${st(3, `<h3 class="obh3">Theme</h3><div class="obskins">${Object.entries(SKINS).map(([s, [n]]) => `<button type="button" class="thtile th-${s} ${ob.skin === s ? "on" : ""}" data-obskin="${s}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span></button>`).join("")}</div>`)}
-    ${st(4, `<p class="obnote left">Change any answer later in You (tap your initials). A wearable can fill sleep and recovery for you.</p>`)}`;
+    ${st(3, `<h3 class="obh3">Theme <span id="obSkinN">${esc((SKINS[ob.skin] || SKINS.nut || [""])[0])}</span></h3><div class="obskins">${Object.entries(SKINS).map(([s, [n]]) => `<button type="button" class="thtile th-${s} ${ob.skin === s ? "on" : ""}" data-obskin="${s}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span></button>`).join("")}</div>`)}
+    ${st(4, `<p class="obnote left">Change any answer later in You (tap your initials).</p>`)}`;
 }
 const obRange = (a, b, s) => { const o = []; for (let v = a; v <= b + 1e-9; v += s) o.push(Math.round(v * 10) / 10); return o; };
 /* scroll wheel: CSS scroll-snap does the physics; JS reads the centre item */
@@ -4737,7 +4737,7 @@ document.addEventListener("click", ev => {
   }
   if (b.dataset.obsw) { const k = b.dataset.obsw, on = settings[k] === false; settings[k] = on; saveSettings(); b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); if (on) haptic("tap"); if (k === "sound" && on) { audioInit(); beep(); } return; }
   if (b.closest("[data-obtheme]")) { settings.theme = b.dataset.v; saveSettings(); themeFx(b, applyTheme); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); return; }
-  if (b.dataset.obskin) { ob.skin = settings.skin = b.dataset.obskin; saveSettings(); applyTheme(); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); return; }
+  if (b.dataset.obskin) { ob.skin = settings.skin = b.dataset.obskin; saveSettings(); applyTheme(); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); if ($("obSkinN")) $("obSkinN").textContent = (SKINS[ob.skin] || [""])[0]; pop(); return; }
   if (b.dataset.jump) { ob.dir = -1; ob.step = OB.indexOf(b.dataset.jump); haptic("tap"); obShow(); return; }
 }, true);
 
