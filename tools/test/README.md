@@ -40,6 +40,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | strength-bodyweight | strength score: assisted lifts use bodyweight minus the stack, band tag gives no score |
 | pinned-note | one pinned note per machine in Machines column N, shown on the card every week |
 | session-done | 1.79.0: session-done screen, STR strength sets, competition looks a/b/c |
+| powerlifting | 1.100.0: Progress > SBD: countdown home, top set, peaking blocks, forecast, milestones, points formulas, fatigue check, Prilepin and tonnage, overload dial, weight class, badges from true singles |
 | feedback-15dec | 15 Dec feedback: Progress week, unscored lifts, guard per muscle, swap in later weeks, partials / hold strip, Cardio day detail, dumbbell label |
 | recovery-steps | 1.90.0: night marks and the baseline, new device, deload suggestion (R7), maintenance week (R9), Hunger in a cut, ill days and the streak |
 | gap-return | 1.99.0: Log AV "Done at", rule R12 (back after a gap per muscle), time-of-day match of the first-set rule, Hunger moved to Daily BL |
