@@ -26,7 +26,6 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | kit-filter | kit chips in Add exercise and Swap |
 | rest-reload | rest timer after a reload |
 | colour-vision | colour-blind safe and greyscale colours |
-| colour-vision-types | a colour set per type of colour blindness, checked with a simulation of each type |
 | goal-rules | goals change the coach |
 | cardio-rules | coach reads the Cardio tab: Type x Effort energy table with 75% credit, dose text, three-condition "cut cardio first", leg-day line triggers, session time in column G (Conditioning Part 23.1, 23.4) |
 | big-facts | post-session facts: true counts, no theme twice in a session, nutshell lines |
