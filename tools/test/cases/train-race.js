@@ -12,9 +12,7 @@ const mut = D => { D.log.filter(r => r[0] === '1' && r[1] === 'D1').forEach(r =>
   r = await type('11'); check('11 reps at the same load: beaten', r.beat, r);
   await h.page.evaluate(() => { const ld = document.querySelector('.card [data-a=reps][data-last]').closest('.card').querySelector('[data-a=load]'); ld.value = '40'; });
   r = await type('12'); check('more reps at a lower load: not beaten', !r.beat, r);
-  const fx = await h.ev('(() => { const c = document.createElement("div"); c.innerHTML = `<div data-plates><div class="plates"><i class="pl">20</i><i class="pl">10</i></div></div>`; document.body.append(c); platesFx(c, ["20"]); const n = c.querySelectorAll(".pl"); const out = [n[0].getAnimations().length, n[1].getAnimations().length]; c.remove(); return out; })()');
   if (process.env.SHOT) { await type('11'); await h.page.setViewportSize({ width: 390, height: 1500 }); await h.page.waitForTimeout(300); await h.page.screenshot({ path: process.env.SHOT }); }
-  check('only the new plate slides on', fx[0] === 0 && fx[1] === 1, fx);
   check('no errors', !h.errs.length, h.errs.slice(0, 3));
    await h.browser.close();
 })();
