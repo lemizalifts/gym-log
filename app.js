@@ -2703,10 +2703,13 @@ function streaks() {
 }
 /* unlock pop-up: a badge earned since the last check shows for a few seconds. The first check on a phone only
    records what is already earned, so old badges never pop up. */
-const BADGE_VER = 4;   // raise when badges are added, so ones already earned from old logs are recorded without a pop-up
+const BADGE_VER = 5;   // raise when badges are added, so ones already earned from old logs are recorded without a pop-up
 let bdQueue = [];
 function badgeCheck() {
   if (!D || !rows.length) return;
+  // 1.123.0 (Kyle 16 Dec): strength scores were re-tuned, so Strength badges earned from the old scores are cleared once
+  if (ls.get("gl.badgeVer", 0) < 5) { const strip = n => !/^(First muscle|Overall) /.test(n); ls.set("gl.badgesSeen", (ls.get("gl.badgesSeen", null) || []).filter(strip));
+    ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(strip)); const w = ls.get("gl.badgeWhen", {}) || {}; Object.keys(w).forEach(n => { if (!strip(n)) delete w[n]; }); ls.set("gl.badgeWhen", w); }
   const key = "gl.badgesSeen", seen = ls.get(key, null), now = badges().filter(b => b[2]).map(b => b[1]), newVer = ls.get("gl.badgeVer", 0) !== BADGE_VER;
   ls.set(key, [...new Set([...(seen || []), ...now])]); ls.set("gl.badgeVer", BADGE_VER); if (!seen || newVer) return;
   const fresh = now.filter(n => !seen.includes(n)); if (!fresh.length) return;
@@ -2754,6 +2757,7 @@ function badges() {
   const bests = recs.filter(r => r.kind === "best").length, hard = rows.reduce((a, x) => a + (num(x.hard) || 0), 0);
   const fullW = w => ["D1","D2","D3","D4","D5","D6"].filter(d => dayRows(w, d).length).every(d => dayRows(w, d).every(x => loggedSets(x) > 0 && loggedSets(x) >= x.sets)) && dayRows(w, "D1").length > 0;
   let run = 0, bestRun = 0; for (let w = 1; w <= 9; w++) { run = fullW(w) ? run + 1 : 0; bestRun = Math.max(bestRun, run); }
+  const fullN = [1,2,3,4,5,6,7,8,9].filter(fullW).length;
   const S = done.length ? strength("best") : null, top = S ? Math.max(-1, ...S.groups.filter(g => g.score != null).map(g => tierOf(g.score).k)) : -1, ov = S && S.overall != null ? tierOf(S.overall).k : -1;
   // bodyweight ratios from the best logged set: estimated 1RM against bodyweight on that day
   const ratio = re => Math.max(0, ...done.filter(x => re.test(x.plain)).map(x => { const bw = bwAt(dIndexOf(x)); return sessE1(x, { bw: false }, bw).e1 / bw; }));
@@ -2762,36 +2766,36 @@ function badges() {
   // [family, name, earned, rarity, progress 0-1, how: the rule and your number, shown on the back of the badge]
   const add = (f, list) => list.forEach(([n, ok, r, p, how]) => B.push([f, n, !!ok, r, ok ? 1 : Math.max(0, Math.min(1, +p || 0)), how || ""]));
   const of = (have, need, unit) => [have / need, `${unit}: ${(+have).toLocaleString("en-GB")} of ${(+need).toLocaleString("en-GB")}`];
-  add("Sessions", [[1, 0], [10, 0], [25, 1], [50, 2], [100, 3], [250, 4]].map(([n, r]) => [n === 1 ? "First session" : n + " sessions", sessions >= n, r, ...of(sessions, n, "Sessions logged")]));
-  add("Full weeks in a row", [[1, 0], [2, 1], [4, 2], [8, 3], [12, 4]].map(([n, r]) => [n === 1 ? "Full week" : n + " full weeks", bestRun >= n, r, ...of(bestRun, n, "Best run of weeks with every planned set")]));
-  add("Check-in streak", [[7, 1], [30, 2], [100, 4]].map(([n, r]) => [n + "-day check-in streak", st.check >= n, r, ...of(st.check, n, "Check-in days in a row")]));
-  add("New bests", [[1, 0], [10, 1], [25, 2], [50, 3], [100, 4]].map(([n, r]) => [n === 1 ? "First new best" : n + " new bests", bests >= n, r, ...of(bests, n, "New bests")]));
-  add("Hard sets", [[100, 1], [500, 2], [1000, 3], [5000, 5]].map(([n, r]) => [n.toLocaleString("en-GB") + " hard sets", hard >= n, r, ...of(Math.round(hard), n, "Hard sets")]));
-  add("Strength", [[1, 1], [2, 2], [3, 3], [4, 4]].map(([k, r]) => ["First muscle " + TIERS[k][0], top >= k, r, Math.max(0, top) / k, "Best muscle now: " + (top >= 0 ? TIERS[top][0] : "no score yet")]).concat([[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["Overall " + TIERS[k][0], ov >= k, r, Math.max(0, ov) / k, "Overall now: " + (ov >= 0 ? TIERS[ov][0] : "no score yet")])));
-  const fullN = [1,2,3,4,5,6,7,8,9].filter(fullW).length;
-  add("Blocks", [["Life-adjusted record", recs.some(r => r.kind !== "best"), 1, 0, "A best on a hard day: low sleep, red recovery, a deficit or a comeback"], ["Deload done", dayRows(9, "D1").some(loggedSets), 2, 0, "Log the deload week"], ["Block finished", fullN === 9, 3, ...of(fullN, 9, "Full weeks in this block")]]);
+  add("Sessions", [[1, 0], [10, 0], [25, 1], [50, 2], [100, 3], [250, 4], [500, 5]].map(([n, r]) => [n === 1 ? "First session" : n + " sessions", sessions >= n, r, ...of(sessions, n, "Sessions logged")]));
+  add("Full weeks in a row", [[1, 0], [2, 1], [3, 2], [4, 3], [6, 4], [9, 5]].map(([n, r]) => [n === 1 ? "Full week" : n + " full weeks", bestRun >= n, r, ...of(bestRun, n, "Best run of weeks with every planned set")]));
+  add("Check-in streak", [[3, 0], [7, 1], [30, 2], [60, 3], [100, 4], [365, 5]].map(([n, r]) => [n + "-day check-in streak", st.check >= n, r, ...of(st.check, n, "Check-in days in a row")]));
+  add("New bests", [[1, 0], [10, 1], [25, 2], [50, 3], [100, 4], [250, 5]].map(([n, r]) => [n === 1 ? "First new best" : n + " new bests", bests >= n, r, ...of(bests, n, "New bests")]));
+  add("Hard sets", [[50, 0], [100, 1], [500, 2], [1000, 3], [5000, 4], [10000, 5]].map(([n, r]) => [n.toLocaleString("en-GB") + " hard sets", hard >= n, r, ...of(Math.round(hard), n, "Hard sets")]));
+  add("Strength", [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["First muscle " + TIERS[k][0], top >= k, r, k ? Math.max(0, top) / k : +(top >= 0), "Best muscle now: " + (top >= 0 ? TIERS[top][0] : "no score yet")]).concat([[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["Overall " + TIERS[k][0], fullN >= 1 && ov >= k, r, fullN >= 1 ? (k ? Math.max(0, ov) / k : +(ov >= 0)) : 0, fullN >= 1 ? "Overall now: " + (ov >= 0 ? TIERS[ov][0] : "no score yet") : "Overall badges start after your first full week of sessions"])));
+  const lifeN = recs.filter(r => r.kind !== "best").length;
+  add("Blocks", [...[[1, 0], [3, 1], [5, 2], [10, 3], [20, 4], [40, 5]].map(([n, r]) => [n === 1 ? "Life-adjusted record" : n + " life-adjusted records", lifeN >= n, r, ...of(lifeN, n, "Bests on a hard day (low sleep, red recovery, a deficit or a comeback)")]), ["Deload done", dayRows(9, "D1").some(loggedSets), 2, 0, "Log the deload week"], ["Block finished", fullN === 9, 3, ...of(fullN, 9, "Full weeks in this block")]]);
   // BD6 new badges (Kyle's lab 2 picks). Dawn patrol needs the time of day of a session, which the Log does not hold, so it is not here.
   const sess = [...new Set(done.map(x => dIndexOf(x)))].sort((a, b) => a - b), gap = Math.max(0, ...sess.slice(1).map((v, k) => v - sess[k]));
   const lenSets = done.filter(x => modsOf(x.name).some(m => m === "LP" || m === "SH")).length;
   const ssN = new Set(done.filter(x => /\(SS-[A-Z]\)/.test(x.name)).map(x => x.week + "|" + x.day + "|" + x.name.match(/\(SS-([A-Z])\)/)[1])).size;
   const topKg = Math.max(0, ...done.flatMap(x => x.s.filter(z => z.reps !== "").map(z => sLoad(x, z) || 0)));
   add("Milestones", [["Comeback", gap >= 14, 1, 0, "Train again after 14 or more days off. Longest gap so far: " + gap + " days"],
-    ["Deep end", lenSets >= 20, 2, ...of(lenSets, 20, "Lengthened finishers (partials or stretch holds)")],
-    ["Tag team", ssN >= 10, 1, ...of(ssN, 10, "Supersets done")],
-    ["First 100 kg lift", topKg >= 100, 2, ...of(Math.round(topKg), 100, "Heaviest set, kg")]]);
+    ...[[5, 0], [10, 1], [20, 2], [40, 3], [75, 4], [100, 5]].map(([n, r]) => [n === 20 ? "Deep end" : "Deep end " + n, lenSets >= n, r, ...of(lenSets, n, "Lengthened finishers (partials or stretch holds)")]),
+    ...[[5, 0], [10, 1], [25, 2], [50, 3], [100, 4], [200, 5]].map(([n, r]) => [n === 10 ? "Tag team" : "Tag team " + n, ssN >= n, r, ...of(ssN, n, "Supersets done")]),
+    ...[[60, 0], [100, 1], [150, 2], [200, 3], [250, 4], [300, 5]].map(([n, r]) => ["First " + n + " kg lift", topKg >= n, r, ...of(Math.round(topKg), n, "Heaviest set, kg")])]);
   const rb = ratio(/bench press/i), rs = ratio(/(?<!split |hack |belt |goblet |sissy )squat\b/i), rd = ratio(/^(?!.*romanian).*deadlift/i);
   // best reps in one set of a bodyweight move (assisted, banded, machine, knee and incline versions do not count)
   const repMax = re => Math.max(0, ...done.filter(x => re.test(x.plain) && !/assist|band|machine|knee|incline|kneel/i.test(x.plain)).flatMap(x => x.s.map(z => +z.reps || 0)));
   const bwr = (label, re, steps) => { const m = repMax(re); return steps.map(([n, r]) => [n === 1 ? "First " + label.replace(/s$/, "") : n + " " + label, m >= n, r, ...of(m, n, "Best " + label + " in a set")]); };
-  add("Bodyweight", [["First pull-up", pullMax >= 1, 1, ...of(pullMax, 1, "Best pull-ups in a set")], ["10 pull-ups", pullMax >= 10, 3, ...of(pullMax, 10, "Best pull-ups in a set")], ["20 pull-ups", pullMax >= 20, 4, ...of(pullMax, 20, "Best pull-ups in a set")], ["30 pull-ups", pullMax >= 30, 5, ...of(pullMax, 30, "Best pull-ups in a set")],
-    ...bwr("push-ups", /push-?up|press-?up/i, [[10, 0], [25, 1], [50, 3], [75, 4], [100, 5]]),
-    ...bwr("dips", /\bdips?\b/i, [[10, 1], [20, 2], [30, 3], [50, 5]]),
-    ...bwr("inverted rows", /inverted row/i, [[10, 0], [20, 2], [30, 4]]),
-    ...bwr("pistol squats", /pistol/i, [[1, 2], [10, 4]]),
-    ...bwr("muscle-ups", /muscle-?up/i, [[1, 3], [10, 5]]),
-    ...bwr("hanging leg raises", /hanging (leg|knee) raise|toes[- ]to[- ]bar/i, [[10, 1], [20, 3]])]);
+  add("Bodyweight", [...[[1, 0], [5, 1], [10, 2], [15, 3], [20, 4], [30, 5]].map(([n, r]) => [n === 1 ? "First pull-up" : n + " pull-ups", pullMax >= n, r, ...of(pullMax, n, "Best pull-ups in a set")]),
+    ...bwr("push-ups", /push-?up|press-?up/i, [[10, 0], [20, 1], [30, 2], [50, 3], [75, 4], [100, 5]]),
+    ...bwr("dips", /\bdips?\b/i, [[5, 0], [10, 1], [20, 2], [30, 3], [40, 4], [50, 5]]),
+    ...bwr("inverted rows", /inverted row/i, [[5, 0], [10, 1], [15, 2], [20, 3], [25, 4], [30, 5]]),
+    ...bwr("pistol squats", /pistol/i, [[1, 0], [3, 1], [5, 2], [8, 3], [10, 4], [15, 5]]),
+    ...bwr("muscle-ups", /muscle-?up/i, [[1, 0], [2, 1], [3, 2], [5, 3], [8, 4], [10, 5]]),
+    ...bwr("hanging leg raises", /hanging (leg|knee) raise|toes[- ]to[- ]bar/i, [[5, 0], [10, 1], [15, 2], [20, 3], [25, 4], [30, 5]])]);
   // estimated 1RM ÷ bodyweight; goals to aim for; top steps are flat numbers just under the best raw ratios on record (2026: bench 2.96x, squat 4.81x, deadlift 5.16x).
-  add("Bench × bodyweight", [[1, 0], [1.25, 1], [1.5, 2], [2, 4], [2.5, 5]].map(([x, r]) => ["Bench " + x + "×", rb >= x, r, rb / x, "Best estimated 1RM: " + fmtKg(rb) + "× bodyweight"]));
+  add("Bench × bodyweight", [[1, 0], [1.25, 1], [1.5, 2], [1.75, 3], [2, 4], [2.5, 5]].map(([x, r]) => ["Bench " + x + "×", rb >= x, r, rb / x, "Best estimated 1RM: " + fmtKg(rb) + "× bodyweight"]));
   add("Squat × bodyweight", [[1.5, 0], [2, 1], [2.5, 2], [3, 3], [3.5, 4], [4, 4], [4.5, 5]].map(([x, r]) => ["Squat " + x + "×", rs >= x, r, rs / x, "Best estimated 1RM: " + fmtKg(rs) + "× bodyweight"]));
   add("Deadlift × bodyweight", [[2, 0], [2.5, 1], [3, 2], [3.5, 3], [4, 4], [4.5, 4], [5, 5]].map(([x, r]) => ["Deadlift " + x + "×", rd >= x, r, rd / x, "Best estimated 1RM: " + fmtKg(rd) + "× bodyweight"]));
   const kept = ls.get("gl.badgesSeen", []) || []; B.forEach(b => { if (kept.includes(b[1])) b[2] = true; });
