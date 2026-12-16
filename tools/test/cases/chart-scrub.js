@@ -1,4 +1,4 @@
-/* 1.82.0 batch: chart scrub ruler (CH4), PB pin on the lift chart (CH14), ghost chart when no weigh-ins (CH15). */
+/* 1.82.0 batch: chart scrub ruler (CH4), PB pin on the lift chart (CH14), ghost chart removed (CH15 rated no). */
 const { open, check } = require('../lib.js');
 const fill = (v, load, sets) => { while (v.length < 47) v.push(''); v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
 const mut = D => { ['1', '2', '3'].forEach((w, n) => D.log.filter(r => r[0] === w && r[1] === 'D1').forEach(r => fill(r, String(50 + n * 5), Array.from({ length: +r[3] || 3 }, () => ['10', '1'])))); };
@@ -18,7 +18,7 @@ const mut = D => { ['1', '2', '3'].forEach((w, n) => D.log.filter(r => r[0] === 
   h = await open({ now: '2027-01-04T20:00:00', hash: '#progress/body', mut: D => { D.daily.forEach(r => { r[1] = ''; }); } });
   await h.page.waitForTimeout(400);
   const g = await h.page.evaluate(() => ({ ghost: !!document.querySelector('.ghostc svg.ghost'), txt: (document.querySelector('.ghostc .hint') || {}).innerText || '', chart: !!document.querySelector('#view svg.chart') }));
-  check('no weigh-ins: ghost chart shows', g.ghost && /Two weigh-ins/.test(g.txt), g);
+  check('no weigh-ins: plain empty line, no ghost chart', !g.ghost, g);
   check('no errors (ghost)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   h = await open({ now: '2027-01-04T20:00:00', hash: '#progress/body' }); await h.page.waitForTimeout(400);
   const b = await h.page.evaluate(() => { const s = document.querySelector('#view svg.chart'); return s ? (s.dataset.scrub ? JSON.parse(s.dataset.scrub).length : 0) : -1; });
