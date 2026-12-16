@@ -1208,11 +1208,22 @@ function rirBias() {
   return biasCache;
 }
 const effQ = q => q >= 3 ? q + rirBias().bias : q >= 2 ? q + 0.6 * rirBias().bias : q;
+/* Assisted machines (assisted pull-up / dip): a bigger stack number is LESS work. assistK = bodyweight in the stack's own
+   numbers; the work of a set is then K - stack. With no bodyweight or an unmeasured pin/number stack, K = twice the biggest
+   stack logged on that machine (our own stand-in: it keeps the order right, so less help is always progress). 0 = not assisted. */
+function assistK(x) {
+  if (!isAssist(mk(x))) return 0;
+  const bw = bwNow(), b = trueLoad(x, 0), a = b == null ? null : trueLoad(x, 1) - b;
+  if (bw && a > 0 && (bw - b) / a > 0) return (bw - b) / a;
+  const mx = Math.max(0, ...vrows().filter(y => mk(y) === mk(x)).flatMap(y => y.s.map(z => num(sLoad(y, z)) || 0)), num(x.load) || 0);
+  return mx > 0 ? 2 * mx : 100;
+}
 function capOf(p, t) {
-  const L = num(p.load);
+  const L = num(p.load), K = assistK(p), ew = w => K ? Math.max(0.5, K - w) : w;
   const sets = p.s.filter(z => z.reps !== "" && (p._real || !z.v)).map(z => ({ r: +z.reps, q: effQ(z.rir === "" ? t : +z.rir), w: sLoad(p, z) ?? L }));
   if (!sets.length) return { cap: 0, sets, Lw: L };
-  return { cap: Math.max(...sets.map((z, k) => z.w * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k))), sets, Lw: sets.reduce((a, z) => Math.max(a, z.w), 0) || L };
+  return { cap: Math.max(...sets.map((z, k) => ew(z.w) * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k))), sets,
+    Lw: K ? sets.reduce((a, z) => Math.min(a, z.w), Infinity) : sets.reduce((a, z) => Math.max(a, z.w), 0) || L };   // Lw = the hardest load of last time
 }
 /* R6, hold load progression (1.70.0; Recovery Encyclopedia 24.3, Grade D): the 7-day sleep mean is under 6 h (4 or more
    nights logged), or the 7-day Stress mean is 1 point or more above the person's own baseline now and a week ago.
@@ -1243,17 +1254,20 @@ function coach(x) {
   const Lw = hist[0].Lw;
   const pain = /\bP([4-9]|10)\b/.test(p.flag || "");
   const stalled = hist.length >= 3 && Math.max(...hist.map(h => h.cap)) / Math.min(...hist.map(h => h.cap)) < 1.01;
-  const repsAt = W => Math.floor(30 * (cap / W - 1) - t + 1e-9);
-  let W = Lw;
-  while (repsAt(W) > hi) W += st;
-  while (repsAt(W) < lo && W - st > 0) W -= st;
-  const rp = Math.max(lo, Math.min(hi, repsAt(W))), r1 = sets[0].r;
+  // assisted machine: the search runs on the work (K - stack), so less help = more load; the answer goes back to a stack number
+  const K = assistK(x), ew = w => K ? K - w : w, repsE = E => Math.floor(30 * (cap / E - 1) - t + 1e-9), repsAt = w => repsE(ew(w));
+  let E = ew(Lw);
+  while (repsE(E) > hi && (!K || E + st <= K)) E += st;
+  while (repsE(E) < lo && E - st > 0) E -= st;
+  const W = K ? Math.round((K - E) * 100) / 100 : E, up = K ? W < Lw : W > Lw;   // up = harder than last time
+  const rp = Math.max(lo, Math.min(hi, repsE(E))), r1 = sets[0].r;
   let why;
   if (pain) return { load: Lw, reps: Math.min(hi, sets[0].r), t, why: "Pain last time · hold, or use the first alternative" };
-  if (techOf(p.flag).length && W > Lw) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
-  if (oneOff && W <= Lw) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · last time looks like an off day" };
-  if (W > Lw && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); if (h6) return { load: Lw, reps: Math.max(lo, Math.min(hi, repsAt(Lw))), t, why: "Hold the load · " + h6, r6: true }; }
-  if (W > Lw) why = "↑ +" + fmtD(mk(x), W - Lw) + " · you had more in the tank";
+  if (techOf(p.flag).length && up) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
+  if (oneOff && !up) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · last time looks like an off day" };
+  if (up && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); if (h6) return { load: Lw, reps: Math.max(lo, Math.min(hi, repsAt(Lw))), t, why: "Hold the load · " + h6, r6: true }; }
+  if (K && W !== Lw) why = up ? "↑ −" + fmtD(mk(x), Lw - W) + " help · you had more in the tank" : "↓ +" + fmtD(mk(x), W - Lw) + " help · last time was too hard";
+  else if (W > Lw) why = "↑ +" + fmtD(mk(x), W - Lw) + " · you had more in the tank";
   else if (W < Lw) why = "↓ −" + fmtD(mk(x), Lw - W) + " · last time was too heavy";
   else if (rp > r1) why = "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · same load";
   else why = "Hold · match last time";
@@ -3336,6 +3350,8 @@ document.addEventListener("click", async ev => {
 function painAct(x, v, w) {
   x._pain = null; if (x._bump && x._bump.pain) x._bump = null;
   if (v >= 6) { x._bump = null; x._pain = v; return; }
+  const K = assistK(x);   // assisted machine: 15% less work = more help
+  if (v >= 3 && w > 0 && K) { const st = stepFor(x, w), W0 = snapFrom(K - (K - w) * 0.85, w, st), W = W0 <= w ? w + st : W0; x._bump = { up: false, pain: true, w: W, msg: `Pain ${v}/10. Use more help, keep it, or swap.` }; return; }
   if (v >= 3 && w > 0) { const st = stepFor(x, w); let W = snapFrom(w * 0.85, w, st); if (W >= w) W = w - st; if (W > 0) x._bump = { up: false, pain: true, w: W, msg: `Pain ${v}/10. Lower the load, keep it, or swap.` }; }
 }
 function sessKey() { return week + "|" + day; }
@@ -3344,10 +3360,10 @@ const setIdx = (L, s) => L * (1 + (+s.reps + (s.rir === "" ? 0 : +s.rir)) / 30);
 // first set of the session against first sets of earlier sessions of the same lift; variant sets only against that variant
 function isPR(x) {
   const L = num(x.load); if (L == null) return false;
-  const V = vrows(), first = y => y.s.find(z => z.reps !== "");
+  const V = vrows(), first = y => y.s.find(z => z.reps !== ""), K = assistK(x), ew = v => K ? Math.max(0.5, K - v) : v;   // assisted: less help = more
   return V.filter(p => (p._real || p) === x && first(p)).some(p => {
-    const me = setIdx(sLoad(p, first(p)) ?? L, first(p)); let best = 0, any = false;
-    for (const y of V) if ((y._real || y) !== x && keyOf(y) === keyOf(p) && vk(y) === vk(x) && tkey(y) < tkey(x) && first(y) && num(y.load) != null) { any = true; best = Math.max(best, setIdx(sLoad(y, first(y)) ?? num(y.load), first(y))); }
+    const me = setIdx(ew(sLoad(p, first(p)) ?? L), first(p)); let best = 0, any = false;
+    for (const y of V) if ((y._real || y) !== x && keyOf(y) === keyOf(p) && vk(y) === vk(x) && tkey(y) < tkey(x) && first(y) && num(y.load) != null) { any = true; best = Math.max(best, setIdx(ew(sLoad(y, first(y)) ?? num(y.load)), first(y))); }
     return any && me > best * 1.005; });
 }
 /* strength set (Kyle 15 Dec): a low-rep set near your best, logged with STR in place of an RIR. Its hard-set credit grows with
@@ -3416,10 +3432,11 @@ function liveCalibrate(x, k) {
   if (k >= x.sets - 1 || isDl(x.week) || x.gap) return;
   if (x.s[k].v === "str") return;   // strength set: no "go lower / go higher" from a near-max single
   const z = x.s[k], q = +z.rir > 4 ? +z.rir : +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
-  const c = w * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), target = Math.max(lo, Math.min(hi, coach(x).reps || lo));
-  const W = snapFrom(c / (1 + (target + t) / 30), w, st);
-  if (q >= t + 2 && W > w) x._bump = { up: true, w: W, msg: "Stronger than the plan today." };
-  else if ((x.week <= 2 ? r < lo : (q <= t - 2 || r < lo)) && W < w) x._bump = { up: false, w: W, msg: "Heavier than planned. Drop a little to stay on target." };
+  const K = assistK(x), ew = v => K ? K - v : v;   // assisted machine: work = K - stack, so "stronger" = less help
+  const c = ew(w) * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), target = Math.max(lo, Math.min(hi, coach(x).reps || lo));
+  const W = snapFrom(ew(c / (1 + (target + t) / 30)), w, st), harder = K ? W < w : W > w, easier = K ? W > w : W < w;
+  if (q >= t + 2 && harder) x._bump = { up: true, w: W, msg: K ? "Stronger than the plan today. Use less help." : "Stronger than the plan today." };
+  else if ((x.week <= 2 ? r < lo : (q <= t - 2 || r < lo)) && easier) x._bump = { up: false, w: W, msg: K ? "Harder than planned. Add a little help to stay on target." : "Heavier than planned. Drop a little to stay on target." };
 }
 /* G2 (1.75.0): a lift moved in Session tools is picked up (lifts on a bigger shadow) and the other rows slide under it (FLIP) */
 function reorderFx(picked, redraw) {
