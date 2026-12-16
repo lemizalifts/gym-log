@@ -1626,6 +1626,7 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .dby{margin-top:8px}
 .dpub{margin:14px 0 6px;padding-top:12px;border-top:2px solid var(--line)}
 .dpub h3{margin:0 0 8px}
+.pvfix{margin-top:4px}.pvfix input{width:72px;margin-left:6px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
 /* Powerlifting section, part 1 (Progress > SBD) */
 .plx .plrow{display:flex;justify-content:space-between;align-items:center;gap:10px}.plx .plright{text-align:right}
 .plx .plbig{font-size:56px;line-height:1}.plx .plmid{font-size:26px;line-height:1.1}.plx .plunit{font:700 20px "Barlow Condensed",sans-serif}
