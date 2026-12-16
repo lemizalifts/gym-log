@@ -3505,10 +3505,12 @@ async function swapTo(x, name, cred) {
 /* partials and stretch hold on the last set (Kyle 14-15 Dec): a compact rolling number strip right under the last set,
    in place of the fixed "4 / 5 / 6 partials" and "15 s" chips. Any count or any number of seconds can be logged
    (he held 8 s of a planned 15 s). Tokens stay LP<n> and SH<n> in the Log flag column. Tap the picked number again to clear. */
+// 1.124.0 (Kyle 16 Dec): an arrow at the right edge shows that the strip scrolls to bigger numbers; it goes at the end
+document.addEventListener("scroll", ev => { const r = ev.target; if (r.classList && r.classList.contains("roll")) r.parentElement.classList.toggle("end", r.scrollLeft + r.clientWidth >= r.scrollWidth - 4); }, true);
 function finRow(x) {
   const mods = modsOf(x.name), fl = String(x.flag || ""), out = [];
   const strip = (t, max, unit, lbl) => { const cur = +((fl.match(new RegExp("(?:^|\\s)" + t + "(\\d+)")) || [])[1] || 0);
-    return `<div class="finrow"><span class="fl">${lbl}</span><div class="roll" data-roll="${t}" role="group" aria-label="${lbl}">${Array.from({ length: max }, (_, j) => j + 1).map(v => `<button type="button" data-a="fRoll" data-t="${t}" data-v="${v}" class="${cur === v ? "on" : ""}" aria-label="${v} ${unit}">${v}</button>`).join("")}</div><span class="fu">${cur ? cur + " " + unit : unit}</span></div>`; };
+    return `<div class="finrow"><span class="fl">${lbl}</span><div class="rollw"><div class="roll" data-roll="${t}" role="group" aria-label="${lbl}">${Array.from({ length: max }, (_, j) => j + 1).map(v => `<button type="button" data-a="fRoll" data-t="${t}" data-v="${v}" class="${cur === v ? "on" : ""}" aria-label="${v} ${unit}">${v}</button>`).join("")}</div></div><span class="fu">${cur ? cur + " " + unit : unit}</span></div>`; };
   if (mods.includes("LP")) out.push(strip("LP", 12, "partials", "Last set + partials"));
   if (mods.includes("SH")) out.push(strip("SH", 30, "s", "Stretch hold"));
   if (out.length) requestAnimationFrame(rollSnap);
