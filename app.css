@@ -1114,7 +1114,7 @@ body:has(#deck):has(.timer.on){padding-bottom:calc(var(--tabh) + 90px)}
 .ssnext .up{display:block;font-size:12px}
 .sscore .ssc .sst{font-size:clamp(10px,2.95vw,14px);max-width:none;overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
 .projkey{color:var(--cyan,#19D3DA);font-weight:700}
-html[data-cv] .proj{stroke:var(--ink)}
+html[data-cv=safe] .proj,html[data-cv=grey] .proj{stroke:var(--ink)}
 .plchg{margin-left:auto;border:0;background:none;color:var(--ink);font:700 11px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.06em;text-decoration:underline;padding:6px 2px}
 .plateedit .plates button.pl{border:0;cursor:pointer}
 .plateedit .mq{margin-top:8px}.plateedit .mq .sub{font-weight:400;margin-left:6px}
@@ -1169,7 +1169,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .cditem>span{display:flex;flex-direction:column;min-width:0}
 .chips[data-cd=e]{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .chips[data-cd=e] button{min-width:0}
-#cdDet{width:100%;box-sizing:border-box;margin-top:10px}
+
 .libedbtn{display:block;margin:-4px 0 10px;font-size:13px}
 #libedit .libedbtn{display:none}
 .mlite>.mrow>b:first-child,.mlite>.mrow>b:first-child+p.sub{display:none}
@@ -1571,17 +1571,6 @@ input[data-a=reps][data-last].beat{background-image:linear-gradient(var(--amb,#E
 @keyframes michear{0%,100%{box-shadow:0 0 0 2px color-mix(in srgb,var(--red) 60%,transparent)}50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--red) 0%,transparent)}}
 @media (prefers-reduced-motion:reduce){[data-act=mic].on,[data-act=mic].on.hear{animation:none}}
 
-/* colour vision types (B13): status colours and modifier badges per type. Chosen with a simulation of each type; the test file holds the numbers */
-html[data-cv=protan]{--grn:light-dark(#1313ec,#13a4ec);--blu:light-dark(#1313ec,#13a4ec);--amb:light-dark(#164e69,#13ecc8)}
-html[data-cv=protan] .mb-ss{--c:#27a50d;--cl:#5af2a6}html[data-cv=protan] .mb-lp{--c:#1313ec;--cl:#ee2bee}html[data-cv=protan] .mb-sh{--c:#541228;--cl:#ecec13}html[data-cv=protan] .mb-ds{--c:#2d9bd2;--cl:#b8cef9}html[data-cv=protan] .mb-rp{--c:#2b1b7e;--cl:#d47311}html[data-cv=protan] .mb-bfr{--c:#f25a5a;--cl:#f25a73}
-html[data-cv=deutan]{--grn:light-dark(#1313ec,#13a4ec);--blu:light-dark(#1313ec,#13a4ec);--amb:light-dark(#3f95a6,#5af2bf)}
-html[data-cv=deutan] .mb-ss{--c:#5e3308;--cl:#e2edab}html[data-cv=deutan] .mb-lp{--c:#1313ec;--cl:#9d71f4}html[data-cv=deutan] .mb-sh{--c:#1193d4;--cl:#c8ec13}html[data-cv=deutan] .mb-ds{--c:#ec5b13;--cl:#c0c8f2}html[data-cv=deutan] .mb-rp{--c:#f04299;--cl:#0da50d}html[data-cv=deutan] .mb-bfr{--c:#421c4a;--cl:#24a87c}
-html[data-cv=tritan]{--grn:light-dark(#4242f0,#13ec13);--blu:light-dark(#4242f0,#13ec13);--amb:light-dark(#6f2a6f,#eeb8f9)}
-html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp{--c:#ec13c8;--cl:#f042b6}html[data-cv=tritan] .mb-sh{--c:#4a1c2b;--cl:#13ec13}html[data-cv=tritan] .mb-ds{--c:#ec1313;--cl:#7187f4}html[data-cv=tritan] .mb-rp{--c:#a67ece;--cl:#f7a1a1}html[data-cv=tritan] .mb-bfr{--c:#210b8e;--cl:#c8f2c0}
-.cvprev{display:grid;gap:8px;margin-top:10px}.cvprev div{display:grid;gap:4px}.cvprev span{font-size:12px;color:var(--mut)}
-.cvprev b{display:flex;gap:4px;flex-wrap:wrap}.cvprev i{display:grid;place-items:center;min-width:28px;height:28px;border-radius:6px;font:600 12px/1 inherit;font-style:normal;color:#fff;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent)}
-.cvprev .cvmb i{background:light-dark(var(--c),var(--cl))}
-.chips.eq[data-set=cv]{grid-template-columns:repeat(3,1fr)}
 /* pinned note per machine (Machines N) */
 .mach .pinnote{margin-right:8px;color:var(--ink)}
 .setupedit .sgrid label.pinf{grid-column:1/-1}
@@ -1626,6 +1615,9 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .dby{margin-top:8px}
 .dpub{margin:14px 0 6px;padding-top:12px;border-top:2px solid var(--line)}
 .dpub h3{margin:0 0 8px}
+.calchk[hidden]{display:none}
+.cl-f .cl-in{margin:0;height:48px}   /* 16 Dec (Kyle): cardio log boxes line up */
+.cl-f #cdDet{margin-top:0}
 .pvfix{margin-top:4px}.pvfix input{width:72px;margin-left:6px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
 /* Powerlifting section, part 1 (Progress > SBD) */
 .plx .plrow{display:flex;justify-content:space-between;align-items:center;gap:10px}.plx .plright{text-align:right}
@@ -1692,6 +1684,28 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 /* setup top rows never push answers out of view (Kyle 16 Dec): "+N" chip after the name; later goals show only their number */
 .obans span.obmore{color:var(--mut);border-style:dashed}
 .obgstack span b{font:inherit}
+.obgstack:has(.sm){gap:4px}.obgstack span.sm{padding:2px}
+/* powerlifting part 3: meet day (plMeetDay) and the scoreboard strip (RW1) */
+.plhead{font:700 15px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.06em;margin:18px 4px 2px;opacity:.75}
+.plx .platt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}.plx .platt>div{display:grid;gap:3px}.plx .platt .num{font-size:22px;line-height:1}
+.plx .plodd{display:block;height:6px;border:1.5px solid var(--ink);border-radius:3px;overflow:hidden;background:var(--card)}.plx .plodd i{display:block;height:100%}
+.plx .plodd.ok i{background:#3CCB7F}.plx .plodd.warn i{background:#E8B400}.plx .plodd.bad i{background:#FF6B6B}
+.plx .plwu{display:grid;grid-template-columns:96px 1fr 48px;gap:8px;align-items:stretch;margin-top:10px}.plx .plwu .plbox{margin:0;text-align:center;display:grid;padding:6px}.plx .plwu .btn{min-height:64px;font-size:20px;margin:0}
+.plx .plrail{position:relative;margin-top:12px;padding-left:58px}.plx .plrail::before{content:"";position:absolute;left:47px;top:14px;bottom:14px;border-left:3px solid var(--ink)}
+.plx .plrail>div{position:relative;min-height:42px;display:flex;align-items:center}.plx .plrail .plat{position:absolute;left:-58px;width:36px;text-align:right;font:700 15px "Barlow Condensed",sans-serif}
+.plx .plrail>div>i{position:absolute;left:-19px;width:13px;height:13px;border-radius:50%;border:3px solid var(--ink);background:var(--card)}
+.plx .plrail>div>div{flex:1;padding:0 8px}.plx .plrail .num{font-size:19px}.plx .plrail .done{opacity:.38}.plx .plrail .done>i{background:var(--ink)}
+.plx .plrail .now>i{width:19px;height:19px;left:-22px;background:#FF5A1F}.plx .plrail .now>div{border:2px solid var(--ink);border-radius:8px;padding:6px 8px;background:var(--bg);display:grid;gap:3px}.plx .plrail .now .num{font-size:26px}.plx .plrail .now .plchip{justify-self:start}
+.plx .platt9 td.cur{background:#FFE3D6;color:#0D0D0F}.plx .platt9 td.miss{text-decoration:line-through;color:#B3133F}.plx .platt9 td.todo{opacity:.5}.plx .platt9 td{font-size:17px}
+.plx .plbox .chips{margin-top:10px}.plx .plbox .chips button{min-height:52px}
+.plx .plkit{display:grid;gap:4px;margin-top:8px}.plx .plkit button{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;text-align:left;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);padding:4px 10px;font:600 14px Inter,sans-serif}
+.plx .plkit button>span:first-child{width:18px}.plx .plkit button>span:nth-child(2){flex:1}.plx .plkit button.on{border-color:var(--ink);background:var(--ink);color:var(--bg)}.plx .plkit .plchip{font-size:11px;padding:3px 7px;background:#fff}
+.cpa .cpa-strip{position:relative;margin:8px 0 22px}.cpa .cpa-sg{display:grid;grid-template-columns:repeat(10,1fr);border:1.5px solid var(--ink);border-radius:4px;overflow:hidden}
+.cpa .cpa-sg button{min-height:26px;padding:0;margin:0;border:0;border-radius:0;border-left:1px solid var(--ink);box-shadow:none}.cpa .cpa-sg button:first-child{border-left:0}.cpa .cpa-sg button.on{box-shadow:inset 0 0 0 3px var(--ink)}
+.cpa .cpa-you{position:absolute;top:-5px;height:36px;border-left:3px solid var(--ink);pointer-events:none}.cpa .cpa-yt{position:absolute;top:31px;transform:translateX(-50%);font:700 11px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;pointer-events:none}
+.cpa .cpa-note{display:flex;gap:10px;align-items:center;border:2px solid var(--ink);border-radius:8px;padding:8px;margin-bottom:6px}.cpa .cpa-note b{font:700 18px/1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.cpa .cpa-me{font:700 11px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;background:var(--ink);color:var(--bg);border-radius:999px;padding:3px 7px}
+.cpa [data-cpk]{cursor:pointer}
 
 /* badges (lab 2 picks BD3 BD4 BD5 BD8) */
 .badge{position:relative;overflow:hidden;perspective:300px}
