@@ -1201,7 +1201,7 @@ function warmup(x, W) {   // full ramp only at the start of the session; already
     if (!W || W < 15) return info.compound ? "Already warm: 2 light sets (5, 3 reps)" : "Already warm: 1 light set × 5";
     return "Already warm: " + (info.compound ? [[0.6, 5], [0.8, 3]] : [[0.6, 5]]).map(([f, n]) => at(f) + " × " + n).join(" · ");
   }
-  // 1.106.0, first exercise of the session: the ramp follows the working reps (Conditioning Encyclopedia 17.3; Enes 2026,
+  // 1.107.0, first exercise of the session: the ramp follows the working reps (Conditioning Encyclopedia 17.3; Enes 2026,
   // PMID 43116191: 0, 1 and 2 warm-up sets gave equal reps at a 10RM load; Ribeiro 2020, PMID 32971729: at 6 reps a
   // ramp that reaches about 80% of the working load beat one light set). The low end of the rep range decides.
   const ramp = wuRamp(x);
@@ -6925,7 +6925,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-nb
 boot();
 /* ================= Plan › Cardio: steps + a plain cardio log =================
    Steps live in Daily AX (the same cell Whoop / Garmin / Fitbit imports fill). Cardio goes to a "Cardio" tab, one row
-   per session: Date, Type, Minutes, Effort, Details, Avg HR, Time, Workload, Conditions, Legs (1.106.0: workload = number + unit, for the fitness trend that
+   per session: Date, Type, Minutes, Effort, Details, Avg HR, Time, Workload, Conditions, Legs (1.107.0: workload = number + unit, for the fitness trend that
    comes later; Conditions "Hot" takes a session out of comparisons; Legs "hard" on type Other feeds the leg-day line.
    Research: Conditioning 23.5) (1.96.0: the time of day of the session, HH:MM, for the
    leg-day line). The coach reads it: see "Cardio rules" above. */
