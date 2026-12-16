@@ -479,6 +479,8 @@ function go() {
   if (!VIEWS[route]) route = "today";
   if (route !== "train") wake(false);
   document.querySelectorAll(".tabs a").forEach(a => a.classList.toggle("on", a.dataset.r === route));
+  // Kyle 16 Dec 17:40: the big rest timer shows only on Train; on other tabs the countdown sits on the Train tab only.
+  $("timer").classList.toggle("away", route !== "train"); if ($("timer").classList.contains("on")) restTab(Math.max(0, Math.round((tEnd - Date.now()) / 1000)));
   const order = ["today", "train", "progress", "plan", "me"], ni = order.indexOf(route), dir = lastRoute === route ? "fade" : (ni >= order.indexOf(lastRoute) ? "left" : "right");
   lastRoute = route;
   render(); scrollTo(0, 0); animateIn(dir);
