@@ -4326,7 +4326,7 @@ function obHop(list) {
 }
 /* OB24: on the why page each reason types out, one after the other. The full text holds its place, so nothing moves. */
 function obType(pg) {
-  const els = [...pg.querySelectorAll("[data-type]")]; if (!els.length || reduceMotion) return;
+  const els = [...pg.querySelectorAll("[data-obtype]")]; if (!els.length || reduceMotion) return;
   let wait = 520;
   els.forEach(el => { const txt = el.textContent, n = txt.length; el.setAttribute("aria-label", txt);
     el.innerHTML = `<i class="tyon"></i><i class="tyoff">${esc(txt)}</i>`; const on = el.firstChild, off = el.lastChild; let k = 0;
@@ -4457,7 +4457,7 @@ function obPage() {
     ${st(3, `<div class="obrow"><div><b>Find it for me</b><span>${ob.gymPos ? "Got it. Only this gym's spot is saved, on your phone." : ob.gymPos === null ? "Couldn't find you. The name is enough." : "Uses your location once now, then only while the app is open."}</span></div><button type="button" class="obsmall" data-ob="gymfind">${ob.gymPos ? "✓" : "Find"}</button></div>`)}
     ${st(4, `<p class="obnote">Optional. Leave it empty to skip.</p>`)}`;
   if (k === "why") {
-    const how = (ic, t, d) => `<div class="obhow"><svg viewBox="0 0 24 24">${ic}</svg><div><b>${t}</b><span data-type>${d}</span></div></div>`;
+    const how = (ic, t, d) => `<div class="obhow"><svg viewBox="0 0 24 24">${ic}</svg><div><b>${t}</b><span data-obtype>${d}</span></div></div>`;
     return `${st(0, `<h1>Other apps log.<br><span class="hl">This one coaches.</span></h1>`)}
     ${st(1, how('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>', "Today", "Check in each morning. 30 seconds."))}
     ${st(2, how('<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>', "Train", "Every set has a target load from your last session."))}

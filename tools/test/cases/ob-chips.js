@@ -28,7 +28,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   ok(await h.page.evaluate(() => { const m = document.querySelector(".obhop"); return !m.hidden && m.style.getPropertyValue("--at") === "2"; }), "stair marker hops to step 3");
   await h.page.waitForTimeout(900);
   await h.ev('ob.t = 0; ob.step = OB.indexOf("why"); obShow(); 1'); await h.page.waitForTimeout(200);
-  const ty = () => h.page.evaluate(() => [...document.querySelectorAll("[data-type]")].map(e => [e.querySelector(".tyon").textContent.length, e.getAttribute("aria-label").length]));
+  const ty = () => h.page.evaluate(() => [...document.querySelectorAll("[data-obtype]")].map(e => [e.querySelector(".tyon").textContent.length, e.getAttribute("aria-label").length]));
   const t0 = await ty(); await h.page.waitForTimeout(4500); const t1 = await ty();
   ok(t0.every(x => x[0] === 0) && t1.every(x => x[0] === x[1]), "reasons start empty and end fully typed");
   ok(!h.errs.length, "no page errors " + h.errs.join(" | "));

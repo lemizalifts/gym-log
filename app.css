@@ -1639,8 +1639,8 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .obhop{position:absolute;left:0;top:0;width:14px;height:14px;border-radius:4px;background:var(--red);z-index:2;transform:translate(calc(var(--at) * 14px + 2px),calc(var(--oy,18px)));transition:transform .42s cubic-bezier(.3,1.5,.5,1)}
 .obstairs::before{content:"";position:absolute;left:8px;top:8px;bottom:8px;width:2px;background:#2A2926;border-radius:2px;transform-origin:top left}
 /* OB24 typed reasons */
-[data-type] i{font-style:normal}[data-type] .tyoff{visibility:hidden}
-[data-type].typing .tyon::after{content:"";display:inline-block;width:2px;height:1em;margin-left:1px;vertical-align:-.12em;background:var(--red);animation:tycur .7s steps(1) infinite}
+[data-obtype] i{font-style:normal}[data-obtype] .tyoff{visibility:hidden}
+[data-obtype].typing .tyon::after{content:"";display:inline-block;width:2px;height:1em;margin-left:1px;vertical-align:-.12em;background:var(--red);animation:tycur .7s steps(1) infinite}
 @keyframes tycur{50%{opacity:0}}
 /* OB25 small phone */
 .obph{flex:none;width:46px;height:64px;border:2px solid #3A3833;border-radius:9px;background:linear-gradient(#2a1d3a,#132a3a);padding:7px 5px;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;align-content:start;margin-right:12px}
