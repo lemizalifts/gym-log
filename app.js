@@ -2480,7 +2480,7 @@ function viewProgress() {
   S.streak = `<section class="card"><div class="kpis"><div class="kpi kfire">${streakFire(st.train)}<div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
     ${[...new Set(bd.map(b => b[0]))].map(f => { const fb = bd.filter(b => b[0] === f), lv = bdLevel(f, fb);
       return `<div class="bdfam"><b>${f}${lv.k ? ` <em class="bdlv lv${lv.k}${lv.up ? " up" : ""}">${lv.n}</em>` : ""}</b><div class="badges">${fb.map(([, n, ok, r, p, how]) => { const nw = ok && bdNew.includes(n), back = (ok ? "Earned" + (bdWhen[n] ? " " + new Date(bdWhen[n] + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "") + " · " : "") + how;
-        return `<span class="badge ${ok ? "ok" : "lock"}${nw ? " bnew" : ""}${!ok && p >= 0.8 ? " near" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}"><i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}</span>`; }).join("")}</div></div>`; }).join("")}
+        return `<span class="badge ${ok ? "ok" : "lock"}${nw ? " bnew" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}"><i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}</span>`; }).join("")}</div></div>`; }).join("")}
     <div class="rlegend">${RARITY.map((_, k) => `<span><i style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, and bests on a hard day (low sleep, red recovery, a deficit, a comeback).</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(nice(keyOf(r.y)) + (vk(r.y) ? " @ " + vk(r.y) : ""))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.arch ? `Block ${r.y.arch} · ${r.y.bw === 0 ? "intro" : "week " + r.y.bw}` : r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet.</p>`}</section>`;
   const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
@@ -2720,16 +2720,16 @@ function badgeCheck() {
   ls.set(key, [...new Set([...(seen || []), ...now])]); ls.set("gl.badgeVer", BADGE_VER); if (!seen || newVer) return;
   const fresh = now.filter(n => !seen.includes(n)); if (!fresh.length) return;
   const when = ls.get("gl.badgeWhen", {}) || {}; fresh.forEach(n => { when[n] = isoDay(today0()); }); ls.set("gl.badgeWhen", when);
-  ls.set("gl.badgesNew", [...new Set([...ls.get("gl.badgesNew", []), ...fresh])].slice(-30));   // these shake on Progress until tapped
+  ls.set("gl.badgesNew", [...new Set([...ls.get("gl.badgesNew", []), ...fresh])].slice(-30));   // these show a NEW tag on Progress until tapped
   const idle = !bdQueue.length; bdQueue.push(...fresh); if (idle) badgeShow();
 }
-/* a badge that is new shakes on Progress until it is tapped (motion lab F4) */
+/* a badge that is new shows a NEW tag on Progress until it is tapped (no shake, no chest: Kyle 16 Dec) */
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-bnew]"); if (!b) return;
   ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(n => n !== b.dataset.bnew));
   b.classList.remove("bnew"); b.removeAttribute("data-bnew"); b.removeAttribute("role"); b.removeAttribute("tabindex"); b.removeAttribute("aria-label");
   if (b.querySelector(".bb")) { b.setAttribute("data-bflip", ""); b.setAttribute("role", "button"); b.setAttribute("tabindex", "0"); }
-  haptic("ok"); celebrate(b, 16); pfxAt(b, "pickups/chest-open", {}, { ramp: "gold", scale: 1.1, speed: 1.7, dy: -34 });   // PX2
+  haptic("ok"); celebrate(b, 16);
 });
 /* BD5: each badge family has a metal level from the share of its badges you hold: Bronze, Silver, Gold, then Prism for all.
    The level name spins once the first time it is shown higher. */
