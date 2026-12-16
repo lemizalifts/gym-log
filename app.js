@@ -6447,20 +6447,22 @@ function nbDateErr(v) {
 }
 function nbCard() {
   if (!nb.date) nb.date = nbFirstDay();
-  const logged = rows.filter(x => loggedSets(x)).length, p = nb.plan, busy = nb.st === "busy";
-  let h = `<section class="card" id="nbcard"><h2>Start the next block</h2><p class="sub">For when this block is finished. It takes the plan in your "${NB_TAB}" tab (Build the block, then Save to my sheet) and makes it your plan.</p>`;
+  const logged = rows.filter(x => loggedSets(x)).length, p = nb.plan, busy = nb.st === "busy", own = !!(settings.wdays && settings.wdays.length);
+  let h = `<section class="card" id="nbcard"><h2>Start the next block</h2>`;
   if (nb.st === "done") return h + `<p class="nbok"><b>Block ${nb.n + 1} is set.</b> ${esc(nb.msg)}</p></section>`;
-  if (!p) return h + `<button type="button" class="btn alt full" data-act="nbcheck"${busy ? " disabled" : ""}>${busy ? "Reading…" : `Check my "${NB_TAB}" tab`}</button><div class="fx" id="nbmsg">${esc(nb.msg)}</div></section>`;
-  const b = p.weeks[0], slots = b.sessions.reduce((a, z) => a + z.ex.length, 0), err = nbDateErr(nb.date);
-  h += `<div class="nbsum"><b>${p.weeks.length} weeks · ${b.sessions.length} sessions a week · ${slots} exercises</b><span>${b.sessions.map(z => esc(z.name)).join(" · ")}</span></div>
-    <div class="f"><label for="nbDate">First day of week 1<span class="u">${settings.wdays && settings.wdays.length ? "your first session" : "a Monday"}</span></label><input id="nbDate" type="date" value="${esc(nb.date)}"></div>
-    <ul class="nblist"><li><b>Kept:</b> this block, as it is now, in ${nb.have ? "the copy tabs made before" : `new tabs "Block ${nb.n} Log", "Block ${nb.n} Program", "Block ${nb.n} Daily" and "Block ${nb.n} Weekly Review"`} in your sheet (${logged} logged exercise rows).</li>
-    <li><b>Kept:</b> machines, exercises, gyms, targets, tape, cardio and settings.</li>
-    <li><b>Starts again:</b> the Log, the daily check-ins and the weekly review. Records, strength scores, charts and your own normal for sleep and readiness count from the new block.</li>
-    <li>Each lift shows its last sets of this block on its first card.</li>
-    <li><b>This cannot be undone from the app.</b> The copy tabs are the way back.</li></ul>
-    <button type="button" class="btn full" data-act="nbgo"${busy || err ? " disabled" : ""}>${busy ? "Working…" : "Archive this block and start"}</button>
-    <button type="button" class="linkbtn" data-act="nbcancel"${busy ? " disabled" : ""}>Not now</button><div class="fx" id="nbmsg">${esc(nb.msg || err)}</div></section>`;
+  if (!p) return h + `<p class="sub">Runs the plan in your "${NB_TAB}" tab.</p><button type="button" class="btn alt full" data-act="nbcheck"${busy ? " disabled" : ""}>${busy ? "Reading…" : "Check the plan"}</button><div class="fx" id="nbmsg">${esc(nb.msg)}</div></section>`;
+  const b = p.weeks[0], slots = b.sessions.reduce((a, z) => a + z.ex.length, 0), err = nbDateErr(nb.date), kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+  const m0 = parseDay(nbFirstDay()), mons = [0, 7, 14].map(k => isoOf(new Date(m0.getFullYear(), m0.getMonth(), m0.getDate() + k)));
+  h += `<div class="kpis">${kpi(p.weeks.length, "Weeks")}${kpi(b.sessions.length, "Sessions")}${kpi(slots, "Exercises")}</div>
+    <div class="nblab">Week 1 starts</div>
+    ${own ? `<input id="nbDate" type="date" value="${esc(nb.date)}">` : `<div class="chips eq" style="--n:3" id="nbDays">${mons.map(d => `<button type="button" data-nbd="${d}" class="${d === nb.date ? "on" : ""}">${esc(fmtDate(parseDay(d)))}</button>`).join("")}</div>`}
+    <div class="nbrows"><div><b>Kept</b><span>${nb.have ? `"Block ${nb.n}" tabs in your sheet` : `New "Block ${nb.n}" tabs in your sheet`}</span></div><div><b>Resets</b><span>Log, check-ins, records, charts</span></div></div>
+    <details class="more"><summary>Details</summary><ul class="nblist"><li>The copy tabs hold this block as it is now: Log, Program, Daily and Weekly Review (${logged} logged exercise rows).</li>
+    <li>Machines, exercises, gyms, targets, tape, cardio and settings stay.</li>
+    <li>Records, strength scores, charts and your own normal for sleep and readiness count from the new block.</li>
+    <li>Each lift shows its last sets of this block on its first card.</li></ul></details>
+    <button type="button" class="btn full" data-act="nbgo"${busy || err ? " disabled" : ""}>${busy ? "Working…" : "Archive and start"}</button>
+    <div class="nbfoot"><span>Cannot be undone in the app.</span><button type="button" class="linkbtn" data-act="nbcancel"${busy ? " disabled" : ""}>Not now</button></div><div class="fx" id="nbmsg">${esc(nb.msg || err)}</div></section>`;
   return h;
 }
 const nbErr = e => e && e.code === "plan" ? e.msg : e && e.code === "auth" ? "Sign in again, then try once more." : e && e.code === "offline" ? "No connection. Nothing was changed." : "Google did not answer (" + ((e && (e.msg || e.code)) || "error") + ").";
@@ -6537,6 +6539,7 @@ document.addEventListener("click", ev => {
   nbGo();
 }, true);
 document.addEventListener("change", ev => { if (ev.target.id !== "nbDate") return; nb.date = ev.target.value; nb.msg = ""; render(); });
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-nbd]"); if (!b) return; ev.stopImmediatePropagation(); nb.date = b.dataset.nbd; nb.msg = ""; render(); }, true);
 
 boot();
 /* ================= Plan › Cardio: steps + a plain cardio log =================

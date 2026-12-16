@@ -1597,20 +1597,13 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .setupedit .sgrid label.pinf{grid-column:1/-1}
 .setupedit .sgrid.noteonly label:not(.pinf){display:none}
 /* Start the next block (1.98.0) */
-.nbsum{display:flex;flex-direction:column;gap:2px;margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
-.nbsum span{color:var(--mut);font-size:.86rem}
-.nblist{margin:10px 0 12px;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:.9rem;line-height:1.35}
+#nbcard .kpis{margin-top:10px}#nbcard .kpi .l{font-size:11px}
+.nblab{font:700 10px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:14px 0 6px}
+#nbDays button{font-size:13px;padding:0 4px}
+.nbrows{margin-top:12px;border-top:1px solid var(--rule)}
+.nbrows>div{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.nbrows b{font:700 10px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.nblist{margin:4px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:13px;line-height:1.35;color:var(--mut)}
+#nbcard .btn.full{margin-top:12px}
+.nbfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;font-size:12px;color:var(--mut)}
 .nbok{margin:10px 0 0}
-#nbcard .linkbtn{display:block;margin:10px auto 0}
-/* AP16 review call: the others fade. AP14 rank key: your rank has a ring. */
-.dec:has(button.on) button:not(.on){opacity:.42}
-.tladder span.you{font-weight:800;color:var(--ink);outline:2px solid var(--ink);outline-offset:2px;border-radius:4px;padding:0 3px}
-/* 1.97.0 demo library: three tiers in the demo sheet */
-.dtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
-.dtabs button{height:40px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:700 12px/1 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.03em;cursor:pointer}
-.dtabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.dtabs button:disabled{opacity:.35;border-style:dashed;cursor:default}
-.vidwrap iframe{display:block;width:100%;aspect-ratio:9/16;max-height:66vh;border:2px solid var(--line);border-radius:6px;background:#000}
-.dby{margin-top:8px}
-.dpub{margin:14px 0 6px;padding-top:12px;border-top:2px solid var(--line)}
-.dpub h3{margin:0 0 8px}

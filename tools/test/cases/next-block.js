@@ -30,7 +30,7 @@ function sheet(h, o = {}) {   // o.tabs: extra tab titles, o.next: rows of the N
     return S; });
 }
 const logWeek1 = D => { let n = 0; D.log.forEach(v => { if (v && String(v[0]) === "1" && v[26] && n < 12) { while (v.length < 34) v.push(""); v[7] = "60"; v[8] = "10"; v[9] = "2"; v[10] = "9"; v[11] = "1"; v[29] = "60"; v[30] = "60"; n++; } }); };
-const card = h => h.page.evaluate(() => { const c = document.querySelector("#nbcard"); return c ? { t: c.innerText.replace(/\s+/g, " "), go: !!c.querySelector("[data-act=nbgo]"), off: !!(c.querySelector("[data-act=nbgo]") || {}).disabled, date: (c.querySelector("#nbDate") || {}).value || "" } : null; });
+const card = h => h.page.evaluate(() => { const c = document.querySelector("#nbcard"); return c ? { t: c.innerText.replace(/\s+/g, " "), go: !!c.querySelector("[data-act=nbgo]"), off: !!(c.querySelector("[data-act=nbgo]") || {}).disabled, date: (c.querySelector("#nbDays .on") || {}).dataset?.nbd || (c.querySelector("#nbDate") || {}).value || "" } : null; });
 const click = (h, a) => h.page.evaluate(a => document.querySelector(`#nbcard [data-act=${a}]`).click(), a);
 const wait = (h, ms) => h.page.waitForTimeout(ms);
 const NOW = "2027-02-17T09:00:00";   // a Wednesday in week 10 of the seed block
@@ -51,13 +51,15 @@ async function nextRows(h) {   // the rows the builder saves to the Next block t
   h = await open({ now: NOW, hash: "#plan/build", token: true, mut: logWeek1, ls: { "gl.mode": { "1|D1": { time: 30 } }, "gl.fin": { "1|D1": 1 } } }); S = await sheet(h, { tabs: ["Next block"], next });
   const before = await h.ev(`JSON.stringify({ start: tgt("Week 1 start"), logged: rows.filter(loggedSets).length, top: setsText(rows.find(loggedSets)), key: mk(rows.find(loggedSets)) })`).then(JSON.parse);
   await click(h, "nbcheck"); await wait(h, 600); c = await card(h);
-  check("it reads the tab and shows the plan", c.go && /weeks · \d sessions a week · \d+ exercises/.test(c.t), c.t.slice(0, 260));
+  check("it reads the tab and shows the plan", c.go && /9 Weeks 6 Sessions a week \d+ Exercises/i.test(c.t), c.t.slice(0, 260));
   check("the first day is the next Monday", c.date === "2027-02-22", c.date);
-  check("it says what is kept and what starts again", /Block 1 Log/.test(c.t) && /12 logged exercise rows/.test(c.t) && /cannot be undone/.test(c.t));
+  check("it says what is kept and what starts again", /Kept New "Block 1" tabs/i.test(c.t) && /Resets Log, check-ins, records, charts/i.test(c.t) && /12 logged exercise rows/.test(await h.page.evaluate(() => document.querySelector("#nbcard details.more").textContent)) && /cannot be undone/i.test(c.t));
   check("nothing is written before the second press", S.posts.length === 0);
-  await h.page.evaluate(() => { const d = document.querySelector("#nbDate"); d.value = "2027-02-24"; d.dispatchEvent(new Event("change", { bubbles: true })); }); await wait(h, 200); c = await card(h);
+  check("three Mondays to pick from", await h.page.evaluate(() => [...document.querySelectorAll("#nbDays [data-nbd]")].map(b => b.dataset.nbd).join()) === "2027-02-22,2027-03-01,2027-03-08");
+  await h.page.evaluate(() => document.querySelector('#nbDays [data-nbd="2027-03-01"]').click()); await wait(h, 200); c = await card(h); check("a tap picks another Monday", c.date === "2027-03-01" && !c.off, c.date);
+  await h.ev(`nb.date = "2027-02-24"; render()`); await wait(h, 200); c = await card(h);
   check("a day that is not a Monday blocks the button", c.off && /Monday/.test(c.t), c.t.slice(-120));
-  await h.page.evaluate(() => { const d = document.querySelector("#nbDate"); d.value = "2027-02-22"; d.dispatchEvent(new Event("change", { bubbles: true })); }); await wait(h, 200);
+  await h.page.evaluate(() => document.querySelector('#nbDays [data-nbd="2027-02-22"]').click()); await wait(h, 200);
   await click(h, "nbgo"); await wait(h, 2500); c = await card(h);
   const a = S.posts[0], w = S.posts[1];
   const dup = a && a.kind === "sheets" ? a.body.requests.filter(r => r.duplicateSheet).map(r => r.duplicateSheet.newSheetName) : [];
