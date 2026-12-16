@@ -1549,9 +1549,6 @@ svg.chart .scrub line{stroke:var(--mut);stroke-dasharray:3 3}svg.chart .scrub ci
 svg.chart .scrub rect{fill:var(--ink)}svg.chart .scrub text{fill:var(--bg);font:700 11px Inter,sans-serif}
 svg.chart .pbpin line{stroke:var(--ink);stroke-width:2}svg.chart .pbpin circle{fill:var(--amb,#E8A100);stroke:var(--ink);stroke-width:2}svg.chart .pbpin text{font:800 8px Inter,sans-serif;fill:#121212}
 svg.chart:has(.scrub.on) .pbpin{opacity:0}
-/* TR7 reps race bar */
-input[data-a=reps][data-last]{background-image:linear-gradient(var(--red),var(--red)),linear-gradient(var(--mut),var(--mut));background-repeat:no-repeat;background-size:var(--ry,0%) 4px,2px 9px;background-position:0 100%,var(--rg,0%) 100%;transition:background-size .2s cubic-bezier(.2,.8,.2,1)}
-input[data-a=reps][data-last].beat{background-image:linear-gradient(var(--amb,#E8A100),var(--amb,#E8A100)),linear-gradient(var(--ink),var(--ink))}
 /* OB22: Continue flashes a tick. (OB20 plate progress removed: Kyle rated it rework) */
 #obGo{position:relative;overflow:hidden}
 #obGo::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;background:inherit;font-size:24px;opacity:0;transform:scale(.4);pointer-events:none}

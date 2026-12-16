@@ -1739,7 +1739,7 @@ function card(x, i) {
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
     h += `<div class="set ${saved ? "saved" : ""}" data-k="${k}" data-part="${esc(s.part || "")}"><button type="button" class="n" data-a="part" aria-label="Set ${k + 1}: add sloppy or partial reps">${k + 1}${s.part ? `<small>+${esc(s.part)}</small>` : ""}${s.v && saved ? `<small class="vtag">${esc(varLabel(s.v))}</small>` : ""}</button>
-    ${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (lastReps[k] || clo) : co.reps)}" value="${esc(s.reps)}" data-a="reps"${/^\d+$/.test(lastReps[k] || "") ? ` data-last="${lastReps[k]}" data-lastload="${esc(x.last.split(" x ")[0])}" style="${raceStyle(+lastReps[k], +s.reps || 0)}"` : ""}>`}
+    ${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (lastReps[k] || clo) : co.reps)}" value="${esc(s.reps)}" data-a="reps">`}
     <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.v !== "str" && s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}${strOK(x) ? `<button type="button" data-a="rir" data-v="S" class="str ${s.v === "str" && s.reps !== "" ? "on" : ""}" aria-label="Strength set: near your best, no RIR">STR</button>` : ""}</div>
     <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
     if (k === Math.max(1, n) - 1) h += finRow(x);
@@ -2376,16 +2376,7 @@ function spark(vals) {
   const W = 80, H = 24, ys = v.map(p => p[1]), a = Math.min(...ys), b = Math.max(...ys) || a + 1, xm = v[v.length - 1][0] || 1;
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline fill="none" stroke="var(--red)" stroke-width="2" points="${v.map(p => (p[0] / xm * (W - 4) + 2) + "," + (H - 3 - (p[1] - a) / ((b - a) || 1) * (H - 6))).join(" ")}"/></svg>`;
 }
-/* TR7: a thin bar under the reps field. The grey mark is last time's reps; your bar grows as you type and turns gold when you pass it
-   (only at the same load or more). */
-function raceStyle(last, mine) { const top = Math.max(last, mine, 1) * 1.25; return `--rg:${(last / top * 100).toFixed(1)}%;--ry:${(Math.min(mine, top) / top * 100).toFixed(1)}%`; }
-document.addEventListener("input", ev => {
-  const el = ev.target; if (!el.matches || !el.matches("[data-a=reps][data-last]")) return;
-  const last = +el.dataset.last, mine = parseInt(el.value, 10) || 0, ld = el.closest(".card")?.querySelector("[data-a=load]"), okLoad = !ld || (num(ld.value) || 0) >= (num(el.dataset.lastload) || 0);
-  raceStyle(last, mine).split(";").forEach(p => { const [a, b] = p.split(":"); el.style.setProperty(a, b); });
-  const beat = okLoad && mine > last, had = el.classList.contains("beat"); el.classList.toggle("beat", beat);
-  if (beat && !had) { haptic("ok"); if (!reduceMotion && el.animate) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.3,1.3,.5,1)" }); }
-});
+/* TR7 reps race bar removed in 1.120.0 (Kyle 16 Dec: he does not want the fill in the reps field). */
 /* CH4: drag a finger across a chart: a ruler snaps to each point with a tick, and its value shows above. */
 function scrubAt(svg, ev) {
   let P; try { P = JSON.parse(svg.dataset.scrub); } catch (_) { return; } if (!P || P.length < 2) return;
@@ -3763,7 +3754,7 @@ async function spGet(path) {
 /* the tick lands like a stamp on the set that was saved just now */
 function savedFx(i, k, t0) {
   const dt = Date.now() - t0; if (reduceMotion || dt > 600) return;
-  const el = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`); if (el) { el.style.setProperty("--fxd", -dt + "ms"); el.classList.add("justsaved"); pfxAt(el.querySelector(".tick, .ok, button") || el, "pickups/collect-burst", {}, { ramp: "cyan", scale: 0.9, smooth: true, dy: 26 }); }   // PX36
+  const el = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`); if (el) { el.style.setProperty("--fxd", -dt + "ms"); el.classList.add("justsaved"); }   // PX36 orb burst removed in 1.120.0 (Kyle 16 Dec)
 }
 /* a set that makes a new best gets a sticker slapped on its card (motion lab E2). The sticker sits above the page,
    so it stays when the card is drawn again. With reduced motion it shows and goes with no movement. */
