@@ -1169,7 +1169,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .cditem>span{display:flex;flex-direction:column;min-width:0}
 .chips[data-cd=e]{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .chips[data-cd=e] button{min-width:0}
-#cdDet{width:100%;box-sizing:border-box;margin-top:10px}
+
 .libedbtn{display:block;margin:-4px 0 10px;font-size:13px}
 #libedit .libedbtn{display:none}
 .mlite>.mrow>b:first-child,.mlite>.mrow>b:first-child+p.sub{display:none}
@@ -1626,6 +1626,9 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .dby{margin-top:8px}
 .dpub{margin:14px 0 6px;padding-top:12px;border-top:2px solid var(--line)}
 .dpub h3{margin:0 0 8px}
+.calchk[hidden]{display:none}
+.cl-f .cl-in{margin:0;height:48px}   /* 16 Dec (Kyle): cardio log boxes line up */
+.cl-f #cdDet{margin-top:0}
 .pvfix{margin-top:4px}.pvfix input{width:72px;margin-left:6px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
 /* Powerlifting section, part 1 (Progress > SBD) */
 .plx .plrow{display:flex;justify-content:space-between;align-items:center;gap:10px}.plx .plright{text-align:right}
