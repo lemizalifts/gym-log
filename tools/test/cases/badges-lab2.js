@@ -1,4 +1,4 @@
-// Badges, Kyle's lab 2 picks: BD3 fill toward a locked badge, BD4 near badges tremble, BD5 family metal level, BD6 new badges, BD8 tap to flip.
+// Badges, Kyle's lab 2 picks: BD3 fill toward a locked badge, BD4 tremble removed (Kyle 16 Dec), BD5 family metal level, BD6 new badges, BD8 tap to flip.
 const { open } = require("../lib.js");
 let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail++; };
 (async () => {
@@ -16,7 +16,8 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   const r = await h.page.evaluate(() => { const L = [...document.querySelectorAll(".badge.lock")]; return { n: L.length, filled: L.filter(b => +getComputedStyle(b).getPropertyValue("--p") > 0).length, near: document.querySelectorAll(".badge.near").length, lv: [...document.querySelectorAll(".bdlv")].map(e => e.textContent) }; });
   ok(r.n > 0 && r.filled > 0, `locked badges show a fill (${r.filled} of ${r.n})`);
   ok(r.lv.length > 0 && r.lv.every(t => ["Bronze", "Silver", "Gold", "Prism"].includes(t)), "families show a metal level: " + r.lv.join(", "));
-  ok(await h.page.evaluate(() => [...document.querySelectorAll(".badge.near")].every(b => b.classList.contains("lock"))), "only locked badges tremble (" + r.near + ")");
+  ok(r.near === 0, "no badge trembles (Kyle 16 Dec)");
+  ok(await h.page.evaluate(() => [...document.querySelectorAll(".badge")].every(b => { const a = getComputedStyle(b).animationName; return a === "none" || a === ""; })), "no badge shakes");
   const fl = await h.page.$(".badge[data-bflip]");
   ok(!!fl, "badges can be tapped to flip");
   if (fl) { await fl.click(); await h.page.waitForTimeout(500);
