@@ -9,7 +9,7 @@
         settings ({...} merged into gl.settings), ls ({key: value} extra localStorage), token (true = signed in), mode. */
 const { chromium } = require("playwright"); const fs = require("fs"), path = require("path");
 const REPO = path.resolve(__dirname, "..", ".."), SEED = path.join(__dirname, "seed.json");
-const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
+const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".mp4": "video/mp4", ".woff2": "font/woff2", ".webmanifest": "application/json" };
 exports.open = async (opt = {}) => {
   if (!fs.existsSync(SEED)) throw new Error("Run: python3 tools/test/make-seed.py");
   const browser = await chromium.launch();

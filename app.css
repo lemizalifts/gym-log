@@ -1627,3 +1627,9 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .dby{margin-top:8px}
 .dpub{margin:14px 0 6px;padding-top:12px;border-top:2px solid var(--line)}
 .dpub h3{margin:0 0 8px}
+
+/* 1.101.0: the mascot on the session-done sheet. He sits at the top right, beside the big number, and never takes taps. */
+.nut{position:relative}
+.nutmascot{position:absolute;top:14px;right:0;width:150px;height:120px;pointer-events:none}
+.nutmascot canvas,.nutmascot img{width:100%;height:100%;display:block}
+@media (max-width:359px){.nutmascot{width:120px;height:96px}}
