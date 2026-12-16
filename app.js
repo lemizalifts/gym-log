@@ -1106,7 +1106,15 @@ const trueLoad = (x, w) => { const m = machOf(mk(x)), u = m.unit || "kg"; if (w 
 const stepFor = (x, L) => { const m = machOf(mk(x)); return m.step || ({ pin: 1, num: 1, lb: 5 })[m.unit] || (isDB(x) ? 2 : (L != null && L < 20 ? 1 : 2.5)); };
 const roundTo = (v, st) => Math.max(st, Math.round(v / st) * st);
 // snap to the loads this machine really has: whole steps away from a load you know exists (a stack of 82, 89, 96 ... is not on a 0-based grid)
-const snapFrom = (v, W, st) => { const out = W - Math.round((W - v) / st) * st; return out > 0 ? out : roundTo(v, st); };
+/* Kyle 16 Dec 18:36: some kg-logged machines have a lb stack (step 6.8 kg = 15 lb, 9.1 kg = 20 lb). The kg labels on such a
+   stack are whole kg of each lb plate count (15 lb = 7, 30 = 14, 45 = 20, 60 = 27, 75 = 34), so the jump is 7 or 6 kg, not a fixed 6.8.
+   lbStack(x) finds such a stack from the step; lbSnap puts a load on the nearest real label, with the stack's lb start read from a known load. */
+const lbStack = x => { if (!x) return 0; const m = machOf(mk(x)); if ((m.unit || "kg") !== "kg" || m.cal === "scale" || !m.step) return 0;
+  const lb = m.step / LB, r = Math.round(lb / 5) * 5; return r >= 5 && Math.abs(lb - r) < 0.3 ? r : 0; };
+const lbSnap = (x, v, W) => { const sl = lbStack(x); if (!sl || !(v > 0)) return v;
+  const a = (W > 0 ? W : v) / LB, off = Math.round((a - Math.round(a / sl) * sl) / 2.5) * 2.5, n = Math.max(1, Math.round((v / LB - off) / sl));
+  return Math.round((off + n * sl) * LB); };
+const snapFrom = (v, W, st, x) => { if (lbStack(x)) return lbSnap(x, v, W); const out = W - Math.round((W - v) / st) * st; return out > 0 ? out : roundTo(v, st); };
 const fmtKg = v => (Math.round(v * 10) / 10).toString();
 function prevDone(x) {
   let best = null;
@@ -1166,7 +1174,7 @@ function gapOf(x) {
     if (last != null) { const d0 = new Date(last), d1 = new Date(ref); d0.setHours(0, 0, 0, 0); d1.setHours(0, 0, 0, 0); const days = Math.round((d1 - d0) / dayMs); if (days >= 14) out = days; } }
   gapMemo.set(x, out); return out;
 }
-function gapLoad(x, w, days) { const st = stepFor(x, w), W = snapFrom(w * (days >= 28 ? 0.75 : 0.9), w, st); return W < w ? W : Math.max(st, w - st); }
+function gapLoad(x, w, days) { const st = stepFor(x, w), W = snapFrom(w * (days >= 28 ? 0.75 : 0.9), w, st, x); return W < w ? W : Math.max(st, w - st); }
 const painHi = y => /\bP([3-9]|10)\b/.test(y.flag || "");   // pain 3+ on the lift: it never feeds the readiness rules (R11)
 const illSess = y => { const il = settings.ill, k = y.week + "|" + y.day; return !!il && (il.s2 === k || il.s3 === k); };   // a step-back session (R10)
 function r3Calc(x) {
@@ -1189,7 +1197,7 @@ function r4Of(x) { if (!r3Of(x)) return false; const p = rows.filter(y => y !== 
 const r4Week = w => rows.filter(y => y.week === w && loggedSets(y) && r4Of(y)).filter((y, k, a) => a.findIndex(z => z.plain === y.plain) === k);
 /* R3 on the card: say it, and one tap applies it to the rest of the session (stored with the session's other modes) */
 const r3Mode = (w, d) => (ls.get("gl.mode", {})[w + "|" + d] || {}).r3 || [];
-function r3Load(x, w) { const st = stepFor(x, w), W = snapFrom(w * 0.925, w, st); return W < w ? W : Math.max(st, w - st); }
+function r3Load(x, w) { const st = stepFor(x, w), W = snapFrom(w * 0.925, w, st, x); return W < w ? W : Math.max(st, w - st); }
 function r3Box(x) {
   if (x.lpd) return "";
   const f = r3Of(x); if (!f) return "";
@@ -1276,7 +1284,7 @@ function coach(x) {
   let E = ew(Lw);
   while (repsE(E) > hi && (!K || E + st <= K)) E += st;
   while (repsE(E) < lo && E - st > 0) E -= st;
-  const W = K ? Math.round((K - E) * 100) / 100 : E, up = K ? W < Lw : W > Lw;   // up = harder than last time
+  const W = K ? Math.round((K - E) * 100) / 100 : lbSnap(x, E, Lw), up = K ? W < Lw : W > Lw;   // up = harder than last time; a lb stack lands on its real kg label
   const rp = Math.max(lo, Math.min(hi, repsE(E))), r1 = sets[0].r;
   let why;
   if (pain) return { load: Lw, reps: Math.min(hi, sets[0].r), t, why: "Pain last time · hold, or use the first alternative" };
@@ -1306,7 +1314,7 @@ function warmup(x, W) {   // full ramp on the first exercise of each muscle grou
   const rs = dayRows(x.week, x.day).filter(y => y.lpd !== "skip"), info = exInfo(x); if (!info.group) return null;
   const st = machOf(mk(x)).bar != null ? Math.max(5, stepFor(x, W)) : stepFor(x, W);   // barbell warm-ups in 5 kg steps: fewer small plates
   const k = rs.indexOf(x), before = rs.slice(0, k), isNew = !sessionsOf(x).length;   // feeder only on a machine never logged before (1.36.0: one logged session = known groove, coach load set)
-  const at = f => fmtKg(snapFrom(W * f, W, st));
+  const at = f => fmtKg(snapFrom(W * f, W, st, x));
   if (before.some(y => exInfo(y).group === info.group)) return !isNew ? null : !W || W < 15 ? "1 feeder set: light × 5 (new machine: find the groove)" : "1 feeder set: " + at(0.6) + " × 5 (new machine: find the groove)";
   // 1.109.0, first exercise of the session (1.125.0: and of each muscle group): the ramp follows the working reps (Conditioning Encyclopedia 17.3; Enes 2026,
   // PMID 43116191: 0, 1 and 2 warm-up sets gave equal reps at a 10RM load; Ribeiro 2020, PMID 32971729: at 6 reps a
@@ -3296,7 +3304,7 @@ document.addEventListener("click", async ev => {
     if (th && th.animate && !reduceMotion) th.animate([{ transform: on ? "none" : "translateX(20px)" }, { transform: on ? "translateX(20px) rotate(90deg)" : "rotate(-90deg)" }], { duration: 320, easing: "cubic-bezier(.3,1.4,.5,1)" });
     return;
   }
-  if (a === "ld-" || a === "ld+") { const v = num(ld.value) || 0, st = stepFor(x, v); const was = ld.value, lid = ld.id; ld.value = fmtKg(Math.max(0, v + (a === "ld+" ? st : -st))); const now = ld.value; ld.dispatchEvent(new Event("change", { bubbles: true })); if (now !== was) rollFx(document.getElementById(lid) || ld, was, now, a === "ld+" ? 1 : -1); return; }
+  if (a === "ld-" || a === "ld+") { const v = num(ld.value) || 0, st = stepFor(x, v); const was = ld.value, lid = ld.id; ld.value = fmtKg(Math.max(0, lbStack(x) ? lbSnap(x, v + (a === "ld+" ? st : -st), v) : v + (a === "ld+" ? st : -st))); const now = ld.value; ld.dispatchEvent(new Event("change", { bubbles: true })); if (now !== was) rollFx(document.getElementById(lid) || ld, was, now, a === "ld+" ? 1 : -1); return; }
   if (a === "part") { const se = b.closest(".set"), cur = +(se.dataset.part || 0), nx = (cur + 1) % 5; se.dataset.part = nx ? String(nx) : ""; b.innerHTML = (+se.dataset.k + 1) + (nx ? `<small>+${nx}</small>` : ""); if (x.s[+se.dataset.k].reps !== "") { x.s[+se.dataset.k].part = se.dataset.part; writeLog(x, "sets"); } return; }
   const setEl = b.closest(".set");
   if (a === "oddyes" || a === "oddfix") { if (a === "oddfix") { ld.value = b.dataset.v; ld.dispatchEvent(new Event("change", { bubbles: true })); } const se = document.querySelector(`.card[data-i="${cardEl.dataset.i}"] .set[data-k="${setEl.dataset.k}"]`) || setEl; se.dataset.oddok = "1"; se.querySelector(".oddask")?.remove(); se.querySelector("[data-a=save]").click(); return; }
@@ -3362,8 +3370,8 @@ function painAct(x, v, w) {
   x._pain = null; if (x._bump && x._bump.pain) x._bump = null;
   if (v >= 6) { x._bump = null; x._pain = v; return; }
   const K = assistK(x);   // assisted machine: 15% less work = more help
-  if (v >= 3 && w > 0 && K) { const st = stepFor(x, w), W0 = snapFrom(K - (K - w) * 0.85, w, st), W = W0 <= w ? w + st : W0; x._bump = { up: false, pain: true, w: W, msg: `Pain ${v}/10. Use more help, keep it, or swap.` }; return; }
-  if (v >= 3 && w > 0) { const st = stepFor(x, w); let W = snapFrom(w * 0.85, w, st); if (W >= w) W = w - st; if (W > 0) x._bump = { up: false, pain: true, w: W, msg: `Pain ${v}/10. Lower the load, keep it, or swap.` }; }
+  if (v >= 3 && w > 0 && K) { const st = stepFor(x, w), W0 = snapFrom(K - (K - w) * 0.85, w, st, x), W = W0 <= w ? w + st : W0; x._bump = { up: false, pain: true, w: W, msg: `Pain ${v}/10. Use more help, keep it, or swap.` }; return; }
+  if (v >= 3 && w > 0) { const st = stepFor(x, w); let W = snapFrom(w * 0.85, w, st, x); if (W >= w) W = lbStack(x) ? lbSnap(x, w - st, w) : w - st; if (W > 0) x._bump = { up: false, pain: true, w: W, msg: `Pain ${v}/10. Lower the load, keep it, or swap.` }; }
 }
 function sessKey() { return week + "|" + day; }
 function stampSession() { const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now(); m[k] = m[k] || { start: n }; m[k].end = n; ls.set("gl.sess", m); }
@@ -3445,7 +3453,7 @@ function liveCalibrate(x, k) {
   const z = x.s[k], q = +z.rir > 4 ? +z.rir : +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
   const K = assistK(x), ew = v => K ? K - v : v;   // assisted machine: work = K - stack, so "stronger" = less help
   const c = ew(w) * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), target = Math.max(lo, Math.min(hi, coach(x).reps || lo));
-  const W = snapFrom(ew(c / (1 + (target + t) / 30)), w, st), harder = K ? W < w : W > w, easier = K ? W > w : W < w;
+  const W = snapFrom(ew(c / (1 + (target + t) / 30)), w, st, x), harder = K ? W < w : W > w, easier = K ? W > w : W < w;
   if (q >= t + 2 && harder) x._bump = { up: true, w: W, msg: K ? "Stronger than the plan today. Use less help." : "Stronger than the plan today." };
   else if ((x.week <= 2 ? r < lo : (q <= t - 2 || r < lo)) && easier) x._bump = { up: false, w: W, msg: K ? "Harder than planned. Add a little help to stay on target." : "Heavier than planned. Drop a little to stay on target." };
 }
