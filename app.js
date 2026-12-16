@@ -1287,18 +1287,14 @@ function exInfo(x) {
 }
 const WU_RAMP = [[[0.75, 4]], [[0.5, 5], [0.8, 3]], [[0.5, 5], [0.7, 3], [0.85, 2]]];   // 10+ reps, 6-9 reps, 5 or fewer
 const wuRamp = x => { const lo = range(x.reps)[0]; return WU_RAMP[lo >= 10 ? 0 : lo >= 6 ? 1 : 2]; };
-function warmup(x, W) {   // full ramp only at the start of the session; already warm later, so a short ramp for a new muscle; feeder only while the machine is new
+function warmup(x, W) {   // full ramp on the first exercise of each muscle group (Kyle 16 Dec 17:47: legs first does not warm the biceps); none for a muscle already worked, except a feeder while the machine is new
   if (x.lpd === "skip") return null;
   const rs = dayRows(x.week, x.day).filter(y => y.lpd !== "skip"), info = exInfo(x); if (!info.group) return null;
   const st = machOf(mk(x)).bar != null ? Math.max(5, stepFor(x, W)) : stepFor(x, W);   // barbell warm-ups in 5 kg steps: fewer small plates
   const k = rs.indexOf(x), before = rs.slice(0, k), isNew = !sessionsOf(x).length;   // feeder only on a machine never logged before (1.36.0: one logged session = known groove, coach load set)
   const at = f => fmtKg(snapFrom(W * f, W, st));
   if (before.some(y => exInfo(y).group === info.group)) return !isNew ? null : !W || W < 15 ? "1 feeder set: light × 5 (new machine: find the groove)" : "1 feeder set: " + at(0.6) + " × 5 (new machine: find the groove)";
-  if (before.length) {   // already warm from earlier exercises
-    if (!W || W < 15) return info.compound ? "Already warm: 2 light sets (5, 3 reps)" : "Already warm: 1 light set × 5";
-    return "Already warm: " + (info.compound ? [[0.6, 5], [0.8, 3]] : [[0.6, 5]]).map(([f, n]) => at(f) + " × " + n).join(" · ");
-  }
-  // 1.109.0, first exercise of the session: the ramp follows the working reps (Conditioning Encyclopedia 17.3; Enes 2026,
+  // 1.109.0, first exercise of the session (1.125.0: and of each muscle group): the ramp follows the working reps (Conditioning Encyclopedia 17.3; Enes 2026,
   // PMID 43116191: 0, 1 and 2 warm-up sets gave equal reps at a 10RM load; Ribeiro 2020, PMID 32971729: at 6 reps a
   // ramp that reaches about 80% of the working load beat one light set). The low end of the rep range decides.
   const ramp = wuRamp(x);
