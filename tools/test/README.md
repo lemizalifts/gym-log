@@ -47,4 +47,4 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | gap-return | 1.99.0: Log AV "Done at", rule R12 (back after a gap per muscle), time-of-day match of the first-set rule, Hunger moved to Daily BL |
 
 Add a file to `cases/` with each new feature. Run only that file while you work, and `all.js` once before the pull request.
-| warmup-ramp | 1.107.0: warm-up sets by rep range on the first exercise (Conditioning 17.3) |
+| warmup-ramp | 1.109.0: warm-up sets by rep range on the first exercise (Conditioning 17.3) |
