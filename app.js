@@ -2494,8 +2494,8 @@ function viewProgress() {
   S.streak = `<section class="card"><div class="kpis"><div class="kpi kfire">${streakFire(st.train)}<div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
     ${[...new Set(bd.map(b => b[0]))].map(f => { const fb = bd.filter(b => b[0] === f), lv = bdLevel(f, fb);
       return `<div class="bdfam"><b>${f}${lv.k ? ` <em class="bdlv lv${lv.k}${lv.up ? " up" : ""}">${lv.n}</em>` : ""}</b><div class="badges">${fb.map(([, n, ok, r, p, how]) => { const nw = ok && bdNew.includes(n), back = (ok ? "Earned" + (bdWhen[n] ? " " + new Date(bdWhen[n] + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "") + " · " : "") + how;
-        return `<span class="badge ${ok ? "ok" : "lock"}${nw ? " bnew" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}"><i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}</span>`; }).join("")}</div></div>`; }).join("")}
-    <div class="rlegend">${RARITY.map((_, k) => `<span><i style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
+        return `<span class="badge ${ok ? "ok" : "lock"}${rarityPat(r) ? " rp" : ""}${nw ? " bnew" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}"><i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}</span>`; }).join("")}</div></div>`; }).join("")}
+    <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, and bests on a hard day (low sleep, red recovery, a deficit, a comeback).</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(nice(keyOf(r.y)) + (vk(r.y) ? " @ " + vk(r.y) : ""))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.arch ? `Block ${r.y.arch} · ${r.y.bw === 0 ? "intro" : "week " + r.y.bw}` : r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet.</p>`}</section>`;
   const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
@@ -5000,7 +5000,7 @@ const TIER_SKIN = {
   arcade: ["#6A5A9A", "#00F0FF", "#39FF14", "#FFE600", "#FF3CAC", "#FF9100"]
 };
 const TIER_TRI = ["#2A0A3A", "#6A1B5A", "#A8325A", "#DB5A4A", "#F49A6C", "#FDE0C0"];   // blue-yellow type: a dark-to-light ramp on the red axis, which that type sees well
-function applyTierColours() { const p = cvMode() === "tritan" ? TIER_TRI : cvMode() ? TIER_CVD : TIER_SKIN[settings.skin] || TIER_SKIN.nut; TIERS.forEach((t, i) => t[2] = p[i]); }
+function applyTierColours() { const own = TIER_SKIN[settings.skin] || TIER_SKIN.nut, m = cvMode(); const p = ["protan", "deutan"].includes(m) ? own.map((c, i) => i === 5 ? "#2B2B2B" : c) : m === "tritan" ? own : m ? TIER_CVD : own; TIERS.forEach((t, i) => t[2] = p[i]); }   // B13 rework: own colours, swap only what the type cannot see
 const SG = [["Chest", [0, 1]], ["Shoulders", [8, 9, 10]], ["Back", [11, 12]], ["Traps", [13]], ["Biceps", [14]], ["Triceps", [15, 16]], ["Forearms", [17]], ["Abs", [18]], ["Quads", [2, 3]], ["Hamstrings", [4]], ["Glutes", [6]], ["Adductors", [5]], ["Calves", [7]]];
 function tierOf(s) {
   let k = 0; TIERS.forEach((t, i) => { if (s >= t[1]) k = i; });
@@ -5299,11 +5299,15 @@ function cvPreview() {
   const sw = (bg, t, ink) => `<i style="background:${bg};color:${ink || (hexLum(bg) > 0.18 ? "#0D0D0F" : "#fff")}">${t}</i>`;
   return `<div class="cvprev" aria-label="The colours of this mode"><div><span>Good · watch · accent</span><b>${["var(--grn)", "var(--amb)", "var(--red)"].map((c, i) => `<i style="background:${c}">${["Aa", "Aa", "Aa"][i]}</i>`).join("")}</b></div>
     <div><span>Modifier badges</span><b class="cvmb">${["ss", "lp", "sh", "ds", "rp", "bfr"].map(k => `<i class="mb-${k}"></i>`).join("")}</b></div>
-    <div><span>Ranks, Beginner to World Class</span><b>${TIERS.map((t, i) => sw(t[2], i + 1)).join("")}</b></div>
+    <div><span>Ranks, Beginner to World Class</span><b class="cvrk">${TIERS.map((t, i) => sw(t[2], i + 1).replace("<i ", `<i class="${rarityPat(i) ? "rp" : ""}" `)).join("")}</b></div>
     <div><span>Competition levels 1 to 10</span><b>${COMP_LV.map((l, k) => sw(compBg(k), k + 1, compInk(k))).join("")}</b></div></div>`;
 }
 const COMP_CVD = ["#00224E", "#123570", "#3B496C", "#575D6D", "#707173", "#8A8678", "#A59C74", "#C3B369", "#E1CC55", "#FEE838"];
-const rarityCol = r => cvMode() === "tritan" ? TIER_TRI[r] : cvOn() ? TIER_CVD[r] : RARITY[r];
+/* B13 rework: the rank colours stay the app's own; red-weak / green-weak swap only Mythic red (seen as dark olive) to charcoal.
+   The second rank of each hue the type can see gets stripes (rarityPat). safe and grey keep the one shared set. */
+const RAR_PAT = { protan: [3, 4, 5], deutan: [3, 4, 5], tritan: [2, 3, 4] };
+const rarityCol = r => ["protan", "deutan"].includes(cvMode()) ? (r === 5 ? "#2B2B2B" : RARITY[r]) : cvMode() === "tritan" ? RARITY[r] : cvOn() ? TIER_CVD[r] : RARITY[r];
+const rarityPat = r => (RAR_PAT[cvMode()] || []).includes(r);
 const compBg = k => cvMode() === "tritan" ? COMP_TRI[k] : cvOn() ? COMP_CVD[k] : COMP_LV[k][1];
 const compInk = k => cvOn() ? (hexLum(compBg(k)) > 0.18 ? "#0D0D0F" : "#fff") : [0, 1, 4, 6, 8].includes(k) ? "#fff" : "#0D0D0F";
 const COMP_SQ_X = /front|smith|safety|ssb|hack|goblet|split|box|belt|\bdb\b|dumbbell|machine|sissy|pistol|cyclist|v-squat|sumo squat|spanish|zercher|overhead|\bpin\b|anderson|cambered|kettlebell|landmine|pendulum|jump|pause|tempo/i;

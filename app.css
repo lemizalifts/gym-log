@@ -1573,11 +1573,8 @@ svg.chart:has(.scrub.on) .pbpin{opacity:0}
 
 /* colour vision types (B13): status colours and modifier badges per type. Chosen with a simulation of each type; the test file holds the numbers */
 html[data-cv=protan]{--grn:light-dark(#1313ec,#13a4ec);--blu:light-dark(#1313ec,#13a4ec);--amb:light-dark(#164e69,#13ecc8)}
-html[data-cv=protan] .mb-ss{--c:#27a50d;--cl:#5af2a6}html[data-cv=protan] .mb-lp{--c:#1313ec;--cl:#ee2bee}html[data-cv=protan] .mb-sh{--c:#541228;--cl:#ecec13}html[data-cv=protan] .mb-ds{--c:#2d9bd2;--cl:#b8cef9}html[data-cv=protan] .mb-rp{--c:#2b1b7e;--cl:#d47311}html[data-cv=protan] .mb-bfr{--c:#f25a5a;--cl:#f25a73}
 html[data-cv=deutan]{--grn:light-dark(#1313ec,#13a4ec);--blu:light-dark(#1313ec,#13a4ec);--amb:light-dark(#3f95a6,#5af2bf)}
-html[data-cv=deutan] .mb-ss{--c:#5e3308;--cl:#e2edab}html[data-cv=deutan] .mb-lp{--c:#1313ec;--cl:#9d71f4}html[data-cv=deutan] .mb-sh{--c:#1193d4;--cl:#c8ec13}html[data-cv=deutan] .mb-ds{--c:#ec5b13;--cl:#c0c8f2}html[data-cv=deutan] .mb-rp{--c:#f04299;--cl:#0da50d}html[data-cv=deutan] .mb-bfr{--c:#421c4a;--cl:#24a87c}
-html[data-cv=tritan]{--grn:light-dark(#4242f0,#13ec13);--blu:light-dark(#4242f0,#13ec13);--amb:light-dark(#6f2a6f,#eeb8f9)}
-html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp{--c:#ec13c8;--cl:#f042b6}html[data-cv=tritan] .mb-sh{--c:#4a1c2b;--cl:#13ec13}html[data-cv=tritan] .mb-ds{--c:#ec1313;--cl:#7187f4}html[data-cv=tritan] .mb-rp{--c:#a67ece;--cl:#f7a1a1}html[data-cv=tritan] .mb-bfr{--c:#210b8e;--cl:#c8f2c0}
+html[data-cv=tritan]{--amb:light-dark(#7A7A7A,#B5B5B5)}
 .cvprev{display:grid;gap:8px;margin-top:10px}.cvprev div{display:grid;gap:4px}.cvprev span{font-size:12px;color:var(--mut)}
 .cvprev b{display:flex;gap:4px;flex-wrap:wrap}.cvprev i{display:grid;place-items:center;min-width:28px;height:28px;border-radius:6px;font:600 12px/1 inherit;font-style:normal;color:#fff;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent)}
 .cvprev .cvmb i{background:light-dark(var(--c),var(--cl))}
@@ -1760,3 +1757,16 @@ html[data-motion=less] .badge.lock::before{animation:none}
 
 /* 1.130.0: Finish session at the end of the last exercise */
 .lastfin{margin-top:14px}
+
+/* B13 rework (Kyle 16 Dec): each mode keeps the app's own modifier and badge colours and swaps only a colour that type cannot see
+   (deutan: Blood flow red -> dark grey; tritan: Drop sets gold -> light grey). Red-weak and green-weak eyes see only blue, yellow and grey;
+   blue-yellow eyes see only red, cyan and grey. So 6 items get 3 hues, and the second item of each hue carries stripes (tile) and a dashed edge (chip).
+   Checked with the Machado 2009 simulation (severity 1.0). */
+html[data-cv=deutan] .mb-bfr{--c:#3A3A3A;--cl:#9A9A9A}html[data-cv=tritan] .mb-ds{--c:#9C9C9C;--cl:#D6D6D6}
+html[data-cv=protan] .mb-sh,html[data-cv=protan] .mb-lp,html[data-cv=protan] .mb-bfr{border-style:dashed}
+html[data-cv=protan] .tags.compact .mb-sh,html[data-cv=protan] .mb.tile.mb-sh,html[data-cv=protan] .tags.compact .mb-lp,html[data-cv=protan] .mb.tile.mb-lp,html[data-cv=protan] .tags.compact .mb-bfr,html[data-cv=protan] .mb.tile.mb-bfr,html[data-cv=protan] .cvmb i.mb-sh,html[data-cv=protan] .cvmb i.mb-lp,html[data-cv=protan] .cvmb i.mb-bfr{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 3px,transparent 3px 7px)}
+html[data-cv=deutan] .mb-sh,html[data-cv=deutan] .mb-lp,html[data-cv=deutan] .mb-bfr{border-style:dashed}
+html[data-cv=deutan] .tags.compact .mb-sh,html[data-cv=deutan] .mb.tile.mb-sh,html[data-cv=deutan] .tags.compact .mb-lp,html[data-cv=deutan] .mb.tile.mb-lp,html[data-cv=deutan] .tags.compact .mb-bfr,html[data-cv=deutan] .mb.tile.mb-bfr,html[data-cv=deutan] .cvmb i.mb-sh,html[data-cv=deutan] .cvmb i.mb-lp,html[data-cv=deutan] .cvmb i.mb-bfr{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 3px,transparent 3px 7px)}
+html[data-cv=tritan] .mb-lp,html[data-cv=tritan] .mb-ss,html[data-cv=tritan] .mb-ds{border-style:dashed}
+html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,html[data-cv=tritan] .tags.compact .mb-ss,html[data-cv=tritan] .mb.tile.mb-ss,html[data-cv=tritan] .tags.compact .mb-ds,html[data-cv=tritan] .mb.tile.mb-ds,html[data-cv=tritan] .cvmb i.mb-lp,html[data-cv=tritan] .cvmb i.mb-ss,html[data-cv=tritan] .cvmb i.mb-ds{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 3px,transparent 3px 7px)}
+.badge.rp.ok,.badge.rp.lock::before{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 3px,transparent 3px 7px)}.badge.rp{border-style:dashed}.rlegend i.rp,.cvrk i.rp{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 3px,transparent 3px 7px)!important}
