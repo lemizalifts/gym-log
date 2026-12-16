@@ -312,7 +312,7 @@ function nutriApply() {
 /* columns added in 1.26.0: Log AT = machine variant used; Machines K = equipment tags, L = gym tag, M = spare.
    Older sheets are 45 (Log) and 10 (Machines) columns wide, so the grid grows once per sheet before the first read. */
 async function ensureGrid() {
-  // 1.97.0 (Kyle's yes of 15 Dec): Log AV = "Done at" (date and time of the first set of the row), Daily BL = Hunger 1-5.
+  // 1.98.0 (Kyle's yes of 15 Dec): Log AV = "Done at" (date and time of the first set of the row), Daily BL = Hunger 1-5.
   const g = ls.get("gl.grid48", {}); if (!settings.sheetId || g[settings.sheetId]) return;
   const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), reqs = [];
   for (const [t, n] of [["Log", 48], ["Machines", 14], ["Daily", 64]]) { const sh = (m.sheets || []).find(z => z.properties.title === t)?.properties;
@@ -321,7 +321,7 @@ async function ensureGrid() {
   await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4:AV4", values: [["Machine variant", "Set variants (paused, closegrip ...)", "Done at (first set)"]] }, { range: "Daily!BL5", values: [["Hunger 1-5"]] }, { range: "Machines!K1:N1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym", "Setup (seat, pad, handles, range)", "Pinned note (stays on the card)"]] }] });
   g[settings.sheetId] = 1; ls.set("gl.grid48", g);
 }
-/* Hunger typed before 1.97.0 was kept on the phone (gl.sore). It goes to Daily column BL once per sheet; a typed cell is never overwritten. */
+/* Hunger typed before 1.98.0 was kept on the phone (gl.sore). It goes to Daily column BL once per sheet; a typed cell is never overwritten. */
 function migHunger() {
   const mh = ls.get("gl.migHung", {});
   if (settings.sheetId && !mh[settings.sheetId]) { mh[settings.sheetId] = 1; ls.set("gl.migHung", mh);
@@ -335,6 +335,7 @@ async function loadAll() {
   const cardioWas = D ? D.cardio : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
+  setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
   setTimeout(() => loadGyms(), 0);     // gyms follow the sheet (Gyms tab), so a new phone has them
   digest();
@@ -558,7 +559,7 @@ function dayMuscles(i) {
 const soreFields = i => hiddenF("SORE") ? [] : dayMuscles(i).filter(g => soreCol()[g]).map((g, k) => [soreCol()[g] || "s:" + g, "Soreness: " + g.toLowerCase(), k ? "" : "1 = none, 5 = very", "scale", { min: 1, max: 5 }]);
 // the fields of a section for one day: the soreness placeholder becomes one row per muscle trained that day
 // "Session done" (type session) fills itself from the first logged set, so it is not shown or counted
-// Hunger (rule R9): asked only in a cut, because only there does the answer change a suggestion. Daily column BL since 1.97.0.
+// Hunger (rule R9): asked only in a cut, because only there does the answer change a suggestion. Daily column BL since 1.98.0.
 const fieldsOf = (key, i) => F[key].flatMap(f => f[3] === "sorelist" ? soreFields(i) : f[3] === "hunglist" ? (goalMode() === "cut" && !hiddenF("HUNG") ? [["BL", "Hunger", "1 = none, 5 = very hungry", "scale", { min: 1, max: 5 }]] : []) : f[3] === "session" ? [] : [f]);
 function hoursIn(v) {
   const s = String(v).trim(); if (!s) return "";
@@ -1046,7 +1047,7 @@ function r3Of(x) {
 }
 /* R12, back after a gap (Recovery Encyclopedia 22.6, 23.3, 24.3; detraining is Grade B, the numbers are Grade D).
    The gap is counted per muscle group from the "Done at" stamps (Log AV), so it is known only for sessions logged
-   since 1.97.0. Days since that muscle was last trained: under 14 = no change; 14-27 = about 10% less load and 1 set
+   since 1.98.0. Days since that muscle was last trained: under 14 = no change; 14-27 = about 10% less load and 1 set
    fewer; 28+ = half the sets and about 25% less load. (84+ in the research is a new novice block: not built, it
    gets the 28+ rule.) No failure set and no first-set rule in that session; it is left out of the lift trend (24.5).
    Time-of-day match (Part 10): the first-set rule compares only sessions within 3 h of the usual start time. */
@@ -2680,7 +2681,7 @@ function regionPlan(w) {
 /* ================= ME =================
    Grouped sections with a sticky search (the jump bar went in 1.18.0: all sections fit on about one screen when closed). Sections start closed; the open ones are kept on this phone.
    Search hides every row whose text (or data-k words) does not hold all the typed words. */
-const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
+const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
 let meOpen = new Set(ls.get("gl.meOpen", [])), meSubDone = "", meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
 const meSec = (id, sub, body) => `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
 const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
@@ -2720,6 +2721,7 @@ function viewMe() {
       <div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>` : !src ? `<p class="fx mrow">Pick yours to see how to import its data.</p>` : ""}
     <div class="f" data-k="export csv download daily data backup"><label>Export your daily data<span class="u">One CSV file, a row a day. It opens in any spreadsheet, and this app can read it back.</span></label><button type="button" class="btn alt" data-act="dailycsv">Download CSV</button></div>
     ${src && src !== "None" ? `<div class="f" data-k="new device changed wearable watch ring strap baseline normal"><label>New device?<span class="u">${settings.wearSince ? `Your HRV and resting heart rate normal starts again from ${esc(settings.wearSince)}. It takes about 3 weeks.` : "Devices measure in different ways. Tap this on the day you change, and your HRV and resting heart rate normal starts again."}</span></label>${settings.wearSince ? `<button type="button" class="btn alt" data-rec="wearnew" data-v="0">Undo</button>` : `<button type="button" class="btn alt" data-rec="wearnew" data-v="1">I changed my device today</button>`}</div>` : ""}`);
+  h += meSec("demos", myRole() === "admin" ? "Admin" : myRole() === "coach" ? "Coach · " + esc(myOwner()) : coachCode(settings.coach) ? "Coach " + esc(coachCode(settings.coach)) : "Coach code", demoRows());
   h += meSec("import", "Came from another app?", histRow());
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
@@ -3545,6 +3547,7 @@ document.addEventListener("change", async ev => {
     queueCell(el.dataset.col, v, fEl); return;
   }
   // me
+  if (el.dataset.set === "coach" || el.dataset.set === "coachOwn") { settings[el.dataset.set] = coachCode(el.value); saveSettings(); render(); demoLibLoad(true); return; }
   if (el.dataset.set) { settings[el.dataset.set] = el.value.trim(); saveSettings(); if (el.dataset.set === "sheetId") refresh(true); if (["height", "age"].includes(el.dataset.set) && nutriApply()) render(); return; }
   if (el.dataset.act === "bwnow") { const v = num(el.value); if (v == null || v < 25 || v > 350) { if (el.value.trim()) nope(el); return; } setTodayWeight(v); if (nutriApply()) render(); return; }
   if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; D.targets[r - 1][1] = el.value; digest(); if (await enqueue([{ range: `Targets!B${r}`, values: [[el.value]] }])) refresh(false); return; }
@@ -5764,12 +5767,98 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ac
 /* the owner (admin): the phone that uses the owner's linked sheet, not in new-user preview. Friends have sheetMode "own". */
 const isAdmin = () => settings.sheetMode !== "own" && !ls.get("gl.preview");
 function demoBtn(x) {
-  const d = machOf(mk(x)).demo;
-  if (d && d.startsWith("drive:")) return ` <button type="button" class="demo" data-demoplay="${esc(d.slice(6))}" data-demoname="${esc(x.plain)}">▶ Your demo</button>`;
-  if (d) return ` <a class="demo" href="${esc(d)}" target="_blank" rel="noopener">▶ Demo</a>`;
-  if (!isAdmin()) return "";   // filming demos is the owner's tool (coaches get their own later); friends only watch them
-  return settings.drive ? ` <label class="demo add">＋ Film a demo<input type="file" accept="video/*" data-demofile="${esc(x.plain)}" hidden></label>` : ` <button type="button" class="demo add" data-act="democonnect">＋ Film a demo</button>`;
+  const d = machOf(mk(x)).demo, lib = libDemos(x), has = Object.keys(lib).length, inLib = d && d.startsWith("drive:") && Object.values(lib).some(c => c.clip === d.slice(6));
+  const libB = has ? ` <button type="button" class="demo" data-demolib="${esc(x.plain)}" data-vr="${esc(x.vr || "")}">▶ Demo</button>` : "";
+  if (d && d.startsWith("drive:")) return libB + (inLib ? "" : ` <button type="button" class="demo" data-demoplay="${esc(d.slice(6))}" data-demoname="${esc(x.plain)}" data-vr="${esc(x.vr || "")}">▶ Your demo</button>`);
+  if (d) return libB + ` <a class="demo" href="${esc(d)}" target="_blank" rel="noopener">▶ ${has ? "Link" : "Demo"}</a>`;
+  if (!canFilm()) return libB;   // filming is for the owner and for coaches; everyone else only watches
+  return libB + (settings.drive ? ` <label class="demo add">＋ Film a demo<input type="file" accept="video/*" data-demofile="${esc(x.plain)}" hidden></label>` : ` <button type="button" class="demo add" data-act="democonnect">＋ Film a demo</button>`);
 }
+/* ================= DEMO LIBRARY: one central sheet (CFG.demoLib) lists every shared clip =================
+   Roles: admin = the owner's phone (owner code "gymnut", the default for everyone); coach = settings.coachOwn is set AND Google
+   gives that account edit access to the library sheet (the real lock); user = everyone else. A client types the coach's code
+   (settings.coach) and then sees that coach's clip for a tier before the default one. No names or emails are in the library.
+   Sheet tab "Demos", row 2 down: Owner code | Exercise | Machine (blank = any) | Tier (setup, feel, opt) | Drive file id or link | Added */
+const DEMO_TIERS = [["setup", "Set-up"], ["feel", "Feel it"], ["opt", "Optimise"]], LIB_ADMIN = "gymnut";
+let demoLib = ls.get("gl.demolib") || { at: 0, rows: [] };
+const coachCode = v => String(v || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 24);
+const myOwner = () => isAdmin() ? LIB_ADMIN : coachCode(settings.coachOwn);
+const myRole = () => isAdmin() ? "admin" : myOwner() ? "coach" : "user";
+const canFilm = () => myRole() !== "user";
+const tierKey = t => { t = String(t || "").toLowerCase(); return /^set/.test(t) ? "setup" : /^feel/.test(t) ? "feel" : /^opt/.test(t) ? "opt" : ""; };
+const clipId = c => { c = String(c || "").trim().replace(/^drive:/, ""); const m = /\/d\/([\w-]{20,})/.exec(c) || /[?&]id=([\w-]{20,})/.exec(c); return m ? m[1] : c; };
+const libUrl = path => "https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(CFG.demoLib) + path;
+async function demoLibLoad(force) {
+  if (!CFG.demoLib || !token(20) || (!force && Date.now() - demoLib.at < 6 * 3600e3)) return;
+  try {
+    const r = await fetch(libUrl("/values/" + encodeURIComponent("Demos!A2:F2000")), { headers: { Authorization: "Bearer " + token(20) } }); if (!r.ok) return;
+    const rows = ((await r.json()).values || []).map((v, i) => ({ row: i + 2, owner: coachCode(v[0]), ex: normQ(v[1]), mach: normQ(v[2]), tier: tierKey(v[3]), clip: clipId(v[4]) })).filter(v => v.owner && v.ex && v.tier && v.clip);
+    const was = JSON.stringify(demoLib.rows); demoLib = { at: Date.now(), rows }; ls.set("gl.demolib", demoLib);
+    if (was !== JSON.stringify(rows) && D) render();
+  } catch (_) {}
+}
+// the best clip per tier for this lift: the person's coach, then their own, then the default; a clip for this exact machine wins
+function libDemos(x) {
+  const nm = normQ(x.plain), vr = normQ(x.vr), coach = coachCode(settings.coach), me = myOwner(), out = {};
+  for (const v of demoLib.rows || []) {
+    if (v.ex !== nm || (v.mach && v.mach !== vr)) continue;
+    const sc = (v.owner === coach && coach ? 6 : v.owner === me && me ? 4 : v.owner === LIB_ADMIN ? 2 : 0) + (v.mach ? 1 : 0); if (!sc || sc < 2) continue;
+    if (!out[v.tier] || sc > out[v.tier].sc) out[v.tier] = { ...v, sc };
+  }
+  return out;
+}
+const tierFirst = lib => { const want = { new: "setup", int: "feel", adv: "opt" }[expLevel()]; return lib[want] ? want : (DEMO_TIERS.find(t => lib[t[0]]) || [""])[0]; };
+const clipView = c => /^https?:/.test(c.clip) ? `<p class="sub"><a class="btn alt" href="${esc(c.clip)}" target="_blank" rel="noopener">Open the clip</a></p>` : `<iframe src="https://drive.google.com/file/d/${esc(c.clip)}/preview" allow="autoplay; fullscreen" allowfullscreen title="Demo clip"></iframe>`;
+function demoSheetEl() { let el = $("demosheet"); if (!el) { el = document.createElement("div"); el.id = "demosheet"; el.className = "sheet"; document.body.append(el); } return el; }
+function demoLibShow(plain, vr, tier) {
+  const lib = libDemos({ plain, vr }), t = lib[tier] ? tier : tierFirst(lib), c = lib[t], el = demoSheetEl();
+  if (!c) { el.classList.remove("on"); return; }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="democlose" aria-label="Close">✕</button><h2>${esc(nice(plain))}</h2><span></span></div><div class="sheetbody">
+    <div class="dtabs" role="tablist">${DEMO_TIERS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === t}" class="${k === t ? "on" : ""}" data-demotier="${k}" data-n="${esc(plain)}" data-vr="${esc(vr || "")}"${lib[k] ? "" : " disabled"}>${l}</button>`).join("")}</div>
+    <div class="vidwrap">${clipView(c)}</div>
+    <p class="sub dby">${c.owner === LIB_ADMIN ? "Gym Nut demo" : c.owner === coachCode(settings.coach) ? "From your coach" : "Your clip"}${c.mach ? " · this machine" : ""}</p>
+    ${c.owner === myOwner() ? `<button type="button" class="linkbtn" data-act="demounpub" data-hold="1" data-row="${c.row}" data-id="${esc(c.clip)}" data-n="${esc(plain)}" data-vr="${esc(vr || "")}">Hold to take this clip out of the library</button>` : ""}</div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+}
+async function demoPublish(id, plain, vr, tier) {
+  const own = myOwner(); if (!own || !CFG.demoLib) return "The demo library is not set up yet.";
+  try {
+    await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: "reader", type: "anyone" }) });
+    const r = await fetch(libUrl("/values/" + encodeURIComponent("Demos!A:F") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS"), { method: "POST", headers: { Authorization: "Bearer " + token(20), "Content-Type": "application/json" }, body: JSON.stringify({ values: [[own, plain, vr || "", tier, id, isoDay(today0())]] }) });
+    if (r.status === 403 || r.status === 404) return "This account cannot write to the demo library. Ask for edit access.";
+    if (!r.ok) return "The library did not save it (" + r.status + ").";
+    const j = await r.json().catch(() => ({})), m = /!A(\d+)/.exec(j?.updates?.updatedRange || "");
+    demoLib.rows.push({ row: m ? +m[1] : 0, owner: own, ex: normQ(plain), mach: normQ(vr), tier, clip: id }); demoLib.at = m ? Date.now() : 0; ls.set("gl.demolib", demoLib);
+    return "";
+  } catch (e) { return e.code === "auth" ? "Drive needs permission again. Reconnect in Progress › Body." : e.code === "offline" ? "No connection." : (e.msg || "Could not share the clip."); }
+}
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-demolib],[data-demotier],[data-act=demopub],[data-act=demounpub]"); if (!b) return;
+  if (b.dataset.demolib) { demoLibShow(b.dataset.demolib, b.dataset.vr, ""); demoLibLoad(); return; }
+  if (b.dataset.demotier) { demoLibShow(b.dataset.n, b.dataset.vr, b.dataset.demotier); return; }
+  if (b.dataset.act === "demopub") {
+    if (!confirm("Anyone who has the link can then watch this clip. Add it to the demo library?")) return;
+    const box = b.closest(".dpub"); box.querySelectorAll("button").forEach(x => { x.disabled = true; }); b.textContent = "Adding…";
+    const err = await demoPublish(b.dataset.id, b.dataset.n, b.dataset.vr, b.dataset.tier);
+    if (err) { box.querySelectorAll("button").forEach(x => { x.disabled = false; }); b.textContent = (DEMO_TIERS.find(t => t[0] === b.dataset.tier) || [])[1]; box.querySelector(".sub").textContent = err; return; }
+    render(); demoLibShow(b.dataset.n, b.dataset.vr, b.dataset.tier); return;
+  }
+  if (b.dataset.act === "demounpub") {   // the row is emptied (other rows keep their numbers) and the public link is closed
+    const row = +b.dataset.row, id = b.dataset.id; if (!row) { demoLibLoad(true); return; }
+    try {
+      const r = await fetch(libUrl("/values/" + encodeURIComponent(`Demos!A${row}:F${row}`) + ":clear"), { method: "POST", headers: { Authorization: "Bearer " + token(20), "Content-Type": "application/json" }, body: "{}" });
+      if (!r.ok) { b.textContent = "The library did not change (" + r.status + ")."; return; }
+      demoLib.rows = demoLib.rows.filter(v => v.row !== row); ls.set("gl.demolib", demoLib);
+      if (!demoLib.rows.some(v => v.clip === id)) gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions/anyoneWithLink`, { method: "DELETE" }).catch(() => {});
+    } catch (_) { b.textContent = "No connection."; return; }
+    render(); demoLibShow(b.dataset.n, b.dataset.vr, "");
+  }
+});
+const demoRows = () => {
+  const role = myRole(), n = new Set((demoLib.rows || []).filter(v => v.owner === myOwner()).map(v => v.row)).size;
+  return `<div class="f" data-k="coach code client demo clips library"><label for="pCoach">Coach code<span class="u">${coachCode(settings.coach) ? "You see your coach's demo clips first" : "From your coach. You then see their demo clips first"}</span></label><input id="pCoach" type="text" class="txt" data-set="coach" value="${esc(settings.coach || "")}" autocapitalize="none" autocomplete="off" maxlength="24" placeholder="None"></div>
+    ${role === "admin" ? `<div class="f" data-k="role admin demo library"><label>Demo library<span class="u">You are the admin. Your clips are the default for everyone · ${n} in the library</span></label><div class="ro">Admin</div></div>` : `<div class="f" data-k="i am a coach role demo library film clients"><label for="pCoachOwn">I coach people<span class="u">${role === "coach" ? `Your clients type this code · ${n} of your clips in the library` : "Pick a code for your clients. Filming needs edit access to the demo library"}</span></label><input id="pCoachOwn" type="text" class="txt" data-set="coachOwn" value="${esc(settings.coachOwn || "")}" autocapitalize="none" autocomplete="off" maxlength="24" placeholder="Not a coach"></div>`}`;
+};
 async function uploadClip(file, name) {
   const parent = await photoFolder(), type = file.type || "video/quicktime", ext = (file.name.split(".").pop() || "mov").slice(0, 5);
   const r = await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(file.size) },
@@ -5787,9 +5876,9 @@ document.addEventListener("change", async ev => {
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-demoplay],[data-act=democonnect],[data-act=democlose]"); if (!b) return;
   if (b.dataset.act === "democonnect") { if (confirm("Demo clips are saved in your own Google Drive. Connect Drive now? You come back to the app after.")) { settings.drive = true; saveSettings(); signIn(false); } return; }
-  let el = $("demosheet"); if (!el) { el = document.createElement("div"); el.id = "demosheet"; el.className = "sheet"; document.body.append(el); }
+  const el = demoSheetEl();
   if (b.dataset.act === "democlose") { el.querySelector("video")?.pause(); el.classList.remove("on"); return; }
-  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="democlose" aria-label="Close">✕</button><h2>${esc(nice(b.dataset.demoname))}</h2><span></span></div><div class="sheetbody"><div class="vidwrap"><div class="sk" style="height:320px"></div></div><button type="button" class="linkbtn" data-act="demoremove" data-hold="1" data-n="${esc(b.dataset.demoname)}">Hold to remove this clip</button></div>`;
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="democlose" aria-label="Close">✕</button><h2>${esc(nice(b.dataset.demoname))}</h2><span></span></div><div class="sheetbody"><div class="vidwrap"><div class="sk" style="height:320px"></div></div>${canFilm() && CFG.demoLib ? `<div class="dpub"><h3>Add to the demo library as</h3><div class="chips eq" style="--n:3">${DEMO_TIERS.map(([k, l]) => `<button type="button" data-act="demopub" data-tier="${k}" data-id="${esc(b.dataset.demoplay)}" data-n="${esc(b.dataset.demoname)}" data-vr="${esc(b.dataset.vr || "")}">${l}</button>`).join("")}</div><p class="sub">${myRole() === "admin" ? "Everyone sees it." : "Your clients see it."} Anyone who has the link can watch a library clip.</p></div>` : ""}<button type="button" class="linkbtn" data-act="demoremove" data-hold="1" data-n="${esc(b.dataset.demoname)}">Hold to remove this clip</button></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
   try { const src = await photoSrc(b.dataset.demoplay); el.querySelector(".vidwrap").innerHTML = `<video src="${src}" controls playsinline autoplay muted loop></video>`; }
   catch (e) { el.querySelector(".vidwrap").innerHTML = `<p class="sub">${e.code === "auth" ? "Drive needs permission again. Reconnect in Progress › Body." : esc(e.msg || "Could not load the clip.")}</p>`; }
