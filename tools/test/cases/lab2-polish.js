@@ -32,3 +32,10 @@ const { open, check } = require('../lib.js');
   check('rank key lights up to your rank only', ld.join() === '1,1,0', ld);
   check('no errors (A2)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
+/* CH5: the number beside a bar counts up with the bar */
+(async () => {
+  const h = await open({ now: '2027-01-04T20:00:00', hash: '#progress' }); await h.page.waitForTimeout(300);
+  const r = await h.ev('(() => { const d = document.createElement("div"); d.className = "bars"; d.innerHTML = `<div class="bar"><span>Chest</span><span class="tr2"><i style="width:60%"></i></span><span class="v">12.5</span></div><div class="bar"><span>Back</span><span class="tr2"><i style="width:0%"></i></span><span class="v">–</span></div>`; d.style.width = "300px"; document.body.append(d); growBars(d); const a = [...d.querySelectorAll(".v")].map(x => x.textContent); return new Promise(res => setTimeout(() => { const b = [...d.querySelectorAll(".v")].map(x => x.textContent); d.remove(); res([a, b]); }, 1100)); })()');
+  check('bar number starts at 0 and ends on its value; a dash stays', r[0].join() === '0.0,–' && r[1].join() === '12.5,–', r);
+  check('no errors (CH5)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+})();

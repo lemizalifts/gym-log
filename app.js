@@ -177,7 +177,7 @@ function parseRow(v, i) {
   v = v || [];
   const g = k => v[k] ?? "";
   return { added: i + 5 >= ADD0, orig: stripTags(g(2)), r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: g(4), rir: g(5), last: g(6),
-    load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(29 + k), split: g(34 + k), part: g(39 + k), side: (String(g(44) || "").split(",")[k] || ""), v: (String(g(46) || "").split(",")[k] || "").trim() })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26), vr: vrPart(g(45), 0), ex: vrPart(g(45), 1) };
+    load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(29 + k), split: g(34 + k), part: g(39 + k), side: (String(g(44) || "").split(",")[k] || ""), v: (String(g(46) || "").split(",")[k] || "").trim() })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26), vr: vrPart(g(45), 0), ex: vrPart(g(45), 1), at: String(g(47) || "") };
 }
 function digest() {
   if (!D) return;
@@ -312,17 +312,26 @@ function nutriApply() {
 /* columns added in 1.26.0: Log AT = machine variant used; Machines K = equipment tags, L = gym tag, M = spare.
    Older sheets are 45 (Log) and 10 (Machines) columns wide, so the grid grows once per sheet before the first read. */
 async function ensureGrid() {
-  const g = ls.get("gl.grid41", {}); if (!settings.sheetId || g[settings.sheetId]) return;   // grid41 (pinned note, Machines N): the check runs once more on each sheet
+  // 1.99.0 (Kyle's yes of 15 Dec): Log AV = "Done at" (date and time of the first set of the row), Daily BL = Hunger 1-5.
+  const g = ls.get("gl.grid48", {}); if (!settings.sheetId || g[settings.sheetId]) return;
   const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), reqs = [];
-  for (const [t, n] of [["Log", 47], ["Machines", 14]]) { const sh = (m.sheets || []).find(z => z.properties.title === t)?.properties;
+  for (const [t, n] of [["Log", 48], ["Machines", 14], ["Daily", 64]]) { const sh = (m.sheets || []).find(z => z.properties.title === t)?.properties;
     if (sh && sh.gridProperties.columnCount < n) reqs.push({ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: n - sh.gridProperties.columnCount } }); }
   if (reqs.length) await api("POST", ":batchUpdate", { requests: reqs });
-  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4:AU4", values: [["Machine variant", "Set variants (paused, closegrip ...)"]] }, { range: "Machines!K1:N1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym", "Setup (seat, pad, handles, range)", "Pinned note (stays on the card)"]] }] });
-  g[settings.sheetId] = 1; ls.set("gl.grid41", g);
+  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4:AV4", values: [["Machine variant", "Set variants (paused, closegrip ...)", "Done at (first set)"]] }, { range: "Daily!BL5", values: [["Hunger 1-5"]] }, { range: "Machines!K1:N1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym", "Setup (seat, pad, handles, range)", "Pinned note (stays on the card)"]] }] });
+  g[settings.sheetId] = 1; ls.set("gl.grid48", g);
+}
+/* Hunger typed before 1.99.0 was kept on the phone (gl.sore). It goes to Daily column BL once per sheet; a typed cell is never overwritten. */
+function migHunger() {
+  const mh = ls.get("gl.migHung", {});
+  if (settings.sheetId && !mh[settings.sheetId]) { mh[settings.sheetId] = 1; ls.set("gl.migHung", mh);
+    const w = []; for (const [k, v] of Object.entries(ls.get("gl.sore", {}) || {})) { const i = v && v.hunger != null ? dailyIndexFor(new Date(k + "T00:00:00")) : -1; if (i < 0 || i >= DLAST - D0 + 1 || dval(i, "BL") !== "") continue;
+      const row = D.daily[i] || (D.daily[i] = []); while (row.length < 64) row.push(""); row[63] = String(v.hunger); w.push({ range: `Daily!BL${D0 + i}`, values: [[v.hunger]] }); }
+    if (w.length) { ls.set("gl.cache", D); enqueue(w); } }
 }
 async function loadAll() {
   await ensureGrid();
-  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AU700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BK177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
+  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BL177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
   const cardioWas = D ? D.cardio : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
@@ -334,6 +343,7 @@ async function loadAll() {
   ls.set("gl.cache", D);
   // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
   // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
+  migHunger();
   const mig = ls.get("gl.migW5", {});
   if (settings.sheetId && !mig[settings.sheetId]) { mig[settings.sheetId] = 1; ls.set("gl.migW5", mig);
     enqueue([{ range: "Log!W5", values: [['=MAX(0,AND($I5<>"",$J5<>"",N($J5)<=3)*1+AND($K5<>"",$L5<>"",N($L5)<=3)*1+AND($M5<>"",$N5<>"",N($N5)<=3)*1+AND($O5<>"",$P5<>"",N($P5)<=3)*1+AND($Q5<>"",$R5<>"",N($R5)<=3)*1-0.5*(REGEXMATCH($S5,"(^|[^A-Za-z@-])(G|LB|B|OM)([^A-Za-z]|$)")+REGEXMATCH($S5,"(^|[^A-Za-z@-])S([^A-Za-z]|$)")))']] }]); }
@@ -386,7 +396,7 @@ function animateIn(dir) {
   const v = $("view"), t = $("top");
   for (const el of [v, t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
   [...v.children].slice(0, 10).forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); void c.offsetWidth; c.classList.add("rise"); });
-  countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v); ladderFx(v);
+  countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v); ladderFx(v); pfxScan(v); tabFrost();
 }
 /* G1 (1.75.0): the days of a Plan week are dealt out from the header, one after the other, each with a small turn */
 function dealDays(root, from) {
@@ -403,6 +413,10 @@ function growBars(root) {
   [...root.querySelectorAll('i[style*="width"]')].slice(0, 40).forEach((b, k) => {
     if (!b.offsetWidth) return;
     b.animate([{ transform: "scaleX(0)", transformOrigin: "0 50%" }, { transform: "none", transformOrigin: "0 50%" }], { duration: 700, delay: 160 + Math.min(k, 12) * 35, easing: E, fill: "backwards" });
+    // CH5: the number beside a bar counts up while the bar grows
+    const v = b.closest(".bar")?.querySelector(".v") || b.closest("[data-sg]")?.querySelector(".sgv"), txt = v ? v.textContent.trim() : "";
+    if (v && /^\d+(\.\d)?$/.test(txt)) { const end = parseFloat(txt), dec = txt.includes(".") ? 1 : 0, d0 = 160 + Math.min(k, 12) * 35; v.textContent = (0).toFixed(dec);
+      setTimeout(() => { const t0 = performance.now(), step = now => { const q = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - q, 3); v.textContent = q < 1 ? (end * e).toFixed(dec) : txt; if (q < 1 && v.isConnected) requestAnimationFrame(step); }; requestAnimationFrame(step); }, d0); }
   });
   root.querySelectorAll(".days button.done, .dayprog .ok").forEach((d, k) => {
     d.animate([{ transform: "scale(1.45) rotate(-6deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 360, delay: 260 + k * 90, easing: E, fill: "backwards" });
@@ -549,8 +563,8 @@ function dayMuscles(i) {
 const soreFields = i => hiddenF("SORE") ? [] : dayMuscles(i).filter(g => soreCol()[g]).map((g, k) => [soreCol()[g] || "s:" + g, "Soreness: " + g.toLowerCase(), k ? "" : "1 = none, 5 = very", "scale", { min: 1, max: 5 }]);
 // the fields of a section for one day: the soreness placeholder becomes one row per muscle trained that day
 // "Session done" (type session) fills itself from the first logged set, so it is not shown or counted
-// Hunger (1.90.0, rule R9): asked only in a cut, because only there does the answer change a suggestion. Kept on this phone.
-const fieldsOf = (key, i) => F[key].flatMap(f => f[3] === "sorelist" ? soreFields(i) : f[3] === "hunglist" ? (goalMode() === "cut" && !hiddenF("HUNG") ? [["s:hunger", "Hunger", "1 = none, 5 = very hungry", "scale", { min: 1, max: 5 }]] : []) : f[3] === "session" ? [] : [f]);
+// Hunger (rule R9): asked only in a cut, because only there does the answer change a suggestion. Daily column BL since 1.99.0.
+const fieldsOf = (key, i) => F[key].flatMap(f => f[3] === "sorelist" ? soreFields(i) : f[3] === "hunglist" ? (goalMode() === "cut" && !hiddenF("HUNG") ? [["BL", "Hunger", "1 = none, 5 = very hungry", "scale", { min: 1, max: 5 }]] : []) : f[3] === "session" ? [] : [f]);
 function hoursIn(v) {
   const s = String(v).trim(); if (!s) return "";
   const m = s.match(/^(\d{1,2})\s*[:h]\s*(\d{1,2})\s*m?$/i);
@@ -1035,14 +1049,37 @@ function r3Of(x) {
   if (!r3Memo.has(x)) r3Memo.set(x, r3Calc(x));
   return r3Memo.get(x);
 }
+/* R12, back after a gap (Recovery Encyclopedia 22.6, 23.3, 24.3; detraining is Grade B, the numbers are Grade D).
+   The gap is counted per muscle group from the "Done at" stamps (Log AV), so it is known only for sessions logged
+   since 1.99.0. Days since that muscle was last trained: under 14 = no change; 14-27 = about 10% less load and 1 set
+   fewer; 28+ = half the sets and about 25% less load. (84+ in the research is a new novice block: not built, it
+   gets the 28+ rule.) No failure set and no first-set rule in that session; it is left out of the lift trend (24.5).
+   Time-of-day match (Part 10): the first-set rule compares only sessions within 3 h of the usual start time. */
+const atMs = y => { const t = y.at ? Date.parse(y.at) : NaN; return isFinite(t) ? t : null; };
+const atHour = y => { const m = /T(\d\d):(\d\d)/.exec(y.at || ""); return m ? +m[1] + +m[2] / 60 : null; };
+let gapMemo = null;
+function gapOf(x) {
+  if (!gapMemo) { gapMemo = new Map(); queueMicrotask(() => { gapMemo = null; }); }
+  if (gapMemo.has(x)) return gapMemo.get(x);
+  const g = exInfo(x).group, ref = atMs(x) ?? (loggedSets(x) ? null : Date.now()); let out = 0;
+  if (g && ref != null && x.week >= 1) { let last = null;
+    for (const y of rows) { if (y.week === x.week && y.day === x.day) continue; const t = atMs(y); if (t == null || t >= ref || (last != null && t <= last) || exInfo(y).group !== g) continue; last = t; }
+    if (last != null) { const d0 = new Date(last), d1 = new Date(ref); d0.setHours(0, 0, 0, 0); d1.setHours(0, 0, 0, 0); const days = Math.round((d1 - d0) / dayMs); if (days >= 14) out = days; } }
+  gapMemo.set(x, out); return out;
+}
+function gapLoad(x, w, days) { const st = stepFor(x, w), W = snapFrom(w * (days >= 28 ? 0.75 : 0.9), w, st); return W < w ? W : Math.max(st, w - st); }
 const painHi = y => /\bP([3-9]|10)\b/.test(y.flag || "");   // pain 3+ on the lift: it never feeds the readiness rules (R11)
 const illSess = y => { const il = settings.ill, k = y.week + "|" + y.day; return !!il && (il.s2 === k || il.s3 === k); };   // a step-back session (R10)
 function r3Calc(x) {
-  if (x.week < 3 || isDl(x.week) || painHi(x) || illSess(x)) return null;
+  if (x.week < 3 || isDl(x.week) || painHi(x) || illSess(x) || gapOf(x)) return null;
   const f = firstSet(x); if (!f) return null;
   // an earlier session that was itself under par is not part of "expected": without this a lasting drop flags only once
-  const prior = rows.filter(y => y !== x && y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && !isDl(y.week) && !painHi(y) && !illSess(y) && loggedSets(y) && dnum(x) - dnum(y) <= 21 && !r3Of(y))
-    .sort((a, b) => tkey(b) - tkey(a)).slice(0, 3).map(firstSet).filter(Boolean);
+  const prior0 = rows.filter(y => y !== x && y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && !isDl(y.week) && !painHi(y) && !illSess(y) && loggedSets(y) && dnum(x) - dnum(y) <= 21 && !r3Of(y))
+    .sort((a, b) => tkey(b) - tkey(a));
+  // time-of-day match: with 2 or more stamped earlier sessions, their median hour is the usual time
+  const hs = prior0.map(atHour).filter(h => h != null).sort((a, b) => a - b), usual = hs.length >= 2 ? (hs[(hs.length - 1) >> 1] + hs[hs.length >> 1]) / 2 : null, far = y => { const h = atHour(y); return usual != null && h != null && Math.abs(h - usual) > 3; };
+  if (far(x)) return null;
+  const prior = prior0.filter(y => !far(y)).slice(0, 3).map(firstSet).filter(Boolean);
   if (prior.length < 2) return null;
   const avg = a => a.reduce((t, v) => t + v, 0) / a.length;
   const same = prior.filter(p => p.w === f.w && p.q === f.q), short = same.length >= 2 ? avg(same.map(p => p.r)) - f.r : null, drop = 1 - f.e / avg(prior.map(p => p.e));
@@ -1165,7 +1202,7 @@ function warmup(x, W) {   // full ramp only at the start of the session; already
 }
 /* failure-set calibration (plan): one set to failure per machine or isolation exercise every 3-4 weeks, from week 3 */
 function failDue(x) {
-  if (x.week < 3 || isDl(x.week) || x.lpd || x.capped || x.r3cut || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
+  if (x.week < 3 || isDl(x.week) || x.gap || x.lpd || x.capped || x.r3cut || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
   const past = sessionsOf(x); if (!past.length) return false;
   const lastF = past.find(y => y.s.some(z => z.reps !== "" && num(z.rir) === 0));
   return !lastF || x.week - lastF.week >= 3;
@@ -1577,6 +1614,7 @@ function card(x, i) {
   const r3own = x.r3cut && r3Mode(x.week, x.day).some(e => e.r === x.r) ? r3Of(x) : null;   // this exercise set the rule off: the rest of its sets go lighter
   if (r3own) co = { ...co, none: false, load: r3Load(x, r3own.w), reps: co.reps || clo, why: "↓ 5–10% for the rest of today · first set came in under your recent sessions" };
   else if (x.r3cut && !loggedSets(x) && co.load != null && !co.none) co = { ...co, load: r3Load(x, co.load), why: "↓ 5–10% today · an earlier first set came in under your recent sessions" };
+  else if (x.gap && !loggedSets(x) && co.load != null && !co.none) co = { ...co, load: gapLoad(x, co.load, x.gap), why: `↓ about ${x.gap >= 28 ? 25 : 10}% today · ${exInfo(x).group ? exInfo(x).group.toLowerCase() : "this muscle"} last trained ${x.gap} days ago` };
   const loadVal = (r3own && loggedSets(x) === 1 && !isTA(x) ? fmtKg(co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || ""));
   const wu = warmup(x, num(loadVal)), uni = isUni(x);
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
@@ -1837,6 +1875,8 @@ function applyMode() {
     else { x.sets = Math.max(n, 1, x.sets - (x.sets === x.setsBase ? 1 : 0)); x.modeNote = "first set under par · 1 set fewer"; rir2(x, "first set under par"); x.r3cut = true; }
   }
   if (cap) rs.forEach(x => { x.capped = true; rir2(x, "effort cap today"); });
+  rs.forEach(x => { const d = gapOf(x); x.gap = d; if (!d || x.lpd === "skip") return; const n = loggedSets(x);   // R12
+    x.sets = Math.max(n, 1, Math.min(x.sets, d >= 28 ? Math.round(x.setsBase * 0.5) : x.setsBase - 1)); if (!x.modeNote) x.modeNote = `back after ${d} days · ${d >= 28 ? "half the sets" : "1 set fewer"}`; });
   const ill = illState(week, day);   // R10 return steps: fewer sets and more reps in reserve; logged sets always stay
   if (ill && (ill.stage === 2 || ill.stage === 3)) rs.forEach(x => { if (x.lpd === "skip") return; const n = Math.max(loggedSets(x), 1, Math.ceil(x.setsBase * (ill.stage === 2 ? 0.5 : 0.75)));
     if (n < x.sets) { x.sets = n; x.modeNote = "step back in"; } const need = ill.stage === 2 ? 4 : 2; if (rirT(x.rir) < need) { x.rir = String(need); x.rirNote = "step back in"; } x.capped = true; });
@@ -1873,7 +1913,7 @@ function viewTrain() {
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
-  if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey())) { $("view").innerHTML = sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); return; }
+  if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey())) { $("view").innerHTML = sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); return; }
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button><button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button></section>`;
   $("view").innerHTML = rs.length ? `<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b> ${g.length > 2 ? `Giant set: one set of ${g.map(y => esc(shortName(y))).join(", then ")}, with no rest between. Then rest. Repeat.` : `One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat. <button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
   const deck = $("deck"); if (!deck) return;
@@ -1922,9 +1962,11 @@ const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(","
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
 const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || x.load));
 const sLoad = (x, z) => num(z.load) ?? num(x.load);
+const nowStamp = () => { const d = new Date(); return isoDay(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 async function writeLog(x, kind) {
-  const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AU${x.r}`, values: [["'" + sideStr(x), textSafe(vrJoin(x)), varStr(x)]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => z.part || "")] }]
-    : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }]
+  if (kind === "sets" || kind === "all") { if (!loggedSets(x)) x.at = ""; else if (!x.at) x.at = nowStamp(); }   // Done at: when the first set of the row was logged
+  const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), textSafe(vrJoin(x)), varStr(x), x.at ? "'" + x.at : ""]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => z.part || "")] }]
+    : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AV${x.r}`, values: [[x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   cacheLog(x);
   const ok = await enqueue(data);
@@ -1936,7 +1978,7 @@ async function writeLog(x, kind) {
 function cacheLog(x) {
   const v = D.log[x.r - 5] || (D.log[x.r - 5] = []); while (v.length < 23) v.push("");
   [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
-  while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 47) v.push(""); v[46] = varStr(x);
+  while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 48) v.push(""); v[46] = varStr(x); v[47] = x.at || "";
   ls.set("gl.cache", D);
 }
 function markSessionDone() {
@@ -2049,7 +2091,7 @@ function soreAbove(w, g) {
 function liftTrend(w, thr) {
   const end = (w - 1) * 7 + 6, by = {};
   for (const y of rows) {
-    if (y.week < 1 || isDl(y.week) || !loggedSets(y) || painHi(y) || illSess(y)) continue;
+    if (y.week < 1 || isDl(y.week) || !loggedSets(y) || painHi(y) || illSess(y) || gapOf(y)) continue;
     const d = dnum(y); if (d > end || end - d > 21) continue;
     const f = firstSet(y); if (!f) continue;
     (by[y.plain + "|" + vk(y)] = by[y.plain + "|" + vk(y)] || []).push({ d, e: f.e, n: y.plain });
@@ -2073,6 +2115,7 @@ function deloadSug(w) {
   const next = w + 1, dl = settings.deloadW || []; if (!D || w < 4 || next > 24 || isDl(next)) return dl.includes(next) ? { on: next } : null;
   const i = rvEndIdx(w), lastDl = Math.max(0, ...[9, ...dl].filter(v => v < next)), userDl = Math.max(0, ...dl.filter(v => v < next));
   for (let k = 0; k < 14; k++) if (illOut(i - k)) return null;
+  { const end = (w - 1) * 7 + 6; if (rows.some(y => y.week >= 1 && loggedSets(y) && dnum(y) <= end && end - dnum(y) <= 21 && gapOf(y))) return null; }   // 24.5: 21 days after a gap of 14 days or more
   const cut = goalMode() === "cut", base = (settings.deloadBase || {})[userDl];
   if (userDl && w === userDl + 2 && base) {   // level 3
     const end = (w - 1) * 7 + 6, still = Object.entries(base).filter(([n, e0]) => { const ys = rows.filter(y => y.plain === n && y.week > userDl && dnum(y) <= end && loggedSets(y) && firstSet(y)).sort((a, b) => dnum(b) - dnum(a)); return ys.length && firstSet(ys[0]).e < e0 * 0.975; }).map(([n]) => n);
@@ -2086,7 +2129,7 @@ function deloadSug(w) {
   if (r7Support(i) < 7) return null;
   return { lvl: 2, next, lifts, cut };
 }
-const hungerBase = i => baseStat(i, d => illOut(d) ? null : num(dval(d, "s:hunger")), { floor: 0.5, need: 10, bad: 1 });
+const hungerBase = i => baseStat(i, d => illOut(d) ? null : num(dval(d, "BL")), { floor: 0.5, need: 10, bad: 1 });
 function maintSug(w) {
   if (!D || goalMode() !== "cut") return null;
   const mw = settings.maintWk, t = isoDay(today0());
@@ -2205,7 +2248,7 @@ function bwProjection(avg, tIdx) {
 }
 function lineChart(pts, avg, proj) {
   const W = 340, H = 140, L = 30, R = 8, T = 10, B = 22;
-  const all = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[1]); if (!all.length) return ghostChart("Two weigh-ins to draw this line.");
+  const all = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[1]); if (!all.length) return `<div class="empty" style="padding:20px">No weigh-ins yet.</div>`;
   const xs = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 6);
   let y0 = Math.floor(Math.min(...all) - .5), y1 = Math.ceil(Math.max(...all) + .5);
   const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
@@ -2225,12 +2268,6 @@ function spark(vals) {
   const W = 80, H = 24, ys = v.map(p => p[1]), a = Math.min(...ys), b = Math.max(...ys) || a + 1, xm = v[v.length - 1][0] || 1;
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline fill="none" stroke="var(--red)" stroke-width="2" points="${v.map(p => (p[0] / xm * (W - 4) + 2) + "," + (H - 3 - (p[1] - a) / ((b - a) || 1) * (H - 6))).join(" ")}"/></svg>`;
 }
-/* TR4: when the load changes, plates that are new slide onto the row from the right, biggest first. */
-function platesFx(cardEl, was) {
-  if (reduceMotion) return;
-  const now = [...cardEl.querySelectorAll("[data-plates] .plates > .pl")]; let k = 0; while (k < now.length && k < was.length && now[k].textContent === was[k]) k++;
-  now.slice(k).forEach((e, j) => e.animate && e.animate([{ transform: "translateX(26px) scale(.7)", opacity: 0 }, { transform: "translateX(-2px) scale(1.06)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 300, delay: j * 70, easing: "cubic-bezier(.3,1.3,.5,1)", fill: "backwards" }));
-}
 /* TR7: a thin bar under the reps field. The grey mark is last time's reps; your bar grows as you type and turns gold when you pass it
    (only at the same load or more). */
 function raceStyle(last, mine) { const top = Math.max(last, mine, 1) * 1.25; return `--rg:${(last / top * 100).toFixed(1)}%;--ry:${(Math.min(mine, top) / top * 100).toFixed(1)}%`; }
@@ -2241,10 +2278,6 @@ document.addEventListener("input", ev => {
   const beat = okLoad && mine > last, had = el.classList.contains("beat"); el.classList.toggle("beat", beat);
   if (beat && !had) { haptic("ok"); if (!reduceMotion && el.animate) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.3,1.3,.5,1)" }); }
 });
-/* CH15: a chart with no data yet shows a dotted ghost line that breathes, with what it needs. */
-function ghostChart(msg) {
-  return `<div class="ghostc"><svg class="ghost" viewBox="0 0 340 90" aria-hidden="true"><polyline points="10,70 60,62 110,66 160,50 210,44 260,36 330,22"/></svg><div class="hint">${esc(msg)}</div></div>`;
-}
 /* CH4: drag a finger across a chart: a ruler snaps to each point with a tick, and its value shows above. */
 function scrubAt(svg, ev) {
   let P; try { P = JSON.parse(svg.dataset.scrub); } catch (_) { return; } if (!P || P.length < 2) return;
@@ -2268,9 +2301,10 @@ document.addEventListener("pointerleave", ev => { const s = ev.target.closest?.(
 function viewProgress() {
   if (pWeek == null) pWeek = progWeekDefault();
   const w = pWeek;
-  const sub = ["overview", "strength", "body", "review"].includes(subRoute) ? subRoute : "overview";
+  const sub = ["overview", "strength", "pl", "body", "review"].includes(subRoute) ? subRoute : "overview";
   $("top").innerHTML = head("Progress", `Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}`,
-    `<div class="row2">${stepper("pdown", "pup", w === 0 ? "Intro" : "Week " + w)}</div>${segs("progress", sub, [["overview", "Overview"], ["strength", "Strength"], ["body", "Body"], ["review", "Review"]])}`);
+    `<div class="row2">${stepper("pdown", "pup", w === 0 ? "Intro" : "Week " + w)}</div>${segs("progress", sub, [["overview", "Overview"], ["strength", "Strength"], ["pl", "SBD"], ["body", "Body"], ["review", "Review"]])}`);
+  if (sub === "pl") { $("view").innerHTML = plView(); return; }   // powerlifting section, part 1
   let h = "";
   const S = {};
   // week in a nutshell
@@ -2335,7 +2369,7 @@ function viewProgress() {
   const exs = [...new Set(rows.filter(loggedSets).map(x => x.plain))].sort();
   S.exlist = `<section class="card"><details class="more big"><summary><h2>Every exercise</h2><span class="sub">${exs.length} · tap for history</span></summary><div class="plist exgrid">${exs.map(n => `<button type="button" data-hist="${esc(n)}"><b>${esc(nice(n))}</b><span>${(k => k + (k === 1 ? " session" : " sessions"))(sessionsOf({ plain: n, week: 99, day: "D6" }).length)}</span></button>`).join("") || `<p class="sub">Nothing logged yet.</p>`}</div></details></section>`;
   const st = streaks(), bd = badges(), recs = records(), bdNew = ls.get("gl.badgesNew", []) || [];
-  S.streak = `<section class="card"><div class="kpis"><div class="kpi"><div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
+  S.streak = `<section class="card"><div class="kpis"><div class="kpi kfire">${streakFire(st.train)}<div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
     ${[...new Set(bd.map(b => b[0]))].map(f => `<div class="bdfam"><b>${f}</b><div class="badges">${bd.filter(b => b[0] === f).map(([, n, ok, r]) => `<span class="badge ${ok ? "ok" : "lock"}${ok && bdNew.includes(n) ? " bnew" : ""}" ${ok && bdNew.includes(n) ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : ""} style="--rc:${rarityCol(r)}" title="${RARITY_N[r]}">${ok ? "✓ " : ""}${esc(n)}</span>`).join("")}</div></div>`).join("")}
     <div class="rlegend">${RARITY.map((_, k) => `<span><i style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, and bests on a hard day (low sleep, red recovery, a deficit, a comeback).</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(nice(keyOf(r.y)) + (vk(r.y) ? " @ " + vk(r.y) : ""))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet.</p>`}</section>`;
@@ -2583,7 +2617,7 @@ document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-bnew]"); if (!b) return;
   ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(n => n !== b.dataset.bnew));
   b.classList.remove("bnew"); b.removeAttribute("data-bnew"); b.removeAttribute("role"); b.removeAttribute("tabindex"); b.removeAttribute("aria-label");
-  haptic("ok"); celebrate(b, 16);
+  haptic("ok"); celebrate(b, 16); pfxAt(b, "pickups/chest-open", {}, { ramp: "gold", scale: 1.1, speed: 1.7, dy: -34 });   // PX2
 });
 // one pop-up at a time, 3 s each; more than 3 waiting become one "and N more"
 function badgeShow() {
@@ -2592,6 +2626,7 @@ function badgeShow() {
   const n = bdQueue.length > 3 ? bdQueue.length : 1, items = bdQueue.splice(0, n);
   el.innerHTML = `<i aria-hidden="true">★</i><span><b>${n > 1 ? n + " badges unlocked" : "Badge unlocked"}</b>${esc(n > 1 ? items.slice(0, 2).join(" · ") + " and " + (n - 2) + " more" : items[0])}</span>`;
   el.classList.add("on"); haptic && haptic("ok"); clearTimeout(el._t);
+  setTimeout(() => pfxAt(el, "ui/achievement", { text: n > 1 ? n + " BADGES" : (items[0].length <= 14 ? items[0].toUpperCase() : "NEW BADGE") }, { ramp: "gold", scale: 1.3, dy: -62 }), 380);   // PX21
   el._t = setTimeout(() => { el.classList.remove("on"); setTimeout(badgeShow, 450); }, 3000);
 }
 /* Badges (1.31.0): only from real progress. [family, name, earned, rarity 0-5]. Rarity uses the game ladder: grey common,
@@ -3220,6 +3255,12 @@ const sessFinished = (w, d) => dayDone(w, d) || (dayRows(w, d).some(loggedSets) 
 // 15 Dec 20:31 (Kyle): the exercise list folds; no "in the books" card; the exercise bar goes once the session is done
 let sdExOpen = false;
 document.addEventListener("toggle", ev => { if (ev.target.matches?.("[data-sdex]")) sdExOpen = ev.target.open; }, true);
+/* PX7: the first time a finished session shows, a ribbon unrolls over the card and then goes. */
+const sdRibbonSeen = new Set();
+function sdRibbon(end) {
+  const k = sessKey(); if (reduceMotion || sdRibbonSeen.has(k) || !end || Date.now() - end > 120000) return ""; sdRibbonSeen.add(k);   // only right after the last set
+  return `<canvas class="pfxrib" data-pfx="ui/quest-complete|orange|1.5" data-once="1" data-pfxo='{"text":"SESSION DONE"}' aria-hidden="true"></canvas>`;
+}
 function sessDone(rs, sl) {
   const m = ls.get("gl.sess", {})[sessKey()] || {}, done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), plan = rs.reduce((a, x) => a + x.sets, 0);
   const hard = rs.reduce((a, x) => a + (num(x.hard) || 0), 0), prs = rs.filter(isPR), mins = m.start && m.end ? Math.max(1, Math.round((m.end - m.start) / 60000)) : null;
@@ -3227,10 +3268,10 @@ function sessDone(rs, sl) {
   const codes = week === 0 ? ["I1", "I2", "I3"] : weekCodes(), fin = codes.filter(c => sessFinished(week, c));
   const nm = c => (week === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(/[:\-–]/)[0].trim();
   const left = codes.filter(c => !fin.includes(c) && !sessPast(week, c));
-  return `<section class="card sdone"><div class="sdtop"><span class="sdtick" aria-hidden="true">✓</span><div><div class="nutlabel">Session done</div><h2>${esc(nm(day))}</h2></div></div>
+  return `<section class="card sdone">${sdRibbon(m.end)}<div class="sdtop"><span class="sdtick" aria-hidden="true">✓</span><div><div class="nutlabel">Session done</div><h2>${esc(nm(day))}</h2></div></div>
     <div class="kpis"><div class="kpi"><div class="v">${done}<small>/${plan}</small></div><div class="l">Sets</div></div><div class="kpi"><div class="v">${Math.round(hard * 10) / 10}</div><div class="l">Hard sets</div></div><div class="kpi"><div class="v">${mins ?? "–"}</div><div class="l">Minutes</div></div><div class="kpi"><div class="v">${(vol / 1000).toFixed(1)}</div><div class="l">Tonnes</div></div></div>
     ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))}</span>`).join("")}</div>` : ""}
-    <p class="sub sdnext">${left.length ? `Next: ${esc(nm(left[0]))}${week ? " on " + esc(wdName(left[0])) : ""}.` : (week === 0 ? "Intro done." : "Every session this week is done.")}</p>
+    <p class="sub sdnext">${left.length ? `Next: ${esc(nm(left[0]))}${week ? " on " + esc(wdName(left[0])) : ""}.` : (week === 0 ? "Intro done." : `Every session this week is done.<canvas class="pfxstar" data-pfx="pickups/power-star|gold|.5" data-loop="1" aria-hidden="true"></canvas>`)}</p>
     <div class="ssbtns"><button type="button" class="btn alt" data-act="sdrecap">Recap</button><button type="button" class="btn alt" data-act="shareSession">Share</button></div></section>
     <details class="card sdex" data-sdex ${sdExOpen ? "open" : ""}><summary><h2>Exercises</h2><span class="sub">${sl.length} · tap one to see or change its sets</span></summary><div class="sdlist">${sl.map((g, k) => g.map(x => `<button type="button" data-act="sdopen" data-k="${k}"><b>${esc(shortName(x))}${isPR(x) ? ' <span class="sdpb">PB</span>' : ""}</b><span>${loggedSets(x) ? esc(relabel(mk(x), setsText(x))) : "Not done"}</span><i aria-hidden="true">›</i></button>`).join("")).join("")}</div></details>`;
 }
@@ -3263,7 +3304,7 @@ function freshAsk(x) {
 }
 function liveCalibrate(x, k) {
   x._bump = null;
-  if (k >= x.sets - 1 || isDl(x.week)) return;
+  if (k >= x.sets - 1 || isDl(x.week) || x.gap) return;
   if (x.s[k].v === "str") return;   // strength set: no "go lower / go higher" from a near-max single
   const z = x.s[k], q = +z.rir > 4 ? +z.rir : +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
   const c = w * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), target = Math.max(lo, Math.min(hi, coach(x).reps || lo));
@@ -3516,7 +3557,7 @@ document.addEventListener("change", async ev => {
   // train
   const cardEl = el.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i];
-  if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(el.value)), was = pl ? [...pl.querySelectorAll(".plates > .pl")].map(e => e.textContent) : []; if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); platesFx(cardEl, was); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(el.value)) || "<span data-wu></span>"; return; }
+  if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(el.value)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(el.value)) || "<span data-wu></span>"; return; }
   if (el.dataset.a === "horn") return;
   if (el.dataset.a === "variant") { const c = el.closest(".card[data-i]"); eqOpen.add(x.plain); if (el.value === "__new") x._vnew = true; else { x._vnew = false; setVariant(x, el.value); } if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
   if (el.dataset.a === "sides") { const mp0 = minPlate(mk(x)); saveMach(mk(x), { 8: el.value }); if (mp0) saveMach(mk(x), { 3: plateStep(mk(x), mp0) }); x._sidehint = el.value === "uni"; const c = el.closest(".card[data-i]"); if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
@@ -3595,16 +3636,76 @@ async function spGet(path) {
 /* the tick lands like a stamp on the set that was saved just now */
 function savedFx(i, k, t0) {
   const dt = Date.now() - t0; if (reduceMotion || dt > 600) return;
-  const el = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`); if (el) { el.style.setProperty("--fxd", -dt + "ms"); el.classList.add("justsaved"); }
+  const el = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`); if (el) { el.style.setProperty("--fxd", -dt + "ms"); el.classList.add("justsaved"); pfxAt(el.querySelector(".tick, .ok, button") || el, "pickups/collect-burst", {}, { ramp: "cyan", scale: 0.9, smooth: true, dy: 26 }); }   // PX36
 }
 /* a set that makes a new best gets a sticker slapped on its card (motion lab E2). The sticker sits above the page,
    so it stays when the card is drawn again. With reduced motion it shows and goes with no movement. */
+/* ===== Pixel effects, game layer only (new bests, streaks, badges, cards, session end). pfx.js loads on first use.
+   pfxPlay(canvas, name, options, cfg) draws one pixelfx effect; cfg: ramp (brand colour), scale (css px per effect px),
+   smooth (soft look), loop, speed, onEnd. pfxAt(el, ...) plays a one-shot centred over an element and removes itself. ===== */
+const PFX_RAMP = { orange: ["#140804", "#4a1606", "#a8300e", "#FF5A1F", "#ff9a5c", "#ffd2b0", "#fff6ee"], cyan: ["#031416", "#073c40", "#0E9EA4", "#19D3DA", "#8cf2f4", "#e8ffff"], pink: ["#16020a", "#4a0626", "#a8124e", "#FF2E7E", "#ff8ab4", "#ffe0ec"], gold: ["#140c00", "#4a3000", "#a86c00", "#E8A100", "#ffd25a", "#fff4c8"], mono: ["#0e0e0e", "#3a3833", "#7a756c", "#b9b3a6", "#ECE8DF", "#ffffff"] };
+let pfxWait = null;
+function pfxLoad() {
+  return pfxWait || (pfxWait = new Promise((ok, no) => { if (window.GNPFX) return ok();
+    const sc = document.createElement("script"); sc.src = "pfx.js?v=" + (CFG.version || ""); sc.onload = () => ok(); sc.onerror = () => { pfxWait = null; no(new Error("pfx.js did not load")); }; document.head.append(sc); }));
+}
+function pfxPal(def, ramp) {
+  const r = PFX_RAMP[ramp], hx = c => [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)), lum = c => { const [a, b, d] = hx(c); return (0.299 * a + 0.587 * b + 0.114 * d) / 255; };
+  return def.map(c => { const t = Math.min(0.999, lum(c)) * (r.length - 1), k = Math.floor(t), A = hx(r[k]), B = hx(r[k + 1]); return "#" + A.map((v, n) => Math.round(v + (B[n] - v) * (t - k)).toString(16).padStart(2, "0")).join(""); });
+}
+function pfxPlay(cv, name, o = {}, cfg = {}) {
+  let stopped = false, raf = 0;
+  pfxLoad().then(() => {
+    if (stopped || !cv.isConnected) return;
+    const P = window.GNPFX, mod = P.fx[name]; if (!mod) return;
+    const m = mod.meta, [w, h] = m.size, [ox, oy] = m.origin || [w / 2, h / 2], opts = Object.assign({ x: ox, y: oy }, o), sc = cfg.scale || 2;
+    if (cfg.ramp && m.options && m.options.palette) opts.palette = pfxPal(m.options.palette, cfg.ramp);
+    cv.width = w; cv.height = h; cv.style.width = w * sc + "px"; cv.style.height = h * sc + "px"; cv.style.imageRendering = cfg.smooth ? "auto" : "pixelated"; if (cfg.smooth) cv.style.filter = "blur(.6px) saturate(1.15)";
+    const g = cv.getContext("2d"), fr = P.createFrame(w, h), img = new ImageData(w, h), fx = P.createFx(mod, opts), dur = m.duration || 1;
+    const paint = () => { P.clearFrame(fr); fx.draw(fr); P.composite(fr, img.data, null); g.putImageData(img, 0, 0); };
+    if (reduceMotion) { fx.update(dur * 0.6); paint(); return; }   // one still frame
+    let last = performance.now();
+    const step = t => { if (stopped) return; if (!cv.isConnected) { stopped = true; return; }
+      try { const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; fx.update(dt * (cfg.speed || 1)); paint();
+        if (!(m.loop || cfg.loop) && fx.t >= dur + 0.05) { stopped = true; cfg.onEnd && cfg.onEnd(); return; } raf = requestAnimationFrame(step);
+      } catch (e) { stopped = true; cfg.onEnd && cfg.onEnd(); } };
+    raf = requestAnimationFrame(step);
+  }).catch(() => { cfg.onEnd && cfg.onEnd(); });
+  return () => { stopped = true; cancelAnimationFrame(raf); };
+}
+function pfxAt(el, name, o, cfg = {}) {
+  if (reduceMotion || !el) return;
+  const r = el.getBoundingClientRect(), cv = document.createElement("canvas"); cv.className = "pfxfly"; cv.setAttribute("aria-hidden", "true");
+  cv.style.left = (r.left + r.width / 2 + (cfg.dx || 0)) + "px"; cv.style.top = (r.top + r.height / 2 + (cfg.dy || 0)) + "px";
+  document.body.append(cv); pfxPlay(cv, name, o, Object.assign({}, cfg, { onEnd: () => cv.remove() })); setTimeout(() => cv.remove(), 8000);
+}
+/* loops that sit in a page (data-pfx="name|ramp|scale|smooth"): started after each render */
+function pfxScan(root) {
+  (root || document).querySelectorAll("canvas[data-pfx]:not([data-on])").forEach(cv => { cv.dataset.on = "1"; const [name, ramp, sc, sm] = cv.dataset.pfx.split("|");
+    let o = {}; try { o = JSON.parse(cv.dataset.pfxo || "{}"); } catch (_) {}
+    pfxPlay(cv, name, o, { ramp: ramp || "", scale: +sc || 1, smooth: sm === "1", loop: cv.dataset.loop === "1", onEnd: () => { if (cv.dataset.once === "1") cv.remove(); } }); });
+}
+/* PX8, PX9: a fire beside the session streak. It grows with the streak; from 30 it is a brazier. No fire under 2 (a broken streak shows nothing). */
+/* PX33: on a rest day the Train tab is iced over; it thaws on the next training day. */
+function tabFrost() {
+  const a = document.querySelector('#tabs a[data-r="train"]'); if (!a || !D) return;
+  let rest = false; try { const p = planFor(today0()); rest = !!p && !p.pre && !p.code && rows.some(loggedSets); } catch (_) {}
+  const cv = a.querySelector("canvas.pfxfrost");
+  if (rest && !cv) { a.insertAdjacentHTML("beforeend", `<canvas class="pfxfrost" data-pfx="status/frozen|cyan|.6" aria-hidden="true"></canvas>`); a.classList.add("iced"); pfxScan(a); }
+  else if (!rest && cv) { cv.remove(); a.classList.remove("iced"); }
+}
+function streakFire(n) {
+  if (n < 2) return "";
+  return n >= 30 ? `<canvas class="pfxfire big" data-pfx="fire/brazier|orange|.36" aria-hidden="true"></canvas>`
+    : `<canvas class="pfxfire" data-pfx="fire/campfire|orange|${(0.22 + Math.min(n, 29) / 29 * 0.16).toFixed(2)}" data-pfxo='{"height":${Math.round(14 + Math.min(n, 29) / 29 * 14)}}' aria-hidden="true"></canvas>`;
+}
 function pbFx(i) {
   const card = document.querySelector(`.card[data-i="${i}"]`); if (!card) return;
   const r = card.getBoundingClientRect(), el = document.createElement("div");
   el.className = "pbstick"; el.setAttribute("role", "status"); el.textContent = "New best"; haptic("pb");
   el.style.left = Math.max(8, r.right - 132) + "px"; el.style.top = Math.max(70, Math.min(innerHeight - 160, r.top + 10)) + "px";
   document.body.append(el); haptic("ok"); celebrate(el, 18);
+  pfxAt(el, "ui/crit-number", { text: "PB!", label: "NEW" }, { ramp: "orange", scale: 1.5, dx: -70, dy: 70 });   // PX1
   setTimeout(() => el.classList.add("off"), 2400); setTimeout(() => el.remove(), 2900);
 }
 function stampSet(x, k, co) {
@@ -4282,7 +4383,8 @@ function showOnboarding() {
     act: settings.activity || "", age: num(settings.age) || 30, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "" };
   if (!ob.wdays.length && ob.days) ob.wdays = (SPLIT_DAYS[ob.days] || []).slice();
   let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
-  el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div></div>
+  el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div><div class="obans" id="obChips" aria-hidden="true"></div></div>
+    <div class="obdepth" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="obstage" id="obStage"></div>
     <div class="obfoot"><button type="button" class="btn obgo" data-ob="next" id="obGo">Continue</button><button type="button" class="linkbtn obskip" data-ob="skip" id="obSkip">I have used it before</button></div></div>`;
   obShow();
@@ -4309,6 +4411,66 @@ function obFoot() {
   el.querySelector(".obback").style.visibility = ob.step ? "visible" : "hidden";
   el.querySelectorAll(".obprog i").forEach((p, n) => p.classList.toggle("on", n < ob.step));
   el.querySelector(".obbar").classList.toggle("hide", k === "hello");
+  el.style.setProperty("--obs", ob.step); obChips();
+}
+/* OB19: your answers pile up as small chips under the progress bar. OB26: on the last page they drop into the page.
+   OB23: three dim shapes behind the pages move slower than the page (CSS, from --obs). */
+/* OB9: the goals you pick stand in a row in pick order; a new one flies up from its tile. */
+function obGstack() {
+  return ob.goals.length ? ob.goals.map((g, n) => `<span data-g="${g}"><em>${n + 1}</em>${esc((GOALS.find(x => x[0] === g) || [])[1] || g)}</span>`).join("") : "Pick all that fit. Your first pick leads.";
+}
+function obGstackFx(btn, g, added) {
+  const box = $("obGstack"); if (!box) return;
+  box.innerHTML = obGstack(); const pill = box.querySelector(`[data-g="${g}"]`);
+  if (!added || !pill || reduceMotion || !pill.animate) return;
+  const a = btn.getBoundingClientRect(), p = pill.getBoundingClientRect();
+  pill.animate([{ transform: `translate(${(a.left + a.width / 2 - p.left - p.width / 2).toFixed(0)}px,${(a.top + a.height / 2 - p.top).toFixed(0)}px) scale(1.5)`, opacity: .2 }, { transform: "translate(0,-4px) scale(1.06)", opacity: 1, offset: .75 }, { transform: "none", opacity: 1 }], { duration: 460, easing: "cubic-bezier(.3,.9,.4,1)" });
+}
+/* OB12: the experience answers stand as stairs; a marker hops to the step you pick. */
+function obHop(list) {
+  const hop = list && list.querySelector(".obhop"), on = list && list.querySelector(".obopt.on"); if (!hop || !on) return;
+  hop.hidden = false; hop.style.setProperty("--at", [...list.querySelectorAll(".obopt")].indexOf(on)); hop.style.setProperty("--oy", (on.offsetTop + on.offsetHeight / 2 - 7) + "px");
+}
+/* OB24: on the why page each reason types out, one after the other. The full text holds its place, so nothing moves. */
+function obType(pg) {
+  const els = [...pg.querySelectorAll("[data-obtype]")]; if (!els.length || reduceMotion) return;
+  let wait = 520;
+  els.forEach(el => { const txt = el.textContent, n = txt.length; el.setAttribute("aria-label", txt);
+    el.innerHTML = `<i class="tyon"></i><i class="tyoff">${esc(txt)}</i>`; const on = el.firstChild, off = el.lastChild; let k = 0;
+    setTimeout(() => { el.classList.add("typing"); const id = setInterval(() => { if (!el.isConnected) return clearInterval(id); k = Math.min(n, k + 2); on.textContent = txt.slice(0, k); off.textContent = txt.slice(k); if (k >= n) { clearInterval(id); el.classList.remove("typing"); } }, 26); }, wait);
+    wait += n * 13 + 260; });
+}
+/* OB25: a small phone beside "Add to home screen": the home screen tiles move apart and the Gym Nut icon drops into the free slot. */
+function obPhone() { return `<div class="obph" aria-hidden="true">${"<i></i>".repeat(7)}<b>GN</b><i></i></div>`; }
+function obPhoneFx(pg) {
+  const ph = pg.querySelector(".obph"); if (!ph || reduceMotion || !ph.animate) return;
+  const ic = ph.querySelector("b"), E = "cubic-bezier(.3,1.4,.5,1)";
+  ph.animate([{ transform: "translateY(26px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 480, delay: 380, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
+  [...ph.querySelectorAll("i")].forEach((t, n) => t.animate([{ transform: "scale(1)" }, { transform: "scale(.82)" }, { transform: "none" }], { duration: 360, delay: 820 + n * 35, easing: E }));
+  ic.animate([{ transform: "translateY(-64px) scale(1.5)", opacity: 0 }, { transform: "translateY(3px) scale(.94)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 520, delay: 1150, easing: "cubic-bezier(.4,0,.5,1)", fill: "backwards" });
+  setTimeout(() => { if (ph.isConnected) haptic("ok"); }, 1520);
+}
+function obChipList() {
+  const at = k => OB.indexOf(k), out = [], add = (k, t) => { if (ob.step > at(k) && t) out.push([k, String(t)]); };
+  add("name", ob.name.trim().split(/\s+/)[0]); add("age", ob.age ? ob.age + " y" : "");
+  add("height", ob.hu === "ftin" ? (f => f[0] + " ft " + f[1])(cmToFtIn(ob.hcm)) : Math.round(ob.hcm) + " cm");
+  add("weight", ob.wu === "lb" ? Math.round(ob.wkg / 0.45359237) + " lb" : ob.wu === "st" ? (v => v[0] + " st " + v[1])(kgToStLb(ob.wkg)) : Math.round(ob.wkg) + " kg");
+  add("goals", (GOALS.find(g => g[0] === ob.goals[0]) || [])[1]); add("sched", ob.wdays.length ? ob.wdays.length + " days" : "");
+  return out;
+}
+function obChips() {
+  const box = $("obChips"); if (!box) return;
+  const k = OB[ob.step], list = k === "hello" ? [] : obChipList(), had = new Set([...box.children].map(c => c.dataset.k));
+  box.innerHTML = list.map(([c, t]) => `<span data-k="${c}">${esc(t)}</span>`).join("");
+  box.scrollLeft = box.scrollWidth; box.classList.toggle("sc", box.scrollLeft > 0);
+  if (reduceMotion) return;
+  [...box.children].forEach(c => { if (!had.has(c.dataset.k) && c.animate) c.animate([{ transform: "translateY(46px) scale(.4)", opacity: 0 }, { transform: "translateY(-3px) scale(1.08)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 420, delay: 160, easing: "cubic-bezier(.3,1.2,.5,1)", fill: "backwards" }); });
+  box.scrollLeft = box.scrollWidth; box.classList.toggle("sc", box.scrollLeft > 0);
+  if (k === "done" && !box.dataset.fin) { box.dataset.fin = "1";
+    [...box.children].forEach((c, n) => c.animate && c.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${(box.clientWidth / 2 - c.offsetLeft - c.offsetWidth / 2).toFixed(0)}px,120px) scale(.5)`, opacity: 0 }], { duration: 520, delay: 250 + n * 80, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }));
+    const pg = document.querySelector("#obStage .obpage:not(.out-f):not(.out-b)"); const d = 250 + box.children.length * 80 + 300;
+    if (pg && pg.animate) setTimeout(() => { haptic("ok"); pg.animate([{ transform: "scale(1)" }, { transform: "scale(1.035)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,1.3,.5,1)" }); }, d);
+  } else if (k !== "done") delete box.dataset.fin;
 }
 const obInitials = n => n.trim().split(/\s+/).filter(w => /^[\p{L}]/u.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?";
 // body map preview for a gender answer (male and female maps; everyone else the neutral one)
@@ -4374,12 +4536,12 @@ function obPage() {
   if (k === "focus") return `${st(0, `<h1>What do you want most?</h1>`)}${st(1, `<p class="oblead">It sets your muscle order. Fine-tune it next.</p>`)}
     ${st(2, `<div class="oblist" data-obfocus="1">${OB_FOCUS.map(([v, l, d]) => `<button type="button" class="obopt two tall ${ob.focus === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}
       <button type="button" class="obopt ${ob.focus === "own" ? "on" : ""}" data-v="own">I will rank them myself<i></i></button></div>`)}`;
-  if (k === "goals") return `${st(0, `<h1>What are you training for?</h1>`)}${st(1, `<p class="oblead">Pick all that fit. Your first pick leads.</p>`)}
+  if (k === "goals") return `${st(0, `<h1>What are you training for?</h1>`)}${st(1, `<p class="oblead obgstack" id="obGstack">${obGstack()}</p>`)}
     ${st(2, `<div class="obgoals">${GOALS.map(([v, l, d, ic]) => { const n = ob.goals.indexOf(v); return `<button type="button" class="obgoal ${n >= 0 ? "on" : ""}" data-goal="${v}" aria-pressed="${n >= 0}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><b>${l}</b><span>${d}</span><em>${n >= 0 ? n + 1 : ""}</em></button>`; }).join("")}</div>`)}`;
   if (k === "prio") return `${st(0, `<h1>Your muscle order</h1>`)}${st(1, `<p class="oblead">Drag to reorder. Top 3 get the most work.</p>`)}
     ${st(2, `<ol class="obrank" id="obRank">${obRankRows()}</ol>`)}`;
   if (k === "exp") return `${st(0, `<h1>How long have you been lifting?</h1>`)}${st(1, `<p class="oblead">Count the time you trained regularly.</p>`)}
-    ${st(2, `<div class="oblist" data-obexp="1">${OB_EXP.map(([v, l, , d]) => `<button type="button" class="obopt two ${ob.exp === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
+    ${st(2, `<div class="oblist obstairs" data-obexp="1"><b class="obhop" aria-hidden="true" style="--at:${Math.max(0, OB_EXP.findIndex(e => e[0] === ob.exp))}" ${ob.exp ? "" : "hidden"}></b>${OB_EXP.map(([v, l, , d], n) => `<button type="button" style="--n:${n}" class="obopt two ${ob.exp === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
   if (k === "sched") return `${st(0, `<h1>How often can you train?</h1>`)}${st(1, `<p class="oblead">Days a week you can really make, not the dream week.</p>`)}
     ${st(2, `<div class="obnums n7" data-obn="days">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button type="button" class="${ob.wdays.length === d ? "on" : ""}" data-v="${d}"><b>${d}</b></button>`).join("")}</div>
       <p class="obnote left">Then tap the days you can train.</p><div class="obweek tap" data-obwd="1">${WDN3.map((l, n) => `<button type="button" class="${ob.wdays.includes(n) ? "on" : ""}" style="--n:${n}" data-v="${n}" aria-pressed="${ob.wdays.includes(n)}" aria-label="${l}">${l.slice(0, 2)}</button>`).join("")}</div>`)}
@@ -4402,7 +4564,7 @@ function obPage() {
     ${st(3, `<div class="obrow"><div><b>Find it for me</b><span>${ob.gymPos ? "Got it. Only this gym's spot is saved, on your phone." : ob.gymPos === null ? "Couldn't find you. The name is enough." : "Uses your location once now, then only while the app is open."}</span></div><button type="button" class="obsmall" data-ob="gymfind">${ob.gymPos ? "✓" : "Find"}</button></div>`)}
     ${st(4, `<p class="obnote">Optional. Leave it empty to skip.</p>`)}`;
   if (k === "why") {
-    const how = (ic, t, d) => `<div class="obhow"><svg viewBox="0 0 24 24">${ic}</svg><div><b>${t}</b><span>${d}</span></div></div>`;
+    const how = (ic, t, d) => `<div class="obhow"><svg viewBox="0 0 24 24">${ic}</svg><div><b>${t}</b><span data-obtype>${d}</span></div></div>`;
     return `${st(0, `<h1>Other apps log.<br><span class="hl">This one coaches.</span></h1>`)}
     ${st(1, how('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>', "Today", "Check in each morning. 30 seconds."))}
     ${st(2, how('<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>', "Train", "Every set has a target load from your last session."))}
@@ -4412,8 +4574,8 @@ function obPage() {
   if (k === "phone") {
     const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches, ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
     const inst = standalone ? ""   // already installed: nothing to do, so no row
-      : obInstall ? `<div class="obrow"><div><b>Add to home screen</b><span>Full screen, opens in one tap.</span></div><button type="button" class="obsmall" data-ob="install">Add</button></div>`
-      : ios ? `<div class="obrow col"><div><b>Add to home screen</b><span>Tap <svg class="ishare" viewBox="0 0 24 24" aria-label="Share"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg> then “Add to Home Screen”. It then opens full screen, like an app.</span></div></div>` : "";
+      : obInstall ? `<div class="obrow">${obPhone()}<div><b>Add to home screen</b><span>Full screen, opens in one tap.</span></div><button type="button" class="obsmall" data-ob="install">Add</button></div>`
+      : ios ? `<div class="obrow col hasph">${obPhone()}<div><b>Add to home screen</b><span>Tap <svg class="ishare" viewBox="0 0 24 24" aria-label="Share"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg> then “Add to Home Screen”. It then opens full screen, like an app.</span></div></div>` : "";
     const tog = (key, l, d) => `<div class="obrow"><div><b>${l}</b><span>${d}</span></div><button type="button" class="obsw ${settings[key] !== false ? "on" : ""}" data-obsw="${key}" role="switch" aria-checked="${settings[key] !== false}" aria-label="${l}"><i></i></button></div>`;
     return `${st(0, `<h1>Set up your phone</h1>`)}${st(1, `<p class="oblead">Change any of it later in You.</p>`)}
       ${inst ? st(2, inst) : ""}${st(3, tog("sound", "Rest timer sound", "A beep when rest is over."))}${st(4, tog("haptics", "Vibration", "A small buzz when you save a set or pick an answer."))}
@@ -4462,7 +4624,7 @@ function obShow(swap) {
   pg.innerHTML = obPage(); if (!swap) obWords(pg);
   if (old && swap) { old.replaceWith(pg); pg.classList.remove("in-f", "in-b"); pg.classList.add("same"); }
   else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), 380); } stage.append(pg); stage.scrollTop = 0; }
-  wheelInit(pg); rankInit(pg); obFit(pg); obFoot();
+  wheelInit(pg); rankInit(pg); obFit(pg); obFoot(); obHop(pg.querySelector(".obstairs")); if (!swap) { obType(pg); obPhoneFx(pg); }
   if (OB[ob.step] === "name" && !swap) { const i = $("obName"); i.addEventListener("input", () => { ob.name = i.value; obNameSize(i); const a = $("obAva"), t = esc(obInitials(i.value)); if (a && a.firstChild.textContent !== obInitials(i.value)) { a.innerHTML = `<span>${t}</span>`; a.classList.remove("tapped"); void a.offsetWidth; a.classList.add("tapped"); } obFoot(); }); setTimeout(() => i.focus({ preventScroll: true }), 60); }
 }
 /* the headline of a setup page rises word by word (motion lab A3) */
@@ -4473,7 +4635,7 @@ function obWords(pg) {
     const f = document.createDocumentFragment();
     for (const part of t.textContent.split(/(\s+)/)) {
       if (!part) continue; if (/^\s+$/.test(part)) { f.append(" "); continue; }
-      const s = document.createElement("span"); s.className = "obw"; s.style.setProperty("--w", n++); s.textContent = part; f.append(s);
+      const s = document.createElement("span"), i = document.createElement("i"); s.className = "obw"; s.style.setProperty("--w", n++); i.textContent = part; s.append(i); f.append(s);   // OB18: each word rises out of a slot
     }
     t.replaceWith(f);
   }
@@ -4563,7 +4725,7 @@ document.addEventListener("click", ev => {
   const one = [["obexp", "exp"], ["obact", "act"], ["obfocus", "focus"], ["obstart", "start"]].find(([a]) => b.closest(`[data-${a}]`));
   if (one) { const [, key] = one, at = ob.step; ob[key] = b.dataset.v; haptic("tap");
     if (key === "focus" && b.dataset.v !== "own") ob.prio = (OB_FOCUS.find(f => f[0] === b.dataset.v) || [])[3].slice();
-    b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); setTimeout(() => ob && ob.step === at && obGo(1), 280); return; }
+    b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); obHop(b.parentElement); setTimeout(() => ob && ob.step === at && obGo(1), key === "exp" && !reduceMotion ? 520 : 280); return; }
   const syncDays = () => { const n = ob.wdays.length; ob.days = n; $("onboard").querySelectorAll("[data-obn=days] button").forEach(q => q.classList.toggle("on", +q.dataset.v === n));
     $("onboard").querySelectorAll("[data-obwd] button").forEach(q => { const on = ob.wdays.includes(+q.dataset.v); q.classList.toggle("on", on); q.setAttribute("aria-pressed", String(on)); });
     const ss = $("obSched"); if (ss) ss.innerHTML = obSchedTxt(); ob.start = ""; obFoot(); };
@@ -4577,6 +4739,7 @@ document.addEventListener("click", ev => {
   if (b.dataset.goal) {
     const g = b.dataset.goal, n = ob.goals.indexOf(g); n >= 0 ? ob.goals.splice(n, 1) : ob.goals.push(g); haptic("tap");
     $("onboard").querySelectorAll(".obgoal").forEach(q => { const k = ob.goals.indexOf(q.dataset.goal); q.classList.toggle("on", k >= 0); q.setAttribute("aria-pressed", String(k >= 0)); q.querySelector("em").textContent = k >= 0 ? k + 1 : ""; });
+    obGstackFx(b, g, n < 0);
     if (n < 0) pop(); obFoot(); return;
   }
   if (b.dataset.obsw) { const k = b.dataset.obsw, on = settings[k] === false; settings[k] = on; saveSettings(); b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); if (on) haptic("tap"); if (k === "sound" && on) { audioInit(); beep(); } return; }
@@ -5044,6 +5207,217 @@ function compCard() {
       <p class="hint">Estimated 1-rep max from your best set of 10 reps or fewer, against ${sex} meet results in your class. Level 1 is under 80% of a typical local meet win and level 2 is 80% up to it. Levels 3 to 7 are typical winning (or podium) lifts at ${COMP_LV.slice(2, 7).map(l => esc(l[0])).join(", ")} meets. ${esc(COMP_LV[7][0])} is world top 10, ${esc(COMP_LV[8][0])} the best active lifter and ${esc(COMP_LV[9][0])} the world record. <b>est.</b> = our own estimate where meet results are thin.</p>
       <p class="hint">Attempts: about 91%, 96% and 100% of the estimated max, rounded down to 2.5 kg. A plan, not a promise: adjust on the day.</p></details></section>`;
 }
+/* Powerlifting section, parts 1 and 2: training tools (Progress > SBD). Picked by Kyle in the powerlifting lab, 15 Dec 2026:
+   countdown home (HB1), today's top set (WS4), peaking blocks as a bar (PK1), trend chart with the goal line (RF2),
+   the next milestone and the ladder that fills itself (RW4, RW5), three scores and "what total do I need" (PT1, PT3).
+   Part 2: fatigue check that offers and never decides (RW6, RW7), Prilepin table and tonnage (IN2, IN3), overload dial (OL3),
+   weight class path with no water cuts (WC1, WC3), clubs and badges earned only by logged singles (XT5, decision B11).
+   Reads the same sets as the competition scoreboard (compBest in app.js). Everything is worked out from the log;
+   the only saved values are the meet date, the meet name and a goal per lift (settings.pl).
+   Our own estimates, not research: the block split, the "realistic" limits and the straight-line projection.
+   Points: published DOTS, IPF GL and Wilks coefficients. Scores are only comparable inside one division. */
+let plLift = "bench", plWk = null, plReps = 3, plRpe = 8, plEdit = false, plDotsGoal = 0, plTool = "", plOver = 105, plTon = null;
+const PL_KEYS = ["squat", "bench", "deadlift"], PL_NAME = { squat: "Squat", bench: "Bench", deadlift: "Deadlift" };
+const PL_BLK = { vol: ["Volume", "#2563EB"], str: ["Strength", "#E8B400"], peak: ["Peaking", "#FF5A1F"], tap: ["Taper", "#1F9D55"] };
+const plCfg = () => settings.pl || (settings.pl = { date: "", name: "", goal: {} });
+const plN25 = v => Math.round(v / 2.5) * 2.5, plUp25 = v => Math.ceil(v / 2.5 - 1e-9) * 2.5;
+const plKg = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
+
+/* per lift: best estimate (the scoreboard's own number), the best estimate of each week, and the heaviest load done for 1, 2, 3 and 5 reps */
+function plData() {
+  const B = compBest(), out = {};
+  for (const k of PL_KEYS) if (B[k]) out[k] = { key: k, e1: B[k].e1, tng: !!B[k].tng, fam: e1Fam(B[k].y.plain, stdOf(B[k].y.plain)), wk: {}, rep: {}, repAt: {}, single: 0, sets: {}, wn: {} };
+  for (const y of vrows().filter(y => loggedSets(y) && num(y.load) != null)) {
+    const vm = vMeta[keyOf(y)], c = compOf(vm ? vm.parent : y.plain); if (!c || !out[c[0]]) continue;
+    const paused = vm && vm.code === "paused"; if (vm && !(paused && c[0] === "bench")) continue;
+    const o = out[c[0]], di = dIndexOf(y), wkI = Math.floor(di / 7), lad = compLadder(c[0], bwAt(di)), ref = lad ? lad[2][9] : null;
+    for (const z of y.s) { if (z.reps === "" || +z.reps < 1 || +z.reps > 10) continue;
+      const w = trueLoad(y, sLoad(y, z)); if (!w) continue;
+      let e = setE1(w, +z.reps, z.rir === "" ? null : effQ(+z.rir), o.fam, ref).e; if (c[0] === "bench" && !paused) e /= TNG;
+      if (!(o.wk[wkI] >= e)) o.wk[wkI] = e;
+      o.wn[wkI] = y.week;
+      if (+z.reps === 1 && w > o.single) o.single = w;   // a true single: the only thing that proves a level or a club
+      (o.sets[wkI] || (o.sets[wkI] = [])).push({ w, r: +z.reps, q: z.rir === "" ? null : +z.rir, plan: rirT(y.rirBase ?? y.rir) });
+      for (const r of [1, 2, 3, 5]) if (+z.reps >= r && !(o.rep[r] >= w)) { o.rep[r] = w; o.repAt[r] = di; } } }
+  for (const k in out) out[k].series = Object.keys(out[k].wk).map(Number).sort((a, b) => a - b).map(w => [w, out[k].wk[w]]);
+  return out;
+}
+const plLoadFor = (o, e, reps, rir) => e * pctFor(countedReps(reps, rir), o.fam) / 100;   // load for reps at an estimated max
+const plGoal = o => num(plCfg().goal[o.key]) || plUp25(o.e1 * 1.03);
+function plMeet() {
+  const d = plCfg().date; if (!/^\d{4}-\d\d-\d\d$/.test(d)) return null;
+  const t = new Date(d + "T00:00:00"), days = Math.round((t - today0()) / 864e5); if (!(days >= 0)) return null;
+  return { days, weeks: Math.max(1, Math.ceil(days / 7)), date: t };
+}
+/* blocks, worked back from the meet: taper 1 week, peaking 2 to 3, strength and volume share the rest */
+function plPeak(o, n) {
+  n = Math.max(2, Math.min(24, n));
+  const tap = 1, pk = Math.min(n - tap, n >= 10 ? 3 : n >= 5 ? 2 : 1), rest = n - tap - pk, str = Math.round(rest * 0.45), vol = rest - str, goal = plGoal(o), W = [];
+  for (let i = 0; i < n; i++) {
+    const b = i < vol ? "vol" : i < vol + str ? "str" : i < n - tap ? "peak" : "tap", j = b === "vol" ? i : b === "str" ? i - vol : b === "peak" ? i - vol - str : 0, len = { vol, str, peak: pk, tap }[b], f = len > 1 ? j / (len - 1) : 1;
+    const pct = b === "vol" ? 70 + 7.5 * f : b === "str" ? 80 + 8 * f : b === "peak" ? [88, 92, 95][Math.min(2, j + (3 - pk))] : 91, reps = b === "vol" ? 5 : b === "str" ? (f > 0.6 ? 2 : 3) : 1, sets = b === "vol" || b === "str" ? 4 : b === "peak" ? 2 : 1;
+    const base = o.e1 + (goal - o.e1) * Math.min(1, (i + 1) / Math.max(1, n - 1)), kg = plN25(base * pct / 100);
+    W.push({ i, b, reps, sets, kg, of: kg / o.e1 * 100 }); }
+  const perWk = (goal / o.e1 - 1) * 100 / n;
+  return { W, goal, ok: perWk <= 0.35 ? 0 : perWk <= 0.7 ? 1 : 2, blocks: [["vol", vol], ["str", str], ["peak", pk], ["tap", tap]].filter(b => b[1] > 0) };
+}
+/* straight line through the last 8 weekly bests, read at the meet week */
+function plForecast(o, meetWk, nowWk) {
+  const p = o.series.slice(-8); if (p.length < 3) return null;
+  const mx = p.reduce((a, q) => a + q[0], 0) / p.length, my = p.reduce((a, q) => a + q[1], 0) / p.length, den = p.reduce((a, q) => a + (q[0] - mx) ** 2, 0); if (!den) return null;
+  // early jumps do not last: the weekly rate is held between -1% and +0.5% of the estimated max, and counted only from this week on
+  const sl = Math.max(-0.01 * o.e1, Math.min(0.005 * o.e1, p.reduce((a, q) => a + (q[0] - mx) * (q[1] - my), 0) / den)), last = p[p.length - 1];
+  return { sl, at: last[1] + sl * Math.max(0, meetWk - Math.max(last[0], nowWk == null ? last[0] : nowWk)), from: last };
+}
+/* points */
+const PL_DOTS = { m: [-307.75076, 24.0900756, -0.1918759221, 0.0007391293, -0.0000010930], f: [-57.96288, 13.6175032, -0.1126655495, 0.0005158568, -0.0000010706] };
+const PL_WILKS = { m: [-216.0475144, 16.2606339, -0.002388645, -0.00113732, 7.01863e-06, -1.291e-08], f: [594.31747775582, -27.23842536447, 0.82112226871, -0.00930733913, 4.731582e-05, -9.054e-08] };
+const PL_GL = { m: [1199.72839, 1025.18162, 0.00921], f: [610.32796, 1045.59282, 0.03048] };   // classic (raw / sleeves)
+const plPoly = (c, x) => c.reduce((a, k, i) => a + k * x ** i, 0), plClamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const plSex = () => settings.std === "f" ? "f" : "m";
+const plDotsK = (sx, bw) => 500 / plPoly(PL_DOTS[sx], plClamp(bw, 40, sx === "m" ? 210 : 150));
+const plWilksK = (sx, bw) => 500 / plPoly(PL_WILKS[sx], sx === "m" ? plClamp(bw, 40, 201.9) : plClamp(bw, 26.51, 154.53));
+const plGlK = (sx, bw) => { const [A, Bc, C] = PL_GL[sx]; return 100 / (A - Bc * Math.exp(-C * bw)); };
+
+/* part 2 helpers */
+const plWkName = (o, wi) => o.wn && o.wn[wi] != null ? (o.wn[wi] === 0 ? "Intro" : "Week " + o.wn[wi]) : "Week";
+// fatigue: weeks where the logged effort ran at least 1 rep harder than planned, and weeks where the estimated max fell
+function plFatigue(o) {
+  const wks = Object.keys(o.sets).map(Number).sort((a, b) => a - b), rowsW = wks.map(w => { const S = o.sets[w].filter(z => z.q != null); if (!S.length) return null; const top = S.reduce((a, z) => z.w > a.w || (z.w === a.w && z.q < a.q) ? z : a, S[0]); return { w, plan: top.plan, got: top.q, hard: top.q <= top.plan - 1 }; }).filter(Boolean).slice(-3);
+  const s = o.series, n = s.length, dip = n >= 3 && s[n - 1][1] < s[n - 2][1] && s[n - 2][1] < s[n - 3][1];
+  const run = rowsW.length >= 2 && rowsW[rowsW.length - 1].hard && rowsW[rowsW.length - 2].hard;
+  return { rows: rowsW, dip, run, flag: dip || run, wk: n ? s[n - 1][0] : null };
+}
+const plEase = (o, nowWk) => { const e = (plCfg().ease || {})[o.key]; return e && e.pick === "y" && nowWk <= e.wk + 1 ? 0.95 : 1; };   // a taken lighter week lasts until the week after the flag
+// Prilepin's chart: zone, reps a set, range and best count of reps (an old coaching rule, not research)
+const PL_PRI = [[55, 70, "3–6", 18, 30, 24], [70, 80, "3–6", 12, 24, 18], [80, 90, "2–4", 10, 20, 15], [90, 999, "1–2", 4, 10, 7]];
+const PL_TOOLS = { sl: ["Slingshot bench", "bench", "Full reps. The sling helps most at the chest."], rb: ["Reverse band bench", "bench", "Bands hang from the rack and help at the bottom."], wo: ["Squat walk-out", "squat", "Unrack, stand, rack. No squat."], rp: ["Rack pull", "deadlift", "The bar starts just below the knee."] };
+function plWeight(meet) {
+  const tIdx = dailyIndexFor(today0()), pts = [], avg = [];
+  D.daily.forEach((r, i) => { if (i > tIdx || i < tIdx - 41) return; const a = num(r[colIdx("I")]), b = num(r[colIdx("J")]); if (r[colIdx("I")] !== undefined && r[colIdx("I")] !== "" && a != null) pts.push([i, a]); if (r[colIdx("J")] !== "" && b != null && pts.length) avg.push([i, b]); });
+  const lad = compLadder("squat", bwAt()), cls = num(plCfg().cls) || (lad && lad[1]) || null, now = avg.length ? avg[avg.length - 1][1] : pts.length ? pts[pts.length - 1][1] : null;
+  if (now == null) return `<section class="card plx"><h2>Weight class</h2><p class="sub">Log your morning weight on Today. This card then shows your 7-day average against your class limit.</p></section>`;
+  if (!cls) return `<section class="card plx"><h2>Weight class</h2><p class="sub">You are in the open class at ${now.toFixed(1)} kg, so there is no limit to make. Set a class under "Change" to track one.</p></section>`;
+  const need = now - cls, wk = meet ? meet.weeks : null, rate = need > 0 && wk ? need / now * 100 / wk : 0, st = need <= 0 ? 0 : !wk ? 4 : rate <= 0.5 ? 1 : rate <= 1 ? 2 : 3;
+  const ST = [["In your class", "ok", "Hold your weight. Nothing to do."], ["Easy pace", "ok", "A small daily cut in food gets you there."], ["Firm pace", "warn", "It can be done with a steady plan. Start this week."], ["Too fast", "bad", "Do not chase it. Lift in the class above or pick a later meet."], ["Over the limit", "warn", "Set a meet date to get a weekly pace."]][st];
+  const W = 340, H = 130, L = 34, R = 10, T = 10, B = 20, all = pts.concat(avg), x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(tIdx, x0 + 6), ys = all.map(p => p[1]).concat([cls]), y0 = Math.floor(Math.min(...ys) - 0.5), y1 = Math.ceil(Math.max(...ys) + 0.5);
+  const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
+  let s = `<svg class="chart pltrend" viewBox="0 0 ${W} ${H}" role="img" aria-label="Body weight against the ${cls} kg class limit">`;
+  for (let g = 0; g <= 2; g++) { const yv = y0 + (y1 - y0) * g / 2; s += `<line x1="${L}" x2="${W - R}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="var(--line)" opacity=".35"/><text x="${L - 4}" y="${Y(yv) + 4}" text-anchor="end">${yv.toFixed(1)}</text>`; }
+  s += `<line x1="${L}" x2="${W - R}" y1="${Y(cls)}" y2="${Y(cls)}" stroke="var(--pink,#FF2E7E)" stroke-width="2" stroke-dasharray="5 4"/><text x="${W - R}" y="${Y(cls) + 12}" text-anchor="end" fill="var(--pink,#FF2E7E)">${cls} KG CLASS</text>`;
+  s += pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.5" fill="var(--mut)" opacity=".6"/>`).join("") + (avg.length > 1 ? `<polyline fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" points="${avg.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>` : "") + `</svg>`;
+  return `<section class="card plx"><h2>Weight class</h2><div class="plrow"><div class="plnw"><span class="num plbig">${now.toFixed(1)}</span> <span class="plunit">kg</span><div class="sub">7-day average</div></div><div class="plright"><span class="plchip ${ST[1]}">${ST[0]}</span>${need > 0 && wk ? `<div class="plgap"><b class="num">${(need / wk).toFixed(2)} kg a week</b></div><div class="sub">${rate.toFixed(2)}% of body weight, ${wk} week${wk === 1 ? "" : "s"}</div>` : need > 0 ? `<div class="plgap"><b class="num">${need.toFixed(1)} kg over</b></div>` : ""}</div></div>
+    ${s}<p class="sub plgap">${ST[2]}</p><p class="hint">Dots are morning weigh-ins, the line is the 7-day average. The app supports up to 1% of body weight a week by food. It does not plan water cuts.</p></section>`;
+}
+const plChips = (act, opts, cur) => `<div class="chips eq" style="--n:${opts.length}">${opts.map(([v, l]) => `<button type="button" data-pl="${act}" data-v="${v}" class="${String(cur) === String(v) ? "on" : ""}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join("")}</div>`;
+const plPlates = w => { const p = platesFor((w - 20) / 2); return w > 20 ? "Each side: " + (p.out.join(" + ") || "–") + (p.left > 0.01 ? " (" + plKg(p.left) + " kg short with your plates)" : "") : "Bar only"; };
+
+function plView() {
+  const D0 = plData(), have = PL_KEYS.filter(k => D0[k]);
+  if (!have.length) return `<section class="card plx"><h2>Squat, bench, deadlift</h2><p class="sub">Log a squat, a bench press or a deadlift. This page then plans the road to your next best lift: a top set for today, blocks back from your meet date, a forecast and your next milestone.</p></section>`;
+  if (!D0[plLift]) plLift = have[0];
+  const o = D0[plLift], cfg = plCfg(), meet = plMeet(), goal = plGoal(o), nowWk = Math.floor(dailyIndexFor(today0()) / 7), n = meet ? Math.min(24, meet.weeks) : 12;
+  const P = plPeak(o, n), tot = have.length === 3 ? PL_KEYS.reduce((a, k) => a + D0[k].e1, 0) : null, goalTot = have.length === 3 ? PL_KEYS.reduce((a, k) => a + plGoal(D0[k]), 0) : null;
+  const liftChips = plChips("lift", have.map(k => [k, PL_NAME[k]]), plLift);
+  let h = "";
+  // home: the meet drives the page
+  const easeK = plEase(o, nowWk), thisWk = Object.assign({}, P.W[0], easeK < 1 ? { kg: plN25(P.W[0].kg * easeK), eased: true } : {});
+  h += `<section class="card plx plhome"><div class="plrow"><div class="nutlabel">${meet ? esc(cfg.name || "Your meet") : "No meet date yet"}</div><button type="button" class="btn alt sm" data-pl="edit">${plEdit ? "Close" : meet ? "Change" : "Set meet and goals"}</button></div>
+    ${meet ? `<div class="plrow"><div><span class="num plbig">${meet.days}</span> <span class="plunit">day${meet.days === 1 ? "" : "s"}</span></div><div class="plright"><div class="sub">${meet.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</div>${goalTot ? `<div><b class="num">${plKg(goalTot)}</b> <span class="sub">goal total</span></div>` : ""}</div></div>` : `<p class="sub">Add a meet date and the page counts back from it. With no date it plans a 12-week run-in.</p>`}
+    ${plEdit ? `<div class="plform"><label>Meet date<input type="date" data-plf="date" value="${esc(cfg.date || "")}" min="${isoDay(today0())}"></label><label>Meet name<input type="text" data-plf="name" maxlength="40" value="${esc(cfg.name || "")}" placeholder="Optional"></label>
+      ${have.map(k => `<label>${PL_NAME[k]} goal, kg<input type="number" inputmode="decimal" step="2.5" min="20" max="600" data-plf="goal:${k}" value="${esc(cfg.goal[k] || "")}" placeholder="${plGoal(D0[k])}"></label>`).join("")}<label>Weight class limit, kg<input type="number" inputmode="decimal" step="0.5" min="30" max="200" data-plf="cls" value="${esc(cfg.cls || "")}" placeholder="From your body weight"></label><p class="hint">An empty goal means your estimated max plus 3%.</p></div>` : ""}
+    <div class="plnow"><div class="nutlabel">This week · ${thisWk.eased ? "Lighter week" : PL_BLK[thisWk.b][0]}</div><div class="plrow"><span><b class="num plmid">${PL_NAME[plLift]} ${plKg(thisWk.kg)} × ${thisWk.reps}</b></span><span class="sub">${thisWk.sets > 1 ? thisWk.sets + " sets" : "1 set"}</span></div></div></section>`;
+  // today's top set
+  const tw = plN25(plLoadFor(o, o.e1, plReps, 10 - plRpe));
+  h += `<section class="card plx"><h2>Today's top set</h2>${liftChips}<div class="nutlabel plgap">Reps</div>${plChips("reps", [1, 2, 3, 5].map(r => [r, r]), plReps)}<div class="nutlabel plgap">Reps left in the tank</div>${plChips("rpe", [[7, "3"], [8, "2"], [9, "1"], [10, "0"]], plRpe)}
+    <div class="plbox"><div><span class="num plbig">${plKg(tw)}</span> <span class="plunit">kg × ${plReps}</span></div><div class="sub">${(tw / o.e1 * 100).toFixed(0)}% of your ${plKg(o.e1)} kg estimated max. ${esc(plPlates(tw))}</div></div>
+    <div class="pl3"><div><span class="sub">Felt easy</span><b class="num">${plKg(tw + 2.5)}</b></div><div><span class="sub">As planned</span><b class="num">${plKg(tw)}</b></div><div><span class="sub">Felt heavy</span><b class="num">${plKg(plN25(tw * 0.96))}</b></div></div>
+    ${o.tng ? `<p class="hint">Bench numbers come from touch-and-go sets, lowered 4% for a paused lift.</p>` : ""}</section>`;
+  // peaking blocks
+  const sel = P.W[Math.min(plWk == null ? 0 : plWk, P.W.length - 1)];
+  h += `<section class="card plx"><h2>Road to ${plKg(P.goal)} kg</h2><div class="plrow"><span class="sub">${PL_NAME[plLift]} · ${plKg(o.e1)} kg now · ${P.goal > o.e1 ? "+" + plKg(P.goal - o.e1) + " kg" : "at your goal"} in ${n} week${n === 1 ? "" : "s"}${meet ? "" : " (no meet date)"}</span><span class="plchip ${["ok", "warn", "bad"][P.ok]}">${["Realistic", "A stretch", "Too much"][P.ok]}</span></div>
+    <div class="plbar">${P.W.map(x => `<button type="button" data-pl="wk" data-v="${x.i}" aria-label="Week ${x.i + 1}, ${PL_BLK[x.b][0]}" aria-pressed="${x.i === sel.i}" class="${x.i === sel.i ? "on" : ""}" style="background:${PL_BLK[x.b][1]}">${x.i + 1}</button>`).join("")}</div>
+    <div class="plkey">${P.blocks.map(([b, c]) => `<span><i style="background:${PL_BLK[b][1]}"></i>${PL_BLK[b][0]} ${c} wk</span>`).join("")}</div>
+    <div class="plbox"><div class="nutlabel">Week ${sel.i + 1} · ${PL_BLK[sel.b][0]} · ${n - sel.i - 1} week${n - sel.i - 1 === 1 ? "" : "s"} out</div><div class="plrow"><span><b class="num plmid">${plKg(sel.kg)} kg × ${sel.reps}</b>${sel.sets > 1 ? ` <span class="sub">${sel.sets} sets</span>` : ""}</span><span class="sub">${sel.of.toFixed(0)}% of today's max</span></div>${sel.b === "tap" ? `<div class="sub">One single at your opener early in the week, then rest.</div>` : ""}</div>
+    <p class="hint">Taper 1 week, peaking up to 3, then strength and volume share the rest. The split and the "realistic" mark are our estimate, not research.</p></section>`;
+  // trend and forecast
+  const meetWk = nowWk + n, F = plForecast(o, meetWk, nowWk);
+  h += `<section class="card plx"><h2>Forecast</h2>${plTrend(o, goal, nowWk, meetWk, F)}
+    ${F ? `<div class="pl3"><div><span class="sub">Max now</span><b class="num">${plKg(o.e1)}</b></div><div><span class="sub">${meet ? "Meet day" : "In " + n + " weeks"}</span><b class="num">${plKg(F.at)}</b></div><div class="dk"><span class="sub">Goal</span><b class="num">${plKg(goal)}</b></div></div>
+      <p class="sub plgap">${F.at >= goal ? `On this trend you have <b>${plKg(F.at - goal)} kg</b> in hand.` : `On this trend you land <b>${plKg(goal - F.at)} kg</b> short of your goal.`}</p>` : `<p class="sub">Three weeks with a logged ${PL_NAME[plLift].toLowerCase()} set of 10 reps or fewer draw the forecast.</p>`}
+    <p class="hint">Each dot is the best estimated max of a week. The dashed line carries the rate of your last 8 weeks forward, held to 0.5% a week at most, because early jumps do not last. Our estimate, not research.</p></section>`;
+  // milestones: the next one, and the ladder that fills itself
+  // a milestone must beat the estimated max, not only the last load: the lightest load for 5, 3, 2 or 1 reps that does so, closest to a logged best first
+  const cand = [5, 3, 2, 1].map(r => { const cur = o.rep[r] || 0, t = Math.max(cur + 2.5, plUp25(plLoadFor(o, o.e1, r, 0) + 0.01)); return { r, cur, t, gap: cur ? t - cur : 1e3 + r }; }).sort((a, b) => a.gap - b.gap), nx = cand[0];
+  const rungs = [[5, 0.25], [3, 0.5], [2, 0.75], [1, 1]].map(([r, f]) => { const e = o.e1 + (goal - o.e1) * f, w = r === 1 ? goal : plUp25(plLoadFor(o, e, r, 0)); return { r, w, done: (o.rep[r] || 0) >= w }; });
+  h += `<section class="card plx"><h2>Next milestone</h2><div class="plbox"><div class="plrow"><span><span class="num plbig">${plKg(nx.t)}</span> <span class="plunit">kg × ${nx.r}</span></span>${nx.cur ? `<span class="plchip ok">+${plKg(nx.t - nx.cur)} kg on your best</span>` : ""}</div><div class="sub">${nx.cur ? `Your heaviest set of ${nx.r === 1 ? "1 rep" : nx.r + " reps"} or more is ${plKg(nx.cur)} kg.` : `No set of ${nx.r} or more logged yet.`} This one beats your estimated max. The app ticks it when you log the set.</div></div>
+    <details class="more"><summary>Ladder to ${plKg(goal)} kg</summary><div class="plrungs">${rungs.slice().reverse().map(g => `<div class="${g.done ? "done" : ""}"><i></i><b class="num">${plKg(g.w)} × ${g.r}</b><span class="sub">${g.done ? "Done" : g.r === 1 ? (meet ? "Meet day" : "The goal") : (o.rep[g.r] ? "Best so far " + plKg(o.rep[g.r]) : "Not logged yet")}</span></div>`).join("")}</div></details></section>`;
+  // fatigue check: planned against logged effort (RW6) and a fall of the estimated max (RW7). The app offers, the lifter decides.
+  const FT = plFatigue(o), ease = (cfg.ease || {})[o.key], asked = ease && ease.wk === FT.wk;
+  h += `<section class="card plx"><h2>Fatigue check</h2>${FT.rows.length ? `<table class="t pltab"><tr><th>${PL_NAME[plLift]} top set</th><th>Planned</th><th>Logged</th><th></th></tr>${FT.rows.map(r => `<tr><td>${plWkName(o, r.w)}</td><td class="n">${r.plan}</td><td class="n"><b>${r.got}</b></td><td class="n"><span class="plchip ${r.hard ? "warn" : "ok"}">${r.hard ? "Harder" : "As planned"}</span></td></tr>`).join("")}</table><p class="hint">Reps left in the tank on the heaviest set of the week.</p>` : `<p class="sub">Log reps left in the tank on your ${PL_NAME[plLift].toLowerCase()} sets to compare them with the plan.</p>`}
+    ${FT.flag ? `<div class="plbox plwarn"><b>${FT.run && FT.dip ? "Two hard weeks, and your estimated max fell twice." : FT.run ? "Two weeks ran harder than planned." : "Your estimated max fell two weeks in a row."}</b><div class="sub">Offer: top sets 5% lighter for one week, then back to the plan.</div></div>
+      ${plChips("ease", [["y", "Take the lighter week"], ["n", "Keep the plan"]], asked ? ease.pick : "")}<p class="hint">${asked && ease.pick === "y" ? "Done. This week's top set is 5% lighter." : asked ? "Plan kept. The app asks again only if next week also flags." : "The app never changes the plan without your tap."}</p>` : `<p class="sub plgap">${FT.rows.length || o.series.length >= 3 ? "No flag. One hard or down week is normal." : ""}</p>`}</section>`;
+  // workload: Prilepin table for the latest logged week (IN2) and tonnage by week (IN3)
+  const wkAll = [...new Set(have.flatMap(k => Object.keys(D0[k].sets).map(Number)))].sort((a, b) => a - b).slice(-8), lastW = Object.keys(o.sets).map(Number).sort((a, b) => b - a)[0];
+  const ton = wkAll.map(w => { let t = 0, pw = 0; have.forEach(k => (D0[k].sets[w] || []).forEach(z => { t += z.w * z.r; pw += z.w * z.r * (z.w / D0[k].e1 * 100); })); return { w, t, pc: t ? pw / t : 0 }; }), tsel = ton.find(x => x.w === plTon) || ton[ton.length - 1], tmax = Math.max(1, ...ton.map(x => x.t));
+  h += `<section class="card plx"><h2>Workload</h2><div class="sub">${PL_NAME[plLift]}, latest logged week, against Prilepin's chart.</div><table class="t pltab"><tr><th>Zone</th><th>Reps a set</th><th>Your reps and the range</th></tr>${PL_PRI.map(([lo, hi, rs, mn, mx, opt]) => { const mine = (o.sets[lastW] || []).filter(z => z.w / o.e1 * 100 >= lo && z.w / o.e1 * 100 < hi).reduce((a, z) => a + z.r, 0), X = v => Math.min(100, v / 36 * 100), st = !mine ? "" : mine < mn ? "under the range" : mine > mx ? "over the range" : "in range";
+      return `<tr><td><b>${hi > 100 ? "90%+" : lo + "–" + (hi - 1) + "%"}</b></td><td class="n">${rs}</td><td><div class="plpri"><i class="rg" style="left:${X(mn)}%;width:${X(mx) - X(mn)}%"></i><i class="op" style="left:${X(opt)}%"></i>${mine ? `<i class="me${st === "in range" ? "" : " off"}" style="left:${X(mine)}%"></i>` : ""}</div><span class="sub">${mine ? mine + " reps · " + st : "none"} (${mn}–${mx})</span></td></tr>`; }).join("")}</table>
+    <div class="plrow plgap"><div><div class="nutlabel">Squat + bench + deadlift</div><span class="num plmid">${(tsel.t / 1000).toFixed(1)} tonnes</span></div><div class="plright"><b class="num">${tsel.pc.toFixed(0)}%</b><div class="sub">average of max</div></div></div>
+    <div class="plton">${ton.map(x => `<button type="button" data-pl="ton" data-v="${x.w}" class="${x === tsel ? "on" : ""}" aria-pressed="${x === tsel}" aria-label="${(x.t / 1000).toFixed(1)} tonnes"><i style="height:${Math.max(4, x.t / tmax * 100)}%"></i></button>`).join("")}</div>
+    <p class="hint">Green band: the chart's range. Dashed line: its best number. Bar: you. Prilepin's chart is an old coaching rule from weightlifting, not research, so it is a hint and never changes your plan. Percent uses today's estimated max.</p></section>`;
+  // overload dial (OL3)
+  const tools = Object.entries(PL_TOOLS).filter(([, t]) => D0[t[1]]);
+  if (tools.length) { const tk = PL_TOOLS[plTool] && D0[PL_TOOLS[plTool][1]] ? plTool : tools[0][0], t = PL_TOOLS[tk], oo = D0[t[1]], w = Math.floor(oo.e1 * plOver / 100 / 2.5 + 1e-9) * 2.5;
+    h += `<section class="card plx"><h2>Overload</h2><div class="chips">${tools.map(([k, v]) => `<button type="button" data-pl="tool" data-v="${k}" class="${k === tk ? "on" : ""}" aria-pressed="${k === tk}">${v[0]}</button>`).join("")}</div>
+      <label class="plrange"><span><b>${plOver}%</b> of your max</span><input type="range" data-plf="over" min="100" max="110" step="0.5" value="${plOver}" aria-label="Percent of your max"></label>
+      <div class="plbox"><div><span class="num plbig">${plKg(w)}</span> <span class="plunit">kg</span></div><div class="sub">${esc(plPlates(w))}. ${t[2]} ${plKg(Math.max(0, w - oo.e1))} kg above your ${plKg(oo.e1)} kg max.</div></div><p class="hint">The dial stops at 110%. Keep these to 1 to 3 reps, in the strength and peaking blocks.</p></section>`; }
+  h += plWeight(meet);
+  // clubs and badges (XT5). Decision B11: a badge is earned only from logged true singles; an estimate shows "est."
+  { const bw = bwAt(), proven = have.length === 3 && PL_KEYS.every(k => D0[k].single) ? PL_KEYS.reduce((a, k) => a + D0[k].single, 0) : 0, B = [];
+    if (tot) { const c0 = Math.max(100, Math.floor(tot / 100) * 100); [c0, c0 + 100].forEach(c => B.push([c + " club", proven >= c, tot >= c, proven >= c ? "Total " + plKg(proven) + " kg from singles" : tot >= c ? "Total about " + plKg(tot) + " kg. Prove it with singles." : plKg(c - tot) + " kg to go"])); }
+    [["squat", 2], ["bench", 1.5], ["deadlift", 2.5]].forEach(([k, m]) => { if (!D0[k]) return; const t = bw * m; B.push([m + "× body weight " + PL_NAME[k].toLowerCase(), D0[k].single >= t, D0[k].e1 >= t, D0[k].single >= t ? plKg(D0[k].single) + " kg single" : D0[k].e1 >= t ? "Prove it with a single of " + plKg(plUp25(t)) + " kg." : plKg(plUp25(t)) + " kg needed"]); });
+    h += `<section class="card plx"><h2>Clubs and badges</h2><div class="plbadges">${B.map(b => `<div class="${b[1] ? "got" : b[2] ? "est" : ""}"><b>${esc(b[0])}</b><span class="sub">${b[1] ? "Earned · " : b[2] ? "est. · " : ""}${esc(b[3])}</span></div>`).join("")}</div><p class="hint">A badge is earned by logged singles (1 rep). An estimate from heavier reps shows as est. until then.</p></section>`; }
+  // points
+  if (tot) { const sx = plSex(), bw = bwAt(), dk = plDotsK(sx, bw), dots = tot * dk, g = plDotsGoal || Math.ceil((dots + 1) / 25) * 25, need = g / dk;
+    h += `<section class="card plx"><h2>Points</h2><div class="sub">Total ${plKg(tot)} kg at ${bw.toFixed(1)} kg body weight, ${sx === "f" ? "women" : "men"}.</div>
+      <div class="pl3"><div class="dk"><span class="sub">DOTS</span><b class="num">${dots.toFixed(1)}</b></div><div><span class="sub">IPF GL</span><b class="num">${(tot * plGlK(sx, bw)).toFixed(2)}</b></div><div><span class="sub">Wilks</span><b class="num">${(tot * plWilksK(sx, bw)).toFixed(1)}</b></div></div>
+      <label class="plrange"><span>What total for <b>${g}</b> DOTS?</span><input type="range" data-plf="dots" min="200" max="600" step="5" value="${g}" aria-label="DOTS goal"></label>
+      <div class="plbox"><div class="plrow"><span><b class="num plmid">${plKg(plUp25(need))} kg total</b></span><span class="sub">${need > tot ? plKg(plUp25(need - tot)) + " kg to go" : "You have it"}</span></div><div class="sub">One more kg of body weight costs about ${(g / plDotsK(sx, bw + 1) - need).toFixed(1)} kg of total for the same score.</div></div>
+      <p class="hint">IPF GL uses the classic (raw, sleeves) numbers. DOTS and Wilks are the same in every division, so compare scores only inside one division.</p></section>`; }
+  else h += `<section class="card plx"><h2>Points</h2><p class="sub">DOTS, IPF GL and Wilks need a total. Still to log: ${PL_KEYS.filter(k => !D0[k]).map(k => PL_NAME[k].toLowerCase()).join(" and ")}.</p></section>`;
+  return h;
+}
+function plTrend(o, goal, nowWk, meetWk, F) {
+  const p = o.series.slice(-10); if (!p.length) return "";
+  const W = 340, H = 150, L = 34, R = 10, T = 12, B = 22, ys = p.map(q => q[1]).concat([goal], F ? [F.at] : []), y0 = Math.floor((Math.min(...ys) - 2) / 5) * 5, y1 = Math.ceil((Math.max(...ys) + 2) / 5) * 5, x0 = p[0][0], x1 = Math.max(meetWk, x0 + 1);
+  const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
+  let s = `<svg class="chart pltrend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${PL_NAME[o.key]} estimated max by week, with your goal of ${plKg(goal)} kg">`;
+  for (let g = 0; g <= 2; g++) { const yv = y0 + (y1 - y0) * g / 2; s += `<line x1="${L}" x2="${W - R}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="var(--line)" opacity=".35"/><text x="${L - 4}" y="${Y(yv) + 4}" text-anchor="end">${Math.round(yv)}</text>`; }
+  s += `<line x1="${L}" x2="${W - R}" y1="${Y(goal)}" y2="${Y(goal)}" stroke="var(--pink,#FF2E7E)" stroke-width="2" stroke-dasharray="5 4"/><text x="${L + 4}" y="${Y(goal) - 4}" fill="var(--pink,#FF2E7E)">GOAL ${plKg(goal)}</text>`;
+  if (F) s += `<line x1="${X(F.from[0])}" y1="${Y(F.from[1])}" x2="${X(meetWk)}" y2="${Y(F.at)}" stroke="var(--red)" stroke-width="2.5" stroke-dasharray="2 5" stroke-linecap="round"/><circle cx="${X(meetWk)}" cy="${Y(F.at)}" r="4" fill="none" stroke="var(--red)" stroke-width="2"/>`;
+  if (p.length > 1) s += `<polyline fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" points="${p.map(q => X(q[0]) + "," + Y(q[1])).join(" ")}"/>`;
+  s += p.map((q, i) => `<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${i === p.length - 1 ? 4.5 : 3}" fill="${i === p.length - 1 ? "var(--red)" : "var(--card)"}" stroke="var(--ink)" stroke-width="2"/>`).join("");
+  return s + `<text x="${L}" y="${H - 4}">${p.length} wk logged</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${plMeet() ? "MEET" : "+" + (meetWk - nowWk) + " WK"}</text></svg>`;
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-pl]"); if (!b) return;
+  const a = b.dataset.pl, v = b.dataset.v;
+  if (a === "lift") { plLift = v; plWk = null; } else if (a === "wk") plWk = +v; else if (a === "reps") plReps = +v; else if (a === "rpe") plRpe = +v; else if (a === "edit") plEdit = !plEdit; else if (a === "tool") plTool = v; else if (a === "ton") plTon = +v;
+  else if (a === "ease") { const o = plData()[plLift], f = o && plFatigue(o); if (!f || f.wk == null) return; const cfg = plCfg(); (cfg.ease || (cfg.ease = {}))[plLift] = { wk: f.wk, pick: v }; saveSettings(); }
+  else return;
+  if (typeof haptic === "function") haptic("tap"); render();
+});
+document.addEventListener("change", ev => {
+  const i = ev.target.closest("[data-plf]"); if (!i) return;
+  const f = i.dataset.plf, cfg = plCfg();
+  if (f === "dots") { plDotsGoal = +i.value; return render(); }
+  if (f === "over") { plOver = Math.max(100, Math.min(110, +i.value || 105)); return render(); }
+  if (f === "cls") { const n = num(i.value); if (n != null && n >= 30 && n <= 200) cfg.cls = n; else delete cfg.cls; saveSettings(); return render(); }
+  if (f === "date") cfg.date = /^\d{4}-\d\d-\d\d$/.test(i.value) ? i.value : "";
+  else if (f === "name") cfg.name = i.value.trim().slice(0, 40);
+  else if (f.startsWith("goal:")) { const n = num(i.value), k = f.slice(5); if (n != null && n >= 20 && n <= 600) cfg.goal[k] = plN25(n); else delete cfg.goal[k]; }
+  plWk = null; saveSettings(); render();
+});
 let sWin = "now", sSel = "";
 function strengthCard() {
   let S = strength(sWin);
