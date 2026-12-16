@@ -271,6 +271,7 @@ function cardioLegHit() {   // the session that triggers the leg-day line, or nu
 function cardioLegLine(x) {   // today's leg lifts that still have sets to do; never on upper-body lifts, never from steps
   if (!D || !(D.cardio || []).length || !(p => p && p.week === x.week && p.code === x.day)(planFor(today0()))) return "";
   if (!legLift(x) || (x.sets && loggedSets(x) >= x.sets)) return "";
+  if (dayRows(x.week, x.day).find(legLift) !== x) return "";   // CR2: only on the first leg lift of the session, never again after it
   return cardioLegHit() ? `<div class="wu"><b>Cardio earlier:</b> reps may be 1-3 lower. Next time lift first, or leave 6+ hours, or use another day.</div>` : "";
 }
 const expLevel = () => (typeof OB_EXP !== "undefined" && (OB_EXP.find(e => e[0] === settings.exp) || [])[2]) || "int";
