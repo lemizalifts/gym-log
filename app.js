@@ -224,35 +224,52 @@ function bwNow() {   // mean of the weights logged in the 7 days up to the lates
   if (ws.length) { const last = ws[ws.length - 1][0], wk = ws.filter(([i]) => i > last - 7).map(w => w[1]); return Math.round(wk.reduce((a, b) => a + b, 0) / wk.length * 10) / 10; }
   return num(tgt("Start bodyweight")) || num(settings.weight) || null;
 }
-/* ===== Cardio rules (1.54.0): the coach now reads the Cardio tab. Source: Hypertrophy Encyclopedia 2026.1, Part 4 =====
-   (Wilson 2012, PMID 22002517; Schumann 2022, PMID 34757594; Lundberg 2022, PMID 35476184) and its practical rule:
-   up to about 150 min a week shows no detectable cost to muscle; running costs more than cycling, incline walking or
-   rowing; keep hard cardio 6-24 h away from leg training or do it after lifting; cut cardio before lifting; conditioning
-   goals make cardio a first-rank item.
-   Rule 1 (energy): with automatic targets, logged cardio is added to maintenance, as the mean of the last 28 days so the
-   target does not jump day to day. Net cost above rest: easy 3, moderate 5, hard 7 MET [EXTRAPOLATION, same method as
-   the 4 MET used for lifting]. No cardio logged = no change.
-   Rule 2 (dose): Plan > Cardio and the Sunday review say where the last 7 days stand against 150 min. With a cardio or
-   fitness goal there is no cap. Rule 3 (leg day): a run or a hard session today or yesterday puts one line on leg lifts. */
-const CARDIO_MET = { easy: 3, mod: 5, hard: 7 }, CARDIO_CAP = 150;
+/* ===== Cardio rules (1.54.0, corrected in 1.96.0): the coach reads the Cardio tab =====
+   Source: Conditioning Encyclopedia Part 23.1 and 23.4 (Schumann 2022, PMID 34757594, for muscle size). The 1.54.0 rules
+   came from Hypertrophy 2026.1 Part 4; the Conditioning research corrected three points: 150 min a week is the top of
+   the range that trials tested and not a limit, "running costs more than cycling" fails for muscle, and the flat
+   3 / 5 / 7 energy values fail for Run and Stair climber.
+   Rule 1 (energy): with automatic targets, logged cardio is added to maintenance as the mean of the last 28 days.
+   Net cost above rest comes from the Type x Effort table below; 75% of the result is credited (free-living trials lose
+   30-65% of the predicted loss). No cardio logged = no change. Session calories are never shown.
+   Rule 2 (dose): Plan > Cardio and the Sunday review give the minutes of the last 7 days. "Cut cardio first" shows
+   only when all three are true: the first goal is Build muscle or Get stronger, the coach has flagged a stalled leg
+   lift, and cardio is over 150 min or 4+ sessions in the 7 days.
+   Rule 3 (leg day): one line on leg lifts. Same day, cardio entered before the lift: a run of 20+ min, any Hard
+   session, a Moderate session of 30+ min or an Easy session of 45+ min. Yesterday: a Hard run or sprint session, a run
+   of 60+ min (45+ with fewer than 4 runs in 28 days) or any session of 90+ min. The minute thresholds are the
+   editor's [EXTRAPOLATION]. The entry time is Cardio column G ("Time", HH:MM). */
+const CARDIO_MET = { "Run": [6, 7, 9], "Stair climber": [4, 6, 8], "Cross-trainer": [3, 5, 8] }, CARDIO_MET0 = [3, 5, 7], CARDIO_CREDIT = 0.75, CARDIO_CAP = 150;
+const cardioMet = (type, eff) => (CARDIO_MET[type] || CARDIO_MET0)[Math.max(0, ["easy", "mod", "hard"].indexOf(eff))];
 function cardioSince(days) {   // sessions in the last N days (today included)
   const from = isoDay(new Date(today0().getTime() - (days - 1) * dayMs)), to = isoDay(today0());
   return ((D && D.cardio) || []).filter(r => r && r[0] && r[0] >= from && r[0] <= to && num(r[2]) > 0);
 }
-function cardioKcalDay(kg) { const rs = cardioSince(28); return rs.reduce((a, r) => a + num(r[2]) * (CARDIO_MET[r[3]] || 3) * kg / 60, 0) / 28; }
-const cardioGoal = () => (settings.goals || []).some(g => g === "cardio" || g === "fitness");
+function cardioKcalDay(kg) { const rs = cardioSince(28); return CARDIO_CREDIT * rs.reduce((a, r) => a + num(r[2]) * cardioMet(r[1], r[3]) * kg / 60, 0) / 28; }
+const isRun = r => /^run/i.test(r[1] || "");
+const legLift = x => { const e = libList().find(v => v.name === x.plain); return !!e && Math.max(pbGcred(e.cred, "Quads"), pbGcred(e.cred, "Hamstrings"), pbGcred(e.cred, "Glutes")) >= 1; };
+function legStall() {   // the coach's own stall flag (3 sessions inside 1%) on a leg lift of this plan week
+  const p = planFor(today0()); if (!p) return false;
+  try { return rows.some(x => x.week === p.week && legLift(x) && coach(x).stalled); } catch (e) { return false; }
+}
 function cardioNote() {
   const rs = cardioSince(7); if (!rs.length) return "";
-  const tot = Math.round(rs.reduce((a, r) => a + num(r[2]), 0)), run = rs.some(r => /^run/i.test(r[1] || ""));
-  if (cardioGoal()) return `${tot} min of cardio in the last 7 days. Cardio is one of your goals, so the coach sets no cap on it.`;
-  return tot > CARDIO_CAP ? `${tot} min of cardio in the last 7 days. Up to about ${CARDIO_CAP} min a week shows no cost to muscle. Above that, if you must drop something, cut cardio before lifting.${run ? " Running costs more than cycling, incline walking or rowing." : ""}`
-    : `${tot} min of cardio in the last 7 days. At this dose there is no detectable cost to muscle.${run ? " Running costs more than cycling, incline walking or rowing." : ""}`;
+  const tot = Math.round(rs.reduce((a, r) => a + num(r[2]), 0)), g = (settings.goals || [])[0];
+  const cut = (g === "muscle" || g === "strength") && (tot > CARDIO_CAP || rs.length >= 4) && legStall();
+  return `${tot} min of cardio in the last 7 days. Inside the range that trials tested, cardio shows no cost to muscle size.${cut ? " A leg lift has stalled for 3 sessions. If you drop something, cut cardio first." : ""}`;
 }
-function cardioLegLine(x) {   // leg lifts only: a run or a hard session today or yesterday
+const cardioTime = r => { const m = /^(\d{1,2}):(\d{2})/.exec(String((r && r[6]) || "")); return m ? +m[1] * 60 + +m[2] : null; };
+function cardioLegHit() {   // the session that triggers the leg-day line, or null
+  if (!D || !(D.cardio || []).length) return null;
+  const t = isoDay(today0()), y = isoDay(new Date(today0().getTime() - dayMs)), now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+  const rs = D.cardio.filter(r => r && num(r[2]) > 0), runs28 = cardioSince(28).filter(isRun).length;
+  const same = rs.find(r => { const m = num(r[2]), at = cardioTime(r); return r[0] === t && (at == null || at <= nowMin) && (r[3] === "hard" || (isRun(r) && m >= 20) || (r[3] === "mod" && m >= 30) || m >= 45); });
+  return same || rs.find(r => { const m = num(r[2]); return r[0] === y && ((r[3] === "hard" && (isRun(r) || /sprint/i.test((r[1] || "") + " " + (r[4] || "")))) || (isRun(r) && m >= (runs28 < 4 ? 45 : 60)) || m >= 90); }) || null;
+}
+function cardioLegLine(x) {   // today's leg lifts that still have sets to do; never on upper-body lifts, never from steps
   if (!D || !(D.cardio || []).length || !(p => p && p.week === x.week && p.code === x.day)(planFor(today0()))) return "";
-  const e = libList().find(v => v.name === x.plain); if (!e || Math.max(pbGcred(e.cred, "Quads"), pbGcred(e.cred, "Hamstrings"), pbGcred(e.cred, "Glutes")) < 1) return "";
-  const y = isoDay(new Date(today0().getTime() - dayMs)), hit = D.cardio.find(r => r && (r[0] === isoDay(today0()) || r[0] === y) && num(r[2]) > 0 && (r[3] === "hard" || /^run/i.test(r[1] || "")));
-  return hit ? `<div class="wu"><b>Cardio</b> ${esc(hit[1])} ${hit[0] === y ? "yesterday" : "today"}: this lift can be under par. Next time do hard cardio after lifting, or 6+ hours away from leg work.</div>` : "";
+  if (!legLift(x) || (x.sets && loggedSets(x) >= x.sets)) return "";
+  return cardioLegHit() ? `<div class="wu"><b>Cardio earlier:</b> reps may be 1-3 lower. Next time lift first, or leave 6+ hours, or use another day.</div>` : "";
 }
 const expLevel = () => (typeof OB_EXP !== "undefined" && (OB_EXP.find(e => e[0] === settings.exp) || [])[2]) || "int";
 function nutriPlan() {
@@ -309,6 +326,7 @@ async function loadAll() {
   const cardioWas = D ? D.cardio : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
+  setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
   setTimeout(() => loadGyms(), 0);     // gyms follow the sheet (Gyms tab), so a new phone has them
   digest();
@@ -368,7 +386,7 @@ function animateIn(dir) {
   const v = $("view"), t = $("top");
   for (const el of [v, t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
   [...v.children].slice(0, 10).forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); void c.offsetWidth; c.classList.add("rise"); });
-  countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v);
+  countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v); ladderFx(v);
 }
 /* G1 (1.75.0): the days of a Plan week are dealt out from the header, one after the other, each with a small turn */
 function dealDays(root, from) {
@@ -401,12 +419,19 @@ function drawCharts(root) {
   // CH14: the best set drops onto its point as a PB pin once the line is drawn
   root.querySelectorAll("svg.chart .pbpin").forEach(g => g.animate && g.animate([{ transform: "translateY(-40px)", opacity: 0 }, { transform: "translateY(2px)", opacity: 1, offset: .75 }, { transform: "none", opacity: 1 }], { duration: 420, delay: 1050, easing: "ease-in", fill: "backwards" }));
 }
+/* AP13: when the Progress week changes, each number rolls from its old value to the new one, like an odometer. */
+let rollFrom = null, rollDir = 1;
+const kpiNum = el => { const n = [...el.childNodes].find(n => n.nodeType === 3 && /^\s*-?\d+(\.\d+)?\s*$/.test(n.textContent)); return n ? parseFloat(n.textContent) : null; };
 function countUp(root) {
+  const from = rollFrom, dir = rollDir; rollFrom = null;
   if (reduceMotion) return;
-  root.querySelectorAll(".kpi .v, .nutbig").forEach(el => {
+  root.querySelectorAll(".kpi .v, .nutbig").forEach((el, ix) => {
     const node = [...el.childNodes].find(n => n.nodeType === 3 && /^\s*-?\d+(\.\d+)?\s*$/.test(n.textContent)); if (!node) return;
     const end = parseFloat(node.textContent), dec = (node.textContent.split(".")[1] || "").trim().length, t0 = performance.now(), D2 = 600;
-    const step = now => { const k = Math.min(1, (now - t0) / D2), e = 1 - Math.pow(1 - k, 3); node.textContent = (end * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); };
+    const start = from && el.matches(".kpi .v") && from[ix] != null ? from[ix] : 0;
+    if (from && start === end) return;
+    if (from && el.animate) el.animate([{ transform: `translateY(${dir * 10}px)`, opacity: .35 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+    const step = now => { const k = Math.min(1, (now - t0) / D2), e = 1 - Math.pow(1 - k, 3); node.textContent = (start + (end - start) * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   });
 }
@@ -608,7 +633,7 @@ function viewToday() {
     h += `</div></details>`;
   }
   $("view").innerHTML = h;
-  if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => celebrate(document.querySelector(".plancard"), 46, true), 350); }
+  if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => { dayStamp(); celebrate(document.querySelector(".plancard"), 46, true); }, 350); }
 }
 /* the day's checklist: the session (if one is planned) plus each check-in section (training section only on a training day) */
 const CORE_F = ["I", "AC", "K", "L"];   // weight, sleep, calories, protein
@@ -2617,7 +2642,7 @@ function regionPlan(w) {
 /* ================= ME =================
    Grouped sections with a sticky search (the jump bar went in 1.18.0: all sections fit on about one screen when closed). Sections start closed; the open ones are kept on this phone.
    Search hides every row whose text (or data-k words) does not hold all the typed words. */
-const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
+const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
 let meOpen = new Set(ls.get("gl.meOpen", [])), meSubDone = "", meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
 const meSec = (id, sub, body) => `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
 const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
@@ -2657,6 +2682,7 @@ function viewMe() {
       <div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>` : !src ? `<p class="fx mrow">Pick yours to see how to import its data.</p>` : ""}
     <div class="f" data-k="export csv download daily data backup"><label>Export your daily data<span class="u">One CSV file, a row a day. It opens in any spreadsheet, and this app can read it back.</span></label><button type="button" class="btn alt" data-act="dailycsv">Download CSV</button></div>
     ${src && src !== "None" ? `<div class="f" data-k="new device changed wearable watch ring strap baseline normal"><label>New device?<span class="u">${settings.wearSince ? `Your HRV and resting heart rate normal starts again from ${esc(settings.wearSince)}. It takes about 3 weeks.` : "Devices measure in different ways. Tap this on the day you change, and your HRV and resting heart rate normal starts again."}</span></label>${settings.wearSince ? `<button type="button" class="btn alt" data-rec="wearnew" data-v="0">Undo</button>` : `<button type="button" class="btn alt" data-rec="wearnew" data-v="1">I changed my device today</button>`}</div>` : ""}`);
+  h += meSec("demos", myRole() === "admin" ? "Admin" : myRole() === "coach" ? "Coach · " + esc(myOwner()) : coachCode(settings.coach) ? "Coach " + esc(coachCode(settings.coach)) : "Coach code", demoRows());
   h += meSec("import", "Came from another app?", histRow());
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
@@ -2906,6 +2932,29 @@ function rollFx(inp, was, now, dir) {
   g.children[1].animate([{ transform: `translateY(${-d * 70}%)`, opacity: 0 }, { transform: "translateY(0)", opacity: 1 }], o)
     .finished.catch(() => {}).then(() => { if (g.isConnected) { inp.style.color = ""; g.remove(); } });
 }
+/* AP16: a picked review call stamps down; "Accept all" stamps every row in a wave. */
+function decStamp(b, delay) {
+  if (!delay) haptic("tap"); if (reduceMotion || !b || !b.animate) return;
+  b.animate([{ transform: "scale(1.5) rotate(-7deg)", opacity: .2 }, { transform: "scale(.92) rotate(-1deg)", opacity: 1, offset: .6 }, { transform: "none" }], { duration: 340, delay, easing: "cubic-bezier(.3,.9,.4,1)", fill: "backwards" });
+}
+/* AP14: on the strength card, the rank key lights rung by rung up to your rank, and your rank gets a ring. */
+function ladderFx(root) {
+  if (reduceMotion || !root) return;
+  root.querySelectorAll(".tladder").forEach(l => { const sp = [...l.children], top = sp.findIndex(x => x.classList.contains("you")); if (top < 0) return;
+    sp.slice(0, top + 1).forEach((x, k) => x.animate && x.animate([{ opacity: .25, transform: "translateY(5px)" }, { opacity: 1, transform: k === top ? "translateY(-3px) scale(1.12)" : "none", offset: .7 }, { opacity: 1, transform: "none" }], { duration: 300, delay: 250 + k * 110, easing: "cubic-bezier(.3,1.3,.5,1)", fill: "backwards" }));
+    setTimeout(() => { if (l.isConnected) haptic("tick"); }, 250 + top * 110 + 200); });
+}
+/* AP1: the first time a day is complete, "Day complete" lands on the plan card like a rubber stamp. */
+function dayStamp() {
+  const d = document.querySelector(".plancard .dayok"); haptic("done"); if (!d || reduceMotion || !d.animate) return;
+  d.animate([{ transform: "scale(2.3) rotate(-9deg)", opacity: 0 }, { transform: "scale(.94) rotate(-2deg)", opacity: 1, offset: .55 }, { transform: "scale(1.04) rotate(-1deg)", offset: .78 }, { transform: "none" }], { duration: 520, easing: "cubic-bezier(.3,.9,.4,1)" });
+}
+/* AP24: main buttons fill from the point you tap. */
+document.addEventListener("pointerdown", ev => {
+  const b = ev.target.closest && ev.target.closest(".btn"); if (!b || b.disabled || reduceMotion) return;
+  const r = b.getBoundingClientRect(); b.style.setProperty("--tx", (ev.clientX - r.left) + "px"); b.style.setProperty("--ty", (ev.clientY - r.top) + "px");
+  b.classList.remove("tapfill"); void b.offsetWidth; b.classList.add("tapfill"); setTimeout(() => b.classList.remove("tapfill"), 520);
+}, { passive: true });
 function themeFx(btn, go) {
   if (reduceMotion || !document.startViewTransition || !btn) { go(); return; }
   const R = document.documentElement, r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -2980,16 +3029,16 @@ document.addEventListener("click", async ev => {
   }
   // progress
   if (act === "plw-" || act === "plw+") { const w0 = planWeek; planWeek = Math.min(maxWeek(), Math.max(0, planWeek + (act === "plw+" ? 1 : -1))); render(); if (planWeek !== w0) dealDays($("view"), act === "plw+" ? 1 : -1); return; }
-  if (act === "pdown" || act === "pup") { pWeek = Math.min(24, Math.max(0, pWeek + (act === "pup" ? 1 : -1))); render(); return; }
+  if (act === "pdown" || act === "pup") { rollFrom = [...document.querySelectorAll("#view .kpi .v")].map(kpiNum); rollDir = act === "pup" ? 1 : -1; pWeek = Math.min(24, Math.max(0, pWeek + rollDir)); render(); if (rollFrom) countUp($("view")); return; }
   if (act === "acceptall") {
     const data = [], r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []);
     for (const [k, [, sug, dec]] of reviewGroups().entries()) { const sv = String(sugOf(pWeek, k)).toUpperCase(), o = ["ADD","HOLD","CUT","DELOAD"].find(z => sv.startsWith(z)); if (!o) continue; while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); }
-    render(); if (data.length && await enqueue(data)) refresh(false); return;
+    render(); document.querySelectorAll("#view .dec button.on").forEach((z, n) => decStamp(z, n * 90)); if (data.length && await enqueue(data)) refresh(false); return;
   }
   const dc = b.closest(".dec[data-dec]");
   if (dc) {
     const was = b.classList.contains("on"), v = was ? "" : b.dataset.v;
-    dc.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === b && !was));
+    dc.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === b && !was)); if (!was) decStamp(b, 0);
     const r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []); while (rowv.length <= colIdx(dc.dataset.dec)) rowv.push(""); rowv[colIdx(dc.dataset.dec)] = v;
     if (await enqueue([{ range: `'Weekly Review'!${dc.dataset.dec}${r}`, values: [[v]] }])) refresh(false);
     return;
@@ -3430,7 +3479,12 @@ function choose(name, cred) {
   if (!libList().some(e => e.name === name)) ensureLibrary(name, cred);
   pick.chosen = { name, cred }; pick.sets = 3; pick.reps = "8-12"; pick.rir = "1-2"; drawPicker();
 }
-function flash(setEl, t) { let e = setEl.querySelector(".err"); if (!e) { e = document.createElement("span"); e.className = "err"; setEl.append(e); } e.textContent = t; }
+function flash(setEl, t) { let e = setEl.querySelector(".err"); if (!e) { e = document.createElement("span"); e.className = "err"; setEl.append(e); } e.textContent = t; nope(setEl); }
+/* AP22: a wrong entry shakes side to side, like a head that says no, with its own vibration. */
+function nope(el) {
+  haptic("nope"); if (reduceMotion || !el || !el.animate) return;
+  el.animate([{ transform: "translateX(0)" }, { transform: "translateX(-7px)" }, { transform: "translateX(6px)" }, { transform: "translateX(-4px)" }, { transform: "translateX(3px)" }, { transform: "none" }], { duration: 360, easing: "ease-out" });
+}
 function draftLoad(x) { const d = ls.get("gl.loaddraft", {}); d[x.r] = x.load; ls.set("gl.loaddraft", d); }
 
 document.addEventListener("change", async ev => {
@@ -3454,8 +3508,9 @@ document.addEventListener("change", async ev => {
     queueCell(el.dataset.col, v, fEl); return;
   }
   // me
+  if (el.dataset.set === "coach" || el.dataset.set === "coachOwn") { settings[el.dataset.set] = coachCode(el.value); saveSettings(); render(); demoLibLoad(true); return; }
   if (el.dataset.set) { settings[el.dataset.set] = el.value.trim(); saveSettings(); if (el.dataset.set === "sheetId") refresh(true); if (["height", "age"].includes(el.dataset.set) && nutriApply()) render(); return; }
-  if (el.dataset.act === "bwnow") { const v = num(el.value); if (v == null || v < 25 || v > 350) return; setTodayWeight(v); if (nutriApply()) render(); return; }
+  if (el.dataset.act === "bwnow") { const v = num(el.value); if (v == null || v < 25 || v > 350) { if (el.value.trim()) nope(el); return; } setTodayWeight(v); if (nutriApply()) render(); return; }
   if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; D.targets[r - 1][1] = el.value; digest(); if (await enqueue([{ range: `Targets!B${r}`, values: [[el.value]] }])) refresh(false); return; }
   if (el.dataset.act === "rnote") { const r = WR0 + pWeek; enqueue([{ range: `'Weekly Review'!BP${r}`, values: [[textSafe(el.value.trim())]] }]); return; }
   // train
@@ -3547,7 +3602,7 @@ function savedFx(i, k, t0) {
 function pbFx(i) {
   const card = document.querySelector(`.card[data-i="${i}"]`); if (!card) return;
   const r = card.getBoundingClientRect(), el = document.createElement("div");
-  el.className = "pbstick"; el.setAttribute("role", "status"); el.textContent = "New best";
+  el.className = "pbstick"; el.setAttribute("role", "status"); el.textContent = "New best"; haptic("pb");
   el.style.left = Math.max(8, r.right - 132) + "px"; el.style.top = Math.max(70, Math.min(innerHeight - 160, r.top + 10)) + "px";
   document.body.append(el); haptic("ok"); celebrate(el, 18);
   setTimeout(() => el.classList.add("off"), 2400); setTimeout(() => el.remove(), 2900);
@@ -3867,12 +3922,14 @@ window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); obInst
 
 /* haptics: Android has navigator.vibrate. iPhone Safari (iOS 18+) gives a light tap when a switch checkbox toggles,
    so a hidden one is clicked. Off with settings.haptics = false. */
+/* AP25: each big moment has its own pattern (Android). iPhone has one tap strength, so there the count of taps differs. */
+const HAP = { pb: [14, 40, 14, 40, 36], done: [24, 70, 24, 70, 60], badge: [8, 30, 8, 30, 8, 30, 24], nope: [28, 46, 28] }, HAPN = { pb: 3, done: 3, badge: 4, nope: 2 };
 const haptic = (() => { let lb; return (kind = "tick") => {
   if (settings.haptics === false) return;
   try {
-    if (navigator.vibrate) { navigator.vibrate(kind === "ok" ? [10, 50, 16] : kind === "tap" ? 14 : 6); return; }
+    if (navigator.vibrate) { navigator.vibrate(HAP[kind] || (kind === "ok" ? [10, 50, 16] : kind === "tap" ? 14 : 6)); return; }
     if (!lb) { const box = document.createElement("div"), i = document.createElement("input"); box.setAttribute("aria-hidden", "true"); box.style.cssText = "position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none"; i.type = "checkbox"; i.setAttribute("switch", ""); i.id = "gnHap"; i.tabIndex = -1; lb = document.createElement("label"); lb.htmlFor = "gnHap"; box.append(i, lb); document.body.append(box); }
-    lb.click(); if (kind === "ok") setTimeout(() => lb.click(), 90);
+    lb.click(); if (kind === "ok") setTimeout(() => lb.click(), 90); for (let n = 1; n < (HAPN[kind] || 0); n++) setTimeout(() => lb.click(), n * 95);
   } catch (_) {}
 }; })();
 
@@ -5001,7 +5058,7 @@ function strengthCard() {
     <div class="chips eq" style="--n:3" data-swin>${[["now", "Now"], ["start", "Baseline"], ["best", "All-time best"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${sWin === v ? "on" : ""}">${l}</button>`).join("")}</div>
     ${sWin === "start" && S.building ? `<p class="hint"><b>Baseline: building.</b> It locks in when week ${CALIB_END + 1} starts, from your last 2 sessions of each lift in the calibration weeks.</p>` : ""}
     <div class="bodywrap">${bodySVG(S, { sel: sSel })}</div>
-    <div class="tlegend">${TIERS.map(x => `<span><i style="background:${x[2]}"></i>${x[0]}</span>`).join("")}</div>
+    <div class="tlegend tladder">${TIERS.map((x, k) => `<span class="${k === t.k ? "you" : k < t.k ? "past" : ""}"><i style="background:${x[2]}"></i>${x[0]}</span>`).join("")}</div>
     ${S.groups.some(g => g.est) ? `<p class="hint">Colour stripes = estimate: only machine lifts with a loose standard score that muscle so far. A free-weight lift or a measured machine firms it up.</p>` : ""}
     ${S.groups.some(g => g.score == null) ? `<p class="hint nosc"><b>Grey stripes = no score yet.</b> Only lifts that train a muscle directly score it.</p>` : ""}
     <div class="sglist">${S.groups.filter(g => g.score != null).sort((a, b) => b.score - a.score).map(g => { const tt = tierOf(g.score);
@@ -5436,6 +5493,10 @@ document.addEventListener("click", ev => {
   if (a === "mic") {
     if (rec) { rec.stop(); return; }
     rec = new SR(); rec.lang = "en-GB"; rec.continuous = true; rec.interimResults = false; const ta = $("vtext");
+    // AP10: the button pulses while the phone hears your voice, and bumps when words land
+    rec.onspeechstart = () => b.classList.add("hear"); rec.onspeechend = () => b.classList.remove("hear");
+    rec.addEventListener("result", () => { if (!reduceMotion && b.animate) b.animate([{ transform: "scale(1.08)" }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.3,1.3,.5,1)" }); });
+    rec.addEventListener("end", () => b.classList.remove("hear"));
     rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) ta.value += (ta.value && !/\s$/.test(ta.value) ? ". " : "") + e.results[i][0].transcript.trim(); ta.dispatchEvent(new Event("input", { bubbles: true })); };
     rec.onend = () => { rec = null; b.textContent = "● Start talking"; b.classList.remove("on"); };
     rec.onerror = () => { $("vprev").innerHTML = `<span class="hint">The microphone is not available here. Use the keyboard microphone instead.</span>`; };
@@ -5492,7 +5553,7 @@ function applyAccent() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0E0E0E");
 }
 const themeRow = () => `<div class="f wide" data-k="theme skin style look font colour color"><label>Theme<span class="u">Each has a light and a dark version.</span></label><div class="themes">${Object.entries(SKINS).map(([k, [n, d]]) => `<button type="button" class="thtile th-${k} ${(settings.skin || "nut") === k ? "on" : ""}" data-skinv="${k}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span><span class="thsub">${d}</span></button>`).join("")}</div></div>${(settings.skin || "nut") === "nut" ? accentRow() : ""}`;
-document.addEventListener("click", ev => { const b = ev.target.closest("[data-skinv]"); if (!b) return; settings.skin = b.dataset.skinv; saveSettings(); applyTheme(); render(); celebrate(document.querySelector(".thtile.on") || b, 18); });
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-skinv]"); if (!b) return; settings.skin = b.dataset.skinv; saveSettings(); themeFx(b, () => { applyTheme(); render(); }); celebrate(document.querySelector(".thtile.on") || b, 18); });
 const accentRow = () => `<div class="f wide" data-k="colours colors accent share cards"><label>Colours<span class="u">Nut theme accents. Also on share cards.</span></label><div class="swatches" data-set="accent">${Object.entries(ACCENTS).map(([k, a]) => `<button type="button" data-v="${k}" class="${(settings.accent || "nut") === k ? "on" : ""}" aria-label="${a[0]}"><i style="background:${a[1]}"></i><i style="background:${a[2]}"></i><i style="background:${a[3]}"></i><span>${a[0]}</span></button>`).join("")}</div></div>`;
 
 /* ================= EDIT YOUR PLAN (Program tab) ================= */
@@ -5667,12 +5728,98 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ac
 /* the owner (admin): the phone that uses the owner's linked sheet, not in new-user preview. Friends have sheetMode "own". */
 const isAdmin = () => settings.sheetMode !== "own" && !ls.get("gl.preview");
 function demoBtn(x) {
-  const d = machOf(mk(x)).demo;
-  if (d && d.startsWith("drive:")) return ` <button type="button" class="demo" data-demoplay="${esc(d.slice(6))}" data-demoname="${esc(x.plain)}">▶ Your demo</button>`;
-  if (d) return ` <a class="demo" href="${esc(d)}" target="_blank" rel="noopener">▶ Demo</a>`;
-  if (!isAdmin()) return "";   // filming demos is the owner's tool (coaches get their own later); friends only watch them
-  return settings.drive ? ` <label class="demo add">＋ Film a demo<input type="file" accept="video/*" data-demofile="${esc(x.plain)}" hidden></label>` : ` <button type="button" class="demo add" data-act="democonnect">＋ Film a demo</button>`;
+  const d = machOf(mk(x)).demo, lib = libDemos(x), has = Object.keys(lib).length, inLib = d && d.startsWith("drive:") && Object.values(lib).some(c => c.clip === d.slice(6));
+  const libB = has ? ` <button type="button" class="demo" data-demolib="${esc(x.plain)}" data-vr="${esc(x.vr || "")}">▶ Demo</button>` : "";
+  if (d && d.startsWith("drive:")) return libB + (inLib ? "" : ` <button type="button" class="demo" data-demoplay="${esc(d.slice(6))}" data-demoname="${esc(x.plain)}" data-vr="${esc(x.vr || "")}">▶ Your demo</button>`);
+  if (d) return libB + ` <a class="demo" href="${esc(d)}" target="_blank" rel="noopener">▶ ${has ? "Link" : "Demo"}</a>`;
+  if (!canFilm()) return libB;   // filming is for the owner and for coaches; everyone else only watches
+  return libB + (settings.drive ? ` <label class="demo add">＋ Film a demo<input type="file" accept="video/*" data-demofile="${esc(x.plain)}" hidden></label>` : ` <button type="button" class="demo add" data-act="democonnect">＋ Film a demo</button>`);
 }
+/* ================= DEMO LIBRARY: one central sheet (CFG.demoLib) lists every shared clip =================
+   Roles: admin = the owner's phone (owner code "gymnut", the default for everyone); coach = settings.coachOwn is set AND Google
+   gives that account edit access to the library sheet (the real lock); user = everyone else. A client types the coach's code
+   (settings.coach) and then sees that coach's clip for a tier before the default one. No names or emails are in the library.
+   Sheet tab "Demos", row 2 down: Owner code | Exercise | Machine (blank = any) | Tier (setup, feel, opt) | Drive file id or link | Added */
+const DEMO_TIERS = [["setup", "Set-up"], ["feel", "Feel it"], ["opt", "Optimise"]], LIB_ADMIN = "gymnut";
+let demoLib = ls.get("gl.demolib") || { at: 0, rows: [] };
+const coachCode = v => String(v || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 24);
+const myOwner = () => isAdmin() ? LIB_ADMIN : coachCode(settings.coachOwn);
+const myRole = () => isAdmin() ? "admin" : myOwner() ? "coach" : "user";
+const canFilm = () => myRole() !== "user";
+const tierKey = t => { t = String(t || "").toLowerCase(); return /^set/.test(t) ? "setup" : /^feel/.test(t) ? "feel" : /^opt/.test(t) ? "opt" : ""; };
+const clipId = c => { c = String(c || "").trim().replace(/^drive:/, ""); const m = /\/d\/([\w-]{20,})/.exec(c) || /[?&]id=([\w-]{20,})/.exec(c); return m ? m[1] : c; };
+const libUrl = path => "https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(CFG.demoLib) + path;
+async function demoLibLoad(force) {
+  if (!CFG.demoLib || !token(20) || (!force && Date.now() - demoLib.at < 6 * 3600e3)) return;
+  try {
+    const r = await fetch(libUrl("/values/" + encodeURIComponent("Demos!A2:F2000")), { headers: { Authorization: "Bearer " + token(20) } }); if (!r.ok) return;
+    const rows = ((await r.json()).values || []).map((v, i) => ({ row: i + 2, owner: coachCode(v[0]), ex: normQ(v[1]), mach: normQ(v[2]), tier: tierKey(v[3]), clip: clipId(v[4]) })).filter(v => v.owner && v.ex && v.tier && v.clip);
+    const was = JSON.stringify(demoLib.rows); demoLib = { at: Date.now(), rows }; ls.set("gl.demolib", demoLib);
+    if (was !== JSON.stringify(rows) && D) render();
+  } catch (_) {}
+}
+// the best clip per tier for this lift: the person's coach, then their own, then the default; a clip for this exact machine wins
+function libDemos(x) {
+  const nm = normQ(x.plain), vr = normQ(x.vr), coach = coachCode(settings.coach), me = myOwner(), out = {};
+  for (const v of demoLib.rows || []) {
+    if (v.ex !== nm || (v.mach && v.mach !== vr)) continue;
+    const sc = (v.owner === coach && coach ? 6 : v.owner === me && me ? 4 : v.owner === LIB_ADMIN ? 2 : 0) + (v.mach ? 1 : 0); if (!sc || sc < 2) continue;
+    if (!out[v.tier] || sc > out[v.tier].sc) out[v.tier] = { ...v, sc };
+  }
+  return out;
+}
+const tierFirst = lib => { const want = { new: "setup", int: "feel", adv: "opt" }[expLevel()]; return lib[want] ? want : (DEMO_TIERS.find(t => lib[t[0]]) || [""])[0]; };
+const clipView = c => /^https?:/.test(c.clip) ? `<p class="sub"><a class="btn alt" href="${esc(c.clip)}" target="_blank" rel="noopener">Open the clip</a></p>` : `<iframe src="https://drive.google.com/file/d/${esc(c.clip)}/preview" allow="autoplay; fullscreen" allowfullscreen title="Demo clip"></iframe>`;
+function demoSheetEl() { let el = $("demosheet"); if (!el) { el = document.createElement("div"); el.id = "demosheet"; el.className = "sheet"; document.body.append(el); } return el; }
+function demoLibShow(plain, vr, tier) {
+  const lib = libDemos({ plain, vr }), t = lib[tier] ? tier : tierFirst(lib), c = lib[t], el = demoSheetEl();
+  if (!c) { el.classList.remove("on"); return; }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="democlose" aria-label="Close">✕</button><h2>${esc(nice(plain))}</h2><span></span></div><div class="sheetbody">
+    <div class="dtabs" role="tablist">${DEMO_TIERS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === t}" class="${k === t ? "on" : ""}" data-demotier="${k}" data-n="${esc(plain)}" data-vr="${esc(vr || "")}"${lib[k] ? "" : " disabled"}>${l}</button>`).join("")}</div>
+    <div class="vidwrap">${clipView(c)}</div>
+    <p class="sub dby">${c.owner === LIB_ADMIN ? "Gym Nut demo" : c.owner === coachCode(settings.coach) ? "From your coach" : "Your clip"}${c.mach ? " · this machine" : ""}</p>
+    ${c.owner === myOwner() ? `<button type="button" class="linkbtn" data-act="demounpub" data-hold="1" data-row="${c.row}" data-id="${esc(c.clip)}" data-n="${esc(plain)}" data-vr="${esc(vr || "")}">Hold to take this clip out of the library</button>` : ""}</div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+}
+async function demoPublish(id, plain, vr, tier) {
+  const own = myOwner(); if (!own || !CFG.demoLib) return "The demo library is not set up yet.";
+  try {
+    await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: "reader", type: "anyone" }) });
+    const r = await fetch(libUrl("/values/" + encodeURIComponent("Demos!A:F") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS"), { method: "POST", headers: { Authorization: "Bearer " + token(20), "Content-Type": "application/json" }, body: JSON.stringify({ values: [[own, plain, vr || "", tier, id, isoDay(today0())]] }) });
+    if (r.status === 403 || r.status === 404) return "This account cannot write to the demo library. Ask for edit access.";
+    if (!r.ok) return "The library did not save it (" + r.status + ").";
+    const j = await r.json().catch(() => ({})), m = /!A(\d+)/.exec(j?.updates?.updatedRange || "");
+    demoLib.rows.push({ row: m ? +m[1] : 0, owner: own, ex: normQ(plain), mach: normQ(vr), tier, clip: id }); demoLib.at = m ? Date.now() : 0; ls.set("gl.demolib", demoLib);
+    return "";
+  } catch (e) { return e.code === "auth" ? "Drive needs permission again. Reconnect in Progress › Body." : e.code === "offline" ? "No connection." : (e.msg || "Could not share the clip."); }
+}
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-demolib],[data-demotier],[data-act=demopub],[data-act=demounpub]"); if (!b) return;
+  if (b.dataset.demolib) { demoLibShow(b.dataset.demolib, b.dataset.vr, ""); demoLibLoad(); return; }
+  if (b.dataset.demotier) { demoLibShow(b.dataset.n, b.dataset.vr, b.dataset.demotier); return; }
+  if (b.dataset.act === "demopub") {
+    if (!confirm("Anyone who has the link can then watch this clip. Add it to the demo library?")) return;
+    const box = b.closest(".dpub"); box.querySelectorAll("button").forEach(x => { x.disabled = true; }); b.textContent = "Adding…";
+    const err = await demoPublish(b.dataset.id, b.dataset.n, b.dataset.vr, b.dataset.tier);
+    if (err) { box.querySelectorAll("button").forEach(x => { x.disabled = false; }); b.textContent = (DEMO_TIERS.find(t => t[0] === b.dataset.tier) || [])[1]; box.querySelector(".sub").textContent = err; return; }
+    render(); demoLibShow(b.dataset.n, b.dataset.vr, b.dataset.tier); return;
+  }
+  if (b.dataset.act === "demounpub") {   // the row is emptied (other rows keep their numbers) and the public link is closed
+    const row = +b.dataset.row, id = b.dataset.id; if (!row) { demoLibLoad(true); return; }
+    try {
+      const r = await fetch(libUrl("/values/" + encodeURIComponent(`Demos!A${row}:F${row}`) + ":clear"), { method: "POST", headers: { Authorization: "Bearer " + token(20), "Content-Type": "application/json" }, body: "{}" });
+      if (!r.ok) { b.textContent = "The library did not change (" + r.status + ")."; return; }
+      demoLib.rows = demoLib.rows.filter(v => v.row !== row); ls.set("gl.demolib", demoLib);
+      if (!demoLib.rows.some(v => v.clip === id)) gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions/anyoneWithLink`, { method: "DELETE" }).catch(() => {});
+    } catch (_) { b.textContent = "No connection."; return; }
+    render(); demoLibShow(b.dataset.n, b.dataset.vr, "");
+  }
+});
+const demoRows = () => {
+  const role = myRole(), n = new Set((demoLib.rows || []).filter(v => v.owner === myOwner()).map(v => v.row)).size;
+  return `<div class="f" data-k="coach code client demo clips library"><label for="pCoach">Coach code<span class="u">${coachCode(settings.coach) ? "You see your coach's demo clips first" : "From your coach. You then see their demo clips first"}</span></label><input id="pCoach" type="text" class="txt" data-set="coach" value="${esc(settings.coach || "")}" autocapitalize="none" autocomplete="off" maxlength="24" placeholder="None"></div>
+    ${role === "admin" ? `<div class="f" data-k="role admin demo library"><label>Demo library<span class="u">You are the admin. Your clips are the default for everyone · ${n} in the library</span></label><div class="ro">Admin</div></div>` : `<div class="f" data-k="i am a coach role demo library film clients"><label for="pCoachOwn">I coach people<span class="u">${role === "coach" ? `Your clients type this code · ${n} of your clips in the library` : "Pick a code for your clients. Filming needs edit access to the demo library"}</span></label><input id="pCoachOwn" type="text" class="txt" data-set="coachOwn" value="${esc(settings.coachOwn || "")}" autocapitalize="none" autocomplete="off" maxlength="24" placeholder="Not a coach"></div>`}`;
+};
 async function uploadClip(file, name) {
   const parent = await photoFolder(), type = file.type || "video/quicktime", ext = (file.name.split(".").pop() || "mov").slice(0, 5);
   const r = await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(file.size) },
@@ -5690,9 +5837,9 @@ document.addEventListener("change", async ev => {
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-demoplay],[data-act=democonnect],[data-act=democlose]"); if (!b) return;
   if (b.dataset.act === "democonnect") { if (confirm("Demo clips are saved in your own Google Drive. Connect Drive now? You come back to the app after.")) { settings.drive = true; saveSettings(); signIn(false); } return; }
-  let el = $("demosheet"); if (!el) { el = document.createElement("div"); el.id = "demosheet"; el.className = "sheet"; document.body.append(el); }
+  const el = demoSheetEl();
   if (b.dataset.act === "democlose") { el.querySelector("video")?.pause(); el.classList.remove("on"); return; }
-  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="democlose" aria-label="Close">✕</button><h2>${esc(nice(b.dataset.demoname))}</h2><span></span></div><div class="sheetbody"><div class="vidwrap"><div class="sk" style="height:320px"></div></div><button type="button" class="linkbtn" data-act="demoremove" data-hold="1" data-n="${esc(b.dataset.demoname)}">Hold to remove this clip</button></div>`;
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="democlose" aria-label="Close">✕</button><h2>${esc(nice(b.dataset.demoname))}</h2><span></span></div><div class="sheetbody"><div class="vidwrap"><div class="sk" style="height:320px"></div></div>${canFilm() && CFG.demoLib ? `<div class="dpub"><h3>Add to the demo library as</h3><div class="chips eq" style="--n:3">${DEMO_TIERS.map(([k, l]) => `<button type="button" data-act="demopub" data-tier="${k}" data-id="${esc(b.dataset.demoplay)}" data-n="${esc(b.dataset.demoname)}" data-vr="${esc(b.dataset.vr || "")}">${l}</button>`).join("")}</div><p class="sub">${myRole() === "admin" ? "Everyone sees it." : "Your clients see it."} Anyone who has the link can watch a library clip.</p></div>` : ""}<button type="button" class="linkbtn" data-act="demoremove" data-hold="1" data-n="${esc(b.dataset.demoname)}">Hold to remove this clip</button></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
   try { const src = await photoSrc(b.dataset.demoplay); el.querySelector(".vidwrap").innerHTML = `<video src="${src}" controls playsinline autoplay muted loop></video>`; }
   catch (e) { el.querySelector(".vidwrap").innerHTML = `<p class="sub">${e.code === "auth" ? "Drive needs permission again. Reconnect in Progress › Body." : esc(e.msg || "Could not load the clip.")}</p>`; }
@@ -6394,21 +6541,23 @@ document.addEventListener("change", ev => { if (ev.target.id !== "nbDate") retur
 boot();
 /* ================= Plan › Cardio: steps + a plain cardio log =================
    Steps live in Daily AX (the same cell Whoop / Garmin / Fitbit imports fill). Cardio goes to a "Cardio" tab, one row
-   per session: Date, Type, Minutes, Effort, Details, Avg HR. Data only for now: the coach does not act on it yet. */
+   per session: Date, Type, Minutes, Effort, Details, Avg HR, Time (1.96.0: the time of day of the session, HH:MM, for the
+   leg-day line). The coach reads it: see "Cardio rules" above. */
 const CARDIO_T = [["Incline walk"], ["Stair climber"], ["Bike"], ["Rower"], ["Cross-trainer"], ["Run"], ["Other"]].map(a => a[0]);
-const CARDIO_E = [["easy", "Easy", "can talk in full sentences"], ["mod", "Moderate", "short sentences"], ["hard", "Hard", "a few words"]];
+const CARDIO_E = [["easy", "Easy", "can talk in full sentences"], ["mod", "Moderate", "can talk, but only in short sentences"], ["hard", "Hard", "a few words"]];
 const cdForm = { t: "Incline walk", e: "easy" };
+const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 const stepGoal = () => +settings.stepGoal || ({ desk: 7000, some: 8000, most: 10000, hard: 12000 })[settings.activity] || 8000;
 let cdLoading = false;
 async function loadCardio() {
   if (cdLoading) return; cdLoading = true;
-  try { const [v] = await getRanges(["Cardio!A2:F1000"]); D.cardio = v || []; } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  try { const [v] = await getRanges(["Cardio!A2:G1000"]); D.cardio = v || []; } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
   cdLoading = false; ls.set("gl.cache", D); nutriApply(); if (route === "plan") render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;
   await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "Cardio" } } }] });
-  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Cardio!A1:F1", values: [["Date", "Type", "Minutes", "Effort", "Details", "Avg HR"]] }] });
+  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Cardio!A1:G1", values: [["Date", "Type", "Minutes", "Effort", "Details", "Avg HR", "Time"]] }] });
   D.cardio = [];
 }
 /* steps chart (1.36.0): y axis with round step counts and the goal line, x axis with the days; tap a day to see its count */
@@ -6440,7 +6589,7 @@ function viewCardio() {
   const mins = e => wk.filter(({ r }) => r[3] === e).reduce((a, { r }) => a + (num(r[2]) || 0), 0), tot = mins("easy") + mins("mod") + mins("hard");
   const eff = v => (CARDIO_E.find(e => e[0] === v) || [, v])[1], dn = dt => ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][dt.getDay()];
   const stepsVal = ti >= 0 && ti < (D.daily || []).length ? esc(String(dval(ti, "AX"))) : "";
-  const list = wk.length ? `<div class="plist cl-list">${wk.map(({ r, k }) => `<div class="cditem"><span><b>${esc(r[1])} · ${esc(r[2])} min</b><span class="sub">${esc(fmtDate(new Date(r[0] + "T00:00")))} · ${esc(eff(r[3]))}${r[5] ? " · " + esc(r[5]) + " bpm" : ""}${r[4] ? " · " + esc(r[4]) : ""}</span></span><button type="button" class="iconbtn" data-cddel="${k}" aria-label="Delete">✕</button></div>`).join("")}</div>` : `<p class="sub">No cardio logged since Monday.</p>`;
+  const list = wk.length ? `<div class="plist cl-list">${wk.map(({ r, k }) => `<div class="cditem"><span><b>${esc(r[1])} · ${esc(r[2])} min</b><span class="sub">${esc(fmtDate(new Date(r[0] + "T00:00")))} · ${r[6] ? esc(String(r[6]).slice(0, 5)) + " · " : ""}${esc(eff(r[3]))}${r[5] ? " · " + esc(r[5]) + " bpm" : ""}${r[4] ? " · " + esc(r[4]) : ""}</span></span><button type="button" class="iconbtn" data-cddel="${k}" aria-label="Delete">✕</button></div>`).join("")}</div>` : `<p class="sub">No cardio logged since Monday.</p>`;
   const note = cardioNote() ? `<p class="sub" id="cdnote">${esc(cardioNote())}</p>` : "";
   const effSeg = `<div class="cl-seg" data-cd="e">${CARDIO_E.map(([v, l, d]) => `<button type="button" data-v="${v}" class="${cdForm.e === v ? "on" : ""}">${l}<small>${d}</small></button>`).join("")}</div>`;
   const stepForm = `<div class="cl-g3"><label class="cl-f"><span class="cl-lab">Today</span><input id="cdSteps" inputmode="numeric" class="cl-in" value="${stepsVal}" placeholder="0"></label><label class="cl-f"><span class="cl-lab">Daily goal</span><input id="cdGoal" inputmode="numeric" class="cl-in" value="${g}"></label><button type="button" class="btn" data-act="cdsteps" style="height:48px">Save</button></div>`;
@@ -6455,7 +6604,7 @@ function viewCardio() {
     <section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
       <div class="cl-lab" style="margin-top:14px">Minutes</div><div class="cl-pre">${[15, 20, 30, 45, 60].map(v => `<button type="button" data-cdmin="${v}">${v}</button>`).join("")}<input id="cdMin" inputmode="numeric" class="cl-in" placeholder="other"></div>
       <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}
-      <details class="more"><summary>Heart rate and details</summary><div class="cl-g2" style="margin-top:4px"><label class="cl-f"><span class="cl-lab">Avg heart rate</span><input id="cdHr" inputmode="numeric" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Details</span><input id="cdDet" type="text" class="cl-in t" maxlength="80" placeholder="optional" style="height:48px"></label></div></details>${save}</section>
+      <details class="more"><summary>Time, heart rate and details</summary><label class="cl-f" style="margin-top:4px"><span class="cl-lab">Time of the session</span><input id="cdTime" type="time" class="cl-in" value="${hhmm(new Date())}"></label><div class="cl-g2" style="margin-top:8px"><label class="cl-f"><span class="cl-lab">Avg heart rate</span><input id="cdHr" inputmode="numeric" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Details</span><input id="cdDet" type="text" class="cl-in t" maxlength="80" placeholder="optional" style="height:48px"></label></div></details>${save}</section>
     <section class="card"><div class="nutlabel">Sessions since Monday</div>${list}<details class="more"><summary>Type in steps or change the goal</summary>${stepForm}</details></section>`;
 }
 document.addEventListener("input", ev => { if (ev.target.id === "cdMin") document.querySelectorAll("[data-cdmin].on").forEach(z => z.classList.remove("on")); });
@@ -6463,7 +6612,7 @@ document.addEventListener("click", async ev => {
   const pm = ev.target.closest("[data-cdmin]"); if (pm) { $("cdMin").value = pm.dataset.cdmin; pm.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === pm)); return; }
   const c = ev.target.closest("[data-cd] button"); if (c) { cdForm[c.parentElement.dataset.cd] = c.dataset.v; c.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === c)); return; }
   const del = ev.target.closest("[data-cddel]");
-  if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = ["", "", "", "", "", ""]; enqueue([{ range: `Cardio!A${k + 2}:F${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
+  if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = ["", "", "", "", "", "", ""]; enqueue([{ range: `Cardio!A${k + 2}:G${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
   const b = ev.target.closest("[data-act=cdsteps],[data-act=cdsave]"); if (!b) return;
   if (b.dataset.act === "cdsteps") {
     const g = Math.round(num($("cdGoal").value)); if (g >= 1000) { settings.stepGoal = g; saveSettings(); }
@@ -6475,8 +6624,9 @@ document.addEventListener("click", async ev => {
   const hr = Math.round(num($("cdHr").value)) || "", det = textSafe($("cdDet").value.trim());
   b.disabled = true; b.textContent = "Saving…";
   try { await cardioTab(); } catch (e) { $("cdmsg").textContent = "Could not make the Cardio tab: " + (e.msg || e.code || "error") + ". Try again when you are online."; b.disabled = false; b.textContent = "Save session"; return; }
-  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr]; D.cardio.push(row);
-  enqueue([{ range: `Cardio!A${D.cardio.length + 1}:F${D.cardio.length + 1}`, values: [row] }]);
+  const nw = new Date(), at = /^\d{2}:\d{2}$/.test($("cdTime").value) ? $("cdTime").value : hhmm(nw);
+  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at]; D.cardio.push(row);
+  enqueue([{ range: "Cardio!G1", values: [["Time"]] }, { range: `Cardio!A${D.cardio.length + 1}:G${D.cardio.length + 1}`, values: [row] }]);   // G1: sheets made before 1.96.0 have no header there
   haptic && haptic("ok"); render();
 });
 

@@ -1570,6 +1570,16 @@ input[data-a=reps][data-last].beat{background-image:linear-gradient(var(--amb,#E
 .nightmarks .pq{font-size:14px;font-weight:600;margin-bottom:6px}.nightmarks .pq .u{font-weight:400;font-size:12px;color:var(--mut)}
 .nightmarks .chips{margin-bottom:6px}
 .dec.dec2{grid-template-columns:2fr 1fr}
+/* AP24 tap fill on main buttons */
+.btn{position:relative;overflow:hidden}
+.btn.tapfill::before{content:"";position:absolute;left:var(--tx,50%);top:var(--ty,50%);width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:currentColor;opacity:.22;pointer-events:none;animation:tapfill .5s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes tapfill{to{transform:scale(34);opacity:0}}
+/* AP10 voice button pulse */
+[data-act=mic].on{animation:micwait 1.6s ease-in-out infinite}
+[data-act=mic].on.hear{animation:michear .5s ease-in-out infinite}
+@keyframes micwait{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red) 45%,transparent)}50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--red) 0%,transparent)}}
+@keyframes michear{0%,100%{box-shadow:0 0 0 2px color-mix(in srgb,var(--red) 60%,transparent)}50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--red) 0%,transparent)}}
+@media (prefers-reduced-motion:reduce){[data-act=mic].on,[data-act=mic].on.hear{animation:none}}
 
 /* colour vision types (B13): status colours and modifier badges per type. Chosen with a simulation of each type; the test file holds the numbers */
 html[data-cv=protan]{--grn:light-dark(#1313ec,#13a4ec);--blu:light-dark(#1313ec,#13a4ec);--amb:light-dark(#164e69,#13ecc8)}
@@ -1592,3 +1602,15 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .nblist{margin:10px 0 12px;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:.9rem;line-height:1.35}
 .nbok{margin:10px 0 0}
 #nbcard .linkbtn{display:block;margin:10px auto 0}
+/* AP16 review call: the others fade. AP14 rank key: your rank has a ring. */
+.dec:has(button.on) button:not(.on){opacity:.42}
+.tladder span.you{font-weight:800;color:var(--ink);outline:2px solid var(--ink);outline-offset:2px;border-radius:4px;padding:0 3px}
+/* 1.97.0 demo library: three tiers in the demo sheet */
+.dtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.dtabs button{height:40px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:700 12px/1 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.03em;cursor:pointer}
+.dtabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dtabs button:disabled{opacity:.35;border-style:dashed;cursor:default}
+.vidwrap iframe{display:block;width:100%;aspect-ratio:9/16;max-height:66vh;border:2px solid var(--line);border-radius:6px;background:#000}
+.dby{margin-top:8px}
+.dpub{margin:14px 0 6px;padding-top:12px;border-top:2px solid var(--line)}
+.dpub h3{margin:0 0 8px}
