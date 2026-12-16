@@ -1700,3 +1700,25 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .obgstack span.sm{padding:2px 3px}.obgstack span.sm b{display:none}
 .obgstack span b{font:inherit}
 .obgstack:has(.sm){gap:4px}.obgstack span.sm{padding:2px}
+
+/* badges (lab 2 picks BD3 BD4 BD5 BD8) */
+.badge{position:relative;overflow:hidden;perspective:300px}
+.badge i{font-style:normal;position:relative}
+.badge .bb{display:none;text-transform:none;letter-spacing:0;font-weight:400}
+.badge.flip .bf{display:none}.badge.flip .bb{display:inline}
+.badge[data-bflip]{cursor:pointer}
+/* BD3: a locked badge fills from the bottom as you get closer. No number, just the fill. */
+.badge.lock::before{content:"";position:absolute;inset:0;background:var(--rc,var(--line));opacity:.38;transform:scaleY(var(--p,0));transform-origin:bottom;animation:bdFill 1.2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes bdFill{from{transform:scaleY(0)}}
+.badge.bnew{overflow:visible}
+/* BD4: a locked badge you are close to (80% or more) trembles a little */
+.badge.near{animation:bdNear 2.6s ease-in-out infinite}
+@keyframes bdNear{0%,80%,100%{transform:none}84%{transform:rotate(-2.5deg)}88%{transform:rotate(2.5deg)}92%{transform:rotate(-1.5deg)}96%{transform:rotate(1deg)}}
+/* BD5: family metal level */
+.bdlv{font:700 9px/1 "Space Mono",ui-monospace,monospace;font-style:normal;text-transform:uppercase;letter-spacing:.06em;padding:2px 6px;border-radius:99px;margin-left:6px;vertical-align:1px;color:#0D0D0F;display:inline-block}
+.bdlv.lv1{background:#B06A3A}.bdlv.lv2{background:#C8CCD2}.bdlv.lv3{background:#E8A100}.bdlv.lv4{background:linear-gradient(90deg,#FF2E7E,#E8A100,#19D3DA,#A45CFF)}
+.bdlv.up{animation:bdLvUp .8s cubic-bezier(.3,1.3,.5,1)}
+@keyframes bdLvUp{from{transform:rotateY(360deg) scale(1.3)}to{transform:none}}
+html[data-cv] .bdlv.lv4{background:#E8E8E8}
+html[data-motion=less] .badge.near,html[data-motion=less] .badge.lock::before{animation:none}
+.badge.lock:not(.flip){opacity:.75}.badge.lock.flip{opacity:1}
