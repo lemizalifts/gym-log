@@ -16,7 +16,12 @@ const { open, check } = require('../lib.js');
   t = await wu('10-15', 10); check('light load, 10+ reps: one easy set in words', /^1 easy set/.test(t), t);
   t = await wu('6-10', 10); check('light load, 6-9 reps: 2 easy sets', /^2 easy/.test(t), t);
   t = await wu('3-5', 10); check('light load, 5 or fewer: 3 easy sets', /^3 easy/.test(t), t);
-  const later = await wu('3-5', 100, 1); check('later exercise: no full ramp (rule unchanged)', later === null || /^Already warm|^1 feeder/.test(later), later);
+  // Kyle 16 Dec 17:47: the first exercise of a muscle group gets the full ramp, also later in the session; a muscle already worked gets none
+  const pick = await h.ev(`(() => { const rs = dayRows(week, day).filter(y => y.lpd !== 'skip'), g = y => exInfo(y).group; let same = -1, fresh = -1;
+    rs.forEach((y, i) => { if (!i || !g(y)) return; const seen = rs.slice(0, i).some(z => g(z) === g(y)); if (seen && same < 0) same = dayRows(week, day).indexOf(y); if (!seen && fresh < 0) fresh = dayRows(week, day).indexOf(y); }); return [same, fresh]; })()`);
+  if (pick[1] >= 0) { t = await wu('3-5', 100, pick[1]); check('later exercise, new muscle: full ramp by rep range, no "Already warm"', sets(t).length === 3 && !/Already warm/.test(t), t); }
+  if (pick[0] >= 0) { t = await h.ev(`(() => { const x = dayRows(week, day)[${pick[0]}], keep = x.reps; x.reps = '3-5'; const r = warmup(x, 100); x.reps = keep; return r; })()`); check('later exercise, muscle already worked: no ramp', t === null || /^1 feeder/.test(t), t); }
+  check('the seed day has a later exercise for a new muscle', pick[1] >= 0, pick);
   const line = await h.page.evaluate(() => { const el = document.querySelector('[data-wu]'); return el ? { tag: el.tagName, txt: (el.querySelector('summary') || el).innerText.replace(/\s+/g, ' ') } : null; });
   check('Train card: the warm-up is still one compact line', !!line && /^Warm-up/i.test(line.txt) && line.txt.length < 80, line);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
