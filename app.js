@@ -1751,7 +1751,7 @@ function card(x, i) {
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
     h += `<div class="set ${saved ? "saved" : ""}" data-k="${k}" data-part="${esc(s.part || "")}"><button type="button" class="n" data-a="part" aria-label="Set ${k + 1}: add sloppy or partial reps">${k + 1}${s.part ? `<small>+${esc(s.part)}</small>` : ""}${s.v && saved ? `<small class="vtag">${esc(varLabel(s.v))}</small>` : ""}</button>
-    ${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (lastReps[k] || clo) : co.reps)}" value="${esc(s.reps)}" data-a="reps">`}
+    <span class="repw">${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (lastReps[k] || clo) : co.reps)}" value="${esc(s.reps)}" data-a="reps">`}${k === Math.max(1, n) - 1 ? rpBadge(x) : ""}</span>
     <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.v !== "str" && s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}${strOK(x) ? `<button type="button" data-a="rir" data-v="S" class="str ${s.v === "str" && s.reps !== "" ? "on" : ""}" aria-label="Strength set: near your best, no RIR">STR</button>` : ""}</div>
     <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
     if (k === Math.max(1, n) - 1) h += finRow(x);
@@ -3522,10 +3522,15 @@ async function swapTo(x, name, cred) {
    (he held 8 s of a planned 15 s). Tokens stay LP<n> and SH<n> in the Log flag column. Tap the picked number again to clear. */
 // 1.124.0 (Kyle 16 Dec): an arrow at the right edge shows that the strip scrolls to bigger numbers; it goes at the end
 document.addEventListener("scroll", ev => { const r = ev.target; if (r.classList && r.classList.contains("roll")) r.parentElement.classList.toggle("end", r.scrollLeft + r.clientWidth >= r.scrollWidth - 4); }, true);
+/* Kyle 16 Dec 18:03: extra rest-pause reps on the last set sit on its reps box as a small count, like an app's message badge.
+   Stored as the token RP<n> in the Log flag column (S), like LP<n> partials; nothing in the hard-set formula reads it. */
+const rpOf = x => +((String(x.flag || "").match(/(?:^|\s)RP(\d+)/) || [])[1] || 0);
+const rpBadge = x => { const n = rpOf(x); return n && modsOf(x.name).includes("RP") ? `<b class="rpb num" aria-label="plus ${n} rest-pause reps">${n}</b>` : ""; };
 function finRow(x) {
   const mods = modsOf(x.name), fl = String(x.flag || ""), out = [];
   const strip = (t, max, unit, lbl) => { const cur = +((fl.match(new RegExp("(?:^|\\s)" + t + "(\\d+)")) || [])[1] || 0);
     return `<div class="finrow"><span class="fl">${lbl}</span><div class="rollw"><div class="roll" data-roll="${t}" role="group" aria-label="${lbl}">${Array.from({ length: max }, (_, j) => j + 1).map(v => `<button type="button" data-a="fRoll" data-t="${t}" data-v="${v}" class="${cur === v ? "on" : ""}" aria-label="${v} ${unit}">${v}</button>`).join("")}</div></div><span class="fu">${cur ? cur + " " + unit : unit}</span></div>`; };
+  if (mods.includes("RP")) out.push(strip("RP", 20, "reps", "Last set + rest-pause reps"));
   if (mods.includes("LP")) out.push(strip("LP", 12, "partials", "Last set + partials"));
   if (mods.includes("SH")) out.push(strip("SH", 30, "s", "Stretch hold"));
   if (out.length) requestAnimationFrame(rollSnap);
