@@ -813,6 +813,7 @@ function wearOut(d) {
 /* V6 = N2 (Kyle 16 Dec): no "Last night" row. Night marks are asked only when last night's HRV or resting heart rate is
    off your normal, under those numbers, with a "Nothing unusual" answer. Alcohol is asked with Food ("Alcohol today" marks the coming night).
    Nothing here counts in the section totals, so it never holds up closing the day. */
+const sigAsk = i => { let h = false, r = false; try { h = !!baseOfSig(i, "hrv").flag; r = !!baseOfSig(i, "rhr").flag; } catch (_) {} return (h && r ? "Your HRV and resting heart rate are" : r ? "Your resting heart rate is" : "Your HRV is") + " off your normal today. Was anything different last night?"; };
 const sigOff = i => { try { return !!(baseOfSig(i, "hrv").flag || baseOfSig(i, "rhr").flag); } catch (_) { return false; } };
 const tzPick = m => { const tz = m.tz || 0, on = v => v ? "on" : ""; return tz ? `<div class="chips sm"><button type="button" data-rec="tzdir" data-v="1" class="${on(tz > 0)}">Flew east</button><button type="button" data-rec="tzdir" data-v="-1" class="${on(tz < 0)}">Flew west</button></div><div class="chips sm nums">${[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(v => `<button type="button" data-rec="tzn" data-v="${v}" class="${on(Math.abs(tz) === v)}">${v}</button>`).join("")}</div><div class="sub">Time zones crossed.</div>` : ""; };
 const whyChips = (m, list) => `<div class="chips sm">${list.map(([k, l]) => `<button type="button" data-rec="${k}" class="${m[k] ? "on" : ""}" aria-pressed="${!!m[k]}">${l}</button>`).join("")}</div>${tzPick(m)}`;
@@ -822,7 +823,7 @@ function nightAsk(i) {   // under the recovery numbers, only when they are off (
   if (!sigOff(i) && !any) return "";
   if (m.none) return `<div class="nightask done"><span>Last night: nothing unusual.</span> <button type="button" class="linkbtn" data-rec="none">Change</button></div>`;
   const list = [["heat", "Hot room"], ["tz", "Travel"]]; if (m.alc) list.unshift(["alc", "Alcohol"]);
-  return `<div class="nightask"><div class="pq">${any ? "Last night is marked." : "These are off your normal. Anything different last night?"}</div>${whyChips(m, any ? list : [...list, ["none", "Nothing unusual"]])}<div class="sub">${any ? "This night stays out of your normal, so it does not pull your readiness down." : "A marked night stays out of your normal."}</div></div>`;
+  return `<div class="nightask"><div class="pq">${any ? "Last night is marked." : sigAsk(i)}</div>${whyChips(m, any ? list : [...list, ["none", "Nothing unusual"]])}<div class="sub">${any ? "This night stays out of your normal, so it does not pull your readiness down." : "A marked night stays out of your normal."}</div></div>`;
 }
 function nightFood(i) {   // with Food. A drink today is a mark on the coming night.
   if (hiddenF("U") && hiddenF("V")) return "";
@@ -7206,6 +7207,54 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-cd
    Heart rate, details and the typed steps / goal are one tap away. Same fields and sheet writes as before. */
 let cdPick = "";   // Cardio strip: the day whose numbers show under it (Kyle 14 Dec: a 20,000 next to a 100 day needs the numbers)
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-cdpick]"); if (!b) return; cdPick = cdPick === b.dataset.cdpick ? "" : b.dataset.cdpick; render(); });
+/* C2 (Kyle 16 Dec: option A, after the preview pictures). The plan starts by itself the first time the Cardio page opens with
+   Get fitter, Better cardio or Health as the first goal (settings.cplan = {start: that Monday, goal, novice}); a new first goal
+   starts it again. novice = under 2 cardio sessions in the 28 days before the start.
+   Conditioning Encyclopedia 23.2-23.3 (Grade D, the editor's synthesis; the ladder numbers are EXTRAPOLATION).
+   Plan by the first goal: Get fitter 60 -> 150 min (book: 120-180), 1-2 hard; Better cardio 90 -> 240 (book: 180-300), 2 hard;
+   Health floor 60 -> 150, 0-1 hard. Minutes = Moderate or harder; Easy counts in full for someone new to cardio, half for others.
+   Raise +15 min after 3 of the last 4 weeks on target, every 4th week holds. Hard sessions only once the minutes target is
+   reached and not in the first 4 weeks (8 if 60+ or new to cardio). Fitness test every 6 weeks (Get fitter, Better cardio). */
+const CPLAN = { fitness: { n: "Get fitter", a: 60, b: 150, hard: 1, test: 1 }, cardio: { n: "Better cardio", a: 90, b: 240, hard: 2, test: 1 }, health: { n: "Health", a: 60, b: 150, hard: 0, test: 0 } };
+function cardioPlan() {
+  const g = (settings.goals || [])[0], P = CPLAN[g]; if (!P || !D || !D.cardio) return null;
+  let cp = settings.cplan;
+  if (!cp || (cp.goal && cp.goal !== g)) { const t = today0(), m = new Date(t.getTime() - ((t.getDay() + 6) % 7) * dayMs), m0 = isoDay(m), b = isoDay(new Date(m.getTime() - 28 * dayMs));
+    cp = settings.cplan = { start: m0, goal: g, novice: (D.cardio || []).filter(r => r && r[0] >= b && r[0] < m0 && num(r[2]) > 0).length < 2 }; saveSettings(); }
+  const mon = d => { const t = new Date(d); t.setHours(0, 0, 0, 0); return new Date(t.getTime() - ((t.getDay() + 6) % 7) * dayMs); };
+  const start = mon(new Date(cp.start + "T00:00:00")), now = mon(today0()), wk = Math.max(0, Math.round((now - start) / (7 * dayMs)));
+  const novice = !!cp.novice, slow = novice || num(settings.age) >= 60, hardFrom = slow ? 8 : 4;
+  const minsOf = k => { const a = isoDay(new Date(start.getTime() + k * 7 * dayMs)), b = isoDay(new Date(start.getTime() + (k + 1) * 7 * dayMs));
+    const rs = (D.cardio || []).filter(r => r && r[0] >= a && r[0] < b && num(r[2]) > 0);
+    return { min: Math.round(rs.reduce((t, r) => t + num(r[2]) * (r[3] === "easy" ? (novice ? 1 : 0.5) : 1), 0)), hard: rs.filter(r => r[3] === "hard").length }; };
+  let lvl = P.a; const hit = [];
+  for (let k = 0; k < wk; k++) { const m = minsOf(k); hit.push(m.min >= lvl); const last4 = hit.slice(-4);
+    if ((k + 1) % 4 !== 3 && last4.filter(Boolean).length >= Math.min(3, last4.length) && last4.length >= 3) lvl = Math.min(P.b, lvl + 15); }
+  const cur = minsOf(wk), hold = wk % 4 === 3, nextHold = (wk + 1) % 4 === 3, last4 = hit.slice(-3).concat([cur.min >= lvl]);
+  const next = nextHold || lvl >= P.b ? lvl : last4.filter(Boolean).length >= 3 ? Math.min(P.b, lvl + 15) : lvl;
+  const hardOn = P.hard && wk >= hardFrom && lvl >= P.b, hardN = hardOn ? (P.hard === 2 || hit.slice(-4).filter(Boolean).length >= 3 ? P.hard : 1) : 0;
+  const testIn = P.test ? 6 - (wk % 6) : null;
+  return { P, wk: wk + 1, lvl, cur, next, hold, nextHold, hardOn, hardN, hardFrom, testIn, novice, hit: hit.slice(-3).filter(Boolean).length + (cur.min >= lvl ? 1 : 0) };
+}
+function cardioPlanCard() {
+  const c = cardioPlan(); if (!c) return "";
+  const nf = v => v.toLocaleString("en-GB"), pct = Math.min(100, Math.round(100 * c.cur.min / c.lvl)), steps = (() => { const t0 = today0(), vs = [];
+    for (let k = 0; k < 7; k++) { const i = dailyIndexFor(new Date(t0.getTime() - k * dayMs)); const v = i >= 0 ? num(dval(i, "AX")) : null; if (v) vs.push(v); } return vs.length ? Math.round(vs.reduce((a, b) => a + b, 0) / vs.length) : null; })();
+  const row = (l, v, s) => `<div class="cpl-row"><span class="cl-lab">${l}</span><span class="cpl-v">${v}${s ? `<small>${s}</small>` : ""}</span></div>`;
+  const hardTxt = !c.P.hard ? row("Hard sessions", "Not needed", "Optional: 1 a week if you like it.")
+    : c.hardOn ? row("Hard sessions", `${Math.min(c.cur.hard, c.hardN)} of ${c.hardN}`, "48 h apart. Start with 1 min bouts, build to 4 × 4 min.")
+    : row("Hard sessions", "Not yet", c.wk <= c.hardFrom ? `They start in week ${c.hardFrom + 1}, once your minutes reach ${c.P.b}.` : `They start once your minutes reach ${c.P.b}.`);
+  const nextTxt = c.nextHold && c.lvl < c.P.b ? row("Next week", `${c.lvl} min`, "A hold week: same target, so the body catches up.")
+    : c.next > c.lvl ? row("Next week", `${c.lvl} → ${c.next} min`, `You hit the target ${c.hit} of the last 4 weeks.`)
+    : c.lvl >= c.P.b ? row("Next week", `${c.lvl} min`, "Target reached. Now it is about holding it.")
+    : row("Next week", `${c.lvl} min`, `It goes up after 3 of 4 weeks on target. You have ${c.hit}.`);
+  return `<section class="card cpl"><div class="cl-row"><span class="nutlabel">Your cardio plan</span><span class="cpl-goal">${esc(c.P.n)} · week ${c.wk}</span></div>
+    <div class="cpl-big"><b>${c.cur.min}</b><span>of ${c.lvl} min this week</span></div>
+    <div class="cpl-bar"><i style="width:${pct}%"></i></div><p class="hint">${c.hold ? "Hold week: same target as last week. " : ""}${c.novice ? "Every minute counts, Easy too, while you are new to cardio." : "Moderate and Hard minutes count in full, Easy minutes count half."}</p>
+    ${hardTxt}${row("Steps", steps ? `${nf(steps)} a day` : "No steps yet", "Aim for 7,000-8,000 a day (7-day average).")}${nextTxt}
+    ${c.testIn != null ? row("Fitness test", c.testIn === 6 ? "This week" : `In ${c.testIn} week${c.testIn === 1 ? "" : "s"}`, "Same session as last time, as hard as you can hold. The app compares the workload.") : ""}
+    <p class="hint">Planning numbers from the Conditioning research. The app never stops you doing more.</p></section>`;
+}
 function viewCardio() {
   if (D.cardio === undefined) { loadCardio(); return `<section class="card"><p class="sub">Loading…</p></section>`; }
   const t0 = today0(), ti = dailyIndexFor(t0), g = stepGoal(), nf = v => v.toLocaleString("en-GB");
@@ -7222,12 +7271,12 @@ function viewCardio() {
   const stepForm = `<div class="cl-g3"><label class="cl-f"><span class="cl-lab">Today</span><input id="cdSteps" inputmode="numeric" class="cl-in" value="${stepsVal}" placeholder="0"></label><label class="cl-f"><span class="cl-lab">Daily goal</span><input id="cdGoal" inputmode="numeric" class="cl-in" value="${g}"></label><button type="button" class="btn" data-act="cdsteps" style="height:48px">Save</button></div>`;
   const save = `<button type="button" class="btn full" data-act="cdsave" style="margin-top:12px">Save session</button><p class="hint" id="cdmsg"></p>`;
   const byDay = iso => (D.cardio || []).filter(r => r[0] === iso).reduce((a, r) => a + (num(r[2]) || 0), 0);
-  return `<section class="card"><div class="cl-row"><span class="nutlabel">Last 7 days</span><span class="cl-lab">Steps · cardio min</span></div>
+  return `${cardioPlanCard()}<section class="card"><div class="cl-row"><span class="nutlabel">Last 7 days</span><span class="cl-lab">Steps · cardio min</span></div>
       <div class="cl-week">${days.map((d, k) => `<button type="button" data-cdpick="${d.iso}" aria-pressed="${cdPick === d.iso}" class="${k === 6 ? "now" : ""} ${cdPick === d.iso ? "sel" : ""}" aria-label="${esc(fmtDate(d.dt))}: ${nf(d.v)} steps"><b>${dn(d.dt)}</b><span class="col">${d.v > g ? `<u>${d.v >= 2 * g ? Math.floor(d.v / g) + "×" : "▲"}</u>` : ""}<i class="${d.v >= g ? "hit" : ""}" style="height:${d.v ? Math.max(4, Math.min(100, 100 * d.v / g)) : 0}%"></i></span><small>${d.v ? (d.v / 1000).toFixed(1) + "k" : "–"}</small><em class="${byDay(d.iso) ? "c" : ""}">${byDay(d.iso) || ""}</em></button>`).join("")}</div>
       ${(() => { const d = days.find(z => z.iso === cdPick); if (!d) return `<p class="hint cl-tip">Tap a day for its numbers. Bars stop at your goal; ▲ = over it, 2× = double.</p>`;
         const cs = (D.cardio || []).filter(r => r[0] === d.iso);
         return `<div class="cl-day"><b>${esc(fmtDate(d.dt))}</b><span>${d.v ? `${nf(d.v)} steps · ${Math.round(100 * d.v / g)}% of your ${nf(g)} goal` : "No steps logged"}</span><span>${cs.length ? cs.map(r => `${esc(r[1])} ${esc(r[2])} min, ${esc(eff(r[3]))}`).join(" · ") : "No cardio"}</span></div>`; })()}
-      <div class="kpis"><div class="kpi"><div class="v">${nf(td)}</div><div class="l">Steps today</div></div><div class="kpi"><div class="v">${nf(avg)}</div><div class="l">7-day average</div></div><div class="kpi"><div class="v">${tot}<small>/150</small></div><div class="l">Cardio min</div></div></div>${note}</section>
+      <div class="kpis"><div class="kpi"><div class="v">${nf(td)}</div><div class="l">Steps today</div></div><div class="kpi"><div class="v">${nf(avg)}</div><div class="l">7-day average</div></div><div class="kpi"><div class="v">${tot}<small>/${(cardioPlan() || {}).lvl || 150}</small></div><div class="l">Cardio min</div></div></div>${note}</section>
     <section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
       <div class="cl-lab" style="margin-top:14px">Minutes</div><div class="cl-pre">${[15, 20, 30, 45, 60].map(v => `<button type="button" data-cdmin="${v}">${v}</button>`).join("")}<input id="cdMin" inputmode="numeric" class="cl-in" placeholder="other"></div>
       <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}

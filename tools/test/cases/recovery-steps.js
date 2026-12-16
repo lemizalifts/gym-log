@@ -45,7 +45,7 @@ const key = d => d.toISOString().slice(0, 10);
   {
     const h = await night(30), txt = () => h.page.evaluate(() => (document.querySelector(".nightask") || {}).innerText || "");
     const t0 = await txt();
-    check("V6: HRV far off normal: the question shows", /off your normal/.test(t0) && /Nothing unusual/.test(t0) && /Hot room/.test(t0) && /Travel/.test(t0), t0);
+    check("V6: HRV far off normal: the question shows", /^Your HRV is off your normal today\. Was anything different last night\?/.test(t0) && /Nothing unusual/.test(t0) && /Hot room/.test(t0) && /Travel/.test(t0), t0);
     check("V6: no Alcohol chip there (it is asked with Food)", !/Alcohol/.test(t0), t0);
     await tap(h, '[data-rec="tz"]'); await tap(h, '[data-rec="tzn"][data-v="5"]'); await tap(h, '[data-rec="tzdir"][data-v="-1"]');
     const m = await h.ev(`markOf(dailyIndexFor(today0()))`); check("V6: Travel taps are stored for last night", m.tz === -5, m);
