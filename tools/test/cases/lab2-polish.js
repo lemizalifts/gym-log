@@ -28,8 +28,7 @@ const { open, check } = require('../lib.js');
   const h = await open({ now: '2027-01-04T20:00:00', hash: '#progress/strength' }); await h.page.waitForTimeout(600);
   const st = await h.ev('(() => { const d = document.createElement("div"); d.className = "dec"; d.innerHTML = "<button class=on>ADD</button><button>HOLD</button>"; document.body.append(d); decStamp(d.firstChild, 0); const n = d.firstChild.getAnimations().length, o = getComputedStyle(d.lastChild).opacity; d.remove(); return [n, o]; })()');
   check('a picked call stamps and the others fade', st[0] >= 1 && +st[1] < 0.5, st);
-  const ld = await h.ev('(() => { const d = document.createElement("div"); d.innerHTML = `<div class="tlegend tladder"><span class="past">A</span><span class="you">B</span><span>C</span></div>`; document.body.append(d); ladderFx(d); const n = [...d.querySelectorAll("span")].map(x => x.getAnimations().length); d.remove(); return n; })()');
-  check('rank key lights up to your rank only', ld.join() === '1,1,0', ld);
+  check('rank key ladder is out of the app (AP14 = see in app first)', await h.ev('typeof ladderFx') === 'undefined');
   check('no errors (A2)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
 /* CH5: the number beside a bar counts up with the bar */
