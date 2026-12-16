@@ -1624,6 +1624,35 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .dpub{margin:14px 0 6px;padding-top:12px;border-top:2px solid var(--line)}
 .dpub h3{margin:0 0 8px}
 .pvfix{margin-top:4px}.pvfix input{width:72px;margin-left:6px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+/* Powerlifting section, part 1 (Progress > SBD) */
+.plx .plrow{display:flex;justify-content:space-between;align-items:center;gap:10px}.plx .plright{text-align:right}
+.plx .plbig{font-size:56px;line-height:1}.plx .plmid{font-size:26px;line-height:1.1}.plx .plunit{font:700 20px "Barlow Condensed",sans-serif}
+.plx .plgap{margin-top:10px}.plx .chips{margin-top:6px}
+.plx .plbox,.plx .plnow{border:2px solid var(--ink);border-radius:8px;padding:10px;margin-top:10px;background:var(--bg)}
+.plx .plnow{background:var(--red);color:#0D0D0F;border-color:#0D0D0F}.plx .plnow .nutlabel,.plx .plnow .sub{color:#0D0D0F}
+.plx .pl3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.plx .pl3>div{border:2px solid var(--ink);border-radius:8px;padding:8px 4px;text-align:center;display:grid;gap:2px}
+.plx .pl3 .num{font-size:24px;line-height:1}.plx .pl3 .dk{background:var(--ink);color:var(--bg)}.plx .pl3 .dk .sub{color:var(--bg);opacity:.75}
+.plx .plchip{font:700 12px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;border:1.5px solid var(--ink);border-radius:999px;padding:5px 9px;white-space:nowrap;color:#0D0D0F}
+.plx .plchip.ok{background:#3CCB7F}.plx .plchip.warn{background:#E8B400}.plx .plchip.bad{background:#FF6B6B}
+.plx .plbar{display:flex;gap:2px;margin-top:10px}.plx .plbar button{flex:1;min-width:0;height:44px;padding:0;border:1.5px solid var(--ink);border-radius:5px;color:#0D0D0F;font:700 12px "Barlow Condensed",sans-serif}
+.plx .plbar button.on{outline:3px solid var(--ink);outline-offset:1px}
+.plx .plkey{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;font:600 12px "Barlow Condensed",sans-serif;text-transform:uppercase}.plx .plkey i{display:inline-block;width:11px;height:11px;border:1.5px solid var(--ink);border-radius:2px;margin-right:4px;vertical-align:-1px}
+.plx .plform{display:grid;gap:8px;margin-top:10px}.plx .plform label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600;font-size:14px}
+.plx .plform input{width:160px;height:40px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);padding:0 8px;font:600 16px Inter,sans-serif}
+.plx .plrange{display:grid;gap:4px;margin-top:12px;font-size:14px}.plx .plrange input{width:100%;accent-color:var(--red);min-height:30px}
+.plx .plrungs{position:relative;margin-top:8px;padding-left:24px}.plx .plrungs::before{content:"";position:absolute;left:8px;top:12px;bottom:12px;border-left:3px solid var(--ink)}
+.plx .plrungs>div{position:relative;padding:7px 0;display:grid}.plx .plrungs i{position:absolute;left:-23px;top:10px;width:17px;height:17px;border-radius:50%;border:3px solid var(--ink);background:var(--card)}
+.plx .plrungs .done i{background:var(--ink)}.plx .plrungs .num{font-size:20px}
+.plx .pltrend text{font:700 10px "Space Mono",ui-monospace,monospace;fill:var(--mut)}
+.plx .btn.sm{height:32px;padding:0 10px;font-size:13px}
+.plx .pltab{margin-top:8px}.plx .pltab td,.plx .pltab th{vertical-align:middle}
+.plx .plwarn{background:#FFE3D6;color:#0D0D0F;border-color:#0D0D0F}.plx .plwarn .sub{color:#0D0D0F}
+.plx .plpri{position:relative;height:16px;background:rgba(128,128,128,.25);border-radius:3px;min-width:120px;margin-bottom:3px}.plx .plnw{white-space:nowrap}.plx .pltab .sub{display:block;font-size:12px}.plx .plpri i{position:absolute;top:0;bottom:0}
+.plx .plpri .rg{background:#3CCB7F;border-radius:3px}.plx .plpri .op{border-left:2px dashed #0D0D0F}.plx .plpri .me{top:-3px;bottom:-3px;width:5px;margin-left:-2px;border-radius:2px;background:var(--ink);outline:1.5px solid var(--card)}.plx .plpri .me.off{background:#FF2E7E}
+.plx .plton{display:flex;gap:4px;align-items:flex-end;height:90px;margin-top:8px}.plx .plton button{flex:1;height:100%;padding:0;border:0;background:none;display:flex;align-items:flex-end}
+.plx .plton i{display:block;width:100%;background:var(--ink);border-radius:3px 3px 0 0}.plx .plton button.on i{background:var(--red)}
+.plx .plbadges{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.plx .plbadges>div{border:2px solid var(--line);border-radius:8px;padding:8px;display:grid;gap:2px;opacity:.7}
+.plx .plbadges b{font:700 15px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase}.plx .plbadges .got{border-color:var(--ink);background:var(--ink);color:var(--bg);opacity:1}.plx .plbadges .got .sub{color:var(--bg);opacity:.8}.plx .plbadges .est{border-color:var(--ink);border-style:dashed;opacity:1}
 /* OB18 words rise out of a slot */
 .obw{overflow:hidden;vertical-align:top;animation:none;padding:.06em 0 .1em;margin:-.06em 0 -.1em}
 .obw i{display:inline-block;font-style:normal;animation:obWs .6s cubic-bezier(.2,.85,.25,1) both;animation-delay:calc(var(--w) * 70ms + 140ms)}
