@@ -1112,7 +1112,7 @@ body:has(#deck):has(.timer.on){padding-bottom:calc(var(--tabh) + 90px)}
 .ssnext .up{display:block;font-size:12px}
 .sscore .ssc .sst{font-size:clamp(10px,2.95vw,14px);max-width:none;overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
 .projkey{color:var(--cyan,#19D3DA);font-weight:700}
-html[data-cv=safe] .proj,html[data-cv=grey] .proj{stroke:var(--ink)}
+html[data-cv] .proj{stroke:var(--ink)}
 .plchg{margin-left:auto;border:0;background:none;color:var(--ink);font:700 11px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.06em;text-decoration:underline;padding:6px 2px}
 .plateedit .plates button.pl{border:0;cursor:pointer}
 .plateedit .mq{margin-top:8px}.plateedit .mq .sub{font-weight:400;margin-left:6px}
@@ -1570,3 +1570,32 @@ input[data-a=reps][data-last].beat{background-image:linear-gradient(var(--amb,#E
 .nightmarks .pq{font-size:14px;font-weight:600;margin-bottom:6px}.nightmarks .pq .u{font-weight:400;font-size:12px;color:var(--mut)}
 .nightmarks .chips{margin-bottom:6px}
 .dec.dec2{grid-template-columns:2fr 1fr}
+/* AP24 tap fill on main buttons */
+.btn{position:relative;overflow:hidden}
+.btn.tapfill::before{content:"";position:absolute;left:var(--tx,50%);top:var(--ty,50%);width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:currentColor;opacity:.22;pointer-events:none;animation:tapfill .5s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes tapfill{to{transform:scale(34);opacity:0}}
+/* AP10 voice button pulse */
+[data-act=mic].on{animation:micwait 1.6s ease-in-out infinite}
+[data-act=mic].on.hear{animation:michear .5s ease-in-out infinite}
+@keyframes micwait{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--red) 45%,transparent)}50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--red) 0%,transparent)}}
+@keyframes michear{0%,100%{box-shadow:0 0 0 2px color-mix(in srgb,var(--red) 60%,transparent)}50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--red) 0%,transparent)}}
+@media (prefers-reduced-motion:reduce){[data-act=mic].on,[data-act=mic].on.hear{animation:none}}
+
+/* colour vision types (B13): status colours and modifier badges per type. Chosen with a simulation of each type; the test file holds the numbers */
+html[data-cv=protan]{--grn:light-dark(#1313ec,#13a4ec);--blu:light-dark(#1313ec,#13a4ec);--amb:light-dark(#164e69,#13ecc8)}
+html[data-cv=protan] .mb-ss{--c:#27a50d;--cl:#5af2a6}html[data-cv=protan] .mb-lp{--c:#1313ec;--cl:#ee2bee}html[data-cv=protan] .mb-sh{--c:#541228;--cl:#ecec13}html[data-cv=protan] .mb-ds{--c:#2d9bd2;--cl:#b8cef9}html[data-cv=protan] .mb-rp{--c:#2b1b7e;--cl:#d47311}html[data-cv=protan] .mb-bfr{--c:#f25a5a;--cl:#f25a73}
+html[data-cv=deutan]{--grn:light-dark(#1313ec,#13a4ec);--blu:light-dark(#1313ec,#13a4ec);--amb:light-dark(#3f95a6,#5af2bf)}
+html[data-cv=deutan] .mb-ss{--c:#5e3308;--cl:#e2edab}html[data-cv=deutan] .mb-lp{--c:#1313ec;--cl:#9d71f4}html[data-cv=deutan] .mb-sh{--c:#1193d4;--cl:#c8ec13}html[data-cv=deutan] .mb-ds{--c:#ec5b13;--cl:#c0c8f2}html[data-cv=deutan] .mb-rp{--c:#f04299;--cl:#0da50d}html[data-cv=deutan] .mb-bfr{--c:#421c4a;--cl:#24a87c}
+html[data-cv=tritan]{--grn:light-dark(#4242f0,#13ec13);--blu:light-dark(#4242f0,#13ec13);--amb:light-dark(#6f2a6f,#eeb8f9)}
+html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp{--c:#ec13c8;--cl:#f042b6}html[data-cv=tritan] .mb-sh{--c:#4a1c2b;--cl:#13ec13}html[data-cv=tritan] .mb-ds{--c:#ec1313;--cl:#7187f4}html[data-cv=tritan] .mb-rp{--c:#a67ece;--cl:#f7a1a1}html[data-cv=tritan] .mb-bfr{--c:#210b8e;--cl:#c8f2c0}
+.cvprev{display:grid;gap:8px;margin-top:10px}.cvprev div{display:grid;gap:4px}.cvprev span{font-size:12px;color:var(--mut)}
+.cvprev b{display:flex;gap:4px;flex-wrap:wrap}.cvprev i{display:grid;place-items:center;min-width:28px;height:28px;border-radius:6px;font:600 12px/1 inherit;font-style:normal;color:#fff;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent)}
+.cvprev .cvmb i{background:light-dark(var(--c),var(--cl))}
+.chips.eq[data-set=cv]{grid-template-columns:repeat(3,1fr)}
+/* pinned note per machine (Machines N) */
+.mach .pinnote{margin-right:8px;color:var(--ink)}
+.setupedit .sgrid label.pinf{grid-column:1/-1}
+.setupedit .sgrid.noteonly label:not(.pinf){display:none}
+/* AP16 review call: the others fade. AP14 rank key: your rank has a ring. */
+.dec:has(button.on) button:not(.on){opacity:.42}
+.tladder span.you{font-weight:800;color:var(--ink);outline:2px solid var(--ink);outline-offset:2px;border-radius:4px;padding:0 3px}

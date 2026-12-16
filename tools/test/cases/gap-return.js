@@ -1,4 +1,4 @@
-/* 1.93.0: Log column AV "Done at", rule R12 (back after a gap, per muscle), the time-of-day match of the first-set rule,
+/* 1.97.0: Log column AV "Done at", rule R12 (back after a gap, per muscle), the time-of-day match of the first-set rule,
    and the one-time move of Hunger from the phone to Daily column BL. */
 const { open, check, logSet } = require("../lib.js");
 const NOW = "2027-01-11T18:10:00";   // Monday of week 5, session D1 (quads)
@@ -40,7 +40,7 @@ const look = async o => { const h = await open({ now: NOW, hash: "#train", token
   check("2 hours from the usual time: it fires", (await r3({ last: 7, w5: 9, h5: 20 })) === "cut");
   check("no stamps at all: it fires as before", (await r3({ w5: 9 })) === "cut");
   check("back after a gap: the first-set rule stays quiet", (await r3({ last: 20, w5: 9, h5: 18 })) === null);
-  // Hunger typed on the phone before 1.93.0 moves to the sheet once
+  // Hunger typed on the phone before 1.97.0 moves to the sheet once
   {
     const h = await open({ now: "2026-12-21T09:00:00", token: true, settings: { goals: ["fatloss"] }, ls: { "gl.sore": { "2026-12-19": { hunger: 3, Quads: 2 }, "2026-12-20": { hunger: 4 } } }, mut: D => { const row = D.daily[10] = D.daily[10] || []; while (row.length < 64) row.push(""); row[63] = "5"; } });
     await h.ev(`migHunger()`); await h.page.waitForTimeout(400);

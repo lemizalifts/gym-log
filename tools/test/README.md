@@ -26,8 +26,9 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | kit-filter | kit chips in Add exercise and Swap |
 | rest-reload | rest timer after a reload |
 | colour-vision | colour-blind safe and greyscale colours |
+| colour-vision-types | a colour set per type of colour blindness, checked with a simulation of each type |
 | goal-rules | goals change the coach |
-| cardio-rules | coach reads the Cardio tab |
+| cardio-rules | coach reads the Cardio tab: Type x Effort energy table with 75% credit, dose text, three-condition "cut cardio first", leg-day line triggers, session time in column G (Conditioning Part 23.1, 23.4) |
 | big-facts | post-session facts: true counts, no theme twice in a session, nutshell lines |
 | machine-link | machine profile link, QR code, import sheet (QR read-back needs `npm i jsqr`; skipped without it) |
 | baseline | shared baseline function (Recovery 24.2), Readiness against the own normal, autonomic second signal |
@@ -35,9 +36,12 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | sleep-hold | rule R6: a week of short sleep or 2 weeks of raised stress holds the load |
 | pain-actions | rule R11: pain 3 to 5 offers a lower load, 6+ stops the lift and offers a swap |
 | feel-ill | rule R10: "I feel ill" on Today, effort cap or pause, steps back in, ill days leave the baselines |
+| gyms-tab | gyms kept in a Gyms tab of the sheet, Me > Gyms, location turned on again after a no |
+| strength-bodyweight | strength score: assisted lifts use bodyweight minus the stack, band tag gives no score |
+| pinned-note | one pinned note per machine in Machines column N, shown on the card every week |
 | session-done | 1.79.0: session-done screen, STR strength sets, competition looks a/b/c |
 | feedback-15dec | 15 Dec feedback: Progress week, unscored lifts, guard per muscle, swap in later weeks, partials / hold strip, Cardio day detail, dumbbell label |
 | recovery-steps | 1.90.0: night marks and the baseline, new device, deload suggestion (R7), maintenance week (R9), Hunger in a cut, ill days and the streak |
-| gap-return | 1.93.0: Log AV "Done at", rule R12 (back after a gap per muscle), time-of-day match of the first-set rule, Hunger moved to Daily BL |
+| gap-return | 1.97.0: Log AV "Done at", rule R12 (back after a gap per muscle), time-of-day match of the first-set rule, Hunger moved to Daily BL |
 
 Add a file to `cases/` with each new feature. Run only that file while you work, and `all.js` once before the pull request.

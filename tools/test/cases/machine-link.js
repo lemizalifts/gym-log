@@ -28,7 +28,7 @@ const tap = (h, sel) => h.page.evaluate(s => document.querySelector(s).click(), 
   await tap(h, "[data-act=machkeep]"); await h.page.waitForTimeout(500);
   const row = await h.ev(`D.mach[machRow(${JSON.stringify(x0 + " @ Blue one")})]`);
   check("saved as a machine of that exercise", !!row && +row[1] === 0.5 && +row[2] === 5 && +row[3] === 2.5 && row[9] === "kg" && row[10] === "pin,uni" && row[12] === "Seat 4, pad 2" && !row[11], row);
-  check("sent to the Machines tab", h.writes.some(w => /Machines!A\d+:M\d+/.test(w || "")), h.writes.length);
+  check("sent to the Machines tab", h.writes.some(w => /Machines!A\d+:[MN]\d+/.test(w || "")), h.writes.length);
   check("shows under Equipment > Machine", (await h.ev(`variantsOf(${JSON.stringify(x0)}).map(v => v.name)`)).includes("Blue one"));
   // same link again: the name is taken
   await h.ev(`openMachLink(${JSON.stringify(link.slice(8))})`); await h.page.waitForTimeout(400); await tap(h, "[data-act=machkeep]"); await h.page.waitForTimeout(300);
