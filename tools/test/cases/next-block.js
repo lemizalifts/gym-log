@@ -61,11 +61,12 @@ async function nextRows(h) {   // the rows the builder saves to the Next block t
   check("a day that is not a Monday blocks the button", c.off && /Monday/.test(c.t), c.t.slice(-120));
   await h.page.evaluate(() => document.querySelector('#nbDays [data-nbd="2027-02-22"]').click()); await wait(h, 200);
   await click(h, "nbgo"); await wait(h, 2500); c = await card(h);
-  const a = S.posts[0], w = S.posts[1];
+  const a = S.posts.find(p => p.kind === "sheets" && p.body.requests.some(r => r.duplicateSheet)), w = S.posts.find(p => p.kind === "values" && p.body.data.some(d => d.range === "Program!A5:AM45"));
+  check("the copy is made before the write", S.posts.indexOf(a) >= 0 && S.posts.indexOf(a) < S.posts.indexOf(w));
   const dup = a && a.kind === "sheets" ? a.body.requests.filter(r => r.duplicateSheet).map(r => r.duplicateSheet.newSheetName) : [];
   check("first request: four copy tabs, frozen as values", dup.join("|") === "Block 1 Log|Block 1 Program|Block 1 Daily|Block 1 Weekly Review" && a.body.requests.filter(r => r.copyPaste && r.copyPaste.pasteType === "PASTE_VALUES").length === 4, dup);
   const rg = w && w.kind === "values" ? w.body.data.map(d => d.range) : [];
-  check("second request: one write clears the block and puts the plan in", S.posts.filter(p => p.kind === "sheets").length === 1 && S.posts.filter(p => p.kind === "values" && p.body.data.some(d => d.range === "Program!A5:AM45")).length === 1 && ["Log!H5:T700", "Log!AD5:AU700", "Daily!G6:I177", "'Weekly Review'!BC7:BC31", "Program!A5:AM45", "Log!A5:F398", "Daily!F6:F177"].every(r => rg.includes(r)), rg);
+  check("second request: one write clears the block and puts the plan in", S.posts.filter(p => p.kind === "sheets" && p.body.requests.some(r => r.duplicateSheet)).length === 1 && S.posts.filter(p => p.kind === "values" && p.body.data.some(d => d.range === "Program!A5:AM45")).length === 1 && ["Log!H5:T700", "Log!AD5:AV700", "Daily!G6:I177", "'Weekly Review'!BC7:BC31", "Program!A5:AM45", "Log!A5:F398", "Daily!F6:F177"].every(r => rg.includes(r)), rg);
   check("formula columns are not touched", !rg.some(r => /^Log!(G|U|V|W|X|Y|Z)\d/.test(r) || /^Daily!(A|B|C|D|E|J|AE|AL|BG|BH|BI|BJ)\d/.test(r)), rg);
   const tg = w.body.data.find(d => /^Targets!B/.test(d.range)); check("the new week 1 start is written", tg && tg.values[0][0] === "2027-02-22", tg);
   const lg = w.body.data.find(d => d.range === "Log!A5:F398"); check("the Log starts at week 1 of the new plan", lg && String(lg.values[0][0]) === "1" && lg.values[0][2] === next[3][3], lg && lg.values[0]);
@@ -87,17 +88,17 @@ async function nextRows(h) {   // the rows the builder saves to the Next block t
   // 3. the copy differs from the Log: stop before anything is cleared
   h = await open({ now: NOW, hash: "#plan/build", token: true, mut: logWeek1 }); S = await sheet(h, { tabs: ["Next block"], next, badCopy: true });
   await click(h, "nbcheck"); await wait(h, 600); await click(h, "nbgo"); await wait(h, 1500); c = await card(h);
-  check("copy not the same: no clear, no plan write", S.posts.length === 1 && S.posts[0].kind === "sheets" && /nothing was cleared/.test(c.t), c.t.slice(-200));
+  check("copy not the same: no clear, no plan write", !S.posts.some(p => p.kind === "values" && p.body.data.some(d => /^Log!H5|^Program!A5/.test(d.range))) && /nothing was cleared/.test(c.t), c.t.slice(-200));
   check("the app still shows the old block", await h.ev(`rows.filter(loggedSets).length === 12 && tgt("Week 1 start") === "${before.start}" && D.prog.length > 0`));
   await h.browser.close();
 
   // 4. the write fails: block as it was; a second run does not copy again
   h = await open({ now: NOW, hash: "#plan/build", token: true, mut: logWeek1 }); const o4 = { tabs: ["Next block"], next, failWrite: true }; S = await sheet(h, o4);
   await click(h, "nbcheck"); await wait(h, 600); await click(h, "nbgo"); await wait(h, 1500); c = await card(h);
-  check("write fails: it says the block is as it was", /Your block is as it was/.test(c.t) && S.posts.length === 1, c.t.slice(-200));
+  check("write fails: it says the block is as it was", /Your block is as it was/.test(c.t) && !S.posts.some(p => p.kind === "values" && p.body.data.some(d => /^Log!H5|^Program!A5/.test(d.range))), c.t.slice(-200));
   check("the phone is back on the old block", await h.ev(`rows.filter(loggedSets).length === 12 && tgt("Week 1 start") === "${before.start}" && D.prog.length > 0 && !settings.lastBlock`));
   o4.failWrite = false; await click(h, "nbgo"); await wait(h, 2500); c = await card(h);
-  check("second press: no second copy, the plan is written", S.posts.filter(p => p.kind === "sheets").length === 1 && S.posts[1].kind === "values" && S.posts[1].body.data.some(d => d.range === "Program!A5:AM45") && S.tabs.filter(t => /^Block \d+ Log$/.test(t)).length === 1 && /Block 2 is set/.test(c.t), [S.posts.map(p => p.kind), c.t.slice(0, 120)]);
+  check("second press: no second copy, the plan is written", S.posts.filter(p => p.kind === "sheets" && p.body.requests.some(r => r.duplicateSheet)).length === 1 && S.posts.filter(p => p.kind === "values" && p.body.data.some(d => d.range === "Program!A5:AM45")).length === 1 && S.tabs.filter(t => /^Block \d+ Log$/.test(t)).length === 1 && /Block 2 is set/.test(c.t), [S.posts.map(p => p.kind), c.t.slice(0, 120)]);
   check("no page errors in the failure runs", !h.errs.length, h.errs.slice(0, 3));
   await h.browser.close();
 

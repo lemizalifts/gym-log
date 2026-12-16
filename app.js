@@ -6781,7 +6781,7 @@ document.addEventListener("click", ev => {
   pb.plan = null; render();
 });
 
-/* ================= Start the next block (1.98.0) =================
+/* ================= Start the next block (1.103.0) =================
    Takes the plan in the "Next block" tab (the block builder's "Save to my sheet") and makes it the running plan.
    Order, so that nothing is lost when a step fails:
    1. read and check the "Next block" tab, and make sure nothing waits in the write queue
@@ -6856,7 +6856,7 @@ async function nbCheck() {
     if (!plan) throw { code: "plan", msg: `The app could not read the "${NB_TAB}" tab. Build the block again and save it.` };
     const chk = planCheck(plan, true); if (chk.err) throw { code: "plan", msg: chk.err };
     let have = false;
-    if (last) { const [live, old] = await getRanges(["Log!A5:AU700", `'Block ${last} Log'!A5:AU700`]); have = nbSame(live, old); }
+    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); have = nbSame(live, old); }
     nb.plan = plan; nb.have = have; nb.n = have ? last : last + 1; nb.st = ""; nb.msg = (chk.warn || []).join(" ");
   } catch (e) { nb.st = ""; nb.plan = null; nb.msg = nbErr(e); }
   render();
@@ -6870,7 +6870,7 @@ async function nbGo() {
     if (!(await flush()) || queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." };
     const { sh, last } = await nbMeta();
     let n = last + 1, have = false;
-    if (last) { const [live, old] = await getRanges(["Log!A5:AU700", `'Block ${last} Log'!A5:AU700`]); if (nbSame(live, old)) { have = true; n = last; } }
+    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); if (nbSame(live, old)) { have = true; n = last; } }
     if (!have) {
       step = "archive";
       const ids = new Set(sh.map(z => z.sheetId)), reqs = [], tail = [];
@@ -6879,16 +6879,16 @@ async function nbGo() {
         tail.push({ copyPaste: { source: { sheetId: id }, destination: { sheetId: id }, pasteType: "PASTE_VALUES" } }); });
       await api("POST", ":batchUpdate", { requests: [...reqs, ...tail] });
       step = "compare";
-      const [live, old] = await getRanges(["Log!A5:AU700", `'Block ${n} Log'!A5:AU700`]);
+      const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${n} Log'!A5:AV700`]);
       if (!nbSame(live, old)) throw { code: "plan", msg: `The copy in "Block ${n} Log" is not the same as your Log, so nothing was cleared. Your block is as it was. You can delete the "Block ${n} ..." tabs and try again.` };
     }
     step = "write";
     const tr = tgtRow("Week 1 start"); if (!tr) throw { code: "plan", msg: 'The Targets tab has no "Week 1 start" row. Nothing was cleared.' };
     const tops = nbTops(), extra = [
-      { range: "Log!H5:T700", values: nbBlank(696, 13) }, { range: "Log!AD5:AU700", values: nbBlank(696, 18) },
+      { range: "Log!H5:T700", values: nbBlank(696, 13) }, { range: "Log!AD5:AV700", values: nbBlank(696, 19) },
       { range: `Log!A${ADD0}:F${ADDN}`, values: nbBlank(ADDN - ADD0 + 1, 6) }, { range: `Log!AA${ADD0}:AC${ADDN}`, values: nbBlank(ADDN - ADD0 + 1, 3) },
       { range: `Daily!G${D0}:I${DLAST}`, values: nbBlank(DLAST - D0 + 1, 3) }, { range: `Daily!K${D0}:AD${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) },
-      { range: `Daily!AF${D0}:AK${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) }, { range: `Daily!AM${D0}:BF${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) }, { range: `Daily!BK${D0}:BK${DLAST}`, values: nbBlank(DLAST - D0 + 1, 1) },
+      { range: `Daily!AF${D0}:AK${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) }, { range: `Daily!AM${D0}:BF${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) }, { range: `Daily!BK${D0}:BL${DLAST}`, values: nbBlank(DLAST - D0 + 1, 2) },
       ...["BC", "BH", "BM", "BO", "BP"].map(c => ({ range: `'Weekly Review'!${c}7:${c}31`, values: nbBlank(25, 1) })),
       { range: `Targets!B${tr}`, values: [[nb.date]] }];
     // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block

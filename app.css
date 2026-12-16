@@ -1592,7 +1592,7 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .mach .pinnote{margin-right:8px;color:var(--ink)}
 .setupedit .sgrid label.pinf{grid-column:1/-1}
 .setupedit .sgrid.noteonly label:not(.pinf){display:none}
-/* Start the next block (1.98.0) */
+/* Start the next block (1.103.0) */
 #nbcard .kpis{margin-top:10px}#nbcard .kpi .l{font-size:11px}
 .nblab{font:700 10px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:14px 0 6px}
 #nbDays button{font-size:13px;padding:0 4px}
