@@ -786,7 +786,8 @@ function marksSync() {
     c.split(/\s+/).forEach(t => { let x; if (t === "alc" || t === "heat") m[t] = 1; else if ((x = /^tz([+-]\d+)$/.exec(t))) m.tz = +x[1];
       else if ((x = /^dl(\d+)$/.exec(t))) { if (!dl.has(+x[1])) { dl.add(+x[1]); chS = true; } if (at[+x[1]] !== key) { at[+x[1]] = key; chS = true; } }
       else if (t === "mw" && (!mw || mw.from < key)) { const d = dateForIndex(i); mw = { from: key, to: isoDay(new Date(d.getTime() + 6 * dayMs)) }; chS = true; } });
-    if (JSON.stringify(m) !== JSON.stringify(all[key] || {})) { if (Object.keys(m).length) all[key] = m; else delete all[key]; ch = true; } });
+    const was = all[key] || {}, keep = Object.fromEntries(Object.entries(was).filter(([k]) => !LOCAL_MARK.has(k)));
+    if (JSON.stringify(m) !== JSON.stringify(keep)) { Object.keys(was).forEach(k => { if (LOCAL_MARK.has(k)) m[k] = was[k]; }); if (Object.keys(m).length) all[key] = m; else delete all[key]; ch = true; } });
   if (ch) { ls.set("gl.marks", all); markMemo = null; }
   if (chS) { settings.deloadW = [...dl].sort((a, b) => a - b); settings.deloadAt = at; if (mw) settings.maintWk = mw; saveSettings(); }
   // once per sheet: what this phone already holds goes up
@@ -797,9 +798,10 @@ function marksSync() {
   if (w.length) { ls.set("gl.cache", D); enqueue(w); }
 }
 let markMemo = null;
+const LOCAL_MARK = new Set(["none", "noalc"]);   // answers that only hide a question on this phone; never in the sheet
 const marksAll = () => { if (!markMemo) { markMemo = ls.get("gl.marks", {}) || {}; queueMicrotask(() => { markMemo = null; }); } return markMemo; };
 const markOf = i => marksAll()[dayKey(i)] || {};
-function setMark(i, k, v) { const all = ls.get("gl.marks", {}) || {}, key = dayKey(i), m = all[key] || {}; if (v == null || v === false || v === "") delete m[k]; else m[k] = v; if (Object.keys(m).length) all[key] = m; else delete all[key]; ls.set("gl.marks", all); markMemo = null; marksWrite(i); }
+function setMark(i, k, v) { const all = ls.get("gl.marks", {}) || {}, key = dayKey(i), m = all[key] || {}; if (v == null || v === false || v === "") delete m[k]; else m[k] = v; if (Object.keys(m).length) all[key] = m; else delete all[key]; ls.set("gl.marks", all); markMemo = null; if (!LOCAL_MARK.has(k)) marksWrite(i); }
 function wearOut(d) {
   const M = marksAll(), m = M[dayKey(d)] || {};
   if (m.alc) return true;
@@ -7116,7 +7118,7 @@ async function nbGo() {
       { range: "Log!H5:T700", values: nbBlank(696, 13) }, { range: "Log!AD5:AV700", values: nbBlank(696, 19) },
       { range: `Log!A${ADD0}:F${ADDN}`, values: nbBlank(ADDN - ADD0 + 1, 6) }, { range: `Log!AA${ADD0}:AC${ADDN}`, values: nbBlank(ADDN - ADD0 + 1, 3) },
       { range: `Daily!G${D0}:I${DLAST}`, values: nbBlank(DLAST - D0 + 1, 3) }, { range: `Daily!K${D0}:AD${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) },
-      { range: `Daily!AF${D0}:AK${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) }, { range: `Daily!AM${D0}:BF${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) }, { range: `Daily!BK${D0}:BL${DLAST}`, values: nbBlank(DLAST - D0 + 1, 2) },
+      { range: `Daily!AF${D0}:AK${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) }, { range: `Daily!AM${D0}:BF${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) }, { range: `Daily!BK${D0}:BM${DLAST}`, values: nbBlank(DLAST - D0 + 1, 3) },
       ...["BC", "BH", "BM", "BO", "BP"].map(c => ({ range: `'Weekly Review'!${c}7:${c}31`, values: nbBlank(25, 1) })),
       { range: `Targets!B${tr}`, values: [[nb.date]] }];
     // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block
