@@ -22,18 +22,44 @@ const key = d => d.toISOString().slice(0, 10);
   {
     const h = await open({ now: NOW, token: true, settings: { source: "Garmin", wearSince: day(40) }, mut: D => fill(D, 46, (k, put) => { put("U", hrv(k)); put("AZ", 4); }) });
     const b = await h.ev(`baseOfSig(dailyIndexFor(today0()), "hrv")`); check("new device 6 days ago: the baseline starts again", b.ready === false && b.n === 0, b);
-    // the marks row on the morning check-in
-    await h.page.evaluate(() => document.querySelector('[data-rec="alc"]').click()); await h.page.waitForTimeout(150);
-    await h.page.evaluate(() => document.querySelector('[data-rec="tz"]').click()); await h.page.waitForTimeout(150);
-    await h.page.evaluate(() => document.querySelector('[data-rec="tzn"][data-v="5"]').click()); await h.page.waitForTimeout(150);
-    await h.page.evaluate(() => document.querySelector('[data-rec="tzdir"][data-v="-1"]').click()); await h.page.waitForTimeout(150);
-    const m = await h.ev(`markOf(dailyIndexFor(today0()))`); check("taps on the marks row are stored for today", m.alc === 1 && m.tz === -5, m);
-    const txt = await h.page.evaluate(() => document.querySelector(".nightmarks").innerText); check("the row says how many nights", /3 nights left out/.test(txt), txt.slice(-60));
-    check("no page errors (marks)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
+    check("no page errors (new device)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
+  }
+  /* V6 = N2 (Kyle 16 Dec): no "Last night" row; asked under HRV/RHR only when they are off; alcohol sits with Food */
+  const tap = (h, sel) => h.page.evaluate(s => document.querySelector(s).click(), sel).then(() => h.page.waitForTimeout(150));
+  const night = (today, ls) => open({ now: NOW, token: true, settings: { source: "Garmin" }, ls: ls || {}, mut: D => fill(D, 46, (k, put) => { put("U", k === 46 ? today : hrv(k)); put("V", 50); put("AZ", 4); put("AC", 7.5); }) });
+  {
+    const h = await night(61), q = s => h.page.evaluate(s => !!document.querySelector(s), s);
+    const c0 = await h.ev(`[secCount(dailyIndexFor(today0()), "morning"), secCount(dailyIndexFor(today0()), "day")]`);
+    check("V6: the old Last night row is gone", !(await q(".nightmarks")));
+    check("V6: normal HRV and RHR: no night question", !(await q(".nightask")));
+    check("V6: Alcohol today sits in the day section", await h.page.evaluate(() => !!document.querySelector('details[data-sec="day"] .nightfood')));
+    await tap(h, '[data-rec="alcnext"][data-v="1"]');
+    let m = await h.ev(`[markOf(dailyIndexFor(today0())), markOf(dailyIndexFor(today0()) + 1)]`);
+    check("V6: Alcohol today = Yes marks the coming night, not last night", m[1].alc === 1 && !m[0].alc, m);
+    const c1 = await h.ev(`[secCount(dailyIndexFor(today0()), "morning"), secCount(dailyIndexFor(today0()), "day")]`);
+    check("V6: night marks never change the section counts", JSON.stringify(c0) === JSON.stringify(c1), [c0, c1]);
+    await tap(h, '[data-rec="alcnext"][data-v="0"]'); m = await h.ev(`markOf(dailyIndexFor(today0()) + 1)`);
+    check("V6: No clears it", !m.alc && m.noalc === 1, m);
+    check("no page errors (night, normal)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
+  }
+  {
+    const h = await night(30), txt = () => h.page.evaluate(() => (document.querySelector(".nightask") || {}).innerText || "");
+    const t0 = await txt();
+    check("V6: HRV far off normal: the question shows", /off your normal/.test(t0) && /Nothing unusual/.test(t0) && /Hot room/.test(t0) && /Travel/.test(t0), t0);
+    check("V6: no Alcohol chip there (it is asked with Food)", !/Alcohol/.test(t0), t0);
+    await tap(h, '[data-rec="tz"]'); await tap(h, '[data-rec="tzn"][data-v="5"]'); await tap(h, '[data-rec="tzdir"][data-v="-1"]');
+    const m = await h.ev(`markOf(dailyIndexFor(today0()))`); check("V6: Travel taps are stored for last night", m.tz === -5, m);
+    check("V6: the box then says the night is marked", /Last night is marked/.test(await txt()));
+    check("no page errors (night, off)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
+  }
+  {
+    const h = await night(30); await h.page.evaluate(() => document.querySelector('[data-rec="none"]').click()); await h.page.waitForTimeout(150);
+    const t = await h.page.evaluate(() => document.querySelector(".nightask").innerText), m = await h.ev(`markOf(dailyIndexFor(today0()))`);
+    check("V6: Nothing unusual closes the question and marks nothing", /nothing unusual/.test(t) && !m.alc && !m.tz && !m.heat && m.none === 1, [t, m]); await h.browser.close();
   }
   {
     const h = await open({ now: NOW, token: true, settings: { source: "None", hideF: ["U", "V"] } });
-    check("no wearable fields on Today: no marks row", await h.page.evaluate(() => !document.querySelector(".nightmarks"))); await h.browser.close();
+    check("no wearable fields on Today: no night question, no Alcohol today", await h.page.evaluate(() => !document.querySelector(".nightask, .nightfood"))); await h.browser.close();
   }
   /* ---- 2. deload suggestion R7 and maintenance week R9, review of week 5 on Sun 17 Jan 2027 (Daily index 38) ---- */
   {

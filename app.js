@@ -645,12 +645,12 @@ function viewToday() {
     const vis = []; for (const f of fieldsOf(key, i)) { if (f.length > 1 && hiddenF(f[0])) continue; if (f.length === 1 && vis.length && vis[vis.length - 1].length === 1) vis.pop(); vis.push(f); }
     if (vis.length && vis[vis.length - 1].length === 1) vis.pop();
     for (const f of vis) {
-      if (f.length === 1) { flushBuf(); h += `<h3>${esc(f[0])}</h3>`; continue; }
+      if (f.length === 1) { flushBuf(); if (key === "morning" && f[0] === "Sleep (last night)") h += nightAsk(i); if (key === "day" && /wearable|Check-out/.test(f[0]) && !h.includes("nightfood", h.lastIndexOf("<details"))) h += nightFood(i); h += `<h3>${esc(f[0])}</h3>`; continue; }
       let html = field(i, f); if (skippedF(i, f[0]) && dval(i, f[0]) === "") html = html.replace('class="f', 'class="f skipped');
       if (/class="f (wide)/.test(html)) { flushBuf(); h += html; } else buf.push(html);
     }
     flushBuf();
-    if (key === "morning") h += nightMarks(i);
+    { const sec0 = h.lastIndexOf("<details"); if (key === "morning" && !h.includes("nightask", sec0)) h += nightAsk(i); if (key === "day" && !h.includes("nightfood", sec0)) h += nightFood(i); }
     const sk = fieldsOf(key, i).some(f => f.length > 1 && skippedF(i, f[0]) && dval(i, f[0]) === "");
     h += n < tot ? `<button type="button" class="linkbtn skiprest" data-act="skiprest" data-sec="${key}">Not today: count the empty ones as done</button>` : sk ? `<button type="button" class="linkbtn skiprest" data-act="unskip" data-sec="${key}">Undo "not today"</button>` : "";
     h += `</div></details>`;
@@ -765,19 +765,32 @@ function wearOut(d) {
   if (m.heat) { let n = 0; for (let k = -7; k <= 6; k++) if ((M[dayKey(d + k)] || {}).heat) n++; if (n >= 4) return true; }
   return false;
 }
-/* the marks row on the morning check-in. Shown only when HRV or resting heart rate is on Today: a mark changes nothing else. */
-function nightMarks(i) {
+/* V6 = N2 (Kyle 16 Dec): no "Last night" row. Night marks are asked only when last night's HRV or resting heart rate is
+   off your normal, under those numbers, with a "Nothing unusual" answer. Alcohol is asked with Food ("Alcohol today" marks the coming night).
+   Nothing here counts in the section totals, so it never holds up closing the day. */
+const sigOff = i => { try { return !!(baseOfSig(i, "hrv").flag || baseOfSig(i, "rhr").flag); } catch (_) { return false; } };
+const tzPick = m => { const tz = m.tz || 0, on = v => v ? "on" : ""; return tz ? `<div class="chips sm"><button type="button" data-rec="tzdir" data-v="1" class="${on(tz > 0)}">Flew east</button><button type="button" data-rec="tzdir" data-v="-1" class="${on(tz < 0)}">Flew west</button></div><div class="chips sm nums">${[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(v => `<button type="button" data-rec="tzn" data-v="${v}" class="${on(Math.abs(tz) === v)}">${v}</button>`).join("")}</div><div class="sub">Time zones crossed.</div>` : ""; };
+const whyChips = (m, list) => `<div class="chips sm">${list.map(([k, l]) => `<button type="button" data-rec="${k}" class="${m[k] ? "on" : ""}" aria-pressed="${!!m[k]}">${l}</button>`).join("")}</div>${tzPick(m)}`;
+function nightAsk(i) {   // under the recovery numbers, only when they are off (or the night is already marked)
   if (hiddenF("U") && hiddenF("V")) return "";
-  const m = markOf(i), tz = m.tz || 0, on = v => v ? "on" : "";
-  return `<div class="nightmarks" data-k="marks"><div class="pq">Last night<span class="u"> A marked night is left out of your HRV and resting heart rate normal.</span></div>
-    <div class="chips sm"><button type="button" data-rec="alc" class="${on(m.alc)}" aria-pressed="${!!m.alc}">Alcohol</button><button type="button" data-rec="heat" class="${on(m.heat)}" aria-pressed="${!!m.heat}">Hot room</button><button type="button" data-rec="tz" class="${on(tz)}" aria-pressed="${!!tz}">New time zone</button></div>
-    ${tz ? `<div class="chips sm"><button type="button" data-rec="tzdir" data-v="1" class="${on(tz > 0)}">Flew east</button><button type="button" data-rec="tzdir" data-v="-1" class="${on(tz < 0)}">Flew west</button></div><div class="chips sm nums">${[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(v => `<button type="button" data-rec="tzn" data-v="${v}" class="${on(Math.abs(tz) === v)}">${v}</button>`).join("")}</div><div class="sub">Time zones crossed. ${Math.ceil(tz > 0 ? tz : -tz / 2)} night${Math.ceil(tz > 0 ? tz : -tz / 2) === 1 ? "" : "s"} left out.</div>` : ""}</div>`;
+  const m = markOf(i), any = m.alc || m.heat || m.tz;
+  if (!sigOff(i) && !any) return "";
+  if (m.none) return `<div class="nightask done"><span>Last night: nothing unusual.</span> <button type="button" class="linkbtn" data-rec="none">Change</button></div>`;
+  const list = [["heat", "Hot room"], ["tz", "Travel"]]; if (m.alc) list.unshift(["alc", "Alcohol"]);
+  return `<div class="nightask"><div class="pq">${any ? "Last night is marked." : "These are off your normal. Anything different last night?"}</div>${whyChips(m, any ? list : [...list, ["none", "Nothing unusual"]])}<div class="sub">${any ? "This night stays out of your normal, so it does not pull your readiness down." : "A marked night stays out of your normal."}</div></div>`;
+}
+function nightFood(i) {   // with Food. A drink today is a mark on the coming night.
+  if (hiddenF("U") && hiddenF("V")) return "";
+  const m = markOf(i + 1);
+  return `<div class="f wide nightfood"><label>Alcohol today<span class="u">Tonight then stays out of your HRV and resting heart rate normal.</span></label><div class="chips eq" style="--n:2"><button type="button" data-rec="alcnext" data-v="1" class="${m.alc ? "on" : ""}">Yes</button><button type="button" data-rec="alcnext" data-v="0" class="${m.alc ? "" : m.noalc ? "on" : ""}">No</button></div></div>`;
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-rec]"); if (!b || !D) return;
   const a = b.dataset.rec, i = tDay, m = markOf(i);
-  if (a === "alc" || a === "heat") setMark(i, a, m[a] ? null : 1);
-  else if (a === "tz") setMark(i, "tz", m.tz ? null : 3);
+  if (a === "alc" || a === "heat") { setMark(i, a, m[a] ? null : 1); setMark(i, "none", null); }
+  else if (a === "none") setMark(i, "none", m.none ? null : 1);
+  else if (a === "alcnext") { setMark(i + 1, "alc", b.dataset.v === "1" ? 1 : null); setMark(i + 1, "noalc", b.dataset.v === "0" ? 1 : null); }
+  else if (a === "tz") { setMark(i, "tz", m.tz ? null : 3); setMark(i, "none", null); }
   else if (a === "tzdir") setMark(i, "tz", Math.abs(m.tz || 3) * +b.dataset.v);
   else if (a === "tzn") setMark(i, "tz", +b.dataset.v * (m.tz < 0 ? -1 : 1));
   else if (a === "wearnew") { if (b.dataset.v === "0") delete settings.wearSince; else settings.wearSince = isoDay(today0()); saveSettings(); }
