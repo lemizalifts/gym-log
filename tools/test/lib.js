@@ -34,7 +34,7 @@ exports.open = async (opt = {}) => {
     route.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body });
   });
   const D = JSON.parse(fs.readFileSync(SEED)); if (opt.mut) opt.mut(D);
-  const items = Object.assign({ "gl.cache": D, "gl.settings": Object.assign({ sheetId: "x", sheetMode: "linked", sound: false, haptics: false }, opt.settings || {}), "gl.onboarded": true, "gl.migW5": { x: 1 }, "gl.migWstr": { x: 1 } }, opt.ls || {});
+  const items = Object.assign({ "gl.cache": D, "gl.settings": Object.assign({ sheetId: "x", sheetMode: "linked", sound: false, haptics: false }, opt.settings || {}), "gl.onboarded": true, "gl.migW5": { x: 1 }, "gl.migWstr2": { x: 1 } }, opt.ls || {});
   if (opt.token) { items["gl.auth"] = { token: "t", exp: 4102444800000 }; items["gl.signedIn"] = true; }
   await page.addInitScript(o => { if (!sessionStorage.getItem("seeded")) { for (const k in o) localStorage.setItem(k, JSON.stringify(o[k])); sessionStorage.setItem("seeded", "1"); } }, items);
   if (opt.now) await page.clock.install({ time: new Date(opt.now) });

@@ -325,8 +325,8 @@ async function ensureGrid() {
 /* Hard-set formula, once per sheet: every Log row gets HARDW (a strength set = half a hard set). This also covers the old
    row-5 fix (row 5 halved only Grip). */
 function migHardW() {
-  const mig = ls.get("gl.migWstr", {}), sid = settings.sheetId; if (!sid || mig[sid]) return;
-  enqueue([{ range: "Log!W5:W700", values: Array.from({ length: 696 }, (_, k) => [HARDW(k + 5)]) }]).then(ok => { if (ok) { const m = ls.get("gl.migWstr", {}); m[sid] = 1; ls.set("gl.migWstr", m); } });
+  const mig = ls.get("gl.migWstr2", {}), sid = settings.sheetId; if (!sid || mig[sid]) return;
+  enqueue([{ range: "Log!W5:W700", values: Array.from({ length: 696 }, (_, k) => [HARDW(k + 5)]) }]).then(ok => { if (ok) { const m = ls.get("gl.migWstr2", {}); m[sid] = 1; ls.set("gl.migWstr2", m); } });
 }
 function migHunger() {
   const mh = ls.get("gl.migHung", {});
@@ -3258,14 +3258,15 @@ function isPR(x) {
     for (const y of V) if ((y._real || y) !== x && keyOf(y) === keyOf(p) && vk(y) === vk(x) && tkey(y) < tkey(x) && first(y) && num(y.load) != null) { any = true; best = Math.max(best, setIdx(sLoad(y, first(y)) ?? num(y.load), first(y))); }
     return any && me > best * 1.005; });
 }
-/* strength set (Kyle 15 Dec): a low-rep set near your best, logged with STR in place of an RIR. It counts as HALF a hard set
-   (Kyle 16 Dec: "use research best practices"). Why half: 7 sets of 3RM grew muscle like 3 sets of 10RM (Schoenfeld 2014,
-   PMID 24714538: 3/7 = 0.43 per set), and with equal sets 2-4 reps grew the thigh less than 8-12 (Schoenfeld 2016, PMID 27928218);
-   Hypertrophy 2026.1 par. 1.4 puts equal growth at ~30-85% 1RM, 5-30 reps. The step to 0.5 is our own rounding [EXTRAPOLATION], the
-   same credit the book gives a set that a non-target link ends (par. 3.6). The count is the sheet's (Log col W, HARDW below).
+/* strength set (Kyle 15 Dec): a low-rep set near your best, logged with STR in place of an RIR. Its hard-set credit grows with
+   its reps: 0.15 per rep, at most 0.5 (1 rep = 0.15, 2 = 0.3, 3 or more = 0.5). Why (Kyle 16 Dec: "use research best
+   practices"; "0.5 is way too high" for 1-2 rep sets): 7 sets of 3RM grew muscle like 3 sets of 10RM (Schoenfeld 2014,
+   PMID 24714538), i.e. ~0.43 of a set per 3-rep set = ~0.14 per rep; 1RM attempts alone grew muscle less than 4 sets to
+   failure (Mattocks 2017, PMID 28463902). The per-rep scale is our own extrapolation [EXTRAPOLATION]. The count is the
+   sheet's (Log col W, HARDW below; AU holds the set variants by position, I/K/M/O/Q the reps).
    The coach's load rules and the mid-session drop / raise skip the set (like a variant set), but it feeds the lift's own e1RM and
    PBs (taken as ~1 RIR). Offered on free-weight and machine compounds; anything with a 1-5 rep range or a barbell. */
-const HARDW = r => `=MAX(0,${[["I", "J"], ["K", "L"], ["M", "N"], ["O", "P"], ["Q", "R"]].map(([a, b]) => `AND($${a}${r}<>"",$${b}${r}<>"",N($${b}${r})<=3)*1`).join("+")}+0.5*SUMPRODUCT(--(IFERROR(SPLIT($AU${r},","),"")="str"))-0.5*(REGEXMATCH($S${r},"(^|[^A-Za-z@-])(G|LB|B|OM)([^A-Za-z]|$)")+REGEXMATCH($S${r},"(^|[^A-Za-z@-])S([^A-Za-z]|$)")))`;
+const HARDW = r => `=MAX(0,${[["I", "J"], ["K", "L"], ["M", "N"], ["O", "P"], ["Q", "R"]].map(([a, b]) => `AND($${a}${r}<>"",$${b}${r}<>"",N($${b}${r})<=3)*1`).join("+")}+${["I", "K", "M", "O", "Q"].map((c, k) => `IFERROR(INDEX(SPLIT($AU${r}&",,,,,",",",TRUE,FALSE),1,${k + 1})="str",FALSE)*MIN(0.5,0.15*N($${c}${r}))`).join("+")}-0.5*(REGEXMATCH($S${r},"(^|[^A-Za-z@-])(G|LB|B|OM)([^A-Za-z]|$)")+REGEXMATCH($S${r},"(^|[^A-Za-z@-])S([^A-Za-z]|$)")))`;
 const strOK = x => !isTA(x) && (tagsOf(mk(x)).some(t => ["bar", "smith"].includes(t)) || /bench|squat|deadlift|press|row|pull-?up|dip/i.test(x.plain));
 /* session done (Kyle 15 Dec): once a session is finished, the Train tab shows a done screen for that day in place of the
    exercise cards, so it no longer looks like you are still on exercise 5. Each exercise opens its card for edits.

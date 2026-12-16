@@ -1,10 +1,10 @@
-/* 2.0: a strength set counts as half a hard set (sheet formula, Log col W), and a past session with reps but no weight asks for it. */
+/* a strength set counts 0.15 of a hard set per rep, at most 0.5 (sheet formula, Log col W), and a past session with reps but no weight asks for it. */
 const { open, check } = require('../lib.js');
 (async () => {
-  let h = await open({ now: '2026-12-15T17:00:00', hash: '#train', token: true, ls: { 'gl.migWstr': {} } });
+  let h = await open({ now: '2026-12-15T17:00:00', hash: '#train', token: true, ls: { 'gl.migWstr2': {} } });
   await h.page.waitForTimeout(600);
   const f5 = await h.ev('HARDW(5)');
-  check('hard-set formula counts STR sets as 0.5', /\+0\.5\*SUMPRODUCT\(--\(IFERROR\(SPLIT\(\$AU5,","\),""\)="str"\)\)/.test(f5) && /N\(\$R5\)<=3/.test(f5), f5);
+  check('hard-set formula: STR set = 0.15 per rep, max 0.5, by set position', [['I', 1], ['K', 2], ['M', 3], ['O', 4], ['Q', 5]].every(([c, k]) => f5.includes(`IFERROR(INDEX(SPLIT($AU5&",,,,,",",",TRUE,FALSE),1,${k})="str",FALSE)*MIN(0.5,0.15*N($${c}5))`)) && /N\(\$R5\)<=3/.test(f5), f5);
   const tpl = JSON.stringify(require('../../../template.json'));
   check('new sheets get the same formula', tpl.includes(JSON.stringify(f5).slice(1, -1)) && tpl.includes(JSON.stringify(await h.ev('HARDW(700)')).slice(1, -1)));
   await h.ev('migHardW()'); await h.page.waitForTimeout(500); await h.ev('migHardW()'); await h.page.waitForTimeout(300);
