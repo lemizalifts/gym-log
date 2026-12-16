@@ -1607,6 +1607,7 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .onboard .obprog i.on{height:20px}.onboard .obprog i.on:nth-child(3n+2){height:16px}.onboard .obprog i.on:nth-child(3n){height:12px}
 .obans{display:flex;flex-wrap:nowrap;gap:5px;height:20px;overflow:hidden;align-items:center;grid-column:2;grid-row:2;min-width:0}
 .obans:empty{display:none}
+.obans.sc{-webkit-mask-image:linear-gradient(90deg,transparent,#000 22px);mask-image:linear-gradient(90deg,transparent,#000 22px)}
 .obans span{flex:none;line-height:14px;font:700 10px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.04em;color:#ECE8DF;border:1.5px solid #3A3833;border-radius:999px;padding:1px 8px;background:#1B1A18;white-space:nowrap}
 .obans span:first-child{border-color:var(--red);color:var(--red)}
 .onboard .obbar,.onboard .obstage,.onboard .obfoot{position:relative;z-index:1}

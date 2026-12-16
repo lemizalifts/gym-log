@@ -4327,9 +4327,10 @@ function obChips() {
   const box = $("obChips"); if (!box) return;
   const k = OB[ob.step], list = k === "hello" ? [] : obChipList(), had = new Set([...box.children].map(c => c.dataset.k));
   box.innerHTML = list.map(([c, t]) => `<span data-k="${c}">${esc(t)}</span>`).join("");
+  box.scrollLeft = box.scrollWidth; box.classList.toggle("sc", box.scrollLeft > 0);
   if (reduceMotion) return;
   [...box.children].forEach(c => { if (!had.has(c.dataset.k) && c.animate) c.animate([{ transform: "translateY(46px) scale(.4)", opacity: 0 }, { transform: "translateY(-3px) scale(1.08)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 420, delay: 160, easing: "cubic-bezier(.3,1.2,.5,1)", fill: "backwards" }); });
-  box.scrollLeft = box.scrollWidth;
+  box.scrollLeft = box.scrollWidth; box.classList.toggle("sc", box.scrollLeft > 0);
   if (k === "done" && !box.dataset.fin) { box.dataset.fin = "1";
     [...box.children].forEach((c, n) => c.animate && c.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${(box.clientWidth / 2 - c.offsetLeft - c.offsetWidth / 2).toFixed(0)}px,120px) scale(.5)`, opacity: 0 }], { duration: 520, delay: 250 + n * 80, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }));
     const pg = document.querySelector("#obStage .obpage:not(.out-f):not(.out-b)"); const d = 250 + box.children.length * 80 + 300;
