@@ -1638,7 +1638,7 @@ function card(x, i) {
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "＋ Modifiers"}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${ss && !inSS ? modBadge("SS", ssLabel(rs, ss) + (partner ? " · with " + shortName(partner) : "")) : ""}${mods.map((k, j) => modBadge(k, null, j + (ss && !inSS ? 1 : 0))).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
-  <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : prevNoLoad(x) ? "" : "No previous session yet")(prevDone(x)))}</div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
+  <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) ? "" : "No previous session yet")(prevDone(x)))}</div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
   ${lastNote(x)}${lastVoice(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>`}</div>
   ${wuLine(x, num(loadVal))}${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${isUni(x) ? (() => `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}`)() : ""}
   ${setupLine(x, p)}
@@ -6526,17 +6526,17 @@ function planDays(sessions) {   // -> weekday number (1 = Mon) per session; with
   if (named.every(Boolean) && new Set(named).size === named.length) return named;
   return SPREAD[Math.min(6, sessions.length)];
 }
-function planCheck(plan) {
+function planCheck(plan, force) {
   const warn = [], base = plan.weeks[0]; if (!base) return { err: "The plan has no weeks." };
   if (base.sessions.length > 6) return { err: "The app runs up to 6 sessions a week, with one rest day. This plan has " + base.sessions.length + "." };
   const slots = base.sessions.reduce((a, s) => a + s.ex.length, 0); if (!slots) return { err: "The plan has no exercises." };
   if (slots > PLAN_MAXROWS) return { err: `The app holds up to ${PLAN_MAXROWS} exercises a week. This plan has ${slots}.` };
   let weeks = plan.weeks.length; if (weeks * slots > LOG_ROWS) { weeks = Math.floor(LOG_ROWS / slots); warn.push(`Only the first ${weeks} weeks fit.`); }
-  if (rows.some(x => x.week > 0 && loggedSets(x))) return { err: "You have already logged sets in this block. Finish it first; a new plan starts a new block." };
+  if (!force && rows.some(x => x.week > 0 && loggedSets(x))) return { err: "You have already logged sets in this block. Finish it first; a new plan starts a new block." };
   return { warn, weeks, slots };
 }
-async function writePlan(plan) {
-  const chk = planCheck(plan); if (chk.err) throw { code: "plan", msg: chk.err };
+async function writePlan(plan, opt) {   // opt (Start next block): force = sets are logged, extra = more ranges for the same write, done() = called when the write is in
+  opt = opt || {}; const chk = planCheck(plan, opt.force); if (chk.err) throw { code: "plan", msg: chk.err };
   const base = plan.weeks[0], days = planDays(base.sessions), lib = libList();
   const slots = []; base.sessions.forEach((s, si) => s.ex.forEach((x, xi) => slots.push({ si, xi, s, x, code: "D" + days[si] })));
   const order = slots.slice().sort((a, b) => days[a.si] - days[b.si] || a.xi - b.xi);
@@ -6558,8 +6558,9 @@ async function writePlan(plan) {
   while (log.length < LOG_ROWS) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
   const used = new Set(order.map(sl => sl.code));
   const daily = (D.daily || []).map((_, i) => { if (i < 4) return ["Rest"]; const q = planFor(dateForIndex(i)); return [q && q.week > 0 && used.has(q.code) ? q.code : "Rest"]; });
-  await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [
+  await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []),
     { range: "Program!A5:AM45", values: prog }, { range: "Log!A5:F398", values: log }, { range: "Log!AA5:AC398", values: logX }, { range: `Daily!F6:F${5 + daily.length}`, values: daily }] });
+  if (opt.done) opt.done();
   await loadAll();
   return chk.warn;
 }
@@ -6764,6 +6765,7 @@ function viewBuilder() {
     <div class="pbq"><label>Any existing issues? <span class="u">Pick the kind of issue, then where. Active pain: the block leaves out lifts that load it. Change it any time in You.</span></label>${issuesHTML()}</div>
     <div class="pbq"><label>Block length <span class="u">weeks, deload included</span></label>${ch("weeks", [[6, "6"], [8, "8"], [9, "9"], [12, "12"]])}</div>
     <button type="button" class="btn full pbgo" data-act="pbbuild">Build the block</button></section>`;
+  h += nbCard();
   const p = pb.plan;
   if (p) {
     const w1 = pbWeekly(p, 1), wp = pbWeekly(p, Math.max(1, p.weeks.length - 1)), wd = pbWeekly(p, p.weeks.length);
@@ -6771,7 +6773,7 @@ function viewBuilder() {
     h += `${gm ? `<section class="card" id="pbgoal"><h2>Your goal</h2><p class="sub">${gm === "strength" ? "Get stronger is your first goal, so compound lifts are at 5–8 reps with 2.5–3 min rest. Heavy loads build strength best. Accessory lifts keep the muscle-building ranges." : "Lose fat leads your goals. The plan keeps its sets and effort; in the Sunday review the coach will hold sets, not add them, while you are in a deficit. Your loads still go up when your reps allow."}</p></section>` : ""}${p.warn.length ? `<section class="card warnc">${p.warn.map(t => `<p>${esc(t)}</p>`).join("")}</section>` : ""}
       <section class="card"><h2>Weekly sets per muscle</h2><p class="sub">Fractional sets (indirect work counts half). Week 1 → peak → deload.</p><div class="pbvol">${Object.keys(PB_GROUPS).map(g => `<div class="${p.priG.includes(g) ? "pri" : ""}"><b>${g}</b><span>${Math.round(w1[g])} → ${Math.round(wp[g])} → ${Math.round(wd[g])}</span></div>`).join("")}</div></section>
       <section class="card"><h2>Sessions</h2><p class="sub">Sets shown as week 1 → peak. Week 1 is at RIR 2 to find your loads.</p>${p.ses.map((s, si) => `<details class="pbs"><summary><b>${esc(s.code)} · ${esc(s.name)}</b><span>${s.ex.length} exercises · ~${s.mins} min</span></summary><div class="plist">${s.ex.map((x, k) => `<div class="pbx"><b>${esc(nice(x.name))}</b><span>${p.weeks[0].sessions[si].ex[k].sets}→${x.peak} × ${esc(x.reps)} · RIR ${esc(x.rir)} · ${esc(x.rest)}</span></div>`).join("")}</div></details>`).join("")}</section>
-      <section class="card"><h2>Use it</h2><p class="sub">${settings.sheetMode === "own" ? "Use as my plan replaces your current plan now. " : ""}Save to my sheet writes the whole block, week by week, to a \"Next block\" tab. It does not touch your current plan, and the app does not run that tab yet: it is a copy to read or share.</p>
+      <section class="card"><h2>Use it</h2><p class="sub">${settings.sheetMode === "own" ? "Use as my plan replaces your current plan now. " : ""}Save to my sheet writes the whole block, week by week, to a \"Next block\" tab. It does not touch your current plan. When this block is finished, \"Start the next block\" on this page puts that tab in place.</p>
       ${settings.sheetMode === "own" ? `<button type="button" class="btn full" data-act="pbuse">Use as my plan</button>` : ""}<button type="button" class="btn ${settings.sheetMode === "own" ? "alt " : ""}full" data-act="pbsave"${settings.sheetMode === "own" ? ' style="margin-top:8px"' : ""}>Save to my sheet</button><div class="fx" id="pbmsg"></div></section>`;
   }
   return h;
@@ -6800,6 +6802,140 @@ document.addEventListener("click", ev => {
   else pb.o[key] = v;
   pb.plan = null; render();
 });
+
+/* ================= Start the next block (1.103.0) =================
+   Takes the plan in the "Next block" tab (the block builder's "Save to my sheet") and makes it the running plan.
+   Order, so that nothing is lost when a step fails:
+   1. read and check the "Next block" tab, and make sure nothing waits in the write queue
+   2. archive: copy Log, Program, Daily and Weekly Review to tabs "Block N ..." as plain values (one request, all or nothing)
+   3. compare the archived Log with the live Log; stop when they differ
+   4. one write: empty the logged cells, put the new plan in, set the new week 1 start
+   A second press after a failed step 4 finds the archive that matches the live Log and does not make it again.
+   The best set of each lift is kept in settings.lastBlock, so the first card of the new block shows "Last block: ...". */
+const NB_TAB = "Next block", NB_ARCH = ["Log", "Program", "Daily", "Weekly Review"];
+const nb = { st: "", msg: "", plan: null, n: 0, have: false, date: "" };
+const nbBlank = (r, c) => Array.from({ length: r }, () => Array(c).fill(""));
+const lastBlockOf = x => ((settings.lastBlock || {}).tops || {})[mk(x)] || ((settings.lastBlock || {}).tops || {})[x.plain] || "";
+function nbFirstDay() { const t = today0(); return isoOf(new Date(t.getFullYear(), t.getMonth(), t.getDate() + (8 - t.getDay()) % 7)); }   // today when it is a Monday, else the next Monday
+function nbParse(v) {
+  const hi = (v || []).findIndex(r => r && r[0] === "Week" && r[3] === "Exercise"); if (hi < 0) return null;
+  const weeks = [];
+  for (const r of v.slice(hi + 1)) {
+    const w = parseInt(r[0]), name = String(r[3] || "").trim(); if (!w || !name) continue;
+    let W = weeks.find(z => z.w === w); if (!W) weeks.push(W = { w, deload: /deload/i.test(String(r[0])), sessions: [] });
+    const code = String(r[1] || "").trim() || "D1"; let S = W.sessions.find(z => z.code === code); if (!S) W.sessions.push(S = { code, name: String(r[2] || code).trim(), ex: [] });
+    S.ex.push({ name, sets: Math.max(1, parseInt(r[4]) || 1), reps: String(r[5] ?? "").trim(), rir: String(r[6] ?? "").trim(), rest: String(r[7] || "").trim(), group: String(r[8] || "").trim() || undefined });
+  }
+  weeks.sort((a, b) => a.w - b.w);
+  if (!weeks.length || weeks.some((W, i) => W.w !== i + 1)) return null;
+  return { weeks };
+}
+function nbTops() {   // the last logged session of each lift in this block, as the card shows it
+  const best = {};
+  for (const y of rows) if (loggedSets(y) && num(y.load) != null) { const k = mk(y); if (!best[k] || tkey(y) > tkey(best[k])) best[k] = y; }
+  const out = {}; for (const k in best) out[k] = setsText(best[k]); return out;
+}
+function nbDateErr(v) {
+  const d = parseDay(v); if (!d) return "Pick the first day of week 1.";
+  if (d < today0()) return "The first day cannot be in the past.";
+  if (!(settings.wdays && settings.wdays.length) && d.getDay() !== 1) return "Week 1 must start on a Monday.";
+  return "";
+}
+function nbCard() {
+  if (!nb.date) nb.date = nbFirstDay();
+  const logged = rows.filter(x => loggedSets(x)).length, p = nb.plan, busy = nb.st === "busy", own = !!(settings.wdays && settings.wdays.length);
+  let h = `<section class="card" id="nbcard"><h2>Start the next block</h2>`;
+  if (nb.st === "done") return h + `<p class="nbok"><b>Block ${nb.n + 1} is set.</b> ${esc(nb.msg)}</p></section>`;
+  if (!p) return h + `<p class="sub">Runs the plan in your "${NB_TAB}" tab.</p><button type="button" class="btn alt full" data-act="nbcheck"${busy ? " disabled" : ""}>${busy ? "Reading…" : "Check the plan"}</button><div class="fx" id="nbmsg">${esc(nb.msg)}</div></section>`;
+  const b = p.weeks[0], slots = b.sessions.reduce((a, z) => a + z.ex.length, 0), err = nbDateErr(nb.date), kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+  const m0 = parseDay(nbFirstDay()), mons = [0, 7, 14].map(k => isoOf(new Date(m0.getFullYear(), m0.getMonth(), m0.getDate() + k)));
+  h += `<div class="kpis">${kpi(p.weeks.length, "Weeks")}${kpi(b.sessions.length, "Sessions")}${kpi(slots, "Exercises")}</div>
+    <div class="nblab">Week 1 starts</div>
+    ${own ? `<input id="nbDate" type="date" value="${esc(nb.date)}">` : `<div class="chips eq" style="--n:3" id="nbDays">${mons.map(d => `<button type="button" data-nbd="${d}" class="${d === nb.date ? "on" : ""}">${esc(fmtDate(parseDay(d)))}</button>`).join("")}</div>`}
+    <div class="nbrows"><div><b>Kept</b><span>${nb.have ? `"Block ${nb.n}" tabs in your sheet` : `New "Block ${nb.n}" tabs in your sheet`}</span></div><div><b>Resets</b><span>Log, check-ins, records, charts</span></div></div>
+    <details class="more"><summary>Details</summary><ul class="nblist"><li>The copy tabs hold this block as it is now: Log, Program, Daily and Weekly Review (${logged} logged exercise rows).</li>
+    <li>Machines, exercises, gyms, targets, tape, cardio and settings stay.</li>
+    <li>Records, strength scores, charts and your own normal for sleep and readiness count from the new block.</li>
+    <li>Each lift shows its last sets of this block on its first card.</li></ul></details>
+    <button type="button" class="btn full" data-act="nbgo"${busy || err ? " disabled" : ""}>${busy ? "Working…" : "Archive and start"}</button>
+    <div class="nbfoot"><span>Cannot be undone in the app.</span><button type="button" class="linkbtn" data-act="nbcancel"${busy ? " disabled" : ""}>Not now</button></div><div class="fx" id="nbmsg">${esc(nb.msg || err)}</div></section>`;
+  return h;
+}
+const nbErr = e => e && e.code === "plan" ? e.msg : e && e.code === "auth" ? "Sign in again, then try once more." : e && e.code === "offline" ? "No connection. Nothing was changed." : "Google did not answer (" + ((e && (e.msg || e.code)) || "error") + ").";
+async function nbMeta() {
+  const m = await api("GET", "?fields=sheets.properties(sheetId,title)"), sh = (m.sheets || []).map(z => z.properties);
+  const ns = sh.map(z => (String(z.title).match(/^Block (\d+) Log$/) || [])[1]).filter(Boolean).map(Number), last = ns.length ? Math.max(...ns) : 0;
+  return { sh, last };
+}
+const nbSame = (a, b) => { const f = v => JSON.stringify((v || []).map(r => { r = (r || []).map(c => String(c ?? "")); while (r.length && r[r.length - 1] === "") r.pop(); return r; }).filter((r, i, all) => all.slice(i).some(z => z.length))); return f(a) === f(b); };
+async function nbCheck() {
+  nb.st = "busy"; nb.msg = ""; render();
+  try {
+    if (!(await flush()) || queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." };
+    const { sh, last } = await nbMeta();
+    if (!sh.some(z => z.title === NB_TAB)) throw { code: "plan", msg: `There is no "${NB_TAB}" tab yet. Build a block above and tap Save to my sheet.` };
+    const [v] = await getRanges([`'${NB_TAB}'!A1:I2000`]), plan = nbParse(v);
+    if (!plan) throw { code: "plan", msg: `The app could not read the "${NB_TAB}" tab. Build the block again and save it.` };
+    const chk = planCheck(plan, true); if (chk.err) throw { code: "plan", msg: chk.err };
+    let have = false;
+    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); have = nbSame(live, old); }
+    nb.plan = plan; nb.have = have; nb.n = have ? last : last + 1; nb.st = ""; nb.msg = (chk.warn || []).join(" ");
+  } catch (e) { nb.st = ""; nb.plan = null; nb.msg = nbErr(e); }
+  render();
+}
+async function nbGo() {
+  const plan = nb.plan; if (!plan || nb.st === "busy") return;
+  const de = nbDateErr(nb.date); if (de) { nb.msg = de; render(); return; }
+  nb.st = "busy"; nb.msg = ""; render();
+  let step = "check", written = false; const keep = { prog: D.prog, targets: JSON.parse(JSON.stringify(D.targets || [])) };
+  try {
+    if (!(await flush()) || queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." };
+    const { sh, last } = await nbMeta();
+    let n = last + 1, have = false;
+    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); if (nbSame(live, old)) { have = true; n = last; } }
+    if (!have) {
+      step = "archive";
+      const ids = new Set(sh.map(z => z.sheetId)), reqs = [], tail = [];
+      NB_ARCH.forEach((t, k) => { const src = sh.find(z => z.title === t); if (!src) return; let id; do { id = 100000000 + Math.floor(Math.random() * 1900000000); } while (ids.has(id)); ids.add(id);
+        reqs.push({ duplicateSheet: { sourceSheetId: src.sheetId, insertSheetIndex: sh.length + k, newSheetId: id, newSheetName: `Block ${n} ${t}` } });
+        tail.push({ copyPaste: { source: { sheetId: id }, destination: { sheetId: id }, pasteType: "PASTE_VALUES" } }); });
+      await api("POST", ":batchUpdate", { requests: [...reqs, ...tail] });
+      step = "compare";
+      const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${n} Log'!A5:AV700`]);
+      if (!nbSame(live, old)) throw { code: "plan", msg: `The copy in "Block ${n} Log" is not the same as your Log, so nothing was cleared. Your block is as it was. You can delete the "Block ${n} ..." tabs and try again.` };
+    }
+    step = "write";
+    const tr = tgtRow("Week 1 start"); if (!tr) throw { code: "plan", msg: 'The Targets tab has no "Week 1 start" row. Nothing was cleared.' };
+    const tops = nbTops(), extra = [
+      { range: "Log!H5:T700", values: nbBlank(696, 13) }, { range: "Log!AD5:AV700", values: nbBlank(696, 19) },
+      { range: `Log!A${ADD0}:F${ADDN}`, values: nbBlank(ADDN - ADD0 + 1, 6) }, { range: `Log!AA${ADD0}:AC${ADDN}`, values: nbBlank(ADDN - ADD0 + 1, 3) },
+      { range: `Daily!G${D0}:I${DLAST}`, values: nbBlank(DLAST - D0 + 1, 3) }, { range: `Daily!K${D0}:AD${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) },
+      { range: `Daily!AF${D0}:AK${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) }, { range: `Daily!AM${D0}:BF${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) }, { range: `Daily!BK${D0}:BL${DLAST}`, values: nbBlank(DLAST - D0 + 1, 2) },
+      ...["BC", "BH", "BM", "BO", "BP"].map(c => ({ range: `'Weekly Review'!${c}7:${c}31`, values: nbBlank(25, 1) })),
+      { range: `Targets!B${tr}`, values: [[nb.date]] }];
+    // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block
+    D.targets[tr - 1][1] = nb.date; D.prog = []; digest();
+    await writePlan(plan, { force: true, extra, done: () => {
+      written = true;
+      for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest"]) ls.del(k);
+      settings.lastBlock = { n, at: isoOf(today0()), tops }; saveSettings(); } });
+    nb.st = "done"; nb.n = n; nb.plan = null; nb.msg = `Week 1 starts ${fmtDate(parseDay(nb.date))}. Your last block is in the "Block ${n} ..." tabs of your sheet.`;
+    const pf = planFor(today0()); week = pf && pf.week > 0 ? pf.week : 1;
+  } catch (e) {
+    if (written) { nb.st = "done"; nb.plan = null; nb.msg = `The new block is in your sheet, but the app could not read it back. Open the app again when you are online.`; }
+    else { D.prog = keep.prog; D.targets = keep.targets; digest(); nb.st = ""; nb.msg = step === "write" && !(e && e.code === "plan") ? "The copy tabs are made, but the new block was not written. Your block is as it was. Try again when you are online." : nbErr(e); }
+  }
+  render();
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act=nbcheck],[data-act=nbgo],[data-act=nbcancel]"); if (!b || b.disabled) return;
+  ev.stopImmediatePropagation();
+  if (b.dataset.act === "nbcheck") return nbCheck();
+  if (b.dataset.act === "nbcancel") { nb.plan = null; nb.msg = ""; nb.st = ""; render(); return; }
+  nbGo();
+}, true);
+document.addEventListener("change", ev => { if (ev.target.id !== "nbDate") return; nb.date = ev.target.value; nb.msg = ""; render(); });
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-nbd]"); if (!b) return; ev.stopImmediatePropagation(); nb.date = b.dataset.nbd; nb.msg = ""; render(); }, true);
 
 boot();
 /* ================= Plan › Cardio: steps + a plain cardio log =================
