@@ -24,7 +24,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
     ok(await fl.evaluate(b => b.classList.contains("flip") && getComputedStyle(b.querySelector(".bb")).display !== "none" && getComputedStyle(b.querySelector(".bf")).display === "none"), "the back shows how it is earned");
     await fl.click(); await h.page.waitForTimeout(500);
     ok(await fl.evaluate(b => !b.classList.contains("flip")), "a second tap flips it back"); }
-  ok(String(await h.ev("BADGE_VER")) === "4", "badge version raised so the new ones do not pop up for old logs");
+  ok(+(await h.ev("BADGE_VER")) >= 5, "badge version raised so the new ones do not pop up for old logs");
   ok(!h.errs.length, "no page errors " + h.errs.join(" | "));
   console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
 })();
