@@ -403,6 +403,10 @@ function growBars(root) {
   [...root.querySelectorAll('i[style*="width"]')].slice(0, 40).forEach((b, k) => {
     if (!b.offsetWidth) return;
     b.animate([{ transform: "scaleX(0)", transformOrigin: "0 50%" }, { transform: "none", transformOrigin: "0 50%" }], { duration: 700, delay: 160 + Math.min(k, 12) * 35, easing: E, fill: "backwards" });
+    // CH5: the number beside a bar counts up while the bar grows
+    const v = b.closest(".bar")?.querySelector(".v") || b.closest("[data-sg]")?.querySelector(".sgv"), txt = v ? v.textContent.trim() : "";
+    if (v && /^\d+(\.\d)?$/.test(txt)) { const end = parseFloat(txt), dec = txt.includes(".") ? 1 : 0, d0 = 160 + Math.min(k, 12) * 35; v.textContent = (0).toFixed(dec);
+      setTimeout(() => { const t0 = performance.now(), step = now => { const q = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - q, 3); v.textContent = q < 1 ? (end * e).toFixed(dec) : txt; if (q < 1 && v.isConnected) requestAnimationFrame(step); }; requestAnimationFrame(step); }, d0); }
   });
   root.querySelectorAll(".days button.done, .dayprog .ok").forEach((d, k) => {
     d.animate([{ transform: "scale(1.45) rotate(-6deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 360, delay: 260 + k * 90, easing: E, fill: "backwards" });
@@ -4282,7 +4286,8 @@ function showOnboarding() {
     act: settings.activity || "", age: num(settings.age) || 30, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "" };
   if (!ob.wdays.length && ob.days) ob.wdays = (SPLIT_DAYS[ob.days] || []).slice();
   let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
-  el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div></div>
+  el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div><div class="obans" id="obChips" aria-hidden="true"></div></div>
+    <div class="obdepth" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="obstage" id="obStage"></div>
     <div class="obfoot"><button type="button" class="btn obgo" data-ob="next" id="obGo">Continue</button><button type="button" class="linkbtn obskip" data-ob="skip" id="obSkip">I have used it before</button></div></div>`;
   obShow();
@@ -4309,6 +4314,31 @@ function obFoot() {
   el.querySelector(".obback").style.visibility = ob.step ? "visible" : "hidden";
   el.querySelectorAll(".obprog i").forEach((p, n) => p.classList.toggle("on", n < ob.step));
   el.querySelector(".obbar").classList.toggle("hide", k === "hello");
+  el.style.setProperty("--obs", ob.step); obChips();
+}
+/* OB19: your answers pile up as small chips under the progress bar. OB26: on the last page they drop into the page.
+   OB23: three dim shapes behind the pages move slower than the page (CSS, from --obs). */
+function obChipList() {
+  const at = k => OB.indexOf(k), out = [], add = (k, t) => { if (ob.step > at(k) && t) out.push([k, String(t)]); };
+  add("name", ob.name.trim().split(/\s+/)[0]); add("age", ob.age ? ob.age + " y" : "");
+  add("height", ob.hu === "ftin" ? (f => f[0] + " ft " + f[1])(cmToFtIn(ob.hcm)) : Math.round(ob.hcm) + " cm");
+  add("weight", ob.wu === "lb" ? Math.round(ob.wkg / 0.45359237) + " lb" : ob.wu === "st" ? (v => v[0] + " st " + v[1])(kgToStLb(ob.wkg)) : Math.round(ob.wkg) + " kg");
+  add("goals", (GOALS.find(g => g[0] === ob.goals[0]) || [])[1]); add("sched", ob.wdays.length ? ob.wdays.length + " days" : "");
+  return out;
+}
+function obChips() {
+  const box = $("obChips"); if (!box) return;
+  const k = OB[ob.step], list = k === "hello" ? [] : obChipList(), had = new Set([...box.children].map(c => c.dataset.k));
+  box.innerHTML = list.map(([c, t]) => `<span data-k="${c}">${esc(t)}</span>`).join("");
+  box.scrollLeft = box.scrollWidth; box.classList.toggle("sc", box.scrollLeft > 0);
+  if (reduceMotion) return;
+  [...box.children].forEach(c => { if (!had.has(c.dataset.k) && c.animate) c.animate([{ transform: "translateY(46px) scale(.4)", opacity: 0 }, { transform: "translateY(-3px) scale(1.08)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 420, delay: 160, easing: "cubic-bezier(.3,1.2,.5,1)", fill: "backwards" }); });
+  box.scrollLeft = box.scrollWidth; box.classList.toggle("sc", box.scrollLeft > 0);
+  if (k === "done" && !box.dataset.fin) { box.dataset.fin = "1";
+    [...box.children].forEach((c, n) => c.animate && c.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${(box.clientWidth / 2 - c.offsetLeft - c.offsetWidth / 2).toFixed(0)}px,120px) scale(.5)`, opacity: 0 }], { duration: 520, delay: 250 + n * 80, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }));
+    const pg = document.querySelector("#obStage .obpage:not(.out-f):not(.out-b)"); const d = 250 + box.children.length * 80 + 300;
+    if (pg && pg.animate) setTimeout(() => { haptic("ok"); pg.animate([{ transform: "scale(1)" }, { transform: "scale(1.035)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,1.3,.5,1)" }); }, d);
+  } else if (k !== "done") delete box.dataset.fin;
 }
 const obInitials = n => n.trim().split(/\s+/).filter(w => /^[\p{L}]/u.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?";
 // body map preview for a gender answer (male and female maps; everyone else the neutral one)
