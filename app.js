@@ -5832,7 +5832,7 @@ function factLines(f, L, nm, rnd, seen, key) {
   return out;
 }
 function equivalents(rs, key) {
-  const map = ls.get("gl.eq2.map", {}); if (map[key]) return map[key];
+  const map = ls.get("gl.eq3.map", {}); if (map[key]) return map[key];   // eq3 (1.118.0): plain wording, so old saved lines are made again
   const f = sessionFacts(rs); if (!f.ton) return [];
   const hist = ls.get("gl.eq.hist", []), blk = start ? isoDay(start) : "", wk = (rs[0] || {}).week ?? week;
   const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])), pairs: new Set(ls.get("gl.eq.pairs", [])) };
@@ -5841,7 +5841,7 @@ function equivalents(rs, key) {
   const lines = factLines(f, Object.assign(lifeFacts(rs), { rg: eqRegion(), mins }), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
   lines.forEach(c => c.th.forEach(t => hist.push([t, wk, blk]))); ls.set("gl.eq.hist", hist.slice(-600));
   ls.set("gl.eq.pairs", [...seen.pairs, ...lines.filter(c => c.pair).map(c => c.pair)].slice(-8000));
-  map[key] = out; ls.set("gl.eq2.map", map);
+  map[key] = out; ls.set("gl.eq3.map", map);
   return out;
 }
 
