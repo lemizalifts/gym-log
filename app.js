@@ -2496,7 +2496,7 @@ function viewProgress() {
       return `<div class="bdfam"><b>${f}${lv.k ? ` <em class="bdlv lv${lv.k}${lv.up ? " up" : ""}">${lv.n}</em>` : ""}</b><div class="badges">${fb.map(([, n, ok, r, p, how]) => { const nw = ok && bdNew.includes(n), back = (ok ? "Earned" + (bdWhen[n] ? " " + new Date(bdWhen[n] + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "") + " · " : "") + how;
         return `<span class="badge ${ok ? "ok" : "lock"}${nw ? " bnew" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}"><i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}</span>`; }).join("")}</div></div>`; }).join("")}
     <div class="rlegend">${RARITY.map((_, k) => `<span><i style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
-  S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, and bests on a hard day (low sleep, red recovery, a deficit, a comeback).</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(nice(keyOf(r.y)) + (vk(r.y) ? " @ " + vk(r.y) : ""))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.arch ? `Block ${r.y.arch} · ${r.y.bw === 0 ? "intro" : "week " + r.y.bw}` : r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet.</p>`}</section>`;
+  S.prs = recCard();
   const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
   if (sub === "strength") gemsOn($("view"));
@@ -2710,6 +2710,70 @@ function records() {
   }
   return out.reverse();
 }
+/* ===== Records card (Kyle 16 Dec 20:27: 300+ records must not be one long list). settings.recLook: a = by exercise in
+   muscle folds, b = timeline with filters, c = short card + full list in a sheet. Same records() data in all three. */
+const recWhen = r => r.y.arch ? `Block ${r.y.arch} · ${r.y.bw === 0 ? "intro" : "week " + r.y.bw}` : r.y.week === 0 ? "Intro" : "Week " + r.y.week;
+const recTop = r => r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : "";
+const recName = r => nice(keyOf(r.y)) + (vk(r.y) ? " @ " + vk(r.y) : "");
+const recGroup = r => ({ Legs: "Adductors" })[exInfo(r.y).group] || exInfo(r.y).group || "Other";
+const recQ = s => esc(String(s).toLowerCase());
+const recBtn = r => `<button type="button" data-hist="${esc(keyOf(r.y))}" data-rk="${r.kind === "best" ? "best" : "hard"}" data-rg="${esc(recGroup(r))}" data-q="${recQ(recName(r))}"><b>${esc(recName(r))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${recWhen(r)} · ${recTop(r)}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`;
+const REC_GORD = ["Chest", "Back", "Shoulders", "Arms", "Quads", "Hamstrings", "Glutes", "Adductors", "Calves", "Abs", "Other"];
+function recByEx(recs) {   // one row per exercise (and variant): its newest record, its best top set, how many records
+  const m = new Map();
+  for (const r of recs) { const k = keyOf(r.y) + "|" + vk(r.y); const e = m.get(k) || { r, n: 0, hard: 0, top: null }; e.n++; if (r.kind !== "best") e.hard++; if (r.top && (!e.top || r.top.w > e.top.w || (r.top.w === e.top.w && r.top.r > e.top.r))) e.top = r.top; m.set(k, e); }
+  return [...m.values()];
+}
+const recExBtn = e => `<button type="button" data-hist="${esc(keyOf(e.r.y))}" data-rg="${esc(recGroup(e.r))}" data-q="${recQ(recName(e.r))}"><b>${esc(recName(e.r))}</b><span>Best set ${e.top ? fmtKg(e.top.w) + " kg × " + e.top.r : "–"} · last record ${recWhen(e.r).toLowerCase()} · ${e.n} record${e.n === 1 ? "" : "s"}${e.hard ? ` (${e.hard} on a hard day)` : ""}</span></button>`;
+function recFolds(recs) {
+  const by = {}; for (const e of recByEx(recs)) (by[recGroup(e.r)] = by[recGroup(e.r)] || []).push(e);
+  return REC_GORD.filter(g => by[g]).map(g => { const es = by[g].sort((a, b) => recName(a.r).localeCompare(recName(b.r))), n = es.reduce((a, e) => a + e.n, 0);
+    return `<details class="recgrp"><summary><b>${esc(g)}</b><span class="sub">${es.length} exercise${es.length === 1 ? "" : "s"} · ${n} record${n === 1 ? "" : "s"}</span></summary><div class="plist">${es.map(recExBtn).join("")}</div></details>`; }).join("");
+}
+const recSearch = id => `<input type="search" class="search recq" data-recq="${id}" placeholder="Find an exercise" autocomplete="off" enterkeyhint="search" aria-label="Find an exercise">`;
+const recIntro = (recs) => { const ex = recByEx(recs).length; return `<p class="sub">${recs.length} record${recs.length === 1 ? "" : "s"} on ${ex} exercise${ex === 1 ? "" : "s"}. A record is a new best, or a best on a hard day (low sleep, red recovery, a deficit, a comeback).</p>`; };
+function recCard() {
+  const recs = records(), look = settings.recLook || "a";
+  if (!recs.length) return `<section class="card"><h2>Records</h2><p class="sub">No records yet.</p></section>`;
+  const latest = n => `<h3>Newest</h3><div class="plist">${recs.slice(0, n).map(recBtn).join("")}</div>`;
+  if (look === "b") {
+    const gs = REC_GORD.filter(g => recs.some(r => recGroup(r) === g)), wk = [];
+    for (const r of recs) { const w = recWhen(r); let b = wk.find(x => x.w === w); if (!b) wk.push(b = { w, rs: [] }); b.rs.push(r); }
+    return `<section class="card recs" id="recb" data-recf="all" data-recg=""><h2>Records</h2>${recIntro(recs)}
+      <div class="chips sm recchips" data-recset="k"><button type="button" class="on" data-recv="all">All</button><button type="button" data-recv="best">New bests</button><button type="button" data-recv="hard">Hard-day bests</button></div>
+      <div class="chips sm recchips" data-recset="g"><button type="button" class="on" data-recv="">Every muscle</button>${gs.map(g => `<button type="button" data-recv="${esc(g)}">${esc(g)}</button>`).join("")}</div>
+      ${recSearch("recb")}<p class="sub recn"></p>
+      ${wk.map((b, i) => `<details class="recgrp"${i === 0 ? " open" : ""}><summary><b>${esc(b.w)}</b><span class="sub">${b.rs.length} record${b.rs.length === 1 ? "" : "s"}</span></summary><div class="plist">${b.rs.map(recBtn).join("")}</div></details>`).join("")}</section>`;
+  }
+  if (look === "c") return `<section class="card recs"><h2>Records</h2>${recIntro(recs)}${latest(5)}<button type="button" class="btn alt full" data-act="recall" style="margin-top:12px">See all ${recs.length} records</button></section>`;
+  return `<section class="card recs" id="reca"><h2>Records</h2>${recIntro(recs)}${latest(3)}<h3>By muscle</h3>${recSearch("reca")}<p class="sub recn"></p>${recFolds(recs)}</section>`;
+}
+function openRecAll() {
+  const recs = records(); let el = $("recsheet");
+  if (!el) { el = document.createElement("div"); el.id = "recsheet"; el.className = "sheet"; document.body.appendChild(el); }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="recclose" aria-label="Close">✕</button><h2>All records</h2><span></span></div>
+    <div class="sheetbody"><section class="card recs" id="recc">${recIntro(recs)}${recSearch("recc")}<p class="sub recn"></p>${recFolds(recs)}</section></div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+}
+function recFilter(card) {   // hide what does not match the search, kind and muscle; open folds that hold a search hit
+  const q = (card.querySelector("[data-recq]")?.value || "").trim().toLowerCase(), k = card.dataset.recf || "all", g = card.dataset.recg || "";
+  let n = 0;
+  for (const d of card.querySelectorAll("details.recgrp")) {
+    let m = 0;
+    for (const b of d.querySelectorAll("[data-q]")) { const ok = (!q || b.dataset.q.includes(q)) && (k === "all" || b.dataset.rk === k) && (!g || b.dataset.rg === g); b.hidden = !ok; if (ok) m++; }
+    d.hidden = !m; n += m; if (q && m) d.open = true;
+  }
+  const t = card.querySelector(".recn"); if (t) t.textContent = q || k !== "all" || g ? `${n} match${n === 1 ? "" : "es"}.` : "";
+}
+document.addEventListener("input", ev => { const id = ev.target.dataset && ev.target.dataset.recq; if (id && $(id)) recFilter($(id)); });
+document.addEventListener("click", ev => {
+  if (ev.target.closest("[data-act=recall]")) { openRecAll(); return; }
+  if (ev.target.closest("[data-act=recclose]")) { $("recsheet")?.classList.remove("on"); return; }
+  const c = ev.target.closest("[data-recset] [data-recv]"); if (!c) return;
+  const set = c.closest("[data-recset]"), card = c.closest(".recs");
+  set.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === c));
+  card.dataset[set.dataset.recset === "k" ? "recf" : "recg"] = c.dataset.recv; recFilter(card);
+});
 const illDay = i => { const t = isoDay(dateForIndex(i)), il = settings.ill; return !!(il && t >= il.from && (!il.better || t <= il.better)) || (settings.illLog || []).some(e => t >= e[0] && t <= e[1]); };
 function streaks() {
   const t = today0(); let train = 0, check = 0;
