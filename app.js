@@ -173,6 +173,20 @@ const ssLabel = (rs, l) => new Set(rs.map(y => (y.name.match(/\(SS-([A-Z])\)/) |
 const MODFIN = { LP: "after failure, 4–6 half reps in the stretched half.", SH: "after the last rep, hold the stretch for 15 s.", DS: "after failure, take about 25% off and go to failure again.",
   RP: "after failure, rest 20 s and go to failure again with the same load. Do that twice.",
   BFR: "cuff high on the arm or leg, light load (20–40%), short rests." };
+/* Kyle 16 Dec 17:57: with two or more last-set finishers, one numbered order, so the steps do not each say "after failure".
+   Order: same load first (rest-pause), then a lighter load (drop set), then part reps (partials), then the hold (stretch hold).
+   Kyle's own order on 16 Dec was rest-pause, then partials when the last rest-pause round failed. */
+const FIN_ORDER = ["RP", "DS", "LP", "SH"];
+const FINSTEP = { RP: "Rest-pause: rest 20 s and go to failure again with the same load. Do this twice.",
+  DS: "Drop set: take about 25% off the load and go to failure again with no rest.",
+  LP: "Lengthened partials: when you cannot do one more full rep, do 4–6 half reps in the stretched half.",
+  SH: "Stretch hold: after the last rep, hold the stretched position for 15 s." };
+function finText(mods) {
+  const fin = FIN_ORDER.filter(k => mods.includes(k)), other = mods.filter(k => !fin.includes(k));
+  const one = k => `<div><b>${esc(MODFULL[k])}</b> ${k === "BFR" ? "Every set: " : "Last set: "}${MODFIN[k]}</div>`;
+  if (fin.length < 2) return `<div class="fin">${mods.map(one).join("")}</div>`;
+  return `<div class="fin">${other.map(one).join("")}<div><b>Last set, in this order:</b></div><ol class="finord"><li>Do the set to failure.</li>${fin.map(k => `<li>${FINSTEP[k]}</li>`).join("")}</ol></div>`;
+}
 function parseRow(v, i) {
   v = v || [];
   const g = k => v[k] ?? "";
@@ -1747,7 +1761,7 @@ function card(x, i) {
   if (x._bump && !r3h) h += `<div class="bump ${x._bump.up ? "up" : "down"}"><span>${esc(x._bump.msg)}</span><button type="button" data-a="bump" data-w="${x._bump.w}">Use ${esc(fmtL(mk(x), x._bump.w))}</button><button type="button" class="bumpx" data-a="bumpx" aria-label="Keep my load">✕</button></div>`;
   if (x._pain) h += `<div class="bump down painstop"><span>Pain ${x._pain}/10. Stop this lift for today.</span>${loggedSets(x) || x.added ? "" : `<button type="button" data-a="painswap">Swap</button>`}</div>`;
   if (x._kept) h += `<div class="bump keep"><span>${esc(x._kept)}</span></div>`;
-  if (mods.length) h += `<div class="fin">${mods.map(k => `<div><b>${esc(MODFULL[k])}</b> ${k === "BFR" ? "Every set: " : "Last set: "}${MODFIN[k]}</div>`).join("")}</div>`;
+  if (mods.length) h += finText(mods);
   const fl = x.flag, pm = fl.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
   h += `<div class="flaglbl">What stopped the set?</div><div class="chips flags">
     <button type="button" data-a="fF" class="${fk ? "on" : ""}" aria-label="Something else tired first">${ico("F")}${fk ? esc(fk === "OM" && omOf(fl) ? omOf(fl) : FATLOC[fk][0]) : "Tired"}</button>
