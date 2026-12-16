@@ -1,5 +1,6 @@
 /* 1.100.0: Powerlifting section, parts 1 and 2 (Progress > SBD): countdown home, today's top set, peaking blocks, forecast, milestones, points,
-   fatigue check, Prilepin table and tonnage, overload dial, weight class, clubs and badges. */
+   fatigue check, Prilepin table and tonnage, overload dial, weight class, clubs and badges.
+   1.107.0, part 3 (meet day): attempt plan, goal total, warm-up room rail, on the platform, kit list; scoreboard colour strip. */
 const { open, check } = require('../lib.js');
 const fill = (v, plain, load, sets) => { while (v.length < 47) v.push(''); if (plain) v[26] = plain; v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
 // squat, bench and deadlift logged in weeks 1 to 4, a little heavier each week
@@ -14,7 +15,7 @@ const mut = D => { [['D1', 'Squat', 150], ['D2', 'Bench press', 100], ['D3', 'De
   await h.page.waitForTimeout(600);
   const P = h.page;
   check('SBD tab is in Progress', await P.evaluate(() => !!document.querySelector('#top .seg a.on[href="#progress/pl"]')));
-  check('eleven cards', await P.evaluate(() => document.querySelectorAll('#view .plx').length === 11), await P.evaluate(() => document.querySelectorAll('#view .plx').length));
+  check('sixteen cards (11 training + 5 meet day)', await P.evaluate(() => document.querySelectorAll('#view .plx').length === 16), await P.evaluate(() => document.querySelectorAll('#view .plx').length));
   const d = JSON.parse(await h.ev('JSON.stringify((() => { const d = plData(), B = compBest(); return { keys: Object.keys(d), same: ["squat", "bench", "deadlift"].every(k => Math.abs(d[k].e1 - B[k].e1) < 1e-9), n: d.bench.series.length, rep3: d.bench.rep[3], up: d.bench.series[3][1] > d.bench.series[0][1] }; })())'));
   check('three lifts, same max as the scoreboard', d.keys.length === 3 && d.same, d);
   check('one best per week, heaviest triple found', d.n === 4 && d.rep3 === 110 && d.up, d);
@@ -61,4 +62,42 @@ const mut = D => { [['D1', 'Squat', 150], ['D2', 'Bench press', 100], ['D3', 'De
   check('logged singles earn the 500 club', await h.page.evaluate(() => { const g = [...document.querySelectorAll('.plbadges .got b')].map(b => b.textContent); return g.includes('500 club'); }), await h.page.evaluate(() => document.querySelector('.plbadges').innerText));
   check('proven total is the sum of the singles', await h.ev('(() => { const d = plData(); return d.squat.single + d.bench.single + d.deadlift.single === 560; })()'));
   check('no errors (singles)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+
+  // part 3: meet day. A meet 10 days out puts the meet-day cards first.
+  h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/pl', mut, settings: { std: 'm', pl: { date: '2027-01-24', name: 'Test open', goal: {} } } });
+  await h.page.waitForTimeout(600);
+  const Q = h.page, card = t => `[...document.querySelectorAll('.plx')].find(c => (c.querySelector('h2') || {}).textContent === '${t}')`;
+  check('meet 10 days out: meet-day cards come before training', await Q.evaluate(() => { const h = [...document.querySelectorAll('#view .plx h2')].map(x => x.textContent); return h.indexOf('Attempt plan') < h.indexOf("Today's top set") && /Meet day · 10 days out/i.test(document.querySelector('.plhead').textContent); }));
+  const ap = JSON.parse(await h.ev('JSON.stringify(PL_KEYS.map(k => { const o = plData()[k], a = plAtt(o); return { a, e: o.e1, ok: a.every(w => w % 2.5 === 0) && a[0] < a[1] && a[1] < a[2] && a[2] <= o.e1 }; }))'));
+  check('standard plan: 91/96/100%, rounded down to 2.5 kg, 3rd never above the max', ap.every(x => x.ok), ap);
+  check('make chance falls as the weight rises', await h.ev('plOdds(90, 100) > 90 && plOdds(100, 100) > 50 && plOdds(100, 100) < 70 && plOdds(105, 100) < 20'));
+  await Q.evaluate(() => document.querySelector('[data-pl=style][data-v=send]').click()); await Q.waitForTimeout(150);
+  check('Send it is saved and puts the 3rd above the max', await h.ev('settings.pl.style === "send" && plAtt(plData().squat)[2] > plData().squat.e1'));
+  await Q.evaluate(() => document.querySelector('[data-pl=style][data-v=std]').click()); await Q.waitForTimeout(150);
+  await Q.evaluate(() => { const i = document.querySelector('[data-plf=gtot]'); i.value = i.max; i.dispatchEvent(new Event('change', { bubbles: true })); }); await Q.waitForTimeout(150);
+  check('a goal total far above the maxes says it is a training block', await Q.evaluate(new Function('return /training block, not a meet-day jump/.test(' + card('Goal total') + '.innerText)')));
+  // warm-up rail
+  check('warm-up rail ends at the opener and climbs', await h.ev('(() => { const L = plWuLadder(plAtt(plData().squat)[0]); return L[L.length - 1].op === 1 && L.every((x, i) => !i || x.w > L[i - 1].w) && L[0].w === 20; })()'));
+  for (let k = 0; k < 5; k++) { await Q.evaluate(() => document.querySelector('[data-pl=wu][data-v="-1"]').click()); await Q.waitForTimeout(60); }
+  check('5 lifters done: count 19, the 20-out set is now', await Q.evaluate(() => /19/.test(document.querySelector('.plwu .plbig').textContent) && document.querySelector('.plrail .now .plat').textContent === '20') && await h.ev('JSON.parse(localStorage.getItem("gl.plwu")) === 19'));
+  // on the platform: good lift moves to the plan, a no lift repeats
+  const pl = JSON.parse(await h.ev('JSON.stringify(PL_KEYS.map(k => plAtt(plData()[k])))'));
+  for (const v of ['1', '0']) { await Q.evaluate(v => document.querySelector(`[data-pl=att][data-v="${v}"]`).click(), v); await Q.waitForTimeout(100); }
+  const cells = await Q.evaluate(() => [...document.querySelectorAll('.platt9 tr')][1].innerText);
+  check('good lift then no lift: the 3rd repeats the 2nd weight', await h.ev('JSON.stringify(settings.pl.att.res) === "[true,false]"') && cells.includes('✓') && cells.includes('✗') && await Q.evaluate(w => document.querySelector('.platt9 td.cur').textContent.trim().startsWith(w), String(pl[0][1])), cells);
+  await Q.evaluate(() => document.querySelector('[data-pl=attundo]').click()); await Q.waitForTimeout(100);
+  check('undo takes back the last call', await h.ev('settings.pl.att.res.length === 1'));
+  // kit list
+  await Q.evaluate(() => document.querySelectorAll('[data-pl=kit]')[0].click()); await Q.waitForTimeout(100);
+  check('kit item ticks and is saved', await h.ev('settings.pl.kit.includes(0)') && await Q.evaluate(() => /1 of 10/.test(document.querySelector('.plkit').closest('.plx').innerText)));
+  check('no page wider than the phone (meet day)', await Q.evaluate(() => document.documentElement.scrollWidth <= 390));
+  check('no errors (meet day)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+
+  // scoreboard strip (RW1): Progress > Strength
+  h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/strength', mut, settings: { std: 'm' } });
+  await h.page.waitForTimeout(700);
+  check('scoreboard total has a 10-block strip with a You marker', await h.page.evaluate(() => document.querySelectorAll('.cpa-sg button').length === 10 && !!document.querySelector('.cpa-you')));
+  await h.page.evaluate(() => document.querySelectorAll('.cpa-sg button')[9].click()); await h.page.waitForTimeout(150);
+  check('tapping a block names that level and the kg to go', await h.page.evaluate(() => /kg to go/.test(document.querySelector('.cpa-note').innerText) && document.querySelectorAll('.cpa-sg button')[9].classList.contains('on')));
+  check('no errors (strip)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
