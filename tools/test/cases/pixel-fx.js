@@ -1,4 +1,4 @@
-/* Pixel effects of the game layer (lab 2 picks): pfx.js loads on first use; streak fire (PX8, PX9), session ribbon (PX7), new-best slam (PX1). */
+/* Pixel effects of the game layer (lab 2 picks): pfx.js loads on first use; streak fire (PX8, PX9), new-best slam (PX1). */
 const { open, check } = require('../lib.js');
 const fill = (v, load, sets) => { while (v.length < 47) v.push(''); v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
 const mut = D => { D.log.filter(r => r[0] === '1' && r[1] === 'D1').forEach(r => fill(r, '50', Array.from({ length: +r[3] || 3 }, () => ['10', '1']))); };
@@ -16,10 +16,7 @@ const inked = sel => { const c = document.querySelector(sel); if (!c || !c.width
   if (process.env.SHOT) await h.page.screenshot({ path: process.env.SHOT + '-fire.png' });
   await h.ev('const s = ls.get("gl.sess", {}); week = 1; day = "D1"; s[sessKey()] = { start: Date.now() - 3000000, end: Date.now() - 5000 }; ls.set("gl.sess", s); location.hash = "#train"; render(); 1');
   await h.page.waitForTimeout(1300);
-  check('ribbon shows right after the session', await h.page.evaluate(inked, '.sdone canvas.pfxrib') > 100);
-  if (process.env.SHOT) await h.page.screenshot({ path: process.env.SHOT + '-ribbon.png' });
-  await h.ev('render(); 1'); await h.page.waitForTimeout(200);
-  check('ribbon plays once', await h.page.evaluate(() => !document.querySelector('.sdone canvas.pfxrib')));
+  check('no ribbon on the done screen (PX7 = see in app first)', await h.page.evaluate(() => !!document.querySelector('.sdone') && !document.querySelector('.sdone canvas')));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   h = await open({ now: '2026-12-15T17:00:00', hash: '#train' });
@@ -31,10 +28,7 @@ const inked = sel => { const c = document.querySelector(sel); if (!c || !c.width
   await h.page.waitForTimeout(1600);
   check('and removes itself', await h.page.evaluate(() => !document.querySelector('canvas.pfxfly')));
   // batch D2
-  await h.ev(`orbFx(${i}, 0); 1`); await h.page.waitForTimeout(500);
-  check('saved set: an orb flies to the day button', await h.page.evaluate(() => document.querySelectorAll('canvas.pfxfly').length >= 1));
-  await h.page.waitForTimeout(1200);
-  check('the orb removes itself', await h.page.evaluate(() => !document.querySelector('canvas.pfxfly')));
+  check('no orb, coin, fireflies or toast flourish (see in app first)', await h.ev('typeof orbFx === "undefined" && typeof fireflyFx === "undefined"'));
   check('aurora only from 100 sessions', await h.ev('auroraHead() === ""'));
   await h.ev('ls.set("gl.dlfx", []); settings.deloadW = [week]; deloadFx(); 1'); await h.page.waitForTimeout(900);
   check('deload week: feathers play once', await h.page.evaluate(inked, 'canvas.pfxfly') > 30 && await h.ev('ls.get("gl.dlfx", []).includes(week)'));

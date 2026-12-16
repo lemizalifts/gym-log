@@ -396,7 +396,7 @@ function animateIn(dir) {
   const v = $("view"), t = $("top");
   for (const el of [v, t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
   [...v.children].slice(0, 10).forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); void c.offsetWidth; c.classList.add("rise"); });
-  countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v); ladderFx(v); fireflyFx(v); pfxScan(v); pfxScan($("top")); tabFrost(); if (route === "train") deloadFx();
+  countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v); pfxScan(v); pfxScan($("top")); tabFrost(); if (route === "train") deloadFx();
 }
 /* G1 (1.75.0): the days of a Plan week are dealt out from the header, one after the other, each with a small turn */
 function dealDays(root, from) {
@@ -1914,7 +1914,7 @@ function viewTrain() {
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
-  if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey())) { $("view").innerHTML = sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); if ($("view").querySelector(".pfxrib")) setTimeout(() => pfxAt(document.querySelector(".days button.on"), "ui/coin-collect", { count: 3 }, { ramp: "gold", scale: 0.9, dy: -10 }), 900);   /* PX20 */ return; }
+  if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey())) { $("view").innerHTML = sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); return; }
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button><button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button></section>`;
   $("view").innerHTML = rs.length ? `<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b> ${g.length > 2 ? `Giant set: one set of ${g.map(y => esc(shortName(y))).join(", then ")}, with no rest between. Then rest. Repeat.` : `One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat. <button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
   const deck = $("deck"); if (!deck) return;
@@ -2626,7 +2626,6 @@ function badgeShow() {
   const n = bdQueue.length > 3 ? bdQueue.length : 1, items = bdQueue.splice(0, n);
   el.innerHTML = `<i aria-hidden="true">★</i><span><b>${n > 1 ? n + " badges unlocked" : "Badge unlocked"}</b>${esc(n > 1 ? items.slice(0, 2).join(" · ") + " and " + (n - 2) + " more" : items[0])}</span>`;
   el.classList.add("on"); haptic && haptic("ok"); clearTimeout(el._t);
-  setTimeout(() => pfxAt(el, "ui/achievement", { text: n > 1 ? n + " BADGES" : (items[0].length <= 14 ? items[0].toUpperCase() : "NEW BADGE") }, { ramp: "gold", scale: 1.3, dy: -62 }), 380);   // PX21
   el._t = setTimeout(() => { el.classList.remove("on"); setTimeout(badgeShow, 450); }, 3000);
 }
 /* Badges (1.31.0): only from real progress. [family, name, earned, rarity 0-5]. Rarity uses the game ladder: grey common,
@@ -2972,13 +2971,6 @@ function decStamp(b, delay) {
   if (!delay) haptic("tap"); if (reduceMotion || !b || !b.animate) return;
   b.animate([{ transform: "scale(1.5) rotate(-7deg)", opacity: .2 }, { transform: "scale(.92) rotate(-1deg)", opacity: 1, offset: .6 }, { transform: "none" }], { duration: 340, delay, easing: "cubic-bezier(.3,.9,.4,1)", fill: "backwards" });
 }
-/* AP14: on the strength card, the rank key lights rung by rung up to your rank, and your rank gets a ring. */
-function ladderFx(root) {
-  if (reduceMotion || !root) return;
-  root.querySelectorAll(".tladder").forEach(l => { const sp = [...l.children], top = sp.findIndex(x => x.classList.contains("you")); if (top < 0) return;
-    sp.slice(0, top + 1).forEach((x, k) => x.animate && x.animate([{ opacity: .25, transform: "translateY(5px)" }, { opacity: 1, transform: k === top ? "translateY(-3px) scale(1.12)" : "none", offset: .7 }, { opacity: 1, transform: "none" }], { duration: 300, delay: 250 + k * 110, easing: "cubic-bezier(.3,1.3,.5,1)", fill: "backwards" }));
-    setTimeout(() => { if (l.isConnected) haptic("tick"); }, 250 + top * 110 + 200); });
-}
 /* AP1: the first time a day is complete, "Day complete" lands on the plan card like a rubber stamp. */
 function dayStamp() {
   const d = document.querySelector(".plancard .dayok"); haptic("done"); if (!d || reduceMotion || !d.animate) return;
@@ -3200,7 +3192,7 @@ document.addEventListener("click", async ev => {
     const wasPR = isPR(x);
     const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
-    stampSet(x, k, coSave); audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); orbFx(cardEl.dataset.i, k); comboFx(x, cardEl.dataset.i); markSessionDone();
+    stampSet(x, k, coSave); audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
     if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
     const ok = await writeLog(x, "sets"); rerender(); savedFx(cardEl.dataset.i, k, fx0);   // the card was drawn again: the stamp goes on from where it was
     return;
@@ -3255,12 +3247,6 @@ const sessFinished = (w, d) => dayDone(w, d) || (dayRows(w, d).some(loggedSets) 
 // 15 Dec 20:31 (Kyle): the exercise list folds; no "in the books" card; the exercise bar goes once the session is done
 let sdExOpen = false;
 document.addEventListener("toggle", ev => { if (ev.target.matches?.("[data-sdex]")) sdExOpen = ev.target.open; }, true);
-/* PX7: the first time a finished session shows, a ribbon unrolls over the card and then goes. */
-const sdRibbonSeen = new Set();
-function sdRibbon(end) {
-  const k = sessKey(); if (reduceMotion || sdRibbonSeen.has(k) || !end || Date.now() - end > 120000) return ""; sdRibbonSeen.add(k);   // only right after the last set
-  return `<canvas class="pfxrib" data-pfx="ui/quest-complete|orange|1.5" data-once="1" data-pfxo='{"text":"SESSION DONE"}' aria-hidden="true"></canvas>`;
-}
 function sessDone(rs, sl) {
   const m = ls.get("gl.sess", {})[sessKey()] || {}, done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), plan = rs.reduce((a, x) => a + x.sets, 0);
   const hard = rs.reduce((a, x) => a + (num(x.hard) || 0), 0), prs = rs.filter(isPR), mins = m.start && m.end ? Math.max(1, Math.round((m.end - m.start) / 60000)) : null;
@@ -3268,7 +3254,7 @@ function sessDone(rs, sl) {
   const codes = week === 0 ? ["I1", "I2", "I3"] : weekCodes(), fin = codes.filter(c => sessFinished(week, c));
   const nm = c => (week === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(/[:\-–]/)[0].trim();
   const left = codes.filter(c => !fin.includes(c) && !sessPast(week, c));
-  return `<section class="card sdone">${sdRibbon(m.end)}<div class="sdtop"><span class="sdtick" aria-hidden="true">✓</span><div><div class="nutlabel">Session done</div><h2>${esc(nm(day))}</h2></div></div>
+  return `<section class="card sdone"><div class="sdtop"><span class="sdtick" aria-hidden="true">✓</span><div><div class="nutlabel">Session done</div><h2>${esc(nm(day))}</h2></div></div>
     <div class="kpis"><div class="kpi"><div class="v">${done}<small>/${plan}</small></div><div class="l">Sets</div></div><div class="kpi"><div class="v">${Math.round(hard * 10) / 10}</div><div class="l">Hard sets</div></div><div class="kpi"><div class="v">${mins ?? "–"}</div><div class="l">Minutes</div></div><div class="kpi"><div class="v">${(vol / 1000).toFixed(1)}</div><div class="l">Tonnes</div></div></div>
     ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))}</span>`).join("")}</div>` : ""}
     <p class="sub sdnext">${left.length ? `Next: ${esc(nm(left[0]))}${week ? " on " + esc(wdName(left[0])) : ""}.` : (week === 0 ? "Intro done." : `Every session this week is done.<canvas class="pfxstar" data-pfx="pickups/power-star|gold|.5" data-loop="1" aria-hidden="true"></canvas>`)}</p>
@@ -3694,18 +3680,6 @@ function tabFrost() {
   if (rest && !cv) { a.insertAdjacentHTML("beforeend", `<canvas class="pfxfrost" data-pfx="status/frozen|cyan|.6" aria-hidden="true"></canvas>`); a.classList.add("iced"); pfxScan(a); }
   else if (!rest && cv) { cv.remove(); a.classList.remove("iced"); }
 }
-/* PX19: a small orb flies from the saved set to the day's button in the week row. */
-function orbFx(i, k) {
-  if (reduceMotion) return;
-  const from = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`), to = document.querySelector(".days button.on"); if (!from || !to) return;
-  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), cv = document.createElement("canvas"); cv.className = "pfxfly"; cv.setAttribute("aria-hidden", "true");
-  cv.style.left = a.left + a.width / 2 + "px"; cv.style.top = a.top + a.height / 2 + "px"; document.body.append(cv);
-  pfxPlay(cv, "pickups/xp-orb", {}, { ramp: "cyan", scale: 0.9, loop: true });
-  const dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top + b.height / 2 - a.top - a.height / 2;
-  const an = cv.animate([{ transform: "translate(-50%,-50%) scale(.6)", opacity: 0 }, { transform: `translate(calc(-50% + ${dx * 0.25}px),calc(-50% + ${dy * 0.25 - 30}px)) scale(1)`, opacity: 1, offset: 0.3 }, { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.5)`, opacity: 0.9 }], { duration: 900, delay: 250, easing: "cubic-bezier(.5,0,.3,1)", fill: "both" });
-  an.onfinish = () => { cv.remove(); if (to.isConnected && to.animate) to.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "none" }], { duration: 260 }); };
-  setTimeout(() => cv.remove(), 2500);
-}
 /* PX27: each finished round of a superset from the second one shows x2, x3 as a combo counter. */
 function comboFx(x, i) {
   if (reduceMotion) return; let nx = null; try { nx = ssNext(x); } catch (_) {}
@@ -3716,12 +3690,6 @@ function comboFx(x, i) {
 function deloadFx() {
   if (reduceMotion || !week || !isDl(week)) return; const seen = ls.get("gl.dlfx", []); if (seen.includes(week)) return;
   ls.set("gl.dlfx", [...seen, week].slice(-12)); setTimeout(() => pfxAt($("top") || $("view"), "holy/feather-burst", {}, { ramp: "cyan", scale: 1.8, dy: 120 }), 350);
-}
-/* PX22: late at night (21:00 to 04:59) an empty panel gets a few fireflies. */
-function fireflyFx(root) {
-  const h = new Date().getHours(); if (reduceMotion || (h < 21 && h >= 5)) return;
-  const e = [...root.querySelectorAll(".empty")].find(x => !x.querySelector("canvas") && x.offsetWidth > 200); if (!e) return;
-  e.classList.add("hasfly"); e.insertAdjacentHTML("afterbegin", `<canvas class="pfxflies" data-pfx="weather/fireflies|gold|1" aria-hidden="true"></canvas>`);
 }
 /* PX39: from 100 logged sessions an aurora moves behind the header of You. */
 function auroraHead() {
@@ -4474,16 +4442,6 @@ function obType(pg) {
     setTimeout(() => { el.classList.add("typing"); const id = setInterval(() => { if (!el.isConnected) return clearInterval(id); k = Math.min(n, k + 2); on.textContent = txt.slice(0, k); off.textContent = txt.slice(k); if (k >= n) { clearInterval(id); el.classList.remove("typing"); } }, 26); }, wait);
     wait += n * 13 + 260; });
 }
-/* OB25: a small phone beside "Add to home screen": the home screen tiles move apart and the Gym Nut icon drops into the free slot. */
-function obPhone() { return `<div class="obph" aria-hidden="true">${"<i></i>".repeat(7)}<b>GN</b><i></i></div>`; }
-function obPhoneFx(pg) {
-  const ph = pg.querySelector(".obph"); if (!ph || reduceMotion || !ph.animate) return;
-  const ic = ph.querySelector("b"), E = "cubic-bezier(.3,1.4,.5,1)";
-  ph.animate([{ transform: "translateY(26px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 480, delay: 380, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
-  [...ph.querySelectorAll("i")].forEach((t, n) => t.animate([{ transform: "scale(1)" }, { transform: "scale(.82)" }, { transform: "none" }], { duration: 360, delay: 820 + n * 35, easing: E }));
-  ic.animate([{ transform: "translateY(-64px) scale(1.5)", opacity: 0 }, { transform: "translateY(3px) scale(.94)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 520, delay: 1150, easing: "cubic-bezier(.4,0,.5,1)", fill: "backwards" });
-  setTimeout(() => { if (ph.isConnected) haptic("ok"); }, 1520);
-}
 function obChipList() {
   const at = k => OB.indexOf(k), out = [], add = (k, t) => { if (ob.step > at(k) && t) out.push([k, String(t)]); };
   add("name", ob.name.trim().split(/\s+/)[0]); add("age", ob.age ? ob.age + " y" : "");
@@ -4608,8 +4566,8 @@ function obPage() {
   if (k === "phone") {
     const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches, ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
     const inst = standalone ? ""   // already installed: nothing to do, so no row
-      : obInstall ? `<div class="obrow">${obPhone()}<div><b>Add to home screen</b><span>Full screen, opens in one tap.</span></div><button type="button" class="obsmall" data-ob="install">Add</button></div>`
-      : ios ? `<div class="obrow col hasph">${obPhone()}<div><b>Add to home screen</b><span>Tap <svg class="ishare" viewBox="0 0 24 24" aria-label="Share"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg> then “Add to Home Screen”. It then opens full screen, like an app.</span></div></div>` : "";
+      : obInstall ? `<div class="obrow"><div><b>Add to home screen</b><span>Full screen, opens in one tap.</span></div><button type="button" class="obsmall" data-ob="install">Add</button></div>`
+      : ios ? `<div class="obrow col"><div><b>Add to home screen</b><span>Tap <svg class="ishare" viewBox="0 0 24 24" aria-label="Share"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg> then “Add to Home Screen”. It then opens full screen, like an app.</span></div></div>` : "";
     const tog = (key, l, d) => `<div class="obrow"><div><b>${l}</b><span>${d}</span></div><button type="button" class="obsw ${settings[key] !== false ? "on" : ""}" data-obsw="${key}" role="switch" aria-checked="${settings[key] !== false}" aria-label="${l}"><i></i></button></div>`;
     return `${st(0, `<h1>Set up your phone</h1>`)}${st(1, `<p class="oblead">Change any of it later in You.</p>`)}
       ${inst ? st(2, inst) : ""}${st(3, tog("sound", "Rest timer sound", "A beep when rest is over."))}${st(4, tog("haptics", "Vibration", "A small buzz when you save a set or pick an answer."))}
@@ -4658,7 +4616,7 @@ function obShow(swap) {
   pg.innerHTML = obPage(); if (!swap) obWords(pg);
   if (old && swap) { old.replaceWith(pg); pg.classList.remove("in-f", "in-b"); pg.classList.add("same"); }
   else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), 380); } stage.append(pg); stage.scrollTop = 0; }
-  wheelInit(pg); rankInit(pg); obFit(pg); obFoot(); obHop(pg.querySelector(".obstairs")); if (!swap) { obType(pg); obPhoneFx(pg); }
+  wheelInit(pg); rankInit(pg); obFit(pg); obFoot(); obHop(pg.querySelector(".obstairs")); if (!swap) obType(pg);
   if (OB[ob.step] === "name" && !swap) { const i = $("obName"); i.addEventListener("input", () => { ob.name = i.value; obNameSize(i); const a = $("obAva"), t = esc(obInitials(i.value)); if (a && a.firstChild.textContent !== obInitials(i.value)) { a.innerHTML = `<span>${t}</span>`; a.classList.remove("tapped"); void a.offsetWidth; a.classList.add("tapped"); } obFoot(); }); setTimeout(() => i.focus({ preventScroll: true }), 60); }
 }
 /* the headline of a setup page rises word by word (motion lab A3) */
@@ -5255,7 +5213,7 @@ function strengthCard() {
     <div class="chips eq" style="--n:3" data-swin>${[["now", "Now"], ["start", "Baseline"], ["best", "All-time best"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${sWin === v ? "on" : ""}">${l}</button>`).join("")}</div>
     ${sWin === "start" && S.building ? `<p class="hint"><b>Baseline: building.</b> It locks in when week ${CALIB_END + 1} starts, from your last 2 sessions of each lift in the calibration weeks.</p>` : ""}
     <div class="bodywrap">${bodySVG(S, { sel: sSel })}</div>
-    <div class="tlegend tladder">${TIERS.map((x, k) => `<span class="${k === t.k ? "you" : k < t.k ? "past" : ""}"><i style="background:${x[2]}"></i>${x[0]}</span>`).join("")}</div>
+    <div class="tlegend">${TIERS.map((x, k) => `<span class="${k === t.k ? "you" : k < t.k ? "past" : ""}"><i style="background:${x[2]}"></i>${x[0]}</span>`).join("")}</div>
     ${S.groups.some(g => g.est) ? `<p class="hint">Colour stripes = estimate: only machine lifts with a loose standard score that muscle so far. A free-weight lift or a measured machine firms it up.</p>` : ""}
     ${S.groups.some(g => g.score == null) ? `<p class="hint nosc"><b>Grey stripes = no score yet.</b> Only lifts that train a muscle directly score it.</p>` : ""}
     <div class="sglist">${S.groups.filter(g => g.score != null).sort((a, b) => b.score - a.score).map(g => { const tt = tierOf(g.score);

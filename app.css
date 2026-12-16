@@ -1594,7 +1594,6 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .setupedit .sgrid.noteonly label:not(.pinf){display:none}
 /* AP16 review call: the others fade. AP14 rank key: your rank has a ring. */
 .dec:has(button.on) button:not(.on){opacity:.42}
-.tladder span.you{font-weight:800;color:var(--ink);outline:2px solid var(--ink);outline-offset:2px;border-radius:4px;padding:0 3px}
 /* OB19 answer chips, OB23 depth shapes */
 .onboard .obbar{display:grid;grid-template-columns:40px 1fr;grid-template-rows:26px 20px;column-gap:12px;row-gap:2px;align-items:center}
 .onboard .obback{grid-row:1/3}
@@ -1642,21 +1641,14 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 [data-obtype] i{font-style:normal}[data-obtype] .tyoff{visibility:hidden}
 [data-obtype].typing .tyon::after{content:"";display:inline-block;width:2px;height:1em;margin-left:1px;vertical-align:-.12em;background:var(--red);animation:tycur .7s steps(1) infinite}
 @keyframes tycur{50%{opacity:0}}
-/* OB25 small phone */
-.obph{flex:none;width:46px;height:64px;border:2px solid #3A3833;border-radius:9px;background:linear-gradient(#2a1d3a,#132a3a);padding:7px 5px;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;align-content:start;margin-right:12px}
-.obph i{aspect-ratio:1;border-radius:3px;background:#ffffff33}
-.obph b{aspect-ratio:1;border-radius:3px;background:#FF5A1F;color:#121212;display:grid;place-items:center;font:400 5px "Dela Gothic One",sans-serif}
-.obrow.col.hasph{flex-direction:row;align-items:center}
 /* pixel effects (game layer) */
 .pfxfly{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-50%)}
 .kpi.kfire{position:relative;overflow:hidden}
 .pfxfire{position:absolute;right:2px;bottom:0;pointer-events:none;opacity:.95}
 .pfxfire.big{right:0;bottom:-4px}
 .sdone{position:relative}
-.pfxrib{position:absolute;left:50%;top:-64px;transform:translateX(-50%);z-index:3;pointer-events:none}
 .tabs a{position:relative}
 .pfxfrost{position:absolute;left:50%;top:50%;transform:translate(-50%,-72%);pointer-events:none;opacity:.85}
 .tabs a.iced:not(.on) svg{stroke:#8fdfe6}
 .sdnext{position:relative}.pfxstar{display:inline-block;vertical-align:middle;margin:-14px 0 -10px 4px;pointer-events:none}
-.empty.hasfly{position:relative;overflow:hidden}.pfxflies{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:.9}
 #top{position:sticky;overflow:hidden}.pfxaur{position:absolute;left:50%;top:0;transform:translateX(-50%);pointer-events:none;opacity:.35;z-index:0}#top .wrap{position:relative;z-index:1}
