@@ -386,7 +386,7 @@ function animateIn(dir) {
   const v = $("view"), t = $("top");
   for (const el of [v, t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
   [...v.children].slice(0, 10).forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); void c.offsetWidth; c.classList.add("rise"); });
-  countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v); ladderFx(v);
+  countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v); ladderFx(v); pfxScan(v); tabFrost();
 }
 /* G1 (1.75.0): the days of a Plan week are dealt out from the header, one after the other, each with a small turn */
 function dealDays(root, from) {
@@ -1877,7 +1877,7 @@ function viewTrain() {
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
-  if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey())) { $("view").innerHTML = sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); return; }
+  if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey())) { $("view").innerHTML = sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); return; }
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button><button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button></section>`;
   $("view").innerHTML = rs.length ? `<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b> ${g.length > 2 ? `Giant set: one set of ${g.map(y => esc(shortName(y))).join(", then ")}, with no rest between. Then rest. Repeat.` : `One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat. <button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
   const deck = $("deck"); if (!deck) return;
@@ -2329,7 +2329,7 @@ function viewProgress() {
   const exs = [...new Set(rows.filter(loggedSets).map(x => x.plain))].sort();
   S.exlist = `<section class="card"><details class="more big"><summary><h2>Every exercise</h2><span class="sub">${exs.length} · tap for history</span></summary><div class="plist exgrid">${exs.map(n => `<button type="button" data-hist="${esc(n)}"><b>${esc(nice(n))}</b><span>${(k => k + (k === 1 ? " session" : " sessions"))(sessionsOf({ plain: n, week: 99, day: "D6" }).length)}</span></button>`).join("") || `<p class="sub">Nothing logged yet.</p>`}</div></details></section>`;
   const st = streaks(), bd = badges(), recs = records(), bdNew = ls.get("gl.badgesNew", []) || [];
-  S.streak = `<section class="card"><div class="kpis"><div class="kpi"><div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
+  S.streak = `<section class="card"><div class="kpis"><div class="kpi kfire">${streakFire(st.train)}<div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
     ${[...new Set(bd.map(b => b[0]))].map(f => `<div class="bdfam"><b>${f}</b><div class="badges">${bd.filter(b => b[0] === f).map(([, n, ok, r]) => `<span class="badge ${ok ? "ok" : "lock"}${ok && bdNew.includes(n) ? " bnew" : ""}" ${ok && bdNew.includes(n) ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : ""} style="--rc:${rarityCol(r)}" title="${RARITY_N[r]}">${ok ? "✓ " : ""}${esc(n)}</span>`).join("")}</div></div>`).join("")}
     <div class="rlegend">${RARITY.map((_, k) => `<span><i style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, and bests on a hard day (low sleep, red recovery, a deficit, a comeback).</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(nice(keyOf(r.y)) + (vk(r.y) ? " @ " + vk(r.y) : ""))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet.</p>`}</section>`;
@@ -2577,7 +2577,7 @@ document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-bnew]"); if (!b) return;
   ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(n => n !== b.dataset.bnew));
   b.classList.remove("bnew"); b.removeAttribute("data-bnew"); b.removeAttribute("role"); b.removeAttribute("tabindex"); b.removeAttribute("aria-label");
-  haptic("ok"); celebrate(b, 16);
+  haptic("ok"); celebrate(b, 16); pfxAt(b, "pickups/chest-open", {}, { ramp: "gold", scale: 1.1, speed: 1.7, dy: -34 });   // PX2
 });
 // one pop-up at a time, 3 s each; more than 3 waiting become one "and N more"
 function badgeShow() {
@@ -2586,6 +2586,7 @@ function badgeShow() {
   const n = bdQueue.length > 3 ? bdQueue.length : 1, items = bdQueue.splice(0, n);
   el.innerHTML = `<i aria-hidden="true">★</i><span><b>${n > 1 ? n + " badges unlocked" : "Badge unlocked"}</b>${esc(n > 1 ? items.slice(0, 2).join(" · ") + " and " + (n - 2) + " more" : items[0])}</span>`;
   el.classList.add("on"); haptic && haptic("ok"); clearTimeout(el._t);
+  setTimeout(() => pfxAt(el, "ui/achievement", { text: n > 1 ? n + " BADGES" : (items[0].length <= 14 ? items[0].toUpperCase() : "NEW BADGE") }, { ramp: "gold", scale: 1.3, dy: -62 }), 380);   // PX21
   el._t = setTimeout(() => { el.classList.remove("on"); setTimeout(badgeShow, 450); }, 3000);
 }
 /* Badges (1.31.0): only from real progress. [family, name, earned, rarity 0-5]. Rarity uses the game ladder: grey common,
@@ -3214,6 +3215,12 @@ const sessFinished = (w, d) => dayDone(w, d) || (dayRows(w, d).some(loggedSets) 
 // 15 Dec 20:31 (Kyle): the exercise list folds; no "in the books" card; the exercise bar goes once the session is done
 let sdExOpen = false;
 document.addEventListener("toggle", ev => { if (ev.target.matches?.("[data-sdex]")) sdExOpen = ev.target.open; }, true);
+/* PX7: the first time a finished session shows, a ribbon unrolls over the card and then goes. */
+const sdRibbonSeen = new Set();
+function sdRibbon(end) {
+  const k = sessKey(); if (reduceMotion || sdRibbonSeen.has(k) || !end || Date.now() - end > 120000) return ""; sdRibbonSeen.add(k);   // only right after the last set
+  return `<canvas class="pfxrib" data-pfx="ui/quest-complete|orange|1.5" data-once="1" data-pfxo='{"text":"SESSION DONE"}' aria-hidden="true"></canvas>`;
+}
 function sessDone(rs, sl) {
   const m = ls.get("gl.sess", {})[sessKey()] || {}, done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), plan = rs.reduce((a, x) => a + x.sets, 0);
   const hard = rs.reduce((a, x) => a + (num(x.hard) || 0), 0), prs = rs.filter(isPR), mins = m.start && m.end ? Math.max(1, Math.round((m.end - m.start) / 60000)) : null;
@@ -3221,10 +3228,10 @@ function sessDone(rs, sl) {
   const codes = week === 0 ? ["I1", "I2", "I3"] : weekCodes(), fin = codes.filter(c => sessFinished(week, c));
   const nm = c => (week === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(/[:\-–]/)[0].trim();
   const left = codes.filter(c => !fin.includes(c) && !sessPast(week, c));
-  return `<section class="card sdone"><div class="sdtop"><span class="sdtick" aria-hidden="true">✓</span><div><div class="nutlabel">Session done</div><h2>${esc(nm(day))}</h2></div></div>
+  return `<section class="card sdone">${sdRibbon(m.end)}<div class="sdtop"><span class="sdtick" aria-hidden="true">✓</span><div><div class="nutlabel">Session done</div><h2>${esc(nm(day))}</h2></div></div>
     <div class="kpis"><div class="kpi"><div class="v">${done}<small>/${plan}</small></div><div class="l">Sets</div></div><div class="kpi"><div class="v">${Math.round(hard * 10) / 10}</div><div class="l">Hard sets</div></div><div class="kpi"><div class="v">${mins ?? "–"}</div><div class="l">Minutes</div></div><div class="kpi"><div class="v">${(vol / 1000).toFixed(1)}</div><div class="l">Tonnes</div></div></div>
     ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))}</span>`).join("")}</div>` : ""}
-    <p class="sub sdnext">${left.length ? `Next: ${esc(nm(left[0]))}${week ? " on " + esc(wdName(left[0])) : ""}.` : (week === 0 ? "Intro done." : "Every session this week is done.")}</p>
+    <p class="sub sdnext">${left.length ? `Next: ${esc(nm(left[0]))}${week ? " on " + esc(wdName(left[0])) : ""}.` : (week === 0 ? "Intro done." : `Every session this week is done.<canvas class="pfxstar" data-pfx="pickups/power-star|gold|.5" data-loop="1" aria-hidden="true"></canvas>`)}</p>
     <div class="ssbtns"><button type="button" class="btn alt" data-act="sdrecap">Recap</button><button type="button" class="btn alt" data-act="shareSession">Share</button></div></section>
     <details class="card sdex" data-sdex ${sdExOpen ? "open" : ""}><summary><h2>Exercises</h2><span class="sub">${sl.length} · tap one to see or change its sets</span></summary><div class="sdlist">${sl.map((g, k) => g.map(x => `<button type="button" data-act="sdopen" data-k="${k}"><b>${esc(shortName(x))}${isPR(x) ? ' <span class="sdpb">PB</span>' : ""}</b><span>${loggedSets(x) ? esc(relabel(mk(x), setsText(x))) : "Not done"}</span><i aria-hidden="true">›</i></button>`).join("")).join("")}</div></details>`;
 }
@@ -3589,16 +3596,76 @@ async function spGet(path) {
 /* the tick lands like a stamp on the set that was saved just now */
 function savedFx(i, k, t0) {
   const dt = Date.now() - t0; if (reduceMotion || dt > 600) return;
-  const el = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`); if (el) { el.style.setProperty("--fxd", -dt + "ms"); el.classList.add("justsaved"); }
+  const el = document.querySelector(`.card[data-i="${i}"] .set[data-k="${k}"]`); if (el) { el.style.setProperty("--fxd", -dt + "ms"); el.classList.add("justsaved"); pfxAt(el.querySelector(".tick, .ok, button") || el, "pickups/collect-burst", {}, { ramp: "cyan", scale: 0.9, smooth: true, dy: 26 }); }   // PX36
 }
 /* a set that makes a new best gets a sticker slapped on its card (motion lab E2). The sticker sits above the page,
    so it stays when the card is drawn again. With reduced motion it shows and goes with no movement. */
+/* ===== Pixel effects, game layer only (new bests, streaks, badges, cards, session end). pfx.js loads on first use.
+   pfxPlay(canvas, name, options, cfg) draws one pixelfx effect; cfg: ramp (brand colour), scale (css px per effect px),
+   smooth (soft look), loop, speed, onEnd. pfxAt(el, ...) plays a one-shot centred over an element and removes itself. ===== */
+const PFX_RAMP = { orange: ["#140804", "#4a1606", "#a8300e", "#FF5A1F", "#ff9a5c", "#ffd2b0", "#fff6ee"], cyan: ["#031416", "#073c40", "#0E9EA4", "#19D3DA", "#8cf2f4", "#e8ffff"], pink: ["#16020a", "#4a0626", "#a8124e", "#FF2E7E", "#ff8ab4", "#ffe0ec"], gold: ["#140c00", "#4a3000", "#a86c00", "#E8A100", "#ffd25a", "#fff4c8"], mono: ["#0e0e0e", "#3a3833", "#7a756c", "#b9b3a6", "#ECE8DF", "#ffffff"] };
+let pfxWait = null;
+function pfxLoad() {
+  return pfxWait || (pfxWait = new Promise((ok, no) => { if (window.GNPFX) return ok();
+    const sc = document.createElement("script"); sc.src = "pfx.js?v=" + (CFG.version || ""); sc.onload = () => ok(); sc.onerror = () => { pfxWait = null; no(new Error("pfx.js did not load")); }; document.head.append(sc); }));
+}
+function pfxPal(def, ramp) {
+  const r = PFX_RAMP[ramp], hx = c => [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)), lum = c => { const [a, b, d] = hx(c); return (0.299 * a + 0.587 * b + 0.114 * d) / 255; };
+  return def.map(c => { const t = Math.min(0.999, lum(c)) * (r.length - 1), k = Math.floor(t), A = hx(r[k]), B = hx(r[k + 1]); return "#" + A.map((v, n) => Math.round(v + (B[n] - v) * (t - k)).toString(16).padStart(2, "0")).join(""); });
+}
+function pfxPlay(cv, name, o = {}, cfg = {}) {
+  let stopped = false, raf = 0;
+  pfxLoad().then(() => {
+    if (stopped || !cv.isConnected) return;
+    const P = window.GNPFX, mod = P.fx[name]; if (!mod) return;
+    const m = mod.meta, [w, h] = m.size, [ox, oy] = m.origin || [w / 2, h / 2], opts = Object.assign({ x: ox, y: oy }, o), sc = cfg.scale || 2;
+    if (cfg.ramp && m.options && m.options.palette) opts.palette = pfxPal(m.options.palette, cfg.ramp);
+    cv.width = w; cv.height = h; cv.style.width = w * sc + "px"; cv.style.height = h * sc + "px"; cv.style.imageRendering = cfg.smooth ? "auto" : "pixelated"; if (cfg.smooth) cv.style.filter = "blur(.6px) saturate(1.15)";
+    const g = cv.getContext("2d"), fr = P.createFrame(w, h), img = new ImageData(w, h), fx = P.createFx(mod, opts), dur = m.duration || 1;
+    const paint = () => { P.clearFrame(fr); fx.draw(fr); P.composite(fr, img.data, null); g.putImageData(img, 0, 0); };
+    if (reduceMotion) { fx.update(dur * 0.6); paint(); return; }   // one still frame
+    let last = performance.now();
+    const step = t => { if (stopped) return; if (!cv.isConnected) { stopped = true; return; }
+      try { const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; fx.update(dt * (cfg.speed || 1)); paint();
+        if (!(m.loop || cfg.loop) && fx.t >= dur + 0.05) { stopped = true; cfg.onEnd && cfg.onEnd(); return; } raf = requestAnimationFrame(step);
+      } catch (e) { stopped = true; cfg.onEnd && cfg.onEnd(); } };
+    raf = requestAnimationFrame(step);
+  }).catch(() => { cfg.onEnd && cfg.onEnd(); });
+  return () => { stopped = true; cancelAnimationFrame(raf); };
+}
+function pfxAt(el, name, o, cfg = {}) {
+  if (reduceMotion || !el) return;
+  const r = el.getBoundingClientRect(), cv = document.createElement("canvas"); cv.className = "pfxfly"; cv.setAttribute("aria-hidden", "true");
+  cv.style.left = (r.left + r.width / 2 + (cfg.dx || 0)) + "px"; cv.style.top = (r.top + r.height / 2 + (cfg.dy || 0)) + "px";
+  document.body.append(cv); pfxPlay(cv, name, o, Object.assign({}, cfg, { onEnd: () => cv.remove() })); setTimeout(() => cv.remove(), 8000);
+}
+/* loops that sit in a page (data-pfx="name|ramp|scale|smooth"): started after each render */
+function pfxScan(root) {
+  (root || document).querySelectorAll("canvas[data-pfx]:not([data-on])").forEach(cv => { cv.dataset.on = "1"; const [name, ramp, sc, sm] = cv.dataset.pfx.split("|");
+    let o = {}; try { o = JSON.parse(cv.dataset.pfxo || "{}"); } catch (_) {}
+    pfxPlay(cv, name, o, { ramp: ramp || "", scale: +sc || 1, smooth: sm === "1", loop: cv.dataset.loop === "1", onEnd: () => { if (cv.dataset.once === "1") cv.remove(); } }); });
+}
+/* PX8, PX9: a fire beside the session streak. It grows with the streak; from 30 it is a brazier. No fire under 2 (a broken streak shows nothing). */
+/* PX33: on a rest day the Train tab is iced over; it thaws on the next training day. */
+function tabFrost() {
+  const a = document.querySelector('#tabs a[data-r="train"]'); if (!a || !D) return;
+  let rest = false; try { const p = planFor(today0()); rest = !!p && !p.pre && !p.code && rows.some(loggedSets); } catch (_) {}
+  const cv = a.querySelector("canvas.pfxfrost");
+  if (rest && !cv) { a.insertAdjacentHTML("beforeend", `<canvas class="pfxfrost" data-pfx="status/frozen|cyan|.6" aria-hidden="true"></canvas>`); a.classList.add("iced"); pfxScan(a); }
+  else if (!rest && cv) { cv.remove(); a.classList.remove("iced"); }
+}
+function streakFire(n) {
+  if (n < 2) return "";
+  return n >= 30 ? `<canvas class="pfxfire big" data-pfx="fire/brazier|orange|.36" aria-hidden="true"></canvas>`
+    : `<canvas class="pfxfire" data-pfx="fire/campfire|orange|${(0.22 + Math.min(n, 29) / 29 * 0.16).toFixed(2)}" data-pfxo='{"height":${Math.round(14 + Math.min(n, 29) / 29 * 14)}}' aria-hidden="true"></canvas>`;
+}
 function pbFx(i) {
   const card = document.querySelector(`.card[data-i="${i}"]`); if (!card) return;
   const r = card.getBoundingClientRect(), el = document.createElement("div");
   el.className = "pbstick"; el.setAttribute("role", "status"); el.textContent = "New best"; haptic("pb");
   el.style.left = Math.max(8, r.right - 132) + "px"; el.style.top = Math.max(70, Math.min(innerHeight - 160, r.top + 10)) + "px";
   document.body.append(el); haptic("ok"); celebrate(el, 18);
+  pfxAt(el, "ui/crit-number", { text: "PB!", label: "NEW" }, { ramp: "orange", scale: 1.5, dx: -70, dy: 70 });   // PX1
   setTimeout(() => el.classList.add("off"), 2400); setTimeout(() => el.remove(), 2900);
 }
 function stampSet(x, k, co) {

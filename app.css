@@ -1647,3 +1647,14 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .obph i{aspect-ratio:1;border-radius:3px;background:#ffffff33}
 .obph b{aspect-ratio:1;border-radius:3px;background:#FF5A1F;color:#121212;display:grid;place-items:center;font:400 5px "Dela Gothic One",sans-serif}
 .obrow.col.hasph{flex-direction:row;align-items:center}
+/* pixel effects (game layer) */
+.pfxfly{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-50%)}
+.kpi.kfire{position:relative;overflow:hidden}
+.pfxfire{position:absolute;right:2px;bottom:0;pointer-events:none;opacity:.95}
+.pfxfire.big{right:0;bottom:-4px}
+.sdone{position:relative}
+.pfxrib{position:absolute;left:50%;top:-64px;transform:translateX(-50%);z-index:3;pointer-events:none}
+.tabs a{position:relative}
+.pfxfrost{position:absolute;left:50%;top:50%;transform:translate(-50%,-72%);pointer-events:none;opacity:.85}
+.tabs a.iced:not(.on) svg{stroke:#8fdfe6}
+.sdnext{position:relative}.pfxstar{display:inline-block;vertical-align:middle;margin:-14px 0 -10px 4px;pointer-events:none}
