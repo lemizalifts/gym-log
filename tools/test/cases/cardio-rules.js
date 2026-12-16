@@ -65,17 +65,29 @@ const STALL = `(() => { const _c = coach; coach = x => Object.assign(_c(x), { st
   await yest('yesterday: easy bike 80 min = no line', [Y('Bike', 80, 'easy')], false);
   await yest('2 days ago: hard run = no line', [[day(5), 'Run', '45', 'hard']], false);
 
+  await yest('yesterday: hard Other with "legs worked hard" = line', [[day(6), 'Other', '30', 'hard', '', '', '18:00', '', '', 'hard']], true);
+  await yest('yesterday: hard Other, no tick = no line', [[day(6), 'Other', '30', 'hard', '', '', '18:00', '', '', '']], false);
+  await yest('yesterday: moderate Other with the tick = no line', [[day(6), 'Other', '30', 'mod', '', '', '18:00', '', '', 'hard']], false);
+
   // the line leaves a lift once all its sets are logged (the cardio was before the sets still to do)
   a = await run(T('Run', 30, 'mod', '07:00')); const first = legs(a)[0][0];
   const after = await a.h.ev(`(() => { const x = dayRows(week, day).find(v => v.plain === ${JSON.stringify(first)}); x.s.forEach((s, k) => { if (k < x.sets) s.reps = "8"; }); return cardioLegLine(x); })()`);
   check('lift with all sets logged: no line', after === '', after); await a.h.browser.close();
 
-  // saving a session writes the time to column G and the header to G1
+  // saving a session writes time, workload, conditions and the legs tick (columns G to J) and the header G1:J1
   a = await run([], null); await a.h.page.evaluate(() => { location.hash = '#plan/cardio'; }); await a.h.page.waitForTimeout(300);
-  await a.h.page.evaluate(() => { document.querySelector('#cdMin').value = '25'; document.querySelector('#cdTime').value = '06:40'; document.querySelector('[data-act=cdsave]').click(); }); await a.h.page.waitForTimeout(400);
+  const legsRow = () => a.h.page.evaluate(() => document.querySelector('#cdLegsRow').hidden);
+  check('"Legs worked hard" is hidden until the type is Other', await legsRow());
+  await a.h.page.evaluate(() => { [...document.querySelectorAll('[data-cd=t] button')].find(b => b.dataset.v === 'Other').click(); });
+  check('type Other shows the tick', !(await legsRow()));
+  await a.h.page.evaluate(() => { const q = s => document.querySelector(s); q('#cdMin').value = '25'; q('#cdTime').value = '06:40'; q('#cdWork').value = '180'; q('#cdWorkU').value = 'W'; q('#cdHot').checked = true; q('#cdLegs').checked = true; q('[data-act=cdsave]').click(); }); await a.h.page.waitForTimeout(400);
   const saved = await a.h.ev(`D.cardio[D.cardio.length - 1]`), q = JSON.stringify(await a.h.ev(`ls.get("gl.queue", [])`)) + a.h.writes.join('');
-  check('save: row has 7 cells with the time', saved.length === 7 && saved[6] === '06:40' && saved[0] === day(7), saved);
-  check('save: write goes to Cardio A:G and G1', /Cardio!A\d+:G\d+/.test(q) && /Cardio!G1/.test(q), q.slice(0, 300));
+  check('save: row has 10 cells: time, workload, Hot, legs', saved.length === 10 && saved[6] === '06:40' && saved[7] === '180 W' && saved[8] === 'Hot' && saved[9] === 'hard' && saved[0] === day(7), saved);
+  check('save: write goes to Cardio A:J and G1:J1', /Cardio!A\d+:J\d+/.test(q) && /Cardio!G1:J1/.test(q) && /Workload/.test(q), q.slice(0, 300));
+  const listed = await a.h.page.evaluate(() => (document.querySelector('.cditem') || {}).innerText || '');
+  check('session list shows the workload and Hot', /180 W/.test(listed) && /Hot/.test(listed), listed);
+  await a.h.page.evaluate(() => { [...document.querySelectorAll('[data-cd=t] button')].find(b => b.dataset.v === 'Bike').click(); const q = s => document.querySelector(s); q('#cdMin').value = '20'; q('#cdLegs').checked = true; q('[data-act=cdsave]').click(); }); await a.h.page.waitForTimeout(400);
+  const bike = await a.h.ev(`D.cardio[D.cardio.length - 1]`); check('a Bike session never stores the legs tick; empty workload stays empty', bike[1] === 'Bike' && bike[9] === '' && bike[7] === '' && bike[8] === '', bike);
   a = Object.assign(a, { errs: a.h.errs }); check('no errors', !a.errs.length, a.errs.slice(0, 3)); await a.h.browser.close();
   a = await run([[day(-30), 'Bike', '90', 'hard']]); check('cardio older than 28 days: ignored', !a.note && a.np.cardio === 0); check('no errors', !a.errs.length, a.errs.slice(0, 3)); await a.h.browser.close();
 })();
