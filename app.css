@@ -1586,3 +1586,9 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .mach .pinnote{margin-right:8px;color:var(--ink)}
 .setupedit .sgrid label.pinf{grid-column:1/-1}
 .setupedit .sgrid.noteonly label:not(.pinf){display:none}
+/* Start the next block (1.98.0) */
+.nbsum{display:flex;flex-direction:column;gap:2px;margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.nbsum span{color:var(--mut);font-size:.86rem}
+.nblist{margin:10px 0 12px;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:.9rem;line-height:1.35}
+.nbok{margin:10px 0 0}
+#nbcard .linkbtn{display:block;margin:10px auto 0}

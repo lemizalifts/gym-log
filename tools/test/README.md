@@ -42,5 +42,6 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | session-done | 1.79.0: session-done screen, STR strength sets, competition looks a/b/c |
 | feedback-15dec | 15 Dec feedback: Progress week, unscored lifts, guard per muscle, swap in later weeks, partials / hold strip, Cardio day detail, dumbbell label |
 | recovery-steps | 1.90.0: night marks and the baseline, new device, deload suggestion (R7), maintenance week (R9), Hunger in a cut, ill days and the streak |
+| next-block | 1.98.0: Start the next block: copy tabs first, one write for the clear and the new plan, stop when the copy differs, second press after a failed write |
 
 Add a file to `cases/` with each new feature. Run only that file while you work, and `all.js` once before the pull request.
