@@ -1742,3 +1742,7 @@ html[data-motion=less] .badge.lock::before{animation:none}
 
 /* 1.126.0: numbered order when a last set has two or more finishers */
 .fin .finord{margin:4px 0 0;padding-left:20px}.fin .finord li{margin:2px 0}
+
+/* 1.128.0: rest-pause reps badge on the last set's reps box (Kyle 16 Dec 18:03) */
+.repw{position:relative;display:block;min-width:0}
+.rpb{position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--red);color:#fff;font:700 14px/22px "Barlow Condensed",sans-serif;text-align:center;box-shadow:0 0 0 2px var(--card);pointer-events:none}
