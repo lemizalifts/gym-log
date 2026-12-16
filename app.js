@@ -324,6 +324,15 @@ async function ensureGrid() {
   await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4:AV4", values: [["Machine variant", "Set variants (paused, closegrip ...)", "Done at (first set)"]] }, { range: "Daily!BL5", values: [["Hunger 1-5"]] }, { range: "Machines!K1:N1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym", "Setup (seat, pad, handles, range)", "Pinned note (stays on the card)"]] }] });
   g[settings.sheetId] = 1; ls.set("gl.grid48", g);
 }
+/* Daily BM = "Day marks" (Kyle's V1 = B, 16 Dec): the night marks and the accepted deload / maintenance weeks go to the sheet,
+   so that a new phone has them. One more column, once per sheet. */
+async function ensureMarksCol() {
+  const g = ls.get("gl.grid65", {}), sid = settings.sheetId; if (!sid || g[sid]) return;
+  const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), sh = (m.sheets || []).find(z => z.properties.title === "Daily")?.properties; if (!sh) return;
+  if (sh.gridProperties.columnCount < 65) await api("POST", ":batchUpdate", { requests: [{ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: 65 - sh.gridProperties.columnCount } }] });
+  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Daily!BM5", values: [["Day marks (app)"]] }] });
+  g[sid] = 1; ls.set("gl.grid65", g);
+}
 /* Hunger typed before 1.99.0 was kept on the phone (gl.sore). It goes to Daily column BL once per sheet; a typed cell is never overwritten. */
 /* Hard-set formula, once per sheet: every Log row gets HARDW (a strength set = half a hard set). This also covers the old
    row-5 fix (row 5 halved only Grip). */
@@ -340,7 +349,8 @@ function migHunger() {
 }
 async function loadAll() {
   await ensureGrid();
-  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BL177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
+  try { await ensureMarksCol(); } catch (_) {}
+  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BM177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
   const cardioWas = D ? D.cardio : undefined, histWas = D ? D.hist : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
@@ -355,6 +365,7 @@ async function loadAll() {
   // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
   // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
   migHunger();
+  marksSync();
   migHardW();
 }
 
@@ -748,15 +759,47 @@ const nightH = i => { const s = num(dval(i, "AC")); if (s != null) return s; con
 
 /* ===== Recovery build steps 5 to 7 (1.90.0; Recovery Encyclopedia 24.4, 24.5, 18.2-18.3, 22.3, 23.5-23.7) =====
    Every threshold is a Grade D choice. Training words only: the app names no cause and gives no health advice.
-   Day marks = what the person tells the app about one day. They are stored on this phone (gl.marks, by date).
+   Day marks = what the person tells the app about one day. They are stored on this phone (gl.marks, by date) and in Daily BM.
      alc, heat, tz (zones, + east, - west): last night's context. That night is left out of the HRV and resting heart
        rate baseline (24.5). tz leaves out 1 day per zone east and half a day per zone west, from 3 zones. heat leaves
        nights out only when it is frequent (4 or more marks in the 14 days around the night).
    settings.wearSince (date): a new device. Older nights do not count for the HRV and resting heart rate baseline. */
+/* Day marks in the sheet (Daily BM, one cell per day; words split by a space):
+     alc, heat, tz+3 / tz-4 = that night's marks; dl6 = a deload for week 6 was accepted on this day; mw = a maintenance
+     week starts on this day (7 days). The phone copy (gl.marks, settings.deloadW, settings.maintWk) stays the working copy
+     and the fallback. On load, a day with a filled cell follows the sheet; an empty cell changes nothing on the phone, so a
+     mark that was removed on another phone can stay here until it is removed here too. settings.deloadBase stays on the phone. */
+const MARKC = 64;
+const marksCell = i => { const m = (ls.get("gl.marks", {}) || {})[dayKey(i)] || {}, t = [];
+  if (m.alc) t.push("alc"); if (m.heat) t.push("heat"); if (m.tz) t.push("tz" + (m.tz > 0 ? "+" : "") + m.tz);
+  const at = settings.deloadAt || {}; (settings.deloadW || []).forEach(w => { if (at[w] === dayKey(i)) t.push("dl" + w); });
+  if (settings.maintWk && settings.maintWk.from === dayKey(i)) t.push("mw"); return t.join(" "); };
+function marksWrite(i) {
+  if (i == null || i < 0 || i > DLAST - D0 || !settings.sheetId || !(ls.get("gl.grid65", {}) || {})[settings.sheetId]) return;
+  const v = marksCell(i), row = D && D.daily ? (D.daily[i] = D.daily[i] || []) : null; if (row) { while (row.length <= MARKC) row.push(""); row[MARKC] = v; ls.set("gl.cache", D); }
+  enqueue([{ range: `Daily!BM${D0 + i}`, values: [[v]] }]);
+}
+function marksSync() {
+  const sid = settings.sheetId; if (!sid || !D || !D.daily || !(ls.get("gl.grid65", {}) || {})[sid]) return;
+  const all = ls.get("gl.marks", {}) || {}, dl = new Set(settings.deloadW || []), at = Object.assign({}, settings.deloadAt); let mw = settings.maintWk, ch = false, chS = false;
+  D.daily.forEach((row, i) => { const c = String((row || [])[MARKC] || "").trim(); if (!c) return; const m = {}, key = dayKey(i);
+    c.split(/\s+/).forEach(t => { let x; if (t === "alc" || t === "heat") m[t] = 1; else if ((x = /^tz([+-]\d+)$/.exec(t))) m.tz = +x[1];
+      else if ((x = /^dl(\d+)$/.exec(t))) { if (!dl.has(+x[1])) { dl.add(+x[1]); chS = true; } if (at[+x[1]] !== key) { at[+x[1]] = key; chS = true; } }
+      else if (t === "mw" && (!mw || mw.from < key)) { const d = dateForIndex(i); mw = { from: key, to: isoDay(new Date(d.getTime() + 6 * dayMs)) }; chS = true; } });
+    if (JSON.stringify(m) !== JSON.stringify(all[key] || {})) { if (Object.keys(m).length) all[key] = m; else delete all[key]; ch = true; } });
+  if (ch) { ls.set("gl.marks", all); markMemo = null; }
+  if (chS) { settings.deloadW = [...dl].sort((a, b) => a - b); settings.deloadAt = at; if (mw) settings.maintWk = mw; saveSettings(); }
+  // once per sheet: what this phone already holds goes up
+  const up = ls.get("gl.marksUp", {}); if (up[sid]) return; up[sid] = 1; ls.set("gl.marksUp", up);
+  const td = dailyIndexFor(today0()); let st = false; (settings.deloadW || []).forEach(w => { if (!(settings.deloadAt || {})[w]) { settings.deloadAt = Object.assign({}, settings.deloadAt, { [w]: dayKey(td) }); st = true; } }); if (st) saveSettings();
+  const days = new Set(Object.keys(all)); Object.values(settings.deloadAt || {}).forEach(k => days.add(k)); if (settings.maintWk) days.add(settings.maintWk.from);
+  const w = []; days.forEach(k => { const i = dailyIndexFor(new Date(k + "T00:00:00")); if (i < 0 || i > DLAST - D0) return; const v = marksCell(i), row = D.daily[i] = D.daily[i] || []; while (row.length <= MARKC) row.push(""); if (row[MARKC] !== v) { row[MARKC] = v; w.push({ range: `Daily!BM${D0 + i}`, values: [[v]] }); } });
+  if (w.length) { ls.set("gl.cache", D); enqueue(w); }
+}
 let markMemo = null;
 const marksAll = () => { if (!markMemo) { markMemo = ls.get("gl.marks", {}) || {}; queueMicrotask(() => { markMemo = null; }); } return markMemo; };
 const markOf = i => marksAll()[dayKey(i)] || {};
-function setMark(i, k, v) { const all = ls.get("gl.marks", {}) || {}, key = dayKey(i), m = all[key] || {}; if (v == null || v === false || v === "") delete m[k]; else m[k] = v; if (Object.keys(m).length) all[key] = m; else delete all[key]; ls.set("gl.marks", all); markMemo = null; }
+function setMark(i, k, v) { const all = ls.get("gl.marks", {}) || {}, key = dayKey(i), m = all[key] || {}; if (v == null || v === false || v === "") delete m[k]; else m[k] = v; if (Object.keys(m).length) all[key] = m; else delete all[key]; ls.set("gl.marks", all); markMemo = null; marksWrite(i); }
 function wearOut(d) {
   const M = marksAll(), m = M[dayKey(d)] || {};
   if (m.alc) return true;
@@ -2209,6 +2252,10 @@ function recReviewHTML(w) {
 }
 function recReview(a, b) {
   const w = +b.dataset.w;
+  const tdI = dailyIndexFor(today0()), touch = new Set([tdI]), ixOf = k => k ? dailyIndexFor(new Date(k + "T00:00:00")) : -1;
+  if (a === "dlyes") settings.deloadAt = Object.assign({}, settings.deloadAt, { [w]: dayKey(tdI) });
+  if (a === "dlundo" && settings.deloadAt) { touch.add(ixOf(settings.deloadAt[w])); delete settings.deloadAt[w]; }
+  if (a === "mwundo" && settings.maintWk) touch.add(ixOf(settings.maintWk.from));
   if (a === "dlyes") { settings.deloadW = [...new Set([...(settings.deloadW || []), w])]; let base = {}; try { base = JSON.parse(b.dataset.base || "{}"); } catch (_) {} if (Object.keys(base).length) settings.deloadBase = Object.assign({}, settings.deloadBase, { [w]: base }); }
   if (a === "dlno") settings.deloadSkip = w;
   if (a === "dlundo") { settings.deloadW = (settings.deloadW || []).filter(v => v !== w); if (settings.deloadBase) delete settings.deloadBase[w]; }
@@ -2216,6 +2263,7 @@ function recReview(a, b) {
   if (a === "mwno") settings.maintSkip = isoDay(today0());
   if (a === "mwundo") delete settings.maintWk;
   saveSettings(); if (a[0] === "m") nutriApply();
+  if (/^(dlyes|dlundo|mwyes|mwundo)$/.test(a)) touch.forEach(i => marksWrite(i));
 }
 function goalMode() {
   const gs = settings.goals || [], fi = gs.indexOf("fatloss"), mi = gs.indexOf("muscle");
