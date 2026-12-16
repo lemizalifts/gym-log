@@ -3563,7 +3563,7 @@ async function swapForward(x) {
 const MUSC = ["Chest - upper","Chest - mid/lower","Quads - vasti","Quads - rectus femoris","Hamstrings","Adductors","Glutes","Calves","Front delts","Side delts","Rear delts","Lats","Upper back","Traps","Biceps","Triceps - long head","Triceps - lateral/medial","Forearms","Abs"];
 /* built-in catalogue (exercises.js): listed next to the person's Library; written to the Library tab only when used */
 const CAT_K = ["cu", "cm", "qv", "qr", "hm", "ad", "gl", "ca", "fd", "sd", "rd", "la", "ub", "tr", "bi", "tl", "tm", "fa", "ab"];
-const CAT = (window.GN_EXERCISES || []).map(([name, c, tags]) => { const cred = CAT_K.map(() => 0); String(c).split(" ").forEach(t => { const [k, h] = t.split(":"), i = CAT_K.indexOf(k); if (i >= 0) cred[i] = h ? 0.5 : 1; }); return { name, cred, tags, cat: true }; });
+const CAT = (window.GN_EXERCISES || []).map(([name, c, tags, al]) => { const cred = CAT_K.map(() => 0); String(c).split(" ").forEach(t => { const [k, h] = t.split(":"), i = CAT_K.indexOf(k); if (i >= 0) cred[i] = h ? 0.5 : 1; }); return { name, cred, tags, al: al || "", cat: true }; });
 const catOf = n => CAT.find(e => e.name.toLowerCase() === String(n).toLowerCase());
 const catList = () => { const have = new Set([...libList(), ...altList()].map(e => e.name.toLowerCase())); return CAT.filter(e => !have.has(e.name.toLowerCase())); };
 const libList = () => (D.lib || []).filter(v => v[0]).map(v => ({ name: v[0], cred: MUSC.map((_, k) => num(v[1 + k]) || 0) }));
@@ -3619,7 +3619,7 @@ const inKit = (name, k) => { const want = (PKITS.find(p => p[0] === k) || [])[2]
 const kitChips = cur => `<div class="chips fgrp" role="group" aria-label="Filter by equipment"><button type="button" data-pk="" class="${cur ? "" : "on"}">Any kit</button>${PKITS.map(([k, l]) => `<button type="button" data-pk="${k}" class="${cur === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
 function plistHTML() {
   const q = pick.q;
-  let list = [...libList(), ...altList(), ...catList()].filter(e => qHit(e.name, q) && inGrp(e.cred, pick.g) && inKit(e.name, pick.k));
+  let list = [...libList(), ...altList(), ...catList()].filter(e => qHit(e.name + " " + (e.al || ""), q) && inGrp(e.cred, pick.g) && inKit(e.name, pick.k));
   if (pick.mode === "swap" && !q) { const me = libList().find(e => e.name === pick.x.plain); if (me) { list = list.filter(e => e.name !== me.name).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim - a.sim); return `<div class="nutlabel" style="margin:6px 0">Same muscles first</div>` + list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}${e.sim > 0.8 ? ` <em class="rk">Match</em>` : ""}</b><span>${esc(credText(e.cred))}</span></button>`).join(""); } }
   return (list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}</b><span>${esc(credText(e.cred))}</span></button>`).join("") || `<div class="empty" style="padding:16px">No match.</div>`)
     + `<button type="button" data-act="pnew"><b>＋ New exercise${pick.q ? ": " + esc(pick.q) : ""}</b><span>Name it and pick the muscles it trains</span></button>`;
