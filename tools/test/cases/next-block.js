@@ -53,7 +53,7 @@ async function nextRows(h) {   // the rows the builder saves to the Next block t
   await click(h, "nbcheck"); await wait(h, 600); c = await card(h);
   check("it reads the tab and shows the plan", c.go && /9 Weeks 6 Sessions \d+ Exercises/i.test(c.t), c.t.slice(0, 260));
   check("the first day is the next Monday", c.date === "2027-02-22", c.date);
-  check("it says what is kept and what starts again", /Kept New "Block 1" tabs/i.test(c.t) && /Resets Log, check-ins, records, charts/i.test(c.t) && /12 logged exercise rows/.test(await h.page.evaluate(() => document.querySelector("#nbcard details.more").textContent)) && /cannot be undone/i.test(c.t));
+  check("it says what is kept and what starts again", /Kept New "Block 1" tabs/i.test(c.t) && /Resets Log and check-ins/i.test(c.t) && /12 logged exercise rows/.test(await h.page.evaluate(() => document.querySelector("#nbcard details.more").textContent)) && /cannot be undone/i.test(c.t));
   check("nothing is written before the second press", S.posts.length === 0);
   check("three Mondays to pick from", await h.page.evaluate(() => [...document.querySelectorAll("#nbDays [data-nbd]")].map(b => b.dataset.nbd).join()) === "2027-02-22,2027-03-01,2027-03-08");
   await h.page.evaluate(() => document.querySelector('#nbDays [data-nbd="2027-03-01"]').click()); await wait(h, 200); c = await card(h); check("a tap picks another Monday", c.date === "2027-03-01" && !c.off, c.date);
