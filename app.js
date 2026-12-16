@@ -4427,11 +4427,16 @@ function obFoot() {
    OB23: three dim shapes behind the pages move slower than the page (CSS, from --obs). */
 /* OB9: the goals you pick stand in a row in pick order; a new one flies up from its tile. */
 function obGstack() {
-  return ob.goals.length ? ob.goals.map((g, n) => `<span data-g="${g}"><em>${n + 1}</em>${esc((GOALS.find(x => x[0] === g) || [])[1] || g)}</span>`).join("") : "Pick all that fit. Your first pick leads.";
+  return ob.goals.length ? ob.goals.map((g, n) => `<span data-g="${g}"><em>${n + 1}</em><b>${esc((GOALS.find(x => x[0] === g) || [])[1] || g)}</b></span>`).join("") : "Pick all that fit. Your first pick leads.";
+}
+/* when many goals are picked, the later ones show only their number (it matches the number on the tile), so every pick stays in view (Kyle 16 Dec) */
+function obGfit(box) {
+  const ps = [...box.querySelectorAll("span")]; ps.forEach(p => p.classList.remove("sm"));
+  for (let i = ps.length - 1; i > 0 && box.scrollWidth > box.clientWidth + 1; i--) ps[i].classList.add("sm");
 }
 function obGstackFx(btn, g, added) {
   const box = $("obGstack"); if (!box) return;
-  box.innerHTML = obGstack(); const pill = box.querySelector(`[data-g="${g}"]`);
+  box.innerHTML = obGstack(); obGfit(box); const pill = box.querySelector(`[data-g="${g}"]`);
   if (!added || !pill || reduceMotion || !pill.animate) return;
   const a = btn.getBoundingClientRect(), p = pill.getBoundingClientRect();
   pill.animate([{ transform: `translate(${(a.left + a.width / 2 - p.left - p.width / 2).toFixed(0)}px,${(a.top + a.height / 2 - p.top).toFixed(0)}px) scale(1.5)`, opacity: .2 }, { transform: "translate(0,-4px) scale(1.06)", opacity: 1, offset: .75 }, { transform: "none", opacity: 1 }], { duration: 460, easing: "cubic-bezier(.3,.9,.4,1)" });
@@ -4461,11 +4466,11 @@ function obChipList() {
 function obChips() {
   const box = $("obChips"); if (!box) return;
   const k = OB[ob.step], list = k === "hello" ? [] : obChipList(), had = new Set([...box.children].map(c => c.dataset.k));
-  box.innerHTML = list.map(([c, t]) => `<span data-k="${c}">${esc(t)}</span>`).join("");
-  box.scrollLeft = box.scrollWidth; box.classList.toggle("sc", box.scrollLeft > 0);
+  // the name chip always stays first and in view: when the row is full, the oldest answers after it fold into one "+N" chip (Kyle 16 Dec)
+  const draw = cut => { box.innerHTML = list.map(([c, t], n) => n && n <= cut ? (n === 1 ? `<span data-k="more" class="obmore">+${cut}</span>` : "") : `<span data-k="${c}">${esc(t)}</span>`).join(""); };
+  let cut = 0; draw(0); while (box.scrollWidth > box.clientWidth + 1 && cut < list.length - 2) draw(++cut);
   if (reduceMotion) return;
   [...box.children].forEach(c => { if (!had.has(c.dataset.k) && c.animate) c.animate([{ transform: "translateY(46px) scale(.4)", opacity: 0 }, { transform: "translateY(-3px) scale(1.08)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 420, delay: 160, easing: "cubic-bezier(.3,1.2,.5,1)", fill: "backwards" }); });
-  box.scrollLeft = box.scrollWidth; box.classList.toggle("sc", box.scrollLeft > 0);
   if (k === "done" && !box.dataset.fin) { box.dataset.fin = "1";
     [...box.children].forEach((c, n) => c.animate && c.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${(box.clientWidth / 2 - c.offsetLeft - c.offsetWidth / 2).toFixed(0)}px,120px) scale(.5)`, opacity: 0 }], { duration: 520, delay: 250 + n * 80, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }));
     const pg = document.querySelector("#obStage .obpage:not(.out-f):not(.out-b)"); const d = 250 + box.children.length * 80 + 300;
@@ -4575,7 +4580,9 @@ function obPage() {
     const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches, ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
     const inst = standalone ? ""   // already installed: nothing to do, so no row
       : obInstall ? `<div class="obrow"><div><b>Add to home screen</b><span>Full screen, opens in one tap.</span></div><button type="button" class="obsmall" data-ob="install">Add</button></div>`
-      : ios ? `<div class="obrow col"><div><b>Add to home screen</b><span>Tap <svg class="ishare" viewBox="0 0 24 24" aria-label="Share"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg> then “Add to Home Screen”. It then opens full screen, like an app.</span></div></div>` : "";
+      : ios ? `<div class="obrow col"><div><b>Add to home screen</b><span>Tap <svg class="ishare" viewBox="0 0 24 24" aria-label="Share"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg> then “Add to Home Screen”. It then opens full screen, like an app.</span></div></div>`
+      // no install prompt from the browser (yet): say where the menu item is, so the step is never missing (Kyle 16 Dec)
+      : `<div class="obrow col"><div><b>Add to home screen</b><span>Open your browser menu (⋮ or ⋯) and tap “Install app” or “Add to Home screen”. It then opens full screen, like an app.</span></div></div>`;
     const tog = (key, l, d) => `<div class="obrow"><div><b>${l}</b><span>${d}</span></div><button type="button" class="obsw ${settings[key] !== false ? "on" : ""}" data-obsw="${key}" role="switch" aria-checked="${settings[key] !== false}" aria-label="${l}"><i></i></button></div>`;
     return `${st(0, `<h1>Set up your phone</h1>`)}${st(1, `<p class="oblead">Change any of it later in You.</p>`)}
       ${inst ? st(2, inst) : ""}${st(3, tog("sound", "Rest timer sound", "A beep when rest is over."))}${st(4, tog("haptics", "Vibration", "A small buzz when you save a set or pick an answer."))}
@@ -4624,7 +4631,7 @@ function obShow(swap) {
   pg.innerHTML = obPage(); if (!swap) obWords(pg);
   if (old && swap) { old.replaceWith(pg); pg.classList.remove("in-f", "in-b"); pg.classList.add("same"); }
   else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), 380); } stage.append(pg); stage.scrollTop = 0; }
-  wheelInit(pg); rankInit(pg); obFit(pg); obFoot(); obHop(pg.querySelector(".obstairs")); if (!swap) obType(pg);
+  wheelInit(pg); rankInit(pg); obFit(pg); if ($("obGstack")) obGfit($("obGstack")); obFoot(); obHop(pg.querySelector(".obstairs")); if (!swap) obType(pg);
   if (OB[ob.step] === "name" && !swap) { const i = $("obName"); i.addEventListener("input", () => { ob.name = i.value; obNameSize(i); const a = $("obAva"), t = esc(obInitials(i.value)); if (a && a.firstChild.textContent !== obInitials(i.value)) { a.innerHTML = `<span>${t}</span>`; a.classList.remove("tapped"); void a.offsetWidth; a.classList.add("tapped"); } obFoot(); }); setTimeout(() => i.focus({ preventScroll: true }), 60); }
 }
 /* the headline of a setup page rises word by word (motion lab A3) */

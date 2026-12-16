@@ -15,7 +15,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   await h.ev('ob.goals = ["muscle"]; ob.step = OB.indexOf("done"); obShow(); 1');
   await h.page.waitForTimeout(300);
   ok(await h.page.evaluate(() => document.getElementById("obChips").dataset.fin) === "1", "chips play the finale on the last page");
-  ok((await chips()).length >= 5, "goal chip is there on the last page");
+  ok((c2 => c2.some(t => /Build muscle/i.test(t)) && c2.reduce((a, t) => a + (/^\+\d+$/.test(t) ? +t.slice(1) : 1), 0) >= 5)(await chips()), "goal chip is there on the last page (older answers may fold into +N)");
   // batch C: goal row (OB9), stairs (OB12), word slot (OB18), typed reasons (OB24)
   await h.ev('ob.t = 0; ob.goals = []; ob.step = OB.indexOf("goals"); obShow(); 1'); await h.page.waitForTimeout(500);
   ok(/Pick all that fit/.test(await h.page.evaluate(() => document.getElementById("obGstack").textContent)), "goal row starts as the hint line");

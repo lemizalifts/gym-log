@@ -1697,3 +1697,9 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .obskins .thname{display:none}
 .obh3 #obSkinN{margin-left:6px;color:var(--ink);letter-spacing:.04em}
 .onboard{overflow-x:hidden}
+
+/* setup top rows never push answers out of view (Kyle 16 Dec): "+N" chip after the name; later goals show only their number */
+.obans span.obmore{color:var(--mut);border-style:dashed}
+.obgstack span.sm{padding:2px 3px}.obgstack span.sm b{display:none}
+.obgstack span b{font:inherit}
+.obgstack:has(.sm){gap:4px}.obgstack span.sm{padding:2px}
