@@ -1679,18 +1679,10 @@ input[data-a=reps][data-last].beat{background-image:linear-gradient(var(--amb,#E
 .sdnext{position:relative}.pfxstar{display:inline-block;vertical-align:middle;margin:-14px 0 -10px 4px;pointer-events:none}
 #top{position:sticky;overflow:hidden}.pfxaur{position:absolute;left:50%;top:0;transform:translateX(-50%);pointer-events:none;opacity:.35;z-index:0}#top .wrap{position:relative;z-index:1}
 
-/* last setup page: the 9 themes fit in one row, so the page never scrolls sideways (Kyle 16 Dec). The chosen name sits in the heading. */
-.obskins{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;overflow:visible;margin:0;padding:6px 0;scroll-snap-type:none}
-.obskins .thtile{flex:none;min-width:0}
-.obskins .thbg{height:auto;aspect-ratio:3/4;padding:5px 4px;border-radius:8px}
-.obskins .thcard{width:100%;height:100%;min-width:0}.obskins .thcard b{display:none}
-.obskins .thname{display:none}
-.obh3 #obSkinN{margin-left:6px;color:var(--ink);letter-spacing:.04em}
 .onboard{overflow-x:hidden}
 
 /* setup top rows never push answers out of view (Kyle 16 Dec): "+N" chip after the name; later goals show only their number */
 .obans span.obmore{color:var(--mut);border-style:dashed}
-.obgstack span.sm{padding:2px 3px}.obgstack span.sm b{display:none}
 .obgstack span b{font:inherit}
 .obgstack:has(.sm){gap:4px}.obgstack span.sm{padding:2px}
 /* powerlifting part 3: meet day (plMeetDay) and the scoreboard strip (RW1) */
@@ -1736,3 +1728,15 @@ input[data-a=reps][data-last].beat{background-image:linear-gradient(var(--amb,#E
 html[data-cv] .bdlv.lv4{background:#E8E8E8}
 html[data-motion=less] .badge.near,html[data-motion=less] .badge.lock::before{animation:none}
 .badge.lock:not(.flip){opacity:.75}.badge.lock.flip{opacity:1}
+
+/* last setup page: one theme row with Change; the sheet shows every theme at full size (Kyle 16 Dec 01:18) */
+.obthrow{gap:12px}.obthrow>div{flex:1;min-width:0}
+.obthsw{flex:none;width:44px}.obthsw .thbg{height:52px;border-radius:8px;padding:6px}.obthsw .thcard{width:100%;height:100%}.obthsw .thcard b{font-size:13px}
+.obthsheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;opacity:0;transition:opacity .25s}
+.obthsheet.on{opacity:1}
+.obthpanel{width:100%;max-height:88vh;overflow-y:auto;background:var(--bg);border-top:2px solid var(--line);border-radius:20px 20px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(40px);transition:transform .3s cubic-bezier(.2,.9,.3,1.1)}
+.obthsheet.on .obthpanel{transform:none}
+.obthhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.obthhead b{font:400 20px "Dela Gothic One",sans-serif;color:var(--ink)}
+.obthpanel .thtile{color:var(--ink)}.obthpanel .thbg{height:84px}
+.obgstack span.obgmore{padding:2px 9px;color:var(--mut);border-style:dashed}
+.obgstack span[hidden]{display:none}
