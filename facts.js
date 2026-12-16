@@ -523,310 +523,66 @@ giant armadillo|giant armadillos|45|a
 Spanish ibex|Spanish ibexes|61|a
 argali sheep|argali sheep|160|a`,
   templates: [
-    [
-    "t1",
-    "top",
-    "You just moved {thing}. {reps} times. That was your {lift} at {load}."
-    ],
-    [
-    "t2",
-    "top",
-    "{load} on {lift}? That's {thing}. Casual."
-    ],
-    [
-    "t3",
-    "top",
-    "{load} on {lift} today. That's {thing}. Go on, flex."
-    ],
-    [
-    "t4",
-    "top",
-    "Picture {thing}. Now picture lifting it {reps} times. You did that on {lift}."
-    ],
-    [
-    "t5",
-    "top",
-    "Your {lift} today was {load}. That's {thing}, and you did it {reps} times."
-    ],
-    [
-    "t6",
-    "top",
-    "Fun fact: at {load}, your {lift} was {thing}. You moved it {reps} times."
-    ],
-    [
-    "t7",
-    "top",
-    "If {thing} ever needs lifting, you're qualified. {load} on {lift} today."
-    ],
-    [
-    "t8",
-    "top",
-    "{reps} reps on {lift}, and every single one was {thing}. Wild."
-    ],
-    [
-    "s1",
-    "set",
-    "One set of {lift} ({setdesc}) moved {total}. That's {thing}. In one set!"
-    ],
-    [
-    "s2",
-    "set",
-    "Your best set today moved {total} on {lift}. Honestly, that's {thing}."
-    ],
-    [
-    "s3",
-    "set",
-    "One set of {lift}, start to finish: {total}. That's {thing} before you even sat up."
-    ],
-    [
-    "s4",
-    "set",
-    "{setdesc} on {lift} comes to {total}. You moved {thing} without leaving the machine."
-    ],
-    [
-    "s5",
-    "set",
-    "One set. {total}. Picture {thing}, because that's what {lift} just was."
-    ],
-    [
-    "l1",
-    "lift",
-    "{lift} alone came to {total} today ({sets} sets, {reps} reps). That's {thing}!"
-    ],
-    [
-    "l2",
-    "lift",
-    "Add up your {lift} sets and you moved {total}. In real life that's {thing}."
-    ],
-    [
-    "l3",
-    "lift",
-    "{sets} sets of {lift} and you've shifted {total}. That's {thing}. Not bad for one exercise."
-    ],
-    [
-    "l4",
-    "lift",
-    "Your {lift} today weighed in at {total}. That's {thing}. On one exercise."
-    ],
-    [
-    "l5",
-    "lift",
-    "{lift}, {sets} sets, {total}. You just moved {thing}. Let that land."
-    ],
-    [
-    "n1",
-    "ton",
-    "You moved {total} today. That's {thing}. Let that sink in."
-    ],
-    [
-    "n2",
-    "ton",
-    "Today you lifted {thing}. Not at once, but all {total} of it was you."
-    ],
-    [
-    "n3",
-    "ton",
-    "{total} today. If {thing} ever gets stuck somewhere, call yourself."
-    ],
-    [
-    "n4",
-    "ton",
-    "Add up every rep from today: {total}. You moved {thing}. In one session."
-    ],
-    [
-    "n5",
-    "ton",
-    "Picture {thing}. That's today's session: {total}, all moved by you."
-    ],
-    [
-    "n6",
-    "ton",
-    "{total} in one session. That's {thing}, one rep at a time."
-    ],
-    [
-    "w1",
-    "week",
-    "This week you've moved {total} so far. That's {thing}, and the week isn't over."
-    ],
-    [
-    "w2",
-    "week",
-    "Your week so far: {total}. That's {thing} you've shifted since Monday."
-    ],
-    [
-    "w3",
-    "week",
-    "{total} this week already. You've lifted {thing} and still have sessions left."
-    ],
-    [
-    "f1",
-    "life",
-    "Everything you've logged so far adds up to {total}. That's {thing}. You built that."
-    ],
-    [
-    "f2",
-    "life",
-    "Since you started, you've moved {total}. That's {thing}, and counting."
-    ],
-    [
-    "m1",
-    "moon",
-    "On the Moon, the push you put into {lift} ({load}) would lift {total}. That's {thing}. Gravity there is a sixth of ours."
-    ],
-    [
-    "m2",
-    "moon",
-    "Take today's {lift} to the Moon and you'd be lifting {thing} ({total}) with the same effort."
-    ],
-    [
-    "m3",
-    "moon",
-    "Moon you is terrifying. The same {lift} push ({load}) lifts {total} up there: {thing}."
-    ],
-    [
-    "r1",
-    "mars",
-    "On Mars, the push you put into {lift} ({load}) would lift {total}. That's {thing}."
-    ],
-    [
-    "r2",
-    "mars",
-    "Mars has about 38% of our gravity, so your {lift} push ({load}) moves {total} there: {thing}."
-    ],
-    [
-    "r3",
-    "mars",
-    "Mars you just lifted {thing}. Same {lift}, same effort, {total}."
-    ],
-    [
-    "a1",
-    "rep",
-    "Your average rep today moved {load}. So every rep, all {reps} of them, was {thing}."
-    ],
-    [
-    "a2",
-    "rep",
-    "{reps} reps at about {load} each. That's {thing}, again and again and again."
-    ],
-    [
-    "t9",
-    "top",
-    "Imagine picking up {thing}. Now do it {reps} times. That's your {lift} at {load}."
-    ],
-    [
-    "t10",
-    "top",
-    "Heaviest thing you touched today: {load} on {lift}. In other words, {thing}."
-    ],
-    [
-    "t11",
-    "top",
-    "{load} on {lift}. You basically picked up {thing} for fun."
-    ],
-    [
-    "s6",
-    "set",
-    "You didn't put {lift} down until you'd moved {total}. That's {thing}."
-    ],
-    [
-    "s7",
-    "set",
-    "One set of {lift}: {total}. Yes, really. That's {thing}."
-    ],
-    [
-    "s8",
-    "set",
-    "Best set of the day goes to {lift}: {total}, the weight of {thing}."
-    ],
-    [
-    "l6",
-    "lift",
-    "Every rep of {lift} today, added up: {total}. Say hello to {thing}."
-    ],
-    [
-    "l7",
-    "lift",
-    "{reps} reps of {lift} later, you've moved {total}. That's {thing}."
-    ],
-    [
-    "l8",
-    "lift",
-    "{lift} did the heavy lifting today: {total}. Picture {thing}."
-    ],
-    [
-    "n8",
-    "ton",
-    "Today's total: {total}. One person. {thing}. That's you."
-    ],
-    [
-    "n9",
-    "ton",
-    "You walked in, moved {thing} ({total}), and walked out. Normal day."
-    ],
-    [
-    "w4",
-    "week",
-    "Week check: {total}. You've now moved {thing}. Keep stacking."
-    ],
-    [
-    "w5",
-    "week",
-    "Put this week's sessions on a scale and you get {total}: {thing}."
-    ],
-    [
-    "f3",
-    "life",
-    "All your sessions together: {total}. You have now lifted {thing}. Seriously."
-    ],
-    [
-    "f4",
-    "life",
-    "Your all-time total just hit {total}: {thing}. It only goes up from here."
-    ],
-    [
-    "m4",
-    "moon",
-    "On the Moon, your {lift} today would have moved {thing}. Same push, {total}."
-    ],
-    [
-    "m5",
-    "moon",
-    "Your {load} {lift} is a {total} lift on the Moon. That's {thing}, space-style."
-    ],
-    [
-    "r4",
-    "mars",
-    "Take today's {lift} to Mars and the same push moves {thing} ({total})."
-    ],
-    [
-    "r5",
-    "mars",
-    "Your {load} {lift} is a {total} lift on Mars. That's {thing}."
-    ],
-    [
-    "a3",
-    "rep",
-    "Think about it: {reps} times today you moved {thing} ({load} a rep on average)."
-    ],
-    [
-    "p1",
-    "min",
-    "{mins} minutes in the gym, and every single minute you moved {thing} ({total} a minute)."
-    ],
-    [
-    "p2",
-    "min",
-    "Your pace today: {total} a minute for {mins} minutes. That's {thing}, every 60 seconds."
-    ],
-    [
-    "p3",
-    "min",
-    "For {mins} minutes straight you averaged {thing} a minute. That's {total}, on repeat."
-    ],
-    [
-    "p4",
-    "min",
-    "Every minute of today's {mins}, you shifted {total}. Picture {thing}, once a minute."
-    ]
-    ]
+    ["t1", "top", "Your heaviest set was {lift} at {load} for {reps} reps. {load} is the weight of {thing}."],
+    ["t2", "top", "Your top weight on {lift} was {load}, which is the weight of {thing}."],
+    ["t3", "top", "You lifted {load} on {lift} today. That is the weight of {thing}."],
+    ["t4", "top", "On {lift} you lifted {load} {reps} times. Each rep was the weight of {thing}."],
+    ["t5", "top", "Your {lift} today was {load} for {reps} reps. {load} is the weight of {thing}."],
+    ["t6", "top", "At {load}, your {lift} was the weight of {thing}. You lifted it {reps} times."],
+    ["t7", "top", "Your heaviest lift today was {load} on {lift}, which is the weight of {thing}."],
+    ["t8", "top", "You did {reps} reps on {lift} at {load}. Each rep was the weight of {thing}."],
+    ["s1", "set", "Your best set of {lift} ({setdesc}) moved {total} in total. That is the weight of {thing}."],
+    ["s2", "set", "Your best set today moved {total} on {lift}. That is the weight of {thing}."],
+    ["s3", "set", "One set of {lift} moved {total} in total, which is the weight of {thing}."],
+    ["s4", "set", "{setdesc} on {lift} comes to {total} in one set. That is the weight of {thing}."],
+    ["s5", "set", "Your biggest set was {lift}, with {total} moved in total. That is the weight of {thing}."],
+    ["l1", "lift", "Your {lift} sets came to {total} today ({sets} sets, {reps} reps). That is the weight of {thing}."],
+    ["l2", "lift", "All your {lift} sets together moved {total}, which is the weight of {thing}."],
+    ["l3", "lift", "{sets} sets of {lift} moved {total} in total. That is the weight of {thing}."],
+    ["l4", "lift", "Your {lift} today came to {total} in total, which is the weight of {thing}."],
+    ["l5", "lift", "{lift}: {sets} sets, {total} in total. That is the weight of {thing}."],
+    ["n1", "ton", "You moved {total} in total today. That is the weight of {thing}."],
+    ["n2", "ton", "All your sets today add up to {total}, which is the weight of {thing}."],
+    ["n3", "ton", "Today's total was {total}. That is the weight of {thing}."],
+    ["n4", "ton", "All the reps from today add up to {total}. That is the weight of {thing}."],
+    ["n5", "ton", "This session moved {total} in total, which is the weight of {thing}."],
+    ["n6", "ton", "You moved {total} in this session. That is the weight of {thing}."],
+    ["w1", "week", "You have moved {total} this week so far. That is the weight of {thing}."],
+    ["w2", "week", "Your total for this week so far is {total}, which is the weight of {thing}."],
+    ["w3", "week", "This week you have moved {total} so far, the weight of {thing}."],
+    ["f1", "life", "Everything you have logged adds up to {total}. That is the weight of {thing}."],
+    ["f2", "life", "Since you started, you have moved {total} in total, which is the weight of {thing}."],
+    ["m1", "moon", "The Moon's gravity is about one sixth of Earth's. The force you used on {lift} ({load}) would lift {total} there, which is the weight of {thing}."],
+    ["m2", "moon", "With the same force as your {lift} today ({load}), you could lift {total} on the Moon. That is the weight of {thing}."],
+    ["m3", "moon", "On the Moon, the force of your {lift} ({load}) would lift {total}, the weight of {thing}."],
+    ["r1", "mars", "On Mars, the force you used on {lift} ({load}) would lift {total}. That is the weight of {thing}."],
+    ["r2", "mars", "Mars has about 38% of Earth's gravity, so your {lift} force ({load}) would lift {total} there. That is the weight of {thing}."],
+    ["r3", "mars", "With the same force as your {lift} today, you could lift {total} on Mars, the weight of {thing}."],
+    ["a1", "rep", "Your average rep today moved {load}. That is the weight of {thing}, and you did {reps} reps."],
+    ["a2", "rep", "You did {reps} reps at an average of {load}. Each rep was the weight of {thing}."],
+    ["t9", "top", "Your {lift} at {load} is the weight of {thing}. You did {reps} reps."],
+    ["t10", "top", "The heaviest weight you used today was {load} on {lift}. That is the weight of {thing}."],
+    ["t11", "top", "{load} on {lift} is the weight of {thing}."],
+    ["s6", "set", "Your biggest set of {lift} moved {total} in total, which is the weight of {thing}."],
+    ["s7", "set", "One set of {lift} moved {total}. That is the weight of {thing}."],
+    ["s8", "set", "Your best set of the day was {lift} with {total} in total, the weight of {thing}."],
+    ["l6", "lift", "All your reps of {lift} today add up to {total}. That is the weight of {thing}."],
+    ["l7", "lift", "{reps} reps of {lift} moved {total} in total, which is the weight of {thing}."],
+    ["l8", "lift", "{lift} moved the most weight today: {total} in total, the weight of {thing}."],
+    ["n8", "ton", "Today's total was {total}, which is the weight of {thing}."],
+    ["n9", "ton", "Your session total today was {total}. That is the weight of {thing}."],
+    ["w4", "week", "Your week total so far is {total}. That is the weight of {thing}."],
+    ["w5", "week", "This week's sessions add up to {total}, which is the weight of {thing}."],
+    ["f3", "life", "All your sessions together add up to {total}. That is the weight of {thing}."],
+    ["f4", "life", "Your all-time total is now {total}, which is the weight of {thing}."],
+    ["m4", "moon", "Your {lift} today would lift {total} on the Moon with the same force. That is the weight of {thing}."],
+    ["m5", "moon", "Your {load} {lift} equals a {total} lift on the Moon, which is the weight of {thing}."],
+    ["r4", "mars", "Your {lift} today would lift {total} on Mars with the same force. That is the weight of {thing}."],
+    ["r5", "mars", "Your {load} {lift} equals a {total} lift on Mars, which is the weight of {thing}."],
+    ["a3", "rep", "Your {reps} reps today averaged {load} each, which is the weight of {thing}."],
+    ["p1", "min", "You trained for {mins} minutes and moved {total} a minute on average. That is the weight of {thing} each minute."],
+    ["p2", "min", "Your average pace today was {total} a minute for {mins} minutes, the weight of {thing} each minute."],
+    ["p3", "min", "Over {mins} minutes you moved an average of {total} a minute. That is the weight of {thing}."],
+    ["p4", "min", "In each of today's {mins} minutes you moved {total} on average, which is the weight of {thing}."]
+  ]
 };
