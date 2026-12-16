@@ -340,6 +340,26 @@ async function ensureGrid() {
 }
 /* Daily BM = "Day marks" (Kyle's V1 = B, 16 Dec): the night marks and the accepted deload / maintenance weeks go to the sheet,
    so that a new phone has them. One more column, once per sheet. */
+/* EQ5 (16 Dec 2026), once per sheet: Library AH:AL hold the credit of the 5 new muscles and Weekly Review BQ:BU count their
+   weekly hard sets (weeks 1-12, rows 8-19) with the same formula as Y:AQ. Library I / Weekly Review AF now mean the
+   gastrocnemius. No column moves, so every other formula stays as it is. */
+const EQ5_NEW = ["Lower back", "Neck", "Hip flexors", "Shins", "Calves - soleus"];
+async function ensureEq5Cols() {
+  const g = ls.get("gl.eq5cols", {}), sid = settings.sheetId; if (!sid || g[sid]) return;
+  const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), P = t => (m.sheets || []).find(z => z.properties.title === t)?.properties;
+  const lib = P("Library"), wr = P("Weekly Review"); if (!lib || !wr) return;
+  const req = [];
+  if (lib.gridProperties.columnCount < 38) req.push({ appendDimension: { sheetId: lib.sheetId, dimension: "COLUMNS", length: 38 - lib.gridProperties.columnCount } });
+  if (wr.gridProperties.columnCount < 73) req.push({ appendDimension: { sheetId: wr.sheetId, dimension: "COLUMNS", length: 73 - wr.gridProperties.columnCount } });
+  if (req.length) await api("POST", ":batchUpdate", { requests: req });
+  const fx = r => ["AH", "AI", "AJ", "AK", "AL"].map(c => `=SUMPRODUCT(Library!$${c}$5:$${c}$150,INDEX(Library!$V$5:$AG$150,0,$A${r}))`);
+  await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [
+    { range: "Library!I4", values: [["Calves - gastrocnemius"]] }, { range: "Library!AH4:AL4", values: [EQ5_NEW] },
+    { range: "'Weekly Review'!AF6", values: [["Sets: Calves - gastrocnemius"]] }, { range: "'Weekly Review'!BQ5", values: [["Hard sets, muscles added 16 Dec 2026"]] },
+    { range: "'Weekly Review'!BQ6:BU6", values: [EQ5_NEW.map(n => "Sets: " + n)] },
+    { range: "'Weekly Review'!BQ8:BU19", values: Array.from({ length: 12 }, (_, k) => fx(8 + k)) }] });
+  g[sid] = 1; ls.set("gl.eq5cols", g);
+}
 async function ensureMarksCol() {
   const g = ls.get("gl.grid65", {}), sid = settings.sheetId; if (!sid || g[sid]) return;
   const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), sh = (m.sheets || []).find(z => z.properties.title === "Daily")?.properties; if (!sh) return;
@@ -355,17 +375,17 @@ function migHardW() {
   enqueue([{ range: "Log!W5:W700", values: Array.from({ length: 696 }, (_, k) => [HARDW(k + 5)]) }]).then(ok => { if (ok) { const m = ls.get("gl.migWstr2", {}); m[sid] = 1; ls.set("gl.migWstr2", m); } });
 }
 /* EQ1 (16 Dec 2026): the catalogue credits now follow the Equipment and Exercises Encyclopedia. Once per sheet, each Library
-   row whose name is a catalogue name or one of its other names takes the catalogue credit (columns B:T). Rows with any other
+   row whose name is a catalogue name or one of its other names takes the catalogue credit (columns B:T and, since EQ5, AH:AL; flag gl.migCred2). Rows with any other
    name keep the credit the person set. */
 function migCred() {
-  const mig = ls.get("gl.migCred1", {}), sid = settings.sheetId; if (!sid || mig[sid] || !D.lib) return;
+  const mig = ls.get("gl.migCred2", {}), sid = settings.sheetId; if (!sid || mig[sid] || !D.lib || !ls.get("gl.eq5cols", {})[sid]) return;
   const w = [];
   D.lib.forEach((v, i) => { const e = v && v[0] && catMatch(v[0]); if (!e) return;
-    const old = MUSC.map((_, k) => num(v[1 + k]) || 0); if (old.every((c, k) => c === e.cred[k])) return;
-    e.cred.forEach((c, k) => v[1 + k] = String(c)); w.push({ range: `Library!B${LIB0 + i}:T${LIB0 + i}`, values: [e.cred] }); });
-  if (!w.length) { mig[sid] = 1; ls.set("gl.migCred1", mig); return; }
+    const old = libCredOf(v); if (old.every((c, k) => c === e.cred[k])) return;
+    libCredSet(v, e.cred); w.push(...libCredRanges(LIB0 + i, e.cred)); });
+  if (!w.length) { mig[sid] = 1; ls.set("gl.migCred2", mig); return; }
   ls.set("gl.cache", D);
-  enqueue(w).then(ok => { if (ok) { const m = ls.get("gl.migCred1", {}); m[sid] = 1; ls.set("gl.migCred1", m); } });
+  enqueue(w).then(ok => { if (ok) { const m = ls.get("gl.migCred2", {}); m[sid] = 1; ls.set("gl.migCred2", m); } });
 }
 function migHunger() {
   const mh = ls.get("gl.migHung", {});
@@ -377,7 +397,8 @@ function migHunger() {
 async function loadAll() {
   await ensureGrid();
   try { await ensureMarksCol(); } catch (_) {}
-  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BM177", "'Weekly Review'!A7:BP31", "Library!A5:U400", "Tape!A5:H200", "'Weekly Review'!A3:BP6"]);
+  try { await ensureEq5Cols(); } catch (_) {}
+  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BM177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6"]);
   const cardioWas = D ? D.cardio : undefined, histWas = D ? D.hist : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
@@ -388,7 +409,7 @@ async function loadAll() {
   setTimeout(() => loadGyms(), 0);     // gyms follow the sheet (Gyms tab), so a new phone has them
   migCred();   // before digest, so this load already counts the new credits
   digest();
-  try { if (await syncReview()) [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BP31", "'Weekly Review'!A3:BP6"]); } catch (_) {}   // next load tries again
+  try { if (await syncReview()) [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); } catch (_) {}   // next load tries again
   ls.set("gl.cache", D);
   // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
   // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
@@ -974,7 +995,7 @@ const maxWeek = () => rows.reduce((a, x) => Math.max(a, x.week), 0);
 function weekVolLine(w) {
   if (w < 1) return "";
   const plan = regionPlan(w), done = Object.fromEntries(REGIONS.map(r => [r, 0]));
-  for (const x of rows.filter(y => y.week === w && loggedSets(y))) { const e = (D.lib || []).find(v => v && v[0] === x.plain); if (!e) continue; REGIONS.forEach((r, k) => done[r] += (num(x.hard) || 0) * (num(e[1 + k]) || 0)); }
+  for (const x of rows.filter(y => y.week === w && loggedSets(y))) { const e = (D.lib || []).find(v => v && v[0] === x.plain); if (!e) continue; REGIONS.forEach((r, k) => done[r] += (num(x.hard) || 0) * (num(e[lcol(k)]) || 0)); }
   const g = [["Chest", ["Chest - upper", "Chest - mid/lower"]], ["Quads", ["Quads - vasti"]], ["Back", ["Lats", "Upper back"]]];
   return `<div class="wvol">${g.map(([n, rs]) => { const d = rs.reduce((a, r) => a + done[r], 0), pl = rs.reduce((a, r) => a + plan[r], 0); return `<span><b>${n}</b> ${fmtKg(Math.round(d))}/${fmtKg(Math.round(pl))}<i style="width:${pl ? Math.min(100, 100 * d / pl) : 0}%"></i></span>`; }).join("")}</div>`;
 }
@@ -1315,10 +1336,10 @@ function coach(x) {
 }
 const fmtRir = t => (Number.isInteger(t) ? t : t.toFixed(1)).toString();
 /* warm-up: only the first exercise of each muscle group in today's session */
-const MGROUP = ["Chest","Chest","Quads","Quads","Hamstrings","Legs","Glutes","Calves","Shoulders","Shoulders","Shoulders","Back","Back","Back","Arms","Arms","Arms","Arms","Abs"];
+const MGROUP = ["Chest","Chest","Quads","Quads","Hamstrings","Legs","Glutes","Calves","Shoulders","Shoulders","Shoulders","Back","Back","Back","Arms","Arms","Arms","Arms","Abs","Back","Back","Abs","Calves","Calves"];
 function exInfo(x) {
   const e = (D.lib || []).find(v => v && v[0] === x.plain); if (!e) return { group: null, compound: false };
-  const c = Array.from({ length: 19 }, (_, k) => num(e[1 + k]) || 0); const mx = Math.max(...c); if (!mx) return { group: null, compound: false };
+  const c = libCredOf(e); const mx = Math.max(...c); if (!mx) return { group: null, compound: false };
   return { group: MGROUP[c.indexOf(mx)], compound: c.filter(v => v >= 0.5).length >= 2 };
 }
 const WU_RAMP = [[[0.75, 4]], [[0.5, 5], [0.8, 3]], [[0.5, 5], [0.7, 3], [0.85, 2]]];   // 10+ reps, 6-9 reps, 5 or fewer
@@ -1864,7 +1885,7 @@ function machParse(data) {
   const ratio = +a[3] > 0 && +a[3] <= 4 ? +a[3] : 1, start = Math.abs(+a[4]) <= 200 ? +a[4] || 0 : 0, step = nn(a[5]), bar = nn(a[6]);
   return { name, vr: str(a[2], 40).replace(/@/g, ""), ratio, start, step: step !== "" && step > 0 && step <= 50 ? step : "", bar: bar !== "" && bar >= 0 && bar <= 100 ? bar : "",
     unit: UNITS.some(u => u[0] === a[7]) ? a[7] : "", tags: str(a[8], 60).split(",").filter(t => EQTAGS.some(e => e[0] === t)).join(","), sides: ["each", "uni"].includes(a[9]) ? a[9] : "",
-    setup: str(a[10], 120), demo: /^https:\/\/[^\s"'<>]{4,200}$/.test(a[11] || "") ? a[11] : "", cred: Array.isArray(a[12]) && a[12].length === 19 && a[12].every(v => +v >= 0 && +v <= 1) ? a[12].map(Number) : null };
+    setup: str(a[10], 120), demo: /^https:\/\/[^\s"'<>]{4,200}$/.test(a[11] || "") ? a[11] : "", cred: Array.isArray(a[12]) && (a[12].length === 19 || a[12].length === 24) && a[12].every(v => +v >= 0 && +v <= 1) ? a[12].map(Number) : null };
 }
 const machFacts = p => [p.tags && p.tags.split(",").map(t => (EQTAGS.find(e => e[0] === t) || [, t])[1]).join(" · "), p.unit && "Shows " + (UNITS.find(u => u[0] === p.unit) || [, p.unit])[1], p.ratio !== 1 && "Pulley ratio " + p.ratio, p.start ? "Start load " + fmtKg(p.start) + " kg" : "", p.step !== "" && "Step " + fmtKg(p.step), p.bar !== "" && "Bar or sled " + fmtKg(p.bar) + " kg", p.sides === "each" && "Load typed per side"].filter(Boolean);
 function machSheet(html, title) {
@@ -1999,7 +2020,7 @@ document.addEventListener("click", async ev => {
   ev.stopImmediatePropagation(); const el = $("stealsheet");
   if (b.dataset.act === "stealclose") return el.classList.remove("on");
   b.disabled = true; b.textContent = "Adding…";
-  for (const e of el._w.ex) { if (Array.isArray(e[5]) && e[5].length === 19 && e[5].some(Number)) await ensureLibrary(e[0], e[5].map(Number)); await addExercise(e[0], +e[1] || 3, e[2] || "8-12", e[3] || "1-2"); }
+  for (const e of el._w.ex) { if (Array.isArray(e[5]) && (e[5].length === 19 || e[5].length === 24) && e[5].some(Number)) await ensureLibrary(e[0], MUSC.map((_, k) => +e[5][k] || 0)); await addExercise(e[0], +e[1] || 3, e[2] || "8-12", e[3] || "1-2"); }
   el.classList.remove("on");
 });
 const isDl = w => w === 9 || (settings.deloadW || []).includes(w);   // week 9 of the plan, or a deload week the person accepted in the review (R7)
@@ -2179,7 +2200,7 @@ $("tSkip").onclick = () => { ls.del("gl.rest"); clearInterval(tInt); $("timer").
 
 /* ================= PROGRESS ================= */
 const RV = { week: 0, start: 1, bw: 2, chg: 3, kcal: 4, prot: 5, steps: 6, sleep: 7, rest: 8, rec: 9, hrv: 10, rhr: 11, sessions: 23 };
-const REGIONS = ["Chest - upper","Chest - mid/lower","Quads - vasti","Quads - rectus femoris","Hamstrings","Adductors","Glutes","Calves","Front delts","Side delts","Rear delts","Lats","Upper back","Traps","Biceps","Triceps - long head","Triceps - lateral/medial","Forearms","Abs"];
+const REGIONS = ["Chest - upper","Chest - mid/lower","Quads - vasti","Quads - rectus femoris","Hamstrings","Adductors","Glutes","Calves - gastrocnemius","Front delts","Side delts","Rear delts","Lats","Upper back","Traps","Biceps","Triceps - long head","Triceps - lateral/medial","Forearms","Abs","Lower back","Neck","Hip flexors","Shins","Calves - soleus"];
 const PRI = new Set(["Chest - upper","Chest - mid/lower","Quads - vasti","Lats","Upper back"]);
 /* Sunday review groups = the person's own top 3 muscles (settings.priority). The Weekly Review keeps 3 group slots;
    a slot keeps its columns (index, suggestion, decision, soreness average, Daily soreness column) and only its muscle,
@@ -2484,7 +2505,7 @@ function viewProgress() {
     <div class="hint">${esc(tgt("Calorie advice"))}</div></section>`;
   S.weight = h; h = "";
   // sets per region
-  const vals = REGIONS.map((n, k) => [n, num(rv(w, 24 + k)) || 0]);
+  const vals = REGIONS.map((n, k) => [n, num(rv(w, k < 19 ? 24 + k : 68 + k - 19)) || 0]).filter(([, v], k) => k < 19 || v > 0);   // EQ5 regions (Weekly Review BQ:BU) show once they have sets
   const mx = Math.max(10, ...vals.map(v => v[1]));
   h += `<section class="card"><h2>Hard sets this week</h2><div class="sub">Sessions done: ${esc(rv(w, RV.sessions) || "0")}. Red = priority muscles.</div><div class="bars">${vals.map(([n, v]) => `<div class="bar ${PRI.has(n) ? "p" : ""}"><span>${esc(n)}</span><span class="tr2"><i style="width:${100 * v / mx}%"></i></span><span class="v">${v ? (Math.round(v * 10) / 10) : "–"}</span></div>`).join("")}</div></section>`;
   S.sets = h; h = "";
@@ -2657,7 +2678,7 @@ document.addEventListener("click", async ev => {
    Program D (keeps its tags) and Q. One batch, so the sheet never holds half a rename. */
 async function renameLift(from, to, cred) {
   const data = [], rep = v => String(v || "").replace(from, to);
-  const li = libRowOf(from); if (li >= 0) { const v = D.lib[li]; v[0] = to; cred.forEach((c, k) => v[1 + k] = String(c)); data.push({ range: `Library!A${LIB0 + li}:T${LIB0 + li}`, values: [[textSafe(to), ...cred]] }); }
+  const li = libRowOf(from); if (li >= 0) { const v = D.lib[li]; v[0] = to; libCredSet(v, cred); data.push({ range: `Library!A${LIB0 + li}`, values: [[textSafe(to)]] }, ...libCredRanges(LIB0 + li, cred)); }
   if (to !== from) {
     const mi = machRow(from); if (mi >= 0) { D.mach[mi][0] = to; data.push({ range: `Machines!A${mi + 2}`, values: [[textSafe(to)]] }); }
     (D.log || []).forEach((v, k) => { if (!v) return; const r = k + 5;
@@ -2841,7 +2862,7 @@ function badges() {
 function regionPlan(w) {
   // planned weekly sets per region = sum over the week's exercises of sets x credit
   const plan = Object.fromEntries(REGIONS.map(r => [r, 0]));
-  for (const x of rows.filter(y => y.week === w)) { const e = (D.lib || []).find(v => v && v[0] === x.plain); if (!e) continue; REGIONS.forEach((r, k) => plan[r] += x.sets * (num(e[1 + k]) || 0)); }
+  for (const x of rows.filter(y => y.week === w)) { const e = (D.lib || []).find(v => v && v[0] === x.plain); if (!e) continue; REGIONS.forEach((r, k) => plan[r] += x.sets * (num(e[lcol(k)]) || 0)); }
   return plan;
 }
 /* ================= ME =================
@@ -3574,15 +3595,21 @@ async function swapForward(x) {
     data.push({ range: `Log!AA${y.r}`, values: [[name]] }, { range: `Log!T${y.r}`, values: [[textSafe(y.notes)]] }); }
   x._fwdDone = ys.length; ls.set("gl.cache", D); render(); await enqueue(data);
 }
-const MUSC = ["Chest - upper","Chest - mid/lower","Quads - vasti","Quads - rectus femoris","Hamstrings","Adductors","Glutes","Calves","Front delts","Side delts","Rear delts","Lats","Upper back","Traps","Biceps","Triceps - long head","Triceps - lateral/medial","Forearms","Abs"];
+const MUSC = ["Chest - upper","Chest - mid/lower","Quads - vasti","Quads - rectus femoris","Hamstrings","Adductors","Glutes","Calves - gastrocnemius","Front delts","Side delts","Rear delts","Lats","Upper back","Traps","Biceps","Triceps - long head","Triceps - lateral/medial","Forearms","Abs","Lower back","Neck","Hip flexors","Shins","Calves - soleus"];
 /* built-in catalogue (exercises.js): listed next to the person's Library; written to the Library tab only when used */
-const CAT_K = ["cu", "cm", "qv", "qr", "hm", "ad", "gl", "ca", "fd", "sd", "rd", "la", "ub", "tr", "bi", "tl", "tm", "fa", "ab"];
+const CAT_K = ["cu", "cm", "qv", "qr", "hm", "ad", "gl", "ca", "fd", "sd", "rd", "la", "ub", "tr", "bi", "tl", "tm", "fa", "ab", "lb", "nk", "hf", "sh", "so"];
+/* Library credit columns: the first 19 muscles in B:T, the 5 added by EQ5 (16 Dec 2026: lower back, neck, hip flexors,
+   shins, calves - soleus) in AH:AL, after the weekly-set columns V:AG, so no sheet formula moves. */
+const LIBX = 33, lcol = k => k < 19 ? 1 + k : LIBX + k - 19;
+const libCredOf = v => MUSC.map((_, k) => num((v || [])[lcol(k)]) || 0);
+function libCredSet(v, cred) { while (v.length < LIBX + 5) v.push(""); cred.forEach((c, k) => v[lcol(k)] = String(c)); }
+const libCredRanges = (row, cred) => [{ range: `Library!B${row}:T${row}`, values: [cred.slice(0, 19)] }, { range: `Library!AH${row}:AL${row}`, values: [MUSC.slice(19).map((_, k) => cred[19 + k] || 0)] }];
 const CAT = (window.GN_EXERCISES || []).map(([name, c, tags, al]) => { const cred = CAT_K.map(() => 0); String(c).split(" ").forEach(t => { const [k, h] = t.split(":"), i = CAT_K.indexOf(k); if (i >= 0) cred[i] = h ? 0.5 : 1; }); return { name, cred, tags, al: al || "", cat: true }; });
 const catOf = n => CAT.find(e => e.name.toLowerCase() === String(n).toLowerCase());
 /* name first, then the other names (aliases) */
 const catMatch = n => { const q = String(n).toLowerCase().trim(); return catOf(q) || CAT.find(e => e.al && e.al.toLowerCase().split(" · ").includes(q)); };
 const catList = () => { const have = new Set([...libList(), ...altList()].map(e => e.name.toLowerCase())); return CAT.filter(e => !have.has(e.name.toLowerCase())); };
-const libList = () => (D.lib || []).filter(v => v[0]).map(v => ({ name: v[0], cred: MUSC.map((_, k) => num(v[1 + k]) || 0) }));
+const libList = () => (D.lib || []).filter(v => v[0]).map(v => ({ name: v[0], cred: libCredOf(v) }));
 const credText = c => MUSC.map((m, k) => c[k] ? (c[k] === 1 ? m : m + " ½") : "").filter(Boolean).join(", ");
 let pick = null;
 function openPicker(mode, x) {
@@ -3617,7 +3644,7 @@ function drawPicker() {
 }
 function simil(a, b) { let d = 0, na = 0, nb = 0; for (let k = 0; k < a.length; k++) { d += a[k] * b[k]; na += a[k] * a[k]; nb += b[k] * b[k]; } return na && nb ? d / Math.sqrt(na * nb) : 0; }
 /* muscle filter for exercise lists: a lift is in a group when it is a main muscle there (credit 1), or the group holds its biggest credit */
-const FGRP = [["Chest", [0, 1]], ["Back", [11, 12, 13]], ["Shoulders", [8, 9, 10]], ["Arms", [14, 15, 16, 17]], ["Quads", [2, 3]], ["Hams + glutes", [4, 5, 6]], ["Calves", [7]], ["Abs", [18]]];
+const FGRP = [["Chest", [0, 1]], ["Back", [11, 12, 13, 19, 20]], ["Shoulders", [8, 9, 10]], ["Arms", [14, 15, 16, 17]], ["Quads", [2, 3]], ["Hams + glutes", [4, 5, 6]], ["Calves", [7, 22, 23]], ["Abs", [18, 21]]];
 const inGrp = (cred, g) => { const ix = (FGRP.find(f => f[0] === g) || [])[1]; if (!ix) return true; const mx = Math.max(...cred); return ix.some(k => cred[k] === 1 || (mx > 0 && cred[k] === mx)); };
 const fgrpChips = (cur, attr) => `<div class="chips fgrp" role="group" aria-label="Filter by muscle"><button type="button" data-${attr}="" class="${cur ? "" : "on"}">All</button>${FGRP.map(([g]) => `<button type="button" data-${attr}="${esc(g)}" class="${cur === g ? "on" : ""}">${esc(g)}</button>`).join("")}</div>`;
 const normQ = t => String(t || "").toLowerCase().replace(/[()\-–,]/g, " ").replace(/\s+/g, " ").trim();
@@ -3663,8 +3690,8 @@ async function ensureLibrary(name, cred) {
   if (libList().some(e => e.name.toLowerCase() === name.toLowerCase())) return;
   let i = (D.lib || []).findIndex(v => !v || !v[0]); if (i < 0) i = (D.lib || []).length;
   if (LIB0 + i > LIBN) return;
-  (D.lib = D.lib || [])[i] = [name, ...cred.map(String)]; ls.set("gl.cache", D);
-  await enqueue([{ range: `Library!A${LIB0 + i}:T${LIB0 + i}`, values: [[name, ...cred]] }]);
+  const v = [name], c = MUSC.map((_, k) => cred[k] || 0); libCredSet(v, c); (D.lib = D.lib || [])[i] = v; ls.set("gl.cache", D);
+  await enqueue([{ range: `Library!A${LIB0 + i}`, values: [[name]] }, ...libCredRanges(LIB0 + i, c)]);
 }
 function alertMsg(t) { $("banner").innerHTML = `<div class="msg bad">${esc(t)}</div>`; }
 document.addEventListener("click", async ev => {
@@ -5197,7 +5224,7 @@ function baseRows(list) {   // list: this lift's logged rows, oldest first
   if (cal.length) return { use: cal.slice(-2), building: !baseDone() };
   return { use: list.slice(0, 2), building: list.length < 2 };
 }
-const libCred = n => { const v = (D.lib || []).find(r => r && r[0] === n); return v ? MUSC.map((_, k) => num(v[1 + k]) || 0) : null; };
+const libCred = n => { const v = (D.lib || []).find(r => r && r[0] === n); return v ? libCredOf(v) : null; };
 // window: "now" = last 28 days of training, "start" = first session of each lift, "best" = all time
 function strength(win = "now") {
   const logged = vrows().filter(y => loggedSets(y) && num(y.load) != null);
@@ -6861,7 +6888,7 @@ document.addEventListener("click", async ev => {
    Shares the app's globals (classic scripts share one global scope). */
 const PB_GROUPS = {   // group -> Library muscle indexes that count as direct work
   Chest: [0, 1], Back: [11, 12], Quads: [2, 3], Hamstrings: [4], Glutes: [6], Shoulders: [9, 10],
-  Biceps: [14], Triceps: [15, 16], Calves: [7], Abs: [18]
+  Biceps: [14], Triceps: [15, 16], Calves: [7, 23], Abs: [18]
 };
 const PB_PRI = [["Chest", ["Chest"]], ["Back", ["Back"]], ["Quads", ["Quads"]], ["Shoulders", ["Shoulders"]], ["Arms", ["Biceps", "Triceps"]], ["Hamstrings + glutes", ["Hamstrings", "Glutes"]], ["Calves", ["Calves"]]];
 const PB_VOL = { new: { pri: 12, grow: 9, low: 4 }, int: { pri: 18, grow: 12, low: 5 }, adv: { pri: 24, grow: 14, low: 5 } };   // weekly fractional sets at the peak

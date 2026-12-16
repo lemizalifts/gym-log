@@ -1,6 +1,6 @@
 const { open, check } = require('../lib.js');
 // 1.133.0 (EQ1): catalogue credits follow the encyclopedia, and once per sheet each Library row with a catalogue name or other name takes that credit.
-(async () => { const h = await open({ now: '2026-12-14T09:00:00', hash: '#train', token: true, ls: { 'gl.migCred1': {} },
+(async () => { const h = await open({ now: '2026-12-14T09:00:00', hash: '#train', token: true, ls: { 'gl.migCred2': {} },
     mut: D => { D.lib = [["Pec deck", "0.5", "1", ...Array(17).fill("0")], ["Rope pushdown", ...Array(15).fill("0"), "0.5", "1", "0", "0"], ["Chin-up", ...Array(11).fill("0"), "1", "0", "0", "1", "0", "0", "0", "0"], ["My own lift", "1", ...Array(18).fill("0")], ["Kettlebell swing", ...Array(4).fill("0"), "1", "0", "1", ...Array(12).fill("0")]]; } });
   const cat = n => h.ev(`(catMatch(${JSON.stringify(n)}) || {}).name || null`);
   check('Kyle\'s name "Pec deck" finds Machine fly', await cat('Pec deck') === 'Machine fly');
@@ -14,7 +14,7 @@ const { open, check } = require('../lib.js');
   check('EQ6: kettlebell swing gives at most half a set', (await cred('Kettlebell swing')).split(' ').every(v => +v <= 0.5));
   await h.ev('migCred()'); await h.page.waitForTimeout(300);
   const w = h.writes.join(' ');
-  check('migration writes the changed Library rows', /Library!B5:T5/.test(w) && /Library!B6:T6/.test(w) && /Library!B7:T7/.test(w) && /Library!B9:T9/.test(w), w.slice(0, 300));
+  check('migration writes the changed Library rows', /Library!B5:T5/.test(w) && /Library!B6:T6/.test(w) && /Library!B7:T7/.test(w) && /Library!B9:T9/.test(w) && /Library!AH5:AL5/.test(w), w.slice(0, 300));
   check('a name that is not in the catalogue keeps its credit', !/Library!B8:T8/.test(w));
   check('the app counts the new credit at once', await h.ev('libList().find(e => e.name === "Chin-up").cred[14]') === 0.5);
   const n = h.writes.length; await h.ev('migCred()'); await h.page.waitForTimeout(300);
