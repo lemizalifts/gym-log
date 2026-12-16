@@ -2387,9 +2387,11 @@ function viewProgress() {
   S.prs = `<section class="card"><h2>Personal bests</h2>${prList.length ? `<div class="plist">${prList.map(x => `<button type="button" data-hist="${esc(x.plain)}"><b>${esc(nice(x.plain))}</b><span>${x.week === 0 ? "Intro" : "Week " + x.week} · ${esc(setsText(x))}</span></button>`).join("")}</div>` : `<p class="sub">No bests yet. A best is a first set that beats every earlier session of that exercise.</p>`}</section>`;
   const exs = [...new Set(rows.filter(loggedSets).map(x => x.plain))].sort();
   S.exlist = `<section class="card"><details class="more big"><summary><h2>Every exercise</h2><span class="sub">${exs.length} · tap for history</span></summary><div class="plist exgrid">${exs.map(n => `<button type="button" data-hist="${esc(n)}"><b>${esc(nice(n))}</b><span>${(k => k + (k === 1 ? " session" : " sessions"))(sessionsOf({ plain: n, week: 99, day: "D6" }).length)}</span></button>`).join("") || `<p class="sub">Nothing logged yet.</p>`}</div></details></section>`;
-  const st = streaks(), bd = badges(), recs = records(), bdNew = ls.get("gl.badgesNew", []) || [];
+  const st = streaks(), bd = badges(), recs = records(), bdNew = ls.get("gl.badgesNew", []) || [], bdWhen = ls.get("gl.badgeWhen", {}) || {};
   S.streak = `<section class="card"><div class="kpis"><div class="kpi kfire">${streakFire(st.train)}<div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
-    ${[...new Set(bd.map(b => b[0]))].map(f => `<div class="bdfam"><b>${f}</b><div class="badges">${bd.filter(b => b[0] === f).map(([, n, ok, r]) => `<span class="badge ${ok ? "ok" : "lock"}${ok && bdNew.includes(n) ? " bnew" : ""}" ${ok && bdNew.includes(n) ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : ""} style="--rc:${rarityCol(r)}" title="${RARITY_N[r]}">${ok ? "✓ " : ""}${esc(n)}</span>`).join("")}</div></div>`).join("")}
+    ${[...new Set(bd.map(b => b[0]))].map(f => { const fb = bd.filter(b => b[0] === f), lv = bdLevel(f, fb);
+      return `<div class="bdfam"><b>${f}${lv.k ? ` <em class="bdlv lv${lv.k}${lv.up ? " up" : ""}">${lv.n}</em>` : ""}</b><div class="badges">${fb.map(([, n, ok, r, p, how]) => { const nw = ok && bdNew.includes(n), back = (ok ? "Earned" + (bdWhen[n] ? " " + new Date(bdWhen[n] + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "") + " · " : "") + how;
+        return `<span class="badge ${ok ? "ok" : "lock"}${nw ? " bnew" : ""}${!ok && p >= 0.8 ? " near" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}"><i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}</span>`; }).join("")}</div></div>`; }).join("")}
     <div class="rlegend">${RARITY.map((_, k) => `<span><i style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = `<section class="card"><h2>Records</h2><p class="sub">New bests, and bests on a hard day (low sleep, red recovery, a deficit, a comeback).</p>${recs.length ? `<div class="plist">${recs.slice(0, 12).map(r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(nice(keyOf(r.y)) + (vk(r.y) ? " @ " + vk(r.y) : ""))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${r.y.week === 0 ? "Intro" : "Week " + r.y.week} · ${r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : ""}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`).join("")}</div>` : `<p class="sub">No records yet.</p>`}</section>`;
   const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
@@ -2621,13 +2623,14 @@ function streaks() {
 }
 /* unlock pop-up: a badge earned since the last check shows for a few seconds. The first check on a phone only
    records what is already earned, so old badges never pop up. */
-const BADGE_VER = 3;   // raise when badges are added, so ones already earned from old logs are recorded without a pop-up
+const BADGE_VER = 4;   // raise when badges are added, so ones already earned from old logs are recorded without a pop-up
 let bdQueue = [];
 function badgeCheck() {
   if (!D || !rows.length) return;
   const key = "gl.badgesSeen", seen = ls.get(key, null), now = badges().filter(b => b[2]).map(b => b[1]), newVer = ls.get("gl.badgeVer", 0) !== BADGE_VER;
   ls.set(key, [...new Set([...(seen || []), ...now])]); ls.set("gl.badgeVer", BADGE_VER); if (!seen || newVer) return;
   const fresh = now.filter(n => !seen.includes(n)); if (!fresh.length) return;
+  const when = ls.get("gl.badgeWhen", {}) || {}; fresh.forEach(n => { when[n] = isoDay(today0()); }); ls.set("gl.badgeWhen", when);
   ls.set("gl.badgesNew", [...new Set([...ls.get("gl.badgesNew", []), ...fresh])].slice(-30));   // these shake on Progress until tapped
   const idle = !bdQueue.length; bdQueue.push(...fresh); if (idle) badgeShow();
 }
@@ -2636,7 +2639,23 @@ document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-bnew]"); if (!b) return;
   ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(n => n !== b.dataset.bnew));
   b.classList.remove("bnew"); b.removeAttribute("data-bnew"); b.removeAttribute("role"); b.removeAttribute("tabindex"); b.removeAttribute("aria-label");
+  if (b.querySelector(".bb")) { b.setAttribute("data-bflip", ""); b.setAttribute("role", "button"); b.setAttribute("tabindex", "0"); }
   haptic("ok"); celebrate(b, 16); pfxAt(b, "pickups/chest-open", {}, { ramp: "gold", scale: 1.1, speed: 1.7, dy: -34 });   // PX2
+});
+/* BD5: each badge family has a metal level from the share of its badges you hold: Bronze, Silver, Gold, then Prism for all.
+   The level name spins once the first time it is shown higher. */
+const BD_LV = [["", 0], ["Bronze", 0.01], ["Silver", 0.4], ["Gold", 0.75], ["Prism", 1]];
+function bdLevel(f, fb) {
+  const share = fb.filter(b => b[2]).length / fb.length; let k = 0; BD_LV.forEach(([, t], i) => { if (share >= t && t > 0) k = i; });
+  const seen = ls.get("gl.bdLv", {}) || {}, up = k > (seen[f] || 0) && f in seen; if (seen[f] !== k) { seen[f] = k; ls.set("gl.bdLv", seen); }
+  return { k, n: BD_LV[k][0], up };
+}
+/* BD8: tap a badge and it flips to show how it is earned: the rule, your number, and the day (for badges earned from 1.107 on) */
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-bflip]"); if (!b) return;
+  const go = () => { b.classList.toggle("flip"); haptic("tap"); };
+  if (reduceMotion || !b.animate) return go();
+  b.animate([{ transform: "none" }, { transform: "rotateX(90deg)" }], { duration: 140, easing: "ease-in" }).onfinish = () => { go(); b.animate([{ transform: "rotateX(-90deg)" }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.3,1.4,.5,1)" }); };
 });
 // one pop-up at a time, 3 s each; more than 3 waiting become one "and N more"
 function badgeShow() {
@@ -2660,19 +2679,31 @@ function badges() {
   const ratio = re => Math.max(0, ...done.filter(x => re.test(x.plain)).map(x => { const bw = bwAt(dIndexOf(x)); return sessE1(x, { bw: false }, bw).e1 / bw; }));
   const pull = done.filter(x => /pull-?up|chin-?up/i.test(x.plain) && !/assist|band/i.test(x.plain)), pullMax = Math.max(0, ...pull.flatMap(x => x.s.map(z => +z.reps || 0)));
   const B = [];
-  const add = (f, list) => list.forEach(([n, ok, r]) => B.push([f, n, !!ok, r]));
-  add("Sessions", [[1, 0], [10, 0], [25, 1], [50, 2], [100, 3], [250, 4]].map(([n, r]) => [n === 1 ? "First session" : n + " sessions", sessions >= n, r]));
-  add("Full weeks in a row", [[1, 0], [2, 1], [4, 2], [8, 3], [12, 4]].map(([n, r]) => [n === 1 ? "Full week" : n + " full weeks", bestRun >= n, r]));
-  add("Check-in streak", [[7, 1], [30, 2], [100, 4]].map(([n, r]) => [n + "-day check-in streak", st.check >= n, r]));
-  add("New bests", [[1, 0], [10, 1], [25, 2], [50, 3], [100, 4]].map(([n, r]) => [n === 1 ? "First new best" : n + " new bests", bests >= n, r]));
-  add("Hard sets", [[100, 1], [500, 2], [1000, 3], [5000, 5]].map(([n, r]) => [n.toLocaleString("en-GB") + " hard sets", hard >= n, r]));
-  add("Strength", [[1, 1], [2, 2], [3, 3], [4, 4]].map(([k, r]) => ["First muscle " + TIERS[k][0], top >= k, r]).concat([[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["Overall " + TIERS[k][0], ov >= k, r])));
-  add("Blocks", [["Life-adjusted record", recs.some(r => r.kind !== "best"), 1], ["Deload done", dayRows(9, "D1").some(loggedSets), 2], ["Block finished", [1,2,3,4,5,6,7,8,9].every(fullW), 3]]);
+  // [family, name, earned, rarity, progress 0-1, how: the rule and your number, shown on the back of the badge]
+  const add = (f, list) => list.forEach(([n, ok, r, p, how]) => B.push([f, n, !!ok, r, ok ? 1 : Math.max(0, Math.min(1, +p || 0)), how || ""]));
+  const of = (have, need, unit) => [have / need, `${unit}: ${(+have).toLocaleString("en-GB")} of ${(+need).toLocaleString("en-GB")}`];
+  add("Sessions", [[1, 0], [10, 0], [25, 1], [50, 2], [100, 3], [250, 4]].map(([n, r]) => [n === 1 ? "First session" : n + " sessions", sessions >= n, r, ...of(sessions, n, "Sessions logged")]));
+  add("Full weeks in a row", [[1, 0], [2, 1], [4, 2], [8, 3], [12, 4]].map(([n, r]) => [n === 1 ? "Full week" : n + " full weeks", bestRun >= n, r, ...of(bestRun, n, "Best run of weeks with every planned set")]));
+  add("Check-in streak", [[7, 1], [30, 2], [100, 4]].map(([n, r]) => [n + "-day check-in streak", st.check >= n, r, ...of(st.check, n, "Check-in days in a row")]));
+  add("New bests", [[1, 0], [10, 1], [25, 2], [50, 3], [100, 4]].map(([n, r]) => [n === 1 ? "First new best" : n + " new bests", bests >= n, r, ...of(bests, n, "New bests")]));
+  add("Hard sets", [[100, 1], [500, 2], [1000, 3], [5000, 5]].map(([n, r]) => [n.toLocaleString("en-GB") + " hard sets", hard >= n, r, ...of(Math.round(hard), n, "Hard sets")]));
+  add("Strength", [[1, 1], [2, 2], [3, 3], [4, 4]].map(([k, r]) => ["First muscle " + TIERS[k][0], top >= k, r, Math.max(0, top) / k, "Best muscle now: " + (top >= 0 ? TIERS[top][0] : "no score yet")]).concat([[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["Overall " + TIERS[k][0], ov >= k, r, Math.max(0, ov) / k, "Overall now: " + (ov >= 0 ? TIERS[ov][0] : "no score yet")])));
+  const fullN = [1,2,3,4,5,6,7,8,9].filter(fullW).length;
+  add("Blocks", [["Life-adjusted record", recs.some(r => r.kind !== "best"), 1, 0, "A best on a hard day: low sleep, red recovery, a deficit or a comeback"], ["Deload done", dayRows(9, "D1").some(loggedSets), 2, 0, "Log the deload week"], ["Block finished", fullN === 9, 3, ...of(fullN, 9, "Full weeks in this block")]]);
+  // BD6 new badges (Kyle's lab 2 picks). Dawn patrol needs the time of day of a session, which the Log does not hold, so it is not here.
+  const sess = [...new Set(done.map(x => dIndexOf(x)))].sort((a, b) => a - b), gap = Math.max(0, ...sess.slice(1).map((v, k) => v - sess[k]));
+  const lenSets = done.filter(x => modsOf(x.name).some(m => m === "LP" || m === "SH")).length;
+  const ssN = new Set(done.filter(x => /\(SS-[A-Z]\)/.test(x.name)).map(x => x.week + "|" + x.day + "|" + x.name.match(/\(SS-([A-Z])\)/)[1])).size;
+  const topKg = Math.max(0, ...done.flatMap(x => x.s.filter(z => z.reps !== "").map(z => sLoad(x, z) || 0)));
+  add("Milestones", [["Comeback", gap >= 14, 1, 0, "Train again after 14 or more days off. Longest gap so far: " + gap + " days"],
+    ["Deep end", lenSets >= 20, 2, ...of(lenSets, 20, "Lengthened finishers (partials or stretch holds)")],
+    ["Tag team", ssN >= 10, 1, ...of(ssN, 10, "Supersets done")],
+    ["First 100 kg lift", topKg >= 100, 2, ...of(Math.round(topKg), 100, "Heaviest set, kg")]]);
   const rb = ratio(/bench press/i), rs = ratio(/(?<!split |hack |belt |goblet |sissy )squat\b/i), rd = ratio(/^(?!.*romanian).*deadlift/i);
   // best reps in one set of a bodyweight move (assisted, banded, machine, knee and incline versions do not count)
   const repMax = re => Math.max(0, ...done.filter(x => re.test(x.plain) && !/assist|band|machine|knee|incline|kneel/i.test(x.plain)).flatMap(x => x.s.map(z => +z.reps || 0)));
-  const bwr = (label, re, steps) => { const m = repMax(re); return steps.map(([n, r]) => [n === 1 ? "First " + label.replace(/s$/, "") : n + " " + label, m >= n, r]); };
-  add("Bodyweight", [["First pull-up", pullMax >= 1, 1], ["10 pull-ups", pullMax >= 10, 3], ["20 pull-ups", pullMax >= 20, 4], ["30 pull-ups", pullMax >= 30, 5],
+  const bwr = (label, re, steps) => { const m = repMax(re); return steps.map(([n, r]) => [n === 1 ? "First " + label.replace(/s$/, "") : n + " " + label, m >= n, r, ...of(m, n, "Best " + label + " in a set")]); };
+  add("Bodyweight", [["First pull-up", pullMax >= 1, 1, ...of(pullMax, 1, "Best pull-ups in a set")], ["10 pull-ups", pullMax >= 10, 3, ...of(pullMax, 10, "Best pull-ups in a set")], ["20 pull-ups", pullMax >= 20, 4, ...of(pullMax, 20, "Best pull-ups in a set")], ["30 pull-ups", pullMax >= 30, 5, ...of(pullMax, 30, "Best pull-ups in a set")],
     ...bwr("push-ups", /push-?up|press-?up/i, [[10, 0], [25, 1], [50, 3], [75, 4], [100, 5]]),
     ...bwr("dips", /\bdips?\b/i, [[10, 1], [20, 2], [30, 3], [50, 5]]),
     ...bwr("inverted rows", /inverted row/i, [[10, 0], [20, 2], [30, 4]]),
@@ -2680,9 +2711,9 @@ function badges() {
     ...bwr("muscle-ups", /muscle-?up/i, [[1, 3], [10, 5]]),
     ...bwr("hanging leg raises", /hanging (leg|knee) raise|toes[- ]to[- ]bar/i, [[10, 1], [20, 3]])]);
   // estimated 1RM ÷ bodyweight; goals to aim for; top steps are flat numbers just under the best raw ratios on record (2026: bench 2.96x, squat 4.81x, deadlift 5.16x).
-  add("Bench × bodyweight", [[1, 0], [1.25, 1], [1.5, 2], [2, 4], [2.5, 5]].map(([x, r]) => ["Bench " + x + "×", rb >= x, r]));
-  add("Squat × bodyweight", [[1.5, 0], [2, 1], [2.5, 2], [3, 3], [3.5, 4], [4, 4], [4.5, 5]].map(([x, r]) => ["Squat " + x + "×", rs >= x, r]));
-  add("Deadlift × bodyweight", [[2, 0], [2.5, 1], [3, 2], [3.5, 3], [4, 4], [4.5, 4], [5, 5]].map(([x, r]) => ["Deadlift " + x + "×", rd >= x, r]));
+  add("Bench × bodyweight", [[1, 0], [1.25, 1], [1.5, 2], [2, 4], [2.5, 5]].map(([x, r]) => ["Bench " + x + "×", rb >= x, r, rb / x, "Best estimated 1RM: " + fmtKg(rb) + "× bodyweight"]));
+  add("Squat × bodyweight", [[1.5, 0], [2, 1], [2.5, 2], [3, 3], [3.5, 4], [4, 4], [4.5, 5]].map(([x, r]) => ["Squat " + x + "×", rs >= x, r, rs / x, "Best estimated 1RM: " + fmtKg(rs) + "× bodyweight"]));
+  add("Deadlift × bodyweight", [[2, 0], [2.5, 1], [3, 2], [3.5, 3], [4, 4], [4.5, 4], [5, 5]].map(([x, r]) => ["Deadlift " + x + "×", rd >= x, r, rd / x, "Best estimated 1RM: " + fmtKg(rd) + "× bodyweight"]));
   const kept = ls.get("gl.badgesSeen", []) || []; B.forEach(b => { if (kept.includes(b[1])) b[2] = true; });
   return B;
 }
