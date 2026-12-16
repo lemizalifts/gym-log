@@ -1704,6 +1704,27 @@ html[data-cv=tritan] .mb-ss{--c:#1f9346;--cl:#949438}html[data-cv=tritan] .mb-lp
 .obgstack span.sm{padding:2px 3px}.obgstack span.sm b{display:none}
 .obgstack span b{font:inherit}
 .obgstack:has(.sm){gap:4px}.obgstack span.sm{padding:2px}
+/* powerlifting part 3: meet day (plMeetDay) and the scoreboard strip (RW1) */
+.plhead{font:700 15px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.06em;margin:18px 4px 2px;opacity:.75}
+.plx .platt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}.plx .platt>div{display:grid;gap:3px}.plx .platt .num{font-size:22px;line-height:1}
+.plx .plodd{display:block;height:6px;border:1.5px solid var(--ink);border-radius:3px;overflow:hidden;background:var(--card)}.plx .plodd i{display:block;height:100%}
+.plx .plodd.ok i{background:#3CCB7F}.plx .plodd.warn i{background:#E8B400}.plx .plodd.bad i{background:#FF6B6B}
+.plx .plwu{display:grid;grid-template-columns:96px 1fr 48px;gap:8px;align-items:stretch;margin-top:10px}.plx .plwu .plbox{margin:0;text-align:center;display:grid;padding:6px}.plx .plwu .btn{min-height:64px;font-size:20px;margin:0}
+.plx .plrail{position:relative;margin-top:12px;padding-left:58px}.plx .plrail::before{content:"";position:absolute;left:47px;top:14px;bottom:14px;border-left:3px solid var(--ink)}
+.plx .plrail>div{position:relative;min-height:42px;display:flex;align-items:center}.plx .plrail .plat{position:absolute;left:-58px;width:36px;text-align:right;font:700 15px "Barlow Condensed",sans-serif}
+.plx .plrail>div>i{position:absolute;left:-19px;width:13px;height:13px;border-radius:50%;border:3px solid var(--ink);background:var(--card)}
+.plx .plrail>div>div{flex:1;padding:0 8px}.plx .plrail .num{font-size:19px}.plx .plrail .done{opacity:.38}.plx .plrail .done>i{background:var(--ink)}
+.plx .plrail .now>i{width:19px;height:19px;left:-22px;background:#FF5A1F}.plx .plrail .now>div{border:2px solid var(--ink);border-radius:8px;padding:6px 8px;background:var(--bg);display:grid;gap:3px}.plx .plrail .now .num{font-size:26px}.plx .plrail .now .plchip{justify-self:start}
+.plx .platt9 td.cur{background:#FFE3D6;color:#0D0D0F}.plx .platt9 td.miss{text-decoration:line-through;color:#B3133F}.plx .platt9 td.todo{opacity:.5}.plx .platt9 td{font-size:17px}
+.plx .plbox .chips{margin-top:10px}.plx .plbox .chips button{min-height:52px}
+.plx .plkit{display:grid;gap:4px;margin-top:8px}.plx .plkit button{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;text-align:left;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);padding:4px 10px;font:600 14px Inter,sans-serif}
+.plx .plkit button>span:first-child{width:18px}.plx .plkit button>span:nth-child(2){flex:1}.plx .plkit button.on{border-color:var(--ink);background:var(--ink);color:var(--bg)}.plx .plkit .plchip{font-size:11px;padding:3px 7px;background:#fff}
+.cpa .cpa-strip{position:relative;margin:8px 0 22px}.cpa .cpa-sg{display:grid;grid-template-columns:repeat(10,1fr);border:1.5px solid var(--ink);border-radius:4px;overflow:hidden}
+.cpa .cpa-sg button{min-height:26px;padding:0;margin:0;border:0;border-radius:0;border-left:1px solid var(--ink);box-shadow:none}.cpa .cpa-sg button:first-child{border-left:0}.cpa .cpa-sg button.on{box-shadow:inset 0 0 0 3px var(--ink)}
+.cpa .cpa-you{position:absolute;top:-5px;height:36px;border-left:3px solid var(--ink);pointer-events:none}.cpa .cpa-yt{position:absolute;top:31px;transform:translateX(-50%);font:700 11px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;pointer-events:none}
+.cpa .cpa-note{display:flex;gap:10px;align-items:center;border:2px solid var(--ink);border-radius:8px;padding:8px;margin-bottom:6px}.cpa .cpa-note b{font:700 18px/1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.cpa .cpa-me{font:700 11px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;background:var(--ink);color:var(--bg);border-radius:999px;padding:3px 7px}
+.cpa [data-cpk]{cursor:pointer}
 
 /* badges (lab 2 picks BD3 BD4 BD5 BD8) */
 .badge{position:relative;overflow:hidden;perspective:300px}

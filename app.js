@@ -2330,7 +2330,7 @@ function viewProgress() {
   const sub = ["overview", "strength", "pl", "body", "review"].includes(subRoute) ? subRoute : "overview";
   $("top").innerHTML = head("Progress", `Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}`,
     `<div class="row2">${stepper("pdown", "pup", w === 0 ? "Intro" : "Week " + w)}</div>${segs("progress", sub, [["overview", "Overview"], ["strength", "Strength"], ["pl", "SBD"], ["body", "Body"], ["review", "Review"]])}`);
-  if (sub === "pl") { $("view").innerHTML = plView(); return; }   // powerlifting section, part 1
+  if (sub === "pl") { $("view").innerHTML = plView(); gemsOn($("view")); return; }   // powerlifting section, part 1
   let h = "";
   const S = {};
   // week in a nutshell
@@ -5246,6 +5246,8 @@ function gemsOn(root) {
   root.querySelectorAll("canvas.cgem").forEach(c => { gemIO.observe(c); GNGEM.draw(c, +c.dataset.gem, gemCol(+c.dataset.gem), 1); });
   setTimeout(() => { if (!gemRaf) gemRaf = requestAnimationFrame(gemTick); }, 50);
 }
+let cpaSel = null;
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-cpk]"); if (!b) return; cpaSel = +b.dataset.cpk; if (typeof haptic === "function") haptic("tap"); render(); });
 function compCard() {
   const L = compData(), sex = settings.std === "f" ? "women's" : "men's";
   if (!L.length) return `<section class="card comp"><h2>Competition levels</h2><p class="sub">Log a squat, bench press or deadlift (or a weightlifting or strongman lift) to see its level at a meet.</p></section>`;
@@ -5259,10 +5261,14 @@ function compCard() {
   const lvl = p => `<span class="cpa-lv">${esc(COMP_LV[p.k][0])}${p.est[p.k] ? ' <i class="cest" title="Our own estimate: meet results for this level are thin">est.</i>' : ""}</span>`;
   const att = p => [0.91, 0.96, 1].map(f => r25(p.kg * f));
   const cls = (T || L[0]).open ? "open class" : esc((T || L[0]).cls) + " kg class";
-  const hero = (P, big) => `<div class="cpa-hero${big ? "" : " sm"}"><div><span class="num">${kgT(P.kg)}</span><small>kg${big ? "" : " " + esc(P.label.toLowerCase())}</small></div>${compGem(P.k, big ? 5 : 3)}</div>${lvl(P)}${bar(P)}<div class="cpa-nx">${nextTxt(P)}</div>`;
+  // RW1 (Kyle, powerlifting lab round 2): the ten-colour strip under the total with your marker; tap a block or a gem and the note names that level
+  const strip = P => { const lo = P.cut[P.k] || 0, hi = P.next != null ? P.cut[P.next] : lo, f = hi > lo ? Math.max(0, Math.min(1, (P.kg - lo) / (hi - lo))) : 1, pos = Math.min(99.5, (P.k + f) * 10), sel = cpaSel == null ? P.k : cpaSel;
+    return `<div class="cpa-strip"><div class="cpa-sg">${COMP_LV.map((l, k) => `<button type="button" data-cpk="${k}" aria-label="${esc(l[0])}" aria-pressed="${k === sel}" class="${k === sel ? "on" : ""}" style="background:${k === 9 && !cvOn() ? COMP_PRISM : compBg(k)}"></button>`).join("")}</div><i class="cpa-you" style="left:${pos}%"></i><span class="cpa-yt" style="left:${pos}%">You</span></div>
+      <div class="cpa-note">${compGem(sel, 2)}<div><b>${esc(COMP_LV[sel][0])}</b>${sel === P.k ? ' <span class="cpa-me">You</span>' : ""}<div class="sub">${sel ? (P.cut[sel] ? "Total from " + kgT(P.cut[sel]) + " kg" : "No meet data for this level") : "The start"}${sel > P.k && P.cut[sel] ? " · " + kgT(P.cut[sel] - P.kg) + " kg to go" : ""}</div></div></div>`; };
+  const hero = (P, big) => `<div class="cpa-hero${big ? "" : " sm"}"><div><span class="num">${kgT(P.kg)}</span><small>kg${big ? "" : " " + esc(P.label.toLowerCase())}</small></div><span data-cpk="${P.k}">${compGem(P.k, big ? 5 : 3)}</span></div>${lvl(P)}${big && P.key === "pl_total" ? strip(P) : bar(P)}<div class="cpa-nx">${nextTxt(P)}</div>`;
   return `<section class="card comp cpa"><div class="nutlabel">${T ? esc(T.label) : "Competition lifts"} · ${cls}</div>
     ${T ? hero(T, true) : ""}${tots.slice(1).map(P => hero(P, false)).join("")}
-    <div class="cpa-tiles${lifts.length < 3 ? " few" : ""}">${lifts.map(p => `<div class="cpa-t"><div class="cpa-th"><span class="cpa-l">${esc(tag(p))}</span>${compGem(p.k, 3)}</div><span class="num">${kgT(p.kg)}</span>${lvl(p)}${bar(p)}<small>${nextTxt(p)}</small>
+    <div class="cpa-tiles${lifts.length < 3 ? " few" : ""}">${lifts.map(p => `<div class="cpa-t"><div class="cpa-th"><span class="cpa-l">${esc(tag(p))}</span><span data-cpk="${p.k}">${compGem(p.k, 3)}</span></div><span class="num">${kgT(p.kg)}</span>${lvl(p)}${bar(p)}<small>${nextTxt(p)}</small>
       <div class="cpa-att">${att(p).map((a, i) => `<div><i>${["1st", "2nd", "3rd"][i]}</i><b>${kgT(a)}</b></div>`).join("")}</div>${p.b && p.b.tng ? `<small class="cpa-tng">From touch-and-go sets. Log a paused set for meet form.</small>` : ""}</div>`).join("")}</div>
     <details class="more cpa-key"><summary>Level key</summary><div class="cpa-keyg">${COMP_LV.map((l, i) => `<div>${compGem(i)}<span>${esc(l[0])}</span></div>`).join("")}</div>
       <p class="hint">Estimated 1-rep max from your best set of 10 reps or fewer, against ${sex} meet results in your class. Level 1 is under 80% of a typical local meet win and level 2 is 80% up to it. Levels 3 to 7 are typical winning (or podium) lifts at ${COMP_LV.slice(2, 7).map(l => esc(l[0])).join(", ")} meets. ${esc(COMP_LV[7][0])} is world top 10, ${esc(COMP_LV[8][0])} the best active lifter and ${esc(COMP_LV[9][0])} the world record. <b>est.</b> = our own estimate where meet results are thin.</p>
@@ -5373,6 +5379,60 @@ function plWeight(meet) {
 const plChips = (act, opts, cur) => `<div class="chips eq" style="--n:${opts.length}">${opts.map(([v, l]) => `<button type="button" data-pl="${act}" data-v="${v}" class="${String(cur) === String(v) ? "on" : ""}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join("")}</div>`;
 const plPlates = w => { const p = platesFor((w - 20) / 2); return w > 20 ? "Each side: " + (p.out.join(" + ") || "–") + (p.left > 0.01 ? " (" + plKg(p.left) + " kg short with your plates)" : "") : "Bar only"; };
 
+/* Powerlifting section, part 3: meet day. Picked by Kyle in the powerlifting lab, 15-16 Dec 2026:
+   attempt plan by meet style with a make chance (WS1), work back from a goal total (WS3), warm-up room as a rail moved by
+   a lifter count (RX2), attempts where only the referees' call moves the plan (RW3), kit list (XT4).
+   The make chance is our own rough curve (95% of the max goes about 9 times in 10, 100% about 6 in 10), not research.
+   Saved: settings.pl.style, settings.pl.att {d, res, w, take}, settings.pl.kit; the lifter count is kept on this phone (gl.plwu). */
+const PL_STYLE = { safe: ["Bank it", [0.90, 0.95, 0.985], "Nine good lifts first. Best for a first meet or a qualifying total."], std: ["Standard", [0.91, 0.96, 1], "An opener you could triple, a 3rd attempt at your estimated max."], send: ["Send it", [0.92, 0.975, 1.025], "A 3rd attempt above your estimated max. A PR if it goes."] };
+const PL_KIT = [["Singlet", 1], ["Belt", 1], ["Knee sleeves", 1], ["Wrist wraps", 1], ["Lifting shoes", 1], ["Long socks for the deadlift", 1], ["T-shirt, plain", 1], ["Membership card and ID", 0], ["Food and drink for the day", 0], ["Chalk and a towel", 0]];
+const PL_WU = [[0, 8, 24], [0.38, 5, 20], [0.55, 3, 16], [0.7, 2, 12], [0.82, 1, 8], [0.91, 1, 4]];
+let plGoalTot = 0, plWuLift = "", plTotT = 0;
+const plOdds = (w, e) => Math.max(2, Math.min(99, Math.round(100 / (1 + Math.exp((w / e * 100 - 100.8) / 2.1)))));
+const plOddCls = c => c > 80 ? "ok" : c > 50 ? "warn" : "bad";
+const plStyleK = () => PL_STYLE[plCfg().style] ? plCfg().style : "std";
+const plAtt = o => PL_STYLE[plStyleK()][1].map(f => r25(o.e1 * f));
+function plWuLadder(op) { return PL_WU.map(([f, r, at], i) => ({ w: i ? Math.max(25, plN25(op * f)) : 20, r, at })).filter((x, i, a) => !i || x.w < op && x.w > a[i - 1].w).concat([{ w: op, r: 1, at: 0, op: 1 }]); }
+function plMeetDay(D0, have, meet) {
+  const cfg = plCfg(), sk = plStyleK(), full = have.length === 3, ord = PL_KEYS.filter(k => D0[k]);
+  let h = `<h3 class="plhead">Meet day${meet ? ` · ${meet.days === 0 ? "today" : meet.days + " day" + (meet.days === 1 ? "" : "s") + " out"}` : ""}</h3>`;
+  // attempt plan by meet style (WS1)
+  const A = ord.map(k => ({ k, o: D0[k], att: plAtt(D0[k]) })), tot9 = A.reduce((a, x) => a + x.att[2], 0), PT = full ? compPlace("pl_total", tot9, bwAt()) : null;
+  h += `<section class="card plx"><h2>Attempt plan</h2>${plChips("style", Object.entries(PL_STYLE).map(([k, v]) => [k, v[0]]), sk)}<p class="sub plgap">${PL_STYLE[sk][2]}</p>
+    ${A.map(x => `<div class="plbox"><div class="plrow"><b class="num plmid">${PL_NAME[x.k]}</b><span class="sub">max ${plKg(x.o.e1)}</span></div><div class="platt">${x.att.map((w, i) => { const c = plOdds(w, x.o.e1); return `<div><span class="sub">${["Opener", "2nd", "3rd"][i]}</span><b class="num">${plKg(w)}</b><i class="plodd ${plOddCls(c)}"><i style="width:${c}%"></i></i><span class="sub">${c}% make</span></div>`; }).join("")}</div></div>`).join("")}
+    ${full ? `<div class="plrow plgap"><div><div class="nutlabel">Total if 9 for 9</div><span class="num plbig">${plKg(tot9)}</span> <span class="plunit">kg</span></div>${PT ? `<div class="plright">${compGem(PT.k, 3)}<div class="sub">${esc(COMP_LV[PT.k][0])}</div></div>` : ""}</div>` : ""}
+    <p class="hint">Make chance: our own rough curve from the percent of your estimated max (95% goes about 9 times in 10, 100% about 6 in 10). A guide, not research. Attempts round down to 2.5 kg.</p></section>`;
+  // work back from a goal total (WS3)
+  if (full) { const sum = A.reduce((a, x) => a + x.o.e1, 0), g = plGoalTot || plUp25(sum), PG = compPlace("pl_total", g, bwAt());
+    h += `<section class="card plx"><h2>Goal total</h2><label class="plrange"><span>Goal <b>${plKg(g)} kg</b>${PG ? " · " + esc(COMP_LV[PG.k][0]) : ""}</span><input type="range" data-plf="gtot" min="${plN25(sum * 0.9)}" max="${plN25(sum * 1.08)}" step="2.5" value="${g}" aria-label="Goal total"></label>
+      <table class="t pltab"><tr><th>Lift</th><th>3rd needed</th><th>% max</th><th>Make</th></tr>${A.map(x => { const w = plUp25(x.o.e1 / sum * g), c = plOdds(w, x.o.e1); return `<tr><td><b>${PL_NAME[x.k]}</b></td><td class="n">${plKg(w)}</td><td class="n">${(w / x.o.e1 * 100).toFixed(0)}%</td><td class="n"><span class="plchip ${plOddCls(c)}">${c}%</span></td></tr>`; }).join("")}</table>
+      <p class="sub plgap">${g <= sum * 0.985 ? "In reach today. Plan it as a Bank it meet." : g <= sum * 1.01 ? "A full day: every 3rd attempt at your max." : `You need about <b>${plKg(g - sum)} kg</b> more across the three lifts. That is a training block, not a meet-day jump.`}</p>
+      <p class="hint">The goal is split across the lifts by your current maxes.</p></section>`; }
+  // warm-up room: a rail moved by a lifter count (RX2)
+  const wl = D0[plWuLift] ? plWuLift : ord[0], op = plAtt(D0[wl])[0], L = plWuLadder(op), out = Math.max(0, Math.min(30, ls.get("gl.plwu", 24))), cur = Math.max(0, L.filter(x => out <= x.at).length - 1);
+  h += `<section class="card plx"><h2>Warm-up room</h2>${plChips("wul", ord.map(k => [k, PL_NAME[k]]), wl)}
+    <div class="plwu"><div class="plbox"><span class="sub">Lifts out</span><b class="num plbig">${out}</b></div><button type="button" class="btn" data-pl="wu" data-v="-1">Lifter done</button><button type="button" class="btn alt" data-pl="wu" data-v="1" aria-label="Undo">↶</button></div>
+    <div class="plrail">${L.map((x, i) => `<div class="${i < cur ? "done" : i === cur ? "now" : ""}"><span class="plat">${x.at}</span><i></i><div><b class="num">${plKg(x.w)} × ${x.r}${x.op ? " · opener" : ""}</b>${i === cur ? `<span class="plchip ok">${x.op && out === 0 ? "You are up" : "Now"}</span><div class="sub">${esc(plPlates(x.w))}</div>` : ""}</div></div>`).join("")}</div>
+    <p class="hint">Left column: lifts before yours when the set starts. Tap Lifter done each time someone in your flight lifts. Meets run late, so the count is the trigger, not the clock. ${out === 24 ? "" : `<button type="button" class="linkbtn" data-pl="wu" data-v="reset">Start again at 24</button>`}</p></section>`;
+  // attempts: the plan holds (RW3). Only the referees' call moves the plan.
+  if (full) { const cfgA = cfg.att && cfg.att.s === sk ? cfg.att : (cfg.att = { s: sk, res: [], take: 0 }), res = cfgA.res, W = [];
+    for (let i = 0; i < 9; i++) { const li = Math.floor(i / 3), ai = i % 3, pl = A[li].att; W[i] = ai === 0 ? pl[0] : res[i - 1] === false ? W[i - 1] : pl[ai]; if (i === 8 && cfgA.take && (res[7] !== false)) W[i] = cfgA.take; }
+    const i = res.length, done = i >= 9, best = l => Math.max(0, ...[0, 1, 2].map(a => res[l * 3 + a] ? W[l * 3 + a] : 0)), tot = best(0) + best(1) + best(2), PA = tot ? compPlace("pl_total", tot, bwAt()) : null;
+    const need = !done && i === 8 && PA && PA.next != null ? plUp25(PA.cut[PA.next] - best(0) - best(1)) : 0;
+    h += `<section class="card plx"><h2>On the platform</h2><table class="t pltab platt9"><tr><th></th><th>1st</th><th>2nd</th><th>3rd</th></tr>${PL_KEYS.map((k, l) => `<tr><td><b>${PL_NAME[k]}</b></td>${[0, 1, 2].map(a => { const j = l * 3 + a, r = res[j]; return `<td class="n${j === i ? " cur" : ""}${r === false ? " miss" : r == null && j !== i ? " todo" : ""}">${plKg(W[j])} ${r ? "✓" : r === false ? "✗" : ""}</td>`; }).join("")}</tr>`).join("")}</table>
+      ${done ? `<div class="plbox"><div class="plrow"><span><b class="num plmid">${res.filter(Boolean).length} for 9 · ${plKg(tot)} kg</b></span>${PA ? compGem(PA.k, 3) : ""}</div></div>` : `<div class="plbox"><div class="plrow"><div class="nutlabel">${PL_NAME[PL_KEYS[Math.floor(i / 3)]]} · attempt ${i % 3 + 1}</div><span class="plchip">${i % 3 && res[i - 1] === false ? "Repeat after a no lift" : "As planned"}</span></div><div><span class="num plbig">${plKg(W[i])}</span> <span class="plunit">kg</span></div><div class="sub">${esc(plPlates(W[i]))}</div>
+        ${need > W[i] && need <= D0.deadlift.e1 * 1.03 ? `<div class="sub plgap"><b>${plKg(need)} kg</b> would reach ${esc(COMP_LV[PA.next][0])}. <button type="button" class="linkbtn" data-pl="take" data-v="${need}">Use it</button></div>` : ""}
+        <div class="chips eq" style="--n:2"><button type="button" data-pl="att" data-v="1">⚪⚪⚪ Good lift</button><button type="button" data-pl="att" data-v="0">🔴 No lift</button></div></div>`}
+      <div class="plrow plgap"><span class="sub">Total so far <b class="num">${plKg(tot)} kg</b></span>${i ? `<button type="button" class="linkbtn" data-pl="attundo">Undo last</button>` : ""}${done ? `<button type="button" class="linkbtn" data-pl="attreset">Clear</button>` : ""}</div>
+      <p class="hint">A good lift moves to your planned weight, a no lift repeats it. How a lift felt does not change the plan. You or your coach can still change a weight by hand at the table.</p></section>`; }
+  // kit list (XT4)
+  const kit = cfg.kit || [], nk = PL_KIT.filter((_, j) => kit.includes(j)).length;
+  h += `<section class="card plx"><h2>Kit list</h2><div class="plrow"><span><b class="num plmid">${nk} of ${PL_KIT.length}</b> <span class="sub">packed</span></span>${nk === PL_KIT.length ? `<span class="plchip ok">Ready</span>` : ""}</div>
+    <div class="plkit">${PL_KIT.map((x, j) => `<button type="button" data-pl="kit" data-v="${j}" class="${kit.includes(j) ? "on" : ""}" aria-pressed="${kit.includes(j)}"><span>${kit.includes(j) ? "✓" : ""}</span><span>${x[0]}</span>${x[1] ? `<i class="plchip">Checked</i>` : ""}</button>`).join("")}</div>
+    <p class="hint">Checked = the referees look at it at kit check. Rules differ by federation: read yours.</p></section>`;
+  return h;
+}
+
 function plView() {
   const D0 = plData(), have = PL_KEYS.filter(k => D0[k]);
   if (!have.length) return `<section class="card plx"><h2>Squat, bench, deadlift</h2><p class="sub">Log a squat, a bench press or a deadlift. This page then plans the road to your next best lift: a top set for today, blocks back from your meet date, a forecast and your next milestone.</p></section>`;
@@ -5388,6 +5448,7 @@ function plView() {
     ${plEdit ? `<div class="plform"><label>Meet date<input type="date" data-plf="date" value="${esc(cfg.date || "")}" min="${isoDay(today0())}"></label><label>Meet name<input type="text" data-plf="name" maxlength="40" value="${esc(cfg.name || "")}" placeholder="Optional"></label>
       ${have.map(k => `<label>${PL_NAME[k]} goal, kg<input type="number" inputmode="decimal" step="2.5" min="20" max="600" data-plf="goal:${k}" value="${esc(cfg.goal[k] || "")}" placeholder="${plGoal(D0[k])}"></label>`).join("")}<label>Weight class limit, kg<input type="number" inputmode="decimal" step="0.5" min="30" max="200" data-plf="cls" value="${esc(cfg.cls || "")}" placeholder="From your body weight"></label><p class="hint">An empty goal means your estimated max plus 3%.</p></div>` : ""}
     <div class="plnow"><div class="nutlabel">This week · ${thisWk.eased ? "Lighter week" : PL_BLK[thisWk.b][0]}</div><div class="plrow"><span><b class="num plmid">${PL_NAME[plLift]} ${plKg(thisWk.kg)} × ${thisWk.reps}</b></span><span class="sub">${thisWk.sets > 1 ? thisWk.sets + " sets" : "1 set"}</span></div></div></section>`;
+  const close = meet && meet.days <= 14; if (close) h += plMeetDay(D0, have, meet) + `<h3 class="plhead">Training</h3>`;
   // today's top set
   const tw = plN25(plLoadFor(o, o.e1, plReps, 10 - plRpe));
   h += `<section class="card plx"><h2>Today's top set</h2>${liftChips}<div class="nutlabel plgap">Reps</div>${plChips("reps", [1, 2, 3, 5].map(r => [r, r]), plReps)}<div class="nutlabel plgap">Reps left in the tank</div>${plChips("rpe", [[7, "3"], [8, "2"], [9, "1"], [10, "0"]], plRpe)}
@@ -5446,6 +5507,7 @@ function plView() {
       <div class="plbox"><div class="plrow"><span><b class="num plmid">${plKg(plUp25(need))} kg total</b></span><span class="sub">${need > tot ? plKg(plUp25(need - tot)) + " kg to go" : "You have it"}</span></div><div class="sub">One more kg of body weight costs about ${(g / plDotsK(sx, bw + 1) - need).toFixed(1)} kg of total for the same score.</div></div>
       <p class="hint">IPF GL uses the classic (raw, sleeves) numbers. DOTS and Wilks are the same in every division, so compare scores only inside one division.</p></section>`; }
   else h += `<section class="card plx"><h2>Points</h2><p class="sub">DOTS, IPF GL and Wilks need a total. Still to log: ${PL_KEYS.filter(k => !D0[k]).map(k => PL_NAME[k].toLowerCase()).join(" and ")}.</p></section>`;
+  if (!close) h += plMeetDay(D0, have, meet);
   return h;
 }
 function plTrend(o, goal, nowWk, meetWk, F) {
@@ -5464,6 +5526,11 @@ document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-pl]"); if (!b) return;
   const a = b.dataset.pl, v = b.dataset.v;
   if (a === "lift") { plLift = v; plWk = null; } else if (a === "wk") plWk = +v; else if (a === "reps") plReps = +v; else if (a === "rpe") plRpe = +v; else if (a === "edit") plEdit = !plEdit; else if (a === "tool") plTool = v; else if (a === "ton") plTon = +v;
+  else if (a === "style") { plCfg().style = v; saveSettings(); }
+  else if (a === "wul") plWuLift = v;
+  else if (a === "wu") ls.set("gl.plwu", v === "reset" ? 24 : Math.max(0, Math.min(30, ls.get("gl.plwu", 24) + +v)));
+  else if (a === "att" || a === "attundo" || a === "attreset" || a === "take") { const t = plCfg().att; if (!t) return; if (a === "att") t.res.push(v === "1"); else if (a === "attundo") { t.res.pop(); if (t.res.length < 8) t.take = 0; } else if (a === "attreset") { t.res = []; t.take = 0; } else t.take = +v; saveSettings(); }
+  else if (a === "kit") { const c = plCfg(), j = +v; c.kit = (c.kit || []).includes(j) ? c.kit.filter(x => x !== j) : (c.kit || []).concat(j); saveSettings(); }
   else if (a === "ease") { const o = plData()[plLift], f = o && plFatigue(o); if (!f || f.wk == null) return; const cfg = plCfg(); (cfg.ease || (cfg.ease = {}))[plLift] = { wk: f.wk, pick: v }; saveSettings(); }
   else return;
   if (typeof haptic === "function") haptic("tap"); render();
@@ -5472,6 +5539,7 @@ document.addEventListener("change", ev => {
   const i = ev.target.closest("[data-plf]"); if (!i) return;
   const f = i.dataset.plf, cfg = plCfg();
   if (f === "dots") { plDotsGoal = +i.value; return render(); }
+  if (f === "gtot") { plGoalTot = +i.value; return render(); }
   if (f === "over") { plOver = Math.max(100, Math.min(110, +i.value || 105)); return render(); }
   if (f === "cls") { const n = num(i.value); if (n != null && n >= 30 && n <= 200) cfg.cls = n; else delete cfg.cls; saveSettings(); return render(); }
   if (f === "date") cfg.date = /^\d{4}-\d\d-\d\d$/.test(i.value) ? i.value : "";
