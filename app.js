@@ -456,7 +456,10 @@ async function loadAll() {
 
 /* dates */
 const dayMs = 864e5;
-const today0 = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; };
+/* BS80 (Kyle 17 Dec 22:11 ✅): the training day can end after midnight (settings.dayEnd, 0-4 hours). A 01:00 session then
+   counts for the day before. Default midnight (Kyle: people would forget to end a day for 30+ hours). */
+const dayEndH = () => { const h = parseInt(settings?.dayEnd); return h >= 1 && h <= 4 ? h : 0; };
+const today0 = () => { const t = new Date(Date.now() - dayEndH() * 3600000); t.setHours(0, 0, 0, 0); return t; };
 const dailyIndexFor = dt => Math.round((dt - start) / dayMs) + 4;              // Daily row 6 = 4 days before week 1
 const dateForIndex = i => new Date(start.getTime() + (i - 4) * dayMs);
 const fmtDate = d => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
@@ -3025,7 +3028,8 @@ function viewMe() {
     <div class="f" data-k="age years old birthday"><label for="pAge">Age<span class="u">years</span></label><input id="pAge" inputmode="numeric" data-set="age" value="${esc(settings.age || "")}" placeholder="–"></div>
     <div class="f" data-k="bodyweight weight scale"><label for="pW">Weight today<span class="u">kg · goes in today's log</span></label><input id="pW" inputmode="decimal" data-act="bwnow" value="${esc(todayWeight())}" placeholder="${esc(bwNow() || "–")}"></div>
     <div class="f" data-k="bodyweight weight average"><label>7-day average<span class="u">kg</span></label><div class="ro">${esc(bwNow() || tgt("Current bodyweight") || "–")}</div></div>
-    ${profileRows()}`);
+    ${profileRows()}
+    <div class="f wide" data-k="day ends midnight late night session after midnight"><label>Your training day ends at<span class="u">A set logged before this hour counts for the day before. Use it if you train late at night.</span></label>${chipsRow("dayEnd", [["", "Midnight"], ["1", "1 AM"], ["2", "2 AM"], ["3", "3 AM"], ["4", "4 AM"]], settings.dayEnd || "")}</div>`);
   const auto = settings.nutri === "auto", np = auto ? nutriApply() : null;
   h += meSec("targets", "Calories, macros, block start", `
     <div class="f wide" data-k="calories macros auto worked out manual"><label>Calories and macros<span class="u">${auto ? "Worked out from your body, activity, training and goals. Changes when they change." : "You set calories. Protein and fat follow your bodyweight."}</span></label>${chipsRow("nutri", [["auto", "Work them out for me"], ["", "I set them"]], auto ? "auto" : "")}</div>
@@ -6323,7 +6327,7 @@ document.addEventListener("click", ev => {
 });
 document.addEventListener("input", ev => { const row = ev.target.closest(".tape"); if (!row) return; const v = [...row.querySelectorAll("input")].map(i => num(i.value)).filter(x => x != null); row.querySelector(".tm").textContent = v.length ? fmtKg(v.reduce((a, c) => a + c, 0) / v.length) : ""; });
 function saveTapeLocal() {
-  const data = [], iso = isoDay(new Date());   // BS93: local day, not UTC (00:00-01:00 BST landed on the day before)
+  const data = [], iso = isoDay(today0());   // BS80 + BS93: local day, not UTC (00:00-01:00 BST landed on the day before)
   document.querySelectorAll("#tapesheet .tape").forEach(row => {
     const r = +row.dataset.tr, vals = [...row.querySelectorAll("input")].map(i => i.value.trim()), v = D.tape[r - TAPE0] || (D.tape[r - TAPE0] = []);
     while (v.length < 8) v.push("");
@@ -6758,7 +6762,7 @@ async function shrink(file) {   // max 1600 px, JPEG; drawing to a canvas also d
   return new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
 }
 async function uploadPhoto(file, pose) {
-  const parent = await photoFolder(), blob = await shrink(file), date = isoDay(new Date()), w = (planFor(today0()) || {}).week ?? "";
+  const parent = await photoFolder(), blob = await shrink(file), date = isoDay(today0()), w = (planFor(today0()) || {}).week ?? "";
   const meta = { name: `GN ${date} ${pose}.jpg`, parents: [parent], appProperties: { gn: "photo", pose, date, week: String(w) } };
   const fd = new FormData(); fd.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" })); fd.append("file", blob);
   await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", { method: "POST", body: fd });
