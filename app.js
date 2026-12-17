@@ -2638,7 +2638,7 @@ function viewProgress() {
         return `<span class="badge ${ok ? "ok" : "lock"}${rarityPat(r) ? " rp" : ""}${nw ? " bnew" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}"><i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}</span>`; }).join("")}</div></div>`; }).join("")}
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), valueCard(), S.prs, dexCard(), S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
+  const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), valueCard(), S.prs, dexCard(), techCard(), S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
   if (sub === "strength") gemsOn($("view"));
   if (sub === "body" && settings.drive) drawPhotos();
@@ -2712,6 +2712,44 @@ function dexCard() {
 }
 document.addEventListener("input", ev => { if (!ev.target.matches?.("[data-dexq]")) return; dexQ = ev.target.value.trim().toLowerCase();
   for (const e of document.querySelectorAll("#dexc .dexe")) e.hidden = !!dexQ && !e.dataset.q.includes(dexQ); });
+/* BS26 technique tree (Kyle 17 Dec: suggest only, nothing locked). Order and grades from the Hypertrophy book 2026.1:
+   Part 9 training age (NOV: low volume, RIR is inaccurate; INT: volume and long-length selection; ADV: specialization),
+   table row "Hard/effective sets" A, "ROM / long length" A-B, 8.2 antagonist supersets B, 3.3 drop sets A / rest-pause B
+   (similar growth to straight sets, mainly less time), 3.4 lengthened partials B-C, stretch holds C.
+   The month marks (0, 3, 6, 12, 36) are OUR spacing of the book's novice / intermediate / advanced stages, not study numbers. */
+const TECHTREE = [
+  { k: "hard", m: 0, g: "A", name: "Hard straight sets", how: "Take each set to 0 to 3 reps short of failure with full range. Most of your growth comes from these." },
+  { k: "long", m: 0, g: "A-B", name: "Lifts that load the stretch", how: "Pick lifts that are hardest where the muscle is longest, such as incline curls and Romanian deadlifts." },
+  { k: "SS", m: 3, g: "B", name: "Antagonist supersets", how: "Pair two lifts for opposite muscles and rest after both. Use it when time is short." },
+  { k: "DS", m: 6, g: "A", name: "Drop sets", how: "On the last set of an isolation lift, take about 25% off and go again. Growth is about the same as straight sets in less time." },
+  { k: "RP", m: 6, g: "B", name: "Rest-pause", how: "On the last isolation set, rest 20 seconds and go again with the same load. Growth is about the same as straight sets in less time." },
+  { k: "LP", m: 12, g: "B-C", name: "Lengthened partials", how: "After the last full rep, do 3 to 6 half reps in the stretched part of the range." },
+  { k: "SH", m: 12, g: "C", name: "Stretch holds", how: "After the last rep, hold the stretched position for 5 to 30 seconds." },
+  { k: "spec", m: 36, g: "B", name: "Specialization blocks", how: "For one block, give one or two lagging muscles more sets and hold the rest at maintenance." }
+];
+const EXP_MO = { start: 0, lt1: 6, "1to3": 24, "3plus": 48 };
+function techMonths() {   // months of training: the setup answer plus the weeks logged in this app since
+  const wk = new Set(rows.filter(loggedSets).map(y => y.week)).size;
+  return (EXP_MO[settings.exp] ?? 0) + Math.floor(wk / 4.33);
+}
+function techUsed() {
+  const u = new Set(); let near = 0, all = 0;
+  for (const y of rows) { if (!loggedSets(y)) continue; all++;
+    modsOf(y.name).forEach(k => u.add(k)); if (y.name && ssOf(y)) u.add("SS");
+    for (const t of String(y.flag || "").split(/[\s,]+/)) { const m = t.match(/^(RP|LP|SH)\d*$/); if (m) u.add(m[1]); }
+    if (y.s.some(z => z.reps !== "" && z.rir !== "" && z.rir != null && +z.rir <= 3)) near++; }
+  if (all && near / all >= 0.5) u.add("hard");
+  return u;
+}
+function techCard() {
+  if (!rows.some(loggedSets)) return "";
+  const mo = techMonths(), u = techUsed(), next = TECHTREE.find(t => t.m <= mo && t.k !== "long" && !u.has(t.k));   // "long" cannot be seen in the log, so it is never the "Next" line
+  const row = t => { const st = u.has(t.k) ? "Used" : t.m <= mo ? "Suggested now" : `Suggested from month ${t.m}`;
+    return `<div class="tech ${u.has(t.k) ? "used" : t.m <= mo ? "now" : "later"}"><b>${esc(t.name)}</b><span class="techst">${st} · evidence ${t.g}</span><small>${esc(t.how)}</small></div>`; };
+  return `<section class="card techcard" id="techc"><details class="more"><summary><h2>Techniques to try</h2><span class="sub">${next ? `Next: ${esc(next.name)}.` : "You have used every technique suggested for your training age."}</span></summary>
+    <p class="sub">You have trained for about ${mo} month${mo === 1 ? "" : "s"}. The list is in the order the research suggests. Nothing is locked: you can use any of them now.</p>
+    ${TECHTREE.map(row).join("")}</details></section>`;
+}
 function asymCard() {
   const a = asymList(); if (!a.length) return "";
   return `<section class="card" id="asymcard"><h2>One side behind</h2><p class="sub">Same side over 10% behind for 3 weeks in a row. Start each set with that side and let it set the reps for both. Check that the seat, the handle and the range are the same on both sides.</p><div class="plist">${a.map(x => `<button type="button" data-hist="${esc(x.name)}"><b>${esc(nice(x.name))}</b><span>${x.weak} side · ${Math.round(x.gap * 100)}% fewer reps · weeks ${x.week - 2}–${x.week}</span></button>`).join("")}</div></section>`;

@@ -1843,3 +1843,10 @@ body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
 .dexe{display:grid;gap:1px;padding:6px 0 6px 10px;border-left:3px solid var(--line);margin:4px 0}
 .dexe.lv2{border-left-color:var(--amb)}.dexe.lv3{border-left-color:var(--ink)}
 .dexe small{color:var(--mut);font-size:12px}.dexlv{font-size:12px}.dexnext{font-style:italic}
+/* BS26 technique tree */
+.techcard .tech{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line,#ddd)}
+.techcard .tech b{font-size:14px}
+.techcard .techst{font-size:12px;opacity:.75}
+.techcard .tech.used .techst{color:var(--grn,#2a8a3a);opacity:1}
+.techcard .tech.now .techst{font-weight:600;opacity:1}
+.techcard .tech.later{opacity:.7}
