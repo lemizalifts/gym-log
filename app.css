@@ -1808,3 +1808,9 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 .cn b{font-size:13px}.cn p{margin:2px 0 0}
 .cn.new b::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-left:6px;vertical-align:middle}
 .cndot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:6px;vertical-align:middle}
+
+/* 1.144.0: GC10 enjoyment stars on the done screen: quiet, optional */
+.enjoy{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 4px;flex-wrap:wrap}
+.stars{display:flex;gap:2px}
+.stars button{all:unset;cursor:pointer;font-size:24px;line-height:1;padding:4px 3px;color:color-mix(in srgb,var(--ink) 22%,transparent)}
+.stars button.on{color:var(--amb)}
