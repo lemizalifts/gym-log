@@ -32,3 +32,33 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  coach-replay:
+    # BS11: on a pull request, run the coach on made-up weeks with the old and the new code and list what changed.
+    # It never fails the PR; it only writes the report into the run's summary page.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: head
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Replay
+        run: |
+          node head/tools/coach-replay.js > new.txt || true
+          if [ -f base/tools/coach-replay.js ]; then node base/tools/coach-replay.js > old.txt || true; else cp new.txt old.txt; fi
+          {
+            echo "## Coach replay (made-up weeks: easy, on target, missed)"
+            if diff -q old.txt new.txt >/dev/null; then echo "No advice changed."; else
+              echo "Lines that changed (- old, + new):"; echo '```diff'; diff old.txt new.txt | grep '^[<>]' | sed 's/^</-/; s/^>/+/' | head -200; echo '```'; fi
+          } >> "$GITHUB_STEP_SUMMARY"
