@@ -109,6 +109,17 @@ function loadSwitches() {
   return fetch("switches.json?x=" + Date.now(), { cache: "no-store", signal: ctl && ctl.signal }).then(r => r.ok ? r.json() : null)
     .then(j => { if (j && typeof j === "object") { SW_ON = j.off ? Object.fromEntries(j.off.map(k => [k, false])) : {}; ls.set("gl.switches", SW_ON); } }).catch(() => {});
 }
+/* BS7 coach rules frozen per block (Kyle 17 Dec 22:11 ✅). A lifter cannot judge a block if the advice changes under it.
+   COACH_V goes up with each change to the coach's advice. The block remembers the COACH_V it started with, and new advice
+   is written as  if (ruleOn(N)) { new way } else { old way }  so a block that started before version N keeps the old way
+   until the next block. A fix to a plain bug is not wrapped: it applies at once. */
+const COACH_V = 1;
+function blockRulesMark() {
+  if (!start || !settings.sheetId) return; const m = ls.get("gl.blockRules", {}), k = settings.sheetId + "|" + isoOf(start);
+  if (m[k] == null) { m[k] = COACH_V; ls.set("gl.blockRules", m); }
+}
+const blockRulesV = () => { if (!start) return COACH_V; const v = (ls.get("gl.blockRules", {}) || {})[settings.sheetId + "|" + isoOf(start)]; return v == null ? COACH_V : v; };
+const ruleOn = v => blockRulesV() >= v;
 /* ---------------- Sheets API ---------------- */
 async function api(method, path, body, ms) {
   if (PRACTICE && method !== "GET") return {};   // practice: nothing reaches the sheet
@@ -273,6 +284,7 @@ function digest() {
     else if (!prog[plain].machine && v[15]) prog[plain].machine = v[15];
   }
   start = parseDay(tgt("Week 1 start")) || new Date(2026, 11, 14);
+  blockRulesMark();
   hrows = histRowsOf(); vrMemo = null;
   nutriApply();
   setTimeout(badgeCheck, 0);
