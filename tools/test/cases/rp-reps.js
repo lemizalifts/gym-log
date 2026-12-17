@@ -4,6 +4,8 @@ const { open, check } = require('../lib.js');
   const i = await h.ev(`(() => { const x = dayRows(week, day)[0]; x.name = x.name + ' [RP]'; curEx = 0; render(); return rows.indexOf(x); })()`); await h.page.waitForTimeout(300);
   const box = await h.page.evaluate(i => { const c = document.querySelector('.card[data-i="' + i + '"]'); return !!(c && c.querySelector('input[data-fnum="RP"]')); }, i);
   check('a lift with rest-pause has a rest-pause reps box (F6 = C)', box, box);
+  const hint = await h.page.evaluate(i => (document.querySelector('.card[data-i="' + i + '"] .fdhint') || {}).textContent || '', i);
+  check('one line says the box is only the reps after the pauses, with an example', /only the reps after the pauses/.test(hint) && /5 \+ 3 = 8/.test(hint), hint);
   let b = await h.page.evaluate(i => document.querySelectorAll('.card[data-i="' + i + '"] .rpb').length, i); check('no badge before a count is typed', b === 0, b);
   await h.page.evaluate(i => { const b = document.querySelector('.card[data-i="' + i + '"] input[data-fnum="RP"]'); b.value = '3'; b.dispatchEvent(new Event('change', { bubbles: true })); }, i); await h.page.waitForTimeout(400);
   const r = await h.page.evaluate(i => { const c = document.querySelector('.card[data-i="' + i + '"]'), sets = c.querySelectorAll('.set'), last = sets[sets.length - 1], bd = c.querySelector('.rpb');

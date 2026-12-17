@@ -3671,7 +3671,7 @@ function finRow(x) {
   const mods = modsOf(x.name), fl = String(x.flag || ""), ks = FINBOX.filter(k => mods.includes(k[0]));
   if (!ks.length) return "";
   const cur = t => +((fl.match(new RegExp("(?:^|\\s)" + t + "(\\d+)")) || [])[1] || 0);
-  return `<div class="finall">${ks.map(([t, max, lbl]) => `<label class="fdbox"><span class="fl">${lbl}</span><input inputmode="numeric" data-fnum="${t}" data-max="${max}" value="${cur(t) || ""}" placeholder="0" aria-label="${lbl}"></label>`).join("")}</div>`;
+  return `<div class="finall">${ks.map(([t, max, lbl]) => `<label class="fdbox"><span class="fl">${lbl}</span><input inputmode="numeric" data-fnum="${t}" data-max="${max}" value="${cur(t) || ""}" placeholder="0" aria-label="${lbl}"></label>`).join("")}${mods.includes("RP") ? `<p class="hint fdhint">Rest-pause: put your set in the reps box above. Here, add up only the reps after the pauses (for example 5 + 3 = 8).</p>` : ""}</div>`;   // Kyle 17 Dec 19:02: he typed set + pauses (11 + 7) as 18
 }
 document.addEventListener("change", ev => { const i = ev.target.closest && ev.target.closest("[data-fnum]"); if (!i) return; const cardEl = i.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], t = i.dataset.fnum, v = Math.max(0, Math.min(+i.dataset.max || 99, Math.round(num(i.value) || 0))), f = String(x.flag || "").split(/\s+/).filter(Boolean).filter(z => !new RegExp("^" + t + "\\d").test(z));

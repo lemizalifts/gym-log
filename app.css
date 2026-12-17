@@ -1788,3 +1788,4 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 .finall .fl{font:700 10px/1.2 "Space Mono",monospace;text-transform:uppercase;color:var(--mut)}
 .fdbox{display:grid;gap:4px;align-content:end}
 .fdbox input{width:100%;height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);text-align:center;font:700 20px/1 "Barlow Condensed",sans-serif;color:inherit}
+.finall .fdhint{grid-column:1/-1;margin:0}
