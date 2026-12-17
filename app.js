@@ -84,14 +84,23 @@ const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d/.t
 let queue = ls.get("gl.queue", []);
 let flushing = null;
 function enqueue(data) { if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } queue.push({ data, t: Date.now() }); ls.set("gl.queue", queue); syncBadge(); return flush(); }
+/* SC2: Google answers 429 (over quota) or 5xx (busy). Its limits page asks for a retry with growing waits:
+   1, 2, 4 ... seconds plus up to 1 second at random, at most 64 seconds. Writes go to fixed cells, so a repeat is harmless. */
+let retryN = 0, retryT = null;
+const retryable = e => e && e.code === "http" && (e.status === 429 || e.status >= 500);
+function retryLater(e) {
+  if (!retryable(e) || retryT) return;
+  const ms = Math.min(64000, 1000 * 2 ** Math.min(retryN++, 6) + Math.random() * 1000);
+  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); }, ms);
+}
 function flush() {
   if (flushing) return flushing.then(() => queue.length ? flush() : true);
   flushing = (async () => {
     while (queue.length) {
       try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); syncCount(); }
-      catch (e) { syncBadge(e); markPending(); return false; }
+      catch (e) { syncBadge(e); markPending(); retryLater(e); return false; }
     }
-    syncBadge(); markPending(); return true;
+    retryN = 0; syncBadge(); markPending(); return true;
   })().finally(() => { flushing = null; });
   return flushing;
 }
@@ -343,12 +352,16 @@ function nutriApply() {
 
 /* columns added in 1.26.0: Log AT = machine variant used; Machines K = equipment tags, L = gym tag, M = spare.
    Older sheets are 45 (Log) and 10 (Machines) columns wide, so the grid grows once per sheet before the first read. */
+/* SC3: the four once-per-sheet column steps below share ONE read of the sheet layout per load (was one read each).
+   Each step writes its new column count back into the shared copy, so the next step sees the sheet as it is now. */
+let layoutP = null;
+const layoutRead = () => layoutP || (layoutP = api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)").catch(e => { layoutP = null; throw e; }));
 async function ensureGrid() {
   // 1.99.0 (Kyle's yes of 15 Dec): Log AV = "Done at" (date and time of the first set of the row), Daily BL = Hunger 1-5.
   const g = ls.get("gl.grid48", {}); if (!settings.sheetId || g[settings.sheetId]) return;
-  const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), reqs = [];
+  const m = await layoutRead(), reqs = [];
   for (const [t, n] of [["Log", 48], ["Machines", 14], ["Daily", 64]]) { const sh = (m.sheets || []).find(z => z.properties.title === t)?.properties;
-    if (sh && sh.gridProperties.columnCount < n) reqs.push({ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: n - sh.gridProperties.columnCount } }); }
+    if (sh && sh.gridProperties.columnCount < n) { reqs.push({ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: n - sh.gridProperties.columnCount } }); sh.gridProperties.columnCount = n; } }
   if (reqs.length) await api("POST", ":batchUpdate", { requests: reqs });
   await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Log!AT4:AV4", values: [["Machine variant", "Set variants (paused, closegrip ...)", "Done at (first set)"]] }, { range: "Daily!BL5", values: [["Hunger 1-5"]] }, { range: "Machines!K1:N1", values: [["Equipment (pin, plate, cable, smith, bar, free, uni, bw, band)", "Gym", "Setup (seat, pad, handles, range)", "Pinned note (stays on the card)"]] }] });
   g[settings.sheetId] = 1; ls.set("gl.grid48", g);
@@ -361,11 +374,11 @@ async function ensureGrid() {
 const EQ5_NEW = ["Lower back", "Neck", "Hip flexors", "Shins", "Calves - soleus"];
 async function ensureEq5Cols() {
   const g = ls.get("gl.eq5cols", {}), sid = settings.sheetId; if (!sid || g[sid]) return;
-  const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), P = t => (m.sheets || []).find(z => z.properties.title === t)?.properties;
+  const m = await layoutRead(), P = t => (m.sheets || []).find(z => z.properties.title === t)?.properties;
   const lib = P("Library"), wr = P("Weekly Review"); if (!lib || !wr) return;
   const req = [];
-  if (lib.gridProperties.columnCount < 38) req.push({ appendDimension: { sheetId: lib.sheetId, dimension: "COLUMNS", length: 38 - lib.gridProperties.columnCount } });
-  if (wr.gridProperties.columnCount < 73) req.push({ appendDimension: { sheetId: wr.sheetId, dimension: "COLUMNS", length: 73 - wr.gridProperties.columnCount } });
+  if (lib.gridProperties.columnCount < 38) { req.push({ appendDimension: { sheetId: lib.sheetId, dimension: "COLUMNS", length: 38 - lib.gridProperties.columnCount } }); lib.gridProperties.columnCount = 38; }
+  if (wr.gridProperties.columnCount < 73) { req.push({ appendDimension: { sheetId: wr.sheetId, dimension: "COLUMNS", length: 73 - wr.gridProperties.columnCount } }); wr.gridProperties.columnCount = 73; }
   if (req.length) await api("POST", ":batchUpdate", { requests: req });
   const fx = r => ["AH", "AI", "AJ", "AK", "AL"].map(c => `=SUMPRODUCT(Library!$${c}$5:$${c}$150,INDEX(Library!$V$5:$AG$150,0,$A${r}))`);
   await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [
@@ -379,8 +392,8 @@ async function ensureEq5Cols() {
    the day's session. It sits on the done screen as a quiet row; there is no pop-up and no reminder. */
 async function ensureEnjoyCol() {
   const g = ls.get("gl.grid66", {}), sid = settings.sheetId; if (!sid || g[sid]) return;
-  const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), sh = (m.sheets || []).find(z => z.properties.title === "Daily")?.properties; if (!sh) return;
-  if (sh.gridProperties.columnCount < 66) await api("POST", ":batchUpdate", { requests: [{ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: 66 - sh.gridProperties.columnCount } }] });
+  const m = await layoutRead(), sh = (m.sheets || []).find(z => z.properties.title === "Daily")?.properties; if (!sh) return;
+  if (sh.gridProperties.columnCount < 66) { await api("POST", ":batchUpdate", { requests: [{ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: 66 - sh.gridProperties.columnCount } }] }); sh.gridProperties.columnCount = 66; }
   await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Daily!BN5", values: [["Enjoyment (1-5, app)"]] }] });
   g[sid] = 1; ls.set("gl.grid66", g);
 }
@@ -397,8 +410,8 @@ function enjoySet(w, d, n) {
 }
 async function ensureMarksCol() {
   const g = ls.get("gl.grid65", {}), sid = settings.sheetId; if (!sid || g[sid]) return;
-  const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), sh = (m.sheets || []).find(z => z.properties.title === "Daily")?.properties; if (!sh) return;
-  if (sh.gridProperties.columnCount < 65) await api("POST", ":batchUpdate", { requests: [{ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: 65 - sh.gridProperties.columnCount } }] });
+  const m = await layoutRead(), sh = (m.sheets || []).find(z => z.properties.title === "Daily")?.properties; if (!sh) return;
+  if (sh.gridProperties.columnCount < 65) { await api("POST", ":batchUpdate", { requests: [{ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: 65 - sh.gridProperties.columnCount } }] }); sh.gridProperties.columnCount = 65; }
   await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Daily!BM5", values: [["Day marks (app)"]] }] });
   g[sid] = 1; ls.set("gl.grid65", g);
 }
@@ -434,7 +447,7 @@ function migHunger() {
     if (w.length) { ls.set("gl.cache", D); enqueue(w); } }
 }
 async function loadAll() {
-  await ensureGrid();
+  layoutP = null; await ensureGrid();
   try { await ensureMarksCol(); } catch (_) {}
   try { await ensureEnjoyCol(); } catch (_) {}
   try { await ensureEq5Cols(); } catch (_) {}
