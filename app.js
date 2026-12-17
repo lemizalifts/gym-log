@@ -2122,7 +2122,7 @@ function viewTrain() {
   trainHeader();
   if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey())) { $("view").innerHTML = sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); return; }
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button><button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button></section>`;
-  $("view").innerHTML = rs.length ? `<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b> ${g.length > 2 ? `Giant set: one set of ${g.map(y => esc(shortName(y))).join(", then ")}, with no rest between. Then rest. Repeat.` : `One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat. <button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
+  $("view").innerHTML = rs.length ? `${pauseBar()}<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b> ${g.length > 2 ? `Giant set: one set of ${g.map(y => esc(shortName(y))).join(", then ")}, with no rest between. Then rest. Repeat.` : `One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat. <button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
   const deck = $("deck"); if (!deck) return;
   deck.scrollLeft = curEx * deck.clientWidth;
   requestAnimationFrame(() => $("exstrip")?.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
@@ -3433,6 +3433,7 @@ document.addEventListener("click", async ev => {
   if (act === "gymhere") { const g = gymBy(b.dataset.id); b.textContent = "Finding…"; const pos = await getPos(); if (pos && g) { g.pts = [...(g.pts || []), pos].slice(-5); settings.gymGeo = true; saveSettings(); gymMsg = "Saved this place for " + g.name + "."; } else gymMsg = "Could not find you. Check Location above."; geoSt = ""; await geoRead(); render(); return; }
   if (act === "gymmain") { settings.gymMain = b.dataset.id; saveSettings(); render(); return; }
   if (act === "gymaddme") { const nm = (($("meGym") || {}).value || "").trim(); if (!nm) { $("meGym")?.focus(); return; } addGym(nm, null); render(); return; }
+  if (act === "resume") { resumeSession(); render(); return; }
   if (act === "enjoy") { const e = b.closest(".enjoy"); enjoySet(+e.dataset.w, e.dataset.d, +b.dataset.v); e.outerHTML = enjoyRow(+e.dataset.w, e.dataset.d); haptic("tap"); return; }
   if (act === "shrink") { setLpd(b.dataset.w + "|" + b.dataset.d, +b.dataset.v === 1); render(); return; }
   if (act === "todayrecap") { week = +b.dataset.w; day = b.dataset.d; nutshell(); return; }
@@ -3577,7 +3578,20 @@ function keepTyped(cardEl, redraw, x) {
     if (o.rir != null) el.querySelectorAll(".rir button").forEach(q => q.classList.toggle("on", q.dataset.v === o.rir)); });
 }
 function sessKey() { return week + "|" + day; }
-function stampSession() { const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now(); m[k] = m[k] || { start: n }; m[k].end = n; ls.set("gl.sess", m); }
+/* BS82 split a session across the day (Kyle 17 Dec 22:11 ✅): "Pause" in Session tools keeps the session open and stops
+   the clock; the next set resumes it, and both parts count as one session. A gap of over 60 minutes between two sets
+   counts as a pause too. Minutes = end - start - paused time; each gap keeps 3 minutes as normal rest. */
+const PAUSE_GAP = 60 * 60000, PAUSE_REST = 3 * 60000;
+function stampSession() {
+  const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now(); m[k] = m[k] || { start: n }; const e = m[k];
+  if (e.end && (e.pausedAt || n - e.end > PAUSE_GAP)) e.paused = (e.paused || 0) + Math.max(0, n - e.end - PAUSE_REST);
+  delete e.pausedAt; e.end = n; ls.set("gl.sess", m);
+}
+const sessMins = m => m && m.start && m.end ? Math.max(1, Math.round((m.end - m.start - (m.paused || 0)) / 60000)) : null;
+const sessPaused = () => (ls.get("gl.sess", {})[sessKey()] || {}).pausedAt || null;
+function pauseSession() { const m = ls.get("gl.sess", {}), k = sessKey(); if (!m[k]) return; m[k].pausedAt = Date.now(); ls.set("gl.sess", m); try { ls.del("gl.rest"); } catch (_) {} }
+function resumeSession() { const m = ls.get("gl.sess", {}), k = sessKey(); if (!m[k]) return; const e = m[k]; if (e.pausedAt && e.end) e.paused = (e.paused || 0) + Math.max(0, Date.now() - e.end - PAUSE_REST); if (e.pausedAt) e.end = Date.now(); delete e.pausedAt; ls.set("gl.sess", m); }
+const pauseBar = () => { const p = sessPaused(); return p ? `<section class="card pausebar"><div><b>Session paused at ${esc(new Date(p).toTimeString().slice(0, 5))}</b><div class="sub">Finish it any time today. Both parts count as one session.</div></div><button type="button" class="btn alt" data-act="resume">Resume</button></section>` : ""; };
 const setIdx = (L, s) => L * (1 + (+s.reps + (s.rir === "" ? 0 : +s.rir)) / 30);
 // first set of the session against first sets of earlier sessions of the same lift; variant sets only against that variant
 function isPR(x) {
@@ -3638,7 +3652,7 @@ function setReview(rs) {
 }
 function sessDone(rs, sl) {
   const m = ls.get("gl.sess", {})[sessKey()] || {}, done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), plan = rs.reduce((a, x) => a + x.sets, 0);
-  const hard = rs.reduce((a, x) => a + (num(x.hard) || 0), 0), prs = rs.filter(isPR), mins = m.start && m.end ? Math.max(1, Math.round((m.end - m.start) / 60000)) : null;
+  const hard = rs.reduce((a, x) => a + (num(x.hard) || 0), 0), prs = rs.filter(isPR), mins = sessMins(m);
   const vol = rs.reduce((a, x) => a + x.s.reduce((b, z) => b + (trueLoad(x, sLoad(x, z)) || 0) * (+z.reps || 0), 0), 0);
   const codes = week === 0 ? ["I1", "I2", "I3"] : weekCodes(), fin = codes.filter(c => sessFinished(week, c));
   const nm = c => (week === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(/[:\-–]/)[0].trim();
@@ -3657,7 +3671,7 @@ function nutshell() {
   const rs = dayRows(week, day), m = ls.get("gl.sess", {})[sessKey()] || {};
   const done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), plan = rs.reduce((a, x) => a + x.sets, 0);
   const hard = rs.reduce((a, x) => a + (num(x.hard) || 0), 0), prs = rs.filter(isPR);
-  const mins = m.start ? Math.max(1, Math.round((m.end - m.start) / 60000)) : null;
+  const mins = sessMins(m);
   const vol = rs.reduce((a, x) => a + x.s.reduce((b, z) => b + (trueLoad(x, sLoad(x, z)) || 0) * (+z.reps || 0), 0), 0);
   const nm = (week === 0 ? INTRO[day][1] : (sessNames[day] || day)).split(/[:\-–]/)[0].trim();
   let el = $("nutshell"); if (!el) { el = document.createElement("div"); el.id = "nutshell"; el.className = "sheet"; document.body.append(el); }
@@ -3714,6 +3728,7 @@ function openTools() {
     <section class="card"><h2>Low-priority day</h2><p class="sub">A short session for a rough day. 25–35 min: the first 2 machine exercises for the main muscle, 2–3 sets at 0–1 RIR, drop set or partials on the last set. On a day with the effort cap, sets stop with 2+ reps in reserve.</p><div class="chips eq" style="--n:2" data-lpd="1"><button type="button" data-v="0" class="${m.lpd ? "" : "on"}">Normal</button><button type="button" data-v="1" class="${m.lpd ? "on" : ""}">Low-priority</button></div></section>
     <section class="card"><h2>Energy</h2><p class="sub">80%: one set less on isolation. 60%: one set less on everything but the first big lift.</p>${ch("energy", [["", "100%"], [80, "80%"], [60, "60%"]])}</section>
     <section class="card"><h2>Away from your gym?</h2><p class="sub">Pick what the gym has. Each exercise you cannot do shows the closest swap for the same muscles.</p><div class="chips eq" style="--n:2" data-mode="kit">${Object.entries(KITS).map(([v, l]) => `<button type="button" data-v="${v}" class="${(m.kit || "full") === v ? "on" : ""}">${l}</button>`).join("")}</div></section>
+    ${(ls.get("gl.sess", {})[sessKey()] || {}).start && !sessFinished(week, day) ? `<section class="card"><h2>Finish later today</h2><p class="sub">Stops the session clock. Come back later today and carry on; both parts count as one session.</p>${sessPaused() ? `<button type="button" class="btn alt full" data-act="resume">Resume now</button>` : `<button type="button" class="btn alt full" data-act="pause">Pause the session</button>`}</section>` : ""}
     <section class="card"><h2>Share this workout</h2><p class="sub">A link a friend can open in one tap. People without the app see a preview page.</p><button type="button" class="btn alt full" data-act="steal">Share link</button></section>
     <section class="card"><h2>Equipment busy?</h2><p class="sub">Tap Later to move a lift to the end. Warm-ups follow the new order.</p><div class="plist">${rs.filter(x => loggedSets(x) < x.sets).map(x => `<div class="busyrow" data-r="${x.r}"><b>${esc(shortName(x))}</b><button type="button" class="btn alt" data-busy="${x.r}">Later</button><button type="button" class="btn alt" data-busyswap="${x.r}">Swap</button></div>`).join("") || `<p class="sub">Everything is done.</p>`}</div>
     ${(ls.get("gl.order", {})[k] || []).length ? `<button type="button" class="btn alt full" data-act="resetorder" style="margin-top:10px">Back to the planned order</button>` : ""}</section></div>`;
@@ -3725,6 +3740,8 @@ document.addEventListener("click", ev => {
   const k = week + "|" + day;
   if (t.dataset.act === "toolsclose") { $("tools").classList.remove("on"); render(); return; }
   if (t.dataset.act === "steal") return shareWorkout(t);
+  if (t.dataset.act === "pause") { pauseSession(); $("tools").classList.remove("on"); render(); return; }
+  if (t.dataset.act === "resume") { resumeSession(); $("tools").classList.remove("on"); render(); return; }
   const lp = t.closest("[data-lpd]"); if (lp) { setLpd(k, t.dataset.v === "1"); openTools(); return; }
   const mc = t.closest("[data-mode]");
   if (mc) { const all = ls.get("gl.mode", {}), m = all[k] || {}; m[mc.dataset.mode] = mc.dataset.mode === "kit" ? (t.dataset.v === "full" ? null : t.dataset.v) : (t.dataset.v ? +t.dataset.v : null); all[k] = m; ls.set("gl.mode", all); openTools(); return; }
@@ -6123,7 +6140,7 @@ function equivalents(rs, key) {
   const hist = ls.get("gl.eq.hist", []), blk = start ? isoDay(start) : "", wk = (rs[0] || {}).week ?? week;
   const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])), pairs: new Set(ls.get("gl.eq.pairs", [])) };
   const rnd = (() => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296); })();
-  const sm = ls.get("gl.sess", {})[key.replace(/^s\|/, "")] || {}, mins = sm.start && sm.end ? Math.round((sm.end - sm.start) / 60000) : 0;
+  const sm = ls.get("gl.sess", {})[key.replace(/^s\|/, "")] || {}, mins = sessMins(sm) || 0;
   const lines = factLines(f, Object.assign(lifeFacts(rs), { rg: eqRegion(), mins }), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
   lines.forEach(c => c.th.forEach(t => hist.push([t, wk, blk]))); ls.set("gl.eq.hist", hist.slice(-600));
   ls.set("gl.eq.pairs", [...seen.pairs, ...lines.filter(c => c.pair).map(c => c.pair)].slice(-8000));
@@ -6194,7 +6211,7 @@ function stickerFacts() {
   const rs = dayRows(week, day), f = sessionFacts(rs), m = ls.get("gl.sess", {})[sessKey()] || {};
   let top = null; for (const x of rs) for (const z of x.s) { if (z.reps === "") continue; const w = sLoad(x, z) || 0, r = +z.reps, e = w * (1 + r / 30); if (w && (!top || e > top.e)) top = { x, w, r, e }; }
   const codes = week === 0 ? ["I1", "I2", "I3"] : weekCodes(), wkDone = codes.filter(c => { const q = dayRows(week, c); return q.length && q.every(x => loggedSets(x) >= x.sets); }).length;
-  const sets = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), mins = m.start && m.end ? Math.max(1, Math.round((m.end - m.start) / 60000)) : null;
+  const sets = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), mins = sessMins(m);
   const nm = (week === 0 ? INTRO[day][1] : (sessNames[day] || day)).split(/[:\-–]/)[0].trim();
   const setTxt = (x, w, r) => `${fmtL(mk(x), w)} × ${r}`, best = x => { let b = null; for (const z of x.s) { if (z.reps === "") continue; const w = sLoad(x, z) || 0, r = +z.reps; if (!b || w * (1 + r / 30) > b.e) b = { w, r, e: w * (1 + r / 30) }; } return b; };
   const slots = [];

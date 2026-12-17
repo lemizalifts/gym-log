@@ -1814,3 +1814,6 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 .stars{display:flex;gap:2px}
 .stars button{all:unset;cursor:pointer;font-size:24px;line-height:1;padding:4px 3px;color:color-mix(in srgb,var(--ink) 22%,transparent)}
 .stars button.on{color:var(--amb)}
+
+/* 1.144.0: BS82 paused session bar on Train */
+.pausebar{display:flex;align-items:center;justify-content:space-between;gap:12px}
