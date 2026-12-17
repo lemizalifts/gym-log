@@ -31,7 +31,7 @@ const mut = D => {
   await h.page.evaluate(i => document.querySelector(`.card[data-i="${i}"] [data-a=fwdyes]`).click(), i); await h.page.waitForTimeout(400);
   check('later weeks take the swap', await h.ev('rows.filter(y => y.day === "D2" && y.orig === "Chest-supported T-bar row (wide)" && y.week > 1).every(y => y.plain === "Iso-Lateral High Row")'));
   const j = await h.ev('rows.findIndex(x => x.week === 1 && x.day === "D2" && /Overhead cable triceps/.test(x.plain))');
-  await h.page.evaluate(j => document.querySelector(`.card[data-i="${j}"] [data-t=SH][data-v="8"]`).click(), j); await h.page.waitForTimeout(300);
+  await h.page.evaluate(j => { const b = document.querySelector(`.card[data-i="${j}"] input[data-fnum="SH"]`); b.value = '8'; b.dispatchEvent(new Event('change', { bubbles: true })); }, j); await h.page.waitForTimeout(300);
   check('stretch hold of 8 s logs SH8', await h.ev(`rows[${j}].flag`) === 'SH8');
   const k = await h.ev('rows.findIndex(x => x.week === 1 && x.day === "D2" && /Incline DB curl/.test(x.plain))');
   check('dumbbell card says per dumbbell', await h.page.evaluate(k => /per dumbbell/i.test(document.querySelector(`.card[data-i="${k}"] .load label`).innerText), k));
