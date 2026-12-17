@@ -1734,6 +1734,64 @@ const gymRowOf = g => [g.id, g.name, g.id === settings.gymMain ? "1" : "", (g.pt
 const gymOfRow = r => ({ id: String(r[0]), name: String(r[1]).slice(0, 40), pts: String(r[3] || "").split(";").map(t => t.split(",").map(Number)).filter(a => a.length === 2 && a.every(isFinite) && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180).map(([lat, lon]) => ({ lat, lon })).slice(-5), has: gymJ(r[4], {}), swaps: gymJ(r[5], {}), upd: String(r[6] || "") });
 const gymSig = g => JSON.stringify([g.name, g.pts || [], g.has || {}, g.swaps || {}, g.id === settings.gymMain]);
 let gymTab;   // undefined = not read yet (nothing is written before the first read), null = the sheet has no Gyms tab, true = it has
+/* BS90 sheet health check (Kyle 17 Dec 22:11 ✅). People edit their own sheets; one moved column makes the coach read the
+   wrong numbers with no error. The check compares the header rows the app reads with template.json plus the columns the
+   app adds later. It reads 6 header rows in ONE request. The fix only writes header labels into EMPTY header cells and
+   asks the app to add missing app columns again; it never moves, clears or deletes anything the person typed. */
+const HC_TABS = [["Log", 4, "AV"], ["Daily", 5, "BN"], ["Library", 4, "AL"], ["Machines", 1, "N"], ["Program", 4, "Q"], ["Weekly Review", 6, "BU"]];
+const HC_ADD = { Log: { AT: "Machine variant", AU: "Set variants (paused, closegrip ...)", AV: "Done at (first set)" }, Daily: { BL: "Hunger 1-5", BM: "Day marks (app)", BN: "Enjoyment (1-5, app)" },
+  Library: { I: "Calves - gastrocnemius", AH: "Lower back", AI: "Neck", AJ: "Hip flexors", AK: "Shins", AL: "Calves - soleus" }, "Weekly Review": { AF: "Sets: Calves - gastrocnemius", BQ: "Sets: Lower back", BR: "Sets: Neck", BS: "Sets: Hip flexors", BT: "Sets: Shins", BU: "Sets: Calves - soleus" } };
+let hcRes = null, hcBusy = false;
+const hcNorm = v => String(v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+async function hcExpect() {
+  const tpl = await (await fetch("template.json?v=" + encodeURIComponent(CFG.version || ""))).json(), out = {};
+  for (const [t, row] of HC_TABS) { const sh = tpl.sheets.find(z => z.properties.title === t), e = [];
+    for (const d of sh ? sh.data || [] : []) (d.rowData || []).forEach((r, ri) => { if ((d.startRow || 0) + ri !== row - 1) return;
+      (r.values || []).forEach((c, ci) => { const u = c && c.userEnteredValue; if (u && typeof u.stringValue === "string") e[(d.startColumn || 0) + ci] = u.stringValue; }); });
+    for (const [c, v] of Object.entries(HC_ADD[t] || {})) e[colIdx(c)] = v;
+    if (t === "Weekly Review") for (let i = colIdx("AR"); i <= colIdx("AX"); i++) delete e[i];   // anchor lift names change with each plan
+    out[t] = e; }
+  return out;
+}
+function hcCompare(exp, got) {   // got: {tab: [header row values] | null}; returns plain-words problems
+  const bad = [];
+  for (const [t, row] of HC_TABS) { const e = exp[t] || [], g = got[t];
+    if (g === null) { bad.push({ t, msg: `The tab "${t}" is missing or renamed. The app needs it with this exact name.` }); continue; }
+    e.forEach((want, i) => { if (!want) return; const have = (g || [])[i], c = colName(i);
+      if (hcNorm(have) === hcNorm(want)) return;
+      if (!hcNorm(have)) { bad.push({ t, c, row, want, fix: true, msg: `${t} ${c}${row} is empty. It should say "${want}".` }); return; }
+      const at = (g || []).findIndex(v => hcNorm(v) === hcNorm(want));
+      bad.push({ t, c, row, want, off: at >= 0 ? at - i : null, msg: at >= 0 ? `${t}: "${want}" is in column ${colName(at)}, but the app reads it from column ${c}. Move the column back, or undo the change in File > Version history.` : `${t} ${c}${row} says "${have}". The app expects "${want}" there. If you renamed it, change it back. If you added or moved a column, undo that change.` }); }); }
+  // one added or deleted column shifts every header after it: say that once per tab, not once per column
+  const out = [], shift = {};
+  for (const b of bad) { if (b.off == null) { out.push(b); continue; } const k = b.t + "|" + b.off;
+    if (shift[k]) { shift[k].n++; continue; } shift[k] = b; b.n = 1; out.push(b); }
+  for (const b of out) if (b.n > 1) b.msg = `${b.t}: from column ${b.c} on, ${b.n} headers sit ${Math.abs(b.off)} column${Math.abs(b.off) > 1 ? "s" : ""} to the ${b.off > 0 ? "right" : "left"} of where the app reads them. A column was probably ${b.off > 0 ? "added" : "deleted"} near ${b.c}. Undo that change in File > Version history.`;
+  return { bad: out, at: Date.now() };
+}
+async function sheetCheck() {
+  if (hcBusy) return; hcBusy = true; render();
+  try { const exp = await hcExpect(), got = {};
+    let lay; try { lay = await layoutRead(); } catch (e) { layoutP = null; lay = await layoutRead(); }
+    const titles = new Set((lay.sheets || []).map(z => z.properties.title)), ask = HC_TABS.filter(([t]) => titles.has(t));
+    const vals = ask.length ? await getRanges(ask.map(([t, row, last]) => `'${t}'!A${row}:${last}${row}`)) : [];
+    HC_TABS.forEach(([t]) => { const k = ask.findIndex(a => a[0] === t); got[t] = k < 0 ? null : ((vals[k] || [])[0] || []); });
+    hcRes = hcCompare(exp, got);
+  } catch (e) { hcRes = { err: e && e.code === "auth" ? "Sign in first, then check again." : "The check could not reach your sheet. Try again with signal.", bad: [] }; }
+  hcBusy = false; render();
+}
+async function sheetFix() {
+  const fx = (hcRes && hcRes.bad || []).filter(b => b.fix); if (!fx.length) return;
+  enqueue(fx.map(b => ({ range: `'${b.t}'!${b.c}${b.row}`, values: [[b.want]] })));
+  for (const k of ["gl.grid48", "gl.grid65", "gl.grid66", "gl.eq5cols"]) { const g = ls.get(k, {}); delete g[settings.sheetId]; ls.set(k, g); }   // missing app columns are added again on the next load
+  await flush(); hcRes = null; await sheetCheck();
+}
+function hcBody() {
+  const r = hcRes, nf = r ? r.bad.filter(b => b.fix).length : 0;
+  return `<div class="f wide" data-k="sheet check health columns moved renamed broken"><label>Check my sheet<span class="u">Compares the header rows the app reads with the layout it expects. It changes nothing unless you tap Fix.</span></label><button class="btn alt" type="button" data-act="sheetchk"${hcBusy ? " disabled" : ""}>${hcBusy ? "Checking…" : "Check now"}</button></div>
+    ${r && r.err ? `<p class="sub">${esc(r.err)}</p>` : ""}
+    ${r && !r.err ? (r.bad.length ? `<ul class="hclist">${r.bad.map(b => `<li>${esc(b.msg)}</li>`).join("")}</ul>${nf ? `<button class="btn" type="button" data-act="sheetfix">Fix ${nf} empty header${nf > 1 ? "s" : ""}</button><p class="sub">Fix only fills empty header cells. It does not move or clear anything you typed.</p>` : ""}` : `<p class="sub">Every column the app reads is where it should be.</p>`) : ""}`;
+}
 /* BS3 (Kyle 17 Dec 22:11 ✅): settings also live in the person's own sheet, tab "App settings" (key, value as JSON,
    changed at). A new phone, a cleared browser or a new web address gets them back with one sign-in. The newer change
    wins per key. The sheet link itself (sheetId, sheetMode) and the gym list (own "Gyms" tab) stay out. */
@@ -3193,7 +3251,7 @@ function regionPlan(w) {
 /* ================= ME =================
    Grouped sections with a sticky search (the jump bar went in 1.18.0: all sections fit on about one screen when closed). Sections start closed; the open ones are kept on this phone.
    Search hides every row whose text (or data-k words) does not hold all the typed words. */
-const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["coachlog", "Coach changes"], ["practice", "Practice session"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
+const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["coachlog", "Coach changes"], ["practice", "Practice session"], ["sheetchk", "Sheet check"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
 let meOpen = new Set(ls.get("gl.meOpen", [])), meSubDone = "", meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
 const meSec = (id, sub, body) => `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
 const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
@@ -3284,6 +3342,7 @@ function viewMe() {
   { const ns = myCoachNotes(), nw = ns.filter(n => verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0"))).length;
     if (ns.length) h += meSec("coachlog", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "Rule changes that touch your goals", `<p class="sub" data-k="coach changes rules notes">Changes to the coach rules that touch your goals or what you track. Other changes are left out.</p><div class="cnlist">${ns.map(n => `<div class="cn${verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0")) ? " new" : ""}" data-k="coach changes ${esc(n[3])}"><b>${esc(n[0])} · ${esc(fmtDate(new Date(n[1] + "T00:00:00")))}</b><p>${esc(n[3])}</p></div>`).join("")}</div>`); }
   h += meSec("practice", "Learn the buttons with nothing saved", `<div class="f wide" data-k="practice session guided tutorial learn how to"><label>Practice session<span class="u">A guided session with light weights. Nothing goes to your sheet, and ending it puts everything back.</span></label><button type="button" class="btn alt full" data-act="pracgo">Start a practice session</button></div>`);
+  h += meSec("sheetchk", hcRes ? (hcRes.bad.length ? `${hcRes.bad.length} problem${hcRes.bad.length > 1 ? "s" : ""} found` : "No problems found") : "Find moved or renamed columns", hcBody());
   h += meSec("app", `v${esc(CFG.version || "")} · ${queue.length ? queue.length + " waiting" : "all saved"}`, `
     <div class="f wide" data-k="google sheet spreadsheet id link"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet. <a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open it</a></span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"></div>
     <div class="f" data-k="data sync refresh reload saved offline"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
@@ -3582,6 +3641,8 @@ document.addEventListener("click", async ev => {
     location.reload(); return;
   }
   if (act === "signoutall") { signOutAll(); return; }
+  if (act === "sheetchk") { sheetCheck(); return; }
+  if (act === "sheetfix") { sheetFix(); return; }
   if (act === "signout") { revokeToken(); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; showSignIn(); return; }
   // today
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
