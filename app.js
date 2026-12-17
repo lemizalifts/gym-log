@@ -63,6 +63,15 @@ function revokeToken() {
   const a = ls.get(AUTH, null), t = a && a.token; if (!t) return;
   try { fetch("https://oauth2.googleapis.com/revoke", { method: "POST", keepalive: true, headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "token=" + encodeURIComponent(t) }).catch(() => {}); } catch (_) {}
 }
+/* SC5: on a shared or sold phone, sign out must not leave the last person's settings or unsent sets (they would go to
+   the old sheet when the next person signs in). Unsent sets are sent first; if some still wait, the person is asked. */
+async function signOutAll() {
+  if (queue.length) { await flush().catch(() => false); }
+  if (queue.length && !confirm(`${queue.length} change${queue.length === 1 ? " is" : "s are"} not in your sheet yet. Delete ${queue.length === 1 ? "it" : "them"} from this phone and sign out?`)) return;
+  revokeToken();
+  for (const k of Object.keys(localStorage)) if (k.startsWith("gl.")) localStorage.removeItem(k);
+  location.hash = ""; location.reload();
+}
 /* ---------------- Sheets API ---------------- */
 async function api(method, path, body, ms) {
   if (PRACTICE && method !== "GET") return {};   // practice: nothing reaches the sheet
@@ -3282,7 +3291,8 @@ function viewMe() {
     <div class="f" data-k="intro onboarding questions setup"><label>Intro<span class="u">Ask the first-open questions again</span></label><button class="btn alt" type="button" data-act="intro">Replay</button></div>
     ${settings.sheetMode !== "own" && !ls.get("gl.preview") ? `<div class="f" data-k="preview new user friend test fresh start trial"><label>See it as a new user<span class="u">Sheet setup, onboarding and an empty log, as a friend sees them. Your log is put aside and comes back when you tap Exit.</span></label><button class="btn alt" type="button" data-act="pvstart">Preview</button></div>` : ""}
     <div class="f" data-k="version update cache new"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div>
-    <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>`);
+    <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
+    <div class="f" data-k="clear phone shared sold sign out delete"><label>Shared or sold phone<span class="u">Signs out and deletes your settings and data from this phone. Your sheet keeps everything.</span></label><button class="btn alt" type="button" data-act="signoutall">Sign out and clear</button></div>`);
   $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + h;
   if (meQ) meFilter();
 }
@@ -3571,6 +3581,7 @@ document.addEventListener("click", async ev => {
     try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (_) {}
     location.reload(); return;
   }
+  if (act === "signoutall") { signOutAll(); return; }
   if (act === "signout") { revokeToken(); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; showSignIn(); return; }
   // today
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
