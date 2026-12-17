@@ -2630,8 +2630,8 @@ function viewPlan() {
     for (let k = 0; k < days; k++) {
       const dt = new Date(base.getTime() + k * dayMs), c = w === 0 ? codes[k] : planFor(dt)?.code, isT = dt.getTime() === today0().getTime();
       const rs = c ? dayRows(w, c) : [], done = c && rs.length && rs.every(x => loggedSets(x) >= x.sets), some = c && rs.some(loggedSets);
-      h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}"><span class="dd">${esc(fmtDate(dt))}</span><b>${esc(nameOf(c))}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : ""}</span></a>`
-              : `<div class="dayrow rest ${isT ? "today" : ""}"><span class="dd">${esc(fmtDate(dt))}</span><b>Rest</b><span class="st"></span></div>`;
+      h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : ""}</span></a>`
+              : `<div class="dayrow rest ${isT ? "today" : ""}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>Rest</b><span class="st"></span></div>`;
     }
     h += `</div></section>`;
   } else if (sub === "program") {
@@ -3563,6 +3563,9 @@ const sessFinished = (w, d) => dayDone(w, d) || (dayRows(w, d).some(loggedSets) 
 // 15 Dec 20:31 (Kyle): the exercise list folds; no "in the books" card; the exercise bar goes once the session is done
 let sdExOpen = false;
 document.addEventListener("toggle", ev => { if (ev.target.matches?.("[data-sdex]")) sdExOpen = ev.target.open; }, true);
+// 24-hour local clock (Kyle 17 Dec 22:44: the done and recap screens show when the last set was saved)
+const clockOf = t => { const d = new Date(t); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+const sdTime = m => m && m.end ? `<p class="sub sdtime">${m.start && m.start !== m.end ? `Started at ${clockOf(m.start)}. ` : ""}Last set saved at ${clockOf(m.end)}.</p>` : "";
 function sessDone(rs, sl) {
   const m = ls.get("gl.sess", {})[sessKey()] || {}, done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), plan = rs.reduce((a, x) => a + x.sets, 0);
   const hard = rs.reduce((a, x) => a + (num(x.hard) || 0), 0), prs = rs.filter(isPR), mins = m.start && m.end ? Math.max(1, Math.round((m.end - m.start) / 60000)) : null;
@@ -3572,6 +3575,7 @@ function sessDone(rs, sl) {
   const left = codes.filter(c => !fin.includes(c) && !sessPast(week, c));
   return `<section class="card sdone"><div class="sdtop"><span class="sdtick" aria-hidden="true">✓</span><div><div class="nutlabel">Session done</div><h2>${esc(nm(day))}</h2></div></div>
     <div class="kpis"><div class="kpi"><div class="v">${done}<small>/${plan}</small></div><div class="l">Sets</div></div><div class="kpi"><div class="v">${Math.round(hard * 10) / 10}</div><div class="l">Hard sets</div></div><div class="kpi"><div class="v">${mins ?? "–"}</div><div class="l">Minutes</div></div><div class="kpi"><div class="v">${(vol / 1000).toFixed(1)}</div><div class="l">Tonnes</div></div></div>
+    ${sdTime(m)}
     ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))}</span>`).join("")}</div>` : ""}
     <p class="sub sdnext">${left.length ? `Next: ${esc(nm(left[0]))}${week ? " on " + esc(wdName(left[0])) : ""}.` : (week === 0 ? "The intro is done." : `Every session this week is done.<canvas class="pfxstar" data-pfx="pickups/power-star|gold|.5" data-loop="1" aria-hidden="true"></canvas>`)}</p>
     <div class="ssbtns"><button type="button" class="btn alt" data-act="sdrecap">Recap</button><button type="button" class="btn alt" data-act="shareSession">Share</button></div></section>
@@ -3590,6 +3594,7 @@ function nutshell() {
     <div class="kpis"><div class="kpi"><div class="v">${Math.round(hard * 10) / 10}</div><div class="l">Hard sets</div></div>
     <div class="kpi"><div class="v">${mins ?? "–"}</div><div class="l">Minutes</div></div>
     <div class="kpi"><div class="v">${(vol / 1000).toFixed(1)}</div><div class="l">Tonnes moved</div></div></div>
+    ${sdTime(m)}
     ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))} · ${esc(fmtL(mk(x), num(x.load) || 0))} × ${esc(x.s[0].reps)}</span>`).join("")}</div>` : `<div class="prs"><b>No new bests</b><span>No lift went above your best today.</span></div>`}
     ${(eqs => eqs.length ? `<div class="eqs">${eqs.map(t => `<p>${esc(t)}</p>`).join("")}</div>` : "")(equivalents(rs, "s|" + sessKey()))}
     ${(ru => ru.length ? `<div class="rankup"><div class="nutlabel">Rank up</div>${ru.map(r => `<div class="rurow">${badgeSVG(r.k, 34)}<b>${esc(r.g)}</b><span>${esc(r.label)}</span></div>`).join("")}</div>` : "")(rankUps())}
