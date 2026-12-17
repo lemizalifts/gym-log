@@ -1802,3 +1802,9 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 .srl.sr-on{background:var(--ink);color:var(--card)}
 .srl.sr-close{border-style:solid;opacity:.85}
 .srl.sr-short,.srl.sr-room{border-style:dashed}
+
+/* 1.144.0: GC16 coach changes in Me */
+.cnlist{display:grid;gap:12px;margin-top:8px}
+.cn b{font-size:13px}.cn p{margin:2px 0 0}
+.cn.new b::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-left:6px;vertical-align:middle}
+.cndot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:6px;vertical-align:middle}
