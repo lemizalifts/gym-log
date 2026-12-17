@@ -563,6 +563,9 @@ function go() {
   if (location.hash.startsWith("#steal=")) { ls.set("gl.steal", location.hash.slice(7)); history.replaceState(null, "", location.pathname + "#train"); }
   if (location.hash.startsWith("#machine=")) { ls.set("gl.machlink", location.hash.slice(9)); history.replaceState(null, "", location.pathname + "#train"); }
   if (location.hash === "#quick") { ls.set("gl.quick", Date.now()); history.replaceState(null, "", location.pathname + "#train"); if (D) quickLog(); }
+  // BS83: shortcut and voice links. #start opens today's session; #log/80x10@2 logs the next set as 80 kg × 10 at 2 in reserve
+  if (location.hash.startsWith("#log/")) { const v = parseQuick(decodeURIComponent(location.hash.slice(5))); history.replaceState(null, "", location.pathname + "#train"); if (v) { ls.set("gl.quickv", v); ls.set("gl.quick", Date.now()); if (D) quickLog(); } else quickMsg("That link did not hold a weight and reps, for example 80x10."); }
+  if (location.hash === "#start") { history.replaceState(null, "", location.pathname + "#train"); const p = D && planFor(today0()); if (p && p.code) { week = p.week; day = p.code; const rs = dayRows(week, day), x = rs.find(y => loggedSets(y) < y.sets); curEx = x ? slideIx(rs, x) : 0; ls.set("gl.ui", { week, day, ex: curEx }); } else if (D) quickMsg("No session planned today."); }
   if ($("tabs").hidden) return;
   const parts = (location.hash.replace("#", "") || "today").split("/");
   route = parts[0]; subRoute = parts[1] || ""; meSubDone = "";   // a new link may open a You section once
@@ -6583,14 +6586,22 @@ async function savePlanEditor() {
 /* ================= iPhone SHORTCUT "+1 set" =================
    A Shortcut opens …/gym-log/#quick. That logs the next set of today's current exercise with the same load,
    reps and RIR as your last set (or the coach's target for set 1), then shows Train so you can fix it. */
-const QUICK_URL = (CFG.redirectUri || location.origin + location.pathname) + "#quick";
+const BASE_URL = CFG.redirectUri || location.origin + location.pathname, QUICK_URL = BASE_URL + "#quick";
+// "80x10@2", "80 x 10 @ 2", "80*10", "80,10,2": weight, reps, and reps in reserve (optional). Values stay on the phone.
+function parseQuick(t) {
+  const m = String(t || "").trim().replace(/,/g, " ").match(/^(\d+(?:[.]\d+)?)\s*(?:[x×*]|\s)\s*(\d{1,3})(?:\s*(?:@|\s)\s*(\d{1,2}))?$/i);
+  if (!m) return null; const w = +m[1], r = +m[2], q = m[3] != null ? +m[3] : null;
+  if (!(w >= 0 && w < 1000 && r >= 1 && r <= 100 && (q == null || q <= 10))) return null;
+  return { load: String(w), reps: String(r), rir: q == null ? "" : String(q) };
+}
 function quickLog() {
-  const p = planFor(today0()); ls.del("gl.quick");
+  const p = planFor(today0()), qv = ls.get("gl.quickv", null); ls.del("gl.quick"); ls.del("gl.quickv");
   if (!p || !p.code) return quickMsg("No session planned today.");
   week = p.week; day = p.code;
   const rs = dayRows(week, day), x = rs.find(y => loggedSets(y) < y.sets); if (!x) return quickMsg("Every set today is already logged.");
   const k = x.s.findIndex(z => z.reps === ""), prev = [...x.s].reverse().find(z => z.reps !== ""), co = coach(x);
-  const load = prev ? (prev.load || x.load) : (co.load != null ? fmtKg(co.load) : x.load), reps = prev ? prev.reps : String(co.reps), rir = prev ? prev.rir : String(Math.round(co.t));
+  let load = prev ? (prev.load || x.load) : (co.load != null ? fmtKg(co.load) : x.load), reps = prev ? prev.reps : String(co.reps), rir = prev ? prev.rir : String(Math.round(co.t));
+  if (qv) { load = qv.load; reps = qv.reps; if (qv.rir !== "") rir = qv.rir; }   // BS83: values said or typed into the shortcut
   if (!load || !reps) return quickMsg("Log the first set of " + nice(shortName(x)) + " on the card. The shortcut copies it after that.");
   if (!x.load) x.load = load;
   x.s[k] = { reps, rir, load, part: "", split: prev ? prev.split || "" : "" };
@@ -6609,7 +6620,12 @@ function quickRows() {   // +1 set: iPhone uses a Shortcut; Android uses the ins
   return `<div class="f wide" data-k="shortcut quick log +1 set one tap iphone android back tap home screen"><label>+1 set button<span class="u">One tap logs your next set with the same weight and reps as the last one, so you do not open the app between sets. To change a set, edit it on the card.</span></label>
     <div class="chips eq mini" style="--n:2" data-act="meos">${[["iphone", "iPhone"], ["android", "Android"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${meOS === v ? "on" : ""}">${l}</button>`).join("")}</div>
     <ol class="steps">${steps.map(t => `<li>${t}</li>`).join("")}</ol>
-    ${meOS === "iphone" ? `<div class="row"><input readonly value="${esc(QUICK_URL)}" class="txt" id="qurl" aria-label="Link"><button type="button" class="btn alt" data-act="copyq">Copy</button></div>` : ""}</div>`;
+    ${meOS === "iphone" ? `<div class="row"><input readonly value="${esc(QUICK_URL)}" class="txt" id="qurl" aria-label="Link"><button type="button" class="btn alt" data-act="copyq">Copy</button></div>` : ""}</div>
+    <div class="f wide" data-k="shortcut voice siri google assistant start today log set weight reps"><label>More shortcut links<span class="u">Put these in a Shortcut the same way. Then you can say "Hey Siri" and the Shortcut's name.</span></label>
+    <ol class="steps"><li><b>Start today's session:</b> opens Train on the next set you have not logged.<div class="row"><input readonly value="${esc(BASE_URL + "#start")}" class="txt" aria-label="Start link"></div></li>
+    <li><b>Log a set with your numbers:</b> the link ends with weight x reps, and @ reps in reserve if you want, for example <b>80x10@2</b>.<div class="row"><input readonly value="${esc(BASE_URL + "#log/80x10@2")}" class="txt" aria-label="Log link"></div></li>
+    <li>For voice: in Shortcuts add <b>Ask for Input</b> (Number) for the weight and again for the reps, then <b>Open URLs</b> with the link and the two answers in place of 80 and 10.</li></ol>
+    <p class="sub">The numbers stay on your phone. Do not share a link that holds your numbers.</p></div>`;
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=meos] button,[data-act=meinstall]"); if (!b) return; ev.stopImmediatePropagation();
