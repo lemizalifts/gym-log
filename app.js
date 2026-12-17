@@ -11,10 +11,23 @@ const num = v => { const n = parseFloat(String(v ?? "").replace(",", ".").replac
 /* BS73 practice session: while PRACTICE is on, every write goes to an in-memory layer (PRAC) and nothing reaches the
    phone's storage or the sheet. Ending practice (or reloading the app) drops the layer, so the real data is untouched. */
 let PRACTICE = false; const PRAC = new Map(), PRAC_KEEP = new Set(["gl.auth", "gl.signedIn", "gl.authErr", "gl.practiceAsked"]);
+/* SC16: browsers give a site about 5 MB of localStorage. The sheet copy (gl.cache, with past blocks) can outgrow it, and a
+   failed save used to pass with no sign, so offline use quietly stopped. Over 3.5 MB (or after one failed save) the copy
+   moves to IndexedDB, which has far more room; boot() reads it from there before the first screen. */
+const BIG_KEY = "gl.cache", BIG_MAX = 3.5e6;
+const bigTooBig = v => { try { const t = JSON.stringify(v); if (t.length * 2 < BIG_MAX) { localStorage.setItem(BIG_KEY, t); return false; } } catch (_) {} return true; };
+const bigDb = () => new Promise((ok, no) => { const r = indexedDB.open("gymnut", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+function bigPut(v) {
+  try { localStorage.removeItem(BIG_KEY); localStorage.setItem("gl.cacheIdb", "1"); } catch (_) {}
+  bigDb().then(db => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, BIG_KEY); }).catch(() => {});
+}
+const bigGet = () => bigDb().then(db => new Promise(ok => { const q = db.transaction("kv").objectStore("kv").get(BIG_KEY); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); })).catch(() => null);
 const ls = {
   get(k, d) { if (PRACTICE && PRAC.has(k)) { const v = PRAC.get(k); return v === undefined ? d : JSON.parse(v); } try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
-  set(k, v) { if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, JSON.stringify(v)); return; } try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
-  del(k) { if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, undefined); return; } try { localStorage.removeItem(k); } catch (_) {} }
+  set(k, v) { if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, JSON.stringify(v)); return; }
+    if (k === BIG_KEY) { try { if (localStorage.getItem("gl.cacheIdb") || bigTooBig(v)) bigPut(v); } catch (_) {} return; }
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+  del(k) { if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, undefined); return; } try { localStorage.removeItem(k); if (k === BIG_KEY && localStorage.getItem("gl.cacheIdb")) { localStorage.removeItem("gl.cacheIdb"); bigDb().then(db => db.transaction("kv", "readwrite").objectStore("kv").delete(BIG_KEY)).catch(() => {}); } } catch (_) {} }
 };
 const settings = Object.assign({ sheetId: CFG.sheetId || "", sound: true, haptics: true, name: "", height: "" }, ls.get("gl.settings", {}));
 const saveSettings = () => { ls.set("gl.settings", settings); if (typeof gymSyncSoon === "function") gymSyncSoon(); if (typeof setSyncSoon === "function") setSyncSoon(); };
@@ -70,6 +83,7 @@ async function signOutAll() {
   if (queue.length && !confirm(`${queue.length} change${queue.length === 1 ? " is" : "s are"} not in your sheet yet. Delete ${queue.length === 1 ? "it" : "them"} from this phone and sign out?`)) return;
   revokeToken();
   for (const k of Object.keys(localStorage)) if (k.startsWith("gl.")) localStorage.removeItem(k);
+  try { indexedDB.deleteDatabase("gymnut"); } catch (_) {}
   location.hash = ""; location.reload();
 }
 /* BS95 (Kyle 17 Dec 22:11 ✅ with wiggle room): an old app on a second phone must not write in an old layout.
@@ -7314,6 +7328,7 @@ async function formFeedback(row) {
   ls.set("gl.formq", []); return true;
 }
 async function boot() {
+  if (!D && localStorage.getItem("gl.cacheIdb")) D = await bigGet();   // SC16: the copy lives in IndexedDB
   applyTheme(); previewBar();
   handleRedirect();
   await spRedirect();
