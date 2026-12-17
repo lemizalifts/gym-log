@@ -98,6 +98,17 @@ function layoutLocked() {
   const live = m && m.start && Date.now() - m.start < LAYOUT_GRACE;   // a session already under way may finish
   return !live;
 }
+/* BS94 remote switches: switches.json on the site can turn one feature off on every phone at once, with no new version.
+   If the file is missing or slow, the phone uses the last file it got; with none, every feature is on.
+   Names: effects (pixel effects), settingsSync (App settings tab), practice, enjoy, sheetCheck, techTree.
+   To turn one off: put its name in "off" in switches.json and merge; to turn it on again, take it out. */
+let SW_ON = ls.get("gl.switches", {}) || {};
+const featOn = k => SW_ON[k] !== false;
+function loadSwitches() {
+  const ctl = window.AbortController ? new AbortController() : null; if (ctl) setTimeout(() => ctl.abort(), 2500);
+  return fetch("switches.json?x=" + Date.now(), { cache: "no-store", signal: ctl && ctl.signal }).then(r => r.ok ? r.json() : null)
+    .then(j => { if (j && typeof j === "object") { SW_ON = j.off ? Object.fromEntries(j.off.map(k => [k, false])) : {}; ls.set("gl.switches", SW_ON); } }).catch(() => {});
+}
 /* ---------------- Sheets API ---------------- */
 async function api(method, path, body, ms) {
   if (PRACTICE && method !== "GET") return {};   // practice: nothing reaches the sheet
@@ -443,6 +454,7 @@ async function ensureEnjoyCol() {
 }
 const sessIdx = (w, d) => w === 0 ? DAYI[d] : (w - 1) * 7 + 4 + DAYI[d];
 function enjoyRow(w, d) {
+  if (!featOn("enjoy")) return "";
   const i = sessIdx(w, d), v = i >= 0 && D.daily?.[i] ? String(D.daily[i][colIdx("BN")] || "") : "";
   return `<div class="enjoy" data-w="${w}" data-d="${d}"><span class="sub">How much did you enjoy it? Optional.</span><div class="stars" role="group" aria-label="Enjoyment, 1 to 5 stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-act="enjoy" data-v="${n}" class="${+v >= n ? "on" : ""}" aria-label="${n} star${n > 1 ? "s" : ""}" aria-pressed="${+v === n}">★</button>`).join("")}</div></div>`;
 }
@@ -1835,7 +1847,7 @@ function setStamp() {   // which keys changed since the last look: they get the 
   return ch;
 }
 async function loadSettingsTab() {
-  if (!settings.sheetId) return; let v = [];
+  if (!settings.sheetId || !featOn("settingsSync")) return; let v = [];
   let lv = [];
   try { [v, lv] = await getRanges(["'App settings'!A2:C300", "'App settings'!E2"]); setTab = true; } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else return; }
   sheetLayoutV = +((lv || [])[0] || [])[0] || 0;
@@ -1850,7 +1862,7 @@ async function loadSettingsTab() {
   if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); render(); }
   if (up) setSync(true);
 }
-function setSyncSoon() { if (setTab === undefined) return; clearTimeout(setSyncT); setSyncT = setTimeout(setSync, 1500); }
+function setSyncSoon() { if (setTab === undefined || !featOn("settingsSync")) return; clearTimeout(setSyncT); setSyncT = setTimeout(setSync, 1500); }
 async function setSync(force) {
   if (setTab === undefined || !settings.sheetId) return;
   if (!setStamp() && !force) return;
@@ -2896,6 +2908,7 @@ function techUsed() {
   return u;
 }
 function techCard() {
+  if (!featOn("techTree")) return "";
   if (!rows.some(loggedSets)) return "";
   const mo = techMonths(), u = techUsed(), next = TECHTREE.find(t => t.m <= mo && t.k !== "long" && !u.has(t.k));   // "long" cannot be seen in the log, so it is never the "Next" line
   const row = t => { const st = u.has(t.k) ? "Used" : t.m <= mo ? "Suggested now" : `Suggested from month ${t.m}`;
@@ -3331,7 +3344,7 @@ function pracBar() {
 const PRIVACY_AT = "2026-12-17", PRIVACY_WHAT = "Your settings are now also saved in your own sheet, feedback is kept for 12 months, and sign out ends the app's access at Google.";
 const privacyLine = () => !ls.get("gl.onboarded") || ls.get("gl.privacySeen", "") >= PRIVACY_AT ? "" :
   `<div class="privline"><span>The privacy page changed on 17 December 2026. ${esc(PRIVACY_WHAT)}</span><a href="privacy.html" target="_blank" rel="noopener" data-act="privseen">Read it</a><button type="button" class="x" data-act="privseen" aria-label="Close">×</button></div>`;
-const pracOffer = () => PRACTICE || ls.get("gl.practiceAsked") || !ls.get("gl.onboarded") || (D?.log || []).some(r => (r[8] || "") !== "") ? "" :
+const pracOffer = () => !featOn("practice") || PRACTICE || ls.get("gl.practiceAsked") || !ls.get("gl.onboarded") || (D?.log || []).some(r => (r[8] || "") !== "") ? "" :
   `<section class="card pracoffer"><h2>Do you want a guided practice session?</h2><p class="sub">It shows how to log a set, rest, swap and finish, with light weights. Nothing is saved to your sheet.</p><div class="ssbtns"><button type="button" class="btn" data-act="pracgo">Start practice</button><button type="button" class="btn alt" data-act="pracno">No thanks</button></div></section>`;
 function viewMe() {
   // a link such as #me/wear opens its section once when you arrive; a later redraw (Refresh, weight saved) keeps what you opened
@@ -3380,7 +3393,7 @@ function viewMe() {
   { const ns = myCoachNotes(), nw = ns.filter(n => verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0"))).length;
     if (ns.length) h += meSec("coachlog", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "Rule changes that touch your goals", `<p class="sub" data-k="coach changes rules notes">Changes to the coach rules that touch your goals or what you track. Other changes are left out.</p><div class="cnlist">${ns.map(n => `<div class="cn${verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0")) ? " new" : ""}" data-k="coach changes ${esc(n[3])}"><b>${esc(n[0])} · ${esc(fmtDate(new Date(n[1] + "T00:00:00")))}</b><p>${esc(n[3])}</p></div>`).join("")}</div>`); }
   h += meSec("practice", "Learn the buttons with nothing saved", `<div class="f wide" data-k="practice session guided tutorial learn how to"><label>Practice session<span class="u">A guided session with light weights. Nothing goes to your sheet, and ending it puts everything back.</span></label><button type="button" class="btn alt full" data-act="pracgo">Start a practice session</button></div>`);
-  h += meSec("sheetchk", hcRes ? (hcRes.bad.length ? `${hcRes.bad.length} problem${hcRes.bad.length > 1 ? "s" : ""} found` : "No problems found") : "Find moved or renamed columns", hcBody());
+  if (featOn("sheetCheck")) h += meSec("sheetchk", hcRes ? (hcRes.bad.length ? `${hcRes.bad.length} problem${hcRes.bad.length > 1 ? "s" : ""} found` : "No problems found") : "Find moved or renamed columns", hcBody());
   h += meSec("app", `v${esc(CFG.version || "")} · ${queue.length ? queue.length + " waiting" : "all saved"}`, `
     <div class="f wide" data-k="google sheet spreadsheet id link"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet. <a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open it</a></span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"></div>
     <div class="f" data-k="data sync refresh reload saved offline"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
@@ -4414,6 +4427,7 @@ function pfxPal(def, ramp) {
 }
 function pfxPlay(cv, name, o = {}, cfg = {}) {
   let stopped = false, raf = 0;
+  if (!featOn("effects")) return () => {};
   pfxLoad().then(() => {
     if (stopped || !cv.isConnected) return;
     const P = window.GNPFX, mod = P.fx[name]; if (!mod) return;
@@ -4440,6 +4454,7 @@ function pfxAt(el, name, o, cfg = {}) {
 }
 /* loops that sit in a page (data-pfx="name|ramp|scale|smooth"): started after each render */
 function pfxScan(root) {
+  if (!featOn("effects")) return;
   (root || document).querySelectorAll("canvas[data-pfx]:not([data-on])").forEach(cv => { cv.dataset.on = "1"; const [name, ramp, sc, sm] = cv.dataset.pfx.split("|");
     let o = {}; try { o = JSON.parse(cv.dataset.pfxo || "{}"); } catch (_) {}
     pfxPlay(cv, name, o, { ramp: ramp || "", scale: +sc || 1, smooth: sm === "1", loop: cv.dataset.loop === "1", onEnd: () => { if (cv.dataset.once === "1") cv.remove(); } }); });
@@ -7335,6 +7350,7 @@ async function formFeedback(row) {
   ls.set("gl.formq", []); return true;
 }
 async function boot() {
+  loadSwitches();
   if (!D && localStorage.getItem("gl.cacheIdb")) D = await bigGet();   // SC16: the copy lives in IndexedDB
   applyTheme(); previewBar();
   handleRedirect();
