@@ -3416,6 +3416,7 @@ function viewMe() {
     ${settings.sheetMode !== "own" && !ls.get("gl.preview") ? `<div class="f" data-k="preview new user friend test fresh start trial"><label>See it as a new user<span class="u">Sheet setup, onboarding and an empty log, as a friend sees them. Your log is put aside and comes back when you tap Exit.</span></label><button class="btn alt" type="button" data-act="pvstart">Preview</button></div>` : ""}
     <div class="f" data-k="version update cache new"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div>
     <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
+    ${settings.sheetMode === "own" && CFG.feedbackForm ? `<div class="f wide" data-k="error crash reports bug send"><label>Send error reports<span class="u">When the app hits an error, it sends the error text, the screen and the version to the app's maker. No sheet data and no name. At most 3 a day.</span></label>${chipsRow("errReports", [["", "Off"], ["1", "On"]], settings.errReports || "")}</div>` : ""}
     <div class="f" data-k="clear phone shared sold sign out delete"><label>Shared or sold phone<span class="u">Signs out and deletes your settings and data from this phone. Your sheet keeps everything.</span></label><button class="btn alt" type="button" data-act="signoutall">Sign out and clear</button></div>`);
   $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + h;
   if (meQ) meFilter();
@@ -7392,9 +7393,9 @@ document.addEventListener("click", async ev => {
 }, true);
 /* Trial feedback also goes to the owner's Google Form (config.js feedbackForm), so it reaches them from every user's phone.
    The owner's own phones skip it: their Feedback tab already is the owner's. */
-async function formFeedback(row) {
+async function formFeedback(row, noName) {
   const F = CFG.feedbackForm; if (!F || !F.id || !Array.isArray(F.entries) || settings.sheetMode !== "own") return true;
-  const q = ls.get("gl.formq", []); if (row) q.push(row.concat([settings.name || ""]));
+  const q = ls.get("gl.formq", []); if (row) q.push(row.concat([noName ? "" : settings.name || ""]));
   while (q.length) {
     const body = new URLSearchParams(); F.entries.forEach((e, k) => { if (e) body.append(e, String(q[0][k] ?? "")); });
     try { await fetch("https://docs.google.com/forms/d/e/" + encodeURIComponent(F.id) + "/formResponse", { method: "POST", mode: "no-cors", body }); q.shift(); }
@@ -7402,6 +7403,19 @@ async function formFeedback(row) {
   }
   ls.set("gl.formq", []); return true;
 }
+/* BS55 opt-in error reports (Kyle 17 Dec 22:11 ✅). Off by default. When on, an uncaught error goes to the same Google
+   Form as feedback, as Kind "Error report": the message, the first file:line of the stack, the screen and the version.
+   No sheet data and no name. The same message is sent once; at most 3 reports a day. */
+function errReport(msg, stack) {
+  if (settings.errReports !== "1" || PRACTICE) return;
+  const day = isoOf(new Date()), st = ls.get("gl.errRep", {}); if (st.day !== day) { st.day = day; st.n = 0; st.seen = []; }
+  const m = String(msg || "").slice(0, 200), at = (String(stack || "").match(/(app|sw|pfx|gem|comp|rules|exercises|standards|facts)\.js[^\s)]*:\d+(:\d+)?/) || [""])[0];
+  if (!m || st.n >= 3 || st.seen.includes(m)) return; st.n++; st.seen.push(m); ls.set("gl.errRep", st);
+  formFeedback([isoOf(new Date()) + " " + new Date().toTimeString().slice(0, 5), CFG.version || "", route, "Error report", m + (at ? " (at " + at + ")" : "")], true).catch(() => {});
+}
+window.addEventListener("error", e => errReport(e.message, e.error && e.error.stack));
+window.addEventListener("unhandledrejection", e => { const r = e.reason; if (r && typeof r === "object" && r.code) return;   // the app's own {code} errors (offline, auth) are not bugs
+  errReport(r && r.message || String(r), r && r.stack); });
 async function boot() {
   loadSwitches();
   if (!D && localStorage.getItem("gl.cacheIdb")) D = await bigGet();   // SC16: the copy lives in IndexedDB

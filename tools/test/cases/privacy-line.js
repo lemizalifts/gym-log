@@ -2,7 +2,7 @@
 const { open, check } = require('../lib.js'); const fs = require('fs'), path = require('path');
 (async () => {
   const pv = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'privacy.html'), 'utf8');
-  check('the privacy page says feedback is kept 12 months and how to ask for deletion', /kept for 12 months/.test(pv) && /ask to see or delete your feedback/.test(pv));
+  check("the privacy page says feedback is kept 12 months and how to ask for deletion", /kept for 12 months/.test(pv) && /ask to see or delete your feedback/.test(pv));
   check('the privacy page names the App settings tab and Sign out and clear', /App settings/.test(pv) && /Sign out and clear/.test(pv));
   const h = await open({ hash: '#today' });
   check('Today shows the line to a person who was here before', await h.page.evaluate(() => /privacy page changed/i.test(document.querySelector('.privline')?.innerText || '')));
