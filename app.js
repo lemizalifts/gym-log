@@ -435,6 +435,8 @@ function planFor(dt) {
 
 /* ---------------- router ---------------- */
 const VIEWS = { today: viewToday, train: viewTrain, progress: viewProgress, plan: viewPlan, me: viewMe };
+const dskMQ = matchMedia("(min-width: 1100px) and (hover: hover) and (pointer: fine)");   // PC layout gate (see dskSet near the end)
+let DSK = false;
 let route = "today", meBack = "#today", lastRoute = "today";
 const motionMQ = matchMedia("(prefers-reduced-motion: reduce)");
 let reduceMotion = motionMQ.matches || settings.motion === "less";
@@ -519,6 +521,7 @@ function render() {
   VIEWS[route]();
   if (ls.get("gl.machlink", "")) { const t = ls.get("gl.machlink", ""); ls.del("gl.machlink"); setTimeout(() => openMachLink(t), 300); }
   if (ls.get("gl.steal", "")) { const t = ls.get("gl.steal", ""); ls.del("gl.steal"); setTimeout(() => openSteal(t), 300); }
+  dskAfter();
 }
 addEventListener("hashchange", go);
 
@@ -2074,6 +2077,7 @@ function viewTrain() {
 let fitRaf = 0;
 function fitDeck() {
   cancelAnimationFrame(fitRaf);
+  if (DSK) { const d = $("deck"); if (d) d.style.height = ""; return; }   // PC: every card at its own height, no swiping
   fitRaf = requestAnimationFrame(() => { const d = $("deck"); if (!d) return; const w = d.clientWidth || 1, a = d.scrollLeft / w, ch = d.children;
     const h = Math.max(ch[Math.floor(a)]?.offsetHeight || 0, ch[Math.ceil(a)]?.offsetHeight || 0); if (h) d.style.height = h + "px"; });
 }
@@ -2083,6 +2087,7 @@ function markStrip() {
   st.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === curEx));
   st.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
   ls.set("gl.ui", { week, day, ex: curEx });
+  dskCur();
 }
 function goEx(k, smooth = true) {
   const deck = $("deck"); if (!deck) return;
@@ -7416,5 +7421,125 @@ document.addEventListener("click", async ev => {
   enqueue([{ range: "Cardio!G1:J1", values: [CARDIO_HEAD.slice(6)] }, { range: `Cardio!A${D.cardio.length + 1}:J${D.cardio.length + 1}`, values: [row] }]);   // G1:J1: older sheets have no header there
   haptic && haptic("ok"); render();
 });
+
+/* ================= PC layout (desktop thread, 16-17 Dec) =================
+   Kyle 16 Dec 19:47: on a PC the app should feel like a website, and the phone must not change at all.
+   Only on a wide screen with a mouse, in a browser tab: never the home-screen app, never a phone, never a touch tablet.
+   Then html gets the class "dsk" (all of desktop.css hangs on it), a side bar with sub-pages replaces the tab bar, and
+   after each render a few pages get extra PC parts. Picked layouts: ND, D1A, D2B/DT1, D3C, SBD two columns, D6A, DW2,
+   D9C, D12B (decisions page). Nothing here runs on a phone: every function returns at once when DSK is false. */
+function dskSet() {
+  const on = dskMQ.matches && !(navigator.standalone || matchMedia("(display-mode: standalone)").matches);
+  if (on === DSK) return;
+  DSK = on; document.documentElement.classList.toggle("dsk", on);
+  if (!on) { $("side")?.remove(); $("dtop")?.remove(); document.querySelectorAll("#view>.tside,#view>.tinfo,#view>.dwk").forEach(e => e.remove()); }
+  if (D) render();
+}
+const DSK_SUB = { progress: [["overview", "Overview"], ["strength", "Strength"], ["pl", "SBD"], ["body", "Body"], ["review", "Review"]],
+  plan: [["week", "Week"], ["program", "Program"], ["machines", "Exercises"], ["cardio", "Cardio"], ["build", "Build"]] };
+const dskSub = () => route === "progress" ? (DSK_SUB.progress.some(x => x[0] === subRoute) ? subRoute : "overview")
+  : route === "plan" ? ((subRoute === "library" ? "machines" : subRoute) || "week") : subRoute;
+function dskNav() {
+  let s = $("side");
+  if (!s) { s = document.createElement("nav"); s.id = "side"; s.setAttribute("aria-label", "Sections"); document.body.prepend(s);
+    s.addEventListener("click", ev => { const a = ev.target.closest("a[data-dsec],a[data-dday]"); if (!a) return; ev.preventDefault();
+      if (a.dataset.dday) { document.querySelector(`.top .days button[data-tday="${a.dataset.dday}"]`)?.click(); return; }
+      const d = document.querySelector(`#view>details.sec[data-sec="${a.dataset.dsec}"]`); if (!d) return;
+      d.open = true; secFolded.delete(dayKey(tDay) + "|" + d.dataset.sec); d.scrollIntoView({ block: "start", behavior: "smooth" }); }); }
+  const icon = r => $("tabs")?.querySelector(`a[data-r="${r}"] svg`)?.outerHTML || "";
+  const me = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>';
+  const sub = dskSub(), link = (href, t, on, data = "") => `<a class="sv ${on ? "on" : ""}" href="${href}" ${data}>${esc(t)}</a>`;
+  let subs = "";
+  if (route === "today") subs = [...document.querySelectorAll("#view>details.sec")].map(d => link("#today", d.querySelector("h2")?.textContent || "", false, `data-dsec="${esc(d.dataset.sec)}"`)).join("");
+  if (route === "train") subs = [...document.querySelectorAll(".top .days button[data-tday]")].map(b => link("#train", b.textContent + " · " + (sessNames[b.dataset.tday] || "").split(" - ")[0], b.classList.contains("on"), `data-dday="${esc(b.dataset.tday)}"`)).join("");
+  if (DSK_SUB[route]) subs = DSK_SUB[route].map(([k, t]) => link(`#${route}/${k}`, t, k === sub)).join("");
+  if (route === "me") subs = ME_SECS.map(([k, t]) => link(`#me/${k}`, t, document.querySelector(`#ms-${k}`)?.open)).join("");
+  s.innerHTML = `<a class="brand" href="#today"><i>GN</i>Gym Nut</a>` + [["today", "Today"], ["train", "Train"], ["progress", "Progress"], ["plan", "Plan"], ["me", "Me"]].map(([r, t]) =>
+    `<a class="nv ${r === route ? "on" : ""}" data-r="${r}" href="#${r}">${r === "me" ? me : icon(r)}<span>${t}</span></a>${r === route && subs ? `<div class="svs">${subs}</div>` : ""}`).join("") +
+    `<div class="grow"></div><div class="foot"><b>${esc(settings.name || "Signed in")}</b>Your data lives in your Google Sheet.</div>`;
+}
+function dskAfter() {
+  if (!DSK) return;
+  const H = document.documentElement; H.dataset.r = route; H.dataset.s = dskSub() || "";
+  if (route === "today") document.querySelectorAll("#view>details.sec:not([open])").forEach(d => { if (!secFolded.has(dayKey(tDay) + "|" + d.dataset.sec)) d.open = true; });
+  if (route === "train") dskTrain();
+  if (route === "plan" && H.dataset.s === "week") dskWeek();
+  if (route === "plan" && H.dataset.s === "program") dskProgram();
+  if (route === "me") dskMe();
+  dskNav(); dskTop();
+}
+/* Train (DT1): exercise list on the left, the chosen card in the middle, its history and muscles on the right */
+function dskTrain() {
+  const deck = $("deck"), strip = $("exstrip"), v = $("view"); if (!deck || !strip) return;
+  const sl = slides(dayRows(week, day));
+  const side = document.createElement("div"); side.className = "tside";
+  side.innerHTML = `<b>Today's exercises</b>` + [...strip.querySelectorAll("button")].map((b, k) => { const x = (sl[k] || [])[0], p = x && prevDone(x);
+    return `<button type="button" data-dex="${k}" class="${b.className}">${esc(b.textContent)}${x ? `<small>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}${p && num(p.load) != null ? " · last " + fmtKg(num(p.load)) + " kg" : ""}</small>` : ""}</button>`; }).join("");
+  side.addEventListener("click", ev => { const b = ev.target.closest("button[data-dex]"); if (b) goEx(+b.dataset.dex, false); });
+  v.querySelector(".tside")?.remove(); v.prepend(side);
+  dskCur();
+}
+function dskCur() {
+  if (!DSK || route !== "train") return;
+  const deck = $("deck"), v = $("view"); if (!deck) return;
+  [...deck.children].forEach((c, k) => c.classList.toggle("cur", k === curEx));
+  v.querySelectorAll(".tside button[data-dex]").forEach(b => b.classList.toggle("on", +b.dataset.dex === curEx));
+  v.querySelector(".tinfo")?.remove();
+  const rs = dayRows(week, day), x = (slides(rs)[curEx] || [])[0]; if (!x) return;
+  const hist = sessionsOf(x).slice(0, 4), bw = bwAt(dIndexOf(x)), best = Math.max(0, ...sessionsOf(x).slice(0, 3).map(y => sessE1(y, { bw: false }, bw).e1 || 0));
+  const e = libList().find(v => v.name === x.plain), mus = e ? Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 1) : [guessGroup(x.plain || x.name || "")];
+  const done = rs.reduce((a, y) => a + Math.min(loggedSets(y), y.sets || 0), 0), all = rs.reduce((a, y) => a + (y.sets || 0), 0);
+  v.insertAdjacentHTML("beforeend", `<aside class="tinfo"><section class="card"><h3>History</h3>${hist.length ? `<table><tr><th>Week</th><th>Load</th><th>Reps</th></tr>${hist.map(y => `<tr><td>Week ${y.week}</td><td>${num(y.load) != null ? fmtKg(num(y.load)) + " kg" : "–"}</td><td>${y.s.filter(z => z.reps !== "").map(z => esc(z.reps)).join(", ")}</td></tr>`).join("")}</table>` : `<p class="sub">No earlier sessions of this exercise.</p>`}
+    ${best ? `<h3 style="margin-top:14px">Estimated max</h3><div class="big">${fmtKg(Math.round(best * 2) / 2)} kg</div><p class="sub">From your best set in the last 3 sessions.</p>` : ""}</section>
+    <section class="card"><h3>Muscles</h3><div class="chips">${mus.filter(Boolean).map(m => `<span>${esc(m)}</span>`).join("")}</div></section>
+    <section class="card"><h3>Session</h3><div class="big">${done} of ${all} sets</div><p class="sub">${rs.length} exercises today.</p></section></aside>`);
+}
+/* Plan week (DW2): seven small days, today's session as a table, and sets per muscle for the week */
+const DSK_GRP = [["Chest", ["Chest - upper", "Chest - mid/lower"]], ["Back", ["Lats", "Upper back"]], ["Shoulders", ["Front delts", "Side delts", "Rear delts"]], ["Arms", ["Biceps", "Triceps - long head", "Triceps - lateral/medial"]],
+  ["Quads", ["Quads - vasti", "Quads - rectus femoris"]], ["Hamstrings", ["Hamstrings"]], ["Glutes", ["Glutes"]], ["Calves", ["Calves"]]];
+function dskWeek() {
+  const v = $("view"); v.querySelectorAll(".dwk").forEach(e => e.remove());
+  const w = planWeek, p = planFor(today0()), plan = regionPlan(w), done = Object.fromEntries(REGIONS.map(r => [r, 0]));
+  for (const x of rows.filter(y => y.week === w)) { const e = (D.lib || []).find(q => q && q[0] === x.plain); if (!e) continue; const n = Math.min(loggedSets(x), x.sets || 0); REGIONS.forEach((r, k) => done[r] += n * (num(e[1 + k]) || 0)); }
+  const vol = DSK_GRP.map(([g, rs]) => [g, rs.reduce((a, r) => a + (plan[r] || 0), 0), rs.reduce((a, r) => a + (done[r] || 0), 0)]).filter(x => x[1] > 0);
+  let t = "";
+  if (p && p.code && p.week === w) {
+    const rs = dayRows(w, p.code), sets = rs.reduce((a, x) => a + (x.sets || 0), 0);
+    t = `<section class="card dwk"><div class="sub">Today · ${esc(fmtDate(today0()))}</div><h2>${esc((sessNames[p.code] || p.code).replace(" - ", ": "))}</h2><div class="sub">${rs.length} exercises, ${sets} sets.</div>
+      <table class="dtab"><tr><th>Exercise</th><th>Sets × reps</th><th>RIR</th><th>Last time</th></tr>${rs.map(x => { const q = prevDone(x);
+        return `<tr><td>${esc(nice(x.plain))}</td><td>${x.sets} × ${esc(x.reps)}</td><td>${esc(x.rir)}</td><td>${q && num(q.load) != null ? fmtKg(num(q.load)) + " kg × " + q.s.filter(z => z.reps !== "").map(z => esc(z.reps)).join(", ") : "–"}</td></tr>`; }).join("")}</table>
+      <a class="btn" href="#train" data-act="totrain" data-w="${w}" data-d="${p.code}" style="display:inline-grid;place-items:center;text-decoration:none;margin-top:12px;padding:0 18px">Train</a></section>`;
+  }
+  const vh = vol.length ? `<section class="card dwk"><div class="sub">Sets per muscle · week ${w} · done of planned</div><div class="dvol">${vol.map(([g, pl, dn]) => `<div><span>${g}</span><i><b style="width:${Math.min(100, 100 * dn / pl).toFixed(0)}%"></b></i><em>${Math.round(dn)}/${Math.round(pl)}</em></div>`).join("")}</div></section>` : "";
+  v.insertAdjacentHTML("beforeend", t + vh);
+}
+/* Program (D9C): every day as one full-width table that folds; today's day starts open */
+const dskShut = new Set();
+function dskProgram() {
+  const p = planFor(today0()), cards = [...$("view").querySelectorAll(":scope>section.card")].filter(c => c.querySelector("table.t"));
+  const codes = planWeek === 0 ? ["I1", "I2", "I3"] : weekCodes();
+  cards.forEach((c, k) => { const code = codes[k], h = c.querySelector("h2"); if (!h || !code) return;
+    const isT = p && p.code === code && p.week === planWeek, key = planWeek + "|" + code, rs = dayRows(planWeek, code);
+    c.classList.add("pgday"); c.classList.toggle("today", !!isT); c.classList.toggle("shut", dskShut.has(key) || (!isT && !dskShut.has("open|" + key)));
+    h.insertAdjacentHTML("beforeend", ` <span class="pgsum">${rs.length} exercises · ${rs.reduce((a, x) => a + (x.sets || 0), 0)} sets</span>`);
+    h.addEventListener("click", () => { const shut = !c.classList.contains("shut"); c.classList.toggle("shut", shut);
+      if (shut) { dskShut.add(key); dskShut.delete("open|" + key); } else { dskShut.delete(key); dskShut.add("open|" + key); } dskTop(); }); });
+}
+/* Me (D12B): the sections are listed under Me in the side bar; one section is open at a time */
+function dskMe() {
+  const v = $("view"), secs = [...v.querySelectorAll(":scope>details.msec")]; if (!secs.length) return;
+  if (meQ) return;   // while searching, every match shows
+  const want = subRoute && secs.find(d => d.dataset.ms === subRoute) || secs.find(d => d.open) || secs[0];
+  secs.forEach(d => { d.open = d === want; });
+}
+/* back to top: only on a page longer than 2.5 screens, once the page is scrolled down 1 screen */
+function dskTop() {
+  if (!DSK) return;
+  let b = $("dtop"); if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "dtop"; b.textContent = "↑ Top"; b.setAttribute("aria-label", "Back to top"); b.addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" })); document.body.append(b); }
+  b.classList.toggle("on", document.documentElement.scrollHeight > innerHeight * 2.5 && scrollY > innerHeight);
+}
+addEventListener("scroll", () => { if (DSK) dskTop(); }, { passive: true });
+dskMQ.addEventListener("change", dskSet);
+dskSet();
 
 })();

@@ -1,0 +1,145 @@
+/* PC layout (Kyle 16 Dec: on a PC the app should feel like a website; the phone must not change at all).
+   Every rule here starts with html.dsk. app.js sets that class only on a wide screen with a mouse, in a browser tab
+   (never the home-screen app, never a phone or a tablet held by touch), so phones never use any of it.
+   Picked layouts (decisions page): side bar with sub-pages (ND), Today D1A, Train D2B/DT1, Overview D3C, SBD two columns,
+   Body D6A, Week DW2, Program D9C, Settings D12B. html[data-r] = page, html[data-s] = sub-page. */
+html.dsk{--side:236px;--dmax:1280px}
+html.dsk body{padding-bottom:40px}
+html.dsk #tabs{display:none!important}
+/* side bar */
+html.dsk #side{position:fixed;left:0;top:0;bottom:0;width:var(--side);z-index:9;background:#0E0E0E;color:#ECE8DF;display:flex;flex-direction:column;border-right:3px solid var(--red);padding:22px 0 18px}
+html.dsk #side .brand{display:flex;align-items:center;gap:10px;padding:0 22px 22px;font:800 24px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#ECE8DF;text-decoration:none}
+html.dsk #side .brand i{width:30px;height:30px;border-radius:50%;background:var(--red);display:grid;place-items:center;font:800 15px/1 "Barlow Condensed",sans-serif;font-style:normal;color:#0E0E0E}
+html.dsk #side a.nv{display:flex;align-items:center;gap:14px;height:48px;padding:0 22px;color:#8C877D;text-decoration:none;font:600 16px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;border-left:4px solid transparent}
+html.dsk #side a.nv:hover{color:#ECE8DF;background:#1A1A1A}
+html.dsk #side a.nv.on{color:#ECE8DF;border-left-color:var(--red);background:#1A1A1A}
+html.dsk #side a.nv svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+html.dsk #side a.nv.on svg{stroke:var(--red)}
+html.dsk #side .grow{flex:1}
+html.dsk #side .foot{padding:0 22px;font-size:12px;color:#8C877D;line-height:1.5}
+html.dsk #side .foot b{display:block;color:#ECE8DF;font-weight:600}
+html.dsk #app{margin-left:var(--side)}
+/* header: wide, title and controls on one line */
+html.dsk .top{padding:18px 40px 14px}
+html.dsk .top::before{display:none}
+html.dsk .wrap,html.dsk .msg,html.dsk #banner .msg{max-width:var(--dmax)}
+html.dsk .top .wrap{display:grid;grid-template-columns:1fr auto;column-gap:24px;align-items:end}
+html.dsk .top .wrap>*{grid-column:1/-1}
+html.dsk .top .wrap>.tr{grid-column:1}
+html.dsk .top .wrap>.row2{grid-column:2;grid-row:1;margin-top:0;align-self:center}
+html.dsk .top .seg,html.dsk .top .days,html.dsk .top .exstrip{overflow:visible;flex-wrap:wrap}
+html.dsk .top .seg a:hover,html.dsk .exstrip button:hover,html.dsk .days button:hover{border-color:var(--ink)}
+html.dsk main{padding:24px 40px}
+html.dsk #view>*{max-width:none;margin:0}
+html.dsk #view{max-width:var(--dmax);margin:0 auto;display:grid;grid-template-columns:repeat(12,1fr);gap:20px;align-items:start}
+html.dsk #view>*{grid-column:span 6}
+html.dsk #view>.empty,html.dsk #view>.mempty{grid-column:1/-1}
+/* Today: plan across the top, the three check-in sections side by side */
+html.dsk[data-r=today] #view>*{grid-column:1/-1}
+html.dsk[data-r=today] #view>details.sec{grid-column:span 4}
+html.dsk[data-r=today] #view>details.sec .g2{grid-template-columns:1fr}
+/* Train: every exercise of the day on screen, no swiping */
+html.dsk[data-r=train] main{padding:24px 40px}
+html.dsk[data-r=train] #view{display:block}
+html.dsk .deck{height:auto!important;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;overflow:visible;scroll-snap-type:none}
+html.dsk .deck>.card,html.dsk .deck>.ssgroup{flex:none;margin:0!important;border:1px solid var(--line);border-width:2px;border-radius:6px;max-width:none}
+html.dsk .deck>.ssgroup{grid-column:1/-1}
+/* Progress, Plan: cards in a two-column board, wide charts across */
+html.dsk[data-r=progress] #view,html.dsk[data-r=plan] #view{display:block;columns:2;column-gap:20px}
+html.dsk[data-r=progress] #view>*,html.dsk[data-r=plan] #view>*{break-inside:avoid;margin:0 0 20px;display:block}
+/* Plan week: seven days as a calendar row */
+html.dsk[data-r=plan] #view>.card:has(.plist .dayrow){column-span:all}
+html.dsk .plist:has(.dayrow){display:grid;grid-template-columns:repeat(7,1fr);gap:10px;flex-direction:row}
+html.dsk .plist .dayrow{grid-template-columns:1fr;align-content:start;min-height:0;padding:12px;border:2px solid var(--line);border-radius:6px;gap:8px}
+html.dsk .plist .dayrow:first-child{border-top:2px solid var(--line)}
+html.dsk .plist .dayrow.today{border-color:var(--red)}
+html.dsk .dayrow:hover{border-color:var(--ink)}
+/* Me: search on top, sections in two columns, all open */
+html.dsk[data-r=me] #view{display:block;columns:2;column-gap:20px}
+html.dsk[data-r=me] #view>*{break-inside:avoid;margin:0 0 20px;display:block}
+html.dsk[data-r=me] .msearch{max-width:420px}
+/* sheets open as a centred panel, not a full-screen slide-up */
+html.dsk .sheet{left:calc(var(--side) + (100vw - var(--side) - 880px)/2);right:auto;width:880px;top:40px;bottom:40px;border:2px solid var(--line);border-radius:8px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+/* rest timer: a box in the bottom right, not a bar across the screen */
+html.dsk .timer{left:auto;right:28px;bottom:28px;width:460px;border:2px solid #0E0E0E;border-radius:8px;transform:translateY(calc(100% + 40px))}
+html.dsk .timer.on{transform:none}
+html.dsk .timer.on.away{transform:translateY(calc(100% + 40px))}
+/* pointer: hover marks what can be clicked */
+html.dsk .card:hover{border-color:var(--ink)}
+html.dsk button,html.dsk .btn,html.dsk summary{cursor:pointer}
+html.dsk #view>[hidden]{display:none!important}
+html.dsk .dayrow .dex{list-style:none;margin:2px 0 0;padding:8px 0 0;border-top:1px solid var(--rule,var(--line));font-size:12.5px;line-height:1.35;color:var(--mut);display:grid;gap:3px}
+html.dsk .dayrow .dex li::before{content:"· "}
+/* side bar: sub-pages of the open area under it (ND); the row of tabs under the page title goes */
+html.dsk #side{overflow-y:auto}
+html.dsk .top .seg{display:none}
+html.dsk #side .svs{display:flex;flex-direction:column;padding:4px 0 10px;background:#161514}
+html.dsk #side a.sv{display:block;padding:9px 22px 9px 58px;color:#A39D92;text-decoration:none;font-size:14px;font-weight:600}
+html.dsk #side a.sv:hover{color:#ECE8DF}
+html.dsk #side a.sv.on{color:#ECE8DF;box-shadow:inset 3px 0 0 var(--red)}
+/* Progress overview (D3C): the first card large on the left, the others in a column on the right */
+html.dsk[data-r=progress][data-s=overview] #view{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;columns:auto}
+html.dsk[data-r=progress][data-s=overview] #view>*{grid-column:2;margin:0}
+html.dsk[data-r=progress][data-s=overview] #view>:first-child{grid-column:1;grid-row:1/span 30}
+/* Strength: the records folds sit in two columns */
+html.dsk[data-r=progress] .recs{column-span:all}
+html.dsk[data-r=progress] .recs .recgrp{break-inside:avoid}
+/* Train (D2B, DT1): exercise list on the left, one card in the middle, details of that exercise on the right */
+html.dsk .tside,html.dsk .tinfo{display:none}
+html.dsk[data-r=train] #view{display:grid;grid-template-columns:270px minmax(0,1fr) 320px;gap:24px;align-items:start}
+html.dsk[data-r=train] #view>*{grid-column:2}
+html.dsk[data-r=train] #view>.deck{grid-column:2;grid-row:1;position:sticky;top:20px}
+html.dsk[data-r=train] .deck{grid-template-columns:1fr}
+html.dsk[data-r=train] .deck>*:not(.cur){display:none}
+html.dsk[data-r=train] .deck>.cur{max-height:calc(100vh - 40px);overflow-y:auto}
+html.dsk[data-r=train] #view>.tside{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:6px;position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto}
+html.dsk[data-r=train] .tside>b{font:800 14px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0 0 6px}
+html.dsk[data-r=train] .tside button{text-align:left;height:auto;padding:10px 12px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font-weight:600;font-size:14.5px}
+html.dsk[data-r=train] .tside button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+html.dsk[data-r=train] .tside button.done{border-color:var(--grn)}
+html.dsk[data-r=train] .tside button small{display:block;font-weight:400;font-size:12.5px;opacity:.75;margin-top:2px}
+html.dsk[data-r=train] #view>.tinfo{grid-column:3;grid-row:1;display:flex;flex-direction:column;gap:14px;position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto}
+html.dsk[data-r=train] .tinfo .card{margin:0;padding:14px 16px}
+html.dsk[data-r=train] .tinfo h3{font:700 12px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 6px}
+html.dsk[data-r=train] .tinfo h3+*{margin-top:0}
+html.dsk[data-r=train] .tinfo .big{font:800 30px/1.1 "Barlow Condensed",sans-serif}
+html.dsk[data-r=train] .tinfo .chips{display:flex;flex-wrap:wrap;gap:6px}.tinfo .chips span{border:1.5px solid var(--line);border-radius:4px;padding:3px 8px;font-size:13px}
+html.dsk[data-r=train] .tinfo table{width:100%;border-collapse:collapse;font-size:14px}
+html.dsk[data-r=train] .tinfo th{text-align:left;font-weight:600;color:var(--mut);font-size:12px;padding:4px 0}
+html.dsk[data-r=train] .tinfo td{padding:5px 0;border-top:1px solid var(--line)}
+html.dsk[data-r=train] .tinfo .sub{font-size:13px;color:var(--mut);margin:4px 0 0}
+html.dsk[data-r=train] .top #exstrip,html.dsk[data-r=train] .top .days{display:none}
+html.dsk[data-r=train] .gymq{display:flex;flex-direction:row;align-items:center;text-align:left;gap:14px;padding:8px 12px;margin-top:8px}
+html.dsk[data-r=train] .gymq .row2{margin:0;gap:8px}
+/* Plan week (DW2): seven small days across, today's session as a table and sets per muscle below */
+html.dsk[data-r=plan][data-s=week] #view{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;columns:auto}
+html.dsk[data-r=plan][data-s=week] #view>*{margin:0;grid-column:auto}
+html.dsk[data-r=plan][data-s=week] #view>.card:has(.dayrow){grid-column:1/-1}
+html.dsk[data-r=plan][data-s=week] .plist .dayrow .dex{display:none}
+html.dsk .dtab{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+html.dsk .dtab th{text-align:left;font-weight:600;color:var(--mut);font-size:12px;padding:4px 8px 4px 0}
+html.dsk .dtab td{padding:7px 8px 7px 0;border-top:1px solid var(--line)}
+html.dsk .dvol{display:grid;gap:9px;margin-top:10px}
+html.dsk .dvol div{display:grid;grid-template-columns:96px 1fr 52px;gap:10px;align-items:center;font-size:14px}
+html.dsk .dvol i{height:10px;background:var(--soft);border-radius:5px;overflow:hidden}.dvol i b{display:block;height:100%;background:var(--ink)}
+html.dsk .dvol em{font:700 12px/1 "Space Mono",ui-monospace,monospace;font-style:normal;text-align:right;color:var(--mut)}
+/* Program (D9C): one full-width table per day; each day folds, today starts open */
+html.dsk[data-r=plan][data-s=program] #view{display:block;columns:1}
+html.dsk[data-r=plan][data-s=program] #view>*{margin:0 0 16px}
+html.dsk .pgday>h2{cursor:pointer;display:flex;align-items:center;gap:10px}
+html.dsk .pgday>h2::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
+html.dsk .pgday.shut>h2::after{transform:rotate(-45deg)}
+html.dsk .pgday.shut>table{display:none}
+html.dsk .pgday.today{border-color:var(--red)}
+html.dsk .pgday .pgsum{font-size:13.5px;color:var(--mut);font-weight:400;font-family:Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none}
+/* Me (D12B): the sections are listed under Me in the side bar; one section is open at a time, its fields in two columns */
+html.dsk[data-r=me] #view{display:block;columns:auto;max-width:980px;margin:0}
+html.dsk[data-r=me] #view>*{margin:0 0 16px}
+html.dsk[data-r=me] #view>details.msec:not([open]){display:none!important}
+html.dsk[data-r=me] #view>details.msec[open] .secbody{columns:2;column-gap:28px}
+html.dsk[data-r=me] #view>details.msec[open] .secbody>*{break-inside:avoid}
+/* back to top: only on a page longer than 2.5 screens, after 1 screen of scrolling */
+#dtop{display:none}
+html.dsk #dtop{position:fixed;right:28px;bottom:28px;z-index:8;background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:12px 18px;font:700 14px/1 Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+html.dsk #dtop.on{display:block}
+html.dsk .timer.on:not(.away)~#dtop{display:none}
