@@ -1817,3 +1817,7 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 
 /* 1.144.0: BS82 paused session bar on Train */
 .pausebar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+
+/* 1.144.0: BS72 "Not today" on the coach line */
+.coach .ntbtn{font-size:13px;margin-left:6px;font-weight:500}
+.ntline{margin-top:6px;font-size:13px}.ntline .chips{margin-top:4px}
