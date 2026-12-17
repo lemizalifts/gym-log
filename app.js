@@ -72,6 +72,18 @@ async function signOutAll() {
   for (const k of Object.keys(localStorage)) if (k.startsWith("gl.")) localStorage.removeItem(k);
   location.hash = ""; location.reload();
 }
+/* BS95 (Kyle 17 Dec 22:11 ✅ with wiggle room): an old app on a second phone must not write in an old layout.
+   LAYOUT_V goes up ONLY when a change moves or adds sheet columns or tabs; a normal update does not raise it.
+   The newest app writes its LAYOUT_V into 'App settings'!E2. An older app that reads a higher number keeps writing until
+   its session of today ends (or for 3 hours after its first set), then holds new changes and asks for an update. */
+const LAYOUT_V = 1, LAYOUT_GRACE = 3 * 3600000;
+let sheetLayoutV = 0;
+function layoutLocked() {
+  if (!(sheetLayoutV > LAYOUT_V)) return false;
+  const m = (ls.get("gl.sess", {}) || {})[typeof sessKey === "function" ? sessKey() : ""];
+  const live = m && m.start && Date.now() - m.start < LAYOUT_GRACE;   // a session already under way may finish
+  return !live;
+}
 /* ---------------- Sheets API ---------------- */
 async function api(method, path, body, ms) {
   if (PRACTICE && method !== "GET") return {};   // practice: nothing reaches the sheet
@@ -111,6 +123,7 @@ function retryLater(e) {
 function flush() {
   if (flushing) return flushing.then(() => queue.length ? flush() : true);
   flushing = (async () => {
+    if (layoutLocked()) { syncBadge({ code: "old" }); markPending(); return false; }
     while (queue.length) {
       try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); syncCount(); }
       catch (e) { syncBadge(e); markPending(); retryLater(e); return false; }
@@ -158,6 +171,8 @@ function syncBadge(err) {
   b.dataset.kind = "sync";
   if (err?.code === "auth") {
     b.innerHTML = `<div class="msg warn"><b>${n} change${n > 1 ? "s" : ""} waiting.</b> Your Google sign-in ran out (it lasts 1 hour).<br><button type="button" data-act="reauth">Sign in again and save</button></div>`;
+  } else if (err?.code === "old") {
+    b.innerHTML = `<div class="msg warn"><b>${n} change${n > 1 ? "s" : ""} waiting.</b> A newer version of the app changed the layout of your sheet. Update the app to save them.<br><button type="button" data-act="appupdate">Update now</button></div>`;
   } else if (err?.code === "offline") {
     b.innerHTML = `<div class="msg warn"><b>${n} change${n > 1 ? "s" : ""} waiting</b> — no signal. They save when you are back online.<br><button type="button" data-act="flush">Try now</button></div>`;
   } else if (err) {
@@ -1807,7 +1822,11 @@ function setStamp() {   // which keys changed since the last look: they get the 
 }
 async function loadSettingsTab() {
   if (!settings.sheetId) return; let v = [];
-  try { [v] = await getRanges(["'App settings'!A2:C300"]); setTab = true; } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else return; }
+  let lv = [];
+  try { [v, lv] = await getRanges(["'App settings'!A2:C300", "'App settings'!E2"]); setTab = true; } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else return; }
+  sheetLayoutV = +((lv || [])[0] || [])[0] || 0;
+  if (sheetLayoutV > LAYOUT_V) syncBadge(queue.length ? { code: "old" } : undefined);
+  if (sheetLayoutV < LAYOUT_V && setTab) enqueue([{ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [LAYOUT_V]] }]);
   setStamp(); const snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}); let ch = false, up = setTab === null;
   const seen = new Set();
   for (const r of v || []) { const k = r && r[0]; if (!k || SET_SKIP.has(k)) continue; seen.add(k); const at = +r[2] || 0;
@@ -1821,8 +1840,8 @@ function setSyncSoon() { if (setTab === undefined) return; clearTimeout(setSyncT
 async function setSync(force) {
   if (setTab === undefined || !settings.sheetId) return;
   if (!setStamp() && !force) return;
-  if (setTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "App settings", gridProperties: { rowCount: 300, columnCount: 3, frozenRowCount: 1 } } } }] }); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) return; }
-    setTab = true; }
+  if (setTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "App settings", gridProperties: { rowCount: 300, columnCount: 5, frozenRowCount: 1 } } } }] }); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) return; }
+    setTab = true; enqueue([{ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [LAYOUT_V]] }]); }
   const t = ls.get("gl.setT", {}), keys = Object.keys(t).sort();
   enqueue([{ range: "'App settings'!A1:C1", values: [SET_HEAD] }, { range: `'App settings'!A2:C${keys.length + 1}`, values: keys.map(k => [k, "'" + setVal(k), "'" + t[k]]) }]);   // ' keeps both as text, so Sheets does not turn them into numbers or TRUE
 }
@@ -3631,6 +3650,7 @@ document.addEventListener("click", async ev => {
   // global
   if (act === "signin") return signIn(false);
   if (act === "reauth") return signIn(false);   // a tap = normal Google sign-in; the silent one runs on its own at start
+  if (act === "appupdate") { location.reload(); return; }
   if (act === "flush") return flush();
   if (act === "drop") { queue.shift(); ls.set("gl.queue", queue); syncBadge(); flush(); return; }   // only the change Google refused; the sets behind it still save
   if (act === "reload") { await refresh(true); return; }
