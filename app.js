@@ -3697,6 +3697,8 @@ document.addEventListener("click", async ev => {
   if (act === "signin") return signIn(false);
   if (act === "reauth") return signIn(false);   // a tap = normal Google sign-in; the silent one runs on its own at start
   if (act === "exportall") { exportAll(); return; }
+  if (act === "shpshare") { sharePlan(); return; }
+  if (act === "shpuse") { useSharedPlan(($("shpLink") || {}).value); return; }
   if (act === "deleteall") { deleteAll(); return; }
   if (act === "appupdate") { location.reload(); return; }
   if (act === "flush") return flush();
@@ -7685,7 +7687,7 @@ function viewBuilder() {
     <div class="pbq"><label>Any existing issues? <span class="u">Pick the kind of issue, then where. Active pain: the block leaves out lifts that load it. Change it any time in You.</span></label>${issuesHTML()}</div>
     <div class="pbq"><label>Block length <span class="u">weeks, deload included</span></label>${ch("weeks", [[6, "6"], [8, "8"], [9, "9"], [12, "12"]])}</div>
     <button type="button" class="btn full pbgo" data-act="pbbuild">Build the block</button></section>`;
-  h += nbCard();
+  h += nbCard() + sharePlanCard();
   const p = pb.plan;
   if (p) {
     const w1 = pbWeekly(p, 1), wp = pbWeekly(p, Math.max(1, p.weeks.length - 1)), wd = pbWeekly(p, p.weeks.length);
@@ -7795,6 +7797,43 @@ function nbDateErr(v) {
   if (d < today0()) return "The first day cannot be in the past.";
   if (!(settings.wdays && settings.wdays.length) && d.getDay() !== 1) return "Week 1 must start on a Monday.";
   return "";
+}
+/* SC20 shared plans (Kyle 17 Dec 22:11 ✅), no server: "Share" copies your "Next block" tab into a new sheet of its own
+   (no log, no body data), which you share as "Anyone with the link: Viewer". "Use a shared plan" reads that tab from a
+   pasted link and copies it into your own "Next block" tab; "Start the next block" then runs it as usual. */
+let shp = { msg: "", url: "" };
+async function sharePlan() {
+  shp = { msg: "Copying your plan…", url: "" }; render();
+  try { const [v] = await getRanges([`'${NB_TAB}'!A1:I2000`]); if (!v || !nbParse(v)) throw { code: "plan", msg: `There is no plan in your "${NB_TAB}" tab yet. Build a block and save it first.` };
+    const name = (settings.name ? settings.name + "'s plan" : "Gym Nut plan") + " " + isoOf(new Date());
+    const ns = await sheetsCall("POST", SS, { properties: { title: name }, sheets: [{ properties: { title: NB_TAB } }] });
+    await sheetsCall("PUT", SS + "/" + ns.spreadsheetId + "/values/" + encodeURIComponent(`'${NB_TAB}'!A1`) + "?valueInputOption=RAW", { values: v });
+    shp = { url: "https://docs.google.com/spreadsheets/d/" + ns.spreadsheetId, msg: "Your plan is in a new sheet with only the plan in it. Open it, tap Share, set General access to Anyone with the link (Viewer), and send that link." };
+  } catch (e) { shp = { msg: e.msg || (e.code === "auth" ? "Sign in again, then try." : "Could not make the copy. Try again with signal."), url: "" }; }
+  render();
+}
+async function useSharedPlan(link) {
+  const id = sheetIdOf(link); if (!id) { shp = { msg: "Paste the whole link of the shared plan.", url: "" }; return render(); }
+  shp = { msg: "Reading the shared plan…", url: "" }; render();
+  try { const j = await sheetsCall("GET", SS + "/" + id + "/values/" + encodeURIComponent(`'${NB_TAB}'!A1:I2000`) + "?valueRenderOption=FORMATTED_VALUE"), v = j.values || [], plan = nbParse(v);
+    if (!plan) throw { code: "plan", msg: `That sheet has no "${NB_TAB}" tab with a plan in it.` };
+    const meta = await api("GET", "?fields=sheets.properties.title");
+    if ((meta.sheets || []).some(z => z.properties.title === NB_TAB)) { const [mine] = await getRanges([`'${NB_TAB}'!A1:I2000`]);
+      if (mine && nbParse(mine) && !confirm(`Your "${NB_TAB}" tab already has a plan. Replace it with the shared plan?`)) { shp = { msg: "Nothing changed.", url: "" }; return render(); } }
+    else await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: NB_TAB, gridProperties: { rowCount: 2000, columnCount: 9 } } } }] });
+    await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: `'${NB_TAB}'!A1:I2000`, values: Array.from({ length: 2000 }, (_, r) => Array.from({ length: 9 }, (_, c) => (v[r] || [])[c] ?? "")) }] });
+    const b = plan.weeks[0]; shp = { msg: `Copied: ${plan.weeks.length} weeks, ${b.sessions.length} sessions. It is now in your "${NB_TAB}" tab: check it below, then start it when your block ends.`, url: "" }; nb.plan = null; nb.msg = "";
+  } catch (e) { shp = { msg: e.msg || (e.status === 403 || e.status === 404 ? "The app cannot open that sheet. Ask for the link with Anyone with the link: Viewer." : "Could not read it. Try again with signal."), url: "" }; }
+  render();
+}
+function sharePlanCard() {
+  return `<section class="card" id="shpcard"><h2>Share a plan</h2>
+    <p class="sub">Send your next block to a friend, or use one they sent you. Only the plan is shared: no sets, no body data.</p>
+    <button type="button" class="btn alt full" data-act="shpshare">Share my next block</button>
+    ${shp.url ? `<p class="fx"><a href="${esc(shp.url)}" target="_blank" rel="noopener">Open the plan sheet</a></p>` : ""}
+    <div class="f wide"><label for="shpLink">Use a shared plan<span class="u">Paste the link you were sent.</span></label><input id="shpLink" type="url" class="txt" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"></div>
+    <button type="button" class="btn alt full" data-act="shpuse">Copy it to my Next block tab</button>
+    ${shp.msg ? `<p class="fx">${esc(shp.msg)}</p>` : ""}</section>`;
 }
 function nbCard() {
   if (!nb.date) nb.date = nbFirstDay();
