@@ -3664,16 +3664,18 @@ document.addEventListener("scroll", ev => { const r = ev.target; if (r.classList
    Stored as the token RP<n> in the Log flag column (S), like LP<n> partials; nothing in the hard-set formula reads it. */
 const rpOf = x => +((String(x.flag || "").match(/(?:^|\s)RP(\d+)/) || [])[1] || 0);
 const rpBadge = x => { const n = rpOf(x); return n && modsOf(x.name).includes("RP") ? `<b class="rpb num" aria-label="plus ${n} rest-pause reps">${n}</b>` : ""; };
+/* F6 = C (Kyle 17 Dec 18:53): all modifiers of the last set show at once as number boxes side by side; any number can be
+   typed ("better freedom for the user"). Units are written out: "seconds", never a bare "s". Tokens stay RP<n>, LP<n>, SH<n>. */
+const FINBOX = [["RP", 50, "Rest-pause reps"], ["LP", 30, "Partial reps"], ["SH", 120, "Stretch hold, seconds"]];
 function finRow(x) {
-  const mods = modsOf(x.name), fl = String(x.flag || ""), out = [];
-  const strip = (t, max, unit, lbl) => { const cur = +((fl.match(new RegExp("(?:^|\\s)" + t + "(\\d+)")) || [])[1] || 0);
-    return `<div class="finrow"><span class="fl">${lbl}</span><div class="rollw"><div class="roll" data-roll="${t}" role="group" aria-label="${lbl}">${Array.from({ length: max }, (_, j) => j + 1).map(v => `<button type="button" data-a="fRoll" data-t="${t}" data-v="${v}" class="${cur === v ? "on" : ""}" aria-label="${v} ${unit}">${v}</button>`).join("")}</div></div><span class="fu">${cur ? cur + " " + unit : unit}</span></div>`; };
-  if (mods.includes("RP")) out.push(strip("RP", 20, "reps", "Last set + rest-pause reps"));
-  if (mods.includes("LP")) out.push(strip("LP", 12, "partials", "Last set + partials"));
-  if (mods.includes("SH")) out.push(strip("SH", 30, "s", "Stretch hold"));
-  if (out.length) requestAnimationFrame(rollSnap);
-  return out.join("");
+  const mods = modsOf(x.name), fl = String(x.flag || ""), ks = FINBOX.filter(k => mods.includes(k[0]));
+  if (!ks.length) return "";
+  const cur = t => +((fl.match(new RegExp("(?:^|\\s)" + t + "(\\d+)")) || [])[1] || 0);
+  return `<div class="finall">${ks.map(([t, max, lbl]) => `<label class="fdbox"><span class="fl">${lbl}</span><input inputmode="numeric" data-fnum="${t}" data-max="${max}" value="${cur(t) || ""}" placeholder="0" aria-label="${lbl}"></label>`).join("")}${mods.includes("RP") ? `<p class="hint fdhint">Rest-pause: put your set in the reps box above. Here, add up only the reps after the pauses (for example 5 + 3 = 8).</p>` : ""}</div>`;   // Kyle 17 Dec 19:02: he typed set + pauses (11 + 7) as 18
 }
+document.addEventListener("change", ev => { const i = ev.target.closest && ev.target.closest("[data-fnum]"); if (!i) return; const cardEl = i.closest(".card[data-i]"); if (!cardEl) return;
+  const x = rows[+cardEl.dataset.i], t = i.dataset.fnum, v = Math.max(0, Math.min(+i.dataset.max || 99, Math.round(num(i.value) || 0))), f = String(x.flag || "").split(/\s+/).filter(Boolean).filter(z => !new RegExp("^" + t + "\\d").test(z));
+  x.flag = (v ? [...f, t + v] : f).join(" "); keepTyped(cardEl, () => { cardEl.outerHTML = card(x, rows.indexOf(x)); }, x); writeLog(x, "flags"); });   // drawn again so the rest-pause badge shows; typed reps stay
 function rollSnap() { document.querySelectorAll(".roll").forEach(r => { const on = r.querySelector(".on") || r.children[r.dataset.roll === "SH" ? 9 : 2]; if (on) r.scrollLeft = on.offsetLeft - r.clientWidth / 2 + on.offsetWidth / 2; }); }
 /* keep a swap in later weeks (Kyle 15 Dec: the D2 card still said T-bar row although he uses another machine every week).
    Later rows of the same day and the same planned lift, with no sets logged, take the new exercise. */

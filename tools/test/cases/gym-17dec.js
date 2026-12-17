@@ -3,12 +3,13 @@ const { open, check } = require('../lib.js');
 (async () => {
   let h = await open({ now: '2026-12-14T09:00:00', hash: '#train' });
   await h.ev('curEx = 0; render()'); await h.page.waitForTimeout(200);
-  const o = await h.ev(`(() => { const x = dayRows(week, day)[0], i = rows.indexOf(x); x.name += ' [SH]'; render();
+  const o = await h.ev(`(() => { const x = dayRows(week, day)[0], i = rows.indexOf(x); x.name += ' [RP] [LP] [SH]'; render();
     const c = document.querySelector('.card[data-i="' + i + '"]'), set = c.querySelector('.set[data-k="0"]');
     set.querySelector('[data-a=reps]').value = '9'; set.querySelector('.rir button[data-v="1"]').classList.add('on');
-    const b = c.querySelector('[data-a=fRoll][data-t=SH][data-v="12"]'); if (!b) return { nob: true }; b.click();
-    const c2 = document.querySelector('.card[data-i="' + i + '"]'), s2 = c2.querySelector('.set[data-k="0"]');
-    return { flag: x.flag, reps: s2.querySelector('[data-a=reps]').value, rir: (s2.querySelector('.rir .on') || {}).dataset?.v }; })()`);
+    const b = c.querySelector('input[data-fnum="SH"]'); if (!b) return { nob: true }; b.value = '12'; b.dispatchEvent(new Event('change', { bubbles: true }));
+    const c2 = document.querySelector('.card[data-i="' + i + '"]'), boxes = c2.querySelectorAll('.finall input[data-fnum]').length, strips = c2.querySelectorAll('.roll').length, lbl = c2.querySelector('.finall').innerText, s2 = c2.querySelector('.set[data-k="0"]');
+    return { boxes, strips, lbl, flag: x.flag, reps: s2.querySelector('[data-a=reps]').value, rir: (s2.querySelector('.rir .on') || {}).dataset?.v }; })()`);
+  check('F6 = C: rest-pause, partials and stretch hold show at once as number boxes, no strips, "seconds" written out', o.boxes === 3 && !o.strips && /stretch hold, seconds/i.test(o.lbl) && !/\bs\b/i.test(o.lbl.replace(/seconds/i, '')), o);
   check('stretch hold 12 s is set', /SH12/.test(o.flag || ''), o);
   check('typed reps and RIR stay after the stretch-hold tap', o.reps === '9' && o.rir === '1', o);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
