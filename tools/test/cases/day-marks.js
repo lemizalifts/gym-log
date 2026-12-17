@@ -18,7 +18,7 @@ const G = { "gl.grid65": { x: 1 } }, NOW = "2027-01-25T09:00:00";
   await h.page.evaluate(() => document.querySelector('[data-rec="alcnext"][data-v="1"]').click()); await h.page.waitForTimeout(400);
   w = h.writes.filter(x => /Daily!BM53/.test(x)); check("Alcohol today = Yes writes the coming night's cell", w.length === 1 && /"alc"/.test(w[0]), w);
   const nb = h.writes.length; await h.page.evaluate(() => document.querySelector('[data-rec="alcnext"][data-v="0"]').click()); await h.page.waitForTimeout(400);
-  w = h.writes.slice(nb).filter(x => /Daily!BM/.test(x)); check("No clears it; the phone-only answer is not written", w.length === 1 && /\[\[""\]\]/.test(w[0]), w);
+  w = h.writes.slice(nb).filter(x => /Daily!BM/.test(x)); check("Undo clears it; nothing phone-only is written", w.length === 1 && /\[\[""\]\]/.test(w[0]), w);
   check("no errors (write)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 
   // 2. a new phone reads them back

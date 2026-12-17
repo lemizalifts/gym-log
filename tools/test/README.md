@@ -26,6 +26,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | kit-filter | kit chips in Add exercise and Swap |
 | rest-reload | rest timer after a reload |
 | colour-vision | colour-blind safe and greyscale colours |
+| colour-vision-types | a colour set per type of colour blindness, checked with a simulation of each type |
 | goal-rules | goals change the coach |
 | cardio-rules | coach reads the Cardio tab: Type x Effort energy table with 75% credit, dose text, three-condition "cut cardio first", leg-day line triggers, session time, workload, Hot and "legs worked hard" in columns G to J (Conditioning Part 23.1, 23.4, 23.5) |
 | big-facts | post-session facts: true counts, no theme twice in a session, nutshell lines |
@@ -48,4 +49,4 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 Add a file to `cases/` with each new feature. Run only that file while you work, and `all.js` once before the pull request.
 | warmup-ramp | 1.109.0: warm-up sets by rep range on the first exercise (Conditioning 17.3) |
 | research-catalogue | full exercise catalogue from the Equipment and Exercises Encyclopedia: no name twice, credits use app codes, search finds other names |
-| desktop-layout | 1.134.0: PC layout (html.dsk only on a wide screen with a mouse, in a browser tab): side bar with sub-pages, picked page layouts, phone gets none of it |
+| desktop-layout | 1.135.0: PC layout (html.dsk only on a wide screen with a mouse, in a browser tab): side bar with sub-pages, picked page layouts, phone gets none of it |

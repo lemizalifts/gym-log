@@ -1117,7 +1117,7 @@ body:has(#deck):has(.timer.on){padding-bottom:calc(var(--tabh) + 90px)}
 .ssnext .up{display:block;font-size:12px}
 .sscore .ssc .sst{font-size:clamp(10px,2.95vw,14px);max-width:none;overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
 .projkey{color:var(--cyan,#19D3DA);font-weight:700}
-html[data-cv=safe] .proj,html[data-cv=grey] .proj{stroke:var(--ink)}
+html[data-cv] .proj{stroke:var(--ink)}
 .plchg{margin-left:auto;border:0;background:none;color:var(--ink);font:700 11px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.06em;text-decoration:underline;padding:6px 2px}
 .plateedit .plates button.pl{border:0;cursor:pointer}
 .plateedit .mq{margin-top:8px}.plateedit .mq .sub{font-weight:400;margin-left:6px}
@@ -1571,6 +1571,14 @@ svg.chart:has(.scrub.on) .pbpin{opacity:0}
 @keyframes michear{0%,100%{box-shadow:0 0 0 2px color-mix(in srgb,var(--red) 60%,transparent)}50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--red) 0%,transparent)}}
 @media (prefers-reduced-motion:reduce){[data-act=mic].on,[data-act=mic].on.hear{animation:none}}
 
+/* colour vision types (B13): status colours and modifier badges per type. Chosen with a simulation of each type; the test file holds the numbers */
+html[data-cv=protan]{--grn:light-dark(#1313ec,#13a4ec);--blu:light-dark(#1313ec,#13a4ec);--amb:light-dark(#164e69,#13ecc8)}
+html[data-cv=deutan]{--grn:light-dark(#1313ec,#13a4ec);--blu:light-dark(#1313ec,#13a4ec);--amb:light-dark(#3f95a6,#5af2bf)}
+html[data-cv=tritan]{--amb:light-dark(#7A7A7A,#B5B5B5)}
+.cvprev{display:grid;gap:8px;margin-top:10px}.cvprev div{display:grid;gap:4px}.cvprev span{font-size:12px;color:var(--mut)}
+.cvprev b{display:flex;gap:4px;flex-wrap:wrap}.cvprev i{display:grid;place-items:center;min-width:28px;height:28px;border-radius:6px;font:600 12px/1 inherit;font-style:normal;color:#fff;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent)}
+.cvprev .cvmb i{background:light-dark(var(--c),var(--cl))}
+.chips.eq[data-set=cv]{grid-template-columns:repeat(3,1fr)}
 /* pinned note per machine (Machines N) */
 .mach .pinnote{margin-right:8px;color:var(--ink)}
 .setupedit .sgrid label.pinf{grid-column:1/-1}
@@ -1749,6 +1757,20 @@ html[data-motion=less] .badge.lock::before{animation:none}
 
 /* 1.130.0: Finish session at the end of the last exercise */
 .lastfin{margin-top:14px}
+
+/* B13 rework (Kyle 16 Dec): each mode keeps the app's own modifier and badge colours and swaps only a colour that type cannot see
+   (deutan: Blood flow red -> dark grey; tritan: Drop sets gold -> light grey). Red-weak and green-weak eyes see only blue, yellow and grey;
+   blue-yellow eyes see only red, cyan and grey. So 6 items get 3 hues, and the second item of each hue carries stripes (tile) and a dashed edge (chip).
+   Checked with the Machado 2009 simulation (severity 1.0). */
+html[data-cv=deutan] .mb-bfr{--c:#3A3A3A;--cl:#9A9A9A}html[data-cv=tritan] .mb-ds{--c:#9C9C9C;--cl:#D6D6D6}
+html[data-cv=protan] .mb-sh,html[data-cv=protan] .mb-lp,html[data-cv=protan] .mb-bfr{border-style:dashed}
+html[data-cv=protan] .tags.compact .mb-sh,html[data-cv=protan] .mb.tile.mb-sh,html[data-cv=protan] .tags.compact .mb-lp,html[data-cv=protan] .mb.tile.mb-lp,html[data-cv=protan] .tags.compact .mb-bfr,html[data-cv=protan] .mb.tile.mb-bfr,html[data-cv=protan] .cvmb i.mb-sh,html[data-cv=protan] .cvmb i.mb-lp,html[data-cv=protan] .cvmb i.mb-bfr{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 3px,transparent 3px 7px)}
+html[data-cv=deutan] .mb-sh,html[data-cv=deutan] .mb-lp,html[data-cv=deutan] .mb-bfr{border-style:dashed}
+html[data-cv=deutan] .tags.compact .mb-sh,html[data-cv=deutan] .mb.tile.mb-sh,html[data-cv=deutan] .tags.compact .mb-lp,html[data-cv=deutan] .mb.tile.mb-lp,html[data-cv=deutan] .tags.compact .mb-bfr,html[data-cv=deutan] .mb.tile.mb-bfr,html[data-cv=deutan] .cvmb i.mb-sh,html[data-cv=deutan] .cvmb i.mb-lp,html[data-cv=deutan] .cvmb i.mb-bfr{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 3px,transparent 3px 7px)}
+html[data-cv=tritan] .mb-lp,html[data-cv=tritan] .mb-ss,html[data-cv=tritan] .mb-ds{border-style:dashed}
+html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,html[data-cv=tritan] .tags.compact .mb-ss,html[data-cv=tritan] .mb.tile.mb-ss,html[data-cv=tritan] .tags.compact .mb-ds,html[data-cv=tritan] .mb.tile.mb-ds,html[data-cv=tritan] .cvmb i.mb-lp,html[data-cv=tritan] .cvmb i.mb-ss,html[data-cv=tritan] .cvmb i.mb-ds{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 3px,transparent 3px 7px)}
+.badge.rp.ok,.badge.rp.lock::before{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 3px,transparent 3px 7px)}.badge.rp{border-style:dashed}.rlegend i.rp,.cvrk i.rp{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 3px,transparent 3px 7px)!important}
+
 /* Records card (recCard): muscle folds and search */
 .recs .search{margin-top:10px}.recs .recn:empty{display:none}
 .recgrp{border-top:1px solid var(--line)}.recgrp:first-of-type{margin-top:10px}
@@ -1758,3 +1780,5 @@ html[data-motion=less] .badge.lock::before{animation:none}
 .recgrp>summary::after{content:"›";font-size:22px;color:var(--mut);transition:transform .2s}.recgrp[open]>summary::after{transform:rotate(90deg)}
 .recgrp>.plist{margin:0 0 12px}
 .recs [hidden]{display:none!important}
+/* 1.134.0: alcohol is one optional tap (Kyle 16 Dec 18:56) */
+.nightfood{margin:6px 0 10px;font-size:14px;color:var(--mut)}.nightfood .linkbtn{min-height:44px;display:inline-flex;align-items:center}.nightfood.on span{color:var(--ink)}.nightfood.on .linkbtn{min-height:0;display:inline}

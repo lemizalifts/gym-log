@@ -33,13 +33,14 @@ const key = d => d.toISOString().slice(0, 10);
     check("V6: the old Last night row is gone", !(await q(".nightmarks")));
     check("V6: normal HRV and RHR: no night question", !(await q(".nightask")));
     check("V6: Alcohol today sits in the day section", await h.page.evaluate(() => !!document.querySelector('details[data-sec="day"] .nightfood')));
+    check("Alcohol is one optional link, no daily Yes/No to answer (Kyle 16 Dec 18:56)", await h.page.evaluate(() => { const f = document.querySelector('.nightfood'); return f.querySelectorAll('button').length === 1 && !!f.querySelector('[data-rec="alcnext"][data-v="1"]') && !f.querySelector('[data-v="0"]'); }));
     await tap(h, '[data-rec="alcnext"][data-v="1"]');
     let m = await h.ev(`[markOf(dailyIndexFor(today0())), markOf(dailyIndexFor(today0()) + 1)]`);
     check("V6: Alcohol today = Yes marks the coming night, not last night", m[1].alc === 1 && !m[0].alc, m);
     const c1 = await h.ev(`[secCount(dailyIndexFor(today0()), "morning"), secCount(dailyIndexFor(today0()), "day")]`);
     check("V6: night marks never change the section counts", JSON.stringify(c0) === JSON.stringify(c1), [c0, c1]);
     await tap(h, '[data-rec="alcnext"][data-v="0"]'); m = await h.ev(`markOf(dailyIndexFor(today0()) + 1)`);
-    check("V6: No clears it", !m.alc && m.noalc === 1, m);
+    check("Undo clears it", !m.alc && !m.noalc, m);
     check("no page errors (night, normal)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
   }
   {
