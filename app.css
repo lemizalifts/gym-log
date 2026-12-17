@@ -1749,3 +1749,12 @@ html[data-motion=less] .badge.lock::before{animation:none}
 
 /* 1.130.0: Finish session at the end of the last exercise */
 .lastfin{margin-top:14px}
+/* Records card (recCard): muscle folds and search */
+.recs .search{margin-top:10px}.recs .recn:empty{display:none}
+.recgrp{border-top:1px solid var(--line)}.recgrp:first-of-type{margin-top:10px}
+.recgrp>summary{display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer;list-style:none}
+.recgrp>summary::-webkit-details-marker{display:none}
+.recgrp>summary b{font-size:17px}.recgrp>summary .sub{margin:0;flex:1}
+.recgrp>summary::after{content:"›";font-size:22px;color:var(--mut);transition:transform .2s}.recgrp[open]>summary::after{transform:rotate(90deg)}
+.recgrp>.plist{margin:0 0 12px}
+.recs [hidden]{display:none!important}
