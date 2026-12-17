@@ -388,15 +388,19 @@ function migHardW() {
 /* EQ1 (16 Dec 2026): the catalogue credits now follow the Equipment and Exercises Encyclopedia. Once per sheet, each Library
    row whose name is a catalogue name or one of its other names takes the catalogue credit (columns B:T and, since EQ5, AH:AL; flag gl.migCred2). Rows with any other
    name keep the credit the person set. */
-function migCred() {
+async function migCred() {   // BS91: the "done" mark lives in the sheet (Library!AL3), so a new phone or browser does not run it again
   const mig = ls.get("gl.migCred2", {}), sid = settings.sheetId; if (!sid || mig[sid] || !D.lib || !ls.get("gl.eq5cols", {})[sid]) return;
+  const done = () => { const m = ls.get("gl.migCred2", {}); m[sid] = 1; ls.set("gl.migCred2", m); }, MARK = { range: "Library!AL3", values: [["credits v2"]] };
+  let mark; try { const [v] = await getRanges(["Library!AL3"]); mark = String(((v || [])[0] || [])[0] || ""); } catch (_) { return; }   // offline: try on the next load
+  if (mark) return done();
+  // run on another device before the mark existed: on catalogue rows, EQ5 credits (AH:AL) only come from this migration or later edits
+  if (D.lib.some(v => v && v[0] && catMatch(v[0]) && [33, 34, 35, 36, 37].some(k => num(v[k])))) { done(); enqueue([MARK]); return; }
   const w = [];
   D.lib.forEach((v, i) => { const e = v && v[0] && catMatch(v[0]); if (!e) return;
     const old = libCredOf(v); if (old.every((c, k) => c === e.cred[k])) return;
     libCredSet(v, e.cred); w.push(...libCredRanges(LIB0 + i, e.cred)); });
-  if (!w.length) { mig[sid] = 1; ls.set("gl.migCred2", mig); return; }
-  ls.set("gl.cache", D);
-  enqueue(w).then(ok => { if (ok) { const m = ls.get("gl.migCred2", {}); m[sid] = 1; ls.set("gl.migCred2", m); } });
+  if (w.length) { ls.set("gl.cache", D); try { digest(); render(); } catch (_) {} }
+  enqueue([...w, MARK]).then(ok => { if (ok) done(); });
 }
 function migHunger() {
   const mh = ls.get("gl.migHung", {});
@@ -2147,11 +2151,34 @@ const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !=
 const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || x.load));
 const sLoad = (x, z) => num(z.load) ?? num(x.load);
 const nowStamp = () => { const d = new Date(); return isoDay(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+/* BS92 (17 Dec): phone and PC on the same row. Before a set is written, read the row from the sheet. A set that the
+   sheet has and this device never saw (its cached row was empty there) is kept: if this device just saved a set in the
+   same slot, its set moves to the next free slot. Offline or no answer: write as before. */
+async function mergeRemote(x) {
+  if (!navigator.onLine || !token()) return false;
+  const base = (D.log[x.r - 5] || []).slice();
+  let rv, lv; try { [rv, lv] = await Promise.race([getRanges([`Log!H${x.r}:R${x.r}`, `Log!AD${x.r}:AH${x.r}`]), new Promise((_, no) => setTimeout(no, 4000))]); } catch (_) { return false; }
+  const R = (rv || [])[0] || [], L = (lv || [])[0] || [];
+  let changed = false;
+  for (let k = 0; k < x.s.length; k++) {
+    const rr = String(R[1 + 2 * k] ?? ""), br = String(base[8 + 2 * k] ?? "");
+    if (rr === "" || br !== "") continue;   // nothing new from the other device in this slot
+    const remote = { reps: rr, rir: String(R[2 + 2 * k] ?? ""), load: String(L[k] || R[0] || ""), part: "", side: "", v: "" }, mine = x.s[k];
+    if (mine.reps !== "" && (mine.reps !== remote.reps || mine.rir !== remote.rir)) {
+      const j = x.s.findIndex((z, q) => q > k && z.reps === "" && String(R[1 + 2 * q] ?? "") === ""); if (j < 0) continue;
+      x.s[j] = mine;
+    } else if (mine.reps !== "") continue;
+    x.s[k] = remote; changed = true;
+  }
+  if (changed) { const bn = $("banner"); if (bn) bn.innerHTML = `<div class="msg">Another device saved sets on ${esc(nice(x.plain))}. Both are kept.</div>`; if (route === "train") render(); }
+  return changed;
+}
 async function writeLog(x, kind) {
   if (kind === "sets" || kind === "all") { if (!loggedSets(x)) x.at = ""; else if (!x.at) x.at = nowStamp(); }   // Done at: when the first set of the row was logged
   const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), textSafe(vrJoin(x)), varStr(x), x.at ? "'" + x.at : ""]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => z.part || "")] }]
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AV${x.r}`, values: [[x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
+  if (kind === "sets" && await mergeRemote(x)) return writeLog(x, "all");   // BS92: another device saved sets here first
   cacheLog(x);
   const ok = await enqueue(data);
   if (ok) {
@@ -6201,7 +6228,7 @@ document.addEventListener("click", ev => {
 });
 document.addEventListener("input", ev => { const row = ev.target.closest(".tape"); if (!row) return; const v = [...row.querySelectorAll("input")].map(i => num(i.value)).filter(x => x != null); row.querySelector(".tm").textContent = v.length ? fmtKg(v.reduce((a, c) => a + c, 0) / v.length) : ""; });
 function saveTapeLocal() {
-  const data = [], iso = new Date().toISOString().slice(0, 10);
+  const data = [], iso = isoDay(new Date());   // BS93: local day, not UTC (00:00-01:00 BST landed on the day before)
   document.querySelectorAll("#tapesheet .tape").forEach(row => {
     const r = +row.dataset.tr, vals = [...row.querySelectorAll("input")].map(i => i.value.trim()), v = D.tape[r - TAPE0] || (D.tape[r - TAPE0] = []);
     while (v.length < 8) v.push("");
@@ -6636,7 +6663,7 @@ async function shrink(file) {   // max 1600 px, JPEG; drawing to a canvas also d
   return new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
 }
 async function uploadPhoto(file, pose) {
-  const parent = await photoFolder(), blob = await shrink(file), date = new Date().toISOString().slice(0, 10), w = (planFor(today0()) || {}).week ?? "";
+  const parent = await photoFolder(), blob = await shrink(file), date = isoDay(new Date()), w = (planFor(today0()) || {}).week ?? "";
   const meta = { name: `GN ${date} ${pose}.jpg`, parents: [parent], appProperties: { gn: "photo", pose, date, week: String(w) } };
   const fd = new FormData(); fd.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" })); fd.append("file", blob);
   await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", { method: "POST", body: fd });
@@ -7154,7 +7181,7 @@ async function pbSave(btn) {
   const p = pb.plan; if (!p) return;
   const title = "Next block", rows = [["Week", "Day", "Session", "Exercise", "Sets", "Reps", "RIR", "Rest", "Muscle"]];
   p.weeks.forEach(w => w.sessions.forEach(s => s.ex.forEach(x => rows.push([w.w + (w.deload ? " (deload)" : ""), s.code, s.name, x.name, x.sets, x.reps, x.rir, x.rest, x.group]))));
-  const o = p.o, note = [`Built ${new Date().toISOString().slice(0, 10)} · ${({ new: "under 1 yr", int: "1–3 yrs", adv: "3+ yrs" })[o.exp]} · ${o.days} days · ${o.mins} min · ${KITS[o.kit]} · priority: ${o.pri.join(", ") || "none"}${painIssues(o.inj).length ? " · avoid: " + painIssues(o.inj).join(", ") : ""}${settings.issueNote ? " · note: " + settings.issueNote : ""}`];
+  const o = p.o, note = [`Built ${isoDay(new Date())} · ${({ new: "under 1 yr", int: "1–3 yrs", adv: "3+ yrs" })[o.exp]} · ${o.days} days · ${o.mins} min · ${KITS[o.kit]} · priority: ${o.pri.join(", ") || "none"}${painIssues(o.inj).length ? " · avoid: " + painIssues(o.inj).join(", ") : ""}${settings.issueNote ? " · note: " + settings.issueNote : ""}`];
   btn.disabled = true; btn.textContent = "Saving…";
   try {
     const meta = await api("GET", "?fields=sheets.properties.title");
