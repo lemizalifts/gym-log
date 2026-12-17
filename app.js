@@ -57,6 +57,12 @@ async function fetchEmail() {
     if (r.ok) { const j = await r.json(); if (j.email) ls.set("gl.email", j.email); } } catch (_) {}
 }
 
+/* SC17: sign out also ends the access at Google (the token would stay valid for up to an hour). keepalive lets the
+   request finish while the page changes. Offline: the token still runs out within the hour. */
+function revokeToken() {
+  const a = ls.get(AUTH, null), t = a && a.token; if (!t) return;
+  try { fetch("https://oauth2.googleapis.com/revoke", { method: "POST", keepalive: true, headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "token=" + encodeURIComponent(t) }).catch(() => {}); } catch (_) {}
+}
 /* ---------------- Sheets API ---------------- */
 async function api(method, path, body, ms) {
   if (PRACTICE && method !== "GET") return {};   // practice: nothing reaches the sheet
@@ -3530,7 +3536,7 @@ document.addEventListener("click", async ev => {
     try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (_) {}
     location.reload(); return;
   }
-  if (act === "signout") { ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; showSignIn(); return; }
+  if (act === "signout") { revokeToken(); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; showSignIn(); return; }
   // today
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
   if (act === "meback") { location.hash = meBack || "#today"; return; }
