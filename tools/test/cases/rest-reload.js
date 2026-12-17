@@ -11,6 +11,6 @@ const tm = h => h.page.evaluate(() => [document.getElementById('timer').classLis
   t = await tm(h); check('+15 is kept over a reload', t[0] && /^2:3\d$/.test(t[1]), t);
   await h.page.evaluate(() => document.getElementById('tSkip').click()); await h.page.reload(); await h.page.waitForTimeout(500);
   t = await tm(h); check('Done clears it: no timer after reload', !t[0], t);
-  await h.ev('curEx = 0; render()'); await h.page.waitForTimeout(200); await h.page.evaluate(() => { localStorage.setItem('gl.rest', JSON.stringify({ end: Date.now() - 5000, txt: 'x' })); }); await h.page.reload(); await h.page.waitForTimeout(500);
-  t = await tm(h); check('a rest that ended while closed does not come back', !t[0] && (await h.page.evaluate(() => localStorage.getItem('gl.rest'))) === null, t);
+  await h.ev('curEx = 0; render()'); await h.page.waitForTimeout(200); await h.page.evaluate(() => { localStorage.setItem('gl.rest', JSON.stringify({ end: Date.now() - 16 * 60000, txt: 'x' })); }); await h.page.reload(); await h.page.waitForTimeout(500);
+  t = await tm(h); check('a rest that ended over 15 min ago does not come back (17 Dec: under 15 min it comes back as Go)', !t[0] && (await h.page.evaluate(() => localStorage.getItem('gl.rest'))) === null, t);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); })();

@@ -1800,7 +1800,7 @@ function card(x, i) {
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
     const tog = eqBox(x);
-    if (!ta) return platesLine(x, num(loadVal)) + `<div class="load">${needsSetup(x) ? `<button type="button" class="ldlbl" data-a="msetup" aria-label="Machine units and steps">${unitOf(mk(x)) === "pin" ? "Pin" : "Load" + (uLbl(mk(x)) ? " " + uLbl(mk(x)) : "")} ✎</button>` : (oneDB(x) ? `<label for="ld${i}" class="ldeach">Kg <small>per dumbbell</small></label>` : `<label for="ld${i}">Load kg</label>`)}<button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load"><button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>${tog}`;
+    if (!ta) return platesLine(x, num(loadVal)) + `<div class="load">${needsSetup(x) ? `<button type="button" class="ldlbl" data-a="msetup" aria-label="Machine units and steps">${unitOf(mk(x)) === "pin" ? "Pin" : "Load" + (uLbl(mk(x)) ? " " + uLbl(mk(x)) : "")} ✎</button>` : (oneDB(x) ? `<label for="ld${i}" class="ldeach">Kg <small>per dumbbell</small></label>` : bwLift(x) ? `<label for="ld${i}" class="ldeach">Added kg <small>0 = bodyweight only</small></label>` : `<label for="ld${i}">Load kg</label>`)}<button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load"><button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>${tog}`;
     return `<div class="horns">${HORN.map((h, k) => `<label class="horn"><span>${h}</span><input inputmode="decimal" data-a="horn" data-k="${k}" value="${sp[k] || ""}" placeholder="0"></label>`).join("")}<div class="htot"><span>Total</span><b class="num" data-tot>${fmtKg(splitTot(sp))}</b></div></div>
       <input type="hidden" id="ld${i}" data-a="load" value="${fmtKg(splitTot(sp))}">
       ${co.load != null && !co.none ? `<div class="hint">Coach: ${fmtKg(co.load)} kg total. Change goes on <b>Begin</b> (stretch hardest).</div>` : ""}${tog}`; })()}
@@ -1863,6 +1863,9 @@ const eqFromTags = t => t.includes("bw") && !t.some(v => ["pin", "plate", "cable
 function eqOf(n) { { const own = machOf(n).tags, k = own ? eqFromTags(own.split(",").map(v => v.trim())) : ""; if (k) return k; }
   const ce = catOf(n); if (ce) { const t = ce.tags.split(","); return t.includes("bw") ? "bw" : t.includes("free") ? "db" : t.includes("bar") ? "bar" : t.includes("cable") ? "cable" : "machine"; }
   if (/push-up|inverted row|plank|pull-up|chin-up|\bdip|single-leg calf/i.test(n)) return "bw"; if (/\bDB\b|dumbbell|goblet|bulgarian/i.test(n)) return "db"; if (/romanian|barbell|t-bar/i.test(n)) return "bar"; if (/cable|pulldown|pushdown|crunch/i.test(n)) return "cable"; return "machine"; }
+/* Kyle 17 Dec 18:02: on chin-ups and pull-ups the load box is the weight ADDED to the body (belt, dumbbell); 0 = bodyweight only.
+   The strength score already adds the bodyweight (stdOf(...).bw). Not on an assisted machine, where the box is the stack. */
+const bwLift = x => eqOf(x.plain) === "bw" && !isAssist(mk(x));
 const kitHas = (kit, e) => !kit || kit === "full" || (kit === "db" ? ["db", "bw"].includes(e) : kit === "mc" ? ["machine", "cable", "bw"].includes(e) : e === "bw");
 function travelSwap(x) {
   const kit = (ls.get("gl.mode", {})[x.week + "|" + x.day] || {}).kit; if (!kit || kitHas(kit, eqOf(x.plain))) return null;
@@ -2134,7 +2137,8 @@ async function wake(on) {
     if (!on && wl) { await wl.release(); wl = null; }
   } catch (_) { wl = null; }
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && route === "train") wake(true); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") return; if (route === "train") wake(true);
+  if (!$("timer").classList.contains("on")) restRestore(); else if (typeof tick === "function") tick(); });   // the phone may pause the timer while the app is away
 function rowVals(x) { return [x.load, ...x.s.flatMap(s => [s.reps, s.rir])]; }
 const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(",") : "";
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
@@ -2206,8 +2210,11 @@ function startRest(x, k) {
 let tKept = 0;
 function restKeep() { if (tEnd !== tKept) { tKept = tEnd; ls.set("gl.rest", { end: tEnd, txt: $("tX").textContent }); } }
 function restRestore() {
-  const r = ls.get("gl.rest", null); if (!r || !(r.end > Date.now())) { ls.del("gl.rest"); return; }
-  tEnd = tKept = r.end; $("tX").textContent = r.txt || "Rest"; $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
+  // Kyle 17 Dec 17:44: the phone closed the app during the rest and the timer was gone on return. A rest that ended up to
+  // 15 min ago now comes back as "Go" (no beep), so the next set is one tap away.
+  const r = ls.get("gl.rest", null); if (!r || !(r.end > Date.now() - 15 * 60000)) { ls.del("gl.rest"); return; }
+  const over = r.end <= Date.now(), next = String(r.txt || "").replace(/^Rest over · /, "");
+  tEnd = tKept = r.end; $("tX").textContent = over ? "Rest over · " + (next || "next set") : r.txt || "Rest"; $("timer").classList.add("on", "keep"); $("timer").classList.toggle("go", over); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
 }
 let tTot = 0;   // full length of this rest in ms: the bar on the timer drains against it
 function tick() { restKeep(); { const rem = tEnd - Date.now(); if (rem > tTot) tTot = rem; $("timer").style.setProperty("--rest", tTot ? Math.max(0, Math.min(1, rem / tTot)).toFixed(3) : 0); } const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("tT").textContent = fmtT(s); restTab(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
@@ -3466,7 +3473,7 @@ document.addEventListener("click", async ev => {
     pv: f => [...f.filter(t => !/^P\d/.test(t)), ...(+b.dataset.v > 0 ? ["P" + b.dataset.v + (pl ? "@" + pl + (ps ? "-" + ps : "") : "")] : [])] };
   if (a === "fF") { const fb = cardEl.querySelector(".fatbox"); fb.hidden = !fb.hidden; if (!fb.hidden) pbox.hidden = true; return; }
   if (a === "fP") { const fb = cardEl.querySelector(".fatbox"); if (fb) fb.hidden = true; pbox.hidden = !pbox.hidden; if (!pbox.hidden) pbox.classList.add("open"); return; }
-  if (flagActs[a]) { x.flag = flagActs[a](x.flag.split(/\s+/).filter(Boolean)).join(" "); if (a === "pv") painAct(x, +b.dataset.v, num(ld && ld.value)); rerender();
+  if (flagActs[a]) { x.flag = flagActs[a](x.flag.split(/\s+/).filter(Boolean)).join(" "); if (a === "pv") painAct(x, +b.dataset.v, num(ld && ld.value)); keepTyped(cardEl, rerender, x);
     if ((a === "fat" && b.dataset.v === "OM" && fatKey(x.flag) === "OM") || a === "fom") { const fb2 = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fatbox`); if (fb2) fb2.hidden = false; }
     await writeLog(x, "flags"); return; }
 });
@@ -3479,6 +3486,20 @@ function painAct(x, v, w) {
   const K = assistK(x);   // assisted machine: 15% less work = more help
   if (v >= 3 && w > 0 && K) { const st = stepFor(x, w), W0 = snapFrom(K - (K - w) * 0.85, w, st, x), W = W0 <= w ? w + st : W0; x._bump = { up: false, pain: true, w: W, msg: `Pain ${v}/10. Use more help, keep it, or swap.` }; return; }
   if (v >= 3 && w > 0) { const st = stepFor(x, w); let W = snapFrom(w * 0.85, w, st, x); if (W >= w) W = lbStack(x) ? lbSnap(x, w - st, w) : w - st; if (W > 0) x._bump = { up: false, pain: true, w: W, msg: `Pain ${v}/10. Lower the load, keep it, or swap.` }; }
+}
+/* Kyle 17 Dec 17:26: a tap on a modifier (stretch hold, partials, pain, fatigue) drew the card again and wiped reps and RIR
+   that were typed but not saved yet. Read the unsaved values first, draw, then put them back. */
+function keepTyped(cardEl, redraw, x) {
+  const keep = [...cardEl.querySelectorAll(".set:not(.saved)")].map(el => ({ k: el.dataset.k, part: el.dataset.part,
+    ins: [...el.querySelectorAll("input")].map(i => [i.dataset.a, i.value]), rir: (el.querySelector(".rir .on") || {}).dataset?.v }));
+  const ld = cardEl.querySelector("[data-a=load]"), lv = ld && ld.value;
+  redraw();
+  const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (!fresh) return;
+  const fl = fresh.querySelector("[data-a=load]"); if (fl && lv != null) fl.value = lv;
+  keep.forEach(o => { const el = fresh.querySelector(`.set[data-k="${o.k}"]:not(.saved)`); if (!el) return;
+    if (o.part) el.dataset.part = o.part;
+    o.ins.forEach(([a, v]) => { const i = el.querySelector(`input[data-a="${a}"]`); if (i && v !== "") i.value = v; });
+    if (o.rir != null) el.querySelectorAll(".rir button").forEach(q => q.classList.toggle("on", q.dataset.v === o.rir)); });
 }
 function sessKey() { return week + "|" + day; }
 function stampSession() { const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now(); m[k] = m[k] || { start: n }; m[k].end = n; ls.set("gl.sess", m); }
@@ -3715,7 +3736,8 @@ const FGRP = [["Chest", [0, 1]], ["Back", [11, 12, 13, 19, 20]], ["Shoulders", [
 const inGrp = (cred, g) => { const ix = (FGRP.find(f => f[0] === g) || [])[1]; if (!ix) return true; const mx = Math.max(...cred); return ix.some(k => cred[k] === 1 || (mx > 0 && cred[k] === mx)); };
 const fgrpChips = (cur, attr) => `<div class="chips fgrp" role="group" aria-label="Filter by muscle"><button type="button" data-${attr}="" class="${cur ? "" : "on"}">All</button>${FGRP.map(([g]) => `<button type="button" data-${attr}="${esc(g)}" class="${cur === g ? "on" : ""}">${esc(g)}</button>`).join("")}</div>`;
 const normQ = t => String(t || "").toLowerCase().replace(/[()\-–,]/g, " ").replace(/\s+/g, " ").trim();
-const qHit = (name, q) => { const n = normQ(name); return normQ(q).split(" ").every(w => !w || n.includes(w)); };   // every word, any order
+// every word, any order; a word must match the START of a word in the name (Kyle 17 Dec 17:57: "chin" found every "machine")
+const qHit = (name, q) => { const ws = normQ(name).split(" "); return normQ(q).split(" ").every(w => !w || ws.some(n => n.startsWith(w))); };
 /* the plan's Alt 1 / Alt 2 that are not in the Library yet: searchable too, with the muscle credit of the lift they replace */
 function altList() {
   const have = new Set(libList().map(e => e.name.toLowerCase())), out = [];
@@ -3730,7 +3752,7 @@ const kitChips = cur => `<div class="chips fgrp" role="group" aria-label="Filter
 function plistHTML() {
   const q = pick.q;
   let list = [...libList(), ...altList(), ...catList()].filter(e => qHit(e.name + " " + (e.al || ""), q) && inGrp(e.cred, pick.g) && inKit(e.name, pick.k));
-  if (pick.mode === "swap" && !q) { const me = libList().find(e => e.name === pick.x.plain); if (me) { list = list.filter(e => e.name !== me.name).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim - a.sim); return `<div class="nutlabel" style="margin:6px 0">Same muscles first</div>` + list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}${e.sim > 0.8 ? ` <em class="rk">Match</em>` : ""}</b><span>${esc(credText(e.cred))}</span></button>`).join(""); } }
+  if (pick.mode === "swap") { const me = libList().find(e => e.name === pick.x.plain); if (me) { list = list.filter(e => e.name !== me.name).map(e => ({ ...e, sim: simil(me.cred, e.cred) })).sort((a, b) => b.sim - a.sim); return `<div class="nutlabel" style="margin:6px 0">Same muscles first</div>` + (list.length ? "" : `<div class="empty" style="padding:16px">No match.</div>`) + list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}${e.sim > 0.8 ? ` <em class="rk">Match</em>` : ""}</b><span>${esc(credText(e.cred))}</span></button>`).join("") + (q ? `<button type="button" data-act="pnew"><b>＋ New exercise: ${esc(q)}</b><span>Name it and pick the muscles it trains</span></button>` : ""); } }
   return (list.map(e => `<button type="button" data-pick="${esc(e.name)}"><b>${esc(nice(e.name))}</b><span>${esc(credText(e.cred))}</span></button>`).join("") || `<div class="empty" style="padding:16px">No match.</div>`)
     + `<button type="button" data-act="pnew"><b>＋ New exercise${pick.q ? ": " + esc(pick.q) : ""}</b><span>Name it and pick the muscles it trains</span></button>`;
 }
