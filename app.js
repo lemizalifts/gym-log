@@ -288,6 +288,17 @@ function cardioLegLine(x) {   // today's leg lifts that still have sets to do; n
   if (dayRows(x.week, x.day).find(legLift) !== x) return "";   // CR2: only on the first leg lift of the session, never again after it
   return cardioLegHit() ? `<div class="wu"><b>Cardio earlier:</b> reps may be 1-3 lower. Next time lift first, or leave 6+ hours, or use another day.</div>` : "";
 }
+/* Mirror lines (Conditioning 23.4, Grade D): heavy leg lifting yesterday marks today's sprints; no heavy leg session in
+   the 48 h before a long run, a test or an event. "Heavy" = 4+ hard sets on leg lifts on that day [EXTRAPOLATION]. */
+const LEG_HEAVY = 4;
+function legHardOn(dt) {   // hard sets done on leg lifts on that calendar day (by the plan's day map)
+  const p = planFor(dt); if (!p || !p.code) return 0;
+  return rows.filter(x => x.week === p.week && x.day === p.code && loggedSets(x) && legLift(x)).reduce((a, x) => a + (num(x.hard) || 0), 0);
+}
+function legHeavyRecent() {   // "today", "yesterday" or "" for the most recent heavy leg day
+  try { const t = today0(); if (legHardOn(t) >= LEG_HEAVY) return "today"; if (legHardOn(new Date(t.getTime() - dayMs)) >= LEG_HEAVY) return "yesterday"; } catch (e) {}
+  return "";
+}
 const expLevel = () => (typeof OB_EXP !== "undefined" && (OB_EXP.find(e => e[0] === settings.exp) || [])[2]) || "int";
 function nutriPlan() {
   const kg = bwNow(), cm = num(settings.height), age = num(settings.age) || 30;
@@ -687,8 +698,8 @@ function viewToday() {
   const i = tDay, dt = dateForIndex(i), p = planFor(dt);
   const isToday = dt.getTime() === t0.getTime();
   const pcode = p?.code, pname = pcode ? (p.week === 0 ? INTRO[pcode][1] : (sessNames[pcode] || pcode)).replace(" - ", ": ") : "Rest day";
-  const wk = dval(i, "C"), phase = dval(i, "E");
-  $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${esc(fmtDate(dt))} · ${p && p.pre ? "Before your start" : wk === "0" ? "Intro" : "Week " + esc(wk)}${phase && phase !== "Intro" && !(p && p.pre) ? " · " + esc(phase) : ""}`,
+  const wk = dval(i, "C") || (p && p.week != null ? String(p.week) : ""), phase = dval(i, "E");   // a row with no week number in the sheet falls back to the plan's week
+  $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${esc(fmtDate(dt))} · ${p && p.pre ? "Before your start" : wk === "0" ? "Intro" : wk ? "Week " + esc(wk) : "After the block"}${phase && phase !== "Intro" && !(p && p.pre) ? " · " + esc(phase) : ""}`,
     `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div>${isToday ? "" : `<button type="button" class="linkbtn" data-act="dtoday">Back to today</button>`}</div>`);
   // a rest day has no Training section, unless that day already holds training data (a session done on a day off)
   const noTrain = !pcode && !secCount(i, "training")[0] && !/^(I|D)\d/.test(dval(i, "G"));
@@ -2506,7 +2517,7 @@ function viewProgress() {
   h += `<section class="card"><h2>Body weight</h2><div class="kpis">
     <div class="kpi"><div class="v">${lastAvg != null ? lastAvg.toFixed(1) : "–"}</div><div class="l">7-day avg kg</div></div>
     <div class="kpi"><div class="v">${esc(rv(w, RV.chg) || "–")}</div><div class="l">Change this week</div></div>
-    <div class="kpi"><div class="v ${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "up" : "down") : ""}">${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "+" : "") + (lastAvg - sw).toFixed(1) : "–"}</div><div class="l">Since start (${sw ?? "–"} kg)</div></div></div>
+    <div class="kpi"><div class="v ${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "up" : "down") : ""}">${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "+" : "") + (lastAvg - sw).toFixed(1) : "–"}</div><div class="l">Since start${sw != null ? ` (${sw} kg)` : ""}</div></div></div>
     ${(() => { const pr = bwProjection(avg, tIdx); return lineChart(pts, avg, pr) + `<div class="hint">Dots = morning weigh-ins. Red line = 7-day average.${pr ? ` <span class="projkey">Dashed line</span> = where you are heading at your current rate (${pr.rate >= 0 ? "+" : "−"}${Math.abs(pr.rate).toFixed(2)} kg a week). Not a weigh-in.` : ""}`; })()} Target gain from week 3: ${esc(tgt("Target gain, low"))}–${esc(tgt("Target gain, high"))} kg a week.</div>
     <div class="hint">${esc(tgt("Calorie advice"))}</div></section>`;
   S.weight = h; h = "";
@@ -6461,7 +6472,7 @@ function demoBtn(x) {
   const d = machOf(mk(x)).demo, lib = libDemos(x), has = Object.keys(lib).length, inLib = d && d.startsWith("drive:") && Object.values(lib).some(c => c.clip === d.slice(6));
   const libB = has ? ` <button type="button" class="demo" data-demolib="${esc(x.plain)}" data-vr="${esc(x.vr || "")}">▶ Demo</button>` : "";
   if (d && d.startsWith("drive:")) return libB + (inLib ? "" : ` <button type="button" class="demo" data-demoplay="${esc(d.slice(6))}" data-demoname="${esc(x.plain)}" data-vr="${esc(x.vr || "")}">▶ Your demo</button>`);
-  if (d) return libB + ` <a class="demo" href="${esc(d)}" target="_blank" rel="noopener">▶ ${has ? "Link" : "Demo"}</a>`;
+  if (d && /^https?:\/\//i.test(d)) return libB + ` <a class="demo" href="${esc(d)}" target="_blank" rel="noopener">▶ ${has ? "Link" : "Demo"}</a>`;
   if (!canFilm()) return libB;   // filming is for the owner and for coaches; everyone else only watches
   return libB + (settings.drive ? ` <label class="demo add">＋ Film a demo<input type="file" accept="video/*" data-demofile="${esc(x.plain)}" hidden></label>` : ` <button type="button" class="demo add" data-act="democonnect">＋ Film a demo</button>`);
 }
@@ -7395,6 +7406,7 @@ function cardioPlanCard() {
     <div class="cpl-big"><b>${c.cur.min}</b><span>of ${c.lvl} min this week</span></div>
     <div class="cpl-bar"><i style="width:${pct}%"></i></div><p class="hint">${c.hold ? "Hold week: same target as last week. " : ""}${c.novice ? "Every minute counts, Easy too, while you are new to cardio." : "Moderate and Hard minutes count in full, Easy minutes count half."}</p>
     ${hardTxt}${row("Steps", steps ? `${nf(steps)} a day` : "No steps yet", "Aim for 7,000-8,000 a day (7-day average).")}${nextTxt}
+    ${(() => { const lh = legHeavyRecent(); return lh ? row("Legs", `Heavy ${lh}`, `You did a heavy leg session ${lh}. Leave 48 h after it before a long run, a fitness test or an event.`) : ""; })()}
     ${c.testIn != null ? row("Fitness test", c.testIn === 6 ? "This week" : `In ${c.testIn} week${c.testIn === 1 ? "" : "s"}`, "Same session as last time, as hard as you can hold. The app compares the workload.") : ""}
     <p class="hint">Planning numbers from the Conditioning research. The app never stops you doing more.</p></section>`;
 }
@@ -7422,7 +7434,7 @@ function viewCardio() {
       <div class="kpis"><div class="kpi"><div class="v">${nf(td)}</div><div class="l">Steps today</div></div><div class="kpi"><div class="v">${nf(avg)}</div><div class="l">7-day average</div></div><div class="kpi"><div class="v">${tot}<small>/${(cardioPlan() || {}).lvl || 150}</small></div><div class="l">Cardio min</div></div></div>${note}</section>
     <section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
       <div class="cl-lab" style="margin-top:14px">Minutes</div><div class="cl-pre">${[15, 20, 30, 45, 60].map(v => `<button type="button" data-cdmin="${v}">${v}</button>`).join("")}<input id="cdMin" inputmode="numeric" class="cl-in" placeholder="other"></div>
-      <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}
+      <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}${legHeavyRecent() === "yesterday" ? `<p class="hint" id="cdLegHard"${cdForm.e === "hard" ? "" : " hidden"}>You did a heavy leg session yesterday. Sprints and hard bouts may be slower today. Do not use today for a fitness test.</p>` : ""}
       <details class="more"><summary>Time, workload and details</summary><label class="cl-f" style="margin-top:4px"><span class="cl-lab">Time of the session</span><input id="cdTime" type="time" class="cl-in" value="${hhmm(new Date())}"></label><div class="cl-g2" style="margin-top:8px"><label class="cl-f"><span class="cl-lab">Avg heart rate</span><input id="cdHr" inputmode="numeric" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Details</span><input id="cdDet" type="text" class="cl-in t" maxlength="80" placeholder="optional" style="height:48px"></label></div>
         <div class="cl-g2"><label class="cl-f"><span class="cl-lab">Workload</span><input id="cdWork" inputmode="decimal" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Unit</span><select id="cdWorkU" class="cl-in t" style="height:48px">${CARDIO_WU.map(u => `<option>${u}</option>`).join("")}</select></label></div>
         <p class="hint" style="margin-top:6px">Watts, speed or machine level. The same machine and unit each time shows your progress.</p>
@@ -7433,7 +7445,7 @@ function viewCardio() {
 document.addEventListener("input", ev => { if (ev.target.id === "cdMin") document.querySelectorAll("[data-cdmin].on").forEach(z => z.classList.remove("on")); });
 document.addEventListener("click", async ev => {
   const pm = ev.target.closest("[data-cdmin]"); if (pm) { $("cdMin").value = pm.dataset.cdmin; pm.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === pm)); return; }
-  const c = ev.target.closest("[data-cd] button"); if (c) { cdForm[c.parentElement.dataset.cd] = c.dataset.v; if ($("cdLegsRow")) $("cdLegsRow").hidden = cdForm.t !== "Other"; c.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === c)); return; }
+  const c = ev.target.closest("[data-cd] button"); if (c) { cdForm[c.parentElement.dataset.cd] = c.dataset.v; if ($("cdLegsRow")) $("cdLegsRow").hidden = cdForm.t !== "Other"; if ($("cdLegHard")) $("cdLegHard").hidden = cdForm.e !== "hard"; c.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === c)); return; }
   const del = ev.target.closest("[data-cddel]");
   if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = ["", "", "", "", "", "", "", "", "", ""]; enqueue([{ range: `Cardio!A${k + 2}:J${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
   const b = ev.target.closest("[data-act=cdsteps],[data-act=cdsave]"); if (!b) return;

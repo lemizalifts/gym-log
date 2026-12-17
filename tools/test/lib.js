@@ -31,6 +31,8 @@ exports.open = async (opt = {}) => {
     let body = fs.readFileSync(f);
     // the app is one closed function; this line lets a test reach inside it
     if (p === "/app.js") body = Buffer.from(body.toString().replace('"use strict";', '"use strict"; window.__ev = s => eval(s);'));
+    // the test hook above needs eval, so tests allow it; the rest of the page's security policy still applies (opt.csp: true keeps it as shipped)
+    if (p === "/index.html" && !opt.csp) body = Buffer.from(body.toString().replace("script-src 'self';", "script-src 'self' 'unsafe-eval';"));
     route.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body });
   });
   const D = JSON.parse(fs.readFileSync(SEED)); if (opt.mut) opt.mut(D);
