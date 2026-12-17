@@ -14,3 +14,5 @@ Install on iPhone: open the site in Safari → Share → Add to Home Screen.
 Data stays in the user's own Google Sheet; this repository holds only the app code.
 
 Sheet layout version: `LAYOUT_V` in `app.js`. Raise it only in a change that moves or adds sheet columns or tabs. An app older than the sheet's layout (cell `'App settings'!E2`) may finish a session under way (up to 3 hours), then holds new changes and asks for an update.
+
+Licence: none on purpose. All rights are reserved by the owner; the code is public only so that GitHub Pages can serve it. Do not copy or reuse it without written permission. Third-party code keeps its own licence (see `THIRD_PARTY_NOTICES.md`).

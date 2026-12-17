@@ -804,7 +804,7 @@ function viewToday() {
     <div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>${isToday && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>Nothing here but us chickens</b>
     <div class="ready">Your first session is ${esc(fmtDate(start))}. Until then there is nothing to do. Look around, and log a check-in below if you like.</div></div></div></section>`;
-  h = pracOffer() + h;   // BS73: offered once, on first use
+  h = privacyLine() + pracOffer() + h;   // BS73: offered once, on first use
   h += nudges(i, isToday);
   for (const [key, title, sub] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;   // nothing to train before the first session or on a rest day
@@ -3326,6 +3326,11 @@ function pracBar() {
   const all = PRAC_STEPS.every(([k]) => pracDone.has(k));
   el.innerHTML = `<div class="pbhead"><b>Practice session</b><span>Nothing is saved. Use light weights.</span><button type="button" class="btn alt" data-act="pracend">${all ? "Done, start for real" : "End practice"}</button></div><ol>${PRAC_STEPS.map(([k, t]) => `<li class="${pracDone.has(k) ? "ok" : ""}">${pracDone.has(k) ? "✓ " : ""}${esc(t)}</li>`).join("")}</ol>`;
 }
+/* BS97: when the privacy page changes, Today shows one quiet line until it is read or closed. A new user (not set up yet)
+   reads the page at sign-in, so the line is only for people who were here before the change. */
+const PRIVACY_AT = "2026-12-17", PRIVACY_WHAT = "Your settings are now also saved in your own sheet, feedback is kept for 12 months, and sign out ends the app's access at Google.";
+const privacyLine = () => !ls.get("gl.onboarded") || ls.get("gl.privacySeen", "") >= PRIVACY_AT ? "" :
+  `<div class="privline"><span>The privacy page changed on 17 December 2026. ${esc(PRIVACY_WHAT)}</span><a href="privacy.html" target="_blank" rel="noopener" data-act="privseen">Read it</a><button type="button" class="x" data-act="privseen" aria-label="Close">×</button></div>`;
 const pracOffer = () => PRACTICE || ls.get("gl.practiceAsked") || !ls.get("gl.onboarded") || (D?.log || []).some(r => (r[8] || "") !== "") ? "" :
   `<section class="card pracoffer"><h2>Do you want a guided practice session?</h2><p class="sub">It shows how to log a set, rest, swap and finish, with light weights. Nothing is saved to your sheet.</p><div class="ssbtns"><button type="button" class="btn" data-act="pracgo">Start practice</button><button type="button" class="btn alt" data-act="pracno">No thanks</button></div></section>`;
 function viewMe() {
@@ -3740,6 +3745,7 @@ document.addEventListener("click", async ev => {
   if (act === "addex") { openPicker("add"); return; }
   if (act === "tools") { openTools(); return; }
   if (act === "pracgo") { startPractice(); return; }
+  if (act === "privseen") { ls.set("gl.privacySeen", PRIVACY_AT); if (b.tagName !== "A") render(); else setTimeout(render, 300); return; }
   if (act === "pracno") { ls.set("gl.practiceAsked", 1); render(); return; }
   if (act === "pracend") { endPractice(); return; }
   if (act === "finish") { pracTick("fin"); const f = ls.get("gl.fin", {}); f[sessKey()] = 1; ls.set("gl.fin", f); sdOpen.delete(sessKey()); nutshell(); render(); return; }
@@ -7223,6 +7229,7 @@ function showSignIn(msg) {
   $("view").innerHTML = `<div class="splash"><div class="blocks" aria-hidden="true"><i style="right:-40px;top:3%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(3% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-20px;bottom:14%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:40px;bottom:8%;width:28px;height:28px;background:#FF2E7E"></i><i style="right:24px;bottom:22%;width:14px;height:90px;background:#ECE8DF"></i></div><img src="icons/lockup.svg" class="lockup" alt=""><div class="wordmark">GN Training Log<span class="k">BY GYM NUT</span></div>
     <p>${msg || (settings.sheetMode === "linked" ? "Sign in with the Google account that owns your training sheet." : "Sign in with Google. Next you pick your own training sheet, or start a new one.")}</p>
     ${CFG.clientId ? `<button class="btn full" type="button" data-act="signin">Sign in with Google</button>` : `<div class="msg warn">Setup is not finished: the Google client ID is missing.</div>`}
+    <p class="hint">Your training data lives in your own Google account. Gym Nut has no server and keeps no copy. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
     ${navigator.standalone === false && /iPhone|iPad/.test(navigator.userAgent) ? `<p class="hint">Tip: Share → Add to Home Screen to use it like an app.</p>` : ""}</div>`;
 }
 async function refresh(full) {

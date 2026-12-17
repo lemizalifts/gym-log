@@ -1851,3 +1851,6 @@ body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
 .techcard .tech.now .techst{font-weight:600;opacity:1}
 .techcard .tech.later{opacity:.7}
 .hclist{margin:6px 0 10px 18px;display:grid;gap:6px;font-size:13px}
+/* BS97 privacy-changed line */
+.privline{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:8px;font-size:13px;color:var(--mut)}
+.privline span{flex:1}.privline a{font-weight:600;white-space:nowrap}.privline .x{background:none;border:0;font-size:18px;color:var(--mut);padding:0 4px}
