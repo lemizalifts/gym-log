@@ -14,7 +14,8 @@ const { open, check } = require('../lib.js');
   const names = () => h.page.evaluate(() => [...document.querySelectorAll('#plist [data-pick]')].map(b => b.dataset.pick));
   const all = await names(); check('Add exercise lists the full catalogue', all.length >= 1000, all.length);
   const type = async q => { await h.page.evaluate(v => { const i = document.querySelector('#picker input[type=search], #picker input'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, q); await h.page.waitForTimeout(150); return names(); };
-  check('search by other name: "belt dip" finds Weighted chest dip', (await type('belt dip')).includes('Weighted chest dip'));
-  check('search by other name: "trx row" finds nothing branded, "suspension trainer row" finds Ring row', !(await type('trx row')).includes('Ring row') && (await type('suspension trainer row')).includes('Ring row'));
+  // Kyle 17 Dec 18:25: search reads the exercise name only; other names (aliases) no longer bring up a lift
+  check('search reads the name only: "belt dip" does not find Weighted chest dip, "chest dip" does', !(await type('belt dip')).includes('Weighted chest dip') && (await type('chest dip')).includes('Weighted chest dip'));
+  check('"trx row" and "suspension trainer row" find no Ring row; "ring row" does', !(await type('trx row')).includes('Ring row') && !(await type('suspension trainer row')).includes('Ring row') && (await type('ring row')).includes('Ring row'));
   check('old names still there: Barbell bench press', (await type('barbell bench press')).includes('Barbell bench press'));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); })();
