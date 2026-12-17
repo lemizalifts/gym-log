@@ -875,7 +875,7 @@ const MARKC = 64;
 const marksCell = i => { const m = (ls.get("gl.marks", {}) || {})[dayKey(i)] || {}, t = [];
   if (m.alc) t.push("alc"); if (m.heat) t.push("heat"); if (m.tz) t.push("tz" + (m.tz > 0 ? "+" : "") + m.tz);
   const at = settings.deloadAt || {}; (settings.deloadW || []).forEach(w => { if (at[w] === dayKey(i)) t.push("dl" + w); });
-  if (settings.maintWk && settings.maintWk.from === dayKey(i)) t.push("mw"); return t.join(" "); };
+  if (settings.maintWk && settings.maintWk.from === dayKey(i)) t.push("mw"); if (m.gym) t.push("gym:" + m.gym); return t.join(" "); };
 function marksWrite(i) {
   if (i == null || i < 0 || i > DLAST - D0 || !settings.sheetId || !(ls.get("gl.grid65", {}) || {})[settings.sheetId]) return;
   const v = marksCell(i), row = D && D.daily ? (D.daily[i] = D.daily[i] || []) : null; if (row) { while (row.length <= MARKC) row.push(""); row[MARKC] = v; ls.set("gl.cache", D); }
@@ -885,7 +885,7 @@ function marksSync() {
   const sid = settings.sheetId; if (!sid || !D || !D.daily || !(ls.get("gl.grid65", {}) || {})[sid]) return;
   const all = ls.get("gl.marks", {}) || {}, dl = new Set(settings.deloadW || []), at = Object.assign({}, settings.deloadAt); let mw = settings.maintWk, ch = false, chS = false;
   D.daily.forEach((row, i) => { const c = String((row || [])[MARKC] || "").trim(); if (!c) return; const m = {}, key = dayKey(i);
-    c.split(/\s+/).forEach(t => { let x; if (t === "alc" || t === "heat") m[t] = 1; else if ((x = /^tz([+-]\d+)$/.exec(t))) m.tz = +x[1];
+    c.split(/\s+/).forEach(t => { let x; if (t === "alc" || t === "heat") m[t] = 1; else if ((x = /^tz([+-]\d+)$/.exec(t))) m.tz = +x[1]; else if ((x = /^gym:(\S+)$/.exec(t))) m.gym = x[1];
       else if ((x = /^dl(\d+)$/.exec(t))) { if (!dl.has(+x[1])) { dl.add(+x[1]); chS = true; } if (at[+x[1]] !== key) { at[+x[1]] = key; chS = true; } }
       else if (t === "mw" && (!mw || mw.from < key)) { const d = dateForIndex(i); mw = { from: key, to: isoDay(new Date(d.getTime() + 6 * dayMs)) }; chS = true; } });
     const was = all[key] || {}, keep = Object.fromEntries(Object.entries(was).filter(([k]) => !LOCAL_MARK.has(k)));
@@ -2856,10 +2856,18 @@ function lifeTags(y) {
   if (before && dIndexOf(y) - dIndexOf(before) >= 7) tags.push(["comeback", "Comeback after " + (dIndexOf(y) - dIndexOf(before)) + " days"]);
   return tags;
 }
-function records() {
+/* BS85 bests per gym (Kyle 17 Dec 22:11 ✅): a session's gym = the gym of its machine variant if it has one, else the
+   day's "gym:" mark, else the main gym. Records can be filtered to one gym; the bests are then worked out from that gym's
+   sessions only. Machine variants already keep their own bests. */
+let recGym = "";
+function rowGym(y) {
+  const v = y.vr && variantsOf(y.plain).find(v => v.name === y.vr); if (v && v.gym) return v.gym;
+  const i = sessIdx(y.week, y.day), m = i >= 0 ? ((ls.get("gl.marks", {}) || {})[dayKey(i)] || {}) : {}; return m.gym || settings.gymMain || "";
+}
+function records(gymId) {
   // every logged session, newest first, with what it achieved
   const out = [], byEx = {};
-  const sess = vrows().filter(y => loggedSets(y) && num(y.load) != null).sort((a, b) => tkey(a) - tkey(b));
+  const sess = vrows().filter(y => loggedSets(y) && num(y.load) != null && (!gymId || rowGym(y) === gymId)).sort((a, b) => tkey(a) - tkey(b));
   for (const y of sess) {
     const c = capOf(y, rirT(y.rir)).cap, hist = byEx[keyOf(y) + "|" + vk(y)] || [], tags = lifeTags(y);
     const best = hist.length ? Math.max(...hist.map(h => h.c)) : null;
@@ -2898,9 +2906,10 @@ function recFolds(recs) {
 const recSearch = id => `<input type="search" class="search recq" data-recq="${id}" placeholder="Find an exercise" autocomplete="off" enterkeyhint="search" aria-label="Find an exercise">`;
 const recIntro = (recs) => { const ex = recByEx(recs).length; return `<p class="sub">${recs.length} record${recs.length === 1 ? "" : "s"} on ${ex} exercise${ex === 1 ? "" : "s"}. A record is a new best, or a best on a hard day (low sleep, red recovery, a deficit, a comeback).</p>`; };
 function recCard() {
-  const recs = records();
-  if (!recs.length) return `<section class="card"><h2>Records</h2><p class="sub">No records yet.</p></section>`;
-  return `<section class="card recs" id="reca"><h2>Records</h2>${recIntro(recs)}<h3>Newest</h3><div class="plist">${recs.slice(0, 3).map(recBtn).join("")}</div><h3>By muscle</h3>${recSearch("reca")}<p class="sub recn"></p>${recFolds(recs)}</section>`;
+  if (recGym && !gymBy(recGym)) recGym = "";
+  const recs = records(recGym), gc = gyms().length > 1 ? `<div class="chips sm recgyms" role="group" aria-label="Gym">${[["", "All gyms"], ...gyms().map(g => [g.id, g.name])].map(([v, l]) => `<button type="button" data-act="recgym" data-v="${esc(v)}" class="${recGym === v ? "on" : ""}">${esc(l)}</button>`).join("")}</div>` : "";
+  if (!recs.length) return `<section class="card"><h2>Records</h2>${gc}<p class="sub">No records yet${recGym ? " at this gym" : ""}.</p></section>`;
+  return `<section class="card recs" id="reca"><h2>Records</h2>${gc}${recIntro(recs)}<h3>Newest</h3><div class="plist">${recs.slice(0, 3).map(recBtn).join("")}</div><h3>By muscle</h3>${recSearch("reca")}<p class="sub recn"></p>${recFolds(recs)}</section>`;
 }
 function recFilter(card) {   // hide exercises that do not match the search; open folds that hold a hit
   const q = (card.querySelector("[data-recq]")?.value || "").trim().toLowerCase();
@@ -3514,6 +3523,7 @@ document.addEventListener("click", async ev => {
   if (act === "gymmain") { settings.gymMain = b.dataset.id; saveSettings(); render(); return; }
   if (act === "gymaddme") { const nm = (($("meGym") || {}).value || "").trim(); if (!nm) { $("meGym")?.focus(); return; } addGym(nm, null); render(); return; }
   if (act === "resume") { resumeSession(); render(); return; }
+  if (act === "recgym") { recGym = b.dataset.v; render(); return; }
   if (act === "enjoy") { const e = b.closest(".enjoy"); enjoySet(+e.dataset.w, e.dataset.d, +b.dataset.v); e.outerHTML = enjoyRow(+e.dataset.w, e.dataset.d); haptic("tap"); return; }
   if (act === "shrink") { setLpd(b.dataset.w + "|" + b.dataset.d, +b.dataset.v === 1); render(); return; }
   if (act === "todayrecap") { week = +b.dataset.w; day = b.dataset.d; nutshell(); return; }
@@ -3664,7 +3674,12 @@ function sessKey() { return week + "|" + day; }
    the clock; the next set resumes it, and both parts count as one session. A gap of over 60 minutes between two sets
    counts as a pause too. Minutes = end - start - paused time; each gap keeps 3 minutes as normal rest. */
 const PAUSE_GAP = 60 * 60000, PAUSE_REST = 3 * 60000;
+function stampGym() {   // BS85: a session at a gym other than the main one marks the day "gym:<id>" (Day marks, Daily BM)
+  const g = gymNow(); if (!g || g.id === settings.gymMain) return; const i = dailyIndexFor(today0()), all = ls.get("gl.marks", {}) || {}, k = dayKey(i);
+  if ((all[k] || {}).gym === g.id) return; all[k] = Object.assign({}, all[k], { gym: g.id }); ls.set("gl.marks", all); markMemo = null; try { marksWrite(i); } catch (_) {}
+}
 function stampSession() {
+  try { stampGym(); } catch (_) {}
   const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now(); m[k] = m[k] || { start: n }; const e = m[k];
   if (e.end && (e.pausedAt || n - e.end > PAUSE_GAP)) e.paused = (e.paused || 0) + Math.max(0, n - e.end - PAUSE_REST);
   delete e.pausedAt; e.end = n; ls.set("gl.sess", m);
