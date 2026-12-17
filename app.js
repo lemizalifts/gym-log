@@ -17,7 +17,7 @@ const ls = {
   del(k) { if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, undefined); return; } try { localStorage.removeItem(k); } catch (_) {} }
 };
 const settings = Object.assign({ sheetId: CFG.sheetId || "", sound: true, haptics: true, name: "", height: "" }, ls.get("gl.settings", {}));
-const saveSettings = () => { ls.set("gl.settings", settings); if (typeof gymSyncSoon === "function") gymSyncSoon(); };
+const saveSettings = () => { ls.set("gl.settings", settings); if (typeof gymSyncSoon === "function") gymSyncSoon(); if (typeof setSyncSoon === "function") setSyncSoon(); };
 /* Trial users (friends): a phone that never used the owner's sheet picks its own sheet after sign-in. The app adds
    its tabs inside that file and leaves the user's own tabs alone (see sheet setup). "linked" = a phone that already
    used a sheet before this version (the owner's), kept as it is. */
@@ -466,6 +466,7 @@ async function loadAll() {
   setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
   setTimeout(() => loadGyms(), 0);     // gyms follow the sheet (Gyms tab), so a new phone has them
+  setTimeout(() => loadSettingsTab(), 0);   // BS3: settings follow the sheet too
   migCred();   // before digest, so this load already counts the new credits
   digest();
   try { if (await syncReview()) [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); } catch (_) {}   // next load tries again
@@ -1724,6 +1725,40 @@ const gymRowOf = g => [g.id, g.name, g.id === settings.gymMain ? "1" : "", (g.pt
 const gymOfRow = r => ({ id: String(r[0]), name: String(r[1]).slice(0, 40), pts: String(r[3] || "").split(";").map(t => t.split(",").map(Number)).filter(a => a.length === 2 && a.every(isFinite) && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180).map(([lat, lon]) => ({ lat, lon })).slice(-5), has: gymJ(r[4], {}), swaps: gymJ(r[5], {}), upd: String(r[6] || "") });
 const gymSig = g => JSON.stringify([g.name, g.pts || [], g.has || {}, g.swaps || {}, g.id === settings.gymMain]);
 let gymTab;   // undefined = not read yet (nothing is written before the first read), null = the sheet has no Gyms tab, true = it has
+/* BS3 (Kyle 17 Dec 22:11 ✅): settings also live in the person's own sheet, tab "App settings" (key, value as JSON,
+   changed at). A new phone, a cleared browser or a new web address gets them back with one sign-in. The newer change
+   wins per key. The sheet link itself (sheetId, sheetMode) and the gym list (own "Gyms" tab) stay out. */
+const SET_SKIP = new Set(["sheetId", "sheetMode", "gyms"]), SET_HEAD = ["Setting (app)", "Value (JSON)", "Changed at"];
+let setTab, setSyncT = 0;
+const setVal = k => JSON.stringify(settings[k] === undefined ? null : settings[k]);
+function setStamp() {   // which keys changed since the last look: they get the time now
+  // first look on a phone: its values get time 1 (set up here) or 0 (not set up yet), so a sheet copy wins over a new phone's defaults
+  const first = ls.get("gl.setT", null) === null, snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}), now = first ? (ls.get("gl.onboarded") ? 1 : 0) : Date.now(); let ch = first;
+  for (const k of Object.keys(settings)) { if (SET_SKIP.has(k)) continue; const v = setVal(k); if (snap[k] !== v) { snap[k] = v; t[k] = now; ch = true; } }
+  if (ch) { ls.set("gl.setSnap", snap); ls.set("gl.setT", t); }
+  return ch;
+}
+async function loadSettingsTab() {
+  if (!settings.sheetId) return; let v = [];
+  try { [v] = await getRanges(["'App settings'!A2:C300"]); setTab = true; } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else return; }
+  setStamp(); const snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}); let ch = false, up = setTab === null;
+  const seen = new Set();
+  for (const r of v || []) { const k = r && r[0]; if (!k || SET_SKIP.has(k)) continue; seen.add(k); const at = +r[2] || 0;
+    if (at > (t[k] || 0)) { try { settings[k] = JSON.parse(r[1]); } catch (_) { continue; } if (settings[k] === null) delete settings[k]; snap[k] = r[1]; t[k] = at; ch = true; }
+    else if (at < (t[k] || 0)) up = true; }
+  if (Object.keys(t).some(k => !seen.has(k))) up = true;
+  if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); render(); }
+  if (up) setSync(true);
+}
+function setSyncSoon() { if (setTab === undefined) return; clearTimeout(setSyncT); setSyncT = setTimeout(setSync, 1500); }
+async function setSync(force) {
+  if (setTab === undefined || !settings.sheetId) return;
+  if (!setStamp() && !force) return;
+  if (setTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "App settings", gridProperties: { rowCount: 300, columnCount: 3, frozenRowCount: 1 } } } }] }); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) return; }
+    setTab = true; }
+  const t = ls.get("gl.setT", {}), keys = Object.keys(t).sort();
+  enqueue([{ range: "'App settings'!A1:C1", values: [SET_HEAD] }, { range: `'App settings'!A2:C${keys.length + 1}`, values: keys.map(k => [k, "'" + setVal(k), "'" + t[k]]) }]);   // ' keeps both as text, so Sheets does not turn them into numbers or TRUE
+}
 async function loadGyms() {
   if (!settings.sheetId) return; let v = [];
   try { [v] = await getRanges(["Gyms!A2:G60"]); gymTab = true; } catch (e) { if (e && e.code === "http" && e.status === 400) gymTab = null; else return; }
