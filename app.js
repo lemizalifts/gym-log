@@ -393,8 +393,8 @@ async function migCred() {   // BS91: the "done" mark lives in the sheet (Librar
   const done = () => { const m = ls.get("gl.migCred2", {}); m[sid] = 1; ls.set("gl.migCred2", m); }, MARK = { range: "Library!AL3", values: [["credits v2"]] };
   let mark; try { const [v] = await getRanges(["Library!AL3"]); mark = String(((v || [])[0] || [])[0] || ""); } catch (_) { return; }   // offline: try on the next load
   if (mark) return done();
-  // run on another device before the mark existed: EQ5 credits (AH:AL) only come from this migration or later edits
-  if (D.lib.some(v => v && v[0] && [33, 34, 35, 36, 37].some(k => num(v[k])))) { done(); enqueue([MARK]); return; }
+  // run on another device before the mark existed: on catalogue rows, EQ5 credits (AH:AL) only come from this migration or later edits
+  if (D.lib.some(v => v && v[0] && catMatch(v[0]) && [33, 34, 35, 36, 37].some(k => num(v[k])))) { done(); enqueue([MARK]); return; }
   const w = [];
   D.lib.forEach((v, i) => { const e = v && v[0] && catMatch(v[0]); if (!e) return;
     const old = libCredOf(v); if (old.every((c, k) => c === e.cred[k])) return;

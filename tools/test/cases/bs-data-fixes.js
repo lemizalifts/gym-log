@@ -3,7 +3,7 @@ const { open, check } = require('../lib.js');
 (async () => {
   const h = await open({ now: '2026-12-14T09:00:00', hash: '#train' }); await h.page.waitForTimeout(400);
   const mig = async (mark, ah) => h.ev(`(async () => { const sid = settings.sheetId; ls.set("gl.migCred2", {}); ls.set("gl.eq5cols", { [sid]: 1 });
-    D.lib.forEach(v => { if (v) for (let k = 33; k <= 37; k++) v[k] = ""; }); if (${ah}) D.lib.find(v => v && v[0])[33] = "1";
+    D.lib.forEach(v => { if (v) for (let k = 33; k <= 37; k++) v[k] = ""; }); if (${ah}) D.lib.find(v => v && v[0] && catMatch(v[0]))[33] = "1";
     const r0 = D.lib.findIndex(v => v && v[0] && catMatch(v[0])); if (r0 >= 0) { const v = D.lib[r0]; for (let k = 1; k <= 19; k++) v[k] = "0"; }
     const got = []; getRanges = async () => [[[${JSON.stringify(mark)}]]]; enqueue = async d => { got.push(...d.map(z => z.range)); return true; };
     await migCred(); await new Promise(r => setTimeout(r, 50)); return { done: !!ls.get("gl.migCred2", {})[sid], got, hadRow: r0 >= 0 }; })()`);
