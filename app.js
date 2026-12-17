@@ -3382,6 +3382,7 @@ function viewMe() {
       <div class="fx">${how(wh.get, "How to get the zip")}</div><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>`
     : src && src !== "None" ? `<div class="f" data-k="import sync csv export file ${esc(src)} sleep hrv steps"><label>Import a data file<span class="u">Any CSV or zip export. The app finds the date, sleep, HRV, resting heart rate and steps columns. Keeps what you typed.</span></label><label class="btn alt">Choose file<input id="whoopFile" type="file" accept=".zip,.csv,.tsv,.txt,.json" hidden></label>
       <div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>` : !src ? `<p class="fx mrow">Pick yours to see how to import its data.</p>` : ""}
+    <div class="f" data-k="export everything download all data zip backup strong hevy"><label>Export everything<span class="u">One zip file: your sets in the Strong CSV format (Hevy and others import it), your daily data, and every setting and note kept on this phone.</span></label><button type="button" class="btn alt" data-act="exportall">Export</button></div>
     <div class="f" data-k="export csv download daily data backup"><label>Export your daily data<span class="u">One CSV file, a row a day. It opens in any spreadsheet, and this app can read it back.</span></label><button type="button" class="btn alt" data-act="dailycsv">Download CSV</button></div>
     ${src && src !== "None" ? `<div class="f" data-k="new device changed wearable watch ring strap baseline normal"><label>New device?<span class="u">${settings.wearSince ? `Your HRV and resting heart rate normal starts again from ${esc(settings.wearSince)}. It takes about 3 weeks.` : "Devices measure in different ways. Tap this on the day you change, and your HRV and resting heart rate normal starts again."}</span></label>${settings.wearSince ? `<button type="button" class="btn alt" data-rec="wearnew" data-v="0">Undo</button>` : `<button type="button" class="btn alt" data-rec="wearnew" data-v="1">I changed my device today</button>`}</div>` : ""}`);
   h += meSec("demos", myRole() === "admin" ? "Admin" : myRole() === "coach" ? "Coach · " + esc(myOwner()) : coachCode(settings.coach) ? "Coach " + esc(coachCode(settings.coach)) : "Coach code", demoRows());
@@ -3682,6 +3683,7 @@ document.addEventListener("click", async ev => {
   // global
   if (act === "signin") return signIn(false);
   if (act === "reauth") return signIn(false);   // a tap = normal Google sign-in; the silent one runs on its own at start
+  if (act === "exportall") { exportAll(); return; }
   if (act === "appupdate") { location.reload(); return; }
   if (act === "flush") return flush();
   if (act === "drop") { queue.shift(); ls.set("gl.queue", queue); syncBadge(); flush(); return; }   // only the change Google refused; the sets behind it still save
@@ -4752,6 +4754,27 @@ document.addEventListener("click", ev => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([dailyCsv()], { type: "text/csv" })); a.download = "gym-nut-daily-" + isoOf(new Date()) + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }, true);
 
+/* SC23 export everything (Kyle 17 Dec 22:11 ✅). The sheet already holds the data; this adds what lives only on the phone
+   and a file other apps import. Sets use the Strong CSV layout (Date, Workout Name, ... RPE), which Hevy also reads. */
+const csvCell = v => { const t = String(v ?? ""); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+function setsCsv() {
+  const out = [["Date", "Workout Name", "Duration", "Exercise Name", "Set Order", "Weight", "Reps", "Distance", "Seconds", "Notes", "Workout Notes", "RPE"]];
+  const all = [...rows, ...(typeof hrows !== "undefined" ? hrows : [])].filter(y => y && y.s && loggedSets(y));
+  for (const y of all) { const i = y.week === 0 && !y.arch ? DAYI[y.day] : (y.week - 1) * 7 + 4 + DAYI[y.day], dt = start ? isoOf(dateForIndex(i)) + " 00:00:00" : "";
+    const wn = (y.arch ? y.arch + " " : "") + (y.week === 0 ? "Intro" : "W" + y.week) + " " + y.day;
+    y.s.forEach((z, k) => { if (z.reps === "") return; const L = sLoad(y, z); out.push([dt, wn, "", nice(stripTags(y.name)), k + 1, L ?? "", z.reps, "", "", k === 0 ? (y.notes || "") : "", "", z.rir === "" || z.rir == null ? "" : Math.max(0, 10 - +z.rir)]); }); }
+  return out.map(r => r.map(csvCell).join(",")).join("\n");
+}
+function exportData() {
+  const keep = {}; for (const k of Object.keys(localStorage)) if (k.startsWith("gl.") && !/^gl\.(auth|signedIn|authErr|cache|queue)$/.test(k)) { try { keep[k] = JSON.parse(localStorage.getItem(k)); } catch (_) { keep[k] = localStorage.getItem(k); } }
+  return { app: "Gym Nut", version: CFG.version, exported: new Date().toISOString(), sheetId: settings.sheetId, phone: keep, sheetCopy: D, waitingChanges: queue };
+}
+async function exportAll() {
+  const ff = await loadFflate(), en = t => ff.strToU8(t);
+  const z = ff.zipSync({ "sets-strong-format.csv": en(setsCsv()), "daily.csv": en(D ? dailyCsv() : ""), "gym-nut-everything.json": en(JSON.stringify(exportData(), null, 1)),
+    "README.txt": en("Gym Nut export, " + isoOf(new Date()) + ".\nsets-strong-format.csv: every logged set, in the layout Strong uses (Hevy and others import it).\ndaily.csv: one row a day.\ngym-nut-everything.json: settings, notes and marks kept on the phone, and the copy of your sheet.\nYour Google Sheet keeps the full record.\n") });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([z], { type: "application/zip" })); a.download = "gym-nut-export-" + isoOf(new Date()) + ".zip"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
 /* ================= onboarding (first open after sign-in) =================
    One question per screen, so each answer feels like it counts. Answers stay on this phone (settings):
    name, gender (sets the body map and strength standards), height in cm, units, goals (pick order kept:
