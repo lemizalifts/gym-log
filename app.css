@@ -1828,3 +1828,8 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 #pracbar .pbhead .btn{height:32px;min-height:0;padding:0 10px;font-size:12px}
 #pracbar ol{margin:6px 0 0;padding-left:18px}#pracbar li.ok{color:var(--mut);text-decoration:line-through}
 body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
+
+/* 1.144.0: GC14 best value lifts */
+.valg{margin-top:10px}.valg h3{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.valrow{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.valrow small{grid-column:1/-1;color:var(--mut);font-size:12px}

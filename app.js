@@ -2638,7 +2638,7 @@ function viewProgress() {
         return `<span class="badge ${ok ? "ok" : "lock"}${rarityPat(r) ? " rp" : ""}${nw ? " bnew" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}"><i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}</span>`; }).join("")}</div></div>`; }).join("")}
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
+  const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), valueCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
   if (sub === "strength") gemsOn($("view"));
   if (sub === "body" && settings.drive) drawPhotos();
@@ -2656,6 +2656,30 @@ function asymList() {
     if (l3.length === 3 && weak && l3.every(h => h.g.weak === weak && h.g.gap > 0.10) && l3[0].week - l3[2].week === 2) out.push({ name: n, weak, gap: l3.reduce((a, h) => a + h.g.gap, 0) / 3, week: l3[0].week });
   }
   return out.sort((a, b) => b.gap - a.gap);
+}
+/* GC14 best value lifts (Kyle 17 Dec 22:11 ✅): for each muscle group, lifts ranked by estimated 1RM gain per 10 hard
+   sets over this block. A lift shows after 6 logged sessions. The estimate uses the best set of each session
+   (load × (1 + reps / 30), sets of 1-12 reps, strength sets included). Gains can come from technique as well as muscle. */
+const VAL_MIN = 6;
+const rowE1 = y => Math.max(0, ...y.s.filter(z => z.reps !== "" && +z.reps >= 1 && +z.reps <= 12).map(z => (trueLoad(y, sLoad(y, z)) || 0) * (1 + +z.reps / 30)));
+function valueList() {
+  const by = new Map();
+  for (const y of rows) { if (!loggedSets(y) || isDl(y.week)) continue; const k = y.plain + "|" + vk(y); (by.get(k) || by.set(k, []).get(k)).push(y); }
+  const out = [];
+  for (const [, ys] of by) {
+    const ss = ys.filter(y => rowE1(y) > 0).sort((a, b) => tkey(a) - tkey(b)); if (ss.length < VAL_MIN) continue;
+    const hard = ss.reduce((a, y) => a + (num(y.hard) || 0), 0), e0 = rowE1(ss[0]), e1 = rowE1(ss[ss.length - 1]); if (!(hard > 0) || !(e0 > 0)) continue;
+    out.push({ x: ss[ss.length - 1], g: exInfo(ss[0]).group || "Other", n: ss.length, hard, gain: (e1 - e0) / e0, per10: (e1 - e0) / e0 / hard * 10 });
+  }
+  return out;
+}
+function valueCard() {
+  const L = valueList(); if (!L.length) return "";
+  const gs = [...new Set(L.map(o => o.g))].sort();
+  const pct = v => (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1) + "%";
+  return `<section class="card valcard"><details class="more"><summary><h2>Best value lifts</h2><span class="sub">Strength gained for each 10 hard sets this block. A lift shows after ${VAL_MIN} sessions.</span></summary>
+    ${gs.map(g => `<div class="valg"><h3>${esc(g)}</h3>${L.filter(o => o.g === g).sort((a, b) => b.per10 - a.per10).map((o, k) => `<div class="valrow"><span>${k + 1}. ${esc(shortName(o.x))}</span><b>${pct(o.per10)}</b><small>${o.n} sessions, ${Math.round(o.hard)} hard sets, ${pct(o.gain)} in all</small></div>`).join("")}</div>`).join("")}
+    <p class="sub">Short blocks are noisy, and early gains are partly technique. Use this to compare lifts for the same muscle, not as a verdict.</p></details></section>`;
 }
 function asymCard() {
   const a = asymList(); if (!a.length) return "";
