@@ -2134,7 +2134,8 @@ async function wake(on) {
     if (!on && wl) { await wl.release(); wl = null; }
   } catch (_) { wl = null; }
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && route === "train") wake(true); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") return; if (route === "train") wake(true);
+  if (!$("timer").classList.contains("on")) restRestore(); else if (typeof tick === "function") tick(); });   // the phone may pause the timer while the app is away
 function rowVals(x) { return [x.load, ...x.s.flatMap(s => [s.reps, s.rir])]; }
 const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(",") : "";
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
@@ -2206,8 +2207,11 @@ function startRest(x, k) {
 let tKept = 0;
 function restKeep() { if (tEnd !== tKept) { tKept = tEnd; ls.set("gl.rest", { end: tEnd, txt: $("tX").textContent }); } }
 function restRestore() {
-  const r = ls.get("gl.rest", null); if (!r || !(r.end > Date.now())) { ls.del("gl.rest"); return; }
-  tEnd = tKept = r.end; $("tX").textContent = r.txt || "Rest"; $("timer").classList.add("on", "keep"); $("timer").classList.remove("go"); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
+  // Kyle 17 Dec 17:44: the phone closed the app during the rest and the timer was gone on return. A rest that ended up to
+  // 15 min ago now comes back as "Go" (no beep), so the next set is one tap away.
+  const r = ls.get("gl.rest", null); if (!r || !(r.end > Date.now() - 15 * 60000)) { ls.del("gl.rest"); return; }
+  const over = r.end <= Date.now(), next = String(r.txt || "").replace(/^Rest over · /, "");
+  tEnd = tKept = r.end; $("tX").textContent = over ? "Rest over · " + (next || "next set") : r.txt || "Rest"; $("timer").classList.add("on", "keep"); $("timer").classList.toggle("go", over); tick(); clearInterval(tInt); tInt = setInterval(tick, 250);
 }
 let tTot = 0;   // full length of this rest in ms: the bar on the timer drains against it
 function tick() { restKeep(); { const rem = tEnd - Date.now(); if (rem > tTot) tTot = rem; $("timer").style.setProperty("--rest", tTot ? Math.max(0, Math.min(1, rem / tTot)).toFixed(3) : 0); } const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("tT").textContent = fmtT(s); restTab(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
@@ -3466,7 +3470,7 @@ document.addEventListener("click", async ev => {
     pv: f => [...f.filter(t => !/^P\d/.test(t)), ...(+b.dataset.v > 0 ? ["P" + b.dataset.v + (pl ? "@" + pl + (ps ? "-" + ps : "") : "")] : [])] };
   if (a === "fF") { const fb = cardEl.querySelector(".fatbox"); fb.hidden = !fb.hidden; if (!fb.hidden) pbox.hidden = true; return; }
   if (a === "fP") { const fb = cardEl.querySelector(".fatbox"); if (fb) fb.hidden = true; pbox.hidden = !pbox.hidden; if (!pbox.hidden) pbox.classList.add("open"); return; }
-  if (flagActs[a]) { x.flag = flagActs[a](x.flag.split(/\s+/).filter(Boolean)).join(" "); if (a === "pv") painAct(x, +b.dataset.v, num(ld && ld.value)); rerender();
+  if (flagActs[a]) { x.flag = flagActs[a](x.flag.split(/\s+/).filter(Boolean)).join(" "); if (a === "pv") painAct(x, +b.dataset.v, num(ld && ld.value)); keepTyped(cardEl, rerender, x);
     if ((a === "fat" && b.dataset.v === "OM" && fatKey(x.flag) === "OM") || a === "fom") { const fb2 = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fatbox`); if (fb2) fb2.hidden = false; }
     await writeLog(x, "flags"); return; }
 });
@@ -3479,6 +3483,20 @@ function painAct(x, v, w) {
   const K = assistK(x);   // assisted machine: 15% less work = more help
   if (v >= 3 && w > 0 && K) { const st = stepFor(x, w), W0 = snapFrom(K - (K - w) * 0.85, w, st, x), W = W0 <= w ? w + st : W0; x._bump = { up: false, pain: true, w: W, msg: `Pain ${v}/10. Use more help, keep it, or swap.` }; return; }
   if (v >= 3 && w > 0) { const st = stepFor(x, w); let W = snapFrom(w * 0.85, w, st, x); if (W >= w) W = lbStack(x) ? lbSnap(x, w - st, w) : w - st; if (W > 0) x._bump = { up: false, pain: true, w: W, msg: `Pain ${v}/10. Lower the load, keep it, or swap.` }; }
+}
+/* Kyle 17 Dec 17:26: a tap on a modifier (stretch hold, partials, pain, fatigue) drew the card again and wiped reps and RIR
+   that were typed but not saved yet. Read the unsaved values first, draw, then put them back. */
+function keepTyped(cardEl, redraw, x) {
+  const keep = [...cardEl.querySelectorAll(".set:not(.saved)")].map(el => ({ k: el.dataset.k, part: el.dataset.part,
+    ins: [...el.querySelectorAll("input")].map(i => [i.dataset.a, i.value]), rir: (el.querySelector(".rir .on") || {}).dataset?.v }));
+  const ld = cardEl.querySelector("[data-a=load]"), lv = ld && ld.value;
+  redraw();
+  const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (!fresh) return;
+  const fl = fresh.querySelector("[data-a=load]"); if (fl && lv != null) fl.value = lv;
+  keep.forEach(o => { const el = fresh.querySelector(`.set[data-k="${o.k}"]:not(.saved)`); if (!el) return;
+    if (o.part) el.dataset.part = o.part;
+    o.ins.forEach(([a, v]) => { const i = el.querySelector(`input[data-a="${a}"]`); if (i && v !== "") i.value = v; });
+    if (o.rir != null) el.querySelectorAll(".rir button").forEach(q => q.classList.toggle("on", q.dataset.v === o.rir)); });
 }
 function sessKey() { return week + "|" + day; }
 function stampSession() { const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now(); m[k] = m[k] || { start: n }; m[k].end = n; ls.set("gl.sess", m); }
