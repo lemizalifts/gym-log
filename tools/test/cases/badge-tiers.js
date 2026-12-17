@@ -12,7 +12,7 @@ let fail = 0; const check = (m, c, d) => { console.log((c ? 'PASS ' : 'FAIL ') +
   check('10,000 hard sets badge', B.some(b => b[1] === '10,000 hard sets' && b[3] === 5));
   const seen = JSON.parse(await h.ev('JSON.stringify(ls.get("gl.badgesSeen", []))'));
   check('old Strength badges cleared once', !seen.includes('Overall Elite') && !seen.includes('First muscle World Class'), seen.filter(n => /Overall|muscle/.test(n)));
-  check('other kept badges stay', seen.includes('100 sessions'));
+  check('1.135.0 reset: a kept badge that is not earned now is taken away', !seen.includes('100 sessions'), seen);
   const ov = B.filter(b => /^Overall /.test(b[1]));
   check('Overall badges explain the full-week rule or are earned honestly', ov.every(b => !b[2] || b[5].startsWith('Overall now')), ov.map(b => [b[1], b[2], b[5]]));
   check('no errors', !h.errs.length, h.errs);
