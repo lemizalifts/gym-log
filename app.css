@@ -1836,3 +1836,10 @@ body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
 
 /* 1.144.0: BS86 session headline in the plan list */
 .dayrow b .hl{display:block;font-weight:400;font-size:12px;color:var(--mut);margin-top:1px}
+
+/* 1.144.0: BS27 exercise dex */
+.dexcard [data-dexq]{margin:8px 0}
+.dexg h3{margin:12px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em}.dexg h3 span{color:var(--mut);text-transform:none;letter-spacing:0;font-weight:400}
+.dexe{display:grid;gap:1px;padding:6px 0 6px 10px;border-left:3px solid var(--line);margin:4px 0}
+.dexe.lv2{border-left-color:var(--amb)}.dexe.lv3{border-left-color:var(--ink)}
+.dexe small{color:var(--mut);font-size:12px}.dexlv{font-size:12px}.dexnext{font-style:italic}

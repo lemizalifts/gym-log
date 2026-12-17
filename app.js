@@ -2638,7 +2638,7 @@ function viewProgress() {
         return `<span class="badge ${ok ? "ok" : "lock"}${rarityPat(r) ? " rp" : ""}${nw ? " bnew" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}"><i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}</span>`; }).join("")}</div></div>`; }).join("")}
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), valueCard(), S.prs, S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
+  const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), valueCard(), S.prs, dexCard(), S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
   if (sub === "strength") gemsOn($("view"));
   if (sub === "body" && settings.drive) drawPhotos();
@@ -2681,6 +2681,37 @@ function valueCard() {
     ${gs.map(g => `<div class="valg"><h3>${esc(g)}</h3>${L.filter(o => o.g === g).sort((a, b) => b.per10 - a.per10).map((o, k) => `<div class="valrow"><span>${k + 1}. ${esc(shortName(o.x))}</span><b>${pct(o.per10)}</b><small>${o.n} sessions, ${Math.round(o.hard)} hard sets, ${pct(o.gain)} in all</small></div>`).join("")}</div>`).join("")}
     <p class="sub">Short blocks are noisy, and early gains are partly technique. Use this to compare lifts for the same muscle, not as a verdict.</p></details></section>`;
 }
+/* BS27 exercise dex with BS71 mastery (Kyle 17 Dec 22:11 ✅): every catalogue exercise is an entry that fills in as you
+   use it. 1 session = Found (muscles show), 5 = Practised (your best set shows), 20 = Mastered (your latest note shows).
+   Unfound entries show as a count per muscle group, not by name. Lifts not in the catalogue are listed as your own. */
+const DEX_LV = [[1, "Found"], [5, "Practised"], [20, "Mastered"]];
+let dexQ = "";
+function dexData() {
+  const by = new Map();
+  for (const y of rows) { if (!loggedSets(y)) continue; const c = catMatch(y.plain), k = c ? c.name : y.plain; const e = by.get(k) || by.set(k, { name: k, cat: c, ys: [] }).get(k); e.ys.push(y); }
+  return [...by.values()].map(e => { const n = new Set(e.ys.map(tkey)).size, lv = DEX_LV.filter(([m]) => n >= m).length; return Object.assign(e, { n, lv }); });
+}
+function dexCard() {
+  const F = dexData(); if (!F.length) return "";
+  const found = F.filter(e => e.cat), own = F.filter(e => !e.cat), tot = CAT.length;
+  const mainOf = c => { let k = c.cred.indexOf(1); if (k < 0) k = c.cred.findIndex(v => v > 0); return k < 0 ? "Other" : String(MUSC[k]).split(" - ")[0]; };   // group = first fully credited muscle
+  const grpOf = e => e.cat ? mainOf(e.cat) : "Other";
+  const left = {}; const have = new Set(found.map(e => e.name)); CAT.forEach(c => { if (!have.has(c.name)) { const g = mainOf(c); left[g] = (left[g] || 0) + 1; } });
+  const ent = e => { const y = e.ys.slice().sort((a, b) => tkey(b) - tkey(a)), lvN = (DEX_LV[e.lv - 1] || [, ""])[1];
+    const best = e.lv >= 2 ? y.flatMap(r => r.s.filter(z => z.reps !== "").map(z => ({ L: sLoad(r, z) || 0, r: +z.reps, x: r }))).sort((a, b) => b.L * (1 + b.r / 30) - a.L * (1 + a.r / 30))[0] : null;
+    const note = e.lv >= 3 ? (y.find(r => r.notes) || {}).notes : "";
+    const next = DEX_LV[e.lv] ? `${DEX_LV[e.lv][0] - e.n} more session${DEX_LV[e.lv][0] - e.n === 1 ? "" : "s"} to ${DEX_LV[e.lv][1]}.` : "";
+    return `<div class="dexe lv${e.lv}" data-q="${esc((e.name + " " + (e.cat?.al || "")).toLowerCase())}"><b>${esc(nice(e.name))}</b><span class="dexlv">${lvN} · ${e.n} session${e.n === 1 ? "" : "s"}</span>
+      ${e.cat ? `<small>${esc(credText(e.cat.cred))}</small>` : ""}${best && best.L ? `<small>Best set: ${esc(fmtL(mk(best.x), best.L))} × ${best.r}</small>` : ""}${note ? `<small>Your note: ${esc(note)}</small>` : ""}${next ? `<small class="dexnext">${next}</small>` : ""}</div>`; };
+  const groups = [...new Set([...found.map(grpOf), ...Object.keys(left)])].sort();
+  return `<section class="card dexcard" id="dexc"><details class="more"><summary><h2>Exercise dex</h2><span class="sub">${found.length} of ${tot.toLocaleString("en-GB")} found. ${found.filter(e => e.lv >= 3).length} mastered.</span></summary>
+    <p class="sub">An entry fills in as you use the lift: 1 session shows the muscles, 5 show your best set, 20 show your latest note.</p>
+    <input type="search" class="txt" data-dexq placeholder="Search your dex" aria-label="Search your dex" value="${esc(dexQ)}">
+    ${groups.map(g => { const fs = found.filter(e => grpOf(e) === g).sort((a, b) => b.lv - a.lv || b.n - a.n); return `<div class="dexg"><h3>${esc(g)} <span>${fs.length} found${left[g] ? `, ${left[g]} still to find` : ""}</span></h3>${fs.map(ent).join("")}</div>`; }).join("")}
+    ${own.length ? `<div class="dexg"><h3>Your own <span>${own.length}</span></h3>${own.map(ent).join("")}</div>` : ""}</details></section>`;
+}
+document.addEventListener("input", ev => { if (!ev.target.matches?.("[data-dexq]")) return; dexQ = ev.target.value.trim().toLowerCase();
+  for (const e of document.querySelectorAll("#dexc .dexe")) e.hidden = !!dexQ && !e.dataset.q.includes(dexQ); });
 function asymCard() {
   const a = asymList(); if (!a.length) return "";
   return `<section class="card" id="asymcard"><h2>One side behind</h2><p class="sub">Same side over 10% behind for 3 weeks in a row. Start each set with that side and let it set the reps for both. Check that the seat, the handle and the range are the same on both sides.</p><div class="plist">${a.map(x => `<button type="button" data-hist="${esc(x.name)}"><b>${esc(nice(x.name))}</b><span>${x.weak} side · ${Math.round(x.gap * 100)}% fewer reps · weeks ${x.week - 2}–${x.week}</span></button>`).join("")}</div></section>`;
