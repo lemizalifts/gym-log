@@ -7,7 +7,7 @@ const { open, check } = require('../lib.js');
   check('no exercise name twice', !dup.length, dup.slice(0, 5));
   const own = new Set(low), clash = cat.flatMap(e => String(e[3] || '').split(' · ').filter(a => a && own.has(a.toLowerCase()) && a.toLowerCase() !== e[0].toLowerCase()));
   check('no other name is also an exercise name', !clash.length, clash.slice(0, 5));
-  const codes = new Set(["cu","cm","qv","qr","hm","ad","gl","ca","fd","sd","rd","la","ub","tr","bi","tl","tm","fa","ab"]);
+  const codes = new Set(["cu","cm","qv","qr","hm","ad","gl","ca","fd","sd","rd","la","ub","tr","bi","tl","tm","fa","ab","lb","nk","hf","sh","so"]);
   const badc = cat.filter(e => String(e[1]).split(' ').some(t => t && !codes.has(t.split(':')[0])));
   check('every credit uses app muscle codes', !badc.length, badc.slice(0, 3));
   await h.ev('openPicker("add")'); await h.page.waitForTimeout(300);
