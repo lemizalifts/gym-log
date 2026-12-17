@@ -6461,7 +6461,7 @@ function demoBtn(x) {
   const d = machOf(mk(x)).demo, lib = libDemos(x), has = Object.keys(lib).length, inLib = d && d.startsWith("drive:") && Object.values(lib).some(c => c.clip === d.slice(6));
   const libB = has ? ` <button type="button" class="demo" data-demolib="${esc(x.plain)}" data-vr="${esc(x.vr || "")}">▶ Demo</button>` : "";
   if (d && d.startsWith("drive:")) return libB + (inLib ? "" : ` <button type="button" class="demo" data-demoplay="${esc(d.slice(6))}" data-demoname="${esc(x.plain)}" data-vr="${esc(x.vr || "")}">▶ Your demo</button>`);
-  if (d) return libB + ` <a class="demo" href="${esc(d)}" target="_blank" rel="noopener">▶ ${has ? "Link" : "Demo"}</a>`;
+  if (d && /^https?:\/\//i.test(d)) return libB + ` <a class="demo" href="${esc(d)}" target="_blank" rel="noopener">▶ ${has ? "Link" : "Demo"}</a>`;
   if (!canFilm()) return libB;   // filming is for the owner and for coaches; everyone else only watches
   return libB + (settings.drive ? ` <label class="demo add">＋ Film a demo<input type="file" accept="video/*" data-demofile="${esc(x.plain)}" hidden></label>` : ` <button type="button" class="demo add" data-act="democonnect">＋ Film a demo</button>`);
 }
