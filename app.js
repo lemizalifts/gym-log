@@ -2706,7 +2706,7 @@ function viewPlan() {
     for (let k = 0; k < days; k++) {
       const dt = new Date(base.getTime() + k * dayMs), c = w === 0 ? codes[k] : planFor(dt)?.code, isT = dt.getTime() === today0().getTime();
       const rs = c ? dayRows(w, c) : [], done = c && rs.length && rs.every(x => loggedSets(x) >= x.sets), some = c && rs.some(loggedSets);
-      h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : ""}</span></a>`
+      h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}${some ? (hl => hl ? `<small class="hl">${esc(hl)}</small>` : "")(sessHeadline(w, c)) : ""}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : ""}</span></a>`
               : `<div class="dayrow rest ${isT ? "today" : ""}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>Rest</b><span class="st"></span></div>`;
     }
     h += `</div></section>`;
@@ -2863,6 +2863,16 @@ let recGym = "";
 function rowGym(y) {
   const v = y.vr && variantsOf(y.plain).find(v => v.name === y.vr); if (v && v.gym) return v.gym;
   const i = sessIdx(y.week, y.day), m = i >= 0 ? ((ls.get("gl.marks", {}) || {})[dayKey(i)] || {}) : {}; return m.gym || settings.gymMain || "";
+}
+/* BS86 session headlines (Kyle 17 Dec 22:11 ✅): each logged session in the plan list gets its biggest true fact as a
+   plain sentence: a new best if there was one (the heaviest), else the heaviest set by estimated 1RM. */
+function sessHeadline(w, c) {
+  const rs = dayRows(w, c).filter(loggedSets); if (!rs.length) return "";
+  const top = y => y.s.filter(z => z.reps !== "").reduce((a, z) => { const L = sLoad(y, z) || 0, e = (trueLoad(y, L) || 0) * (1 + +z.reps / 30); return !a || e > a.e ? { L, r: +z.reps, e } : a; }, null);
+  const best = rs.filter(isPR).map(y => ({ y, t: top(y) })).filter(o => o.t && o.t.L).sort((a, b) => b.t.e - a.t.e)[0];
+  if (best) return `${nice(shortName(best.y))} ${fmtL(mk(best.y), best.t.L)} × ${best.t.r}, a new best.`;
+  const any = rs.map(y => ({ y, t: top(y) })).filter(o => o.t && o.t.L).sort((a, b) => b.t.e - a.t.e)[0];
+  return any ? `Top set: ${nice(shortName(any.y))} ${fmtL(mk(any.y), any.t.L)} × ${any.t.r}.` : "";
 }
 function records(gymId) {
   // every logged session, newest first, with what it achieved
