@@ -354,6 +354,19 @@ function migHardW() {
   const mig = ls.get("gl.migWstr2", {}), sid = settings.sheetId; if (!sid || mig[sid]) return;
   enqueue([{ range: "Log!W5:W700", values: Array.from({ length: 696 }, (_, k) => [HARDW(k + 5)]) }]).then(ok => { if (ok) { const m = ls.get("gl.migWstr2", {}); m[sid] = 1; ls.set("gl.migWstr2", m); } });
 }
+/* EQ1 (16 Dec 2026): the catalogue credits now follow the Equipment and Exercises Encyclopedia. Once per sheet, each Library
+   row whose name is a catalogue name or one of its other names takes the catalogue credit (columns B:T). Rows with any other
+   name keep the credit the person set. */
+function migCred() {
+  const mig = ls.get("gl.migCred1", {}), sid = settings.sheetId; if (!sid || mig[sid] || !D.lib) return;
+  const w = [];
+  D.lib.forEach((v, i) => { const e = v && v[0] && catMatch(v[0]); if (!e) return;
+    const old = MUSC.map((_, k) => num(v[1 + k]) || 0); if (old.every((c, k) => c === e.cred[k])) return;
+    e.cred.forEach((c, k) => v[1 + k] = String(c)); w.push({ range: `Library!B${LIB0 + i}:T${LIB0 + i}`, values: [e.cred] }); });
+  if (!w.length) { mig[sid] = 1; ls.set("gl.migCred1", mig); return; }
+  ls.set("gl.cache", D);
+  enqueue(w).then(ok => { if (ok) { const m = ls.get("gl.migCred1", {}); m[sid] = 1; ls.set("gl.migCred1", m); } });
+}
 function migHunger() {
   const mh = ls.get("gl.migHung", {});
   if (settings.sheetId && !mh[settings.sheetId]) { mh[settings.sheetId] = 1; ls.set("gl.migHung", mh);
@@ -373,6 +386,7 @@ async function loadAll() {
   setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
   setTimeout(() => loadGyms(), 0);     // gyms follow the sheet (Gyms tab), so a new phone has them
+  migCred();   // before digest, so this load already counts the new credits
   digest();
   try { if (await syncReview()) [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BP31", "'Weekly Review'!A3:BP6"]); } catch (_) {}   // next load tries again
   ls.set("gl.cache", D);
@@ -2587,7 +2601,7 @@ function machRowHTML(n) {
   // only the fields that can apply to how this lift is done (a barbell bench has no pulley or torque arm). No sled / start kg field:
   // the sled is not counted in the load (1.36.0); a scale reading (Measure) is the only thing that adds a start weight
   const f = [
-    stack && `<label>Pulley<select data-pf="1">${[["1", "1:1"], ["0.5", "2:1"], ["0.25", "4:1"]].map(([v, l]) => `<option value="${v}" ${String(mp.ratio) === v ? "selected" : ""}>${l}</option>`).join("")}${[1, 0.5, 0.25].includes(mp.ratio) ? "" : `<option value="${mp.ratio}" selected>× ${mp.ratio} measured</option>`}</select></label>`,
+    stack && `<label>Pulley<select data-pf="1">${[["1", "1:1"], ["0.5", "2:1"], ["0.333", "3:1"], ["0.25", "4:1"]].map(([v, l]) => `<option value="${v}" ${String(mp.ratio) === v ? "selected" : ""}>${l}</option>`).join("")}${[1, 0.5, 0.333, 0.25].includes(mp.ratio) ? "" : `<option value="${mp.ratio}" selected>× ${mp.ratio} measured</option>`}</select></label>`,
     stack && `<label>Unit<select data-pf="9">${UNITS.map(([v, l]) => `<option value="${v}" ${(mp.unit || "kg") === v ? "selected" : ""}>${v === "num" ? "Number" : v === "pin" ? "Pin" : l}</option>`).join("")}</select></label>`,
     !has("bw", "band") || stack || plates || has("free") ? `<label>Step<input inputmode="decimal" data-pf="3" value="${esc(raw[3] ?? "")}" placeholder="${has("free") ? "2" : "2.5"}"></label>` : "",
     plates && `<label>${has("bar") ? "Bar kg" : "Empty kg"}<input inputmode="decimal" data-pf="4" value="${esc(raw[4] ?? "")}" placeholder="${has("bar") ? "20" : "0"}"></label>`,
@@ -2667,7 +2681,7 @@ document.addEventListener("change", ev => {
   const el = ev.target; const pn = el.closest("[data-prof]")?.dataset.prof || el.dataset.profurl; if (!pn || el.dataset.pf == null) return;
   let i = machRow(pn); D.mach = D.mach || [];
   if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [pn, 1, "", "", "", "", ""]; }
-  const row = D.mach[i]; while (row.length < 12) row.push(""); row[+el.dataset.pf] = el.value.trim(); if (el.dataset.pf === "1" && [1, 0.5, 0.25].includes(+el.value)) row[7] = ""; ls.set("gl.cache", D);
+  const row = D.mach[i]; while (row.length < 12) row.push(""); row[+el.dataset.pf] = el.value.trim(); if (el.dataset.pf === "1" && [1, 0.5, 0.333, 0.25].includes(+el.value)) row[7] = ""; ls.set("gl.cache", D);
   enqueue([{ range: `Machines!A${i + 2}:L${i + 2}`, values: [row.slice(0, 12).map(v => textSafe(String(v ?? "")))] }]);
 });
 document.addEventListener("change", ev => {
@@ -3615,6 +3629,8 @@ const MUSC = ["Chest - upper","Chest - mid/lower","Quads - vasti","Quads - rectu
 const CAT_K = ["cu", "cm", "qv", "qr", "hm", "ad", "gl", "ca", "fd", "sd", "rd", "la", "ub", "tr", "bi", "tl", "tm", "fa", "ab"];
 const CAT = (window.GN_EXERCISES || []).map(([name, c, tags, al]) => { const cred = CAT_K.map(() => 0); String(c).split(" ").forEach(t => { const [k, h] = t.split(":"), i = CAT_K.indexOf(k); if (i >= 0) cred[i] = h ? 0.5 : 1; }); return { name, cred, tags, al: al || "", cat: true }; });
 const catOf = n => CAT.find(e => e.name.toLowerCase() === String(n).toLowerCase());
+/* name first, then the other names (aliases) */
+const catMatch = n => { const q = String(n).toLowerCase().trim(); return catOf(q) || CAT.find(e => e.al && e.al.toLowerCase().split(" · ").includes(q)); };
 const catList = () => { const have = new Set([...libList(), ...altList()].map(e => e.name.toLowerCase())); return CAT.filter(e => !have.has(e.name.toLowerCase())); };
 const libList = () => (D.lib || []).filter(v => v[0]).map(v => ({ name: v[0], cred: MUSC.map((_, k) => num(v[1 + k]) || 0) }));
 const credText = c => MUSC.map((m, k) => c[k] ? (c[k] === 1 ? m : m + " ½") : "").filter(Boolean).join(", ");
