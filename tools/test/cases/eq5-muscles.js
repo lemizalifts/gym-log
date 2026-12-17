@@ -12,7 +12,7 @@ const { open, check } = require('../lib.js');
   check('tibialis raise gives the shins a set', await at('Tibialis raise', 22) === 1);
   check('hanging leg raise gives the hip flexors a set', await at('Hanging leg raise', 21) === 1);
   check('a Library row reads its new credit from AH:AL', await h.ev('libList().find(e => e.name === "My calf thing").cred[23]') === 1);
-  await h.ev('migCred()'); await h.page.waitForTimeout(300); const w = h.writes.join(' ');
+  await h.ev('(getRanges = async () => [[[""]]], migCred())'); await h.page.waitForTimeout(300); const w = h.writes.join(' ');
   check('migration writes both credit ranges of a matched row', /Library!B5:T5/.test(w) && /Library!AH5:AL5/.test(w), w.slice(0, 200));
   check('a row that is not in the catalogue is not touched', !/Library!AH7:AL7/.test(w));
   check('seated calf raise moved from gastrocnemius to soleus', await h.ev('JSON.stringify([libList()[0].cred[7], libList()[0].cred[23]])') === '[0,1]');
