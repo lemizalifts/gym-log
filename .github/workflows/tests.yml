@@ -17,7 +17,18 @@ jobs:
           node-version: 22
       - name: Install Playwright and Chromium
         run: |
-          npm install --no-save --no-package-lock playwright@1.63.0
+          npm install --no-save --no-package-lock playwright@1.63.0 axe-core@4
           npx playwright install --with-deps chromium
       - name: Run all tests
         run: node tools/test/all.js
+  secrets:
+    # SC10: stop a key or token from reaching the public repo (also turn on push protection in
+    # Settings > Code security, which blocks a known secret before it is pushed).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

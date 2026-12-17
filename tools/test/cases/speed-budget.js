@@ -1,0 +1,19 @@
+/* BS100: speed budget. (1) The files every open loads stay under a size budget (gzip, as GitHub Pages sends them).
+   (2) Today renders within a time budget in the test browser. Raise a budget only on purpose, in its own commit.
+   Budgets set 17 Dec 2026 at about 15% over the sizes and times of 1.144.0. */
+const { open, check } = require('../lib.js'); const fs = require('fs'), path = require('path'), zlib = require('zlib');
+const ROOT = path.resolve(__dirname, '..', '..', '..');
+const FILES = ['index.html', 'app.js', 'app.css', 'desktop.css', 'exercises.js', 'standards.js', 'rules.js', 'comp.js', 'gem.js', 'pfx.js', 'facts.js', 'config.js'];
+const GZ_BUDGET = 560 * 1024, APP_GZ_BUDGET = 345 * 1024, RENDER_MS = 5000;
+(async () => {
+  const gz = f => zlib.gzipSync(fs.readFileSync(path.join(ROOT, f))).length;
+  const sizes = Object.fromEntries(FILES.map(f => [f, gz(f)])), tot = Object.values(sizes).reduce((a, b) => a + b, 0);
+  check(`start files under ${GZ_BUDGET / 1024} KB gzip`, tot <= GZ_BUDGET, Math.round(tot / 1024) + ' KB');
+  check(`app.js under ${APP_GZ_BUDGET / 1024} KB gzip`, sizes['app.js'] <= APP_GZ_BUDGET, Math.round(sizes['app.js'] / 1024) + ' KB');
+  const t0 = Date.now(), h = await open({ hash: '#today' });
+  await h.page.waitForFunction(() => document.querySelector('#view') && document.querySelector('#view').innerText.length > 50, null, { timeout: 15000 });
+  const ms = Date.now() - t0;
+  check(`Today renders within ${RENDER_MS} ms in the test browser (includes browser start)`, ms <= RENDER_MS, ms);
+  console.log('note sizes (gzip bytes): ' + JSON.stringify(sizes));
+  await h.browser.close();
+})();
