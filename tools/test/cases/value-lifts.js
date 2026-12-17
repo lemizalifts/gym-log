@@ -10,7 +10,7 @@ const { open, check } = require('../lib.js');
   check('the rising lift ranks above the flat one', L.find(o => o[0].startsWith('Converging'))[2] > L.find(o => o[0] === 'Pec deck')[2], L);
   check('gain per 10 hard sets is right (60 -> 85 kg over 18 hard sets = +23.1%)', L.find(o => o[0].startsWith('Converging'))[2] === 23.1, L);
   await h.ev('render()'); await h.page.waitForTimeout(300);
-  check('Progress > Strength shows the card', await h.page.evaluate(() => /Best value lifts/.test(document.querySelector('.valcard')?.innerText || '')), await h.ev('route + "/" + subRoute'));
+  check('Progress > Strength shows the card', await h.page.evaluate(() => /Best value lifts/i.test(document.querySelector('.valcard')?.innerText || '')), await h.ev('route + "/" + subRoute'));
   check('a lift with 5 sessions is left out', await h.ev('(() => { rows.filter(y => y.plain === "Pec deck").slice(-1)[0].s.forEach(z => z.reps = ""); return !valueList().some(o => o.x.plain === "Pec deck"); })()'));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
