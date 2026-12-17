@@ -4,7 +4,7 @@
 const { open, check } = require('../lib.js');
 const fill = (v, plain, load, sets) => { while (v.length < 47) v.push(''); if (plain) v[26] = plain; v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
 // squat, bench and deadlift logged in weeks 1 to 4, a little heavier each week
-const mut = D => { [['D1', 'Squat', 150], ['D2', 'Bench press', 100], ['D3', 'Deadlift', 180]].forEach(([d, n, w0]) => { for (let w = 1; w <= 4; w++) { const r = D.log.find(r => r[0] === String(w) && r[1] === d); if (r) fill(r, n, String(w0 + 2.5 * w), [['3', '2']]); } }); };
+const mut = D => { [['D1', 'Squat', 150], ['D2', 'Competition bench press', 100], ['D3', 'Deadlift', 180]].forEach(([d, n, w0]) => { for (let w = 1; w <= 4; w++) { const r = D.log.find(r => r[0] === String(w) && r[1] === d); if (r) fill(r, n, String(w0 + 2.5 * w), [['3', '2']]); } }); };
 (async () => {
   let h = await open({ now: '2026-12-17T19:00:00', hash: '#progress/pl' });
   await h.page.waitForTimeout(500);
@@ -57,7 +57,7 @@ const mut = D => { [['D1', 'Squat', 150], ['D2', 'Bench press', 100], ['D3', 'De
   check('no errors', !h.errs.length, h.errs.slice(0, 3));
   await h.browser.close();
 
-  h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/pl', settings: { std: 'm' }, mut: D => { mut(D); [['D1', 'Squat', 200], ['D2', 'Bench press', 130], ['D3', 'Deadlift', 230]].forEach(([d, n, w]) => { const r = D.log.find(r => r[0] === '5' && r[1] === d); if (r) fill(r, n, String(w), [['1', '1']]); }); } });
+  h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/pl', settings: { std: 'm' }, mut: D => { mut(D); [['D1', 'Squat', 200], ['D2', 'Competition bench press', 130], ['D3', 'Deadlift', 230]].forEach(([d, n, w]) => { const r = D.log.find(r => r[0] === '5' && r[1] === d); if (r) fill(r, n, String(w), [['1', '1']]); }); } });
   await h.page.waitForTimeout(600);
   check('logged singles earn the 500 club', await h.page.evaluate(() => { const g = [...document.querySelectorAll('.plbadges .got b')].map(b => b.textContent); return g.includes('500 club'); }), await h.page.evaluate(() => document.querySelector('.plbadges').innerText));
   check('proven total is the sum of the singles', await h.ev('(() => { const d = plData(); return d.squat.single + d.bench.single + d.deadlift.single === 560; })()'));

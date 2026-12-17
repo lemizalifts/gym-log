@@ -49,5 +49,6 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 Add a file to `cases/` with each new feature. Run only that file while you work, and `all.js` once before the pull request.
 | warmup-ramp | 1.109.0: warm-up sets by rep range on the first exercise (Conditioning 17.3) |
 | research-catalogue | full exercise catalogue from the Equipment and Exercises Encyclopedia: no name twice, credits use app codes, search finds other names |
+| desktop-layout | 1.135.0: PC layout (html.dsk only on a wide screen with a mouse, in a browser tab): side bar with sub-pages, picked page layouts, phone gets none of it |
 | credit-update | EQ1: catalogue credits follow the encyclopedia (EQ2-EQ4, EQ6), Kyle's Library names find their catalogue entry, once-per-sheet Library credit update |
 | eq5-muscles | EQ5: lower back, neck, hip flexors, shins and soleus as muscles (Library AH:AL, Weekly Review BQ:BU), catalogue split of the calves |
