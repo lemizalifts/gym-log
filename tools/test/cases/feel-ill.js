@@ -6,13 +6,15 @@ const sess = h => h.ev(`(() => { week = planFor(today0()).week; day = planFor(to
 (async () => {
   // Mon 21 Dec 2026 is a training day in the seed
   let h = await open({ now: "2026-12-21T09:00:00", hash: "#today", token: true });
-  let t = await today(h); check("Today has the button", /I feel ill/.test(t), t.slice(0, 160));
-  await click(h, "[data-act=illask]"); await h.page.waitForTimeout(150); t = await today(h); check("two choices", /Head cold only/i.test(t) && /Whole body/i.test(t), t.slice(0, 200));
+  let t = await today(h); check("Today has the row", /Not up to it today/.test(t) && !/\bill\b/i.test(t), t.slice(0, 160));
+  await click(h, "[data-act=illask]"); await h.page.waitForTimeout(150); t = await today(h); check("three choices", /Blocked nose or sore throat/i.test(t) && /Fever or aches all over/i.test(t) && /Just run down/i.test(t), t.slice(0, 200));
   await click(h, "[data-act=illset][data-v=body]"); await h.page.waitForTimeout(300); t = await today(h);
   check("whole body: no training today, plan kept", /No training today\. The session stays in your plan\./.test(t) && /I feel better/.test(t), t.slice(0, 220));
   check("no health words", !/doctor|GP\b|medical|infect|fever|symptom/i.test(t), t.slice(0, 220));
   check("ill days leave the baseline", await h.ev("illOut(dailyIndexFor(today0())) && !illOut(dailyIndexFor(today0()) - 1)"));
-  await click(h, "[data-act=illclear]"); await h.page.waitForTimeout(300); t = await today(h); check("undo removes it", /I feel ill/.test(t) && !/No training today/.test(t) && await h.ev("!settings.ill"), t.slice(0, 160));
+  { const h2 = await open({ now: "2026-12-21T09:00:00", hash: "#today", token: true }); await click(h2, "[data-act=illask]"); await h2.page.waitForTimeout(150); await click(h2, "[data-act=shrink][data-v='1']"); await h2.page.waitForTimeout(300);
+    check("Just run down turns on the low-priority day, not the illness steps", await h2.ev("!settings.ill && Object.values(ls.get('gl.mode', {})).some(m => m.lpd)"), await h2.ev("JSON.stringify(ls.get('gl.mode', {}))")); await h2.browser.close(); }
+  await click(h, "[data-act=illclear]"); await h.page.waitForTimeout(300); t = await today(h); check("undo removes it", /Not up to it today/.test(t) && !/No training today/.test(t) && await h.ev("!settings.ill"), t.slice(0, 160));
   await click(h, "[data-act=illask]"); await h.page.waitForTimeout(100); await click(h, "[data-act=illset][data-v=head]"); await h.page.waitForTimeout(300); t = await today(h);
   check("head cold: train with the effort cap", /Head cold: train if you want to/.test(t) && await h.ev("capToday(planFor(today0()).week, planFor(today0()).code)"), t.slice(0, 200));
   const s0 = await sess(h); check("head cold: sets stay, 2+ in reserve", s0.every(x => x.sets === x.base && +String(x.rir).match(/\d+/)[0] >= 2), s0.slice(0, 3));
@@ -33,7 +35,7 @@ const sess = h => h.ev(`(() => { week = planFor(today0()).week; day = planFor(to
   check("session after: three quarters, 2+ in reserve", /Third step back/.test(a.tt) && a.ss.every(x => x.sets === Math.max(1, Math.ceil(x.base * 0.75)) && +String(x.rir).match(/\d+/)[0] >= 2), { tt: a.tt.slice(0, 160), ss: a.ss.slice(0, 3) });
   st = { ill: a.ill, illLog: logd };
   for (n = 0, d = new Date(d.getTime() + 864e5); n < 8; n++, d = new Date(d.getTime() + 864e5)) { a = await step(d.toISOString().slice(0, 10) + "T09:00:00", st); if (a.plan) break; }
-  check("then the normal plan", /I feel ill/.test(a.tt) && !/step back/.test(a.tt) && a.ss.every(x => x.sets === x.base), { tt: a.tt.slice(0, 160), ss: a.ss.slice(0, 3) });
+  check("then the normal plan", /Not up to it today/.test(a.tt) && !/step back/.test(a.tt) && a.ss.every(x => x.sets === x.base), { tt: a.tt.slice(0, 160), ss: a.ss.slice(0, 3) });
   h = await open({ now: "2026-12-28T09:00:00", hash: "#today", token: true, settings: { illLog: logd } });
   check("ill days + 7 leave the baseline, day 8 is back", await h.ev(`(() => { const ix = s => dailyIndexFor(new Date(s + "T00:00:00")); return illOut(ix("2026-12-19")) && illOut(ix("2026-12-29")) && !illOut(ix("2026-12-30")) && !illOut(ix("2026-12-18")); })()`)); await h.browser.close();
 })();

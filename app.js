@@ -712,7 +712,7 @@ function viewToday() {
   const rd = sdone ? { lvl: "done", text: allDone ? "Everything logged. Eat well, sleep 8 h, grow." : "Session done. Now food, protein and sleep." } : readiness(i, pcode, p?.week);
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
   let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}">${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Low-priority day on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use low-priority day</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
-    <div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div></section>`;
+    <div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>${isToday && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>Nothing here but us chickens</b>
     <div class="ready">Your first session is ${esc(fmtDate(start))}. Until then there is nothing to do. Look around, and log a check-in below if you like.</div></div></div></section>`;
   h += nudges(i, isToday);
@@ -801,8 +801,9 @@ const illOut = i => { const t = isoDay(dateForIndex(i)), il = settings.ill, add7
   return (il && !il.better && t >= il.from) || (settings.illLog || []).some(e => t >= e[0] && t <= add7(e[1])); };
 const ILL_TXT = { head: "Head cold: train if you want to. Every set stops with 2+ reps in reserve.", body: "No training today. The session stays in your plan.",
   1: "First day back: a walk or easy cardio, 30 min or less. No lifting today.", 2: "Second step back: half of the sets, 4+ reps in reserve.", 3: "Third step back: three quarters of the sets, 2 to 3 reps in reserve." };
+const illRow = (w, d) => illState() ? "" : `<button type="button" class="illrow" data-act="illask" data-w="${w}" data-d="${d || ""}"><span>Not up to it today? Change today's training.</span><span aria-hidden="true">›</span></button>`;
 function illLine() {
-  const st = illState(); if (!st) return `<button type="button" class="linkbtn illbtn" data-act="illask">I feel ill</button>`;
+  const st = illState(); if (!st) return "";   // F7 = C (Kyle 17 Dec 22:12): the ask is a quiet row at the bottom of the card (illRow), never the word "ill"
   if (st.on) return `<div class="ready r-low illline">${ILL_TXT[st.kind]} <button type="button" class="linkbtn" data-act="illbetter">I feel better</button> <button type="button" class="linkbtn" data-act="illclear">Undo</button></div>`;
   return `<div class="ready r-mid illline">${st.rest && st.stage > 1 ? "Next session: " + ILL_TXT[st.stage].replace(/^\w+ step back: /, "") : ILL_TXT[st.stage]} <button type="button" class="linkbtn" data-act="illclear">Back to the plan</button></div>`;
 }
@@ -924,7 +925,7 @@ function recRules(i) {
   let auto = lowR && !s0 && !hiSt && autoFlag(i); if (auto) { let used = 0; for (let k = i - 1; k > i - 7 && k >= 0; k--) if (autoLedAt(k)) used++; if (used >= 2) auto = false; }
   const lpd = (lowR && (s0 || hiSt)) || (s0 && s1) || s4 || auto;
   const why = [lowR ? "readiness " + rd : underR ? "readiness " + rd + ", your normal is " + fmtKg(Math.round(bs.centre * 2) / 2) : "", s4 ? "under 4 h sleep" : s0 && s1 ? "2 short nights" : s0 ? "under 6 h sleep" : "", lpd && lowR && hiSt ? "high stress yesterday" : "", auto ? "your wearable's 7-day trend is off your normal" : ""].filter(Boolean);
-  const ill = (st => st && st.on && st.kind === "head")(i === dailyIndexFor(today0()) ? illState() : null); if (ill) why.unshift("you feel ill");
+  const ill = (st => st && st.on && st.kind === "head")(i === dailyIndexFor(today0()) ? illState() : null); if (ill) why.unshift("you have a head cold");
   return { lpd, cap: lpd || lowR || s0 || underR || ill, why, any: rd != null || h0 != null, auto, underR, building: bs && !bs.ready ? bs : null };
 }
 /* the effort cap follows the session planned for today only (the check-in is today's) */
@@ -3380,7 +3381,7 @@ document.addEventListener("click", async ev => {
   }
   if (act === "daycore") { settings.dayCore = b.dataset.v === "1"; saveSettings(); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); return; }
   if (act === "fieldtog") { const c = b.dataset.col, hs = new Set(settings.hideF || []); hs.has(c) ? hs.delete(c) : hs.add(c); settings.hideF = [...hs]; saveSettings(); b.classList.toggle("on", !hs.has(c)); b.setAttribute("aria-pressed", String(!hs.has(c))); return; }
-  if (act === "illask") { b.outerHTML = `<div class="illask"><button type="button" class="chipbtn" data-act="illset" data-v="head">Head cold only</button><button type="button" class="chipbtn" data-act="illset" data-v="body">Whole body</button></div>`; return; }
+  if (act === "illask") { const w = b.dataset.w, d = b.dataset.d; b.outerHTML = `<div class="illask"><button type="button" class="chipbtn" data-act="illset" data-v="head">Blocked nose or sore throat</button><button type="button" class="chipbtn" data-act="illset" data-v="body">Fever or aches all over</button>${d ? `<button type="button" class="chipbtn" data-act="shrink" data-w="${w}" data-d="${d}" data-v="1">Just run down</button>` : ""}</div>`; return; }
   if (act === "illset") { illSet(b.dataset.v); render(); return; }
   if (act === "illbetter") { illBetter(); render(); return; }
   if (act === "illclear") { illClear(); render(); return; }
