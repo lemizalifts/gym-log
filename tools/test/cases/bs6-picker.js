@@ -40,4 +40,21 @@ const STUB = `window.google = { picker: {
   await h.ev('showSheetSetup()');
   check('setup has "Pick my sheet" and no link box', await h.page.evaluate(() => !!document.querySelector('[data-act=usesheet]') && /Pick my sheet/i.test(document.querySelector('[data-act=usesheet]').innerText) && !document.getElementById('sheetLink')));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+
+  // picking a sheet the app made opens it as it is: no "Copying" step and no reading of its tabs
+  h = await open({ now: '2026-12-18T09:00:00', token: true });
+  const tabs = JSON.parse(await h.ev('fetch("template.json").then(r => r.json()).then(t => JSON.stringify(t.sheets.map(s => s.properties.title)))'));
+  let tabReads = 0;
+  await h.page.context().route(/sheets\.googleapis\.com\/v4\/spreadsheets\/gn/, r => { const u = r.request().url();
+    if (/values:batchGet/.test(u)) { tabReads++; return r.fulfill({ status: 200, contentType: 'application/json', body: '{"valueRanges":[]}' }); }
+    if (/fields=sheets\.properties/.test(u)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sheets: [...tabs, 'My old plan'].map((t, k) => ({ properties: { title: t, sheetId: k } })) }) });
+    return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });
+  await h.ev('settings.sheetId = ""; settings.sheetFrom = ""; saveSettings(); showSheetSetup()');
+  await h.page.evaluate(STUB); await h.ev('window.__pick = "gn"; sessionStorage.said = "[]"; const _ss = setupSay; setupSay = (t, r) => { sessionStorage.said = JSON.stringify([...JSON.parse(sessionStorage.said), t]); _ss(t, r); }');
+  await Promise.all([h.page.waitForNavigation(), h.page.click('[data-act=usesheet]')]); await h.page.waitForTimeout(500);
+  const st = await h.page.evaluate(() => { const g = JSON.parse(localStorage.getItem('gl.settings') || '{}'); return { id: g.sheetId, ready: g.sheetReady, onb: localStorage.getItem('gl.onboarded'), said: JSON.parse(sessionStorage.said || '[]') }; });
+  check('an app-made sheet is opened as it is', st.id === 'gn' && st.ready === true, st);
+  check('a returning user skips onboarding', !!st.onb && st.onb !== '0', st.onb);
+  check('no "Copying your old sets" and no tab import for it', !st.said.some(t => /Copying/.test(t)) && tabReads === 0, { said: st.said, tabReads });
+  check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();

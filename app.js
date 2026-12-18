@@ -7370,7 +7370,7 @@ async function setupSheet(from) {
     if (!target) {
       let have = [];
       if (from) { const m = await sheetsCall("GET", SS + "/" + encodeURIComponent(from) + "?fields=sheets.properties(title,sheetId)"); have = (m.sheets || []).map(s => s.properties.title); }
-      if (from && names.every(n => have.includes(n))) { settings.sheetId = from; settings.sheetReady = true; settings.sheetFrom = ""; saveSettings(); return true; }   // already a Gym Nut sheet
+      if (from && names.every(n => have.includes(n))) { settings.sheetId = from; settings.sheetReady = true; settings.sheetFrom = ""; saveSettings(); return "same"; }   // already a Gym Nut sheet: open it as it is
       if (from && !names.some(n => have.includes(n))) {
         const j = await sheetsCall("POST", SS + "/" + encodeURIComponent(from) + ":batchUpdate", { requests: tpl.sheets.map(s => ({ addSheet: { properties: s.properties } })) });
         target = from; ids = j.replies.map(r => r.addSheet.properties.sheetId);
@@ -7400,8 +7400,9 @@ document.addEventListener("click", async ev => {
   if (b.dataset.act === "setupagain") return location.reload();
   let from = "";
   if (b.dataset.act === "usesheet") { try { from = await pickSheet(settings.sheetFrom ? [settings.sheetFrom] : []); } catch (e) { return showSheetSetup(e.message); } if (!from) return; settings.sheetFrom = from; saveSettings(); }
-  if (!(await setupSheet(from))) return;
-  if (from) { setupSay("Copying your old sets…"); try { await loadAll(); } catch (_) {} await importOwnTabs(); }   // no extra step: read their tabs straight away
+  const done = await setupSheet(from); if (!done) return;
+  if (done === "same") ls.set("gl.onboarded", 1);   // their own Gym Nut sheet: a returning user on a new device skips onboarding
+  if (from && done !== "same") { setupSay("Copying your old sets…"); try { await loadAll(); } catch (_) {} await importOwnTabs(); }   // no extra step: read their tabs straight away
   location.reload();
 }, true);
 /* Trial feedback also goes to the owner's Google Form (config.js feedbackForm), so it reaches them from every user's phone.
