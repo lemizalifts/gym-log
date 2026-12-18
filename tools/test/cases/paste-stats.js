@@ -20,6 +20,12 @@ const KYLE = `| Stat | Value |
   check('"Label: value" and "Label value" lines, times, hours, thousands', JSON.stringify(o) === JSON.stringify([['T','67'],['U','54'],['V','58'],['AC','7.37'],['Z','23:45'],['AJ','1.5'],['AX','10512'],['AO','12.1'],['AW','2431']]), o);
   const f = JSON.parse(await h.ev(`JSON.stringify(pasteParse("Calories\\t2200\\nProtein\\t160 g\\nCarbs\\t250\\nFat\\t60").map(r => r.col))`));
   check('a food list copied from a spreadsheet: Calories is food', JSON.stringify(f) === '["K","L","M","N"]', f);
+  // the daily Whoop list Kyle asks the Whoop coach for (Labels: value): every line must find its field
+  const wp = require('fs').readFileSync(require('path').join(__dirname, 'whoop-paste.txt'), 'utf8');
+  const wr = JSON.parse(await h.ev(`JSON.stringify(pasteParse(${JSON.stringify(wp)}).map(r => [r.label, r.col, r.col && pasteVal(r.col, r.raw)]))`));
+  const cols = wr.map(r => r[1]);
+  check('the daily Whoop list: all 30 lines map, each to its own field', wr.length === 30 && wr.every(r => r[1] && r[2] != null) && new Set(cols).size === 30, wr.filter(r => !r[1] || r[2] == null));
+  check('Whoop list: workout and day calories stay apart', cols.includes('AT') && cols.includes('AW') && !cols.includes('K'));
   // UI: open, paste, read, fill yesterday
   await h.ev('tDay = tDay - 1; render()');
   await h.page.click('[data-act=pasteopen]'); await h.page.fill('#pastebox', KYLE); await h.page.click('[data-act=pasteread]');

@@ -884,7 +884,7 @@ const PASTE_F = [   // column, words that name it (most specific first), context
   ["AQ", ["workout duration", "workout minutes", "duration", "workout time", "minutes"]],
   ["AR", ["average hr", "avg hr", "average heart rate", "avg heart rate", "mean hr"]], ["AS", ["max hr", "maximum hr", "max heart rate", "peak hr", "peak heart rate"]],
   ["AU", ["hr zones 1-3", "zones 1-3", "zone 1-3", "hr zone 1-3"]], ["AV", ["hr zones 4-5", "zones 4-5", "zone 4-5", "hr zone 4-5"]],
-  ["AW", ["calories burned", "day calories", "total calories burned", "calories out", "energy burned"], "!w"],
+  ["AW", ["day calories burned", "total calories burned", "day calories", "calories burned today"]], ["AW", ["calories burned", "calories out", "energy burned"], "!w"],
   ["AT", ["workout calories", "active calories", "calories burned", "energy burned", "calories", "kcal", "energy"], "w"],
   ["K", ["calories eaten", "food calories", "calories in", "calories", "energy", "kcal"], "f"],
   ["L", ["protein"]], ["M", ["carbohydrates", "carbohydrate", "carbs"]], ["N", ["fat"]], ["O", ["fibre", "fiber"]], ["P", ["water"]], ["Q", ["caffeine"]],
@@ -921,7 +921,7 @@ function pasteParse(text) {
     let label, raw;
     const cells = l.includes("|") ? l.split("|").map(c => c.trim()).filter(Boolean) : l.includes("\t") ? l.split("\t").map(c => c.trim()).filter(Boolean) : null;
     if (cells && cells.length >= 2) { label = cells[0]; raw = cells.slice(1).join(" "); }
-    else { const m = l.match(/^(.*?[a-z%)])\s*[:=]?\s+(-?[\d.,:]+.*)$/i) || l.match(/^(.*?)\s*:\s*(.+)$/); if (!m) continue; label = m[1]; raw = m[2]; }
+    else { const m = l.match(/^([^:]*[a-z][^:]*?)\s*:\s+(.+)$/i) || l.match(/^(.*?[a-z%)])\s*[:=]?\s+(-?[\d.,:]+.*)$/i) || l.match(/^(.*?)\s*:\s*(.+)$/); if (!m) continue; label = m[1]; raw = m[2]; }
     label = label.replace(/[*_`]/g, "").trim(); raw = raw.replace(/[*_`]/g, "").trim();
     if (!/\d/.test(raw) || /^(stat|metric|field|name)$/i.test(label)) continue;
     out.push({ label, raw, col: "" });
