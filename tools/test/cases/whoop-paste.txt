@@ -16,7 +16,6 @@ Light sleep: 3:40
 Deep sleep: 1:30
 REM sleep: 2:05
 Awake time: 0:45
-Disturbances: 11
 Workout strain: 13.8
 Workout duration: 104 min
 Average HR: 120 bpm

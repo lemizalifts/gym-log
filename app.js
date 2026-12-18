@@ -767,7 +767,7 @@ const F = {
     ["Recovery"], ["T","Recovery","%","int"], ["U","HRV","ms","num"], ["V","Resting HR","bpm","int"], ["W","Respiratory rate","rpm","num"], ["X","SpO2","%","num"], ["Y","Skin temp","°C from baseline","num",{signed:true}],
     ["Sleep (last night)"], ["Z","Bedtime","","time"], ["AA","Wake time","","time"], ["AB","Time in bed","","hours"], ["AC","Hours of sleep","","hours",{auto:"AE",autoL:"Shortfall h"}],
     ["AD","Sleep needed","","hours"], ["AF","Sleep performance","%","int"], ["AG","Sleep efficiency","%","int"], ["AH","Sleep consistency","%","int"],
-    ["AI","Light","","hours"], ["AJ","Deep (SWS)","","hours"], ["AK","REM","","hours",{auto:"AL",autoL:"Restorative h"}], ["AM","Awake","","hours"], ["AN","Disturbances","","int"],
+    ["AI","Light","","hours"], ["AJ","Deep (SWS)","","hours"], ["AK","REM","","hours",{auto:"AL",autoL:"Restorative h"}], ["AM","Awake","","hours"],
     ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["SORE","Soreness","your top 3 muscles, on days that train them","sorelist"], ["HUNG","Hunger","asked only while your goal is fat loss","hunglist"]
   ],
   training: [
@@ -873,12 +873,11 @@ function viewToday() {
     <div class="ready">Your first session is ${esc(fmtDate(start))}. Until then there is nothing to do. Look around, and log a check-in below if you like.</div></div></div></section>`;
   h = privacyLine() + pracOffer() + h;   // BS73: offered once, on first use
   h += nudges(i, isToday);
-  h += pasteCard(i);
   for (const [key, title, sub] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;   // nothing to train before the first session or on a rest day
     const [n, tot] = secCount(i, key);
-    h += `<details class="sec" data-sec="${key}" ${(key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key) ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span></summary><div class="secbody">`;
-    if (key !== "day" && !pasteOpen) h += `<button type="button" class="btn alt full pastesec" data-act="pasteopen">Paste stats from Whoop or another app</button>`;   // Kyle 18 Dec: the link above the sections was easy to miss
+    h += `<details class="sec" data-sec="${key}" ${((key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span></summary><div class="secbody">`;
+    if (key !== "day") h += pasteSec === key && pasteOpen ? pasteCard(i) : pasteTile(key);   // Kyle 18 Dec: a clear button where the numbers go
     let buf = [];
     const flushBuf = () => { if (buf.length) h += `<div class="g2">${buf.join("")}</div>`; buf = []; };
     const vis = []; for (const f of fieldsOf(key, i)) { if (f.length > 1 && hiddenF(f[0])) continue; if (f.length === 1 && vis.length && vis[vis.length - 1].length === 1) vis.pop(); vis.push(f); }
@@ -913,7 +912,7 @@ const PASTE_F = [   // column, words that name it (most specific first), context
   ["T", ["recovery score", "recovery"]], ["U", ["heart rate variability", "hrv"]], ["V", ["resting heart rate", "resting hr", "rhr"]], ["W", ["respiratory rate", "breathing rate"]],
   ["X", ["blood oxygen", "spo2", "sp02", "oxygen"]], ["Y", ["skin temperature", "skin temp"]],
   ["AB", ["time in bed"]], ["AD", ["sleep needed", "sleep need"]], ["AF", ["sleep performance"]], ["AG", ["sleep efficiency"]], ["AH", ["sleep consistency"]],
-  ["AI", ["light sleep", "light"]], ["AJ", ["deep sleep", "slow wave", "deep", "sws"]], ["AK", ["rem sleep", "rem"]], ["AM", ["awake time", "time awake", "awake"]], ["AN", ["disturbances", "wake events"]],
+  ["AI", ["light sleep", "light"]], ["AJ", ["deep sleep", "slow wave", "deep", "sws"]], ["AK", ["rem sleep", "rem"]], ["AM", ["awake time", "time awake", "awake"]],
   ["Z", ["bedtime", "bed time", "fell asleep", "sleep start"]], ["AA", ["wake time", "woke up", "wake up", "sleep end"]],
   ["AC", ["hours of sleep", "total sleep", "time asleep", "hours asleep", "sleep duration", "sleep"]],
   ["I", ["body weight", "bodyweight", "weight"]]
@@ -960,24 +959,25 @@ function pasteParse(text) {
   }
   return out;
 }
-let pasteOpen = false, pasteRows = null, pasteRepl = false;
+let pasteOpen = false, pasteRows = null, pasteRepl = false, pasteSec = "";
+const pasteTile = key => `<button type="button" class="pastetile" data-act="pasteopen" data-sec="${key}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3.6c0-.9.7-1.6 1.6-1.6h2.8c.9 0 1.6.7 1.6 1.6v.9M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg><span><b>Paste stats</b><small>From Whoop or another app. The app fills the boxes.</small></span><i aria-hidden="true">›</i></button>`;
 function pasteCard(i) {
-  if (!pasteOpen) return `<button type="button" class="linkbtn pastego" data-act="pasteopen">Paste stats from another app</button>`;
   const opts = cur => `<option value="">Do not fill</option>${[...new Set(PASTE_F.map(p => p[0]))].map(c => `<option value="${c}" ${c === cur ? "selected" : ""}>${esc(pasteName(c))}</option>`).join("")}`;
   let rows = "";
   if (pasteRows) rows = pasteRows.length ? `<div class="pstrows">${pasteRows.map((r, k) => { const v = r.col ? pasteVal(r.col, r.raw) : null, old = r.col ? dval(i, r.col) : "";
       return `<div class="pstrow"><span class="pstl">${esc(r.label)} <b>${esc(r.raw)}</b></span><select data-pastecol="${k}" aria-label="Field for ${esc(r.label)}">${opts(r.col)}</select>${r.col && v == null ? `<span class="pstn bad">Not a number this field takes</span>` : r.col && old !== "" ? `<span class="pstn">${pasteRepl ? "Replaces" : "Keeps"} ${esc(old)}</span>` : ""}</div>`; }).join("")}</div>
     <label class="pstrep"><input type="checkbox" data-act="pasterepl" ${pasteRepl ? "checked" : ""}> Replace numbers that are already there</label>
     <button type="button" class="btn full" data-act="pastefill">Fill ${pasteFillList(i).length} field${pasteFillList(i).length === 1 ? "" : "s"} for ${esc(fmtDate(dateForIndex(i)))}</button>` : `<p class="msg warn">No numbers with a name were found. Paste one stat per line, for example "Average HR 120 bpm".</p>`;
-  return `<section class="card pastecard"><h2>Paste stats</h2><p class="sub">Paste a table or a list from another app. The numbers go to ${esc(fmtDate(dateForIndex(i)))}. Use ‹ › at the top to pick another day.</p>
-    <textarea id="pastebox" rows="5" placeholder="Workout strain 13.8&#10;Average HR 120 bpm&#10;Duration 104 min"></textarea>
-    <div class="pstbtns"><button type="button" class="btn alt" data-act="pasteread">Read</button><button type="button" class="linkbtn" data-act="pasteclose">Close</button></div>${rows}</section>`;
+  return `<div class="pastecard"><div class="psthead"><b>Paste stats</b><button type="button" class="iconbtn pstx" data-act="pasteclose" aria-label="Close">×</button></div>
+    <p class="sub">Copy the numbers from Whoop or another app and paste them here. They go to ${esc(fmtDate(dateForIndex(i)))}.</p>
+    <textarea id="pastebox" rows="6" placeholder="Recovery: 67 %&#10;HRV: 54 ms&#10;Workout strain: 13.8"></textarea>
+    ${pasteRows ? "" : `<button type="button" class="btn full" data-act="pasteread">Read the numbers</button>`}${rows}${pasteRows ? `<button type="button" class="linkbtn pstagain" data-act="pasteread">Read again</button>` : ""}</div>`;
 }
 const pasteFillList = i => (pasteRows || []).filter(r => r.col).map(r => [r.col, pasteVal(r.col, r.raw)]).filter(([c, v]) => v != null && (pasteRepl || dval(i, c) === ""));
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act^=paste]"); if (!b) return;
   const act = b.dataset.act;
-  if (act === "pasteopen") { pasteOpen = true; pasteRows = null; render(); setTimeout(() => { const c = document.querySelector(".pastecard"); if (c) c.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" }); $("pastebox")?.focus({ preventScroll: true }); }, 0); }
+  if (act === "pasteopen") { pasteOpen = true; pasteSec = b.dataset.sec || "morning"; pasteRows = null; render(); setTimeout(() => { const c = document.querySelector(".pastecard"); if (c) c.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" }); $("pastebox")?.focus({ preventScroll: true }); }, 0); }
   else if (act === "pasteclose") { pasteOpen = false; pasteRows = null; render(); }
   else if (act === "pasteread") { const t = $("pastebox").value; pasteRows = pasteParse(t); render(); $("pastebox").value = t; }
   else if (act === "pasterepl") { pasteRepl = b.checked; const t = $("pastebox")?.value || ""; render(); if ($("pastebox")) $("pastebox").value = t; }

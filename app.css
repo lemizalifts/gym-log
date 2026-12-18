@@ -1945,12 +1945,20 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .rvdchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}.rvdchips a{font-size:12.5px;padding:4px 10px;border:1.5px solid var(--line);border-radius:99px;color:inherit;text-decoration:none}
 .rvdchips a.done{color:var(--mut);text-decoration:line-through}.rvdchips a.now{border-color:var(--ink);font-weight:600}
 .rvday .rvdgo{display:grid;place-items:center;text-decoration:none;width:100%;height:46px;margin-top:8px}
-.pastego{display:block;margin:4px auto 10px}
-.pastecard textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px;border-radius:10px;border:1px solid var(--line,#ccc);background:var(--card,#fff);color:inherit}
-.pastecard .pstbtns{display:flex;gap:12px;align-items:center;margin:8px 0}
-.pastecard .pstrow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:6px 0;border-top:1px solid var(--line,#ddd)}
-.pastecard .pstl{font-size:13px;overflow-wrap:anywhere}
-.pastecard select{max-width:46vw;font:inherit;font-size:13px}
+.pastetile{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 14px;padding:12px 14px;border:2px dashed var(--acc,#ff5a1f);border-radius:14px;background:color-mix(in srgb,var(--acc,#ff5a1f) 7%,transparent);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pastetile svg{flex:none;width:28px;height:28px;fill:none;stroke:var(--acc,#ff5a1f);stroke-width:1.8;stroke-linecap:round}
+.pastetile span{flex:1;display:flex;flex-direction:column;gap:2px}.pastetile b{font-size:16px}.pastetile small{font-size:12.5px;opacity:.75}
+.pastetile i{font-style:normal;font-size:24px;opacity:.6}
+.pastetile:active{transform:translateY(1px)}
+.pastecard{margin:0 0 16px;padding:14px;border:2px solid var(--acc,#ff5a1f);border-radius:14px;background:var(--card,#fff)}
+.pastecard .psthead{display:flex;justify-content:space-between;align-items:center}.pastecard .psthead b{font-size:17px}
+.pastecard .pstx{font-size:22px;line-height:1}
+.pastecard textarea{width:100%;box-sizing:border-box;margin:8px 0 10px;font:inherit;font-size:15px;line-height:1.4;padding:10px;border-radius:10px;border:1.5px solid var(--line,#ccc);background:var(--bg,#fff);color:inherit;resize:vertical}
+.pastecard .pstrows{margin:6px 0 4px;border-radius:10px;overflow:hidden;border:1px solid var(--line,#ddd)}
+.pastecard .pstrow{display:grid;grid-template-columns:1fr minmax(0,46%);gap:2px 10px;align-items:center;padding:8px 10px}
+.pastecard .pstrow+.pstrow{border-top:1px solid var(--line,#ddd)}
+.pastecard .pstl{font-size:13px;overflow-wrap:anywhere}.pastecard .pstl b{display:block;font-size:15px}
+.pastecard select{width:100%;font:inherit;font-size:13px;padding:6px;border-radius:8px}
 .pastecard .pstn{grid-column:1/-1;font-size:12px;opacity:.75}.pastecard .pstn.bad{color:var(--bad,#c33);opacity:1}
 .pastecard .pstrep{display:flex;gap:8px;align-items:center;font-size:13px;margin:10px 0}
-.pastesec{margin:0 0 12px}
+.pastecard .pstagain{display:block;margin:10px auto 0}
