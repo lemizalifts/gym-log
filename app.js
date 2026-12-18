@@ -7351,13 +7351,16 @@ function dayDeck(w, codes) {
     return `<section class="dkc${c === tc ? " today" : ""}" data-dkc="${esc(c)}" aria-label="${esc(w === 0 ? INTRO[c][0] : wdName(c))}, ${esc(nm)}"><div class="dkn">${k + 1}/${codes.length}</div><div class="dkd">${w === 0 ? INTRO[c][0] : wdName(c)}</div><div class="dks">${esc(nm)}${c === tc ? " · today" : ""}</div>
       <ol>${rs.map(x => `<li><button type="button" class="dkx" data-dkx="${x.r}" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button><span>${x.sets} × ${esc(String(x.reps))}</span></li>`).join("")}</ol>
       <div class="dkf"><span>${rs.length} exercises</span><span>${sets} sets</span><span>about ${mins} min</span></div></section>`; };
-  return `<p class="sub dkhint">Swipe through the days. Hold an exercise to move it to another day.</p><div class="dkdots" aria-hidden="true">${codes.map(c => `<i class="${c === (tc || codes[0]) ? "on" : ""}"></i>`).join("")}</div>
+  const on = tc || codes[0];
+  return `<div class="dkpick" id="dkpick" role="tablist" aria-label="Days">${codes.map((c, k) => `<button type="button" role="tab" data-dkgo="${k}" class="${c === on ? "on" : ""}" aria-selected="${c === on}">${w === 0 ? INTRO[c][0] : wdName(c)}<small>${esc((w === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(" - ")[0])}</small></button>`).join("")}</div>
     <div class="dkdeck" id="dkdeck">${codes.map(card).join("")}</div>`;
 }
 function dkAfter() {
   const d = $("dkdeck"); if (!d) return; const t = d.querySelector(".dkc.today"); if (t) d.scrollLeft = t.offsetLeft - d.offsetLeft - 16;
-  const dots = [...document.querySelectorAll(".dkdots i")];
-  d.addEventListener("scroll", () => { const cs = [...d.children], k = cs.reduce((b, c, i) => Math.abs(c.offsetLeft - d.offsetLeft - 16 - d.scrollLeft) < Math.abs(cs[b].offsetLeft - d.offsetLeft - 16 - d.scrollLeft) ? i : b, 0); dots.forEach((e, i) => e.classList.toggle("on", i === k)); }, { passive: true });
+  const bs = [...document.querySelectorAll("#dkpick [data-dkgo]")], at = () => { const cs = [...d.children]; return cs.reduce((b, c, i) => Math.abs(c.offsetLeft - d.offsetLeft - 16 - d.scrollLeft) < Math.abs(cs[b].offsetLeft - d.offsetLeft - 16 - d.scrollLeft) ? i : b, 0); };
+  const mark = k => bs.forEach((e, i) => { e.classList.toggle("on", i === k); e.setAttribute("aria-selected", i === k); if (i === k) { const p = e.parentElement; if (e.offsetLeft < p.scrollLeft || e.offsetLeft + e.offsetWidth > p.scrollLeft + p.clientWidth) p.scrollTo({ left: e.offsetLeft - 16, behavior: "smooth" }); } });
+  d.addEventListener("scroll", () => mark(at()), { passive: true });
+  bs.forEach((e, k) => e.addEventListener("click", () => { const c = d.children[k]; if (c) d.scrollTo({ left: c.offsetLeft - d.offsetLeft - 16, behavior: "smooth" }); mark(k); }));
 }
 let dkHold = null;
 document.addEventListener("pointerdown", ev => { const b = ev.target.closest("[data-dkx]"); if (!b) return; const x0 = ev.clientX, y0 = ev.clientY;
@@ -7368,11 +7371,14 @@ document.addEventListener("click", ev => { if (dkHold && dkHold.fired && ev.targ
 document.addEventListener("contextmenu", ev => { if (ev.target.closest("[data-dkx]")) ev.preventDefault(); });
 function dkMoveOpen(r) {
   const x = rows.find(y => y.r === r); if (!x) return; dkMove = { r, from: x.day, name: x.plain };
-  let el = $("dkmove"); if (!el) { el = document.createElement("div"); el.id = "dkmove"; el.className = "sheet"; document.body.append(el); }
-  const codes = weekCodes(), L = pedLocked();
-  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="dkmclose" aria-label="Close">✕</button><h2>Move ${esc(nice(x.plain))}</h2><span></span></div><div class="sheetbody"><section class="card">
-    ${L ? `<p>Your block has started, so each exercise keeps its day until your next block. This keeps your progress comparable week to week.</p><button type="button" class="btn alt full" data-act="dkmclose">OK</button>`
-      : `<p class="sub">Pick the day. The exercise moves in every week of this block.</p><div class="chips eq" style="--n:${Math.min(codes.length, 3)}">${codes.filter(c => c !== x.day).map(c => `<button type="button" data-dkto="${esc(c)}">${esc(wdName(c))}<small>${esc(String(sessNames[c] || c).split(" - ")[0])}</small></button>`).join("")}</div>`}</section></div>`;
+  let el = $("dkmove"); if (!el) { el = document.createElement("div"); el.id = "dkmove"; el.className = "dkmv"; document.body.append(el); }
+  const codes = weekCodes(), L = pedLocked(), w = Math.max(1, (planFor(today0()) || {}).week || 1), sn = c => String(sessNames[c] || c).split(" - ")[0];
+  const row = c => { const rs = dayRows(w, c), n = rs.reduce((a, y) => a + (y.sets || 0), 0), cur = c === x.day;
+    return `<div class="dkmrow${cur ? " cur" : ""}"><b>${esc(wdName(c))}</b><span>${esc(sn(c))}<small>${rs.length} exercises · ${n} sets</small></span>${cur ? "<small>Now</small>" : `<button type="button" data-dkto="${esc(c)}">Move here</button>`}</div>`; };
+  el.innerHTML = `<div class="dkmbg" data-act="dkmclose"></div><div class="dkmsh" role="dialog" aria-modal="true" aria-labelledby="dkmh"><div class="dkmgrab"></div>
+    <h2 id="dkmh">Move ${esc(nice(x.plain))}</h2><p class="dkmfrom">${esc(wdName(x.day))} · ${esc(sn(x.day))} · ${x.sets} × ${esc(String(x.reps))}</p>
+    ${L ? `<div class="dkmlock"><i aria-hidden="true">🔒</i><p><b>This block has started.</b><br>Each exercise keeps its day until your next block, so your weeks stay comparable.</p></div><button type="button" class="dkmok" data-act="dkmclose">OK</button>`
+      : `<p class="dkmsr">Pick the day. The exercise moves in every week of this block.</p>${codes.map(row).join("")}`}</div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 async function dkMoveTo(to) {
@@ -7382,11 +7388,12 @@ async function dkMoveTo(to) {
   const i = A.ex.findIndex(e => stripTags(e.name) === name); if (i < 0) { ped = null; return; }
   B.ex.push(A.ex.splice(i, 1)[0]);
   try { await savePlanEditor(); $("dkmove")?.classList.remove("on"); render(); }
-  catch (e) { $("dkmove").querySelector(".card").insertAdjacentHTML("beforeend", `<div class="msg bad">${esc(e.msg || "Could not move it.")}</div>`); }
+  catch (e) { $("dkmove").querySelector(".dkmsh").insertAdjacentHTML("beforeend", `<div class="msg bad">${esc(e.msg || "Could not move it.")}</div>`); }
   ped = null; dkMove = null;
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-dkto],[data-act=dkmclose]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.dkto) { b.disabled = true; dkMoveTo(b.dataset.dkto); } else { $("dkmove")?.classList.remove("on"); dkMove = null; } });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && $("dkmove")?.classList.contains("on")) { $("dkmove").classList.remove("on"); dkMove = null; } });
 const pedLocked = () => rows.some(x => x.week > 0 && loggedSets(x));
 function openPlanEditor() {
   pedBuild();
