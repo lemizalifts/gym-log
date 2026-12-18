@@ -1,0 +1,30 @@
+Recovery: 67 %
+HRV: 54 ms
+Resting heart rate: 58 bpm
+Respiratory rate: 16.1 rpm
+SpO2: 96.5 %
+Skin temp: -0.2 C
+Bedtime: 01:15
+Wake time: 09:30
+Time in bed: 8:15
+Hours of sleep: 7:22
+Sleep needed: 8:40
+Sleep performance: 85 %
+Sleep efficiency: 92 %
+Sleep consistency: 80 %
+Light sleep: 3:40
+Deep sleep: 1:30
+REM sleep: 2:05
+Awake time: 0:45
+Disturbances: 11
+Workout strain: 13.8
+Workout duration: 104 min
+Average HR: 120 bpm
+Max HR: 166 bpm
+Workout calories: 575 kcal
+HR zones 1-3: 86.6 min
+HR zones 4-5: 0.1 min
+Day strain: 14.9
+Day calories burned: 2448 kcal
+Steps: 9500
+Whoop stress: 0.8
