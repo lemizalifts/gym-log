@@ -1953,3 +1953,4 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .pastecard select{max-width:46vw;font:inherit;font-size:13px}
 .pastecard .pstn{grid-column:1/-1;font-size:12px;opacity:.75}.pastecard .pstn.bad{color:var(--bad,#c33);opacity:1}
 .pastecard .pstrep{display:flex;gap:8px;align-items:center;font-size:13px;margin:10px 0}
+.pastesec{margin:0 0 12px}

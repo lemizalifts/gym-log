@@ -878,6 +878,7 @@ function viewToday() {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;   // nothing to train before the first session or on a rest day
     const [n, tot] = secCount(i, key);
     h += `<details class="sec" data-sec="${key}" ${(key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key) ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span></summary><div class="secbody">`;
+    if (key !== "day" && !pasteOpen) h += `<button type="button" class="btn alt full pastesec" data-act="pasteopen">Paste stats from Whoop or another app</button>`;   // Kyle 18 Dec: the link above the sections was easy to miss
     let buf = [];
     const flushBuf = () => { if (buf.length) h += `<div class="g2">${buf.join("")}</div>`; buf = []; };
     const vis = []; for (const f of fieldsOf(key, i)) { if (f.length > 1 && hiddenF(f[0])) continue; if (f.length === 1 && vis.length && vis[vis.length - 1].length === 1) vis.pop(); vis.push(f); }
@@ -976,7 +977,7 @@ const pasteFillList = i => (pasteRows || []).filter(r => r.col).map(r => [r.col,
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act^=paste]"); if (!b) return;
   const act = b.dataset.act;
-  if (act === "pasteopen") { pasteOpen = true; pasteRows = null; render(); setTimeout(() => $("pastebox")?.focus(), 0); }
+  if (act === "pasteopen") { pasteOpen = true; pasteRows = null; render(); setTimeout(() => { const c = document.querySelector(".pastecard"); if (c) c.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" }); $("pastebox")?.focus({ preventScroll: true }); }, 0); }
   else if (act === "pasteclose") { pasteOpen = false; pasteRows = null; render(); }
   else if (act === "pasteread") { const t = $("pastebox").value; pasteRows = pasteParse(t); render(); $("pastebox").value = t; }
   else if (act === "pasterepl") { pasteRepl = b.checked; const t = $("pastebox")?.value || ""; render(); if ($("pastebox")) $("pastebox").value = t; }

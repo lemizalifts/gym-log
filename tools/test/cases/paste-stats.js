@@ -45,5 +45,12 @@ const KYLE = `| Stat | Value |
   await h.page.check('[data-act=pasterepl]');
   check('"Replace" fills it too', /Fill 2 fields/i.test(await h.page.textContent('[data-act=pastefill]')));
   check('the pasted text stays in the box', /9\.9/.test(await h.page.inputValue('#pastebox')));
+  // easy to find: a button at the top of the Morning and Training sections (Kyle 18 Dec 19:39)
+  await h.ev('tDay = dailyIndexFor(today0()); pasteOpen = false; render()');
+  const secs = await h.page.evaluate(() => [...document.querySelectorAll('details.sec')].map(d => d.dataset.sec + ':' + !!d.querySelector('.secbody > .pastesec')));
+  check('Morning and Training each start with a "Paste stats" button', secs.includes('morning:true') && secs.includes('training:true') && secs.includes('day:false'), secs);
+  await h.page.evaluate(() => { const d = document.querySelector('details.sec[data-sec=training]'); d.open = true; });
+  await h.page.click('details.sec[data-sec=training] .pastesec'); await h.page.waitForTimeout(300);
+  check('the button opens the paste box', !!(await h.page.$('#pastebox')));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })().catch(e => { console.error(e); process.exit(1); });
