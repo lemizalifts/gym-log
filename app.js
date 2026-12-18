@@ -5624,7 +5624,7 @@ function showOnboarding() {
     act: settings.activity || "", age: Math.max(AGE_MIN, num(settings.age) || 30), guard: !!settings.ageOk?.guardian, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "" };
   if (!ob.wdays.length && ob.days) ob.wdays = (SPLIT_DAYS[ob.days] || []).slice();
   let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
-  el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div><div class="obans" id="obChips" aria-hidden="true"></div></div>
+  el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog plates" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div><div class="obans" id="obChips" aria-hidden="true"></div></div>
     <div class="obdepth" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="obstage" id="obStage"></div>
     <div class="obfoot"><button type="button" class="btn obgo" data-ob="next" id="obGo">Continue</button><button type="button" class="linkbtn obskip" data-ob="skip" id="obSkip">I have used it before</button></div></div>`;
