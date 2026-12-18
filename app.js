@@ -709,7 +709,7 @@ function go() {
 function render() {
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   if (route !== "today") document.documentElement.classList.remove("restday");
-  VIEWS[route]();
+  VIEWS[route](); dkAfter();
   if (ls.get("gl.machlink", "")) { const t = ls.get("gl.machlink", ""); ls.del("gl.machlink"); setTimeout(() => openMachLink(t), 300); }
   if (ls.get("gl.steal", "")) { const t = ls.get("gl.steal", ""); ls.del("gl.steal"); setTimeout(() => openSteal(t), 300); }
   dskAfter();
@@ -3352,6 +3352,8 @@ function viewPlan() {
               : `<div class="dayrow rest ${isT ? "today" : ""}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>Rest</b><span class="st"></span></div>`;
     }
     h += `</div></section>`;
+  } else if (sub === "program" && !DSK && codes.length) {
+    h = `<button type="button" class="btn full" data-act="pled" style="margin-bottom:12px">Edit plan: days and exercises</button>` + h + dayDeck(w, codes);
   } else if (sub === "program") {
     /* D22 = DP1 (Kyle 16 Dec, phone and PC): every day folds, today starts open, no trend line. Each exercise is 2 short lines on the
        phone (sets x reps and RIR; last time and next target) so an 8-exercise day fits one screen. The PC table adds muscles, rest and best e1RM. */
@@ -7329,15 +7331,66 @@ document.addEventListener("click", async ev => {
    be swapped from this week on; adding, removing or reordering waits for the next block (the coach compares like with
    like, and logged rows must keep their slots). Kept exercises keep their cue, alts, machine notes, anchor and credit. */
 let ped = null;
+/* BS74R1 = A (Kyle 18 Dec, round 2 decisions page, no changes): on the phone, Plan > Program is a deck of day cards.
+   One big card per training day (weekday, session, numbered exercises, then exercises, sets and about how long);
+   swipe left and right between days; today's card comes first in view. Hold an exercise for half a second to move it to
+   another day. Moves use the plan editor's rules: before the block's first logged set any move is fine; once the block
+   has started, exercises keep their day until the next block (the editor says the same). The PC keeps the D22 table. */
+let dkMove = null;
+function dayDeck(w, codes) {
+  const p0 = planFor(today0()), tc = codes.find(c => p0 && p0.code === c && p0.week === w);
+  const card = (c, k) => { const rs = dayRows(w, c), sets = rs.reduce((a, x) => a + (x.sets || 0), 0), mins = Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec((prog[x.plain] || {}).rest) / 60 + 0.75), 0)) / 5) * 5, nm = (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(" - ")[0];
+    return `<section class="dkc${c === tc ? " today" : ""}" data-dkc="${esc(c)}" aria-label="${esc(w === 0 ? INTRO[c][0] : wdName(c))}, ${esc(nm)}"><div class="dkn">${k + 1}/${codes.length}</div><div class="dkd">${w === 0 ? INTRO[c][0] : wdName(c)}</div><div class="dks">${esc(nm)}${c === tc ? " · today" : ""}</div>
+      <ol>${rs.map(x => `<li><button type="button" class="dkx" data-dkx="${x.r}" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button><span>${x.sets} × ${esc(String(x.reps))}</span></li>`).join("")}</ol>
+      <div class="dkf"><span>${rs.length} exercises</span><span>${sets} sets</span><span>about ${mins} min</span></div></section>`; };
+  return `<p class="sub dkhint">Swipe through the days. Hold an exercise to move it to another day.</p><div class="dkdots" aria-hidden="true">${codes.map(c => `<i class="${c === (tc || codes[0]) ? "on" : ""}"></i>`).join("")}</div>
+    <div class="dkdeck" id="dkdeck">${codes.map(card).join("")}</div>`;
+}
+function dkAfter() {
+  const d = $("dkdeck"); if (!d) return; const t = d.querySelector(".dkc.today"); if (t) d.scrollLeft = t.offsetLeft - d.offsetLeft - 16;
+  const dots = [...document.querySelectorAll(".dkdots i")];
+  d.addEventListener("scroll", () => { const cs = [...d.children], k = cs.reduce((b, c, i) => Math.abs(c.offsetLeft - d.offsetLeft - 16 - d.scrollLeft) < Math.abs(cs[b].offsetLeft - d.offsetLeft - 16 - d.scrollLeft) ? i : b, 0); dots.forEach((e, i) => e.classList.toggle("on", i === k)); }, { passive: true });
+}
+let dkHold = null;
+document.addEventListener("pointerdown", ev => { const b = ev.target.closest("[data-dkx]"); if (!b) return; const x0 = ev.clientX, y0 = ev.clientY;
+  dkHold = { b, x0, y0, t: setTimeout(() => { dkHold.fired = true; haptic("tap"); dkMoveOpen(+b.dataset.dkx); }, 500) }; });
+const dkCancel = ev => { if (dkHold && (ev.type !== "pointermove" || Math.hypot(ev.clientX - dkHold.x0, ev.clientY - dkHold.y0) > 10)) { clearTimeout(dkHold.t); if (ev.type !== "pointermove" && !dkHold.fired) dkHold = null; } };
+["pointerup", "pointercancel", "pointermove"].forEach(k => document.addEventListener(k, dkCancel, { passive: true }));
+document.addEventListener("click", ev => { if (dkHold && dkHold.fired && ev.target.closest("[data-dkx]")) { ev.stopImmediatePropagation(); ev.preventDefault(); dkHold = null; } }, true);   // a hold does not also open the history
+document.addEventListener("contextmenu", ev => { if (ev.target.closest("[data-dkx]")) ev.preventDefault(); });
+function dkMoveOpen(r) {
+  const x = rows.find(y => y.r === r); if (!x) return; dkMove = { r, from: x.day, name: x.plain };
+  let el = $("dkmove"); if (!el) { el = document.createElement("div"); el.id = "dkmove"; el.className = "sheet"; document.body.append(el); }
+  const codes = weekCodes(), L = pedLocked();
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="dkmclose" aria-label="Close">✕</button><h2>Move ${esc(nice(x.plain))}</h2><span></span></div><div class="sheetbody"><section class="card">
+    ${L ? `<p>Your block has started, so each exercise keeps its day until your next block. This keeps your progress comparable week to week.</p><button type="button" class="btn alt full" data-act="dkmclose">OK</button>`
+      : `<p class="sub">Pick the day. The exercise moves in every week of this block.</p><div class="chips eq" style="--n:${Math.min(codes.length, 3)}">${codes.filter(c => c !== x.day).map(c => `<button type="button" data-dkto="${esc(c)}">${esc(wdName(c))}<small>${esc(String(sessNames[c] || c).split(" - ")[0])}</small></button>`).join("")}</div>`}</section></div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+}
+async function dkMoveTo(to) {
+  if (!dkMove || pedLocked()) return; const { from, name } = dkMove;
+  pedBuild();
+  const A = ped.sessions.find(S => S.code === from), B = ped.sessions.find(S => S.code === to); if (!A || !B) { ped = null; return; }
+  const i = A.ex.findIndex(e => stripTags(e.name) === name); if (i < 0) { ped = null; return; }
+  B.ex.push(A.ex.splice(i, 1)[0]);
+  try { await savePlanEditor(); $("dkmove")?.classList.remove("on"); render(); }
+  catch (e) { $("dkmove").querySelector(".card").insertAdjacentHTML("beforeend", `<div class="msg bad">${esc(e.msg || "Could not move it.")}</div>`); }
+  ped = null; dkMove = null;
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-dkto],[data-act=dkmclose]"); if (!b) return; ev.stopImmediatePropagation();
+  if (b.dataset.dkto) { b.disabled = true; dkMoveTo(b.dataset.dkto); } else { $("dkmove")?.classList.remove("on"); dkMove = null; } });
 const pedLocked = () => rows.some(x => x.week > 0 && loggedSets(x));
 function openPlanEditor() {
+  pedBuild();
+  let el = $("pled"); if (!el) { el = document.createElement("div"); el.id = "pled"; el.className = "sheet"; document.body.append(el); }
+  drawPlanEditor(); requestAnimationFrame(() => el.classList.add("on"));
+}
+function pedBuild() {   // the editor's model of the plan, without the sheet (BS74 day-card moves use it too)
   const ss = {}, m = codeDays() || {};
   (D.prog || []).forEach((v, i) => { const c = String(v?.[0] || "").trim(); if (!/^D[1-6]$/.test(c) || !v[3]) return;
     const S = ss[c] || (ss[c] = { code: c, name: sessNames[c] || c, day: m[c] ?? WDN3.findIndex(d => d === wdName(c)), ex: [] }); S.ex.push({ name: v[3], src: i }); });
   ped = { sessions: Object.values(ss).sort((a, b) => a.day - b.day), locked: pedLocked(), err: "" };
   ped.sessions.forEach(S => { if (S.day < 0) S.day = +S.code.slice(1) - 1; });
-  let el = $("pled"); if (!el) { el = document.createElement("div"); el.id = "pled"; el.className = "sheet"; document.body.append(el); }
-  drawPlanEditor(); requestAnimationFrame(() => el.classList.add("on"));
 }
 function drawPlanEditor() {
   const el = $("pled"); if (!el || !ped) return; const L = ped.locked;

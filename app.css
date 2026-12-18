@@ -2005,3 +2005,16 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .evchip{all:unset;box-sizing:border-box;display:inline-block;margin:6px 0 0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:600 11px/1.7 "Space Mono",ui-monospace,monospace;color:var(--mut);cursor:pointer;white-space:nowrap}
 .evchip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .coach .why+.evchip{margin-left:0}
+/* BS74R1 = A: Plan > Program as a deck of day cards (phone) */
+.dkhint{margin:0 0 6px}
+.dkdots{display:flex;justify-content:center;gap:6px;margin:0 0 8px}.dkdots i{width:8px;height:8px;border-radius:4px;background:color-mix(in srgb,var(--ink) 25%,transparent);transition:width .2s}.dkdots i.on{background:var(--ink);width:22px}
+.dkdeck{display:flex;gap:14px;overflow-x:auto;padding:4px 16px 18px;margin:0 -16px;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.dkdeck::-webkit-scrollbar{display:none}
+.dkc{scroll-snap-align:center;flex:0 0 82%;border:2.5px solid var(--ink);border-radius:18px;background:var(--card);box-shadow:5px 5px 0 var(--ink);padding:16px;display:grid;gap:10px;align-content:start;position:relative;min-height:380px}
+.dkc.today{border-color:var(--red,#FF5A1F)}
+.dkd{font:800 40px/.9 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.dks{font:700 13px "Space Mono",monospace;text-transform:uppercase;color:var(--red,#FF5A1F)}
+.dkn{position:absolute;top:14px;right:16px;font:800 28px "Barlow Condensed",sans-serif;color:color-mix(in srgb,var(--ink) 25%,transparent)}
+.dkc ol{margin:0;padding-left:22px;display:grid;gap:4px}.dkc li{font-size:15px}.dkc li span{color:var(--mut);font-size:13px;margin-left:6px;white-space:nowrap}
+.dkx{all:unset;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:3px 0}.dkx:focus-visible{outline:2px solid var(--ink)}
+.dkf{display:flex;gap:6px;flex-wrap:wrap}.dkf span{border:1.5px solid var(--ink);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:600}
+#dkmove .chips button{display:grid;gap:2px}#dkmove .chips small{font-size:11px;color:var(--mut);font-weight:400}
