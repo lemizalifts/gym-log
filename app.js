@@ -2966,11 +2966,31 @@ function regionPlan(w) {
 /* ================= ME =================
    Grouped sections with a sticky search (the jump bar went in 1.18.0: all sections fit on about one screen when closed). Sections start closed; the open ones are kept on this phone.
    Search hides every row whose text (or data-k words) does not hold all the typed words. */
-const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
+const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["coachlog", "Coach changes"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
 let meOpen = new Set(ls.get("gl.meOpen", [])), meSubDone = "", meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
 const meSec = (id, sub, body) => `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
 const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
 const chipsRow = (set, opts, cur) => `<div class="chips eq" style="--n:${opts.length}" data-set="${set}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(cur) === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
+/* GC16 coach patch notes (Kyle 17 Dec 22:11 ✅): a plain list of coach rule changes in Me > Coach changes, with a dot
+   until opened. Kyle's condition: a person sees a note only when the change touches their goals or something they track.
+   Tags: a goal code (muscle, strength, fatloss, fitness, cardio, health, sport, mobility), "all", or a tracked thing:
+   "nutri" (calories worked out by the app), "ready" (Readiness logged in the last 28 days), "cplan" (a cardio plan runs). */
+const COACH_NOTES = [   // [version, date, tags, note]: newest first; plain complete sentences (Kyle's text rule)
+  ["1.143.0", "2026-12-17", ["all"], "The \"Not up to it today?\" row at the bottom of the Today card has three choices. A blocked nose keeps training with 2 or more reps in reserve. Fever or aches stop training, then 3 easier sessions follow. Just run down turns on the low-priority day."],
+  ["1.138.0", "2026-12-17", ["cardio", "fitness", "sport", "cplan"], "Heavy leg training in the 48 hours before a long run, a test or an event now shows a note on the cardio plan."],
+  ["1.137.0", "2026-12-17", ["muscle"], "Five more muscles are counted: lower back, neck, hip flexors, shins and the soleus calf muscle."],
+  ["1.134.0", "2026-12-17", ["muscle"], "Muscle credits per exercise now follow growth and muscle activity research. Hard-set counts for some muscles changed, for example upper back and lats went up and adductors went down."],
+  ["1.125.0", "2026-12-16", ["all"], "The first exercise for each muscle group now gets a full warm-up ramp. Later exercises for the same muscles get a short one."],
+  ["1.116.0", "2026-12-16", ["cardio", "fitness", "health", "cplan"], "Cardio goals now start a weekly plan that builds the minutes week by week, with a test every few weeks."],
+  ["1.115.0", "2026-12-16", ["all"], "On assisted machines, less help now counts as progress. The coach suggests less help when you are stronger."],
+  ["1.107.0", "2026-12-16", ["muscle", "strength"], "A strength set (1 to 3 heavy reps) now counts as part of a hard set: 0.15 for each rep, at most half a set."]
+];
+const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x) || 0), 0);
+function myCoachNotes() {
+  const gs = settings.goals || [], has = t => t === "all" || gs.includes(t) || (t === "nutri" && settings.nutri === "auto") || (t === "cplan" && !!settings.cplan)
+    || (t === "ready" && (() => { const i = dailyIndexFor(today0()); for (let k = i; k > i - 28 && k >= 0; k--) if (dval(k, "AZ") !== "") return true; return false; })());
+  return COACH_NOTES.filter(n => n[2].some(has));
+}
 function viewMe() {
   // a link such as #me/wear opens its section once when you arrive; a later redraw (Refresh, weight saved) keeps what you opened
   if (ME_SECS.some(x => x[0] === subRoute) && meSubDone !== subRoute) { meSubDone = subRoute; if (!meOpen.has(subRoute)) { meOpen = new Set([subRoute]); ls.set("gl.meOpen", [subRoute]); } }
@@ -3013,6 +3033,8 @@ function viewMe() {
   h += meSec("quick", "Log a set from your home screen", quickRows());
   h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein. Turn off what you never track.</p><p class="sub">Fields with a note in brackets are extras. Track them if you like them: the coach does not use them, and an import still saves them when they are off.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}${EXTRA_F[f[0]] ? ` <small>(${esc(EXTRA_F[f[0]])})</small>` : ""}</button>`).join("")}</div>`).join("")}</div>`);
   h += spotifyRows();
+  { const ns = myCoachNotes(), nw = ns.filter(n => verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0"))).length;
+    if (ns.length) h += meSec("coachlog", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "Rule changes that touch your goals", `<p class="sub" data-k="coach changes rules notes">Changes to the coach rules that touch your goals or what you track. Other changes are left out.</p><div class="cnlist">${ns.map(n => `<div class="cn${verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0")) ? " new" : ""}" data-k="coach changes ${esc(n[3])}"><b>${esc(n[0])} · ${esc(fmtDate(new Date(n[1] + "T00:00:00")))}</b><p>${esc(n[3])}</p></div>`).join("")}</div>`); }
   h += meSec("app", `v${esc(CFG.version || "")} · ${queue.length ? queue.length + " waiting" : "all saved"}`, `
     <div class="f wide" data-k="google sheet spreadsheet id link"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet. <a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open it</a></span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"></div>
     <div class="f" data-k="data sync refresh reload saved offline"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
@@ -3056,6 +3078,7 @@ document.addEventListener("input", ev => { if (ev.target.id !== "meQ") return; m
 document.addEventListener("toggle", ev => {
   const s = ev.target; if (!s.matches || !s.matches("details.msec") || meQ) return;
   s.open ? meOpen.add(s.dataset.ms) : meOpen.delete(s.dataset.ms); ls.set("gl.meOpen", [...meOpen]);
+  if (s.dataset.ms === "coachlog" && s.open) { const top = myCoachNotes()[0]; if (top && verNum(top[0]) > verNum(ls.get("gl.notesSeen", "0"))) ls.set("gl.notesSeen", top[0]); }
 }, true);
 /* light / dark change: the new look grows out of the button that was tapped, as a ripple (Kyle, 13 Dec).
    Where the browser has no view transitions, or with reduced motion, the look changes at once. */
