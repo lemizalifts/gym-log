@@ -475,6 +475,7 @@ svg.heat text{font:700 11px "Space Mono",monospace;fill:var(--mut);letter-spacin
 .modenote{font:700 10px/1 "Space Mono",monospace;color:var(--orange,#FF5A1F);text-transform:uppercase}
 .set .n{all:unset;cursor:pointer;font:700 20px "Barlow Condensed",sans-serif;color:var(--mut);display:flex;flex-direction:column;align-items:flex-start;line-height:1}
 .set .n small{font:700 11px "Space Mono",monospace;color:var(--pink,#FF2E7E)}
+.set .n small .pw{display:block;font-size:8px;letter-spacing:-.02em}
 .plates{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:10px;font-size:13px}
 .plates b{font:700 11px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.06em;margin-right:4px}
 .pl{font-style:normal;font:700 13px/1 "Barlow Condensed",sans-serif;padding:6px 5px;border-radius:3px;background:var(--ink);color:var(--bg);min-width:26px;text-align:center}
