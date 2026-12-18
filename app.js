@@ -938,18 +938,22 @@ function viewToday() {
   const hr = new Date().getHours(), openKey = !isToday ? "" : hr < 11 ? "morning" : hr < 19 && !noTrain ? "training" : "day";
   const sdone = !!(pcode && dayDone(p.week, pcode)), parts = dayParts(i), allDone = parts.every(q => q[1]);
   const rd = sdone ? { lvl: "done", text: allDone ? "Everything logged. Eat well, sleep 8 h, grow." : "Session done. Now food, protein and sleep." } : readiness(i, pcode, p?.week);
+  const tl = !document.documentElement.classList.contains("dsk");   // TL14 (Kyle 18 Dec): the phone Today is a ring row and a timeline; the desktop page keeps its own grid
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
   let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}">${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Low-priority day on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use low-priority day</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
-    <div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>${isToday && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
-  if (isToday && !(p && p.pre)) h = greetLine() + h;   // TD1 (lab 2)
+    ${tl ? "" : `<div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>`}${isToday && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
+  const lead = privacyLine() + pracOffer() + (isToday && !(p && p.pre) ? greetLine() : "");   // BS73: offered once, on first use. TD1 (lab 2): greeting
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>Nothing here but us chickens</b>
     <div class="ready">Your first session is ${esc(fmtDate(start))}. Until then there is nothing to do. Look around, and log a check-in below if you like.</div></div></div></section>`;
-  h = privacyLine() + pracOffer() + h;   // BS73: offered once, on first use
-  h += nudges(i, isToday);
+  const notes = todayNotes(i, isToday), noteRows = k => tl ? notes.rows.filter(x => x[0] === k).map(tnoteRow).join("") : "";
+  let planH = h; if (tl && noteRows("session")) planH = planH.replace(/<\/section>$/, noteRows("session") + "</section>");
+  const secH = {};
+  if (!tl) planH += notes.card + notes.rows.map(([, k, t, d, href]) => `<a class="nudge n-${k}" href="${href}"><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></a>`).join("");
   for (const [key, title, sub] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;   // nothing to train before the first session or on a rest day
     const [n, tot] = secCount(i, key);
-    h += `<details class="sec" data-sec="${key}" ${((key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span></summary><div class="secbody">`;
+    if (tl && key === "morning" && !nightAuto.has(dayKey(i)) && sigOff(i) && !markOf(i).none) { nightAuto.add(dayKey(i)); secOpened.add(dayKey(i) + "|morning"); }
+    h = `<details class="sec" data-sec="${key}" ${(!tl && (key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (tl && secOpened.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span>${noteRows(key)}</summary><div class="secbody">`;
     if (key !== "day") h += pasteSec === key && pasteOpen ? pasteCard(i) : pasteTile(key);   // Kyle 18 Dec: a clear button where the numbers go
     let buf = [];
     const flushBuf = () => { if (buf.length) h += `<div class="g2">${buf.join("")}</div>`; buf = []; };
@@ -964,7 +968,16 @@ function viewToday() {
     { const sec0 = h.lastIndexOf("<details"); if (key === "morning" && !h.includes("nightask", sec0)) h += nightAsk(i); if (key === "day" && !h.includes("nightfood", sec0)) h += nightFood(i); }
     const sk = fieldsOf(key, i).some(f => f.length > 1 && skippedF(i, f[0]) && dval(i, f[0]) === "");
     h += n < tot ? `<button type="button" class="linkbtn skiprest" data-act="skiprest" data-sec="${key}">Not today: count the empty ones as done</button>` : sk ? `<button type="button" class="linkbtn skiprest" data-act="unskip" data-sec="${key}">Undo "not today"</button>` : "";
-    h += `</div></details>`;
+    h += `</div></details>`; secH[key] = h;
+  }
+  if (!tl) h = lead + planH + SECS.map(([k]) => secH[k] || "").join("");
+  else {
+    const nowK = !isToday ? "" : hr < 11 ? "morning" : hr < 19 ? "session" : "day";
+    const ring = (k, label, n, tot, txt) => `<div class="c-${k}">${tRing(n, tot)}<span><b>${label}</b><em>${txt || n + " of " + tot}</em></span></div>`;
+    const rings = [secH.morning ? ring("morning", "Morning", ...secCount(i, "morning")) : "", pcode ? ring("session", "Session", sdone ? 1 : 0, 1, sdone ? "Done" : "To do") : "", secH.training ? ring("training", "Training", ...secCount(i, "training")) : "", secH.day ? ring("day", "Food", ...secCount(i, "day")) : ""].join("");
+    const node = (k, time, body) => body ? `<div class="tnode c-${k}${k === nowK ? " now" : ""}" data-node="${k}"><div class="tdot"></div><div class="ttime">${time}${k === nowK ? " · now" : ""}</div><div class="tslot">${body}</div></div>` : "";
+    h = lead + `<div class="tprog" role="img" aria-label="Today's progress: ${parts.filter(q => q[1]).length} of ${parts.length} parts done"><div class="tprogr">${rings}</div></div>
+      <div class="tline">${node("morning", "Morning", secH.morning)}${node("session", pcode ? "Session" : "Plan", planH)}${node("training", "After the session", secH.training)}${node("day", "Evening", (secH.day || "") + notes.card)}</div>`;
   }
   $("view").innerHTML = h;
   if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => { dayStamp(); celebrate(document.querySelector(".plancard"), 46, true); }, 350); }
@@ -1264,16 +1277,21 @@ function readiness(i, code, w) {
   return null;
 }
 /* contextual cards on Today: surface deeper features when they matter */
-function nudges(i, isToday) {
-  if (!isToday) return "";
+/* The small notices of Today. rows = [step, kind, title, text, link]; card = the Sunday review card (D19).
+   On the phone each row sits inside the box of its step (TL14); on the desktop page they are cards under the plan. */
+function todayNotes(i, isToday) {
+  if (!isToday) return { rows: [], card: "" };
   const out = [], rd = ((Math.round((today0() - start) / dayMs) % 7) + 7) % 7, rw = reviewWeekDefault();   // review day = last day of their block week, and the day after
   let rvc = "";
   if (rw >= 1 && (rd === 6 || rd === 0)) rvc = reviewDayCard(rw);   // D19 = DVD (Kyle 18 Dec, phone): compact Sunday review card
-  if (settings.source === "Whoop" && dval(i, "U") === "") out.push(["whoop", "Import last night's Whoop data", "Fills sleep and recovery for today.", "#me/wear"]);
+  if (settings.source === "Whoop" && dval(i, "U") === "") out.push(["morning", "whoop", "Import last night's Whoop data", "Fills sleep and recovery for today.", "#me/wear"]);
   const prs = rows.filter(x => loggedSets(x) && isPR(x) && tkey(x) >= (planFor(today0())?.week || 0) * 10 - 10);
-  if (prs.length) out.push(["pr", prs.length + " new best" + (prs.length > 1 ? "s" : "") + " recently", prs.slice(0, 3).map(x => shortName(x)).join(" · "), "#progress/strength"]);
-  return rvc + out.map(([k, t, d, href]) => `<a class="nudge n-${k}" href="${href}"><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></a>`).join("");
+  if (prs.length) out.push(["session", "pr", prs.length + " new best" + (prs.length > 1 ? "s" : "") + " recently", "Tap to view them.", "#progress/strength"]);
+  return { rows: out, card: rvc };
 }
+const tnoteRow = ([, k, t, d, href]) => `<a class="tnote n-${k}" href="${href}"><span><b>${esc(t)}</b><em>${esc(d)}</em></span><i aria-hidden="true">›</i></a>`;
+/* TL14: a progress ring. The track is grey; the arc takes the colour of its step (CSS --sc). */
+const tRing = (n, tot, sz = 30) => { const r = sz / 2 - 4, c = 2 * Math.PI * r; return `<svg class="tring" width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" aria-hidden="true"><circle cx="${sz / 2}" cy="${sz / 2}" r="${r}"/><circle cx="${sz / 2}" cy="${sz / 2}" r="${r}" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - (tot ? Math.min(1, n / tot) : 0))).toFixed(2)}" transform="rotate(-90 ${sz / 2} ${sz / 2})"/></svg>`; };
 /* D19 = DVD: the Sunday review as one compact card on Today. Steps go to pages the app has now. "Next week's sets" is done
    when every group has ADD, HOLD or CUT; the other steps count as done once opened from this card (gl.rvsteps). */
 function reviewDayCard(rw) {
@@ -1281,8 +1299,7 @@ function reviewDayCard(rw) {
   const st = [["read", "Read your week", "#progress/review"], ["sets", "Next week's sets", "#progress/review"], ["plan", "Next week's plan", "#plan/week"], ["goals", "Goals", "#me/targets"], ["tape", "Measure", "#progress/body"], ["gyms", "Gym days", "#me/gyms"]]
     .map(([k, t, href]) => ({ k, t, href, done: k === "sets" ? setsDone : !!seen[k] }));
   const n = st.filter(x => x.done).length, nx = st.find(x => !x.done); if (!nx) return "";
-  const left = st.length - n, mins = left * 2;
-  return `<section class="card rvday" data-rvw="${rw}"><div class="nutlabel">Sunday review · week ${rw}</div><b class="rvdh">${n} of ${st.length} done · about ${mins} minutes left</b>
+  return `<section class="card rvday" data-rvw="${rw}"><div class="nutlabel">Sunday review · week ${rw}</div><b class="rvdh">${n} of ${st.length} done</b>
     <div class="rvdbar"><i style="width:${Math.round(n / st.length * 100)}%"></i></div>
     <div class="rvdchips">${st.map((x, i) => `<a href="${x.href}" data-rvstep="${x.k}" class="${x.done ? "done" : x === nx ? "now" : ""}">${x.done ? "✓" : i + 1}. ${esc(x.t)}</a>`).join("")}</div>
     <p class="sub">Next: ${esc(nx.k === "sets" ? "pick ADD, HOLD or CUT for each group. Accept all takes one tap." : nx.t + ".")}</p>
@@ -1325,6 +1342,9 @@ function updateSecTicks() {
 /* D2: when the last field of an open check-in section is filled, the section folds shut and its tick is stamped, so the
    rest of the day moves up. It stays shut on this day until the person opens it again. */
 const secFolded = new Set();
+/* TL14: on the phone timeline every box starts closed; one the person opens stays open through re-renders */
+const secOpened = new Set(), nightAuto = new Set();   // nightAuto: the Morning box opens once by itself when the night question waits
+document.addEventListener("toggle", ev => { const d = ev.target; if (!d.matches || !d.matches("details.sec") || route !== "today") return; const k = dayKey(tDay) + "|" + d.dataset.sec; if (d.open) secOpened.add(k); else secOpened.delete(k); }, true);
 function secFold(d) {
   const key = dayKey(tDay) + "|" + d.dataset.sec; secFolded.add(key);
   const tk = d.querySelector(".tick");
@@ -3828,6 +3848,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.185.0", "2026-12-18", "On a phone, Today shows four progress rings and your day as a timeline of boxes that you tap to open."],
   ["1.184.0", "2026-12-18", "Progress shows your records as one thin strip, and a new badge appears as a small tab at the top."],
   ["1.183.0", "2026-12-18", "On a phone, Plan > Program shows your days as cards, and you can hold an exercise to move it."],
   ["1.182.0", "2026-12-18", "Coaches can open a lifter's shared sheet to view it without changing it."],
