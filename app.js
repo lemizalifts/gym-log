@@ -851,6 +851,13 @@ const hiddenF = c => (settings.hideF || []).includes(c);
 const skipKey = i => "gl.skip." + i, skippedF = (i, c) => (ls.get(skipKey(i), []) || []).includes(c);
 function secCount(i, key) { const fs = fieldsOf(key, i).filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "text" && !hiddenF(f[0]));   /* free-text Notes are optional: they never count toward done */ return [fs.filter(f => dval(i, f[0]) !== "" || skippedF(i, f[0])).length, fs.length]; }
 
+/* TD1 (lab 2): a greeting by the time of day, written out letter by letter the first time in each part of the day */
+function greetLine() {
+  const hr = new Date().getHours(), part = hr < 5 ? "evening" : hr < 12 ? "morning" : hr < 18 ? "afternoon" : "evening";
+  const nm = (settings.name || "").trim().split(/\s+/)[0], txt = "Good " + part + (nm ? ", " + nm : "") + ".";
+  const key = today0().getTime() + part, fresh = ls.get("gl.greet", "") !== key && !reduceMotion; if (fresh) ls.set("gl.greet", key);
+  return `<p class="greet${fresh ? " typing" : ""}" style="--n:${txt.length}"><span>${esc(txt)}</span></p>`;
+}
 function viewToday() {
   const t0 = today0();
   if (tDay == null) tDay = Math.min(Math.max(0, dailyIndexFor(t0)), D.daily.length - 1);
@@ -869,6 +876,7 @@ function viewToday() {
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
   let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}">${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Low-priority day on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use low-priority day</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
     <div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>${isToday && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
+  if (isToday && !(p && p.pre)) h = greetLine() + h;   // TD1 (lab 2)
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>Nothing here but us chickens</b>
     <div class="ready">Your first session is ${esc(fmtDate(start))}. Until then there is nothing to do. Look around, and log a check-in below if you like.</div></div></div></section>`;
   h = privacyLine() + pracOffer() + h;   // BS73: offered once, on first use
@@ -3280,7 +3288,7 @@ function viewPlan() {
   if (sub === "import") { $("view").innerHTML = viewImport(); return; }
   if (sub === "week") {
     const base = w === 0 ? dateForIndex(0) : dateForIndex((w - 1) * 7 + 4);
-    h += `<section class="card"><h2>${w === 0 ? "Intro days" : "Week " + w}</h2><div class="plist">`;
+    h += `<section class="card ${w > 0 && isDl(w) ? "dlweek" : ""}"><h2>${w === 0 ? "Intro days" : "Week " + w}${w > 0 && isDl(w) ? ` <span class="dlchip">Deload week</span>` : ""}</h2><div class="plist">`;   // PL3 (lab 2): a deload week looks lighter
     const days = w === 0 ? 4 : 7;
     for (let k = 0; k < days; k++) {
       const dt = new Date(base.getTime() + k * dayMs), c = w === 0 ? codes[k] : planFor(dt)?.code, isT = dt.getTime() === today0().getTime();
@@ -4527,6 +4535,12 @@ document.addEventListener("change", ev => { const i = ev.target.closest && ev.ta
   const x = rows[+cardEl.dataset.i], t = i.dataset.fnum, v = Math.max(0, Math.min(+i.dataset.max || 99, Math.round(num(i.value) || 0))), f = String(x.flag || "").split(/\s+/).filter(Boolean).filter(z => !new RegExp("^" + t + "\\d").test(z));
   x.flag = (v ? [...f, t + v] : f).join(" "); keepTyped(cardEl, () => { cardEl.outerHTML = card(x, rows.indexOf(x)); }, x); writeLog(x, "flags"); });   // drawn again so the rest-pause badge shows; typed reps stay
 function rollSnap() { document.querySelectorAll(".roll").forEach(r => { const on = r.querySelector(".on") || r.children[r.dataset.roll === "SH" ? 9 : 2]; if (on) r.scrollLeft = on.offsetLeft - r.clientWidth / 2 + on.offsetWidth / 2; }); }
+/* TR6 (lab 2): after a swap the card turns over once, so the change of exercise is seen and not missed */
+function swapFlip(x) {
+  if (reduceMotion) return;
+  const el = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (!el || !el.animate) return;
+  el.animate([{ transform: "perspective(900px) rotateY(-88deg)", opacity: .3 }, { transform: "perspective(900px) rotateY(8deg)", opacity: 1, offset: .7 }, { transform: "none" }], { duration: 480, easing: "cubic-bezier(.3,.9,.4,1)" });
+}
 /* keep a swap in later weeks (Kyle 15 Dec: the D2 card still said T-bar row although he uses another machine every week).
    Later rows of the same day and the same planned lift, with no sets logged, take the new exercise. */
 const laterSlots = x => x.week >= 1 ? rows.filter(y => y !== x && y.week > x.week && y.day === x.day && y.orig === x.orig && !loggedSets(y)) : [];
@@ -4709,7 +4723,7 @@ document.addEventListener("change", async ev => {
   if (el.dataset.a === "notes" || el.dataset.a === "swap") {
     if (el.dataset.a === "swap" && el.value === "__other") { el.value = ""; openPicker("swap", x); return; }
     if (el.dataset.a === "swap" && el.value === "__undo") { el.value = ""; await setPlain(x, x.orig, ""); return; }
-    if (el.dataset.a === "swap") { if (!el.value) return; const nm = el.value; el.value = ""; await swapTo(x, nm); return; }   // the card becomes the new exercise at once (was: a note only, so sets still counted for the old one)
+    if (el.dataset.a === "swap") { if (!el.value) return; const nm = el.value; el.value = ""; await swapTo(x, nm); swapFlip(x); return; }   // the card becomes the new exercise at once (was: a note only, so sets still counted for the old one)
     x.notes = cardEl.querySelector("[data-a=notes]").value.trim();
     await writeLog(x, "flags");
     const fb = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fb`); if (fb) fb.innerHTML = feedback(x);
