@@ -3613,7 +3613,8 @@ function viewMe() {
     <div class="f" data-k="block date monday week start"><label for="pStart">Week 1 start<span class="u">A Monday. Move it if you miss days.</span></label><input id="pStart" type="date" data-act="start" value="${esc(tgt("Week 1 start"))}"></div>`);
   h += meSec("look", `${esc(skin)} · ${esc((settings.theme || "auto")[0].toUpperCase() + (settings.theme || "auto").slice(1))}`, `
     <div class="f wide" data-k="dark mode light mode night"><label>Light or dark<span class="u">Auto follows your phone.</span></label>${chipsRow("theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], settings.theme || "auto")}</div>
-    ${themeRow()}`);
+    ${themeRow()}${dskCan() ? `
+    <div class="f wide" data-k="desktop website layout phone layout computer pc"><label>Layout on this computer<span class="u">Website uses the side bar and wide pages. Phone shows the app as it looks on a phone. This only changes this computer.</span></label><div class="chips eq" style="--n:2">${[["0", "Website"], ["1", "Phone"]].map(([v, l]) => `<button type="button" data-act="phonelay" data-v="${v}" class="${String(+!!ls.get("gl.phonelay", false)) === v ? "on" : ""}">${l}</button>`).join("")}</div></div>` : ""}`);
   h += meSec("access", accSub(), accRows());
   h += meSec("gyms", gyms().length ? gyms().length + (gyms().length === 1 ? " gym" : " gyms") + " · kept in your sheet" : "None yet", gymRows());
   h += meSec("wear", esc(src || "Not set"), `
@@ -3932,6 +3933,7 @@ document.addEventListener("click", async ev => {
   if (act === "shpuse") { useSharedPlan(($("shpLink") || {}).value); return; }
   if (act === "deleteall") { deleteAll(); return; }
   if (act === "appupdate") { location.reload(); return; }
+  if (act === "phonelay") { ls.set("gl.phonelay", b.dataset.v === "1"); dskSet(); render(); return; }
   if (act === "flush") return flush();
   if (act === "drop") { queue.shift(); ls.set("gl.queue", queue); syncBadge(); flush(); return; }   // only the change Google refused; the sets behind it still save
   if (act === "reload") { await refresh(true); return; }
@@ -8447,8 +8449,11 @@ document.addEventListener("click", async ev => {
    Then html gets the class "dsk" (all of desktop.css hangs on it), a side bar with sub-pages replaces the tab bar, and
    after each render a few pages get extra PC parts. Picked layouts: ND, D1A, D2B/DT1, D3C, SBD two columns, D6A, DW2,
    D9C, D12B (decisions page). Nothing here runs on a phone: every function returns at once when DSK is false. */
+// D0 (option A): a browser on a PC can show the website layout; Me > Look and feel > "Layout on this computer" can keep the phone layout.
+// The choice is kept on this computer only (not in the sheet), so other computers and phones are not changed.
+const dskCan = () => dskMQ.matches && !(navigator.standalone || matchMedia("(display-mode: standalone)").matches);
 function dskSet() {
-  const on = dskMQ.matches && !(navigator.standalone || matchMedia("(display-mode: standalone)").matches);
+  const on = dskCan() && !ls.get("gl.phonelay", false);
   if (on === DSK) return;
   DSK = on; document.documentElement.classList.toggle("dsk", on);
   if (!on) { $("side")?.remove(); $("dtop")?.remove(); document.querySelectorAll("#view>.tside,#view>.tinfo,#view>.dwk").forEach(e => e.remove()); }

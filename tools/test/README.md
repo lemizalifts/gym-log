@@ -56,6 +56,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | program-folds | D22 = DP1: Program days fold (today open), no trend line, phone rows in 2 lines fit one screen, web table adds Muscles, Rest, Best e1RM, Next target |
 | cardio-week | D24 = DC3: Plan > Cardio opens with the plan and this week day by day (done, planned, leg day); hard cardio off leg days and the day before; Quick log second; web plan full width + 3 columns |
 | today-me-web | Kyle 18 Dec web notes: rest-day Today in 2 wide columns with compact boxes (label left, 132 px box right); Me fills the page; PC wait screen centred with no side bar; phone unchanged |
+| phone-layout-switch | D0 option A: on a PC, Me > Look and feel > "Layout on this computer" keeps the phone layout (kept on that computer only, survives a reload); no row on a phone |
 | empty-strength-sbd | Kyle 18 Dec: empty Strength score shows the body map and every muscle "Not ranked yet"; SBD works without a logged session from typed bests (settings.pl.start) |
 | strength-d16 | D16: Strength page with plateau finder, records calendar, forecast, lifetime totals, variants and gyms, anchor lifts from the log, competition place; phone tabs Lifts / Records / Compete / Totals; web shows every card |
 | exercise-page | D23 = DE3: exercise page at #plan/ex from the history sheet: key numbers, estimated max by week with sets, rep maxes, history, muscles, setup, swaps; web 2 columns |
