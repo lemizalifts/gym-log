@@ -1,0 +1,48 @@
+# SC26: one-tap rollback. Actions > Rollback > Run workflow, type a version (for example 1.143.0) or a commit,
+# and that version of the app is deployed to Pages again in about 2 minutes. main is not changed, so the next merge
+# deploys the newest version again. Sheet changes made by the newer version stay in the sheets.
+# Needs Settings > Pages > Source = GitHub Actions (the same as the Deploy workflow).
+name: Rollback
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (1.143.0) or commit to deploy again"
+        required: true
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.dep.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Find the commit
+        id: find
+        env:
+          WANT: ${{ inputs.version }}
+        run: |
+          if git rev-parse --verify --quiet "$WANT^{commit}" >/dev/null; then SHA=$(git rev-parse "$WANT^{commit}");
+          else SHA=$(git log --format=%H -1 --grep="^$WANT:" origin/main); fi
+          if [ -z "$SHA" ]; then echo "No commit found for $WANT"; exit 1; fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"; git checkout -q "$SHA"; grep -o 'version: *"[^"]*"' config.js || true
+      - name: Copy only the app files
+        run: |
+          mkdir _site
+          git ls-files -z | grep -zv -E '^(tools/|\.github/|node_modules)' | xargs -0 -I{} cp --parents {} _site/
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: dep
+        uses: actions/deploy-pages@v4

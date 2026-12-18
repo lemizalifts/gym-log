@@ -23,7 +23,7 @@ const { open, check } = require('../lib.js');
     return { merged: await mergeRemote(x), s0: x.s[0].reps }; })()`);
   check('BS92: a set this device already knew is not taken back (an edit on this device wins)', !g2.merged && g2.s0 === '7', g2);
   const src = await h.ev(`[saveTapeLocal.toString(), (typeof uploadPhoto === "function" ? uploadPhoto.toString() : "")].join("\\n")`);
-  check('BS93: tape measurements use the local day, not the UTC day', /isoDay\(new Date\(\)\)/.test(src) && !/toISOString\(\)\.slice\(0, 10\)/.test(src), '');
+  check('BS93: tape measurements use the local day, not the UTC day', /isoDay\((new Date\(\)|today0\(\))\)/.test(src) && !/toISOString\(\)\.slice\(0, 10\)/.test(src), '');
   const all = require('fs').readFileSync(require('path').join(__dirname, '../../../app.js'), 'utf8');
   check('BS93: no date key in the app comes from new Date().toISOString()', !/new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/.test(all), '');
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();

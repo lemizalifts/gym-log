@@ -1817,3 +1817,40 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 
 /* 1.144.0: BS82 paused session bar on Train */
 .pausebar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+
+/* 1.144.0: BS72 "Not today" on the coach line */
+.coach .ntbtn{font-size:13px;margin-left:6px;font-weight:500}
+.ntline{margin-top:6px;font-size:13px}.ntline .chips{margin-top:4px}
+
+/* 1.144.0: BS73 practice session bar */
+#pracbar{position:fixed;left:8px;right:8px;bottom:calc(var(--tabh,58px) + env(safe-area-inset-bottom) + 8px);z-index:55;background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:13px}
+#pracbar .pbhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#pracbar .pbhead span{color:var(--mut);flex:1}
+#pracbar .pbhead .btn{height:32px;min-height:0;padding:0 10px;font-size:12px}
+#pracbar ol{margin:6px 0 0;padding-left:18px}#pracbar li.ok{color:var(--mut);text-decoration:line-through}
+body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
+
+/* 1.144.0: GC14 best value lifts */
+.valg{margin-top:10px}.valg h3{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.valrow{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.valrow small{grid-column:1/-1;color:var(--mut);font-size:12px}
+
+/* 1.144.0: BS86 session headline in the plan list */
+.dayrow b .hl{display:block;font-weight:400;font-size:12px;color:var(--mut);margin-top:1px}
+
+/* 1.144.0: BS27 exercise dex */
+.dexcard [data-dexq]{margin:8px 0}
+.dexg h3{margin:12px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em}.dexg h3 span{color:var(--mut);text-transform:none;letter-spacing:0;font-weight:400}
+.dexe{display:grid;gap:1px;padding:6px 0 6px 10px;border-left:3px solid var(--line);margin:4px 0}
+.dexe.lv2{border-left-color:var(--amb)}.dexe.lv3{border-left-color:var(--ink)}
+.dexe small{color:var(--mut);font-size:12px}.dexlv{font-size:12px}.dexnext{font-style:italic}
+/* BS26 technique tree */
+.techcard .tech{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line,#ddd)}
+.techcard .tech b{font-size:14px}
+.techcard .techst{font-size:12px;opacity:.75}
+.techcard .tech.used .techst{color:var(--grn,#2a8a3a);opacity:1}
+.techcard .tech.now .techst{font-weight:600;opacity:1}
+.techcard .tech.later{opacity:.7}
+.hclist{margin:6px 0 10px 18px;display:grid;gap:6px;font-size:13px}
+/* BS97 privacy-changed line */
+.privline{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:8px;font-size:13px;color:var(--mut)}
+.privline span{flex:1}.privline a{font-weight:600;white-space:nowrap}.privline .x{background:none;border:0;font-size:18px;color:var(--mut);padding:0 4px}

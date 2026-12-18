@@ -1,15 +1,26 @@
 // Network first for the app files (so updates show at once), cache as the fallback when offline.
-const CACHE = "gymnut-v177";
+const CACHE = "gymnut-v178";
 const SHELL = ["./", "./index.html", "./app.css", "./desktop.css", "./app.js", "./exercises.js", "./standards.js", "./rules.js", "./comp.js", "./gem.js", "./pfx.js", "./facts.js", "./config.js", "./manifest.webmanifest",
   "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./fonts/barlow-condensed-latin-600-normal.woff2",
   "./fonts/barlow-condensed-latin-700-normal.woff2", "./fonts/inter-latin-400-normal.woff2",
   "./fonts/inter-latin-500-normal.woff2", "./fonts/inter-latin-600-normal.woff2", "./fonts/dela-gothic-one-latin-400-normal.woff2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+// SC1: on weak signal a request can hang for a long time before it fails. After 2.5 seconds the phone's copy is used;
+// the network request goes on in the background and updates the copy for the next open.
+// After one time-out the line counts as slow for 30 seconds: the next files come from the copy at once,
+// or an open with 12 files would wait 12 x 2.5 seconds.
+const WAIT_MS = 2500, SLOW_MS = 30000; let slowUntil = 0;
+const fromCache = req => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match("./index.html"));
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin) return;
   // cache: "no-cache" asks GitHub if the file changed (GitHub otherwise lets phones keep files for 10 min).
-  e.respondWith(fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); } return r; })
-    .catch(() => caches.match(e.request, {ignoreSearch: true}).then(r => r || caches.match("./index.html"))));
+  const net = fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); } return r; });
+  e.waitUntil(net.catch(() => {}));
+  e.respondWith(new Promise(done => {
+    let over = false;
+    const t = setTimeout(() => caches.match(e.request, { ignoreSearch: true }).then(r => { if (r && !over) { over = true; slowUntil = Date.now() + SLOW_MS; done(r); } }), Date.now() < slowUntil ? 0 : WAIT_MS);
+    net.then(r => { slowUntil = 0; if (!over) { over = true; clearTimeout(t); done(r); } }, () => { if (!over) { over = true; clearTimeout(t); done(fromCache(e.request)); } });
+  }));
 });
