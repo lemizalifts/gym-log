@@ -185,3 +185,9 @@ html.dsk[data-r=today] details.sec .f.tile>.pmrow{display:flex;gap:6px;padding:0
 /* Kyle 18 Dec 14:22: Me fills the page */
 html.dsk[data-r=me] #view{max-width:none}
 @media (min-width:1700px){html.dsk[data-r=me] #view>details.msec[open] .secbody{columns:3}}
+/* Setup and sign-in wait screens on a PC: no side bar or top band; the lockup, text and spinner sit centred together */
+html.dsk:has(#view>.splash) #side,html.dsk:has(#view>.splash) .top{display:none}
+html.dsk:has(#view>.splash) #app{margin-left:0}
+html.dsk #view:has(>.splash){display:block;max-width:none}
+html.dsk #view>.splash{max-width:460px;margin:0 auto;text-align:center}
+html.dsk #view>.splash .lockup{margin:0 auto 18px}
