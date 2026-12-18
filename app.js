@@ -7598,20 +7598,43 @@ function loadPicker() {
   return pickerP;
 }
 // opens Google's file window on spreadsheets; ids = the files to show first. Resolves the picked file id, or "" on cancel.
-async function pickSheet(ids, title) {
+// opt.convert: an Excel or OpenDocument file is copied as a new Google Sheet and the copy's id is resolved.
+async function pickSheet(ids, title, opt = {}) {
   const t = token(60); if (!t) { signIn(false); return ""; }
   if (!CFG.pickerKey) throw new Error("The Google file window is not set up (config.js pickerKey).");
   await loadPicker();
-  return new Promise(res => {
+  return new Promise((res, no) => {
     const view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setMode(google.picker.DocsViewMode.LIST);
     const want = (ids || []).filter(Boolean); if (want.length) view.setFileIds(want.join(","));
     new google.picker.PickerBuilder().addView(view).setOAuthToken(t).setDeveloperKey(CFG.pickerKey).setAppId(PICK_APP)
       .setTitle(title || "Pick your training sheet").setCallback(d => {
-        if (d.action === google.picker.Action.PICKED) res((d.docs && d.docs[0] && d.docs[0].id) || "");
+        if (d.action === google.picker.Action.PICKED) {
+          const doc = (d.docs && d.docs[0]) || {};
+          // Google's window also lists Excel files, but the Sheets API cannot open them (400 "not supported for this document")
+          if (doc.mimeType && doc.mimeType !== GSHEET) {
+            if (opt.convert && XL_TYPES.includes(doc.mimeType)) return xlCopy(doc).then(res, no);
+            return no(new Error("That file is an Excel file, not a Google Sheet. Pick a Google Sheet here."));
+          }
+          res(doc.id || "");
+        }
         else if (d.action === google.picker.Action.CANCEL) res("");
       }).build().setVisible(true);
   });
 }
+const GSHEET = "application/vnd.google-apps.spreadsheet";
+const XL_TYPES = ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "application/vnd.oasis.opendocument.spreadsheet", "text/csv"];
+// Drive copies the file and converts it to a Google Sheet. The original file stays as it is. drive.file allows it, because the user picked the file.
+async function xlCopy(doc) {
+  setupSay("Converting your Excel file to a Google Sheet…");
+  const name = String(doc.name || "Training sheet").replace(/\.(xlsx|xlsm|xls|ods|csv)$/i, "") + " (Gym Nut)";
+  let r;
+  try { r = await gfetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(doc.id) + "/copy?fields=id,mimeType", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, mimeType: GSHEET }) }); }
+  catch (_) { throw new Error("The app could not convert that file. " + XLSX_TIP); }
+  const j = await r.json().catch(() => ({}));
+  if (!j.id || (j.mimeType && j.mimeType !== GSHEET)) throw new Error("The app could not convert that file. " + XLSX_TIP);
+  return j.id;
+}
+const XLSX_TIP = "You can also do it yourself: open the file in Google Drive or the Google Sheets app, choose File, then Save as Google Sheets, and pick the new copy here.";
 const PICK_TIP = "If Google says you do not have access, your browser is blocking Google's sign-in inside this page. In Firefox, tap the shield or lock icon in the address bar and turn off Enhanced Tracking Protection for this site. In Chrome, Edge or Samsung Internet, allow third-party cookies for this site. If you opened the link inside WhatsApp, Instagram or another app, open it in your browser instead.";
 function pickBanner(msg) {
   $("banner").dataset.kind = "pick";
@@ -7651,7 +7674,7 @@ function showSheetSetup(msg) {
   $("tabs").hidden = true; $("top").innerHTML = "";
   $("view").innerHTML = `<div class="splash setup"><img src="icons/lockup.svg" class="lockup" alt="">
     <h1>Your training sheet</h1>
-    <p>Pick the Google Sheet you track in now. The app adds its own tabs to it and never changes yours. It can open only the sheets you pick and the ones it makes.</p>
+    <p>Pick the Google Sheet or Excel file you track in now. An Excel file is copied as a new Google Sheet first, and the Excel file stays as it is. The app adds its own tabs to the sheet and never changes yours. It can open only the sheets you pick and the ones it makes.</p>
     ${msg ? `<p class="msg warn">${esc(msg)}</p>` : ""}
     <button class="btn full" type="button" data-act="usesheet">Pick my sheet</button>
     <p class="hint pktip">${esc(PICK_TIP)}</p>
@@ -7698,7 +7721,7 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=usesheet],[data-act=newsheet],[data-act=setupagain]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "setupagain") return location.reload();
   let from = "";
-  if (b.dataset.act === "usesheet") { try { from = await pickSheet(settings.sheetFrom ? [settings.sheetFrom] : []); } catch (e) { return showSheetSetup(e.message); } if (!from) return; settings.sheetFrom = from; saveSettings(); }
+  if (b.dataset.act === "usesheet") { try { from = await pickSheet(settings.sheetFrom ? [settings.sheetFrom] : [], "", { convert: true }); } catch (e) { return showSheetSetup(e.message); } if (!from) return; settings.sheetFrom = from; saveSettings(); }
   const done = await setupSheet(from); if (!done) return;
   if (done === "same") ls.set("gl.onboarded", 1);   // their own Gym Nut sheet: a returning user on a new device skips onboarding
   if (from && done !== "same") { setupSay("Copying your old sets…"); try { await loadAll(); } catch (_) {} await importOwnTabs(); }   // no extra step: read their tabs straight away
