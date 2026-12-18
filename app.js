@@ -2698,7 +2698,7 @@ function bwProjection(avg, tIdx) {
   const k = a.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / sxx, last = avg[avg.length - 1];
   return { from: last, to: [last[0] + 14, last[1] + k * 14], rate: k * 7 };
 }
-function lineChart(pts, avg, proj) {
+function lineChart(pts, avg, proj, band) {
   const W = 340, H = 140, L = 30, R = 8, T = 10, B = 22;
   const all = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[1]); if (!all.length) return `<div class="empty" style="padding:20px">No weigh-ins yet.</div>`;
   const xs = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 6);
@@ -2710,6 +2710,8 @@ function lineChart(pts, avg, proj) {
   for (let g = 0; g <= 2; g++) { const yv = y0 + (y1 - y0) * g / 2; s += `<line x1="${L}" x2="${W - R}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="var(--line)"/><text x="${L - 4}" y="${Y(yv) + 4}" text-anchor="end">${yv.toFixed(1)}</text>`; }
   s += pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.5" fill="var(--mut)" opacity=".6"/>`).join("");
   if (avg.length > 1) s += `<polyline fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round" points="${avg.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>`;
+  if (proj && band && band.lo != null && band.hi != null) { const wk = (proj.to[0] - proj.from[0]) / 7, f = proj.from;   // DY1: goal range, from today at the target gain rates
+    const yl = f[1] + band.lo * wk, yh = f[1] + band.hi * wk; s += `<polygon class="goalband" points="${X(f[0])},${Y(f[1])} ${X(proj.to[0])},${Y(Math.min(yh, y1))} ${X(proj.to[0])},${Y(Math.max(yl, y0))}" fill="color-mix(in srgb,var(--grn) 18%,transparent)"/>`; }
   if (proj) s += `<line class="proj" x1="${X(proj.from[0])}" y1="${Y(proj.from[1])}" x2="${X(proj.to[0])}" y2="${Y(proj.to[1])}" stroke="var(--cyan,#19D3DA)" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round"/><circle cx="${X(proj.to[0])}" cy="${Y(proj.to[1])}" r="3" fill="none" stroke="var(--cyan,#19D3DA)" stroke-width="2"/><line x1="${X(proj.from[0])}" x2="${X(proj.from[0])}" y1="${T}" y2="${H - B}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${X(proj.from[0]) + 3}" y="${T + 8}">Today</text>`;
   const lbl = d => { const dt = dateForIndex(d); return dt.getDate() + " " + dt.toLocaleDateString("en-GB", { month: "short" }); };
   s += `<text x="${L}" y="${H - 6}">${lbl(x0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${lbl(x1)}</text></svg>`;
@@ -2787,7 +2789,7 @@ function viewProgress() {
     <div class="kpi"><div class="v">${lastAvg != null ? lastAvg.toFixed(1) : "–"}</div><div class="l">7-day avg kg</div></div>
     <div class="kpi"><div class="v">${esc(rv(w, RV.chg) || "–")}</div><div class="l">Change this week</div></div>
     <div class="kpi"><div class="v ${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "up" : "down") : ""}">${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "+" : "") + (lastAvg - sw).toFixed(1) : "–"}</div><div class="l">Since start${sw != null ? ` (${sw} kg)` : ""}</div></div></div>
-    ${(() => { const pr = bwProjection(avg, tIdx); return lineChart(pts, avg, pr) + `<div class="hint">Dots = morning weigh-ins. Red line = 7-day average.${pr ? ` <span class="projkey">Dashed line</span> = where you are heading at your current rate (${pr.rate >= 0 ? "+" : "−"}${Math.abs(pr.rate).toFixed(2)} kg a week). Not a weigh-in.` : ""}`; })()} Target gain from week 3: ${esc(tgt("Target gain, low"))}–${esc(tgt("Target gain, high"))} kg a week.</div>
+    ${(() => { const pr = bwProjection(avg, tIdx), bd = { lo: num(tgt("Target gain, low")), hi: num(tgt("Target gain, high")) }; return lineChart(pts, avg, pr, bd) + `<div class="hint">Dots = morning weigh-ins. Red line = 7-day average.${pr ? ` <span class="projkey">Dashed line</span> = where you are heading at your current rate (${pr.rate >= 0 ? "+" : "−"}${Math.abs(pr.rate).toFixed(2)} kg a week). Not a weigh-in.${bd.lo != null && bd.hi != null ? ` <span class="dyk" style="--k:color-mix(in srgb,var(--grn) 30%,var(--card))"></span> = your goal range at the target gain.` : ""}` : ""}`; })()} Target gain from week 3: ${esc(tgt("Target gain, low"))}–${esc(tgt("Target gain, high"))} kg a week.</div>
     <div class="hint">${esc(tgt("Calorie advice"))}</div></section>`;
   S.weight = h; h = "";
   // sets per region
@@ -2820,7 +2822,7 @@ function viewProgress() {
     </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [strengthCard(), S.nut, S.streak], strength: [compCard(), asymCard(), valueCard(), S.prs, dexCard(), techCard(), S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
+  const pick = { overview: [strengthCard(), S.nut, S.streak], strength: [compCard(), asymCard(), valueCard(), S.prs, dexCard(), techCard(), S.anchors, S.exlist], body: [S.weight, bodyCharts(tIdx), tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
   if (sub === "strength") gemsOn($("view"));
   if (sub === "body" && settings.drive) drawPhotos();
@@ -2838,6 +2840,59 @@ document.addEventListener("click", ev => { const t = ev.target.closest("[data-bd
   const d = document.querySelector(".bdall"); if (!d) return; d.open = true;
   const fam = [...d.querySelectorAll(".bdfam")].find(x => x.firstElementChild && x.firstElementChild.firstChild && x.firstElementChild.firstChild.textContent.trim() === t.dataset.bdfam);
   if (fam) fam.scrollIntoView({ block: "center", behavior: "smooth" }); });
+
+/* D18 = DY1-DY6 (Kyle 16 Dec, phone and PC): more Body charts, own SVG (no chart library). Each card shows only when it has data. */
+function bodyCharts(tIdx) {
+  const W = 340, H = 150, L = 34, R = 34, T = 12, B = 24, n = v => num(v);
+  const ax = (x0, x1, y0, y1) => ({ X: x => L + (x - x0) / ((x1 - x0) || 1) * (W - L - R), Y: y => T + (y1 - y) / ((y1 - y0) || 1) * (H - T - B) });
+  const lb = i => { const d = dateForIndex(i); return d.getDate() + " " + d.toLocaleDateString("en-GB", { month: "short" }); };
+  const card = (t, sub, svg, hint) => `<section class="card dych"><h2>${t}</h2><div class="sub">${sub}</div>${svg}${hint ? `<div class="hint">${hint}</div>` : ""}</section>`;
+  let out = "";
+  // DY2 weigh-in calendar: last 5 weeks, colour = change from the previous weigh-in
+  { const end = tIdx, start = Math.max(0, end - 34), cells = []; let prev = null, any = 0;
+    for (let i = Math.max(0, start - 14); i <= end; i++) { const v = n(dval(i, "I")); if (i >= start) { const d = v != null && prev != null ? v - prev : null; cells.push([i, v, d]); if (v != null) any++; } if (v != null) prev = v; }
+    if (any >= 3) { const off = (dateForIndex(start).getDay() + 6) % 7, cw = 40, ch = 22;
+      const col = (v, d) => v == null ? "var(--soft)" : d == null || Math.abs(d) < 0.05 ? "color-mix(in srgb,var(--mut) 35%,var(--card))" : d < 0 ? `color-mix(in srgb,var(--grn) ${Math.min(100, 35 + Math.abs(d) * 140)}%,var(--card))` : `color-mix(in srgb,var(--red) ${Math.min(100, 35 + d * 140)}%,var(--card))`;
+      const rowsN = Math.ceil((cells.length + off) / 7), svgH = rowsN * (ch + 4) + 18;
+      let g = `<svg class="chart dycal" viewBox="0 0 ${7 * (cw + 4)} ${svgH}" role="img" aria-label="Weigh-in calendar">` + "MTWTFSS".split("").map((d, k) => `<text x="${k * (cw + 4) + cw / 2}" y="11" text-anchor="middle">${d}</text>`).join("");
+      cells.forEach(([i, v, d], k) => { const q = k + off, x = (q % 7) * (cw + 4), y = 16 + Math.floor(q / 7) * (ch + 4); g += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="4" fill="${col(v, d)}"><title>${lb(i)}${v != null ? " · " + v.toFixed(1) + " kg" + (d != null ? " (" + (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(1) + ")" : "") : " · no weigh-in"}</title></rect>${i === end ? `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="4" fill="none" stroke="var(--ink)" stroke-width="2"/>` : ""}`; });
+      out += card("Weigh-in calendar", "Last 5 weeks. Each square is one day.", g + "</svg>", `<span class="dyk" style="--k:var(--grn)"></span> lighter than the weigh-in before. <span class="dyk" style="--k:var(--red)"></span> heavier. <span class="dyk" style="--k:var(--soft)"></span> no weigh-in. The outlined square is today.`); } }
+  // DY3 hard sets per week against weekly HRV
+  { const wk = []; for (let w = 1; w < (D.review || []).length; w++) { const sets = Array.from({ length: 19 }, (_, k) => n(rv(w, 24 + k)) || 0).reduce((a, b) => a + b, 0), hrv = n(rv(w, RV.hrv)); if (sets || hrv != null) wk.push([w, sets, hrv]); }
+    const last = wk.slice(-8); if (last.filter(x => x[1]).length >= 2) { const sm = Math.max(...last.map(x => x[1]), 10), hv = last.map(x => x[2]).filter(v => v != null), h0 = hv.length ? Math.min(...hv) - 3 : 0, h1 = hv.length ? Math.max(...hv) + 3 : 1;
+      const bw = (W - L - R) / last.length, Yb = v => H - B - v / sm * (H - T - B), Yh = v => T + (h1 - v) / ((h1 - h0) || 1) * (H - T - B);
+      let g = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Hard sets and HRV by week">`;
+      last.forEach(([w, st], k) => { g += `<rect x="${L + k * bw + bw * .18}" y="${Yb(st)}" width="${bw * .64}" height="${H - B - Yb(st)}" fill="color-mix(in srgb,var(--mut) 45%,var(--card))"/><text x="${L + k * bw + bw / 2}" y="${H - 8}" text-anchor="middle">W${w}</text>`; });
+      const hp = last.map(([, , v], k) => v != null ? [L + k * bw + bw / 2, Yh(v)] : null).filter(Boolean);
+      if (hp.length > 1) g += `<polyline fill="none" stroke="var(--red)" stroke-width="2.5" points="${hp.map(p => p.join(",")).join(" ")}"/>` + hp.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--red)"/>`).join("");
+      g += `<text x="${L - 4}" y="${T + 8}" text-anchor="end">${Math.round(sm)}</text>${hv.length ? `<text x="${W - R + 4}" y="${T + 8}">${Math.round(h1)}</text><text x="${W - R + 4}" y="${H - B}">${Math.round(h0)}</text>` : ""}</svg>`;
+      out += card("Training load and recovery", "Hard sets each week against your average HRV that week.", g, "Grey bars = hard sets (left axis). Red line = average HRV in ms (right axis). A drop in HRV after a heavy week is the signal to watch."); } }
+  // DY4 sleep against next-day HRV
+  { const pts = []; for (let i = Math.max(0, tIdx - 90); i < tIdx; i++) { const sl = n(hoursIn(dval(i + 1, "AC"))), hv = n(dval(i + 1, "U")); if (sl != null && sl > 0 && hv != null) pts.push([sl, hv]); }
+    if (pts.length >= 5) { const x0 = Math.floor(Math.min(...pts.map(p => p[0]))), x1 = Math.ceil(Math.max(...pts.map(p => p[0]))), y0 = Math.min(...pts.map(p => p[1])) - 3, y1 = Math.max(...pts.map(p => p[1])) + 3, A = ax(x0, x1, y0, y1);
+      const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length, sxx = pts.reduce((a, p) => a + (p[0] - mx) ** 2, 0), b = sxx ? pts.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / sxx : 0;
+      let g = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sleep against HRV">` + pts.map(p => `<circle cx="${A.X(p[0])}" cy="${A.Y(p[1])}" r="3.5" fill="var(--mut)" opacity=".6"/>`).join("");
+      g += `<line x1="${A.X(x0)}" y1="${A.Y(my + b * (x0 - mx))}" x2="${A.X(x1)}" y2="${A.Y(my + b * (x1 - mx))}" stroke="var(--red)" stroke-width="2.5"/><text x="${L}" y="${H - 6}">${x0} h</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${x1} h</text><text x="${L - 4}" y="${T + 8}" text-anchor="end">${Math.round(y1)}</text><text x="${L - 4}" y="${H - B}" text-anchor="end">${Math.round(y0)}</text></svg>`;
+      out += card("Sleep and HRV", `${pts.length} nights. Hours of sleep against HRV the next morning.`, g, `Red line = the trend. ${b > 0.3 ? `About ${b.toFixed(1)} ms more HRV for each extra hour of sleep.` : b < -0.3 ? "Your HRV did not rise with longer sleep in these nights." : "No clear link between sleep length and HRV in these nights."}`); } }
+  // DY5 calories against target, protein as dots
+  { const days = []; for (let i = Math.max(0, tIdx - 13); i <= tIdx; i++) days.push([i, n(dval(i, "K")), n(dval(i, "L"))]);
+    const kt = n(tgt("Calorie target, now")), pt = n(tgt("Protein target")); if (days.filter(d => d[1] != null).length >= 3) {
+      const km = Math.max(...days.map(d => d[1] || 0), kt || 0) * 1.1, pm = Math.max(...days.map(d => d[2] || 0), pt || 0) * 1.15 || 1, bw = (W - L - R) / days.length, Yk = v => H - B - v / km * (H - T - B), Yp = v => H - B - v / pm * (H - T - B);
+      let g = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Calories and protein, last 14 days">`;
+      days.forEach(([i, k, pr], j) => { if (k != null) g += `<rect x="${L + j * bw + bw * .15}" y="${Yk(k)}" width="${bw * .7}" height="${H - B - Yk(k)}" fill="${kt && Math.abs(k - kt) <= kt * .1 ? "color-mix(in srgb,var(--grn) 60%,var(--card))" : "color-mix(in srgb,var(--mut) 45%,var(--card))"}"/>`; if (pr != null) g += `<circle cx="${L + j * bw + bw / 2}" cy="${Yp(pr)}" r="3.5" fill="var(--red)"/>`; });
+      if (kt) g += `<line x1="${L}" x2="${W - R}" y1="${Yk(kt)}" y2="${Yk(kt)}" stroke="var(--ink)" stroke-dasharray="4 3"/><text x="${L - 4}" y="${Yk(kt) + 4}" text-anchor="end">${Math.round(kt)}</text>`;
+      g += `<text x="${L}" y="${H - 6}">${lb(days[0][0])}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${lb(days[days.length - 1][0])}</text><text x="${W - R + 4}" y="${T + 8}">${Math.round(pm)} g</text></svg>`;
+      const on = days.filter(d => d[1] != null && kt && Math.abs(d[1] - kt) <= kt * .1).length, logged = days.filter(d => d[1] != null).length;
+      out += card("Food against target", `Last 14 days. ${kt ? `${on} of ${logged} logged days within 10% of ${Math.round(kt)} kcal.` : ""}`, g, `Bars = calories (<span class="dyk" style="--k:var(--grn)"></span> within 10% of the target, dashed line). Red dots = protein in grams (right axis)${pt ? `, target ${Math.round(pt)} g` : ""}.`); } }
+  // DY6 tape change per site
+  { const Tp = typeof tapeRows === "function" ? tapeRows().filter(t => tMean(t) != null) : [], sites = [...new Set(Tp.map(t => t.site))];
+    const ch = sites.map(st => { const r = Tp.filter(t => t.site === st).sort((a, b) => a.week - b.week); return r.length > 1 ? [st, tMean(r[r.length - 1]) - tMean(r[0])] : null; }).filter(Boolean).sort((a, b) => b[1] - a[1]);
+    if (ch.length) { const m = Math.max(...ch.map(c => Math.abs(c[1])), 0.5), rh = 22, Hh = ch.length * rh + 8, mid = 200, sc = 120 / m;
+      let g = `<svg class="chart" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Tape change per site"><line x1="${mid}" x2="${mid}" y1="0" y2="${Hh}" stroke="var(--line)"/>`;
+      ch.forEach(([st, d], k) => { const y = 4 + k * rh, w = Math.abs(d) * sc; g += `<text x="${mid - 6 - (d < 0 ? w : 0)}" y="${y + 14}" text-anchor="end">${esc(st)}</text><rect x="${d < 0 ? mid - w : mid}" y="${y + 3}" width="${Math.max(1, w)}" height="${rh - 8}" rx="3" fill="${d >= 0 ? "var(--red)" : "var(--grn)"}"/><text x="${(d < 0 ? mid : mid + w) + 4}" y="${y + 14}">${d >= 0 ? "+" : "−"}${fmtKg(Math.abs(d))}</text>`; });
+      out += card("Tape: change per site", "Change since your first measurement, in cm. Largest gain first.", g + "</svg>", `<span class="dyk" style="--k:var(--red)"></span> bigger. <span class="dyk" style="--k:var(--grn)"></span> smaller.`); } }
+  return out;
+}
 
 /* One side behind (1.46.0, roadmap item 7): Progress > Strength lists each one-side lift where the same side was over 10%
    behind in the last 3 logged weeks in a row (the Train card's +1 set rule uses the same test, sideInfo). Reads the
@@ -6719,7 +6774,7 @@ function saveTapeLocal() {
 /* ================= HEALTH TRENDS (last 14 days against the 14 before) ================= */
 function healthCard() {
   const t = dailyIndexFor(today0()), last = Math.min(t, D.daily.length - 1);
-  const avg = (col, a, b) => { const v = []; for (let i = Math.max(0, a); i <= Math.min(b, D.daily.length - 1); i++) { const x = num(dval(i, col)); if (x != null) v.push(col === "AC" ? (hoursIn(dval(i, col)) || x) : x); } return v.length >= 3 ? v.reduce((p, q) => p + q, 0) / v.length : null; };
+  const avg = (col, a, b) => { const v = []; for (let i = Math.max(0, a); i <= Math.min(b, D.daily.length - 1); i++) { const x = num(dval(i, col)); if (x != null) v.push(col === "AC" ? (num(hoursIn(dval(i, col))) ?? x) : x); } return v.length >= 3 ? v.reduce((p, q) => p + q, 0) / v.length : null; };
   const M = [["Sleep", "AC", "h", 1, 1], ["HRV", "U", "ms", 0, 1], ["Resting HR", "V", "bpm", 0, -1], ["Recovery", "T", "%", 0, 1], ["Steps", "AX", "", 0, 1]];
   const rowsH = M.map(([l, c, u, dec, good]) => { const now = avg(c, last - 13, last), prev = avg(c, last - 27, last - 14), series = []; for (let i = Math.max(0, last - 27); i <= last; i++) series.push(num(dval(i, c)));
     const d = now != null && prev != null ? now - prev : null, pct = d != null && prev ? d / prev : 0, cls = d == null || Math.abs(pct) < 0.03 ? "" : (d * good > 0 ? "up" : "down");

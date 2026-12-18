@@ -1882,3 +1882,8 @@ html.restday:not([data-skin]) .top::before{background:#8FA7B8}
 .bddots{display:flex;flex-wrap:wrap;gap:4px}.bddots i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--line)}.bddots i.on{background:var(--rc);border-color:var(--ink)}
 .bdtn{font-size:12px;color:var(--mut)}.bdtile.new .bdtn{color:var(--red);font-weight:700}
 .bdall{margin-top:12px}.bdall>summary{cursor:pointer;font-weight:700;font-size:14px;padding:6px 0}
+
+/* D18 body charts */
+.dych .chart{width:100%;height:auto;margin-top:8px}.dych .chart text{font-size:10px;fill:var(--mut)}
+.dycal{max-width:340px}
+.dyk{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--k);vertical-align:-1px;border:1px solid var(--line)}
