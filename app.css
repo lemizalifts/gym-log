@@ -2024,6 +2024,11 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .evchip{all:unset;box-sizing:border-box;display:inline-block;margin:6px 0 0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:600 11px/1.7 "Space Mono",ui-monospace,monospace;color:var(--mut);cursor:pointer;white-space:nowrap}
 .evchip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .coach .why+.evchip{margin-left:0}
+/* SC19 coach view: one bar at the top of every tab; logging controls are off (read-only) */
+.cvbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--cyan,#19D3DA) 22%,var(--card));border:1.5px solid var(--line);font-weight:700;font-size:15px}
+.cvbar .btn{flex:none;padding:8px 12px;font-size:13px}
+html.cview #view .set input,html.cview #view .set button,html.cview #view .rir button,html.cview #view [data-act=finish],html.cview #view [data-act=addex],html.cview #view textarea{pointer-events:none;opacity:.55}
+main:has(.deck) .cvbar{margin:0 12px 12px}
 /* BS89 Patch Notes (Me) */
 .pnotes{display:grid;gap:14px}.pnday h3{margin:0 0 6px;font-size:14px}
 .pnday ul{margin:0;padding-left:18px;display:grid;gap:6px}.pnday li{font-size:15px;line-height:1.45}
