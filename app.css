@@ -2024,6 +2024,10 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .evchip{all:unset;box-sizing:border-box;display:inline-block;margin:6px 0 0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:600 11px/1.7 "Space Mono",ui-monospace,monospace;color:var(--mut);cursor:pointer;white-space:nowrap}
 .evchip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .coach .why+.evchip{margin-left:0}
+/* BS89 Patch Notes (Me) */
+.pnotes{display:grid;gap:14px}.pnday h3{margin:0 0 6px;font-size:14px}
+.pnday ul{margin:0;padding-left:18px;display:grid;gap:6px}.pnday li{font-size:15px;line-height:1.45}
+.pnday li.pnnew::marker{color:var(--red,#e5484d)}
 /* GC8R1 status window (Progress > Overview): strip, then 6 muscle groups */
 .stwin{margin:0 0 14px}
 .ststrip{display:grid;gap:2px;padding:12px 14px;border:2px solid var(--ink);border-radius:14px;background:var(--card);box-shadow:4px 4px 0 var(--ink);margin-bottom:10px}
