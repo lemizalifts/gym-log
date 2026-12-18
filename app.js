@@ -8496,6 +8496,13 @@ function dskTrain() {
   side.addEventListener("click", ev => { const b = ev.target.closest("button[data-dex]"); if (b) goEx(+b.dataset.dex, false); });
   v.querySelector(".tside")?.remove(); v.prepend(side);
   dskCur();
+  // a saved set (and other edits) redraws its card in place, and the new card lost "cur", so the middle column went empty
+  // (Kyle 18 Dec). Mark the current card again whenever the deck's cards are replaced.
+  if (!deck._curObs) { deck._curObs = new MutationObserver(() => dskMark()); deck._curObs.observe(deck, { childList: true }); }
+}
+function dskMark() {
+  const deck = $("deck"); if (!DSK || route !== "train" || !deck) return;
+  [...deck.children].forEach((c, k) => c.classList.toggle("cur", k === curEx));
 }
 function dskCur() {
   if (!DSK || route !== "train") return;
