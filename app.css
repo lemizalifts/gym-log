@@ -1865,3 +1865,11 @@ body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
 #obGuard{max-width:340px;margin:0 auto}
 #obGuard .agetick{margin-top:10px}
 .agebox .btn:disabled{opacity:.4;box-shadow:none}
+
+/* D13 rest day (Kyle 18 Dec): only the background changes; the default theme only (other themes keep their own look) */
+html.restday:not([data-skin]) body{background:radial-gradient(circle,color-mix(in srgb,var(--ink) 13%,transparent) 1.2px,transparent 1.7px) 0 0/16px 16px,linear-gradient(180deg,color-mix(in srgb,var(--red) 9%,var(--bg)) 0,color-mix(in srgb,var(--red) 4%,var(--bg)) 260px,var(--bg) 620px) no-repeat,var(--bg)}
+html.restday:not([data-skin]) .top{background:color-mix(in srgb,var(--red) 9%,var(--bg))}
+html.restday:not([data-skin]) .card,html.restday:not([data-skin]) details.sec{box-shadow:0 6px 18px color-mix(in srgb,var(--ink) 9%,transparent)}
+html.restday:not([data-skin]) .btn{box-shadow:0 3px 8px color-mix(in srgb,var(--ink) 13%,transparent)}
+html.restday:not([data-skin]) .card::after{background:radial-gradient(circle,rgba(100,135,160,.75) 1.2px,transparent 1.6px) 0 0/7px 7px}
+html.restday:not([data-skin]) .top::before{background:#8FA7B8}
