@@ -51,5 +51,6 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | research-catalogue | full exercise catalogue from the Equipment and Exercises Encyclopedia: no name twice, credits use app codes, search finds other names |
 | desktop-layout | 1.135.0: PC layout (html.dsk only on a wide screen with a mouse, in a browser tab): side bar with sub-pages, picked page layouts, phone gets none of it |
 | rest-day-look | 1.152.0: D13 rest day = background only (dots, warm wash, soft shadows, blue-grey corner dots), Today only, default theme only |
+| badge-tiles | 1.153.0: D15 = DB3 badges as family tiles (tier word, dots, next badge); every badge stays in the "See every badge" fold |
 | credit-update | EQ1: catalogue credits follow the encyclopedia (EQ2-EQ4, EQ6), Kyle's Library names find their catalogue entry, once-per-sheet Library credit update |
 | eq5-muscles | EQ5: lower back, neck, hip flexors, shins and soleus as muscles (Library AH:AL, Weekly Review BQ:BU), catalogue split of the calves |

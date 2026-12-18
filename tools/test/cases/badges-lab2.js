@@ -18,6 +18,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   ok(r.lv.length > 0 && r.lv.every(t => ["Bronze", "Silver", "Gold", "Prism"].includes(t)), "families show a metal level: " + r.lv.join(", "));
   ok(r.near === 0, "no badge trembles (Kyle 16 Dec)");
   ok(await h.page.evaluate(() => [...document.querySelectorAll(".badge")].every(b => { const a = getComputedStyle(b).animationName; return a === "none" || a === ""; })), "no badge shakes");
+  await h.page.evaluate(() => { const d = document.querySelector(".bdall"); if (d) d.open = true; });   // 1.153.0: single badges sit in the "See every badge" fold
   const fl = await h.page.$(".badge[data-bflip]");
   ok(!!fl, "badges can be tapped to flip");
   if (fl) { await fl.click(); await h.page.waitForTimeout(500);
