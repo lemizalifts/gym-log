@@ -111,6 +111,16 @@ html.dsk[data-r=train] .tinfo .sub{font-size:13px;color:var(--mut);margin:4px 0 
 html.dsk[data-r=train] .top #exstrip,html.dsk[data-r=train] .top .days{display:none}
 html.dsk[data-r=train] .gymq{display:flex;flex-direction:row;align-items:center;text-align:left;gap:14px;padding:8px 12px;margin-top:8px}
 html.dsk[data-r=train] .gymq .row2{margin:0;gap:8px}
+html.dsk[data-r=train] .tinfo .txt2{font-size:14px;line-height:1.45;margin:0}
+html.dsk[data-r=train] .tinfo .tkpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+html.dsk[data-r=train] .tinfo .tkpis>div{border:1.5px solid var(--line);border-radius:6px;padding:8px 10px}
+html.dsk[data-r=train] .tinfo .tkpis b{display:block;font:800 24px/1.1 "Barlow Condensed",sans-serif}
+html.dsk[data-r=train] .tinfo .tkpis span{font-size:12px;color:var(--mut)}
+/* D2B note: the gym question on one compact line */
+html.dsk[data-r=train] .gymq{border-width:1.5px;padding:6px 12px}
+html.dsk[data-r=train] .gymq>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.dsk[data-r=train] .gymq .row2 .btn{height:32px;min-height:0;font-size:15px;padding:0 12px;box-shadow:2px 2px 0 var(--shadow)}
+html.dsk[data-r=train] main{padding-top:16px}
 /* Plan week (DW2): seven small days across, today's session as a table and sets per muscle below */
 html.dsk[data-r=plan][data-s=week] #view{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;columns:auto}
 html.dsk[data-r=plan][data-s=week] #view>*{margin:0;grid-column:auto}

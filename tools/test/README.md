@@ -52,5 +52,6 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | desktop-layout | 1.135.0: PC layout (html.dsk only on a wide screen with a mouse, in a browser tab): side bar with sub-pages, picked page layouts, phone gets none of it |
 | rest-day-look | 1.152.0: D13 rest day = background only (dots, warm wash, soft shadows, blue-grey corner dots), Today only, default theme only |
 | badge-tiles | 1.154.0: D15 = DB3 badges as family tiles (tier word, dots, next badge); every badge stays in the "See every badge" fold |
+| desktop-train | D14 = DT1 + D2B notes: web Train side panel with setup, cue, sets/time/moved; compact gym question; Session tools link in the side bar |
 | credit-update | EQ1: catalogue credits follow the encyclopedia (EQ2-EQ4, EQ6), Kyle's Library names find their catalogue entry, once-per-sheet Library credit update |
 | eq5-muscles | EQ5: lower back, neck, hip flexors, shins and soleus as muscles (Library AH:AL, Weekly Review BQ:BU), catalogue split of the calves |

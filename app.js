@@ -8094,7 +8094,8 @@ const dskSub = () => route === "progress" ? (DSK_SUB.progress.some(x => x[0] ===
 function dskNav() {
   let s = $("side");
   if (!s) { s = document.createElement("nav"); s.id = "side"; s.setAttribute("aria-label", "Sections"); document.body.prepend(s);
-    s.addEventListener("click", ev => { const a = ev.target.closest("a[data-dsec],a[data-dday]"); if (!a) return; ev.preventDefault();
+    s.addEventListener("click", ev => { const a = ev.target.closest("a[data-dsec],a[data-dday],a[data-dtools]"); if (!a) return; ev.preventDefault();
+      if (a.dataset.dtools) { document.querySelector('.top [data-act="tools"]')?.click(); return; }
       if (a.dataset.dday) { document.querySelector(`.top .days button[data-tday="${a.dataset.dday}"]`)?.click(); return; }
       const d = document.querySelector(`#view>details.sec[data-sec="${a.dataset.dsec}"]`); if (!d) return;
       d.open = true; secFolded.delete(dayKey(tDay) + "|" + d.dataset.sec); d.scrollIntoView({ block: "start", behavior: "smooth" }); }); }
@@ -8103,7 +8104,7 @@ function dskNav() {
   const sub = dskSub(), link = (href, t, on, data = "") => `<a class="sv ${on ? "on" : ""}" href="${href}" ${data}>${esc(t)}</a>`;
   let subs = "";
   if (route === "today") subs = [...document.querySelectorAll("#view>details.sec")].map(d => link("#today", d.querySelector("h2")?.textContent || "", false, `data-dsec="${esc(d.dataset.sec)}"`)).join("");
-  if (route === "train") subs = [...document.querySelectorAll(".top .days button[data-tday]")].map(b => link("#train", b.textContent + " · " + (sessNames[b.dataset.tday] || "").split(" - ")[0], b.classList.contains("on"), `data-dday="${esc(b.dataset.tday)}"`)).join("");
+  if (route === "train") subs = [...document.querySelectorAll(".top .days button[data-tday]")].map(b => link("#train", b.textContent + " · " + (sessNames[b.dataset.tday] || "").split(" - ")[0], b.classList.contains("on"), `data-dday="${esc(b.dataset.tday)}"`)).join("") + `<a class="sv" href="#train" data-dtools="1">Session tools</a>`;
   if (DSK_SUB[route]) subs = DSK_SUB[route].map(([k, t]) => link(`#${route}/${k}`, t, k === sub)).join("");
   if (route === "me") subs = ME_SECS.map(([k, t]) => link(`#me/${k}`, t, document.querySelector(`#ms-${k}`)?.open)).join("");
   s.innerHTML = `<a class="brand" href="#today"><i>GN</i>Gym Nut</a>` + [["today", "Today"], ["train", "Train"], ["progress", "Progress"], ["plan", "Plan"], ["me", "Me"]].map(([r, t]) =>
@@ -8141,10 +8142,13 @@ function dskCur() {
   const hist = sessionsOf(x).slice(0, 4), bw = bwAt(dIndexOf(x)), best = Math.max(0, ...sessionsOf(x).slice(0, 3).map(y => sessE1(y, { bw: false }, bw).e1 || 0));
   const e = libList().find(v => v.name === x.plain), mus = e ? Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 1) : [guessGroup(x.plain || x.name || "")];
   const done = rs.reduce((a, y) => a + Math.min(loggedSets(y), y.sets || 0), 0), all = rs.reduce((a, y) => a + (y.sets || 0), 0);
+  const pg = prog[x.plain] || {}, su = machOf(mk(x)).setup, ss0 = (ls.get("gl.sess", {}) || {})[sessKey()], t0 = ss0 && ss0.start ? ss0.start : null;
+  const mins = t0 ? Math.max(0, Math.round(((ss0.end || Date.now()) - t0) / 60000)) : null;
+  const moved = rs.reduce((a, y) => a + y.s.reduce((b, z) => b + (num(z.reps) || 0) * (num(z.load != null && z.load !== "" ? z.load : y.load) || 0), 0), 0);
   v.insertAdjacentHTML("beforeend", `<aside class="tinfo"><section class="card"><h3>History</h3>${hist.length ? `<table><tr><th>Week</th><th>Load</th><th>Reps</th></tr>${hist.map(y => `<tr><td>Week ${y.week}</td><td>${num(y.load) != null ? fmtKg(num(y.load)) + " kg" : "–"}</td><td>${y.s.filter(z => z.reps !== "").map(z => esc(z.reps)).join(", ")}</td></tr>`).join("")}</table>` : `<p class="sub">No earlier sessions of this exercise.</p>`}
     ${best ? `<h3 style="margin-top:14px">Estimated max</h3><div class="big">${fmtKg(Math.round(best * 2) / 2)} kg</div><p class="sub">From your best set in the last 3 sessions.</p>` : ""}</section>
-    <section class="card"><h3>Muscles</h3><div class="chips">${mus.filter(Boolean).map(m => `<span>${esc(m)}</span>`).join("")}</div></section>
-    <section class="card"><h3>Session</h3><div class="big">${done} of ${all} sets</div><p class="sub">${rs.length} exercises today.</p></section></aside>`);
+    <section class="card"><h3>Muscles</h3><div class="chips">${mus.filter(Boolean).map(m => `<span>${esc(m)}</span>`).join("")}</div>${su ? `<h3 style="margin-top:14px">Setup</h3><p class="txt2">${esc(su.replace(/^Machine /, ""))}</p>` : ""}${pg.cue ? `<h3 style="margin-top:14px">Cue</h3><p class="txt2">${esc(pg.cue)}</p>` : ""}</section>
+    <section class="card"><h3>Session</h3><div class="tkpis"><div><b>${done}/${all}</b><span>Sets</span></div><div><b>${mins == null ? "0:00" : Math.floor(mins / 60) + ":" + String(mins % 60).padStart(2, "0")}</b><span>Time</span></div><div><b>${moved >= 1000 ? (Math.round(moved / 100) / 10) + " t" : Math.round(moved) + " kg"}</b><span>Moved</span></div></div><p class="sub">${rs.length} exercises today.</p></section></aside>`);
 }
 /* Plan week (DW2): seven small days, today's session as a table, and sets per muscle for the week */
 const DSK_GRP = [["Chest", ["Chest - upper", "Chest - mid/lower"]], ["Back", ["Lats", "Upper back"]], ["Shoulders", ["Front delts", "Side delts", "Rear delts"]], ["Arms", ["Biceps", "Triceps - long head", "Triceps - lateral/medial"]],
