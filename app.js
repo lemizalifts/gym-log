@@ -3719,20 +3719,20 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    and read. Only the important updates for the user; small fixes and backend need not be mentioned').
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
-const PATCH_NOTES = [   // [version, date, note]: newest first
-  ["1.169.0", "2026-12-18", "Each coach line now has a small chip, for example \"Book 7.1 · Grade B\". Tap it to read the research behind the advice and how strong the evidence is."],
-  ["1.168.0", "2026-12-18", "During a session, the Train tab shows when you will finish, for example \"Finish about 19:30 to 19:45\". It learns from your own pace."],
-  ["1.168.0", "2026-12-18", "In Session tools you can set a time you need to leave by, and your gym's closing time. If the rest of the session will not fit, the Train tab tells you how many sets will not fit."],
-  ["1.167.0", "2026-12-18", "Sport and Mobility goals now get their own weekly plan card."],
-  ["1.166.0", "2026-12-18", "When you open a finished session again, a button takes you back to the recap."],
-  ["1.165.0", "2026-12-18", "The recap shows when you started and finished, and the session time. Both are saved to your sheet."],
-  ["1.164.0", "2026-12-18", "You can paste your stats from another app, such as Whoop, into Today. Use the \"Paste stats\" tile at the top of Morning or Training. The app finds each number and puts it in the right box."],
-  ["1.163.0", "2026-12-18", "At setup you can pick an Excel file. The app makes a Google Sheet copy of it and leaves your Excel file as it is."],
-  ["1.157.0", "2026-12-18", "The app opens faster when your sheet has not changed since the last time."],
-  ["1.156.0", "2026-12-18", "Once a week the app saves a backup copy of your sheet in the folder \"Gym Nut backups\" in your Google Drive. It keeps the newest 4 copies."],
-  ["1.155.0", "2026-12-18", "The app can now only open the sheet you pick. It cannot see any other file in your Google Drive."],
-  ["1.150.0", "2026-12-18", "Spotify is no longer part of the app."],
-  ["1.149.0", "2026-12-18", "Me > App and account can now export everything in one file, check your sheet for moved columns, and delete all your app data."]
+const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.169.0", "2026-12-18", "Tap the chip on a coach line to see the research behind it."],
+  ["1.168.0", "2026-12-18", "The Train tab shows when you will finish, from your own pace."],
+  ["1.168.0", "2026-12-18", "Set a leave-by or gym closing time in Session tools to get a warning if you will run out of time."],
+  ["1.167.0", "2026-12-18", "Sport and Mobility goals have their own weekly plan."],
+  ["1.166.0", "2026-12-18", "A finished session you open again has a button back to the recap."],
+  ["1.165.0", "2026-12-18", "The recap shows your start time, finish time and session length."],
+  ["1.164.0", "2026-12-18", "Paste stats from Whoop or another app into Today with the \"Paste stats\" tile."],
+  ["1.163.0", "2026-12-18", "You can start from an Excel file. The app makes a Google Sheet copy."],
+  ["1.157.0", "2026-12-18", "The app opens faster when nothing has changed."],
+  ["1.156.0", "2026-12-18", "A weekly backup of your sheet goes to \"Gym Nut backups\" in Google Drive."],
+  ["1.155.0", "2026-12-18", "The app can only open the sheet you pick, nothing else in your Drive."],
+  ["1.150.0", "2026-12-18", "Spotify is removed."],
+  ["1.149.0", "2026-12-18", "Me > App and account can export or delete all your data."]
 ];
 const patchNew = () => PATCH_NOTES.filter(n => verNum(n[0]) > verNum(ls.get("gl.patchSeen", "0"))).length;
 function patchBody() {
