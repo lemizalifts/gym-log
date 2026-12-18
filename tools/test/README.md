@@ -59,6 +59,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | empty-strength-sbd | Kyle 18 Dec: empty Strength score shows the body map and every muscle "Not ranked yet"; SBD works without a logged session from typed bests (settings.pl.start) |
 | strength-d16 | D16: Strength page with plateau finder, records calendar, forecast, lifetime totals, variants and gyms, anchor lifts from the log, competition place; phone tabs Lifts / Records / Compete / Totals; web shows every card |
 | exercise-page | D23 = DE3: exercise page at #plan/ex from the history sheet: key numbers, estimated max by week with sets, rep maxes, history, muscles, setup, swaps; web 2 columns |
+| review-day-card | D19 = DVD phone: Sunday review card on Today (6 steps, progress, next step), Continue full width at the bottom; opened steps count as done (gl.rvsteps) |
 | body-charts | D18 = DY1-DY6: Body charts in own SVG (weigh-in calendar, load vs HRV, sleep vs HRV, food vs target, tape change, goal band on the weight chart); hidden with no data; Health trends sleep average fixed (was NaN) |
 | credit-update | EQ1: catalogue credits follow the encyclopedia (EQ2-EQ4, EQ6), Kyle's Library names find their catalogue entry, once-per-sheet Library credit update |
 | eq5-muscles | EQ5: lower back, neck, hip flexors, shins and soleus as muscles (Library AH:AL, Weekly Review BQ:BU), catalogue split of the calves |

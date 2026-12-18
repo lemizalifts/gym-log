@@ -197,3 +197,4 @@ html.dsk #view:has(>.expage){display:block;columns:auto}
 html.dsk #view>.expage{display:grid;margin:0;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
 html.dsk .expage .excol{display:grid;gap:20px}html.dsk .expage .card{margin:0}
 html.dsk .expage .exmain .expk{grid-template-columns:repeat(4,1fr)}
+html.dsk[data-r=today] #view>.rvday{grid-column:1/-1}

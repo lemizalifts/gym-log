@@ -1938,3 +1938,9 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .exbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.exbar i{display:block;height:100%;background:var(--ink)}
 .sheetbody .exopen{margin:0 0 10px}
 .expage th.n{text-align:right}
+/* D19 = DVD: Sunday review card on Today */
+.rvday .rvdh{display:block;font-size:16px;margin:2px 0 8px}
+.rvdbar{height:8px;border-radius:99px;background:var(--soft);border:1px solid var(--line);overflow:hidden}.rvdbar i{display:block;height:100%;background:var(--red)}
+.rvdchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}.rvdchips a{font-size:12.5px;padding:4px 10px;border:1.5px solid var(--line);border-radius:99px;color:inherit;text-decoration:none}
+.rvdchips a.done{color:var(--mut);text-decoration:line-through}.rvdchips a.now{border-color:var(--ink);font-weight:600}
+.rvday .rvdgo{display:grid;place-items:center;text-decoration:none;width:100%;height:46px;margin-top:8px}
