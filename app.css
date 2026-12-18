@@ -2024,3 +2024,9 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .evchip{all:unset;box-sizing:border-box;display:inline-block;margin:6px 0 0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:600 11px/1.7 "Space Mono",ui-monospace,monospace;color:var(--mut);cursor:pointer;white-space:nowrap}
 .evchip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .coach .why+.evchip{margin-left:0}
+
+/* D34: links to the federation calendars (Progress > SBD meet card) */
+.plfeds{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:6px}
+.plfed{display:block;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;text-decoration:none;color:var(--ink)}
+.plfed b{display:block;font-size:14px}.plfed span{display:block;font-size:12px;color:var(--mut)}
+.plfed b::after{content:" ↗";color:var(--mut);font-weight:400}
