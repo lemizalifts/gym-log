@@ -478,6 +478,25 @@ function enjoySet(w, d, n) {
   row[colIdx("BN")] = v; ls.set("gl.cache", D);
   if ((ls.get("gl.grid66", {}) || {})[settings.sheetId]) enqueue([{ range: `Daily!BN${D0 + i}`, values: [[v]] }]);
 }
+/* Session end (Kyle 17 Dec 22:44, again 18 Dec 19:33 "the moment your recap screen pops"): Daily BO = the clock time when
+   the done screen first appeared for that day's session. It is written once, so opening the recap later does not move it. */
+async function ensureLastSetCol() {
+  const g = ls.get("gl.grid68", {}), sid = settings.sheetId; if (!sid || g[sid]) return;
+  const m = await layoutRead(), sh = (m.sheets || []).find(z => z.properties.title === "Daily")?.properties; if (!sh) return;
+  if (sh.gridProperties.columnCount < 68) { await api("POST", ":batchUpdate", { requests: [{ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: 68 - sh.gridProperties.columnCount } }] }); sh.gridProperties.columnCount = 68; }
+  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Daily!BO5:BP5", values: [["Session ended (app)", "Session minutes (app)"]] }] });
+  g[sid] = 1; ls.set("gl.grid68", g);
+}
+const lastSetOf = (w, d) => { const i = sessIdx(w, d); return i >= 0 && D && D.daily?.[i] ? String(D.daily[i][colIdx("BO")] || "") : ""; };
+const sessMinOf = (w, d) => { const i = sessIdx(w, d); return i >= 0 && D && D.daily?.[i] ? String(D.daily[i][colIdx("BP")] || "") : ""; };
+// BO = end clock time, BP = minutes from the first saved set to the done screen (Kyle 18 Dec 19:33)
+function lastSetWrite(w, d, hhmm, mins) {
+  const i = sessIdx(w, d); if (i < 0 || !D || !D.daily || i >= D.daily.length) return;
+  const row = D.daily[i] || (D.daily[i] = []); while (row.length <= colIdx("BP")) row.push("");
+  row[colIdx("BO")] = hhmm; row[colIdx("BP")] = mins == null ? "" : String(mins); ls.set("gl.cache", D);
+  if ((ls.get("gl.grid68", {}) || {})[settings.sheetId]) enqueue([{ range: `Daily!BO${D0 + i}:BP${D0 + i}`, values: [[hhmm, mins == null ? "" : mins]] }]);
+}
+const minsTxt = n => { n = +n; return n >= 60 ? Math.floor(n / 60) + " h " + (n % 60) + " min" : n + " min"; };
 async function ensureMarksCol() {
   const g = ls.get("gl.grid65", {}), sid = settings.sheetId; if (!sid || g[sid]) return;
   const m = await layoutRead(), sh = (m.sheets || []).find(z => z.properties.title === "Daily")?.properties; if (!sh) return;
@@ -538,8 +557,9 @@ async function loadAll(maySkip) {
   layoutP = null; await ensureGrid();
   try { await ensureMarksCol(); } catch (_) {}
   try { await ensureEnjoyCol(); } catch (_) {}
+  try { await ensureLastSetCol(); } catch (_) {}
   try { await ensureEq5Cols(); } catch (_) {}
-  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BN177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6"]);
+  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6"]);
   const cardioWas = D ? D.cardio : undefined, histWas = D ? D.hist : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
@@ -747,7 +767,7 @@ const F = {
     ["Recovery"], ["T","Recovery","%","int"], ["U","HRV","ms","num"], ["V","Resting HR","bpm","int"], ["W","Respiratory rate","rpm","num"], ["X","SpO2","%","num"], ["Y","Skin temp","°C from baseline","num",{signed:true}],
     ["Sleep (last night)"], ["Z","Bedtime","","time"], ["AA","Wake time","","time"], ["AB","Time in bed","","hours"], ["AC","Hours of sleep","","hours",{auto:"AE",autoL:"Shortfall h"}],
     ["AD","Sleep needed","","hours"], ["AF","Sleep performance","%","int"], ["AG","Sleep efficiency","%","int"], ["AH","Sleep consistency","%","int"],
-    ["AI","Light","","hours"], ["AJ","Deep (SWS)","","hours"], ["AK","REM","","hours",{auto:"AL",autoL:"Restorative h"}], ["AM","Awake","","hours"], ["AN","Disturbances","","int"],
+    ["AI","Light","","hours"], ["AJ","Deep (SWS)","","hours"], ["AK","REM","","hours",{auto:"AL",autoL:"Restorative h"}], ["AM","Awake","","hours"],
     ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["SORE","Soreness","your top 3 muscles, on days that train them","sorelist"], ["HUNG","Hunger","asked only while your goal is fat loss","hunglist"]
   ],
   training: [
@@ -864,7 +884,8 @@ function viewToday() {
   for (const [key, title, sub] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;   // nothing to train before the first session or on a rest day
     const [n, tot] = secCount(i, key);
-    h += `<details class="sec" data-sec="${key}" ${(key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key) ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span></summary><div class="secbody">`;
+    h += `<details class="sec" data-sec="${key}" ${((key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span></summary><div class="secbody">`;
+    if (key !== "day") h += pasteSec === key && pasteOpen ? pasteCard(i) : pasteTile(key);   // Kyle 18 Dec: a clear button where the numbers go
     let buf = [];
     const flushBuf = () => { if (buf.length) h += `<div class="g2">${buf.join("")}</div>`; buf = []; };
     const vis = []; for (const f of fieldsOf(key, i)) { if (f.length > 1 && hiddenF(f[0])) continue; if (f.length === 1 && vis.length && vis[vis.length - 1].length === 1) vis.pop(); vis.push(f); }
@@ -883,6 +904,98 @@ function viewToday() {
   $("view").innerHTML = h;
   if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => { dayStamp(); celebrate(document.querySelector(".plancard"), 46, true); }, 350); }
 }
+/* Paste stats (Kyle's 18 Dec note): paste a block of numbers from another app (a markdown table, a list copied from a
+   spreadsheet, or "Label: value" lines). The app matches each label to a Daily field, shows the matches, and fills the
+   day on screen when the user taps Fill. Only empty fields are filled, unless the user ticks "Replace". */
+const PASTE_F = [   // column, words that name it (most specific first), context: w = workout block, f = food block
+  ["AP", ["workout strain", "activity strain", "exercise strain"]], ["AO", ["day strain", "daily strain"]], ["AO", ["strain"], "!w"], ["AP", ["strain"], "w"],
+  ["AQ", ["workout duration", "workout minutes", "duration", "workout time", "minutes"]],
+  ["AR", ["average hr", "avg hr", "average heart rate", "avg heart rate", "mean hr"]], ["AS", ["max hr", "maximum hr", "max heart rate", "peak hr", "peak heart rate"]],
+  ["AU", ["hr zones 1-3", "zones 1-3", "zone 1-3", "hr zone 1-3"]], ["AV", ["hr zones 4-5", "zones 4-5", "zone 4-5", "hr zone 4-5"]],
+  ["AW", ["day calories burned", "total calories burned", "day calories", "calories burned today"]], ["AW", ["calories burned", "calories out", "energy burned"], "!w"],
+  ["AT", ["workout calories", "active calories", "calories burned", "energy burned", "calories", "kcal", "energy"], "w"],
+  ["K", ["calories eaten", "food calories", "calories in", "calories", "energy", "kcal"], "f"],
+  ["L", ["protein"]], ["M", ["carbohydrates", "carbohydrate", "carbs"]], ["N", ["fat"]], ["O", ["fibre", "fiber"]], ["P", ["water"]], ["Q", ["caffeine"]],
+  ["AX", ["steps", "step count"]], ["AY", ["whoop stress", "stress monitor", "wearable stress"]],
+  ["T", ["recovery score", "recovery"]], ["U", ["heart rate variability", "hrv"]], ["V", ["resting heart rate", "resting hr", "rhr"]], ["W", ["respiratory rate", "breathing rate"]],
+  ["X", ["blood oxygen", "spo2", "sp02", "oxygen"]], ["Y", ["skin temperature", "skin temp"]],
+  ["AB", ["time in bed"]], ["AD", ["sleep needed", "sleep need"]], ["AF", ["sleep performance"]], ["AG", ["sleep efficiency"]], ["AH", ["sleep consistency"]],
+  ["AI", ["light sleep", "light"]], ["AJ", ["deep sleep", "slow wave", "deep", "sws"]], ["AK", ["rem sleep", "rem"]], ["AM", ["awake time", "time awake", "awake"]],
+  ["Z", ["bedtime", "bed time", "fell asleep", "sleep start"]], ["AA", ["wake time", "woke up", "wake up", "sleep end"]],
+  ["AC", ["hours of sleep", "total sleep", "time asleep", "hours asleep", "sleep duration", "sleep"]],
+  ["I", ["body weight", "bodyweight", "weight"]]
+];
+const pasteType = col => (Object.values(F).flat().find(f => f[0] === col) || [])[3] || (col === "AX" ? "int" : "num");
+const PASTE_NM = { AX: "Steps", AT: "Workout calories", K: "Food calories", AQ: "Workout duration", AO: "Day strain", AY: "Wearable stress" };
+const pasteName = col => PASTE_NM[col] || (Object.values(F).flat().find(f => f[0] === col) || [, col])[1];
+const PASTE_SECT = { AP: "training", AQ: "training", AR: "training", AS: "training", AT: "training", AU: "training", AV: "training" };
+// one value as the Daily field wants it, or null
+function pasteVal(col, raw) {
+  const t = ["AU", "AV"].includes(col) ? "num" : pasteType(col), s = String(raw).trim();   // zone minutes keep their decimal, as the sheet does
+  if (t === "time") { const m = s.match(/(\d{1,2})[:.](\d{2})\s*(am|pm)?/i); if (!m) return null; let h = +m[1]; if (m[3]) h = h % 12 + (/pm/i.test(m[3]) ? 12 : 0); return String(h).padStart(2, "0") + ":" + m[2]; }
+  const hm = s.match(/^(\d+)\s*h(?:ours?|rs?)?\s*(?:(\d+)\s*m(?:in(?:utes?)?)?)?$/i) || s.match(/^(\d+):(\d{2})$/);
+  if (t === "hours") { if (hm) return String(Math.round((+hm[1] + (+hm[2] || 0) / 60) * 100) / 100); const n = num(s); return n == null ? null : String(/min/i.test(s) ? Math.round(n / 60 * 100) / 100 : n); }
+  if (col === "AQ" && hm) return String(+hm[1] * 60 + (+hm[2] || 0));
+  let n = num(s.replace(/,(?=\d{3}\b)/g, "")); if (n == null) return null;
+  if (col === "I" && /\blb/i.test(s)) n = Math.round(n * 0.45359237 * 10) / 10;
+  if (col === "P" && /\bml\b/i.test(s)) n = Math.round(n / 10) / 100;
+  return String(t === "int" ? Math.round(n) : n);
+}
+// the text -> [{label, raw, col}] ; col "" = no match
+function pasteParse(text) {
+  const lines = String(text || "").replace(/[–—]/g, "-").split(/\r?\n/).map(l => l.trim()).filter(Boolean), out = [];
+  for (const l of lines) {
+    if (/^\|?\s*:?-{2,}/.test(l)) continue;   // markdown table rule line
+    let label, raw;
+    const cells = l.includes("|") ? l.split("|").map(c => c.trim()).filter(Boolean) : l.includes("\t") ? l.split("\t").map(c => c.trim()).filter(Boolean) : null;
+    if (cells && cells.length >= 2) { label = cells[0]; raw = cells.slice(1).join(" "); }
+    else { const m = l.match(/^([^:]*[a-z][^:]*?)\s*:\s+(.+)$/i) || l.match(/^(.*?[a-z%)])\s*[:=]?\s+(-?[\d.,:]+.*)$/i) || l.match(/^(.*?)\s*:\s*(.+)$/); if (!m) continue; label = m[1]; raw = m[2]; }
+    label = label.replace(/[*_`]/g, "").trim(); raw = raw.replace(/[*_`]/g, "").trim();
+    if (!/\d/.test(raw) || /^(stat|metric|field|name)$/i.test(label)) continue;
+    out.push({ label, raw, col: "" });
+  }
+  const has = re => out.some(r => re.test(r.label.toLowerCase()));
+  const ctx = { w: has(/workout|avg hr|average hr|max hr|zone|duration|activity strain/), f: has(/protein|carb|fat|fibre|fiber/) };
+  const used = new Set();
+  for (const r of out) {
+    const lab = r.label.toLowerCase().replace(/\s+/g, " ").replace(/\(.*?\)/g, "").trim();
+    for (const [col, words, c] of PASTE_F) {
+      if (c && (c[0] === "!" ? ctx[c.slice(1)] : !ctx[c])) continue;
+      if (used.has(col) || !words.some(w => lab === w || new RegExp("(^|\\b)" + w.replace(/[-]/g, "\\-") + "(\\b|$)").test(lab))) continue;
+      r.col = col; used.add(col); break;
+    }
+  }
+  return out;
+}
+let pasteOpen = false, pasteRows = null, pasteRepl = false, pasteSec = "";
+const pasteTile = key => `<button type="button" class="pastetile" data-act="pasteopen" data-sec="${key}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3.6c0-.9.7-1.6 1.6-1.6h2.8c.9 0 1.6.7 1.6 1.6v.9M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg><span><b>Paste stats</b><small>From Whoop or another app. The app fills the boxes.</small></span><i aria-hidden="true">›</i></button>`;
+function pasteCard(i) {
+  const opts = cur => `<option value="">Do not fill</option>${[...new Set(PASTE_F.map(p => p[0]))].map(c => `<option value="${c}" ${c === cur ? "selected" : ""}>${esc(pasteName(c))}</option>`).join("")}`;
+  let rows = "";
+  if (pasteRows) rows = pasteRows.length ? `<div class="pstrows">${pasteRows.map((r, k) => { const v = r.col ? pasteVal(r.col, r.raw) : null, old = r.col ? dval(i, r.col) : "";
+      return `<div class="pstrow"><span class="pstl">${esc(r.label)} <b>${esc(r.raw)}</b></span><select data-pastecol="${k}" aria-label="Field for ${esc(r.label)}">${opts(r.col)}</select>${r.col && v == null ? `<span class="pstn bad">Not a number this field takes</span>` : r.col && old !== "" ? `<span class="pstn">${pasteRepl ? "Replaces" : "Keeps"} ${esc(old)}</span>` : ""}</div>`; }).join("")}</div>
+    <label class="pstrep"><input type="checkbox" data-act="pasterepl" ${pasteRepl ? "checked" : ""}> Replace numbers that are already there</label>
+    <button type="button" class="btn full" data-act="pastefill">Fill ${pasteFillList(i).length} field${pasteFillList(i).length === 1 ? "" : "s"} for ${esc(fmtDate(dateForIndex(i)))}</button>` : `<p class="msg warn">No numbers with a name were found. Paste one stat per line, for example "Average HR 120 bpm".</p>`;
+  return `<div class="pastecard"><div class="psthead"><b>Paste stats</b><button type="button" class="iconbtn pstx" data-act="pasteclose" aria-label="Close">×</button></div>
+    <p class="sub">Copy the numbers from Whoop or another app and paste them here. They go to ${esc(fmtDate(dateForIndex(i)))}.</p>
+    <textarea id="pastebox" rows="6" placeholder="Recovery: 67 %&#10;HRV: 54 ms&#10;Workout strain: 13.8"></textarea>
+    ${pasteRows ? "" : `<button type="button" class="btn full" data-act="pasteread">Read the numbers</button>`}${rows}${pasteRows ? `<button type="button" class="linkbtn pstagain" data-act="pasteread">Read again</button>` : ""}</div>`;
+}
+const pasteFillList = i => (pasteRows || []).filter(r => r.col).map(r => [r.col, pasteVal(r.col, r.raw)]).filter(([c, v]) => v != null && (pasteRepl || dval(i, c) === ""));
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act^=paste]"); if (!b) return;
+  const act = b.dataset.act;
+  if (act === "pasteopen") { pasteOpen = true; pasteSec = b.dataset.sec || "morning"; pasteRows = null; render(); setTimeout(() => { const c = document.querySelector(".pastecard"); if (c) c.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" }); $("pastebox")?.focus({ preventScroll: true }); }, 0); }
+  else if (act === "pasteclose") { pasteOpen = false; pasteRows = null; render(); }
+  else if (act === "pasteread") { const t = $("pastebox").value; pasteRows = pasteParse(t); render(); $("pastebox").value = t; }
+  else if (act === "pasterepl") { pasteRepl = b.checked; const t = $("pastebox")?.value || ""; render(); if ($("pastebox")) $("pastebox").value = t; }
+  else if (act === "pastefill") {
+    const list = pasteFillList(tDay); if (!list.length) return;
+    list.forEach(([c, v]) => queueCell(c, v)); clearTimeout(pendTimer); saveCells();
+    pasteOpen = false; pasteRows = null; render();
+  }
+});
+document.addEventListener("change", ev => { const s = ev.target.closest("[data-pastecol]"); if (!s || !pasteRows) return; pasteRows[+s.dataset.pastecol].col = s.value; const t = $("pastebox")?.value || ""; render(); if ($("pastebox")) $("pastebox").value = t; });
 /* the day's checklist: the session (if one is planned) plus each check-in section (training section only on a training day) */
 const CORE_F = ["I", "AC", "K", "L"];   // weight, sleep, calories, protein
 function dayParts(i) {
@@ -1840,7 +1953,7 @@ let gymTab;   // undefined = not read yet (nothing is written before the first r
    app adds later. It reads 6 header rows in ONE request. The fix only writes header labels into EMPTY header cells and
    asks the app to add missing app columns again; it never moves, clears or deletes anything the person typed. */
 const HC_TABS = [["Log", 4, "AV"], ["Daily", 5, "BN"], ["Library", 4, "AL"], ["Machines", 1, "N"], ["Program", 4, "Q"], ["Weekly Review", 6, "BU"]];
-const HC_ADD = { Log: { AT: "Machine variant", AU: "Set variants (paused, closegrip ...)", AV: "Done at (first set)" }, Daily: { BL: "Hunger 1-5", BM: "Day marks (app)", BN: "Enjoyment (1-5, app)" },
+const HC_ADD = { Log: { AT: "Machine variant", AU: "Set variants (paused, closegrip ...)", AV: "Done at (first set)" }, Daily: { BL: "Hunger 1-5", BM: "Day marks (app)", BN: "Enjoyment (1-5, app)", BO: "Session ended (app)", BP: "Session minutes (app)" },
   Library: { I: "Calves - gastrocnemius", AH: "Lower back", AI: "Neck", AJ: "Hip flexors", AK: "Shins", AL: "Calves - soleus" }, "Weekly Review": { AF: "Sets: Calves - gastrocnemius", BQ: "Sets: Lower back", BR: "Sets: Neck", BS: "Sets: Hip flexors", BT: "Sets: Shins", BU: "Sets: Calves - soleus" } };
 let hcRes = null, hcBusy = false;
 const hcNorm = v => String(v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
@@ -2122,7 +2235,7 @@ function card(x, i) {
 }
 // Kyle 16 Dec 18:47: the last exercise of the day ends with Finish session, so finishing does not need the Add slide
 const lastFin = x => { const rs = dayRows(x.week, x.day), sl = slides(rs), g = sl[sl.length - 1] || [];
-  return g[g.length - 1] === x && !sessFinished(x.week, x.day) ? `<button type="button" class="btn alt full lastfin" data-act="finish">Finish session</button>` : ""; };
+  return g[g.length - 1] !== x ? "" : !sessFinished(x.week, x.day) ? `<button type="button" class="btn alt full lastfin" data-act="finish">Finish session</button>` : sdOpen.has(x.week + "|" + x.day) ? `<button type="button" class="btn alt full lastfin" data-act="sdback">Back to the recap</button>` : ""; };
 function feedback(x) {
   const bits = [];
   if (loggedSets(x)) bits.push("Hard sets <b>" + esc(x.hard || "0") + "</b>");
@@ -2376,8 +2489,10 @@ function viewTrain() {
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
   if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey())) { $("view").innerHTML = sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); return; }
-  const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button><button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button></section>`;
-  $("view").innerHTML = rs.length ? `${pauseBar()}<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b> ${g.length > 2 ? `Giant set: one set of ${g.map(y => esc(shortName(y))).join(", then ")}, with no rest between. Then rest. Repeat.` : `One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat. <button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
+  const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button>${sessFinished(week, day) && sdOpen.has(sessKey()) ? `<button type="button" class="btn alt full" data-act="sdback" style="margin-top:10px">Back to the recap</button>` : `<button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button>`}</section>`;
+  // Kyle 18 Dec 19:20: a finished session opened again from the recap says so, and has a way back to the recap
+  const sdBack = rs.length && sessFinished(week, day) && sdOpen.has(sessKey()) ? `<div class="sdbackbar"><span>This session is finished. You can still change sets.</span><button type="button" class="btn" data-act="sdback">Back to the recap</button></div>` : "";
+  $("view").innerHTML = rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b> ${g.length > 2 ? `Giant set: one set of ${g.map(y => esc(shortName(y))).join(", then ")}, with no rest between. Then rest. Repeat.` : `One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat. <button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
   const deck = $("deck"); if (!deck) return;
   deck.scrollLeft = curEx * deck.clientWidth;
   requestAnimationFrame(() => $("exstrip")?.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
@@ -4022,6 +4137,7 @@ document.addEventListener("click", async ev => {
   if (act === "pracend") { endPractice(); return; }
   if (act === "finish") { pracTick("fin"); const f = ls.get("gl.fin", {}); f[sessKey()] = 1; ls.set("gl.fin", f); sdOpen.delete(sessKey()); nutshell(); render(); return; }
   if (act === "sdopen") { sdOpen.add(sessKey()); curEx = +b.dataset.k || 0; render(); return; }
+  if (act === "sdback") { sdOpen.delete(sessKey()); render(); window.scrollTo(0, 0); return; }
   if (act === "sdrecap") { nutshell(); return; }
   if (act === "pm") { const inp = $(b.dataset.for); if (!inp) return; const v = inp.value.trim(); inp.value = v.startsWith("-") ? v.slice(1) : v === "" ? "-" : "-" + v; if (inp.value !== "-") inp.dispatchEvent(new Event("change", { bubbles: true })); inp.focus(); return; }
   if (act === "skiprest" || act === "unskip") {
@@ -4238,7 +4354,12 @@ let sdExOpen = false;
 document.addEventListener("toggle", ev => { if (ev.target.matches?.("[data-sdex]")) sdExOpen = ev.target.open; }, true);
 // 24-hour local clock (Kyle 17 Dec 22:44: the done and recap screens show when the last set was saved)
 const clockOf = t => { const d = new Date(t); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
-const sdTime = m => m && m.end ? `<p class="sub sdtime">${m.start && m.start !== m.end ? `Started at ${clockOf(m.start)}. ` : ""}Last set saved at ${clockOf(m.end)}.</p>` : "";
+// the done screen: stamp the session end the first time it shows, right after the session (the phone logged a set in the last 30 min)
+function sdTime(m) {
+  if (!lastSetOf(week, day) && m && m.end && Date.now() - m.end < 30 * 60000) { const n = Date.now(); lastSetWrite(week, day, clockOf(n), m.start ? Math.max(1, Math.round((n - m.start) / 60000)) : null); }
+  const fin = lastSetOf(week, day), mins = sessMinOf(week, day), st = m && m.start ? `Started at ${clockOf(m.start)}. ` : "";
+  return fin ? `<p class="sub sdtime">${st}Finished at ${esc(fin)}.${mins ? ` Session time ${minsTxt(mins)}.` : ""}</p>` : m && m.end ? `<p class="sub sdtime">${m.start && m.start !== m.end ? st : ""}Last set saved at ${clockOf(m.end)}.</p>` : "";
+}
 /* GC1 set review (Kyle 17 Dec 22:11 ✅): each logged working set gets a plain label against its plan, and the session gets
    a plan accuracy. Neutral words only, never "mistake". Sets with no rep plan and strength sets get no label.
    On plan = reps in the range and reps in reserve within 1 of the target. Room to add = 2+ reps in reserve over the target,
@@ -7612,20 +7733,43 @@ function loadPicker() {
   return pickerP;
 }
 // opens Google's file window on spreadsheets; ids = the files to show first. Resolves the picked file id, or "" on cancel.
-async function pickSheet(ids, title) {
+// opt.convert: an Excel or OpenDocument file is copied as a new Google Sheet and the copy's id is resolved.
+async function pickSheet(ids, title, opt = {}) {
   const t = token(60); if (!t) { signIn(false); return ""; }
   if (!CFG.pickerKey) throw new Error("The Google file window is not set up (config.js pickerKey).");
   await loadPicker();
-  return new Promise(res => {
+  return new Promise((res, no) => {
     const view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setMode(google.picker.DocsViewMode.LIST);
     const want = (ids || []).filter(Boolean); if (want.length) view.setFileIds(want.join(","));
     new google.picker.PickerBuilder().addView(view).setOAuthToken(t).setDeveloperKey(CFG.pickerKey).setAppId(PICK_APP)
       .setTitle(title || "Pick your training sheet").setCallback(d => {
-        if (d.action === google.picker.Action.PICKED) res((d.docs && d.docs[0] && d.docs[0].id) || "");
+        if (d.action === google.picker.Action.PICKED) {
+          const doc = (d.docs && d.docs[0]) || {};
+          // Google's window also lists Excel files, but the Sheets API cannot open them (400 "not supported for this document")
+          if (doc.mimeType && doc.mimeType !== GSHEET) {
+            if (opt.convert && XL_TYPES.includes(doc.mimeType)) return xlCopy(doc).then(res, no);
+            return no(new Error("That file is an Excel file, not a Google Sheet. Pick a Google Sheet here."));
+          }
+          res(doc.id || "");
+        }
         else if (d.action === google.picker.Action.CANCEL) res("");
       }).build().setVisible(true);
   });
 }
+const GSHEET = "application/vnd.google-apps.spreadsheet";
+const XL_TYPES = ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "application/vnd.oasis.opendocument.spreadsheet", "text/csv"];
+// Drive copies the file and converts it to a Google Sheet. The original file stays as it is. drive.file allows it, because the user picked the file.
+async function xlCopy(doc) {
+  setupSay("Converting your Excel file to a Google Sheet…");
+  const name = String(doc.name || "Training sheet").replace(/\.(xlsx|xlsm|xls|ods|csv)$/i, "") + " (Gym Nut)";
+  let r;
+  try { r = await gfetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(doc.id) + "/copy?fields=id,mimeType", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, mimeType: GSHEET }) }); }
+  catch (_) { throw new Error("The app could not convert that file. " + XLSX_TIP); }
+  const j = await r.json().catch(() => ({}));
+  if (!j.id || (j.mimeType && j.mimeType !== GSHEET)) throw new Error("The app could not convert that file. " + XLSX_TIP);
+  return j.id;
+}
+const XLSX_TIP = "You can also do it yourself: open the file in Google Drive or the Google Sheets app, choose File, then Save as Google Sheets, and pick the new copy here.";
 const PICK_TIP = "If Google says you do not have access, your browser is blocking Google's sign-in inside this page. In Firefox, tap the shield or lock icon in the address bar and turn off Enhanced Tracking Protection for this site. In Chrome, Edge or Samsung Internet, allow third-party cookies for this site. If you opened the link inside WhatsApp, Instagram or another app, open it in your browser instead.";
 function pickBanner(msg) {
   $("banner").dataset.kind = "pick";
@@ -7665,7 +7809,7 @@ function showSheetSetup(msg) {
   $("tabs").hidden = true; $("top").innerHTML = "";
   $("view").innerHTML = `<div class="splash setup"><img src="icons/lockup.svg" class="lockup" alt="">
     <h1>Your training sheet</h1>
-    <p>Pick the Google Sheet you track in now. The app adds its own tabs to it and never changes yours. It can open only the sheets you pick and the ones it makes.</p>
+    <p>Pick the Google Sheet or Excel file you track in now. An Excel file is copied as a new Google Sheet first, and the Excel file stays as it is. The app adds its own tabs to the sheet and never changes yours. It can open only the sheets you pick and the ones it makes.</p>
     ${msg ? `<p class="msg warn">${esc(msg)}</p>` : ""}
     <button class="btn full" type="button" data-act="usesheet">Pick my sheet</button>
     <p class="hint pktip">${esc(PICK_TIP)}</p>
@@ -7712,7 +7856,7 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=usesheet],[data-act=newsheet],[data-act=setupagain]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "setupagain") return location.reload();
   let from = "";
-  if (b.dataset.act === "usesheet") { try { from = await pickSheet(settings.sheetFrom ? [settings.sheetFrom] : []); } catch (e) { return showSheetSetup(e.message); } if (!from) return; settings.sheetFrom = from; saveSettings(); }
+  if (b.dataset.act === "usesheet") { try { from = await pickSheet(settings.sheetFrom ? [settings.sheetFrom] : [], "", { convert: true }); } catch (e) { return showSheetSetup(e.message); } if (!from) return; settings.sheetFrom = from; saveSettings(); }
   const done = await setupSheet(from); if (!done) return;
   if (done === "same") ls.set("gl.onboarded", 1);   // their own Gym Nut sheet: a returning user on a new device skips onboarding
   if (from && done !== "same") { setupSay("Copying your old sets…"); try { await loadAll(); } catch (_) {} await importOwnTabs(); }   // no extra step: read their tabs straight away
@@ -8258,7 +8402,7 @@ async function nbGo() {
       { range: "Log!H5:T700", values: nbBlank(696, 13) }, { range: "Log!AD5:AV700", values: nbBlank(696, 19) },
       { range: `Log!A${ADD0}:F${ADDN}`, values: nbBlank(ADDN - ADD0 + 1, 6) }, { range: `Log!AA${ADD0}:AC${ADDN}`, values: nbBlank(ADDN - ADD0 + 1, 3) },
       { range: `Daily!G${D0}:I${DLAST}`, values: nbBlank(DLAST - D0 + 1, 3) }, { range: `Daily!K${D0}:AD${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) },
-      { range: `Daily!AF${D0}:AK${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) }, { range: `Daily!AM${D0}:BF${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) }, { range: `Daily!BK${D0}:BN${DLAST}`, values: nbBlank(DLAST - D0 + 1, 4) },
+      { range: `Daily!AF${D0}:AK${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) }, { range: `Daily!AM${D0}:BF${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) }, { range: `Daily!BK${D0}:BP${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) },
       ...["BC", "BH", "BM", "BO", "BP"].map(c => ({ range: `'Weekly Review'!${c}7:${c}31`, values: nbBlank(25, 1) })),
       { range: `Targets!B${tr}`, values: [[nb.date]] }];
     // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block
