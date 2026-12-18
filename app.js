@@ -1347,6 +1347,32 @@ const loggedSets = x => x.s.filter(s => s.reps !== "").length;
 const dayDone = (w, d) => { const rs = dayRows(w, d); return rs.length && rs.every(x => loggedSets(x) >= x.sets); };
 const maxWeek = () => rows.reduce((a, x) => Math.max(a, x.week), 0);
 
+/* GC8 status window, new look GC8R1 = C (Kyle 18 Dec, round 2 decisions page, no changes): one strip on Progress >
+   Overview (week, hard sets done of planned, today's session, readiness, session streak), then 6 muscle groups with one
+   bar each. A tap on a group opens its muscles. Hard sets = the Log's hard-set value x the exercise's muscle credit,
+   as in the Train tab's week line; planned = sets x credit (regionPlan). */
+const STG = [["Chest", ["Chest - upper", "Chest - mid/lower"]], ["Back", ["Lats", "Upper back", "Traps", "Lower back"]], ["Shoulders", ["Front delts", "Side delts", "Rear delts"]],
+  ["Arms", ["Biceps", "Triceps - long head", "Triceps - lateral/medial", "Forearms"]], ["Legs", ["Quads - vasti", "Quads - rectus femoris", "Hamstrings", "Adductors", "Glutes", "Hip flexors"]],
+  ["Calves and core", ["Calves - gastrocnemius", "Calves - soleus", "Shins", "Abs", "Neck"]]];
+let stOpen = "";
+function regionDone(w) {
+  const done = Object.fromEntries(REGIONS.map(r => [r, 0]));
+  for (const x of rows.filter(y => y.week === w && loggedSets(y))) { const e = (D.lib || []).find(v => v && v[0] === x.plain); if (!e) continue; REGIONS.forEach((r, k) => done[r] += (num(x.hard) || 0) * (num(e[lcol(k)]) || 0)); }
+  return done;
+}
+function statusCard(w) {
+  if (!(w >= 1) || !rows.length) return "";
+  const plan = regionPlan(w), done = regionDone(w), r1 = v => Math.round(v * 2) / 2, pc = (d, p) => p ? Math.min(100, Math.round(100 * d / p)) : 0;
+  const tot = REGIONS.reduce((a, r) => a + plan[r], 0), dn = REGIONS.reduce((a, r) => a + Math.min(done[r], plan[r] || done[r]), 0); if (!tot) return "";
+  const p = planFor(today0()), today = p && p.week > 0 && p.code ? String(sessNames[p.code] || p.code).split(" - ")[0] + " today" : "Rest day today";
+  const rd = num(dval(dailyIndexFor(today0()), "AZ")), st = (() => { try { return streaks().train; } catch (_) { return 0; } })();
+  const sub = [today, rd != null ? "Readiness " + fmtKg(rd) + " of 5" : "", st ? st + "-session streak" : ""].filter(Boolean).join(" · ");
+  const grp = ([g, rs]) => { const pl = rs.reduce((a, r) => a + plan[r], 0); if (!pl) return ""; const d = rs.reduce((a, r) => a + done[r], 0), on = stOpen === g;
+    return `<button type="button" class="stg${on ? " on" : ""}" data-stg="${esc(g)}" aria-expanded="${on}"><h4>${esc(g)}<em>${fmtKg(r1(d))}/${fmtKg(r1(pl))}</em></h4><div class="stbar"><i><b style="width:${pc(d, pl)}%"></b></i><em>${pc(d, pl)}%</em></div>${on ? `<div class="stmus">${rs.filter(r => plan[r] > 0).map(r => `<div><span>${esc(r.replace(" - ", ": "))}</span><em>${fmtKg(r1(done[r]))}/${fmtKg(r1(plan[r]))}</em></div>`).join("")}</div>` : ""}</button>`; };
+  return `<section class="stwin" aria-label="Status"><div class="ststrip"><b>Week ${w} · ${fmtKg(r1(dn))} of ${fmtKg(r1(tot))} hard sets</b><span>${esc(sub)}</span></div>
+    <div class="stgrp">${STG.map(grp).join("")}</div><p class="sub">Tap a group to see each muscle in it.</p></section>`;
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-stg]"); if (!b) return; stOpen = stOpen === b.dataset.stg ? "" : b.dataset.stg; haptic("tap"); render(); });
 function weekVolLine(w) {
   if (w < 1) return "";
   const plan = regionPlan(w), done = Object.fromEntries(REGIONS.map(r => [r, 0]));
@@ -2736,8 +2762,14 @@ function restRestore() {
 }
 let tTot = 0;   // full length of this rest in ms: the bar on the timer drains against it
 function tick() { restKeep(); { const rem = tEnd - Date.now(); if (rem > tTot) tTot = rem; $("timer").style.setProperty("--rest", tTot ? Math.max(0, Math.min(1, rem / tTot)).toFixed(3) : 0); } const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("tT").textContent = fmtT(s); restTab(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
-$("tMinus").onclick = () => { tEnd -= 15000; tick(); };
-$("tPlus").onclick = () => { tEnd += 15000; $("timer").classList.remove("go"); tick(); };
+/* TN13: +15 drops a small block onto the end of the timer bar, -15 lifts one off, so the tap is seen */
+function restBlk(up) {
+  const t = $("timer"); if (reduceMotion || !t.animate) return;
+  const b = document.createElement("i"); b.className = "tblk"; b.setAttribute("aria-hidden", "true"); b.style.left = `max(0px, calc(${((+t.style.getPropertyValue("--rest") || 0) * 100).toFixed(1)}% - 16px))`; t.append(b);
+  b.animate(up ? [{ transform: "translateY(-24px)", opacity: 0 }, { transform: "none", opacity: 1, offset: .55 }, { transform: "none", opacity: 1, offset: .8 }, { transform: "none", opacity: 0 }] : [{ transform: "none", opacity: 1 }, { transform: "translateY(-24px)", opacity: 0 }], { duration: up ? 520 : 300, easing: "cubic-bezier(.2,.8,.2,1)" }).onfinish = () => b.remove();
+}
+$("tMinus").onclick = () => { tEnd -= 15000; tick(); restBlk(false); };
+$("tPlus").onclick = () => { tEnd += 15000; $("timer").classList.remove("go"); tick(); restBlk(true); };
 $("tSkip").onclick = () => { ls.del("gl.rest"); clearInterval(tInt); $("timer").classList.remove("on", "go", "keep"); document.querySelector(".tabs .trest")?.remove(); restTabS = -1; };
 
 /* ================= PROGRESS ================= */
@@ -3074,11 +3106,12 @@ function viewProgress() {
     ${bdTiles(bd, bdNew)}<details class="bdall"${bd.some(x => x[2] && bdNew.includes(x[1])) ? " open" : ""}><summary>See every badge</summary>
     ${[...new Set(bd.map(b => b[0]))].map(f => { const fb = bd.filter(b => b[0] === f), lv = bdLevel(f, fb);
       return `<div class="bdfam"><b>${f}${lv.k ? ` <em class="bdlv lv${lv.k}${lv.up ? " up" : ""}">${lv.n}</em>` : ""}</b><div class="badges">${fb.map(([, n, ok, r, p, how]) => { const nw = ok && bdNew.includes(n), back = (ok ? "Earned" + (bdWhen[n] ? " " + new Date(bdWhen[n] + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "") + " · " : "") + how;
-        return `<span class="badge ${ok ? "ok" : "lock"}${rarityPat(r) ? " rp" : ""}${nw ? " bnew" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}"><i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}</span>`; }).join("")}</div></div>`; }).join("")}
+        const owl = ok && n === "Night owl";
+        return `<span class="badge ${ok ? "ok" : "lock"}${rarityPat(r) ? " rp" : ""}${nw ? " bnew" : ""}${owl ? " owl" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}">${owl ? `<canvas class="bdsky" data-pfx="weather/shooting-stars||.6" data-loop="1" aria-hidden="true"></canvas>` : ""}<i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}</span>`; }).join("")}</div></div>`; }).join("")}
     </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
+  const pick = { overview: [statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:4" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ["compete", "Compete"], ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join("");
   if (sub === "strength") $("view").dataset.stt = stTab; else delete $("view").dataset.stt;
@@ -3642,7 +3675,7 @@ function streaks() {
 }
 /* unlock pop-up: a badge earned since the last check shows for a few seconds. The first check on a phone only
    records what is already earned, so old badges never pop up. */
-const BADGE_VER = 6;   // raise when badges are added, so ones already earned from old logs are recorded without a pop-up
+const BADGE_VER = 7;   // raise when badges are added, so ones already earned from old logs are recorded without a pop-up
 let bdQueue = [];
 function badgeCheck() {
   if (!D || !rows.length) return;
@@ -3719,12 +3752,14 @@ function badges() {
   add("Strength", [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["First muscle " + TIERS[k][0], top >= k, r, k ? Math.max(0, top) / k : +(top >= 0), "Best muscle now: " + (top >= 0 ? TIERS[top][0] : "no score yet")]).concat([[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["Overall " + TIERS[k][0], fullN >= 1 && ov >= k, r, fullN >= 1 ? (k ? Math.max(0, ov) / k : +(ov >= 0)) : 0, fullN >= 1 ? "Overall now: " + (ov >= 0 ? TIERS[ov][0] : "no score yet") : "Overall badges start after your first full week of sessions"])));
   const lifeN = recs.filter(r => r.kind !== "best").length;
   add("Blocks", [...[[1, 0], [3, 1], [5, 2], [10, 3], [20, 4], [40, 5]].map(([n, r]) => [n === 1 ? "Life-adjusted record" : n + " life-adjusted records", lifeN >= n, r, ...of(lifeN, n, "Bests on a hard day (low sleep, red recovery, a deficit or a comeback)")]), ["Deload done", dayRows(9, "D1").some(loggedSets), 2, 0, "Log the deload week"], ["Block finished", fullN === 9, 3, ...of(fullN, 9, "Full weeks in this block")]]);
-  // BD6 new badges (Kyle's lab 2 picks). Dawn patrol needs the time of day of a session, which the Log does not hold, so it is not here.
+  // BD6 new badges (Kyle's lab 2 picks). Dawn patrol is not built.
   const sess = [...new Set(done.map(x => dIndexOf(x)))].sort((a, b) => a - b), gap = Math.max(0, ...sess.slice(1).map((v, k) => v - sess[k]));
   const lenSets = done.filter(x => modsOf(x.name).some(m => m === "LP" || m === "SH")).length;
   const ssN = new Set(done.filter(x => /\(SS-[A-Z]\)/.test(x.name) && ssLive(x)).map(x => x.week + "|" + x.day + "|" + x.name.match(/\(SS-([A-Z])\)/)[1])).size;
   const topKg = Math.max(0, ...done.flatMap(x => x.s.filter(z => z.reps !== "").map(z => sLoad(x, z) || 0)));
-  add("Milestones", [["Comeback", gap >= 14, 1, 0, "Train again after 14 or more days off. Longest gap so far: " + gap + " days"],
+  // PX31 Night owl: the Daily tab holds the time of the last set of a session (BO), so a late session can be counted
+  const lateN = (D.daily || []).filter(r => { const m = String((r && r[colIdx("BO")]) || "").match(/^(\d{1,2}):\d{2}/); return m && (+m[1] >= 22 || +m[1] < 4); }).length;
+  add("Milestones", [["Night owl", lateN >= 1, 1, 0, "Log the last set of a session at 22:00 or later. Late sessions so far: " + lateN], ["Comeback", gap >= 14, 1, 0, "Train again after 14 or more days off. Longest gap so far: " + gap + " days"],
     ...[[5, 0], [10, 1], [20, 2], [40, 3], [75, 4], [100, 5]].map(([n, r]) => [n === 20 ? "Deep end" : "Deep end " + n, lenSets >= n, r, ...of(lenSets, n, "Lengthened finishers (partials or stretch holds)")]),
     ...[[5, 0], [10, 1], [25, 2], [50, 3], [100, 4], [200, 5]].map(([n, r]) => [n === 10 ? "Tag team" : "Tag team " + n, ssN >= n, r, ...of(ssN, n, "Supersets done")]),
     ...[[60, 0], [100, 1], [150, 2], [200, 3], [250, 4], [300, 5]].map(([n, r]) => ["First " + n + " kg lift", topKg >= n, r, ...of(Math.round(topKg), n, "Heaviest set, kg")])]);
@@ -5825,8 +5860,8 @@ function rankInit(root) {
 const st = (n, html, cls = "") => `<div class="st ${cls}" style="--i:${n}">${html}</div>`;
 function obPage() {
   const k = OB[ob.step], nm = esc(ob.name.trim().split(/\s+/)[0] || "");
-  if (k === "hello") return `<div class="blocks" aria-hidden="true"><i style="right:-40px;top:4%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(4% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-24px;bottom:10%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:38px;bottom:5%;width:28px;height:28px;background:#FF2E7E"></i></div><div class="obhello">${st(0, `<img src="icons/mark.svg" class="obmark" alt="Gym Nut">`)}
-    ${st(1, `<div class="wordmark obwm">Training Log<span class="k">BY GYM NUT</span></div>`)}
+  if (k === "hello") return `<div class="blocks" aria-hidden="true"><i style="right:-40px;top:4%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(4% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-24px;bottom:10%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:38px;bottom:5%;width:28px;height:28px;background:#FF2E7E"></i></div><div class="obhello">${st(0, `<img src="icons/mark.svg" class="obmark" alt="Gym Nut"><i class="obring" aria-hidden="true"></i>`)}
+    ${st(1, `<div class="wordmark obwm" aria-label="Training Log by Gym Nut"><span class="obwl" aria-hidden="true">Training</span> <span class="obwr" aria-hidden="true">Log</span><i class="obul" aria-hidden="true"></i><span class="k" aria-hidden="true">BY GYM NUT</span></div>`)}
     ${st(2, `<p class="oblead">Not just a log. A coach that tells you what to lift next.</p>`)}</div>`;
   if (k === "name") return `${st(0, `<h1>What should we call you?</h1>`)}${st(1, `<div class="obava" id="obAva" aria-hidden="true"><span>${esc(obInitials(ob.name))}</span></div>`)}
     ${st(2, `<input id="obName" class="obbig" type="text" maxlength="60" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="Your name" value="${esc(ob.name)}" aria-label="Your name">`)}
@@ -6545,6 +6580,10 @@ let plLift = "bench", plWk = null, plReps = 3, plRpe = 8, plEdit = false, plDots
 const PL_KEYS = ["squat", "bench", "deadlift"], PL_NAME = { squat: "Squat", bench: "Bench", deadlift: "Deadlift" };
 const PL_BLK = { vol: ["Volume", "#2563EB"], str: ["Strength", "#E8B400"], peak: ["Peaking", "#FF5A1F"], tap: ["Taper", "#1F9D55"] };
 const plCfg = () => settings.pl || (settings.pl = { date: "", name: "", goal: {} });
+/* D25/D34 (Kyle 18 Dec 22:35, option A): no meet data is copied into the app, because no calendar states free reuse terms.
+   The app links to the federations' own calendars, and the user types the meet in (date, name, federation). */
+const PL_FEDS = [["British Powerlifting", "https://www.britishpowerlifting.org/calendar", "IPF affiliate, tested"], ["BDFPA", "https://www.bdfpa.co.uk/competitions/", "Drug free"], ["IPF", "https://www.powerlifting.sport/championships/calendar", "International"]];
+const plFind = () => `<div class="plfind plgap"><div class="nutlabel">Find a meet</div><p class="hint">These links open each federation's own calendar. Pick a meet there, then type its date, name and federation here.</p><div class="plfeds">${PL_FEDS.map(([n, u, d]) => `<a class="plfed" href="${u}" target="_blank" rel="noopener noreferrer"><b>${esc(n)}</b><span>${esc(d)}</span></a>`).join("")}</div></div>`;
 const plN25 = v => Math.round(v / 2.5) * 2.5, plUp25 = v => Math.ceil(v / 2.5 - 1e-9) * 2.5;
 const plKg = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
 
@@ -6708,10 +6747,10 @@ function plView() {
   let h = "";
   // home: the meet drives the page
   const easeK = plEase(o, nowWk), thisWk = Object.assign({}, P.W[0], easeK < 1 ? { kg: plN25(P.W[0].kg * easeK), eased: true } : {});
-  h += `<section class="card plx plhome"><div class="plrow"><div class="nutlabel">${meet ? esc(cfg.name || "Your meet") : "No meet date yet"}</div><button type="button" class="btn alt sm" data-pl="edit">${plEdit ? "Close" : meet ? "Change" : "Set meet and goals"}</button></div>
+  h += `<section class="card plx plhome"><div class="plrow"><div class="nutlabel">${meet ? esc(cfg.name || "Your meet") + (cfg.fed ? " · " + esc(cfg.fed) : "") : "No meet date yet"}</div><button type="button" class="btn alt sm" data-pl="edit">${plEdit ? "Close" : meet ? "Change" : "Set meet and goals"}</button></div>
     ${meet ? `<div class="plrow"><div><span class="num plbig">${meet.days}</span> <span class="plunit">day${meet.days === 1 ? "" : "s"}</span></div><div class="plright"><div class="sub">${meet.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</div>${goalTot ? `<div><b class="num">${plKg(goalTot)}</b> <span class="sub">goal total</span></div>` : ""}</div></div>` : `<p class="sub">Add a meet date and the page counts back from it. With no date it plans a 12-week run-in.</p>`}
-    ${plEdit ? `<div class="plform"><label>Meet date<input type="date" data-plf="date" value="${esc(cfg.date || "")}" min="${isoDay(today0())}"></label><label>Meet name<input type="text" data-plf="name" maxlength="40" value="${esc(cfg.name || "")}" placeholder="Optional"></label>
-      ${have.map(k => `<label>${PL_NAME[k]} goal, kg<input type="number" inputmode="decimal" step="2.5" min="20" max="600" data-plf="goal:${k}" value="${esc(cfg.goal[k] || "")}" placeholder="${plGoal(D0[k])}"></label>`).join("")}<label>Weight class limit, kg<input type="number" inputmode="decimal" step="0.5" min="30" max="200" data-plf="cls" value="${esc(cfg.cls || "")}" placeholder="From your body weight"></label><p class="hint">An empty goal means your estimated max plus 3%.</p></div>${PL_KEYS.some(k => D0[k] && D0[k].typed) ? `<div class="nutlabel plgap">Typed-in bests</div>${plStartForm(PL_KEYS.filter(k => D0[k] && D0[k].typed), D0)}` : ""}` : ""}${PL_KEYS.some(k => !D0[k]) ? `<div class="nutlabel plgap">Not logged yet</div>${plStartForm(PL_KEYS.filter(k => !D0[k]), D0)}` : ""}
+    ${plEdit ? `<div class="plform"><label>Meet date<input type="date" data-plf="date" value="${esc(cfg.date || "")}" min="${isoDay(today0())}"></label><label>Meet name<input type="text" data-plf="name" maxlength="40" value="${esc(cfg.name || "")}" placeholder="Optional"></label><label>Federation<input type="text" data-plf="fed" maxlength="40" list="plfeds" value="${esc(cfg.fed || "")}" placeholder="Optional"></label><datalist id="plfeds">${PL_FEDS.map(f => `<option value="${esc(f[0])}">`).join("")}</datalist>
+      ${have.map(k => `<label>${PL_NAME[k]} goal, kg<input type="number" inputmode="decimal" step="2.5" min="20" max="600" data-plf="goal:${k}" value="${esc(cfg.goal[k] || "")}" placeholder="${plGoal(D0[k])}"></label>`).join("")}<label>Weight class limit, kg<input type="number" inputmode="decimal" step="0.5" min="30" max="200" data-plf="cls" value="${esc(cfg.cls || "")}" placeholder="From your body weight"></label><p class="hint">An empty goal means your estimated max plus 3%.</p></div>${PL_KEYS.some(k => D0[k] && D0[k].typed) ? `<div class="nutlabel plgap">Typed-in bests</div>${plStartForm(PL_KEYS.filter(k => D0[k] && D0[k].typed), D0)}` : ""}` : ""}${plEdit || !meet ? plFind() : ""}${PL_KEYS.some(k => !D0[k]) ? `<div class="nutlabel plgap">Not logged yet</div>${plStartForm(PL_KEYS.filter(k => !D0[k]), D0)}` : ""}
     <div class="plnow"><div class="nutlabel">This week · ${thisWk.eased ? "Lighter week" : PL_BLK[thisWk.b][0]}</div><div class="plrow"><span><b class="num plmid">${PL_NAME[plLift]} ${plKg(thisWk.kg)} × ${thisWk.reps}</b></span><span class="sub">${thisWk.sets > 1 ? thisWk.sets + " sets" : "1 set"}</span></div></div></section>`;
   const close = meet && meet.days <= 14; if (close) h += plMeetDay(D0, have, meet) + `<h3 class="plhead">Training</h3>`;
   // today's top set
@@ -6809,6 +6848,7 @@ document.addEventListener("change", ev => {
   if (f === "cls") { const n = num(i.value); if (n != null && n >= 30 && n <= 200) cfg.cls = n; else delete cfg.cls; saveSettings(); return render(); }
   if (f === "date") cfg.date = /^\d{4}-\d\d-\d\d$/.test(i.value) ? i.value : "";
   else if (f === "name") cfg.name = i.value.trim().slice(0, 40);
+  else if (f === "fed") { const v = i.value.trim().slice(0, 40); if (v) cfg.fed = v; else delete cfg.fed; }
   else if (f.startsWith("start:")) { const n = num(i.value), k = f.slice(6), st = cfg.start || (cfg.start = {}); if (n != null && n >= 20 && n <= 600) st[k] = plN25(n); else delete st[k]; }
   else if (f.startsWith("goal:")) { const n = num(i.value), k = f.slice(5); if (n != null && n >= 20 && n <= 600) cfg.goal[k] = plN25(n); else delete cfg.goal[k]; }
   plWk = null; saveSettings(); render();
