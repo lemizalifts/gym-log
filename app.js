@@ -3781,6 +3781,8 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
   ["1.181.0", "2026-12-18", "Me > Patch Notes lists what is new in the app."],
+  ["1.180.0", "2026-12-18", "The week number on Today fills a ring as you finish this week's training days."],
+  ["1.180.0", "2026-12-18", "When Google signs you out, a slim bar at the top lets you sign in again."],
   ["1.178.0", "2026-12-18", "Progress opens with this week's hard sets for each muscle group."],
   ["1.177.0", "2026-12-18", "The rest timer has +15 and -15 second buttons."],
   ["1.176.0", "2026-12-18", "The SBD page links to federation meet calendars."],
