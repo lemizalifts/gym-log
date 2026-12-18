@@ -1980,3 +1980,7 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .finline{margin-top:6px;font-size:13px;line-height:1.35}.finline span{color:var(--mut)}
 .finwarn{margin-top:4px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--red,#e5484d) 14%,transparent);color:var(--ink)}
 .lbrow{display:grid;gap:8px}.lbrow label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}.lbrow input{font:inherit;font-size:16px;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+/* 1.169.0 BS75: evidence chip on the coach line */
+.evchip{all:unset;box-sizing:border-box;display:inline-block;margin:6px 0 0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:600 11px/1.7 "Space Mono",ui-monospace,monospace;color:var(--mut);cursor:pointer;white-space:nowrap}
+.evchip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.coach .why+.evchip{margin-left:0}
