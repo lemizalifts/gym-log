@@ -816,6 +816,11 @@ document.addEventListener("click", async ev => {
   b.textContent = ok ? "Sent. Thank you." : "Saved. It sends when you are online.";
   setTimeout(() => el.classList.remove("on"), 900);
 });
+/* TY17: the week number on Today sits in a thin ring that fills by the training days done this week */
+function wkRing(wk) {
+  const w = +wk, ds = ["D1", "D2", "D3", "D4", "D5", "D6"].filter(d => dayRows(w, d).length), n = ds.filter(d => dayRows(w, d).some(loggedSets)).length;
+  return ds.length ? `<span class="wkring" style="--p:${(n / ds.length).toFixed(3)}" title="${n} of ${ds.length} training days done this week">${esc(wk)}</span>` : esc(wk);
+}
 function head(title, sub, row2 = "") { return `<div class="wrap"><div class="tr"><div class="ttl"><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ""}</div>${avatarBtn()}</div>${row2}</div>`; }
 const stepper = (dn, up, label) => `<div class="wk"><button type="button" data-act="${dn}" aria-label="Previous">‹</button><span class="num">${label}</span><button type="button" data-act="${up}" aria-label="Next">›</button></div>`;
 const segs = (tab, cur, items) => `<div class="seg" role="tablist">${items.map(([k, l]) => `<a href="#${tab}/${k}" role="tab" class="${k === cur ? "on" : ""}">${l}</a>`).join("")}</div>`;
@@ -925,7 +930,7 @@ function viewToday() {
   const isToday = dt.getTime() === t0.getTime();
   const pcode = p?.code, pname = pcode ? (p.week === 0 ? INTRO[pcode][1] : (sessNames[pcode] || pcode)).replace(" - ", ": ") : "Rest day";
   const wk = dval(i, "C") || (p && p.week != null ? String(p.week) : ""), phase = dval(i, "E");   // a row with no week number in the sheet falls back to the plan's week
-  $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${esc(fmtDate(dt))} · ${p && p.pre ? "Before your start" : wk === "0" ? "Intro" : wk ? "Week " + esc(wk) : "After the block"}${phase && phase !== "Intro" && !(p && p.pre) ? " · " + esc(phase) : ""}`,
+  $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${esc(fmtDate(dt))} · ${p && p.pre ? "Before your start" : wk === "0" ? "Intro" : wk ? "Week " + wkRing(wk) : "After the block"}${phase && phase !== "Intro" && !(p && p.pre) ? " · " + esc(phase) : ""}`,
     `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div>${isToday ? "" : `<button type="button" class="linkbtn" data-act="dtoday">Back to today</button>`}</div>`);
   // a rest day has no Training section, unless that day already holds training data (a session done on a day off)
   const noTrain = !pcode && !secCount(i, "training")[0] && !/^(I|D)\d/.test(dval(i, "G"));
@@ -3790,7 +3795,7 @@ function regionPlan(w) {
 /* ================= ME =================
    Grouped sections with a sticky search (the jump bar went in 1.18.0: all sections fit on about one screen when closed). Sections start closed; the open ones are kept on this phone.
    Search hides every row whose text (or data-k words) does not hold all the typed words. */
-const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["coachlog", "Coach changes"], ["practice", "Practice session"], ["sheetchk", "Sheet check"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
+const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["patch", "Patch Notes"], ["coachlog", "Coach changes"], ["practice", "Practice session"], ["sheetchk", "Sheet check"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
 let meOpen = new Set(ls.get("gl.meOpen", [])), meSubDone = "", meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
 const meSec = (id, sub, body) => `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
 const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
@@ -3810,6 +3815,41 @@ const COACH_NOTES = [   // [version, date, tags, note]: newest first; plain comp
   ["1.107.0", "2026-12-16", ["muscle", "strength"], "A strength set (1 to 3 heavy reps) now counts as part of a hard set: 0.15 for each rep, at most half a set."]
 ];
 const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x) || 0), 0);
+/* BS89 "Patch Notes" (Kyle 18 Dec, decisions page A with a change: 'Call it "Patch Notes". Make it easy to understand
+   and read. Only the important updates for the user; small fixes and backend need not be mentioned').
+   Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
+   Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
+const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.182.0", "2026-12-18", "Coaches can open a lifter's shared sheet to view it without changing it."],
+  ["1.181.0", "2026-12-18", "Me > Patch Notes lists what is new in the app."],
+  ["1.180.0", "2026-12-18", "The week number on Today fills a ring as you finish this week's training days."],
+  ["1.180.0", "2026-12-18", "When Google signs you out, a slim bar at the top lets you sign in again."],
+  ["1.178.0", "2026-12-18", "Progress opens with this week's hard sets for each muscle group."],
+  ["1.177.0", "2026-12-18", "The rest timer has +15 and -15 second buttons."],
+  ["1.176.0", "2026-12-18", "The SBD page links to federation meet calendars."],
+  ["1.175.0", "2026-12-18", "New badge: Night owl."],
+  ["1.173.0", "2026-12-18", "Setup shows your progress as plates on a bar."],
+  ["1.172.0", "2026-12-18", "If you skip the Sunday review, its suggestions apply on Monday at 04:00."],
+  ["1.169.0", "2026-12-18", "Tap the chip on a coach line to see the research behind it."],
+  ["1.168.0", "2026-12-18", "The Train tab shows when you will finish, from your own pace."],
+  ["1.168.0", "2026-12-18", "Set a leave-by or gym closing time in Session tools to get a warning if you will run out of time."],
+  ["1.167.0", "2026-12-18", "Sport and Mobility goals have their own weekly plan."],
+  ["1.166.0", "2026-12-18", "A finished session you open again has a button back to the recap."],
+  ["1.165.0", "2026-12-18", "The recap shows your start time, finish time and session length."],
+  ["1.164.0", "2026-12-18", "Paste stats from Whoop or another app into Today with the \"Paste stats\" tile."],
+  ["1.163.0", "2026-12-18", "You can start from an Excel file. The app makes a Google Sheet copy."],
+  ["1.157.0", "2026-12-18", "The app opens faster when nothing has changed."],
+  ["1.156.0", "2026-12-18", "A weekly backup of your sheet goes to \"Gym Nut backups\" in Google Drive."],
+  ["1.155.0", "2026-12-18", "The app can only open the sheet you pick, nothing else in your Drive."],
+  ["1.150.0", "2026-12-18", "Spotify is removed."],
+  ["1.149.0", "2026-12-18", "Me > App and account can export or delete all your data."]
+];
+const patchNew = () => PATCH_NOTES.filter(n => verNum(n[0]) > verNum(ls.get("gl.patchSeen", "0"))).length;
+function patchBody() {
+  const days = []; for (const n of PATCH_NOTES) { const d = days[days.length - 1]; if (d && d[0] === n[1]) d[1].push(n); else days.push([n[1], [n]]); }
+  const seen = verNum(ls.get("gl.patchSeen", "0"));
+  return `<div class="pnotes" data-k="patch notes updates new changes what's new version">${days.map(([d, ns]) => `<div class="pnday"><h3>${esc(new Date(d + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}</h3><ul>${ns.map(n => `<li${verNum(n[0]) > seen ? ` class="pnnew"` : ""}>${esc(n[2])}</li>`).join("")}</ul></div>`).join("")}</div>`;
+}
 function myCoachNotes() {
   const gs = settings.goals || [], has = t => t === "all" || gs.includes(t) || (t === "nutri" && settings.nutri === "auto") || (t === "cplan" && !!settings.cplan)
     || (t === "ready" && (() => { const i = dailyIndexFor(today0()); for (let k = i; k > i - 28 && k >= 0; k--) if (dval(k, "AZ") !== "") return true; return false; })());
@@ -3885,6 +3925,7 @@ function viewMe() {
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
   h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein. Turn off what you never track.</p><p class="sub">Fields with a note in brackets are extras. Track them if you like them: the coach does not use them, and an import still saves them when they are off.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}${EXTRA_F[f[0]] ? ` <small>(${esc(EXTRA_F[f[0]])})</small>` : ""}</button>`).join("")}</div>`).join("")}</div>`);
+  { const nw = patchNew(); h += meSec("patch", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "What changed in the app", patchBody()); }
   { const ns = myCoachNotes(), nw = ns.filter(n => verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0"))).length;
     if (ns.length) h += meSec("coachlog", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "Rule changes that touch your goals", `<p class="sub" data-k="coach changes rules notes">Changes to the coach rules that touch your goals or what you track. Other changes are left out.</p><div class="cnlist">${ns.map(n => `<div class="cn${verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0")) ? " new" : ""}" data-k="coach changes ${esc(n[3])}"><b>${esc(n[0])} · ${esc(fmtDate(new Date(n[1] + "T00:00:00")))}</b><p>${esc(n[3])}</p></div>`).join("")}</div>`); }
   h += meSec("practice", "Learn the buttons with nothing saved", `<div class="f wide" data-k="practice session guided tutorial learn how to"><label>Practice session<span class="u">A guided session with light weights. Nothing goes to your sheet, and ending it puts everything back.</span></label><button type="button" class="btn alt full" data-act="pracgo">Start a practice session</button></div>`);
@@ -3935,6 +3976,7 @@ document.addEventListener("input", ev => { if (ev.target.id !== "meQ") return; m
 document.addEventListener("toggle", ev => {
   const s = ev.target; if (!s.matches || !s.matches("details.msec") || meQ) return;
   s.open ? meOpen.add(s.dataset.ms) : meOpen.delete(s.dataset.ms); ls.set("gl.meOpen", [...meOpen]);
+  if (s.dataset.ms === "patch" && s.open && patchNew()) ls.set("gl.patchSeen", PATCH_NOTES[0][0]);
   if (s.dataset.ms === "coachlog" && s.open) { const top = myCoachNotes()[0]; if (top && verNum(top[0]) > verNum(ls.get("gl.notesSeen", "0"))) ls.set("gl.notesSeen", top[0]); }
 }, true);
 /* light / dark change: the new look grows out of the button that was tapped, as a ripple (Kyle, 13 Dec).
@@ -7963,7 +8005,7 @@ document.addEventListener("click", async ev => {
     $("banner").innerHTML = ""; $("banner").dataset.kind = ""; await flush(); await refresh(true);
   } catch (e) { pickBanner(e.message || "The Google file window did not open."); }
 }, true);
-function signInBanner() { $("banner").dataset.kind = "auth"; $("banner").innerHTML = `<div class="msg warn">Your Google sign-in ran out. <button type="button" data-act="reauth">Sign in again</button></div>`; }
+function signInBanner() { $("banner").dataset.kind = "auth"; $("banner").innerHTML = `<button type="button" class="authbar" data-act="reauth"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M17 12v3.5M20.5 12v2.5"/></svg><span>Your Google sign-in ran out. <b>Tap to sign in again.</b></span></button>`; }   // SI5: a slim bar with a key that turns once
 
 /* ================= Trial users: set up their own sheet (first sign-in) =================
    template.json = the owner's sheet with every formula, label, number format, the Library and the starter plan, and none
@@ -8869,7 +8911,7 @@ function dskNav() {
   if (route === "train") subs = [...document.querySelectorAll(".top .days button[data-tday]")].map(b => link("#train", b.textContent + " · " + (sessNames[b.dataset.tday] || "").split(" - ")[0], b.classList.contains("on"), `data-dday="${esc(b.dataset.tday)}"`)).join("") + `<a class="sv" href="#train" data-dtools="1">Session tools</a>`;
   if (DSK_SUB[route]) subs = DSK_SUB[route].map(([k, t]) => link(`#${route}/${k}`, t, k === sub)).join("");
   if (route === "me") subs = ME_SECS.map(([k, t]) => link(`#me/${k}`, t, document.querySelector(`#ms-${k}`)?.open)).join("");
-  s.innerHTML = `<a class="brand" href="#today"><i>GN</i>Gym Nut</a>` + [["today", "Today"], ["train", "Train"], ["progress", "Progress"], ["plan", "Plan"], ["me", "Me"]].map(([r, t]) =>
+  s.innerHTML = `<a class="brand" href="#today"><img class="bmark" src="icons/mark.svg" alt="">Gym Nut</a>` + [["today", "Today"], ["train", "Train"], ["progress", "Progress"], ["plan", "Plan"], ["me", "Me"]].map(([r, t]) =>
     `<a class="nv ${r === route ? "on" : ""}" data-r="${r}" href="#${r}">${r === "me" ? me : icon(r)}<span>${t}</span></a>${r === route && subs ? `<div class="svs">${subs}</div>` : ""}`).join("") +
     `<div class="grow"></div><div class="foot"><b>${esc(settings.name || "Signed in")}</b>Your data lives in your Google Sheet.</div>`;
 }
