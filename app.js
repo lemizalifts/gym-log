@@ -1302,7 +1302,7 @@ function trainHeader() {
   $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (isDl(week) ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>${avatarBtn()}</div>
     <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button></div>
     <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${dayDone(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
-    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${gymBar()}
+    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${gymBar()}
     ${weekVolLine(week)}
     ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
 }
@@ -4318,6 +4318,45 @@ function stampSession() {
   delete e.pausedAt; e.end = n; ls.set("gl.sess", m);
 }
 const sessMins = m => m && m.start && m.end ? Math.max(1, Math.round((m.end - m.start - (m.paused || 0)) / 60000)) : null;
+/* GC15 minutes left (Kyle 18 Dec, decisions page: A + D). A: one line on the Train tab with a finish-time range,
+   "Finish about 19:40 to 19:55.", from his own pace. D: silent unless he sets a leave-by time (today only) or a closing
+   time for the gym he is at; then one warning line when the late end of the range passes it.
+   Pace = minutes per logged set. History: earlier sessions in gl.sess (start, end, paused) with 6+ sets and 15+ minutes,
+   last 6, low = 25th percentile, high = 75th. Today: elapsed / sets done once 4+ sets are logged; it is blended 50/50
+   with history, or used alone (plus and minus 10%) with no history. No history and fewer than 4 sets today: the plan's
+   rest times (rest + 0.75 min a set, the Time trim formula), plus 0 to 20%. The range is always 10 minutes or wider. */
+const hhmmAt = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})$/); if (!m) return null; const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); return d.getTime(); };
+function paceHistory(skip) {
+  const all = ls.get("gl.sess", {}) || {}, out = [];
+  for (const [k, m] of Object.entries(all)) {
+    if (k === skip || !m || !m.start || !m.end || m.pausedAt) continue;
+    const [w, d] = k.split("|"), mins = sessMins(m), sets = rows.filter(x => String(x.week) === w && x.day === d).reduce((a, x) => a + loggedSets(x), 0);
+    if (sets >= 6 && mins >= 15) out.push({ at: m.end, p: mins / sets });
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, 6).map(o => o.p);
+}
+const pctl = (a, q) => { const s = a.slice().sort((x, y) => x - y), i = (s.length - 1) * q, lo = Math.floor(i); return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (i - lo); };
+function finishEst(w, d, now = Date.now()) {
+  const k = w + "|" + d, m = (ls.get("gl.sess", {}) || {})[k], rs = dayRows(w, d);
+  if (!m || !m.start || m.pausedAt || !rs.length || sessFinished(w, d)) return null;
+  const left = rs.reduce((a, x) => a + Math.max(0, x.sets - loggedSets(x)), 0), done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0);
+  if (!left) return null;
+  const hist = paceHistory(k), el = Math.max(0, ((m.end || now) - m.start - (m.paused || 0)) / 60000), today = done >= 4 && el > 0 ? el / done : null;
+  let lo, hi, basis;
+  if (hist.length >= 3) { lo = pctl(hist, 0.25); hi = pctl(hist, 0.75); basis = `your last ${hist.length} sessions`;
+    if (today) { lo = (lo + today * 0.9) / 2; hi = (hi + today * 1.1) / 2; basis += " and today's pace"; } }
+  else if (today) { lo = today * 0.9; hi = today * 1.1; basis = "today's pace so far"; }
+  else { const per = rs.filter(x => loggedSets(x) < x.sets).reduce((a, x) => a + (x.sets - loggedSets(x)) * (restSec((prog[x.plain] || {}).rest) / 60 + 0.75), 0) / left; lo = per; hi = per * 1.2; basis = "the plan's rest times. It gets closer after 3 sessions"; }
+  let a = left * lo, b = left * hi; if (b - a < 10) { const c = (a + b) / 2; a = Math.max(1, c - 5); b = c + 5; }
+  const r5 = t => Math.round(t / 300000) * 300000, from = r5(now + a * 60000), to = Math.max(r5(now + b * 60000), from + 600000);
+  const g = gymNow(), lb = settings.leaveBy && settings.leaveBy.day === isoDay(today0()) ? hhmmAt(settings.leaveBy.t) : null, gc = g ? hhmmAt((settings.gymClose || {})[g.id]) : null;
+  const lim = [lb && { t: lb, why: "You need to leave by " + settings.leaveBy.t }, gc && { t: gc, why: esc(g.name) + " closes at " + settings.gymClose[g.id] }].filter(Boolean).sort((x, y) => x.t - y.t)[0] || null;
+  let warn = "";
+  if (lim && now + b * 60000 > lim.t) { const fit = Math.max(0, Math.floor((lim.t - now) / 60000 / ((lo + hi) / 2))), cut = Math.max(1, left - fit);
+    warn = `${lim.why}. At your pace, about ${cut} of the ${left} sets left will not fit. Session tools > Time can trim the session.`; }
+  return { from, to, left, basis, warn };
+}
+const finishLine = () => { const e = finishEst(week, day); return e ? `<div class="finline"><b>Finish about ${clockOf(e.from)} to ${clockOf(e.to)}.</b> <span>${e.left} set${e.left === 1 ? "" : "s"} left. From ${e.basis}.</span>${e.warn ? `<div class="finwarn" role="status">${e.warn}</div>` : ""}</div>` : ""; };
 const sessPaused = () => (ls.get("gl.sess", {})[sessKey()] || {}).pausedAt || null;
 function pauseSession() { const m = ls.get("gl.sess", {}), k = sessKey(); if (!m[k]) return; m[k].pausedAt = Date.now(); ls.set("gl.sess", m); try { ls.del("gl.rest"); } catch (_) {} }
 function resumeSession() { const m = ls.get("gl.sess", {}), k = sessKey(); if (!m[k]) return; const e = m[k]; if (e.pausedAt && e.end) e.paused = (e.paused || 0) + Math.max(0, Date.now() - e.end - PAUSE_REST); if (e.pausedAt) e.end = Date.now(); delete e.pausedAt; ls.set("gl.sess", m); }
@@ -4454,12 +4493,17 @@ function reorderFx(picked, redraw) {
   });
   if (picked != null) haptic("tap");
 }
+document.addEventListener("change", ev => {   // GC15 D: leave-by (today only) and the closing time of the gym you are at
+  const t = ev.target; if (t.id === "leaveBy") { settings.leaveBy = t.value ? { day: isoDay(today0()), t: t.value } : null; saveSettings(); trainHeader(); }
+  else if (t.id === "gymClose" && gymNow()) { const c = Object.assign({}, settings.gymClose); if (t.value) c[gymNow().id] = t.value; else delete c[gymNow().id]; settings.gymClose = c; saveSettings(); trainHeader(); }
+});
 function openTools() {
   const k = week + "|" + day, m = ls.get("gl.mode", {})[k] || {}, rs = dayRows(week, day);
   let el = $("tools"); if (!el) { el = document.createElement("div"); el.id = "tools"; el.className = "sheet"; document.body.append(el); }
   const ch = (key, opts) => `<div class="chips eq" style="--n:${opts.length}" data-mode="${key}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(m[key] || "") === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="toolsclose" aria-label="Close">✕</button><h2>Session tools</h2><span></span></div><div class="sheetbody">
     <section class="card"><h2>Time</h2><p class="sub">Trims isolation sets first. The first big lift stays whole.</p>${ch("time", [["", "Full"], [60, "60 min"], [45, "45 min"], [35, "35 min"]])}</section>
+    <section class="card"><h2>Leave by</h2><p class="sub">Only used for a warning. When the late end of your finish time passes it, the Train tab says how many sets will not fit.</p><div class="lbrow"><label>Today I need to leave by <input type="time" id="leaveBy" value="${esc(settings.leaveBy && settings.leaveBy.day === isoDay(today0()) ? settings.leaveBy.t : "")}"></label>${gymNow() ? `<label>${esc(gymNow().name)} closes at <input type="time" id="gymClose" value="${esc((settings.gymClose || {})[gymNow().id] || "")}"></label>` : ""}</div></section>
     <section class="card"><h2>Low-priority day</h2><p class="sub">A short session for a rough day. 25–35 min: the first 2 machine exercises for the main muscle, 2–3 sets at 0–1 RIR, drop set or partials on the last set. On a day with the effort cap, sets stop with 2+ reps in reserve.</p><div class="chips eq" style="--n:2" data-lpd="1"><button type="button" data-v="0" class="${m.lpd ? "" : "on"}">Normal</button><button type="button" data-v="1" class="${m.lpd ? "on" : ""}">Low-priority</button></div></section>
     <section class="card"><h2>Energy</h2><p class="sub">80%: one set less on isolation. 60%: one set less on everything but the first big lift.</p>${ch("energy", [["", "100%"], [80, "80%"], [60, "60%"]])}</section>
     <section class="card"><h2>Away from your gym?</h2><p class="sub">Pick what the gym has. Each exercise you cannot do shows the closest swap for the same muscles.</p><div class="chips eq" style="--n:2" data-mode="kit">${Object.entries(KITS).map(([v, l]) => `<button type="button" data-v="${v}" class="${(m.kit || "full") === v ? "on" : ""}">${l}</button>`).join("")}</div></section>
