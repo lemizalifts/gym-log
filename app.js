@@ -5600,7 +5600,7 @@ function obPage() {
   if (k === "why") {
     const how = (ic, t, d) => `<div class="obhow"><svg viewBox="0 0 24 24">${ic}</svg><div><b>${t}</b><span data-obtype>${d}</span></div></div>`;
     return `${st(0, `<h1>Other apps log.<br><span class="hl">This one coaches.</span></h1>`)}
-    ${st(1, how('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>', "Today", "Check in each morning. 30 seconds."))}
+    ${st(1, how('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>', "Today", "Each morning, log your weight, sleep and how you feel."))}
     ${st(2, how('<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>', "Train", "Every set has a target load from your last session."))}
     ${st(3, how('<path d="M3 20h18M5 16l4-5 4 3 6-8"/>', "Progress", "Each week it says which muscles get more sets, the same, or fewer."))}
     ${st(4, `<p class="obnote">Your data stays in your own Google Sheet.</p>`)}`;
