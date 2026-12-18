@@ -2024,6 +2024,21 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .evchip{all:unset;box-sizing:border-box;display:inline-block;margin:6px 0 0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:600 11px/1.7 "Space Mono",ui-monospace,monospace;color:var(--mut);cursor:pointer;white-space:nowrap}
 .evchip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .coach .why+.evchip{margin-left:0}
+/* BS74R1 = A: Plan > Program as a deck of day cards (phone) */
+.dkdeck{display:flex;gap:14px;overflow-x:auto;padding:4px 16px 18px;margin:0 -16px;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.dkdeck::-webkit-scrollbar{display:none}
+.dkc{scroll-snap-align:center;flex:0 0 82%;border:2.5px solid var(--ink);border-radius:18px;background:var(--card);box-shadow:5px 5px 0 var(--ink);padding:16px;display:grid;gap:10px;align-content:start;position:relative;min-height:380px}
+.dkc.today{border-color:var(--red,#FF5A1F)}
+.dkd{font:800 40px/.9 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.dks{font:700 13px "Space Mono",monospace;text-transform:uppercase;color:var(--red,#FF5A1F)}
+.dkn{position:absolute;top:14px;right:16px;font:800 28px "Barlow Condensed",sans-serif;color:color-mix(in srgb,var(--ink) 25%,transparent)}
+.dkc ol{margin:0;padding-left:22px;display:grid;gap:4px}.dkc li{font-size:15px}.dkc li span{color:var(--mut);font-size:13px;margin-left:6px;white-space:nowrap}
+.dkx{all:unset;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:3px 0}.dkx:focus-visible{outline:2px solid var(--ink)}
+.dkf{display:flex;gap:6px;flex-wrap:wrap}.dkf span{border:1.5px solid var(--ink);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:600}
+/* SC19 coach view: one bar at the top of every tab; logging controls are off (read-only) */
+.cvbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--cyan,#19D3DA) 22%,var(--card));border:1.5px solid var(--line);font-weight:700;font-size:15px}
+.cvbar .btn{flex:none;padding:8px 12px;font-size:13px}
+html.cview #view .set input,html.cview #view .set button,html.cview #view .rir button,html.cview #view [data-act=finish],html.cview #view [data-act=addex],html.cview #view textarea{pointer-events:none;opacity:.55}
+main:has(.deck) .cvbar{margin:0 12px 12px}
 /* BS89 Patch Notes (Me) */
 .pnotes{display:grid;gap:14px}.pnday h3{margin:0 0 6px;font-size:14px}
 .pnday ul{margin:0;padding-left:18px;display:grid;gap:6px}.pnday li{font-size:15px;line-height:1.45}
@@ -2044,6 +2059,26 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .plfed{display:block;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;text-decoration:none;color:var(--ink)}
 .plfed b{display:block;font-size:14px}.plfed span{display:block;font-size:12px;color:var(--mut)}
 .plfed b::after{content:" ↗";color:var(--mut);font-weight:400}
+/* BS74R2 (Kyle 23:25): S1 day buttons above the cards + bottom move sheet */
+.dkpick{display:flex;gap:6px;overflow-x:auto;padding:2px 16px 10px;margin:0 -16px 2px;scrollbar-width:none}.dkpick::-webkit-scrollbar{display:none}
+.dkpick button{all:unset;box-sizing:border-box;flex:0 0 auto;min-width:58px;text-align:center;padding:8px 6px;border:2px solid var(--ink);border-radius:12px;background:var(--card);box-shadow:3px 3px 0 var(--ink);font:800 15px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;cursor:pointer}
+.dkpick button small{display:block;font:500 11px/1.3 Inter,sans-serif;text-transform:none;color:var(--mut);margin-top:2px}
+.dkpick button.on{background:var(--red,#FF5A1F);color:#111}.dkpick button.on small{color:#111}.dkpick button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.dkmv{position:fixed;inset:0;z-index:90;pointer-events:none}.dkmv.on{pointer-events:auto}
+.dkmbg{position:absolute;inset:0;background:rgba(17,17,17,.45);opacity:0;transition:opacity .2s}.dkmv.on .dkmbg{opacity:1}
+.dkmsh{position:absolute;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--bg,#E8E3DD);border-top:2px solid var(--ink);border-radius:22px 22px 0 0;padding:10px 18px calc(26px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .25s ease}
+.dkmv.on .dkmsh{transform:none}
+.dkmgrab{width:44px;height:5px;border-radius:3px;background:var(--ink);opacity:.3;margin:0 auto 12px}
+.dkmsh h2{margin:0;font:800 24px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.dkmfrom{margin:4px 0 14px;color:var(--mut);font-size:14px}
+.dkmsr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.dkmrow{display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:10px;padding:12px 14px;margin-bottom:8px;border:2px solid var(--ink);border-radius:14px;background:var(--card);box-shadow:3px 3px 0 var(--ink)}
+.dkmrow b{font:800 20px/1 "Barlow Condensed",sans-serif;text-transform:uppercase}.dkmrow span{font-size:14px}.dkmrow small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.dkmrow button{all:unset;cursor:pointer;font:800 14px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;padding:8px 10px;border-radius:9px;background:var(--red,#FF5A1F);border:2px solid var(--ink)}
+.dkmrow.cur{opacity:.45;box-shadow:none;border-style:dashed}
+.dkmlock{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:start;padding:14px;border:2px solid var(--ink);border-radius:14px;background:var(--card);box-shadow:3px 3px 0 var(--ink);margin-bottom:12px}
+.dkmlock i{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#111;font-style:normal;font-size:20px}.dkmlock p{margin:0;font-size:15px;line-height:1.45}
+.dkmok{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;padding:14px;border:2px solid var(--ink);border-radius:12px;font:800 16px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;box-shadow:3px 3px 0 var(--ink);background:var(--red,#FF5A1F);cursor:pointer}
 
 /* SI5: sign-in ran out = one slim bar under the header; the key turns once */
 .authbar{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;padding:7px max(4vw,14px);background:color-mix(in srgb,var(--amb) 22%,var(--card));border-bottom:2px solid var(--line);color:var(--ink);font-size:13px;line-height:1.25;cursor:pointer;animation:authIn .3s cubic-bezier(.2,.8,.2,1) both}
@@ -2080,3 +2115,41 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .rvfocus{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;border-left:4px solid var(--red)}.rvfocus span{font-size:12px;color:var(--mut)}
 .ritab td:nth-child(2),.ritab td:nth-child(3){white-space:nowrap}
 html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:not(.dsk) .ribody,html:not(.dsk) .rigauge svg{max-width:220px;margin:0 auto}
+
+/* Progress 2: records strip */
+.recstrip{display:flex;align-items:center;gap:10px;max-width:640px;margin:0 auto 12px;padding:7px 10px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-decoration:none}
+.recstrip .lab{display:flex;align-items:center;gap:4px;font:700 10px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.recstrip .lab svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.recstrip .c{display:flex;flex-direction:column;flex:1;min-width:0;padding-left:8px;border-left:1.5px solid var(--line)}
+.recstrip .c em{font-style:normal;font-size:10.5px;line-height:1.2;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recstrip .c b{font-size:14px;line-height:1.2;white-space:nowrap}.recstrip .c small{font-weight:400;font-size:10.5px;color:var(--mut)}
+.recstrip>i{font-style:normal;color:var(--mut)}
+/* Progress 2: a new badge is a small tab that drops from the top edge; taps go through it */
+#bdtoast{top:0;gap:6px;max-width:92vw;padding:calc(env(safe-area-inset-top,0px) + 5px) 12px 6px;border-top:0;border-radius:0 0 10px 10px;box-shadow:0 3px 0 var(--ink);pointer-events:none;white-space:nowrap;transform:translate(-50%,-110%)}
+#bdtoast i{font-size:13px}#bdtoast.on i{animation:none}
+#bdtoast span{flex-direction:row;align-items:baseline;gap:6px;font-size:12px;line-height:1;overflow:hidden;text-overflow:ellipsis}
+#bdtoast b{font:700 10px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.06em}
+
+/* TL14 (Kyle 18 Dec): phone Today = a row of progress rings, then the day as a timeline. Each step has one colour. */
+.c-morning{--sc:var(--cyan,#19D3DA)}.c-session{--sc:var(--orange,#FF5A1F)}.c-training{--sc:var(--pink,#FF2E7E)}.c-day{--sc:#E8A100}
+.tprog{max-width:640px;margin:0 auto 18px;padding:4px 2px 10px;border-bottom:2px solid var(--line)}
+.tprogr{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+.tprogr>div{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.tprogr b{display:block;font-size:12px}.tprogr em{font-style:normal;font-size:11px;color:var(--mut)}
+.tring circle{fill:none;stroke-width:4;stroke:color-mix(in srgb,var(--ink) 14%,transparent)}
+.tring circle+circle{stroke:var(--sc);stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+.tline{position:relative;max-width:640px;margin:0 auto;padding-left:22px}
+.tline::before{content:"";position:absolute;left:6px;top:8px;bottom:20px;width:2px;background:var(--line)}
+.tnode{position:relative;padding-bottom:10px}
+.tdot{position:absolute;left:-22px;top:2px;width:14px;height:14px;border-radius:50%;border:2px solid var(--sc);background:var(--bg)}
+.tnode.now .tdot{background:var(--sc)}
+.ttime{font:700 12px/1.5 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin-bottom:6px}
+.tnode.now .ttime{color:var(--ink)}
+.tslot>*{margin-bottom:8px!important}
+.tslot>.plancard,.tslot>details.sec{border:2px solid var(--ink);box-shadow:4px 4px 0 var(--sc);border-radius:8px}
+.tslot>details.sec>summary{flex-wrap:wrap}.tslot>details.sec>summary{position:relative}.tslot>details.sec>summary .tick{position:absolute;width:1px;min-width:0;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}
+.tnote{display:flex;align-items:center;gap:10px;flex:0 0 100%;margin:10px 0 -2px;padding:10px 0 0;border-top:1.5px solid var(--line);color:var(--ink);text-decoration:none;font-size:13.5px;line-height:1.3;font-weight:400}
+.plancard .tnote{grid-column:1/-1;width:100%;margin:10px 0 -4px}
+.tnote span{flex:1;min-width:0}.tnote b{display:block;font-weight:600}.tnote em{font-style:normal;color:var(--mut);font-size:12.5px}
+.tnote::before{content:"";flex:none;width:8px;height:8px;border-radius:2px;background:var(--sc)}
+.tnote>i{font-style:normal;color:var(--mut)}
