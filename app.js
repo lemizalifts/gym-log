@@ -478,6 +478,25 @@ function enjoySet(w, d, n) {
   row[colIdx("BN")] = v; ls.set("gl.cache", D);
   if ((ls.get("gl.grid66", {}) || {})[settings.sheetId]) enqueue([{ range: `Daily!BN${D0 + i}`, values: [[v]] }]);
 }
+/* Session end (Kyle 17 Dec 22:44, again 18 Dec 19:33 "the moment your recap screen pops"): Daily BO = the clock time when
+   the done screen first appeared for that day's session. It is written once, so opening the recap later does not move it. */
+async function ensureLastSetCol() {
+  const g = ls.get("gl.grid68", {}), sid = settings.sheetId; if (!sid || g[sid]) return;
+  const m = await layoutRead(), sh = (m.sheets || []).find(z => z.properties.title === "Daily")?.properties; if (!sh) return;
+  if (sh.gridProperties.columnCount < 68) { await api("POST", ":batchUpdate", { requests: [{ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: 68 - sh.gridProperties.columnCount } }] }); sh.gridProperties.columnCount = 68; }
+  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Daily!BO5:BP5", values: [["Session ended (app)", "Session minutes (app)"]] }] });
+  g[sid] = 1; ls.set("gl.grid68", g);
+}
+const lastSetOf = (w, d) => { const i = sessIdx(w, d); return i >= 0 && D && D.daily?.[i] ? String(D.daily[i][colIdx("BO")] || "") : ""; };
+const sessMinOf = (w, d) => { const i = sessIdx(w, d); return i >= 0 && D && D.daily?.[i] ? String(D.daily[i][colIdx("BP")] || "") : ""; };
+// BO = end clock time, BP = minutes from the first saved set to the done screen (Kyle 18 Dec 19:33)
+function lastSetWrite(w, d, hhmm, mins) {
+  const i = sessIdx(w, d); if (i < 0 || !D || !D.daily || i >= D.daily.length) return;
+  const row = D.daily[i] || (D.daily[i] = []); while (row.length <= colIdx("BP")) row.push("");
+  row[colIdx("BO")] = hhmm; row[colIdx("BP")] = mins == null ? "" : String(mins); ls.set("gl.cache", D);
+  if ((ls.get("gl.grid68", {}) || {})[settings.sheetId]) enqueue([{ range: `Daily!BO${D0 + i}:BP${D0 + i}`, values: [[hhmm, mins == null ? "" : mins]] }]);
+}
+const minsTxt = n => { n = +n; return n >= 60 ? Math.floor(n / 60) + " h " + (n % 60) + " min" : n + " min"; };
 async function ensureMarksCol() {
   const g = ls.get("gl.grid65", {}), sid = settings.sheetId; if (!sid || g[sid]) return;
   const m = await layoutRead(), sh = (m.sheets || []).find(z => z.properties.title === "Daily")?.properties; if (!sh) return;
@@ -538,8 +557,9 @@ async function loadAll(maySkip) {
   layoutP = null; await ensureGrid();
   try { await ensureMarksCol(); } catch (_) {}
   try { await ensureEnjoyCol(); } catch (_) {}
+  try { await ensureLastSetCol(); } catch (_) {}
   try { await ensureEq5Cols(); } catch (_) {}
-  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BN177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6"]);
+  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6"]);
   const cardioWas = D ? D.cardio : undefined, histWas = D ? D.hist : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
@@ -1924,7 +1944,7 @@ let gymTab;   // undefined = not read yet (nothing is written before the first r
    app adds later. It reads 6 header rows in ONE request. The fix only writes header labels into EMPTY header cells and
    asks the app to add missing app columns again; it never moves, clears or deletes anything the person typed. */
 const HC_TABS = [["Log", 4, "AV"], ["Daily", 5, "BN"], ["Library", 4, "AL"], ["Machines", 1, "N"], ["Program", 4, "Q"], ["Weekly Review", 6, "BU"]];
-const HC_ADD = { Log: { AT: "Machine variant", AU: "Set variants (paused, closegrip ...)", AV: "Done at (first set)" }, Daily: { BL: "Hunger 1-5", BM: "Day marks (app)", BN: "Enjoyment (1-5, app)" },
+const HC_ADD = { Log: { AT: "Machine variant", AU: "Set variants (paused, closegrip ...)", AV: "Done at (first set)" }, Daily: { BL: "Hunger 1-5", BM: "Day marks (app)", BN: "Enjoyment (1-5, app)", BO: "Session ended (app)", BP: "Session minutes (app)" },
   Library: { I: "Calves - gastrocnemius", AH: "Lower back", AI: "Neck", AJ: "Hip flexors", AK: "Shins", AL: "Calves - soleus" }, "Weekly Review": { AF: "Sets: Calves - gastrocnemius", BQ: "Sets: Lower back", BR: "Sets: Neck", BS: "Sets: Hip flexors", BT: "Sets: Shins", BU: "Sets: Calves - soleus" } };
 let hcRes = null, hcBusy = false;
 const hcNorm = v => String(v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
@@ -4322,7 +4342,12 @@ let sdExOpen = false;
 document.addEventListener("toggle", ev => { if (ev.target.matches?.("[data-sdex]")) sdExOpen = ev.target.open; }, true);
 // 24-hour local clock (Kyle 17 Dec 22:44: the done and recap screens show when the last set was saved)
 const clockOf = t => { const d = new Date(t); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
-const sdTime = m => m && m.end ? `<p class="sub sdtime">${m.start && m.start !== m.end ? `Started at ${clockOf(m.start)}. ` : ""}Last set saved at ${clockOf(m.end)}.</p>` : "";
+// the done screen: stamp the session end the first time it shows, right after the session (the phone logged a set in the last 30 min)
+function sdTime(m) {
+  if (!lastSetOf(week, day) && m && m.end && Date.now() - m.end < 30 * 60000) { const n = Date.now(); lastSetWrite(week, day, clockOf(n), m.start ? Math.max(1, Math.round((n - m.start) / 60000)) : null); }
+  const fin = lastSetOf(week, day), mins = sessMinOf(week, day), st = m && m.start ? `Started at ${clockOf(m.start)}. ` : "";
+  return fin ? `<p class="sub sdtime">${st}Finished at ${esc(fin)}.${mins ? ` Session time ${minsTxt(mins)}.` : ""}</p>` : m && m.end ? `<p class="sub sdtime">${m.start && m.start !== m.end ? st : ""}Last set saved at ${clockOf(m.end)}.</p>` : "";
+}
 /* GC1 set review (Kyle 17 Dec 22:11 ✅): each logged working set gets a plain label against its plan, and the session gets
    a plan accuracy. Neutral words only, never "mistake". Sets with no rep plan and strength sets get no label.
    On plan = reps in the range and reps in reserve within 1 of the target. Room to add = 2+ reps in reserve over the target,
@@ -8359,7 +8384,7 @@ async function nbGo() {
       { range: "Log!H5:T700", values: nbBlank(696, 13) }, { range: "Log!AD5:AV700", values: nbBlank(696, 19) },
       { range: `Log!A${ADD0}:F${ADDN}`, values: nbBlank(ADDN - ADD0 + 1, 6) }, { range: `Log!AA${ADD0}:AC${ADDN}`, values: nbBlank(ADDN - ADD0 + 1, 3) },
       { range: `Daily!G${D0}:I${DLAST}`, values: nbBlank(DLAST - D0 + 1, 3) }, { range: `Daily!K${D0}:AD${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) },
-      { range: `Daily!AF${D0}:AK${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) }, { range: `Daily!AM${D0}:BF${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) }, { range: `Daily!BK${D0}:BN${DLAST}`, values: nbBlank(DLAST - D0 + 1, 4) },
+      { range: `Daily!AF${D0}:AK${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) }, { range: `Daily!AM${D0}:BF${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) }, { range: `Daily!BK${D0}:BP${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) },
       ...["BC", "BH", "BM", "BO", "BP"].map(c => ({ range: `'Weekly Review'!${c}7:${c}31`, values: nbBlank(25, 1) })),
       { range: `Targets!B${tr}`, values: [[nb.date]] }];
     // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block
