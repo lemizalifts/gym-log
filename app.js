@@ -100,7 +100,7 @@ function layoutLocked() {
 }
 /* BS94 remote switches: switches.json on the site can turn one feature off on every phone at once, with no new version.
    If the file is missing or slow, the phone uses the last file it got; with none, every feature is on.
-   Names: effects (pixel effects), settingsSync (App settings tab), practice, enjoy, sheetCheck, techTree.
+   Names: effects (pixel effects), settingsSync (App settings tab), practice, enjoy, sheetCheck, techTree, evidence (BS75 chips).
    To turn one off: put its name in "off" in switches.json and merge; to turn it on again, take it out. */
 let SW_ON = ls.get("gl.switches", {}) || {};
 const featOn = k => SW_ON[k] !== false;
@@ -1650,6 +1650,41 @@ function coach(x) {
   return { load: W, reps: rp, t, why, stalled };
 }
 const fmtRir = t => (Number.isInteger(t) ? t : t.toFixed(1)).toString();
+/* BS75 evidence chip (Kyle 18 Dec, decisions page: A). Each coach line gets one small chip that names the section of the
+   Hypertrophy Encyclopedia (2026.2) behind it and its evidence grade. A tap opens a short plain summary.
+   Grades as in the book: A strong (meta-analyses), B moderate (several trials), C weak (small or indirect trials),
+   D extrapolated (expert reasoning). The key comes from the coach's own reason, so each rule maps to one section.
+   Remote switch: "evidence" in switches.json turns the chips off. */
+const EVB = {
+  "1.3": ["Proximity to failure", "A", "Muscle growth improves as sets end closer to failure. Stopping 1 to 2 reps short grew muscle about as well as going to failure, with less fatigue. That is why each set has a reps-in-reserve target."],
+  "2.1": ["Range of motion", "A-B", "A full range of motion grows muscle at least as well as a short one. The app holds the load until you own the full rep, then adds load."],
+  "2.4": ["Exercise variation", "B", "Some variation helps all parts of a muscle grow. Keep 1 to 2 main lifts per muscle for 4 to 8 weeks. When a lift stops moving, a swap or a new rep range is a normal next step."],
+  "5.8": ["Sleep", "B-C", "Short sleep lowers muscle building in lab studies. Long-term trials on muscle growth are missing. The app holds the load while your sleep is short."],
+  "5.9": ["Stress outside the gym", "C-D", "Students under high stress gained less strength in one 12-week study. No trial has measured muscle growth, so this rule is an extrapolation."],
+  "6.2": ["Recovery markers", "B-C", "Your first working set is the best sign of recovery. One low session can be an off day. Reps that fall for 2 or more sessions are a reason to ease off."],
+  "6.5": ["Joint and tendon pain", "C", "Pain that settles within 24 hours is usually acceptable. Otherwise use a pain-free variant or a lighter load. Tendons adapt more slowly than muscle."],
+  "7.1": ["Progressive overload", "B", "Adding load and adding reps gave about the same muscle growth in trained people. The app adds one of the two when your last session left reps in the tank."],
+  "7.2": ["Deloads, breaks and time off", "B", "A lighter week or a short break does not cost muscle size. Size stays about the same for 2 to 3 weeks without training. A lighter week lets fatigue fall."]
+};
+function evKey(co, x) {
+  if (!co) return ""; if (co.none) return "1.3";
+  const w = String(co.why || "");
+  if (x && isDl(x.week) || /^Deload/.test(w) || /last trained \d+ days ago/.test(w)) return "7.2";
+  if (/^Pain/.test(w)) return "6.5";
+  if (/gave out last time/.test(w)) return "2.1";
+  if (/off day|came in under your recent sessions/.test(w)) return "6.2";
+  if (co.r6) return /sleep/.test(w) ? "5.8" : "5.9";
+  if (co.stalled) return "2.4";
+  return "7.1";
+}
+const evChip = (co, x) => { if (!featOn("evidence")) return ""; const k = evKey(co, x), e = EVB[k]; return e ? `<button type="button" class="evchip" data-act="evsum" data-ev="${k}" aria-label="Evidence: book section ${k}, grade ${e[1]}">Book ${k} · Grade ${e[1]}</button>` : ""; };
+function evSheet(k) {
+  const e = EVB[k]; if (!e) return; let el = $("evsheet"); if (!el) { el = document.createElement("div"); el.id = "evsheet"; el.className = "sheet"; document.body.append(el); }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="evclose" aria-label="Close">✕</button><h2>Why the coach says this</h2><span></span></div><div class="sheetbody"><section class="card"><div class="nutlabel">Hypertrophy Encyclopedia, section ${k}</div><h2>${esc(e[0])}</h2><p>${esc(e[2])}</p><p class="sub">Evidence grade ${esc(e[1])}. A means strong (many trials pooled). B means moderate (several good trials). C means weak (small or indirect trials). D means expert reasoning with no direct trial. This is training information, not medical advice.</p><button type="button" class="btn alt full" data-act="evclose">Close</button></section></div>`;
+  requestAnimationFrame(() => el.classList.add("on"));
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=evsum],[data-act=evclose]"); if (!b) return; ev.stopImmediatePropagation();
+  if (b.dataset.act === "evsum") evSheet(b.dataset.ev); else $("evsheet")?.classList.remove("on"); }, true);
 /* warm-up: only the first exercise of each muscle group in today's session */
 const MGROUP = ["Chest","Chest","Quads","Quads","Hamstrings","Legs","Glutes","Calves","Shoulders","Shoulders","Shoulders","Back","Back","Back","Arms","Arms","Arms","Arms","Abs","Back","Back","Abs","Calves","Calves"];
 function exInfo(x) {
@@ -2202,7 +2237,7 @@ function card(x, i) {
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "＋ Modifiers"}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) ? "" : "No previous session yet")(prevDone(x)))}</div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
-  ${lastNote(x)}${lastVoice(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>${ntLine(x)}`}</div>
+  ${lastNote(x)}${lastVoice(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps with ${fmtRir(co.t)} in the tank ${evChip(co, x)}` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>${evChip(co, x)}${ntLine(x)}`}</div>
   ${wuLine(x, num(loadVal))}${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${isUni(x) ? (() => `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}`)() : ""}
   ${setupLine(x, p)}
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}

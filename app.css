@@ -1990,3 +1990,7 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .stlist li.done{color:#9D978C}.stlist li.done i{background:#3CCB5A;border-color:#3CCB5A;color:#0E0E0E}.stlist li.done i::after{content:"✓"}
 @keyframes stspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.stlist li.now i{animation:none;border-color:#FF5A1F}.stlist li{transition:none}}
+/* 1.169.0 BS75: evidence chip on the coach line */
+.evchip{all:unset;box-sizing:border-box;display:inline-block;margin:6px 0 0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:600 11px/1.7 "Space Mono",ui-monospace,monospace;color:var(--mut);cursor:pointer;white-space:nowrap}
+.evchip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.coach .why+.evchip{margin-left:0}
