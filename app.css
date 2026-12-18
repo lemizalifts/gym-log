@@ -823,13 +823,16 @@ html[data-skin] .pm{border-radius:inherit}
 .obstage{flex:1;position:relative;overflow:hidden;margin:0 -22px}
 .onboard .obpage{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 22px 16px;display:flex;flex-direction:column;animation:none}
 .obpage.in-f{animation:obInF .46s cubic-bezier(.2,.8,.2,1) both}
-.obpage.in-b{animation:obInB .46s cubic-bezier(.2,.8,.2,1) both}
+.obpage.in-b{animation:obInB .24s cubic-bezier(.2,.8,.2,1) .2s both}
 .obpage.out-f{animation:obOutF .32s cubic-bezier(.4,0,.6,1) both;pointer-events:none}
-.obpage.out-b{animation:obOutB .32s cubic-bezier(.4,0,.6,1) both;pointer-events:none}
+.obpage.out-b{animation:obOutB .2s cubic-bezier(.5,0,1,.6) both;pointer-events:none}
+/* RW22: Back shows the answer you gave on the page you return to, with one flash */
+.obpage.in-b :is(.obopt.on,.obbig,[data-goal].on){animation:obAns .6s ease-out .46s 1}
+@keyframes obAns{0%{box-shadow:0 0 0 0 var(--red)}45%{box-shadow:0 0 0 6px color-mix(in srgb,var(--red) 35%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
 @keyframes obInF{from{opacity:0;transform:translateX(56px)}}
-@keyframes obInB{from{opacity:0;transform:translateX(-56px)}}
+@keyframes obInB{from{opacity:0;transform:translateX(-60px)}}
 @keyframes obOutF{to{opacity:0;transform:translateX(-56px) scale(.98)}}
-@keyframes obOutB{to{opacity:0;transform:translateX(56px) scale(.98)}}
+@keyframes obOutB{to{opacity:0;transform:translateX(60px)}}
 .obpage .st{animation:obSt .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 60ms + 80ms)}
 .obpage.same .st{animation:none}.obpage.same .st.pop{animation:obSt .4s cubic-bezier(.2,.8,.2,1) both}
 @keyframes obSt{from{opacity:0;transform:translateY(16px)}}
