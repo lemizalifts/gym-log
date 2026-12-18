@@ -1930,3 +1930,11 @@ table.pgt{margin:0 14px 10px;width:calc(100% - 28px);display:block}.pgt tbody{di
 .dscald span{font-size:10px;line-height:14px;color:var(--mut)}.dscalc i{width:14px;height:14px;border-radius:3px;background:color-mix(in srgb,var(--red) calc(var(--a)*100%),var(--soft))}.dscalc i.fut{background:none;outline:1px dashed var(--line)}
 .dskp{grid-template-columns:repeat(3,1fr)}
 td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
+/* D23 = DE3 exercise page */
+.expage .expk{grid-template-columns:repeat(2,1fr)}
+.expage .expc{width:100%;height:auto;margin-top:10px}
+.expage .exmain>.btn{margin-top:10px}
+.exmus{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;margin-top:6px;font-size:14px}
+.exbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.exbar i{display:block;height:100%;background:var(--ink)}
+.sheetbody .exopen{margin:0 0 10px}
+.expage th.n{text-align:right}

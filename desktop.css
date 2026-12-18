@@ -192,3 +192,8 @@ html.dsk #view:has(>.splash){display:block;max-width:none}
 html.dsk #view>.splash{max-width:460px;margin:0 auto;text-align:center}
 html.dsk #view>.splash .lockup{margin:0 auto 18px}
 html.dsk .sttabs{display:none!important}html.dsk #view[data-stt]>[data-stt]{display:block!important}
+/* D23 = DE3 exercise page: main card left, the rest right */
+html.dsk #view:has(>.expage){display:block;columns:auto}
+html.dsk #view>.expage{display:grid;margin:0;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
+html.dsk .expage .excol{display:grid;gap:20px}html.dsk .expage .card{margin:0}
+html.dsk .expage .exmain .expk{grid-template-columns:repeat(4,1fr)}
