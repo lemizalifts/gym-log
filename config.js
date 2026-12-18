@@ -3,6 +3,8 @@ window.GYM_CONFIG = {
   clientId: "540297267904-dg1ugvr07lucp8d33gu139k73srqg3tl.apps.googleusercontent.com",
   redirectUri: "https://lemizalifts.github.io/gym-log/",
   sheetId: "1sBC_VKar7W9KgpwbaoNog4CvIOmywQFQ8mb3pok0b68",
+  // BS6: Google Picker key. Public by design: Google limits it to lemizalifts.github.io and to the Picker API only.
+  pickerKey: "AIzaSyCT-dkbbvR0mqWt98rfwMsCpt9BcWv1jGY",
   version: "1.156.0",
   // Demo library: one Google Sheet (tab "Demos") that lists every shared demo clip. Anyone with the link can view it;
   // only the owner and the coaches the owner adds as editors can write. Empty = no library.
