@@ -3116,7 +3116,7 @@ function viewProgress() {
     </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
+  const pick = { overview: [recStrip(recs), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:4" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ["compete", "Compete"], ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join("");
   if (sub === "strength") $("view").dataset.stt = stTab; else delete $("view").dataset.stt;
@@ -3634,6 +3634,12 @@ const recTop = r => r.top ? fmtKg(r.top.w) + " kg × " + r.top.r : "";
 const recName = r => nice(keyOf(r.y)) + (vk(r.y) ? " @ " + vk(r.y) : "");
 const recGroup = r => ({ Legs: "Adductors" })[exInfo(r.y).group] || exInfo(r.y).group || "Other";
 const recQ = s => esc(String(s).toLowerCase());
+/* Progress 2 (Kyle 18 Dec): the newest records are one thin strip at the top of Progress, not a box. A tap opens the Records tab. */
+function recStrip(recs) {
+  const top = (recs || []).filter(r => r.top).slice(0, 3); if (!top.length) return "";
+  return `<a class="recstrip" href="#progress/strength" data-recstrip aria-label="Newest records. ${esc(top.map(r => shortName(r.y) + " " + recTop(r)).join(". "))}. Show all records."><span class="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg>Records</span>${top.map(r => `<span class="c"><em>${esc(shortName(r.y, 2))}</em><b class="num">${fmtKg(r.top.w)}<small> kg × ${esc(r.top.r)}</small></b></span>`).join("")}<i aria-hidden="true">›</i></a>`;
+}
+document.addEventListener("click", ev => { if (ev.target.closest("[data-recstrip]")) stTab = "records"; });
 const recBtn = r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(recName(r))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${recWhen(r)} · ${recTop(r)}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`;
 const REC_GORD = ["Chest", "Back", "Shoulders", "Arms", "Quads", "Hamstrings", "Glutes", "Adductors", "Calves", "Abs", "Other"];
 function recByEx(recs) {   // one row per exercise (and variant): its newest record, its best top set, how many records
@@ -3822,6 +3828,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.184.0", "2026-12-18", "Progress shows your records as one thin strip, and a new badge appears as a small tab at the top."],
   ["1.183.0", "2026-12-18", "On a phone, Plan > Program shows your days as cards, and you can hold an exercise to move it."],
   ["1.182.0", "2026-12-18", "Coaches can open a lifter's shared sheet to view it without changing it."],
   ["1.181.0", "2026-12-18", "Me > Patch Notes lists what is new in the app."],
