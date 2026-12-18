@@ -7610,7 +7610,7 @@ async function pickSheet(ids, title) {
       }).build().setVisible(true);
   });
 }
-const PICK_TIP = "If Google says you do not have access, more than one Google account is signed in on this device. Open this page in a private (incognito) tab, sign in with the account that owns the sheet, and pick it there once.";
+const PICK_TIP = "If Google says you do not have access, your browser is blocking Google's sign-in inside this page. In Firefox, tap the shield or lock icon in the address bar and turn off Enhanced Tracking Protection for this site. In Chrome, Edge or Samsung Internet, allow third-party cookies for this site. If you opened the link inside WhatsApp, Instagram or another app, open it in your browser instead.";
 function pickBanner(msg) {
   $("banner").dataset.kind = "pick";
   $("banner").innerHTML = `<div class="msg warn">${esc(msg || "Gym Nut now asks for less access to your Google account. Pick your training sheet once, so the app can open it again.")} <button type="button" data-act="repick">Pick my sheet</button><br><span class="pktip">${esc(PICK_TIP)}</span></div>`;

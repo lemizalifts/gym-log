@@ -39,7 +39,7 @@ const STUB = `window.google = { picker: {
   // first-time setup offers the Picker, not a pasted link
   await h.ev('showSheetSetup()');
   check('setup has "Pick my sheet" and no link box', await h.page.evaluate(() => !!document.querySelector('[data-act=usesheet]') && /Pick my sheet/i.test(document.querySelector('[data-act=usesheet]').innerText) && !document.getElementById('sheetLink')));
-  check('setup says what to do when Google says "no access" (more than one account)', await h.page.evaluate(() => /incognito/i.test((document.querySelector('.pktip') || {}).innerText || '')));
+  check('setup says what to do when Google says "no access" (browser blocks Google sign-in in the frame)', await h.page.evaluate(() => /Enhanced Tracking Protection/i.test((document.querySelector('.pktip') || {}).innerText || '')));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // picking a sheet the app made opens it as it is: no "Copying" step and no reading of its tabs
