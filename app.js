@@ -7610,9 +7610,10 @@ async function pickSheet(ids, title) {
       }).build().setVisible(true);
   });
 }
+const PICK_TIP = "If Google says you do not have access, your browser is blocking Google's sign-in inside this page. In Firefox, tap the shield or lock icon in the address bar and turn off Enhanced Tracking Protection for this site. In Chrome, Edge or Samsung Internet, allow third-party cookies for this site. If you opened the link inside WhatsApp, Instagram or another app, open it in your browser instead.";
 function pickBanner(msg) {
   $("banner").dataset.kind = "pick";
-  $("banner").innerHTML = `<div class="msg warn">${esc(msg || "Gym Nut now asks for less access to your Google account. Pick your training sheet once, so the app can open it again.")} <button type="button" data-act="repick">Pick my sheet</button></div>`;
+  $("banner").innerHTML = `<div class="msg warn">${esc(msg || "Gym Nut now asks for less access to your Google account. Pick your training sheet once, so the app can open it again.")} <button type="button" data-act="repick">Pick my sheet</button><br><span class="pktip">${esc(PICK_TIP)}</span></div>`;
 }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=repick]"); if (!b) return; ev.stopImmediatePropagation();
@@ -7651,6 +7652,7 @@ function showSheetSetup(msg) {
     <p>Pick the Google Sheet you track in now. The app adds its own tabs to it and never changes yours. It can open only the sheets you pick and the ones it makes.</p>
     ${msg ? `<p class="msg warn">${esc(msg)}</p>` : ""}
     <button class="btn full" type="button" data-act="usesheet">Pick my sheet</button>
+    <p class="hint pktip">${esc(PICK_TIP)}</p>
     <button class="linkbtn" type="button" data-act="newsheet">I don't have one. Start a new sheet</button></div>`;
 }
 async function setupSheet(from) {
