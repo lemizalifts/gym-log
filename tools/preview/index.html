@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gym Nut as a friend sees it</title>
+<meta name="claude:search" content="A preview of the Gym Nut training app as a friend sees it, running the real app code with made-up friend data. Pick a friend profile, phone or computer, light or dark, and use the app. Nothing is saved and no real sheet is touched.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f3ece8);--mut:light-dark(#5b524e,#b9ada7);--acc:#0d7680;--hot:#990f3d;--card:light-dark(#fff6f2,#2a201c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:16px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px}
+h1{font-weight:800;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:4px 0 8px}
+p{margin:0 0 12px;color:var(--mut)}
+fieldset{border:0;padding:0;margin:0 0 18px}legend{font-weight:800;margin-bottom:6px}
+.opts{display:grid;gap:6px}.row{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;min-height:44px;padding:8px 12px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);text-align:left;cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.row button{text-align:center;flex:1}
+small{display:block;color:var(--mut);font-size:13px}button[aria-pressed=true] small{color:#e5f4f5}
+#col{width:100%}#stage{position:relative;overflow:hidden;border-radius:18px;background:#111;margin:0 auto}
+#stage iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0;background:#fff}
+.note{font-size:13px;border-left:4px solid var(--hot);padding:6px 10px;background:var(--card);border-radius:0 8px 8px 0}
+#reset{width:100%;text-align:center;background:var(--ink);color:var(--bg)}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<main>
+<section>
+  <h1>Gym Nut as a friend sees it</h1>
+  <p>The real app code, with made-up friend data. Tap around as you like: nothing is saved, and no Google sheet is read or written.</p>
+  <fieldset><legend>Whose app</legend><div class="opts" id="who"></div></fieldset>
+  <fieldset><legend>Screen</legend><div class="row" id="scr"><button data-v="phone" aria-pressed="true">Phone</button><button data-v="pc" aria-pressed="false">Computer</button></div></fieldset>
+  <fieldset><legend>Light or dark</legend><div class="row" id="thm"><button data-v="light" aria-pressed="true">Light</button><button data-v="dark" aria-pressed="false">Dark</button></div></fieldset>
+  <button id="reset" type="button">Start this friend again</button>
+  <p class="note" id="ver"></p>
+</section>
+<div id="col"><div id="stage"></div></div>
+</main>
+<script src="profiles.js"></script>
+<script>
+{
+  const P = window.GN_PROFILES, $ = i => document.getElementById(i), S = { who: "new-friend", scr: "phone", thm: "light" };
+  try { Object.assign(S, JSON.parse(sessionStorage.getItem("gnp") || "{}")); } catch (_) {}
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const day = s => new Date(s).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  $("who").innerHTML = P.list.map(p => `<button data-v="${esc(p.id)}" aria-pressed="false">${esc(p.label)}<small>${esc(p.note)}</small></button>`).join("");
+  const stage = $("stage"), col = $("col"); let frame = null;
+  const fit = () => { if (!frame) return; const [w, h] = S.scr === "pc" ? [1440, 900] : [390, 844], k = Math.min(1, col.clientWidth / w, (innerHeight - 32) / h);
+    frame.style.width = w + "px"; frame.style.height = h + "px"; frame.style.transform = `scale(${k})`; stage.style.width = w * k + "px"; stage.style.height = h * k + "px"; };
+  // a new frame each time: its name carries the profile and theme to the app copy, and its storage starts fresh
+  const load = () => { const p = P.list.find(x => x.id === S.who) || P.list[0];
+    for (const g of ["who", "scr", "thm"]) $(g).querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === S[g])));
+    $("ver").textContent = `App version ${P.version}. The test data is set on ${day(p.now)}, so the app's clock starts on that day.` + (S.scr === "pc" ? " The computer layout needs a mouse: on a phone or tablet you see the phone layout." : "");
+    try { sessionStorage.setItem("gnp", JSON.stringify(S)); } catch (_) {}
+    frame?.remove(); frame = document.createElement("iframe"); frame.title = "Gym Nut app preview"; frame.name = "gnp:" + S.who + "|" + S.thm;
+    stage.append(frame); fit(); frame.src = "app/index.html#today"; };
+  for (const g of ["who", "scr", "thm"]) $(g).addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; S[g] = b.dataset.v; load(); });
+  $("reset").addEventListener("click", load);
+  const ro = new ResizeObserver(fit); ro.observe(col); load();
+}
+</script>
+</body></html>
