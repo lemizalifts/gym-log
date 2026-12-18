@@ -8468,8 +8468,10 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-cd
    Raise +15 min after 3 of the last 4 weeks on target, every 4th week holds. Hard sessions only once the minutes target is
    reached and not in the first 4 weeks (8 if 60+ or new to cardio). Fitness test every 6 weeks (Get fitter, Better cardio). */
 const CPLAN = { fitness: { n: "Get fitter", a: 60, b: 150, hard: 1, test: 1 }, cardio: { n: "Better cardio", a: 90, b: 240, hard: 2, test: 1 }, health: { n: "Health", a: 60, b: 150, hard: 0, test: 0 } };
+// C2 part 2 (Conditioning 23.2): with Mobility first, the cardio plan follows the second-ranked goal.
+const cardioGoal = () => { const gs = settings.goals || []; return gs[0] === "mobility" ? gs[1] : gs[0]; };
 function cardioPlan() {
-  const g = (settings.goals || [])[0], P = CPLAN[g]; if (!P || !D || !D.cardio) return null;
+  const g = cardioGoal(), P = CPLAN[g]; if (!P || !D || !D.cardio) return null;
   let cp = settings.cplan;
   if (!cp || (cp.goal && cp.goal !== g)) { const t = today0(), m = new Date(t.getTime() - ((t.getDay() + 6) % 7) * dayMs), m0 = isoDay(m), b = isoDay(new Date(m.getTime() - 28 * dayMs));
     cp = settings.cplan = { start: m0, goal: g, novice: (D.cardio || []).filter(r => r && r[0] >= b && r[0] < m0 && num(r[2]) > 0).length < 2 }; saveSettings(); }
@@ -8510,6 +8512,40 @@ function cardioWeek(c) {   // DC3: this week's cardio, day by day (done, planned
   return `<h2 class="cplh">This week: ${c.lvl} minutes${hardTxt}</h2><div class="cplw">${ds.map(cell).join("")}</div>
     <p class="hint">${left ? (pick.length ? `${left} minutes left this week, in ${pick.length} session${pick.length === 1 ? "" : "s"}. ` : `${left} minutes left this week, and no free day is left. `) : "This week's target is met. "}${c.hardOn ? "Hard cardio is kept off a leg day and the day before it." : "Leg days have no cardio planned."}</p>`;
 }
+/* C2 part 2 (Kyle 16 Dec: option A, "then Sport and Mobility"; Conditioning Encyclopedia 23.2, Grade D, the editor's synthesis).
+   Sport: sprints, jumps and one repeated-sprint or game session a week; sport practice counts as the hard session;
+   2 heavy lower-body lifting sessions a week; at least 2 cardio sessions of 20 min. No minutes ladder.
+   Mobility: cardio follows the second goal; full range on every lift, 5 lifts a week done in the long (stretched)
+   position, 10 min a week of holds for each tight area, and a reach test every 4 weeks. Planning numbers only. */
+function weekSoFar() {   // this week's cardio sessions and heavy lower-body days, Monday to today
+  const t0 = today0(), mon = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * dayMs), monK = isoDay(mon), toK = isoDay(t0);
+  const cs = (D.cardio || []).filter(r => r && r[0] >= monK && r[0] <= toK && num(r[2]) > 0);
+  let legs = 0; for (let d = new Date(mon); d <= t0; d = new Date(d.getTime() + dayMs)) { try { const p = planFor(d); if (!p || !p.code) continue;
+    if (dayRows(p.week, p.code).filter(legLift).reduce((a, x) => a + loggedSets(x), 0) >= LEG_HEAVY) legs++; } catch (e) {} }
+  return { n: cs.length, n20: cs.filter(r => num(r[2]) >= 20).length, hard: cs.filter(r => r[3] === "hard").length, legs };
+}
+function goalPlanCard() {
+  const g = (settings.goals || [])[0]; if (!D || !D.cardio || (g !== "sport" && g !== "mobility")) return "";
+  const row = (l, v, s) => `<div class="cpl-row"><span class="cl-lab">${l}</span><span class="cpl-v">${v}${s ? `<small>${s}</small>` : ""}</span></div>`, w = weekSoFar();
+  if (g === "sport") return `<section class="card cpl"><div class="cl-row"><span class="nutlabel">Your sport plan</span><span class="cpl-goal">Sport · this week</span></div>
+    <div class="cplrows">${row("Fast work", "Sprints and jumps", "Short, all-out efforts with full rest. Do them fresh, not after heavy legs.")}
+    ${row("Hard session", `${Math.min(w.hard, 1)} of 1`, "One repeated-sprint or game session a week. Sport practice counts as this session: log it as Hard.")}
+    ${row("Heavy lower body", `${Math.min(w.legs, 2)} of 2`, "Two heavy lower-body lifting sessions a week.")}
+    ${row("Cardio sessions", `${Math.min(w.n20, 2)} of 2`, "At least 2 sessions of 20 min a week.")}
+    ${row("Sport test", "Optional", "Use the same test each time, for example a sprint time or a jump height.")}</div>
+    <p class="hint">Planning numbers from the Conditioning research. The app never stops you doing more.</p></section>`;
+  if (!settings.mstart) { settings.mstart = isoDay(today0()); saveSettings(); }   // the reach-test clock starts the first time this card shows
+  const wk = Math.max(0, Math.floor((today0() - new Date(settings.mstart + "T00:00:00")) / (7 * dayMs))), testIn = 4 - (wk % 4);
+  const two = (GOALS.find(x => x[0] === (settings.goals || [])[1]) || [])[1];
+  return `<section class="card cpl"><div class="cl-row"><span class="nutlabel">Your mobility plan</span><span class="cpl-goal">Mobility · this week</span></div>
+    <div class="cplrows">${row("Every lift", "Full range", "Go as deep as you can control, on every rep.")}
+    ${row("Long-position lifts", "5 a week", "Lifts that load the muscle when it is stretched, for example deep squats, Romanian deadlifts, incline curls and fly movements.")}
+    ${row("Holds", "10 min a week", "For each tight area, in holds of 30 to 60 s.")}
+    ${row("Reach test", testIn === 4 ? "This week" : `In ${testIn} week${testIn === 1 ? "" : "s"}`, "Every 4 weeks. Measure the same reach the same way each time.")}
+    ${row("Cardio", CPLAN[(settings.goals || [])[1]] ? `As ${esc(two)}` : "At least 2 × 20 min", CPLAN[(settings.goals || [])[1]] ? "Your second goal sets the cardio plan below." : "Pick Get fitter, Better cardio or Health as your second goal for a minutes plan.")}
+    ${row("Cardio sessions", `${Math.min(w.n20, 2)} of 2`, "At least 2 sessions of 20 min a week.")}</div>
+    <p class="hint">Planning numbers from the Conditioning research. The app never stops you doing more.</p></section>`;
+}
 function cardioPlanCard() {
   const c = cardioPlan(); if (!c) return "";
   const nf = v => v.toLocaleString("en-GB"), pct = Math.min(100, Math.round(100 * c.cur.min / c.lvl)), steps = (() => { const t0 = today0(), vs = [];
@@ -8546,7 +8582,7 @@ function viewCardio() {
   const stepForm = `<div class="cl-g3"><label class="cl-f"><span class="cl-lab">Today</span><input id="cdSteps" inputmode="numeric" class="cl-in" value="${stepsVal}" placeholder="0"></label><label class="cl-f"><span class="cl-lab">Daily goal</span><input id="cdGoal" inputmode="numeric" class="cl-in" value="${g}"></label><button type="button" class="btn" data-act="cdsteps" style="height:48px">Save</button></div>`;
   const save = `<button type="button" class="btn full" data-act="cdsave" style="margin-top:12px">Save session</button><p class="hint" id="cdmsg"></p>`;
   const byDay = iso => (D.cardio || []).filter(r => r[0] === iso).reduce((a, r) => a + (num(r[2]) || 0), 0);
-  return `${cardioPlanCard()}<section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
+  return `${goalPlanCard()}${cardioPlanCard()}<section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
       <div class="cl-lab" style="margin-top:14px">Minutes</div><div class="cl-pre">${[15, 20, 30, 45, 60].map(v => `<button type="button" data-cdmin="${v}">${v}</button>`).join("")}<input id="cdMin" inputmode="numeric" class="cl-in" placeholder="other"></div>
       <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}${legHeavyRecent() === "yesterday" ? `<p class="hint" id="cdLegHard"${cdForm.e === "hard" ? "" : " hidden"}>You did a heavy leg session yesterday. Sprints and hard bouts may be slower today. Do not use today for a fitness test.</p>` : ""}
       <details class="more"><summary>Time, workload and details</summary><label class="cl-f" style="margin-top:4px"><span class="cl-lab">Time of the session</span><input id="cdTime" type="time" class="cl-in" value="${hhmm(new Date())}"></label><div class="cl-g2" style="margin-top:8px"><label class="cl-f"><span class="cl-lab">Avg heart rate</span><input id="cdHr" inputmode="numeric" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Details</span><input id="cdDet" type="text" class="cl-in t" maxlength="80" placeholder="optional" style="height:48px"></label></div>
