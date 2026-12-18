@@ -2,7 +2,7 @@
 (() => {
 "use strict";
 const CFG = window.GYM_CONFIG || {};
-const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets", FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const REDIRECT = CFG.redirectUri || (location.origin + location.pathname.replace(/index\.html$/, "").replace(/\/?$/, "/"));
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -46,7 +46,7 @@ function signIn(silent) {
   if (!CFG.clientId) return;
   const st = { n: Math.random().toString(36).slice(2), route: location.hash && !/token=|error=/.test(location.hash) ? location.hash : "#today", silent: !!silent };
   ls.set("gl.authstate", st);
-  const p = new URLSearchParams({ client_id: CFG.clientId, redirect_uri: REDIRECT, response_type: "token", scope: "openid email " + SHEETS_SCOPE + (settings.drive ? " " + FILE_SCOPE : ""), include_granted_scopes: "true", state: st.n });
+  const p = new URLSearchParams({ client_id: CFG.clientId, redirect_uri: REDIRECT, response_type: "token", scope: "openid email " + FILE_SCOPE, state: st.n });   // BS6: drive.file only; earlier broad grants are not asked to carry over
   if (silent) p.set("prompt", "none");
   const hint = ls.get("gl.email"); if (hint) p.set("login_hint", hint);
   location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + p);
@@ -131,7 +131,8 @@ async function api(method, path, body, ms) {
       method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: ms && window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined });
   } catch (_) { throw { code: "offline" }; }
   if (r.status === 401) { ls.del(AUTH); throw { code: "auth" }; }
-  if (r.status === 403) { const j = await r.json().catch(() => ({})); if (/scope|insufficient/i.test(j?.error?.message || "")) throw { code: "auth" }; throw { code: "http", status: 403, msg: j?.error?.message || "HTTP 403" }; }
+  if (r.status === 403) { const j = await r.json().catch(() => ({})); if (/scope|insufficient/i.test(j?.error?.message || "")) throw { code: "auth" }; throw { code: "noaccess", status: 403, msg: j?.error?.message || "HTTP 403" }; }
+  if (r.status === 404) { const j = await r.json().catch(() => ({})); throw { code: "noaccess", status: 404, msg: j?.error?.message || "HTTP 404" }; }   // BS6: not picked yet (or gone)
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw { code: "http", status: r.status, msg: j?.error?.message || ("HTTP " + r.status) }; }
   if ($("banner").dataset.kind === "auth") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
   return r.json();
@@ -7037,8 +7038,15 @@ const libUrl = path => "https://sheets.googleapis.com/v4/spreadsheets/" + encode
 async function demoLibLoad(force) {
   if (!CFG.demoLib || !token(20) || (!force && Date.now() - demoLib.at < 6 * 3600e3)) return;
   try {
-    const r = await fetch(libUrl("/values/" + encodeURIComponent("Demos!A2:F2000")), { headers: { Authorization: "Bearer " + token(20) } }); if (!r.ok) return;
-    const rows = ((await r.json()).values || []).map((v, i) => ({ row: i + 2, owner: coachCode(v[0]), ex: normQ(v[1]), mach: normQ(v[2]), tier: tierKey(v[3]), clip: clipId(v[4]) })).filter(v => v.owner && v.ex && v.tier && v.clip);
+    const r = await fetch(libUrl("/values/" + encodeURIComponent("Demos!A2:F2000")), { headers: { Authorization: "Bearer " + token(20) } });
+    let vals;
+    if (r.ok) vals = (await r.json()).values || [];
+    else {   // BS6: the library is public, so people who never picked it read its plain text copy (no row numbers: they cannot edit it anyway)
+      const c = await fetch("https://docs.google.com/spreadsheets/d/" + encodeURIComponent(CFG.demoLib) + "/gviz/tq?tqx=out:csv&sheet=Demos"); if (!c.ok) return;
+      vals = parseCSV("c0,c1,c2,c3,c4,c5\n" + await c.text()).slice(1).map(o => [o.c0, o.c1, o.c2, o.c3, o.c4, o.c5]);   // parseCSV keys rows by the first line
+      vals.forEach(v => v.ro = true);
+    }
+    const rows = vals.map((v, i) => ({ row: v.ro ? 0 : i + 2, owner: coachCode(v[0]), ex: normQ(v[1]), mach: normQ(v[2]), tier: tierKey(v[3]), clip: clipId(v[4]) })).filter(v => v.owner && v.ex && v.tier && v.clip);
     const was = JSON.stringify(demoLib.rows); demoLib = { at: Date.now(), rows }; ls.set("gl.demolib", demoLib);
     if (was !== JSON.stringify(rows) && D) render();
   } catch (_) {}
@@ -7066,12 +7074,16 @@ function demoLibShow(plain, vr, tier) {
     ${c.owner === myOwner() ? `<button type="button" class="linkbtn" data-act="demounpub" data-hold="1" data-row="${c.row}" data-id="${esc(c.clip)}" data-n="${esc(plain)}" data-vr="${esc(vr || "")}">Hold to take this clip out of the library</button>` : ""}</div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
-async function demoPublish(id, plain, vr, tier) {
+async function demoPublish(id, plain, vr, tier, again) {
   const own = myOwner(); if (!own || !CFG.demoLib) return "The demo library is not set up yet.";
   try {
     await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: "reader", type: "anyone" }) });
     const r = await fetch(libUrl("/values/" + encodeURIComponent("Demos!A:F") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS"), { method: "POST", headers: { Authorization: "Bearer " + token(20), "Content-Type": "application/json" }, body: JSON.stringify({ values: [[own, plain, vr || "", tier, id, isoDay(today0())]] }) });
-    if (r.status === 403 || r.status === 404) return "This account cannot write to the demo library. Ask for edit access.";
+    if ((r.status === 403 || r.status === 404) && !again) {   // BS6: coaches pick the library once in Google's file window
+      const got = await pickSheet([CFG.demoLib], "Pick the Gym Nut demo library").catch(() => "");
+      if (got === CFG.demoLib) return demoPublish(id, plain, vr, tier, true);
+    }
+    if (r.status === 403 || r.status === 404) return "This account cannot write to the demo library. Ask for edit access, then pick the library when the app asks.";
     if (!r.ok) return "The library did not save it (" + r.status + ").";
     const j = await r.json().catch(() => ({})), m = /!A(\d+)/.exec(j?.updates?.updatedRange || "");
     demoLib.rows.push({ row: m ? +m[1] : 0, owner: own, ex: normQ(plain), mach: normQ(vr), tier, clip: id }); demoLib.at = m ? Date.now() : 0; ls.set("gl.demolib", demoLib);
@@ -7279,11 +7291,57 @@ async function refresh(full) {
     render();
   } catch (e) {
     if (e.code === "auth") { if (!queue.length) signInBanner(); }
+    else if (e.code === "noaccess") pickBanner();
     else if (e.code === "offline") { if (!D) $("view").innerHTML = `<div class="empty">No signal and nothing saved on this phone yet.</div>`; }
     else { $("banner").innerHTML = `<div class="msg bad">Could not read the sheet: ${esc(e.msg || e.code || (e && e.message) || "")}<br><button type="button" data-act="reload">Try again</button></div>`; $("banner").dataset.kind = "err"; }
     if (full) render();
   }
 }
+/* ================= BS6: Google Picker + drive.file =================
+   The app asks only for drive.file: it can open the files a person picked in Google's own file window, and the files
+   it made. So a person picks their training sheet once (people who joined before this change too), and the app keeps
+   that access. The Picker script comes from apis.google.com (allowed in the page's security policy). The key in
+   config.js only opens the Picker and only works on lemizalifts.github.io. */
+const PICK_APP = (CFG.clientId || "").split("-")[0];   // the Cloud project number is the first part of the client ID
+let pickerP = null;
+function loadPicker() {
+  if (window.google && google.picker) return Promise.resolve();
+  if (pickerP) return pickerP;
+  pickerP = new Promise((ok, no) => {
+    const sc = document.createElement("script"); sc.src = "https://apis.google.com/js/api.js";
+    sc.onload = () => window.gapi ? gapi.load("picker", { callback: ok, onerror: no }) : no(new Error("no gapi"));
+    sc.onerror = () => { pickerP = null; no(new Error("The Google file window did not load. Check your signal.")); };
+    document.head.append(sc);
+  });
+  return pickerP;
+}
+// opens Google's file window on spreadsheets; ids = the files to show first. Resolves the picked file id, or "" on cancel.
+async function pickSheet(ids, title) {
+  const t = token(60); if (!t) { signIn(false); return ""; }
+  if (!CFG.pickerKey) throw new Error("The Google file window is not set up (config.js pickerKey).");
+  await loadPicker();
+  return new Promise(res => {
+    const view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setMode(google.picker.DocsViewMode.LIST);
+    const want = (ids || []).filter(Boolean); if (want.length) view.setFileIds(want.join(","));
+    new google.picker.PickerBuilder().addView(view).setOAuthToken(t).setDeveloperKey(CFG.pickerKey).setAppId(PICK_APP)
+      .setTitle(title || "Pick your training sheet").setCallback(d => {
+        if (d.action === google.picker.Action.PICKED) res((d.docs && d.docs[0] && d.docs[0].id) || "");
+        else if (d.action === google.picker.Action.CANCEL) res("");
+      }).build().setVisible(true);
+  });
+}
+function pickBanner(msg) {
+  $("banner").dataset.kind = "pick";
+  $("banner").innerHTML = `<div class="msg warn">${esc(msg || "Gym Nut now asks for less access to your Google account. Pick your training sheet once, so the app can open it again.")} <button type="button" data-act="repick">Pick my sheet</button></div>`;
+}
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-act=repick]"); if (!b) return; ev.stopImmediatePropagation();
+  try {
+    const id = await pickSheet([settings.sheetId]); if (!id) return;
+    if (id !== settings.sheetId) return pickBanner("That is a different sheet. Pick the sheet this app already uses, or sign out to start with another one.");
+    $("banner").innerHTML = ""; $("banner").dataset.kind = ""; await flush(); await refresh(true);
+  } catch (e) { pickBanner(e.message || "The Google file window did not open."); }
+}, true);
 function signInBanner() { $("banner").dataset.kind = "auth"; $("banner").innerHTML = `<div class="msg warn">Your Google sign-in ran out. <button type="button" data-act="reauth">Sign in again</button></div>`; }
 
 /* ================= Trial users: set up their own sheet (first sign-in) =================
@@ -7310,10 +7368,9 @@ function showSheetSetup(msg) {
   $("tabs").hidden = true; $("top").innerHTML = "";
   $("view").innerHTML = `<div class="splash setup"><img src="icons/lockup.svg" class="lockup" alt="">
     <h1>Your training sheet</h1>
-    <p>Paste the link to the Google Sheet you track in now. The app adds its own tabs to it and never changes yours.</p>
-    <input id="sheetLink" type="url" class="txt" inputmode="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(settings.sheetFrom || "")}">
+    <p>Pick the Google Sheet you track in now. The app adds its own tabs to it and never changes yours. It can open only the sheets you pick and the ones it makes.</p>
     ${msg ? `<p class="msg warn">${esc(msg)}</p>` : ""}
-    <button class="btn full" type="button" data-act="usesheet">Use my sheet</button>
+    <button class="btn full" type="button" data-act="usesheet">Pick my sheet</button>
     <button class="linkbtn" type="button" data-act="newsheet">I don't have one. Start a new sheet</button></div>`;
 }
 async function setupSheet(from) {
@@ -7328,7 +7385,7 @@ async function setupSheet(from) {
     if (!target) {
       let have = [];
       if (from) { const m = await sheetsCall("GET", SS + "/" + encodeURIComponent(from) + "?fields=sheets.properties(title,sheetId)"); have = (m.sheets || []).map(s => s.properties.title); }
-      if (from && names.every(n => have.includes(n))) { settings.sheetId = from; settings.sheetReady = true; settings.sheetFrom = ""; saveSettings(); return true; }   // already a Gym Nut sheet
+      if (from && names.every(n => have.includes(n))) { settings.sheetId = from; settings.sheetReady = true; settings.sheetFrom = ""; saveSettings(); return "same"; }   // already a Gym Nut sheet: open it as it is
       if (from && !names.some(n => have.includes(n))) {
         const j = await sheetsCall("POST", SS + "/" + encodeURIComponent(from) + ":batchUpdate", { requests: tpl.sheets.map(s => ({ addSheet: { properties: s.properties } })) });
         target = from; ids = j.replies.map(r => r.addSheet.properties.sheetId);
@@ -7357,9 +7414,10 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=usesheet],[data-act=newsheet],[data-act=setupagain]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "setupagain") return location.reload();
   let from = "";
-  if (b.dataset.act === "usesheet") { from = sheetIdOf($("sheetLink").value); if (!from) return showSheetSetup("Paste the whole link from the address bar or the Share button."); settings.sheetFrom = from; saveSettings(); }
-  if (!(await setupSheet(from))) return;
-  if (from) { setupSay("Copying your old sets…"); try { await loadAll(); } catch (_) {} await importOwnTabs(); }   // no extra step: read their tabs straight away
+  if (b.dataset.act === "usesheet") { try { from = await pickSheet(settings.sheetFrom ? [settings.sheetFrom] : []); } catch (e) { return showSheetSetup(e.message); } if (!from) return; settings.sheetFrom = from; saveSettings(); }
+  const done = await setupSheet(from); if (!done) return;
+  if (done === "same") ls.set("gl.onboarded", 1);   // their own Gym Nut sheet: a returning user on a new device skips onboarding
+  if (from && done !== "same") { setupSay("Copying your old sets…"); try { await loadAll(); } catch (_) {} await importOwnTabs(); }   // no extra step: read their tabs straight away
   location.reload();
 }, true);
 /* Trial feedback also goes to the owner's Google Form (config.js feedbackForm), so it reaches them from every user's phone.
@@ -7809,7 +7867,11 @@ async function sharePlan() {
 async function useSharedPlan(link) {
   const id = sheetIdOf(link); if (!id) { shp = { msg: "Paste the whole link of the shared plan.", url: "" }; return render(); }
   shp = { msg: "Reading the shared plan…", url: "" }; render();
-  try { const j = await sheetsCall("GET", SS + "/" + id + "/values/" + encodeURIComponent(`'${NB_TAB}'!A1:I2000`) + "?valueRenderOption=FORMATTED_VALUE"), v = j.values || [], plan = nbParse(v);
+  try { const url = SS + "/" + id + "/values/" + encodeURIComponent(`'${NB_TAB}'!A1:I2000`) + "?valueRenderOption=FORMATTED_VALUE";
+    // BS6: the app may open only files the person picked, so a shared plan is picked once in Google's file window
+    const j = await sheetsCall("GET", url).catch(async e => { if (e.status !== 403 && e.status !== 404) throw e;
+      const got = await pickSheet([id], "Pick the shared plan"); if (got !== id) throw { code: "plan", msg: "Pick the shared plan in the Google window to copy it." };
+      return sheetsCall("GET", url); }), v = j.values || [], plan = nbParse(v);
     if (!plan) throw { code: "plan", msg: `That sheet has no "${NB_TAB}" tab with a plan in it.` };
     const meta = await api("GET", "?fields=sheets.properties.title");
     if ((meta.sheets || []).some(z => z.properties.title === NB_TAB)) { const [mine] = await getRanges([`'${NB_TAB}'!A1:I2000`]);
