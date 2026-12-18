@@ -415,6 +415,11 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 .dayrow b{font-weight:600}
 .dayrow.rest b{color:var(--mut);font-weight:400}
 .dayrow.today{background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card));border-radius:6px}
+/* PN12: today's row in the plan glows like a lit window */
+.dayrow.today{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--orange,#FF5A1F) 45%,transparent),0 0 16px color-mix(in srgb,#FFB347 50%,transparent);animation:dayLit 2.8s ease-in-out infinite alternate}
+@keyframes dayLit{to{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--orange,#FF5A1F) 45%,transparent),0 0 26px color-mix(in srgb,#FFB347 72%,transparent)}}
+/* TN13 */
+.timer .tblk{position:absolute;top:0;width:16px;height:5px;background:currentColor;pointer-events:none}
 .dayrow .st{font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase}
 .dayrow .st.ok{color:var(--cyan,#19D3DA)}.dayrow .st.part{color:var(--orange,#FF5A1F)}
 .mrow{display:grid;gap:6px;padding:12px 0;border-top:1px solid var(--line)}
@@ -844,8 +849,19 @@ html[data-skin] .pm{border-radius:inherit}
 .ob-hello{justify-content:center}
 .obhello{display:flex;flex-direction:column;align-items:center;text-align:center}
 .obmark{width:min(50vw,200px);height:auto;filter:drop-shadow(0 14px 36px rgba(255,90,31,.28))}
-.obhello .st:first-child{animation:obMark 1s cubic-bezier(.2,1.5,.4,1) both}
-@keyframes obMark{from{opacity:0;transform:scale(.55) rotate(-10deg)}}
+.obhello .st:first-child{position:relative;animation:obMark .42s cubic-bezier(.2,.8,.2,1) both}
+@keyframes obMark{from{opacity:0;transform:scale(0) rotate(-40deg)}70%{opacity:1;transform:scale(1.15) rotate(4deg)}}
+.obring{position:absolute;left:50%;top:50%;width:62%;aspect-ratio:1;border:3px solid #FF5A1F;border-radius:50%;opacity:0;transform:translate(-50%,-50%) scale(.4);pointer-events:none;animation:obRing .52s ease-out .41s both}
+@keyframes obRing{from{opacity:.9}to{opacity:0;transform:translate(-50%,-50%) scale(2.6)}}
+.obhello .st:nth-child(2){animation:none}
+.obwm .obwl,.obwm .obwr{display:inline-block;animation:obWl .34s cubic-bezier(.2,.8,.2,1) .41s both}
+.obwm .obwr{animation-name:obWr}
+@keyframes obWl{from{opacity:0;transform:translateX(-70px)}80%{opacity:1;transform:translateX(3px)}}
+@keyframes obWr{from{opacity:0;transform:translateX(70px)}80%{opacity:1;transform:translateX(-3px)}}
+.obul{display:block;height:3px;margin:10px auto 0;width:72%;background:#FF5A1F;transform-origin:left;animation:obUl .3s ease-out .74s both}
+@keyframes obUl{from{transform:scaleX(0)}}
+.obwm .k{animation:obK .3s ease-out .9s both}
+@keyframes obK{from{opacity:0}}
 .obwm{font-size:clamp(34px,11vw,46px)!important;margin-top:22px;text-align:center}
 .obhello .oblead{margin:18px auto 0;max-width:290px;color:var(--o-lead,#C9C3B8)}
 .ob-hello .blocks i{animation:obFloat 6s ease-in-out infinite alternate}.ob-hello .blocks i:nth-child(2n){animation-duration:7.5s;animation-direction:alternate-reverse}
@@ -1732,6 +1748,9 @@ html[data-cv=tritan]{--amb:light-dark(#7A7A7A,#B5B5B5)}
 .badge .bb{display:none;text-transform:none;letter-spacing:0;font-weight:400}
 .badge.flip .bf{display:none}.badge.flip .bb{display:inline}
 .badge[data-bflip]{cursor:pointer}
+/* PX31 Night owl: shooting stars behind the badge name */
+.badge.ok.owl{background:#141428;color:#F4F1EA}
+.badge .bdsky{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:.9}
 /* BD3: a locked badge fills from the bottom as you get closer. No number, just the fill. */
 .badge.lock::before{content:"";position:absolute;inset:0;background:var(--rc,var(--line));opacity:.38;transform:scaleY(var(--p,0));transform-origin:bottom;animation:bdFill 1.2s cubic-bezier(.2,.8,.2,1) both}
 @keyframes bdFill{from{transform:scaleY(0)}}
@@ -2009,3 +2028,19 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .pnotes{display:grid;gap:14px}.pnday h3{margin:0 0 6px;font-size:14px}
 .pnday ul{margin:0;padding-left:18px;display:grid;gap:6px}.pnday li{font-size:15px;line-height:1.45}
 .pnday li.pnnew::marker{color:var(--red,#e5484d)}
+/* GC8R1 status window (Progress > Overview): strip, then 6 muscle groups */
+.stwin{margin:0 0 14px}
+.ststrip{display:grid;gap:2px;padding:12px 14px;border:2px solid var(--ink);border-radius:14px;background:var(--card);box-shadow:4px 4px 0 var(--ink);margin-bottom:10px}
+.ststrip b{font:800 20px/1.15 "Barlow Condensed",sans-serif}.ststrip span{font-size:12px;color:var(--mut)}
+.stgrp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stg{all:unset;box-sizing:border-box;display:block;border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--card);cursor:pointer}
+.stg.on{grid-column:1/-1;border-color:var(--ink)}.stg:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.stg h4{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between}.stg h4 em{font-style:normal;color:var(--mut);font-weight:500}
+.stbar{display:grid;grid-template-columns:1fr 38px;gap:8px;align-items:center}.stbar i{height:10px;border-radius:5px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}
+.stbar i b{display:block;height:100%;border-radius:5px;background:var(--red,#FF5A1F)}.stbar em{font-style:normal;text-align:right;color:var(--mut);font-size:12px}
+.stmus{display:grid;gap:4px;margin-top:8px;font-size:13px}.stmus div{display:flex;justify-content:space-between}.stmus em{font-style:normal;color:var(--mut)}
+/* D34: links to the federation calendars (Progress > SBD meet card) */
+.plfeds{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:6px}
+.plfed{display:block;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;text-decoration:none;color:var(--ink)}
+.plfed b{display:block;font-size:14px}.plfed span{display:block;font-size:12px;color:var(--mut)}
+.plfed b::after{content:" ↗";color:var(--mut);font-weight:400}
