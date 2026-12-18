@@ -3616,6 +3616,7 @@ function viewMe() {
   h += meSec("practice", "Learn the buttons with nothing saved", `<div class="f wide" data-k="practice session guided tutorial learn how to"><label>Practice session<span class="u">A guided session with light weights. Nothing goes to your sheet, and ending it puts everything back.</span></label><button type="button" class="btn alt full" data-act="pracgo">Start a practice session</button></div>`);
   if (featOn("sheetCheck")) h += meSec("sheetchk", hcRes ? (hcRes.bad.length ? `${hcRes.bad.length} problem${hcRes.bad.length > 1 ? "s" : ""} found` : "No problems found") : "Find moved or renamed columns", hcBody());
   h += meSec("app", `v${esc(CFG.version || "")} · ${queue.length ? queue.length + " waiting" : "all saved"}`, `
+    ${!ls.get("gl.preview") ? `<div class="f" data-k="backup copy weekly drive restore version undo"><label>Weekly backup copy<span class="u">Once a week the app copies your sheet into the folder "Gym Nut backups" in your Google Drive. It keeps the newest 4 copies. <span id="bakLine">${bakLine()}</span></span></label><button type="button" class="btn alt" data-act="backupnow">Back up now</button></div>` : ""}
     <div class="f wide" data-k="google sheet spreadsheet id link"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet. <a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open it</a></span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"></div>
     <div class="f" data-k="data sync refresh reload saved offline"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
     <div class="f" data-k="coach effort rir calibration failure"><label>Effort calibration<span class="u">${(b => b.n ? `${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>
@@ -3905,6 +3906,8 @@ document.addEventListener("click", async ev => {
   if (act === "signin") return signIn(false);
   if (act === "reauth") return signIn(false);   // a tap = normal Google sign-in; the silent one runs on its own at start
   if (act === "exportall") { exportAll(); return; }
+  if (act === "backupnow") { b.disabled = true; const l = $("bakLine"); if (l) l.textContent = "Making a copy now.";
+    backupSheet(true).then(r => { if (l) l.innerHTML = r === "skip" ? "The app cannot make a copy now. Sign in and try again." : bakLine(); }, () => { if (l) l.innerHTML = bakLine(); }).finally(() => { b.disabled = false; }); return; }
   if (act === "shpshare") { sharePlan(); return; }
   if (act === "shpuse") { useSharedPlan(($("shpLink") || {}).value); return; }
   if (act === "deleteall") { deleteAll(); return; }
@@ -7488,6 +7491,7 @@ function showSignIn(msg) {
 async function refresh(full) {
   try {
     await loadAll();
+    backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
     if (document.activeElement && document.activeElement.matches("input,select,textarea")) return;  // do not re-render under the thumb
     render();
   } catch (e) {
@@ -7497,6 +7501,61 @@ async function refresh(full) {
     else { $("banner").innerHTML = `<div class="msg bad">Could not read the sheet: ${esc(e.msg || e.code || (e && e.message) || "")}<br><button type="button" data-act="reload">Try again</button></div>`; $("banner").dataset.kind = "err"; }
     if (full) render();
   }
+}
+/* ================= SC14: weekly backup copy of the sheet =================
+   Once a week, after a good load, the app copies the training sheet into the folder "Gym Nut backups" in the person's
+   own Google Drive and keeps the newest 4 copies (older ones go to the Drive bin). With drive.file the app can copy a
+   sheet the person picked, and it can see and remove only the copies it made. The 7-day check reads Drive, so two
+   phones do not each make a copy. Nothing runs in Practice mode or on a sheet the person only shares. */
+const BAK_DAYS = 7, BAK_KEEP = 4, DRV = "https://www.googleapis.com/drive/v3/files";
+let bakBusy = false;
+const bakStamp = () => (ls.get("gl.bak", {}) || {})[settings.sheetId] || 0;
+async function bakList(sid) {
+  const q = encodeURIComponent(`appProperties has { key='gn' and value='backup' } and appProperties has { key='src' and value='${sid}' } and trashed=false`);
+  const j = await (await gfetch(`${DRV}?q=${q}&orderBy=createdTime desc&pageSize=50&fields=files(id,name,createdTime)`)).json();
+  return j.files || [];
+}
+async function bakFolder() {
+  let id = ls.get("gl.bakfolder"); if (id) return id;
+  const q = encodeURIComponent("appProperties has { key='gn' and value='bakfolder' } and trashed=false");
+  const j = await (await gfetch(`${DRV}?q=${q}&fields=files(id)`)).json();
+  id = j.files && j.files[0] && j.files[0].id;
+  if (!id) id = (await (await gfetch(`${DRV}?fields=id`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Gym Nut backups", mimeType: "application/vnd.google-apps.folder", appProperties: { gn: "bakfolder" } }) })).json()).id;
+  ls.set("gl.bakfolder", id); return id;
+}
+// now = true: the person tapped "Back up now" (skips the 7-day check). Resolves "made", "recent", "skip" or throws.
+async function backupSheet(now) {
+  const sid = settings.sheetId;
+  if (PRACTICE || bakBusy || !sid || ls.get("gl.preview") || !token(20)) return "skip";
+  if (!now && Date.now() - bakStamp() < BAK_DAYS * 864e5) return "recent";
+  bakBusy = true;
+  try {
+    const mark = t => { const m = ls.get("gl.bak", {}) || {}; m[sid] = t; ls.set("gl.bak", m); };
+    let have = await bakList(sid);
+    const last = have[0] ? Date.parse(have[0].createdTime) || 0 : 0;
+    if (!now && Date.now() - last < BAK_DAYS * 864e5) { mark(last); return "recent"; }
+    let parent; try { parent = await bakFolder(); } catch (e) { ls.del("gl.bakfolder"); throw e; }
+    const day = isoDay(new Date());
+    const body = { name: `Gym Nut backup ${day}`, parents: [parent], appProperties: { gn: "backup", src: sid, day } };
+    let r = await fetch(`${DRV}/${encodeURIComponent(sid)}/copy?fields=id,createdTime`, { method: "POST", headers: { Authorization: "Bearer " + token(20), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (r.status === 404 && parent) {   // the saved folder id is gone (deleted by hand): find or make it again once
+      ls.del("gl.bakfolder"); body.parents = [await bakFolder()];
+      r = await fetch(`${DRV}/${encodeURIComponent(sid)}/copy?fields=id,createdTime`, { method: "POST", headers: { Authorization: "Bearer " + token(20), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    }
+    if (r.status === 401) throw { code: "auth" };
+    if (!r.ok) throw { code: "http", msg: "Drive copy: HTTP " + r.status };
+    mark(Date.now());
+    have = await bakList(sid);
+    for (const f of have.slice(BAK_KEEP)) await gfetch(`${DRV}/${encodeURIComponent(f.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) }).catch(() => {});
+    ls.del("gl.bakErr");
+    return "made";
+  } catch (e) { ls.set("gl.bakErr", { at: Date.now(), msg: e.msg || e.code || (e && e.message) || "" }); throw e; }
+  finally { bakBusy = false; }
+}
+function bakLine() {
+  const t = bakStamp(), err = ls.get("gl.bakErr");
+  const when = t ? `The last copy is from ${esc(new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}.` : "There is no copy yet.";
+  return when + (err && err.at > t ? ` The last try did not work (${esc(err.msg)}).` : "");
 }
 /* ================= BS6: Google Picker + drive.file =================
    The app asks only for drive.file: it can open the files a person picked in Google's own file window, and the files
