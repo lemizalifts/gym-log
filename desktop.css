@@ -226,3 +226,4 @@ html.dsk[data-r=today] #view>.privline{grid-column:1/-1;order:99;opacity:.85}
 
 /* Kyle 18 Dec 23:12: the logo next to "Gym Nut" in the side bar, on every page */
 html.dsk #side .brand .bmark{width:40px;height:40px;flex:none;display:block}
+html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all}
