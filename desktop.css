@@ -191,3 +191,4 @@ html.dsk:has(#view>.splash) #app{margin-left:0}
 html.dsk #view:has(>.splash){display:block;max-width:none}
 html.dsk #view>.splash{max-width:460px;margin:0 auto;text-align:center}
 html.dsk #view>.splash .lockup{margin:0 auto 18px}
+html.dsk .sttabs{display:none!important}html.dsk #view[data-stt]>[data-stt]{display:block!important}
