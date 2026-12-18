@@ -2049,3 +2049,17 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 @keyframes authKey{from{transform:rotate(0)}60%{transform:rotate(100deg)}to{transform:rotate(90deg)}}
 /* TY17 */
 .wkring{display:inline-grid;place-items:center;width:20px;height:20px;margin-left:1px;border-radius:50%;vertical-align:middle;font-size:11px;font-weight:700;color:var(--ink);background:radial-gradient(closest-side,var(--bg) 76%,transparent 79%),conic-gradient(var(--orange,#FF5A1F) calc(var(--p,0) * 1turn),color-mix(in srgb,var(--ink) 22%,transparent) 0)}
+
+/* Progress 2: records strip */
+.recstrip{display:flex;align-items:center;gap:10px;max-width:640px;margin:0 auto 12px;padding:7px 10px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-decoration:none}
+.recstrip .lab{display:flex;align-items:center;gap:4px;font:700 10px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.recstrip .lab svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.recstrip .c{display:flex;flex-direction:column;flex:1;min-width:0;padding-left:8px;border-left:1.5px solid var(--line)}
+.recstrip .c em{font-style:normal;font-size:10.5px;line-height:1.2;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recstrip .c b{font-size:14px;line-height:1.2;white-space:nowrap}.recstrip .c small{font-weight:400;font-size:10.5px;color:var(--mut)}
+.recstrip>i{font-style:normal;color:var(--mut)}
+/* Progress 2: a new badge is a small tab that drops from the top edge; taps go through it */
+#bdtoast{top:0;gap:6px;max-width:92vw;padding:calc(env(safe-area-inset-top,0px) + 5px) 12px 6px;border-top:0;border-radius:0 0 10px 10px;box-shadow:0 3px 0 var(--ink);pointer-events:none;white-space:nowrap;transform:translate(-50%,-110%)}
+#bdtoast i{font-size:13px}#bdtoast.on i{animation:none}
+#bdtoast span{flex-direction:row;align-items:baseline;gap:6px;font-size:12px;line-height:1;overflow:hidden;text-overflow:ellipsis}
+#bdtoast b{font:700 10px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.06em}
