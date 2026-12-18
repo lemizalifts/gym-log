@@ -7,7 +7,9 @@ const best = (h, name) => h.ev(`(() => { const y = rows.find(r => r.week === 1 &
   const a = await best(h, "Pull-up"); check("pull-up: bodyweight is added (80 + 20)", a.bw && a.n === 3 && a.w > 100 && !a.assist, a);
   await h.ev(`setAssist("Pull-up", true)`); const b = await best(h, "Pull-up");
   check("switch on: bodyweight minus the stack (80 - 20)", b.assist && b.n === 3 && b.w < a.w && Math.abs(b.w / a.w - 60 / 100) < 0.02, b);
-  const w = h.writes.map(x => JSON.stringify(x)).filter(t => /Machines!A\d+/.test(t)); check("the switch is saved with the tags", /assist/.test(w[w.length - 1] || ""), (w[w.length - 1] || "").slice(0, 200));
+  const mw = () => h.writes.map(x => JSON.stringify(x)).filter(t => /Machines!A\d+/.test(t));
+  for (let i = 0; i < 30 && !/assist/.test(mw().slice(-1)[0] || ""); i++) await h.page.waitForTimeout(100);   // the write is queued, so wait for it to be sent (was a CI race)
+  const w = mw(); check("the switch is saved with the tags", /assist/.test(w[w.length - 1] || ""), (w[w.length - 1] || "").slice(0, 200));
   await h.ev(`setAssist("Pull-up", false)`); const c = await best(h, "Pull-up"); check("switch off: back to bodyweight + load", !c.assist && c.w === a.w, c);
   await h.ev(`setTag("Pull-up", "band")`); const d = await best(h, "Pull-up"); check("band tag: no score", d.n === 0, d);
   check("no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
