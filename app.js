@@ -776,6 +776,11 @@ document.addEventListener("click", async ev => {
   b.textContent = ok ? "Sent. Thank you." : "Saved. It sends when you are online.";
   setTimeout(() => el.classList.remove("on"), 900);
 });
+/* TY17: the week number on Today sits in a thin ring that fills by the training days done this week */
+function wkRing(wk) {
+  const w = +wk, ds = ["D1", "D2", "D3", "D4", "D5", "D6"].filter(d => dayRows(w, d).length), n = ds.filter(d => dayRows(w, d).some(loggedSets)).length;
+  return ds.length ? `<span class="wkring" style="--p:${(n / ds.length).toFixed(3)}" title="${n} of ${ds.length} training days done this week">${esc(wk)}</span>` : esc(wk);
+}
 function head(title, sub, row2 = "") { return `<div class="wrap"><div class="tr"><div class="ttl"><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ""}</div>${avatarBtn()}</div>${row2}</div>`; }
 const stepper = (dn, up, label) => `<div class="wk"><button type="button" data-act="${dn}" aria-label="Previous">‹</button><span class="num">${label}</span><button type="button" data-act="${up}" aria-label="Next">›</button></div>`;
 const segs = (tab, cur, items) => `<div class="seg" role="tablist">${items.map(([k, l]) => `<a href="#${tab}/${k}" role="tab" class="${k === cur ? "on" : ""}">${l}</a>`).join("")}</div>`;
@@ -885,7 +890,7 @@ function viewToday() {
   const isToday = dt.getTime() === t0.getTime();
   const pcode = p?.code, pname = pcode ? (p.week === 0 ? INTRO[pcode][1] : (sessNames[pcode] || pcode)).replace(" - ", ": ") : "Rest day";
   const wk = dval(i, "C") || (p && p.week != null ? String(p.week) : ""), phase = dval(i, "E");   // a row with no week number in the sheet falls back to the plan's week
-  $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${esc(fmtDate(dt))} · ${p && p.pre ? "Before your start" : wk === "0" ? "Intro" : wk ? "Week " + esc(wk) : "After the block"}${phase && phase !== "Intro" && !(p && p.pre) ? " · " + esc(phase) : ""}`,
+  $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${esc(fmtDate(dt))} · ${p && p.pre ? "Before your start" : wk === "0" ? "Intro" : wk ? "Week " + wkRing(wk) : "After the block"}${phase && phase !== "Intro" && !(p && p.pre) ? " · " + esc(phase) : ""}`,
     `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div>${isToday ? "" : `<button type="button" class="linkbtn" data-act="dtoday">Back to today</button>`}</div>`);
   // a rest day has no Training section, unless that day already holds training data (a session done on a day off)
   const noTrain = !pcode && !secCount(i, "training")[0] && !/^(I|D)\d/.test(dval(i, "G"));
@@ -7956,7 +7961,7 @@ document.addEventListener("click", async ev => {
     $("banner").innerHTML = ""; $("banner").dataset.kind = ""; await flush(); await refresh(true);
   } catch (e) { pickBanner(e.message || "The Google file window did not open."); }
 }, true);
-function signInBanner() { $("banner").dataset.kind = "auth"; $("banner").innerHTML = `<div class="msg warn">Your Google sign-in ran out. <button type="button" data-act="reauth">Sign in again</button></div>`; }
+function signInBanner() { $("banner").dataset.kind = "auth"; $("banner").innerHTML = `<button type="button" class="authbar" data-act="reauth"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M17 12v3.5M20.5 12v2.5"/></svg><span>Your Google sign-in ran out. <b>Tap to sign in again.</b></span></button>`; }   // SI5: a slim bar with a key that turns once
 
 /* ================= Trial users: set up their own sheet (first sign-in) =================
    template.json = the owner's sheet with every formula, label, number format, the Library and the starter plan, and none
@@ -8862,7 +8867,7 @@ function dskNav() {
   if (route === "train") subs = [...document.querySelectorAll(".top .days button[data-tday]")].map(b => link("#train", b.textContent + " · " + (sessNames[b.dataset.tday] || "").split(" - ")[0], b.classList.contains("on"), `data-dday="${esc(b.dataset.tday)}"`)).join("") + `<a class="sv" href="#train" data-dtools="1">Session tools</a>`;
   if (DSK_SUB[route]) subs = DSK_SUB[route].map(([k, t]) => link(`#${route}/${k}`, t, k === sub)).join("");
   if (route === "me") subs = ME_SECS.map(([k, t]) => link(`#me/${k}`, t, document.querySelector(`#ms-${k}`)?.open)).join("");
-  s.innerHTML = `<a class="brand" href="#today"><i>GN</i>Gym Nut</a>` + [["today", "Today"], ["train", "Train"], ["progress", "Progress"], ["plan", "Plan"], ["me", "Me"]].map(([r, t]) =>
+  s.innerHTML = `<a class="brand" href="#today"><img class="bmark" src="icons/mark.svg" alt="">Gym Nut</a>` + [["today", "Today"], ["train", "Train"], ["progress", "Progress"], ["plan", "Plan"], ["me", "Me"]].map(([r, t]) =>
     `<a class="nv ${r === route ? "on" : ""}" data-r="${r}" href="#${r}">${r === "me" ? me : icon(r)}<span>${t}</span></a>${r === route && subs ? `<div class="svs">${subs}</div>` : ""}`).join("") +
     `<div class="grow"></div><div class="foot"><b>${esc(settings.name || "Signed in")}</b>Your data lives in your Google Sheet.</div>`;
 }

@@ -198,3 +198,31 @@ html.dsk #view>.expage{display:grid;margin:0;grid-template-columns:minmax(0,1.4f
 html.dsk .expage .excol{display:grid;gap:20px}html.dsk .expage .card{margin:0}
 html.dsk .expage .exmain .expk{grid-template-columns:repeat(4,1fr)}
 html.dsk[data-r=today] #view>.rvday{grid-column:1/-1}
+/* D36 = Sunday review web B v2 (Kyle 18 Dec 23:12, accepted): review card beside the plan card; sections pack into 2 columns with no empty half-rows */
+html.dsk[data-r=today] #view:has(>.rvday)>.plancard{grid-column:span 4!important;align-self:stretch;margin:0}
+html.dsk[data-r=today] #view:has(>.rvday)>.rvday{grid-column:span 8!important;align-self:stretch;margin:0;display:grid;grid-template-columns:1fr auto;column-gap:20px;align-content:start}
+html.dsk[data-r=today] #view:has(>.rvday)>.rvday>*{grid-column:1}
+html.dsk[data-r=today] #view:has(>.rvday)>.rvday .rvdgo{grid-column:2;grid-row:1/span 2;align-self:center;width:auto;height:44px;padding:0 26px;margin:0;display:inline-grid;place-items:center}
+html.dsk[data-r=today] #view:has(>.rvday)>.rvday .rvdbar{grid-column:1/-1;margin:12px 0 10px}
+html.dsk[data-r=today] #view:has(>.rvday)>.rvday .rvdchips{grid-column:1/-1}
+html.dsk[data-r=today] #view:has(>.rvday)>.rvday>p.sub{grid-column:1/-1;margin:10px 0 0}
+html.dsk[data-r=today] #view:has(>.rvday)>.plancard .plan{padding-bottom:6px}
+html.dsk[data-r=today] #view>details.sec>.secbody{columns:2;column-gap:32px;display:block}
+html.dsk[data-r=today] #view>details.sec>.secbody>.g2{display:block!important;margin:0}
+html.dsk[data-r=today] #view>details.sec>.secbody>h3{break-after:avoid;margin:18px 0 4px}
+html.dsk[data-r=today] #view>details.sec>.secbody>h3:first-child,html.dsk[data-r=today] #view>details.sec>.secbody>.pastetile+h3{margin-top:0}
+html.dsk[data-r=today] #view>details.sec .f.tile,html.dsk[data-r=today] #view>details.sec .f.wide{break-inside:avoid}
+html.dsk[data-r=today] #view>details.sec>.secbody>.pastetile,html.dsk[data-r=today] #view>details.sec>.secbody>.skiprest{column-span:all;display:flex}
+html.dsk[data-r=today] #view>details.sec>.secbody>.skiprest{display:block;margin:16px auto 0}
+html.dsk[data-r=today] #view>details.sec>.secbody>.pastetile{margin-bottom:16px}
+html.dsk[data-r=today] #view>details.sec .f.wide .chips,html.dsk[data-r=today] #view>details.sec .f.wide>div:last-child{flex-wrap:wrap}
+html.dsk[data-r=today] #view>details.sec>.secbody>.nightfood{break-before:avoid}
+/* D29 v2: greeting is the page headline; privacy note moves to the bottom */
+html.dsk[data-r=today] #view>.greet{order:-1;grid-column:1/-1;margin:4px 0 2px!important}
+html.dsk[data-r=today] #view>.greet span{font:400 clamp(40px,3.6vw,56px)/1 "Dela Gothic One",Dela,sans-serif;text-transform:uppercase;letter-spacing:-.5px;color:var(--ink)}
+html.dsk[data-r=today] #view>.greet span::after{content:"";display:block;width:72px;height:6px;margin-top:10px;background:var(--red,#FF5A1F);border-radius:3px}
+html.dsk[data-r=today] #view>.privline{grid-column:1/-1;order:99;opacity:.85}
+
+
+/* Kyle 18 Dec 23:12: the logo next to "Gym Nut" in the side bar, on every page */
+html.dsk #side .brand .bmark{width:40px;height:40px;flex:none;display:block}
