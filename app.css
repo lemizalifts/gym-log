@@ -844,8 +844,19 @@ html[data-skin] .pm{border-radius:inherit}
 .ob-hello{justify-content:center}
 .obhello{display:flex;flex-direction:column;align-items:center;text-align:center}
 .obmark{width:min(50vw,200px);height:auto;filter:drop-shadow(0 14px 36px rgba(255,90,31,.28))}
-.obhello .st:first-child{animation:obMark 1s cubic-bezier(.2,1.5,.4,1) both}
-@keyframes obMark{from{opacity:0;transform:scale(.55) rotate(-10deg)}}
+.obhello .st:first-child{position:relative;animation:obMark .42s cubic-bezier(.2,.8,.2,1) both}
+@keyframes obMark{from{opacity:0;transform:scale(0) rotate(-40deg)}70%{opacity:1;transform:scale(1.15) rotate(4deg)}}
+.obring{position:absolute;left:50%;top:50%;width:62%;aspect-ratio:1;border:3px solid #FF5A1F;border-radius:50%;opacity:0;transform:translate(-50%,-50%) scale(.4);pointer-events:none;animation:obRing .52s ease-out .41s both}
+@keyframes obRing{from{opacity:.9}to{opacity:0;transform:translate(-50%,-50%) scale(2.6)}}
+.obhello .st:nth-child(2){animation:none}
+.obwm .obwl,.obwm .obwr{display:inline-block;animation:obWl .34s cubic-bezier(.2,.8,.2,1) .41s both}
+.obwm .obwr{animation-name:obWr}
+@keyframes obWl{from{opacity:0;transform:translateX(-70px)}80%{opacity:1;transform:translateX(3px)}}
+@keyframes obWr{from{opacity:0;transform:translateX(70px)}80%{opacity:1;transform:translateX(-3px)}}
+.obul{display:block;height:3px;margin:10px auto 0;width:72%;background:#FF5A1F;transform-origin:left;animation:obUl .3s ease-out .74s both}
+@keyframes obUl{from{transform:scaleX(0)}}
+.obwm .k{animation:obK .3s ease-out .9s both}
+@keyframes obK{from{opacity:0}}
 .obwm{font-size:clamp(34px,11vw,46px)!important;margin-top:22px;text-align:center}
 .obhello .oblead{margin:18px auto 0;max-width:290px;color:var(--o-lead,#C9C3B8)}
 .ob-hello .blocks i{animation:obFloat 6s ease-in-out infinite alternate}.ob-hello .blocks i:nth-child(2n){animation-duration:7.5s;animation-direction:alternate-reverse}
