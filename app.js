@@ -5840,7 +5840,7 @@ function obShow(swap) {
   pg.className = "obpage " + (old ? (ob.dir > 0 ? "in-f" : "in-b") : "in-0") + " ob-" + OB[ob.step];
   pg.innerHTML = obPage(); if (!swap) obWords(pg);
   if (old && swap) { old.replaceWith(pg); pg.classList.remove("in-f", "in-b"); pg.classList.add("same"); }
-  else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), 380); } stage.append(pg); stage.scrollTop = 0; }
+  else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), ob.dir > 0 ? 380 : 220); } stage.append(pg); stage.scrollTop = 0; }
   wheelInit(pg); rankInit(pg); obFit(pg); if ($("obGstack")) obGfit($("obGstack")); obFoot(); obHop(pg.querySelector(".obstairs")); if (!swap) obType(pg);
   if (OB[ob.step] === "name" && !swap) { const i = $("obName"); i.addEventListener("input", () => { ob.name = i.value; obNameSize(i); const a = $("obAva"), t = esc(obInitials(i.value)); if (a && a.firstChild.textContent !== obInitials(i.value)) { a.innerHTML = `<span>${t}</span>`; a.classList.remove("tapped"); void a.offsetWidth; a.classList.add("tapped"); } obFoot(); }); setTimeout(() => i.focus({ preventScroll: true }), 60); }
 }
