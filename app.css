@@ -1962,3 +1962,4 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .pastecard .pstn{grid-column:1/-1;font-size:12px;opacity:.75}.pastecard .pstn.bad{color:var(--bad,#c33);opacity:1}
 .pastecard .pstrep{display:flex;gap:8px;align-items:center;font-size:13px;margin:10px 0}
 .pastecard .pstagain{display:block;margin:10px auto 0}
+.sdbackbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 12px 10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc,#ff5a1f) 10%,transparent);font-size:13.5px}.sdbackbar .btn{flex:none;padding:8px 12px;font-size:13px}
