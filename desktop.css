@@ -111,6 +111,16 @@ html.dsk[data-r=train] .tinfo .sub{font-size:13px;color:var(--mut);margin:4px 0 
 html.dsk[data-r=train] .top #exstrip,html.dsk[data-r=train] .top .days{display:none}
 html.dsk[data-r=train] .gymq{display:flex;flex-direction:row;align-items:center;text-align:left;gap:14px;padding:8px 12px;margin-top:8px}
 html.dsk[data-r=train] .gymq .row2{margin:0;gap:8px}
+html.dsk[data-r=train] .tinfo .txt2{font-size:14px;line-height:1.45;margin:0}
+html.dsk[data-r=train] .tinfo .tkpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+html.dsk[data-r=train] .tinfo .tkpis>div{border:1.5px solid var(--line);border-radius:6px;padding:8px 10px}
+html.dsk[data-r=train] .tinfo .tkpis b{display:block;font:800 24px/1.1 "Barlow Condensed",sans-serif}
+html.dsk[data-r=train] .tinfo .tkpis span{font-size:12px;color:var(--mut)}
+/* D2B note: the gym question on one compact line */
+html.dsk[data-r=train] .gymq{border-width:1.5px;padding:6px 12px}
+html.dsk[data-r=train] .gymq>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.dsk[data-r=train] .gymq .row2 .btn{height:32px;min-height:0;font-size:15px;padding:0 12px;box-shadow:2px 2px 0 var(--shadow)}
+html.dsk[data-r=train] main{padding-top:16px}
 /* Plan week (DW2): seven small days across, today's session as a table and sets per muscle below */
 html.dsk[data-r=plan][data-s=week] #view{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;columns:auto}
 html.dsk[data-r=plan][data-s=week] #view>*{margin:0;grid-column:auto}
@@ -126,12 +136,23 @@ html.dsk .dvol em{font:700 12px/1 "Space Mono",ui-monospace,monospace;font-style
 /* Program (D9C): one full-width table per day; each day folds, today starts open */
 html.dsk[data-r=plan][data-s=program] #view{display:block;columns:1}
 html.dsk[data-r=plan][data-s=program] #view>*{margin:0 0 16px}
-html.dsk .pgday>h2{cursor:pointer;display:flex;align-items:center;gap:10px}
-html.dsk .pgday>h2::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
-html.dsk .pgday.shut>h2::after{transform:rotate(-45deg)}
-html.dsk .pgday.shut>table{display:none}
-html.dsk .pgday.today{border-color:var(--red)}
-html.dsk .pgday .pgsum{font-size:13.5px;color:var(--mut);font-weight:400;font-family:Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none}
+html.dsk .pgtools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+html.dsk .pgtools .chip{border:1.5px solid var(--ink);border-radius:99px;background:none;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer}
+html.dsk .pgtools .chip:hover{background:var(--ink);color:var(--bg)}
+html.dsk .pghead{grid-template-columns:56px minmax(220px,1.3fr) minmax(170px,1fr) 2fr auto;align-items:center;padding:14px 18px}
+html.dsk .pghead>*{grid-row:1!important}
+html.dsk .pghead .pgwd{grid-column:1}html.dsk .pghead h2{grid-column:2;margin:0;font-size:18px}html.dsk .pghead .pgsum{grid-column:3}
+html.dsk .pghead .pgmus{grid-column:4;display:flex;flex-wrap:wrap;gap:5px}.pghead .pgmus i{font-style:normal;font-size:12.5px;border:1.5px solid var(--line);border-radius:99px;padding:2px 9px}
+html.dsk .pghead .pgst{grid-column:5}
+html.dsk .pghead:hover h2{text-decoration:underline}
+html.dsk table.pgt{margin:0 18px 14px;width:calc(100% - 36px);display:table}html.dsk .pgt tbody{display:table-row-group}
+html.dsk .pgt tr,html.dsk .pgt tr:first-child{display:table-row}
+html.dsk .pgt th,html.dsk .pgt .w{display:table-cell}
+html.dsk .pgt th{font-size:12px;color:var(--mut);font-weight:600;text-align:left;padding:8px 8px 6px!important;border-bottom:1.5px solid var(--ink)}
+html.dsk .pgt td{padding:9px 8px!important;border-top:1px solid var(--line)!important;font-size:14px;white-space:nowrap}
+html.dsk .pgt .pn{white-space:normal}html.dsk .pgt .sr,html.dsk .pgt .px{text-align:left;font-weight:400;color:inherit}
+html.dsk .pgt .plst{color:inherit;font-size:14px}html.dsk .pgt .px{font-size:14px}
+html.dsk .pgt .lbl,html.dsk .pgt .rirp{display:none}
 /* Me (D12B): the sections are listed under Me in the side bar; one section is open at a time, its fields in two columns */
 html.dsk[data-r=me] #view{display:block;columns:auto;max-width:980px;margin:0}
 html.dsk[data-r=me] #view>*{margin:0 0 16px}
@@ -143,3 +164,37 @@ html.dsk[data-r=me] #view>details.msec[open] .secbody>*{break-inside:avoid}
 html.dsk #dtop{position:fixed;right:28px;bottom:28px;z-index:8;background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:12px 18px;font:700 14px/1 Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 html.dsk #dtop.on{display:block}
 html.dsk .timer.on:not(.away)~#dtop{display:none}
+/* DC3: cardio plan full width, then three columns */
+html.dsk[data-r=plan][data-s=cardio] #view{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));columns:auto;gap:20px;align-items:start}
+html.dsk[data-r=plan][data-s=cardio] #view>*{margin:0;grid-column:auto}
+html.dsk[data-r=plan][data-s=cardio] #view>.cpl{grid-column:1/-1}
+html.dsk .cplw{grid-template-columns:repeat(7,minmax(0,1fr))}
+html.dsk .cpd{grid-template-columns:1fr;grid-template-rows:auto 1fr auto;align-items:start;min-height:92px;gap:6px}
+html.dsk .cplrows{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));column-gap:24px}
+/* Kyle 18 Dec 14:22 + DVD web: rest day 2 columns instead of a gap; compact check-in boxes (label left, box right) */
+html.dsk[data-r=today] #view:not(:has(>details.sec:nth-of-type(3)))>details.sec{grid-column:span 6}
+html.dsk[data-r=today] #view>details.sec .g2{grid-template-columns:1fr;gap:0}
+html.dsk[data-r=today] #view:not(:has(>details.sec:nth-of-type(3)))>details.sec .g2{grid-template-columns:1fr 1fr;column-gap:28px}
+html.dsk[data-r=today] details.sec .f.tile{display:grid;grid-template-columns:minmax(0,1fr) 132px;align-items:center;column-gap:12px;padding:8px 0;border-bottom:1px solid var(--line);margin:0}
+html.dsk[data-r=today] details.sec .f.tile>label{grid-column:1;margin:0}
+html.dsk[data-r=today] details.sec .f.tile>input,html.dsk[data-r=today] details.sec .f.tile>.pmrow,html.dsk[data-r=today] details.sec .f.tile>.hm,html.dsk[data-r=today] details.sec .f.tile>select{grid-column:2;width:132px;min-width:0;height:38px;padding:6px 10px;font-size:15px;text-align:right}
+html.dsk[data-r=today] details.sec .f.tile>.pmrow input,html.dsk[data-r=today] details.sec .f.tile>.hm input{height:38px;min-width:0}
+html.dsk[data-r=today] details.sec .f.tile>.fx,html.dsk[data-r=today] details.sec .f.tile>:not(label):not(input):not(.pmrow):not(.hm):not(select){grid-column:1/-1}
+html.dsk[data-r=today] details.sec .f.tile>.fx:empty{display:none}
+html.dsk[data-r=today] details.sec .f.tile>.pmrow{display:flex;gap:6px;padding:0;height:auto;border:0}html.dsk[data-r=today] details.sec .f.tile>.pmrow input{flex:1;width:auto}
+/* Kyle 18 Dec 14:22: Me fills the page */
+html.dsk[data-r=me] #view{max-width:none}
+@media (min-width:1700px){html.dsk[data-r=me] #view>details.msec[open] .secbody{columns:3}}
+/* Setup and sign-in wait screens on a PC: no side bar or top band; the lockup, text and spinner sit centred together */
+html.dsk:has(#view>.splash) #side,html.dsk:has(#view>.splash) .top{display:none}
+html.dsk:has(#view>.splash) #app{margin-left:0}
+html.dsk #view:has(>.splash){display:block;max-width:none}
+html.dsk #view>.splash{max-width:460px;margin:0 auto;text-align:center}
+html.dsk #view>.splash .lockup{margin:0 auto 18px}
+html.dsk .sttabs{display:none!important}html.dsk #view[data-stt]>[data-stt]{display:block!important}
+/* D23 = DE3 exercise page: main card left, the rest right */
+html.dsk #view:has(>.expage){display:block;columns:auto}
+html.dsk #view>.expage{display:grid;margin:0;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
+html.dsk .expage .excol{display:grid;gap:20px}html.dsk .expage .card{margin:0}
+html.dsk .expage .exmain .expk{grid-template-columns:repeat(4,1fr)}
+html.dsk[data-r=today] #view>.rvday{grid-column:1/-1}

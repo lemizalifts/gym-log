@@ -6,6 +6,7 @@ const { open, check } = require('../lib.js');
     for (const v of D.log) { if (!v || !v[0] || v[0] === '0' || +v[0] > 9) continue; while (v.length < 34) v.push('');
       const w = +v[0], lo = parseInt(v[4]) || 8; v[7] = String(20 + 5 * w); v[8] = String(lo + 1); v[9] = '1'; v[10] = String(lo); v[11] = '1'; v[22] = '2'; } } });
   await h.page.waitForTimeout(1200);
+  await h.page.click('[data-sttabs] button[data-v="records"]'); await h.page.waitForTimeout(300);   // D16: the Records card sits in the phone's Records tab
   const n = await h.ev('records().length'), ex = await h.ev('recByEx(records()).length');
   check('many records exist', n > 100, n);
   const s = await h.page.evaluate(() => { const c = document.querySelector('#reca'); return c && { newest: c.querySelectorAll(':scope > .plist button').length, rows: c.querySelectorAll('details.recgrp [data-q]').length, folds: c.querySelectorAll('details.recgrp').length, open: c.querySelectorAll('details.recgrp[open]').length }; });

@@ -30,7 +30,7 @@ const mut = D => { D.log.forEach(r => { const w = +r[0]; if (w >= 1 && w <= 3) {
   await go("#plan/program");
   const pg = await h.page.evaluate(() => ({ days: document.querySelectorAll(".pgday").length, open: document.querySelectorAll(".pgday:not(.shut)").length, today: document.querySelectorAll(".pgday.today:not(.shut)").length }));
   check("Program: one table per day, only today open", pg.days === 6 && pg.open === 1 && pg.today === 1, pg);
-  await h.page.evaluate(() => document.querySelector(".pgday.shut>h2").click()); await h.page.waitForTimeout(100);
+  await h.page.evaluate(() => document.querySelector(".pgday.shut [data-pgtog]").click()); await h.page.waitForTimeout(100);
   check("Program: a click opens a closed day", await h.page.evaluate(() => document.querySelectorAll(".pgday:not(.shut)").length === 2));
   for (const p of ["machines", "cardio", "build"]) { await go("#plan/" + p); check("Plan/" + p + ": renders", await h.page.evaluate(() => document.getElementById("view").children.length > 0)); }
   await go("#me");
