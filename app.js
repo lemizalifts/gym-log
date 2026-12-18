@@ -2816,7 +2816,7 @@ function viewProgress() {
         return `<span class="badge ${ok ? "ok" : "lock"}${rarityPat(r) ? " rp" : ""}${nw ? " bnew" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}"><i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}</span>`; }).join("")}</div></div>`; }).join("")}
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [strengthCard(), S.nut, S.streak, hypeCard()], strength: [compCard(), asymCard(), valueCard(), S.prs, dexCard(), techCard(), S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
+  const pick = { overview: [strengthCard(), S.nut, S.streak], strength: [compCard(), asymCard(), valueCard(), S.prs, dexCard(), techCard(), S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   $("view").innerHTML = pick.join("");
   if (sub === "strength") gemsOn($("view"));
   if (sub === "body" && settings.drive) drawPhotos();
@@ -3309,7 +3309,7 @@ function regionPlan(w) {
 /* ================= ME =================
    Grouped sections with a sticky search (the jump bar went in 1.18.0: all sections fit on about one screen when closed). Sections start closed; the open ones are kept on this phone.
    Search hides every row whose text (or data-k words) does not hold all the typed words. */
-const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["spotify", "Spotify"], ["coachlog", "Coach changes"], ["practice", "Practice session"], ["sheetchk", "Sheet check"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
+const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["coachlog", "Coach changes"], ["practice", "Practice session"], ["sheetchk", "Sheet check"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
 let meOpen = new Set(ls.get("gl.meOpen", [])), meSubDone = "", meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
 const meSec = (id, sub, body) => `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
 const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
@@ -3403,7 +3403,6 @@ function viewMe() {
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
   h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein. Turn off what you never track.</p><p class="sub">Fields with a note in brackets are extras. Track them if you like them: the coach does not use them, and an import still saves them when they are off.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}${EXTRA_F[f[0]] ? ` <small>(${esc(EXTRA_F[f[0]])})</small>` : ""}</button>`).join("")}</div>`).join("")}</div>`);
-  h += spotifyRows();
   { const ns = myCoachNotes(), nw = ns.filter(n => verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0"))).length;
     if (ns.length) h += meSec("coachlog", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "Rule changes that touch your goals", `<p class="sub" data-k="coach changes rules notes">Changes to the coach rules that touch your goals or what you track. Other changes are left out.</p><div class="cnlist">${ns.map(n => `<div class="cn${verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0")) ? " new" : ""}" data-k="coach changes ${esc(n[3])}"><b>${esc(n[0])} · ${esc(fmtDate(new Date(n[1] + "T00:00:00")))}</b><p>${esc(n[3])}</p></div>`).join("")}</div>`); }
   h += meSec("practice", "Learn the buttons with nothing saved", `<div class="f wide" data-k="practice session guided tutorial learn how to"><label>Practice session<span class="u">A guided session with light weights. Nothing goes to your sheet, and ending it puts everything back.</span></label><button type="button" class="btn alt full" data-act="pracgo">Start a practice session</button></div>`);
@@ -3899,7 +3898,7 @@ document.addEventListener("click", async ev => {
     const wasPR = isPR(x);
     const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
-    stampSet(x, k, coSave); audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
+    audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
     if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
     // Kyle 16 Dec 18:47: the done screen showed only after leaving the day; when the last planned set is saved, draw the Train tab again
     const ok = await writeLog(x, "sets"); if (dayDone(week, day) && route === "train") { render(); } else { rerender(); savedFx(cardEl.dataset.i, k, fx0); }   // the card was drawn again: the stamp goes on from where it was
@@ -4386,44 +4385,6 @@ document.addEventListener("input", ev => {
 });
 
 
-/* ================= Spotify hype tracks (roadmap 34) =================
-   Your own Spotify developer app (free, Development Mode: owner needs Premium, up to 5 users). PKCE in the browser,
-   no secret. After a session, recently played tracks are matched to set times; each set's effort is compared with the
-   coach target (reps + RIR above or below it). Results stay on this phone. */
-const SP_AUTH = "gl.sp", SP_REDIRECT = location.origin + location.pathname;
-const spTok = () => { const a = ls.get(SP_AUTH); return a && a.access ? a : null; };
-async function spConnect() {
-  if (!settings.spotifyId) return;
-  const ver = b64u(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(48)))).slice(0, 64);
-  const ch = b64uBytes(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ver))));
-  const st = Math.random().toString(36).slice(2); ls.set("gl.spstate", { ver, st, route: location.hash || "#me" });
-  const p = new URLSearchParams({ client_id: settings.spotifyId, response_type: "code", redirect_uri: SP_REDIRECT, code_challenge_method: "S256", code_challenge: ch, state: st, scope: "user-read-recently-played" });
-  location.assign("https://accounts.spotify.com/authorize?" + p);
-}
-const b64uBytes = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-async function spToken(body) {
-  const r = await fetch("https://accounts.spotify.com/api/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: settings.spotifyId, ...body }) });
-  if (!r.ok) throw new Error("spotify token " + r.status);
-  const j = await r.json(), old = ls.get(SP_AUTH, {});
-  ls.set(SP_AUTH, { access: j.access_token, refresh: j.refresh_token || old.refresh, exp: Date.now() + (j.expires_in || 3600) * 1000 });
-}
-async function spRedirect() {
-  const q = new URLSearchParams(location.search), st = ls.get("gl.spstate");
-  if (!st || !q.get("state") || q.get("state") !== st.st) return;
-  ls.del("gl.spstate");
-  if (q.get("code")) { try { await spToken({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: SP_REDIRECT, code_verifier: st.ver }); spMsg = "Spotify connected."; } catch (_) { spMsg = "Spotify sign-in failed. Check the client ID and the redirect URI."; } }
-  else spMsg = "Spotify sign-in was cancelled.";
-  history.replaceState(null, "", location.pathname + (st.route || "#me"));
-}
-let spMsg = "";
-async function spGet(path) {
-  let a = spTok(); if (!a) return null;
-  if (a.exp < Date.now() + 30000) { if (!a.refresh) return null; try { await spToken({ grant_type: "refresh_token", refresh_token: a.refresh }); a = spTok(); } catch (_) { return null; } }
-  const r = await fetch("https://api.spotify.com/v1" + path, { headers: { Authorization: "Bearer " + a.access } });
-  if (r.status === 401) { ls.del(SP_AUTH); return null; }
-  return r.ok ? r.json() : null;
-}
-/* each saved set: time + effort vs the coach target, kept 3 days for matching */
 /* the tick lands like a stamp on the set that was saved just now */
 function savedFx(i, k, t0) {
   const dt = Date.now() - t0; if (reduceMotion || dt > 600) return;
@@ -4516,51 +4477,6 @@ function pbFx(i) {
   document.body.append(el); haptic("ok"); celebrate(el, 18);
   pfxAt(el, "ui/crit-number", { text: "PB!", label: "NEW" }, { ramp: "orange", scale: 1.5, dx: -70, dy: 70 });   // PX1
   setTimeout(() => el.classList.add("off"), 2400); setTimeout(() => el.remove(), 2900);
-}
-function stampSet(x, k, co) {
-  const z = x.s[k], m = ls.get("gl.settimes", []).filter(e => Date.now() - e.t < 3 * 864e5);
-  const d = co && !co.none && z.reps !== "" ? (+z.reps + Math.min(4, +z.rir)) - (co.reps + co.t) : null;
-  m.push({ t: Date.now(), ex: x.plain, d }); ls.set("gl.settimes", m);
-}
-async function spSync() {
-  if (!spTok() || Date.now() - ls.get("gl.spsync", 0) < 5 * 60e3) return;
-  const sets = ls.get("gl.settimes", []); if (!sets.length) return;
-  ls.set("gl.spsync", Date.now());
-  const j = await spGet("/me/player/recently-played?limit=50&after=" + Math.max(ls.get("gl.spafter", 0), sets[0].t - 3600e3)); if (!j || !Array.isArray(j.items)) return;
-  const hype = ls.get("gl.hype", {}), seen = new Set(ls.get("gl.hypeseen", []));
-  for (const it of j.items) {
-    const end = Date.parse(it.played_at), tr = it.track; if (!tr || !end) continue;
-    const start = end - (tr.duration_ms || 180000);
-    for (const st of sets) { const key = st.t + "|" + tr.id; if (st.t < start || st.t > end + 15000 || seen.has(key)) continue; seen.add(key);
-      const h = hype[tr.id] = hype[tr.id] || { name: tr.name, artist: (tr.artists || []).map(a => a.name).join(", "), n: 0, sum: 0, nd: 0 };
-      h.n++; if (st.d != null) { h.sum += st.d; h.nd++; } }
-  }
-  if (j.cursors && j.cursors.after) ls.set("gl.spafter", +j.cursors.after);
-  ls.set("gl.hype", hype); ls.set("gl.hypeseen", [...seen].slice(-2000));
-}
-function hypeCard() {
-  if (!settings.spotifyId) return "";
-  const h = Object.values(ls.get("gl.hype", {})).filter(v => v.nd >= 3).map(v => ({ ...v, avg: v.sum / v.nd })).sort((a, b) => b.avg - a.avg);
-  if (!spTok()) return `<section class="card"><h2>Hype tracks</h2><p class="sub">Spotify is not connected. Connect it in You › Spotify.</p></section>`;
-  if (!h.length) return `<section class="card"><h2>Hype tracks</h2><p class="sub">Songs that play during your best sets show here. A song needs 3 sets before it counts. Open the app after each session so it can read what played.</p></section>`;
-  const row = v => `<div class="busyrow"><b>${esc(v.name)}<small> · ${esc(v.artist)}</small></b><span class="${v.avg >= 0 ? "up" : "down"}">${v.avg >= 0 ? "+" : ""}${v.avg.toFixed(1)} reps · ${v.nd} sets</span></div>`;
-  return `<section class="card"><h2>Hype tracks</h2><p class="sub">Reps (plus reps in reserve) above or below the coach target while each song played.</p><div class="plist">${h.slice(0, 5).map(row).join("")}</div>${h.length > 5 ? `<p class="sub" style="margin-top:8px">Flat tracks: ${h.slice(-2).map(v => esc(v.name)).join(", ")}</p>` : ""}</section>`;
-}
-document.addEventListener("click", ev => {
-  const b = ev.target.closest("[data-act=spconnect],[data-act=spdisc],[data-act=spsave]"); if (!b) return;
-  ev.stopImmediatePropagation();
-  if (b.dataset.act === "spsave") { settings.spotifyId = ($("spId").value || "").trim(); saveSettings(); render(); return; }
-  if (b.dataset.act === "spdisc") { ls.del(SP_AUTH); spMsg = "Spotify disconnected."; render(); return; }
-  spConnect();
-});
-function spotifyRows() {
-  return meSec("spotify", settings.spotifyId ? (spTok() ? "Connected" : "Not connected") : "Hype tracks for your best sets", `<div class="mrow" data-k="spotify music songs hype tracks">
-    <p class="sub">Shows which songs played during your best sets. Needs Spotify Premium.</p>
-    ${how([`developer.spotify.com → Dashboard → Create app. Any name.`, `Redirect URI: <b>${esc(SP_REDIRECT)}</b>. Tick Web API. Save.`, "Copy the Client ID into the box below."], "Set up (once)")}
-    <div class="f wide"><label for="spId">Client ID</label><input id="spId" class="txt" autocomplete="off" value="${esc(settings.spotifyId || "")}"></div>
-    <button type="button" class="btn alt full" data-act="spsave">Save client ID</button>
-    ${settings.spotifyId ? (spTok() ? `<button type="button" class="btn alt full" data-act="spdisc" style="margin-top:8px">Disconnect Spotify</button>` : `<button type="button" class="btn full" data-act="spconnect" style="margin-top:8px">Connect Spotify</button>`) : ""}
-    ${spMsg ? `<p class="sub">${esc(spMsg)}</p>` : ""}</div>`);
 }
 /* ================= Whoop import (zip from Whoop's data export) ================= */
 function loadFflate() { return window.fflate ? Promise.resolve(window.fflate) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "vendor/fflate.min.js"; sc.onload = () => ok(window.fflate); sc.onerror = no; document.head.append(sc); }); }
@@ -7416,12 +7332,21 @@ function errReport(msg, stack) {
 window.addEventListener("error", e => errReport(e.message, e.error && e.error.stack));
 window.addEventListener("unhandledrejection", e => { const r = e.reason; if (r && typeof r === "object" && r.code) return;   // the app's own {code} errors (offline, auth) are not bugs
   errReport(r && r.message || String(r), r && r.stack); });
+/* Spotify removed (Kyle 18 Dec 12:23: the app must not touch the music he picks for a set). Clears what the old
+   hype-tracks feature kept on the phone, once. */
+function dropSpotify() {
+  for (const k of ["gl.sp", "gl.hype", "gl.hypeseen", "gl.spsync", "gl.spafter", "gl.settimes"]) if (localStorage.getItem(k) != null) ls.del(k);
+  if (settings && "spotifyId" in settings) { delete settings.spotifyId; saveSettings(); }
+}
 async function boot() {
   loadSwitches();
+  dropSpotify();
   if (!D && localStorage.getItem("gl.cacheIdb")) D = await bigGet();   // SC16: the copy lives in IndexedDB
   applyTheme(); previewBar();
   handleRedirect();
-  await spRedirect();
+  // boot() starts before the end of this file is read; this wait lets every later const (stepGoal and others) exist
+  // before the first render. The old Spotify sign-in check did this wait by chance, so keep it when that went.
+  await Promise.resolve();
   if ("serviceWorker" in navigator) {
     const hadSW = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
@@ -7438,7 +7363,7 @@ async function boot() {
   $("tabs").hidden = false;
   digest(); go(); restRestore();
   if (!ls.get("gl.onboarded")) showOnboarding();
-  if (token()) { fetchEmail(); await flush(); await refresh(false); sendFeedback(); formFeedback(); spSync().then(() => { if (route === "progress") render(); }).catch(() => {}); }
+  if (token()) { fetchEmail(); await flush(); await refresh(false); sendFeedback(); formFeedback(); }
   else signInBanner();
   if (Date.now() - ls.get("gl.quick", 0) < 120000) { quickLog(); render(); }
 }
