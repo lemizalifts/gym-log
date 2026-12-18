@@ -823,13 +823,16 @@ html[data-skin] .pm{border-radius:inherit}
 .obstage{flex:1;position:relative;overflow:hidden;margin:0 -22px}
 .onboard .obpage{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 22px 16px;display:flex;flex-direction:column;animation:none}
 .obpage.in-f{animation:obInF .46s cubic-bezier(.2,.8,.2,1) both}
-.obpage.in-b{animation:obInB .46s cubic-bezier(.2,.8,.2,1) both}
+.obpage.in-b{animation:obInB .24s cubic-bezier(.2,.8,.2,1) .2s both}
 .obpage.out-f{animation:obOutF .32s cubic-bezier(.4,0,.6,1) both;pointer-events:none}
-.obpage.out-b{animation:obOutB .32s cubic-bezier(.4,0,.6,1) both;pointer-events:none}
+.obpage.out-b{animation:obOutB .2s cubic-bezier(.5,0,1,.6) both;pointer-events:none}
+/* RW22: Back shows the answer you gave on the page you return to, with one flash */
+.obpage.in-b :is(.obopt.on,.obbig,[data-goal].on){animation:obAns .6s ease-out .46s 1}
+@keyframes obAns{0%{box-shadow:0 0 0 0 var(--red)}45%{box-shadow:0 0 0 6px color-mix(in srgb,var(--red) 35%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
 @keyframes obInF{from{opacity:0;transform:translateX(56px)}}
-@keyframes obInB{from{opacity:0;transform:translateX(-56px)}}
+@keyframes obInB{from{opacity:0;transform:translateX(-60px)}}
 @keyframes obOutF{to{opacity:0;transform:translateX(-56px) scale(.98)}}
-@keyframes obOutB{to{opacity:0;transform:translateX(56px) scale(.98)}}
+@keyframes obOutB{to{opacity:0;transform:translateX(60px)}}
 .obpage .st{animation:obSt .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 60ms + 80ms)}
 .obpage.same .st{animation:none}.obpage.same .st.pop{animation:obSt .4s cubic-bezier(.2,.8,.2,1) both}
 @keyframes obSt{from{opacity:0;transform:translateY(16px)}}
@@ -1601,6 +1604,14 @@ html[data-cv=tritan]{--amb:light-dark(#7A7A7A,#B5B5B5)}
 .onboard .obback{grid-row:1/3}
 .onboard .obprog{grid-row:1/3;align-self:center}
 .onboard .obbar:has(.obans span) .obprog{grid-row:1}
+/* Setup progress as plates on a bar (lab 2 OB20, preview "Bar 1": Kyle's yes of 16 Dec, kept by his RW8 note of 18 Dec) */
+.onboard .obprog.plates{position:relative;align-items:center;gap:4px;height:30px;padding:0 6px}
+.onboard .obprog.plates::before{content:"";position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;border-radius:2px;background:var(--o-l2,#3A3833)}
+.onboard .obprog.plates i{position:relative;height:8px;border-radius:2px;background:var(--o-l2,#2A2926);overflow:visible;transition:height .45s cubic-bezier(.3,1.5,.5,1),background-color .25s}
+.onboard .obprog.plates i b{display:none}
+.onboard .obprog.plates i.on{height:20px;background:var(--red)}
+.onboard .obprog.plates i.on:nth-child(3n+2){height:16px;background:#19D3DA}
+.onboard .obprog.plates i.on:nth-child(3n){height:12px;background:#E8A100}
 .obans{display:flex;flex-wrap:nowrap;gap:5px;height:20px;overflow:hidden;align-items:center;grid-column:2;grid-row:2;min-width:0}
 .obans:empty{display:none}
 .obans.sc{-webkit-mask-image:linear-gradient(90deg,transparent,#000 22px);mask-image:linear-gradient(90deg,transparent,#000 22px)}
@@ -1980,6 +1991,16 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .finline{margin-top:6px;font-size:13px;line-height:1.35}.finline span{color:var(--mut)}
 .finwarn{margin-top:4px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--red,#e5484d) 14%,transparent);color:var(--ink)}
 .lbrow{display:grid;gap:8px}.lbrow label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}.lbrow input{font:inherit;font-size:16px;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+
+/* D27 = L2: the setup wait lists the real steps; the current one spins, finished ones get a green tick */
+.stlist{list-style:none;margin:26px auto 0;padding:0;width:max-content;min-width:220px;text-align:left}
+.stlist li{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:15px;color:#6E695F;transition:color .25s ease}
+.stlist li i{width:18px;height:18px;border-radius:50%;border:2px solid #3A3833;flex:none;box-sizing:border-box;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:700}
+.stlist li small{color:#9D978C;font-size:13px}
+.stlist li.now{color:#ECE8DF}.stlist li.now i{border-top-color:#FF5A1F;animation:stspin .8s linear infinite}
+.stlist li.done{color:#9D978C}.stlist li.done i{background:#3CCB5A;border-color:#3CCB5A;color:#0E0E0E}.stlist li.done i::after{content:"✓"}
+@keyframes stspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.stlist li.now i{animation:none;border-color:#FF5A1F}.stlist li{transition:none}}
 /* 1.169.0 BS75: evidence chip on the coach line */
 .evchip{all:unset;box-sizing:border-box;display:inline-block;margin:6px 0 0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:600 11px/1.7 "Space Mono",ui-monospace,monospace;color:var(--mut);cursor:pointer;white-space:nowrap}
 .evchip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}

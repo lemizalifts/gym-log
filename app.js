@@ -713,8 +713,28 @@ function render() {
   if (ls.get("gl.machlink", "")) { const t = ls.get("gl.machlink", ""); ls.del("gl.machlink"); setTimeout(() => openMachLink(t), 300); }
   if (ls.get("gl.steal", "")) { const t = ls.get("gl.steal", ""); ls.del("gl.steal"); setTimeout(() => openSteal(t), 300); }
   dskAfter();
+  rvAuto();
 }
 addEventListener("hashchange", go);
+/* D20 (Kyle 18 Dec 21:33, Yes): when the Sunday review of the week just ended is not done by 04:00 on the first day of the
+   next block week (Monday for most people), the app applies the plan's suggestion to every group that has no decision yet.
+   Only that one week, never older weeks; groups with a decision are left alone; groups with no suggestion stay blank
+   (blank = HOLD). Done once per week (gl.rvauto); the review shows which groups were applied for you. */
+function rvAuto() {
+  if (!D || !start || PRACTICE || ls.get("gl.preview") || rvAuto.busy) return;
+  const p = planFor(today0()), w = p && p.week ? p.week - 1 : 0; if (w < 1) return;
+  const due = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7, 4); if (Date.now() < due) return;
+  const done = ls.get("gl.rvauto", {}); if (done[w] || !rows.some(x => x.week === w && loggedSets(x))) return;   // nothing trained that week = nothing to apply
+  const r = WR0 + w, rowv = D.review[w] || (D.review[w] = []), data = [], got = [];
+  for (const [k, [g, , dec]] of reviewGroups().entries()) {
+    if (rv(w, dec)) continue;
+    const o = ["ADD", "HOLD", "CUT", "DELOAD"].find(z => String(sugOf(w, k)).toUpperCase().startsWith(z)); if (!o) continue;
+    while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); got.push([g, o]);
+  }
+  done[w] = { at: Date.now(), got }; ls.set("gl.rvauto", done);
+  if (data.length) { rvAuto.busy = true; enqueue(data).then(ok => { rvAuto.busy = false; if (ok) refresh(false); }, () => { rvAuto.busy = false; }); }
+}
+const rvAutoLine = w => { const a = (ls.get("gl.rvauto", {}) || {})[w]; return a && a.got && a.got.length ? `<p class="sub rvautol">Applied for you at 04:00 after the review week ended, because no decision was made: ${a.got.map(([g, o]) => esc(g) + " " + o).join(", ")}. You can still change them below.</p>` : ""; };
 
 /* ================= shared header ================= */
 const initials = () => (settings.name || "Me").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
@@ -2964,7 +2984,7 @@ function viewProgress() {
     h += `<section class="card"><div class="ch"><div><h2>Sunday review</h2><div class="sub">Your decision sets the sets for week ${w + 1}. Blue outline = the plan's suggestion. Blank = HOLD. Groups = your top 3 muscles from your setup ranking.</div></div></div>`;
     const r4 = r4Week(w);
     if (r4.length) h += `<div class="grp"><div class="tr"><b>First set under par, 2 sessions in a row</b></div><div class="sub">${r4.map(y => esc(nice(y.plain))).join(" · ")}. Hold the sets for ${r4.length > 1 ? "these lifts" : "this lift"} this week and look at your sleep and food before you add more.</div></div>`;
-    h += recReviewHTML(w);
+    h += recReviewHTML(w) + rvAutoLine(w);
     for (const [k, [g, sug, dec, idx, vs]] of reviewGroups().entries()) {
       const s = sugOf(w, k), d = rv(w, dec);
       h += `<div class="grp"><div class="tr"><b>${g}</b><span class="sub">${idx ? "Index " + esc(rv(w, idx) || "–") + (rv(w, vs) ? " · " + esc(rv(w, vs)) + " vs last wk" : "") : ""}</span></div>
@@ -5651,7 +5671,7 @@ function showOnboarding() {
     act: settings.activity || "", age: Math.max(AGE_MIN, num(settings.age) || 30), guard: !!settings.ageOk?.guardian, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "" };
   if (!ob.wdays.length && ob.days) ob.wdays = (SPLIT_DAYS[ob.days] || []).slice();
   let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
-  el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div><div class="obans" id="obChips" aria-hidden="true"></div></div>
+  el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog plates" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div><div class="obans" id="obChips" aria-hidden="true"></div></div>
     <div class="obdepth" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="obstage" id="obStage"></div>
     <div class="obfoot"><button type="button" class="btn obgo" data-ob="next" id="obGo">Continue</button><button type="button" class="linkbtn obskip" data-ob="skip" id="obSkip">I have used it before</button></div></div>`;
@@ -5902,7 +5922,7 @@ function obShow(swap) {
   pg.className = "obpage " + (old ? (ob.dir > 0 ? "in-f" : "in-b") : "in-0") + " ob-" + OB[ob.step];
   pg.innerHTML = obPage(); if (!swap) obWords(pg);
   if (old && swap) { old.replaceWith(pg); pg.classList.remove("in-f", "in-b"); pg.classList.add("same"); }
-  else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), 380); } stage.append(pg); stage.scrollTop = 0; }
+  else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), ob.dir > 0 ? 380 : 220); } stage.append(pg); stage.scrollTop = 0; }
   wheelInit(pg); rankInit(pg); obFit(pg); if ($("obGstack")) obGfit($("obGstack")); obFoot(); obHop(pg.querySelector(".obstairs")); if (!swap) obType(pg);
   if (OB[ob.step] === "name" && !swap) { const i = $("obName"); i.addEventListener("input", () => { ob.name = i.value; obNameSize(i); const a = $("obAva"), t = esc(obInitials(i.value)); if (a && a.firstChild.textContent !== obInitials(i.value)) { a.innerHTML = `<span>${t}</span>`; a.classList.remove("tapped"); void a.offsetWidth; a.classList.add("tapped"); } obFoot(); }); setTimeout(() => i.focus({ preventScroll: true }), 60); }
 }
@@ -7907,7 +7927,20 @@ async function sheetsCall(method, url, body) {
 }
 const SS = "https://sheets.googleapis.com/v4/spreadsheets";
 const sheetIdOf = v => (String(v || "").match(/\/d\/([-\w]{25,})/) || String(v || "").match(/^\s*([-\w]{25,})\s*$/) || [])[1] || "";
+/* D27 = L2 (Kyle 18 Dec 21:33): while the sheet is set up, the wait screen lists every real step. The current step spins and
+   finished steps get a green tick. A step is ticked only after it has finished, so the screen never promises a time. */
+let setupSteps = null;
 function setupSay(t, retry) {
+  const at = setupSteps && !retry ? setupSteps.list.findIndex(x => t.startsWith(x)) : -1;
+  if (at >= 0) {
+    const note = t.slice(setupSteps.list[at].length).replace(/^[\s·…]+/, ""), ul = $("stList");
+    const li = (x, k) => `<li class="${k < at ? "done" : k === at ? "now" : ""}"><i aria-hidden="true"></i><span>${esc(x)}${k === at && note ? ` <small>${esc(note)}</small>` : ""}</span></li>`;
+    if (ul) { ul.innerHTML = setupSteps.list.map(li).join(""); return; }   // in place: the spinner keeps turning
+    $("tabs").hidden = true; $("top").innerHTML = "";
+    $("view").innerHTML = `<div class="splash"><img src="icons/lockup.svg" class="lockup" alt=""><ul class="stlist" id="stList" aria-live="polite">${setupSteps.list.map(li).join("")}</ul></div>`;
+    return;
+  }
+  if (retry) setupSteps = null;
   $("tabs").hidden = true; $("top").innerHTML = "";
   $("view").innerHTML = `<div class="splash"><img src="icons/lockup.svg" class="lockup" alt=""><p>${esc(t)}</p>${retry ? `<button class="btn full" type="button" data-act="setupagain">Try again</button>` : `<div class="spin" aria-hidden="true"></div>`}</div>`;
 }
@@ -7923,7 +7956,7 @@ function showSheetSetup(msg) {
 }
 async function setupSheet(from) {
   try {
-    setupSay("Setting up your training log…");
+    setupSay(from ? "Opening your sheet" : "Making your sheet");
     const tpl = await (await fetch("template.json?v=" + encodeURIComponent(CFG.version || ""))).json();
     const mon = nextMonday(), serial = Math.round((Date.UTC(mon.getFullYear(), mon.getMonth(), mon.getDate()) - SERIAL0) / 864e5);
     const tg = tpl.sheets.find(s => s.properties.title === "Targets");
@@ -7933,7 +7966,8 @@ async function setupSheet(from) {
     if (!target) {
       let have = [];
       if (from) { const m = await sheetsCall("GET", SS + "/" + encodeURIComponent(from) + "?fields=sheets.properties(title,sheetId)"); have = (m.sheets || []).map(s => s.properties.title); }
-      if (from && names.every(n => have.includes(n))) { settings.sheetId = from; settings.sheetReady = true; settings.sheetFrom = ""; saveSettings(); return "same"; }   // already a Gym Nut sheet: open it as it is
+      if (from && names.every(n => have.includes(n))) { if (setupSteps) setupSteps.list = ["Opening your sheet", "Opening Today"]; settings.sheetId = from; settings.sheetReady = true; settings.sheetFrom = ""; saveSettings(); return "same"; }   // already a Gym Nut sheet: open it as it is
+      if (from) setupSay("Adding the app's tabs");
       if (from && !names.some(n => have.includes(n))) {
         const j = await sheetsCall("POST", SS + "/" + encodeURIComponent(from) + ":batchUpdate", { requests: tpl.sheets.map(s => ({ addSheet: { properties: s.properties } })) });
         target = from; ids = j.replies.map(r => r.addSheet.properties.sheetId);
@@ -7946,7 +7980,7 @@ async function setupSheet(from) {
     const reqs = [];
     tpl.sheets.forEach((s, k) => s.data.forEach(d => reqs.push({ updateCells: { start: { sheetId: ids[k], rowIndex: d.startRow, columnIndex: d.startColumn }, rows: d.rowData, fields: "userEnteredValue,userEnteredFormat.numberFormat" } })));
     for (let i = 0; i < reqs.length; i += 250) {
-      setupSay(`Setting up your training log… ${Math.round(i / reqs.length * 100)}%`);
+      setupSay(`Adding your plan · ${Math.round(i / reqs.length * 100)}%`);
       await api("POST", ":batchUpdate", { requests: reqs.slice(i, i + 250) });
     }
     settings.sheetReady = true; delete settings.sheetIds; saveSettings();
@@ -7963,9 +7997,11 @@ document.addEventListener("click", async ev => {
   if (b.dataset.act === "setupagain") return location.reload();
   let from = "";
   if (b.dataset.act === "usesheet") { try { from = await pickSheet(settings.sheetFrom ? [settings.sheetFrom] : [], "", { convert: true }); } catch (e) { return showSheetSetup(e.message); } if (!from) return; settings.sheetFrom = from; saveSettings(); }
+  setupSteps = { list: [...(from ? ["Opening your sheet", "Adding the app's tabs"] : ["Making your sheet"]), "Adding your plan", ...(from ? ["Copying your old sets"] : []), "Opening Today"] };
   const done = await setupSheet(from); if (!done) return;
   if (done === "same") ls.set("gl.onboarded", 1);   // their own Gym Nut sheet: a returning user on a new device skips onboarding
   if (from && done !== "same") { setupSay("Copying your old sets…"); try { await loadAll(); } catch (_) {} await importOwnTabs(); }   // no extra step: read their tabs straight away
+  setupSay("Opening Today");
   location.reload();
 }, true);
 /* Trial feedback also goes to the owner's Google Form (config.js feedbackForm), so it reaches them from every user's phone.
