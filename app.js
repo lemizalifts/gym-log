@@ -853,6 +853,7 @@ function viewToday() {
     <div class="ready">Your first session is ${esc(fmtDate(start))}. Until then there is nothing to do. Look around, and log a check-in below if you like.</div></div></div></section>`;
   h = privacyLine() + pracOffer() + h;   // BS73: offered once, on first use
   h += nudges(i, isToday);
+  h += pasteCard(i);
   for (const [key, title, sub] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;   // nothing to train before the first session or on a rest day
     const [n, tot] = secCount(i, key);
@@ -875,6 +876,97 @@ function viewToday() {
   $("view").innerHTML = h;
   if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => { dayStamp(); celebrate(document.querySelector(".plancard"), 46, true); }, 350); }
 }
+/* Paste stats (Kyle's 18 Dec note): paste a block of numbers from another app (a markdown table, a list copied from a
+   spreadsheet, or "Label: value" lines). The app matches each label to a Daily field, shows the matches, and fills the
+   day on screen when the user taps Fill. Only empty fields are filled, unless the user ticks "Replace". */
+const PASTE_F = [   // column, words that name it (most specific first), context: w = workout block, f = food block
+  ["AP", ["workout strain", "activity strain", "exercise strain"]], ["AO", ["day strain", "daily strain"]], ["AO", ["strain"], "!w"], ["AP", ["strain"], "w"],
+  ["AQ", ["workout duration", "workout minutes", "duration", "workout time", "minutes"]],
+  ["AR", ["average hr", "avg hr", "average heart rate", "avg heart rate", "mean hr"]], ["AS", ["max hr", "maximum hr", "max heart rate", "peak hr", "peak heart rate"]],
+  ["AU", ["hr zones 1-3", "zones 1-3", "zone 1-3", "hr zone 1-3"]], ["AV", ["hr zones 4-5", "zones 4-5", "zone 4-5", "hr zone 4-5"]],
+  ["AW", ["calories burned", "day calories", "total calories burned", "calories out", "energy burned"], "!w"],
+  ["AT", ["workout calories", "active calories", "calories burned", "energy burned", "calories", "kcal", "energy"], "w"],
+  ["K", ["calories eaten", "food calories", "calories in", "calories", "energy", "kcal"], "f"],
+  ["L", ["protein"]], ["M", ["carbohydrates", "carbohydrate", "carbs"]], ["N", ["fat"]], ["O", ["fibre", "fiber"]], ["P", ["water"]], ["Q", ["caffeine"]],
+  ["AX", ["steps", "step count"]], ["AY", ["whoop stress", "stress monitor", "wearable stress"]],
+  ["T", ["recovery score", "recovery"]], ["U", ["heart rate variability", "hrv"]], ["V", ["resting heart rate", "resting hr", "rhr"]], ["W", ["respiratory rate", "breathing rate"]],
+  ["X", ["blood oxygen", "spo2", "sp02", "oxygen"]], ["Y", ["skin temperature", "skin temp"]],
+  ["AB", ["time in bed"]], ["AD", ["sleep needed", "sleep need"]], ["AF", ["sleep performance"]], ["AG", ["sleep efficiency"]], ["AH", ["sleep consistency"]],
+  ["AI", ["light sleep", "light"]], ["AJ", ["deep sleep", "slow wave", "deep", "sws"]], ["AK", ["rem sleep", "rem"]], ["AM", ["awake time", "time awake", "awake"]], ["AN", ["disturbances", "wake events"]],
+  ["Z", ["bedtime", "bed time", "fell asleep", "sleep start"]], ["AA", ["wake time", "woke up", "wake up", "sleep end"]],
+  ["AC", ["hours of sleep", "total sleep", "time asleep", "hours asleep", "sleep duration", "sleep"]],
+  ["I", ["body weight", "bodyweight", "weight"]]
+];
+const pasteType = col => (Object.values(F).flat().find(f => f[0] === col) || [])[3] || (col === "AX" ? "int" : "num");
+const PASTE_NM = { AX: "Steps", AT: "Workout calories", K: "Food calories", AQ: "Workout duration", AO: "Day strain", AY: "Wearable stress" };
+const pasteName = col => PASTE_NM[col] || (Object.values(F).flat().find(f => f[0] === col) || [, col])[1];
+const PASTE_SECT = { AP: "training", AQ: "training", AR: "training", AS: "training", AT: "training", AU: "training", AV: "training" };
+// one value as the Daily field wants it, or null
+function pasteVal(col, raw) {
+  const t = ["AU", "AV"].includes(col) ? "num" : pasteType(col), s = String(raw).trim();   // zone minutes keep their decimal, as the sheet does
+  if (t === "time") { const m = s.match(/(\d{1,2})[:.](\d{2})\s*(am|pm)?/i); if (!m) return null; let h = +m[1]; if (m[3]) h = h % 12 + (/pm/i.test(m[3]) ? 12 : 0); return String(h).padStart(2, "0") + ":" + m[2]; }
+  const hm = s.match(/^(\d+)\s*h(?:ours?|rs?)?\s*(?:(\d+)\s*m(?:in(?:utes?)?)?)?$/i) || s.match(/^(\d+):(\d{2})$/);
+  if (t === "hours") { if (hm) return String(Math.round((+hm[1] + (+hm[2] || 0) / 60) * 100) / 100); const n = num(s); return n == null ? null : String(/min/i.test(s) ? Math.round(n / 60 * 100) / 100 : n); }
+  if (col === "AQ" && hm) return String(+hm[1] * 60 + (+hm[2] || 0));
+  let n = num(s.replace(/,(?=\d{3}\b)/g, "")); if (n == null) return null;
+  if (col === "I" && /\blb/i.test(s)) n = Math.round(n * 0.45359237 * 10) / 10;
+  if (col === "P" && /\bml\b/i.test(s)) n = Math.round(n / 10) / 100;
+  return String(t === "int" ? Math.round(n) : n);
+}
+// the text -> [{label, raw, col}] ; col "" = no match
+function pasteParse(text) {
+  const lines = String(text || "").replace(/[–—]/g, "-").split(/\r?\n/).map(l => l.trim()).filter(Boolean), out = [];
+  for (const l of lines) {
+    if (/^\|?\s*:?-{2,}/.test(l)) continue;   // markdown table rule line
+    let label, raw;
+    const cells = l.includes("|") ? l.split("|").map(c => c.trim()).filter(Boolean) : l.includes("\t") ? l.split("\t").map(c => c.trim()).filter(Boolean) : null;
+    if (cells && cells.length >= 2) { label = cells[0]; raw = cells.slice(1).join(" "); }
+    else { const m = l.match(/^(.*?[a-z%)])\s*[:=]?\s+(-?[\d.,:]+.*)$/i) || l.match(/^(.*?)\s*:\s*(.+)$/); if (!m) continue; label = m[1]; raw = m[2]; }
+    label = label.replace(/[*_`]/g, "").trim(); raw = raw.replace(/[*_`]/g, "").trim();
+    if (!/\d/.test(raw) || /^(stat|metric|field|name)$/i.test(label)) continue;
+    out.push({ label, raw, col: "" });
+  }
+  const has = re => out.some(r => re.test(r.label.toLowerCase()));
+  const ctx = { w: has(/workout|avg hr|average hr|max hr|zone|duration|activity strain/), f: has(/protein|carb|fat|fibre|fiber/) };
+  const used = new Set();
+  for (const r of out) {
+    const lab = r.label.toLowerCase().replace(/\s+/g, " ").replace(/\(.*?\)/g, "").trim();
+    for (const [col, words, c] of PASTE_F) {
+      if (c && (c[0] === "!" ? ctx[c.slice(1)] : !ctx[c])) continue;
+      if (used.has(col) || !words.some(w => lab === w || new RegExp("(^|\\b)" + w.replace(/[-]/g, "\\-") + "(\\b|$)").test(lab))) continue;
+      r.col = col; used.add(col); break;
+    }
+  }
+  return out;
+}
+let pasteOpen = false, pasteRows = null, pasteRepl = false;
+function pasteCard(i) {
+  if (!pasteOpen) return `<button type="button" class="linkbtn pastego" data-act="pasteopen">Paste stats from another app</button>`;
+  const opts = cur => `<option value="">Do not fill</option>${[...new Set(PASTE_F.map(p => p[0]))].map(c => `<option value="${c}" ${c === cur ? "selected" : ""}>${esc(pasteName(c))}</option>`).join("")}`;
+  let rows = "";
+  if (pasteRows) rows = pasteRows.length ? `<div class="pstrows">${pasteRows.map((r, k) => { const v = r.col ? pasteVal(r.col, r.raw) : null, old = r.col ? dval(i, r.col) : "";
+      return `<div class="pstrow"><span class="pstl">${esc(r.label)} <b>${esc(r.raw)}</b></span><select data-pastecol="${k}" aria-label="Field for ${esc(r.label)}">${opts(r.col)}</select>${r.col && v == null ? `<span class="pstn bad">Not a number this field takes</span>` : r.col && old !== "" ? `<span class="pstn">${pasteRepl ? "Replaces" : "Keeps"} ${esc(old)}</span>` : ""}</div>`; }).join("")}</div>
+    <label class="pstrep"><input type="checkbox" data-act="pasterepl" ${pasteRepl ? "checked" : ""}> Replace numbers that are already there</label>
+    <button type="button" class="btn full" data-act="pastefill">Fill ${pasteFillList(i).length} field${pasteFillList(i).length === 1 ? "" : "s"} for ${esc(fmtDate(dateForIndex(i)))}</button>` : `<p class="msg warn">No numbers with a name were found. Paste one stat per line, for example "Average HR 120 bpm".</p>`;
+  return `<section class="card pastecard"><h2>Paste stats</h2><p class="sub">Paste a table or a list from another app. The numbers go to ${esc(fmtDate(dateForIndex(i)))}. Use ‹ › at the top to pick another day.</p>
+    <textarea id="pastebox" rows="5" placeholder="Workout strain 13.8&#10;Average HR 120 bpm&#10;Duration 104 min"></textarea>
+    <div class="pstbtns"><button type="button" class="btn alt" data-act="pasteread">Read</button><button type="button" class="linkbtn" data-act="pasteclose">Close</button></div>${rows}</section>`;
+}
+const pasteFillList = i => (pasteRows || []).filter(r => r.col).map(r => [r.col, pasteVal(r.col, r.raw)]).filter(([c, v]) => v != null && (pasteRepl || dval(i, c) === ""));
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act^=paste]"); if (!b) return;
+  const act = b.dataset.act;
+  if (act === "pasteopen") { pasteOpen = true; pasteRows = null; render(); setTimeout(() => $("pastebox")?.focus(), 0); }
+  else if (act === "pasteclose") { pasteOpen = false; pasteRows = null; render(); }
+  else if (act === "pasteread") { const t = $("pastebox").value; pasteRows = pasteParse(t); render(); $("pastebox").value = t; }
+  else if (act === "pasterepl") { pasteRepl = b.checked; const t = $("pastebox")?.value || ""; render(); if ($("pastebox")) $("pastebox").value = t; }
+  else if (act === "pastefill") {
+    const list = pasteFillList(tDay); if (!list.length) return;
+    list.forEach(([c, v]) => queueCell(c, v)); clearTimeout(pendTimer); saveCells();
+    pasteOpen = false; pasteRows = null; render();
+  }
+});
+document.addEventListener("change", ev => { const s = ev.target.closest("[data-pastecol]"); if (!s || !pasteRows) return; pasteRows[+s.dataset.pastecol].col = s.value; const t = $("pastebox")?.value || ""; render(); if ($("pastebox")) $("pastebox").value = t; });
 /* the day's checklist: the session (if one is planned) plus each check-in section (training section only on a training day) */
 const CORE_F = ["I", "AC", "K", "L"];   // weight, sleep, calories, protein
 function dayParts(i) {
