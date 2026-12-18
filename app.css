@@ -1945,3 +1945,16 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .rvdchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}.rvdchips a{font-size:12.5px;padding:4px 10px;border:1.5px solid var(--line);border-radius:99px;color:inherit;text-decoration:none}
 .rvdchips a.done{color:var(--mut);text-decoration:line-through}.rvdchips a.now{border-color:var(--ink);font-weight:600}
 .rvday .rvdgo{display:grid;place-items:center;text-decoration:none;width:100%;height:46px;margin-top:8px}
+
+/* PL3 (lab 2): a deload week looks lighter: thin type, pale rows, a small chip */
+.dlweek .dayrow b{font-weight:500}.dlweek .dayrow{opacity:.82}.dlweek .plist{gap:4px}
+.dlchip{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border:1px dashed var(--line);border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+/* TD1 (lab 2): the greeting on Today */
+.greet{max-width:640px;margin:0 auto 8px;padding:0 4px;font-size:15px;color:var(--mut)}
+.greet span{display:inline-block;white-space:nowrap;overflow:hidden;vertical-align:bottom;max-width:100%}
+.greet.typing span{width:calc(var(--n)*1ch);animation:greetType calc(var(--n)*45ms) steps(var(--n)) both;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+@keyframes greetType{from{width:0}}
+/* TR8 (lab 2): the two cards of a superset breathe together */
+@media (prefers-reduced-motion:no-preference){.ssgroup>.card{animation:ssBreathe 3.6s ease-in-out infinite}}
+@keyframes ssBreathe{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 20%,transparent)}}
+[data-motion=less] .ssgroup>.card{animation:none}[data-motion=less] .greet.typing span{animation:none;width:auto}
