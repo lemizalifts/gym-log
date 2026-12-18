@@ -580,13 +580,13 @@ function migHunger() {
    wrote in the last minute, when its copy is over a day old, and on Reload. */
 let lastWrite = 0;
 const MOD_MAX = 864e5;
-async function sheetMod(sid) {
+async function sheetMod(sid) { if (CV()) return "";   // SC19: coach view always reads the lifter's sheet in full
   if (PRACTICE || !sid || !token(20)) return "";
   try { const j = await (await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(sid)}?fields=modifiedTime`)).json(); return j.modifiedTime || ""; }
   catch (_) { return ""; }   // no answer: do the full load
 }
 async function loadAll(maySkip) {
-  const sid = settings.sheetId, mod = CV() ? "" : await sheetMod(sid);
+  const sid = settings.sheetId, mod = await sheetMod(sid);
   if (maySkip && mod && D && D.at && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
     D.chk = Date.now();
     setTimeout(() => loadBlocks(), 0); setTimeout(() => demoLibLoad(), 0);   // blocks are other tabs read once; the demo library is another file
@@ -7767,7 +7767,7 @@ function showSignIn(msg) {
 async function refresh(full, maySkip) {
   try {
     await loadAll(maySkip);
-    if (!CV()) backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
+    backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
     if (document.activeElement && document.activeElement.matches("input,select,textarea")) return;  // do not re-render under the thumb
     render();
   } catch (e) {
@@ -7800,7 +7800,7 @@ async function bakFolder() {
   ls.set("gl.bakfolder", id); return id;
 }
 // now = true: the person tapped "Back up now" (skips the 7-day check). Resolves "made", "recent", "skip" or throws.
-async function backupSheet(now) {
+async function backupSheet(now) { if (CV()) return;   // SC19: no backup while a lifter's sheet is open
   const sid = settings.sheetId;
   if (PRACTICE || bakBusy || !sid || ls.get("gl.preview") || !token(20)) return "skip";
   if (!now && Date.now() - bakStamp() < BAK_DAYS * 864e5) return "recent";
