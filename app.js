@@ -8073,6 +8073,28 @@ function cardioPlan() {
   const testIn = P.test ? 6 - (wk % 6) : null;
   return { P, wk: wk + 1, lvl, cur, next, hold, nextHold, hardOn, hardN, hardFrom, testIn, novice, hit: hit.slice(-3).filter(Boolean).length + (cur.min >= lvl ? 1 : 0) };
 }
+function cardioWeek(c) {   // DC3: this week's cardio, day by day (done, planned, leg day), hard sessions kept off leg days and the day before
+  const t0 = today0(), mon = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * dayMs), WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const legPlan = dt => { try { const p = planFor(dt); if (!p || !p.code) return false; return dayRows(p.week, p.code).filter(legLift).reduce((a, x) => a + (num(x.sets) || 0), 0) >= LEG_HEAVY; } catch (e) { return false; } };
+  const ds = WD.map((n, k) => { const dt = new Date(mon.getTime() + k * dayMs), iso = isoDay(dt), rs = (D.cardio || []).filter(r => r && r[0] === iso && num(r[2]) > 0);
+    return { n, k, past: dt < t0, now: +dt === +t0, leg: legPlan(dt), legNext: legPlan(new Date(dt.getTime() + dayMs)), done: Math.round(rs.reduce((a, r) => a + num(r[2]), 0)), hard: rs.some(r => r[3] === "hard") }; });
+  const left = Math.max(0, c.lvl - c.cur.min), free = ds.filter(d => !d.past && !d.done && !d.leg);
+  const n = left ? Math.min(free.length, Math.max(1, Math.ceil(left / 40))) : 0, per = n ? Math.max(15, Math.ceil(left / n / 5) * 5) : 0;
+  const pick = n ? [...Array(n)].map((_, i) => free[Math.round(i * (free.length - 1) / Math.max(1, n - 1))]).filter((d, i, a) => a.indexOf(d) === i) : [];
+  let hardLeft = c.hardOn ? Math.max(0, c.hardN - c.cur.hard) : 0, lastHard = -9; ds.forEach(d => { if (d.hard) lastHard = d.k; });
+  pick.forEach(d => { d.plan = per; if (hardLeft && !d.leg && !d.legNext && d.k - lastHard >= 2) { d.planHard = true; hardLeft--; lastHard = d.k; } });
+  const hp = pick.filter(d => d.planHard), ep = pick.filter(d => !d.planHard);   // a hard session is intervals of about 30 min; the rest of the minutes go to the other sessions
+  if (hp.length && ep.length) { hp.forEach(d => d.plan = Math.min(per, 30)); const add = Math.ceil((left - hp.length * Math.min(per, 30) - ep.length * per) / ep.length / 5) * 5; if (add > 0) ep.forEach(d => d.plan += add); }
+  const easy = c.novice ? "Easy or moderate" : "Moderate";
+  const cell = d => { const [t, st, cl] = d.done ? [`${d.done} min${d.hard ? ", hard" : ""}`, "Done", "done"]
+      : d.plan ? [`${d.planHard ? "Hard intervals" : easy} ${d.plan} min`, d.now ? "Today" : "Planned", d.now ? "now" : ""]
+      : d.leg ? ["Leg day: no cardio planned", d.now ? "Today" : "", "rest"]
+      : d.past ? ["No cardio", "", "miss"] : ["Rest from cardio", d.now ? "Today" : "", "rest"];
+    return `<div class="cpd ${cl}"><b>${d.n}</b><span>${t}</span><i>${st}</i></div>`; };
+  const hardTxt = c.hardOn ? `, ${c.hardN} hard session${c.hardN === 1 ? "" : "s"}` : "";
+  return `<h2 class="cplh">This week: ${c.lvl} minutes${hardTxt}</h2><div class="cplw">${ds.map(cell).join("")}</div>
+    <p class="hint">${left ? (pick.length ? `${left} minutes left this week, in ${pick.length} session${pick.length === 1 ? "" : "s"}. ` : `${left} minutes left this week, and no free day is left. `) : "This week's target is met. "}${c.hardOn ? "Hard cardio is kept off a leg day and the day before it." : "Leg days have no cardio planned."}</p>`;
+}
 function cardioPlanCard() {
   const c = cardioPlan(); if (!c) return "";
   const nf = v => v.toLocaleString("en-GB"), pct = Math.min(100, Math.round(100 * c.cur.min / c.lvl)), steps = (() => { const t0 = today0(), vs = [];
@@ -8088,9 +8110,9 @@ function cardioPlanCard() {
   return `<section class="card cpl"><div class="cl-row"><span class="nutlabel">Your cardio plan</span><span class="cpl-goal">${esc(c.P.n)} · week ${c.wk}</span></div>
     <div class="cpl-big"><b>${c.cur.min}</b><span>of ${c.lvl} min this week</span></div>
     <div class="cpl-bar"><i style="width:${pct}%"></i></div><p class="hint">${c.hold ? "Hold week: same target as last week. " : ""}${c.novice ? "Every minute counts, Easy too, while you are new to cardio." : "Moderate and Hard minutes count in full, Easy minutes count half."}</p>
-    ${hardTxt}${row("Steps", steps ? `${nf(steps)} a day` : "No steps yet", "Aim for 7,000-8,000 a day (7-day average).")}${nextTxt}
+    ${cardioWeek(c)}<div class="cplrows">${hardTxt}${row("Steps", steps ? `${nf(steps)} a day` : "No steps yet", "Aim for 7,000-8,000 a day (7-day average).")}${nextTxt}
     ${(() => { const lh = legHeavyRecent(); return lh ? row("Legs", `Heavy ${lh}`, `You did a heavy leg session ${lh}. Leave 48 h after it before a long run, a fitness test or an event.`) : ""; })()}
-    ${c.testIn != null ? row("Fitness test", c.testIn === 6 ? "This week" : `In ${c.testIn} week${c.testIn === 1 ? "" : "s"}`, "Same session as last time, as hard as you can hold. The app compares the workload.") : ""}
+    ${c.testIn != null ? row("Fitness test", c.testIn === 6 ? "This week" : `In ${c.testIn} week${c.testIn === 1 ? "" : "s"}`, "Same session as last time, as hard as you can hold. The app compares the workload.") : ""}</div>
     <p class="hint">Planning numbers from the Conditioning research. The app never stops you doing more.</p></section>`;
 }
 function viewCardio() {
@@ -8109,13 +8131,7 @@ function viewCardio() {
   const stepForm = `<div class="cl-g3"><label class="cl-f"><span class="cl-lab">Today</span><input id="cdSteps" inputmode="numeric" class="cl-in" value="${stepsVal}" placeholder="0"></label><label class="cl-f"><span class="cl-lab">Daily goal</span><input id="cdGoal" inputmode="numeric" class="cl-in" value="${g}"></label><button type="button" class="btn" data-act="cdsteps" style="height:48px">Save</button></div>`;
   const save = `<button type="button" class="btn full" data-act="cdsave" style="margin-top:12px">Save session</button><p class="hint" id="cdmsg"></p>`;
   const byDay = iso => (D.cardio || []).filter(r => r[0] === iso).reduce((a, r) => a + (num(r[2]) || 0), 0);
-  return `${cardioPlanCard()}<section class="card"><div class="cl-row"><span class="nutlabel">Last 7 days</span><span class="cl-lab">Steps · cardio min</span></div>
-      <div class="cl-week">${days.map((d, k) => `<button type="button" data-cdpick="${d.iso}" aria-pressed="${cdPick === d.iso}" class="${k === 6 ? "now" : ""} ${cdPick === d.iso ? "sel" : ""}" aria-label="${esc(fmtDate(d.dt))}: ${nf(d.v)} steps"><b>${dn(d.dt)}</b><span class="col">${d.v > g ? `<u>${d.v >= 2 * g ? Math.floor(d.v / g) + "×" : "▲"}</u>` : ""}<i class="${d.v >= g ? "hit" : ""}" style="height:${d.v ? Math.max(4, Math.min(100, 100 * d.v / g)) : 0}%"></i></span><small>${d.v ? (d.v / 1000).toFixed(1) + "k" : "–"}</small><em class="${byDay(d.iso) ? "c" : ""}">${byDay(d.iso) || ""}</em></button>`).join("")}</div>
-      ${(() => { const d = days.find(z => z.iso === cdPick); if (!d) return `<p class="hint cl-tip">Tap a day for its numbers. Bars stop at your goal; ▲ = over it, 2× = double.</p>`;
-        const cs = (D.cardio || []).filter(r => r[0] === d.iso);
-        return `<div class="cl-day"><b>${esc(fmtDate(d.dt))}</b><span>${d.v ? `${nf(d.v)} steps · ${Math.round(100 * d.v / g)}% of your ${nf(g)} goal` : "No steps logged"}</span><span>${cs.length ? cs.map(r => `${esc(r[1])} ${esc(r[2])} min, ${esc(eff(r[3]))}`).join(" · ") : "No cardio"}</span></div>`; })()}
-      <div class="kpis"><div class="kpi"><div class="v">${nf(td)}</div><div class="l">Steps today</div></div><div class="kpi"><div class="v">${nf(avg)}</div><div class="l">7-day average</div></div><div class="kpi"><div class="v">${tot}<small>/${(cardioPlan() || {}).lvl || 150}</small></div><div class="l">Cardio min</div></div></div>${note}</section>
-    <section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
+  return `${cardioPlanCard()}<section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
       <div class="cl-lab" style="margin-top:14px">Minutes</div><div class="cl-pre">${[15, 20, 30, 45, 60].map(v => `<button type="button" data-cdmin="${v}">${v}</button>`).join("")}<input id="cdMin" inputmode="numeric" class="cl-in" placeholder="other"></div>
       <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}${legHeavyRecent() === "yesterday" ? `<p class="hint" id="cdLegHard"${cdForm.e === "hard" ? "" : " hidden"}>You did a heavy leg session yesterday. Sprints and hard bouts may be slower today. Do not use today for a fitness test.</p>` : ""}
       <details class="more"><summary>Time, workload and details</summary><label class="cl-f" style="margin-top:4px"><span class="cl-lab">Time of the session</span><input id="cdTime" type="time" class="cl-in" value="${hhmm(new Date())}"></label><div class="cl-g2" style="margin-top:8px"><label class="cl-f"><span class="cl-lab">Avg heart rate</span><input id="cdHr" inputmode="numeric" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Details</span><input id="cdDet" type="text" class="cl-in t" maxlength="80" placeholder="optional" style="height:48px"></label></div>
@@ -8123,6 +8139,13 @@ function viewCardio() {
         <p class="hint" style="margin-top:6px">Watts, speed or machine level. The same machine and unit each time shows your progress.</p>
         <label class="calchk"><input type="checkbox" id="cdHot"> Hot day or hot room: keep this session out of comparisons</label>
         <label class="calchk" id="cdLegsRow"${cdForm.t === "Other" ? "" : " hidden"}><input type="checkbox" id="cdLegs"> Legs worked hard</label></details>${save}</section>
+
+    <section class="card"><div class="cl-row"><span class="nutlabel">Last 7 days</span><span class="cl-lab">Steps · cardio min</span></div>
+      <div class="cl-week">${days.map((d, k) => `<button type="button" data-cdpick="${d.iso}" aria-pressed="${cdPick === d.iso}" class="${k === 6 ? "now" : ""} ${cdPick === d.iso ? "sel" : ""}" aria-label="${esc(fmtDate(d.dt))}: ${nf(d.v)} steps"><b>${dn(d.dt)}</b><span class="col">${d.v > g ? `<u>${d.v >= 2 * g ? Math.floor(d.v / g) + "×" : "▲"}</u>` : ""}<i class="${d.v >= g ? "hit" : ""}" style="height:${d.v ? Math.max(4, Math.min(100, 100 * d.v / g)) : 0}%"></i></span><small>${d.v ? (d.v / 1000).toFixed(1) + "k" : "–"}</small><em class="${byDay(d.iso) ? "c" : ""}">${byDay(d.iso) || ""}</em></button>`).join("")}</div>
+      ${(() => { const d = days.find(z => z.iso === cdPick); if (!d) return `<p class="hint cl-tip">Tap a day for its numbers. Bars stop at your goal; ▲ = over it, 2× = double.</p>`;
+        const cs = (D.cardio || []).filter(r => r[0] === d.iso);
+        return `<div class="cl-day"><b>${esc(fmtDate(d.dt))}</b><span>${d.v ? `${nf(d.v)} steps · ${Math.round(100 * d.v / g)}% of your ${nf(g)} goal` : "No steps logged"}</span><span>${cs.length ? cs.map(r => `${esc(r[1])} ${esc(r[2])} min, ${esc(eff(r[3]))}`).join(" · ") : "No cardio"}</span></div>`; })()}
+      <div class="kpis"><div class="kpi"><div class="v">${nf(td)}</div><div class="l">Steps today</div></div><div class="kpi"><div class="v">${nf(avg)}</div><div class="l">7-day average</div></div><div class="kpi"><div class="v">${tot}<small>/${(cardioPlan() || {}).lvl || 150}</small></div><div class="l">Cardio min</div></div></div>${note}</section>
     <section class="card"><div class="nutlabel">Sessions since Monday</div>${list}<details class="more"><summary>Type in steps or change the goal</summary>${stepForm}</details></section>`;
 }
 document.addEventListener("input", ev => { if (ev.target.id === "cdMin") document.querySelectorAll("[data-cdmin].on").forEach(z => z.classList.remove("on")); });

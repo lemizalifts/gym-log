@@ -1910,3 +1910,13 @@ table.pgt{margin:0 14px 10px;width:calc(100% - 28px);display:block}.pgt tbody{di
 .pgt .plst{grid-area:pl;font-size:12.5px;color:var(--mut);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pgt .px{grid-area:px;font-size:12.5px;color:var(--mut);text-align:right;white-space:nowrap}
 .pgt .ed{grid-area:ed;align-self:center;width:auto!important;min-width:max-content}
+/* DC3: cardio plan first, this week day by day */
+.cplh{margin:14px 0 8px;font-size:18px}
+.cplw{display:grid;gap:6px}
+.cpd{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:10px;border:1.5px solid var(--ink);border-radius:8px;padding:8px 10px;font-size:14px}
+.cpd b{font:700 12px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.cpd i{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+.cpd.done{background:color-mix(in srgb,var(--grn,#1F7A4A) 10%,transparent);border-color:var(--grn,#1F7A4A)}.cpd.done i{color:var(--grn,#1F7A4A)}
+.cpd.now{border-color:var(--red)}.cpd.now i{color:var(--red)}
+.cpd.rest,.cpd.miss{border-style:dashed;color:var(--mut)}
+.cplrows{margin-top:6px}
