@@ -24,11 +24,11 @@ const KYLE = `| Stat | Value |
   const wp = require('fs').readFileSync(require('path').join(__dirname, 'whoop-paste.txt'), 'utf8');
   const wr = JSON.parse(await h.ev(`JSON.stringify(pasteParse(${JSON.stringify(wp)}).map(r => [r.label, r.col, r.col && pasteVal(r.col, r.raw)]))`));
   const cols = wr.map(r => r[1]);
-  check('the daily Whoop list: all 30 lines map, each to its own field', wr.length === 30 && wr.every(r => r[1] && r[2] != null) && new Set(cols).size === 30, wr.filter(r => !r[1] || r[2] == null));
+  check('the daily Whoop list: all 29 lines map, each to its own field', wr.length === 29 && wr.every(r => r[1] && r[2] != null) && new Set(cols).size === 29, wr.filter(r => !r[1] || r[2] == null));
   check('Whoop list: workout and day calories stay apart', cols.includes('AT') && cols.includes('AW') && !cols.includes('K'));
   // UI: open, paste, read, fill yesterday
   await h.ev('tDay = tDay - 1; render()');
-  await h.page.click('[data-act=pasteopen]'); await h.page.fill('#pastebox', KYLE); await h.page.click('[data-act=pasteread]');
+  await h.page.evaluate(() => { document.querySelector('details.sec[data-sec=training]').open = true; }); await h.page.click('details.sec[data-sec=training] [data-act=pasteopen]'); await h.page.fill('#pastebox', KYLE); await h.page.click('[data-act=pasteread]');
   const btn = await h.page.textContent('[data-act=pastefill]');
   check('the preview shows 7 rows and the day', (await h.page.$$('.pstrow')).length === 7 && /Fill 7 fields for/i.test(btn), btn);
   // change one row to "Do not fill"
@@ -40,10 +40,18 @@ const KYLE = `| Stat | Value |
   const w = h.writes.join('\n');
   check('they are written to the Daily row of that day', /Daily!AP\d+/.test(w) && /13\.8/.test(w) && !/Daily!AT\d+/.test(w), w.slice(0, 200));
   // a filled field is kept unless Replace is ticked
-  await h.page.click('[data-act=pasteopen]'); await h.page.fill('#pastebox', 'Workout strain 9.9\nCalories 400'); await h.page.click('[data-act=pasteread]');
+  await h.page.evaluate(() => { document.querySelector('details.sec[data-sec=training]').open = true; }); await h.page.click('details.sec[data-sec=training] [data-act=pasteopen]'); await h.page.fill('#pastebox', 'Workout strain 9.9\nCalories 400'); await h.page.click('[data-act=pasteread]');
   check('a filled field is kept by default', /Fill 1 field /i.test(await h.page.textContent('[data-act=pastefill]')) && /Keeps 13\.8/.test(await h.page.textContent('.pstrows')));
   await h.page.check('[data-act=pasterepl]');
   check('"Replace" fills it too', /Fill 2 fields/i.test(await h.page.textContent('[data-act=pastefill]')));
   check('the pasted text stays in the box', /9\.9/.test(await h.page.inputValue('#pastebox')));
+  // easy to find: a button at the top of the Morning and Training sections (Kyle 18 Dec 19:39)
+  await h.ev('tDay = dailyIndexFor(today0()); pasteOpen = false; render()');
+  const secs = await h.page.evaluate(() => [...document.querySelectorAll('details.sec')].map(d => d.dataset.sec + ':' + !!d.querySelector('.secbody > .pastetile')));
+  check('Morning and Training each start with a "Paste stats" button', secs.includes('morning:true') && secs.includes('training:true') && secs.includes('day:false'), secs);
+  await h.page.evaluate(() => { const d = document.querySelector('details.sec[data-sec=training]'); d.open = true; });
+  await h.page.click('details.sec[data-sec=training] .pastetile'); await h.page.waitForTimeout(300);
+  check('the button opens the paste box inside that section', !!(await h.page.$('details.sec[data-sec=training] #pastebox')));
+  check('Disturbances is no longer a Today field (Whoop app has no number for it)', !(await h.ev('Object.values(F).flat().some(f => f[0] === "AN")')));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })().catch(e => { console.error(e); process.exit(1); });
