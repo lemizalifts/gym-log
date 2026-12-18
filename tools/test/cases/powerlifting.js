@@ -8,7 +8,7 @@ const mut = D => { [['D1', 'Squat', 150], ['D2', 'Competition bench press', 100]
 (async () => {
   let h = await open({ now: '2026-12-17T19:00:00', hash: '#progress/pl' });
   await h.page.waitForTimeout(500);
-  check('empty state with no lift logged', await h.page.evaluate(() => /Log a squat/.test(document.querySelector('#view').innerText) && document.querySelectorAll('#view .plx').length === 1));
+  check('empty state with no lift logged: log a lift or type your bests (Kyle 18 Dec)', await h.page.evaluate(() => /log a squat/i.test(document.querySelector('#view').innerText) && document.querySelectorAll('#view [data-plf^="start:"]').length === 3 && document.querySelectorAll('#view .plx').length === 1));
   check('no errors (empty)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/pl', mut, settings: { std: 'm' } });

@@ -1920,3 +1920,4 @@ table.pgt{margin:0 14px 10px;width:calc(100% - 28px);display:block}.pgt tbody{di
 .cpd.now{border-color:var(--red)}.cpd.now i{color:var(--red)}
 .cpd.rest,.cpd.miss{border-style:dashed;color:var(--mut)}
 .cplrows{margin-top:6px}
+.ssempty .sglist button:disabled{opacity:1;cursor:default;color:inherit}.ssempty .sgv,.ssempty .sgt{color:var(--mut)}
