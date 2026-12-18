@@ -2722,8 +2722,14 @@ function restRestore() {
 }
 let tTot = 0;   // full length of this rest in ms: the bar on the timer drains against it
 function tick() { restKeep(); { const rem = tEnd - Date.now(); if (rem > tTot) tTot = rem; $("timer").style.setProperty("--rest", tTot ? Math.max(0, Math.min(1, rem / tTot)).toFixed(3) : 0); } const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("tT").textContent = fmtT(s); restTab(s); if (s === 0 && !$("timer").classList.contains("go")) { $("timer").classList.add("go"); $("tX").textContent = "Go — next set"; beep(); } }
-$("tMinus").onclick = () => { tEnd -= 15000; tick(); };
-$("tPlus").onclick = () => { tEnd += 15000; $("timer").classList.remove("go"); tick(); };
+/* TN13: +15 drops a small block onto the end of the timer bar, -15 lifts one off, so the tap is seen */
+function restBlk(up) {
+  const t = $("timer"); if (reduceMotion || !t.animate) return;
+  const b = document.createElement("i"); b.className = "tblk"; b.setAttribute("aria-hidden", "true"); b.style.left = `max(0px, calc(${((+t.style.getPropertyValue("--rest") || 0) * 100).toFixed(1)}% - 16px))`; t.append(b);
+  b.animate(up ? [{ transform: "translateY(-24px)", opacity: 0 }, { transform: "none", opacity: 1, offset: .55 }, { transform: "none", opacity: 1, offset: .8 }, { transform: "none", opacity: 0 }] : [{ transform: "none", opacity: 1 }, { transform: "translateY(-24px)", opacity: 0 }], { duration: up ? 520 : 300, easing: "cubic-bezier(.2,.8,.2,1)" }).onfinish = () => b.remove();
+}
+$("tMinus").onclick = () => { tEnd -= 15000; tick(); restBlk(false); };
+$("tPlus").onclick = () => { tEnd += 15000; $("timer").classList.remove("go"); tick(); restBlk(true); };
 $("tSkip").onclick = () => { ls.del("gl.rest"); clearInterval(tInt); $("timer").classList.remove("on", "go", "keep"); document.querySelector(".tabs .trest")?.remove(); restTabS = -1; };
 
 /* ================= PROGRESS ================= */

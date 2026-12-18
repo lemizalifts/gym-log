@@ -415,6 +415,11 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 .dayrow b{font-weight:600}
 .dayrow.rest b{color:var(--mut);font-weight:400}
 .dayrow.today{background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card));border-radius:6px}
+/* PN12: today's row in the plan glows like a lit window */
+.dayrow.today{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--orange,#FF5A1F) 45%,transparent),0 0 16px color-mix(in srgb,#FFB347 50%,transparent);animation:dayLit 2.8s ease-in-out infinite alternate}
+@keyframes dayLit{to{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--orange,#FF5A1F) 45%,transparent),0 0 26px color-mix(in srgb,#FFB347 72%,transparent)}}
+/* TN13 */
+.timer .tblk{position:absolute;top:0;width:16px;height:5px;background:currentColor;pointer-events:none}
 .dayrow .st{font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase}
 .dayrow .st.ok{color:var(--cyan,#19D3DA)}.dayrow .st.part{color:var(--orange,#FF5A1F)}
 .mrow{display:grid;gap:6px;padding:12px 0;border-top:1px solid var(--line)}
