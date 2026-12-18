@@ -60,6 +60,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | setup-steps | D27 = L2: the sheet setup wait lists the real steps (current one spins, finished ones ticked, real % on the plan step); updates in place; an error shows Try again |
 | review-auto-apply | D20: a Sunday review not done by 04:00 on the first day of the next block week gets the suggestions for groups with no decision; once; decisions kept; untrained weeks skipped; the review says so |
 | meet-links | D34: SBD links to the British Powerlifting, BDFPA and IPF calendars (new tab, no referrer) while no meet is set; a typed meet keeps date, name and federation; card shows name · federation and the countdown; empty federation removed |
+| d36-review-web | D36: PC Today on a rest day: greeting headline above the practice card, privacy note at the bottom, review card beside the plan card with Continue in its header, logo in the side bar; phone unchanged |
 | empty-strength-sbd | Kyle 18 Dec: empty Strength score shows the body map and every muscle "Not ranked yet"; SBD works without a logged session from typed bests (settings.pl.start) |
 | strength-d16 | D16: Strength page with plateau finder, records calendar, forecast, lifetime totals, variants and gyms, anchor lifts from the log, competition place; phone tabs Lifts / Records / Compete / Totals; web shows every card |
 | exercise-page | D23 = DE3: exercise page at #plan/ex from the history sheet: key numbers, estimated max by week with sets, rep maxes, history, muscles, setup, swaps; web 2 columns |
