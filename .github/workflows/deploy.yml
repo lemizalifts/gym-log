@@ -8,16 +8,48 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  checks: read
+  pull-requests: read
   pages: write
   id-token: write
 concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
+  check:
+    # A squash merge gives main the same files as the pull request's last commit when that commit already held main.
+    # If so, and that commit passed the tests, the same tests are not run a second time: the deploy starts at once.
+    # In every other case (a stale branch, a direct push, a manual run) the full test suite runs first.
+    runs-on: ubuntu-latest
+    outputs:
+      tested: ${{ steps.same.outputs.tested }}
+    steps:
+      - id: same
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tested=false
+          if [ "${{ github.event_name }}" = push ]; then
+            head=$(gh api "repos/$R/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null)][0].head.sha // empty' || true)
+            if [ -n "$head" ]; then
+              t1=$(gh api "repos/$R/commits/$SHA" --jq .commit.tree.sha)
+              t2=$(gh api "repos/$R/commits/$head" --jq .commit.tree.sha)
+              ok=$(gh api "repos/$R/commits/$head/check-runs?per_page=100" --jq '[.check_runs[] | select(.name == "test" or .name == "secrets") | select(.conclusion == "success") | .name] | unique | length')
+              echo "pull request commit $head, same files: $([ "$t1" = "$t2" ] && echo yes || echo no), passed checks: $ok of 2"
+              if [ "$t1" = "$t2" ] && [ "$ok" = 2 ]; then tested=true; fi
+            fi
+          fi
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+          echo "Tests already passed on the same files: $tested" >> "$GITHUB_STEP_SUMMARY"
   test:
+    needs: check
+    if: needs.check.outputs.tested != 'true'
     uses: ./.github/workflows/tests.yml
   deploy:
-    needs: test
+    needs: [check, test]
+    if: always() && needs.check.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped')
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -12,7 +12,16 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
+  shard:
+    # The suite runs on 2 machines at once, 4 files at a time on each (tools/test/all.js reads SHARD and JOBS).
+    # A newer push to the same pull request cancels the older run; a run called by Deploy is never cancelled.
+    concurrency:
+      group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}-${{ matrix.shard }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -26,8 +35,18 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0 axe-core@4
           npx playwright install --with-deps chromium
-      - name: Run all tests
+      - name: Run tests (share ${{ matrix.shard }} of 2)
         run: node tools/test/all.js
+        env:
+          SHARD: ${{ matrix.shard }}/2
+          JOBS: 4
+  test:
+    # One check named "test" that is green only when every share passed.
+    needs: shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.shard.result }}" = success
   secrets:
     # SC10: stop a key or token from reaching the public repo (also turn on push protection in
     # Settings > Code security, which blocks a known secret before it is pushed).
