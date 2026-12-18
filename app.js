@@ -2813,9 +2813,11 @@ function viewProgress() {
   S.exlist = `<section class="card"><details class="more big"><summary><h2>Every exercise</h2><span class="sub">${exs.length} · tap for history</span></summary><div class="plist exgrid">${exs.map(n => `<button type="button" data-hist="${esc(n)}"><b>${esc(nice(n))}</b><span>${(k => k + (k === 1 ? " session" : " sessions"))(sessionsOf({ plain: n, week: 99, day: "D6" }).length)}</span></button>`).join("") || `<p class="sub">Nothing logged yet.</p>`}</div></details></section>`;
   const st = streaks(), bd = badges(), recs = records(), bdNew = ls.get("gl.badgesNew", []) || [], bdWhen = ls.get("gl.badgeWhen", {}) || {};
   S.streak = `<section class="card"><div class="kpis"><div class="kpi kfire">${streakFire(st.train)}<div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
+    ${bdTiles(bd, bdNew)}<details class="bdall"${bd.some(x => x[2] && bdNew.includes(x[1])) ? " open" : ""}><summary>See every badge</summary>
     ${[...new Set(bd.map(b => b[0]))].map(f => { const fb = bd.filter(b => b[0] === f), lv = bdLevel(f, fb);
       return `<div class="bdfam"><b>${f}${lv.k ? ` <em class="bdlv lv${lv.k}${lv.up ? " up" : ""}">${lv.n}</em>` : ""}</b><div class="badges">${fb.map(([, n, ok, r, p, how]) => { const nw = ok && bdNew.includes(n), back = (ok ? "Earned" + (bdWhen[n] ? " " + new Date(bdWhen[n] + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "") + " · " : "") + how;
         return `<span class="badge ${ok ? "ok" : "lock"}${rarityPat(r) ? " rp" : ""}${nw ? " bnew" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}"><i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}</span>`; }).join("")}</div></div>`; }).join("")}
+    </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
   const pick = { overview: [strengthCard(), S.nut, S.streak], strength: [compCard(), asymCard(), valueCard(), S.prs, dexCard(), techCard(), S.anchors, S.exlist], body: [S.weight, tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
@@ -2823,6 +2825,19 @@ function viewProgress() {
   if (sub === "strength") gemsOn($("view"));
   if (sub === "body" && settings.drive) drawPhotos();
 }
+
+/* D15 = DB3 (Kyle 16 Dec): badges as family tiles. One tile per family: tier word, a dot per tier (up to 12 shown), the next
+   badge to earn. Every single badge stays in the "See every badge" fold below (tap to flip, tap to collect a new one). */
+function bdTiles(bd, bdNew) {
+  return `<div class="bdtiles">${[...new Set(bd.map(b => b[0]))].map(f => {
+    const fb = bd.filter(b => b[0] === f), lv = bdLevel(f, fb), k = fb.filter(b => b[2]).length, nx = fb.find(b => !b[2]), last = [...fb].reverse().find(b => b[2]);
+    const a = Math.max(0, Math.min(k - 5, fb.length - 12)), win = fb.slice(a, a + 12), nw = fb.some(b => b[2] && bdNew.includes(b[1]));
+    return `<button type="button" class="bdtile${nw ? " new" : ""}" data-bdfam="${esc(f)}" style="--rc:${rarityCol((last || fb[0])[3])}" aria-label="${esc(f)}: ${k} of ${fb.length} earned. Show these badges."><b>${esc(f)}</b><span class="bdtw">${lv.k ? esc(lv.n) : k ? k + " earned" : "Not started"}</span><span class="bddots">${win.map(x => `<i class="${x[2] ? "on" : ""}" style="--rc:${rarityCol(x[3])}"></i>`).join("")}</span><span class="bdtn">${nw ? "New badge to collect" : nx ? "Next: " + esc(nx[1]) : "All earned"}</span></button>`; }).join("")}</div>`;
+}
+document.addEventListener("click", ev => { const t = ev.target.closest("[data-bdfam]"); if (!t) return;
+  const d = document.querySelector(".bdall"); if (!d) return; d.open = true;
+  const fam = [...d.querySelectorAll(".bdfam")].find(x => x.firstElementChild && x.firstElementChild.firstChild && x.firstElementChild.firstChild.textContent.trim() === t.dataset.bdfam);
+  if (fam) fam.scrollIntoView({ block: "center", behavior: "smooth" }); });
 
 /* One side behind (1.46.0, roadmap item 7): Progress > Strength lists each one-side lift where the same side was over 10%
    behind in the last 3 logged weeks in a row (the Train card's +1 set rule uses the same test, sideInfo). Reads the

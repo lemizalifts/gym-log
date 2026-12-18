@@ -1873,3 +1873,12 @@ html.restday:not([data-skin]) .card,html.restday:not([data-skin]) details.sec{bo
 html.restday:not([data-skin]) .btn{box-shadow:0 3px 8px color-mix(in srgb,var(--ink) 13%,transparent)}
 html.restday:not([data-skin]) .card::after{background:radial-gradient(circle,rgba(100,135,160,.75) 1.2px,transparent 1.6px) 0 0/7px 7px}
 html.restday:not([data-skin]) .top::before{background:#8FA7B8}
+
+/* D15 = DB3 badge family tiles (phone and PC) */
+.bdtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
+.bdtile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-top:5px solid var(--rc);border-radius:6px;padding:10px 12px;cursor:pointer}
+.bdtile>b{font-size:13px;font-weight:600;color:var(--mut)}
+.bdtw{font:800 22px/1 "Barlow Condensed",sans-serif}
+.bddots{display:flex;flex-wrap:wrap;gap:4px}.bddots i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--line)}.bddots i.on{background:var(--rc);border-color:var(--ink)}
+.bdtn{font-size:12px;color:var(--mut)}.bdtile.new .bdtn{color:var(--red);font-weight:700}
+.bdall{margin-top:12px}.bdall>summary{cursor:pointer;font-weight:700;font-size:14px;padding:6px 0}
