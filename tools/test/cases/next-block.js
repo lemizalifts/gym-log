@@ -67,7 +67,7 @@ async function nextRows(h) {   // the rows the builder saves to the Next block t
   check("first request: four copy tabs, frozen as values", dup.join("|") === "Block 1 Log|Block 1 Program|Block 1 Daily|Block 1 Weekly Review" && a.body.requests.filter(r => r.copyPaste && r.copyPaste.pasteType === "PASTE_VALUES").length === 4, dup);
   const rg = w && w.kind === "values" ? w.body.data.map(d => d.range) : [];
   check("second request: one write clears the block and puts the plan in", S.posts.filter(p => p.kind === "sheets" && p.body.requests.some(r => r.duplicateSheet)).length === 1 && S.posts.filter(p => p.kind === "values" && p.body.data.some(d => d.range === "Program!A5:AM45")).length === 1 && ["Log!H5:T700", "Log!AD5:AV700", "Daily!G6:I177", "'Weekly Review'!BC7:BC31", "Program!A5:AM45", "Log!A5:F398", "Daily!F6:F177"].every(r => rg.includes(r)), rg);
-  check("Day marks (Daily BM) are cleared with the other Daily inputs", rg.some(r => /^Daily!BK\d+:BM\d+$/.test(r)), rg.filter(r => /^Daily!B/.test(r)));
+  check("Day marks (BM) and enjoyment (BN) are cleared with the other Daily inputs", rg.some(r => /^Daily!BK\d+:BN\d+$/.test(r)), rg.filter(r => /^Daily!B/.test(r)));
   check("formula columns are not touched", !rg.some(r => /^Log!(G|U|V|W|X|Y|Z)\d/.test(r) || /^Daily!(A|B|C|D|E|J|AE|AL|BG|BH|BI|BJ)\d/.test(r)), rg);
   const tg = w.body.data.find(d => /^Targets!B/.test(d.range)); check("the new week 1 start is written", tg && tg.values[0][0] === "2027-02-22", tg);
   const lg = w.body.data.find(d => d.range === "Log!A5:F398"); check("the Log starts at week 1 of the new plan", lg && String(lg.values[0][0]) === "1" && lg.values[0][2] === next[3][3], lg && lg.values[0]);

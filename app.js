@@ -371,6 +371,26 @@ async function ensureEq5Cols() {
     { range: "'Weekly Review'!BQ8:BU19", values: Array.from({ length: 12 }, (_, k) => fx(8 + k)) }] });
   g[sid] = 1; ls.set("gl.eq5cols", g);
 }
+/* GC10 enjoyment stars (Kyle 17 Dec 22:11 ✅, "without being in your face"): Daily BN holds an optional 1-5 rating of
+   the day's session. It sits on the done screen as a quiet row; there is no pop-up and no reminder. */
+async function ensureEnjoyCol() {
+  const g = ls.get("gl.grid66", {}), sid = settings.sheetId; if (!sid || g[sid]) return;
+  const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), sh = (m.sheets || []).find(z => z.properties.title === "Daily")?.properties; if (!sh) return;
+  if (sh.gridProperties.columnCount < 66) await api("POST", ":batchUpdate", { requests: [{ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: 66 - sh.gridProperties.columnCount } }] });
+  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Daily!BN5", values: [["Enjoyment (1-5, app)"]] }] });
+  g[sid] = 1; ls.set("gl.grid66", g);
+}
+const sessIdx = (w, d) => w === 0 ? DAYI[d] : (w - 1) * 7 + 4 + DAYI[d];
+function enjoyRow(w, d) {
+  const i = sessIdx(w, d), v = i >= 0 && D.daily?.[i] ? String(D.daily[i][colIdx("BN")] || "") : "";
+  return `<div class="enjoy" data-w="${w}" data-d="${d}"><span class="sub">How much did you enjoy it? Optional.</span><div class="stars" role="group" aria-label="Enjoyment, 1 to 5 stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-act="enjoy" data-v="${n}" class="${+v >= n ? "on" : ""}" aria-label="${n} star${n > 1 ? "s" : ""}" aria-pressed="${+v === n}">★</button>`).join("")}</div></div>`;
+}
+function enjoySet(w, d, n) {
+  const i = sessIdx(w, d); if (i < 0 || !D.daily) return; const row = D.daily[i] || (D.daily[i] = []); while (row.length <= colIdx("BN")) row.push("");
+  const v = String(row[colIdx("BN")]) === String(n) ? "" : String(n);   // tap the same star again to clear it
+  row[colIdx("BN")] = v; ls.set("gl.cache", D);
+  if ((ls.get("gl.grid66", {}) || {})[settings.sheetId]) enqueue([{ range: `Daily!BN${D0 + i}`, values: [[v]] }]);
+}
 async function ensureMarksCol() {
   const g = ls.get("gl.grid65", {}), sid = settings.sheetId; if (!sid || g[sid]) return;
   const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)"), sh = (m.sheets || []).find(z => z.properties.title === "Daily")?.properties; if (!sh) return;
@@ -412,8 +432,9 @@ function migHunger() {
 async function loadAll() {
   await ensureGrid();
   try { await ensureMarksCol(); } catch (_) {}
+  try { await ensureEnjoyCol(); } catch (_) {}
   try { await ensureEq5Cols(); } catch (_) {}
-  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BM177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6"]);
+  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BN177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6"]);
   const cardioWas = D ? D.cardio : undefined, histWas = D ? D.hist : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
@@ -3412,6 +3433,7 @@ document.addEventListener("click", async ev => {
   if (act === "gymhere") { const g = gymBy(b.dataset.id); b.textContent = "Finding…"; const pos = await getPos(); if (pos && g) { g.pts = [...(g.pts || []), pos].slice(-5); settings.gymGeo = true; saveSettings(); gymMsg = "Saved this place for " + g.name + "."; } else gymMsg = "Could not find you. Check Location above."; geoSt = ""; await geoRead(); render(); return; }
   if (act === "gymmain") { settings.gymMain = b.dataset.id; saveSettings(); render(); return; }
   if (act === "gymaddme") { const nm = (($("meGym") || {}).value || "").trim(); if (!nm) { $("meGym")?.focus(); return; } addGym(nm, null); render(); return; }
+  if (act === "enjoy") { const e = b.closest(".enjoy"); enjoySet(+e.dataset.w, e.dataset.d, +b.dataset.v); e.outerHTML = enjoyRow(+e.dataset.w, e.dataset.d); haptic("tap"); return; }
   if (act === "shrink") { setLpd(b.dataset.w + "|" + b.dataset.d, +b.dataset.v === 1); render(); return; }
   if (act === "todayrecap") { week = +b.dataset.w; day = b.dataset.d; nutshell(); return; }
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
@@ -3626,6 +3648,7 @@ function sessDone(rs, sl) {
     ${sdTime(m)}
     ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))}</span>`).join("")}</div>` : ""}
     <p class="sub sdnext">${left.length ? `Next: ${esc(nm(left[0]))}${week ? " on " + esc(wdName(left[0])) : ""}.` : (week === 0 ? "The intro is done." : `Every session this week is done.<canvas class="pfxstar" data-pfx="pickups/power-star|gold|.5" data-loop="1" aria-hidden="true"></canvas>`)}</p>
+    ${enjoyRow(week, day)}
     <div class="ssbtns"><button type="button" class="btn alt" data-act="sdrecap">Recap</button><button type="button" class="btn alt" data-act="shareSession">Share</button></div></section>
     ${setReview(rs)}
     <details class="card sdex" data-sdex ${sdExOpen ? "open" : ""}><summary><h2>Exercises</h2><span class="sub">${sl.length} · tap one to see or change its sets</span></summary><div class="sdlist">${sl.map((g, k) => g.map(x => `<button type="button" data-act="sdopen" data-k="${k}"><b>${esc(shortName(x))}${isPR(x) ? ' <span class="sdpb">PB</span>' : ""}</b><span>${loggedSets(x) ? esc(relabel(mk(x), setsText(x))) : "Not done"}</span><i aria-hidden="true">›</i></button>`).join("")).join("")}</div></details>`;
@@ -7399,7 +7422,7 @@ async function nbGo() {
       { range: "Log!H5:T700", values: nbBlank(696, 13) }, { range: "Log!AD5:AV700", values: nbBlank(696, 19) },
       { range: `Log!A${ADD0}:F${ADDN}`, values: nbBlank(ADDN - ADD0 + 1, 6) }, { range: `Log!AA${ADD0}:AC${ADDN}`, values: nbBlank(ADDN - ADD0 + 1, 3) },
       { range: `Daily!G${D0}:I${DLAST}`, values: nbBlank(DLAST - D0 + 1, 3) }, { range: `Daily!K${D0}:AD${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) },
-      { range: `Daily!AF${D0}:AK${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) }, { range: `Daily!AM${D0}:BF${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) }, { range: `Daily!BK${D0}:BM${DLAST}`, values: nbBlank(DLAST - D0 + 1, 3) },
+      { range: `Daily!AF${D0}:AK${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) }, { range: `Daily!AM${D0}:BF${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) }, { range: `Daily!BK${D0}:BN${DLAST}`, values: nbBlank(DLAST - D0 + 1, 4) },
       ...["BC", "BH", "BM", "BO", "BP"].map(c => ({ range: `'Weekly Review'!${c}7:${c}31`, values: nbBlank(25, 1) })),
       { range: `Targets!B${tr}`, values: [[nb.date]] }];
     // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block
