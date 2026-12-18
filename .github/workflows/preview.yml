@@ -1,0 +1,50 @@
+# Preview a branch before it merges (BS6 test with a second Google account).
+# Run by hand: Actions > Preview > Run workflow, with the branch name. It deploys main at the usual address and the
+# branch at /gym-log/preview/. The next normal deploy of main removes the preview again.
+# Google sign-in on the preview needs https://lemizalifts.github.io/gym-log/preview/ as an authorised redirect URI
+# on the OAuth client. Open the preview in a private window, so the live app's service worker is not in the way.
+name: Preview
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch to preview
+        required: true
+        default: claude/project-thread-wtydcd
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.dep.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          path: _pv
+      - name: Main at the root, the branch under /preview/
+        run: |
+          mkdir _site
+          git ls-files -z | grep -zv -E '^(tools/|\.github/|node_modules)' | xargs -0 -I{} cp --parents {} _site/
+          mkdir _site/preview
+          (cd _pv && git ls-files -z | grep -zv -E '^(tools/|\.github/|node_modules)' | xargs -0 -I{} cp --parents {} ../_site/preview/)
+          sed -i 's#redirectUri: "https://lemizalifts.github.io/gym-log/"#redirectUri: "https://lemizalifts.github.io/gym-log/preview/"#' _site/preview/config.js
+          grep -q 'gym-log/preview/' _site/preview/config.js
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: dep
+        uses: actions/deploy-pages@v4
