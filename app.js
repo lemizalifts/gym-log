@@ -5130,6 +5130,40 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-act=hist
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=histunit] button"); if (!b) return; ev.stopImmediatePropagation();
   settings.histUnit = b.dataset.v; saveSettings(); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); }, true);
 
+/* Age rule (Kyle 18 Dec 12:23): Gym Nut is for ages 13 and over; ages 13 to 17 need permission from a parent, guardian
+   or supervisor. Onboarding asks it with the age wheel. Everyone else (people who skipped onboarding, and everyone who
+   joined before this rule) answers once on a full-screen check. The answer is kept in settings.ageOk, so it also goes
+   to the sheet's App settings tab and a new phone does not ask again. Under 13 cannot get past the check. */
+const AGE_MIN = 13, AGE_ADULT = 18;
+const ageOkNow = () => { const a = settings.ageOk; return !!a && (a.band === "adult" || (a.band === "teen" && a.guardian)); };
+const GUARD_TEXT = "A parent, guardian or supervisor has said that I can use Gym Nut.";
+function obGuardHtml() {
+  return `<div id="obGuard" ${ob.age >= AGE_ADULT ? "hidden" : ""}><p class="obnote">You are under 18, so you need permission from a parent, guardian or supervisor.</p>
+    <button type="button" class="agetick ${ob.guard ? "on" : ""}" data-ob="guard" aria-pressed="${!!ob.guard}"><i aria-hidden="true"></i>${GUARD_TEXT}</button></div>`;
+}
+let ageAns = null, ageGuard = false;
+function ageGate() {
+  const old = $("agegate");
+  if (ageOkNow() || ($("onboard") && !$("onboard").hidden)) { if (old) old.remove(); return; }
+  const el = old || Object.assign(document.createElement("div"), { id: "agegate", className: "agegate" });
+  el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "ageH");
+  const ch = (v, t) => `<button type="button" class="chip ${ageAns === v ? "on" : ""}" data-age="${v}" aria-pressed="${ageAns === v}">${t}</button>`;
+  const ok = ageAns === "adult" || (ageAns === "teen" && ageGuard);
+  el.innerHTML = `<div class="agebox"><h2 id="ageH">How old are you?</h2>
+    <p class="sub">Gym Nut is for people aged 13 and over. People aged 13 to 17 need permission from a parent, guardian or supervisor.</p>
+    <div class="chips">${ch("u13", "Under 13")}${ch("teen", "13 to 17")}${ch("adult", "18 or over")}</div>
+    ${ageAns === "teen" ? `<button type="button" class="agetick ${ageGuard ? "on" : ""}" data-age="guard" aria-pressed="${ageGuard}"><i aria-hidden="true"></i>${GUARD_TEXT}</button>` : ""}
+    ${ageAns === "u13" ? `<p class="msg warn">Gym Nut is for people aged 13 and over, so you cannot use it yet.</p>` : `<button type="button" class="btn full" data-age="go" ${ok ? "" : "disabled"}>Continue</button>`}
+    <p class="hint"><a href="privacy.html#age" target="_blank" rel="noopener">Why we ask</a></p></div>`;
+  if (!old) document.body.append(el);
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("#agegate [data-age]"); if (!b) return;
+  const v = b.dataset.age;
+  if (v === "go") { if (!(ageAns === "adult" || (ageAns === "teen" && ageGuard))) return; settings.ageOk = { band: ageAns, guardian: ageAns === "teen", at: isoOf(new Date()) }; saveSettings(); ageGate(); return; }
+  if (v === "guard") ageGuard = !ageGuard; else { ageAns = v; if (v !== "teen") ageGuard = false; }
+  ageGate();
+});
 function showOnboarding() {
   const us = /^en-US|^en-LR|^my/i.test(navigator.language || "");
   const g = settings.gender || "", base = g === "female" ? [164, 65] : g === "male" ? [178, 80] : [171, 72];
@@ -5140,7 +5174,7 @@ function showOnboarding() {
     goals: [...(settings.goals || [])], skin: settings.skin || "nut",
     prio: (settings.priority || []).filter(m => OB_MUSCLES.includes(m)).concat(OB_MUSCLES.filter(m => !(settings.priority || []).includes(m))),
     exp: settings.exp || "", days: settings.days || 0, mins: settings.mins || 0, split: settings.split || "",
-    act: settings.activity || "", age: num(settings.age) || 30, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "" };
+    act: settings.activity || "", age: Math.max(AGE_MIN, num(settings.age) || 30), guard: !!settings.ageOk?.guardian, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "" };
   if (!ob.wdays.length && ob.days) ob.wdays = (SPLIT_DAYS[ob.days] || []).slice();
   let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
   el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div><div class="obans" id="obChips" aria-hidden="true"></div></div>
@@ -5153,6 +5187,7 @@ function showOnboarding() {
 function obValid() {
   const k = OB[ob.step];
   if (k === "name") return ob.name.trim().length > 0;
+  if (k === "age") return ob.age >= AGE_ADULT || !!ob.guard;
   if (k === "gender") return !!ob.gender && (["male", "female"].includes(ob.gender) || !!ob.std);
   if (k === "goals") return ob.goals.length > 0;
   if (k === "exp") return !!ob.exp;
@@ -5292,7 +5327,7 @@ function obPage() {
   if (k === "gender") return `${st(0, `<h1 data-alt="Nice to meet you.">${nm ? `Nice to meet you,<span class="obnm">${nm}.</span>` : "About you"}</h1>`)}${st(1, `<p class="oblead">How do you describe yourself?</p>`)}
     ${st(2, `<div class="obgrow"><div class="oblist" data-obg="1">${GENDERS.map(([v, l]) => `<button type="button" class="obopt ${ob.gender === v ? "on" : ""}" data-v="${v}">${l}<i></i></button>`).join("")}</div><div class="obgfig" id="obGfig">${obFig(ob.gender)}</div></div>`)}
     ${ob.gender && !["male", "female"].includes(ob.gender) ? st(3, `<div class="obfollow"><p>Strength scores compare you with men's or women's standards. Which fits your body better?</p><div class="obseg" data-obstd="1">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" class="${ob.std === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div></div>`, "pop") : ""}`;
-  if (k === "age") return `${st(0, `<h1>How old are you?</h1>`)}${st(1, `<div class="obread num" id="obRead">${ob.age}</div>${wheels([["age", obRange(14, 90, 1), ob.age, "years"]])}`)}
+  if (k === "age") return `${st(0, `<h1>How old are you?</h1>`)}${st(1, `<div class="obread num" id="obRead">${ob.age}</div>${wheels([["age", obRange(AGE_MIN, 90, 1), ob.age, "years"]])}`)}${st(2, obGuardHtml())}
     ${st(2, `<p class="obnote">Sets your calorie target. Nobody else sees it.</p>`)}`;
   if (k === "height") return `${st(0, `<h1>How tall are you?</h1>`)}${st(1, `<div class="obseg obunit" data-obu="hu">${[["cm", "cm"], ["ftin", "ft / in"]].map(([v, l]) => `<button type="button" class="${ob.hu === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}
     ${st(2, `<div class="obread num" id="obRead">${hLabel(ob.hcm, ob.hu)}</div>${ob.hu === "cm" ? wheels([["hcm", obRange(120, 230, 1), Math.round(ob.hcm), "cm"]]) : (([f, i]) => wheels([["hft", obRange(4, 7, 1), f, "ft"], ["hin", obRange(0, 11, 1), i, "in"]]))(cmToFtIn(ob.hcm))}`)}`;
@@ -5380,7 +5415,7 @@ function wheelInit(root) {
 }
 function obWheel(id, v) {
   const g = i => { const w = $("wh_" + i); return w ? +w.querySelector(".wi.on")?.textContent || 0 : 0; };
-  if (id === "age") { ob.age = v; const r = $("obRead"); if (r) r.textContent = v; return; }
+  if (id === "age") { ob.age = v; const r = $("obRead"); if (r) r.textContent = v; const g = $("obGuard"); if (g) g.hidden = v >= AGE_ADULT; obFoot(); return; }
   if (id === "hcm") ob.hcm = v;
   else if (id === "hft" || id === "hin") ob.hcm = (g("hft") * 12 + g("hin")) * 2.54;
   else { ob.wTouched = true;
@@ -5453,6 +5488,7 @@ async function obFinish(quick) {
     settings.name = ob.name.trim() || settings.name; settings.height = String(Math.round(ob.hcm));
     settings.units = { h: ob.hu, w: ob.wu }; settings.goals = ob.goals; settings.priority = ob.prio.slice();
     Object.assign(settings, { exp: ob.exp, days: ob.wdays.length, mins: ob.mins, split: ob.split, activity: ob.act, focus: ob.focus, age: ob.age });
+    settings.ageOk = { band: ob.age >= AGE_ADULT ? "adult" : "teen", guardian: ob.age < AGE_ADULT, at: isoOf(new Date()) };
     // their own week: training days and the first session date. Only for someone with nothing logged yet, so an
     // existing log (the owner's) keeps its Monday-to-Saturday week
     if (ob.start && D && !rows.some(loggedSets)) {
@@ -5464,7 +5500,7 @@ async function obFinish(quick) {
     if (settings.nutri == null) settings.nutri = "auto";   // new people: calories and macros follow their answers
   }
   if (!settings.source && !ls.get("gl.onboarded")) sourceSet("None");   // new people only: an existing log keeps its fields
-  ls.set("gl.onboarded", true); saveSettings();
+  ls.set("gl.onboarded", true); saveSettings(); setTimeout(ageGate, 0);
   const w = quick || !ob.wTouched ? null : Math.round(ob.wkg * 10) / 10, el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
   // a picked split opens the block builder with the answers filled in (it does not save anything by itself)
   if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), mins: ob.mins || 60, pri: [...new Set(ob.prio.map(m => PRI_LABEL[m]).filter(Boolean))].slice(0, 3) })); pb = null; }
@@ -5484,6 +5520,7 @@ document.addEventListener("click", ev => {
   if (a === "next") { if (OB[ob.step] === "done") return obFinish(); return obGo(1); }
   if (a === "back") return obGo(-1);
   if (a === "skip") return obFinish(true);
+  if (a === "guard") { ob.guard = !ob.guard; b.setAttribute("aria-pressed", ob.guard); b.classList.toggle("on", ob.guard); haptic("tap"); return obFoot(); }
   if (a === "gymfind") { b.textContent = "…"; getPos().then(pos => { if (!ob) return; ob.gym = ($("obGym") || {}).value || ob.gym || ""; ob.gymPos = pos; obShow(true); }); return; }
   if (a === "install" && obInstall) { obInstall.prompt(); obInstall.userChoice.finally(() => { obInstall = null; obShow(true); }); return; }
   if (b.closest("[data-obg]")) {
@@ -7216,6 +7253,7 @@ function showSignIn(msg) {
     ${CFG.clientId ? `<button class="btn full" type="button" data-act="signin">Sign in with Google</button>` : `<div class="msg warn">Setup is not finished: the Google client ID is missing.</div>`}
     <p class="hint">Your training data lives in your own Google account. Gym Nut has no server and keeps no copy. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
     ${navigator.standalone === false && /iPhone|iPad/.test(navigator.userAgent) ? `<p class="hint">Tip: Share → Add to Home Screen to use it like an app.</p>` : ""}</div>`;
+  ageGate();
 }
 async function refresh(full) {
   try {
@@ -7362,7 +7400,7 @@ async function boot() {
   if (!settings.sheetId || settings.sheetReady === false) { if (!token()) return showSignIn(); return showSheetSetup(); }
   $("tabs").hidden = false;
   digest(); go(); restRestore();
-  if (!ls.get("gl.onboarded")) showOnboarding();
+  if (!ls.get("gl.onboarded")) showOnboarding(); else ageGate();
   if (token()) { fetchEmail(); await flush(); await refresh(false); sendFeedback(); formFeedback(); }
   else signInBanner();
   if (Date.now() - ls.get("gl.quick", 0) < 120000) { quickLog(); render(); }
