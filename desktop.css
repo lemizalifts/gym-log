@@ -136,12 +136,23 @@ html.dsk .dvol em{font:700 12px/1 "Space Mono",ui-monospace,monospace;font-style
 /* Program (D9C): one full-width table per day; each day folds, today starts open */
 html.dsk[data-r=plan][data-s=program] #view{display:block;columns:1}
 html.dsk[data-r=plan][data-s=program] #view>*{margin:0 0 16px}
-html.dsk .pgday>h2{cursor:pointer;display:flex;align-items:center;gap:10px}
-html.dsk .pgday>h2::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
-html.dsk .pgday.shut>h2::after{transform:rotate(-45deg)}
-html.dsk .pgday.shut>table{display:none}
-html.dsk .pgday.today{border-color:var(--red)}
-html.dsk .pgday .pgsum{font-size:13.5px;color:var(--mut);font-weight:400;font-family:Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none}
+html.dsk .pgtools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+html.dsk .pgtools .chip{border:1.5px solid var(--ink);border-radius:99px;background:none;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer}
+html.dsk .pgtools .chip:hover{background:var(--ink);color:var(--bg)}
+html.dsk .pghead{grid-template-columns:56px minmax(220px,1.3fr) minmax(170px,1fr) 2fr auto;align-items:center;padding:14px 18px}
+html.dsk .pghead>*{grid-row:1!important}
+html.dsk .pghead .pgwd{grid-column:1}html.dsk .pghead h2{grid-column:2;margin:0;font-size:18px}html.dsk .pghead .pgsum{grid-column:3}
+html.dsk .pghead .pgmus{grid-column:4;display:flex;flex-wrap:wrap;gap:5px}.pghead .pgmus i{font-style:normal;font-size:12.5px;border:1.5px solid var(--line);border-radius:99px;padding:2px 9px}
+html.dsk .pghead .pgst{grid-column:5}
+html.dsk .pghead:hover h2{text-decoration:underline}
+html.dsk table.pgt{margin:0 18px 14px;width:calc(100% - 36px);display:table}html.dsk .pgt tbody{display:table-row-group}
+html.dsk .pgt tr,html.dsk .pgt tr:first-child{display:table-row}
+html.dsk .pgt th,html.dsk .pgt .w{display:table-cell}
+html.dsk .pgt th{font-size:12px;color:var(--mut);font-weight:600;text-align:left;padding:8px 8px 6px!important;border-bottom:1.5px solid var(--ink)}
+html.dsk .pgt td{padding:9px 8px!important;border-top:1px solid var(--line)!important;font-size:14px;white-space:nowrap}
+html.dsk .pgt .pn{white-space:normal}html.dsk .pgt .sr,html.dsk .pgt .px{text-align:left;font-weight:400;color:inherit}
+html.dsk .pgt .plst{color:inherit;font-size:14px}html.dsk .pgt .px{font-size:14px}
+html.dsk .pgt .lbl,html.dsk .pgt .rirp{display:none}
 /* Me (D12B): the sections are listed under Me in the side bar; one section is open at a time, its fields in two columns */
 html.dsk[data-r=me] #view{display:block;columns:auto;max-width:980px;margin:0}
 html.dsk[data-r=me] #view>*{margin:0 0 16px}

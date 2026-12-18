@@ -2894,6 +2894,16 @@ function bodyCharts(tIdx) {
   return out;
 }
 
+/* Program folds (D22): which days the person opened or closed this visit */
+const pgOpen = new Set(), pgShutS = new Set();
+document.addEventListener("click", ev => {
+  const t = ev.target.closest("[data-pgtog]"); if (t && !ev.target.closest("button")) { const c = t.closest(".pgday"), k = t.dataset.pgtog, shut = !c.classList.contains("shut");
+    c.classList.toggle("shut", shut); t.setAttribute("aria-expanded", String(!shut)); if (shut) { pgShutS.add(k); pgOpen.delete(k); } else { pgOpen.add(k); pgShutS.delete(k); } if (DSK) dskTop(); return; }
+  const a = ev.target.closest("[data-pgall]"); if (!a) return;
+  document.querySelectorAll(".pgday").forEach(c => { const k = c.dataset.pg, open = a.dataset.pgall === "open" || (a.dataset.pgall === "today" && c.classList.contains("today")); c.classList.toggle("shut", !open); c.querySelector("[data-pgtog]")?.setAttribute("aria-expanded", String(open)); pgOpen.delete(k); pgShutS.delete(k); (open ? pgOpen : pgShutS).add(k); });
+  if (DSK) dskTop(); });
+document.addEventListener("keydown", ev => { if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches && ev.target.matches("[data-pgtog]")) { ev.preventDefault(); ev.target.click(); } });
+
 /* One side behind (1.46.0, roadmap item 7): Progress > Strength lists each one-side lift where the same side was over 10%
    behind in the last 3 logged weeks in a row (the Train card's +1 set rule uses the same test, sideInfo). Reads the
    left/right reps already logged; no new field. No such lift = no card. */
@@ -3031,10 +3041,20 @@ function viewPlan() {
     }
     h += `</div></section>`;
   } else if (sub === "program") {
+    /* D22 = DP1 (Kyle 16 Dec, phone and PC): every day folds, today starts open, no trend line. Each exercise is 2 short lines on the
+       phone (sets x reps and RIR; last time and next target) so an 8-exercise day fits one screen. The PC table adds muscles, rest and best e1RM. */
+    const p0 = planFor(today0()), tc = codes.find(c => p0 && p0.code === c && p0.week === w), lib = libList();
+    if (codes.length) h += `<div class="pgtools"><span class="sub"><b>Week ${w === 0 ? "Intro" : w}</b> · ${codes.length} training days · ${codes.reduce((a, c) => a + dayRows(w, c).reduce((q, x) => q + (x.sets || 0), 0), 0)} sets planned</span><button type="button" class="chip" data-pgall="open">Open all</button><button type="button" class="chip" data-pgall="shut">Close all</button><button type="button" class="chip" data-pgall="today">Open today only</button></div>`;
     for (const c of codes) {
-      const rs = dayRows(w, c);
-      h += `<section class="card"><h2>${esc(nameOf(c))}</h2><div class="sub">${w === 0 ? INTRO[c][0] : wdName(c)}</div><table class="t"><tr><th>Exercise</th><th style="text-align:right">Sets</th><th style="text-align:right">Reps</th><th style="text-align:right">RIR</th><th></th></tr>
-        ${rs.map(x => `<tr><td><button type="button" class="linkbtn" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button></td><td class="n">${x.sets}</td><td class="n">${esc(x.reps)}</td><td class="n">${esc(x.rir).replace(", last set F", " · F")}</td><td>${w > 0 && (D.prog || []).some(v => v && v[0] === c && v[16] === x.orig) ? `<button type="button" class="editbtn" data-pedit="${esc(c + "|" + x.orig)}" aria-label="Edit ${esc(nice(x.orig))}">Edit</button>` : ""}</td></tr>`).join("")}</table></section>`;
+      const rs = dayRows(w, c), key = w + "|" + c, isT = c === tc, shut = pgOpen.has(key) ? false : pgShutS.has(key) ? true : !(isT || (!tc && c === codes[0]));
+      const sets = rs.reduce((a, x) => a + (x.sets || 0), 0), mins = Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec((prog[x.plain] || {}).rest) / 60 + 0.75), 0)) / 5) * 5;
+      const musOf = x => { const e = lib.find(v => v.name === x.plain); return (e ? Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 1) : [guessGroup(x.plain || x.name || "")]).filter(Boolean); };
+      const dmus = [...new Set(rs.flatMap(musOf))], done = rs.length && rs.every(x => loggedSets(x) >= x.sets), some = rs.some(loggedSets);
+      h += `<section class="card pgday${isT ? " today" : ""}${shut ? " shut" : ""}" data-pg="${esc(key)}"><div class="pghead" data-pgtog="${esc(key)}" role="button" tabindex="0" aria-expanded="${!shut}"><span class="pgwd">${w === 0 ? INTRO[c][0] : wdName(c)}</span><h2>${esc(nameOf(c))}</h2><span class="pgsum">${rs.length} exercises · ${sets} sets · about ${mins} min</span><span class="pgmus">${dmus.map(m => `<i>${esc(m)}</i>`).join("")}</span><span class="pgst ${done ? "ok" : isT ? "now" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : "Planned"}</span></div>
+        <table class="t pgt"><tr><th>Exercise</th><th class="w">Muscles</th><th>Sets × reps</th><th class="w">RIR</th><th class="w">Rest</th><th>Last time</th><th class="w">Best e1RM</th><th>Next target</th><th></th></tr>
+        ${rs.map(x => { const q = prevDone(x), co = (() => { try { return coach(x); } catch (_) { return null; } })(), hs = sessionsOf(x).slice(0, 3), bw = bwAt(dIndexOf(x)), best = Math.max(0, ...hs.map(y => sessE1(y, { bw: false }, bw).e1 || 0));
+          const last = q && num(q.load) != null ? fmtKg(num(q.load)) + " kg × " + q.s.filter(z => z.reps !== "").map(z => esc(z.reps)).join(", ") : "–", nx = co && !co.none && co.load != null ? fmtKg(co.load) + " kg × " + co.reps : "–";
+          return `<tr><td class="pn"><button type="button" class="linkbtn" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button></td><td class="w">${esc(musOf(x).join(", "))}</td><td class="sr">${x.sets} × ${esc(x.reps)}<span class="rirp"> · RIR ${esc(x.rir).replace(", last set F", " · F")}</span></td><td class="w">${esc(x.rir).replace(", last set F", " · F")}</td><td class="w">${esc((prog[x.plain] || {}).rest || "")}</td><td class="plst"><span class="lbl">Last </span>${last}</td><td class="w">${best ? fmtKg(Math.round(best * 2) / 2) + " kg" : "–"}</td><td class="px"><span class="lbl">Next </span>${nx}</td><td class="ed">${w > 0 && (D.prog || []).some(v => v && v[0] === c && v[16] === x.orig) ? `<button type="button" class="editbtn" data-pedit="${esc(c + "|" + x.orig)}" aria-label="Edit ${esc(nice(x.orig))}">Edit</button>` : ""}</td></tr>`; }).join("")}</table></section>`;
     }
     h += `<p class="hint" style="text-align:center">Tap Edit to change sets, reps, RIR, rest or the cue. Sets still follow your Sunday review.</p>`;
     h = `<button type="button" class="btn full" data-act="pled" style="margin-bottom:12px">Edit plan: days and exercises</button>` + h;
@@ -8224,18 +8244,8 @@ function dskWeek() {
   const vh = vol.length ? `<section class="card dwk"><div class="sub">Sets per muscle · week ${w} · done of planned</div><div class="dvol">${vol.map(([g, pl, dn]) => `<div><span>${g}</span><i><b style="width:${Math.min(100, 100 * dn / pl).toFixed(0)}%"></b></i><em>${Math.round(dn)}/${Math.round(pl)}</em></div>`).join("")}</div></section>` : "";
   v.insertAdjacentHTML("beforeend", t + vh);
 }
-/* Program (D9C): every day as one full-width table that folds; today's day starts open */
-const dskShut = new Set();
-function dskProgram() {
-  const p = planFor(today0()), cards = [...$("view").querySelectorAll(":scope>section.card")].filter(c => c.querySelector("table.t"));
-  const codes = planWeek === 0 ? ["I1", "I2", "I3"] : weekCodes();
-  cards.forEach((c, k) => { const code = codes[k], h = c.querySelector("h2"); if (!h || !code) return;
-    const isT = p && p.code === code && p.week === planWeek, key = planWeek + "|" + code, rs = dayRows(planWeek, code);
-    c.classList.add("pgday"); c.classList.toggle("today", !!isT); c.classList.toggle("shut", dskShut.has(key) || (!isT && !dskShut.has("open|" + key)));
-    h.insertAdjacentHTML("beforeend", ` <span class="pgsum">${rs.length} exercises · ${rs.reduce((a, x) => a + (x.sets || 0), 0)} sets</span>`);
-    h.addEventListener("click", () => { const shut = !c.classList.contains("shut"); c.classList.toggle("shut", shut);
-      if (shut) { dskShut.add(key); dskShut.delete("open|" + key); } else { dskShut.delete(key); dskShut.add("open|" + key); } dskTop(); }); });
-}
+/* Program (D9C, D22): folds and columns now live in the Program view itself (pgday), for the phone and the PC */
+function dskProgram() {}
 /* Me (D12B): the sections are listed under Me in the side bar; one section is open at a time */
 function dskMe() {
   const v = $("view"), secs = [...v.querySelectorAll(":scope>details.msec")]; if (!secs.length) return;
