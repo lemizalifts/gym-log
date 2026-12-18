@@ -1312,6 +1312,32 @@ const loggedSets = x => x.s.filter(s => s.reps !== "").length;
 const dayDone = (w, d) => { const rs = dayRows(w, d); return rs.length && rs.every(x => loggedSets(x) >= x.sets); };
 const maxWeek = () => rows.reduce((a, x) => Math.max(a, x.week), 0);
 
+/* GC8 status window, new look GC8R1 = C (Kyle 18 Dec, round 2 decisions page, no changes): one strip on Progress >
+   Overview (week, hard sets done of planned, today's session, readiness, session streak), then 6 muscle groups with one
+   bar each. A tap on a group opens its muscles. Hard sets = the Log's hard-set value x the exercise's muscle credit,
+   as in the Train tab's week line; planned = sets x credit (regionPlan). */
+const STG = [["Chest", ["Chest - upper", "Chest - mid/lower"]], ["Back", ["Lats", "Upper back", "Traps", "Lower back"]], ["Shoulders", ["Front delts", "Side delts", "Rear delts"]],
+  ["Arms", ["Biceps", "Triceps - long head", "Triceps - lateral/medial", "Forearms"]], ["Legs", ["Quads - vasti", "Quads - rectus femoris", "Hamstrings", "Adductors", "Glutes", "Hip flexors"]],
+  ["Calves and core", ["Calves - gastrocnemius", "Calves - soleus", "Shins", "Abs", "Neck"]]];
+let stOpen = "";
+function regionDone(w) {
+  const done = Object.fromEntries(REGIONS.map(r => [r, 0]));
+  for (const x of rows.filter(y => y.week === w && loggedSets(y))) { const e = (D.lib || []).find(v => v && v[0] === x.plain); if (!e) continue; REGIONS.forEach((r, k) => done[r] += (num(x.hard) || 0) * (num(e[lcol(k)]) || 0)); }
+  return done;
+}
+function statusCard(w) {
+  if (!(w >= 1) || !rows.length) return "";
+  const plan = regionPlan(w), done = regionDone(w), r1 = v => Math.round(v * 2) / 2, pc = (d, p) => p ? Math.min(100, Math.round(100 * d / p)) : 0;
+  const tot = REGIONS.reduce((a, r) => a + plan[r], 0), dn = REGIONS.reduce((a, r) => a + Math.min(done[r], plan[r] || done[r]), 0); if (!tot) return "";
+  const p = planFor(today0()), today = p && p.week > 0 && p.code ? String(sessNames[p.code] || p.code).split(" - ")[0] + " today" : "Rest day today";
+  const rd = num(dval(dailyIndexFor(today0()), "AZ")), st = (() => { try { return streaks().train; } catch (_) { return 0; } })();
+  const sub = [today, rd != null ? "Readiness " + fmtKg(rd) + " of 5" : "", st ? st + "-session streak" : ""].filter(Boolean).join(" · ");
+  const grp = ([g, rs]) => { const pl = rs.reduce((a, r) => a + plan[r], 0); if (!pl) return ""; const d = rs.reduce((a, r) => a + done[r], 0), on = stOpen === g;
+    return `<button type="button" class="stg${on ? " on" : ""}" data-stg="${esc(g)}" aria-expanded="${on}"><h4>${esc(g)}<em>${fmtKg(r1(d))}/${fmtKg(r1(pl))}</em></h4><div class="stbar"><i><b style="width:${pc(d, pl)}%"></b></i><em>${pc(d, pl)}%</em></div>${on ? `<div class="stmus">${rs.filter(r => plan[r] > 0).map(r => `<div><span>${esc(r.replace(" - ", ": "))}</span><em>${fmtKg(r1(done[r]))}/${fmtKg(r1(plan[r]))}</em></div>`).join("")}</div>` : ""}</button>`; };
+  return `<section class="stwin" aria-label="Status"><div class="ststrip"><b>Week ${w} · ${fmtKg(r1(dn))} of ${fmtKg(r1(tot))} hard sets</b><span>${esc(sub)}</span></div>
+    <div class="stgrp">${STG.map(grp).join("")}</div><p class="sub">Tap a group to see each muscle in it.</p></section>`;
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-stg]"); if (!b) return; stOpen = stOpen === b.dataset.stg ? "" : b.dataset.stg; haptic("tap"); render(); });
 function weekVolLine(w) {
   if (w < 1) return "";
   const plan = regionPlan(w), done = Object.fromEntries(REGIONS.map(r => [r, 0]));
@@ -3050,7 +3076,7 @@ function viewProgress() {
     </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
+  const pick = { overview: [statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:4" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ["compete", "Compete"], ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join("");
   if (sub === "strength") $("view").dataset.stt = stTab; else delete $("view").dataset.stt;

@@ -2024,7 +2024,17 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .evchip{all:unset;box-sizing:border-box;display:inline-block;margin:6px 0 0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:600 11px/1.7 "Space Mono",ui-monospace,monospace;color:var(--mut);cursor:pointer;white-space:nowrap}
 .evchip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .coach .why+.evchip{margin-left:0}
-
+/* GC8R1 status window (Progress > Overview): strip, then 6 muscle groups */
+.stwin{margin:0 0 14px}
+.ststrip{display:grid;gap:2px;padding:12px 14px;border:2px solid var(--ink);border-radius:14px;background:var(--card);box-shadow:4px 4px 0 var(--ink);margin-bottom:10px}
+.ststrip b{font:800 20px/1.15 "Barlow Condensed",sans-serif}.ststrip span{font-size:12px;color:var(--mut)}
+.stgrp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stg{all:unset;box-sizing:border-box;display:block;border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--card);cursor:pointer}
+.stg.on{grid-column:1/-1;border-color:var(--ink)}.stg:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.stg h4{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between}.stg h4 em{font-style:normal;color:var(--mut);font-weight:500}
+.stbar{display:grid;grid-template-columns:1fr 38px;gap:8px;align-items:center}.stbar i{height:10px;border-radius:5px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}
+.stbar i b{display:block;height:100%;border-radius:5px;background:var(--red,#FF5A1F)}.stbar em{font-style:normal;text-align:right;color:var(--mut);font-size:12px}
+.stmus{display:grid;gap:4px;margin-top:8px;font-size:13px}.stmus div{display:flex;justify-content:space-between}.stmus em{font-style:normal;color:var(--mut)}
 /* D34: links to the federation calendars (Progress > SBD meet card) */
 .plfeds{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:6px}
 .plfed{display:block;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;text-decoration:none;color:var(--ink)}
