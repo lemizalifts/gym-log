@@ -2367,7 +2367,7 @@ html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.
 .holdm a[data-trsw] b{color:var(--sc)}.holdm a[data-trsw] b svg[fill=currentColor]{fill:currentColor;stroke:none}
 /* the open type is a filled circle; labels sit on a dark pill so page text behind them does not collide (impeccable critique);
    80 px columns and 92 px rows: closer than before (86 and 98), circles still 22 px apart side by side (Kyle 21:32) */
-.holdm a[data-trsw]{width:78px;left:-39px}
+.holdm a[data-trsw]{width:78px;left:-39px}.holdm a:focus{outline:none}.trtag{display:block}
 .holdm a[data-trsw] span{padding:1px 6px;border-radius:6px;background:rgb(0 0 0/.6);white-space:nowrap}
 .holdm a[data-trsw].on b{background:var(--sc);color:var(--card);border-color:var(--sc);box-shadow:3px 3px 0 var(--ink)}
 .holdm.six.on a:nth-child(1){transform:translate(-80px,-98px)}.holdm.six.on a:nth-child(2){transform:translate(0,-98px);transition-delay:.03s}.holdm.six.on a:nth-child(3){transform:translate(80px,-98px);transition-delay:.06s}

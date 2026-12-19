@@ -9667,7 +9667,7 @@ const TR_TYPES = [["lift", "pump", "Lifting", "#FF5A1F"], ["str", "power", "Stre
   ["body", "body", "Calisthenics", "light-dark(#1E8E3E,#3CCB5A)"], ["iron", "iron", "Hybrid", "light-dark(#9A6B00,#FFC23D)"], ["grind", "grind", "Conditioning", "light-dark(#8B3FE6,#A45CFF)"]];
 const trType = () => TR_TYPES.find(t => t[0] === settings.trMode) || TR_TYPES[0];
 const trCardio = () => settings.trMode === "cardio";
-const trTagHtml = () => { const t = trType(); return t[0] === "lift" || t[0] === "cardio" ? "" : `<b class="trtag" style="color:${t[3]}">${t[2]}</b> · `; };
+const trTagHtml = () => { const t = trType(); return t[0] === "lift" || t[0] === "cardio" ? "" : `<b class="trtag" style="color:${t[3]}">${t[2]}</b>`; };
 const trSwitchHtml = () => { const cur = trType(); return `<div class="trsw" id="trsw" role="tablist" aria-label="Training type" style="--sc:${cur[3]};--sg:${cur[3]}">${TR_TYPES.map(([v, k, l]) => { const on = v === cur[0]; return `<button type="button" role="tab" class="${on ? "on" : ""}" aria-selected="${on}" data-trsw="${v}">${STYLE_ICON[k]}${l}</button>`; }).join("")}</div>`; };
 const trHoldItems = () => { const cur = trType(); return TR_TYPES.map(([v, k, l]) => { const on = v === cur[0]; return `<a role="menuitemradio" aria-checked="${on}" href="#train" class="${on ? "on" : ""}" style="--sc:${cur[3]}" data-trsw="${v}"><b>${STYLE_ICON[k]}</b><span>${l}</span></a>`; }).join(""); };
 function trStyleAfter() {
