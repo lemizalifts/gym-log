@@ -37,7 +37,7 @@ const rules = (tag, f, top) => {
   check("Abs first stays in the builder's priorities", (await h.ev("pbDefaults().pri"))[0] === "Abs", await h.ev("pbDefaults().pri"));
   f = await facts(h); rules("Abs first, 4 days", f, ["Abs", "Chest", "Back"]);
   // 3. 7 training days: the builder makes 6 sessions and keeps the ranking
-  await h.ev(`ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { days: 7, pri: ["Calves", "Abs", "Glutes"] }))`);
+  await h.ev(`ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { days: 7, pri: ["Calves", "Abs", "Glutes"], rk: 1 }))`);   // as a Build press saves it
   f = await facts(h); check("7 days: 6 sessions", f.days === 6, f.days); rules("7 days, Calves, Abs, Glutes", f, ["Calves", "Abs", "Glutes"]);
   check("no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // 4. builder only (owner's phone): Calves first, 1-day plan, male default, older saved labels, profile ranking
