@@ -7,7 +7,8 @@
      state.mode        "ok" (writes succeed), "offline" (writes fail), "hang" (writes never answer)
    opt: hash ("#train"), now ("2026-12-14T09:00:00", fakes the clock), mut (D => {...} changes the seed first),
         settings ({...} merged into gl.settings), ls ({key: value} extra localStorage), token (true = signed in), mode,
-        vp ([width, height] of the window from the start, default the phone 390 x 844). */
+        vp ([width, height] of the window from the start, default the phone 390 x 844),
+        strip (true = serve app.js as the deploy step ships it, comments removed; needs esbuild). */
 const { chromium } = require("playwright"); const fs = require("fs"), path = require("path");
 const REPO = path.resolve(__dirname, "..", ".."), SEED = path.join(__dirname, "seed.json");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
@@ -30,6 +31,7 @@ exports.open = async (opt = {}) => {
     const p = u.pathname === "/" ? "/index.html" : u.pathname, f = path.join(REPO, p);
     if (!f.startsWith(REPO) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
     let body = fs.readFileSync(f);
+    if (p === "/app.js" && opt.strip) body = Buffer.from(require("../strip.js").strip(body.toString()));   // the live file: comments removed at deploy
     // the app is one closed function; this line lets a test reach inside it
     if (p === "/app.js") body = Buffer.from(body.toString().replace('"use strict";', '"use strict"; window.__ev = s => eval(s);'));
     // the test hook above needs eval, so tests allow it; the rest of the page's security policy still applies (opt.csp: true keeps it as shipped)
