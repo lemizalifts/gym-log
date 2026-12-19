@@ -90,3 +90,8 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 Every other test opens the owner's phone. `friends.js` holds friend profiles (new friend, 3 weeks in with no wearable, own 3-day plan from Excel, no start date, signed out) and `onboard()` / `importPlan()`, which let the app itself make each friend's data. Use them in a test with `open(p.opt)`.
 
 `node tools/preview/build.js <dir>` builds the friend preview: the app's own files, a shim that keeps storage in memory, fixes the clock to the profile's date and refuses every Google request, and a page to pick the profile, phone or computer, light or dark. Publish `<dir>` as an artifact. It never touches a real sheet.
+| friend-personas | 19 Dec friend run: sessions spread over free days, Swap hides lifts already in the session, goals have no order, maintenance at BMI 30+ with Build muscle or Get stronger (Fuel 2.2), PC setup starts on the Suggested focus, 2 quick swaps per lift in built plans |
+
+## Friend personas
+
+`node tools/test/personas.js [name ...]` runs 18 made-up new users (ages 13 to 70, women, men, non-binary, 1 to 7 days, phone 320 to 820 px wide, PC 1280 to 1920) through setup, the block builder, "Use as my plan", every session of week 1 (a swap, Finish), the Sunday screens and Feedback. Screens go to `/tmp/fr/<name>/`, notes to `/tmp/fr/results*.json`. About 55 s a person; run 3 at once in separate shells. Chromium only.
