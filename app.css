@@ -2021,7 +2021,7 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 @keyframes stspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.stlist li.now i{animation:none;border-color:#FF5A1F}.stlist li{transition:none}}
 /* 1.169.0 BS75: evidence chip on the coach line */
-.evchip{all:unset;box-sizing:border-box;display:inline-block;margin:6px 0 0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:600 11px/1.7 "Space Mono",ui-monospace,monospace;color:var(--mut);cursor:pointer;white-space:nowrap}
+.evchip,.evgr{all:unset;box-sizing:border-box;display:inline-block;margin:6px 0 0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:600 11px/1.7 "Space Mono",ui-monospace,monospace;color:var(--mut);cursor:pointer;white-space:nowrap}
 .evchip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .coach .why+.evchip{margin-left:0}
 /* BS74R1 = A: Plan > Program as a deck of day cards (phone) */
@@ -2211,6 +2211,12 @@ html.wksl{overflow-x:clip}
 .evkey span.on{border-color:var(--ink);color:var(--ink);font-weight:600}
 .evkey span.on b{background:var(--ink);color:var(--bg)}
 .setadj{display:flex;gap:18px;justify-content:flex-end;margin:6px 2px 2px}.setadj .linkbtn{font-size:13px;color:var(--mut);padding:6px 0}
+/* RX2 research per exercise */
+.evx .evxh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.evx .evxh .evgr{margin:0;white-space:nowrap}
+.evx h2{margin:4px 0 8px}.evts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.evt{padding:4px 10px;border:1.5px solid var(--ink);border-radius:999px;font-size:13px;font-weight:600}.evt.h{border-style:dashed;font-weight:500}.evt.p{background:var(--ink);color:var(--bg)}
+.evxa{margin-top:12px}.evxr{padding:7px 0;border-top:1px solid var(--line)}.evxr>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.evxr b{font-weight:600;font-size:14.5px}.evxr .evgr{margin:0;white-space:nowrap}.evxr .sub{font-size:13.5px}.evwhy{color:var(--mut)}
 /* FK3 bar after the last planned set (1.219.0) */
 .fkbar{position:sticky;margin:0 12px;bottom:calc(var(--tabh) + 10px);z-index:40;background:var(--ink);color:var(--bg);border-radius:16px;padding:12px 14px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
 .fkbar p{margin:0 0 10px;font-size:13.5px;line-height:1.4}.fkb{display:flex;gap:8px}.fkb .btn{flex:1;margin:0;padding:9px 6px;font-size:12.5px}
