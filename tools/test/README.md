@@ -71,6 +71,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | eq5-muscles | EQ5: lower back, neck, hip flexors, shins and soleus as muscles (Library AH:AL, Weekly Review BQ:BU), catalogue split of the calves |
 | ob-pc-setup | D43 (1.196.0): PC setup in 10 pages with every phone question (5 genders + standards, guardian tick under 18, full muscle order by drag or arrows, days count first, own plan, gym name + Find it, coaches page, this-computer page with the browser's own install steps), Today preview uses nutriPlan, finish saves like the phone; phone unchanged |
 | friend-profiles | friends' phones (sheetMode "own"), not the owner's: 5 profiles from `friends.js` go through the real onboarding (the Excel friend also through the real plan import), every page on phone and PC in light and dark; 3-day plans, day-1 notices, PC first draw |
+| qa-train-days | a new user who picks Mon, Wed, Fri in setup (phone and PC) gets D1, D2, D3 on Mon, Wed, Fri before and after Build the block > Use as my plan (Program B, Daily F, planFor, Train tabs); the owner's Program column B days are unchanged |
 
 ## Friend profiles and the friend preview
 
