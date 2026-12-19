@@ -2221,3 +2221,9 @@ body:has(#view>.tline):has(.timer.on){padding-bottom:calc(var(--tabh) + 90px)}
 .tabs .tpill{bottom:0}
 .tabs .tpill::before{inset:0;border-radius:0;background:linear-gradient(color-mix(in srgb,var(--orange,#FF5A1F) 30%,transparent),color-mix(in srgb,var(--orange,#FF5A1F) 6%,transparent))}
 .tabs a.on svg{transform:none}
+
+/* RW74 C: the Ill tag on the corner of the plan box */
+.plancard.illon{position:relative;overflow:visible;margin-top:22px}
+.illtag{position:absolute;top:-13px;right:12px;z-index:1;display:inline-flex;align-items:center;gap:4px;padding:3px 9px 3px 6px;border:2px solid var(--ink);border-radius:6px;background:var(--amber,#F2B63D);color:#121212;font:700 13px/1.2 "Barlow Condensed",sans-serif;font-style:normal;text-transform:uppercase;letter-spacing:.05em;animation:heldIn .36s cubic-bezier(.34,1.4,.5,1) backwards}
+.plancard.illon .plan b{opacity:.55}
+@media (prefers-reduced-motion:reduce){.illtag{animation:none}}
