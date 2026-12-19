@@ -2811,6 +2811,12 @@ function markSessionDone() {
   const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 6) row.push(""); row[6] = day;
   enqueue([{ range: `Daily!G${D0 + i}`, values: [[day]] }]);
 }
+function unmarkSessionDone() {
+  // QA r2: the last set of today's session was cleared -> Daily "Session done" is cleared again
+  const p = planFor(today0()); if (!p || p.week !== week || p.code !== day || dayRows(week, day).some(loggedSets)) return;
+  const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length || dval(i, "G") !== day) return;
+  D.daily[i][6] = ""; enqueue([{ range: `Daily!G${D0 + i}`, values: [[""]] }]);
+}
 
 /* rest timer */
 let tEnd = 0, tInt = null, ac = null;
@@ -4653,12 +4659,12 @@ document.addEventListener("click", async ev => {
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); return; }
   if (a === "reset") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
-    x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…";
+    x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
     rerender(); await writeLog(x, "all"); rerender(); return;
   }
   if (a === "remove") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
-    const r = x.r; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render();
+    const r = x.r; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; unmarkSessionDone(); ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render();
     enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AR${r}`, values: [Array(15).fill("")] }]);
     return;
   }
@@ -4674,15 +4680,17 @@ document.addEventListener("click", async ev => {
     const reps = sv ? (sv.filter(Boolean).length ? String(Math.min(...sv.filter(Boolean).map(Number))) : "") : setEl.querySelector("[data-a=reps]").value.trim();   // one-side lifts: the weaker side counts (plan: match it)
     if (cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v)) {
       if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Clear"; setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
-      x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; }
+      x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Reps must be whole numbers"); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
-    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, ld.value.trim(), reps); if (q) { showOdd(setEl, ld, q); return; } }
+    const lv = ld.value.trim().replace(",", ".");   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
+    if (lv !== "" && !/^(\d+\.?\d*|\.\d+)$/.test(lv)) { flash(setEl, "Load must be a number from 0 up"); return; }
+    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, lv, reps); if (q) { showOdd(setEl, ld, q); return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x);
-    const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
+    if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
     if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
@@ -7382,8 +7390,8 @@ function factLines(f, L, nm, rnd, seen, key) {
     life: () => mass("life"), pace: () => mass("min"), space: () => mass(rnd() < 0.5 ? "moon" : "mars") || mass("moon") || mass("mars"), rep: () => f.reps >= 10 && mass("rep"),
     blink: () => f.reps >= 20 && take([{ th: ["blink"], t: `You did ${f.reps} reps today, at an average of ${Math.round(avg)} kg a rep. A person blinks about that many times in ${Math.round(f.reps / BLINKS)} minutes.` }]),
     coins: () => coin && take([{ th: ["coins"], t: `Today's ${nfmt(T)} tonnes is the same weight as ${coin[0]} worth ${(v => coin[3](v >= 1e6 ? nfmt(v / 1e6) + " million" : v >= 1000 ? Number(v.toPrecision(2)).toLocaleString("en-GB") : nfmt(v)))(f.ton * 1000 / coin[1] * coin[2])}.` }]),
-    next: () => { const it = P(ALL).filter(i => i.v >= 10000 && i.v > L.life).sort((a, b) => a.v - b.v)[0]; if (!it) return null; const s = Math.ceil((it.v - L.life) / f.ton); return s <= 150 && take([{ th: [it.th], t: `Your all-time total is ${nfmt(L.life / 1000)} tonnes. With ${s} more session${s > 1 ? "s" : ""} like today, it will be more than the weight of ${one(it)} (${nfmt(it.v / 1000)} t).` }]); },
-    pyramid: () => { const b = L.life / 1000 / BLOCK_T; let k = 0; while (PYR(k + 1) <= b) k++; if (!k) return null; const s = Math.ceil((PYR(k + 1) - b) * BLOCK_T * 1000 / f.ton);
+    next: () => { const it = P(ALL).filter(i => i.v >= 10000 && i.v > L.life).sort((a, b) => a.v - b.v)[0]; if (!it || !(f.ton > 0)) return null; const s = Math.ceil((it.v - L.life) / f.ton); return s <= 150 && take([{ th: [it.th], t: `Your all-time total is ${nfmt(L.life / 1000)} tonnes. With ${s} more session${s > 1 ? "s" : ""} like today, it will be more than the weight of ${one(it)} (${nfmt(it.v / 1000)} t).` }]); },
+    pyramid: () => { const b = L.life / 1000 / BLOCK_T; let k = 0; while (PYR(k + 1) <= b) k++; if (!k || !(f.ton > 0)) return null; const s = Math.ceil((PYR(k + 1) - b) * BLOCK_T * 1000 / f.ton);
       return take([{ th: ["pyramid"], t: `Your all-time total equals ${nfmt(b)} Great Pyramid blocks (about ${BLOCK_T} t each), which is enough for a pyramid of ${k} layers. You need ${s} more session${s > 1 ? "s" : ""} like today for layer ${k + 1}.` }]); },
     climb: () => { const h = f.ton * 0.5 / f.bw; return take(P(EQH).map(it => ({ it, n: h / it.v })).filter(c => c.n >= 0.25 && c.n <= 20).map(c => ({ th: [c.it.th], t: `The work from today's session would lift your body about ${nfmt(h)} m. That is ${frac(c.n)} the height of ${c.it.n}.` }))); },
     walk: (km, scope) => take(P(ROUTES).flatMap(({ go, km: len, th, part }) => { const r = km / len, head = `${scope} about ${nfmt(km)} km. `;
