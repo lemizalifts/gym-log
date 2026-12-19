@@ -935,7 +935,13 @@ document.addEventListener("click", async ev => {
   const kind = el.dataset.kind || (el.dataset.spoke ? "Voice note" : "Not sorted");
   b.textContent = "Sending…";
   const fr = [new Date().toISOString().slice(0, 16).replace("T", " "), CFG.version || "", el.dataset.where || "", kind, t];
-  const [ok] = await Promise.all([sendFeedback(fr.slice()), formFeedback(fr)]);
+  // Kyle 19 Dec 18:42: the owner's note starts the same Claude check as a friend's. It is written to the sheet first (a
+  // real, retried write), then sent to the form named "Owner". The form's script trusts "Owner" only when it finds the
+  // same row already in the owner's Feedback tab (only the owner can write there), so it fires at once and adds no row.
+  const own = settings.sheetMode === "linked" && !ls.get("gl.preview");
+  const ok = await sendFeedback(fr.slice());
+  if (own && !ok) ls.set("gl.formq", ls.get("gl.formq", []).concat([fr.concat(["Owner"])]));   // sent after the sheet write, at the next open
+  else await formFeedback(fr, false, own);
   b.textContent = ok ? "Sent. Thank you." : "Saved. It sends when you are online.";
   setTimeout(() => el.classList.remove("on"), 900);
 });
@@ -959,7 +965,7 @@ const F = {
     ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["SORE","Soreness","your top 3 muscles, on days that train them","sorelist"], ["HUNG","Hunger","asked only while your goal is fat loss","hunglist"]
   ],
   training: [
-    ["Session"], ["G","Session done","fills itself when you log your first set","session"], ["H","Low-priority day","drop sets allowed","yn"], ["BA","Session RPE","1–10, whole session","scale",{min:1,max:10}],
+    ["Session"], ["G","Session done","fills itself when you log your first set","session"], ["H","Short session","Y on a rough day: 25–35 min, 2 exercises, harder sets","yn"], ["BA","Session RPE","1–10, whole session","scale",{min:1,max:10}],
     ["Workout (wearable)"], ["AP","Workout strain","","num"], ["AQ","Duration","min","int"], ["AR","Average HR","bpm","int"], ["AS","Max HR","bpm","int"], ["AT","Calories","kcal","int"], ["AU","HR zones 1–3","min","int"], ["AV","HR zones 4–5","min","int"],
     ["From the log"], ["BG","Hard sets done","","ro"], ["BH","Performance vs last week","","ro"]
   ],
@@ -1063,7 +1069,7 @@ function viewToday() {
   const rd = sdone ? { lvl: "done", text: allDone ? "You logged everything today." : "Your session is done. Eat protein and sleep." } : readiness(i, pcode, p?.week);
   const tl = !document.documentElement.classList.contains("dsk");   // TL14 (Kyle 18 Dec): the phone Today is a ring row and a timeline; the desktop page keeps its own grid
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
-  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Low-priority day on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use low-priority day</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
+  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Short session on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use a short session</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
     ${tl ? "" : `<div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>`}${isToday && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
   const lead = privacyLine() + pracOffer() + (isToday && !(p && p.pre) ? greetLine() : "");   // BS73: offered once, on first use. TD1 (lab 2): greeting
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
@@ -1171,7 +1177,7 @@ function pasteParse(text) {
   return out;
 }
 // prompt for a watch app's coach; its answer pastes back here
-const pastePrompt = () => `My numbers for ${fmtDate(dateForIndex(tDay))}${pasteSec === "training" ? ", gym workout" : ""}. Reply only with these lines, number after the colon. Skip a line with no number.\n` + (pasteSec === "training" ? "Workout strain|Workout duration min|Average HR|Max HR|Workout calories|HR zones 1-3 min|HR zones 4-5 min" : "Recovery %|HRV|Resting heart rate|Respiratory rate|SpO2|Skin temp|Bedtime|Wake time|Time in bed|Hours of sleep|Sleep needed|Sleep performance %|Sleep efficiency %|Sleep consistency %|Light sleep|Deep sleep|REM sleep|Awake time").split("|").join(":\n") + ":";
+const pastePrompt = () => `My numbers for ${fmtDate(dateForIndex(tDay))}${pasteSec === "training" ? ", gym workout" : ""}. Reply only with these lines, number after the colon. Skip a line with no number.\n` + (pasteSec === "training" ? "Workout strain|Workout duration min|Average HR|Max HR|Workout calories|HR zones 1-3 min|HR zones 4-5 min" : "Recovery %|HRV|Resting heart rate|Respiratory rate|SpO2|Skin temp from baseline (°C, + or -)|Bedtime|Wake time|Time in bed|Hours of sleep|Sleep needed|Sleep performance %|Sleep efficiency %|Sleep consistency %|Light sleep|Deep sleep|REM sleep|Awake time").split("|").join(":\n") + ":";
 let pasteOpen = false, pasteRows = null, pasteRepl = false, pasteSec = "";
 const pasteTile = key => `<button type="button" class="pastetile" data-act="pasteopen" data-sec="${key}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3.6c0-.9.7-1.6 1.6-1.6h2.8c.9 0 1.6.7 1.6 1.6v.9M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg><span><b>Paste stats</b><small>From Whoop or another app. The app fills the boxes.</small></span><i aria-hidden="true">›</i></button>`;
 function pasteCard(i) {
@@ -2817,8 +2823,8 @@ function applyMode0() {
     const pri = ["Chest", "Quads", "Back"], g0 = (rs.map(x => exInfo(x).group).find(g => pri.includes(g))) || exInfo(rs[0] || {}).group;
     const ok = x => ["machine", "cable"].includes(eqOf(x.plain)) && !/romanian|RDL/i.test(x.plain);
     const keep = rs.filter(x => exInfo(x).group === g0 && ok(x)).slice(0, 2);
-    rs.forEach(x => { if (keep.includes(x)) { x.sets = Math.min(3, Math.max(2, x.setsBase)); x.rir = "0–1"; x.lpd = "keep"; x.modeNote = "low-priority day · last set: drop set (D) or partials (LP)"; }
-      else if (!loggedSets(x)) { x.sets = 0; x.lpd = "skip"; x.modeNote = "low-priority day: skip"; } });
+    rs.forEach(x => { if (keep.includes(x)) { x.sets = Math.min(3, Math.max(2, x.setsBase)); x.rir = "0–1"; x.lpd = "keep"; x.modeNote = "short session · last set: drop set (D) or partials (LP)"; }
+      else if (!loggedSets(x)) { x.sets = 0; x.lpd = "skip"; x.modeNote = "short session: skip"; } });
     return;
   }
   if (!m.energy && !m.time) return;
@@ -4204,6 +4210,8 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.228.1", "2026-12-19", "The copied prompt now asks for skin temperature as the change from your baseline, and the low-priority day is now called a short session."],
+  ["1.228.0", "2026-12-19", "New plans for 1 or 2 days a week train every muscle, glute-focused plans explain their exercises, and wearable boxes show only if you use a wearable."],
   ["1.227.0", "2026-12-19", "Hold a tab for two shortcuts, each badge in the full list is one row with a count and a thin bar, and the Today notice is a card above the tab bar that folds into a count on your profile button."],
   ["1.226.2", "2026-12-19", "New plans spread your sessions across your free days, and each lift has two quick swaps."],
   ["1.225.0", "2026-12-19", "The research tag on an exercise shows what that exercise trains and the research behind it."],
@@ -5157,7 +5165,7 @@ function openTools() {
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="toolsclose" aria-label="Close">✕</button><h2>Session tools</h2><span></span></div><div class="sheetbody">
     <section class="card"><h2>Time</h2><p class="sub">Trims isolation sets first. The first big lift stays whole.</p>${ch("time", [["", "Full"], [60, "60 min"], [45, "45 min"], [35, "35 min"]])}</section>
     <section class="card"><h2>Leave by</h2><p class="sub">Only used for a warning. When the late end of your finish time passes it, the Train tab says how many sets will not fit.</p><div class="lbrow"><label>Today I need to leave by <input type="time" id="leaveBy" value="${esc(settings.leaveBy && settings.leaveBy.day === isoDay(today0()) ? settings.leaveBy.t : "")}"></label>${gymNow() ? `<label>${esc(gymNow().name)} closes at <input type="time" id="gymClose" value="${esc((settings.gymClose || {})[gymNow().id] || "")}"></label>` : ""}</div></section>
-    <section class="card"><h2>Low-priority day</h2><p class="sub">A short session for a rough day. 25–35 min: the first 2 machine exercises for the main muscle, 2–3 sets at 0–1 RIR, drop set or partials on the last set. On a day with the effort cap, sets stop with 2+ reps in reserve.</p><div class="chips eq" style="--n:2" data-lpd="1"><button type="button" data-v="0" class="${m.lpd ? "" : "on"}">Normal</button><button type="button" data-v="1" class="${m.lpd ? "on" : ""}">Low-priority</button></div></section>
+    <section class="card"><h2>Short session</h2><p class="sub">For a rough day: less time, but each set is harder. 25–35 min: the first 2 machine exercises for the main muscle, 2–3 sets at 0–1 RIR, drop set or partials on the last set. On a day with the effort cap, sets stop with 2+ reps in reserve.</p><div class="chips eq" style="--n:2" data-lpd="1"><button type="button" data-v="0" class="${m.lpd ? "" : "on"}">Normal</button><button type="button" data-v="1" class="${m.lpd ? "on" : ""}">Short session</button></div></section>
     <section class="card"><h2>Energy</h2><p class="sub">80%: one set less on isolation. 60%: one set less on everything but the first big lift.</p>${ch("energy", [["", "100%"], [80, "80%"], [60, "60%"]])}</section>
     <section class="card"><h2>Away from your gym?</h2><p class="sub">Pick what the gym has. Each exercise you cannot do shows the closest swap for the same muscles.</p><div class="chips eq" style="--n:2" data-mode="kit">${Object.entries(KITS).map(([v, l]) => `<button type="button" data-v="${v}" class="${(m.kit || "full") === v ? "on" : ""}">${l}</button>`).join("")}</div></section>
     ${(ls.get("gl.sess", {})[sessKey()] || {}).start && !sessFinished(week, day) ? `<section class="card"><h2>Finish later today</h2><p class="sub">Stops the session clock. Come back later today and carry on; both parts count as one session.</p>${sessPaused() ? `<button type="button" class="btn alt full" data-act="resume">Resume now</button>` : `<button type="button" class="btn alt full" data-act="pause">Pause the session</button>`}</section>` : ""}
@@ -5977,7 +5985,7 @@ async function loadFriendFeedback() {
     if (!tab) { fbIn = { rows: [], err: "No form responses tab yet. In the form: Responses, Link to Sheets, Select existing spreadsheet, pick this training sheet." }; return; }
     const [v] = await getRanges([`'${tab.replace(/'/g, "''")}'!A1:H1000`]), H = (v[0] || []).map(h => String(h).toLowerCase()), c = k => H.findIndex(h => h.startsWith(k));
     const ix = { t: c("timestamp"), screen: c("screen"), kind: c("kind"), note: c("note"), name: c("name"), ver: c("version") };
-    fbIn = { rows: v.slice(1).filter(r => r[ix.note]).map(r => ({ t: r[ix.t] || "", screen: r[ix.screen] || "", kind: r[ix.kind] || "", note: r[ix.note] || "", name: r[ix.name] || "Someone", ver: r[ix.ver] || "" })).reverse() };
+    fbIn = { rows: v.slice(1).filter(r => r[ix.note] && r[ix.name] !== "Owner").map(r => ({ t: r[ix.t] || "", screen: r[ix.screen] || "", kind: r[ix.kind] || "", note: r[ix.note] || "", name: r[ix.name] || "Someone", ver: r[ix.ver] || "" })).reverse() };
   } catch (e) { fbIn = { rows: [], err: "Could not read friends' feedback: " + (e.msg || e.code || "error") }; }
 }
 function friendFeedbackSec() {
@@ -8747,16 +8755,24 @@ document.addEventListener("click", async ev => {
   location.reload();
 }, true);
 /* Trial feedback also goes to the owner's Google Form (config.js feedbackForm), so it reaches them from every user's phone.
-   The owner's own phones skip it: their Feedback tab already is the owner's. */
-async function formFeedback(row, noName) {
-  const F = CFG.feedbackForm; if (!F || !F.id || !Array.isArray(F.entries) || settings.sheetMode !== "own") return true;
-  const q = ls.get("gl.formq", []); if (row) q.push(row.concat([noName ? "" : settings.name || ""]));
-  while (q.length) {
+   The owner's phones send only Feedback-button notes (mine), named "Owner", after the same note is in their sheet. */
+let formBusy = null;   // one send loop at a time, so a queued note is never posted twice
+async function formFeedback(row, noName, mine) {
+  const F = CFG.feedbackForm; if (!F || !F.id || !Array.isArray(F.entries)) return true;
+  if (row && settings.sheetMode !== "own" && !mine) return true;
+  if (row) ls.set("gl.formq", ls.get("gl.formq", []).concat([row.concat([noName ? "" : mine ? "Owner" : settings.name || ""])]));
+  if (formBusy) return formBusy;
+  formBusy = formSend(F).finally(() => { formBusy = null; }); return formBusy;
+}
+async function formSend(F) {
+  let q;
+  while ((q = ls.get("gl.formq", [])).length) {
     const body = new URLSearchParams(); F.entries.forEach((e, k) => { if (e) body.append(e, String(q[0][k] ?? "")); });
-    try { await fetch("https://docs.google.com/forms/d/e/" + encodeURIComponent(F.id) + "/formResponse", { method: "POST", mode: "no-cors", body }); q.shift(); }
-    catch (_) { ls.set("gl.formq", q); return false; }
+    try { await fetch("https://docs.google.com/forms/d/e/" + encodeURIComponent(F.id) + "/formResponse", { method: "POST", mode: "no-cors", body }); }
+    catch (_) { return false; }
+    ls.set("gl.formq", ls.get("gl.formq", []).slice(1));   // re-read: a note added during the send stays queued
   }
-  ls.set("gl.formq", []); return true;
+  return true;
 }
 /* BS55 opt-in error reports (Kyle 17 Dec 22:11 ✅). Off by default. When on, an uncaught error goes to the same Google
    Form as feedback, as Kind "Error report": the message, the first file:line of the stack, the screen and the version.
@@ -8803,7 +8819,7 @@ async function boot() {
   $("tabs").hidden = false;
   digest(); go(); restRestore();
   if (!ls.get("gl.onboarded")) showOnboarding(); else ageGate();
-  if (token()) { fetchEmail(); await flush(); await refresh(false, true); fixOldDays(); sendFeedback(); formFeedback(); }
+  if (token()) { fetchEmail(); await flush(); await refresh(false, true); fixOldDays(); sendFeedback().then(ok => (ok || settings.sheetMode === "own") && formFeedback()); }   // sheet first: the form's script looks for the owner's row there
   else signInBanner();
   if (Date.now() - ls.get("gl.quick", 0) < 120000) { quickLog(); render(); }
 }
