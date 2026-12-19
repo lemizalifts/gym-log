@@ -5945,7 +5945,7 @@ function histRow() {   // Me › Import; ids histFile / histStatus and data-act 
       "<b>Hevy</b>: Profile → Settings → Export &amp; import data → Export workouts.",
       "<b>Fitbod</b>: Log → Settings → Export workout data. It comes by email.",
       "<b>Other apps or a spreadsheet</b>: save it as CSV with Date, Exercise, Weight and Reps columns.",
-      "Pick kg or lb to match the file. Then tap Choose file.",
+      `Pick kg or lb to match the file. Then ${tapWord()} Choose file.`,
       "No export in your app? Make the plan in Plan → Build."], "How to export")}</div>
     <div class="fx" id="histStatus">${esc(histMsg)}</div>
     ${histLast ? `<button type="button" class="btn full" data-act="histplan" style="grid-column:1/-1;margin-top:6px">Make it my plan</button><div class="fx">From your last 4 weeks of ${esc(histLast.source)} workouts (${n} day${n === 1 ? "" : "s"} in the file). You see the plan before it is saved.</div>` : ""}</div>
@@ -6197,13 +6197,13 @@ function obPage() {
     ${st(2, `<div class="obgrow"><div class="oblist" data-obg="1">${GENDERS.map(([v, l]) => `<button type="button" class="obopt ${ob.gender === v ? "on" : ""}" data-v="${v}">${l}<i></i></button>`).join("")}</div><div class="obgfig" id="obGfig">${obFig(ob.gender)}</div></div>`)}
     ${ob.gender && !["male", "female"].includes(ob.gender) ? st(3, `<div class="obfollow"><p>Strength scores compare you with men's or women's standards. Which fits your body better?</p><div class="obseg" data-obstd="1">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" class="${ob.std === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div></div>`, "pop") : ""}`;
   if (k === "age") return `${st(0, `<h1>How old are you?</h1>`)}${st(1, `<div class="obread num" id="obRead">${ob.age}</div>${wheels([["age", obRange(AGE_MIN, 90, 1), ob.age, "years"]])}`)}${st(2, obGuardHtml())}
-    ${st(2, `<p class="obnote">Your age sets your calorie target. Nobody else sees it.</p>`)}`;
+    ${st(2, `<p class="obnote">Your age is part of your calorie target. Nobody else sees it.</p>`)}`;
   if (k === "height") return `${st(0, `<h1>How tall are you?</h1>`)}${st(1, `<div class="obseg obunit" data-obu="hu">${[["cm", "cm"], ["ftin", "ft / in"]].map(([v, l]) => `<button type="button" class="${ob.hu === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}
     ${st(2, `<div class="obread num" id="obRead">${hLabel(ob.hcm, ob.hu)}</div>${ob.hu === "cm" ? wheels([["hcm", obRange(120, 230, 1), Math.round(ob.hcm), "cm"]]) : (([f, i]) => wheels([["hft", obRange(4, 7, 1), f, "ft"], ["hin", obRange(0, 11, 1), i, "in"]]))(cmToFtIn(ob.hcm))}`)}`;
   if (k === "weight") return `${st(0, `<h1>What do you weigh?</h1>`)}${st(1, `<div class="obseg obunit" data-obu="wu">${[["kg", "kg"], ["lb", "lb"], ["st", "st / lb"]].map(([v, l]) => `<button type="button" class="${ob.wu === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}
     ${st(2, `<div class="obread num" id="obRead">${wLabel(ob.wkg, ob.wu)}</div>${ob.wu === "kg" ? wheels([["wkg", obRange(35, 250, 0.5), Math.round(ob.wkg * 2) / 2, "kg"]]) : ob.wu === "lb" ? wheels([["wlb", obRange(75, 550, 1), Math.round(ob.wkg / 0.45359237), "lb"]]) : (([s, l]) => wheels([["wst", obRange(5, 39, 1), s, "st"], ["wsl", obRange(0, 13, 1), l, "lb"]]))(kgToStLb(ob.wkg))}`)}
     ${st(3, `<p class="obnote">It sets your strength score and food targets. Log it each morning to see the trend.</p>`)}`;
-  if (k === "act") return `${st(0, `<h1>How active are you outside the gym?</h1>`)}${st(1, `<p class="oblead">Your work and walking set your calorie target.</p>`)}
+  if (k === "act") return `${st(0, `<h1>How active are you outside the gym?</h1>`)}${st(1, `<p class="oblead">Your work and walking are part of your calorie target.</p>`)}
     ${st(2, `<div class="oblist" data-obact="1">${OB_ACT.map(([v, l, d]) => `<button type="button" class="obopt two ${ob.act === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
   if (k === "focus") return `${st(0, `<h1>What do you want most?</h1>`)}${st(1, `<p class="oblead">It sets your muscle order. Fine-tune it next.</p>`)}
     ${st(2, `<div class="oblist" data-obfocus="1">${obFocusList().map(([v, l, d], n) => `<button type="button" class="obopt two tall ${ob.focus === v ? "on" : ""}" data-v="${v}">${n === 0 ? `<em>Suggested</em>` : ""}<span>${l}<small>${d}</small></span><i></i></button>`).join("")}
