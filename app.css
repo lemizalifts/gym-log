@@ -2210,6 +2210,10 @@ html.wksl{overflow-x:clip}
 .evkey span.on{border-color:var(--ink);color:var(--ink);font-weight:600}
 .evkey span.on b{background:var(--ink);color:var(--bg)}
 .setadj{display:flex;gap:18px;justify-content:flex-end;margin:6px 2px 2px}.setadj .linkbtn{font-size:13px;color:var(--mut);padding:6px 0}
-/* Kyle 19 Dec: on the Today timeline the page ends just under the last box. The 90 px space stays only while the rest timer bar shows. */
-body:has(#view>.tline){padding-bottom:calc(var(--tabh) + 16px)}
+/* Kyle 19 Dec: on the Today timeline the page has no dead space at the bottom, and the timeline line runs down into the tab bar.
+   The 90 px space stays only while the rest timer bar shows. */
+body:has(#view>.tline){padding-bottom:var(--tabh)}
+body:has(#view>.tline) main{padding-bottom:0}
+#view>.tline{padding-bottom:14px}
+#view>.tline::before{bottom:0}
 body:has(#view>.tline):has(.timer.on){padding-bottom:calc(var(--tabh) + 90px)}
