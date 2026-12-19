@@ -25,7 +25,7 @@ This page tells a helper how to build, test, release and fix the app. Keep it sh
 
 1. Every change goes through a pull request to `main`. The Tests workflow runs the suite, the secret scan (gitleaks), the coach replay report, the accessibility check and the speed budget.
 2. A merge to `main` runs the Deploy workflow: tests (skipped when the same files already passed on the pull request), comments removed from `app.js`, then GitHub Pages.
-3. Version lines: `config.js` `version`, the `?v=` numbers in `index.html`, and `CACHE` in `sw.js` must change together, or phones keep the old files. Add one short sentence for each change a user can see to `PATCH_NOTES` in `app.js`.
+3. Do not edit the version lines or `PATCH_NOTES` by hand. A change users can see adds `notes-next/<branch>.txt` with one short sentence. On merge, the Deploy workflow runs `tools/stamp.js`, which sets the next version, adds the notes and commits to `main` (see `notes-next/README.md`).
 4. A change that moves or adds sheet columns raises `LAYOUT_V`. A change to the coach's advice raises `COACH_V` and wraps the new rule in `ruleOn(N)`, so a block that has started keeps its old advice.
 
 ## When something breaks
