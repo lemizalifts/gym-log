@@ -3782,6 +3782,7 @@ function asymCard() {
 /* ================= PLAN ================= */
 let planWeek = null;
 function viewPlan() {
+  if (subRoute === "cardio" && trCardio()) { location.replace("#train"); return; }   // on Cardio, the Cardio part is Train
   const sub0 = subRoute === "library" ? "machines" : subRoute, sub = ["week", "program", "machines", "cardio", "build", "import", "ex"].includes(sub0) ? sub0 : "week";
   const cur = planFor(today0()); if (planWeek == null) planWeek = cur ? cur.week : 0;
   const w = planWeek;
@@ -4105,7 +4106,7 @@ document.addEventListener("click", ev => {
 // one pop-up at a time, 3 s each; more than 3 waiting become one "and N more"
 function badgeShow() {
   if (!bdQueue.length) return;
-  let el = $("bdtoast"); if (!el) { el = document.createElement("a"); el.id = "bdtoast"; el.href = "#progress"; el.setAttribute("role", "status"); document.body.append(el); }
+  let el = $("bdtoast"); if (!el) { el = document.createElement("a"); el.id = "bdtoast"; el.href = "#progress/overview"; el.setAttribute("role", "status"); document.body.append(el); }
   const n = bdQueue.length > 3 ? bdQueue.length : 1, items = bdQueue.splice(0, n);
   el.innerHTML = `<i aria-hidden="true">★</i><span><b>${n > 1 ? n + " badges unlocked" : "Badge unlocked"}</b>${esc(n > 1 ? items.slice(0, 2).join(" · ") + " and " + (n - 2) + " more" : items[0])}</span>`;
   el.classList.add("on"); haptic && haptic("ok"); clearTimeout(el._t);
@@ -4831,7 +4832,7 @@ document.addEventListener("click", async ev => {
   if (act === "todayrecap") { week = +b.dataset.w; day = b.dataset.d; nutshell(); return; }
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
-  const rerender = () => { trainHeader(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl; fresh.outerHTML = card(x, rows.indexOf(x)); };
+  const rerender = () => { trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl; fresh.outerHTML = card(x, rows.indexOf(x)); };
   if (a === "r3") {   // apply or undo the in-session rule for this muscle, then draw the session again
     const on = b.dataset.v === "1"; setR3(x, on ? b.dataset.lvl : null);
     x._bump = null; render(); return;
@@ -9537,7 +9538,7 @@ let cdLoading = false;
 async function loadCardio() {
   if (cdLoading) return; cdLoading = true;
   try { const [v] = await getRanges(["Cardio!A2:J1000"]); D.cardio = v || []; queueOnto(D); } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
-  cdLoading = false; ls.set("gl.cache", D); nutriApply(); if (route === "plan" || route === "train" || route === "progress") render();
+  cdLoading = false; ls.set("gl.cache", D); nutriApply(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;
@@ -9674,24 +9675,28 @@ const trCardio = () => settings.trMode === "cardio";
    (a line of its own made the sticky header 30 px taller and pushed set buttons under it). Tap it to change type: on a phone
    it opens the same menu as holding the Train tab; on a PC it moves to the type bar. Strength adds an SBD card to the header,
    Progress opens on the type's own part, and on Cardio the Cardio part leaves Plan because Train is the cardio screen. */
-const trChipHtml = () => { const t = trType(); return `<button type="button" class="trchip" data-act="trtype" style="--c:${t[3]}" aria-haspopup="menu" aria-label="Training type: ${t[2]}. Change it."><span class="pill"><i></i><span class="nm">${t[2]}</span><b aria-hidden="true">▾</b></span></button>`; };
-const trSbdHtml = () => { if (settings.trMode !== "str") return ""; const D0 = plData(), have = PL_KEYS.filter(k => D0[k]);
+const trChipHtml = () => { const t = trType(); return `<button type="button" class="trchip" data-act="trtype" style="--c:${t[3]}"${isDsk() ? "" : ` aria-haspopup="menu"`} aria-label="Training type: ${t[2]}. Change it."><span class="pill"><i></i><span class="nm">${t[2]}</span><b aria-hidden="true">▾</b></span></button>`; };
+// only the estimated maxes: plData() also walks every logged set for the SBD page's weeks and reps, too slow for each saved set
+const sbdNow = () => { const B = compBest(), st = plCfg().start || {}, nm = { squat: "Squat", bench: "Bench press", deadlift: "Deadlift" }, out = {};
+  for (const k of PL_KEYS) { if (B[k]) out[k] = { e1: B[k].e1, fam: e1Fam(B[k].y.plain, stdOf(B[k].y.plain)) }; else if (num(st[k]) >= 20) { let fam = "bb"; try { fam = e1Fam(nm[k], stdOf(nm[k])); } catch (e) {} out[k] = { e1: num(st[k]), fam }; } }
+  return out; };
+const trSbdHtml = () => { if (settings.trMode !== "str") return ""; const D0 = sbdNow(), have = PL_KEYS.filter(k => D0[k]);
   if (!have.length) return `<a class="sbdnow none" href="#progress/pl"><b>Squat, bench and deadlift</b><span class="sub">Type your bests in Progress › SBD to see them here.</span></a>`;
   const tot = have.length === 3 ? PL_KEYS.reduce((a, k) => a + D0[k].e1, 0) : 0, k0 = D0[plLift] ? plLift : have[0], o = D0[k0], tw = plN25(plLoadFor(o, o.e1, plReps, 10 - plRpe));
-  return `<a class="sbdnow" href="#progress/pl"><span class="lab">Estimated max, kg</span><span class="g">${PL_KEYS.map(k => `<span><em>${PL_NAME[k]}</em><b class="num">${D0[k] ? plKg(D0[k].e1) : "–"}</b></span>`).join("")}<span class="t"><em>Total</em><b class="num">${tot ? plKg(tot) : "–"}</b></span></span><span class="tst">Top set today: ${PL_NAME[k0].toLowerCase()} ${plKg(tw)} kg × ${plReps}</span></a>`; };
+  return `<a class="sbdnow" href="#progress/pl"><span class="lab">Estimated max, kg</span><span class="g">${PL_KEYS.map(k => `<span><em>${PL_NAME[k]}</em><b class="num">${D0[k] ? plKg(D0[k].e1) : "–"}</b></span>`).join("")}<span class="t"><em>Total</em><b class="num">${tot ? plKg(tot) : "–"}</b></span></span><span class="tst">Next ${PL_NAME[k0].toLowerCase()} top set: ${plKg(tw)} kg × ${plReps}</span></a>`; };
 const PROG_SUBS = [["overview", "Overview"], ["strength", "Strength"], ["pl", "SBD"], ["body", "Body"], ["review", "Review"]];
 const progSubs = () => settings.trMode === "str" ? [PROG_SUBS[2], ...PROG_SUBS.filter(x => x[0] !== "pl")] : trCardio() ? [["cardio", "Cardio"], ...PROG_SUBS] : PROG_SUBS;
 const planSubs = () => [["week", "Week"], ["program", "Program"], ["machines", "Exercises"], ["cardio", "Cardio"], ["build", "Build"]].filter(x => x[0] !== "cardio" || !trCardio());
 function progCardioView() {
   if (D.cardio === undefined) { loadCardio(); return `<section class="card"><p class="sub">Loading…</p></section>`; }
-  const t0 = today0(), mon = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * dayMs), plan = CPLAN[cardioGoal()];
+  const t0 = today0(), mon = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * dayMs), plan = CPLAN[cardioGoal()], cp = plan ? cardioPlan() : null;
   const W = [...Array(8)].map((_, i) => { const a = new Date(mon.getTime() - (7 - i) * 7 * dayMs), ak = isoDay(a), bk = isoDay(new Date(a.getTime() + 7 * dayMs));
     return { a, m: (D.cardio || []).filter(r => r[0] && r[0] >= ak && r[0] < bk).reduce((s, r) => s + (num(r[2]) || 0), 0) }; });
-  const top = Math.max(1, plan ? plan.a : 0, ...W.map(x => x.m)), g = stepGoal();
+  const top = Math.max(1, cp ? cp.lvl : 0, ...W.map(x => x.m)), g = stepGoal();
   const st = [...Array(7)].map((_, k) => { const i = dailyIndexFor(new Date(t0.getTime() - (6 - k) * dayMs)); return i >= 0 && i < (D.daily || []).length ? num(dval(i, "AX")) || 0 : 0; }).filter(v => v), avg = st.length ? Math.round(st.reduce((a, v) => a + v, 0) / st.length) : 0;
-  return `<section class="card"><h2>Cardio minutes</h2><p class="sub">This week <b class="num">${W[7].m}</b> min${plan ? ` of ${plan.a} in your ${esc(plan.n)} plan` : ""}.</p>
+  return `<section class="card"><h2>Cardio minutes</h2><p class="sub">${cp ? `This week <b class="num">${cp.cur.min}</b> of ${cp.lvl} min in your ${esc(plan.n)} plan, the same count as on Train.` : `This week <b class="num">${W[7].m}</b> min.`}</p>
     <div class="cdwk" role="img" aria-label="Cardio minutes, last 8 weeks: ${W.map(x => x.m).join(", ")}">${W.map((x, i) => `<span class="${i === 7 ? "now" : ""}"><i style="height:${Math.max(3, x.m / top * 100)}%"></i><em>${i === 7 ? "Now" : x.a.getDate() + "/" + (x.a.getMonth() + 1)}</em></span>`).join("")}</div>
-    <p class="hint">Each bar is one week, Monday to Sunday.</p></section>
+    <p class="hint">Each bar is every minute you logged in one week, Monday to Sunday.${cp ? " Your plan's count can halve Easy minutes, so it can be lower." : ""}</p></section>
     <section class="card"><h2>Steps</h2><p class="sub">${avg ? `Average <b class="num">${avg.toLocaleString("en-GB")}</b> a day over the ${st.length} logged day${st.length === 1 ? "" : "s"} of the last 7. Your goal is ${g.toLocaleString("en-GB")}.` : "No steps logged in the last 7 days."}</p><a class="btn alt sm" href="#train">Log cardio or steps on Train</a></section>`;
 }
 const trSwitchHtml = () => { const cur = trType(); return `<div class="trsw" id="trsw" role="tablist" aria-label="Training type" style="--sc:${cur[3]};--sg:${cur[3]}">${TR_TYPES.map(([v, k, l]) => { const on = v === cur[0]; return `<button type="button" role="tab" class="${on ? "on" : ""}" aria-selected="${on}" data-trsw="${v}">${STYLE_ICON[k]}${l}</button>`; }).join("")}</div>`; };

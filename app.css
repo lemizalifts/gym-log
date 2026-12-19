@@ -2375,7 +2375,7 @@ html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.
 
 /* TT13 (Kyle 19 Dec 22:00): the type chip at the top of Train, the Strength SBD card, and the Cardio minutes in Progress */
 .trr{display:flex;flex-direction:column;align-items:flex-end;flex:none}
-.trchip{display:flex;align-items:center;min-height:44px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;font:700 12px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}   /* 44 px tap area */
+.trchip{display:flex;align-items:center;min-height:44px;margin:0;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;font:700 12px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}   /* 44 px tap area */
 .trchip>span.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:14px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 16%,var(--card))}
 .trchip i{width:9px;height:9px;border-radius:50%;background:var(--c)}.trchip b{font-size:10px;opacity:.7}
 .trchip:focus-visible{outline:none}.trchip:focus-visible .pill{outline:3px solid var(--c);outline-offset:2px}

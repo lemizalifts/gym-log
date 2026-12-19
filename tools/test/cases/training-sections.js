@@ -23,7 +23,7 @@ const rail = p => p.evaluate(() => [...document.querySelectorAll("#side a[href^=
   // ---- phone 320: Strength
   const s = await open({ settings: { styles: ["power"], trMode: "str", gymSkip: "2099-01-01", pl: { date: "", name: "", goal: {}, start: { squat: 140, bench: 100, deadlift: 180 } } }, ls: LS, hash: "#train", vp: [320, 640] }); await s.page.waitForTimeout(800);
   const sb = await s.page.evaluate(() => { const e = document.querySelector(".sbdnow"); if (!e) return null; const n = [...e.querySelectorAll(".g b")].map(b => parseFloat(b.textContent.replace(/,/g, ""))), r = e.getBoundingClientRect(); return { n, href: e.getAttribute("href"), top: e.querySelector(".tst")?.textContent, fit: r.left >= 0 && r.right <= 320 }; });
-  check("Strength: Train shows squat, bench, deadlift and their total, with today's top set", sb && sb.n.length === 4 && Math.abs(sb.n[0] + sb.n[1] + sb.n[2] - sb.n[3]) < 1.5 && /^Top set today: \w+ [\d.]+ kg × \d$/.test(sb.top) && sb.fit, sb);
+  check("Strength: Train shows squat, bench, deadlift and their total, with today's top set", sb && sb.n.length === 4 && Math.abs(sb.n[0] + sb.n[1] + sb.n[2] - sb.n[3]) < 1.5 && /^Next \w+ top set: [\d.]+ kg × \d$/.test(sb.top) && sb.fit, sb);
   await s.ev("(trainHeader(), 1)");
   check("Strength: the SBD card stays when the header redraws, as after logging a set", await s.page.evaluate(() => !!document.querySelector(".sbdnow")));
   await s.page.click(".sbdnow"); await s.page.waitForTimeout(700);
@@ -41,6 +41,8 @@ const rail = p => p.evaluate(() => [...document.querySelectorAll("#side a[href^=
   check("Cardio: Train is the cardio screen with the chip", await k.page.evaluate(() => document.querySelector("#top h1")?.textContent === "Cardio" && document.querySelector("#top .trchip .nm")?.textContent === "Cardio" && !!document.querySelector("[data-cd=t]")));
   await k.ev('(location.hash = "#plan/week", 1)'); await k.page.waitForTimeout(500);
   check("Cardio: the Cardio part leaves Plan", !/Cardio/.test(await segs(k.page)), await segs(k.page));
+  await k.ev('(location.hash = "#plan/cardio", 1)'); await k.page.waitForTimeout(500);
+  check("Cardio: an old Plan › Cardio link opens Train", await k.page.evaluate(() => location.hash) === "#train");
   await k.ev('(location.hash = "#progress", 1)'); await k.page.waitForTimeout(1200);
   const kp = await k.page.evaluate(() => ({ bars: document.querySelectorAll(".cdwk span").length, txt: document.getElementById("view").innerText.replace(/\s+/g, " ") }));
   check("Cardio: Progress opens on a Cardio part with 8 weeks of minutes and the steps", /^Cardio\*/.test(await segs(k.page)) && kp.bars === 8 && /Cardio minutes/.test(kp.txt) && /Steps/.test(kp.txt), kp.txt.slice(0, 160));
