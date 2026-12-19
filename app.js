@@ -1620,7 +1620,7 @@ const trueLoad = (x, w) => { const m = machOf(mk(x)), u = m.unit || "kg"; if (w 
   if (m.cal === "scale") return (w * m.ratio + m.start) * sideK(mk(x));   // measured: stack number -> kg
   if (u === "pin" || u === "num") return null;                              // no real weight until measured
   return (u === "lb" ? w * 0.4536 : w) * m.ratio * sideK(mk(x)); };   // a sled or start weight is not counted (only a scale reading adds one)
-const stepFor = (x, L) => { const m = machOf(mk(x)); return m.step || ({ pin: 1, num: 1, lb: 5 })[m.unit] || (isDB(x) ? 2 : (L != null && L < 20 ? 1 : 2.5)); };
+const stepFor = (x, L) => { const m = machOf(mk(x)); return m.step || ({ pin: 1, num: 1, lb: 5 })[m.unit] || (isDB(x) ? 2.5 : (L != null && L < 20 ? 1 : 2.5)); };
 const roundTo = (v, st) => Math.max(st, Math.round(v / st) * st);
 // snap to the loads this machine really has: whole steps away from a load you know exists (a stack of 82, 89, 96 ... is not on a 0-based grid)
 /* Kyle 16 Dec 18:36: some kg-logged machines have a lb stack (step 6.8 kg = 15 lb, 9.1 kg = 20 lb). The kg labels on such a
