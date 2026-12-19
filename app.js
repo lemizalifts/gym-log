@@ -7730,8 +7730,6 @@ function openPlanEdit(code, plain) {
       <button type="button" class="btn full" data-act="pesave">Save to plan</button></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
-/* typed values: sets 0-8 like the - and + buttons, reps as 10 or 8-12, RIR as 2 or 1-2 from 0 to 5; a value that was
-   already in the sheet is kept as it is */
 const PE_REPS = /^([1-9]\d?)(\s*[-–]\s*([1-9]\d?))?$/, PE_RIR = /^([0-5])(\s*[-–]\s*([0-5]))?$/;
 function peBad(val, v) {
   const ok = (k, f) => val[k] === undefined || val[k] === String(v[k] ?? "").trim() || f(val[k]);
@@ -8566,7 +8564,6 @@ function planCheck(plan, force) {
   if (!force && rows.some(x => x.week > 0 && loggedSets(x))) return { err: "You have already logged sets in this block. Finish it first; a new plan starts a new block." };
   return { warn, weeks, slots };
 }
-/* any plan the sheet gets: no exercise without a name, sets 1 to 10 (as readPlanTabs reads them), no empty session */
 const planClean = plan => ({ weeks: (plan.weeks || []).map(W => Object.assign({}, W, { sessions: (W.sessions || []).map(s => Object.assign({}, s, {
   ex: (s.ex || []).filter(x => String(x.name ?? "").trim()).map(x => Object.assign({}, x, { name: String(x.name).trim(), sets: Math.max(1, Math.min(10, Math.round(+x.sets) || 3)) })) })).filter(s => s.ex.length) })) });
 async function writePlan(plan, opt) {   // opt (Start next block): force = sets are logged, extra = more ranges for the same write, done() = called when the write is in
