@@ -2161,3 +2161,7 @@ html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:no
 .tabs a{z-index:1}
 html.dsk .tabs .tpill{display:none}
 .plist .foldgone{pointer-events:none}
+
+/* RW71: the old plan week leaves as one piece while the new week slides in */
+.wkghost{position:absolute;overflow:hidden;pointer-events:none;z-index:1}
+html.wksl{overflow-x:clip}

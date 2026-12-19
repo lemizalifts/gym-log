@@ -690,6 +690,25 @@ function animateIn(dir) {
   countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v); pfxScan(v); pfxScan($("top")); tabFrost(); if (route === "train") deloadFx();
 }
 /* G1 (1.75.0): the days of a Plan week are dealt out from the header, one after the other, each with a small turn */
+/* RW71 (Kyle 19 Dec): a change of plan week moves as one piece. The old week and the new week slide together in one .34 s glide, with no stagger and no bounce. */
+function weekGhost() {
+  const v = $("view"); if (reduceMotion || !v || !v.animate || !v.querySelector(".plist .dayrow") || v.innerHTML.length > 60000) return null;
+  const g = document.createElement("div"); g.className = "wkghost"; g.inert = true; g.setAttribute("aria-hidden", "true"); g.innerHTML = v.innerHTML;
+  g.querySelectorAll("[id]").forEach(e => e.removeAttribute("id")); g.querySelectorAll("[data-act],[href]").forEach(e => { e.removeAttribute("data-act"); e.removeAttribute("href"); });
+  g.style.cssText = `top:${v.offsetTop}px;left:${v.offsetLeft}px;width:${v.offsetWidth}px;height:${Math.min(v.offsetHeight, innerHeight * 2)}px`;
+  return g;
+}
+function weekSlide(g, d) {
+  const v = $("view"); if (!g || !v || !v.parentNode) return;
+  document.querySelectorAll(".wkghost").forEach(e => e.remove());
+  v.getAnimations().forEach(a => a.cancel()); v.querySelectorAll(".plist .dayrow").forEach(r => r.getAnimations().forEach(a => a.cancel()));
+  v.parentNode.insertBefore(g, v.nextSibling);
+  const O = { duration: 340, easing: "cubic-bezier(.4,0,.2,1)" };
+  const R = document.documentElement, end = () => { g.remove(); if (!document.querySelector(".wkghost")) R.classList.remove("wksl"); }; R.classList.add("wksl");
+  g.animate([{ transform: "none", opacity: 1 }, { transform: `translateX(${-d * 100}%)`, opacity: .3 }], O).finished.then(end, end);
+  v.animate([{ transform: `translateX(${d * 100}%)`, opacity: .3 }, { transform: "none", opacity: 1 }], O);
+  const lab = document.querySelector("#top .wk .num"); if (lab) lab.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "linear" });
+}
 function dealDays(root, from) {
   if (reduceMotion || !root || !root.animate) return;
   const ds = [...root.querySelectorAll(".plist .dayrow")]; if (!ds.length || ds[0].closest(".sheet")) return;
@@ -3992,6 +4011,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.192.0", "2026-12-19", "When you change the week in Plan, the whole week slides across as one piece."],
   ["1.191.0", "2026-12-19", "Setup builds your week from the muscles you rank first, and your goals no longer need an order."],
   ["1.188.0", "2026-12-19", "The tab bar highlight stretches to the tab you tap, and exercise search results fold in and out as you type."],
   ["1.187.0", "2026-12-18", "Plans with fewer than six training days no longer show empty days."],
@@ -4466,7 +4486,7 @@ document.addEventListener("click", async ev => {
     return;
   }
   // progress
-  if (act === "plw-" || act === "plw+") { const w0 = planWeek; planWeek = Math.min(maxWeek(), Math.max(0, planWeek + (act === "plw+" ? 1 : -1))); render(); if (planWeek !== w0) dealDays($("view"), act === "plw+" ? 1 : -1); return; }
+  if (act === "plw-" || act === "plw+") { const w0 = planWeek, d = act === "plw+" ? 1 : -1; planWeek = Math.min(maxWeek(), Math.max(0, planWeek + d)); if (planWeek === w0) { render(); return; } const gone = weekGhost(); render(); weekSlide(gone, d); return; }
   if (act === "pdown" || act === "pup") { rollFrom = [...document.querySelectorAll("#view .kpi .v")].map(kpiNum); rollDir = act === "pup" ? 1 : -1; pWeek = Math.min(24, Math.max(0, pWeek + rollDir)); render(); if (rollFrom) countUp($("view")); return; }
   if (act === "acceptall") {
     const data = [], r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []);
