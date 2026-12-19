@@ -949,6 +949,7 @@ function viewToday() {
   let planH = h; if (tl && noteRows("session")) planH = planH.replace(/<\/section>$/, noteRows("session") + "</section>");
   const secH = {};
   if (!tl) planH += notes.card + notes.rows.map(([, k, t, d, href]) => `<a class="nudge n-${k}" href="${href}"><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></a>`).join("");
+  if (isToday && wk) planH += rvFocusLine(+wk);   // D37 RI10: the focus picked in the Sunday review
   for (const [key, title, sub] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;   // nothing to train before the first session or on a rest day
     const [n, tot] = secCount(i, key);
@@ -3056,6 +3057,133 @@ document.addEventListener("pointermove", ev => { const s = ev.target.closest("sv
 const scrubEnd = () => document.querySelectorAll("svg[data-scrub]").forEach(s => { if (!s._drag) return; s._drag = false; const g = s.querySelector(".scrub"); if (g) setTimeout(() => { if (!s._drag) g.classList.remove("on"); }, 1400); });
 document.addEventListener("pointerup", scrubEnd); document.addEventListener("pointercancel", scrubEnd);
 document.addEventListener("pointerleave", ev => { const s = ev.target.closest?.("svg[data-scrub]"); if (s && !s._drag) s.querySelector(".scrub")?.classList.remove("on"); }, true);
+/* ===== D37 (Kyle 18 Dec 23:12: D30 v2 "Yes, build all 14"): 14 review cards under the Sunday review, phone and PC, from real data.
+   RI1 week report, RI2 next week's loads (coach()), RI3 recovery trend (own normal = baseStat band), RI4 food week, RI5 missed
+   sessions (reason kept in settings.rvMiss), RI6 pain check (log pain flags + Worst joint pain), RI7 deload check (the R7 signs, not a
+   made-up score), RI8 goal progress (SBD goals + meet), RI9 block progress, RI10 focus for next week (settings.rvFocus, shown on Today),
+   RI11 cardio week, RI12 photo and tape compare, RI13 month review (last Sunday of the month), RI14 past reviews. A card with no data
+   says so in one plain line. */
+const RI_WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const riI0 = w => (w - 1) * 7 + 4;   // Daily index of the Monday of week w
+const riCard = (k, t, sub, body) => `<section class="card rix" data-ri="${k}"><h2>${t}</h2>${sub ? `<p class="ris">${sub}</p>` : ""}${body}</section>`;
+const riSign = (v, d = 1) => v == null || !isFinite(v) ? "" : (v > 0 ? "+" : v < 0 ? "−" : "") + (Math.round(Math.abs(v) * 10 ** d) / 10 ** d).toLocaleString("en-GB");
+const riNf = v => v == null ? "–" : Math.round(v).toLocaleString("en-GB");
+function riBars(a, b, lab) {
+  const m = Math.max(1, ...a, ...(b || []));
+  return `<svg viewBox="0 0 300 120" class="rich" role="img" aria-label="Bar chart">${a.map((x, i) => `${b ? `<rect x="${12 + i * 42}" y="${100 - 80 * b[i] / m}" width="14" height="${80 * b[i] / m}" class="rib"/>` : ""}<rect x="${28 + i * 42}" y="${100 - 80 * x / m}" width="14" height="${80 * x / m}" class="ria"/><text x="${28 + i * 42}" y="115" font-size="10" text-anchor="middle">${lab[i]}</text>`).join("")}</svg>`;
+}
+function riLine(ys, band, lab, unit) {
+  const v = ys.filter(y => y != null); if (!v.length) return `<p class="rif">No readings this week.</p>`;
+  const all = v.concat(band ? [band[0], band[1]] : []), mn = Math.min(...all), mx = Math.max(...all), pad = (mx - mn) * 0.15 || 1, lo = mn - pad, hi = mx + pad;
+  const Y = y => 100 - (y - lo) / (hi - lo) * 85, X = i => 20 + i * (280 / Math.max(1, ys.length - 1));
+  const pts = ys.map((y, i) => y == null ? null : [X(i), Y(y)]).filter(Boolean);
+  return `<svg viewBox="0 0 310 120" class="rich" role="img" aria-label="Line chart">${band ? `<rect x="14" y="${Y(band[1])}" width="290" height="${Math.max(1, Y(band[0]) - Y(band[1]))}" class="riband"/>` : ""}<polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" class="rilin" stroke-width="2.5"/>${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" class="ridot"/>`).join("")}${lab.map((l, i) => `<text x="${X(i)}" y="116" font-size="10" text-anchor="middle">${l}</text>`).join("")}${band ? `<text x="304" y="${Y(band[1]) - 3}" font-size="10" text-anchor="end" class="rimt">your normal${unit ? " · " + unit : ""}</text>` : ""}</svg>`;
+}
+const riRing = (p, t, s) => `<div class="riring"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" class="ritrk" stroke-width="7"/><circle cx="32" cy="32" r="26" fill="none" class="rilin" stroke-width="7" stroke-dasharray="${163.4 * Math.max(0, Math.min(1, p))} 200" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="14" font-weight="700">${Math.round(Math.min(1, p) * 100)}%</text></svg><b>${t}</b><span>${s}</span></div>`;
+const riKpi = list => `<div class="rikpi">${list.map(([a, b, c, cl]) => `<div><span>${a}</span><b>${b}</b>${c ? `<i class="${cl || ""}">${c}</i>` : ""}</div>`).join("")}</div>`;
+const RI_DAYS = ["D1", "D2", "D3", "D4", "D5", "D6"];
+function riWeekStats(w) {
+  const ds = RI_DAYS.filter(d => dayRows(w, d).length), wr = rows.filter(x => x.week === w), per = [0, 0, 0, 0, 0, 0, 0];
+  ds.forEach(d => { per[DAYI[d]] += dayRows(w, d).reduce((a, x) => a + (num(x.hard) || 0), 0); });
+  return { n: ds.length, done: ds.filter(d => dayRows(w, d).some(loggedSets)).length, hard: wr.reduce((a, x) => a + (num(x.hard) || 0), 0), pr: wr.filter(x => loggedSets(x) && isPR(x)).length, per, bw: num(rv(w, RV.bw)) };
+}
+function riCards(w) {
+  if (!D || w < 1) return [];
+  const out = [], t0 = dailyIndexFor(today0()), i0 = riI0(w), dayIs = k => i0 + k, past = k => dayIs(k) <= t0;
+  const safe = (k, f) => { try { const h = f(); if (h) out.push(h); } catch (e) { console.warn("review card " + k, e); } };
+  // RI1 week report
+  safe(1, () => { const a = riWeekStats(w), b = w > 1 ? riWeekStats(w - 1) : null, d = (x, y) => b ? (x === y ? "same" : riSign(x - y, 0)) : "";
+    return riCard(1, "Week report", b ? `Week ${w} against week ${w - 1}.` : `Week ${w}.`, riKpi([["Sessions", `${a.done} of ${a.n}`, d(a.done, b?.done), a.done >= (b?.done ?? 0) ? "up" : "dn"], ["Hard sets", riNf(a.hard), d(a.hard, b?.hard), ""], ["New bests", a.pr, d(a.pr, b?.pr), a.pr > (b?.pr ?? 0) ? "up" : ""], ["Bodyweight", a.bw != null ? fmtKg(a.bw) + " kg" : "–", b && a.bw != null && b.bw != null ? riSign(a.bw - b.bw) + " kg" : "", ""]])
+      + riBars(a.per, b ? b.per : null, RI_WD.map(x => x[0])) + `<p class="rif">${b ? "Orange bars are hard sets this week. Grey bars are last week." : "Orange bars are hard sets this week."}</p>`); });
+  // RI2 next week's loads
+  safe(2, () => { const seen = new Set(), list = [];
+    for (const d of RI_DAYS) for (const x of dayRows(w + 1, d)) { if (seen.has(x.plain)) continue; seen.add(x.plain); const p = prevDone(x); if (!p) continue; const c = coach(x); if (!c || c.none || c.load == null) continue;
+      const f = p.s.find(z => z.reps !== ""), was = `${fmtKg(num(p.load))} × ${f ? f.reps : "–"}`, nx = `${fmtKg(c.load)} × ${c.reps}`; list.push({ n: nice(x.plain), was, nx, why: c.why || "", chg: was !== nx }); }
+    if (!list.length) return riCard(2, "Next week's loads", "", `<p class="rif">Next week's loads show here once week ${w + 1} has exercises you have done before.</p>`);
+    const ch = list.filter(r => r.chg).length; list.sort((a, b) => b.chg - a.chg);
+    return riCard(2, "Next week's loads", `${ch} of ${list.length} exercises change.`, `<table class="ritab"><tr><th>Exercise</th><th>Last time</th><th>Next week</th><th>Why</th></tr>${list.slice(0, 8).map(r => `<tr><td>${esc(r.n)}</td><td>${esc(r.was)}</td><td${r.chg ? ' class="chg"' : ""}>${esc(r.nx)}</td><td>${esc(r.why)}</td></tr>`).join("")}</table>${list.length > 8 ? `<p class="rif">${list.length - 8} more in Plan.</p>` : ""}`); });
+  // RI3 recovery trend
+  safe(3, () => { const sore = i => { const v = soreFields(i).map(f => num(dval(i, f[0]))).filter(v => v != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    const S = [["HRV · ms", i => num(dval(i, "U")), 2, "ms"], ["Resting HR · bpm", i => num(dval(i, "V")), 2, "bpm"], ["Sleep · h", nightH, 0.3, "h"], ["Soreness · 1 to 5", sore, 0.5, ""]];
+    let any = false; const parts = S.map(([l, get, floor, u]) => { const ys = RI_WD.map((_, k) => past(k) ? get(dayIs(k)) : null); if (ys.some(v => v != null)) any = true;
+      const b = baseStat(Math.min(t0, i0 + 6), get, { floor, need: 7, bad: 1 }), band = b.ready ? [b.centre - b.sd, b.centre + b.sd] : null;
+      return `<div><b class="ril">${l}</b>${riLine(ys, band, RI_WD.map(x => x[0]), u)}</div>`; });
+    return riCard(3, "Recovery trend", any ? "Each line against your normal (shaded band, from your last 5 weeks)." : "", any ? `<div class="rig2">${parts.join("")}</div>` : `<p class="rif">No HRV, resting heart rate, sleep or soreness was logged this week.</p>`); });
+  // RI4 food week
+  safe(4, () => { const kt = num(tgt("Calorie target, now")), pt = num(tgt("Protein target")), K = [], P = []; let kOk = 0, pOk = 0;
+    for (let k = 0; k < 7; k++) { if (!past(k)) continue; const kc = num(dval(dayIs(k), "K")), pr = num(dval(dayIs(k), "L")); if (kc != null) { K.push(kc); if (kt && Math.abs(kc - kt) <= kt * 0.1) kOk++; } if (pr != null) { P.push(pr); if (pt && pr >= pt * 0.9) pOk++; } }
+    if (!K.length && !P.length) return riCard(4, "Food week", "", `<p class="rif">No food was logged this week.</p>`);
+    const av = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, n = Math.max(K.length, P.length);
+    return riCard(4, "Food week", `Days on target out of ${n} logged. Calories count within 10% of the target. Protein counts at 90% of the target or more.`,
+      `${kt || pt ? `<div class="rirings">${kt ? riRing(kOk / Math.max(1, K.length), "Calories", `${kOk} of ${K.length} days`) : ""}${pt ? riRing(pOk / Math.max(1, P.length), "Protein", `${pOk} of ${P.length} days`) : ""}</div>` : ""}`
+      + riKpi([["Average", riNf(av(K)) + " kcal", kt ? "target " + riNf(kt) : ""], ["Protein", riNf(av(P)) + " g", pt ? "target " + riNf(pt) : ""], ["Days logged", `${n} of 7`, ""]])); });
+  // RI5 missed sessions
+  safe(5, () => { const why = settings.rvMiss || {}, miss = !rows.some(x => x.week >= 1 && loggedSets(x)) ? [] : RI_DAYS.filter(d => dayRows(w, d).length && past(DAYI[d]) && dayIs(DAYI[d]) < t0 && !dayRows(w, d).some(loggedSets) && !isDl(w));
+    const st = k => { const d = RI_DAYS.find(z => DAYI[z] === k); if (!d || !dayRows(w, d).length) return "rest"; if (dayRows(w, d).some(loggedSets)) return "done"; return miss.includes(d) ? "miss" : ""; };
+    const strip = `<div class="riweek">${RI_WD.map((n, k) => `<span class="${st(k)}">${n}</span>`).join("")}</div>`;
+    if (!miss.length) return riCard(5, "Missed sessions", "No sessions were missed this week.", strip);
+    return riCard(5, "Missed sessions", `${miss.length} ${miss.length === 1 ? "session was" : "sessions were"} missed this week.`, miss.map(d => { const k = w + "|" + d, nm = String(sessNames[d] || d).split(" - ")[0];
+      return `<div class="rimiss"><div><b>${RI_WD[DAYI[d]]} · ${esc(nm)}</b><span>Tap a reason. It is kept with this week's review.</span></div><div class="richips">${[["busy", "Busy"], ["tired", "Tired"], ["ill", "Not well"], ["travel", "Travel"], ["other", "Other"]].map(([v, l]) => `<button type="button" data-rimiss="${esc(k)}" data-v="${v}" class="${why[k] === v ? "on" : ""}" aria-pressed="${why[k] === v}">${l}</button>`).join("")}</div></div>`; }).join("") + strip); });
+  // RI6 pain check
+  safe(6, () => { const hits = [], side = { l: "left", r: "right", b: "both sides" };
+    for (const d of RI_DAYS) for (const x of dayRows(w, d)) { const m = String(x.flag || "").match(/\bP(\d+)(?:@([\w-]+))?/); if (!m || +m[1] < 1) continue; const [loc, sd] = (m[2] || "").split("-"); hits.push({ v: +m[1], loc, sd, n: nice(x.plain), day: RI_WD[DAYI[d]] }); }
+    let jp = null, jd = ""; for (let k = 0; k < 7; k++) { const v = past(k) ? num(dval(dayIs(k), "BF")) : null; if (v != null && v > 0 && (jp == null || v > jp)) { jp = v; jd = RI_WD[k]; } }
+    if (!hits.length && jp == null) return riCard(6, "Pain check", "", `<p class="rif">No pain was logged this week.</p>`);
+    hits.sort((a, b) => b.v - a.v); const top = hits[0], MAP = { shoulder: "Shoulders", elbow: "Triceps", wrist: "Forearms", neck: "Neck", back: "Lower back", hip: "Glutes", knee: "Quads" }, g = top && MAP[top.loc];
+    const fig = g ? `<div class="ribody">${bodySVG(null, { nohit: true, sel: g }).replace(/(<path d="[^"]+" fill=")(?!url\(#gsh)[^"]*(" stroke="var\(--card\)" stroke-width="3"\/>)/g, "$1var(--red)$2")}</div>` : "";
+    const head = top ? `${esc(top.loc ? PAINLOC[top.loc] || top.loc : "Pain")}${top.sd ? " (" + side[top.sd] + ")" : ""} · ${top.v} of 10 on ${top.day}` : `Worst joint pain ${jp} of 10 on ${jd}`;
+    return riCard(6, "Pain check", `${hits.length ? hits.length + (hits.length === 1 ? " lift" : " lifts") + " had pain logged this week." : "Pain from your evening check-out."}`,
+      `<div class="ripain${fig ? "" : " nofig"}">${fig}<div><b>${head}</b><ul>${hits.map(h => `<li>${esc(h.n)} on ${h.day}: pain ${h.v} of 10${h.loc ? ", " + esc((PAINLOC[h.loc] || h.loc).toLowerCase()) + (h.sd ? " " + side[h.sd] : "") : ""}</li>`).join("")}${jp != null && hits.length ? `<li>Worst joint pain at check-out: ${jp} of 10 on ${jd}</li>` : ""}</ul>${hits.some(h => h.v >= 4) ? `<p class="rif">Next time, the coach holds the load on a lift with pain 4 or more, or offers its first alternative.</p>` : ""}</div></div>`); });
+  // RI7 deload check (the R7 signs)
+  safe(7, () => { const cut = goalMode() === "cut", i = rvEndIdx(w), lifts = liftTrend(w, cut ? 0.05 : 0.025), sup = r7Support(i); let chk = 0; for (let k = i - 13; k <= i; k++) if (k >= 0 && num(dval(k, "AZ")) != null) chk++;
+    const s1 = lifts.length >= 2, s2 = sup >= 7, met = s1 + s2, sug = deloadSug(w), nxt = [9, ...(settings.deloadW || [])].filter(v => v > w).sort((a, b) => a - b)[0];
+    const arc = met / 2, ang = Math.PI * (1 - arc), ex = 100 + 80 * Math.cos(ang), ey = 100 - 80 * Math.sin(ang);
+    return riCard(7, "Deload check", "A deload is suggested when 2 signs show together.", `<div class="rigauge"><svg viewBox="0 0 200 110" role="img" aria-label="${met} of 2 signs"><path d="M20 100 A80 80 0 0 1 180 100" fill="none" class="ritrk" stroke-width="16"/>${met ? `<path d="M20 100 A80 80 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" class="rilin" stroke-width="16"/>` : ""}<text x="100" y="92" text-anchor="middle" font-size="30" font-weight="700">${met}</text><text x="100" y="108" text-anchor="middle" font-size="10" class="rimt">of 2 signs</text></svg>
+      <div><ul class="richk"><li class="${s1 ? "on" : ""}">Lifts down ${cut ? "5" : "2.5"}% or more: ${lifts.length} (2 needed)</li><li class="${s2 ? "on" : ""}">Low readiness or short sleep: ${sup} of 14 days (7 needed)</li><li class="${chk >= 10 ? "on" : ""}">Readiness check-ins: ${chk} of 14 days (10 needed)</li></ul>
+      <p class="rif">${sug && sug.on ? `A deload is set for week ${sug.on}.` : sug ? `A deload is suggested for week ${sug.next}. Answer it in the Sunday review above.` : `No deload is suggested this week.`}${nxt && !(sug && (sug.on || sug.next) === nxt) ? ` Your next planned deload is week ${nxt}.` : ""}</p></div></div>`); });
+  // RI8 goal progress
+  safe(8, () => { const P = plData(), M = plMeet(), cfg = plCfg(), sw = num(tgt("Start bodyweight")), bw = num(dval(Math.min(t0, i0 + 6), "J")) ?? num(rv(w, RV.bw)), list = [];
+    if (bw != null) list.push(`<div><span>Bodyweight</span><div class="rinb">${sw != null ? `Start ${fmtKg(sw)} kg · ${riSign(bw - sw)} kg` : ""}</div><b>${fmtKg(bw)} kg</b></div>`);
+    for (const k of PL_KEYS) { const o = P[k]; if (!o) continue; const g = plGoal(o), p = Math.min(1, o.e1 / g); list.push(`<div><span>${PL_NAME[k]}</span><div class="ribar"><i style="width:${(p * 100).toFixed(1)}%"></i></div><b>${plKg(o.e1)} of ${plKg(g)} kg</b></div>`); }
+    if (!list.length && !M) return "";
+    return riCard(8, "Goal progress", P.squat || P.bench || P.deadlift ? "Estimated max against your goal for each lift." : "", `<div class="rigoal">${list.join("")}</div>${M ? `<div class="rimeet"><b>${esc(cfg.name || "Your meet")}${cfg.fed ? " · " + esc(cfg.fed) : ""}</b><span>${M.date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · ${M.weeks} ${M.weeks === 1 ? "week" : "weeks"} left</span></div>` : `<p class="rif"><a href="#progress/pl">Add a meet in SBD</a></p>`}`); });
+  // RI9 block progress
+  safe(9, () => { const N = Math.max(0, ...rows.map(x => x.week).filter(v => v >= 1)); if (!N) return ""; const left = N - w, dls = [...Array(N)].map((_, k) => k + 1).filter(v => v > w && isDl(v));
+    return riCard(9, "Block progress", `Week ${w} of ${N}.`, `<div class="riblock" style="--n:${N}">${[...Array(N)].map((_, k) => { const v = k + 1; return `<span class="${v < w ? "done" : v === w ? "now" : ""}${isDl(v) ? " dl" : ""}">W${v}${isDl(v) ? "<small>deload</small>" : ""}</span>`; }).join("")}</div><p class="rif">${left > 0 ? `${left} ${left === 1 ? "week" : "weeks"} left in this block.` : "This is the last week of the block."}${dls.length ? ` Week ${dls[0]} is a deload week.` : ""}</p>`); });
+  // RI10 focus for next week
+  safe(10, () => { const f = (settings.rvFocus || {})[w + 1] || "", pt = num(tgt("Protein target")), opts = [pt ? `Protein: ${riNf(pt)} g a day` : "Protein every day", "Sleep 7 hours or more", "Log every set", "8,000 steps a day", "Weigh in every morning"];
+    return riCard(10, "Focus for next week", "Pick one. Today shows it every day next week.", `<div class="richips big">${opts.map(o => `<button type="button" data-rifoc="${w + 1}" data-v="${esc(o)}" class="${f === o ? "on" : ""}" aria-pressed="${f === o}">${esc(o)}</button>`).join("")}</div><input class="rifown" data-rifown="${w + 1}" placeholder="Or type your own" maxlength="60" value="${opts.includes(f) ? "" : esc(f)}" aria-label="Your own focus">${f ? `<div class="riprev"><span>On Today next week</span><b>Focus: ${esc(f)}</b></div>` : ""}`); });
+  // RI11 cardio week
+  safe(11, () => { const c = (() => { try { return cardioPlan(); } catch (e) { return null; } })(), mins = ww => RI_WD.map((_, k) => { const iso = isoDay(dateForIndex(riI0(ww) + k)); return Math.round((D.cardio || []).filter(r => r && r[0] === iso && num(r[2]) > 0).reduce((a, r) => a + num(r[2]), 0)); });
+    const a = mins(w), b = w > 1 ? mins(w - 1) : null, tot = a.reduce((x, y) => x + y, 0); if (!tot && !c) return "";
+    const isoA = isoDay(dateForIndex(i0)), isoB = isoDay(dateForIndex(i0 + 7)), hard = (D.cardio || []).filter(r => r && r[0] >= isoA && r[0] < isoB && r[3] === "hard" && num(r[2]) > 0).length;
+    return riCard(11, "Cardio week", c ? "Against your cardio plan." : "", `${c ? `<div class="rirings">${riRing(tot / Math.max(1, c.lvl), "Minutes", `${tot} of ${c.lvl}`)}${c.hardOn ? riRing(hard / Math.max(1, c.hardN), "Hard sessions", `${hard} of ${c.hardN}`) : ""}</div>` : riKpi([["Minutes", tot, ""], ["Hard sessions", hard, ""]])}${riBars(a, b, RI_WD.map(x => x[0]))}<p class="rif">${b ? "Orange bars are minutes this week. Grey bars are last week." : "Orange bars are minutes this week."}</p>`); });
+  // RI12 photo and tape compare
+  safe(12, () => { const T = tapeRows().filter(t => tMean(t) != null && t.week <= w), wks = [...new Set(T.map(t => t.week))].sort((a, b) => a - b); if (!wks.length && !settings.drive) return "";
+    const lw = wks[wks.length - 1], ow = wks.filter(v => v <= lw - 4).pop() ?? wks[0], at = (s, v) => T.find(t => t.site === s && t.week === v), sites = [...new Set(T.filter(t => t.week === lw).map(t => t.site))];
+    const tab = wks.length > 1 && lw !== ow ? `<table class="ritab"><tr><th>Tape, cm</th><th>Week ${ow}</th><th>Week ${lw}</th><th>Change</th></tr>${sites.map(s => { const a = at(s, ow), z = at(s, lw); if (!a || !z) return ""; const d = tMean(z) - tMean(a); return `<tr><td>${esc(s)}</td><td>${fmtKg(tMean(a))}</td><td>${fmtKg(tMean(z))}</td><td>${riSign(d)}</td></tr>`; }).join("")}</table>` : `<p class="rif">${wks.length ? "One tape reading so far. The next one shows the change." : "No tape readings yet."} <a href="#progress/body">Measure</a></p>`;
+    return riCard(12, "Photo and tape compare", wks.length > 1 && lw !== ow ? `Week ${lw} against week ${ow}.` : "", `${settings.drive ? `<div class="chips eq" style="--n:3" data-ppose>${["front", "side", "back"].map(p => `<button type="button" data-v="${p}" class="${ppose === p ? "on" : ""}">${p[0].toUpperCase() + p.slice(1)}</button>`).join("")}</div><div class="pcmp riphoto" id="pcmp"><div class="sk" style="height:220px"></div></div><p class="rif">First and latest photo.</p>` : ""}${tab}`); });
+  // RI13 month review: on the last Sunday of the month
+  safe(13, () => { const sun = dateForIndex(i0 + 6), nx = new Date(sun.getTime() + 7 * dayMs); if (sun.getMonth() === nx.getMonth()) return "";
+    const ws = []; for (let v = w; v >= 1; v--) { if (dateForIndex(riI0(v) + 6).getMonth() !== sun.getMonth()) break; ws.unshift(v); }
+    const S = ws.map(riWeekStats), sum = f => S.reduce((a, s) => a + f(s), 0), bws = ws.map(v => num(rv(v, RV.bw))), bv = bws.filter(v => v != null), mon = sun.toLocaleDateString("en-GB", { month: "long" });
+    return riCard(13, "Month review", `${mon}: weeks ${ws[0]} to ${ws[ws.length - 1]}.`, riKpi([["Sessions", `${sum(s => s.done)} of ${sum(s => s.n)}`], ["New bests", sum(s => s.pr)], ["Hard sets", riNf(sum(s => s.hard))], ["Bodyweight", bv.length > 1 ? riSign(bv[bv.length - 1] - bv[0]) + " kg" : bv.length ? fmtKg(bv[0]) + " kg" : "–"]])
+      + (bv.length > 1 ? riLine(bws, null, ws.map(v => "W" + v), "kg") + `<p class="rif">Weekly average bodyweight, ${mon}.</p>` : "")); });
+  // RI14 past reviews
+  safe(14, () => { const G = reviewGroups(), li = [];
+    for (let v = w - 1; v >= 1 && li.length < 6; v--) { const ds = G.map(([g, , dec]) => [g, rv(v, dec)]).filter(([, d]) => d), note = rv(v, "BP"); if (!ds.length && !note) continue;
+      li.push(`<li><button type="button" data-riwk="${v}"><b>Week ${v}${rv(v, 1) ? " · " + esc(rv(v, 1)) : ""}</b><span>${ds.map(([g, d]) => esc(String(d).toUpperCase()) + " " + esc(g)).join(" · ")}${note ? (ds.length ? ". " : "") + esc(note) : ""}</span><i aria-hidden="true">›</i></button></li>`); }
+    return li.length ? riCard(14, "Past reviews", "Earlier weeks, newest first.", `<ul class="rilist">${li.join("")}</ul>`) : ""; });
+  return out;
+}
+const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; return f ? `<section class="card rvfocus"><span>Focus this week</span><b>${esc(f)}</b></section>` : ""; };
+document.addEventListener("click", ev => {
+  const m = ev.target.closest("[data-rimiss]"), f = ev.target.closest("[data-rifoc]"), wb = ev.target.closest("[data-riwk]");
+  if (m) { const o = settings.rvMiss = Object.assign({}, settings.rvMiss), k = m.dataset.rimiss; if (o[k] === m.dataset.v) delete o[k]; else o[k] = m.dataset.v; saveSettings(); render(); }
+  else if (f) { const o = settings.rvFocus = Object.assign({}, settings.rvFocus), k = f.dataset.rifoc; if (o[k] === f.dataset.v) delete o[k]; else o[k] = f.dataset.v; saveSettings(); render(); }
+  else if (wb) { pWeek = +wb.dataset.riwk; render(); scrollTo(0, 0); }
+});
+document.addEventListener("change", ev => { const i = ev.target.closest?.("[data-rifown]"); if (!i) return; const o = settings.rvFocus = Object.assign({}, settings.rvFocus), v = i.value.trim().slice(0, 60); if (v) o[i.dataset.rifown] = v; else delete o[i.dataset.rifown]; saveSettings(); render(); });
 function viewProgress() {
   if (pWeek == null) pWeek = progWeekDefault();
   const w = pWeek;
@@ -3136,12 +3264,12 @@ function viewProgress() {
     </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [recStrip(recs), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review] }[sub];
+  const pick = { overview: [recStrip(recs), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review, ...riCards(w)] }[sub];
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:4" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ["compete", "Compete"], ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join("");
   if (sub === "strength") $("view").dataset.stt = stTab; else delete $("view").dataset.stt;
   if (sub === "strength") gemsOn($("view"));
-  if (sub === "body" && settings.drive) drawPhotos();
+  if ((sub === "body" || sub === "review") && settings.drive) drawPhotos();
 }
 
 /* D15 = DB3 (Kyle 16 Dec): badges as family tiles. One tile per family: tier word, a dot per tier (up to 12 shown), the next
@@ -3848,6 +3976,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.186.0", "2026-12-18", "Progress > Review shows 14 cards on your week: loads, recovery, food, pain, goals, focus and more."],
   ["1.185.0", "2026-12-18", "On a phone, Today shows four progress rings and your day as a timeline of boxes that you tap to open."],
   ["1.184.0", "2026-12-18", "Progress shows your records as one thin strip, and a new badge appears as a small tab at the top."],
   ["1.183.0", "2026-12-18", "On a phone, Plan > Program shows your days as cards, and you can hold an exercise to move it."],
