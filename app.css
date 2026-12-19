@@ -2331,12 +2331,14 @@ html[data-motion=less] :is(.holdm a,.holds,.holdh,.holdg,.tabs a.holding svg){tr
 .obtip{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15px;line-height:1.4;color:var(--ink)}
 .obtip b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc,var(--mut));margin-bottom:3px}
 /* Training styles (19 Dec): setup page, cardio page, Train switch. Colours: STYLES in app.js */
-.sty-power{--sc:#FF5A1F;--se:#F15912}.sty-pump{--sc:#E11D48;--se:#FFAAB7}.sty-engine{--sc:light-dark(#0369A1,#0EA5C6);--se:#0C6B87}.sty-body{--sc:light-dark(#15803D,#4ADE80);--se:#F5FFF7}.sty-iron{--sc:light-dark(#64748B,#CBD5E1);--se:#023660}.sty-grind{--sc:light-dark(#5B6577,#7C879C);--se:#15002D}
-/* colour-vision modes: each style is a gradient from its colour to its step on an effort ladder (light = least taxing: Calisthenics,
-   Muscle, Strength, Endurance, Hybrid, Conditioning). Measured with the Machado 2009 matrices: no two styles closer than dE 20 at
-   both ends in red-weak, green-weak or blue-yellow. Greyscale leaves Strength and Endurance close, so Endurance gets the dashed edge (B13). */
+.sty-power{--sc:#FF5A1F;--se:#FEAF94}.sty-pump{--sc:#E11D48;--se:#FCFCFC}.sty-engine{--sc:light-dark(#0369A1,#0EA5C6);--se:#0C6B87}.sty-body{--sc:light-dark(#15803D,#4ADE80);--se:#32AC5A}.sty-iron{--sc:light-dark(#64748B,#CBD5E1);--se:#023660}.sty-grind{--sc:light-dark(#5B6577,#7C879C);--se:#15002D}
+/* colour-vision modes (Kyle 19 Dec 20:52): each style is a gradient from its colour to a step on a light-to-dark ladder in
+   colour order (Muscle red, Strength orange, Calisthenics green, Endurance cyan, Hybrid blue, Conditioning violet), and the
+   style lists follow that order. Measured with the Machado 2009 matrices: no two styles closer than dE 20 at both ends in
+   red-weak, green-weak or blue-yellow. Greyscale leaves Strength and Calisthenics close, so Calisthenics gets the dashed edge (B13). */
+html[data-cv] .sty-pump{order:1}html[data-cv] .sty-power{order:2}html[data-cv] .sty-body{order:3}html[data-cv] .sty-engine{order:4}html[data-cv] .sty-iron{order:5}html[data-cv] .sty-grind{order:6}
 [class*=sty-]{--sg:var(--sc)}html[data-cv] [class*=sty-]{--sg:linear-gradient(90deg,var(--sc),var(--se))}
-html[data-cv=grey] .obsty.sty-engine,html[data-cv=grey] .op-sty.sty-engine{border-style:dashed}html[data-cv=grey] .trsw .sty-engine::after{background:repeating-linear-gradient(90deg,var(--sc) 0 6px,transparent 6px 10px)}
+html[data-cv=grey] .obsty.sty-body,html[data-cv=grey] .op-sty.sty-body{border-style:dashed}html[data-cv=grey] .trsw .sty-body::after{background:repeating-linear-gradient(90deg,var(--sc) 0 6px,transparent 6px 10px)}
 html[data-cv] .op-sty{border-left-color:transparent;background:var(--sg) left/8px 100% no-repeat,var(--card)}
 .obstyles{display:grid;gap:8px}
 .obsty{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:60px;padding:8px 12px 8px 18px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer;overflow:hidden}

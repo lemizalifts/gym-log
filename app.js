@@ -5834,7 +5834,7 @@ const GOALS = [
    Machado 2009 colour-vision simulation; where two look the same to one type, the second gets stripes (B13 rule).
    [key, name (one word, Kyle 19 Dec 19:56), card type, line, colour] */
 /* colours (Kyle 19 Dec 20:40): close to each card type's Card Lab colour, never two styles alike, and Strength keeps the theme orange.
-   Colour-vision modes draw each style as a gradient from this colour to a step on a light-to-dark ladder ordered by effort (app.css). */
+   Colour-vision modes draw each style as a gradient from this colour to a step on a light-to-dark ladder in colour order (app.css). */
 const STYLES = [
   ["power", "Strength", "Power", "Lift heavier: powerlifting and strength.", "#FF5A1F"],
   ["pump", "Muscle", "Pump", "Build size and shape with gym weights.", "#E11D48"],
