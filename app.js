@@ -1157,7 +1157,7 @@ function viewToday() {
     const nowK = !isToday ? "" : hr < 11 ? "morning" : hr < 19 ? "session" : "day";
     const ring = (k, label, n, tot, txt) => `<div class="c-${k}">${tRing(n, tot)}<span><b>${label}</b><em>${txt || n + " of " + tot}</em></span></div>`;
     const rings = [secH.morning ? ring("morning", "Morning", ...secCount(i, "morning")) : "", pcode ? ring("session", "Session", sdone ? 1 : 0, 1, sdone ? "Done" : "To do") : "", secH.training ? ring("training", "Training", ...secCount(i, "training")) : "", secH.day ? ring("day", "Food", ...secCount(i, "day")) : ""].join("");
-    const fin = k => k === "session" ? sdone : (([n, t]) => t > 0 && n === t)(secCount(i, k));   // Kyle 19 Dec: a step's dot is filled when that step is done, hollow until then
+    const fin = k => k === "session" ? (pcode ? sdone : allDone) : (([n, t]) => t > 0 && n === t)(secCount(i, k));   // Kyle 19 Dec: a step's dot is filled when that step is done, hollow until then
     const node = (k, time, body) => body ? `<div class="tnode c-${k}${k === nowK ? " now" : ""}${fin(k) ? " done" : ""}" data-node="${k}"><div class="tdot"></div><div class="ttime">${time}${k === nowK ? " · now" : ""}</div><div class="tslot">${body}</div></div>` : "";
     h = lead + `<div class="tprog" role="img" aria-label="Today's progress: ${parts.filter(q => q[1]).length} of ${parts.length} parts done"><div class="tprogr">${rings}</div></div>
       <div class="tline">${node("morning", "Morning", secH.morning)}${node("session", pcode ? "Session" : "Plan", planH)}${node("training", "After the session", secH.training)}${node("day", "Evening", (secH.day || "") + notes.card)}</div>`;
