@@ -967,7 +967,7 @@ function field(i, f) {
   const im = type === "int" ? "numeric" : (type === "text" || type === "time") ? "text" : "decimal";
   const extra = [];
   if (o.auto) { const a = dval(i, o.auto); if (a !== "") extra.push(`${o.autoL}: <b>${esc(a)}</b>`); }
-  if (o.target) { const t = tgt(o.target); if (t !== "") extra.push(`${o.targetL || "Target"}: <b>${esc(t)}</b>`); }
+  if (o.target) { const t = tgt(o.target); if (t !== "") extra.push(`${o.targetL || "Target"}: <b>${esc(isFinite(t) && String(t).trim() !== "" ? (+t).toLocaleString("en-GB") : t)}</b>`); }
   if (type === "text") ctl = `<input id="${id}" type="text" class="txt" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">`;
   else if (type === "time") ctl = `<input id="${id}" type="time" data-col="${col}" data-type="${type}" value="${esc(v)}">`;
   else if (type === "hours") {   // two number boxes: the iPhone number pad has no ":" key
@@ -2312,7 +2312,7 @@ async function gymCheck() {
       if (n && cur && n.id === cur.id) { gymDone(); trainHeader(); return; }
       gymQ = n ? { k: "back", g: n } : { k: "new", pos }; trainHeader(); return; } }
   const lastDi = Math.max(-1e9, ...rows.filter(loggedSets).map(dIndexOf));
-  if (cur && dailyIndexFor(today0()) - lastDi >= 3) { gymQ = { k: "same", g: cur }; trainHeader(); }
+  if (cur && lastDi > -1e9 && dailyIndexFor(today0()) - lastDi >= 3) { gymQ = { k: "same", g: cur }; trainHeader(); }
 }
 function gymBar() {
   const g = gymNow(), q = gymQ, B = (a, l, cls = "btn alt") => `<button type="button" class="${cls}" data-gym="${a}">${esc(l)}</button>`;
@@ -2837,7 +2837,7 @@ function startRest(x, k) {
   const p = prog[x.plain] || {}, rs = dayRows(week, day), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
   const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
   // short names: the full name ran past two lines on a phone and ended in "…"
-  let txt = x.sets - loggedSets(x) > 0 ? "Set " + (loggedSets(x) + 1) + " next · " + shortName(x) : "Exercise done · next exercise";
+  let txt = x.sets - loggedSets(x) > 0 ? "Set " + (loggedSets(x) + 1) + " next · " + shortName(x) : rs.some(y => y !== x && loggedSets(y) < y.sets) ? "Exercise done · next exercise" : "Last exercise done";
   // in a group: no rest inside a round (a short walk), the plan's rest after the round. Smart rest does not apply.
   const nx = ssNext(x), kind = nx && nx.n > 2 ? "Giant set" : "Superset";
   if (nx) txt = nx.round ? "Round done · rest, then " + shortName(nx.y) : kind + " · straight into " + shortName(nx.y);
@@ -4059,7 +4059,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
   ["1.196.0", "2026-12-19", "Setup on a computer asks the same questions as the phone, with your Today screen filling in beside it."],
-  ["1.195.0", "2026-12-19", "You now has a profile card at the top, and the load box shows a Held tag when the coach keeps your load."],
+  ["1.195.0", "2026-12-19", "The You page now has a profile card at the top, and the load box shows a Held tag when the coach keeps your load."],
   ["1.194.0", "2026-12-19", "The feedback box shows the kinds again, with a mic in the text box to speak your note."],
   ["1.193.0", "2026-12-19", "You can speak a feedback note instead of typing it, and you no longer need to pick a kind."],
   ["1.192.0", "2026-12-19", "When you change the week in Plan, the whole week slides across as one piece."],
@@ -4126,7 +4126,7 @@ function pracBar() {
    reads the page at sign-in, so the line is only for people who were here before the change. */
 const PRIVACY_AT = "2026-12-19", PRIVACY_WHAT = "If you speak a feedback note, your browser turns it into text, and some browsers send the sound to their maker to do it. The app keeps only the text.";
 const privacyLine = () => !ls.get("gl.onboarded") || ls.get("gl.privacySeen", "") >= PRIVACY_AT ? "" :
-  `<div class="privline"><span>The privacy page changed on 17 December 2026. ${esc(PRIVACY_WHAT)}</span><a href="privacy.html" target="_blank" rel="noopener" data-act="privseen">Read it</a><button type="button" class="x" data-act="privseen" aria-label="Close">×</button></div>`;
+  `<div class="privline"><span>The privacy page changed on ${new Date(PRIVACY_AT + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. ${esc(PRIVACY_WHAT)}</span><a href="privacy.html" target="_blank" rel="noopener" data-act="privseen">Read it</a><button type="button" class="x" data-act="privseen" aria-label="Close">×</button></div>`;
 const pracOffer = () => !featOn("practice") || PRACTICE || ls.get("gl.practiceAsked") || !ls.get("gl.onboarded") || (D?.log || []).some(r => (r[8] || "") !== "") ? "" :
   `<section class="card pracoffer"><h2>Do you want a guided practice session?</h2><p class="sub">It shows how to log a set, rest, swap and finish, with light weights. Nothing is saved to your sheet.</p><div class="ssbtns"><button type="button" class="btn" data-act="pracgo">Start practice</button><button type="button" class="btn alt" data-act="pracno">No thanks</button></div></section>`;
 function viewMe() {
@@ -4883,7 +4883,7 @@ function nutshell() {
     <div class="kpi"><div class="v">${mins ?? "–"}</div><div class="l">Minutes</div></div>
     <div class="kpi"><div class="v">${(vol / 1000).toFixed(1)}</div><div class="l">Tonnes moved</div></div></div>
     ${sdTime(m)}
-    ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))} · ${esc(fmtL(mk(x), num(x.load) || 0))} × ${esc(x.s[0].reps)}</span>`).join("")}</div>` : `<div class="prs"><b>No new bests</b><span>No lift went above your best today.</span></div>`}
+    ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))} · ${esc(fmtL(mk(x), num(x.load) || 0))} × ${esc(x.s[0].reps)}</span>`).join("")}</div>` : rows.some(y => !rs.includes(y) && loggedSets(y)) ? `<div class="prs"><b>No new bests</b><span>No lift went above your best today.</span></div>` : ""}
     ${(eqs => eqs.length ? `<div class="eqs">${eqs.map(t => `<p>${esc(t)}</p>`).join("")}</div>` : "")(equivalents(rs, "s|" + sessKey()))}
     ${(ru => ru.length ? `<div class="rankup"><div class="nutlabel">Rank up</div>${ru.map(r => `<div class="rurow">${badgeSVG(r.k, 34)}<b>${esc(r.g)}</b><span>${esc(r.label)}</span></div>`).join("")}</div>` : "")(rankUps())}
     <div class="ssbtns" style="margin-top:18px"><button type="button" class="btn alt" data-act="shareSession">Share</button><button type="button" class="btn alt" data-act="sticker">Sticker</button><button type="button" class="btn" data-act="nutclose">Done</button></div></div>`;
@@ -6125,7 +6125,7 @@ function obChipList() {
   const at = k => OB.indexOf(k), out = [], add = (k, t) => { if (ob.step > at(k) && t) out.push([k, String(t)]); };
   add("name", ob.name.trim().split(/\s+/)[0]); add("age", ob.age ? ob.age + " y" : "");
   add("height", ob.hu === "ftin" ? (f => f[0] + " ft " + f[1])(cmToFtIn(ob.hcm)) : Math.round(ob.hcm) + " cm");
-  add("weight", ob.wu === "lb" ? Math.round(ob.wkg / 0.45359237) + " lb" : ob.wu === "st" ? (v => v[0] + " st " + v[1])(kgToStLb(ob.wkg)) : Math.round(ob.wkg) + " kg");
+  add("weight", ob.wu === "lb" ? Math.round(ob.wkg / 0.45359237) + " lb" : ob.wu === "st" ? (v => v[0] + " st " + v[1])(kgToStLb(ob.wkg)) : Math.round(ob.wkg * 10) / 10 + " kg");
   add("goals", ob.goals.length > 1 ? ob.goals.length + " goals" : (GOALS.find(g => g[0] === ob.goals[0]) || [])[1]); add("sched", ob.wdays.length ? ob.wdays.length + " days" : "");
   return out;
 }
@@ -6389,7 +6389,7 @@ const obpLoad = () => obpApi ? Promise.resolve(true) : new Promise(res => {
   const s = document.createElement("script"); s.src = "obpc.js?v=" + (CFG.version || "");
   s.onload = () => { try {
     obpApi = window.GN_OBPC({ get ob() { return ob; }, get obInstall() { return obInstall; }, set obInstall(v) { obInstall = v; }, get reduceMotion() { return reduceMotion; },
-      $, esc, ls, settings, dayMs, ACTIVITY, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, OB_EXP, OB_FOCUS, OB_MUSCLES, SKINS, SPLITS, SPLIT_DAYS, WDN3,
+      $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, OB_EXP, OB_FOCUS, OB_MUSCLES, SKINS, SPLITS, SPLIT_DAYS, WDN3,
       applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx });
     res(true); } catch (e) { res(false); } };
   s.onerror = () => res(false); document.head.append(s); });
@@ -7379,7 +7379,7 @@ function factLines(f, L, nm, rnd, seen, key) {
     coins: () => coin && take([{ th: ["coins"], t: `Today's ${nfmt(T)} tonnes is the same weight as ${coin[0]} worth ${(v => coin[3](v >= 1e6 ? nfmt(v / 1e6) + " million" : v >= 1000 ? Number(v.toPrecision(2)).toLocaleString("en-GB") : nfmt(v)))(f.ton * 1000 / coin[1] * coin[2])}.` }]),
     next: () => { const it = P(ALL).filter(i => i.v >= 10000 && i.v > L.life).sort((a, b) => a.v - b.v)[0]; if (!it) return null; const s = Math.ceil((it.v - L.life) / f.ton); return s <= 150 && take([{ th: [it.th], t: `Your all-time total is ${nfmt(L.life / 1000)} tonnes. With ${s} more session${s > 1 ? "s" : ""} like today, it will be more than the weight of ${one(it)} (${nfmt(it.v / 1000)} t).` }]); },
     pyramid: () => { const b = L.life / 1000 / BLOCK_T; let k = 0; while (PYR(k + 1) <= b) k++; if (!k) return null; const s = Math.ceil((PYR(k + 1) - b) * BLOCK_T * 1000 / f.ton);
-      return take([{ th: ["pyramid"], t: `Your all-time total equals ${nfmt(b)} Great Pyramid blocks (about ${BLOCK_T} t each), which is enough for a pyramid of ${k} layers. You need ${s} more session${s > 1 ? "s" : ""} like today for layer ${k + 1}.` }]); },
+      return take([{ th: ["pyramid"], t: `Your all-time total equals ${nfmt(b)} Great Pyramid blocks (about ${BLOCK_T} t each), which is enough for a pyramid of ${k} layer${k === 1 ? "" : "s"}. You need ${s} more session${s > 1 ? "s" : ""} like today for layer ${k + 1}.` }]); },
     climb: () => { const h = f.ton * 0.5 / f.bw; return take(P(EQH).map(it => ({ it, n: h / it.v })).filter(c => c.n >= 0.25 && c.n <= 20).map(c => ({ th: [c.it.th], t: `The work from today's session would lift your body about ${nfmt(h)} m. That is ${frac(c.n)} the height of ${c.it.n}.` }))); },
     walk: (km, scope) => take(P(ROUTES).flatMap(({ go, km: len, th, part }) => { const r = km / len, head = `${scope} about ${nfmt(km)} km. `;
       if (r >= 1 && r <= 10) return [{ th: [th], v: len, t: head + `That is ${go} ${r < 1.08 ? "once" : Math.abs(r - 2) < 0.08 ? "twice" : howMany(r, { s: "time", p: "times" })}.` }];
@@ -8770,13 +8770,13 @@ function pbWeekly(plan, w) { const t = {}; Object.keys(PB_GROUPS).forEach(g => t
 function viewBuilder() {
   if (!pb) pb = { o: pbDefaults(), plan: null };
   const o = pb.o, ch = (key, opts, multi, cols) => `<div class="chips ${multi ? "" : "eq"}" ${multi ? "" : `style="--n:${cols || opts.length}"`} data-pb="${key}" ${multi ? 'data-multi="1"' : ""}>${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${(multi ? o[key].includes(v) : String(o[key]) === String(v)) ? "on" : ""}">${l}</button>`).join("")}</div>`;
-  let h = `<section class="card"><h2>Build a new block</h2><p class="sub">Answers in, a full block out: weekly sets per muscle, exercises from your Library, a ramp to the peak and a deload. Same rules as your current plan.</p>
+  let h = `<section class="card"><h2>Build a new block</h2><p class="sub">Answers in, a full block out: weekly sets per muscle, exercises from your Library, a ramp to the peak and a deload.${rows.length ? " Same rules as your current plan." : ""}</p>
     <div class="pbq"><label>Training age</label>${ch("exp", [["new", "Under 1 yr"], ["int", "1–3 yrs"], ["adv", "3+ yrs"]])}</div>
     <div class="pbq"><label>Days a week</label>${ch("days", [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]])}</div>
     <div class="pbq"><label>Minutes a session</label>${ch("mins", [[45, "45"], [60, "60"], [75, "75"], [90, "90"]])}</div>
     <div class="pbq"><label>Equipment</label>${ch("kit", Object.entries(KITS), false, 2)}</div>
     <div class="pbq"><label>Priority muscles <span class="u">up to 3</span></label>${ch("pri", PB_PRI.map(([l]) => [l, l]), true)}</div>
-    <div class="pbq"><label>Any existing issues? <span class="u">Pick the kind of issue, then where. Active pain: the block leaves out lifts that load it. Change it any time in You.</span></label>${issuesHTML()}</div>
+    <div class="pbq"><label>Any existing issues? <span class="u">Pick the kind of issue, then where. Active pain: the block leaves out lifts that load it. Change it any time in Profile.</span></label>${issuesHTML()}</div>
     <div class="pbq"><label>Block length <span class="u">weeks, deload included</span></label>${ch("weeks", [[6, "6"], [8, "8"], [9, "9"], [12, "12"]])}</div>
     <button type="button" class="btn full pbgo" data-act="pbbuild">Build the block</button></section>`;
   h += nbCard() + sharePlanCard();
@@ -8787,7 +8787,7 @@ function viewBuilder() {
     h += `${gm ? `<section class="card" id="pbgoal"><h2>Your goal</h2><p class="sub">${gm === "strength" ? "Get stronger is your first goal, so compound lifts are at 5–8 reps with 2.5–3 min rest. Heavy loads build strength best. Accessory lifts keep the muscle-building ranges." : "Lose fat leads your goals. The plan keeps its sets and effort; in the Sunday review the coach will hold sets, not add them, while you are in a deficit. Your loads still go up when your reps allow."}</p></section>` : ""}${p.warn.length ? `<section class="card warnc">${p.warn.map(t => `<p>${esc(t)}</p>`).join("")}</section>` : ""}
       <section class="card"><h2>Weekly sets per muscle</h2><p class="sub">Fractional sets (indirect work counts half). Week 1 → peak → deload.</p><div class="pbvol">${Object.keys(PB_GROUPS).map(g => `<div class="${p.priG.includes(g) ? "pri" : ""}"><b>${g}</b><span>${Math.round(w1[g])} → ${Math.round(wp[g])} → ${Math.round(wd[g])}</span></div>`).join("")}</div></section>
       <section class="card"><h2>Sessions</h2><p class="sub">Sets shown as week 1 → peak. Week 1 is at RIR 2 to find your loads.</p>${p.ses.map((s, si) => `<details class="pbs"><summary><b>${esc(s.code)} · ${esc(s.name)}</b><span>${s.ex.length} exercises · ~${s.mins} min</span></summary><div class="plist">${s.ex.map((x, k) => `<div class="pbx"><b>${esc(nice(x.name))}</b><span>${p.weeks[0].sessions[si].ex[k].sets}→${x.peak} × ${esc(x.reps)} · RIR ${esc(x.rir)} · ${esc(x.rest)}</span></div>`).join("")}</div></details>`).join("")}</section>
-      <section class="card"><h2>Use it</h2><p class="sub">${settings.sheetMode === "own" ? "Use as my plan replaces your current plan now. " : ""}Save to my sheet writes the whole block, week by week, to a \"Next block\" tab. It does not touch your current plan. When this block is finished, \"Start the next block\" on this page puts that tab in place.</p>
+      <section class="card"><h2>Use it</h2><p class="sub">${settings.sheetMode === "own" ? (rows.length ? "Use as my plan replaces your current plan now. " : "Use as my plan makes this block your plan now. ") : ""}Save to my sheet writes the whole block, week by week, to a \"Next block\" tab.${rows.length ? " It does not touch your current plan." : ""} When this block is finished, \"Start the next block\" on this page puts that tab in place.</p>
       ${settings.sheetMode === "own" ? `<button type="button" class="btn full" data-act="pbuse">Use as my plan</button>` : ""}<button type="button" class="btn ${settings.sheetMode === "own" ? "alt " : ""}full" data-act="pbsave"${settings.sheetMode === "own" ? ' style="margin-top:8px"' : ""}>Save to my sheet</button><div class="fx" id="pbmsg"></div></section>`;
   }
   return h;
