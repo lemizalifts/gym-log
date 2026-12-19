@@ -4217,6 +4217,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.232.0", "2026-12-19", "Under-18s no longer see body weight, calories, caffeine or creatine, anyone can hide them in Me, and the effort buttons on each set are wider."],
   ["1.231.0", "2026-12-19", "Setup asks how you like to train, and you can pick your training type, such as Lifting, Strength or Cardio, by holding the Train tab on a phone or from the bar on a computer."],
   ["1.230.0", "2026-12-19", "A 7-day plan of your own can now be fitted into 6 days when you bring it in, with the same weekly sets."],
   ["1.229.0", "2026-12-19", "Setup now asks if you use a wearable, and a new plan's sessions now land on the training days you picked."],
