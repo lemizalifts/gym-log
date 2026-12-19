@@ -4199,6 +4199,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.227.0", "2026-12-19", "Hold a tab for two shortcuts, each badge in the full list is one row with a count and a thin bar, and the Today notice is a card above the tab bar that folds into a count on your profile button."],
   ["1.226.2", "2026-12-19", "New plans spread your sessions across your free days, and each lift has two quick swaps."],
   ["1.225.0", "2026-12-19", "The research tag on an exercise shows what that exercise trains and the research behind it."],
   ["1.219.0", "2026-12-19", "After your last planned set, a bar offers a coach pick, your own exercise, or Finish."],
