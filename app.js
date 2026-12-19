@@ -595,7 +595,7 @@ async function sheetMod(sid) { if (CV()) return "";   // SC19: coach view always
 /* Writes still in the queue are put back onto the copy just read from the sheet, so a refresh while writes are held
    (layout lock, Google 429/5xx, a refused write ahead of them) does not take waiting sets off the screen. Each write
    sets whole cells, so putting back one the sheet already has changes nothing. Formulas keep the sheet's value. */
-const Q_TABS = { Machines: ["mach", 2, 200], Log: ["log", 5, 700], Program: ["prog", 5, 45], Targets: ["targets", 1, 24], Daily: ["daily", 6, 177], Library: ["lib", 5, 400], Tape: ["tape", 5, 200] };
+const Q_TABS = { Machines: ["mach", 2, 200], Log: ["log", 5, 700], Program: ["prog", 5, 45], Targets: ["targets", 1, 24], Daily: ["daily", 6, 177], Library: ["lib", 5, 400], Tape: ["tape", 5, 200], Cardio: ["cardio", 2, 1000] };
 function queueOnto(d) {
   if (CV()) return;   // SC19: the coach's own waiting writes are for their own sheet, not the lifter's
   for (const q of queue) for (const w of q.data || []) {
@@ -603,7 +603,8 @@ function queueOnto(d) {
     const tab = g[1] || g[2], r0 = +g[4], c0 = colIdx(g[3]);
     (w.values || []).forEach((vs, k) => { const r = r0 + k;
       const t = tab === "Weekly Review" ? (r >= WR0 ? ["review", WR0, 31] : ["rvHead", 3, 6]) : Q_TABS[tab]; if (!t || r < t[1] || r > t[2] || !d[t[0]]) return;
-      const row = d[t[0]][r - t[1]] || (d[t[0]][r - t[1]] = []);
+      const rs = d[t[0]]; while (rs.length < r - t[1]) rs.push([]);   // no holes: a saved copy with a null row breaks the next start
+      const row = rs[r - t[1]] || (rs[r - t[1]] = []);
       (vs || []).forEach((v, j) => { v = v == null ? "" : String(v); if (v[0] === "=") return; if (v[0] === "'") v = v.slice(1);
         while (row.length <= c0 + j) row.push(""); row[c0 + j] = v; }); });
   }
@@ -9063,7 +9064,7 @@ const stepGoal = () => +settings.stepGoal || ({ desk: 7000, some: 8000, most: 10
 let cdLoading = false;
 async function loadCardio() {
   if (cdLoading) return; cdLoading = true;
-  try { const [v] = await getRanges(["Cardio!A2:J1000"]); D.cardio = v || []; } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  try { const [v] = await getRanges(["Cardio!A2:J1000"]); D.cardio = v || []; queueOnto(D); } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
   cdLoading = false; ls.set("gl.cache", D); nutriApply(); if (route === "plan") render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session

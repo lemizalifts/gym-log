@@ -31,4 +31,13 @@ const run = async has => {
   o = await run(true);
   check('sheet already has the set: the row is unchanged after a refresh', o.same && o.n === 1, o);
   check('sheet already has the set: a second refresh does not queue the same write again', o.q1 === o.q2, o);
+  // a cardio session logged while writes are held stays after the Cardio tab is read again, and the next one gets its own row
+  const h = await open({ now: '2026-12-14T09:00:00', token: true, hash: '#plan/cardio', mode: 'offline' }); await h.page.waitForTimeout(500);
+  const c = await h.ev(`(async () => { D.cardio = [];
+    const add = t => { const row = ["2026-12-14", t, 30, "Easy", "", "", "09:00", "", "", ""]; D.cardio.push(row);
+      enqueue([{ range: "Cardio!G1:J1", values: [CARDIO_HEAD.slice(6)] }, { range: "Cardio!A" + (D.cardio.length + 1) + ":J" + (D.cardio.length + 1), values: [row] }]); };
+    add("Run"); getRanges = async rs => /Cardio/.test(rs[0]) ? [[]] : []; await loadCardio(); add("Bike");
+    return { phone: D.cardio.map(r => r[1]).join(), rows: queue.flatMap(q => q.data.map(d => d.range)).filter(r => /Cardio!A/.test(r)).join() }; })()`);
+  await h.browser.close();
+  check('cardio: a waiting session stays after the Cardio tab is read again, and the next one gets row 3', c.phone === 'Run,Bike' && c.rows === 'Cardio!A2:J2,Cardio!A3:J3', c);
 })();
