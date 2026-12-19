@@ -232,7 +232,6 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
    which app.js makes only on a PC (dskCan, website layout). Motion: transform and opacity only, one ease-out. ===== */
 #onboard.obpc{--o:#FF5A1F;--c:#19D3DA;--pn:#151515;--rw:#1c1c1c;--tint:#2a1710;--rail:#141414;--rl:#262626;--dash:#2f2d2a;--hov:#5a5650;--out:cubic-bezier(.23,1,.32,1);--io:cubic-bezier(.645,.045,.355,1);font:400 15px/1.45 Inter,system-ui,sans-serif}
 :root[data-theme=light] #onboard.obpc{--pn:#FFFFFF;--rw:#F4F1EA;--tint:#FFE9DF;--rail:#ECE8DF;--rl:#D6D0C4;--dash:#CFC8BB;--hov:#A39C90}
-@media (prefers-color-scheme:light){:root:not([data-theme=dark]) #onboard.obpc{--pn:#FFFFFF;--rw:#F4F1EA;--tint:#FFE9DF;--rail:#ECE8DF;--rl:#D6D0C4;--dash:#CFC8BB;--hov:#A39C90}}
 #onboard.obpc [hidden]{display:none!important}
 .obpc button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer}
 .obpc .op-mx{position:relative;min-height:100vh;display:grid;grid-template-columns:var(--rw2) minmax(0,1fr) var(--aw);--rw2:0px;--aw:0px;overflow-x:clip}
