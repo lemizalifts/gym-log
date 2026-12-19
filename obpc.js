@@ -2,7 +2,7 @@
    It uses app.js globals (ob, settings, nutriPlan, splitRecs, obFinish ...). */
 window.GN_OBPC = G => {
 "use strict";
-const { $, esc, ls, settings, dayMs, ACTIVITY, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, OB_EXP, OB_FOCUS, OB_MUSCLES, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx } = G;
+const { $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, OB_EXP, OB_FOCUS, OB_MUSCLES, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx } = G;
 /* ================= PC SETUP (D43, Kyle 19 Dec) =================
    On a PC (html.dsk) setup uses the wide layout: a rail of answers on the left, the question in the middle, notes beside it,
    and the Today screen filling in on the right as you answer. It asks every question the phone setup asks (all 18 phone
@@ -16,15 +16,15 @@ const obpK = () => OBP[G.ob.pc][0];
 const obpFig = () => G.ob.gender === "male" ? "m" : G.ob.gender === "female" ? "f" : G.ob.std;
 /* the app's own food sums (nutriPlan) on the answers so far: settings are swapped in for the call, then put back */
 function obpNutri() {
-  const keep = {}, put = { height: String(Math.round(G.ob.hcm)), age: G.ob.age, gender: G.ob.gender, std: G.ob.std || settings.std, days: G.ob.wdays.length || 3, mins: G.ob.mins || 60, activity: G.ob.act, goals: G.ob.goals, exp: G.ob.exp };
+  const keep = {}, put = { height: String(Math.round(G.ob.hcm)), age: G.ob.age, gender: G.ob.gender, std: G.ob.std || settings.std, days: G.ob.wdays.length || 3, split: G.ob.split, mins: G.ob.mins || 60, activity: G.ob.act, goals: G.ob.goals, exp: G.ob.exp };
   for (const k in put) { keep[k] = settings[k]; settings[k] = put[k]; }
   try { return nutriPlan(G.ob.wkg); } finally { Object.assign(settings, keep); }
 }
-const obpValid = () => ({ you: G.ob.name.trim() && obpFig() && (G.ob.age >= AGE_ADULT || G.ob.guard) && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad [data-tn=age]"), body: G.ob.act, goals: G.ob.goals.length, week: G.ob.exp && G.ob.wdays.length && G.ob.mins, plan: G.ob.split, start: G.ob.start })[obpK()] ?? true;
+const obpValid = () => ({ you: G.ob.name.trim() && obpFig() && (G.ob.age >= AGE_ADULT || G.ob.guard) && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad [data-tn=age]"), body: G.ob.act && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad"), goals: G.ob.goals.length, week: G.ob.exp && G.ob.wdays.length && G.ob.mins, plan: G.ob.split, start: G.ob.start })[obpK()] ?? true;
 const obpFtIn = cm => cmToFtIn(cm), obpStLb = kg => kgToStLb(kg);
 const obpGoals = () => G.ob.goals.map(g => (GOALS.find(x => x[0] === g) || [])[1]).filter(Boolean).join(", ");
 const obpDate = d => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-const obpSched = () => { const n = G.ob.wdays.length; if (!n) return "Tap your days"; const h = n * (G.ob.mins || 0) / 60; return `${n} day${n > 1 ? "s" : ""}${G.ob.mins ? ` · ${h % 1 ? h.toFixed(1) : h} h a week` : ""}`; };
+const obpSched = () => { const n = G.ob.wdays.length; if (!n) return "Click your days"; const h = n * (G.ob.mins || 0) / 60; return `${n} day${n > 1 ? "s" : ""}${G.ob.mins ? ` · ${h % 1 ? h.toFixed(1) : h} h a week` : ""}`; };
 const obpGymTxt = () => G.ob.gymPos ? "Got it. Only this gym's spot is saved, on this device." : G.ob.gymPos === null ? "Couldn't find you. The name is enough." : "Uses your location once now, then only while the app is open.";
 /* install steps for the browser in use (checked 19 Dec against Google, Microsoft, Apple and Mozilla help pages).
    Chrome and Edge give the page an install prompt, so the row gets an Install button instead of menu steps. */
@@ -42,7 +42,7 @@ const obpOpts = (key, list, cur) => `<div class="op-opts">${list.map(([v, l, d])
 const obpSeg = (key, list, cur) => `<span class="op-seg" data-pseg="${key}">${list.map(([v, l]) => `<button type="button" data-v="${v}" class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}">${l}</button>`).join("")}<i class="op-pill"></i></span>`;
 const obpNum = (id, val, lo, hi, step, u, lab) => `<label class="op-tn"><input type="number" inputmode="${step < 1 ? "decimal" : "numeric"}" data-tn="${id}" min="${lo}" max="${hi}" step="${step}" value="${val}" aria-label="${lab}"><i>${u}</i></label>`;
 const obpH = () => G.ob.hu === "cm" ? obpNum("cm", Math.round(G.ob.hcm), 120, 230, 1, "cm", "Height in cm") : (([a, b]) => obpNum("ft", a, 4, 7, 1, "ft", "Height, feet") + obpNum("in", b, 0, 11, 1, "in", "Height, inches"))(obpFtIn(G.ob.hcm));
-const obpW = () => G.ob.wu === "kg" ? obpNum("kg", Math.round(G.ob.wkg * 10) / 10, 35, 250, 0.1, "kg", "Weight in kg") : G.ob.wu === "lb" ? obpNum("lb", Math.round(G.ob.wkg / 0.45359237), 75, 550, 1, "lb", "Weight in pounds") : (([a, b]) => obpNum("st", a, 5, 39, 1, "st", "Weight, stone") + obpNum("sl", b, 0, 13, 1, "lb", "Weight, pounds"))(obpStLb(G.ob.wkg));
+const obpW = () => G.ob.wu === "kg" ? obpNum("kg", Math.round(G.ob.wkg * 10) / 10, 35, 250, 0.1, "kg", "Weight in kg") : G.ob.wu === "lb" ? obpNum("lb", Math.round(G.ob.wkg / 0.45359237), 78, 551, 1, "lb", "Weight in pounds") : (([a, b]) => obpNum("st", a, 5, 39, 1, "st", "Weight, stone") + obpNum("sl", b, 0, 13, 1, "lb", "Weight, pounds"))(obpStLb(G.ob.wkg));
 const obpWhy = (t, p, x) => `<div class="op-why ${x || ""}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><b>${t}</b><p>${p}</p></div>`;
 const obpStrip = id => { const sp = SPLITS[id], use = G.ob.wdays.slice(0, sp.days); return `<div class="op-strip">${"MTWTFSS".split("").map((l, n) => { const at = use.indexOf(n); return `<i class="${at >= 0 ? "on" : ""}">${at >= 0 ? sp.code[at] : l}</i>`; }).join("")}</div>`; };
 const obpRecs = () => splitRecs(G.ob.exp, G.ob.wdays.length, G.ob.mins, G.ob.prio);
@@ -51,11 +51,11 @@ function obpBody() { const p = obpNutri(); if (!p) return "";
   if (!G.ob.act) return `Your rest burn is <strong>${p.rmr.toLocaleString("en-GB")} kcal</strong>, from your age, height, weight and the men's or women's formula. Pick how active you are outside the gym to go on.`;
   return `Your rest burn is <strong>${p.rmr.toLocaleString("en-GB")} kcal</strong>. Your day outside the gym multiplies it by <strong>${p.act[3]}</strong>. Your training is added at step 5, from your days and session time: about 4 times your rest rate for each minute you train. People who train 3 or more days a week get a rest burn formula made for active people (Ten Haaf 2014). Your goals then add or take away a small share.`; }
 function obpFood() { const p = obpNutri(); if (!p) return "";
-  return `Rest burn ${p.rmr.toLocaleString("en-GB")} kcal × ${p.act[3]} for your day, plus <strong>${p.train.toLocaleString("en-GB")} kcal</strong> a day for ${G.ob.wdays.length} sessions of ${G.ob.mins} min, gives maintenance of <strong>${p.maint.toLocaleString("en-GB")} kcal</strong>. ${NGOAL[p.goal] || ""}${p.adj ? ` (${p.adj > 0 ? "+" : "−"}${Math.round(Math.abs(p.adj) * 1000) / 10}%)` : ""}, so your target is <strong>${p.kcal.toLocaleString("en-GB")} kcal</strong>. Protein is ${p.prot} g, from your weight and training age.`; }
+  return `Rest burn ${p.rmr.toLocaleString("en-GB")} kcal × ${p.act[3]} for your day, plus <strong>${p.train.toLocaleString("en-GB")} kcal</strong> a day for ${p.days} session${p.days === 1 ? "" : "s"} of ${G.ob.mins} min, gives maintenance of <strong>${p.maint.toLocaleString("en-GB")} kcal</strong>. ${NGOAL[p.goal] || ""}${p.adj ? ` (${p.adj > 0 ? "+" : "−"}${Math.round(Math.abs(p.adj) * 1000) / 10}%)` : ""}${p.low ? ` would give ${p.want.toLocaleString("en-GB")} kcal. The lowest target the app sets is ${p.kcal.toLocaleString("en-GB")} kcal` : ""}, so your target is <strong>${p.kcal.toLocaleString("en-GB")} kcal</strong>. Protein is ${p.prot} g, from your weight and training age.`; }
 function obpPlanWhy() {
   if (G.ob.split === "own") return "You build your own sessions in Plan, or bring them in from your spreadsheet. You can switch to one of the plans above at any time.";
   const sp = SPLITS[G.ob.split]; if (!sp) return ""; const e = OB_EXP.find(x => x[0] === G.ob.exp);
-  return `Based on your goals (${esc(obpGoals() || "none picked")}) and your experience (${esc(e ? e[1].toLowerCase() : "not given")}), <strong>${esc(sp.name)}</strong> fits your ${G.ob.wdays.length} training days. ${G.ob.split === "lul5" ? "It trains your legs and glutes <strong>3 times a week</strong> and your upper body twice." : G.ob.split === "fb1" ? "It trains each muscle <strong>once a week</strong>." : `It trains each muscle <strong>${G.ob.split === "fb3" ? 3 : 2} times a week</strong>.`} Research reviews find that training a muscle at least twice a week builds at least as much as once a week, and it splits your weekly sets into shorter, fresher sessions (Schoenfeld 2016 and 2019). You can swap plans at any time in Plan.`; }
+  return `Based on your goals (${esc(obpGoals() || "none picked")}) and your experience (${esc(e ? e[1].toLowerCase() : "not given")}), <strong>${esc(sp.name)}</strong> fits your ${G.ob.wdays.length} training day${G.ob.wdays.length === 1 ? "" : "s"}. ${G.ob.split === "lul5" ? "It trains your legs and glutes <strong>3 times a week</strong> and your upper body twice." : G.ob.split === "fb1" ? "It trains each muscle <strong>once a week</strong>." : `It trains each muscle <strong>${G.ob.split === "fb3" ? 3 : 2} times a week</strong>.`} Research reviews find that training a muscle at least twice a week builds at least as much as once a week, and it splits your weekly sets into shorter, fresher sessions (Schoenfeld 2016 and 2019). You can swap plans at any time in Plan.`; }
 function obpWk1() {
   const st = G.ob.start ? new Date(G.ob.start + "T12:00:00") : null;
   if (G.ob.split === "own") return `<b>Your week 1</b><p>${st ? "Starts " + obpDate(st) + ". " : ""}You build your own sessions in Plan.</p>`;
@@ -74,7 +74,7 @@ function obpFact() {
   return `At ${m} kg you would lift in the ${c ? c + " kg" : (sx === "m" ? "over 102 kg" : "over 81 kg")} class in Olympic weightlifting at the Paris 2024 Games.`; }
 function obpPage() {
   const k = obpK(), parts = [], N = OBP.length - 1, kick = (n, x) => `<div class="op-kick">Step ${n} of ${N}${x || ""}</div>`;
-  if (k === "hello") parts.push(`<div class="op-logo"><img src="icons/lockup.svg" alt="Gym Nut"></div>`, `<h1>Not just a log.<br><span class="hl">A coach.</span></h1>`, `<p class="op-lead">It tells you what to lift next, from your last session. Setup has ${N} short pages, and you can change every answer later in Me.</p>`);
+  if (k === "hello") parts.push(`<div class="op-logo"><img src="icons/lockup.svg" alt="Gym Nut"></div>`, `<h1>The app tells you<br><span class="hl">what to lift next.</span></h1>`, `<p class="op-lead">Each target comes from your last session. Setup has ${N} short pages, and you can change every answer later in Me.</p>`);
   if (k === "you") { const other = G.ob.gender && !["male", "female"].includes(G.ob.gender);
     parts.push(kick(1), `<h1>First, about you</h1>`,
       `<div class="op-fld"><label for="obpName">What should we call you?</label><input class="op-big" id="obpName" maxlength="60" placeholder="Your name" value="${esc(G.ob.name)}" autocomplete="given-name"></div>`,
@@ -84,12 +84,12 @@ function obpPage() {
       "@" + `<div class="op-why get"><b>At the end of these ${N} pages you will have</b><ul><li>Daily calories and protein worked out from your body and your day</li><li>A plan that fits the days you can really train</li><li>Your muscle order in every session</li><li>A start date for week 1</li></ul></div>`,
       "@" + obpWhy("Why we ask", "Your age, sex and size set your calorie target. Nobody else sees them. Gym Nut is for people aged 13 and over.")); }
   if (k === "body") parts.push(kick(2), `<h1>Your body and your day</h1>`,
-    `<div class="op-row2"><div class="op-fld"><label>Height ${obpSeg("hu", [["cm", "cm"], ["ftin", "ft / in"]], G.ob.hu)}</label><div class="op-tns" id="obpH">${obpH()}</div></div><div class="op-fld"><label>Weight ${obpSeg("wu", [["kg", "kg"], ["lb", "lb"], ["st", "st / lb"]], G.ob.wu)}</label><div class="op-tns" id="obpW">${obpW()}</div></div></div>`,
-    `<div class="op-fld"><label>How active are you outside the gym?</label>${obpOpts("act", ACTIVITY.map(a => [a[0], a[1], a[2]]), G.ob.act)}</div>`,
+    `<div class="op-row2"><div class="op-fld"><label>Height ${obpSeg("hu", [["cm", "cm"], ["ftin", "ft / in"]], G.ob.hu)}</label><div class="op-tns" id="obpH">${obpH()}</div></div><div class="op-fld"><label>Weight ${obpSeg("wu", [["kg", "kg"], ["lb", "lb"], ["st", "st / lb"]], G.ob.wu)}</label><div class="op-tns" id="obpW">${obpW()}</div></div></div><p class="op-fq" id="obpBodyMsg" role="alert" hidden></p>`,
+    `<div class="op-fld"><label>How active are you outside the gym?</label>${obpOpts("act", OB_ACT, G.ob.act)}</div>`,
     "@" + obpWhy("How this sets your food targets", `<span id="obpWhyB">${obpBody()}</span>`));
   if (k === "goals") parts.push(kick(3, " · pick any"), `<h1>What are you training for?</h1>`,
     `<div class="op-tiles">${GOALS.map(([v, l, d, ic], n) => { const on = G.ob.goals.includes(v); return `<button type="button" class="op-tile ${on ? "on" : ""}" data-goal="${v}" aria-pressed="${on}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><b>${l}</b><span>${d}</span><em>${on ? "✓" : ""}</em><kbd>${n + 1}</kbd></button>`; }).join("")}</div>`,
-    "@" + obpWhy("Pick as many as you like", "There is no order. Each goal you pick adds its part: Build muscle sets sets and rep ranges and a small food surplus, Lose fat sets a deficit, cardio and mobility add a block or a warm-up. Lose fat and Build muscle together depend on your training age and body size."));
+    "@" + obpWhy("Pick as many as you like", "There is no order. Each goal you pick adds its part: Build muscle sets the sets and rep ranges and a small food surplus, Lose fat sets a deficit, cardio and mobility add a block or a warm-up. Lose fat and Build muscle together depend on your training age and body size."));
   if (k === "mus") { const first = obFocusList()[0][0];
     parts.push(kick(4), `<h1>What do you want most?</h1>`, `<p class="op-lead">It sets your muscle order. Then fine-tune the order in the list.</p>`,
       `<div class="op-opts focus">${obFocusList().map(([v, l, d, ms]) => `<button type="button" class="op-opt ${G.ob.focus === v ? "on" : ""}" data-focus="${v}" aria-pressed="${G.ob.focus === v}">${v === first ? `<em class="op-sug">Suggested</em>` : ""}<b>${l}</b><span>${ms ? ms.slice(0, 3).join(", ") : d}</span></button>`).join("")}<button type="button" class="op-opt ${G.ob.focus === "own" ? "on" : ""}" data-focus="own" aria-pressed="${G.ob.focus === "own"}"><b>I will rank them myself</b><span>Drag the muscles into your own order.</span></button></div>`,
@@ -97,12 +97,12 @@ function obpPage() {
       "@" + obpWhy("Why the order matters", "The muscles you train first in a session get your freshest effort. When studies changed only the exercise order, the lifts done first gained more strength. For size, the extra hard sets a muscle gets matter more than where it sits, so the Sunday review lets you add sets to your top 3 first.")); }
   if (k === "week") parts.push(kick(5), `<h1>Your training week</h1>`,
     `<div class="op-fld"><label>How long have you been lifting? <span class="op-nudge">Count the time you trained regularly</span></label>${obpOpts("exp", OB_EXP.map(e => [e[0], e[1], e[3]]), G.ob.exp)}</div>`,
-    `<div class="op-fld"><label>How often can you train? <span class="op-nudge">Days you can really make, not the dream week</span></label><div class="op-nums">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button type="button" class="op-nb ${G.ob.wdays.length === d ? "on" : ""}" data-nd="${d}" aria-pressed="${G.ob.wdays.length === d}">${d}</button>`).join("")}</div></div>`,
+    `<div class="op-fld"><label>How often can you train? <span class="op-nudge">Count only the days you can train every week</span></label><div class="op-nums">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button type="button" class="op-nb ${G.ob.wdays.length === d ? "on" : ""}" data-nd="${d}" aria-pressed="${G.ob.wdays.length === d}">${d}</button>`).join("")}</div></div>`,
     `<div class="op-fld"><label>Then pick the days you can train</label><div class="op-days">${WDN3.map((l, n) => `<button type="button" class="op-day ${G.ob.wdays.includes(n) ? "on" : ""}" data-day="${n}" aria-pressed="${G.ob.wdays.includes(n)}">${l}</button>`).join("")}</div></div>`,
     `<div class="op-fld"><label>Time per session <span class="op-nudge" id="obpSched">${obpSched()}</span></label>${obpOpts("mins", OBP_MINS, G.ob.mins)}</div>`,
-    "@" + obpWhy("Why we ask", "Two days a week you keep beats five you miss. Experience sets how many hard sets you start with and how fast the loads go up."));
+    "@" + obpWhy("Why we ask", "Plan only the days you can keep each week. Experience sets how many hard sets you start with and how fast the loads go up."));
   if (k === "plan") { const r = obpRecs(); if (!G.ob.split || (G.ob.split !== "own" && !r.some(x => x[0] === G.ob.split))) G.ob.split = r[0][0];
-    parts.push(kick(6), `<h1>Your best fit</h1>`, `<div class="op-splits">${r.map(([id, note], n) => `<button type="button" class="op-split ${G.ob.split === id ? "on" : ""}" data-split="${id}" aria-pressed="${G.ob.split === id}">${n === 0 ? `<em>Best fit for ${G.ob.wdays.length} days</em>` : ""}<b>${SPLITS[id].name}</b><span>${esc(note || SPLITS[id].why)}</span>${obpStrip(id)}</button>`).join("")}<button type="button" class="op-split own ${G.ob.split === "own" ? "on" : ""}" data-split="own" aria-pressed="${G.ob.split === "own"}"><b>I have my own plan</b><span>Build it yourself in Plan, or bring it in from your spreadsheet.</span></button></div>`,
+    parts.push(kick(6), `<h1>Plans that fit you</h1>`, `<div class="op-splits">${r.map(([id, note], n) => `<button type="button" class="op-split ${G.ob.split === id ? "on" : ""}" data-split="${id}" aria-pressed="${G.ob.split === id}">${n === 0 ? `<em>Best fit for ${G.ob.wdays.length} days</em>` : ""}<b>${SPLITS[id].name}</b><span>${esc(note || SPLITS[id].why)}</span>${obpStrip(id)}</button>`).join("")}<button type="button" class="op-split own ${G.ob.split === "own" ? "on" : ""}" data-split="own" aria-pressed="${G.ob.split === "own"}"><b>I have my own plan</b><span>Build it yourself in Plan, or bring it in from your spreadsheet.</span></button></div>`,
       "@" + obpWhy("How we picked", `<span id="obpWhyP">${obpPlanWhy()}</span>`)); }
   if (k === "start") { const ds = obStarts(), t = today0(); if (!G.ob.start && ds[0]) G.ob.start = isoDay(ds[0]);
     parts.push(kick(7), `<h1>Start and gym</h1>`,
@@ -112,7 +112,7 @@ function obpPage() {
       "@" + `<div class="op-why wk1" id="obpWk1">${obpWk1()}</div>`,
       "@" + obpWhy("Why we ask for your gym", "We notice when you are somewhere new, like on holiday, so your plan stays right.")); }
   if (k === "why") { const how = (ic, t, d) => `<div class="op-how"><svg viewBox="0 0 24 24">${ic}</svg><div><b>${t}</b><span>${d}</span></div></div>`;
-    parts.push(kick(8), `<h1>Other apps log.<br><span class="hl">This one coaches.</span></h1>`,
+    parts.push(kick(8), `<h1>How the app<br><span class="hl">coaches you</span></h1>`,
       `<div class="op-hows">${how('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>', "Today", "Each morning, log your weight, sleep and how you feel.")}${how('<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>', "Train", "Every set has a target load from your last session.")}${how('<path d="M3 20h18M5 16l4-5 4 3 6-8"/>', "Progress", "Each week it says which muscles get more sets, the same, or fewer.")}</div>`,
       `<p class="op-fq">Your data stays in your own Google Sheet.</p>`); }
   if (k === "device") { const tog = (key, l, d) => `<div class="op-row"><div><b>${l}</b><span>${d}</span></div><button type="button" class="op-sw ${settings[key] !== false ? "on" : ""}" data-psw="${key}" role="switch" aria-checked="${settings[key] !== false}" aria-label="${l}"><i></i></button></div>`;
@@ -120,7 +120,7 @@ function obpPage() {
       `<div class="op-rows">${obpInstall()}${tog("sound", "Rest timer sound", "A beep when rest is over.")}${tog("haptics", "Vibration", "A small buzz when you save a set or pick an answer. Only phones can buzz.")}<div class="op-row"><div><b>Light or dark</b></div>${obpSeg("theme", [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]], settings.theme || "auto")}</div></div>`); }
   if (k === "done") { const p = obpNutri(), st = G.ob.start ? new Date(G.ob.start + "T12:00:00") : null, row = (l, v) => `<div><span>${l}</span><b>${esc(v)}</b></div>`;
     parts.push(kick(10, " · all set"), `<h1>You're set${G.ob.name.trim() ? `,<br><span class="hl">${esc(G.ob.name.trim().split(/\s+/)[0])}.</span>` : "."}</h1>`,
-      `<div class="op-sum">${row("Daily food", p ? `${p.kcal.toLocaleString("en-GB")} kcal · ${p.prot} g protein` : "–")}${row("Goals", obpGoals() || "–")}${row("You", `${(GENDERS.find(g => g[0] === G.ob.gender) || [0, "–"])[1]}, ${G.ob.age}`)}${row("Focus", G.ob.prio.slice(0, 3).join(", "))}${row("Plan", `${G.ob.split === "own" ? "My own" : (SPLITS[G.ob.split] || {}).name || "–"}, ${G.ob.wdays.length} days`)}${row("Starts", st ? obpDate(st) : "–")}${row("Gym", G.ob.gym || "Not given")}</div>`,
+      `<div class="op-sum">${row("Daily food", p ? `${p.kcal.toLocaleString("en-GB")} kcal · ${p.prot} g protein` : "–")}${row("Goals", obpGoals() || "–")}${row("You", `${(GENDERS.find(g => g[0] === G.ob.gender) || [0, "–"])[1]}, ${G.ob.age}`)}${row("Focus", G.ob.prio.slice(0, 3).join(", "))}${row("Plan", `${G.ob.split === "own" ? "My own" : (SPLITS[G.ob.split] || {}).name || "–"}, ${G.ob.wdays.length} day${G.ob.wdays.length === 1 ? "" : "s"}`)}${row("Starts", st ? obpDate(st) : "–")}${row("Gym", G.ob.gym || "Not given")}</div>`,
       `<div class="op-row"><span class="obthsw th-${esc(G.ob.skin || "nut")}" aria-hidden="true"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span></span><div><b>Theme · <span id="obSkinN">${esc((SKINS[G.ob.skin] || SKINS.nut || [""])[0])}</span></b><span>Change it any time in Me › Look and feel.</span></div><button type="button" class="op-sm" data-pa="themes">Change</button></div>`,
       "@" + obpWhy("How we got your food target", obpFood()),
       "@" + `<div class="op-why fact" id="obpFact"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg><b>Did you know?</b><p>${obpAth ? obpFact() : "…"}</p></div>`); }
@@ -134,7 +134,7 @@ function obpToday() {
   const s = G.ob.pc, k = obpK(), now = (...ks) => ks.includes(k) ? " now" : "", p = s >= 2 && G.ob.act ? obpNutri() : null;
   const sp = SPLITS[G.ob.split], use = sp && s >= 6 ? G.ob.wdays.slice(0, sp.days) : G.ob.wdays, emp = (n, t) => `<div class="op-ph">${t}: fills in at step ${n}.</div>`;
   const fm = G.ob.focus ? G.ob.prio.slice(0, 3) : [];
-  return `<div class="op-tb">Today<em>Gym Nut</em></div><div class="op-hi">${G.ob.name.trim() ? "Hi, " + esc(G.ob.name.trim().split(/\s+/)[0]) + "." : "Hi."}</div><div class="op-hisub">${G.ob.wdays.length && s >= 5 ? `${G.ob.wdays.length} training days a week` : ""}</div>
+  return `<div class="op-tb">Today<em>Gym Nut</em></div><div class="op-hi">${G.ob.name.trim() ? "Hi, " + esc(G.ob.name.trim().split(/\s+/)[0]) + "." : "Hi."}</div><div class="op-hisub">${G.ob.wdays.length && s >= 5 ? `${G.ob.wdays.length} training day${G.ob.wdays.length === 1 ? "" : "s"} a week` : ""}</div>
     <div class="op-sec${p ? "" : " op-empty"}${now("body")}"><h5>Food targets</h5>${p ? `<div class="op-kp"><div><b>${p.kcal.toLocaleString("en-GB")}</b><span>${s >= 5 && G.ob.mins ? "kcal a day" : "kcal a day, before training"}</span></div><div><b>${p.prot} g</b><span>protein</span></div><div><b>${esc(wLabel(G.ob.wkg, G.ob.wu))}</b><span>weight</span></div></div>` : emp(2, "Your daily calories and protein")}</div>
     <div class="op-sec${G.ob.goals.length ? "" : " op-empty"}${now("goals", "mus")}"><h5>Your goals${fm.length ? " and first muscles" : ""}</h5>${G.ob.goals.length ? `<div class="op-gl">${G.ob.goals.map(g => `<span>${(GOALS.find(x => x[0] === g) || [])[1]}</span>`).join("")}${fm.map(m => `<span class="m">${m}</span>`).join("")}</div>` : emp(3, "What you train for")}</div>
     <div class="op-sec${G.ob.wdays.length && s >= 5 ? "" : " op-empty"}${now("week", "plan")}"><h5>This week${sp && s >= 6 ? " · " + sp.name : ""}</h5>${G.ob.wdays.length && s >= 5 ? `<div class="op-wk">${"MTWTFSS".split("").map((l, n) => { const at = use.indexOf(n); return `<i class="${at >= 0 ? "on" : ""}">${at >= 0 && sp && s >= 6 ? sp.code[at] : l}</i>`; }).join("")}</div>` : emp(5, "Your training days")}</div>
@@ -143,9 +143,9 @@ function obpToday() {
 function obpChrome() {
   const s = G.ob.pc, root = $("onboard"); if (!root) return;
   root.querySelector(".op-mx").classList.toggle("sp", s > 0); root.querySelector(".op-mx").classList.toggle("open", s === 0);
-  const e = OB_EXP.find(x => x[0] === G.ob.exp), a = ACTIVITY.find(x => x[0] === G.ob.act);
+  const e = OB_EXP.find(x => x[0] === G.ob.exp), a = OB_ACT.find(x => x[0] === G.ob.act);
   const ans = [G.ob.name.trim() ? `${G.ob.name.trim()}${obpFig() ? ", " + G.ob.age : ""}` : "", a ? `${hLabel(G.ob.hcm, G.ob.hu)}, ${wLabel(G.ob.wkg, G.ob.wu)}, ${a[1].toLowerCase()}` : "", obpGoals(), G.ob.focus ? G.ob.prio.slice(0, 3).join(", ") : "",
-    G.ob.wdays.length && e ? `${G.ob.wdays.length} days, ${e[1].toLowerCase()}` : "", s > 6 && G.ob.split ? (G.ob.split === "own" ? "My own plan" : (SPLITS[G.ob.split] || {}).name || "") : "",
+    G.ob.wdays.length && e ? `${G.ob.wdays.length} day${G.ob.wdays.length === 1 ? "" : "s"}, ${e[1].toLowerCase()}` : "", s > 6 && G.ob.split ? (G.ob.split === "own" ? "My own plan" : (SPLITS[G.ob.split] || {}).name || "") : "",
     G.ob.start && s > 7 ? `${new Date(G.ob.start + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}${G.ob.gym ? ", " + G.ob.gym : ""}` : "", s > 8 ? "Seen" : "", s > 9 ? `Sound ${settings.sound !== false ? "on" : "off"}, ${settings.theme || "auto"}` : "", ""];
   root.querySelectorAll(".op-rail .op-rs").forEach((r, n) => { r.className = "op-rs" + (n + 1 < s ? " d" : n + 1 === s ? " c" : ""); const sm = r.querySelector("small"), t = n + 1 <= s ? ans[n] : ""; if (sm.textContent !== t) sm.textContent = t; });
   const app = root.querySelector(".op-app"); if (app) app.innerHTML = obpToday();
@@ -156,6 +156,8 @@ function obpRefresh(pg) {
   const q = id => pg.querySelector("#" + id);
   if (q("obpGuard")) q("obpGuard").hidden = G.ob.age >= AGE_ADULT;
   const am = q("obpAgeMsg"), ai = pg.querySelector("[data-tn=age]"); if (am && ai) { am.hidden = !ai.closest(".bad"); am.textContent = parseFloat(ai.value) < AGE_MIN ? `You must be ${AGE_MIN} or older to use the app.` : `Enter an age from ${AGE_MIN} to 90.`; }
+  const bm = q("obpBodyMsg"); if (bm) { const t = [q("obpH").classList.contains("bad") && (G.ob.hu === "cm" ? "Enter a height from 120 to 230 cm." : "Enter a height from 4′ 0″ to 7′ 6″."),
+    q("obpW").classList.contains("bad") && { kg: "Enter a weight from 35 to 250 kg.", lb: "Enter a weight from 78 to 551 lb.", st: "Enter a weight from 5 st 8 lb to 39 st 5 lb." }[G.ob.wu]].filter(Boolean).join(" "); bm.hidden = !t; bm.textContent = t; }
   if (q("obpStd")) q("obpStd").hidden = !G.ob.gender || ["male", "female"].includes(G.ob.gender);
   if (q("obpSched")) q("obpSched").textContent = obpSched();
   if (q("obpWhyB")) q("obpWhyB").innerHTML = obpBody();
@@ -182,10 +184,12 @@ function obpWire(pg) {
   const nm = pg.querySelector("#obpName"); if (nm) nm.addEventListener("input", () => { G.ob.name = nm.value; obpRefresh(pg); });
   const gy = pg.querySelector("#obpGym"); if (gy) gy.addEventListener("input", () => { G.ob.gym = gy.value.trim(); obpRefresh(pg); });
   pg.addEventListener("input", e => { const i = e.target.closest("[data-tn]"); if (!i) return; const box = i.closest(".op-tns");
-    const ids = [...box.querySelectorAll("[data-tn]")].map(x => x.dataset.tn), v = ids.map(id => { const el = box.querySelector(`[data-tn="${id}"]`), x = parseFloat(el.value); return isFinite(x) && x >= +el.min && x <= +el.max ? x : null; });
-    box.classList.toggle("bad", v.includes(null)); if (v.includes(null)) return obpRefresh(pg);
-    if (ids[0] === "age") G.ob.age = v[0]; else if (ids[0] === "cm") G.ob.hcm = v[0]; else if (ids[0] === "ft") G.ob.hcm = (v[0] * 12 + v[1]) * 2.54;
-    else { G.ob.wTouched = true; G.ob.wkg = ids[0] === "kg" ? v[0] : ids[0] === "lb" ? v[0] * 0.45359237 : (v[0] * 14 + v[1]) * 0.45359237; }
+    const ids = [...box.querySelectorAll("[data-tn]")].map(x => x.dataset.tn), v = ids.map(id => { const el = box.querySelector(`[data-tn="${id}"]`), x = parseFloat(el.value); return isFinite(x) && x >= +el.min && x <= +el.max && (id !== "age" || x % 1 === 0) ? x : null; });
+    // the answer in cm or kg; the phone wheels' limits (120-230 cm, 35-250 kg) hold in every unit, so 7′ 11″ or 5 st 0 lb is refused
+    const f = ids[0], val = v.includes(null) ? null : f === "ft" ? (v[0] * 12 + v[1]) * 2.54 : f === "lb" ? v[0] * 0.45359237 : f === "st" ? (v[0] * 14 + v[1]) * 0.45359237 : v[0],
+      lim = { cm: [120, 230], ft: [120, 230], kg: [35, 250], lb: [35, 250], st: [35, 250] }[f], bad = val == null || (lim && (val < lim[0] || val > lim[1]));
+    box.classList.toggle("bad", !!bad); if (bad) return obpRefresh(pg);
+    if (f === "age") G.ob.age = val; else if (f === "cm" || f === "ft") G.ob.hcm = val; else { G.ob.wTouched = true; G.ob.wkg = val; }
     obpRefresh(pg); });
   const rk = pg.querySelector("#obpRank"); if (rk) { let drag = null;
     rk.addEventListener("dragstart", e => { const r = e.target.closest(".op-rk"); if (!r) return; drag = r.dataset.m; r.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", drag); });
@@ -247,7 +251,7 @@ function obpClick(b) {
   if (b.dataset.psw) { const k = b.dataset.psw, on = settings[k] === false; settings[k] = on; saveSettings(); b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); if (k === "sound" && on) { audioInit(); beep(); } }
   const sg = b.closest("[data-pseg]"); if (sg) { const k = sg.dataset.pseg; sg.querySelectorAll("button").forEach(q => { const on = q === b; q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); }); obpPill(sg);
     if (k === "theme") { settings.theme = b.dataset.v; saveSettings(); themeFx(b, applyTheme); }
-    else { G.ob[k] = b.dataset.v; const box = pg.querySelector(k === "hu" ? "#obpH" : "#obpW"); if (box) box.innerHTML = k === "hu" ? obpH() : obpW(); } }
+    else { G.ob[k] = b.dataset.v; const box = pg.querySelector(k === "hu" ? "#obpH" : "#obpW"); if (box) { box.innerHTML = k === "hu" ? obpH() : obpW(); box.classList.remove("bad"); } } }
   obpRefresh(pg);
 }
 document.addEventListener("keydown", e => {

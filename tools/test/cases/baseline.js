@@ -24,9 +24,9 @@ const rules = async spec => { const h = await open({ now: NOW, hash: "#today", t
   let a = await rules({ AZ: k => k === I ? 3 : norm(k), AC: () => 7.5 });
   check("R1: readiness 3 against a normal of 4.5 caps effort, no short session", a.cap && !a.lpd && a.underR && /your normal is 4.5/.test(a.why.join()), a.why);
   check("Today says train as planned with the cap", /Train as planned \(readiness 3, your normal is 4.5\)/.test(a.txt) && !a.errs.length, a.errs);
-  a = await rules({ AZ: k => k === I ? 4 : norm(k), AC: () => 7.5 }); check("readiness 4 against 4.5: normal day", !a.cap && !a.lpd && /Normal day/.test(a.txt), a.why);
+  a = await rules({ AZ: k => k === I ? 4 : norm(k), AC: () => 7.5 }); check("readiness 4 against 4.5: normal day", !a.cap && !a.lpd && /Train as planned today/.test(a.txt), a.why);
   a = await rules({ AZ: k => k === I ? 2 : norm(k), AC: () => 7.5 }); check("readiness 2 keeps its own wording", a.cap && !a.lpd && !a.underR && a.why.join() === "readiness 2", a.why);
-  a = await rules({ AZ: k => k >= I - 3 ? 3 : null, AC: () => 7.5 }); check("too little history: no baseline clause, says building", !a.cap && a.building && /Building your baseline/.test(a.txt), a.txt.slice(0, 120));
+  a = await rules({ AZ: k => k >= I - 3 ? 3 : null, AC: () => 7.5 }); check("too little history: no baseline clause, says building", !a.cap && a.building && /baseline needs about 3 weeks/.test(a.txt), a.txt.slice(0, 120));
   const hrv = k => k > I - 7 ? 45 : 60;
   a = await rules({ AZ: k => k === I ? 2 : norm(k), AC: () => 7.5, U: hrv }); check("R2: low readiness + autonomic flag = short session", a.lpd && a.auto && /7-day trend/.test(a.why.join()), a.why);
   a = await rules({ AZ: k => k === I ? 4 : norm(k), AC: () => 7.5, U: hrv }); check("autonomic flag alone changes nothing", !a.lpd && !a.cap, a.why);
