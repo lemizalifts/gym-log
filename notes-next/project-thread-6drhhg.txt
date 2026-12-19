@@ -1,1 +1,0 @@
-The copied prompt now asks for skin temperature as the change from your baseline, and the low-priority day is now called a short session.
