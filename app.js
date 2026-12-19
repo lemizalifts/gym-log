@@ -6410,7 +6410,7 @@ async function obFinish(quick) {
     // their own week: training days and the first session date. Only for someone with nothing logged yet, so an
     // existing log (the owner's) keeps its Monday-to-Saturday week
     if (ob.start && D && !rows.some(loggedSets)) {
-      settings.wdays = ob.wdays.slice(); settings.startDate = ob.start;
+      settings.wdays = ob.wdays.slice(); settings.startDate = ob.start; settings.wdFix = 1;
       const tr = tgtRow("Week 1 start");
       if (tr) { D.targets[tr - 1][1] = ob.start; ls.set("gl.cache", D); digest(); enqueue([{ range: `Targets!B${tr}`, values: [[ob.start]] }]); }
       // the sheet template names Mon..Sat in Program col B, and codeDays() reads col B before their days: put their days there
@@ -6435,6 +6435,19 @@ async function obFinish(quick) {
   nutriApply();
   if (sp) location.hash = "#plan/build"; else if (!quick && settings.split === "own") location.hash = "#plan/import"; else render();
   if (!quick && !sp) setTimeout(() => celebrate(document.querySelector(".plancard") || $("top"), 36, true), 380);
+}
+/* Setup before 1.200.0 left the template's Mon..Sat in Program col B, so their picked days (settings.wdays) were not used. Once per
+   sheet (settings.wdFix follows the sheet): when col B is still exactly that pattern, put their days there as setup does now. */
+function fixOldDays() {
+  const to = trainOrder(); if (settings.wdFix || !to || ob || !ls.get("gl.onboarded") || !D || !D.prog) return;
+  const put = [], dc = D.prog.map(v => String(v?.[0] || "").trim()).map(c => /^D[1-6]$/.test(c) ? c : "");
+  if (dc.some(Boolean) && D.prog.every((v, i) => !dc[i] || String(v[1] || "").trim() === WD[dc[i]]))
+    D.prog.forEach((v, i) => { const c = dc[i], d = c ? WDN3[to[c[1] - 1]] || "" : null; if (c && v[1] !== d) { v[1] = d; put.push({ range: `Program!B${i + 5}`, values: [[d]] }); } });
+  if (put.length) { cdCache = null; digest();
+    const i0 = Math.max(4, dailyIndexFor(today0())), dy = []; for (let i = i0; i < (D.daily || []).length; i++) { const q = planFor(dateForIndex(i)); dy.push([q && q.week > 0 && q.code ? q.code : "Rest"]); }
+    if (dy.length) put.push({ range: `Daily!F${6 + i0}:F${5 + i0 + dy.length}`, values: dy });
+    ls.set("gl.cache", D); enqueue(put); render(); }
+  settings.wdFix = 1; saveSettings();
 }
 /* PC setup (D43): on a PC the setup lives in obpc.js, loaded only there (keeps app.js inside its size budget) */
 const obpOn = () => dskCan() && !ls.get("gl.phonelay", false);
@@ -8575,7 +8588,7 @@ async function boot() {
   $("tabs").hidden = false;
   digest(); go(); restRestore();
   if (!ls.get("gl.onboarded")) showOnboarding(); else ageGate();
-  if (token()) { fetchEmail(); await flush(); await refresh(false, true); sendFeedback(); formFeedback(); }
+  if (token()) { fetchEmail(); await flush(); await refresh(false, true); fixOldDays(); sendFeedback(); formFeedback(); }
   else signInBanner();
   if (Date.now() - ls.get("gl.quick", 0) < 120000) { quickLog(); render(); }
 }
