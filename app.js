@@ -831,7 +831,7 @@ function rvAuto() {
 const rvAutoLine = w => { const a = (ls.get("gl.rvauto", {}) || {})[w]; return a && a.got && a.got.length ? `<p class="sub rvautol">Applied for you at 04:00 after the review week ended, because no decision was made: ${a.got.map(([g, o]) => esc(g) + " " + o).join(", ")}. You can still change them below.</p>` : ""; };
 
 /* ================= shared header ================= */
-const initials = () => (settings.name || "Me").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+const initials = () => (settings.name || "Me").split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join("").toUpperCase();   // [...w]: an emoji is one character, not half of one
 const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="You and settings">${esc(initials())}</button></div>`;
 /* feedback (roadmap 35): a note with the screen and version, appended to the Feedback tab; kept on the phone if offline */
 function screenName() { const r = (ls.get("gl.preview") ? "[preview] " : "") + route + (subRoute ? "/" + subRoute : ""); if (route === "train") { const x = (slides(dayRows(week, day))[curEx] || [])[0]; return r + " · " + (week === 0 ? "Intro" : "W" + week) + " " + day + (x ? " · " + nice(x.plain) : ""); } return r; }
@@ -6240,7 +6240,7 @@ function obPage() {
   if (k === "height") return `${st(0, `<h1>How tall are you?</h1>`)}${st(1, `<div class="obseg obunit" data-obu="hu">${[["cm", "cm"], ["ftin", "ft / in"]].map(([v, l]) => `<button type="button" class="${ob.hu === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}
     ${st(2, `<div class="obread num" id="obRead">${hLabel(ob.hcm, ob.hu)}</div>${ob.hu === "cm" ? wheels([["hcm", obRange(120, 230, 1), Math.round(ob.hcm), "cm"]]) : (([f, i]) => wheels([["hft", obRange(4, 7, 1), f, "ft"], ["hin", obRange(0, 11, 1), i, "in"]]))(cmToFtIn(ob.hcm))}`)}`;
   if (k === "weight") return `${st(0, `<h1>What do you weigh?</h1>`)}${st(1, `<div class="obseg obunit" data-obu="wu">${[["kg", "kg"], ["lb", "lb"], ["st", "st / lb"]].map(([v, l]) => `<button type="button" class="${ob.wu === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}
-    ${st(2, `<div class="obread num" id="obRead">${wLabel(ob.wkg, ob.wu)}</div>${ob.wu === "kg" ? wheels([["wkg", obRange(35, 250, 0.5), Math.round(ob.wkg * 2) / 2, "kg"]]) : ob.wu === "lb" ? wheels([["wlb", obRange(75, 550, 1), Math.round(ob.wkg / 0.45359237), "lb"]]) : (([s, l]) => wheels([["wst", obRange(5, 39, 1), s, "st"], ["wsl", obRange(0, 13, 1), l, "lb"]]))(kgToStLb(ob.wkg))}`)}
+    ${st(2, `<div class="obread num" id="obRead">${wLabel(ob.wkg, ob.wu)}</div>${ob.wu === "kg" ? wheels([["wkg", obRange(35, 250, 0.5), Math.round(ob.wkg * 2) / 2, "kg"]]) : ob.wu === "lb" ? wheels([["wlb", obRange(78, 551, 1), Math.round(ob.wkg / 0.45359237), "lb"]]) : (([s, l]) => wheels([["wst", obRange(5, 39, 1), s, "st"], ["wsl", obRange(0, 13, 1), l, "lb"]]))(kgToStLb(ob.wkg))}`)}
     ${st(3, `<p class="obnote">It sets your strength score and food targets. Log it each morning to see the trend.</p>`)}`;
   if (k === "act") return `${st(0, `<h1>How active are you outside the gym?</h1>`)}${st(1, `<p class="oblead">Your work and walking are part of your calorie target.</p>`)}
     ${st(2, `<div class="oblist" data-obact="1">${OB_ACT.map(([v, l, d]) => `<button type="button" class="obopt two ${ob.act === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
@@ -6313,6 +6313,7 @@ function wheelInit(root) {
     const items = [...w.querySelectorAll(".wi")]; let cur = +w.dataset.sel, raf = 0;
     w.scrollTop = cur * WH;
     const paint = () => { raf = 0; const t = w.scrollTop / WH, k = Math.max(0, Math.min(items.length - 1, Math.round(t)));
+      items[cur].classList.toggle("on", cur === k);   // a jump of more than 5 items leaves the old one outside the loop below
       for (let n = Math.max(0, k - 5); n <= Math.min(items.length - 1, k + 5); n++) { const d = n - t; items[n].style.transform = `rotateX(${(-d * 18).toFixed(1)}deg) scale(${(1 - Math.min(Math.abs(d), 3) * 0.06).toFixed(3)})`; items[n].style.opacity = String(Math.max(0.15, 1 - Math.abs(d) * 0.28).toFixed(2)); items[n].classList.toggle("on", n === k); }
       if (k !== cur) { cur = k; w.setAttribute("aria-valuenow", items[k].textContent); haptic("tick"); obWheel(w.dataset.wh, +items[k].textContent); } };
     paint();
@@ -6325,10 +6326,14 @@ function obWheel(id, v) {
   const g = i => { const w = $("wh_" + i); return w ? +w.querySelector(".wi.on")?.textContent || 0 : 0; };
   if (id === "age") { ob.age = v; const r = $("obRead"); if (r) r.textContent = v; const g = $("obGuard"); if (g) g.hidden = v >= AGE_ADULT; obFoot(); return; }
   if (id === "hcm") ob.hcm = v;
-  else if (id === "hft" || id === "hin") ob.hcm = (g("hft") * 12 + g("hin")) * 2.54;
+  else if (id === "hft" || id === "hin") { const t = Math.min(90, g("hft") * 12 + g("hin")); ob.hcm = t * 2.54; obSnap("hft", "hin", t, 12); }   // 7′ 6″ = the 230 cm top of the cm wheel
   else { ob.wTouched = true;
-    if (id === "wkg") ob.wkg = v; else if (id === "wlb") ob.wkg = v * 0.45359237; else ob.wkg = (g("wst") * 14 + g("wsl")) * 0.45359237; }
+    if (id === "wkg") ob.wkg = v; else if (id === "wlb") ob.wkg = v * 0.45359237;
+    else { const t = Math.max(78, Math.min(551, g("wst") * 14 + g("wsl"))); ob.wkg = t * 0.45359237; obSnap("wst", "wsl", t, 14); } }   // 78 to 551 lb = the 35 to 250 kg of the kg wheel
   const r = $("obRead"); if (r) r.textContent = OB[ob.step] === "height" ? hLabel(ob.hcm, ob.hu) : wLabel(ob.wkg, ob.wu);
+}
+function obSnap(a, b, t, n) {   // a clamped two-wheel answer (ft/in, st/lb): turn the wheels back to it, so they agree with the readout
+  [[a, Math.floor(t / n)], [b, t % n]].forEach(([id, v]) => { const w = $("wh_" + id), k = [...w.querySelectorAll(".wi")].findIndex(x => +x.textContent === v); if (k >= 0 && !w.querySelectorAll(".wi")[k].classList.contains("on")) w.scrollTo({ top: k * WH, behavior: "smooth" }); });
 }
 function obShow(swap) {
   const stage = $("obStage"); if (!stage) return;
@@ -6415,7 +6420,8 @@ async function obFinish(quick) {
   // new people read the privacy page at sign-in and have no earlier coach rules to compare with, so neither shows as "changed" or "new"
   if (!quick && !ls.get("gl.onboarded")) { ls.set("gl.privacySeen", PRIVACY_AT); ls.set("gl.notesSeen", CFG.version || "0"); }
   ls.set("gl.onboarded", true); saveSettings(); setTimeout(ageGate, 0);
-  const w = quick || !ob.wTouched ? null : Math.round(ob.wkg * 10) / 10, el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
+  const w = quick || !(ob.wTouched || !bwNow()) ? null : Math.round(ob.wkg * 10) / 10,   // the weight on screen is the answer when none is logged yet
+    el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
   // a picked split opens the block builder with the answers filled in (it does not save anything by itself)
   if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), lay: ob.split, mins: ob.mins || 60, pri: [...new Set(ob.prio.map(m => PRI_LABEL[m]).filter(Boolean))].slice(0, 3) })); pb = null; }
   ob = null; haptic("ok");
