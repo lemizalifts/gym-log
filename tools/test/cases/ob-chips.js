@@ -20,7 +20,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   await h.ev('ob.t = 0; ob.goals = []; ob.step = OB.indexOf("goals"); obShow(); 1'); await h.page.waitForTimeout(500);
   ok(/Pick all that fit/.test(await h.page.evaluate(() => document.getElementById("obGstack").textContent)), "goal row starts as the hint line");
   await h.page.click("[data-goal=strength]"); await h.page.click("[data-goal=muscle]");
-  ok((await h.page.evaluate(() => [...document.querySelectorAll("#obGstack span")].map(s => s.textContent).join("|"))) === "1Get stronger|2Build muscle", "goal row shows picks in pick order");
+  ok((await h.page.evaluate(() => [...document.querySelectorAll("#obGstack span")].map(s => s.textContent).join("|"))) === "✓Get stronger|✓Build muscle", "goal row shows every pick with a tick, no order numbers (Kyle 19 Dec: goals have no order)");
   ok(await h.page.evaluate(() => !!document.querySelector(".obpage h1 .obw > i")), "headline words sit in slots");
   await h.ev('ob.t = 0; ob.exp = ""; ob.step = OB.indexOf("exp"); obShow(); 1'); await h.page.waitForTimeout(500);
   ok(await h.page.evaluate(() => document.querySelector(".obhop").hidden), "stair marker is hidden before a pick");
