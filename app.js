@@ -628,8 +628,7 @@ const dayMs = 864e5;
 /* BS80 (Kyle 17 Dec 22:11 ✅): the training day can end after midnight (settings.dayEnd, 0-4 hours). A 01:00 session then
    counts for the day before. Default midnight (Kyle: people would forget to end a day for 30+ hours). */
 const dayEndH = () => { const h = parseInt(settings?.dayEnd); return h >= 1 && h <= 4 ? h : 0; };
-/* Kyle 19 Dec 00:39 ("my session is finished but the app is not tracking it"): a session that runs past midnight stays
-   "today" until 04:00 when a set was saved in the last 4 hours, so Today and Train do not jump to the next day's plan. */
+// past midnight, "today" stays until 04:00 when a set was saved in the last 4 hours
 let lateC = { at: 0, h: 0 };
 function lateShiftH() {
   const now = Date.now(); if (now - lateC.at < 30000) return lateC.h;
@@ -821,11 +820,7 @@ function screenName() { const r = (ls.get("gl.preview") ? "[preview] " : "") + r
 const FBKINDS = [["Bug", "Broken, crashed, wrong data"], ["Visual / layout", "Text spills, alignment, dead space"], ["Confusing / UX", "Unclear or hard to find"],
   ["Missing exercise / equipment", "Library, machine or plate options"], ["Workout / plan logic", "Coach, volume, sets, swaps"], ["Saving / sync", "Did not save, slow, offline"],
   ["Feature idea", "Something new"], ["Works well", "Keep this, do not change it"], ["Other", "Anything else"]];
-/* Voice note (Kyle 19 Dec 10:41-10:42): the friend can speak instead of typing and does not need to pick a kind.
-   The app only writes the speech down and sends it. The kind is matched on the owner's side when the notes are read,
-   as with imports. A friend who wants to can still pick a kind. */
-// speech to text: the browser's own SpeechRecognition (Chrome, Edge, Safari, iPhone, Samsung; Firefox on a computer from
-// version 161). Where there is none, the button is hidden and the keyboard's own mic still works in the text box.
+// Voice note (Kyle 19 Dec): browser speech to text only; the kind is matched on the owner's side. No engine = no button.
 const fbSR = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
 let fbRec = null;
 function fbKindSet(el, k) {
@@ -844,8 +839,7 @@ function fbListen(el) {
   mic.classList.add("on"); mic.setAttribute("aria-pressed", "true"); say.textContent = "Listening. Tap the mic to stop.";
   r.onresult = e => { let mid = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t.trim() + " "; else mid += t; }
     box.value = (base + fin + mid).replace(/\s+/g, " ").trimStart(); el.dataset.spoke = "1"; };
-  // gym note 19 Dec 13:11: after "Don't allow" the mic kept pulsing (some browsers fire no end event after an error),
-  // and the browser does not ask again, so say where to turn it back on
+  // after "Don't allow": stop the pulse, say where to turn the mic on
   r.onerror = e => { const blocked = e.error === "not-allowed" || e.error === "service-not-allowed";
     if (blocked) ls.set("gl.micDenied", 1);
     say.textContent = blocked ? MIC_HELP : e.error === "no-speech" ? "No speech heard. Tap the mic and try again." : "Speech did not work here. Type your note, or use the mic on your keyboard.";
@@ -1856,8 +1850,7 @@ function evKey(co, x) {
   return "7.1";
 }
 const evChip = (co, x) => { if (!featOn("evidence")) return ""; const k = evKey(co, x), e = EVB[k]; return e ? `<button type="button" class="evchip" data-act="evsum" data-ev="${k}" aria-label="Evidence: book section ${k}, grade ${e[1]}">Book ${k} · Grade ${e[1]}</button>` : ""; };
-/* Grade key (gym note 19 Dec 13:17): one compact row, the grade of this insight marked; shown once per sheet, so a sheet
-   with several insights later does not repeat it. */
+// Grade key: one compact row, this grade marked, once per sheet
 const EV_GRADES = [["A", "Strong", "many trials pooled"], ["B", "Moderate", "several good trials"], ["C", "Weak", "small or indirect trials"], ["D", "Expert view", "no direct trial"]];
 const evKeyHtml = g => `<div class="evkey" role="list" aria-label="Evidence grades">${EV_GRADES.map(([k, l, d]) => `<span role="listitem" class="${k === g ? "on" : ""}" title="${d}"><b>${k}</b>${l}</span>`).join("")}</div>`;
 function evSheet(k) {
@@ -2395,18 +2388,10 @@ function varPick(x) {
   const cur = x._var || "";
   return `<details class="vpick"${cur ? " open" : ""}><summary>Variant: <b>${esc(cur ? varLabel(cur) : "Standard")}</b></summary><div class="chips sm">${["", ...ch].map(c => `<button type="button" data-a="var" data-v="${c}" class="${cur === c ? "on" : ""}">${esc(c ? varLabel(c) : "Standard")}</button>`).join("")}</div><p class="sub">Sets saved while a variant is picked get their own PB and score, and don't count for ${esc(nice(x.plain))}.</p></details>`;
 }
-/* Kyle 19 Dec 12:57: "Need a way to remove sets from the exercise if they are not needed". The new count is the planned sets
-   in Log col D for this row only (this session), so every view and device agrees. Saved sets are never removed here. */
-const setMin = x => Math.max(1, loggedSets(x));
-function setAdj(x) {
-  const less = x.sets > setMin(x), more = (x.setsBase ?? x.sets) < REPS.length;
-  if (!less && !more || x.lpd === "skip") return "";
-  return `<div class="setadj">${less ? `<button type="button" class="linkbtn" data-a="setless">Remove a set</button>` : ""}${more ? `<button type="button" class="linkbtn" data-a="setmore">Add a set</button>` : ""}</div>`;
-}
-function setPlan(x, base) {
-  x.setsBase = x.sets = base; const row = D.log[x.r - 5]; if (row) { row[3] = String(base); ls.set("gl.cache", D); }
-  enqueue([{ range: `Log!D${x.r}`, values: [[base]] }]);
-}
+// Remove/Add a set: planned sets in Log col D, this row only; never below the saved sets
+const setMin = x => Math.max(1, loggedSets(x)), sBtn = (a, t) => `<button type="button" class="linkbtn" data-a="${a}">${t}</button>`;
+const setAdj = x => x.lpd === "skip" ? "" : `<div class="setadj">${x.sets > setMin(x) ? sBtn("setless", "Remove a set") : ""}${(x.setsBase ?? x.sets) < REPS.length ? sBtn("setmore", "Add a set") : ""}</div>`;
+function setPlan(x, b) { x.setsBase = x.sets = b; const row = D.log[x.r - 5]; if (row) { row[3] = String(b); ls.set("gl.cache", D); } enqueue([{ range: `Log!D${x.r}`, values: [[b]] }]); }
 function card(x, i) {
   const ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1], mods = modsOf(x.name), fin = mods.includes("LP") ? "LP" : mods.includes("SH") ? "SH" : null;
   const p = prog[x.plain] || {}, rs = dayRows(week, day), inSS = ss && slides(rs).some(g => g.length > 1 && g.includes(x));
@@ -4090,7 +4075,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
-  ["1.205.0", "2026-12-19", "Each exercise card can remove a set you do not need, or add one back."],
+  ["1.205.0", "2026-12-19", "You can remove a set from an exercise, or add one back."],
   ["1.196.0", "2026-12-19", "Setup on a computer asks the same questions as the phone, with your Today screen filling in beside it."],
   ["1.195.0", "2026-12-19", "You now has a profile card at the top, and the load box shows a Held tag when the coach keeps your load."],
   ["1.194.0", "2026-12-19", "The feedback box shows the kinds again, with a mic in the text box to speak your note."],
@@ -4694,12 +4679,8 @@ document.addEventListener("click", async ev => {
     enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AR${r}`, values: [Array(15).fill("")] }]);
     return;
   }
-  if (a === "setless" || a === "setmore") {
-    const base0 = x.setsBase ?? x.sets, shown = x.sets;
-    if (a === "setmore") setPlan(x, Math.min(REPS.length, base0 + 1));
-    else { let base = base0; do { base--; x.setsBase = base; applyMode(); } while (x.sets >= shown && base > setMin(x)); setPlan(x, x.sets < shown ? base : base0); }
-    render(); return;
-  }
+  if (a === "setmore") { setPlan(x, Math.min(REPS.length, (x.setsBase ?? x.sets) + 1)); return render(); }
+  if (a === "setless") { const b0 = x.setsBase ?? x.sets, n = x.sets; let b = b0; do { x.setsBase = --b; applyMode(); } while (x.sets >= n && b > setMin(x)); setPlan(x, x.sets < n ? b : b0); return render(); }
   if (a === "var") { x._var = b.dataset.v || ""; rerender(); return; }
   if (a === "setupedit") { x._sedit = !x._sedit; rerender(); return; }
   if (a === "setupsave") { const box = b.closest(".setupedit"), v = SETUP_F.map(([k, l]) => { const t = box.querySelector(`[data-sf="${k}"]`).value.trim().replace(/[·|]/g, " "); return t ? (k === "other" ? t : l + " " + t) : ""; }).filter(Boolean).join(" · ");
