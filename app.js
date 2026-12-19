@@ -5498,6 +5498,12 @@ const OB_FOCUS = [
   ["upper", "Upper body", "Chest, back and shoulders first.", ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Quads", "Hamstrings", "Glutes", "Abs", "Calves"]],
   ["arms", "Arms", "Biceps and triceps first.", ["Biceps", "Triceps", "Shoulders", "Back", "Chest", "Quads", "Hamstrings", "Glutes", "Calves", "Abs"]]
 ];
+/* Kyle 19 Dec (setup test): the focus list reacts to the answers before it. Women: Glutes and legs first (his tester, and the
+   common ask among women who lift; a preference, not a research rule); Get stronger without Build muscle: Balanced first (the big lifts). Others keep the list. */
+function obFocusList() {
+  const first = ob && ob.gender === "female" ? "lower" : ob && (ob.goals || []).includes("strength") && !(ob.goals || []).includes("muscle") ? "balanced" : "bigger";
+  return [...OB_FOCUS].sort((a, b) => (b[0] === first) - (a[0] === first));
+}
 const WDN3 = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const OB_EXP = [["start", "Just starting", "new", "New to the gym"], ["lt1", "Under a year", "new", "Still learning the lifts"], ["1to3", "1 to 3 years", "int", "The lifts feel natural"], ["3plus", "3 years or more", "adv", "Gains come slowly now"]];
 /* splits the block builder can make. Rules (Hypertrophy Encyclopedia 1.6, 1.7, 8.2, Part 9): frequency spreads the weekly sets,
@@ -5509,15 +5515,21 @@ const SPLITS = {
   fb3: { days: 3, name: "Full body ×3", code: "FFF", why: "Everything three times a week. Short, focused sessions." },
   ul4: { days: 4, name: "Upper / Lower", code: "ULUL", why: "Upper one day, lower the next. Each muscle twice a week with room to push hard." },
   ulppl5: { days: 5, name: "Upper / Lower + Push / Pull / Legs", code: "ULPPL", why: "Five days, each muscle about twice a week." },
+  lul5: { days: 5, name: "Lower / Upper, 3 lower days", code: "LULUL", why: "Five days: legs and glutes three times a week, upper body twice." },
   ppl6: { days: 6, name: "Push / Pull / Legs ×2", code: "PPLPPL", why: "Six days, every muscle twice. Most volume, for people who love the gym." }
 };
 const SPLIT_BY_DAYS = { 1: "fb1", 2: "fb2", 3: "fb3", 4: "ul4", 5: "ulppl5", 6: "ppl6", 7: "ppl6" };
 const SPLIT_DAYS = { 1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5], 7: [0, 1, 2, 3, 4, 5, 6] };
-function splitRecs(exp, days, mins) {
-  const tier = (OB_EXP.find(e => e[0] === exp) || [])[2] || "int", main = SPLIT_BY_DAYS[days] || "fb3", out = [];
+/* Kyle 19 Dec (setup test): the split follows the muscles ranked first. 2 or more lower-body muscles in the top 3 = a
+   lower-led week on 5 days (3 lower, 2 upper). Same 2-3x a week frequency rule (Hypertrophy 1.6, 1.7). */
+const LOWER_MUS = ["Quads", "Glutes", "Hamstrings", "Calves"];
+const lowerLead = prio => (prio || []).slice(0, 3).filter(m => LOWER_MUS.includes(m)).length >= 2;
+function splitRecs(exp, days, mins, prio) {
+  const lo = lowerLead(prio), tier = (OB_EXP.find(e => e[0] === exp) || [])[2] || "int", main = days === 5 && lo ? "lul5" : SPLIT_BY_DAYS[days] || "fb3", out = [];
   if (tier === "new" && days >= 5) out.push(["fb3", "Start here: three full-body days. Add days once the weights stop moving."]);
   if (mins && mins <= 45 && days >= 4 && !out.length) out.push(["fb3", "Short sessions work best as full body."]);
   out.push([main, days === 7 ? "Six days of lifting and one full rest day. Muscle grows between sessions." : ""]);
+  if (main === "lul5") out.push(["ulppl5", "Upper body three times a week instead."]);
   if (days >= 4 && days <= 6 && !out.some(o => o[0] === SPLIT_BY_DAYS[days - 1])) out.push([SPLIT_BY_DAYS[days - 1], "One day fewer, same results if life gets busy."]);
   return out.slice(0, 3);
 }
@@ -6081,7 +6093,7 @@ function obPage() {
   if (k === "act") return `${st(0, `<h1>How active are you outside the gym?</h1>`)}${st(1, `<p class="oblead">Work, walking, daily life. It sets your calorie target.</p>`)}
     ${st(2, `<div class="oblist" data-obact="1">${OB_ACT.map(([v, l, d]) => `<button type="button" class="obopt two ${ob.act === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
   if (k === "focus") return `${st(0, `<h1>What do you want most?</h1>`)}${st(1, `<p class="oblead">It sets your muscle order. Fine-tune it next.</p>`)}
-    ${st(2, `<div class="oblist" data-obfocus="1">${OB_FOCUS.map(([v, l, d]) => `<button type="button" class="obopt two tall ${ob.focus === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}
+    ${st(2, `<div class="oblist" data-obfocus="1">${obFocusList().map(([v, l, d], n) => `<button type="button" class="obopt two tall ${ob.focus === v ? "on" : ""}" data-v="${v}">${n === 0 ? `<em>Suggested</em>` : ""}<span>${l}<small>${d}</small></span><i></i></button>`).join("")}
       <button type="button" class="obopt ${ob.focus === "own" ? "on" : ""}" data-v="own">I will rank them myself<i></i></button></div>`)}`;
   if (k === "goals") return `${st(0, `<h1>What are you training for?</h1>`)}${st(1, `<p class="oblead obgstack" id="obGstack">${obGstack()}</p>`)}
     ${st(2, `<div class="obgoals">${GOALS.map(([v, l, d, ic]) => { const n = ob.goals.indexOf(v); return `<button type="button" class="obgoal ${n >= 0 ? "on" : ""}" data-goal="${v}" aria-pressed="${n >= 0}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><b>${l}</b><span>${d}</span><em>${n >= 0 ? n + 1 : ""}</em></button>`; }).join("")}</div>`)}`;
@@ -6094,7 +6106,7 @@ function obPage() {
       <p class="obnote left">Then tap the days you can train.</p><div class="obweek tap" data-obwd="1">${WDN3.map((l, n) => `<button type="button" class="${ob.wdays.includes(n) ? "on" : ""}" style="--n:${n}" data-v="${n}" aria-pressed="${ob.wdays.includes(n)}" aria-label="${l}">${l.slice(0, 2)}</button>`).join("")}</div>`)}
     ${st(3, `<h3 class="obh3">Time per session</h3><div class="obseg" data-obn="mins">${[[45, "45 min"], [60, "1 h"], [75, "1 h 15"], [90, "1 h 30+"]].map(([v, l]) => `<button type="button" class="${ob.mins === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}${st(4, `<div class="obsched" id="obSched">${obSchedTxt()}</div>`)}`;
   if (k === "split") {
-    const recs = splitRecs(ob.exp, ob.wdays.length, ob.mins);
+    const recs = splitRecs(ob.exp, ob.wdays.length, ob.mins, ob.prio);
     if (!ob.split || (ob.split !== "own" && !recs.some(r => r[0] === ob.split))) ob.split = recs[0][0];
     const strip = id => { const use = ob.wdays.slice(0, SPLITS[id].days); return `<div class="obstrip">${"MTWTFSS".split("").map((l, n) => { const at = use.indexOf(n); return `<i class="${at >= 0 ? "on" : ""}"><small>${l}</small>${at >= 0 ? SPLITS[id].code[at] : ""}</i>`; }).join("")}</div>`; };
     return `${st(0, `<h1>Your best fit</h1>`)}${st(1, `<p class="oblead">From your goals, experience and week. Pick one; the app builds it.</p>`)}
@@ -6247,7 +6259,7 @@ async function obFinish(quick) {
   ls.set("gl.onboarded", true); saveSettings(); setTimeout(ageGate, 0);
   const w = quick || !ob.wTouched ? null : Math.round(ob.wkg * 10) / 10, el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
   // a picked split opens the block builder with the answers filled in (it does not save anything by itself)
-  if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), mins: ob.mins || 60, pri: [...new Set(ob.prio.map(m => PRI_LABEL[m]).filter(Boolean))].slice(0, 3) })); pb = null; }
+  if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), lay: ob.split, mins: ob.mins || 60, pri: [...new Set(ob.prio.map(m => PRI_LABEL[m]).filter(Boolean))].slice(0, 3) })); pb = null; }
   ob = null; haptic("ok");
   el.classList.add("bye"); el.classList.remove("on"); setTimeout(() => el.remove(), 450);
   if (w != null) setTodayWeight(w);
@@ -8507,6 +8519,7 @@ const PB_SPLITS = {
   3: [["Full body A", ["Chest", "Back", "Quads", "Shoulders", "Biceps", "Calves"]], ["Full body B", ["Back", "Hamstrings", "Chest", "Triceps", "Shoulders", "Abs"]], ["Full body C", ["Quads", "Glutes", "Chest", "Back", "Shoulders", "Biceps", "Triceps"]]],
   4: [["Upper 1", ["Chest", "Back", "Shoulders", "Biceps", "Triceps"]], ["Lower 1", ["Quads", "Hamstrings", "Glutes", "Calves", "Abs"]], ["Upper 2", ["Back", "Chest", "Shoulders", "Triceps", "Biceps"]], ["Lower 2", ["Hamstrings", "Quads", "Glutes", "Calves", "Abs"]]],
   5: [["Upper", ["Chest", "Back", "Shoulders", "Biceps", "Triceps"]], ["Lower", ["Quads", "Hamstrings", "Glutes", "Calves"]], ["Push", ["Chest", "Shoulders", "Triceps"]], ["Pull", ["Back", "Biceps", "Shoulders"]], ["Legs", ["Hamstrings", "Quads", "Glutes", "Calves", "Abs"]]],
+  "5L": [["Lower 1", ["Quads", "Glutes", "Hamstrings", "Calves", "Abs"]], ["Upper 1", ["Chest", "Back", "Shoulders", "Biceps", "Triceps"]], ["Lower 2", ["Glutes", "Hamstrings", "Quads", "Calves"]], ["Upper 2", ["Back", "Chest", "Shoulders", "Triceps", "Biceps"]], ["Lower 3", ["Quads", "Glutes", "Hamstrings", "Abs"]]],
   6: [["Push 1", ["Chest", "Shoulders", "Triceps"]], ["Pull 1", ["Back", "Biceps", "Shoulders"]], ["Legs 1", ["Quads", "Hamstrings", "Glutes", "Calves"]], ["Push 2", ["Chest", "Shoulders", "Triceps", "Abs"]], ["Pull 2", ["Back", "Biceps", "Shoulders"]], ["Legs 2", ["Hamstrings", "Quads", "Glutes", "Calves", "Abs"]]]
 };
 /* existing issues (settings.issues): exercises that load that area are left out of a new block, and flagged in Train
@@ -8552,13 +8565,15 @@ function issueHint(n) {
 let pb = null;
 function pbDefaults() { const o = Object.assign({ exp: "adv", days: 6, mins: 75, kit: "full", pri: ["Chest", "Back", "Quads"], inj: [], weeks: 9 }, ls.get("gl.pb", {})); if (settings.issues) o.inj = settings.issues.slice(); o.days = Math.max(1, Math.min(6, o.days)); return o; }
 function pbGcred(cred, g) { return Math.max(...PB_GROUPS[g].map(k => cred[k] || 0)); }
+// 5 days with 2 of the top 3 priority labels on the legs = 3 lower days (Kyle 19 Dec). "Hamstrings + glutes" counts once.
+const pbLowerLead = pri => (pri || []).slice(0, 3).filter(l => ["Quads", "Hamstrings + glutes", "Calves"].includes(l)).length >= 2;
 function pbBuild(o) {
   const lib = libList(), avoid = new Set(settings.avoid || []), warn = [];
   const priG = new Set(PB_PRI.filter(([l]) => o.pri.includes(l)).flatMap(([, g]) => g));
   const vol = PB_VOL[o.exp];
   const peak = Object.fromEntries(Object.keys(PB_GROUPS).map(g => [g, priG.has(g) ? vol.pri : PB_LOW.includes(g) ? vol.low : vol.grow]));
   // sessions; priority groups to 3x a week where the split has them only 2x
-  const ses = PB_SPLITS[o.days].map(([n, gs]) => ({ name: n, groups: gs.slice() }));
+  const ses = PB_SPLITS[o.days === 5 && (o.lay === "lul5" || (o.lay !== "ulppl5" && pbLowerLead(o.pri))) ? "5L" : o.days].map(([n, gs]) => ({ name: n, groups: gs.slice() }));
   for (const g of priG) {
     let f = ses.filter(s => s.groups.includes(g)).length;
     if (o.days >= 4) while (f < 3) {
