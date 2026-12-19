@@ -2217,3 +2217,7 @@ body:has(#view>.tline) main{padding-bottom:0}
 #view>.tline{padding-bottom:14px}
 #view>.tline::before{bottom:0}
 body:has(#view>.tline):has(.timer.on){padding-bottom:calc(var(--tabh) + 90px)}
+/* Kyle 19 Dec (NB1, look C): the active tab is lit as a full block from the orange line down. The icon stays in place, so it is always inside the lit area. */
+.tabs .tpill{bottom:0}
+.tabs .tpill::before{inset:0;border-radius:0;background:linear-gradient(color-mix(in srgb,var(--orange,#FF5A1F) 30%,transparent),color-mix(in srgb,var(--orange,#FF5A1F) 6%,transparent))}
+.tabs a.on svg{transform:none}
