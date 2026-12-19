@@ -2411,6 +2411,39 @@ function varPick(x) {
 const setMin = x => Math.max(1, loggedSets(x)), sBtn = (a, t) => `<button type="button" class="linkbtn" data-a="${a}">${t}</button>`;
 const setAdj = x => x.lpd === "skip" ? "" : `<div class="setadj">${x.sets > setMin(x) ? sBtn("setless", "Remove a set") : ""}${(x.setsBase ?? x.sets) < REPS.length ? sBtn("setmore", "Add a set") : ""}</div>`;
 function setPlan(x, b) { x.setsBase = x.sets = b; const row = D.log[x.r - 5]; if (row) { row[3] = String(b); ls.set("gl.cache", D); } enqueue([{ range: `Log!D${x.r}`, values: [[b]] }]); }
+/* FK3 (Kyle 19 Dec 15:06): when every planned set is saved, Train stays open with a small bar instead of the recap.
+   Coach pick = the muscle group most short of its weekly plan, after the hard sets done and the sets still planned on
+   other days; Your own = the exercise list; Finish = the recap. The bar stays until one of them is tapped. */
+const FKG = () => [["Chest", ["Chest - upper", "Chest - mid/lower"]], ["Quads", ["Quads - vasti", "Quads - rectus femoris"]], ["Calves", ["Calves - gastrocnemius", "Calves - soleus"]], ["Triceps", ["Triceps - long head", "Triceps - lateral/medial"]], ...REGIONS.filter(r => !/^(Chest|Quads|Calves|Triceps) - /.test(r)).map(r => [r, [r]])];
+const fkCred = (x, rs) => { const e = (D.lib || []).find(v => v && v[0] === x.plain); return e ? rs.reduce((a, r) => a + (num(e[lcol(REGIONS.indexOf(r))]) || 0), 0) : 0; };
+function fkPick(w, d) {
+  // plan = the plan's own sets: added exercises and sets added by a coach pick (gl.fkadd, by Log row) do not raise it
+  const plan = Object.fromEntries(REGIONS.map(r => [r, 0])), have = { ...plan }, fa = ls.get("gl.fkadd", {});
+  for (const x of rows.filter(y => y.week === w)) { const e = (D.lib || []).find(v => v && v[0] === x.plain); if (!e) continue;
+    const pl = x.added ? 0 : Math.max(0, x.sets - (fa[x.r] || 0)); REGIONS.forEach((r, k) => plan[r] += pl * (num(e[lcol(k)]) || 0));
+    const n = (loggedSets(x) ? (x.hard !== "" && x.hard != null ? num(x.hard) || 0 : loggedSets(x)) : 0) + (x.day !== d && x.lpd !== "skip" && !sessFinished(w, x.day) && !sessPast(w, x.day) ? Math.max(0, x.sets - loggedSets(x)) : 0);
+    REGIONS.forEach((r, k) => have[r] += n * (num(e[lcol(k)]) || 0)); }
+  // groups today's session trains come first: the kit is near and the muscles are warm
+  const today = dayRows(w, d), tr = rs => today.some(x => fkCred(x, rs) >= 0.5);
+  const g = FKG().map(([n, rs]) => ({ n, rs, t: tr(rs), short: rs.reduce((a, r) => a + plan[r] - have[r], 0) })).filter(o => o.short >= 1).sort((a, b) => (b.t - a.t) || b.short - a.short)[0];
+  if (!g) return null;
+  const cand = rows.filter(y => y.week === w && !y.added).map(x => ({ x, c: fkCred(x, g.rs) })).filter(o => o.c >= 0.5)
+    .sort((a, b) => (today.includes(b.x) - today.includes(a.x)) || b.c - a.c)[0];
+  if (!cand) return null;
+  return { g: g.n.replace(/ - .*/, ""), short: Math.round(g.short), x: cand.x, n: Math.max(1, Math.min(3, Math.ceil(g.short / cand.c))) };
+}
+const fkOn = (w, d) => { const rs = dayRows(w, d); return !!rs.length && dayDone(w, d) && !ls.get("gl.fin", {})[w + "|" + d] && !sessPast(w, d); };
+function fkBar(w, d) {
+  const p = fkPick(w, d), ex = p && shortName(p.x, 4), sets = p && p.n + (p.n === 1 ? " set" : " sets");
+  return `<div class="fkbar" role="region" aria-label="Plan done"><p><b>Plan done.</b> ${p ? `${esc(p.g)} is ${p.short} ${p.short === 1 ? "set" : "sets"} short this week. Coach pick: ${sets} of ${esc(ex)}.` : "Every muscle has its planned sets this week."}</p>
+    <div class="fkb">${p ? `<button type="button" class="btn alt" data-act="fkcoach">Coach pick</button>` : ""}<button type="button" class="btn alt" data-act="addex">Your own</button><button type="button" class="btn" data-act="finish">Finish</button></div></div>`;
+}
+async function fkCoach() {
+  const p = fkPick(week, day); if (!p) return;
+  const x = p.x, b = (x.setsBase ?? x.sets) + p.n;
+  if (x.day === day && b <= REPS.length) { const fa = ls.get("gl.fkadd", {}); fa[x.r] = (fa[x.r] || 0) + p.n; ls.set("gl.fkadd", fa); setPlan(x, b); const rs = dayRows(week, day); curEx = slideIx(rs, x); return render(); }
+  await addExercise(x.plain, p.n, x.reps, x.rir);
+}
 function card(x, i) {
   const ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1], mods = modsOf(x.name), fin = mods.includes("LP") ? "LP" : mods.includes("SH") ? "SH" : null;
   const p = prog[x.plain] || {}, rs = dayRows(week, day), inSS = ss && slides(rs).some(g => g.length > 1 && g.includes(x));
@@ -2742,11 +2775,12 @@ function viewTrain() {
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
-  if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey())) { $("view").innerHTML = sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); return; }
+  const fk = rs.length && !sdOpen.has(sessKey()) && fkOn(week, day);
+  if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey()) && !fk) { $("view").innerHTML = sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); return; }
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button>${sessFinished(week, day) && sdOpen.has(sessKey()) ? `<button type="button" class="btn alt full" data-act="sdback" style="margin-top:10px">Back to the recap</button>` : `<button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button>`}</section>`;
   // Kyle 18 Dec 19:20: a finished session opened again from the recap says so, and has a way back to the recap
   const sdBack = rs.length && sessFinished(week, day) && sdOpen.has(sessKey()) ? `<div class="sdbackbar"><span>This session is finished. You can still change sets.</span><button type="button" class="btn" data-act="sdback">Back to the recap</button></div>` : "";
-  $("view").innerHTML = rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b><span>with ${g.slice(1).map(y => esc(shortName(y))).join(" and ")}</span>${g.length > 2 ? "" : `<button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
+  $("view").innerHTML = rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b><span>with ${g.slice(1).map(y => esc(shortName(y))).join(" and ")}</span>${g.length > 2 ? "" : `<button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>${fk ? fkBar(week, day) : ""}` : `<div class="empty">No session here. Pick another day.</div>`;
   const deck = $("deck"); if (!deck) return;
   deck.scrollLeft = curEx * deck.clientWidth;
   requestAnimationFrame(() => $("exstrip")?.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
@@ -4094,6 +4128,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.219.0", "2026-12-19", "After your last planned set, a bar offers a coach pick, your own exercise, or Finish."],
   ["1.206.0", "2026-12-19", "The superset banner is one short line, so the first card starts higher."],
   ["1.205.0", "2026-12-19", "You can remove a set from an exercise, or add one back."],
   ["1.196.0", "2026-12-19", "Setup on a computer asks the same questions as the phone, with your Today screen filling in beside it."],
@@ -4596,6 +4631,7 @@ document.addEventListener("click", async ev => {
   if (b.dataset.tday) { day = b.dataset.tday; curEx = 0; render(); scrollTo(0, 0); return; }
   if (b.dataset.ex != null) { goEx(+b.dataset.ex); return; }
   if (act === "addex") { openPicker("add"); return; }
+  if (act === "fkcoach") { await fkCoach(); return; }
   if (act === "tools") { openTools(); return; }
   if (act === "pracgo") { startPractice(); return; }
   if (act === "privseen") { ls.set("gl.privacySeen", PRIVACY_AT); if (b.tagName !== "A") render(); else setTimeout(render, 300); return; }
@@ -9051,7 +9087,7 @@ async function nbGo() {
     D.targets[tr - 1][1] = nb.date; D.prog = []; digest();
     await writePlan(plan, { force: true, extra, done: () => {
       written = true;
-      for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest"]) ls.del(k);
+      for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest"]) ls.del(k);
       settings.lastBlock = { n, at: isoOf(today0()), tops }; settings.blocks = Object.assign({}, settings.blocks, { [n]: { start: oldStart } }); saveSettings(); } });
     nb.st = "done"; nb.n = n; nb.plan = null; nb.msg = `Week 1 starts ${fmtDate(parseDay(nb.date))}. Your last block is in the "Block ${n} ..." tabs of your sheet.`;
     const pf = planFor(today0()); week = pf && pf.week > 0 ? pf.week : 1;
