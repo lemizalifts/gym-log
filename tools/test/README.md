@@ -75,6 +75,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | friend-profiles | friends' phones (sheetMode "own"), not the owner's: 5 profiles from `friends.js` go through the real onboarding (the Excel friend also through the real plan import), every page on phone and PC in light and dark; 3-day plans, day-1 notices, PC first draw |
 | qa-train-days | a new user who picks Mon, Wed, Fri in setup (phone and PC) gets D1, D2, D3 on Mon, Wed, Fri before and after Build the block > Use as my plan (Program B, Daily F, planFor, Train tabs); the owner's Program column B days are unchanged |
 | qa-sw-cache | service worker with a real worker on localhost: every file index.html loads (and the app's logo images) is in SHELL; a new user's second open with no signal runs body.js with no page error; switches.json?x= responses are not stored, so the cache does not grow per open |
+| qa-r2-plan | QA of plans (19 Dec): Plan > Program > Edit refuses sets outside 0 to 8, reps not like 10 or 8-12 and RIR outside 0 to 5, with a sentence; the Next block and shared plan reader caps sets at 1 to 10; writePlan keeps negative sets and empty names out of the sheet; a plan with more sessions than training days is refused with both numbers; the plan editor says "Up to 10 exercises a session." |
 
 ## Friend profiles and the friend preview
 
