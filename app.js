@@ -8405,6 +8405,14 @@ document.addEventListener("click", ev => {
 ["gesturestart","gesturechange","gestureend"].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 // Double-tap zoom is off through touch-action: manipulation in app.css, so fast taps on + and ✓ still count.
 
+/* BS98: the code is public, so anyone can host a copy. A copy cannot sign in (Google allows only the official address),
+   but it can still look real, so it says plainly that it is not the official app. Test, preview and local hosts are left alone. */
+const HOME = "lemizalifts.github.io";
+const copySite = (h = location.hostname) => !!h && h !== HOME && !/^(localhost|127\.0\.0\.1|gn\.test)$/.test(h) && !/(^|\.)(claude\.ai|claudeusercontent\.com|claude\.site)$/.test(h);
+function copyGuard(h = location.hostname) {
+  if (!copySite(h) || document.getElementById("copysite")) return;
+  document.body.insertAdjacentHTML("afterbegin", `<div id="copysite" class="msg warn" role="alert">This is not the official Gym Nut address. The real app is at <a href="https://${HOME}/gym-log/">${HOME}/gym-log</a>. Do not sign in or type your details here.</div>`);
+}
 function showSignIn(msg) {
   $("tabs").hidden = true; $("top").innerHTML = "";
   $("view").innerHTML = `<div class="splash"><div class="blocks" aria-hidden="true"><i style="right:-40px;top:3%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(3% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-20px;bottom:14%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:40px;bottom:8%;width:28px;height:28px;background:#FF2E7E"></i><i style="right:24px;bottom:22%;width:14px;height:90px;background:#ECE8DF"></i></div><img src="icons/lockup.svg" class="lockup" alt=""><div class="wordmark">GN Training Log<span class="k">BY GYM NUT</span></div>
@@ -8694,6 +8702,7 @@ async function boot() {
     // A new version took over: reload once so the new files show now, not on the next launch.
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSW && !sessionStorage.getItem("gl.swr")) { sessionStorage.setItem("gl.swr", "1"); location.reload(); } });
   }
+  copyGuard();
   if (!CFG.clientId) return showSignIn();
   const err = ls.get("gl.authErr");
   const signedBefore = ls.get("gl.signedIn", false);
