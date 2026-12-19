@@ -1874,13 +1874,38 @@ const evChip = (co, x) => { if (!featOn("evidence")) return ""; const k = evKey(
 // Grade key: one compact row, this grade marked, once per sheet
 const EV_GRADES = [["A", "Strong", "many trials pooled"], ["B", "Moderate", "several good trials"], ["C", "Weak", "small or indirect trials"], ["D", "Expert view", "no direct trial"]];
 const evKeyHtml = g => `<div class="evkey" role="list" aria-label="Evidence grades">${EV_GRADES.map(([k, l, d]) => `<span role="listitem" class="${k === g ? "on" : ""}" title="${d}"><b>${k}</b>${l}</span>`).join("")}</div>`;
-function evSheet(k) {
-  const e = EVB[k]; if (!e) return; let el = $("evsheet"); if (!el) { el = document.createElement("div"); el.id = "evsheet"; el.className = "sheet"; document.body.append(el); }
-  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="evclose" aria-label="Close">✕</button><h2>The research</h2><span></span></div><div class="sheetbody"><section class="card"><div class="nutlabel">Hypertrophy Encyclopedia, section ${k}</div><h2>${esc(e[0])}</h2><p>${esc(e[2])}</p>${evKeyHtml(e[1])}<p class="sub">This is training information, not medical advice.</p><button type="button" class="btn alt full" data-act="evclose">Close</button></section></div>`;
+/* RX2 research per exercise (Kyle 19 Dec 13:15 note, look picked 16:42: all open, nothing folded). "This exercise" comes
+   first: muscles from the Library credit, where the rep is hardest, grade and reason from the Equipment and Exercises
+   Encyclopedia (exev.json, loaded on first open), then the book topics that apply, then the coach's rule. */
+let exev = null;
+const EVM = { "Chest - upper": "Upper chest", "Chest - mid/lower": "Lower chest", "Quads - vasti": "Quads", "Quads - rectus femoris": "Quads", "Calves - gastrocnemius": "Calves", "Calves - soleus": "Calves", "Triceps - long head": "Triceps", "Triceps - lateral/medial": "Triceps" };
+const EVP = { L: ["Hardest when stretched", "The hardest part of the rep is when the muscle is stretched."], M: ["Hardest mid-rep", "The hardest part of the rep is in the middle."], S: ["Hardest when squeezed", "The hardest part of the rep is when the muscle is short."] };
+function evRow(x) {
+  if (!x || !exev) return null;
+  const q = [x.plain, catMatch(x.plain)?.name, x.plain.replace(/\s*\(.*?\)/g, "")].filter(Boolean).map(n => n.toLowerCase().trim());
+  for (const n of q) if (exev.i[n] != null) return exev.r[exev.i[n]];
+  return null;
+}
+function evThis(x) {
+  const lib = (D.lib || []).find(v => v && v[0] === x.plain), cr = lib ? libCredOf(lib) : (catMatch(x.plain)?.cred || []);
+  const nm = rs => [...new Set(REGIONS.filter((r, k) => rs(cr[MUSC.indexOf(r)] || 0)).map(r => EVM[r] || r))];
+  const main = nm(c => c >= 0.75), help = nm(c => c >= 0.25 && c < 0.75).filter(n => !main.includes(n)), r = evRow(x), p = r && EVP[r[0]];
+  const tag = (t, c = "") => `<span class="evt${c}">${esc(t)}</span>`;
+  const studies = r ? (r[2] ? r[2] + (r[2] === 1 ? " study" : " studies") : "no direct study") : "";
+  return `<section class="card evx"><div class="evxh"><div class="nutlabel">This exercise</div>${r ? `<span class="evgr">Grade ${esc(r[1])} · ${studies}</span>` : ""}</div><h2>${esc(x.plain.split(" - ")[0])}</h2>
+    <div class="evts">${main.map(t => tag(t)).join("")}${help.map(t => tag("+ " + t, " h")).join("")}${p ? tag(p[0], " p") : ""}</div>
+    <p>${r ? esc([p ? p[1] : "", r[3]].filter(Boolean).join(" ")) : "This exercise is not in the exercise book yet, so only the general research shows."}</p>
+    <div class="nutlabel evxa">Also applies</div>${[["1.3", "Proximity to failure", "A", "Stop 1 to 2 reps short of failure."], ...(r && r[0] === "L" ? [["2.2", "Long muscle length", "C-D", "Hard work at a long muscle length may help growth."]] : []), ["2.1", "Range of motion", "A-B", "Use the full range you can control."], ["7.1", "Progressive overload", "B", "Add load or reps at the top of the rep range."], ["2.4", "Exercise variation", "B", "Keep this exercise 4 to 8 weeks before a swap."]]
+      .map(([k, t, g, d]) => `<div class="evxr"><div><b>${t}</b><span class="evgr">${k} · ${g}</span></div><span class="sub">${d}</span></div>`).join("")}</section>`;
+}
+async function evSheet(k, x) {
+  const e = EVB[k]; if (!e) return;
+  if (x && !exev) exev = await fetch("exev.json").then(r => r.ok ? r.json() : null).catch(() => null); let el = $("evsheet"); if (!el) { el = document.createElement("div"); el.id = "evsheet"; el.className = "sheet"; document.body.append(el); }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="evclose" aria-label="Close">✕</button><h2>The research</h2><span></span></div><div class="sheetbody">${x ? evThis(x) : ""}<section class="card">${x ? `<div class="nutlabel evwhy">Why the coach said this</div>` : ""}<div class="nutlabel">Hypertrophy Encyclopedia, section ${k}</div><h2>${esc(e[0])}</h2><p>${esc(e[2])}</p>${evKeyHtml(e[1])}<p class="sub">This is training information, not medical advice.</p><button type="button" class="btn alt full" data-act="evclose">Close</button></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=evsum],[data-act=evclose]"); if (!b) return; ev.stopImmediatePropagation();
-  if (b.dataset.act === "evsum") evSheet(b.dataset.ev); else $("evsheet")?.classList.remove("on"); }, true);
+  if (b.dataset.act === "evsum") { const c = b.closest(".card[data-i]"); evSheet(b.dataset.ev, c ? rows[+c.dataset.i] : null); } else $("evsheet")?.classList.remove("on"); }, true);
 /* warm-up: only the first exercise of each muscle group in today's session */
 const MGROUP = ["Chest","Chest","Quads","Quads","Hamstrings","Legs","Glutes","Calves","Shoulders","Shoulders","Shoulders","Back","Back","Back","Arms","Arms","Arms","Arms","Abs","Back","Back","Abs","Calves","Calves"];
 function exInfo(x) {
@@ -4102,6 +4127,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.226.0", "2026-12-19", "The research tag on an exercise shows what that exercise trains and the research behind it."],
   ["1.216.0", "2026-12-19", "Paste stats can copy a prompt to ask your watch app's coach for the numbers."],
   ["1.206.0", "2026-12-19", "The superset banner is one short line, so the first card starts higher."],
   ["1.205.0", "2026-12-19", "You can remove a set from an exercise, or add one back."],
