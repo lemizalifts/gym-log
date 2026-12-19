@@ -2153,3 +2153,10 @@ html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:no
 .tnote span{flex:1;min-width:0}.tnote b{display:block;font-weight:600}.tnote em{font-style:normal;color:var(--mut);font-size:12.5px}
 .tnote::before{content:"";flex:none;width:8px;height:8px;border-radius:2px;background:var(--sc)}
 .tnote>i{font-style:normal;color:var(--mut)}
+
+/* 1.188.0: NV1 soft pill behind the active tab (stretches in tabFx), AP18 folded picker rows */
+.tabs .tpill{position:absolute;top:0;bottom:env(safe-area-inset-bottom);left:calc(var(--ti,0) * 25%);width:25%;pointer-events:none;background:none}
+.tabs .tpill::before{content:"";position:absolute;inset:7px 8px;border-radius:14px;background:color-mix(in srgb,var(--orange,#FF5A1F) 16%,transparent)}
+.tabs a{z-index:1}
+html.dsk .tabs .tpill{display:none}
+.plist .foldgone{pointer-events:none}
