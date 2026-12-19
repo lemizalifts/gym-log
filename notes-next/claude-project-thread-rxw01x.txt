@@ -1,1 +1,1 @@
-Setup now asks if you use a wearable, and a new plan's sessions now land on the training days you picked.
+A 7-day plan of your own can now be fitted into 6 days when you bring it in, with the same weekly sets.
