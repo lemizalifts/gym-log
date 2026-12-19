@@ -4093,6 +4093,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.218.0", "2026-12-19", "Patch Notes has a Summary button that sums up the notes by what you do."],
   ["1.206.0", "2026-12-19", "The superset banner is one short line, so the first card starts higher."],
   ["1.205.0", "2026-12-19", "You can remove a set from an exercise, or add one back."],
   ["1.196.0", "2026-12-19", "Setup on a computer asks the same questions as the phone, with your Today screen filling in beside it."],
@@ -4131,11 +4132,29 @@ const PATCH_NOTES = [   // [version, date, note]: newest first; one short senten
   ["1.150.0", "2026-12-18", "Spotify is removed."],
   ["1.149.0", "2026-12-18", "Me > App and account can export or delete all your data."]
 ];
+// Kyle 19 Dec 14:52: the Summary groups the notes by what a user does. Rewrite it at each release that adds a user-visible note.
+const PATCH_SUM = [
+  "Today: four progress rings, your day as a timeline, and Paste stats from Whoop or another watch app.",
+  "Train: your finish time, Remove a set and Add a set, a rest timer with +15 and -15 s, and the research behind each coach line.",
+  "Progress: hard sets per muscle this week, your records in one strip, and 14 review cards on your week.",
+  "Plan: your days as cards that you hold to move, and plans for Sport and Mobility goals.",
+  "Setup: your week is built from the muscles you rank first, a computer asks the same questions, and you can start from an Excel file.",
+  "Feedback: speak a note instead of typing it.",
+  "Your data: the app opens only the sheet you pick, backs it up each week, and can export or delete all of it."
+];
+let pnShort = false;
+// Kyle 19 Dec 14:56: the summary should feel built on the tap: the notes fold away, a short placeholder pulses, then the lines come in one by one
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=pnshort]"), el = b && b.closest(".pnotes"); if (!el) return; pnShort = !pnShort;
+  if (!pnShort || reduceMotion || !el.animate) { el.outerHTML = patchBody(); return; }
+  b.disabled = true; el.querySelectorAll(".pnday").forEach((d, k) => d.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-10px) scaleY(.5)" }], { duration: 240, delay: Math.min(k, 6) * 25, easing: "ease-in", fill: "forwards" }));
+  setTimeout(() => { el.innerHTML = `<div class="pnwait" aria-label="Summary">${"<i></i>".repeat(3)}</div>`;
+    setTimeout(() => { el.outerHTML = patchBody(); document.querySelectorAll(".pnsum li").forEach((li, k) => li.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: k * 130, easing: "ease-out", fill: "backwards" })); }, 520); }, 300);
+});
 const patchNew = () => PATCH_NOTES.filter(n => verNum(n[0]) > verNum(ls.get("gl.patchSeen", "0"))).length;
 function patchBody() {
   const days = []; for (const n of PATCH_NOTES) { const d = days[days.length - 1]; if (d && d[0] === n[1]) d[1].push(n); else days.push([n[1], [n]]); }
   const seen = verNum(ls.get("gl.patchSeen", "0"));
-  return `<div class="pnotes" data-k="patch notes updates new changes what's new version">${days.map(([d, ns]) => `<div class="pnday"><h3>${esc(new Date(d + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}</h3><ul>${ns.map(n => `<li${verNum(n[0]) > seen ? ` class="pnnew"` : ""}>${esc(n[2])}</li>`).join("")}</ul></div>`).join("")}</div>`;
+  return `<div class="pnotes" data-k="patch notes updates new changes what's new version"><button type="button" class="linkbtn pnsw" data-act="pnshort">${pnShort ? `Show all ${PATCH_NOTES.length} notes` : "Summary"}</button>${pnShort ? `<ul class="pnsum">${PATCH_SUM.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : days.map(([d, ns]) => `<div class="pnday"><h3>${esc(new Date(d + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}</h3><ul>${ns.map(n => `<li${verNum(n[0]) > seen ? ` class="pnnew"` : ""}>${esc(n[2])}</li>`).join("")}</ul></div>`).join("")}</div>`;
 }
 function myCoachNotes() {
   const gs = settings.goals || [], has = t => t === "all" || gs.includes(t) || (t === "nutri" && settings.nutri === "auto") || (t === "cplan" && !!settings.cplan)

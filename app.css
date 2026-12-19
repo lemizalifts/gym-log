@@ -2210,3 +2210,5 @@ html.wksl{overflow-x:clip}
 .evkey span.on{border-color:var(--ink);color:var(--ink);font-weight:600}
 .evkey span.on b{background:var(--ink);color:var(--bg)}
 .setadj{display:flex;gap:18px;justify-content:flex-end;margin:6px 2px 2px}.setadj .linkbtn{font-size:13px;color:var(--mut);padding:6px 0}
+.pnsw{justify-self:end;font-size:13px;color:var(--mut)}.pnsum{margin:0;padding-left:18px;display:grid;gap:8px}
+.pnwait{display:grid;gap:10px;padding:6px 0}.pnwait i{display:block;height:12px;border-radius:6px;background:var(--line);animation:pnp .5s ease-in-out infinite alternate}.pnwait i:nth-child(2){width:85%}.pnwait i:nth-child(3){width:60%}@keyframes pnp{to{opacity:.35}}
