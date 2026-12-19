@@ -62,7 +62,7 @@ const me = async (s, fn) => {
       ok(o.s0 === "ADD", `age 16 Lose fat: the review keeps ADD (${o.s0})`);
       ok(!/cut goes on|maintenance calories is suggested/.test(o.rv), "age 16 Lose fat: no maintenance-week card after a level-3 deload " + (o.rv.match(/A week at maintenance[^.]*\./) || [""])[0]);
       ok(!/deficit/.test(note), `age 16 Lose fat: the builder does not say deficit (${note})`);
-    } else ok(o.mode === "cut" && /^HOLD \(fat loss goal/.test(o.s0) && /Lose fat leads/.test(note), `age 25 Lose fat: still a cut (${o.mode}, ${o.s0})`);
+    } else ok(o.mode === "cut" && /^HOLD \(fat loss goal/.test(o.s0) && /Lose fat without Build muscle/.test(note), `age 25 Lose fat: still a cut (${o.mode}, ${o.s0})`);
     ok(!h.errs.length, `age ${age} review/builder: no page errors ` + h.errs.slice(0, 2).join(" | ")); await h.browser.close();
   }
   process.exitCode = fail ? 1 : 0;
