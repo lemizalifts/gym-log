@@ -33,20 +33,29 @@ const { open, check } = require("../lib.js");
 
   // ---- Train: colour and switch
   const t = await open({ settings: st, hash: "#train" }); await t.page.waitForTimeout(600);
-  const look = () => t.page.evaluate(() => ({ sw: [...document.querySelectorAll("#trsw button")].map(b => b.textContent.trim() + (b.classList.contains("on") ? "*" : "")).join(), acc: document.documentElement.style.getPropertyValue("--orange").trim(), cd: document.documentElement.classList.contains("trcardio"), h1: document.querySelector("#top h1")?.textContent }));
+  const look = () => t.page.evaluate(() => ({ menu: [...document.querySelectorAll(".holdm a")].map(b => b.textContent.trim() + (b.classList.contains("on") ? "*" : "")).join(), bar: !!document.getElementById("trsw"), acc: document.documentElement.style.getPropertyValue("--orange").trim(), cd: document.documentElement.classList.contains("trcardio"), h1: document.querySelector("#top h1")?.textContent }));
+  const hold = async () => { const r = await t.page.evaluate(() => { const b = document.querySelector('#tabs a[data-r=train]').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }); await t.page.mouse.move(r[0], r[1]); await t.page.mouse.down(); await t.page.waitForTimeout(650); await t.page.mouse.up(); await t.page.waitForTimeout(400); };
   const a = await look();
-  check("Train shows the switch, Lifting on, in the app orange whatever the style", a.sw === "Lifting*,Cardio" && (!a.acc || a.acc.toUpperCase() === "#FF5A1F"), a);
-  await t.page.click('#trsw [data-trsw=cardio]'); await t.page.waitForTimeout(500);
+  check("Train has no type bar on the screen, Lifting in the app orange whatever the style", !a.bar && (!a.acc || a.acc.toUpperCase() === "#FF5A1F"), a);
+  check("a one-time hint says to hold Train", await t.page.evaluate(() => /Hold Train/.test(document.querySelector(".holdh")?.textContent || "")));
+  await hold(); const m = await look();
+  check("holding Train opens Lifting and Cardio, Lifting ringed", m.menu === "Lifting*,Cardio", m);
+  await t.page.click('.holdm [data-trsw=cardio]'); await t.page.waitForTimeout(600);
   const b = await look();
-  check("Cardio turns Train blue and shows the cardio plan", b.cd && /#0EA5C6/i.test(b.acc) && b.h1 === "Cardio" && b.sw === "Lifting,Cardio*", b);
+  check("Cardio turns Train blue and shows the cardio plan; the menu closes", b.cd && /#0EA5C6/i.test(b.acc) && /cardio/i.test(b.h1) && !b.menu, b);
   check("the choice is kept", await t.ev("settings.trMode") === "cardio");
-  await t.page.click('#trsw [data-trsw=lift]'); await t.page.waitForTimeout(500);
+  await hold(); await t.page.click('.holdm [data-trsw=lift]'); await t.page.waitForTimeout(600);
   check("Lifting comes back", !(await look()).cd && await t.page.evaluate(() => !!document.querySelector("#deck, .sessdone, .fkbar")));
   await t.ev('location.hash = "#today"'); await t.page.waitForTimeout(500);
   check("other tabs keep the theme accent", await t.page.evaluate(() => document.documentElement.style.getPropertyValue("--orange").trim().toUpperCase() === "#FF5A1F"));
   check("no page errors (Train)", !t.errs.length, t.errs.slice(0, 3)); await t.browser.close();
+  const pt = await open({ settings: st, hash: "#train", vp: [1400, 900] }); await pt.page.waitForTimeout(700);
+  check("PC: the side rail has no hold menu, so Train shows the slim Lifting and Cardio bar", await pt.page.evaluate(() => [...document.querySelectorAll("#trsw button")].map(b => b.textContent.trim()).join()) === "Lifting,Cardio");
+  await pt.page.click('#trsw [data-trsw=cardio]'); await pt.page.waitForTimeout(500);
+  check("PC: Cardio from the bar works", await pt.ev("settings.trMode") === "cardio" && await pt.page.evaluate(() => document.documentElement.classList.contains("trcardio")));
+  check("no page errors (PC Train)", !pt.errs.length, pt.errs.slice(0, 3)); await pt.browser.close();
   const n = await open({ settings: { styles: ["power"], goals: ["strength"], cardioPlan: false }, hash: "#train" }); await n.page.waitForTimeout(600);
-  check("no cardio plan: no switch, Train keeps the orange", await n.page.evaluate(() => !document.getElementById("trsw") && document.documentElement.style.getPropertyValue("--orange").trim().toUpperCase() === "#FF5A1F"));
+  check("no cardio plan: holding Train keeps the usual shortcuts, Train keeps the orange", await n.ev('(holdOpen(document.querySelector("#tabs a[data-r=train]")), [...document.querySelectorAll(".holdm a")].every(x => !x.dataset.trsw))') === true && (await n.ev('(holdClose(), 1)')) && await n.page.evaluate(() => document.documentElement.style.getPropertyValue("--orange").trim().toUpperCase() === "#FF5A1F"));
   await n.ev('location.hash = "#plan/cardio"'); await n.page.waitForTimeout(500);
   const addB = await n.page.$('[data-act=cdplan][data-v="1"]'); check("Plan › Cardio offers 'Add a cardio plan' after 'Not now'", !!addB);
   if (addB) { await addB.click(); await n.page.waitForTimeout(400); }

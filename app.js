@@ -4263,7 +4263,7 @@ const PATCH_NOTES = [   // [version, date, note]: newest first; one short senten
 // Kyle 19 Dec 14:52: the Summary groups the notes by what a user does. Rewrite it at each release that adds a user-visible note.
 const PATCH_SUM = [
   "Today: four progress rings, your day as a timeline, and Paste stats, with a prompt to copy into Whoop or another watch app.",
-  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, a Lifting and Cardio switch (Cardio in blue), a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each exercise and each coach line.",
+  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, hold the Train tab to switch between Lifting and Cardio (Cardio in blue), a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each exercise and each coach line.",
   "Progress: hard sets per muscle this week, your records in one strip, and 14 review cards on your week.",
   "Plan: your days as cards that you hold to move, and plans for Sport and Mobility goals.",
   "Setup: pick your training style and whether to add cardio; your week is built from the muscles you rank first, a computer asks the same questions, and you can start from an Excel file.",
@@ -4537,7 +4537,7 @@ let holdCur = null, holdArmed = false;
 function holdClose() { document.querySelector(".holdm")?.remove(); document.querySelector(".holds")?.remove(); document.querySelector(".holdg")?.remove(); $("tabs").classList.remove("holdup"); if (holdCur) holdCur.classList.remove("held"); holdCur = null; holdArmed = false; }
 function holdOpen(a) {
   holdClose(); document.querySelector(".holdh")?.remove(); const r = a.getBoundingClientRect(), c = Math.max(84, Math.min(innerWidth - 84, r.left + r.width / 2)), first = !ls.get("gl.holdDone");
-  document.body.insertAdjacentHTML("beforeend", `<div class="holds"></div><div class="holdm" role="menu" aria-label="${esc(a.textContent.trim())} shortcuts" style="left:${c}px;bottom:${Math.round(innerHeight - r.top + 26)}px">${HOLD_SC[a.dataset.r].map(([t, h, k, sec]) => `<a role="menuitem" href="${h}"${sec ? ` data-hsec="${sec}"` : ""}><b><svg viewBox="0 0 24 24" aria-hidden="true">${HOLD_IC[k]}</svg></b>${t}</a>`).join("")}</div>${first ? `<div class="holdg" role="status">Tap a shortcut.<small>Tap outside to close.</small></div>` : ""}`);
+  document.body.insertAdjacentHTML("beforeend", `<div class="holds"></div><div class="holdm" role="menu" aria-label="${esc(a.textContent.trim())} shortcuts" style="left:${c}px;bottom:${Math.round(innerHeight - r.top + 26)}px">${a.dataset.r === "train" && trSwitchOn() ? trHoldItems() : HOLD_SC[a.dataset.r].map(([t, h, k, sec]) => `<a role="menuitem" href="${h}"${sec ? ` data-hsec="${sec}"` : ""}><b><svg viewBox="0 0 24 24" aria-hidden="true">${HOLD_IC[k]}</svg></b>${t}</a>`).join("")}</div>${first ? `<div class="holdg" role="status">${a.dataset.r === "train" && trSwitchOn() ? "Tap a training type." : "Tap a shortcut."}<small>Tap outside to close.</small></div>` : ""}`);
   ls.set("gl.holdDone", 1); ls.set("gl.holdHint", 1); holdCur = a; a.classList.add("held"); $("tabs").classList.add("holdup"); haptic("ok");
   const m = document.querySelector(".holdm"), sh = document.querySelector(".holds"); void m.offsetWidth; m.classList.add("on"); sh.classList.add("on"); document.querySelector(".holdg")?.classList.add("on");
   setTimeout(() => { holdArmed = true; }, 250);   // the lift of the holding finger must not close the menu
@@ -9658,12 +9658,15 @@ const STYLE_LIGHT = { engine: "#0369A1", body: "#15803D", iron: "#64748B", grind
 const trSwitchOn = () => !!cardioGoal();
 const trCardio = () => trSwitchOn() && settings.trMode === "cardio";
 const trSwitchHtml = cd => `<div class="trsw" id="trsw" role="tablist" aria-label="Training type">${[["lift", "power", "Lifting"], ["cardio", "engine", "Cardio"]].map(([v, k, l]) => { const on = (v === "cardio") === cd; return `<button type="button" role="tab" class="sty-${k} ${on ? "on" : ""}" aria-selected="${on}" data-trsw="${v}">${STYLE_ICON[k]}${l}</button>`; }).join("")}</div>`;
+// the training types on the held Train tab (Kyle 19 Dec 21:07: hold Train, like the shortcut menu); the open type has a ring
+const trHoldItems = () => [["lift", "power", "Lifting"], ["cardio", "engine", "Cardio"]].map(([v, k, l]) => { const on = (v === "cardio") === trCardio(); return `<a role="menuitemradio" aria-checked="${on}" href="#train" class="sty-${k}${on ? " on" : ""}" data-trsw="${v}"><b>${STYLE_ICON[k]}</b>${l}</a>`; }).join("");
 function trStyleAfter() {
   const R = document.documentElement, onT = route === "train" && !!D, cd = onT && trCardio(), k = cd ? "engine" : "";   // Lifting keeps the app orange (Kyle 19 Dec 20:55)
   R.classList.toggle("trcardio", cd);
   if ((settings.skin || "nut") === "nut") { if (k && k !== "power") { const c = STYLE_LIGHT[k] ? `light-dark(${STYLE_LIGHT[k]},${styleOf(k)[4]})` : styleOf(k)[4]; R.style.setProperty("--orange", c); R.style.setProperty("--red", c); } else applyAccent(); }
   if (!onT || !trSwitchOn() || !$("view")) return;
-  if (!$("trsw")) $("view").insertAdjacentHTML("afterbegin", trSwitchHtml(cd));
+  if (isDsk()) { if (!$("trsw")) $("view").insertAdjacentHTML("afterbegin", trSwitchHtml(cd)); }   // PC: the side rail has no hold menu, so a slim bar on the page
+  else if (!ls.get("gl.trHoldHint") && !document.querySelector(".holdh")) { ls.set("gl.trHoldHint", 1); document.body.insertAdjacentHTML("beforeend", `<div class="holdh" role="status">Hold Train to switch between Lifting and Cardio</div>`); const el = document.body.lastElementChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on"))); setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 300); }, 6000); }
   if (cd) { const h = $("top").querySelector(".ttl h1"), sb = $("top").querySelector(".ttl .sub"); if (h) h.textContent = "Cardio"; if (sb) sb.textContent = `${(CPLAN[cardioGoal()] || {}).n || "Cardio"} plan · this week`; }
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-trsw]"); if (!b || settings.trMode === b.dataset.trsw) return; settings.trMode = b.dataset.trsw; saveSettings(); haptic("tap"); render(); scrollTo(0, 0); });
