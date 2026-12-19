@@ -1,1 +1,1 @@
-Setup asks how you like to train, and you can hold the Train tab to switch between Lifting and Cardio.
+Setup asks how you like to train, and you can hold the Train tab to pick your training type, such as Lifting, Strength or Cardio.

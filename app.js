@@ -4263,7 +4263,7 @@ const PATCH_NOTES = [   // [version, date, note]: newest first; one short senten
 // Kyle 19 Dec 14:52: the Summary groups the notes by what a user does. Rewrite it at each release that adds a user-visible note.
 const PATCH_SUM = [
   "Today: four progress rings, your day as a timeline, and Paste stats, with a prompt to copy into Whoop or another watch app.",
-  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, hold the Train tab to switch between Lifting and Cardio (Cardio in blue), a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each exercise and each coach line.",
+  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, hold the Train tab to pick your training type, such as Lifting, Strength or Cardio, a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each exercise and each coach line.",
   "Progress: hard sets per muscle this week, your records in one strip, and 14 review cards on your week.",
   "Plan: your days as cards that you hold to move, and plans for Sport and Mobility goals.",
   "Setup: pick your training style and whether to add cardio; your week is built from the muscles you rank first, a computer asks the same questions, and you can start from an Excel file.",
@@ -4536,8 +4536,8 @@ const HOLD_MS = 470;
 let holdCur = null, holdArmed = false;
 function holdClose() { document.querySelector(".holdm")?.remove(); document.querySelector(".holds")?.remove(); document.querySelector(".holdg")?.remove(); $("tabs").classList.remove("holdup"); if (holdCur) holdCur.classList.remove("held"); holdCur = null; holdArmed = false; }
 function holdOpen(a) {
-  holdClose(); document.querySelector(".holdh")?.remove(); const r = a.getBoundingClientRect(), c = Math.max(84, Math.min(innerWidth - 84, r.left + r.width / 2)), first = !ls.get("gl.holdDone");
-  document.body.insertAdjacentHTML("beforeend", `<div class="holds"></div><div class="holdm" role="menu" aria-label="${esc(a.textContent.trim())} shortcuts" style="left:${c}px;bottom:${Math.round(innerHeight - r.top + 26)}px">${a.dataset.r === "train" && trSwitchOn() ? trHoldItems() : HOLD_SC[a.dataset.r].map(([t, h, k, sec]) => `<a role="menuitem" href="${h}"${sec ? ` data-hsec="${sec}"` : ""}><b><svg viewBox="0 0 24 24" aria-hidden="true">${HOLD_IC[k]}</svg></b>${t}</a>`).join("")}</div>${first ? `<div class="holdg" role="status">${a.dataset.r === "train" && trSwitchOn() ? "Tap a training type." : "Tap a shortcut."}<small>Tap outside to close.</small></div>` : ""}`);
+  holdClose(); document.querySelector(".holdh")?.remove(); const six = a.dataset.r === "train", m0 = six ? 126 : 84, r = a.getBoundingClientRect(), c = Math.max(m0, Math.min(innerWidth - m0, r.left + r.width / 2)), first = !ls.get("gl.holdDone");
+  document.body.insertAdjacentHTML("beforeend", `<div class="holds"></div><div class="holdm${six ? " six" : ""}" role="menu" aria-label="${six ? "Training type" : esc(a.textContent.trim()) + " shortcuts"}" style="left:${c}px;bottom:${Math.round(innerHeight - r.top + 26)}px">${six ? trHoldItems() : HOLD_SC[a.dataset.r].map(([t, h, k, sec]) => `<a role="menuitem" href="${h}"${sec ? ` data-hsec="${sec}"` : ""}><b><svg viewBox="0 0 24 24" aria-hidden="true">${HOLD_IC[k]}</svg></b>${t}</a>`).join("")}</div>${first ? `<div class="holdg" role="status">${six ? "Tap a training type." : "Tap a shortcut."}<small>Tap outside to close.</small></div>` : ""}`);
   ls.set("gl.holdDone", 1); ls.set("gl.holdHint", 1); holdCur = a; a.classList.add("held"); $("tabs").classList.add("holdup"); haptic("ok");
   const m = document.querySelector(".holdm"), sh = document.querySelector(".holds"); void m.offsetWidth; m.classList.add("on"); sh.classList.add("on"); document.querySelector(".holdg")?.classList.add("on");
   setTimeout(() => { holdArmed = true; }, 250);   // the lift of the holding finger must not close the menu
@@ -9654,20 +9654,25 @@ function cardioPlanCard() {
 /* Train: Lifting in the app orange, Cardio in the Endurance colour (Kyle 19 Dec 20:55): a Lifting/Cardio switch for everyone with a cardio plan,
    orange and blue like two portals. Cardio shows the plan and the quick log from Plan › Cardio (same handlers). On the Nut
    theme the style colour replaces the accent on Train; other themes keep their own palette and show the switch only. */
-const STYLE_LIGHT = { engine: "#0369A1", body: "#15803D", iron: "#64748B", grind: "#5B6577" };   // darker on light screens, so text in the colour stays readable
-const trSwitchOn = () => !!cardioGoal();
-const trCardio = () => trSwitchOn() && settings.trMode === "cardio";
-const trSwitchHtml = cd => `<div class="trsw" id="trsw" role="tablist" aria-label="Training type">${[["lift", "power", "Lifting"], ["cardio", "engine", "Cardio"]].map(([v, k, l]) => { const on = (v === "cardio") === cd; return `<button type="button" role="tab" class="sty-${k} ${on ? "on" : ""}" aria-selected="${on}" data-trsw="${v}">${STYLE_ICON[k]}${l}</button>`; }).join("")}</div>`;
-// the training types on the held Train tab (Kyle 19 Dec 21:07: hold Train, like the shortcut menu); the open type has a ring
-const trHoldItems = () => [["lift", "power", "Lifting"], ["cardio", "engine", "Cardio"]].map(([v, k, l]) => { const on = (v === "cardio") === trCardio(); return `<a role="menuitemradio" aria-checked="${on}" href="#train" class="sty-${k}${on ? " on" : ""}" data-trsw="${v}"><b>${STYLE_ICON[k]}</b>${l}</a>`; }).join("");
+/* The six training types on the held Train tab (Kyle 19 Dec 21:07-21:20). Lifting = the app orange; Strength is its own pick for
+   powerlifting and the big three. Cardio shows the cardio screen; the other types show the lifting screen in their colour for now
+   (a skeleton: their own screens come with the research). Every icon in the menu takes the colour of the type that is open now. */
+const TR_TYPES = [["lift", "pump", "Lifting", "#FF5A1F"], ["str", "power", "Strength", "light-dark(#A16207,#FACC15)"], ["cardio", "engine", "Cardio", "light-dark(#0369A1,#0EA5C6)"],
+  ["body", "body", "Calisthenics", "light-dark(#15803D,#4ADE80)"], ["iron", "iron", "Hybrid", "light-dark(#64748B,#CBD5E1)"], ["grind", "grind", "Conditioning", "light-dark(#5B6577,#7C879C)"]];
+const trType = () => TR_TYPES.find(t => t[0] === settings.trMode) || TR_TYPES[0];
+const trCardio = () => settings.trMode === "cardio";
+const trSwitchHtml = () => { const cur = trType(); return `<div class="trsw" id="trsw" role="tablist" aria-label="Training type" style="--sc:${cur[3]};--sg:${cur[3]}">${TR_TYPES.map(([v, k, l]) => { const on = v === cur[0]; return `<button type="button" role="tab" class="${on ? "on" : ""}" aria-selected="${on}" data-trsw="${v}">${STYLE_ICON[k]}${l}</button>`; }).join("")}</div>`; };
+const trHoldItems = () => { const cur = trType(); return TR_TYPES.map(([v, k, l]) => { const on = v === cur[0]; return `<a role="menuitemradio" aria-checked="${on}" href="#train" class="${on ? "on" : ""}" style="--sc:${cur[3]}" data-trsw="${v}"><b>${STYLE_ICON[k]}</b>${l}</a>`; }).join(""); };
 function trStyleAfter() {
-  const R = document.documentElement, onT = route === "train" && !!D, cd = onT && trCardio(), k = cd ? "engine" : "";   // Lifting keeps the app orange (Kyle 19 Dec 20:55)
+  const R = document.documentElement, onT = route === "train" && !!D, cur = trType(), cd = onT && trCardio(), c = onT && cur[0] !== "lift" ? cur[3] : "";
   R.classList.toggle("trcardio", cd);
-  if ((settings.skin || "nut") === "nut") { if (k && k !== "power") { const c = STYLE_LIGHT[k] ? `light-dark(${STYLE_LIGHT[k]},${styleOf(k)[4]})` : styleOf(k)[4]; R.style.setProperty("--orange", c); R.style.setProperty("--red", c); } else applyAccent(); }
-  if (!onT || !trSwitchOn() || !$("view")) return;
-  if (isDsk()) { if (!$("trsw")) $("view").insertAdjacentHTML("afterbegin", trSwitchHtml(cd)); }   // PC: the side rail has no hold menu, so a slim bar on the page
-  else if (!ls.get("gl.trHoldHint") && !document.querySelector(".holdh")) { ls.set("gl.trHoldHint", 1); document.body.insertAdjacentHTML("beforeend", `<div class="holdh" role="status">Hold Train to switch between Lifting and Cardio</div>`); const el = document.body.lastElementChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on"))); setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 300); }, 6000); }
-  if (cd) { const h = $("top").querySelector(".ttl h1"), sb = $("top").querySelector(".ttl .sub"); if (h) h.textContent = "Cardio"; if (sb) sb.textContent = `${(CPLAN[cardioGoal()] || {}).n || "Cardio"} plan · this week`; }
+  if ((settings.skin || "nut") === "nut") { if (c) { R.style.setProperty("--orange", c); R.style.setProperty("--red", c); } else applyAccent(); }
+  if (!onT || !$("view")) return;
+  if (isDsk()) { if (!$("trsw")) $("view").insertAdjacentHTML("afterbegin", trSwitchHtml()); }   // PC: the side rail has no hold menu, so a slim bar on the page
+  else if (!ls.get("gl.trHoldHint") && ls.get("gl.onboarded") && !document.querySelector(".holdh")) { ls.set("gl.trHoldHint", 1); document.body.insertAdjacentHTML("beforeend", `<div class="holdh" role="status">Hold Train to change your training type</div>`); const el = document.body.lastElementChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on"))); setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 300); }, 6000); }
+  const h = $("top").querySelector(".ttl h1"), sb = $("top").querySelector(".ttl .sub");
+  if (cd) { if (h) h.textContent = "Cardio"; if (sb) sb.textContent = cardioGoal() ? `${(CPLAN[cardioGoal()] || {}).n || "Cardio"} plan · this week` : "No cardio plan yet"; }
+  else if (c && sb && !sb.querySelector(".trtag")) sb.insertAdjacentHTML("afterbegin", `<b class="trtag">${cur[2]}</b> · `);
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-trsw]"); if (!b || settings.trMode === b.dataset.trsw) return; settings.trMode = b.dataset.trsw; saveSettings(); haptic("tap"); render(); scrollTo(0, 0); });
 function viewCardio() {

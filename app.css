@@ -2364,6 +2364,9 @@ html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.
 .op-sty .stic{grid-row:1/3;color:var(--sc)}.op-sty .stic svg{width:26px;height:26px}.op-sty span{grid-column:2;color:var(--mut);font-size:13px;line-height:1.3}.op-sty em{grid-column:3;grid-row:1/3;font-style:normal;font-size:12px;font-weight:700;text-transform:uppercase}
 .op-sty.on{border-color:var(--sc);background:color-mix(in srgb,var(--sc) 14%,var(--card))}html[data-cv] .op-sty.on{border-left-color:transparent;background:linear-gradient(180deg,var(--sc),var(--se)) left/8px 100% no-repeat,color-mix(in srgb,var(--sc) 14%,var(--card))}.op-sty.on em{background:var(--sc);color:#111;padding:4px 7px;border-radius:6px}
 
-/* Train types on the held Train tab (Kyle 19 Dec 21:07) */
+/* Train types on the held Train tab (Kyle 19 Dec 21:20): six in two rows of three; every icon in the open type's colour */
 .holdm a[data-trsw] b{color:var(--sc)}.holdm a[data-trsw] b svg[fill=currentColor]{fill:currentColor;stroke:none}
 .holdm a[data-trsw].on b{border-color:var(--sc);box-shadow:0 0 0 3px color-mix(in srgb,var(--sc) 45%,transparent),3px 3px 0 var(--sc)}
+.holdm.six.on a:nth-child(1){transform:translate(-86px,-104px)}.holdm.six.on a:nth-child(2){transform:translate(0,-104px);transition-delay:.03s}.holdm.six.on a:nth-child(3){transform:translate(86px,-104px);transition-delay:.06s}
+.holdm.six.on a:nth-child(4){transform:translate(-86px,-6px);transition-delay:.09s}.holdm.six.on a:nth-child(5){transform:translate(0,-6px);transition-delay:.12s}.holdm.six.on a:nth-child(6){transform:translate(86px,-6px);transition-delay:.15s}
+.trtag{color:var(--orange)}
