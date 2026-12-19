@@ -57,7 +57,7 @@ const small = page => page.evaluate(() => { const out = [];
   { const h = await open({ hash: "#today", now: "2026-12-14T09:00:00", ls: { "gl.onboarded": false } }), bad = {};
     for (let i = 0; i < 20; i++) { const k = await h.ev("typeof ob !== 'undefined' && ob ? OB[ob.step] : null"); if (!k || bad[k]) break;
       const s = await small(h.page); if (s.length) bad[k] = s;
-      await h.ev(`Object.assign(ob, { name: ob.name || "Sam", gender: ob.gender || "male", age: 24, goals: ob.goals.length ? ob.goals : ["muscle"], exp: ob.exp || "new", wdays: ob.wdays.length ? ob.wdays : [1, 3, 5], mins: ob.mins || 60, act: ob.act || "light", hu: "cm", wu: "kg", start: ob.start || "2026-12-14", split: ob.split || "own" }); obFoot()`);
+      await h.ev(`Object.assign(ob, { name: ob.name || "Sam", gender: ob.gender || "male", age: 24, goals: ob.goals.length ? ob.goals : ["muscle"], exp: ob.exp || "new", wdays: ob.wdays.length ? ob.wdays : [1, 3, 5], mins: ob.mins || 60, act: ob.act || "light", hu: "cm", wu: "kg", start: ob.start || "2026-12-14", split: ob.split || "own", wear: ob.wear || "None" }); obFoot()`);
       await h.page.evaluate(() => document.getElementById("obGo").click()); await h.page.waitForTimeout(500); }
     check("390x844: every control in setup has a 44 x 44 hit area", !Object.keys(bad).length, bad); await h.browser.close(); }
 })();

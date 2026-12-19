@@ -2,12 +2,12 @@
    It uses app.js globals (ob, settings, nutriPlan, splitRecs, obFinish ...). */
 window.GN_OBPC = G => {
 "use strict";
-const { $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx } = G;
+const { $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx } = G;
 /* ================= PC SETUP (D43, Kyle 19 Dec) =================
    On a PC (html.dsk) setup uses the wide layout: a rail of answers on the left, the question in the middle, notes beside it,
    and the Today screen filling in on the right as you answer. It asks every question the phone setup asks (all 18 phone
    pages, grouped into 10) and writes the same `ob` answers, so obFinish() saves them the same way. The phone never uses it. */
-const OBP = [["hello", "Welcome"], ["you", "About you"], ["body", "Body and day"], ["goals", "Goals"], ["mus", "Muscle order"], ["week", "Your week"], ["plan", "Plan"], ["start", "Start and gym"], ["why", "How it coaches"], ["device", "This computer"], ["done", "Done"]];
+const OBP = [["hello", "Welcome"], ["you", "About you"], ["body", "Body and day"], ["goals", "Goals"], ["mus", "Muscle order"], ["week", "Your week"], ["plan", "Plan"], ["start", "Start, gym, wearable"], ["why", "How it coaches"], ["device", "This computer"], ["done", "Done"]];
 const OBP_MINS = [[45, "45 min"], [60, "1 hour"], [75, "1 h 15"], [90, "1 h 30 or more"]];
 const OBP_SN = { fb1: ["Full body"], fb2: ["Full body", "Full body"], fb3: ["Full body", "Full body", "Full body"], ul4: ["Upper", "Lower", "Upper", "Lower"], ulppl5: ["Upper", "Lower", "Push", "Pull", "Legs"], lul5: ["Lower", "Upper", "Lower", "Upper", "Lower"], ppl6: ["Push", "Pull", "Legs", "Push", "Pull", "Legs"] };
 const OBP_FACT = { muscle: ["weightlifting", "wrestling", "judo", "gymnastics", "rugby sevens", "athletics", "rowing", "boxing", "taekwondo", "handball"], strength: ["weightlifting", "wrestling", "judo", "athletics", "rowing", "gymnastics", "boxing"], fatloss: ["rowing", "cycling", "athletics", "swimming", "cross-country skiing", "triathlon", "canoeing", "speed skating", "boxing"], fitness: ["rowing", "cycling", "athletics", "swimming", "triathlon", "canoeing", "modern pentathlon", "handball", "field hockey"], cardio: ["athletics", "cycling", "rowing", "swimming", "cross-country skiing", "triathlon", "canoeing", "speed skating"] };
@@ -20,7 +20,7 @@ function obpNutri() {
   for (const k in put) { keep[k] = settings[k]; settings[k] = put[k]; }
   try { return nutriPlan(G.ob.wkg); } finally { Object.assign(settings, keep); }
 }
-const obpValid = () => ({ you: G.ob.name.trim() && obpFig() && (G.ob.age >= AGE_ADULT || G.ob.guard) && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad [data-tn=age]"), body: G.ob.act && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad"), goals: G.ob.goals.length, week: G.ob.exp && G.ob.wdays.length && G.ob.mins, plan: G.ob.split, start: G.ob.start })[obpK()] ?? true;
+const obpValid = () => ({ you: G.ob.name.trim() && obpFig() && (G.ob.age >= AGE_ADULT || G.ob.guard) && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad [data-tn=age]"), body: G.ob.act && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad"), goals: G.ob.goals.length, week: G.ob.exp && G.ob.wdays.length && G.ob.mins, plan: G.ob.split, start: G.ob.start && G.ob.wear })[obpK()] ?? true;
 const obpFtIn = cm => cmToFtIn(cm), obpStLb = kg => kgToStLb(kg);
 const obpGoals = () => G.ob.goals.map(g => (GOALS.find(x => x[0] === g) || [])[1]).filter(Boolean).join(", ");
 const obpDate = d => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -107,10 +107,13 @@ function obpPage() {
     parts.push(kick(6), `<h1>Plans that fit you</h1>`, `<div class="op-splits">${r.map(([id, note], n) => `<button type="button" class="op-split ${G.ob.split === id ? "on" : ""}" data-split="${id}" aria-pressed="${G.ob.split === id}">${n === 0 ? `<em>Best fit for ${G.ob.wdays.length} days</em>` : ""}<b>${SPLITS[id].name}</b><span>${esc(note || SPLITS[id].why)}</span>${obpStrip(id)}</button>`).join("")}<button type="button" class="op-split own ${G.ob.split === "own" ? "on" : ""}" data-split="own" aria-pressed="${G.ob.split === "own"}"><b>I have my own plan</b><span>Build it yourself in Plan, or bring it in from your spreadsheet.</span></button></div>`,
       "@" + obpWhy("How we picked", `<span id="obpWhyP">${obpPlanWhy()}</span>`)); }
   if (k === "start") { const ds = obStarts(), t = today0(); if (!G.ob.start && ds[0]) G.ob.start = isoDay(ds[0]);
-    parts.push(kick(7), `<h1>Start and gym</h1>`,
+    parts.push(kick(7), `<h1>Start, gym and wearable</h1>`,
       `<div class="op-fld"><label>When do you want to start? <span class="op-nudge">The earliest day works best</span></label>${obpOpts("start", ds.map((d, i) => { const n = Math.round((d - t) / dayMs); return [isoDay(d), (i === 0 ? "Earliest: " : "") + obpDate(d), n === 0 ? "Today" : n === 1 ? "Tomorrow" : "A training day"]; }), G.ob.start)}</div>`,
       `<div class="op-fld"><label for="obpGym">Where do you train? <span class="op-nudge">Optional. Leave it empty to skip.</span></label><input class="op-big" id="obpGym" maxlength="40" placeholder="Gym name" value="${esc(G.ob.gym || "")}" autocapitalize="words"></div>`,
       `<div class="op-row"><div><b>Find it for me</b><span id="obpGymT">${obpGymTxt()}</span></div><button type="button" class="op-sm" data-pa="gymfind">${G.ob.gymPos ? "✓" : "Find"}</button></div>`,
+      `<div class="op-fld"><label>Do you use a wearable? <span class="op-nudge">A watch, ring or band that tracks sleep or heart rate</span></label>${obpOpts("wear", OB_WEAR, G.ob.wear)}
+        <input class="op-big${G.ob.wear === "Other" ? "" : " hide"}" id="obpWearO" maxlength="30" placeholder="Name of your wearable (optional)" value="${esc(G.ob.wearOther || "")}" autocapitalize="words" aria-label="Name of your wearable">
+        <p class="op-tip${G.ob.wear ? "" : " hide"}" id="obpWearTip" role="status"><b>Tip</b>${esc(obWearTip(G.ob.wear, G.ob.wearOther))}</p></div>`,
       "@" + `<div class="op-why wk1" id="obpWk1">${obpWk1()}</div>`,
       "@" + obpWhy("Why we ask for your gym", "We notice when you are somewhere new, like on holiday, so your plan stays right.")); }
   if (k === "why") { const how = (ic, t, d) => `<div class="op-how"><svg viewBox="0 0 24 24">${ic}</svg><div><b>${t}</b><span>${d}</span></div></div>`;
@@ -153,6 +156,10 @@ function obpChrome() {
   const app = root.querySelector(".op-app"); if (app) app.innerHTML = obpToday();
   const kk = root.querySelector(".op-keys"); if (kk) kk.innerHTML = `<kbd>Enter</kbd> next${s ? ` <kbd>Esc</kbd> back` : ""}${obpK() === "goals" ? ` <kbd>1</kbd>–<kbd>8</kbd> pick` : ""}`;
 }
+function obpWearTip(pg) {   // the wearable pick on "Start, gym and wearable": the Other box and the tip follow it
+  const o = pg.querySelector("#obpWearO"), t = pg.querySelector("#obpWearTip"); if (o) o.classList.toggle("hide", G.ob.wear !== "Other");
+  if (t) { t.innerHTML = "<b>Tip</b>" + esc(obWearTip(G.ob.wear, G.ob.wearOther)); t.classList.toggle("hide", !G.ob.wear); }
+}
 function obpRefresh(pg) {
   const g = $("obpGo"); if (g) g.disabled = !obpValid();
   const q = id => pg.querySelector("#" + id);
@@ -185,6 +192,7 @@ function obpWire(pg) {
   pg.querySelectorAll(".op-seg").forEach(obpPill);
   const nm = pg.querySelector("#obpName"); if (nm) nm.addEventListener("input", () => { G.ob.name = nm.value; obpRefresh(pg); });
   const gy = pg.querySelector("#obpGym"); if (gy) gy.addEventListener("input", () => { G.ob.gym = gy.value.trim(); obpRefresh(pg); });
+  const wo = pg.querySelector("#obpWearO"); if (wo) wo.addEventListener("input", () => { G.ob.wearOther = wo.value; obpWearTip(pg); });
   pg.addEventListener("input", e => { const i = e.target.closest("[data-tn]"); if (!i) return; const box = i.closest(".op-tns");
     const ids = [...box.querySelectorAll("[data-tn]")].map(x => x.dataset.tn), v = ids.map(id => { const el = box.querySelector(`[data-tn="${id}"]`), x = parseFloat(el.value); return isFinite(x) && x >= +el.min && x <= +el.max && (id !== "age" || x % 1 === 0) ? x : null; });
     // the answer in cm or kg; the phone wheels' limits (120-230 cm, 35-250 kg) hold in every unit, so 7′ 11″ or 5 st 0 lb is refused
@@ -241,7 +249,7 @@ function obpClick(b) {
     const sw = document.querySelector("#onboard .obthsw"); if (sw) sw.className = "obthsw th-" + G.ob.skin; if ($("obSkinN")) $("obSkinN").textContent = (SKINS[G.ob.skin] || [""])[0]; setTimeout(() => obThemeSheet(false), 380); return; }
   if (!pg) return;
   const mark = sel => pg.querySelectorAll(sel).forEach(q => { const on = q === b; q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); });
-  if (b.dataset.pk) { const k = b.dataset.pk; G.ob[k] = k === "mins" ? +b.dataset.v : b.dataset.v; mark(`[data-pk="${k}"]`); if (k === "start") G.ob.start = b.dataset.v; }
+  if (b.dataset.pk) { const k = b.dataset.pk; G.ob[k] = k === "mins" ? +b.dataset.v : b.dataset.v; mark(`[data-pk="${k}"]`); if (k === "start") G.ob.start = b.dataset.v; if (k === "wear") obpWearTip(pg); }
   if (b.dataset.goal) { const g = b.dataset.goal, i = G.ob.goals.indexOf(g); i >= 0 ? G.ob.goals.splice(i, 1) : G.ob.goals.push(g);
     pg.querySelectorAll(".op-tile").forEach(q => { const on = G.ob.goals.includes(q.dataset.goal); q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); q.querySelector("em").textContent = on ? "✓" : ""; }); }
   if (b.dataset.focus) { G.ob.focus = b.dataset.focus; const f = OB_FOCUS.find(x => x[0] === G.ob.focus); if (f && f[3]) G.ob.prio = f[3].filter(m => OB_MUSCLES.includes(m)).concat(OB_MUSCLES.filter(m => !f[3].includes(m))); mark("[data-focus]"); return obpRankDraw(pg); }

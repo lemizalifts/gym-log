@@ -60,7 +60,7 @@ async function runPersona(P) {
     const pcSetup = await p.evaluate(() => !!document.querySelector("#onboard.obpc"));
     res.facts.setup = pcSetup ? "PC setup" : "phone setup";
     await audit(h, "setup-first", dir, res);
-    const ans = { name: P.who.split(",")[0], gender: P.gender, age: P.age, goals: P.goals, exp: P.exp, wdays: P.wd, mins: P.mins, act: P.act, hu: (P.units || ["cm"])[0], wu: (P.units || [0, "kg"])[1], hcm: P.h, wkg: P.w, wTouched: true, start: "", guard: P.age < 18, split: "", std: P.gender === "female" ? "f" : P.gender === "male" ? "m" : (P.std || "m") };
+    const ans = { name: P.who.split(",")[0], gender: P.gender, age: P.age, goals: P.goals, exp: P.exp, wdays: P.wd, mins: P.mins, act: P.act, hu: (P.units || ["cm"])[0], wu: (P.units || [0, "kg"])[1], hcm: P.h, wkg: P.w, wTouched: true, start: "", guard: P.age < 18, split: "", wear: P.wear || "None", std: P.gender === "female" ? "f" : P.gender === "male" ? "m" : (P.std || "m") };
     const steps = [];
     for (let i = 0; i < 45; i++) {
       const st = await ev("typeof ob !== 'undefined' && ob ? (ob.pc != null ? 'pc' + ob.pc : OB[ob.step]) : null"); if (!st) break; steps.push(st);

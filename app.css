@@ -2323,3 +2323,10 @@ nav.tabs.holdup{z-index:61}nav.tabs.holdup a:not(.held){opacity:.28;pointer-even
 .holdg.on{opacity:1}.holdg small{display:block;margin-top:6px;font-weight:400;font-size:13px;opacity:.85}
 html[data-motion=less] :is(.holdm a,.holds,.holdh,.holdg,.tabs a.holding svg){transition:none}
 @media (prefers-reduced-motion:reduce){.holdm a,.holds,.holdh,.holdg,.tabs a.holding svg{transition:none}}
+/* setup page "Do you use a wearable?": No wearable and Other full width, the four brands two by two; the tip appears after a pick */
+.oblist[data-obwear]{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.oblist[data-obwear]>button:first-child,.oblist[data-obwear]>button:last-child{grid-column:1/-1}
+.oblist[data-obwear] .obopt{min-width:0;padding:0 14px}.oblist[data-obwear] .obopt>span{min-width:0;overflow-wrap:anywhere}
+#obWearO{margin-top:12px;font-size:24px;text-align:left}#obWearO.hide,.obtip.hide{display:none}
+.obtip{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15px;line-height:1.4;color:var(--ink)}
+.obtip b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc,var(--mut));margin-bottom:3px}

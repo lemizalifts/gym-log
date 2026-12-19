@@ -1,0 +1,1 @@
+Setup now asks if you use a wearable, and a new plan's sessions now land on the training days you picked.
