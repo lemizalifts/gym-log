@@ -185,6 +185,7 @@ const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d/.t
 /* write queue: survives reloads and sign-in redirects */
 let queue = ls.get("gl.queue", []);
 let flushing = null;
+let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a lost signal, not a sign-in), and the set saved last
 function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } queue.push({ data, t: Date.now() }); ls.set("gl.queue", queue); syncBadge(); return flush(); }
 // no second copy of a waiting write (App settings, re-queued on each held refresh)
 const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);
@@ -201,12 +202,12 @@ function flush() {
   if (CV()) return Promise.resolve(false);   // SC19: the coach's own waiting writes wait until "Back to my sheet"
   if (flushing) return flushing.then(() => queue.length ? flush() : true);
   flushing = (async () => {
-    if (layoutLocked()) { syncBadge({ code: "old" }); markPending(); return false; }
+    if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
     while (queue.length) {
       try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); syncCount(); }
-      catch (e) { syncBadge(e); markPending(); retryLater(e); return false; }
+      catch (e) { hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }
     }
-    retryN = 0; syncBadge(); markPending(); return true;
+    retryN = 0; hardErr = false; syncBadge(); markPending(); return true;
   })().finally(() => { flushing = null; });
   return flushing;
 }
@@ -214,12 +215,25 @@ function flush() {
    says "In your sheet" for a moment when they land. rowWaiting reads the queue, so it is right after a reload too. */
 const rowWaiting = r => queue.some(q => (q.data || []).some(d => new RegExp("^Log![A-Z]+" + r + "(:|$)").test(d.range || "")));
 const PEND_TXT = "On this phone. It goes to your sheet when the signal or sign-in is back.";
+/* RW83 (Kyle 19 Dec): a refused set shows on its own Save button. The button turns red and says Retry, a red line stops
+   under the set, and one line says "Not saved. Tap Retry." failK = the set to mark in a row, or -1. */
+const failK = x => { if (!hardErr || !rowWaiting(x.r)) return -1; if (lastSave && lastSave.r === x.r && x.s[lastSave.k] && x.s[lastSave.k].reps !== "") return lastSave.k; let k = -1; x.s.forEach((s, j) => { if (s.reps !== "") k = j; }); return k; };
+const NOSAVE = `<div class="nosavemsg" role="status"><b>Not saved.</b> Tap Retry.</div>`;
+function markFailed() {
+  document.querySelectorAll(".card[data-i]").forEach(c => { const x = rows[+c.dataset.i]; if (!x) return; const fk = failK(x);
+    c.querySelectorAll(".set").forEach(s => { const on = +s.dataset.k === fk, was = s.classList.contains("nosave"), b = s.querySelector(".save"); if (!b) return;
+      if (on) { b.textContent = "Retry"; b.disabled = false; if (!was) { s.classList.add("nosave"); s.insertAdjacentHTML("afterend", NOSAVE); }
+        if (!reduceMotion && b.animate) b.animate([{ transform: "none" }, { transform: "translateX(-6px) rotate(-3deg)" }, { transform: "translateX(5px) rotate(2deg)" }, { transform: "translateX(-3px)" }, { transform: "none" }], { duration: 420, easing: "ease-out" }); }
+      else if (was) { s.classList.remove("nosave"); b.disabled = false; b.textContent = s.classList.contains("saved") ? "✓" : "Save"; if (s.nextElementSibling && s.nextElementSibling.classList.contains("nosavemsg")) s.nextElementSibling.remove(); } });
+    const p = c.querySelector(".pendline"); if (p && fk >= 0) p.hidden = true; });
+}
 function markPending() {
   document.querySelectorAll(".card[data-i] .pendline").forEach(el => {
     const x = rows[+el.closest(".card").dataset.i]; if (!x) return; const w = rowWaiting(x.r), was = el.dataset.w === "1";
     if (w) { el.hidden = false; el.dataset.w = "1"; el.classList.remove("ok"); el.textContent = PEND_TXT; }
     else if (was) { el.dataset.w = ""; el.classList.add("ok"); flyHome(el); flapText(el, "In your sheet ✓"); setTimeout(() => { if (el.isConnected && el.dataset.w !== "1") el.hidden = true; }, 2500); }
   });
+  markFailed();
 }
 /* B5 (1.75.0): when the signal is back, each waiting set flies from its card into the sync banner, the banner count
    rolls down, and the banner says "All saved" for a moment before it goes */
@@ -971,7 +985,6 @@ function hoursIn(v) {
   if (m) return String(Math.round((+m[1] + +m[2] / 60) * 100) / 100);
   const n = num(s); return n == null ? null : String(n);
 }
-const hoursOut = v => { const n = num(v); if (n == null) return ""; const h = Math.floor(n), m = Math.round((n - h) * 60); return h + ":" + String(m).padStart(2, "0"); };
 
 const sessLabel = c => INTRO[c] ? "Intro " + c.slice(1) : (sessNames[c] ? sessNames[c].split(" - ")[0] : c);
 function field(i, f) {
@@ -1031,7 +1044,7 @@ function viewToday() {
   const rd = sdone ? { lvl: "done", text: allDone ? "You logged everything today." : "Your session is done. Eat protein and sleep." } : readiness(i, pcode, p?.week);
   const tl = !document.documentElement.classList.contains("dsk");   // TL14 (Kyle 18 Dec): the phone Today is a ring row and a timeline; the desktop page keeps its own grid
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
-  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}">${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Low-priority day on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use low-priority day</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
+  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Low-priority day on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use low-priority day</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
     ${tl ? "" : `<div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>`}${isToday && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
   const lead = privacyLine() + pracOffer() + (isToday && !(p && p.pre) ? greetLine() : "");   // BS73: offered once, on first use. TD1 (lab 2): greeting
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
@@ -1098,7 +1111,6 @@ const PASTE_F = [   // column, words that name it (most specific first), context
 const pasteType = col => (Object.values(F).flat().find(f => f[0] === col) || [])[3] || (col === "AX" ? "int" : "num");
 const PASTE_NM = { AX: "Steps", AT: "Workout calories", K: "Food calories", AQ: "Workout duration", AO: "Day strain", AY: "Wearable stress" };
 const pasteName = col => PASTE_NM[col] || (Object.values(F).flat().find(f => f[0] === col) || [, col])[1];
-const PASTE_SECT = { AP: "training", AQ: "training", AR: "training", AS: "training", AT: "training", AU: "training", AV: "training" };
 // one value as the Daily field wants it, or null
 function pasteVal(col, raw) {
   const t = ["AU", "AV"].includes(col) ? "num" : pasteType(col), s = String(raw).trim();   // zone minutes keep their decimal, as the sheet does
@@ -1137,6 +1149,8 @@ function pasteParse(text) {
   }
   return out;
 }
+// prompt for a watch app's coach; its answer pastes back here
+const pastePrompt = () => `My numbers for ${fmtDate(dateForIndex(tDay))}${pasteSec === "training" ? ", gym workout" : ""}. Reply only with these lines, number after the colon. Skip a line with no number.\n` + (pasteSec === "training" ? "Workout strain|Workout duration min|Average HR|Max HR|Workout calories|HR zones 1-3 min|HR zones 4-5 min" : "Recovery %|HRV|Resting heart rate|Respiratory rate|SpO2|Skin temp|Bedtime|Wake time|Time in bed|Hours of sleep|Sleep needed|Sleep performance %|Sleep efficiency %|Sleep consistency %|Light sleep|Deep sleep|REM sleep|Awake time").split("|").join(":\n") + ":";
 let pasteOpen = false, pasteRows = null, pasteRepl = false, pasteSec = "";
 const pasteTile = key => `<button type="button" class="pastetile" data-act="pasteopen" data-sec="${key}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3.6c0-.9.7-1.6 1.6-1.6h2.8c.9 0 1.6.7 1.6 1.6v.9M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg><span><b>Paste stats</b><small>From Whoop or another app. The app fills the boxes.</small></span><i aria-hidden="true">›</i></button>`;
 function pasteCard(i) {
@@ -1148,6 +1162,7 @@ function pasteCard(i) {
     <button type="button" class="btn full" data-act="pastefill">Fill ${pasteFillList(i).length} field${pasteFillList(i).length === 1 ? "" : "s"} for ${esc(fmtDate(dateForIndex(i)))}</button>` : `<p class="msg warn">No numbers with a name were found. Paste one stat per line, for example "Average HR 120 bpm".</p>`;
   return `<div class="pastecard"><div class="psthead"><b>Paste stats</b><button type="button" class="iconbtn pstx" data-act="pasteclose" aria-label="Close">×</button></div>
     <p class="sub">Copy the numbers from Whoop or another app and paste them here. They go to ${esc(fmtDate(dateForIndex(i)))}.</p>
+    <button type="button" class="btn alt full" data-act="pasteprompt">Copy the prompt</button><p class="sub">Paste it into the coach in Whoop, Garmin or Fitbit, then paste its answer below.</p>
     <textarea id="pastebox" rows="6" placeholder="Recovery: 67 %&#10;HRV: 54 ms&#10;Workout strain: 13.8"></textarea>
     ${pasteRows ? "" : `<button type="button" class="btn full" data-act="pasteread">Read the numbers</button>`}${rows}${pasteRows ? `<button type="button" class="linkbtn pstagain" data-act="pasteread">Read again</button>` : ""}</div>`;
 }
@@ -1156,6 +1171,7 @@ document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act^=paste]"); if (!b) return;
   const act = b.dataset.act;
   if (act === "pasteopen") { pasteOpen = true; pasteSec = b.dataset.sec || "morning"; pasteRows = null; render(); setTimeout(() => { const c = document.querySelector(".pastecard"); if (c) c.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" }); $("pastebox")?.focus({ preventScroll: true }); }, 0); }
+  else if (act === "pasteprompt") { const q = pastePrompt(); (navigator.clipboard ? navigator.clipboard.writeText(q) : Promise.reject()).then(() => { b.textContent = "Copied"; }).catch(() => prompt("Copy this", q)); }
   else if (act === "pasteclose") { pasteOpen = false; pasteRows = null; render(); }
   else if (act === "pasteread") { const t = $("pastebox").value; pasteRows = pasteParse(t); render(); $("pastebox").value = t; }
   else if (act === "pasterepl") { pasteRepl = b.checked; const t = $("pastebox")?.value || ""; render(); if ($("pastebox")) $("pastebox").value = t; }
@@ -1230,6 +1246,8 @@ const illOut = i => { const t = isoDay(dateForIndex(i)), il = settings.ill, add7
 const ILL_TXT = { head: "Head cold: train if you want to. Every set stops with 2+ reps in reserve.", body: "No training today. The session stays in your plan.",
   1: "First day back: a walk or easy cardio, 30 min or less. No lifting today.", 2: "Second step back: half of the sets, 4+ reps in reserve.", 3: "Third step back: three quarters of the sets, 2 to 3 reps in reserve." };
 const illRow = (w, d) => illState() ? "" : `<button type="button" class="illrow" data-act="illask" data-w="${w}" data-d="${d || ""}"><span>Not up to it today? Change today's training.</span><span aria-hidden="true">›</span></button>`;
+// RW74 C (Kyle 19 Dec): while ill, the plan box stays and a small tag with a thermometer sits on its corner
+const illTag = kind => `<i class="illtag"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M10 4a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="17" r="1.8" fill="currentColor"/></svg>${kind === "body" ? "Ill · paused" : "Ill · lighter"}</i>`;
 function illLine() {
   const st = illState(); if (!st) return "";   // F7 = C (Kyle 17 Dec 22:12): the ask is a quiet row at the bottom of the card (illRow), never the word "ill"
   if (st.on) return `<div class="ready r-low illline">${ILL_TXT[st.kind]} <button type="button" class="linkbtn" data-act="illbetter">I feel better</button> <button type="button" class="linkbtn" data-act="illclear">Undo</button></div>`;
@@ -2482,10 +2500,11 @@ function card(x, i) {
   ${varPick(x)}<div class="sh"><span>Set</span><span style="text-align:center">${uni ? "Reps L · R" : "Reps"}</span><span style="text-align:center">Reps in reserve</span><span></span></div>`;
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
-    h += `<div class="set ${saved ? "saved" : ""}" data-k="${k}" data-part="${esc(s.part || "")}"><button type="button" class="n" data-a="part" aria-label="Set ${k + 1}: add sloppy or partial reps">${k + 1}${s.part ? `<small>+${esc(s.part)}<span class="pw">${+s.part === 1 ? "partial" : "partials"}</span></small>` : ""}${s.v && saved ? `<small class="vtag">${esc(varLabel(s.v))}</small>` : ""}</button>
+    const nosv = saved && failK(x) === k;
+    h += `<div class="set ${saved ? "saved" : ""}${nosv ? " nosave" : ""}" data-k="${k}" data-part="${esc(s.part || "")}"><button type="button" class="n" data-a="part" aria-label="Set ${k + 1}: add sloppy or partial reps">${k + 1}${s.part ? `<small>+${esc(s.part)}<span class="pw">${+s.part === 1 ? "partial" : "partials"}</span></small>` : ""}${s.v && saved ? `<small class="vtag">${esc(varLabel(s.v))}</small>` : ""}</button>
     <span class="repw">${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (lastReps[k] || clo) : co.reps)}" value="${esc(s.reps)}" data-a="reps">`}${k === Math.max(1, n) - 1 ? rpBadge(x) : ""}</span>
     <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.v !== "str" && s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}${strOK(x) ? `<button type="button" data-a="rir" data-v="S" class="str ${s.v === "str" && s.reps !== "" ? "on" : ""}" aria-label="Strength set: near your best, no RIR">STR</button>` : ""}</div>
-    <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
+    <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${nosv ? "Retry" : saved ? "✓" : "Save"}</button></div>${nosv ? NOSAVE : ""}`;
     if (k === Math.max(1, n) - 1) h += finRow(x);
   }
   h += setAdj(x);
@@ -2514,7 +2533,7 @@ function card(x, i) {
   <div class="notes"><input placeholder="Notes" value="${esc(x.notes)}" data-a="notes" aria-label="Notes">
   <select data-a="swap" aria-label="Swap exercise"><option value="">Swap…</option>${x.added ? "" : [p.alt1, p.alt2, ...(prog[x.orig] && x.orig !== x.plain ? [prog[x.orig].alt1, prog[x.orig].alt2] : [])].filter(Boolean).map(a => `<option>${esc(a)}</option>`).join("")}${x.added ? "" : `<option value="__other">Other exercise…</option>`}${!x.added && x.plain !== x.orig ? `<option value="__undo">Back to ${esc(nice(x.orig))}</option>` : ""}</select></div>
   ${x._fwdDone ? `<div class="fwdbar done">Swapped in ${x._fwdDone} later session${x._fwdDone > 1 ? "s" : ""} too.</div>` : ""}${x._fwd ? `<div class="fwdbar"><span>Use ${esc(nice(x._fwd))} in the later weeks too?</span><button type="button" class="btn sm" data-a="fwdyes">Every week</button><button type="button" class="btn alt sm" data-a="fwdno">Just today</button></div>` : ""}
-  <div class="pendline"${rowWaiting(x.r) ? ' data-w="1"' : " hidden"}>${rowWaiting(x.r) ? PEND_TXT : ""}</div>
+  <div class="pendline"${rowWaiting(x.r) ? ' data-w="1"' : ""}${rowWaiting(x.r) && failK(x) < 0 ? "" : " hidden"}>${rowWaiting(x.r) ? PEND_TXT : ""}</div>
   <div class="fb">${feedback(x)}</div>
   ${loggedSets(x) || x.flag || x.notes ? `<div class="hint">To clear one set, ${tapWord()} its ✓ twice.</div><button type="button" class="reset" data-a="reset">Reset this exercise</button>` : ""}
   ${x.added ? `<button type="button" class="reset" data-a="remove">Remove from this session</button>` : ""}${lastFin(x)}</section>`;
@@ -4135,6 +4154,9 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
   ["1.219.0", "2026-12-19", "After your last planned set, a bar offers a coach pick, your own exercise, or Finish."],
+  ["1.218.0", "2026-12-19", "Patch Notes has a Summary button that sums up the notes by what you do."],
+  ["1.217.0", "2026-12-19", "Today ends at the tab bar, the active tab is a lit block, an Ill tag marks the plan while you are ill, and a set that does not save shows Retry on its button."],
+  ["1.216.0", "2026-12-19", "Paste stats can copy a prompt to ask your watch app's coach for the numbers."],
   ["1.206.0", "2026-12-19", "The superset banner is one short line, so the first card starts higher."],
   ["1.205.0", "2026-12-19", "You can remove a set from an exercise, or add one back."],
   ["1.196.0", "2026-12-19", "Setup on a computer asks the same questions as the phone, with your Today screen filling in beside it."],
@@ -4173,11 +4195,31 @@ const PATCH_NOTES = [   // [version, date, note]: newest first; one short senten
   ["1.150.0", "2026-12-18", "Spotify is removed."],
   ["1.149.0", "2026-12-18", "Me > App and account can export or delete all your data."]
 ];
+// Kyle 19 Dec 14:52: the Summary groups the notes by what a user does. Rewrite it at each release that adds a user-visible note.
+const PATCH_SUM = [
+  "Today: four progress rings, your day as a timeline, and Paste stats, with a prompt to copy into Whoop or another watch app.",
+  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each coach line.",
+  "Progress: hard sets per muscle this week, your records in one strip, and 14 review cards on your week.",
+  "Plan: your days as cards that you hold to move, and plans for Sport and Mobility goals.",
+  "Setup: your week is built from the muscles you rank first, a computer asks the same questions, and you can start from an Excel file.",
+  "Feedback: speak a note instead of typing it.",
+  "Your data: the app opens only the sheet you pick, backs it up each week, and can export or delete all of it."
+];
+let pnShort = false;
+// the line under the title says what is shown: the summary's own count while it is open (Kyle 19 Dec 15:01)
+const patchSub = () => pnShort ? `${PATCH_SUM.length} summary notes` : (nw => nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "What changed in the app")(patchNew());
+// Kyle 19 Dec 14:56: the summary should feel built on the tap: the notes fold away, a short placeholder pulses, then the lines come in one by one
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=pnshort]"), el = b && b.closest(".pnotes"); if (!el) return; pnShort = !pnShort; const sub = document.querySelector("[data-ms=patch] > summary .sub"); if (sub) sub.innerHTML = patchSub();
+  if (!pnShort || reduceMotion || !el.animate) { el.outerHTML = patchBody(); return; }
+  b.disabled = true; el.querySelectorAll(".pnday").forEach((d, k) => d.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-10px) scaleY(.5)" }], { duration: 240, delay: Math.min(k, 6) * 25, easing: "ease-in", fill: "forwards" }));
+  setTimeout(() => { el.innerHTML = `<div class="pnwait" aria-label="Summary">${"<i></i>".repeat(3)}</div>`;
+    setTimeout(() => { el.outerHTML = patchBody(); document.querySelectorAll(".pnsum li").forEach((li, k) => li.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: k * 130, easing: "ease-out", fill: "backwards" })); }, 520); }, 300);
+});
 const patchNew = () => PATCH_NOTES.filter(n => verNum(n[0]) > verNum(ls.get("gl.patchSeen", "0"))).length;
 function patchBody() {
   const days = []; for (const n of PATCH_NOTES) { const d = days[days.length - 1]; if (d && d[0] === n[1]) d[1].push(n); else days.push([n[1], [n]]); }
   const seen = verNum(ls.get("gl.patchSeen", "0"));
-  return `<div class="pnotes" data-k="patch notes updates new changes what's new version">${days.map(([d, ns]) => `<div class="pnday"><h3>${esc(new Date(d + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}</h3><ul>${ns.map(n => `<li${verNum(n[0]) > seen ? ` class="pnnew"` : ""}>${esc(n[2])}</li>`).join("")}</ul></div>`).join("")}</div>`;
+  return `<div class="pnotes" data-k="patch notes updates new changes what's new version"><button type="button" class="linkbtn pnsw" data-act="pnshort">${pnShort ? `Show all ${PATCH_NOTES.length} notes` : "Summary"}</button>${pnShort ? `<ul class="pnsum">${PATCH_SUM.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : days.map(([d, ns]) => `<div class="pnday"><h3>${esc(new Date(d + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}</h3><ul>${ns.map(n => `<li${verNum(n[0]) > seen ? ` class="pnnew"` : ""}>${esc(n[2])}</li>`).join("")}</ul></div>`).join("")}</div>`;
 }
 function myCoachNotes() {
   const gs = settings.goals || [], has = t => t === "all" || gs.includes(t) || (t === "nutri" && settings.nutri === "auto") || (t === "cplan" && !!settings.cplan)
@@ -4254,7 +4296,7 @@ function viewMe() {
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
   h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein. Turn off what you never track.</p><p class="sub">Fields with a note in brackets are extras. Track them if you like them: the coach does not use them, and an import still saves them when they are off.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}${EXTRA_F[f[0]] ? ` <small>(${esc(EXTRA_F[f[0]])})</small>` : ""}</button>`).join("")}</div>`).join("")}</div>`);
-  { const nw = patchNew(); h += meSec("patch", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "What changed in the app", patchBody()); }
+  h += meSec("patch", patchSub(), patchBody());
   { const ns = myCoachNotes(), nw = ns.filter(n => verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0"))).length;
     if (ns.length) h += meSec("coachlog", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "Rule changes that touch your goals", `<p class="sub" data-k="coach changes rules notes">Changes to the coach rules that touch your goals or what you track. Other changes are left out.</p><div class="cnlist">${ns.map(n => `<div class="cn${verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0")) ? " new" : ""}" data-k="coach changes ${esc(n[3])}"><b>${esc(n[0])} · ${esc(fmtDate(new Date(n[1] + "T00:00:00")))}</b><p>${esc(n[3])}</p></div>`).join("")}</div>`); }
   h += meSec("practice", "Learn the buttons with nothing saved", `<div class="f wide" data-k="practice session guided tutorial learn how to"><label>Practice session<span class="u">A guided session with light weights. Nothing goes to your sheet, and ending it puts everything back.</span></label><button type="button" class="btn alt full" data-act="pracgo">Start a practice session</button></div>`);
@@ -4749,6 +4791,7 @@ document.addEventListener("click", async ev => {
     saveMach(mk(x), { 12: v, 13: (box.querySelector("[data-sf=pin]")?.value || "").trim().slice(0, 40) }); x._sedit = false; rerender(); return; }
   if (a === "save") {
     haptic("tap");
+    if (setEl.classList.contains("nosave")) { b.textContent = "…"; b.disabled = true; await flush(); if (b.isConnected) b.disabled = false; return; }   // RW83: Retry sends the waiting writes again
     const k = +setEl.dataset.k, on = setEl.querySelector(".rir .on"), cur = x.s[k], coSave = coach(x);
     const lrL = setEl.querySelector("[data-a=repsL]"), lrR = setEl.querySelector("[data-a=repsR]");
     const sv = lrL ? [lrL.value.trim(), lrR.value.trim()] : null, side = sv && sv.some(Boolean) ? sv.join("/") : "";
@@ -4765,6 +4808,7 @@ document.addEventListener("click", async ev => {
     if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, lv, reps); if (q) { showOdd(setEl, ld, q); return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x);
+    lastSave = { r: x.r, k };
     if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
@@ -4830,13 +4874,8 @@ function stampSession() {
   delete e.pausedAt; e.end = n; ls.set("gl.sess", m);
 }
 const sessMins = m => m && m.start && m.end ? Math.max(1, Math.round((m.end - m.start - (m.paused || 0)) / 60000)) : null;
-/* GC15 minutes left (Kyle 18 Dec, decisions page: A + D). A: one line on the Train tab with a finish-time range,
-   "Finish about 19:40 to 19:55.", from his own pace. D: silent unless he sets a leave-by time (today only) or a closing
-   time for the gym he is at; then one warning line when the late end of the range passes it.
-   Pace = minutes per logged set. History: earlier sessions in gl.sess (start, end, paused) with 6+ sets and 15+ minutes,
-   last 6, low = 25th percentile, high = 75th. Today: elapsed / sets done once 4+ sets are logged; it is blended 50/50
-   with history, or used alone (plus and minus 10%) with no history. No history and fewer than 4 sets today: the plan's
-   rest times (rest + 0.75 min a set, the Time trim formula), plus 0 to 20%. The range is always 10 minutes or wider. */
+/* GC15 finish-time range from minutes per set (gl.sess history: 6+ sets, last 6, 25th-75th pct; blended 50/50 with today
+   after 4+ sets; else plan rest times). Warns once if it passes a leave-by or gym closing time. Range >= 10 min. */
 const hhmmAt = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})$/); if (!m) return null; const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); return d.getTime(); };
 function paceHistory(skip) {
   const all = ls.get("gl.sess", {}) || {}, out = [];
@@ -5090,7 +5129,6 @@ function finRow(x) {
 document.addEventListener("change", ev => { const i = ev.target.closest && ev.target.closest("[data-fnum]"); if (!i) return; const cardEl = i.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], t = i.dataset.fnum, v = Math.max(0, Math.min(+i.dataset.max || 99, Math.round(num(i.value) || 0))), f = String(x.flag || "").split(/\s+/).filter(Boolean).filter(z => !new RegExp("^" + t + "\\d").test(z));
   x.flag = (v ? [...f, t + v] : f).join(" "); keepTyped(cardEl, () => { cardEl.outerHTML = card(x, rows.indexOf(x)); }, x); writeLog(x, "flags"); });   // drawn again so the rest-pause badge shows; typed reps stay
-function rollSnap() { document.querySelectorAll(".roll").forEach(r => { const on = r.querySelector(".on") || r.children[r.dataset.roll === "SH" ? 9 : 2]; if (on) r.scrollLeft = on.offsetLeft - r.clientWidth / 2 + on.offsetWidth / 2; }); }
 /* TR6 (lab 2): after a swap the card turns over once, so the change of exercise is seen and not missed */
 function swapFlip(x) {
   if (reduceMotion) return;
@@ -6376,8 +6414,10 @@ function obWheel(id, v) {
     else { const t = Math.max(78, Math.min(551, g("wst") * 14 + g("wsl"))); ob.wkg = t * 0.45359237; obSnap("wst", "wsl", t, 14); } }   // 78 to 551 lb = the 35 to 250 kg of the kg wheel
   const r = $("obRead"); if (r) r.textContent = OB[ob.step] === "height" ? hLabel(ob.hcm, ob.hu) : wLabel(ob.wkg, ob.wu);
 }
-function obSnap(a, b, t, n) {   // a clamped two-wheel answer (ft/in, st/lb): turn the wheels back to it, so they agree with the readout
-  [[a, Math.floor(t / n)], [b, t % n]].forEach(([id, v]) => { const w = $("wh_" + id), k = [...w.querySelectorAll(".wi")].findIndex(x => +x.textContent === v); if (k >= 0 && !w.querySelectorAll(".wi")[k].classList.contains("on")) w.scrollTo({ top: k * WH, behavior: "smooth" }); });
+function obSnap(a, b, t, n, go = 0) {   // a clamped two-wheel answer (ft/in, st/lb): turn the wheels back to it, so they agree with the readout
+  let off = 0; [[a, Math.floor(t / n)], [b, t % n]].forEach(([id, v]) => { const w = $("wh_" + id); if (!w) return; const k = [...w.querySelectorAll(".wi")].findIndex(x => +x.textContent === v); if (k >= 0 && !w.querySelectorAll(".wi")[k].classList.contains("on")) { off = 1; w.scrollTo({ top: k * WH, behavior: go < 2 ? "smooth" : "auto" }); } });
+  // a flick that is still settling can stop the smooth turn: look again, and on the last try jump without animation
+  clearTimeout(obSnap.t); if (off && go < 2) obSnap.t = setTimeout(() => obSnap(a, b, t, n, go + 1), 450);
 }
 function obShow(swap) {
   const stage = $("obStage"); if (!stage) return;
@@ -6594,7 +6634,6 @@ const TIER_SKIN = {
   varsity: ["#A7A99F", "#4A7BB7", "#3FA27A", "#C9A44C", "#B3243A", "#6B3FA0"],
   arcade: ["#6A5A9A", "#00F0FF", "#39FF14", "#FFE600", "#FF3CAC", "#FF9100"]
 };
-const TIER_TRI = ["#2A0A3A", "#6A1B5A", "#A8325A", "#DB5A4A", "#F49A6C", "#FDE0C0"];   // blue-yellow type: a dark-to-light ramp on the red axis, which that type sees well
 function applyTierColours() { const own = TIER_SKIN[settings.skin] || TIER_SKIN.nut, m = cvMode(); const p = ["protan", "deutan"].includes(m) ? own.map((c, i) => i === 5 ? "#2B2B2B" : c) : m === "tritan" ? own : m ? TIER_CVD : own; TIERS.forEach((t, i) => t[2] = p[i]); }   // B13 rework: own colours, swap only what the type cannot see
 const SG = [["Chest", [0, 1]], ["Shoulders", [8, 9, 10]], ["Back", [11, 12]], ["Traps", [13]], ["Biceps", [14]], ["Triceps", [15, 16]], ["Forearms", [17]], ["Abs", [18]], ["Quads", [2, 3]], ["Hamstrings", [4]], ["Glutes", [6]], ["Adductors", [5]], ["Calves", [7]]];
 function tierOf(s) {
@@ -6692,7 +6731,6 @@ function liftInfo(key) {
    Per set a spread (curve + RIR error); per session the best set; sessions blended on ln(e1RM), shown as a range.
    Machine leverage is NOT in here; it stays in the score's sigma. Numbers: rules.js (tools/make-rules.py). */
 const E1R = () => RULES().e1 || {};
-const LOWER_RX = /squat|leg press|lunge|split|step-?up|dead ?lift|\brdl\b|romanian|good ?morning|hip thrust|glute|leg ext|leg curl|hamstring|calf|adduct|abduct|hack|pendulum|nordic|kickback/i;
 // curve family of a lift: from its standard key (research key_to_family), else by name, else the main curve
 function e1Fam(n, st) {
   const R = E1R(), kf = R.keyFam || {}, key = st && st.variant ? (stdOf(st.variant.parent) || {}).key : st && st.key;
@@ -7384,7 +7422,6 @@ document.addEventListener("click", ev => {
    session are stored, so reopening it shows the same lines. Reference values and their sources: FACTS.md. */
 // [singular, plural, kg, theme, how to say "one", region]. Region "w" = known worldwide; "gb", "us", "in" = local extras
 // that only users in that country see (Kyle 15 Dec: a user in India or the US may not know Big Ben or Loch Ness).
-const eqI = a => a.map(([s, p, v, th, one, rg]) => ({ s, p, v, th, one, rg: rg || "w" }));
 // Things and sentence formulas live in facts.js (window.GN_FACTS), so they can grow to thousands with no code change.
 const FX = window.GN_FACTS || { things: "", templates: [] };
 const ALL = FX.things.split("\n").map(r => r.trim()).filter(Boolean).map(r => { const p = r.split("|"); return { s: p[0], p: p[1], v: +p[2], k: p[3] || "o", rg: p[4] || "w", one: p[5] || 0, th: p[0] }; }).filter(it => it.v > 0);
@@ -8187,7 +8224,6 @@ document.addEventListener("click", async ev => {
 });
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=demoremove]"); if (!b) return; saveMach(b.dataset.n, { 5: "" }); $("demosheet")?.classList.remove("on"); render(); });
 /* ================= PROGRESS PHOTOS in your own Google Drive (drive.file: the app sees only files it made) ================= */
-const DRIVE = "https://www.googleapis.com/auth/drive.file";
 async function gfetch(url, opt = {}) {
   if (PRACTICE && opt.method && opt.method !== "GET") return new Response("{}");
   const t = token(20); if (!t) throw { code: "auth" };
@@ -8674,12 +8710,19 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
     const s = at(w).sessions[sl.si], x = (s && s.ex[sl.xi]) || sl.x;
     log.push([w, sl.code, x.name, x.sets, String(x.reps), String(x.rir ?? "")]); logX.push([stripTags(x.name), k + 1, STAGE_G[x.group || guessGroup(x.name)] || 4]);
   });
+  const libRows = [], have = new Set(lib.map(e => e.name.toLowerCase())); let li = 0;
+  for (const sl of order) { const plain = stripTags(sl.x.name); if (have.has(plain.toLowerCase())) continue; have.add(plain.toLowerCase());
+    while ((D.lib || [])[li] && D.lib[li][0]) li++; if (LIB0 + li > LIBN) break;
+    const g = sl.x.group || guessGroup(sl.x.name), m = catMatch(plain) || lib.find(v => v.name === libMatch(plain));
+    libRows.push([li++, plain, m ? m.cred.slice() : MUSC.map((_, c) => (PB_GROUPS[g] || []).includes(c) ? 1 : 0)]); }
   while (prog.length < PLAN_MAXROWS) prog.push(Array(39).fill(""));
   while (log.length < LOG_ROWS) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
   const used = new Set(order.map(sl => sl.code));
   const daily = (D.daily || []).map((_, i) => { if (i < 4) return ["Rest"]; const q = planFor(dateForIndex(i)); return [q && q.week > 0 && used.has(q.code) ? q.code : "Rest"]; });
   await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []),
-    { range: "Program!A5:AM45", values: prog }, { range: "Log!A5:F398", values: log }, { range: "Log!AA5:AC398", values: logX }, { range: `Daily!F6:F${5 + daily.length}`, values: daily }] });
+    { range: "Program!A5:AM45", values: prog }, { range: "Log!A5:F398", values: log }, { range: "Log!AA5:AC398", values: logX }, { range: `Daily!F6:F${5 + daily.length}`, values: daily },
+    ...libRows.flatMap(([i, n, c]) => [{ range: `Library!A${LIB0 + i}`, values: [[textSafe(n)]] }, ...libCredRanges(LIB0 + i, c)])] });
+  for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (D.lib = D.lib || [])[i] = v; }
   settings.planDays = base.sessions.length; saveSettings(); if (opt.done) opt.done();
   await loadAll();
   return chk.warn;
@@ -9161,19 +9204,7 @@ async function cardioTab() {   // make the tab once, the first time someone save
   await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Cardio!A1:J1", values: [CARDIO_HEAD] }] });
   D.cardio = [];
 }
-/* steps chart (1.36.0): y axis with round step counts and the goal line, x axis with the days; tap a day to see its count */
 let cdSel = -1;
-function stepChart(days, g) {
-  const top = Math.max(g, ...days.map(d => d.v)) * 1.1, unit = top > 20000 ? 10000 : top > 8000 ? 5000 : 2000, max = Math.ceil(top / unit) * unit;
-  const ticks = []; for (let v = 0; v <= max; v += unit) ticks.push(v);
-  const k = (v => v >= 1000 ? (v / 1000) + "k" : String(v)), sel = days[cdSel];
-  return `<div class="cdchart" role="group" aria-label="Steps, last 7 days">
-    <div class="cdy" aria-hidden="true">${ticks.map(v => `<span style="bottom:${100 * v / max}%">${k(v)}</span>`).join("")}</div>
-    <div class="cdplot">${ticks.map(v => `<i class="cdgrid" style="bottom:${100 * v / max}%"></i>`).join("")}<i class="cdgoal" style="bottom:${100 * g / max}%"><b>Goal</b></i>
-      ${days.map((d, j) => `<button type="button" data-cdday="${j}" class="${d.v >= g ? "ok" : ""} ${j === cdSel ? "on" : ""}" aria-pressed="${j === cdSel}" aria-label="${esc(fmtDate(d.dt))}: ${d.v.toLocaleString("en-GB")} steps"><i style="height:${Math.min(100, 100 * d.v / max)}%"></i></button>`).join("")}</div>
-    <div class="cdx" aria-hidden="true">${days.map((d, j) => `<span class="${j === cdSel ? "on" : ""}">${d.dt.toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 2)}</span>`).join("")}</div></div>
-    <div class="cdread" aria-live="polite">${sel ? `<b>${sel.v.toLocaleString("en-GB")} steps</b> ${esc(fmtDate(sel.dt))}${sel.v >= g ? " · goal met" : sel.v ? " · " + (g - sel.v).toLocaleString("en-GB") + " short of the goal" : ""}` : `<span class="sub">${tapWord(1)} a day to see its steps.</span>`}</div>`;
-}
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-cdday]"); if (!b) return; const j = +b.dataset.cdday; cdSel = cdSel === j ? -1 : j; haptic && haptic("tap"); render(); });
 /* Cardio page (1.71.0, Kyle's pick "C: week strip and quick log", 14 Dec): one 7-day strip shows steps (bar against the
    goal) and cardio minutes (tag) together; the log is type tiles, one-tap minute presets and a 3-part effort switch.

@@ -28,7 +28,8 @@ const read = h => h.page.evaluate(() => document.getElementById("obRead").textCo
   const unit = async (k, u) => { await h.page.evaluate(([k, u]) => document.querySelector(`[data-obu=${k}] [data-v="${u}"]`).click(), [k, u]); await W(h, 500); };
   await h.ev("ob.step = OB.indexOf('height'); obShow()"); await W(h, 600);
   await unit("hu", "ftin"); await wheel(h, "hft", 7); await wheel(h, "hin", 11); await W(h, 900);
-  let hcm = await h.ev("ob.hcm"), r = await read(h), wf = await on(h, "hft"), wi = await on(h, "hin");
+  // the wheel snaps back to the limit with a smooth scroll; on a slow runner that can take more than 900 ms
+  let hcm, r, wf, wi; for (let t = 0; t < 10; t++) { hcm = await h.ev("ob.hcm"); r = await read(h); wf = await on(h, "hft"); wi = await on(h, "hin"); if (r === `${wf}′ ${wi}″`) break; await W(h, 300); }
   check("phone 7′ 11″: height kept at 230 cm or less", hcm <= 230, hcm);
   check("phone 7′ 11″: the wheels and the readout agree", r === `${wf}′ ${wi}″`, `${r} vs ${wf}′ ${wi}″`);
   await unit("hu", "cm"); r = await read(h); check("phone 7′ 11″ then cm: the cm wheel matches the readout", r === (await on(h, "hcm")) + " cm", r + " vs " + await on(h, "hcm"));
