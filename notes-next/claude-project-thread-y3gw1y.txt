@@ -1,0 +1,1 @@
+Hold a tab for two shortcuts, each badge in the full list is one row with a count and a thin bar, and the Today notice is a card above the tab bar that folds into a count on your profile button.
