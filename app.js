@@ -3009,7 +3009,7 @@ function deloadSug(w) {
 }
 const hungerBase = i => baseStat(i, d => illOut(d) ? null : num(dval(d, "BL")), { floor: 0.5, need: 10, bad: 1 });
 function maintSug(w) {
-  if (!D || goalMode() !== "cut" || u18()) return null;   // under 18 the target is already maintenance (Fuel 24A.19)
+  if (!D || goalMode() !== "cut") return null;
   const mw = settings.maintWk, t = isoDay(today0());
   if (mw && t <= mw.to) return { on: mw };
   if (mw && t <= isoDay(new Date(new Date(mw.to + "T00:00:00").getTime() + 14 * dayMs))) return null;   // check again 14 days after the week
@@ -3059,7 +3059,7 @@ function recReview(a, b) {
 }
 function goalMode() {
   const gs = settings.goals || [], fi = gs.indexOf("fatloss"), mi = gs.indexOf("muscle");
-  return fi >= 0 && (mi < 0 || fi < mi) ? "cut" : gs[0] === "strength" ? "strength" : "";
+  return fi >= 0 && (mi < 0 || fi < mi) && !u18() ? "cut" : gs[0] === "strength" ? "strength" : "";   // under 18 the target is maintenance (Fuel 24A.19), so the maintenance rules apply
 }
 const r4For = (w, g) => { const lib = libList(); return r4Week(w).filter(y => { const e = lib.find(v => v.name === y.plain); return e && pbGcred(e.cred, g) >= 1; }); };
 function sugOf(w, k) {
