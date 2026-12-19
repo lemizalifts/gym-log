@@ -22,7 +22,7 @@ function obpNutri() {
 }
 const obpValid = () => ({ you: G.ob.name.trim() && obpFig() && (G.ob.age >= AGE_ADULT || G.ob.guard) && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad [data-tn=age]"), body: G.ob.act && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad"), goals: G.ob.goals.length, week: G.ob.exp && G.ob.wdays.length && G.ob.mins, plan: G.ob.split, start: G.ob.start && G.ob.wear })[obpK()] ?? true;
 /* training styles and the cardio choice (19 Dec), the same answers as the phone pages "style" and "cardio" */
-const obpSty = () => { if (!G.ob.styles.length) G.ob.styles = [styleFromGoals(G.ob.goals)];
+const obpSty = () => { if (!G.ob.styles.length || G.ob.styAuto) { G.ob.styles = [styleFromGoals(G.ob.goals)]; G.ob.styAuto = true; }
   return STYLES.map(([v, l, , d]) => { const n = G.ob.styles.indexOf(v); return `<button type="button" class="op-sty sty-${v} ${n >= 0 ? "on" : ""}" data-psty="${v}" aria-pressed="${n >= 0}"><i class="stic">${STYLE_ICON[v]}</i><b>${l}</b><span>${d}</span><em>${n === 0 ? "Main" : n === 1 ? "Second" : ""}</em></button>`; }).join(""); };
 const obpCd = () => { if (G.ob.styles.some(s => STYLE_CARDIO[s])) return `<p class="op-fq">Your style comes with a cardio plan. Train shows it next to your lifting.</p>`;
   const need = cardioNeeded(G.ob.goals, []), on = G.ob.cardio ?? need;
@@ -258,11 +258,12 @@ function obpClick(b) {
   if (!pg) return;
   const mark = sel => pg.querySelectorAll(sel).forEach(q => { const on = q === b; q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); });
   if (b.dataset.pk) { const k = b.dataset.pk; G.ob[k] = k === "mins" ? +b.dataset.v : b.dataset.v; mark(`[data-pk="${k}"]`); if (k === "start") G.ob.start = b.dataset.v; if (k === "wear") obpWearTip(pg); }
-  if (b.dataset.psty) { const v = b.dataset.psty, n = G.ob.styles.indexOf(v); if (n >= 0) { if (G.ob.styles.length > 1) G.ob.styles.splice(n, 1); } else { if (G.ob.styles.length >= 2) G.ob.styles.shift(); G.ob.styles.push(v); }
+  if (b.dataset.psty) { delete G.ob.styAuto; const v = b.dataset.psty, n = G.ob.styles.indexOf(v); if (n >= 0) { if (G.ob.styles.length > 1) G.ob.styles.splice(n, 1); } else { if (G.ob.styles.length >= 2) G.ob.styles.shift(); G.ob.styles.push(v); }
     $("obpSty").innerHTML = obpSty(); $("obpCd").innerHTML = obpCd(); return; }
   if (b.dataset.pcd) { G.ob.cardio = b.dataset.pcd === "1"; $("obpCd").innerHTML = obpCd(); return; }
   if (b.dataset.goal) { const g = b.dataset.goal, i = G.ob.goals.indexOf(g); i >= 0 ? G.ob.goals.splice(i, 1) : G.ob.goals.push(g);
-    pg.querySelectorAll(".op-tile").forEach(q => { const on = G.ob.goals.includes(q.dataset.goal); q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); q.querySelector("em").textContent = on ? "✓" : ""; }); }
+    pg.querySelectorAll(".op-tile").forEach(q => { const on = G.ob.goals.includes(q.dataset.goal); q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); q.querySelector("em").textContent = on ? "✓" : ""; });
+    if ($("obpSty")) { $("obpSty").innerHTML = obpSty(); $("obpCd").innerHTML = obpCd(); } }
   if (b.dataset.focus) { G.ob.focus = b.dataset.focus; const f = OB_FOCUS.find(x => x[0] === G.ob.focus); if (f && f[3]) G.ob.prio = f[3].filter(m => OB_MUSCLES.includes(m)).concat(OB_MUSCLES.filter(m => !f[3].includes(m))); mark("[data-focus]"); return obpRankDraw(pg); }
   if (b.dataset.mv) { const m = b.dataset.m, d = +b.dataset.mv, i = G.ob.prio.indexOf(m), j = i + d; if (j < 0 || j >= G.ob.prio.length) return; G.ob.prio.splice(i, 1); G.ob.prio.splice(j, 0, m); return obpRankDraw(pg, m, d); }
   if (b.dataset.nd) { G.ob.wdays = (SPLIT_DAYS[+b.dataset.nd] || []).slice(); G.ob.split = ""; G.ob.start = ""; mark("[data-nd]"); pg.querySelectorAll("[data-day]").forEach(q => { const on = G.ob.wdays.includes(+q.dataset.day); q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); }); }

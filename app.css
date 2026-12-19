@@ -2331,10 +2331,16 @@ html[data-motion=less] :is(.holdm a,.holds,.holdh,.holdg,.tabs a.holding svg){tr
 .obtip{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15px;line-height:1.4;color:var(--ink)}
 .obtip b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc,var(--mut));margin-bottom:3px}
 /* Training styles (19 Dec): setup page, cardio page, Train switch. Colours: STYLES in app.js */
-.sty-power{--sc:#FF5A1F}.sty-pump{--sc:#FF2E7E}.sty-engine{--sc:#2F80FF}.sty-body{--sc:light-dark(#15803D,#22C55E)}.sty-iron{--sc:light-dark(#5E6B7A,#B8C2CF)}.sty-grind{--sc:#A66BFF}
+.sty-power{--sc:#FF5A1F;--se:#F15912}.sty-pump{--sc:#E11D48;--se:#FFAAB7}.sty-engine{--sc:light-dark(#0369A1,#0EA5C6);--se:#0C6B87}.sty-body{--sc:light-dark(#15803D,#4ADE80);--se:#F5FFF7}.sty-iron{--sc:light-dark(#64748B,#CBD5E1);--se:#023660}.sty-grind{--sc:light-dark(#5B6577,#7C879C);--se:#15002D}
+/* colour-vision modes: each style is a gradient from its colour to its step on an effort ladder (light = least taxing: Calisthenics,
+   Muscle, Strength, Endurance, Hybrid, Conditioning). Measured with the Machado 2009 matrices: no two styles closer than dE 20 at
+   both ends in red-weak, green-weak or blue-yellow. Greyscale leaves Strength and Endurance close, so Endurance gets the dashed edge (B13). */
+[class*=sty-]{--sg:var(--sc)}html[data-cv] [class*=sty-]{--sg:linear-gradient(90deg,var(--sc),var(--se))}
+html[data-cv=grey] .obsty.sty-engine,html[data-cv=grey] .op-sty.sty-engine{border-style:dashed}html[data-cv=grey] .trsw .sty-engine::after{background:repeating-linear-gradient(90deg,var(--sc) 0 6px,transparent 6px 10px)}
+html[data-cv] .op-sty{border-left-color:transparent;background:var(--sg) left/8px 100% no-repeat,var(--card)}
 .obstyles{display:grid;gap:8px}
 .obsty{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:60px;padding:8px 12px 8px 18px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer;overflow:hidden}
-.obsty .stband{position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--sc)}
+.obsty .stband{position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--sg)}
 .obsty .stic,.trsw button svg{display:grid;place-items:center;color:var(--sc)}.obsty .stic svg{width:30px;height:30px}
 .obsty b{display:block;font-size:17px}.obsty small{display:block;color:var(--mut);font-size:13.5px;line-height:1.35}
 .obsty em{font-style:normal;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
@@ -2342,13 +2348,15 @@ html[data-motion=less] :is(.holdm a,.holds,.holdh,.holdg,.tabs a.holding svg){tr
 .obcplan{border:2px solid var(--sty-engine,#2F80FF);border-radius:14px;padding:2px 14px;margin-bottom:12px;background:color-mix(in srgb,#2F80FF 8%,var(--card))}
 .obcrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.obcrow:last-child{border:0}
 .obcrow span{color:var(--mut);font-size:13.5px}.obcrow b{text-align:right}.obcrow small{grid-column:1/-1;color:var(--mut);font-size:13px;line-height:1.35}
-.trsw{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;margin:0 0 12px;border:2px solid var(--line);border-radius:999px;background:var(--card)}
-.trsw button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--mut);font:700 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
-.trsw button svg{width:20px;height:20px;color:inherit}
-.trsw button.on{background:var(--sc);color:#111;box-shadow:0 0 0 3px color-mix(in srgb,var(--sc) 35%,transparent),0 0 18px color-mix(in srgb,var(--sc) 50%,transparent)}
+/* Train type bar (TT3 rework, Kyle 19 Dec): a slim nav bar, not two big buttons; it scrolls sideways when more types come */
+.trsw{display:flex;gap:2px;margin:-4px 0 12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}.trsw::-webkit-scrollbar{display:none}
+.trsw button{position:relative;flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:0;background:transparent;color:var(--mut);font:700 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.trsw button svg{width:16px;height:16px;color:inherit}
+.trsw button::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--sg);opacity:0}
+.trsw button.on{color:var(--ink)}.trsw button.on svg{color:var(--sc)}.trsw button.on::after{opacity:1}
 html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.trcardio #top #exstrip,html.trcardio #top .prog,html.trcardio #top .finline{display:none}
-@media (prefers-reduced-motion:no-preference){.trsw button.on{transition:background .25s,box-shadow .25s}}
+@media (prefers-reduced-motion:no-preference){.trsw button::after{transition:opacity .2s}}
 .op-h2{font-size:18px;margin:22px 0 8px}.op-stys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-bottom:12px}
 .op-sty{display:grid;grid-template-columns:30px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:10px 12px;border:2px solid var(--line);border-left:8px solid var(--sc);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .op-sty .stic{grid-row:1/3;color:var(--sc)}.op-sty .stic svg{width:26px;height:26px}.op-sty span{grid-column:2;color:var(--mut);font-size:13px;line-height:1.3}.op-sty em{grid-column:3;grid-row:1/3;font-style:normal;font-size:12px;font-weight:700;text-transform:uppercase}
-.op-sty.on{border-color:var(--sc);background:color-mix(in srgb,var(--sc) 14%,var(--card))}.op-sty.on em{background:var(--sc);color:#111;padding:4px 7px;border-radius:6px}
+.op-sty.on{border-color:var(--sc);background:color-mix(in srgb,var(--sc) 14%,var(--card))}html[data-cv] .op-sty.on{border-left-color:transparent;background:var(--sg) left/8px 100% no-repeat,color-mix(in srgb,var(--sc) 14%,var(--card))}.op-sty.on em{background:var(--sc);color:#111;padding:4px 7px;border-radius:6px}

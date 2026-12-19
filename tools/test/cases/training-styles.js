@@ -33,21 +33,50 @@ const { open, check } = require("../lib.js");
 
   // ---- Train: colour and switch
   const t = await open({ settings: st, hash: "#train" }); await t.page.waitForTimeout(600);
-  const look = () => t.page.evaluate(() => ({ sw: [...document.querySelectorAll("#trsw button")].map(b => b.textContent.trim() + (b.classList.contains("on") ? "*" : "")).join(), acc: document.documentElement.style.getPropertyValue("--orange").trim(), sty: document.documentElement.dataset.sty, cd: document.documentElement.classList.contains("trcardio"), h1: document.querySelector("#top h1")?.textContent }));
+  const look = () => t.page.evaluate(() => ({ sw: [...document.querySelectorAll("#trsw button")].map(b => b.textContent.trim() + (b.classList.contains("on") ? "*" : "")).join(), acc: document.documentElement.style.getPropertyValue("--orange").trim(), cd: document.documentElement.classList.contains("trcardio"), h1: document.querySelector("#top h1")?.textContent }));
   const a = await look();
-  check("Train shows the switch, Lifting on, in the Muscle colour (Pump pink)", a.sw === "Lifting*,Cardio" && a.acc.toUpperCase() === "#FF2E7E" && a.sty === "pump", a);
+  check("Train shows the switch, Lifting on, in the Muscle colour (Pump crimson)", a.sw === "Lifting*,Cardio" && a.acc.toUpperCase() === "#E11D48", a);
   await t.page.click('#trsw [data-trsw=cardio]'); await t.page.waitForTimeout(500);
   const b = await look();
-  check("Cardio turns Train blue and shows the cardio plan", b.cd && b.sty === "engine" && b.acc.toUpperCase() === "#2F80FF" && b.h1 === "Cardio" && b.sw === "Lifting,Cardio*", b);
+  check("Cardio turns Train blue and shows the cardio plan", b.cd && /#0EA5C6/i.test(b.acc) && b.h1 === "Cardio" && b.sw === "Lifting,Cardio*", b);
   check("the choice is kept", await t.ev("settings.trMode") === "cardio");
   await t.page.click('#trsw [data-trsw=lift]'); await t.page.waitForTimeout(500);
   check("Lifting comes back", !(await look()).cd && await t.page.evaluate(() => !!document.querySelector("#deck, .sessdone, .fkbar")));
   await t.ev('location.hash = "#today"'); await t.page.waitForTimeout(500);
-  check("other tabs keep the theme accent", await t.page.evaluate(() => !document.documentElement.dataset.sty && document.documentElement.style.getPropertyValue("--orange").trim().toUpperCase() === "#FF5A1F"));
+  check("other tabs keep the theme accent", await t.page.evaluate(() => document.documentElement.style.getPropertyValue("--orange").trim().toUpperCase() === "#FF5A1F"));
   check("no page errors (Train)", !t.errs.length, t.errs.slice(0, 3)); await t.browser.close();
   const n = await open({ settings: { styles: ["power"], goals: ["strength"], cardioPlan: false }, hash: "#train" }); await n.page.waitForTimeout(600);
-  check("no cardio plan: no switch, Train keeps the orange", await n.page.evaluate(() => !document.getElementById("trsw") && document.documentElement.dataset.sty === "power"));
-  await n.browser.close();
+  check("no cardio plan: no switch, Train keeps the orange", await n.page.evaluate(() => !document.getElementById("trsw") && document.documentElement.style.getPropertyValue("--orange").trim().toUpperCase() === "#FF5A1F"));
+  await n.ev('location.hash = "#plan/cardio"'); await n.page.waitForTimeout(500);
+  const addB = await n.page.$('[data-act=cdplan][data-v="1"]'); check("Plan › Cardio offers 'Add a cardio plan' after 'Not now'", !!addB);
+  if (addB) { await addB.click(); await n.page.waitForTimeout(400); }
+  check("adding it there gives a plan and the Train switch", await n.ev("cardioGoal()") === "fitness" && !!(await n.page.$('[data-act=cdplan][data-v="0"]')));
+  await n.page.click('[data-act=cdplan][data-v="0"]'); await n.page.waitForTimeout(400);
+  check("removing it there turns the plan off", await n.ev("settings.cardioPlan") === false && await n.ev("cardioGoal()") === undefined);
+  check("no page errors (no plan)", !n.errs.length, n.errs.slice(0, 3)); await n.browser.close();
+
+  // ---- Train in cardio mode before the Cardio tab has loaded: it redraws once the data comes
+  const L = await open({ settings: Object.assign({}, st, { trMode: "cardio" }), hash: "#train" }); await L.page.waitForTimeout(400);
+  await L.ev('(D.cardio = undefined, render(), 1)'); await L.page.waitForTimeout(1500);
+  check("Train cardio leaves 'Loading' once the cardio data loads", await L.page.evaluate(() => !/Loading…/.test(document.getElementById("view").innerText) && !!document.querySelector("[data-cd=t]")));
+  await L.browser.close();
+
+  // ---- setup and the app agree on the plan; a cardio goal added later wins over 'Not now'
+  const k = await open({});
+  check("Hybrid + Stay healthy: setup page and the app show the same plan", await k.ev('(settings.styles = ["iron"], settings.goals = ["health"], delete settings.cardioPlan, cardioKeyFor(["iron"], ["health"], true) === cardioGoal() && cardioGoal())') === "health");
+  await k.ev('(settings.goals = ["muscle"], settings.styles = ["pump"], settings.cardioPlan = false, saveSettings(), location.hash = "#me", 1)'); await k.page.waitForTimeout(500);
+  const gb = await k.page.$('[data-act=goaltog][data-v=fitness]'); if (gb) { await gb.evaluate(e => e.click()); await k.page.waitForTimeout(300); }
+  check("adding a cardio goal in Me after 'Not now' brings the plan back", !!gb && await k.ev("cardioGoal()") === "fitness");
+  await k.browser.close();
+
+  // ---- setup again after Calisthenics: the plan goes back to the gym kit; no cardio tap = no saved answer
+  const r = await open({ ls: { "gl.onboarded": false, "gl.pb": { kit: "bw", style: "body" } }, settings: { cardioPlan: false } }); await r.page.waitForTimeout(400);
+  await r.ev('(ob.goals = ["muscle"], ob.styles = ["pump"], ob.cardio = null, ob.split = Object.keys(SPLITS).find(x => x !== "own"), obFinish().then(() => 1))'); await r.page.waitForTimeout(300);
+  const rr = JSON.parse(await r.ev('JSON.stringify({ kit: ls.get("gl.pb", {}).kit, style: ls.get("gl.pb", {}).style, cp: "cardioPlan" in settings })'));
+  check("setup again after Calisthenics: Muscle goes back to the full gym kit", rr.kit === "full" && rr.style === "pump", rr);
+  check("an untapped cardio page saves no answer, so the plan follows the goals", rr.cp === false, rr);
+  check("no page errors (setup again)", !r.errs.length, r.errs.slice(0, 3));
+  await r.browser.close();
 
   // ---- Calisthenics: a bodyweight plan with one skill hold a day
   const p = await open({});
@@ -56,6 +85,8 @@ const { open, check } = require("../lib.js");
   check("every exercise is bodyweight", plan.ses.every(s => s.every(x => x[1] === "bw")), plan.ses.flat().filter(x => x[1] !== "bw").map(x => x[0]));
   check("each day has real work after the hold", plan.ses.every(s => s.length >= 4), plan.ses.map(s => s.length));
   check("the plan says the hold reps are seconds", plan.notes.some(x => /seconds per hold/.test(x)));
+  const lift = JSON.parse(await p.ev('JSON.stringify((pl => pl.ses.map(s => [s.mins, s.ex.some(x => x.skill)]))(pbBuild(Object.assign(pbDefaults(), { days: 4, exp: "int", mins: 60, kit: "full", style: "power", lay: "" }))))'));
+  check("other styles get no skill hold and no extra 8 minutes", lift.every(([m, sk]) => !sk && m <= 60), lift);
   await p.browser.close();
 
   // ---- PC setup asks the same
@@ -65,6 +96,9 @@ const { open, check } = require("../lib.js");
   await d.page.waitForTimeout(600);
   const pc = await d.page.evaluate(() => ({ n: document.querySelectorAll("#onboard .op-page:not(.leaving) .op-sty").length, on: [...document.querySelectorAll("#onboard .op-page:not(.leaving) .op-sty.on")].map(b => b.dataset.psty).join(), cd: document.querySelector("#onboard .op-page:not(.leaving) #obpCd")?.innerText || "" }));
   check("PC goals page shows the 6 styles, one picked from the goals, and its cardio line (Get fitter = Hybrid, which has a plan)", pc.n === 6 && pc.on === "iron" && /comes with a cardio plan/.test(pc.cd), pc);
+  await d.page.evaluate(() => document.querySelector('#onboard .op-page:not(.leaving) [data-goal=strength]').click()); await d.page.waitForTimeout(150);
+  check("PC: a goal tap before any style tap moves the picked style with it (Get stronger = Strength)", await d.ev("ob.styles.join()") === "power" && /not need cardio|Add/i.test(await d.page.evaluate(() => document.getElementById("obpCd").innerText)), await d.ev("ob.styles.join()"));
+  await d.page.evaluate(() => document.querySelector('#onboard .op-page:not(.leaving) [data-goal=strength]').click()); await d.page.waitForTimeout(150);
   await d.page.click('#onboard .op-page:not(.leaving) [data-psty=engine]'); await d.page.waitForTimeout(150);
   check("PC: picking Endurance adds it and says the plan comes with it", await d.ev("ob.styles.join()") === "iron,engine" && /comes with a cardio plan/.test(await d.page.evaluate(() => document.getElementById("obpCd").innerText)));
   check("no page errors (PC)", !d.errs.length, d.errs.slice(0, 3)); await d.browser.close();
