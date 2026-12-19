@@ -12,7 +12,9 @@ const facts = (h, opt) => h.ev(`(() => { const o = Object.assign(pbDefaults(), $
   const top = pbPri(o.pri).slice(0, 3), rk = g => top.includes(g) ? top.indexOf(g) : 3;
   return { top, tot: Object.fromEntries(gs.map(g => [g, Math.round(p.tot[g])])), direct: top.filter(g => p.ses.some(s => s.ex.some(x => x.group === g && main(x.name) === g))),
     low: top.map((g, i) => [g, gs.filter(h => rk(h) > i).find(h => Math.round(p.ses.reduce((a, s) => a + s.ex.filter(x => x.group === h).reduce((b, x) => b + x.peak * pbGcred(x.cred, h), 0), 0)) > Math.round(p.tot[g]))]).filter(([, h]) => h),
-    first: p.ses.map(s => s.ex[0] && main(s.ex[0].name)), order: p.ses.every(s => s.ex.every((x, k) => !k || rk(s.ex[k - 1].group) <= rk(x.group))), days: p.ses.length, names: p.ses.map(s => s.ex.map(x => x.name)) }; })()`);
+    // Kyle 19 Dec 18:16: squats and hinges are glute prime movers (Hypertrophy 1.2; Equipment 9.5, Plotkin 2023), so on a glutes-first plan they rank with Glutes
+    first: p.ses.map(s => s.ex[0] && (x => x.comp && pbGcred(x.cred, "Glutes") >= 1 && top.includes("Glutes") ? "Glutes" : main(x.name))(s.ex[0])),
+    order: p.ses.every(s => s.ex.every((x, k) => { const r = y => y.comp && pbGcred(y.cred, "Glutes") >= 1 ? Math.min(rk(y.group), rk("Glutes")) : rk(y.group); return !k || r(s.ex[k - 1]) <= r(x); })), days: p.ses.length, names: p.ses.map(s => s.ex.map(x => x.name)) }; })()`);
 const rules = (tag, f, top) => {
   check(`${tag}: the top 3 is ${top.join(", ")}`, f.top.join() === top.join(), f.top);
   check(`${tag}: each top-3 muscle has a direct exercise`, f.direct.length === top.length, f.direct);
@@ -28,7 +30,7 @@ const rules = (tag, f, top) => {
   let f = await facts(h); rules("female, Glutes first, 3 days", f, ["Glutes", "Quads", "Hamstrings"]);
   const chips = await h.page.evaluate(() => [...document.querySelectorAll('[data-pb="pri"] button')].map(b => b.textContent));
   check("the builder lists all 10 muscles, ranked ones numbered", chips.length === 10 && chips.includes("1. Glutes") && chips.includes("2. Quads") && chips.includes("Abs"), chips);
-  check("female, Glutes first: a glute exercise opens a session", f.first.includes("Glutes"), f.names.map(s => s[0]));
+  check("female, Glutes first: a glute lift (a squat or hinge counts, Hypertrophy 1.2) opens a session", f.first.includes("Glutes"), f.names.map(s => s[0]));
   check("no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // 2. tester: Abs ranked first in setup, 4 days
   h = await open(Object.assign({}, nf.opt));

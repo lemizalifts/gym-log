@@ -2261,8 +2261,8 @@ html:not(.dsk) :is(.btn,.days button,.dayrow,.obsum,.msearch input,.rifown,.dkx,
 /* BS40 fix (19 Dec): on a narrow phone two side blocks crossed the sign-in text */
 @media (max-width:479px){.splash .blocks i:nth-child(3),.splash .blocks i:nth-child(5){display:none}}
 /* Kyle 19 Dec 18:16: every phone width (320 px iPhone SE up) and larger text must read with nothing cut or spilling.
-   Tabs keep their full words: they share the row when they fit and scroll sideways when they do not */
-html:not(.dsk) .seg{overflow-x:auto;scrollbar-width:none}
+   Tabs keep their full words: they share the row when they fit and wrap to a second row when they do not */
+html:not(.dsk) .seg{flex-wrap:wrap;overflow:visible}
 html:not(.dsk) .seg a{flex:1 0 auto;min-width:max-content}
 @media (max-width:374px){
   .ttl h1{font-size:clamp(20px,7.4vw,28px)}
@@ -2272,10 +2272,9 @@ html:not(.dsk) .seg a{flex:1 0 auto;min-width:max-content}
   .row2 .toolsbtn[data-act=voice]{min-width:56px;padding:0 6px}
 }
 @media (max-width:374px){
-  html:not(.dsk) .seg{flex-wrap:wrap;overflow:visible}
   details.msec>summary .sub{white-space:normal;max-width:none}
   .card>.ch{flex-wrap:wrap;row-gap:8px}
   .card>.ch h2{overflow-wrap:anywhere}
 }
 /* a long button label wraps to a second line and the button grows, at any width or text size */
-html:not(.dsk) .btn{height:auto;min-height:48px;line-height:1.1;padding-top:8px;padding-bottom:8px;white-space:normal;overflow-wrap:anywhere}
+html:not(.dsk) .btn.full{height:auto;min-height:48px;line-height:1.1;padding-top:8px;padding-bottom:8px;white-space:normal;overflow-wrap:anywhere}

@@ -9013,7 +9013,7 @@ function pbBuild(o) {
   // order: priority first, then compounds before isolation; reps, RIR and rest from the plan rules
   const strong = goalMode() === "strength";   // goal rule: heavier compounds, longer rests (see goalMode)
   ses.forEach((s, si) => {
-    const rkx = x => Math.min(rk(x.group), ...Object.keys(PB_GROUPS).filter(g => x.comp && pbGcred(x.cred, g) >= 1).map(rk));   // a squat leads a glutes-first day
+    const rkx = x => x.comp && pbGcred(x.cred, "Glutes") >= 1 ? Math.min(rk(x.group), rk("Glutes")) : rk(x.group);   // squats and hinges are glute prime movers (Hypertrophy 1.2): they lead a glutes-first day
     const rank = x => Math.min(rkx(x), 3) * 2 + (x.comp ? 0 : 1);   // §2.10: the muscle ranked first goes first, then by rank; compounds first within each
     s.ex.sort((a, b) => rank(a) - rank(b));
     s.code = "B" + (si + 1);
