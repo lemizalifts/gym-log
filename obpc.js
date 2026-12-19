@@ -2,7 +2,7 @@
    It uses app.js globals (ob, settings, nutriPlan, splitRecs, obFinish ...). */
 window.GN_OBPC = G => {
 "use strict";
-const { $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, OB_EXP, OB_FOCUS, OB_MUSCLES, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx } = G;
+const { $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx } = G;
 /* ================= PC SETUP (D43, Kyle 19 Dec) =================
    On a PC (html.dsk) setup uses the wide layout: a rail of answers on the left, the question in the middle, notes beside it,
    and the Today screen filling in on the right as you answer. It asks every question the phone setup asks (all 18 phone
@@ -51,7 +51,7 @@ function obpBody() { const p = obpNutri(); if (!p) return "";
   if (!G.ob.act) return `Your rest burn is <strong>${p.rmr.toLocaleString("en-GB")} kcal</strong>, from your age, height, weight and the men's or women's formula. Pick how active you are outside the gym to go on.`;
   return `Your rest burn is <strong>${p.rmr.toLocaleString("en-GB")} kcal</strong>. Your day outside the gym multiplies it by <strong>${p.act[3]}</strong>. Your training is added at step 5, from your days and session time: about 4 times your rest rate for each minute you train. People who train 3 or more days a week get a rest burn formula made for active people (Ten Haaf 2014). Your goals then add or take away a small share.`; }
 function obpFood() { const p = obpNutri(); if (!p) return "";
-  return `Rest burn ${p.rmr.toLocaleString("en-GB")} kcal × ${p.act[3]} for your day, plus <strong>${p.train.toLocaleString("en-GB")} kcal</strong> a day for ${p.days} session${p.days === 1 ? "" : "s"} of ${G.ob.mins} min, gives maintenance of <strong>${p.maint.toLocaleString("en-GB")} kcal</strong>. ${NGOAL[p.goal] || ""}${p.adj ? ` (${p.adj > 0 ? "+" : "−"}${Math.round(Math.abs(p.adj) * 1000) / 10}%)` : ""}${p.low ? ` would give ${p.want.toLocaleString("en-GB")} kcal. The lowest target the app sets is ${p.kcal.toLocaleString("en-GB")} kcal` : ""}, so your target is <strong>${p.kcal.toLocaleString("en-GB")} kcal</strong>. Protein is ${p.prot} g, from your weight and training age.`; }
+  return `Rest burn ${p.rmr.toLocaleString("en-GB")} kcal × ${p.act[3]} for your day, plus <strong>${p.train.toLocaleString("en-GB")} kcal</strong> a day for ${p.days} session${p.days === 1 ? "" : "s"} of ${G.ob.mins} min, gives maintenance of <strong>${p.maint.toLocaleString("en-GB")} kcal</strong>. ${p.teen ? TEEN_FOOD + " Your target is" : `${NGOAL[p.goal] || ""}${p.adj ? ` (${p.adj > 0 ? "+" : "−"}${Math.round(Math.abs(p.adj) * 1000) / 10}%)` : ""}${p.low ? ` would give ${p.want.toLocaleString("en-GB")} kcal. The lowest target the app sets is ${p.kcal.toLocaleString("en-GB")} kcal` : ""}, so your target is`} <strong>${p.kcal.toLocaleString("en-GB")} kcal</strong>. Protein is ${p.prot} g, from your weight${p.u18 ? " (1.6 g per kg under 18)" : " and training age"}.`; }
 function obpPlanWhy() {
   if (G.ob.split === "own") return "You build your own sessions in Plan, or bring them in from your spreadsheet. You can switch to one of the plans above at any time.";
   const sp = SPLITS[G.ob.split]; if (!sp) return ""; const e = OB_EXP.find(x => x[0] === G.ob.exp);
@@ -218,7 +218,7 @@ function obpGo(d) {
   G.ob.pc = n; G.ob.dir = d; obpShow();
 }
 function obpStart(el) {
-  G.ob.pc = 0; G.ob.gym = G.ob.gym || "";
+  G.ob.pc = G.ob.pc || 0; G.ob.gym = G.ob.gym || "";
   el.classList.add("obpc");
   el.innerHTML = `<div class="op-mx open"><div class="op-bg" aria-hidden="true">${[["#FF5A1F", -4, 44, 150, 240], ["#19D3DA", 15, 46, 60, 60], ["#FF2E7E", 88, 72, 80, 80], ["#FF5A1F", 92, 6, 100, 320], ["#262626", 66, 80, 300, 160], ["#19D3DA", 48, 90, 44, 44]].map(([c, x, y, w, h], n) => `<i style="left:${x}%;top:${y}%;width:${w}px;height:${h}px;background:${c};transform:rotate(${(n % 2 ? -1 : 1) * 8}deg)"></i>`).join("")}</div>
     <nav class="op-rail" aria-label="Setup steps"><img src="icons/lockup.svg" alt="">${OBP.slice(1).map(([, l]) => `<div class="op-rs"><b>${l}</b><small></small></div>`).join("")}<div class="op-rnote">You can change every answer later in Me.</div></nav>

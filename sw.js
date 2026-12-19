@@ -1,5 +1,5 @@
 // Network first for the app files (so updates show at once), cache as the fallback when offline.
-const CACHE = "gymnut-v245";
+const CACHE = "gymnut-v252";
 const SHELL = ["./", "./index.html", "./app.css", "./desktop.css", "./app.js", "./body.js", "./exercises.js", "./standards.js", "./rules.js", "./comp.js", "./gem.js", "./pfx.js", "./facts.js", "./obpc.js", "./config.js", "./manifest.webmanifest",
   "./icons/apple-touch-icon.png", "./icons/favicon-32.png", "./icons/mark.svg", "./icons/lockup.svg", "./icons/icon-192.png", "./fonts/barlow-condensed-latin-600-normal.woff2",
   "./fonts/barlow-condensed-latin-700-normal.woff2", "./fonts/inter-latin-400-normal.woff2",
@@ -12,7 +12,7 @@ self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Pr
 // or an open with 12 files would wait 12 x 2.5 seconds.
 const WAIT_MS = 2500, SLOW_MS = 30000; let slowUntil = 0;
 // Only a page open falls back to index.html: a missing script answered with HTML runs as broken JavaScript.
-const fromCache = req => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === "navigate" ? caches.match("./index.html") : Response.error()));
+const fromCache = req => caches.match(req).then(r => r || caches.match(req, { ignoreSearch: true })).then(r => r || (req.mode === "navigate" ? caches.match("./index.html") : Response.error()));
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin) return;
@@ -22,7 +22,8 @@ self.addEventListener("fetch", e => {
   e.waitUntil(net.catch(() => {}));
   e.respondWith(new Promise(done => {
     let over = false;
-    const t = setTimeout(() => caches.match(e.request, { ignoreSearch: true }).then(r => { if (r && !over) { over = true; slowUntil = Date.now() + SLOW_MS; done(r); } }), Date.now() < slowUntil ? 0 : WAIT_MS);
+    // a ?v= file waits for the network unless the copy is that same version: a new index.html never runs an old app.js
+    const t = setTimeout(() => caches.match(e.request, { ignoreSearch: !u.searchParams.has("v") }).then(r => { if (r && !over) { over = true; slowUntil = Date.now() + SLOW_MS; done(r); } }), Date.now() < slowUntil ? 0 : WAIT_MS);
     net.then(r => { slowUntil = 0; if (!over) { over = true; clearTimeout(t); done(r); } }, () => { if (!over) { over = true; clearTimeout(t); done(fromCache(e.request)); } });
   }));
 });

@@ -92,6 +92,7 @@ const key = d => d.toISOString().slice(0, 10);
     a = await run({ settings: { goals: ["fatloss"] }, hungry: true });
     check("fat loss goal, hunger up + readiness down for 2 weeks: maintenance week suggested", a.m && a.m.hunger && a.m.ready && !a.m.perf && /A week at maintenance calories is suggested/.test(a.txt) && /Train as planned/.test(a.txt), { m: a.m, txt: a.txt });
     check("targets set by hand: no Use it button, the card says so", !/USE IT/i.test(a.txt) && /set by hand/.test(a.txt), a.txt); await a.h.browser.close();
+    a = await run({ settings: { goals: ["fatloss"], age: "15" }, hungry: true }); check("under 18: no maintenance-week card, the target is already at maintenance (Fuel 24A.19)", a.m === null && !/maintenance/.test(a.txt), a.txt); await a.h.browser.close();
     a = await run({ settings: { goals: ["fatloss"], nutri: "auto", height: "180", weight: "90", age: "30", gender: "male" }, hungry: true, big: true, kcal: 2000 });
     check("all three flagged: maintenance week and deload week together", /maintenance calories is suggested/.test(a.txt) && /deload week is suggested/.test(a.txt), a.txt);
     const before = await a.h.ev(`(() => { const n = nutriPlan(); return { kcal: n.kcal, maint: n.maint, adj: n.adj }; })()`);
