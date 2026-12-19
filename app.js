@@ -1550,7 +1550,7 @@ function trainHeader() {
   if (!codes.includes(day)) day = codes[0];
   const full = week === 0 ? INTRO[day][1] : (sessNames[day] || day), nm = week === 0 ? full : full.split(" - ")[0], focus = week === 0 ? "" : full.split(" - ").slice(1).join(" - ");
   const rs = dayRows(week, day), tot = rs.reduce((a, x) => a + x.sets, 0), done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0);
-  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (isDl(week) ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>${avatarBtn()}</div>
+  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${trTagHtml()}${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (isDl(week) ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>${avatarBtn()}</div>
     <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button></div>
     <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${sessFinished(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
     <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${gymBar()}
@@ -2844,7 +2844,7 @@ function viewTrain() {
   if (week == null) { const ui = ls.get("gl.ui", {}); [week, day] = ui.week != null ? [ui.week, ui.day] : defaultPick(); curEx = ui.ex || 0; }
   ls.set("gl.ui", { week, day, ex: curEx });
   applyMode();
-  if (trCardio()) { trainHeader(); $("view").innerHTML = viewCardio(); return; }   // the Cardio side of the Train switch (trStyleAfter adds the switch)
+  if (trCardio()) { trainHeader(); $("view").innerHTML = viewCardio(); return; }   // the Cardio training type (hold menu or the PC bar)
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
@@ -4263,7 +4263,7 @@ const PATCH_NOTES = [   // [version, date, note]: newest first; one short senten
 // Kyle 19 Dec 14:52: the Summary groups the notes by what a user does. Rewrite it at each release that adds a user-visible note.
 const PATCH_SUM = [
   "Today: four progress rings, your day as a timeline, and Paste stats, with a prompt to copy into Whoop or another watch app.",
-  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, hold the Train tab to pick your training type, such as Lifting, Strength or Cardio, a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each exercise and each coach line.",
+  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, pick your training type, such as Lifting, Strength or Cardio, by holding the Train tab on a phone or from the bar on a computer, a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each exercise and each coach line.",
   "Progress: hard sets per muscle this week, your records in one strip, and 14 review cards on your week.",
   "Plan: your days as cards that you hold to move, and plans for Sport and Mobility goals.",
   "Setup: pick your training style and whether to add cardio; your week is built from the muscles you rank first, a computer asks the same questions, and you can start from an Excel file.",
@@ -4531,16 +4531,17 @@ function flipHeat(root) {
    shortcut buttons fan out above the tab. The menu stays open when the finger lifts. A press outside closes it and puts
    everything back. The first time only: a hint above the tab bar, and one guide line while the menu is open. */
 const HOLD_IC = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', food: '<path d="M4 11h16a8 8 0 0 1-16 0zM9 21h6M12 3v4M8 4v3M16 4v3"/>', bar: '<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>', cal: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', cup: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/>', rev: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4v3h6V4M9 12l2 2 4-4M9 17h6"/>', list: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>' };
-const HOLD_SC = { today: [["Morning check-in", "#today", "sun", "morning"], ["Food and day", "#today", "food", "day"]], train: [["Today's session", "#train", "bar"], ["This week's plan", "#plan/week", "cal"]], progress: [["Strength bests", "#progress/strength", "cup"], ["Weekly review", "#progress/review", "rev"]], plan: [["This week", "#plan/week", "cal"], ["Exercises and machines", "#plan/ex", "list"]] };
+const HOLD_SC = { today: [["Morning check-in", "#today", "sun", "morning"], ["Food and day", "#today", "food", "day"]], progress: [["Strength bests", "#progress/strength", "cup"], ["Weekly review", "#progress/review", "rev"]], plan: [["This week", "#plan/week", "cal"], ["Exercises and machines", "#plan/ex", "list"]] };
 const HOLD_MS = 470;
 let holdCur = null, holdArmed = false;
-function holdClose() { document.querySelector(".holdm")?.remove(); document.querySelector(".holds")?.remove(); document.querySelector(".holdg")?.remove(); $("tabs").classList.remove("holdup"); if (holdCur) holdCur.classList.remove("held"); holdCur = null; holdArmed = false; }
+function holdClose() { if (holdCur && document.querySelector(".holdm")?.contains(document.activeElement)) holdCur.focus({ preventScroll: true }); document.querySelector(".holdm")?.remove(); document.querySelector(".holds")?.remove(); document.querySelector(".holdg")?.remove(); $("tabs").classList.remove("holdup"); if (holdCur) holdCur.classList.remove("held"); holdCur = null; holdArmed = false; }
 function holdOpen(a) {
-  holdClose(); document.querySelector(".holdh")?.remove(); const six = a.dataset.r === "train", m0 = six ? 126 : 84, r = a.getBoundingClientRect(), c = Math.max(m0, Math.min(innerWidth - m0, r.left + r.width / 2)), first = !ls.get("gl.holdDone");
+  holdClose(); document.querySelector(".holdh")?.remove(); const six = a.dataset.r === "train", m0 = six ? 120 : 84, r = a.getBoundingClientRect(), c = Math.max(m0, Math.min(innerWidth - m0, r.left + r.width / 2)), first = !ls.get("gl.holdDone");
   document.body.insertAdjacentHTML("beforeend", `<div class="holds"></div><div class="holdm${six ? " six" : ""}" role="menu" aria-label="${six ? "Training type" : esc(a.textContent.trim()) + " shortcuts"}" style="left:${c}px;bottom:${Math.round(innerHeight - r.top + 26)}px">${six ? trHoldItems() : HOLD_SC[a.dataset.r].map(([t, h, k, sec]) => `<a role="menuitem" href="${h}"${sec ? ` data-hsec="${sec}"` : ""}><b><svg viewBox="0 0 24 24" aria-hidden="true">${HOLD_IC[k]}</svg></b>${t}</a>`).join("")}</div>${first ? `<div class="holdg" role="status">${six ? "Tap a training type." : "Tap a shortcut."}<small>Tap outside to close.</small></div>` : ""}`);
   ls.set("gl.holdDone", 1); ls.set("gl.holdHint", 1); holdCur = a; a.classList.add("held"); $("tabs").classList.add("holdup"); haptic("ok");
   const m = document.querySelector(".holdm"), sh = document.querySelector(".holds"); void m.offsetWidth; m.classList.add("on"); sh.classList.add("on"); document.querySelector(".holdg")?.classList.add("on");
   setTimeout(() => { holdArmed = true; }, 250);   // the lift of the holding finger must not close the menu
+  (m.querySelector("[aria-checked=true]") || m.querySelector("a")).focus({ preventScroll: true });   // keyboard and screen readers land in the menu
   sh.addEventListener("pointerdown", () => { if (holdArmed) holdClose(); });
   m.addEventListener("click", ev => { const x = ev.target.closest("a"); if (!x) return; const sec = x.dataset.hsec; holdClose();
     if (sec) setTimeout(() => { const d = document.querySelector(`#view details.sec[data-sec="${sec}"]`); if (d) { d.open = true; d.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" }); } }, 350); });
@@ -4552,6 +4553,8 @@ function holdOpen(a) {
   ["pointerup", "pointerleave", "pointercancel"].forEach(k => nav.addEventListener(k, stop, true));
   nav.addEventListener("click", ev => { if (held || holdCur) { ev.preventDefault(); ev.stopImmediatePropagation(); held = false; } }, true);
   nav.addEventListener("contextmenu", ev => ev.preventDefault()); nav.addEventListener("dragstart", ev => ev.preventDefault());
+  nav.querySelectorAll("a[data-r]").forEach(a => { if (HOLD_SC[a.dataset.r] || a.dataset.r === "train") a.setAttribute("aria-haspopup", "menu"); });
+  nav.addEventListener("keydown", ev => { const a = ev.target.closest("a[data-r]"); if (a && !holdCur && (HOLD_SC[a.dataset.r] || a.dataset.r === "train") && (ev.key === "ContextMenu" || (ev.shiftKey && ev.key === "F10"))) { ev.preventDefault(); holdOpen(a); } });   // keyboard way in to the hold menu
   addEventListener("keydown", ev => { if (ev.key === "Escape" && holdCur) holdClose(); }); addEventListener("hashchange", () => { if (holdCur) holdClose(); }); addEventListener("resize", () => { if (holdCur) holdClose(); });
 })();
 // the hint shows one time, on Today, for a person who is set up
@@ -4752,7 +4755,7 @@ document.addEventListener("click", async ev => {
     l.splice(a, 1); l.splice(c, 0, b.dataset.v); prioDraft = l; haptic("tick"); const y = scrollY; render(); scrollTo(0, y); return; }
   if (act === "priocancel") { prioDraft = null; render(); return; }
   if (act === "priosave") { if (!prioDraft) return; settings.priority = prioDraft.slice(); prioDraft = null; saveSettings(); ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { pri: pbPri(settings.priority).slice(0, 3) })); pb = null; render(); if (token()) refresh(true).then(() => { if (route === "me") render(); }).catch(() => {}); return; }
-  if (act === "cdplan") { settings.cardioPlan = b.dataset.v === "1"; if (!settings.cardioPlan) settings.trMode = "lift"; saveSettings(); haptic("tap"); render(); return; }
+  if (act === "cdplan") { settings.cardioPlan = b.dataset.v === "1"; if (!settings.cardioPlan && settings.trMode === "cardio") settings.trMode = "lift"; saveSettings(); haptic("tap"); render(); return; }
   if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : (g.add(v), ["cardio", "fitness", "health"].includes(v) && delete settings.cardioPlan); settings.goals = [...g]; saveSettings(); nutriApply(); render(); return; }
   const sc = b.closest(".chips[data-set],.swatches[data-set]");
   if (sc && sc.dataset.set === "gender") { genderSet(b.dataset.v); nutriApply(); render(); return; }
@@ -5829,19 +5832,21 @@ const GOALS = [
   ["mobility", "Mobility", "Move freely through full range", '<path d="M12 4v4M8 21l4-8 4 8M5 10l7 2 7-2"/><circle cx="12" cy="3" r="1"/>']
 ];
 /* Training styles (Kyle 19 Dec 19:46-19:53): six groups of users, each matched to a card type and its colour. The main style
-   sets the colour of Train and which plan setup builds; no style is locked out of any card type. Mobility is a goal, not a
+   sets which plan setup builds; no style is locked out of any card type. Mobility is a goal, not a
    style: full-range lifting improves range of motion as much as stretching (Conditioning 16.6). Colours were checked with the
-   Machado 2009 colour-vision simulation; where two look the same to one type, the second gets stripes (B13 rule).
+   Machado 2009 colour-vision simulation (app.css).
    [key, name (one word, Kyle 19 Dec 19:56), card type, line, colour] */
-/* colours (Kyle 19 Dec 20:40): close to each card type's Card Lab colour, never two styles alike, and Strength keeps the theme orange.
-   Colour-vision modes draw each style as a gradient from this colour to a step on a light-to-dark ladder in colour order (app.css). */
+/* colours (Kyle 19 Dec 21:31): app colours he picked, the same on setup and Train: Muscle and Lifting the app orange, Strength the
+   World Class red, Endurance and Cardio the Morning cyan, Calisthenics the Novice green, Hybrid the Elite gold, Conditioning the
+   Advanced purple (TIERS). Colour-vision modes draw each style as a gradient to a step on a light-to-dark ladder and list the
+   styles in colour order (STYLE_CV_ORDER, app.css). */
 const STYLES = [
-  ["power", "Strength", "Power", "Lift heavier: powerlifting and strength.", "#FF5A1F"],
-  ["pump", "Muscle", "Pump", "Build size and shape with gym weights.", "#E11D48"],
-  ["engine", "Endurance", "Engine", "Running, cycling, rowing and swimming, up to marathons.", "#0EA5C6"],
-  ["body", "Calisthenics", "Body", "Your body weight: pull-ups, dips, handstands and planche.", "#4ADE80"],
-  ["iron", "Hybrid", "Iron", "Lifting and running in one plan, for example fitness races.", "#CBD5E1"],
-  ["grind", "Conditioning", "Grind", "Short hard rounds: HIIT, circuits, bootcamp and functional fitness.", "#7C879C"]
+  ["power", "Strength", "Power", "Lift heavier: powerlifting and strength.", "#FF3B4E"],
+  ["pump", "Muscle", "Pump", "Build size and shape with gym weights.", "#FF5A1F"],
+  ["engine", "Endurance", "Engine", "Running, cycling, rowing and swimming, up to marathons.", "#19D3DA"],
+  ["body", "Calisthenics", "Body", "Your body weight: pull-ups, dips, handstands and planche.", "#3CCB5A"],
+  ["iron", "Hybrid", "Iron", "Lifting and running in one plan, for example fitness races.", "#FFC23D"],
+  ["grind", "Conditioning", "Grind", "Short hard rounds: HIIT, circuits, bootcamp and functional fitness.", "#A45CFF"]
 ];
 /* the card type badges from the Card Lab (Kyle's picks 19 Dec: Power A, Pump B, Grind A, Engine B, Iron A). Sources in
    THIRD_PARTY_NOTICES.md. Body: a plain figure until the Body card logo is cleared for the app. */
@@ -5854,6 +5859,8 @@ const STYLE_ICON = {
 "body": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"4\" r=\"2\"/><path d=\"M12 6v7M6 9l6 2 6-2M9 21l3-8 3 8\"/></svg>"
 };
 const styleOf = k => STYLES.find(s => s[0] === k);
+const STYLE_CV_ORDER = ["power", "pump", "iron", "body", "engine", "grind"];   // red, orange, gold, green, cyan, purple
+const styleList = () => cvMode() ? STYLE_CV_ORDER.map(styleOf) : STYLES;   // DOM order, so Tab and screen readers follow what is on screen
 const styleMain = () => ((settings.styles || []).find(styleOf)) || "";
 // a first pick from the goals, so the page opens with a sensible answer: strength alone = Strength; cardio goals = Cardio
 const styleFromGoals = gs => gs.includes("muscle") || gs.includes("fatloss") ? "pump" : gs.includes("strength") ? "power" : gs.includes("cardio") ? "engine" : gs.includes("sport") || gs.includes("fitness") ? "iron" : "pump";
@@ -6483,7 +6490,7 @@ function obCardioPage() {
     ${row("Daily steps", "Build to 7,000-8,000", "Add 1,000 every 2 weeks, from your own count.")}
     ${P.test ? row("Fitness test", "Every 6 weeks", "The same session each time, as hard as you can hold.") : ""}</div>`;
   const pick = (a, b) => `<div class="oblist" data-obcd="1"><button type="button" class="obopt ${on ? "on" : ""}" data-v="1">${a}<i></i></button><button type="button" class="obopt ${on ? "" : "on"}" data-v="0">${b}<i></i></button></div>`;
-  if (style) return `${st(0, `<h1>Your cardio plan</h1>`)}${st(1, `<p class="oblead">${esc((styleOf(ob.styles.find(s => STYLE_CARDIO[s])) || [])[1] || "Cardio")} comes with a cardio plan. Train shows it next to your lifting.</p>`)}${st(2, plan)}
+  if (style) return `${st(0, `<h1>Your cardio plan</h1>`)}${st(1, `<p class="oblead">${esc((styleOf(ob.styles.find(s => STYLE_CARDIO[s])) || [])[1] || "Cardio")} comes with a cardio plan. Hold the Train tab to switch to Cardio.</p>`)}${st(2, plan)}
     ${st(3, `<p class="obnote left">Planning numbers from the Conditioning research. The app never stops you doing more.</p>`)}`;
   if (goal) return `${st(0, `<h1>Add the cardio for your goals?</h1>`)}${st(1, `<p class="oblead">It is not required. Your goals work best with it.</p>`)}${st(2, plan)}${st(3, pick("Add the cardio plan", "Not now"))}
     ${st(4, `<p class="obnote left">You can add or remove it later in Plan › Cardio.</p>`)}`;
@@ -6512,8 +6519,8 @@ function obPage() {
   if (k === "act") return `${st(0, `<h1>How active are you outside the gym?</h1>`)}${st(1, `<p class="oblead">Your work and walking are part of your calorie target.</p>`)}
     ${st(2, `<div class="oblist" data-obact="1">${OB_ACT.map(([v, l, d]) => `<button type="button" class="obopt two ${ob.act === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
   if (k === "style") { if (!ob.styles.length || ob.styAuto) { ob.styles = [styleFromGoals(ob.goals)]; ob.styAuto = true; }
-    return `${st(0, `<h1>How do you like to train?</h1>`)}${st(1, `<p class="oblead">Pick 1 or 2. Your main pick sets your plan and the colour of Train. Every style can earn every card type.</p>`)}
-    ${st(2, `<div class="obstyles">${STYLES.map(([v, l, , d]) => { const n = ob.styles.indexOf(v); return `<button type="button" class="obsty sty-${v} ${n >= 0 ? "on" : ""}" data-sty="${v}" aria-pressed="${n >= 0}"><i class="stband"></i><i class="stic">${STYLE_ICON[v]}</i><span><b>${l}</b><small>${d}</small></span><em>${n === 0 ? "Main" : n === 1 ? "Second" : ""}</em></button>`; }).join("")}</div>`)}
+    return `${st(0, `<h1>How do you like to train?</h1>`)}${st(1, `<p class="oblead">Pick 1 or 2. Your main pick sets your plan. Every style can earn every card type.</p>`)}
+    ${st(2, `<div class="obstyles">${styleList().map(([v, l, , d]) => { const n = ob.styles.indexOf(v); return `<button type="button" class="obsty sty-${v} ${n >= 0 ? "on" : ""}" data-sty="${v}" aria-pressed="${n >= 0}"><i class="stband"></i><i class="stic">${STYLE_ICON[v]}</i><span><b>${l}</b><small>${d}</small></span><em>${n === 0 ? "Main" : n === 1 ? "Second" : ""}</em></button>`; }).join("")}</div>`)}
     ${st(3, `<p class="obnote left">Mobility is not a style of its own: full-range lifting improves range of motion as much as stretching. Pick the Mobility goal to add short holds.</p>`)}`; }
   if (k === "cardio") return obCardioPage();
   if (k === "focus") return `${st(0, `<h1>What do you want most?</h1>`)}${st(1, `<p class="oblead">It sets your muscle order. Fine-tune it next.</p>`)}
@@ -6736,7 +6743,7 @@ const obpLoad = () => obpApi ? Promise.resolve(true) : new Promise(res => {
   const s = document.createElement("script"); s.src = "obpc.js?v=" + (CFG.version || "");
   s.onload = () => { try {
     obpApi = window.GN_OBPC({ get ob() { return ob; }, get obInstall() { return obInstall; }, set obInstall(v) { obInstall = v; }, get reduceMotion() { return reduceMotion; },
-      $, esc, ls, settings, dayMs, STYLES, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3,
+      $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3,
       applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx });
     res(true); } catch (e) { res(false); } };
   s.onerror = () => res(false); document.head.append(s); });
@@ -9651,28 +9658,27 @@ function cardioPlanCard() {
     ${c.testIn != null ? row("Fitness test", c.testIn === 6 ? "This week" : `In ${c.testIn} week${c.testIn === 1 ? "" : "s"}`, "Same session as last time, as hard as you can hold. The app compares the workload.") : ""}</div>
     <p class="hint">Planning numbers from the Conditioning research. The app never stops you doing more.</p></section>`;
 }
-/* Train: Lifting in the app orange, Cardio in the Endurance colour (Kyle 19 Dec 20:55): a Lifting/Cardio switch for everyone with a cardio plan,
-   orange and blue like two portals. Cardio shows the plan and the quick log from Plan › Cardio (same handlers). On the Nut
-   theme the style colour replaces the accent on Train; other themes keep their own palette and show the switch only. */
+/* Train: Cardio shows the plan and the quick log from Plan › Cardio (same handlers). On the Nut theme the type colour replaces
+   the accent on Train; other themes keep their own palette, and the type name in the header keeps the type colour. */
 /* The six training types on the held Train tab (Kyle 19 Dec 21:07-21:20). Lifting = the app orange; Strength is its own pick for
    powerlifting and the big three. Cardio shows the cardio screen; the other types show the lifting screen in their colour for now
    (a skeleton: their own screens come with the research). Every icon in the menu takes the colour of the type that is open now. */
-const TR_TYPES = [["lift", "pump", "Lifting", "#FF5A1F"], ["str", "power", "Strength", "light-dark(#A16207,#FACC15)"], ["cardio", "engine", "Cardio", "light-dark(#0369A1,#0EA5C6)"],
-  ["body", "body", "Calisthenics", "light-dark(#15803D,#4ADE80)"], ["iron", "iron", "Hybrid", "light-dark(#64748B,#CBD5E1)"], ["grind", "grind", "Conditioning", "light-dark(#5B6577,#7C879C)"]];
+const TR_TYPES = [["lift", "pump", "Lifting", "#FF5A1F"], ["str", "power", "Strength", "light-dark(#D61F35,#FF3B4E)"], ["cardio", "engine", "Cardio", "light-dark(#0B8A90,#19D3DA)"],
+  ["body", "body", "Calisthenics", "light-dark(#1E8E3E,#3CCB5A)"], ["iron", "iron", "Hybrid", "light-dark(#9A6B00,#FFC23D)"], ["grind", "grind", "Conditioning", "light-dark(#8B3FE6,#A45CFF)"]];
 const trType = () => TR_TYPES.find(t => t[0] === settings.trMode) || TR_TYPES[0];
 const trCardio = () => settings.trMode === "cardio";
+const trTagHtml = () => { const t = trType(); return t[0] === "lift" || t[0] === "cardio" ? "" : `<b class="trtag" style="color:${t[3]}">${t[2]}</b> · `; };
 const trSwitchHtml = () => { const cur = trType(); return `<div class="trsw" id="trsw" role="tablist" aria-label="Training type" style="--sc:${cur[3]};--sg:${cur[3]}">${TR_TYPES.map(([v, k, l]) => { const on = v === cur[0]; return `<button type="button" role="tab" class="${on ? "on" : ""}" aria-selected="${on}" data-trsw="${v}">${STYLE_ICON[k]}${l}</button>`; }).join("")}</div>`; };
-const trHoldItems = () => { const cur = trType(); return TR_TYPES.map(([v, k, l]) => { const on = v === cur[0]; return `<a role="menuitemradio" aria-checked="${on}" href="#train" class="${on ? "on" : ""}" style="--sc:${cur[3]}" data-trsw="${v}"><b>${STYLE_ICON[k]}</b>${l}</a>`; }).join(""); };
+const trHoldItems = () => { const cur = trType(); return TR_TYPES.map(([v, k, l]) => { const on = v === cur[0]; return `<a role="menuitemradio" aria-checked="${on}" href="#train" class="${on ? "on" : ""}" style="--sc:${cur[3]}" data-trsw="${v}"><b>${STYLE_ICON[k]}</b><span>${l}</span></a>`; }).join(""); };
 function trStyleAfter() {
   const R = document.documentElement, onT = route === "train" && !!D, cur = trType(), cd = onT && trCardio(), c = onT && cur[0] !== "lift" ? cur[3] : "";
   R.classList.toggle("trcardio", cd);
   if ((settings.skin || "nut") === "nut") { if (c) { R.style.setProperty("--orange", c); R.style.setProperty("--red", c); } else applyAccent(); }
   if (!onT || !$("view")) return;
   if (isDsk()) { if (!$("trsw")) $("view").insertAdjacentHTML("afterbegin", trSwitchHtml()); }   // PC: the side rail has no hold menu, so a slim bar on the page
-  else if (!ls.get("gl.trHoldHint") && ls.get("gl.onboarded") && !document.querySelector(".holdh")) { ls.set("gl.trHoldHint", 1); document.body.insertAdjacentHTML("beforeend", `<div class="holdh" role="status">Hold Train to change your training type</div>`); const el = document.body.lastElementChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on"))); setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 300); }, 6000); }
+  else if (!ls.get("gl.trHoldHint") && ls.get("gl.onboarded") && !PRACTICE && !document.querySelector(".holdh, body > .privline")) { ls.set("gl.trHoldHint", 1); document.body.insertAdjacentHTML("beforeend", `<div class="holdh" role="status">Hold Train to change your training type</div>`); const el = document.body.lastElementChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on"))); setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 300); }, 6000); }
   const h = $("top").querySelector(".ttl h1"), sb = $("top").querySelector(".ttl .sub");
   if (cd) { if (h) h.textContent = "Cardio"; if (sb) sb.textContent = cardioGoal() ? `${(CPLAN[cardioGoal()] || {}).n || "Cardio"} plan · this week` : "No cardio plan yet"; }
-  else if (c && sb && !sb.querySelector(".trtag")) sb.insertAdjacentHTML("afterbegin", `<b class="trtag">${cur[2]}</b> · `);
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-trsw]"); if (!b || settings.trMode === b.dataset.trsw) return; settings.trMode = b.dataset.trsw; saveSettings(); haptic("tap"); render(); scrollTo(0, 0); });
 function viewCardio() {
@@ -9691,7 +9697,7 @@ function viewCardio() {
   const stepForm = `<div class="cl-g3"><label class="cl-f"><span class="cl-lab">Today</span><input id="cdSteps" inputmode="numeric" class="cl-in" value="${stepsVal}" placeholder="0"></label><label class="cl-f"><span class="cl-lab">Daily goal</span><input id="cdGoal" inputmode="numeric" class="cl-in" value="${g}"></label><button type="button" class="btn" data-act="cdsteps" style="height:48px">Save</button></div>`;
   const save = `<button type="button" class="btn full" data-act="cdsave" style="margin-top:12px">Save session</button><p class="hint" id="cdmsg"></p>`;
   const byDay = iso => (D.cardio || []).filter(r => r[0] === iso).reduce((a, r) => a + (num(r[2]) || 0), 0);
-  return `${goalPlanCard()}${cardioPlanCard()}${cardioGoal() ? "" : `<section class="card"><h2>Cardio plan</h2><p class="sub">You have no cardio plan. A plan sets your weekly minutes and steps, and adds a Cardio switch to Train.</p><button type="button" class="btn" data-act="cdplan" data-v="1">Add a cardio plan</button></section>`}<section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
+  return `${goalPlanCard()}${cardioPlanCard()}${cardioGoal() ? "" : `<section class="card"><h2>Cardio plan</h2><p class="sub">You have no cardio plan. A plan sets your weekly minutes and steps.</p><button type="button" class="btn" data-act="cdplan" data-v="1">Add a cardio plan</button></section>`}<section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
       <div class="cl-lab" style="margin-top:14px">Minutes</div><div class="cl-pre">${[15, 20, 30, 45, 60].map(v => `<button type="button" data-cdmin="${v}">${v}</button>`).join("")}<input id="cdMin" inputmode="numeric" class="cl-in" placeholder="other"></div>
       <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}${legHeavyRecent() === "yesterday" ? `<p class="hint" id="cdLegHard"${cdForm.e === "hard" ? "" : " hidden"}>You did a heavy leg session yesterday. Sprints and hard bouts may be slower today. Do not use today for a fitness test.</p>` : ""}
       <details class="more"><summary>Time, workload and details</summary><label class="cl-f" style="margin-top:4px"><span class="cl-lab">Time of the session</span><input id="cdTime" type="time" class="cl-in" value="${hhmm(new Date())}"></label><div class="cl-g2" style="margin-top:8px"><label class="cl-f"><span class="cl-lab">Avg heart rate</span><input id="cdHr" inputmode="numeric" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Details</span><input id="cdDet" type="text" class="cl-in t" maxlength="80" placeholder="optional" style="height:48px"></label></div>
