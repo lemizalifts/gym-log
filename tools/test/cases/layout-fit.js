@@ -50,7 +50,10 @@ const small = page => page.evaluate(() => { const out = [];
     await go(h, "#train", 900); const n = await h.page.evaluate(() => document.querySelectorAll(".deck>.card").length);   // each Train card in turn
     for (let k = 1; k < n; k++) { await h.page.evaluate(k => { const c = document.querySelectorAll(".deck>.card")[k]; c.parentElement.scrollTo({ left: c.offsetLeft - c.parentElement.offsetLeft, behavior: "instant" }); }, k); await h.page.waitForTimeout(500);
       const s = await small(h.page); if (s.length) bad["train card " + (k + 1)] = s; }
-    check("390x844: every control on the main pages has a 44 x 44 hit area", !Object.keys(bad).length, bad); await h.browser.close(); }
+    check("390x844: every control on the main pages has a 44 x 44 hit area", !Object.keys(bad).length, bad);
+    // review: the 44 px rule must not stretch checkboxes inside labels (.calchk, .gk, .pstrep)
+    const cb = await h.page.evaluate(() => { const l = document.createElement("label"); l.className = "calchk"; l.innerHTML = '<input type="checkbox"> x'; document.querySelector("#view").append(l); const r = l.firstChild.getBoundingClientRect().height; l.remove(); return r; });
+    check("390x844: a checkbox in a label keeps its drawn height", cb < 30, cb); await h.browser.close(); }
   { const h = await open({ hash: "#today", now: "2026-12-14T09:00:00", ls: { "gl.onboarded": false } }), bad = {};
     for (let i = 0; i < 20; i++) { const k = await h.ev("typeof ob !== 'undefined' && ob ? OB[ob.step] : null"); if (!k || bad[k]) break;
       const s = await small(h.page); if (s.length) bad[k] = s;
