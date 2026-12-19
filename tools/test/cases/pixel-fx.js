@@ -1,3 +1,4 @@
+/* 1.219.0 (Kyle 19 Dec, FK3): a session with every planned set saved shows the recap only after Finish, so this test taps it (gl.fin). Deliberate spec change. */
 /* Pixel effects of the game layer (lab 2 picks): pfx.js loads on first use; streak fire (PX8, PX9), new-best slam (PX1). */
 const { open, check } = require('../lib.js');
 const fill = (v, load, sets) => { while (v.length < 47) v.push(''); v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
@@ -14,7 +15,7 @@ const inked = sel => { const c = document.querySelector(sel); if (!c || !c.width
   check('bundle loaded with 26 effects', await h.page.evaluate(() => window.GNPFX && Object.keys(window.GNPFX.fx).length) === 26);
   check('campfire draws', await h.page.evaluate(inked, '#tfire canvas') > 40);
   if (process.env.SHOT) await h.page.screenshot({ path: process.env.SHOT + '-fire.png' });
-  await h.ev('const s = ls.get("gl.sess", {}); week = 1; day = "D1"; s[sessKey()] = { start: Date.now() - 3000000, end: Date.now() - 5000 }; ls.set("gl.sess", s); location.hash = "#train"; render(); 1');
+  await h.ev('ls.set("gl.fin", { ...ls.get("gl.fin", {}), "1|D1": 1 }); const s = ls.get("gl.sess", {}); week = 1; day = "D1"; s[sessKey()] = { start: Date.now() - 3000000, end: Date.now() - 5000 }; ls.set("gl.sess", s); location.hash = "#train"; render(); 1');
   await h.page.waitForTimeout(1300);
   check('no ribbon on the done screen (PX7 = see in app first)', await h.page.evaluate(() => !!document.querySelector('.sdone') && !document.querySelector('.sdone canvas')));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
