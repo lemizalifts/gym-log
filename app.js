@@ -186,6 +186,8 @@ const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d/.t
 let queue = ls.get("gl.queue", []);
 let flushing = null;
 function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } queue.push({ data, t: Date.now() }); ls.set("gl.queue", queue); syncBadge(); return flush(); }
+// no second copy of a waiting write (App settings, re-queued on each held refresh)
+const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);
 /* SC2: Google answers 429 (over quota) or 5xx (busy). Its limits page asks for a retry with growing waits:
    1, 2, 4 ... seconds plus up to 1 second at random, at most 64 seconds. Writes go to fixed cells, so a repeat is harmless. */
 let retryN = 0, retryT = null;
@@ -589,6 +591,21 @@ async function sheetMod(sid) { if (CV()) return "";   // SC19: coach view always
   try { const j = await (await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(sid)}?fields=modifiedTime`)).json(); return j.modifiedTime || ""; }
   catch (_) { return ""; }   // no answer: do the full load
 }
+// waiting writes go back onto a fresh sheet copy, so a held refresh keeps them on screen
+const Q_TABS = { Machines: ["mach", 2, 200], Log: ["log", 5, 700], Program: ["prog", 5, 45], Targets: ["targets", 1, 24], Daily: ["daily", 6, 177], Library: ["lib", 5, 400], Tape: ["tape", 5, 200], Cardio: ["cardio", 2, 1000] };
+function queueOnto(d) {
+  if (CV()) return;
+  for (const q of queue) for (const w of q.data || []) {
+    const g = /^(?:'([^']+)'|(\w+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
+    const tab = g[1] || g[2], r0 = +g[4], c0 = colIdx(g[3]);
+    (w.values || []).forEach((vs, k) => { const r = r0 + k;
+      const t = tab === "Weekly Review" ? (r >= WR0 ? ["review", WR0, 31] : ["rvHead", 3, 6]) : Q_TABS[tab]; if (!t || r < t[1] || r > t[2] || !d[t[0]]) return;
+      const rs = d[t[0]]; while (rs.length < r - t[1]) rs.push([]);
+      const row = rs[r - t[1]] || (rs[r - t[1]] = []);
+      (vs || []).forEach((v, j) => { v = v == null ? "" : String(v); if (v[0] === "=") return; if (v[0] === "'") v = v.slice(1);
+        while (row.length <= c0 + j) row.push(""); row[c0 + j] = v; }); });
+  }
+}
 async function loadAll(maySkip) {
   const sid = settings.sheetId, mod = await sheetMod(sid);
   if (maySkip && mod && D && D.at && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
@@ -606,6 +623,7 @@ async function loadAll(maySkip) {
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
   if (histWas) D.hist = histWas;
+  queueOnto(D);
   setTimeout(() => loadBlocks(), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
@@ -613,7 +631,7 @@ async function loadAll(maySkip) {
   setTimeout(() => loadSettingsTab(), 0);   // BS3: settings follow the sheet too
   migCred();   // before digest, so this load already counts the new credits
   digest();
-  try { if (await syncReview()) [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); } catch (_) {}   // next load tries again
+  try { if (await syncReview()) { [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); queueOnto(D); } } catch (_) {}   // next load tries again
   ls.set("gl.cache", D);
   // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
   // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
@@ -628,8 +646,7 @@ const dayMs = 864e5;
 /* BS80 (Kyle 17 Dec 22:11 ✅): the training day can end after midnight (settings.dayEnd, 0-4 hours). A 01:00 session then
    counts for the day before. Default midnight (Kyle: people would forget to end a day for 30+ hours). */
 const dayEndH = () => { const h = parseInt(settings?.dayEnd); return h >= 1 && h <= 4 ? h : 0; };
-/* Kyle 19 Dec 00:39 ("my session is finished but the app is not tracking it"): a session that runs past midnight stays
-   "today" until 04:00 when a set was saved in the last 4 hours, so Today and Train do not jump to the next day's plan. */
+// past midnight, "today" stays until 04:00 when a set was saved in the last 4 hours
 let lateC = { at: 0, h: 0 };
 function lateShiftH() {
   const now = Date.now(); if (now - lateC.at < 30000) return lateC.h;
@@ -661,9 +678,10 @@ function codeDays() {
 }
 const wdName = c => { const m = codeDays(); if (m && m[c] != null) return WDN3[m[c]]; const o = trainOrder(); if (!o) return WD[c] || ""; return WDN3[o[+String(c).slice(1) - 1]] || ""; };
 // A plan with fewer than 6 days (a friend's own 3-day plan) has no rows for D4-D6: those codes are left out, so Train shows
-// no blank day buttons and Program no empty days. A sheet with no plan rows at all keeps all 6, as before.
-const weekCodes = () => { const m = codeDays(), all = ["D1", "D2", "D3", "D4", "D5", "D6"], used = all.filter(c => (m && m[c] != null) || rows.some(x => x.day === c)), cs = used.length ? used : all;
-  return m ? cs.filter(c => m[c] != null).sort((a, b) => m[a] - m[b]).concat(cs.filter(c => m[c] == null)) : cs; };
+// no blank day buttons and Program no empty days. A sheet with no plan rows at all keeps all 6, as before. With their own
+// week and no col B days, codes past their number of training days have no day and are left out too.
+const weekCodes = () => { const m = codeDays(), all = ["D1", "D2", "D3", "D4", "D5", "D6"], used = all.filter(c => (m && m[c] != null) || rows.some(x => x.day === c)), cs = used.length ? used : all, to = m ? null : trainOrder();
+  return m ? cs.filter(c => m[c] != null).sort((a, b) => m[a] - m[b]).concat(cs.filter(c => m[c] == null)) : to ? cs.filter(c => +c[1] <= to.length) : cs; };
 function planFor(dt) {
   const d = Math.round((dt - start) / dayMs), to = trainOrder(), map = codeDays();
   if (d < 0) { if (d < -4) return null; return to ? { week: 0, code: null, pre: true } : { week: 0, code: ["I1","I2","I3",null][d + 4] }; }
@@ -820,16 +838,16 @@ function screenName() { const r = (ls.get("gl.preview") ? "[preview] " : "") + r
 const FBKINDS = [["Bug", "Broken, crashed, wrong data"], ["Visual / layout", "Text spills, alignment, dead space"], ["Confusing / UX", "Unclear or hard to find"],
   ["Missing exercise / equipment", "Library, machine or plate options"], ["Workout / plan logic", "Coach, volume, sets, swaps"], ["Saving / sync", "Did not save, slow, offline"],
   ["Feature idea", "Something new"], ["Works well", "Keep this, do not change it"], ["Other", "Anything else"]];
-/* Voice note (Kyle 19 Dec 10:41-10:42): the friend can speak instead of typing and does not need to pick a kind.
-   The app only writes the speech down and sends it. The kind is matched on the owner's side when the notes are read,
-   as with imports. A friend who wants to can still pick a kind. */
-// speech to text: the browser's own SpeechRecognition (Chrome, Edge, Safari, iPhone, Samsung; Firefox on a computer from
-// version 161). Where there is none, the button is hidden and the keyboard's own mic still works in the text box.
+// Voice note (Kyle 19 Dec): browser speech to text only; the kind is matched on the owner's side. No engine = no button.
 const fbSR = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
 let fbRec = null;
 function fbKindSet(el, k) {
   el.dataset.kind = k || ""; el.querySelectorAll("[data-a=fbk]").forEach(q => q.classList.toggle("on", q.dataset.v === k));
 }
+const MIC_HELP = /iPhone|iPad|iPod/.test(navigator.userAgent)
+  ? "The microphone is blocked. On iPhone: Settings > Apps > Safari > Microphone > Ask, then open the app again. Or type your note."
+  : "The microphone is blocked. Tap the lock or settings icon next to the web address, allow Microphone, then try again. Or type your note.";
+function fbMicOff(mic) { if (!mic) return; mic.classList.remove("on"); mic.setAttribute("aria-pressed", "false"); }
 function fbStop() { if (fbRec) { try { fbRec.stop(); } catch (_) {} } }
 function fbListen(el) {
   const SR = fbSR(), mic = el.querySelector("[data-a=fbmic]"), say = el.querySelector(".fbsay") || {}, box = $("fbtext"); if (!SR || !mic) return;
@@ -839,8 +857,13 @@ function fbListen(el) {
   mic.classList.add("on"); mic.setAttribute("aria-pressed", "true"); say.textContent = "Listening. Tap the mic to stop.";
   r.onresult = e => { let mid = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t.trim() + " "; else mid += t; }
     box.value = (base + fin + mid).replace(/\s+/g, " ").trimStart(); el.dataset.spoke = "1"; };
-  r.onerror = e => { say.textContent = e.error === "not-allowed" || e.error === "service-not-allowed" ? "The microphone is blocked. Allow it in your browser settings, or type your note." : e.error === "no-speech" ? "No speech heard. Tap the mic and try again." : "Speech did not work here. Type your note, or use the mic on your keyboard."; };
-  r.onend = () => { fbRec = null; mic.classList.remove("on"); mic.setAttribute("aria-pressed", "false"); mic.setAttribute("aria-label", box.value.trim() ? "Speak more" : "Speak your note");
+  // after "Don't allow": stop the pulse, say where to turn the mic on
+  r.onerror = e => { const blocked = e.error === "not-allowed" || e.error === "service-not-allowed";
+    if (blocked) ls.set("gl.micDenied", 1);
+    say.textContent = blocked ? MIC_HELP : e.error === "no-speech" ? "No speech heard. Tap the mic and try again." : "Speech did not work here. Type your note, or use the mic on your keyboard.";
+    fbMicOff(mic); fbRec = null; };
+  r.onaudiostart = () => ls.del("gl.micDenied");
+  r.onend = () => { fbRec = null; fbMicOff(mic); mic.setAttribute("aria-label", box.value.trim() ? "Speak more" : "Speak your note");
     if (box.value.trim() && !/blocked|did not work|No speech/.test(say.textContent)) say.textContent = "Check the text, then tap Send. You can edit it."; };
   try { r.start(); } catch (_) { r.onend(); }
 }
@@ -853,7 +876,7 @@ function openFeedback() {
     <div class="fbkinds" data-grp="fbkind">${FBKINDS.map(([k, d]) => `<button type="button" data-a="fbk" data-v="${k}"><b>${k}</b><small>${d}</small></button>`).join("")}</div>`;
   const mic = sr ? `<button type="button" class="fbmic dot" data-a="fbmic" aria-pressed="false" aria-label="Speak your note"><i aria-hidden="true">${ic}</i><b></b></button>` : "";
   const body = `${kinds}<div class="fbta${sr ? " in" : ""}"><textarea id="fbtext" rows="5" placeholder="What happened, or what would make this better?${sr ? " Tap the mic to speak." : ""}"></textarea>${mic}</div>
-    ${sr ? `<p class="fbsay">Tap the mic and talk. The app writes it down.</p>` : ""}<p class="sub">Sent with: ${esc(where)} · v${esc(CFG.version || "")}</p>
+    ${sr ? `<p class="fbsay">${ls.get("gl.micDenied") ? MIC_HELP : "Tap the mic and talk. The app writes it down."}</p>` : ""}<p class="sub">Sent with: ${esc(where)} · v${esc(CFG.version || "")}</p>
     <button type="button" class="btn full" data-act="fbsend">Send</button>`;
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="fbclose" aria-label="Close">✕</button><h2>Feedback</h2><span></span></div><div class="sheetbody"><section class="card">${body}</section></div>`;
   el.dataset.spoke = ""; fbKindSet(el, "");
@@ -918,7 +941,8 @@ let tDay = null;  // Daily index (0-based) being edited
 const pending = {};  // col -> value waiting to save
 let pendTimer = null;
 
-function dval(i, col) { if (col.startsWith("s:")) return (ls.get("gl.sore", {})[dayKey(i)] || {})[col.slice(2)] ?? ""; return (D.daily[i] || [])[colIdx(col)] ?? ""; }
+function dval(i, col) { if (i === tDay && col in pending) return pending[col];   // typed, not saved yet (gym note 19 Dec 12:21)
+  if (col.startsWith("s:")) return (ls.get("gl.sore", {})[dayKey(i)] || {})[col.slice(2)] ?? ""; return (D.daily[i] || [])[colIdx(col)] ?? ""; }
 /* soreness: asked only where an answer changes a decision. It is rated for the 3 review groups (the person's top 3
    muscles, see RV_SLOTS; Daily BB, BC, BD), and only on a day that trains them. Soreness alone never holds sets
    (rule R5, see sugOf): it counts only beside a drop in logged performance.
@@ -1378,6 +1402,7 @@ function queueCell(col, val, fEl) {
   if (col.startsWith("s:")) { const all = ls.get("gl.sore", {}), k = dayKey(tDay); all[k] = Object.assign(all[k] || {}, { [col.slice(2)]: val }); ls.set("gl.sore", all); fEl?.classList.add("saved"); updateSecTicks(); return; }
   pending[col] = val; fEl?.classList.remove("saved", "bad"); fEl?.classList.add("saving");
   clearTimeout(pendTimer); pendTimer = setTimeout(saveCells, 500);
+  updateSecTicks();   // gym note 19 Dec 12:21: the rings and ticks move the moment an answer is in, not after the save
 }
 async function saveCells() {
   const i = tDay, r = D0 + i, cols = Object.keys(pending); if (!cols.length) return;
@@ -1404,6 +1429,8 @@ async function refreshDailyRow(i) {
   } catch (_) {}
 }
 function updateSecTicks() {
+  document.querySelectorAll(".tprogr > [class^=c-]").forEach(c => { const k = c.className.slice(2); if (!["morning", "training", "day"].includes(k)) return;
+    const [n, t] = secCount(tDay, k), sv = c.querySelector("svg.tring"), em = c.querySelector("em"); if (sv) sv.outerHTML = tRing(n, t); if (em) em.textContent = n + " of " + t; });
   document.querySelectorAll("details.sec").forEach(d => { const [n, t] = secCount(tDay, d.dataset.sec); const tk = d.querySelector(".tick"), was = tk.classList.contains("ok"); tk.textContent = n + "/" + t; tk.classList.toggle("ok", n === t); if (!was && n === t && t > 0) secFold(d); });
 }
 /* D2: when the last field of an open check-in section is filled, the section folds shut and its tick is stamped, so the
@@ -1611,7 +1638,7 @@ const trueLoad = (x, w) => { const m = machOf(mk(x)), u = m.unit || "kg"; if (w 
   if (m.cal === "scale") return (w * m.ratio + m.start) * sideK(mk(x));   // measured: stack number -> kg
   if (u === "pin" || u === "num") return null;                              // no real weight until measured
   return (u === "lb" ? w * 0.4536 : w) * m.ratio * sideK(mk(x)); };   // a sled or start weight is not counted (only a scale reading adds one)
-const stepFor = (x, L) => { const m = machOf(mk(x)); return m.step || ({ pin: 1, num: 1, lb: 5 })[m.unit] || (isDB(x) ? 2 : (L != null && L < 20 ? 1 : 2.5)); };
+const stepFor = (x, L) => { const m = machOf(mk(x)); return m.step || ({ pin: 1, num: 1, lb: 5 })[m.unit] || (isDB(x) ? 2.5 : (L != null && L < 20 ? 1 : 2.5)); };
 const roundTo = (v, st) => Math.max(st, Math.round(v / st) * st);
 // snap to the loads this machine really has: whole steps away from a load you know exists (a stack of 82, 89, 96 ... is not on a 0-based grid)
 /* Kyle 16 Dec 18:36: some kg-logged machines have a lb stack (step 6.8 kg = 15 lb, 9.1 kg = 20 lb). The kg labels on such a
@@ -1841,9 +1868,12 @@ function evKey(co, x) {
   return "7.1";
 }
 const evChip = (co, x) => { if (!featOn("evidence")) return ""; const k = evKey(co, x), e = EVB[k]; return e ? `<button type="button" class="evchip" data-act="evsum" data-ev="${k}" aria-label="Evidence: book section ${k}, grade ${e[1]}">Book ${k} · Grade ${e[1]}</button>` : ""; };
+// Grade key: one compact row, this grade marked, once per sheet
+const EV_GRADES = [["A", "Strong", "many trials pooled"], ["B", "Moderate", "several good trials"], ["C", "Weak", "small or indirect trials"], ["D", "Expert view", "no direct trial"]];
+const evKeyHtml = g => `<div class="evkey" role="list" aria-label="Evidence grades">${EV_GRADES.map(([k, l, d]) => `<span role="listitem" class="${k === g ? "on" : ""}" title="${d}"><b>${k}</b>${l}</span>`).join("")}</div>`;
 function evSheet(k) {
   const e = EVB[k]; if (!e) return; let el = $("evsheet"); if (!el) { el = document.createElement("div"); el.id = "evsheet"; el.className = "sheet"; document.body.append(el); }
-  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="evclose" aria-label="Close">✕</button><h2>Why the coach says this</h2><span></span></div><div class="sheetbody"><section class="card"><div class="nutlabel">Hypertrophy Encyclopedia, section ${k}</div><h2>${esc(e[0])}</h2><p>${esc(e[2])}</p><p class="sub">Evidence grade ${esc(e[1])}. A means strong (many trials pooled). B means moderate (several good trials). C means weak (small or indirect trials). D means expert reasoning with no direct trial. This is training information, not medical advice.</p><button type="button" class="btn alt full" data-act="evclose">Close</button></section></div>`;
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="evclose" aria-label="Close">✕</button><h2>The research</h2><span></span></div><div class="sheetbody"><section class="card"><div class="nutlabel">Hypertrophy Encyclopedia, section ${k}</div><h2>${esc(e[0])}</h2><p>${esc(e[2])}</p>${evKeyHtml(e[1])}<p class="sub">This is training information, not medical advice.</p><button type="button" class="btn alt full" data-act="evclose">Close</button></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=evsum],[data-act=evclose]"); if (!b) return; ev.stopImmediatePropagation();
@@ -2243,7 +2273,7 @@ async function loadSettingsTab() {
   try { [v, lv] = await getRanges(["'App settings'!A2:C300", "'App settings'!E2"]); setTab = true; } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else return; }
   sheetLayoutV = +((lv || [])[0] || [])[0] || 0;
   if (sheetLayoutV > LAYOUT_V) syncBadge(queue.length ? { code: "old" } : undefined);
-  if (sheetLayoutV < LAYOUT_V && setTab) enqueue([{ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [LAYOUT_V]] }]);
+  if (sheetLayoutV < LAYOUT_V && setTab) enqueueOnce([{ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [LAYOUT_V]] }]);
   setStamp(); const snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}); let ch = false, up = setTab === null;
   const seen = new Set();
   for (const r of v || []) { const k = r && r[0]; if (!k || SET_SKIP.has(k)) continue; seen.add(k); const at = +r[2] || 0;
@@ -2260,7 +2290,7 @@ async function setSync(force) {
   if (setTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "App settings", gridProperties: { rowCount: 300, columnCount: 5, frozenRowCount: 1 } } } }] }); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) return; }
     setTab = true; enqueue([{ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [LAYOUT_V]] }]); }
   const t = ls.get("gl.setT", {}), keys = Object.keys(t).sort();
-  enqueue([{ range: "'App settings'!A1:C1", values: [SET_HEAD] }, { range: `'App settings'!A2:C${keys.length + 1}`, values: keys.map(k => [k, "'" + setVal(k), "'" + t[k]]) }]);   // ' keeps both as text, so Sheets does not turn them into numbers or TRUE
+  enqueueOnce([{ range: "'App settings'!A1:C1", values: [SET_HEAD] }, { range: `'App settings'!A2:C${keys.length + 1}`, values: keys.map(k => [k, "'" + setVal(k), "'" + t[k]]) }]);   // ' keeps both as text, so Sheets does not turn them into numbers or TRUE
 }
 async function loadGyms() {
   if (!settings.sheetId || CV()) return; let v = [];
@@ -2376,6 +2406,10 @@ function varPick(x) {
   const cur = x._var || "";
   return `<details class="vpick"${cur ? " open" : ""}><summary>Variant: <b>${esc(cur ? varLabel(cur) : "Standard")}</b></summary><div class="chips sm">${["", ...ch].map(c => `<button type="button" data-a="var" data-v="${c}" class="${cur === c ? "on" : ""}">${esc(c ? varLabel(c) : "Standard")}</button>`).join("")}</div><p class="sub">Sets saved while a variant is picked get their own PB and score, and don't count for ${esc(nice(x.plain))}.</p></details>`;
 }
+// Remove/Add a set: planned sets in Log col D, this row only; never below the saved sets
+const setMin = x => Math.max(1, loggedSets(x)), sBtn = (a, t) => `<button type="button" class="linkbtn" data-a="${a}">${t}</button>`;
+const setAdj = x => x.lpd === "skip" ? "" : `<div class="setadj">${x.sets > setMin(x) ? sBtn("setless", "Remove a set") : ""}${(x.setsBase ?? x.sets) < REPS.length ? sBtn("setmore", "Add a set") : ""}</div>`;
+function setPlan(x, b) { x.setsBase = x.sets = b; const row = D.log[x.r - 5]; if (row) { row[3] = String(b); ls.set("gl.cache", D); } enqueue([{ range: `Log!D${x.r}`, values: [[b]] }]); }
 function card(x, i) {
   const ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1], mods = modsOf(x.name), fin = mods.includes("LP") ? "LP" : mods.includes("SH") ? "SH" : null;
   const p = prog[x.plain] || {}, rs = dayRows(week, day), inSS = ss && slides(rs).some(g => g.length > 1 && g.includes(x));
@@ -2420,6 +2454,7 @@ function card(x, i) {
     <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
     if (k === Math.max(1, n) - 1) h += finRow(x);
   }
+  h += setAdj(x);
   if (x._fresh != null) h += freshAsk(x);
   const r3h = r3Box(x); h += r3h;
   if (x._bump && !r3h) h += `<div class="bump ${x._bump.up ? "up" : "down"}"><span>${esc(x._bump.msg)}</span><button type="button" data-a="bump" data-w="${x._bump.w}">Use ${esc(fmtL(mk(x), x._bump.w))}</button><button type="button" class="bumpx" data-a="bumpx" aria-label="Keep my load">✕</button></div>`;
@@ -2710,7 +2745,7 @@ function viewTrain() {
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button>${sessFinished(week, day) && sdOpen.has(sessKey()) ? `<button type="button" class="btn alt full" data-act="sdback" style="margin-top:10px">Back to the recap</button>` : `<button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button>`}</section>`;
   // Kyle 18 Dec 19:20: a finished session opened again from the recap says so, and has a way back to the recap
   const sdBack = rs.length && sessFinished(week, day) && sdOpen.has(sessKey()) ? `<div class="sdbackbar"><span>This session is finished. You can still change sets.</span><button type="button" class="btn" data-act="sdback">Back to the recap</button></div>` : "";
-  $("view").innerHTML = rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b> ${g.length > 2 ? `Giant set: one set of ${g.map(y => esc(shortName(y))).join(", then ")}, with no rest between. Then rest. Repeat.` : `One set of ${esc(shortName(g[0]))}, straight into one set of ${esc(shortName(g[1]))}, then rest. Repeat. <button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
+  $("view").innerHTML = rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b><span>with ${g.slice(1).map(y => esc(shortName(y))).join(" and ")}</span>${g.length > 2 ? "" : `<button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
   const deck = $("deck"); if (!deck) return;
   deck.scrollLeft = curEx * deck.clientWidth;
   requestAnimationFrame(() => $("exstrip")?.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
@@ -4058,6 +4093,8 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.206.0", "2026-12-19", "The superset banner is one short line, so the first card starts higher."],
+  ["1.205.0", "2026-12-19", "You can remove a set from an exercise, or add one back."],
   ["1.196.0", "2026-12-19", "Setup on a computer asks the same questions as the phone, with your Today screen filling in beside it."],
   ["1.195.0", "2026-12-19", "The You page now has a profile card at the top, and the load box shows a Held tag when the coach keeps your load."],
   ["1.194.0", "2026-12-19", "The feedback box shows the kinds again, with a mic in the text box to speak your note."],
@@ -4661,6 +4698,8 @@ document.addEventListener("click", async ev => {
     enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AR${r}`, values: [Array(15).fill("")] }]);
     return;
   }
+  if (a === "setmore") { setPlan(x, Math.min(REPS.length, (x.setsBase ?? x.sets) + 1)); return render(); }
+  if (a === "setless") { const b0 = x.setsBase ?? x.sets, n = x.sets; let b = b0; do { x.setsBase = --b; applyMode(); } while (x.sets >= n && b > setMin(x)); setPlan(x, x.sets < n ? b : b0); return render(); }
   if (a === "var") { x._var = b.dataset.v || ""; rerender(); return; }
   if (a === "setupedit") { x._sedit = !x._sedit; rerender(); return; }
   if (a === "setupsave") { const box = b.closest(".setupedit"), v = SETUP_F.map(([k, l]) => { const t = box.querySelector(`[data-sf="${k}"]`).value.trim().replace(/[·|]/g, " "); return t ? (k === "other" ? t : l + " " + t) : ""; }).filter(Boolean).join(" · ");
@@ -6363,6 +6402,10 @@ async function obFinish(quick) {
       settings.wdays = ob.wdays.slice(); settings.startDate = ob.start;
       const tr = tgtRow("Week 1 start");
       if (tr) { D.targets[tr - 1][1] = ob.start; ls.set("gl.cache", D); digest(); enqueue([{ range: `Targets!B${tr}`, values: [[ob.start]] }]); }
+      // the sheet template names Mon..Sat in Program col B, and codeDays() reads col B before their days: put their days there
+      const to = trainOrder(), put = [];
+      if (to) (D.prog || []).forEach((v, i) => { const c = String(v?.[0] || "").trim(); if (/^D[1-6]$/.test(c)) { v[1] = WDN3[to[c[1] - 1]] || ""; put.push({ range: `Program!B${i + 5}`, values: [[v[1]]] }); } });
+      if (put.length) { cdCache = null; ls.set("gl.cache", D); enqueue(put); }
     }
     if (ob.gender) genderSet(ob.gender); if (ob.std && !["male", "female"].includes(ob.gender)) settings.std = ob.std;
     if (settings.nutri == null) settings.nutri = "auto";   // new people: calories and macros follow their answers
@@ -9043,7 +9086,7 @@ const stepGoal = () => +settings.stepGoal || ({ desk: 7000, some: 8000, most: 10
 let cdLoading = false;
 async function loadCardio() {
   if (cdLoading) return; cdLoading = true;
-  try { const [v] = await getRanges(["Cardio!A2:J1000"]); D.cardio = v || []; } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  try { const [v] = await getRanges(["Cardio!A2:J1000"]); D.cardio = v || []; queueOnto(D); } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
   cdLoading = false; ls.set("gl.cache", D); nutriApply(); if (route === "plan") render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
