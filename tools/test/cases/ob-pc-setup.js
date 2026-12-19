@@ -12,7 +12,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   const go = async () => { await p.click("#onboard .op-page:not(.leaving) #obpGo"); await W(); };
   const dis = () => p.evaluate(() => document.querySelector("#onboard .op-page:not(.leaving) #obpGo").disabled);
   ok(await p.evaluate(() => !!document.querySelector("#onboard.obpc .op-rail") && document.querySelectorAll("#onboard .op-rs").length === 10), "PC setup shows, with a rail of 10 pages");
-  ok(await p.evaluate(() => [...document.querySelectorAll("#onboard .op-rs b")].map(b => b.textContent).join("|")) === "About you|Body and day|Goals|Muscle order|Your week|Plan|Start and gym|How it coaches|This computer|Done", "rail lists the 10 pages in the phone order");
+  ok(await p.evaluate(() => [...document.querySelectorAll("#onboard .op-rs b")].map(b => b.textContent).join("|")) === "About you|Body and day|Goals|Muscle order|Your week|Plan|Start, gym, wearable|How it coaches|This computer|Done", "rail lists the 10 pages in the phone order");
   await go(); ok(/Step 1 of 10/.test(await kick()), "page 1 of 10");
   await p.fill("#obpName", "Sam Test"); await p.click('[data-pk=gender][data-v=nonbinary]'); await W(200);
   ok(await p.evaluate(() => !document.getElementById("obpStd").hidden), "Non-binary asks men's or women's standards");
@@ -49,6 +49,9 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   await go(); ok(/Step 7/.test(await kick()) && !!(await h.ev("ob.start")), "page 7: start day picked by default");
   await p.fill("#obpGym", "PureGym Leeds"); await W(100); ok((await h.ev("ob.gym")) === "PureGym Leeds", "gym name is kept");
   ok(await p.evaluate(() => !!document.querySelector("[data-pa=gymfind]")), "Find it for me is there");
+  ok(await dis(), "page 7: Continue waits for the wearable answer");
+  await p.click('[data-pk=wear][data-v="Garmin"]'); await W(100);
+  ok(!(await dis()) && /import your Garmin data in Me/.test(await p.evaluate(() => document.querySelector("#obpWearTip").textContent)), "page 7: a wearable pick shows its tip and Continue is on");
   await go(); ok(/How the app\s*coaches you/i.test(await p.evaluate(() => document.querySelector("#onboard .op-page:not(.leaving) h1").textContent)), "page 8: How the app coaches you");
   await go(); ok(/Set up this computer/i.test(await p.evaluate(() => document.querySelector("#onboard .op-page:not(.leaving) h1").textContent)), "page 9: this computer");
   ok(await p.evaluate(() => /Cast, save, and share › Install page as app/.test(document.querySelector("#onboard .op-rows").textContent)), "Chrome gets Chrome's own install steps");

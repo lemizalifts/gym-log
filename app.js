@@ -704,6 +704,9 @@ function codeDays() {
   if (m && (!Object.keys(m).length || new Set(Object.values(m)).size !== Object.keys(m).length)) m = null;
   cdCache = { p: D?.prog, m }; return m;
 }
+/* the weekday name for a session of a NEW plan with n sessions: their own week (wdays) decides, not the old plan's col B
+   (a 2-day plan written over a Mon..Sat plan kept Mon and Tue for Sat and Sun). The owner's sheet (no wdays) keeps wdName. */
+const newDayName = (c, n) => { const to = trainOrder(n); return to ? WDN3[to[+String(c).slice(1) - 1]] || "" : wdName(c); };
 const wdName = c => { const m = codeDays(); if (m && m[c] != null) return WDN3[m[c]]; const o = trainOrder(); if (!o) return WD[c] || ""; return WDN3[o[+String(c).slice(1) - 1]] || ""; };
 // A plan with fewer than 6 days (a friend's own 3-day plan) has no rows for D4-D6: those codes are left out, so Train shows
 // no blank day buttons and Program no empty days. A sheet with no plan rows at all keeps all 6, as before. With their own
@@ -4346,7 +4349,7 @@ function viewMe() {
     <div class="f wide" data-k="desktop website layout phone layout computer pc"><label>Layout on this computer<span class="u">Website uses the side bar and wide pages. Phone shows the app as it looks on a phone. This only changes this computer.</span></label><div class="chips eq" style="--n:2">${[["0", "Website"], ["1", "Phone"]].map(([v, l]) => `<button type="button" data-act="phonelay" data-v="${v}" class="${String(+!!ls.get("gl.phonelay", false)) === v ? "on" : ""}">${l}</button>`).join("")}</div></div>` : ""}`);
   h += meSec("access", accSub(), accRows());
   h += meSec("gyms", gyms().length ? gyms().length + (gyms().length === 1 ? " gym" : " gyms") + " · kept in your sheet" : "None yet", gymRows());
-  h += meSec("wear", esc(src || "Not set"), `
+  h += meSec("wear", esc(src === "Other" && settings.sourceName ? settings.sourceName : src || "Not set"), `
     <div class="f wide" data-k="whoop garmin fitbit apple watch device tracker"><label>Your wearable${src === "None" ? `<span class="u">Recovery and sleep-stage fields are hidden on Today.</span>` : ""}</label><div class="chips" data-set="source">${WEAR_SRC.map(v => `<button type="button" data-v="${v}" class="${src === v ? "on" : ""}">${v}</button>`).join("")}</div></div>
     ${wh ? `<div class="f" data-k="import sync zip export ${esc(src)} sleep recovery"><label>Import ${esc(src)} data<span class="u">Fills ${esc(wh.fills)}. Keeps what you typed.</span></label><label class="btn alt">Choose zip<input id="whoopFile" type="file" accept=".zip,.csv,.json" hidden></label>
       <div class="fx">${how(wh.get, "How to get the zip")}</div><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>`
@@ -5814,7 +5817,7 @@ const GOALS = [
   ["mobility", "Mobility", "Move freely through full range", '<path d="M12 4v4M8 21l4-8 4 8M5 10l7 2 7-2"/><circle cx="12" cy="3" r="1"/>']
 ];
 const OB_MUSCLES = ["Chest", "Back", "Shoulders", "Quads", "Glutes", "Hamstrings", "Biceps", "Triceps", "Calves", "Abs"];
-const OB = ["hello", "name", "gender", "age", "height", "weight", "act", "goals", "focus", "prio", "exp", "sched", "split", "start", "gym", "why", "phone", "done"];
+const OB = ["hello", "name", "gender", "age", "height", "weight", "act", "goals", "focus", "prio", "exp", "sched", "split", "start", "gym", "wear", "why", "phone", "done"];
 // pages where one tap answers and moves on: no Continue button (a second tap on it skipped a page)
 const OB_AUTO = ["gender", "act", "focus", "exp", "start"];
 // activity outside training (for the calorie target): steps a day is the plain measure people know
@@ -5864,6 +5867,12 @@ function splitRecs(exp, days, mins, prio) {
   return out.slice(0, 3);
 }
 const WEAR_SRC = ["None", "Whoop", "Garmin", "Fitbit", "Apple Watch", "Other"];
+/* setup asks about a wearable (Kyle 19 Dec 18:53): the answer sets Me › Wearable, so wearable boxes show only to people who have one.
+   The tip under the pick says what the app does with it. Phone page "wear" and the PC page "Start and gym" use both. */
+const OB_WEAR = [["None", "No wearable", "I don't wear a tracker"], ["Whoop", "Whoop", ""], ["Garmin", "Garmin", ""], ["Fitbit", "Fitbit", ""], ["Apple Watch", "Apple Watch", ""], ["Other", "Other", "Type its name below"]];
+const obWearTip = (w, other) => !w ? "" : w === "None" ? "Today shows only the boxes you fill in yourself. If you get a wearable later, add it in Me › Wearable."
+  : WEAR_HOW[w] ? `You can import your ${w} data in Me › Wearable. It fills ${WEAR_HOW[w].fills}. You can also paste each day's numbers on Today.`
+  : `You can paste your numbers from the ${w === "Other" ? (other || "").trim() || "wearable's" : w} app on Today, or import a CSV file of its data in Me › Wearable.`;
 let ob = null, obInstall = null;
 const obKeep = () => { if (ob && !ls.get("gl.onboarded") && ls.get("gl.settings")) ls.set("gl.obDraft", ob); };   // not after sign-out cleared the phone
 addEventListener("pagehide", obKeep); document.addEventListener("visibilitychange", () => { if (document.hidden) obKeep(); });
@@ -6266,7 +6275,8 @@ function showOnboarding() {
     goals: [...(settings.goals || [])], skin: settings.skin || "nut",
     prio: (settings.priority || []).filter(m => OB_MUSCLES.includes(m)).concat(OB_MUSCLES.filter(m => !(settings.priority || []).includes(m))),
     exp: settings.exp || "", days: settings.days || 0, mins: settings.mins || 0, split: settings.split || "",
-    act: settings.activity || "", age: Math.max(AGE_MIN, num(settings.age) || 30), guard: !!settings.ageOk?.guardian, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "" };
+    act: settings.activity || "", age: Math.max(AGE_MIN, num(settings.age) || 30), guard: !!settings.ageOk?.guardian, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "",
+    wear: settings.source || "", wearOther: settings.sourceName || "" };
   if (!ob.wdays.length && ob.days) ob.wdays = (SPLIT_DAYS[ob.days] || []).slice();
   if (!ls.get("gl.onboarded")) Object.assign(ob, ls.get("gl.obDraft", {}), { t: 0, building: false });   // a reload mid-setup keeps the answers and the step
   let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
@@ -6290,6 +6300,7 @@ function obValid() {
   if (k === "act") return !!ob.act;
   if (k === "start") return !!ob.start;
   if (k === "split") return !!ob.split;
+  if (k === "wear") return !!ob.wear;
   return true;
 }
 function obFoot() {
@@ -6461,6 +6472,10 @@ function obPage() {
     ${st(2, `<input id="obGym" class="obbig" type="text" maxlength="40" autocapitalize="words" enterkeyhint="next" placeholder="Gym name" value="${esc(ob.gym || "")}" aria-label="Gym name">`)}
     ${st(3, `<div class="obrow"><div><b>Find it for me</b><span>${ob.gymPos ? "Got it. Only this gym's spot is saved, on your phone." : ob.gymPos === null ? "Couldn't find you. The name is enough." : "Uses your location once now, then only while the app is open."}</span></div><button type="button" class="obsmall" data-ob="gymfind">${ob.gymPos ? "✓" : "Find"}</button></div>`)}
     ${st(4, `<p class="obnote">Optional. Leave it empty to skip.</p>`)}`;
+  if (k === "wear") return `${st(0, `<h1>Do you use a wearable?</h1>`)}${st(1, `<p class="oblead">A watch, ring or band that tracks sleep or heart rate. The app then shows only the boxes that fit you.</p>`)}
+    ${st(2, `<div class="oblist" data-obwear="1">${OB_WEAR.map(([v, l, d]) => `<button type="button" class="obopt${d ? " two" : ""} ${ob.wear === v ? "on" : ""}" data-v="${v}" aria-pressed="${ob.wear === v}"><span>${l}${d ? `<small>${d}</small>` : ""}</span><i></i></button>`).join("")}</div>`)}
+    ${st(3, `<input id="obWearO" class="obbig${ob.wear === "Other" ? "" : " hide"}" type="text" maxlength="30" autocapitalize="words" placeholder="Name of your wearable (optional)" value="${esc(ob.wearOther || "")}" aria-label="Name of your wearable">`)}
+    ${st(4, `<p class="obtip${ob.wear ? "" : " hide"}" id="obWearTip" role="status"><b>Tip</b>${esc(obWearTip(ob.wear, ob.wearOther))}</p>`)}`;
   if (k === "why") {
     const how = (ic, t, d) => `<div class="obhow"><svg viewBox="0 0 24 24">${ic}</svg><div><b>${t}</b><span data-obtype>${d}</span></div></div>`;
     return `${st(0, `<h1>How the app<br><span class="hl">coaches you</span></h1>`)}
@@ -6605,6 +6620,7 @@ async function obFinish(quick) {
     if (ob.gender) genderSet(ob.gender); if (ob.std && !["male", "female"].includes(ob.gender)) settings.std = ob.std;
     if (settings.nutri == null) settings.nutri = "auto";   // new people: calories and macros follow their answers
   }
+  if (!quick && ob.wear) { sourceSet(ob.wear); settings.sourceName = ob.wear === "Other" ? String(ob.wearOther || "").trim().slice(0, 30) : ""; saveSettings(); }   // the setup answer (phone page "wear", PC page "Start and gym")
   if (!settings.source && !ls.get("gl.onboarded")) sourceSet("None");   // new people only: an existing log keeps its fields
   // new people read the privacy page at sign-in and have no earlier coach rules to compare with, so neither shows as "changed" or "new"
   if (!quick && !ls.get("gl.onboarded")) { ls.set("gl.privacySeen", PRIVACY_AT); ls.set("gl.notesSeen", CFG.version || "0"); }
@@ -6643,12 +6659,13 @@ const obpLoad = () => obpApi ? Promise.resolve(true) : new Promise(res => {
   const s = document.createElement("script"); s.src = "obpc.js?v=" + (CFG.version || "");
   s.onload = () => { try {
     obpApi = window.GN_OBPC({ get ob() { return ob; }, get obInstall() { return obInstall; }, set obInstall(v) { obInstall = v; }, get reduceMotion() { return reduceMotion; },
-      $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, SKINS, SPLITS, SPLIT_DAYS, WDN3,
+      $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, SKINS, SPLITS, SPLIT_DAYS, WDN3,
       applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx });
     res(true); } catch (e) { res(false); } };
   s.onerror = () => res(false); document.head.append(s); });
 document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.id === "obName" && ob) { ev.preventDefault(); obGo(1); } });
-document.addEventListener("input", ev => { if (ev.target.id === "obGym" && ob) ob.gym = ev.target.value; });
+document.addEventListener("input", ev => { if (ev.target.id === "obGym" && ob) ob.gym = ev.target.value;
+  if (ev.target.id === "obWearO" && ob) { ob.wearOther = ev.target.value; const t = $("obWearTip"); if (t) t.innerHTML = "<b>Tip</b>" + esc(obWearTip(ob.wear, ob.wearOther)); } });
 document.addEventListener("click", ev => {
   const b = ev.target.closest("#onboard button"); if (!b || !ob) return;
   ev.stopImmediatePropagation();
@@ -6677,6 +6694,9 @@ document.addEventListener("click", ev => {
   const nb = b.closest("[data-obn]"); if (nb) { haptic("tap");
     if (nb.dataset.obn === "days") { ob.wdays = (SPLIT_DAYS[+b.dataset.v] || []).slice(); pop(); return syncDays(); }
     ob[nb.dataset.obn] = +b.dataset.v; nb.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); const ss = $("obSched"); if (ss) ss.innerHTML = obSchedTxt(); obFoot(); return; }
+  if (b.closest("[data-obwear]")) { ob.wear = b.dataset.v; haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => { q.classList.toggle("on", q === b); q.setAttribute("aria-pressed", String(q === b)); }); pop();
+    const o = $("obWearO"), t = $("obWearTip"); if (o) o.classList.toggle("hide", ob.wear !== "Other"); if (t) { t.innerHTML = "<b>Tip</b>" + esc(obWearTip(ob.wear, ob.wearOther)); t.classList.remove("hide"); }
+    if (ob.wear === "Other" && o && !DSK) o.focus(); obFoot(); return; }
   if (b.dataset.split) { ob.split = b.dataset.split; haptic("tap"); $("onboard").querySelectorAll(".obsplit").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); return; }
   if (b.closest("[data-obstd]")) { ob.std = b.dataset.v; haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); obFoot(); setTimeout(() => ob && OB[ob.step] === "gender" && obGo(1), 280); return; }
   const u = b.closest("[data-obu]"); if (u) { if (ob[u.dataset.obu] === b.dataset.v) return; ob[u.dataset.obu] = b.dataset.v; haptic("tap"); return obShow(true); }
@@ -8844,7 +8864,7 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   order.forEach((sl, k) => {
     const x = sl.x, plain = stripTags(x.name), g = x.group || guessGroup(x.name), e = lib.find(v => v.name === plain) || lib.find(v => v.name === libMatch(plain));
     const cred = e ? e.cred.slice(0, 19) : Array.from({ length: 19 }, (_, c) => (PB_GROUPS[g] || []).includes(c) ? 1 : "");
-    prog.push([sl.code, wdName(sl.code), k === 0 || order[k - 1].code !== sl.code ? sl.s.name : "", x.name, ...altsFor(e, sl.s), setsAt(1, sl), setsAt(3, sl), setsAt(5, sl), setsAt(7, sl), dl ? setsAt(dl, sl) : Math.max(1, Math.ceil(x.sets / 2)),
+    prog.push([sl.code, newDayName(sl.code, base.sessions.length), k === 0 || order[k - 1].code !== sl.code ? sl.s.name : "", x.name, ...altsFor(e, sl.s), setsAt(1, sl), setsAt(3, sl), setsAt(5, sl), setsAt(7, sl), dl ? setsAt(dl, sl) : Math.max(1, Math.ceil(x.sets / 2)),
       String(x.reps), String(x.rir ?? ""), x.rest || "", "", "", plain, g, "", "", ...cred.map(v => v === 0 ? "" : v)]);
   });
   for (let w = 1; w <= chk.weeks; w++) order.forEach((sl, k) => {
@@ -8911,7 +8931,7 @@ function viewImport() {
     ${imp && imp.msg ? `<p class="fx">${esc(imp.msg)}</p>` : ""}</section>
     ${impPreview(p, chk)}`;
 }
-const impPreview = (p, chk) => p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(wdName("D" + planDays(p.weeks[0].sessions)[si]))} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b><span>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}</span></div>`).join("")}</div></section>`).join("")}
+const impPreview = (p, chk) => p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(newDayName("D" + planDays(p.weeks[0].sessions)[si], p.weeks[0].sessions.length))} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b><span>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}</span></div>`).join("")}</div></section>`).join("")}
       <section class="card">${chk.err ? `<p class="msg warn">${esc(chk.err)}</p>` : `${chk.warn.map(t => `<p class="msg warn">${esc(t)}</p>`).join("")}<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>`  : "";
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=impscan],[data-act=impuse],[data-act=pbuse]"); if (!b) return; ev.stopImmediatePropagation();

@@ -23,7 +23,7 @@ const body = h => h.page.evaluate(() => { if (!document.getElementById("qaNoCaps
   const ph = await open(Object.assign({}, friend.opt)); let t = "";
   for (let i = 0; i < 40; i++) { const k = await ph.ev("typeof ob !== 'undefined' && ob ? OB[ob.step] : null"); if (!k) break;
     await ph.page.waitForTimeout(300); t += "\n" + await body(ph);
-    await ph.ev(`ob && Object.assign(ob, { name: ob.name || "Sam", gender: ob.gender || "male", age: 24, goals: ob.goals.length ? ob.goals : ["muscle"], exp: ob.exp || "new", wdays: ob.wdays.length ? ob.wdays : [1, 3, 5], mins: ob.mins || 60, act: ob.act || "light", hu: "cm", wu: "kg", start: OB[ob.step] === "start" ? isoDay(obStarts()[1] || obStarts()[0]) : ob.start, split: ob.split || "fb3" }) && obFoot()`);
+    await ph.ev(`ob && Object.assign(ob, { name: ob.name || "Sam", gender: ob.gender || "male", age: 24, goals: ob.goals.length ? ob.goals : ["muscle"], exp: ob.exp || "new", wdays: ob.wdays.length ? ob.wdays : [1, 3, 5], mins: ob.mins || 60, act: ob.act || "light", hu: "cm", wu: "kg", start: OB[ob.step] === "start" ? isoDay(obStarts()[1] || obStarts()[0]) : ob.start, split: ob.split || "fb3", wear: ob.wear || "None" }) && obFoot()`);
     await ph.page.evaluate(() => document.getElementById("obGo")?.click()); await ph.page.waitForTimeout(400); }
   await ph.page.waitForTimeout(800);
   for (const r of ["today", "train", "progress"]) { await ph.page.evaluate(x => { location.hash = "#" + x; }, r); await ph.page.waitForTimeout(300); t += "\n" + await body(ph); }
