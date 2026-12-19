@@ -2389,5 +2389,5 @@ html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.
 .sbdnow.none b{font-size:15px}
 .cdwk{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;align-items:end;height:120px;margin:10px 0 4px}
 .cdwk span{display:grid;grid-template-rows:1fr auto;height:100%;gap:4px;text-align:center}
-.cdwk i{align-self:end;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--orange) 45%,var(--soft))}.cdwk .now i{background:var(--orange)}
+.cdwk{--cc:light-dark(#0B8A90,#19D3DA)}.cdwk i{align-self:end;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--cc) 45%,var(--soft))}.cdwk .now i{background:var(--cc)}
 .cdwk em{font:600 10px Inter,sans-serif;font-style:normal;color:var(--mut)}
