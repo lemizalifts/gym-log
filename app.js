@@ -5690,6 +5690,8 @@ function splitRecs(exp, days, mins, prio) {
 }
 const WEAR_SRC = ["None", "Whoop", "Garmin", "Fitbit", "Apple Watch", "Other"];
 let ob = null, obInstall = null;
+const obKeep = () => { if (ob && !ls.get("gl.onboarded") && ls.get("gl.settings")) ls.set("gl.obDraft", ob); };   // not after sign-out cleared the phone
+addEventListener("pagehide", obKeep); document.addEventListener("visibilitychange", () => { if (document.hidden) obKeep(); });
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); obInstall = e; });
 
 /* haptics: Android has navigator.vibrate. iPhone Safari (iOS 18+) gives a light tap when a switch checkbox toggles,
@@ -6087,6 +6089,7 @@ function showOnboarding() {
     exp: settings.exp || "", days: settings.days || 0, mins: settings.mins || 0, split: settings.split || "",
     act: settings.activity || "", age: Math.max(AGE_MIN, num(settings.age) || 30), guard: !!settings.ageOk?.guardian, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "" };
   if (!ob.wdays.length && ob.days) ob.wdays = (SPLIT_DAYS[ob.days] || []).slice();
+  if (!ls.get("gl.onboarded")) Object.assign(ob, ls.get("gl.obDraft", {}), { t: 0, building: false });   // a reload mid-setup keeps the answers and the step
   let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
   el.classList.remove("obpc");
   if (obpOn() && !obpFail) { obpLoad().then(okPc => { if (!ob) return; if (okPc) { obpApi.obpStart(el); requestAnimationFrame(() => el.classList.add("on")); } else { obpFail = true; showOnboarding(); } }); return; }   // PC: the wide setup (D43); if obpc.js cannot load, the phone setup
@@ -6429,7 +6432,7 @@ async function obFinish(quick) {
     el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
   // a picked split opens the block builder with the answers filled in (it does not save anything by itself)
   if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), lay: ob.split, mins: ob.mins || 60, pri: [...new Set(ob.prio.map(m => PRI_LABEL[m]).filter(Boolean))].slice(0, 3) })); pb = null; }
-  ob = null; haptic("ok");
+  ob = null; ls.del("gl.obDraft"); haptic("ok");
   el.classList.add("bye"); el.classList.remove("on"); setTimeout(() => el.remove(), 450);
   if (w != null) setTodayWeight(w);
   nutriApply();
