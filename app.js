@@ -4119,6 +4119,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.218.0", "2026-12-19", "Patch Notes has a Summary button that sums up the notes by what you do."],
   ["1.217.0", "2026-12-19", "Today ends at the tab bar, the active tab is a lit block, an Ill tag marks the plan while you are ill, and a set that does not save shows Retry on its button."],
   ["1.216.0", "2026-12-19", "Paste stats can copy a prompt to ask your watch app's coach for the numbers."],
   ["1.206.0", "2026-12-19", "The superset banner is one short line, so the first card starts higher."],
@@ -4159,11 +4160,31 @@ const PATCH_NOTES = [   // [version, date, note]: newest first; one short senten
   ["1.150.0", "2026-12-18", "Spotify is removed."],
   ["1.149.0", "2026-12-18", "Me > App and account can export or delete all your data."]
 ];
+// Kyle 19 Dec 14:52: the Summary groups the notes by what a user does. Rewrite it at each release that adds a user-visible note.
+const PATCH_SUM = [
+  "Today: four progress rings, your day as a timeline, and Paste stats, with a prompt to copy into Whoop or another watch app.",
+  "Train: your finish time, Remove a set and Add a set, a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each coach line.",
+  "Progress: hard sets per muscle this week, your records in one strip, and 14 review cards on your week.",
+  "Plan: your days as cards that you hold to move, and plans for Sport and Mobility goals.",
+  "Setup: your week is built from the muscles you rank first, a computer asks the same questions, and you can start from an Excel file.",
+  "Feedback: speak a note instead of typing it.",
+  "Your data: the app opens only the sheet you pick, backs it up each week, and can export or delete all of it."
+];
+let pnShort = false;
+// the line under the title says what is shown: the summary's own count while it is open (Kyle 19 Dec 15:01)
+const patchSub = () => pnShort ? `${PATCH_SUM.length} summary notes` : (nw => nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "What changed in the app")(patchNew());
+// Kyle 19 Dec 14:56: the summary should feel built on the tap: the notes fold away, a short placeholder pulses, then the lines come in one by one
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=pnshort]"), el = b && b.closest(".pnotes"); if (!el) return; pnShort = !pnShort; const sub = document.querySelector("[data-ms=patch] > summary .sub"); if (sub) sub.innerHTML = patchSub();
+  if (!pnShort || reduceMotion || !el.animate) { el.outerHTML = patchBody(); return; }
+  b.disabled = true; el.querySelectorAll(".pnday").forEach((d, k) => d.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-10px) scaleY(.5)" }], { duration: 240, delay: Math.min(k, 6) * 25, easing: "ease-in", fill: "forwards" }));
+  setTimeout(() => { el.innerHTML = `<div class="pnwait" aria-label="Summary">${"<i></i>".repeat(3)}</div>`;
+    setTimeout(() => { el.outerHTML = patchBody(); document.querySelectorAll(".pnsum li").forEach((li, k) => li.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: k * 130, easing: "ease-out", fill: "backwards" })); }, 520); }, 300);
+});
 const patchNew = () => PATCH_NOTES.filter(n => verNum(n[0]) > verNum(ls.get("gl.patchSeen", "0"))).length;
 function patchBody() {
   const days = []; for (const n of PATCH_NOTES) { const d = days[days.length - 1]; if (d && d[0] === n[1]) d[1].push(n); else days.push([n[1], [n]]); }
   const seen = verNum(ls.get("gl.patchSeen", "0"));
-  return `<div class="pnotes" data-k="patch notes updates new changes what's new version">${days.map(([d, ns]) => `<div class="pnday"><h3>${esc(new Date(d + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}</h3><ul>${ns.map(n => `<li${verNum(n[0]) > seen ? ` class="pnnew"` : ""}>${esc(n[2])}</li>`).join("")}</ul></div>`).join("")}</div>`;
+  return `<div class="pnotes" data-k="patch notes updates new changes what's new version"><button type="button" class="linkbtn pnsw" data-act="pnshort">${pnShort ? `Show all ${PATCH_NOTES.length} notes` : "Summary"}</button>${pnShort ? `<ul class="pnsum">${PATCH_SUM.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : days.map(([d, ns]) => `<div class="pnday"><h3>${esc(new Date(d + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}</h3><ul>${ns.map(n => `<li${verNum(n[0]) > seen ? ` class="pnnew"` : ""}>${esc(n[2])}</li>`).join("")}</ul></div>`).join("")}</div>`;
 }
 function myCoachNotes() {
   const gs = settings.goals || [], has = t => t === "all" || gs.includes(t) || (t === "nutri" && settings.nutri === "auto") || (t === "cplan" && !!settings.cplan)
@@ -4240,7 +4261,7 @@ function viewMe() {
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
   h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein. Turn off what you never track.</p><p class="sub">Fields with a note in brackets are extras. Track them if you like them: the coach does not use them, and an import still saves them when they are off.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}${EXTRA_F[f[0]] ? ` <small>(${esc(EXTRA_F[f[0]])})</small>` : ""}</button>`).join("")}</div>`).join("")}</div>`);
-  { const nw = patchNew(); h += meSec("patch", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "What changed in the app", patchBody()); }
+  h += meSec("patch", patchSub(), patchBody());
   { const ns = myCoachNotes(), nw = ns.filter(n => verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0"))).length;
     if (ns.length) h += meSec("coachlog", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "Rule changes that touch your goals", `<p class="sub" data-k="coach changes rules notes">Changes to the coach rules that touch your goals or what you track. Other changes are left out.</p><div class="cnlist">${ns.map(n => `<div class="cn${verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0")) ? " new" : ""}" data-k="coach changes ${esc(n[3])}"><b>${esc(n[0])} · ${esc(fmtDate(new Date(n[1] + "T00:00:00")))}</b><p>${esc(n[3])}</p></div>`).join("")}</div>`); }
   h += meSec("practice", "Learn the buttons with nothing saved", `<div class="f wide" data-k="practice session guided tutorial learn how to"><label>Practice session<span class="u">A guided session with light weights. Nothing goes to your sheet, and ending it puts everything back.</span></label><button type="button" class="btn alt full" data-act="pracgo">Start a practice session</button></div>`);
@@ -6357,8 +6378,10 @@ function obWheel(id, v) {
     else { const t = Math.max(78, Math.min(551, g("wst") * 14 + g("wsl"))); ob.wkg = t * 0.45359237; obSnap("wst", "wsl", t, 14); } }   // 78 to 551 lb = the 35 to 250 kg of the kg wheel
   const r = $("obRead"); if (r) r.textContent = OB[ob.step] === "height" ? hLabel(ob.hcm, ob.hu) : wLabel(ob.wkg, ob.wu);
 }
-function obSnap(a, b, t, n) {   // a clamped two-wheel answer (ft/in, st/lb): turn the wheels back to it, so they agree with the readout
-  [[a, Math.floor(t / n)], [b, t % n]].forEach(([id, v]) => { const w = $("wh_" + id), k = [...w.querySelectorAll(".wi")].findIndex(x => +x.textContent === v); if (k >= 0 && !w.querySelectorAll(".wi")[k].classList.contains("on")) w.scrollTo({ top: k * WH, behavior: "smooth" }); });
+function obSnap(a, b, t, n, go = 0) {   // a clamped two-wheel answer (ft/in, st/lb): turn the wheels back to it, so they agree with the readout
+  let off = 0; [[a, Math.floor(t / n)], [b, t % n]].forEach(([id, v]) => { const w = $("wh_" + id); if (!w) return; const k = [...w.querySelectorAll(".wi")].findIndex(x => +x.textContent === v); if (k >= 0 && !w.querySelectorAll(".wi")[k].classList.contains("on")) { off = 1; w.scrollTo({ top: k * WH, behavior: go < 2 ? "smooth" : "auto" }); } });
+  // a flick that is still settling can stop the smooth turn: look again, and on the last try jump without animation
+  clearTimeout(obSnap.t); if (off && go < 2) obSnap.t = setTimeout(() => obSnap(a, b, t, n, go + 1), 450);
 }
 function obShow(swap) {
   const stage = $("obStage"); if (!stage) return;
