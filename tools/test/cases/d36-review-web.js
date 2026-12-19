@@ -15,6 +15,7 @@ const { open, check } = require('../lib.js');
   check('Continue is in the review card header (top right)', r.go && r.go.x > r.rv.x + r.rv.w / 2 && r.go.y < r.rv.y + 80, r.go);
   check('privacy note is at the bottom of the page', !r.priv || r.priv.y + r.priv.h >= r.last - 2, { priv: r.priv, last: r.last });
   check('side bar shows the logo next to Gym Nut', r.logo && /Gym Nut/.test(r.brand), r.brand);
+  check('the logo is in the offline cache list (sw.js), so it shows offline', /"\.\/icons\/mark\.svg"/.test(require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', 'sw.js'), 'utf8')));
   await h.page.setViewportSize({ width: 390, height: 844 }); await h.page.waitForTimeout(600);
   const p = await h.page.evaluate(() => { const g = document.querySelector('#view .greet span'); return { dsk: document.documentElement.classList.contains('dsk'), side: !!document.getElementById('side'), font: g && getComputedStyle(g).fontSize }; });
   check('phone: no PC layout, greeting keeps its phone size', !p.dsk && !p.side && (!p.font || parseFloat(p.font) < 40), p);

@@ -2088,6 +2088,33 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 @keyframes authKey{from{transform:rotate(0)}60%{transform:rotate(100deg)}to{transform:rotate(90deg)}}
 /* TY17 */
 .wkring{display:inline-grid;place-items:center;width:20px;height:20px;margin-left:1px;border-radius:50%;vertical-align:middle;font-size:11px;font-weight:700;color:var(--ink);background:radial-gradient(closest-side,var(--bg) 76%,transparent 79%),conic-gradient(var(--orange,#FF5A1F) calc(var(--p,0) * 1turn),color-mix(in srgb,var(--ink) 22%,transparent) 0)}
+/* D37 review cards RI1-RI14 (Kyle 18 Dec 23:12). Colours from the theme, so dark and light both read; selected chips keep the ink text. */
+.rix{--ri-a:light-dark(#cfc8bb,#55514a);--ri-b:light-dark(#e7e1d6,#2a2825);--ri-c:light-dark(#e1dace,#34322d);--ri-soft:light-dark(#efe9de,#232220);--ri-ok:light-dark(#2e8b57,#4cc97e)}
+.rix h2{margin:0}.ris{margin:4px 0 12px;color:var(--mut);font-size:14px}.rif{font-size:13px;color:var(--mut);margin:8px 0 0}.rif a{color:inherit}
+.rix svg text:not([fill]){fill:var(--ink)}.rix svg .rimt{fill:var(--mut)}
+.rix .ria,.rix .ridot{fill:var(--red)}.rix .rib{fill:var(--ri-a)}.rix .riband{fill:var(--ri-b)}.rix .rilin{stroke:var(--red)}.rix .ritrk{stroke:var(--ri-c)}
+.rich{width:100%;height:120px;display:block}html.dsk .rich{height:150px}
+.rikpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:10px}.rikpi>div{border:1.5px solid var(--line);border-radius:6px;padding:8px 10px}
+.rikpi span{display:block;font-size:12px;color:var(--mut)}.rikpi b{display:block;font-size:20px}.rikpi i{font-style:normal;font-size:12px;color:var(--mut)}.rikpi i.up{color:var(--ri-ok)}.rikpi i.dn{color:var(--red)}
+.ritab{width:100%;border-collapse:collapse;font-size:14px}.ritab th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;border-bottom:1.5px solid var(--ink);padding:6px 4px}.ritab td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}.ritab td.chg{color:var(--red);font-weight:700}
+.rig2{display:grid;grid-template-columns:1fr;gap:10px}html.dsk .rig2{grid-template-columns:1fr 1fr}.ril{font-size:12px}
+.rirings{display:flex;flex-wrap:wrap;gap:18px;margin-bottom:10px}.riring{display:grid;grid-template-columns:64px 1fr;column-gap:10px;align-items:center}.riring svg{grid-row:span 2;width:64px}.riring span{font-size:13px;color:var(--mut)}
+.rimiss{display:grid;gap:8px;margin-bottom:10px}.rimiss span{display:block;font-size:13px;color:var(--mut)}
+.richips{display:flex;flex-wrap:wrap;gap:6px}.richips button{border:1.5px solid var(--ink);background:none;color:var(--ink);border-radius:99px;padding:6px 12px;font:inherit;font-size:14px}.richips button.on{background:color-mix(in srgb,var(--red) 22%,transparent);border-color:var(--red);color:var(--ink)}
+.richips.big button{font-size:15px;padding:8px 14px}
+.rifown{width:100%;margin-top:10px;box-sizing:border-box}
+.riweek{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.riweek span{text-align:center;font-size:12px;padding:6px 0;border-radius:4px;border:1.5px solid var(--line)}.riweek .done{background:color-mix(in srgb,var(--ri-ok) 22%,transparent);border-color:var(--ri-ok)}.riweek .miss{border-color:var(--red);color:var(--red);font-weight:700}.riweek .rest{color:var(--mut)}
+.ripain{display:grid;grid-template-columns:minmax(0,180px) 1fr;gap:14px;align-items:center}.ripain.nofig{grid-template-columns:1fr}.ripain ul{margin:6px 0 0;padding-left:18px;font-size:14px}.ribody svg{width:100%;height:auto;display:block}
+.rigauge{display:grid;grid-template-columns:minmax(0,180px) 1fr;gap:14px;align-items:center}.richk{margin:0;padding-left:18px;font-size:14px;color:var(--mut)}.richk li.on{color:var(--ink);font-weight:600}
+.rigoal>div{display:grid;grid-template-columns:90px 1fr auto;gap:10px;align-items:center;padding:5px 0;font-size:14px}.rigoal b{text-align:right}.rinb{font-size:13px;color:var(--mut)}
+.ribar{height:10px;background:var(--ri-c);border-radius:5px;overflow:hidden}.ribar i{display:block;height:100%;background:var(--red)}
+.rimeet{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;font-size:14px}
+.riblock{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}.riblock span{text-align:center;padding:10px 0;border:1.5px solid var(--line);border-radius:4px;font-size:13px}.riblock small{display:block;font-size:10px;color:var(--mut)}.riblock .done{background:var(--ri-a)}.riblock .now{border:2px solid var(--red);font-weight:700}
+.riprev{margin-top:12px;border-left:4px solid var(--red);padding:6px 10px;background:var(--ri-soft)}.riprev span{display:block;font-size:12px;color:var(--mut)}
+.rilist{list-style:none;margin:0;padding:0}.rilist button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:1fr auto;padding:9px 0;border-bottom:1px solid var(--line)}.rilist button:focus-visible{outline:2px solid var(--ink)}.rilist span{grid-column:1;font-size:13px;color:var(--mut)}.rilist i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-size:20px}
+.rvfocus{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;border-left:4px solid var(--red)}.rvfocus span{font-size:12px;color:var(--mut)}
+.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:nowrap}
+html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:not(.dsk) .ribody,html:not(.dsk) .rigauge svg{max-width:220px;margin:0 auto}
 
 /* Progress 2: records strip */
 .recstrip{display:flex;align-items:center;gap:10px;max-width:640px;margin:0 auto 12px;padding:7px 10px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-decoration:none}
@@ -2102,3 +2129,27 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 #bdtoast i{font-size:13px}#bdtoast.on i{animation:none}
 #bdtoast span{flex-direction:row;align-items:baseline;gap:6px;font-size:12px;line-height:1;overflow:hidden;text-overflow:ellipsis}
 #bdtoast b{font:700 10px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.06em}
+
+/* TL14 (Kyle 18 Dec): phone Today = a row of progress rings, then the day as a timeline. Each step has one colour. */
+.c-morning{--sc:var(--cyan,#19D3DA)}.c-session{--sc:var(--orange,#FF5A1F)}.c-training{--sc:var(--pink,#FF2E7E)}.c-day{--sc:#E8A100}
+.tprog{max-width:640px;margin:0 auto 18px;padding:4px 2px 10px;border-bottom:2px solid var(--line)}
+.tprogr{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+.tprogr>div{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.tprogr b{display:block;font-size:12px}.tprogr em{font-style:normal;font-size:11px;color:var(--mut)}
+.tring circle{fill:none;stroke-width:4;stroke:color-mix(in srgb,var(--ink) 14%,transparent)}
+.tring circle+circle{stroke:var(--sc);stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+.tline{position:relative;max-width:640px;margin:0 auto;padding-left:22px}
+.tline::before{content:"";position:absolute;left:6px;top:8px;bottom:20px;width:2px;background:var(--line)}
+.tnode{position:relative;padding-bottom:10px}
+.tdot{position:absolute;left:-22px;top:2px;width:14px;height:14px;border-radius:50%;border:2px solid var(--sc);background:var(--bg)}
+.tnode.now .tdot{background:var(--sc)}
+.ttime{font:700 12px/1.5 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin-bottom:6px}
+.tnode.now .ttime{color:var(--ink)}
+.tslot>*{margin-bottom:8px!important}
+.tslot>.plancard,.tslot>details.sec{border:2px solid var(--ink);box-shadow:4px 4px 0 var(--sc);border-radius:8px}
+.tslot>details.sec>summary{flex-wrap:wrap}.tslot>details.sec>summary{position:relative}.tslot>details.sec>summary .tick{position:absolute;width:1px;min-width:0;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}
+.tnote{display:flex;align-items:center;gap:10px;flex:0 0 100%;margin:10px 0 -2px;padding:10px 0 0;border-top:1.5px solid var(--line);color:var(--ink);text-decoration:none;font-size:13.5px;line-height:1.3;font-weight:400}
+.plancard .tnote{grid-column:1/-1;width:100%;margin:10px 0 -4px}
+.tnote span{flex:1;min-width:0}.tnote b{display:block;font-weight:600}.tnote em{font-style:normal;color:var(--mut);font-size:12.5px}
+.tnote::before{content:"";flex:none;width:8px;height:8px;border-radius:2px;background:var(--sc)}
+.tnote>i{font-style:normal;color:var(--mut)}
