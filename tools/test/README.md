@@ -25,6 +25,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | muscle-ranking | ranking editor in Me > Profile |
 | kit-filter | kit chips in Add exercise and Swap |
 | rest-reload | rest timer after a reload |
+| qa-queue-reload | sets waiting in the write queue stay on Train and in the phone copy when a refresh reads the sheet; a refresh does not queue the same App settings write again |
 | colour-vision | colour-blind safe and greyscale colours |
 | colour-vision-types | a colour set per type of colour blindness, checked with a simulation of each type |
 | goal-rules | goals change the coach |
