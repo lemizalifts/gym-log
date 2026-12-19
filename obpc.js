@@ -24,7 +24,7 @@ const obpValid = () => ({ you: G.ob.name.trim() && obpFig() && (G.ob.age >= AGE_
 const obpFtIn = cm => cmToFtIn(cm), obpStLb = kg => kgToStLb(kg);
 const obpGoals = () => G.ob.goals.map(g => (GOALS.find(x => x[0] === g) || [])[1]).filter(Boolean).join(", ");
 const obpDate = d => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-const obpSched = () => { const n = G.ob.wdays.length; if (!n) return "Tap your days"; const h = n * (G.ob.mins || 0) / 60; return `${n} day${n > 1 ? "s" : ""}${G.ob.mins ? ` · ${h % 1 ? h.toFixed(1) : h} h a week` : ""}`; };
+const obpSched = () => { const n = G.ob.wdays.length; if (!n) return "Click your days"; const h = n * (G.ob.mins || 0) / 60; return `${n} day${n > 1 ? "s" : ""}${G.ob.mins ? ` · ${h % 1 ? h.toFixed(1) : h} h a week` : ""}`; };
 const obpGymTxt = () => G.ob.gymPos ? "Got it. Only this gym's spot is saved, on this device." : G.ob.gymPos === null ? "Couldn't find you. The name is enough." : "Uses your location once now, then only while the app is open.";
 /* install steps for the browser in use (checked 19 Dec against Google, Microsoft, Apple and Mozilla help pages).
    Chrome and Edge give the page an install prompt, so the row gets an Install button instead of menu steps. */
@@ -74,7 +74,7 @@ function obpFact() {
   return `At ${m} kg you would lift in the ${c ? c + " kg" : (sx === "m" ? "over 102 kg" : "over 81 kg")} class in Olympic weightlifting at the Paris 2024 Games.`; }
 function obpPage() {
   const k = obpK(), parts = [], N = OBP.length - 1, kick = (n, x) => `<div class="op-kick">Step ${n} of ${N}${x || ""}</div>`;
-  if (k === "hello") parts.push(`<div class="op-logo"><img src="icons/lockup.svg" alt="Gym Nut"></div>`, `<h1>Not just a log.<br><span class="hl">A coach.</span></h1>`, `<p class="op-lead">It tells you what to lift next, from your last session. Setup has ${N} short pages, and you can change every answer later in Me.</p>`);
+  if (k === "hello") parts.push(`<div class="op-logo"><img src="icons/lockup.svg" alt="Gym Nut"></div>`, `<h1>The app tells you<br><span class="hl">what to lift next.</span></h1>`, `<p class="op-lead">Each target comes from your last session. Setup has ${N} short pages, and you can change every answer later in Me.</p>`);
   if (k === "you") { const other = G.ob.gender && !["male", "female"].includes(G.ob.gender);
     parts.push(kick(1), `<h1>First, about you</h1>`,
       `<div class="op-fld"><label for="obpName">What should we call you?</label><input class="op-big" id="obpName" maxlength="60" placeholder="Your name" value="${esc(G.ob.name)}" autocomplete="given-name"></div>`,
@@ -97,12 +97,12 @@ function obpPage() {
       "@" + obpWhy("Why the order matters", "The muscles you train first in a session get your freshest effort. When studies changed only the exercise order, the lifts done first gained more strength. For size, the extra hard sets a muscle gets matter more than where it sits, so the Sunday review lets you add sets to your top 3 first.")); }
   if (k === "week") parts.push(kick(5), `<h1>Your training week</h1>`,
     `<div class="op-fld"><label>How long have you been lifting? <span class="op-nudge">Count the time you trained regularly</span></label>${obpOpts("exp", OB_EXP.map(e => [e[0], e[1], e[3]]), G.ob.exp)}</div>`,
-    `<div class="op-fld"><label>How often can you train? <span class="op-nudge">Days you can really make, not the dream week</span></label><div class="op-nums">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button type="button" class="op-nb ${G.ob.wdays.length === d ? "on" : ""}" data-nd="${d}" aria-pressed="${G.ob.wdays.length === d}">${d}</button>`).join("")}</div></div>`,
+    `<div class="op-fld"><label>How often can you train? <span class="op-nudge">Count only the days you can train every week</span></label><div class="op-nums">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button type="button" class="op-nb ${G.ob.wdays.length === d ? "on" : ""}" data-nd="${d}" aria-pressed="${G.ob.wdays.length === d}">${d}</button>`).join("")}</div></div>`,
     `<div class="op-fld"><label>Then pick the days you can train</label><div class="op-days">${WDN3.map((l, n) => `<button type="button" class="op-day ${G.ob.wdays.includes(n) ? "on" : ""}" data-day="${n}" aria-pressed="${G.ob.wdays.includes(n)}">${l}</button>`).join("")}</div></div>`,
     `<div class="op-fld"><label>Time per session <span class="op-nudge" id="obpSched">${obpSched()}</span></label>${obpOpts("mins", OBP_MINS, G.ob.mins)}</div>`,
-    "@" + obpWhy("Why we ask", "Two days a week you keep beats five you miss. Experience sets how many hard sets you start with and how fast the loads go up."));
+    "@" + obpWhy("Why we ask", "Plan only the days you can keep each week. Experience sets how many hard sets you start with and how fast the loads go up."));
   if (k === "plan") { const r = obpRecs(); if (!G.ob.split || (G.ob.split !== "own" && !r.some(x => x[0] === G.ob.split))) G.ob.split = r[0][0];
-    parts.push(kick(6), `<h1>Your best fit</h1>`, `<div class="op-splits">${r.map(([id, note], n) => `<button type="button" class="op-split ${G.ob.split === id ? "on" : ""}" data-split="${id}" aria-pressed="${G.ob.split === id}">${n === 0 ? `<em>Best fit for ${G.ob.wdays.length} days</em>` : ""}<b>${SPLITS[id].name}</b><span>${esc(note || SPLITS[id].why)}</span>${obpStrip(id)}</button>`).join("")}<button type="button" class="op-split own ${G.ob.split === "own" ? "on" : ""}" data-split="own" aria-pressed="${G.ob.split === "own"}"><b>I have my own plan</b><span>Build it yourself in Plan, or bring it in from your spreadsheet.</span></button></div>`,
+    parts.push(kick(6), `<h1>Plans that fit you</h1>`, `<div class="op-splits">${r.map(([id, note], n) => `<button type="button" class="op-split ${G.ob.split === id ? "on" : ""}" data-split="${id}" aria-pressed="${G.ob.split === id}">${n === 0 ? `<em>Best fit for ${G.ob.wdays.length} days</em>` : ""}<b>${SPLITS[id].name}</b><span>${esc(note || SPLITS[id].why)}</span>${obpStrip(id)}</button>`).join("")}<button type="button" class="op-split own ${G.ob.split === "own" ? "on" : ""}" data-split="own" aria-pressed="${G.ob.split === "own"}"><b>I have my own plan</b><span>Build it yourself in Plan, or bring it in from your spreadsheet.</span></button></div>`,
       "@" + obpWhy("How we picked", `<span id="obpWhyP">${obpPlanWhy()}</span>`)); }
   if (k === "start") { const ds = obStarts(), t = today0(); if (!G.ob.start && ds[0]) G.ob.start = isoDay(ds[0]);
     parts.push(kick(7), `<h1>Start and gym</h1>`,
@@ -112,7 +112,7 @@ function obpPage() {
       "@" + `<div class="op-why wk1" id="obpWk1">${obpWk1()}</div>`,
       "@" + obpWhy("Why we ask for your gym", "We notice when you are somewhere new, like on holiday, so your plan stays right.")); }
   if (k === "why") { const how = (ic, t, d) => `<div class="op-how"><svg viewBox="0 0 24 24">${ic}</svg><div><b>${t}</b><span>${d}</span></div></div>`;
-    parts.push(kick(8), `<h1>Other apps log.<br><span class="hl">This one coaches.</span></h1>`,
+    parts.push(kick(8), `<h1>How the app<br><span class="hl">coaches you</span></h1>`,
       `<div class="op-hows">${how('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>', "Today", "Each morning, log your weight, sleep and how you feel.")}${how('<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>', "Train", "Every set has a target load from your last session.")}${how('<path d="M3 20h18M5 16l4-5 4 3 6-8"/>', "Progress", "Each week it says which muscles get more sets, the same, or fewer.")}</div>`,
       `<p class="op-fq">Your data stays in your own Google Sheet.</p>`); }
   if (k === "device") { const tog = (key, l, d) => `<div class="op-row"><div><b>${l}</b><span>${d}</span></div><button type="button" class="op-sw ${settings[key] !== false ? "on" : ""}" data-psw="${key}" role="switch" aria-checked="${settings[key] !== false}" aria-label="${l}"><i></i></button></div>`;
