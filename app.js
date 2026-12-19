@@ -185,6 +185,7 @@ const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d/.t
 /* write queue: survives reloads and sign-in redirects */
 let queue = ls.get("gl.queue", []);
 let flushing = null;
+let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a lost signal, not a sign-in), and the set saved last
 function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } queue.push({ data, t: Date.now() }); ls.set("gl.queue", queue); syncBadge(); return flush(); }
 // no second copy of a waiting write (App settings, re-queued on each held refresh)
 const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);
@@ -201,12 +202,12 @@ function flush() {
   if (CV()) return Promise.resolve(false);   // SC19: the coach's own waiting writes wait until "Back to my sheet"
   if (flushing) return flushing.then(() => queue.length ? flush() : true);
   flushing = (async () => {
-    if (layoutLocked()) { syncBadge({ code: "old" }); markPending(); return false; }
+    if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
     while (queue.length) {
       try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); syncCount(); }
-      catch (e) { syncBadge(e); markPending(); retryLater(e); return false; }
+      catch (e) { hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }
     }
-    retryN = 0; syncBadge(); markPending(); return true;
+    retryN = 0; hardErr = false; syncBadge(); markPending(); return true;
   })().finally(() => { flushing = null; });
   return flushing;
 }
@@ -214,12 +215,25 @@ function flush() {
    says "In your sheet" for a moment when they land. rowWaiting reads the queue, so it is right after a reload too. */
 const rowWaiting = r => queue.some(q => (q.data || []).some(d => new RegExp("^Log![A-Z]+" + r + "(:|$)").test(d.range || "")));
 const PEND_TXT = "On this phone. It goes to your sheet when the signal or sign-in is back.";
+/* RW83 (Kyle 19 Dec): a refused set shows on its own Save button. The button turns red and says Retry, a red line stops
+   under the set, and one line says "Not saved. Tap Retry." failK = the set to mark in a row, or -1. */
+const failK = x => { if (!hardErr || !rowWaiting(x.r)) return -1; if (lastSave && lastSave.r === x.r && x.s[lastSave.k] && x.s[lastSave.k].reps !== "") return lastSave.k; let k = -1; x.s.forEach((s, j) => { if (s.reps !== "") k = j; }); return k; };
+const NOSAVE = `<div class="nosavemsg" role="status"><b>Not saved.</b> Tap Retry.</div>`;
+function markFailed() {
+  document.querySelectorAll(".card[data-i]").forEach(c => { const x = rows[+c.dataset.i]; if (!x) return; const fk = failK(x);
+    c.querySelectorAll(".set").forEach(s => { const on = +s.dataset.k === fk, was = s.classList.contains("nosave"), b = s.querySelector(".save"); if (!b) return;
+      if (on) { b.textContent = "Retry"; b.disabled = false; if (!was) { s.classList.add("nosave"); s.insertAdjacentHTML("afterend", NOSAVE); }
+        if (!reduceMotion && b.animate) b.animate([{ transform: "none" }, { transform: "translateX(-6px) rotate(-3deg)" }, { transform: "translateX(5px) rotate(2deg)" }, { transform: "translateX(-3px)" }, { transform: "none" }], { duration: 420, easing: "ease-out" }); }
+      else if (was) { s.classList.remove("nosave"); b.disabled = false; b.textContent = s.classList.contains("saved") ? "✓" : "Save"; if (s.nextElementSibling && s.nextElementSibling.classList.contains("nosavemsg")) s.nextElementSibling.remove(); } });
+    const p = c.querySelector(".pendline"); if (p && fk >= 0) p.hidden = true; });
+}
 function markPending() {
   document.querySelectorAll(".card[data-i] .pendline").forEach(el => {
     const x = rows[+el.closest(".card").dataset.i]; if (!x) return; const w = rowWaiting(x.r), was = el.dataset.w === "1";
     if (w) { el.hidden = false; el.dataset.w = "1"; el.classList.remove("ok"); el.textContent = PEND_TXT; }
     else if (was) { el.dataset.w = ""; el.classList.add("ok"); flyHome(el); flapText(el, "In your sheet ✓"); setTimeout(() => { if (el.isConnected && el.dataset.w !== "1") el.hidden = true; }, 2500); }
   });
+  markFailed();
 }
 /* B5 (1.75.0): when the signal is back, each waiting set flies from its card into the sync banner, the banner count
    rolls down, and the banner says "All saved" for a moment before it goes */
@@ -1030,7 +1044,7 @@ function viewToday() {
   const rd = sdone ? { lvl: "done", text: allDone ? "You logged everything today." : "Your session is done. Eat protein and sleep." } : readiness(i, pcode, p?.week);
   const tl = !document.documentElement.classList.contains("dsk");   // TL14 (Kyle 18 Dec): the phone Today is a ring row and a timeline; the desktop page keeps its own grid
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
-  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}">${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Low-priority day on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use low-priority day</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
+  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Low-priority day on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use low-priority day</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
     ${tl ? "" : `<div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>`}${isToday && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
   const lead = privacyLine() + pracOffer() + (isToday && !(p && p.pre) ? greetLine() : "");   // BS73: offered once, on first use. TD1 (lab 2): greeting
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
@@ -1232,6 +1246,8 @@ const illOut = i => { const t = isoDay(dateForIndex(i)), il = settings.ill, add7
 const ILL_TXT = { head: "Head cold: train if you want to. Every set stops with 2+ reps in reserve.", body: "No training today. The session stays in your plan.",
   1: "First day back: a walk or easy cardio, 30 min or less. No lifting today.", 2: "Second step back: half of the sets, 4+ reps in reserve.", 3: "Third step back: three quarters of the sets, 2 to 3 reps in reserve." };
 const illRow = (w, d) => illState() ? "" : `<button type="button" class="illrow" data-act="illask" data-w="${w}" data-d="${d || ""}"><span>Not up to it today? Change today's training.</span><span aria-hidden="true">›</span></button>`;
+// RW74 C (Kyle 19 Dec): while ill, the plan box stays and a small tag with a thermometer sits on its corner
+const illTag = kind => `<i class="illtag"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M10 4a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="17" r="1.8" fill="currentColor"/></svg>${kind === "body" ? "Ill · paused" : "Ill · lighter"}</i>`;
 function illLine() {
   const st = illState(); if (!st) return "";   // F7 = C (Kyle 17 Dec 22:12): the ask is a quiet row at the bottom of the card (illRow), never the word "ill"
   if (st.on) return `<div class="ready r-low illline">${ILL_TXT[st.kind]} <button type="button" class="linkbtn" data-act="illbetter">I feel better</button> <button type="button" class="linkbtn" data-act="illclear">Undo</button></div>`;
@@ -2451,10 +2467,11 @@ function card(x, i) {
   ${varPick(x)}<div class="sh"><span>Set</span><span style="text-align:center">${uni ? "Reps L · R" : "Reps"}</span><span style="text-align:center">Reps in reserve</span><span></span></div>`;
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
-    h += `<div class="set ${saved ? "saved" : ""}" data-k="${k}" data-part="${esc(s.part || "")}"><button type="button" class="n" data-a="part" aria-label="Set ${k + 1}: add sloppy or partial reps">${k + 1}${s.part ? `<small>+${esc(s.part)}<span class="pw">${+s.part === 1 ? "partial" : "partials"}</span></small>` : ""}${s.v && saved ? `<small class="vtag">${esc(varLabel(s.v))}</small>` : ""}</button>
+    const nosv = saved && failK(x) === k;
+    h += `<div class="set ${saved ? "saved" : ""}${nosv ? " nosave" : ""}" data-k="${k}" data-part="${esc(s.part || "")}"><button type="button" class="n" data-a="part" aria-label="Set ${k + 1}: add sloppy or partial reps">${k + 1}${s.part ? `<small>+${esc(s.part)}<span class="pw">${+s.part === 1 ? "partial" : "partials"}</span></small>` : ""}${s.v && saved ? `<small class="vtag">${esc(varLabel(s.v))}</small>` : ""}</button>
     <span class="repw">${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (lastReps[k] || clo) : co.reps)}" value="${esc(s.reps)}" data-a="reps">`}${k === Math.max(1, n) - 1 ? rpBadge(x) : ""}</span>
     <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.v !== "str" && s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}${strOK(x) ? `<button type="button" data-a="rir" data-v="S" class="str ${s.v === "str" && s.reps !== "" ? "on" : ""}" aria-label="Strength set: near your best, no RIR">STR</button>` : ""}</div>
-    <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
+    <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${nosv ? "Retry" : saved ? "✓" : "Save"}</button></div>${nosv ? NOSAVE : ""}`;
     if (k === Math.max(1, n) - 1) h += finRow(x);
   }
   h += setAdj(x);
@@ -2483,7 +2500,7 @@ function card(x, i) {
   <div class="notes"><input placeholder="Notes" value="${esc(x.notes)}" data-a="notes" aria-label="Notes">
   <select data-a="swap" aria-label="Swap exercise"><option value="">Swap…</option>${x.added ? "" : [p.alt1, p.alt2, ...(prog[x.orig] && x.orig !== x.plain ? [prog[x.orig].alt1, prog[x.orig].alt2] : [])].filter(Boolean).map(a => `<option>${esc(a)}</option>`).join("")}${x.added ? "" : `<option value="__other">Other exercise…</option>`}${!x.added && x.plain !== x.orig ? `<option value="__undo">Back to ${esc(nice(x.orig))}</option>` : ""}</select></div>
   ${x._fwdDone ? `<div class="fwdbar done">Swapped in ${x._fwdDone} later session${x._fwdDone > 1 ? "s" : ""} too.</div>` : ""}${x._fwd ? `<div class="fwdbar"><span>Use ${esc(nice(x._fwd))} in the later weeks too?</span><button type="button" class="btn sm" data-a="fwdyes">Every week</button><button type="button" class="btn alt sm" data-a="fwdno">Just today</button></div>` : ""}
-  <div class="pendline"${rowWaiting(x.r) ? ' data-w="1"' : " hidden"}>${rowWaiting(x.r) ? PEND_TXT : ""}</div>
+  <div class="pendline"${rowWaiting(x.r) ? ' data-w="1"' : ""}${rowWaiting(x.r) && failK(x) < 0 ? "" : " hidden"}>${rowWaiting(x.r) ? PEND_TXT : ""}</div>
   <div class="fb">${feedback(x)}</div>
   ${loggedSets(x) || x.flag || x.notes ? `<div class="hint">To clear one set, ${tapWord()} its ✓ twice.</div><button type="button" class="reset" data-a="reset">Reset this exercise</button>` : ""}
   ${x.added ? `<button type="button" class="reset" data-a="remove">Remove from this session</button>` : ""}${lastFin(x)}</section>`;
@@ -4102,6 +4119,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.217.0", "2026-12-19", "Today ends at the tab bar, the active tab is a lit block, an Ill tag marks the plan while you are ill, and a set that does not save shows Retry on its button."],
   ["1.216.0", "2026-12-19", "Paste stats can copy a prompt to ask your watch app's coach for the numbers."],
   ["1.206.0", "2026-12-19", "The superset banner is one short line, so the first card starts higher."],
   ["1.205.0", "2026-12-19", "You can remove a set from an exercise, or add one back."],
@@ -4716,6 +4734,7 @@ document.addEventListener("click", async ev => {
     saveMach(mk(x), { 12: v, 13: (box.querySelector("[data-sf=pin]")?.value || "").trim().slice(0, 40) }); x._sedit = false; rerender(); return; }
   if (a === "save") {
     haptic("tap");
+    if (setEl.classList.contains("nosave")) { b.textContent = "…"; b.disabled = true; await flush(); if (b.isConnected) b.disabled = false; return; }   // RW83: Retry sends the waiting writes again
     const k = +setEl.dataset.k, on = setEl.querySelector(".rir .on"), cur = x.s[k], coSave = coach(x);
     const lrL = setEl.querySelector("[data-a=repsL]"), lrR = setEl.querySelector("[data-a=repsR]");
     const sv = lrL ? [lrL.value.trim(), lrR.value.trim()] : null, side = sv && sv.some(Boolean) ? sv.join("/") : "";
@@ -4732,6 +4751,7 @@ document.addEventListener("click", async ev => {
     if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, lv, reps); if (q) { showOdd(setEl, ld, q); return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x);
+    lastSave = { r: x.r, k };
     if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
