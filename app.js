@@ -831,6 +831,10 @@ let fbRec = null;
 function fbKindSet(el, k) {
   el.dataset.kind = k || ""; el.querySelectorAll("[data-a=fbk]").forEach(q => q.classList.toggle("on", q.dataset.v === k));
 }
+const MIC_HELP = /iPhone|iPad|iPod/.test(navigator.userAgent)
+  ? "The microphone is blocked. On iPhone: Settings > Apps > Safari > Microphone > Ask, then open the app again. Or type your note."
+  : "The microphone is blocked. Tap the lock or settings icon next to the web address, allow Microphone, then try again. Or type your note.";
+function fbMicOff(mic) { if (!mic) return; mic.classList.remove("on"); mic.setAttribute("aria-pressed", "false"); }
 function fbStop() { if (fbRec) { try { fbRec.stop(); } catch (_) {} } }
 function fbListen(el) {
   const SR = fbSR(), mic = el.querySelector("[data-a=fbmic]"), say = el.querySelector(".fbsay") || {}, box = $("fbtext"); if (!SR || !mic) return;
@@ -840,8 +844,14 @@ function fbListen(el) {
   mic.classList.add("on"); mic.setAttribute("aria-pressed", "true"); say.textContent = "Listening. Tap the mic to stop.";
   r.onresult = e => { let mid = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t.trim() + " "; else mid += t; }
     box.value = (base + fin + mid).replace(/\s+/g, " ").trimStart(); el.dataset.spoke = "1"; };
-  r.onerror = e => { say.textContent = e.error === "not-allowed" || e.error === "service-not-allowed" ? "The microphone is blocked. Allow it in your browser settings, or type your note." : e.error === "no-speech" ? "No speech heard. Tap the mic and try again." : "Speech did not work here. Type your note, or use the mic on your keyboard."; };
-  r.onend = () => { fbRec = null; mic.classList.remove("on"); mic.setAttribute("aria-pressed", "false"); mic.setAttribute("aria-label", box.value.trim() ? "Speak more" : "Speak your note");
+  // gym note 19 Dec 13:11: after "Don't allow" the mic kept pulsing (some browsers fire no end event after an error),
+  // and the browser does not ask again, so say where to turn it back on
+  r.onerror = e => { const blocked = e.error === "not-allowed" || e.error === "service-not-allowed";
+    if (blocked) ls.set("gl.micDenied", 1);
+    say.textContent = blocked ? MIC_HELP : e.error === "no-speech" ? "No speech heard. Tap the mic and try again." : "Speech did not work here. Type your note, or use the mic on your keyboard.";
+    fbMicOff(mic); fbRec = null; };
+  r.onaudiostart = () => ls.del("gl.micDenied");
+  r.onend = () => { fbRec = null; fbMicOff(mic); mic.setAttribute("aria-label", box.value.trim() ? "Speak more" : "Speak your note");
     if (box.value.trim() && !/blocked|did not work|No speech/.test(say.textContent)) say.textContent = "Check the text, then tap Send. You can edit it."; };
   try { r.start(); } catch (_) { r.onend(); }
 }
@@ -854,7 +864,7 @@ function openFeedback() {
     <div class="fbkinds" data-grp="fbkind">${FBKINDS.map(([k, d]) => `<button type="button" data-a="fbk" data-v="${k}"><b>${k}</b><small>${d}</small></button>`).join("")}</div>`;
   const mic = sr ? `<button type="button" class="fbmic dot" data-a="fbmic" aria-pressed="false" aria-label="Speak your note"><i aria-hidden="true">${ic}</i><b></b></button>` : "";
   const body = `${kinds}<div class="fbta${sr ? " in" : ""}"><textarea id="fbtext" rows="5" placeholder="What happened, or what would make this better?${sr ? " Tap the mic to speak." : ""}"></textarea>${mic}</div>
-    ${sr ? `<p class="fbsay">Tap the mic and talk. The app writes it down.</p>` : ""}<p class="sub">Sent with: ${esc(where)} · v${esc(CFG.version || "")}</p>
+    ${sr ? `<p class="fbsay">${ls.get("gl.micDenied") ? MIC_HELP : "Tap the mic and talk. The app writes it down."}</p>` : ""}<p class="sub">Sent with: ${esc(where)} · v${esc(CFG.version || "")}</p>
     <button type="button" class="btn full" data-act="fbsend">Send</button>`;
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="fbclose" aria-label="Close">✕</button><h2>Feedback</h2><span></span></div><div class="sheetbody"><section class="card">${body}</section></div>`;
   el.dataset.spoke = ""; fbKindSet(el, "");
@@ -919,7 +929,8 @@ let tDay = null;  // Daily index (0-based) being edited
 const pending = {};  // col -> value waiting to save
 let pendTimer = null;
 
-function dval(i, col) { if (col.startsWith("s:")) return (ls.get("gl.sore", {})[dayKey(i)] || {})[col.slice(2)] ?? ""; return (D.daily[i] || [])[colIdx(col)] ?? ""; }
+function dval(i, col) { if (i === tDay && col in pending) return pending[col];   // typed, not saved yet (gym note 19 Dec 12:21)
+  if (col.startsWith("s:")) return (ls.get("gl.sore", {})[dayKey(i)] || {})[col.slice(2)] ?? ""; return (D.daily[i] || [])[colIdx(col)] ?? ""; }
 /* soreness: asked only where an answer changes a decision. It is rated for the 3 review groups (the person's top 3
    muscles, see RV_SLOTS; Daily BB, BC, BD), and only on a day that trains them. Soreness alone never holds sets
    (rule R5, see sugOf): it counts only beside a drop in logged performance.
@@ -1379,6 +1390,7 @@ function queueCell(col, val, fEl) {
   if (col.startsWith("s:")) { const all = ls.get("gl.sore", {}), k = dayKey(tDay); all[k] = Object.assign(all[k] || {}, { [col.slice(2)]: val }); ls.set("gl.sore", all); fEl?.classList.add("saved"); updateSecTicks(); return; }
   pending[col] = val; fEl?.classList.remove("saved", "bad"); fEl?.classList.add("saving");
   clearTimeout(pendTimer); pendTimer = setTimeout(saveCells, 500);
+  updateSecTicks();   // gym note 19 Dec 12:21: the rings and ticks move the moment an answer is in, not after the save
 }
 async function saveCells() {
   const i = tDay, r = D0 + i, cols = Object.keys(pending); if (!cols.length) return;
@@ -1405,6 +1417,8 @@ async function refreshDailyRow(i) {
   } catch (_) {}
 }
 function updateSecTicks() {
+  document.querySelectorAll(".tprogr > [class^=c-]").forEach(c => { const k = c.className.slice(2); if (!["morning", "training", "day"].includes(k)) return;
+    const [n, t] = secCount(tDay, k), sv = c.querySelector("svg.tring"), em = c.querySelector("em"); if (sv) sv.outerHTML = tRing(n, t); if (em) em.textContent = n + " of " + t; });
   document.querySelectorAll("details.sec").forEach(d => { const [n, t] = secCount(tDay, d.dataset.sec); const tk = d.querySelector(".tick"), was = tk.classList.contains("ok"); tk.textContent = n + "/" + t; tk.classList.toggle("ok", n === t); if (!was && n === t && t > 0) secFold(d); });
 }
 /* D2: when the last field of an open check-in section is filled, the section folds shut and its tick is stamped, so the
@@ -1842,9 +1856,13 @@ function evKey(co, x) {
   return "7.1";
 }
 const evChip = (co, x) => { if (!featOn("evidence")) return ""; const k = evKey(co, x), e = EVB[k]; return e ? `<button type="button" class="evchip" data-act="evsum" data-ev="${k}" aria-label="Evidence: book section ${k}, grade ${e[1]}">Book ${k} · Grade ${e[1]}</button>` : ""; };
+/* Grade key (gym note 19 Dec 13:17): one compact row, the grade of this insight marked; shown once per sheet, so a sheet
+   with several insights later does not repeat it. */
+const EV_GRADES = [["A", "Strong", "many trials pooled"], ["B", "Moderate", "several good trials"], ["C", "Weak", "small or indirect trials"], ["D", "Expert view", "no direct trial"]];
+const evKeyHtml = g => `<div class="evkey" role="list" aria-label="Evidence grades">${EV_GRADES.map(([k, l, d]) => `<span role="listitem" class="${k === g ? "on" : ""}" title="${d}"><b>${k}</b>${l}</span>`).join("")}</div>`;
 function evSheet(k) {
   const e = EVB[k]; if (!e) return; let el = $("evsheet"); if (!el) { el = document.createElement("div"); el.id = "evsheet"; el.className = "sheet"; document.body.append(el); }
-  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="evclose" aria-label="Close">✕</button><h2>Why the coach says this</h2><span></span></div><div class="sheetbody"><section class="card"><div class="nutlabel">Hypertrophy Encyclopedia, section ${k}</div><h2>${esc(e[0])}</h2><p>${esc(e[2])}</p><p class="sub">Evidence grade ${esc(e[1])}. A means strong (many trials pooled). B means moderate (several good trials). C means weak (small or indirect trials). D means expert reasoning with no direct trial. This is training information, not medical advice.</p><button type="button" class="btn alt full" data-act="evclose">Close</button></section></div>`;
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="evclose" aria-label="Close">✕</button><h2>The research</h2><span></span></div><div class="sheetbody"><section class="card"><div class="nutlabel">Hypertrophy Encyclopedia, section ${k}</div><h2>${esc(e[0])}</h2><p>${esc(e[2])}</p>${evKeyHtml(e[1])}<p class="sub">This is training information, not medical advice.</p><button type="button" class="btn alt full" data-act="evclose">Close</button></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=evsum],[data-act=evclose]"); if (!b) return; ev.stopImmediatePropagation();
