@@ -1692,7 +1692,6 @@ html[data-cv=tritan]{--amb:light-dark(#7A7A7A,#B5B5B5)}
 .obgstack{display:flex;gap:6px;align-items:center;min-height:1.3em;overflow:hidden;white-space:nowrap}
 .obgstack span{flex:none;display:inline-flex;align-items:center;gap:6px;font:700 12px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.03em;color:var(--ink);border:1.5px solid var(--line);border-radius:999px;padding:2px 9px 2px 3px;background:var(--o-c2,#1B1A18)}
 .obgstack span em{font-style:normal;width:17px;height:17px;border-radius:50%;background:var(--red);color:#121212;display:grid;place-items:center;font-size:11px}
-.obgstack span:not(:first-child) em{background:var(--line);color:var(--ink)}
 /* OB12 experience as stairs */
 .obstairs{position:relative}
 .obstairs .obopt{margin-left:calc(var(--n) * 14px + 22px)}
