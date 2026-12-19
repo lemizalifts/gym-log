@@ -218,7 +218,7 @@ function obpGo(d) {
   G.ob.pc = n; G.ob.dir = d; obpShow();
 }
 function obpStart(el) {
-  G.ob.pc = 0; G.ob.gym = G.ob.gym || "";
+  G.ob.pc = G.ob.pc || 0; G.ob.gym = G.ob.gym || "";
   el.classList.add("obpc");
   el.innerHTML = `<div class="op-mx open"><div class="op-bg" aria-hidden="true">${[["#FF5A1F", -4, 44, 150, 240], ["#19D3DA", 15, 46, 60, 60], ["#FF2E7E", 88, 72, 80, 80], ["#FF5A1F", 92, 6, 100, 320], ["#262626", 66, 80, 300, 160], ["#19D3DA", 48, 90, 44, 44]].map(([c, x, y, w, h], n) => `<i style="left:${x}%;top:${y}%;width:${w}px;height:${h}px;background:${c};transform:rotate(${(n % 2 ? -1 : 1) * 8}deg)"></i>`).join("")}</div>
     <nav class="op-rail" aria-label="Setup steps"><img src="icons/lockup.svg" alt="">${OBP.slice(1).map(([, l]) => `<div class="op-rs"><b>${l}</b><small></small></div>`).join("")}<div class="op-rnote">You can change every answer later in Me.</div></nav>
