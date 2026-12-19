@@ -4726,7 +4726,7 @@ document.addEventListener("click", async ev => {
       x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
-    if (x.week > Math.max(1, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1)) { flash(setEl, `Week ${x.week} starts on ${fmtDate(dateForIndex(x.week * 7 - 3))}. You can log its sets from that day.`); return; }
+    if (x.week > Math.max(1, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1) + 1) { flash(setEl, `Week ${x.week} starts on ${fmtDate(dateForIndex(x.week * 7 - 3))}. You can log its sets from ${fmtDate(dateForIndex(x.week * 7 - 10))}.`); return; }   // this week and next week (a day early) are open
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Reps must be whole numbers"); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
     const lv = ld.value.trim().replace(",", ".");   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
