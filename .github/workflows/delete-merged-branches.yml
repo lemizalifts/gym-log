@@ -1,0 +1,26 @@
+# One-time clean-up (Kyle 19 Dec 2026): delete the branches listed in tools/branches-to-delete.txt.
+# Run it from Actions > Delete merged branches > Run workflow. A branch is deleted only if its head is still the
+# commit in the list, so nothing new is lost. Main, gh-pages and unlisted branches are never touched.
+name: Delete merged branches
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete listed branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -u; del=0; kept=0
+          while read -r name sha; do
+            case "$name" in ''|'#'*|main|gh-pages) continue;; esac
+            now=$(gh api "repos/$REPO/git/ref/heads/$name" --jq .object.sha 2>/dev/null || true)
+            if [ -z "$now" ]; then echo "gone already: $name"; continue; fi
+            if [ "$now" != "$sha" ]; then echo "KEPT (moved since the list): $name"; kept=$((kept+1)); continue; fi
+            gh api -X DELETE "repos/$REPO/git/refs/heads/$name" && echo "deleted: $name" && del=$((del+1))
+          done < tools/branches-to-delete.txt
+          echo "Deleted $del branches, kept $kept." >> "$GITHUB_STEP_SUMMARY"; echo "Deleted $del, kept $kept"
