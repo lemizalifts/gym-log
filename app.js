@@ -3370,7 +3370,7 @@ function riCards(w) {
     return riCard(8, "Goal progress", P.squat || P.bench || P.deadlift ? "Estimated max against your goal for each lift." : "", `<div class="rigoal">${list.join("")}</div>${M ? `<div class="rimeet"><b>${esc(cfg.name || "Your meet")}${cfg.fed ? " · " + esc(cfg.fed) : ""}</b><span>${M.date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · ${M.weeks} ${M.weeks === 1 ? "week" : "weeks"} left</span></div>` : `<p class="rif"><a href="#progress/pl">Add a meet in SBD</a></p>`}`); });
   // RI9 block progress
   safe(9, () => { const N = Math.max(0, ...rows.map(x => x.week).filter(v => v >= 1)); if (!N) return ""; const left = N - w, dls = [...Array(N)].map((_, k) => k + 1).filter(v => v > w && isDl(v));
-    return riCard(9, "Block progress", `Week ${w} of ${N}.`, `<div class="riblock" style="--n:${N}">${[...Array(N)].map((_, k) => { const v = k + 1; return `<span class="${v < w ? "done" : v === w ? "now" : ""}${isDl(v) ? " dl" : ""}">W${v}${isDl(v) ? "<small>deload</small>" : ""}</span>`; }).join("")}</div><p class="rif">${left > 0 ? `${left} ${left === 1 ? "week" : "weeks"} left in this block.` : "This is the last week of the block."}${dls.length ? ` Week ${dls[0]} is a deload week.` : ""}</p>`); });
+    return riCard(9, "Block progress", `Week ${w} of ${N}.`, `<div class="riblock" style="--n:${N}">${(bw => [...Array(N)].map((_, k) => { const v = k + 1; return `<span class="${v < w ? "done" : v === w ? "now" : ""}${isDl(v) ? " dl" : ""}${v === bw ? " mo-best" : ""}">${v === bw ? MO_CROWN : ""}W${v}${isDl(v) ? "<small>deload</small>" : ""}</span>`; }).join(""))(moBestWk(w))}</div><p class="rif">${moBestWk(w) ? `The crown marks week ${moBestWk(w)}, the week with the most hard sets so far. ` : ""}${left > 0 ? `${left} ${left === 1 ? "week" : "weeks"} left in this block.` : "This is the last week of the block."}${dls.length ? ` Week ${dls[0]} is a deload week.` : ""}</p>`); });
   // RI10 focus for next week
   safe(10, () => { const f = (settings.rvFocus || {})[w + 1] || "", pt = num(tgt("Protein target")), opts = [pt ? `Protein: ${riNf(pt)} g a day` : "Protein every day", "Sleep 7 hours or more", "Log every set", "8,000 steps a day", "Weigh in every morning"];
     return riCard(10, "Focus for next week", "Pick one. Today shows it every day next week.", `<div class="richips big">${opts.map(o => `<button type="button" data-rifoc="${w + 1}" data-v="${esc(o)}" class="${f === o ? "on" : ""}" aria-pressed="${f === o}">${esc(o)}</button>`).join("")}</div><input class="rifown" data-rifown="${w + 1}" placeholder="Or type your own" maxlength="60" value="${opts.includes(f) ? "" : esc(f)}" aria-label="Your own focus">${f ? `<div class="riprev"><span>On Today next week</span><b>Focus: ${esc(f)}</b></div>` : ""}`); });
@@ -3411,7 +3411,7 @@ function viewProgress() {
   const sub = ["overview", "strength", "pl", "body", "review"].includes(subRoute) ? subRoute : "overview";
   $("top").innerHTML = head("Progress", `Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}`,
     `<div class="row2">${stepper("pdown", "pup", w === 0 ? "Intro" : "Week " + w)}</div>${segs("progress", sub, [["overview", "Overview"], ["strength", "Strength"], ["pl", "SBD"], ["body", "Body"], ["review", "Review"]])}`);
-  if (sub === "pl") { $("view").innerHTML = plView(); gemsOn($("view")); return; }   // powerlifting section, part 1
+  if (sub === "pl") { $("view").innerHTML = plView(); gemsOn($("view")); moProg(); return; }   // powerlifting section, part 1
   let h = "";
   const S = {};
   // week in a nutshell
@@ -3492,6 +3492,7 @@ function viewProgress() {
   $("view").innerHTML = stTabs + pick.join("");
   if (sub === "strength") $("view").dataset.stt = stTab; else delete $("view").dataset.stt;
   if (sub === "strength") gemsOn($("view"));
+  moProg();
   if ((sub === "body" || sub === "review") && settings.drive) drawPhotos();
 }
 
@@ -3557,9 +3558,9 @@ function strengthMore() {
   { const w = Math.max(1, ...done.map(y => y.week)), codes = weekCodes(), wks = [...Array(4)].map((_, k) => w - 3 + k).filter(k => k >= 1);
     const lines = codes.map(c => { const x = dayRows(w, c)[0] || dayRows(1, c)[0]; if (!x) return null;
       const v = wks.map(k => { const ys = rows.filter(y => y.week === k && y.plain === x.plain && loggedSets(y) && num(y.load) != null); return ys.length ? Math.max(...ys.map(e1Row)) : null; });
-      const f = v.find(n => n), l = [...v].reverse().find(n => n); return { n: nice(x.plain), c, v, ch: f && l && f !== l ? (l / f - 1) * 100 : null }; }).filter(Boolean);
+      const f = v.find(n => n), l = [...v].reverse().find(n => n); return { n: nice(x.plain), p: x.plain, c, v, ch: f && l && f !== l ? (l / f - 1) * 100 : null }; }).filter(Boolean);
     if (lines.some(r => r.v.some(Boolean))) out.anchors = `<section class="card dsanch"><h2>Anchor lifts</h2><div class="sub">Estimated max by week, from your log. The first lift of each plan day.</div><table class="t"><tr><th>Lift</th>${wks.map(k => `<th class="n">Wk ${k}</th>`).join("")}<th class="n">Change</th></tr>
-      ${lines.map(r => `<tr><td>${esc(r.n)} <span class="sub">(${esc(r.c)})</span></td>${r.v.map(n => `<td class="n">${n ? fmtKg(Math.round(n * 2) / 2) : "–"}</td>`).join("")}<td class="n ${r.ch > 0 ? "up" : r.ch < 0 ? "down" : ""}">${r.ch == null ? "–" : (r.ch > 0 ? "+" : "") + r.ch.toFixed(1) + "%"}</td></tr>`).join("")}</table></section>`; }
+      ${lines.map(r => { const li = r.v.map(Boolean).lastIndexOf(true), B = li < 0 ? null : moBand(r.p, nowI); return `<tr><td>${esc(r.n)} <span class="sub">(${esc(r.c)})</span></td>${r.v.map((n, j) => `<td class="n">${n ? fmtKg(Math.round(n * 2) / 2) : "–"}${j === li && B ? `<i class="mo-band" style="--bw:${B.f.toFixed(3)}" title="Range ${fmtKg(Math.round(B.lo))} to ${fmtKg(Math.round(B.hi))} kg"></i>` : ""}</td>`).join("")}<td class="n ${r.ch > 0 ? "up" : r.ch < 0 ? "down" : ""}">${r.ch == null ? "–" : (r.ch > 0 ? "+" : "") + r.ch.toFixed(1) + "%"}</td></tr>`; }).join("")}</table><p class="hint">The bar under the newest number shows the estimate's range. It is narrower when your sets end close to failure with few reps.</p></section>`; }
   // DS4 plateau finder: no new best for 3 weeks or more, still trained in the last 14 days
   let recs = []; try { recs = records(); } catch (e) {}
   { const by = {}; for (const y of done.filter(y => num(y.load) != null)) { const k = keyOf(y) + "|" + vk(y); (by[k] = by[k] || { ys: [], best: null }).ys.push(y); }
@@ -3602,6 +3603,77 @@ function strengthMore() {
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-sttabs] button"); if (!b) return; stTab = b.dataset.v; render(); scrollTo(0, 0); });
 const stTag = (t, h) => h ? h.replace("<section ", `<section data-stt="${t}" `) : "";
+/* Motion on Progress (lab 2 and lab 3 picks, Kyle approved). Each part sits on an element the page already has; with reduced
+   motion nothing moves and the end state shows. BG3 plate rings behind the header (CSS, .mo-plates). GL2 the rank emblem
+   builds in parts. PS1 a tap on the score splits it into the points each lift adds. PS2 a new record slides in with a date stamp.
+   PS9 a crown rises on the best week. PS16 the estimate's range as a band. AP14 (= PG4) a marker climbs the ladder to the goal.
+   SY5 an empty plinth before the first record. */
+const moIO = typeof IntersectionObserver === "function" ? new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; moIO.unobserve(e.target); e.target.classList.remove("mo-wait"); e.target.moRun && e.target.moRun(); }), { threshold: 0.5 }) : null;
+const moGo = () => !reduceMotion && !!moIO && !!document.body.animate;
+function moSeen(el, fn) { if (!el || !moGo()) return; el.classList.add("mo-wait"); el.moRun = fn; moIO.observe(el); }
+const MO_CROWN = `<svg class="mo-crown" viewBox="0 0 24 16" aria-hidden="true"><path d="M3 13 L2 4 L8 8 L12 2 L16 8 L22 4 L21 13 Z M3 15.5 H21"/></svg>`;
+const moPlinth = () => `<div class="mo-plinth" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg><i></i></div><p class="sub mo-plhow">Your first record shows here. Log an exercise in two sessions: when the second beats the first, that is a record.</p>`;
+// PS9: the week up to this one with the most hard sets (the Week report's number); none until two weeks have hard sets
+function moBestWk(w) { const H = [...Array(w)].map((_, k) => riWeekStats(k + 1).hard); if (H.filter(v => v > 0).length < 2) return 0; return H.indexOf(Math.max(...H)) + 1; }
+// PS16: the app's own range for a lift (blendE1 over every logged set: +-1 spread; more sessions narrow it down to the spread of the
+// best single set, and sets near failure with few reps are tighter). Full cell width = +-10% of the estimate.
+function moBand(n, now) {
+  const L = []; for (const y of rows) if (y.plain === n && loggedSets(y) && num(y.load) != null) L.push(...rowSets(y, { bw: false }, bwAt(dIndexOf(y)), null));
+  const b = blendE1(L, now); if (!b || !b.e1) return null;
+  return { lo: b.lo, hi: b.hi, f: Math.min(1, Math.max(0.04, (b.hi - b.lo) / (b.e1 * 0.2))) };
+}
+let moEmbKey = "", moRecKey = ls.get("gl.moRecTop", "");
+function moProg() {
+  const V = $("view"); if (!V) return;
+  $("top").insertAdjacentHTML("beforeend", `<i class="mo-plates" aria-hidden="true"></i>`);   // BG3
+  // GL2: shield, rim, marks, star: each part of the rank emblem comes in after the one before (again only when the emblem changes)
+  const emb = V.querySelector(".sscore .ssb svg"), ek = emb && emb.innerHTML;
+  if (emb && ek !== moEmbKey) { moEmbKey = ek; moSeen(emb, () => [...emb.children].flatMap(c => c.tagName === "g" ? [...c.children] : [c]).forEach((p, i) =>
+    p.animate(p.hasAttribute("transform") ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1.08)", offset: 0.7 }, { opacity: 1, transform: "none" }], { duration: 320, delay: 120 + i * 90, easing: "cubic-bezier(.3,1.2,.5,1)", fill: "backwards" }))); }
+  // PS2: a record newer than the last one seen on this phone slides in at the top and its date stamp thuds on
+  const nb = !recGym && V.querySelector("#reca [data-rk]");
+  if (nb) { if (moRecKey && nb.dataset.rk !== moRecKey) { nb.classList.add("mo-recnew"); nb.insertAdjacentHTML("beforeend", `<i class="mo-stamp">${esc(nb.dataset.rd)}</i>`);
+      moSeen(nb, () => { nb.animate([{ maxHeight: "0px", opacity: 0, paddingTop: "0px", paddingBottom: "0px" }, { maxHeight: nb.offsetHeight + "px", opacity: 1, paddingTop: "12px", paddingBottom: "12px" }], { duration: 380, easing: "cubic-bezier(.2,.8,.3,1)" });
+        nb.querySelector(".mo-stamp").animate([{ opacity: 0, transform: "scale(2.2) rotate(-14deg)" }, { opacity: 1, transform: "rotate(-6deg)" }], { duration: 240, delay: 420, easing: "cubic-bezier(.5,0,.9,.4)", fill: "backwards" }); }); }
+    if (nb.dataset.rk !== moRecKey) { moRecKey = nb.dataset.rk; ls.set("gl.moRecTop", moRecKey); } }
+  // PS9: the crown rises and settles
+  const cr = V.querySelector(".riblock .mo-crown");
+  moSeen(cr, () => cr.animate([{ opacity: 0, transform: "translate(-50%,14px)" }, { opacity: 1, transform: "translate(-50%,-4px)", offset: 0.7 }, { opacity: 1, transform: "translate(-50%,0)" }], { duration: 650, easing: "cubic-bezier(.3,1.3,.5,1)" }));
+  // PS16: each band starts wide and narrows to the lift's real range
+  V.querySelectorAll(".dsanch .mo-band").forEach(b => moSeen(b, () => b.animate([{ width: "100%", opacity: 0.35 }, { width: "calc(var(--bw) * 100%)", opacity: 1 }], { duration: 1200, easing: "cubic-bezier(.2,.7,.2,1)" })));
+}
+// PS1: the score splits into a stacked bar, one part per lift (the points each lift adds to the weighted score); tap again to close
+function moSplitHTML() {
+  const S = strength(sWin); if (!S || S.overall == null) return "";
+  const all = Object.values(S.ex), ow = all.reduce((a, e) => a + e.w * Math.max(...e.cred), 0); if (!ow) return "";
+  const P = all.map(e => ({ n: shortName({ plain: e.name }), v: e.used * e.w * Math.max(...e.cred) / ow })).filter(p => p.v > 0).sort((a, b) => b.v - a.v);
+  const top = P.slice(0, 4), rest = P.slice(4).reduce((a, p) => a + p.v, 0); if (rest > 0) top.push({ n: P.length - 4 + " more lifts", v: rest });
+  const C = ["var(--red)", "var(--grn)", "var(--amb)", "var(--ink)", "var(--mut)"], tot = top.reduce((a, p) => a + p.v, 0);
+  return `<div class="mo-split"><div class="mo-sbar" role="img" aria-label="${esc(top.map(p => p.n + " " + Math.round(p.v) + " points").join(", "))}">${top.map((p, i) => `<i style="--w:${(p.v / tot * 100).toFixed(2)}%;background:${C[i]}"></i>`).join("")}</div>
+    <div class="mo-sleg">${top.map((p, i) => `<span><i style="background:${C[i]}"></i>${esc(p.n)} <b>${Math.round(p.v)}</b></span>`).join("")}</div><p class="hint">Points each lift adds to your score. Lifts with a firmer standard count for more.</p></div>`;
+}
+function moSplit(t) {
+  const card = t.closest(".sscore"), open = card.querySelector(".mo-split"), n = t.querySelector(".num");
+  t.setAttribute("aria-expanded", String(!open));
+  if (open) { if (!moGo()) return open.remove(); open.querySelectorAll(".mo-sbar i").forEach((i, k) => i.animate([{ width: i.style.getPropertyValue("--w") }, { width: "0%" }], { duration: 220, delay: k * 40, fill: "forwards" }));
+    open.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: "forwards" }).onfinish = () => open.remove(); return; }
+  const h = moSplitHTML(); if (!h) return; card.querySelector(".ssh").insertAdjacentHTML("afterend", h); if (!moGo()) return;
+  n.animate([{ transform: "none" }, { transform: "translateY(4px) scale(.8)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,1.2,.5,1)" });
+  card.querySelectorAll(".mo-sbar i").forEach((i, k) => i.animate([{ width: "0%" }, { width: i.style.getPropertyValue("--w") }], { duration: 480, delay: 160 + k * 90, easing: "cubic-bezier(.3,1.2,.5,1)", fill: "backwards" }));
+  card.querySelector(".mo-sleg").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 300, fill: "backwards" });
+}
+document.addEventListener("click", ev => { const t = ev.target.closest("[data-act=ssplit]"); if (t) moSplit(t); });
+document.addEventListener("keydown", ev => { const t = ev.target.closest?.("[data-act=ssplit]"); if (t && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); moSplit(t); } });
+// AP14 (= PG4): open "Ladder to X kg": the You marker climbs from the bottom rung, each rung you have done fills as it passes
+document.addEventListener("toggle", ev => { const d = ev.target; if (!d.open || !d.matches?.("details.more") || !d.querySelector(".plrungs")) return;
+  const rs = [...d.querySelectorAll(".plrungs>div")].reverse(), hi = rs.map(r => r.classList.contains("done")).lastIndexOf(true); d.querySelector(".mo-you")?.remove(); if (hi < 0) return;
+  const L = d.querySelector(".plrungs"), m = document.createElement("b"); m.className = "mo-you"; m.textContent = "You"; m.style.top = rs[hi].offsetTop + "px"; L.append(m); if (!moGo()) return;
+  const step = 320, y = r => r.offsetTop - rs[hi].offsetTop;
+  m.animate([{ transform: `translateY(${y(rs[0]) + 28}px)`, opacity: 0 }, ...rs.slice(0, hi + 1).map((r, k) => ({ transform: `translateY(${y(r)}px)`, opacity: 1, offset: (k + 1) / (hi + 1) }))], { duration: step * (hi + 1), easing: "cubic-bezier(.3,1.25,.5,1)" });   // rung by rung
+  rs.slice(0, hi + 1).forEach((r, k) => { if (!r.classList.contains("done")) return; const i = r.querySelector("i");
+    i.animate([{ background: "var(--card)" }, { background: "var(--card)" }], { duration: step * (k + 1) });
+    i.animate([{ transform: "none" }, { transform: "scale(1.3)" }, { transform: "none" }], { duration: 260, delay: step * (k + 1) - 60 }); });
+}, true);
 /* D18 = DY1-DY6 (Kyle 16 Dec, phone and PC): more Body charts, own SVG (no chart library). Each card shows only when it has data. */
 function bodyCharts(tIdx) {
   const W = 340, H = 150, L = 34, R = 34, T = 12, B = 24, n = v => num(v);
@@ -4029,8 +4101,8 @@ const recIntro = (recs) => { const ex = recByEx(recs).length; return `<p class="
 function recCard() {
   if (recGym && !gymBy(recGym)) recGym = "";
   const recs = records(recGym), gc = gyms().length > 1 ? `<div class="chips sm recgyms" role="group" aria-label="Gym">${[["", "All gyms"], ...gyms().map(g => [g.id, g.name])].map(([v, l]) => `<button type="button" data-act="recgym" data-v="${esc(v)}" class="${recGym === v ? "on" : ""}">${esc(l)}</button>`).join("")}</div>` : "";
-  if (!recs.length) return `<section class="card"><h2>Records</h2>${gc}<p class="sub">No records yet${recGym ? " at this gym" : ""}.</p></section>`;
-  return `<section class="card recs" id="reca"><h2>Records</h2>${gc}${recIntro(recs)}<h3>Newest</h3><div class="plist">${recs.slice(0, 3).map(recBtn).join("")}</div><h3>By muscle</h3>${recSearch("reca")}<p class="sub recn"></p>${recFolds(recs)}</section>`;
+  if (!recs.length) return `<section class="card"><h2>Records</h2>${gc}<p class="sub">No records yet${recGym ? " at this gym" : ""}.</p>${moPlinth()}</section>`;
+  return `<section class="card recs" id="reca"><h2>Records</h2>${gc}${recIntro(recs)}<h3>Newest</h3><div class="plist">${recs.slice(0, 3).map((r, i) => i ? recBtn(r) : recBtn(r).replace("<button ", `<button data-rk="${esc(tkey(r.y) + "|" + keyOf(r.y) + "|" + vk(r.y))}" data-rd="${dateForIndex(dIndexOf(r.y)).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}" `)).join("")}</div><h3>By muscle</h3>${recSearch("reca")}<p class="sub recn"></p>${recFolds(recs)}</section>`;
 }
 function recFilter(card) {   // hide exercises that do not match the search; open folds that hold a hit
   const q = (card.querySelector("[data-recq]")?.value || "").trim().toLowerCase();
@@ -7490,7 +7562,7 @@ function strengthCard() {
   const t = tierOf(S.overall), start = sWin === "now" ? strength("start") : null;
   return `<section class="card sscore"><div class="ssh"><div class="ssb">${badgeSVG(t.k, 54)}</div><div class="ssl"><div class="nutlabel">Strength score</div></div><div class="ssc"><div class="sst" style="--tc:${t.color}">${esc(t.label)}</div>
       </div>
-      <div class="ssn"><span class="num">${Math.round(S.overall)}</span><small>of 100</small></div></div>
+      <div class="ssn" role="button" tabindex="0" data-act="ssplit" aria-expanded="false" aria-label="Score ${Math.round(S.overall)} of 100. Show the part each lift adds."><span class="num">${Math.round(S.overall)}</span><small>of 100</small></div></div>
     ${(() => { const lo = t.next != null ? t.next - (TIERS[t.k + 1] ? (TIERS[t.k + 1][1] - TIERS[t.k][1]) / 3 : 0) : 0, pct = t.next != null ? Math.max(4, Math.min(100, (S.overall - lo) / (t.next - lo) * 100)) : 100, pts = t.next != null ? Math.max(1, Math.ceil(t.next - S.overall)) : 0;
       return `<div class="ssnext" style="--tc:${t.color}"><div class="ssbar" role="img" aria-label="${Math.round(pct)}% of the way to ${esc(t.nextLabel || "the top")}"><i style="width:${pct}%"></i></div><span>${t.next != null ? `<b>${pts} pt${pts > 1 ? "s" : ""}</b> to ${esc(t.nextLabel)}` : "Top rank"}${start && !start.building && start.overall != null && S.overall - start.overall >= 0.5 ? `<span class="up">+${Math.round(S.overall - start.overall)} since baseline</span>` : ""}</span></div>`; })()}
     <div class="chips eq" style="--n:3" data-swin>${[["now", "Now"], ["start", "Baseline"], ["best", "All-time best"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${sWin === v ? "on" : ""}">${l}</button>`).join("")}</div>
