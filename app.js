@@ -682,9 +682,10 @@ function codeDays() {
 }
 const wdName = c => { const m = codeDays(); if (m && m[c] != null) return WDN3[m[c]]; const o = trainOrder(); if (!o) return WD[c] || ""; return WDN3[o[+String(c).slice(1) - 1]] || ""; };
 // A plan with fewer than 6 days (a friend's own 3-day plan) has no rows for D4-D6: those codes are left out, so Train shows
-// no blank day buttons and Program no empty days. A sheet with no plan rows at all keeps all 6, as before.
-const weekCodes = () => { const m = codeDays(), all = ["D1", "D2", "D3", "D4", "D5", "D6"], used = all.filter(c => (m && m[c] != null) || rows.some(x => x.day === c)), cs = used.length ? used : all;
-  return m ? cs.filter(c => m[c] != null).sort((a, b) => m[a] - m[b]).concat(cs.filter(c => m[c] == null)) : cs; };
+// no blank day buttons and Program no empty days. A sheet with no plan rows at all keeps all 6, as before. With their own
+// week and no col B days, codes past their number of training days have no day and are left out too.
+const weekCodes = () => { const m = codeDays(), all = ["D1", "D2", "D3", "D4", "D5", "D6"], used = all.filter(c => (m && m[c] != null) || rows.some(x => x.day === c)), cs = used.length ? used : all, to = m ? null : trainOrder();
+  return m ? cs.filter(c => m[c] != null).sort((a, b) => m[a] - m[b]).concat(cs.filter(c => m[c] == null)) : to ? cs.filter(c => +c[1] <= to.length) : cs; };
 function planFor(dt) {
   const d = Math.round((dt - start) / dayMs), to = trainOrder(), map = codeDays();
   if (d < 0) { if (d < -4) return null; return to ? { week: 0, code: null, pre: true } : { week: 0, code: ["I1","I2","I3",null][d + 4] }; }
@@ -6384,6 +6385,10 @@ async function obFinish(quick) {
       settings.wdays = ob.wdays.slice(); settings.startDate = ob.start;
       const tr = tgtRow("Week 1 start");
       if (tr) { D.targets[tr - 1][1] = ob.start; ls.set("gl.cache", D); digest(); enqueue([{ range: `Targets!B${tr}`, values: [[ob.start]] }]); }
+      // the sheet template names Mon..Sat in Program col B, and codeDays() reads col B before their days: put their days there
+      const to = trainOrder(), put = [];
+      if (to) (D.prog || []).forEach((v, i) => { const c = String(v?.[0] || "").trim(); if (/^D[1-6]$/.test(c)) { v[1] = WDN3[to[c[1] - 1]] || ""; put.push({ range: `Program!B${i + 5}`, values: [[v[1]]] }); } });
+      if (put.length) { cdCache = null; ls.set("gl.cache", D); enqueue(put); }
     }
     if (ob.gender) genderSet(ob.gender); if (ob.std && !["male", "female"].includes(ob.gender)) settings.std = ob.std;
     if (settings.nutri == null) settings.nutri = "auto";   // new people: calories and macros follow their answers
