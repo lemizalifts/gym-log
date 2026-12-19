@@ -2250,3 +2250,7 @@ html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.tools
 html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.exstrip button,.dkpick button,.h2btn,.evchip,.demo.add,.ldlbl)::after,html:not(.dsk) .cpill::before{content:"";position:absolute;top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 html:not(.dsk) .exstrip{padding-bottom:6px;margin-bottom:-6px}html:not(.dsk) .msetup .chips{row-gap:10px}html:not(.dsk) .privline .x{min-width:44px;min-height:44px;margin:-8px -10px -8px -4px}
 html:not(.dsk) :is(.btn,.days button,.dayrow,.obsum,.msearch input,.rifown,.dkx,label>input:not([type=checkbox],[type=radio])){min-height:44px;box-sizing:border-box}html:not(.dsk) .dkc ol{gap:0}
+/* GC14 fix (19 Dec): the Best value lifts heading and its line read as normal text, not the small typewriter "more" label */
+.valcard details.more>summary{font:inherit;text-transform:none;letter-spacing:0;color:var(--ink);padding:0}.valcard details.more>summary h2{margin:0}.valcard details.more>summary .sub{display:block;margin-top:2px}.valcard details.more>summary::after{display:none}
+/* BS40 fix (19 Dec): on a narrow phone two side blocks crossed the sign-in text */
+@media (max-width:479px){.splash .blocks i:nth-child(3),.splash .blocks i:nth-child(5){display:none}}
