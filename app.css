@@ -57,6 +57,7 @@ h1{font-size:34px;line-height:1.02;margin:0;text-wrap:balance}
 
 /* cards */
 main{padding:12px max(4vw,14px)}
+#app{overflow-x:clip}/* the page slide-in (translateX 22px) and wide strips must not make the phone page scroll sideways */
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 auto 14px;max-width:640px}
 .card.done{border-color:color-mix(in srgb,var(--grn) 55%,var(--line))}
 .ch{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
@@ -341,7 +342,7 @@ body:has(.splash){background:#0E0E0E}
 .wu{margin-top:6px;padding:6px 10px;border-radius:6px;border:1.5px dashed var(--line);font-size:14px}
 /* nutshell recaps */
 .nutlabel{font-family:"Space Mono",ui-monospace,monospace;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--pink,#FF2E7E)}
-.nut{display:flex;flex-direction:column;justify-content:center;max-width:520px;margin:0 auto;width:100%}
+.nut{display:flex;flex-direction:column;justify-content:safe center;max-width:520px;margin:0 auto;width:100%}
 .nutbig{font-size:84px;line-height:1;margin:10px 0 14px;font-weight:700}.nutbig small{font-size:24px;color:var(--mut);margin-left:6px}
 .kpi .v small{font-size:14px;color:var(--mut)}
 .prs{margin-top:14px;display:flex;flex-direction:column;gap:4px;padding:12px;border:2px solid var(--line);border-radius:6px}
@@ -2020,11 +2021,11 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 @keyframes stspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.stlist li.now i{animation:none;border-color:#FF5A1F}.stlist li{transition:none}}
 /* 1.169.0 BS75: evidence chip on the coach line */
-.evchip{all:unset;box-sizing:border-box;display:inline-block;margin:6px 0 0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:600 11px/1.7 "Space Mono",ui-monospace,monospace;color:var(--mut);cursor:pointer;white-space:nowrap}
+.evchip,.evgr{all:unset;box-sizing:border-box;display:inline-block;margin:6px 0 0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:600 11px/1.7 "Space Mono",ui-monospace,monospace;color:var(--mut);cursor:pointer;white-space:nowrap}
 .evchip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .coach .why+.evchip{margin-left:0}
 /* BS74R1 = A: Plan > Program as a deck of day cards (phone) */
-.dkdeck{display:flex;gap:14px;overflow-x:auto;padding:4px 16px 18px;margin:0 -16px;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.dkdeck::-webkit-scrollbar{display:none}
+.dkdeck{display:flex;gap:14px;overflow-x:auto;padding:4px 16px 18px;margin:0 calc(-1 * max(4vw,14px));scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.dkdeck::-webkit-scrollbar{display:none}
 .dkc{scroll-snap-align:center;flex:0 0 82%;border:2.5px solid var(--ink);border-radius:18px;background:var(--card);box-shadow:5px 5px 0 var(--ink);padding:16px;display:grid;gap:10px;align-content:start;position:relative;min-height:380px}
 .dkc.today{border-color:var(--red,#FF5A1F)}
 .dkd{font:800 40px/.9 "Barlow Condensed",sans-serif;text-transform:uppercase}
@@ -2059,7 +2060,7 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 .plfed b{display:block;font-size:14px}.plfed span{display:block;font-size:12px;color:var(--mut)}
 .plfed b::after{content:" ↗";color:var(--mut);font-weight:400}
 /* BS74R2 (Kyle 23:25): S1 day buttons above the cards + bottom move sheet */
-.dkpick{display:flex;gap:6px;overflow-x:auto;padding:2px 16px 10px;margin:0 -16px 2px;scrollbar-width:none}.dkpick::-webkit-scrollbar{display:none}
+.dkpick{display:flex;gap:6px;overflow-x:auto;padding:2px 16px 10px;margin:0 calc(-1 * max(4vw,14px)) 2px;scrollbar-width:none}.dkpick::-webkit-scrollbar{display:none}
 .dkpick button{all:unset;box-sizing:border-box;flex:0 0 auto;min-width:58px;text-align:center;padding:8px 6px;border:2px solid var(--ink);border-radius:12px;background:var(--card);box-shadow:3px 3px 0 var(--ink);font:800 15px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;cursor:pointer}
 .dkpick button small{display:block;font:500 11px/1.3 Inter,sans-serif;text-transform:none;color:var(--mut);margin-top:2px}
 .dkpick button.on{background:var(--red,#FF5A1F);color:#111}.dkpick button.on small{color:#111}.dkpick button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
@@ -2210,3 +2211,47 @@ html.wksl{overflow-x:clip}
 .evkey span.on{border-color:var(--ink);color:var(--ink);font-weight:600}
 .evkey span.on b{background:var(--ink);color:var(--bg)}
 .setadj{display:flex;gap:18px;justify-content:flex-end;margin:6px 2px 2px}.setadj .linkbtn{font-size:13px;color:var(--mut);padding:6px 0}
+/* RX2 research per exercise */
+.evx .evxh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.evx .evxh .evgr{margin:0;white-space:nowrap}
+.evx h2{margin:4px 0 8px}.evts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.evt{padding:4px 10px;border:1.5px solid var(--ink);border-radius:999px;font-size:13px;font-weight:600}.evt.h{border-style:dashed;font-weight:500}.evt.p{background:var(--ink);color:var(--bg)}
+.evxa{margin-top:12px}.evxr{padding:7px 0;border-top:1px solid var(--line)}.evxr>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.evxr b{font-weight:600;font-size:14.5px}.evxr .evgr{margin:0;white-space:nowrap}.evxr .sub{font-size:13.5px}.evwhy{color:var(--mut)}
+/* FK3 bar after the last planned set (1.219.0) */
+.fkbar{position:sticky;margin:0 12px;bottom:calc(var(--tabh) + 10px);z-index:40;background:var(--ink);color:var(--bg);border-radius:16px;padding:12px 14px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.fkbar p{margin:0 0 10px;font-size:13.5px;line-height:1.4}.fkb{display:flex;gap:8px}.fkb .btn{flex:1;margin:0;padding:9px 6px;font-size:12.5px}
+body:has(.timer.on) .fkbar{bottom:calc(var(--tabh) + 90px)}
+.pnsw{justify-self:end;font-size:13px;color:var(--mut)}.pnsum{margin:0;padding-left:18px;display:grid;gap:8px}
+.pnwait{display:grid;gap:10px;padding:6px 0}.pnwait i{display:block;height:12px;border-radius:6px;background:var(--line);animation:pnp .5s ease-in-out infinite alternate}.pnwait i:nth-child(2){width:85%}.pnwait i:nth-child(3){width:60%}@keyframes pnp{to{opacity:.35}}
+/* Kyle 19 Dec: on the Today timeline the page has no dead space at the bottom, and the timeline line runs down into the tab bar.
+   The 90 px space stays only while the rest timer bar shows. */
+body:has(#view>.tline){padding-bottom:var(--tabh)}
+body:has(#view>.tline) main{padding-bottom:0}
+#view>.tline{padding-bottom:14px}
+#view>.tline::before{bottom:0}
+body:has(#view>.tline):has(.timer.on){padding-bottom:calc(var(--tabh) + 90px)}
+/* Kyle 19 Dec (NB1, look C): the active tab is lit as a full block from the orange line down. The icon stays in place, so it is always inside the lit area. */
+.tabs .tpill{bottom:0}
+.tabs .tpill::before{inset:0;border-radius:0;background:linear-gradient(color-mix(in srgb,var(--orange,#FF5A1F) 30%,transparent),color-mix(in srgb,var(--orange,#FF5A1F) 6%,transparent))}
+.tabs a.on svg{transform:none}
+
+/* RW74 C: the Ill tag on the corner of the plan box */
+.plancard.illon{position:relative;overflow:visible;margin-top:22px}
+.illtag{position:absolute;top:-13px;right:12px;z-index:1;display:inline-flex;align-items:center;gap:4px;padding:3px 9px 3px 6px;border:2px solid var(--ink);border-radius:6px;background:var(--amber,#F2B63D);color:#121212;font:700 13px/1.2 "Barlow Condensed",sans-serif;font-style:normal;text-transform:uppercase;letter-spacing:.05em;animation:heldIn .36s cubic-bezier(.34,1.4,.5,1) backwards}
+.plancard.illon .plan b{opacity:.55}
+@media (prefers-reduced-motion:reduce){.illtag{animation:none}}
+
+/* RW83: a set that Google refused. Red Retry button, a red line that stops under the set, one line of text */
+.set.nosave{position:relative}
+.set.nosave::after{content:"";position:absolute;left:0;bottom:-2px;height:3px;width:70%;border-radius:2px;background:#C62828;animation:nosaveLine .9s cubic-bezier(.3,.6,.3,1) backwards}
+@keyframes nosaveLine{from{width:0;background:var(--ink)}80%{background:var(--ink)}}
+.set.nosave .n{color:#C62828}
+.set.nosave input{border-color:#C62828;box-shadow:0 0 0 2px color-mix(in srgb,#C62828 25%,transparent)}
+.set.nosave .save,.set.saved.nosave .save{background:#C62828;color:#fff;font-size:12px;animation:none}
+.nosavemsg{margin:10px 0 6px;padding:6px 10px;border-left:3px solid #C62828;font-size:13px;line-height:1.35}
+@media (prefers-reduced-motion:reduce){.set.nosave::after{animation:none}}
+/* Tap targets (testers 19 Dec): every control gets a 44 x 44 hit area on a phone; an invisible ::after grows it, the drawn size stays */
+html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.exstrip button,.dkpick button,.h2btn,.cpill,.evchip,.demo.add,.ldlbl){position:relative}
+html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.exstrip button,.dkpick button,.h2btn,.evchip,.demo.add,.ldlbl)::after,html:not(.dsk) .cpill::before{content:"";position:absolute;top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
+html:not(.dsk) .exstrip{padding-bottom:6px;margin-bottom:-6px}html:not(.dsk) .msetup .chips{row-gap:10px}html:not(.dsk) .privline .x{min-width:44px;min-height:44px;margin:-8px -10px -8px -4px}
+html:not(.dsk) :is(.btn,.days button,.dayrow,.obsum,.msearch input,.rifown,.dkx,label>input:not([type=checkbox],[type=radio])){min-height:44px;box-sizing:border-box}html:not(.dsk) .dkc ol{gap:0}
