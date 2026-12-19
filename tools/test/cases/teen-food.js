@@ -49,5 +49,21 @@ const me = async (s, fn) => {
     else ok(p.kcal < p.maint && !t.includes(RULE), `PC setup age 18 Lose fat: adult deficit ${p.kcal} under ${p.maint}`);
   }
   ok(!h.errs.length, "PC setup: no page errors " + h.errs.slice(0, 2).join(" | ")); await h.browser.close();
+  // outside the food sums: under 18 with Lose fat is not a cut (review, deload card, builder); an adult still is
+  const mut = D => { while (D.review.length < 3) D.review.push([]); const x = D.review[1]; while (x.length < 60) x.push(""); x[0] = "1"; x[53] = "ADD"; };
+  for (const age of ["16", "25"]) {
+    h = await open({ now: "2027-01-06T09:00:00", hash: "#plan/build", settings: Object.assign({}, base, { age, goals: ["fatloss"] }), mut }); await h.page.waitForTimeout(500);
+    const o = await h.ev(`(() => { const s0 = sugOf(1, 0); deloadSug = () => ({ lvl: 3, next: 8, cut: goalMode() === "cut", lifts: [{ n: "A" }, { n: "B" }] });
+      return { mode: goalMode(), s0, rv: recReviewHTML(7).replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ") }; })()`);
+    await h.page.evaluate(() => document.querySelector("[data-act=pbbuild]").click()); await h.page.waitForTimeout(300);
+    const note = await h.page.locator("#pbgoal").innerText().catch(() => "");
+    if (age === "16") {
+      ok(o.mode !== "cut", `age 16 Lose fat: goalMode is not "cut" (${JSON.stringify(o.mode)})`);
+      ok(o.s0 === "ADD", `age 16 Lose fat: the review keeps ADD (${o.s0})`);
+      ok(!/cut goes on|maintenance calories is suggested/.test(o.rv), "age 16 Lose fat: no maintenance-week card after a level-3 deload " + (o.rv.match(/A week at maintenance[^.]*\./) || [""])[0]);
+      ok(!/deficit/.test(note), `age 16 Lose fat: the builder does not say deficit (${note})`);
+    } else ok(o.mode === "cut" && /^HOLD \(fat loss goal/.test(o.s0) && /Lose fat leads/.test(note), `age 25 Lose fat: still a cut (${o.mode}, ${o.s0})`);
+    ok(!h.errs.length, `age ${age} review/builder: no page errors ` + h.errs.slice(0, 2).join(" | ")); await h.browser.close();
+  }
   process.exitCode = fail ? 1 : 0;
 })().catch(e => { console.log("CRASH", e.stack); process.exit(1); });
