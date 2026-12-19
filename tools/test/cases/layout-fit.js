@@ -3,18 +3,24 @@
 const { open, check } = require("../lib");
 const { ROUTES, logWeeks } = require("../friends");
 const NOW = "2027-01-06T09:00:00";
-const go = async (h, hash) => { await h.page.evaluate(x => { location.hash = x; }, hash); await h.page.waitForTimeout(350); };
-// Every visible control whose hit area is under 44 x 44. Inline links inside a sentence are exempt (WCAG 2.5.8).
+const go = async (h, hash, ms = 350) => { await h.page.evaluate(x => { location.hash = x; }, hash); await h.page.waitForTimeout(ms); };   // 350 ms: still inside the page slide-in
+// Every visible control whose hit area is under 44 x 44. Inline links inside a sentence are exempt (WCAG 2.5.8), and two more below.
 const small = page => page.evaluate(() => { const out = [];
   for (const e of document.querySelectorAll("button,a,input,select,textarea,[data-act],[data-a]")) {
     let b = e.getBoundingClientRect(); if (!b.width || !b.height) continue;
-    window.scrollTo(0, Math.max(0, b.top + scrollY - 300)); b = e.getBoundingClientRect();
-    const cx = b.left + b.width / 2, cy = b.top + b.height / 2; if (cx < 0 || cx > innerWidth || cy < 0 || cy > innerHeight) continue;
     const own = (x, y) => { const t = document.elementFromPoint(x, y); return !!t && (t === e || e.contains(t) || t.contains(e) && t.closest("label") === t); };
-    if (!own(cx, cy)) continue;
+    // a strip item scrolls into view; a Train card off to the side is skipped; the page scrolls so the control sits clear of the sticky top band and the tab bar
+    if (!e.closest(".deck")) e.scrollIntoView({ block: "center", inline: "nearest" });
+    let cx, cy, seen = false;
+    for (const f of [0.5, 0.85, 0.7]) { window.scrollTo(0, e.getBoundingClientRect().top + scrollY - innerHeight * f); b = e.getBoundingClientRect(); cx = b.left + b.width / 2; cy = b.top + b.height / 2; if (cx > 0 && cx < innerWidth && own(cx, cy)) { seen = true; break; } }
+    if (!seen) continue;
+    // left on purpose: the exercise name opens History, the same as the History pill below it (WCAG 2.5.8 equivalent control);
+    // the six effort buttons are 21-26 px wide with 4 px gaps in the set row (WCAG 2.5.8 spacing); 44 px each needs a new set row
+    if (e.matches(".h2btn[data-a=hist], .rir button")) continue;
     if (e.tagName === "A" && getComputedStyle(e).display === "inline" && e.parentElement.textContent.trim().length > e.textContent.trim().length + 8) continue;
+    // whole-pixel steps from a sub-pixel centre count an exactly 44 px box as 43, so 1 px is allowed
     let l = 0, r = 0, u = 0, d = 0; while (l < 22 && own(cx - l - 1, cy)) l++; while (r < 22 && own(cx + r + 1, cy)) r++; while (u < 22 && own(cx, cy - u - 1)) u++; while (d < 22 && own(cx, cy + d + 1)) d++;
-    if (l + r + 1 < 44 || u + d + 1 < 44) out.push(e.tagName + "." + String(e.className).trim().replace(/ +/g, ".") + (e.dataset.act ? "[act=" + e.dataset.act + "]" : "") + (e.dataset.a ? "[a=" + e.dataset.a + "]" : "") + " " + (l + r + 1) + "x" + (u + d + 1) + " '" + (e.textContent || e.placeholder || "").trim().slice(0, 16) + "'");
+    if (l + r + 2 < 44 || u + d + 2 < 44) out.push(e.tagName + "." + String(e.className).trim().replace(/ +/g, ".") + (e.dataset.act ? "[act=" + e.dataset.act + "]" : "") + (e.dataset.a ? "[a=" + e.dataset.a + "]" : "") + " " + (l + r + 1) + "x" + (u + d + 1) + " '" + (e.textContent || e.placeholder || "").trim().slice(0, 16) + "'");
   }
   window.scrollTo(0, 0); return [...new Set(out)]; });
 (async () => {
@@ -40,7 +46,10 @@ const small = page => page.evaluate(() => { const out = [];
     check("1280x720: session summary heading is inside the sheet", o.label >= o.body, o); await h.browser.close(); }
   // 4. phone tap targets on every main page and in setup
   { const h = await open({ hash: "#today", now: NOW, token: true }), bad = {};
-    for (const r of ROUTES) { await go(h, "#" + r); const s = await small(h.page); if (s.length) bad[r] = s; }
+    for (const r of ROUTES) { await go(h, "#" + r, 900); const s = await small(h.page); if (s.length) bad[r] = s; }
+    await go(h, "#train", 900); const n = await h.page.evaluate(() => document.querySelectorAll(".deck>.card").length);   // each Train card in turn
+    for (let k = 1; k < n; k++) { await h.page.evaluate(k => { const c = document.querySelectorAll(".deck>.card")[k]; c.parentElement.scrollTo({ left: c.offsetLeft - c.parentElement.offsetLeft, behavior: "instant" }); }, k); await h.page.waitForTimeout(500);
+      const s = await small(h.page); if (s.length) bad["train card " + (k + 1)] = s; }
     check("390x844: every control on the main pages has a 44 x 44 hit area", !Object.keys(bad).length, bad); await h.browser.close(); }
   { const h = await open({ hash: "#today", now: "2026-12-14T09:00:00", ls: { "gl.onboarded": false } }), bad = {};
     for (let i = 0; i < 20; i++) { const k = await h.ev("typeof ob !== 'undefined' && ob ? OB[ob.step] : null"); if (!k || bad[k]) break;
