@@ -1,3 +1,4 @@
+/* 1.219.0 (Kyle 19 Dec, FK3): a session with every planned set saved shows the recap only after Finish, so this test taps it (gl.fin). Deliberate spec change. */
 /* GC1 (1.144.0): set review on the done screen. Plain labels against the plan, and a plan accuracy. */
 const { open, check } = require('../lib.js');
 const fill = (v, load, sets) => { while (v.length < 47) v.push(''); v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
@@ -20,7 +21,7 @@ const fill = (v, load, sets) => { while (v.length < 47) v.push(''); v[7] = load;
   // done screen: D1 with every set logged at 10 reps, 1 in reserve
   const mut = D => { D.log.filter(r => r[0] === '1' && r[1] === 'D1').forEach(r => fill(r, '50', Array.from({ length: +r[3] || 3 }, () => ['10', '1']))); };
   h = await open({ now: '2026-12-14T20:00:00', hash: '#train', mut });
-  await h.ev('week = 1; day = "D1"; render()'); await h.page.waitForTimeout(300);
+  await h.ev('ls.set("gl.fin", { ...ls.get("gl.fin", {}), "1|D1": 1 }); week = 1; day = "D1"; render()'); await h.page.waitForTimeout(300);
   const t = await h.page.evaluate(() => document.querySelector('.setrev')?.innerText || '');
   check('done screen has the set review with an accuracy', /Set review/i.test(t) && /Plan accuracy \d+%/.test(t), t.slice(0, 120));
   check('set review starts folded', await h.page.evaluate(() => !document.querySelector('.setrev').open));
