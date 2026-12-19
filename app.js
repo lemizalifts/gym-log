@@ -435,6 +435,8 @@ function legHeavyRecent() {   // "today", "yesterday" or "" for the most recent 
   try { const t = today0(); if (legHardOn(t) >= LEG_HEAVY) return "today"; if (legHardOn(new Date(t.getTime() - dayMs)) >= LEG_HEAVY) return "yesterday"; } catch (e) {}
   return "";
 }
+const u18 = () => num(settings.age) > 0 && num(settings.age) < AGE_ADULT;
+const TEEN_FOOD = "Under 18, the app sets your target at maintenance because you are still growing.";
 const expLevel = () => (typeof OB_EXP !== "undefined" && (OB_EXP.find(e => e[0] === settings.exp) || [])[2]) || "int";
 function nutriPlan(kgAt) {
   const kg = kgAt || bwNow(), cm = num(settings.height), age = num(settings.age) || 30;
@@ -450,15 +452,15 @@ function nutriPlan(kgAt) {
      stand-in [EXTRAPOLATION]) -15% (range -10 to -20%); new and lean -5%; trained = maintenance ("main-gaining"),
      or -10% at BMI 30+ (Fuel 2.2 table: maintenance to -10% above 20% / 30% body fat). */
   const goal = fl && mu ? (lvl === "new" ? (bmi0 >= 25 ? "recomp-new" : "recomp-lean") : bmi0 >= 30 ? "recomp-loss" : "recomp") : fl ? "loss" : mu ? "gain" : gs.includes("strength") ? "gain-slow" : "maintain";
-  const adj0 = { loss: -0.15, "recomp-new": -0.15, "recomp-lean": -0.05, "recomp-loss": -0.1, recomp: 0, gain: { new: 0.1, int: 0.075, adv: 0.05 }[lvl], "gain-slow": 0.05, maintain: 0 }[goal];
+  const teen = u18(), adj0 = Math.max(teen ? 0 : -1, { loss: -0.15, "recomp-new": -0.15, "recomp-lean": -0.05, "recomp-loss": -0.1, recomp: 0, gain: { new: 0.1, int: 0.075, adv: 0.05 }[lvl], "gain-slow": 0.05, maintain: 0 }[goal]);   // Fuel 24A.19 (B) and 1.5 (C): no deficit target under 18, maintenance or surplus
   const mwk = settings.maintWk, td = isoDay(today0()), mw = !!(mwk && adj0 < 0 && td >= mwk.from && td <= mwk.to), adj = mw ? 0 : adj0;   // R9: an accepted maintenance week
-  const floor = Math.max(rmr, sex === 1 ? 1500 : sex === 0 ? 1200 : 1350);
+  const floor = Math.max(rmr, sex === 1 ? 1500 : sex === 0 ? 1200 : 1350, teen ? maint : 0);
   const want = maint * (1 + adj) + (mw ? 0 : num(settings.kcalAdj) || 0), kcal = Math.round(Math.max(floor, want) / 10) * 10, low = floor > want;
   const cut = adj0 < 0, bmi = kg / (cm / 100) ** 2, pkg = bmi > 30 ? 27.5 * (cm / 100) ** 2 : kg;   // very heavy: protein from a BMI 27.5 weight
-  const pPer = Math.min(2.4, { new: 1.6, int: 1.8, adv: 2 }[lvl] + (cut ? 0.4 : 0));
+  const pPer = teen ? 1.6 : Math.min(2.4, { new: 1.6, int: 1.8, adv: 2 }[lvl] + (cut ? 0.4 : 0));   // under 18: top of Fuel 24A.19 / 4.12 1.2-1.6 g/kg, from food
   const prot = Math.round(pkg * pPer), fp = [25, 30, 35].includes(+settings.fatPct) ? +settings.fatPct / 100 : (cut ? 0.25 : 0.3), fat = Math.round(Math.max(kg * (cut ? 0.5 : 0.6), kcal * fp / 9));   // Kyle 16 Dec: fat share is his pick within Fuel Part 8 (25-35%)
   const carb = Math.max(0, Math.round((kcal - prot * 4 - fat * 9) / 4));
-  return { kg, rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), cardio: Math.round(cardio), act, goal, adj, kcal, days, low, want: Math.round(want / 10) * 10, prot, fat, carb, mw, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
+  return { kg, rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), cardio: Math.round(cardio), act, goal, adj, kcal, days, low, want: Math.round(want / 10) * 10, prot, fat, carb, mw, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, u18: teen, teen: teen && (fl || low), eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
 }
 const NGOAL = { loss: "Lose fat: 15% under maintenance", "recomp-new": "Build muscle and lose fat: 15% under (new to lifting, more fat to lose)", "recomp-lean": "Build muscle and lose fat: 5% under (new to lifting)", "recomp-loss": "Build muscle and lose fat: 10% under", recomp: "Build muscle and lose fat: at maintenance (trained)", gain: "Build muscle: a small surplus", "gain-slow": "Get stronger: 5% over", maintain: "Maintenance" };
 // put the worked-out numbers in the cached targets now, and in the sheet when they changed
@@ -846,7 +848,7 @@ const rvAutoLine = w => { const a = (ls.get("gl.rvauto", {}) || {})[w]; return a
 
 /* ================= shared header ================= */
 const initials = () => (settings.name || "Me").split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join("").toUpperCase();   // [...w]: an emoji is one character, not half of one
-const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="You and settings">${esc(initials())}</button></div>`;
+const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="Me and settings">${esc(initials())}</button></div>`;
 /* feedback (roadmap 35): a note with the screen and version, appended to the Feedback tab; kept on the phone if offline */
 function screenName() { const r = (ls.get("gl.preview") ? "[preview] " : "") + route + (subRoute ? "/" + subRoute : ""); if (route === "train") { const x = (slides(dayRows(week, day))[curEx] || [])[0]; return r + " · " + (week === 0 ? "Intro" : "W" + week) + " " + day + (x ? " · " + nice(x.plain) : ""); } return r; }
 /* feedback kinds: pre-sorted so each report goes to the right fix (sent as the Kind column) */
@@ -1015,7 +1017,7 @@ function field(i, f) {
   else ctl = `${o.signed ? `<div class="pmrow"><button type="button" class="pm" data-act="pm" data-for="${id}" aria-label="Change plus or minus">±</button>` : ""}<input id="${id}" inputmode="${im}" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">${o.signed ? "</div>" : ""}`;
   return `<div class="f ${type === "text" ? "wide" : "tile"}" data-col="${col}"><label for="${id}">${esc(label)}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx">${extra.join(" · ")}</div></div>`;
 }
-/* fields you never use can be hidden (You › Check-in fields); fields you skip for one day still count as done */
+/* fields you never use can be hidden (Me › Check-in fields); fields you skip for one day still count as done */
 const hiddenF = c => (settings.hideF || []).includes(c);
 const skipKey = i => "gl.skip." + i, skippedF = (i, c) => (ls.get(skipKey(i), []) || []).includes(c);
 function secCount(i, key) { const fs = fieldsOf(key, i).filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "text" && !hiddenF(f[0]));   /* free-text Notes are optional: they never count toward done */ return [fs.filter(f => dval(i, f[0]) !== "" || skippedF(i, f[0])).length, fs.length]; }
@@ -2170,7 +2172,7 @@ function setupBox(x) {
     <div class="chips">${UNITS.map(([v, l]) => `<button type="button" data-a="munit" data-v="${v}" class="${u === v ? "on" : ""}">${l}</button>`).join("")}<button type="button" data-a="platetog">Plates I load</button></div>
     ${u && u !== "pin" ? `<div class="mq">Each pin adds how much?</div><div class="chips">${ch.map(v => `<button type="button" data-a="mstep" data-v="${v}" class="${m.step === v ? "on" : ""}">${v}${u === "num" ? "" : " " + u}</button>`).join("")}<input inputmode="decimal" data-a="mstepin" aria-label="Other step" placeholder="other" value="${m.step && !ch.includes(m.step) ? m.step : ""}"></div>` : ""}
     ${u ? `<button type="button" class="btn alt" data-a="mdone">Done</button>` : ""}
-    <p class="sub">You log the number the machine shows. Change this later in Plan › Exercises, or tap "Load" on this card.</p></div>`;
+    <p class="sub">You log the number the machine shows. Change this later in Plan › Exercises, or ${tapWord()} "Load" on this card.</p></div>`;
 }
 /* Machine setup (1.40.0, feedback item 10): each machine (movement > machine > setup) keeps its own seat / pad / handle
    settings in Machines column M, shown on the card, instead of notes piling up on one exercise. */
@@ -2269,7 +2271,7 @@ async function sheetFix() {
 }
 function hcBody() {
   const r = hcRes, nf = r ? r.bad.filter(b => b.fix).length : 0;
-  return `<div class="f wide" data-k="sheet check health columns moved renamed broken"><label>Check my sheet<span class="u">Compares the header rows the app reads with the layout it expects. It changes nothing unless you tap Fix.</span></label><button class="btn alt" type="button" data-act="sheetchk"${hcBusy ? " disabled" : ""}>${hcBusy ? "Checking…" : "Check now"}</button></div>
+  return `<div class="f wide" data-k="sheet check health columns moved renamed broken"><label>Check my sheet<span class="u">Compares the header rows the app reads with the layout it expects. It changes nothing unless you ${tapWord()} Fix.</span></label><button class="btn alt" type="button" data-act="sheetchk"${hcBusy ? " disabled" : ""}>${hcBusy ? "Checking…" : "Check now"}</button></div>
     ${r && r.err ? `<p class="sub">${esc(r.err)}</p>` : ""}
     ${r && !r.err ? (r.bad.length ? `<ul class="hclist">${r.bad.map(b => `<li>${esc(b.msg)}</li>`).join("")}</ul>${nf ? `<button class="btn" type="button" data-act="sheetfix">Fix ${nf} empty header${nf > 1 ? "s" : ""}</button><p class="sub">Fix only fills empty header cells. It does not move or clear anything you typed.</p>` : ""}` : `<p class="sub">Every column the app reads is where it should be.</p>`) : ""}`;
 }
@@ -2341,7 +2343,7 @@ async function geoRead() { let st = !navigator.geolocation ? "none" : "ask"; try
 function gymRows() {
   if (!geoSt) geoRead();
   const mapUrl = p => "https://www.google.com/maps/search/?api=1&query=" + p.lat + "," + p.lon;
-  const loc = geoSt === "on" ? ["On", "The app reads it only while it is open.", ""] : geoSt === "blocked" ? ["Blocked", meOS === "iphone" ? "Your browser blocks it. Open Settings › Apps › Safari › Location, choose Ask or Allow, then tap Try again." : "Your browser blocks it. Tap the icon left of the address, open Permissions, allow Location, then tap Try again.", "Try again"] : geoSt === "none" ? ["Not available", "This browser has no location.", ""] : ["Off", "Turn it on and the app notices when you train somewhere new.", "Turn on"];
+  const loc = geoSt === "on" ? ["On", "The app reads it only while it is open.", ""] : geoSt === "blocked" ? ["Blocked", meOS === "iphone" ? "Your browser blocks it. Open Settings › Apps › Safari › Location, choose Ask or Allow, then tap Try again." : `Your browser blocks it. ${tapWord(1)} the icon left of the address, open Permissions, allow Location, then ${tapWord()} Try again.`, "Try again"] : geoSt === "none" ? ["Not available", "This browser has no location.", ""] : ["Off", "Turn it on and the app notices when you train somewhere new.", "Turn on"];
   const msg = gymMsg; gymMsg = "";
   return (msg ? `<p class="sub gymmsg" role="status">${esc(msg)}</p>` : "") + `<div class="f wide" data-k="location gps find gym allow deny permission"><label>Location<span class="u">${loc[1]}</span></label><div class="row2"><div class="ro">${loc[0]}</div>${loc[2] ? `<button class="btn alt" type="button" data-act="gymloc">${loc[2]}</button>` : ""}</div></div>` +
     (gyms().length ? gyms().map(g => `<div class="f wide gymrow" data-k="gym ${esc(g.name.toLowerCase())}"><label>${esc(g.name)}${g.id === settings.gymMain ? ` <em class="rk">Main</em>` : ""}<span class="u">${(g.pts || []).length ? `Place saved · <a href="${mapUrl(g.pts[g.pts.length - 1])}" target="_blank" rel="noopener">Show on map</a>` : "No place saved: the app cannot notice when you are here"}</span></label><div class="row2">${geoSt === "on" || geoSt === "ask" ? `<button class="btn alt" type="button" data-act="gymhere" data-id="${g.id}">I am here now</button>` : ""}${g.id === settings.gymMain ? "" : `<button class="linkbtn" type="button" data-act="gymmain" data-id="${g.id}">Make main</button>`}</div></div>`).join("")
@@ -3108,7 +3110,7 @@ function recReview(a, b) {
 }
 function goalMode() {
   const gs = settings.goals || [], fi = gs.indexOf("fatloss"), mi = gs.indexOf("muscle");
-  return fi >= 0 && (mi < 0 || fi < mi) ? "cut" : gs[0] === "strength" ? "strength" : "";
+  return fi >= 0 && (mi < 0 || fi < mi) && !u18() ? "cut" : gs[0] === "strength" ? "strength" : "";   // under 18 the target is maintenance (Fuel 24A.19), so the maintenance rules apply
 }
 const r4For = (w, g) => { const lib = libList(); return r4Week(w).filter(y => { const e = lib.find(v => v.name === y.plain); return e && pbGcred(e.cred, g) >= 1; }); };
 function sugOf(w, k) {
@@ -4254,7 +4256,7 @@ function viewMe() {
   // a link such as #me/wear opens its section once when you arrive; a later redraw (Refresh, weight saved) keeps what you opened
   if (ME_SECS.some(x => x[0] === subRoute) && meSubDone !== subRoute) { meSubDone = subRoute; if (!meOpen.has(subRoute)) { meOpen = new Set([subRoute]); ls.set("gl.meOpen", [subRoute]); } }
   const email = ls.get("gl.email", "");
-  $("top").innerHTML = `${auroraHead()}<div class="wrap"><div class="tr"><div class="ttl"><h1>You</h1><div class="sub">${esc(settings.name || "")} · ${esc(email || "Signed in with Google")}</div></div><button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div>
+  $("top").innerHTML = `${auroraHead()}<div class="wrap"><div class="tr"><div class="ttl"><h1>Me</h1><div class="sub">${esc(settings.name || "")} · ${esc(email || "Signed in with Google")}</div></div><button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div>
     <div class="msearch"><input id="meQ" type="search" class="txt" placeholder="Search settings" autocomplete="off" enterkeyhint="search" value="${esc(meQ)}" aria-label="Search settings"></div></div>`;
   const src = settings.source, wh = WEAR_HOW[src], hid = (settings.hideF || []).length, skin = (SKINS[settings.skin || "nut"] || ["Nut"])[0];
   let h = meSec("profile", esc(settings.name || "Name, body, goals"), `
@@ -4272,7 +4274,7 @@ function viewMe() {
     <div class="f wide" data-col="tcal" data-k="calories kcal diet"><label>Calories<span class="u">kcal a day · change when the advice says</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(tgt("Calorie advice"))}</div></div>
     ${auto ? `<div class="f wide" data-k="fat share percent carbs more carbohydrate macros split"><label>Fat share<span class="u">Part of your calories from fat. Less fat means more carbs. 25% is the lowest the research supports.</span></label>${chipsRow("fatPct", [["", "Auto"], ["25", "25%"], ["30", "30%"], ["35", "35%"]], settings.fatPct || "")}</div>` : ""}
     <div class="g3" data-k="macros protein fat carbs carbohydrate"><div><span>Protein g</span><b>${esc(tgt("Protein target") || "–")}</b></div><div><span>Fat g</span><b>${esc(tgt("Fat target") || "–")}</b></div><div><span>Carbs g</span><b>${esc(tgt("Carbohydrate target") || "–")}</b></div></div>
-    ${np ? how([`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training${np.cardio ? ` + ${np.cardio} kcal a day for the cardio you logged (28-day mean)` : ""} = maintenance about ${np.maint} kcal.`, (() => { const e = 0.15 * np.rmr * np.act[3], r = v => Math.round(v / 50) * 50; return `For one person the resting burn equations can be about 15% too high or too low. That puts your real maintenance between about ${r(np.maint - e)} and ${r(np.maint + e)} kcal.`; })(), `${np.mw ? "Maintenance week until " + settings.maintWk.to + ", then back to your goal" : NGOAL[np.goal]}${np.adj ? ` (${np.adj > 0 ? "+" : ""}${Math.round(np.adj * 100)}%)` : ""}${num(settings.kcalAdj) ? `, ${settings.kcalAdj > 0 ? "+" : ""}${settings.kcalAdj} kcal from your own changes` : ""}${np.low ? ` would give ${np.want} kcal. The lowest target the app sets is ${np.kcal} kcal, so your target is ${np.kcal} kcal` : ""}.`, `Protein ${np.pPer} g per kg${np.adj < 0 ? ", higher while losing fat to keep muscle" : ""}${np.heavy ? " (worked out from a BMI 27.5 weight, not your full weight)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, "This is a start point. From week 3 the advice above checks it against your weight trend."], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
+    ${np ? how([`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).${np.u18 ? " This formula is made for adults, and the research gives none for under-18s." : ""}`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training${np.cardio ? ` + ${np.cardio} kcal a day for the cardio you logged (28-day mean)` : ""} = maintenance about ${np.maint} kcal.`, (() => { const e = 0.15 * np.rmr * np.act[3], r = v => Math.round(v / 50) * 50; return `For one person the resting burn equations can be about 15% too high or too low. That puts your real maintenance between about ${r(np.maint - e)} and ${r(np.maint + e)} kcal.`; })(), np.teen ? `${TEEN_FOOD} Your target is ${np.kcal} kcal.` : `${np.mw ? "Maintenance week until " + settings.maintWk.to + ", then back to your goal" : NGOAL[np.goal]}${np.adj ? ` (${np.adj > 0 ? "+" : ""}${Math.round(np.adj * 100)}%)` : ""}${num(settings.kcalAdj) ? `, ${settings.kcalAdj > 0 ? "+" : ""}${settings.kcalAdj} kcal from your own changes` : ""}${np.low ? ` would give ${np.want} kcal. The lowest target the app sets is ${np.kcal} kcal, so your target is ${np.kcal} kcal` : ""}.`, `Protein ${np.pPer} g per kg${np.u18 ? ", the top of the 1.2-1.6 g range for under-18s, from food" : ""}${np.adj < 0 ? ", higher while losing fat to keep muscle" : ""}${np.heavy ? " (worked out from a BMI 27.5 weight, not your full weight)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, "This is a start point. From week 3 the advice above checks it against your weight trend."], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
     <div class="f" data-k="caffeine coffee pre workout"><label>Caffeine before training<span class="u">mg</span></label><div class="ro">${esc(tgt("Caffeine dose") || "–")}</div></div>
     <div class="f" data-k="block date monday week start"><label for="pStart">Week 1 start<span class="u">A Monday. Move it if you miss days.</span></label><input id="pStart" type="date" data-act="start" value="${esc(tgt("Week 1 start"))}"></div>`);
   h += meSec("look", `${esc(skin)} · ${esc((settings.theme || "auto")[0].toUpperCase() + (settings.theme || "auto").slice(1))}`, `
@@ -4307,7 +4309,7 @@ function viewMe() {
     <div class="f" data-k="data sync refresh reload saved offline"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${D?.chk > D?.at ? " · checked " + new Date(D.chk).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + ", no change" : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
     <div class="f" data-k="coach effort rir calibration failure"><label>Effort calibration<span class="u">${(b => b.n ? `${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>
     <div class="f" data-k="intro onboarding questions setup"><label>Intro<span class="u">Ask the first-open questions again</span></label><button class="btn alt" type="button" data-act="intro">Replay</button></div>
-    ${settings.sheetMode !== "own" && !ls.get("gl.preview") ? `<div class="f" data-k="preview new user friend test fresh start trial"><label>See it as a new user<span class="u">Sheet setup, onboarding and an empty log, as a friend sees them. Your log is put aside and comes back when you tap Exit.</span></label><button class="btn alt" type="button" data-act="pvstart">Preview</button></div>` : ""}
+    ${settings.sheetMode !== "own" && !ls.get("gl.preview") ? `<div class="f" data-k="preview new user friend test fresh start trial"><label>See it as a new user<span class="u">Sheet setup, onboarding and an empty log, as a friend sees them. Your log is put aside and comes back when you ${tapWord()} Exit.</span></label><button class="btn alt" type="button" data-act="pvstart">Preview</button></div>` : ""}
     <div class="f" data-k="version update cache new"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div>
     <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
     ${settings.sheetMode === "own" && CFG.feedbackForm ? `<div class="f wide" data-k="error crash reports bug send"><label>Send error reports<span class="u">When the app hits an error, it sends the error text, the screen and the version to the app's maker. No sheet data and no name. At most 3 a day.</span></label>${chipsRow("errReports", [["", "Off"], ["1", "On"]], settings.errReports || "")}</div>` : ""}
@@ -5060,7 +5062,7 @@ function openTools() {
     <section class="card"><h2>Away from your gym?</h2><p class="sub">Pick what the gym has. Each exercise you cannot do shows the closest swap for the same muscles.</p><div class="chips eq" style="--n:2" data-mode="kit">${Object.entries(KITS).map(([v, l]) => `<button type="button" data-v="${v}" class="${(m.kit || "full") === v ? "on" : ""}">${l}</button>`).join("")}</div></section>
     ${(ls.get("gl.sess", {})[sessKey()] || {}).start && !sessFinished(week, day) ? `<section class="card"><h2>Finish later today</h2><p class="sub">Stops the session clock. Come back later today and carry on; both parts count as one session.</p>${sessPaused() ? `<button type="button" class="btn alt full" data-act="resume">Resume now</button>` : `<button type="button" class="btn alt full" data-act="pause">Pause the session</button>`}</section>` : ""}
     <section class="card"><h2>Share this session</h2><p class="sub">A friend can open the link. People without the app see a preview page.</p><button type="button" class="btn alt full" data-act="steal">Share link</button></section>
-    <section class="card"><h2>Equipment busy?</h2><p class="sub">Tap Later to move a lift to the end. Warm-ups follow the new order.</p><div class="plist">${rs.filter(x => loggedSets(x) < x.sets).map(x => `<div class="busyrow" data-r="${x.r}"><b>${esc(shortName(x))}</b><button type="button" class="btn alt" data-busy="${x.r}">Later</button><button type="button" class="btn alt" data-busyswap="${x.r}">Swap</button></div>`).join("") || `<p class="sub">Everything is done.</p>`}</div>
+    <section class="card"><h2>Equipment busy?</h2><p class="sub">${tapWord(1)} Later to move a lift to the end. Warm-ups follow the new order.</p><div class="plist">${rs.filter(x => loggedSets(x) < x.sets).map(x => `<div class="busyrow" data-r="${x.r}"><b>${esc(shortName(x))}</b><button type="button" class="btn alt" data-busy="${x.r}">Later</button><button type="button" class="btn alt" data-busyswap="${x.r}">Swap</button></div>`).join("") || `<p class="sub">Everything is done.</p>`}</div>
     ${(ls.get("gl.order", {})[k] || []).length ? `<button type="button" class="btn alt full" data-act="resetorder" style="margin-top:10px">Back to the planned order</button>` : ""}</section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
@@ -6210,7 +6212,7 @@ function obThemeSheet(on) {
   const root = $("onboard"); let sh = root && root.querySelector(".obthsheet"); if (!root) return;
   if (!on) { if (sh) { sh.classList.remove("on"); setTimeout(() => sh.remove(), 300); } return; }
   if (sh) sh.remove();
-  root.insertAdjacentHTML("beforeend", `<div class="obthsheet" role="dialog" aria-label="Pick a theme"><div class="obthpanel"><div class="obthhead"><b>Pick a theme</b><button type="button" class="obsmall" data-obthx="1">Done</button></div><div class="themes">${Object.entries(SKINS).map(([s, [n]]) => `<button type="button" class="thtile th-${s} ${ob.skin === s ? "on" : ""}" data-obskin="${s}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span></button>`).join("")}</div><p class="obnote left">You can change it any time in You › Look and feel.</p></div></div>`);
+  root.insertAdjacentHTML("beforeend", `<div class="obthsheet" role="dialog" aria-label="Pick a theme"><div class="obthpanel"><div class="obthhead"><b>Pick a theme</b><button type="button" class="obsmall" data-obthx="1">Done</button></div><div class="themes">${Object.entries(SKINS).map(([s, [n]]) => `<button type="button" class="thtile th-${s} ${ob.skin === s ? "on" : ""}" data-obskin="${s}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span></button>`).join("")}</div><p class="obnote left">You can change it any time in Me › Look and feel.</p></div></div>`);
   sh = root.querySelector(".obthsheet"); requestAnimationFrame(() => sh.classList.add("on"));
   sh.addEventListener("click", e => { if (e.target === sh) obThemeSheet(false); });
 }
@@ -6372,17 +6374,17 @@ function obPage() {
       // no install prompt from the browser (yet): say where the menu item is, so the step is never missing (Kyle 16 Dec)
       : `<div class="obrow col"><div><b>Add to home screen</b><span>Open your browser menu (⋮ or ⋯) and tap “Install app” or “Add to Home screen”. It then opens full screen, like an app.</span></div></div>`;
     const tog = (key, l, d) => `<div class="obrow"><div><b>${l}</b><span>${d}</span></div><button type="button" class="obsw ${settings[key] !== false ? "on" : ""}" data-obsw="${key}" role="switch" aria-checked="${settings[key] !== false}" aria-label="${l}"><i></i></button></div>`;
-    return `${st(0, `<h1>Set up your phone</h1>`)}${st(1, `<p class="oblead">Change any of it later in You.</p>`)}
+    return `${st(0, `<h1>Set up your phone</h1>`)}${st(1, `<p class="oblead">Change any of it later in Me.</p>`)}
       ${inst ? st(2, inst) : ""}${st(3, tog("sound", "Rest timer sound", "A beep when rest is over."))}${st(4, tog("haptics", "Vibration", "A small buzz when you save a set or pick an answer."))}
       ${st(5, `<div class="obrow"><div><b>Light or dark</b></div><div class="obseg sm" data-obtheme="1">${["auto", "light", "dark"].map(v => `<button type="button" class="${(settings.theme || "auto") === v ? "on" : ""}" data-v="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}</div></div>`)}`;
   }
-  // done: a summary that can be tapped to change, plus what lives in You
+  // done: a summary that can be tapped to change, plus what lives in Me
   const gl = ob.goals.map(g => (GOALS.find(x => x[0] === g) || [])[1]).filter(Boolean);
   const row = (to, l, v) => `<button type="button" class="obsum" data-jump="${to}"><span>${l}</span><b>${esc(v)}</b></button>`;
   return `${st(0, `<h1 data-alt="You're set.">${nm ? `You're set,<span class="obnm">${nm}.</span>` : "You're set."}</h1>`)}<div class="obdone">${st(1, `<div class="obfig">${bodySVG(null, { front: true, nohit: true })}</div>`)}<div>
     ${st(2, `<div class="obsums">${row("gender", "You", (GENDERS.find(g => g[0] === ob.gender) || ["", "–"])[1])}${row("age", "Age", ob.age + "")}${row("height", "Height", hLabel(ob.hcm, ob.hu))}${row("weight", "Weight", wLabel(ob.wkg, ob.wu))}${row("goals", "Goals", gl.join(", ") || "–")}${row("prio", "Focus", ob.prio.slice(0, 3).join(", "))}${row("split", "Plan", ob.split === "own" ? "My own" : (SPLITS[ob.split] || {}).name || "–")}${ob.start ? row("start", "Start", new Date(ob.start + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })) : ""}</div>`)}</div></div>
-    ${st(3, `<div class="obrow obthrow"><span class="obthsw th-${esc(ob.skin || "nut")}" aria-hidden="true"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span></span><div><b>Theme · <span id="obSkinN">${esc((SKINS[ob.skin] || SKINS.nut || [""])[0])}</span></b><span>Change it any time in You › Look and feel.</span></div><button type="button" class="obsmall" data-obthemes="1">Change</button></div>`)}
-    ${st(4, `<p class="obnote left">Change any answer later in You (tap your initials).</p>`)}`;
+    ${st(3, `<div class="obrow obthrow"><span class="obthsw th-${esc(ob.skin || "nut")}" aria-hidden="true"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span></span><div><b>Theme · <span id="obSkinN">${esc((SKINS[ob.skin] || SKINS.nut || [""])[0])}</span></b><span>Change it any time in Me › Look and feel.</span></div><button type="button" class="obsmall" data-obthemes="1">Change</button></div>`)}
+    ${st(4, `<p class="obnote left">Change any answer later in Me (tap your initials).</p>`)}`;
 }
 const obRange = (a, b, s) => { const o = []; for (let v = a; v <= b + 1e-9; v += s) o.push(Math.round(v * 10) / 10); return o; };
 /* scroll wheel: CSS scroll-snap does the physics; JS reads the centre item */
@@ -6523,7 +6525,7 @@ const obpLoad = () => obpApi ? Promise.resolve(true) : new Promise(res => {
   const s = document.createElement("script"); s.src = "obpc.js?v=" + (CFG.version || "");
   s.onload = () => { try {
     obpApi = window.GN_OBPC({ get ob() { return ob; }, get obInstall() { return obInstall; }, set obInstall(v) { obInstall = v; }, get reduceMotion() { return reduceMotion; },
-      $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, OB_EXP, OB_FOCUS, OB_MUSCLES, SKINS, SPLITS, SPLIT_DAYS, WDN3,
+      $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, SKINS, SPLITS, SPLIT_DAYS, WDN3,
       applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx });
     res(true); } catch (e) { res(false); } };
   s.onerror = () => res(false); document.head.append(s); });
@@ -7190,7 +7192,7 @@ function plMeetDay(D0, have, meet) {
   h += `<section class="card plx"><h2>Warm-up room</h2>${plChips("wul", ord.map(k => [k, PL_NAME[k]]), wl)}
     <div class="plwu"><div class="plbox"><span class="sub">Lifts out</span><b class="num plbig">${out}</b></div><button type="button" class="btn" data-pl="wu" data-v="-1">Lifter done</button><button type="button" class="btn alt" data-pl="wu" data-v="1" aria-label="Undo">↶</button></div>
     <div class="plrail">${L.map((x, i) => `<div class="${i < cur ? "done" : i === cur ? "now" : ""}"><span class="plat">${x.at}</span><i></i><div><b class="num">${plKg(x.w)} × ${x.r}${x.op ? " · opener" : ""}</b>${i === cur ? `<span class="plchip ok">${x.op && out === 0 ? "You are up" : "Now"}</span><div class="sub">${esc(plPlates(x.w))}</div>` : ""}</div></div>`).join("")}</div>
-    <p class="hint">Left column: lifts before yours when the set starts. Tap Lifter done each time someone in your flight lifts. Meets run late, so the count is the trigger, not the clock. ${out === 24 ? "" : `<button type="button" class="linkbtn" data-pl="wu" data-v="reset">Start again at 24</button>`}</p></section>`;
+    <p class="hint">Left column: lifts before yours when the set starts. ${tapWord(1)} Lifter done each time someone in your flight lifts. Meets run late, so the count is the trigger, not the clock. ${out === 24 ? "" : `<button type="button" class="linkbtn" data-pl="wu" data-v="reset">Start again at 24</button>`}</p></section>`;
   // attempts: the plan holds (RW3). Only the referees' call moves the plan.
   if (full) { const cfgA = cfg.att && cfg.att.s === sk ? cfg.att : (cfg.att = { s: sk, res: [], take: 0 }), res = cfgA.res, W = [];
     for (let i = 0; i < 9; i++) { const li = Math.floor(i / 3), ai = i % 3, pl = A[li].att; W[i] = ai === 0 ? pl[0] : res[i - 1] === false ? W[i - 1] : pl[ai]; if (i === 8 && cfgA.take && (res[7] !== false)) W[i] = cfgA.take; }
@@ -7964,7 +7966,7 @@ function drawPlanEditor() {
   const el = $("pled"); if (!el || !ped) return; const L = ped.locked;
   const names = [...new Set([...libList(), ...catList()].map(e => e.name))].sort((a, b) => a.localeCompare(b));
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="pedclose" aria-label="Close">✕</button><h2>Edit plan</h2><span></span></div><div class="sheetbody">
-    <p class="sub">${L ? "Your block has started. You can move days and swap exercises from this week on. Adding, removing or reordering exercises comes with your next block." : "Your block has not started, so you can change anything. Sets, reps and RIR per exercise: tap Edit in Program."}</p>
+    <p class="sub">${L ? "Your block has started. You can move days and swap exercises from this week on. Adding, removing or reordering exercises comes with your next block." : "Your block has not started, so you can change anything. Sets, reps and RIR per exercise: " + tapWord() + " Edit in Program."}</p>
     <datalist id="pedNames">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
     ${ped.sessions.map((S, si) => `<section class="card pedsess"><div class="pedhead"><b>${esc(S.name)}</b><select data-pedday="${si}" aria-label="Day for ${esc(S.name)}">${WDN3.map((d, k) => `<option value="${k}" ${S.day === k ? "selected" : ""}>${d}</option>`).join("")}</select></div>
       ${S.ex.map((x, xi) => `<div class="pedex"><span>${esc(nice(stripTags(x.name)))}${x.src < 0 ? ` <i class="tag g">New</i>` : x.was ? ` <i class="tag">was ${esc(nice(stripTags(x.was)))}</i>` : ""}</span>
@@ -8937,7 +8939,7 @@ function viewBuilder() {
     <div class="pbq"><label>Minutes a session</label>${ch("mins", [[45, "45"], [60, "60"], [75, "75"], [90, "90"]])}</div>
     <div class="pbq"><label>Equipment</label>${ch("kit", Object.entries(KITS), false, 2)}</div>
     <div class="pbq"><label>Priority muscles <span class="u">up to 3</span></label>${ch("pri", PB_PRI.map(([l]) => [l, l]), true)}</div>
-    <div class="pbq"><label>Any existing issues? <span class="u">Pick the kind of issue, then where. Active pain: the block leaves out lifts that load it. Change it any time in Profile.</span></label>${issuesHTML()}</div>
+    <div class="pbq"><label>Any existing issues? <span class="u">Pick the kind of issue, then where. Active pain: the block leaves out lifts that load it. Change it any time in Me › Profile.</span></label>${issuesHTML()}</div>
     <div class="pbq"><label>Block length <span class="u">weeks, deload included</span></label>${ch("weeks", [[6, "6"], [8, "8"], [9, "9"], [12, "12"]])}</div>
     <button type="button" class="btn full pbgo" data-act="pbbuild">Build the block</button></section>`;
   h += nbCard() + sharePlanCard();
@@ -9061,7 +9063,7 @@ async function sharePlan() {
     const name = (settings.name ? settings.name + "'s plan" : "Gym Nut plan") + " " + isoOf(new Date());
     const ns = await sheetsCall("POST", SS, { properties: { title: name }, sheets: [{ properties: { title: NB_TAB } }] });
     await sheetsCall("PUT", SS + "/" + ns.spreadsheetId + "/values/" + encodeURIComponent(`'${NB_TAB}'!A1`) + "?valueInputOption=RAW", { values: v });
-    shp = { url: "https://docs.google.com/spreadsheets/d/" + ns.spreadsheetId, msg: "Your plan is in a new sheet with only the plan in it. Open it, tap Share, set General access to Anyone with the link (Viewer), and send that link." };
+    shp = { url: "https://docs.google.com/spreadsheets/d/" + ns.spreadsheetId, msg: `Your plan is in a new sheet with only the plan in it. Open it, ${tapWord()} Share, set General access to Anyone with the link (Viewer), and send that link.` };
   } catch (e) { shp = { msg: e.msg || (e.code === "auth" ? "Sign in again, then try." : "Could not make the copy. Try again with signal."), url: "" }; }
   render();
 }
@@ -9124,7 +9126,7 @@ async function nbCheck() {
   try {
     if (!(await flush()) || queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." };
     const { sh, last } = await nbMeta();
-    if (!sh.some(z => z.title === NB_TAB)) throw { code: "plan", msg: `There is no "${NB_TAB}" tab yet. Build a block above and tap Save to my sheet.` };
+    if (!sh.some(z => z.title === NB_TAB)) throw { code: "plan", msg: `There is no "${NB_TAB}" tab yet. Build a block above and ${tapWord()} Save to my sheet.` };
     const [v] = await getRanges([`'${NB_TAB}'!A1:I2000`]), plan = nbParse(v);
     if (!plan) throw { code: "plan", msg: `The app could not read the "${NB_TAB}" tab. Build the block again and save it.` };
     const chk = planCheck(plan, true); if (chk.err) throw { code: "plan", msg: chk.err };

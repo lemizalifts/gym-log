@@ -16,6 +16,44 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
+  stamp:
+    # Sets the next version on main (tools/stamp.js), so pull requests never edit version lines. Skips when nothing
+    # the app ships changed since the last stamp, or when main's newest commit is already a stamp.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.st.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 200
+      - id: st
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          last=$(git log --format=%H --grep='^chore(version):' -n 1 || true)
+          range=${last:+$last..}HEAD
+          app=$(git diff --name-only ${last:-HEAD~1} HEAD | grep -vE '^(tools/|\.github/|notes-next/README\.md$)|\.md$' || true)
+          hand=$(git diff ${last:-HEAD~1} HEAD -- config.js | grep -E '^\+ *version:' || true)
+          if [ -z "$app" ] && [ -z "$(ls notes-next/*.txt 2>/dev/null)" ]; then
+            echo "Nothing the app ships changed since the last stamp: no new version." >> "$GITHUB_STEP_SUMMARY"
+          elif [ -n "$hand" ] && [ -z "$(ls notes-next/*.txt 2>/dev/null)" ]; then
+            # An older pull request set the version by hand: keep its number, do not raise it twice.
+            echo "The version was set by hand in the merged change ($hand): kept, not raised again." >> "$GITHUB_STEP_SUMMARY"
+            v=$(grep -oE 'version: "[0-9.]+"' config.js | grep -oE '[0-9.]+[0-9]')
+            git commit -q --allow-empty -m "chore(version): $v kept (set by hand) [skip ci]"
+            for i in 1 2 3; do git push origin HEAD:main && break; sleep 5; git pull -q --rebase origin main; done
+          else
+            kind=fix; git log --format=%s "$range" | grep -vqE '^fix' && kind=feat
+            v=$(node tools/stamp.js $kind)
+            git add -A config.js index.html sw.js app.js notes-next
+            git commit -qm "chore(version): $v [skip ci]"
+            for i in 1 2 3; do git push origin HEAD:main && break; sleep 5; git pull -q --rebase origin main; done
+            echo "Version $v ($kind) stamped on main." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   check:
     # A squash merge gives main the same files as the pull request's last commit when that commit already held main.
     # If so, and that commit passed the tests, the same tests are not run a second time: the deploy starts at once.
@@ -48,18 +86,20 @@ jobs:
     if: needs.check.outputs.tested != 'true'
     uses: ./.github/workflows/tests.yml
   deploy:
-    needs: [check, test]
-    if: always() && needs.check.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped')
+    needs: [stamp, check, test]
+    if: always() && needs.stamp.result == 'success' && needs.check.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped')
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.dep.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.stamp.outputs.sha }}
       - name: Copy only the app files
         run: |
           mkdir _site
-          git ls-files -z | grep -zv -E '^(tools/|\.github/|node_modules)' | xargs -0 -I{} cp --parents {} _site/
+          git ls-files -z | grep -zv -E '^(tools/|\.github/|node_modules|notes-next/)' | xargs -0 -I{} cp --parents {} _site/
           touch _site/.nojekyll
       - name: Remove the comments from app.js (Kyle 19 Dec; tools/strip.js, the speed budget test measures the same file)
         run: |
