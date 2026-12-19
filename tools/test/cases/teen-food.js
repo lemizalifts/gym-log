@@ -34,7 +34,7 @@ const me = async (s, fn) => {
   ok(r.n.adj === 0 && r.n.kcal === m10(r.n.maint), `age changed to 16 in Me: target at maintenance (${r.n.kcal}, maintenance ${r.n.maint})`);
   ok(r.t.includes(RULE), "age changed to 16 in Me: the rule shows");
   // phone setup
-  let h = await open(Object.assign({}, nf.opt)); await onboard(h, { age: 15, guard: true, goals: ["fatloss"], wkg: 60, hcm: 168 });
+  let h = await open(Object.assign({}, nf.opt)); await onboard(h, { age: 15, guard: true, goals: ["fatloss", "fitness"], wkg: 60, hcm: 168 });   // under 18 Lose fat is not offered (teen protection, Fuel 24A.19); a picked one is dropped at the end
   let n = await h.ev("(n => n && ({ kcal: n.kcal, maint: n.maint, adj: n.adj, pPer: n.pPer, age: settings.age }))(nutriPlan())");
   ok(n && n.age === 15 && n.adj === 0 && n.kcal === m10(n.maint) && n.pPer <= 1.6, "phone setup, age 15 Lose fat: target at maintenance " + JSON.stringify(n));
   ok(!h.errs.length, "phone setup: no page errors " + h.errs.slice(0, 2).join(" | ")); await h.browser.close();

@@ -87,7 +87,7 @@ details.cue{margin-top:8px;font-size:14px;color:var(--mut)}details.cue summary{c
 .load label{font-weight:600;font-size:14px;width:62px}
 .step{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-size:22px;font-weight:600;flex:none}
 .load input{width:110px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:center;font:700 24px "Barlow Condensed",sans-serif}
-.set{display:grid;grid-template-columns:44px 84px 1fr 52px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.set{display:grid;grid-template-columns:28px 60px 1fr 52px;gap:4px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .set .n{font:700 20px "Barlow Condensed",sans-serif;color:var(--mut)}
 .set input{height:48px;width:100%;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:center;font:700 24px "Barlow Condensed",sans-serif}
 .rir{display:flex;gap:4px}
@@ -97,7 +97,7 @@ details.cue{margin-top:8px;font-size:14px;color:var(--mut)}details.cue summary{c
 .set.saved .save{background:var(--grn)}
 .set.saved input{border-color:color-mix(in srgb,var(--grn) 50%,var(--line))}
 .set .err{grid-column:1/-1;font-size:13px;color:var(--red)}
-.sh{display:grid;grid-template-columns:44px 84px 1fr 52px;gap:8px;font-size:12px;color:var(--mut);padding-top:4px}
+.sh{display:grid;grid-template-columns:28px 60px 1fr 52px;gap:4px;font-size:12px;color:var(--mut);padding-top:4px}
 .fin{margin-top:8px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--red) 10%,var(--card));font-size:14px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .flags{margin-top:12px}
@@ -1118,6 +1118,7 @@ table.t .editbtn{padding:0 7px}
 .chips.flags{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .chips.flags>button{flex-direction:column;height:auto;min-height:54px;padding:5px 3px;gap:3px;font-size:12px;line-height:1.1;border-radius:8px;white-space:normal;text-align:center;overflow:hidden;overflow-wrap:anywhere;hyphens:auto}
 .chips.flags>button .fic{margin:0;width:17px;height:17px}
+@media (max-width:359px){.chips.flags>button{font-size:11px;padding:5px 1px;overflow-wrap:normal;hyphens:none}}
 #pvbar{white-space:nowrap;max-width:calc(100vw - 24px)}
 /* Train: the page ends just under the card (no dead scroll space); room for the rest timer only while it shows */
 body:has(#deck){padding-bottom:calc(var(--tabh) + 8px)}
@@ -2254,6 +2255,7 @@ body:has(#view>.tline):has(.timer.on){padding-bottom:calc(var(--tabh) + 90px)}
 /* Tap targets (testers 19 Dec): every control gets a 44 x 44 hit area on a phone; an invisible ::after grows it, the drawn size stays */
 html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.exstrip button,.dkpick button,.h2btn,.cpill,.evchip,.demo.add,.ldlbl){position:relative}
 html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.exstrip button,.dkpick button,.h2btn,.evchip,.demo.add,.ldlbl)::after,html:not(.dsk) .cpill::before{content:"";position:absolute;top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
+html:not(.dsk) .set>.n{margin-left:-16px;padding-left:16px}   /* the set number column is 28 px; the button reaches into the 16 px card padding, so it stays 44 px wide */
 html:not(.dsk) .exstrip{padding-bottom:6px;margin-bottom:-6px}html:not(.dsk) .msetup .chips{row-gap:10px}html:not(.dsk) .privline .x{min-width:44px;min-height:44px;margin:-8px -10px -8px -4px}
 html:not(.dsk) :is(.btn,.days button,.dayrow,.obsum,.msearch input,.rifown,.dkx,label>input:not([type=checkbox],[type=radio])){min-height:44px;box-sizing:border-box}html:not(.dsk) .dkc ol{gap:0}
 /* GC14 fix (19 Dec): the Best value lifts heading and its line read as normal text, not the small typewriter "more" label */
