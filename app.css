@@ -2175,7 +2175,11 @@ html.wksl{overflow-x:clip}
 @keyframes fbpulse{0%{box-shadow:0 0 0 0 rgba(255,90,31,.55)}100%{box-shadow:0 0 0 14px rgba(255,90,31,0)}}
 @media (prefers-reduced-motion:reduce){#fbsheet .fbmic.on i{animation:none}}
 #fbsheet .fbsay{margin:8px 2px 0;font-size:13px;color:var(--mut)}
-#fbsheet .fbpick{display:flex;align-items:baseline;gap:8px;margin:8px 2px 0;font-size:13px}
-#fbsheet .fbpick span{color:var(--mut)}
-#fbsheet .fbkinds{margin-top:8px}
-#fbsheet .fbkinds[hidden]{display:none}
+
+/* FB2 (19 Dec): kind buttons open, round mic in the corner of the text box */
+#fbsheet .fbopt{margin:-2px 2px 6px;font-size:12px;color:var(--mut)}
+#fbsheet .fbta{position:relative}
+#fbsheet .fbta.in textarea{padding-right:64px}
+#fbsheet .fbmic.dot{position:absolute;right:10px;bottom:14px;width:auto;padding:0;border:0;background:none}
+#fbsheet .fbmic.dot b{display:none}
+#fbsheet .fbmic.dot i{flex:0 0 44px;width:44px;height:44px}
