@@ -8847,8 +8847,10 @@ function pbBuild(o) {
     while (est() > o.mins && guard-- > 0) { const d = s.ex.slice().reverse().find(x => rk(x.group) > 2 && ses.some(t => t !== s && t.ex.some(y => y.group === x.group))); if (!d) break; s.ex.splice(s.ex.indexOf(d), 1); }
     s.mins = Math.round(est()); if (s.mins > o.mins + 5) warn.push(`${s.name} needs about ${s.mins} min at the peak. Add a day or pick fewer priorities.`);
   });
-  // then a lower-ranked muscle's own sets come down to the ranked muscle's weekly sets (the time cap may have cut those)
-  pri.slice(0, 3).forEach(g => under(g).forEach(h => { for (let n = 60; n-- && Math.round(own(h)) > Math.round(credOf(g, all())); ) { const x = all().filter(x => x.group === h && x.peak > 2).pop(); if (!x) break; x.peak--; } }));
+  // then a lower-ranked muscle's own sets come down to the ranked muscle's weekly sets (the time cap may have cut those);
+  // with every exercise at 2 sets its last exercise goes, keeping one for the muscle and one for each session
+  pri.slice(0, 3).forEach(g => under(g).forEach(h => { for (let n = 60; n-- && Math.round(own(h)) > Math.round(credOf(g, all())); ) { const hs = all().filter(x => x.group === h), x = hs.filter(x => x.peak > 2).pop(); if (x) { x.peak--; continue; }
+    const s = hs.length > 1 && ses.filter(s => s.ex.length > 1 && s.ex.some(x => x.group === h)).pop(); if (!s) break; s.ex.splice(s.ex.indexOf(s.ex.filter(x => x.group === h).pop()), 1); } }));
   tot = fract();
   Object.keys(PB_GROUPS).forEach(g => { if (tot[g] > peak[g] * 1.3 && !all().some(x => x.group === g)) warn.push(`${g} get about ${Math.round(tot[g])} sets a week from compound lifts alone (target ${peak[g]}), so no direct ${g.toLowerCase()} work is added.`); });
   // weeks: start at 65% of the peak, reach it the week before the deload; week 1 at RIR 2 (calibration); last week deload
