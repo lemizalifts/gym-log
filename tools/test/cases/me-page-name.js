@@ -21,9 +21,10 @@ const head = h => h.page.evaluate(() => ((document.querySelector("#top h1, #view
     await h.page.evaluate(() => document.getElementById("obGo").click()); await h.page.waitForTimeout(400); }
   await h.page.waitForTimeout(600);
   for (const r of ROUTES) { await h.page.evaluate(x => { location.hash = "#" + x; }, r); await h.page.waitForTimeout(250); t += "\n" + await body(h); }
+  await h.page.evaluate(() => { location.hash = "#today"; }); await h.page.waitForTimeout(300);
+  check("phone: avatar button is labelled Me", await h.page.evaluate(() => (document.querySelector(".avatar") || {}).ariaLabel) === "Me", await h.page.evaluate(() => (document.querySelector(".avatar") || {}).ariaLabel));
   await h.page.evaluate(() => { location.hash = "#me"; }); await h.page.waitForTimeout(300);
   check("phone: the Me page heading is 'Me'", await head(h) === "Me", await head(h));
-  check("phone: avatar button is labelled Me", await h.page.evaluate(() => (document.querySelector(".avatar") || {}).ariaLabel) === "Me");
   check("phone: setup and every page never call the page 'You'", !YOU.test(t), (t.match(YOU) || [])[0]);
   check("phone: no page errors", !h.errs.length, h.errs.slice(0, 3));
   await h.browser.close();
