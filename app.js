@@ -8614,6 +8614,8 @@ const planClean = plan => ({ weeks: (plan.weeks || []).map(W => Object.assign({}
   ex: (s.ex || []).filter(x => String(x.name ?? "").trim()).map(x => Object.assign({}, x, { name: String(x.name).trim(), sets: Math.max(1, Math.min(10, parseInt(x.sets) || 1)) })) })) })) });
 async function writePlan(plan, opt) {   // opt (Start next block): force = sets are logged, extra = more ranges for the same write, done() = called when the write is in
   opt = opt || {}; plan = planClean(plan); const chk = planCheck(plan, opt.force); if (chk.err) throw { code: "plan", msg: chk.err };
+  // waiting writes name Log rows by number: they go first, or they would land on the new plan's rows
+  if (queue.length && (!(await flush()) || queue.length)) throw { code: "plan", msg: `${queue.length} change${queue.length > 1 ? "s are" : " is"} still saving to your sheet. Try again when you are online.` };
   const base = plan.weeks[0], days = planDays(base.sessions), lib = libList();
   const slots = []; base.sessions.forEach((s, si) => s.ex.forEach((x, xi) => slots.push({ si, xi, s, x, code: "D" + days[si] })));
   const order = slots.slice().sort((a, b) => days[a.si] - days[b.si] || a.xi - b.xi);
