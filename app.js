@@ -2376,6 +2376,18 @@ function varPick(x) {
   const cur = x._var || "";
   return `<details class="vpick"${cur ? " open" : ""}><summary>Variant: <b>${esc(cur ? varLabel(cur) : "Standard")}</b></summary><div class="chips sm">${["", ...ch].map(c => `<button type="button" data-a="var" data-v="${c}" class="${cur === c ? "on" : ""}">${esc(c ? varLabel(c) : "Standard")}</button>`).join("")}</div><p class="sub">Sets saved while a variant is picked get their own PB and score, and don't count for ${esc(nice(x.plain))}.</p></details>`;
 }
+/* Kyle 19 Dec 12:57: "Need a way to remove sets from the exercise if they are not needed". The new count is the planned sets
+   in Log col D for this row only (this session), so every view and device agrees. Saved sets are never removed here. */
+const setMin = x => Math.max(1, loggedSets(x));
+function setAdj(x) {
+  const less = x.sets > setMin(x), more = (x.setsBase ?? x.sets) < REPS.length;
+  if (!less && !more || x.lpd === "skip") return "";
+  return `<div class="setadj">${less ? `<button type="button" class="linkbtn" data-a="setless">Remove a set</button>` : ""}${more ? `<button type="button" class="linkbtn" data-a="setmore">Add a set</button>` : ""}</div>`;
+}
+function setPlan(x, base) {
+  x.setsBase = x.sets = base; const row = D.log[x.r - 5]; if (row) { row[3] = String(base); ls.set("gl.cache", D); }
+  enqueue([{ range: `Log!D${x.r}`, values: [[base]] }]);
+}
 function card(x, i) {
   const ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1], mods = modsOf(x.name), fin = mods.includes("LP") ? "LP" : mods.includes("SH") ? "SH" : null;
   const p = prog[x.plain] || {}, rs = dayRows(week, day), inSS = ss && slides(rs).some(g => g.length > 1 && g.includes(x));
@@ -2420,6 +2432,7 @@ function card(x, i) {
     <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${saved ? "✓" : "Save"}</button></div>`;
     if (k === Math.max(1, n) - 1) h += finRow(x);
   }
+  h += setAdj(x);
   if (x._fresh != null) h += freshAsk(x);
   const r3h = r3Box(x); h += r3h;
   if (x._bump && !r3h) h += `<div class="bump ${x._bump.up ? "up" : "down"}"><span>${esc(x._bump.msg)}</span><button type="button" data-a="bump" data-w="${x._bump.w}">Use ${esc(fmtL(mk(x), x._bump.w))}</button><button type="button" class="bumpx" data-a="bumpx" aria-label="Keep my load">✕</button></div>`;
@@ -4058,6 +4071,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.205.0", "2026-12-19", "Each exercise card can remove a set you do not need, or add one back."],
   ["1.196.0", "2026-12-19", "Setup on a computer asks the same questions as the phone, with your Today screen filling in beside it."],
   ["1.195.0", "2026-12-19", "You now has a profile card at the top, and the load box shows a Held tag when the coach keeps your load."],
   ["1.194.0", "2026-12-19", "The feedback box shows the kinds again, with a mic in the text box to speak your note."],
@@ -4660,6 +4674,12 @@ document.addEventListener("click", async ev => {
     const r = x.r; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render();
     enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AR${r}`, values: [Array(15).fill("")] }]);
     return;
+  }
+  if (a === "setless" || a === "setmore") {
+    const base0 = x.setsBase ?? x.sets, shown = x.sets;
+    if (a === "setmore") setPlan(x, Math.min(REPS.length, base0 + 1));
+    else { let base = base0; do { base--; x.setsBase = base; applyMode(); } while (x.sets >= shown && base > setMin(x)); setPlan(x, x.sets < shown ? base : base0); }
+    render(); return;
   }
   if (a === "var") { x._var = b.dataset.v || ""; rerender(); return; }
   if (a === "setupedit") { x._sedit = !x._sedit; rerender(); return; }
