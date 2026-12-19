@@ -75,6 +75,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | friend-profiles | friends' phones (sheetMode "own"), not the owner's: 5 profiles from `friends.js` go through the real onboarding (the Excel friend also through the real plan import), every page on phone and PC in light and dark; 3-day plans, day-1 notices, PC first draw |
 | qa-train-days | a new user who picks Mon, Wed, Fri in setup (phone and PC) gets D1, D2, D3 on Mon, Wed, Fri before and after Build the block > Use as my plan (Program B, Daily F, planFor, Train tabs); the owner's Program column B days are unchanged |
 | qa-sw-cache | service worker with a real worker on localhost: every file index.html loads (and the app's logo images) is in SHELL; a new user's second open with no signal runs body.js with no page error; switches.json?x= responses are not stored, so the cache does not grow per open |
+| qa-r2-loads | QA round 2 (Train): a load must be a number from 0 up ("12,5" saves as 12.5; "-20", "1e9" and "abc" are refused with a sentence and not written); the recap gives no "more sessions" fact for a total of 0 or less; clearing the last set of the day clears Daily G |
 
 ## Friend profiles and the friend preview
 
