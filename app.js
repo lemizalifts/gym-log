@@ -651,7 +651,10 @@ function codeDays() {
   cdCache = { p: D?.prog, m }; return m;
 }
 const wdName = c => { const m = codeDays(); if (m && m[c] != null) return WDN3[m[c]]; const o = trainOrder(); if (!o) return WD[c] || ""; return WDN3[o[+String(c).slice(1) - 1]] || ""; };
-const weekCodes = () => { const m = codeDays(), cs = ["D1", "D2", "D3", "D4", "D5", "D6"]; return m ? cs.filter(c => m[c] != null).sort((a, b) => m[a] - m[b]).concat(cs.filter(c => m[c] == null)) : cs; };
+// A plan with fewer than 6 days (a friend's own 3-day plan) has no rows for D4-D6: those codes are left out, so Train shows
+// no blank day buttons and Program no empty days. A sheet with no plan rows at all keeps all 6, as before.
+const weekCodes = () => { const m = codeDays(), all = ["D1", "D2", "D3", "D4", "D5", "D6"], used = all.filter(c => (m && m[c] != null) || rows.some(x => x.day === c)), cs = used.length ? used : all;
+  return m ? cs.filter(c => m[c] != null).sort((a, b) => m[a] - m[b]).concat(cs.filter(c => m[c] == null)) : cs; };
 function planFor(dt) {
   const d = Math.round((dt - start) / dayMs), to = trainOrder(), map = codeDays();
   if (d < 0) { if (d < -4) return null; return to ? { week: 0, code: null, pre: true } : { week: 0, code: ["I1","I2","I3",null][d + 4] }; }
@@ -3980,6 +3983,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.187.0", "2026-12-18", "Plans with fewer than six training days no longer show empty days."],
   ["1.186.0", "2026-12-18", "Progress > Review shows 14 cards on your week: loads, recovery, food, pain, goals, focus and more."],
   ["1.185.0", "2026-12-18", "On a phone, Today shows four progress rings and your day as a timeline of boxes that you tap to open."],
   ["1.184.0", "2026-12-18", "Progress shows your records as one thin strip, and a new badge appears as a small tab at the top."],
@@ -6260,6 +6264,8 @@ async function obFinish(quick) {
     if (settings.nutri == null) settings.nutri = "auto";   // new people: calories and macros follow their answers
   }
   if (!settings.source && !ls.get("gl.onboarded")) sourceSet("None");   // new people only: an existing log keeps its fields
+  // new people read the privacy page at sign-in and have no earlier coach rules to compare with, so neither shows as "changed" or "new"
+  if (!quick && !ls.get("gl.onboarded")) { ls.set("gl.privacySeen", PRIVACY_AT); ls.set("gl.notesSeen", CFG.version || "0"); }
   ls.set("gl.onboarded", true); saveSettings(); setTimeout(ageGate, 0);
   const w = quick || !ob.wTouched ? null : Math.round(ob.wkg * 10) / 10, el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
   // a picked split opens the block builder with the answers filled in (it does not save anything by itself)
@@ -9126,7 +9132,7 @@ function dskSet() {
   if (on === DSK) return;
   DSK = on; document.documentElement.classList.toggle("dsk", on);
   if (!on) { $("side")?.remove(); $("dtop")?.remove(); document.querySelectorAll("#view>.tside,#view>.tinfo,#view>.dwk").forEach(e => e.remove()); }
-  if (D) render();
+  if (D && start) render();   // not before the first digest: a small sheet copy (a friend's) is read before boot, and dateForIndex needs start
 }
 const DSK_SUB = { progress: [["overview", "Overview"], ["strength", "Strength"], ["pl", "SBD"], ["body", "Body"], ["review", "Review"]],
   plan: [["week", "Week"], ["program", "Program"], ["machines", "Exercises"], ["cardio", "Cardio"], ["build", "Build"]] };

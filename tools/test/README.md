@@ -69,3 +69,10 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | body-charts | D18 = DY1-DY6: Body charts in own SVG (weigh-in calendar, load vs HRV, sleep vs HRV, food vs target, tape change, goal band on the weight chart); hidden with no data; Health trends sleep average fixed (was NaN) |
 | credit-update | EQ1: catalogue credits follow the encyclopedia (EQ2-EQ4, EQ6), Kyle's Library names find their catalogue entry, once-per-sheet Library credit update |
 | eq5-muscles | EQ5: lower back, neck, hip flexors, shins and soleus as muscles (Library AH:AL, Weekly Review BQ:BU), catalogue split of the calves |
+| friend-profiles | friends' phones (sheetMode "own"), not the owner's: 5 profiles from `friends.js` go through the real onboarding (the Excel friend also through the real plan import), every page on phone and PC in light and dark; 3-day plans, day-1 notices, PC first draw |
+
+## Friend profiles and the friend preview
+
+Every other test opens the owner's phone. `friends.js` holds friend profiles (new friend, 3 weeks in with no wearable, own 3-day plan from Excel, no start date, signed out) and `onboard()` / `importPlan()`, which let the app itself make each friend's data. Use them in a test with `open(p.opt)`.
+
+`node tools/preview/build.js <dir>` builds the friend preview: the app's own files, a shim that keeps storage in memory, fixes the clock to the profile's date and refuses every Google request, and a page to pick the profile, phone or computer, light or dark. Publish `<dir>` as an artifact. It never touches a real sheet.
