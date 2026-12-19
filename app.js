@@ -4566,7 +4566,7 @@ document.addEventListener("click", async ev => {
   if (act === "prioup" || act === "priodn") { const l = prioDraft || prioCur(), a = l.indexOf(b.dataset.v), c = a + (act === "prioup" ? -1 : 1); if (a < 0 || c < 0 || c >= l.length) return;
     l.splice(a, 1); l.splice(c, 0, b.dataset.v); prioDraft = l; haptic("tick"); const y = scrollY; render(); scrollTo(0, y); return; }
   if (act === "priocancel") { prioDraft = null; render(); return; }
-  if (act === "priosave") { if (!prioDraft) return; settings.priority = prioDraft.slice(); prioDraft = null; saveSettings(); render(); if (token()) refresh(true).then(() => { if (route === "me") render(); }).catch(() => {}); return; }
+  if (act === "priosave") { if (!prioDraft) return; settings.priority = prioDraft.slice(); prioDraft = null; saveSettings(); ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { pri: pbPri(settings.priority).slice(0, 3) })); pb = null; render(); if (token()) refresh(true).then(() => { if (route === "me") render(); }).catch(() => {}); return; }
   if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : g.add(v); settings.goals = [...g]; saveSettings(); nutriApply(); render(); return; }
   const sc = b.closest(".chips[data-set],.swatches[data-set]");
   if (sc && sc.dataset.set === "gender") { genderSet(b.dataset.v); nutriApply(); render(); return; }
@@ -5638,7 +5638,6 @@ const GOALS = [
   ["mobility", "Mobility", "Move freely through full range", '<path d="M12 4v4M8 21l4-8 4 8M5 10l7 2 7-2"/><circle cx="12" cy="3" r="1"/>']
 ];
 const OB_MUSCLES = ["Chest", "Back", "Shoulders", "Quads", "Glutes", "Hamstrings", "Biceps", "Triceps", "Calves", "Abs"];
-const PRI_LABEL = { Chest: "Chest", Back: "Back", Quads: "Quads", Shoulders: "Shoulders", Biceps: "Arms", Triceps: "Arms", Hamstrings: "Hamstrings + glutes", Glutes: "Hamstrings + glutes", Calves: "Calves" };
 const OB = ["hello", "name", "gender", "age", "height", "weight", "act", "goals", "focus", "prio", "exp", "sched", "split", "start", "gym", "why", "phone", "done"];
 // pages where one tap answers and moves on: no Continue button (a second tap on it skipped a page)
 const OB_AUTO = ["gender", "act", "focus", "exp", "start"];
@@ -6428,7 +6427,7 @@ async function obFinish(quick) {
   const w = quick || !(ob.wTouched || !bwNow()) ? null : Math.round(ob.wkg * 10) / 10,   // the weight on screen is the answer when none is logged yet
     el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
   // a picked split opens the block builder with the answers filled in (it does not save anything by itself)
-  if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), lay: ob.split, mins: ob.mins || 60, pri: [...new Set(ob.prio.map(m => PRI_LABEL[m]).filter(Boolean))].slice(0, 3) })); pb = null; }
+  if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), lay: ob.split, mins: ob.mins || 60, pri: ob.prio.filter(m => PB_GROUPS[m]).slice(0, 3) })); pb = null; }
   ob = null; haptic("ok");
   el.classList.add("bye"); el.classList.remove("on"); setTimeout(() => el.remove(), 450);
   if (w != null) setTodayWeight(w);
@@ -8710,7 +8709,9 @@ const PB_GROUPS = {   // group -> Library muscle indexes that count as direct wo
   Chest: [0, 1], Back: [11, 12], Quads: [2, 3], Hamstrings: [4], Glutes: [6], Shoulders: [9, 10],
   Biceps: [14], Triceps: [15, 16], Calves: [7, 23], Abs: [18]
 };
-const PB_PRI = [["Chest", ["Chest"]], ["Back", ["Back"]], ["Quads", ["Quads"]], ["Shoulders", ["Shoulders"]], ["Arms", ["Biceps", "Triceps"]], ["Hamstrings + glutes", ["Hamstrings", "Glutes"]], ["Calves", ["Calves"]]];
+// priorities are the ranked muscles from setup, top 3; blocks saved before 19 Dec used labels that cover two muscles
+const PB_OLD = { Arms: ["Biceps", "Triceps"], "Hamstrings + glutes": ["Hamstrings", "Glutes"] };
+const pbPri = pri => [...new Set((pri || []).flatMap(l => PB_OLD[l] || [l]))].filter(g => PB_GROUPS[g]);
 const PB_VOL = { new: { pri: 12, grow: 9, low: 4 }, int: { pri: 18, grow: 12, low: 5 }, adv: { pri: 24, grow: 14, low: 5 } };   // weekly fractional sets at the peak
 const PB_LOW = ["Calves", "Abs"];   // low volume unless picked as a priority
 const PB_SPLITS = {
@@ -8763,45 +8764,49 @@ function issueHint(n) {
     by("other") && `Loads your ${by("other")}${issOther().type ? " (" + issOther().type + ")" : ""}. Go by what your doctor or physio told you.`].filter(Boolean).map(t => `<div class="issuehint">${t}</div>`).join("");
 }
 let pb = null;
-function pbDefaults() { const o = Object.assign({ exp: "adv", days: 6, mins: 75, kit: "full", pri: ["Chest", "Back", "Quads"], inj: [], weeks: 9 }, ls.get("gl.pb", {})); if (settings.issues) o.inj = settings.issues.slice(); o.days = Math.max(1, Math.min(6, o.days)); return o; }
+function pbDefaults() { const rank = pbPri(settings.priority).slice(0, 3), o = Object.assign({ exp: "adv", days: 6, mins: 75, kit: "full", pri: rank.length ? rank : ["Chest", "Back", "Quads"], inj: [], weeks: 9 }, ls.get("gl.pb", {})); o.pri = pbPri(o.pri); if (settings.issues) o.inj = settings.issues.slice(); o.days = Math.max(1, Math.min(6, o.days)); return o; }
 function pbGcred(cred, g) { return Math.max(...PB_GROUPS[g].map(k => cred[k] || 0)); }
-// 5 days with 2 of the top 3 priority labels on the legs = 3 lower days (Kyle 19 Dec). "Hamstrings + glutes" counts once.
-const pbLowerLead = pri => (pri || []).slice(0, 3).filter(l => ["Quads", "Hamstrings + glutes", "Calves"].includes(l)).length >= 2;
 function pbBuild(o) {
   const lib = libList(), avoid = new Set(settings.avoid || []), warn = [];
-  const priG = new Set(PB_PRI.filter(([l]) => o.pri.includes(l)).flatMap(([, g]) => g));
+  const pri = pbPri(o.pri), priG = new Set(pri), rk = g => priG.has(g) ? pri.indexOf(g) : 9;
   const vol = PB_VOL[o.exp];
   const peak = Object.fromEntries(Object.keys(PB_GROUPS).map(g => [g, priG.has(g) ? vol.pri : PB_LOW.includes(g) ? vol.low : vol.grow]));
-  // sessions; priority groups to 3x a week where the split has them only 2x
-  const ses = PB_SPLITS[o.days === 5 && (o.lay === "lul5" || (o.lay !== "ulppl5" && pbLowerLead(o.pri))) ? "5L" : o.days].map(([n, gs]) => ({ name: n, groups: gs.slice() }));
+  // sessions; priority groups to 3x a week on 4+ days, 2x on 2-3 days (§1.6: 2-3 sessions for 12-24 weekly sets)
+  const ses = PB_SPLITS[o.days === 5 && (o.lay === "lul5" || (o.lay !== "ulppl5" && lowerLead(pri))) ? "5L" : o.days].map(([n, gs]) => ({ name: n, groups: gs.slice() }));
   for (const g of priG) {
     let f = ses.filter(s => s.groups.includes(g)).length;
-    if (o.days >= 4) while (f < 3) {
+    while (f < (o.days >= 4 ? 3 : Math.min(2, o.days))) {
       const cand = ses.filter(s => !s.groups.includes(g)).sort((a, b) => a.groups.length - b.groups.length)[0]; if (!cand) break;
       cand.groups.unshift(g); f++;
     }
   }
-  ses.forEach(s => s.groups.sort((a, b) => (priG.has(b) ? 1 : 0) - (priG.has(a) ? 1 : 0)));
+  ses.forEach(s => s.groups.sort((a, b) => rk(a) - rk(b)));
   // exercise pool per group, best direct credit first, compounds first for big groups
   const ok = e => kitHas(o.kit, eqOf(e.name)) && !avoid.has(e.name) && !painIssues(o.inj).some(k => PB_INJ[k] && PB_INJ[k].test(e.name));
   // compound = real work for 2+ muscle groups, led by a big one (a rear delt fly that touches the upper back stays isolation)
   const mainG = e => Object.keys(PB_GROUPS).reduce((m, g) => pbGcred(e.cred, g) > pbGcred(e.cred, m) ? g : m, "Abs");
   const isComp = e => Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 0.5).length >= 2 && ["Chest", "Back", "Quads", "Hamstrings", "Glutes"].includes(mainG(e));
+  const patt = n => n.toLowerCase().replace(/\b(db|dumbbell|barbell|cable|machine|one-arm|single-leg|seated|standing|smith)\b/g, "").replace(/\(.*?\)|[^a-z]/g, "");   // same movement, other tool
   const stab = e => ({ machine: 0, cable: 0, bar: 1, db: 2, bw: 3 })[eqOf(e.name)] ?? 1;   // plan: stable machines and cables first
   const pool = Object.fromEntries(Object.keys(PB_GROUPS).map(g => [g, lib.filter(e => ok(e) && pbGcred(e.cred, g) >= 1).sort((a, b) => (isComp(b) - isComp(a)) || (stab(a) - stab(b)) || (b.cred.reduce((x, y) => x + y, 0) - a.cred.reduce((x, y) => x + y, 0)))]));
+  // a ranked muscle leads with exercises where it is the main muscle (§2.4 anchors per muscle); with fewer than 4 in the Library, the catalogue adds them
+  const lead = (e, g) => pbGcred(e.cred, g) >= 1 && mainG(e) === g;
+  priG.forEach(g => { const own = pool[g].filter(e => lead(e, g)), seen = new Set(own.map(e => patt(e.name)));
+    const add = CAT.filter(e => ok(e) && lead(e, g) && !lib.some(v => v.name.toLowerCase() === e.name.toLowerCase())).sort((a, b) => stab(a) - stab(b)).filter(e => !seen.has(patt(e.name)) && seen.add(patt(e.name))).slice(0, Math.max(0, 4 - own.length));
+    pool[g] = [...own, ...add, ...pool[g].filter(e => !lead(e, g))]; });
   Object.entries(pool).forEach(([g, p]) => { if (!p.length && peak[g] > 0) warn.push(`No ${g.toLowerCase()} exercise in your Library fits this equipment. Add one in Plan › Library.`); });
   // allocate peak-week sets, big groups first; each group only gets what its earlier compounds have not already given it
   // (indirect work counts at its Library credit, so squats feed glutes and rows feed biceps); max 4 sets an exercise, 11 a group a session
-  const patt = n => n.toLowerCase().replace(/\b(db|dumbbell|barbell|cable|machine|one-arm|single-leg|seated|standing)\b/g, "").replace(/\(.*?\)|[^a-z]/g, "");   // same movement, other tool
   const uses = {};   // the best exercises repeat (plan: anchors stay the same all block), at most twice a week each
-  const pick = (g, s) => { for (const e of pool[g]) { if ((uses[e.name] || 0) >= 2 || s.ex.some(x => x.name === e.name || patt(x.name) === patt(e.name))) continue; uses[e.name] = (uses[e.name] || 0) + 1; return e; } return null; };
+  const pick = (g, s, f, dry) => { for (const e of pool[g]) { if ((f && !f(e)) || (uses[e.name] || 0) >= 2 || s.ex.some(x => x.name === e.name || patt(x.name) === patt(e.name))) continue; if (dry) return e; uses[e.name] = (uses[e.name] || 0) + 1; return e; } return null; };
   const credOf = (g, list) => list.reduce((a, x) => a + x.peak * pbGcred(x.cred, g), 0);
   const all = () => ses.flatMap(s => s.ex);
   ses.forEach(s => s.ex = []);
-  const ORDER = ["Chest", "Back", "Quads", "Hamstrings", "Glutes", "Shoulders", "Triceps", "Biceps", "Calves", "Abs"].sort((a, b) => priG.has(b) - priG.has(a));
+  const ORDER = ["Chest", "Back", "Quads", "Hamstrings", "Glutes", "Shoulders", "Triceps", "Biceps", "Calves", "Abs"].sort((a, b) => rk(a) - rk(b));
   for (const g of ORDER) {
     const sg = ses.filter(s => s.groups.includes(g)); if (!sg.length || !pool[g].length) continue;
-    const need = Math.round(peak[g] - credOf(g, all())); if (need < 2) continue;
+    // a top-3 muscle keeps at least 4 direct sets however much compounds give it (§7.3: never below a maintenance dose)
+    const need = Math.max(Math.round(peak[g] - credOf(g, all())), rk(g) < 3 ? 4 : 0); if (need < 2) continue;
     const nS = Math.max(1, Math.min(sg.length, Math.floor(need / 2)));
     sg.slice(0, nS).forEach((s, i) => {
       const sets = Math.min(11, Math.max(2, Math.round(need / nS + (i < need % nS ? 0.5 : 0)) - Math.floor(credOf(g, s.ex))));
@@ -8811,11 +8816,20 @@ function pbBuild(o) {
     });
   }
   const fract = () => { const t = {}; Object.keys(PB_GROUPS).forEach(g => t[g] = credOf(g, all())); return t; };
+  // §1.1, §7.3: a top-3 muscle gets at least the sets planned for any muscle ranked below it (isolation top-up, 3rd first). Sets from
+  // other muscles' lifts (squats feed glutes) are not matched: that would pass the ~30-35 weekly sets where §1.1 finds no added benefit
+  const solo = g => e => Object.keys(PB_GROUPS).every(h => h === g || pbGcred(e.cred, h) < 1);
+  const own = h => credOf(h, all().filter(x => x.group === h)), under = g => Object.keys(PB_GROUPS).filter(h => rk(h) > rk(g));
+  pri.slice(0, 3).reverse().forEach(g => { const sg = ses.filter(s => s.groups.includes(g));
+    for (let n = 40; n-- && Math.round(credOf(g, all())) < Math.round(Math.max(...under(g).map(own))); ) {
+      const s = sg.find(s => credOf(g, s.ex) < 11 && (s.ex.some(x => x.group === g && x.peak < 4 && solo(g)(x)) || pick(g, s, solo(g), true))); if (!s) break;
+      const x = s.ex.find(x => x.group === g && x.peak < 4 && solo(g)(x)), e = !x && pick(g, s, solo(g));
+      if (x) x.peak++; else s.ex.push({ name: e.name, group: g, comp: isComp(e), cred: e.cred, peak: 2 }); } });
   let tot = fract();
   // order: priority first, then compounds before isolation; reps, RIR and rest from the plan rules
   const strong = goalMode() === "strength";   // goal rule: heavier compounds, longer rests (see goalMode)
   ses.forEach((s, si) => {
-    const rank = x => (x.comp ? 0 : 2) + (priG.has(x.group) ? 0 : 1);   // priority compounds, other compounds, priority isolation, the rest
+    const rank = x => Math.min(rk(x.group), 3) * 2 + (x.comp ? 0 : 1);   // §2.10: the muscle ranked first goes first, then by rank; compounds first within each
     s.ex.sort((a, b) => rank(a) - rank(b));
     s.code = "B" + (si + 1);
     s.ex.forEach((x, k) => {
@@ -8824,11 +8838,15 @@ function pbBuild(o) {
       x.rir = x.comp ? (/romanian|\bRDL\b|deadlift/i.test(x.name) ? "2" : "1-2") : "0-1";
       x.rest = strong && x.comp ? (first ? "3 min" : "2.5 min") : first ? "2.5 min" : x.comp ? "2 min" : "90 s";
     });
-    // time cap at the peak: trim the last isolation sets (never below 2), then report
+    // time cap at the peak: trim sets (never below 2) from muscles outside the top 3 first (§7.3), isolation first, then report
     const est = () => 8 + s.ex.reduce((a, x) => a + x.peak * (restSec(x.rest) / 60 + 0.75), 0);
-    let guard = 60; while (est() > o.mins && guard-- > 0) { const c = s.ex.slice().reverse().find(x => !x.comp && x.peak > 2) || s.ex.slice().reverse().find(x => x.peak > 2); if (!c) break; c.peak--; }
+    let guard = 60; while (est() > o.mins && guard-- > 0) { const c = [x => rk(x.group) > 2 && !x.comp, x => rk(x.group) > 2, x => !x.comp, () => true].reduce((c, f) => c || s.ex.slice().reverse().find(x => x.peak > 2 && f(x)), null); if (!c) break; c.peak--; }
+    // still too long: drop the last exercise of a muscle outside the top 3 that another session also trains (§7.3: 1 session a week maintains)
+    while (est() > o.mins && guard-- > 0) { const d = s.ex.slice().reverse().find(x => rk(x.group) > 2 && ses.some(t => t !== s && t.ex.some(y => y.group === x.group))); if (!d) break; s.ex.splice(s.ex.indexOf(d), 1); }
     s.mins = Math.round(est()); if (s.mins > o.mins + 5) warn.push(`${s.name} needs about ${s.mins} min at the peak. Add a day or pick fewer priorities.`);
   });
+  // then a lower-ranked muscle's own sets come down to the ranked muscle's weekly sets (the time cap may have cut those)
+  pri.slice(0, 3).forEach(g => under(g).forEach(h => { for (let n = 60; n-- && Math.round(own(h)) > Math.round(credOf(g, all())); ) { const x = all().filter(x => x.group === h && x.peak > 2).pop(); if (!x) break; x.peak--; } }));
   tot = fract();
   Object.keys(PB_GROUPS).forEach(g => { if (tot[g] > peak[g] * 1.3 && !all().some(x => x.group === g)) warn.push(`${g} get about ${Math.round(tot[g])} sets a week from compound lifts alone (target ${peak[g]}), so no direct ${g.toLowerCase()} work is added.`); });
   // weeks: start at 65% of the peak, reach it the week before the deload; week 1 at RIR 2 (calibration); last week deload
@@ -8839,16 +8857,16 @@ function pbBuild(o) {
   }
   return { o, ses, weeks, tot, peak, priG: [...priG], warn };
 }
-function pbWeekly(plan, w) { const t = {}; Object.keys(PB_GROUPS).forEach(g => t[g] = 0); plan.weeks[w - 1].sessions.forEach(s => s.ex.forEach(x => { const e = libList().find(v => v.name === x.name); Object.keys(PB_GROUPS).forEach(g => t[g] += x.sets * (e ? pbGcred(e.cred, g) : (x.group === g ? 1 : 0))); })); return t; }
+function pbWeekly(plan, w) { const t = {}; Object.keys(PB_GROUPS).forEach(g => t[g] = 0); plan.weeks[w - 1].sessions.forEach(s => s.ex.forEach(x => { const e = libList().find(v => v.name === x.name) || catOf(x.name); Object.keys(PB_GROUPS).forEach(g => t[g] += x.sets * (e ? pbGcred(e.cred, g) : (x.group === g ? 1 : 0))); })); return t; }
 function viewBuilder() {
   if (!pb) pb = { o: pbDefaults(), plan: null };
   const o = pb.o, ch = (key, opts, multi, cols) => `<div class="chips ${multi ? "" : "eq"}" ${multi ? "" : `style="--n:${cols || opts.length}"`} data-pb="${key}" ${multi ? 'data-multi="1"' : ""}>${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${(multi ? o[key].includes(v) : String(o[key]) === String(v)) ? "on" : ""}">${l}</button>`).join("")}</div>`;
-  let h = `<section class="card"><h2>Build a new block</h2><p class="sub">Your answers build a full block: weekly sets per muscle, exercises from your Library, a ramp to the peak and a deload.${rows.length ? " Same rules as your current plan." : ""}</p>
+  let h = `<section class="card"><h2>Build a new block</h2><p class="sub">Your answers build a full block: weekly sets per muscle, exercises from your Library and the app's exercise list, a ramp to the peak and a deload.${rows.length ? " Same rules as your current plan." : ""}</p>
     <div class="pbq"><label>Training age</label>${ch("exp", [["new", "Under 1 yr"], ["int", "1–3 yrs"], ["adv", "3+ yrs"]])}</div>
     <div class="pbq"><label>Days a week</label>${ch("days", [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]])}</div>
     <div class="pbq"><label>Minutes a session</label>${ch("mins", [[45, "45"], [60, "60"], [75, "75"], [90, "90"]])}</div>
     <div class="pbq"><label>Equipment</label>${ch("kit", Object.entries(KITS), false, 2)}</div>
-    <div class="pbq"><label>Priority muscles <span class="u">up to 3</span></label>${ch("pri", PB_PRI.map(([l]) => [l, l]), true)}</div>
+    <div class="pbq"><label>Priority muscles <span class="u">up to 3, in the order you pick them</span></label>${ch("pri", OB_MUSCLES.map(m => [m, o.pri.includes(m) ? `${o.pri.indexOf(m) + 1}. ${m}` : m]), true)}</div>
     <div class="pbq"><label>Any existing issues? <span class="u">Pick the kind of issue, then where. Active pain: the block leaves out lifts that load it. Change it any time in Profile.</span></label>${issuesHTML()}</div>
     <div class="pbq"><label>Block length <span class="u">weeks, deload included</span></label>${ch("weeks", [[6, "6"], [8, "8"], [9, "9"], [12, "12"]])}</div>
     <button type="button" class="btn full pbgo" data-act="pbbuild">Build the block</button></section>`;

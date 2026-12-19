@@ -1,6 +1,7 @@
 /* The block builder follows the muscle ranking from setup (testers 19 Dec: Glutes first gave no glute exercise; Abs first
    was dropped). Rules (Hypertrophy 2026.1 §1.1, §1.6, §2.10, §7.3): each top-3 muscle gets a direct exercise and at least the
-   weekly sets of any muscle ranked below it, and its exercises come first in a session. */
+   weekly sets planned for any muscle ranked below it, and its exercises come first in a session. Sets a lower muscle gets from
+   other muscles' lifts (squats for Quads also train Glutes) are left out of that comparison (§1.1, §7.3). */
 const { open, check } = require("../lib.js");
 const { PROFILES, onboard } = require("../friends.js");
 const nf = PROFILES.find(p => p.name === "new-friend");
@@ -10,12 +11,12 @@ const facts = (h, opt) => h.ev(`(() => { const o = Object.assign(pbDefaults(), $
   const main = n => gs.reduce((m, g) => pbGcred(cred(n), g) > pbGcred(cred(n), m) ? g : m, "Abs");
   const top = pbPri(o.pri).slice(0, 3), rk = g => top.includes(g) ? top.indexOf(g) : 3;
   return { top, tot: Object.fromEntries(gs.map(g => [g, Math.round(p.tot[g])])), direct: top.filter(g => p.ses.some(s => s.ex.some(x => x.group === g && main(x.name) === g))),
-    order: p.ses.every(s => s.ex.every((x, k) => !k || rk(s.ex[k - 1].group) <= rk(x.group))), days: p.ses.length, names: p.ses.map(s => s.ex.map(x => x.name)) }; })()`);
+    low: top.map((g, i) => [g, gs.filter(h => rk(h) > i).find(h => Math.round(p.ses.reduce((a, s) => a + s.ex.filter(x => x.group === h).reduce((b, x) => b + x.peak * pbGcred(x.cred, h), 0), 0)) > Math.round(p.tot[g]))]).filter(([, h]) => h),
+    first: p.ses.map(s => s.ex[0] && main(s.ex[0].name)), order: p.ses.every(s => s.ex.every((x, k) => !k || rk(s.ex[k - 1].group) <= rk(x.group))), days: p.ses.length, names: p.ses.map(s => s.ex.map(x => x.name)) }; })()`);
 const rules = (tag, f, top) => {
   check(`${tag}: the top 3 is ${top.join(", ")}`, f.top.join() === top.join(), f.top);
   check(`${tag}: each top-3 muscle has a direct exercise`, f.direct.length === top.length, f.direct);
-  const low = top.map((g, i) => [g, Object.keys(f.tot).filter(h => !top.slice(0, i + 1).includes(h)).find(h => f.tot[h] > f.tot[g])]).filter(([, h]) => h);
-  check(`${tag}: each top-3 muscle has at least the weekly sets of every muscle ranked below it`, !low.length, { low, tot: f.tot });
+  check(`${tag}: each top-3 muscle has at least the weekly sets of every muscle ranked below it`, !f.low.length, { low: f.low, tot: f.tot });
   check(`${tag}: higher-ranked muscles come first in each session`, f.order, f.names);
 };
 (async () => {
@@ -25,7 +26,9 @@ const rules = (tag, f, top) => {
   await h.page.waitForTimeout(3600);
   check("setup hands the ranking to the builder", JSON.stringify(await h.ev("pbDefaults().pri")) === '["Glutes","Quads","Hamstrings"]', await h.ev("pbDefaults().pri"));
   let f = await facts(h); rules("female, Glutes first, 3 days", f, ["Glutes", "Quads", "Hamstrings"]);
-  check("female, Glutes first: a glute exercise opens a session", f.names.some(s => /hip thrust|glute|kickback|abduct/i.test(s[0] || "")), f.names.map(s => s[0]));
+  const chips = await h.page.evaluate(() => [...document.querySelectorAll('[data-pb="pri"] button')].map(b => b.textContent));
+  check("the builder lists all 10 muscles, ranked ones numbered", chips.length === 10 && chips.includes("1. Glutes") && chips.includes("2. Quads") && chips.includes("Abs"), chips);
+  check("female, Glutes first: a glute exercise opens a session", f.first.includes("Glutes"), f.names.map(s => s[0]));
   check("no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // 2. tester: Abs ranked first in setup, 4 days
   h = await open(Object.assign({}, nf.opt));
