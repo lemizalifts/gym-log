@@ -932,7 +932,9 @@ document.addEventListener("click", async ev => {
   const kind = el.dataset.kind || (el.dataset.spoke ? "Voice note" : "Not sorted");
   b.textContent = "Sending…";
   const fr = [new Date().toISOString().slice(0, 16).replace("T", " "), CFG.version || "", el.dataset.where || "", kind, t];
-  const [ok] = await Promise.all([sendFeedback(fr.slice()), formFeedback(fr)]);
+  // Kyle 19 Dec 18:42: the owner's notes go through the form too, so the form's script writes them to the Feedback tab
+  // and starts the same Claude check as a friend's note. No direct append for the owner, or the tab gets each note twice.
+  const [ok] = settings.sheetMode === "own" ? await Promise.all([sendFeedback(fr.slice()), formFeedback(fr)]) : [await formFeedback(fr, false, true)];
   b.textContent = ok ? "Sent. Thank you." : "Saved. It sends when you are online.";
   setTimeout(() => el.classList.remove("on"), 900);
 });
@@ -5962,7 +5964,7 @@ async function loadFriendFeedback() {
     if (!tab) { fbIn = { rows: [], err: "No form responses tab yet. In the form: Responses, Link to Sheets, Select existing spreadsheet, pick this training sheet." }; return; }
     const [v] = await getRanges([`'${tab.replace(/'/g, "''")}'!A1:H1000`]), H = (v[0] || []).map(h => String(h).toLowerCase()), c = k => H.findIndex(h => h.startsWith(k));
     const ix = { t: c("timestamp"), screen: c("screen"), kind: c("kind"), note: c("note"), name: c("name"), ver: c("version") };
-    fbIn = { rows: v.slice(1).filter(r => r[ix.note]).map(r => ({ t: r[ix.t] || "", screen: r[ix.screen] || "", kind: r[ix.kind] || "", note: r[ix.note] || "", name: r[ix.name] || "Someone", ver: r[ix.ver] || "" })).reverse() };
+    fbIn = { rows: v.slice(1).filter(r => r[ix.note] && r[ix.name] !== "Owner").map(r => ({ t: r[ix.t] || "", screen: r[ix.screen] || "", kind: r[ix.kind] || "", note: r[ix.note] || "", name: r[ix.name] || "Someone", ver: r[ix.ver] || "" })).reverse() };
   } catch (e) { fbIn = { rows: [], err: "Could not read friends' feedback: " + (e.msg || e.code || "error") }; }
 }
 function friendFeedbackSec() {
@@ -8721,10 +8723,11 @@ document.addEventListener("click", async ev => {
   location.reload();
 }, true);
 /* Trial feedback also goes to the owner's Google Form (config.js feedbackForm), so it reaches them from every user's phone.
-   The owner's own phones skip it: their Feedback tab already is the owner's. */
-async function formFeedback(row, noName) {
-  const F = CFG.feedbackForm; if (!F || !F.id || !Array.isArray(F.entries) || settings.sheetMode !== "own") return true;
-  const q = ls.get("gl.formq", []); if (row) q.push(row.concat([noName ? "" : settings.name || ""]));
+   The owner's phones send only Feedback-button notes (mine), named "Owner", so the alert knows they are the owner's own. */
+async function formFeedback(row, noName, mine) {
+  const F = CFG.feedbackForm; if (!F || !F.id || !Array.isArray(F.entries)) return true;
+  if (row && settings.sheetMode !== "own" && !mine) return true;
+  const q = ls.get("gl.formq", []); if (row) q.push(row.concat([noName ? "" : mine ? "Owner" : settings.name || ""]));
   while (q.length) {
     const body = new URLSearchParams(); F.entries.forEach((e, k) => { if (e) body.append(e, String(q[0][k] ?? "")); });
     try { await fetch("https://docs.google.com/forms/d/e/" + encodeURIComponent(F.id) + "/formResponse", { method: "POST", mode: "no-cors", body }); q.shift(); }
