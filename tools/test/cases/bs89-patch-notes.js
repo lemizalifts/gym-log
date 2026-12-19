@@ -6,7 +6,7 @@ const { open, check } = require('../lib.js');
   await h.ev('location.hash = "#me"; render()'); await h.page.waitForTimeout(300);
   check('Me has a Patch Notes section', /Patch Notes/i.test(await h.ev('document.getElementById("ms-patch")?.innerText || ""')));
   check('it shows a dot with the number of new notes', await h.ev('!!document.querySelector("#ms-patch .cndot")') && new RegExp(await h.ev('PATCH_NOTES.length') + ' new').test(await h.ev('document.querySelector("#ms-patch summary").innerText')));
-  check('notes are grouped by day, newest first', await h.ev('(d => document.querySelector("#ms-patch .pnday h3").textContent.includes(String(+d.slice(8))) )(PATCH_NOTES[0][1])'));
+  check('notes are grouped by day, newest first', await h.ev('(() => { const d = new Date(PATCH_NOTES[0][1] + "T12:00:00"), t = document.querySelector("#ms-patch .pnday h3").textContent; return t.includes(String(d.getDate())) && t.includes(d.toLocaleDateString("en-GB", { month: "long" })) && t.includes(String(d.getFullYear())) && PATCH_NOTES.every((n, i, a) => !i || a[i - 1][1] >= n[1]); })()'));
   check('every note is one or two plain sentences that end with a full stop', await h.ev('PATCH_NOTES.every(n => /\\.$/.test(n[2]) && n[2].split(/\\. (?=[A-Z])/).length <= 3 && !/!/.test(n[2]))'));
   check('notes are newest first by version', await h.ev('PATCH_NOTES.every((n, i) => !i || verNum(PATCH_NOTES[i - 1][0]) >= verNum(n[0]))'));
   await h.ev('(d => { d.open = true; d.dispatchEvent(new Event("toggle")); })(document.getElementById("ms-patch"))'); await h.page.waitForTimeout(100);

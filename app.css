@@ -2155,3 +2155,9 @@ html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:no
 
 /* setup focus list: the suggested pick (Kyle 19 Dec) */
 .obopt{position:relative}.obopt em{position:absolute;top:10px;right:44px;font:700 10px "Space Mono",ui-monospace,monospace;font-style:normal;text-transform:uppercase;letter-spacing:.08em;padding:4px 8px;border-radius:99px;background:#19D3DA;color:#0E0E0E}
+/* 1.188.0: NV1 soft pill behind the active tab (stretches in tabFx), AP18 folded picker rows */
+.tabs .tpill{position:absolute;top:0;bottom:env(safe-area-inset-bottom);left:calc(var(--ti,0) * 25%);width:25%;pointer-events:none;background:none}
+.tabs .tpill::before{content:"";position:absolute;inset:7px 8px;border-radius:14px;background:color-mix(in srgb,var(--orange,#FF5A1F) 16%,transparent)}
+.tabs a{z-index:1}
+html.dsk .tabs .tpill{display:none}
+.plist .foldgone{pointer-events:none}

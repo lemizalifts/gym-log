@@ -749,7 +749,7 @@ function go() {
   const order = ["today", "train", "progress", "plan", "me"], ni = order.indexOf(route), dir = lastRoute === route ? "fade" : (ni >= order.indexOf(lastRoute) ? "left" : "right");
   lastRoute = route;
   render(); scrollTo(0, 0); animateIn(dir);
-  const ti = ["today", "train", "progress", "plan"].indexOf(route), ti0 = +($("tabs").style.getPropertyValue("--ti") || 0); if (ti >= 0) { $("tabs").style.setProperty("--ti", ti); if (ti !== ti0) tabFx(ti0, ti); }
+  const ti = ["today", "train", "progress", "plan"].indexOf(route), ti0 = +($("tabs").style.getPropertyValue("--ti") || 0); if (ti >= 0) { $("tabs").style.setProperty("--ti", ti); tabPill(); if (ti !== ti0) tabFx(ti0, ti); }
 }
 function render() {
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
@@ -3984,6 +3984,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
   ["1.189.0", "2026-12-19", "Setup builds your week from the muscles you rank first, and your goals no longer need an order."],
+  ["1.188.0", "2026-12-19", "The tab bar highlight stretches to the tab you tap, and exercise search results fold in and out as you type."],
   ["1.187.0", "2026-12-18", "Plans with fewer than six training days no longer show empty days."],
   ["1.186.0", "2026-12-18", "Progress > Review shows 14 cards on your week: loads, recovery, food, pain, goals, focus and more."],
   ["1.185.0", "2026-12-18", "On a phone, Today shows four progress rings and your day as a timeline of boxes that you tap to open."],
@@ -4245,11 +4246,16 @@ function flipHeat(root) {
   });
 }
 // C1: the tab bar line stretches from the old tab to the new one, and the new tab's icon makes its own small move.
+function tabPill() { const nav = $("tabs"); let pill = nav.querySelector(".tpill"); if (!pill) { pill = document.createElement("i"); pill.className = "tpill"; pill.setAttribute("aria-hidden", "true"); nav.insertBefore(pill, nav.firstChild); } return pill; }
 function tabFx(from, to) {
   if (reduceMotion) return;
   const nav = $("tabs"); if (!nav || !nav.animate) return;
   let ind = nav.querySelector(".tind"); if (!ind) { ind = document.createElement("i"); ind.className = "tind"; ind.setAttribute("aria-hidden", "true"); nav.appendChild(ind); }
-  ind.animate([{ left: from * 25 + "%", width: "25%" }, { left: Math.min(from, to) * 25 + "%", width: (Math.abs(to - from) + 1) * 25 + "%", offset: .45 }, { left: to * 25 + "%", width: "25%" }], { duration: 460, easing: "cubic-bezier(.4,0,.2,1)" });
+  const KS = [{ left: from * 25 + "%", width: "25%" }, { left: Math.min(from, to) * 25 + "%", width: (Math.abs(to - from) + 1) * 25 + "%", offset: .45 }, { left: to * 25 + "%", width: "25%" }];
+  ind.animate(KS, { duration: 460, easing: "cubic-bezier(.4,0,.2,1)" });
+  // NV1 (Kyle 19 Dec): a soft pill behind the active tab stretches like gum to the new tab, then pulls its tail in
+  const pill = tabPill();
+  pill.animate(KS, { duration: 480, easing: "cubic-bezier(.2,.8,.2,1)" });
   const svg = nav.querySelectorAll("a")[to]?.querySelector("svg"); if (!svg) return;
   const K = [[{ transform: "rotate(-90deg) scale(.8)" }, { transform: "none" }],
     [{ transform: "rotate(0)" }, { transform: "rotate(-28deg) translateY(-4px)", offset: .4 }, { transform: "rotate(10deg)", offset: .75 }, { transform: "none" }],
@@ -5057,7 +5063,21 @@ document.addEventListener("click", async ev => {
   if (b.dataset.pmod) { const m = pick.mods = pick.mods || [], k = b.dataset.pmod; m.includes(k) ? m.splice(m.indexOf(k), 1) : m.push(k); pick.ssWith = $("pSS")?.value || ""; return drawPicker(); }
   if (act === "paddok") { const reps = $("pReps").value.trim() || "8-12", rir = $("pRir").value.trim() || "1-2", n = pick.sets || 3, nm = pick.chosen.name, mods = (pick.mods || []).slice(), ssr = +($("pSS")?.value || 0); closePicker(); return addExercise(nm, n, reps, rir, mods, ssr); }
 }, true);
-document.addEventListener("input", ev => { if (ev.target.id === "pSearch" && pick) { pick.q = ev.target.value; $("plist").innerHTML = plistHTML(); } });
+// AP18 (Kyle 19 Dec): while typing, rows that stop matching fold shut and new matches unfold, so the list does not jump
+function foldSwap(box, html) {
+  if (reduceMotion || !box.animate) { box.innerHTML = html; return; }
+  box.querySelectorAll(".foldgone").forEach(g => g.remove());
+  const key = e => e.dataset.pick || e.dataset.act || e.className, olds = [...box.children].map(e => [key(e), e.offsetHeight, e.cloneNode(true)]), had = new Set(olds.map(o => o[0]));
+  box.innerHTML = html;
+  const kids = [...box.children], now = new Map(kids.map(e => [key(e), e])), gap = parseFloat(getComputedStyle(box).rowGap) || 0, O = { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" };
+  let n = 0, m = 0;
+  kids.forEach(e => { if (had.has(key(e)) || n++ >= 14) return; const h = e.offsetHeight; e.style.transformOrigin = "top";
+    e.animate([{ marginBottom: -(h + gap) + "px", transform: "scaleY(0)", opacity: 0 }, { marginBottom: "0px", transform: "none", opacity: 1 }], O); });
+  olds.forEach(([k, h, g], i) => { if (now.has(k) || !h || m++ >= 14) return; const nx = olds.slice(i + 1).map(o => now.get(o[0])).find(Boolean);
+    g.classList.add("foldgone"); g.setAttribute("aria-hidden", "true"); g.inert = true; g.removeAttribute("data-pick"); g.removeAttribute("data-act"); g.style.transformOrigin = "top"; box.insertBefore(g, nx || null);
+    g.animate([{ marginBottom: "0px", transform: "none", opacity: 1 }, { marginBottom: -(h + gap) + "px", transform: "scaleY(0)", opacity: 0 }], { ...O, fill: "forwards" }).finished.then(() => g.remove(), () => g.remove()); });
+}
+document.addEventListener("input", ev => { if (ev.target.id === "pSearch" && pick) { pick.q = ev.target.value; foldSwap($("plist"), plistHTML()); } });
 function choose(name, cred) {
   if (pick.mode === "swap") { const x = pick.x; closePicker(); return swapTo(x, name, cred); }
   if (!libList().some(e => e.name === name)) ensureLibrary(name, cred);
