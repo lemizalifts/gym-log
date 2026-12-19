@@ -391,7 +391,7 @@ function legStall() {   // the coach's own stall flag (3 sessions inside 1%) on 
 function cardioNote() {
   const rs = cardioSince(7); if (!rs.length) return "";
   const tot = Math.round(rs.reduce((a, r) => a + num(r[2]), 0)), gs = settings.goals || [];
-  const cut = (gs.includes("muscle") || gs.includes("strength")) && (tot > CARDIO_CAP || rs.length >= 4) && legStall();
+  const cut = (gs.includes("muscle") || gs.includes("strength")) && !gs.some(g => ["cardio", "fatloss", "fitness", "sport"].includes(g)) && (tot > CARDIO_CAP || rs.length >= 4) && legStall();
   return `${tot} min of cardio in the last 7 days. Inside the range that trials tested, cardio shows no cost to muscle size.${cut ? " A leg lift has stalled for 3 sessions. If you drop something, cut cardio first." : ""}`;
 }
 const cardioTime = r => { const m = /^(\d{1,2}):(\d{2})/.exec(String((r && r[6]) || "")); return m ? +m[1] * 60 + +m[2] : null; };
@@ -8965,7 +8965,8 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-cd
    reached and not in the first 4 weeks (8 if 60+ or new to cardio). Fitness test every 6 weeks (Get fitter, Better cardio). */
 const CPLAN = { fitness: { n: "Get fitter", a: 60, b: 150, hard: 1, test: 1 }, cardio: { n: "Better cardio", a: 90, b: 240, hard: 2, test: 1 }, health: { n: "Health", a: 60, b: 150, hard: 0, test: 0 } };
 // C2 part 2 (Conditioning 23.2): with Mobility first, the cardio plan follows the second-ranked goal.
-const cardioGoal = () => { const gs = settings.goals || []; return gs[0] === "mobility" ? gs[1] : gs[0]; };
+// goals have no order (Kyle 19 Dec): the cardio plan follows the most demanding cardio goal picked
+const cardioGoal = () => { const gs = settings.goals || []; return ["cardio", "fitness", "health"].find(g => gs.includes(g)); };
 function cardioPlan() {
   const g = cardioGoal(), P = CPLAN[g]; if (!P || !D || !D.cardio) return null;
   let cp = settings.cplan;
