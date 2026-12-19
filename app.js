@@ -1550,10 +1550,10 @@ function trainHeader() {
   if (!codes.includes(day)) day = codes[0];
   const full = week === 0 ? INTRO[day][1] : (sessNames[day] || day), nm = week === 0 ? full : full.split(" - ")[0], focus = week === 0 ? "" : full.split(" - ").slice(1).join(" - ");
   const rs = dayRows(week, day), tot = rs.reduce((a, x) => a + x.sets, 0), done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0);
-  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${trTagHtml()}${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (isDl(week) ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>${avatarBtn()}</div>
+  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (isDl(week) ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>
     <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button></div>
     <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${sessFinished(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
-    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${gymBar()}${isDsk() ? trSwitchHtml() : ""}
+    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${gymBar()}${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}
     ${weekVolLine(week)}
     ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
 }
@@ -3409,9 +3409,10 @@ document.addEventListener("change", ev => { const i = ev.target.closest?.("[data
 function viewProgress() {
   if (pWeek == null) pWeek = progWeekDefault();
   const w = pWeek;
-  const sub = ["overview", "strength", "pl", "body", "review"].includes(subRoute) ? subRoute : "overview";
+  const PS = progSubs(), sub = PS.some(x => x[0] === subRoute) ? subRoute : PS[0][0];
   $("top").innerHTML = head("Progress", `Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}`,
-    `<div class="row2">${stepper("pdown", "pup", w === 0 ? "Intro" : "Week " + w)}</div>${segs("progress", sub, [["overview", "Overview"], ["strength", "Strength"], ["pl", "SBD"], ["body", "Body"], ["review", "Review"]])}`);
+    `<div class="row2">${stepper("pdown", "pup", w === 0 ? "Intro" : "Week " + w)}</div>${segs("progress", sub, PS)}`);
+  if (sub === "cardio") { $("view").innerHTML = progCardioView(); return; }
   if (sub === "pl") { $("view").innerHTML = plView(); gemsOn($("view")); return; }   // powerlifting section, part 1
   let h = "";
   const S = {};
@@ -3785,7 +3786,7 @@ function viewPlan() {
   const cur = planFor(today0()); if (planWeek == null) planWeek = cur ? cur.week : 0;
   const w = planWeek;
   $("top").innerHTML = head("Plan", sub === "week" || sub === "program" ? (w === 0 ? "Intro days" : "Week " + w) : (sub === "cardio" ? "Cardio and steps" : sub === "build" ? "Block builder" : sub === "import" ? "Your own plan" : sub === "ex" ? "Exercise" : "Exercises and machines"),
-    `${sub === "week" || sub === "program" ? `<div class="row2">${stepper("plw-", "plw+", w === 0 ? "Intro" : "Week " + w)}</div>` : ""}${segs("plan", sub === "ex" ? "machines" : sub, [["week", "Week"], ["program", "Program"], ["machines", "Exercises"], ["cardio", "Cardio"], ["build", "Build"]])}`);
+    `${sub === "week" || sub === "program" ? `<div class="row2">${stepper("plw-", "plw+", w === 0 ? "Intro" : "Week " + w)}</div>` : ""}${segs("plan", sub === "ex" ? "machines" : sub, planSubs())}`);
   let h = "";
   const codes = w === 0 ? ["I1", "I2", "I3"] : weekCodes();
   const nameOf = c => (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).replace(" - ", ": ");
@@ -4756,6 +4757,7 @@ document.addEventListener("click", async ev => {
     l.splice(a, 1); l.splice(c, 0, b.dataset.v); prioDraft = l; haptic("tick"); const y = scrollY; render(); scrollTo(0, y); return; }
   if (act === "priocancel") { prioDraft = null; render(); return; }
   if (act === "priosave") { if (!prioDraft) return; settings.priority = prioDraft.slice(); prioDraft = null; saveSettings(); ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { pri: pbPri(settings.priority).slice(0, 3) })); pb = null; render(); if (token()) refresh(true).then(() => { if (route === "me") render(); }).catch(() => {}); return; }
+  if (act === "trtype") { if (isDsk()) $("trsw")?.querySelector(".on")?.focus(); else { const tb = $("tabs")?.querySelector("a[data-r=train]"); if (tb) holdOpen(tb); } return; }
   if (act === "cdplan") { settings.cardioPlan = b.dataset.v === "1"; if (!settings.cardioPlan && settings.trMode === "cardio") settings.trMode = "lift"; saveSettings(); haptic("tap"); render(); return; }
   if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : (g.add(v), ["cardio", "fitness", "health"].includes(v) && delete settings.cardioPlan); settings.goals = [...g]; saveSettings(); nutriApply(); render(); return; }
   const sc = b.closest(".chips[data-set],.swatches[data-set]");
@@ -9535,7 +9537,7 @@ let cdLoading = false;
 async function loadCardio() {
   if (cdLoading) return; cdLoading = true;
   try { const [v] = await getRanges(["Cardio!A2:J1000"]); D.cardio = v || []; queueOnto(D); } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
-  cdLoading = false; ls.set("gl.cache", D); nutriApply(); if (route === "plan" || route === "train") render();
+  cdLoading = false; ls.set("gl.cache", D); nutriApply(); if (route === "plan" || route === "train" || route === "progress") render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;
@@ -9668,7 +9670,30 @@ const TR_TYPES = [["lift", "pump", "Lifting", "#FF5A1F"], ["str", "power", "Stre
   ["body", "body", "Calisthenics", "light-dark(#1E8E3E,#3CCB5A)"], ["iron", "iron", "Hybrid", "light-dark(#9A6B00,#FFC23D)"], ["grind", "grind", "Conditioning", "light-dark(#8B3FE6,#A45CFF)"]];
 const trType = () => TR_TYPES.find(t => t[0] === settings.trMode) || TR_TYPES[0];
 const trCardio = () => settings.trMode === "cardio";
-const trTagHtml = () => { const t = trType(); return t[0] === "lift" || t[0] === "cardio" ? "" : `<b class="trtag" style="color:${t[3]}">${t[2]}</b>`; };
+/* TT13 (Kyle 19 Dec 22:00, A-C yes, no new tab): the open type is a chip in the Train header, under the chat and You buttons
+   (a line of its own made the sticky header 30 px taller and pushed set buttons under it). Tap it to change type: on a phone
+   it opens the same menu as holding the Train tab; on a PC it moves to the type bar. Strength adds an SBD card to the header,
+   Progress opens on the type's own part, and on Cardio the Cardio part leaves Plan because Train is the cardio screen. */
+const trChipHtml = () => { const t = trType(); return `<button type="button" class="trchip" data-act="trtype" style="--c:${t[3]}" aria-haspopup="menu" aria-label="Training type: ${t[2]}. Change it."><span class="pill"><i></i><span class="nm">${t[2]}</span><b aria-hidden="true">▾</b></span></button>`; };
+const trSbdHtml = () => { if (settings.trMode !== "str") return ""; const D0 = plData(), have = PL_KEYS.filter(k => D0[k]);
+  if (!have.length) return `<a class="sbdnow none" href="#progress/pl"><b>Squat, bench and deadlift</b><span class="sub">Type your bests in Progress › SBD to see them here.</span></a>`;
+  const tot = have.length === 3 ? PL_KEYS.reduce((a, k) => a + D0[k].e1, 0) : 0, k0 = D0[plLift] ? plLift : have[0], o = D0[k0], tw = plN25(plLoadFor(o, o.e1, plReps, 10 - plRpe));
+  return `<a class="sbdnow" href="#progress/pl"><span class="lab">Estimated max, kg</span><span class="g">${PL_KEYS.map(k => `<span><em>${PL_NAME[k]}</em><b class="num">${D0[k] ? plKg(D0[k].e1) : "–"}</b></span>`).join("")}<span class="t"><em>Total</em><b class="num">${tot ? plKg(tot) : "–"}</b></span></span><span class="tst">Top set today: ${PL_NAME[k0].toLowerCase()} ${plKg(tw)} kg × ${plReps}</span></a>`; };
+const PROG_SUBS = [["overview", "Overview"], ["strength", "Strength"], ["pl", "SBD"], ["body", "Body"], ["review", "Review"]];
+const progSubs = () => settings.trMode === "str" ? [PROG_SUBS[2], ...PROG_SUBS.filter(x => x[0] !== "pl")] : trCardio() ? [["cardio", "Cardio"], ...PROG_SUBS] : PROG_SUBS;
+const planSubs = () => [["week", "Week"], ["program", "Program"], ["machines", "Exercises"], ["cardio", "Cardio"], ["build", "Build"]].filter(x => x[0] !== "cardio" || !trCardio());
+function progCardioView() {
+  if (D.cardio === undefined) { loadCardio(); return `<section class="card"><p class="sub">Loading…</p></section>`; }
+  const t0 = today0(), mon = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * dayMs), plan = CPLAN[cardioGoal()];
+  const W = [...Array(8)].map((_, i) => { const a = new Date(mon.getTime() - (7 - i) * 7 * dayMs), ak = isoDay(a), bk = isoDay(new Date(a.getTime() + 7 * dayMs));
+    return { a, m: (D.cardio || []).filter(r => r[0] && r[0] >= ak && r[0] < bk).reduce((s, r) => s + (num(r[2]) || 0), 0) }; });
+  const top = Math.max(1, plan ? plan.a : 0, ...W.map(x => x.m)), g = stepGoal();
+  const st = [...Array(7)].map((_, k) => { const i = dailyIndexFor(new Date(t0.getTime() - (6 - k) * dayMs)); return i >= 0 && i < (D.daily || []).length ? num(dval(i, "AX")) || 0 : 0; }).filter(v => v), avg = st.length ? Math.round(st.reduce((a, v) => a + v, 0) / st.length) : 0;
+  return `<section class="card"><h2>Cardio minutes</h2><p class="sub">This week <b class="num">${W[7].m}</b> min${plan ? ` of ${plan.a} in your ${esc(plan.n)} plan` : ""}.</p>
+    <div class="cdwk" role="img" aria-label="Cardio minutes, last 8 weeks: ${W.map(x => x.m).join(", ")}">${W.map((x, i) => `<span class="${i === 7 ? "now" : ""}"><i style="height:${Math.max(3, x.m / top * 100)}%"></i><em>${i === 7 ? "Now" : x.a.getDate() + "/" + (x.a.getMonth() + 1)}</em></span>`).join("")}</div>
+    <p class="hint">Each bar is one week, Monday to Sunday.</p></section>
+    <section class="card"><h2>Steps</h2><p class="sub">${avg ? `Average <b class="num">${avg.toLocaleString("en-GB")}</b> a day over the ${st.length} logged day${st.length === 1 ? "" : "s"} of the last 7. Your goal is ${g.toLocaleString("en-GB")}.` : "No steps logged in the last 7 days."}</p><a class="btn alt sm" href="#train">Log cardio or steps on Train</a></section>`;
+}
 const trSwitchHtml = () => { const cur = trType(); return `<div class="trsw" id="trsw" role="tablist" aria-label="Training type" style="--sc:${cur[3]};--sg:${cur[3]}">${TR_TYPES.map(([v, k, l]) => { const on = v === cur[0]; return `<button type="button" role="tab" class="${on ? "on" : ""}" aria-selected="${on}" data-trsw="${v}">${STYLE_ICON[k]}${l}</button>`; }).join("")}</div>`; };
 const trHoldItems = () => { const cur = trType(); return TR_TYPES.map(([v, k, l]) => { const on = v === cur[0]; return `<a role="menuitemradio" aria-checked="${on}" href="#train" class="${on ? "on" : ""}" style="--sc:${cur[3]}" data-trsw="${v}"><b>${STYLE_ICON[k]}</b><span>${l}</span></a>`; }).join(""); };
 function trStyleAfter() {
@@ -9676,6 +9701,7 @@ function trStyleAfter() {
   R.classList.toggle("trcardio", cd);
   if ((settings.skin || "nut") === "nut") { if (c) { R.style.setProperty("--orange", c); R.style.setProperty("--red", c); } else applyAccent(); }
   if (!onT || !$("view")) return;
+  if (!isDsk() && !$("view").querySelector(".sbdnow")) $("view").insertAdjacentHTML("afterbegin", trSbdHtml());   // phone: the header is sticky, so the SBD card scrolls with the page
   // PC: the side rail has no hold menu, so trainHeader draws the type bar under the header; phones get a one-time hint
   if (!isDsk() && !ls.get("gl.trHoldHint") && ls.get("gl.onboarded") && !PRACTICE && !document.querySelector(".holdh, body > .privline")) { ls.set("gl.trHoldHint", 1); document.body.insertAdjacentHTML("beforeend", `<div class="holdh" role="status">Hold Train to change your training type</div>`); const el = document.body.lastElementChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on"))); setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 300); }, 6000); }
   const h = $("top").querySelector(".ttl h1"), sb = $("top").querySelector(".ttl .sub");
@@ -9755,9 +9781,8 @@ function dskSet() {
   if (!on) { $("side")?.remove(); $("dtop")?.remove(); document.querySelectorAll("#view>.tside,#view>.tinfo,#view>.dwk").forEach(e => e.remove()); }
   if (D && start) render();   // not before the first digest: a small sheet copy (a friend's) is read before boot, and dateForIndex needs start
 }
-const DSK_SUB = { progress: [["overview", "Overview"], ["strength", "Strength"], ["pl", "SBD"], ["body", "Body"], ["review", "Review"]],
-  plan: [["week", "Week"], ["program", "Program"], ["machines", "Exercises"], ["cardio", "Cardio"], ["build", "Build"]] };
-const dskSub = () => route === "progress" ? (DSK_SUB.progress.some(x => x[0] === subRoute) ? subRoute : "overview")
+const DSK_SUB = { get progress() { return progSubs(); }, get plan() { return planSubs(); } };
+const dskSub = () => route === "progress" ? (DSK_SUB.progress.some(x => x[0] === subRoute) ? subRoute : DSK_SUB.progress[0][0])
   : route === "plan" ? ((subRoute === "library" ? "machines" : subRoute) || "week") : subRoute;
 function dskNav() {
   let s = $("side");
