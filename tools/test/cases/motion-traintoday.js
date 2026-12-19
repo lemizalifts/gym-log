@@ -10,11 +10,6 @@ const wide = h => h.page.evaluate(() => document.documentElement.scrollWidth - i
   let h = await open({ hash: "#train", now: NOW });
   await h.ev('(week = 1, day = "D6", curEx = 0, render())'); await h.page.waitForTimeout(500);
   check("BG1: Train marks the page and the chalk layer drifts", await h.ev('document.documentElement.classList.contains("mo-train")') && await anim(h, "body", "::before") === "mo-chalk");
-  await h.page.click(".card[data-i] [data-a=setless]"); await h.page.waitForTimeout(200);
-  const u = await h.page.evaluate(() => { const m = document.querySelector(".card[data-i] [data-a=setmore]"); return m && { on: m.classList.contains("mo-undo"), a: getComputedStyle(m, "::before").animationName, d: getComputedStyle(m, "::before").animationDuration }; });
-  check("TN5: after Remove a set, a line under Add a set shrinks over 5 s", u && u.on && u.a === "mo-shrink" && u.d === "5s", u);
-  await h.page.waitForTimeout(5100);
-  check("TN5: the line is gone after 5 s", await h.ev('!document.querySelector(".mo-undo")'));
   // TN12: the person's own clip (a Drive file) on the first card; the harness has no Drive, so the frame stays on its placeholder
   await h.ev('(() => { const x = rows[+document.querySelector(".card[data-i]").dataset.i]; saveMach(mk(x), { 5: "drive:abc123" }); render(); })()');
   await h.page.waitForTimeout(300);
@@ -76,7 +71,7 @@ const wide = h => h.page.evaluate(() => document.documentElement.scrollWidth - i
   const g = await h.page.evaluate(() => { const e = document.querySelector(".mo-ghost"); return e && { t: e.textContent, an: getComputedStyle(e).animationName, fill: !!e.querySelector("[data-act=dprev]") }; });
   check("TY7: a faint Yesterday row with a Fill button slides in", g && /Yesterday has no check-in/.test(g.t) && g.an === "mo-ghost" && g.fill, g);
   const w = await h.page.evaluate(() => { const e = document.querySelector('.f[data-col="I"] .mo-wtar'); return e && { a: e.style.getPropertyValue("--a"), lbl: e.getAttribute("aria-label"), an: getComputedStyle(e).animationName }; });
-  check("TY13: the weight arrow turns down to the 2-week trend", w && parseFloat(w.a) > 0 && /down 0\.7 kg a week/.test(w.lbl) && w.an === "mo-turn", w);
+  check("TY13: the weight arrow turns down to the 2-week trend", w && parseFloat(w.a) > 0 && /down 0\.7 kg a week/.test(w.lbl) && w.an === "mo-wtturn", w);
   await h.page.setViewportSize({ width: 320, height: 700 }); await h.page.waitForTimeout(300);
   check("Today at 320 px: nothing overflows sideways", await wide(h) <= 0, await wide(h));
   await h.page.setViewportSize({ width: 390, height: 844 });

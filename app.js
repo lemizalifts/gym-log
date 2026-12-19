@@ -1069,7 +1069,7 @@ function greetLine() {
 function moDayFlip(t0) {
   const k = t0.toDateString(), was = ls.get("gl.moDay", ""); ls.set("gl.moDay", k);
   const el = document.querySelector("#top .mo-dnum"); if (!was || was === k || reduceMotion || !el || !el.animate) return;
-  const now = el.textContent; el.textContent = new Date(t0.getTime() - dayMs).getDate();
+  const now = el.textContent; el.textContent = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - 1).getDate();
   el.animate([{ transform: "perspective(200px) rotateX(0)" }, { transform: "perspective(200px) rotateX(-90deg)" }], { duration: 260, delay: 300, easing: "cubic-bezier(.5,0,1,.6)", fill: "backwards" }).finished.then(() => {
     el.textContent = now; el.animate([{ transform: "perspective(200px) rotateX(90deg)" }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.34,1.4,.5,1)" }); }, () => { el.textContent = now; });
 }
@@ -1088,7 +1088,7 @@ function moWtArrow(i) {
 }
 /* AP3 (lab 2): a food field that reaches its target gets a tick that draws, and the number pops once */
 const MO_TICK = `<svg class="mo-gtick" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>`;
-const moGoalOn = (col, v) => { const f = F.day.find(f => f[0] === col), t = f && /^[KLMN]$/.test(col) ? num(tgt(f[4].target)) : null, n = num(v); return t > 0 && n != null && n >= t; };
+const moGoalOn = (col, v) => { const f = F.day.find(f => f[0] === col), t = f && /^[KLMN]$/.test(col) ? num(tgt(f[4].target)) : null, n = num(v); return t > 0 && n != null && n >= t && (col === "L" || n <= t * 1.1); };
 function moGoalHit(fEl, col, was, v) {
   const t0 = fEl.querySelector(".mo-gtick"); if (!moGoalOn(col, v)) return t0?.remove(); if (t0 || moGoalOn(col, was)) return;
   fEl.querySelector("label .u")?.insertAdjacentHTML("beforebegin", MO_TICK); const tk = fEl.querySelector(".mo-gtick"), inp = fEl.querySelector("input");
@@ -2525,8 +2525,6 @@ function varPick(x) {
 // Remove/Add a set: planned sets in Log col D, this row only; never below the saved sets
 const setMin = x => Math.max(1, loggedSets(x)), sBtn = (a, t) => `<button type="button" class="linkbtn" data-a="${a}">${t}</button>`;
 const setAdj = x => x.lpd === "skip" ? "" : `<div class="setadj">${x.sets > setMin(x) ? sBtn("setless", "Remove a set") : ""}${(x.setsBase ?? x.sets) < REPS.length ? sBtn("setmore", "Add a set") : ""}</div>`;
-// TN5: after "Remove a set", a line under "Add a set" (the way back) shrinks over 5 s
-function moUndoLine(x) { const m = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] [data-a=setmore]`); if (!m) return; m.classList.add("mo-undo"); setTimeout(() => m.classList.remove("mo-undo"), 5000); }
 function setPlan(x, b) { x.setsBase = x.sets = b; const row = D.log[x.r - 5]; if (row) { row[3] = String(b); ls.set("gl.cache", D); } enqueue([{ range: `Log!D${x.r}`, values: [[b]] }]); }
 /* FK3 (Kyle 19 Dec 15:06): when every planned set is saved, Train stays open with a small bar instead of the recap.
    Coach pick = the muscle group most short of its weekly plan, after the hard sets done and the sets still planned on
@@ -3673,7 +3671,7 @@ function moBand(n, now) {
   const b = blendE1(L, now); if (!b || !b.e1) return null;
   return { lo: b.lo, hi: b.hi, f: Math.min(1, Math.max(0.04, (b.hi - b.lo) / (b.e1 * 0.2))) };
 }
-let moEmbKey = "", moRecKey = ls.get("gl.moRecTop", "");
+let moEmbKey = "", moRecKey = ls.get("gl.moRecTop", ""), moRecSeen = ls.get("gl.moRecSeen", []) || [], moCrKey = "", moBandKey = "";
 function moProg() {
   const V = $("view"); if (!V) return;
   $("top").insertAdjacentHTML("beforeend", `<i class="mo-plates" aria-hidden="true"></i>`);   // BG3
@@ -3683,15 +3681,16 @@ function moProg() {
     p.animate(p.hasAttribute("transform") ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1.08)", offset: 0.7 }, { opacity: 1, transform: "none" }], { duration: 320, delay: 120 + i * 90, easing: "cubic-bezier(.3,1.2,.5,1)", fill: "backwards" }))); }
   // PS2: a record newer than the last one seen on this phone slides in at the top and its date stamp thuds on
   const nb = !recGym && V.querySelector("#reca [data-rk]");
-  if (nb) { if (moRecKey && nb.dataset.rk !== moRecKey) { nb.classList.add("mo-recnew"); nb.insertAdjacentHTML("beforeend", `<i class="mo-stamp">${esc(nb.dataset.rd)}</i>`);
+  if (nb) { if (moRecKey && nb.dataset.rk !== moRecKey && !moRecSeen.includes(nb.dataset.rk)) { nb.classList.add("mo-recnew"); nb.insertAdjacentHTML("beforeend", `<i class="mo-stamp">${esc(nb.dataset.rd)}</i>`);
       moSeen(nb, () => { nb.animate([{ maxHeight: "0px", opacity: 0, paddingTop: "0px", paddingBottom: "0px" }, { maxHeight: nb.offsetHeight + "px", opacity: 1, paddingTop: "12px", paddingBottom: "12px" }], { duration: 380, easing: "cubic-bezier(.2,.8,.3,1)" });
         nb.querySelector(".mo-stamp").animate([{ opacity: 0, transform: "scale(2.2) rotate(-14deg)" }, { opacity: 1, transform: "rotate(-6deg)" }], { duration: 240, delay: 420, easing: "cubic-bezier(.5,0,.9,.4)", fill: "backwards" }); }); }
-    if (nb.dataset.rk !== moRecKey) { moRecKey = nb.dataset.rk; ls.set("gl.moRecTop", moRecKey); } }
+    if (nb.dataset.rk !== moRecKey) { moRecKey = nb.dataset.rk; ls.set("gl.moRecTop", moRecKey); if (!moRecSeen.includes(moRecKey)) { moRecSeen = moRecSeen.concat(moRecKey).slice(-40); ls.set("gl.moRecSeen", moRecSeen); } } }
   // PS9: the crown rises and settles
-  const cr = V.querySelector(".riblock .mo-crown");
-  moSeen(cr, () => cr.animate([{ opacity: 0, transform: "translate(-50%,14px)" }, { opacity: 1, transform: "translate(-50%,-4px)", offset: 0.7 }, { opacity: 1, transform: "translate(-50%,0)" }], { duration: 650, easing: "cubic-bezier(.3,1.3,.5,1)" }));
+  const cr = V.querySelector(".riblock .mo-crown"), crK = cr ? cr.parentElement.textContent : "";
+  if (crK !== moCrKey && cr) moSeen(cr, () => { moCrKey = crK; cr.animate([{ opacity: 0, transform: "translate(-50%,14px)" }, { opacity: 1, transform: "translate(-50%,-4px)", offset: 0.7 }, { opacity: 1, transform: "translate(-50%,0)" }], { duration: 650, easing: "cubic-bezier(.3,1.3,.5,1)" }); });
   // PS16: each band starts wide and narrows to the lift's real range
-  V.querySelectorAll(".dsanch .mo-band").forEach(b => moSeen(b, () => b.animate([{ width: "100%", opacity: 0.35 }, { width: "calc(var(--bw) * 100%)", opacity: 1 }], { duration: 1200, easing: "cubic-bezier(.2,.7,.2,1)" })));
+  const bands = [...V.querySelectorAll(".dsanch .mo-band")], bK = bands.map(b => b.style.getPropertyValue("--bw")).join();
+  if (bK !== moBandKey) bands.forEach(b => moSeen(b, () => { moBandKey = bK; b.animate([{ width: "100%", opacity: 0.35 }, { width: "calc(var(--bw) * 100%)", opacity: 1 }], { duration: 1200, easing: "cubic-bezier(.2,.7,.2,1)" }); }));
 }
 // PS1: the score splits into a stacked bar, one part per lift (the points each lift adds to the weighted score); tap again to close
 function moSplitHTML() {
@@ -5019,7 +5018,7 @@ document.addEventListener("click", async ev => {
     return;
   }
   if (a === "setmore") { setPlan(x, Math.min(REPS.length, (x.setsBase ?? x.sets) + 1)); return render(); }
-  if (a === "setless") { const b0 = x.setsBase ?? x.sets, n = x.sets; let b = b0; do { x.setsBase = --b; applyMode(); } while (x.sets >= n && b > setMin(x)); setPlan(x, x.sets < n ? b : b0); render(); moUndoLine(x); return; }
+  if (a === "setless") { const b0 = x.setsBase ?? x.sets, n = x.sets; let b = b0; do { x.setsBase = --b; applyMode(); } while (x.sets >= n && b > setMin(x)); setPlan(x, x.sets < n ? b : b0); render(); return; }
   if (a === "var") { x._var = b.dataset.v || ""; rerender(); return; }
   if (a === "setupedit") { x._sedit = !x._sedit; rerender(); return; }
   if (a === "setupsave") { const box = b.closest(".setupedit"), v = SETUP_F.map(([k, l]) => { const t = box.querySelector(`[data-sf="${k}"]`).value.trim().replace(/[·|]/g, " "); return t ? (k === "other" ? t : l + " " + t) : ""; }).filter(Boolean).join(" · ");
@@ -8280,7 +8279,7 @@ document.addEventListener("click", async ev => {
   if (a === "pled") return openPlanEditor();
   if (a === "pedclose") { $("pled")?.classList.remove("on"); ped = null; return; }
   if (!ped) return;
-  if (a === "pedsave") { b.disabled = true; b.textContent = "Saving…"; try { await savePlanEditor(); await moSheetPrint(b); $("pled")?.classList.remove("on"); ped = null; render(); } catch (e) { ped.err = e.msg || "Could not save the plan."; drawPlanEditor(); } return; }
+  if (a === "pedsave") { if (ped.saving) return; ped.saving = true; b.disabled = true; b.textContent = "Saving…"; try { await savePlanEditor(); ped = null; await moSheetPrint(b); $("pled")?.classList.remove("on"); render(); } catch (e) { if (!ped) return; ped.saving = false; ped.err = e.msg || "Could not save the plan."; drawPlanEditor(); } return; }
   const k = b.dataset.ped, S = ped.sessions[+b.dataset.s], xi = +b.dataset.x; let fl = null;
   if (k === "up" || k === "dn") { const j = xi + (k === "up" ? -1 : 1); [S.ex[xi], S.ex[j]] = [S.ex[j], S.ex[xi]];
     fl = { s: +b.dataset.s, a: xi, b: j, top: [...b.closest(".pedsess").querySelectorAll(".pedex")].map(r => r.getBoundingClientRect().top) }; }
@@ -8697,7 +8696,7 @@ function moSignTap(b) {
   clearTimeout(moSignOff.t);
   if (!navigator.onLine) return moSignOff(b);
   b.classList.remove("mo-off"); moSay(b, "Sign in with Google"); $("moGwhy")?.remove();
-  if (!reduceMotion) b.classList.add("mo-wait");
+  if (!reduceMotion) b.classList.add("mo-gwait");
   signIn(false);
 }
 function moSignOff(b) {

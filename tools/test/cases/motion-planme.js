@@ -66,8 +66,8 @@ const anims = (h, sel) => h.page.evaluate(s => { const e = document.querySelecto
   h = await open({ hash: "#today", vp: [320, 700] });
   await h.ev('window.__si = 0; signIn = () => { window.__si++; }; showSignIn(); 1'); await h.page.waitForTimeout(100);
   await h.page.click("[data-act=signin]"); await h.page.waitForTimeout(80);
-  const si = await h.page.evaluate(() => { const b = document.querySelector("[data-act=signin]"), r = b.querySelector(".mo-gr"); return { w: b.classList.contains("mo-wait"), n: getComputedStyle(r).animationName, o: getComputedStyle(r).opacity, c: window.__si }; });
-  ok(si.w && si.n === "mo-gspin" && si.o === "1" && si.c === 1, "SI1 a tap starts the ring round the G and asks Google " + JSON.stringify(si));
+  const si = await h.page.evaluate(() => { const b = document.querySelector("[data-act=signin]"), r = b.querySelector(".mo-gr"); return { bo: getComputedStyle(b).opacity, w: b.classList.contains("mo-gwait"), n: getComputedStyle(r).animationName, o: getComputedStyle(r).opacity, c: window.__si }; });
+  ok(si.bo === "1" && si.w && si.n === "mo-gspin" && si.o === "1" && si.c === 1, "SI1 a tap keeps the button on screen, starts the ring round the G and asks Google " + JSON.stringify(si));
   await h.ev("showSignIn(); 1");
   await h.page.context().setOffline(true);
   await h.page.click("[data-act=signin]"); await h.page.waitForTimeout(250);

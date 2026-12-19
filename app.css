@@ -2337,8 +2337,6 @@ html.mo-train body::before{content:"";position:fixed;left:0;right:0;top:0;height
   animation:mo-chalk 40s linear infinite;will-change:transform}
 @keyframes mo-chalk{to{transform:translateY(-90px)}}
 /* TN5: a line under "Add a set" shrinks over the 5 s after a set is removed */
-.setadj .mo-undo{position:relative}.setadj .mo-undo::before{content:"";position:absolute;left:0;right:0;bottom:2px;height:2px;border-radius:1px;background:var(--cyan,#19D3DA);transform-origin:left;animation:mo-shrink 5s linear forwards}
-@keyframes mo-shrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 /* TN12: the play triangle that grows as the clip frame opens */
 .vidwrap{position:relative}.vidwrap.mo-open{animation:mo-frame .52s .14s cubic-bezier(.16,1,.3,1) backwards}
 .vidwrap.mo-open::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;border-left:16px solid #fff;border-top:10px solid transparent;border-bottom:10px solid transparent;transform:translate(-40%,-50%) scale(3);opacity:0;filter:drop-shadow(0 0 2px rgba(0,0,0,.5));pointer-events:none;animation:mo-tri .52s .14s cubic-bezier(.16,1,.3,1) backwards}
@@ -2365,8 +2363,8 @@ html.mo-train body::before{content:"";position:fixed;left:0;right:0;top:0;height
 /* TY9: the day number turns like a desk calendar page */
 .mo-dnum{display:inline-block;transform-origin:50% 60%}
 /* TY13: the weight trend arrow, turned to the 2-week trend */
-.mo-wtar{width:14px;height:14px;margin-left:6px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;color:var(--mut);transform:rotate(var(--a));animation:mo-turn .9s .2s cubic-bezier(.34,1.4,.5,1) backwards}
-@keyframes mo-turn{from{transform:rotate(-90deg)}}
+.mo-wtar{width:14px;height:14px;margin-left:6px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;color:var(--mut);transform:rotate(var(--a));animation:mo-wtturn .9s .2s cubic-bezier(.34,1.4,.5,1) backwards}
+@keyframes mo-wtturn{from{transform:rotate(-90deg)}}
 /* AP3: the food goal tick */
 .mo-gtick{width:16px;height:16px;margin-left:6px;vertical-align:-2px;fill:none;stroke:var(--grn,#1f9d55);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30}
 .mo-gtick.draw path{animation:mo-draw .36s cubic-bezier(.2,.8,.2,1) both}
@@ -2402,7 +2400,7 @@ html.mo-train body::before{content:"";position:fixed;left:0;right:0;top:0;height
 .mo-gr{opacity:0;transform-box:fill-box;transform-origin:center;stroke-width:1.6}
 .mo-gt{opacity:0}
 .mo-gtx{display:inline-block}
-.mo-gbtn.mo-wait .mo-gr{opacity:1;stroke-dasharray:28 72;animation:mo-gspin .9s linear infinite}
+.mo-gbtn.mo-gwait .mo-gr{opacity:1;stroke-dasharray:28 72;animation:mo-gspin .9s linear infinite}
 .mo-gbtn.mo-in .mo-gr{opacity:1;animation:mo-gclose .3s ease-out both}
 .mo-gbtn.mo-in .mo-gg{opacity:0;transition:opacity .2s}
 .mo-gbtn.mo-in .mo-gt{opacity:1;stroke-dasharray:100;animation:mo-gtick .38s .2s ease-out both}
