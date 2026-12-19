@@ -1,1 +1,0 @@
-Many screens now have small animations: records, the strength score, sign-in, saving a plan, the food goals and more.
