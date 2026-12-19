@@ -2,7 +2,7 @@
    It uses app.js globals (ob, settings, nutriPlan, splitRecs, obFinish ...). */
 window.GN_OBPC = G => {
 "use strict";
-const { $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx } = G;
+const { $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx } = G;
 /* ================= PC SETUP (D43, Kyle 19 Dec) =================
    On a PC (html.dsk) setup uses the wide layout: a rail of answers on the left, the question in the middle, notes beside it,
    and the Today screen filling in on the right as you answer. It asks every question the phone setup asks (all 18 phone
@@ -21,6 +21,13 @@ function obpNutri() {
   try { return nutriPlan(G.ob.wkg); } finally { Object.assign(settings, keep); }
 }
 const obpValid = () => ({ you: G.ob.name.trim() && obpFig() && (G.ob.age >= AGE_ADULT || G.ob.guard) && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad [data-tn=age]"), body: G.ob.act && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad"), goals: G.ob.goals.length, week: G.ob.exp && G.ob.wdays.length && G.ob.mins, plan: G.ob.split, start: G.ob.start && G.ob.wear })[obpK()] ?? true;
+/* training styles and the cardio choice (19 Dec), the same answers as the phone pages "style" and "cardio" */
+const obpSty = () => { if (!G.ob.styles.length || G.ob.styAuto) { G.ob.styles = [styleFromGoals(G.ob.goals)]; G.ob.styAuto = true; }
+  return styleList().map(([v, l, , d]) => { const n = G.ob.styles.indexOf(v); return `<button type="button" class="op-sty sty-${v} ${n >= 0 ? "on" : ""}" data-psty="${v}" aria-pressed="${n >= 0}"><i class="stic">${STYLE_ICON[v]}</i><b>${l}</b><span>${d}</span><em>${n === 0 ? "Main" : n === 1 ? "Second" : ""}</em></button>`; }).join(""); };
+const obpCd = () => { if (G.ob.styles.some(s => STYLE_CARDIO[s])) return `<p class="op-fq">Your style comes with a cardio plan. Hold the Train tab, or use the bar on Train, to switch to Cardio.</p>`;
+  const need = cardioNeeded(G.ob.goals, []), on = G.ob.cardio ?? need;
+  return `<div class="op-fld"><label>${need ? "Add the cardio plan for your goals? <span class=\"op-nudge\">Not required. Your goals work best with it.</span>" : "Your goals do not need cardio. <span class=\"op-nudge\">Keep your usual daily steps. If you walk less than 5,000 a day, add 1,000 every 2 weeks until you reach 7,000.</span>"}</label>
+    <div class="op-opts">${[[1, need ? "Add the cardio plan" : "Add cardio anyway"], [0, need ? "Not now" : "No cardio for now"]].map(([v, l]) => `<button type="button" class="op-opt ${+on === v ? "on" : ""}" data-pcd="${v}" aria-pressed="${+on === v}"><b>${l}</b></button>`).join("")}</div></div>`; };
 const obpFtIn = cm => cmToFtIn(cm), obpStLb = kg => kgToStLb(kg);
 const obpGoals = () => G.ob.goals.map(g => (GOALS.find(x => x[0] === g) || [])[1]).filter(Boolean).join(", ");
 const obpDate = d => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -89,6 +96,7 @@ function obpPage() {
     "@" + obpWhy("How this sets your food targets", `<span id="obpWhyB">${obpBody()}</span>`));
   if (k === "goals") parts.push(kick(3, " · pick any"), `<h1>What are you training for?</h1>`,
     `<div class="op-tiles">${GOALS.map(([v, l, d, ic], n) => { const on = G.ob.goals.includes(v); return `<button type="button" class="op-tile ${on ? "on" : ""}" data-goal="${v}" aria-pressed="${on}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><b>${l}</b><span>${d}</span><em>${on ? "✓" : ""}</em><kbd>${n + 1}</kbd></button>`; }).join("")}</div>`,
+    `<h2 class="op-h2">How do you like to train? <span class="op-nudge">Pick 1 or 2. The first sets your plan.</span></h2><div class="op-stys" id="obpSty">${obpSty()}</div><div id="obpCd">${obpCd()}</div>`,
     "@" + obpWhy("Pick as many as you like", "There is no order. Each goal you pick adds its part: Build muscle sets the sets and rep ranges and a small food surplus, Lose fat sets a deficit, cardio and mobility add a block or a warm-up. Lose fat and Build muscle together depend on your training age and body size."));
   if (k === "mus") { const first = obFocusList()[0][0];
     // nothing picked yet: start on the Suggested option, as a phone tap on the top option does (Continue needs no pick here)
@@ -250,8 +258,12 @@ function obpClick(b) {
   if (!pg) return;
   const mark = sel => pg.querySelectorAll(sel).forEach(q => { const on = q === b; q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); });
   if (b.dataset.pk) { const k = b.dataset.pk; G.ob[k] = k === "mins" ? +b.dataset.v : b.dataset.v; mark(`[data-pk="${k}"]`); if (k === "start") G.ob.start = b.dataset.v; if (k === "wear") obpWearTip(pg); }
+  if (b.dataset.psty) { delete G.ob.styAuto; const v = b.dataset.psty, n = G.ob.styles.indexOf(v); if (n >= 0) { if (G.ob.styles.length > 1) G.ob.styles.splice(n, 1); } else { if (G.ob.styles.length >= 2) G.ob.styles.shift(); G.ob.styles.push(v); }
+    $("obpSty").innerHTML = obpSty(); $("obpCd").innerHTML = obpCd(); return; }
+  if (b.dataset.pcd) { G.ob.cardio = b.dataset.pcd === "1"; $("obpCd").innerHTML = obpCd(); return; }
   if (b.dataset.goal) { const g = b.dataset.goal, i = G.ob.goals.indexOf(g); i >= 0 ? G.ob.goals.splice(i, 1) : G.ob.goals.push(g);
-    pg.querySelectorAll(".op-tile").forEach(q => { const on = G.ob.goals.includes(q.dataset.goal); q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); q.querySelector("em").textContent = on ? "✓" : ""; }); }
+    pg.querySelectorAll(".op-tile").forEach(q => { const on = G.ob.goals.includes(q.dataset.goal); q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); q.querySelector("em").textContent = on ? "✓" : ""; });
+    if ($("obpSty")) { $("obpSty").innerHTML = obpSty(); $("obpCd").innerHTML = obpCd(); } }
   if (b.dataset.focus) { G.ob.focus = b.dataset.focus; const f = OB_FOCUS.find(x => x[0] === G.ob.focus); if (f && f[3]) G.ob.prio = f[3].filter(m => OB_MUSCLES.includes(m)).concat(OB_MUSCLES.filter(m => !f[3].includes(m))); mark("[data-focus]"); return obpRankDraw(pg); }
   if (b.dataset.mv) { const m = b.dataset.m, d = +b.dataset.mv, i = G.ob.prio.indexOf(m), j = i + d; if (j < 0 || j >= G.ob.prio.length) return; G.ob.prio.splice(i, 1); G.ob.prio.splice(j, 0, m); return obpRankDraw(pg, m, d); }
   if (b.dataset.nd) { G.ob.wdays = (SPLIT_DAYS[+b.dataset.nd] || []).slice(); G.ob.split = ""; G.ob.start = ""; mark("[data-nd]"); pg.querySelectorAll("[data-day]").forEach(q => { const on = G.ob.wdays.includes(+q.dataset.day); q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); }); }

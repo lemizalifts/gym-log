@@ -832,7 +832,7 @@ function go() {
 function render() {
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   if (route !== "today") document.documentElement.classList.remove("restday");
-  VIEWS[route](); dkAfter();
+  VIEWS[route](); trStyleAfter(); dkAfter();
   document.documentElement.classList.toggle("cview", !!CV());
   if (CV() && $("view")) $("view").insertAdjacentHTML("afterbegin", cvBar());
   if (ls.get("gl.machlink", "")) { const t = ls.get("gl.machlink", ""); ls.del("gl.machlink"); setTimeout(() => openMachLink(t), 300); }
@@ -1550,10 +1550,10 @@ function trainHeader() {
   if (!codes.includes(day)) day = codes[0];
   const full = week === 0 ? INTRO[day][1] : (sessNames[day] || day), nm = week === 0 ? full : full.split(" - ")[0], focus = week === 0 ? "" : full.split(" - ").slice(1).join(" - ");
   const rs = dayRows(week, day), tot = rs.reduce((a, x) => a + x.sets, 0), done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0);
-  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (isDl(week) ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>${avatarBtn()}</div>
+  $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${trTagHtml()}${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (isDl(week) ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>${avatarBtn()}</div>
     <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button></div>
     <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${sessFinished(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
-    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${gymBar()}
+    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${gymBar()}${isDsk() ? trSwitchHtml() : ""}
     ${weekVolLine(week)}
     ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
 }
@@ -2844,6 +2844,7 @@ function viewTrain() {
   if (week == null) { const ui = ls.get("gl.ui", {}); [week, day] = ui.week != null ? [ui.week, ui.day] : defaultPick(); curEx = ui.ex || 0; }
   ls.set("gl.ui", { week, day, ex: curEx });
   applyMode();
+  if (trCardio()) { trainHeader(); $("view").innerHTML = viewCardio(); return; }   // the Cardio training type (hold menu or the PC bar)
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
@@ -4262,10 +4263,10 @@ const PATCH_NOTES = [   // [version, date, note]: newest first; one short senten
 // Kyle 19 Dec 14:52: the Summary groups the notes by what a user does. Rewrite it at each release that adds a user-visible note.
 const PATCH_SUM = [
   "Today: four progress rings, your day as a timeline, and Paste stats, with a prompt to copy into Whoop or another watch app.",
-  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each exercise and each coach line.",
+  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, pick your training type, such as Lifting, Strength or Cardio, by holding the Train tab on a phone or from the bar on a computer, a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each exercise and each coach line.",
   "Progress: hard sets per muscle this week, your records in one strip, and 14 review cards on your week.",
   "Plan: your days as cards that you hold to move, and plans for Sport and Mobility goals.",
-  "Setup: your week is built from the muscles you rank first, a computer asks the same questions, and you can start from an Excel file.",
+  "Setup: pick your training style and whether to add cardio; your week is built from the muscles you rank first, a computer asks the same questions, and you can start from an Excel file.",
   "Feedback: speak a note instead of typing it.",
   "Your data: the app opens only the sheet you pick, backs it up each week, and can export or delete all of it."
 ];
@@ -4530,16 +4531,17 @@ function flipHeat(root) {
    shortcut buttons fan out above the tab. The menu stays open when the finger lifts. A press outside closes it and puts
    everything back. The first time only: a hint above the tab bar, and one guide line while the menu is open. */
 const HOLD_IC = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', food: '<path d="M4 11h16a8 8 0 0 1-16 0zM9 21h6M12 3v4M8 4v3M16 4v3"/>', bar: '<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>', cal: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', cup: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/>', rev: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4v3h6V4M9 12l2 2 4-4M9 17h6"/>', list: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>' };
-const HOLD_SC = { today: [["Morning check-in", "#today", "sun", "morning"], ["Food and day", "#today", "food", "day"]], train: [["Today's session", "#train", "bar"], ["This week's plan", "#plan/week", "cal"]], progress: [["Strength bests", "#progress/strength", "cup"], ["Weekly review", "#progress/review", "rev"]], plan: [["This week", "#plan/week", "cal"], ["Exercises and machines", "#plan/ex", "list"]] };
+const HOLD_SC = { today: [["Morning check-in", "#today", "sun", "morning"], ["Food and day", "#today", "food", "day"]], progress: [["Strength bests", "#progress/strength", "cup"], ["Weekly review", "#progress/review", "rev"]], plan: [["This week", "#plan/week", "cal"], ["Exercises and machines", "#plan/ex", "list"]] };
 const HOLD_MS = 470;
 let holdCur = null, holdArmed = false;
-function holdClose() { document.querySelector(".holdm")?.remove(); document.querySelector(".holds")?.remove(); document.querySelector(".holdg")?.remove(); $("tabs").classList.remove("holdup"); if (holdCur) holdCur.classList.remove("held"); holdCur = null; holdArmed = false; }
+function holdClose() { if (holdCur && document.querySelector(".holdm")?.contains(document.activeElement)) holdCur.focus({ preventScroll: true }); document.querySelector(".holdm")?.remove(); document.querySelector(".holds")?.remove(); document.querySelector(".holdg")?.remove(); $("tabs").classList.remove("holdup"); if (holdCur) holdCur.classList.remove("held"); holdCur = null; holdArmed = false; }
 function holdOpen(a) {
-  holdClose(); document.querySelector(".holdh")?.remove(); const r = a.getBoundingClientRect(), c = Math.max(84, Math.min(innerWidth - 84, r.left + r.width / 2)), first = !ls.get("gl.holdDone");
-  document.body.insertAdjacentHTML("beforeend", `<div class="holds"></div><div class="holdm" role="menu" aria-label="${esc(a.textContent.trim())} shortcuts" style="left:${c}px;bottom:${Math.round(innerHeight - r.top + 26)}px">${HOLD_SC[a.dataset.r].map(([t, h, k, sec]) => `<a role="menuitem" href="${h}"${sec ? ` data-hsec="${sec}"` : ""}><b><svg viewBox="0 0 24 24" aria-hidden="true">${HOLD_IC[k]}</svg></b>${t}</a>`).join("")}</div>${first ? `<div class="holdg" role="status">Tap a shortcut.<small>Tap outside to close.</small></div>` : ""}`);
+  holdClose(); document.querySelector(".holdh")?.remove(); const six = a.dataset.r === "train", m0 = six ? 120 : 84, r = a.getBoundingClientRect(), c = Math.max(m0, Math.min(innerWidth - m0, r.left + r.width / 2)), first = !ls.get("gl.holdDone");
+  document.body.insertAdjacentHTML("beforeend", `<div class="holds"></div><div class="holdm${six ? " six" : ""}" role="menu" aria-label="${six ? "Training type" : esc(a.textContent.trim()) + " shortcuts"}" style="left:${c}px;bottom:${Math.round(innerHeight - r.top + 26)}px">${six ? trHoldItems() : HOLD_SC[a.dataset.r].map(([t, h, k, sec]) => `<a role="menuitem" href="${h}"${sec ? ` data-hsec="${sec}"` : ""}><b><svg viewBox="0 0 24 24" aria-hidden="true">${HOLD_IC[k]}</svg></b>${t}</a>`).join("")}</div>${first ? `<div class="holdg" role="status">${six ? "Tap a training type." : "Tap a shortcut."}<small>Tap outside to close.</small></div>` : ""}`);
   ls.set("gl.holdDone", 1); ls.set("gl.holdHint", 1); holdCur = a; a.classList.add("held"); $("tabs").classList.add("holdup"); haptic("ok");
   const m = document.querySelector(".holdm"), sh = document.querySelector(".holds"); void m.offsetWidth; m.classList.add("on"); sh.classList.add("on"); document.querySelector(".holdg")?.classList.add("on");
   setTimeout(() => { holdArmed = true; }, 250);   // the lift of the holding finger must not close the menu
+  (m.querySelector("[aria-checked=true]") || m.querySelector("a")).focus({ preventScroll: true });   // keyboard and screen readers land in the menu
   sh.addEventListener("pointerdown", () => { if (holdArmed) holdClose(); });
   m.addEventListener("click", ev => { const x = ev.target.closest("a"); if (!x) return; const sec = x.dataset.hsec; holdClose();
     if (sec) setTimeout(() => { const d = document.querySelector(`#view details.sec[data-sec="${sec}"]`); if (d) { d.open = true; d.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" }); } }, 350); });
@@ -4551,6 +4553,8 @@ function holdOpen(a) {
   ["pointerup", "pointerleave", "pointercancel"].forEach(k => nav.addEventListener(k, stop, true));
   nav.addEventListener("click", ev => { if (held || holdCur) { ev.preventDefault(); ev.stopImmediatePropagation(); held = false; } }, true);
   nav.addEventListener("contextmenu", ev => ev.preventDefault()); nav.addEventListener("dragstart", ev => ev.preventDefault());
+  nav.querySelectorAll("a[data-r]").forEach(a => { if (HOLD_SC[a.dataset.r] || a.dataset.r === "train") a.setAttribute("aria-haspopup", "menu"); });
+  nav.addEventListener("keydown", ev => { const a = ev.target.closest("a[data-r]"); if (a && !holdCur && (HOLD_SC[a.dataset.r] || a.dataset.r === "train") && (ev.key === "ContextMenu" || (ev.shiftKey && ev.key === "F10"))) { ev.preventDefault(); holdOpen(a); } });   // keyboard way in to the hold menu
   addEventListener("keydown", ev => { if (ev.key === "Escape" && holdCur) holdClose(); }); addEventListener("hashchange", () => { if (holdCur) holdClose(); }); addEventListener("resize", () => { if (holdCur) holdClose(); });
 })();
 // the hint shows one time, on Today, for a person who is set up
@@ -4751,7 +4755,8 @@ document.addEventListener("click", async ev => {
     l.splice(a, 1); l.splice(c, 0, b.dataset.v); prioDraft = l; haptic("tick"); const y = scrollY; render(); scrollTo(0, y); return; }
   if (act === "priocancel") { prioDraft = null; render(); return; }
   if (act === "priosave") { if (!prioDraft) return; settings.priority = prioDraft.slice(); prioDraft = null; saveSettings(); ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { pri: pbPri(settings.priority).slice(0, 3) })); pb = null; render(); if (token()) refresh(true).then(() => { if (route === "me") render(); }).catch(() => {}); return; }
-  if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : g.add(v); settings.goals = [...g]; saveSettings(); nutriApply(); render(); return; }
+  if (act === "cdplan") { settings.cardioPlan = b.dataset.v === "1"; if (!settings.cardioPlan && settings.trMode === "cardio") settings.trMode = "lift"; saveSettings(); haptic("tap"); render(); return; }
+  if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : (g.add(v), ["cardio", "fitness", "health"].includes(v) && delete settings.cardioPlan); settings.goals = [...g]; saveSettings(); nutriApply(); render(); return; }
   const sc = b.closest(".chips[data-set],.swatches[data-set]");
   if (sc && sc.dataset.set === "gender") { genderSet(b.dataset.v); nutriApply(); render(); return; }
   if (sc && sc.dataset.set === "source") { sourceSet(b.dataset.v); render(); return; }
@@ -5826,8 +5831,46 @@ const GOALS = [
   ["sport", "Sport", "Perform in my sport", '<path d="M5 19 19 5M14 5h5v5M5 14v5h5"/>'],
   ["mobility", "Mobility", "Move freely through full range", '<path d="M12 4v4M8 21l4-8 4 8M5 10l7 2 7-2"/><circle cx="12" cy="3" r="1"/>']
 ];
+/* Training styles (Kyle 19 Dec 19:46-19:53): six groups of users, each matched to a card type and its colour. The main style
+   sets which plan setup builds; no style is locked out of any card type. Mobility is a goal, not a
+   style: full-range lifting improves range of motion as much as stretching (Conditioning 16.6). Colours were checked with the
+   Machado 2009 colour-vision simulation (app.css).
+   [key, name (one word, Kyle 19 Dec 19:56), card type, line, colour] */
+/* colours (Kyle 19 Dec 21:31): app colours he picked, the same on setup and Train: Muscle and Lifting the app orange, Strength the
+   World Class red, Endurance and Cardio the Morning cyan, Calisthenics the Novice green, Hybrid the Elite gold, Conditioning the
+   Advanced purple (TIERS). Colour-vision modes draw each style as a gradient to a step on a light-to-dark ladder and list the
+   styles in colour order (STYLE_CV_ORDER, app.css). */
+const STYLES = [
+  ["power", "Strength", "Power", "Lift heavier: powerlifting and strength.", "#FF3B4E"],
+  ["pump", "Muscle", "Pump", "Build size and shape with gym weights.", "#FF5A1F"],
+  ["engine", "Endurance", "Engine", "Running, cycling, rowing and swimming, up to marathons.", "#19D3DA"],
+  ["body", "Calisthenics", "Body", "Your body weight: pull-ups, dips, handstands and planche.", "#3CCB5A"],
+  ["iron", "Hybrid", "Iron", "Lifting and running in one plan, for example fitness races.", "#FFC23D"],
+  ["grind", "Conditioning", "Grind", "Short hard rounds: HIIT, circuits, bootcamp and functional fitness.", "#A45CFF"]
+];
+/* the card type badges from the Card Lab (Kyle's picks 19 Dec: Power A, Pump B, Grind A, Engine B, Iron A). Sources in
+   THIRD_PARTY_NOTICES.md. Body: a plain figure until the Body card logo is cleared for the app. */
+const STYLE_ICON = {
+"power": "<svg aria-hidden=\"true\" viewBox=\"0 0 256 256\" fill=\"currentColor\"><path d=\"M232.49,111.51l-96-96a12,12,0,0,0-17,0l-96,96A12,12,0,0,0,32,132H68v4a12,12,0,0,0,12,12h96a12,12,0,0,0,12-12v-4h36a12,12,0,0,0,8.49-20.49ZM176,108a12,12,0,0,0-12,12v4H92v-4a12,12,0,0,0-12-12H61l67-67,67,67Zm12,108a12,12,0,0,1-12,12H80a12,12,0,0,1,0-24h96A12,12,0,0,1,188,216Zm0-40a12,12,0,0,1-12,12H80a12,12,0,0,1,0-24h96A12,12,0,0,1,188,176Z\"/></svg>",
+"engine": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" ><path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /><path d=\"M7 13a4 4 0 1 0 8 0a4 4 0 1 0 -8 0\" /><path d=\"M18.86 11c.088 .66 .14 1.512 .14 2a8 8 0 1 1 -8 -8h6\" /><path d=\"M11 9c2.489 .108 4.489 .108 6 0\" /><path d=\"M17 4a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -6\" /><path d=\"M11 13l-3.5 -1.5\" /><path d=\"M11 13l2.5 3\" /><path d=\"M8.5 16l2.5 -3\" /><path d=\"M11 13l3.5 -1.5\" /><path d=\"M11 9v4\" /></svg>",
+"iron": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M9,5V10C13.03,12.47 8.44,14.97 6,16V19H21V16C14.59,13.27 17.47,9 22,8V5H9M2,6C2.81,8.13 4.42,9.5 7,10V6H2Z\" /></svg>",
+"pump": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M3 18.34C3 18.34 4 7.09 7 3L12 4L11 7.09H9V14.25H10C12 11.18 16.14 10.06 18.64 11.18C21.94 12.71 21.64 17.32 18.64 19.36C16.24 21 9 22.43 3 18.34Z\"/></svg>",
+"grind": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><g><path d=\"M15 3H9V1H15V3M13 19C13 20.03 13.26 21 13.71 21.83C13.16 21.94 12.59 22 12 22C7.03 22 3 17.97 3 13S7.03 4 12 4C14.12 4 16.07 4.74 17.62 6L19.04 4.56C19.55 5 20 5.46 20.45 5.97L19.03 7.39C20.26 8.93 21 10.88 21 13C21 13.12 21 13.23 21 13.35C20.36 13.13 19.7 13 19 13C15.69 13 13 15.69 13 19M13 7H11V14H13V7M23 17.89L20.11 17.64L19 15L17.87 17.64L15 17.89L17.18 19.77L16.5 22.58L19 21.09L21.45 22.58L20.8 19.77L23 17.89Z\" /></g></svg>",
+"body": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"4\" r=\"2\"/><path d=\"M12 6v7M6 9l6 2 6-2M9 21l3-8 3 8\"/></svg>"
+};
+const styleOf = k => STYLES.find(s => s[0] === k);
+const STYLE_CV_ORDER = ["power", "pump", "iron", "body", "engine", "grind"];   // red, orange, gold, green, cyan, purple
+const styleList = () => cvMode() ? STYLE_CV_ORDER.map(styleOf) : STYLES;   // DOM order, so Tab and screen readers follow what is on screen
+const styleMain = () => ((settings.styles || []).find(styleOf)) || "";
+// a first pick from the goals, so the page opens with a sensible answer: strength alone = Strength; cardio goals = Cardio
+const styleFromGoals = gs => gs.includes("muscle") || gs.includes("fatloss") ? "pump" : gs.includes("strength") ? "power" : gs.includes("cardio") ? "engine" : gs.includes("sport") || gs.includes("fitness") ? "iron" : "pump";
+// styles that need a cardio plan; any other style gets the plan only when it is picked on the cardio page (Conditioning 23.2)
+const STYLE_CARDIO = { engine: "cardio", iron: "fitness", grind: "fitness" };
+// one order for setup and the app: Endurance style, then the cardio goals, then the other styles with a plan, then a plan the person added by hand
+const cardioKeyFor = (sts, gs, plan) => { const st = (sts || []).map(s => STYLE_CARDIO[s]).filter(Boolean); return st.includes("cardio") ? "cardio" : ["cardio", "fitness", "health"].find(g => (gs || []).includes(g)) || st[0] || (plan ? "fitness" : undefined); };
+const cardioNeeded = (gs, st) => (st || []).some(s => STYLE_CARDIO[s]) || ["cardio", "fitness", "health"].some(g => (gs || []).includes(g));
 const OB_MUSCLES = ["Chest", "Back", "Shoulders", "Quads", "Glutes", "Hamstrings", "Biceps", "Triceps", "Calves", "Abs"];
-const OB = ["hello", "name", "gender", "age", "height", "weight", "act", "goals", "focus", "prio", "exp", "sched", "split", "start", "gym", "wear", "why", "phone", "done"];
+const OB = ["hello", "name", "gender", "age", "height", "weight", "act", "goals", "style", "cardio", "focus", "prio", "exp", "sched", "split", "start", "gym", "wear", "why", "phone", "done"];
 // pages where one tap answers and moves on: no Continue button (a second tap on it skipped a page)
 const OB_AUTO = ["gender", "act", "focus", "exp", "start"];
 // activity outside training (for the calorie target): steps a day is the plain measure people know
@@ -6284,7 +6327,7 @@ function showOnboarding() {
   ob = { step: 0, dir: 1, name: settings.name || "", gender: g, std: settings.std || "",
     hcm: num(settings.height) || base[0], hu: settings.units?.h || (us ? "ftin" : "cm"),
     wkg: tw || base[1], wu: settings.units?.w || (us ? "lb" : "kg"), wTouched: false,
-    goals: [...(settings.goals || [])], skin: settings.skin || "nut",
+    goals: [...(settings.goals || [])], styles: (settings.styles || []).filter(styleOf), cardio: null, skin: settings.skin || "nut",
     prio: (settings.priority || []).filter(m => OB_MUSCLES.includes(m)).concat(OB_MUSCLES.filter(m => !(settings.priority || []).includes(m))),
     exp: settings.exp || "", days: settings.days || 0, mins: settings.mins || 0, split: settings.split || "",
     act: settings.activity || "", age: Math.max(AGE_MIN, num(settings.age) || 30), guard: !!settings.ageOk?.guardian, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "",
@@ -6307,6 +6350,8 @@ function obValid() {
   if (k === "age") return ob.age >= AGE_ADULT || !!ob.guard;
   if (k === "gender") return !!ob.gender && (["male", "female"].includes(ob.gender) || !!ob.std);
   if (k === "goals") return ob.goals.length > 0;
+  if (k === "style") return ob.styles.length > 0;
+
   if (k === "exp") return !!ob.exp;
   if (k === "sched") return ob.wdays.length > 0 && !!ob.mins;
   if (k === "act") return !!ob.act;
@@ -6434,6 +6479,25 @@ function rankInit(root) {
   });
 }
 const st = (n, html, cls = "") => `<div class="st ${cls}" style="--i:${n}">${html}</div>`;
+/* The cardio page of setup (Kyle 19 Dec 19:16): a cardio style gets its plan; cardio goals get the plan as an offer that is not
+   required; other goals are told they do not need cardio, with the step rule for their goal (Conditioning 23.2, 12.15). */
+const obCardioKey = () => cardioKeyFor(ob.styles, ob.goals, true);
+function obCardioPage() {
+  const P = CPLAN[obCardioKey()], style = ob.styles.some(s => STYLE_CARDIO[s]), goal = cardioNeeded(ob.goals, []), on = style || (ob.cardio ?? goal);
+  const row = (l, v, d) => `<div class="obcrow"><span>${l}</span><b>${v}</b><small>${d}</small></div>`;
+  const plan = `<div class="obcplan">${row("Cardio a week", `${P.a} min, building to ${P.b}`, "Easy or Moderate. Moderate: you can talk, but only in short sentences.")}
+    ${P.hard ? row("Hard sessions", `${P.hard} a week`, "For example 4 × 4 min hard with 3 min easy between. They start once the minutes are in place.") : ""}
+    ${row("Daily steps", "Build to 7,000-8,000", "Add 1,000 every 2 weeks, from your own count.")}
+    ${P.test ? row("Fitness test", "Every 6 weeks", "The same session each time, as hard as you can hold.") : ""}</div>`;
+  const pick = (a, b) => `<div class="oblist" data-obcd="1"><button type="button" class="obopt ${on ? "on" : ""}" data-v="1">${a}<i></i></button><button type="button" class="obopt ${on ? "" : "on"}" data-v="0">${b}<i></i></button></div>`;
+  if (style) return `${st(0, `<h1>Your cardio plan</h1>`)}${st(1, `<p class="oblead">${esc((styleOf(ob.styles.find(s => STYLE_CARDIO[s])) || [])[1] || "Cardio")} comes with a cardio plan. Hold the Train tab to switch to Cardio.</p>`)}${st(2, plan)}
+    ${st(3, `<p class="obnote left">Planning numbers from the Conditioning research. The app never stops you doing more.</p>`)}`;
+  if (goal) return `${st(0, `<h1>Add the cardio for your goals?</h1>`)}${st(1, `<p class="oblead">It is not required. Your goals work best with it.</p>`)}${st(2, plan)}${st(3, pick("Add the cardio plan", "Not now"))}
+    ${st(4, `<p class="obnote left">You can add or remove it later in Plan › Cardio.</p>`)}`;
+  return `${st(0, `<h1>Cardio</h1>`)}${st(1, `<p class="oblead">Your goals do not need cardio.</p>`)}
+    ${st(2, `<div class="obcplan">${row("Cardio", "Not needed", "Cardio up to 150 min a week shows no cost to muscle size, so add it if you enjoy it.")}${row("Daily steps", "Keep your usual", "If you walk less than 5,000 steps a day, add 1,000 every 2 weeks until you reach 7,000. 1,000 steps take about 10 minutes.")}</div>`)}
+    ${st(3, pick("Add cardio anyway", "No cardio for now"))}${st(4, `<p class="obnote left">You can add a cardio plan later in Plan › Cardio.</p>`)}`;
+}
 function obPage() {
   const k = OB[ob.step], nm = esc(ob.name.trim().split(/\s+/)[0] || "");
   if (k === "hello") return `<div class="blocks" aria-hidden="true"><i style="right:-40px;top:4%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(4% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-24px;bottom:10%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:38px;bottom:5%;width:28px;height:28px;background:#FF2E7E"></i></div><div class="obhello">${st(0, `<img src="icons/mark.svg" class="obmark" alt="Gym Nut"><i class="obring" aria-hidden="true"></i>`)}
@@ -6454,6 +6518,11 @@ function obPage() {
     ${st(3, `<p class="obnote">It sets your strength score and food targets. Log it each morning to see the trend.</p>`)}`;
   if (k === "act") return `${st(0, `<h1>How active are you outside the gym?</h1>`)}${st(1, `<p class="oblead">Your work and walking are part of your calorie target.</p>`)}
     ${st(2, `<div class="oblist" data-obact="1">${OB_ACT.map(([v, l, d]) => `<button type="button" class="obopt two ${ob.act === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
+  if (k === "style") { if (!ob.styles.length || ob.styAuto) { ob.styles = [styleFromGoals(ob.goals)]; ob.styAuto = true; }
+    return `${st(0, `<h1>How do you like to train?</h1>`)}${st(1, `<p class="oblead">Pick 1 or 2. Your main pick sets your plan. Every style can earn every card type.</p>`)}
+    ${st(2, `<div class="obstyles">${styleList().map(([v, l, , d]) => { const n = ob.styles.indexOf(v); return `<button type="button" class="obsty sty-${v} ${n >= 0 ? "on" : ""}" data-sty="${v}" aria-pressed="${n >= 0}"><i class="stband"></i><i class="stic">${STYLE_ICON[v]}</i><span><b>${l}</b><small>${d}</small></span><em>${n === 0 ? "Main" : n === 1 ? "Second" : ""}</em></button>`; }).join("")}</div>`)}
+    ${st(3, `<p class="obnote left">Mobility is not a style of its own: full-range lifting improves range of motion as much as stretching. Pick the Mobility goal to add short holds.</p>`)}`; }
+  if (k === "cardio") return obCardioPage();
   if (k === "focus") return `${st(0, `<h1>What do you want most?</h1>`)}${st(1, `<p class="oblead">It sets your muscle order. Fine-tune it next.</p>`)}
     ${st(2, `<div class="oblist" data-obfocus="1">${obFocusList().map(([v, l, d], n) => `<button type="button" class="obopt two tall ${ob.focus === v ? "on" : ""}" data-v="${v}">${n === 0 ? `<em>Suggested</em>` : ""}<span>${l}<small>${d}</small></span><i></i></button>`).join("")}
       <button type="button" class="obopt ${ob.focus === "own" ? "on" : ""}" data-v="own">I will rank them myself<i></i></button></div>`)}`;
@@ -6616,6 +6685,9 @@ async function obFinish(quick) {
   if (!quick) {
     settings.name = ob.name.trim() || settings.name; settings.height = String(Math.round(ob.hcm));
     settings.units = { h: ob.hu, w: ob.wu }; settings.goals = ob.goals; settings.priority = ob.prio.slice();
+    if (!(ob.styles || []).length) ob.styles = [styleFromGoals(ob.goals)];   // an old draft or a skipped page
+    settings.styles = ob.styles.filter(styleOf).slice(0, 2); if (ob.styles.some(s => STYLE_CARDIO[s]) || ob.cardio != null) settings.cardioPlan = ob.styles.some(s => STYLE_CARDIO[s]) || ob.cardio; else delete settings.cardioPlan;
+    settings.trMode = STYLE_CARDIO[ob.styles[0]] === "cardio" ? "cardio" : "lift";
     Object.assign(settings, { exp: ob.exp, days: ob.wdays.length, mins: ob.mins, split: ob.split, activity: ob.act, focus: ob.focus, age: ob.age });
     settings.ageOk = { band: ob.age >= AGE_ADULT ? "adult" : "teen", guardian: ob.age < AGE_ADULT, at: isoOf(new Date()) };
     // their own week: training days and the first session date. Only for someone with nothing logged yet, so an
@@ -6640,7 +6712,7 @@ async function obFinish(quick) {
   const w = quick || !(ob.wTouched || !bwNow()) ? null : Math.round(ob.wkg * 10) / 10,   // the weight on screen is the answer when none is logged yet
     el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
   // a picked split opens the block builder with the answers filled in (it does not save anything by itself)
-  if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), lay: ob.split, mins: ob.mins || 60, pri: ob.prio.filter(m => PB_GROUPS[m]).slice(0, 3) })); pb = null; }
+  if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { style: styleMain(), kit: styleMain() === "body" ? "bw" : ((k => k && k !== "bw" ? k : "full")(ls.get("gl.pb", {}).kit)), exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), lay: ob.split, mins: ob.mins || 60, pri: ob.prio.filter(m => PB_GROUPS[m]).slice(0, 3) })); pb = null; }
   ob = null; ls.del("gl.obDraft"); haptic("ok");
   el.classList.add("bye"); el.classList.remove("on"); setTimeout(() => el.remove(), 450);
   if (w != null) setTodayWeight(w);
@@ -6671,7 +6743,7 @@ const obpLoad = () => obpApi ? Promise.resolve(true) : new Promise(res => {
   const s = document.createElement("script"); s.src = "obpc.js?v=" + (CFG.version || "");
   s.onload = () => { try {
     obpApi = window.GN_OBPC({ get ob() { return ob; }, get obInstall() { return obInstall; }, set obInstall(v) { obInstall = v; }, get reduceMotion() { return reduceMotion; },
-      $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3,
+      $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3,
       applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx });
     res(true); } catch (e) { res(false); } };
   s.onerror = () => res(false); document.head.append(s); });
@@ -6712,6 +6784,13 @@ document.addEventListener("click", ev => {
   if (b.dataset.split) { ob.split = b.dataset.split; haptic("tap"); $("onboard").querySelectorAll(".obsplit").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); return; }
   if (b.closest("[data-obstd]")) { ob.std = b.dataset.v; haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); obFoot(); setTimeout(() => ob && OB[ob.step] === "gender" && obGo(1), 280); return; }
   const u = b.closest("[data-obu]"); if (u) { if (ob[u.dataset.obu] === b.dataset.v) return; ob[u.dataset.obu] = b.dataset.v; haptic("tap"); return obShow(true); }
+  if (b.dataset.sty) {   // pick 1 or 2: a third pick replaces the older one
+    delete ob.styAuto;
+    const k = b.dataset.sty, n = ob.styles.indexOf(k); if (n >= 0) { if (ob.styles.length > 1) ob.styles.splice(n, 1); } else { if (ob.styles.length >= 2) ob.styles.shift(); ob.styles.push(k); } haptic("tap");
+    $("onboard").querySelectorAll(".obsty").forEach(q => { const j = ob.styles.indexOf(q.dataset.sty); q.classList.toggle("on", j >= 0); q.setAttribute("aria-pressed", String(j >= 0)); q.querySelector("em").textContent = j === 0 ? "Main" : j === 1 ? "Second" : ""; });
+    if (n < 0) pop(); obFoot(); return;
+  }
+  if (b.closest("[data-obcd]")) { ob.cardio = b.dataset.v === "1"; haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); return; }
   if (b.dataset.goal) {
     const g = b.dataset.goal, n = ob.goals.indexOf(g); n >= 0 ? ob.goals.splice(n, 1) : ob.goals.push(g); haptic("tap");
     $("onboard").querySelectorAll(".obgoal").forEach(q => { const k = ob.goals.indexOf(q.dataset.goal); q.classList.toggle("on", k >= 0); q.setAttribute("aria-pressed", String(k >= 0)); q.querySelector("em").textContent = k >= 0 ? k + 1 : ""; });
@@ -9070,7 +9149,9 @@ function pbBuild(o) {
   const isComp = e => Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 0.5).length >= 2 && ["Chest", "Back", "Quads", "Hamstrings", "Glutes"].includes(mainG(e));
   const patt = n => n.toLowerCase().replace(/\b(db|dumbbell|barbell|cable|machine|one-arm|single-leg|seated|standing|smith)\b/g, "").replace(/\(.*?\)|[^a-z]/g, "");   // same movement, other tool
   const stab = e => ({ machine: 0, cable: 0, bar: 1, db: 2, bw: 3 })[eqOf(e.name)] ?? 1;   // plan: stable machines and cables first
-  const pool = Object.fromEntries(Object.keys(PB_GROUPS).map(g => [g, lib.filter(e => ok(e) && pbGcred(e.cred, g) >= 1).sort((a, b) => (isComp(b) - isComp(a)) || (stab(a) - stab(b)) || (b.cred.reduce((x, y) => x + y, 0) - a.cred.reduce((x, y) => x + y, 0)))]));
+  // bodyweight only (Calisthenics style): a new Library holds few bodyweight lifts, so the built-in catalogue joins the pool
+  const src = o.kit === "bw" ? [...lib, ...CAT.filter(e => !lib.some(v => v.name.toLowerCase() === e.name.toLowerCase()))] : lib;
+  const pool = Object.fromEntries(Object.keys(PB_GROUPS).map(g => [g, src.filter(e => ok(e) && pbGcred(e.cred, g) >= 1).sort((a, b) => (isComp(b) - isComp(a)) || (stab(a) - stab(b)) || (b.cred.reduce((x, y) => x + y, 0) - a.cred.reduce((x, y) => x + y, 0)))]));
   // a ranked muscle leads with exercises where it is the main muscle (§2.4 anchors per muscle); with fewer than 4 in the Library, the catalogue adds them
   const lead = (e, g) => pbGcred(e.cred, g) >= 1 && mainG(e) === g;
   priG.forEach(g => { const own = pool[g].filter(e => lead(e, g)), seen = new Set(own.map(e => patt(e.name)));
@@ -9153,10 +9234,17 @@ function pbBuild(o) {
   // with every exercise at 2 sets its last exercise goes, keeping one for the muscle and one for each session
   pri.slice(0, 3).forEach(g => under(g).forEach(h => { for (let n = 60; n-- && Math.round(own(h)) > Math.round(credOf(g, all())); ) { const hs = all().filter(x => x.group === h), x = hs.filter(x => x.peak > 2).pop(); if (x) { x.peak--; continue; }
     const s = hs.length > 1 && ses.filter(s => s.ex.length > 1 && s.ex.some(x => x.group === h)).pop(); if (!s) break; s.ex.splice(s.ex.indexOf(s.ex.filter(x => x.group === h).pop()), 1); } }));
+  // Calisthenics style: each session opens with one skill hold, done fresh (a first version from the general rules and the
+  // Equipment muscle maps; no calisthenics research yet, Kyle 19 Dec 19:51). Push days get the planche line, pull days the
+  // front lever, lower days the L-sit, full-body days the handstand. The hold gives no set credit, so the volume sums stay as they are.
+  if (o.style === "body") ses.forEach(s => { const gs = s.ex.map(x => x.group), push = gs.some(g => g === "Chest" || g === "Triceps"), pull = gs.some(g => g === "Back" || g === "Biceps"), legs = gs.some(g => g === "Quads" || g === "Hamstrings");
+    const name = push && pull || !(push || pull || legs) ? "Handstand hold (wall-supported)" : push ? "Planche lean" : pull ? "Tuck front lever" : "L-sit";
+    if (!s.ex.some(x => x.name === name) && !avoid.has(name)) { s.ex.unshift({ name, group: "Skill", comp: false, cred: [], peak: 3, top: 3, skill: true, reps: "8-15", rir: "2", rest: "2 min" }); s.mins = (s.mins || 0) + 8; } });
   tot = fract();
   // a muscle the compounds already cover: say which lifts train it and how to add more (Kyle 19 Dec: the person should see why)
   const notes = [], feeders = g => [...new Set(all().filter(x => x.group !== g && pbGcred(x.cred, g) >= 0.5).sort((a, b) => pbGcred(b.cred, g) * b.peak - pbGcred(a.cred, g) * a.peak).map(x => nice(stripTags(x.name))))].slice(0, 3);
   const andJ = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "";
+  if (o.style === "body") notes.push("Each day opens with one skill hold: the planche lean, tuck front lever, L-sit or wall handstand. For these the reps are seconds per hold. Do them first, while you are fresh. This is a first version: the calisthenics research is still to come.");
   Object.keys(PB_GROUPS).forEach(g => { const f = andJ(feeders(g)), gl = g.toLowerCase();
     if (g === "Glutes" && priG.has(g) && covered[g] && f) notes.push(`Your ${f} already give your glutes about ${Math.round(tot[g])} sets a week, more than the target of ${peak[g]}. In a 9-week study, squats grew the glutes as much as hip thrusts and also grew the quads and inner thighs. Squats and hip thrusts grow the upper glutes little, so the plan adds hip abduction for them. You can still add hip thrusts with Edit plan in Plan › Week.`);
     else if (tot[g] > peak[g] * 1.3 && !all().some(x => x.group === g) && f) notes.push(`Your ${f} already give your ${gl} about ${Math.round(tot[g])} sets a week, more than the target of ${peak[g]}, so the plan has no separate ${gl} exercise. You can add one with Edit plan in Plan › Week.`); });
@@ -9446,7 +9534,7 @@ let cdLoading = false;
 async function loadCardio() {
   if (cdLoading) return; cdLoading = true;
   try { const [v] = await getRanges(["Cardio!A2:J1000"]); D.cardio = v || []; queueOnto(D); } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
-  cdLoading = false; ls.set("gl.cache", D); nutriApply(); if (route === "plan") render();
+  cdLoading = false; ls.set("gl.cache", D); nutriApply(); if (route === "plan" || route === "train") render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;
@@ -9472,7 +9560,8 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-cd
 const CPLAN = { fitness: { n: "Get fitter", a: 60, b: 150, hard: 1, test: 1 }, cardio: { n: "Better cardio", a: 90, b: 240, hard: 2, test: 1 }, health: { n: "Health", a: 60, b: 150, hard: 0, test: 0 } };
 // C2 part 2 (Conditioning 23.2): with Mobility first, the cardio plan follows the second-ranked goal.
 // goals have no order (Kyle 19 Dec): the cardio plan follows the most demanding cardio goal picked
-const cardioGoal = () => { const gs = settings.goals || []; return ["cardio", "fitness", "health"].find(g => gs.includes(g)); };
+// training styles (19 Dec): a cardio style sets the plan; "Not now" on the setup cardio page (cardioPlan false) means no plan
+const cardioGoal = () => settings.cardioPlan === false ? undefined : cardioKeyFor(settings.styles, settings.goals, settings.cardioPlan);
 function cardioPlan() {
   const g = cardioGoal(), P = CPLAN[g]; if (!P || !D || !D.cardio) return null;
   let cp = settings.cplan;
@@ -9569,6 +9658,29 @@ function cardioPlanCard() {
     ${c.testIn != null ? row("Fitness test", c.testIn === 6 ? "This week" : `In ${c.testIn} week${c.testIn === 1 ? "" : "s"}`, "Same session as last time, as hard as you can hold. The app compares the workload.") : ""}</div>
     <p class="hint">Planning numbers from the Conditioning research. The app never stops you doing more.</p></section>`;
 }
+/* Train: Cardio shows the plan and the quick log from Plan › Cardio (same handlers). On the Nut theme the type colour replaces
+   the accent on Train; other themes keep their own palette, and the type name in the header keeps the type colour. */
+/* The six training types on the held Train tab (Kyle 19 Dec 21:07-21:20). Lifting = the app orange; Strength is its own pick for
+   powerlifting and the big three. Cardio shows the cardio screen; the other types show the lifting screen in their colour for now
+   (a skeleton: their own screens come with the research). Every icon in the menu takes the colour of the type that is open now. */
+const TR_TYPES = [["lift", "pump", "Lifting", "#FF5A1F"], ["str", "power", "Strength", "light-dark(#D61F35,#FF3B4E)"], ["cardio", "engine", "Cardio", "light-dark(#0B8A90,#19D3DA)"],
+  ["body", "body", "Calisthenics", "light-dark(#1E8E3E,#3CCB5A)"], ["iron", "iron", "Hybrid", "light-dark(#9A6B00,#FFC23D)"], ["grind", "grind", "Conditioning", "light-dark(#8B3FE6,#A45CFF)"]];
+const trType = () => TR_TYPES.find(t => t[0] === settings.trMode) || TR_TYPES[0];
+const trCardio = () => settings.trMode === "cardio";
+const trTagHtml = () => { const t = trType(); return t[0] === "lift" || t[0] === "cardio" ? "" : `<b class="trtag" style="color:${t[3]}">${t[2]}</b>`; };
+const trSwitchHtml = () => { const cur = trType(); return `<div class="trsw" id="trsw" role="tablist" aria-label="Training type" style="--sc:${cur[3]};--sg:${cur[3]}">${TR_TYPES.map(([v, k, l]) => { const on = v === cur[0]; return `<button type="button" role="tab" class="${on ? "on" : ""}" aria-selected="${on}" data-trsw="${v}">${STYLE_ICON[k]}${l}</button>`; }).join("")}</div>`; };
+const trHoldItems = () => { const cur = trType(); return TR_TYPES.map(([v, k, l]) => { const on = v === cur[0]; return `<a role="menuitemradio" aria-checked="${on}" href="#train" class="${on ? "on" : ""}" style="--sc:${cur[3]}" data-trsw="${v}"><b>${STYLE_ICON[k]}</b><span>${l}</span></a>`; }).join(""); };
+function trStyleAfter() {
+  const R = document.documentElement, onT = route === "train" && !!D, cur = trType(), cd = onT && trCardio(), c = onT && cur[0] !== "lift" ? cur[3] : "";
+  R.classList.toggle("trcardio", cd);
+  if ((settings.skin || "nut") === "nut") { if (c) { R.style.setProperty("--orange", c); R.style.setProperty("--red", c); } else applyAccent(); }
+  if (!onT || !$("view")) return;
+  // PC: the side rail has no hold menu, so trainHeader draws the type bar under the header; phones get a one-time hint
+  if (!isDsk() && !ls.get("gl.trHoldHint") && ls.get("gl.onboarded") && !PRACTICE && !document.querySelector(".holdh, body > .privline")) { ls.set("gl.trHoldHint", 1); document.body.insertAdjacentHTML("beforeend", `<div class="holdh" role="status">Hold Train to change your training type</div>`); const el = document.body.lastElementChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on"))); setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 300); }, 6000); }
+  const h = $("top").querySelector(".ttl h1"), sb = $("top").querySelector(".ttl .sub");
+  if (cd) { if (h) h.textContent = "Cardio"; if (sb) sb.textContent = cardioGoal() ? `${(CPLAN[cardioGoal()] || {}).n || "Cardio"} plan · this week` : "No cardio plan yet"; }
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-trsw]"); if (!b || settings.trMode === b.dataset.trsw) return; settings.trMode = b.dataset.trsw; saveSettings(); haptic("tap"); render(); scrollTo(0, 0); });
 function viewCardio() {
   if (D.cardio === undefined) { loadCardio(); return `<section class="card"><p class="sub">Loading…</p></section>`; }
   const t0 = today0(), ti = dailyIndexFor(t0), g = stepGoal(), nf = v => v.toLocaleString("en-GB");
@@ -9585,7 +9697,7 @@ function viewCardio() {
   const stepForm = `<div class="cl-g3"><label class="cl-f"><span class="cl-lab">Today</span><input id="cdSteps" inputmode="numeric" class="cl-in" value="${stepsVal}" placeholder="0"></label><label class="cl-f"><span class="cl-lab">Daily goal</span><input id="cdGoal" inputmode="numeric" class="cl-in" value="${g}"></label><button type="button" class="btn" data-act="cdsteps" style="height:48px">Save</button></div>`;
   const save = `<button type="button" class="btn full" data-act="cdsave" style="margin-top:12px">Save session</button><p class="hint" id="cdmsg"></p>`;
   const byDay = iso => (D.cardio || []).filter(r => r[0] === iso).reduce((a, r) => a + (num(r[2]) || 0), 0);
-  return `${goalPlanCard()}${cardioPlanCard()}<section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
+  return `${goalPlanCard()}${cardioPlanCard()}${cardioGoal() ? "" : `<section class="card"><h2>Cardio plan</h2><p class="sub">You have no cardio plan. A plan sets your weekly minutes and steps.</p><button type="button" class="btn" data-act="cdplan" data-v="1">Add a cardio plan</button></section>`}<section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
       <div class="cl-lab" style="margin-top:14px">Minutes</div><div class="cl-pre">${[15, 20, 30, 45, 60].map(v => `<button type="button" data-cdmin="${v}">${v}</button>`).join("")}<input id="cdMin" inputmode="numeric" class="cl-in" placeholder="other"></div>
       <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}${legHeavyRecent() === "yesterday" ? `<p class="hint" id="cdLegHard"${cdForm.e === "hard" ? "" : " hidden"}>You did a heavy leg session yesterday. Sprints and hard bouts may be slower today. Do not use today for a fitness test.</p>` : ""}
       <details class="more"><summary>Time, workload and details</summary><label class="cl-f" style="margin-top:4px"><span class="cl-lab">Time of the session</span><input id="cdTime" type="time" class="cl-in" value="${hhmm(new Date())}"></label><div class="cl-g2" style="margin-top:8px"><label class="cl-f"><span class="cl-lab">Avg heart rate</span><input id="cdHr" inputmode="numeric" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Details</span><input id="cdDet" type="text" class="cl-in t" maxlength="80" placeholder="optional" style="height:48px"></label></div>
@@ -9600,7 +9712,7 @@ function viewCardio() {
         const cs = (D.cardio || []).filter(r => r[0] === d.iso);
         return `<div class="cl-day"><b>${esc(fmtDate(d.dt))}</b><span>${d.v ? `${nf(d.v)} steps · ${Math.round(100 * d.v / g)}% of your ${nf(g)} goal` : "No steps logged"}</span><span>${cs.length ? cs.map(r => `${esc(r[1])} ${esc(r[2])} min, ${esc(eff(r[3]))}`).join(" · ") : "No cardio"}</span></div>`; })()}
       <div class="kpis"><div class="kpi"><div class="v">${nf(td)}</div><div class="l">Steps today</div></div><div class="kpi"><div class="v">${nf(avg)}</div><div class="l">7-day average</div></div><div class="kpi"><div class="v">${tot}<small>/${(cardioPlan() || {}).lvl || 150}</small></div><div class="l">Cardio min</div></div></div>${note}</section>
-    <section class="card"><div class="nutlabel">Sessions since Monday</div>${list}<details class="more"><summary>Type in steps or change the goal</summary>${stepForm}</details></section>`;
+    <section class="card"><div class="nutlabel">Sessions since Monday</div>${list}<details class="more"><summary>Type in steps or change the goal</summary>${stepForm}</details></section>${cardioGoal() ? `<p class="hint"><button type="button" class="btn alt" data-act="cdplan" data-v="0">Remove the cardio plan</button></p>` : ""}`;
 }
 document.addEventListener("input", ev => { if (ev.target.id === "cdMin") document.querySelectorAll("[data-cdmin].on").forEach(z => z.classList.remove("on")); });
 document.addEventListener("click", async ev => {

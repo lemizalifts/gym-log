@@ -2330,3 +2330,45 @@ html[data-motion=less] :is(.holdm a,.holds,.holdh,.holdg,.tabs a.holding svg){tr
 #obWearO{margin-top:12px;font-size:24px;text-align:left}#obWearO.hide,.obtip.hide{display:none}
 .obtip{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15px;line-height:1.4;color:var(--ink)}
 .obtip b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc,var(--mut));margin-bottom:3px}
+/* Training styles (19 Dec): setup page, cardio page, Train switch. Colours: STYLES in app.js */
+.sty-power{--sc:light-dark(#D61F35,#FF3B4E);--se:#FFE2E4}.sty-pump{--sc:#FF5A1F;--se:#FFB59A}.sty-iron{--sc:light-dark(#9A6B00,#FFC23D);--se:#B2882B}.sty-body{--sc:light-dark(#1E8E3E,#3CCB5A);--se:#1E662D}.sty-engine{--sc:light-dark(#0B8A90,#19D3DA);--se:#021516}.sty-grind{--sc:light-dark(#8B3FE6,#A45CFF);--se:#100919}
+/* colour-vision modes (Kyle 19 Dec 20:52, colours 21:31): each style is a gradient from its colour to a step on a light-to-dark
+   ladder in colour order (Strength red, Muscle orange, Hybrid gold, Calisthenics green, Endurance cyan, Conditioning purple);
+   the lists are drawn in that order (STYLE_CV_ORDER in app.js). Measured with the Machado 2009 matrices, light and dark --sc:
+   the closest pair is dE 25.8 at its better end in red-weak, green-weak or blue-yellow. No extra edge style in greyscale:
+   the word and badge tell them apart (Kyle 20:53). */
+[class*=sty-]{--sg:var(--sc)}html[data-cv] [class*=sty-]{--sg:linear-gradient(90deg,var(--sc),var(--se))}html[data-cv] .obsty .stband{background:linear-gradient(180deg,var(--sc),var(--se))}
+
+html[data-cv] .op-sty{border-left-color:transparent;background:linear-gradient(180deg,var(--sc),var(--se)) left/8px 100% no-repeat,var(--card)}
+.obstyles{display:grid;gap:8px}
+.obsty{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:60px;padding:8px 12px 8px 18px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer;overflow:hidden}
+.obsty .stband{position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--sg)}
+.obsty .stic,.trsw button svg{display:grid;place-items:center;color:var(--sc)}.obsty .stic svg{width:30px;height:30px}
+.obsty b{display:block;font-size:17px}.obsty small{display:block;color:var(--mut);font-size:13.5px;line-height:1.35}
+.obsty em{font-style:normal;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.obsty.on{border-color:var(--sc);background:color-mix(in srgb,var(--sc) 14%,var(--card))}.obsty.on em{background:var(--sc);color:#111;padding:4px 7px;border-radius:6px}
+.obcplan{border:2px solid var(--sty-engine,#2F80FF);border-radius:14px;padding:2px 14px;margin-bottom:12px;background:color-mix(in srgb,#2F80FF 8%,var(--card))}
+.obcrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.obcrow:last-child{border:0}
+.obcrow span{color:var(--mut);font-size:13.5px}.obcrow b{text-align:right}.obcrow small{grid-column:1/-1;color:var(--mut);font-size:13px;line-height:1.35}
+/* Train type bar (TT3 rework, Kyle 19 Dec): a slim nav bar, not two big buttons; it scrolls sideways when more types come */
+.trsw{display:flex;gap:2px;margin:12px 0 0;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}.trsw::-webkit-scrollbar{display:none}
+.trsw button{position:relative;flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:0;background:transparent;color:var(--mut);font:700 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.trsw button svg{width:16px;height:16px;color:inherit}
+.trsw button::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--sg);opacity:0}
+.trsw button.on{color:var(--ink)}.trsw button.on svg{color:var(--sc)}.trsw button.on::after{opacity:1}
+html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.trcardio #top #exstrip,html.trcardio #top .prog,html.trcardio #top .finline{display:none}
+@media (prefers-reduced-motion:no-preference){.trsw button::after{transition:opacity .2s}}
+.op-h2{font-size:18px;margin:22px 0 8px}.op-stys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-bottom:12px}
+.op-sty{display:grid;grid-template-columns:30px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:10px 12px;border:2px solid var(--line);border-left:8px solid var(--sc);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.op-sty .stic{grid-row:1/3;color:var(--sc)}.op-sty .stic svg{width:26px;height:26px}.op-sty span{grid-column:2;color:var(--mut);font-size:13px;line-height:1.3}.op-sty em{grid-column:3;grid-row:1/3;font-style:normal;font-size:12px;font-weight:700;text-transform:uppercase}
+.op-sty.on{border-color:var(--sc);background:color-mix(in srgb,var(--sc) 14%,var(--card))}html[data-cv] .op-sty.on{border-left-color:transparent;background:linear-gradient(180deg,var(--sc),var(--se)) left/8px 100% no-repeat,color-mix(in srgb,var(--sc) 14%,var(--card))}.op-sty.on em{background:var(--sc);color:#111;padding:4px 7px;border-radius:6px}
+
+/* Train types on the held Train tab (Kyle 19 Dec 21:20): six in two rows of three; every icon in the open type's colour */
+.holdm a[data-trsw] b{color:var(--sc)}.holdm a[data-trsw] b svg[fill=currentColor]{fill:currentColor;stroke:none}
+/* the open type is a filled circle; labels sit on a dark pill so page text behind them does not collide (impeccable critique);
+   80 px columns and 92 px rows: closer than before (86 and 98), circles still 22 px apart side by side (Kyle 21:32) */
+.holdm a[data-trsw]{width:78px;left:-39px}.holdm a:focus{outline:none}.trtag{display:block}
+.holdm a[data-trsw] span{padding:1px 6px;border-radius:6px;background:rgb(0 0 0/.6);white-space:nowrap}
+.holdm a[data-trsw].on b{background:var(--sc);color:var(--card);border-color:var(--sc);box-shadow:3px 3px 0 var(--ink)}
+.holdm.six.on a:nth-child(1){transform:translate(-80px,-98px)}.holdm.six.on a:nth-child(2){transform:translate(0,-98px);transition-delay:.03s}.holdm.six.on a:nth-child(3){transform:translate(80px,-98px);transition-delay:.06s}
+.holdm.six.on a:nth-child(4){transform:translate(-80px,-6px);transition-delay:.09s}.holdm.six.on a:nth-child(5){transform:translate(0,-6px);transition-delay:.12s}.holdm.six.on a:nth-child(6){transform:translate(80px,-6px);transition-delay:.15s}
