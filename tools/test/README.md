@@ -72,6 +72,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | ob-pc-setup | D43 (1.196.0): PC setup in 10 pages with every phone question (5 genders + standards, guardian tick under 18, full muscle order by drag or arrows, days count first, own plan, gym name + Find it, coaches page, this-computer page with the browser's own install steps), Today preview uses nutriPlan, finish saves like the phone; phone unchanged |
 | qa-pc-setup | QA of the PC setup (1.197.0): one weekday click on page 5 picks that day; a typed age under 13 or over 90 blocks Continue and Enter and shows the reason; the selected option and the side-card headings reach 4.5:1 contrast in every theme and system setting |
 | friend-profiles | friends' phones (sheetMode "own"), not the owner's: 5 profiles from `friends.js` go through the real onboarding (the Excel friend also through the real plan import), every page on phone and PC in light and dark; 3-day plans, day-1 notices, PC first draw |
+| qa-sw-cache | service worker with a real worker on localhost: every file index.html loads (and the app's logo images) is in SHELL; a new user's second open with no signal runs body.js with no page error; switches.json?x= responses are not stored, so the cache does not grow per open |
 
 ## Friend profiles and the friend preview
 
