@@ -34,7 +34,7 @@ exports.ROUTES = ["today", "train", "progress", "progress/strength", "progress/p
 /* Put OWN_PLAN in with the app's own writePlan() (the "Import" route a friend's own tab or Excel file takes). The Sheets
    write is applied to the phone cache here, because the harness has no sheet to read it back from. Then log n weeks. */
 exports.importPlan = async (h, n = 2) => h.ev(`(async () => { const real = api;
-  const put = (tab, r0, c0, vals) => { const k = { Program: "prog", Log: "log", Daily: "daily" }[tab], off = { prog: 5, log: 5, daily: 6 }[k];
+  const put = (tab, r0, c0, vals) => { const k = { Program: "prog", Log: "log", Daily: "daily", Library: "lib" }[tab], off = { prog: 5, log: 5, daily: 6, lib: 5 }[k];
     vals.forEach((v, i) => { const row = D[k][r0 - off + i] || (D[k][r0 - off + i] = []); v.forEach((x, j) => { while (row.length <= c0 + j) row.push(""); row[c0 + j] = x === "" || x == null ? "" : String(x); }); }); };
   const col = s => [...s].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
   api = async (m, p, b) => { if (m === "GET") throw { code: "offline" };
