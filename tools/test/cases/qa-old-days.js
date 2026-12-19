@@ -13,11 +13,11 @@ const run = async (tag, o) => { const h = await open(Object.assign({}, nf.opt, {
   await h.page.waitForTimeout(1200); const r = { w: progB(h), days: await h.ev(DAYS), flag: await h.ev("settings.wdFix || 0"), q: await h.ev("queue.length"), errs: h.errs.slice(0, 3) }; await h.browser.close(); return r; };
 (async () => {
   let r = await run("template", {});
-  check("old setup, template plan: column B gets Mon, Wed, Fri for D1-D3 through the write queue", r.w.includes("Program!B5=Mon") && r.w.includes("Program!B12=Wed") && r.w.includes("Program!B18=Fri"), r.w.slice(0, 8));
+  check("old setup, template plan: column B gets Wed for D2 and Fri for D3 through the write queue (D1 stays Mon)", !r.w.some(x => /^Program!B5=/.test(x)) && r.w.includes("Program!B12=Wed") && r.w.includes("Program!B18=Fri"), r.w.slice(0, 8));
   check("old setup, template plan: the plan now runs D1 rest D2 rest D3 rest rest", r.days === "D1 rest D2 rest D3 rest rest", r.days);
   check("old setup: the fix is marked done in the settings that follow the sheet", r.flag === 1 && !r.errs.length, r);
   r = await run("own 3-day plan", { mut: D => { three(D); D.prog.forEach(v => { v[1] = { D1: "Mon", D2: "Tue", D3: "Wed" }[v[0]]; }); } });
-  check("old setup, their 3-day plan on Mon, Tue, Wed: it moves to Mon, Wed, Fri", r.days === "D1 rest D2 rest D3 rest rest" && r.w.includes("Program!B5=Mon") && r.w.some(x => /=Fri$/.test(x)), r);
+  check("old setup, their 3-day plan on Mon, Tue, Wed: it moves to Mon, Wed, Fri", r.days === "D1 rest D2 rest D3 rest rest" && r.w.some(x => /=Fri$/.test(x)), r);
   r = await run("moved by hand", { mut: D => { three(D); D.prog.forEach(v => { v[1] = { D1: "Tue", D2: "Thu", D3: "Sat" }[v[0]]; }); } });
   check("days moved by hand (Tue, Thu, Sat) are left alone", !r.w.length && r.days === "rest D1 rest D2 rest D3 rest", r);
   r = await run("done before", { settings: { wdFix: 1 } });
