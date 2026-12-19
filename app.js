@@ -8570,7 +8570,6 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
     const s = at(w).sessions[sl.si], x = (s && s.ex[sl.xi]) || sl.x;
     log.push([w, sl.code, x.name, x.sets, String(x.reps), String(x.rir ?? "")]); logX.push([stripTags(x.name), k + 1, STAGE_G[x.group || guessGroup(x.name)] || 4]);
   });
-  // QA r2: a name not in the Library gets a Library row (catalogue credit, else the closest Library row, else its guessed group), so Progress and Train count its sets
   const libRows = [], have = new Set(lib.map(e => e.name.toLowerCase())); let li = 0;
   for (const sl of order) { const plain = stripTags(sl.x.name); if (have.has(plain.toLowerCase())) continue; have.add(plain.toLowerCase());
     while ((D.lib || [])[li] && D.lib[li][0]) li++; if (LIB0 + li > LIBN) break;
