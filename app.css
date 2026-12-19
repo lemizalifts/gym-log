@@ -2371,3 +2371,20 @@ html.mo-train body::before{content:"";position:fixed;left:0;right:0;top:0;height
 .mo-gtick{width:16px;height:16px;margin-left:6px;vertical-align:-2px;fill:none;stroke:var(--grn,#1f9d55);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30}
 .mo-gtick.draw path{animation:mo-draw .36s cubic-bezier(.2,.8,.2,1) both}
 @keyframes mo-draw{from{stroke-dashoffset:30}to{stroke-dashoffset:0}}
+/* Motion on Progress (lab 2 and lab 3 picks): see moProg() in app.js */
+.mo-plates{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}.mo-plates::before,.mo-plates::after{content:"";position:absolute;z-index:0;width:220px;height:220px;border-radius:50%;box-sizing:border-box;border:18px solid color-mix(in srgb,var(--ink) 6%,transparent);outline:2px dashed color-mix(in srgb,var(--ink) 7%,transparent);outline-offset:-46px;pointer-events:none;animation:mo-turn 180s linear infinite}
+.mo-plates::before{left:-110px;top:-120px}.mo-plates::after{right:-120px;bottom:-150px;width:250px;height:250px;animation-direction:reverse}
+@keyframes mo-turn{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.mo-plates::before,.mo-plates::after{animation:none}}
+.mo-wait{opacity:0}
+.ssn[data-act]{cursor:pointer;border-radius:6px}.ssn[data-act]:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.mo-split{margin:12px 0 4px}.mo-sbar{display:flex;height:14px;border:1.5px solid var(--line);border-radius:4px;overflow:hidden}.mo-sbar i{display:block;width:var(--w);flex:none}
+.mo-sleg{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font:700 11px/1.2 "Space Mono",monospace;color:var(--mut)}.mo-sleg span{display:inline-flex;align-items:center;gap:5px}.mo-sleg i{width:10px;height:10px;border-radius:2px;flex:none}.mo-sleg b{color:var(--ink)}
+.plist button.mo-recnew{position:relative;overflow:hidden;padding-right:78px}
+.mo-stamp{position:absolute;right:10px;top:50%;margin-top:-10px;font:700 11px/1 "Space Mono",monospace;font-style:normal;text-transform:uppercase;color:var(--red);border:2px solid var(--red);border-radius:3px;padding:3px 5px;transform:rotate(-6deg);white-space:nowrap}
+.mo-plinth{display:flex;flex-direction:column;align-items:center;margin:14px 0 6px}.mo-plinth svg{width:48px;height:48px;fill:none;stroke:var(--mut);stroke-width:1.4;stroke-dasharray:2 2.2;stroke-linecap:round;stroke-linejoin:round}
+.mo-plinth i{display:block;width:96px;height:12px;margin-top:4px;background:var(--soft);border:1.5px solid var(--line);border-radius:3px}.mo-plhow{text-align:center}
+.riblock:has(.mo-best){margin-top:12px}.riblock .mo-best{position:relative}
+.mo-crown{position:absolute;left:50%;top:-11px;width:20px;height:14px;transform:translateX(-50%);fill:var(--card);stroke:var(--amb);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.dsanch td .mo-band{display:block;height:4px;width:calc(var(--bw) * 100%);margin:3px 0 0 auto;border-radius:2px;background:color-mix(in srgb,var(--grn) 55%,transparent)}
+.plx .plrungs .mo-you{position:absolute;right:0;margin-top:9px;font:700 11px/1 "Space Mono",monospace;text-transform:uppercase;background:var(--ink);color:var(--card);padding:3px 6px;border-radius:4px}
