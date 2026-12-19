@@ -2199,3 +2199,5 @@ html.wksl{overflow-x:clip}
 .mcb{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin-top:12px;font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;color:var(--mut)}
 .mcb i{height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 14%,transparent);overflow:hidden}
 .mcb b{display:block;height:100%;background:var(--ink)}
+/* Kyle 19 Dec 13:43 + SS3 pick: superset banner is one short row on the plain background */
+.ssgroup>.ssh{display:flex;align-items:center;gap:8px;padding:5px 12px;font-size:13px;background:none;border-bottom:0}.ssgroup>.ssh b{display:inline;margin:0;flex:none}.ssgroup>.ssh>span{flex:1;min-width:0}.ssgroup>.ssh .linkbtn{flex:none;font-size:12px;white-space:nowrap}
