@@ -16,5 +16,8 @@ const { open, check, logSet } = require('../lib.js');
   await g.ev(`(() => { const rs = dayRows(week, day); rs.forEach((x, j) => { if (j === rs.length - 1) { for (let k = 0; k < x.sets - 1; k++) x.s[k] = { reps: '8', rir: '2', load: '50', part: '', side: '', v: '', split: '' }; } else { for (let k = 0; k < x.sets; k++) x.s[k] = { reps: '8', rir: '2', load: '50', part: '', side: '', v: '', split: '' }; } }); curEx = slides(rs).length - 1; render(); })()`); await g.page.waitForTimeout(400);
   const last = await g.ev(`(() => { const rs = dayRows(week, day), x = rs[rs.length - 1]; return [rows.indexOf(x), x.sets - 1]; })()`);
   await logSet(g, last[0], last[1], 8, 2, 50); await g.page.waitForTimeout(1500);
-  const d2 = await g.page.evaluate(() => !!document.querySelector('.sdone')); check('last planned set saved: the done screen shows on Train', d2, d2);
+  // 1.219.0 (Kyle 19 Dec, FK3; deliberate spec change): the last planned set shows the Plan done bar; Finish opens the done screen
+  const bar = await g.page.evaluate(() => !!document.querySelector('.fkbar') && !document.querySelector('.sdone')); check('last planned set saved: the Plan done bar shows on Train', bar, bar);
+  await g.page.click('.fkbar [data-act=finish]'); await g.page.waitForTimeout(600);
+  const d2 = await g.page.evaluate(() => !!document.querySelector('.sdone')); check('Finish on the bar shows the done screen', d2, d2);
   check('no errors (2)', !g.errs.length, g.errs.slice(0, 3)); await g.browser.close(); })();
