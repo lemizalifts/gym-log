@@ -5,11 +5,11 @@
    Then publish <out dir> (index.html = the profile picker, app/ = the app). */
 const { open } = require("../test/lib.js"), F = require("../test/friends.js"), fs = require("fs"), path = require("path"), { execSync } = require("child_process");
 const REPO = path.resolve(__dirname, "..", ".."), OUT = path.resolve(process.argv[2] || "/tmp/gn-preview");
-const PICK = { "owner": "Kyle's phone (for comparison)", "new-friend": "New friend, day 1", "friend-3wk": "Friend, 3 weeks in, no wearable", "friend-excel": "Friend with their own 3-day plan (from Excel)", "friend-no-block": "Friend who has not set a start date", "friend-signed-out": "Friend whose Google sign-in ran out" };
+const PICK = { "owner": "Kyle's set-up, fake data (to compare)", "new-friend": "New friend, day 1", "friend-3wk": "Friend, 3 weeks in, no wearable", "friend-excel": "Friend with their own 3-day plan (from Excel)", "friend-no-block": "Friend who has not set a start date", "friend-signed-out": "Friend whose Google sign-in ran out" };
 (async () => {
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(path.join(OUT, "app"), { recursive: true });
   const ver = (fs.readFileSync(path.join(REPO, "config.js"), "utf8").match(/version: "([^"]+)"/) || [])[1];
-  for (const f of execSync("git ls-files", { cwd: REPO }).toString().split("\n").filter(f => f && !/^(tools\/|\.github\/|template\.json$|.*\.md$)/.test(f))) {
+  for (const f of execSync("git ls-files", { cwd: REPO }).toString().split("\n").filter(f => f && !/^(tools\/|\.|template\.json$|.*\.md$)/.test(f))) {
     fs.mkdirSync(path.dirname(path.join(OUT, "app", f)), { recursive: true }); fs.copyFileSync(path.join(REPO, f), path.join(OUT, "app", f)); }
   let html = fs.readFileSync(path.join(OUT, "app", "index.html"), "utf8").replace(/\?v=[\d.]+/g, "");
   html = html.replace('<script src="config.js">', '<script src="preview-data.js"></script>\n<script src="preview-shim.js"></script>\n<script src="config.js">');
