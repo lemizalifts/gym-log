@@ -246,15 +246,17 @@ function flyHome(from) {
   c.animate([{ transform: "none", opacity: 0 }, { transform: `translate(${dx * .45}px,${dy * .45 - 40}px) rotate(-12deg) scale(.95)`, opacity: 1, offset: .45 }, { transform: `translate(${dx}px,${dy}px) rotate(18deg) scale(.25)`, opacity: 0 }],
     { duration: 620, easing: "cubic-bezier(.5,0,.6,1)" }).finished.finally(() => c.remove());
 }
+// TN16: the waiting count sits in a pill with three dots that orbit it; the pill turns to a tick when all are sent
+const pendPill = n => `<span class="mo-pend">${n}<i></i><i></i><i></i></span>`;
 function syncCount() {
   const b = $("banner"), n = queue.length, el = b.dataset.kind === "sync" && b.querySelector(".msg b"); if (!el || !n) return;
-  el.textContent = `${n} change${n > 1 ? "s" : ""} waiting`;
+  el.innerHTML = `${pendPill(n)} change${n > 1 ? "s" : ""} waiting`;
   if (!reduceMotion && el.animate) el.animate([{ transform: "translateY(-60%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.34,1.4,.5,1)" });
 }
 function syncBadge(err) {
   const n = queue.length, b = $("banner");
   if (!n && !err) { if (b.dataset.kind === "sync") {
-      if (b.querySelector(".msg") && !b.querySelector(".msg.ok")) { b.innerHTML = `<div class="msg ok"><b>All saved ✓</b> Your sets are in your sheet.</div>`; const m = b.firstElementChild;
+      if (b.querySelector(".msg") && !b.querySelector(".msg.ok")) { b.innerHTML = `<div class="msg ok"><b>All saved <span class="mo-pend ok">✓</span></b> Your sets are in your sheet.</div>`; const m = b.firstElementChild;
         if (!reduceMotion && m.animate) m.animate([{ transform: "scale(.96)" }, { transform: "scale(1.03)", offset: .5 }, { transform: "none" }], { duration: 360 });
         setTimeout(() => { if (!queue.length && b.dataset.kind === "sync") { b.innerHTML = ""; b.dataset.kind = ""; } }, 1600); }
       else if (!b.querySelector(".msg.ok")) { b.innerHTML = ""; b.dataset.kind = ""; } }
@@ -262,11 +264,11 @@ function syncBadge(err) {
   if (!n) return;
   b.dataset.kind = "sync";
   if (err?.code === "auth") {
-    b.innerHTML = `<div class="msg warn"><b>${n} change${n > 1 ? "s" : ""} waiting.</b> Your Google sign-in ran out (it lasts 1 hour).<br><button type="button" data-act="reauth">Sign in again and save</button></div>`;
+    b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s" : ""} waiting.</b> Your Google sign-in ran out (it lasts 1 hour).<br><button type="button" data-act="reauth">Sign in again and save</button></div>`;
   } else if (err?.code === "old") {
-    b.innerHTML = `<div class="msg warn"><b>${n} change${n > 1 ? "s" : ""} waiting.</b> A newer version of the app changed the layout of your sheet. Update the app to save them.<br><button type="button" data-act="appupdate">Update now</button></div>`;
+    b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s" : ""} waiting.</b> A newer version of the app changed the layout of your sheet. Update the app to save them.<br><button type="button" data-act="appupdate">Update now</button></div>`;
   } else if (err?.code === "offline") {
-    b.innerHTML = `<div class="msg warn"><b>${n} change${n > 1 ? "s are" : " is"} waiting for a signal.</b> They save when you are back online.<br><button type="button" data-act="flush">Try now</button></div>`;
+    b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s are" : " is"} waiting for a signal.</b> They save when you are back online.<br><button type="button" data-act="flush">Try now</button></div>`;
   } else if (err) {
     b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${esc(err.msg || "Google Sheets refused the change.")}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`;
   }
@@ -832,6 +834,7 @@ function go() {
 function render() {
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   if (route !== "today") document.documentElement.classList.remove("restday");
+  document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
   VIEWS[route](); dkAfter();
   document.documentElement.classList.toggle("cview", !!CV());
   if (CV() && $("view")) $("view").insertAdjacentHTML("afterbegin", cvBar());
@@ -1038,7 +1041,7 @@ function field(i, f) {
     ctl = `<div class="hm"><input id="${id}" inputmode="numeric" data-col="${col}" data-hm="h" value="${H}" placeholder="0" aria-label="${esc(label)} hours" autocomplete="off"><span>h</span><input inputmode="numeric" data-col="${col}" data-hm="m" value="${M}" placeholder="00" aria-label="${esc(label)} minutes" autocomplete="off"><span>m</span></div>`;
   }
   else ctl = `${o.signed ? `<div class="pmrow"><button type="button" class="pm" data-act="pm" data-for="${id}" aria-label="Change plus or minus">±</button>` : ""}<input id="${id}" inputmode="${im}" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">${o.signed ? "</div>" : ""}`;
-  return `<div class="f ${type === "text" ? "wide" : "tile"}" data-col="${col}"><label for="${id}">${esc(label)}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx">${extra.join(" · ")}</div></div>`;
+  return `<div class="f ${type === "text" ? "wide" : "tile"}" data-col="${col}"><label for="${id}">${esc(label)}${col === "I" ? moWtArrow(i) : ""}${moGoalOn(col, v) ? MO_TICK : ""}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx">${extra.join(" · ")}</div></div>`;
 }
 /* fields you never use can be hidden (Me › Check-in fields); fields you skip for one day still count as done */
 const hiddenF = c => (settings.hideF || []).includes(c) || (!settings.source && !hasWearable() && WEAR_ONLY.includes(c));   // no wearable answer yet: wearable boxes stay hidden
@@ -1052,6 +1055,36 @@ function greetLine() {
   const key = today0().getTime() + part, fresh = ls.get("gl.greet", "") !== key && !reduceMotion; if (fresh) ls.set("gl.greet", key);
   return `<p class="greet${fresh ? " typing" : ""}" style="--n:${txt.length}"><span>${esc(txt)}</span></p>`;
 }
+/* TY9: on the first open of a new day, the day number in the header flips over like a desk calendar page */
+function moDayFlip(t0) {
+  const k = t0.toDateString(), was = ls.get("gl.moDay", ""); ls.set("gl.moDay", k);
+  const el = document.querySelector("#top .mo-dnum"); if (!was || was === k || reduceMotion || !el || !el.animate) return;
+  const now = el.textContent; el.textContent = new Date(t0.getTime() - dayMs).getDate();
+  el.animate([{ transform: "perspective(200px) rotateX(0)" }, { transform: "perspective(200px) rotateX(-90deg)" }], { duration: 260, delay: 300, easing: "cubic-bezier(.5,0,1,.6)", fill: "backwards" }).finished.then(() => {
+    el.textContent = now; el.animate([{ transform: "perspective(200px) rotateX(90deg)" }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.34,1.4,.5,1)" }); }, () => { el.textContent = now; });
+}
+/* TY7: the day after a day with no check-in (when the day before that had one), a faint Yesterday row offers to fill it */
+const moAny = i => i >= 0 && SECS.some(([k]) => secCount(i, k)[0] > 0);
+const moGhost = i => i < 2 || moAny(i - 1) || !moAny(i - 2) || ls.get("gl.moGhostX", "") === dayKey(i) ? "" :
+  `<div class="mo-ghost" role="status"><span>Yesterday has no check-in.</span><button type="button" class="btn sm alt" data-act="dprev">Fill</button><button type="button" class="iconbtn" data-act="moghostx" aria-label="Hide this">✕</button></div>`;
+/* TY13: beside the weight, a small arrow turned to the angle of the 2-week trend (least squares over the weigh-ins) */
+function moWtArrow(i) {
+  const pts = []; for (let j = Math.max(0, i - 13); j <= i; j++) { const v = num(dval(j, "I")); if (v != null) pts.push([j, v]); }
+  if (pts.length < 4 || pts[pts.length - 1][0] - pts[0][0] < 7) return "";
+  const n = pts.length, mx = pts.reduce((a, q) => a + q[0], 0) / n, my = pts.reduce((a, q) => a + q[1], 0) / n;
+  const wk = 7 * pts.reduce((a, q) => a + (q[0] - mx) * (q[1] - my), 0) / pts.reduce((a, q) => a + (q[0] - mx) ** 2, 0), r = Math.round(wk * 10) / 10;
+  const deg = Math.abs(r) < 0.1 ? 0 : Math.max(-60, Math.min(60, -wk * 60));
+  return `<svg class="mo-wtar" viewBox="0 0 16 16" style="--a:${deg.toFixed(0)}deg" role="img" aria-label="2-week trend: ${r ? (r > 0 ? "up " : "down ") + Math.abs(r) + " kg a week" : "flat"}"><path d="M2 8h11M9 4l4 4-4 4"/></svg>`;
+}
+/* AP3 (lab 2): a food field that reaches its target gets a tick that draws, and the number pops once */
+const MO_TICK = `<svg class="mo-gtick" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>`;
+const moGoalOn = (col, v) => { const f = F.day.find(f => f[0] === col), t = f && /^[KLMN]$/.test(col) ? num(tgt(f[4].target)) : null, n = num(v); return t > 0 && n != null && n >= t; };
+function moGoalHit(fEl, col, was, v) {
+  const t0 = fEl.querySelector(".mo-gtick"); if (!moGoalOn(col, v)) return t0?.remove(); if (t0 || moGoalOn(col, was)) return;
+  fEl.querySelector("label .u")?.insertAdjacentHTML("beforebegin", MO_TICK); const tk = fEl.querySelector(".mo-gtick"), inp = fEl.querySelector("input");
+  if (reduceMotion || !tk?.animate) return; tk.classList.add("draw");
+  inp?.animate([{ transform: "scale(1.15)", color: "var(--grn)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.34,1.4,.5,1)" });
+}
 function viewToday() {
   const t0 = today0();
   if (tDay == null) tDay = Math.min(Math.max(0, dailyIndexFor(t0)), D.daily.length - 1);
@@ -1059,8 +1092,9 @@ function viewToday() {
   const isToday = dt.getTime() === t0.getTime();
   const pcode = p?.code, pname = pcode ? (p.week === 0 ? INTRO[pcode][1] : (sessNames[pcode] || pcode)).replace(" - ", ": ") : "Rest day";
   const wk = dval(i, "C") || (p && p.week != null ? String(p.week) : ""), phase = dval(i, "E");   // a row with no week number in the sheet falls back to the plan's week
-  $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${esc(fmtDate(dt))} · ${p && p.pre ? "Before your start" : wk === "0" ? "Intro" : wk ? "Week " + wkRing(wk) : "After the block"}${phase && phase !== "Intro" && !(p && p.pre) ? " · " + esc(phase) : ""}`,
+  $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${isToday ? esc(fmtDate(dt)).replace(new RegExp("\\b" + dt.getDate() + "\\b"), `<span class="mo-dnum">${dt.getDate()}</span>`) : esc(fmtDate(dt))} · ${p && p.pre ? "Before your start" : wk === "0" ? "Intro" : wk ? "Week " + wkRing(wk) : "After the block"}${phase && phase !== "Intro" && !(p && p.pre) ? " · " + esc(phase) : ""}`,
     `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div>${isToday ? "" : `<button type="button" class="linkbtn" data-act="dtoday">Back to today</button>`}</div>`);
+  if (isToday) moDayFlip(t0);
   // a rest day has no Training section, unless that day already holds training data (a session done on a day off)
   const noTrain = !pcode && !secCount(i, "training")[0] && !/^(I|D)\d/.test(dval(i, "G"));
   document.documentElement.classList.toggle("restday", noTrain && !(p && p.pre));   // D13: a rest day changes only the background (DR4 dots, DR5 wash, DR6 soft shadows, DR8 blue-grey dots)
@@ -1071,7 +1105,7 @@ function viewToday() {
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
   let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Short session on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use a short session</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
     ${tl ? "" : `<div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>`}${isToday && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
-  const lead = privacyLine() + pracOffer() + (isToday && !(p && p.pre) ? greetLine() : "");   // BS73: offered once, on first use. TD1 (lab 2): greeting
+  const lead = privacyLine() + pracOffer() + (isToday && !(p && p.pre) ? greetLine() + moGhost(i) : "");   // BS73: offered once, on first use. TD1 (lab 2): greeting
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
     <div class="ready">Your first session is ${esc(fmtDate(start))}. Until then there is nothing to do. Look around, and log a check-in below if you like.</div></div></div></section>`;
   const notes = todayNotes(i, isToday), noteRows = k => tl ? notes.rows.filter(x => x[0] === k).map(tnoteRow).join("") : "";
@@ -2048,7 +2082,7 @@ function openHistory(x) {
   const list = all.map((y, k) => {
     const sets = y.s.filter(z => z.reps !== "").map(z => `<span>${esc(z.split ? z.split.replace(/\//g, "·") : (z.load || y.load))} × ${esc(z.reps)}<small>@${esc(z.rir === "4" ? "4+" : z.rir)}</small></span>`).join("");
     return `<div class="hrow ${caps[k] === best ? "best" : ""}"><div class="tr"><b>${y.arch ? `Block ${y.arch} · ${y.bw === 0 ? "intro" : "week " + y.bw}` : y.week === 0 ? "Intro" : "Week " + y.week} · ${esc(sessDate(y))}</b>${caps[k] === best ? `<span class="tag g">Best</span>` : ""}</div><div class="hsets">${sets}</div>${y.notes ? `<div class="hint">${esc(y.notes)}</div>` : ""}</div>`;
-  }).join("") || `<div class="empty" data-drop="GROW">No sessions logged yet.</div>`;
+  }).join("") || `<div class="empty mo-foot" data-drop="GROW"><svg viewBox="0 0 30 44" aria-hidden="true"><path d="M15 44c-4.5 0-7-3-7-7.5 0-3.5 1.5-5.5 1.5-9 0-3-2-5-2-9 0-4.5 4-7.5 9-7.5 5.5 0 9 3 9 8 0 4.5-3 7.5-3.5 11.5-.4 3 .5 4.5.5 7 0 4-3 6.5-7.5 6.5z"/><circle cx="10" cy="5.5" r="3.4"/><circle cx="16" cy="3.6" r="2.4"/><circle cx="20.6" cy="4.8" r="2.1"/><circle cx="24.2" cy="7.6" r="1.8"/><circle cx="26.6" cy="11.4" r="1.5"/></svg>No sessions logged yet.</div>`;
   let el = $("history"); if (!el) { el = document.createElement("div"); el.id = "history"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="histclose" aria-label="Close">✕</button><h2>${esc(shortName(x))}</h2><span></span></div>
     <div class="sheetbody"><button type="button" class="btn alt sm exopen" data-expage="${esc(x.plain)}">Open the exercise page</button><div class="sub">${all.length} session${all.length === 1 ? "" : "s"} · line = strength estimate (load × reps × effort)${vMeta[hk] ? ". Own PBs and score; does not count for " + esc(nice(par)) : ""}</div>${sib.length ? `<div class="chips sm vsib">${sib.map(k => `<button type="button" data-hist="${esc(k)}">${esc(k === par ? nice(par) + " (standard)" : varLabel(vMeta[k].code))}</button>`).join("")}</div>` : ""}${chart}${list}</div>`;
@@ -2481,6 +2515,8 @@ function varPick(x) {
 // Remove/Add a set: planned sets in Log col D, this row only; never below the saved sets
 const setMin = x => Math.max(1, loggedSets(x)), sBtn = (a, t) => `<button type="button" class="linkbtn" data-a="${a}">${t}</button>`;
 const setAdj = x => x.lpd === "skip" ? "" : `<div class="setadj">${x.sets > setMin(x) ? sBtn("setless", "Remove a set") : ""}${(x.setsBase ?? x.sets) < REPS.length ? sBtn("setmore", "Add a set") : ""}</div>`;
+// TN5: after "Remove a set", a line under "Add a set" (the way back) shrinks over 5 s
+function moUndoLine(x) { const m = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] [data-a=setmore]`); if (!m) return; m.classList.add("mo-undo"); setTimeout(() => m.classList.remove("mo-undo"), 5000); }
 function setPlan(x, b) { x.setsBase = x.sets = b; const row = D.log[x.r - 5]; if (row) { row[3] = String(b); ls.set("gl.cache", D); } enqueue([{ range: `Log!D${x.r}`, values: [[b]] }]); }
 /* FK3 (Kyle 19 Dec 15:06): when every planned set is saved, Train stays open with a small bar instead of the recap.
    Coach pick = the muscle group most short of its weekly plan, after the hard sets done and the sets still planned on
@@ -2545,7 +2581,7 @@ function card(x, i) {
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
     const tog = eqBox(x);
-    if (!ta) return platesLine(x, num(loadVal)) + `<div class="load${co && co.r6 ? " held" : ""}">${co && co.r6 ? heldTag(co.why) : ""}${needsSetup(x) ? `<button type="button" class="ldlbl" data-a="msetup" aria-label="Machine units and steps">${unitOf(mk(x)) === "pin" ? "Pin" : "Load" + (uLbl(mk(x)) ? " " + uLbl(mk(x)) : "")} ✎</button>` : (oneDB(x) ? `<label for="ld${i}" class="ldeach">Kg <small>per dumbbell</small></label>` : bwLift(x) ? `<label for="ld${i}" class="ldeach">Added kg <small>0 = bodyweight only</small></label>` : `<label for="ld${i}">Load kg</label>`)}<button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load" aria-label="Load"><button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>${tog}`;
+    if (!ta) return platesLine(x, num(loadVal)) + `<div class="load${co && co.r6 ? " held" : ""}">${co && co.r6 ? heldTag(co.why) : ""}${needsSetup(x) ? `<button type="button" class="ldlbl" data-a="msetup" aria-label="Machine units and steps">${unitOf(mk(x)) === "pin" ? "Pin" : "Load" + (uLbl(mk(x)) ? " " + uLbl(mk(x)) : "")} ✎</button>` : (oneDB(x) ? `<label for="ld${i}" class="ldeach">Kg <small>per dumbbell</small></label>` : bwLift(x) ? `<label for="ld${i}" class="ldeach">Added kg <small>0 = bodyweight only</small></label>` : `<label for="ld${i}">Load kg</label>`)}<button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load" aria-label="Load">${moAsDn(x, loadVal, "card")}<button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>${tog}`;
     return `<div class="horns">${HORN.map((h, k) => `<label class="horn"><span>${h}</span><input inputmode="decimal" data-a="horn" data-k="${k}" value="${sp[k] || ""}" placeholder="0"></label>`).join("")}<div class="htot"><span>Total</span><b class="num" data-tot>${fmtKg(splitTot(sp))}</b></div></div>
       <input type="hidden" id="ld${i}" data-a="load" value="${fmtKg(splitTot(sp))}">
       ${co.load != null && !co.none ? `<div class="hint">Coach: ${fmtKg(co.load)} kg total. Change goes on <b>Begin</b> (stretch hardest).</div>` : ""}${tog}`; })()}
@@ -2612,6 +2648,11 @@ function eqOf(n) { { const own = machOf(n).tags, k = own ? eqFromTags(own.split(
   if (/push-up|inverted row|plank|pull-up|chin-up|\bdip|single-leg calf/i.test(n)) return "bw"; if (/\bDB\b|dumbbell|goblet|bulgarian/i.test(n)) return "db"; if (/romanian|barbell|t-bar/i.test(n)) return "bar"; if (/cable|pulldown|pushdown|crunch/i.test(n)) return "cable"; return "machine"; }
 /* Kyle 17 Dec 18:02: on chin-ups and pull-ups the load box is the weight ADDED to the body (belt, dumbbell); 0 = bodyweight only.
    The strength score already adds the bodyweight (stdOf(...).bw). Not on an assisted machine, where the box is the stack. */
+/* TN25: on an assisted machine, a stack lower than last time (less help) gets a green down arrow that dips once */
+const moDipped = new Set();
+const moAsDn = (x, v, dip) => { const l = isAssist(mk(x)) ? num(prevDone(x)?.load) : null, n = num(v);
+  if (!(l != null && n != null && n < l)) return ""; if (dip === "card") { dip = !moDipped.has(x.r); moDipped.add(x.r); }
+  return `<span class="mo-asdn${dip ? " dip" : ""}" role="img" aria-label="Less help than last time (${esc(fmtL(mk(x), l))})" title="Less help than last time (${esc(fmtL(mk(x), l))})"><i>▼</i></span>`; };
 const bwLift = x => eqOf(x.plain) === "bw" && !isAssist(mk(x));
 const kitHas = (kit, e) => !kit || kit === "full" || (kit === "db" ? ["db", "bw"].includes(e) : kit === "mc" ? ["machine", "cable", "bw"].includes(e) : e === "bw");
 function travelSwap(x) {
@@ -4733,6 +4774,7 @@ document.addEventListener("click", async ev => {
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
   if (act === "meback") { location.hash = meBack || "#today"; return; }
   if (act === "dtoday") { tDay = null; render(); return; }
+  if (act === "moghostx") { ls.set("gl.moGhostX", dayKey(tDay)); b.closest(".mo-ghost")?.remove(); return; }
   if (act === "dprev" || act === "dnext") { tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
   if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; curEx = 0; return; }
   const fc = b.closest(".f .chips[data-col]");
@@ -4895,7 +4937,7 @@ document.addEventListener("click", async ev => {
     return;
   }
   if (a === "setmore") { setPlan(x, Math.min(REPS.length, (x.setsBase ?? x.sets) + 1)); return render(); }
-  if (a === "setless") { const b0 = x.setsBase ?? x.sets, n = x.sets; let b = b0; do { x.setsBase = --b; applyMode(); } while (x.sets >= n && b > setMin(x)); setPlan(x, x.sets < n ? b : b0); return render(); }
+  if (a === "setless") { const b0 = x.setsBase ?? x.sets, n = x.sets; let b = b0; do { x.setsBase = --b; applyMode(); } while (x.sets >= n && b > setMin(x)); setPlan(x, x.sets < n ? b : b0); render(); moUndoLine(x); return; }
   if (a === "var") { x._var = b.dataset.v || ""; rerender(); return; }
   if (a === "setupedit") { x._sedit = !x._sedit; rerender(); return; }
   if (a === "setupsave") { const box = b.closest(".setupedit"), v = SETUP_F.map(([k, l]) => { const t = box.querySelector(`[data-sf="${k}"]`).value.trim().replace(/[·|]/g, " "); return t ? (k === "other" ? t : l + " " + t) : ""; }).filter(Boolean).join(" · ");
@@ -5424,7 +5466,7 @@ document.addEventListener("change", async ev => {
     else if (type === "num" || type === "int") { if (v !== "" && num(v) == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Numbers only"; return; } if (v !== "") v = String(num(v)); }
     fx.classList.remove("bad"); fEl.classList.remove("bad");
     if (String(dval(tDay, el.dataset.col)) === v && !(el.dataset.col in pending)) return;
-    queueCell(el.dataset.col, v, fEl); return;
+    moGoalHit(fEl, el.dataset.col, dval(tDay, el.dataset.col), v); queueCell(el.dataset.col, v, fEl); return;
   }
   // me
   if (el.dataset.set === "coach" || el.dataset.set === "coachOwn") { settings[el.dataset.set] = coachCode(el.value); saveSettings(); render(); demoLibLoad(true); return; }
@@ -5435,7 +5477,7 @@ document.addEventListener("change", async ev => {
   // train
   const cardEl = el.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i];
-  if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(el.value)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(el.value)) || "<span data-wu></span>"; return; }
+  if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); { const o = cardEl.querySelector(".mo-asdn"); o?.remove(); el.insertAdjacentHTML("afterend", moAsDn(x, el.value, !o)); } const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(el.value)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(el.value)) || "<span data-wu></span>"; return; }
   if (el.dataset.a === "horn") return;
   if (el.dataset.a === "variant") { const c = el.closest(".card[data-i]"); eqOpen.add(x.plain); if (el.value === "__new") x._vnew = true; else { x._vnew = false; setVariant(x, el.value); } if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
   if (el.dataset.a === "sides") { const mp0 = minPlate(mk(x)); saveMach(mk(x), { 8: el.value }); if (mp0) saveMach(mk(x), { 3: plateStep(mk(x), mp0) }); x._sidehint = el.value === "uni"; const c = el.closest(".card[data-i]"); if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
@@ -8297,6 +8339,11 @@ function libDemos(x) {
 const tierFirst = lib => { const want = { new: "setup", int: "feel", adv: "opt" }[expLevel()]; return lib[want] ? want : (DEMO_TIERS.find(t => lib[t[0]]) || [""])[0]; };
 const clipView = c => /^https?:/.test(c.clip) ? `<p class="sub"><a class="btn alt" href="${esc(c.clip)}" target="_blank" rel="noopener">Open the clip</a></p>` : `<iframe src="https://drive.google.com/file/d/${esc(c.clip)}/preview" allow="autoplay; fullscreen" allowfullscreen title="Demo clip"></iframe>`;
 function demoSheetEl() { let el = $("demosheet"); if (!el) { el = document.createElement("div"); el.id = "demosheet"; el.className = "sheet"; document.body.append(el); } return el; }
+// TN12: the clip frame opens out of a play triangle, as the Demo button's ▶ grows into it
+function moDemoOpen() {
+  const w = $("demosheet")?.querySelector(".vidwrap"); if (reduceMotion || !w || !w.querySelector("iframe,video,.sk")) return;   // a plain link has no frame to open
+  w.classList.add("mo-open"); setTimeout(() => w.classList.remove("mo-open"), 800);
+}
 function demoLibShow(plain, vr, tier) {
   const lib = libDemos({ plain, vr }), t = lib[tier] ? tier : tierFirst(lib), c = lib[t], el = demoSheetEl();
   if (!c) { el.classList.remove("on"); return; }
@@ -8325,7 +8372,7 @@ async function demoPublish(id, plain, vr, tier, again) {
 }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-demolib],[data-demotier],[data-act=demopub],[data-act=demounpub]"); if (!b) return;
-  if (b.dataset.demolib) { demoLibShow(b.dataset.demolib, b.dataset.vr, ""); demoLibLoad(); return; }
+  if (b.dataset.demolib) { demoLibShow(b.dataset.demolib, b.dataset.vr, ""); moDemoOpen(); demoLibLoad(); return; }
   if (b.dataset.demotier) { demoLibShow(b.dataset.n, b.dataset.vr, b.dataset.demotier); return; }
   if (b.dataset.act === "demopub") {
     if (!confirm("Anyone who has the link can then watch this clip. Add it to the demo library?")) return;
@@ -8370,7 +8417,7 @@ document.addEventListener("click", async ev => {
   const el = demoSheetEl();
   if (b.dataset.act === "democlose") { el.querySelector("video")?.pause(); el.classList.remove("on"); return; }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="democlose" aria-label="Close">✕</button><h2>${esc(nice(b.dataset.demoname))}</h2><span></span></div><div class="sheetbody"><div class="vidwrap"><div class="sk" style="height:320px"></div></div>${canFilm() && CFG.demoLib ? `<div class="dpub"><h3>Add to the demo library as</h3><div class="chips eq" style="--n:3">${DEMO_TIERS.map(([k, l]) => `<button type="button" data-act="demopub" data-tier="${k}" data-id="${esc(b.dataset.demoplay)}" data-n="${esc(b.dataset.demoname)}" data-vr="${esc(b.dataset.vr || "")}">${l}</button>`).join("")}</div><p class="sub">${myRole() === "admin" ? "Everyone sees it." : "Your clients see it."} Anyone who has the link can watch a library clip.</p></div>` : ""}<button type="button" class="linkbtn" data-act="demoremove" data-hold="1" data-n="${esc(b.dataset.demoname)}">Hold to remove this clip</button></div>`;
-  requestAnimationFrame(() => el.classList.add("on"));
+  requestAnimationFrame(() => el.classList.add("on")); moDemoOpen();
   try { const src = await photoSrc(b.dataset.demoplay); el.querySelector(".vidwrap").innerHTML = `<video src="${src}" controls playsinline autoplay muted loop></video>`; }
   catch (e) { el.querySelector(".vidwrap").innerHTML = `<p class="sub">${e.code === "auth" ? "Drive needs permission again. Reconnect in Progress › Body." : esc(e.msg || "Could not load the clip.")}</p>`; }
 });

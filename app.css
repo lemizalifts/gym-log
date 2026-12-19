@@ -2330,3 +2330,44 @@ html[data-motion=less] :is(.holdm a,.holds,.holdh,.holdg,.tabs a.holding svg){tr
 #obWearO{margin-top:12px;font-size:24px;text-align:left}#obWearO.hide,.obtip.hide{display:none}
 .obtip{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15px;line-height:1.4;color:var(--ink)}
 .obtip b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc,var(--mut));margin-bottom:3px}
+/* ===== motion lab 3 "traintoday" (mo-*) ===== */
+/* BG1 chalk dust: very faint specks drift up behind the Train cards; one fixed layer, transform only */
+html.mo-train body::before{content:"";position:fixed;left:0;right:0;top:0;height:calc(100% + 90px);z-index:-1;pointer-events:none;
+  background:radial-gradient(circle,color-mix(in srgb,var(--ink) 9%,transparent) 1px,transparent 1.6px) 7px 11px/61px 90px,radial-gradient(circle,color-mix(in srgb,var(--ink) 7%,transparent) .8px,transparent 1.4px) 31px 53px/97px 90px,radial-gradient(circle,color-mix(in srgb,var(--ink) 6%,transparent) 1.2px,transparent 1.8px) 79px 29px/149px 90px;
+  animation:mo-chalk 40s linear infinite;will-change:transform}
+@keyframes mo-chalk{to{transform:translateY(-90px)}}
+/* TN5: a line under "Add a set" shrinks over the 5 s after a set is removed */
+.setadj .mo-undo{position:relative}.setadj .mo-undo::before{content:"";position:absolute;left:0;right:0;bottom:2px;height:2px;border-radius:1px;background:var(--cyan,#19D3DA);transform-origin:left;animation:mo-shrink 5s linear forwards}
+@keyframes mo-shrink{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+/* TN12: the play triangle that grows as the clip frame opens */
+.vidwrap{position:relative}.vidwrap.mo-open{animation:mo-frame .52s .14s cubic-bezier(.16,1,.3,1) backwards}
+.vidwrap.mo-open::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;border-left:16px solid #fff;border-top:10px solid transparent;border-bottom:10px solid transparent;transform:translate(-40%,-50%) scale(3);opacity:0;filter:drop-shadow(0 0 2px rgba(0,0,0,.5));pointer-events:none;animation:mo-tri .52s .14s cubic-bezier(.16,1,.3,1) backwards}
+@keyframes mo-frame{from{clip-path:circle(24px at 50% 50%)}to{clip-path:circle(75% at 50% 50%)}}
+@keyframes mo-tri{from{transform:translate(-40%,-50%) scale(1);opacity:1}}
+/* TN16: the waiting count pill and its three orbiting dots; the tick pill when all are sent */
+.mo-pend{position:relative;display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .3em;margin:0 9px 0 4px;border-radius:99px;background:var(--amb,#E8A200);color:#121212;font-size:.9em;line-height:1;vertical-align:.05em}
+.mo-pend i{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:var(--ink);transform:rotate(var(--r)) translateX(calc(.75em + 5px));animation:mo-orb 1.6s linear infinite}
+.mo-pend i:nth-child(1){--r:0deg}.mo-pend i:nth-child(2){--r:120deg}.mo-pend i:nth-child(3){--r:240deg}
+@keyframes mo-orb{to{transform:rotate(calc(var(--r) + 360deg)) translateX(calc(.75em + 5px))}}
+.mo-pend.ok{background:var(--grn,#1f9d55);color:#fff;margin:0 0 0 .1em;animation:mo-pop .36s cubic-bezier(.34,1.4,.5,1)}
+@keyframes mo-pop{from{transform:scale(.4)}}
+/* TN25: less help on an assisted machine: a green down arrow inside the load box, it dips once */
+.mo-asdn{position:relative;width:0;margin-left:-8px;align-self:center}.mo-asdn i{position:absolute;right:8px;top:-9px;font-style:normal;font-size:12px;line-height:1;color:var(--grn,#1f9d55)}
+.mo-asdn.dip i{animation:mo-dip .6s cubic-bezier(.34,1.4,.5,1) both}
+@keyframes mo-dip{from{transform:translateY(-10px);opacity:0}70%{transform:translateY(4px);opacity:1}to{transform:none;opacity:1}}
+/* SY6: empty exercise history: one footprint that steps once as the sheet opens */
+.mo-foot svg{display:block;width:30px;height:44px;margin:0 auto 10px;fill:color-mix(in srgb,var(--mut) 55%,transparent);animation:mo-step .5s .25s cubic-bezier(.34,1.4,.5,1) both}
+@keyframes mo-step{from{transform:translateY(10px);opacity:0}}
+/* TY7: the faint Yesterday row */
+.mo-ghost{max-width:640px;margin:0 auto 10px;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border:2px dashed var(--line);border-radius:10px;color:var(--mut);font-size:14px;opacity:.85;animation:mo-ghost .5s .3s cubic-bezier(.34,1.4,.5,1) backwards}
+.mo-ghost span{flex:1;min-width:0}.mo-ghost .iconbtn{flex:none}
+@keyframes mo-ghost{from{transform:translateY(-20px);opacity:0}}
+/* TY9: the day number turns like a desk calendar page */
+.mo-dnum{display:inline-block;transform-origin:50% 60%}
+/* TY13: the weight trend arrow, turned to the 2-week trend */
+.mo-wtar{width:14px;height:14px;margin-left:6px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;color:var(--mut);transform:rotate(var(--a));animation:mo-turn .9s .2s cubic-bezier(.34,1.4,.5,1) backwards}
+@keyframes mo-turn{from{transform:rotate(-90deg)}}
+/* AP3: the food goal tick */
+.mo-gtick{width:16px;height:16px;margin-left:6px;vertical-align:-2px;fill:none;stroke:var(--grn,#1f9d55);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30}
+.mo-gtick.draw path{animation:mo-draw .36s cubic-bezier(.2,.8,.2,1) both}
+@keyframes mo-draw{from{stroke-dashoffset:30}to{stroke-dashoffset:0}}
