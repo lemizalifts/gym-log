@@ -2199,3 +2199,14 @@ html.wksl{overflow-x:clip}
 .mcb{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin-top:12px;font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;color:var(--mut)}
 .mcb i{height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 14%,transparent);overflow:hidden}
 .mcb b{display:block;height:100%;background:var(--ink)}
+/* SS3 superset banner (Kyle 19 Dec) */
+.ssgroup>.ssh{display:flex;align-items:center;gap:8px;padding:5px 12px;font-size:13px;background:none;border-bottom:0}.ssgroup>.ssh b{display:inline;margin:0;flex:none}.ssgroup>.ssh>span{flex:1;min-width:0}.ssgroup>.ssh .linkbtn{flex:none;font-size:12px;white-space:nowrap}
+/* 19 Dec gym note 13:10: a long "Instead of ..." tag wrapped to 2 lines and was cut off by the fixed 26px height */
+.tags>.tag{height:auto;min-height:26px;padding-top:4px;padding-bottom:4px;line-height:1.25;max-width:100%;overflow-wrap:anywhere}
+/* evidence grade key: one compact row (19 Dec) */
+.evkey{display:grid;grid-template-columns:repeat(4,minmax(0,auto));justify-content:start;gap:4px;margin:12px 0 4px}
+.evkey span{display:inline-flex;align-items:center;gap:4px;padding:2px 7px 2px 2px;border:1px solid var(--line);border-radius:999px;font-size:11px;white-space:nowrap;color:var(--mut)}
+.evkey b{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--soft);color:var(--ink);font-size:11px}
+.evkey span.on{border-color:var(--ink);color:var(--ink);font-weight:600}
+.evkey span.on b{background:var(--ink);color:var(--bg)}
+.setadj{display:flex;gap:18px;justify-content:flex-end;margin:6px 2px 2px}.setadj .linkbtn{font-size:13px;color:var(--mut);padding:6px 0}
