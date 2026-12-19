@@ -832,7 +832,7 @@ const rvAutoLine = w => { const a = (ls.get("gl.rvauto", {}) || {})[w]; return a
 
 /* ================= shared header ================= */
 const initials = () => (settings.name || "Me").split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join("").toUpperCase();   // [...w]: an emoji is one character, not half of one
-const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="Me">${esc(initials())}</button></div>`;
+const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="Me and settings">${esc(initials())}</button></div>`;
 /* feedback (roadmap 35): a note with the screen and version, appended to the Feedback tab; kept on the phone if offline */
 function screenName() { const r = (ls.get("gl.preview") ? "[preview] " : "") + route + (subRoute ? "/" + subRoute : ""); if (route === "train") { const x = (slides(dayRows(week, day))[curEx] || [])[0]; return r + " · " + (week === 0 ? "Intro" : "W" + week) + " " + day + (x ? " · " + nice(x.plain) : ""); } return r; }
 /* feedback kinds: pre-sorted so each report goes to the right fix (sent as the Kind column) */
