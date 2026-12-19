@@ -3,7 +3,7 @@
 // 2. A plan with more weekly sets for one muscle than the research has tested gets a plain warning (not a block).
 // 3. 1-day and 2-day blocks fit the session length picked in setup, and keep the priority muscles.
 // 4. Finish with nothing logged gives a sentence, no recap, and does not mark the session as finished.
-// 5. Sets cannot be logged in a week that has not started; the week can still be looked at.
+// 5. Sets can be logged in this week and next week (people train a day early); 2+ weeks ahead is refused, the week can still be looked at.
 const { open, check, logSet } = require("../lib.js");
 const W = (h, ms) => h.page.waitForTimeout(ms || 400);
 const PHONE = [390, 844], PC = [1440, 900];
@@ -57,6 +57,14 @@ const PHONE = [390, 844], PC = [1440, 900];
     await h.ev("(week = 2, day = 'D1', curEx = 0, render())"); await W(h, 400);
     const c2 = await h.ev("rows.indexOf(dayRows(2, 'D1')[0])"); await logSet(h, c2, 0, 8, 2, 100); await W(h, 600);
     check(`${tag} week 2 in week 2: the set is logged`, (await h.ev(`rows[${c2}].s[0].reps`)) === "8");
+    await h.ev("(week = 3, day = 'D1', curEx = 0, render())"); await W(h, 400);
+    const c3 = await h.ev("rows.indexOf(dayRows(3, 'D1')[0])"); await logSet(h, c3, 0, 8, 2, 100); await W(h, 600);
+    check(`${tag} week 3 in week 2 (next week, a day early): the set is logged`, (await h.ev(`rows[${c3}].s[0].reps`)) === "8");
+    await h.ev("(week = 4, day = 'D1', curEx = 0, render())"); await W(h, 400);
+    const f4 = await h.ev("rows.indexOf(dayRows(4, 'D1')[0])"); await logSet(h, f4, 0, 8, 2, 100); await W(h, 600);
+    const rw4 = JSON.parse(await h.ev(`JSON.stringify({ reps: rows[${f4}].s[0].reps, err: document.querySelector('.card[data-i="${f4}"] .err')?.textContent || "" })`));
+    check(`${tag} week 4 in week 2 (2 weeks ahead): the set is not logged`, rw4.reps === "", rw4.reps);
+    check(`${tag} week 4 in week 2: the sentence says when it can be logged`, rw4.err === "Week 4 starts on Mon 4 Jan. You can log its sets from Mon 28 Dec.", rw4.err);
     check(`${tag} future week: no page errors`, !h.errs.length, h.errs.slice(0, 3));
     await h.browser.close();
   }
