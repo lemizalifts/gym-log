@@ -820,15 +820,46 @@ function screenName() { const r = (ls.get("gl.preview") ? "[preview] " : "") + r
 const FBKINDS = [["Bug", "Broken, crashed, wrong data"], ["Visual / layout", "Text spills, alignment, dead space"], ["Confusing / UX", "Unclear or hard to find"],
   ["Missing exercise / equipment", "Library, machine or plate options"], ["Workout / plan logic", "Coach, volume, sets, swaps"], ["Saving / sync", "Did not save, slow, offline"],
   ["Feature idea", "Something new"], ["Works well", "Keep this, do not change it"], ["Other", "Anything else"]];
+/* Voice note (Kyle 19 Dec 10:41-10:42): the friend can speak instead of typing and does not need to pick a kind.
+   The app only writes the speech down and sends it. The kind is matched on the owner's side when the notes are read,
+   as with imports. A friend who wants to can still pick a kind. */
+// speech to text: the browser's own SpeechRecognition (Chrome, Edge, Safari, iPhone, Samsung; Firefox on a computer from
+// version 161). Where there is none, the button is hidden and the keyboard's own mic still works in the text box.
+const fbSR = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
+let fbRec = null;
+function fbKindSet(el, k) {
+  el.dataset.kind = k || ""; el.querySelectorAll("[data-a=fbk]").forEach(q => q.classList.toggle("on", q.dataset.v === k));
+  const c = el.querySelector(".fbpick"); if (c) c.innerHTML = k ? `<span>Kind</span><b>${esc(k)}</b><button type="button" class="linkbtn" data-a="fbmore">Change</button>`
+    : `<button type="button" class="linkbtn" data-a="fbmore">Add a kind (optional)</button>`;
+}
+function fbStop() { if (fbRec) { try { fbRec.stop(); } catch (_) {} } }
+function fbListen(el) {
+  const SR = fbSR(), mic = el.querySelector("[data-a=fbmic]"), say = el.querySelector(".fbsay"), box = $("fbtext"); if (!SR || !mic) return;
+  if (fbRec) return fbStop();
+  const r = new SR(); fbRec = r; r.lang = navigator.language || "en-GB"; r.interimResults = true; r.continuous = true;
+  const base = box.value.trim() ? box.value.trim() + " " : ""; let fin = "";
+  mic.classList.add("on"); mic.setAttribute("aria-pressed", "true"); mic.querySelector("b").textContent = "Listening. Tap to stop.";
+  say.textContent = "Say what you did and what went wrong, or what you would like.";
+  r.onresult = e => { let mid = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t.trim() + " "; else mid += t; }
+    box.value = (base + fin + mid).replace(/\s+/g, " ").trimStart(); el.dataset.spoke = "1"; };
+  r.onerror = e => { say.textContent = e.error === "not-allowed" || e.error === "service-not-allowed" ? "The microphone is blocked. Allow it in your browser settings, or type your note." : e.error === "no-speech" ? "No speech heard. Tap the mic and try again." : "Speech did not work here. Type your note, or use the mic on your keyboard."; };
+  r.onend = () => { fbRec = null; mic.classList.remove("on"); mic.setAttribute("aria-pressed", "false"); mic.querySelector("b").textContent = box.value.trim() ? "Speak more" : "Speak your note";
+    if (box.value.trim() && !/blocked|did not work|No speech/.test(say.textContent)) say.textContent = "Check the text, then tap Send. You can edit it."; };
+  try { r.start(); } catch (_) { r.onend(); }
+}
 function openFeedback() {
   let el = $("fbsheet"); if (!el) { el = document.createElement("div"); el.id = "fbsheet"; el.className = "sheet"; document.body.append(el); }
-  const where = screenName();
+  const where = screenName(), sr = !!fbSR();
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="fbclose" aria-label="Close">✕</button><h2>Feedback</h2><span></span></div><div class="sheetbody"><section class="card">
-    <div class="pq">What kind?</div><div class="fbkinds" data-grp="fbkind">${FBKINDS.map(([k, d], i) => `<button type="button" data-a="fbk" data-v="${k}" class="${i ? "" : "on"}"><b>${k}</b><small>${d}</small></button>`).join("")}</div>
-    <textarea id="fbtext" rows="5" placeholder="What happened, or what would make this better?"></textarea>
+    ${sr ? `<button type="button" class="fbmic" data-a="fbmic" aria-pressed="false"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></i><b>Speak your note</b></button>
+    <p class="fbsay">Tap the mic and talk. The app writes it down. You do not need to pick a kind.</p>` : ""}
+    <textarea id="fbtext" rows="5" placeholder="${sr ? "Or type it here." : "What happened, or what would make this better?"}"></textarea>
+    <div class="fbpick"></div>
+    <div class="fbkinds" data-grp="fbkind" hidden>${FBKINDS.map(([k, d]) => `<button type="button" data-a="fbk" data-v="${k}"><b>${k}</b><small>${d}</small></button>`).join("")}</div>
     <p class="sub">Sent with: ${esc(where)} · v${esc(CFG.version || "")}</p>
     <button type="button" class="btn full" data-act="fbsend">Send</button></section></div>`;
-  requestAnimationFrame(() => { el.classList.add("on"); $("fbtext").focus(); });
+  el.dataset.spoke = ""; fbKindSet(el, "");
+  requestAnimationFrame(() => { el.classList.add("on"); if (!sr) $("fbtext").focus(); });
   el.dataset.where = where;
 }
 async function sendFeedback(row) {
@@ -837,14 +868,17 @@ async function sendFeedback(row) {
   catch (_) { ls.set("gl.fbq", q); return false; }
 }
 document.addEventListener("click", async ev => {
-  const b = ev.target.closest("[data-act=feedback],[data-act=fbclose],[data-act=fbsend],#fbsheet [data-a=fbk]"); if (!b) return;
+  const b = ev.target.closest("[data-act=feedback],[data-act=fbclose],[data-act=fbsend],#fbsheet [data-a=fbk],#fbsheet [data-a=fbmic],#fbsheet [data-a=fbmore]"); if (!b) return;
   ev.stopImmediatePropagation();
   const el = $("fbsheet");
   if (b.dataset.act === "feedback") return openFeedback();
-  if (b.dataset.act === "fbclose") return el.classList.remove("on");
-  if (b.dataset.a === "fbk") { b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); return; }
+  if (b.dataset.act === "fbclose") { fbStop(); return el.classList.remove("on"); }
+  if (b.dataset.a === "fbmic") return fbListen(el);
+  if (b.dataset.a === "fbmore") { const g = el.querySelector(".fbkinds"); g.hidden = !g.hidden; return; }
+  if (b.dataset.a === "fbk") { fbKindSet(el, b.dataset.v); el.querySelector(".fbkinds").hidden = true; return; }
+  fbStop();
   const t = $("fbtext").value.trim(); if (!t) { $("fbtext").focus(); return; }
-  const kind = el.querySelector("[data-a=fbk].on")?.dataset.v || "Bug";
+  const kind = el.dataset.kind || (el.dataset.spoke ? "Voice note" : "Not sorted");
   b.textContent = "Sending…";
   const fr = [new Date().toISOString().slice(0, 16).replace("T", " "), CFG.version || "", el.dataset.where || "", kind, t];
   const [ok] = await Promise.all([sendFeedback(fr.slice()), formFeedback(fr)]);
@@ -4011,6 +4045,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.193.0", "2026-12-19", "You can speak a feedback note instead of typing it, and you no longer need to pick a kind."],
   ["1.192.0", "2026-12-19", "When you change the week in Plan, the whole week slides across as one piece."],
   ["1.191.0", "2026-12-19", "Setup builds your week from the muscles you rank first, and your goals no longer need an order."],
   ["1.188.0", "2026-12-19", "The tab bar highlight stretches to the tab you tap, and exercise search results fold in and out as you type."],
@@ -4073,7 +4108,7 @@ function pracBar() {
 }
 /* BS97: when the privacy page changes, Today shows one quiet line until it is read or closed. A new user (not set up yet)
    reads the page at sign-in, so the line is only for people who were here before the change. */
-const PRIVACY_AT = "2026-12-17", PRIVACY_WHAT = "Your settings are now also saved in your own sheet, feedback is kept for 12 months, and sign out ends the app's access at Google.";
+const PRIVACY_AT = "2026-12-19", PRIVACY_WHAT = "If you speak a feedback note, your browser turns it into text, and some browsers send the sound to their maker to do it. The app keeps only the text.";
 const privacyLine = () => !ls.get("gl.onboarded") || ls.get("gl.privacySeen", "") >= PRIVACY_AT ? "" :
   `<div class="privline"><span>The privacy page changed on 17 December 2026. ${esc(PRIVACY_WHAT)}</span><a href="privacy.html" target="_blank" rel="noopener" data-act="privseen">Read it</a><button type="button" class="x" data-act="privseen" aria-label="Close">×</button></div>`;
 const pracOffer = () => !featOn("practice") || PRACTICE || ls.get("gl.practiceAsked") || !ls.get("gl.onboarded") || (D?.log || []).some(r => (r[8] || "") !== "") ? "" :

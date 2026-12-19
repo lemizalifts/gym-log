@@ -4,7 +4,7 @@
    2. The clock runs from the profile's date (the test data is built for that date), and moves on in real time.
    3. Every request to Google (sign-in, Sheets, Drive) is refused here, so no real sheet can be read or written. */
 (() => {
-  const all = window.GN_PREVIEW || { profiles: {} }, [name, theme] = (window.name || "").replace(/^gnp:/, "").split("|"), p = all.profiles[name] || all.profiles[all.first];
+  const all = window.GN_PREVIEW || { profiles: {} }, [name, theme, scr] = (window.name || "").replace(/^gnp:/, "").split("|"), p = all.profiles[name] || all.profiles[all.first];
   const mem = new Map(Object.entries(p.ls));
   if (theme) { const st = JSON.parse(mem.get("gl.settings") || "{}"); st.theme = theme; mem.set("gl.settings", JSON.stringify(st)); }
   const store = {
@@ -21,5 +21,8 @@
   const block = u => /google|gstatic|googleapis/.test(String(u && u.url || u));
   const f0 = window.fetch.bind(window); window.fetch = (u, o) => (block(u) ? Promise.reject(new TypeError("preview: no Google")) : f0(u, o));
   const assign = location.assign.bind(location); try { location.assign = u => (block(u) ? alert && 0 : assign(u)); } catch (_) {}
+  // 4. "Computer" screen: the PC layout shows even on a phone or tablet (the app's gate also needs a mouse).
+  if (scr === "pc") { const mm = window.matchMedia.bind(window);
+    window.matchMedia = q => (/pointer: fine|hover: hover/.test(q) ? ({ matches: true, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }) : mm(q)); }
   try { delete Navigator.prototype.serviceWorker; } catch (_) {}   // no offline copy of the preview
 })();

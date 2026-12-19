@@ -41,7 +41,7 @@ small{display:block;color:var(--mut);font-size:13px}button[aria-pressed=true] sm
 <script src="profiles.js"></script>
 <script>
 {
-  const P = window.GN_PROFILES, $ = i => document.getElementById(i), S = { who: "new-friend", scr: "phone", thm: "light" };
+  const P = window.GN_PROFILES, $ = i => document.getElementById(i), S = { who: "friend-setup", scr: "pc", thm: "dark" };
   try { Object.assign(S, JSON.parse(sessionStorage.getItem("gnp") || "{}")); } catch (_) {}
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const day = s => new Date(s).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
@@ -52,9 +52,9 @@ small{display:block;color:var(--mut);font-size:13px}button[aria-pressed=true] sm
   // a new frame each time: its name carries the profile and theme to the app copy, and its storage starts fresh
   const load = () => { const p = P.list.find(x => x.id === S.who) || P.list[0];
     for (const g of ["who", "scr", "thm"]) $(g).querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === S[g])));
-    $("ver").textContent = `App version ${P.version}. The test data is set on ${day(p.now)}, so the app's clock starts on that day.` + (S.scr === "pc" ? " The computer layout needs a mouse: on a phone or tablet you see the phone layout." : "");
+    $("ver").textContent = `App version ${P.version}. The test data is set on ${day(p.now)}, so the app's clock starts on that day.` + (S.scr === "pc" ? " Computer screen: the app shows its PC layout here, scaled to fit." : "");
     try { sessionStorage.setItem("gnp", JSON.stringify(S)); } catch (_) {}
-    frame?.remove(); frame = document.createElement("iframe"); frame.title = "Gym Nut app preview"; frame.name = "gnp:" + S.who + "|" + S.thm;
+    frame?.remove(); frame = document.createElement("iframe"); frame.title = "Gym Nut app preview"; frame.allow = "microphone"; frame.name = "gnp:" + S.who + "|" + S.thm + "|" + S.scr;
     stage.append(frame); fit(); frame.src = "app/index.html#today"; };
   for (const g of ["who", "scr", "thm"]) $(g).addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; S[g] = b.dataset.v; load(); });
   $("reset").addEventListener("click", load);
