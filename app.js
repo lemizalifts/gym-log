@@ -1770,6 +1770,11 @@ function r6Hold() {
   if (a.ready && a.cur != null && a.cur - a.centre >= 1 && b && b.ready && b.cur != null && b.cur - b.centre >= 1) return "your stress has been above your normal for 2 weeks";
   return "";
 }
+/* RW78 (Kyle 19 Dec): when R6 holds the load, the load box carries a small Held tag. Short sleep adds a zzz icon. */
+function heldTag(why) {
+  const zz = /sleep/.test(why || "") ? `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="z1" d="M3 13h6l-6 7h6"/><path class="z2" d="M12 7h5l-5 6h5"/><path class="z3" d="M18 2h4l-4 4.500h4"/></svg>` : "";
+  return `<i class="heldtag" title="${esc(why || "The coach holds the load")}">${zz}Held</i>`;
+}
 function coach(x) {
   const [lo, hi] = range(x.reps), t = rirT(x.rir), p = prevDone(x);
   if (!p) return { none: true, reps: lo, hi, t };
@@ -2401,7 +2406,7 @@ function card(x, i) {
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
     const tog = eqBox(x);
-    if (!ta) return platesLine(x, num(loadVal)) + `<div class="load">${needsSetup(x) ? `<button type="button" class="ldlbl" data-a="msetup" aria-label="Machine units and steps">${unitOf(mk(x)) === "pin" ? "Pin" : "Load" + (uLbl(mk(x)) ? " " + uLbl(mk(x)) : "")} ✎</button>` : (oneDB(x) ? `<label for="ld${i}" class="ldeach">Kg <small>per dumbbell</small></label>` : bwLift(x) ? `<label for="ld${i}" class="ldeach">Added kg <small>0 = bodyweight only</small></label>` : `<label for="ld${i}">Load kg</label>`)}<button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load" aria-label="Load"><button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>${tog}`;
+    if (!ta) return platesLine(x, num(loadVal)) + `<div class="load${co && co.r6 ? " held" : ""}">${co && co.r6 ? heldTag(co.why) : ""}${needsSetup(x) ? `<button type="button" class="ldlbl" data-a="msetup" aria-label="Machine units and steps">${unitOf(mk(x)) === "pin" ? "Pin" : "Load" + (uLbl(mk(x)) ? " " + uLbl(mk(x)) : "")} ✎</button>` : (oneDB(x) ? `<label for="ld${i}" class="ldeach">Kg <small>per dumbbell</small></label>` : bwLift(x) ? `<label for="ld${i}" class="ldeach">Added kg <small>0 = bodyweight only</small></label>` : `<label for="ld${i}">Load kg</label>`)}<button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load" aria-label="Load"><button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>${tog}`;
     return `<div class="horns">${HORN.map((h, k) => `<label class="horn"><span>${h}</span><input inputmode="decimal" data-a="horn" data-k="${k}" value="${sp[k] || ""}" placeholder="0"></label>`).join("")}<div class="htot"><span>Total</span><b class="num" data-tot>${fmtKg(splitTot(sp))}</b></div></div>
       <input type="hidden" id="ld${i}" data-a="load" value="${fmtKg(splitTot(sp))}">
       ${co.load != null && !co.none ? `<div class="hint">Coach: ${fmtKg(co.load)} kg total. Change goes on <b>Begin</b> (stretch hardest).</div>` : ""}${tog}`; })()}
@@ -4019,6 +4024,17 @@ function regionPlan(w) {
    Search hides every row whose text (or data-k words) does not hold all the typed words. */
 const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["patch", "Patch Notes"], ["coachlog", "Coach changes"], ["practice", "Practice session"], ["sheetchk", "Sheet check"], ["app", "App and account"], ...(settings.sheetMode !== "own" ? [["friends", "Friends' feedback"]] : [])];
 let meOpen = new Set(ls.get("gl.meOpen", [])), meSubDone = "", meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
+/* RW80 (Kyle 19 Dec): a profile card at the top of You. No level: the app has none. Three counts and the block week. */
+function meCard() {
+  if (!D || !rows.length) return "";
+  const done = rows.filter(loggedSets), sessions = new Set(done.map(x => x.week + "|" + x.day)).size, bests = records().filter(r => r.kind === "best").length;
+  const fullW = w => ["D1", "D2", "D3", "D4", "D5", "D6"].filter(d => dayRows(w, d).length).every(d => dayRows(w, d).every(x => loggedSets(x) > 0 && loggedSets(x) >= x.sets)) && dayRows(w, "D1").length > 0;
+  const cur = (planFor(today0()) || {}).week || 0, mw = maxWeek(); let run = 0; for (let w = fullW(cur) ? cur : cur - 1; w >= 1 && fullW(w); w--) run++;
+  const nm = settings.name || "You", since = dateForIndex(0).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  return `<section class="card mecard" id="mecard"><div class="mct"><i class="mca" aria-hidden="true">${esc(nm[0].toUpperCase())}</i><div><h2>${esc(nm)}</h2><div class="sub">Training with Gym Nut since ${esc(since)}</div></div></div>
+    <div class="kpis"><div class="kpi"><div class="v">${sessions}</div><div class="l">Sessions</div></div><div class="kpi"><div class="v">${run}</div><div class="l">Full weeks in a row</div></div><div class="kpi"><div class="v">${bests}</div><div class="l">Bests this block</div></div></div>
+    ${cur >= 1 && mw >= 1 ? `<div class="mcb"><span>This block</span><i><b style="width:${Math.round(Math.min(1, cur / mw) * 100)}%"></b></i><span>Week ${cur} of ${mw}</span></div>` : ""}</section>`;
+}
 const meSec = (id, sub, body) => `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
 const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
 const chipsRow = (set, opts, cur) => `<div class="chips eq" style="--n:${opts.length}" data-set="${set}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(cur) === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
@@ -4043,6 +4059,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
   ["1.196.0", "2026-12-19", "Setup on a computer asks the same questions as the phone, with your Today screen filling in beside it."],
+  ["1.195.0", "2026-12-19", "You now has a profile card at the top, and the load box shows a Held tag when the coach keeps your load."],
   ["1.194.0", "2026-12-19", "The feedback box shows the kinds again, with a mic in the text box to speak your note."],
   ["1.193.0", "2026-12-19", "You can speak a feedback note instead of typing it, and you no longer need to pick a kind."],
   ["1.192.0", "2026-12-19", "When you change the week in Plan, the whole week slides across as one piece."],
@@ -4174,7 +4191,7 @@ function viewMe() {
     <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
     ${settings.sheetMode === "own" && CFG.feedbackForm ? `<div class="f wide" data-k="error crash reports bug send"><label>Send error reports<span class="u">When the app hits an error, it sends the error text, the screen and the version to the app's maker. No sheet data and no name. At most 3 a day.</span></label>${chipsRow("errReports", [["", "Off"], ["1", "On"]], settings.errReports || "")}</div>` : ""}
     <div class="f" data-k="clear phone shared sold sign out delete"><label>Shared or sold phone<span class="u">Signs out and deletes your settings and data from this phone. Your sheet keeps everything.</span></label><button class="btn alt" type="button" data-act="signoutall">Sign out and clear</button></div>`);
-  $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + h;
+  $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + meCard() + h;
   if (meQ) meFilter();
 }
 /* Colour vision (Kyle 15 Dec, B13: every type gets its own colours). Modes: protan (red-weak), deutan (green-weak),
@@ -4203,6 +4220,7 @@ function meFilter() {
     units.forEach(u => { const t = title + " " + u.textContent.toLowerCase() + " " + (u.dataset.k || ""); const ok = !words.length || words.every(w => t.includes(w)); u.classList.toggle("mhide", !ok); if (ok) hit++; });
     sec.hidden = words.length > 0 && !hit; sec.open = words.length ? hit > 0 : meOpen.has(sec.dataset.ms); if (hit) any = true;
   });
+  const mc = $("mecard"); if (mc) mc.hidden = !!words.length;
   const n = $("meNone"); if (n) { n.hidden = !words.length || any; n.querySelector("b").textContent = meQ; }
 }
 document.addEventListener("input", ev => { if (ev.target.id !== "meQ") return; meQ = ev.target.value; meFilter(); scrollTo(0, 0); });
