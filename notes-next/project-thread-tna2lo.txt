@@ -1,0 +1,1 @@
+Your training type now changes the app: a chip at the top of Train shows it, Strength puts your squat, bench and deadlift on Train and opens Progress on SBD, Cardio moves from Plan to Train with its own part in Progress, and the Lifting type is now called Muscle, the same as in setup.

@@ -2464,8 +2464,27 @@ html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.
 .holdm a[data-trsw] b{color:var(--sc)}.holdm a[data-trsw] b svg[fill=currentColor]{fill:currentColor;stroke:none}
 /* the open type is a filled circle; labels sit on a dark pill so page text behind them does not collide (impeccable critique);
    80 px columns and 92 px rows: closer than before (86 and 98), circles still 22 px apart side by side (Kyle 21:32) */
-.holdm a[data-trsw]{width:78px;left:-39px}.holdm a:focus{outline:none}.trtag{display:block}
+.holdm a[data-trsw]{width:78px;left:-39px}.holdm a:focus{outline:none}
 .holdm a[data-trsw] span{padding:1px 6px;border-radius:6px;background:rgb(0 0 0/.6);white-space:nowrap}
 .holdm a[data-trsw].on b{background:var(--sc);color:var(--card);border-color:var(--sc);box-shadow:3px 3px 0 var(--ink)}
 .holdm.six.on a:nth-child(1){transform:translate(-80px,-98px)}.holdm.six.on a:nth-child(2){transform:translate(0,-98px);transition-delay:.03s}.holdm.six.on a:nth-child(3){transform:translate(80px,-98px);transition-delay:.06s}
 .holdm.six.on a:nth-child(4){transform:translate(-80px,-6px);transition-delay:.09s}.holdm.six.on a:nth-child(5){transform:translate(0,-6px);transition-delay:.12s}.holdm.six.on a:nth-child(6){transform:translate(80px,-6px);transition-delay:.15s}
+
+/* TT13 (Kyle 19 Dec 22:00): the type chip at the top of Train, the Strength SBD card, and the Cardio minutes in Progress */
+.trr{display:flex;flex-direction:column;align-items:flex-end;flex:none}
+.trchip{display:flex;align-items:center;min-height:44px;margin:0;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;font:700 12px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}   /* 44 px tap area */
+.trchip>span.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:14px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 16%,var(--card))}
+.trchip i{width:9px;height:9px;border-radius:50%;background:var(--c)}.trchip b{font-size:10px;opacity:.7}
+.trchip:focus-visible{outline:none}.trchip:focus-visible .pill{outline:3px solid var(--c);outline-offset:2px}
+.sbdnow{display:grid;gap:6px;margin:12px 0;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none}
+.sbdnow .lab{font:700 11px/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.sbdnow .g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sbdnow .g>span{display:grid;gap:2px;padding:6px 8px;border-radius:8px;background:var(--soft);min-width:0}
+.sbdnow .g>span.t{background:color-mix(in srgb,var(--orange) 22%,var(--card))}
+.sbdnow em{font:600 11px Inter,sans-serif;font-style:normal;color:var(--mut);overflow:hidden;text-overflow:ellipsis}
+.sbdnow .g b{font:700 20px/1 "Barlow Condensed",sans-serif}.sbdnow .tst{font:600 13px/1.3 Inter,sans-serif}
+.sbdnow.none b{font-size:15px}
+.cdwk{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;align-items:end;height:120px;margin:10px 0 4px}
+.cdwk span{display:grid;grid-template-rows:1fr auto;height:100%;gap:4px;text-align:center}
+.cdwk{--cc:light-dark(#0B8A90,#19D3DA)}.cdwk i{align-self:end;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--cc) 45%,var(--soft))}.cdwk .now i{background:var(--cc)}
+.cdwk em{font:600 10px Inter,sans-serif;font-style:normal;color:var(--mut)}

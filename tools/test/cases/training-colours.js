@@ -5,7 +5,7 @@ const fs = require("fs"), path = require("path");
 const { open, check } = require("../lib.js");
 const HEX = { lift: ["#FF5A1F", "#FF5A1F"], str: ["#D61F35", "#FF3B4E"], cardio: ["#0B8A90", "#19D3DA"], body: ["#1E8E3E", "#3CCB5A"], iron: ["#9A6B00", "#FFC23D"], grind: ["#8B3FE6", "#A45CFF"] };   // [light, dark]
 const STY = { power: "str", pump: "lift", engine: "cardio", body: "body", iron: "iron", grind: "grind" };   // setup style -> the Train type with the same colour
-const NAME = { lift: "Lifting", str: "Strength", cardio: "Cardio", body: "Calisthenics", iron: "Hybrid", grind: "Conditioning" };
+const NAME = { lift: "Muscle", str: "Strength", cardio: "Cardio", body: "Calisthenics", iron: "Hybrid", grind: "Conditioning" };
 const rgb = h => `rgb(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(", ")})`;
 const STD = "power,pump,engine,body,iron,grind", CVO = "power,pump,iron,body,engine,grind";
 
@@ -40,15 +40,15 @@ check("the gradient ends run light to dark in colour order", CVO.split(",").ever
       await h.ev('(location.hash = "#today", 1)'); await h.page.waitForTimeout(300);
       await h.ev('(holdOpen(document.querySelector("#tabs a[data-r=train]")), 1)'); await h.page.waitForTimeout(450);
       await h.page.click(`.holdm [data-trsw=${t}]`); await h.page.waitForTimeout(500);
-      const s = await h.page.evaluate(() => ({ hash: location.hash, menu: !!document.querySelector(".holdm"), acc: getComputedStyle(document.documentElement).getPropertyValue("--orange").trim(), h1: document.querySelector("#top h1")?.textContent, tag: document.querySelector("#top .trtag")?.textContent || "", tagC: document.querySelector("#top .trtag") ? getComputedStyle(document.querySelector("#top .trtag")).color : "" }));
+      const s = await h.page.evaluate(() => ({ hash: location.hash, menu: !!document.querySelector(".holdm"), acc: getComputedStyle(document.documentElement).getPropertyValue("--orange").trim(), h1: document.querySelector("#top h1")?.textContent, tag: document.querySelector("#top .trchip .nm")?.textContent || "", tagC: document.querySelector("#top .trchip i") ? getComputedStyle(document.querySelector("#top .trchip i")).backgroundColor : "" }));
       await h.ev('(holdOpen(document.querySelector("#tabs a[data-r=train]")), 1)'); await h.page.waitForTimeout(450);
       const m = await h.page.evaluate(() => ({ ic: [...new Set([...document.querySelectorAll(".holdm a[data-trsw]:not(.on) b")].map(b => getComputedStyle(b).color))], on: document.querySelector(".holdm a.on")?.dataset.trsw, fill: document.querySelector(".holdm a.on b") ? getComputedStyle(document.querySelector(".holdm a.on b")).backgroundColor : "" }));
       await h.ev('(holdClose(), 1)');
       const want = rgb(HEX[t][ti]), ok = s.hash === "#train" && !s.menu && await h.ev("settings.trMode") === t && m.on === t && m.ic.length === 1 && m.ic[0] === want && m.fill === want
-        && (t === "cardio" ? s.h1 === "Cardio" : t === "lift" ? !s.tag : s.tag === NAME[t] && s.tagC === want);
+        && s.tag === NAME[t] && s.tagC === want && (t !== "cardio" || s.h1 === "Cardio");
       if (!ok) bad.push([t, s, m, want]);
     }
-    check(`${th}: each of the six hold-menu types opens Train in its colour, names itself and colours every icon`, !bad.length, bad);
+    check(`${th}: each of the six hold-menu types opens Train in its colour, shows its name in the type chip and colours every icon`, !bad.length, bad);
     check(`${th}: no page errors`, !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   }
 
