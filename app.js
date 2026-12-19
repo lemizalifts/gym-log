@@ -4263,7 +4263,7 @@ const PATCH_NOTES = [   // [version, date, note]: newest first; one short senten
 // Kyle 19 Dec 14:52: the Summary groups the notes by what a user does. Rewrite it at each release that adds a user-visible note.
 const PATCH_SUM = [
   "Today: four progress rings, your day as a timeline, and Paste stats, with a prompt to copy into Whoop or another watch app.",
-  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, the colour of your training style with a Lifting and Cardio switch, a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each exercise and each coach line.",
+  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, a Lifting and Cardio switch (Cardio in blue), a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each exercise and each coach line.",
   "Progress: hard sets per muscle this week, your records in one strip, and 14 review cards on your week.",
   "Plan: your days as cards that you hold to move, and plans for Sport and Mobility goals.",
   "Setup: pick your training style and whether to add cardio; your week is built from the muscles you rank first, a computer asks the same questions, and you can start from an Excel file.",
@@ -9651,15 +9651,15 @@ function cardioPlanCard() {
     ${c.testIn != null ? row("Fitness test", c.testIn === 6 ? "This week" : `In ${c.testIn} week${c.testIn === 1 ? "" : "s"}`, "Same session as last time, as hard as you can hold. The app compares the workload.") : ""}</div>
     <p class="hint">Planning numbers from the Conditioning research. The app never stops you doing more.</p></section>`;
 }
-/* Train in the colour of the main training style (Kyle 19 Dec): a Lifting/Cardio switch for everyone with a cardio plan,
+/* Train: Lifting in the app orange, Cardio in the Endurance colour (Kyle 19 Dec 20:55): a Lifting/Cardio switch for everyone with a cardio plan,
    orange and blue like two portals. Cardio shows the plan and the quick log from Plan › Cardio (same handlers). On the Nut
    theme the style colour replaces the accent on Train; other themes keep their own palette and show the switch only. */
 const STYLE_LIGHT = { engine: "#0369A1", body: "#15803D", iron: "#64748B", grind: "#5B6577" };   // darker on light screens, so text in the colour stays readable
 const trSwitchOn = () => !!cardioGoal();
 const trCardio = () => trSwitchOn() && settings.trMode === "cardio";
-const trSwitchHtml = cd => `<div class="trsw" id="trsw" role="tablist" aria-label="Training type">${[["lift", styleOf(styleMain()) && !STYLE_CARDIO[styleMain()] ? styleMain() : "power", "Lifting"], ["cardio", "engine", "Cardio"]].map(([v, k, l]) => { const on = (v === "cardio") === cd; return `<button type="button" role="tab" class="sty-${k} ${on ? "on" : ""}" aria-selected="${on}" data-trsw="${v}">${STYLE_ICON[k]}${l}</button>`; }).join("")}</div>`;
+const trSwitchHtml = cd => `<div class="trsw" id="trsw" role="tablist" aria-label="Training type">${[["lift", "power", "Lifting"], ["cardio", "engine", "Cardio"]].map(([v, k, l]) => { const on = (v === "cardio") === cd; return `<button type="button" role="tab" class="sty-${k} ${on ? "on" : ""}" aria-selected="${on}" data-trsw="${v}">${STYLE_ICON[k]}${l}</button>`; }).join("")}</div>`;
 function trStyleAfter() {
-  const R = document.documentElement, onT = route === "train" && !!D, cd = onT && trCardio(), k = onT ? (cd ? "engine" : styleMain()) : "";
+  const R = document.documentElement, onT = route === "train" && !!D, cd = onT && trCardio(), k = cd ? "engine" : "";   // Lifting keeps the app orange (Kyle 19 Dec 20:55)
   R.classList.toggle("trcardio", cd);
   if ((settings.skin || "nut") === "nut") { if (k && k !== "power") { const c = STYLE_LIGHT[k] ? `light-dark(${STYLE_LIGHT[k]},${styleOf(k)[4]})` : styleOf(k)[4]; R.style.setProperty("--orange", c); R.style.setProperty("--red", c); } else applyAccent(); }
   if (!onT || !trSwitchOn() || !$("view")) return;

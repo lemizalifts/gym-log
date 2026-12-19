@@ -1,1 +1,1 @@
-Setup asks how you like to train, and Train shows your style's colour with a Lifting and Cardio switch.
+Setup asks how you like to train, and Train has a Lifting and Cardio switch.

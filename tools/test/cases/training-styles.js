@@ -35,7 +35,7 @@ const { open, check } = require("../lib.js");
   const t = await open({ settings: st, hash: "#train" }); await t.page.waitForTimeout(600);
   const look = () => t.page.evaluate(() => ({ sw: [...document.querySelectorAll("#trsw button")].map(b => b.textContent.trim() + (b.classList.contains("on") ? "*" : "")).join(), acc: document.documentElement.style.getPropertyValue("--orange").trim(), cd: document.documentElement.classList.contains("trcardio"), h1: document.querySelector("#top h1")?.textContent }));
   const a = await look();
-  check("Train shows the switch, Lifting on, in the Muscle colour (Pump crimson)", a.sw === "Lifting*,Cardio" && a.acc.toUpperCase() === "#E11D48", a);
+  check("Train shows the switch, Lifting on, in the app orange whatever the style", a.sw === "Lifting*,Cardio" && (!a.acc || a.acc.toUpperCase() === "#FF5A1F"), a);
   await t.page.click('#trsw [data-trsw=cardio]'); await t.page.waitForTimeout(500);
   const b = await look();
   check("Cardio turns Train blue and shows the cardio plan", b.cd && /#0EA5C6/i.test(b.acc) && b.h1 === "Cardio" && b.sw === "Lifting,Cardio*", b);
