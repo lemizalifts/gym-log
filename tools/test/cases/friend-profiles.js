@@ -14,6 +14,8 @@ const look = h => h.page.evaluate(() => { const v = document.getElementById('vie
       const friend = p.name !== 'owner', bad = [];
       for (const [w, ht, vp] of [[390, 844, 'phone'], [1440, 900, 'pc']]) { await h.page.setViewportSize({ width: w, height: ht }); await h.page.waitForTimeout(250);
         for (const r of ROUTES) { await h.page.evaluate(x => { location.hash = '#' + x; }, r); await h.page.waitForTimeout(200);
+          // a slow CI runner may still be drawing after 200 ms: wait up to 3 s for text before the check (a blank page still fails)
+          await h.page.waitForFunction(() => (document.getElementById('view')?.innerText || '').trim().length >= 40, null, { timeout: 3000 }).catch(() => {});
           const x = await look(h); if (x.len < 40 || x.bad.length || x.blankDays || x.emptyDays) bad.push(Object.assign({ vp, r }, x)); } }
       check(`${p.name} (${theme}): every page draws with no blank text, blank day buttons or empty days`, !bad.length, bad.slice(0, 3));
       check(`${p.name} (${theme}): no page errors`, !h.errs.length, h.errs.slice(0, 3));
