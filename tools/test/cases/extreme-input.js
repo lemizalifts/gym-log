@@ -86,10 +86,12 @@ const PHONE = [390, 844], PC = [1440, 900];
     h = await open({ now: "2026-12-14T09:00:00", hash: "#plan/build", vp });
     for (const days of [1, 2]) for (const mins of [45, 60]) {
       const r = JSON.parse(await h.ev(`(() => { const p = pbBuild(Object.assign(pbDefaults(), { days: ${days}, mins: ${mins}, exp: "adv", pri: ["Chest", "Back", "Quads"] }));
-        return JSON.stringify({ mins: p.ses.map(s => s.mins), groups: [...new Set(p.ses.flatMap(s => s.ex.map(x => x.group)))], warn: p.warn }); })()`));
+        return JSON.stringify({ mins: p.ses.map(s => s.mins), groups: [...new Set(p.ses.flatMap(s => s.ex.map(x => x.group)))], warn: p.warn, tot: p.tot }); })()`));
       check(`${tag} ${days} day(s), ${mins} min: every session fits`, r.mins.every(m => m <= mins + 5), r);
       check(`${tag} ${days} day(s), ${mins} min: chest, back and quads are kept`, ["Chest", "Back", "Quads"].every(g => r.groups.includes(g)), r.groups);
-      check(`${tag} ${days} day(s), ${mins} min: a sentence says what was left out`, r.warn.some(t => /To fit .* min/.test(t)), r.warn);
+      // Kyle 19 Dec 18:16: short plans keep one exercise per muscle before any muscle goes (Hypertrophy 8.2), so often nothing is left out; when a muscle is, a sentence names it
+      const gone = Object.keys({ Chest: 1, Back: 1, Quads: 1, Hamstrings: 1, Glutes: 1, Shoulders: 1, Biceps: 1, Triceps: 1, Calves: 1, Abs: 1 }).filter(g => !r.groups.includes(g) && r.tot[g] < 2);   // a muscle other lifts train (squats for glutes) is not left out
+      check(`${tag} ${days} day(s), ${mins} min: every muscle left out is named in a sentence`, gone.every(g => r.warn.some(t => /To fit .* min/.test(t) && t.includes(g.toLowerCase()))), { gone, warn: r.warn });
     }
     await h.ev(`(pb = { o: Object.assign(pbDefaults(), { days: 1, mins: 45 }), plan: null }, pb.plan = pbBuild(pb.o), render())`); await W(h, 400);
     const shown = await h.page.evaluate(() => [...document.querySelectorAll(".pbs summary span")].map(e => e.textContent));

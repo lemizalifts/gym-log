@@ -373,3 +373,11 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 .obpc .op-ln{font-size:13px}
 @media (max-height:760px){.obpc .op-tile{min-height:96px}.obpc .op-mx.open h1{font-size:clamp(44px,5.2vw,72px)}}
 @media (prefers-reduced-motion:reduce){.obpc .op-rail,.obpc .op-side,.obpc .op-bg,.obpc .op-opt,.obpc .op-tile,.obpc .op-sw,.obpc .op-sw i,.obpc .op-pill{transition:none}.obpc .op-page>.op-q2>.op-q>*,.obpc .op-page>.op-q2>.op-qa>*{animation:none;opacity:1;transform:none}.obpc .op-page.leaving{display:none}}
+/* Kyle 19 Dec 18:16: check-in boxes must stay readable at every window width and browser zoom. Each section measures its own
+   width: when it is too narrow for label and box side by side (3 sections in a small window, or zoomed in), the label goes above the box */
+html.dsk[data-r=today] #view>details.sec{container-type:inline-size}
+@container (max-width:330px){
+  html.dsk[data-r=today] details.sec .f.tile{grid-template-columns:minmax(0,1fr);row-gap:6px}
+  html.dsk[data-r=today] details.sec .f.tile>input,html.dsk[data-r=today] details.sec .f.tile>.pmrow,html.dsk[data-r=today] details.sec .f.tile>.hm,html.dsk[data-r=today] details.sec .f.tile>select{grid-column:1;width:100%;justify-self:stretch}
+  html.dsk[data-r=today] details.sec .f.tile>.hm{justify-content:flex-start}
+}

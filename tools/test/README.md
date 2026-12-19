@@ -97,6 +97,8 @@ Every other test opens the owner's phone. `friends.js` holds friend profiles (ne
 
 `node tools/preview/build.js <dir>` builds the friend preview: the app's own files, a shim that keeps storage in memory, fixes the clock to the profile's date and refuses every Google request, and a page to pick the profile, phone or computer, light or dark. Publish `<dir>` as an artifact. It never touches a real sheet.
 | friend-personas | 19 Dec friend run: sessions spread over free days, Swap hides lifts already in the session, goals have no order, maintenance at BMI 30+ with Build muscle or Get stronger (Fuel 2.2), PC setup starts on the Suggested focus, 2 quick swaps per lift in built plans |
+| builder-research | 1-2 day plans train every big muscle inside the time picked (Hypertrophy 8.2, 7.3), glute-first plans use squats and RDLs plus hip abduction and say why (Equipment 9.5, 10.7), priority muscles 3x a week only above 12 sets (1.6) |
+| wearable-gate | Paste stats, wearable boxes, HRV and recovery score show only when Me › Wearable is set to a device; fails if a new wearable feature skips hasWearable() |
 
 ## Friend personas
 
