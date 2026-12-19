@@ -2,7 +2,7 @@
    It uses app.js globals (ob, settings, nutriPlan, splitRecs, obFinish ...). */
 window.GN_OBPC = G => {
 "use strict";
-const { $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx } = G;
+const { $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx } = G;
 /* ================= PC SETUP (D43, Kyle 19 Dec) =================
    On a PC (html.dsk) setup uses the wide layout: a rail of answers on the left, the question in the middle, notes beside it,
    and the Today screen filling in on the right as you answer. It asks every question the phone setup asks (all 18 phone
@@ -104,7 +104,7 @@ function obpPage() {
     `<div class="op-fld"><label>Time per session <span class="op-nudge" id="obpSched">${obpSched()}</span></label>${obpOpts("mins", OBP_MINS, G.ob.mins)}</div>`,
     "@" + obpWhy("Why we ask", "Plan only the days you can keep each week. Experience sets how many hard sets you start with and how fast the loads go up."));
   if (k === "plan") { const r = obpRecs(); if (!G.ob.split || (G.ob.split !== "own" && !r.some(x => x[0] === G.ob.split))) G.ob.split = r[0][0];
-    parts.push(kick(6), `<h1>Plans that fit you</h1>`, `<div class="op-splits">${r.map(([id, note], n) => `<button type="button" class="op-split ${G.ob.split === id ? "on" : ""}" data-split="${id}" aria-pressed="${G.ob.split === id}">${n === 0 ? `<em>Best fit for ${G.ob.wdays.length} days</em>` : ""}<b>${SPLITS[id].name}</b><span>${esc(note || SPLITS[id].why)}</span>${obpStrip(id)}</button>`).join("")}<button type="button" class="op-split own ${G.ob.split === "own" ? "on" : ""}" data-split="own" aria-pressed="${G.ob.split === "own"}"><b>I have my own plan</b><span>Build it yourself in Plan, or bring it in from your spreadsheet.</span></button></div>`,
+    parts.push(kick(6), `<h1>Plans that fit you</h1>`, `<div class="op-splits">${r.map(([id, note], n) => `<button type="button" class="op-split ${G.ob.split === id ? "on" : ""}" data-split="${id}" aria-pressed="${G.ob.split === id}">${n === 0 ? `<em>Best fit for ${G.ob.wdays.length} days</em>` : ""}<b>${SPLITS[id].name}</b><span>${esc(note || SPLITS[id].why)}</span>${obpStrip(id)}</button>`).join("")}<button type="button" class="op-split own ${G.ob.split === "own" ? "on" : ""}" data-split="own" aria-pressed="${G.ob.split === "own"}"><b>I have my own plan</b><span>Build it yourself in Plan, or bring it in from your spreadsheet.${ownDays7(G.ob.wdays.length)}</span></button></div>`,
       "@" + obpWhy("How we picked", `<span id="obpWhyP">${obpPlanWhy()}</span>`)); }
   if (k === "start") { const ds = obStarts(), t = today0(); if (!G.ob.start && ds[0]) G.ob.start = isoDay(ds[0]);
     parts.push(kick(7), `<h1>Start, gym and wearable</h1>`,

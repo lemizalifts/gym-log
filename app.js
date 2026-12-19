@@ -5878,6 +5878,8 @@ function splitRecs(exp, days, mins, prio) {
 const WEAR_SRC = ["None", "Whoop", "Garmin", "Fitbit", "Apple Watch", "Other"];
 /* setup asks about a wearable (Kyle 19 Dec 18:53): the answer sets Me › Wearable, so wearable boxes show only to people who have one.
    The tip under the pick says what the app does with it. Phone page "wear" and the PC page "Start and gym" use both. */
+// 7 training days with their own plan: the app places up to 6 sessions a week and keeps 1 rest day (Kyle 19 Dec 19:29)
+const ownDays7 = n => n >= 7 ? " The app plans up to 6 sessions a week and keeps 1 rest day. A 7-day plan is fitted into 6 days when you bring it in." : "";
 const OB_WEAR = [["None", "No wearable", "I don't wear a tracker"], ["Whoop", "Whoop", ""], ["Garmin", "Garmin", ""], ["Fitbit", "Fitbit", ""], ["Apple Watch", "Apple Watch", ""], ["Other", "Other", "Type its name below"]];
 const obWearTip = (w, other) => !w ? "" : w === "None" ? "Today shows only the boxes you fill in yourself. If you get a wearable later, add it in Me › Wearable."
   : WEAR_HOW[w] ? `You can import your ${w} data in Me › Wearable. It fills ${WEAR_HOW[w].fills}. You can also paste each day's numbers on Today.`
@@ -6470,7 +6472,7 @@ function obPage() {
     const strip = id => { const use = ob.wdays.slice(0, SPLITS[id].days); return `<div class="obstrip">${"MTWTFSS".split("").map((l, n) => { const at = use.indexOf(n); return `<i class="${at >= 0 ? "on" : ""}"><small>${l}</small>${at >= 0 ? SPLITS[id].code[at] : ""}</i>`; }).join("")}</div>`; };
     return `${st(0, `<h1>Plans that fit you</h1>`)}${st(1, `<p class="oblead">These fit your goals and week. Pick one.</p>`)}
     ${recs.map(([id, note], n) => st(2 + n, `<button type="button" class="obsplit ${ob.split === id ? "on" : ""}" data-split="${id}">${n === 0 ? `<em>Best fit</em>` : ""}<b>${SPLITS[id].name}</b>${strip(id)}<span>${esc(note || SPLITS[id].why)}</span></button>`)).join("")}
-    ${st(5, `<button type="button" class="obsplit own ${ob.split === "own" ? "on" : ""}" data-split="own"><b>I have my own plan</b><span>Build it yourself in Plan, or bring it in from your spreadsheet.</span></button>`)}`;
+    ${st(5, `<button type="button" class="obsplit own ${ob.split === "own" ? "on" : ""}" data-split="own"><b>I have my own plan</b><span>Build it yourself in Plan, or bring it in from your spreadsheet.${ownDays7(ob.wdays.length)}</span></button>`)}`;
   }
   if (k === "start") {
     const ds = obStarts(), t = today0(), lbl = d => { const n = Math.round((d - t) / dayMs); return n === 0 ? "Today" : n === 1 ? "Tomorrow" : d.toLocaleDateString("en-GB", { weekday: "long" }); };
@@ -6668,7 +6670,7 @@ const obpLoad = () => obpApi ? Promise.resolve(true) : new Promise(res => {
   const s = document.createElement("script"); s.src = "obpc.js?v=" + (CFG.version || "");
   s.onload = () => { try {
     obpApi = window.GN_OBPC({ get ob() { return ob; }, get obInstall() { return obInstall; }, set obInstall(v) { obInstall = v; }, get reduceMotion() { return reduceMotion; },
-      $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, SKINS, SPLITS, SPLIT_DAYS, WDN3,
+      $, esc, ls, settings, dayMs, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3,
       applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx });
     res(true); } catch (e) { res(false); } };
   s.onerror = () => res(false); document.head.append(s); });
@@ -8935,6 +8937,21 @@ async function readPlanTabs() {
   return { weeks: Array.from({ length: 9 }, (_, i) => ({ w: i + 1, deload: false, sessions: ses })) };
 }
 let imp = null;   // { plan, msg }
+/* Kyle 19 Dec 19:29: a plan with more sessions than the app can place (over 6, or over their training days) was a dead end on the
+   import screen. planFold puts the exercises of each extra session into the session with the fewest exercises (picked from week 1, the
+   same in every week), so the weekly sets stay the same. The 6-session limit stays: Hypertrophy 1.6, a 7th day adds no growth at equal sets. */
+const planMax = () => Math.min(6, settings.wdays && settings.wdays.length && start ? settings.wdays.length : 6);
+function planFold(plan, max) {
+  const base = plan.weeks[0].sessions; if (base.length <= max) return plan;
+  const n = base.slice(0, max).map(s => s.ex.length), into = [];
+  for (let i = max; i < base.length; i++) { const k = n.indexOf(Math.min(...n)); into.push(k); n[k] += base[i].ex.length; }
+  return Object.assign({}, plan, { weeks: plan.weeks.map(W => { const ss = W.sessions.slice(0, max).map(x => Object.assign({}, x, { ex: x.ex.slice() }));
+    W.sessions.slice(max).forEach((x, j) => { const h = ss[into[j]]; if (!h) return;
+      // the same lift on both days: one row with the sets added (a row holds up to REPS.length sets), else a row of its own
+      for (const e of x.ex) { const k = h.ex.findIndex(y => y.name === e.name); if (k >= 0 && (+h.ex[k].sets || 0) + (+e.sets || 0) <= REPS.length) h.ex[k] = Object.assign({}, h.ex[k], { sets: (+h.ex[k].sets || 0) + (+e.sets || 0) }); else h.ex.push(e); }
+      h.name = h.name + " + " + x.name; });
+    return Object.assign({}, W, { sessions: ss }); }) });
+}
 function viewImport() {
   const own = settings.sheetMode === "own";
   if (!imp && own && (settings.planTabs || []).length) { imp = { msg: "Reading your plan…" }; readPlanTabs().then(p => { imp = { plan: p, msg: p ? "" : "No exercises found in your plan tabs." }; if (route === "plan" && subRoute === "import") render(); }).catch(e => { imp = { msg: "Could not read your sheet: " + (e.msg || e.code || "error") }; render(); }); }
@@ -8948,9 +8965,10 @@ function viewImport() {
     ${imp && imp.msg ? `<p class="fx">${esc(imp.msg)}</p>` : ""}</section>
     ${impPreview(p, chk)}`;
 }
-const impPreview = (p, chk) => p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(newDayName("D" + planDays(p.weeks[0].sessions)[si], p.weeks[0].sessions.length))} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b><span>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}</span></div>`).join("")}</div></section>`).join("")}
-      <section class="card">${chk.err ? `<p class="msg warn">${esc(chk.err)}</p>` : `${chk.warn.map(t => `<p class="msg warn">${esc(t)}</p>`).join("")}<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>`  : "";
+const impPreview = (p, chk) => p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(si >= planMax() ? "Extra day" : newDayName("D" + planDays(p.weeks[0].sessions)[si], p.weeks[0].sessions.length))} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b> <span>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}</span></div>`).join("")}</div></section>`).join("")}
+      <section class="card">${chk.err ? `<p class="msg warn">${esc(chk.err)}</p>${p.weeks[0].sessions.length > planMax() ? `<p class="sub">The app can add the exercises of the extra day${p.weeks[0].sessions.length - planMax() > 1 ? "s" : ""} to the day with the fewest exercises. Your weekly sets stay the same.</p><button type="button" class="btn full" data-act="impfold">Fit it into ${planMax()} day${planMax() > 1 ? "s" : ""}</button>` : ""}` : `${chk.warn.map(t => `<p class="msg warn">${esc(t)}</p>`).join("")}<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>`  : "";
 document.addEventListener("click", async ev => {
+  const f = ev.target.closest("[data-act=impfold]"); if (f) { ev.stopImmediatePropagation(); if (imp && imp.plan) { imp.plan = planFold(imp.plan, planMax()); haptic("tap"); render(); } return; }
   const b = ev.target.closest("[data-act=impscan],[data-act=impuse],[data-act=pbuse]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = null; return render(); }
   const plan = b.dataset.act === "pbuse" ? pb && pb.plan : imp && imp.plan, out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
