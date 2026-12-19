@@ -2165,3 +2165,17 @@ html.dsk .tabs .tpill{display:none}
 /* RW71: the old plan week leaves as one piece while the new week slides in */
 .wkghost{position:absolute;overflow:hidden;pointer-events:none;z-index:1}
 html.wksl{overflow-x:clip}
+
+/* Voice note in the feedback box (19 Dec) */
+#fbsheet .fbmic{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:600 16px/1.2 inherit;text-align:left}
+#fbsheet .fbmic i{flex:0 0 46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--acc,#FF5A1F);color:#fff}
+#fbsheet .fbmic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#fbsheet .fbmic.on{border-color:var(--acc,#FF5A1F)}
+#fbsheet .fbmic.on i{animation:fbpulse 1.2s ease-out infinite}
+@keyframes fbpulse{0%{box-shadow:0 0 0 0 rgba(255,90,31,.55)}100%{box-shadow:0 0 0 14px rgba(255,90,31,0)}}
+@media (prefers-reduced-motion:reduce){#fbsheet .fbmic.on i{animation:none}}
+#fbsheet .fbsay{margin:8px 2px 0;font-size:13px;color:var(--mut)}
+#fbsheet .fbpick{display:flex;align-items:baseline;gap:8px;margin:8px 2px 0;font-size:13px}
+#fbsheet .fbpick span{color:var(--mut)}
+#fbsheet .fbkinds{margin-top:8px}
+#fbsheet .fbkinds[hidden]{display:none}

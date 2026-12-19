@@ -7,6 +7,6 @@ const { open, check } = require('../lib.js'); const fs = require('fs'), path = r
   const h = await open({ hash: '#today' });
   check('Today shows the line to a person who was here before', await h.page.evaluate(() => /privacy page changed/i.test(document.querySelector('.privline')?.innerText || '')));
   await h.page.evaluate(() => document.querySelector('.privline .x').click()); await h.page.waitForTimeout(300);
-  check('closing it hides it for good', await h.page.evaluate(() => !document.querySelector('.privline')) && JSON.parse(await h.ev('JSON.stringify(ls.get("gl.privacySeen"))')) === '2026-12-17');
+  check('closing it hides it for good', await h.page.evaluate(() => !document.querySelector('.privline')) && JSON.parse(await h.ev('JSON.stringify(ls.get("gl.privacySeen"))')) === '2026-12-19');   // spec change 19 Dec: privacy page adds the voice note line
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
