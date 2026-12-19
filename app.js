@@ -8638,12 +8638,19 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
     const s = at(w).sessions[sl.si], x = (s && s.ex[sl.xi]) || sl.x;
     log.push([w, sl.code, x.name, x.sets, String(x.reps), String(x.rir ?? "")]); logX.push([stripTags(x.name), k + 1, STAGE_G[x.group || guessGroup(x.name)] || 4]);
   });
+  const libRows = [], have = new Set(lib.map(e => e.name.toLowerCase())); let li = 0;
+  for (const sl of order) { const plain = stripTags(sl.x.name); if (have.has(plain.toLowerCase())) continue; have.add(plain.toLowerCase());
+    while ((D.lib || [])[li] && D.lib[li][0]) li++; if (LIB0 + li > LIBN) break;
+    const g = sl.x.group || guessGroup(sl.x.name), m = catMatch(plain) || lib.find(v => v.name === libMatch(plain));
+    libRows.push([li++, plain, m ? m.cred.slice() : MUSC.map((_, c) => (PB_GROUPS[g] || []).includes(c) ? 1 : 0)]); }
   while (prog.length < PLAN_MAXROWS) prog.push(Array(39).fill(""));
   while (log.length < LOG_ROWS) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
   const used = new Set(order.map(sl => sl.code));
   const daily = (D.daily || []).map((_, i) => { if (i < 4) return ["Rest"]; const q = planFor(dateForIndex(i)); return [q && q.week > 0 && used.has(q.code) ? q.code : "Rest"]; });
   await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []),
-    { range: "Program!A5:AM45", values: prog }, { range: "Log!A5:F398", values: log }, { range: "Log!AA5:AC398", values: logX }, { range: `Daily!F6:F${5 + daily.length}`, values: daily }] });
+    { range: "Program!A5:AM45", values: prog }, { range: "Log!A5:F398", values: log }, { range: "Log!AA5:AC398", values: logX }, { range: `Daily!F6:F${5 + daily.length}`, values: daily },
+    ...libRows.flatMap(([i, n, c]) => [{ range: `Library!A${LIB0 + i}`, values: [[textSafe(n)]] }, ...libCredRanges(LIB0 + i, c)])] });
+  for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (D.lib = D.lib || [])[i] = v; }
   settings.planDays = base.sessions.length; saveSettings(); if (opt.done) opt.done();
   await loadAll();
   return chk.warn;
