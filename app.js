@@ -958,7 +958,6 @@ function hoursIn(v) {
   if (m) return String(Math.round((+m[1] + +m[2] / 60) * 100) / 100);
   const n = num(s); return n == null ? null : String(n);
 }
-const hoursOut = v => { const n = num(v); if (n == null) return ""; const h = Math.floor(n), m = Math.round((n - h) * 60); return h + ":" + String(m).padStart(2, "0"); };
 
 const sessLabel = c => INTRO[c] ? "Intro " + c.slice(1) : (sessNames[c] ? sessNames[c].split(" - ")[0] : c);
 function field(i, f) {
@@ -1085,7 +1084,6 @@ const PASTE_F = [   // column, words that name it (most specific first), context
 const pasteType = col => (Object.values(F).flat().find(f => f[0] === col) || [])[3] || (col === "AX" ? "int" : "num");
 const PASTE_NM = { AX: "Steps", AT: "Workout calories", K: "Food calories", AQ: "Workout duration", AO: "Day strain", AY: "Wearable stress" };
 const pasteName = col => PASTE_NM[col] || (Object.values(F).flat().find(f => f[0] === col) || [, col])[1];
-const PASTE_SECT = { AP: "training", AQ: "training", AR: "training", AS: "training", AT: "training", AU: "training", AV: "training" };
 // one value as the Daily field wants it, or null
 function pasteVal(col, raw) {
   const t = ["AU", "AV"].includes(col) ? "num" : pasteType(col), s = String(raw).trim();   // zone minutes keep their decimal, as the sheet does
@@ -5025,7 +5023,6 @@ function finRow(x) {
 document.addEventListener("change", ev => { const i = ev.target.closest && ev.target.closest("[data-fnum]"); if (!i) return; const cardEl = i.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], t = i.dataset.fnum, v = Math.max(0, Math.min(+i.dataset.max || 99, Math.round(num(i.value) || 0))), f = String(x.flag || "").split(/\s+/).filter(Boolean).filter(z => !new RegExp("^" + t + "\\d").test(z));
   x.flag = (v ? [...f, t + v] : f).join(" "); keepTyped(cardEl, () => { cardEl.outerHTML = card(x, rows.indexOf(x)); }, x); writeLog(x, "flags"); });   // drawn again so the rest-pause badge shows; typed reps stay
-function rollSnap() { document.querySelectorAll(".roll").forEach(r => { const on = r.querySelector(".on") || r.children[r.dataset.roll === "SH" ? 9 : 2]; if (on) r.scrollLeft = on.offsetLeft - r.clientWidth / 2 + on.offsetWidth / 2; }); }
 /* TR6 (lab 2): after a swap the card turns over once, so the change of exercise is seen and not missed */
 function swapFlip(x) {
   if (reduceMotion) return;
@@ -6523,7 +6520,6 @@ const TIER_SKIN = {
   varsity: ["#A7A99F", "#4A7BB7", "#3FA27A", "#C9A44C", "#B3243A", "#6B3FA0"],
   arcade: ["#6A5A9A", "#00F0FF", "#39FF14", "#FFE600", "#FF3CAC", "#FF9100"]
 };
-const TIER_TRI = ["#2A0A3A", "#6A1B5A", "#A8325A", "#DB5A4A", "#F49A6C", "#FDE0C0"];   // blue-yellow type: a dark-to-light ramp on the red axis, which that type sees well
 function applyTierColours() { const own = TIER_SKIN[settings.skin] || TIER_SKIN.nut, m = cvMode(); const p = ["protan", "deutan"].includes(m) ? own.map((c, i) => i === 5 ? "#2B2B2B" : c) : m === "tritan" ? own : m ? TIER_CVD : own; TIERS.forEach((t, i) => t[2] = p[i]); }   // B13 rework: own colours, swap only what the type cannot see
 const SG = [["Chest", [0, 1]], ["Shoulders", [8, 9, 10]], ["Back", [11, 12]], ["Traps", [13]], ["Biceps", [14]], ["Triceps", [15, 16]], ["Forearms", [17]], ["Abs", [18]], ["Quads", [2, 3]], ["Hamstrings", [4]], ["Glutes", [6]], ["Adductors", [5]], ["Calves", [7]]];
 function tierOf(s) {
@@ -6621,7 +6617,6 @@ function liftInfo(key) {
    Per set a spread (curve + RIR error); per session the best set; sessions blended on ln(e1RM), shown as a range.
    Machine leverage is NOT in here; it stays in the score's sigma. Numbers: rules.js (tools/make-rules.py). */
 const E1R = () => RULES().e1 || {};
-const LOWER_RX = /squat|leg press|lunge|split|step-?up|dead ?lift|\brdl\b|romanian|good ?morning|hip thrust|glute|leg ext|leg curl|hamstring|calf|adduct|abduct|hack|pendulum|nordic|kickback/i;
 // curve family of a lift: from its standard key (research key_to_family), else by name, else the main curve
 function e1Fam(n, st) {
   const R = E1R(), kf = R.keyFam || {}, key = st && st.variant ? (stdOf(st.variant.parent) || {}).key : st && st.key;
@@ -7313,7 +7308,6 @@ document.addEventListener("click", ev => {
    session are stored, so reopening it shows the same lines. Reference values and their sources: FACTS.md. */
 // [singular, plural, kg, theme, how to say "one", region]. Region "w" = known worldwide; "gb", "us", "in" = local extras
 // that only users in that country see (Kyle 15 Dec: a user in India or the US may not know Big Ben or Loch Ness).
-const eqI = a => a.map(([s, p, v, th, one, rg]) => ({ s, p, v, th, one, rg: rg || "w" }));
 // Things and sentence formulas live in facts.js (window.GN_FACTS), so they can grow to thousands with no code change.
 const FX = window.GN_FACTS || { things: "", templates: [] };
 const ALL = FX.things.split("\n").map(r => r.trim()).filter(Boolean).map(r => { const p = r.split("|"); return { s: p[0], p: p[1], v: +p[2], k: p[3] || "o", rg: p[4] || "w", one: p[5] || 0, th: p[0] }; }).filter(it => it.v > 0);
@@ -8105,7 +8099,6 @@ document.addEventListener("click", async ev => {
 });
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=demoremove]"); if (!b) return; saveMach(b.dataset.n, { 5: "" }); $("demosheet")?.classList.remove("on"); render(); });
 /* ================= PROGRESS PHOTOS in your own Google Drive (drive.file: the app sees only files it made) ================= */
-const DRIVE = "https://www.googleapis.com/auth/drive.file";
 async function gfetch(url, opt = {}) {
   if (PRACTICE && opt.method && opt.method !== "GET") return new Response("{}");
   const t = token(20); if (!t) throw { code: "auth" };
@@ -9075,19 +9068,7 @@ async function cardioTab() {   // make the tab once, the first time someone save
   await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Cardio!A1:J1", values: [CARDIO_HEAD] }] });
   D.cardio = [];
 }
-/* steps chart (1.36.0): y axis with round step counts and the goal line, x axis with the days; tap a day to see its count */
 let cdSel = -1;
-function stepChart(days, g) {
-  const top = Math.max(g, ...days.map(d => d.v)) * 1.1, unit = top > 20000 ? 10000 : top > 8000 ? 5000 : 2000, max = Math.ceil(top / unit) * unit;
-  const ticks = []; for (let v = 0; v <= max; v += unit) ticks.push(v);
-  const k = (v => v >= 1000 ? (v / 1000) + "k" : String(v)), sel = days[cdSel];
-  return `<div class="cdchart" role="group" aria-label="Steps, last 7 days">
-    <div class="cdy" aria-hidden="true">${ticks.map(v => `<span style="bottom:${100 * v / max}%">${k(v)}</span>`).join("")}</div>
-    <div class="cdplot">${ticks.map(v => `<i class="cdgrid" style="bottom:${100 * v / max}%"></i>`).join("")}<i class="cdgoal" style="bottom:${100 * g / max}%"><b>Goal</b></i>
-      ${days.map((d, j) => `<button type="button" data-cdday="${j}" class="${d.v >= g ? "ok" : ""} ${j === cdSel ? "on" : ""}" aria-pressed="${j === cdSel}" aria-label="${esc(fmtDate(d.dt))}: ${d.v.toLocaleString("en-GB")} steps"><i style="height:${Math.min(100, 100 * d.v / max)}%"></i></button>`).join("")}</div>
-    <div class="cdx" aria-hidden="true">${days.map((d, j) => `<span class="${j === cdSel ? "on" : ""}">${d.dt.toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 2)}</span>`).join("")}</div></div>
-    <div class="cdread" aria-live="polite">${sel ? `<b>${sel.v.toLocaleString("en-GB")} steps</b> ${esc(fmtDate(sel.dt))}${sel.v >= g ? " · goal met" : sel.v ? " · " + (g - sel.v).toLocaleString("en-GB") + " short of the goal" : ""}` : `<span class="sub">Tap a day to see its steps.</span>`}</div>`;
-}
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-cdday]"); if (!b) return; const j = +b.dataset.cdday; cdSel = cdSel === j ? -1 : j; haptic && haptic("tap"); render(); });
 /* Cardio page (1.71.0, Kyle's pick "C: week strip and quick log", 14 Dec): one 7-day strip shows steps (bar against the
    goal) and cardio minutes (tag) together; the log is type tiles, one-tap minute presets and a 3-part effort switch.
