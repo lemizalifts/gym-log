@@ -3,7 +3,7 @@ const CACHE = "gymnut-v229";
 const SHELL = ["./", "./index.html", "./app.css", "./desktop.css", "./app.js", "./body.js", "./exercises.js", "./standards.js", "./rules.js", "./comp.js", "./gem.js", "./pfx.js", "./facts.js", "./obpc.js", "./config.js", "./manifest.webmanifest",
   "./icons/apple-touch-icon.png", "./icons/favicon-32.png", "./icons/mark.svg", "./icons/lockup.svg", "./icons/icon-192.png", "./fonts/barlow-condensed-latin-600-normal.woff2",
   "./fonts/barlow-condensed-latin-700-normal.woff2", "./fonts/inter-latin-400-normal.woff2",
-  "./fonts/inter-latin-500-normal.woff2", "./fonts/inter-latin-600-normal.woff2", "./fonts/dela-gothic-one-latin-400-normal.woff2"];
+  "./fonts/inter-latin-500-normal.woff2", "./fonts/inter-latin-600-normal.woff2", "./fonts/dela-gothic-one-latin-400-normal.woff2", "./fonts/space-mono-latin-700-normal.woff2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 // SC1: on weak signal a request can hang for a long time before it fails. After 2.5 seconds the phone's copy is used;
