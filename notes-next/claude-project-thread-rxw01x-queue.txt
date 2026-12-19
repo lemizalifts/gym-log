@@ -1,0 +1,1 @@
+Record names on small phones are no longer cut off, and the plan builder says plainly what Use as my plan does.

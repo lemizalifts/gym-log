@@ -2126,6 +2126,9 @@ html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:no
 .recstrip .c em{font-style:normal;font-size:10.5px;line-height:1.2;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .recstrip .c b{font-size:14px;line-height:1.2;white-space:nowrap}.recstrip .c small{font-weight:400;font-size:10.5px;color:var(--mut)}
 .recstrip>i{font-style:normal;color:var(--mut)}
+/* small phones: names wrap to 2 lines instead of being cut, 2 records instead of 3, the Records label keeps only its icon */
+.recstrip .c em{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+@media (max-width:419px){.recstrip>.c:nth-child(4){display:none}.recstrip .lab{font-size:0;gap:0}.recstrip .lab svg{width:18px;height:18px}}
 /* Progress 2: a new badge is a small tab that drops from the top edge; taps go through it */
 #bdtoast{top:0;gap:6px;max-width:92vw;padding:calc(env(safe-area-inset-top,0px) + 5px) 12px 6px;border-top:0;border-radius:0 0 10px 10px;box-shadow:0 3px 0 var(--ink);pointer-events:none;white-space:nowrap;transform:translate(-50%,-110%)}
 #bdtoast i{font-size:13px}#bdtoast.on i{animation:none}
