@@ -4610,6 +4610,7 @@ document.addEventListener("click", async ev => {
   if (act === "privseen") { ls.set("gl.privacySeen", PRIVACY_AT); if (b.tagName !== "A") render(); else setTimeout(render, 300); return; }
   if (act === "pracno") { ls.set("gl.practiceAsked", 1); render(); return; }
   if (act === "pracend") { endPractice(); return; }
+  if (act === "finish" && !dayRows(week, day).some(loggedSets)) { if (!b.nextElementSibling?.matches(".msg")) b.insertAdjacentHTML("afterend", `<p class="msg warn">No sets are logged in this session, so there is nothing to finish yet.</p>`); return; }
   if (act === "finish") { pracTick("fin"); const f = ls.get("gl.fin", {}); f[sessKey()] = 1; ls.set("gl.fin", f); sdOpen.delete(sessKey()); nutshell(); render(); return; }
   if (act === "sdopen") { sdOpen.add(sessKey()); curEx = +b.dataset.k || 0; render(); return; }
   if (act === "sdback") { sdOpen.delete(sessKey()); render(); window.scrollTo(0, 0); return; }
@@ -4725,6 +4726,7 @@ document.addEventListener("click", async ev => {
       x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
+    if (x.week > Math.max(1, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1)) { flash(setEl, `Week ${x.week} starts on ${fmtDate(dateForIndex(x.week * 7 - 3))}. You can log its sets from that day.`); return; }
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Reps must be whole numbers"); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
     const lv = ld.value.trim().replace(",", ".");   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
@@ -6022,7 +6024,7 @@ function planFromHistory(rows) {
     const wd = +Object.entries(s.wd).sort((a, b) => b[1] - a[1])[0][0];
     return { name: s.name, day: wd >= 1 && wd <= 6 ? WDN[wd] : "", count: s.dates.size, ex: order.map(e => {
       const lo = q(e.reps, .25), hi = q(e.reps, .75), rpe = med(e.rpe);
-      return { name: e.name, sets: Math.max(1, Math.min(10, Math.round(med(Object.values(e.sets))))), reps: lo === hi ? String(lo) : lo + "-" + hi, rir: rpe != null ? String(Math.max(0, Math.round(10 - rpe))) : "1-2", group: guessGroup(e.name) };
+      return { name: e.name, sets: Math.max(1, Math.min(REPS.length, Math.round(med(Object.values(e.sets))))), reps: lo === hi ? String(lo) : lo + "-" + hi, rir: rpe != null ? String(Math.max(0, Math.round(10 - rpe))) : "1-2", group: guessGroup(e.name) };
     }) };
   }).filter(s => s.ex.length);
   if (!list.length) return null;
@@ -7780,7 +7782,7 @@ function openPlanEdit(code, plain) {
 const PE_REPS = /^([1-9]\d?)(\s*[-–]\s*([1-9]\d?))?$/, PE_RIR = /^([0-5])(\s*[-–]\s*([0-5]))?$/;
 function peBad(val, v) {
   const ok = (k, f) => val[k] === undefined || val[k] === String(v[k] ?? "").trim() || f(val[k]);
-  if (![6, 7, 8, 9, 10].every(k => ok(k, t => /^\d$/.test(t) && +t <= 8))) return "Enter sets from 0 to 8 in each box.";
+  if (![6, 7, 8, 9, 10].every(k => ok(k, t => /^\d$/.test(t) && +t <= REPS.length))) return "Enter sets from 0 to 5 in each box. The Log has room for 5 sets an exercise.";
   if (!ok(11, t => { const m = t.match(PE_REPS); return m && (!m[3] || +m[3] >= +m[1]); })) return "Enter reps as one number or a range, for example 10 or 8-12, from 1 to 99.";
   if (!ok(12, t => { const m = t.match(PE_RIR); return m && (!m[3] || +m[3] >= +m[1]); })) return "Enter RIR as one number or a range from 0 to 5, for example 2 or 1-2.";
   return "";
@@ -7788,7 +7790,7 @@ function peBad(val, v) {
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-pedit],[data-pe],[data-act=peclose],[data-act=pesave]"); if (!b) return;
   if (b.dataset.pedit) { const [c, p] = b.dataset.pedit.split("|"); return openPlanEdit(c, p); }
-  if (b.dataset.pe) { const inp = b.closest(".pe").querySelector("input"); inp.value = Math.max(0, Math.min(8, (parseInt(inp.value) || 0) + +b.dataset.d)); return; }
+  if (b.dataset.pe) { const inp = b.closest(".pe").querySelector("input"); inp.value = Math.max(0, Math.min(REPS.length, (parseInt(inp.value) || 0) + +b.dataset.d)); return; }
   if (b.dataset.act === "peclose") return $("planedit")?.classList.remove("on");
   if (b.dataset.act === "pesave") {
     const body = b.closest("[data-pi]"), i = +body.dataset.pi, v = D.prog[i], old = [v[11], v[12]], val = {};
@@ -8608,10 +8610,13 @@ function planCheck(plan, force) {
   if (slots > PLAN_MAXROWS) return { err: `The app holds up to ${PLAN_MAXROWS} exercises a week. This plan has ${slots}.` };
   let weeks = plan.weeks.length; if (weeks * slots > LOG_ROWS) { weeks = Math.floor(LOG_ROWS / slots); warn.push(`Only the first ${weeks} weeks fit.`); }
   if (!force && rows.some(x => x.week > 0 && loggedSets(x))) return { err: "You have already logged sets in this block. Finish it first; a new plan starts a new block." };
+  // Hypertrophy 2026.1 §1.1: practical ranges top out at 25-35 sets for a priority muscle; 40-52 have not reliably beaten ~30
+  const top = {}; plan.weeks.forEach(W => { const t = {}; W.sessions.forEach(s => s.ex.forEach(x => { const g = x.group || guessGroup(x.name); t[g] = (t[g] || 0) + (+x.sets || 0); })); for (const g in t) top[g] = Math.max(top[g] || 0, t[g]); });
+  for (const g in top) if (g !== "Other" && top[g] > 35) warn.push(`${g} gets ${top[g]} sets a week. The research ranges go up to 35 sets a week for one muscle, and more has not been shown to build more muscle.`);
   return { warn, weeks, slots };
 }
 const planClean = plan => ({ weeks: (plan.weeks || []).map(W => Object.assign({}, W, { sessions: (W.sessions || []).map(s => Object.assign({}, s, {
-  ex: (s.ex || []).filter(x => String(x.name ?? "").trim()).map(x => Object.assign({}, x, { name: String(x.name).trim(), sets: Math.max(1, Math.min(10, parseInt(x.sets) || 1)) })) })) })) });
+  ex: (s.ex || []).filter(x => String(x.name ?? "").trim()).map(x => Object.assign({}, x, { name: String(x.name).trim(), sets: Math.max(1, Math.min(REPS.length, parseInt(x.sets) || 1)) })) })) })) });
 async function writePlan(plan, opt) {   // opt (Start next block): force = sets are logged, extra = more ranges for the same write, done() = called when the write is in
   opt = opt || {}; plan = planClean(plan); const chk = planCheck(plan, opt.force); if (chk.err) throw { code: "plan", msg: chk.err };
   const base = plan.weeks[0], days = planDays(base.sessions), lib = libList();
@@ -8668,7 +8673,7 @@ async function readPlanTabs() {
       let sets = num(r[cSet]), reps = cReps >= 0 ? String(r[cReps] ?? "").trim() : "";
       const sx = reps.match(/^(\d+)\s*[x×]\s*(\d+(?:\s*[-–]\s*\d+)?)$/i); if (sx && !sets) { sets = +sx[1]; reps = sx[2]; }
       const rpe = cRpe >= 0 ? num(r[cRpe]) : null, rir = cRir >= 0 ? String(r[cRir] ?? "").trim() : rpe != null ? String(Math.max(0, Math.round(10 - rpe))) : "";
-      cur.ex.push({ name, sets: Math.max(1, Math.min(10, Math.round(sets || 3))), reps: reps || "8-12", rir: rir || "1-2", group: guessGroup(name) });
+      cur.ex.push({ name, sets: Math.max(1, Math.min(REPS.length, Math.round(sets || 3))), reps: reps || "8-12", rir: rir || "1-2", group: guessGroup(name) });
     }
   });
   const ses = sessions.filter(s => s.ex.length);
@@ -8690,7 +8695,7 @@ function viewImport() {
     ${impPreview(p, chk)}`;
 }
 const impPreview = (p, chk) => p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(wdName("D" + planDays(p.weeks[0].sessions)[si]))} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b><span>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}</span></div>`).join("")}</div></section>`).join("")}
-      <section class="card">${chk.err ? `<p class="msg warn">${esc(chk.err)}</p>` : `<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>`  : "";
+      <section class="card">${chk.err ? `<p class="msg warn">${esc(chk.err)}</p>` : `${chk.warn.map(t => `<p class="msg warn">${esc(t)}</p>`).join("")}<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>`  : "";
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=impscan],[data-act=impuse],[data-act=pbuse]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = null; return render(); }
@@ -8826,8 +8831,15 @@ function pbBuild(o) {
     });
     // time cap at the peak: trim the last isolation sets (never below 2), then report
     const est = () => 8 + s.ex.reduce((a, x) => a + x.peak * (restSec(x.rest) / 60 + 0.75), 0);
+    s.ex.forEach(x => x.top = x.peak);
     let guard = 60; while (est() > o.mins && guard-- > 0) { const c = s.ex.slice().reverse().find(x => !x.comp && x.peak > 2) || s.ex.slice().reverse().find(x => x.peak > 2); if (!c) break; c.peak--; }
-    s.mins = Math.round(est()); if (s.mins > o.mins + 5) warn.push(`${s.name} needs about ${s.mins} min at the peak. Add a day or pick fewer priorities.`);
+    // still too long (e.g. 1-2 day plans): leave out exercises, other muscles first, then a priority muscle's extra ones; then give sets back while they fit
+    const n0 = s.ex.length, g0 = new Set(s.ex.map(x => x.group));
+    while (est() > o.mins) { const c = s.ex.slice().reverse().find(x => !priG.has(x.group)) || s.ex.slice().reverse().find(x => s.ex.filter(y => y.group === x.group).length > 1); if (!c) break; s.ex.splice(s.ex.indexOf(c), 1); }
+    for (let x; (x = s.ex.find(y => y.peak < y.top)) && est() + restSec(x.rest) / 60 + 0.75 <= o.mins;) x.peak++;
+    const lost = [...g0].filter(g => !s.ex.some(x => x.group === g)).map(g => g.toLowerCase());
+    if (s.ex.length < n0) warn.push(`To fit ${o.mins} min, ${s.name} has ${s.ex.length} exercises in place of ${n0}${lost.length ? ` and no ${lost.length > 1 ? lost.slice(0, -1).join(", ") + " or " + lost[lost.length - 1] : lost[0]} work` : ""}. Add a day or pick a longer session to train more.`);
+    s.mins = Math.round(est()); if (s.mins > o.mins + 5) warn.push(`${s.name} needs about ${s.mins} min at the peak, more than the ${o.mins} min you picked. Add a day or pick fewer priorities.`);
   });
   tot = fract();
   Object.keys(PB_GROUPS).forEach(g => { if (tot[g] > peak[g] * 1.3 && !all().some(x => x.group === g)) warn.push(`${g} get about ${Math.round(tot[g])} sets a week from compound lifts alone (target ${peak[g]}), so no direct ${g.toLowerCase()} work is added.`); });
@@ -8946,7 +8958,7 @@ function nbParse(v) {
     const w = parseInt(r[0]), name = String(r[3] || "").trim(); if (!w || !name) continue;
     let W = weeks.find(z => z.w === w); if (!W) weeks.push(W = { w, deload: /deload/i.test(String(r[0])), sessions: [] });
     const code = String(r[1] || "").trim() || "D1"; let S = W.sessions.find(z => z.code === code); if (!S) W.sessions.push(S = { code, name: String(r[2] || code).trim(), ex: [] });
-    S.ex.push({ name, sets: Math.max(1, Math.min(10, parseInt(r[4]) || 1)), reps: String(r[5] ?? "").trim(), rir: String(r[6] ?? "").trim(), rest: String(r[7] || "").trim(), group: String(r[8] || "").trim() || undefined });
+    S.ex.push({ name, sets: Math.max(1, Math.min(REPS.length, parseInt(r[4]) || 1)), reps: String(r[5] ?? "").trim(), rir: String(r[6] ?? "").trim(), rest: String(r[7] || "").trim(), group: String(r[8] || "").trim() || undefined });
   }
   weeks.sort((a, b) => a.w - b.w);
   if (!weeks.length || weeks.some((W, i) => W.w !== i + 1)) return null;
