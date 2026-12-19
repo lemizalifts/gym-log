@@ -2332,6 +2332,98 @@ html[data-motion=less] :is(.holdm a,.holds,.holdh,.holdg,.tabs a.holding svg){tr
 #obWearO{margin-top:12px;font-size:24px;text-align:left}#obWearO.hide,.obtip.hide{display:none}
 .obtip{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15px;line-height:1.4;color:var(--ink)}
 .obtip b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc,var(--mut));margin-bottom:3px}
+/* ===== motion lab 3 "traintoday" (mo-*) ===== */
+/* BG1 chalk dust: very faint specks drift up behind the Train cards; one fixed layer, transform only */
+html.mo-train body::before{content:"";position:fixed;left:0;right:0;top:0;height:calc(100% + 90px);z-index:-1;pointer-events:none;
+  background:radial-gradient(circle,color-mix(in srgb,var(--ink) 9%,transparent) 1px,transparent 1.6px) 7px 11px/61px 90px,radial-gradient(circle,color-mix(in srgb,var(--ink) 7%,transparent) .8px,transparent 1.4px) 31px 53px/97px 90px,radial-gradient(circle,color-mix(in srgb,var(--ink) 6%,transparent) 1.2px,transparent 1.8px) 79px 29px/149px 90px;
+  animation:mo-chalk 40s linear infinite;will-change:transform}
+@keyframes mo-chalk{to{transform:translateY(-90px)}}
+/* TN5: a line under "Add a set" shrinks over the 5 s after a set is removed */
+/* TN12: the play triangle that grows as the clip frame opens */
+.vidwrap{position:relative}.vidwrap.mo-open{animation:mo-frame .52s .14s cubic-bezier(.16,1,.3,1) backwards}
+.vidwrap.mo-open::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;border-left:16px solid #fff;border-top:10px solid transparent;border-bottom:10px solid transparent;transform:translate(-40%,-50%) scale(3);opacity:0;filter:drop-shadow(0 0 2px rgba(0,0,0,.5));pointer-events:none;animation:mo-tri .52s .14s cubic-bezier(.16,1,.3,1) backwards}
+@keyframes mo-frame{from{clip-path:circle(24px at 50% 50%)}to{clip-path:circle(75% at 50% 50%)}}
+@keyframes mo-tri{from{transform:translate(-40%,-50%) scale(1);opacity:1}}
+/* TN16: the waiting count pill and its three orbiting dots; the tick pill when all are sent */
+.mo-pend{position:relative;display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .3em;margin:0 9px 0 4px;border-radius:99px;background:var(--amb,#E8A200);color:#121212;font-size:.9em;line-height:1;vertical-align:.05em}
+.mo-pend i{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:var(--ink);transform:rotate(var(--r)) translateX(calc(.75em + 5px));animation:mo-orb 1.6s linear infinite}
+.mo-pend i:nth-child(1){--r:0deg}.mo-pend i:nth-child(2){--r:120deg}.mo-pend i:nth-child(3){--r:240deg}
+@keyframes mo-orb{to{transform:rotate(calc(var(--r) + 360deg)) translateX(calc(.75em + 5px))}}
+.mo-pend.ok{background:var(--grn,#1f9d55);color:#fff;margin:0 0 0 .1em;animation:mo-pop .36s cubic-bezier(.34,1.4,.5,1)}
+@keyframes mo-pop{from{transform:scale(.4)}}
+/* TN25: less help on an assisted machine: a green down arrow inside the load box, it dips once */
+.mo-asdn{position:relative;width:0;margin-left:-8px;align-self:center}.mo-asdn i{position:absolute;right:8px;top:-9px;font-style:normal;font-size:12px;line-height:1;color:var(--grn,#1f9d55)}
+.mo-asdn.dip i{animation:mo-dip .6s cubic-bezier(.34,1.4,.5,1) both}
+@keyframes mo-dip{from{transform:translateY(-10px);opacity:0}70%{transform:translateY(4px);opacity:1}to{transform:none;opacity:1}}
+/* SY6: empty exercise history: one footprint that steps once as the sheet opens */
+.mo-foot svg{display:block;width:30px;height:44px;margin:0 auto 10px;fill:color-mix(in srgb,var(--mut) 55%,transparent);animation:mo-step .5s .25s cubic-bezier(.34,1.4,.5,1) both}
+@keyframes mo-step{from{transform:translateY(10px);opacity:0}}
+/* TY7: the faint Yesterday row */
+.mo-ghost{max-width:640px;margin:0 auto 10px;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border:2px dashed var(--line);border-radius:10px;color:var(--mut);font-size:14px;opacity:.85;animation:mo-ghost .5s .3s cubic-bezier(.34,1.4,.5,1) backwards}
+.mo-ghost span{flex:1;min-width:0}.mo-ghost .iconbtn{flex:none}
+@keyframes mo-ghost{from{transform:translateY(-20px);opacity:0}}
+/* TY9: the day number turns like a desk calendar page */
+.mo-dnum{display:inline-block;transform-origin:50% 60%}
+/* TY13: the weight trend arrow, turned to the 2-week trend */
+.mo-wtar{width:14px;height:14px;margin-left:6px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;color:var(--mut);transform:rotate(var(--a));animation:mo-wtturn .9s .2s cubic-bezier(.34,1.4,.5,1) backwards}
+@keyframes mo-wtturn{from{transform:rotate(-90deg)}}
+/* AP3: the food goal tick */
+.mo-gtick{width:16px;height:16px;margin-left:6px;vertical-align:-2px;fill:none;stroke:var(--grn,#1f9d55);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30}
+.mo-gtick.draw path{animation:mo-draw .36s cubic-bezier(.2,.8,.2,1) both}
+@keyframes mo-draw{from{stroke-dashoffset:30}to{stroke-dashoffset:0}}
+/* Motion on Progress (lab 2 and lab 3 picks): see moProg() in app.js */
+.mo-plates{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}.mo-plates::before,.mo-plates::after{content:"";position:absolute;z-index:0;width:220px;height:220px;border-radius:50%;box-sizing:border-box;border:18px solid color-mix(in srgb,var(--ink) 6%,transparent);outline:2px dashed color-mix(in srgb,var(--ink) 7%,transparent);outline-offset:-46px;pointer-events:none;animation:mo-turn 180s linear infinite}
+.mo-plates::before{left:-110px;top:-120px}.mo-plates::after{right:-120px;bottom:-150px;width:250px;height:250px;animation-direction:reverse}
+@keyframes mo-turn{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.mo-plates::before,.mo-plates::after{animation:none}}
+.mo-wait{opacity:0}
+.ssn[data-act]{cursor:pointer;border-radius:6px}.ssn[data-act]:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.mo-split{margin:12px 0 4px}.mo-sbar{display:flex;height:14px;border:1.5px solid var(--line);border-radius:4px;overflow:hidden}.mo-sbar i{display:block;width:var(--w);flex:none}
+.mo-sleg{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font:700 11px/1.2 "Space Mono",monospace;color:var(--mut)}.mo-sleg span{display:inline-flex;align-items:center;gap:5px}.mo-sleg i{width:10px;height:10px;border-radius:2px;flex:none}.mo-sleg b{color:var(--ink)}
+.plist button.mo-recnew{position:relative;overflow:hidden;padding-right:78px}
+.mo-stamp{position:absolute;right:10px;top:50%;margin-top:-10px;font:700 11px/1 "Space Mono",monospace;font-style:normal;text-transform:uppercase;color:var(--red);border:2px solid var(--red);border-radius:3px;padding:3px 5px;transform:rotate(-6deg);white-space:nowrap}
+.mo-plinth{display:flex;flex-direction:column;align-items:center;margin:14px 0 6px}.mo-plinth svg{width:48px;height:48px;fill:none;stroke:var(--mut);stroke-width:1.4;stroke-dasharray:2 2.2;stroke-linecap:round;stroke-linejoin:round}
+.mo-plinth i{display:block;width:96px;height:12px;margin-top:4px;background:var(--soft);border:1.5px solid var(--line);border-radius:3px}.mo-plhow{text-align:center}
+.riblock:has(.mo-best){margin-top:12px}.riblock .mo-best{position:relative}
+.mo-crown{position:absolute;left:50%;top:-11px;width:20px;height:14px;transform:translateX(-50%);fill:var(--card);stroke:var(--amb);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.dsanch td .mo-band{display:block;height:4px;width:calc(var(--bw) * 100%);margin:3px 0 0 auto;border-radius:2px;background:color-mix(in srgb,var(--grn) 55%,transparent)}
+.plx .plrungs .mo-you{position:absolute;right:0;margin-top:9px;font:700 11px/1 "Space Mono",monospace;text-transform:uppercase;background:var(--ink);color:var(--card);padding:3px 6px;border-radius:4px}
+/* motion group planme (lab 2 and 3): PN6 PL2 YU1 ME3 SI1 SI11 SY10 NV12 OB25 CA9. Less motion: the global rules above stop every animation, and each rule below keeps its end state as the base style. */
+.avatar .mo-ini{display:inline-block}
+.mo-shpb{display:flex;align-items:center;justify-content:center}
+.mo-shp{display:flex;flex-direction:column;justify-content:center;gap:2px;flex:none;position:relative;width:16px;height:20px;padding:0 3px;margin-right:14px;border:2px solid currentColor;border-radius:3px;box-sizing:border-box}
+.mo-shp i{display:block;height:2px;background:currentColor;transform-origin:left;animation:mo-shrow .16s ease-out both}
+.mo-shp i:nth-child(2){animation-delay:.12s}.mo-shp i:nth-child(3){animation-delay:.24s}.mo-shp i:nth-child(4){animation-delay:.36s}
+.mo-shp svg{position:absolute;right:-9px;bottom:-7px;width:14px;height:14px;border-radius:50%;background:var(--ink,#0D0D0F);fill:none;stroke:var(--bg,#fff);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;animation:mo-shtick .26s .62s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes mo-shrow{from{transform:scaleX(0)}}
+@keyframes mo-shtick{from{transform:scale(0)}}
+.mo-gbtn{display:flex;align-items:center;justify-content:center;gap:10px}
+.mo-g{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mo-gr{opacity:0;transform-box:fill-box;transform-origin:center;stroke-width:1.6}
+.mo-gt{opacity:0}
+.mo-gtx{display:inline-block}
+.mo-gbtn.mo-gwait .mo-gr{opacity:1;stroke-dasharray:28 72;animation:mo-gspin .9s linear infinite}
+.mo-gbtn.mo-in .mo-gr{opacity:1;animation:mo-gclose .3s ease-out both}
+.mo-gbtn.mo-in .mo-gg{opacity:0;transition:opacity .2s}
+.mo-gbtn.mo-in .mo-gt{opacity:1;stroke-dasharray:100;animation:mo-gtick .38s .2s ease-out both}
+.mo-gbtn.mo-off .mo-gr{opacity:1;stroke-dasharray:100;transform:rotate(-90deg);animation:mo-gcount 5s linear both}
+.mo-gbtn[disabled]{opacity:1}
+@keyframes mo-gspin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes mo-gclose{from{stroke-dasharray:28 72}to{stroke-dasharray:100 0}}
+@keyframes mo-gtick{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes mo-gcount{from{stroke-dashoffset:0}to{stroke-dashoffset:100}}
+html.dsk.mo-upd #side .brand{position:relative}
+html.dsk.mo-upd #side .brand::after{content:"\27F3";position:absolute;left:50px;top:-8px;width:20px;height:20px;border-radius:50%;background:var(--cyan,#19D3DA);color:#0D0D0F;border:2px solid #0E0E0E;font:700 13px/20px Inter,sans-serif;text-align:center;letter-spacing:0;animation:mo-gspin 1.6s linear infinite}
+.mo-updtx{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mo-ins{perspective:700px}
+.mo-ins>:not(.mo-insic){transform-origin:left center;animation:mo-insfold .7s .25s cubic-bezier(.2,.8,.3,1) both}
+.mo-insic{width:36px;height:36px;flex:none;display:block;border-radius:9px}
+@keyframes mo-insfold{0%{transform:rotateY(-90deg);opacity:0}70%{transform:rotateY(10deg);opacity:1}100%{transform:none;opacity:1}}
+.cl-seg[data-cd=e] button{position:relative}
+.cl-seg[data-cd=e] button.on::before{content:"";position:absolute;top:5px;right:5px;width:9px;height:9px;box-sizing:border-box;border:2px solid currentColor;border-radius:50%;animation:mo-breathe 3s ease-in-out infinite}
+.cl-seg[data-cd=e] button[data-v=mod].on::before{animation-duration:1.5s}.cl-seg[data-cd=e] button[data-v=hard].on::before{animation-duration:.8s}
+@keyframes mo-breathe{0%,100%{transform:scale(.75);opacity:.45}50%{transform:scale(1.2);opacity:1}}
+.mo-talk{margin:6px 0 0}
 /* Training styles (19 Dec): setup page, cardio page, Train switch. Colours: STYLES in app.js */
 .sty-power{--sc:light-dark(#D61F35,#FF3B4E);--se:#FFE2E4}.sty-pump{--sc:#FF5A1F;--se:#FFB59A}.sty-iron{--sc:light-dark(#9A6B00,#FFC23D);--se:#B2882B}.sty-body{--sc:light-dark(#1E8E3E,#3CCB5A);--se:#1E662D}.sty-engine{--sc:light-dark(#0B8A90,#19D3DA);--se:#021516}.sty-grind{--sc:light-dark(#8B3FE6,#A45CFF);--se:#100919}
 /* colour-vision modes (Kyle 19 Dec 20:52, colours 21:31): each style is a gradient from its colour to a step on a light-to-dark
