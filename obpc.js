@@ -16,7 +16,7 @@ const obpK = () => OBP[G.ob.pc][0];
 const obpFig = () => G.ob.gender === "male" ? "m" : G.ob.gender === "female" ? "f" : G.ob.std;
 /* the app's own food sums (nutriPlan) on the answers so far: settings are swapped in for the call, then put back */
 function obpNutri() {
-  const keep = {}, put = { height: String(Math.round(G.ob.hcm)), age: G.ob.age, gender: G.ob.gender, std: G.ob.std || settings.std, days: G.ob.wdays.length || 3, mins: G.ob.mins || 60, activity: G.ob.act, goals: G.ob.goals, exp: G.ob.exp };
+  const keep = {}, put = { height: String(Math.round(G.ob.hcm)), age: G.ob.age, gender: G.ob.gender, std: G.ob.std || settings.std, days: G.ob.wdays.length || 3, split: G.ob.split, mins: G.ob.mins || 60, activity: G.ob.act, goals: G.ob.goals, exp: G.ob.exp };
   for (const k in put) { keep[k] = settings[k]; settings[k] = put[k]; }
   try { return nutriPlan(G.ob.wkg); } finally { Object.assign(settings, keep); }
 }
@@ -51,7 +51,7 @@ function obpBody() { const p = obpNutri(); if (!p) return "";
   if (!G.ob.act) return `Your rest burn is <strong>${p.rmr.toLocaleString("en-GB")} kcal</strong>, from your age, height, weight and the men's or women's formula. Pick how active you are outside the gym to go on.`;
   return `Your rest burn is <strong>${p.rmr.toLocaleString("en-GB")} kcal</strong>. Your day outside the gym multiplies it by <strong>${p.act[3]}</strong>. Your training is added at step 5, from your days and session time: about 4 times your rest rate for each minute you train. People who train 3 or more days a week get a rest burn formula made for active people (Ten Haaf 2014). Your goals then add or take away a small share.`; }
 function obpFood() { const p = obpNutri(); if (!p) return "";
-  return `Rest burn ${p.rmr.toLocaleString("en-GB")} kcal × ${p.act[3]} for your day, plus <strong>${p.train.toLocaleString("en-GB")} kcal</strong> a day for ${G.ob.wdays.length} sessions of ${G.ob.mins} min, gives maintenance of <strong>${p.maint.toLocaleString("en-GB")} kcal</strong>. ${NGOAL[p.goal] || ""}${p.adj ? ` (${p.adj > 0 ? "+" : "−"}${Math.round(Math.abs(p.adj) * 1000) / 10}%)` : ""}, so your target is <strong>${p.kcal.toLocaleString("en-GB")} kcal</strong>. Protein is ${p.prot} g, from your weight and training age.`; }
+  return `Rest burn ${p.rmr.toLocaleString("en-GB")} kcal × ${p.act[3]} for your day, plus <strong>${p.train.toLocaleString("en-GB")} kcal</strong> a day for ${p.days} session${p.days === 1 ? "" : "s"} of ${G.ob.mins} min, gives maintenance of <strong>${p.maint.toLocaleString("en-GB")} kcal</strong>. ${NGOAL[p.goal] || ""}${p.adj ? ` (${p.adj > 0 ? "+" : "−"}${Math.round(Math.abs(p.adj) * 1000) / 10}%)` : ""}${p.low ? ` would give ${p.want.toLocaleString("en-GB")} kcal. The lowest target the app sets is ${p.kcal.toLocaleString("en-GB")} kcal` : ""}, so your target is <strong>${p.kcal.toLocaleString("en-GB")} kcal</strong>. Protein is ${p.prot} g, from your weight and training age.`; }
 function obpPlanWhy() {
   if (G.ob.split === "own") return "You build your own sessions in Plan, or bring them in from your spreadsheet. You can switch to one of the plans above at any time.";
   const sp = SPLITS[G.ob.split]; if (!sp) return ""; const e = OB_EXP.find(x => x[0] === G.ob.exp);
