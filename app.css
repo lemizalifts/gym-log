@@ -940,7 +940,7 @@ html[data-skin] .pm{border-radius:inherit}
 .onboard .obgo:disabled{opacity:.3;filter:grayscale(1);box-shadow:none;cursor:default}
 .onboard .obgo:not(:disabled):active{transform:translate(2px,2px) scale(.99);box-shadow:1px 1px 0 var(--ink)}
 .obskip{color:var(--mut);font-size:14px;height:36px;background:none;border:0}
-.obskip[hidden]{display:none}
+.obskip[hidden]{display:none!important}/* 1.198.0: .obfoot .linkbtn below sets display:block and showed the link on every setup page */
 /* experience, schedule, split */
 .obnums{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .obnums button{height:68px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);transition:transform .15s cubic-bezier(.2,.8,.2,1),border-color .2s,background .2s}
