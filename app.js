@@ -793,6 +793,7 @@ function growBars(root) {
   });
 }
 /* a chart line draws itself from left to right (dashed lines stay as they are) */
+let moWbKey = null;   // RW99: the Body weight chart whose band has already played
 function drawCharts(root) {
   if (reduceMotion || !root) return;
   root.querySelectorAll("svg.chart polyline").forEach(p => {
@@ -800,6 +801,16 @@ function drawCharts(root) {
     const n = p.getTotalLength(); if (!n) return;
     p.animate([{ strokeDasharray: n, strokeDashoffset: n }, { strokeDasharray: n, strokeDashoffset: 0 }], { duration: 900, delay: 180, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" });
   });
+  // RW99 (CH6): the weigh-in band grows from its middle, then the 7-day average draws; once per new chart (data-mokey)
+  let late = 0;
+  root.querySelectorAll("svg.chart .mo-wband").forEach(p => {
+    const svg = p.ownerSVGElement, pl = svg.querySelector("polyline"); if (!pl || svg.dataset.mokey === moWbKey) return; moWbKey = svg.dataset.mokey; late = 1;
+    p.animate([{ transform: "scaleY(0)", opacity: 0 }, { transform: "scaleY(1.06)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 700, delay: 200, easing: "cubic-bezier(.3,1.2,.5,1)", fill: "backwards" });
+    pl.getAnimations().forEach(a => a.cancel()); const n = pl.getTotalLength();
+    pl.animate([{ strokeDasharray: n, strokeDashoffset: n }, { strokeDasharray: n, strokeDashoffset: 0 }], { duration: 900, delay: 950, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" });
+  });
+  // RW98 (CH2): the end labels fade in once their lines are drawn
+  root.querySelectorAll("svg.chart .mo-endl").forEach(t => t.animate([{ opacity: 0, transform: "translateX(-6px)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: late && t.closest('[aria-label="Body weight chart"]') ? 1850 : 1100, easing: "ease-out", fill: "backwards" }));
   // CH14: the best set drops onto its point as a PB pin once the line is drawn
   root.querySelectorAll("svg.chart .pbpin").forEach(g => g.animate && g.animate([{ transform: "translateY(-40px)", opacity: 0 }, { transform: "translateY(2px)", opacity: 1, offset: .75 }, { transform: "none", opacity: 1 }], { duration: 420, delay: 1050, easing: "ease-in", fill: "backwards" }));
 }
@@ -1603,9 +1614,10 @@ function trainHeader() {
   $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (isDl(week) ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>
     <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button></div>
     <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${sessFinished(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
-    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${gymBar()}${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}
+    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${gymBar()}${moGstBar()}${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}
     ${weekVolLine(week)}
     ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
+  $("top").querySelector(".tbtns .avatar")?.insertAdjacentHTML("beforebegin", moGstBtn()); moClkPut();   // RW95 guest, RW94 session clock
 }
 const shortName = (x, n = 3) => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, n).join(" ");
 let curEx = 0;   // index of the slide (a superset pair is one slide)
@@ -2600,16 +2612,17 @@ function card(x, i) {
       <input type="hidden" id="ld${i}" data-a="load" value="${fmtKg(splitTot(sp))}">
       ${co.load != null && !co.none ? `<div class="hint">Coach: ${fmtKg(co.load)} kg total. Change goes on <b>Begin</b> (stretch hardest).</div>` : ""}${tog}`; })()}
   ${needsSetup(x) && (!machOf(mk(x)).unit || x._setup) ? setupBox(x) : ""}${!isTA(x) && machOf(mk(x)).bar != null && hasTag(mk(x), "plate", "smith") && (!minPlate(mk(x)) || x._setup) ? plateSetup(x) : ""}${machOf(mk(x)).sides === "uni" && x._sidehint ? `<p class="sub">Log what one side moves. On a pin stack moved by one arm, that is the whole stack.</p>` : ""}
-  ${varPick(x)}<div class="sh"><span>Set</span><span style="text-align:center">${uni ? "Reps L · R" : "Reps"}</span><span style="text-align:center">Reps in reserve</span><span></span></div>`;
+  ${varPick(x)}<div class="sh"><span>Set</span><span style="text-align:center">${uni ? "Reps L · R" : "Reps"}</span><span style="text-align:center">Reps in reserve</span>${moGst() ? `<span class="mo-gstc">${esc(moGst().name)}</span>` : ""}<span></span></div>`;
   for (let k = 0; k < Math.max(1, n); k++) {
     const s = x.s[k], saved = s.reps !== "";
     const nosv = saved && failK(x) === k;
     h += `<div class="set ${saved ? "saved" : ""}${nosv ? " nosave" : ""}" data-k="${k}" data-part="${esc(s.part || "")}"><button type="button" class="n" data-a="part" aria-label="Set ${k + 1}: add sloppy or partial reps">${k + 1}${s.part ? `<small>+${esc(s.part)}<span class="pw">${+s.part === 1 ? "partial" : "partials"}</span></small>` : ""}${s.v && saved ? `<small class="vtag">${esc(varLabel(s.v))}</small>` : ""}</button>
     <span class="repw">${uni ? (sd => `<div class="lr"><input inputmode="numeric" aria-label="Set ${k + 1} reps, left" placeholder="L" value="${esc(sd[0] ?? "")}" data-a="repsL"><input inputmode="numeric" aria-label="Set ${k + 1} reps, right" placeholder="R" value="${esc(sd[1] ?? (sd.length ? "" : s.reps))}" data-a="repsR"></div>`)(s.side ? s.side.split("/") : (s.reps !== "" ? [s.reps] : [])) : `<input inputmode="numeric" aria-label="Set ${k + 1} reps" placeholder="${esc(co.none ? (lastReps[k] || clo) : co.reps)}" value="${esc(s.reps)}" data-a="reps">`}${k === Math.max(1, n) - 1 ? rpBadge(x) : ""}</span>
     <div class="rir" role="group" aria-label="Set ${k + 1} reps in reserve">${["0","1","2","3","4"].map(v => `<button type="button" data-a="rir" data-v="${v}" class="${s.v !== "str" && s.rir !== "" && String(Math.min(4, +s.rir)) === v ? "on" : ""}">${v === "4" ? "4+" : v}</button>`).join("")}${strOK(x) ? `<button type="button" data-a="rir" data-v="S" class="str ${s.v === "str" && s.reps !== "" ? "on" : ""}" aria-label="Strength set: near your best, no RIR">STR</button>` : ""}</div>
-    <button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${nosv ? "Retry" : saved ? "✓" : "Save"}</button></div>${nosv ? NOSAVE : ""}`;
+    ${moGstCell(x, k)}<button class="save" type="button" data-a="save" aria-label="Save set ${k + 1}">${nosv ? "Retry" : saved ? "✓" : "Save"}</button></div>${nosv ? NOSAVE : ""}`;
     if (k === Math.max(1, n) - 1) h += finRow(x);
   }
+  if (moGst()) h += `<p class="mo-gstn">${esc(moGst().name)}'s sets are kept only on this phone for today and are never written to your sheet.</p>`;
   h += setAdj(x);
   if (x._fresh != null) h += freshAsk(x);
   const r3h = r3Box(x); h += r3h;
@@ -3297,15 +3310,22 @@ function lineChart(pts, avg, proj, band) {
   const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
   const lblS = d => { const dt = dateForIndex(d); return dt.getDate() + " " + dt.toLocaleDateString("en-GB", { month: "short" }); };
   const sp = avg.map(p => [+X(p[0]).toFixed(1), +Y(p[1]).toFixed(1), lblS(p[0]) + " · " + p[1].toFixed(1) + " kg"]);
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Body weight chart"${sp.length > 1 ? ` data-scrub='${esc(JSON.stringify(sp))}'` : ""}>`;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Body weight chart" data-mokey="${avg.length}|${avg.length ? avg[avg.length - 1].join("|") : ""}|${pts.length}"${sp.length > 1 ? ` data-scrub='${esc(JSON.stringify(sp))}'` : ""}>`;
   for (let g = 0; g <= 2; g++) { const yv = y0 + (y1 - y0) * g / 2; s += `<line x1="${L}" x2="${W - R}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="var(--line)"/><text x="${L - 4}" y="${Y(yv) + 4}" text-anchor="end">${yv.toFixed(1)}</text>`; }
   s += pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.5" fill="var(--mut)" opacity=".6"/>`).join("");
+  if (avg.length > 1) {   // RW99 (CH6): a light band from the lowest to the highest weigh-in of the 7 days up to each point of the average
+    const bd = avg.map(([x]) => { const w = pts.filter(p => p[0] <= x && p[0] > x - 7).map(p => p[1]); return w.length ? [X(x).toFixed(1), Y(Math.min(...w)).toFixed(1), Y(Math.max(...w)).toFixed(1)] : null; }).filter(Boolean);
+    if (bd.length > 1) s += `<path class="mo-wband" d="M${bd.map(b => b[0] + "," + b[1]).join(" L")} L${bd.slice().reverse().map(b => b[0] + "," + b[2]).join(" L")}Z"/>`; }
   if (avg.length > 1) s += `<polyline fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round" points="${avg.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>`;
+  const endL = (x, y, t, col, an) => `<text class="mo-endl" x="${Math.max(L + 2, Math.min(W - R, x)).toFixed(1)}" y="${Math.max(T + 8, Math.min(H - B - 2, y)).toFixed(1)}" text-anchor="${an}" style="fill:${col}">${t}</text>`;   // RW98 (CH2): each line says its name at its end
+  let ends = "";   // drawn last, on top of the goal band and the dashed line
+  if (avg.length > 1) { const e = avg[avg.length - 1], ex = X(e[0]), room = ex + 62 < W - R; ends += endL(room ? ex + 5 : ex, Y(e[1]) + (proj && proj.to[1] < proj.from[1] ? -8 : 15), "7-day avg", "var(--red)", room ? "start" : "end"); }
+  if (proj) ends += endL(X(proj.to[0]) - 2, Y(proj.to[1]) + (proj.to[1] < proj.from[1] ? 15 : -9), `Heading ${proj.rate >= 0 ? "+" : "−"}${Math.abs(proj.rate).toFixed(2)} kg a week`, "color-mix(in srgb,var(--cyan,#19D3DA) 65%,var(--ink))", "end");   // a falling line: the label sits under its end, clear of the line and of 7-day avg
   if (proj && band && band.lo != null && band.hi != null) { const wk = (proj.to[0] - proj.from[0]) / 7, f = proj.from;   // DY1: goal range, from today at the target gain rates
     const yl = f[1] + band.lo * wk, yh = f[1] + band.hi * wk; s += `<polygon class="goalband" points="${X(f[0])},${Y(f[1])} ${X(proj.to[0])},${Y(Math.min(yh, y1))} ${X(proj.to[0])},${Y(Math.max(yl, y0))}" fill="color-mix(in srgb,var(--grn) 18%,transparent)"/>`; }
   if (proj) s += `<line class="proj" x1="${X(proj.from[0])}" y1="${Y(proj.from[1])}" x2="${X(proj.to[0])}" y2="${Y(proj.to[1])}" stroke="var(--cyan,#19D3DA)" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round"/><circle cx="${X(proj.to[0])}" cy="${Y(proj.to[1])}" r="3" fill="none" stroke="var(--cyan,#19D3DA)" stroke-width="2"/><line x1="${X(proj.from[0])}" x2="${X(proj.from[0])}" y1="${T}" y2="${H - B}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${X(proj.from[0]) + 3}" y="${T + 8}">Today</text>`;
   const lbl = d => { const dt = dateForIndex(d); return dt.getDate() + " " + dt.toLocaleDateString("en-GB", { month: "short" }); };
-  s += `<text x="${L}" y="${H - 6}">${lbl(x0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${lbl(x1)}</text></svg>`;
+  s += `<text x="${L}" y="${H - 6}">${lbl(x0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${lbl(x1)}</text>${ends}</svg>`;
   return s;
 }
 function spark(vals) {
@@ -3508,7 +3528,7 @@ function viewProgress() {
     <div class="kpi"><div class="v">${lastAvg != null ? lastAvg.toFixed(1) : "–"}</div><div class="l">7-day avg kg</div></div>
     <div class="kpi"><div class="v">${esc(rv(w, RV.chg) || "–")}</div><div class="l">Change this week</div></div>
     <div class="kpi"><div class="v ${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "up" : "down") : ""}">${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "+" : "") + (lastAvg - sw).toFixed(1) : "–"}</div><div class="l">Since start${sw != null ? ` (${sw} kg)` : ""}</div></div></div>
-    ${(() => { const pr = bwProjection(avg, tIdx), bd = { lo: num(tgt("Target gain, low")), hi: num(tgt("Target gain, high")) }; return lineChart(pts, avg, pr, bd) + `<div class="hint">Dots = morning weigh-ins. Red line = 7-day average.${pr ? ` <span class="projkey">Dashed line</span> = where you are heading at your current rate (${pr.rate >= 0 ? "+" : "−"}${Math.abs(pr.rate).toFixed(2)} kg a week). Not a weigh-in.${bd.lo != null && bd.hi != null ? ` <span class="dyk" style="--k:color-mix(in srgb,var(--grn) 30%,var(--card))"></span> = your goal range at the target gain.` : ""}` : ""}`; })()} Target gain from week 3: ${esc(tgt("Target gain, low"))}–${esc(tgt("Target gain, high"))} kg a week.</div>
+    ${(() => { const pr = bwProjection(avg, tIdx), bd = { lo: num(tgt("Target gain, low")), hi: num(tgt("Target gain, high")) }; return lineChart(pts, avg, pr, bd) + `<div class="hint">Dots = morning weigh-ins.${avg.length > 1 ? " The light red band runs from your lowest to your highest weigh-in over the last 7 days." : ""}${pr ? ` The dashed line is where you are heading at your current rate. Not a weigh-in.${bd.lo != null && bd.hi != null ? ` <span class="dyk" style="--k:color-mix(in srgb,var(--grn) 30%,var(--card))"></span> = your goal range at the target gain.` : ""}` : ""}`; })()} Target gain from week 3: ${esc(tgt("Target gain, low"))}–${esc(tgt("Target gain, high"))} kg a week.</div>
     <div class="hint">${esc(tgt("Calorie advice"))}</div></section>`;
   S.weight = calmMode() ? "" : h; h = "";
   // sets per region
@@ -3763,8 +3783,8 @@ function bodyCharts(tIdx) {
     if (pts.length >= 5) { const x0 = Math.floor(Math.min(...pts.map(p => p[0]))), x1 = Math.ceil(Math.max(...pts.map(p => p[0]))), y0 = Math.min(...pts.map(p => p[1])) - 3, y1 = Math.max(...pts.map(p => p[1])) + 3, A = ax(x0, x1, y0, y1);
       const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length, sxx = pts.reduce((a, p) => a + (p[0] - mx) ** 2, 0), b = sxx ? pts.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / sxx : 0;
       let g = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sleep against HRV">` + pts.map(p => `<circle cx="${A.X(p[0])}" cy="${A.Y(p[1])}" r="3.5" fill="var(--mut)" opacity=".6"/>`).join("");
-      g += `<line x1="${A.X(x0)}" y1="${A.Y(my + b * (x0 - mx))}" x2="${A.X(x1)}" y2="${A.Y(my + b * (x1 - mx))}" stroke="var(--red)" stroke-width="2.5"/><text x="${L}" y="${H - 6}">${x0} h</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${x1} h</text><text x="${L - 4}" y="${T + 8}" text-anchor="end">${Math.round(y1)}</text><text x="${L - 4}" y="${H - B}" text-anchor="end">${Math.round(y0)}</text></svg>`;
-      out += card("Sleep and HRV", `${pts.length} nights. Hours of sleep against HRV the next morning.`, g, `Red line = the trend. ${b > 0.3 ? `About ${b.toFixed(1)} ms more HRV for each extra hour of sleep.` : b < -0.3 ? "Your HRV did not rise with longer sleep in these nights." : "No clear link between sleep length and HRV in these nights."}`); } }
+      g += `<line x1="${A.X(x0)}" y1="${A.Y(my + b * (x0 - mx))}" x2="${A.X(x1)}" y2="${A.Y(my + b * (x1 - mx))}" stroke="var(--red)" stroke-width="2.5"/>${(y => `<text class="mo-endl" x="${A.X(x1)}" y="${y < T + 10 ? y + 16 : y - 8}" text-anchor="end" style="fill:var(--red)">Trend</text>`)(A.Y(my + b * (x1 - mx)))}<text x="${L}" y="${H - 6}">${x0} h</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${x1} h</text><text x="${L - 4}" y="${T + 8}" text-anchor="end">${Math.round(y1)}</text><text x="${L - 4}" y="${H - B}" text-anchor="end">${Math.round(y0)}</text></svg>`;
+      out += card("Sleep and HRV", `${pts.length} nights. Hours of sleep against HRV the next morning.`, g, `${b > 0.3 ? `About ${b.toFixed(1)} ms more HRV for each extra hour of sleep.` : b < -0.3 ? "Your HRV did not rise with longer sleep in these nights." : "No clear link between sleep length and HRV in these nights."}`); } }
   // DY5 calories against target, protein as dots
   if (!calmMode()) { const days = []; for (let i = Math.max(0, tIdx - 13); i <= tIdx; i++) days.push([i, n(dval(i, "K")), n(dval(i, "L"))]);
     const kt = n(tgt("Calorie target, now")), pt = n(tgt("Protein target")); if (days.filter(d => d[1] != null).length >= 3) {
@@ -5067,7 +5087,8 @@ document.addEventListener("click", async ev => {
     lastSave = { r: x.r, k };
     if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
-    audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
+    const clkR = !moClk() && b.getBoundingClientRect();   // RW94: the first saved set of today's session starts the clock
+    audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); if (clkR) moClkFly(clkR); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
     if (dayDone(week, day)) { if (!fkOn(week, day)) setTimeout(nutshell, 600); } else autoAdvance(x);   // FK3: the nutshell waits for Finish on the Plan done bar
     // Kyle 16 Dec 18:47: the done screen showed only after leaving the day; when the last planned set is saved, draw the Train tab again
     const ok = await writeLog(x, "sets"); if (dayDone(week, day) && route === "train") { render(); } else { rerender(); savedFx(cardEl.dataset.i, k, fx0); }   // the card was drawn again: the stamp goes on from where it was
@@ -5130,6 +5151,50 @@ function stampSession() {
   delete e.pausedAt; e.end = n; ls.set("gl.sess", m);
 }
 const sessMins = m => m && m.start && m.end ? Math.max(1, Math.round((m.end - m.start - (m.paused || 0)) / 60000)) : null;
+/* RW94 (TN24 + TN15, Kyle YES 19 Dec): there is no Start button; the first saved set of today's session starts it. That
+   Save button shrinks into the Train header and becomes the session clock: time since gl.sess start, less paused time,
+   with a dot that breathes once a second. It goes when the session is done (sessFinished) or every set is cleared. */
+const moClk = () => { const m = (ls.get("gl.sess", {}) || {})[sessKey()]; return m && m.start >= today0().getTime() && dayRows(week, day).some(loggedSets) && !sessFinished(week, day) ? m : null; };
+const moClkT = m => fmtT(Math.max(0, Math.floor(((m.pausedAt ? m.end : Date.now()) - m.start - (m.paused || 0)) / 1000)));
+let moClkI = 0, moClkHide = 0;
+function moClkPut() {
+  const m = moClk(), tb = document.querySelector("#top .tbtns"); if (!m || !tb) return;
+  tb.insertAdjacentHTML("afterbegin", `<span class="mo-clk${m.pausedAt ? " paused" : ""}${Date.now() < moClkHide ? " hide" : ""}" role="timer" aria-label="Session time"><i aria-hidden="true"></i><b class="num">${moClkT(m)}</b></span>`);
+  clearInterval(moClkI); moClkI = setInterval(() => { const e = document.querySelector("#top .mo-clk b"), m = e && moClk(); if (!m) return clearInterval(moClkI); e.textContent = moClkT(m); }, 1000);
+}
+function moClkFly(r0) {   // the Save button (rect r0) flies to the clock's place in the header and rounds into it
+  const c = document.querySelector("#top .mo-clk"); if (!c || reduceMotion || !c.animate) return;
+  const r1 = c.getBoundingClientRect(), g = document.createElement("span"), at = r => ({ left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+  g.className = "mo-clkg"; g.setAttribute("aria-hidden", "true"); g.textContent = "Save"; document.body.append(g); moClkHide = Date.now() + 640; c.classList.add("hide");
+  g.animate([{ ...at(r0), borderRadius: "12px", color: "#0B0B0B" }, { ...at(r1), borderRadius: "999px", color: "transparent" }], { duration: 620, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards" })
+    .finished.catch(() => {}).then(() => { g.remove(); moClkHide = 0; document.querySelector("#top .mo-clk")?.classList.remove("hide"); });
+}
+/* RW95 (SI9 + RW1, Kyle YES 19 Dec): train together with a guest. The guest's reps stay in gl.guest on this phone for
+   today only and are never written to the sheet. No history and no stats for the guest. */
+const moGst = () => { const g = ls.get("gl.guest", null); return g && g.day === isoDay(today0()) && g.name ? g : null; };
+let moGstQ = null;   // "name" while the name field is open, "end" while ending asks to confirm
+const moGstBtn = () => { const g = moGst(); return g ? `<button type="button" class="mo-gstini" data-mog="end" aria-label="Guest ${esc(g.name)}. Tap to end guest mode.">${esc(g.name[0].toUpperCase())}</button>` : moGstQ ? "" : `<button type="button" class="mo-gstadd" data-mog="ask">+ Guest</button>`; };
+function moGstBar() {
+  const g = moGst();
+  if (moGstQ === "name" && !g) return `<div class="mo-gstq"><label for="moGstName">Guest's first name</label><div class="row2"><input type="text" class="txt" id="moGstName" maxlength="20" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button type="button" class="btn alt" data-mog="add">Add</button><button type="button" class="linkbtn" data-mog="no">Cancel</button></div></div>`;
+  if (moGstQ === "end" && g) return `<div class="mo-gstq"><b>End training with ${esc(g.name)}?</b><span>Their sets on this phone are removed.</span><div class="row2"><button type="button" class="btn alt" data-mog="endok">End guest mode</button><button type="button" class="linkbtn" data-mog="no">Keep</button></div></div>`;
+  return "";
+}
+const moGstCell = (x, k) => { const g = moGst(); return g ? `<span class="mo-gstc"><input inputmode="numeric" maxlength="3" aria-label="Set ${k + 1} reps, guest ${esc(g.name)}" value="${esc((g.r || {})[x.r + "|" + k] || "")}" data-mogr="${x.r}|${k}"></span>` : ""; };
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-mog]"); if (!b) return; const a = b.dataset.mog;
+  if (a === "ask") { moGstQ = "name"; trainHeader(); setTimeout(() => $("moGstName")?.focus(), 50); return; }
+  if (a === "no") { moGstQ = null; trainHeader(); return; }
+  if (a === "end") { moGstQ = moGstQ === "end" ? null : "end"; trainHeader(); return; }
+  if (a === "endok") { ls.del("gl.guest"); moGstQ = null; haptic("tap"); render(); return; }
+  if (a === "add") { const n = ($("moGstName")?.value || "").trim().split(/\s+/)[0]; if (!n) { $("moGstName")?.focus(); return; }
+    ls.set("gl.guest", { day: isoDay(today0()), name: n.slice(0, 20), r: {} }); moGstQ = null; haptic("ok"); render();
+    if (!reduceMotion) { document.querySelector("#top .mo-gstini")?.animate([{ transform: "translateX(30px) scale(.4)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.3,1.4,.5,1)" });
+      document.querySelectorAll("#view .mo-gstc").forEach((e, i) => e.animate([{ transform: "translateX(24px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 320, delay: 200 + Math.min(i, 8) * 70, easing: "ease-out", fill: "backwards" })); } }
+});
+document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.id === "moGstName") document.querySelector('[data-mog="add"]')?.click(); });
+document.addEventListener("input", ev => { const k = ev.target.dataset && ev.target.dataset.mogr; if (!k) return; const g = moGst(); if (!g) return;
+  const v = ev.target.value.replace(/\D/g, "").slice(0, 3); if (v !== ev.target.value) ev.target.value = v; g.r = Object.assign({}, g.r, { [k]: v }); ls.set("gl.guest", g); });
 /* GC15 finish-time range from minutes per set (gl.sess history: 6+ sets, last 6, 25th-75th pct; blended 50/50 with today
    after 4+ sets; else plan rest times). Warns once if it passes a leave-by or gym closing time. Range >= 10 min. */
 const hhmmAt = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})$/); if (!m) return null; const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); return d.getTime(); };
@@ -6694,7 +6759,7 @@ function obPage() {
   }
   if (k === "gym") return `${st(0, `<h1>Where do you train?</h1>`)}${st(1, `<p class="oblead">We'll notice when you're somewhere new, like on holiday, so your plan stays right.</p>`)}
     ${st(2, `<input id="obGym" class="obbig" type="text" maxlength="40" autocapitalize="words" enterkeyhint="next" placeholder="Gym name" value="${esc(ob.gym || "")}" aria-label="Gym name">`)}
-    ${st(3, `<div class="obrow"><div><b>Find it for me</b><span>${ob.gymPos ? "Got it. Only this gym's spot is saved, on your phone." : ob.gymPos === null ? "Couldn't find you. The name is enough." : "Uses your location once now, then only while the app is open."}</span></div><button type="button" class="obsmall" data-ob="gymfind">${ob.gymPos ? "✓" : "Find"}</button></div>`)}
+    ${st(3, `<div class="obrow"><div><b>Find it for me</b><span>${ob.gymPos ? "Got it. Only this gym's spot is saved, on your phone." : ob.gymPos === null ? "Couldn't find you. The name is enough." : "Uses your location once now, then only while the app is open."}</span></div><button type="button" class="obsmall" data-ob="gymfind">${ob.gymPos ? "✓" : "Find"}</button></div>${moGyl()}`)}
     ${st(4, `<p class="obnote">Optional. Leave it empty to skip.</p>`)}`;
   if (k === "wear") return `${st(0, `<h1>Do you use a wearable?</h1>`)}${st(1, `<p class="oblead">A watch, ring or band that tracks sleep or heart rate. The app then shows only the boxes that fit you.</p>`)}
     ${st(2, `<div class="oblist" data-obwear="1">${OB_WEAR.map(([v, l, d]) => `<button type="button" class="obopt${d ? " two" : ""} ${ob.wear === v ? "on" : ""}" data-v="${v}" aria-pressed="${ob.wear === v}"><span>${l}${d ? `<small>${d}</small>` : ""}</span><i></i></button>`).join("")}</div>`)}
@@ -6763,6 +6828,13 @@ function obSnap(a, b, t, n, go = 0) {   // a clamped two-wheel answer (ft/in, st
   // a flick that is still settling can stop the smooth turn: look again, and on the last try jump without animation
   clearTimeout(obSnap.t); if (off && go < 2) obSnap.t = setTimeout(() => obSnap(a, b, t, n, go + 1), 450);
 }
+/* RW97 (RW21, Kyle YES 18 Dec): setup, Where do you train? Find lists the gyms you already saved (a replayed setup), nearest
+   first, after short grey rows. The app has no search for gyms it does not know, so a first setup lists nothing. */
+let moGylBusy = 0;   // saved gyms being looked up: that many grey rows (at most 3)
+const moGyl = () => { const l = ob && ob.gymList;
+  if (moGylBusy) return `<div class="oblist mo-gyl" aria-busy="true">${"<div class=\"obopt two mo-gyls\"></div>".repeat(Math.min(3, moGylBusy))}</div>`;
+  if (!l || !l.length) return "";
+  return `<div class="oblist mo-gyl" role="list">${l.map((g, k) => `<button type="button" class="obopt two ${g.n === ob.gym ? "on" : ""}" data-ob="gympick" data-v="${k}" role="listitem"><span>${esc(g.n)}<small>${g.d < 1000 ? Math.round(g.d / 10) * 10 + " m" : (g.d / 1000).toFixed(1) + " km"} away</small></span><i></i></button>`).join("")}</div>`; };
 function obShow(swap) {
   const stage = $("obStage"); if (!stage) return;
   const old = stage.querySelector(".obpage:not(.out-f):not(.out-b)"), pg = document.createElement("div");
@@ -6922,7 +6994,12 @@ document.addEventListener("click", ev => {
   if (a === "back") return obGo(-1);
   if (a === "skip") return obFinish(true);
   if (a === "guard") { ob.guard = !ob.guard; b.setAttribute("aria-pressed", ob.guard); b.classList.toggle("on", ob.guard); haptic("tap"); return obFoot(); }
-  if (a === "gymfind") { b.textContent = "…"; getPos().then(pos => { if (!ob) return; ob.gym = ($("obGym") || {}).value || ob.gym || ""; ob.gymPos = pos; obShow(true); }); return; }
+  if (a === "gymfind") { b.textContent = "…"; const sv = gyms().filter(g => (g.pts || []).length); moGylBusy = sv.length; ob.gymList = null; if (sv.length) b.closest(".obrow").insertAdjacentHTML("afterend", moGyl());   // RW97: grey rows while the phone looks
+    getPos().then(pos => { moGylBusy = 0; if (!ob) return; ob.gym = ($("obGym") || {}).value || ob.gym || ""; ob.gymPos = pos;
+      ob.gymList = pos && sv.length ? sv.map(g => ({ n: g.name, d: Math.min(...g.pts.map(p => distM(p, pos))) })).sort((x, y) => x.d - y.d) : null;
+      if (ob.gymList) ob.gym = ob.gymList[0].n;   // the nearest one is picked
+      obShow(true); if (ob.gymList && !reduceMotion) document.querySelectorAll("#onboard .mo-gyl .obopt").forEach((r, k) => r.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: k * 160, easing: "ease-out", fill: "backwards" })); }); return; }
+  if (a === "gympick") { ob.gym = (ob.gymList || [])[+b.dataset.v]?.n || ob.gym; const i = $("obGym"); if (i) i.value = ob.gym; b.parentElement.querySelectorAll(".obopt").forEach(o => o.classList.toggle("on", o === b)); haptic("tap"); return; }
   if (a === "install" && obInstall) { obInstall.prompt(); obInstall.userChoice.then(c => c && c.outcome === "accepted" ? moInsDrop() : 0).finally(() => { obInstall = null; obShow(true); }); return; }
   if (b.closest("[data-obg]")) {
     ob.gender = b.dataset.v; haptic("tap");

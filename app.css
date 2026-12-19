@@ -2488,3 +2488,29 @@ html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.
 .cdwk span{display:grid;grid-template-rows:1fr auto;height:100%;gap:4px;text-align:center}
 .cdwk{--cc:light-dark(#0B8A90,#19D3DA)}.cdwk i{align-self:end;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--cc) 45%,var(--soft))}.cdwk .now i{background:var(--cc)}
 .cdwk em{font:600 10px Inter,sans-serif;font-style:normal;color:var(--mut)}
+/* RW94 session clock in the Train header (TN24 + TN15) */
+.mo-clk{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 9px;border-radius:999px;border:2px solid var(--ink);background:var(--card);font:700 13px/1 "Space Mono",ui-monospace,monospace;color:var(--ink);white-space:nowrap}
+.mo-clk.hide{visibility:hidden}
+.mo-clk i{width:8px;height:8px;border-radius:50%;background:var(--red,#FF5A1F)}
+.mo-clk:not(.paused) i{animation:mo-clkb 1s ease-in-out infinite}
+@keyframes mo-clkb{0%,100%{transform:scale(.7);opacity:.6}50%{transform:scale(1.15);opacity:1}}
+.mo-clkg{position:fixed;z-index:80;pointer-events:none;background:var(--grn);border:2px solid var(--ink);display:grid;place-items:center;font:700 14px/1 Inter,system-ui,sans-serif;overflow:hidden}
+/* RW95 guest (SI9 + RW1) */
+.mo-gstadd{height:32px;padding:0 9px;border-radius:999px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.mo-gstini{padding:0;cursor:pointer;flex:none;width:34px;height:34px;margin-right:-18px;border-radius:50%;border:2px solid var(--ink);background:var(--cyan,#19D3DA);color:#0D0D0F;display:grid;place-items:center;font:400 13px/1 "Dela Gothic One",sans-serif;position:relative;z-index:0}
+.tbtns:has(.mo-gstini) .avatar{position:relative;z-index:1}
+.mo-gstq{margin:8px 0 2px;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--card);display:flex;flex-direction:column;gap:6px;font-size:14px}
+.mo-gstq label{font-weight:700}.mo-gstq>span{color:var(--mut);font-size:13px}.mo-gstq .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.mo-gstq .txt{flex:1;min-width:120px}
+.set:has(>.mo-gstc),.sh:has(>.mo-gstc){grid-template-columns:28px 50px 1fr 50px 46px}
+.set:has(>.mo-gstc) .rir button{min-width:0;padding-left:0;padding-right:0}
+.set .mo-gstc input{font-size:20px;background:color-mix(in srgb,var(--cyan,#19D3DA) 14%,var(--card));border-color:color-mix(in srgb,var(--cyan,#19D3DA) 60%,var(--line))}
+.sh .mo-gstc{color:var(--ink);font-weight:700;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mo-gstn{margin:8px 0 0;font-size:13px;color:var(--mut)}
+/* RW98 end labels (CH2), RW99 weigh-in band (CH6) */
+svg.chart .mo-endl{font:700 10px "Space Mono",ui-monospace,monospace;paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}
+svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;transform-origin:center}
+/* RW97 setup gym list: grey rows, then the gyms nearest first (RW21) */
+.mo-gyl{margin-top:10px}.mo-gyls{min-height:58px;pointer-events:none;background:color-mix(in srgb,currentColor 9%,transparent)!important;border-color:transparent!important}
+/* RW94/RW95: the clock and + Guest wrap under the header buttons instead of squeezing the session name */
+.tbtns:has(>.mo-clk,>.mo-gstadd){flex-wrap:wrap;justify-content:flex-end;row-gap:6px;max-width:max(112px,calc(100vw - 222px))}
+.tbtns>.mo-clk{order:1}.tbtns>.mo-gstadd{order:2}
