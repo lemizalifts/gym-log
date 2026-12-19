@@ -2429,6 +2429,39 @@ function varPick(x) {
 const setMin = x => Math.max(1, loggedSets(x)), sBtn = (a, t) => `<button type="button" class="linkbtn" data-a="${a}">${t}</button>`;
 const setAdj = x => x.lpd === "skip" ? "" : `<div class="setadj">${x.sets > setMin(x) ? sBtn("setless", "Remove a set") : ""}${(x.setsBase ?? x.sets) < REPS.length ? sBtn("setmore", "Add a set") : ""}</div>`;
 function setPlan(x, b) { x.setsBase = x.sets = b; const row = D.log[x.r - 5]; if (row) { row[3] = String(b); ls.set("gl.cache", D); } enqueue([{ range: `Log!D${x.r}`, values: [[b]] }]); }
+/* FK3 (Kyle 19 Dec 15:06): when every planned set is saved, Train stays open with a small bar instead of the recap.
+   Coach pick = the muscle group most short of its weekly plan, after the hard sets done and the sets still planned on
+   other days; Your own = the exercise list; Finish = the recap. The bar stays until one of them is tapped. */
+const FKG = () => [["Chest", ["Chest - upper", "Chest - mid/lower"]], ["Quads", ["Quads - vasti", "Quads - rectus femoris"]], ["Calves", ["Calves - gastrocnemius", "Calves - soleus"]], ["Triceps", ["Triceps - long head", "Triceps - lateral/medial"]], ...REGIONS.filter(r => !/^(Chest|Quads|Calves|Triceps) - /.test(r)).map(r => [r, [r]])];
+const fkCred = (x, rs) => { const e = (D.lib || []).find(v => v && v[0] === x.plain); return e ? rs.reduce((a, r) => a + (num(e[lcol(REGIONS.indexOf(r))]) || 0), 0) : 0; };
+function fkPick(w, d) {
+  // plan = the plan's own sets: added exercises and sets added by a coach pick (gl.fkadd, by Log row) do not raise it
+  const plan = Object.fromEntries(REGIONS.map(r => [r, 0])), have = { ...plan }, fa = ls.get("gl.fkadd", {});
+  for (const x of rows.filter(y => y.week === w)) { const e = (D.lib || []).find(v => v && v[0] === x.plain); if (!e) continue;
+    const pl = x.added ? 0 : Math.max(0, x.sets - (fa[x.r] || 0)); REGIONS.forEach((r, k) => plan[r] += pl * (num(e[lcol(k)]) || 0));
+    const n = (loggedSets(x) ? (x.hard !== "" && x.hard != null ? num(x.hard) || 0 : loggedSets(x)) : 0) + (x.day !== d && x.lpd !== "skip" && !sessFinished(w, x.day) && !sessPast(w, x.day) ? Math.max(0, x.sets - loggedSets(x)) : 0);
+    REGIONS.forEach((r, k) => have[r] += n * (num(e[lcol(k)]) || 0)); }
+  // groups today's session trains come first: the kit is near and the muscles are warm
+  const today = dayRows(w, d), tr = rs => today.some(x => fkCred(x, rs) >= 0.5);
+  const g = FKG().map(([n, rs]) => ({ n, rs, t: tr(rs), short: rs.reduce((a, r) => a + plan[r] - have[r], 0) })).filter(o => o.short >= 1).sort((a, b) => (b.t - a.t) || b.short - a.short)[0];
+  if (!g) return null;
+  const cand = rows.filter(y => y.week === w && !y.added).map(x => ({ x, c: fkCred(x, g.rs) })).filter(o => o.c >= 0.5)
+    .sort((a, b) => (today.includes(b.x) - today.includes(a.x)) || b.c - a.c)[0];
+  if (!cand) return null;
+  return { g: g.n.replace(/ - .*/, ""), short: Math.round(g.short), x: cand.x, n: Math.max(1, Math.min(3, Math.ceil(g.short / cand.c))) };
+}
+const fkOn = (w, d) => { const rs = dayRows(w, d); return !!rs.length && dayDone(w, d) && !ls.get("gl.fin", {})[w + "|" + d] && !sessPast(w, d); };
+function fkBar(w, d) {
+  const p = fkPick(w, d), ex = p && shortName(p.x, 4), sets = p && p.n + (p.n === 1 ? " set" : " sets");
+  return `<div class="fkbar" role="region" aria-label="Plan done"><p><b>Plan done.</b> ${p ? `${esc(p.g)} is ${p.short} ${p.short === 1 ? "set" : "sets"} short this week. Coach pick: ${sets} of ${esc(ex)}.` : "Every muscle has its planned sets this week."}</p>
+    <div class="fkb">${p ? `<button type="button" class="btn alt" data-act="fkcoach">Coach pick</button>` : ""}<button type="button" class="btn alt" data-act="addex">Your own</button><button type="button" class="btn" data-act="finish">Finish</button></div></div>`;
+}
+async function fkCoach() {
+  const p = fkPick(week, day); if (!p) return;
+  const x = p.x, b = (x.setsBase ?? x.sets) + p.n;
+  if (x.day === day && b <= REPS.length) { const fa = ls.get("gl.fkadd", {}); fa[x.r] = (fa[x.r] || 0) + p.n; ls.set("gl.fkadd", fa); setPlan(x, b); const rs = dayRows(week, day); curEx = slideIx(rs, x); return render(); }
+  await addExercise(x.plain, p.n, x.reps, x.rir);
+}
 function card(x, i) {
   const ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1], mods = modsOf(x.name), fin = mods.includes("LP") ? "LP" : mods.includes("SH") ? "SH" : null;
   const p = prog[x.plain] || {}, rs = dayRows(week, day), inSS = ss && slides(rs).some(g => g.length > 1 && g.includes(x));
@@ -2761,11 +2794,12 @@ function viewTrain() {
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
-  if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey())) { $("view").innerHTML = sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); return; }
+  const fk = rs.length && !sdOpen.has(sessKey()) && fkOn(week, day);
+  if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey()) && !fk) { $("view").innerHTML = sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); return; }
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button>${sessFinished(week, day) && sdOpen.has(sessKey()) ? `<button type="button" class="btn alt full" data-act="sdback" style="margin-top:10px">Back to the recap</button>` : `<button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button>`}</section>`;
   // Kyle 18 Dec 19:20: a finished session opened again from the recap says so, and has a way back to the recap
   const sdBack = rs.length && sessFinished(week, day) && sdOpen.has(sessKey()) ? `<div class="sdbackbar"><span>This session is finished. You can still change sets.</span><button type="button" class="btn" data-act="sdback">Back to the recap</button></div>` : "";
-  $("view").innerHTML = rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b><span>with ${g.slice(1).map(y => esc(shortName(y))).join(" and ")}</span>${g.length > 2 ? "" : `<button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>` : `<div class="empty">No session here. Pick another day.</div>`;
+  $("view").innerHTML = rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b><span>with ${g.slice(1).map(y => esc(shortName(y))).join(" and ")}</span>${g.length > 2 ? "" : `<button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>${fk ? fkBar(week, day) : ""}` : `<div class="empty">No session here. Pick another day.</div>`;
   const deck = $("deck"); if (!deck) return;
   deck.scrollLeft = curEx * deck.clientWidth;
   requestAnimationFrame(() => $("exstrip")?.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
@@ -4119,6 +4153,8 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.219.0", "2026-12-19", "After your last planned set, a bar offers a coach pick, your own exercise, or Finish."],
+  ["1.218.0", "2026-12-19", "Patch Notes has a Summary button that sums up the notes by what you do."],
   ["1.217.0", "2026-12-19", "Today ends at the tab bar, the active tab is a lit block, an Ill tag marks the plan while you are ill, and a set that does not save shows Retry on its button."],
   ["1.216.0", "2026-12-19", "Paste stats can copy a prompt to ask your watch app's coach for the numbers."],
   ["1.206.0", "2026-12-19", "The superset banner is one short line, so the first card starts higher."],
@@ -4159,11 +4195,31 @@ const PATCH_NOTES = [   // [version, date, note]: newest first; one short senten
   ["1.150.0", "2026-12-18", "Spotify is removed."],
   ["1.149.0", "2026-12-18", "Me > App and account can export or delete all your data."]
 ];
+// Kyle 19 Dec 14:52: the Summary groups the notes by what a user does. Rewrite it at each release that adds a user-visible note.
+const PATCH_SUM = [
+  "Today: four progress rings, your day as a timeline, and Paste stats, with a prompt to copy into Whoop or another watch app.",
+  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each coach line.",
+  "Progress: hard sets per muscle this week, your records in one strip, and 14 review cards on your week.",
+  "Plan: your days as cards that you hold to move, and plans for Sport and Mobility goals.",
+  "Setup: your week is built from the muscles you rank first, a computer asks the same questions, and you can start from an Excel file.",
+  "Feedback: speak a note instead of typing it.",
+  "Your data: the app opens only the sheet you pick, backs it up each week, and can export or delete all of it."
+];
+let pnShort = false;
+// the line under the title says what is shown: the summary's own count while it is open (Kyle 19 Dec 15:01)
+const patchSub = () => pnShort ? `${PATCH_SUM.length} summary notes` : (nw => nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "What changed in the app")(patchNew());
+// Kyle 19 Dec 14:56: the summary should feel built on the tap: the notes fold away, a short placeholder pulses, then the lines come in one by one
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=pnshort]"), el = b && b.closest(".pnotes"); if (!el) return; pnShort = !pnShort; const sub = document.querySelector("[data-ms=patch] > summary .sub"); if (sub) sub.innerHTML = patchSub();
+  if (!pnShort || reduceMotion || !el.animate) { el.outerHTML = patchBody(); return; }
+  b.disabled = true; el.querySelectorAll(".pnday").forEach((d, k) => d.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-10px) scaleY(.5)" }], { duration: 240, delay: Math.min(k, 6) * 25, easing: "ease-in", fill: "forwards" }));
+  setTimeout(() => { el.innerHTML = `<div class="pnwait" aria-label="Summary">${"<i></i>".repeat(3)}</div>`;
+    setTimeout(() => { el.outerHTML = patchBody(); document.querySelectorAll(".pnsum li").forEach((li, k) => li.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: k * 130, easing: "ease-out", fill: "backwards" })); }, 520); }, 300);
+});
 const patchNew = () => PATCH_NOTES.filter(n => verNum(n[0]) > verNum(ls.get("gl.patchSeen", "0"))).length;
 function patchBody() {
   const days = []; for (const n of PATCH_NOTES) { const d = days[days.length - 1]; if (d && d[0] === n[1]) d[1].push(n); else days.push([n[1], [n]]); }
   const seen = verNum(ls.get("gl.patchSeen", "0"));
-  return `<div class="pnotes" data-k="patch notes updates new changes what's new version">${days.map(([d, ns]) => `<div class="pnday"><h3>${esc(new Date(d + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}</h3><ul>${ns.map(n => `<li${verNum(n[0]) > seen ? ` class="pnnew"` : ""}>${esc(n[2])}</li>`).join("")}</ul></div>`).join("")}</div>`;
+  return `<div class="pnotes" data-k="patch notes updates new changes what's new version"><button type="button" class="linkbtn pnsw" data-act="pnshort">${pnShort ? `Show all ${PATCH_NOTES.length} notes` : "Summary"}</button>${pnShort ? `<ul class="pnsum">${PATCH_SUM.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : days.map(([d, ns]) => `<div class="pnday"><h3>${esc(new Date(d + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}</h3><ul>${ns.map(n => `<li${verNum(n[0]) > seen ? ` class="pnnew"` : ""}>${esc(n[2])}</li>`).join("")}</ul></div>`).join("")}</div>`;
 }
 function myCoachNotes() {
   const gs = settings.goals || [], has = t => t === "all" || gs.includes(t) || (t === "nutri" && settings.nutri === "auto") || (t === "cplan" && !!settings.cplan)
@@ -4240,7 +4296,7 @@ function viewMe() {
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
   h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">Core: session, weight, sleep, calories and protein. Turn off what you never track.</p><p class="sub">Fields with a note in brackets are extras. Track them if you like them: the coach does not use them, and an import still saves them when they are off.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session").map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}${EXTRA_F[f[0]] ? ` <small>(${esc(EXTRA_F[f[0]])})</small>` : ""}</button>`).join("")}</div>`).join("")}</div>`);
-  { const nw = patchNew(); h += meSec("patch", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "What changed in the app", patchBody()); }
+  h += meSec("patch", patchSub(), patchBody());
   { const ns = myCoachNotes(), nw = ns.filter(n => verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0"))).length;
     if (ns.length) h += meSec("coachlog", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "Rule changes that touch your goals", `<p class="sub" data-k="coach changes rules notes">Changes to the coach rules that touch your goals or what you track. Other changes are left out.</p><div class="cnlist">${ns.map(n => `<div class="cn${verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0")) ? " new" : ""}" data-k="coach changes ${esc(n[3])}"><b>${esc(n[0])} · ${esc(fmtDate(new Date(n[1] + "T00:00:00")))}</b><p>${esc(n[3])}</p></div>`).join("")}</div>`); }
   h += meSec("practice", "Learn the buttons with nothing saved", `<div class="f wide" data-k="practice session guided tutorial learn how to"><label>Practice session<span class="u">A guided session with light weights. Nothing goes to your sheet, and ending it puts everything back.</span></label><button type="button" class="btn alt full" data-act="pracgo">Start a practice session</button></div>`);
@@ -4623,6 +4679,7 @@ document.addEventListener("click", async ev => {
   if (b.dataset.tday) { day = b.dataset.tday; curEx = 0; render(); scrollTo(0, 0); return; }
   if (b.dataset.ex != null) { goEx(+b.dataset.ex); return; }
   if (act === "addex") { openPicker("add"); return; }
+  if (act === "fkcoach") { await fkCoach(); return; }
   if (act === "tools") { openTools(); return; }
   if (act === "pracgo") { startPractice(); return; }
   if (act === "privseen") { ls.set("gl.privacySeen", PRIVACY_AT); if (b.tagName !== "A") render(); else setTimeout(render, 300); return; }
@@ -4755,7 +4812,7 @@ document.addEventListener("click", async ev => {
     if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
-    if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
+    if (dayDone(week, day)) { if (!fkOn(week, day)) setTimeout(nutshell, 600); } else autoAdvance(x);   // FK3: the nutshell waits for Finish on the Plan done bar
     // Kyle 16 Dec 18:47: the done screen showed only after leaving the day; when the last planned set is saved, draw the Train tab again
     const ok = await writeLog(x, "sets"); if (dayDone(week, day) && route === "train") { render(); } else { rerender(); savedFx(cardEl.dataset.i, k, fx0); }   // the card was drawn again: the stamp goes on from where it was
     return;
@@ -6357,8 +6414,10 @@ function obWheel(id, v) {
     else { const t = Math.max(78, Math.min(551, g("wst") * 14 + g("wsl"))); ob.wkg = t * 0.45359237; obSnap("wst", "wsl", t, 14); } }   // 78 to 551 lb = the 35 to 250 kg of the kg wheel
   const r = $("obRead"); if (r) r.textContent = OB[ob.step] === "height" ? hLabel(ob.hcm, ob.hu) : wLabel(ob.wkg, ob.wu);
 }
-function obSnap(a, b, t, n) {   // a clamped two-wheel answer (ft/in, st/lb): turn the wheels back to it, so they agree with the readout
-  [[a, Math.floor(t / n)], [b, t % n]].forEach(([id, v]) => { const w = $("wh_" + id), k = [...w.querySelectorAll(".wi")].findIndex(x => +x.textContent === v); if (k >= 0 && !w.querySelectorAll(".wi")[k].classList.contains("on")) w.scrollTo({ top: k * WH, behavior: "smooth" }); });
+function obSnap(a, b, t, n, go = 0) {   // a clamped two-wheel answer (ft/in, st/lb): turn the wheels back to it, so they agree with the readout
+  let off = 0; [[a, Math.floor(t / n)], [b, t % n]].forEach(([id, v]) => { const w = $("wh_" + id); if (!w) return; const k = [...w.querySelectorAll(".wi")].findIndex(x => +x.textContent === v); if (k >= 0 && !w.querySelectorAll(".wi")[k].classList.contains("on")) { off = 1; w.scrollTo({ top: k * WH, behavior: go < 2 ? "smooth" : "auto" }); } });
+  // a flick that is still settling can stop the smooth turn: look again, and on the last try jump without animation
+  clearTimeout(obSnap.t); if (off && go < 2) obSnap.t = setTimeout(() => obSnap(a, b, t, n, go + 1), 450);
 }
 function obShow(swap) {
   const stage = $("obStage"); if (!stage) return;
@@ -9109,7 +9168,7 @@ async function nbGo() {
     D.targets[tr - 1][1] = nb.date; D.prog = []; digest();
     await writePlan(plan, { force: true, extra, done: () => {
       written = true;
-      for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest"]) ls.del(k);
+      for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest"]) ls.del(k);
       settings.lastBlock = { n, at: isoOf(today0()), tops }; settings.blocks = Object.assign({}, settings.blocks, { [n]: { start: oldStart } }); saveSettings(); } });
     nb.st = "done"; nb.n = n; nb.plan = null; nb.msg = `Week 1 starts ${fmtDate(parseDay(nb.date))}. Your last block is in the "Block ${n} ..." tabs of your sheet.`;
     const pf = planFor(today0()); week = pf && pf.week > 0 ? pf.week : 1;
