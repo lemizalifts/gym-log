@@ -2330,3 +2330,25 @@ html[data-motion=less] :is(.holdm a,.holds,.holdh,.holdg,.tabs a.holding svg){tr
 #obWearO{margin-top:12px;font-size:24px;text-align:left}#obWearO.hide,.obtip.hide{display:none}
 .obtip{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15px;line-height:1.4;color:var(--ink)}
 .obtip b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc,var(--mut));margin-bottom:3px}
+/* Training styles (19 Dec): setup page, cardio page, Train switch. Colours: STYLES in app.js */
+.sty-power{--sc:#FF5A1F}.sty-pump{--sc:#FF2E7E}.sty-engine{--sc:#2F80FF}.sty-body{--sc:light-dark(#15803D,#22C55E)}.sty-iron{--sc:light-dark(#5E6B7A,#B8C2CF)}.sty-grind{--sc:#A66BFF}
+.obstyles{display:grid;gap:8px}
+.obsty{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:60px;padding:8px 12px 8px 18px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer;overflow:hidden}
+.obsty .stband{position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--sc)}
+.obsty .stic,.trsw button svg{display:grid;place-items:center;color:var(--sc)}.obsty .stic svg{width:30px;height:30px}
+.obsty b{display:block;font-size:17px}.obsty small{display:block;color:var(--mut);font-size:13.5px;line-height:1.35}
+.obsty em{font-style:normal;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.obsty.on{border-color:var(--sc);background:color-mix(in srgb,var(--sc) 14%,var(--card))}.obsty.on em{background:var(--sc);color:#111;padding:4px 7px;border-radius:6px}
+.obcplan{border:2px solid var(--sty-engine,#2F80FF);border-radius:14px;padding:2px 14px;margin-bottom:12px;background:color-mix(in srgb,#2F80FF 8%,var(--card))}
+.obcrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.obcrow:last-child{border:0}
+.obcrow span{color:var(--mut);font-size:13.5px}.obcrow b{text-align:right}.obcrow small{grid-column:1/-1;color:var(--mut);font-size:13px;line-height:1.35}
+.trsw{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;margin:0 0 12px;border:2px solid var(--line);border-radius:999px;background:var(--card)}
+.trsw button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--mut);font:700 15px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.trsw button svg{width:20px;height:20px;color:inherit}
+.trsw button.on{background:var(--sc);color:#111;box-shadow:0 0 0 3px color-mix(in srgb,var(--sc) 35%,transparent),0 0 18px color-mix(in srgb,var(--sc) 50%,transparent)}
+html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.trcardio #top #exstrip,html.trcardio #top .prog,html.trcardio #top .finline{display:none}
+@media (prefers-reduced-motion:no-preference){.trsw button.on{transition:background .25s,box-shadow .25s}}
+.op-h2{font-size:18px;margin:22px 0 8px}.op-stys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-bottom:12px}
+.op-sty{display:grid;grid-template-columns:30px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:10px 12px;border:2px solid var(--line);border-left:8px solid var(--sc);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.op-sty .stic{grid-row:1/3;color:var(--sc)}.op-sty .stic svg{width:26px;height:26px}.op-sty span{grid-column:2;color:var(--mut);font-size:13px;line-height:1.3}.op-sty em{grid-column:3;grid-row:1/3;font-style:normal;font-size:12px;font-weight:700;text-transform:uppercase}
+.op-sty.on{border-color:var(--sc);background:color-mix(in srgb,var(--sc) 14%,var(--card))}.op-sty.on em{background:var(--sc);color:#111;padding:4px 7px;border-radius:6px}

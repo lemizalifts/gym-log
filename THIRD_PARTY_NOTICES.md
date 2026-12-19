@@ -35,3 +35,16 @@ SOFTWARE.
 - Font: graduate (SIL Open Font License 1.1, via Fontsource)
 - Font: fredoka (SIL Open Font License 1.1, via Fontsource)
 - Font: press-start-2p (SIL Open Font License 1.1, via Fontsource)
+
+## Training style badges (app.js STYLE_ICON)
+
+The style badges are the card type logos Kyle picked in the Card Lab on 19 Dec 2026.
+
+- Strength (Power): Phosphor Icons, MIT License, Copyright (c) 2023 Phosphor Icons. https://github.com/phosphor-icons/core
+- Endurance (Engine): Tabler Icons, MIT License, Copyright (c) 2020-2024 Paweł Kuna. https://github.com/tabler/tabler-icons
+- Hybrid (Iron): Material Design Icons (mdi-anvil), Apache License 2.0, Pictogrammers. https://github.com/Templarian/MaterialDesign
+- Conditioning (Grind): Material Design Icons and Material Symbols, Apache License 2.0. https://github.com/Templarian/MaterialDesign
+- Muscle (Pump): Health Icons, CC0 1.0 (public domain). https://healthicons.org
+- Calisthenics (Body): our own drawing.
+
+The MIT License text is above. The Apache License 2.0 text is at https://www.apache.org/licenses/LICENSE-2.0.
