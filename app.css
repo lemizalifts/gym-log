@@ -2207,3 +2207,4 @@ html.wksl{overflow-x:clip}
 .evkey b{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--soft);color:var(--ink);font-size:11px}
 .evkey span.on{border-color:var(--ink);color:var(--ink);font-weight:600}
 .evkey span.on b{background:var(--ink);color:var(--bg)}
+.setadj{display:flex;gap:18px;justify-content:flex-end;margin:6px 2px 2px}.setadj .linkbtn{font-size:13px;color:var(--mut);padding:6px 0}
