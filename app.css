@@ -2388,3 +2388,39 @@ html.mo-train body::before{content:"";position:fixed;left:0;right:0;top:0;height
 .mo-crown{position:absolute;left:50%;top:-11px;width:20px;height:14px;transform:translateX(-50%);fill:var(--card);stroke:var(--amb);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .dsanch td .mo-band{display:block;height:4px;width:calc(var(--bw) * 100%);margin:3px 0 0 auto;border-radius:2px;background:color-mix(in srgb,var(--grn) 55%,transparent)}
 .plx .plrungs .mo-you{position:absolute;right:0;margin-top:9px;font:700 11px/1 "Space Mono",monospace;text-transform:uppercase;background:var(--ink);color:var(--card);padding:3px 6px;border-radius:4px}
+/* motion group planme (lab 2 and 3): PN6 PL2 YU1 ME3 SI1 SI11 SY10 NV12 OB25 CA9. Less motion: the global rules above stop every animation, and each rule below keeps its end state as the base style. */
+.avatar .mo-ini{display:inline-block}
+.mo-shpb{display:flex;align-items:center;justify-content:center}
+.mo-shp{display:flex;flex-direction:column;justify-content:center;gap:2px;flex:none;position:relative;width:16px;height:20px;padding:0 3px;margin-right:14px;border:2px solid currentColor;border-radius:3px;box-sizing:border-box}
+.mo-shp i{display:block;height:2px;background:currentColor;transform-origin:left;animation:mo-shrow .16s ease-out both}
+.mo-shp i:nth-child(2){animation-delay:.12s}.mo-shp i:nth-child(3){animation-delay:.24s}.mo-shp i:nth-child(4){animation-delay:.36s}
+.mo-shp svg{position:absolute;right:-9px;bottom:-7px;width:14px;height:14px;border-radius:50%;background:var(--ink,#0D0D0F);fill:none;stroke:var(--bg,#fff);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;animation:mo-shtick .26s .62s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes mo-shrow{from{transform:scaleX(0)}}
+@keyframes mo-shtick{from{transform:scale(0)}}
+.mo-gbtn{display:flex;align-items:center;justify-content:center;gap:10px}
+.mo-g{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mo-gr{opacity:0;transform-box:fill-box;transform-origin:center;stroke-width:1.6}
+.mo-gt{opacity:0}
+.mo-gtx{display:inline-block}
+.mo-gbtn.mo-wait .mo-gr{opacity:1;stroke-dasharray:28 72;animation:mo-gspin .9s linear infinite}
+.mo-gbtn.mo-in .mo-gr{opacity:1;animation:mo-gclose .3s ease-out both}
+.mo-gbtn.mo-in .mo-gg{opacity:0;transition:opacity .2s}
+.mo-gbtn.mo-in .mo-gt{opacity:1;stroke-dasharray:100;animation:mo-gtick .38s .2s ease-out both}
+.mo-gbtn.mo-off .mo-gr{opacity:1;stroke-dasharray:100;transform:rotate(-90deg);animation:mo-gcount 5s linear both}
+.mo-gbtn[disabled]{opacity:1}
+@keyframes mo-gspin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes mo-gclose{from{stroke-dasharray:28 72}to{stroke-dasharray:100 0}}
+@keyframes mo-gtick{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes mo-gcount{from{stroke-dashoffset:0}to{stroke-dashoffset:100}}
+html.dsk.mo-upd #side .brand{position:relative}
+html.dsk.mo-upd #side .brand::after{content:"\27F3";position:absolute;left:50px;top:-8px;width:20px;height:20px;border-radius:50%;background:var(--cyan,#19D3DA);color:#0D0D0F;border:2px solid #0E0E0E;font:700 13px/20px Inter,sans-serif;text-align:center;letter-spacing:0;animation:mo-gspin 1.6s linear infinite}
+.mo-updtx{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mo-ins{perspective:700px}
+.mo-ins>:not(.mo-insic){transform-origin:left center;animation:mo-insfold .7s .25s cubic-bezier(.2,.8,.3,1) both}
+.mo-insic{width:36px;height:36px;flex:none;display:block;border-radius:9px}
+@keyframes mo-insfold{0%{transform:rotateY(-90deg);opacity:0}70%{transform:rotateY(10deg);opacity:1}100%{transform:none;opacity:1}}
+.cl-seg[data-cd=e] button{position:relative}
+.cl-seg[data-cd=e] button.on::before{content:"";position:absolute;top:5px;right:5px;width:9px;height:9px;box-sizing:border-box;border:2px solid currentColor;border-radius:50%;animation:mo-breathe 3s ease-in-out infinite}
+.cl-seg[data-cd=e] button[data-v=mod].on::before{animation-duration:1.5s}.cl-seg[data-cd=e] button[data-v=hard].on::before{animation-duration:.8s}
+@keyframes mo-breathe{0%,100%{transform:scale(.75);opacity:.45}50%{transform:scale(1.2);opacity:1}}
+.mo-talk{margin:6px 0 0}

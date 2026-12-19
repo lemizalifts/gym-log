@@ -57,13 +57,15 @@ function handleRedirect() {
   if (!/access_token=|error=/.test(h)) return;
   const p = new URLSearchParams(h.slice(1)), st = ls.get("gl.authstate", {});
   ls.del("gl.authstate");
+  let fresh = false;
   if (p.get("state") === st.n) {
     if (p.get("access_token")) {
       ls.set(AUTH, { token: p.get("access_token"), exp: Date.now() + (+p.get("expires_in") || 3600) * 1000 });
-      ls.set("gl.signedIn", true); ls.del("gl.authErr");
+      ls.set("gl.signedIn", true); ls.del("gl.authErr"); fresh = !st.silent;
     } else ls.set("gl.authErr", { e: p.get("error"), t: Date.now(), silent: st.silent });
   }
   history.replaceState(null, "", location.pathname + (st.route || "#today"));
+  return fresh;
 }
 async function fetchEmail() {
   if (ls.get("gl.email")) return;
@@ -842,7 +844,15 @@ function render() {
   if (ls.get("gl.steal", "")) { const t = ls.get("gl.steal", ""); ls.del("gl.steal"); setTimeout(() => openSteal(t), 300); }
   dskAfter();
   privCard(); holdHint();
-  rvAuto();
+  rvAuto(); moIni();
+}
+/* YU1 (lab 3): the initials stamp into the avatar circle with a small press-down, once each time they change
+   (and once on the first open), never on an ordinary render. */
+function moIni() {
+  const s = document.querySelector(".avatar .mo-ini"), v = initials(); if (!s || ls.get("gl.moIni") === v) return;
+  ls.set("gl.moIni", v); if (reduceMotion || !s.animate) return;
+  s.animate([{ transform: "scale(2.2)", opacity: 0 }, { transform: "scale(.9)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.55,0,.75,.3)" });
+  s.parentElement.animate([{ transform: "none" }, { transform: "scale(.9)" }, { transform: "none" }], { duration: 220, delay: 280, easing: "ease-out" });
 }
 addEventListener("hashchange", go);
 /* D20 (Kyle 18 Dec 21:33, Yes): when the Sunday review of the week just ended is not done by 04:00 on the first day of the
@@ -868,7 +878,7 @@ const rvAutoLine = w => { const a = (ls.get("gl.rvauto", {}) || {})[w]; return a
 
 /* ================= shared header ================= */
 const initials = () => (settings.name || "Me").split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join("").toUpperCase();   // [...w]: an emoji is one character, not half of one
-const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="Me and settings">${esc(initials())}</button></div>`;
+const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="Me and settings"><span class="mo-ini">${esc(initials())}</span></button></div>`;
 /* feedback (roadmap 35): a note with the screen and version, appended to the Feedback tab; kept on the phone if offline */
 function screenName() { const r = (ls.get("gl.preview") ? "[preview] " : "") + route + (subRoute ? "/" + subRoute : ""); if (route === "train") { const x = (slides(dayRows(week, day))[curEx] || [])[0]; return r + " · " + (week === 0 ? "Intro" : "W" + week) + " " + day + (x ? " · " + nice(x.plain) : ""); } return r; }
 /* feedback kinds: pre-sorted so each report goes to the right fix (sent as the Kind column) */
@@ -4818,7 +4828,7 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest("button,a[data-act]"); if (!b) return;
   const act = b.dataset.act;
   // global
-  if (act === "signin") return signIn(false);
+  if (act === "signin") return moSignTap(b);
   if (act === "reauth") return signIn(false);   // a tap = normal Google sign-in; the silent one runs on its own at start
   if (act === "exportall") { exportAll(); return; }
   if (act === "backupnow") { b.disabled = true; const l = $("bakLine"); if (l) l.textContent = "Making a copy now.";
@@ -6613,7 +6623,7 @@ function obPage() {
   if (k === "phone") {
     const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches, ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
     const inst = standalone ? ""   // already installed: nothing to do, so no row
-      : obInstall ? `<div class="obrow"><div><b>Add to home screen</b><span>It then opens full screen.</span></div><button type="button" class="obsmall" data-ob="install">Add</button></div>`
+      : obInstall ? `<div class="obrow mo-ins"><img class="mo-insic" src="icons/mark.svg" alt=""><div><b>Add to home screen</b><span>It then opens full screen.</span></div><button type="button" class="obsmall" data-ob="install">Add</button></div>`
       : ios ? `<div class="obrow col"><div><b>Add to home screen</b><span>Tap <svg class="ishare" viewBox="0 0 24 24" aria-label="Share"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg> then “Add to Home Screen”. It then opens full screen, like an app.</span></div></div>`
       // no install prompt from the browser (yet): say where the menu item is, so the step is never missing (Kyle 16 Dec)
       : `<div class="obrow col"><div><b>Add to home screen</b><span>Open your browser menu (⋮ or ⋯) and tap “Install app” or “Add to Home screen”. It then opens full screen, like an app.</span></div></div>`;
@@ -6674,6 +6684,26 @@ function obShow(swap) {
   else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), ob.dir > 0 ? 380 : 220); } stage.append(pg); stage.scrollTop = 0; }
   wheelInit(pg); rankInit(pg); obFit(pg); if ($("obGstack")) obGfit($("obGstack")); obFoot(); obHop(pg.querySelector(".obstairs")); if (!swap) obType(pg);
   if (OB[ob.step] === "name" && !swap) { const i = $("obName"); i.addEventListener("input", () => { ob.name = i.value; obNameSize(i); const a = $("obAva"), t = esc(obInitials(i.value)); if (a && a.firstChild.textContent !== obInitials(i.value)) { a.innerHTML = `<span>${t}</span>`; a.classList.remove("tapped"); void a.offsetWidth; a.classList.add("tapped"); } obFoot(); }); setTimeout(() => i.focus({ preventScroll: true }), 60); }
+}
+/* OB25 (lab 2): the install box said yes: the app icon in the install row drops into place with a small bounce.
+   NV12 (the row folding out of the icon) is CSS: .mo-ins. Both sit on the real install row (beforeinstallprompt). */
+function moInsDrop(ic = document.querySelector(".mo-insic")) {
+  if (!ic || reduceMotion || !ic.animate) return;
+  return ic.animate([{ transform: "translateY(-48px) rotate(-20deg)", opacity: 0 }, { transform: "translateY(0) scale(1.15,.85)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 640, easing: "ease-in" }).finished.catch(() => {});
+}
+/* ME3 (lab 2): switching the weight unit in setup, the number rolls from the old unit to the new one (80 kg -> 176 lb)
+   and the label flips. Units are per machine elsewhere in the app, and a machine's unit switch changes no number; this
+   is the one switch where the numbers change. st / lb has two numbers, so it only flips. */
+function moUnits(el, was) {
+  if (!el || reduceMotion || !el.animate) return;
+  const to = el.textContent, a = String(was).match(/^([\d.]+) (kg|lb)$/), z = to.match(/^([\d.]+) (kg|lb)$/);
+  el.animate([{ transform: "rotateX(80deg)", opacity: .3 }, { transform: "none", opacity: 1 }], { duration: 300, easing: "ease-out" });
+  if (!a || !z) return;
+  const v0 = +a[1], v1 = +z[1], t0 = performance.now(), f = v => (z[2] === "lb" ? Math.round(v) : Math.round(v * 2) / 2) + " " + z[2];
+  let last = f(v0); el.textContent = last;
+  const step = now => { if (el.textContent !== last) return; const k = Math.min(1, (now - t0) / 500), e = 1 - Math.pow(1 - k, 3);
+    last = k < 1 ? f(v0 + (v1 - v0) * e) : to; el.textContent = last; if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
 }
 /* the headline of a setup page rises word by word (motion lab A3) */
 function obWords(pg) {
@@ -6802,7 +6832,7 @@ document.addEventListener("click", ev => {
   if (a === "skip") return obFinish(true);
   if (a === "guard") { ob.guard = !ob.guard; b.setAttribute("aria-pressed", ob.guard); b.classList.toggle("on", ob.guard); haptic("tap"); return obFoot(); }
   if (a === "gymfind") { b.textContent = "…"; getPos().then(pos => { if (!ob) return; ob.gym = ($("obGym") || {}).value || ob.gym || ""; ob.gymPos = pos; obShow(true); }); return; }
-  if (a === "install" && obInstall) { obInstall.prompt(); obInstall.userChoice.finally(() => { obInstall = null; obShow(true); }); return; }
+  if (a === "install" && obInstall) { obInstall.prompt(); obInstall.userChoice.then(c => c && c.outcome === "accepted" ? moInsDrop() : 0).finally(() => { obInstall = null; obShow(true); }); return; }
   if (b.closest("[data-obg]")) {
     ob.gender = b.dataset.v; haptic("tap");
     if (["male", "female"].includes(ob.gender)) { ob.std = ob.gender === "male" ? "m" : "f"; const gf = $("obGfig"); if (gf) { gf.innerHTML = obFig(ob.gender); gf.classList.remove("swap"); void gf.offsetWidth; gf.classList.add("swap"); } b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); setTimeout(() => ob && OB[ob.step] === "gender" && obGo(1), 280); return; }
@@ -6825,7 +6855,7 @@ document.addEventListener("click", ev => {
     if (ob.wear === "Other" && o && !DSK) o.focus(); obFoot(); return; }
   if (b.dataset.split) { ob.split = b.dataset.split; haptic("tap"); $("onboard").querySelectorAll(".obsplit").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); return; }
   if (b.closest("[data-obstd]")) { ob.std = b.dataset.v; haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); obFoot(); setTimeout(() => ob && OB[ob.step] === "gender" && obGo(1), 280); return; }
-  const u = b.closest("[data-obu]"); if (u) { if (ob[u.dataset.obu] === b.dataset.v) return; ob[u.dataset.obu] = b.dataset.v; haptic("tap"); return obShow(true); }
+  const u = b.closest("[data-obu]"); if (u) { if (ob[u.dataset.obu] === b.dataset.v) return; const was = u.dataset.obu === "wu" && $("obRead")?.textContent; ob[u.dataset.obu] = b.dataset.v; haptic("tap"); obShow(true); if (was) moUnits($("obRead"), was); return; }
   if (b.dataset.goal) {
     const g = b.dataset.goal, n = ob.goals.indexOf(g); n >= 0 ? ob.goals.splice(n, 1) : ob.goals.push(g); haptic("tap");
     $("onboard").querySelectorAll(".obgoal").forEach(q => { const k = ob.goals.indexOf(q.dataset.goal); q.classList.toggle("on", k >= 0); q.setAttribute("aria-pressed", String(k >= 0)); q.querySelector("em").textContent = k >= 0 ? k + 1 : ""; });
@@ -8250,9 +8280,10 @@ document.addEventListener("click", async ev => {
   if (a === "pled") return openPlanEditor();
   if (a === "pedclose") { $("pled")?.classList.remove("on"); ped = null; return; }
   if (!ped) return;
-  if (a === "pedsave") { b.disabled = true; b.textContent = "Saving…"; try { await savePlanEditor(); $("pled")?.classList.remove("on"); ped = null; render(); } catch (e) { ped.err = e.msg || "Could not save the plan."; drawPlanEditor(); } return; }
-  const k = b.dataset.ped, S = ped.sessions[+b.dataset.s], xi = +b.dataset.x;
-  if (k === "up" || k === "dn") { const j = xi + (k === "up" ? -1 : 1); [S.ex[xi], S.ex[j]] = [S.ex[j], S.ex[xi]]; }
+  if (a === "pedsave") { b.disabled = true; b.textContent = "Saving…"; try { await savePlanEditor(); await moSheetPrint(b); $("pled")?.classList.remove("on"); ped = null; render(); } catch (e) { ped.err = e.msg || "Could not save the plan."; drawPlanEditor(); } return; }
+  const k = b.dataset.ped, S = ped.sessions[+b.dataset.s], xi = +b.dataset.x; let fl = null;
+  if (k === "up" || k === "dn") { const j = xi + (k === "up" ? -1 : 1); [S.ex[xi], S.ex[j]] = [S.ex[j], S.ex[xi]];
+    fl = { s: +b.dataset.s, a: xi, b: j, top: [...b.closest(".pedsess").querySelectorAll(".pedex")].map(r => r.getBoundingClientRect().top) }; }
   else if (k === "rm") S.ex.splice(xi, 1);
   else if (k === "sw") ped.pick = { s: +b.dataset.s, x: xi };
   else if (k === "add") ped.pick = { s: +b.dataset.s, x: null };
@@ -8261,8 +8292,23 @@ document.addEventListener("click", async ev => {
     if (ped.pick.x != null) { const x = P.ex[ped.pick.x], tags = String(x.name).slice(stripTags(x.name).length); if (!x.was) x.was = x.name; x.name = n + (ped.locked ? "" : tags); }
     else if (P.ex.length >= 10) { ped.pick = null; ped.err = "Up to 10 exercises a session."; return drawPlanEditor(); } else P.ex.push({ name: n, src: -1 });
     ped.pick = null; }
-  ped.err = ""; drawPlanEditor();
+  ped.err = ""; drawPlanEditor(); if (fl) moTiles(fl);
 });
+/* PL2 (lab 2): a reordered exercise slides to its new place like a sliding tile (FLIP) and lands with a small squash;
+   the one it swapped with slides the other way. */
+function moTiles(f) {
+  if (reduceMotion) return;
+  const rs = $("pled")?.querySelectorAll(".pedsess")[f.s]?.querySelectorAll(".pedex"); if (!rs || !rs[f.b] || !rs[f.a] || !rs[f.b].animate) return;
+  const d = (r, y) => y - r.getBoundingClientRect().top;
+  rs[f.b].animate([{ transform: `translateY(${d(rs[f.b], f.top[f.a])}px) scale(1.03)` }, { transform: "scale(1.02,.94)", offset: .85 }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.8,.3,1)" });
+  rs[f.a].animate([{ transform: `translateY(${d(rs[f.a], f.top[f.b])}px)` }, { transform: "none" }], { duration: 360, easing: "cubic-bezier(.2,.8,.3,1)" });
+}
+/* PN6 (lab 3): after the plan is saved, small rows print into a sheet icon one by one, then it ticks (under 1.2 s).
+   Only called after the save went through. With less motion: the ticked icon at once. */
+function moSheetPrint(b, txt = "Saved") {
+  b.classList.add("mo-shpb"); b.innerHTML = `<span class="mo-shp" aria-hidden="true"><i></i><i></i><i></i><i></i><svg viewBox="0 0 12 12"><path d="M2.5 6.4l2.3 2.3 4.7-5"/></svg></span>${txt}`;
+  return reduceMotion ? Promise.resolve() : new Promise(r => setTimeout(r, 950));
+}
 async function savePlanEditor() {
   const days = ped.sessions.map(S => S.day); if (new Set(days).size !== days.length) throw { msg: "Two sessions are on the same day. Give each its own day." };
   if (ped.sessions.some(S => !S.ex.length)) throw { msg: "Each session needs at least one exercise." };
@@ -8638,10 +8684,32 @@ function showSignIn(msg) {
   $("tabs").hidden = true; $("top").innerHTML = "";
   $("view").innerHTML = `<div class="splash"><div class="blocks" aria-hidden="true"><i style="right:-40px;top:3%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(3% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-20px;bottom:14%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:40px;bottom:8%;width:28px;height:28px;background:#FF2E7E"></i><i style="right:24px;bottom:22%;width:14px;height:90px;background:#ECE8DF"></i></div><img src="icons/lockup.svg" class="lockup" alt=""><div class="wordmark">GN Training Log<span class="k">BY GYM NUT</span></div>
     <p>${msg || (settings.sheetMode === "linked" ? "Sign in with the Google account that owns your training sheet." : "Sign in with Google. Next you pick your own training sheet, or start a new one.")}</p>
-    ${CFG.clientId ? `<button class="btn full" type="button" data-act="signin">Sign in with Google</button>` : `<div class="msg warn">Setup is not finished: the Google client ID is missing.</div>`}
+    ${CFG.clientId ? `<button class="btn full mo-gbtn" type="button" data-act="signin"><svg class="mo-g" viewBox="0 0 24 24" aria-hidden="true"><circle class="mo-gr" cx="12" cy="12" r="10.5" pathLength="100"/><path class="mo-gg" d="M17 8.6A6 6 0 1 0 18 12.4h-5.4"/><path class="mo-gt" pathLength="100" d="M6.8 12.6l3.5 3.5L17.4 8.6"/></svg><span class="mo-gtx">Sign in with Google</span></button>` : `<div class="msg warn">Setup is not finished: the Google client ID is missing.</div>`}
     <p class="hint">Your training data lives in your own Google account. Gym Nut has no server and keeps no copy. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
     ${navigator.standalone === false && /iPhone|iPad/.test(navigator.userAgent) ? `<p class="hint">Tip: Share → Add to Home Screen to use it like an app.</p>` : ""}</div>`;
   ageGate();
+}
+/* SI1 (lab 3): while Google answers, a thin ring runs round the G; back from Google signed in, the ring closes and the
+   G turns into a tick. SI11: when it fails, the button text changes in place to the reason. With no internet a ring
+   counts down 5 seconds and the app tries again by itself once the phone is back online. */
+const moSay = (b, t) => { const x = b && b.querySelector(".mo-gtx"); if (!x || x.textContent === t) return; x.textContent = t; if (!reduceMotion && x.animate) x.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "ease-out" }); };
+function moSignTap(b) {
+  clearTimeout(moSignOff.t);
+  if (!navigator.onLine) return moSignOff(b);
+  b.classList.remove("mo-off"); moSay(b, "Sign in with Google"); $("moGwhy")?.remove();
+  if (!reduceMotion) b.classList.add("mo-wait");
+  signIn(false);
+}
+function moSignOff(b) {
+  moSay(b, "No internet");
+  if (!$("moGwhy")) b.insertAdjacentHTML("afterend", `<p class="hint" id="moGwhy" aria-live="polite">Gym Nut tries again by itself when you are back online.</p>`);
+  const cycle = () => { if (!b.isConnected) return; b.classList.remove("mo-off"); void b.offsetWidth; b.classList.add("mo-off");
+    moSignOff.t = setTimeout(() => { if (!b.isConnected) return; if (navigator.onLine) moSignTap(b); else cycle(); }, 5000); };
+  clearTimeout(moSignOff.t); cycle();
+}
+function moSignNo() {   // back from Google with an error the person saw (not a silent refresh)
+  const b = document.querySelector("[data-act=signin]"); if (!b) return;
+  moSay(b, "Google said no"); setTimeout(() => b.isConnected && moSay(b, "Sign in with Google"), 4000);
 }
 async function refresh(full, maySkip) {
   try {
@@ -8921,7 +8989,7 @@ async function boot() {
   dropSpotify();
   if (!D && !CV() && localStorage.getItem("gl.cacheIdb")) D = await bigGet();   // SC16: the copy lives in IndexedDB
   applyTheme(); previewBar();
-  handleRedirect();
+  const fresh = handleRedirect();
   // boot() starts before the end of this file is read; this wait lets every later const (stepGoal and others) exist
   // before the first render. The old Spotify sign-in check did this wait by chance, so keep it when that went.
   await Promise.resolve();
@@ -8929,7 +8997,7 @@ async function boot() {
     const hadSW = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
     // A new version took over: reload once so the new files show now, not on the next launch.
-    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSW && !sessionStorage.getItem("gl.swr")) { sessionStorage.setItem("gl.swr", "1"); location.reload(); } });
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSW && !sessionStorage.getItem("gl.swr")) { sessionStorage.setItem("gl.swr", "1"); location.reload(); } else if (hadSW) moUpd(); });
   }
   copyGuard();
   if (!CFG.clientId) return showSignIn();
@@ -8937,7 +9005,8 @@ async function boot() {
   const signedBefore = ls.get("gl.signedIn", false);
   // Proactive silent refresh: a token with under 25 min left will not last a session.
   if (!token(25 * 60) && signedBefore && navigator.onLine && !(err && Date.now() - err.t < 60000)) { signIn(true); return; }
-  if (!token() && !D) return showSignIn(err ? "Please sign in again." : undefined);
+  if (!token() && !D) { showSignIn(err ? "Please sign in again." : undefined); if (err && !err.silent && Date.now() - err.t < 60000) moSignNo(); return; }
+  if (fresh && !D && !reduceMotion) { showSignIn(); const b = document.querySelector("[data-act=signin]"); if (b) { b.disabled = true; b.classList.add("mo-in"); moSay(b, "Signed in"); await new Promise(r => setTimeout(r, 800)); } }   // SI1: the tick, then on
   if (!settings.sheetId || settings.sheetReady === false) { if (!token()) return showSignIn(); return showSheetSetup(); }
   $("tabs").hidden = false;
   digest(); go(); restRestore();
@@ -8946,6 +9015,14 @@ async function boot() {
   else signInBanner();
   if (Date.now() - ls.get("gl.quick", 0) < 120000) { quickLog(); render(); }
 }
+/* SY10 (lab 3): a new version took over while this page runs an older one (the one automatic reload per session was
+   used already). The header logo gets a small spinning arrow badge; a click on the logo loads the new version.
+   Only the PC layout has a header logo (#side .brand); the phone header has none. */
+function moUpd() {
+  moUpd.on = true; document.documentElement.classList.add("mo-upd");
+  const a = document.querySelector("#side .brand"); if (a && !a.querySelector(".mo-updtx")) { a.title = "A new version is ready. Click the logo to load it."; a.insertAdjacentHTML("beforeend", '<span class="mo-updtx"> (new version ready)</span>'); }
+}
+document.addEventListener("click", ev => { if (moUpd.on && ev.target.closest("#side .brand")) { ev.preventDefault(); ev.stopImmediatePropagation(); location.reload(); } }, true);
 /* ================= Plan writer + plan import from the user's own sheet =================
    writePlan(plan) puts any plan in the app's own layout: Program (one row per exercise slot, rows 5-45), Log (one row
    per week x slot, rows 5-398, sets fixed per week as the plan says) and Daily F (which session falls on each date).
@@ -9324,7 +9401,7 @@ async function pbSave(btn) {
     if (!(meta.sheets || []).some(s => s.properties.title === title)) await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title, gridProperties: { rowCount: Math.max(400, rows.length + 10), columnCount: 9, frozenRowCount: 3 } } } }] });
     await api("POST", "/values/" + encodeURIComponent(`'${title}'!A1:I2000`) + ":clear", {});
     await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: `'${title}'!A1`, values: [note, [], ...rows] }] });
-    $("pbmsg").textContent = `Saved: ${rows.length - 1} rows in the "${title}" tab.`; btn.textContent = "Saved ✓";
+    $("pbmsg").textContent = `Saved: ${rows.length - 1} rows in the "${title}" tab.`; moSheetPrint(btn);
   } catch (e) { $("pbmsg").textContent = "Could not save: " + (e.msg || e.code || "error") + ". Try again when you are online."; btn.disabled = false; btn.textContent = "Save to my sheet"; }
 }
 document.addEventListener("click", ev => {
@@ -9556,6 +9633,8 @@ boot();
    Research: Conditioning 23.5) (1.96.0: the time of day of the session, HH:MM, for the
    leg-day line). The coach reads it: see "Cardio rules" above. */
 const CARDIO_T = [["Incline walk"], ["Stair climber"], ["Bike"], ["Rower"], ["Cross-trainer"], ["Run"], ["Other"]].map(a => a[0]);
+// CA9 (lab 3): the talk test for the chosen effort, in plain sentences; the chosen button's ring breathes at its pace (CSS)
+const MO_TALK = { easy: "Talk test: you can talk in full sentences.", mod: "Talk test: you can talk, but only in short sentences.", hard: "Talk test: you can say only a few words at a time." };
 const CARDIO_E = [["easy", "Easy", "can talk in full sentences"], ["mod", "Moderate", "can talk, but only in short sentences"], ["hard", "Hard", "a few words"]];
 const cdForm = { t: "Incline walk", e: "easy" };
 const CARDIO_HEAD = ["Date", "Type", "Minutes", "Effort", "Details", "Avg HR", "Time", "Workload", "Conditions", "Legs"], CARDIO_WU = ["W", "km/h", "level"];
@@ -9706,7 +9785,7 @@ function viewCardio() {
   const byDay = iso => (D.cardio || []).filter(r => r[0] === iso).reduce((a, r) => a + (num(r[2]) || 0), 0);
   return `${goalPlanCard()}${cardioPlanCard()}<section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
       <div class="cl-lab" style="margin-top:14px">Minutes</div><div class="cl-pre">${[15, 20, 30, 45, 60].map(v => `<button type="button" data-cdmin="${v}">${v}</button>`).join("")}<input id="cdMin" inputmode="numeric" class="cl-in" placeholder="other"></div>
-      <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}${legHeavyRecent() === "yesterday" ? `<p class="hint" id="cdLegHard"${cdForm.e === "hard" ? "" : " hidden"}>You did a heavy leg session yesterday. Sprints and hard bouts may be slower today. Do not use today for a fitness test.</p>` : ""}
+      <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}<p class="hint mo-talk" id="cdTalk" aria-live="polite">${MO_TALK[cdForm.e] || ""}</p>${legHeavyRecent() === "yesterday" ? `<p class="hint" id="cdLegHard"${cdForm.e === "hard" ? "" : " hidden"}>You did a heavy leg session yesterday. Sprints and hard bouts may be slower today. Do not use today for a fitness test.</p>` : ""}
       <details class="more"><summary>Time, workload and details</summary><label class="cl-f" style="margin-top:4px"><span class="cl-lab">Time of the session</span><input id="cdTime" type="time" class="cl-in" value="${hhmm(new Date())}"></label><div class="cl-g2" style="margin-top:8px"><label class="cl-f"><span class="cl-lab">Avg heart rate</span><input id="cdHr" inputmode="numeric" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Details</span><input id="cdDet" type="text" class="cl-in t" maxlength="80" placeholder="optional" style="height:48px"></label></div>
         <div class="cl-g2"><label class="cl-f"><span class="cl-lab">Workload</span><input id="cdWork" inputmode="decimal" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Unit</span><select id="cdWorkU" class="cl-in t" style="height:48px">${CARDIO_WU.map(u => `<option>${u}</option>`).join("")}</select></label></div>
         <p class="hint" style="margin-top:6px">Watts, speed or machine level. The same machine and unit each time shows your progress.</p>
@@ -9724,7 +9803,9 @@ function viewCardio() {
 document.addEventListener("input", ev => { if (ev.target.id === "cdMin") document.querySelectorAll("[data-cdmin].on").forEach(z => z.classList.remove("on")); });
 document.addEventListener("click", async ev => {
   const pm = ev.target.closest("[data-cdmin]"); if (pm) { $("cdMin").value = pm.dataset.cdmin; pm.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === pm)); return; }
-  const c = ev.target.closest("[data-cd] button"); if (c) { cdForm[c.parentElement.dataset.cd] = c.dataset.v; if ($("cdLegsRow")) $("cdLegsRow").hidden = cdForm.t !== "Other"; if ($("cdLegHard")) $("cdLegHard").hidden = cdForm.e !== "hard"; c.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === c)); return; }
+  const c = ev.target.closest("[data-cd] button"); if (c) { cdForm[c.parentElement.dataset.cd] = c.dataset.v; if ($("cdLegsRow")) $("cdLegsRow").hidden = cdForm.t !== "Other"; if ($("cdLegHard")) $("cdLegHard").hidden = cdForm.e !== "hard"; c.parentElement.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === c));
+    const tk = $("cdTalk"); if (c.parentElement.dataset.cd === "e" && tk && tk.textContent !== MO_TALK[cdForm.e]) { tk.textContent = MO_TALK[cdForm.e]; if (!reduceMotion && tk.animate) tk.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 250, easing: "ease-out" }); }
+    return; }
   const del = ev.target.closest("[data-cddel]");
   if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = ["", "", "", "", "", "", "", "", "", ""]; enqueue([{ range: `Cardio!A${k + 2}:J${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
   const b = ev.target.closest("[data-act=cdsteps],[data-act=cdsave]"); if (!b) return;
@@ -9781,7 +9862,7 @@ function dskNav() {
   if (route === "train") subs = [...document.querySelectorAll(".top .days button[data-tday]")].map(b => link("#train", b.textContent + " · " + (sessNames[b.dataset.tday] || "").split(" - ")[0], b.classList.contains("on"), `data-dday="${esc(b.dataset.tday)}"`)).join("") + `<a class="sv" href="#train" data-dtools="1">Session tools</a>`;
   if (DSK_SUB[route]) subs = DSK_SUB[route].map(([k, t]) => link(`#${route}/${k}`, t, k === sub)).join("");
   if (route === "me") subs = ME_SECS.map(([k, t]) => link(`#me/${k}`, t, document.querySelector(`#ms-${k}`)?.open)).join("");
-  s.innerHTML = `<a class="brand" href="#today"><img class="bmark" src="icons/mark.svg" alt="">Gym Nut</a>` + [["today", "Today"], ["train", "Train"], ["progress", "Progress"], ["plan", "Plan"], ["me", "Me"]].map(([r, t]) =>
+  s.innerHTML = `<a class="brand" href="#today"${moUpd.on ? ' title="A new version is ready. Click the logo to load it."' : ""}><img class="bmark" src="icons/mark.svg" alt="">Gym Nut${moUpd.on ? '<span class="mo-updtx"> (new version ready)</span>' : ""}</a>` + [["today", "Today"], ["train", "Train"], ["progress", "Progress"], ["plan", "Plan"], ["me", "Me"]].map(([r, t]) =>
     `<a class="nv ${r === route ? "on" : ""}" data-r="${r}" href="#${r}">${r === "me" ? me : icon(r)}<span>${t}</span></a>${r === route && subs ? `<div class="svs">${subs}</div>` : ""}`).join("") +
     `<div class="grow"></div><div class="foot"><b>${esc(settings.name || "Signed in")}</b>Your data lives in your Google Sheet.</div>`;
 }
