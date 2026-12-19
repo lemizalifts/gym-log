@@ -4,8 +4,9 @@
 const { open, check } = require('../lib.js');
 const FAKE = `window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { setTimeout(() => { const r = [{ 0: { transcript: "the session is finished but there is no tick on the day" }, isFinal: true, length: 1 }];
   this.onresult && this.onresult({ resultIndex: 0, results: r }); setTimeout(() => this.onend && this.onend(), 50); }, 50); } stop() { this.onend && this.onend(); } };`;
-// the harness answers no append, so a sent note stays in the phone's queue (gl.fbq): read both
-const rowOf = async h => JSON.stringify(h.writes) + " " + await h.ev('JSON.stringify(ls.get("gl.fbq", []))');
+// the harness answers no append, so a sent note stays in the phone's queue (gl.fbq): read both. Since 19 Dec 18:42 the
+// owner's note goes to the form queue (gl.formq) instead of the sheet: read that too (the checks below are unchanged)
+const rowOf = async h => JSON.stringify(h.writes) + " " + await h.ev('JSON.stringify(ls.get("gl.fbq", []).concat(ls.get("gl.formq", [])))');
 (async () => {
   const h = await open({ hash: '#today' });
   await h.page.evaluate(FAKE); await h.ev('openFeedback()'); await h.page.waitForTimeout(400);
