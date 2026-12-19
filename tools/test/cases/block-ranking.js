@@ -49,5 +49,18 @@ const rules = (tag, f, top) => {
   check("older saved labels still read", JSON.stringify(await h.ev('pbPri(["Hamstrings + glutes", "Arms", "Calves"])')) === '["Hamstrings","Glutes","Biceps","Triceps","Calves"]');
   await h.ev('settings.priority = ["Abs", "Glutes", "Chest", "Back"]; ls.set("gl.pb", {}); prioDraft = settings.priority.slice(); document.body.insertAdjacentHTML("beforeend", \'<button id="tps" data-act="priosave"></button>\'); document.getElementById("tps").click()');
   check("a ranking saved in Profile reaches the builder", JSON.stringify(await h.ev("pbDefaults().pri")) === '["Abs","Glutes","Chest"]', await h.ev("pbDefaults().pri"));
+  // 5. setup done before 19 Dec saved the old labels in gl.pb: the ranking wins over them, and the builder keeps 3 priorities
+  const oldPb = async (rank, pri) => h.ev(`settings.priority = ${JSON.stringify(rank)}; ls.set("gl.pb", { exp: "int", days: 3, lay: "fb3", mins: 60, pri: ${JSON.stringify(pri)} }); pbDefaults().pri`);
+  let r = await oldPb(["Glutes", "Hamstrings", "Chest", "Back", "Quads", "Shoulders", "Biceps", "Triceps", "Calves", "Abs"], ["Hamstrings + glutes", "Chest", "Back"]);
+  check("old setup, Glutes first: the builder starts with Glutes, Hamstrings, Chest", JSON.stringify(r) === '["Glutes","Hamstrings","Chest"]', r);
+  r = await oldPb(["Abs", "Chest", "Back", "Shoulders", "Quads", "Glutes", "Hamstrings", "Biceps", "Triceps", "Calves"], ["Chest", "Back", "Shoulders"]);
+  check("old setup, Abs first: the builder starts with Abs, Chest, Back", JSON.stringify(r) === '["Abs","Chest","Back"]', r);
+  r = await oldPb([], ["Hamstrings + glutes", "Arms", "Calves"]);
+  check("old labels with no ranking: at most 3 priorities", JSON.stringify(r) === '["Hamstrings","Glutes","Biceps"]', r);
+  // 6. short sessions: the time cap must not leave a top-3 muscle below a lower-ranked one
+  rules("4 days, 45 min, new, Glutes, Abs, Biceps", await facts(h, { days: 4, exp: "new", mins: 45, pri: ["Glutes", "Abs", "Biceps"], lay: "" }), ["Glutes", "Abs", "Biceps"]);
+  rules("4 days, 45 min, new, Calves, Chest, Back", await facts(h, { days: 4, exp: "new", mins: 45, pri: ["Calves", "Chest", "Back"], lay: "" }), ["Calves", "Chest", "Back"]);
+  rules("6 days, 45 min, 1-3 yrs, Abs, Glutes, Shoulders", await facts(h, { days: 6, exp: "int", mins: 45, pri: ["Abs", "Glutes", "Shoulders"], lay: "" }), ["Abs", "Glutes", "Shoulders"]);
+  rules("6 days, 45 min, 3+ yrs, Abs, Glutes, Shoulders", await facts(h, { days: 6, exp: "adv", mins: 45, pri: ["Abs", "Glutes", "Shoulders"], lay: "" }), ["Abs", "Glutes", "Shoulders"]);
   check("no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })().catch(e => { console.error(e); process.exit(1); });
