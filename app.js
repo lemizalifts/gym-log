@@ -835,6 +835,7 @@ function render() {
   if (ls.get("gl.machlink", "")) { const t = ls.get("gl.machlink", ""); ls.del("gl.machlink"); setTimeout(() => openMachLink(t), 300); }
   if (ls.get("gl.steal", "")) { const t = ls.get("gl.steal", ""); ls.del("gl.steal"); setTimeout(() => openSteal(t), 300); }
   dskAfter();
+  privCard(); holdHint();
   rvAuto();
 }
 addEventListener("hashchange", go);
@@ -3471,7 +3472,9 @@ function viewProgress() {
     ${[...new Set(bd.map(b => b[0]))].map(f => { const fb = bd.filter(b => b[0] === f), lv = bdLevel(f, fb);
       return `<div class="bdfam"><b>${f}${lv.k ? ` <em class="bdlv lv${lv.k}${lv.up ? " up" : ""}">${lv.n}</em>` : ""}</b><div class="badges">${fb.map(([, n, ok, r, p, how]) => { const nw = ok && bdNew.includes(n), back = (ok ? "Earned" + (bdWhen[n] ? " " + new Date(bdWhen[n] + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "") + " · " : "") + how;
         const owl = ok && n === "Night owl";
-        return `<span class="badge ${ok ? "ok" : "lock"}${rarityPat(r) ? " rp" : ""}${nw ? " bnew" : ""}${owl ? " owl" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}">${owl ? `<canvas class="bdsky" data-pfx="weather/shooting-stars||.6" data-loop="1" aria-hidden="true"></canvas>` : ""}<i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}</span>`; }).join("")}</div></div>`; }).join("")}
+        const cnt = /(\d[\d.,]*) of (\d[\d.,]*)/.exec(how || ""), day = bdWhen[n] ? " " + new Date(bdWhen[n] + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
+        const rs = `<u class="rs" aria-hidden="true"><span>${ok ? "✓" + day : cnt ? cnt[1] + " / " + cnt[2] : Math.round((+p || 0) * 100) + "%"}</span>${ok ? "" : "<i><b></b></i>"}</u>`;   // RW89: short right side of the row
+        return `<span class="badge ${ok ? "ok" : "lock"}${rarityPat(r) ? " rp" : ""}${nw ? " bnew" : ""}${owl ? " owl" : ""}" ${nw ? `data-bnew="${esc(n)}" role="button" tabindex="0" aria-label="New badge: ${esc(n)}. Tap to collect."` : how ? `data-bflip role="button" tabindex="0" aria-label="${esc(n)}. Tap to see how it is earned."` : ""} style="--rc:${rarityCol(r)};--p:${(+p || 0).toFixed(2)}" title="${RARITY_N[r]}">${owl ? `<canvas class="bdsky" data-pfx="weather/shooting-stars||.6" data-loop="1" aria-hidden="true"></canvas>` : ""}<i class="bf">${ok ? "✓ " : ""}${esc(n)}</i>${how ? `<i class="bb">${esc(back)}</i>` : ""}${rs}</span>`; }).join("")}</div></div>`; }).join("")}
     </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
@@ -4085,7 +4088,7 @@ function bdLevel(f, fb) {
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-bflip]"); if (!b) return;
   const go = () => { b.classList.toggle("flip"); haptic("tap"); };
-  if (reduceMotion || !b.animate) return go();
+  if (reduceMotion || !b.animate || b.closest(".bdall")) return go();   // RW89: a row opens its rule under the name, it does not turn
   b.animate([{ transform: "none" }, { transform: "rotateX(90deg)" }], { duration: 140, easing: "ease-in" }).onfinish = () => { go(); b.animate([{ transform: "rotateX(-90deg)" }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.3,1.4,.5,1)" }); };
 });
 // one pop-up at a time, 3 s each; more than 3 waiting become one "and N more"
@@ -4198,6 +4201,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.227.0", "2026-12-19", "Hold a tab for two shortcuts, each badge in the full list is one row with a count and a thin bar, and the Today notice is a card above the tab bar that folds into a count on your profile button."],
   ["1.226.2", "2026-12-19", "New plans spread your sessions across your free days, and each lift has two quick swaps."],
   ["1.225.0", "2026-12-19", "The research tag on an exercise shows what that exercise trains and the research behind it."],
   ["1.219.0", "2026-12-19", "After your last planned set, a bar offers a coach pick, your own exercise, or Finish."],
@@ -4293,8 +4297,22 @@ function pracBar() {
 /* BS97: when the privacy page changes, Today shows one quiet line until it is read or closed. A new user (not set up yet)
    reads the page at sign-in, so the line is only for people who were here before the change. */
 const PRIVACY_AT = "2026-12-19", PRIVACY_WHAT = "If you speak a feedback note, your browser turns it into text, and some browsers send the sound to their maker to do it. The app keeps only the text.";
-const privacyLine = () => !ls.get("gl.onboarded") || ls.get("gl.privacySeen", "") >= PRIVACY_AT ? "" :
-  `<div class="privline"><span>The privacy page changed on ${new Date(PRIVACY_AT + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. ${esc(PRIVACY_WHAT)}</span><a href="privacy.html" target="_blank" rel="noopener" data-act="privseen">Read it</a><button type="button" class="x" data-act="privseen" aria-label="Close">×</button></div>`;
+const privacyDue = () => !!ls.get("gl.onboarded") && ls.get("gl.privacySeen", "") < PRIVACY_AT, isDsk = () => document.documentElement.classList.contains("dsk");
+const privacyHtml = cls => `<div class="privline${cls || ""}"><span>The privacy page changed on ${new Date(PRIVACY_AT + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. ${esc(PRIVACY_WHAT)}</span><a href="privacy.html" target="_blank" rel="noopener" data-act="privseen">Read it</a><button type="button" class="x" data-act="privseen" aria-label="Close">×</button></div>`;
+const privacyLine = () => privacyDue() && isDsk() ? privacyHtml() : "";
+/* RW90 (Kyle 19 Dec): on a phone the notice is a card above the tab bar. It is on the body, so a screen change cannot move it.
+   After 6 seconds it folds into a count on the profile button, and a tap on that button brings it back. */
+let privMin = false, privT = 0;
+function privCard() {
+  let el = document.querySelector("body > .privline"), cnt = document.querySelector(".avatar .pcnt"); const av = document.querySelector("#top .avatar");
+  const on = route === "today" && !isDsk() && privacyDue();
+  if (!on || privMin) { clearTimeout(privT); privT = 0; el?.remove(); el = null; }
+  if (on && !privMin && !el) { document.body.insertAdjacentHTML("beforeend", privacyHtml(" pcard")); el = document.body.lastElementChild; el.setAttribute("role", "status");
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+    clearTimeout(privT); privT = setTimeout(() => { privT = 0; privMin = true; privCard(); }, 6000); }
+  if (on && privMin && av && !cnt) { av.insertAdjacentHTML("beforeend", `<i class="pcnt" aria-hidden="true">1</i>`); av.setAttribute("aria-label", "1 notice. Tap to read it."); }
+  if (!(on && privMin) && cnt) { cnt.remove(); av?.setAttribute("aria-label", "Me and settings"); }
+}
 const pracOffer = () => !featOn("practice") || PRACTICE || ls.get("gl.practiceAsked") || !ls.get("gl.onboarded") || (D?.log || []).some(r => (r[8] || "") !== "") ? "" :
   `<section class="card pracoffer"><h2>Do you want a guided practice session?</h2><p class="sub">It shows how to log a set, rest, swap and finish, with light weights. Nothing is saved to your sheet.</p><div class="ssbtns"><button type="button" class="btn" data-act="pracgo">Start practice</button><button type="button" class="btn alt" data-act="pracno">No thanks</button></div></section>`;
 function viewMe() {
@@ -4495,6 +4513,37 @@ function flipHeat(root) {
   });
 }
 // C1: the tab bar line stretches from the old tab to the new one, and the new tab's icon makes its own small move.
+/* RW92 look E (Kyle 19 Dec 18:02): hold a tab for 0.47 s. The icon grows with a glow, the screen goes dark and two round
+   shortcut buttons fan out above the tab. The menu stays open when the finger lifts. A press outside closes it and puts
+   everything back. The first time only: a hint above the tab bar, and one guide line while the menu is open. */
+const HOLD_IC = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', food: '<path d="M4 11h16a8 8 0 0 1-16 0zM9 21h6M12 3v4M8 4v3M16 4v3"/>', bar: '<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>', cal: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', cup: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/>', rev: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4v3h6V4M9 12l2 2 4-4M9 17h6"/>', list: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>' };
+const HOLD_SC = { today: [["Morning check-in", "#today", "sun", "morning"], ["Food and day", "#today", "food", "day"]], train: [["Today's session", "#train", "bar"], ["This week's plan", "#plan/week", "cal"]], progress: [["Strength bests", "#progress/strength", "cup"], ["Weekly review", "#progress/review", "rev"]], plan: [["This week", "#plan/week", "cal"], ["Exercises and machines", "#plan/ex", "list"]] };
+const HOLD_MS = 470;
+let holdCur = null, holdArmed = false;
+function holdClose() { document.querySelector(".holdm")?.remove(); document.querySelector(".holds")?.remove(); document.querySelector(".holdg")?.remove(); $("tabs").classList.remove("holdup"); if (holdCur) holdCur.classList.remove("held"); holdCur = null; holdArmed = false; }
+function holdOpen(a) {
+  holdClose(); document.querySelector(".holdh")?.remove(); const r = a.getBoundingClientRect(), c = Math.max(84, Math.min(innerWidth - 84, r.left + r.width / 2)), first = !ls.get("gl.holdDone");
+  document.body.insertAdjacentHTML("beforeend", `<div class="holds"></div><div class="holdm" role="menu" aria-label="${esc(a.textContent.trim())} shortcuts" style="left:${c}px;bottom:${Math.round(innerHeight - r.top + 26)}px">${HOLD_SC[a.dataset.r].map(([t, h, k, sec]) => `<a role="menuitem" href="${h}"${sec ? ` data-hsec="${sec}"` : ""}><b><svg viewBox="0 0 24 24" aria-hidden="true">${HOLD_IC[k]}</svg></b>${t}</a>`).join("")}</div>${first ? `<div class="holdg" role="status">Tap a shortcut.<small>Tap outside to close.</small></div>` : ""}`);
+  ls.set("gl.holdDone", 1); ls.set("gl.holdHint", 1); holdCur = a; a.classList.add("held"); $("tabs").classList.add("holdup"); haptic("ok");
+  const m = document.querySelector(".holdm"), sh = document.querySelector(".holds"); void m.offsetWidth; m.classList.add("on"); sh.classList.add("on"); document.querySelector(".holdg")?.classList.add("on");
+  setTimeout(() => { holdArmed = true; }, 250);   // the lift of the holding finger must not close the menu
+  sh.addEventListener("pointerdown", () => { if (holdArmed) holdClose(); });
+  m.addEventListener("click", ev => { const x = ev.target.closest("a"); if (!x) return; const sec = x.dataset.hsec; holdClose();
+    if (sec) setTimeout(() => { const d = document.querySelector(`#view details.sec[data-sec="${sec}"]`); if (d) { d.open = true; d.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" }); } }, 350); });
+}
+(() => { const nav = $("tabs"); if (!nav) return; let t = 0, held = false, on = null;
+  const stop = () => { clearTimeout(t); t = 0; if (on) on.classList.remove("holding"); on = null; };
+  nav.addEventListener("pointerdown", ev => { const a = ev.target.closest("a[data-r]"); if (!a || holdCur || (ev.pointerType === "mouse" && ev.button !== 0)) return; held = false; stop(); on = a; a.classList.add("holding");
+    t = setTimeout(() => { held = true; stop(); holdOpen(a); }, HOLD_MS); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(k => nav.addEventListener(k, stop, true));
+  nav.addEventListener("click", ev => { if (held || holdCur) { ev.preventDefault(); ev.stopImmediatePropagation(); held = false; } }, true);
+  nav.addEventListener("contextmenu", ev => ev.preventDefault()); nav.addEventListener("dragstart", ev => ev.preventDefault());
+  addEventListener("keydown", ev => { if (ev.key === "Escape" && holdCur) holdClose(); }); addEventListener("hashchange", () => { if (holdCur) holdClose(); }); addEventListener("resize", () => { if (holdCur) holdClose(); });
+})();
+// the hint shows one time, on Today, for a person who is set up
+function holdHint() { if (route !== "today" || isDsk() || ls.get("gl.holdHint") || !ls.get("gl.onboarded") || PRACTICE || document.querySelector(".holdh, body > .privline")) return;
+  ls.set("gl.holdHint", 1); document.body.insertAdjacentHTML("beforeend", `<div class="holdh" role="status">Hold a tab for shortcuts</div>`); const el = document.body.lastElementChild;
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on"))); setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 300); }, 6000); }
 function tabPill() { const nav = $("tabs"); let pill = nav.querySelector(".tpill"); if (!pill) { pill = document.createElement("i"); pill.className = "tpill"; pill.setAttribute("aria-hidden", "true"); nav.insertBefore(pill, nav.firstChild); } return pill; }
 function tabFx(from, to) {
   if (reduceMotion) return;
@@ -4667,6 +4716,7 @@ document.addEventListener("click", async ev => {
   if (act === "sheetfix") { sheetFix(); return; }
   if (act === "signout") { revokeToken(); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; showSignIn(); return; }
   // today
+  if (act === "me" && privMin && route === "today" && !isDsk() && privacyDue()) { privMin = false; privCard(); return; }
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
   if (act === "meback") { location.hash = meBack || "#today"; return; }
   if (act === "dtoday") { tDay = null; render(); return; }
