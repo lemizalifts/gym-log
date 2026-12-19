@@ -186,8 +186,7 @@ const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d/.t
 let queue = ls.get("gl.queue", []);
 let flushing = null;
 function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } queue.push({ data, t: Date.now() }); ls.set("gl.queue", queue); syncBadge(); return flush(); }
-/* A refresh while writes are held reads a sheet without the waiting App settings write and would queue it again each
-   time. Only for writes whose repeat is the same final state (layout number, the whole settings table with its times). */
+// no second copy of a waiting write (App settings, re-queued on each held refresh)
 const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);
 /* SC2: Google answers 429 (over quota) or 5xx (busy). Its limits page asks for a retry with growing waits:
    1, 2, 4 ... seconds plus up to 1 second at random, at most 64 seconds. Writes go to fixed cells, so a repeat is harmless. */
@@ -592,18 +591,16 @@ async function sheetMod(sid) { if (CV()) return "";   // SC19: coach view always
   try { const j = await (await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(sid)}?fields=modifiedTime`)).json(); return j.modifiedTime || ""; }
   catch (_) { return ""; }   // no answer: do the full load
 }
-/* Writes still in the queue are put back onto the copy just read from the sheet, so a refresh while writes are held
-   (layout lock, Google 429/5xx, a refused write ahead of them) does not take waiting sets off the screen. Each write
-   sets whole cells, so putting back one the sheet already has changes nothing. Formulas keep the sheet's value. */
+// waiting writes go back onto a fresh sheet copy, so a held refresh keeps them on screen
 const Q_TABS = { Machines: ["mach", 2, 200], Log: ["log", 5, 700], Program: ["prog", 5, 45], Targets: ["targets", 1, 24], Daily: ["daily", 6, 177], Library: ["lib", 5, 400], Tape: ["tape", 5, 200], Cardio: ["cardio", 2, 1000] };
 function queueOnto(d) {
-  if (CV()) return;   // SC19: the coach's own waiting writes are for their own sheet, not the lifter's
+  if (CV()) return;
   for (const q of queue) for (const w of q.data || []) {
     const g = /^(?:'([^']+)'|(\w+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
     const tab = g[1] || g[2], r0 = +g[4], c0 = colIdx(g[3]);
     (w.values || []).forEach((vs, k) => { const r = r0 + k;
       const t = tab === "Weekly Review" ? (r >= WR0 ? ["review", WR0, 31] : ["rvHead", 3, 6]) : Q_TABS[tab]; if (!t || r < t[1] || r > t[2] || !d[t[0]]) return;
-      const rs = d[t[0]]; while (rs.length < r - t[1]) rs.push([]);   // no holes: a saved copy with a null row breaks the next start
+      const rs = d[t[0]]; while (rs.length < r - t[1]) rs.push([]);
       const row = rs[r - t[1]] || (rs[r - t[1]] = []);
       (vs || []).forEach((v, j) => { v = v == null ? "" : String(v); if (v[0] === "=") return; if (v[0] === "'") v = v.slice(1);
         while (row.length <= c0 + j) row.push(""); row[c0 + j] = v; }); });
