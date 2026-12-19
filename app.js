@@ -390,8 +390,8 @@ function legStall() {   // the coach's own stall flag (3 sessions inside 1%) on 
 }
 function cardioNote() {
   const rs = cardioSince(7); if (!rs.length) return "";
-  const tot = Math.round(rs.reduce((a, r) => a + num(r[2]), 0)), g = (settings.goals || [])[0];
-  const cut = (g === "muscle" || g === "strength") && (tot > CARDIO_CAP || rs.length >= 4) && legStall();
+  const tot = Math.round(rs.reduce((a, r) => a + num(r[2]), 0)), gs = settings.goals || [];
+  const cut = (gs.includes("muscle") || gs.includes("strength")) && !gs.some(g => ["cardio", "fatloss", "fitness", "sport"].includes(g)) && (tot > CARDIO_CAP || rs.length >= 4) && legStall();
   return `${tot} min of cardio in the last 7 days. Inside the range that trials tested, cardio shows no cost to muscle size.${cut ? " A leg lift has stalled for 3 sessions. If you drop something, cut cardio first." : ""}`;
 }
 const cardioTime = r => { const m = /^(\d{1,2}):(\d{2})/.exec(String((r && r[6]) || "")); return m ? +m[1] * 60 + +m[2] : null; };
@@ -428,9 +428,13 @@ function nutriPlan() {
   const rmr = days >= 3 ? 11.936 * kg + 587.728 * cm / 100 - 8.129 * age + 191.027 * sex + 29.279 : 9.99 * kg + 6.25 * cm - 4.92 * age + 166 * sex - 161;
   const train = 4 * kg * days * mins / 60 / 7;   // net 4 MET above rest, spread over the week
   const cardio = cardioKcalDay(kg), maint = rmr * act[3] + train + cardio;
-  const gs = settings.goals || [], fi = gs.indexOf("fatloss"), mi = gs.indexOf("muscle"), lvl = expLevel();
-  const goal = fi >= 0 && (mi < 0 || fi < mi) ? (mi >= 0 ? "recomp-loss" : "loss") : mi >= 0 ? (fi >= 0 ? "recomp" : "gain") : gs.includes("strength") ? "gain-slow" : "maintain";
-  const adj0 = { loss: -0.15, "recomp-loss": -0.1, recomp: 0, gain: { new: 0.1, int: 0.075, adv: 0.05 }[lvl], "gain-slow": 0.05, maintain: 0 }[goal];
+  const gs = settings.goals || [], fl = gs.includes("fatloss"), mu = gs.includes("muscle"), lvl = expLevel(), bmi0 = kg / (cm / 100) ** 2;
+  /* goals have no order (Kyle 19 Dec). Lose fat + Build muscle together = recomposition, set by training age and body fat
+     (Fuel 2.3, Grade B novice / high fat, Grade C trained / lean): new lifters with more fat to lose (BMI 25+ as the body-fat
+     stand-in [EXTRAPOLATION]) -15% (range -10 to -20%); new and lean -5%; trained = maintenance ("main-gaining"),
+     or -10% at BMI 30+ (Fuel 2.2 table: maintenance to -10% above 20% / 30% body fat). */
+  const goal = fl && mu ? (lvl === "new" ? (bmi0 >= 25 ? "recomp-new" : "recomp-lean") : bmi0 >= 30 ? "recomp-loss" : "recomp") : fl ? "loss" : mu ? "gain" : gs.includes("strength") ? "gain-slow" : "maintain";
+  const adj0 = { loss: -0.15, "recomp-new": -0.15, "recomp-lean": -0.05, "recomp-loss": -0.1, recomp: 0, gain: { new: 0.1, int: 0.075, adv: 0.05 }[lvl], "gain-slow": 0.05, maintain: 0 }[goal];
   const mwk = settings.maintWk, td = isoDay(today0()), mw = !!(mwk && adj0 < 0 && td >= mwk.from && td <= mwk.to), adj = mw ? 0 : adj0;   // R9: an accepted maintenance week
   const floor = Math.max(rmr, sex === 1 ? 1500 : sex === 0 ? 1200 : 1350);
   const kcal = Math.round(Math.max(floor, maint * (1 + adj) + (mw ? 0 : num(settings.kcalAdj) || 0)) / 10) * 10;
@@ -440,7 +444,7 @@ function nutriPlan() {
   const carb = Math.max(0, Math.round((kcal - prot * 4 - fat * 9) / 4));
   return { kg, rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), cardio: Math.round(cardio), act, goal, adj, kcal, prot, fat, carb, mw, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
 }
-const NGOAL = { loss: "Lose fat: 15% under maintenance", "recomp-loss": "Lose fat, keep muscle: 10% under", recomp: "Build muscle and lose fat: at maintenance", gain: "Build muscle: a small surplus", "gain-slow": "Get stronger: 5% over", maintain: "Maintenance" };
+const NGOAL = { loss: "Lose fat: 15% under maintenance", "recomp-new": "Build muscle and lose fat: 15% under (new to lifting, more fat to lose)", "recomp-lean": "Build muscle and lose fat: 5% under (new to lifting)", "recomp-loss": "Build muscle and lose fat: 10% under", recomp: "Build muscle and lose fat: at maintenance (trained)", gain: "Build muscle: a small surplus", "gain-slow": "Get stronger: 5% over", maintain: "Maintenance" };
 // put the worked-out numbers in the cached targets now, and in the sheet when they changed
 function nutriApply() {
   if (settings.nutri !== "auto" || !D || !D.targets) return null;
@@ -2611,7 +2615,7 @@ function applyMode() {
    Standard is the plan as written. Auto (the default) = Careful when the first goal is Health or Mobility, else Standard.
    Push is never a default. Deload weeks, low-priority days, effort caps and step-backs still set their own reps in reserve. */
 const STRICT = { careful: ["Careful", 1], std: ["Standard", 0], push: ["Push", -1] };
-const strictAuto = () => ["health", "mobility"].includes((settings.goals || [])[0]) ? "careful" : "std";
+const strictAuto = () => (gs => gs.some(g => g === "health" || g === "mobility") && !gs.some(g => g === "muscle" || g === "strength"))(settings.goals || []) ? "careful" : "std";
 const strictOf = () => STRICT[settings.strict] ? settings.strict : strictAuto();
 const shiftRir = (t, d) => { const v = String(t ?? "").replace(/\d+(\.\d+)?/g, n => String(Math.max(0, +n + d))); const m = v.match(/^(\d+)\s*[-–]\s*(\d+)$/); return m && m[1] === m[2] ? m[1] : v; };
 function applyMode0() {
@@ -3988,6 +3992,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.191.0", "2026-12-19", "Setup builds your week from the muscles you rank first, and your goals no longer need an order."],
   ["1.188.0", "2026-12-19", "The tab bar highlight stretches to the tab you tap, and exercise search results fold in and out as you type."],
   ["1.187.0", "2026-12-18", "Plans with fewer than six training days no longer show empty days."],
   ["1.186.0", "2026-12-18", "Progress > Review shows 14 cards on your week: loads, recovery, food, pain, goals, focus and more."],
@@ -5502,7 +5507,7 @@ async function deleteAll() {
 /* ================= onboarding (first open after sign-in) =================
    One question per screen, so each answer feels like it counts. Answers stay on this phone (settings):
    name, gender (sets the body map and strength standards), height in cm, units, goals (pick order kept:
-   goals[0] is the main one). Weight goes to today's Daily row in kg, only if the person moved the wheel.
+   no order since 19 Dec: all picked goals count the same). Weight goes to today's Daily row in kg, only if the person moved the wheel.
    Wearable is not asked: it starts as None and the last screen says where to change it. */
 const GENDERS = [["male", "Male"], ["female", "Female"], ["nonbinary", "Non-binary"], ["other", "Other"], ["na", "Prefer not to say"]];
 const GOALS = [
@@ -5531,6 +5536,12 @@ const OB_FOCUS = [
   ["upper", "Upper body", "Chest, back and shoulders first.", ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Quads", "Hamstrings", "Glutes", "Abs", "Calves"]],
   ["arms", "Arms", "Biceps and triceps first.", ["Biceps", "Triceps", "Shoulders", "Back", "Chest", "Quads", "Hamstrings", "Glutes", "Calves", "Abs"]]
 ];
+/* Kyle 19 Dec (setup test): the focus list reacts to the answers before it. Women: Glutes and legs first (his tester, and the
+   common ask among women who lift; a preference, not a research rule); Get stronger without Build muscle: Balanced first (the big lifts). Others keep the list. */
+function obFocusList() {
+  const first = ob && ob.gender === "female" ? "lower" : ob && (ob.goals || []).includes("strength") && !(ob.goals || []).includes("muscle") ? "balanced" : "bigger";
+  return [...OB_FOCUS].sort((a, b) => (b[0] === first) - (a[0] === first));
+}
 const WDN3 = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const OB_EXP = [["start", "Just starting", "new", "New to the gym"], ["lt1", "Under a year", "new", "Still learning the lifts"], ["1to3", "1 to 3 years", "int", "The lifts feel natural"], ["3plus", "3 years or more", "adv", "Gains come slowly now"]];
 /* splits the block builder can make. Rules (Hypertrophy Encyclopedia 1.6, 1.7, 8.2, Part 9): frequency spreads the weekly sets,
@@ -5542,15 +5553,21 @@ const SPLITS = {
   fb3: { days: 3, name: "Full body ×3", code: "FFF", why: "Everything three times a week. Short, focused sessions." },
   ul4: { days: 4, name: "Upper / Lower", code: "ULUL", why: "Upper one day, lower the next. Each muscle twice a week with room to push hard." },
   ulppl5: { days: 5, name: "Upper / Lower + Push / Pull / Legs", code: "ULPPL", why: "Five days, each muscle about twice a week." },
+  lul5: { days: 5, name: "Lower / Upper, 3 lower days", code: "LULUL", why: "Five days: legs and glutes three times a week, upper body twice." },
   ppl6: { days: 6, name: "Push / Pull / Legs ×2", code: "PPLPPL", why: "Six days, every muscle twice. Most volume, for people who love the gym." }
 };
 const SPLIT_BY_DAYS = { 1: "fb1", 2: "fb2", 3: "fb3", 4: "ul4", 5: "ulppl5", 6: "ppl6", 7: "ppl6" };
 const SPLIT_DAYS = { 1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5], 7: [0, 1, 2, 3, 4, 5, 6] };
-function splitRecs(exp, days, mins) {
-  const tier = (OB_EXP.find(e => e[0] === exp) || [])[2] || "int", main = SPLIT_BY_DAYS[days] || "fb3", out = [];
+/* Kyle 19 Dec (setup test): the split follows the muscles ranked first. 2 or more lower-body muscles in the top 3 = a
+   lower-led week on 5 days (3 lower, 2 upper). Same 2-3x a week frequency rule (Hypertrophy 1.6, 1.7). */
+const LOWER_MUS = ["Quads", "Glutes", "Hamstrings", "Calves"];
+const lowerLead = prio => (prio || []).slice(0, 3).filter(m => LOWER_MUS.includes(m)).length >= 2;
+function splitRecs(exp, days, mins, prio) {
+  const lo = lowerLead(prio), tier = (OB_EXP.find(e => e[0] === exp) || [])[2] || "int", main = days === 5 && lo ? "lul5" : SPLIT_BY_DAYS[days] || "fb3", out = [];
   if (tier === "new" && days >= 5) out.push(["fb3", "Start here: three full-body days. Add days once the weights stop moving."]);
   if (mins && mins <= 45 && days >= 4 && !out.length) out.push(["fb3", "Short sessions work best as full body."]);
   out.push([main, days === 7 ? "Six days of lifting and one full rest day. Muscle grows between sessions." : ""]);
+  if (main === "lul5") out.push(["ulppl5", "Upper body three times a week instead."]);
   if (days >= 4 && days <= 6 && !out.some(o => o[0] === SPLIT_BY_DAYS[days - 1])) out.push([SPLIT_BY_DAYS[days - 1], "One day fewer, same results if life gets busy."]);
   return out.slice(0, 3);
 }
@@ -5989,7 +6006,7 @@ function obFoot() {
    OB23: three dim shapes behind the pages move slower than the page (CSS, from --obs). */
 /* OB9: the goals you pick stand in a row in pick order; a new one flies up from its tile. */
 function obGstack() {
-  return ob.goals.length ? ob.goals.map((g, n) => `<span data-g="${g}"><em>${n + 1}</em><b>${esc((GOALS.find(x => x[0] === g) || [])[1] || g)}</b></span>`).join("") : "Pick all that fit. Your first pick leads.";
+  return ob.goals.length ? ob.goals.map(g => `<span data-g="${g}"><em>✓</em><b>${esc((GOALS.find(x => x[0] === g) || [])[1] || g)}</b></span>`).join("") : "Pick all that fit. They count the same.";
 }
 /* when many goals are picked, the later ones show only their number (it matches the number on the tile), so every pick stays in view (Kyle 16 Dec) */
 /* last setup page: the themes open in a sheet at full size, 3 to a row, with their names */
@@ -6035,7 +6052,7 @@ function obChipList() {
   add("name", ob.name.trim().split(/\s+/)[0]); add("age", ob.age ? ob.age + " y" : "");
   add("height", ob.hu === "ftin" ? (f => f[0] + " ft " + f[1])(cmToFtIn(ob.hcm)) : Math.round(ob.hcm) + " cm");
   add("weight", ob.wu === "lb" ? Math.round(ob.wkg / 0.45359237) + " lb" : ob.wu === "st" ? (v => v[0] + " st " + v[1])(kgToStLb(ob.wkg)) : Math.round(ob.wkg) + " kg");
-  add("goals", (GOALS.find(g => g[0] === ob.goals[0]) || [])[1]); add("sched", ob.wdays.length ? ob.wdays.length + " days" : "");
+  add("goals", ob.goals.length > 1 ? ob.goals.length + " goals" : (GOALS.find(g => g[0] === ob.goals[0]) || [])[1]); add("sched", ob.wdays.length ? ob.wdays.length + " days" : "");
   return out;
 }
 function obChips() {
@@ -6114,10 +6131,10 @@ function obPage() {
   if (k === "act") return `${st(0, `<h1>How active are you outside the gym?</h1>`)}${st(1, `<p class="oblead">Work, walking, daily life. It sets your calorie target.</p>`)}
     ${st(2, `<div class="oblist" data-obact="1">${OB_ACT.map(([v, l, d]) => `<button type="button" class="obopt two ${ob.act === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
   if (k === "focus") return `${st(0, `<h1>What do you want most?</h1>`)}${st(1, `<p class="oblead">It sets your muscle order. Fine-tune it next.</p>`)}
-    ${st(2, `<div class="oblist" data-obfocus="1">${OB_FOCUS.map(([v, l, d]) => `<button type="button" class="obopt two tall ${ob.focus === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}
+    ${st(2, `<div class="oblist" data-obfocus="1">${obFocusList().map(([v, l, d], n) => `<button type="button" class="obopt two tall ${ob.focus === v ? "on" : ""}" data-v="${v}">${n === 0 ? `<em>Suggested</em>` : ""}<span>${l}<small>${d}</small></span><i></i></button>`).join("")}
       <button type="button" class="obopt ${ob.focus === "own" ? "on" : ""}" data-v="own">I will rank them myself<i></i></button></div>`)}`;
   if (k === "goals") return `${st(0, `<h1>What are you training for?</h1>`)}${st(1, `<p class="oblead obgstack" id="obGstack">${obGstack()}</p>`)}
-    ${st(2, `<div class="obgoals">${GOALS.map(([v, l, d, ic]) => { const n = ob.goals.indexOf(v); return `<button type="button" class="obgoal ${n >= 0 ? "on" : ""}" data-goal="${v}" aria-pressed="${n >= 0}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><b>${l}</b><span>${d}</span><em>${n >= 0 ? n + 1 : ""}</em></button>`; }).join("")}</div>`)}`;
+    ${st(2, `<div class="obgoals">${GOALS.map(([v, l, d, ic]) => { const n = ob.goals.indexOf(v); return `<button type="button" class="obgoal ${n >= 0 ? "on" : ""}" data-goal="${v}" aria-pressed="${n >= 0}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><b>${l}</b><span>${d}</span><em>${n >= 0 ? "✓" : ""}</em></button>`; }).join("")}</div>`)}`;
   if (k === "prio") return `${st(0, `<h1>Your muscle order</h1>`)}${st(1, `<p class="oblead">Drag to reorder. Top 3 get the most work.</p>`)}
     ${st(2, `<ol class="obrank" id="obRank">${obRankRows()}</ol>`)}`;
   if (k === "exp") return `${st(0, `<h1>How long have you been lifting?</h1>`)}${st(1, `<p class="oblead">Count the time you trained regularly.</p>`)}
@@ -6127,7 +6144,7 @@ function obPage() {
       <p class="obnote left">Then tap the days you can train.</p><div class="obweek tap" data-obwd="1">${WDN3.map((l, n) => `<button type="button" class="${ob.wdays.includes(n) ? "on" : ""}" style="--n:${n}" data-v="${n}" aria-pressed="${ob.wdays.includes(n)}" aria-label="${l}">${l.slice(0, 2)}</button>`).join("")}</div>`)}
     ${st(3, `<h3 class="obh3">Time per session</h3><div class="obseg" data-obn="mins">${[[45, "45 min"], [60, "1 h"], [75, "1 h 15"], [90, "1 h 30+"]].map(([v, l]) => `<button type="button" class="${ob.mins === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}${st(4, `<div class="obsched" id="obSched">${obSchedTxt()}</div>`)}`;
   if (k === "split") {
-    const recs = splitRecs(ob.exp, ob.wdays.length, ob.mins);
+    const recs = splitRecs(ob.exp, ob.wdays.length, ob.mins, ob.prio);
     if (!ob.split || (ob.split !== "own" && !recs.some(r => r[0] === ob.split))) ob.split = recs[0][0];
     const strip = id => { const use = ob.wdays.slice(0, SPLITS[id].days); return `<div class="obstrip">${"MTWTFSS".split("").map((l, n) => { const at = use.indexOf(n); return `<i class="${at >= 0 ? "on" : ""}"><small>${l}</small>${at >= 0 ? SPLITS[id].code[at] : ""}</i>`; }).join("")}</div>`; };
     return `${st(0, `<h1>Your best fit</h1>`)}${st(1, `<p class="oblead">From your goals, experience and week. Pick one; the app builds it.</p>`)}
@@ -6282,7 +6299,7 @@ async function obFinish(quick) {
   ls.set("gl.onboarded", true); saveSettings(); setTimeout(ageGate, 0);
   const w = quick || !ob.wTouched ? null : Math.round(ob.wkg * 10) / 10, el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
   // a picked split opens the block builder with the answers filled in (it does not save anything by itself)
-  if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), mins: ob.mins || 60, pri: [...new Set(ob.prio.map(m => PRI_LABEL[m]).filter(Boolean))].slice(0, 3) })); pb = null; }
+  if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), lay: ob.split, mins: ob.mins || 60, pri: [...new Set(ob.prio.map(m => PRI_LABEL[m]).filter(Boolean))].slice(0, 3) })); pb = null; }
   ob = null; haptic("ok");
   el.classList.add("bye"); el.classList.remove("on"); setTimeout(() => el.remove(), 450);
   if (w != null) setTodayWeight(w);
@@ -8542,6 +8559,7 @@ const PB_SPLITS = {
   3: [["Full body A", ["Chest", "Back", "Quads", "Shoulders", "Biceps", "Calves"]], ["Full body B", ["Back", "Hamstrings", "Chest", "Triceps", "Shoulders", "Abs"]], ["Full body C", ["Quads", "Glutes", "Chest", "Back", "Shoulders", "Biceps", "Triceps"]]],
   4: [["Upper 1", ["Chest", "Back", "Shoulders", "Biceps", "Triceps"]], ["Lower 1", ["Quads", "Hamstrings", "Glutes", "Calves", "Abs"]], ["Upper 2", ["Back", "Chest", "Shoulders", "Triceps", "Biceps"]], ["Lower 2", ["Hamstrings", "Quads", "Glutes", "Calves", "Abs"]]],
   5: [["Upper", ["Chest", "Back", "Shoulders", "Biceps", "Triceps"]], ["Lower", ["Quads", "Hamstrings", "Glutes", "Calves"]], ["Push", ["Chest", "Shoulders", "Triceps"]], ["Pull", ["Back", "Biceps", "Shoulders"]], ["Legs", ["Hamstrings", "Quads", "Glutes", "Calves", "Abs"]]],
+  "5L": [["Lower 1", ["Quads", "Glutes", "Hamstrings", "Calves", "Abs"]], ["Upper 1", ["Chest", "Back", "Shoulders", "Biceps", "Triceps"]], ["Lower 2", ["Glutes", "Hamstrings", "Quads", "Calves"]], ["Upper 2", ["Back", "Chest", "Shoulders", "Triceps", "Biceps"]], ["Lower 3", ["Quads", "Glutes", "Hamstrings", "Abs"]]],
   6: [["Push 1", ["Chest", "Shoulders", "Triceps"]], ["Pull 1", ["Back", "Biceps", "Shoulders"]], ["Legs 1", ["Quads", "Hamstrings", "Glutes", "Calves"]], ["Push 2", ["Chest", "Shoulders", "Triceps", "Abs"]], ["Pull 2", ["Back", "Biceps", "Shoulders"]], ["Legs 2", ["Hamstrings", "Quads", "Glutes", "Calves", "Abs"]]]
 };
 /* existing issues (settings.issues): exercises that load that area are left out of a new block, and flagged in Train
@@ -8587,13 +8605,15 @@ function issueHint(n) {
 let pb = null;
 function pbDefaults() { const o = Object.assign({ exp: "adv", days: 6, mins: 75, kit: "full", pri: ["Chest", "Back", "Quads"], inj: [], weeks: 9 }, ls.get("gl.pb", {})); if (settings.issues) o.inj = settings.issues.slice(); o.days = Math.max(1, Math.min(6, o.days)); return o; }
 function pbGcred(cred, g) { return Math.max(...PB_GROUPS[g].map(k => cred[k] || 0)); }
+// 5 days with 2 of the top 3 priority labels on the legs = 3 lower days (Kyle 19 Dec). "Hamstrings + glutes" counts once.
+const pbLowerLead = pri => (pri || []).slice(0, 3).filter(l => ["Quads", "Hamstrings + glutes", "Calves"].includes(l)).length >= 2;
 function pbBuild(o) {
   const lib = libList(), avoid = new Set(settings.avoid || []), warn = [];
   const priG = new Set(PB_PRI.filter(([l]) => o.pri.includes(l)).flatMap(([, g]) => g));
   const vol = PB_VOL[o.exp];
   const peak = Object.fromEntries(Object.keys(PB_GROUPS).map(g => [g, priG.has(g) ? vol.pri : PB_LOW.includes(g) ? vol.low : vol.grow]));
   // sessions; priority groups to 3x a week where the split has them only 2x
-  const ses = PB_SPLITS[o.days].map(([n, gs]) => ({ name: n, groups: gs.slice() }));
+  const ses = PB_SPLITS[o.days === 5 && (o.lay === "lul5" || (o.lay !== "ulppl5" && pbLowerLead(o.pri))) ? "5L" : o.days].map(([n, gs]) => ({ name: n, groups: gs.slice() }));
   for (const g of priG) {
     let f = ses.filter(s => s.groups.includes(g)).length;
     if (o.days >= 4) while (f < 3) {
@@ -8974,7 +8994,8 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-cd
    reached and not in the first 4 weeks (8 if 60+ or new to cardio). Fitness test every 6 weeks (Get fitter, Better cardio). */
 const CPLAN = { fitness: { n: "Get fitter", a: 60, b: 150, hard: 1, test: 1 }, cardio: { n: "Better cardio", a: 90, b: 240, hard: 2, test: 1 }, health: { n: "Health", a: 60, b: 150, hard: 0, test: 0 } };
 // C2 part 2 (Conditioning 23.2): with Mobility first, the cardio plan follows the second-ranked goal.
-const cardioGoal = () => { const gs = settings.goals || []; return gs[0] === "mobility" ? gs[1] : gs[0]; };
+// goals have no order (Kyle 19 Dec): the cardio plan follows the most demanding cardio goal picked
+const cardioGoal = () => { const gs = settings.goals || []; return ["cardio", "fitness", "health"].find(g => gs.includes(g)); };
 function cardioPlan() {
   const g = cardioGoal(), P = CPLAN[g]; if (!P || !D || !D.cardio) return null;
   let cp = settings.cplan;
@@ -9030,7 +9051,7 @@ function weekSoFar() {   // this week's cardio sessions and heavy lower-body day
   return { n: cs.length, n20: cs.filter(r => num(r[2]) >= 20).length, hard: cs.filter(r => r[3] === "hard").length, legs };
 }
 function goalPlanCard() {
-  const g = (settings.goals || [])[0]; if (!D || !D.cardio || (g !== "sport" && g !== "mobility")) return "";
+  const gs = settings.goals || [], g = gs.includes("sport") ? "sport" : gs.includes("mobility") ? "mobility" : ""; if (!D || !D.cardio || !g) return "";
   const row = (l, v, s) => `<div class="cpl-row"><span class="cl-lab">${l}</span><span class="cpl-v">${v}${s ? `<small>${s}</small>` : ""}</span></div>`, w = weekSoFar();
   if (g === "sport") return `<section class="card cpl"><div class="cl-row"><span class="nutlabel">Your sport plan</span><span class="cpl-goal">Sport · this week</span></div>
     <div class="cplrows">${row("Fast work", "Sprints and jumps", "Short, all-out efforts with full rest. Do them fresh, not after heavy legs.")}

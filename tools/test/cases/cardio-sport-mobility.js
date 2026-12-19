@@ -27,6 +27,7 @@ const run = async (goals, rows, shot) => { const h = await open({ now: NOW, hash
   a = await run(["mobility", "muscle"], [], null);
   check("Mobility with a lifting second goal: no minutes plan, 2 x 20 min floor", a.c === null && /At least 2 × 20 min/i.test(a.cards[0] || ""), a.cards);
   a = await run(["fitness", "mobility"], [], null);
-  check("Get fitter first: no mobility or sport card, the minutes plan as before", a.cards.length === 1 && /Your cardio plan/i.test(a.cards[0]), a.cards.map(c => c.slice(0, 30)));
+  // goals have no order (Kyle 19 Dec): Get fitter + Mobility shows both plans, whatever the pick order
+  check("Get fitter + Mobility: the mobility card and the Get fitter minutes plan", a.cards.length === 2 && a.cards.some(c => /Your mobility plan/i.test(c)) && a.c && a.c.P.n === "Get fitter", a.cards.map(c => c.slice(0, 30)));
   check("no errors", !a.errs.length, a.errs.slice(0, 2));
 })();

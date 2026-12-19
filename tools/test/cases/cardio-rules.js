@@ -31,9 +31,9 @@ const STALL = `(() => { const _c = coach; coach = x => Object.assign(_c(x), { st
   const over = [[day(1), 'Run', '60', 'mod'], [day(3), 'Bike', '60', 'easy'], [day(5), 'Bike', '45', 'mod']];
   a = await run(over); check('165 min, no stall: no cut line, nothing about running', !a.stall && !/cut cardio|Running/.test(a.note) && /^165 min.*Inside the range that trials tested/.test(a.note), a.note); await a.h.browser.close();
   a = await run(over, null, STALL); check('165 min + muscle goal + stalled leg lift: cut cardio first', a.stall && /cut cardio first\.$/.test(a.note) && !/Running/.test(a.note), a.note); await a.h.browser.close();
-  a = await run(over, { goals: ['strength', 'cardio'] }, STALL); check('Get stronger first: cut line too', /cut cardio first/.test(a.note), a.note); await a.h.browser.close();
-  a = await run(over, { goals: ['cardio', 'muscle'] }, STALL); check('cardio is the first goal: no cut line', !/cut cardio/.test(a.note), a.note); await a.h.browser.close();
-  a = await run(over, { goals: ['fatloss', 'muscle'] }, STALL); check('fat loss first: no cut line', !/cut cardio/.test(a.note), a.note); await a.h.browser.close();
+  a = await run(over, { goals: ['strength'] }, STALL); check('Get stronger (no cardio goal): cut line too', /cut cardio first/.test(a.note), a.note); await a.h.browser.close();
+  a = await run(over, { goals: ['cardio', 'muscle'] }, STALL); check('cardio is one of the goals: no cut line', !/cut cardio/.test(a.note), a.note); await a.h.browser.close();
+  a = await run(over, { goals: ['fatloss', 'muscle'] }, STALL); check('fat loss is one of the goals: no cut line', !/cut cardio/.test(a.note), a.note); await a.h.browser.close();
   a = await run([[day(1), 'Bike', '40', 'easy'], [day(3), 'Bike', '50', 'easy'], [day(5), 'Bike', '30', 'mod']], null, STALL); check('120 min in 3 sessions with a stall: no cut line', a.stall && !/cut cardio/.test(a.note), a.note); await a.h.browser.close();
   a = await run([[day(1), 'Bike', '20', 'easy'], [day(2), 'Bike', '20', 'easy'], [day(4), 'Bike', '20', 'easy'], [day(5), 'Bike', '20', 'easy']], null, STALL); check('80 min in 4 sessions with a stall: cut line', /cut cardio first/.test(a.note), a.note); await a.h.browser.close();
 
