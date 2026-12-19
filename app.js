@@ -1031,7 +1031,7 @@ function field(i, f) {
   return `<div class="f ${type === "text" ? "wide" : "tile"}" data-col="${col}"><label for="${id}">${esc(label)}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx">${extra.join(" · ")}</div></div>`;
 }
 /* fields you never use can be hidden (Me › Check-in fields); fields you skip for one day still count as done */
-const hiddenF = c => (settings.hideF || []).includes(c);
+const hiddenF = c => (settings.hideF || []).includes(c) || (!settings.source && !hasWearable() && WEAR_ONLY.includes(c));   // no wearable answer yet: wearable boxes stay hidden
 const skipKey = i => "gl.skip." + i, skippedF = (i, c) => (ls.get(skipKey(i), []) || []).includes(c);
 function secCount(i, key) { const fs = fieldsOf(key, i).filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "text" && !hiddenF(f[0]));   /* free-text Notes are optional: they never count toward done */ return [fs.filter(f => dval(i, f[0]) !== "" || skippedF(i, f[0])).length, fs.length]; }
 
@@ -1069,12 +1069,14 @@ function viewToday() {
   const secH = {};
   if (!tl) planH += notes.card + notes.rows.map(([, k, t, d, href]) => `<a class="nudge n-${k}" href="${href}"><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></a>`).join("");
   if (isToday && wk) planH += rvFocusLine(+wk);   // D37 RI10: the focus picked in the Sunday review
-  for (const [key, title, sub] of SECS) {
-    if (key === "training" && ((p && p.pre) || noTrain)) continue;   // nothing to train before the first session or on a rest day
+  for (const [key, title, sub0] of SECS) {
+    if (key === "training" && ((p && p.pre) || noTrain)) continue;
+    const sub = hasWearable() ? sub0 : key === "training" ? "How the session went" : key === "day" ? "Food, steps, check-out" : sub0;   // nothing to train before the first session or on a rest day
     const [n, tot] = secCount(i, key);
     if (tl && key === "morning" && !nightAuto.has(dayKey(i)) && sigOff(i) && !markOf(i).none) { nightAuto.add(dayKey(i)); secOpened.add(dayKey(i) + "|morning"); }
     h = `<details class="sec" data-sec="${key}" ${(!tl && (key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (tl && secOpened.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span>${noteRows(key)}</summary><div class="secbody">`;
-    if (key !== "day") h += pasteSec === key && pasteOpen ? pasteCard(i) : pasteTile(key);   // Kyle 18 Dec: a clear button where the numbers go
+    // Kyle 18 Dec: a clear button where the numbers go. 19 Dec: only for a person who picked a wearable (Me › Wearable), never for "None" or no answer
+    if (key !== "day" && hasWearable()) h += pasteSec === key && pasteOpen ? pasteCard(i) : pasteTile(key);
     let buf = [];
     const flushBuf = () => { if (buf.length) h += `<div class="g2">${buf.join("")}</div>`; buf = []; };
     const vis = []; for (const f of fieldsOf(key, i)) { if (f.length > 1 && hiddenF(f[0])) continue; if (f.length === 1 && vis.length && vis[vis.length - 1].length === 1) vis.pop(); vis.push(f); }
@@ -3313,11 +3315,11 @@ function riCards(w) {
     return riCard(2, "Next week's loads", `${ch} of ${list.length} exercises change.`, `<table class="ritab"><tr><th>Exercise</th><th>Last time</th><th>Next week</th><th>Why</th></tr>${list.slice(0, 8).map(r => `<tr><td>${esc(r.n)}</td><td>${esc(r.was)}</td><td${r.chg ? ' class="chg"' : ""}>${esc(r.nx)}</td><td>${esc(r.why)}</td></tr>`).join("")}</table>${list.length > 8 ? `<p class="rif">${list.length - 8} more in Plan.</p>` : ""}`); });
   // RI3 recovery trend
   safe(3, () => { const sore = i => { const v = soreFields(i).map(f => num(dval(i, f[0]))).filter(v => v != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-    const S = [["HRV · ms", i => num(dval(i, "U")), 2, "ms"], ["Resting HR · bpm", i => num(dval(i, "V")), 2, "bpm"], ["Sleep · h", nightH, 0.3, "h"], ["Soreness · 1 to 5", sore, 0.5, ""]];
+    const S = [["HRV · ms", i => num(dval(i, "U")), 2, "ms"], ["Resting HR · bpm", i => num(dval(i, "V")), 2, "bpm"], ["Sleep · h", nightH, 0.3, "h"], ["Soreness · 1 to 5", sore, 0.5, ""]].slice(hasWearable() ? 0 : 2);
     let any = false; const parts = S.map(([l, get, floor, u]) => { const ys = RI_WD.map((_, k) => past(k) ? get(dayIs(k)) : null); if (ys.some(v => v != null)) any = true;
       const b = baseStat(Math.min(t0, i0 + 6), get, { floor, need: 7, bad: 1 }), band = b.ready ? [b.centre - b.sd, b.centre + b.sd] : null;
       return `<div><b class="ril">${l}</b>${riLine(ys, band, RI_WD.map(x => x[0]), u)}</div>`; });
-    return riCard(3, "Recovery trend", any ? "Each line against your normal (shaded band, from your last 5 weeks)." : "", any ? `<div class="rig2">${parts.join("")}</div>` : `<p class="rif">No HRV, resting heart rate, sleep or soreness was logged this week.</p>`); });
+    return riCard(3, "Recovery trend", any ? "Each line against your normal (shaded band, from your last 5 weeks)." : "", any ? `<div class="rig2">${parts.join("")}</div>` : `<p class="rif">No ${hasWearable() ? "HRV, resting heart rate, " : ""}sleep or soreness was logged this week.</p>`); });
   // RI4 food week
   safe(4, () => { const kt = num(tgt("Calorie target, now")), pt = num(tgt("Protein target")), K = [], P = []; let kOk = 0, pOk = 0;
     for (let k = 0; k < 7; k++) { if (!past(k)) continue; const kc = num(dval(dayIs(k), "K")), pr = num(dval(dayIs(k), "L")); if (kc != null) { K.push(kc); if (kt && Math.abs(kc - kt) <= kt * 0.1) kOk++; } if (pr != null) { P.push(pr); if (pt && pr >= pt * 0.9) pOk++; } }
@@ -3455,7 +3457,7 @@ function viewProgress() {
   S.anchors = h; h = "";
   // recovery
   const prev = w > 0 ? w - 1 : null;
-  const rec = [["Sleep h", RV.sleep],["Restorative h", RV.rest],["Recovery %", RV.rec],["HRV ms", RV.hrv],["RHR bpm", RV.rhr],["Calories", RV.kcal],["Protein g", RV.prot],["Steps", RV.steps]];
+  const rec = [["Sleep h", RV.sleep],["Restorative h", RV.rest],["Recovery %", RV.rec],["HRV ms", RV.hrv],["RHR bpm", RV.rhr],["Calories", RV.kcal],["Protein g", RV.prot],["Steps", RV.steps]].filter(r => hasWearable() || !/Restorative|Recovery|HRV|RHR/.test(r[0]));
   h += `<section class="card"><h2>Recovery and food</h2><div class="sub">Weekly averages from your daily check-ins.</div><table class="t"><tr><th></th><th style="text-align:right">Last wk</th><th style="text-align:right">This wk</th></tr>
     ${rec.map(([l, c]) => `<tr><td>${l}</td><td class="n" style="color:var(--mut)">${prev != null ? esc(rv(prev, c) || "–") : "–"}</td><td class="n">${esc(rv(w, c) || "–")}</td></tr>`).join("")}</table></section>`;
   S.recovery = h;
@@ -3605,7 +3607,7 @@ function bodyCharts(tIdx) {
       cells.forEach(([i, v, d], k) => { const q = k + off, x = (q % 7) * (cw + 4), y = 16 + Math.floor(q / 7) * (ch + 4); g += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="4" fill="${col(v, d)}"><title>${lb(i)}${v != null ? " · " + v.toFixed(1) + " kg" + (d != null ? " (" + (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(1) + ")" : "") : " · no weigh-in"}</title></rect>${i === end ? `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="4" fill="none" stroke="var(--ink)" stroke-width="2"/>` : ""}`; });
       out += card("Weigh-in calendar", "Last 5 weeks. Each square is one day.", g + "</svg>", `<span class="dyk" style="--k:var(--grn)"></span> lighter than the weigh-in before. <span class="dyk" style="--k:var(--red)"></span> heavier. <span class="dyk" style="--k:var(--soft)"></span> no weigh-in. The outlined square is today.`); } }
   // DY3 hard sets per week against weekly HRV
-  { const wk = []; for (let w = 1; w < (D.review || []).length; w++) { const sets = Array.from({ length: 19 }, (_, k) => n(rv(w, 24 + k)) || 0).reduce((a, b) => a + b, 0), hrv = n(rv(w, RV.hrv)); if (sets || hrv != null) wk.push([w, sets, hrv]); }
+  if (hasWearable()) { const wk = []; for (let w = 1; w < (D.review || []).length; w++) { const sets = Array.from({ length: 19 }, (_, k) => n(rv(w, 24 + k)) || 0).reduce((a, b) => a + b, 0), hrv = n(rv(w, RV.hrv)); if (sets || hrv != null) wk.push([w, sets, hrv]); }
     const last = wk.slice(-8); if (last.filter(x => x[1]).length >= 2) { const sm = Math.max(...last.map(x => x[1]), 10), hv = last.map(x => x[2]).filter(v => v != null), h0 = hv.length ? Math.min(...hv) - 3 : 0, h1 = hv.length ? Math.max(...hv) + 3 : 1;
       const bw = (W - L - R) / last.length, Yb = v => H - B - v / sm * (H - T - B), Yh = v => T + (h1 - v) / ((h1 - h0) || 1) * (H - T - B);
       let g = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Hard sets and HRV by week">`;
@@ -3615,7 +3617,7 @@ function bodyCharts(tIdx) {
       g += `<text x="${L - 4}" y="${T + 8}" text-anchor="end">${Math.round(sm)}</text>${hv.length ? `<text x="${W - R + 4}" y="${T + 8}">${Math.round(h1)}</text><text x="${W - R + 4}" y="${H - B}">${Math.round(h0)}</text>` : ""}</svg>`;
       out += card("Training load and recovery", "Hard sets each week against your average HRV that week.", g, "Grey bars = hard sets (left axis). Red line = average HRV in ms (right axis). A drop in HRV after a heavy week is the signal to watch."); } }
   // DY4 sleep against next-day HRV
-  { const pts = []; for (let i = Math.max(0, tIdx - 90); i < tIdx; i++) { const sl = n(hoursIn(dval(i + 1, "AC"))), hv = n(dval(i + 1, "U")); if (sl != null && sl > 0 && hv != null) pts.push([sl, hv]); }
+  if (hasWearable()) { const pts = []; for (let i = Math.max(0, tIdx - 90); i < tIdx; i++) { const sl = n(hoursIn(dval(i + 1, "AC"))), hv = n(dval(i + 1, "U")); if (sl != null && sl > 0 && hv != null) pts.push([sl, hv]); }
     if (pts.length >= 5) { const x0 = Math.floor(Math.min(...pts.map(p => p[0]))), x1 = Math.ceil(Math.max(...pts.map(p => p[0]))), y0 = Math.min(...pts.map(p => p[1])) - 3, y1 = Math.max(...pts.map(p => p[1])) + 3, A = ax(x0, x1, y0, y1);
       const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length, sxx = pts.reduce((a, p) => a + (p[0] - mx) ** 2, 0), b = sxx ? pts.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / sxx : 0;
       let g = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sleep against HRV">` + pts.map(p => `<circle cx="${A.X(p[0])}" cy="${A.Y(p[1])}" r="3.5" fill="var(--mut)" opacity=".6"/>`).join("");
@@ -5869,6 +5871,10 @@ function profileRows() {
    No rule reads them. Imports still store them. A new person starts with them off and can switch any of them on
    (Me › Check-in fields); a log that already shows them keeps them. The label says in plain words how far to trust each. */
 const EXTRA_F = { T: "brand score", W: "not checked", X: "rough, ±3–6%", Y: "trend only", AD: "brand value", AF: "brand score", AG: "rough", AH: "brand score", AI: "rough", AJ: "rough", AK: "rough", AM: "rough", AN: "rough", AP: "activity only", AO: "activity only", AY: "follows heart rate" };
+/* Kyle 19 Dec 18:23: every wearable feature (paste stats, HRV, resting heart rate, recovery score, strain, sleep stages) shows only
+   to a person who picked a wearable in Me › Wearable. New wearable features must check this. Test: cases/wearable-gate.js.
+   No answer yet: a friend's own sheet counts as no wearable; the owner's linked sheet (Whoop imports before Me › Wearable existed) counts as one. */
+const hasWearable = () => settings.source ? settings.source !== "None" : settings.sheetMode !== "own";
 const WEAR_ONLY = ["T", "U", "V", "W", "X", "Y", "AD", "AF", "AG", "AH", "AI", "AJ", "AK", "AM", "AN", "AP", "AQ", "AR", "AS", "AT", "AU", "AV", "AO", "AW", "AY"];
 function sourceSet(src) {
   const was = settings.source, hs = new Set(settings.hideF || []);
@@ -7797,14 +7803,14 @@ function saveTapeLocal() {
 function healthCard() {
   const t = dailyIndexFor(today0()), last = Math.min(t, D.daily.length - 1);
   const avg = (col, a, b) => { const v = []; for (let i = Math.max(0, a); i <= Math.min(b, D.daily.length - 1); i++) { const x = num(dval(i, col)); if (x != null) v.push(col === "AC" ? (num(hoursIn(dval(i, col))) ?? x) : x); } return v.length >= 3 ? v.reduce((p, q) => p + q, 0) / v.length : null; };
-  const M = [["Sleep", "AC", "h", 1, 1], ["HRV", "U", "ms", 0, 1], ["Resting HR", "V", "bpm", 0, -1], ["Recovery", "T", "%", 0, 1], ["Steps", "AX", "", 0, 1]];
+  const M = [["Sleep", "AC", "h", 1, 1], ["HRV", "U", "ms", 0, 1], ["Resting HR", "V", "bpm", 0, -1], ["Recovery", "T", "%", 0, 1], ["Steps", "AX", "", 0, 1]].filter(m => hasWearable() || !/^[UVT]$/.test(m[1]));
   const rowsH = M.map(([l, c, u, dec, good]) => { const now = avg(c, last - 13, last), prev = avg(c, last - 27, last - 14), series = []; for (let i = Math.max(0, last - 27); i <= last; i++) series.push(num(dval(i, c)));
     const d = now != null && prev != null ? now - prev : null, pct = d != null && prev ? d / prev : 0, cls = d == null || Math.abs(pct) < 0.03 ? "" : (d * good > 0 ? "up" : "down");
     return { l, c, now, d, pct, cls, html: `<tr><td>${l}</td><td>${spark(series)}</td><td class="n">${now != null ? (dec ? now.toFixed(1) : Math.round(now).toLocaleString("en-GB")) + (u ? " " + u : "") : "–"}</td><td class="n ${cls}">${d == null ? "" : (d >= 0 ? "+" : "") + (dec ? d.toFixed(1) : Math.round(d))}</td></tr>` }; });
   const g = k => rowsH.find(r => r.c === k), tips = [];
-  if (g("U").pct < -0.07 && g("V").d >= 2) tips.push("HRV down and resting heart rate up: recovery is behind. Keep RIR honest and protect sleep this week.");
+  if (hasWearable() && g("U").pct < -0.07 && g("V").d >= 2) tips.push("HRV down and resting heart rate up: recovery is behind. Keep RIR honest and protect sleep this week.");
   if (g("AC").now != null && g("AC").now < 7) tips.push("Sleep under 7 h on average. More sleep is the cheapest way to grow.");
-  if (g("U").pct > 0.05 && g("V").d <= 0) tips.push("Recovery markers are trending the right way.");
+  if (hasWearable() && g("U").pct > 0.05 && g("V").d <= 0) tips.push("Recovery markers are trending the right way.");
   if (rowsH.every(r => r.now == null)) return "";
   return `<section class="card"><h2>Health trends</h2><div class="sub">Last 14 days against the 14 before.</div><table class="t">${rowsH.map(r => r.html).join("")}</table>${tips.map(t2 => `<div class="nexttip">${esc(t2)}</div>`).join("")}</section>`;
 }
@@ -8941,10 +8947,11 @@ function pbBuild(o) {
   const vol = PB_VOL[o.exp];
   const peak = Object.fromEntries(Object.keys(PB_GROUPS).map(g => [g, priG.has(g) ? vol.pri : PB_LOW.includes(g) ? vol.low : vol.grow]));
   // sessions; priority groups to 3x a week on 4+ days, 2x on 2-3 days (§1.6: 2-3 sessions for 12-24 weekly sets)
-  const ses = PB_SPLITS[o.days === 5 && (o.lay === "lul5" || (o.lay !== "ulppl5" && lowerLead(pri))) ? "5L" : o.days].map(([n, gs]) => ({ name: n, groups: gs.slice() }));
+  const ses = PB_SPLITS[o.days === 5 && (o.lay === "lul5" || (o.lay !== "ulppl5" && lowerLead(pri))) ? "5L" : o.days].map(([n, gs]) => ({ name: n, groups: gs.slice(), base: new Set(gs) }));
+  // §1.6: frequency spreads the weekly sets: 1-2 sessions for up to ~12 weekly sets, 2-3 for 12-24, so 3x only above 12
   for (const g of priG) {
     let f = ses.filter(s => s.groups.includes(g)).length;
-    while (f < (o.days >= 4 ? 3 : Math.min(2, o.days))) {
+    while (f < (o.days >= 4 && peak[g] > 12 ? 3 : Math.min(2, o.days))) {
       const cand = ses.filter(s => !s.groups.includes(g)).sort((a, b) => a.groups.length - b.groups.length)[0]; if (!cand) break;
       cand.groups.unshift(g); f++;
     }
@@ -8963,6 +8970,10 @@ function pbBuild(o) {
   priG.forEach(g => { const own = pool[g].filter(e => lead(e, g)), seen = new Set(own.map(e => patt(e.name)));
     const add = CAT.filter(e => ok(e) && lead(e, g) && !lib.some(v => v.name.toLowerCase() === e.name.toLowerCase())).sort((a, b) => stab(a) - stab(b)).filter(e => !seen.has(patt(e.name)) && seen.add(patt(e.name))).slice(0, Math.max(0, 4 - own.length));
     pool[g] = [...own, ...add, ...pool[g].filter(e => !lead(e, g))]; });
+  // Equipment 9.5 and 10.7: squats and hinges grow glute max as much as hip thrusts (Plotkin 2023) but grow the upper glutes little;
+  // hip abduction grew the upper glutes most (Attarieh 2026). Ranked glutes get one abduction lift when the compounds already cover glute max
+  const abd = e => /abduct/i.test(e.name);
+  if (priG.has("Glutes") && !pool.Glutes.some(abd)) pool.Glutes.unshift(...CAT.filter(e => ok(e) && abd(e) && pbGcred(e.cred, "Glutes") >= 1).sort((a, b) => stab(a) - stab(b)).slice(0, 1));
   Object.entries(pool).forEach(([g, p]) => { if (!p.length && peak[g] > 0) warn.push(`No ${g.toLowerCase()} exercise in your Library fits this equipment. Add one in Plan › Library.`); });
   // allocate peak-week sets, big groups first; each group only gets what its earlier compounds have not already given it
   // (indirect work counts at its Library credit, so squats feed glutes and rows feed biceps); max 4 sets an exercise, 11 a group a session
@@ -8972,8 +8983,12 @@ function pbBuild(o) {
   const all = () => ses.flatMap(s => s.ex);
   ses.forEach(s => s.ex = []);
   const ORDER = ["Chest", "Back", "Quads", "Hamstrings", "Glutes", "Shoulders", "Triceps", "Biceps", "Calves", "Abs"].sort((a, b) => rk(a) - rk(b));
+  // glutes after quads and hamstrings: squats and Romanian deadlifts are direct glute sets (Hypertrophy 1.2), so glutes only get what those leave
+  ORDER.splice(ORDER.indexOf("Glutes"), 1); ORDER.splice(Math.max(ORDER.indexOf("Quads"), ORDER.indexOf("Hamstrings")) + 1, 0, "Glutes");
+  const covered = {};
   for (const g of ORDER) {
-    const sg = ses.filter(s => s.groups.includes(g)); if (!sg.length || !pool[g].length) continue;
+    const sg = ses.filter(s => s.groups.includes(g)).sort((a, b) => b.base.has(g) - a.base.has(g)); if (!sg.length || !pool[g].length) continue;
+    covered[g] = credOf(g, all()) >= peak[g];
     // a top-3 muscle keeps at least 4 direct sets however much compounds give it (§7.3: never below a maintenance dose)
     const need = Math.max(Math.round(peak[g] - credOf(g, all())), rk(g) < 3 ? 4 : 0); if (need < 2) continue;
     const nS = Math.max(1, Math.min(sg.length, Math.floor(need / 2)));
@@ -8981,7 +8996,7 @@ function pbBuild(o) {
       const sets = Math.min(11, Math.max(2, Math.round(need / nS + (i < need % nS ? 0.5 : 0)) - Math.floor(credOf(g, s.ex))));
       if (sets < 2) return;
       const nEx = Math.ceil(sets / 4);
-      for (let k = 0; k < nEx; k++) { const e = pick(g, s); if (!e) break; s.ex.push({ name: e.name, group: g, comp: isComp(e), cred: e.cred, peak: Math.floor(sets / nEx) + (k < sets % nEx ? 1 : 0) }); }
+      for (let k = 0; k < nEx; k++) { const e = (g === "Glutes" && covered[g] && pick(g, s, abd)) || pick(g, s); if (!e) break; s.ex.push({ name: e.name, group: g, comp: isComp(e), cred: e.cred, peak: Math.floor(sets / nEx) + (k < sets % nEx ? 1 : 0) }); }
     });
   }
   const fract = () => { const t = {}; Object.keys(PB_GROUPS).forEach(g => t[g] = credOf(g, all())); return t; };
@@ -8998,7 +9013,8 @@ function pbBuild(o) {
   // order: priority first, then compounds before isolation; reps, RIR and rest from the plan rules
   const strong = goalMode() === "strength";   // goal rule: heavier compounds, longer rests (see goalMode)
   ses.forEach((s, si) => {
-    const rank = x => Math.min(rk(x.group), 3) * 2 + (x.comp ? 0 : 1);   // §2.10: the muscle ranked first goes first, then by rank; compounds first within each
+    const rkx = x => Math.min(rk(x.group), ...Object.keys(PB_GROUPS).filter(g => x.comp && pbGcred(x.cred, g) >= 1).map(rk));   // a squat leads a glutes-first day
+    const rank = x => Math.min(rkx(x), 3) * 2 + (x.comp ? 0 : 1);   // §2.10: the muscle ranked first goes first, then by rank; compounds first within each
     s.ex.sort((a, b) => rank(a) - rank(b));
     s.code = "B" + (si + 1);
     s.ex.forEach((x, k) => {
@@ -9011,14 +9027,20 @@ function pbBuild(o) {
     const est = () => 8 + s.ex.reduce((a, x) => a + x.peak * (restSec(x.rest) / 60 + 0.75), 0);
     s.ex.forEach(x => x.top = x.peak);
     let guard = 60; while (est() > o.mins && guard-- > 0) { const c = [x => rk(x.group) > 2 && !x.comp, x => rk(x.group) > 2, x => !x.comp, () => true].reduce((c, f) => c || s.ex.slice().reverse().find(x => x.peak > 2 && f(x)), null); if (!c) break; c.peak--; }
-    const n0 = s.ex.length, g0 = new Set(s.ex.map(x => x.group));
+    const g0 = new Set(s.ex.map(x => x.group));
     // still too long: drop the last exercise of a muscle outside the top 3 that another session also trains (§7.3: 1 session a week maintains)
     while (est() > o.mins && guard-- > 0) { const d = s.ex.slice().reverse().find(x => rk(x.group) > 2 && ses.some(t => t !== s && t.ex.some(y => y.group === x.group))); if (!d) break; s.ex.splice(s.ex.indexOf(d), 1); }
-    // still too long (e.g. 1-2 day plans): leave out exercises, other muscles first, then a priority muscle's extra ones; then give sets back while they fit
-    while (est() > o.mins) { const c = s.ex.slice().reverse().find(x => rk(x.group) > 2) || s.ex.slice().reverse().find(x => s.ex.filter(y => y.group === x.group).length > 1); if (!c) break; s.ex.splice(s.ex.indexOf(c), 1); }
+    // still too long (1-2 day plans): one exercise per muscle before any muscle goes (§8.2 full body, §7.3 1-3 sets a week keep a muscle).
+    // A muscle's extra exercise goes first, lowest rank first, and its sets move to the exercise kept (at most 4)
+    const twin = x => s.ex.find(y => y !== x && y.group === x.group);
+    while (est() > o.mins) { const c = s.ex.slice().reverse().filter(twin).sort((a, b) => rk(b.group) - rk(a.group))[0]; if (!c) break; const k = twin(c); k.top = Math.min(4, k.top + c.top); s.ex.splice(s.ex.indexOf(c), 1); }
+    // then a muscle outside the top 3 goes: calves and abs first, then the one the other lifts already train most (presses feed triceps)
+    const fed = x => credOf(x.group, s.ex.filter(y => y !== x));
+    while (est() > o.mins) { const c = s.ex.filter(x => rk(x.group) > 2).sort((a, b) => (PB_LOW.includes(b.group) - PB_LOW.includes(a.group)) || (fed(b) - fed(a)) || (a.comp - b.comp))[0]; if (!c) break; s.ex.splice(s.ex.indexOf(c), 1); }
+    // then give sets back while they fit
     for (let x; (x = s.ex.find(y => y.peak < y.top)) && est() + restSec(x.rest) / 60 + 0.75 <= o.mins;) x.peak++;
-    const lost = [...g0].filter(g => !s.ex.some(x => x.group === g)).map(g => g.toLowerCase());
-    if (s.ex.length < n0) warn.push(`To fit ${o.mins} min, ${s.name} has ${s.ex.length} exercises in place of ${n0}${lost.length ? ` and no ${lost.length > 1 ? lost.slice(0, -1).join(", ") + " or " + lost[lost.length - 1] : lost[0]} work` : ""}. Add a day or pick a longer session to train more.`);
+    const lost = [...g0].filter(g => !s.ex.some(x => x.group === g) && !ses.some(t => t !== s && t.ex.some(y => y.group === g))).map(g => g.toLowerCase());
+    if (lost.length) warn.push(`To fit ${o.mins} min, ${s.name} has no ${lost.length > 1 ? lost.slice(0, -1).join(", ") + " or " + lost[lost.length - 1] : lost[0]} exercise. Add a day or pick a longer session to train ${lost.length > 1 ? "them" : "it"}.`);
     s.mins = Math.round(est()); if (s.mins > o.mins + 5) warn.push(`${s.name} needs about ${s.mins} min at the peak, more than the ${o.mins} min you picked. Add a day or pick fewer priorities.`);
   });
   // then a lower-ranked muscle's own sets come down to the ranked muscle's weekly sets (the time cap may have cut those);
@@ -9026,14 +9048,19 @@ function pbBuild(o) {
   pri.slice(0, 3).forEach(g => under(g).forEach(h => { for (let n = 60; n-- && Math.round(own(h)) > Math.round(credOf(g, all())); ) { const hs = all().filter(x => x.group === h), x = hs.filter(x => x.peak > 2).pop(); if (x) { x.peak--; continue; }
     const s = hs.length > 1 && ses.filter(s => s.ex.length > 1 && s.ex.some(x => x.group === h)).pop(); if (!s) break; s.ex.splice(s.ex.indexOf(s.ex.filter(x => x.group === h).pop()), 1); } }));
   tot = fract();
-  Object.keys(PB_GROUPS).forEach(g => { if (tot[g] > peak[g] * 1.3 && !all().some(x => x.group === g)) warn.push(`${g} get about ${Math.round(tot[g])} sets a week from compound lifts alone (target ${peak[g]}), so no direct ${g.toLowerCase()} work is added.`); });
+  // a muscle the compounds already cover: say which lifts train it and how to add more (Kyle 19 Dec: the person should see why)
+  const notes = [], feeders = g => [...new Set(all().filter(x => x.group !== g && pbGcred(x.cred, g) >= 0.5).sort((a, b) => pbGcred(b.cred, g) * b.peak - pbGcred(a.cred, g) * a.peak).map(x => nice(stripTags(x.name))))].slice(0, 3);
+  const andJ = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "";
+  Object.keys(PB_GROUPS).forEach(g => { const f = andJ(feeders(g)), gl = g.toLowerCase();
+    if (g === "Glutes" && priG.has(g) && covered[g] && f) notes.push(`Your ${f} already give your glutes about ${Math.round(tot[g])} sets a week, more than the target of ${peak[g]}. In a 9-week study, squats grew the glutes as much as hip thrusts and also grew the quads and inner thighs. Squats and hip thrusts grow the upper glutes little, so the plan adds hip abduction for them. You can still add hip thrusts with Edit plan in Plan › Week.`);
+    else if (tot[g] > peak[g] * 1.3 && !all().some(x => x.group === g) && f) notes.push(`Your ${f} already give your ${gl} about ${Math.round(tot[g])} sets a week, more than the target of ${peak[g]}, so the plan has no separate ${gl} exercise. You can add one with Edit plan in Plan › Week.`); });
   // weeks: start at 65% of the peak, reach it the week before the deload; week 1 at RIR 2 (calibration); last week deload
   const W = o.weeks, weeks = [];
   for (let w = 1; w <= W; w++) {
     const deload = w === W, f = deload ? 0.5 : W <= 2 ? 1 : 0.65 + 0.35 * Math.min(1, (w - 1) / Math.max(1, W - 2));
     weeks.push({ w, deload, sessions: ses.map(s => ({ code: s.code, name: s.name, ex: s.ex.map(x => ({ name: x.name, group: x.group, sets: Math.max(deload ? 1 : 2, Math.round(x.peak * f)), reps: x.reps, rir: deload ? "3-4" : w === 1 ? "2" : x.rir, rest: x.rest, comp: x.comp })) })) });
   }
-  return { o, ses, weeks, tot, peak, priG: [...priG], warn };
+  return { o, ses, weeks, tot, peak, priG: [...priG], warn, notes };
 }
 function pbWeekly(plan, w) { const t = {}; Object.keys(PB_GROUPS).forEach(g => t[g] = 0); plan.weeks[w - 1].sessions.forEach(s => s.ex.forEach(x => { const e = libList().find(v => v.name === x.name) || catOf(x.name); Object.keys(PB_GROUPS).forEach(g => t[g] += x.sets * (e ? pbGcred(e.cred, g) : (x.group === g ? 1 : 0))); })); return t; }
 function viewBuilder() {
@@ -9053,7 +9080,7 @@ function viewBuilder() {
   if (p) {
     const w1 = pbWeekly(p, 1), wp = pbWeekly(p, Math.max(1, p.weeks.length - 1)), wd = pbWeekly(p, p.weeks.length);
     const gm = goalMode();
-    h += `${gm ? `<section class="card" id="pbgoal"><h2>Your goal</h2><p class="sub">${gm === "strength" ? "You picked Get stronger without Build muscle, so compound lifts are at 5–8 reps with 2.5–3 min rest. Heavy loads build strength best. Accessory lifts keep the muscle-building ranges." : "You picked Lose fat without Build muscle. The plan keeps its sets and effort; in the Sunday review the coach will hold sets, not add them, while you are in a deficit. Your loads still go up when your reps allow."}</p></section>` : ""}${p.warn.length ? `<section class="card warnc">${p.warn.map(t => `<p>${esc(t)}</p>`).join("")}</section>` : ""}
+    h += `${gm ? `<section class="card" id="pbgoal"><h2>Your goal</h2><p class="sub">${gm === "strength" ? "You picked Get stronger without Build muscle, so compound lifts are at 5–8 reps with 2.5–3 min rest. Heavy loads build strength best. Accessory lifts keep the muscle-building ranges." : "You picked Lose fat without Build muscle. The plan keeps its sets and effort; in the Sunday review the coach will hold sets, not add them, while you are in a deficit. Your loads still go up when your reps allow."}</p></section>` : ""}${p.warn.length ? `<section class="card warnc">${p.warn.map(t => `<p>${esc(t)}</p>`).join("")}</section>` : ""}${(p.notes || []).length ? `<section class="card" id="pbnotes"><h2>Why these exercises</h2>${p.notes.map(t => `<p class="sub">${esc(t)}</p>`).join("")}</section>` : ""}
       <section class="card"><h2>Weekly sets per muscle</h2><p class="sub">Fractional sets (indirect work counts half). Week 1 → peak → deload.</p><div class="pbvol">${Object.keys(PB_GROUPS).map(g => `<div class="${p.priG.includes(g) ? "pri" : ""}"><b>${g}</b><span>${Math.round(w1[g])} → ${Math.round(wp[g])} → ${Math.round(wd[g])}</span></div>`).join("")}</div></section>
       <section class="card"><h2>Sessions</h2><p class="sub">Sets shown as week 1 → peak. Week 1 is at RIR 2 to find your loads.</p>${p.ses.map((s, si) => `<details class="pbs"><summary><b>${esc(s.code)} · ${esc(s.name)}</b><span>${s.ex.length} exercises · ~${s.mins} min</span></summary><div class="plist">${s.ex.map((x, k) => `<div class="pbx"><b>${esc(nice(x.name))}</b><span>${p.weeks[0].sessions[si].ex[k].sets}→${x.peak} × ${esc(x.reps)} · RIR ${esc(x.rir)} · ${esc(x.rest)}</span></div>`).join("")}</div></details>`).join("")}</section>
       <section class="card"><h2>Use it</h2><p class="sub">${settings.sheetMode === "own" ? (rows.length ? "Use as my plan replaces your current plan now. " : "Use as my plan makes this block your plan now. ") : ""}Save to my sheet writes the whole block, week by week, to a \"Next block\" tab.${rows.length ? " It does not touch your current plan." : ""} When this block is finished, \"Start the next block\" on this page puts that tab in place.</p>
