@@ -932,9 +932,13 @@ document.addEventListener("click", async ev => {
   const kind = el.dataset.kind || (el.dataset.spoke ? "Voice note" : "Not sorted");
   b.textContent = "Sending…";
   const fr = [new Date().toISOString().slice(0, 16).replace("T", " "), CFG.version || "", el.dataset.where || "", kind, t];
-  // Kyle 19 Dec 18:42: the owner's notes go through the form too, so the form's script writes them to the Feedback tab
-  // and starts the same Claude check as a friend's note. No direct append for the owner, or the tab gets each note twice.
-  const [ok] = settings.sheetMode === "own" ? await Promise.all([sendFeedback(fr.slice()), formFeedback(fr)]) : [await formFeedback(fr, false, true)];
+  // Kyle 19 Dec 18:42: the owner's note starts the same Claude check as a friend's. It is written to the sheet first (a
+  // real, retried write), then sent to the form named "Owner". The form's script trusts "Owner" only when it finds the
+  // same row already in the owner's Feedback tab (only the owner can write there), so it fires at once and adds no row.
+  const own = settings.sheetMode === "linked" && !ls.get("gl.preview");
+  const ok = await sendFeedback(fr.slice());
+  if (own && !ok) ls.set("gl.formq", ls.get("gl.formq", []).concat([fr.concat(["Owner"])]));   // sent after the sheet write, at the next open
+  else await formFeedback(fr, false, own);
   b.textContent = ok ? "Sent. Thank you." : "Saved. It sends when you are online.";
   setTimeout(() => el.classList.remove("on"), 900);
 });
@@ -8723,17 +8727,24 @@ document.addEventListener("click", async ev => {
   location.reload();
 }, true);
 /* Trial feedback also goes to the owner's Google Form (config.js feedbackForm), so it reaches them from every user's phone.
-   The owner's phones send only Feedback-button notes (mine), named "Owner", so the alert knows they are the owner's own. */
+   The owner's phones send only Feedback-button notes (mine), named "Owner", after the same note is in their sheet. */
+let formBusy = null;   // one send loop at a time, so a queued note is never posted twice
 async function formFeedback(row, noName, mine) {
   const F = CFG.feedbackForm; if (!F || !F.id || !Array.isArray(F.entries)) return true;
   if (row && settings.sheetMode !== "own" && !mine) return true;
-  const q = ls.get("gl.formq", []); if (row) q.push(row.concat([noName ? "" : mine ? "Owner" : settings.name || ""]));
-  while (q.length) {
+  if (row) ls.set("gl.formq", ls.get("gl.formq", []).concat([row.concat([noName ? "" : mine ? "Owner" : settings.name || ""])]));
+  if (formBusy) return formBusy;
+  formBusy = formSend(F).finally(() => { formBusy = null; }); return formBusy;
+}
+async function formSend(F) {
+  let q;
+  while ((q = ls.get("gl.formq", [])).length) {
     const body = new URLSearchParams(); F.entries.forEach((e, k) => { if (e) body.append(e, String(q[0][k] ?? "")); });
-    try { await fetch("https://docs.google.com/forms/d/e/" + encodeURIComponent(F.id) + "/formResponse", { method: "POST", mode: "no-cors", body }); q.shift(); }
-    catch (_) { ls.set("gl.formq", q); return false; }
+    try { await fetch("https://docs.google.com/forms/d/e/" + encodeURIComponent(F.id) + "/formResponse", { method: "POST", mode: "no-cors", body }); }
+    catch (_) { return false; }
+    ls.set("gl.formq", ls.get("gl.formq", []).slice(1));   // re-read: a note added during the send stays queued
   }
-  ls.set("gl.formq", []); return true;
+  return true;
 }
 /* BS55 opt-in error reports (Kyle 17 Dec 22:11 ✅). Off by default. When on, an uncaught error goes to the same Google
    Form as feedback, as Kind "Error report": the message, the first file:line of the stack, the screen and the version.
@@ -8780,7 +8791,7 @@ async function boot() {
   $("tabs").hidden = false;
   digest(); go(); restRestore();
   if (!ls.get("gl.onboarded")) showOnboarding(); else ageGate();
-  if (token()) { fetchEmail(); await flush(); await refresh(false, true); fixOldDays(); sendFeedback(); formFeedback(); }
+  if (token()) { fetchEmail(); await flush(); await refresh(false, true); fixOldDays(); sendFeedback().then(ok => (ok || settings.sheetMode === "own") && formFeedback()); }   // sheet first: the form's script looks for the owner's row there
   else signInBanner();
   if (Date.now() - ls.get("gl.quick", 0) < 120000) { quickLog(); render(); }
 }
