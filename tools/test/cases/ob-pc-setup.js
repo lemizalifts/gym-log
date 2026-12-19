@@ -49,7 +49,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   await go(); ok(/Step 7/.test(await kick()) && !!(await h.ev("ob.start")), "page 7: start day picked by default");
   await p.fill("#obpGym", "PureGym Leeds"); await W(100); ok((await h.ev("ob.gym")) === "PureGym Leeds", "gym name is kept");
   ok(await p.evaluate(() => !!document.querySelector("[data-pa=gymfind]")), "Find it for me is there");
-  await go(); ok(/This one coaches/i.test(await p.evaluate(() => document.querySelector("#onboard .op-page:not(.leaving) h1").textContent)), "page 8: This one coaches");
+  await go(); ok(/How the app\s*coaches you/i.test(await p.evaluate(() => document.querySelector("#onboard .op-page:not(.leaving) h1").textContent)), "page 8: How the app coaches you");
   await go(); ok(/Set up this computer/i.test(await p.evaluate(() => document.querySelector("#onboard .op-page:not(.leaving) h1").textContent)), "page 9: this computer");
   ok(await p.evaluate(() => /Cast, save, and share › Install page as app/.test(document.querySelector("#onboard .op-rows").textContent)), "Chrome gets Chrome's own install steps");
   const s0 = (await h.ev("settings.sound")) !== false; await p.click("[data-psw=sound]"); ok(((await h.ev("settings.sound")) !== false) === !s0 && (await p.evaluate(() => document.querySelector("[data-psw=sound]").getAttribute("aria-checked"))) === String(!s0), "sound switch flips and saves");

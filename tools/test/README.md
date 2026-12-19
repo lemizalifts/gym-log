@@ -25,6 +25,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | muscle-ranking | ranking editor in Me > Profile |
 | kit-filter | kit chips in Add exercise and Swap |
 | rest-reload | rest timer after a reload |
+| qa-queue-reload | sets waiting in the write queue stay on Train and in the phone copy when a refresh reads the sheet; a refresh does not queue the same App settings write again |
 | colour-vision | colour-blind safe and greyscale colours |
 | colour-vision-types | a colour set per type of colour blindness, checked with a simulation of each type |
 | goal-rules | goals change the coach |
@@ -70,10 +71,13 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | credit-update | EQ1: catalogue credits follow the encyclopedia (EQ2-EQ4, EQ6), Kyle's Library names find their catalogue entry, once-per-sheet Library credit update |
 | eq5-muscles | EQ5: lower back, neck, hip flexors, shins and soleus as muscles (Library AH:AL, Weekly Review BQ:BU), catalogue split of the calves |
 | ob-pc-setup | D43 (1.196.0): PC setup in 10 pages with every phone question (5 genders + standards, guardian tick under 18, full muscle order by drag or arrows, days count first, own plan, gym name + Find it, coaches page, this-computer page with the browser's own install steps), Today preview uses nutriPlan, finish saves like the phone; phone unchanged |
+| qa-text-facts | 1.202.0: text that was wrong for the user: privacy date from PRIVACY_AT, "1 layer", patch note grammar, PC setup typo; first session (no "Same gym as last time?", no "next exercise" after the last set, no "No new bests"); builder with no plan; PC activity answers = OB_ACT; 82.5 kg chip; target 3,260 |
 | qa-skip-link | phone setup (new friend, 390x844): "I have used it before" shows only on the first page and is hidden on all 17 later pages, so a tap cannot close setup and drop the answers given |
 | qa-pc-setup | QA of the PC setup (1.197.0): one weekday click on page 5 picks that day; a typed age under 13 or over 90 blocks Continue and Enter and shows the reason; the selected option and the side-card headings reach 4.5:1 contrast in every theme and system setting |
 | qa-r2-weight | setup body answers at the edges: a weight left at its default is saved (food targets on Today); PC typed height or weight outside 120-230 cm / 35-250 kg (any unit) or a decimal age blocks Continue and Enter and shows the limit; phone ft/in and st/lb wheels stay inside the cm/kg limits and agree with the readout; PC "1 day", "1 session"; emoji name initials |
+| strip-live | Kyle 19 Dec: the live app.js has its comments removed by the deploy step (tools/strip.js, esbuild 0.24.0); the stripped file draws every page, logs a set, has no page errors; speed-budget measures that file |
 | friend-profiles | friends' phones (sheetMode "own"), not the owner's: 5 profiles from `friends.js` go through the real onboarding (the Excel friend also through the real plan import), every page on phone and PC in light and dark; 3-day plans, day-1 notices, PC first draw |
+| qa-text-rule | 1.203.0: a new friend walks the phone and PC setup, Today, Train and Progress (PC: every page, feedback sheet, practice bar, sign-in bar); none of the old punchy or narrative lines show, and the PC never says "tap" |
 | qa-train-days | a new user who picks Mon, Wed, Fri in setup (phone and PC) gets D1, D2, D3 on Mon, Wed, Fri before and after Build the block > Use as my plan (Program B, Daily F, planFor, Train tabs); the owner's Program column B days are unchanged |
 | qa-sw-cache | service worker with a real worker on localhost: every file index.html loads (and the app's logo images) is in SHELL; a new user's second open with no signal runs body.js with no page error; switches.json?x= responses are not stored, so the cache does not grow per open |
 
