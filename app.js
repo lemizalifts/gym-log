@@ -420,8 +420,8 @@ function legHeavyRecent() {   // "today", "yesterday" or "" for the most recent 
   return "";
 }
 const expLevel = () => (typeof OB_EXP !== "undefined" && (OB_EXP.find(e => e[0] === settings.exp) || [])[2]) || "int";
-function nutriPlan() {
-  const kg = bwNow(), cm = num(settings.height), age = num(settings.age) || 30;
+function nutriPlan(kgAt) {
+  const kg = kgAt || bwNow(), cm = num(settings.height), age = num(settings.age) || 30;
   if (!kg || !cm) return null;
   const g = settings.gender, sex = g === "male" ? 1 : g === "female" ? 0 : settings.std === "f" ? 0 : settings.std === "m" ? 1 : 0.5;
   const days = +settings.days || 3, mins = +settings.mins || 60, act = ACTIVITY.find(a => a[0] === settings.activity) || ACTIVITY[0];
@@ -4058,6 +4058,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.196.0", "2026-12-19", "Setup on a computer asks the same questions as the phone, with your Today screen filling in beside it."],
   ["1.195.0", "2026-12-19", "You now has a profile card at the top, and the load box shows a Held tag when the coach keeps your load."],
   ["1.194.0", "2026-12-19", "The feedback box shows the kinds again, with a mic in the text box to speak your note."],
   ["1.193.0", "2026-12-19", "You can speak a feedback note instead of typing it, and you no longer need to pick a kind."],
@@ -6042,6 +6043,8 @@ function showOnboarding() {
     act: settings.activity || "", age: Math.max(AGE_MIN, num(settings.age) || 30), guard: !!settings.ageOk?.guardian, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "" };
   if (!ob.wdays.length && ob.days) ob.wdays = (SPLIT_DAYS[ob.days] || []).slice();
   let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
+  el.classList.remove("obpc");
+  if (obpOn() && !obpFail) { obpLoad().then(okPc => { if (!ob) return; if (okPc) { obpApi.obpStart(el); requestAnimationFrame(() => el.classList.add("on")); } else { obpFail = true; showOnboarding(); } }); return; }   // PC: the wide setup (D43); if obpc.js cannot load, the phone setup
   el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog plates" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div><div class="obans" id="obChips" aria-hidden="true"></div></div>
     <div class="obdepth" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="obstage" id="obStage"></div>
@@ -6378,11 +6381,24 @@ async function obFinish(quick) {
   if (sp) location.hash = "#plan/build"; else if (!quick && settings.split === "own") location.hash = "#plan/import"; else render();
   if (!quick && !sp) setTimeout(() => celebrate(document.querySelector(".plancard") || $("top"), 36, true), 380);
 }
+/* PC setup (D43): on a PC the setup lives in obpc.js, loaded only there (keeps app.js inside its size budget) */
+const obpOn = () => dskCan() && !ls.get("gl.phonelay", false);
+let obpFail = false;
+let obpApi = null;
+const obpLoad = () => obpApi ? Promise.resolve(true) : new Promise(res => {
+  const s = document.createElement("script"); s.src = "obpc.js?v=" + (CFG.version || "");
+  s.onload = () => { try {
+    obpApi = window.GN_OBPC({ get ob() { return ob; }, get obInstall() { return obInstall; }, set obInstall(v) { obInstall = v; }, get reduceMotion() { return reduceMotion; },
+      $, esc, ls, settings, dayMs, ACTIVITY, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, OB_EXP, OB_FOCUS, OB_MUSCLES, SKINS, SPLITS, SPLIT_DAYS, WDN3,
+      applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx });
+    res(true); } catch (e) { res(false); } };
+  s.onerror = () => res(false); document.head.append(s); });
 document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.id === "obName" && ob) { ev.preventDefault(); obGo(1); } });
 document.addEventListener("input", ev => { if (ev.target.id === "obGym" && ob) ob.gym = ev.target.value; });
 document.addEventListener("click", ev => {
   const b = ev.target.closest("#onboard button"); if (!b || !ob) return;
   ev.stopImmediatePropagation();
+  if (ob.pc != null) return obpApi.obpClick(b);
   const a = b.dataset.ob, pop = () => { b.classList.remove("tapped"); void b.offsetWidth; b.classList.add("tapped"); };
   if (a === "next") { if (OB[ob.step] === "done") return obFinish(); return obGo(1); }
   if (a === "back") return obGo(-1);
