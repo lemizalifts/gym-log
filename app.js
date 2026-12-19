@@ -440,7 +440,7 @@ function nutriPlan(kgAt) {
   const kg = kgAt || bwNow(), cm = num(settings.height), age = num(settings.age) || 30;
   if (!kg || !cm) return null;
   const g = settings.gender, sex = g === "male" ? 1 : g === "female" ? 0 : settings.std === "f" ? 0 : settings.std === "m" ? 1 : 0.5;
-  const days = +settings.days || 3, mins = +settings.mins || 60, act = ACTIVITY.find(a => a[0] === settings.activity) || ACTIVITY[0];
+  const sp = SPLITS[settings.split], days = Math.min(+settings.days || 3, +settings.planDays || (sp ? sp.days : 6)), mins = +settings.mins || 60, act = ACTIVITY.find(a => a[0] === settings.activity) || ACTIVITY[0];   // sessions in the picked plan, not days offered (Full body ×3 on 7 days = 3)
   const rmr = days >= 3 ? 11.936 * kg + 587.728 * cm / 100 - 8.129 * age + 191.027 * sex + 29.279 : 9.99 * kg + 6.25 * cm - 4.92 * age + 166 * sex - 161;
   const train = 4 * kg * days * mins / 60 / 7;   // net 4 MET above rest, spread over the week
   const cardio = cardioKcalDay(kg), maint = rmr * act[3] + train + cardio;
@@ -453,12 +453,12 @@ function nutriPlan(kgAt) {
   const adj0 = { loss: -0.15, "recomp-new": -0.15, "recomp-lean": -0.05, "recomp-loss": -0.1, recomp: 0, gain: { new: 0.1, int: 0.075, adv: 0.05 }[lvl], "gain-slow": 0.05, maintain: 0 }[goal];
   const mwk = settings.maintWk, td = isoDay(today0()), mw = !!(mwk && adj0 < 0 && td >= mwk.from && td <= mwk.to), adj = mw ? 0 : adj0;   // R9: an accepted maintenance week
   const floor = Math.max(rmr, sex === 1 ? 1500 : sex === 0 ? 1200 : 1350);
-  const kcal = Math.round(Math.max(floor, maint * (1 + adj) + (mw ? 0 : num(settings.kcalAdj) || 0)) / 10) * 10;
+  const want = maint * (1 + adj) + (mw ? 0 : num(settings.kcalAdj) || 0), kcal = Math.round(Math.max(floor, want) / 10) * 10, low = floor > want;
   const cut = adj0 < 0, bmi = kg / (cm / 100) ** 2, pkg = bmi > 30 ? 27.5 * (cm / 100) ** 2 : kg;   // very heavy: protein from a BMI 27.5 weight
   const pPer = Math.min(2.4, { new: 1.6, int: 1.8, adv: 2 }[lvl] + (cut ? 0.4 : 0));
   const prot = Math.round(pkg * pPer), fp = [25, 30, 35].includes(+settings.fatPct) ? +settings.fatPct / 100 : (cut ? 0.25 : 0.3), fat = Math.round(Math.max(kg * (cut ? 0.5 : 0.6), kcal * fp / 9));   // Kyle 16 Dec: fat share is his pick within Fuel Part 8 (25-35%)
   const carb = Math.max(0, Math.round((kcal - prot * 4 - fat * 9) / 4));
-  return { kg, rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), cardio: Math.round(cardio), act, goal, adj, kcal, prot, fat, carb, mw, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
+  return { kg, rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), cardio: Math.round(cardio), act, goal, adj, kcal, days, low, want: Math.round(want / 10) * 10, prot, fat, carb, mw, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
 }
 const NGOAL = { loss: "Lose fat: 15% under maintenance", "recomp-new": "Build muscle and lose fat: 15% under (new to lifting, more fat to lose)", "recomp-lean": "Build muscle and lose fat: 5% under (new to lifting)", "recomp-loss": "Build muscle and lose fat: 10% under", recomp: "Build muscle and lose fat: at maintenance (trained)", gain: "Build muscle: a small surplus", "gain-slow": "Get stronger: 5% over", maintain: "Maintenance" };
 // put the worked-out numbers in the cached targets now, and in the sheet when they changed
@@ -845,7 +845,7 @@ function rvAuto() {
 const rvAutoLine = w => { const a = (ls.get("gl.rvauto", {}) || {})[w]; return a && a.got && a.got.length ? `<p class="sub rvautol">Applied for you at 04:00 after the review week ended, because no decision was made: ${a.got.map(([g, o]) => esc(g) + " " + o).join(", ")}. You can still change them below.</p>` : ""; };
 
 /* ================= shared header ================= */
-const initials = () => (settings.name || "Me").split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+const initials = () => (settings.name || "Me").split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join("").toUpperCase();   // [...w]: an emoji is one character, not half of one
 const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="You and settings">${esc(initials())}</button></div>`;
 /* feedback (roadmap 35): a note with the screen and version, appended to the Feedback tab; kept on the phone if offline */
 function screenName() { const r = (ls.get("gl.preview") ? "[preview] " : "") + route + (subRoute ? "/" + subRoute : ""); if (route === "train") { const x = (slides(dayRows(week, day))[curEx] || [])[0]; return r + " · " + (week === 0 ? "Intro" : "W" + week) + " " + day + (x ? " · " + nice(x.plain) : ""); } return r; }
@@ -985,7 +985,6 @@ function hoursIn(v) {
   if (m) return String(Math.round((+m[1] + +m[2] / 60) * 100) / 100);
   const n = num(s); return n == null ? null : String(n);
 }
-const hoursOut = v => { const n = num(v); if (n == null) return ""; const h = Math.floor(n), m = Math.round((n - h) * 60); return h + ":" + String(m).padStart(2, "0"); };
 
 const sessLabel = c => INTRO[c] ? "Intro " + c.slice(1) : (sessNames[c] ? sessNames[c].split(" - ")[0] : c);
 function field(i, f) {
@@ -1112,7 +1111,6 @@ const PASTE_F = [   // column, words that name it (most specific first), context
 const pasteType = col => (Object.values(F).flat().find(f => f[0] === col) || [])[3] || (col === "AX" ? "int" : "num");
 const PASTE_NM = { AX: "Steps", AT: "Workout calories", K: "Food calories", AQ: "Workout duration", AO: "Day strain", AY: "Wearable stress" };
 const pasteName = col => PASTE_NM[col] || (Object.values(F).flat().find(f => f[0] === col) || [, col])[1];
-const PASTE_SECT = { AP: "training", AQ: "training", AR: "training", AS: "training", AT: "training", AU: "training", AV: "training" };
 // one value as the Daily field wants it, or null
 function pasteVal(col, raw) {
   const t = ["AU", "AV"].includes(col) ? "num" : pasteType(col), s = String(raw).trim();   // zone minutes keep their decimal, as the sheet does
@@ -1151,6 +1149,8 @@ function pasteParse(text) {
   }
   return out;
 }
+// prompt for a watch app's coach; its answer pastes back here
+const pastePrompt = () => `My numbers for ${fmtDate(dateForIndex(tDay))}${pasteSec === "training" ? ", gym workout" : ""}. Reply only with these lines, number after the colon. Skip a line with no number.\n` + (pasteSec === "training" ? "Workout strain|Workout duration min|Average HR|Max HR|Workout calories|HR zones 1-3 min|HR zones 4-5 min" : "Recovery %|HRV|Resting heart rate|Respiratory rate|SpO2|Skin temp|Bedtime|Wake time|Time in bed|Hours of sleep|Sleep needed|Sleep performance %|Sleep efficiency %|Sleep consistency %|Light sleep|Deep sleep|REM sleep|Awake time").split("|").join(":\n") + ":";
 let pasteOpen = false, pasteRows = null, pasteRepl = false, pasteSec = "";
 const pasteTile = key => `<button type="button" class="pastetile" data-act="pasteopen" data-sec="${key}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3.6c0-.9.7-1.6 1.6-1.6h2.8c.9 0 1.6.7 1.6 1.6v.9M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg><span><b>Paste stats</b><small>From Whoop or another app. The app fills the boxes.</small></span><i aria-hidden="true">›</i></button>`;
 function pasteCard(i) {
@@ -1162,6 +1162,7 @@ function pasteCard(i) {
     <button type="button" class="btn full" data-act="pastefill">Fill ${pasteFillList(i).length} field${pasteFillList(i).length === 1 ? "" : "s"} for ${esc(fmtDate(dateForIndex(i)))}</button>` : `<p class="msg warn">No numbers with a name were found. Paste one stat per line, for example "Average HR 120 bpm".</p>`;
   return `<div class="pastecard"><div class="psthead"><b>Paste stats</b><button type="button" class="iconbtn pstx" data-act="pasteclose" aria-label="Close">×</button></div>
     <p class="sub">Copy the numbers from Whoop or another app and paste them here. They go to ${esc(fmtDate(dateForIndex(i)))}.</p>
+    <button type="button" class="btn alt full" data-act="pasteprompt">Copy the prompt</button><p class="sub">Paste it into the coach in Whoop, Garmin or Fitbit, then paste its answer below.</p>
     <textarea id="pastebox" rows="6" placeholder="Recovery: 67 %&#10;HRV: 54 ms&#10;Workout strain: 13.8"></textarea>
     ${pasteRows ? "" : `<button type="button" class="btn full" data-act="pasteread">Read the numbers</button>`}${rows}${pasteRows ? `<button type="button" class="linkbtn pstagain" data-act="pasteread">Read again</button>` : ""}</div>`;
 }
@@ -1170,6 +1171,7 @@ document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act^=paste]"); if (!b) return;
   const act = b.dataset.act;
   if (act === "pasteopen") { pasteOpen = true; pasteSec = b.dataset.sec || "morning"; pasteRows = null; render(); setTimeout(() => { const c = document.querySelector(".pastecard"); if (c) c.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" }); $("pastebox")?.focus({ preventScroll: true }); }, 0); }
+  else if (act === "pasteprompt") { const q = pastePrompt(); (navigator.clipboard ? navigator.clipboard.writeText(q) : Promise.reject()).then(() => { b.textContent = "Copied"; }).catch(() => prompt("Copy this", q)); }
   else if (act === "pasteclose") { pasteOpen = false; pasteRows = null; render(); }
   else if (act === "pasteread") { const t = $("pastebox").value; pasteRows = pasteParse(t); render(); $("pastebox").value = t; }
   else if (act === "pasterepl") { pasteRepl = b.checked; const t = $("pastebox")?.value || ""; render(); if ($("pastebox")) $("pastebox").value = t; }
@@ -2863,6 +2865,12 @@ function markSessionDone() {
   const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 6) row.push(""); row[6] = day;
   enqueue([{ range: `Daily!G${D0 + i}`, values: [[day]] }]);
 }
+function unmarkSessionDone() {
+  // QA r2: the last set of today's session was cleared -> Daily "Session done" is cleared again
+  const p = planFor(today0()); if (!p || p.week !== week || p.code !== day || dayRows(week, day).some(loggedSets)) return;
+  const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length || dval(i, "G") !== day) return;
+  D.daily[i][6] = ""; enqueue([{ range: `Daily!G${D0 + i}`, values: [[""]] }]);
+}
 
 /* rest timer */
 let tEnd = 0, tInt = null, ac = null;
@@ -4111,7 +4119,8 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
-  ["1.218.0", "2026-12-19", "Today ends at the tab bar, the active tab is a lit block, an Ill tag marks the plan while you are ill, and a set that does not save shows Retry on its button."],
+  ["1.217.0", "2026-12-19", "Today ends at the tab bar, the active tab is a lit block, an Ill tag marks the plan while you are ill, and a set that does not save shows Retry on its button."],
+  ["1.216.0", "2026-12-19", "Paste stats can copy a prompt to ask your watch app's coach for the numbers."],
   ["1.206.0", "2026-12-19", "The superset banner is one short line, so the first card starts higher."],
   ["1.205.0", "2026-12-19", "You can remove a set from an exercise, or add one back."],
   ["1.196.0", "2026-12-19", "Setup on a computer asks the same questions as the phone, with your Today screen filling in beside it."],
@@ -4207,7 +4216,7 @@ function viewMe() {
     <div class="f wide" data-col="tcal" data-k="calories kcal diet"><label>Calories<span class="u">kcal a day · change when the advice says</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(tgt("Calorie advice"))}</div></div>
     ${auto ? `<div class="f wide" data-k="fat share percent carbs more carbohydrate macros split"><label>Fat share<span class="u">Part of your calories from fat. Less fat means more carbs. 25% is the lowest the research supports.</span></label>${chipsRow("fatPct", [["", "Auto"], ["25", "25%"], ["30", "30%"], ["35", "35%"]], settings.fatPct || "")}</div>` : ""}
     <div class="g3" data-k="macros protein fat carbs carbohydrate"><div><span>Protein g</span><b>${esc(tgt("Protein target") || "–")}</b></div><div><span>Fat g</span><b>${esc(tgt("Fat target") || "–")}</b></div><div><span>Carbs g</span><b>${esc(tgt("Carbohydrate target") || "–")}</b></div></div>
-    ${np ? how([`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training${np.cardio ? ` + ${np.cardio} kcal a day for the cardio you logged (28-day mean)` : ""} = maintenance about ${np.maint} kcal.`, (() => { const e = 0.15 * np.rmr * np.act[3], r = v => Math.round(v / 50) * 50; return `For one person the resting burn equations can be about 15% too high or too low. That puts your real maintenance between about ${r(np.maint - e)} and ${r(np.maint + e)} kcal.`; })(), `${np.mw ? "Maintenance week until " + settings.maintWk.to + ", then back to your goal" : NGOAL[np.goal]}${np.adj ? ` (${np.adj > 0 ? "+" : ""}${Math.round(np.adj * 100)}%)` : ""}${num(settings.kcalAdj) ? `, ${settings.kcalAdj > 0 ? "+" : ""}${settings.kcalAdj} kcal from your own changes` : ""}.`, `Protein ${np.pPer} g per kg${np.adj < 0 ? ", higher while losing fat to keep muscle" : ""}${np.heavy ? " (worked out from a BMI 27.5 weight, not your full weight)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, "This is a start point. From week 3 the advice above checks it against your weight trend."], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
+    ${np ? how([`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training${np.cardio ? ` + ${np.cardio} kcal a day for the cardio you logged (28-day mean)` : ""} = maintenance about ${np.maint} kcal.`, (() => { const e = 0.15 * np.rmr * np.act[3], r = v => Math.round(v / 50) * 50; return `For one person the resting burn equations can be about 15% too high or too low. That puts your real maintenance between about ${r(np.maint - e)} and ${r(np.maint + e)} kcal.`; })(), `${np.mw ? "Maintenance week until " + settings.maintWk.to + ", then back to your goal" : NGOAL[np.goal]}${np.adj ? ` (${np.adj > 0 ? "+" : ""}${Math.round(np.adj * 100)}%)` : ""}${num(settings.kcalAdj) ? `, ${settings.kcalAdj > 0 ? "+" : ""}${settings.kcalAdj} kcal from your own changes` : ""}${np.low ? ` would give ${np.want} kcal. The lowest target the app sets is ${np.kcal} kcal, so your target is ${np.kcal} kcal` : ""}.`, `Protein ${np.pPer} g per kg${np.adj < 0 ? ", higher while losing fat to keep muscle" : ""}${np.heavy ? " (worked out from a BMI 27.5 weight, not your full weight)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, "This is a start point. From week 3 the advice above checks it against your weight trend."], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
     <div class="f" data-k="caffeine coffee pre workout"><label>Caffeine before training<span class="u">mg</span></label><div class="ro">${esc(tgt("Caffeine dose") || "–")}</div></div>
     <div class="f" data-k="block date monday week start"><label for="pStart">Week 1 start<span class="u">A Monday. Move it if you miss days.</span></label><input id="pStart" type="date" data-act="start" value="${esc(tgt("Week 1 start"))}"></div>`);
   h += meSec("look", `${esc(skin)} · ${esc((settings.theme || "auto")[0].toUpperCase() + (settings.theme || "auto").slice(1))}`, `
@@ -4708,12 +4717,12 @@ document.addEventListener("click", async ev => {
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); return; }
   if (a === "reset") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
-    x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…";
+    x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
     rerender(); await writeLog(x, "all"); rerender(); return;
   }
   if (a === "remove") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
-    const r = x.r; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render();
+    const r = x.r; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; unmarkSessionDone(); ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render();
     enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AR${r}`, values: [Array(15).fill("")] }]);
     return;
   }
@@ -4732,16 +4741,18 @@ document.addEventListener("click", async ev => {
     const reps = sv ? (sv.filter(Boolean).length ? String(Math.min(...sv.filter(Boolean).map(Number))) : "") : setEl.querySelector("[data-a=reps]").value.trim();   // one-side lifts: the weaker side counts (plan: match it)
     if (cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v)) {
       if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Clear"; setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
-      x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; }
+      x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Reps must be whole numbers"); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
-    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, ld.value.trim(), reps); if (q) { showOdd(setEl, ld, q); return; } }
+    const lv = ld.value.trim().replace(",", ".");   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
+    if (lv !== "" && !/^(\d+\.?\d*|\.\d+)$/.test(lv)) { flash(setEl, "Load must be a number from 0 up"); return; }
+    if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, lv, reps); if (q) { showOdd(setEl, ld, q); return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x);
     lastSave = { r: x.r, k };
-    const lv = ld.value.trim(); if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
+    if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
     if (dayDone(week, day)) setTimeout(nutshell, 600); else autoAdvance(x);
@@ -4806,13 +4817,8 @@ function stampSession() {
   delete e.pausedAt; e.end = n; ls.set("gl.sess", m);
 }
 const sessMins = m => m && m.start && m.end ? Math.max(1, Math.round((m.end - m.start - (m.paused || 0)) / 60000)) : null;
-/* GC15 minutes left (Kyle 18 Dec, decisions page: A + D). A: one line on the Train tab with a finish-time range,
-   "Finish about 19:40 to 19:55.", from his own pace. D: silent unless he sets a leave-by time (today only) or a closing
-   time for the gym he is at; then one warning line when the late end of the range passes it.
-   Pace = minutes per logged set. History: earlier sessions in gl.sess (start, end, paused) with 6+ sets and 15+ minutes,
-   last 6, low = 25th percentile, high = 75th. Today: elapsed / sets done once 4+ sets are logged; it is blended 50/50
-   with history, or used alone (plus and minus 10%) with no history. No history and fewer than 4 sets today: the plan's
-   rest times (rest + 0.75 min a set, the Time trim formula), plus 0 to 20%. The range is always 10 minutes or wider. */
+/* GC15 finish-time range from minutes per set (gl.sess history: 6+ sets, last 6, 25th-75th pct; blended 50/50 with today
+   after 4+ sets; else plan rest times). Warns once if it passes a leave-by or gym closing time. Range >= 10 min. */
 const hhmmAt = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})$/); if (!m) return null; const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); return d.getTime(); };
 function paceHistory(skip) {
   const all = ls.get("gl.sess", {}) || {}, out = [];
@@ -5066,7 +5072,6 @@ function finRow(x) {
 document.addEventListener("change", ev => { const i = ev.target.closest && ev.target.closest("[data-fnum]"); if (!i) return; const cardEl = i.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], t = i.dataset.fnum, v = Math.max(0, Math.min(+i.dataset.max || 99, Math.round(num(i.value) || 0))), f = String(x.flag || "").split(/\s+/).filter(Boolean).filter(z => !new RegExp("^" + t + "\\d").test(z));
   x.flag = (v ? [...f, t + v] : f).join(" "); keepTyped(cardEl, () => { cardEl.outerHTML = card(x, rows.indexOf(x)); }, x); writeLog(x, "flags"); });   // drawn again so the rest-pause badge shows; typed reps stay
-function rollSnap() { document.querySelectorAll(".roll").forEach(r => { const on = r.querySelector(".on") || r.children[r.dataset.roll === "SH" ? 9 : 2]; if (on) r.scrollLeft = on.offsetLeft - r.clientWidth / 2 + on.offsetWidth / 2; }); }
 /* TR6 (lab 2): after a swap the card turns over once, so the change of exercise is seen and not missed */
 function swapFlip(x) {
   if (reduceMotion) return;
@@ -6260,7 +6265,7 @@ function obPage() {
   if (k === "height") return `${st(0, `<h1>How tall are you?</h1>`)}${st(1, `<div class="obseg obunit" data-obu="hu">${[["cm", "cm"], ["ftin", "ft / in"]].map(([v, l]) => `<button type="button" class="${ob.hu === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}
     ${st(2, `<div class="obread num" id="obRead">${hLabel(ob.hcm, ob.hu)}</div>${ob.hu === "cm" ? wheels([["hcm", obRange(120, 230, 1), Math.round(ob.hcm), "cm"]]) : (([f, i]) => wheels([["hft", obRange(4, 7, 1), f, "ft"], ["hin", obRange(0, 11, 1), i, "in"]]))(cmToFtIn(ob.hcm))}`)}`;
   if (k === "weight") return `${st(0, `<h1>What do you weigh?</h1>`)}${st(1, `<div class="obseg obunit" data-obu="wu">${[["kg", "kg"], ["lb", "lb"], ["st", "st / lb"]].map(([v, l]) => `<button type="button" class="${ob.wu === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}
-    ${st(2, `<div class="obread num" id="obRead">${wLabel(ob.wkg, ob.wu)}</div>${ob.wu === "kg" ? wheels([["wkg", obRange(35, 250, 0.5), Math.round(ob.wkg * 2) / 2, "kg"]]) : ob.wu === "lb" ? wheels([["wlb", obRange(75, 550, 1), Math.round(ob.wkg / 0.45359237), "lb"]]) : (([s, l]) => wheels([["wst", obRange(5, 39, 1), s, "st"], ["wsl", obRange(0, 13, 1), l, "lb"]]))(kgToStLb(ob.wkg))}`)}
+    ${st(2, `<div class="obread num" id="obRead">${wLabel(ob.wkg, ob.wu)}</div>${ob.wu === "kg" ? wheels([["wkg", obRange(35, 250, 0.5), Math.round(ob.wkg * 2) / 2, "kg"]]) : ob.wu === "lb" ? wheels([["wlb", obRange(78, 551, 1), Math.round(ob.wkg / 0.45359237), "lb"]]) : (([s, l]) => wheels([["wst", obRange(5, 39, 1), s, "st"], ["wsl", obRange(0, 13, 1), l, "lb"]]))(kgToStLb(ob.wkg))}`)}
     ${st(3, `<p class="obnote">It sets your strength score and food targets. Log it each morning to see the trend.</p>`)}`;
   if (k === "act") return `${st(0, `<h1>How active are you outside the gym?</h1>`)}${st(1, `<p class="oblead">Your work and walking are part of your calorie target.</p>`)}
     ${st(2, `<div class="oblist" data-obact="1">${OB_ACT.map(([v, l, d]) => `<button type="button" class="obopt two ${ob.act === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
@@ -6333,6 +6338,7 @@ function wheelInit(root) {
     const items = [...w.querySelectorAll(".wi")]; let cur = +w.dataset.sel, raf = 0;
     w.scrollTop = cur * WH;
     const paint = () => { raf = 0; const t = w.scrollTop / WH, k = Math.max(0, Math.min(items.length - 1, Math.round(t)));
+      items[cur].classList.toggle("on", cur === k);   // a jump of more than 5 items leaves the old one outside the loop below
       for (let n = Math.max(0, k - 5); n <= Math.min(items.length - 1, k + 5); n++) { const d = n - t; items[n].style.transform = `rotateX(${(-d * 18).toFixed(1)}deg) scale(${(1 - Math.min(Math.abs(d), 3) * 0.06).toFixed(3)})`; items[n].style.opacity = String(Math.max(0.15, 1 - Math.abs(d) * 0.28).toFixed(2)); items[n].classList.toggle("on", n === k); }
       if (k !== cur) { cur = k; w.setAttribute("aria-valuenow", items[k].textContent); haptic("tick"); obWheel(w.dataset.wh, +items[k].textContent); } };
     paint();
@@ -6345,10 +6351,14 @@ function obWheel(id, v) {
   const g = i => { const w = $("wh_" + i); return w ? +w.querySelector(".wi.on")?.textContent || 0 : 0; };
   if (id === "age") { ob.age = v; const r = $("obRead"); if (r) r.textContent = v; const g = $("obGuard"); if (g) g.hidden = v >= AGE_ADULT; obFoot(); return; }
   if (id === "hcm") ob.hcm = v;
-  else if (id === "hft" || id === "hin") ob.hcm = (g("hft") * 12 + g("hin")) * 2.54;
+  else if (id === "hft" || id === "hin") { const t = Math.min(90, g("hft") * 12 + g("hin")); ob.hcm = t * 2.54; obSnap("hft", "hin", t, 12); }   // 7′ 6″ = the 230 cm top of the cm wheel
   else { ob.wTouched = true;
-    if (id === "wkg") ob.wkg = v; else if (id === "wlb") ob.wkg = v * 0.45359237; else ob.wkg = (g("wst") * 14 + g("wsl")) * 0.45359237; }
+    if (id === "wkg") ob.wkg = v; else if (id === "wlb") ob.wkg = v * 0.45359237;
+    else { const t = Math.max(78, Math.min(551, g("wst") * 14 + g("wsl"))); ob.wkg = t * 0.45359237; obSnap("wst", "wsl", t, 14); } }   // 78 to 551 lb = the 35 to 250 kg of the kg wheel
   const r = $("obRead"); if (r) r.textContent = OB[ob.step] === "height" ? hLabel(ob.hcm, ob.hu) : wLabel(ob.wkg, ob.wu);
+}
+function obSnap(a, b, t, n) {   // a clamped two-wheel answer (ft/in, st/lb): turn the wheels back to it, so they agree with the readout
+  [[a, Math.floor(t / n)], [b, t % n]].forEach(([id, v]) => { const w = $("wh_" + id), k = [...w.querySelectorAll(".wi")].findIndex(x => +x.textContent === v); if (k >= 0 && !w.querySelectorAll(".wi")[k].classList.contains("on")) w.scrollTo({ top: k * WH, behavior: "smooth" }); });
 }
 function obShow(swap) {
   const stage = $("obStage"); if (!stage) return;
@@ -6435,7 +6445,8 @@ async function obFinish(quick) {
   // new people read the privacy page at sign-in and have no earlier coach rules to compare with, so neither shows as "changed" or "new"
   if (!quick && !ls.get("gl.onboarded")) { ls.set("gl.privacySeen", PRIVACY_AT); ls.set("gl.notesSeen", CFG.version || "0"); }
   ls.set("gl.onboarded", true); saveSettings(); setTimeout(ageGate, 0);
-  const w = quick || !ob.wTouched ? null : Math.round(ob.wkg * 10) / 10, el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
+  const w = quick || !(ob.wTouched || !bwNow()) ? null : Math.round(ob.wkg * 10) / 10,   // the weight on screen is the answer when none is logged yet
+    el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
   // a picked split opens the block builder with the answers filled in (it does not save anything by itself)
   if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), lay: ob.split, mins: ob.mins || 60, pri: [...new Set(ob.prio.map(m => PRI_LABEL[m]).filter(Boolean))].slice(0, 3) })); pb = null; }
   ob = null; haptic("ok");
@@ -6564,7 +6575,6 @@ const TIER_SKIN = {
   varsity: ["#A7A99F", "#4A7BB7", "#3FA27A", "#C9A44C", "#B3243A", "#6B3FA0"],
   arcade: ["#6A5A9A", "#00F0FF", "#39FF14", "#FFE600", "#FF3CAC", "#FF9100"]
 };
-const TIER_TRI = ["#2A0A3A", "#6A1B5A", "#A8325A", "#DB5A4A", "#F49A6C", "#FDE0C0"];   // blue-yellow type: a dark-to-light ramp on the red axis, which that type sees well
 function applyTierColours() { const own = TIER_SKIN[settings.skin] || TIER_SKIN.nut, m = cvMode(); const p = ["protan", "deutan"].includes(m) ? own.map((c, i) => i === 5 ? "#2B2B2B" : c) : m === "tritan" ? own : m ? TIER_CVD : own; TIERS.forEach((t, i) => t[2] = p[i]); }   // B13 rework: own colours, swap only what the type cannot see
 const SG = [["Chest", [0, 1]], ["Shoulders", [8, 9, 10]], ["Back", [11, 12]], ["Traps", [13]], ["Biceps", [14]], ["Triceps", [15, 16]], ["Forearms", [17]], ["Abs", [18]], ["Quads", [2, 3]], ["Hamstrings", [4]], ["Glutes", [6]], ["Adductors", [5]], ["Calves", [7]]];
 function tierOf(s) {
@@ -6662,7 +6672,6 @@ function liftInfo(key) {
    Per set a spread (curve + RIR error); per session the best set; sessions blended on ln(e1RM), shown as a range.
    Machine leverage is NOT in here; it stays in the score's sigma. Numbers: rules.js (tools/make-rules.py). */
 const E1R = () => RULES().e1 || {};
-const LOWER_RX = /squat|leg press|lunge|split|step-?up|dead ?lift|\brdl\b|romanian|good ?morning|hip thrust|glute|leg ext|leg curl|hamstring|calf|adduct|abduct|hack|pendulum|nordic|kickback/i;
 // curve family of a lift: from its standard key (research key_to_family), else by name, else the main curve
 function e1Fam(n, st) {
   const R = E1R(), kf = R.keyFam || {}, key = st && st.variant ? (stdOf(st.variant.parent) || {}).key : st && st.key;
@@ -7354,7 +7363,6 @@ document.addEventListener("click", ev => {
    session are stored, so reopening it shows the same lines. Reference values and their sources: FACTS.md. */
 // [singular, plural, kg, theme, how to say "one", region]. Region "w" = known worldwide; "gb", "us", "in" = local extras
 // that only users in that country see (Kyle 15 Dec: a user in India or the US may not know Big Ben or Loch Ness).
-const eqI = a => a.map(([s, p, v, th, one, rg]) => ({ s, p, v, th, one, rg: rg || "w" }));
 // Things and sentence formulas live in facts.js (window.GN_FACTS), so they can grow to thousands with no code change.
 const FX = window.GN_FACTS || { things: "", templates: [] };
 const ALL = FX.things.split("\n").map(r => r.trim()).filter(Boolean).map(r => { const p = r.split("|"); return { s: p[0], p: p[1], v: +p[2], k: p[3] || "o", rg: p[4] || "w", one: p[5] || 0, th: p[0] }; }).filter(it => it.v > 0);
@@ -7441,8 +7449,8 @@ function factLines(f, L, nm, rnd, seen, key) {
     life: () => mass("life"), pace: () => mass("min"), space: () => mass(rnd() < 0.5 ? "moon" : "mars") || mass("moon") || mass("mars"), rep: () => f.reps >= 10 && mass("rep"),
     blink: () => f.reps >= 20 && take([{ th: ["blink"], t: `You did ${f.reps} reps today, at an average of ${Math.round(avg)} kg a rep. A person blinks about that many times in ${Math.round(f.reps / BLINKS)} minutes.` }]),
     coins: () => coin && take([{ th: ["coins"], t: `Today's ${nfmt(T)} tonnes is the same weight as ${coin[0]} worth ${(v => coin[3](v >= 1e6 ? nfmt(v / 1e6) + " million" : v >= 1000 ? Number(v.toPrecision(2)).toLocaleString("en-GB") : nfmt(v)))(f.ton * 1000 / coin[1] * coin[2])}.` }]),
-    next: () => { const it = P(ALL).filter(i => i.v >= 10000 && i.v > L.life).sort((a, b) => a.v - b.v)[0]; if (!it) return null; const s = Math.ceil((it.v - L.life) / f.ton); return s <= 150 && take([{ th: [it.th], t: `Your all-time total is ${nfmt(L.life / 1000)} tonnes. With ${s} more session${s > 1 ? "s" : ""} like today, it will be more than the weight of ${one(it)} (${nfmt(it.v / 1000)} t).` }]); },
-    pyramid: () => { const b = L.life / 1000 / BLOCK_T; let k = 0; while (PYR(k + 1) <= b) k++; if (!k) return null; const s = Math.ceil((PYR(k + 1) - b) * BLOCK_T * 1000 / f.ton);
+    next: () => { const it = P(ALL).filter(i => i.v >= 10000 && i.v > L.life).sort((a, b) => a.v - b.v)[0]; if (!it || !(f.ton > 0)) return null; const s = Math.ceil((it.v - L.life) / f.ton); return s <= 150 && take([{ th: [it.th], t: `Your all-time total is ${nfmt(L.life / 1000)} tonnes. With ${s} more session${s > 1 ? "s" : ""} like today, it will be more than the weight of ${one(it)} (${nfmt(it.v / 1000)} t).` }]); },
+    pyramid: () => { const b = L.life / 1000 / BLOCK_T; let k = 0; while (PYR(k + 1) <= b) k++; if (!k || !(f.ton > 0)) return null; const s = Math.ceil((PYR(k + 1) - b) * BLOCK_T * 1000 / f.ton);
       return take([{ th: ["pyramid"], t: `Your all-time total equals ${nfmt(b)} Great Pyramid blocks (about ${BLOCK_T} t each), which is enough for a pyramid of ${k} layer${k === 1 ? "" : "s"}. You need ${s} more session${s > 1 ? "s" : ""} like today for layer ${k + 1}.` }]); },
     climb: () => { const h = f.ton * 0.5 / f.bw; return take(P(EQH).map(it => ({ it, n: h / it.v })).filter(c => c.n >= 0.25 && c.n <= 20).map(c => ({ th: [c.it.th], t: `The work from today's session would lift your body about ${nfmt(h)} m. That is ${frac(c.n)} the height of ${c.it.n}.` }))); },
     walk: (km, scope) => take(P(ROUTES).flatMap(({ go, km: len, th, part }) => { const r = km / len, head = `${scope} about ${nfmt(km)} km. `;
@@ -7785,8 +7793,17 @@ function openPlanEdit(code, plain) {
     <section class="card"><div class="pegrid2"><label class="pe"><span>Reps</span><input data-pk="11" value="${esc(v[11])}" placeholder="8-12"></label><label class="pe"><span>RIR</span><input data-pk="12" value="${esc(v[12])}" placeholder="1-2"></label><label class="pe"><span>Rest</span><input data-pk="13" value="${esc(v[13])}" placeholder="2 min"></label></div>
       <label class="pe wide"><span>Cue</span><textarea data-pk="14" rows="3">${esc(v[14])}</textarea></label>
       <p class="hint">Reps and RIR change from this week on. Logged sessions stay as they are.</p>
+      <div class="msg bad" data-peerr hidden></div>
       <button type="button" class="btn full" data-act="pesave">Save to plan</button></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
+}
+const PE_REPS = /^([1-9]\d?)(\s*[-–]\s*([1-9]\d?))?$/, PE_RIR = /^([0-5])(\s*[-–]\s*([0-5]))?$/;
+function peBad(val, v) {
+  const ok = (k, f) => val[k] === undefined || val[k] === String(v[k] ?? "").trim() || f(val[k]);
+  if (![6, 7, 8, 9, 10].every(k => ok(k, t => /^\d$/.test(t) && +t <= 8))) return "Enter sets from 0 to 8 in each box.";
+  if (!ok(11, t => { const m = t.match(PE_REPS); return m && (!m[3] || +m[3] >= +m[1]); })) return "Enter reps as one number or a range, for example 10 or 8-12, from 1 to 99.";
+  if (!ok(12, t => { const m = t.match(PE_RIR); return m && (!m[3] || +m[3] >= +m[1]); })) return "Enter RIR as one number or a range from 0 to 5, for example 2 or 1-2.";
+  return "";
 }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-pedit],[data-pe],[data-act=peclose],[data-act=pesave]"); if (!b) return;
@@ -7794,8 +7811,10 @@ document.addEventListener("click", async ev => {
   if (b.dataset.pe) { const inp = b.closest(".pe").querySelector("input"); inp.value = Math.max(0, Math.min(8, (parseInt(inp.value) || 0) + +b.dataset.d)); return; }
   if (b.dataset.act === "peclose") return $("planedit")?.classList.remove("on");
   if (b.dataset.act === "pesave") {
-    const body = b.closest("[data-pi]"), i = +body.dataset.pi, v = D.prog[i], old = [v[11], v[12]];
-    body.querySelectorAll("[data-pk]").forEach(inp => v[+inp.dataset.pk] = inp.value.trim());
+    const body = b.closest("[data-pi]"), i = +body.dataset.pi, v = D.prog[i], old = [v[11], v[12]], val = {};
+    body.querySelectorAll("[data-pk]").forEach(inp => val[inp.dataset.pk] = inp.value.trim());
+    const bad = peBad(val, v), er = body.querySelector("[data-peerr]"); er.textContent = bad; er.hidden = !bad; if (bad) return;
+    for (const k in val) v[+k] = val[k];
     const data = [{ range: `Program!G${5 + i}:O${5 + i}`, values: [v.slice(6, 15).map(x => textSafe(String(x)))] }];
     if (old[0] !== v[11] || old[1] !== v[12]) {
       const cur = planFor(today0()), cw = cur ? cur.week : 0, name = stripTags(v[3]);
@@ -7915,7 +7934,7 @@ document.addEventListener("click", async ev => {
   else if (k === "cx") ped.pick = null;
   else if (k === "ok") { const n = ($("pedIn")?.value || "").trim(); if (!n) return; const P = ped.sessions[ped.pick.s];
     if (ped.pick.x != null) { const x = P.ex[ped.pick.x], tags = String(x.name).slice(stripTags(x.name).length); if (!x.was) x.was = x.name; x.name = n + (ped.locked ? "" : tags); }
-    else { if (P.ex.length >= 10) { ped.err = "Up to 10 exercises a session."; } else P.ex.push({ name: n, src: -1 }); }
+    else if (P.ex.length >= 10) { ped.pick = null; ped.err = "Up to 10 exercises a session."; return drawPlanEditor(); } else P.ex.push({ name: n, src: -1 });
     ped.pick = null; }
   ped.err = ""; drawPlanEditor();
 });
@@ -8146,7 +8165,6 @@ document.addEventListener("click", async ev => {
 });
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=demoremove]"); if (!b) return; saveMach(b.dataset.n, { 5: "" }); $("demosheet")?.classList.remove("on"); render(); });
 /* ================= PROGRESS PHOTOS in your own Google Drive (drive.file: the app sees only files it made) ================= */
-const DRIVE = "https://www.googleapis.com/auth/drive.file";
 async function gfetch(url, opt = {}) {
   if (PRACTICE && opt.method && opt.method !== "GET") return new Response("{}");
   const t = token(20); if (!t) throw { code: "auth" };
@@ -8604,14 +8622,18 @@ function planDays(sessions) {   // -> weekday number (1 = Mon) per session; with
 function planCheck(plan, force) {
   const warn = [], base = plan.weeks[0]; if (!base) return { err: "The plan has no weeks." };
   if (base.sessions.length > 6) return { err: "The app runs up to 6 sessions a week, with one rest day. This plan has " + base.sessions.length + "." };
+  const to = trainOrder(), n = base.sessions.length;
+  if (to && n > to.length) return { err: `This plan has ${n} sessions a week, but you train ${to.length} days a week. Use a plan with ${to.length} sessions or fewer, or pick more training days in Me > App and account > Intro > Replay.` };
   const slots = base.sessions.reduce((a, s) => a + s.ex.length, 0); if (!slots) return { err: "The plan has no exercises." };
   if (slots > PLAN_MAXROWS) return { err: `The app holds up to ${PLAN_MAXROWS} exercises a week. This plan has ${slots}.` };
   let weeks = plan.weeks.length; if (weeks * slots > LOG_ROWS) { weeks = Math.floor(LOG_ROWS / slots); warn.push(`Only the first ${weeks} weeks fit.`); }
   if (!force && rows.some(x => x.week > 0 && loggedSets(x))) return { err: "You have already logged sets in this block. Finish it first; a new plan starts a new block." };
   return { warn, weeks, slots };
 }
+const planClean = plan => ({ weeks: (plan.weeks || []).map(W => Object.assign({}, W, { sessions: (W.sessions || []).map(s => Object.assign({}, s, {
+  ex: (s.ex || []).filter(x => String(x.name ?? "").trim()).map(x => Object.assign({}, x, { name: String(x.name).trim(), sets: Math.max(1, Math.min(10, parseInt(x.sets) || 1)) })) })) })) });
 async function writePlan(plan, opt) {   // opt (Start next block): force = sets are logged, extra = more ranges for the same write, done() = called when the write is in
-  opt = opt || {}; const chk = planCheck(plan, opt.force); if (chk.err) throw { code: "plan", msg: chk.err };
+  opt = opt || {}; plan = planClean(plan); const chk = planCheck(plan, opt.force); if (chk.err) throw { code: "plan", msg: chk.err };
   const base = plan.weeks[0], days = planDays(base.sessions), lib = libList();
   const slots = []; base.sessions.forEach((s, si) => s.ex.forEach((x, xi) => slots.push({ si, xi, s, x, code: "D" + days[si] })));
   const order = slots.slice().sort((a, b) => days[a.si] - days[b.si] || a.xi - b.xi);
@@ -8629,13 +8651,20 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
     const s = at(w).sessions[sl.si], x = (s && s.ex[sl.xi]) || sl.x;
     log.push([w, sl.code, x.name, x.sets, String(x.reps), String(x.rir ?? "")]); logX.push([stripTags(x.name), k + 1, STAGE_G[x.group || guessGroup(x.name)] || 4]);
   });
+  const libRows = [], have = new Set(lib.map(e => e.name.toLowerCase())); let li = 0;
+  for (const sl of order) { const plain = stripTags(sl.x.name); if (have.has(plain.toLowerCase())) continue; have.add(plain.toLowerCase());
+    while ((D.lib || [])[li] && D.lib[li][0]) li++; if (LIB0 + li > LIBN) break;
+    const g = sl.x.group || guessGroup(sl.x.name), m = catMatch(plain) || lib.find(v => v.name === libMatch(plain));
+    libRows.push([li++, plain, m ? m.cred.slice() : MUSC.map((_, c) => (PB_GROUPS[g] || []).includes(c) ? 1 : 0)]); }
   while (prog.length < PLAN_MAXROWS) prog.push(Array(39).fill(""));
   while (log.length < LOG_ROWS) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
   const used = new Set(order.map(sl => sl.code));
   const daily = (D.daily || []).map((_, i) => { if (i < 4) return ["Rest"]; const q = planFor(dateForIndex(i)); return [q && q.week > 0 && used.has(q.code) ? q.code : "Rest"]; });
   await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []),
-    { range: "Program!A5:AM45", values: prog }, { range: "Log!A5:F398", values: log }, { range: "Log!AA5:AC398", values: logX }, { range: `Daily!F6:F${5 + daily.length}`, values: daily }] });
-  if (opt.done) opt.done();
+    { range: "Program!A5:AM45", values: prog }, { range: "Log!A5:F398", values: log }, { range: "Log!AA5:AC398", values: logX }, { range: `Daily!F6:F${5 + daily.length}`, values: daily },
+    ...libRows.flatMap(([i, n, c]) => [{ range: `Library!A${LIB0 + i}`, values: [[textSafe(n)]] }, ...libCredRanges(LIB0 + i, c)])] });
+  for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (D.lib = D.lib || [])[i] = v; }
+  settings.planDays = base.sessions.length; saveSettings(); if (opt.done) opt.done();
   await loadAll();
   return chk.warn;
 }
@@ -8937,7 +8966,7 @@ function nbParse(v) {
     const w = parseInt(r[0]), name = String(r[3] || "").trim(); if (!w || !name) continue;
     let W = weeks.find(z => z.w === w); if (!W) weeks.push(W = { w, deload: /deload/i.test(String(r[0])), sessions: [] });
     const code = String(r[1] || "").trim() || "D1"; let S = W.sessions.find(z => z.code === code); if (!S) W.sessions.push(S = { code, name: String(r[2] || code).trim(), ex: [] });
-    S.ex.push({ name, sets: Math.max(1, parseInt(r[4]) || 1), reps: String(r[5] ?? "").trim(), rir: String(r[6] ?? "").trim(), rest: String(r[7] || "").trim(), group: String(r[8] || "").trim() || undefined });
+    S.ex.push({ name, sets: Math.max(1, Math.min(10, parseInt(r[4]) || 1)), reps: String(r[5] ?? "").trim(), rir: String(r[6] ?? "").trim(), rest: String(r[7] || "").trim(), group: String(r[8] || "").trim() || undefined });
   }
   weeks.sort((a, b) => a.w - b.w);
   if (!weeks.length || weeks.some((W, i) => W.w !== i + 1)) return null;
@@ -9116,19 +9145,7 @@ async function cardioTab() {   // make the tab once, the first time someone save
   await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Cardio!A1:J1", values: [CARDIO_HEAD] }] });
   D.cardio = [];
 }
-/* steps chart (1.36.0): y axis with round step counts and the goal line, x axis with the days; tap a day to see its count */
 let cdSel = -1;
-function stepChart(days, g) {
-  const top = Math.max(g, ...days.map(d => d.v)) * 1.1, unit = top > 20000 ? 10000 : top > 8000 ? 5000 : 2000, max = Math.ceil(top / unit) * unit;
-  const ticks = []; for (let v = 0; v <= max; v += unit) ticks.push(v);
-  const k = (v => v >= 1000 ? (v / 1000) + "k" : String(v)), sel = days[cdSel];
-  return `<div class="cdchart" role="group" aria-label="Steps, last 7 days">
-    <div class="cdy" aria-hidden="true">${ticks.map(v => `<span style="bottom:${100 * v / max}%">${k(v)}</span>`).join("")}</div>
-    <div class="cdplot">${ticks.map(v => `<i class="cdgrid" style="bottom:${100 * v / max}%"></i>`).join("")}<i class="cdgoal" style="bottom:${100 * g / max}%"><b>Goal</b></i>
-      ${days.map((d, j) => `<button type="button" data-cdday="${j}" class="${d.v >= g ? "ok" : ""} ${j === cdSel ? "on" : ""}" aria-pressed="${j === cdSel}" aria-label="${esc(fmtDate(d.dt))}: ${d.v.toLocaleString("en-GB")} steps"><i style="height:${Math.min(100, 100 * d.v / max)}%"></i></button>`).join("")}</div>
-    <div class="cdx" aria-hidden="true">${days.map((d, j) => `<span class="${j === cdSel ? "on" : ""}">${d.dt.toLocaleDateString("en-GB", { weekday: "short" }).slice(0, 2)}</span>`).join("")}</div></div>
-    <div class="cdread" aria-live="polite">${sel ? `<b>${sel.v.toLocaleString("en-GB")} steps</b> ${esc(fmtDate(sel.dt))}${sel.v >= g ? " · goal met" : sel.v ? " · " + (g - sel.v).toLocaleString("en-GB") + " short of the goal" : ""}` : `<span class="sub">${tapWord(1)} a day to see its steps.</span>`}</div>`;
-}
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-cdday]"); if (!b) return; const j = +b.dataset.cdday; cdSel = cdSel === j ? -1 : j; haptic && haptic("tap"); render(); });
 /* Cardio page (1.71.0, Kyle's pick "C: week strip and quick log", 14 Dec): one 7-day strip shows steps (bar against the
    goal) and cardio minutes (tag) together; the log is type tiles, one-tap minute presets and a 3-part effort switch.
