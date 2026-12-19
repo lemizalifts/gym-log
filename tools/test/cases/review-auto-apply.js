@@ -32,7 +32,7 @@ const wr = h => h.writes.map(w => { try { return JSON.parse(w); } catch (_) { re
   // the App settings read failed at open (setTab not known): a later refresh that finds the sheet unchanged reads the settings again, then applies
   h = await open({ now: '2026-12-21T05:00:00', hash: '#today', token: true, mut: mut('') }); await h.page.waitForTimeout(800);
   const before = wr(h).length;
-  await h.ev(`sheetMod = async () => "m1"; ls.set("gl.mod", { [settings.sheetId]: "m1" }); D.at = Date.now(); lastWrite = 0; loadSettingsTab = async () => { setTab = true; rvAuto(); }; 1`);
+  await h.ev(`sheetMod = async () => "m1"; ls.set("gl.mod", { [settings.sheetId]: "m1" }); D.at = Date.now(); lastWrite = 0; setTabFail = 1; loadSettingsTab = async () => { setTab = true; rvAuto(); }; 1`);
   const how = await h.ev(`loadAll(true)`); await h.page.waitForTimeout(800); w = wr(h);
   check('settings read failed at open: nothing applied, and the next unchanged-sheet refresh reads settings again and applies', before === 0 && how === 'same' && w.includes("'Weekly Review'!BC8=ADD"), { before, how, w });
   await h.browser.close();

@@ -609,7 +609,7 @@ function queueOnto(d) {
 async function loadAll(maySkip) {
   const sid = settings.sheetId, mod = await sheetMod(sid);
   if (maySkip && mod && D && D.at && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
-    D.chk = Date.now(); if (setTab === undefined) setTimeout(() => loadSettingsTab(), 0);   // the settings read failed earlier: try again
+    D.chk = Date.now(); if (setTabFail) setTimeout(() => loadSettingsTab(), 0);   // the settings read failed earlier: try again
     setTimeout(() => loadBlocks(), 0); setTimeout(() => demoLibLoad(), 0);   // blocks are other tabs read once; the demo library is another file
     return "same";
   }
@@ -2262,7 +2262,7 @@ function hcBody() {
    changed at). A new phone, a cleared browser or a new web address gets them back with one sign-in. The newer change
    wins per key. The sheet link itself (sheetId, sheetMode) and the gym list (own "Gyms" tab) stay out. */
 const SET_SKIP = new Set(["sheetId", "sheetMode", "gyms"]), SET_HEAD = ["Setting (app)", "Value (JSON)", "Changed at"];
-let setTab, setSyncT = 0;
+let setTab, setTabFail = 0, setSyncT = 0;
 const setVal = k => JSON.stringify(settings[k] === undefined ? null : settings[k]);
 function setStamp() {   // which keys changed since the last look: they get the time now
   // first look on a phone: its values get time 1 (set up here) or 0 (not set up yet), so a sheet copy wins over a new phone's defaults
@@ -2274,7 +2274,7 @@ function setStamp() {   // which keys changed since the last look: they get the 
 async function loadSettingsTab() {
   if (!settings.sheetId || CV() || !featOn("settingsSync")) return; let v = [];
   let lv = [];
-  try { [v, lv] = await getRanges(["'App settings'!A2:C300", "'App settings'!E2"]); setTab = true; } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else return; }
+  try { [v, lv] = await getRanges(["'App settings'!A2:C300", "'App settings'!E2"]); setTab = true; } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else { setTabFail = 1; return; } } setTabFail = 0;
   sheetLayoutV = +((lv || [])[0] || [])[0] || 0;
   if (sheetLayoutV > LAYOUT_V) syncBadge(queue.length ? { code: "old" } : undefined);
   if (sheetLayoutV < LAYOUT_V && setTab) enqueueOnce([{ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [LAYOUT_V]] }]);
