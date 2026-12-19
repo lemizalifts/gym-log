@@ -1553,7 +1553,7 @@ function trainHeader() {
   $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${trTagHtml()}${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (isDl(week) ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div>${avatarBtn()}</div>
     <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button></div>
     <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${sessFinished(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
-    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${gymBar()}
+    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${gymBar()}${isDsk() ? trSwitchHtml() : ""}
     ${weekVolLine(week)}
     ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
 }
@@ -9675,8 +9675,8 @@ function trStyleAfter() {
   R.classList.toggle("trcardio", cd);
   if ((settings.skin || "nut") === "nut") { if (c) { R.style.setProperty("--orange", c); R.style.setProperty("--red", c); } else applyAccent(); }
   if (!onT || !$("view")) return;
-  if (isDsk()) { if (!$("trsw")) $("view").insertAdjacentHTML("afterbegin", trSwitchHtml()); }   // PC: the side rail has no hold menu, so a slim bar on the page
-  else if (!ls.get("gl.trHoldHint") && ls.get("gl.onboarded") && !PRACTICE && !document.querySelector(".holdh, body > .privline")) { ls.set("gl.trHoldHint", 1); document.body.insertAdjacentHTML("beforeend", `<div class="holdh" role="status">Hold Train to change your training type</div>`); const el = document.body.lastElementChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on"))); setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 300); }, 6000); }
+  // PC: the side rail has no hold menu, so trainHeader draws the type bar under the header; phones get a one-time hint
+  if (!isDsk() && !ls.get("gl.trHoldHint") && ls.get("gl.onboarded") && !PRACTICE && !document.querySelector(".holdh, body > .privline")) { ls.set("gl.trHoldHint", 1); document.body.insertAdjacentHTML("beforeend", `<div class="holdh" role="status">Hold Train to change your training type</div>`); const el = document.body.lastElementChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on"))); setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 300); }, 6000); }
   const h = $("top").querySelector(".ttl h1"), sb = $("top").querySelector(".ttl .sub");
   if (cd) { if (h) h.textContent = "Cardio"; if (sb) sb.textContent = cardioGoal() ? `${(CPLAN[cardioGoal()] || {}).n || "Cardio"} plan · this week` : "No cardio plan yet"; }
 }

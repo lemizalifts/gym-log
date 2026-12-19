@@ -80,6 +80,9 @@ check("the gradient ends run light to dark in colour order", CVO.split(",").ever
 
   // ---- 5. PC: the type bar, every button
   const pc = await open({ settings: { styles: ["pump"], trMode: "lift" }, hash: "#train", vp: [1400, 900] }); await pc.page.waitForTimeout(700);
+  const seen = async () => pc.page.evaluate(() => { const r = document.getElementById("trsw")?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= 400 && r.width > 600; });
+  check("PC: the type bar is on screen at the top of Train, full width (it was below the exercise card)", await seen());
+  await pc.ev("(trainHeader(), 1)"); check("PC: the bar stays when the header redraws, as after logging a set", await seen());
   const pbad = [];
   for (const t of Object.keys(HEX)) { await pc.page.click(`#trsw [data-trsw=${t}]`); await pc.page.waitForTimeout(400);
     const s = await pc.page.evaluate(() => ({ on: document.querySelector("#trsw .on")?.dataset.trsw, cd: document.documentElement.classList.contains("trcardio") }));

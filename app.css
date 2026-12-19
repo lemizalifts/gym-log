@@ -2351,7 +2351,7 @@ html[data-cv] .op-sty{border-left-color:transparent;background:linear-gradient(1
 .obcrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.obcrow:last-child{border:0}
 .obcrow span{color:var(--mut);font-size:13.5px}.obcrow b{text-align:right}.obcrow small{grid-column:1/-1;color:var(--mut);font-size:13px;line-height:1.35}
 /* Train type bar (TT3 rework, Kyle 19 Dec): a slim nav bar, not two big buttons; it scrolls sideways when more types come */
-.trsw{display:flex;gap:2px;margin:-4px 0 12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}.trsw::-webkit-scrollbar{display:none}
+.trsw{display:flex;gap:2px;margin:12px 0 0;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}.trsw::-webkit-scrollbar{display:none}
 .trsw button{position:relative;flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:0;background:transparent;color:var(--mut);font:700 13px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .trsw button svg{width:16px;height:16px;color:inherit}
 .trsw button::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--sg);opacity:0}
