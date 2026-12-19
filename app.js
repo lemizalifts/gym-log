@@ -1118,6 +1118,8 @@ function pasteParse(text) {
   }
   return out;
 }
+// prompt for a watch app's coach; its answer pastes back here
+const pastePrompt = () => `My numbers for ${fmtDate(dateForIndex(tDay))}${pasteSec === "training" ? ", gym workout" : ""}. Reply only with these lines, number after the colon. Skip a line with no number.\n` + (pasteSec === "training" ? "Workout strain|Workout duration min|Average HR|Max HR|Workout calories|HR zones 1-3 min|HR zones 4-5 min" : "Recovery %|HRV|Resting heart rate|Respiratory rate|SpO2|Skin temp|Bedtime|Wake time|Time in bed|Hours of sleep|Sleep needed|Sleep performance %|Sleep efficiency %|Sleep consistency %|Light sleep|Deep sleep|REM sleep|Awake time").split("|").join(":\n") + ":";
 let pasteOpen = false, pasteRows = null, pasteRepl = false, pasteSec = "";
 const pasteTile = key => `<button type="button" class="pastetile" data-act="pasteopen" data-sec="${key}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3.6c0-.9.7-1.6 1.6-1.6h2.8c.9 0 1.6.7 1.6 1.6v.9M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg><span><b>Paste stats</b><small>From Whoop or another app. The app fills the boxes.</small></span><i aria-hidden="true">›</i></button>`;
 function pasteCard(i) {
@@ -1129,6 +1131,7 @@ function pasteCard(i) {
     <button type="button" class="btn full" data-act="pastefill">Fill ${pasteFillList(i).length} field${pasteFillList(i).length === 1 ? "" : "s"} for ${esc(fmtDate(dateForIndex(i)))}</button>` : `<p class="msg warn">No numbers with a name were found. Paste one stat per line, for example "Average HR 120 bpm".</p>`;
   return `<div class="pastecard"><div class="psthead"><b>Paste stats</b><button type="button" class="iconbtn pstx" data-act="pasteclose" aria-label="Close">×</button></div>
     <p class="sub">Copy the numbers from Whoop or another app and paste them here. They go to ${esc(fmtDate(dateForIndex(i)))}.</p>
+    <button type="button" class="btn alt full" data-act="pasteprompt">Copy the prompt</button><p class="sub">Paste it into the coach in Whoop, Garmin or Fitbit, then paste its answer below.</p>
     <textarea id="pastebox" rows="6" placeholder="Recovery: 67 %&#10;HRV: 54 ms&#10;Workout strain: 13.8"></textarea>
     ${pasteRows ? "" : `<button type="button" class="btn full" data-act="pasteread">Read the numbers</button>`}${rows}${pasteRows ? `<button type="button" class="linkbtn pstagain" data-act="pasteread">Read again</button>` : ""}</div>`;
 }
@@ -1137,6 +1140,7 @@ document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act^=paste]"); if (!b) return;
   const act = b.dataset.act;
   if (act === "pasteopen") { pasteOpen = true; pasteSec = b.dataset.sec || "morning"; pasteRows = null; render(); setTimeout(() => { const c = document.querySelector(".pastecard"); if (c) c.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" }); $("pastebox")?.focus({ preventScroll: true }); }, 0); }
+  else if (act === "pasteprompt") { const q = pastePrompt(); (navigator.clipboard ? navigator.clipboard.writeText(q) : Promise.reject()).then(() => { b.textContent = "Copied"; }).catch(() => prompt("Copy this", q)); }
   else if (act === "pasteclose") { pasteOpen = false; pasteRows = null; render(); }
   else if (act === "pasteread") { const t = $("pastebox").value; pasteRows = pasteParse(t); render(); $("pastebox").value = t; }
   else if (act === "pasterepl") { pasteRepl = b.checked; const t = $("pastebox")?.value || ""; render(); if ($("pastebox")) $("pastebox").value = t; }
@@ -4075,6 +4079,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.216.0", "2026-12-19", "Paste stats can copy a prompt to ask your watch app's coach for the numbers."],
   ["1.206.0", "2026-12-19", "The superset banner is one short line, so the first card starts higher."],
   ["1.205.0", "2026-12-19", "You can remove a set from an exercise, or add one back."],
   ["1.196.0", "2026-12-19", "Setup on a computer asks the same questions as the phone, with your Today screen filling in beside it."],
@@ -4767,13 +4772,8 @@ function stampSession() {
   delete e.pausedAt; e.end = n; ls.set("gl.sess", m);
 }
 const sessMins = m => m && m.start && m.end ? Math.max(1, Math.round((m.end - m.start - (m.paused || 0)) / 60000)) : null;
-/* GC15 minutes left (Kyle 18 Dec, decisions page: A + D). A: one line on the Train tab with a finish-time range,
-   "Finish about 19:40 to 19:55.", from his own pace. D: silent unless he sets a leave-by time (today only) or a closing
-   time for the gym he is at; then one warning line when the late end of the range passes it.
-   Pace = minutes per logged set. History: earlier sessions in gl.sess (start, end, paused) with 6+ sets and 15+ minutes,
-   last 6, low = 25th percentile, high = 75th. Today: elapsed / sets done once 4+ sets are logged; it is blended 50/50
-   with history, or used alone (plus and minus 10%) with no history. No history and fewer than 4 sets today: the plan's
-   rest times (rest + 0.75 min a set, the Time trim formula), plus 0 to 20%. The range is always 10 minutes or wider. */
+/* GC15 finish-time range from minutes per set (gl.sess history: 6+ sets, last 6, 25th-75th pct; blended 50/50 with today
+   after 4+ sets; else plan rest times). Warns once if it passes a leave-by or gym closing time. Range >= 10 min. */
 const hhmmAt = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})$/); if (!m) return null; const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); return d.getTime(); };
 function paceHistory(skip) {
   const all = ls.get("gl.sess", {}) || {}, out = [];
