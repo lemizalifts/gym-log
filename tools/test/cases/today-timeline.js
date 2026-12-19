@@ -19,6 +19,14 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   ok(a.shadow === "true,true,true,true" && new Set(a.arc).size === 4, "each box has a shadow and each ring its own colour");
   ok(a.off.every(Boolean) && a.track !== a.arc[0], "empty rings show only the grey track");
   ok(!a.over, "no sideways scroll");
+  // Kyle 19 Dec: a step's dot is filled in its colour when the step is done, hollow until then (the "now" step is not filled)
+  const dots = () => h.page.evaluate(() => [...document.querySelectorAll(".tline .tnode")].map(n => { const d = getComputedStyle(n.querySelector(".tdot")); return n.dataset.node + ":" + (d.backgroundColor === d.borderTopColor ? "full" : "hollow"); }).join());
+  let d0 = await dots();
+  ok(d0 === "morning:hollow,session:hollow,training:hollow,day:hollow", "every dot is hollow before anything is done, Morning too while it is now (" + d0 + ")");
+  await h.ev('document.querySelector("details.sec[data-sec=morning] [data-act=skiprest]").click(); 1'); await h.page.waitForTimeout(400); d0 = await dots();
+  ok(d0 === "morning:full,session:hollow,training:hollow,day:hollow", "the Morning dot fills in cyan when Morning is done (" + d0 + ")");
+  await h.ev('document.querySelector("details.sec[data-sec=morning] [data-act=unskip]").click(); 1'); await h.page.waitForTimeout(400); d0 = await dots();
+  ok(d0.startsWith("morning:hollow"), "the Morning dot is hollow again after Undo (" + d0 + ")");
   await h.ev('rows.filter(x => x.week === 1 && x.day === "D4").forEach(x => { x.load = "60"; x.s.forEach(z => { z.reps = "10"; z.rir = "2"; }); }); settings.source = "Whoop"; isPR = () => true; render(); 1');
   await h.page.waitForTimeout(600); a = await snap();
   ok(a.notes.some(n => /^morning:Import last night's Whoop data/.test(n)), "the Whoop row is inside the Morning box when the wearable is Whoop");
