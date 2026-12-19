@@ -8978,10 +8978,10 @@ function pbBuild(o) {
     const est = () => 8 + s.ex.reduce((a, x) => a + x.peak * (restSec(x.rest) / 60 + 0.75), 0);
     s.ex.forEach(x => x.top = x.peak);
     let guard = 60; while (est() > o.mins && guard-- > 0) { const c = [x => rk(x.group) > 2 && !x.comp, x => rk(x.group) > 2, x => !x.comp, () => true].reduce((c, f) => c || s.ex.slice().reverse().find(x => x.peak > 2 && f(x)), null); if (!c) break; c.peak--; }
+    const n0 = s.ex.length, g0 = new Set(s.ex.map(x => x.group));
     // still too long: drop the last exercise of a muscle outside the top 3 that another session also trains (§7.3: 1 session a week maintains)
     while (est() > o.mins && guard-- > 0) { const d = s.ex.slice().reverse().find(x => rk(x.group) > 2 && ses.some(t => t !== s && t.ex.some(y => y.group === x.group))); if (!d) break; s.ex.splice(s.ex.indexOf(d), 1); }
     // still too long (e.g. 1-2 day plans): leave out exercises, other muscles first, then a priority muscle's extra ones; then give sets back while they fit
-    const n0 = s.ex.length, g0 = new Set(s.ex.map(x => x.group));
     while (est() > o.mins) { const c = s.ex.slice().reverse().find(x => rk(x.group) > 2) || s.ex.slice().reverse().find(x => s.ex.filter(y => y.group === x.group).length > 1); if (!c) break; s.ex.splice(s.ex.indexOf(c), 1); }
     for (let x; (x = s.ex.find(y => y.peak < y.top)) && est() + restSec(x.rest) / 60 + 0.75 <= o.mins;) x.peak++;
     const lost = [...g0].filter(g => !s.ex.some(x => x.group === g)).map(g => g.toLowerCase());
