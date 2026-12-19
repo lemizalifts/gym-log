@@ -2260,3 +2260,48 @@ html:not(.dsk) :is(.btn,.days button,.dayrow,.obsum,.msearch input,.rifown,.dkx,
 .valcard details.more>summary{font:inherit;text-transform:none;letter-spacing:0;color:var(--ink);padding:0}.valcard details.more>summary h2{margin:0}.valcard details.more>summary .sub{display:block;margin-top:2px}.valcard details.more>summary::after{display:none}
 /* BS40 fix (19 Dec): on a narrow phone two side blocks crossed the sign-in text */
 @media (max-width:479px){.splash .blocks i:nth-child(3),.splash .blocks i:nth-child(5){display:none}}
+
+/* RW89 (Kyle 19 Dec): every badge is one row. Rarity bar on the left, a short count and bar (or the date) on the right. */
+.badge .rs{display:none}
+.bdall .badges{display:block;margin-top:6px;border-top:1px solid var(--line)}
+.bdall .badge{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:44px;padding:6px 6px 6px 16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--ink);font-size:12px;line-height:1.25;opacity:1;overflow:visible}
+.bdall .badge.ok{border:0;border-bottom:1px solid var(--line);background:none;box-shadow:none;color:var(--ink)}
+.bdall .badge.lock:not(.flip),.bdall .badge.lock{opacity:1}.bdall .badge.lock .bf{color:var(--mut)}
+.bdall .badge::before,.bdall .badge.lock::before{content:"";position:absolute;left:0;top:5px;bottom:5px;right:auto;width:5px;border-radius:2px;background:var(--rc,var(--line));opacity:1;transform:none;animation:none}
+.bdall .badge.lock::before{background:repeating-linear-gradient(to bottom,var(--rc,var(--line)) 0 5px,transparent 5px 9px)}
+.bdall .badge.rp{border-style:solid}.bdall .badge.rp.ok{background-image:none}.bdall .badge.rp::before{width:9px;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.6) 0 2px,transparent 2px 5px)}
+.bdall .badge .bf{order:1;flex:0 1 auto;min-width:0}
+.bdall .badge.flip .bf{display:inline}.bdall .badge .bb,.bdall .badge.flip .bb{order:4;flex:0 0 100%;color:var(--mut);font-size:12px;line-height:1.35}.bdall .badge:not(.flip) .bb{display:none}.bdall .badge.flip .bb{display:block;animation:fadeRow .2s ease-out}
+@keyframes fadeRow{from{opacity:0;transform:translateY(-4px)}}
+.bdall .badge .rs{order:3;margin-left:auto;display:grid;justify-items:end;gap:4px;min-width:58px;text-decoration:none;font:700 11px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.02em;text-transform:none;color:var(--mut)}
+.bdall .badge.ok .rs{color:var(--ink)}
+.bdall .rs i{display:block;width:58px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden}
+.bdall .rs i b{display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--rc);border-radius:2px}
+.bdall .badge.bnew::after{order:2;position:static}
+.bdall .badge.ok.owl{background:#141428;color:#F4F1EA}.bdall .badge.ok.owl .rs{color:#F4F1EA}
+.bdall .bdfam>b{margin-bottom:0}
+/* RW90 (Kyle 19 Dec): the Today notice as a card above the tab bar, then a count on the profile button */
+.privline.pcard{position:fixed;left:12px;right:12px;bottom:calc(var(--tabh) + 10px);z-index:40;margin:0;padding:10px 8px 10px 12px;background:var(--card);color:var(--ink);border:2px solid var(--ink);border-radius:10px;box-shadow:3px 3px 0 var(--ink);line-height:1.3;opacity:0;transform:translateY(16px);transition:opacity .25s ease,transform .3s cubic-bezier(.34,1.3,.5,1)}
+.privline.pcard.on{opacity:1;transform:none}
+.avatar{position:relative}
+.avatar .pcnt{position:absolute;right:-5px;top:-5px;min-width:18px;height:18px;border-radius:9px;background:var(--card);border:2px solid var(--ink);color:var(--ink);font:700 11px/14px "Space Mono",ui-monospace,monospace;font-style:normal;text-align:center;animation:pcntIn .25s cubic-bezier(.34,1.5,.5,1)}
+@keyframes pcntIn{from{transform:scale(0)}}
+html[data-motion=less] .privline.pcard{transition:none}
+@media (prefers-reduced-motion:reduce){.privline.pcard{transition:none}.avatar .pcnt{animation:none}}
+/* RW92 look E (Kyle 19 Dec): hold a tab for two shortcuts */
+.tabs a{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none;-webkit-user-drag:none}
+.tabs a.holding svg{transform:scale(1.4);stroke:var(--orange,#FF5A1F);filter:drop-shadow(0 0 7px var(--orange,#FF5A1F));transition:transform .45s cubic-bezier(.3,0,.3,1),stroke .3s,filter .45s ease-in}
+.holds{position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.55);opacity:0;transition:opacity .2s}.holds.on{opacity:1}
+nav.tabs.holdup{z-index:61}nav.tabs.holdup a:not(.held){opacity:.28;pointer-events:none;transition:opacity .2s}
+.holdm{position:fixed;z-index:62;width:0;height:0}
+.holdm a{position:absolute;left:-36px;bottom:0;width:72px;display:grid;justify-items:center;gap:6px;color:#fff;text-decoration:none;font:600 12px/1.15 Inter,system-ui,sans-serif;text-align:center;opacity:0;transform:translate(0,30px) scale(.4);transition:opacity .16s,transform .32s cubic-bezier(.34,1.5,.5,1);-webkit-tap-highlight-color:transparent}
+.holdm a b{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--orange,#FF5A1F)}
+.holdm svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.holdm.on a{opacity:1}.holdm.on a:nth-child(1){transform:translate(-48px,-6px)}.holdm.on a:nth-child(2){transform:translate(48px,-6px);transition-delay:.06s}
+.holdm a:focus-visible b{outline:3px solid var(--orange,#FF5A1F);outline-offset:2px}
+.holdh{position:fixed;left:50%;bottom:calc(var(--tabh) + 12px);z-index:41;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);font:600 13px Inter,system-ui,sans-serif;padding:8px 12px;border-radius:999px;white-space:nowrap;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
+.holdh.on{opacity:1;transform:translate(-50%,0)}
+.holdg{position:fixed;left:16px;right:16px;top:28%;z-index:63;text-align:center;color:#fff;font:600 16px/1.35 Inter,system-ui,sans-serif;opacity:0;transition:opacity .25s;pointer-events:none}
+.holdg.on{opacity:1}.holdg small{display:block;margin-top:6px;font-weight:400;font-size:13px;opacity:.85}
+html[data-motion=less] :is(.holdm a,.holds,.holdh,.holdg,.tabs a.holding svg){transition:none}
+@media (prefers-reduced-motion:reduce){.holdm a,.holds,.holdh,.holdg,.tabs a.holding svg{transition:none}}

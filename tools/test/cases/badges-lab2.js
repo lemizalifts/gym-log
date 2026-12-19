@@ -22,7 +22,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   const fl = await h.page.$(".badge[data-bflip]");
   ok(!!fl, "badges can be tapped to flip");
   if (fl) { await fl.click(); await h.page.waitForTimeout(500);
-    ok(await fl.evaluate(b => b.classList.contains("flip") && getComputedStyle(b.querySelector(".bb")).display !== "none" && getComputedStyle(b.querySelector(".bf")).display === "none"), "the back shows how it is earned");
+    ok(await fl.evaluate(b => b.classList.contains("flip") && getComputedStyle(b.querySelector(".bb")).display !== "none" && getComputedStyle(b.querySelector(".bf")).display !== "none"), "the row opens how it is earned and keeps the name (RW89, 19 Dec)");
     await fl.click(); await h.page.waitForTimeout(500);
     ok(await fl.evaluate(b => !b.classList.contains("flip")), "a second tap flips it back"); }
   ok(+(await h.ev("BADGE_VER")) >= 5, "badge version raised so the new ones do not pop up for old logs");
