@@ -15,6 +15,8 @@ const load = Array(n).fill(0), mine = [];
 [...all].sort((a, b) => est(b) - est(a) || a.localeCompare(b)).forEach(f => { const i = load.indexOf(Math.min(...load)); load[i] += est(f); if (i === k - 1) mine.push(f); });
 const files = all.filter(f => mine.includes(f));
 const JOBS = Math.max(1, +process.env.JOBS || os.cpus().length);
+// CI installs esbuild; without it speed-budget.js and strip-live.js fail on the unstripped app.js (a false alarm).
+try { require.resolve("esbuild"); } catch (_) { if (files.some(f => /speed-budget|strip-live/.test(f))) console.log("note: esbuild is not installed, so speed-budget.js and strip-live.js fail here but not in CI. Fix: npm install --no-save --no-package-lock esbuild@0.24.0"); }
 let bad = 0; const took = {};
 const run = f => new Promise(res => {
   const t0 = Date.now(); let out = ""; const p = spawn("node", [f]);

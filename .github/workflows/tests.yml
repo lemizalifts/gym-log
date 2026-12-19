@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   shard:
-    # The suite runs on 2 machines at once, 4 files at a time on each (tools/test/all.js reads SHARD and JOBS).
+    # The suite runs on 3 machines at once, 4 files at a time on each (tools/test/all.js reads SHARD and JOBS).
     # A newer push to the same pull request cancels the older run; a run called by Deploy is never cancelled.
     concurrency:
       group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}-${{ matrix.shard }}
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -35,10 +35,10 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0 axe-core@4 esbuild@0.24.0
           npx playwright install --with-deps chromium
-      - name: Run tests (share ${{ matrix.shard }} of 2)
+      - name: Run tests (share ${{ matrix.shard }} of 3)
         run: node tools/test/all.js
         env:
-          SHARD: ${{ matrix.shard }}/2
+          SHARD: ${{ matrix.shard }}/3
           JOBS: 4
   test:
     # One check named "test" that is green only when every share passed.

@@ -4,7 +4,7 @@
      ev("code")        runs code inside the app's own scope (rows, settings, coach(x) ...) and returns the value
      errs              page errors and console errors
      writes            bodies of the writes the app sent to the Sheets API
-     state.mode        "ok" (writes succeed), "offline" (writes fail), "hang" (writes never answer)
+     state.mode        "ok" (writes succeed), "offline" (writes fail), "hang" (writes never answer), "refuse" (Google answers 400)
    opt: hash ("#train"), now ("2026-12-14T09:00:00", fakes the clock), mut (D => {...} changes the seed first),
         settings ({...} merged into gl.settings), ls ({key: value} extra localStorage), token (true = signed in), mode,
         vp ([width, height] of the window from the start, default the phone 390 x 844),
@@ -24,6 +24,7 @@ exports.open = async (opt = {}) => {
     if (u.hostname !== "gn.test") {   // Google: writes are recorded, reads fail (the app then runs from its cache)
       if (/sheets\.googleapis/.test(u.hostname) && route.request().method() !== "GET") {
         if (state.mode === "offline") return route.abort(); if (state.mode === "hang") return;
+        if (state.mode === "refuse") return route.fulfill({ status: 400, contentType: "application/json", body: '{"error":{"message":"Unable to parse range"}}' });
         writes.push(route.request().postData()); return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
       }
       return route.abort();
