@@ -43,7 +43,7 @@ function obpInstall() {
     : /Macintosh/.test(ua) && /Version\/[\d.]+.*Safari/.test(ua) ? "In the menu bar, choose File › Add to Dock. This needs macOS 14 Sonoma or later."
     : ff >= 143 && /Windows/.test(ua) ? "Click the web apps button in the address bar." : "";
   if (!t) return "";
-  return `<div class="op-row"><div><b>Add Gym Nut to this computer</b><span>${t} Gym Nut then opens in its own window.</span></div>${G.obInstall ? `<button type="button" class="op-sm" data-pa="install">Install</button>` : ""}</div>`;
+  return `<div class="op-row${G.obInstall ? " mo-ins" : ""}">${G.obInstall ? '<img class="mo-insic" src="icons/mark.svg" alt="">' : ""}<div><b>Add Gym Nut to this computer</b><span>${t} Gym Nut then opens in its own window.</span></div>${G.obInstall ? `<button type="button" class="op-sm" data-pa="install">Install</button>` : ""}</div>`;
 }
 const obpOpts = (key, list, cur) => `<div class="op-opts">${list.map(([v, l, d]) => `<button type="button" class="op-opt ${String(cur) === String(v) ? "on" : ""}" data-pk="${key}" data-v="${v}" aria-pressed="${String(cur) === String(v)}"><b>${l}</b>${d ? `<span>${d}</span>` : ""}</button>`).join("")}</div>`;
 const obpSeg = (key, list, cur) => `<span class="op-seg" data-pseg="${key}">${list.map(([v, l]) => `<button type="button" data-v="${v}" class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}">${l}</button>`).join("")}<i class="op-pill"></i></span>`;
@@ -250,7 +250,8 @@ function obpClick(b) {
   if (a === "next") return obpGo(1); if (a === "back") return obpGo(-1); if (a === "skip") return obFinish(true);
   if (a === "guard") { G.ob.guard = !G.ob.guard; b.classList.toggle("on", G.ob.guard); b.setAttribute("aria-pressed", G.ob.guard); return obpRefresh(pg); }
   if (a === "gymfind") { b.textContent = "…"; getPos().then(pos => { if (!G.ob) return; G.ob.gymPos = pos; b.textContent = pos ? "✓" : "Find"; const t = $("obpGymT"); if (t) t.textContent = obpGymTxt(); }); return; }
-  if (a === "install" && G.obInstall) { G.obInstall.prompt(); G.obInstall.userChoice.finally(() => { G.obInstall = null; if (G.ob) obpShow(true); }); return; }
+  if (a === "install" && G.obInstall) { G.obInstall.prompt(); G.obInstall.userChoice.then(c => { const ic = (pg || document).querySelector(".mo-insic");   // OB25: the icon drops into place
+      if (c && c.outcome === "accepted" && ic && !G.reduceMotion && ic.animate) return ic.animate([{ transform: "translateY(-48px) rotate(-20deg)", opacity: 0 }, { transform: "translateY(0) scale(1.15,.85)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 640, easing: "ease-in" }).finished.catch(() => {}); }).finally(() => { G.obInstall = null; if (G.ob) obpShow(true); }); return; }
   if (a === "themes") return obThemeSheet(true);
   if (b.dataset.obthx) return obThemeSheet(false);
   if (b.dataset.obskin) { G.ob.skin = settings.skin = b.dataset.obskin; saveSettings(); applyTheme(); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b));
@@ -273,7 +274,8 @@ function obpClick(b) {
   if (b.dataset.psw) { const k = b.dataset.psw, on = settings[k] === false; settings[k] = on; saveSettings(); b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); if (k === "sound" && on) { audioInit(); beep(); } }
   const sg = b.closest("[data-pseg]"); if (sg) { const k = sg.dataset.pseg; sg.querySelectorAll("button").forEach(q => { const on = q === b; q.classList.toggle("on", on); q.setAttribute("aria-pressed", on); }); obpPill(sg);
     if (k === "theme") { settings.theme = b.dataset.v; saveSettings(); themeFx(b, applyTheme); }
-    else { G.ob[k] = b.dataset.v; const box = pg.querySelector(k === "hu" ? "#obpH" : "#obpW"); if (box) { box.innerHTML = k === "hu" ? obpH() : obpW(); box.classList.remove("bad"); } } }
+    else { G.ob[k] = b.dataset.v; const box = pg.querySelector(k === "hu" ? "#obpH" : "#obpW"); if (box) { box.innerHTML = k === "hu" ? obpH() : obpW(); box.classList.remove("bad");
+      if (k === "wu" && !G.reduceMotion && box.animate) box.animate([{ transform: "rotateX(80deg)", opacity: .3 }, { transform: "none", opacity: 1 }], { duration: 300, easing: "ease-out" }); } } }   // ME3: the numbers flip to the new unit
   obpRefresh(pg);
 }
 document.addEventListener("keydown", e => {
