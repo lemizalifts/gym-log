@@ -9679,10 +9679,10 @@ function cardioPlanCard() {
 }
 /* Train: Cardio shows the plan and the quick log from Plan › Cardio (same handlers). On the Nut theme the type colour replaces
    the accent on Train; other themes keep their own palette, and the type name in the header keeps the type colour. */
-/* The six training types on the held Train tab (Kyle 19 Dec 21:07-21:20). Lifting = the app orange; Strength is its own pick for
+/* The six training types on the held Train tab (Kyle 19 Dec 21:07-21:20). Muscle (named Lifting until 19 Dec 23:06) = the app orange; Strength is its own pick for
    powerlifting and the big three. Cardio shows the cardio screen; the other types show the lifting screen in their colour for now
    (a skeleton: their own screens come with the research). Every icon in the menu takes the colour of the type that is open now. */
-const TR_TYPES = [["lift", "pump", "Lifting", "#FF5A1F"], ["str", "power", "Strength", "light-dark(#D61F35,#FF3B4E)"], ["cardio", "engine", "Cardio", "light-dark(#0B8A90,#19D3DA)"],
+const TR_TYPES = [["lift", "pump", "Muscle", "#FF5A1F"], ["str", "power", "Strength", "light-dark(#D61F35,#FF3B4E)"], ["cardio", "engine", "Cardio", "light-dark(#0B8A90,#19D3DA)"],
   ["body", "body", "Calisthenics", "light-dark(#1E8E3E,#3CCB5A)"], ["iron", "iron", "Hybrid", "light-dark(#9A6B00,#FFC23D)"], ["grind", "grind", "Conditioning", "light-dark(#8B3FE6,#A45CFF)"]];
 const trType = () => TR_TYPES.find(t => t[0] === settings.trMode) || TR_TYPES[0];
 const trCardio = () => settings.trMode === "cardio";

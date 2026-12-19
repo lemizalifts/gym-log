@@ -5,7 +5,7 @@ const fs = require("fs"), path = require("path");
 const { open, check } = require("../lib.js");
 const HEX = { lift: ["#FF5A1F", "#FF5A1F"], str: ["#D61F35", "#FF3B4E"], cardio: ["#0B8A90", "#19D3DA"], body: ["#1E8E3E", "#3CCB5A"], iron: ["#9A6B00", "#FFC23D"], grind: ["#8B3FE6", "#A45CFF"] };   // [light, dark]
 const STY = { power: "str", pump: "lift", engine: "cardio", body: "body", iron: "iron", grind: "grind" };   // setup style -> the Train type with the same colour
-const NAME = { lift: "Lifting", str: "Strength", cardio: "Cardio", body: "Calisthenics", iron: "Hybrid", grind: "Conditioning" };
+const NAME = { lift: "Muscle", str: "Strength", cardio: "Cardio", body: "Calisthenics", iron: "Hybrid", grind: "Conditioning" };
 const rgb = h => `rgb(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(", ")})`;
 const STD = "power,pump,engine,body,iron,grind", CVO = "power,pump,iron,body,engine,grind";
 

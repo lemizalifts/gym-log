@@ -1,5 +1,5 @@
 /* Training styles (Kyle 19 Dec 19:46-19:56): six one-word styles matched to the card types, a cardio page in setup,
-   Train in the main style's colour with a Lifting/Cardio switch, and a bodyweight plan for Calisthenics. Phone and PC. */
+   Train in the main style's colour with a Muscle/Cardio switch, and a bodyweight plan for Calisthenics. Phone and PC. */
 const { open, check } = require("../lib.js");
 (async () => {
   const st = { styles: ["pump", "engine"], goals: ["muscle"], trMode: "lift" };
@@ -36,22 +36,22 @@ const { open, check } = require("../lib.js");
   const look = () => t.page.evaluate(() => ({ menu: [...document.querySelectorAll(".holdm a")].map(b => b.textContent.trim() + (b.classList.contains("on") ? "*" : "")).join(), bar: !!document.getElementById("trsw"), acc: document.documentElement.style.getPropertyValue("--orange").trim(), cd: document.documentElement.classList.contains("trcardio"), h1: document.querySelector("#top h1")?.textContent }));
   const hold = async () => { const r = await t.page.evaluate(() => { const b = document.querySelector('#tabs a[data-r=train]').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }); await t.page.mouse.move(r[0], r[1]); await t.page.mouse.down(); await t.page.waitForTimeout(650); await t.page.mouse.up(); await t.page.waitForTimeout(400); };
   const a = await look();
-  check("Train has no type bar on the screen, Lifting in the app orange whatever the style", !a.bar && (!a.acc || a.acc.toUpperCase() === "#FF5A1F"), a);
+  check("Train has no type bar on the screen, Muscle in the app orange whatever the style", !a.bar && (!a.acc || a.acc.toUpperCase() === "#FF5A1F"), a);
   check("a one-time hint says to hold Train", await t.page.evaluate(() => /Hold Train/.test(document.querySelector(".holdh")?.textContent || "")));
   await hold(); const m = await look();
-  check("holding Train opens all six types, Lifting ringed", m.menu === "Lifting*,Strength,Cardio,Calisthenics,Hybrid,Conditioning", m);
-  check("every icon in the menu has the colour of the open type (Lifting orange; the open type is a filled circle)", await t.page.evaluate(() => [...document.querySelectorAll(".holdm a:not(.on) b")].every(b => getComputedStyle(b).color === "rgb(255, 90, 31)")));
+  check("holding Train opens all six types, Muscle ringed", m.menu === "Muscle*,Strength,Cardio,Calisthenics,Hybrid,Conditioning", m);
+  check("every icon in the menu has the colour of the open type (Muscle orange; the open type is a filled circle)", await t.page.evaluate(() => [...document.querySelectorAll(".holdm a:not(.on) b")].every(b => getComputedStyle(b).color === "rgb(255, 90, 31)")));
   await t.page.click('.holdm [data-trsw=cardio]'); await t.page.waitForTimeout(600);
   const b = await look();
   check("Cardio turns Train the Morning cyan and shows the cardio plan; the menu closes", b.cd && /#19D3DA/i.test(b.acc) && b.h1 === "Cardio" && !b.menu, b);
   check("the choice is kept", await t.ev("settings.trMode") === "cardio");
   await hold(); await t.page.click('.holdm [data-trsw=lift]'); await t.page.waitForTimeout(600);
-  check("Lifting comes back", !(await look()).cd && await t.page.evaluate(() => !!document.querySelector("#deck, .sessdone, .fkbar")));
+  check("Muscle comes back", !(await look()).cd && await t.page.evaluate(() => !!document.querySelector("#deck, .sessdone, .fkbar")));
   await t.ev('location.hash = "#today"'); await t.page.waitForTimeout(500);
   check("other tabs keep the theme accent", await t.page.evaluate(() => document.documentElement.style.getPropertyValue("--orange").trim().toUpperCase() === "#FF5A1F"));
   check("no page errors (Train)", !t.errs.length, t.errs.slice(0, 3)); await t.browser.close();
   const pt = await open({ settings: st, hash: "#train", vp: [1400, 900] }); await pt.page.waitForTimeout(700);
-  check("PC: the side rail has no hold menu, so Train shows the slim bar with all six types", await pt.page.evaluate(() => [...document.querySelectorAll("#trsw button")].map(b => b.textContent.trim()).join()) === "Lifting,Strength,Cardio,Calisthenics,Hybrid,Conditioning");
+  check("PC: the side rail has no hold menu, so Train shows the slim bar with all six types", await pt.page.evaluate(() => [...document.querySelectorAll("#trsw button")].map(b => b.textContent.trim()).join()) === "Muscle,Strength,Cardio,Calisthenics,Hybrid,Conditioning");
   await pt.page.click('#trsw [data-trsw=cardio]'); await pt.page.waitForTimeout(500);
   check("PC: Cardio from the bar works", await pt.ev("settings.trMode") === "cardio" && await pt.page.evaluate(() => document.documentElement.classList.contains("trcardio")));
   check("no page errors (PC Train)", !pt.errs.length, pt.errs.slice(0, 3)); await pt.browser.close();
@@ -64,7 +64,7 @@ const { open, check } = require("../lib.js");
   await n.ev('location.hash = "#plan/cardio"'); await n.page.waitForTimeout(500);
   await n.ev('(settings.cardioPlan = true, render(), 1)'); await n.page.waitForTimeout(300);
   await n.page.click('[data-act=cdplan][data-v="0"]'); await n.page.waitForTimeout(300);
-  check("removing the cardio plan keeps a Strength pick (only Cardio goes back to Lifting)", await n.ev("settings.trMode") === "str");
+  check("removing the cardio plan keeps a Strength pick (only Cardio goes back to Muscle)", await n.ev("settings.trMode") === "str");
   await n.ev('(delete settings.cardioPlan, settings.cardioPlan = false, settings.trMode = "lift", location.hash = "#train", render(), 1)'); await n.page.waitForTimeout(300);
   await n.ev('location.hash = "#plan/cardio"'); await n.page.waitForTimeout(500);
   const addB = await n.page.$('[data-act=cdplan][data-v="1"]'); check("Plan › Cardio offers 'Add a cardio plan' after 'Not now'", !!addB);

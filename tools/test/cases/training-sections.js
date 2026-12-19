@@ -6,19 +6,19 @@ const LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.privacySeen": "2099-01-01
 const segs = p => p.evaluate(() => [...document.querySelectorAll("#top .seg a")].map(a => a.textContent.trim() + (a.classList.contains("on") ? "*" : "")).join());
 const rail = p => p.evaluate(() => [...document.querySelectorAll("#side a[href^='#progress/'], #side a[href^='#plan/']")].map(a => a.getAttribute("href")).join());
 (async () => {
-  // ---- phone 320: Lifting
+  // ---- phone 320: Muscle
   const a = await open({ settings: { styles: ["pump"], trMode: "lift" }, ls: LS, hash: "#train", vp: [320, 640] }); await a.page.waitForTimeout(800);
   const c = await a.page.evaluate(() => { const b = document.querySelector("#top .trchip"), r = b && b.getBoundingClientRect(); return b && { t: b.querySelector(".nm").textContent, x: r.left, r: r.right, h: r.height, hp: b.getAttribute("aria-haspopup") }; });
-  check("phone: the chip at the top of Train names the open type", c && c.t === "Lifting" && c.hp === "menu" && c.x >= 0 && c.r <= 320, c);
+  check("phone: the chip at the top of Train names the open type", c && c.t === "Muscle" && c.hp === "menu" && c.x >= 0 && c.r <= 320, c);
   await a.page.click("#top .trchip"); await a.page.waitForTimeout(500);
   check("phone: tapping the chip opens the six training types", await a.page.evaluate(() => document.querySelectorAll(".holdm.on a[data-trsw]").length) === 6);
   await a.page.click('.holdm [data-trsw=str]'); await a.page.waitForTimeout(600);
   check("phone: picking Strength from the chip's menu changes the chip", await a.ev("settings.trMode") === "str" && await a.page.evaluate(() => document.querySelector("#top .trchip .nm")?.textContent) === "Strength");
   await a.ev('(settings.trMode = "lift", saveSettings(), location.hash = "#progress", 1)'); await a.page.waitForTimeout(600);
-  check("Lifting: Progress keeps its order and opens on Overview", await segs(a.page) === "Overview*,Strength,SBD,Body,Review", await segs(a.page));
+  check("Muscle: Progress keeps its order and opens on Overview", await segs(a.page) === "Overview*,Strength,SBD,Body,Review", await segs(a.page));
   await a.ev('(location.hash = "#plan/week", 1)'); await a.page.waitForTimeout(500);
-  check("Lifting: Plan keeps the Cardio part", /Cardio/.test(await segs(a.page)), await segs(a.page));
-  check("no page errors (Lifting)", !a.errs.length, a.errs.slice(0, 3)); await a.browser.close();
+  check("Muscle: Plan keeps the Cardio part", /Cardio/.test(await segs(a.page)), await segs(a.page));
+  check("no page errors (Muscle)", !a.errs.length, a.errs.slice(0, 3)); await a.browser.close();
 
   // ---- phone 320: Strength
   const s = await open({ settings: { styles: ["power"], trMode: "str", gymSkip: "2099-01-01", pl: { date: "", name: "", goal: {}, start: { squat: 140, bench: 100, deadlift: 180 } } }, ls: LS, hash: "#train", vp: [320, 640] }); await s.page.waitForTimeout(800);
