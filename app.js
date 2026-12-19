@@ -627,7 +627,7 @@ function queueOnto(d) {
 async function loadAll(maySkip) {
   const sid = settings.sheetId, mod = await sheetMod(sid);
   if (maySkip && mod && D && D.at && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
-    D.chk = Date.now();
+    D.chk = Date.now(); if (setTabFail) setTimeout(() => loadSettingsTab(), 0);   // the settings read failed earlier: try again
     setTimeout(() => loadBlocks(), 0); setTimeout(() => demoLibLoad(), 0);   // blocks are other tabs read once; the demo library is another file
     return "same";
   }
@@ -846,14 +846,15 @@ function rvAuto() {
   if (!D || !start || PRACTICE || ls.get("gl.preview") || rvAuto.busy) return;
   const p = planFor(today0()), w = p && p.week ? p.week - 1 : 0; if (w < 1) return;
   const due = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7, 4); if (Date.now() < due) return;
-  const done = ls.get("gl.rvauto", {}); if (done[w] || !rows.some(x => x.week === w && loggedSets(x))) return;   // nothing trained that week = nothing to apply
+  const done = ls.get("gl.rvauto", {}); if (done[w] || +settings.rvAutoW >= w || !rows.some(x => x.week === w && loggedSets(x))) return;   // nothing trained that week = nothing to apply
+  if (featOn("settingsSync") && setTab === undefined) return;   // another phone may have done it (settings.rvAutoW): wait for the sheet's settings
   const r = WR0 + w, rowv = D.review[w] || (D.review[w] = []), data = [], got = [];
   for (const [k, [g, , dec]] of reviewGroups().entries()) {
     if (rv(w, dec)) continue;
     const o = ["ADD", "HOLD", "CUT", "DELOAD"].find(z => String(sugOf(w, k)).toUpperCase().startsWith(z)); if (!o) continue;
     while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); got.push([g, o]);
   }
-  done[w] = { at: Date.now(), got }; ls.set("gl.rvauto", done);
+  done[w] = { at: Date.now(), got }; ls.set("gl.rvauto", done); settings.rvAutoW = w; saveSettings();
   if (data.length) { rvAuto.busy = true; enqueue(data).then(ok => { rvAuto.busy = false; if (ok) refresh(false); }, () => { rvAuto.busy = false; }); }
 }
 const rvAutoLine = w => { const a = (ls.get("gl.rvauto", {}) || {})[w]; return a && a.got && a.got.length ? `<p class="sub rvautol">Applied for you at 04:00 after the review week ended, because no decision was made: ${a.got.map(([g, o]) => esc(g) + " " + o).join(", ")}. You can still change them below.</p>` : ""; };
@@ -1904,13 +1905,38 @@ const evChip = (co, x) => { if (!featOn("evidence")) return ""; const k = evKey(
 // Grade key: one compact row, this grade marked, once per sheet
 const EV_GRADES = [["A", "Strong", "many trials pooled"], ["B", "Moderate", "several good trials"], ["C", "Weak", "small or indirect trials"], ["D", "Expert view", "no direct trial"]];
 const evKeyHtml = g => `<div class="evkey" role="list" aria-label="Evidence grades">${EV_GRADES.map(([k, l, d]) => `<span role="listitem" class="${k === g ? "on" : ""}" title="${d}"><b>${k}</b>${l}</span>`).join("")}</div>`;
-function evSheet(k) {
-  const e = EVB[k]; if (!e) return; let el = $("evsheet"); if (!el) { el = document.createElement("div"); el.id = "evsheet"; el.className = "sheet"; document.body.append(el); }
-  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="evclose" aria-label="Close">✕</button><h2>The research</h2><span></span></div><div class="sheetbody"><section class="card"><div class="nutlabel">Hypertrophy Encyclopedia, section ${k}</div><h2>${esc(e[0])}</h2><p>${esc(e[2])}</p>${evKeyHtml(e[1])}<p class="sub">This is training information, not medical advice.</p><button type="button" class="btn alt full" data-act="evclose">Close</button></section></div>`;
+/* RX2 research per exercise (Kyle 19 Dec 13:15 note, look picked 16:42: all open, nothing folded). "This exercise" comes
+   first: muscles from the Library credit, where the rep is hardest, grade and reason from the Equipment and Exercises
+   Encyclopedia (exev.json, loaded on first open), then the book topics that apply, then the coach's rule. */
+let exev = null;
+const EVM = { "Chest - upper": "Upper chest", "Chest - mid/lower": "Lower chest", "Quads - vasti": "Quads", "Quads - rectus femoris": "Quads", "Calves - gastrocnemius": "Calves", "Calves - soleus": "Calves", "Triceps - long head": "Triceps", "Triceps - lateral/medial": "Triceps" };
+const EVP = { L: ["Hardest when stretched", "The hardest part of the rep is when the muscle is stretched."], M: ["Hardest mid-rep", "The hardest part of the rep is in the middle."], S: ["Hardest when squeezed", "The hardest part of the rep is when the muscle is short."] };
+function evRow(x) {
+  if (!x || !exev) return null;
+  const q = [x.plain, catMatch(x.plain)?.name, x.plain.replace(/\s*\(.*?\)/g, "")].filter(Boolean).map(n => n.toLowerCase().trim());
+  for (const n of q) if (exev.i[n] != null) return exev.r[exev.i[n]];
+  return null;
+}
+function evThis(x) {
+  const lib = (D.lib || []).find(v => v && v[0] === x.plain), cr = lib ? libCredOf(lib) : (catMatch(x.plain)?.cred || []);
+  const nm = rs => [...new Set(REGIONS.filter((r, k) => rs(cr[MUSC.indexOf(r)] || 0)).map(r => EVM[r] || r))];
+  const main = nm(c => c >= 0.75), help = nm(c => c >= 0.25 && c < 0.75).filter(n => !main.includes(n)), r = evRow(x), p = r && EVP[r[0]];
+  const tag = (t, c = "") => `<span class="evt${c}">${esc(t)}</span>`;
+  const studies = r ? (r[2] ? r[2] + (r[2] === 1 ? " study" : " studies") : "no direct study") : "";
+  return `<section class="card evx"><div class="evxh"><div class="nutlabel">This exercise</div>${r ? `<span class="evgr">Grade ${esc(r[1])} · ${studies}</span>` : ""}</div><h2>${esc(x.plain.split(" - ")[0])}</h2>
+    <div class="evts">${main.map(t => tag(t)).join("")}${help.map(t => tag("+ " + t, " h")).join("")}${p ? tag(p[0], " p") : ""}</div>
+    <p>${r ? esc([p ? p[1] : "", r[3]].filter(Boolean).join(" ")) : "This exercise is not in the exercise book yet, so only the general research shows."}</p>
+    <div class="nutlabel evxa">Also applies</div>${[["1.3", "Proximity to failure", "A", "Stop 1 to 2 reps short of failure."], ...(r && r[0] === "L" ? [["2.2", "Long muscle length", "C-D", "Hard work at a long muscle length may help growth."]] : []), ["2.1", "Range of motion", "A-B", "Use the full range you can control."], ["7.1", "Progressive overload", "B", "Add load or reps at the top of the rep range."], ["2.4", "Exercise variation", "B", "Keep this exercise 4 to 8 weeks before a swap."]]
+      .map(([k, t, g, d]) => `<div class="evxr"><div><b>${t}</b><span class="evgr">${k} · ${g}</span></div><span class="sub">${d}</span></div>`).join("")}</section>`;
+}
+async function evSheet(k, x) {
+  const e = EVB[k]; if (!e) return;
+  if (x && !exev) exev = await fetch("exev.json").then(r => r.ok ? r.json() : null).catch(() => null); let el = $("evsheet"); if (!el) { el = document.createElement("div"); el.id = "evsheet"; el.className = "sheet"; document.body.append(el); }
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="evclose" aria-label="Close">✕</button><h2>The research</h2><span></span></div><div class="sheetbody">${x ? evThis(x) : ""}<section class="card">${x ? `<div class="nutlabel evwhy">Why the coach said this</div>` : ""}<div class="nutlabel">Hypertrophy Encyclopedia, section ${k}</div><h2>${esc(e[0])}</h2><p>${esc(e[2])}</p>${evKeyHtml(e[1])}<p class="sub">This is training information, not medical advice.</p><button type="button" class="btn alt full" data-act="evclose">Close</button></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=evsum],[data-act=evclose]"); if (!b) return; ev.stopImmediatePropagation();
-  if (b.dataset.act === "evsum") evSheet(b.dataset.ev); else $("evsheet")?.classList.remove("on"); }, true);
+  if (b.dataset.act === "evsum") { const c = b.closest(".card[data-i]"); evSheet(b.dataset.ev, c ? rows[+c.dataset.i] : null); } else $("evsheet")?.classList.remove("on"); }, true);
 /* warm-up: only the first exercise of each muscle group in today's session */
 const MGROUP = ["Chest","Chest","Quads","Quads","Hamstrings","Legs","Glutes","Calves","Shoulders","Shoulders","Shoulders","Back","Back","Back","Arms","Arms","Arms","Arms","Abs","Back","Back","Abs","Calves","Calves"];
 function exInfo(x) {
@@ -2291,7 +2317,7 @@ function hcBody() {
    changed at). A new phone, a cleared browser or a new web address gets them back with one sign-in. The newer change
    wins per key. The sheet link itself (sheetId, sheetMode) and the gym list (own "Gyms" tab) stay out. */
 const SET_SKIP = new Set(["sheetId", "sheetMode", "gyms"]), SET_HEAD = ["Setting (app)", "Value (JSON)", "Changed at"];
-let setTab, setSyncT = 0;
+let setTab, setTabFail = 0, setSyncT = 0;
 const setVal = k => JSON.stringify(settings[k] === undefined ? null : settings[k]);
 function setStamp() {   // which keys changed since the last look: they get the time now
   // first look on a phone: its values get time 1 (set up here) or 0 (not set up yet), so a sheet copy wins over a new phone's defaults
@@ -2303,7 +2329,7 @@ function setStamp() {   // which keys changed since the last look: they get the 
 async function loadSettingsTab() {
   if (!settings.sheetId || CV() || !featOn("settingsSync")) return; let v = [];
   let lv = [];
-  try { [v, lv] = await getRanges(["'App settings'!A2:C300", "'App settings'!E2"]); setTab = true; } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else return; }
+  try { [v, lv] = await getRanges(["'App settings'!A2:C300", "'App settings'!E2"]); setTab = true; } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else { setTabFail = 1; return; } } setTabFail = 0;
   sheetLayoutV = +((lv || [])[0] || [])[0] || 0;
   if (sheetLayoutV > LAYOUT_V) syncBadge(queue.length ? { code: "old" } : undefined);
   if (sheetLayoutV < LAYOUT_V && setTab) enqueueOnce([{ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [LAYOUT_V]] }]);
@@ -2315,6 +2341,7 @@ async function loadSettingsTab() {
   if (Object.keys(t).some(k => !seen.has(k))) up = true;
   if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); render(); }
   if (up) setSync(true);
+  rvAuto();
 }
 function setSyncSoon() { if (setTab === undefined || !featOn("settingsSync")) return; clearTimeout(setSyncT); setSyncT = setTimeout(setSync, 1500); }
 async function setSync(force) {
@@ -4169,6 +4196,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.225.0", "2026-12-19", "The research tag on an exercise shows what that exercise trains and the research behind it."],
   ["1.219.0", "2026-12-19", "After your last planned set, a bar offers a coach pick, your own exercise, or Finish."],
   ["1.218.0", "2026-12-19", "Patch Notes has a Summary button that sums up the notes by what you do."],
   ["1.217.0", "2026-12-19", "Today ends at the tab bar, the active tab is a lit block, an Ill tag marks the plan while you are ill, and a set that does not save shows Retry on its button."],
@@ -4214,7 +4242,7 @@ const PATCH_NOTES = [   // [version, date, note]: newest first; one short senten
 // Kyle 19 Dec 14:52: the Summary groups the notes by what a user does. Rewrite it at each release that adds a user-visible note.
 const PATCH_SUM = [
   "Today: four progress rings, your day as a timeline, and Paste stats, with a prompt to copy into Whoop or another watch app.",
-  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each coach line.",
+  "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each exercise and each coach line.",
   "Progress: hard sets per muscle this week, your records in one strip, and 14 review cards on your week.",
   "Plan: your days as cards that you hold to move, and plans for Sport and Mobility goals.",
   "Setup: your week is built from the muscles you rank first, a computer asks the same questions, and you can start from an Excel file.",
@@ -4701,6 +4729,7 @@ document.addEventListener("click", async ev => {
   if (act === "privseen") { ls.set("gl.privacySeen", PRIVACY_AT); if (b.tagName !== "A") render(); else setTimeout(render, 300); return; }
   if (act === "pracno") { ls.set("gl.practiceAsked", 1); render(); return; }
   if (act === "pracend") { endPractice(); return; }
+  if (act === "finish" && !dayRows(week, day).some(loggedSets)) { if (!b.nextElementSibling?.matches(".msg")) b.insertAdjacentHTML("afterend", `<p class="msg warn">No sets are logged in this session, so there is nothing to finish yet.</p>`); return; }
   if (act === "finish") { pracTick("fin"); const f = ls.get("gl.fin", {}); f[sessKey()] = 1; ls.set("gl.fin", f); sdOpen.delete(sessKey()); nutshell(); render(); return; }
   if (act === "sdopen") { sdOpen.add(sessKey()); curEx = +b.dataset.k || 0; render(); return; }
   if (act === "sdback") { sdOpen.delete(sessKey()); render(); window.scrollTo(0, 0); return; }
@@ -4817,6 +4846,7 @@ document.addEventListener("click", async ev => {
       x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
+    if (x.week > Math.max(1, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1) + 1) { flash(setEl, `Week ${x.week} starts on ${fmtDate(dateForIndex(x.week * 7 - 3))}. You can log its sets from ${fmtDate(dateForIndex(x.week * 7 - 10))}.`); return; }   // this week and next week (a day early) are open
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Reps must be whole numbers"); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
     const lv = ld.value.trim().replace(",", ".");   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
@@ -5783,6 +5813,8 @@ function splitRecs(exp, days, mins, prio) {
 }
 const WEAR_SRC = ["None", "Whoop", "Garmin", "Fitbit", "Apple Watch", "Other"];
 let ob = null, obInstall = null;
+const obKeep = () => { if (ob && !ls.get("gl.onboarded") && ls.get("gl.settings")) ls.set("gl.obDraft", ob); };   // not after sign-out cleared the phone
+addEventListener("pagehide", obKeep); document.addEventListener("visibilitychange", () => { if (document.hidden) obKeep(); });
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); obInstall = e; });
 
 /* haptics: Android has navigator.vibrate. iPhone Safari (iOS 18+) gives a light tap when a switch checkbox toggles,
@@ -6115,7 +6147,7 @@ function planFromHistory(rows) {
     const wd = +Object.entries(s.wd).sort((a, b) => b[1] - a[1])[0][0];
     return { name: s.name, day: wd >= 1 && wd <= 6 ? WDN[wd] : "", count: s.dates.size, ex: order.map(e => {
       const lo = q(e.reps, .25), hi = q(e.reps, .75), rpe = med(e.rpe);
-      return { name: e.name, sets: Math.max(1, Math.min(10, Math.round(med(Object.values(e.sets))))), reps: lo === hi ? String(lo) : lo + "-" + hi, rir: rpe != null ? String(Math.max(0, Math.round(10 - rpe))) : "1-2", group: guessGroup(e.name) };
+      return { name: e.name, sets: Math.max(1, Math.min(REPS.length, Math.round(med(Object.values(e.sets))))), reps: lo === hi ? String(lo) : lo + "-" + hi, rir: rpe != null ? String(Math.max(0, Math.round(10 - rpe))) : "1-2", group: guessGroup(e.name) };
     }) };
   }).filter(s => s.ex.length);
   if (!list.length) return null;
@@ -6180,6 +6212,7 @@ function showOnboarding() {
     exp: settings.exp || "", days: settings.days || 0, mins: settings.mins || 0, split: settings.split || "",
     act: settings.activity || "", age: Math.max(AGE_MIN, num(settings.age) || 30), guard: !!settings.ageOk?.guardian, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "" };
   if (!ob.wdays.length && ob.days) ob.wdays = (SPLIT_DAYS[ob.days] || []).slice();
+  if (!ls.get("gl.onboarded")) Object.assign(ob, ls.get("gl.obDraft", {}), { t: 0, building: false });   // a reload mid-setup keeps the answers and the step
   let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
   el.classList.remove("obpc");
   if (obpOn() && !obpFail) { obpLoad().then(okPc => { if (!ob) return; if (okPc) { obpApi.obpStart(el); requestAnimationFrame(() => el.classList.add("on")); } else { obpFail = true; showOnboarding(); } }); return; }   // PC: the wide setup (D43); if obpc.js cannot load, the phone setup
@@ -6505,7 +6538,7 @@ async function obFinish(quick) {
     // their own week: training days and the first session date. Only for someone with nothing logged yet, so an
     // existing log (the owner's) keeps its Monday-to-Saturday week
     if (ob.start && D && !rows.some(loggedSets)) {
-      settings.wdays = ob.wdays.slice(); settings.startDate = ob.start;
+      settings.wdays = ob.wdays.slice(); settings.startDate = ob.start; settings.wdFix = 1;
       const tr = tgtRow("Week 1 start");
       if (tr) { D.targets[tr - 1][1] = ob.start; ls.set("gl.cache", D); digest(); enqueue([{ range: `Targets!B${tr}`, values: [[ob.start]] }]); }
       // the sheet template names Mon..Sat in Program col B, and codeDays() reads col B before their days: put their days there
@@ -6524,12 +6557,27 @@ async function obFinish(quick) {
     el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
   // a picked split opens the block builder with the answers filled in (it does not save anything by itself)
   if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), lay: ob.split, mins: ob.mins || 60, pri: [...new Set(ob.prio.map(m => PRI_LABEL[m]).filter(Boolean))].slice(0, 3) })); pb = null; }
-  ob = null; haptic("ok");
+  ob = null; ls.del("gl.obDraft"); haptic("ok");
   el.classList.add("bye"); el.classList.remove("on"); setTimeout(() => el.remove(), 450);
   if (w != null) setTodayWeight(w);
   nutriApply();
   if (sp) location.hash = "#plan/build"; else if (!quick && settings.split === "own") location.hash = "#plan/import"; else render();
   if (!quick && !sp) setTimeout(() => celebrate(document.querySelector(".plancard") || $("top"), 36, true), 380);
+}
+/* Setup before 1.200.0 left the template's Mon..Sat in Program col B, so their picked days (settings.wdays) were not used. Once per
+   sheet (settings.wdFix follows the sheet): when col B is still exactly that pattern, put their days there as setup does now. */
+function fixOldDays() {
+  const to = trainOrder(); if (settings.wdFix || !to || ob || !ls.get("gl.onboarded") || !D || !D.prog) return;
+  const put = [], dc = D.prog.map(v => String(v?.[0] || "").trim()).map(c => /^D[1-6]$/.test(c) ? c : "");
+  const late = rows.some(x => /^D[1-6]$/.test(x.day) && x.day[1] > to.length && loggedSets(x));   // sessions past their day count already trained: leave the plan as it is, for good
+  if (!late && dc.some(Boolean) && D.prog.every((v, i) => !dc[i] || String(v[1] || "").trim() === WD[dc[i]]))
+    D.prog.forEach((v, i) => { const c = dc[i], d = c ? WDN3[to[c[1] - 1]] || "" : null; if (c && v[1] !== d) { v[1] = d; put.push({ range: `Program!B${i + 5}`, values: [[d]] }); } });
+  if (put.length) { cdCache = null; digest();
+    const i0 = Math.max(4, dailyIndexFor(today0())), dy = []; for (let i = i0; i < (D.daily || []).length; i++) { const q = planFor(dateForIndex(i)); dy.push([q && q.week > 0 && q.code ? q.code : "Rest"]); }
+    if (dy.length) put.push({ range: `Daily!F${6 + i0}:F${5 + i0 + dy.length}`, values: dy });
+    ls.set("gl.cache", D); enqueue(put); render(); const n = to.map(i => WDN3[i]);
+    quickMsg(`Your training days now match the days you picked in setup: ${n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : n[0]}.`, true); }
+  settings.wdFix = 1; saveSettings();
 }
 /* PC setup (D43): on a PC the setup lives in obpc.js, loaded only there (keeps app.js inside its size budget) */
 const obpOn = () => dskCan() && !ls.get("gl.phonelay", false);
@@ -7875,7 +7923,7 @@ function openPlanEdit(code, plain) {
 const PE_REPS = /^([1-9]\d?)(\s*[-–]\s*([1-9]\d?))?$/, PE_RIR = /^([0-5])(\s*[-–]\s*([0-5]))?$/;
 function peBad(val, v) {
   const ok = (k, f) => val[k] === undefined || val[k] === String(v[k] ?? "").trim() || f(val[k]);
-  if (![6, 7, 8, 9, 10].every(k => ok(k, t => /^\d$/.test(t) && +t <= 8))) return "Enter sets from 0 to 8 in each box.";
+  if (![6, 7, 8, 9, 10].every(k => ok(k, t => /^\d$/.test(t) && +t <= REPS.length))) return "Enter sets from 0 to 5 in each box. The Log has room for 5 sets an exercise.";
   if (!ok(11, t => { const m = t.match(PE_REPS); return m && (!m[3] || +m[3] >= +m[1]); })) return "Enter reps as one number or a range, for example 10 or 8-12, from 1 to 99.";
   if (!ok(12, t => { const m = t.match(PE_RIR); return m && (!m[3] || +m[3] >= +m[1]); })) return "Enter RIR as one number or a range from 0 to 5, for example 2 or 1-2.";
   return "";
@@ -7883,7 +7931,7 @@ function peBad(val, v) {
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-pedit],[data-pe],[data-act=peclose],[data-act=pesave]"); if (!b) return;
   if (b.dataset.pedit) { const [c, p] = b.dataset.pedit.split("|"); return openPlanEdit(c, p); }
-  if (b.dataset.pe) { const inp = b.closest(".pe").querySelector("input"); inp.value = Math.max(0, Math.min(8, (parseInt(inp.value) || 0) + +b.dataset.d)); return; }
+  if (b.dataset.pe) { const inp = b.closest(".pe").querySelector("input"); inp.value = Math.max(0, Math.min(REPS.length, (parseInt(inp.value) || 0) + +b.dataset.d)); return; }
   if (b.dataset.act === "peclose") return $("planedit")?.classList.remove("on");
   if (b.dataset.act === "pesave") {
     const body = b.closest("[data-pi]"), i = +body.dataset.pi, v = D.prog[i], old = [v[11], v[12]], val = {};
@@ -8670,7 +8718,7 @@ async function boot() {
   $("tabs").hidden = false;
   digest(); go(); restRestore();
   if (!ls.get("gl.onboarded")) showOnboarding(); else ageGate();
-  if (token()) { fetchEmail(); await flush(); await refresh(false, true); sendFeedback(); formFeedback(); }
+  if (token()) { fetchEmail(); await flush(); await refresh(false, true); fixOldDays(); sendFeedback(); formFeedback(); }
   else signInBanner();
   if (Date.now() - ls.get("gl.quick", 0) < 120000) { quickLog(); render(); }
 }
@@ -8703,12 +8751,17 @@ function planCheck(plan, force) {
   if (slots > PLAN_MAXROWS) return { err: `The app holds up to ${PLAN_MAXROWS} exercises a week. This plan has ${slots}.` };
   let weeks = plan.weeks.length; if (weeks * slots > LOG_ROWS) { weeks = Math.floor(LOG_ROWS / slots); warn.push(`Only the first ${weeks} weeks fit.`); }
   if (!force && rows.some(x => x.week > 0 && loggedSets(x))) return { err: "You have already logged sets in this block. Finish it first; a new plan starts a new block." };
+  // Hypertrophy 2026.1 §1.1: practical ranges top out at 25-35 sets for a priority muscle; 40-52 have not reliably beaten ~30
+  const top = {}; plan.weeks.forEach(W => { const t = {}; W.sessions.forEach(s => s.ex.forEach(x => { const g = x.group || guessGroup(x.name); t[g] = (t[g] || 0) + (+x.sets || 0); })); for (const g in t) top[g] = Math.max(top[g] || 0, t[g]); });
+  for (const g in top) if (g !== "Other" && top[g] > 35) warn.push(`${g} gets ${top[g]} sets a week. The research ranges go up to 35 sets a week for one muscle, and more has not been shown to build more muscle.`);
   return { warn, weeks, slots };
 }
 const planClean = plan => ({ weeks: (plan.weeks || []).map(W => Object.assign({}, W, { sessions: (W.sessions || []).map(s => Object.assign({}, s, {
-  ex: (s.ex || []).filter(x => String(x.name ?? "").trim()).map(x => Object.assign({}, x, { name: String(x.name).trim(), sets: Math.max(1, Math.min(10, parseInt(x.sets) || 1)) })) })) })) });
+  ex: (s.ex || []).filter(x => String(x.name ?? "").trim()).map(x => Object.assign({}, x, { name: String(x.name).trim(), sets: Math.max(1, Math.min(REPS.length, parseInt(x.sets) || 1)) })) })) })) });
 async function writePlan(plan, opt) {   // opt (Start next block): force = sets are logged, extra = more ranges for the same write, done() = called when the write is in
   opt = opt || {}; const pbo = plan.o; plan = planClean(plan); const chk = planCheck(plan, opt.force); if (chk.err) throw { code: "plan", msg: chk.err };
+  // waiting writes name Log rows by number: they go first, or they would land on the new plan's rows
+  if (queue.length && (!(await flush()) || queue.length)) throw { code: "plan", msg: `${queue.length} change${queue.length > 1 ? "s are" : " is"} still saving to your sheet. Try again when you are online.` };
   const base = plan.weeks[0], days = planDays(base.sessions), lib = libList(), pd0 = settings.planDays;
   settings.planDays = base.sessions.length;   // day names below (wdName) follow the new plan's session count
   const slots = []; base.sessions.forEach((s, si) => s.ex.forEach((x, xi) => slots.push({ si, xi, s, x, code: "D" + days[si] })));
@@ -8772,7 +8825,7 @@ async function readPlanTabs() {
       let sets = num(r[cSet]), reps = cReps >= 0 ? String(r[cReps] ?? "").trim() : "";
       const sx = reps.match(/^(\d+)\s*[x×]\s*(\d+(?:\s*[-–]\s*\d+)?)$/i); if (sx && !sets) { sets = +sx[1]; reps = sx[2]; }
       const rpe = cRpe >= 0 ? num(r[cRpe]) : null, rir = cRir >= 0 ? String(r[cRir] ?? "").trim() : rpe != null ? String(Math.max(0, Math.round(10 - rpe))) : "";
-      cur.ex.push({ name, sets: Math.max(1, Math.min(10, Math.round(sets || 3))), reps: reps || "8-12", rir: rir || "1-2", group: guessGroup(name) });
+      cur.ex.push({ name, sets: Math.max(1, Math.min(REPS.length, Math.round(sets || 3))), reps: reps || "8-12", rir: rir || "1-2", group: guessGroup(name) });
     }
   });
   const ses = sessions.filter(s => s.ex.length);
@@ -8794,7 +8847,7 @@ function viewImport() {
     ${impPreview(p, chk)}`;
 }
 const impPreview = (p, chk) => p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(wdName("D" + planDays(p.weeks[0].sessions)[si]))} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b><span>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}</span></div>`).join("")}</div></section>`).join("")}
-      <section class="card">${chk.err ? `<p class="msg warn">${esc(chk.err)}</p>` : `<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>`  : "";
+      <section class="card">${chk.err ? `<p class="msg warn">${esc(chk.err)}</p>` : `${chk.warn.map(t => `<p class="msg warn">${esc(t)}</p>`).join("")}<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>`  : "";
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=impscan],[data-act=impuse],[data-act=pbuse]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = null; return render(); }
@@ -8930,8 +8983,15 @@ function pbBuild(o) {
     });
     // time cap at the peak: trim the last isolation sets (never below 2), then report
     const est = () => 8 + s.ex.reduce((a, x) => a + x.peak * (restSec(x.rest) / 60 + 0.75), 0);
+    s.ex.forEach(x => x.top = x.peak);
     let guard = 60; while (est() > o.mins && guard-- > 0) { const c = s.ex.slice().reverse().find(x => !x.comp && x.peak > 2) || s.ex.slice().reverse().find(x => x.peak > 2); if (!c) break; c.peak--; }
-    s.mins = Math.round(est()); if (s.mins > o.mins + 5) warn.push(`${s.name} needs about ${s.mins} min at the peak. Add a day or pick fewer priorities.`);
+    // still too long (e.g. 1-2 day plans): leave out exercises, other muscles first, then a priority muscle's extra ones; then give sets back while they fit
+    const n0 = s.ex.length, g0 = new Set(s.ex.map(x => x.group));
+    while (est() > o.mins) { const c = s.ex.slice().reverse().find(x => !priG.has(x.group)) || s.ex.slice().reverse().find(x => s.ex.filter(y => y.group === x.group).length > 1); if (!c) break; s.ex.splice(s.ex.indexOf(c), 1); }
+    for (let x; (x = s.ex.find(y => y.peak < y.top)) && est() + restSec(x.rest) / 60 + 0.75 <= o.mins;) x.peak++;
+    const lost = [...g0].filter(g => !s.ex.some(x => x.group === g)).map(g => g.toLowerCase());
+    if (s.ex.length < n0) warn.push(`To fit ${o.mins} min, ${s.name} has ${s.ex.length} exercises in place of ${n0}${lost.length ? ` and no ${lost.length > 1 ? lost.slice(0, -1).join(", ") + " or " + lost[lost.length - 1] : lost[0]} work` : ""}. Add a day or pick a longer session to train more.`);
+    s.mins = Math.round(est()); if (s.mins > o.mins + 5) warn.push(`${s.name} needs about ${s.mins} min at the peak, more than the ${o.mins} min you picked. Add a day or pick fewer priorities.`);
   });
   tot = fract();
   Object.keys(PB_GROUPS).forEach(g => { if (tot[g] > peak[g] * 1.3 && !all().some(x => x.group === g)) warn.push(`${g} get about ${Math.round(tot[g])} sets a week from compound lifts alone (target ${peak[g]}), so no direct ${g.toLowerCase()} work is added.`); });
@@ -9050,7 +9110,7 @@ function nbParse(v) {
     const w = parseInt(r[0]), name = String(r[3] || "").trim(); if (!w || !name) continue;
     let W = weeks.find(z => z.w === w); if (!W) weeks.push(W = { w, deload: /deload/i.test(String(r[0])), sessions: [] });
     const code = String(r[1] || "").trim() || "D1"; let S = W.sessions.find(z => z.code === code); if (!S) W.sessions.push(S = { code, name: String(r[2] || code).trim(), ex: [] });
-    S.ex.push({ name, sets: Math.max(1, Math.min(10, parseInt(r[4]) || 1)), reps: String(r[5] ?? "").trim(), rir: String(r[6] ?? "").trim(), rest: String(r[7] || "").trim(), group: String(r[8] || "").trim() || undefined });
+    S.ex.push({ name, sets: Math.max(1, Math.min(REPS.length, parseInt(r[4]) || 1)), reps: String(r[5] ?? "").trim(), rir: String(r[6] ?? "").trim(), rest: String(r[7] || "").trim(), group: String(r[8] || "").trim() || undefined });
   }
   weeks.sort((a, b) => a.w - b.w);
   if (!weeks.length || weeks.some((W, i) => W.w !== i + 1)) return null;
