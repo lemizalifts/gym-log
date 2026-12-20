@@ -2328,7 +2328,7 @@ html[data-motion=less] .privline.pcard{transition:none}
 nav.tabs.holdup{z-index:61}nav.tabs.holdup a:not(.held){opacity:.28;pointer-events:none;transition:opacity .2s}
 .holdm{position:fixed;z-index:62;width:0;height:0}
 .holdm a{position:absolute;left:-36px;bottom:0;width:72px;display:grid;justify-items:center;gap:6px;color:#fff;text-decoration:none;font:600 12px/1.15 Inter,system-ui,sans-serif;text-align:center;opacity:0;transform:translate(0,30px) scale(.4);transition:opacity .16s,transform .32s cubic-bezier(.34,1.5,.5,1);-webkit-tap-highlight-color:transparent}
-.holdm a b{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);border:2px solid var(--ink);box-shadow:0 4px 0 var(--orange,#FF5A1F)}
+.holdm a b{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--orange,#FF5A1F)}
 .holdm svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .holdm.on a{opacity:1}.holdm.on a:nth-child(1){transform:translate(-48px,-6px)}.holdm.on a:nth-child(2){transform:translate(48px,-6px);transition-delay:.06s}
 .holdm a:focus-visible b{outline:3px solid var(--orange,#FF5A1F);outline-offset:2px}

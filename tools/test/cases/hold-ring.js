@@ -9,7 +9,7 @@ const LS = { "gl.holdDone": 1, "gl.holdHint": 1, "gl.privacySeen": "2099-01-01",
   await h.ev(`holdOpen(document.querySelector("#tabs a[data-r=today]"))`); await h.page.waitForTimeout(400);
   check("finger open: the menu is marked data-ptr", await h.page.evaluate(() => document.querySelector(".holdm").hasAttribute("data-ptr")));
   check("finger open: no outline on the focused circle", (await ring()) === "none", await ring());
-  check("the shadow sits straight under the circle, not to one side", await h.page.evaluate(() => /\) 0px 4px 0px/.test(getComputedStyle(document.querySelector(".holdm a b")).boxShadow)), await h.page.evaluate(() => getComputedStyle(document.querySelector(".holdm a b")).boxShadow));
+  check("the shadow stays down and to the right (Kyle 19:15)", await h.page.evaluate(() => /\) 3px 3px 0px/.test(getComputedStyle(document.querySelector(".holdm a b")).boxShadow)), await h.page.evaluate(() => getComputedStyle(document.querySelector(".holdm a b")).boxShadow));
   await h.page.keyboard.press("ArrowRight"); await h.page.keyboard.press("Tab");
   check("a key press brings the keyboard ring back", await h.page.evaluate(() => !document.querySelector(".holdm").hasAttribute("data-ptr")));
   await h.ev(`holdClose(); holdOpen(document.querySelector("#tabs a[data-r=today]"), true)`); await h.page.waitForTimeout(400);
