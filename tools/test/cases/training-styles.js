@@ -37,7 +37,7 @@ const { open, check } = require("../lib.js");
   const hold = async () => { const r = await t.page.evaluate(() => { const b = document.querySelector('#tabs a[data-r=train]').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }); await t.page.mouse.move(r[0], r[1]); await t.page.mouse.down(); await t.page.waitForTimeout(650); await t.page.mouse.up(); await t.page.waitForTimeout(400); };
   const a = await look();
   check("Train has no type bar on the screen, Muscle in the app orange whatever the style", !a.bar && (!a.acc || a.acc.toUpperCase() === "#FF5A1F"), a);
-  check("a one-time hint says to hold Train", await t.page.evaluate(() => /Hold Train/.test(document.querySelector(".holdh")?.textContent || "")));
+  check("a one-time hint says to hold Train", await t.page.evaluate(() => /Hold Train/.test(document.querySelector(".holdn")?.textContent || "")));
   await hold(); const m = await look();
   check("holding Train opens all six types, Muscle ringed", m.menu === "Muscle*,Strength,Cardio,Calisthenics,Hybrid,Conditioning", m);
   check("every icon in the menu has the colour of the open type (Muscle orange; the open type is a filled circle)", await t.page.evaluate(() => [...document.querySelectorAll(".holdm a:not(.on) b")].every(b => getComputedStyle(b).color === "rgb(255, 90, 31)")));

@@ -1,0 +1,1 @@
+Small phones: the Train top folds as you scroll, and names and scores are no longer cut.
