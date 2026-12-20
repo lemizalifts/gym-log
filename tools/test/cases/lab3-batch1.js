@@ -2,7 +2,7 @@
 const { open } = require("../lib.js");
 let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail++; };
 (async () => {
-  const h = await open({ hash: "#train" });
+  const h = await open({ hash: "#train", now: "2026-12-19T10:00:00" });   // a training day: a Rest row today has no glow (Kyle 20 Dec, train-plan-20dec.js)
   await h.page.waitForTimeout(800);
   await h.ev('tEnd = Date.now() + 60000; tTot = 60000; $("timer").classList.add("on", "keep"); tick(); 1');
   const end0 = +(await h.ev("tEnd"));
@@ -17,9 +17,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   await h.page.waitForTimeout(500);
   await h.ev('$("timer").classList.remove("on", "keep"); clearInterval(tInt); location.hash = "#plan"; 1'); await h.page.waitForTimeout(900);
   const g = await h.page.evaluate(() => { const t = document.querySelector(".dayrow.today"), o = document.querySelector(".dayrow:not(.today)"); return t ? { an: getComputedStyle(t).animationName, sh: getComputedStyle(t).boxShadow, osh: o ? getComputedStyle(o).boxShadow : "none", n: document.querySelectorAll(".dayrow.today").length } : null; });
-  // Kyle 20 Dec: a Rest row today has no glow (it looked like a button); a training day today keeps it. The test has no fixed clock.
-  const rest = await h.page.evaluate(() => !!document.querySelector(".dayrow.today.rest"));
-  ok(g && g.n === 1 && (rest ? g.an === "none" && g.sh === "none" : g.an === "dayLit" && g.sh !== "none"), "today's row in the plan has the glow, a Rest row today has none");
+  ok(g && g.n === 1 && g.an === "dayLit" && g.sh !== "none", "today's row in the plan has the glow");
   ok(g && g.osh === "none", "other days have no glow");
   ok(!h.errs.length, "no page errors " + h.errs.join(" | "));
   await h.page.screenshot({ path: "/tmp/b1.png" });

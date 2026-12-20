@@ -20,25 +20,35 @@ const sw = (h, m) => h.page.evaluate(m => { const b = document.createElement('bu
   check('Back to Muscle goes back to the plan', await h.ev(`settings.trMode === "lift" && !document.querySelector('.trempty')`));
   await sw(h, 'body'); await h.page.waitForTimeout(300);
   await h.page.evaluate(() => document.querySelector('[data-act=trbuild]').click()); await h.page.waitForTimeout(500);
-  check('Build a bodyweight block opens the builder on Bodyweight only', await h.ev(`location.hash === "#plan/build" && pb.o.kit === "bw" && !!document.querySelector('[data-pb=kit] .on[data-v=bw]')`));
+  check('Build a bodyweight block opens the builder on Bodyweight only, calisthenics style', await h.ev(`location.hash === "#plan/build" && pb.o.kit === "bw" && pb.o.style === "body" && !!document.querySelector('[data-pb=kit] .on[data-v=bw]')`));
+  await h.page.evaluate(() => location.hash = '#train'); await sw(h, 'str'); await h.page.waitForTimeout(300);
+  await h.page.evaluate(() => document.querySelector('[data-act=trbuild]').click()); await h.page.waitForTimeout(500);
+  check('Strength opens a fresh builder (no Bodyweight left over)', await h.ev(`location.hash === "#plan/build" && pb.o.kit === "full" && !pb.o.style`));
+  await h.ev(`settings.cardioPlan = true`); await h.page.evaluate(() => location.hash = '#train'); await sw(h, 'iron'); await h.page.waitForTimeout(300);
+  check('Hybrid not picked: empty card even with a cardio plan', await h.ev(`!!document.querySelector('.trempty')`));
+  // a planned session tapped in Plan › Week opens on Muscle, not on the empty card
+  await h.page.evaluate(() => location.hash = '#plan/week'); await h.page.waitForTimeout(500);
+  await h.page.evaluate(() => document.querySelector('.dayrow[data-act=totrain]').click()); await h.page.waitForTimeout(500);
+  check('a session tapped in Plan opens on Muscle', await h.ev(`location.hash === "#train" && settings.trMode === "lift" && !document.querySelector('.trempty') && !!document.querySelector('#deck, .sdone')`));
   await sw(h, 'lift');
   // Plan › Week: today's Rest row has no glow
   await h.page.evaluate(() => location.hash = '#plan/week'); await h.page.waitForTimeout(500);
   const r = await h.page.evaluate(() => { const e = document.querySelector('.dayrow.rest.today'), cs = e && getComputedStyle(e); return e && { sh: cs.boxShadow, an: cs.animationName, t: e.querySelector('.st').textContent }; });
   check('today Rest row: no glow, no pulse, a Today tag', r && r.sh === 'none' && r.an === 'none' && r.t === 'Today', r);
-  // Plan › Program: every card shows as many exercises as the shortest day, the rest behind a button
+  // Plan › Program: every card shows as many exercises as the shortest day; 2 or more extra go behind a button
+  await h.ev(`(() => { const d = rows.filter(x => x.week === 1 && x.day === "D2"); d.slice(3).forEach(x => rows.splice(rows.indexOf(x), 1)); })()`);
   await h.page.evaluate(() => location.hash = '#plan/program'); await h.page.waitForTimeout(600);
   const p = await h.ev(`(() => { const cs = [...document.querySelectorAll('.dkc')]; return { vis: cs.map(c => [...c.querySelectorAll('ol:not([hidden]) li')].length), all: cs.map(c => c.querySelectorAll('li').length), btn: cs.map(c => c.querySelector('[data-act=dkmore]')?.textContent || '') }; })()`);
   const cut = Math.max(3, Math.min(...p.all));
-  check('each day card shows the shortest day\'s count', p.vis.every(n => n === cut), p);
-  check('longer days say how many more', p.all.every((n, k) => n > cut ? p.btn[k] === `and ${n - cut} more exercise${n - cut === 1 ? '' : 's'}` : !p.btn[k]), p.btn);
+  check('each day card shows the shortest day\'s count, or all when only 1 more', p.all.every((n, k) => p.vis[k] === (n > cut + 1 ? cut : n)), p);
+  check('longer days say how many more', p.all.some(n => n > cut + 1) && p.all.every((n, k) => n > cut + 1 ? p.btn[k] === `and ${n - cut} more exercises` : !p.btn[k]), p.btn);
   await h.page.evaluate(() => document.querySelector('[data-act=dkmore]').click());
-  const o = await h.ev(`(() => { const b = document.querySelector('[data-act=dkmore]'), c = b.closest('.dkc'); return { n: [...c.querySelectorAll('ol:not([hidden]) li')].length, a: b.getAttribute('aria-expanded'), t: b.textContent }; })()`);
-  check('the button opens the rest of the day', o.a === 'true' && o.t === 'Show fewer', o);
+  const o = await h.ev(`(() => { const b = document.querySelector('[data-act=dkmore]'), c = b.closest('.dkc'); return { n: [...c.querySelectorAll('ol:not([hidden]) li')].length, all: c.querySelectorAll('li').length, a: b.getAttribute('aria-expanded'), t: b.textContent }; })()`);
+  check('the button opens the rest of the day', o.n === o.all && o.a === 'true' && o.t === 'Show fewer', o);
   // caffeine: None today writes 0 and counts Last caffeine as done
   await h.page.evaluate(() => location.hash = '#today'); await h.page.waitForTimeout(600);
   const n0 = await h.ev(`secCount(tDay, "day")[0]`);
   await h.page.evaluate(() => document.querySelector('[data-act=nocaf]').click()); await h.page.waitForTimeout(300);
   const c = await h.ev(`({ q: dval(tDay, "Q"), n: secCount(tDay, "day")[0], sk: document.querySelector('.f[data-col=R]')?.classList.contains('skipped'), b: !!document.querySelector('[data-act=nocaf]') })`);
-  check('None today: caffeine 0, Last caffeine done, button gone', c.q === '0' && c.n === n0 + 2 && c.sk && !c.b, { n0, c });
+  check('None: caffeine 0, Last caffeine done, button gone', c.q === '0' && c.n === n0 + 2 && c.sk && !c.b, { n0, c });
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); })();

@@ -1062,7 +1062,7 @@ function field(i, f) {
   const im = type === "int" ? "numeric" : (type === "text" || type === "time") ? "text" : "decimal";
   const extra = [];
   if (o.auto) { const a = dval(i, o.auto); if (a !== "") extra.push(`${o.autoL}: <b>${esc(a)}</b>`); }
-  if (col === "Q" && v === "") extra.push(`<button type="button" class="linkbtn nocaf" data-act="nocaf">None today</button>`);
+  if (col === "Q" && v === "") extra.push(`<button type="button" class="linkbtn nocaf" data-act="nocaf">None</button>`);
   if (o.target) { const t = tgt(o.target); if (t !== "") extra.push(`${o.targetL || "Target"}: <b>${esc(isFinite(t) && String(t).trim() !== "" ? (+t).toLocaleString("en-GB") : t)}</b>`); }
   if (type === "text") ctl = `<input id="${id}" type="text" class="txt" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">`;
   else if (type === "time") ctl = `<input id="${id}" type="time" data-col="${col}" data-type="${type}" value="${esc(v)}">`;
@@ -4962,7 +4962,7 @@ document.addEventListener("click", async ev => {
   if (act === "dtoday") { tDay = null; render(); return; }
   if (act === "moghostx") { ls.set("gl.moGhostX", dayKey(tDay)); b.closest(".mo-ghost")?.remove(); return; }
   if (act === "dprev" || act === "dnext") { tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
-  if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; curEx = 0; return; }
+  if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; curEx = 0; if (!trInPlan()) { settings.trMode = "lift"; saveSettings(); } return; }   // a planned session opens on Muscle, not on a type the plan has none of
   const fc = b.closest(".f .chips[data-col]");
   if (fc) { const was = b.classList.contains("on"); fc.querySelectorAll("button").forEach(z => z.classList.remove("on")); if (!was) b.classList.add("on"); queueCell(fc.dataset.col, was ? "" : b.dataset.v, fc.closest(".f")); return; }
   // me
@@ -4979,7 +4979,7 @@ document.addEventListener("click", async ev => {
     l.splice(a, 1); l.splice(c, 0, b.dataset.v); prioDraft = l; haptic("tick"); const y = scrollY; render(); scrollTo(0, y); return; }
   if (act === "priocancel") { prioDraft = null; render(); return; }
   if (act === "priosave") { if (!prioDraft) return; settings.priority = prioDraft.slice(); prioDraft = null; saveSettings(); ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { pri: pbPri(settings.priority).slice(0, 3) })); pb = null; render(); if (token()) refresh(true).then(() => { if (route === "me") render(); }).catch(() => {}); return; }
-  if (act === "trbuild") { pb = { o: Object.assign(pbDefaults(), { kit: b.dataset.kit }), plan: null }; location.hash = "#plan/build"; return; }
+  if (act === "trbuild") { pb = { o: Object.assign(pbDefaults(), { kit: b.dataset.kit, style: b.dataset.sty || "" }), plan: null }; location.hash = "#plan/build"; return; }
   if (act === "nocaf") { const el = $("f_Q"); if (!el || tDay == null) return; el.value = "0"; queueCell("Q", "0", el.closest(".f")); render(); return; }
   if (act === "dkmore") { const m = b.previousElementSibling, open = m.hidden; m.hidden = !open; b.setAttribute("aria-expanded", open); const n = m.children.length;
     b.textContent = open ? "Show fewer" : `and ${n} more exercise${n === 1 ? "" : "s"}`; return; }
@@ -8455,12 +8455,12 @@ let dkMove = null;
 function dayDeck(w, codes) {
   const p0 = planFor(today0()), tc = codes.find(c => p0 && p0.code === c && p0.week === w);
   /* Kyle 20 Dec: every day card is as short as the day with the fewest exercises. A longer day shows that many and an
-     "and N more exercises" button that opens the rest, so short days have no empty space under their last exercise. */
+     "and N more exercises" button (only for 2 or more: the button is as tall as one exercise) that opens the rest, so short days have no empty space under their last exercise. */
   const cut = Math.max(3, Math.min(...codes.map(c => dayRows(w, c).length).filter(n => n > 0)));
   const li = x => `<li><button type="button" class="dkx" data-dkx="${x.r}" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button><span>${x.sets} × ${esc(String(x.reps))}</span></li>`;
   const card = (c, k) => { const rs = dayRows(w, c), sets = rs.reduce((a, x) => a + (x.sets || 0), 0), mins = Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec((prog[x.plain] || {}).rest) / 60 + 0.75), 0)) / 5) * 5, nm = (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(" - ")[0];
     return `<section class="dkc${c === tc ? " today" : ""}" data-dkc="${esc(c)}" aria-label="${esc(w === 0 ? INTRO[c][0] : wdName(c))}, ${esc(nm)}"><div class="dkn">${k + 1}/${codes.length}</div><div class="dkd">${w === 0 ? INTRO[c][0] : wdName(c)}</div><div class="dks">${esc(nm)}${c === tc ? " · today" : ""}</div>
-      <ol>${rs.slice(0, cut).map(li).join("")}</ol>${rs.length > cut ? `<ol class="dkmore" start="${cut + 1}" hidden>${rs.slice(cut).map(li).join("")}</ol><button type="button" class="linkbtn dkmorebtn" data-act="dkmore" aria-expanded="false">and ${rs.length - cut} more exercise${rs.length - cut === 1 ? "" : "s"}</button>` : ""}
+      <ol>${rs.slice(0, rs.length > cut + 1 ? cut : rs.length).map(li).join("")}</ol>${rs.length > cut + 1 ? `<ol class="dkmore" start="${cut + 1}" hidden>${rs.slice(cut).map(li).join("")}</ol><button type="button" class="linkbtn dkmorebtn" data-act="dkmore" aria-expanded="false">and ${rs.length - cut} more exercise${rs.length - cut === 1 ? "" : "s"}</button>` : ""}
       <div class="dkf"><span>${rs.length} exercises</span><span>${sets} sets</span><span>about ${mins} min</span></div></section>`; };
   const on = tc || codes[0];
   return `<div class="dkpick" id="dkpick" role="tablist" aria-label="Days">${codes.map((c, k) => `<button type="button" role="tab" data-dkgo="${k}" class="${c === on ? "on" : ""}" aria-selected="${c === on}">${w === 0 ? INTRO[c][0] : wdName(c)}<small>${esc((w === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(" - ")[0])}</small></button>`).join("")}</div>
@@ -9432,7 +9432,7 @@ document.addEventListener("click", async ev => {
   if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = null; return render(); }
   const plan = b.dataset.act === "pbuse" ? pb && pb.plan : imp && imp.plan, out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
   b.disabled = true; b.textContent = "Saving…";
-  try { const warn = await writePlan(plan); haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { imp = null; location.hash = "#plan/week"; }, 900); }
+  try { const warn = await writePlan(plan); if (b.dataset.act === "pbuse" && pb.o.style === "body" && !(settings.styles || []).includes("body")) { settings.styles = [...(settings.styles || []), "body"]; saveSettings(); } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { imp = null; location.hash = "#plan/week"; }, 900); }
   catch (e) { out.textContent = e.msg || ("Could not save: " + (e.code || "error")); b.disabled = false; b.textContent = "Try again"; }
 }, true);
 /* ================= Block builder (roadmap 27 + 28) =================
@@ -10050,16 +10050,16 @@ const trType = () => TR_TYPES.find(t => t[0] === settings.trMode) || TR_TYPES[0]
 const trCardio = () => settings.trMode === "cardio";
 /* Kyle 20 Dec: Strength, Calisthenics, Hybrid or Conditioning that the person did not pick (Me › Profile, or setup) is not
    in their plan, so Train says so and offers a way to build it, instead of showing their lifting session or its recap.
-   Muscle is the lifting plan itself and Cardio is a log, so both always open as before. Hybrid = lifting + a cardio plan. */
+   Muscle is the lifting plan itself and Cardio is a log, so both always open as before. */
 const trInPlan = () => { const t = trType(), st = settings.styles || [];
-  return t[0] === "lift" || t[0] === "cardio" || st.includes(t[1]) || (t[0] === "iron" && rows.length > 0 && !!cardioGoal()); };
+  return t[0] === "lift" || t[0] === "cardio" || st.includes(t[1]); };
 const TR_EMPTY = {
-  str: ["Strength training is heavy squat, bench press and deadlift work at low reps.", "Your logged squats, bench presses and deadlifts still count toward the estimated maxes above.",
-    `<a class="btn full" href="#plan/build">Build a Strength block</a><a class="btn alt full" href="#progress/pl">See your squat, bench and deadlift</a>`],
+  str: ["Strength training is heavy squat, bench press and deadlift work at low reps. Your logged squats, bench presses and deadlifts still count in Progress › SBD.", "The block builder uses 5 to 8 reps on the big lifts when your goal in Me › Profile is Get stronger without Build muscle.",
+    `<button type="button" class="btn full" data-act="trbuild" data-kit="full">Open the block builder</button><a class="btn alt full" href="#progress/pl">See your SBD numbers</a>`],
   body: ["Calisthenics is training with your body weight: pull-ups, dips, push-ups and holds.", "The block builder can make a block with bodyweight exercises only.",
-    `<button type="button" class="btn full" data-act="trbuild" data-kit="bw">Build a bodyweight block</button>`],
-  iron: ["Hybrid is lifting and running in one plan, for example for a fitness race.", "Hybrid uses your lifting plan and a cardio plan. Add a cardio plan and Hybrid shows both here.",
-    `<a class="btn full" href="#plan/cardio">Add a cardio plan</a>`],
+    `<button type="button" class="btn full" data-act="trbuild" data-kit="bw" data-sty="body">Build a bodyweight block</button>`],
+  iron: ["Hybrid is lifting and running in one plan, for example for a fitness race.", "The app has no Hybrid screen yet. Your lifting is under Muscle and your runs are under Cardio, and a cardio plan sets your weekly minutes.",
+    `<a class="btn full" href="#plan/cardio">Open the cardio plan</a>`],
   grind: ["Conditioning is short hard rounds: HIIT, circuits and bootcamp.", "The app cannot build Conditioning plans yet. You can log a hard session as cardio, with its time and effort.",
     `<button type="button" class="btn full" data-trsw="cardio">Log a session as cardio</button>`]
 };
