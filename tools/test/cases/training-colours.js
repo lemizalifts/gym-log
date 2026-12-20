@@ -76,7 +76,7 @@ check("the gradient ends run light to dark in colour order", CVO.split(",").ever
     let gap = 99; for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) { const dx = Math.max(b[j].left - b[i].right, b[i].left - b[j].right), dy = Math.max(b[j].top - b[i].bottom, b[i].top - b[j].bottom); gap = Math.min(gap, Math.max(dx, dy)); }
     return { in: a.every(r => r.left >= 0 && r.right <= innerWidth), big: a.every(r => r.width >= 44 && r.height >= 44), gap: Math.round(gap), step: Math.round(b[1].left - b[0].left) }; });
   check("320 px: all six inside the screen and at least 44 px", geo.in && geo.big, geo);
-  check("the circles are closer than before (80 px apart, was 86) and still do not touch", geo.step === 80 && geo.gap >= 8, geo);
+  check("the circles are closer than before (76 px apart since RW119, was 80) and still do not touch", geo.step === 76 && geo.gap >= 8, geo);
   await w.browser.close();
 
   // ---- 5. PC: the type bar, every button

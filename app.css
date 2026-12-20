@@ -2327,17 +2327,21 @@ html[data-motion=less] .privline.pcard{transition:none}
 .holds{position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.55);opacity:0;transition:opacity .2s}.holds.on{opacity:1}
 nav.tabs.holdup{z-index:61}nav.tabs.holdup a:not(.held){opacity:.28;pointer-events:none;transition:opacity .2s}
 .holdm{position:fixed;z-index:62;width:0;height:0}
-.holdm a{position:absolute;left:-36px;bottom:0;width:72px;display:grid;justify-items:center;gap:6px;color:#fff;text-decoration:none;font:600 12px/1.15 Inter,system-ui,sans-serif;text-align:center;opacity:0;transform:translate(0,30px) scale(.4);transition:opacity .16s,transform .32s cubic-bezier(.34,1.5,.5,1);-webkit-tap-highlight-color:transparent}
-.holdm a b{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--orange,#FF5A1F)}
-.holdm svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.holdm.on a{opacity:1}.holdm.on a:nth-child(1){transform:translate(-48px,-6px)}.holdm.on a:nth-child(2){transform:translate(48px,-6px);transition-delay:.06s}
+.holdm a{position:absolute;left:-32px;top:-58px;width:64px;display:grid;justify-items:center;align-content:start;gap:3px;color:#fff;text-decoration:none;font:600 12px/1.15 Inter,system-ui,sans-serif;text-align:center;opacity:0;transform:translate(0,30px) scale(.4);transition:opacity .16s,transform .32s cubic-bezier(.34,1.5,.5,1);-webkit-tap-highlight-color:transparent}
+.holdm a b{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--orange,#FF5A1F)}
+.holdm svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* RW119 look B (Kyle 20 Dec): 44 px circles, 76 px apart, the row 12 px nearer the tab bar; the shadow stays 3px 3px (Kyle 19:15).
+   Every menu hangs from the same line (top:-58px), so a two-line name never lifts its circle out of the row. Names sit on a dark pill:
+   at this size they come close to page text behind the shade */
+.holdm a span{padding:1px 6px;border-radius:6px;background:rgb(0 0 0/.6)}
+.holdm a[data-hgo=checkout] span{white-space:nowrap}   /* not "Check-" over "out"; the pill is wider than its 64 px link and still clears its neighbours */
+.holdm.on a{opacity:1}.holdm.on a:nth-child(1){transform:translate(-38px,0)}.holdm.on a:nth-child(2){transform:translate(38px,0);transition-delay:.06s}
 .holdm a:focus-visible b{outline:3px solid var(--orange,#FF5A1F);outline-offset:2px}
 .holdm[data-ptr] a:focus-visible b{outline:none}
 /* RW120: one, two or three task shortcuts; Kyle's traced Log protein icon is filled, not stroked, and a little bigger to read */
-.holdm.n1.on a:nth-child(1){transform:translate(0,-6px)}
-.holdm.n3.on a:nth-child(1){transform:translate(-80px,-6px)}.holdm.n3.on a:nth-child(2){transform:translate(0,-6px);transition-delay:.04s}.holdm.n3.on a:nth-child(3){transform:translate(80px,-6px);transition-delay:.08s}
-.holdm:is(.n1,.n2,.n3) a{bottom:auto;top:-78px}   /* a two-line name must not lift its circle out of the row */
-.holdm svg.hi-protein{width:36px;height:36px}.holdm svg .hfill{fill:currentColor;stroke:none}
+.holdm.n1.on a:nth-child(1){transform:translate(0,0)}
+.holdm.n3.on a:nth-child(1){transform:translate(-76px,0)}.holdm.n3.on a:nth-child(2){transform:translate(0,0);transition-delay:.04s}.holdm.n3.on a:nth-child(3){transform:translate(76px,0);transition-delay:.08s}
+.holdm svg.hi-protein{width:28px;height:28px}.holdm svg .hfill{fill:currentColor;stroke:none}
 .holdh{position:fixed;left:50%;bottom:calc(var(--tabh) + 12px);z-index:41;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);font:600 13px Inter,system-ui,sans-serif;padding:8px 12px;border-radius:999px;white-space:nowrap;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
 .holdh.on{opacity:1;transform:translate(-50%,0)}
 .holdg{position:fixed;left:16px;right:16px;top:28%;z-index:63;text-align:center;color:#fff;font:600 16px/1.35 Inter,system-ui,sans-serif;opacity:0;transition:opacity .25s;pointer-events:none}
@@ -2478,13 +2482,13 @@ html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.
 
 /* Train types on the held Train tab (Kyle 19 Dec 21:20): six in two rows of three; every icon in the open type's colour */
 .holdm a[data-trsw] b{color:var(--sc)}.holdm a[data-trsw] b svg[fill=currentColor]{fill:currentColor;stroke:none}
-/* the open type is a filled circle; labels sit on a dark pill so page text behind them does not collide (impeccable critique);
-   80 px columns and 92 px rows: closer than before (86 and 98), circles still 22 px apart side by side (Kyle 21:32) */
-.holdm a[data-trsw]{width:78px;left:-39px}.holdm a:focus{outline:none}
-.holdm a[data-trsw] span{padding:1px 6px;border-radius:6px;background:rgb(0 0 0/.6);white-space:nowrap}
+/* the open type is a filled circle; one-line names on the dark pill. RW119: 76 px columns (Calisthenics and Conditioning still
+   clear Hybrid) and 72 px rows, so the top row's names clear the circles under them */
+.holdm a:focus{outline:none}
+.holdm a[data-trsw] span{white-space:nowrap}
 .holdm a[data-trsw].on b{background:var(--sc);color:var(--card);border-color:var(--sc);box-shadow:3px 3px 0 var(--ink)}
-.holdm.six.on a:nth-child(1){transform:translate(-80px,-98px)}.holdm.six.on a:nth-child(2){transform:translate(0,-98px);transition-delay:.03s}.holdm.six.on a:nth-child(3){transform:translate(80px,-98px);transition-delay:.06s}
-.holdm.six.on a:nth-child(4){transform:translate(-80px,-6px);transition-delay:.09s}.holdm.six.on a:nth-child(5){transform:translate(0,-6px);transition-delay:.12s}.holdm.six.on a:nth-child(6){transform:translate(80px,-6px);transition-delay:.15s}
+.holdm.six.on a:nth-child(1){transform:translate(-76px,-72px)}.holdm.six.on a:nth-child(2){transform:translate(0,-72px);transition-delay:.03s}.holdm.six.on a:nth-child(3){transform:translate(76px,-72px);transition-delay:.06s}
+.holdm.six.on a:nth-child(4){transform:translate(-76px,0);transition-delay:.09s}.holdm.six.on a:nth-child(5){transform:translate(0,0);transition-delay:.12s}.holdm.six.on a:nth-child(6){transform:translate(76px,0);transition-delay:.15s}
 
 /* TT13 (Kyle 19 Dec 22:00): the type chip at the top of Train, the Strength SBD card, and the Cardio minutes in Progress */
 .trr{display:flex;flex-direction:column;align-items:flex-end;flex:none}
