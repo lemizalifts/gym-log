@@ -18,6 +18,7 @@ const { open, check, logSet } = require('../lib.js');
   await logSet(g, last[0], last[1], 8, 2, 50); await g.page.waitForTimeout(1500);
   // 1.219.0 (Kyle 19 Dec, FK3; deliberate spec change): the last planned set shows the Plan done bar; Finish opens the done screen
   const bar = await g.page.evaluate(() => !!document.querySelector('.fkbar') && !document.querySelector('.sdone')); check('last planned set saved: the Plan done bar shows on Train', bar, bar);
-  await g.page.click('.fkbar [data-act=finish]'); await g.page.waitForTimeout(600);
-  const d2 = await g.page.evaluate(() => !!document.querySelector('.sdone')); check('Finish on the bar shows the done screen', d2, d2);
+  // RW123 (Kyle 20 Dec, deliberate spec change): the bar's Finish button is now a "Slide to finish" slider; Enter on it finishes too
+  await g.page.focus('.fkbar .fkslide'); await g.page.keyboard.press('Enter'); await g.page.waitForTimeout(1300);
+  const d2 = await g.page.evaluate(() => !!document.querySelector('.sdone')); check('Slide to finish on the bar shows the done screen', d2, d2);
   check('no errors (2)', !g.errs.length, g.errs.slice(0, 3)); await g.browser.close(); })();

@@ -2170,6 +2170,17 @@ html.restday:not([data-skin]) .tprog{background:var(--card);border:2px solid var
 .tslot>details.sec>summary{flex-wrap:wrap}.tslot>details.sec>summary{position:relative}.tslot>details.sec>summary .tick{position:absolute;width:1px;min-width:0;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}
 .tnote{display:flex;align-items:center;gap:10px;flex:0 0 100%;margin:10px 0 -2px;padding:10px 0 0;border-top:1.5px solid var(--line);color:var(--ink);text-decoration:none;font-size:13.5px;line-height:1.3;font-weight:400}
 .plancard .tnote{grid-column:1/-1;width:100%;margin:10px 0 -4px}
+/* RW122 look B: the week goal, one line in #6CDA4B (bar on the left, light tint). #6CDA4B is 1.6:1 on the light card, so the text is ink.
+   All text states share one grid cell and the check keeps its slot: the height never changes while a dot fills. */
+.wkgoal{--g:#6CDA4B;display:grid;grid-template-columns:auto minmax(0,1fr) 16px;align-items:center;gap:10px;grid-column:1/-1;width:100%;box-sizing:border-box;margin-top:10px;padding:8px 10px;font-size:14px;line-height:20px;font-weight:600;text-align:left;color:var(--ink);border-left:4px solid var(--g);border-radius:0 6px 6px 0;background:color-mix(in srgb,var(--g) 18%,var(--card));transition:background-color .4s}
+.wkgoal.done{background:color-mix(in srgb,var(--g) 30%,var(--card))}
+.wkgoal .gd{display:inline-flex;gap:5px;align-items:center;font-style:normal}
+.wkgoal .gd i{width:11px;height:11px;border-radius:50%;border:2px solid light-dark(#121212,var(--g));box-sizing:border-box}.wkgoal .gd i.on{background:var(--g)}
+.wkgoal .ck{display:grid;place-items:center;color:light-dark(#121212,var(--g));font-style:normal;visibility:hidden}.wkgoal.done .ck{visibility:visible}
+.wkgoal .st{display:grid;min-width:0}.wkgoal .st>span{grid-area:1/1;visibility:hidden;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wkgoal .st>span.on{visibility:visible}
+.wkgoal{container-type:inline-size}.wkgoal .wgs{display:none}
+.wkgoal.many .gd{gap:3px}.wkgoal.many .gd i{width:8px;height:8px;border-width:1.5px}
+@container (max-width:259px){.wkgoal.many .wgl{display:none}.wkgoal.many .wgs{display:inline}}
 .tnote span{flex:1;min-width:0}.tnote b{display:block;font-weight:600}.tnote em{font-style:normal;color:var(--mut);font-size:12.5px}
 .tnote::before{content:"";flex:none;width:8px;height:8px;border-radius:2px;background:var(--sc)}
 .tnote>i{font-style:normal;color:var(--mut)}
@@ -2247,7 +2258,19 @@ html.wksl{overflow-x:clip}
 .evxr b{font-weight:600;font-size:14.5px}.evxr .evgr{margin:0;white-space:nowrap}.evxr .sub{font-size:13.5px}.evwhy{color:var(--mut)}
 /* FK3 bar after the last planned set (1.219.0) */
 .fkbar{position:sticky;margin:0 12px;bottom:calc(var(--tabh) + 10px);z-index:40;background:var(--ink);color:var(--bg);border-radius:16px;padding:12px 14px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
-.fkbar p{margin:0 0 10px;font-size:13.5px;line-height:1.4}.fkb{display:flex;gap:8px}.fkb .btn{flex:1;margin:0;padding:9px 6px;font-size:12.5px}
+.fkbar p{margin:0;font-size:14px;line-height:1.4}.fkb{display:flex;gap:8px;margin-top:8px}.fkb .btn{flex:1;margin:0;padding:9px 6px;font-size:12.5px}
+/* RW123 look A: Add an exercise (left) and a narrower Slide to finish (right), 48 px tall, 8 px under the sentence.
+   The label sits between the knob and the right edge, never under the knob; it is 16 px under 400 px, and 15 px with a narrower knob under 360 px. */
+.fkrow{display:flex;gap:8px;align-items:stretch;margin-top:8px}
+.fkadd{flex:1;min-width:0;margin:0!important;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:48px!important;min-height:48px;padding:0 8px!important;font-size:14px!important;line-height:1.15;white-space:normal;text-align:left}.fkadd svg{flex:none}
+.fkslide{--d:0px;--kw:46px;position:relative;flex:1.6;min-width:0;height:48px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);box-shadow:3px 3px 0 var(--red);box-sizing:border-box}
+.fkslide .fill{position:absolute;left:0;top:0;bottom:0;width:calc(var(--d) + var(--kw) + 6px);background:color-mix(in srgb,var(--red) 30%,var(--card))}
+.fkslide .tx{position:absolute;top:0;bottom:0;left:calc(var(--kw) + 8px);right:6px;display:grid;place-items:center;font:700 18px/1 "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;opacity:calc(1 - var(--p,0) * 1.4)}
+.fkslide .k{position:absolute;left:4px;top:4px;z-index:2;display:grid;place-items:center;width:var(--kw);height:36px;border-radius:4px;background:var(--red);color:#121212;border:2px solid #121212;font-style:normal;cursor:grab;box-sizing:border-box}
+.fkslide.drag .k{cursor:grabbing}.fkslide:focus-visible{outline:3px solid var(--blu);outline-offset:2px}
+.fkslide.done .fill{width:100%;background:var(--red)}.fkslide.done .tx{left:0;right:0;opacity:1}.fkslide.done .k{opacity:0;transition:opacity .2s}
+@media (max-width:399px){.fkslide .tx{font-size:16px;letter-spacing:.03em}}
+@media (max-width:359px){.fkslide{--kw:40px}.fkslide .tx{font-size:15px;letter-spacing:.01em;right:4px}}
 body:has(.timer.on) .fkbar{bottom:calc(var(--tabh) + 90px)}
 .pnsw{justify-self:end;font-size:13px;color:var(--mut)}.pnsum{margin:0;padding-left:18px;display:grid;gap:8px}
 .pnwait{display:grid;gap:10px;padding:6px 0}.pnwait i{display:block;height:12px;border-radius:6px;background:var(--line);animation:pnp .5s ease-in-out infinite alternate}.pnwait i:nth-child(2){width:85%}.pnwait i:nth-child(3){width:60%}@keyframes pnp{to{opacity:.35}}

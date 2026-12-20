@@ -14,7 +14,8 @@ const { open, check } = require('../lib.js');
   const a = await st();
   check('every planned set saved: Train stays open with the bar, no recap', a.done && a.bar && a.deck, a);
   check('the week has a gap, so there is a coach pick', !!a.pick, a.pick);
-  check('the bar says the plan is done and names the coach pick', /^Plan done\./.test(a.text) && (a.pick ? a.text.includes('Coach pick:') && a.coach : a.text.includes('Every muscle')), a.text);
+  // RW123 (Kyle 20 Dec, deliberate spec change): with no muscle short the bar says "Your session is done." in place of "Plan done. Every muscle ..."
+  check('the bar says the plan is done and names the coach pick', a.pick ? /^Plan done\./.test(a.text) && a.text.includes('Coach pick:') && a.coach : /^Your session is done\. If you are up for it, you can add more to today's plan\.$/.test(a.text), a.text);
   if (a.pick) {
     await h.page.click('[data-act=fkcoach]'); await h.page.waitForTimeout(500);
     const b = await st();
@@ -26,10 +27,10 @@ const { open, check } = require('../lib.js');
     check('after the coach sets are saved, the gap is smaller, not raised by the new sets', c.bar && (!c.pick || c.pick.g !== a.pick.g || c.pick.short < a.pick.short), [a.pick, c.pick]);
   }
   await h.page.click('.fkbar [data-act=addex]'); await h.page.waitForTimeout(400);
-  check('Your own opens the exercise list', await h.ev('!!document.querySelector("#picker") && !document.querySelector("#picker").hidden'), '');
+  check('Add an exercise (was Your own) opens the exercise list', await h.ev('!!document.querySelector("#picker") && !document.querySelector("#picker").hidden'), '');
   await h.ev('closePicker()'); await h.page.waitForTimeout(300);
-  await h.page.click('.fkbar [data-act=finish]'); await h.page.waitForTimeout(600);
+  await h.page.focus('.fkbar .fkslide'); await h.page.keyboard.press('Enter'); await h.page.waitForTimeout(1300);   // RW123: Finish is the slider now
   const d = await st();
-  check('Finish opens the recap and the bar goes', !d.bar && !d.deck, d);
+  check('Slide to finish opens the recap and the bar goes', !d.bar && !d.deck, d);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
