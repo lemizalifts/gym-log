@@ -52,7 +52,7 @@ html.dsk[data-r=plan] #view>.card:has(.plist .dayrow){column-span:all}
 html.dsk .plist:has(.dayrow){display:grid;grid-template-columns:repeat(7,1fr);gap:10px;flex-direction:row}
 html.dsk .plist .dayrow{grid-template-columns:1fr;align-content:start;min-height:0;padding:12px;border:2px solid var(--line);border-radius:6px;gap:8px}
 html.dsk .plist .dayrow:first-child{border-top:2px solid var(--line)}
-html.dsk .plist .dayrow.today{border-color:var(--red)}
+html.dsk .plist .dayrow.today:not(.rest){border-color:var(--red)}
 html.dsk .dayrow:hover{border-color:var(--ink)}
 /* Me: search on top, sections in two columns, all open */
 html.dsk[data-r=me] #view{display:block;columns:2;column-gap:20px}

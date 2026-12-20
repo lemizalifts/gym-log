@@ -1062,6 +1062,7 @@ function field(i, f) {
   const im = type === "int" ? "numeric" : (type === "text" || type === "time") ? "text" : "decimal";
   const extra = [];
   if (o.auto) { const a = dval(i, o.auto); if (a !== "") extra.push(`${o.autoL}: <b>${esc(a)}</b>`); }
+  if (col === "Q" && v === "") extra.push(`<button type="button" class="linkbtn nocaf" data-act="nocaf">None today</button>`);
   if (o.target) { const t = tgt(o.target); if (t !== "") extra.push(`${o.targetL || "Target"}: <b>${esc(isFinite(t) && String(t).trim() !== "" ? (+t).toLocaleString("en-GB") : t)}</b>`); }
   if (type === "text") ctl = `<input id="${id}" type="text" class="txt" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">`;
   else if (type === "time") ctl = `<input id="${id}" type="time" data-col="${col}" data-type="${type}" value="${esc(v)}">`;
@@ -1075,7 +1076,9 @@ function field(i, f) {
 /* fields you never use can be hidden (Me › Check-in fields); fields you skip for one day still count as done */
 const hiddenF = c => (calmMode() && CALM_F.includes(c)) || (settings.hideF || []).includes(c) || (!settings.source && !hasWearable() && WEAR_ONLY.includes(c));   // no wearable answer yet: wearable boxes stay hidden
 const skipKey = i => "gl.skip." + i, skippedF = (i, c) => (ls.get(skipKey(i), []) || []).includes(c);
-function secCount(i, key) { const fs = fieldsOf(key, i).filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "text" && !hiddenF(f[0]));   /* free-text Notes are optional: they never count toward done */ return [fs.filter(f => dval(i, f[0]) !== "" || skippedF(i, f[0])).length, fs.length]; }
+function secCount(i, key) { const fs = fieldsOf(key, i).filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "text" && !hiddenF(f[0]));   /* free-text Notes are optional: they never count toward done */ return [fs.filter(f => dval(i, f[0]) !== "" || skippedF(i, f[0]) || noCaf(i, f[0])).length, fs.length]; }
+// Kyle 20 Dec (Feedback): on a day with no caffeine, "Last caffeine" has no answer, so 0 mg counts it as done
+const noCaf = (i, c) => c === "R" && dval(i, "Q") !== "" && num(dval(i, "Q")) === 0;
 
 /* TD1 (lab 2): a greeting by the time of day, written out letter by letter the first time in each part of the day */
 function greetLine() {
@@ -1156,7 +1159,7 @@ function viewToday() {
     if (vis.length && vis[vis.length - 1].length === 1) vis.pop();
     for (const f of vis) {
       if (f.length === 1) { flushBuf(); if (key === "morning" && f[0] === "Sleep (last night)") h += nightAsk(i); if (key === "day" && /wearable|Check-out/.test(f[0]) && !h.includes("nightfood", h.lastIndexOf("<details"))) h += nightFood(i); h += `<h3>${esc(f[0])}</h3>`; continue; }
-      let html = field(i, f); if (skippedF(i, f[0]) && dval(i, f[0]) === "") html = html.replace('class="f', 'class="f skipped');
+      let html = field(i, f); if ((skippedF(i, f[0]) || noCaf(i, f[0])) && dval(i, f[0]) === "") html = html.replace('class="f', 'class="f skipped');
       if (/class="f (wide)/.test(html)) { flushBuf(); h += html; } else buf.push(html);
     }
     flushBuf();
@@ -2968,6 +2971,7 @@ function viewTrain() {
   ls.set("gl.ui", { week, day, ex: curEx });
   applyMode();
   if (trCardio()) { trainHeader(); $("view").innerHTML = viewCardio(); gymSlot(); return; }   // the Cardio training type (hold menu or the PC bar)
+  if (!trInPlan()) { trEmptyHeader(); $("view").innerHTML = trEmptyHtml(); return; }   // Kyle 20 Dec: a type the plan has none of
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
@@ -4005,7 +4009,7 @@ function viewPlan() {
       const dt = new Date(base.getTime() + k * dayMs), c = w === 0 ? codes[k] : planFor(dt)?.code, isT = dt.getTime() === today0().getTime();
       const rs = c ? dayRows(w, c) : [], done = c && rs.length && sessFinished(w, c), some = c && rs.some(loggedSets);
       h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}${some ? (hl => hl ? `<small class="hl">${esc(hl)}</small>` : "")(sessHeadline(w, c)) : ""}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : ""}</span></a>`
-              : `<div class="dayrow rest ${isT ? "today" : ""}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>Rest</b><span class="st"></span></div>`;
+              : `<div class="dayrow rest ${isT ? "today" : ""}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>Rest</b><span class="st">${isT ? "Today" : ""}</span></div>`;   // Kyle 20 Dec: a rest day today is a plain row with a Today tag, no glow
     }
     h += `</div></section>`;
   } else if (sub === "program" && !DSK && codes.length) {
@@ -4975,6 +4979,10 @@ document.addEventListener("click", async ev => {
     l.splice(a, 1); l.splice(c, 0, b.dataset.v); prioDraft = l; haptic("tick"); const y = scrollY; render(); scrollTo(0, y); return; }
   if (act === "priocancel") { prioDraft = null; render(); return; }
   if (act === "priosave") { if (!prioDraft) return; settings.priority = prioDraft.slice(); prioDraft = null; saveSettings(); ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { pri: pbPri(settings.priority).slice(0, 3) })); pb = null; render(); if (token()) refresh(true).then(() => { if (route === "me") render(); }).catch(() => {}); return; }
+  if (act === "trbuild") { pb = { o: Object.assign(pbDefaults(), { kit: b.dataset.kit }), plan: null }; location.hash = "#plan/build"; return; }
+  if (act === "nocaf") { const el = $("f_Q"); if (!el || tDay == null) return; el.value = "0"; queueCell("Q", "0", el.closest(".f")); render(); return; }
+  if (act === "dkmore") { const m = b.previousElementSibling, open = m.hidden; m.hidden = !open; b.setAttribute("aria-expanded", open); const n = m.children.length;
+    b.textContent = open ? "Show fewer" : `and ${n} more exercise${n === 1 ? "" : "s"}`; return; }
   if (act === "trtype") { if (isDsk()) $("trsw")?.querySelector(".on")?.focus(); else { const tb = $("tabs")?.querySelector("a[data-r=train]"); if (tb) holdOpen(tb); } return; }
   if (act === "cdplan") { settings.cardioPlan = b.dataset.v === "1"; if (!settings.cardioPlan && settings.trMode === "cardio") settings.trMode = "lift"; saveSettings(); haptic("tap"); render(); return; }
   if (act === "goaltog") { const g = new Set(settings.goals || []), v = b.dataset.v; g.has(v) ? g.delete(v) : (g.add(v), ["cardio", "fitness", "health"].includes(v) && delete settings.cardioPlan); settings.goals = [...g]; saveSettings(); nutriApply(); render(); return; }
@@ -5811,13 +5819,12 @@ function pfxScan(root) {
     pfxPlay(cv, name, o, { ramp: ramp || "", scale: +sc || 1, smooth: sm === "1", loop: cv.dataset.loop === "1", onEnd: () => { if (cv.dataset.once === "1") cv.remove(); } }); });
 }
 /* PX8, PX9: a fire beside the session streak. It grows with the streak; from 30 it is a brazier. No fire under 2 (a broken streak shows nothing). */
-/* PX33: on a rest day the Train tab is iced over; it thaws on the next training day. */
+/* PX33: on a rest day the Train tab is iced over; it thaws on the next training day. Kyle 20 Dec: the frozen pixel figure
+   over the icon read as a trophy or a chess knight, so only the icon turns ice blue now. */
 function tabFrost() {
   const a = document.querySelector('#tabs a[data-r="train"]'); if (!a || !D) return;
   let rest = false; try { const p = planFor(today0()); rest = !!p && !p.pre && !p.code && rows.some(loggedSets); } catch (_) {}
-  const cv = a.querySelector("canvas.pfxfrost");
-  if (rest && !cv) { a.insertAdjacentHTML("beforeend", `<canvas class="pfxfrost" data-pfx="status/frozen|cyan|.6" aria-hidden="true"></canvas>`); a.classList.add("iced"); pfxScan(a); }
-  else if (!rest && cv) { cv.remove(); a.classList.remove("iced"); }
+  a.classList.toggle("iced", rest);
 }
 /* PX27: each finished round of a superset from the second one shows x2, x3 as a combo counter. */
 function comboFx(x, i) {
@@ -8447,9 +8454,13 @@ let ped = null;
 let dkMove = null;
 function dayDeck(w, codes) {
   const p0 = planFor(today0()), tc = codes.find(c => p0 && p0.code === c && p0.week === w);
+  /* Kyle 20 Dec: every day card is as short as the day with the fewest exercises. A longer day shows that many and an
+     "and N more exercises" button that opens the rest, so short days have no empty space under their last exercise. */
+  const cut = Math.max(3, Math.min(...codes.map(c => dayRows(w, c).length).filter(n => n > 0)));
+  const li = x => `<li><button type="button" class="dkx" data-dkx="${x.r}" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button><span>${x.sets} × ${esc(String(x.reps))}</span></li>`;
   const card = (c, k) => { const rs = dayRows(w, c), sets = rs.reduce((a, x) => a + (x.sets || 0), 0), mins = Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec((prog[x.plain] || {}).rest) / 60 + 0.75), 0)) / 5) * 5, nm = (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(" - ")[0];
     return `<section class="dkc${c === tc ? " today" : ""}" data-dkc="${esc(c)}" aria-label="${esc(w === 0 ? INTRO[c][0] : wdName(c))}, ${esc(nm)}"><div class="dkn">${k + 1}/${codes.length}</div><div class="dkd">${w === 0 ? INTRO[c][0] : wdName(c)}</div><div class="dks">${esc(nm)}${c === tc ? " · today" : ""}</div>
-      <ol>${rs.map(x => `<li><button type="button" class="dkx" data-dkx="${x.r}" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button><span>${x.sets} × ${esc(String(x.reps))}</span></li>`).join("")}</ol>
+      <ol>${rs.slice(0, cut).map(li).join("")}</ol>${rs.length > cut ? `<ol class="dkmore" start="${cut + 1}" hidden>${rs.slice(cut).map(li).join("")}</ol><button type="button" class="linkbtn dkmorebtn" data-act="dkmore" aria-expanded="false">and ${rs.length - cut} more exercise${rs.length - cut === 1 ? "" : "s"}</button>` : ""}
       <div class="dkf"><span>${rs.length} exercises</span><span>${sets} sets</span><span>about ${mins} min</span></div></section>`; };
   const on = tc || codes[0];
   return `<div class="dkpick" id="dkpick" role="tablist" aria-label="Days">${codes.map((c, k) => `<button type="button" role="tab" data-dkgo="${k}" class="${c === on ? "on" : ""}" aria-selected="${c === on}">${w === 0 ? INTRO[c][0] : wdName(c)}<small>${esc((w === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(" - ")[0])}</small></button>`).join("")}</div>
@@ -10037,6 +10048,24 @@ const TR_TYPES = [["lift", "pump", "Muscle", "#FF5A1F"], ["str", "power", "Stren
   ["body", "body", "Calisthenics", "light-dark(#1E8E3E,#3CCB5A)"], ["iron", "iron", "Hybrid", "light-dark(#9A6B00,#FFC23D)"], ["grind", "grind", "Conditioning", "light-dark(#8B3FE6,#A45CFF)"]];
 const trType = () => TR_TYPES.find(t => t[0] === settings.trMode) || TR_TYPES[0];
 const trCardio = () => settings.trMode === "cardio";
+/* Kyle 20 Dec: Strength, Calisthenics, Hybrid or Conditioning that the person did not pick (Me › Profile, or setup) is not
+   in their plan, so Train says so and offers a way to build it, instead of showing their lifting session or its recap.
+   Muscle is the lifting plan itself and Cardio is a log, so both always open as before. Hybrid = lifting + a cardio plan. */
+const trInPlan = () => { const t = trType(), st = settings.styles || [];
+  return t[0] === "lift" || t[0] === "cardio" || st.includes(t[1]) || (t[0] === "iron" && rows.length > 0 && !!cardioGoal()); };
+const TR_EMPTY = {
+  str: ["Strength training is heavy squat, bench press and deadlift work at low reps.", "Your logged squats, bench presses and deadlifts still count toward the estimated maxes above.",
+    `<a class="btn full" href="#plan/build">Build a Strength block</a><a class="btn alt full" href="#progress/pl">See your squat, bench and deadlift</a>`],
+  body: ["Calisthenics is training with your body weight: pull-ups, dips, push-ups and holds.", "The block builder can make a block with bodyweight exercises only.",
+    `<button type="button" class="btn full" data-act="trbuild" data-kit="bw">Build a bodyweight block</button>`],
+  iron: ["Hybrid is lifting and running in one plan, for example for a fitness race.", "Hybrid uses your lifting plan and a cardio plan. Add a cardio plan and Hybrid shows both here.",
+    `<a class="btn full" href="#plan/cardio">Add a cardio plan</a>`],
+  grind: ["Conditioning is short hard rounds: HIIT, circuits and bootcamp.", "The app cannot build Conditioning plans yet. You can log a hard session as cardio, with its time and effort.",
+    `<button type="button" class="btn full" data-trsw="cardio">Log a session as cardio</button>`]
+};
+function trEmptyHeader() { const t = trType(); $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>Train</h1><div class="sub">${esc(t[2])} is not in your plan</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}</div>`; }
+function trEmptyHtml() { const t = trType(), e = TR_EMPTY[t[0]] || TR_EMPTY.grind;
+  return `<section class="card trempty"><i class="stic" style="color:${t[3]}">${STYLE_ICON[t[1]]}</i><h2>You have no ${esc(t[2])} training in your plan</h2><p class="sub">${e[0]}</p><p class="sub">${e[1]}</p><div class="tebtns">${e[2]}<button type="button" class="btn alt full" data-trsw="lift">Back to Muscle, your plan</button></div></section>`; }
 /* TT13 (Kyle 19 Dec 22:00, A-C yes, no new tab): the open type is a chip in the Train header, under the chat and You buttons
    (a line of its own made the sticky header 30 px taller and pushed set buttons under it). Tap it to change type: on a phone
    it opens the same menu as holding the Train tab; on a PC it moves to the type bar. Strength adds an SBD card to the header,

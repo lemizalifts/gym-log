@@ -105,3 +105,4 @@ Every other test opens the owner's phone. `friends.js` holds friend profiles (ne
 ## Friend personas
 
 `node tools/test/personas.js [name ...]` runs 18 made-up new users (ages 13 to 70, women, men, non-binary, 1 to 7 days, phone 320 to 820 px wide, PC 1280 to 1920) through setup, the block builder, "Use as my plan", every session of week 1 (a swap, Finish), the Sunday screens and Feedback. Screens go to `/tmp/fr/<name>/`, notes to `/tmp/fr/results*.json`. About 55 s a person; run 3 at once in separate shells. Chromium only.
+| train-plan-20dec | Kyle 20 Dec: no pixel figure on the Train tab, Train for a type not in the plan offers to build it, plain Rest row today in Plan › Week, Program day cards cut to the shortest day with "and N more exercises", caffeine None today |

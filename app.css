@@ -420,6 +420,8 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 /* PN12: today's row in the plan glows like a lit window */
 .dayrow.today{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--orange,#FF5A1F) 45%,transparent),0 0 16px color-mix(in srgb,#FFB347 50%,transparent);animation:dayLit 2.8s ease-in-out infinite alternate}
 @keyframes dayLit{to{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--orange,#FF5A1F) 45%,transparent),0 0 26px color-mix(in srgb,#FFB347 72%,transparent)}}
+/* Kyle 20 Dec: the glow made today's Rest row look like a button; a rest day today stays a plain row with a Today tag */
+.dayrow.rest.today{background:none;box-shadow:none;animation:none}
 /* TN13 */
 .timer .tblk{position:absolute;top:0;width:16px;height:5px;background:currentColor;pointer-events:none}
 .dayrow .st{font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase}
@@ -1710,7 +1712,6 @@ html[data-cv=tritan]{--amb:light-dark(#7A7A7A,#B5B5B5)}
 .pfxfire.big{right:0;bottom:-4px}
 .sdone{position:relative}
 .tabs a{position:relative}
-.pfxfrost{position:absolute;left:50%;top:50%;transform:translate(-50%,-72%);pointer-events:none;opacity:.85}
 .tabs a.iced:not(.on) svg{stroke:#8fdfe6}
 .sdnext{position:relative}.pfxstar{display:inline-block;vertical-align:middle;margin:-14px 0 -10px 4px;pointer-events:none}
 #top{position:sticky;overflow:hidden}.pfxaur{position:absolute;left:50%;top:0;transform:translateX(-50%);pointer-events:none;opacity:.35;z-index:0}#top .wrap{position:relative;z-index:1}
@@ -2034,6 +2035,8 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .dkn{position:absolute;top:14px;right:16px;font:800 28px "Barlow Condensed",sans-serif;color:color-mix(in srgb,var(--ink) 25%,transparent)}
 .dkc ol{margin:0;padding-left:22px;display:grid;gap:4px}.dkc li{font-size:15px}.dkc li span{color:var(--mut);font-size:13px;margin-left:6px;white-space:nowrap}
 .dkx{all:unset;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:3px 0}.dkx:focus-visible{outline:2px solid var(--ink)}
+/* Kyle 20 Dec: each day card keeps its own height (no stretch to the longest day); extra exercises fold behind a button */
+.dkdeck{align-items:flex-start}.dkc{min-height:0}.dkc .dkmore{margin-top:-10px}.dkc ol[hidden]{display:none}.dkmorebtn{display:inline-flex;align-items:center;justify-self:start;font-size:14px;color:var(--mut);min-height:44px}
 .dkf{display:flex;gap:6px;flex-wrap:wrap}.dkf span{border:1.5px solid var(--ink);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:600}
 /* SC19 coach view: one bar at the top of every tab; logging controls are off (read-only) */
 .cvbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--cyan,#19D3DA) 22%,var(--card));border:1.5px solid var(--line);font-weight:700;font-size:15px}
@@ -2553,3 +2556,9 @@ html:not(.dsk) .seg:has(>a:nth-child(6)){flex-wrap:nowrap;overflow-x:auto;scroll
 html:not(.dsk) .seg:has(>a:nth-child(6))>a{flex:none}
 /* SP9: the first-day hint line */
 .holdn{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:var(--ink);color:var(--bg);font:600 13px/1.35 Inter,system-ui,sans-serif}
+/* Kyle 20 Dec: Train for a type that is not in the plan */
+.trempty{display:grid;gap:10px;justify-items:start}.trempty .stic{display:block;width:40px;height:40px}.trempty .stic svg{width:100%;height:100%}.trempty h2{margin:0}.trempty .sub{margin:0}
+.trempty .tebtns{display:grid;gap:8px;width:100%;margin-top:6px}
+.trempty a.btn{text-decoration:none;display:flex;align-items:center;justify-content:center;text-align:center}
+.dayrow.rest.today{border-radius:0}
+.fx .nocaf{font-size:13px;min-height:32px}
