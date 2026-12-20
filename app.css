@@ -1911,6 +1911,9 @@ html.restday:not([data-skin]) .top{background:color-mix(in srgb,var(--red) 9%,va
 .bdtw{font:800 22px/1 "Barlow Condensed",sans-serif}
 .bddots{display:flex;flex-wrap:wrap;gap:4px}.bddots i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--line)}.bddots i.on{background:var(--rc);border-color:var(--ink)}
 .bdtn{font-size:12px;color:var(--mut)}.bdtile.new .bdtn{color:var(--red);font-weight:700}
+/* Kyle 20 Dec: the new badge a tile points to pulses, so it is clear which one to tap */
+.badge.bpulse{animation:bPulse 1s ease-in-out 3}@keyframes bPulse{50%{transform:scale(1.12);box-shadow:0 0 0 4px var(--red)}}
+[data-motion=less] .badge.bpulse{animation:none;box-shadow:0 0 0 3px var(--red)}
 .bdall{margin-top:12px}.bdall>summary{cursor:pointer;font-weight:700;font-size:14px;padding:6px 0}
 
 /* D18 body charts */

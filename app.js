@@ -3638,13 +3638,15 @@ function viewProgress() {
 function bdTiles(bd, bdNew) {
   return `<div class="bdtiles">${[...new Set(bd.map(b => b[0]))].map(f => {
     const fb = bd.filter(b => b[0] === f), lv = bdLevel(f, fb), k = fb.filter(b => b[2]).length, nx = fb.find(b => !b[2]), last = [...fb].reverse().find(b => b[2]);
-    const a = Math.max(0, Math.min(k - 5, fb.length - 12)), win = fb.slice(a, a + 12), nw = fb.some(b => b[2] && bdNew.includes(b[1]));
-    return `<button type="button" class="bdtile${nw ? " new" : ""}" data-bdfam="${esc(f)}" style="--rc:${last ? rarityCol(last[3]) : "var(--line)"}" aria-label="${esc(f)}: ${k} of ${fb.length} earned. Show these badges."><b>${esc(f)}</b><span class="bdtw">${lv.k ? esc(lv.n) : k ? k + " earned" : "Not started"}</span><span class="bddots">${win.map(x => `<i class="${x[2] ? "on" : ""}" style="--rc:${rarityCol(x[3])}"></i>`).join("")}</span><span class="bdtn">${nw ? "New badge to collect" : nx ? "Next: " + esc(nx[1]) : "All earned"}</span></button>`; }).join("")}</div>`;
+    const a = Math.max(0, Math.min(k - 5, fb.length - 12)), win = fb.slice(a, a + 12), nwb = fb.filter(b => b[2] && bdNew.includes(b[1])), nw = nwb.length > 0, nxt = nx ? "Next: " + esc(nx[1]) : "All earned";
+    return `<button type="button" class="bdtile${nw ? " new" : ""}" data-bdfam="${esc(f)}" data-next="${nxt}" style="--rc:${last ? rarityCol(last[3]) : "var(--line)"}" aria-label="${esc(f)}: ${k} of ${fb.length} earned. Show these badges."><b>${esc(f)}</b><span class="bdtw">${lv.k ? esc(lv.n) : k ? k + " earned" : "Not started"}</span><span class="bddots">${win.map(x => `<i class="${x[2] ? "on" : ""}" style="--rc:${rarityCol(x[3])}"></i>`).join("")}</span><span class="bdtn">${nw ? "New: " + esc(nwb.map(x => x[1]).join(", ")) + ". " + tapWord(true) + " to collect" : nxt}</span></button>`; }).join("")}</div>`;
 }
 document.addEventListener("click", ev => { const t = ev.target.closest("[data-bdfam]"); if (!t) return;
   const d = document.querySelector(".bdall"); if (!d) return; d.open = true;
   const fam = [...d.querySelectorAll(".bdfam")].find(x => x.firstElementChild && x.firstElementChild.firstChild && x.firstElementChild.firstChild.textContent.trim() === t.dataset.bdfam);
-  if (fam) fam.scrollIntoView({ block: "center", behavior: "smooth" }); });
+  // Kyle 20 Dec: go to the new badge itself and make it pulse, so it is clear which one to collect
+  const nb = fam && fam.querySelector(".badge.bnew"); if (nb) { nb.classList.remove("bpulse"); void nb.offsetWidth; nb.classList.add("bpulse"); }
+  if (nb || fam) (nb || fam).scrollIntoView({ block: "center", behavior: "smooth" }); });
 
 /* D23 = DE3 (Kyle 16 Dec, app and web): one page per exercise. Key numbers, best estimated max by week with sets as bars,
    rep maxes from the best estimate, history, muscles worked, machine setup and swaps. Opened from the history sheet. */
@@ -4298,6 +4300,12 @@ document.addEventListener("click", ev => {
   ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(n => n !== b.dataset.bnew));
   b.classList.remove("bnew"); b.removeAttribute("data-bnew"); b.removeAttribute("role"); b.removeAttribute("tabindex"); b.removeAttribute("aria-label");
   if (b.querySelector(".bb")) { b.setAttribute("data-bflip", ""); b.setAttribute("role", "button"); b.setAttribute("tabindex", "0"); }
+  b.classList.remove("bpulse");
+  // Kyle 20 Dec: the family tile drops its "New" line once its last new badge is collected (it stayed until the next render)
+  const fam = b.closest(".bdfam"), f = fam && fam.firstElementChild && fam.firstElementChild.firstChild && fam.firstElementChild.firstChild.textContent.trim();
+  const t = f && [...document.querySelectorAll(".bdtile[data-bdfam]")].find(x => x.dataset.bdfam === f);
+  if (t) { const left = [...fam.querySelectorAll(".badge.bnew")].map(x => x.dataset.bnew), tn = t.querySelector(".bdtn");
+    if (!left.length) { t.classList.remove("new"); if (tn) tn.textContent = t.dataset.next || ""; } else if (tn) tn.textContent = "New: " + left.join(", ") + ". " + tapWord(true) + " to collect"; }
   haptic("ok"); celebrate(b, 16);
 });
 /* BD5: each badge family has a metal level from the share of its badges you hold: Bronze, Silver, Gold, then Prism for all.
