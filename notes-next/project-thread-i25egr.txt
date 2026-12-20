@@ -1,0 +1,1 @@
+Train says when a training type is not in your plan and offers to build it, Plan cards are shorter, and caffeine has a None button.

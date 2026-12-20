@@ -2,7 +2,7 @@
 const { open } = require("../lib.js");
 let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail++; };
 (async () => {
-  const h = await open({ hash: "#train" });
+  const h = await open({ hash: "#train", now: "2026-12-19T10:00:00" });   // a training day: a Rest row today has no glow (Kyle 20 Dec, train-plan-20dec.js)
   await h.page.waitForTimeout(800);
   await h.ev('tEnd = Date.now() + 60000; tTot = 60000; $("timer").classList.add("on", "keep"); tick(); 1');
   const end0 = +(await h.ev("tEnd"));
