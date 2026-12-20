@@ -1117,6 +1117,27 @@ function moGoalHit(fEl, col, was, v) {
   if (reduceMotion || !tk?.animate) return; tk.classList.add("draw");
   inp?.animate([{ transform: "scale(1.15)", color: "var(--grn)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.34,1.4,.5,1)" });
 }
+/* RW122 look B (Kyle 20 Dec 20:34): the week goal on the session card, one line in #6CDA4B: "Week goal · 1 of 3", then
+   "Week goal done". The count is this plan week's sessions with rows, and how many of them are finished (as the sticker's
+   "This week"). Every text state sits in one grid cell from the first frame and the check mark keeps its slot, so the block
+   is one height before, during and after a dot fills (Kyle: "It must be equal throughout"). Short text never wraps at 320 px. */
+const wkGoalOf = w => { const cs = (w === 0 ? ["I1", "I2", "I3"] : weekCodes()).filter(c => dayRows(w, c).length); return { n: cs.filter(c => sessFinished(w, c)).length, t: cs.length }; };
+const wkGoal = w => { const { n, t } = wkGoalOf(w); return t ? wkGoalHtml(n, t, w) : ""; };
+// 4 or more sessions: smaller dots, and on a narrow card "Goal" in place of "Week goal" (both texts are there; CSS picks one by the card's width)
+function wkGoalHtml(n, t, w = "") {
+  const on = Math.min(n, t), st = (k, w) => k < t ? `${w} · ${k} of ${t}` : `${w} done`;
+  return `<div class="wkgoal${on >= t ? " done" : ""}${t > 3 ? " many" : ""}" data-w="${w}" data-n="${on}"><em class="gd" aria-hidden="true">${[...Array(t).keys()].map(k => `<i class="${k < on ? "on" : ""}"></i>`).join("")}</em>`
+    + `<span class="st">${[...Array(t + 1).keys()].map(k => `<span class="${k === on ? "on" : ""}"><span class="wgl">${st(k, "Week goal")}</span><span class="wgs">${st(k, "Goal")}</span></span>`).join("")}</span>`
+    + `<i class="ck" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i></div>`;
+}
+// a dot pops for each session finished since this card was last seen, and the check draws when the week is done
+function wkGoalPop() {
+  const el = document.querySelector("#view .wkgoal"); if (!el) return;
+  const w = el.dataset.w, n = +el.dataset.n, seen = ls.get("gl.wkGoal", {}), was = seen.w === w ? seen.n : n; ls.set("gl.wkGoal", { w, n });
+  if (reduceMotion || n <= was || !el.animate) return;
+  [...el.querySelectorAll(".gd i")].slice(was, n).forEach((d, k) => d.animate([{ transform: "scale(.3)" }, { transform: "none" }], { duration: 420, delay: 250 + k * 180, easing: "cubic-bezier(.3,1.3,.5,1)", fill: "backwards" }));
+  const ck = el.classList.contains("done") && el.querySelector(".ck path"); if (ck) { const L = ck.getTotalLength(); ck.style.strokeDasharray = L; ck.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 500, delay: 250 + (n - was) * 180, easing: "ease-out", fill: "backwards" }); }
+}
 function viewToday() {
   const t0 = today0();
   if (tDay == null) tDay = Math.min(Math.max(0, dailyIndexFor(t0)), D.daily.length - 1);
@@ -1141,6 +1162,7 @@ function viewToday() {
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
     <div class="ready">Your first session is ${esc(fmtDate(start))}. Until then there is nothing to do. Look around, and log a check-in below if you like.</div></div></div></section>`;
   const notes = todayNotes(i, isToday), noteRows = k => tl ? notes.rows.filter(x => x[0] === k).map(tnoteRow).join("") : "";
+  if (p && !p.pre && p.week != null) h = h.replace(/<\/section>$/, wkGoal(p.week) + "</section>");   // RW122: the week goal sits last on the session card
   let planH = h; if (tl && noteRows("session")) planH = planH.replace(/<\/section>$/, noteRows("session") + "</section>");
   const secH = {};
   if (!tl) planH += notes.card + notes.rows.map(([, k, t, d, href]) => `<a class="nudge n-${k}" href="${href}"><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></a>`).join("");
@@ -1178,7 +1200,7 @@ function viewToday() {
     h = lead + `<div class="tprog" role="img" aria-label="Today's progress: ${parts.filter(q => q[1]).length} of ${parts.length} parts done"><div class="tprogr${(rings.match(/class="c-/g) || []).length < 3 ? " few" : ""}">${rings}</div></div>
       <div class="tline">${node("morning", "Morning", secH.morning)}${node("session", pcode ? "Session" : "Plan", planH)}${node("training", "After the session", secH.training)}${node("day", "Evening", (secH.day || "") + notes.card)}</div>`;
   }
-  $("view").innerHTML = h;
+  $("view").innerHTML = h; wkGoalPop();
   if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => { dayStamp(); celebrate(document.querySelector(".plancard"), 46, true); }, 350); }
 }
 /* Paste stats (Kyle's 18 Dec note): paste a block of numbers from another app (a markdown table, a list copied from a
@@ -2624,10 +2646,25 @@ function fkPick(w, d) {
   return { g: g.n.replace(/ - .*/, ""), short: Math.round(g.short), x: cand.x, n: Math.max(1, Math.min(3, Math.ceil(g.short / cand.c))) };
 }
 const fkOn = (w, d) => { const rs = dayRows(w, d); return !!rs.length && dayDone(w, d) && !ls.get("gl.fin", {})[w + "|" + d] && !sessPast(w, d); };
+/* RW123 look A (Kyle 20 Dec 20:36): one row, "+ Add an exercise" on the left and a narrower "Slide to finish" on the right, the
+   sentence 8 px above. The Coach pick sentence and button stay while a muscle is still short. The slide ends in the recap. */
+const FK_SVG = (p, s) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 function fkBar(w, d) {
   const p = fkPick(w, d), ex = p && shortName(p.x, 4), sets = p && p.n + (p.n === 1 ? " set" : " sets");
-  return `<div class="fkbar" role="region" aria-label="Plan done"><p><b>Plan done.</b> ${p ? `${esc(p.g)} is ${p.short} ${p.short === 1 ? "set" : "sets"} short this week. Coach pick: ${sets} of ${esc(ex)}.` : "Every muscle has its planned sets this week."}</p>
-    <div class="fkb">${p ? `<button type="button" class="btn alt" data-act="fkcoach">Coach pick</button>` : ""}<button type="button" class="btn alt" data-act="addex">Your own</button><button type="button" class="btn" data-act="finish">Finish</button></div></div>`;
+  return `<div class="fkbar" role="region" aria-label="Plan done"><p>${p ? `<b>Plan done.</b> ${esc(p.g)} is ${p.short} ${p.short === 1 ? "set" : "sets"} short this week. Coach pick: ${sets} of ${esc(ex)}.` : "<b>Your session is done.</b> If you are up for it, you can add more to today's plan."}</p>
+    ${p ? `<div class="fkb"><button type="button" class="btn alt" data-act="fkcoach">Coach pick</button></div>` : ""}<div class="fkrow"><button type="button" class="btn alt fkadd" data-act="addex">${FK_SVG('<path d="M12 6v12M6 12h12"/>', 18)}<span>Add an exercise</span></button>`
+    + `<div class="fkslide" role="slider" aria-label="Slide to finish the session" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><span class="fill" aria-hidden="true"></span><span class="tx">Slide to finish</span><i class="k" aria-hidden="true">${FK_SVG('<path d="M4 12h15M13 6l6 6-6 6"/>', 24)}</i></div></div></div>`;
+}
+// the knob follows the finger; let go at the end and the session finishes (the recap opens), anywhere else and it springs back
+function fkSlide() {
+  const w = document.querySelector("#view .fkslide"); if (!w) return;
+  const k = w.querySelector(".k"), max = () => Math.max(1, w.clientWidth - k.offsetWidth - 8); let x0 = null, done = false, cur = 0;
+  const mv = x => { const d = Math.max(0, Math.min(max(), x)); k.style.transform = `translateX(${d}px)`; w.style.setProperty("--d", d + "px"); w.style.setProperty("--p", (d / max()).toFixed(3)); w.setAttribute("aria-valuenow", Math.round(d / max() * 100)); return d; };
+  const finish = () => { done = true; w.classList.add("done"); w.querySelector(".tx").textContent = "Finished"; k.innerHTML = FK_SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 24); haptic("ok"); setTimeout(() => { if (w.isConnected) finishSess(); }, reduceMotion ? 0 : 800); };   // gone = they moved to another day meanwhile: that day must not be finished
+  k.onpointerdown = e => { if (done) return; x0 = e.clientX - cur; k.setPointerCapture?.(e.pointerId); w.classList.add("drag"); };
+  k.onpointermove = e => { if (x0 != null) cur = mv(e.clientX - x0); };
+  k.onpointerup = k.onpointercancel = () => { if (x0 == null) return; x0 = null; w.classList.remove("drag"); if (cur >= max() - 2) finish(); else { const from = cur; cur = mv(0); !reduceMotion && k.animate?.([{ transform: `translateX(${from}px)` }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.3,1.2,.5,1)" }); } };
+  w.onkeydown = e => { if (!done && (e.key === "Enter" || e.key === "ArrowRight" || e.key === "End")) { e.preventDefault(); cur = mv(max()); finish(); } };
 }
 async function fkCoach() {
   const p = fkPick(week, day); if (!p) return;
@@ -2981,7 +3018,7 @@ function viewTrain() {
   // Kyle 18 Dec 19:20: a finished session opened again from the recap says so, and has a way back to the recap
   const sdBack = rs.length && sessFinished(week, day) && sdOpen.has(sessKey()) ? `<div class="sdbackbar"><span>This session is finished. You can still change sets.</span><button type="button" class="btn" data-act="sdback">Back to the recap</button></div>` : "";
   $("view").innerHTML = rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b><span>with ${g.slice(1).map(y => esc(shortName(y))).join(" and ")}</span>${g.length > 2 ? "" : `<button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>${fk ? fkBar(week, day) : ""}` : `<div class="empty">No session here. Pick another day.</div>`;
-  gymSlot();
+  gymSlot(); if (fk) fkSlide();
   const deck = $("deck"); if (!deck) return;
   deck.scrollLeft = curEx * deck.clientWidth;
   requestAnimationFrame(() => $("exstrip")?.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
@@ -5118,7 +5155,7 @@ document.addEventListener("click", async ev => {
   if (act === "pracno") { ls.set("gl.practiceAsked", 1); render(); return; }
   if (act === "pracend") { endPractice(); return; }
   if (act === "finish" && !dayRows(week, day).some(loggedSets)) { if (!b.nextElementSibling?.matches(".msg")) b.insertAdjacentHTML("afterend", `<p class="msg warn">No sets are logged in this session, so there is nothing to finish yet.</p>`); return; }
-  if (act === "finish") { pracTick("fin"); const f = ls.get("gl.fin", {}); f[sessKey()] = 1; ls.set("gl.fin", f); sdOpen.delete(sessKey()); nutshell(); render(); return; }
+  if (act === "finish") { finishSess(); return; }
   if (act === "sdopen") { sdOpen.add(sessKey()); curEx = +b.dataset.k || 0; render(); return; }
   if (act === "sdback") { sdOpen.delete(sessKey()); render(); window.scrollTo(0, 0); return; }
   if (act === "sdrecap") { nutshell(); return; }
@@ -5480,6 +5517,7 @@ function sessDone(rs, sl) {
     ${setReview(rs)}
     <details class="card sdex" data-sdex ${sdExOpen ? "open" : ""}><summary><h2>Exercises</h2><span class="sub">${sl.length} · ${tapWord()} one to see or change its sets</span></summary><div class="sdlist">${sl.map((g, k) => g.map(x => `<button type="button" data-act="sdopen" data-k="${k}"><b>${esc(shortName(x))}${isPR(x) ? ' <span class="sdpb">PB</span>' : ""}</b><span>${loggedSets(x) ? esc(relabel(mk(x), setsText(x))) : "Not done"}</span><i aria-hidden="true">›</i></button>`).join("")).join("")}</div></details>`;
 }
+function finishSess() { pracTick("fin"); const f = ls.get("gl.fin", {}); f[sessKey()] = 1; ls.set("gl.fin", f); sdOpen.delete(sessKey()); nutshell(); render(); }
 function nutshell() {
   const rs = dayRows(week, day), m = ls.get("gl.sess", {})[sessKey()] || {};
   const done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), plan = rs.reduce((a, x) => a + x.sets, 0);
