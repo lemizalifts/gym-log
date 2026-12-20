@@ -4417,6 +4417,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.240.0", "2026-12-20", "Small phones: the Train top folds as you scroll, and names and scores are no longer cut."],
   ["1.239.0", "2026-12-20", "Add a set and Remove a set are now two clear buttons, and a new set slides in under the last one."],
   ["1.238.0", "2026-12-20", "Train shows a session clock and lets you add a guest, and the body charts label their lines and show your weigh-in range."],
   ["1.237.0", "2026-12-20", "On Today, a step's dot on the timeline is filled in its colour when that step is done and hollow until then."],
