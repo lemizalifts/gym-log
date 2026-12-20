@@ -32,7 +32,7 @@ jobs:
   qa:
     if: github.event.schedule == '23 2 * * *' || inputs.job == 'qa'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
     permissions: { contents: read, issues: write, id-token: write }
     outputs:
       lines: ${{ steps.c.outputs.line }}
@@ -55,6 +55,11 @@ jobs:
           node tools/test/a11y-sweep.js > /tmp/a11y.txt 2>&1 || true
           wait || true
           mkdir -p /tmp/fr; cat /tmp/p1.txt /tmp/p2.txt /tmp/p3.txt /tmp/a11y.txt | tee /tmp/fr/summary.txt
+          # setting hunters (settings-audit thread): each setting on and off on 3 bases, about 18 min, then the diff
+          for b in owner friend-3wk friend-excel; do node tools/test/hunt.js "$b" > "/tmp/hunt-$b.txt" 2>&1 & done
+          wait || true
+          node tools/test/hunt-report.js > /tmp/fr/hunt-report.txt 2>&1 || true
+          tail -n 3 /tmp/hunt-*.txt || true
           # 6 of the 18 personas get their pictures looked at each night, so all 18 are seen every 3 nights
           d=$(( 10#$(date -u +%j) % 3 )); echo "LOOK=$(printf '%s\n' $names | awk -v d=$d 'NR%3==d' | tr '\n' ' ')" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
@@ -75,7 +80,9 @@ jobs:
             Tonight's results: /tmp/fr/summary.txt (one line per persona), /tmp/fr/results-*.json (per persona: notes,
             errs, and per screen: sideways scroll, items wider than the screen, cut text, owner-only words, bad words,
             small targets), and /tmp/fr/a11y.json (axe serious/critical, tap targets under 24 px, text under 12 px,
-            for 2 profiles x 320/360/390 px phones and a 1366 px PC).
+            for 2 profiles x 320/360/390 px phones and a 1366 px PC), and /tmp/fr/hunt-report.txt with
+            /tmp/fr/hunt-hits.json (setting hunters: each setting turned on and off on 3 profiles; a setting that
+            changes nothing, a word that stays when its setting is off, training talk on rest days).
             1. List every flagged item. Group the same problem across personas or screens into one finding.
             2. Look at the pictures of flagged screens, and at all screens of these personas: ${{ env.LOOK }}
                (pictures: /tmp/fr/<persona>/*.jpg, /tmp/fr/a11y/*.jpg). Look for what the scripts cannot see: text that
