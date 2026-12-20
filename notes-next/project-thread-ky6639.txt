@@ -1,1 +1,0 @@
-Setup asks your birth date, body weight shows in lb or stones when you pick them, a rest day with cardio planned names it on Today and Train, and the cardio plan uses your own step goal.
