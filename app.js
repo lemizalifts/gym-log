@@ -4965,6 +4965,41 @@ function applyTheme() {
   if (settings.topgap !== undefined && settings.topgap !== "") R.style.setProperty("--topgap", (+settings.topgap || 0) + "px"); else R.style.removeProperty("--topgap");
 }
 
+/* RW121 look B (Kyle 20 Dec 19:39): a removed exercise card sinks 8 px and dissolves from its edges inward, with a little soft
+   dust at the edges only, in about half a second. Nothing flashes and nothing falls. The effect plays on a copy laid over the
+   card (clipped to the part of it on screen), and the app removes the real card at once, so the next card fades in under the
+   copy with no empty gap. crumbleCard(card) is called before the removal and returns the function that plays the effect
+   after it; with reduce motion it returns null and the card simply goes. */
+function crumbleCard(c) {
+  if (reduceMotion || !c || !c.isConnected) return null;
+  const r = c.getBoundingClientRect(), tr = $("tabs") ? $("tabs").getBoundingClientRect() : null;   // the tab bar is fixed, so offsetParent is always null; a hidden bar (PC) has no height
+  const t = Math.max(0, r.top, $("top") ? $("top").getBoundingClientRect().bottom : 0), W = r.width, H = Math.min(r.bottom, tr && tr.height ? tr.top : innerHeight) - t;
+  if (W < 8 || H < 8) return null;
+  const s = document.createElement("div"), p = c.cloneNode(true), cs = getComputedStyle(c), bg = cs.backgroundColor, col = cs.color;
+  s.className = "crmb"; s.setAttribute("aria-hidden", "true"); Object.assign(s.style, { left: r.left + "px", top: t + "px", width: W + "px", height: H + "px" });
+  p.removeAttribute("data-i"); p.querySelectorAll("[id],[name]").forEach(e => { e.removeAttribute("id"); e.removeAttribute("name"); }); p.inert = true; p.classList.add("crmbp");
+  Object.assign(p.style, { top: r.top - t + "px", width: W + "px", height: r.height + "px", background: /rgba\(0, 0, 0, 0\)|transparent/.test(bg) ? "var(--card)" : bg });
+  const cv = document.createElement("canvas"), dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; cv.style.cssText = `position:absolute;inset:0;width:${W}px;height:${H}px`;
+  s.append(p, cv); document.body.append(s); c.style.visibility = "hidden";
+  return () => {
+    // the card that now sits where the removed one was comes in as the copy is nearly gone
+    document.querySelectorAll("#view .card[data-i]").forEach(n => { const q = n.getBoundingClientRect(); if (q.right > r.left && q.left < r.right && q.bottom > t && q.top < t + H) n.animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], { duration: 560, easing: "ease-out" }); });
+    const g = cv.getContext("2d"), P = [], ease = k => 1 - (1 - k) ** 2;
+    g.scale(dpr, dpr); g.fillStyle = col;
+    for (let i = 0; i < 120; i++) { const e = i % 4, u = Math.random(), v = Math.random() * 6;   // 30 specks along each edge, inside the outer 6 px
+      P.push({ x: e === 1 ? W - v : e === 3 ? v : u * W, y: e === 0 ? v : e === 2 ? H - v : u * H, vx: e === 1 ? 1 : e === 3 ? -1 : 0, vy: e === 0 ? -1 : e === 2 ? 1 : 0, s: 1 + Math.random() * 1.2, o: Math.random() * .3 }); }
+    const T = 540, t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / T), e = ease(k), m = 6 + e * 46;
+      p.style.transform = `translateY(${8 * e}px)`; p.style.opacity = 1 - e;
+      p.style.webkitMaskImage = p.style.maskImage = `linear-gradient(90deg,transparent,#000 ${m}px,#000 calc(100% - ${m}px),transparent),linear-gradient(transparent,#000 ${m}px,#000 calc(100% - ${m}px),transparent)`;
+      p.style.maskComposite = "intersect"; p.style.webkitMaskComposite = "source-in";
+      g.clearRect(0, 0, W, H);
+      for (const q of P) { const a = Math.max(0, Math.min(1, (k - q.o) / .3)) * (1 - k) * .3; if (a <= 0) continue; g.globalAlpha = a; g.fillRect(q.x + q.vx * 6 * e, q.y + q.vy * 6 * e + 8 * e, q.s, q.s); }
+      if (k < 1) requestAnimationFrame(step); else s.remove(); };
+    requestAnimationFrame(step);
+  };
+}
+
 /* ================= events ================= */
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("button,a[data-act]"); if (!b) return;
@@ -5163,7 +5198,7 @@ document.addEventListener("click", async ev => {
   }
   if (a === "remove") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
-    const r = x.r; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; unmarkSessionDone(); ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render();
+    const fx = crumbleCard(cardEl), r = x.r; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; unmarkSessionDone(); ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render(); if (fx) fx();
     enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AR${r}`, values: [Array(15).fill("")] }]);
     return;
   }
@@ -6371,6 +6406,32 @@ function friendFeedbackSec() {
 }
 document.addEventListener("toggle", ev => { if (ev.target.dataset && ev.target.dataset.ms === "friends" && ev.target.open && fbIn && fbIn.rows) ls.set("gl.fbseen", fbIn.rows.length); }, true);
 document.addEventListener("click", async ev => { const b = ev.target.closest("[data-act=fbinload]"); if (!b) return; ev.stopImmediatePropagation(); b.textContent = "Loading…"; await loadFriendFeedback(); ls.set("gl.fbseen", fbIn.rows.length); render(); }, true);
+/* RW116 look B (Kyle 20 Dec 19:39): "<Name> added you". A pill slides out of the right screen edge just above the tab bar,
+   round on the left and flat and flush on the right, with the friend's initial in a circle at the round end and a line-drawn
+   hand that waves once. After 3.6 s it goes back into the edge. A tap opens Me (the Friends section where the phone has one).
+   Reduce motion: it shows and hides with no slide and no wave. On a PC it sits at the bottom right of the window.
+   Not called anywhere yet: the app has no way for a friend to add you (no friends list, no follow or invite), so nothing
+   knows when it happens. Call friendPill(name) from that event once it exists. */
+const FP_HAND = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 10.5a1.5 1.5 0 0 1 3 0V15a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.6-2.8L3.3 15.6a1.5 1.5 0 0 1 2.3-1.9L8 16"/></svg>`;
+const FP_OUT = "translateX(calc(100% + 4px))";
+function friendPill(name) {
+  name = String(name || "").trim() || "A friend";
+  $("fpill")?.remove();
+  const el = document.createElement("button"); el.type = "button"; el.id = "fpill"; el.className = "fpill";
+  el.innerHTML = `<i class="av" aria-hidden="true">${esc((Array.from(name)[0] || "?").toUpperCase())}</i><b><span class="nm">${esc(name)}</span>&nbsp;added you</b><span class="hd">${FP_HAND}</span>`;
+  el.setAttribute("aria-label", name + " added you as a friend. Tap to see your friends on Me.");
+  el.setAttribute("aria-live", "polite");
+  let tm = 0;
+  const hide = () => { clearTimeout(tm); if (!el.isConnected || el.dataset.out) return; el.dataset.out = "1";
+    if (reduceMotion) return el.remove();
+    el.animate([{ transform: "none" }, { transform: FP_OUT }], { duration: 420, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }).finished.catch(() => {}).then(() => el.remove()); };
+  el.addEventListener("click", () => { hide(); location.hash = ME_SECS.some(s => s[0] === "friends") ? "#me/friends" : "#me"; });
+  document.body.append(el); haptic("ok");
+  if (!reduceMotion) { el.animate([{ transform: FP_OUT }, { transform: "none" }], { duration: 480, easing: "cubic-bezier(.2,.8,.3,1)" });
+    el.querySelector(".hd").animate([{ transform: "rotate(0)" }, { transform: "rotate(-16deg)" }, { transform: "rotate(14deg)" }, { transform: "rotate(-10deg)" }, { transform: "rotate(6deg)" }, { transform: "rotate(0)" }], { duration: 1000, delay: 480, easing: "ease-in-out" }); }
+  tm = setTimeout(hide, 3600);
+}
+
 /* ================= Old workouts import (Strong, Hevy, any spreadsheet saved as CSV) =================
    One row per set goes to a History tab. Nothing in Log changes. Field names follow real exports:
    Strong: Date, Workout Name, Duration, Exercise Name, Set Order, Weight, Reps, Distance, Seconds, Notes, Workout Notes, RPE

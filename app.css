@@ -2571,3 +2571,12 @@ html:not(.dsk) .seg:has(>a:nth-child(6))>a{flex:none}
 .trempty .tebtns{display:grid;gap:8px;width:100%;margin-top:6px}
 .trempty a.btn{text-decoration:none;display:flex;align-items:center;justify-content:center;text-align:center}.trempty .btn{height:auto;min-height:48px}
 .fx .nocaf{font-size:13px;min-height:44px;display:inline-flex;align-items:center}
+/* RW116 look B (Kyle 20 Dec): friend pill docked to the right screen edge above the tab bar, round on the left, flat and flush on the right */
+.fpill{position:fixed;right:0;bottom:calc(var(--tabh) + 12px);z-index:90;display:flex;align-items:center;gap:9px;width:max-content;max-width:70vw;min-height:48px;box-sizing:border-box;padding:6px 16px 6px 6px;border:2px solid var(--line);border-right:0;border-radius:999px 0 0 999px;background:var(--card);color:var(--ink);box-shadow:0 3px 0 var(--shadow);text-align:left;font:inherit;cursor:pointer}
+body:has(.timer.on:not(.away)) .fpill{bottom:calc(var(--tabh) + 90px)}
+.fpill b{display:flex;min-width:0;font-size:15px;line-height:1.2;white-space:nowrap}.fpill .nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.fpill .hd{flex:none;display:grid;color:var(--ink);transform-origin:60% 90%}.fpill .hd svg{width:24px;height:24px}
+.fpill .av{flex:none;width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:var(--cyan,#19D3DA);color:#0D0D0F;display:grid;place-items:center;font:400 14px/1 "Dela Gothic One",sans-serif;font-style:normal}
+/* RW121 look B: the copy of a removed exercise card stays inside the card's own box while it dissolves */
+.crmb{position:fixed;z-index:4;overflow:hidden;pointer-events:none}
+.crmbp{position:absolute!important;left:0;margin:0!important;pointer-events:none}
