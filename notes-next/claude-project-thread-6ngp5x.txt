@@ -1,0 +1,1 @@
+Train shows a session clock and lets you add a guest, and the body charts label their lines and show your weigh-in range.

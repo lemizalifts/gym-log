@@ -1139,7 +1139,6 @@ body:has(#deck):has(.timer.on){padding-bottom:calc(var(--tabh) + 90px)}
 .ssnext span{flex:none;white-space:nowrap}.ssnext b{color:var(--ink)}
 .ssnext .up{display:block;font-size:12px}
 .sscore .ssc .sst{font-size:clamp(10px,2.95vw,14px);max-width:none;overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
-.projkey{color:var(--cyan,#19D3DA);font-weight:700}
 html[data-cv] .proj{stroke:var(--ink)}
 .plchg{margin-left:auto;border:0;background:none;color:var(--ink);font:700 11px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.06em;text-decoration:underline;padding:6px 2px}
 .plateedit .plates button.pl{border:0;cursor:pointer}
@@ -2488,3 +2487,40 @@ html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.
 .cdwk span{display:grid;grid-template-rows:1fr auto;height:100%;gap:4px;text-align:center}
 .cdwk{--cc:light-dark(#0B8A90,#19D3DA)}.cdwk i{align-self:end;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--cc) 45%,var(--soft))}.cdwk .now i{background:var(--cc)}
 .cdwk em{font:600 10px Inter,sans-serif;font-style:normal;color:var(--mut)}
+/* RW94 session clock in the Train header (TN24 + TN15) */
+.mo-clk{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 9px;border-radius:999px;border:2px solid var(--ink);background:var(--card);font:700 13px/1 "Space Mono",ui-monospace,monospace;color:var(--ink);white-space:nowrap}
+.mo-clk.hide{visibility:hidden}
+.mo-clk i{width:8px;height:8px;border-radius:50%;background:var(--red,#FF5A1F)}
+.mo-clk:not(.paused) i{animation:mo-clkb 1s ease-in-out infinite}
+@keyframes mo-clkb{0%,100%{transform:scale(.7);opacity:.6}50%{transform:scale(1.15);opacity:1}}
+.mo-clkg{position:fixed;z-index:80;pointer-events:none;background:var(--grn);border:2px solid var(--ink);display:grid;place-items:center;font:700 14px/1 Inter,system-ui,sans-serif;overflow:hidden}
+/* RW95 guest (SI9 + RW1) */
+.row2 .mo-gstadd{flex:0 1 auto;min-width:0;line-height:1.15;padding:0 6px}
+.mo-avg{display:inline-flex;align-items:center;flex:none}.mo-avg .mo-gstini{margin-right:-10px}
+.mo-gstini{padding:0;cursor:pointer;flex:none;width:34px;height:34px;margin-right:-18px;border-radius:50%;border:2px solid var(--ink);background:var(--cyan,#19D3DA);color:#0D0D0F;display:grid;place-items:center;font:400 13px/1 "Dela Gothic One",sans-serif;position:relative;z-index:0}
+.tbtns:has(.mo-gstini) .avatar{position:relative;z-index:1}
+.mo-gstq{margin:8px 0 2px;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--card);display:flex;flex-direction:column;gap:6px;font-size:14px}
+.mo-gstq label{font-weight:700}.mo-gstq>span{color:var(--mut);font-size:13px}.mo-gstq .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.mo-gstq .txt{flex:1;min-width:120px}
+@media (min-width:400px){.set:has(>.mo-gstc),.sh:has(>.mo-gstc){grid-template-columns:28px 50px 1fr 50px 46px}.set:has(>.mo-gstc) .rir button{min-width:0;padding-left:0;padding-right:0}}
+@media (max-width:399px){   /* a phone: the guest's reps go on their own line under the set, so the set row keeps its sizes */
+  .sh>.mo-gstc{display:none}
+  .set>.mo-gstc{grid-row:2;grid-column:2/-1;display:flex;align-items:center;gap:8px}
+  .set>.mo-gstc::before{content:attr(data-n) "'s reps";font-size:13px;font-weight:700;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .set>.mo-gstc input{order:-1;flex:none;width:60px;height:40px}
+}
+.set .mo-gstc input{font-size:20px;background:color-mix(in srgb,var(--cyan,#19D3DA) 14%,var(--card));border-color:color-mix(in srgb,var(--cyan,#19D3DA) 60%,var(--line))}
+.sh .mo-gstc{color:var(--ink);font-weight:700;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mo-gstn{margin:8px 0 0;font-size:13px;color:var(--mut)}
+/* RW98 end labels (CH2), RW99 weigh-in band (CH6) */
+svg.chart .mo-endl{font:700 10px "Space Mono",ui-monospace,monospace;paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}
+svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;transform-origin:center}
+/* RW97 setup gym list: grey rows, then the gyms nearest first (RW21) */
+.mo-gyl{margin-top:10px}.mo-gyls{min-height:58px;pointer-events:none;background:color-mix(in srgb,currentColor 9%,transparent)!important;border-color:transparent!important}
+/* RW94/RW95: + Guest sits on the tools line; on a narrow phone it takes a line of its own there */
+@media (min-width:375px){#top .row2:has(>.mo-gstadd){gap:6px}#top .row2:has(>.mo-gstadd) .toolsbtn{font-size:10px;letter-spacing:.02em;padding:0 6px;margin-left:0}#top .row2:has(>.mo-gstadd) .toolsbtn[data-act=voice]{min-width:56px}.row2 .mo-gstadd{flex:none;white-space:nowrap}}
+@media (max-width:374px){   /* the session clock moves here too (moClkHost), so the session name keeps its width */
+  #top .row2:has(>.mo-gstadd,>.mo-clk){flex-wrap:wrap;gap:4px 6px}#top .row2:has(>.mo-gstadd,>.mo-clk) .toolsbtn[data-act=voice]{margin-left:0}
+  #top .row2:has(>.mo-gstadd,>.mo-clk) .toolsbtn[data-act=tools]{max-width:62px}
+  #top .row2>.mo-clk,#top .row2>.mo-gstadd{height:36px;margin-left:auto}
+  #top .row2>.mo-clk+.mo-gstadd{margin-left:6px}
+}
