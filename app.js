@@ -4791,13 +4791,14 @@ function holdGo(k) {   // open the page, then the task on it
 const HOLD_MS = 470;
 let holdCur = null, holdArmed = false;
 function holdClose() { if (holdCur && document.querySelector(".holdm")?.contains(document.activeElement)) holdCur.focus({ preventScroll: true }); document.querySelector(".holdm")?.remove(); document.querySelector(".holds")?.remove(); document.querySelector(".holdg")?.remove(); $("tabs").classList.remove("holdup"); if (holdCur) holdCur.classList.remove("held"); holdCur = null; holdArmed = false; }
-function holdOpen(a) {
+function holdOpen(a, key) {
   const six = a.dataset.r === "train", ks = six ? [] : holdKeys(a.dataset.r);
   if (!six && !ks.length) { holdClose(); location.hash = "#" + a.dataset.r; return; }   // nothing to offer yet (a new person on Progress): open the tab
   holdClose(); document.querySelector(".holdn")?.remove(); holdNote.now = {}; const m0 = six || ks.length > 2 ? 120 : 84, r = a.getBoundingClientRect(), c = Math.max(m0, Math.min(innerWidth - m0, r.left + r.width / 2)), first = !ls.get("gl.holdDone");
   document.body.insertAdjacentHTML("beforeend", `<div class="holds"></div><div class="holdm${six ? " six" : " n" + ks.length}" role="menu" aria-label="${six ? "Training type" : esc(a.textContent.trim()) + " shortcuts"}" style="left:${c}px;bottom:${Math.round(innerHeight - r.top + 26)}px">${six ? trHoldItems() : ks.map(k => `<a role="menuitem" href="${HOLD_T[k][2]}" data-hgo="${k}"><b><svg viewBox="0 0 24 24" aria-hidden="true" class="hi-${HOLD_T[k][1]}">${HOLD_IC[HOLD_T[k][1]]}</svg></b>${HOLD_T[k][0]}</a>`).join("")}</div>${first ? `<div class="holdg" role="status">${six ? "Tap a training type." : "Tap a shortcut."}<small>Tap outside to close.</small></div>` : ""}`);
   ls.set("gl.holdDone", 1); ls.set("gl.holdHint", 1); holdCur = a; a.classList.add("held"); $("tabs").classList.add("holdup"); haptic("ok");
-  const m = document.querySelector(".holdm"), sh = document.querySelector(".holds"); void m.offsetWidth; m.classList.add("on"); sh.classList.add("on"); document.querySelector(".holdg")?.classList.add("on");
+  const m = document.querySelector(".holdm"), sh = document.querySelector(".holds"); void m.offsetWidth; if (!key) { m.setAttribute("data-ptr", ""); m.addEventListener("keydown", () => m.removeAttribute("data-ptr"), { once: true }); }   // Kyle 20 Dec: no orange ring when a finger opens the menu; a key brings it back
+  m.classList.add("on"); sh.classList.add("on"); document.querySelector(".holdg")?.classList.add("on");
   setTimeout(() => { holdArmed = true; }, 250);   // the lift of the holding finger must not close the menu
   (m.querySelector("[aria-checked=true]") || m.querySelector("a")).focus({ preventScroll: true });   // keyboard and screen readers land in the menu
   sh.addEventListener("pointerdown", () => { if (holdArmed) holdClose(); });
@@ -4811,7 +4812,7 @@ function holdOpen(a) {
   nav.addEventListener("click", ev => { if (held || holdCur) { ev.preventDefault(); ev.stopImmediatePropagation(); held = false; } }, true);
   nav.addEventListener("contextmenu", ev => ev.preventDefault()); nav.addEventListener("dragstart", ev => ev.preventDefault());
   nav.querySelectorAll("a[data-r]").forEach(a => { if (HOLD_SC[a.dataset.r] || a.dataset.r === "train") a.setAttribute("aria-haspopup", "menu"); });
-  nav.addEventListener("keydown", ev => { const a = ev.target.closest("a[data-r]"); if (a && !holdCur && (HOLD_SC[a.dataset.r] || a.dataset.r === "train") && (ev.key === "ContextMenu" || (ev.shiftKey && ev.key === "F10"))) { ev.preventDefault(); holdOpen(a); } });   // keyboard way in to the hold menu
+  nav.addEventListener("keydown", ev => { const a = ev.target.closest("a[data-r]"); if (a && !holdCur && (HOLD_SC[a.dataset.r] || a.dataset.r === "train") && (ev.key === "ContextMenu" || (ev.shiftKey && ev.key === "F10"))) { ev.preventDefault(); holdOpen(a, true); } });   // keyboard way in to the hold menu
   addEventListener("keydown", ev => { if (ev.key === "Escape" && holdCur) holdClose(); }); addEventListener("hashchange", () => { if (holdCur) holdClose(); }); addEventListener("resize", () => { if (holdCur) holdClose(); });
 })();
 // the hint shows one time, on Today, for a person who is set up
