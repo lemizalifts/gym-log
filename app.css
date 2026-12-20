@@ -1899,13 +1899,10 @@ body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
 #obGuard .agetick{margin-top:10px}
 .agebox .btn:disabled{opacity:.4;box-shadow:none}
 
-/* D13 rest day (Kyle 18 Dec): only the background changes; the default theme only (other themes keep their own look) */
+/* D13 rest day (Kyle 18 Dec): only the background changes; the default theme only (other themes keep their own look).
+   Kyle 20 Dec: the soft shadows and blue-grey dots (DR6, DR8) took the app's look away, so cards, buttons and the top stripe stay as on any day. */
 html.restday:not([data-skin]) body{background:radial-gradient(circle,color-mix(in srgb,var(--ink) 13%,transparent) 1.2px,transparent 1.7px) 0 0/16px 16px,linear-gradient(180deg,color-mix(in srgb,var(--red) 9%,var(--bg)) 0,color-mix(in srgb,var(--red) 4%,var(--bg)) 260px,var(--bg) 620px) no-repeat,var(--bg)}
 html.restday:not([data-skin]) .top{background:color-mix(in srgb,var(--red) 9%,var(--bg))}
-html.restday:not([data-skin]) .card,html.restday:not([data-skin]) details.sec{box-shadow:0 6px 18px color-mix(in srgb,var(--ink) 9%,transparent)}
-html.restday:not([data-skin]) .btn{box-shadow:0 3px 8px color-mix(in srgb,var(--ink) 13%,transparent)}
-html.restday:not([data-skin]) .card::after{background:radial-gradient(circle,rgba(100,135,160,.75) 1.2px,transparent 1.6px) 0 0/7px 7px}
-html.restday:not([data-skin]) .top::before{background:#8FA7B8}
 
 /* D15 = DB3 badge family tiles (phone and PC) */
 .bdtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
@@ -1982,9 +1979,9 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .dlweek .dayrow b{font-weight:500}.dlweek .dayrow{opacity:.82}.dlweek .plist{gap:4px}
 .dlchip{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border:1px dashed var(--line);border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
 /* TD1 (lab 2): the greeting on Today */
-.greet{max-width:640px;margin:0 auto 8px;padding:0 4px;font-size:15px;color:var(--mut)}
+.greet{max-width:640px;margin:2px auto 10px;padding:0 4px;font:400 22px/1.1 "Dela Gothic One",Dela,sans-serif;text-transform:uppercase;letter-spacing:-.3px;color:var(--ink)}   /* Kyle 20 Dec: readable on phones too, like the PC headline (D29) */
 .greet span{display:inline-block;white-space:nowrap;overflow:hidden;vertical-align:bottom;max-width:100%}
-.greet.typing span{width:calc(var(--n)*1ch);animation:greetType calc(var(--n)*45ms) steps(var(--n)) both;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+.greet.typing span{width:calc(var(--n)*1ch);animation:greetType calc(var(--n)*45ms) steps(var(--n)) both;font:700 19px/1.1 ui-monospace,Menlo,monospace}
 @keyframes greetType{from{width:0}}
 /* TR8 (lab 2): the two cards of a superset breathe together */
 @media (prefers-reduced-motion:no-preference){.ssgroup>.card{animation:ssBreathe 3.6s ease-in-out infinite}}
@@ -2143,7 +2140,12 @@ html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:no
 .tprogr{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
 .tprogr>div{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
 .tprogr b{display:block;font-size:12px}.tprogr em{font-style:normal;font-size:11px;color:var(--mut)}
-.tring circle{fill:none;stroke-width:4;stroke:color-mix(in srgb,var(--ink) 14%,transparent)}
+.tring circle{fill:none;stroke-width:4;stroke:color-mix(in srgb,var(--sc,var(--ink)) 32%,transparent)}
+/* Kyle 20 Dec: with only two rings (a rest day) each ring sits beside its words, so the row is not two dots in empty space;
+   on the rest-day background the row sits on a card so the rings stand out from the dots */
+.tprogr.few{grid-auto-columns:auto;justify-content:center;gap:14px 34px}
+.tprogr.few>div{flex-direction:row;gap:10px;text-align:left}.tprogr.few b{font-size:14px}.tprogr.few em{font-size:12px}
+html.restday:not([data-skin]) .tprog{background:var(--card);border:2px solid var(--ink);border-radius:8px;box-shadow:4px 4px 0 var(--ink);padding:10px 12px}
 .tring circle+circle{stroke:var(--sc);stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
 .tline{position:relative;max-width:640px;margin:0 auto;padding-left:22px}
 .tline::before{content:"";position:absolute;left:6px;top:8px;bottom:20px;width:2px;background:var(--line)}
