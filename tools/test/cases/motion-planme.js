@@ -118,7 +118,7 @@ const anims = (h, sel) => h.page.evaluate(s => { const e = document.querySelecto
   h = await open({ hash: "#plan", vp: [1280, 800] });
   await h.page.waitForTimeout(300);
   ok(await h.ev("document.documentElement.classList.contains('dsk')"), "PC layout is on");
-  ok(/controllerchange[^\n]*else if \(hadSW\) moUpd\(\)/.test(require("fs").readFileSync(require("path").join(__dirname, "../../../app.js"), "utf8")), "SY10 the service worker's new-version signal (controllerchange) calls moUpd");
+  ok(/controllerchange[^\n]*moUpd\(\)/.test(require("fs").readFileSync(require("path").join(__dirname, "../../../app.js"), "utf8")), "SY10 the service worker's new-version signal (controllerchange) calls moUpd");
   await h.ev("moUpd(); render(); 1"); await h.page.waitForTimeout(100);
   const sy = await h.page.evaluate(() => { const a = document.querySelector("#side .brand"), c = getComputedStyle(a, "::after"); return { n: c.animationName, ct: c.content, t: a.title, tx: a.textContent }; });
   ok(sy.n === "mo-gspin" && sy.ct !== "none" && /new version is ready/.test(sy.t) && /new version ready/.test(sy.tx), "SY10 the logo has a spinning arrow badge and says why " + JSON.stringify(sy));

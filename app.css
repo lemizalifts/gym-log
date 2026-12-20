@@ -1667,6 +1667,7 @@ html[data-cv=tritan]{--amb:light-dark(#7A7A7A,#B5B5B5)}
 .plx .pl3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.plx .pl3>div{border:2px solid var(--ink);border-radius:8px;padding:8px 4px;text-align:center;display:grid;gap:2px}
 .plx .pl3 .num{font-size:24px;line-height:1}.plx .pl3 .dk{background:var(--ink);color:var(--bg)}.plx .pl3 .dk .sub{color:var(--bg);opacity:.75}
 .plx .plchip{font:700 12px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;border:1.5px solid var(--ink);border-radius:999px;padding:5px 9px;white-space:nowrap;color:#0D0D0F}
+.plx .plchip{flex:none;line-height:1.1}.plx .plrow>.plchip{align-self:flex-start}   /* Kyle 20 Dec: the chip was squeezed by the text beside it */
 .plx .plchip.ok{background:#3CCB7F}.plx .plchip.warn{background:#E8B400}.plx .plchip.bad{background:#FF6B6B}
 .plx .plbar{display:flex;gap:2px;margin-top:10px}.plx .plbar button{flex:1;min-width:0;height:44px;padding:0;border:1.5px solid var(--ink);border-radius:5px;color:#0D0D0F;font:700 12px "Barlow Condensed",sans-serif}
 .plx .plbar button.on{outline:3px solid var(--ink);outline-offset:1px}
@@ -1712,7 +1713,9 @@ html[data-cv=tritan]{--amb:light-dark(#7A7A7A,#B5B5B5)}
 .pfxfire.big{right:0;bottom:-4px}
 .sdone{position:relative}
 .tabs a{position:relative}
-.tabs a.iced:not(.on) svg{stroke:#8fdfe6}
+/* Kyle 20 Dec: on a rest day the Train tab shows sleeping Z's in place of its icon, in the tab's own colour (no ice blue) */
+.tabs a .zzz{display:none}.tabs a.iced>svg{display:none}
+.tabs a.iced .zzz{display:block;stroke-width:2.5}
 .sdnext{position:relative}.pfxstar{display:inline-block;vertical-align:middle;margin:-14px 0 -10px 4px;pointer-events:none}
 #top{position:sticky;overflow:hidden}.pfxaur{position:absolute;left:50%;top:0;transform:translateX(-50%);pointer-events:none;opacity:.35;z-index:0}#top .wrap{position:relative;z-index:1}
 
@@ -1877,6 +1880,11 @@ body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
 .dexe.lv2{border-left-color:var(--amb)}.dexe.lv3{border-left-color:var(--ink)}
 .dexe small{color:var(--mut);font-size:12px}.dexlv{font-size:12px}.dexnext{font-style:italic}
 /* BS26 technique tree */
+/* Kyle 20 Dec: the Techniques to try header was in the small mono fold style with the + after the text; now it is laid out like the other card headers */
+.techcard details.more{margin-top:0}.techcard details.more>summary{display:flex;align-items:flex-start;gap:10px;font:inherit;text-transform:none;letter-spacing:0;color:var(--ink);padding:0}
+.techcard details.more>summary>h2{margin:0}.techcard details.more>summary>.sub{display:block;margin-top:2px}
+.techcard details.more>summary{flex-wrap:wrap}.techcard details.more>summary>h2{flex:1 1 auto}.techcard details.more>summary>.sub{order:3;flex:0 0 100%}
+.techcard details.more>summary::after{order:2;font:700 18px/1 "Space Mono",ui-monospace,monospace;color:var(--mut)}
 .techcard .tech{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line,#ddd)}
 .techcard .tech b{font-size:14px}
 .techcard .techst{font-size:12px;opacity:.75}
@@ -1899,13 +1907,10 @@ body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
 #obGuard .agetick{margin-top:10px}
 .agebox .btn:disabled{opacity:.4;box-shadow:none}
 
-/* D13 rest day (Kyle 18 Dec): only the background changes; the default theme only (other themes keep their own look) */
+/* D13 rest day (Kyle 18 Dec): only the background changes; the default theme only (other themes keep their own look).
+   Kyle 20 Dec: the soft shadows and blue-grey dots (DR6, DR8) took the app's look away, so cards, buttons and the top stripe stay as on any day. */
 html.restday:not([data-skin]) body{background:radial-gradient(circle,color-mix(in srgb,var(--ink) 13%,transparent) 1.2px,transparent 1.7px) 0 0/16px 16px,linear-gradient(180deg,color-mix(in srgb,var(--red) 9%,var(--bg)) 0,color-mix(in srgb,var(--red) 4%,var(--bg)) 260px,var(--bg) 620px) no-repeat,var(--bg)}
 html.restday:not([data-skin]) .top{background:color-mix(in srgb,var(--red) 9%,var(--bg))}
-html.restday:not([data-skin]) .card,html.restday:not([data-skin]) details.sec{box-shadow:0 6px 18px color-mix(in srgb,var(--ink) 9%,transparent)}
-html.restday:not([data-skin]) .btn{box-shadow:0 3px 8px color-mix(in srgb,var(--ink) 13%,transparent)}
-html.restday:not([data-skin]) .card::after{background:radial-gradient(circle,rgba(100,135,160,.75) 1.2px,transparent 1.6px) 0 0/7px 7px}
-html.restday:not([data-skin]) .top::before{background:#8FA7B8}
 
 /* D15 = DB3 badge family tiles (phone and PC) */
 .bdtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
@@ -1914,6 +1919,9 @@ html.restday:not([data-skin]) .top::before{background:#8FA7B8}
 .bdtw{font:800 22px/1 "Barlow Condensed",sans-serif}
 .bddots{display:flex;flex-wrap:wrap;gap:4px}.bddots i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--line)}.bddots i.on{background:var(--rc);border-color:var(--ink)}
 .bdtn{font-size:12px;color:var(--mut)}.bdtile.new .bdtn{color:var(--red);font-weight:700}
+/* Kyle 20 Dec: the new badge a tile points to pulses, so it is clear which one to tap */
+.badge.bpulse{animation:bPulse 1s ease-in-out 3}@keyframes bPulse{50%{transform:scale(1.12);box-shadow:0 0 0 4px var(--red)}}
+[data-motion=less] .badge.bpulse{animation:none;box-shadow:0 0 0 3px var(--red)}
 .bdall{margin-top:12px}.bdall>summary{cursor:pointer;font-weight:700;font-size:14px;padding:6px 0}
 
 /* D18 body charts */
@@ -1982,14 +1990,14 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .dlweek .dayrow b{font-weight:500}.dlweek .dayrow{opacity:.82}.dlweek .plist{gap:4px}
 .dlchip{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border:1px dashed var(--line);border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
 /* TD1 (lab 2): the greeting on Today */
-.greet{max-width:640px;margin:0 auto 8px;padding:0 4px;font-size:15px;color:var(--mut)}
-.greet span{display:inline-block;white-space:nowrap;overflow:hidden;vertical-align:bottom;max-width:100%}
-.greet.typing span{width:calc(var(--n)*1ch);animation:greetType calc(var(--n)*45ms) steps(var(--n)) both;font-family:ui-monospace,Menlo,monospace;font-size:14px}
-@keyframes greetType{from{width:0}}
+.greet{max-width:640px;margin:2px auto 10px;padding:0 4px;font:400 22px/1.1 "Dela Gothic One",Dela,sans-serif;text-transform:uppercase;letter-spacing:-.3px;color:var(--ink)}   /* Kyle 20 Dec: readable on phones too, like the PC headline (D29) */
+.greet span{display:inline-block;vertical-align:bottom;max-width:100%}   /* wraps on a small phone or with a long name */
+.greet.typing span{animation:greetType calc(var(--n)*45ms) steps(var(--n)) both}   /* written out in the same font it keeps, so nothing jumps after */
+@keyframes greetType{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 /* TR8 (lab 2): the two cards of a superset breathe together */
 @media (prefers-reduced-motion:no-preference){.ssgroup>.card{animation:ssBreathe 3.6s ease-in-out infinite}}
 @keyframes ssBreathe{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 20%,transparent)}}
-[data-motion=less] .ssgroup>.card{animation:none}[data-motion=less] .greet.typing span{animation:none;width:auto}
+[data-motion=less] .ssgroup>.card{animation:none}[data-motion=less] .greet.typing span{animation:none}
 .pastetile{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 14px;padding:12px 14px;border:2px dashed var(--acc,#ff5a1f);border-radius:14px;background:color-mix(in srgb,var(--acc,#ff5a1f) 7%,transparent);color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pastetile svg{flex:none;width:28px;height:28px;fill:none;stroke:var(--acc,#ff5a1f);stroke-width:1.8;stroke-linecap:round}
 .pastetile span{flex:1;display:flex;flex-direction:column;gap:2px}.pastetile b{font-size:16px}.pastetile small{font-size:12.5px;opacity:.75}
@@ -2143,7 +2151,12 @@ html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:no
 .tprogr{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
 .tprogr>div{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
 .tprogr b{display:block;font-size:12px}.tprogr em{font-style:normal;font-size:11px;color:var(--mut)}
-.tring circle{fill:none;stroke-width:4;stroke:color-mix(in srgb,var(--ink) 14%,transparent)}
+.tring circle{fill:none;stroke-width:4;stroke:color-mix(in srgb,var(--sc,var(--ink)) 32%,transparent)}
+/* Kyle 20 Dec: with only two rings (a rest day) each ring sits beside its words, so the row is not two dots in empty space;
+   on the rest-day background the row sits on a card so the rings stand out from the dots */
+.tprogr.few{grid-auto-columns:auto;justify-content:center;gap:14px 34px}
+.tprogr.few>div{flex-direction:row;gap:10px;text-align:left}.tprogr.few b{font-size:14px}.tprogr.few em{font-size:12px}
+html.restday:not([data-skin]) .tprog{background:var(--card);border:2px solid var(--ink);border-radius:8px;box-shadow:4px 4px 0 var(--ink);padding:10px 12px}
 .tring circle+circle{stroke:var(--sc);stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
 .tline{position:relative;max-width:640px;margin:0 auto;padding-left:22px}
 .tline::before{content:"";position:absolute;left:6px;top:8px;bottom:20px;width:2px;background:var(--line)}

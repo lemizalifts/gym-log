@@ -1129,14 +1129,14 @@ function viewToday() {
   if (isToday) moDayFlip(t0);
   // a rest day has no Training section, unless that day already holds training data (a session done on a day off)
   const noTrain = !pcode && !secCount(i, "training")[0] && !/^(I|D)\d/.test(dval(i, "G"));
-  document.documentElement.classList.toggle("restday", noTrain && !(p && p.pre));   // D13: a rest day changes only the background (DR4 dots, DR5 wash, DR6 soft shadows, DR8 blue-grey dots)
+  document.documentElement.classList.toggle("restday", noTrain && !(p && p.pre));   // D13: a rest day changes only the background (DR4 dots, DR5 wash); DR6 and DR8 dropped (Kyle 20 Dec)
   const hr = new Date().getHours(), openKey = !isToday ? "" : hr < 11 ? "morning" : hr < 19 && !noTrain ? "training" : "day";
   const sdone = !!(pcode && sessFinished(p.week, pcode)), parts = dayParts(i), allDone = parts.every(q => q[1]);
   const rd = sdone ? { lvl: "done", text: allDone ? "You logged everything today." : "Your session is done. Eat protein and sleep." } : readiness(i, pcode, p?.week);
   const tl = !document.documentElement.classList.contains("dsk");   // TL14 (Kyle 18 Dec): the phone Today is a ring row and a timeline; the desktop page keeps its own grid
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
   let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Short session on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use a short session</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
-    ${tl ? "" : `<div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>`}${isToday && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
+    ${tl ? "" : `<div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>`}${isToday && pcode && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
   const lead = privacyLine() + pracOffer() + (isToday && !(p && p.pre) ? greetLine() + moGhost(i) : "");   // BS73: offered once, on first use. TD1 (lab 2): greeting
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
     <div class="ready">Your first session is ${esc(fmtDate(start))}. Until then there is nothing to do. Look around, and log a check-in below if you like.</div></div></div></section>`;
@@ -1175,7 +1175,7 @@ function viewToday() {
     const rings = [secH.morning ? ring("morning", "Morning", ...secCount(i, "morning")) : "", pcode ? ring("session", "Session", sdone ? 1 : 0, 1, sdone ? "Done" : "To do") : "", secH.training ? ring("training", "Training", ...secCount(i, "training")) : "", secH.day ? ring("day", "Food", ...secCount(i, "day")) : ""].join("");
     const fin = k => k === "session" ? (pcode ? sdone : allDone) : (([n, t]) => t > 0 && n === t)(secCount(i, k));   // Kyle 19 Dec: a step's dot is filled when that step is done, hollow until then
     const node = (k, time, body) => body ? `<div class="tnode c-${k}${k === nowK ? " now" : ""}${fin(k) ? " done" : ""}" data-node="${k}"><div class="tdot"></div><div class="ttime">${time}${k === nowK ? " · now" : ""}</div><div class="tslot">${body}</div></div>` : "";
-    h = lead + `<div class="tprog" role="img" aria-label="Today's progress: ${parts.filter(q => q[1]).length} of ${parts.length} parts done"><div class="tprogr">${rings}</div></div>
+    h = lead + `<div class="tprog" role="img" aria-label="Today's progress: ${parts.filter(q => q[1]).length} of ${parts.length} parts done"><div class="tprogr${(rings.match(/class="c-/g) || []).length < 3 ? " few" : ""}">${rings}</div></div>
       <div class="tline">${node("morning", "Morning", secH.morning)}${node("session", pcode ? "Session" : "Plan", planH)}${node("training", "After the session", secH.training)}${node("day", "Evening", (secH.day || "") + notes.card)}</div>`;
   }
   $("view").innerHTML = h;
@@ -3624,7 +3624,7 @@ function viewProgress() {
     </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [recStrip(recs), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review, ...riCards(w)] }[sub];
+  const pick = { overview: [recStrip(recs, w), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), tapeCard(), photoCard(), healthCard(), S.recovery], review: [S.review, ...riCards(w)] }[sub];
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:4" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ["compete", "Compete"], ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join("");
   if (sub === "strength") $("view").dataset.stt = stTab; else delete $("view").dataset.stt;
@@ -3638,13 +3638,15 @@ function viewProgress() {
 function bdTiles(bd, bdNew) {
   return `<div class="bdtiles">${[...new Set(bd.map(b => b[0]))].map(f => {
     const fb = bd.filter(b => b[0] === f), lv = bdLevel(f, fb), k = fb.filter(b => b[2]).length, nx = fb.find(b => !b[2]), last = [...fb].reverse().find(b => b[2]);
-    const a = Math.max(0, Math.min(k - 5, fb.length - 12)), win = fb.slice(a, a + 12), nw = fb.some(b => b[2] && bdNew.includes(b[1]));
-    return `<button type="button" class="bdtile${nw ? " new" : ""}" data-bdfam="${esc(f)}" style="--rc:${last ? rarityCol(last[3]) : "var(--line)"}" aria-label="${esc(f)}: ${k} of ${fb.length} earned. Show these badges."><b>${esc(f)}</b><span class="bdtw">${lv.k ? esc(lv.n) : k ? k + " earned" : "Not started"}</span><span class="bddots">${win.map(x => `<i class="${x[2] ? "on" : ""}" style="--rc:${rarityCol(x[3])}"></i>`).join("")}</span><span class="bdtn">${nw ? "New badge to collect" : nx ? "Next: " + esc(nx[1]) : "All earned"}</span></button>`; }).join("")}</div>`;
+    const a = Math.max(0, Math.min(k - 5, fb.length - 12)), win = fb.slice(a, a + 12), nwb = fb.filter(b => b[2] && bdNew.includes(b[1])), nw = nwb.length > 0, nxt = nx ? "Next: " + esc(nx[1]) : "All earned";
+    return `<button type="button" class="bdtile${nw ? " new" : ""}" data-bdfam="${esc(f)}" data-next="${nxt}" style="--rc:${last ? rarityCol(last[3]) : "var(--line)"}" aria-label="${esc(f)}: ${k} of ${fb.length} earned. Show these badges."><b>${esc(f)}</b><span class="bdtw">${lv.k ? esc(lv.n) : k ? k + " earned" : "Not started"}</span><span class="bddots">${win.map(x => `<i class="${x[2] ? "on" : ""}" style="--rc:${rarityCol(x[3])}"></i>`).join("")}</span><span class="bdtn">${nw ? "New: " + esc(nwb.map(x => x[1]).join(", ")) + ". " + tapWord(true) + " to collect" : nxt}</span></button>`; }).join("")}</div>`;
 }
 document.addEventListener("click", ev => { const t = ev.target.closest("[data-bdfam]"); if (!t) return;
   const d = document.querySelector(".bdall"); if (!d) return; d.open = true;
   const fam = [...d.querySelectorAll(".bdfam")].find(x => x.firstElementChild && x.firstElementChild.firstChild && x.firstElementChild.firstChild.textContent.trim() === t.dataset.bdfam);
-  if (fam) fam.scrollIntoView({ block: "center", behavior: "smooth" }); });
+  // Kyle 20 Dec: go to the new badge itself and make it pulse, so it is clear which one to collect
+  const nb = fam && fam.querySelector(".badge.bnew"); if (nb) { nb.classList.remove("bpulse"); void nb.offsetWidth; nb.classList.add("bpulse"); }
+  if (nb || fam) (nb || fam).scrollIntoView({ block: "center", behavior: "smooth" }); });
 
 /* D23 = DE3 (Kyle 16 Dec, app and web): one page per exercise. Key numbers, best estimated max by week with sets as bars,
    rep maxes from the best estimate, history, muscles worked, machine setup and swaps. Opened from the history sheet. */
@@ -4217,9 +4219,13 @@ const recName = r => nice(keyOf(r.y)) + (vk(r.y) ? " @ " + vk(r.y) : "");
 const recGroup = r => ({ Legs: "Adductors" })[exInfo(r.y).group] || exInfo(r.y).group || "Other";
 const recQ = s => esc(String(s).toLowerCase());
 /* Progress 2 (Kyle 18 Dec): the newest records are one thin strip at the top of Progress, not a box. A tap opens the Records tab. */
-function recStrip(recs) {
-  const top = (recs || []).filter(r => r.top).slice(0, 3); if (!top.length) return "";
-  return `<a class="recstrip" href="#progress/strength" data-recstrip aria-label="Newest records. ${esc(top.map(r => shortName(r.y) + " " + recTop(r)).join(". "))}. Show all records."><span class="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg>Records</span>${top.map(r => `<span class="c"><em>${esc(shortName(r.y, 2))}</em><b class="num">${fmtKg(r.top.w)}<small> kg × ${esc(r.top.r)}</small></b></span>`).join("")}<i aria-hidden="true">›</i></a>`;
+/* Kyle 20 Dec: the strip follows the week picked on Progress (it showed the newest records whatever the week). */
+function recStrip(recs, w) {
+  const all = (recs || []).filter(r => r.top); if (!all.length) return "";
+  const top = all.filter(r => !r.y.arch && r.y.week === w).slice(0, 3), wk = w === 0 ? "Intro week" : "Week " + w;
+  const lab = `<span class="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg>Records</span>`;
+  if (!top.length) return `<a class="recstrip" href="#progress/strength" data-recstrip aria-label="${wk}: no new records. Show all records.">${lab}<span class="c"><em>${wk}</em><b>No new records</b></span><i aria-hidden="true">›</i></a>`;
+  return `<a class="recstrip" href="#progress/strength" data-recstrip aria-label="${wk} records. ${esc(top.map(r => shortName(r.y) + " " + recTop(r)).join(". "))}. Show all records.">${lab}${top.map(r => `<span class="c"><em>${esc(shortName(r.y, 2))}</em><b class="num">${fmtKg(r.top.w)}<small> kg × ${esc(r.top.r)}</small></b></span>`).join("")}<i aria-hidden="true">›</i></a>`;
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-recstrip]")) stTab = "records"; });
 const recBtn = r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(recName(r))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${recWhen(r)} · ${recTop(r)}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`;
@@ -4294,6 +4300,12 @@ document.addEventListener("click", ev => {
   ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(n => n !== b.dataset.bnew));
   b.classList.remove("bnew"); b.removeAttribute("data-bnew"); b.removeAttribute("role"); b.removeAttribute("tabindex"); b.removeAttribute("aria-label");
   if (b.querySelector(".bb")) { b.setAttribute("data-bflip", ""); b.setAttribute("role", "button"); b.setAttribute("tabindex", "0"); }
+  b.classList.remove("bpulse");
+  // Kyle 20 Dec: the family tile drops its "New" line once its last new badge is collected (it stayed until the next render)
+  const fam = b.closest(".bdfam"), f = fam && fam.firstElementChild && fam.firstElementChild.firstChild && fam.firstElementChild.firstChild.textContent.trim();
+  const t = f && [...document.querySelectorAll(".bdtile[data-bdfam]")].find(x => x.dataset.bdfam === f);
+  if (t) { const left = [...fam.querySelectorAll(".badge.bnew")].map(x => x.dataset.bnew), tn = t.querySelector(".bdtn");
+    if (!left.length) { t.classList.remove("new"); if (tn) tn.textContent = t.dataset.next || ""; } else if (tn) tn.textContent = "New: " + left.join(", ") + ". " + tapWord(true) + " to collect"; }
   haptic("ok"); celebrate(b, 16);
 });
 /* BD5: each badge family has a metal level from the share of its badges you hold: Bronze, Silver, Gold, then Prism for all.
@@ -5894,11 +5906,12 @@ function pfxScan(root) {
 }
 /* PX8, PX9: a fire beside the session streak. It grows with the streak; from 30 it is a brazier. No fire under 2 (a broken streak shows nothing). */
 /* PX33: on a rest day the Train tab is iced over; it thaws on the next training day. Kyle 20 Dec: the frozen pixel figure
-   over the icon read as a trophy or a chess knight, so only the icon turns ice blue now. */
+   over the icon read as a trophy or a chess knight, so only the icon turns ice blue now. Kyle 20 Dec later: sleeping Z's (small to big, rising) in place of the icon, in the tab colour, not blue. */
 function tabFrost() {
   const a = document.querySelector('#tabs a[data-r="train"]'); if (!a || !D) return;
   let rest = false; try { const p = planFor(today0()); rest = !!p && !p.pre && !p.code && rows.some(loggedSets); } catch (_) {}
   a.classList.toggle("iced", rest);
+  if (rest && !a.querySelector(".zzz")) a.querySelector("svg")?.insertAdjacentHTML("afterend", '<svg class="zzz" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.8 15.5h4.6l-4.6 5.5h4.6M8.3 9.2h5.6l-5.6 6.6h5.6M15.2 2h6.8l-6.8 8.2h6.8"/></svg>');
 }
 /* PX27: each finished round of a superset from the second one shows x2, x3 as a combo counter. */
 function comboFx(x, i) {
@@ -9359,8 +9372,15 @@ async function boot() {
     const hadSW = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
     // A new version took over: reload once so the new files show now, not on the next launch.
-    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSW && !sessionStorage.getItem("gl.swr")) { sessionStorage.setItem("gl.swr", "1"); location.reload(); } else if (hadSW) moUpd(); });
+    // Kyle 20 Dec (his phone stayed on 1.239.0 while 1.242.0 was live): a phone app left open never launched fresh, and after the
+    // first reload of a session every later update only showed the PC hint. Now each return to the app asks for a new version,
+    // and a new version reloads at once, or on Train when the app goes to the background or Train is left (typed sets are not lost).
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hadSW) return; if (route === "train" && !document.hidden) { swReload.wait = true; moUpd(); } else swReload(); });
   }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { if (swReload.wait) swReload(); return; }
+    if (Date.now() - (swCheck.at || 0) > 60000) swCheck(); });
+  addEventListener("hashchange", () => { if (swReload.wait && !/^#train/.test(location.hash)) swReload(); });
   copyGuard();
   if (!CFG.clientId) return showSignIn();
   const err = ls.get("gl.authErr");
@@ -9380,6 +9400,12 @@ async function boot() {
 /* SY10 (lab 3): a new version took over while this page runs an older one (the one automatic reload per session was
    used already). The header logo gets a small spinning arrow badge; a click on the logo loads the new version.
    Only the PC layout has a header logo (#side .brand); the phone header has none. */
+function swCheck() { swCheck.at = Date.now(); navigator.serviceWorker?.getRegistration().then(r => r && r.update()).catch(() => {}); }
+function swReload() {   // at most one reload in 30 seconds, so a broken update cannot loop
+  const t = +sessionStorage.getItem("gl.swr") || 0; if (Date.now() - t < 30000) { swReload.wait = true; moUpd(); return; }   // try again on the next hide or page change
+  try { document.activeElement?.blur(); if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } } catch (_) {}   // a typed answer is saved before the reload, not lost
+  sessionStorage.setItem("gl.swr", String(Date.now())); swReload.wait = false; location.reload();
+}
 function moUpd() {
   moUpd.on = true; document.documentElement.classList.add("mo-upd");
   const a = document.querySelector("#side .brand"); if (a && !a.querySelector(".mo-updtx")) { a.title = "A new version is ready. Click the logo to load it."; a.insertAdjacentHTML("beforeend", '<span class="mo-updtx"> (new version ready)</span>'); }
