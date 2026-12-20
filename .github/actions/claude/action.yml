@@ -68,6 +68,6 @@ runs:
         cost=$(printf '%.4f' "${cost:-0}")
         echo "line=$(date -u +%F),$JOB,$MODEL,$cost,$GITHUB_RUN_ID;" >> "$GITHUB_OUTPUT"
         echo "This run: \$$cost ($MODEL)." >> "$GITHUB_STEP_SUMMARY"
-        # When the run ended in an error, show its message (the full log is hidden, because the repository is public)
+        # When the run ended in an error, show its message in the run summary only, not in the log
         [ -n "$OUT" ] && [ -f "$OUT" ] && jq -r '[.[]? | select(.type=="result" and .is_error==true) | (.result // .error // .subtype | tostring)] | last // empty' "$OUT" 2>/dev/null \
-          | head -c 600 | sed 's/^/Claude error: /' | tee -a "$GITHUB_STEP_SUMMARY" || true
+          | head -c 600 | sed 's/^/Claude error: /' >> "$GITHUB_STEP_SUMMARY" || true

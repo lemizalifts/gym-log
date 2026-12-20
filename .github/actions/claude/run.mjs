@@ -30,7 +30,9 @@ try {
     if (m.type === 'assistant') turns++;
   }
 } catch (err) {
-  messages.push({ type: 'result', is_error: true, total_cost_usd: 0, result: String(err?.message || err).slice(0, 500) });
+  // Keep the spend of a run that ended in an error, so the ledger does not under-count.
+  const spent = messages.filter(m => m.type === 'result').at(-1)?.total_cost_usd ?? 0;
+  messages.push({ type: 'result', is_error: true, total_cost_usd: spent, result: String(err?.message || err).slice(0, 500) });
 }
 writeFileSync(e.OUT_FILE, JSON.stringify(messages));
 const r = messages.filter(m => m.type === 'result').at(-1) || {};
