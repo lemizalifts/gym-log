@@ -854,13 +854,15 @@ function render() {
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   if (route !== "today") document.documentElement.classList.remove("restday");
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
+  if (route !== "train") trFoldSet(false);
   VIEWS[route](); trStyleAfter(); dkAfter();
+  { const sg = document.querySelector("#top .seg"), on = sg && sg.querySelector("a.on"); if (on && sg.scrollWidth > sg.clientWidth + 1) sg.scrollLeft = Math.max(0, on.offsetLeft - sg.offsetLeft - 12); }   // SP8: the open tab is in view on a sliding row
   document.documentElement.classList.toggle("cview", !!CV());
   if (CV() && $("view")) $("view").insertAdjacentHTML("afterbegin", cvBar());
   if (ls.get("gl.machlink", "")) { const t = ls.get("gl.machlink", ""); ls.del("gl.machlink"); setTimeout(() => openMachLink(t), 300); }
   if (ls.get("gl.steal", "")) { const t = ls.get("gl.steal", ""); ls.del("gl.steal"); setTimeout(() => openSteal(t), 300); }
   dskAfter();
-  privCard(); holdHint();
+  privCard(); holdHint(); holdNote();
   rvAuto(); moIni();
 }
 /* YU1 (lab 3): the initials stamp into the avatar circle with a small press-down, once each time they change
@@ -1616,11 +1618,27 @@ function trainHeader() {
   $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (isDl(week) ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>
     <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button>${moGstBtn()}</div>
     <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${sessFinished(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
-    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${gymBar()}${moGstBar()}${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}
+    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${isDsk() ? gymBar() : ""}${moGstBar()}${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}
     ${weekVolLine(week)}
     ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
   const av = $("top").querySelector(".tbtns .avatar"), gi = moGstIni(); if (av && gi) { const w = document.createElement("span"); w.className = "mo-avg"; av.before(w); w.innerHTML = gi; w.append(av); }   // the guest's initial and yours stay together
   moClkPut();   // RW94 session clock
+  gymSlot();
+}
+/* SP2 (Kyle 20 Dec, "make it more compact"): on a phone, scrolling down Train folds the top part to the session name and the
+   exercise strip; back near the top it opens again. The gap between the two points stops it flicking on a short page. */
+let trFold = false;
+const trFoldSet = on => { if (on === trFold) return; trFold = on; $("top")?.classList.toggle("tfold", on); };
+// it folds only past the top part's own height: the browser keeps the content still when the top shrinks, which pulls the
+// scroll back by about that much, and from a lower point it would land under 24 px and open again (a flicker)
+addEventListener("scroll", () => { trFoldSet(route === "train" && !isDsk() && !trCardio() && (trFold ? scrollY > 24 : scrollY > ($("top")?.offsetHeight || 300) + 24 && document.documentElement.scrollHeight - innerHeight > 700)); }, { passive: true });
+/* SP1 (Kyle 20 Dec): the gym question and the "At <gym>" line sit at the top of the page, not in the top part that stays on
+   screen: on a 320 x 568 phone the question made that part taller than the screen, so no exercise showed. */
+function gymSlot() {
+  const v = $("view"), h = route === "train" && !isDsk() ? gymBar() : ""; let s = $("gymslot"); if (!v) return;   // PC keeps it in the header (its Train is three columns)
+  if (!h) { if (s) s.remove(); return; }
+  if (!s || s.parentElement !== v) { s = document.createElement("div"); s.id = "gymslot"; v.prepend(s); }
+  if (s.innerHTML !== h) s.innerHTML = h;
 }
 const shortName = (x, n = 3) => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, n).join(" ");
 let curEx = 0;   // index of the slide (a superset pair is one slide)
@@ -2949,7 +2967,7 @@ function viewTrain() {
   if (week == null) { const ui = ls.get("gl.ui", {}); [week, day] = ui.week != null ? [ui.week, ui.day] : defaultPick(); curEx = ui.ex || 0; }
   ls.set("gl.ui", { week, day, ex: curEx });
   applyMode();
-  if (trCardio()) { trainHeader(); $("view").innerHTML = viewCardio(); return; }   // the Cardio training type (hold menu or the PC bar)
+  if (trCardio()) { trainHeader(); $("view").innerHTML = viewCardio(); gymSlot(); return; }   // the Cardio training type (hold menu or the PC bar)
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
@@ -2959,6 +2977,7 @@ function viewTrain() {
   // Kyle 18 Dec 19:20: a finished session opened again from the recap says so, and has a way back to the recap
   const sdBack = rs.length && sessFinished(week, day) && sdOpen.has(sessKey()) ? `<div class="sdbackbar"><span>This session is finished. You can still change sets.</span><button type="button" class="btn" data-act="sdback">Back to the recap</button></div>` : "";
   $("view").innerHTML = rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b><span>with ${g.slice(1).map(y => esc(shortName(y))).join(" and ")}</span>${g.length > 2 ? "" : `<button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>${fk ? fkBar(week, day) : ""}` : `<div class="empty">No session here. Pick another day.</div>`;
+  gymSlot();
   const deck = $("deck"); if (!deck) return;
   deck.scrollLeft = curEx * deck.clientWidth;
   requestAnimationFrame(() => $("exstrip")?.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
@@ -4733,7 +4752,7 @@ const HOLD_MS = 470;
 let holdCur = null, holdArmed = false;
 function holdClose() { if (holdCur && document.querySelector(".holdm")?.contains(document.activeElement)) holdCur.focus({ preventScroll: true }); document.querySelector(".holdm")?.remove(); document.querySelector(".holds")?.remove(); document.querySelector(".holdg")?.remove(); $("tabs").classList.remove("holdup"); if (holdCur) holdCur.classList.remove("held"); holdCur = null; holdArmed = false; }
 function holdOpen(a) {
-  holdClose(); document.querySelector(".holdh")?.remove(); const six = a.dataset.r === "train", m0 = six ? 120 : 84, r = a.getBoundingClientRect(), c = Math.max(m0, Math.min(innerWidth - m0, r.left + r.width / 2)), first = !ls.get("gl.holdDone");
+  holdClose(); document.querySelector(".holdn")?.remove(); holdNote.now = {}; const six = a.dataset.r === "train", m0 = six ? 120 : 84, r = a.getBoundingClientRect(), c = Math.max(m0, Math.min(innerWidth - m0, r.left + r.width / 2)), first = !ls.get("gl.holdDone");
   document.body.insertAdjacentHTML("beforeend", `<div class="holds"></div><div class="holdm${six ? " six" : ""}" role="menu" aria-label="${six ? "Training type" : esc(a.textContent.trim()) + " shortcuts"}" style="left:${c}px;bottom:${Math.round(innerHeight - r.top + 26)}px">${six ? trHoldItems() : HOLD_SC[a.dataset.r].map(([t, h, k, sec]) => `<a role="menuitem" href="${h}"${sec ? ` data-hsec="${sec}"` : ""}><b><svg viewBox="0 0 24 24" aria-hidden="true">${HOLD_IC[k]}</svg></b>${t}</a>`).join("")}</div>${first ? `<div class="holdg" role="status">${six ? "Tap a training type." : "Tap a shortcut."}<small>Tap outside to close.</small></div>` : ""}`);
   ls.set("gl.holdDone", 1); ls.set("gl.holdHint", 1); holdCur = a; a.classList.add("held"); $("tabs").classList.add("holdup"); haptic("ok");
   const m = document.querySelector(".holdm"), sh = document.querySelector(".holds"); void m.offsetWidth; m.classList.add("on"); sh.classList.add("on"); document.querySelector(".holdg")?.classList.add("on");
@@ -4755,9 +4774,11 @@ function holdOpen(a) {
   addEventListener("keydown", ev => { if (ev.key === "Escape" && holdCur) holdClose(); }); addEventListener("hashchange", () => { if (holdCur) holdClose(); }); addEventListener("resize", () => { if (holdCur) holdClose(); });
 })();
 // the hint shows one time, on Today, for a person who is set up
-function holdHint() { if (route !== "today" || isDsk() || ls.get("gl.holdHint") || !ls.get("gl.onboarded") || PRACTICE || document.querySelector(".holdh, body > .privline")) return;
-  ls.set("gl.holdHint", 1); document.body.insertAdjacentHTML("beforeend", `<div class="holdh" role="status">Hold a tab for shortcuts</div>`); const el = document.body.lastElementChild;
-  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on"))); setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 300); }, 6000); }
+function holdHint() { if (route !== "today" || isDsk() || ls.get("gl.holdHint") || !ls.get("gl.onboarded") || PRACTICE || document.querySelector(".holdn, body > .privline")) return;
+  ls.set("gl.holdHint", 1); holdNote("Hold a tab for shortcuts"); }
+/* SP9 (Kyle 20 Dec): a first-day hint is a line at the top of the page, not a pill over the content; it goes with the next redraw */
+function holdNote(t) {   // route -> hint text in holdNote.now: it stays at the top of that page until the app is closed or the hold menu is used
+  const now = holdNote.now || (holdNote.now = {}); if (t) now[route] = t; const v = $("view"), x = now[route]; if (v && x && !v.querySelector(".holdn")) v.insertAdjacentHTML("afterbegin", `<p class="holdn" role="status">${esc(x)}</p>`); }
 function tabPill() { const nav = $("tabs"); let pill = nav.querySelector(".tpill"); if (!pill) { pill = document.createElement("i"); pill.className = "tpill"; pill.setAttribute("aria-hidden", "true"); nav.insertBefore(pill, nav.firstChild); } return pill; }
 function tabFx(from, to) {
   if (reduceMotion) return;
@@ -6968,12 +6989,13 @@ async function obFinish(quick) {
   if (ob && ob.building) return;
   if (!quick && ob) { ob.building = true; await planBuildFx($("onboard")); if (!ob) return; }
   if (!quick && (ob.gym || "").trim()) { const far = (ob.gymList || []).find(x => x.n.toLowerCase() === ob.gym.trim().toLowerCase() && x.d > GYM_R), g = addGym(ob.gym.trim(), far ? null : ob.gymPos || null); settings.gymMain = settings.gymMain || g.id; if (ob.gymPos) settings.gymGeo = true; saveSettings(); }   // a saved gym picked from afar keeps its own spot
+  else if (!quick && OB.includes("gym")) { settings.gymSkip = "2999-12-31"; saveSettings(); }   // SP1: setup already asked; no gym = no second ask on Train (Me › Gyms adds one)
   if (!quick) {
     settings.name = ob.name.trim() || settings.name; settings.height = String(Math.round(ob.hcm));
     settings.units = { h: ob.hu, w: ob.wu }; settings.goals = ob.age < AGE_ADULT ? (ob.goals.filter(g => g !== "fatloss").length ? ob.goals.filter(g => g !== "fatloss") : ["fitness"]) : ob.goals;  settings.priority = ob.prio.slice();   // under 18: no fat-loss goal (Fuel 24A.19)
     if (!(ob.styles || []).length) ob.styles = [styleFromGoals(ob.goals)];   // an old draft or a skipped page
     settings.styles = ob.styles.filter(styleOf).slice(0, 2); if (ob.styles.some(s => STYLE_CARDIO[s]) || ob.cardio != null) settings.cardioPlan = ob.styles.some(s => STYLE_CARDIO[s]) || ob.cardio; else delete settings.cardioPlan;
-    settings.trMode = STYLE_CARDIO[ob.styles[0]] === "cardio" ? "cardio" : "lift";
+    settings.trMode = "lift";   // SP10 (Kyle 20 Dec): setup always makes a lifting plan, so Train opens on it first; Cardio is second (the chip or a hold on Train)
     Object.assign(settings, { exp: ob.exp, days: ob.wdays.length, mins: ob.mins, split: ob.split, activity: ob.act, focus: ob.focus, age: ob.age });
     settings.ageOk = { band: ob.age >= AGE_ADULT ? "adult" : "teen", guardian: ob.age < AGE_ADULT, at: isoOf(new Date()) };
     // their own week: training days and the first session date. Only for someone with nothing logged yet, so an
@@ -10051,7 +10073,7 @@ function trStyleAfter() {
   if (!onT || !$("view")) return;
   if (!isDsk() && !$("view").querySelector(".sbdnow")) $("view").insertAdjacentHTML("afterbegin", trSbdHtml());   // phone: the header is sticky, so the SBD card scrolls with the page
   // PC: the side rail has no hold menu, so trainHeader draws the type bar under the header; phones get a one-time hint
-  if (!isDsk() && !ls.get("gl.trHoldHint") && ls.get("gl.onboarded") && !PRACTICE && !document.querySelector(".holdh, body > .privline")) { ls.set("gl.trHoldHint", 1); document.body.insertAdjacentHTML("beforeend", `<div class="holdh" role="status">Hold Train to change your training type</div>`); const el = document.body.lastElementChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on"))); setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 300); }, 6000); }
+  if (!isDsk() && !ls.get("gl.trHoldHint") && ls.get("gl.onboarded") && !PRACTICE && !$("view").querySelector(".sdone") && !document.querySelector(".holdn, body > .privline")) { ls.set("gl.trHoldHint", 1); holdNote("Hold Train to change your training type"); }
   const h = $("top").querySelector(".ttl h1"), sb = $("top").querySelector(".ttl .sub");
   if (cd) { if (h) h.textContent = "Cardio"; if (sb) sb.textContent = cardioGoal() ? `${(CPLAN[cardioGoal()] || {}).n || "Cardio"} plan · this week` : "No cardio plan yet"; }
 }

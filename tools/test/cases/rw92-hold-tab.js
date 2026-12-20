@@ -4,7 +4,7 @@ const { open, check } = require('../lib.js');
 (async () => {
   for (const touch of [false, true]) { const tag = touch ? 'touch' : 'mouse';
     const h = await open({ hash: '#today', ls: { 'gl.privacySeen': '2099-01-01' }, touch }); await h.page.waitForTimeout(700);
-    const st = () => h.page.evaluate(() => ({ menu: !!document.querySelector('.holdm.on'), n: document.querySelectorAll('.holdm a').length, shade: !!document.querySelector('.holds'), up: document.getElementById('tabs').classList.contains('holdup'), held: !!document.querySelector('#tabs a.held, #tabs a.holding'), guide: !!document.querySelector('.holdg'), hint: !!document.querySelector('.holdh'), hash: location.hash, txt: (document.querySelector('.holdm') || {}).innerText || '' }));
+    const st = () => h.page.evaluate(() => ({ menu: !!document.querySelector('.holdm.on'), n: document.querySelectorAll('.holdm a').length, shade: !!document.querySelector('.holds'), up: document.getElementById('tabs').classList.contains('holdup'), held: !!document.querySelector('#tabs a.held, #tabs a.holding'), guide: !!document.querySelector('.holdg'), hint: !!document.querySelector('.holdn'), hash: location.hash, txt: (document.querySelector('.holdm') || {}).innerText || '' }));
     const hold = async (r, ms) => { const bx = await h.page.locator(`#tabs a[data-r="${r}"]`).boundingBox(), x = bx.x + bx.width / 2, y = bx.y + bx.height / 2;
       if (touch) { const c = await h.page.context().newCDPSession(h.page); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await h.page.waitForTimeout(ms); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
       else { await h.page.mouse.move(x, y); await h.page.mouse.down(); await h.page.waitForTimeout(ms); await h.page.mouse.up(); } await h.page.waitForTimeout(500); };
@@ -29,6 +29,6 @@ const { open, check } = require('../lib.js');
       if (r === 'today') { const m = h.page.locator('.holdm a').first(); if (touch) await m.tap(); else await m.click(); await h.page.waitForTimeout(900); check(tag + ': Morning check-in opens the Morning box on Today', await h.page.evaluate(() => location.hash === '#today' && !!document.querySelector('#view details.sec[data-sec="morning"]')?.open)); }
       else { await h.page.keyboard.press('Escape'); await h.page.waitForTimeout(200); check(tag + ': Escape closes the menu', !(await st()).menu); } }
     await h.page.evaluate(() => { location.hash = '#train'; }); await h.page.waitForTimeout(400); await h.page.evaluate(() => { location.hash = '#today'; }); await h.page.waitForTimeout(500);
-    check(tag + ': the hint does not show a second time', !(await h.page.evaluate(() => document.querySelectorAll('.holdh').length > 1)) && !!(await h.ev('ls.get("gl.holdHint")')));
+    check(tag + ': the hint does not show a second time', !(await h.page.evaluate(() => document.querySelectorAll('.holdn').length > 1)) && !!(await h.ev('ls.get("gl.holdHint")')));
     check(tag + ': no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }
 })();
