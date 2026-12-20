@@ -52,12 +52,13 @@ check("the gradient ends run light to dark in colour order", CVO.split(",").ever
     check(`${th}: no page errors`, !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   }
 
-  // ---- 3. the other tabs' hold menus still go where they say
-  const o = await open({ ls: { "gl.holdDone": 1, "gl.privacySeen": "2099-01-01" }, hash: "#today" }); await o.page.waitForTimeout(600);
-  const want = { today: ["#today", "#today"], progress: ["#progress/strength", "#progress/review"], plan: ["#plan/week", "#plan/ex"] }, got = {};
+  // ---- 3. the other tabs' hold menus still go where they say (RW120: a Wednesday in week 1, so Plan has today's session)
+  const o = await open({ ls: { "gl.holdDone": 1, "gl.privacySeen": "2099-01-01" }, hash: "#today", now: "2026-12-16T09:00:00" }); await o.page.waitForTimeout(600);
+  const want = { today: ["#today", "#today", "#train"], progress: ["#progress/body", "#progress/review"], plan: ["#train", "#today", "#plan"] }, got = {};
   for (const r of Object.keys(want)) { got[r] = [];
-    for (const i of [0, 1]) { await o.ev(`(holdOpen(document.querySelector("#tabs a[data-r=${r}]")), 1)`); await o.page.waitForTimeout(450); await o.page.locator(".holdm a").nth(i).click(); await o.page.waitForTimeout(450); got[r].push(await o.page.evaluate(() => location.hash)); } }
-  check("Today, Progress and Plan hold menus: all six shortcuts go to their screen", JSON.stringify(got) === JSON.stringify(want), got);
+    for (const i of want[r].keys()) { await o.ev(`(holdOpen(document.querySelector("#tabs a[data-r=${r}]")), 1)`); await o.page.waitForTimeout(450); await o.page.locator(".holdm a").nth(i).click(); await o.page.waitForTimeout(450); got[r].push(await o.page.evaluate(() => location.hash));
+      await o.page.evaluate(() => document.querySelectorAll(".sheet.on").forEach(e => e.classList.remove("on"))); } }
+  check("Today, Progress and Plan hold menus: all eight shortcuts go to their screen", JSON.stringify(got) === JSON.stringify(want), got);
   await o.ev('(location.hash = "#train", 1)'); await o.page.waitForTimeout(400);
   const ar = await o.page.evaluate(() => [...document.querySelectorAll("#tabs a[data-r]")].map(a => a.dataset.r + ":" + (a.getAttribute("aria-haspopup") || "")).join());
   check("tabs with a hold menu say so to screen readers", /train:menu/.test(ar) && /today:menu/.test(ar), ar);
