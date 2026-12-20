@@ -1,0 +1,18 @@
+# Writes ledger lines from a Claude job to spend.csv on the ci-spend branch (.github/actions/claude/spend.sh).
+# A separate job on a fresh checkout of the workflow's own commit, so nothing a Claude run changed can run here.
+name: Spend record
+on:
+  workflow_call:
+    inputs:
+      lines: { type: string, required: true }
+permissions:
+  contents: write
+jobs:
+  record:
+    if: inputs.lines != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.workflow_sha }}", persist-credentials: false, sparse-checkout: .github/actions/claude }
+      - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", LINES: "${{ inputs.lines }}" }
+        run: bash .github/actions/claude/spend.sh record "$LINES"

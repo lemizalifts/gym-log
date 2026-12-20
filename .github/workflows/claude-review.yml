@@ -1,0 +1,67 @@
+# Job 2: Claude reviews every pull request once, when it opens (or is marked ready, or reopened).
+# A second review on demand: add the label "claude-review". New pushes do not start a new review (cost).
+# Model: Sonnet 5.5 for up to $4 of reviews a day and $60 in all, then Haiku 5.5. When both shares are used up,
+# the PR gets one comment saying so. It posts inline comments on real problems only; it never approves or merges.
+name: Claude review
+on:
+  pull_request:
+    types: [opened, ready_for_review, reopened, labeled]
+permissions:
+  contents: read
+jobs:
+  review:
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'labeled' || github.event.label.name == 'claude-review')
+    concurrency:
+      group: claude-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write        # workload identity sign-in
+    outputs:
+      lines: ${{ steps.sonnet.outputs.line }}${{ steps.haiku.outputs.line }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1, persist-credentials: false }
+      - id: sonnet
+        uses: ./.github/actions/claude
+        with:
+          job: review
+          model: claude-sonnet-5-5
+          budget_usd: "0.40"
+          month_cap_usd: "60"
+          day_cap_usd: "4"
+          max_turns: "30"
+          plugin_marketplaces: "https://github.com/anthropics/claude-plugins-official.git"
+          plugins: "code-review@claude-plugins-official"
+          prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
+          tools: "Read,Glob,Grep,mcp__github_inline_comment__create_inline_comment"
+      - id: haiku
+        if: steps.sonnet.outputs.skipped == 'true'
+        uses: ./.github/actions/claude
+        with:
+          job: review-haiku
+          model: claude-haiku-5-5
+          budget_usd: "0.05"
+          month_cap_usd: "20"
+          max_turns: "30"
+          plugin_marketplaces: "https://github.com/anthropics/claude-plugins-official.git"
+          plugins: "code-review@claude-plugins-official"
+          prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
+          tools: "Read,Glob,Grep,mcp__github_inline_comment__create_inline_comment"
+      - if: steps.haiku.outputs.skipped == 'true'
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", PR: "${{ github.event.pull_request.number }}" }
+        run: |
+          gh api -X POST "repos/$R/issues/$PR/comments" -f body="No Claude review on this pull request. The review share of the API credits is used up (see .github/claude/README.md)." >/dev/null
+  spend:
+    needs: review
+    if: always() && needs.review.outputs.lines != ''
+    permissions: { contents: write }
+    uses: ./.github/workflows/spend-record.yml
+    with: { lines: "${{ needs.review.outputs.lines }}" }
