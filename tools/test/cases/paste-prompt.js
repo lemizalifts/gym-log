@@ -2,7 +2,7 @@
    "Label: value" lines, and an answer in that form fills the right fields. */
 const { open, check } = require('../lib.js');
 (async () => {
-  const h = await open({ hash: '#today' });
+  const h = await open({ hash: '#today', now: '2026-12-19T10:00:00' })   // a training day: a rest day has no training paste card;
   await h.page.evaluate(() => { let c = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => (c = t, Promise.resolve()), readText: () => Promise.resolve(c) } }); });
   await h.page.waitForTimeout(500);
   for (const sec of ['morning', 'training']) {

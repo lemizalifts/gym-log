@@ -2,7 +2,7 @@
    Remove a set lowers this row's planned sets (Log col D), never below the sets already saved; Add a set puts one back. */
 const { open, check } = require('../lib.js');
 (async () => {
-  const h = await open({ hash: '#train' });
+  const h = await open({ hash: '#train', now: '2026-12-19T10:00:00' })   // a Saturday = D6 of week 1: on a rest day Train shows no exercise card;
   await h.ev('(week = 1, day = "D6", curEx = 0, render())'); await h.page.waitForTimeout(600);
   const st = () => h.ev(`(() => { const c = document.querySelector('.card[data-i]'), x = rows[+c.dataset.i];
     return { sets: x.sets, base: x.setsBase, rowsShown: c.querySelectorAll('.set').length, tick: c.querySelector('.tick').textContent, less: !!c.querySelector('[data-a=setless]'), more: !!c.querySelector('[data-a=setmore]'), r: x.r, col: D.log[x.r - 5][3] }; })()`);

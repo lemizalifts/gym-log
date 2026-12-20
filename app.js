@@ -1168,7 +1168,8 @@ function viewToday() {
     const nowK = !isToday ? "" : hr < 11 ? "morning" : hr < 19 ? "session" : "day";
     const ring = (k, label, n, tot, txt) => `<div class="c-${k}">${tRing(n, tot)}<span><b>${label}</b><em>${txt || n + " of " + tot}</em></span></div>`;
     const rings = [secH.morning ? ring("morning", "Morning", ...secCount(i, "morning")) : "", pcode ? ring("session", "Session", sdone ? 1 : 0, 1, sdone ? "Done" : "To do") : "", secH.training ? ring("training", "Training", ...secCount(i, "training")) : "", secH.day ? ring("day", "Food", ...secCount(i, "day")) : ""].join("");
-    const node = (k, time, body) => body ? `<div class="tnode c-${k}${k === nowK ? " now" : ""}" data-node="${k}"><div class="tdot"></div><div class="ttime">${time}${k === nowK ? " · now" : ""}</div><div class="tslot">${body}</div></div>` : "";
+    const fin = k => k === "session" ? (pcode ? sdone : allDone) : (([n, t]) => t > 0 && n === t)(secCount(i, k));   // Kyle 19 Dec: a step's dot is filled when that step is done, hollow until then
+    const node = (k, time, body) => body ? `<div class="tnode c-${k}${k === nowK ? " now" : ""}${fin(k) ? " done" : ""}" data-node="${k}"><div class="tdot"></div><div class="ttime">${time}${k === nowK ? " · now" : ""}</div><div class="tslot">${body}</div></div>` : "";
     h = lead + `<div class="tprog" role="img" aria-label="Today's progress: ${parts.filter(q => q[1]).length} of ${parts.length} parts done"><div class="tprogr">${rings}</div></div>
       <div class="tline">${node("morning", "Morning", secH.morning)}${node("session", pcode ? "Session" : "Plan", planH)}${node("training", "After the session", secH.training)}${node("day", "Evening", (secH.day || "") + notes.card)}</div>`;
   }
@@ -1538,6 +1539,7 @@ async function refreshDailyRow(i) {
 function updateSecTicks() {
   document.querySelectorAll(".tprogr > [class^=c-]").forEach(c => { const k = c.className.slice(2); if (!["morning", "training", "day"].includes(k)) return;
     const [n, t] = secCount(tDay, k), sv = c.querySelector("svg.tring"), em = c.querySelector("em"); if (sv) sv.outerHTML = tRing(n, t); if (em) em.textContent = n + " of " + t; });
+  document.querySelectorAll(".tline > .tnode").forEach(nd => { const k = nd.dataset.node; if (k === "session") return; const [n, t] = secCount(tDay, k); nd.classList.toggle("done", t > 0 && n === t); });
   document.querySelectorAll("details.sec").forEach(d => { const [n, t] = secCount(tDay, d.dataset.sec); const tk = d.querySelector(".tick"), was = tk.classList.contains("ok"); tk.textContent = n + "/" + t; tk.classList.toggle("ok", n === t); if (!was && n === t && t > 0) secFold(d); });
 }
 /* D2: when the last field of an open check-in section is filled, the section folds shut and its tick is stamped, so the
@@ -4362,6 +4364,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.237.0", "2026-12-20", "On Today, a step's dot on the timeline is filled in its colour when that step is done and hollow until then."],
   ["1.236.0", "2026-12-19", "Your training type now changes the app: a chip at the top of Train shows it, Strength puts your squat, bench and deadlift on Train and opens Progress on SBD, Cardio moves from Plan to Train with its own part in Progress, and the Lifting type is now called Muscle, the same as in setup."],
   ["1.235.0", "2026-12-19", "Record names on small phones are no longer cut off, and the plan builder says plainly what Use as my plan does."],
   ["1.234.0", "2026-12-19", "Many screens now have small animations: records, the strength score, sign-in, saving a plan, the food goals and more."],

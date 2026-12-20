@@ -2146,7 +2146,7 @@ html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:no
 .tline::before{content:"";position:absolute;left:6px;top:8px;bottom:20px;width:2px;background:var(--line)}
 .tnode{position:relative;padding-bottom:10px}
 .tdot{position:absolute;left:-22px;top:2px;width:14px;height:14px;border-radius:50%;border:2px solid var(--sc);background:var(--bg)}
-.tnode.now .tdot{background:var(--sc)}
+.tnode.done .tdot{background:var(--sc)}
 .ttime{font:700 12px/1.5 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin-bottom:6px}
 .tnode.now .ttime{color:var(--ink)}
 .tslot>*{margin-bottom:8px!important}
