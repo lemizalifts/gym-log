@@ -1136,7 +1136,7 @@ function viewToday() {
   const tl = !document.documentElement.classList.contains("dsk");   // TL14 (Kyle 18 Dec): the phone Today is a ring row and a timeline; the desktop page keeps its own grid
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
   let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Short session on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use a short session</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
-    ${tl ? "" : `<div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>`}${isToday && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
+    ${tl ? "" : `<div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>`}${isToday && pcode && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
   const lead = privacyLine() + pracOffer() + (isToday && !(p && p.pre) ? greetLine() + moGhost(i) : "");   // BS73: offered once, on first use. TD1 (lab 2): greeting
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
     <div class="ready">Your first session is ${esc(fmtDate(start))}. Until then there is nothing to do. Look around, and log a check-in below if you like.</div></div></div></section>`;
@@ -5870,11 +5870,12 @@ function pfxScan(root) {
 }
 /* PX8, PX9: a fire beside the session streak. It grows with the streak; from 30 it is a brazier. No fire under 2 (a broken streak shows nothing). */
 /* PX33: on a rest day the Train tab is iced over; it thaws on the next training day. Kyle 20 Dec: the frozen pixel figure
-   over the icon read as a trophy or a chess knight, so only the icon turns ice blue now. */
+   over the icon read as a trophy or a chess knight, so only the icon turns ice blue now. Kyle 20 Dec later: "zzz" in place of the icon, not blue. */
 function tabFrost() {
   const a = document.querySelector('#tabs a[data-r="train"]'); if (!a || !D) return;
   let rest = false; try { const p = planFor(today0()); rest = !!p && !p.pre && !p.code && rows.some(loggedSets); } catch (_) {}
   a.classList.toggle("iced", rest);
+  if (rest && !a.querySelector(".zzz")) a.querySelector("svg")?.insertAdjacentHTML("afterend", '<span class="zzz" aria-hidden="true">zzz</span>');
 }
 /* PX27: each finished round of a superset from the second one shows x2, x3 as a combo counter. */
 function comboFx(x, i) {
@@ -9339,7 +9340,8 @@ async function boot() {
    Only the PC layout has a header logo (#side .brand); the phone header has none. */
 function swCheck() { swCheck.at = Date.now(); navigator.serviceWorker?.getRegistration().then(r => r && r.update()).catch(() => {}); }
 function swReload() {   // at most one reload in 30 seconds, so a broken update cannot loop
-  const t = +sessionStorage.getItem("gl.swr") || 0; if (Date.now() - t < 30000) { moUpd(); return; }
+  const t = +sessionStorage.getItem("gl.swr") || 0; if (Date.now() - t < 30000) { swReload.wait = true; moUpd(); return; }   // try again on the next hide or page change
+  try { document.activeElement?.blur(); if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } } catch (_) {}   // a typed answer is saved before the reload, not lost
   sessionStorage.setItem("gl.swr", String(Date.now())); swReload.wait = false; location.reload();
 }
 function moUpd() {
