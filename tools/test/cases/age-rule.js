@@ -51,6 +51,20 @@ const { open, check } = require('../lib.js');
   check('SG8: an under-18 date in Me asks for permission', await shown() && await h.ev('settings.ageOk.band === "teen" && !settings.ageOk.guardian && isTeen()'));
   await h.browser.close();
 
+  // SG8 (card option B): an adult with no birth date is asked once on Today
+  h = await open({ now: '2026-12-20T09:00:00', hash: '#today', ls: { 'gl.dobAsked': 0 } }); await h.page.waitForTimeout(600);
+  const dl = () => h.page.evaluate(() => !!document.querySelector('#view .dobline'));
+  check('SG8: Today asks an adult with no birth date', await dl());
+  await h.page.evaluate(() => { const i = document.getElementById('dobIn'); i.value = '1990-04-02'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await h.page.waitForTimeout(400);
+  check('SG8: the date is kept and the line goes', !(await dl()) && await h.ev('settings.dob === "1990-04-02" && ageNow() === 36'));
+  await h.browser.close();
+  h = await open({ now: '2026-12-20T09:00:00', hash: '#today', ls: { 'gl.dobAsked': 0 } }); await h.page.waitForTimeout(600);
+  await h.page.click('#view .dobline [data-dobx]'); await h.page.waitForTimeout(300); await h.ev('render()');
+  check('SG8: closing it counts as the answer', !(await dl()) && !(await h.ev('settings.dob')));
+  check('SG8: no errors on Today', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+  h = await open({ now: '2026-12-20T09:00:00', hash: '#today', ls: { 'gl.dobAsked': 0 }, settings: { dob: '1990-04-02' } }); await h.page.waitForTimeout(600);
+  check('SG8: a kept birth date: no line', !(await dl())); await h.browser.close();
+
   // someone who already answered never sees it
   h = await open({ now: '2026-12-18T09:00:00' });
   check('a kept answer skips the check', !(await h.page.evaluate(() => !!document.getElementById('agegate'))));
