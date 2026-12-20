@@ -105,6 +105,8 @@ Every other test opens the owner's phone. `friends.js` holds friend profiles (ne
 ## Friend personas
 
 `node tools/test/personas.js [name ...]` runs 18 made-up new users (ages 13 to 70, women, men, non-binary, 1 to 7 days, phone 320 to 820 px wide, PC 1280 to 1920) through setup, the block builder, "Use as my plan", every session of week 1 (a swap, Finish), the Sunday screens and Feedback. Screens go to `/tmp/fr/<name>/`, notes to `/tmp/fr/results*.json`. About 55 s a person; run 3 at once in separate shells. Chromium only.
+
+`node tools/test/hunt.js [base ...]` is the setting hunter (Kyle 20 Dec). For each base (owner, friend-3wk, friend-excel, or a persona name) it turns each setting and state on and off, reads every page and Today and Train on each day of one week, and saves the text to `/tmp/fr/hunt-<base>.json`. `node tools/test/hunt-report.js` then lists settings that change nothing, words that still show when a setting is off, and training talk on rest days (`/tmp/fr/hunt-hits.json`). About 18 min a base; run 3 at once. New features that depend on a state use the checkers in app.js (SG5: `restKind()`, `isFemale()`, `isTeen()`, `hasCardioPlan()`, `wUnit()` and the rest), and `cases/setting-gates.js` tests them.
 | train-plan-20dec | Kyle 20 Dec: no pixel figure on the Train tab, Train for a type not in the plan offers to build it, plain Rest row today in Plan › Week, Program day cards cut to the shortest day with "and N more exercises", caffeine None today |
 
 ## Nightly checks (not in all.js)

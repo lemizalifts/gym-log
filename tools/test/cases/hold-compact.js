@@ -6,7 +6,7 @@ const { open, check } = require("../lib.js");
 const { PROFILES } = require("../friends.js");
 const OWNER = PROFILES.find(p => p.name === "owner").opt;
 const LS = { "gl.holdDone": 1, "gl.holdHint": 1, "gl.privacySeen": "2099-01-01", "gl.gymAsk": "2027-01-06", "gl.trHoldHint": 1 };
-const who = (age, w) => Object.assign({}, OWNER, { ls: LS, vp: [w, 844], settings: Object.assign({}, OWNER.settings || {}, age < 18 ? { age, ageOk: { band: "teen", guardian: true } } : { age, ageOk: { band: "adult" } }) });
+const who = (age, w) => Object.assign({}, OWNER, { ls: LS, vp: [w, 844], settings: Object.assign({}, OWNER.settings || {}, age < 18 ? { age, dob: `${2026 - age}-06-01`, ageOk: { band: "teen", guardian: true } } : { age, ageOk: { band: "adult" } }) });
 (async () => {
   for (const w of [390, 320]) for (const age of [30, 16]) {
     const h = await open(who(age, w)), tag = `${w} px, ${age < 18 ? "under 18" : "adult"}`; await h.page.waitForTimeout(800);

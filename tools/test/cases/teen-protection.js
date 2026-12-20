@@ -4,7 +4,7 @@
 const { open, check } = require("../lib.js");
 const { PROFILES } = require("../friends.js");
 const f3 = PROFILES.find(p => p.name === "friend-3wk").opt, nf = PROFILES.find(p => p.name === "new-friend").opt;
-const who = (age, extra) => Object.assign({}, f3, { ls: { "gl.onboarded": true }, settings: Object.assign({}, f3.settings, { age, ageOk: age < 18 ? { band: "teen", guardian: true } : { band: "adult" }, goals: ["muscle"] }, extra || {}) });
+const who = (age, extra) => Object.assign({}, f3, { ls: { "gl.onboarded": true }, settings: Object.assign({}, f3.settings, { age, dob: `${2026 - age}-06-01`, ageOk: age < 18 ? { band: "teen", guardian: true } : { band: "adult" }, goals: ["muscle"] }, extra || {}) });
 const BODY = /\bcalorie|\bkcal\b|creatine|caffeine|hunger|body ?weight\b(?! \/)|weight today|7-day avg kg|lose fat|weigh-?in|weigh in|weight class/i;
 const scan = async h => { const out = {};
   for (const r of ["today", "progress/body", "progress/review", "me"]) {
@@ -39,7 +39,7 @@ const boxes = h => h.ev(`(() => { location.hash = "#today"; render(); document.q
   await h.ev(`settings.calm = true; saveSettings(); 1`);
   check("adult who switched it On: the weight box is gone", !(await boxes(h)).includes("I"), await boxes(h));
   await h.ev(`settings.goals = ["fatloss", "muscle"]; saveSettings(); location.hash = "#me"; render(); 1`); await h.page.waitForTimeout(400);
-  await h.page.evaluate(() => { const i = document.querySelector('#view [data-set="age"]'); i.value = "16"; i.dispatchEvent(new Event("change", { bubbles: true })); }); await h.page.waitForTimeout(300);
+  await h.ev(`(() => { const i = document.querySelector('#view [data-set="dob"]'); i.value = dobFromAge(16); i.dispatchEvent(new Event("change", { bubbles: true })); return 1; })()`); await h.page.waitForTimeout(300);
   const gs = await h.ev(`settings.goals.join(",")`);
   check("age changed to 16 in Me: a stored Lose fat goal is removed", gs === "muscle", gs);
   check("adult: no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();

@@ -29,8 +29,8 @@ const me = async (s, fn) => {
   // the − button cannot push an under-18 target under maintenance
   let r = await me({ age: "15", goals: ["muscle"], kcalAdj: -600 });
   ok(r.n.kcal >= m10(r.n.maint), `age 15, −600 kcal by hand: target ${r.n.kcal} not under maintenance ${r.n.maint}`);
-  // age changed later in Me: 25 → 16
-  r = await me({ age: "25", goals: ["fatloss"] }, async h => { await h.page.evaluate(() => { const e = document.getElementById("pAge"); e.value = "16"; e.dispatchEvent(new Event("change", { bubbles: true })); }); await h.page.waitForTimeout(400); });
+  // age changed later in Me: 25 → 16 (SG8: Me asks the birth date)
+  r = await me({ age: "25", goals: ["fatloss"] }, async h => { await h.ev(`(() => { const e = document.getElementById("pAge"); e.value = dobFromAge(16); e.dispatchEvent(new Event("change", { bubbles: true })); return 1; })()`); await h.page.waitForTimeout(400); });
   ok(r.n.adj === 0 && r.n.kcal === m10(r.n.maint), `age changed to 16 in Me: target at maintenance (${r.n.kcal}, maintenance ${r.n.maint})`);
   ok(r.t.includes(RULE), "age changed to 16 in Me: the rule shows");
   // phone setup

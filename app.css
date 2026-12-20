@@ -1900,6 +1900,7 @@ body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
 .agegate{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 20px 20px}
 .agebox{max-width:380px;width:100%;display:flex;flex-direction:column;gap:12px}
 .agebox .chips{display:flex;gap:8px;flex-wrap:wrap}
+.agedob{display:flex;flex-direction:column;gap:4px}.agedob input{font:inherit;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:inherit;min-height:44px}
 .agetick{display:flex;gap:10px;align-items:flex-start;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px;color:inherit;font:inherit;width:100%}
 .agetick i{flex:none;width:20px;height:20px;border-radius:5px;border:2px solid var(--mut);margin-top:1px}
 .agetick.on i{background:var(--pink,#FF2E7E);border-color:var(--pink,#FF2E7E);box-shadow:inset 0 0 0 3px var(--card)}
