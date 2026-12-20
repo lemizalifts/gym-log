@@ -4364,6 +4364,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.238.0", "2026-12-20", "Train shows a session clock and lets you add a guest, and the body charts label their lines and show your weigh-in range."],
   ["1.237.0", "2026-12-20", "On Today, a step's dot on the timeline is filled in its colour when that step is done and hollow until then."],
   ["1.236.0", "2026-12-19", "Your training type now changes the app: a chip at the top of Train shows it, Strength puts your squat, bench and deadlift on Train and opens Progress on SBD, Cardio moves from Plan to Train with its own part in Progress, and the Lifting type is now called Muscle, the same as in setup."],
   ["1.235.0", "2026-12-19", "Record names on small phones are no longer cut off, and the plan builder says plainly what Use as my plan does."],
