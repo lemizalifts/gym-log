@@ -2544,8 +2544,42 @@ function varPick(x) {
   return `<details class="vpick"${cur ? " open" : ""}><summary>Variant: <b>${esc(cur ? varLabel(cur) : "Standard")}</b></summary><div class="chips sm">${["", ...ch].map(c => `<button type="button" data-a="var" data-v="${c}" class="${cur === c ? "on" : ""}">${esc(c ? varLabel(c) : "Standard")}</button>`).join("")}</div><p class="sub">Sets saved while a variant is picked get their own PB and score, and don't count for ${esc(nice(x.plain))}.</p></details>`;
 }
 // Remove/Add a set: planned sets in Log col D, this row only; never below the saved sets
-const setMin = x => Math.max(1, loggedSets(x)), sBtn = (a, t) => `<button type="button" class="linkbtn" data-a="${a}">${t}</button>`;
-const setAdj = x => x.lpd === "skip" ? "" : `<div class="setadj">${x.sets > setMin(x) ? sBtn("setless", "Remove a set") : ""}${(x.setsBase ?? x.sets) < REPS.length ? sBtn("setmore", "Add a set") : ""}</div>`;
+/* RW105 look A (Kyle 20 Dec): two equal buttons, Remove left and Add right. Each stays on the card and turns grey when it
+   cannot be used (Remove at the saved sets or 1 set, Add at the most sets a row holds). */
+const S_SVG = p => `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">${p}</svg>`, S_PLUS = '<path d="M12 6v12M6 12h12"/>';
+const setMin = x => Math.max(1, loggedSets(x)), sBtn = (a, t, p, off) => `<button type="button" data-a="${a}"${off ? " disabled" : ""}><i class="ic">${S_SVG(p)}</i>${t}</button>`;
+const setAdj = x => x.lpd === "skip" ? "" : `<div class="mo-setab">${sBtn("setless", "Remove a set", '<path d="M6 12h12"/>', x.sets <= setMin(x))}${sBtn("setmore", "Add a set", S_PLUS, (x.setsBase ?? x.sets) >= REPS.length)}</div>`;
+/* RW105 motion: change() runs the real add or remove and the card is drawn again, then the rows move. Add: the new row slides
+   out from under the last one and the + flies from the button to the new set number, turning into it. Remove: a copy of the
+   old last row slides back up under the one above and goes. Reduce motion: the plain redraw only. */
+function setFx(x, more, change) {
+  const card = () => document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`);
+  document.querySelectorAll(".mo-setfly").forEach(e => e.remove());
+  const r0 = card()?.querySelectorAll(".set") || [], n0 = r0.length, gone = r0[n0 - 1]?.cloneNode(true), ic0 = card()?.querySelector("[data-a=setmore] .ic")?.getBoundingClientRect();
+  change(); render(); haptic("tap");
+  const c = card(); if (!c || reduceMotion || !c.animate) return;
+  const rs = c.querySelectorAll(".set"), last = rs[rs.length - 1]; if (!last) return;
+  const w = document.createElement("div"); w.className = "mo-setw";
+  if (more && rs.length > n0) {
+    const num = last.querySelector(".n"), rg = document.createRange(); rg.selectNodeContents(num); const rt = rg.getBoundingClientRect(), E = "cubic-bezier(.2,.8,.3,1)";
+    last.before(w); w.append(last); const h = w.offsetHeight;
+    w.animate([{ height: "0px" }, { height: h + "px" }], { duration: 420, easing: E }).finished.then(() => { w.style.display = "contents"; }, () => {});   // not unwrapped: moving the row would drop focus from a reps box tapped during the slide
+    last.animate([{ transform: "translateY(-100%)" }, { transform: "none" }], { duration: 420, easing: E });
+    const ic = c.querySelector("[data-a=setmore] .ic"); if (!ic0 || !ic) return;
+    const g = document.createElement("span"); g.className = "mo-setfly"; g.setAttribute("aria-hidden", "true"); g.innerHTML = `<i class="p">${S_SVG(S_PLUS)}</i><i class="d">${rs.length}</i>`;
+    g.style.left = (ic0.left + ic0.width / 2 - 14) + "px"; g.style.top = (ic0.top + ic0.height / 2 - 14) + "px"; document.body.append(g);
+    num.style.color = "transparent"; ic.style.visibility = "hidden";
+    const dx = rt.left + rt.width / 2 - (ic0.left + ic0.width / 2), dy = rt.top + rt.height / 2 - (ic0.top + ic0.height / 2);
+    g.animate([{ transform: "none" }, { transform: `translate(${dx}px,${dy}px)` }], { duration: 560, delay: 60, easing: "cubic-bezier(.3,.7,.2,1)", fill: "both" });
+    g.querySelector(".p").animate([{ opacity: 1, transform: "none" }, { opacity: 1, transform: "rotate(90deg)", offset: .55 }, { opacity: 0, transform: "rotate(90deg) scale(.6)" }], { duration: 680, fill: "forwards" });
+    g.querySelector(".d").animate([{ opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 }], { duration: 680, fill: "forwards" });
+    setTimeout(() => { g.remove(); num.style.color = ""; ic.style.visibility = ""; if (ic.isConnected) ic.animate([{ opacity: 0, transform: "scale(.5)" }, { opacity: 1, transform: "none" }], { duration: 220 }); }, 720);
+  } else if (!more && rs.length < n0 && gone) {
+    gone.classList.remove("justsaved"); gone.removeAttribute("data-k"); gone.inert = true; w.append(gone); last.after(w); const h = w.offsetHeight, E = "cubic-bezier(.5,0,.7,.4)";
+    w.animate([{ height: h + "px" }, { height: "0px" }], { duration: 360, easing: E, fill: "forwards" }).finished.then(() => w.remove(), () => {});
+    gone.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(-100%)", opacity: .4 }], { duration: 360, easing: E, fill: "forwards" });
+  }
+}
 function setPlan(x, b) { x.setsBase = x.sets = b; const row = D.log[x.r - 5]; if (row) { row[3] = String(b); ls.set("gl.cache", D); } enqueue([{ range: `Log!D${x.r}`, values: [[b]] }]); }
 /* FK3 (Kyle 19 Dec 15:06): when every planned set is saved, Train stays open with a small bar instead of the recap.
    Coach pick = the muscle group most short of its weekly plan, after the hard sets done and the sets still planned on
@@ -5064,8 +5098,8 @@ document.addEventListener("click", async ev => {
     enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AR${r}`, values: [Array(15).fill("")] }]);
     return;
   }
-  if (a === "setmore") { setPlan(x, Math.min(REPS.length, (x.setsBase ?? x.sets) + 1)); return render(); }
-  if (a === "setless") { const b0 = x.setsBase ?? x.sets, n = x.sets; let b = b0; do { x.setsBase = --b; applyMode(); } while (x.sets >= n && b > setMin(x)); setPlan(x, x.sets < n ? b : b0); render(); return; }
+  if (a === "setmore") return setFx(x, true, () => setPlan(x, Math.min(REPS.length, (x.setsBase ?? x.sets) + 1)));
+  if (a === "setless") return setFx(x, false, () => { const b0 = x.setsBase ?? x.sets, n = x.sets; let b = b0; do { x.setsBase = --b; applyMode(); } while (x.sets >= n && b > setMin(x)); setPlan(x, x.sets < n ? b : b0); });
   if (a === "var") { x._var = b.dataset.v || ""; rerender(); return; }
   if (a === "setupedit") { x._sedit = !x._sedit; rerender(); return; }
   if (a === "setupsave") { const box = b.closest(".setupedit"), v = SETUP_F.map(([k, l]) => { const t = box.querySelector(`[data-sf="${k}"]`).value.trim().replace(/[·|]/g, " "); return t ? (k === "other" ? t : l + " " + t) : ""; }).filter(Boolean).join(" · ");

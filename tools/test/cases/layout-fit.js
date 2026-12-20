@@ -11,9 +11,12 @@ const small = page => page.evaluate(() => { const out = [];
     const own = (x, y) => { const t = document.elementFromPoint(x, y); return !!t && (t === e || e.contains(t) || t.contains(e) && t.closest("label") === t); };
     // a strip item scrolls into view; a Train card off to the side is skipped; the page scrolls so the control sits clear of the sticky top band and the tab bar
     if (!e.closest(".deck")) e.scrollIntoView({ block: "center", inline: "nearest" });
-    let cx, cy, seen = false;
-    for (const f of [0.5, 0.85, 0.7]) { window.scrollTo(0, e.getBoundingClientRect().top + scrollY - innerHeight * f); b = e.getBoundingClientRect(); cx = b.left + b.width / 2; cy = b.top + b.height / 2; if (cx > 0 && cx < innerWidth && own(cx, cy)) { seen = true; break; } }
-    if (!seen) continue;
+    // the first place where 22 px above and below the centre are clear wins, else the first where the centre is: a tall sticky top band can cut a control at one place only
+    let cx, cy, seen = null;
+    for (const f of [0.5, 0.85, 0.7]) { window.scrollTo(0, e.getBoundingClientRect().top + scrollY - innerHeight * f); b = e.getBoundingClientRect(); cx = b.left + b.width / 2; cy = b.top + b.height / 2;
+      if (cx > 0 && cx < innerWidth && own(cx, cy)) { if (seen == null) seen = f; if (own(cx, cy - 21) && own(cx, cy + 21)) { seen = f; break; } } }
+    if (seen == null) continue;
+    window.scrollTo(0, e.getBoundingClientRect().top + scrollY - innerHeight * seen); b = e.getBoundingClientRect(); cx = b.left + b.width / 2; cy = b.top + b.height / 2;
     // left on purpose: the exercise name opens History, the same as the History pill below it (WCAG 2.5.8 equivalent control);
     // the six effort buttons are 21-26 px wide with 4 px gaps in the set row (WCAG 2.5.8 spacing); 44 px each needs a new set row
     if (e.matches(".h2btn[data-a=hist], .rir button")) continue;
