@@ -1,0 +1,56 @@
+# Runs Claude Code (anthropics/claude-code-action) on the API credits, inside a spending plan.
+# Sign-in: workload identity (the Claude Console "CI pipeline" set-up). GitHub gives each run a short-lived token;
+# no API key is stored anywhere. The four ids below are names, not passwords (Console docs), so they live here.
+# Spending: before a run, spend.sh adds up spend.csv (ci-spend branch) since its START day and skips the run when the
+# job's share (month_cap_usd, day_cap_usd) or the whole plan (PLAN_USD) would be passed. This action only READS the
+# ledger: the job's `line` output goes to .github/workflows/spend-record.yml, a separate job that holds the write
+# token, so nothing Claude runs can touch the ledger or main. The hard stop is the Console's $190 workspace limit.
+name: Claude on the API credits
+description: claude-code-action with workload identity, a per-run cap and a share per job
+inputs:
+  job: { description: "Name in the ledger (review, qa, fuzz, flaky, audit, ci-summary)", required: true }
+  prompt: { description: Instructions for Claude, required: true }
+  model: { description: Model id, default: claude-sonnet-5-5 }
+  budget_usd: { description: "Most one run may spend (Claude Code stops at this estimate)", default: "1" }
+  month_cap_usd: { description: "This job's share of the month of credits", default: "10" }
+  day_cap_usd: { description: "This job's most per day (empty = no day limit)", default: "" }
+  max_turns: { description: Most agent turns in one run, default: "40" }
+  tools: { description: "--allowedTools list", default: "Read,Glob,Grep" }
+  plugins: { description: Plugins to install, default: "" }
+  plugin_marketplaces: { description: Plugin marketplaces, default: "" }
+  github_token: { description: Token for reading the ledger and for gh, default: "${{ github.token }}" }
+outputs:
+  skipped: { description: "true when the spending plan stopped the run", value: "${{ steps.plan.outputs.skip }}" }
+  line: { description: "Ledger line for spend-record.yml, ending in ;", value: "${{ steps.cost.outputs.line }}" }
+runs:
+  using: composite
+  steps:
+    - id: plan
+      shell: bash
+      env: { GH_TOKEN: "${{ inputs.github_token }}", R: "${{ github.repository }}", JOB: "${{ inputs.job }}", RUN: "${{ inputs.budget_usd }}", CAP: "${{ inputs.month_cap_usd }}", DAY: "${{ inputs.day_cap_usd }}" }
+      run: bash "$GITHUB_ACTION_PATH/spend.sh" check
+    - id: claude
+      if: steps.plan.outputs.skip != 'true'
+      uses: anthropics/claude-code-action@v1
+      env: { GH_TOKEN: "${{ inputs.github_token }}" }
+      with:
+        anthropic_federation_rule_id: fdrl_01LERhpByHWCAZVTPZpbgkaY
+        anthropic_organization_id: c61a2953-5a2e-812c-8000-07a3a1b5c768
+        anthropic_service_account_id: svac_01VQmQQYz4WjnLEwFHtHkwMi
+        anthropic_workspace_id: wrkspc_012sAU6AWSX2vv4hvzBVtihw
+        prompt: ${{ inputs.prompt }}
+        plugins: ${{ inputs.plugins }}
+        plugin_marketplaces: ${{ inputs.plugin_marketplaces }}
+        claude_args: >-
+          --model ${{ inputs.model }} --max-turns ${{ inputs.max_turns }} --max-budget-usd ${{ inputs.budget_usd }}
+          --allowedTools "${{ inputs.tools }}"
+    - id: cost
+      if: always() && steps.plan.outputs.skip != 'true'
+      shell: bash
+      env: { JOB: "${{ inputs.job }}", MODEL: "${{ inputs.model }}", OUT: "${{ steps.claude.outputs.execution_file }}" }
+      run: |
+        # Claude Code's own estimate from the run's result. No result file = Claude never started (no spend).
+        cost=0; [ -n "$OUT" ] && [ -f "$OUT" ] && cost=$(jq -r '[.[]? | select(.type=="result") | .total_cost_usd] | last // 0' "$OUT" 2>/dev/null || echo 0)
+        cost=$(printf '%.4f' "${cost:-0}")
+        echo "line=$(date -u +%F),$JOB,$MODEL,$cost,$GITHUB_RUN_ID;" >> "$GITHUB_OUTPUT"
+        echo "This run: \$$cost ($MODEL)." >> "$GITHUB_STEP_SUMMARY"

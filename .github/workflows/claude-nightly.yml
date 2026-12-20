@@ -1,0 +1,240 @@
+# Nightly and weekly Claude jobs on the API credits (spending plan: .github/actions/claude, .github/claude/README.md).
+#   qa     every night 02:23 UTC  jobs 1 + 4: the 18 persona testers and the accessibility / small-screen sweep run
+#                                 for free, then Claude (Sonnet 5.5) looks at what they flagged and files issues
+#   fuzz   Sundays 03:41 UTC      job 5: Claude writes and runs edge-case and stress scripts, files issues
+#   flaky  Wednesdays 03:41 UTC   job 6: the suite runs 3 times on main, plus the last 14 days of failures; when a
+#                                 test is flaky, Claude finds the cause and fixes it on a branch; a separate job
+#                                 pushes that branch and opens a pull request (Kyle merges)
+# Run one by hand: Actions > Claude nightly > Run workflow, pick the job.
+# Claude jobs get read-only repository access. Writes (spending ledger, the flaky branch) happen in separate jobs that
+# run none of Claude's files. Findings that could be security holes are encrypted to .github/claude/report-cert.pem.
+name: Claude nightly
+on:
+  schedule:
+    - cron: "23 2 * * *"
+    - cron: "41 3 * * 0"
+    - cron: "41 3 * * 3"
+  workflow_dispatch:
+    inputs:
+      job:
+        type: choice
+        options: [qa, fuzz, flaky]
+        default: qa
+permissions:
+  contents: read
+concurrency:
+  group: claude-nightly-${{ github.event.schedule || inputs.job }}
+  cancel-in-progress: false
+env:
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+  FP: "37:2A:FB:E6:40:F8:70:FB:04:19:9D:CB:49:23:5E:47:03:C9:A5:56:E2:CC:77:9C:5E:9C:94:13:76:C3:1F:79"
+jobs:
+  qa:
+    if: github.event.schedule == '23 2 * * *' || inputs.job == 'qa'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: { contents: read, issues: write, id-token: write }
+    outputs:
+      lines: ${{ steps.c.outputs.line }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install Playwright, Chromium and axe-core
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0 axe-core@4
+          npx playwright install --with-deps chromium
+      - name: Persona testers (3 groups at once) and the accessibility sweep
+        run: |
+          names=$(node -e 'console.log(require("./tools/test/personas.js").PERSONAS.map(p=>p.n).join(" "))')
+          set -- $names
+          node tools/test/personas.js "${@:1:6}" > /tmp/p1.txt 2>&1 &
+          node tools/test/personas.js "${@:7:6}" > /tmp/p2.txt 2>&1 &
+          node tools/test/personas.js "${@:13:6}" > /tmp/p3.txt 2>&1 &
+          node tools/test/a11y-sweep.js > /tmp/a11y.txt 2>&1 || true
+          wait || true
+          mkdir -p /tmp/fr; cat /tmp/p1.txt /tmp/p2.txt /tmp/p3.txt /tmp/a11y.txt | tee /tmp/fr/summary.txt
+          # 6 of the 18 personas get their pictures looked at each night, so all 18 are seen every 3 nights
+          d=$(( 10#$(date -u +%j) % 3 )); echo "LOOK=$(printf '%s\n' $names | awk -v d=$d 'NR%3==d' | tr '\n' ' ')" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with: { name: qa-pictures, path: /tmp/fr, retention-days: 14 }
+      - run: gh label create nightly-qa -R "$R" --color FBCA04 --description "Found by the nightly Claude QA job" 2>/dev/null || true
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+      - id: c
+        uses: ./.github/actions/claude
+        with:
+          job: qa
+          budget_usd: "1.50"
+          month_cap_usd: "45"
+          max_turns: "60"
+          tools: "Read,Glob,Grep,Write,Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
+          prompt: |
+            Read .github/claude/nightly-brief.md and follow it. Label: nightly-qa. Run link: ${{ env.RUN_URL }} (pictures
+            are in its qa-pictures download).
+            Tonight's results: /tmp/fr/summary.txt (one line per persona), /tmp/fr/results-*.json (per persona: notes,
+            errs, and per screen: sideways scroll, items wider than the screen, cut text, owner-only words, bad words,
+            small targets), and /tmp/fr/a11y.json (axe serious/critical, tap targets under 24 px, text under 12 px,
+            for 2 profiles x 320/360/390 px phones and a 1366 px PC).
+            1. List every flagged item. Group the same problem across personas or screens into one finding.
+            2. Look at the pictures of flagged screens, and at all screens of these personas: ${{ env.LOOK }}
+               (pictures: /tmp/fr/<persona>/*.jpg, /tmp/fr/a11y/*.jpg). Look for what the scripts cannot see: text that
+               makes no sense for that person, wrong numbers, broken layout, a step a new user would not understand.
+            3. Check the code (app.js, app.css) only to confirm a finding and name where it happens.
+            4. File or comment as the brief says. Rank by harm to a new user; file the worst 5.
+      # Inline, so nothing the run changed can alter it; the certificate must match FP.
+      - name: Encrypt private findings
+        if: always()
+        run: |
+          [ -s /tmp/private.md ] || exit 0
+          git show "$GITHUB_WORKFLOW_SHA:.github/claude/report-cert.pem" > "$RUNNER_TEMP/cert.pem"
+          [ "$(openssl x509 -in "$RUNNER_TEMP/cert.pem" -noout -fingerprint -sha256 | cut -d= -f2)" = "$FP" ] || { echo "::error::Wrong certificate"; exit 1; }
+          openssl cms -encrypt -binary -aes256 -in /tmp/private.md -out "$RUNNER_TEMP/private.cms" -outform DER "$RUNNER_TEMP/cert.pem"
+          rm -f /tmp/private.md; echo "Private findings saved (encrypted)." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: private-findings, path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
+
+  fuzz:
+    if: github.event.schedule == '41 3 * * 0' || inputs.job == 'fuzz'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: { contents: read, issues: write, id-token: write }
+    outputs:
+      lines: ${{ steps.c.outputs.line }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          # one area a week, in turn, so each area comes round every 3 weeks
+          case $(( 10#$(date -u +%V) % 3 )) in
+            0) A="numbers typed into every field (0, negative, 9999, decimals with a comma, empty, letters, emoji, 500 characters); units kg/lb/st; a 13-year-old and a 90-year-old; heights and weights at the edges";;
+            1) A="time: the clock jumping forward 3 weeks or back a day, midnight during a session, a session left open overnight, daylight-saving change dates, a block that starts on a Sunday, a 2-year-old log with 5,000 rows";;
+            2) A="stress: 200 sets logged fast, double taps on every button, the network going offline and back during writes (lib.js state.mode offline/hang/refuse), a reload in the middle of a write, a full phone storage (localStorage quota), two tabs open at once";;
+          esac
+          echo "AREA=$A" >> "$GITHUB_ENV"
+          gh label create fuzz -R "$R" --color D93F0B --description "Found by the weekly Claude edge-case job" 2>/dev/null || true
+      - id: c
+        uses: ./.github/actions/claude
+        with:
+          job: fuzz
+          budget_usd: "4"
+          month_cap_usd: "18"
+          max_turns: "80"
+          tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
+          prompt: |
+            Read .github/claude/nightly-brief.md and follow it. Label: fuzz. Run link: ${{ env.RUN_URL }}.
+            Job: edge-case and stress testing of the app this week, in this area: ${{ env.AREA }}.
+            Write small scripts in /tmp/fuzz/ with tools/test/lib.js (open, ev, logSet, state.mode) and
+            tools/test/friends.js, run them with node, and keep going until you have tried at least 15 cases.
+            A finding is a page error, a wrong or NaN number, lost or doubled data, a stuck screen, or a write that
+            never reaches the sheet queue. Re-run a finding once to be sure. File each real finding with the script
+            that shows it (in a code block) so a fix thread can turn it into a test. Do not change app files.
+      - name: Encrypt private findings
+        if: always()
+        run: |
+          [ -s /tmp/private.md ] || exit 0
+          git show "$GITHUB_WORKFLOW_SHA:.github/claude/report-cert.pem" > "$RUNNER_TEMP/cert.pem"
+          [ "$(openssl x509 -in "$RUNNER_TEMP/cert.pem" -noout -fingerprint -sha256 | cut -d= -f2)" = "$FP" ] || { echo "::error::Wrong certificate"; exit 1; }
+          openssl cms -encrypt -binary -aes256 -in /tmp/private.md -out "$RUNNER_TEMP/private.cms" -outform DER "$RUNNER_TEMP/cert.pem"
+          rm -f /tmp/private.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: private-findings, path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
+
+  flaky:
+    if: github.event.schedule == '41 3 * * 3' || inputs.job == 'flaky'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions: { contents: read, actions: read, id-token: write }
+    outputs:
+      lines: ${{ steps.c.outputs.line }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.63.0 axe-core@4 esbuild@0.24.0
+          npx playwright install --with-deps chromium
+      - name: Earlier failures and 3 runs of the suite on main
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          git config user.name "claude[bot]"; git config user.email "41898282+claude[bot]@users.noreply.github.com"
+          bash tools/ci/flaky-scan.sh
+          for i in 1 2 3; do JOBS=4 node tools/test/all.js > /tmp/suite-$i.txt 2>&1 || true; done
+          { grep -hoE '^FAIL [A-Za-z0-9_.-]+\.js ' /tmp/suite-*.txt || true; } | awk '{print $2}' | sort | uniq -c | sort -rn > /tmp/main-fails.txt
+          cat /tmp/main-fails.txt
+          n=$(jq '[.[] | select(.flaky > 0 or .fails >= 3)] | length' /tmp/flaky.json); m=$(wc -l < /tmp/main-fails.txt)
+          echo "Flaky candidates: $n from earlier runs, $m files failed on main here." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$n" -gt 0 ] || [ "$m" -gt 0 ]; then echo "WORK=yes" >> "$GITHUB_ENV"; fi
+      - id: c
+        if: env.WORK == 'yes'
+        uses: ./.github/actions/claude
+        with:
+          job: flaky
+          budget_usd: "3"
+          month_cap_usd: "13"
+          max_turns: "80"
+          tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git checkout -b:*),Bash(git add:*),Bash(git commit:*)"
+          prompt: |
+            Read .github/claude/nightly-brief.md first. Job: find and fix flaky tests in the gym-log test suite.
+            Evidence: /tmp/main-fails.txt (files that failed in 3 runs of the suite on unchanged main tonight; a pass
+            and a fail on the same code = flaky), /tmp/suite-1.txt..3, /tmp/flaky.json (last 14 days of CI failures
+            per file; samecommitlaterpassed = the same commit passed later) and /tmp/flaky-logs/<run>.txt (the failed
+            lines of those runs).
+            Pick the 1 or 2 worst files. Run each alone 10 times (node tools/test/all.js <name>) to see the failure.
+            Find the root cause. Rules: never add retries, skips, longer blind sleeps or looser checks to make a test
+            pass; a "flake" can be a real app bug (a race in app.js), and then the app is fixed. Wait for the real
+            condition (an element, a queue length), as tools/test/cases/sync-retry-layout.js does. Do not touch
+            .github/. If you change app files (not only tests), add notes-next/claude-flaky-<yyyymmdd>.txt with one
+            plain sentence. Never edit version lines in config.js, index.html or sw.js.
+            When the file passes 10 of 10: git checkout -b claude/flaky-<yyyymmdd>, commit with a clear message, and
+            write /tmp/pr.md (line 1 = PR title starting "fix:", then the body: the cause, the evidence before and
+            after, what changed). If you find no cause you trust, change nothing and write the evidence to /tmp/pr.md
+            under the title "NO FIX".
+      - name: Hand the fix to the push job
+        if: always() && env.WORK == 'yes'
+        run: |
+          mkdir -p /tmp/handoff; [ -s /tmp/pr.md ] && cp /tmp/pr.md /tmp/handoff/ && cat /tmp/pr.md >> "$GITHUB_STEP_SUMMARY"
+          git format-patch "$GITHUB_SHA"..HEAD -o /tmp/handoff/patches >/dev/null 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always() && env.WORK == 'yes'
+        with: { name: flaky-fix, path: /tmp/handoff, if-no-files-found: ignore, retention-days: 14 }
+
+  flaky-push:
+    # Runs none of Claude's files: it applies the patch to a fresh main, refuses any change under .github/, pushes
+    # the branch and opens a pull request (or, if Actions may not open pull requests here, an issue with the link).
+    needs: flaky
+    if: always() && needs.flaky.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions: { contents: write, pull-requests: write, issues: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: flaky-fix, path: /tmp/handoff }
+      - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        run: |
+          [ -s /tmp/handoff/pr.md ] && ls /tmp/handoff/patches/*.patch >/dev/null 2>&1 || { echo "No fix to push."; exit 0; }
+          head -1 /tmp/handoff/pr.md | grep -q 'NO FIX' && { echo "Claude found no fix it trusts."; exit 0; }
+          git config user.name "claude[bot]"; git config user.email "41898282+claude[bot]@users.noreply.github.com"
+          b="claude/flaky-$(date -u +%Y%m%d)"; git checkout -b "$b"; git am /tmp/handoff/patches/*.patch
+          if git diff --name-only "$GITHUB_SHA"..HEAD | grep -q '^\.github/'; then echo "::error::The fix touches .github/; not pushed."; exit 1; fi
+          git push origin "HEAD:refs/heads/$b"
+          title=$(head -1 /tmp/handoff/pr.md); tail -n +2 /tmp/handoff/pr.md > /tmp/body.md
+          printf '\n\nMade by the weekly Claude flaky-test job (%s). Merge only with Kyle'"'"'s OK. Tests start on the next push to this branch.\n' "$RUN_URL" >> /tmp/body.md
+          gh api "repos/$R/pulls" -f title="$title" -f head="$b" -f base=main -F body=@/tmp/body.md --jq .html_url \
+            || gh api "repos/$R/issues" -f title="Flaky-test fix ready on branch $b" -F body=@/tmp/body.md -f "labels[]=flaky" --jq .html_url
+
+  spend:
+    needs: [qa, fuzz, flaky]
+    if: always() && format('{0}{1}{2}', needs.qa.outputs.lines, needs.fuzz.outputs.lines, needs.flaky.outputs.lines) != ''
+    permissions: { contents: write }
+    uses: ./.github/workflows/spend-record.yml
+    with: { lines: "${{ needs.qa.outputs.lines }}${{ needs.fuzz.outputs.lines }}${{ needs.flaky.outputs.lines }}" }

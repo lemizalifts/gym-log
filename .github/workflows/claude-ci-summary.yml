@@ -1,0 +1,64 @@
+# Job 11 (heavy reading on Haiku): when the tests fail on a pull request, Claude Haiku 5.5 reads the failed lines of
+# the logs and the failing test files and posts a short summary on the pull request, so a thread reads 6 lines, not
+# the logs. Main's copy of the helpers runs; the pull request's files are only read, from pr/.
+name: Claude test-failure summary
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  summary:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      id-token: write
+    outputs:
+      lines: ${{ steps.c.outputs.line }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.workflow_run.head_sha }}", path: pr, persist-credentials: false }
+      - name: Collect the failed lines
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", ID: "${{ github.event.workflow_run.id }}" }
+        run: |
+          for j in $(gh api "repos/$R/actions/runs/$ID/jobs?per_page=50" --jq '.jobs[] | select(.conclusion=="failure") | .id' || true); do
+            { gh api "repos/$R/actions/jobs/$j/logs" 2>/dev/null || true; } | sed -E 's/^[0-9TZ:.-]+ //' | grep -E -B3 -A12 '^(FAIL|not ok)\b|Error|##\[error\]' | head -200 || true
+          done > /tmp/fail.txt
+          wc -l /tmp/fail.txt
+      - id: c
+        uses: ./.github/actions/claude
+        with:
+          job: ci-summary
+          model: claude-haiku-5-5
+          budget_usd: "0.03"
+          month_cap_usd: "5"
+          max_turns: "12"
+          tools: "Read,Glob,Grep,Write"
+          prompt: |
+            The test run failed on this pull request. /tmp/fail.txt holds the failed lines from the logs. The pull
+            request's files are in pr/: tests in pr/tools/test/cases/ (one file per feature) and pr/tools/test/smoke.js.
+            Write /tmp/summary.md: at most 6 short lines in plain English: which test file and check failed, the
+            message, the most likely cause (read the test file and, only if needed, the app code it checks), and
+            whether it looks like a real bug, a test that needs updating, or a timing flake. Say "guess" where you
+            guess. Your last message: "done".
+      - name: Post it on the pull request
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", PR: "${{ github.event.workflow_run.pull_requests[0].number }}", URL: "${{ github.event.workflow_run.html_url }}" }
+        run: |
+          [ -n "$PR" ] && [ -s /tmp/summary.md ] || exit 0
+          printf '**Test failure summary** (Claude Haiku, [run](%s))\n\n%s\n' "$URL" "$(head -c 3000 /tmp/summary.md)" > /tmp/c.md
+          gh api -X POST "repos/$R/issues/$PR/comments" -F body=@/tmp/c.md >/dev/null
+  spend:
+    needs: summary
+    if: always() && needs.summary.outputs.lines != ''
+    permissions: { contents: write }
+    uses: ./.github/workflows/spend-record.yml
+    with: { lines: "${{ needs.summary.outputs.lines }}" }

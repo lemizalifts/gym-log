@@ -1,0 +1,50 @@
+# Job 8: check the live app after every deploy and every night (no Claude, no credits used).
+# Opens https://lemizalifts.github.io/gym-log/ as a new visitor on a phone and a PC (tools/test/live-check.js).
+# A failure opens one issue labelled "live-check" (or comments on the open one); the next pass closes it.
+name: Live check
+on:
+  workflow_run:
+    workflows: [Deploy]
+    types: [completed]
+  schedule:
+    - cron: "7 2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  live:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - id: run
+        name: Check the live app (3 tries, 2 minutes apart, while GitHub Pages updates)
+        run: |
+          for i in 1 2 3; do
+            [ "$i" -gt 1 ] || [ "${{ github.event_name }}" != workflow_run ] || sleep 60
+            node tools/test/live-check.js > /tmp/live.txt 2>&1 && { cat /tmp/live.txt; echo "ok=true" >> "$GITHUB_OUTPUT"; exit 0; }
+            cat /tmp/live.txt; [ "$i" -lt 3 ] && sleep 120
+          done
+          echo "ok=false" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: live-pictures, path: /tmp/live, retention-days: 7 }
+      - name: Open, update or close the issue
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", OK: "${{ steps.run.outputs.ok }}", URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" }
+        run: |
+          gh label create live-check --color B60205 --description "The live app failed its check" -R "$R" 2>/dev/null || true
+          open=$(gh api "repos/$R/issues?labels=live-check&state=open" --jq '.[0].number // empty')
+          body=$(printf 'Result:\n```\n%s\n```\nRun: %s' "$(cat /tmp/live.txt 2>/dev/null)" "$URL")
+          if [ "$OK" = true ]; then
+            [ -n "$open" ] && gh api -X POST "repos/$R/issues/$open/comments" -f body="Passes again. $URL" >/dev/null && gh api -X PATCH "repos/$R/issues/$open" -f state=closed >/dev/null
+          elif [ -n "$open" ]; then gh api -X POST "repos/$R/issues/$open/comments" -f body="$body" >/dev/null
+          else gh api -X POST "repos/$R/issues" -f title="The live app failed its check" -f body="$body" -f "labels[]=live-check" >/dev/null; fi
+          true

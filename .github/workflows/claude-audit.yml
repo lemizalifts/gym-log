@@ -1,0 +1,64 @@
+# Job 3: one security and dependency audit of the whole app, run by hand (Actions > Claude audit > Run workflow).
+# Model: Opus 5.5 (one run, so the stronger model is worth it). The report is encrypted to
+# .github/claude/report-cert.pem before upload, because this repository and its run logs are public; only the private
+# key in the project files opens it. Nothing is filed in public, and nothing is changed.
+name: Claude audit
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: { contents: read, id-token: write }
+    outputs:
+      lines: ${{ steps.c.outputs.line }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: c
+        uses: ./.github/actions/claude
+        with:
+          job: audit
+          model: claude-opus-5-5
+          budget_usd: "12"
+          month_cap_usd: "12"
+          max_turns: "120"
+          tools: "Read,Glob,Grep,Write,Bash(git log:*),Bash(git show:*),Bash(ls:*)"
+          prompt: |
+            Security and dependency audit of the Gym Nut web app (this repository). Read .github/claude/nightly-brief.md
+            for what the app is. The app runs in the browser, signs in with Google (OAuth token in the page), reads and
+            writes the user's own Google Sheet, stores data in localStorage and IndexedDB, has a service worker (sw.js),
+            a Content Security Policy in index.html, copied libraries in vendor/, GitHub Actions in .github/workflows,
+            and friends send feedback to a Google Form (ids in config.js).
+            Check at least: script injection through sheet data, names, notes or imported files (innerHTML and
+            similar); the Content Security Policy; OAuth scopes and token handling and storage; what data leaves the
+            phone and where to; the service worker cache (stale or poisoned files, scope); the vendor/ libraries and
+            their versions against known advisories (tools/vendor-check.js lists them); secrets or personal data in
+            git history; GitHub Actions risks (untrusted input in run lines, workflow_run, too wide permissions,
+            actions not pinned, prompt injection into the Claude jobs); the privacy page against what the code does.
+            For each finding give: severity (critical, high, medium, low), where (file:line), a concrete case that
+            shows it, and the smallest fix. Leave out anything you cannot show with a concrete case.
+            Write the whole report to /tmp/private.md. Do NOT print findings in your messages: the run log is public.
+            Your last message: only the number of findings per severity.
+      # Inline (not a file in the checkout), so nothing the run changed can alter it; the certificate comes from the
+      # workflow's own commit and must match this fingerprint.
+      - name: Encrypt the report
+        if: always()
+        run: |
+          [ -s /tmp/private.md ] || { echo "No report." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          git show "$GITHUB_WORKFLOW_SHA:.github/claude/report-cert.pem" > "$RUNNER_TEMP/cert.pem"
+          [ "$(openssl x509 -in "$RUNNER_TEMP/cert.pem" -noout -fingerprint -sha256 | cut -d= -f2)" = "$FP" ] || { echo "::error::Wrong certificate"; exit 1; }
+          openssl cms -encrypt -binary -aes256 -in /tmp/private.md -out "$RUNNER_TEMP/private.cms" -outform DER "$RUNNER_TEMP/cert.pem"
+          rm -f /tmp/private.md; echo "Report saved (encrypted)." >> "$GITHUB_STEP_SUMMARY"
+        env: { FP: "37:2A:FB:E6:40:F8:70:FB:04:19:9D:CB:49:23:5E:47:03:C9:A5:56:E2:CC:77:9C:5E:9C:94:13:76:C3:1F:79" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: audit-report, path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
+  spend:
+    needs: audit
+    if: always() && needs.audit.outputs.lines != ''
+    permissions: { contents: write }
+    uses: ./.github/workflows/spend-record.yml
+    with: { lines: "${{ needs.audit.outputs.lines }}" }
