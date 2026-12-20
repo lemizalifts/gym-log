@@ -37,7 +37,9 @@ const wide = h => h.page.evaluate(() => document.documentElement.scrollWidth - i
   await h.page.waitForTimeout(900); await h.page.click(".sscore .ssn"); await h.page.waitForTimeout(600);
   ok(await h.page.evaluate(() => !document.querySelector(".mo-split") && document.querySelector(".sscore .ssn").getAttribute("aria-expanded") === "false"), "PS1 a second tap goes back to the number");
   // PS2
-  await h.ev(`location.hash = "#progress/strength"; stTab = "records"; render(); 1`); await h.page.waitForTimeout(350);
+  await h.ev(`location.hash = "#progress/strength"; stTab = "records"; render(); 1`);
+  // the slide starts when the IntersectionObserver reports the row on screen (mo-wait goes); a fixed 350 ms wait lost that race under load
+  await h.page.waitForFunction(() => { const b = document.querySelector("#reca .plist button"); return b && !b.classList.contains("mo-wait"); }, null, { timeout: 5000 }).catch(() => {}); await h.page.waitForTimeout(100);
   const r = await h.page.evaluate(() => { const b = document.querySelector("#reca .plist button"); return b && { cls: b.className, st: b.querySelector(".mo-stamp")?.textContent, rd: b.dataset.rd, an: b.getAnimations({ subtree: true }).length, key: JSON.parse(localStorage.getItem("gl.moRecTop")), rk: b.dataset.rk }; });
   ok(r && /mo-recnew/.test(r.cls) && r.st === r.rd && /^\d+ \w{3}$/.test(r.st) && r.an >= 1, "PS2 the new record slides in at the top with its date stamp", r);
   ok(r && r.key === r.rk, "PS2 the record is remembered as seen");

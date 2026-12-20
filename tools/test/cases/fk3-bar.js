@@ -3,7 +3,7 @@
    Deliberate change: before 1.219.0 the recap opened as soon as every planned set was saved. */
 const { open, check } = require('../lib.js');
 (async () => {
-  const h = await open({ hash: '#train' });
+  const h = await open({ hash: '#train', now: '2026-12-19T10:00:00' })   // a Saturday = D6 of week 1: on a rest day Train has no deck, so the bar cannot show;
   const fill = () => h.ev(`(() => { week = 1; day = "D6"; for (const x of dayRows(1, "D6")) for (let q = 0; q < x.sets; q++) if (!x.s[q].reps) put(x, q); render(); })()`);
   await h.page.waitForTimeout(800);
   await h.ev(`window.put = (x, q) => { x.s[q] = { reps: "10", rir: "2", load: "20", split: "", part: "", side: "", v: "" }; const v = D.log[x.r - 5]; v[8 + 2 * q] = "10"; v[9 + 2 * q] = "2"; v[29 + q] = "20"; }`);
