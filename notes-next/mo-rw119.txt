@@ -1,2 +1,0 @@
-The hold menus on the tab bar are smaller and sit closer to the tabs.
-When you remove an added exercise from a session, its card now sinks a little and fades away from its edges, and the next card takes its place with no gap.
