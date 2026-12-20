@@ -1,1 +1,0 @@
-Add a set and Remove a set are now two clear buttons, and a new set slides in under the last one.
