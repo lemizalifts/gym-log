@@ -1,0 +1,1 @@
+On Today, a step's dot on the timeline is filled in its colour when that step is done and hollow until then.
