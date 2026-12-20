@@ -804,7 +804,7 @@ function drawCharts(root) {
   // RW99 (CH6): the weigh-in band grows from its middle, then the 7-day average draws; once per new chart (data-mokey)
   let late = 0;
   root.querySelectorAll("svg.chart .mo-wband").forEach(p => {
-    const svg = p.ownerSVGElement, pl = svg.querySelector("polyline"); if (!pl || svg.dataset.mokey === moWbKey) return; moWbKey = svg.dataset.mokey; late = 1;
+    const svg = p.ownerSVGElement, pl = svg.querySelector("polyline"); if (svg.dataset.mokey === moWbKey) return; moWbKey = svg.dataset.mokey; late = 1;
     p.animate([{ transform: "scaleY(0)", opacity: 0 }, { transform: "scaleY(1.06)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 700, delay: 200, easing: "cubic-bezier(.3,1.2,.5,1)", fill: "backwards" });
     pl.getAnimations().forEach(a => a.cancel()); const n = pl.getTotalLength();
     pl.animate([{ strokeDasharray: n, strokeDashoffset: n }, { strokeDasharray: n, strokeDashoffset: 0 }], { duration: 900, delay: 950, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" });
@@ -1612,12 +1612,13 @@ function trainHeader() {
   const full = week === 0 ? INTRO[day][1] : (sessNames[day] || day), nm = week === 0 ? full : full.split(" - ")[0], focus = week === 0 ? "" : full.split(" - ").slice(1).join(" - ");
   const rs = dayRows(week, day), tot = rs.reduce((a, x) => a + x.sets, 0), done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0);
   $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (isDl(week) ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>
-    <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button></div>
+    <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button>${moGstBtn()}</div>
     <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${sessFinished(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
     <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${gymBar()}${moGstBar()}${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}
     ${weekVolLine(week)}
     ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
-  $("top").querySelector(".tbtns .avatar")?.insertAdjacentHTML("beforebegin", moGstBtn()); moClkPut();   // RW95 guest, RW94 session clock
+  const av = $("top").querySelector(".tbtns .avatar"), gi = moGstIni(); if (av && gi) { const w = document.createElement("span"); w.className = "mo-avg"; av.before(w); w.innerHTML = gi; w.append(av); }   // the guest's initial and yours stay together
+  moClkPut();   // RW94 session clock
 }
 const shortName = (x, n = 3) => x.plain.split(" - ")[0].replace(/\s*\(.*?\)/g, "").split(" ").slice(0, n).join(" ");
 let curEx = 0;   // index of the slide (a superset pair is one slide)
@@ -5147,7 +5148,8 @@ function stampGym() {   // BS85: a session at a gym other than the main one mark
 }
 function stampSession() {
   try { stampGym(); } catch (_) {}
-  const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now(); m[k] = m[k] || { start: n }; const e = m[k];
+  const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now(); if (m[k] && !(m[k].start >= today0().getTime())) delete m[k];   // an entry from an earlier day starts over
+  m[k] = m[k] || { start: n }; const e = m[k];
   if (e.end && (e.pausedAt || n - e.end > PAUSE_GAP)) e.paused = (e.paused || 0) + Math.max(0, n - e.end - PAUSE_REST);
   delete e.pausedAt; e.end = n; ls.set("gl.sess", m);
 }
@@ -5156,12 +5158,18 @@ const sessMins = m => m && m.start && m.end ? Math.max(1, Math.round((m.end - m.
    Save button shrinks into the Train header and becomes the session clock: time since gl.sess start, less paused time,
    with a dot that breathes once a second. It goes when the session is done (sessFinished) or every set is cleared. */
 const moClk = () => { const m = (ls.get("gl.sess", {}) || {})[sessKey()]; return m && m.start >= today0().getTime() && dayRows(week, day).some(loggedSets) && !sessFinished(week, day) ? m : null; };
-const moClkT = m => fmtT(Math.max(0, Math.floor(((m.pausedAt ? m.end : Date.now()) - m.start - (m.paused || 0)) / 1000)));
+// counted like stampSession/resumeSession: a pause or a gap over PAUSE_GAP keeps PAUSE_REST of rest after the last set
+const moClkT = m => fmtT(Math.max(0, Math.floor(((m.pausedAt ? Math.min(m.pausedAt, m.end + PAUSE_REST) : Date.now() - m.end > PAUSE_GAP ? m.end + PAUSE_REST : Date.now()) - m.start - (m.paused || 0)) / 1000)));
 let moClkI = 0, moClkHide = 0;
+const moClkMQ = matchMedia("(max-width: 374px)");   // a narrow phone: the clock sits on the tools line, not beside the session name
+const moClkHost = c => { const h = document.querySelector(moClkMQ.matches ? "#top .row2" : "#top .tbtns"); if (!h || c.parentElement === h) return;
+  if (moClkMQ.matches) { const g = h.querySelector(".mo-gstadd"); g ? g.before(c) : h.append(c); } else h.prepend(c); };
+moClkMQ.addEventListener("change", () => { const c = document.querySelector("#top .mo-clk"); if (c) moClkHost(c); });
 function moClkPut() {
   const m = moClk(), tb = document.querySelector("#top .tbtns"); if (!m || !tb) return;
   tb.insertAdjacentHTML("afterbegin", `<span class="mo-clk${m.pausedAt ? " paused" : ""}${Date.now() < moClkHide ? " hide" : ""}" role="timer" aria-label="Session time"><i aria-hidden="true"></i><b class="num">${moClkT(m)}</b></span>`);
-  clearInterval(moClkI); moClkI = setInterval(() => { const e = document.querySelector("#top .mo-clk b"), m = e && moClk(); if (!m) return clearInterval(moClkI); e.textContent = moClkT(m); }, 1000);
+  moClkHost(tb.querySelector(".mo-clk"));
+  clearInterval(moClkI); moClkI = setInterval(() => { const e = document.querySelector("#top .mo-clk"), m = e && moClk(); if (!m) { e?.remove(); return clearInterval(moClkI); } e.querySelector("b").textContent = moClkT(m); e.classList.toggle("paused", !!m.pausedAt); }, 1000);
 }
 function moClkFly(r0) {   // the Save button (rect r0) flies to the clock's place in the header and rounds into it
   const c = document.querySelector("#top .mo-clk"); if (!c || reduceMotion || !c.animate) return;
@@ -5172,16 +5180,18 @@ function moClkFly(r0) {   // the Save button (rect r0) flies to the clock's plac
 }
 /* RW95 (SI9 + RW1, Kyle YES 19 Dec): train together with a guest. The guest's reps stay in gl.guest on this phone for
    today only and are never written to the sheet. No history and no stats for the guest. */
-const moGst = () => { const g = ls.get("gl.guest", null); return g && g.day === isoDay(today0()) && g.name ? g : null; };
+const moGst = () => { const g = ls.get("gl.guest", null); if (g && g.day !== isoDay(today0())) { ls.del("gl.guest"); return null; } return g && g.name ? g : null; };   // yesterday's guest is removed
 let moGstQ = null;   // "name" while the name field is open, "end" while ending asks to confirm
-const moGstBtn = () => { const g = moGst(); return g ? `<button type="button" class="mo-gstini" data-mog="end" aria-label="Guest ${esc(g.name)}. Tap to end guest mode.">${esc(g.name[0].toUpperCase())}</button>` : moGstQ ? "" : `<button type="button" class="mo-gstadd" data-mog="ask">+ Guest</button>`; };
+const moGstOK = () => !CV() && !trCardio();   // not in coach view, not on the Cardio training type
+const moGstIni = () => { const g = moGst(); return g ? `<button type="button" class="mo-gstini" data-mog="end" aria-label="Guest ${esc(g.name)}. Tap to end guest mode.">${esc([...g.name][0].toUpperCase())}</button>` : ""; };
+const moGstBtn = () => moGst() || moGstQ || !moGstOK() ? "" : `<button type="button" class="toolsbtn mo-gstadd" data-mog="ask">+ Guest</button>`;
 function moGstBar() {
   const g = moGst();
   if (moGstQ === "name" && !g) return `<div class="mo-gstq"><label for="moGstName">Guest's first name</label><div class="row2"><input type="text" class="txt" id="moGstName" maxlength="20" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button type="button" class="btn alt" data-mog="add">Add</button><button type="button" class="linkbtn" data-mog="no">Cancel</button></div></div>`;
   if (moGstQ === "end" && g) return `<div class="mo-gstq"><b>End training with ${esc(g.name)}?</b><span>Their sets on this phone are removed.</span><div class="row2"><button type="button" class="btn alt" data-mog="endok">End guest mode</button><button type="button" class="linkbtn" data-mog="no">Keep</button></div></div>`;
   return "";
 }
-const moGstCell = (x, k) => { const g = moGst(); return g ? `<span class="mo-gstc"><input inputmode="numeric" maxlength="3" aria-label="Set ${k + 1} reps, guest ${esc(g.name)}" value="${esc((g.r || {})[x.r + "|" + k] || "")}" data-mogr="${x.r}|${k}"></span>` : ""; };
+const moGstCell = (x, k) => { const g = moGst(); return g ? `<span class="mo-gstc" data-n="${esc(g.name)}"><input inputmode="numeric" maxlength="3" aria-label="Set ${k + 1} reps, guest ${esc(g.name)}" value="${esc((g.r || {})[x.r + "|" + k] || "")}" data-mogr="${x.r}|${k}"></span>` : ""; };
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-mog]"); if (!b) return; const a = b.dataset.mog;
   if (a === "ask") { moGstQ = "name"; trainHeader(); setTimeout(() => $("moGstName")?.focus(), 50); return; }
@@ -5999,7 +6009,7 @@ function setsCsv() {
   return out.map(r => r.map(csvCell).join(",")).join("\n");
 }
 function exportData() {
-  const keep = {}; for (const k of Object.keys(localStorage)) if (k.startsWith("gl.") && !/^gl\.(auth|signedIn|authErr|cache|queue)$/.test(k)) { try { keep[k] = JSON.parse(localStorage.getItem(k)); } catch (_) { keep[k] = localStorage.getItem(k); } }
+  const keep = {}; for (const k of Object.keys(localStorage)) if (k.startsWith("gl.") && !/^gl\.(auth|signedIn|authErr|cache|queue|guest)$/.test(k)) { try { keep[k] = JSON.parse(localStorage.getItem(k)); } catch (_) { keep[k] = localStorage.getItem(k); } }
   return { app: "Gym Nut", version: CFG.version, exported: new Date().toISOString(), sheetId: settings.sheetId, phone: keep, sheetCopy: D, waitingChanges: queue };
 }
 async function exportAll() {
@@ -6760,7 +6770,7 @@ function obPage() {
   }
   if (k === "gym") return `${st(0, `<h1>Where do you train?</h1>`)}${st(1, `<p class="oblead">We'll notice when you're somewhere new, like on holiday, so your plan stays right.</p>`)}
     ${st(2, `<input id="obGym" class="obbig" type="text" maxlength="40" autocapitalize="words" enterkeyhint="next" placeholder="Gym name" value="${esc(ob.gym || "")}" aria-label="Gym name">`)}
-    ${st(3, `<div class="obrow"><div><b>Find it for me</b><span>${ob.gymPos ? "Got it. Only this gym's spot is saved, on your phone." : ob.gymPos === null ? "Couldn't find you. The name is enough." : "Uses your location once now, then only while the app is open."}</span></div><button type="button" class="obsmall" data-ob="gymfind">${ob.gymPos ? "✓" : "Find"}</button></div>${moGyl()}`)}
+    ${st(3, `<div class="obrow"><div><b>Find it for me</b><span>${moGylBusy ? "Looking for your saved gyms near you." : ob.gymList ? moGylSay(ob.gymList) : ob.gymPos ? "Got it. Only this gym's spot is saved, on your phone." : ob.gymPos === null ? "Couldn't find you. The name is enough." : "Uses your location once now, then only while the app is open."}</span></div><button type="button" class="obsmall" data-ob="gymfind">${ob.gymPos ? "✓" : "Find"}</button></div>${moGyl()}`)}
     ${st(4, `<p class="obnote">Optional. Leave it empty to skip.</p>`)}`;
   if (k === "wear") return `${st(0, `<h1>Do you use a wearable?</h1>`)}${st(1, `<p class="oblead">A watch, ring or band that tracks sleep or heart rate. The app then shows only the boxes that fit you.</p>`)}
     ${st(2, `<div class="oblist" data-obwear="1">${OB_WEAR.map(([v, l, d]) => `<button type="button" class="obopt${d ? " two" : ""} ${ob.wear === v ? "on" : ""}" data-v="${v}" aria-pressed="${ob.wear === v}"><span>${l}${d ? `<small>${d}</small>` : ""}</span><i></i></button>`).join("")}</div>`)}
@@ -6831,7 +6841,8 @@ function obSnap(a, b, t, n, go = 0) {   // a clamped two-wheel answer (ft/in, st
 }
 /* RW97 (RW21, Kyle YES 18 Dec): setup, Where do you train? Find lists the gyms you already saved (a replayed setup), nearest
    first, after short grey rows. The app has no search for gyms it does not know, so a first setup lists nothing. */
-let moGylBusy = 0;   // saved gyms being looked up: that many grey rows (at most 3)
+let moGylBusy = 0, moGylGo = false;   // saved gyms being looked up: that many grey rows (at most 3); a Find still running
+const moGylSay = l => { const k = Math.max(0.1, Math.ceil(Math.max(...l.map(g => g.d)) / 100) / 10); return `${l.length} saved gym${l.length > 1 ? "s" : ""} within ${k} km. Tap ${l.length > 1 ? "one" : "it"} to pick it.`; };
 const moGyl = () => { const l = ob && ob.gymList;
   if (moGylBusy) return `<div class="oblist mo-gyl" aria-busy="true">${"<div class=\"obopt two mo-gyls\"></div>".repeat(Math.min(3, moGylBusy))}</div>`;
   if (!l || !l.length) return "";
@@ -6917,7 +6928,7 @@ function planBuildFx(host) {
 async function obFinish(quick) {
   if (ob && ob.building) return;
   if (!quick && ob) { ob.building = true; await planBuildFx($("onboard")); if (!ob) return; }
-  if (!quick && (ob.gym || "").trim()) { const g = addGym(ob.gym.trim(), ob.gymPos || null); settings.gymMain = settings.gymMain || g.id; if (ob.gymPos) settings.gymGeo = true; saveSettings(); }
+  if (!quick && (ob.gym || "").trim()) { const far = (ob.gymList || []).find(x => x.n.toLowerCase() === ob.gym.trim().toLowerCase() && x.d > GYM_R), g = addGym(ob.gym.trim(), far ? null : ob.gymPos || null); settings.gymMain = settings.gymMain || g.id; if (ob.gymPos) settings.gymGeo = true; saveSettings(); }   // a saved gym picked from afar keeps its own spot
   if (!quick) {
     settings.name = ob.name.trim() || settings.name; settings.height = String(Math.round(ob.hcm));
     settings.units = { h: ob.hu, w: ob.wu }; settings.goals = ob.age < AGE_ADULT ? (ob.goals.filter(g => g !== "fatloss").length ? ob.goals.filter(g => g !== "fatloss") : ["fitness"]) : ob.goals;  settings.priority = ob.prio.slice();   // under 18: no fat-loss goal (Fuel 24A.19)
@@ -6995,10 +7006,11 @@ document.addEventListener("click", ev => {
   if (a === "back") return obGo(-1);
   if (a === "skip") return obFinish(true);
   if (a === "guard") { ob.guard = !ob.guard; b.setAttribute("aria-pressed", ob.guard); b.classList.toggle("on", ob.guard); haptic("tap"); return obFoot(); }
-  if (a === "gymfind") { b.textContent = "…"; const sv = gyms().filter(g => (g.pts || []).length); moGylBusy = sv.length; ob.gymList = null; if (sv.length) b.closest(".obrow").insertAdjacentHTML("afterend", moGyl());   // RW97: grey rows while the phone looks
-    getPos().then(pos => { moGylBusy = 0; if (!ob) return; ob.gym = ($("obGym") || {}).value || ob.gym || ""; ob.gymPos = pos;
+  if (a === "gymfind") { if (moGylGo) return; moGylGo = true; b.textContent = "…"; const sv = gyms().filter(g => (g.pts || []).length); moGylBusy = sv.length; ob.gymList = null; b.closest(".obrow").parentElement.querySelector(".mo-gyl")?.remove();
+    if (sv.length) { b.closest(".obrow").insertAdjacentHTML("afterend", moGyl()); const t = b.closest(".obrow").querySelector("span"); if (t) t.textContent = "Looking for your saved gyms near you."; }   // RW97: grey rows while the phone looks
+    getPos().then(pos => { moGylBusy = 0; moGylGo = false; if (!ob) return; ob.gym = $("obGym") ? $("obGym").value : ob.gym || ""; ob.gymPos = pos;
       ob.gymList = pos && sv.length ? sv.map(g => ({ n: g.name, d: Math.min(...g.pts.map(p => distM(p, pos))) })).sort((x, y) => x.d - y.d) : null;
-      if (ob.gymList) ob.gym = ob.gymList[0].n;   // the nearest one is picked
+      if (ob.gymList && !ob.gym.trim() && ob.gymList[0].d <= GYM_R) ob.gym = ob.gymList[0].n;   // the nearest one is picked when the box is empty and you are at it
       obShow(true); if (ob.gymList && !reduceMotion) document.querySelectorAll("#onboard .mo-gyl .obopt").forEach((r, k) => r.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: k * 160, easing: "ease-out", fill: "backwards" })); }); return; }
   if (a === "gympick") { ob.gym = (ob.gymList || [])[+b.dataset.v]?.n || ob.gym; const i = $("obGym"); if (i) i.value = ob.gym; b.parentElement.querySelectorAll(".obopt").forEach(o => o.classList.toggle("on", o === b)); haptic("tap"); return; }
   if (a === "install" && obInstall) { obInstall.prompt(); obInstall.userChoice.then(c => c && c.outcome === "accepted" ? moInsDrop() : 0).finally(() => { obInstall = null; obShow(true); }); return; }
