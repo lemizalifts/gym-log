@@ -6,7 +6,7 @@ Sign-in is workload identity: no API key is stored. The ids are in `.github/acti
 | # | Job | When | Model | Most per run | Share of the credits | Output |
 |---|---|---|---|---|---|---|
 | 1, 4 | Persona testers + accessibility and small-screen sweep, then triage (`claude-nightly.yml` qa) | every night | Sonnet 5.5 | $1.50 | $45 | issues labelled `nightly-qa` |
-| 2 | Pull request review (`claude-review.yml`) | each PR opens, or label `claude-review` | Sonnet 5.5, then Haiku 5.5 | $0.40 ($0.05) | $60 + $20, at most $4 a day on Sonnet | inline comments |
+| 2 | Pull request review (`claude-review.yml`) | each PR opens, or label `claude-review` | Sonnet 5.5, then Haiku 5.5 | $0.40 ($0.05) | $60 + $20, at most $4 a day on Sonnet | one comment with findings (none when clean) |
 | 3 | Security and dependency audit (`claude-audit.yml`) | once, by hand | Opus 5.5 | $12 | $12 | encrypted `audit-report` |
 | 5 | Edge-case and stress scripts (`claude-nightly.yml` fuzz) | Sundays | Sonnet 5.5 | $4 | $18 | issues labelled `fuzz` |
 | 6 | Flaky tests (`claude-nightly.yml` flaky) | Wednesdays | Sonnet 5.5 | $3 | $13 | a fix branch and pull request (Kyle merges) |

@@ -1,7 +1,8 @@
 # Job 2: Claude reviews every pull request once, when it opens (or is marked ready, or reopened).
 # A second review on demand: add the label "claude-review". New pushes do not start a new review (cost).
 # Model: Sonnet 5.5 for up to $4 of reviews a day and $60 in all, then Haiku 5.5. When both shares are used up,
-# the PR gets one comment saying so. It posts inline comments on real problems only; it never approves or merges.
+# the PR gets one comment saying so. Claude writes its findings to a file; the next step posts them as one comment
+# (no comment when it finds nothing). It never approves or merges.
 name: Claude review
 on:
   pull_request:
@@ -24,11 +25,27 @@ jobs:
       pull-requests: write
       issues: read
       id-token: write        # workload identity sign-in
+    env:
+      BRIEF: >-
+        Review pull request ${{ github.event.pull_request.number }} of ${{ github.repository }} for real bugs only.
+        The change is in /tmp/pr.diff and its title and description in /tmp/pr.txt; the checkout in the working
+        folder is the pull request merged into main, so read the files around each change. Report only problems you
+        can show with a concrete case (this input or this screen leads to this wrong result): broken logic, errors,
+        data loss, security holes, broken phone or PC layout at 320 px and up, and breaks of the rules in
+        .github/claude/nightly-brief.md. No style comments, no praise, no summary of the change, at most 8 items.
+        Write the result to /tmp/review.md as a short Markdown list, each item with file:line, the problem and the
+        smallest fix. If you find nothing, write exactly NO FINDINGS. Do not edit any other file.
     outputs:
       lines: ${{ steps.sonnet.outputs.line }}${{ steps.haiku.outputs.line }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 1, persist-credentials: false }
+      - name: Get the change
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", PR: "${{ github.event.pull_request.number }}" }
+        run: |
+          gh api "repos/$R/pulls/$PR" -H "Accept: application/vnd.github.diff" > /tmp/pr.diff
+          gh api "repos/$R/pulls/$PR" --jq '"Title: " + .title + "\n\n" + (.body // "")' > /tmp/pr.txt
+          wc -l /tmp/pr.diff
       - id: sonnet
         uses: ./.github/actions/claude
         with:
@@ -38,10 +55,8 @@ jobs:
           month_cap_usd: "60"
           day_cap_usd: "4"
           max_turns: "30"
-          plugin_marketplaces: "https://github.com/anthropics/claude-plugins-official.git"
-          plugins: "code-review@claude-plugins-official"
-          prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
-          tools: "Read,Glob,Grep,mcp__github_inline_comment__create_inline_comment"
+          prompt: ${{ env.BRIEF }}
+          tools: "Read,Glob,Grep,Write"
       - id: haiku
         if: steps.sonnet.outputs.skipped == 'true'
         uses: ./.github/actions/claude
@@ -51,10 +66,16 @@ jobs:
           budget_usd: "0.05"
           month_cap_usd: "20"
           max_turns: "30"
-          plugin_marketplaces: "https://github.com/anthropics/claude-plugins-official.git"
-          plugins: "code-review@claude-plugins-official"
-          prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
-          tools: "Read,Glob,Grep,mcp__github_inline_comment__create_inline_comment"
+          prompt: ${{ env.BRIEF }}
+          tools: "Read,Glob,Grep,Write"
+      - name: Post the review
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", PR: "${{ github.event.pull_request.number }}" }
+        run: |
+          [ -s /tmp/review.md ] || exit 0
+          grep -qx 'NO FINDINGS' /tmp/review.md && { echo "No findings."; exit 0; }
+          { cat /tmp/review.md; printf '\n\n---\n_Claude review (Agent SDK, API credits)_\n'; } | head -c 60000 > /tmp/body.md
+          gh api -X POST "repos/$R/issues/$PR/comments" -F body=@/tmp/body.md >/dev/null
       - if: steps.haiku.outputs.skipped == 'true'
         env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", PR: "${{ github.event.pull_request.number }}" }
         run: |

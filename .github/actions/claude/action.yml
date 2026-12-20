@@ -1,4 +1,6 @@
-# Runs Claude Code (anthropics/claude-code-action) on the API credits, inside a spending plan.
+# Runs Claude through the Claude Agent SDK (run.mjs) on the API credits, inside a spending plan.
+# Not claude-code-action: that bills as Claude Code, which the promotional credit does not cover
+# ("Credit balance is too low", 20 Dec). The credit covers the Agent SDK, the API, Batch and Managed Agents.
 # Sign-in: workload identity (the Claude Console "CI pipeline" set-up). GitHub gives each run a short-lived token;
 # no API key is stored anywhere. The four ids below are names, not passwords (Console docs), so they live here.
 # Spending: before a run, spend.sh adds up spend.csv (ci-spend branch) since its START day and skips the run when the
@@ -6,18 +8,16 @@
 # ledger: the job's `line` output goes to .github/workflows/spend-record.yml, a separate job that holds the write
 # token, so nothing Claude runs can touch the ledger or main. The hard stop is the Console's $190 workspace limit.
 name: Claude on the API credits
-description: claude-code-action with workload identity, a per-run cap and a share per job
+description: Claude Agent SDK with workload identity, a per-run cap and a share per job
 inputs:
   job: { description: "Name in the ledger (review, qa, fuzz, flaky, audit, ci-summary)", required: true }
   prompt: { description: Instructions for Claude, required: true }
   model: { description: Model id, default: claude-sonnet-5-5 }
-  budget_usd: { description: "Most one run may spend (Claude Code stops at this estimate)", default: "1" }
+  budget_usd: { description: "Most one run may spend (the run stops at this estimate)", default: "1" }
   month_cap_usd: { description: "This job's share of the month of credits", default: "10" }
   day_cap_usd: { description: "This job's most per day (empty = no day limit)", default: "" }
   max_turns: { description: Most agent turns in one run, default: "40" }
-  tools: { description: "--allowedTools list", default: "Read,Glob,Grep" }
-  plugins: { description: Plugins to install, default: "" }
-  plugin_marketplaces: { description: Plugin marketplaces, default: "" }
+  tools: { description: "Allowed tools, comma list (anything else is refused)", default: "Read,Glob,Grep" }
   github_token: { description: Token for reading the ledger and for gh, default: "${{ github.token }}" }
 outputs:
   skipped: { description: "true when the spending plan stopped the run", value: "${{ steps.plan.outputs.skip }}" }
@@ -31,26 +31,43 @@ runs:
       run: bash "$GITHUB_ACTION_PATH/spend.sh" check
     - id: claude
       if: steps.plan.outputs.skip != 'true'
-      uses: anthropics/claude-code-action@v1
-      env: { GH_TOKEN: "${{ inputs.github_token }}" }
-      with:
-        anthropic_federation_rule_id: fdrl_01LERhpByHWCAZVTPZpbgkaY
-        anthropic_organization_id: c61a2953-5a2e-812c-8000-07a3a1b5c768
-        anthropic_service_account_id: svac_01VQmQQYz4WjnLEwFHtHkwMi
-        anthropic_workspace_id: wrkspc_012sAU6AWSX2vv4hvzBVtihw
-        prompt: ${{ inputs.prompt }}
-        plugins: ${{ inputs.plugins }}
-        plugin_marketplaces: ${{ inputs.plugin_marketplaces }}
-        claude_args: >-
-          --model ${{ inputs.model }} --max-turns ${{ inputs.max_turns }} --max-budget-usd ${{ inputs.budget_usd }}
-          --allowedTools "${{ inputs.tools }}"
+      shell: bash
+      env:
+        GH_TOKEN: "${{ inputs.github_token }}"
+        ANTHROPIC_FEDERATION_RULE_ID: fdrl_01LERhpByHWCAZVTPZpbgkaY
+        ANTHROPIC_ORGANIZATION_ID: c61a2953-5a2e-812c-8000-07a3a1b5c768
+        ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01VQmQQYz4WjnLEwFHtHkwMi
+        ANTHROPIC_WORKSPACE_ID: wrkspc_012sAU6AWSX2vv4hvzBVtihw
+        PROMPT: ${{ inputs.prompt }}
+        MODEL: ${{ inputs.model }}
+        MAX_TURNS: ${{ inputs.max_turns }}
+        BUDGET_USD: ${{ inputs.budget_usd }}
+        TOOLS: ${{ inputs.tools }}
+      run: |
+        # Agent SDK, pinned. Its own Claude Code engine reads the workload identity variables above.
+        export SDK_DIR="$RUNNER_TEMP/claude-sdk" OUT_FILE="$RUNNER_TEMP/claude-run.json"
+        export ANTHROPIC_IDENTITY_TOKEN_FILE="$RUNNER_TEMP/claude-oidc/token"
+        npm install --silent --no-save --no-audit --no-fund --prefix "$SDK_DIR" @anthropic-ai/claude-agent-sdk@0.3.353 >/dev/null
+        mkdir -p "$(dirname "$ANTHROPIC_IDENTITY_TOKEN_FILE")"
+        oidc() { curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" \
+          | jq -r .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" && mv "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" "$ANTHROPIC_IDENTITY_TOKEN_FILE"; }
+        oidc
+        # GitHub's token lasts about 5 minutes; keep a fresh one in the file for long jobs.
+        ( while sleep 240; do oidc || true; done ) & keep=$!
+        echo "out=$OUT_FILE" >> "$GITHUB_OUTPUT"
+        rc=0; node "$GITHUB_ACTION_PATH/run.mjs" || rc=$?
+        kill "$keep" 2>/dev/null || true
+        exit $rc
     - id: cost
       if: always() && steps.plan.outputs.skip != 'true'
       shell: bash
-      env: { JOB: "${{ inputs.job }}", MODEL: "${{ inputs.model }}", OUT: "${{ steps.claude.outputs.execution_file }}" }
+      env: { JOB: "${{ inputs.job }}", MODEL: "${{ inputs.model }}", OUT: "${{ steps.claude.outputs.out }}" }
       run: |
         # Claude Code's own estimate from the run's result. No result file = Claude never started (no spend).
         cost=0; [ -n "$OUT" ] && [ -f "$OUT" ] && cost=$(jq -r '[.[]? | select(.type=="result") | .total_cost_usd] | last // 0' "$OUT" 2>/dev/null || echo 0)
         cost=$(printf '%.4f' "${cost:-0}")
         echo "line=$(date -u +%F),$JOB,$MODEL,$cost,$GITHUB_RUN_ID;" >> "$GITHUB_OUTPUT"
         echo "This run: \$$cost ($MODEL)." >> "$GITHUB_STEP_SUMMARY"
+        # When the run ended in an error, show its message in the run summary only, not in the log
+        [ -n "$OUT" ] && [ -f "$OUT" ] && jq -r '[.[]? | select(.type=="result" and .is_error==true) | (.result // .error // .subtype | tostring)] | last // empty' "$OUT" 2>/dev/null \
+          | head -c 600 | sed 's/^/Claude error: /' >> "$GITHUB_STEP_SUMMARY" || true
