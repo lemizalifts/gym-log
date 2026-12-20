@@ -1429,14 +1429,14 @@ const tzPick = m => { const tz = m.tz || 0, on = v => v ? "on" : ""; return tz ?
 const whyChips = (m, list) => `<div class="chips sm">${list.map(([k, l]) => `<button type="button" data-rec="${k}" class="${m[k] ? "on" : ""}" aria-pressed="${!!m[k]}">${l}</button>`).join("")}</div>${tzPick(m)}`;
 function nightAsk(i) {   // under the recovery numbers, only when they are off (or the night is already marked)
   if (hiddenF("U") && hiddenF("V")) return "";
-  const m = markOf(i), any = m.alc || m.heat || m.tz;
+  const m = markOf(i), alc = m.alc && !u18(), any = alc || m.heat || m.tz;   // RW120: under 18 the app never asks about or shows alcohol; a stored mark stays
   if (!sigOff(i) && !any) return "";
   if (m.none) return `<div class="nightask done"><span>Last night: nothing unusual.</span> <button type="button" class="linkbtn" data-rec="none">Change</button></div>`;
-  const list = [["heat", "Hot room"], ["tz", "Travel"]]; if (m.alc) list.unshift(["alc", "Alcohol"]);
+  const list = [["heat", "Hot room"], ["tz", "Travel"]]; if (alc) list.unshift(["alc", "Alcohol"]);
   return `<div class="nightask"><div class="pq">${any ? "Last night is marked." : sigAsk(i)}</div>${whyChips(m, any ? list : [...list, ["none", "Nothing unusual"]])}<div class="sub">${any ? "This night stays out of your normal, so it does not pull your readiness down." : "A marked night stays out of your normal."}</div></div>`;
 }
 function nightFood(i) {   // with Food. A drink today is a mark on the coming night. One optional tap: nothing to answer on a day without a drink (Kyle 16 Dec 18:56)
-  if (hiddenF("U") && hiddenF("V")) return "";
+  if (u18() || (hiddenF("U") && hiddenF("V"))) return "";   // RW120: no alcohol under 18
   const m = markOf(i + 1);
   return m.alc ? `<div class="nightfood on"><span>Alcohol today is marked. Tonight stays out of your HRV and resting heart rate normal.</span> <button type="button" class="linkbtn" data-rec="alcnext" data-v="0">Undo</button></div>`
     : `<div class="nightfood"><button type="button" class="linkbtn" data-rec="alcnext" data-v="1">+ Add alcohol today</button></div>`;
@@ -4749,24 +4749,60 @@ function flipHeat(root) {
   });
 }
 // C1: the tab bar line stretches from the old tab to the new one, and the new tab's icon makes its own small move.
-/* RW92 look E (Kyle 19 Dec 18:02): hold a tab for 0.47 s. The icon grows with a glow, the screen goes dark and two round
+/* RW92 look E (Kyle 19 Dec 18:02): hold a tab for 0.47 s. The icon grows with a glow, the screen goes dark and round
    shortcut buttons fan out above the tab. The menu stays open when the finger lifts. A press outside closes it and puts
-   everything back. The first time only: a hint above the tab bar, and one guide line while the menu is open. */
-const HOLD_IC = { sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', food: '<path d="M4 11h16a8 8 0 0 1-16 0zM9 21h6M12 3v4M8 4v3M16 4v3"/>', bar: '<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>', cal: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', cup: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/>', rev: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4v3h6V4M9 12l2 2 4-4M9 17h6"/>', list: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>' };
-const HOLD_SC = { today: [["Morning check-in", "#today", "sun", "morning"], ["Food and day", "#today", "food", "day"]], progress: [["Strength bests", "#progress/strength", "cup"], ["Weekly review", "#progress/review", "rev"]], plan: [["This week", "#plan/week", "cal"], ["Exercises and machines", "#plan/ex", "list"]] };
+   everything back. The first time only: a hint above the tab bar, and one guide line while the menu is open.
+   RW120 (Kyle 20 Dec 18:16): on Today, Progress and Plan each shortcut opens a task with what the app already has. A shortcut
+   whose task the app hides (calm mode, a hidden box, no session today) is left out. Under 18 or with Hide weight and calories
+   on, Today gives Start session, Check-out and Water, and Progress has no Measure. Log protein uses Kyle's own icon, traced. */
+const HOLD_IC = { play: '<path d="M8 5v14l11-7z"/>', scale: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10a4 4 0 0 1 8 0zM12 10l1.6-2.2"/>',
+  protein: '<path class="hfill" transform="scale(.1)" fill-rule="evenodd" d="M81 230c-2-2-2-3-1-4c1-2 1-5-1-13c0-5-3-24-5-41c-2-16-4-31-4-32c-1-1-1-5-2-10c-1-9-1-9-3-9c-3 0-2-27 1-31c3-4 5-6 10-7c4-2 5-2 7-8c2-8 5-11 9-13c5-3 62-3 66-1c9 6 7 21-3 23c-3 1-3 2-2 5c0 1 1 2 2 2c5 0 10 2 14 6c3 3 3 3 3 13c1 9 0 10-1 11c-1 1-2 2-2 9c-1 4-1 8-2 10c0 1-2 15-4 32c-2 17-5 35-5 40c-1 5-1 11-1 13c1 8 3 7-38 7l-37 0-1-2zM147 221c0-2 8-68 9-76l1-3-38 0c-22 0-39 1-39 1c0 0 1 5 2 11c2 14 4 30 6 49c1 9 2 16 2 17c1 2 1 2 29 2c21 0 28 0 28-1zM110 219c-1 0-1-3 2-12c4-15 5-13-3-13c-12 0-11-1 3-20c16-22 17-23 19-20c1 1 1 3-2 14c-2 6-3 11-3 11c0 0 3 0 7 0c6 1 8 1 8 4c0 1-3 5-13 18c-4 5-9 12-11 15c-4 5-6 6-7 3zM159 131c0-1 0-4 0-6l1-4-41 0l-41 0 0 5c0 3 1 5 1 6c0 1 8 1 39 1c40 0 40 0 41-2zM164 108c0-5-4-7-19-9c-41-6-63-8-65-8c-5 1-8 7-9 14l-1 5 47 0c42 0 47-1 47-2zM143 86c-1-1-2-1-10-1c-13 0-12 1 1 3c9 1 10 1 9-2zM113 82c-2-10-9-15-16-12c-3 1-8 12-7 13c1 0 17 2 22 2c1 0 1 0 1-3zM152 75c2-1 2-4 0-5c0-1-6-1-13-1c-6 0-13 1-15 1c-5 0-5 0-3 3l1 3 14 0c9 0 15-1 16-1zM72 44c-12-12-12-12-10-15c1-3 4-4 7-3c2 2 18 19 19 21c1 3-1 6-4 6c-3 0-4 0-12-9zM151 52c-3-4-2-6 9-16c10-11 12-12 15-9c4 3 3 5-7 15c-5 5-9 10-10 10c-1 2-5 1-7 0zM116 40c-3-2-3-26-1-29c2-2 6-2 8 0c2 3 2 27 0 29c-2 2-6 2-7 0z"/>',
+  drop: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>', moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  tape: '<circle cx="10" cy="12" r="6"/><circle cx="10" cy="12" r="2"/><path d="M10 18h11v-3"/>', cmp: '<path d="M5 20V11M12 20V5M19 20v-7M3 20h18"/>',
+  aim: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', plus: '<path d="M12 5v14M5 12h14"/>', swap: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', pen: '<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>' };
+const holdSess = () => { const p = planFor(today0()); return p && p.code && !sessFinished(p.week, p.code) ? p : null; };   // today's session, not yet finished
+function holdFocus(el) { if (!el) return; el.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" }); el.querySelector("input, button")?.focus({ preventScroll: true }); }
+const holdBox = (sec, col) => () => { const d = document.querySelector(`#view details.sec[data-sec="${sec}"]`); if (!d) return; d.open = true; holdFocus(d.querySelector(`.f[data-col="${col}"]`)); };
+const holdDay = () => { tDay = null; };   // the Today boxes are for today, not the day last looked at
+const holdLift = () => { if (!trInPlan()) { settings.trMode = "lift"; saveSettings(); } };   // as the Train button on today's card: never a type the plan has none of
+/* key: [label, icon, page it opens, shown when, the task once the page is open, before the page opens] */
+const HOLD_T = {
+  start: ["Start session", "play", "#start", null, null, holdLift],   // the app's own start link: today's session on Train, or Train with "No session planned today."
+  weight: ["Log weight", "scale", "#today", () => !hiddenF("I"), holdBox("morning", "I"), holdDay],
+  protein: ["Log protein", "protein", "#today", () => !hiddenF("L"), holdBox("day", "L"), holdDay],
+  checkout: ["Check-out", "moon", "#today", () => !hiddenF("BE"), holdBox("day", "BE"), holdDay],
+  water: ["Water", "drop", "#today", () => !hiddenF("P"), holdBox("day", "P"), holdDay],
+  tape: ["Measure", "tape", "#progress/body", () => !calmMode() && tapeRows().length > 0, () => openTape()],
+  compare: ["Baseline vs now", "cmp", "#progress", () => strength("now")?.overall != null, () => openCompare()],   // as the Strength score card: its Baseline vs now button needs a score
+  focus: ["Pick a focus", "aim", "#progress/review", () => progWeekDefault() >= 1, () => holdFocus(document.querySelector('#view .rix[data-ri="10"]')), () => { pWeek = progWeekDefault(); }],
+  addex: ["Add an exercise", "plus", "#train", () => !!holdSess(), () => openPicker("add"), () => { const p = holdSess(); week = p.week; day = p.code; curEx = 0; holdLift(); }],
+  change: ["Change today", "swap", "#today", () => !!holdSess() && !illState(), () => { const b = document.querySelector('#view [data-act="illask"]'); if (!b) return; b.click(); holdFocus(document.querySelector("#view .illask")); }, holdDay],
+  edit: ["Edit plan", "pen", "#plan", null, () => openPlanEditor()]
+};
+const holdCalm = () => u18() || calmMode();
+const HOLD_SC = { today: () => holdCalm() ? ["start", "checkout", "water"] : ["weight", "protein", "start"],
+  progress: () => holdCalm() ? ["compare", "focus"] : ["tape", "compare", "focus"], plan: () => ["addex", "change", "edit"] };
+const holdKeys = r => HOLD_SC[r]().filter(k => !HOLD_T[k][3] || HOLD_T[k][3]());
+function holdGo(k) {   // open the page, then the task on it
+  const [, , href, , then, pre] = HOLD_T[k]; if (pre) pre();
+  const h = location.hash || "#today"; if (h === href || h.startsWith(href + "/")) render(); else location.hash = href;   // already there: stay on the same part of the tab
+  if (then) setTimeout(then, 350);
+}
 const HOLD_MS = 470;
 let holdCur = null, holdArmed = false;
 function holdClose() { if (holdCur && document.querySelector(".holdm")?.contains(document.activeElement)) holdCur.focus({ preventScroll: true }); document.querySelector(".holdm")?.remove(); document.querySelector(".holds")?.remove(); document.querySelector(".holdg")?.remove(); $("tabs").classList.remove("holdup"); if (holdCur) holdCur.classList.remove("held"); holdCur = null; holdArmed = false; }
-function holdOpen(a) {
-  holdClose(); document.querySelector(".holdn")?.remove(); holdNote.now = {}; const six = a.dataset.r === "train", m0 = six ? 120 : 84, r = a.getBoundingClientRect(), c = Math.max(m0, Math.min(innerWidth - m0, r.left + r.width / 2)), first = !ls.get("gl.holdDone");
-  document.body.insertAdjacentHTML("beforeend", `<div class="holds"></div><div class="holdm${six ? " six" : ""}" role="menu" aria-label="${six ? "Training type" : esc(a.textContent.trim()) + " shortcuts"}" style="left:${c}px;bottom:${Math.round(innerHeight - r.top + 26)}px">${six ? trHoldItems() : HOLD_SC[a.dataset.r].map(([t, h, k, sec]) => `<a role="menuitem" href="${h}"${sec ? ` data-hsec="${sec}"` : ""}><b><svg viewBox="0 0 24 24" aria-hidden="true">${HOLD_IC[k]}</svg></b>${t}</a>`).join("")}</div>${first ? `<div class="holdg" role="status">${six ? "Tap a training type." : "Tap a shortcut."}<small>Tap outside to close.</small></div>` : ""}`);
+function holdOpen(a, key) {
+  const six = a.dataset.r === "train", ks = six ? [] : holdKeys(a.dataset.r);
+  if (!six && !ks.length) { holdClose(); location.hash = "#" + a.dataset.r; return; }   // nothing to offer yet (a new person on Progress): open the tab
+  holdClose(); document.querySelector(".holdn")?.remove(); holdNote.now = {}; const m0 = six || ks.length > 2 ? 120 : 84, r = a.getBoundingClientRect(), c = Math.max(m0, Math.min(innerWidth - m0, r.left + r.width / 2)), first = !ls.get("gl.holdDone");
+  document.body.insertAdjacentHTML("beforeend", `<div class="holds"></div><div class="holdm${six ? " six" : " n" + ks.length}" role="menu" aria-label="${six ? "Training type" : esc(a.textContent.trim()) + " shortcuts"}" style="left:${c}px;bottom:${Math.round(innerHeight - r.top + 26)}px">${six ? trHoldItems() : ks.map(k => `<a role="menuitem" href="${HOLD_T[k][2]}" data-hgo="${k}"><b><svg viewBox="0 0 24 24" aria-hidden="true" class="hi-${HOLD_T[k][1]}">${HOLD_IC[HOLD_T[k][1]]}</svg></b>${HOLD_T[k][0]}</a>`).join("")}</div>${first ? `<div class="holdg" role="status">${six ? "Tap a training type." : "Tap a shortcut."}<small>Tap outside to close.</small></div>` : ""}`);
   ls.set("gl.holdDone", 1); ls.set("gl.holdHint", 1); holdCur = a; a.classList.add("held"); $("tabs").classList.add("holdup"); haptic("ok");
-  const m = document.querySelector(".holdm"), sh = document.querySelector(".holds"); void m.offsetWidth; m.classList.add("on"); sh.classList.add("on"); document.querySelector(".holdg")?.classList.add("on");
+  const m = document.querySelector(".holdm"), sh = document.querySelector(".holds"); void m.offsetWidth; if (!key) { m.setAttribute("data-ptr", ""); m.addEventListener("keydown", () => m.removeAttribute("data-ptr"), { once: true }); }   // Kyle 20 Dec: no orange ring when a finger opens the menu; a key brings it back
+  m.classList.add("on"); sh.classList.add("on"); document.querySelector(".holdg")?.classList.add("on");
   setTimeout(() => { holdArmed = true; }, 250);   // the lift of the holding finger must not close the menu
   (m.querySelector("[aria-checked=true]") || m.querySelector("a")).focus({ preventScroll: true });   // keyboard and screen readers land in the menu
   sh.addEventListener("pointerdown", () => { if (holdArmed) holdClose(); });
-  m.addEventListener("click", ev => { const x = ev.target.closest("a"); if (!x) return; const sec = x.dataset.hsec; holdClose();
-    if (sec) setTimeout(() => { const d = document.querySelector(`#view details.sec[data-sec="${sec}"]`); if (d) { d.open = true; d.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" }); } }, 350); });
+  m.addEventListener("click", ev => { const x = ev.target.closest("a"); if (!x) return; holdClose(); if (x.dataset.hgo) { ev.preventDefault(); holdGo(x.dataset.hgo); } });
 }
 (() => { const nav = $("tabs"); if (!nav) return; let t = 0, held = false, on = null;
   const stop = () => { clearTimeout(t); t = 0; if (on) on.classList.remove("holding"); on = null; };
@@ -4776,7 +4812,7 @@ function holdOpen(a) {
   nav.addEventListener("click", ev => { if (held || holdCur) { ev.preventDefault(); ev.stopImmediatePropagation(); held = false; } }, true);
   nav.addEventListener("contextmenu", ev => ev.preventDefault()); nav.addEventListener("dragstart", ev => ev.preventDefault());
   nav.querySelectorAll("a[data-r]").forEach(a => { if (HOLD_SC[a.dataset.r] || a.dataset.r === "train") a.setAttribute("aria-haspopup", "menu"); });
-  nav.addEventListener("keydown", ev => { const a = ev.target.closest("a[data-r]"); if (a && !holdCur && (HOLD_SC[a.dataset.r] || a.dataset.r === "train") && (ev.key === "ContextMenu" || (ev.shiftKey && ev.key === "F10"))) { ev.preventDefault(); holdOpen(a); } });   // keyboard way in to the hold menu
+  nav.addEventListener("keydown", ev => { const a = ev.target.closest("a[data-r]"); if (a && !holdCur && (HOLD_SC[a.dataset.r] || a.dataset.r === "train") && (ev.key === "ContextMenu" || (ev.shiftKey && ev.key === "F10"))) { ev.preventDefault(); holdOpen(a, true); } });   // keyboard way in to the hold menu
   addEventListener("keydown", ev => { if (ev.key === "Escape" && holdCur) holdClose(); }); addEventListener("hashchange", () => { if (holdCur) holdClose(); }); addEventListener("resize", () => { if (holdCur) holdClose(); });
 })();
 // the hint shows one time, on Today, for a person who is set up

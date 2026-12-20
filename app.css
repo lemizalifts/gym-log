@@ -2332,6 +2332,12 @@ nav.tabs.holdup{z-index:61}nav.tabs.holdup a:not(.held){opacity:.28;pointer-even
 .holdm svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .holdm.on a{opacity:1}.holdm.on a:nth-child(1){transform:translate(-48px,-6px)}.holdm.on a:nth-child(2){transform:translate(48px,-6px);transition-delay:.06s}
 .holdm a:focus-visible b{outline:3px solid var(--orange,#FF5A1F);outline-offset:2px}
+.holdm[data-ptr] a:focus-visible b{outline:none}
+/* RW120: one, two or three task shortcuts; Kyle's traced Log protein icon is filled, not stroked, and a little bigger to read */
+.holdm.n1.on a:nth-child(1){transform:translate(0,-6px)}
+.holdm.n3.on a:nth-child(1){transform:translate(-80px,-6px)}.holdm.n3.on a:nth-child(2){transform:translate(0,-6px);transition-delay:.04s}.holdm.n3.on a:nth-child(3){transform:translate(80px,-6px);transition-delay:.08s}
+.holdm:is(.n1,.n2,.n3) a{bottom:auto;top:-78px}   /* a two-line name must not lift its circle out of the row */
+.holdm svg.hi-protein{width:36px;height:36px}.holdm svg .hfill{fill:currentColor;stroke:none}
 .holdh{position:fixed;left:50%;bottom:calc(var(--tabh) + 12px);z-index:41;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);font:600 13px Inter,system-ui,sans-serif;padding:8px 12px;border-radius:999px;white-space:nowrap;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
 .holdh.on{opacity:1;transform:translate(-50%,0)}
 .holdg{position:fixed;left:16px;right:16px;top:28%;z-index:63;text-align:center;color:#fff;font:600 16px/1.35 Inter,system-ui,sans-serif;opacity:0;transition:opacity .25s;pointer-events:none}
