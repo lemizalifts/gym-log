@@ -34,12 +34,12 @@ const FRIEND = { sheetMode: "own", sheetId: "friend-sheet", sheetReady: true };
   const sw = await h.ev(`(() => { const rs = dayRows(week, day), shown = [...document.querySelectorAll("#picker [data-pick]")].map(b => b.dataset.pick); return { n: shown.length, dup: rs.slice(1).filter(y => shown.includes(y.plain)).map(y => y.plain) }; })()`);
   check("Swap list leaves out lifts already in the session", sw.n > 5 && !sw.dup.length, sw);
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
-  // 6. PC setup: the muscle order page starts on the Suggested option (women: Glutes and legs)
+  // 6. PC setup: the muscle order page starts on the Suggested option (Balanced for everyone since SG7, 20 Dec)
   h = await open({ now: "2026-12-14T09:00:00", token: true, settings: FRIEND, ls: { "gl.onboarded": false }, vp: [1440, 900] });
   await h.page.waitForSelector("#onboard.obpc", { timeout: 8000 }).catch(() => {});
   await h.ev(`(() => { Object.assign(ob, { gender: "female", goals: ["muscle"], focus: "", pc: 3 }); return 1; })()`);
   await h.page.evaluate(() => document.querySelector("#onboard #obpGo")?.click()); await h.page.waitForTimeout(500);
   const fo = await h.ev(`[ob.focus, ob.prio.slice(0, 3).join(), document.querySelector("#onboard .op-page:not(.leaving) [data-focus].on")?.dataset.focus || ""]`);
-  check("PC setup: Suggested focus is picked when nothing was picked", fo[0] === "lower" && /^Glutes/.test(fo[1]) && fo[2] === "lower", fo);
+  check("PC setup: Suggested focus is picked when nothing was picked", fo[0] === "balanced" && /^Chest/.test(fo[1]) && fo[2] === "balanced", fo);
   await h.browser.close();
 })();

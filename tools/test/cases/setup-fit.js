@@ -18,8 +18,9 @@ const { open, check } = require('../lib.js');
   const c = await h.ev('JSON.stringify(pbBuild(Object.assign(pbDefaults(), { days: 5, exp: "int", mins: 60, pri: ["Hamstrings + glutes", "Quads", "Back"], lay: "ulppl5" })).ses.map(s => s.name))');
   check('picking the upper-body choice in setup keeps it', JSON.parse(c)[0] === 'Upper', c);
   const first = (g, goals) => h.ev(`(ob = { gender: "${g}", goals: ${JSON.stringify(goals)} }, obFocusList()[0][0])`);
-  check('women: Glutes and legs is suggested first', await first('female', ['muscle']) === 'lower');
-  check('men building muscle: the list is as before', await first('male', ['muscle']) === 'bigger');
+  // SG7 (Kyle 20 Dec): Balanced is suggested first for everyone; sex never sets the focus
+  check('women: Balanced is suggested first', await first('female', ['muscle']) === 'balanced');
+  check('men building muscle: Balanced is suggested first', await first('male', ['muscle']) === 'balanced');
   check('strength only: Balanced first', await first('male', ['strength']) === 'balanced');
   // goals with no order: Lose fat + Build muscle follows training age and body fat (Fuel 2.3)
   const np = (exp, kg, goals) => h.ev(`(settings.exp = "${exp}", settings.height = 165, settings.weight = ${kg}, settings.gender = "female", settings.goals = ${JSON.stringify(goals)}, (n => n.goal + " " + n.adj + " " + n.kcal + " " + n.maint)(nutriPlan()))`);

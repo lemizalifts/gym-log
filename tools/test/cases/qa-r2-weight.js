@@ -56,10 +56,10 @@ const read = h => h.page.evaluate(() => document.getElementById("obRead").textCo
   const msg = () => p.evaluate(s => [...document.querySelectorAll(s + "[role=alert]")].filter(m => !m.hidden).map(m => m.textContent).join(" "), cur);
   await p.click(cur + "#obpGo"); await W(h);
   await p.fill("#obpName", "Sam"); await p.dispatchEvent("#obpName", "input"); await p.click(cur + "[data-pk=gender][data-v=male]");
-  await type("age", "25.5");
-  check("PC age 25.5: Continue is off", await dis(), await h.ev("ob.age"));
-  check("PC age 25.5: the reason shows", /13 to 90/.test(await msg()), await msg());
-  await type("age", "25"); await p.click(cur + "#obpGo"); await W(h);
+  await type("bd", "1.5");   // SG8: a birth date, not an age
+  check("PC birth day 1.5: Continue is off", await dis(), await h.ev("ob.age"));
+  check("PC birth day 1.5: the reason shows", /Enter a real date/.test(await msg()), await msg());
+  await type("bd", "1"); await p.click(cur + "#obpGo"); await W(h);
   check("PC: on page 2", /Step 2/.test(await kick()), await kick());
   await p.click(cur + "[data-pk=act][data-v=desk]");
   const seg = async (k, u) => { await p.click(cur + `[data-pseg=${k}] [data-v=${u}]`); await W(h, 100); };

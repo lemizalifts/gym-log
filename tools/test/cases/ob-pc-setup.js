@@ -19,10 +19,10 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   ok(await dis(), "Continue waits for the standards answer");
   ok(await p.evaluate(() => document.querySelectorAll("[data-pk=gender]").length) === 5, "5 gender options, as on the phone");
   await p.click('[data-pk=std][data-v=f]');
-  await p.fill("[data-tn=age]", "16"); await p.dispatchEvent("[data-tn=age]", "input"); await W(100);
-  ok(await p.evaluate(() => !document.getElementById("obpGuard").hidden) && await dis(), "age 16 asks for the parent or guardian tick");
+  await p.fill("[data-tn=by]", "2010"); await p.dispatchEvent("[data-tn=by]", "input"); await W(100);   // SG8: birth date, 1 Jan 2010 = 16
+  ok(await p.evaluate(() => !document.getElementById("obpGuard").hidden) && await dis(), "born 2010 (age 16) asks for the parent or guardian tick");
   await p.click("[data-pa=guard]"); ok(!(await dis()), "the tick lets them go on");
-  await p.fill("[data-tn=age]", "25"); await p.dispatchEvent("[data-tn=age]", "input"); await go();
+  await p.fill("[data-tn=by]", "2001"); await p.dispatchEvent("[data-tn=by]", "input"); await go();
   ok(/Step 2/.test(await kick()), "page 2: body and day");
   await p.click("[data-pseg=hu] [data-v=ftin]"); await p.fill("[data-tn=ft]", "5"); await p.fill("[data-tn=in]", "5"); await p.dispatchEvent("[data-tn=in]", "input");
   await p.click("[data-pseg=wu] [data-v=kg]"); await p.fill("[data-tn=kg]", "60"); await p.dispatchEvent("[data-tn=kg]", "input"); await p.click("[data-pk=act][data-v=desk]"); await W(150);
