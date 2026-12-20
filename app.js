@@ -9309,8 +9309,15 @@ async function boot() {
     const hadSW = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
     // A new version took over: reload once so the new files show now, not on the next launch.
-    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSW && !sessionStorage.getItem("gl.swr")) { sessionStorage.setItem("gl.swr", "1"); location.reload(); } else if (hadSW) moUpd(); });
+    // Kyle 20 Dec (his phone stayed on 1.239.0 while 1.242.0 was live): a phone app left open never launched fresh, and after the
+    // first reload of a session every later update only showed the PC hint. Now each return to the app asks for a new version,
+    // and a new version reloads at once, or on Train when the app goes to the background or Train is left (typed sets are not lost).
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hadSW) return; if (route === "train" && !document.hidden) { swReload.wait = true; moUpd(); } else swReload(); });
   }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { if (swReload.wait) swReload(); return; }
+    if (Date.now() - (swCheck.at || 0) > 60000) swCheck(); });
+  addEventListener("hashchange", () => { if (swReload.wait && !/^#train/.test(location.hash)) swReload(); });
   copyGuard();
   if (!CFG.clientId) return showSignIn();
   const err = ls.get("gl.authErr");
@@ -9330,6 +9337,11 @@ async function boot() {
 /* SY10 (lab 3): a new version took over while this page runs an older one (the one automatic reload per session was
    used already). The header logo gets a small spinning arrow badge; a click on the logo loads the new version.
    Only the PC layout has a header logo (#side .brand); the phone header has none. */
+function swCheck() { swCheck.at = Date.now(); navigator.serviceWorker?.getRegistration().then(r => r && r.update()).catch(() => {}); }
+function swReload() {   // at most one reload in 30 seconds, so a broken update cannot loop
+  const t = +sessionStorage.getItem("gl.swr") || 0; if (Date.now() - t < 30000) { moUpd(); return; }
+  sessionStorage.setItem("gl.swr", String(Date.now())); swReload.wait = false; location.reload();
+}
 function moUpd() {
   moUpd.on = true; document.documentElement.classList.add("mo-upd");
   const a = document.querySelector("#side .brand"); if (a && !a.querySelector(".mo-updtx")) { a.title = "A new version is ready. Click the logo to load it."; a.insertAdjacentHTML("beforeend", '<span class="mo-updtx"> (new version ready)</span>'); }
