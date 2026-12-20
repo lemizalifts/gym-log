@@ -4,7 +4,7 @@ const owner = require("../friends.js").PROFILES.find(p => p.name === "owner").op
 (async () => {
   const at = async (start, w = 390) => { const h = await open(Object.assign({}, owner, { hash: "#progress/pl", vp: [w, 800], settings: Object.assign({}, owner.settings, { pl: { date: "", name: "", goal: { bench: 150 }, start: { bench: start } } }) }));
     await h.page.waitForTimeout(1200);
-    const r = await h.ev(`(() => { const s = [...document.querySelectorAll("section.plx")].find(e => /Road to/.test(e.querySelector("h2").textContent)); const c = s.querySelector(".plrow>.plchip"), b = c.getBoundingClientRect(), p = s.getBoundingClientRect();
+    const r = await h.ev(`(() => { const s = [...document.querySelectorAll("section.plx")].find(e => /Road to/.test((e.querySelector("h2") || {}).textContent)); const c = s.querySelector(".plrow>.plchip"), b = c.getBoundingClientRect(), p = s.getBoundingClientRect();
       return { chip: c.textContent, txt: s.textContent, fits: c.scrollWidth <= c.clientWidth + 1 && b.right <= p.right - 8 }; })()`);
     r.errs = h.errs; await h.browser.close(); return r; };
   const a = await at(156);
