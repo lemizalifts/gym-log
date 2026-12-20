@@ -35,16 +35,19 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) +
   h = await pcOpen(); p = h.page;
   await h.go(); await p.fill("#obpName", "Sam"); await p.click('[data-pk=gender][data-v=male]'); await h.W(100);
   const msg = () => p.evaluate(() => { const m = document.getElementById("obpAgeMsg"); return m && !m.hidden ? m.textContent : ""; });
-  for (const a of ["12", "0", "200"]) {
-    await p.focus("[data-tn=age]"); await p.keyboard.press("Control+A"); await p.keyboard.type(a); await h.W(150);
-    ok(await h.dis(), `age ${a}: Continue is off`);
-    const m = await msg(); ok(+a < 13 ? /You must be 13 or older to use the app\./.test(m) : /13 to 90/.test(m), `age ${a}: the reason shows ("${m}")`);
+  const put = async (id, v) => { await p.focus(`[data-tn=${id}]`); await p.keyboard.press("Control+A"); await p.keyboard.type(v); await h.W(150); };
+  // SG8 (20 Dec): a birth date, not an age. Born 2014 = 12; year 0; 31 February
+  for (const [id, v, a, young] of [["by", "2014", "born 2014", true], ["by", "0", "year 0", false], ["bd", "31", "31 February", false]]) {
+    if (id === "bd") { await put("by", "2001"); await put("bm", "2"); }
+    await put(id, v);
+    ok(await h.dis(), `${a}: Continue is off`);
+    const m = await msg(); ok(young ? /You must be 13 or older to use the app\./.test(m) : /Enter a real date/.test(m), `${a}: the reason shows ("${m}")`);
     await p.keyboard.press("Enter"); await h.W();
     const k = await h.kick(); ok(/Step 1/.test(k), `age ${a}: Enter stays on page 1 (${k})`);
     if (!/Step 1/.test(k)) { await p.click("#onboard .op-page:not(.leaving) [data-pa=back]"); await h.W(); }
   }
-  await p.focus("[data-tn=age]"); await p.keyboard.press("Control+A"); await p.keyboard.type("25"); await h.W(150);
-  ok(!(await h.dis()) && !(await msg()) && (await h.ev("ob.age")) === 25, "age 25: Continue on, no reason shown, age kept");
+  await put("bd", "1"); await put("bm", "1"); await put("by", "2001");
+  ok(!(await h.dis()) && !(await msg()) && (await h.ev("ob.age")) === 25 && (await h.ev("ob.dob")) === "2001-01-01", "born 1 Jan 2001: Continue on, no reason shown, age 25 and the date kept");
   await p.keyboard.press("Enter"); await h.W(); ok(/Step 2/.test(await h.kick()), "age 25: Enter moves on");
   ok(!h.errs.length, "no page errors " + h.errs.join(" | "));
   await h.browser.close();

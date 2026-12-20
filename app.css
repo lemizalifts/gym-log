@@ -1894,12 +1894,13 @@ body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
 .hclist{margin:6px 0 10px 18px;display:grid;gap:6px;font-size:13px}
 /* BS97 privacy-changed line */
 .privline{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:8px;font-size:13px;color:var(--mut)}
-.privline span{flex:1}.privline a{font-weight:600;white-space:nowrap}.privline .x{background:none;border:0;font-size:18px;color:var(--mut);padding:0 4px}
+.privline span,.dobline label{flex:1}.dobline{display:grid;grid-template-columns:1fr auto;row-gap:6px}.dobline label{grid-column:1/-1}.dobline input{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:inherit;min-height:44px}.privline a{font-weight:600;white-space:nowrap}.privline .x{background:none;border:0;font-size:18px;color:var(--mut);padding:0 4px}
 
 /* 1.151.0: age rule check (13+, 13 to 17 with permission) */
 .agegate{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 20px 20px}
 .agebox{max-width:380px;width:100%;display:flex;flex-direction:column;gap:12px}
 .agebox .chips{display:flex;gap:8px;flex-wrap:wrap}
+.agedob{display:flex;flex-direction:column;gap:4px}.agedob input{font:inherit;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:inherit;min-height:44px}
 .agetick{display:flex;gap:10px;align-items:flex-start;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px;color:inherit;font:inherit;width:100%}
 .agetick i{flex:none;width:20px;height:20px;border-radius:5px;border:2px solid var(--mut);margin-top:1px}
 .agetick.on i{background:var(--pink,#FF2E7E);border-color:var(--pink,#FF2E7E);box-shadow:inset 0 0 0 3px var(--card)}

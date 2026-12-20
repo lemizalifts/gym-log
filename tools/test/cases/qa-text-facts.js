@@ -57,7 +57,7 @@ const REPO = path.resolve(__dirname, "..", "..", "..");
   h = await open({ ls: { "gl.onboarded": false }, vp: [1833, 1000] });
   await h.page.waitForSelector("#onboard.obpc .op-rail", { timeout: 8000 }).catch(() => {});
   const want = await h.ev(`OB_ACT.map(a => a[1])`), go = async () => { await h.page.click("#onboard .op-page:not(.leaving) #obpGo"); await h.page.waitForTimeout(450); };
-  await go(); await h.page.fill("#obpName", "Sam"); await h.page.click("[data-pk=gender][data-v=male]"); await h.page.fill("[data-tn=age]", "25"); await h.page.dispatchEvent("[data-tn=age]", "input"); await go();
+  await go(); await h.page.fill("#obpName", "Sam"); await h.page.click("[data-pk=gender][data-v=male]"); await h.page.fill("[data-tn=by]", "2001"); await h.page.dispatchEvent("[data-tn=by]", "input"); await go();
   const acts = await h.page.evaluate(() => [...document.querySelectorAll("#onboard .op-page:not(.leaving) [data-pk=act] b")].map(b => b.textContent));
   check("PC setup activity answers match the phone and Me > Profile", JSON.stringify(acts) === JSON.stringify(want), { pc: acts, phone: want });
   await h.browser.close();

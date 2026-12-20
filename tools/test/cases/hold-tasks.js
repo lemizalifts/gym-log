@@ -6,7 +6,7 @@ const { open, check } = require("../lib.js");
 const { PROFILES } = require("../friends.js");
 const OWNER = PROFILES.find(p => p.name === "owner").opt;   // 3 weeks logged, wearable data, a session today (Wed 6 Jan, week 4)
 const LS = { "gl.holdDone": 1, "gl.holdHint": 1, "gl.privacySeen": "2099-01-01", "gl.gymAsk": "2027-01-06", "gl.trHoldHint": 1 };
-const who = (age, vp) => Object.assign({}, OWNER, { ls: LS, vp, settings: Object.assign({}, OWNER.settings || {}, age < 18 ? { age, ageOk: { band: "teen", guardian: true } } : { age, ageOk: { band: "adult" } }) });
+const who = (age, vp) => Object.assign({}, OWNER, { ls: LS, vp, settings: Object.assign({}, OWNER.settings || {}, age < 18 ? { age, dob: `${2026 - age}-06-01`, ageOk: { band: "teen", guardian: true } } : { age, ageOk: { band: "adult" } }) });
 const names = (h, r) => h.ev(`(holdOpen(document.querySelector("#tabs a[data-r=${r}]")), [...document.querySelectorAll(".holdm a")].map(a => a.textContent.trim()))`);
 const shut = h => h.page.evaluate(() => { document.querySelectorAll(".sheet.on").forEach(e => e.classList.remove("on")); window.__ev("holdClose(); pick = null"); });
 // what each shortcut must have opened
