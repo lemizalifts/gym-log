@@ -1713,9 +1713,9 @@ html[data-cv=tritan]{--amb:light-dark(#7A7A7A,#B5B5B5)}
 .pfxfire.big{right:0;bottom:-4px}
 .sdone{position:relative}
 .tabs a{position:relative}
-/* Kyle 20 Dec: on a rest day the Train tab shows "zzz" in place of its icon, in the tab's own colour (no ice blue) */
+/* Kyle 20 Dec: on a rest day the Train tab shows sleeping Z's in place of its icon, in the tab's own colour (no ice blue) */
 .tabs a .zzz{display:none}.tabs a.iced>svg{display:none}
-.tabs a.iced .zzz{display:block;height:24px;font:700 17px/24px "Space Mono",ui-monospace,monospace;letter-spacing:-.04em;text-transform:lowercase}
+.tabs a.iced .zzz{display:block;stroke-width:2.5}
 .sdnext{position:relative}.pfxstar{display:inline-block;vertical-align:middle;margin:-14px 0 -10px 4px;pointer-events:none}
 #top{position:sticky;overflow:hidden}.pfxaur{position:absolute;left:50%;top:0;transform:translateX(-50%);pointer-events:none;opacity:.35;z-index:0}#top .wrap{position:relative;z-index:1}
 

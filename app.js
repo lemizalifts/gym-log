@@ -5870,12 +5870,12 @@ function pfxScan(root) {
 }
 /* PX8, PX9: a fire beside the session streak. It grows with the streak; from 30 it is a brazier. No fire under 2 (a broken streak shows nothing). */
 /* PX33: on a rest day the Train tab is iced over; it thaws on the next training day. Kyle 20 Dec: the frozen pixel figure
-   over the icon read as a trophy or a chess knight, so only the icon turns ice blue now. Kyle 20 Dec later: "zzz" in place of the icon, not blue. */
+   over the icon read as a trophy or a chess knight, so only the icon turns ice blue now. Kyle 20 Dec later: sleeping Z's (small to big, rising) in place of the icon, in the tab colour, not blue. */
 function tabFrost() {
   const a = document.querySelector('#tabs a[data-r="train"]'); if (!a || !D) return;
   let rest = false; try { const p = planFor(today0()); rest = !!p && !p.pre && !p.code && rows.some(loggedSets); } catch (_) {}
   a.classList.toggle("iced", rest);
-  if (rest && !a.querySelector(".zzz")) a.querySelector("svg")?.insertAdjacentHTML("afterend", '<span class="zzz" aria-hidden="true">zzz</span>');
+  if (rest && !a.querySelector(".zzz")) a.querySelector("svg")?.insertAdjacentHTML("afterend", '<svg class="zzz" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.8 15.5h4.6l-4.6 5.5h4.6M8.3 9.2h5.6l-5.6 6.6h5.6M15.2 2h6.8l-6.8 8.2h6.8"/></svg>');
 }
 /* PX27: each finished round of a superset from the second one shows x2, x3 as a combo counter. */
 function comboFx(x, i) {
@@ -7839,7 +7839,7 @@ function plView() {
     ${o.tng ? `<p class="hint">Bench numbers come from touch-and-go sets, lowered 4% for a paused lift.</p>` : ""}</section>`;
   // peaking blocks
   const sel = P.W[Math.min(plWk == null ? 0 : plWk, P.W.length - 1)];
-  h += `<section class="card plx"><h2>Road to ${plKg(P.goal)} kg</h2><div class="plrow"><span class="sub">${PL_NAME[plLift]} · ${plKg(o.e1)} kg now · ${P.goal > o.e1 ? "+" + plKg(P.goal - o.e1) + " kg in " + n + " week" + (n === 1 ? "" : "s") : n + " week" + (n === 1 ? "" : "s") + " planned"}${meet ? "" : " (no meet date)"}</span>${P.goal > o.e1 ? `<span class="plchip ${["ok", "warn", "bad"][P.ok]}">${["Realistic", "A stretch", "Too much"][P.ok]}</span>` : `<span class="plchip ok">Goal reached</span>`}</div>${P.goal > o.e1 ? "" : `<p class="hint">Your estimated max is already past this goal, so there is nothing left to rate. Set a higher goal with ${meet ? "Change" : "Set meet and goals"} at the top to plan the next one.</p>`}
+  h += `<section class="card plx"><h2>Road to ${plKg(P.goal)} kg</h2><div class="plrow"><span class="sub">${PL_NAME[plLift]} · ${plKg(o.e1)} kg now · ${P.goal > o.e1 ? "+" + plKg(P.goal - o.e1) + " kg" : "at your goal"} in ${n} week${n === 1 ? "" : "s"}${meet ? "" : " (no meet date)"}</span><span class="plchip ${["ok", "warn", "bad"][P.ok]}">${["Realistic", "A stretch", "Too much"][P.ok]}</span></div>
     <div class="plbar">${P.W.map(x => `<button type="button" data-pl="wk" data-v="${x.i}" aria-label="Week ${x.i + 1}, ${PL_BLK[x.b][0]}" aria-pressed="${x.i === sel.i}" class="${x.i === sel.i ? "on" : ""}" style="background:${PL_BLK[x.b][1]}">${x.i + 1}</button>`).join("")}</div>
     <div class="plkey">${P.blocks.map(([b, c]) => `<span><i style="background:${PL_BLK[b][1]}"></i>${PL_BLK[b][0]} ${c} wk</span>`).join("")}</div>
     <div class="plbox"><div class="nutlabel">Week ${sel.i + 1} · ${PL_BLK[sel.b][0]} · ${n - sel.i - 1} week${n - sel.i - 1 === 1 ? "" : "s"} out</div><div class="plrow"><span><b class="num plmid">${plKg(sel.kg)} kg × ${sel.reps}</b>${sel.sets > 1 ? ` <span class="sub">${sel.sets} sets</span>` : ""}</span><span class="sub">${sel.of.toFixed(0)}% of today's max</span></div>${sel.b === "tap" ? `<div class="sub">One single at your opener early in the week, then rest.</div>` : ""}</div>
