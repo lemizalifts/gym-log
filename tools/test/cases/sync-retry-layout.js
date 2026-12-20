@@ -19,7 +19,8 @@ const { open, check } = require('../lib.js');
   h.__q = true; posts = 0;
   const ok = await h.ev('flush.length >= 0 && (queue.push({ data: [{ range: "Log!H5", values: [["40"]] }], t: Date.now() }), flush())');
   check('the first write gets 429 and stays in the queue', ok === false && JSON.parse(await h.ev('queue.length')) === 1, ok);
-  await h.page.waitForTimeout(5000);
+  // two retries back off 1-2 s then 2-3 s (random jitter), so the worst case is just under 5 s: wait for the queue, up to 10 s
+  for (let t = 0; t < 40 && JSON.parse(await h.ev('queue.length')) !== 0; t++) await h.page.waitForTimeout(250);
   check('the app retries by itself and the queue empties', JSON.parse(await h.ev('queue.length')) === 0 && posts === 3, posts);
   check('the retry counter resets after success', JSON.parse(await h.ev('retryN')) === 0);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
