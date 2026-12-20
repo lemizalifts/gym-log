@@ -5,7 +5,7 @@
    2. The clock runs from the profile's date (the test data is built for that date), and moves on in real time.
       The "new visitor" profile has no date: it runs on the real date, as the live app does.
    3. No request reaches Google, so no real account or sheet can be read or written. Most profiles: every Google request
-      is refused. The "new visitor" profile (p.fake): a fake Google answers instead. Sign in returns at once with a fake
+      is refused, and Google sign-in does nothing. The "new visitor" profile (p.fake): a fake Google answers instead. Sign in returns at once with a fake
       token, Google's file window is a small stand-in, and a fake sheet in memory answers the Sheets and Drive calls.
       Its cells start as the app's own template (the test seed) and keep the values the app writes. */
 (() => {
@@ -41,6 +41,19 @@
   if (scr === "pc") { const mm = window.matchMedia.bind(window);
     window.matchMedia = q => (/pointer: fine|hover: hover/.test(q) ? ({ matches: true, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }) : mm(q)); }
   try { delete Navigator.prototype.serviceWorker; } catch (_) {}   // no offline copy of the preview
+  // Sign in with Google: Google's own pages cannot open inside the preview. Every sign-in path in the app (the Sign in
+  // button, "sign in again", Connect Drive, the silent refresh) builds Google's address from URLSearchParams with a
+  // client_id and then calls location.assign, which a page cannot replace. So the shim catches the address as it is
+  // built: it throws there, so the frame never leaves, and (new visitor only) makes the round trip itself. The app gets
+  // back the same kind of answer Google sends (#access_token=...&state=...) and reads it as usual.
+  const toStr = URLSearchParams.prototype.toString;
+  URLSearchParams.prototype.toString = function () {
+    if (!(this.has("client_id") && this.get("response_type") === "token")) return toStr.call(this);
+    if (p.fake) { const n = this.get("state"), st = JSON.parse(mem.get("gl.authstate") || "{}");
+      setTimeout(() => { history.replaceState(null, "", location.pathname + "#access_token=preview-token&token_type=Bearer&expires_in=86400&state=" + encodeURIComponent(n)); save(); location.reload(); }, st.silent ? 0 : 900); }
+    throw new Error("preview: Google sign-in " + (p.fake ? "is pretend here" : "is off for this profile"));
+  };
+
   if (!p.fake) return;
 
   /* ---- fake Google for the "new visitor" profile ---- */
@@ -110,17 +123,6 @@
       write(r, body.values); later(); return json({ spreadsheetId: sheet.id, updatedRange: r }); }
     return json({ spreadsheetId: sheet.id });
   }
-
-  // Sign in with Google: Google's own pages cannot open inside the preview, so the round trip is made here. The app gets
-  // back the same kind of answer Google sends (an address ending in #access_token=...&state=...) and reads it as usual.
-  addEventListener("click", e => {
-    const b = e.target.closest && e.target.closest("[data-act=signin],[data-act=reauth]"); if (!b) return;
-    e.stopImmediatePropagation(); e.preventDefault();
-    const n = Math.random().toString(36).slice(2), route = location.hash && !/token=|error=/.test(location.hash) ? location.hash : "#today";
-    mem.set("gl.authstate", JSON.stringify({ n, route, silent: false })); save();
-    b.classList.add("mo-gwait");
-    setTimeout(() => { history.replaceState(null, "", location.pathname + "#access_token=preview-token&token_type=Bearer&expires_in=86400&state=" + n); save(); location.reload(); }, 900);
-  }, true);
 
   // Google's file window ("Pick my sheet"): a stand-in with two made-up files, one Google Sheet and one Excel file.
   const fakeDoc = [{ id: "preview-picked-sheet", name: "My training", mimeType: "application/vnd.google-apps.spreadsheet" }, { id: "preview-picked-excel", name: "My training.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }];
