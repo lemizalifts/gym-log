@@ -2214,7 +2214,15 @@ html.wksl{overflow-x:clip}
 .evkey b{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--soft);color:var(--ink);font-size:11px}
 .evkey span.on{border-color:var(--ink);color:var(--ink);font-weight:600}
 .evkey span.on b{background:var(--ink);color:var(--bg)}
-.setadj{display:flex;gap:18px;justify-content:flex-end;margin:6px 2px 2px}.setadj .linkbtn{font-size:13px;color:var(--mut);padding:6px 0}
+/* RW105 look A: Remove a set and Add a set as two equal buttons; .mo-setw clips a row while it slides; .mo-setfly is the flying + */
+.mo-setab{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 4px}
+.mo-setab button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 10px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);box-shadow:2px 2px 0 var(--shadow,var(--line));font:700 18px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mo-setab button:active:not(:disabled){transform:translate(2px,2px);box-shadow:none}
+.mo-setab button:disabled{opacity:.4;box-shadow:none;cursor:default}
+.mo-setab .ic{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:2px solid currentColor;font-style:normal}
+.mo-setw{overflow:hidden}
+.mo-setfly{position:fixed;z-index:80;pointer-events:none;width:28px;height:28px;display:grid;place-items:center}
+.mo-setfly i{grid-area:1/1;display:grid;place-items:center;font:700 22px/1 "Barlow Condensed",sans-serif;font-style:normal;color:var(--ink)}
 /* RX2 research per exercise */
 .evx .evxh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.evx .evxh .evgr{margin:0;white-space:nowrap}
 .evx h2{margin:4px 0 8px}.evts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}

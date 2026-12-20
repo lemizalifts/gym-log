@@ -5,7 +5,7 @@ const { open, check } = require('../lib.js');
   const h = await open({ hash: '#train', now: '2026-12-19T10:00:00' })   // a Saturday = D6 of week 1: on a rest day Train shows no exercise card;
   await h.ev('(week = 1, day = "D6", curEx = 0, render())'); await h.page.waitForTimeout(600);
   const st = () => h.ev(`(() => { const c = document.querySelector('.card[data-i]'), x = rows[+c.dataset.i];
-    return { sets: x.sets, base: x.setsBase, rowsShown: c.querySelectorAll('.set').length, tick: c.querySelector('.tick').textContent, less: !!c.querySelector('[data-a=setless]'), more: !!c.querySelector('[data-a=setmore]'), r: x.r, col: D.log[x.r - 5][3] }; })()`);
+    return { sets: x.sets, base: x.setsBase, rowsShown: c.querySelectorAll('.set').length, tick: c.querySelector('.tick').textContent, less: !!c.querySelector('[data-a=setless]:not([disabled])'), more: !!c.querySelector('[data-a=setmore]:not([disabled])'), lessShown: !!c.querySelector('[data-a=setless]'), r: x.r, col: D.log[x.r - 5][3] }; })()`);
   const a = await st();
   check('the card has Remove a set', a.less, a);
   await h.page.click('.card[data-i] [data-a=setless]'); await h.page.waitForTimeout(400);
@@ -16,11 +16,12 @@ const { open, check } = require('../lib.js');
   await h.page.click('.card[data-i] [data-a=setmore]'); await h.page.waitForTimeout(400);
   const c = await st();
   check('Add a set puts it back', c.sets === a.sets && c.rowsShown === a.rowsShown, c);
-  // save one set, then remove down to it: the card is done and Remove a set goes away
+  // save one set, then remove down to it: the card is done and Remove a set stays on the card but cannot be tapped (RW105)
   await h.ev('(() => { const x = rows[+document.querySelector(".card[data-i]").dataset.i]; x.s[0] = { reps: "8", rir: "2", load: "60", split: "", part: "", side: "", v: "" }; render(); })()'); await h.page.waitForTimeout(400);
-  for (let k = 0; k < 6; k++) { const btn = await h.page.$('.card[data-i] [data-a=setless]'); if (!btn) break; await btn.click(); await h.page.waitForTimeout(300); }
+  // tapped by script: the tab bar can cover the button
+  for (let k = 0; k < 6; k++) { const btn = await h.page.$('.card[data-i] [data-a=setless]:not([disabled])'); if (!btn) break; await btn.evaluate(b => b.click()); await h.page.waitForTimeout(300); }
   const d = await st();
-  check('sets never go below the sets already saved', d.sets === 1 && !d.less, d);
+  check('sets never go below the sets already saved', d.sets === 1 && !d.less && d.lessShown, d);
   check('the exercise counts as done', d.tick === '✓', d.tick);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
