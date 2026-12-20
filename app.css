@@ -1877,6 +1877,11 @@ body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
 .dexe.lv2{border-left-color:var(--amb)}.dexe.lv3{border-left-color:var(--ink)}
 .dexe small{color:var(--mut);font-size:12px}.dexlv{font-size:12px}.dexnext{font-style:italic}
 /* BS26 technique tree */
+/* Kyle 20 Dec: the Techniques to try header was in the small mono fold style with the + after the text; now it is laid out like the other card headers */
+.techcard details.more{margin-top:0}.techcard details.more>summary{display:flex;align-items:flex-start;gap:10px;font:inherit;text-transform:none;letter-spacing:0;color:var(--ink);padding:0}
+.techcard details.more>summary>h2{margin:0}.techcard details.more>summary>.sub{display:block;margin-top:2px}
+.techcard details.more>summary{flex-wrap:wrap}.techcard details.more>summary>h2{flex:1 1 auto}.techcard details.more>summary>.sub{order:3;flex:0 0 100%}
+.techcard details.more>summary::after{order:2;font:700 18px/1 "Space Mono",ui-monospace,monospace;color:var(--mut)}
 .techcard .tech{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line,#ddd)}
 .techcard .tech b{font-size:14px}
 .techcard .techst{font-size:12px;opacity:.75}
