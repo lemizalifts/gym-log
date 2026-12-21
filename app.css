@@ -2040,8 +2040,8 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .dkc{scroll-snap-align:center;flex:0 0 82%;border:2.5px solid var(--ink);border-radius:18px;background:var(--card);box-shadow:5px 5px 0 var(--ink);padding:16px;display:grid;gap:10px;align-content:start;position:relative;min-height:380px}
 .dkc.today{border-color:var(--red,#FF5A1F)}
 .dkd{font:800 40px/.9 "Barlow Condensed",sans-serif;text-transform:uppercase}
-.dks{font:700 13px "Space Mono",monospace;text-transform:uppercase;color:var(--red,#FF5A1F)}
-.dkn{position:absolute;top:14px;right:16px;font:800 28px "Barlow Condensed",sans-serif;color:color-mix(in srgb,var(--ink) 25%,transparent)}
+.dks{font:700 13px "Space Mono",monospace;text-transform:uppercase;color:color-mix(in srgb,var(--red,#FF5A1F) 70%,var(--ink))}   /* #275: plain orange was 2.8:1 on the card */
+.dkn{position:absolute;top:14px;right:16px;font:800 28px "Barlow Condensed",sans-serif;color:var(--mut)}   /* #275: was 25% ink, under 4.5:1 */
 .dkc ol{margin:0;padding-left:22px;display:grid;gap:4px}.dkc li{font-size:15px}.dkc li span{color:var(--mut);font-size:13px;margin-left:6px;white-space:nowrap}
 .dkx{all:unset;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:3px 0}.dkx:focus-visible{outline:2px solid var(--ink)}
 /* Kyle 20 Dec: each day card keeps its own height (no stretch to the longest day); extra exercises fold behind a button */
