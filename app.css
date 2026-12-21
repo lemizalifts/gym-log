@@ -2115,7 +2115,6 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 .rimiss{display:grid;gap:8px;margin-bottom:10px}.rimiss span{display:block;font-size:13px;color:var(--mut)}
 .richips{display:flex;flex-wrap:wrap;gap:6px}.richips button{border:1.5px solid var(--ink);background:none;color:var(--ink);border-radius:99px;padding:6px 12px;font:inherit;font-size:14px}.richips button.on{background:color-mix(in srgb,var(--red) 22%,transparent);border-color:var(--red);color:var(--ink)}
 .richips.big button{font-size:15px;padding:8px 14px}
-.rifown{width:100%;margin-top:10px;box-sizing:border-box}
 .riweek{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.riweek span{text-align:center;font-size:12px;padding:6px 0;border-radius:4px;border:1.5px solid var(--line)}.riweek .done{background:color-mix(in srgb,var(--ri-ok) 22%,transparent);border-color:var(--ri-ok)}.riweek .miss{border-color:var(--red);color:var(--red);font-weight:700}.riweek .rest{color:var(--mut)}
 .ripain{display:grid;grid-template-columns:minmax(0,180px) 1fr;gap:14px;align-items:center}.ripain.nofig{grid-template-columns:1fr}.ripain ul{margin:6px 0 0;padding-left:18px;font-size:14px}.ribody svg{width:100%;height:auto;display:block}
 .rigauge{display:grid;grid-template-columns:minmax(0,180px) 1fr;gap:14px;align-items:center}.richk{margin:0;padding-left:18px;font-size:14px;color:var(--mut)}.richk li.on{color:var(--ink);font-weight:600}
@@ -2314,7 +2313,7 @@ html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.tools
 html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.exstrip button,.dkpick button,.h2btn,.evchip,.demo.add,.ldlbl)::after,html:not(.dsk) .cpill::before{content:"";position:absolute;top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 html:not(.dsk) .set>.n{margin-left:-16px;padding-left:16px}   /* the set number column is 28 px; the button reaches into the 16 px card padding, so it stays 44 px wide */
 html:not(.dsk) .exstrip{padding-bottom:6px;margin-bottom:-6px}html:not(.dsk) .msetup .chips{row-gap:10px}html:not(.dsk) .privline .x{min-width:44px;min-height:44px;margin:-8px -10px -8px -4px}
-html:not(.dsk) :is(.btn,.days button,.dayrow,.obsum,.msearch input,.rifown,.dkx,label>input:not([type=checkbox],[type=radio])){min-height:44px;box-sizing:border-box}html:not(.dsk) .dkc ol{gap:0}
+html:not(.dsk) :is(.btn,.days button,.dayrow,.obsum,.msearch input,.dkx,label>input:not([type=checkbox],[type=radio])){min-height:44px;box-sizing:border-box}html:not(.dsk) .dkc ol{gap:0}
 /* GC14 fix (19 Dec): the Best value lifts heading and its line read as normal text, not the small typewriter "more" label */
 .valcard details.more>summary{font:inherit;text-transform:none;letter-spacing:0;color:var(--ink);padding:0}.valcard details.more>summary h2{margin:0}.valcard details.more>summary .sub{display:block;margin-top:2px}.valcard details.more>summary::after{display:none}
 /* BS40 fix (19 Dec): on a narrow phone two side blocks crossed the sign-in text */

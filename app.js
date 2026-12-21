@@ -3600,9 +3600,10 @@ function riCards(w) {
   safe(9, () => { const N = Math.max(0, ...rows.map(x => x.week).filter(v => v >= 1)); if (!N) return ""; const left = N - w, dls = [...Array(N)].map((_, k) => k + 1).filter(v => v > w && isDl(v));
     return riCard(9, "Block progress", `Week ${w} of ${N}.`, `<div class="riblock" style="--n:${N}">${(bw => [...Array(N)].map((_, k) => { const v = k + 1; return `<span class="${v < w ? "done" : v === w ? "now" : ""}${isDl(v) ? " dl" : ""}${v === bw ? " mo-best" : ""}">${v === bw ? MO_CROWN : ""}W${v}${isDl(v) ? "<small>deload</small>" : ""}</span>`; }).join(""))(moBestWk(w))}</div><p class="rif">${moBestWk(w) ? `The crown marks week ${moBestWk(w)}, the week with the most hard sets so far. ` : ""}${left > 0 ? `${left} ${left === 1 ? "week" : "weeks"} left in this block.` : "This is the last week of the block."}${dls.length ? ` Week ${dls[0]} is a deload week.` : ""}</p>`); });
   // RI10 focus for next week
-  // Kyle 21 Dec: each weekly goal is a mission name and one exact line. The saved value stays the old text (rvMission reads both).
-  safe(10, () => { const f = (settings.rvFocus || {})[w + 1] || "", pt = num(tgt("Protein target")), opts = [pt ? `Protein: ${riNf(pt)} g a day` : "Protein every day", "Sleep 7 hours or more", "Log every set", "8,000 steps a day", ...(calmMode() ? [] : ["Weigh in every morning"])], fm = f && rvMission(f);
-    return riCard(10, "Mission for next week", "Pick one. Today shows it every day next week.", `<div class="rimsn">${opts.map(o => { const m = rvMission(o); return `<button type="button" data-rifoc="${w + 1}" data-v="${esc(o)}" class="${f === o ? "on" : ""}" aria-pressed="${f === o}" style="--mc:${m[3]}">${rvmIcon(m[2])}<b>${esc(m[0])}</b><small>${esc(m[1])}</small></button>`; }).join("")}</div><input class="rifown" data-rifown="${w + 1}" placeholder="Or type your own" maxlength="60" value="${opts.includes(f) ? "" : esc(f)}" aria-label="Your own goal">${f ? `<div class="riprev"><span>On Today next week</span><b>Mission: ${esc(fm[0])}</b>${fm[1] ? `<small>${esc(fm[1])}</small>` : ""}</div>` : ""}`); });
+  // Kyle 21 Dec: each weekly goal is a mission name and one exact line. The saved value stays the old text (rvMission reads both). No own-goal box (Kyle 21 Dec, Feedback); an own goal saved before stays on Today until a tile is picked.
+  safe(10, () => { const f = (settings.rvFocus || {})[w + 1] || "", pt = num(tgt("Protein target")), opts = [pt ? `Protein: ${riNf(pt)} g a day` : "Protein every day", "Sleep 7 hours or more", "Log every set", "8,000 steps a day", ...(calmMode() ? [] : ["Weigh in every morning"]), ...rvExtra()], fm = f && rvMission(f);
+    if (/^mf:/.test(f) && !opts.includes(f) && rvOk(f.slice(3))) opts.push(f);   // a saved mission stays a tile after a goal change
+    return riCard(10, "Mission for next week", "Pick one. Today shows it every day next week.", `<div class="rimsn">${opts.map(o => { const m = rvMission(o); return `<button type="button" data-rifoc="${w + 1}" data-v="${esc(o)}" class="${f === o ? "on" : ""}" aria-pressed="${f === o}" style="--mc:${m[3]}">${rvmIcon(m[2])}<b>${esc(m[0])}</b><small>${esc(m[1])}</small></button>`; }).join("")}</div>${f ? `<div class="riprev"><span>On Today next week</span><b>Mission: ${esc(fm[0])}</b>${fm[1] ? `<small>${esc(fm[1])}</small>` : ""}</div>` : ""}`); });
   // RI11 cardio week
   safe(11, () => { const c = (() => { try { return cardioPlan(); } catch (e) { return null; } })(), mins = ww => RI_WD.map((_, k) => { const iso = isoDay(dateForIndex(riI0(ww) + k)); return Math.round((D.cardio || []).filter(r => r && r[0] === iso && num(r[2]) > 0).reduce((a, r) => a + num(r[2]), 0)); });
     const a = mins(w), b = w > 1 ? mins(w - 1) : null, tot = a.reduce((x, y) => x + y, 0); if (!tot && !c) return "";
@@ -3628,9 +3629,33 @@ function riCards(w) {
 }
 // the weekly goal as [mission name, exact line, icon, colour] (Kyle 21 Dec 00:26: his own mix of names; look G1); a goal the person typed is shown as they wrote it
 const RVM_IC = { fuel: '<path d="M7 3h10v4l-2 3v11H9V10L7 7z"/><path d="M9 14h6"/>', moon: '<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>', book: '<path d="M4 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z"/><path d="M20 5h-7v15h7z"/>',
-  shoe: '<path d="M3 16l2-8 5 2 3 3 7 2v3H3z"/><path d="M3 19h17"/>', scale: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9a3 3 0 0 1 6 0"/><path d="M12 9l1-2"/>', flag: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>' };
+  shoe: '<path d="M3 16l2-8 5 2 3 3 7 2v3H3z"/><path d="M3 19h17"/>', scale: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9a3 3 0 0 1 6 0"/><path d="M12 9l1-2"/>', flag: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>',
+  fibre: '<path d="M12 21V9"/><path d="M12 13c-4 0-6-3-6-7 4 0 6 3 6 7z"/><path d="M12 11c4 0 6-3 6-7-4 0-6 3-6 7z"/>', cup: '<path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/><path d="M8 3v3M12 3v3"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+  glass: '<path d="M6 3h12l-2 9a4 4 0 0 1-8 0z"/><path d="M12 16v5M8 21h8"/>', heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>', bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  edge: '<path d="M4 20L20 4"/><path d="M14 4h6v6"/>', stack: '<rect x="4" y="14" width="16" height="5"/><rect x="6" y="8" width="12" height="5"/><rect x="8" y="3" width="8" height="4"/>',
+  up: '<path d="M4 18l6-6 4 4 6-8"/><path d="M15 8h5v5"/>', stretch: '<circle cx="12" cy="4.5" r="2"/><path d="M4 9h16M12 9v6l-4 6M12 15l4 6"/>' };
 const rvmIcon = k => `<i aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${RVM_IC[k] || RVM_IC.flag}</svg></i>`;
+/* MF1-MF12 (Kyle marked all 12 Add, 21 Dec 10:34, page "New weekly missions"): more missions from the research books. Each shows
+   only to people whose goals it fits (null = everyone). Saved value = "mf:<key>". [key, name, line, icon, colour, goals] */
+const RV_MF = [
+  ["fibre", "Fibre Force", "Eat 30 g of fibre or more every day this week.", "fibre", "#1F9D55", ["health", "fatloss", "fitness"]],
+  ["caffeine", "Caffeine Curfew", "Finish your last coffee 9 hours or more before bed, every day this week.", "cup", "#8A5A2B", null],
+  ["wake", "Iron Clock", "Wake within 30 minutes of the same time every day this week.", "clock", "#2563EB", null],
+  ["daylight", "Sunrise Patrol", "Get 30 minutes of outdoor daylight soon after you wake, 5 days or more this week.", "sun", "#E8A100", null],
+  ["late", "Early Finish", "End every hard session 2 hours or more before bed this week.", "moon", "#7C5CFF", null],
+  ["alcohol", "Clear Head", "No more than 2 drinks on any day, and none after training, this week.", "glass", "#1F9AA8", null],
+  ["cardio", "Engine Builder", "Do 150 minutes or more of cardio this week.", "heart", "#D7263D", ["cardio", "health", "fitness", "fatloss", "sport"]],
+  ["hiit", "Interval Raider", "Do 1 hard cardio session this week.", "bolt", "#FF2E7E", ["cardio", "fitness", "sport"]],
+  ["edge", "Edge Runner", "End every working set with 3 reps or fewer left in the tank this week.", "edge", "#FF5A1F", ["muscle"]],
+  ["volume", "Volume Vault", "Do 12 hard sets or more for each of your priority muscles this week.", "stack", "#6B4EFF", ["muscle"]],
+  ["levelup", "Level Up", "Beat last week's load or reps on one main lift, at the same effort, this week.", "up", "#C77700", ["strength", "muscle"]],
+  ["stretch", "Stretch Seeker", "Hold stretches for 10 minutes this week for each area you want to loosen.", "stretch", "#1F9AA8", ["mobility"]]];
+// Clear Head (alcohol) and Caffeine Curfew are for adults only (Fuel 24A.20: no caffeine prompts under 18); the others follow the goals picked in setup or Me
+const rvOk = k => !["alcohol", "caffeine"].includes(k) || !u18();
+const rvExtra = () => { const gs = settings.goals || []; return RV_MF.filter(m => rvOk(m[0]) && (!m[5] || m[5].some(g => gs.includes(g)))).map(m => "mf:" + m[0]); };
 function rvMission(f) {
+  const mf = /^mf:(.+)$/.exec(f), x = mf && RV_MF.find(m => m[0] === mf[1]); if (x) return x.slice(1, 5);
   const pm = /^Protein: (.+) a day$/.exec(f);
   if (pm || f === "Protein every day") return ["Feed the Machine", pm ? `Eat ${pm[1]} of protein every day this week.` : "Eat your protein target every day this week.", "fuel", "#E8A100"];
   return ({ "Sleep 7 hours or more": ["Dream Keeper", "Average 7 hours of sleep or more a night this week.", "moon", "#7C5CFF"],
@@ -3638,14 +3663,13 @@ function rvMission(f) {
     "8,000 steps a day": ["Step Hunter", `Average ${stepGoal().toLocaleString("en-GB")} steps or more a day this week.`, "shoe", "#1F9D55"],
     "Weigh in every morning": ["Scale Scout", "Weigh yourself every morning this week.", "scale", "#FF5A1F"] })[f] || [f, "", "flag", "#6E685E"];
 }
-const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!f) return ""; const [n, t, ic, c] = rvMission(f); return `<section class="card rvfocus" style="--mc:${c}">${rvmIcon(ic)}<div><span>Mission this week</span><b>${esc(n)}</b>${t ? `<small>${esc(t)}</small>` : ""}</div></section>`; };
+const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!f || (/^mf:/.test(f) && !rvOk(f.slice(3)))) return ""; const [n, t, ic, c] = rvMission(f); return `<section class="card rvfocus" style="--mc:${c}">${rvmIcon(ic)}<div><span>Mission this week</span><b>${esc(n)}</b>${t ? `<small>${esc(t)}</small>` : ""}</div></section>`; };
 document.addEventListener("click", ev => {
   const m = ev.target.closest("[data-rimiss]"), f = ev.target.closest("[data-rifoc]"), wb = ev.target.closest("[data-riwk]");
   if (m) { const o = settings.rvMiss = Object.assign({}, settings.rvMiss), k = m.dataset.rimiss; if (o[k] === m.dataset.v) delete o[k]; else o[k] = m.dataset.v; saveSettings(); render(); }
   else if (f) { const o = settings.rvFocus = Object.assign({}, settings.rvFocus), k = f.dataset.rifoc; if (o[k] === f.dataset.v) delete o[k]; else o[k] = f.dataset.v; saveSettings(); render(); }
   else if (wb) { pWeek = +wb.dataset.riwk; render(); scrollTo(0, 0); }
 });
-document.addEventListener("change", ev => { const i = ev.target.closest?.("[data-rifown]"); if (!i) return; const o = settings.rvFocus = Object.assign({}, settings.rvFocus), v = i.value.trim().slice(0, 60); if (v) o[i.dataset.rifown] = v; else delete o[i.dataset.rifown]; saveSettings(); render(); });
 function viewProgress() {
   if (pWeek == null) pWeek = progWeekDefault();
   const w = pWeek;
