@@ -2366,7 +2366,7 @@ html.dsk.mo-upd #side .brand::after{content:"\27F3";position:absolute;left:50px;
 @keyframes mo-breathe{0%,100%{transform:scale(.75);opacity:.45}50%{transform:scale(1.2);opacity:1}}
 .mo-talk{margin:6px 0 0}
 /* Training styles (19 Dec): setup page, cardio page, Train switch. Colours: STYLES in app.js */
-.sty-power{--sc:light-dark(#D61F35,#FF3B4E);--se:#FFE2E4}.sty-pump{--sc:#FF5A1F;--se:#FFB59A}.sty-iron{--sc:light-dark(#E8A100,#FFC23D);--se:#B2882B}.sty-body{--sc:light-dark(#1E8E3E,#3CCB5A);--se:#1E662D}.sty-engine{--sc:light-dark(#0B8A90,#19D3DA);--se:#021516}.sty-grind{--sc:light-dark(#8B3FE6,#A45CFF);--se:#100919}
+.sty-power{--sc:light-dark(#D61F35,#FF3B4E);--se:#FFE2E4}.sty-pump{--sc:#FF5A1F;--se:#FFB59A}.sty-iron{--sc:light-dark(#B87A00,#FFC23D);--se:#B2882B}.sty-body{--sc:light-dark(#1E8E3E,#3CCB5A);--se:#1E662D}.sty-engine{--sc:light-dark(#0B8A90,#19D3DA);--se:#021516}.sty-grind{--sc:light-dark(#8B3FE6,#A45CFF);--se:#100919}
 /* colour-vision modes (Kyle 19 Dec 20:52, colours 21:31): each style is a gradient from its colour to a step on a light-to-dark
    ladder in colour order (Strength red, Muscle orange, Hybrid gold, Calisthenics green, Endurance cyan, Conditioning purple);
    the lists are drawn in that order (STYLE_CV_ORDER in app.js). Measured with the Machado 2009 matrices, light and dark --sc:
