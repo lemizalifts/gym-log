@@ -1,5 +1,6 @@
 // Deep-test batch C (21 Dec): swaps and SBD. One check per issue, named by its GitHub number.
 const { open, check, logSet } = require('../lib.js');
+const { PROFILES, onboard } = require('../friends.js');
 const ONLY = process.argv[2];   // node dt-c-swaps-sbd.js 296 runs one part
 const part = n => !ONLY || ONLY === String(n);
 const fill = (v, plain, load, sets) => { while (v.length < 47) v.push(''); if (plain) v[26] = plain; v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
@@ -53,6 +54,30 @@ const sbd = (bench = 'Competition bench press', w = [151, 100, 181]) => D => { [
     await h.page.evaluate(() => document.querySelector('[data-pl=edit]').click()); await h.page.waitForTimeout(300);
     const p = await h.page.evaluate(() => document.querySelector('.plhome').innerText);
     check('#287 a lb lifter is told the SBD form works in kg before typing a goal', /works in kg/.test(p), p.slice(0, 500));
+    await h.browser.close();
+  }
+  if (part(288)) {   // a new friend whose only goal is Get stronger
+    const P = PROFILES.find(p => p.name === 'new-friend'), h = await open(Object.assign({}, P.opt, { hash: '#today' })); await h.page.waitForTimeout(500);
+    await onboard(h, { goals: ['strength'] });
+    const r = await h.ev('[JSON.stringify(settings.styles), settings.trMode]');
+    await h.page.evaluate(() => { location.hash = '#train'; }); await h.page.waitForTimeout(600);
+    const card = await h.page.evaluate(() => !!document.querySelector('.sbdnow'));
+    check('#288 the Strength goal in setup opens Train on Strength with the SBD card', r[0] === '["power"]' && r[1] === 'str' && card, [r, card]);
+    await h.browser.close();
+  }
+  if (part(284) || part(283)) {   // a Muscle plan only, Train type Strength
+    const clear = D => D.log.forEach(r => { for (let k = 7; k < r.length; k++) r[k] = ''; });   // Use as my plan needs an own sheet with nothing logged
+    const h = await open({ hash: '#train', now: '2026-12-16T09:00:00', token: true, mut: clear, settings: { sheetMode: 'own', styles: ['pump'], goals: ['muscle'], trMode: 'str' } }); await h.page.waitForTimeout(600);
+    const t = await h.page.evaluate(() => [!!document.querySelector('.sbdnow'), !!document.querySelector('.trempty')]);
+    await h.page.evaluate(() => { location.hash = '#progress'; }); await h.page.waitForTimeout(500);
+    const pr = await h.page.evaluate(() => (document.querySelector('#top .seg a.on') || {}).getAttribute && document.querySelector('#top .seg a.on').getAttribute('href'));
+    check('#284 Strength not in the plan: only the no-Strength card on Train, Progress stays on Muscle', !t[0] && t[1] && pr !== '#progress/pl', [t, pr]);
+    await h.page.evaluate(() => { location.hash = '#train'; }); await h.page.waitForTimeout(500);
+    await h.page.evaluate(() => document.querySelector('.trempty [data-act=trbuild]').click()); await h.page.waitForTimeout(700);
+    await h.page.locator('[data-act=pbbuild]').click(); await h.page.waitForTimeout(800);
+    await h.page.locator('[data-act=pbuse]').click(); await h.page.waitForTimeout(2500);
+    const s = await h.ev('[JSON.stringify(settings.styles), (settings.trMode = "str", trInPlan())]');
+    check('#283 a block built from the Strength card puts Strength in the plan', /power/.test(s[0]) && s[1] === true, s);
     await h.browser.close();
   }
 })();
