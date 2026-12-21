@@ -1,1 +1,0 @@
-You can now send the app's error reports from Me on the owner's own sheet too.
