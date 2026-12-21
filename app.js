@@ -896,6 +896,7 @@ function go() {
 }
 function render() {
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
+  if (PRACTICE && pracD && D !== pracD[+(route === "train")]) { D = pracD[+(route === "train")]; digest(); }
   if (route !== "today") document.documentElement.classList.remove("restday");
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
   if (route !== "train") trFoldSet(false);
@@ -1008,6 +1009,7 @@ document.addEventListener("click", async ev => {
   if (b.dataset.a === "fbk") { fbKindSet(el, el.dataset.kind === b.dataset.v ? "" : b.dataset.v); return; }
   fbStop();
   const t = $("fbtext").value.trim(); if (!t) { $("fbtext").focus(); return; }
+  if (PRACTICE) { b.textContent = "Not sent. A practice session sends nothing. End practice, then send it."; return; }   // #332
   const kind = el.dataset.kind || (el.dataset.spoke ? "Voice note" : "Not sorted");
   b.textContent = "Sending…";
   const fr = [new Date().toISOString().slice(0, 16).replace("T", " "), CFG.version || "", el.dataset.where || "", kind, t];
@@ -3159,9 +3161,9 @@ async function writeLog(x, kind) {
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AV${x.r}`, values: [[x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   if (kind === "sets" && await mergeRemote(x)) return writeLog(x, "all");   // BS92: another device saved sets here first
-  cacheLog(x);
+  cacheLog(x); badgeCheck();
   const ok = await enqueue(data);
-  if (ok) {
+  if (ok && !PRACTICE) {
     try { const [v] = await getRanges([`Log!U${x.r}:W${x.r}`]); const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); } catch (_) {}
   }
   return ok;
@@ -3180,6 +3182,7 @@ function markSessionDone() {
   enqueue([{ range: `Daily!G${D0 + i}`, values: [[day]] }]);
 }
 function unmarkSessionDone() {
+  if (!dayRows(week, day).some(loggedSets)) { const f = ls.get("gl.fin", {}); if (f[sessKey()]) { delete f[sessKey()]; ls.set("gl.fin", f); } sdOpen.delete(sessKey()); document.querySelector(".sdbackbar")?.remove(); }   // #335: no set left = not finished
   // QA r2: the last set of today's session was cleared -> Daily "Session done" is cleared again
   const p = planFor(today0()); if (!p || p.week !== week || p.code !== day || dayRows(week, day).some(loggedSets)) return;
   const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length || dval(i, "G") !== day) return;
@@ -3208,7 +3211,6 @@ function smartRest(x, k, base, inSuperset) {
   return { sec: base, why: "" };
 }
 function startRest(x, k) {
-  pracTick("rest");
   const p = prog[x.plain] || {}, rs = dayRows(week, day), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
   const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
   // short names: the full name ran past two lines on a phone and ended in "…"
@@ -3242,7 +3244,7 @@ function restBlk(up) {
 }
 $("tMinus").onclick = () => { tEnd -= 15000; tick(); restBlk(false); };
 $("tPlus").onclick = () => { tEnd += 15000; $("timer").classList.remove("go"); tick(); restBlk(true); };
-$("tSkip").onclick = () => { ls.del("gl.rest"); clearInterval(tInt); $("timer").classList.remove("on", "go", "keep"); document.querySelector(".tabs .trest")?.remove(); restTabS = -1; };
+$("tSkip").onclick = () => { pracTick("rest"); ls.del("gl.rest"); clearInterval(tInt); $("timer").classList.remove("on", "go", "keep"); document.querySelector(".tabs .trest")?.remove(); restTabS = -1; };
 
 /* ================= PROGRESS ================= */
 const RV = { week: 0, start: 1, bw: 2, chg: 3, kcal: 4, prot: 5, steps: 6, sleep: 7, rest: 8, rec: 9, hrv: 10, rhr: 11, sessions: 23 };
@@ -3607,9 +3609,11 @@ function riCards(w) {
     return riCard(9, "Block progress", `Week ${w} of ${N}.`, `<div class="riblock" style="--n:${N}">${(bw => [...Array(N)].map((_, k) => { const v = k + 1; return `<span class="${v < w ? "done" : v === w ? "now" : ""}${isDl(v) ? " dl" : ""}${v === bw ? " mo-best" : ""}">${v === bw ? MO_CROWN : ""}W${v}${isDl(v) ? "<small>deload</small>" : ""}</span>`; }).join(""))(moBestWk(w))}</div><p class="rif">${moBestWk(w) ? `The crown marks week ${moBestWk(w)}, the week with the most hard sets so far. ` : ""}${left > 0 ? `${left} ${left === 1 ? "week" : "weeks"} left in this block.` : "This is the last week of the block."}${dls.length ? ` Week ${dls[0]} is a deload week.` : ""}</p>`); });
   // RI10 focus for next week
   // Kyle 21 Dec: each weekly goal is a mission name and one exact line. The saved value stays the old text (rvMission reads both). No own-goal box (Kyle 21 Dec, Feedback); an own goal saved before stays on Today until a tile is picked.
-  safe(10, () => { const f = (settings.rvFocus || {})[w + 1] || "", pt = num(tgt("Protein target")), opts = [pt ? `Protein: ${riNf(pt)} g a day` : "Protein every day", "Sleep 7 hours or more", "Log every set", "8,000 steps a day", ...(calmMode() ? [] : ["Weigh in every morning"]), ...rvExtra()], fm = f && rvMission(f);
+  safe(10, () => { const cur = (settings.rvFocus || {})[w], cp = cur && !(/^mf:/.test(cur) && !rvOk(cur.slice(3))) ? rvMissionNow(cur, w) : "", now = cp ? `<p class="rif">Mission for week ${w}, ${esc(rvMission(cur)[0])}: ${esc(cp)}</p>` : "";
+    if (riI0(w + 1) <= t0) return now ? riCard(10, "Mission", "", now) : "";   // #315: the next week has started, so no mission is picked for it here
+    const f = (settings.rvFocus || {})[w + 1] || "", pt = num(tgt("Protein target")), opts = [pt ? `Protein: ${riNf(pt)} g a day` : "Protein every day", "Sleep 7 hours or more", "Log every set", "8,000 steps a day", ...(calmMode() ? [] : ["Weigh in every morning"]), ...rvExtra()], fm = f && rvMission(f);
     if (/^mf:/.test(f) && !opts.includes(f) && rvOk(f.slice(3))) opts.push(f);   // a saved mission stays a tile after a goal change
-    return riCard(10, "Mission for next week", "Pick one. Today shows it every day next week.", `<div class="rimsn">${opts.map(o => { const m = rvMission(o); return `<button type="button" data-rifoc="${w + 1}" data-v="${esc(o)}" class="${f === o ? "on" : ""}" aria-pressed="${f === o}" style="--mc:${m[3]}">${rvmIcon(m[2])}<b>${esc(m[0])}</b><small>${esc(m[1])}</small></button>`; }).join("")}</div>${f ? `<div class="riprev"><span>On Today next week</span><b>Mission: ${esc(fm[0])}</b>${fm[1] ? `<small>${esc(fm[1])}</small>` : ""}</div>` : ""}`); });
+    return riCard(10, "Mission for next week", "Pick one. Today shows it every day next week.", `<div class="rimsn">${opts.map(o => { const m = rvMission(o); return `<button type="button" data-rifoc="${w + 1}" data-v="${esc(o)}" class="${f === o ? "on" : ""}" aria-pressed="${f === o}" style="--mc:${m[3]}">${rvmIcon(m[2])}<b>${esc(m[0])}</b><small>${esc(m[1])}</small></button>`; }).join("")}</div>${f ? `<div class="riprev"><span>On Today next week</span><b>Mission: ${esc(fm[0])}</b>${fm[1] ? `<small>${esc(fm[1])}</small>` : ""}</div>` : ""}${now}`); });
   // RI11 cardio week
   safe(11, () => { const c = (() => { try { return cardioPlan(); } catch (e) { return null; } })(), mins = ww => RI_WD.map((_, k) => { const iso = isoDay(dateForIndex(riI0(ww) + k)); return Math.round((D.cardio || []).filter(r => r && r[0] === iso && num(r[2]) > 0).reduce((a, r) => a + num(r[2]), 0)); });
     const a = mins(w), b = w > 1 ? mins(w - 1) : null, tot = a.reduce((x, y) => x + y, 0); if (!tot && !c) return "";
@@ -3659,7 +3663,7 @@ const RV_MF = [
   ["levelup", "Level Up", "Beat last week's load or reps on one main lift, at the same effort, this week.", "up", "#C77700", ["strength", "muscle"]],
   ["stretch", "Stretch Seeker", "Hold stretches for 10 minutes this week for each area you want to loosen.", "stretch", "#1F9AA8", ["mobility"]]];
 // Clear Head (alcohol) and Caffeine Curfew are for adults only (Fuel 24A.20: no caffeine prompts under 18); the others follow the goals picked in setup or Me
-const rvOk = k => !["alcohol", "caffeine"].includes(k) || !u18();
+const rvOk = k => !["alcohol", "caffeine"].includes(k) || !(u18() || (k === "caffeine" && calmMode()));   // #309: Hide weight and calories hides caffeine too
 const rvExtra = () => { const gs = settings.goals || []; return RV_MF.filter(m => rvOk(m[0]) && (!m[5] || m[5].some(g => gs.includes(g)))).map(m => "mf:" + m[0]); };
 function rvMission(f) {
   const mf = /^mf:(.+)$/.exec(f), x = mf && RV_MF.find(m => m[0] === mf[1]); if (x) return x.slice(1, 5);
@@ -3670,7 +3674,20 @@ function rvMission(f) {
     "8,000 steps a day": ["Step Hunter", `Average ${stepGoal().toLocaleString("en-GB")} steps or more a day this week.`, "shoe", "#1F9D55"],
     "Weigh in every morning": ["Scale Scout", "Weigh yourself every morning this week.", "scale", "#FF5A1F"] })[f] || [f, "", "flag", "#6E685E"];
 }
-const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!f || (/^mf:/.test(f) && !rvOk(f.slice(3)))) return ""; const [n, t, ic, c] = rvMission(f); return `<section class="card rvfocus" style="--mc:${c}">${rvmIcon(ic)}<div><span>Mission this week</span><b>${esc(n)}</b>${t ? `<small>${esc(t)}</small>` : ""}</div></section>`; };
+const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!f || (/^mf:/.test(f) && !rvOk(f.slice(3)))) return ""; const [n, t, ic, c] = rvMission(f), p = rvMissionNow(f, wk); return `<section class="card rvfocus" style="--mc:${c}">${rvmIcon(ic)}<div><span>Mission this week</span><b>${esc(n)}</b>${t ? `<small>${esc(t)}</small>` : ""}${p ? `<small>${esc(p)}</small>` : ""}</div></section>`; };
+// #314: how far the week's mission is, from the data the app has; the week after, done or missed
+function rvMissionNow(f, wk) {
+  const i0 = riI0(wk), t0 = dailyIndexFor(today0()), ds = [0, 1, 2, 3, 4, 5, 6].map(k => i0 + k).filter(i => i <= t0), over = i0 + 6 < t0, so = over ? "" : " so far";
+  if (!ds.length) return "";
+  const end = ok => over ? (ok ? " Mission done." : " Mission missed.") : "", avg = v => v.reduce((a, b) => a + b, 0) / v.length;
+  if (/^mf:/.test(f)) return "The app does not track this mission, so check it yourself.";
+  if (f === "Log every set") { const rs = rows.filter(x => x.week === wk), n = rs.reduce((a, x) => a + Math.min(loggedSets(x), x.sets), 0), t = rs.reduce((a, x) => a + x.sets, 0); return t ? `${n} of ${t} sets logged${so}.${end(n >= t)}` : ""; }
+  if (f === "Weigh in every morning") { const n = ds.filter(i => dval(i, "I") !== "").length; return `Weighed in on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
+  if (/^Protein/.test(f)) { const pt = num(tgt("Protein target")), n = ds.filter(i => { const v = num(dval(i, "L")); return v != null && (!pt || v >= pt); }).length; return `Protein target met on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
+  const sl = f === "Sleep 7 hours or more", v = ds.map(i => sl ? nightH(i) : num(dval(i, "AX"))).filter(x => x != null);
+  if (sl || f === "8,000 steps a day") return v.length ? (sl ? `Average sleep${so}: ${fmtKg(avg(v))} hours over ${v.length} ${v.length === 1 ? "night" : "nights"}.${end(avg(v) >= 7)}` : `Average${so}: ${Math.round(avg(v)).toLocaleString("en-GB")} steps a day over ${v.length} ${v.length === 1 ? "day" : "days"}.${end(avg(v) >= stepGoal())}`) : `No ${sl ? "sleep" : "steps"} logged ${over ? "that" : "this"} week.${end(false)}`;
+  return "";
+}
 document.addEventListener("click", ev => {
   const m = ev.target.closest("[data-rimiss]"), f = ev.target.closest("[data-rifoc]"), wb = ev.target.closest("[data-riwk]");
   if (m) { const o = settings.rvMiss = Object.assign({}, settings.rvMiss), k = m.dataset.rimiss; if (o[k] === m.dataset.v) delete o[k]; else o[k] = m.dataset.v; saveSettings(); render(); }
@@ -3751,7 +3768,7 @@ function viewProgress() {
   const exs = [...new Set(rows.filter(loggedSets).map(x => x.plain))].sort();
   S.exlist = `<section class="card"><details class="more big"><summary><h2>Every exercise</h2><span class="sub">${exs.length} · ${tapWord()} one for its history</span></summary><div class="plist exgrid">${exs.map(n => `<button type="button" data-hist="${esc(n)}"><b>${esc(nice(n))}</b><span>${(k => k + (k === 1 ? " session" : " sessions"))(sessionsOf({ plain: n, week: 99, day: "D6" }).length)}</span></button>`).join("") || `<p class="sub">Nothing logged yet.</p>`}</div></details></section>`;
   const st = streaks(), bd = badges(), recs = records(), bdNew = ls.get("gl.badgesNew", []) || [], bdWhen = ls.get("gl.badgeWhen", {}) || {};
-  S.streak = `<section class="card"><div class="kpis"><div class="kpi kfire">${streakFire(st.train)}<div class="v">${st.train}</div><div class="l">Session streak</div></div><div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div><div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
+  S.streak = `<section class="card"><div class="kpis"${hiddenF("I") ? ' style="grid-template-columns:repeat(2,1fr)"' : ""}><div class="kpi kfire">${streakFire(st.train)}<div class="v">${st.train}</div><div class="l">Session streak</div></div>${hiddenF("I") ? "" : `<div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div>`}<div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
     ${bdTiles(bd, bdNew)}<details class="bdall"${bd.some(x => x[2] && bdNew.includes(x[1])) ? " open" : ""}><summary>See every badge</summary>
     ${[...new Set(bd.map(b => b[0]))].map(f => { const fb = bd.filter(b => b[0] === f), lv = bdLevel(f, fb);
       return `<div class="bdfam"><b>${f}${lv.k ? ` <em class="bdlv lv${lv.k}${lv.up ? " up" : ""}">${lv.n}</em>` : ""}</b><div class="badges">${fb.map(([, n, ok, r, p, how]) => { const nw = ok && bdNew.includes(n), back = (ok ? "Earned" + (bdWhen[n] ? " " + new Date(bdWhen[n] + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "") + " · " : "") + how;
@@ -4421,7 +4438,7 @@ function streaks() {
 const BADGE_VER = 7;   // raise when badges are added, so ones already earned from old logs are recorded without a pop-up
 let bdQueue = [];
 function badgeCheck() {
-  if (!D || !rows.length) return;
+  if (!D || !rows.length || PRACTICE) return;
   // 1.123.0 (Kyle 16 Dec): strength scores were re-tuned, so Strength badges earned from the old scores are cleared once
   if (ls.get("gl.badgeVer", 0) < 5) { const strip = n => !/^(First muscle|Overall) /.test(n); ls.set("gl.badgesSeen", (ls.get("gl.badgesSeen", null) || []).filter(strip));
     ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(strip)); const w = ls.get("gl.badgeWhen", {}) || {}; Object.keys(w).forEach(n => { if (!strip(n)) delete w[n]; }); ls.set("gl.badgeWhen", w); }
@@ -4483,7 +4500,7 @@ function badges() {
   const fullW = w => ["D1","D2","D3","D4","D5","D6"].filter(d => dayRows(w, d).length).every(d => dayRows(w, d).every(x => loggedSets(x) > 0 && loggedSets(x) >= x.sets)) && dayRows(w, "D1").length > 0;
   let run = 0, bestRun = 0; for (let w = 1; w <= 9; w++) { run = fullW(w) ? run + 1 : 0; bestRun = Math.max(bestRun, run); }
   const fullN = [1,2,3,4,5,6,7,8,9].filter(fullW).length;
-  const S = done.length ? strength("best") : null, top = S ? Math.max(-1, ...S.groups.filter(g => g.score != null).map(g => tierOf(g.score).k)) : -1, ov = S && S.overall != null ? tierOf(S.overall).k : -1;
+  const S = done.length ? strength("best") : null, top = S ? Math.max(-1, ...S.groups.filter(g => g.score != null && !g.est).map(g => tierOf(g.score).k)) : -1, ov = S && S.overall != null ? tierOf(S.overall).k : -1;
   // bodyweight ratios from a load actually lifted (Kyle 16 Dec 23:57: an estimate is not a lift): the heaviest set of 1+ reps on the
   // competition lift itself (same rule as the SBD page: no pendulum or hack squat, no machine or touch-and-go bench), against bodyweight that day
   const ratio = key => Math.max(0, ...done.filter(x => { const c = compOf(x.plain), vm = vMeta[keyOf(x)]; if (!c || c[0] !== key) return false; const paused = (vm && vm.code === "paused") || /competition|\bcomp\b/i.test(x.plain); return vm ? key === "bench" && paused : key !== "bench" || paused; })
@@ -4495,10 +4512,10 @@ function badges() {
   const of = (have, need, unit) => [have / need, `${unit}: ${(+have).toLocaleString("en-GB")} of ${(+need).toLocaleString("en-GB")}`];
   add("Sessions", [[1, 0], [10, 0], [25, 1], [50, 2], [100, 3], [250, 4], [500, 5]].map(([n, r]) => [n === 1 ? "First session" : n + " sessions", sessions >= n, r, ...of(sessions, n, "Sessions logged")]));
   add("Full weeks in a row", [[1, 0], [2, 1], [3, 2], [4, 3], [6, 4], [9, 5]].map(([n, r]) => [n === 1 ? "Full week" : n + " full weeks", bestRun >= n, r, ...of(bestRun, n, "Best run of weeks with every planned set")]));
-  add("Check-in streak", [[3, 0], [7, 1], [30, 2], [60, 3], [100, 4], [365, 5]].map(([n, r]) => [n + "-day check-in streak", st.check >= n, r, ...of(st.check, n, "Check-in days in a row")]));
+  if (!hiddenF("I")) add("Check-in streak", [[3, 0], [7, 1], [30, 2], [60, 3], [100, 4], [365, 5]].map(([n, r]) => [n + "-day check-in streak", st.check >= n, r, ...of(st.check, n, "Days in a row with your weight logged")]));   // #308: a check-in is a weigh-in, so it is left out when the weight box is hidden
   add("New bests", [[1, 0], [10, 1], [25, 2], [50, 3], [100, 4], [250, 5]].map(([n, r]) => [n === 1 ? "First new best" : n + " new bests", bests >= n, r, ...of(bests, n, "New bests")]));
   add("Hard sets", [[50, 0], [100, 1], [500, 2], [1000, 3], [5000, 4], [10000, 5]].map(([n, r]) => [n.toLocaleString("en-GB") + " hard sets", hard >= n, r, ...of(Math.round(hard), n, "Hard sets")]));
-  add("Strength", [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["First muscle " + TIERS[k][0], top >= k, r, k ? Math.max(0, top) / k : +(top >= 0), "Best muscle now: " + (top >= 0 ? TIERS[top][0] : "no score yet")]).concat([[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["Overall " + TIERS[k][0], fullN >= 1 && ov >= k, r, fullN >= 1 ? (k ? Math.max(0, ov) / k : +(ov >= 0)) : 0, fullN >= 1 ? "Overall now: " + (ov >= 0 ? TIERS[ov][0] : "no score yet") : "Overall badges start after your first full week of sessions"])));
+  add("Strength", [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["First muscle " + TIERS[k][0], top >= k, r, k ? Math.max(0, top) / k : +(top >= 0), "Best muscle now: " + (top >= 0 ? TIERS[top][0] : "none with a firm score yet. Striped muscles are estimates and do not count")]).concat([[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["Overall " + TIERS[k][0], fullN >= 1 && ov >= k, r, fullN >= 1 ? (k ? Math.max(0, ov) / k : +(ov >= 0)) : 0, fullN >= 1 ? "Overall now: " + (ov >= 0 ? TIERS[ov][0] : "no score yet") : "Overall badges start after your first full week of sessions"])));
   const lifeN = recs.filter(r => r.kind !== "best").length;
   add("Blocks", [...[[1, 0], [3, 1], [5, 2], [10, 3], [20, 4], [40, 5]].map(([n, r]) => [n === 1 ? "Life-adjusted record" : n + " life-adjusted records", lifeN >= n, r, ...of(lifeN, n, "Bests on a hard day (low sleep, red recovery, a deficit or a comeback)")]), ["Deload done", dayRows(9, "D1").some(loggedSets), 2, 0, "Log the deload week"], ["Block finished", fullN === 9, 3, ...of(fullN, 9, "Full weeks in this block")]]);
   // BD6 new badges (Kyle's lab 2 picks). Dawn patrol is not built.
@@ -4686,11 +4703,11 @@ function myCoachNotes() {
 }
 /* BS73 (Kyle 17 Dec 22:11 ✅): a guided practice session with light weights that saves nothing. Offered once, on first
    use ("Do you want a guided practice session?"), and again from Me > App and account. Steps tick as you do them. */
-const pracSteps = (t = tapWord()) => [["log", `Log a set: type the reps and the reps in reserve, then ${t} ✓.`], ["rest", `Start the rest timer, then ${t} Done on it.`], ["swap", `Swap an exercise: ${t} Swap on a card and pick one.`], ["fin", `Finish the session: ${t} Finish session on the last card, or Session tools.`]];
-let pracDone = new Set();
+const pracSteps = (t = tapWord()) => [["log", `Log a set: type the reps and the reps in reserve, then ${t} ✓.`], ["rest", `The rest timer starts by itself after a set. ${t} Done on it when you have rested.`], ["swap", `Swap an exercise: ${t} Swap on a card and pick one.`], ["fin", `Finish the session: ${t} Finish session on the last card, or Session tools.`]];
+let pracDone = new Set(), pracD = null;   // #333: [real data, practice copy]; Train shows the copy, every other page the real data
 function startPractice() {
   const p = planFor(today0()), fb = p && p.code ? p : { week: 1, code: (weekCodes()[0] || "D1") };
-  ls.set("gl.practiceAsked", 1); PRACTICE = true; PRAC.clear(); pracDone = new Set();
+  ls.set("gl.practiceAsked", 1); PRACTICE = true; PRAC.clear(); pracDone = new Set(); pracD = [D, JSON.parse(JSON.stringify(D))];
   week = fb.week; day = fb.code; curEx = 0; document.body.classList.add("practice"); location.hash = "#train"; render(); pracBar();
 }
 function endPractice() { PRACTICE = false; PRAC.clear(); document.body.classList.remove("practice"); location.hash = "#today"; location.reload(); }
@@ -4779,7 +4796,7 @@ function viewMe() {
   h += meSec("import", "Came from another app?", histRow());
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
-  h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">${calmMode() ? "Core: session, sleep and protein. Weight, calories and the other food boxes are hidden by Hide weight and calories." : "Core: session, weight, sleep, calories and protein."} Turn off what you never track.</p><p class="sub">Fields with a note in brackets are extras. Track them if you like them: the coach does not use them, and an import still saves them when they are off.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session" && !(calmMode() && CALM_F.includes(f[0]))).map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}${EXTRA_F[f[0]] ? ` <small>(${esc(EXTRA_F[f[0]])})</small>` : ""}</button>`).join("")}</div>`).join("")}</div>`);
+  h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">${calmMode() ? "Core: session, sleep and protein. Weight, calories and the other food boxes are hidden by Hide weight and calories." : "Core: session, weight, sleep, calories and protein."} Turn off what you never track.</p><p class="sub">Fields with a note in brackets are extras. Track them if you like them: the coach does not use them, and an import still saves them when they are off.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session" && !(calmMode() && CALM_F.includes(f[0])) && (hasWearable() || !WEAR_ONLY.includes(f[0]))).map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}${EXTRA_F[f[0]] ? ` <small>(${esc(EXTRA_F[f[0]])})</small>` : ""}</button>`).join("")}</div>`).join("")}</div>`);
   h += meSec("patch", patchSub(), patchBody());
   { const ns = myCoachNotes(), nw = ns.filter(n => verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0"))).length;
     if (ns.length) h += meSec("coachlog", nw ? `<span class="cndot" aria-hidden="true"></span>${nw} new` : "Rule changes that touch your goals", `<p class="sub" data-k="coach changes rules notes">Changes to the coach rules that touch your goals or what you track. Other changes are left out.</p><div class="cnlist">${ns.map(n => `<div class="cn${verNum(n[0]) > verNum(ls.get("gl.notesSeen", "0")) ? " new" : ""}" data-k="coach changes ${esc(n[3])}"><b>${esc(n[0])} · ${esc(fmtDate(new Date(n[1] + "T00:00:00")))}</b><p>${esc(n[3])}</p></div>`).join("")}</div>`); }
@@ -8454,8 +8471,9 @@ function factLines(f, L, nm, rnd, seen, key) {
   return out;
 }
 function equivalents(rs, key) {
-  const map = ls.get("gl.eq3.map", {}); if (map[key]) return map[key];   // eq3 (1.118.0): plain wording, so old saved lines are made again
-  const f = sessionFacts(rs); if (!f.ton) return [];
+  const map = ls.get("gl.eq3.map", {}), f = sessionFacts(rs), sig = [f.ton, f.reps, f.top && f.top.w, f.top && f.top.r].join(",");
+  if (map[key] && (map[key + "~"] || sig) === sig) return map[key];   // eq3 (1.118.0): plain wording, so old saved lines are made again; #277: made again when the sets change
+  if (!f.ton) return [];
   const hist = ls.get("gl.eq.hist", []), blk = start ? isoDay(start) : "", wk = (rs[0] || {}).week ?? week;
   const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])), pairs: new Set(ls.get("gl.eq.pairs", [])) };
   const rnd = (() => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296); })();
@@ -8463,7 +8481,7 @@ function equivalents(rs, key) {
   const lines = factLines(f, Object.assign(lifeFacts(rs), { rg: eqRegion(), mins }), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
   lines.forEach(c => c.th.forEach(t => hist.push([t, wk, blk]))); ls.set("gl.eq.hist", hist.slice(-600));
   ls.set("gl.eq.pairs", [...seen.pairs, ...lines.filter(c => c.pair).map(c => c.pair)].slice(-8000));
-  map[key] = out; ls.set("gl.eq3.map", map);
+  map[key] = out; map[key + "~"] = sig; ls.set("gl.eq3.map", map);
   return out;
 }
 
