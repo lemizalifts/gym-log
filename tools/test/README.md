@@ -40,6 +40,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | gyms-tab | gyms kept in a Gyms tab of the sheet, Me > Gyms, location turned on again after a no |
 | xlsx-history | Excel files: Me › Import reads .xlsx tabs (dates, shared text, a title row above the headers); the setup picker can select every type Google Sheets imports and has an Upload tab |
 | plan-tab-import | a plan tab with Day, Exercise, Sets and "Sets x Reps" columns: sets and reps kept, a swap list under the plan is not read as days, each lift goes to the right muscle; a plan file in Me › Import opens the plan review, Start / week N = first loads, swap list = Swap options, (SS B) pairs = supersets, a written-out week = training days |
+| import-new-block | a plan file imported over a block with a logged set offers "Start a new block with this plan" (old block copied to Block N tabs first, confirm on Plan › Build, Train opens on the new day 1); a plan with more days than setup offers its own days |
 | small-phone-fixes | SP1-SP10: gym question out of the sticky Train top and setup's gym page counts, Train top folds on scroll, muscle tiles at 320, sheet titles wrap, six Progress tabs on one row, first-day hints in the page, setup opens Train on lifting |
 | strength-bodyweight | strength score: assisted lifts use bodyweight minus the stack, band tag gives no score |
 | pinned-note | one pinned note per machine in Machines column N, shown on the card every week |
