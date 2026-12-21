@@ -2,8 +2,9 @@
 const fs = require('fs'), path = require('path'), { open, check } = require('../lib.js');
 const STUB = `window.google = { picker: {
   ViewId: { SPREADSHEETS: 'ss' }, DocsViewMode: { LIST: 'list' }, Action: { PICKED: 'picked', CANCEL: 'cancel' },
-  DocsView: class { constructor() { window.__pv = { ids: '' }; } setMode() { return this; } setFileIds(i) { window.__pv.ids = i; return this; } },
-  PickerBuilder: class { constructor() { this.o = {}; } addView() { return this; } setOAuthToken(t) { this.o.t = t; return this; } setDeveloperKey(k) { this.o.k = k; return this; }
+  DocsView: class { constructor() { window.__pv = { ids: '' }; } setMode() { return this; } setFileIds(i) { window.__pv.ids = i; return this; } setMimeTypes(m) { window.__pv.mimes = m; return this; } setOwnedByMe() { return this; } },
+  DocsUploadView: class { constructor() { window.__up = true; } },
+  PickerBuilder: class { constructor() { this.o = { views: 0 }; } addView() { this.o.views++; return this; } setSelectableMimeTypes(m) { this.o.sel = m; return this; } setOAuthToken(t) { this.o.t = t; return this; } setDeveloperKey(k) { this.o.k = k; return this; }
     setAppId(a) { this.o.a = a; return this; } setTitle(t) { this.o.title = t; return this; } setCallback(c) { this.c = c; return this; }
     build() { window.__pb = this.o; const c = this.c; return { setVisible: () => setTimeout(() => c(window.__pick ? { action: 'picked', docs: [{ id: window.__pick }] } : { action: 'cancel' }), 10) }; } } } };`;
 (async () => {
