@@ -5747,6 +5747,7 @@ function autoAdvance(x) {
 }
 async function setPlain(x, plain, note) {
   { const g = gymNow(), o = x.orig || x.plain; if (g && g.id !== settings.gymMain && /^swap:/.test(note || "") && plain !== o) { g.has[o] = false; g.swaps[o] = plain; saveSettings(); } }
+  { const t = $("tX"), was = shortName(x); x.plain = plain; if (tEnd && t.textContent.includes(was)) { t.textContent = t.textContent.replace(was, shortName(x)); tKept = 0; } }   // the rest bar names the exercise now done (#297)
   x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
   const vdrop = x.vr && !variantsOf(plain).some(m => m.name === x.vr); if (vdrop) x.vr = "";   // the old exercise's machine is not the new one's (#296)
   const v = D.log[x.r - 5]; if (v) { while (v.length < (vdrop ? 46 : 27)) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; if (vdrop) v[45] = vrJoin(x); } ls.set("gl.cache", D);
