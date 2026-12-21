@@ -10445,7 +10445,7 @@ const TR_TYPES = [["lift", "pump", "Muscle", "#FF5A1F"], ["str", "power", "Stren
   ["body", "body", "Calisthenics", "light-dark(#1E8E3E,#3CCB5A)"], ["iron", "iron", "Hybrid", "light-dark(#9A6B00,#FFC23D)"], ["grind", "grind", "Conditioning", "light-dark(#8B3FE6,#A45CFF)"]];
 const trType = () => TR_TYPES.find(t => t[0] === settings.trMode) || TR_TYPES[0];
 const trCardio = () => settings.trMode === "cardio";
-/* Kyle 20 Dec: Strength, Calisthenics, Hybrid or Conditioning that the person did not pick (Me › Profile, or setup) is not
+/* Kyle 20 Dec: Strength, Calisthenics, Hybrid or Conditioning that the person did not pick (in setup, or by building it from its Train card) is not
    in their plan, so Train says so and offers a way to build it, instead of showing their lifting session or its recap.
    Muscle is the lifting plan itself and Cardio is a log, so both always open as before. */
 const trInPlan = () => { const t = trType(), st = settings.styles || [];
