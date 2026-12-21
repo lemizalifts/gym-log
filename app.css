@@ -2468,7 +2468,7 @@ svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;tran
 /* Train top A (Kyle 21 Dec 17:27): two short rows on a phone, no fold */
 #top .trtop .tr{align-items:center}#top .trtop .ttl h1{font-size:clamp(22px,7vw,30px)}
 #top .trrow{display:flex;align-items:center;gap:8px;margin-top:8px}#top .trrow .trchip{margin:0}
-#top .trwk{border:2px solid var(--ink);border-radius:8px;background:var(--card);color:var(--ink);padding:8px 10px;font:700 14px/1 Inter,sans-serif;box-shadow:2px 2px 0 var(--ink);white-space:nowrap;min-height:40px}
+#top .trwk{border:2px solid var(--ink);border-radius:8px;background:var(--card);color:var(--ink);padding:8px 10px;font:700 14px/1 Inter,sans-serif;box-shadow:2px 2px 0 var(--ink);white-space:nowrap;min-height:44px}
 #top .trwk[aria-expanded=true]{background:var(--ink);color:var(--bg)}
 #top .trtools{margin-left:auto;white-space:nowrap;min-height:40px}
 #top .trtop .focus{display:inline}#top .trtop .ttl{min-width:0}#top .trtop .ttl .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .trwk .wks{display:none}@media (max-width:360px){#top .trwk .wkf{display:none}#top .trwk .wks{display:inline}#top .trwk{padding:8px 8px;font-size:13px}#top .trrow{gap:6px}}
