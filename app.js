@@ -1289,7 +1289,7 @@ function viewToday() {
   if (isToday && wk) planH += rvFocusLine(+wk);   // D37 RI10: the focus picked in the Sunday review
   for (const [key, title, sub0] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;
-    const sub = key === "morning" && calmMode() ? (hasWearable() ? "Recovery, sleep, how you feel" : "Sleep, how you feel") : key === "day" && calmMode() ? "Protein, steps, check-out" : hasWearable() ? sub0 : key === "training" ? "How the session went" : key === "day" ? "Food, steps, check-out" : sub0;   // nothing to train before the first session or on a rest day
+    const sub = key === "morning" && calmMode() ? (hasWearable() ? "Recovery, sleep, how you feel" : "Sleep, how you feel") : key === "day" && calmMode() ? "Protein, steps, check-out" : hasWearable() ? sub0 : key === "morning" ? "Weight, sleep, how you feel" : key === "training" ? "How the session went" : key === "day" ? "Food, steps, check-out" : sub0;   // nothing to train before the first session or on a rest day
     const [n, tot] = secCount(i, key);
     if (tl && key === "morning" && !nightAuto.has(dayKey(i)) && sigOff(i) && !markOf(i).none) { nightAuto.add(dayKey(i)); secOpened.add(dayKey(i) + "|morning"); }
     h = `<details class="sec" data-sec="${key}" ${(!tl && (key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (tl && secOpened.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span>${noteRows(key)}</summary><div class="secbody">`;

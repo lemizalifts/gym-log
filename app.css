@@ -2642,3 +2642,5 @@ html.mepg #top h1{font-size:clamp(20px,6vw,24px);line-height:1.05}
 #guide .grow{display:flex;justify-content:space-between;gap:10px}#guide .grow .btn{min-height:44px;min-width:96px}
 @media (prefers-reduced-motion:reduce){#guide .gspot{transition:none}}
 .gdbtn{font:700 18px/1 Inter,sans-serif}
+/* NX3 A: while a session clock or a guest sits in the Train header, the ? button steps aside so the title keeps its room (RW94/95) */
+#top:has(.mo-clk,.mo-gstini) .gdbtn{display:none}
