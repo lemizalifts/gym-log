@@ -1,0 +1,1 @@
+Holding Train shows the training type icons in the same colours as the other tabs' shortcuts.
