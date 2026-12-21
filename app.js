@@ -8520,6 +8520,7 @@ function lifeFacts(rs) {
 // facts.js (things, sentence formulas, factLines) loads on demand: when a session starts, or the summary or share card needs it
 let factsWait = null;
 function loadFacts() { if (typeof factLines === "function") return Promise.resolve(); return factsWait = factsWait || new Promise(ok => {
+  window.GN_APP = { fmtKg, nfmt, cap, one, pct, settings };   // app.js runs in a closure, so facts.js gets its helpers here
   const sc = document.createElement("script"); sc.src = "facts.js?v=" + (CFG.version || ""); sc.onload = () => ok(); sc.onerror = () => { factsWait = null; ok(); }; document.head.append(sc); }); }
 function equivalents(rs, key) {
   if (typeof factLines !== "function") { loadFacts().then(() => { if ($("nutshell")?.classList.contains("on") && typeof factLines === "function") nutshell(); }); return []; }

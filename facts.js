@@ -370,8 +370,9 @@ bobcat|bobcats|9.5|a|us`,
   ]
 };
 /* The fact engine (moved out of app.js 21 Dec to keep app.js inside its size budget). This file loads when a session
-   starts or the session summary opens (loadFacts() in app.js), not with the app. It uses app.js globals at call time:
-   fmtKg, nfmt, cap, one, pct, settings. */
+   starts or the session summary opens (loadFacts() in app.js), not with the app. It takes these helpers from app.js
+   (window.GN_APP, set by loadFacts()): fmtKg, nfmt, cap, one, pct, settings. */
+const { fmtKg, nfmt, cap, one, pct, settings } = window.GN_APP || {};
 const FX = window.GN_FACTS || { things: "", templates: [] };
 const ALL = FX.things.split("\n").map(r => r.trim()).filter(Boolean).map(r => { const p = r.split("|"); return { s: p[0], p: p[1], v: +p[2], k: p[3] || "o", rg: p[4] || "w", one: p[5] || 0, th: p[0] }; }).filter(it => it.v > 0);
 const TPL = FX.templates.map(([id, m, t, k]) => ({ id, m, t, k }));
