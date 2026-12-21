@@ -10363,7 +10363,7 @@ function cardioPlanCard() {
    powerlifting and the big three. Cardio shows the cardio screen; the other types show the lifting screen in their colour for now
    (a skeleton: their own screens come with the research). Every icon in the menu takes the colour of the type that is open now. */
 const TR_TYPES = [["lift", "pump", "Muscle", "#FF5A1F"], ["str", "power", "Strength", "light-dark(#D61F35,#FF3B4E)"], ["cardio", "engine", "Cardio", "light-dark(#0B8A90,#19D3DA)"],
-  ["body", "body", "Calisthenics", "light-dark(#1E8E3E,#3CCB5A)"], ["iron", "iron", "Hybrid", "light-dark(#9A6B00,#FFC23D)"], ["grind", "grind", "Conditioning", "light-dark(#8B3FE6,#A45CFF)"]];
+  ["body", "body", "Calisthenics", "light-dark(#1E8E3E,#3CCB5A)"], ["iron", "iron", "Hybrid", "light-dark(#E8A100,#FFC23D)"], ["grind", "grind", "Conditioning", "light-dark(#8B3FE6,#A45CFF)"]];
 const trType = () => TR_TYPES.find(t => t[0] === settings.trMode) || TR_TYPES[0];
 const trCardio = () => settings.trMode === "cardio";
 /* Kyle 20 Dec: Strength, Calisthenics, Hybrid or Conditioning that the person did not pick (in setup, or by building it from its Train card) is not
