@@ -904,8 +904,53 @@ function render() {
   if (ls.get("gl.steal", "")) { const t = ls.get("gl.steal", ""); ls.del("gl.steal"); setTimeout(() => openSteal(t), 300); }
   dskAfter();
   privCard(); holdHint(); holdNote();
-  rvAuto(); moIni();
+  rvAuto(); moIni(); guideAuto();
 }
+/* NX3 A (Kyle 21 Dec 13:02; a friend asked for a short guide on each page, with Skip). The first visit to Today, Train,
+   Progress and Plan dims the page and lights up one part at a time, with one sentence each. Skip or Done ends it, and it
+   does not come back by itself; the ? button next to settings plays it again at any time. Steps whose part is not on the
+   page are left out. */
+const GUIDES = {
+  today: [[".plancard", "This is today's session. Tap TRAIN to start it. Each set you log saves to your sheet."],
+    ['.tnode[data-node="morning"] details.sec, details.sec[data-sec="morning"]', "Answer the Morning questions after you wake. Your sleep and how you feel change the coach's advice for today."],
+    ['.tnode[data-node="day"] details.sec, details.sec[data-sec="day"]', "Fill in Food and day before bed. You can turn boxes on or off in Settings, under Check-in fields."],
+    ["#top .avatar", "Settings are here: your goals, targets, check-in boxes and more."], ["#top .gdbtn", "Tap ? to see this guide again."]],
+  train: [["#exstrip", "These are today's exercises. Tap one to go to it."], ["#deck .card[data-i]", "Each card is one exercise. Fill in each set as you do it, and it saves to your sheet."],
+    ["#top .avatar", "Settings are here."], ["#top .gdbtn", "Tap ? to see this guide again."]],
+  progress: [["#top .seg", "These tabs switch between the parts of Progress."], ["#view .recstrip", "Your records and new bests are here."], ["#top .gdbtn", "Tap ? to see this guide again."]],
+  plan: [["#top .seg", "These tabs switch between your week, your program, your machines and cardio."], ["#view .card", "Hold a day card to move it to another day."], ["#top .gdbtn", "Tap ? to see this guide again."]]
+};
+let guideOn = null;
+const guideSeen = () => ls.get("gl.guides", {}) || {};
+function guideAuto() {
+  if (!GUIDES[route] || guideSeen()[route] || guideOn || PRACTICE || !ls.get("gl.onboarded") || !D) return;
+  const r = route; setTimeout(() => { if (route === r && !guideOn && !guideSeen()[r] && !document.querySelector("#onboard:not([hidden]), .sheet.on, dialog[open]")) guideStart(r); }, 700);
+}
+function guideStart(r) {
+  const vis = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
+  const steps = (GUIDES[r] || []).map(([q, t]) => [document.querySelector(q), t]).filter(([el]) => vis(el)); if (!steps.length) return;
+  const all = guideSeen(); all[r] = 1; ls.set("gl.guides", all);   // seen once it opens, so it never traps anyone
+  const g = document.createElement("div"); g.id = "guide"; g.setAttribute("role", "dialog"); g.setAttribute("aria-modal", "true"); g.setAttribute("aria-label", "How this page works");
+  g.innerHTML = `<div class="gspot"></div><div class="gtip"><div class="gnum"></div><p></p><div class="grow"><button type="button" class="btn alt" data-g="skip">Skip</button><button type="button" class="btn" data-g="next">Next</button></div></div>`;
+  document.body.append(g); guideOn = { g, steps, k: 0, r };
+  g.addEventListener("click", ev => { const b = ev.target.closest("[data-g]"); if (!b) return; if (b.dataset.g === "skip" || guideOn.k >= guideOn.steps.length - 1) guideEnd(); else { guideOn.k++; guideShow(); } });
+  guideShow();
+}
+function guideShow() {
+  const { g, steps, k } = guideOn, [el0, t] = steps[k], el = el0.matches("details") && el0.querySelector("summary") || el0, sp = g.querySelector(".gspot"), tip = g.querySelector(".gtip");
+  el.scrollIntoView({ block: "center", behavior: "instant" });
+  const b = el.getBoundingClientRect(), pad = 6, top = Math.max(4, b.top - pad), h = Math.min(innerHeight - 8, b.height + pad * 2);
+  Object.assign(sp.style, { left: Math.max(4, b.left - pad) + "px", top: top + "px", width: Math.min(innerWidth - 8, b.width + pad * 2) + "px", height: h + "px" });
+  g.querySelector(".gnum").textContent = `${k + 1} of ${steps.length}`; g.querySelector("p").textContent = t;
+  g.querySelector("[data-g=next]").textContent = k === steps.length - 1 ? "Done" : "Next";
+  const below = top + h + 12, th = tip.offsetHeight || 150;
+  tip.style.top = (below + th < innerHeight - 8 ? below : Math.max(8, top - th - 12)) + "px";
+  g.querySelector("[data-g=next]").focus({ preventScroll: true });
+}
+function guideEnd() { if (!guideOn) return; guideOn.g.remove(); guideOn = null; }
+addEventListener("keydown", ev => { if (guideOn && ev.key === "Escape") guideEnd(); });
+addEventListener("hashchange", guideEnd);
+addEventListener("resize", () => { if (guideOn) guideShow(); });
 /* YU1 (lab 3): the initials stamp into the avatar circle with a small press-down, once each time they change
    (and once on the first open), never on an ordinary render. */
 function moIni() {
@@ -941,7 +986,7 @@ const initials = () => (settings.name || "Me").split(/\s+/).filter(Boolean).slic
 /* NX2 B (Kyle 21 Dec 13:02): a friend did not know the round letter button opens settings. A small cogwheel (8 teeth, not a
    sun) sits on its corner. */
 const COG_BADGE = `<span class="avcog" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" fill-rule="evenodd" d="M20.4 12.8L23.1 14.3L21.4 18.2L18.5 17.4L17.4 18.5L18.2 21.4L14.3 23.1L12.8 20.4L11.2 20.4L9.7 23.1L5.8 21.4L6.6 18.5L5.5 17.4L2.6 18.2L0.9 14.3L3.6 12.8L3.6 11.2L0.9 9.7L2.6 5.8L5.5 6.6L6.6 5.5L5.8 2.6L9.7 0.9L11.2 3.6L12.8 3.6L14.3 0.9L18.2 2.6L17.4 5.5L18.5 6.6L21.4 5.8L23.1 9.7L20.4 11.2ZM15.3 12A3.3 3.3 0 1 0 8.7 12A3.3 3.3 0 1 0 15.3 12Z"/></svg></span>`;
-const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="Me and settings"><span class="mo-ini">${esc(initials())}</span>${COG_BADGE}</button></div>`;
+const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>${GUIDES[route] ? `<button type="button" class="fbbtn gdbtn" data-act="guide" aria-label="How this page works">?</button>` : ""}<button type="button" class="avatar" data-act="me" aria-label="Me and settings"><span class="mo-ini">${esc(initials())}</span>${COG_BADGE}</button></div>`;
 /* feedback (roadmap 35): a note with the screen and version, appended to the Feedback tab; kept on the phone if offline */
 function screenName() { const r = (ls.get("gl.preview") ? "[preview] " : "") + route + (subRoute ? "/" + subRoute : ""); if (route === "train") { const x = (slides(dayRows(week, day))[curEx] || [])[0]; return r + " · " + (week === 0 ? "Intro" : "W" + week) + " " + day + (x ? " · " + nice(x.plain) : ""); } return r; }
 /* feedback kinds: pre-sorted so each report goes to the right fix (sent as the Kind column) */
@@ -4677,7 +4722,7 @@ const PATCH_NOTES = [   // [version, date, note]: newest first; one short senten
 ];
 // Kyle 19 Dec 14:52: the Summary groups the notes by what a user does. Rewrite it at each release that adds a user-visible note.
 const PATCH_SUM = [
-  "Today: four progress rings, your day as a timeline, and Paste stats, with a prompt to copy into Whoop or another watch app.",
+  "Today: your day as a timeline with a count in each box, a short guide on each page that the ? button shows again, and Paste stats, with a prompt to copy into Whoop or another watch app.",
   "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, pick your training type, such as Lifting, Strength or Cardio, by holding the Train tab on a phone or from the bar on a computer, a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each exercise and each coach line.",
   "Progress: hard sets per muscle this week, your records in one strip, and 14 review cards on your week.",
   "Plan: your days as cards that you hold to move, and plans for Sport and Mobility goals.",
@@ -5248,6 +5293,7 @@ document.addEventListener("click", async ev => {
   // today
   if (act === "me" && privMin && route === "today" && !isDsk() && privacyDue()) { privMin = false; privCard(); return; }
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
+  if (act === "guide") { guideEnd(); guideStart(route); return; }
   if (act === "meback") { location.hash = meBack || "#today"; return; }
   if (act === "dtoday") { tDay = null; render(); return; }
   if (act === "moghostx") { ls.set("gl.moGhostX", dayKey(tDay)); b.closest(".mo-ghost")?.remove(); return; }
