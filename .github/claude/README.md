@@ -5,12 +5,12 @@ Sign-in is workload identity: no API key is stored. The ids are in `.github/acti
 
 | # | Job | When | Model | Most per run | Share of the credits | Output |
 |---|---|---|---|---|---|---|
-| 1, 4 | Persona testers + accessibility and small-screen sweep, then triage (`claude-nightly.yml` qa) | every night | Sonnet 5.5 | $1.50 | $45 | issues labelled `nightly-qa` |
-| 2 | Pull request review (`claude-review.yml`) | each PR opens, or label `claude-review` | Sonnet 5.5, then Haiku 5.5 | $0.40 ($0.05) | $40 + $20, at most $4 a day on Sonnet | one comment with findings (none when clean) |
+| 1, 4 | Persona testers + accessibility and small-screen sweep, then triage (`claude-nightly.yml` qa) | every night | Sonnet 5.5 | $1.50 | $25 | issues labelled `nightly-qa` |
+| 2 | Pull request review (`claude-review.yml`) | each PR opens, or label `claude-review` | Sonnet 5.5, then Haiku 5.5 | $0.40 ($0.05) | $25 + $10, at most $4 a day on Sonnet | one comment with findings (none when clean) |
 | 3 | Security and dependency audit (`claude-audit.yml`) | once, by hand | Opus 5.5 | $12 | $12 | encrypted `audit-report` |
-| 5 | Edge-case and stress scripts (`claude-nightly.yml` fuzz) | Sundays | Sonnet 5.5 | $4 | $18 | issues labelled `fuzz` |
+| 5 | Edge-case and stress scripts (`claude-nightly.yml` fuzz) | Sundays | Sonnet 5.5 | $4 | $15 | issues labelled `fuzz` |
 | 6 | Flaky tests (`claude-nightly.yml` flaky) | Wednesdays | Sonnet 5.5 | $3 | $13 | a fix branch and pull request (Kyle merges) |
-| 12 | Deep feature test (`claude-nightly.yml` deep) | every night, 04:07 UTC | Sonnet 5.5 | $2 | $32 | issues labelled `deep-test`; one area a night from `.github/claude/deep-areas.md` |
+| 12 | Deep feature test (`claude-nightly.yml` deep) | every night, 04:07 UTC (label `run-deep-all` on a PR = every area once) | Sonnet 5.5 | $2 an area | $80 | issues labelled `deep-test`; two areas a night from `.github/claude/deep-areas.md` |
 | 8 | Live app check (`live-check.yml`) | after each deploy and nightly | none | $0 | $0 | issue labelled `live-check` |
 | 11 | Test-failure summary (`claude-ci-summary.yml`) | tests fail on a PR | Haiku 5.5 | $0.03 | $5 | a PR comment |
 

@@ -2,12 +2,12 @@
 #   qa     every night 02:23 UTC  jobs 1 + 4: the 18 persona testers and the accessibility / small-screen sweep run
 #                                 for free, then Claude (Sonnet 5.5) looks at what they flagged and files issues
 #   fuzz   Sundays 03:41 UTC      job 5: Claude writes and runs edge-case and stress scripts, files issues
-#   deep   every night 04:07 UTC  Kyle 21 Dec: Claude drives the app through one less-known feature a night
+#   deep   every night 04:07 UTC  Kyle 21 Dec: Claude drives the app through two less-known features a night
 #                                 (.github/claude/deep-areas.md) and checks how it acts on the other pages
 #   flaky  Wednesdays 03:41 UTC   job 6: the suite runs 3 times on main, plus the last 14 days of failures; when a
 #                                 test is flaky, Claude finds the cause and fixes it on a branch; a separate job
 #                                 pushes that branch and opens a pull request (Kyle merges)
-# Run one by hand: Actions > Claude nightly > Run workflow, pick the job; or add the label run-qa, run-fuzz, run-flaky or run-deep to a PR.
+# Run one by hand: Actions > Claude nightly > Run workflow, pick the job; or add the label run-qa, run-fuzz, run-flaky, run-deep or run-deep-all (every deep area once) to a PR.
 # Claude jobs get read-only repository access. Writes (spending ledger, the flaky branch) happen in separate jobs that
 # run none of Claude's files. Findings that could be security holes are encrypted to .github/claude/report-cert.pem.
 name: Claude nightly
@@ -17,7 +17,7 @@ on:
     - cron: "41 3 * * 0"
     - cron: "41 3 * * 3"
     - cron: "7 4 * * *"
-  # One run now, from a pull request of this repository: add the label run-qa, run-fuzz, run-flaky or run-deep to it.
+  # One run now, from a pull request of this repository: add the label run-qa, run-fuzz, run-flaky, run-deep or run-deep-all (every deep area once) to it.
   # (Threads cannot start workflow_dispatch: GitHub answers 403 to their token.)
   pull_request:
     types: [labeled]
@@ -78,7 +78,7 @@ jobs:
         with:
           job: qa
           budget_usd: "1.50"
-          month_cap_usd: "45"
+          month_cap_usd: "25"
           max_turns: "60"
           tools: "Read,Glob,Grep,Write,Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
@@ -138,7 +138,7 @@ jobs:
         with:
           job: fuzz
           budget_usd: "4"
-          month_cap_usd: "18"
+          month_cap_usd: "15"
           max_turns: "80"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
@@ -161,25 +161,43 @@ jobs:
         if: always()
         with: { name: private-findings, path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
 
+  deep-plan:
+    # Which areas run: 2 a night in turn (21 Dec = areas 1 and 2); the label run-deep-all runs every area once.
+    if: github.event.schedule == '7 4 * * *' || inputs.job == 'deep' || ((github.event.label.name == 'run-deep' || github.event.label.name == 'run-deep-all') && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    outputs:
+      areas: ${{ steps.p.outputs.areas }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, sparse-checkout: .github/claude }
+      - id: p
+        env: { ALL: "${{ github.event.label.name == 'run-deep-all' }}" }
+        run: |
+          n=$(grep -cE '^[0-9]+\. ' .github/claude/deep-areas.md)
+          d=$(( ( $(date -u +%s) - $(date -u -d 2026-12-21 +%s) ) / 86400 ))
+          if [ "$ALL" = true ]; then a=$(seq 1 "$n" | paste -sd,); else a="$(( 2*d % n + 1 )),$(( (2*d+1) % n + 1 ))"; fi
+          echo "areas=[$a]" >> "$GITHUB_OUTPUT"; echo "Areas tonight: $a of $n" >> "$GITHUB_STEP_SUMMARY"
+
   deep:
-    if: github.event.schedule == '7 4 * * *' || inputs.job == 'deep' || (github.event.label.name == 'run-deep' && github.event.pull_request.head.repo.full_name == github.repository)
+    needs: deep-plan
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions: { contents: read, issues: write, id-token: write }
-    outputs:
-      lines: ${{ steps.c.outputs.line }}
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        area: ${{ fromJSON(needs.deep-plan.outputs.areas) }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+      - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", N: "${{ matrix.area }}" }
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
-          n=$(grep -cE '^[0-9]+\. ' .github/claude/deep-areas.md)
-          d=$(( ( $(date -u +%s) - $(date -u -d 2026-12-21 +%s) ) / 86400 ))   # 21 Dec = area 1, then one a day
-          A=$(grep -E '^[0-9]+\. ' .github/claude/deep-areas.md | sed -n "$(( d % n + 1 ))p")
+          A=$(grep -E "^$N\. " .github/claude/deep-areas.md)
           echo "AREA=$A" >> "$GITHUB_ENV"; echo "Area: $A" >> "$GITHUB_STEP_SUMMARY"
           gh label create deep-test -R "$R" --color 5319E7 --description "Found by the nightly Claude deep feature test" 2>/dev/null || true
       - id: c
@@ -187,7 +205,7 @@ jobs:
         with:
           job: deep
           budget_usd: "2"
-          month_cap_usd: "32"
+          month_cap_usd: "80"
           max_turns: "100"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
@@ -215,7 +233,26 @@ jobs:
           rm -f /tmp/private.md
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: private-findings, path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
+        with: { name: "private-findings-deep-${{ matrix.area }}", path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
+      # A matrix job has one output for all its runs, so each run hands its ledger line over as a small file
+      - if: always() && steps.c.outputs.line != ''
+        run: printf '%s' "$L" > "$RUNNER_TEMP/line.txt"
+        env: { L: "${{ steps.c.outputs.line }}" }
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.c.outputs.line != ''
+        with: { name: "spend-deep-${{ matrix.area }}", path: "${{ runner.temp }}/line.txt", retention-days: 3 }
+
+  deep-lines:
+    needs: deep
+    if: always() && needs.deep.result != 'skipped'
+    runs-on: ubuntu-latest
+    outputs:
+      lines: ${{ steps.l.outputs.lines }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "spend-deep-*", path: /tmp/sl }
+      - id: l
+        run: echo "lines=$(cat /tmp/sl/*/line.txt 2>/dev/null | tr -d '\n')" >> "$GITHUB_OUTPUT"
 
   flaky:
     if: github.event.schedule == '41 3 * * 3' || inputs.job == 'flaky' || (github.event.label.name == 'run-flaky' && github.event.pull_request.head.repo.full_name == github.repository)
@@ -303,8 +340,8 @@ jobs:
             || gh api "repos/$R/issues" -f title="Flaky-test fix ready on branch $b" -F body=@/tmp/body.md -f "labels[]=flaky" --jq .html_url
 
   spend:
-    needs: [qa, fuzz, flaky, deep]
-    if: always() && format('{0}{1}{2}{3}', needs.qa.outputs.lines, needs.fuzz.outputs.lines, needs.flaky.outputs.lines, needs.deep.outputs.lines) != ''
+    needs: [qa, fuzz, flaky, deep-lines]
+    if: always() && format('{0}{1}{2}{3}', needs.qa.outputs.lines, needs.fuzz.outputs.lines, needs.flaky.outputs.lines, needs.deep-lines.outputs.lines) != ''
     permissions: { contents: write }
     uses: ./.github/workflows/spend-record.yml
-    with: { lines: "${{ needs.qa.outputs.lines }}${{ needs.fuzz.outputs.lines }}${{ needs.flaky.outputs.lines }}${{ needs.deep.outputs.lines }}" }
+    with: { lines: "${{ needs.qa.outputs.lines }}${{ needs.fuzz.outputs.lines }}${{ needs.flaky.outputs.lines }}${{ needs.deep-lines.outputs.lines }}" }
