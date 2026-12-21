@@ -1,4 +1,5 @@
 [
+  ["1.272.0", "2026-12-21", "Clearing the last set of a session now clears its pause too, the Resume button fits, and Session tools shows Resume while paused."],
   ["1.271.2", "2026-12-21", "An imported plan can now start a new block when you have already logged sets, and can use its own training days."],
   ["1.270.0", "2026-12-21", "Removing several modifiers on Train now shows the removed badges leave before the others open into labels.\nOn phones under 360 px wide, Add an exercise and Slide to finish now sit in two full-width rows, so both fit."],
   ["1.269.0", "2026-12-21", "Sets you typed but did not save stay when you save another set of the same exercise."],
