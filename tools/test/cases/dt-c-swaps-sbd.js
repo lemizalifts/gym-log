@@ -2,6 +2,9 @@
 const { open, check, logSet } = require('../lib.js');
 const ONLY = process.argv[2];   // node dt-c-swaps-sbd.js 296 runs one part
 const part = n => !ONLY || ONLY === String(n);
+const fill = (v, plain, load, sets) => { while (v.length < 47) v.push(''); if (plain) v[26] = plain; v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
+// powerlifting.js's lifter: squat, bench and deadlift in weeks 1 to 4 (bench name and loads can change)
+const sbd = (bench = 'Competition bench press', w = [151, 100, 181]) => D => { [['D1', 'Squat', w[0]], ['D2', bench, w[1]], ['D3', 'Deadlift', w[2]]].forEach(([d, n, w0]) => { for (let k = 1; k <= 4; k++) { const r = D.log.find(r => r[0] === String(k) && r[1] === d); if (r) fill(r, n, String(w0 + 2.5 * k), [['3', '2']]); } }); };
 (async () => {
   if (part(296) || part(297)) {   // week 1 D3: rows[39] is Hack squat, its first alt Pendulum squat
     const h = await open({ hash: '#train', now: '2026-12-16T09:00:00', token: true }); await h.page.waitForTimeout(500);
@@ -14,5 +17,12 @@ const part = n => !ONLY || ONLY === String(n);
     const kept = await h.ev('(ls.get("gl.rest", {}) || {}).txt || ""');
     check('#297 the rest bar names the swapped-in exercise', /Set 3 next · Pendulum squat/.test(t[0]) && !/Hack/.test(t[0]) && !/Hack/.test(kept), [t[0], kept]);
     check('#296/#297 no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+  }
+  if (part(304)) {
+    const h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/strength', mut: sbd(), settings: { trMode: 'str', styles: ['power'] } }); await h.page.waitForTimeout(700);
+    const s = await h.page.evaluate(() => [...document.querySelectorAll('.dsfore tr')].slice(1).map(t => t.cells[1].textContent));
+    const want = await h.ev('PL_KEYS.map(k => plKg(sbdNow()[k].e1))');
+    check('#304 Forecast "Now" is the same estimated max as the SBD card', s.length === 3 && s.every((v, i) => v === want[i]), [s, want]);
+    await h.browser.close();
   }
 })();
