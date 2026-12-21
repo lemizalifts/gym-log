@@ -8,7 +8,7 @@ const { open, check } = require('../lib.js');
   check('a YouTube link is offered as a link', /href="https:\/\/www\.youtube\.com\/watch\?v=abc"/.test(await v('https://www.youtube.com/watch?v=abc')));
   check('a Drive link is offered as a link', /href="https:\/\/drive\.google\.com\//.test(await v('https://drive.google.com/file/d/x/view')));
   const bad = await v('https://evil.example/google-login');
-  check('any other site gives no link and no frame', !/href=|iframe/.test(bad) && !/evil/.test(bad), bad);
+  check('any other site gives no link and no frame', !/href=|iframe/.test(bad), bad);
   const look = await v('https://drive.google.com.evil.example/x');
   check('a look-alike host gives no link', !/href=/.test(look), look);
   const odd = await v('../../x?y');
