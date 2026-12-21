@@ -1,0 +1,1 @@
+Facts after a session now say clearly if they mean today, this week or all-time, compare you with the same session last week, and drop the odd ones.

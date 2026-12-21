@@ -15,8 +15,9 @@ known: UK (£1 coins, 8.75 g) and US (quarters, 5.67 g, $0.25).
 p person, o object, v vehicle, l landmark; region empty = worldwide, gb/us/in = local only). **templates**: sentence
 formulas per metric (top set, biggest set, one lift's total, session, week, everything logged, average rep, Moon, Mars)
 with slots {lift} {load} {reps} {sets} {total} {thing} {setdesc} {x}. A line = one formula + one thing that fits 1 to 5
-times. The app stores every formula+thing pair a user has seen and picks unseen pairs first. With 518 things and 61
-formulas, Kyle's current numbers give about 3,950 different lines; more things or formulas plug in with no code change.
+times. The app stores every formula+thing pair a user has seen and picks unseen pairs first (18 formulas since 21 Dec);
+more things or formulas plug in with no code change. Every line says whether it means today, this week or all-time, and
+a count that is not exact goes before the comparison ("almost the weight of a bear", never "the weight of almost a bear").
 Weights are typical adult or standard values. Wikidata's mass data was tried for bulk import on 15 Dec and rejected: it mixes
 birth and adult weights (tiger 1.2 kg, Asian elephant 95 kg), so every added thing must be checked by hand.
 
@@ -38,10 +39,12 @@ Not used (Kyle 15 Dec): "if an animal were as strong as you" facts. They do not 
 
 ## Other
 - Great Pyramid block: 2.5 t (E, mean). Own pyramid: k layers need k(k+1)(2k+1)/6 blocks (1, 5, 14, 30, 55 ...).
-- Blinks while looking at a screen: about 7 a minute (studies give roughly 4-9; relaxed blinking is 15-20).
-- Climb: lifting work = tonnage × 0.5 m mean bar travel; height = that ÷ body weight. Worldwide: Leaning Tower of Pisa 56 m,
-  Statue of Liberty 93, Great Pyramid 139, Eiffel Tower 330, Empire State 443, Burj Khalifa 828, Mont Blanc 4,808, Everest 8,849.
-  UK: Big Ben's tower 96, the Shard 310, Ben Nevis 1,345. US: Washington Monument 169. India: Qutub Minar 73, Statue of Unity 182.
+- Session details (Kyle 21 Dec): the same session last week (same week day, week before) gives tonnage, reps, top weight
+  per lift and session length; the session clock (gl.sess, paused time left out) gives minutes and one set about every
+  N minutes (sets ÷ minutes, rounded to half a minute). Rest timer times are not used: people leave it running or skip it.
+  Sets with a logged RIR of 2 or less count as "2 reps or fewer from failure". The count is distinct sessions logged.
+- Removed 21 Dec (Kyle): average rep weight, blinks, pace per minute and climb height lines. The climb line assumed 0.5 m
+  of travel for every rep, which is wrong for most lifts.
 - Steps: 0.75 m a step (typical adult walking stride; the line says so). Steps come from the daily steps column.
   Routes (km), worldwide: Sydney Harbour Bridge 1.149, marathon 42.195, Panama Canal 82, Grand Canyon 446, Nile 6,650,
   Great Wall main wall 8,850, equator 40,075, Moon 384,400. UK: Tower Bridge 0.244, Loch Ness 36.2, Hadrian's Wall 117.5,
