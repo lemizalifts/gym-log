@@ -40,7 +40,7 @@ const { open, check } = require("../lib.js");
   check("a one-time hint says to hold Train", await t.page.evaluate(() => /Hold Train/.test(document.querySelector(".holdn")?.textContent || "")));
   await hold(); const m = await look();
   check("holding Train opens all six types, Muscle ringed", m.menu === "Muscle*,Strength,Cardio,Calisthenics,Hybrid,Conditioning", m);
-  check("every icon in the menu has the colour of the open type (Muscle orange; the open type is a filled circle)", await t.page.evaluate(() => [...document.querySelectorAll(".holdm a:not(.on) b")].every(b => getComputedStyle(b).color === "rgb(255, 90, 31)")));
+  check("the other icons in the menu are ink, as on the other tabs (Kyle 21 Dec); the open type is a filled circle in its colour", await t.page.evaluate(() => { const ink = getComputedStyle(document.querySelector(".holdm")).getPropertyValue("--ink").trim(), d = document.createElement("i"); d.style.color = ink; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return [...document.querySelectorAll(".holdm a:not(.on) b")].every(b => getComputedStyle(b).color === c) && getComputedStyle(document.querySelector(".holdm a.on b")).backgroundColor === "rgb(255, 90, 31)"; }));
   await t.page.click('.holdm [data-trsw=cardio]'); await t.page.waitForTimeout(600);
   const b = await look();
   check("Cardio turns Train the Morning cyan and shows the cardio plan; the menu closes", b.cd && /#19D3DA/i.test(b.acc) && b.h1 === "Cardio" && !b.menu, b);
