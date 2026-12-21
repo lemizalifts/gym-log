@@ -62,3 +62,18 @@ const { open, check } = require('../lib.js');
   check('no average-rep, blink, pace or height lines', !t.some(l => /averaged|blinks|a minute|lift your body/.test(l)));
   check('no errors (scope)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
+// Kyle 21 Dec: a year of sessions (312) with the same weights every time shows no line twice and always 3+ lines
+(async () => {
+  const h = await open({ hash: '#train' });
+  const r = await h.ev(`(() => { const mkR = s => { let x = s; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); };
+    const pairs = new Set(), texts = new Set(), hist = []; let rep = 0, short = 0;
+    for (let s = 0; s < 312; s++) { const seen = { blk: new Set(hist.filter(h => h[1] > s - 24).map(h => h[0])), wk: new Set(hist.filter(h => h[1] > s - 6).map(h => h[0])), pairs, texts };
+      const f = { bw: 80, ton: 33000, reps: 150, sets: 18, rirN: 0, near: 0, tops: {}, top: { x: { n: "Squat" }, w: 200, r: 8 }, bigSet: { x: { n: "Squat" }, w: 200, r: 8, v: 1600 }, bigLift: { x: { n: "Squat" }, v: 4800, sets: 3, reps: 24 }, prs: [], parts: 0 };
+      const ls = factLines(f, { life: 33000 * (s + 1), wk: 33000 * ((s % 6) + 1), steps: 0, stepsLife: 0, rg: "gb", n: s + 1 }, x => x.n, mkR(s + 7), seen, "y" + s);
+      if (ls.length < 3) short++;
+      for (const c of ls) { if (texts.has(c.t)) rep++; texts.add(c.t); if (c.pair) pairs.add(c.pair); c.th.forEach(t => hist.push([t, s])); } }
+    return { rep, short }; })()`);
+  check('312 sessions at the same weights: no line shown twice', r.rep === 0, r.rep);
+  check('312 sessions at the same weights: always 3 or more lines', r.short === 0, r.short);
+  check('no errors (a year)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+})();
