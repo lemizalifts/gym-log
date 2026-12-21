@@ -26,7 +26,7 @@ const { open, check } = require('../lib.js');
   check('no theme twice in one session', r.same === 0, r.same);
   console.log('block of 24 sessions: ' + r.n + ' themes shown, ' + r.rep + ' repeats');
   check('counts never round up: 9.4 t is not "a city bus" (11 t)', !/^You moved 9.4 tonnes today\. That's (a|one) city bus/.test(r.out[0][0]), r.out[0][0]);
-  check('milestone passed shows first', /^Milestone: /.test(r.out[2][0]), r.out[2][0]);
+  check('milestone passed shows first', /^Your all-time total is now [\d.,]+ tonnes\. Today it passed/.test(r.out[2][0]), r.out[2][0]);
   check('US user: no UK-only things or pounds', !r.usUK); check('UK user: UK things can show', r.gbUK);
   check('no "as strong as an animal" facts (Kyle 15 Dec)', !r.scaled);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
@@ -46,11 +46,19 @@ const { open, check } = require('../lib.js');
   check('reopening shows the same lines', JSON.stringify(a) === JSON.stringify(b));
   check('no errors (end to end)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
-// pace: tonnage per minute from the session's real length (Feedback note 13 Dec: not only weight facts)
+// Kyle 21 Dec: every line says if it means today, this week or all-time; "almost" goes before "the weight of"; no average-rep, blink, pace or height lines
 (async () => {
   const h = await open({ hash: '#train' });
-  const t = await h.ev(`factLines({ bw: 80, ton: 12000, reps: 150, prs: [], parts: 0 }, { life: 12000, steps: 0, stepsLife: 0, mins: 60, only: ["pace"] }, x => x.n, () => 0.3, { blk: new Set(), wk: new Set() }, "p").map(c => c.t)`);
-  console.log(t[0]); check('pace line: 12 t in 60 min = 200 kg a minute', t.length === 1 && /200 kg/.test(t[0]) && /60 minutes|60 seconds|today's 60/.test(t[0]), t);
-  const n = await h.ev(`factLines({ bw: 80, ton: 12000, reps: 150, prs: [], parts: 0 }, { life: 12000, steps: 0, stepsLife: 0, mins: 0, only: ["pace"] }, x => x.n, () => 0.3, { blk: new Set(), wk: new Set() }, "p").length`);
-  check('no session length: no pace line', n === 0, n); await h.browser.close();
+  const t = await h.ev(`(() => { const mkR = s => { let x = s; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); }; const out = [];
+    for (let s = 0; s < 60; s++) factLines({ bw: 77, ton: 33000 + s * 700, reps: 222, top: { x: { n: "Leg press" }, w: 200 + s, r: 10 }, bigSet: { x: { n: "Leg press" }, w: 200, r: 10, v: 2000 }, bigLift: { x: { n: "Leg press" }, v: 8000, sets: 4, reps: 40 }, prs: [{ n: "Squat" }], fail: { x: { n: "Curl" }, w: 20, r: 12 }, parts: 1, sets: 20, rirN: 20, near: 13, tops: { "Leg press": { x: { n: "Leg press" }, w: 200 } } },
+      { life: 33000 * (s + 2), wk: 33000 * 2.5, steps: 8000, stepsLife: 9e5, rg: s % 2 ? "gb" : "us", mins: 68, prevMins: 74, n: 9, prev: { ton: 30900, reps: 208, tops: { "Leg press": { w: 190 } } } }, x => x.n, mkR(s + 3), { blk: new Set(), wk: new Set() }, "z" + s).forEach(c => out.push(c.t));
+    return out; })()`);
+  const scope = /today|this week|all-time|since you started/i;
+  check('every line says today, this week or all-time', t.every(l => scope.test(l)), t.filter(l => !scope.test(l)).slice(0, 3));
+  check('no "the weight of almost" or "the weight of more than"', !t.some(l => /weight of (almost|more than)/.test(l)), t.filter(l => /weight of (almost|more than)/.test(l)).slice(0, 2));
+  const kinds = ['same session last week', 'which is about one set every', 'more than in the same session last week', 'reps or fewer from failure', 'session since you started'];
+  check('session-detail lines show up (last week, time, top weight, effort, count)', kinds.every(k => t.some(l => l.includes(k))), kinds.filter(k => !t.some(l => l.includes(k))));
+  console.log(t.filter(l => kinds.some(k => l.includes(k))).filter((l, i, a) => a.indexOf(l) === i).slice(0, 8).join('\n'));
+  check('no average-rep, blink, pace or height lines', !t.some(l => /averaged|blinks|a minute|lift your body/.test(l)));
+  check('no errors (scope)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();

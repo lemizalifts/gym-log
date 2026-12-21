@@ -8444,10 +8444,6 @@ const ROUTES = [["a marathon's distance", 42.195, "marathon", "of the way throug
   ["along the River Thames", 346, "thames", 0, "gb"], ["from Land's End to John o' Groats by road", 1400, "lejog", 0, "gb"],
   ["across the Golden Gate Bridge", 2.737, "goldengate", 0, "us"], ["along Central Park", 4.0, "centralpark", 0, "us"], ["along Route 66", 3940, "route66", 0, "us"],
   ["across the Bandra-Worli Sea Link", 5.6, "sealink", 0, "in"], ["along the Ganges", 2525, "ganges", 0, "in"]].map(([go, km, th, part, rg]) => ({ go, km, th, part, rg: rg || "w" }));
-// [name, metres, theme, region]   heights for the climb fact
-const EQH = [["the Leaning Tower of Pisa", 56], ["the Statue of Liberty", 93], ["the Great Pyramid of Giza", 139], ["the Eiffel Tower", 330], ["the Empire State Building", 443],
-  ["Burj Khalifa", 828], ["Mont Blanc", 4808], ["Everest", 8849], ["Big Ben's tower", 96, "gb"], ["the Shard", 310, "gb"], ["Ben Nevis", 1345, "gb"],
-  ["the Washington Monument", 169, "us"], ["the Qutub Minar", 73, "in"], ["the Statue of Unity", 182, "in"]].map(([n, v, rg]) => ({ n, v, th: n, rg: rg || "w" }));
 // coins: [name, g, value in that money, how the sum is written]
 const COINS = { gb: ["£1 coins", 8.75, 1, v => "£" + v], us: ["quarters", 5.67, 0.25, v => "$" + v] };
 function eqRegion() {   // settings.region wins; else the phone's language, then its time zone
@@ -8456,7 +8452,7 @@ function eqRegion() {   // settings.region wins; else the phone's language, then
   const r = { GB: "gb", US: "us", IN: "in" }[l.toUpperCase()];
   return r || (tz === "Europe/London" ? "gb" : tz === "Asia/Kolkata" || tz === "Asia/Calcutta" ? "in" : /^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Indiana|Boise)/.test(tz) || tz.startsWith("Pacific/Honolulu") ? "us" : "w");
 }
-const STEP_M = 0.75, BLINKS = 7, BLOCK_T = 2.5, PYR = k => k * (k + 1) * (2 * k + 1) / 6;   // blocks in a k-layer square pyramid
+const STEP_M = 0.75, BLOCK_T = 2.5, PYR = k => k * (k + 1) * (2 * k + 1) / 6;   // blocks in a k-layer square pyramid
 const nfmt = n => n >= 100 ? Math.round(n).toLocaleString("en-GB") : n >= 10 ? String(Math.round(n)) : String(Math.round(n * 10) / 10);
 const cap = s => s[0].toUpperCase() + s.slice(1), one = it => it.one || ((/^[aeiou]/i.test(it.s) ? "an " : "a ") + it.s);
 // a count in words that never claims more than the true number: "2 elephants", "almost 3 buses", "1½ hippos", "more than 4 ..."
@@ -8468,19 +8464,21 @@ function howMany(n, it) {
   if (c - n <= Math.min(0.25, 0.15 * c)) return "almost " + w(c);
   return "more than " + w(f);
 }
-function frac(n) { return n < 0.15 ? null : n < 0.3 ? "a quarter of" : n < 0.42 ? "a third of" : n < 0.6 ? "half of" : n < 0.8 ? "two-thirds of" : n < 0.95 ? "most of" : n < 1.1 ? "all of" : nfmt(n) + " times"; }
+const weightOf = (n, it) => howMany(n, it).replace(/^(almost |more than )?/, "$1the weight of ");
 const pct = n => n >= 0.1 ? Math.floor(n * 100) + "%" : (Math.floor(n * 1000) / 10) + "%";
 function sessionFacts(rs) {
   const bw = bwAt(dIndexOf(rs[0] || { week: 0, day: "I1" }));
-  let ton = 0, reps = 0, top = null, bigSet = null, fail = null, parts = 0, bigLift = null;
+  let ton = 0, reps = 0, top = null, bigSet = null, fail = null, parts = 0, bigLift = null, sets = 0, rirN = 0, near = 0; const tops = {};
   for (const x of rs) { const lt = { x, v: 0, sets: 0, reps: 0 }; for (const z of x.s) { if (z.reps === "") continue; lt.v += (trueLoad(x, sLoad(x, z)) || 0) * +z.reps; lt.sets++; lt.reps += +z.reps; } if (lt.sets && (!bigLift || lt.v > bigLift.v)) bigLift = lt; }
   for (const x of rs) for (const z of x.s) { if (z.reps === "") continue;
     const w = trueLoad(x, sLoad(x, z)) || 0, r = +z.reps; ton += w * r; reps += r; parts += +(z.part || 0);
-    const w1 = machOf(mk(x)).sides === "uni" ? w / 2 : w;
+    const w1 = machOf(mk(x)).sides === "uni" ? w / 2 : w; sets++;
+    if (z.rir !== "" && z.rir != null) { rirN++; if (+z.rir <= 2) near++; }
+    if (!tops[x.name] || w1 > tops[x.name].w) tops[x.name] = { x, w: w1 };
     if (!top || w1 > top.w) top = { x, w: w1, r };
     if (!bigSet || w * r > bigSet.v) bigSet = { x, w, r, v: w * r, uni: w1 !== w };
     if (+z.rir === 0 && (!fail || r * w1 > fail.r * fail.w)) fail = { x, w: w1, r }; }
-  return { bw, ton, reps, top, bigSet, bigLift, fail, parts, prs: rs.filter(isPR) };
+  return { bw, ton, reps, sets, rirN, near, tops, top, bigSet, bigLift, fail, parts, prs: rs.filter(isPR) };
 }
 // everything logged up to and including this session (kg), and steps on this day and up to it
 function lifeFacts(rs) {
@@ -8488,7 +8486,9 @@ function lifeFacts(rs) {
   for (const x of rows) { if (dIndexOf(x) > me) continue; for (const z of x.s) if (z.reps !== "") life += (trueLoad(x, sLoad(x, z)) || 0) * +z.reps; }
   let stepsLife = 0; const D0 = (D && D.daily) || []; for (let j = 0; j <= Math.min(me, D0.length - 1); j++) stepsLife += num(dval(j, "AX")) || 0;
   let wk = 0; for (const x of rows) { if (x.week !== r0.week || dIndexOf(x) > me) continue; for (const z of x.s) if (z.reps !== "") wk += (trueLoad(x, sLoad(x, z)) || 0) * +z.reps; }
-  return { life, wk, steps: num(dval(me, "AX")) || 0, stepsLife };
+  const pr = rows.filter(x => x.week === r0.week - 1 && x.day === r0.day && loggedSets(x)), seen = new Set();
+  for (const x of rows) if (dIndexOf(x) <= me && loggedSets(x)) seen.add(x.week + "|" + x.day);
+  return { life, wk, steps: num(dval(me, "AX")) || 0, stepsLife, prev: pr.length ? sessionFacts(pr) : null, n: seen.size };
 }
 /* Pure: the fact lines from the numbers. f = sessionFacts, L = lifeFacts + { rg: region, only: [families] (tests and demos) },
    nm = lift name, rnd = seeded random, seen = { blk: Set, wk: Set } of themes already shown. Returns [{ t, th: [themes], fam }]. */
@@ -8497,59 +8497,69 @@ function factLines(f, L, nm, rnd, seen, key) {
   const take = (cands, best) => { cands = cands.filter(Boolean);
     for (const bad of [seen.blk, seen.wk, new Set()]) { const ok = cands.filter(c => c.th.every(t => !used.has(t) && !bad.has(t))); if (ok.length) { const pool = best ? ok.slice(0, 3) : ok, c = pool[Math.floor(rnd() * pool.length)]; c.th.forEach(t => used.add(t)); return c; } }
     return null; };
-  const T = f.ton / 1000, kg = v => fmtKg(v) + " kg", avg = f.reps ? f.ton / f.reps : 0, tn = v => v >= 1000 ? nfmt(v / 1000) + " tonnes" : Math.round(v) + " kg";
+  const T = f.ton / 1000, kg = v => fmtKg(v) + " kg", tn = v => v >= 1000 ? nfmt(v / 1000) + " tonnes" : Math.round(v) + " kg";
   const fits = (list, n, lo = 0.85, hi = 5.08) => P(list).filter(it => n / it.v >= lo && n / it.v <= hi).sort((a, b) => b.v - a.v);
   const coin = COINS[rg], pairs = seen.pairs || new Set();
-  const M = { top: f.top && f.top.w, set: f.bigSet && f.bigSet.v, lift: f.bigLift && f.bigLift.v, ton: f.ton, week: L.wk, life: L.life, rep: avg,
-    min: L.mins >= 10 && f.ton / L.mins, moon: f.top && f.top.w * EARTH_G / G.Moon, mars: f.top && f.top.w * EARTH_G / G.Mars };
+  const M = { top: f.top && f.top.w, set: f.bigSet && f.bigSet.v, lift: f.bigLift && f.bigLift.v, ton: f.ton, week: L.wk, life: L.life, moon: f.top && f.top.w * EARTH_G / G.Moon, mars: f.top && f.top.w * EARTH_G / G.Mars };
   const slot = (m, it) => { const n = M[m] / it.v, x = m === "moon" || m === "mars" ? nfmt(EARTH_G / G[m === "moon" ? "Moon" : "Mars"]) : "";
     const lift = m === "top" || m === "moon" || m === "mars" ? f.top : m === "set" ? f.bigSet : m === "lift" ? f.bigLift : null;
-    return { thing: howMany(n, it), lift: lift ? nm(lift.x) : "", load: m === "rep" ? kg(Math.round(avg)) : f.top ? kg(f.top.w) : "", total: tn(M[m]), x, mins: L.mins || "",
-      reps: m === "lift" ? f.bigLift.reps : m === "set" ? f.bigSet.r : m === "rep" ? f.reps : f.top ? f.top.r : "", sets: f.bigLift ? f.bigLift.sets : "",
+    return { wt: weightOf(n, it), lift: lift ? nm(lift.x) : "", load: f.top ? kg(f.top.w) : "", total: tn(M[m]), x,
+      reps: m === "lift" ? f.bigLift.reps : m === "set" ? f.bigSet.r : f.top ? f.top.r : "", sets: f.bigLift ? f.bigLift.sets : "",
       setdesc: f.bigSet ? (f.bigSet.uni ? kg(f.bigSet.w / 2) + " each arm" : kg(f.bigSet.w)) + " × " + f.bigSet.r : "" }; };
   // every template for this metric × every thing that fits (1 to 5 of it); pairs the user has seen go last
   const mass = m => { if (!M[m]) return null; const ts = TPL.filter(t => t.m === m), its = fits(ALL, M[m]); const c = [];
     for (const t of ts) for (const it of its) if (!t.k || t.k.includes(it.k)) c.push({ th: [it.th], pair: t.id + "|" + it.s, t: cap(t.t.replace(/\{(\w+)\}/g, (_, k) => String(slot(m, it)[k] ?? "")).replace(/\b1 (set|rep)s\b/g, "1 $1")) });
     const fresh = c.filter(x => !pairs.has(x.pair)); return take(fresh.length ? fresh : c); };
   const F = {
-    passed: () => take(P(ALL).filter(it => it.v >= 10000 && L.life >= it.v && L.life - f.ton < it.v).sort((a, b) => b.v - a.v).map(it => ({ th: [it.th], t: `Milestone: everything you have logged now weighs more than ${one(it)} (${nfmt(it.v / 1000)} t).` })), true),
+    passed: () => take(P(ALL).filter(it => it.v >= 10000 && L.life >= it.v && L.life - f.ton < it.v).sort((a, b) => b.v - a.v).map(it => ({ th: [it.th], t: `Your all-time total is now ${nfmt(L.life / 1000)} tonnes. Today it passed the weight of ${one(it)} (${nfmt(it.v / 1000)} tonnes).` })), true),
     ton: () => mass("ton"), lift: () => mass("lift"), set: () => mass("set"), top: () => mass("top"), week: () => L.wk > f.ton * 1.05 && mass("week"),
-    life: () => mass("life"), pace: () => mass("min"), space: () => mass(rnd() < 0.5 ? "moon" : "mars") || mass("moon") || mass("mars"), rep: () => f.reps >= 10 && mass("rep"),
-    blink: () => f.reps >= 20 && take([{ th: ["blink"], t: `You did ${f.reps} reps today, at an average of ${Math.round(avg)} kg a rep. A person blinks about that many times in ${Math.round(f.reps / BLINKS)} minutes.` }]),
-    coins: () => coin && take([{ th: ["coins"], t: `Today's ${nfmt(T)} tonnes is the same weight as ${coin[0]} worth ${(v => coin[3](v >= 1e6 ? nfmt(v / 1e6) + " million" : v >= 1000 ? Number(v.toPrecision(2)).toLocaleString("en-GB") : nfmt(v)))(f.ton * 1000 / coin[1] * coin[2])}.` }]),
-    next: () => { const it = P(ALL).filter(i => i.v >= 10000 && i.v > L.life).sort((a, b) => a.v - b.v)[0]; if (!it || !(f.ton > 0)) return null; const s = Math.ceil((it.v - L.life) / f.ton); return s <= 150 && take([{ th: [it.th], t: `Your all-time total is ${nfmt(L.life / 1000)} tonnes. With ${s} more session${s > 1 ? "s" : ""} like today, it will be more than the weight of ${one(it)} (${nfmt(it.v / 1000)} t).` }]); },
+    life: () => mass("life"), space: () => mass(rnd() < 0.5 ? "moon" : "mars") || mass("moon") || mass("mars"),
+    coins: () => coin && take([{ th: ["coins"], t: `You moved ${tn(f.ton)} today. That is the weight of ${coin[0]} worth ${(v => coin[3](v >= 1e6 ? nfmt(v / 1e6) + " million" : v >= 1000 ? Number(v.toPrecision(2)).toLocaleString("en-GB") : nfmt(v)))(f.ton * 1000 / coin[1] * coin[2])}.` }]),
+    next: () => { const it = P(ALL).filter(i => i.v >= 10000 && i.v > L.life).sort((a, b) => a.v - b.v)[0]; if (!it || !(f.ton > 0)) return null; const s = Math.ceil((it.v - L.life) / f.ton); return s <= 150 && take([{ th: [it.th], t: `Your all-time total is ${tn(L.life)}. After ${s} more session${s > 1 ? "s" : ""} like today, it will pass the weight of ${one(it)} (${nfmt(it.v / 1000)} tonnes).` }]); },
     pyramid: () => { const b = L.life / 1000 / BLOCK_T; let k = 0; while (PYR(k + 1) <= b) k++; if (!k || !(f.ton > 0)) return null; const s = Math.ceil((PYR(k + 1) - b) * BLOCK_T * 1000 / f.ton);
-      return take([{ th: ["pyramid"], t: `Your all-time total equals ${nfmt(b)} Great Pyramid blocks (about ${BLOCK_T} t each), which is enough for a pyramid of ${k} layer${k === 1 ? "" : "s"}. You need ${s} more session${s > 1 ? "s" : ""} like today for layer ${k + 1}.` }]); },
-    climb: () => { const h = f.ton * 0.5 / f.bw; return take(P(EQH).map(it => ({ it, n: h / it.v })).filter(c => c.n >= 0.25 && c.n <= 20).map(c => ({ th: [c.it.th], t: `The work from today's session would lift your body about ${nfmt(h)} m. That is ${frac(c.n)} the height of ${c.it.n}.` }))); },
+      return take([{ th: ["pyramid"], t: `Your all-time total is the weight of ${nfmt(b)} Great Pyramid blocks (about ${BLOCK_T} tonnes each). That is enough for a pyramid of ${k} layer${k === 1 ? "" : "s"}, and ${s} more session${s > 1 ? "s" : ""} like today would add layer ${k + 1}.` }]); },
     walk: (km, scope) => take(P(ROUTES).flatMap(({ go, km: len, th, part }) => { const r = km / len, head = `${scope} about ${nfmt(km)} km. `;
-      if (r >= 1 && r <= 10) return [{ th: [th], v: len, t: head + `That is ${go} ${r < 1.08 ? "once" : Math.abs(r - 2) < 0.08 ? "twice" : howMany(r, { s: "time", p: "times" })}.` }];
+      if (r >= 1 && r <= 10) return [{ th: [th], v: len, t: head + `That is the same as walking ${go} ${r < 1.08 ? "once" : Math.abs(r - 2) < 0.08 ? "twice" : howMany(r, { s: "time", p: "times" })}.` }];
       if (r >= 0.1 && r < 1) return [{ th: [th], v: len, t: head + `That is ${pct(r)} ${part || "of the way " + go}.` }];
       return []; }).sort((a, b) => b.v - a.v), true),
-    stepsDay: () => L.steps >= 1000 && F.walk(L.steps * STEP_M / 1000, `Your ${L.steps.toLocaleString("en-GB")} steps today are`),
-    stepsLife: () => L.stepsLife >= 20000 && F.walk(L.stepsLife * STEP_M / 1000, `All the steps you have logged add up to`),
-    pr: () => f.prs.length && take([{ th: ["pr|" + key], t: `New best today: ${(a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0])(f.prs.map(nm))}.` }]),
-    fail: () => f.fail && take([{ th: ["fail|" + key], t: `You took ${nm(f.fail.x)} to failure: ${f.fail.r} reps at ${kg(f.fail.w)}.` }]),
-    part: () => f.parts && take([{ th: ["part|" + key], t: `You did ${f.parts} partial rep${f.parts > 1 ? "s" : ""} after your full reps ran out.` }])
+    stepsDay: () => L.steps >= 1000 && F.walk(L.steps * STEP_M / 1000, `Your ${L.steps.toLocaleString("en-GB")} steps today cover`),
+    stepsLife: () => L.stepsLife >= 20000 && F.walk(L.stepsLife * STEP_M / 1000, `All the steps you have logged since you started cover`),
+    // this session against itself and the same session last week (Kyle 21 Dec: use the session's own details)
+    vsLast: () => { const p = L.prev; if (!p || !p.ton || !f.ton) return null; const d = f.ton - p.ton, r = Math.abs(d) / p.ton;
+      return take([{ th: ["vsLast"], t: r < 0.02 ? `You moved about the same weight today as in the same session last week (${tn(p.ton)}).` : `You moved ${tn(Math.abs(d))} ${d > 0 ? "more" : "less"} today than in the same session last week (${tn(f.ton)} against ${tn(p.ton)}).` }]); },
+    repsLast: () => { const p = L.prev; if (!p || !p.reps || !f.reps || p.reps === f.reps) return null; const d = f.reps - p.reps;
+      return take([{ th: ["repsLast"], t: `You did ${f.reps} reps today, ${Math.abs(d)} ${d > 0 ? "more" : "fewer"} than in the same session last week.` }]); },
+    time: () => { if (!(L.mins >= 10) || !(f.sets >= 4)) return null; const per = Math.round(L.mins / f.sets * 2) / 2;
+      return take([{ th: ["time"], t: `Today's session took ${L.mins} minutes for ${f.sets} sets, which is about one set every ${per} minute${per === 1 ? "" : "s"}.` }]); },
+    timeLast: () => { if (!(L.mins >= 10) || !(L.prevMins >= 10)) return null; const d = L.mins - L.prevMins;
+      return take([{ th: ["timeLast"], t: Math.abs(d) <= 1 ? `Today's session took ${L.mins} minutes, about the same as the same session last week.` : `Today's session took ${L.mins} minutes, ${Math.abs(d)} minutes ${d < 0 ? "less" : "more"} than the same session last week.` }]); },
+    topUp: () => { const p = L.prev; if (!p) return null; const up = Object.entries(f.tops).filter(([n, t]) => p.tops[n] && t.w > p.tops[n].w).map(([n, t]) => ({ x: t.x, a: p.tops[n].w, b: t.w })).sort((u, v) => (v.b - v.a) - (u.b - u.a))[0];
+      return up && take([{ th: ["topUp"], t: `Your top weight on ${nm(up.x)} today was ${kg(up.b)}, which is ${kg(up.b - up.a)} more than in the same session last week.` }]); },
+    effort: () => f.rirN >= 4 && f.near && take([{ th: ["effort"], t: `${f.near} of your ${f.rirN} sets today ended 2 reps or fewer from failure.` }]),
+    count: () => L.n >= 2 && take([{ th: ["count"], t: `Today was your ${L.n}${(n => n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th")(L.n)} session since you started.` }]),
+    pr: () => f.prs.length && take([{ th: ["pr|" + key], t: `You set a new best today on ${(a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0])(f.prs.map(nm))}.` }]),
+    fail: () => f.fail && take([{ th: ["fail|" + key], t: `You took ${nm(f.fail.x)} to failure today, with ${f.fail.r} reps at ${kg(f.fail.w)}.` }]),
+    part: () => f.parts && take([{ th: ["part|" + key], t: `You did ${f.parts} partial rep${f.parts > 1 ? "s" : ""} today after your full reps ran out.` }])
   };
   const usedF = new Set(), first = (names) => { for (const n of names) { if (usedF.has(n) || (L.only && !L.only.includes(n))) continue; const c = F[n](); if (c) { usedF.add(n); c.fam = n; return c; } } return null; };
   const shuf = a => a.map(v => [rnd(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
-  // 1 headline (a milestone passed today beats tonnage), 2 one lift or one set, or reps, 3 a journey, 4 a moment from the session, else one more of 2
-  const odd = shuf(["lift", "set", "top", "space", "rep", "week", "pace", "blink", "coins"]);
-  for (const slot of [["passed", "ton"], odd, shuf(["next", "pyramid", "stepsDay", "stepsLife", "climb", "life"]), ["pr", "fail", "part", ...odd]]) { const c = first(slot); if (c) out.push(c); }
+  // 1 headline (a milestone passed today beats tonnage), 2 this session against last week or its time, 3 a comparison or a journey, 4 a moment from the session, else one more of 2 or 3
+  const sess = shuf(["vsLast", "repsLast", "time", "timeLast", "topUp", "effort", "count"]), odd = shuf(["lift", "set", "top", "space", "week", "coins", "next", "pyramid", "stepsDay", "stepsLife", "life"]);
+  for (const slot of [["passed", "ton"], sess, odd, ["pr", "fail", "part", ...sess, ...odd]]) { const c = first(slot); if (c) out.push(c); }
   return out;
 }
 function equivalents(rs, key) {
-  const map = ls.get("gl.eq3.map", {}), f = sessionFacts(rs), sig = [f.ton, f.reps, f.top && f.top.w, f.top && f.top.r].join(",");
-  if (map[key] && map[key + "~"] === sig) return map[key];   // eq3 (1.118.0): plain wording, so old saved lines are made again; #277: made again when the sets change
+  const map = ls.get("gl.eq4.map", {}), f = sessionFacts(rs), sig = [f.ton, f.reps, f.top && f.top.w, f.top && f.top.r].join(",");
+  if (map[key] && map[key + "~"] === sig) return map[key];   // eq4 (21 Dec): today / all-time wording, so old saved lines are made again; #277: made again when the sets change
   if (!f.ton) return [];
   const hist = ls.get("gl.eq.hist", []), blk = start ? isoDay(start) : "", wk = (rs[0] || {}).week ?? week;
   const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])), pairs: new Set(ls.get("gl.eq.pairs", [])) };
   const rnd = (() => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296); })();
-  const sm = ls.get("gl.sess", {})[key.replace(/^s\|/, "")] || {}, mins = sessMins(sm) || 0;
-  const lines = factLines(f, Object.assign(lifeFacts(rs), { rg: eqRegion(), mins }), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
+  const sess = ls.get("gl.sess", {}), r0 = rs[0] || {}, mins = sessMins(sess[key.replace(/^s\|/, "")]) || 0, prevMins = sessMins(sess[(r0.week - 1) + "|" + r0.day]) || 0;
+  const lines = factLines(f, Object.assign(lifeFacts(rs), { rg: eqRegion(), mins, prevMins }), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
   lines.forEach(c => c.th.forEach(t => hist.push([t, wk, blk]))); ls.set("gl.eq.hist", hist.slice(-600));
   ls.set("gl.eq.pairs", [...seen.pairs, ...lines.filter(c => c.pair).map(c => c.pair)].slice(-8000));
-  map[key] = out; map[key + "~"] = sig; ls.set("gl.eq3.map", map);
+  map[key] = out; map[key + "~"] = sig; ls.set("gl.eq4.map", map);
   return out;
 }
 
