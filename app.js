@@ -675,6 +675,27 @@ function queueOnto(d) {
         while (row.length <= c0 + j) row.push(""); row[c0 + j] = v; }); });
   }
 }
+/* #368: repair Tape rows that #366 damaged. That bug wrote [date, r1, r2, r3] to B:F, so C (site) holds reading 1 and
+   D:E hold readings 2-3, while F stays empty. Only rows with exactly that pattern are repaired: a date in B, a number in
+   C, D and E empty or numbers, F empty, and a site that the other weeks agree on for that position. Anything else
+   (hand edits) is left alone. */
+function tapeRepair() {
+  if (CV() || PRACTICE || !D || !D.tape) return;
+  const isN = x => /^\d{1,3}([.,]\d+)?$/.test(String(x ?? "").trim()), blank = x => String(x ?? "").trim() === "";
+  const k = [], seen = {}, votes = [];
+  D.tape.forEach((v, i) => { const w = v && !blank(v[0]) ? String(v[0]).trim() : null; k[i] = w == null ? -1 : (seen[w] = (seen[w] ?? -1) + 1);
+    const s = String(v?.[2] ?? "").trim(); if (k[i] >= 0 && s && !isN(s)) { const o = votes[k[i]] || (votes[k[i]] = {}); o[s] = (o[s] || 0) + 1; } });
+  const siteAt = j => { const e = Object.entries(votes[j] || {}).sort((a, b) => b[1] - a[1]); return e.length && (e.length === 1 || e[0][1] > e[1][1]) ? e[0][0] : ""; };
+  const data = [];
+  D.tape.forEach((v, i) => {
+    if (k[i] < 0 || blank(v[1]) || !isN(v[2]) || !(blank(v[3]) || isN(v[3])) || !(blank(v[4]) || isN(v[4])) || !blank(v[5])) return;
+    const site = siteAt(k[i]); if (!site) return;
+    const rd = [v[2], v[3], v[4]].map(x => blank(x) ? "" : String(x).trim().replace(",", ".")), r = TAPE0 + i;
+    v[2] = site; v[3] = rd[0]; v[4] = rd[1]; v[5] = rd[2]; data.push({ range: `Tape!C${r}:F${r}`, values: [[textSafe(site), ...rd]] });
+  });
+  if (data.length) { ls.set("gl.cache", D); enqueue(data); }
+  return data.length;
+}
 /* #360: a new row goes to the first free row of a tab. This device's copy can be old (the app stays open, the PC added a
    row meanwhile), so before it picks a free row it reads those rows again when online (4 s limit) and puts its own waiting
    writes back on them. No signal: the copy it has. */
@@ -690,6 +711,7 @@ async function loadAll(maySkip) {
     D.chk = Date.now(); if (setTabFail) setTimeout(() => loadSettingsTab(), 0);   // the settings read failed earlier: try again
     const ok = (ls.get("gl.tabsOk", {}) || {})[sid] || {};   // #355: the sheet is unchanged, so the tabs read last time are still there; without this, settings
     if (ok.set && setTab === undefined) setTab = true; if (ok.gym && gymTab === undefined) gymTab = true;   // and gyms never sync this session and the 04:00 review stays off
+    if (ok.lv > sheetLayoutV) { sheetLayoutV = ok.lv; if (sheetLayoutV > LAYOUT_V) syncBadge(queue.length ? { code: "old" } : undefined); }   // a newer app's layout lock holds after a re-open
     setTimeout(() => loadBlocks(), 0); setTimeout(() => demoLibLoad(), 0);   // blocks are other tabs read once; the demo library is another file
     return "same";
   }
@@ -706,7 +728,7 @@ async function loadAll(maySkip) {
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, sid: cvSid(), at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
   if (histWas) D.hist = histWas;
-  queueOnto(D);
+  queueOnto(D); tapeRepair();
   setTimeout(() => loadBlocks(), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
@@ -2636,12 +2658,12 @@ function setStamp() {   // which keys changed since the last look: they get the 
   if (ch) { ls.set("gl.setSnap", snap); ls.set("gl.setT", t); }
   return ch;
 }
-const tabOk = k => { const a = ls.get("gl.tabsOk", {}) || {}, sid = settings.sheetId; if ((a[sid] || {})[k]) return; a[sid] = Object.assign({}, a[sid], { [k]: 1 }); ls.set("gl.tabsOk", a); };
+const tabOk = (k, x = {}) => { const a = ls.get("gl.tabsOk", {}) || {}, sid = settings.sheetId, o = Object.assign({ [k]: 1 }, x); if (Object.keys(o).every(j => (a[sid] || {})[j] === o[j])) return; a[sid] = Object.assign({}, a[sid], o); ls.set("gl.tabsOk", a); };
 async function loadSettingsTab() {
   if (!settings.sheetId || CV() || !featOn("settingsSync")) return; let v = [];
   let lv = [];
   try { [v, lv] = await getRanges(["'App settings'!A2:C300", "'App settings'!E2"]); setTab = true; tabOk("set"); } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else { setTabFail = 1; return; } } setTabFail = 0;
-  sheetLayoutV = +((lv || [])[0] || [])[0] || 0;
+  sheetLayoutV = +((lv || [])[0] || [])[0] || 0; if (setTab) tabOk("set", { lv: sheetLayoutV });   // remembered for an open on an unchanged sheet
   if (sheetLayoutV > LAYOUT_V) syncBadge(queue.length ? { code: "old" } : undefined);
   if (sheetLayoutV < LAYOUT_V && setTab) enqueueOnce([{ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [LAYOUT_V]] }]);
   setStamp(); const snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}); let ch = false, up = setTab === null;
@@ -5336,7 +5358,8 @@ document.addEventListener("click", async ev => {
   if (act === "todayrecap") { week = +b.dataset.w; day = b.dataset.d; nutshell(); return; }
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
-  const rerender = () => { trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl; fresh.outerHTML = card(x, rows.indexOf(x)); };
+  // Kyle 21 Dec: saving one set drew the card again and wiped reps and RIR typed in its other sets; typed sets stay unless keep is false (Reset)
+  const rerender = (keep = true) => { trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); };
   if (a === "r3") {   // apply or undo the in-session rule for this muscle, then draw the session again
     const on = b.dataset.v === "1"; setR3(x, on ? b.dataset.lvl : null);
     x._bump = null; render(); return;
@@ -5399,7 +5422,7 @@ document.addEventListener("click", async ev => {
   if (a === "reset") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
     x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
-    rerender(); await writeLog(x, "all"); rerender(); return;
+    rerender(false); await writeLog(x, "all"); rerender(false); return;
   }
   if (a === "remove") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
@@ -5473,14 +5496,18 @@ function painAct(x, v, w) {
 /* Kyle 17 Dec 17:26: a tap on a modifier (stretch hold, partials, pain, fatigue) drew the card again and wiped reps and RIR
    that were typed but not saved yet. Read the unsaved values first, draw, then put them back. */
 function keepTyped(cardEl, redraw, x) {
-  const keep = [...cardEl.querySelectorAll(".set:not(.saved)")].map(el => ({ k: el.dataset.k, part: el.dataset.part,
-    ins: [...el.querySelectorAll("input")].map(i => [i.dataset.a, i.value]), rir: (el.querySelector(".rir .on") || {}).dataset?.v }));
-  const ld = cardEl.querySelector("[data-a=load]"), lv = ld && ld.value;
+  const keep = typedSets(cardEl), ld = cardEl.querySelector("[data-a=load]"), lv = ld && ld.value;
   redraw();
   const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (!fresh) return;
   const fl = fresh.querySelector("[data-a=load]"); if (fl && lv != null) fl.value = lv;
+  putTyped(x, keep);
+}
+const typedSets = cardEl => [...cardEl.querySelectorAll(".set:not(.saved)")].map(el => ({ k: el.dataset.k, part: el.dataset.part,
+  ins: [...el.querySelectorAll("input")].map(i => [i.dataset.a, i.value]), rir: (el.querySelector(".rir .on") || {}).dataset?.v }));
+function putTyped(x, keep) {
+  const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (!fresh) return;
   keep.forEach(o => { const el = fresh.querySelector(`.set[data-k="${o.k}"]:not(.saved)`); if (!el) return;
-    if (o.part) el.dataset.part = o.part;
+    if (o.part) { el.dataset.part = o.part; const n = el.querySelector("[data-a=part]"); if (n) n.innerHTML = (+o.k + 1) + `<small>+${o.part}<span class="pw">${+o.part === 1 ? "partial" : "partials"}</span></small>`; }
     o.ins.forEach(([a, v]) => { const i = el.querySelector(`input[data-a="${a}"]`); if (i && v !== "") i.value = v; });
     if (o.rir != null) el.querySelectorAll(".rir button").forEach(q => q.classList.toggle("on", q.dataset.v === o.rir)); });
 }
@@ -8484,7 +8511,7 @@ function openTape() {
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=tape],[data-act=tapeclose],[data-act=tapesave],[data-tapew] button"); if (!b) return;
-  if (b.closest("[data-tapew]")) { saveTapeLocal(); tapeWeek = +b.dataset.v; openTape(); return; }
+  if (b.closest("[data-tapew]")) { const data = saveTapeLocal(); if (data.length) enqueue(data); tapeWeek = +b.dataset.v; openTape(); return; }   // typed readings reach the sheet before the week changes
   if (b.dataset.act === "tape") openTape();
   if (b.dataset.act === "tapeclose") $("tapesheet")?.classList.remove("on");
   if (b.dataset.act === "tapesave") { const data = saveTapeLocal(); if (data.length) enqueue(data); $("tapesheet")?.classList.remove("on"); if (route === "progress") render(); }
@@ -8493,11 +8520,12 @@ document.addEventListener("input", ev => { const row = ev.target.closest(".tape"
 function saveTapeLocal() {
   const data = [], iso = isoDay(today0());   // BS80 + BS93: local day, not UTC (00:00-01:00 BST landed on the day before)
   document.querySelectorAll("#tapesheet .tape").forEach(row => {
-    const r = +row.dataset.tr, vals = [...row.querySelectorAll("input")].map(i => i.value.trim()), v = D.tape[r - TAPE0] || (D.tape[r - TAPE0] = []);
+    const r = +row.dataset.tr, v = D.tape[r - TAPE0] || (D.tape[r - TAPE0] = []), ok = t => /^\d{1,3}(\.\d+)?$/.test(t) && +t > 0;
     while (v.length < 8) v.push("");
+    const vals = [...row.querySelectorAll("input")].map((i, k) => { const t = i.value.trim().replace(",", "."), old = String(v[3 + k] ?? "").replace(",", "."); return ok(t) ? String(+t) : t && ok(old) ? String(+old) : ""; });   // #366: numbers only (cm); a typo keeps the saved reading
     if (vals.join("") === [v[3], v[4], v[5]].map(x => x ?? "").join("")) return;
     v[3] = vals[0]; v[4] = vals[1]; v[5] = vals[2]; if (!v[1] && vals.some(Boolean)) v[1] = iso;
-    data.push({ range: `Tape!B${r}:F${r}`, values: [[v[1], ...vals]] });
+    data.push({ range: `Tape!B${r}`, values: [[v[1]]] }, { range: `Tape!D${r}:F${r}`, values: [vals] });   // #366: C holds the site name
   });
   ls.set("gl.cache", D); return data;
 }
