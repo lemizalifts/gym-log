@@ -85,7 +85,7 @@ async function signOutAll() {
   if (queue.length) { await flush().catch(() => false); }
   if (queue.length && !confirm(`${queue.length} change${queue.length === 1 ? " is" : "s are"} not in your sheet yet. Delete ${queue.length === 1 ? "it" : "them"} from this phone and sign out?`)) return;
   revokeToken();
-  for (const k of Object.keys(localStorage)) if (k.startsWith("gl.")) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith("gl.") || k === PV_BAK) localStorage.removeItem(k);
   try { indexedDB.deleteDatabase("gymnut"); } catch (_) {}
   location.hash = ""; location.reload();
 }
@@ -4592,6 +4592,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.251.0", "2026-12-21", "You can now pick an Excel, .ods or CSV file at setup, or upload one from your phone, and Me › Import reads Excel files."],
   ["1.250.1", "2026-12-21", "Hide weight and calories now also hides body measurements and progress photos."],
   ["1.250.0", "2026-12-21", "12 new weekly missions, such as Caffeine Curfew and Engine Builder, show by the goals you picked."],
   ["1.250.0", "2026-12-21", "The weekly mission card no longer has a box to type your own goal."],
@@ -5860,7 +5861,7 @@ function drawPicker() {
       <div class="f wide"><label for="pSS">Superset or giant set with</label><select id="pSS" class="txt"><option value="">No superset</option>${dayRows(week, day).filter(y => loggedSets(y) < y.sets || !y.sets).map(y => `<option value="${y.r}" ${String(pick.ssWith || "") === String(y.r) ? "selected" : ""}>${esc(nice(y.plain))}${ssOf(y) ? " (already in a superset)" : ""}</option>`).join("")}</select></div>
       <div class="g2"><div class="f tile"><label for="pReps">Reps</label><input id="pReps" type="text" class="txt" value="${esc(pick.reps)}" style="text-align:center"></div>
       <div class="f tile"><label for="pRir">RIR</label><input id="pRir" type="text" class="txt" value="${esc(pick.rir)}" style="text-align:center"></div></div>
-      <button type="button" class="btn full" data-act="paddok" style="margin-top:12px">Add to ${week === 0 ? INTRO[day][1].split(":")[0] : (sessNames[day] || day).split(" - ")[0]}</button>`;
+      <button type="button" class="btn full" data-act="paddok" style="margin-top:12px">Add to ${esc(week === 0 ? INTRO[day][1].split(":")[0] : (sessNames[day] || day).split(" - ")[0])}</button>`;
   } else {
     body = `<input id="pSearch" type="search" class="search" placeholder="Search exercises" value="${esc(pick.q)}" autocomplete="off">${fgrpChips(pick.g, "pg")}${kitChips(pick.k)}<div class="plist" id="plist">${plistHTML()}</div>`;
   }
@@ -5903,21 +5904,21 @@ async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0) {
     let l = ssOf(partner);
     if (!l) { const have = new Set(dayRows(week, day).map(ssOf).filter(Boolean)); l = "ABCDEFGHIJ".split("").find(c => !have.has(c)); const pv = D.log[partner.r - 5];
       // the partner's name gets the letter before its other tags: "Leg curl [LP]" -> "Leg curl (SS-B) [LP]"
-      const nn = partner.name.replace(/(\s*\[(?:LP|SH|DS|MR|RP|BFR)\])*(\s*\(added\))?$/, m => " (SS-" + l + ")" + m); pv[2] = nn; w.push({ range: `Log!C${partner.r}`, values: [[nn]] }); }
+      const nn = partner.name.replace(/(\s*\[(?:LP|SH|DS|MR|RP|BFR)\])*(\s*\(added\))?$/, m => " (SS-" + l + ")" + m); pv[2] = nn; w.push({ range: `Log!C${partner.r}`, values: [[textSafe(nn)]] }); }
     ssTag = " (SS-" + l + ")";
   }
   const full = name + ssTag + mods.map(k => " [" + k + "]").join("") + " (added)";
   const v = [String(week), day, full, String(sets), reps, rir, "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", name];
   D.log[r - 5] = v; ls.set("gl.cache", D); digest();
   { const rs = dayRows(week, day); curEx = slideIx(rs, rs.find(x => x.r === r)); } render();
-  await enqueue([...w, { range: `Log!A${r}:F${r}`, values: [[week, day, full, sets, reps, rir]] }, { range: `Log!AA${r}`, values: [[name]] }]);
+  await enqueue([...w, { range: `Log!A${r}:F${r}`, values: [[week, day, textSafe(full), sets, textSafe(reps), textSafe(rir)]] }, { range: `Log!AA${r}`, values: [[textSafe(name)]] }]);
 }
 async function ensureLibrary(name, cred) {
   if (libList().some(e => e.name.toLowerCase() === name.toLowerCase())) return;
   let i = (D.lib || []).findIndex(v => !v || !v[0]); if (i < 0) i = (D.lib || []).length;
   if (LIB0 + i > LIBN) return;
   const v = [name], c = MUSC.map((_, k) => cred[k] || 0); libCredSet(v, c); (D.lib = D.lib || [])[i] = v; ls.set("gl.cache", D);
-  await enqueue([{ range: `Library!A${LIB0 + i}`, values: [[name]] }, ...libCredRanges(LIB0 + i, c)]);
+  await enqueue([{ range: `Library!A${LIB0 + i}`, values: [[textSafe(name)]] }, ...libCredRanges(LIB0 + i, c)]);
 }
 function alertMsg(t) { $("banner").innerHTML = `<div class="msg bad">${esc(t)}</div>`; }
 document.addEventListener("click", async ev => {
@@ -6718,13 +6719,54 @@ async function importHistory(file) {
   const say = t => { histMsg = t; const el = $("histStatus"); if (el) el.textContent = t; };
   try {
     say("Reading…");
-    const text = await file.text(), res = histRows(text, settings.histUnit || "kg");
+    if (/\.(ods|numbers)$/i.test(file.name)) return say("The app cannot read that file type here. Save it as .xlsx or CSV and pick the new file, or pick it at setup in Google's window.");
+    if (/\.xls$/i.test(file.name)) return say("That is an old Excel file (.xls). Open it in Excel, save it as .xlsx or CSV, and pick the new file.");
+    const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+    const res = head[0] === 0x50 && head[1] === 0x4b ? await histXlsx(file) : histRows(await file.text(), settings.histUnit || "kg");
     if (res.err) return say(res.err);
     if (!res.rows.length) return say("No sets found in that file.");
     histLast = { rows: res.rows, source: res.source };
     say(await saveHistory(res.rows, res.source, say));
-  } catch (e) { say(e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read that file. Use a CSV export."); }
+  } catch (e) { say(e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read that file. Save it as .xlsx or CSV and try again."); }
   finally { if (histLast && route === "me") render(); }
+}
+/* An Excel file (.xlsx, .xlsm) read on the phone: every tab with a Date, Exercise and Reps header row gives sets. */
+async function histXlsx(file) {
+  const tabs = await xlsxTabs(file), rows = [], none = [];
+  for (const t of tabs) {
+    const s = tabScan(t.rows), key = s && genKeys(s.H);
+    if (!key || !key.date || !key.ex || !key.reps) { none.push(t.name); continue; }
+    const recs = s.body.map(r => Object.fromEntries(s.H.map((h, c) => [h, r[c] ?? ""])));
+    const got = histGeneric(recs, s.H, settings.histUnit || "kg", "Excel: " + t.name, key).rows || [];
+    if (got.length) rows.push(...got); else none.push(t.name);
+  }
+  if (!rows.length) return { err: `No dated sets found in ${file.name}. A tab needs a header row with Date, Exercise and Reps columns (Weight, Set, RPE and Notes are optional). Tabs read: ${none.join(", ") || "none"}.` };
+  return { source: "Your Excel file", rows };
+}
+// .xlsx -> [{ name, rows: [[cell text]] }]. Dates come out as yyyy-mm-dd (hh:mm), as histDate reads them.
+async function xlsxTabs(file) {
+  const ff = await loadFflate(), z = ff.unzipSync(new Uint8Array(await file.arrayBuffer()));
+  const xml = n => z[n] ? new DOMParser().parseFromString(ff.strFromU8(z[n]), "application/xml") : null;
+  const tags = (d, t) => d ? [...d.getElementsByTagNameNS("*", t)] : [], txt = el => tags(el, "t").map(t => t.textContent).join("");   // any prefix: <row> and <x:row>
+  const ss = tags(xml("xl/sharedStrings.xml"), "si").map(txt), st = xml("xl/styles.xml"), fmt = {};
+  tags(st, "numFmt").forEach(f => fmt[f.getAttribute("numFmtId")] = f.getAttribute("formatCode") || "");
+  const isDate = tags(tags(st, "cellXfs")[0], "xf").map(x => { const id = +x.getAttribute("numFmtId"); return (id >= 14 && id <= 17) || id === 22 || /[dy]/i.test(String(fmt[id] || "").replace(/"[^"]*"|\[[^\]]*\]/g, "")); });
+  const d1904 = tags(xml("xl/workbook.xml"), "workbookPr").some(w => /^(1|true)$/.test(w.getAttribute("date1904") || ""));   // old Mac Excel counts days from 1904
+  const serial = v => { if (d1904) v += 1462; const d = new Date(Math.round((v - 25569) * 864e5)).toISOString(); return d.slice(0, 10) + (v % 1 ? " " + d.slice(11, 16) : ""); };
+  const colOf = ref => [...String(ref).replace(/\d/g, "")].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+  const rel = {}; tags(xml("xl/_rels/workbook.xml.rels"), "Relationship").forEach(r => rel[r.getAttribute("Id")] = r.getAttribute("Target") || "");
+  return tags(xml("xl/workbook.xml"), "sheet").map(sh => {
+    const tg = rel[sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || sh.getAttribute("r:id")] || "", rows = [];
+    tags(xml(tg.startsWith("/") ? tg.slice(1) : "xl/" + tg), "row").forEach(r => {
+      const out = []; let c0 = -1;
+      for (const c of tags(r, "c")) {
+        const ci = c.getAttribute("r") ? colOf(c.getAttribute("r")) : c0 + 1, t = c.getAttribute("t"), v = (tags(c, "v")[0] || {}).textContent ?? ""; c0 = ci;
+        out[ci] = t === "s" ? ss[+v] ?? "" : t === "inlineStr" ? txt(c) : t === "b" ? (v === "1" ? "TRUE" : "FALSE") : (t && t !== "n") || v === "" ? v : isDate[+c.getAttribute("s") || 0] ? serial(+v) : v;
+      }
+      rows[r.getAttribute("r") ? +r.getAttribute("r") - 1 : rows.length] = Array.from(out, x => x ?? "");
+    });
+    return { name: sh.getAttribute("name") || "Sheet", rows: Array.from(rows, x => x || []) };
+  });
 }
 async function saveHistory(rows, source, say) {
     const res = { rows, source };
@@ -6756,10 +6798,8 @@ async function importOwnTabs() {
     const j = await sheetsCall("GET", SS + "/" + encodeURIComponent(src) + "/values:batchGet?" + tabs.map(t => "ranges=" + encodeURIComponent(`'${t.replace(/'/g, "''")}'!A1:Z3000`)).join("&") + "&valueRenderOption=FORMATTED_VALUE");
     const scan = [], skipped = [];
     (j.valueRanges || []).forEach((vr, k) => {
-      const v = vr.values || []; let hi = -1, best = 1;   // header row = the row in the first 15 with the most known column names (at least 2)
-      for (let r = 0; r < Math.min(15, v.length); r++) { const n = Object.keys(genKeys(v[r] || [])).length; if (n > best) { best = n; hi = r; } }
-      if (hi < 0) { skipped.push(tabs[k]); return; }
-      const H = v[hi].map((h, c) => String(h || "").trim() || "Column " + colName(c)), body = v.slice(hi + 1).filter(r => r.some(x => String(x).trim()));
+      const t = tabScan(vr.values || []); if (!t) { skipped.push(tabs[k]); return; }
+      const { H, body } = t;
       const map = Object.fromEntries(Object.entries(genKeys(H)).map(([f, h]) => [h, f]));
       for (const [h, f] of Object.entries(map)) if (f === "date") { const ci = H.indexOf(h), vals = body.map(r => r[ci]).filter(x => String(x || "").trim()); if (vals.filter(x => histDate(x)).length < vals.length / 2) map[h] = "wo"; }   // "Day: Mon" is a plan day, not a date
       scan.push({ tab: tabs[k], H, body, map: Object.assign(map, (settings.colMap || {})[tabs[k]] || {}) });
@@ -6778,6 +6818,13 @@ async function importOwnTabs() {
     if (!all.length) return say("No dated sets found." + tail);
     say((await saveHistory(all, "Your sheet", say)) + tail);
   } catch (e) { say(e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read your sheet: " + ((e && (e.msg || e.message)) || "error") + "."); }
+}
+// header row = the row in the first 15 with the most known column names (at least 2); null when there is none
+function tabScan(v) {
+  let hi = -1, best = 1;
+  for (let r = 0; r < Math.min(15, v.length); r++) { const n = Object.keys(genKeys(v[r] || [])).length; if (n > best) { best = n; hi = r; } }
+  if (hi < 0) return null;
+  return { H: v[hi].map((h, c) => String(h || "").trim() || "Column " + colName(c)), body: v.slice(hi + 1).filter(r => r.some(x => String(x).trim())) };
 }
 const colName = c => (c >= 26 ? String.fromCharCode(64 + Math.floor(c / 26)) : "") + String.fromCharCode(65 + c % 26);
 /* "What does this column do?" for every column the auto-match could not name. Options = the app's fields, best guess
@@ -6828,12 +6875,12 @@ function askColumns(scan) {
 function histRow() {   // Me › Import; ids histFile / histStatus and data-act histunit / histtabs are used by the import code
   const own = isOwnSheet(), n = histLast ? new Set(histLast.rows.map(r => r[0])).size : 0;
   return `<p class="sub mrow" data-k="import another app switch strong hevy fitbod">Bring your workouts here. The app turns your last 4 weeks into a plan.</p>
-    <div class="f" data-k="old workouts history strong hevy fitbod csv spreadsheet import export"><label>From another app<span class="u">Strong, Hevy, Fitbod, or any CSV file</span></label><label class="btn alt">Choose file<input id="histFile" type="file" accept=".csv,text/csv,text/plain" hidden></label>
+    <div class="f" data-k="old workouts history strong hevy fitbod csv spreadsheet import export"><label>From another app<span class="u">Strong, Hevy, Fitbod, an Excel file or any CSV file</span></label><label class="btn alt">Choose file<input id="histFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain,.xlsx,.xlsm,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel" hidden></label>
     <div class="fx hrow"><div class="chips mini" data-act="histunit" aria-label="Weight unit in the file">${["kg", "lb"].map(u => `<button type="button" data-v="${u}" class="${(settings.histUnit || "kg") === u ? "on" : ""}">${u}</button>`).join("")}</div>${how([
       "<b>Strong</b>: Profile → Settings → Export data. Save the CSV to Files.",
       "<b>Hevy</b>: Profile → Settings → Export &amp; import data → Export workouts.",
       "<b>Fitbod</b>: Log → Settings → Export workout data. It comes by email.",
-      "<b>Other apps or a spreadsheet</b>: save it as CSV with Date, Exercise, Weight and Reps columns.",
+      "<b>A spreadsheet</b>: pick the Excel file (.xlsx) or a CSV. Each tab you trained in needs a header row with Date, Exercise, Weight and Reps columns.",
       `Pick kg or lb to match the file. Then ${tapWord()} Choose file.`,
       "No export in your app? Make the plan in Plan → Build."], "How to export")}</div>
     <div class="fx" id="histStatus">${esc(histMsg)}</div>
@@ -9406,13 +9453,18 @@ async function pickSheet(ids, title, opt = {}) {
     const view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setMode(google.picker.DocsViewMode.LIST);
     const want = (ids || []).filter(Boolean); if (want.length) view.setFileIds(want.join(","));
     if (opt.shared) view.setOwnedByMe(false);   // SC19: sheets other people shared with you
-    new google.picker.PickerBuilder().addView(view).setOAuthToken(t).setDeveloperKey(CFG.pickerKey).setAppId(PICK_APP)
+    if (opt.convert) view.setMimeTypes([GSHEET, ...XL_TYPES].join(","));   // list Excel files too, not only Google Sheets
+    const pb = new google.picker.PickerBuilder().addView(view);
+    if (opt.convert) pb.addView(new google.picker.DocsUploadView());   // an Excel file on this phone or computer, not in Drive yet
+    if (opt.convert) pb.setSelectableMimeTypes([GSHEET, ...XL_TYPES].join(","));   // the Sheets view greys Excel files out unless they are named here
+    pb.setOAuthToken(t).setDeveloperKey(CFG.pickerKey).setAppId(PICK_APP)
       .setTitle(title || "Pick your training sheet").setCallback(d => {
         if (d.action === google.picker.Action.PICKED) {
           const doc = (d.docs && d.docs[0]) || {};
           // Google's window also lists Excel files, but the Sheets API cannot open them (400 "not supported for this document")
           if (doc.mimeType && doc.mimeType !== GSHEET) {
             if (opt.convert && XL_TYPES.includes(doc.mimeType)) return xlCopy(doc).then(res, no);
+            if (opt.convert) return no(new Error(`Google Sheets cannot open that file type (${doc.name || doc.mimeType}). Save it as .xlsx, .ods or .csv and pick that file.`));
             return no(new Error("That file is an Excel file, not a Google Sheet. Pick a Google Sheet here."));
           }
           res(doc.id || "");
@@ -9422,14 +9474,17 @@ async function pickSheet(ids, title, opt = {}) {
   });
 }
 const GSHEET = "application/vnd.google-apps.spreadsheet";
-const XL_TYPES = ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "application/vnd.oasis.opendocument.spreadsheet", "text/csv"];
+// every file type Drive can copy as a Google Sheet: .xlsx .xlsm .xltx .xltm .xls .xlt .ods .csv .tsv (a .txt becomes a Google Doc, so it is left out)
+const XL_TYPES = ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel.sheet.macroEnabled.12",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.template", "application/vnd.ms-excel.template.macroEnabled.12", "application/vnd.ms-excel",
+  "application/vnd.oasis.opendocument.spreadsheet", "text/csv", "text/tab-separated-values"];
 // Drive copies the file and converts it to a Google Sheet. The original file stays as it is. drive.file allows it, because the user picked the file.
 async function xlCopy(doc) {
   setupSay("Converting your Excel file to a Google Sheet…");
-  const name = String(doc.name || "Training sheet").replace(/\.(xlsx|xlsm|xls|ods|csv)$/i, "") + " (Gym Nut)";
+  const name = String(doc.name || "Training sheet").replace(/\.(xlsx|xlsm|xltx|xltm|xls|xlt|ods|csv|tsv|tab)$/i, "") + " (Gym Nut)";
   let r;
   try { r = await gfetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(doc.id) + "/copy?fields=id,mimeType", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, mimeType: GSHEET }) }); }
-  catch (_) { throw new Error("The app could not convert that file. " + XLSX_TIP); }
+  catch (e) { throw new Error("The app could not convert that file" + (e && e.msg ? ` (${e.msg})` : e && e.code === "auth" ? " (Google refused access to it)" : "") + ". " + XLSX_TIP); }
   const j = await r.json().catch(() => ({}));
   if (!j.id || (j.mimeType && j.mimeType !== GSHEET)) throw new Error("The app could not convert that file. " + XLSX_TIP);
   return j.id;
@@ -9487,7 +9542,7 @@ function showSheetSetup(msg) {
   $("tabs").hidden = true; $("top").innerHTML = "";
   $("view").innerHTML = `<div class="splash setup"><img src="icons/lockup.svg" class="lockup" alt="">
     <h1>Your training sheet</h1>
-    <p>Pick the Google Sheet or Excel file you track in now. An Excel file is copied as a new Google Sheet first, and the Excel file stays as it is. The app adds its own tabs to the sheet and never changes yours. It can open only the sheets you pick and the ones it makes.</p>
+    <p>Pick the sheet you track in now: a Google Sheet, Excel, .ods or CSV file. Use the Upload tab for a file on this device. Other files are copied as a new Google Sheet, and yours stays as it is. The app adds its own tabs and never changes yours. It can open only the sheets you pick and the ones it makes.</p>
     ${msg ? `<p class="msg warn">${esc(msg)}</p>` : ""}
     <button class="btn full" type="button" data-act="usesheet">Pick my sheet</button>
     <p class="hint pktip">${esc(PICK_TIP)}</p>
@@ -9708,9 +9763,11 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   while (log.length < LOG_ROWS) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
   const used = new Set(order.map(sl => sl.code));
   const daily = (D.daily || []).map((_, i) => { if (i < 4) return ["Rest"]; const q = planFor(dateForIndex(i)); return [q && q.week > 0 && used.has(q.code) ? q.code : "Rest"]; });
+  // shared plans are someone else's text: a cell that starts with = would run as a formula in this sheet (audit 21 Dec M2)
+  const safe = rows => rows.map(r => r.map(textSafe));
   try {
   await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []),
-    { range: "Program!A5:AM45", values: prog }, { range: "Log!A5:F398", values: log }, { range: "Log!AA5:AC398", values: logX }, { range: `Daily!F6:F${5 + daily.length}`, values: daily },
+    { range: "Program!A5:AM45", values: safe(prog) }, { range: "Log!A5:F398", values: safe(log) }, { range: "Log!AA5:AC398", values: safe(logX) }, { range: `Daily!F6:F${5 + daily.length}`, values: daily },
     ...libRows.flatMap(([i, n, c]) => [{ range: `Library!A${LIB0 + i}`, values: [[textSafe(n)]] }, ...libCredRanges(LIB0 + i, c)])] });
   } catch (e) { settings.planDays = pd0; throw e; }
   for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (D.lib = D.lib || [])[i] = v; }

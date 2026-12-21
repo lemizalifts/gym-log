@@ -17,7 +17,7 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     if (/fields=sheets\.properties/.test(u)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sheets: [...tabs].map((t, k) => ({ properties: { title: t, sheetId: k } })) }) });
     return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });
   await h.ev('settings.sheetId = ""; settings.sheetFrom = ""; saveSettings(); showSheetSetup()');
-  check('setup says an Excel file works', await h.page.evaluate(() => /Excel file is copied as a new Google Sheet/i.test(document.querySelector('.splash').innerText)));
+  check('setup says an Excel file works', await h.page.evaluate(() => (t => /Excel/.test(t) && /copied as a new Google Sheet/i.test(t))(document.querySelector('.splash').innerText)));
   await h.page.evaluate(STUB); await h.ev(`window.__pick = "xl"; window.__mime = "${XLSX}"; sessionStorage.said = "[]"; const _ss = setupSay; setupSay = (t, r) => { sessionStorage.said = JSON.stringify([...JSON.parse(sessionStorage.said), t]); _ss(t, r); }`);
   await Promise.all([h.page.waitForNavigation(), h.page.click('[data-act=usesheet]')]); await h.page.waitForTimeout(500);
   const st = await h.page.evaluate(() => { const g = JSON.parse(localStorage.getItem('gl.settings') || '{}'); return { id: g.sheetId, from: g.sheetFrom, said: JSON.parse(sessionStorage.said || '[]') }; });

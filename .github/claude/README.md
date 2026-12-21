@@ -5,17 +5,18 @@ Sign-in is workload identity: no API key is stored. The ids are in `.github/acti
 
 | # | Job | When | Model | Most per run | Share of the credits | Output |
 |---|---|---|---|---|---|---|
-| 1, 4 | Persona testers + accessibility and small-screen sweep, then triage (`claude-nightly.yml` qa) | every night | Sonnet 5.5 | $1.50 | $45 | issues labelled `nightly-qa` |
-| 2 | Pull request review (`claude-review.yml`) | each PR opens, or label `claude-review` | Sonnet 5.5, then Haiku 5.5 | $0.40 ($0.05) | $60 + $20, at most $4 a day on Sonnet | one comment with findings (none when clean) |
-| 3 | Security and dependency audit (`claude-audit.yml`) | once, by hand | Opus 5.5 | $12 | $12 | encrypted `audit-report` |
-| 5 | Edge-case and stress scripts (`claude-nightly.yml` fuzz) | Sundays | Sonnet 5.5 | $4 | $18 | issues labelled `fuzz` |
-| 6 | Flaky tests (`claude-nightly.yml` flaky) | Wednesdays | Sonnet 5.5 | $3 | $13 | a fix branch and pull request (Kyle merges) |
+| 1, 4 | Persona testers + accessibility and small-screen sweep, then triage (`claude-nightly.yml` qa) | every night | Sonnet 5.5 | $1.50 | $18 | issues labelled `nightly-qa` |
+| 2 | Pull request review (`claude-review.yml`) | each PR opens, or label `claude-review` | Sonnet 5.5, then Haiku 5.5 | $0.40 ($0.05) | $14 + $4, at most $4 a day on Sonnet | one comment with findings (none when clean) |
+| 3 | Security and dependency audit (`claude-audit.yml`) | once, by hand or label `run-audit` on a PR | Opus 5.5 | $12 | $12 | encrypted `audit-report` |
+| 5 | Edge-case and stress scripts (`claude-nightly.yml` fuzz) | Sundays | Sonnet 5.5 | $4 | $12 | issues labelled `fuzz` |
+| 6 | Flaky tests (`claude-nightly.yml` flaky) | Wednesdays | Sonnet 5.5 | $3 | $9 | a fix branch and pull request (Kyle merges) |
+| 12 | Deep feature test (`claude-nightly.yml` deep) | every night, 04:07 UTC (label `run-deep-all` on a PR = every area once) | Sonnet 5.5 | $2 an area | $112 | issues labelled `deep-test`; every area in `.github/claude/deep-areas.md` each night (about $0.35 an area) |
 | 8 | Live app check (`live-check.yml`) | after each deploy and nightly | none | $0 | $0 | issue labelled `live-check` |
-| 11 | Test-failure summary (`claude-ci-summary.yml`) | tests fail on a PR | Haiku 5.5 | $0.03 | $5 | a PR comment |
+| 11 | Test-failure summary (`claude-ci-summary.yml`) | tests fail on a PR | Haiku 5.5 | $0.03 | $4 | a PR comment |
 
 Spending plan: every run is written to `spend.csv` on the `ci-spend` branch, by a separate job (`spend-record.yml`).
 A run is skipped when it could pass its job's share or $185 in all, counted from `START` in
-`.github/actions/claude/spend.sh`. $12 is kept for the error-log job. The Console limit ($190) is the hard stop.
+`.github/actions/claude/spend.sh`. The error-log check runs as a scheduled thread, not here. The Console limit ($190) is the hard stop.
 
 Safety: Claude jobs get read-only access to the repository. Writes (the ledger, the flaky-fix branch) run in separate
 jobs that run none of the files a Claude run could change. Claude is told never to read issue bodies or comments.
@@ -23,3 +24,6 @@ jobs that run none of the files a Claude run could change. Claude is told never 
 Private findings (possible security holes, the audit) are encrypted with `report-cert.pem`. To read one, download the
 artifact and run `openssl cms -decrypt -binary -inform DER -in audit.cms -inkey ci-report-key.pem`. The key is in
 the project files, "App fixes/_working/ci-report-key/"; it is never committed.
+
+Use it up (Kyle 21 Dec): the $200 is a promotional credit that ends on 15 Jan 2027 and does not renew, so the plan aims
+to spend about $185 by 14 Jan (about $7 a day). The shares above add up to $185; the deep test takes the most.
