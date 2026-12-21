@@ -27,10 +27,12 @@ window.GN_TT = A => {
   /* ================= Cardio rows: runs and conditioning sessions ================= */
   const more = r => { try { return r && r[10] ? JSON.parse(r[10]) : {}; } catch (e) { return {}; } };
   const cRows = () => (D().cardio || []).filter(r => r && r[0]);
-  async function addRow(row) {
+  async function addRow(row) { if (addRow.busy) return false; addRow.busy = 1; try { return await addRow1(row); } finally { addRow.busy = 0; } }   // a second tap while saving does nothing
+  async function addRow1(row) {
     if (D().cardio === undefined) await Promise.resolve(A.loadCardio());
     for (let k = 0; k < 40 && D().cardio === undefined; k++) await new Promise(r => setTimeout(r, 250));   // a read already under way: wait for it, never write over row 2
     if (D().cardio === undefined) { A.quickMsg("Your Cardio tab is still loading. Try again in a moment."); return false; }
+    if (navigator.onLine) try { await Promise.race([A.loadCardio(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}   // #358: the row number comes from the sheet, so a session another device saved is not written over
     try { await A.cardioTab(); } catch (e) { A.quickMsg("Could not make the Cardio tab. Try again when you are online."); return false; }
     const C = D().cardio = D().cardio || []; C.push(row); const n = C.length + 1;
     A.enqueue([{ range: "Cardio!G1:K1", values: [A.CARDIO_HEAD.slice(6)] }, { range: `Cardio!A${n}:K${n}`, values: [row] }]);
@@ -52,17 +54,41 @@ window.GN_TT = A => {
   function weekPlan(ref) {
     const mon = monOf(ref || today0()), st = S().styles || [], days = WD.map((n, k) => { const dt = dAdd(mon, k); return { k, n, dt, iso: iso(dt), lift: liftDay(dt), runs: [], grind: null }; });
     const legsAt = k => k >= 0 && k < 7 && days[k].lift && days[k].lift.legs;
-    const hardAt = k => k >= 0 && k < 7 && (days[k].runs.some(r => r.hard) || (days[k].grind && days[k].grind.hard));
+    const hardAt = k => k >= 0 && k < 7 && (days[k].runs.some(r => r.hard) || (days[k].grind && days[k].grind.hard) || (days[k].goal || []).some(g => g.hard));
     const hardN = () => days.filter((d, k) => hardAt(k)).length;
     const okHard = (k, grind) => (days[k].lift || days.some((d, j) => j !== k && !d.lift && !hardAt(j))) && !legsAt(k) && !legsAt(k - 1) && !hardAt(k - 1) && !hardAt(k + 1) && hardN() < 2 && (!grind || (!legsAt(k + 1) && !legsAt(k + 2)));
     if (st.includes("iron") && ironSet()) ironPlace(days, { legsAt, hardAt, okHard });
     if (st.includes("grind") && grindSet()) grindPlace(days, { legsAt, hardAt, okHard });
+    goalPlace(days, { legsAt, hardAt, okHard });
     return days;
   }
+  /* Sport and Mobility goals (Conditioning 23.2): no minutes ladder, so the week gets the sessions the goal card counts.
+     Sport: 1 sport or game session (Hard) and 1 sprints-and-jumps session, both kept by the hard-session rules; cardio to make
+     2 sessions of 20 min. Mobility: 1 holds session (10 min for each tight area), and 2 cardio sessions of 20 min. A cardio minutes plan, when
+     there is one, places the cardio itself. Done sessions this week count first. */
+  function goalPlace(days, P) {
+    const sport = A.hasGoal("sport"), mob = !sport && A.hasGoal("mobility"); if (!sport && !mob) return;
+    const t = iso(today0()), wk = cRows().filter(r => r[0] >= days[0].iso && r[0] <= days[6].iso && num(r[2]) > 0);
+    const n20 = wk.filter(r => num(r[2]) >= 20).length + days.reduce((a, d) => a + d.runs.filter(r => !r.done).length + (d.grind && !d.grind.done ? 1 : 0), 0);
+    const want = [], hardN = wk.filter(r => r[3] === "hard").length;   // hard sessions done this week: the first counts as the sport session, the second as sprints
+    if (sport) { if (hardN < 1) want.push({ lab: "Sport or game session", hard: true, sw: "cardio" }); if (hardN < 2) want.unshift({ lab: "Sprints and jumps, 20 min", hard: true, fast: true, sw: "cardio" }); }   // sprints first: they have the fewest days that fit
+    if (mob) want.push({ lab: "Mobility holds, 10 min", sw: "cardio" });
+    const cplan = A.cardioOn && A.cardioOn(); if (!cplan) for (let k = n20; k < 2; k++) want.push({ lab: "Cardio, 20 min", sw: "cardio" });
+    for (const g of want) {
+      const taken = cplan ? A.cardioDays() : {}, free = days.filter(d => d.iso >= t && !d.runs.length && !d.grind && !(d.goal || []).length && !taken[d.iso]);
+      const score = d => { if (g.hard && !P.okHard(d.k)) return 99; if (g.fast && (P.legsAt(d.k) || P.legsAt(d.k - 1))) return 99; return (d.lift ? 1 : 0) + (days.some(z => (z.goal || []).length && Math.abs(z.k - d.k) === 1) ? 1 : 0); };
+      const best = free.map(d => [score(d), d]).sort((x, y) => x[0] - y[0])[0];
+      if (!best || best[0] >= 99) { if (!g.hard) continue; g.hard = false; const b2 = free.filter(d => !P.legsAt(d.k) && !(g.fast && P.legsAt(d.k - 1))).sort((x, y) => (x.lift ? 1 : 0) - (y.lift ? 1 : 0))[0]; if (b2) (b2.goal = b2.goal || []).push(g); continue; }   // no day passes the hard rules: an easier session, still never on or the day after heavy legs for sprints
+      (best[1].goal = best[1].goal || []).push(g);
+    }
+  }
   const weekStrip = days => `<div class="tt-wk" role="list" aria-label="This week">${days.map(d => { const now = d.iso === iso(today0()), parts = [];
-      if (d.lift) parts.push(`<span class="l">Lift${d.lift.legs ? " (legs)" : ""}</span>`);
+      const rd = (S().styles || []).includes("iron") && ironSet() && (I().race || {}).d, toRace = rd ? daysBetween(d.iso, rd) : -1;
+      if (d.lift) parts.push(`<span class="l">Lift${d.lift.legs ? (toRace >= 0 && toRace <= 3 ? " (upper body)" : " (legs)") : ""}</span>`);   // race week: no heavy legs in the last 72 h
+      if (toRace === 0) parts.push(`<span class="r h">Race</span>`);
       d.runs.forEach(r => parts.push(`<span class="r${r.hard ? " h" : ""}">${esc(r.kind)} ${r.min}′</span>`));
       if (d.grind) parts.push(`<span class="g${d.grind.hard ? " h" : ""}">Grind ${d.grind.min}′</span>`);
+      (d.goal || []).forEach(g => parts.push(`<span class="s${g.hard ? " h" : ""}">${esc(g.lab.split(",")[0])}</span>`));
       return `<div role="listitem" class="tt-d${now ? " now" : ""}${d.dt < today0() ? " past" : ""}"><b>${d.n}</b>${parts.join("") || `<span class="o">Rest</span>`}</div>`; }).join("")}</div>`;
 
   /* ================= TT14A Calisthenics: skill ladders (Part 1.3, 1.W) =================
@@ -622,15 +648,20 @@ window.GN_TT = A => {
   function ironTrain() {
     const ir = I(); if (!ironSet()) return ironSetup();
     const days = weekPlan(), td = days.find(d => d.iso === iso(today0())), cd = countdown(), r = ir.race, t = iso(today0());
-    const doneRuns = runs().filter(x => x.d === t), runP = td ? td.runs.filter(x => !x.done) : [], lift = td && td.lift;
+    const doneRuns = runs().filter(x => x.d === t), lift = td && td.lift, hrs = at => at ? (Date.now() - new Date(at)) / 36e5 : 99;
+    // H1: the second session of a two-session day starts under 6 h after the first: a hard run turns easy (silently); heavy legs give way to upper body
+    const liftAt = lift && lift.done ? lift.rows.map(x => x.at).filter(x => x && x.startsWith(t)).sort().pop() : "", runShort = hrs(liftAt) < 6;
+    const hardRunAt = cRows().filter(r => r[0] === t && r[1] === "Run" && r[6] && (r[3] === "hard" || /Tempo|Interval|Race|Time trial/.test(more(r).k || ""))).map(r => { const [h, m] = String(r[6]).split(":").map(Number); return new Date(day0(t).getTime() + ((h || 0) * 60 + (m || 0) + (r[10] ? 0 : num(r[2]) || 0)) * 6e4); }).sort((x, y) => y - x)[0];   // column G: the time the run was logged (its end) for runs logged here, the start for the cardio form
+    const liftShort = lift && lift.legs && !lift.done && hardRunAt && (Date.now() - hardRunAt) / 36e5 < 6;
+    const runP = (td ? td.runs.filter(x => !x.done) : []).map(p => runShort && p.hard ? Object.assign({}, p, { kind: "Easy", hard: false, short: 1 }) : p);
     const liftFirst = ir.prio !== "run", items = [];
-    const liftItem = lift ? `<li class="tt-it"><div><b>Lift: ${esc(lift.name)}</b><span>About ${lift.mins} min.${cd && (cd.phase === "Race week" || cd.phase === "Race day") && lift.legs ? " Race week: upper body only, no heavy legs in the last 72 h." : cd && cd.ret && t < cd.heavyBack && lift.legs ? ` Upper body today; heavy legs are back on ${esc(fmtDate(day0(cd.heavyBack)))}.` : ""}</span></div><div class="tt-ib"><button type="button" class="btn" data-tt="lift" data-w="${lift.week}" data-c="${lift.code}">${lift.done ? "Open" : "Start"}</button></div></li>` : "";
-    const runItems = runP.map((p, k) => `<li class="tt-it"><div>${runLine(p, td)}</div><div class="tt-ib"><button type="button" class="btn${k ? " alt" : ""}" data-tt="rstart" data-k="${k}">Start</button><button type="button" class="btn alt" data-tt="rlog" data-kind="${esc(/Easy|Long|Tempo|Interval|Time trial/.test(p.kind) ? p.kind.split(" ")[0] : "Easy")}">Log</button></div></li>`);
+    const liftItem = lift ? `<li class="tt-it"><div><b>Lift: ${esc(lift.name)}</b><span>About ${lift.mins} min.${liftShort ? " Your hard run ended under 6 hours ago: do the upper-body and accessory lifts today, and leave out the heavy leg lifts." : ""}${cd && (cd.phase === "Race week" || cd.phase === "Race day") && lift.legs ? " Race week: upper body only, no heavy legs in the last 72 h." : cd && cd.ret && t < cd.heavyBack && lift.legs ? ` Upper body today; heavy legs are back on ${esc(fmtDate(day0(cd.heavyBack)))}.` : ""}</span></div><div class="tt-ib"><button type="button" class="btn" data-tt="lift" data-w="${lift.week}" data-c="${lift.code}">${lift.done ? "Open" : "Start"}</button></div></li>` : "";
+    const runItems = runP.map((p, k) => `<li class="tt-it"><div>${runLine(p, td)}</div><div class="tt-ib"><button type="button" class="btn${k ? " alt" : ""}" data-tt="rstart" data-k="${k}"${p.short ? ' data-easy="1"' : ""}>Start</button><button type="button" class="btn alt" data-tt="rlog" data-kind="${esc(/Easy|Long|Tempo|Interval|Time trial/.test(p.kind) ? p.kind.split(" ")[0] : "Easy")}">Log</button></div></li>`);
     if (liftFirst) { if (liftItem) items.push(liftItem); items.push(...runItems); } else { items.push(...runItems); if (liftItem) items.push(liftItem); }
     let gap = "";
     if (lift && runP.length) { const at = (lift.rows.map(x => x.at).filter(Boolean).sort()[0] || "").split("T")[1], hard = runP.some(p => p.hard);
       gap = hard ? (at && liftFirst ? `<p class="tt-gap">Run after ${String((+at.slice(0, 2) + 6) % 24).padStart(2, "0")}:${at.slice(3, 5)}: a hard run needs 6 hours after the lift.</p>` : `<p class="tt-gap">Leave 6 hours or more between the two. If they are closer, make the second one easy.</p>`) : `<p class="tt-gap">An easy run straight after the lift is fine.</p>`; }
-    const nudge = items.length ? `Today: ${[liftFirst && lift ? "lift" : "", ...runP.map(p => `${p.kind === "Easy" ? `a ${p.min}-min easy run` : `a ${p.kind.toLowerCase()} run`}`), !liftFirst && lift ? "lift" : ""].filter(Boolean).join(", then ")}.` : (() => { const nx = days.find(d => d.iso > t && (d.lift || d.runs.length)); return nx ? `Rest today. Next: ${nx.n}.` : "Rest today."; })();
+    const nudge = items.length ? `Today: ${[liftFirst && lift ? "lift" : "", ...runP.map(p => `${p.kind === "Easy" ? `a ${p.min}-min easy run` : `${/^[aeiou]/i.test(p.kind) ? "an" : "a"} ${p.kind.toLowerCase()} run`}`), !liftFirst && lift ? "lift" : ""].filter(Boolean).join(", then ")}.` : (() => { const nx = days.find(d => d.iso > t && (d.lift || d.runs.length)); return nx ? `Rest today. Next: ${nx.n}.` : "Rest today."; })();
     const pr = predict(), raceDay = cd && cd.phase === "Race day";
     const rows = runs().slice(-5).reverse();
     return `${strip()}
@@ -638,6 +669,7 @@ window.GN_TT = A => {
       ${card("tt-day", `<h2>${esc(nudge)}</h2>${doneRuns.length ? `<p class="tt-ok">Logged today: ${doneRuns.map(x => `${esc(x.kind)} ${x.km ? x.km + " km" : x.min + " min"}`).join(", ")}.</p>` : ""}
         ${items.length ? `<ol class="tt-its">${items.join(gap ? `</ol>${gap}<ol class="tt-its" start="2">` : "")}</ol>` : ""}
         ${cd && cd.row && !cd.ret ? `<p class="hint">${esc(cd.phase)}${cd.early ? " (your race block starts later)" : ""}: runs at about ${esc(cd.row[3])}% of your peak week. Lifting: ${esc(cd.row[4])}</p>` : ""}
+        ${A.raceKcal && A.raceKcal() ? `<p class="hint">No calorie deficit until your race: your calorie target is at maintenance through the taper and race week.</p>` : ""}
         ${cd && cd.phase === "Race week" ? `<p class="hint">Race week: keep the number of runs and make each shorter, with one short faster run 3 to 5 days out. Nothing new: no new exercise, shoes or food. No heavy legs in the last 72 hours.${["half", "mar"].includes(r.dist) ? " Eat plenty of carbohydrate in the last 1 to 2 days." : ""}</p>` : ""}
         <div class="tt-links"><button type="button" class="linkbtn" data-tt="rlog" data-kind="Easy">Log a run</button>${hurtBtn("iron")}<button type="button" class="linkbtn" data-tt="iedit">Change setup or race</button></div><div id="ttrun"></div>`)}
       ${card("", `<h2>This week</h2>${weekStrip(days)}<p class="hint">Hard runs and heavy legs go on different days. The long run is 2 days or more after heavy legs.${days.noLong ? " Your lifting plan has no day 2 days clear of heavy legs this week, so the long run is an easy run. Fewer heavy leg days make room for it." : ""}</p>`)}
@@ -679,7 +711,7 @@ window.GN_TT = A => {
     if (ironSet() && (S().styles || []).includes("iron")) rs.forEach(el => { el.querySelectorAll("small.hl").forEach(x => /^Cardio planned/.test(x.textContent) && x.remove());   // Hybrid: the run plan is the cardio plan
       if (el.dataset.trsw === "cardio" && !el.querySelector("small")) { el.removeAttribute("href"); delete el.dataset.trsw; el.classList.add("rest"); el.querySelector("b").textContent = "Rest"; } });
     for (const el of rs) { const dt = day0(el.dataset.dt), m = iso(monOf(dt)), d = (wk[m] = wk[m] || weekPlan(dt)).find(z => z.iso === el.dataset.dt); if (!d) continue;
-      const parts = [...d.runs.map(r => ["iron", `Run: ${r.kind} ${r.min} min${r.done ? ", done" : ""}`]), ...(d.grind ? [["grind", `Conditioning ${d.grind.min} min${d.grind.done ? ", done" : ""}`]] : [])]; if (!parts.length) continue;
+      const parts = [...d.runs.map(r => ["iron", `Run: ${r.kind} ${r.min} min${r.done ? ", done" : ""}`]), ...(d.grind ? [["grind", `Conditioning ${d.grind.min} min${d.grind.done ? ", done" : ""}`]] : []), ...(d.goal || []).map(g => [g.sw, g.lab])]; if (!parts.length) continue;
       const b = el.querySelector("b"); if (!b) continue;
       if (el.classList.contains("rest") || el.dataset.trsw) { const a = document.createElement("a"); a.className = el.className.replace("rest", "").trim(); a.href = "#train"; a.dataset.trsw = parts[0][0]; a.dataset.dt = el.dataset.dt; a.innerHTML = el.innerHTML; el.replaceWith(a);
         const bb = a.querySelector("b"), hl = [...bb.querySelectorAll("small")]; bb.innerHTML = esc(parts[0][1]); parts.slice(1).forEach(p => bb.insertAdjacentHTML("beforeend", `<small class="hl">${esc(p[1])}</small>`)); hl.forEach(h => bb.append(h)); }
@@ -756,10 +788,10 @@ window.GN_TT = A => {
       const dist = chosen("irace")[0] || "", rd = $("tt-rd").value; if (dist && !rd) { A.quickMsg("Add the race date, or pick No race."); return; }
       ir.race = dist ? { dist, d: rd, goal: parseTime($("tt-rg").value) || 0 } : null;
       const pk = num($("tt-pk").value), ps = parseTime($("tt-ps").value); ir.prev = pk > 0 && ps > 0 ? { km: pk, s: ps, d: ir.prev && ir.prev.km === pk && ir.prev.s === ps ? ir.prev.d : iso(today0()) } : null;
-      if (!ir.start) ir.start = iso(monOf(today0())); ir.set = 1; save(); go(); return; }
+      if (!ir.start) ir.start = iso(monOf(today0())); ir.set = 1; save(); A.nutriApply(); go(); return; }   // W6: a race date can change the calorie target
     if (a === "lift") { A.openLift(+b.dataset.w, b.dataset.c); return; }
     if (a === "rlog") { const el = $("ttrun"); if (el) { el.innerHTML = runForm(b.dataset.kind); el.scrollIntoView({ block: "nearest" }); } return; }
-    if (a === "rstart") { const td = weekPlan().find(d => d.iso === iso(today0())), p = (td ? td.runs.filter(x => !x.done) : [])[+b.dataset.k]; if (!p) return;
+    if (a === "rstart") { const td = weekPlan().find(d => d.iso === iso(today0())), p0 = (td ? td.runs.filter(x => !x.done) : [])[+b.dataset.k]; if (!p0) return; const p = b.dataset.easy ? Object.assign({}, p0, { kind: "Easy", hard: false }) : p0;
       const s = p.kind === "Interval" ? { fmt: "int", work: 120, rest: 120, rounds: 6, sets: 1, setRest: 0, st: [{ id: "run", n: "Run hard", a: "" }] } : { fmt: "ft", cap: p.min * 60, st: [{ id: "run", n: `${p.kind} run`, a: `${p.min} min` }] };
       timerOpen(s, { warm: p.kind === "Interval", cool: false, run: p.kind }); return; }
     if (a === "rsave") { const km = num($("tt-rk").value), sec = parseTime($("tt-rt").value), kind = chosen("rkind")[0] || "Easy", eff = chosen("reff")[0] || "easy";
