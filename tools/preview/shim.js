@@ -124,21 +124,32 @@
     return json({ spreadsheetId: sheet.id });
   }
 
-  // Google's file window ("Pick my sheet"): a stand-in with two made-up files, one Google Sheet and one Excel file.
-  const fakeDoc = [{ id: "preview-picked-sheet", name: "My training", mimeType: "application/vnd.google-apps.spreadsheet" }, { id: "preview-picked-excel", name: "My training.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }];
+  // Google's file window ("Pick my sheet"): a stand-in with four made-up files (Google Sheet, Excel,
+  // .ods, CSV) and, when the app asks for it, an Upload tab for a file on this device.
+  const fakeDoc = [{ id: "preview-picked-sheet", name: "My training", mimeType: "application/vnd.google-apps.spreadsheet", kind: "Google Sheet" },
+    { id: "preview-picked-excel", name: "My training.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", kind: "Excel file" },
+    { id: "preview-picked-ods", name: "My training.ods", mimeType: "application/vnd.oasis.opendocument.spreadsheet", kind: "OpenDocument file" },
+    { id: "preview-picked-csv", name: "My training.csv", mimeType: "text/csv", kind: "CSV file" }];
+  const MIME = { xlsx: fakeDoc[1].mimeType, xlsm: "application/vnd.ms-excel.sheet.macroEnabled.12", xls: "application/vnd.ms-excel", ods: fakeDoc[2].mimeType, csv: "text/csv", tsv: "text/tab-separated-values", numbers: "application/x-iwork-numbers-sffnumbers" };
   function Builder() { this.cb = () => {}; }
-  ["addView", "setOAuthToken", "setDeveloperKey", "setAppId", "setTitle", "setOrigin", "enableFeature", "setLocale"].forEach(k => { Builder.prototype[k] = function () { return this; }; });
+  ["setOAuthToken", "setDeveloperKey", "setAppId", "setTitle", "setOrigin", "enableFeature", "setLocale", "setSelectableMimeTypes"].forEach(k => { Builder.prototype[k] = function () { return this; }; });
   Builder.prototype.setCallback = function (f) { this.cb = f; return this; };
-  Builder.prototype.build = function () { const cb = this.cb; return { setVisible() {
+  Builder.prototype.addView = function (v) { if (v instanceof Upload) this.up = true; return this; };
+  Builder.prototype.build = function () { const cb = this.cb, up = this.up; return { setVisible() {
     const d = document.createElement("div"); d.id = "gnpPick";
     d.setAttribute("style", "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:grid;place-items:center;font:15px/1.4 system-ui,sans-serif");
     d.innerHTML = `<div role="dialog" aria-label="Google file window (preview stand-in)" style="background:#fff;color:#202124;border-radius:12px;max-width:420px;width:calc(100% - 32px);padding:18px">
       <p style="margin:0 0 4px;font-weight:700">Google's file window</p><p style="margin:0 0 12px;color:#5f6368;font-size:13px">Preview stand-in: on the real app Google shows your own files here.</p>
-      ${fakeDoc.map((f, i) => `<button type="button" data-i="${i}" style="display:block;width:100%;text-align:left;padding:10px;margin:0 0 6px;border:1px solid #dadce0;border-radius:8px;background:#fff;color:inherit;font:inherit;cursor:pointer">${f.name}<br><small style="color:#5f6368">${i ? "Excel file" : "Google Sheet"}</small></button>`).join("")}
+      ${fakeDoc.map((f, i) => `<button type="button" data-i="${i}" style="display:block;width:100%;text-align:left;padding:10px;margin:0 0 6px;border:1px solid #dadce0;border-radius:8px;background:#fff;color:inherit;font:inherit;cursor:pointer">${f.name}<br><small style="color:#5f6368">${f.kind}</small></button>`).join("")}
+      ${up ? `<p style="margin:10px 0 4px;font-weight:700">Upload tab</p><label style="display:block;padding:10px;margin:0 0 6px;border:1px dashed #9aa0a6;border-radius:8px;cursor:pointer">Choose a file on this device<input type="file" hidden></label>` : ""}
       <button type="button" data-i="x" style="padding:8px 14px;border:0;background:none;color:#1a73e8;font:inherit;cursor:pointer">Cancel</button></div>`;
     d.addEventListener("click", ev => { const x = ev.target.closest("button"); if (!x) return; d.remove();
       cb(x.dataset.i === "x" ? { action: "cancel" } : { action: "picked", docs: [fakeDoc[+x.dataset.i]] }); });
+    // Upload tab: Google would put the file in Drive first; here only its name and type go back, the file is not read
+    d.addEventListener("change", ev => { const f = ev.target.files && ev.target.files[0]; if (!f) return; d.remove();
+      cb({ action: "picked", docs: [{ id: "preview-uploaded", name: f.name, mimeType: MIME[(f.name.split(".").pop() || "").toLowerCase()] || f.type || "application/octet-stream" }] }); });
     document.body.append(d); } }; };
+  function Upload() {}
   function View() {} ["setMode", "setFileIds", "setOwnedByMe", "setIncludeFolders", "setMimeTypes", "setQuery"].forEach(k => { View.prototype[k] = function () { return this; }; });
-  window.google = { picker: { DocsView: View, PickerBuilder: Builder, ViewId: { SPREADSHEETS: "spreadsheets" }, DocsViewMode: { LIST: "list" }, Action: { PICKED: "picked", CANCEL: "cancel" }, Feature: {} } };
+  window.google = { picker: { DocsView: View, DocsUploadView: Upload, PickerBuilder: Builder, ViewId: { SPREADSHEETS: "spreadsheets" }, DocsViewMode: { LIST: "list" }, Action: { PICKED: "picked", CANCEL: "cancel" }, Feature: {} } };
 })();
