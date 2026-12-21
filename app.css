@@ -1744,7 +1744,7 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 .stars button{all:unset;cursor:pointer;font-size:24px;line-height:1;padding:4px 3px;color:color-mix(in srgb,var(--ink) 22%,transparent)}
 .stars button.on{color:var(--amb)}
 
-.pausebar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pausebar{display:flex;align-items:center;justify-content:space-between;gap:12px}.pausebar>div{min-width:0}.pausebar>.btn{flex:none;white-space:nowrap}
 
 .coach .ntbtn{font-size:13px;margin-left:6px;font-weight:500}
 .ntline,.topline{margin-top:6px;font-size:13px}.topline{flex-basis:100%}.ntline .chips{margin-top:4px}

@@ -3363,7 +3363,8 @@ function markSessionDone() {
   enqueue([{ range: `Daily!G${D0 + i}`, values: [[day]] }]);
 }
 function unmarkSessionDone() {
-  if (!dayRows(week, day).some(loggedSets)) { const f = ls.get("gl.fin", {}); if (f[sessKey()]) { delete f[sessKey()]; ls.set("gl.fin", f); } sdOpen.delete(sessKey()); document.querySelector(".sdbackbar")?.remove(); }   // #335: no set left = not finished
+  if (!dayRows(week, day).some(loggedSets)) { const f = ls.get("gl.fin", {}); if (f[sessKey()]) { delete f[sessKey()]; ls.set("gl.fin", f); }
+    const ss = ls.get("gl.sess", {}) || {}; if (ss[sessKey()]) { delete ss[sessKey()]; ls.set("gl.sess", ss); document.querySelector(".pausebar")?.remove(); }   /* no set left: the session start, clock and pause go too */ sdOpen.delete(sessKey()); document.querySelector(".sdbackbar")?.remove(); }   // #335: no set left = not finished
   // QA r2: the last set of today's session was cleared -> Daily "Session done" is cleared again
   const p = planFor(today0()); if (!p || p.week !== week || p.code !== day || dayRows(week, day).some(loggedSets)) return;
   const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length || dval(i, "G") !== day) return;
@@ -5606,7 +5607,9 @@ function finishEst(w, d, now = Date.now()) {
   return { from, to, left, basis, warn };
 }
 const finishLine = () => { const e = finishEst(week, day); return e ? `<div class="finline"><b>Finish about ${clockOf(e.from)} to ${clockOf(e.to)}.</b> <span>${e.left} set${e.left === 1 ? "" : "s"} left. From ${e.basis}.</span>${e.warn ? `<div class="finwarn" role="status">${e.warn}</div>` : ""}</div>` : ""; };
-const sessPaused = () => (ls.get("gl.sess", {})[sessKey()] || {}).pausedAt || null;
+// Kyle 21 Dec: a set logged by mistake and cleared again left "Session paused" on screen; only a session of today with a saved set is open
+const sessNow = () => { const m = (ls.get("gl.sess", {}) || {})[sessKey()]; return m && m.start >= today0().getTime() ? m : null; };   // a start from an earlier day is over (stampSession drops it)
+const sessPaused = () => (sessNow() || {}).pausedAt || null;
 function pauseSession() { const m = ls.get("gl.sess", {}), k = sessKey(); if (!m[k]) return; m[k].pausedAt = Date.now(); ls.set("gl.sess", m); try { ls.del("gl.rest"); } catch (_) {} }
 function resumeSession() { const m = ls.get("gl.sess", {}), k = sessKey(); if (!m[k]) return; const e = m[k]; if (e.pausedAt && e.end) e.paused = (e.paused || 0) + Math.max(0, Date.now() - e.end - PAUSE_REST); if (e.pausedAt) e.end = Date.now(); delete e.pausedAt; ls.set("gl.sess", m); }
 const pauseBar = () => { const p = sessPaused(); return p ? `<section class="card pausebar"><div><b>Session paused at ${esc(new Date(p).toTimeString().slice(0, 5))}</b><div class="sub">Finish it any time today. Both parts count as one session.</div></div><button type="button" class="btn alt" data-act="resume">Resume</button></section>` : ""; };
@@ -5763,7 +5766,8 @@ function openTools() {
     <section class="card"><h2>Short session</h2><p class="sub">For a rough day: less time, but each set is harder. 25–35 min: the first 2 machine exercises for the main muscle, 2–3 sets at 0–1 RIR, drop set or partials on the last set. On a day with the effort cap, sets stop with 2+ reps in reserve.</p><div class="chips eq" style="--n:2" data-lpd="1"><button type="button" data-v="0" class="${m.lpd ? "" : "on"}">Normal</button><button type="button" data-v="1" class="${m.lpd ? "on" : ""}">Short session</button></div></section>
     <section class="card"><h2>Energy</h2><p class="sub">80%: one set less on isolation. 60%: one set less on everything but the first big lift.</p>${ch("energy", [["", "100%"], [80, "80%"], [60, "60%"]])}</section>
     <section class="card"><h2>Away from your gym?</h2><p class="sub">Pick what the gym has. Each exercise you cannot do shows the closest swap for the same muscles.</p><div class="chips eq" style="--n:2" data-mode="kit">${Object.entries(KITS).map(([v, l]) => `<button type="button" data-v="${v}" class="${(m.kit || "full") === v ? "on" : ""}">${l}</button>`).join("")}</div></section>
-    ${(ls.get("gl.sess", {})[sessKey()] || {}).start && !sessFinished(week, day) ? `<section class="card"><h2>Finish later today</h2><p class="sub">Stops the session clock. Come back later today and carry on; both parts count as one session.</p>${sessPaused() ? `<button type="button" class="btn alt full" data-act="resume">Resume now</button>` : `<button type="button" class="btn alt full" data-act="pause">Pause the session</button>`}</section>` : ""}
+    ${sessNow() && !sessFinished(week, day) ? (sessPaused() ? `<section class="card"><h2>Session paused</h2><p class="sub">Paused at ${esc(new Date(sessPaused()).toTimeString().slice(0, 5))}. The clock is stopped. Resume to carry on; both parts count as one session.</p><button type="button" class="btn alt full" data-act="resume">Resume now</button></section>`
+      : `<section class="card"><h2>Finish later today</h2><p class="sub">Stops the session clock. Come back later today and carry on; both parts count as one session.</p><button type="button" class="btn alt full" data-act="pause">Pause the session</button></section>`) : ""}
     <section class="card"><h2>Share this session</h2><p class="sub">A friend can open the link. People without the app see a preview page.</p><button type="button" class="btn alt full" data-act="steal">Share link</button></section>
     <section class="card"><h2>Equipment busy?</h2><p class="sub">${tapWord(1)} Later to move a lift to the end. Warm-ups follow the new order.</p><div class="plist">${rs.filter(x => loggedSets(x) < x.sets).map(x => `<div class="busyrow" data-r="${x.r}"><b>${esc(shortName(x))}</b><button type="button" class="btn alt" data-busy="${x.r}">Later</button><button type="button" class="btn alt" data-busyswap="${x.r}">Swap</button></div>`).join("") || `<p class="sub">Everything is done.</p>`}</div>
     ${(ls.get("gl.order", {})[k] || []).length ? `<button type="button" class="btn alt full" data-act="resetorder" style="margin-top:10px">Back to the planned order</button>` : ""}</section></div>`;
