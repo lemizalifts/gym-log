@@ -29,7 +29,8 @@ const formq = async h => JSON.parse(await h.ev('JSON.stringify(ls.get("gl.formq"
   const f = await open({ hash: '#today', token: true, settings: { sheetMode: 'own', name: 'Omar' } });
   await send(f, 'friend note one');
   const fq = await formq(f);
-  check("a friend's note goes to the form with the friend's name", fq.length === 1 && fq[0][4] === 'friend note one' && fq[0][5] === 'Omar', fq);
+  // Kyle 21 Dec 17:39 (security audit M4): "Stop sending the name". A friend's note now goes with no name.
+  check("a friend's note goes to the form with no name", fq.length === 1 && fq[0][4] === 'friend note one' && fq[0][5] === '', fq);
   check("a friend's note is also written to the friend's own sheet", f.writes.some(w => /friend note one/.test(w || '')) || /friend note one/.test(await fbq(f)));
   check('no errors (friend)', !f.errs.length, f.errs.slice(0, 3)); await f.browser.close();
 })();

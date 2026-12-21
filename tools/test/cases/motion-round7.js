@@ -164,9 +164,9 @@ const today = 'week = planFor(today0()).week; day = planFor(today0()).code; curE
   await h.ev('ls.del("gl.guest"); render(); 1'); await h.page.waitForTimeout(200);
   check("RW95 + Guest is in Tools (Train top A, Kyle 21 Dec 17:27)", await h.ev('(openTools(), !!document.querySelector("#tools .mo-gstadd") && !document.querySelector("#top .mo-gstadd"))')); await h.ev('($("tools").classList.remove("on"), 1)');
   await h.ev('ls.set("gl.cview", { id: "x", name: "Lee", who: "coach", at: Date.now() }); render(); 1'); await h.page.waitForTimeout(200);
-  check("RW95 no + Guest in coach view", await h.page.evaluate(() => !document.querySelector(".mo-gstadd")));
+  check("RW95 no + Guest in coach view", await h.ev(`(openTools(), $("tools").classList.remove("on"), !document.querySelector(".mo-gstadd"))`));
   await h.ev('ls.del("gl.cview"); settings.trMode = "cardio"; render(); 1'); await h.page.waitForTimeout(200);
-  check("RW95 no + Guest on the Cardio training type", await h.page.evaluate(() => !document.querySelector(".mo-gstadd")));
+  check("RW95 no + Guest on the Cardio training type", await h.ev(`(openTools(), $("tools").classList.remove("on"), !document.querySelector(".mo-gstadd"))`));
   check("RW95 gates no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // RW95 a phone: the guest's reps go under the set row, so the set row keeps main's sizes (RIR buttons 18 px at 320)

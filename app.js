@@ -1800,7 +1800,6 @@ function trainHeaderPhone(codes, nm, focus, rs, tot, done) {
   const av = $("top").querySelector(".tbtns .avatar"), gi = moGstIni(); if (av && gi) { const w = document.createElement("span"); w.className = "mo-avg"; av.before(w); w.innerHTML = gi; w.append(av); }
   moClkPut(); gymSlot();
 }
-/* SP2 fold on scroll removed (Kyle 21 Dec 17:27: no collapse when scrolling; the phone Train top is short and keeps one size). */
 /* SP1 (Kyle 20 Dec): the gym question and the "At <gym>" line sit at the top of the page, not in the top part that stays on
    screen: on a 320 x 568 phone the question made that part taller than the screen, so no exercise showed. */
 function gymSlot() {
@@ -9681,12 +9680,13 @@ document.addEventListener("click", async ev => {
   location.reload();
 }, true);
 /* Trial feedback also goes to the owner's Google Form (config.js feedbackForm), so it reaches them from every user's phone.
+   No name is sent for friends (security audit M4, Kyle 21 Dec 17:39 "Stop sending the name").
    The owner's phones send only Feedback-button notes (mine), named "Owner", after the same note is in their sheet. */
 let formBusy = null;   // one send loop at a time, so a queued note is never posted twice
 async function formFeedback(row, noName, mine) {
   const F = CFG.feedbackForm; if (!F || !F.id || !Array.isArray(F.entries)) return true;
   if (row && !isOwnSheet() && !mine) return true;
-  if (row) ls.set("gl.formq", ls.get("gl.formq", []).concat([row.concat([noName ? "" : mine ? "Owner" : settings.name || ""])]));
+  if (row) ls.set("gl.formq", ls.get("gl.formq", []).concat([row.concat([mine && !noName ? "Owner" : ""])]));
   if (formBusy) return formBusy;
   formBusy = formSend(F).finally(() => { formBusy = null; }); return formBusy;
 }
