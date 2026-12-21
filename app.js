@@ -3024,12 +3024,17 @@ function applyMode() {
    Push is never a default. Deload weeks, low-priority days, effort caps and step-backs still set their own reps in reserve. */
 const STRICT = { careful: ["Careful", 1], std: ["Standard", 0], push: ["Push", -1] };
 const strictAuto = () => (gs => gs.some(g => g === "health" || g === "mobility") && !gs.some(g => g === "muscle" || g === "strength"))(settings.goals || []) ? "careful" : "std";
+/* Kyle 21 Dec, Hypertrophy Encyclopedia §1.3: heavy barbell squat, bench and deadlift stay at 1-3 reps in reserve, because failure
+   there costs much more fatigue and risk. So Push never takes them below 1 (a plan that already says 0 keeps its 0). */
+const heavySBD = n => (/squat/i.test(n) && (/back|barbell|low-?bar|high-?bar|competition/i.test(n) || /^\s*squat\s*$/i.test(n)) && !/front|goblet|hack|smith|split|bulgarian|machine|pendulum|belt|zercher|landmine|sissy|dumbbell|\bdb\b/i.test(n))
+  || (/bench press|^\s*bench\s*$/i.test(n) && !/dumbbell|\bdb\b|machine|smith|cable/i.test(n))
+  || (/dead ?lift/i.test(n) && !/romanian|\brdl\b|stiff|single|one[- ]leg|dumbbell|\bdb\b|kettlebell/i.test(n));
 const strictOf = () => STRICT[settings.strict] ? settings.strict : strictAuto();
-const shiftRir = (t, d) => { const v = String(t ?? "").replace(/\d+(\.\d+)?/g, n => String(Math.max(0, +n + d))); const m = v.match(/^(\d+)\s*[-–]\s*(\d+)$/); return m && m[1] === m[2] ? m[1] : v; };
+const shiftRir = (t, d, lo = 0) => { const v = String(t ?? "").replace(/\d+(\.\d+)?/g, n => String(Math.max(Math.min(lo, +n), +n + d))); const m = v.match(/^(\d+)\s*[-–]\s*(\d+)$/); return m && m[1] === m[2] ? m[1] : v; };
 function applyMode0() {
   const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {};
   rs.forEach(x => { if (x.setsBase == null) x.setsBase = x.sets; if (x.rirBase == null) x.rirBase = x.rir; x.sets = x.setsBase; x.rir = x.rirBase; x.modeNote = ""; x.lpd = ""; x.rirNote = ""; x.capped = false; x.r3cut = false; });
-  { const d = STRICT[strictOf()][1]; if (d) rs.forEach(x => { x.rir = shiftRir(x.rirBase, d); }); }   // BS28: Careful +1 / Push −1 reps in reserve
+  { const d = STRICT[strictOf()][1]; if (d) rs.forEach(x => { x.rir = shiftRir(x.rirBase, d, d < 0 && heavySBD(x.plain) ? 1 : 0); }); }   // BS28: Careful +1 / Push −1 reps in reserve
   if ((settings.deloadW || []).includes(week)) rs.forEach(x => { x.sets = Math.max(1, Math.round(x.setsBase * 0.6)); x.rir = "3–4"; x.rirNote = x.modeNote = "deload week · fewer sets, same loads"; });
   if (m.lpd) {   // plan: first 2 exercises for the priority group, machines or cables, 2-3 sets at 0-1 RIR, drop set or partials on the last set; no heavy free weights, no RDL
     const pri = ["Chest", "Quads", "Back"], g0 = (rs.map(x => exInfo(x).group).find(g => pri.includes(g))) || exInfo(rs[0] || {}).group;
@@ -3595,8 +3600,9 @@ function riCards(w) {
   safe(9, () => { const N = Math.max(0, ...rows.map(x => x.week).filter(v => v >= 1)); if (!N) return ""; const left = N - w, dls = [...Array(N)].map((_, k) => k + 1).filter(v => v > w && isDl(v));
     return riCard(9, "Block progress", `Week ${w} of ${N}.`, `<div class="riblock" style="--n:${N}">${(bw => [...Array(N)].map((_, k) => { const v = k + 1; return `<span class="${v < w ? "done" : v === w ? "now" : ""}${isDl(v) ? " dl" : ""}${v === bw ? " mo-best" : ""}">${v === bw ? MO_CROWN : ""}W${v}${isDl(v) ? "<small>deload</small>" : ""}</span>`; }).join(""))(moBestWk(w))}</div><p class="rif">${moBestWk(w) ? `The crown marks week ${moBestWk(w)}, the week with the most hard sets so far. ` : ""}${left > 0 ? `${left} ${left === 1 ? "week" : "weeks"} left in this block.` : "This is the last week of the block."}${dls.length ? ` Week ${dls[0]} is a deload week.` : ""}</p>`); });
   // RI10 focus for next week
-  safe(10, () => { const f = (settings.rvFocus || {})[w + 1] || "", pt = num(tgt("Protein target")), opts = [pt ? `Protein: ${riNf(pt)} g a day` : "Protein every day", "Sleep 7 hours or more", "Log every set", "8,000 steps a day", ...(calmMode() ? [] : ["Weigh in every morning"])];
-    return riCard(10, "Focus for next week", "Pick one. Today shows it every day next week.", `<div class="richips big">${opts.map(o => `<button type="button" data-rifoc="${w + 1}" data-v="${esc(o)}" class="${f === o ? "on" : ""}" aria-pressed="${f === o}">${esc(o)}</button>`).join("")}</div><input class="rifown" data-rifown="${w + 1}" placeholder="Or type your own" maxlength="60" value="${opts.includes(f) ? "" : esc(f)}" aria-label="Your own focus">${f ? `<div class="riprev"><span>On Today next week</span><b>Focus: ${esc(f)}</b></div>` : ""}`); });
+  // Kyle 21 Dec: each weekly goal is a mission name and one exact line. The saved value stays the old text (rvMission reads both).
+  safe(10, () => { const f = (settings.rvFocus || {})[w + 1] || "", pt = num(tgt("Protein target")), opts = [pt ? `Protein: ${riNf(pt)} g a day` : "Protein every day", "Sleep 7 hours or more", "Log every set", "8,000 steps a day", ...(calmMode() ? [] : ["Weigh in every morning"])], fm = f && rvMission(f);
+    return riCard(10, "Mission for next week", "Pick one. Today shows it every day next week.", `<div class="rimsn">${opts.map(o => { const m = rvMission(o); return `<button type="button" data-rifoc="${w + 1}" data-v="${esc(o)}" class="${f === o ? "on" : ""}" aria-pressed="${f === o}" style="--mc:${m[3]}">${rvmIcon(m[2])}<b>${esc(m[0])}</b><small>${esc(m[1])}</small></button>`; }).join("")}</div><input class="rifown" data-rifown="${w + 1}" placeholder="Or type your own" maxlength="60" value="${opts.includes(f) ? "" : esc(f)}" aria-label="Your own goal">${f ? `<div class="riprev"><span>On Today next week</span><b>Mission: ${esc(fm[0])}</b>${fm[1] ? `<small>${esc(fm[1])}</small>` : ""}</div>` : ""}`); });
   // RI11 cardio week
   safe(11, () => { const c = (() => { try { return cardioPlan(); } catch (e) { return null; } })(), mins = ww => RI_WD.map((_, k) => { const iso = isoDay(dateForIndex(riI0(ww) + k)); return Math.round((D.cardio || []).filter(r => r && r[0] === iso && num(r[2]) > 0).reduce((a, r) => a + num(r[2]), 0)); });
     const a = mins(w), b = w > 1 ? mins(w - 1) : null, tot = a.reduce((x, y) => x + y, 0); if (!tot && !c) return "";
@@ -3620,7 +3626,19 @@ function riCards(w) {
     return li.length ? riCard(14, "Past reviews", "Earlier weeks, newest first.", `<ul class="rilist">${li.join("")}</ul>`) : ""; });
   return out;
 }
-const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; return f ? `<section class="card rvfocus"><span>Focus this week</span><b>${esc(f)}</b></section>` : ""; };
+// the weekly goal as [mission name, exact line, icon, colour] (Kyle 21 Dec 00:26: his own mix of names; look G1); a goal the person typed is shown as they wrote it
+const RVM_IC = { fuel: '<path d="M7 3h10v4l-2 3v11H9V10L7 7z"/><path d="M9 14h6"/>', moon: '<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>', book: '<path d="M4 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z"/><path d="M20 5h-7v15h7z"/>',
+  shoe: '<path d="M3 16l2-8 5 2 3 3 7 2v3H3z"/><path d="M3 19h17"/>', scale: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9a3 3 0 0 1 6 0"/><path d="M12 9l1-2"/>', flag: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>' };
+const rvmIcon = k => `<i aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${RVM_IC[k] || RVM_IC.flag}</svg></i>`;
+function rvMission(f) {
+  const pm = /^Protein: (.+) a day$/.exec(f);
+  if (pm || f === "Protein every day") return ["Feed the Machine", pm ? `Eat ${pm[1]} of protein every day this week.` : "Eat your protein target every day this week.", "fuel", "#E8A100"];
+  return ({ "Sleep 7 hours or more": ["Dream Keeper", "Average 7 hours of sleep or more a night this week.", "moon", "#7C5CFF"],
+    "Log every set": ["Paper Trail", "Log every set of every session this week.", "book", "#1F9AA8"],
+    "8,000 steps a day": ["Step Hunter", `Average ${stepGoal().toLocaleString("en-GB")} steps or more a day this week.`, "shoe", "#1F9D55"],
+    "Weigh in every morning": ["Scale Scout", "Weigh yourself every morning this week.", "scale", "#FF5A1F"] })[f] || [f, "", "flag", "#6E685E"];
+}
+const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!f) return ""; const [n, t, ic, c] = rvMission(f); return `<section class="card rvfocus" style="--mc:${c}">${rvmIcon(ic)}<div><span>Mission this week</span><b>${esc(n)}</b>${t ? `<small>${esc(t)}</small>` : ""}</div></section>`; };
 document.addEventListener("click", ev => {
   const m = ev.target.closest("[data-rimiss]"), f = ev.target.closest("[data-rifoc]"), wb = ev.target.closest("[data-riwk]");
   if (m) { const o = settings.rvMiss = Object.assign({}, settings.rvMiss), k = m.dataset.rimiss; if (o[k] === m.dataset.v) delete o[k]; else o[k] = m.dataset.v; saveSettings(); render(); }
@@ -4641,7 +4659,8 @@ function pracBar() {
    reads the page at sign-in, so the line is only for people who were here before the change. */
 const PRIVACY_AT = "2026-12-20", PRIVACY_WHAT = "The app now asks your birth date, not your age, so it knows when you turn 18. It stays in your own settings.";
 const privacyDue = () => !!ls.get("gl.onboarded") && ls.get("gl.privacySeen", "") < PRIVACY_AT, isDsk = () => document.documentElement.classList.contains("dsk");
-const privacyHtml = cls => `<div class="privline${cls || ""}"><span>The privacy page changed on ${new Date(PRIVACY_AT + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. ${esc(PRIVACY_WHAT)}</span><a href="privacy.html" target="_blank" rel="noopener" data-act="privseen">Read it</a><button type="button" class="x" data-act="privseen" aria-label="Close">×</button></div>`;
+// Kyle 21 Dec (look A): on a phone the card is one short line; the PC line in the page keeps the full sentence
+const privacyHtml = cls => `<div class="privline${cls || ""}"><span>${cls ? `Privacy page updated on ${new Date(PRIVACY_AT + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.` : `The privacy page changed on ${new Date(PRIVACY_AT + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. ${esc(PRIVACY_WHAT)}`}</span><a href="privacy.html" target="_blank" rel="noopener" data-act="privseen">Read it</a><button type="button" class="x" data-act="privseen" aria-label="Close">×</button></div>`;
 const privacyLine = () => privacyDue() && isDsk() ? privacyHtml() : "";
 /* SG8 (Kyle 20 Dec, card option B): an adult with no birth date is asked once on Today; closing it counts as the answer.
    13-17 answers are asked by the age check instead. */
@@ -4653,14 +4672,15 @@ document.addEventListener("change", ev => { if (ev.target.id !== "dobIn") return
   settings.dob = v; ls.set("gl.dobAsked", 1); saveSettings(); ageGate(); nutriApply(); render(); });
 /* RW90 (Kyle 19 Dec): on a phone the notice is a card above the tab bar. It is on the body, so a screen change cannot move it.
    After 6 seconds it folds into a count on the profile button, and a tap on that button brings it back. */
-let privMin = false, privT = 0;
+// the fold is saved (gl.privFold), so the card shows one time per privacy change, not at every app start
+let privMin = ls.get("gl.privFold", "") === PRIVACY_AT, privT = 0;
 function privCard() {
   let el = document.querySelector("body > .privline"), cnt = document.querySelector(".avatar .pcnt"); const av = document.querySelector("#top .avatar");
   const on = route === "today" && !isDsk() && privacyDue();
   if (!on || privMin) { clearTimeout(privT); privT = 0; el?.remove(); el = null; }
   if (on && !privMin && !el) { document.body.insertAdjacentHTML("beforeend", privacyHtml(" pcard")); el = document.body.lastElementChild; el.setAttribute("role", "status");
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
-    clearTimeout(privT); privT = setTimeout(() => { privT = 0; privMin = true; privCard(); }, 6000); }
+    clearTimeout(privT); privT = setTimeout(() => { privT = 0; privMin = true; ls.set("gl.privFold", PRIVACY_AT); privCard(); }, 6000); }
   if (on && privMin && av && !cnt) { av.insertAdjacentHTML("beforeend", `<i class="pcnt" aria-hidden="true">1</i>`); av.setAttribute("aria-label", "1 notice. Tap to read it."); }
   if (!(on && privMin) && cnt) { cnt.remove(); av?.setAttribute("aria-label", "Me and settings"); }
 }
@@ -4681,7 +4701,7 @@ function viewMe() {
     ${calmMode() ? "" : `<div class="f" data-k="bodyweight weight scale"><label for="pW">Weight today<span class="u">${wUnit() === "st" ? "st and lb" : bwU()} · goes in today's log</span></label><input id="pW" inputmode="${wUnit() === "st" ? "text" : "decimal"}" data-act="bwnow" value="${esc(bwIn(todayWeight()))}" placeholder="${esc(bwIn(bwNow()) || "–")}"></div>
     <div class="f" data-k="bodyweight weight average"><label>7-day average<span class="u">${wUnit() === "st" ? "st and lb" : bwU()}</span></label><div class="ro">${esc(wUnit() === "kg" ? (bwNow() || tgt("Current bodyweight") || "–") : (k => k == null ? "–" : bwTxt(k))(num(bwNow() || tgt("Current bodyweight"))))}</div></div>`}
     ${profileRows()}
-    <div class="f wide" data-k="coach strictness careful standard push reps in reserve effort how hard"><label>How hard the coach pushes<span class="u">Careful plans 1 more rep in reserve on every set. Push plans 1 fewer. Auto picks from your first goal: ${STRICT[strictAuto()][0]} now.</span></label>${chipsRow("strict", [["", "Auto"], ["careful", "Careful"], ["std", "Standard"], ["push", "Push"]], settings.strict || "")}</div>
+    <div class="f wide" data-k="coach strictness careful standard push reps in reserve effort how hard"><label>How hard the coach pushes<span class="u">Careful plans 1 more rep in reserve on every set. Push plans 1 fewer, but heavy squat, bench and deadlift stay at 1 or more. The research shows Push adds at most a little muscle, no strength, and more tiredness. Auto picks from your first goal: ${STRICT[strictAuto()][0]} now.</span></label>${chipsRow("strict", [["", "Auto"], ["careful", "Careful"], ["std", "Standard"], ["push", "Push"]], settings.strict || "")}</div>
     <div class="f wide" data-k="day ends midnight late night session after midnight"><label>Your training day ends at<span class="u">A set logged before this hour counts for the day before. Use it if you train late at night.</span></label>${chipsRow("dayEnd", [["", "Midnight"], ["1", "1 AM"], ["2", "2 AM"], ["3", "3 AM"], ["4", "4 AM"]], settings.dayEnd || "")}</div>`);
   const auto = nutriAuto(), np = auto ? nutriApply() : null;
   h += meSec("targets", calmMode() ? "Protein, block start" : "Calories, macros, block start", `

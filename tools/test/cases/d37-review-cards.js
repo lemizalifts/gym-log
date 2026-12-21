@@ -42,7 +42,9 @@ const cards = h => h.page.evaluate(() => Object.fromEntries([...document.querySe
   await h.page.click('[data-ri="10"] [data-rifoc][data-v="Log every set"]'); await h.page.waitForTimeout(200);
   const s = await h.ev('JSON.stringify([settings.rvMiss, settings.rvFocus])');
   check('missed reason and focus are saved in settings', s === JSON.stringify([{ '4|D6': 'travel' }, { 5: 'Log every set' }]), s);
-  check('selected chip keeps the ink text colour', await h.page.evaluate(() => { const on = document.querySelector('[data-ri="10"] .on'), off = document.querySelector('[data-ri="10"] button:not(.on)'); return getComputedStyle(on).color === getComputedStyle(off).color; }));
+  // spec change 21 Dec (Kyle, look G1): the picked mission tile turns ink with card-coloured text, every tile has a colour icon
+  check('the picked mission tile is ink with card-coloured text', await h.page.evaluate(() => { const on = document.querySelector('[data-ri="10"] .on'), off = document.querySelector('[data-ri="10"] button:not(.on)'); return getComputedStyle(on).backgroundColor === getComputedStyle(off).color && getComputedStyle(on).color === getComputedStyle(off).backgroundColor; }));
+  check('every mission tile has an icon, a name and an exact line', await h.page.evaluate(() => [...document.querySelectorAll('[data-ri="10"] .rimsn button')].every(b => b.querySelector('i svg') && b.querySelector('b').textContent && /this week\.$/.test(b.querySelector('small').textContent))));
   // past review opens that week
   await h.page.click('[data-ri="14"] [data-riwk="3"]'); await h.page.waitForTimeout(300);
   check('a past review opens that week', await h.ev('pWeek') === 3);
@@ -50,7 +52,7 @@ const cards = h => h.page.evaluate(() => Object.fromEntries([...document.querySe
   check('seeded: no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // focus shows on Today in week 5
   h = await open({ now: '2027-01-12T10:00:00', hash: '#today', token: true, settings: { rvFocus: { 5: 'Log every set' } } }); await h.page.waitForTimeout(600);
-  check('the focus shows on Today the next week', /Focus this week Log every set/.test(await h.page.evaluate(() => (document.querySelector('#view .rvfocus') || {}).innerText?.replace(/\s+/g, ' ') || '')));
+  check('the goal shows on Today the next week as a mission name and an exact line', /Mission this week Paper Trail Log every set of every session this week\./i.test(await h.page.evaluate(() => (document.querySelector('#view .rvfocus') || {}).innerText?.replace(/\s+/g, ' ') || '')));   // spec change 21 Dec (Kyle): mission name + exact line
   await h.browser.close();
   // month review on the last Sunday of January, on a PC
   h = await open({ now: '2027-01-31T10:00:00', hash: '#progress/review', token: true }); await h.page.setViewportSize({ width: 1440, height: 900 }); await h.page.waitForTimeout(500);
