@@ -8,6 +8,14 @@ const { open, check } = require('../lib.js');
     check(`#295 ${name} in the plan: Train shows the not-ready card, no lifting cards`, /no session screen yet/.test(r.empty) && r.cards === 0, r);
     await h.browser.close();
   }
+  for (const [mode, sty, name] of [["str", "power", "Strength"], ["body", "body", "Calisthenics"]]) {   // #294 (Kyle 21 Dec 16:01): Add button on the Train type card
+    const h = await open({ hash: '#train', now: '2026-12-16T09:00:00', settings: { styles: ["pump"], trMode: mode } }); await h.page.waitForTimeout(400);
+    const had = await h.page.evaluate(n => [...document.querySelectorAll('.trempty [data-act=tradd]')].some(b => b.textContent === `Add ${n} to my plan`), name);
+    await h.page.evaluate(() => document.querySelector('.trempty [data-act=tradd]')?.click()); await h.page.waitForTimeout(400);
+    const r = await h.ev(`({ st: settings.styles, empty: document.querySelector('.trempty h2')?.textContent || "", add: !!document.querySelector('[data-act=tradd]') })`);
+    check(`#294 ${name}: the not-in-plan card has Add ${name} to my plan, and it adds the type`, had && r.st.includes(sty) && !r.add && (mode === "str" ? !r.empty : /no session screen yet/.test(r.empty)), r);
+    await h.browser.close();
+  }
   const h = await open({ hash: '#train', now: '2026-12-16T09:00:00', settings: { styles: ["pump"], trMode: "lift" } }); await h.page.waitForTimeout(400);
   check('#295 Muscle still opens the lifting session', await h.page.evaluate(() => !document.querySelector('.trempty') && document.querySelectorAll('.card[data-i]').length > 0));
   await h.browser.close();

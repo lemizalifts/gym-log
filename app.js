@@ -908,7 +908,7 @@ function render() {
   if (ls.get("gl.machlink", "")) { const t = ls.get("gl.machlink", ""); ls.del("gl.machlink"); setTimeout(() => openMachLink(t), 300); }
   if (ls.get("gl.steal", "")) { const t = ls.get("gl.steal", ""); ls.del("gl.steal"); setTimeout(() => openSteal(t), 300); }
   dskAfter();
-  privCard(); holdHint(); holdNote();
+  privCard(); holdHint(); holdNote(); pracBar();
   rvAuto(); moIni(); guideAuto();
 }
 /* NX3 A (Kyle 21 Dec 13:02; a friend asked for a short guide on each page, with Skip). The first visit to Today, Train,
@@ -4719,11 +4719,11 @@ function startPractice() {
 }
 function endPractice() { PRACTICE = false; PRAC.clear(); document.body.classList.remove("practice"); location.hash = "#today"; location.reload(); }
 function pracTick(k) { if (!PRACTICE || pracDone.has(k)) return; pracDone.add(k); pracBar(); }
-function pracBar() {
-  let el = $("pracbar"); if (!PRACTICE) { el?.remove(); return; }
-  if (!el) { el = document.createElement("div"); el.id = "pracbar"; document.body.append(el); }
+function pracBar() {   // #331 (Kyle 21 Dec 15:49, Steps card at top of Train): a card in the page, never a floating bar over the set rows
+  let el = $("pracbar"); if (!PRACTICE || route !== "train") { el?.remove(); return; }
+  if (!el || el.parentNode !== $("view")) { el?.remove(); el = document.createElement("section"); el.id = "pracbar"; el.className = "card"; $("view").prepend(el); }
   const all = pracSteps().every(([k]) => pracDone.has(k));
-  el.innerHTML = `<div class="pbhead"><b>Practice session</b><span>Nothing is saved. Use light weights.</span><button type="button" class="btn alt" data-act="pracend">${all ? "Done, start for real" : "End practice"}</button></div><ol>${pracSteps().map(([k, t]) => `<li class="${pracDone.has(k) ? "ok" : ""}">${pracDone.has(k) ? "✓ " : ""}${esc(t)}</li>`).join("")}</ol>`;
+  el.innerHTML = `<h2>Practice session</h2><p class="sub">Nothing is saved. Use light weights.</p><ol>${pracSteps().map(([k, t]) => `<li class="${pracDone.has(k) ? "ok" : ""}">${pracDone.has(k) ? "✓ " : ""}${esc(t)}</li>`).join("")}</ol><button type="button" class="btn alt full" data-act="pracend">${all ? "Done, start for real" : "End practice"}</button>`;
 }
 /* BS97: when the privacy page changes, Today shows one quiet line until it is read or closed. A new user (not set up yet)
    reads the page at sign-in, so the line is only for people who were here before the change. */
@@ -5263,6 +5263,7 @@ document.addEventListener("click", async ev => {
   if (act === "dtoday") { tDay = null; render(); return; }
   if (act === "moghostx") { ls.set("gl.moGhostX", dayKey(tDay)); b.closest(".mo-ghost")?.remove(); return; }
   if (act === "dprev" || act === "dnext") { tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
+  if (act === "tradd") { settings.styles = [...new Set([...(settings.styles || []), trType()[1]])]; saveSettings(); render(); return; }   // #294 (Kyle 21 Dec 16:01): Add button on the Train type card
   if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; curEx = 0; if (!trInPlan() || trCardio()) { settings.trMode = "lift"; saveSettings(); } return; }   // a planned session opens on Muscle, not on a type the plan has none of
   const fc = b.closest(".f .chips[data-col]");
   if (fc) { const was = b.classList.contains("on"); fc.querySelectorAll("button").forEach(z => z.classList.remove("on")); if (!was) b.classList.add("on"); queueCell(fc.dataset.col, was ? "" : b.dataset.v, fc.closest(".f")); return; }
@@ -6463,7 +6464,7 @@ const STYLE_ICON = {
 "iron": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M9,5V10C13.03,12.47 8.44,14.97 6,16V19H21V16C14.59,13.27 17.47,9 22,8V5H9M2,6C2.81,8.13 4.42,9.5 7,10V6H2Z\" /></svg>",
 "pump": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M3 18.34C3 18.34 4 7.09 7 3L12 4L11 7.09H9V14.25H10C12 11.18 16.14 10.06 18.64 11.18C21.94 12.71 21.64 17.32 18.64 19.36C16.24 21 9 22.43 3 18.34Z\"/></svg>",
 "grind": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><g><path d=\"M15 3H9V1H15V3M13 19C13 20.03 13.26 21 13.71 21.83C13.16 21.94 12.59 22 12 22C7.03 22 3 17.97 3 13S7.03 4 12 4C14.12 4 16.07 4.74 17.62 6L19.04 4.56C19.55 5 20 5.46 20.45 5.97L19.03 7.39C20.26 8.93 21 10.88 21 13C21 13.12 21 13.23 21 13.35C20.36 13.13 19.7 13 19 13C15.69 13 13 15.69 13 19M13 7H11V14H13V7M23 17.89L20.11 17.64L19 15L17.87 17.64L15 17.89L17.18 19.77L16.5 22.58L19 21.09L21.45 22.58L20.8 19.77L23 17.89Z\" /></g></svg>",
-"body": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"4\" r=\"2\"/><path d=\"M12 6v7M6 9l6 2 6-2M9 21l3-8 3 8\"/></svg>"
+"body": "<svg aria-hidden=\"true\" viewBox=\"-8 -8 410 370\" fill=\"currentColor\"><path fill-rule=\"evenodd\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linejoin=\"round\" d=\"M296 100l-38 3l-13 11l11 4l-38 8l-18 20l4 34l42 -3l23 -23l26 -53zM99 100l39 70l24 12l28 -2l5 -31l-11 -18l-47 -13l12 -4l-19 -14l-30 -1zM244 111l-19 -6l-3 -25l-23 11l-27 -10l-3 23l-19 8l36 14l-3 -30l14 33l14 -32l-2 29l35 -14zM78 9l-54 51l-22 44l52 44l41 8l11 39l32 48l-6 68l32 19l-24 -100l21 17l-11 -1l16 31l-10 -3l17 62l25 16l24 -18l15 -53l-9 -4l16 -31l-12 1l22 -18l-24 102l31 -20l-6 -65l35 -55l9 -35l41 -8l52 -48l-22 -39l-50 -50l-49 4l0 26l21 3l19 -11l24 57l31 6l-60 -2l-44 82l-26 12l-35 -1l1 11l29 16l-31 -8l1 16l28 18l-29 -8l0 17l27 17l-27 -8l0 18l24 17l-23 -8l-4 21l-5 -21l-21 9l23 -18l0 -18l-27 9l27 -18l0 -17l-29 8l29 -18l0 -16l-31 9l28 -17l2 -10l-36 0l-26 -13l-43 -81l-60 3l32 -8l23 -56l20 11l21 -5l-2 -25l-39 -6zM195 2l-25 12l-9 32l12 31l21 10l22 -6l17 -28l-9 -39l-22 -12zM295 100l-31 0l-18 14l10 4l-45 13l-12 20l4 27l29 4l25 -13l38 -69zM99 100l38 69l24 13l27 -1l7 -32l-11 -18l-47 -13l12 -4l-19 -14l-30 -1zM244 111l-19 -7l-4 -23l-23 10l-26 -10l-3 23l-18 7l35 15l-3 -30l14 32l14 -31l-2 29l34 -14zM78 9l-53 51l-23 44l53 44l40 8l11 40l33 50l-7 64l32 20l-24 -100l20 17l-10 -1l15 31l-9 -2l17 61l25 16l24 -17l15 -54l-8 -4l15 -31l-11 1l21 -18l-24 102l31 -21l-6 -64l35 -54l9 -36l41 -9l52 -47l-22 -40l-50 -49l-48 4l-1 26l21 3l19 -11l24 56l31 8l-60 -3l-44 81l-25 13l-36 -1l1 10l29 17l-31 -8l1 16l28 17l-29 -7l1 17l26 16l-27 -7l0 18l24 17l-23 -8l-4 21l-5 -21l-21 8l23 -17l0 -18l-27 8l26 -17l1 -17l-29 8l28 -18l1 -16l-31 8l29 -17l1 -10l-36 1l-26 -13l-43 -80l-59 2l30 -8l24 -56l20 11l21 -5l-2 -25l-38 -6zM131 203l22 17l-16 -2l-6 -13zM263 203l-7 14l-16 3l22 -17zM259 191l-17 22l17 -22zM134 190l19 22l-19 -21zM249 190l-13 15l13 -15zM145 190l15 14l-11 -1l-4 -12zM52 125l44 20l-44 -20zM343 124l-45 22l44 -22zM196 2l-26 12l-9 34l13 30l21 9l23 -7l15 -25l-8 -40l-23 -13z\"/></svg>"   // Kyle 21 Dec 16:02: the Body logo he chose (CL111 B, his own drawing in outline), traced from the card back logo set
 };
 const styleOf = k => STYLES.find(s => s[0] === k);
 const STYLE_CV_ORDER = ["power", "pump", "iron", "body", "engine", "grind"];   // red, orange, gold, green, cyan, purple
@@ -10537,7 +10538,7 @@ const TR_EMPTY = {
 };
 function trEmptyHeader() { const t = trType(); $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>Train</h1><div class="sub">${esc(t[2])} ${trInPlan() ? "has no screen yet" : "is not in your plan"}</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}</div>`; }
 function trEmptyHtml() { const t = trType(), e = TR_EMPTY[t[0]] || TR_EMPTY.grind;
-  return `<section class="card trempty"><i class="stic" style="color:${t[3]}">${STYLE_ICON[t[1]]}</i><h2>${trInPlan() ? `${esc(t[2])} has no session screen yet. Your sessions are under Muscle.` : `You have no ${esc(t[2])} training in your plan`}</h2><p class="sub">${e[0]}</p><p class="sub">${e[1]}</p><div class="tebtns">${e[2]}<button type="button" class="btn alt full" data-trsw="lift">Back to Muscle, your plan</button></div></section>`; }
+  return `<section class="card trempty"><i class="stic" style="color:${t[3]}">${STYLE_ICON[t[1]]}</i><h2>${trInPlan() ? `${esc(t[2])} has no session screen yet. Your sessions are under Muscle.` : `You have no ${esc(t[2])} training in your plan`}</h2><p class="sub">${e[0]}</p><p class="sub">${e[1]}</p><div class="tebtns">${trInPlan() ? "" : `<button type="button" class="btn full" data-act="tradd">Add ${esc(t[2])} to my plan</button>`}${e[2]}<button type="button" class="btn alt full" data-trsw="lift">Back to Muscle, your plan</button></div></section>`; }
 /* TT13 (Kyle 19 Dec 22:00, A-C yes, no new tab): the open type is a chip in the Train header, under the chat and You buttons
    (a line of its own made the sticky header 30 px taller and pushed set buttons under it). Tap it to change type: on a phone
    it opens the same menu as holding the Train tab; on a PC it moves to the type bar. Strength adds an SBD card to the header,
