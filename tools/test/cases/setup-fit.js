@@ -17,6 +17,16 @@ const { open, check } = require('../lib.js');
   check('the block builder keeps Upper/Lower/Push/Pull/Legs for upper priorities', b.join() === 'Upper,Lower,Push,Pull,Legs', b);
   const c = await h.ev('JSON.stringify(pbBuild(Object.assign(pbDefaults(), { days: 5, exp: "int", mins: 60, pri: ["Hamstrings + glutes", "Quads", "Back"], lay: "ulppl5" })).ses.map(s => s.name))');
   check('picking the upper-body choice in setup keeps it', JSON.parse(c)[0] === 'Upper', c);
+  // Kyle 21 Dec: a friend set up with LULUL could not change it; the builder now has a split pick on 5 days
+  const lay = l => h.ev(`JSON.stringify(pbBuild(Object.assign(pbDefaults(), { days: 5, exp: "int", mins: 60, pri: ["Glutes", "Quads", "Back"], lay: "${l}" })).ses.map(s => s.name))`).then(JSON.parse);
+  check('builder PPLUL pick: Push, Pull, Legs, Upper, Lower', (await lay('pplul5')).join() === 'Push,Pull,Legs,Upper,Lower', await lay('pplul5'));
+  check('builder ULPPL pick beats lower-led priorities', (await lay('ulppl5')).join() === 'Upper,Lower,Push,Pull,Legs', await lay('ulppl5'));
+  await h.ev('(pb = { o: Object.assign(pbDefaults(), { days: 5, lay: "lul5" }), plan: null }, location.hash = "#plan/build")'); await h.page.waitForTimeout(400);
+  check('builder shows the split row on 5 days with LULUL on', await h.ev('document.querySelector("[data-pb=lay] .on")?.textContent') === 'LULUL');
+  await h.page.click('[data-pb=lay] [data-v=pplul5]'); await h.page.waitForTimeout(200);
+  check('tapping PPLUL picks it', await h.ev('pb.o.lay') === 'pplul5' && await h.ev('document.querySelector("[data-pb=lay] .on")?.textContent') === 'PPLUL');
+  await h.page.click('[data-pb=days] [data-v="4"]'); await h.page.waitForTimeout(200);
+  check('no split row on 4 days', await h.ev('!document.querySelector("[data-pb=lay]")'));
   const first = (g, goals) => h.ev(`(ob = { gender: "${g}", goals: ${JSON.stringify(goals)} }, obFocusList()[0][0])`);
   // SG7 (Kyle 20 Dec): Balanced is suggested first for everyone; sex never sets the focus
   check('women: Balanced is suggested first', await first('female', ['muscle']) === 'balanced');

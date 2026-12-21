@@ -6531,6 +6531,7 @@ const SPLITS = {
   fb3: { days: 3, name: "Full body ×3", code: "FFF", why: "It trains every muscle three times a week." },
   ul4: { days: 4, name: "Upper / Lower", code: "ULUL", why: "It alternates upper and lower days, so each muscle is trained twice a week." },
   ulppl5: { days: 5, name: "Upper / Lower + Push / Pull / Legs", code: "ULPPL", why: "It trains each muscle about twice a week over five days." },
+  pplul5: { days: 5, name: "Push / Pull / Legs + Upper / Lower", code: "PPLUL", why: "The same five sessions as ULPPL, starting the week with push, pull and legs." },
   lul5: { days: 5, name: "Lower / Upper, 3 lower days", code: "LULUL", why: "It trains legs and glutes three times a week and the upper body twice." },
   ppl6: { days: 6, name: "Push / Pull / Legs ×2", code: "PPLPPL", why: "It trains every muscle twice over six days." }
 };
@@ -9943,6 +9944,7 @@ const PB_SPLITS = {
   3: [["Full body A", ["Chest", "Back", "Quads", "Shoulders", "Biceps", "Calves"]], ["Full body B", ["Back", "Hamstrings", "Chest", "Triceps", "Shoulders", "Abs"]], ["Full body C", ["Quads", "Glutes", "Chest", "Back", "Shoulders", "Biceps", "Triceps"]]],
   4: [["Upper 1", ["Chest", "Back", "Shoulders", "Biceps", "Triceps"]], ["Lower 1", ["Quads", "Hamstrings", "Glutes", "Calves", "Abs"]], ["Upper 2", ["Back", "Chest", "Shoulders", "Triceps", "Biceps"]], ["Lower 2", ["Hamstrings", "Quads", "Glutes", "Calves", "Abs"]]],
   5: [["Upper", ["Chest", "Back", "Shoulders", "Biceps", "Triceps"]], ["Lower", ["Quads", "Hamstrings", "Glutes", "Calves"]], ["Push", ["Chest", "Shoulders", "Triceps"]], ["Pull", ["Back", "Biceps", "Shoulders"]], ["Legs", ["Hamstrings", "Quads", "Glutes", "Calves", "Abs"]]],
+  "5P": [["Push", ["Chest", "Shoulders", "Triceps"]], ["Pull", ["Back", "Biceps", "Shoulders"]], ["Legs", ["Hamstrings", "Quads", "Glutes", "Calves", "Abs"]], ["Upper", ["Chest", "Back", "Shoulders", "Biceps", "Triceps"]], ["Lower", ["Quads", "Hamstrings", "Glutes", "Calves"]]],
   "5L": [["Lower 1", ["Quads", "Glutes", "Hamstrings", "Calves", "Abs"]], ["Upper 1", ["Chest", "Back", "Shoulders", "Biceps", "Triceps"]], ["Lower 2", ["Glutes", "Hamstrings", "Quads", "Calves"]], ["Upper 2", ["Back", "Chest", "Shoulders", "Triceps", "Biceps"]], ["Lower 3", ["Quads", "Glutes", "Hamstrings", "Abs"]]],
   6: [["Push 1", ["Chest", "Shoulders", "Triceps"]], ["Pull 1", ["Back", "Biceps", "Shoulders"]], ["Legs 1", ["Quads", "Hamstrings", "Glutes", "Calves"]], ["Push 2", ["Chest", "Shoulders", "Triceps", "Abs"]], ["Pull 2", ["Back", "Biceps", "Shoulders"]], ["Legs 2", ["Hamstrings", "Quads", "Glutes", "Calves", "Abs"]]]
 };
@@ -9990,6 +9992,10 @@ let pb = null;
 function pbDefaults() { const rank = pbPri(settings.priority).slice(0, 3), sv = ls.get("gl.pb", {}), o = Object.assign({ exp: "adv", days: 6, mins: 75, kit: "full", pri: rank.length ? rank : ["Chest", "Back", "Quads"], inj: [], weeks: 9 }, sv, { rk: 1 });
   if (!sv.rk && rank.length) o.pri = rank;   // priorities saved before 19 Dec are old labels: the setup ranking wins
   o.pri = pbPri(o.pri).slice(0, 3); if (settings.issues) o.inj = settings.issues.slice(); o.days = Math.max(1, Math.min(6, o.days)); return o; }
+// 5-day split: the one picked in setup or in the builder, else lower-led priorities give LULUL (Kyle 21 Dec: a friend who
+// set up before the split page could not change it after)
+const PB_LAYS = [["ulppl5", "ULPPL"], ["pplul5", "PPLUL"], ["lul5", "LULUL"]];
+const pbLay = o => PB_LAYS.some(l => l[0] === o.lay) ? o.lay : lowerLead(pbPri(o.pri)) ? "lul5" : "ulppl5";
 function pbGcred(cred, g) { return Math.max(...PB_GROUPS[g].map(k => cred[k] || 0)); }
 function pbBuild(o) {
   const lib = libList(), avoid = new Set(settings.avoid || []), warn = [];
@@ -9997,7 +10003,7 @@ function pbBuild(o) {
   const vol = PB_VOL[o.exp];
   const peak = Object.fromEntries(Object.keys(PB_GROUPS).map(g => [g, priG.has(g) ? vol.pri : PB_LOW.includes(g) ? vol.low : vol.grow]));
   // sessions; priority groups to 3x a week on 4+ days, 2x on 2-3 days (§1.6: 2-3 sessions for 12-24 weekly sets)
-  const ses = PB_SPLITS[o.days === 5 && (o.lay === "lul5" || (o.lay !== "ulppl5" && lowerLead(pri))) ? "5L" : o.days].map(([n, gs]) => ({ name: n, groups: gs.slice(), base: new Set(gs) }));
+  const ses = PB_SPLITS[o.days === 5 ? { lul5: "5L", pplul5: "5P" }[pbLay(o)] || 5 : o.days].map(([n, gs]) => ({ name: n, groups: gs.slice(), base: new Set(gs) }));
   // §1.6: frequency spreads the weekly sets: 1-2 sessions for up to ~12 weekly sets, 2-3 for 12-24, so 3x only above 12
   for (const g of priG) {
     let f = ses.filter(s => s.groups.includes(g)).length;
@@ -10128,6 +10134,7 @@ function viewBuilder() {
   let h = `<section class="card"><h2>Build a new block</h2><p class="sub">Your answers build a full block: weekly sets per muscle, exercises from your Library and the app's exercise list, a ramp to the peak and a deload.${rows.length ? " Same rules as your current plan." : ""}</p>
     <div class="pbq"><label>Training age</label>${ch("exp", [["new", "Under 1 yr"], ["int", "1–3 yrs"], ["adv", "3+ yrs"]])}</div>
     <div class="pbq"><label>Days a week</label>${ch("days", [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]])}</div>
+    ${o.days === 5 ? `<div class="pbq"><label>Split <span class="u">${esc(SPLITS[pbLay(o)].name)}. ${esc(SPLITS[pbLay(o)].why)}</span></label><div class="chips eq" style="--n:3" data-pb="lay">${PB_LAYS.map(([v, l]) => `<button type="button" data-v="${v}" class="${pbLay(o) === v ? "on" : ""}" aria-pressed="${pbLay(o) === v}">${l}</button>`).join("")}</div></div>` : ""}
     <div class="pbq"><label>Minutes a session</label>${ch("mins", [[45, "45"], [60, "60"], [75, "75"], [90, "90"]])}</div>
     <div class="pbq"><label>Equipment</label>${ch("kit", Object.entries(KITS), false, 2)}</div>
     <div class="pbq"><label>Priority muscles <span class="u">up to 3, in the order you pick them</span></label>${ch("pri", OB_MUSCLES.map(m => [m, o.pri.includes(m) ? `${o.pri.indexOf(m) + 1}. ${m}` : m]), true)}</div>
