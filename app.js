@@ -2354,6 +2354,9 @@ document.addEventListener("click", ev => {
 const MODORD = ["LP", "SH", "DS", "RP", "BFR"];
 let modFor = null;   // Log row number of the exercise the drawer is open for
 let modMorph = null, modN0 = 0;   // modMorph {r, dir "in"|"out"}: play the badge merge on that card once; modN0 = badges when the drawer opened
+// modTags0 = the badge row as it looked when the drawer opened: each toggle redraws the card behind the drawer, so at close
+// the card already shows the new badges and the removed ones would never be seen leaving
+let modTags0 = "";
 // Kyle 17 Dec 18:21: a superset split with "Too far apart" is not a superset any more: no SS modifier, no superset badge credit
 const ssLive = x => { const l = ssOf(x); return !!l && rows.some(y => y !== x && y.week === x.week && y.day === x.day && ssOf(y) === l && ssJoined(x, y)); };
 const modCount = x => modsOf(x.name).length;
@@ -2390,7 +2393,9 @@ async function setMods(x, on) {
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-act=modclose]")) { ev.stopImmediatePropagation(); $("modsheet")?.classList.remove("on");
     const x = rows.find(y => y.r === modFor), n = x ? modCount(x) : 0; modFor = null;
-    if (x && route === "train" && (n >= 3) !== (modN0 >= 3)) { modMorph = { r: x.r, dir: n >= 3 ? "in" : "out" }; const c = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (c) { const was = c.querySelector(".tags")?.innerHTML; c.outerHTML = card(x, rows.indexOf(x)); const tg = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .tags`); if (modMorph.dir === "in") mergeFx(tg); else if (was) unmergeFx(tg, was); } modMorph = null; }
+    if (x && route === "train") { const i = rows.indexOf(x), c = document.querySelector(`.card[data-i="${i}"]`), was = modTags0, gone = n < modN0 && modN0 >= 3;
+      if (c && ((n >= 3) !== (modN0 >= 3) || gone)) { modMorph = { r: x.r, dir: n >= 3 && modN0 < 3 ? "in" : "out" }; c.outerHTML = card(x, i); const tg = document.querySelector(`.card[data-i="${i}"] .tags`);
+        if (modMorph.dir === "in") mergeFx(tg); else if (was) unmergeFx(tg, was); } modMorph = null; }
     return; }
   const e1 = ev.target.closest("[data-act=exsave],[data-act=exset]");
   if (e1) { ev.stopImmediatePropagation(); const x = rows.find(y => y.r === modFor); if (x) setEx(x, e1.dataset.act === "exsave" ? $("exIn").value : e1.dataset.v); return; }
@@ -2398,7 +2403,7 @@ document.addEventListener("click", ev => {
   if (t) { ev.stopImmediatePropagation(); const x = rows.find(y => y.r === modFor); if (!x) return; const on = modsOf(x.name), k = t.dataset.k; setMods(x, on.includes(k) ? on.filter(q => q !== k) : [...on, k]); return; }
   const m = ev.target.closest("[data-a=mods]"); if (!m) return;
   const c = m.closest(".card[data-i]"); if (!c) return; ev.stopImmediatePropagation();
-  modFor = rows[+c.dataset.i].r; modN0 = modCount(rows[+c.dataset.i]); modsDrawer();
+  modFor = rows[+c.dataset.i].r; modN0 = modCount(rows[+c.dataset.i]); modTags0 = c.querySelector(".tags")?.innerHTML || ""; modsDrawer();
 });
 /* plate calculator: barbell exercises with a bar weight set in Plan > Machines */
 /* plates: the sizes this person's gym has (settings.plates; gyms differ, many have no 25 kg plates), and how they
@@ -4820,49 +4825,70 @@ document.addEventListener("toggle", ev => {
    Where the browser has no view transitions, or with reduced motion, the look changes at once. */
 // Badge merge, "chain reaction": the labels stand at full size, then one after the other each label rumbles, is pulled into
 // itself and lands as an icon tile. Script-driven, so the start state is the real label on every browser.
-// Badge unfold, "crumble then spring out" (Kyle 14 Dec, the smoother 1b): the tiles shake, the removed ones crumble into
-// falling bits while their gap closes, and the ones that stay spring back out into full labels, one after the other.
+// Badge unfold after modifiers are removed (RW124, Kyle 21 Dec: change it). The row starts as it was when the drawer opened.
+// The removed tiles leave and their gap closes; if fewer than 3 are left, the ones that stay open into full labels.
+// MB_OUT picks the look while Kyle marks RW124: A pop and unroll, B drop and open together, C flip over, D the old crumble.
+let MB_OUT = "A";
 function unmergeFx(tags, oldHTML) {
   if (!tags || reduceMotion || !tags.animate) return;
-  const newHTML = tags.innerHTML, key = b => [...b.classList].find(c => /^mb-/.test(c));
-  const nb = [...tags.querySelectorAll(".mb")]; if (!nb.length) return;
-  const W = {}, cs0 = getComputedStyle(nb[0]); nb.forEach(b => W[key(b)] = b.offsetWidth);
-  const lbBg = cs0.backgroundColor, lbBd = cs0.borderTopColor;
+  const newHTML = tags.innerHTML, key = b => [...b.classList].find(c => /^mb-/.test(c)), toTiles = tags.classList.contains("compact");
+  const nb = [...tags.querySelectorAll(".mb")], W = {}; nb.forEach(b => W[key(b)] = b.offsetWidth);
+  const cs0 = nb[0] && getComputedStyle(nb[0]), lbBg = cs0 ? cs0.backgroundColor : "", lbBd = cs0 ? cs0.borderTopColor : "";
   tags.innerHTML = oldHTML; tags.classList.add("compact"); tags.style.position = "relative"; tags.style.contain = "layout";
   const bs = [...tags.querySelectorAll(".mb")], stay = bs.filter(b => key(b) in W), go = bs.filter(b => !(key(b) in W));
-  let ended = false; const end = () => { if (ended) return; ended = true; if (tags.isConnected) { tags.getAnimations({ subtree: true }).forEach(a => a.cancel()); tags.innerHTML = newHTML; tags.classList.remove("compact"); tags.style.position = ""; tags.style.contain = ""; } };
-  const T = (x, y, r) => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${r.toFixed(1)}deg)`;
-  const rum = []; for (let j = 0; j < 9; j++) { const g = (j + 1) / 9, sg = j % 2 ? 1 : -1; rum.push({ transform: T(sg * 1.8 * g, ((j % 3) - 1) * .9 * g, sg * 2 * g) }); } rum.push({ transform: "none" });
+  let ended = false; const end = () => { if (ended) return; ended = true; if (tags.isConnected) { tags.getAnimations({ subtree: true }).forEach(a => a.cancel()); tags.innerHTML = newHTML; tags.classList.toggle("compact", toTiles); tags.style.position = ""; tags.style.contain = ""; } };
+  const L = MB_OUT, col = b => getComputedStyle(b).getPropertyValue("--c").trim() || "#555", live = () => tags.isConnected && !ended;
+  const close = (b, d, ms) => b.animate([{ width: b.offsetWidth + "px", marginRight: "0px" }, { width: "0px", marginRight: "-8px", padding: "0px", borderWidth: "0px", boxShadow: "none" }], { duration: ms, delay: d, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+  // a staying tile opens into its label: the box grows to the label's width while the colour drains and the word slides in
+  const open = (b, d, ms, ease, over) => { const w = W[key(b)], c = col(b), t = b.querySelector(".mbt"); setTimeout(() => b.style.setProperty("--ic", c), d + ms * .4);   // the icon stays white on the colour, then takes the colour once the box is light
+    const sh = getComputedStyle(b).boxShadow, sh0 = sh.replace(/-?\d+(\.\d+)?px/g, "0px"), k = [{ width: "30px", height: "30px", borderRadius: "7px", background: c, borderColor: c, boxShadow: sh }];
+    if (over) k.push({ width: w * 1.05 + "px", height: "26px", borderRadius: "4px", background: lbBg, borderColor: lbBd, boxShadow: sh0, offset: .7 });
+    k.push({ width: w + "px", height: "26px", borderRadius: "4px", background: lbBg, borderColor: lbBd, boxShadow: sh0 });
+    b.animate(k, { duration: ms, delay: d, easing: ease, fill: "forwards" });
+    if (t) t.animate([{ maxWidth: "0px", opacity: 0, paddingLeft: "0px" }, { maxWidth: "220px", opacity: 0, paddingLeft: "5px", offset: .35 }, { maxWidth: "220px", opacity: 1, paddingLeft: "5px" }], { duration: ms, delay: d, easing: "ease-out", fill: "forwards" }); };
+  const toLabels = () => { go.forEach(b => b.remove()); stay.forEach(b => b.classList.add("tile")); tags.classList.remove("compact"); };   // the closed gaps go first: label rows use a 6 px gap, not 8
+  const after = ms => setTimeout(() => { if (live()) { haptic(); end(); } }, ms);
   setTimeout(() => {
-    if (!tags.isConnected) return;
-    bs.forEach(b => b.animate(rum, { duration: 380, easing: "linear" }));
-    setTimeout(() => {
-      if (!tags.isConnected) return;
+    if (!live()) return;
+    if (L === "A") {   // A pop and unroll: each removed tile swells, pops into six dots of its colour, and the row closes; then the rest unroll left to right
       const rt = tags.getBoundingClientRect();
-      go.forEach((b, j) => setTimeout(() => {
-        const r = b.getBoundingClientRect(), col = getComputedStyle(b).getPropertyValue("--c").trim() || "#555";
-        b.style.visibility = "hidden";
-        for (let i = 0; i < 16; i++) { const p = document.createElement("i"), z = 3 + (i % 3) * 2; p.className = "mbbit"; p.style.cssText = `width:${z}px;height:${z}px;background:${col};left:${r.left - rt.left + Math.random() * (r.width - z)}px;top:${r.top - rt.top + Math.random() * (r.height - z)}px`; tags.appendChild(p);
-          const dx = (Math.random() - .5) * 26, rr = (Math.random() - .5) * 300;
-          p.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx * .4}px,-6px) rotate(${rr * .2}deg)`, offset: .15 }, { transform: `translate(${dx}px,46px) rotate(${rr}deg)`, opacity: 0 }], { duration: 900 + Math.random() * 260, delay: i * 16, easing: "cubic-bezier(.45,0,.8,.7)", fill: "both" }).finished.catch(() => {}).then(() => p.remove()); }
-        setTimeout(() => b.animate([{ width: b.offsetWidth + "px", marginRight: "0px" }, { width: "0px", marginRight: "-8px", padding: "0px", borderWidth: "0px" }], { duration: 560, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" }), 90);
-      }, j * 130));
-      setTimeout(() => {
-        if (!tags.isConnected) return;
-        stay.forEach(b => b.classList.add("tile")); tags.classList.remove("compact");
-        stay.forEach((b, i) => setTimeout(() => {
-          if (!b.isConnected) return;
-          const w = W[key(b)], col = getComputedStyle(b).getPropertyValue("--c").trim() || "#555", t = b.querySelector(".mbt");
-          b.style.setProperty("--ic", col); haptic();
-          b.animate([{ width: "30px", height: "30px", borderRadius: "7px", background: col, borderColor: col, transform: "scale(.85)" }, { width: w * 1.04 + "px", height: "26px", borderRadius: "4px", background: lbBg, borderColor: lbBd, transform: "none", offset: .62 }, { width: w + "px", height: "26px", borderRadius: "4px", background: lbBg, borderColor: lbBd, transform: "none" }], { duration: 700, easing: "cubic-bezier(.3,1.12,.45,1)", fill: "forwards" });
-          if (t) t.animate([{ maxWidth: "0px", opacity: 0, paddingLeft: "0px" }, { maxWidth: "220px", opacity: 0, paddingLeft: "5px", offset: .3 }, { maxWidth: "220px", opacity: 1, paddingLeft: "5px" }], { duration: 650, easing: "cubic-bezier(.25,.8,.35,1)", fill: "forwards" });
-          if (i === stay.length - 1) setTimeout(end, 760);
-        }, i * 150));
-        if (!stay.length) setTimeout(end, 1000);
-      }, 260);
-    }, 380);
-  }, 700);
-  setTimeout(end, 5500);   // safety: the final labels are always put back
+      go.forEach((b, j) => { const d = j * 90, r = b.getBoundingClientRect(), c = col(b);
+        b.animate([{ transform: "none", opacity: 1 }, { transform: "scale(1.18)", opacity: 1, offset: .35 }, { transform: "scale(0)", opacity: 0 }], { duration: 260, delay: d, easing: "ease-in", fill: "forwards" });
+        for (let i = 0; i < 6; i++) { const p = document.createElement("i"), a = i / 6 * Math.PI * 2 + .4; p.className = "mbbit"; p.style.cssText = `width:5px;height:5px;border-radius:50%;background:${c};left:${r.left - rt.left + r.width / 2 - 2.5}px;top:${r.top - rt.top + r.height / 2 - 2.5}px`; tags.appendChild(p);
+          p.animate([{ transform: "scale(.4)", opacity: 0 }, { transform: "scale(1)", opacity: 1, offset: .2 }, { transform: `translate(${Math.cos(a) * 22}px,${Math.sin(a) * 22}px) scale(.3)`, opacity: 0 }], { duration: 420, delay: d + 150, easing: "cubic-bezier(.2,.8,.4,1)", fill: "both" }).finished.catch(() => {}).then(() => p.remove()); }
+        close(b, d + 200, 260); });
+      const t0 = go.length * 90 + 380; if (toTiles) return after(t0);
+      setTimeout(() => { if (!live()) return; toLabels(); stay.forEach((b, i) => open(b, i * 90, 440, "cubic-bezier(.25,.9,.35,1)", true)); after(stay.length * 90 + 460); }, t0);
+    } else if (L === "B") {   // B drop and open together: the removed tiles drop out of the row, then every tile that stays opens at once
+      go.forEach((b, j) => { const s = j % 2 ? 1 : -1;
+        b.animate([{ transform: "none", opacity: 1 }, { transform: `translateY(16px) rotate(${s * 14}deg) scale(.8)`, opacity: 0 }], { duration: 300, easing: "cubic-bezier(.5,0,.9,.6)", fill: "forwards" });
+        close(b, 160, 280); });
+      const t0 = go.length ? 460 : 0; if (toTiles) return after(t0);
+      setTimeout(() => { if (!live()) return; toLabels(); stay.forEach(b => open(b, 0, 380, "cubic-bezier(.3,0,.2,1)", false)); after(400); }, t0);
+    } else if (L === "C") {   // C flip over: removed tiles turn edge-on and are gone; each tile that stays turns over and lands as its label
+      go.forEach((b, j) => { b.animate([{ transform: "perspective(200px) rotateY(0)", opacity: 1 }, { transform: "perspective(200px) rotateY(90deg)", opacity: .4 }], { duration: 200, delay: j * 80, easing: "ease-in", fill: "forwards" }); close(b, j * 80 + 180, 240); });
+      const t0 = go.length * 80 + 420; if (toTiles) return after(t0);
+      setTimeout(() => { if (!live()) return; toLabels();
+        stay.forEach((b, i) => { b.animate([{ transform: "perspective(200px) rotateY(0)" }, { transform: "perspective(200px) rotateY(90deg)" }], { duration: 150, delay: i * 110, easing: "ease-in", fill: "forwards" });
+          setTimeout(() => { if (!live()) return;
+            open(b, 0, 300, "cubic-bezier(.2,.8,.3,1)", false); b.animate([{ transform: "perspective(200px) rotateY(-90deg)" }, { transform: "perspective(200px) rotateY(0)" }], { duration: 260, easing: "cubic-bezier(.2,.9,.3,1.15)", fill: "forwards" }); }, i * 110 + 150); });
+        after(stay.length * 110 + 460); }, t0);
+    } else {   // D the old crumble (14 Dec): the tiles shake, the removed ones crumble into falling bits, the rest spring back out one by one
+      const T = (x, y, r) => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${r.toFixed(1)}deg)`;
+      const rum = []; for (let j = 0; j < 9; j++) { const g = (j + 1) / 9, sg = j % 2 ? 1 : -1; rum.push({ transform: T(sg * 1.8 * g, ((j % 3) - 1) * .9 * g, sg * 2 * g) }); } rum.push({ transform: "none" });
+      bs.forEach(b => b.animate(rum, { duration: 380, easing: "linear" }));
+      setTimeout(() => { if (!live()) return; const rt = tags.getBoundingClientRect();
+        go.forEach((b, j) => setTimeout(() => { if (!live()) return; const r = b.getBoundingClientRect(), c = col(b); b.style.visibility = "hidden";
+          for (let i = 0; i < 16; i++) { const p = document.createElement("i"), z = 3 + (i % 3) * 2; p.className = "mbbit"; p.style.cssText = `width:${z}px;height:${z}px;background:${c};left:${r.left - rt.left + Math.random() * (r.width - z)}px;top:${r.top - rt.top + Math.random() * (r.height - z)}px`; tags.appendChild(p);
+            const dx = (Math.random() - .5) * 26, rr = (Math.random() - .5) * 300;
+            p.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx * .4}px,-6px) rotate(${rr * .2}deg)`, offset: .15 }, { transform: `translate(${dx}px,46px) rotate(${rr}deg)`, opacity: 0 }], { duration: 900 + Math.random() * 260, delay: i * 16, easing: "cubic-bezier(.45,0,.8,.7)", fill: "both" }).finished.catch(() => {}).then(() => p.remove()); }
+          close(b, 90, 560); }, j * 130));
+        const t0 = go.length * 130 + 260; if (toTiles) return after(t0 + 500);
+        setTimeout(() => { if (!live()) return; toLabels(); stay.forEach((b, i) => open(b, i * 150, 700, "cubic-bezier(.3,1.12,.45,1)", true)); after(stay.length * 150 + 720); }, t0);
+      }, 380);
+    }
+  }, L === "D" ? 700 : 450);   // the drawer needs .42 s to slide away
+  setTimeout(end, 5500);   // safety: the final row is always put back
 }
 function mergeFx(tags) {
   if (!tags) return;

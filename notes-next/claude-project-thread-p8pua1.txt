@@ -1,0 +1,1 @@
+Removing several modifiers on Train now shows the removed badges leave before the others open into labels.
