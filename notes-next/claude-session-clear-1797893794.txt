@@ -1,0 +1,1 @@
+Clearing the last set of a session now clears its pause too, the Resume button fits, and Session tools shows Resume while paused.
