@@ -3656,7 +3656,7 @@ const RV_MF = [
   ["levelup", "Level Up", "Beat last week's load or reps on one main lift, at the same effort, this week.", "up", "#C77700", ["strength", "muscle"]],
   ["stretch", "Stretch Seeker", "Hold stretches for 10 minutes this week for each area you want to loosen.", "stretch", "#1F9AA8", ["mobility"]]];
 // Clear Head (alcohol) and Caffeine Curfew are for adults only (Fuel 24A.20: no caffeine prompts under 18); the others follow the goals picked in setup or Me
-const rvOk = k => !["alcohol", "caffeine"].includes(k) || !u18();
+const rvOk = k => !["alcohol", "caffeine"].includes(k) || !(u18() || (k === "caffeine" && calmMode()));   // #309: Hide weight and calories hides caffeine too
 const rvExtra = () => { const gs = settings.goals || []; return RV_MF.filter(m => rvOk(m[0]) && (!m[5] || m[5].some(g => gs.includes(g)))).map(m => "mf:" + m[0]); };
 function rvMission(f) {
   const mf = /^mf:(.+)$/.exec(f), x = mf && RV_MF.find(m => m[0] === mf[1]); if (x) return x.slice(1, 5);
