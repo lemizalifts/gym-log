@@ -20,6 +20,11 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   const b64s = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'friend-log-shared-strings.xlsx')).toString('base64');   // saved by LibreOffice: text in sharedStrings.xml, as Excel saves it
   const r2 = JSON.parse(await h.ev(`(async () => { await importHistory(new File([Uint8Array.from(atob("${b64s}"), c => c.charCodeAt(0))], "b.xlsx")); return JSON.stringify(window.__rows); })()`)) || [];
   check('shared-text Excel file reads the same sets', r2.length === 4 && r2.every((x, k) => x[0] === r[k][0] && x[4] === r[k][4] && x[7] === r[k][7]), r2.map(x => x.slice(0, 9)));
+  for (const [f, what] of [['friend-log-x-prefix.xlsx', 'tags with an x: prefix'], ['friend-log-1904.xlsx', 'a workbook that counts dates from 1904 (old Mac Excel)']]) {
+    const b = fs.readFileSync(path.join(__dirname, '..', 'fixtures', f)).toString('base64');
+    const r3 = JSON.parse(await h.ev(`(async () => { window.__rows = null; await importHistory(new File([Uint8Array.from(atob("${b}"), c => c.charCodeAt(0))], "${f}")); return JSON.stringify(window.__rows); })()`)) || [];
+    check(what + ' reads the same sets and dates', r3.length === 4 && r3.every((x, k) => x[0] === r[k][0] && x[4] === r[k][4]), r3.map(x => x.slice(0, 5)));
+  }
   const old = await h.ev(`(async () => { await importHistory(new File(["x"], "old.xls")); return histMsg; })()`);
   check('an old .xls asks for .xlsx or CSV', /save it as \.xlsx or CSV/i.test(old), old);
   const bad = await h.ev(`(async () => { await importHistory(new File([new Uint8Array([0x50, 0x4b, 1, 2])], "broken.xlsx")); return histMsg; })()`);

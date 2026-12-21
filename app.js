@@ -6724,15 +6724,16 @@ async function histXlsx(file) {
 async function xlsxTabs(file) {
   const ff = await loadFflate(), z = ff.unzipSync(new Uint8Array(await file.arrayBuffer()));
   const xml = n => z[n] ? new DOMParser().parseFromString(ff.strFromU8(z[n]), "application/xml") : null;
-  const tags = (d, t) => d ? [...d.getElementsByTagName(t)] : [], txt = el => tags(el, "t").map(t => t.textContent).join("");
+  const tags = (d, t) => d ? [...d.getElementsByTagNameNS("*", t)] : [], txt = el => tags(el, "t").map(t => t.textContent).join("");   // any prefix: <row> and <x:row>
   const ss = tags(xml("xl/sharedStrings.xml"), "si").map(txt), st = xml("xl/styles.xml"), fmt = {};
   tags(st, "numFmt").forEach(f => fmt[f.getAttribute("numFmtId")] = f.getAttribute("formatCode") || "");
   const isDate = tags(tags(st, "cellXfs")[0], "xf").map(x => { const id = +x.getAttribute("numFmtId"); return (id >= 14 && id <= 17) || id === 22 || /[dy]/i.test(String(fmt[id] || "").replace(/"[^"]*"|\[[^\]]*\]/g, "")); });
-  const serial = v => { const d = new Date(Math.round((v - 25569) * 864e5)).toISOString(); return d.slice(0, 10) + (v % 1 ? " " + d.slice(11, 16) : ""); };
+  const d1904 = tags(xml("xl/workbook.xml"), "workbookPr").some(w => /^(1|true)$/.test(w.getAttribute("date1904") || ""));   // old Mac Excel counts days from 1904
+  const serial = v => { if (d1904) v += 1462; const d = new Date(Math.round((v - 25569) * 864e5)).toISOString(); return d.slice(0, 10) + (v % 1 ? " " + d.slice(11, 16) : ""); };
   const colOf = ref => [...String(ref).replace(/\d/g, "")].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
   const rel = {}; tags(xml("xl/_rels/workbook.xml.rels"), "Relationship").forEach(r => rel[r.getAttribute("Id")] = r.getAttribute("Target") || "");
   return tags(xml("xl/workbook.xml"), "sheet").map(sh => {
-    const tg = rel[sh.getAttribute("r:id")] || "", rows = [];
+    const tg = rel[sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || sh.getAttribute("r:id")] || "", rows = [];
     tags(xml(tg.startsWith("/") ? tg.slice(1) : "xl/" + tg), "row").forEach(r => {
       const out = []; let c0 = -1;
       for (const c of tags(r, "c")) {
@@ -9450,14 +9451,14 @@ async function pickSheet(ids, title, opt = {}) {
   });
 }
 const GSHEET = "application/vnd.google-apps.spreadsheet";
-// every file type Google Sheets can import: .xlsx .xlsm .xltx .xltm .xls .xlt .ods .csv .tsv .tab .txt
+// every file type Drive can copy as a Google Sheet: .xlsx .xlsm .xltx .xltm .xls .xlt .ods .csv .tsv (a .txt becomes a Google Doc, so it is left out)
 const XL_TYPES = ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel.sheet.macroEnabled.12",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.template", "application/vnd.ms-excel.template.macroEnabled.12", "application/vnd.ms-excel",
-  "application/vnd.oasis.opendocument.spreadsheet", "text/csv", "text/tab-separated-values", "text/plain"];
+  "application/vnd.oasis.opendocument.spreadsheet", "text/csv", "text/tab-separated-values"];
 // Drive copies the file and converts it to a Google Sheet. The original file stays as it is. drive.file allows it, because the user picked the file.
 async function xlCopy(doc) {
   setupSay("Converting your Excel file to a Google Sheet…");
-  const name = String(doc.name || "Training sheet").replace(/\.(xlsx|xlsm|xltx|xltm|xls|xlt|ods|csv|tsv|tab|txt)$/i, "") + " (Gym Nut)";
+  const name = String(doc.name || "Training sheet").replace(/\.(xlsx|xlsm|xltx|xltm|xls|xlt|ods|csv|tsv|tab)$/i, "") + " (Gym Nut)";
   let r;
   try { r = await gfetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(doc.id) + "/copy?fields=id,mimeType", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, mimeType: GSHEET }) }); }
   catch (e) { throw new Error("The app could not convert that file" + (e && e.msg ? ` (${e.msg})` : e && e.code === "auth" ? " (Google refused access to it)" : "") + ". " + XLSX_TIP); }
