@@ -938,7 +938,10 @@ const rvAutoLine = w => { const a = (ls.get("gl.rvauto", {}) || {})[w]; return a
 
 /* ================= shared header ================= */
 const initials = () => (settings.name || "Me").split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join("").toUpperCase();   // [...w]: an emoji is one character, not half of one
-const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="Me and settings"><span class="mo-ini">${esc(initials())}</span></button></div>`;
+/* NX2 B (Kyle 21 Dec 13:02): a friend did not know the round letter button opens settings. A small cogwheel (8 teeth, not a
+   sun) sits on its corner. */
+const COG_BADGE = `<span class="avcog" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" fill-rule="evenodd" d="M20.4 12.8L23.1 14.3L21.4 18.2L18.5 17.4L17.4 18.5L18.2 21.4L14.3 23.1L12.8 20.4L11.2 20.4L9.7 23.1L5.8 21.4L6.6 18.5L5.5 17.4L2.6 18.2L0.9 14.3L3.6 12.8L3.6 11.2L0.9 9.7L2.6 5.8L5.5 6.6L6.6 5.5L5.8 2.6L9.7 0.9L11.2 3.6L12.8 3.6L14.3 0.9L18.2 2.6L17.4 5.5L18.5 6.6L21.4 5.8L23.1 9.7L20.4 11.2ZM15.3 12A3.3 3.3 0 1 0 8.7 12A3.3 3.3 0 1 0 15.3 12Z"/></svg></span>`;
+const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="Me and settings"><span class="mo-ini">${esc(initials())}</span>${COG_BADGE}</button></div>`;
 /* feedback (roadmap 35): a note with the screen and version, appended to the Feedback tab; kept on the phone if offline */
 function screenName() { const r = (ls.get("gl.preview") ? "[preview] " : "") + route + (subRoute ? "/" + subRoute : ""); if (route === "train") { const x = (slides(dayRows(week, day))[curEx] || [])[0]; return r + " · " + (week === 0 ? "Intro" : "W" + week) + " " + day + (x ? " · " + nice(x.plain) : ""); } return r; }
 /* feedback kinds: pre-sorted so each report goes to the right fix (sent as the Kind column) */
@@ -1227,7 +1230,7 @@ function viewToday() {
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
   let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${!pcode && isToday && !(p && p.pre) ? restCardioLine() : ""}${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Short session on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use a short session</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
     ${tl ? "" : `<div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>`}${isToday && pcode && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
-  const lead = privacyLine() + (isToday ? dobLine() : "") + pracOffer() + (isToday && !(p && p.pre) ? greetLine() + moGhost(i) : "");   // BS73: offered once, on first use. TD1 (lab 2): greeting
+  const lead = privacyLine() + (isToday ? dobLine() : "") + pracOffer() + (isToday && !(p && p.pre) ? (tl ? "" : greetLine()) + moGhost(i) : "");   // BS73: offered once, on first use. TD1 greeting; NX1 B (Kyle 21 Dec): not on the phone, Today was too busy there (the PC headline D36 stays)
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
     <div class="ready">Your first session is ${esc(fmtDate(start))}. Until then there is nothing to do. Look around, and log a check-in below if you like.</div></div></div></section>`;
   const notes = todayNotes(i, isToday), noteRows = k => tl ? notes.rows.filter(x => x[0] === k).map(tnoteRow).join("") : "";
@@ -1262,12 +1265,10 @@ function viewToday() {
   if (!tl) h = lead + planH + SECS.map(([k]) => secH[k] || "").join("");
   else {
     const nowK = !isToday ? "" : hr < 11 ? "morning" : hr < 19 ? "session" : "day";
-    const ring = (k, label, n, tot, txt) => `<div class="c-${k}">${tRing(n, tot)}<span><b>${label}</b><em>${txt || n + " of " + tot}</em></span></div>`;
-    const rings = [secH.morning ? ring("morning", "Morning", ...secCount(i, "morning")) : "", pcode ? ring("session", "Session", sdone ? 1 : 0, 1, sdone ? "Done" : "To do") : "", secH.training ? ring("training", "Training", ...secCount(i, "training")) : "", secH.day ? ring("day", "Food", ...secCount(i, "day")) : ""].join("");
+    /* NX1 B (Kyle 21 Dec 13:02, a friend found Today busy): the ring row above the timeline is gone; it showed the same four counts as the timeline */
     const fin = k => k === "session" ? (pcode ? sdone : allDone) : (([n, t]) => t > 0 && n === t)(secCount(i, k));   // Kyle 19 Dec: a step's dot is filled when that step is done, hollow until then
     const node = (k, time, body) => body ? `<div class="tnode c-${k}${k === nowK ? " now" : ""}${fin(k) ? " done" : ""}" data-node="${k}"><div class="tdot"></div><div class="ttime">${time}${k === nowK ? " · now" : ""}</div><div class="tslot">${body}</div></div>` : "";
-    h = lead + `<div class="tprog" role="img" aria-label="Today's progress: ${parts.filter(q => q[1]).length} of ${parts.length} parts done"><div class="tprogr${(rings.match(/class="c-/g) || []).length < 3 ? " few" : ""}">${rings}</div></div>
-      <div class="tline">${node("morning", "Morning", secH.morning)}${node("session", pcode ? "Session" : "Plan", planH)}${node("training", "After the session", secH.training)}${node("day", "Evening", (secH.day || "") + notes.card)}</div>`;
+    h = lead + `<div class="tline">${node("morning", "Morning", secH.morning)}${node("session", pcode ? "Session" : "Plan", planH)}${node("training", "After the session", secH.training)}${node("day", "Evening", (secH.day || "") + notes.card)}</div>`;
   }
   $("view").innerHTML = h; wkGoalPop();
   if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => { dayStamp(); celebrate(document.querySelector(".plancard"), 46, true); }, 350); }
@@ -1580,8 +1581,7 @@ function todayNotes(i, isToday) {
   let rvc = "";
   if (rw >= 1 && (rd === 6 || rd === 0)) rvc = reviewDayCard(rw);   // D19 = DVD (Kyle 18 Dec, phone): compact Sunday review card
   if (settings.source === "Whoop" && dval(i, "U") === "") out.push(["morning", "whoop", "Import last night's Whoop data", "Fills sleep and recovery for today.", "#me/wear"]);
-  const prs = rows.filter(x => loggedSets(x) && isPR(x) && tkey(x) >= (planFor(today0())?.week || 0) * 10 - 10);
-  if (prs.length) out.push(["session", "pr", prs.length + " new best" + (prs.length > 1 ? "s" : "") + " recently", "Tap to view them.", "#progress/strength"]);
+  // NX1 B (Kyle 21 Dec): the "N new bests recently" line left Today; bests stay in Progress › Strength and on the session card
   return { rows: out, card: rvc };
 }
 const tnoteRow = ([, k, t, d, href]) => `<a class="tnote n-${k}" href="${href}"><span><b>${esc(t)}</b><em>${esc(d)}</em></span><i aria-hidden="true">›</i></a>`;
