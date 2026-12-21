@@ -4538,6 +4538,9 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.248.0", "2026-12-21", "The privacy notice on phones is now one short line and shows one time only."],
+  ["1.248.0", "2026-12-21", "On Push, heavy squat, bench and deadlift now stay at 1 or more reps in reserve."],
+  ["1.248.0", "2026-12-21", "Weekly goals are now missions with a name and one exact line, such as Dream Keeper: average 7 hours of sleep or more a night this week."],
   ["1.247.0", "2026-12-21", "Holding Train shows the training type icons in the same colours as the other tabs' shortcuts."],
   ["1.246.0", "2026-12-20", "Setup asks your birth date, body weight shows in lb or stones when you pick them, a rest day with cardio planned names it on Today and Train, and the cardio plan uses your own step goal."],
   ["1.245.0", "2026-12-20", "The weekly goal on Today stays one line, and the plan done bar is more compact with a slide to finish."],
