@@ -3255,6 +3255,18 @@ async function wake(on) {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") return; if (route === "train") wake(true);
   if (!$("timer").classList.contains("on")) restRestore(); else if (typeof tick === "function") tick(); });   // the phone may pause the timer while the app is away
+/* #364: the app stays open in the background while the PC logs cardio, adds an exercise or starts a new block. Back in
+   front after a minute or more, the app checks the sheet (one Drive request when nothing changed) and reloads it if it
+   changed, so it never writes from an old copy. Typed sets or cardio not saved yet are left alone (no reload then). */
+let hidAt = 0;
+const typedUnsaved = () => [...document.querySelectorAll(".card[data-i] [data-a=reps]")].some(el => { const x = rows[+el.closest(".card").dataset.i], z = x && x.s[+el.closest("[data-k]")?.dataset.k];
+  return el.value.trim() !== "" && (!z || el.value.trim() !== String(z.reps)); }) || !!($("cdMin") && $("cdMin").value.trim());
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") { hidAt = Date.now(); return; }
+  const away = hidAt ? Date.now() - hidAt : 0; hidAt = 0;
+  if (away < 60000 || !D || !token() || PRACTICE || CV() || typedUnsaved()) return;
+  const sid = settings.sheetId; sheetMod(sid).then(m => { if (m && m !== (ls.get("gl.mod", {}) || {})[sid] && !typedUnsaved()) refresh(false); });
+});
 function rowVals(x) { return [x.load, ...x.s.flatMap(s => [s.reps, s.rir])]; }
 const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(",") : "";
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
