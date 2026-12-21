@@ -1,1 +1,1 @@
-Sign-out, deleted or empty sheets, swaps, badges, missions, practice sessions and cardio now behave correctly in 39 places.
+The weekly mission now shows how far you are this week, and Today and Plan show your cardio.

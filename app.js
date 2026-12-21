@@ -688,9 +688,9 @@ async function loadAll(maySkip) {
   try { await ensureLastSetCol(); } catch (_) {}
   try { await ensureEq5Cols(); } catch (_) {}
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4"]);
-  const has = rs => (rs || []).some(r => r && r.some(c => String(c).trim() !== "")), hd = (lh || [])[0] || [];
+  const has = rs => (rs || []).some(r => r && String(r[1] || "").trim() && String(r[26] || r[2] || "").trim()), hd = (lh || [])[0] || [];
   if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
-  if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7]))) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
+  if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26]))) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   const cardioWas = D ? D.cardio : undefined, histWas = D ? D.hist : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, sid: cvSid(), at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
@@ -1191,7 +1191,7 @@ function wkGoalPop() {
   const ck = el.classList.contains("done") && el.querySelector(".ck path"); if (ck) { const L = ck.getTotalLength(); ck.style.strokeDasharray = L; ck.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 500, delay: 250 + (n - was) * 180, easing: "ease-out", fill: "backwards" }); }
 }
 /* SG2 (Kyle 20 Dec): a rest day with cardio planned is not a full rest day: Today and Train name the cardio and open its log */
-const restCardioLine = () => { const c = cardioToday(), dn = Math.round(cardioSince(1).reduce((a, r) => a + num(r[2]), 0)); if (dn) return `<div class="ready rcardio">Cardio today: ${dn} min done.</div>`; return c ? `<div class="ready rcardio">Cardio today: ${esc(c.hard ? "hard intervals" : c.easy.toLowerCase())}, ${c.min} min. <a class="linkbtn" href="#train" data-trsw="cardio">Log cardio</a></div>` : ""; };
+const restCardioLine = () => { const c = cardioToday(), dn = Math.round(cardioSince(1).reduce((a, r) => a + num(r[2]), 0)); if (dn && !(c && dn < c.min)) return `<div class="ready rcardio">Cardio today: ${dn} min done.</div>`; if (dn) return `<div class="ready rcardio">Cardio today: ${dn} of ${c.min} min done. <a class="linkbtn" href="#train" data-trsw="cardio">Log cardio</a></div>`; return c ? `<div class="ready rcardio">Cardio today: ${esc(c.hard ? "hard intervals" : c.easy.toLowerCase())}, ${c.min} min. <a class="linkbtn" href="#train" data-trsw="cardio">Log cardio</a></div>` : ""; };
 function viewToday() {
   const t0 = today0();
   if (tDay == null) tDay = Math.min(Math.max(0, dailyIndexFor(t0)), D.daily.length - 1);
@@ -3165,7 +3165,7 @@ async function writeLog(x, kind) {
   cacheLog(x); badgeCheck();
   const ok = await enqueue(data);
   if (ok && !PRACTICE) {
-    try { const [v] = await getRanges([`Log!U${x.r}:W${x.r}`]); const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); } catch (_) {}
+    try { const [v] = await getRanges([`Log!U${x.r}:W${x.r}`]); const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); badgeCheck(); } catch (_) {}
   }
   return ok;
 }
@@ -4707,7 +4707,7 @@ function myCoachNotes() {
 }
 /* BS73 (Kyle 17 Dec 22:11 ✅): a guided practice session with light weights that saves nothing. Offered once, on first
    use ("Do you want a guided practice session?"), and again from Me > App and account. Steps tick as you do them. */
-const pracSteps = (t = tapWord()) => [["log", `Log a set: type the reps and the reps in reserve, then ${t} ✓.`], ["rest", `The rest timer starts by itself after a set. ${t} Done on it when you have rested.`], ["swap", `Swap an exercise: ${t} Swap on a card and pick one.`], ["fin", `Finish the session: ${t} Finish session on the last card, or Session tools.`]];
+const pracSteps = (t = tapWord()) => [["log", `Log a set: type the reps and the reps in reserve, then ${t} ✓.`], ["rest", `The rest timer starts by itself after a set. ${t[0].toUpperCase() + t.slice(1)} Done on it when you have rested.`], ["swap", `Swap an exercise: ${t} Swap on a card and pick one.`], ["fin", `Finish the session: ${t} Finish session on the last card, or Session tools.`]];
 let pracDone = new Set(), pracD = null;   // #333: [real data, practice copy]; Train shows the copy, every other page the real data
 function startPractice() {
   const p = planFor(today0()), fb = p && p.code ? p : { week: 1, code: (weekCodes()[0] || "D1") };
@@ -5228,15 +5228,20 @@ document.addEventListener("click", async ev => {
     location.reload(); return;
   }
   if (act === "signoutall") { signOutAll(); return; }
-  if (act === "othersheet") { const n = queue.length;   // the sheet is gone or empty: the setup screen picks another one or starts a new one
+  if (act === "othersheet") { const n = queue.length, was = ls.get("gl.outEmail", "");   // the sheet is gone or empty: the setup screen picks another one or starts a new one
+    if (was && was !== ls.get("gl.email", "")) {   // another Google account signed out here before: its data must not reach this person's sheet
+      if (!confirm("Use another sheet? This phone still holds the data of the person who signed out before you. It is removed from this phone, then you pick a sheet or start a new one.")) return;
+      ls.off = true; for (const k of Object.keys(localStorage)) if (k.startsWith("gl.") && !PV_KEEP.includes(k) && k !== "gl.switches") localStorage.removeItem(k);
+      try { indexedDB.deleteDatabase("gymnut"); } catch (_) {}
+      history.replaceState(null, "", location.pathname); location.reload(); return; }
     if (!confirm(`Use another sheet? ${n ? `${n} change${n === 1 ? " was" : "s were"} not saved to your old sheet and ${n === 1 ? "is" : "are"} removed from this phone. ` : ""}${D ? "A file with everything on this phone downloads first. " : ""}Then you pick a sheet or start a new one.`)) return;
-    if (D) await exportAll().catch(() => {});
+    if (D) try { await exportAll(); } catch (_) { if (!confirm("The file did not download. Go on and remove the changes from this phone anyway?")) return; }
     queue.length = 0; ls.set("gl.queue", queue); ls.del("gl.cache"); D = null; settings.sheetId = ""; settings.sheetFrom = ""; delete settings.sheetReady; saveSettings();
     $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSheetSetup(); return; }
   if (act === "sheetchk") { sheetCheck(); return; }
   if (act === "sheetfix") { sheetFix(); return; }
   if (act === "signout") { const n = queue.length; if (n && !confirm(`${n} change${n === 1 ? " is" : "s are"} not in your sheet yet. ${n === 1 ? "It stays" : "They stay"} on this phone and ${n === 1 ? "is" : "are"} saved after you sign in again with this Google account. Sign out?`)) return;
-    revokeToken(); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSignIn(); return; }
+    revokeToken(); ls.set("gl.outEmail", ls.get("gl.email", "")); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSignIn(); return; }
   // today
   if (act === "me" && privMin && route === "today" && !isDsk() && privacyDue()) { privMin = false; privCard(); return; }
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
@@ -5776,13 +5781,16 @@ function autoAdvance(x) {
   if (nx >= 0) setTimeout(() => goEx(nx), 700);
 }
 async function setPlain(x, plain, note) {
+  const u0 = unitOf(mk(x));
   { const g = gymNow(), o = x.orig || x.plain; if (g && g.id !== settings.gymMain && /^swap:/.test(note || "") && plain !== o) { g.has[o] = false; g.swaps[o] = plain; saveSettings(); } }
   { const t = $("tX"), was = shortName(x); x.plain = plain; if (tEnd && t.textContent.includes(was)) { t.textContent = t.textContent.replace(was, shortName(x)); tKept = 0; } }   // the rest bar names the exercise now done (#297)
   x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
   const vdrop = x.vr && !variantsOf(plain).some(m => m.name === x.vr); if (vdrop) x.vr = "";   // the old exercise's machine is not the new one's (#296)
+  const toKg = vdrop && u0 === "lb" && unitOf(mk(x)) === "kg" && loggedSets(x), kgOf = t => num(t) == null ? t : String(Math.round(num(t) * 0.4536 * 2) / 2);
+  if (toKg) { x.load = kgOf(x.load); x.s.forEach(z => { if (z.load !== "" && z.load != null) z.load = kgOf(z.load); }); cacheLog(x); }   // sets logged in lb before the swap stay the same weight in kg
   const v = D.log[x.r - 5]; if (v) { while (v.length < (vdrop ? 46 : 27)) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; if (vdrop) v[45] = vrJoin(x); } ls.set("gl.cache", D);
   render();
-  if (await enqueue([{ range: `Log!AA${x.r}`, values: [[plain]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }, ...(vdrop ? [{ range: `Log!AT${x.r}`, values: [[textSafe(vrJoin(x))]] }] : [])])) {
+  if (await enqueue([{ range: `Log!AA${x.r}`, values: [[plain]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }, ...(vdrop ? [{ range: `Log!AT${x.r}`, values: [[textSafe(vrJoin(x))]] }] : []), ...(toKg ? [{ range: `Log!H${x.r}`, values: [[x.load]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }] : [])])) {
     try { const [v2] = await getRanges([`Log!G${x.r}:G${x.r}`]); x.last = (v2[0] || [])[0] || ""; if (D.log[x.r - 5]) D.log[x.r - 5][6] = x.last; ls.set("gl.cache", D); if (route === "train") render(); } catch (_) {}
   }
 }
@@ -7399,7 +7407,7 @@ async function obFinish(quick) {
     settings.trMode = settings.styles[0] === "power" ? "str" : "lift";   // #288: Strength as the main pick is a lifting plan too, with the SBD card. SP10 (Kyle 20 Dec): setup always makes a lifting plan, so Train opens on it first; Cardio is second (the chip or a hold on Train)
     const dob = ob.dob && ageAt(ob.dob) === ob.age ? ob.dob : dobFromAge(ob.age);
     // #305: a block with logged sets keeps its own days (and food from them); new days wait for the next block
-    const keepWk = !!(D && rows.some(loggedSets) && (settings.wdays || []).length && ob.wdays.join() !== settings.wdays.join());
+    const keepWk = !!(D && rows.some(loggedSets) && ((settings.wdays || []).length ? ob.wdays.join() !== settings.wdays.join() : ob.wdays.length !== (+settings.days || (trainOrder() || []).length || 3)));
     if (keepWk) settings.wdaysNext = ob.wdays.slice(); else delete settings.wdaysNext;
     Object.assign(settings, { exp: ob.exp, days: keepWk ? settings.days : ob.wdays.length, mins: ob.mins, split: ob.split, activity: ob.act, focus: ob.focus, age: ageAt(dob), dob });
     settings.ageOk = { band: ob.age >= AGE_ADULT ? "adult" : "teen", guardian: ob.age < AGE_ADULT, at: isoOf(new Date()) };
@@ -7432,7 +7440,7 @@ async function obFinish(quick) {
   nutriApply();
   if (sp) location.hash = "#plan/build"; else if (!quick && settings.split === "own") location.hash = "#plan/import"; else render();
   if (!quick && settings.wdaysNext) { const n = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0], wn = d => d.map(i => WDN3[i]), mw = maxWeek();
-    quickMsg(`Your current block has logged sets, so it keeps your days, ${n(wn(trainOrder() || settings.wdays))}${mw ? `, until it ends on ${fmtDate(new Date(start.getFullYear(), start.getMonth(), start.getDate() + mw * 7 - 1))}` : ""}. Your new days, ${n(wn(settings.wdaysNext))}, start with your next block.`, true); }
+    quickMsg(`Your current block has logged sets, so it keeps ${(trainOrder() || settings.wdays || []).length ? "your days, " + n(wn(trainOrder() || settings.wdays)) : "its days"}${mw ? `, until it ends on ${fmtDate(new Date(start.getFullYear(), start.getMonth(), start.getDate() + mw * 7 - 1))}` : ""}. Your new days, ${n(wn(settings.wdaysNext))}, start with your next block.`, true); }
   if (!quick && !sp) setTimeout(() => celebrate(document.querySelector(".plancard") || $("top"), 36, true), 380);
 }
 /* Setup before 1.200.0 left the template's Mon..Sat in Program col B, so their picked days (settings.wdays) were not used. Once per
@@ -8256,7 +8264,7 @@ function plTrend(o, goal, nowWk, meetWk, F) {
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-pl]"); if (!b) return;
   const a = b.dataset.pl, v = b.dataset.v;
-  if (a === "lift") { plLift = v; plWk = null; } else if (a === "wk") plWk = +v; else if (a === "reps") plReps = +v; else if (a === "rpe") plRpe = +v; else if (a === "edit") plEdit = !plEdit; else if (a === "tool") plTool = v; else if (a === "ton") plTon = +v;
+  if (a === "lift") { plLift = v; plWk = null; } else if (a === "wk") plWk = +v; else if (a === "reps") plReps = +v; else if (a === "rpe") plRpe = +v; else if (a === "edit") { plEdit = !plEdit; plDateOld = false; } else if (a === "tool") plTool = v; else if (a === "ton") plTon = +v;
   else if (a === "style") { plCfg().style = v; saveSettings(); }
   else if (a === "wul") plWuLift = v;
   else if (a === "wu") ls.set("gl.plwu", v === "reset" ? 24 : Math.max(0, Math.min(30, ls.get("gl.plwu", 24) + +v)));
@@ -8486,7 +8494,7 @@ function factLines(f, L, nm, rnd, seen, key) {
 }
 function equivalents(rs, key) {
   const map = ls.get("gl.eq3.map", {}), f = sessionFacts(rs), sig = [f.ton, f.reps, f.top && f.top.w, f.top && f.top.r].join(",");
-  if (map[key] && (map[key + "~"] || sig) === sig) return map[key];   // eq3 (1.118.0): plain wording, so old saved lines are made again; #277: made again when the sets change
+  if (map[key] && map[key + "~"] === sig) return map[key];   // eq3 (1.118.0): plain wording, so old saved lines are made again; #277: made again when the sets change
   if (!f.ton) return [];
   const hist = ls.get("gl.eq.hist", []), blk = start ? isoDay(start) : "", wk = (rs[0] || {}).week ?? week;
   const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])), pairs: new Set(ls.get("gl.eq.pairs", [])) };
@@ -9379,8 +9387,8 @@ function moSignNo() {   // back from Google with an error the person saw (not a 
 async function refresh(full, maySkip) {
   try {
     await loadAll(maySkip);
-    if ($("banner").dataset.kind === "err") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
     backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
+    if ($("banner").dataset.kind === "err") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
     if (document.activeElement && document.activeElement.matches("input,select,textarea")) return;  // do not re-render under the thumb
     render();
   } catch (e) {
@@ -9524,7 +9532,7 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=repick]"); if (!b) return; ev.stopImmediatePropagation();
   try {
     const id = await pickSheet([settings.sheetId]); if (!id) return;
-    if (id !== settings.sheetId) return pickBanner("That is a different sheet. Pick the sheet this app already uses, or tap Use another sheet to change to it.");
+    if (id !== settings.sheetId) return pickBanner(`That is a different sheet. Pick the sheet this app already uses, or ${tapWord()} Use another sheet to change to it.`);
     $("banner").innerHTML = ""; $("banner").dataset.kind = ""; await flush(); await refresh(true);
   } catch (e) { pickBanner(e.message || "The Google file window did not open."); }
 }, true);
@@ -9864,7 +9872,7 @@ document.addEventListener("click", async ev => {
   if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = null; return render(); }
   const plan = b.dataset.act === "pbuse" ? pb && pb.plan : imp && imp.plan, out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
   b.disabled = true; b.textContent = "Saving…";
-  try { const warn = await writePlan(plan); { const add = pb.o.style === "body" ? "body" : settings.trMode === "str" ? "power" : "" /* #283: built from the Strength card */; if (b.dataset.act === "pbuse" && add && !(settings.styles || []).includes(add)) { settings.styles = [...(settings.styles || []), add]; saveSettings(); } } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { imp = null; location.hash = "#plan/week"; }, 900); }
+  try { const warn = await writePlan(plan); { const add = b.dataset.act !== "pbuse" || !pb ? "" : pb.o.style === "body" ? "body" : settings.trMode === "str" ? "power" : "" /* #283: built from the Strength card */; if (b.dataset.act === "pbuse" && add && !(settings.styles || []).includes(add)) { settings.styles = [...(settings.styles || []), add]; saveSettings(); } } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { imp = null; location.hash = "#plan/week"; }, 900); }
   catch (e) { out.textContent = e.msg || ("Could not save: " + (e.code || "error")); b.disabled = false; b.textContent = "Try again"; }
 }, true);
 /* ================= Block builder (roadmap 27 + 28) =================
