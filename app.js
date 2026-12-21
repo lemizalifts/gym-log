@@ -2143,7 +2143,7 @@ function coach(x) {
 }
 /* top of a machine: the heaviest setting the person can load (settings.mtop, per machine key, in the machine's own unit).
    Kept in App settings, so it follows the person to a new phone. */
-const topOf = x => { const v = (settings.mtop || {})[mk(x)]; return v == null || v === "" ? null : num(v); };
+const topOf = x => { const v = (settings.mtop || {})[mk(x)]; const n = v == null || v === "" ? null : num(v); return n > 0 ? n : null; };
 function setTop(x, v) { const m = Object.assign({}, settings.mtop || {}); if (v == null) delete m[mk(x)]; else m[mk(x)] = v; settings.mtop = m; saveSettings(); }
 function topCoach(x, top, hi) {
   // stage = how many sessions at the top reached 30 reps on set 1: 0 add reps, 1 slow lowering + pause in the stretch, 2 one side at a time
@@ -2160,7 +2160,7 @@ function topCoach(x, top, hi) {
 function topLine(x, co) {
   if (co.top) return `<div class="topline">Heaviest setting: ${esc(fmtL(mk(x), co.load))}. <button type="button" class="linkbtn" data-a="topx">Change</button></div>`;
   const p = prevDone(x), L = p && num(p.load);
-  if (loggedSets(x) || L == null || assistK(x) || isDB(x) || !(co.load > L)) return "";
+  if (loggedSets(x) || !(L > 0) || assistK(x) || isDB(x) || !(co.load > L)) return "";
   return `<div class="topline"><button type="button" class="linkbtn" data-a="topset" data-w="${L}">Machine maxed out at ${esc(fmtL(mk(x), L))}?</button></div>`;
 }
 const fmtRir = t => (Number.isInteger(t) ? t : t.toFixed(1)).toString();
