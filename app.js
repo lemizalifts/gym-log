@@ -2356,7 +2356,7 @@ let modFor = null;   // Log row number of the exercise the drawer is open for
 let modMorph = null, modN0 = 0;   // modMorph {r, dir "in"|"out"}: play the badge merge on that card once; modN0 = badges when the drawer opened
 // modTags0 = the badge row as it looked when the drawer opened: each toggle redraws the card behind the drawer, so at close
 // the card already shows the new badges and the removed ones would never be seen leaving
-let modTags0 = "";
+let modTags0 = "", modKeys0 = [];
 // Kyle 17 Dec 18:21: a superset split with "Too far apart" is not a superset any more: no SS modifier, no superset badge credit
 const ssLive = x => { const l = ssOf(x); return !!l && rows.some(y => y !== x && y.week === x.week && y.day === x.day && ssOf(y) === l && ssJoined(x, y)); };
 const modCount = x => modsOf(x.name).length;
@@ -2393,7 +2393,7 @@ async function setMods(x, on) {
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-act=modclose]")) { ev.stopImmediatePropagation(); $("modsheet")?.classList.remove("on");
     const x = rows.find(y => y.r === modFor), n = x ? modCount(x) : 0; modFor = null;
-    if (x && route === "train") { const i = rows.indexOf(x), c = document.querySelector(`.card[data-i="${i}"]`), was = modTags0, gone = n < modN0 && modN0 >= 3;
+    if (x && route === "train") { const i = rows.indexOf(x), c = document.querySelector(`.card[data-i="${i}"]`), was = modTags0, gone = modN0 >= 3 && modKeys0.some(k => !modsOf(x.name).includes(k));   // any badge taken off, also when one is swapped for another
       if (c && ((n >= 3) !== (modN0 >= 3) || gone)) { modMorph = { r: x.r, dir: n >= 3 && modN0 < 3 ? "in" : "out" }; c.outerHTML = card(x, i); const tg = document.querySelector(`.card[data-i="${i}"] .tags`);
         if (modMorph.dir === "in") mergeFx(tg); else if (was) unmergeFx(tg, was); } modMorph = null; }
     return; }
@@ -2403,7 +2403,7 @@ document.addEventListener("click", ev => {
   if (t) { ev.stopImmediatePropagation(); const x = rows.find(y => y.r === modFor); if (!x) return; const on = modsOf(x.name), k = t.dataset.k; setMods(x, on.includes(k) ? on.filter(q => q !== k) : [...on, k]); return; }
   const m = ev.target.closest("[data-a=mods]"); if (!m) return;
   const c = m.closest(".card[data-i]"); if (!c) return; ev.stopImmediatePropagation();
-  modFor = rows[+c.dataset.i].r; modN0 = modCount(rows[+c.dataset.i]); modTags0 = c.querySelector(".tags")?.innerHTML || ""; modsDrawer();
+  modFor = rows[+c.dataset.i].r; modN0 = modCount(rows[+c.dataset.i]); modTags0 = c.querySelector(".tags")?.innerHTML || ""; modKeys0 = modsOf(rows[+c.dataset.i].name); modsDrawer();
 });
 /* plate calculator: barbell exercises with a bar weight set in Plan > Machines */
 /* plates: the sizes this person's gym has (settings.plates; gyms differ, many have no 25 kg plates), and how they
