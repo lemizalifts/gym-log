@@ -43,7 +43,7 @@ T[300] = async () => {
   const h = await open({ now: "2027-01-27T10:00:00", hash: "#progress", settings: { goals: ["fitness", "muscle"], age: "30", trMode: "lift" }, ls: { "gl.practiceAsked": 1 }, mut: D => { D.cardio = [["2027-01-25", "Run", "30", "mod", "", "", "07:30"], ["2027-01-26", "Bike", "25", "mod", "", "", "07:30"]]; } });
   const tabs = await h.ev(`[...document.querySelectorAll("#top .segs a, #top .segs button, #top [role=tab]")].map(a => a.innerText.trim()).join(",")`);
   await go(h, "#progress/cardio"); const t = await txt(h); await h.browser.close();
-  check("#300 a lifter (Muscle type) with a cardio goal has the Cardio tab in Progress with this week's minutes", /Cardio/.test(tabs) && /Cardio minutes/.test(t) && /This week 55 of 60 min/.test(t), { tabs, t: t.slice(0, 120) });
+  check("#300 a lifter (Muscle type) with a cardio goal has the Cardio tab in Progress with this week's minutes", /cardio/i.test(tabs) && /Cardio minutes/.test(t) && /This week 55 of 60 min/.test(t), { tabs, t: t.slice(0, 120) });
 };
 
 T[299] = async () => {
