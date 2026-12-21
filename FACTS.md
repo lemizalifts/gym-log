@@ -16,10 +16,12 @@ p person, o object, v vehicle, l landmark; region empty = worldwide, gb/us/in = 
 formulas per metric (top set, biggest set, one lift's total, session, week, everything logged, average rep, Moon, Mars)
 with slots {lift} {load} {reps} {sets} {total} {thing} {setdesc} {x}. A line = one formula + one thing that fits 1 to 5
 times. The app stores every formula+thing pair a user has seen and picks unseen pairs first (18 formulas since 21 Dec);
-more things or formulas plug in with no code change. Every line says whether it means today, this week or all-time, and
+more things or formulas plug in with no code change. The app also keeps the last 3,000 lines a user has seen (gl.eq.texts, about 3 years of sessions) and never shows one of them again word for word, except this session's new best or failure line. Measured 21 Dec: 312 sessions (a year at 6 a week) with the same weights every time give 1,029 lines, none twice, never fewer than 3 a session (test in big-facts.js). 936 sessions (3 years) gave 2,901 lines, none twice. Every line says whether it means today, this week or all-time, and
 a count that is not exact goes before the comparison ("almost the weight of a bear", never "the weight of almost a bear").
 Weights are typical adult or standard values. Wikidata's mass data was tried for bulk import on 15 Dec and rejected: it mixes
 birth and adult weights (tiger 1.2 kg, Asian elephant 95 kg), so every added thing must be checked by hand.
+
+Clean-up of 21 Dec (Kyle): 177 things removed and 2 added (Saturn V rocket 2,970 t and Space Shuttle 2,030 t ready to launch, NASA figures, so all-time totals from 1,500 t up still get a comparison), 343 left. Removed: animals few people can picture by name (nyala, takin, gerenuk), near-duplicates (steamroller next to road roller), and odd objects (jukebox, hot air balloon, piano stool). Kept: things a gym-goer pictures at once. Fixed: zebra 300 kg (plains zebra), minibus 4 t. Rule for new things: a person must picture it from its name alone.
 
 Bulk import of 15 Dec (98 animals, 518 things in total). An animal was added only when all four checks passed:
 1. The weight is the adult body mass in the Amniote life-history database (Myhrvold et al. 2015, released CC0, so no
