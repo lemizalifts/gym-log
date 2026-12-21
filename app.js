@@ -3632,130 +3632,7 @@ document.addEventListener("pointermove", ev => { const s = ev.target.closest("sv
 const scrubEnd = () => document.querySelectorAll("svg[data-scrub]").forEach(s => { if (!s._drag) return; s._drag = false; const g = s.querySelector(".scrub"); if (g) setTimeout(() => { if (!s._drag) g.classList.remove("on"); }, 1400); });
 document.addEventListener("pointerup", scrubEnd); document.addEventListener("pointercancel", scrubEnd);
 document.addEventListener("pointerleave", ev => { const s = ev.target.closest?.("svg[data-scrub]"); if (s && !s._drag) s.querySelector(".scrub")?.classList.remove("on"); }, true);
-/* ===== D37 (Kyle 18 Dec 23:12: D30 v2 "Yes, build all 14"): 14 review cards under the Sunday review, phone and PC, from real data.
-   RI1 week report, RI2 next week's loads (coach()), RI3 recovery trend (own normal = baseStat band), RI4 food week, RI5 missed
-   sessions (reason kept in settings.rvMiss), RI6 pain check (log pain flags + Worst joint pain), RI7 deload check (the R7 signs, not a
-   made-up score), RI8 goal progress (SBD goals + meet), RI9 block progress, RI10 focus for next week (settings.rvFocus, shown on Today),
-   RI11 cardio week, RI12 photo and tape compare, RI13 month review (last Sunday of the month), RI14 past reviews. A card with no data
-   says so in one plain line. */
-const RI_WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const riI0 = w => (w - 1) * 7 + 4;   // Daily index of the Monday of week w
-const riCard = (k, t, sub, body) => `<section class="card rix" data-ri="${k}"><h2>${t}</h2>${sub ? `<p class="ris">${sub}</p>` : ""}${body}</section>`;
-const riSign = (v, d = 1) => v == null || !isFinite(v) ? "" : (v > 0 ? "+" : v < 0 ? "−" : "") + (Math.round(Math.abs(v) * 10 ** d) / 10 ** d).toLocaleString("en-GB");
-const riNf = v => v == null ? "–" : Math.round(v).toLocaleString("en-GB");
-function riBars(a, b, lab) {
-  const m = Math.max(1, ...a, ...(b || []));
-  return `<svg viewBox="0 0 300 120" class="rich" role="img" aria-label="Bar chart">${a.map((x, i) => `${b ? `<rect x="${12 + i * 42}" y="${100 - 80 * b[i] / m}" width="14" height="${80 * b[i] / m}" class="rib"/>` : ""}<rect x="${28 + i * 42}" y="${100 - 80 * x / m}" width="14" height="${80 * x / m}" class="ria"/><text x="${28 + i * 42}" y="115" font-size="10" text-anchor="middle">${lab[i]}</text>`).join("")}</svg>`;
-}
-function riLine(ys, band, lab, unit) {
-  const v = ys.filter(y => y != null); if (!v.length) return `<p class="rif">No readings this week.</p>`;
-  const all = v.concat(band ? [band[0], band[1]] : []), mn = Math.min(...all), mx = Math.max(...all), pad = (mx - mn) * 0.15 || 1, lo = mn - pad, hi = mx + pad;
-  const Y = y => 100 - (y - lo) / (hi - lo) * 85, X = i => 20 + i * (280 / Math.max(1, ys.length - 1));
-  const pts = ys.map((y, i) => y == null ? null : [X(i), Y(y)]).filter(Boolean);
-  return `<svg viewBox="0 0 310 120" class="rich" role="img" aria-label="Line chart">${band ? `<rect x="14" y="${Y(band[1])}" width="290" height="${Math.max(1, Y(band[0]) - Y(band[1]))}" class="riband"/>` : ""}<polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" class="rilin" stroke-width="2.5"/>${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" class="ridot"/>`).join("")}${lab.map((l, i) => `<text x="${X(i)}" y="116" font-size="10" text-anchor="middle">${l}</text>`).join("")}${band ? `<text x="304" y="${Y(band[1]) - 3}" font-size="10" text-anchor="end" class="rimt">your normal${unit ? " · " + unit : ""}</text>` : ""}</svg>`;
-}
-const riRing = (p, t, s) => `<div class="riring"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" class="ritrk" stroke-width="7"/><circle cx="32" cy="32" r="26" fill="none" class="rilin" stroke-width="7" stroke-dasharray="${163.4 * Math.max(0, Math.min(1, p))} 200" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="14" font-weight="700">${Math.round(Math.min(1, p) * 100)}%</text></svg><b>${t}</b><span>${s}</span></div>`;
-const riKpi = list => `<div class="rikpi">${list.map(([a, b, c, cl]) => `<div><span>${a}</span><b>${b}</b>${c ? `<i class="${cl || ""}">${c}</i>` : ""}</div>`).join("")}</div>`;
-const RI_DAYS = ["D1", "D2", "D3", "D4", "D5", "D6"];
-function riWeekStats(w) {
-  const ds = RI_DAYS.filter(d => dayRows(w, d).length), wr = rows.filter(x => x.week === w), per = [0, 0, 0, 0, 0, 0, 0];
-  ds.forEach(d => { per[DAYI[d]] += dayRows(w, d).reduce((a, x) => a + (num(x.hard) || 0), 0); });
-  return { n: ds.length, done: ds.filter(d => dayRows(w, d).some(loggedSets)).length, hard: wr.reduce((a, x) => a + (num(x.hard) || 0), 0), pr: wr.filter(x => loggedSets(x) && isPR(x)).length, per, bw: num(rv(w, RV.bw)) };
-}
-function riCards(w) {
-  if (!D || w < 1) return [];
-  const out = [], t0 = dailyIndexFor(today0()), i0 = riI0(w), dayIs = k => i0 + k, past = k => dayIs(k) <= t0;
-  const safe = (k, f) => { try { const h = f(); if (h) out.push(h); } catch (e) { console.warn("review card " + k, e); } };
-  // RI1 week report
-  safe(1, () => { const a = riWeekStats(w), b = w > 1 ? riWeekStats(w - 1) : null, d = (x, y) => b ? (x === y ? "same" : riSign(x - y, 0)) : "";
-    return riCard(1, "Week report", b ? `Week ${w} against week ${w - 1}.` : `Week ${w}.`, riKpi([["Sessions", `${a.done} of ${a.n}`, d(a.done, b?.done), a.done >= (b?.done ?? 0) ? "up" : "dn"], ["Hard sets", riNf(a.hard), d(a.hard, b?.hard), ""], ["New bests", a.pr, d(a.pr, b?.pr), a.pr > (b?.pr ?? 0) ? "up" : ""], ...(calmMode() ? [] : [["Bodyweight", a.bw != null ? fmtKg(a.bw) + " kg" : "–", b && a.bw != null && b.bw != null ? riSign(a.bw - b.bw) + " kg" : "", ""]])])
-      + riBars(a.per, b ? b.per : null, RI_WD.map(x => x[0])) + `<p class="rif">${b ? "Orange bars are hard sets this week. Grey bars are last week." : "Orange bars are hard sets this week."}</p>`); });
-  // RI2 next week's loads
-  safe(2, () => { const seen = new Set(), list = [];
-    for (const d of RI_DAYS) for (const x of dayRows(w + 1, d)) { if (seen.has(x.plain)) continue; seen.add(x.plain); const p = prevDone(x); if (!p) continue; const c = coach(x); if (!c || c.none || c.load == null) continue;
-      const f = p.s.find(z => z.reps !== ""), was = `${fmtKg(num(p.load))} × ${f ? f.reps : "–"}`, nx = `${fmtKg(c.load)} × ${c.reps}`; list.push({ n: nice(x.plain), was, nx, why: c.why || "", chg: was !== nx }); }
-    if (!list.length) return riCard(2, "Next week's loads", "", `<p class="rif">Next week's loads show here once week ${w + 1} has exercises you have done before.</p>`);
-    const ch = list.filter(r => r.chg).length; list.sort((a, b) => b.chg - a.chg);
-    return riCard(2, "Next week's loads", `${ch} of ${list.length} exercises change.`, `<table class="ritab"><tr><th>Exercise</th><th>Last time</th><th>Next week</th><th>Why</th></tr>${list.slice(0, 8).map(r => `<tr><td>${esc(r.n)}</td><td>${esc(r.was)}</td><td${r.chg ? ' class="chg"' : ""}>${esc(r.nx)}</td><td>${esc(r.why)}</td></tr>`).join("")}</table>${list.length > 8 ? `<p class="rif">${list.length - 8} more in Plan.</p>` : ""}`); });
-  // RI3 recovery trend
-  safe(3, () => { const sore = i => { const v = soreFields(i).map(f => num(dval(i, f[0]))).filter(v => v != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-    const S = [["HRV · ms", i => num(dval(i, "U")), 2, "ms"], ["Resting HR · bpm", i => num(dval(i, "V")), 2, "bpm"], ["Sleep · h", nightH, 0.3, "h"], ["Soreness · 1 to 5", sore, 0.5, ""]].slice(hasWearable() ? 0 : 2);
-    let any = false; const parts = S.map(([l, get, floor, u]) => { const ys = RI_WD.map((_, k) => past(k) ? get(dayIs(k)) : null); if (ys.some(v => v != null)) any = true;
-      const b = baseStat(Math.min(t0, i0 + 6), get, { floor, need: 7, bad: 1 }), band = b.ready ? [b.centre - b.sd, b.centre + b.sd] : null;
-      return `<div><b class="ril">${l}</b>${riLine(ys, band, RI_WD.map(x => x[0]), u)}</div>`; });
-    return riCard(3, "Recovery trend", any ? "Each line against your normal (shaded band, from your last 5 weeks)." : "", any ? `<div class="rig2">${parts.join("")}</div>` : `<p class="rif">No ${hasWearable() ? "HRV, resting heart rate, " : ""}sleep or soreness was logged this week.</p>`); });
-  // RI4 food week
-  safe(4, () => { const kt = calmMode() ? null : num(tgt("Calorie target, now")), pt = num(tgt("Protein target")), K = [], P = []; let kOk = 0, pOk = 0;
-    for (let k = 0; k < 7; k++) { if (!past(k)) continue; const kc = calmMode() ? null : num(dval(dayIs(k), "K")), pr = num(dval(dayIs(k), "L")); if (kc != null) { K.push(kc); if (kt && Math.abs(kc - kt) <= kt * 0.1) kOk++; } if (pr != null) { P.push(pr); if (pt && pr >= pt * 0.9) pOk++; } }
-    if (!K.length && !P.length) return riCard(4, "Food week", "", `<p class="rif">No food was logged this week.</p>`);
-    const av = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null, n = Math.max(K.length, P.length);
-    return riCard(4, "Food week", `Days on target out of ${n} logged.${calmMode() ? "" : " Calories count within 10% of the target."} Protein counts at 90% of the target or more.`,
-      `${kt || pt ? `<div class="rirings">${kt ? riRing(kOk / Math.max(1, K.length), "Calories", `${kOk} of ${K.length} days`) : ""}${pt ? riRing(pOk / Math.max(1, P.length), "Protein", `${pOk} of ${P.length} days`) : ""}</div>` : ""}`
-      + riKpi([...(calmMode() ? [] : [["Average", riNf(av(K)) + " kcal", kt ? "target " + riNf(kt) : ""]]), ["Protein", riNf(av(P)) + " g", pt ? "target " + riNf(pt) : ""], ["Days logged", `${n} of 7`, ""]])); });
-  // RI5 missed sessions
-  safe(5, () => { const why = settings.rvMiss || {}, miss = !rows.some(x => x.week >= 1 && loggedSets(x)) ? [] : RI_DAYS.filter(d => dayRows(w, d).length && past(DAYI[d]) && dayIs(DAYI[d]) < t0 && !dayRows(w, d).some(loggedSets) && !isDl(w));
-    const st = k => { const d = RI_DAYS.find(z => DAYI[z] === k); if (!d || !dayRows(w, d).length) return "rest"; if (dayRows(w, d).some(loggedSets)) return "done"; return miss.includes(d) ? "miss" : ""; };
-    const strip = `<div class="riweek">${RI_WD.map((n, k) => `<span class="${st(k)}">${n}</span>`).join("")}</div>`;
-    if (!miss.length) return riCard(5, "Missed sessions", "No sessions were missed this week.", strip);
-    return riCard(5, "Missed sessions", `${miss.length} ${miss.length === 1 ? "session was" : "sessions were"} missed this week.`, miss.map(d => { const k = w + "|" + d, nm = String(sessNames[d] || d).split(" - ")[0];
-      return `<div class="rimiss"><div><b>${RI_WD[DAYI[d]]} · ${esc(nm)}</b><span>Tap a reason. It is kept with this week's review.</span></div><div class="richips">${[["busy", "Busy"], ["tired", "Tired"], ["ill", "Not well"], ["travel", "Travel"], ["other", "Other"]].map(([v, l]) => `<button type="button" data-rimiss="${esc(k)}" data-v="${v}" class="${why[k] === v ? "on" : ""}" aria-pressed="${why[k] === v}">${l}</button>`).join("")}</div></div>`; }).join("") + strip); });
-  // RI6 pain check
-  safe(6, () => { const hits = [], side = { l: "left", r: "right", b: "both sides" };
-    for (const d of RI_DAYS) for (const x of dayRows(w, d)) { const m = String(x.flag || "").match(/\bP(\d+)(?:@([\w-]+))?/); if (!m || +m[1] < 1) continue; const [loc, sd] = (m[2] || "").split("-"); hits.push({ v: +m[1], loc, sd, n: nice(x.plain), day: RI_WD[DAYI[d]] }); }
-    let jp = null, jd = ""; for (let k = 0; k < 7; k++) { const v = past(k) ? num(dval(dayIs(k), "BF")) : null; if (v != null && v > 0 && (jp == null || v > jp)) { jp = v; jd = RI_WD[k]; } }
-    if (!hits.length && jp == null) return riCard(6, "Pain check", "", `<p class="rif">No pain was logged this week.</p>`);
-    hits.sort((a, b) => b.v - a.v); const top = hits[0], MAP = { shoulder: "Shoulders", elbow: "Triceps", wrist: "Forearms", neck: "Neck", back: "Lower back", hip: "Glutes", knee: "Quads" }, g = top && MAP[top.loc];
-    const fig = g ? `<div class="ribody">${bodySVG(null, { nohit: true, sel: g }).replace(/(<path d="[^"]+" fill=")(?!url\(#gsh)[^"]*(" stroke="var\(--card\)" stroke-width="3"\/>)/g, "$1var(--red)$2")}</div>` : "";
-    const head = top ? `${esc(top.loc ? PAINLOC[top.loc] || top.loc : "Pain")}${top.sd ? " (" + side[top.sd] + ")" : ""} · ${top.v} of 10 on ${top.day}` : `Worst joint pain ${jp} of 10 on ${jd}`;
-    return riCard(6, "Pain check", `${hits.length ? hits.length + (hits.length === 1 ? " lift" : " lifts") + " had pain logged this week." : "Pain from your evening check-out."}`,
-      `<div class="ripain${fig ? "" : " nofig"}">${fig}<div><b>${head}</b><ul>${hits.map(h => `<li>${esc(h.n)} on ${h.day}: pain ${h.v} of 10${h.loc ? ", " + esc((PAINLOC[h.loc] || h.loc).toLowerCase()) + (h.sd ? " " + side[h.sd] : "") : ""}</li>`).join("")}${jp != null && hits.length ? `<li>Worst joint pain at check-out: ${jp} of 10 on ${jd}</li>` : ""}</ul>${hits.some(h => h.v >= 4) ? `<p class="rif">Next time, the coach holds the load on a lift with pain 4 or more, or offers its first alternative.</p>` : ""}</div></div>`); });
-  // RI7 deload check (the R7 signs)
-  safe(7, () => { const cut = goalMode() === "cut", i = rvEndIdx(w), lifts = liftTrend(w, cut ? 0.05 : 0.025), sup = r7Support(i); let chk = 0; for (let k = i - 13; k <= i; k++) if (k >= 0 && num(dval(k, "AZ")) != null) chk++;
-    const s1 = lifts.length >= 2, s2 = sup >= 7, met = s1 + s2, sug = deloadSug(w), nxt = [9, ...(settings.deloadW || [])].filter(v => v > w).sort((a, b) => a - b)[0];
-    const arc = met / 2, ang = Math.PI * (1 - arc), ex = 100 + 80 * Math.cos(ang), ey = 100 - 80 * Math.sin(ang);
-    return riCard(7, "Deload check", "A deload is suggested when 2 signs show together.", `<div class="rigauge"><svg viewBox="0 0 200 110" role="img" aria-label="${met} of 2 signs"><path d="M20 100 A80 80 0 0 1 180 100" fill="none" class="ritrk" stroke-width="16"/>${met ? `<path d="M20 100 A80 80 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" class="rilin" stroke-width="16"/>` : ""}<text x="100" y="92" text-anchor="middle" font-size="30" font-weight="700">${met}</text><text x="100" y="108" text-anchor="middle" font-size="10" class="rimt">of 2 signs</text></svg>
-      <div><ul class="richk"><li class="${s1 ? "on" : ""}">Lifts down ${cut ? "5" : "2.5"}% or more: ${lifts.length} (2 needed)</li><li class="${s2 ? "on" : ""}">Low readiness or short sleep: ${sup} of 14 days (7 needed)</li><li class="${chk >= 10 ? "on" : ""}">Readiness check-ins: ${chk} of 14 days (10 needed)</li></ul>
-      <p class="rif">${sug && sug.on ? `A deload is set for week ${sug.on}.` : sug ? `A deload is suggested for week ${sug.next}. Answer it in the Sunday review above.` : `No deload is suggested this week.`}${nxt && !(sug && (sug.on || sug.next) === nxt) ? ` Your next planned deload is week ${nxt}.` : ""}</p></div></div>`); });
-  // RI8 goal progress
-  safe(8, () => { const P = plData(), M = plMeet(), cfg = plCfg(), sw = num(tgt("Start bodyweight")), bw = num(dval(Math.min(t0, i0 + 6), "J")) ?? num(rv(w, RV.bw)), list = [];
-    if (bw != null && !calmMode()) list.push(`<div><span>Bodyweight</span><div class="rinb">${sw != null ? `Start ${fmtKg(sw)} kg · ${riSign(bw - sw)} kg` : ""}</div><b>${fmtKg(bw)} kg</b></div>`);
-    for (const k of PL_KEYS) { const o = P[k]; if (!o) continue; const g = plGoal(o), p = Math.min(1, o.e1 / g); list.push(`<div><span>${PL_NAME[k]}</span><div class="ribar"><i style="width:${(p * 100).toFixed(1)}%"></i></div><b>${plKg(o.e1)} of ${plKg(g)} kg</b></div>`); }
-    if (!list.length && !M) return "";
-    return riCard(8, "Goal progress", P.squat || P.bench || P.deadlift ? "Estimated max against your goal for each lift." : "", `<div class="rigoal">${list.join("")}</div>${M ? `<div class="rimeet"><b>${esc(cfg.name || "Your meet")}${cfg.fed ? " · " + esc(cfg.fed) : ""}</b><span>${M.date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · ${M.weeks} ${M.weeks === 1 ? "week" : "weeks"} left</span></div>` : `<p class="rif"><a href="#progress/pl">Add a meet in SBD</a></p>`}`); });
-  // RI9 block progress
-  safe(9, () => { const N = Math.max(0, ...rows.map(x => x.week).filter(v => v >= 1)); if (!N) return ""; const left = N - w, dls = [...Array(N)].map((_, k) => k + 1).filter(v => v > w && isDl(v));
-    return riCard(9, "Block progress", `Week ${w} of ${N}.`, `<div class="riblock" style="--n:${N}">${(bw => [...Array(N)].map((_, k) => { const v = k + 1; return `<span class="${v < w ? "done" : v === w ? "now" : ""}${isDl(v) ? " dl" : ""}${v === bw ? " mo-best" : ""}">${v === bw ? MO_CROWN : ""}W${v}${isDl(v) ? "<small>deload</small>" : ""}</span>`; }).join(""))(moBestWk(w))}</div><p class="rif">${moBestWk(w) ? `The crown marks week ${moBestWk(w)}, the week with the most hard sets so far. ` : ""}${left > 0 ? `${left} ${left === 1 ? "week" : "weeks"} left in this block.` : "This is the last week of the block."}${dls.length ? ` Week ${dls[0]} is a deload week.` : ""}</p>`); });
-  // RI10 focus for next week
-  // Kyle 21 Dec: each weekly goal is a mission name and one exact line. The saved value stays the old text (rvMission reads both). No own-goal box (Kyle 21 Dec, Feedback); an own goal saved before stays on Today until a tile is picked.
-  safe(10, () => { const cur = (settings.rvFocus || {})[w], cp = cur && !(/^mf:/.test(cur) && !rvOk(cur.slice(3))) ? rvMissionNow(cur, w) : "", now = cp ? `<p class="rif">Mission for week ${w}, ${esc(rvMission(cur)[0])}: ${esc(cp)}</p>` : "";
-    if (riI0(w + 1) <= t0) return now ? riCard(10, "Mission", "", now) : "";   // #315: the next week has started, so no mission is picked for it here
-    const f = (settings.rvFocus || {})[w + 1] || "", pt = num(tgt("Protein target")), opts = [pt ? `Protein: ${riNf(pt)} g a day` : "Protein every day", "Sleep 7 hours or more", "Log every set", "8,000 steps a day", ...(calmMode() ? [] : ["Weigh in every morning"]), ...rvExtra()], fm = f && rvMission(f);
-    if (/^mf:/.test(f) && !opts.includes(f) && rvOk(f.slice(3))) opts.push(f);   // a saved mission stays a tile after a goal change
-    return riCard(10, "Mission for next week", "Pick one. Today shows it every day next week.", `<div class="rimsn">${opts.map(o => { const m = rvMission(o); return `<button type="button" data-rifoc="${w + 1}" data-v="${esc(o)}" class="${f === o ? "on" : ""}" aria-pressed="${f === o}" style="--mc:${m[3]}">${rvmIcon(m[2])}<b>${esc(m[0])}</b><small>${esc(m[1])}</small></button>`; }).join("")}</div>${f ? `<div class="riprev"><span>On Today next week</span><b>Mission: ${esc(fm[0])}</b>${fm[1] ? `<small>${esc(fm[1])}</small>` : ""}</div>` : ""}${now}`); });
-  // RI11 cardio week
-  safe(11, () => { const c = (() => { try { return cardioPlan(); } catch (e) { return null; } })(), mins = ww => RI_WD.map((_, k) => { const iso = isoDay(dateForIndex(riI0(ww) + k)); return Math.round((D.cardio || []).filter(r => r && r[0] === iso && num(r[2]) > 0).reduce((a, r) => a + num(r[2]), 0)); });
-    const a = mins(w), b = w > 1 ? mins(w - 1) : null, tot = a.reduce((x, y) => x + y, 0); if (!tot && !c) return "";
-    const isoA = isoDay(dateForIndex(i0)), isoB = isoDay(dateForIndex(i0 + 7)), hard = (D.cardio || []).filter(r => r && r[0] >= isoA && r[0] < isoB && r[3] === "hard" && num(r[2]) > 0).length;
-    return riCard(11, "Cardio week", c ? "Against your cardio plan." : "", `${c ? `<div class="rirings">${riRing(tot / Math.max(1, c.lvl), "Minutes", `${tot} of ${c.lvl}`)}${c.hardOn ? riRing(hard / Math.max(1, c.hardN), "Hard sessions", `${hard} of ${c.hardN}`) : ""}</div>` : riKpi([["Minutes", tot, ""], ["Hard sessions", hard, ""]])}${riBars(a, b, RI_WD.map(x => x[0]))}<p class="rif">${b ? "Orange bars are minutes this week. Grey bars are last week." : "Orange bars are minutes this week."}</p>`); });
-  // RI12 photo and tape compare
-  safe(12, () => { if (calmMode()) return "";   // #266: calm mode hides body measuring and photos
-    const T = tapeRows().filter(t => tMean(t) != null && t.week <= w), wks = [...new Set(T.map(t => t.week))].sort((a, b) => a - b); if (!wks.length && !settings.drive) return "";
-    const lw = wks[wks.length - 1], ow = wks.filter(v => v <= lw - 4).pop() ?? wks[0], at = (s, v) => T.find(t => t.site === s && t.week === v), sites = [...new Set(T.filter(t => t.week === lw).map(t => t.site))];
-    const tab = wks.length > 1 && lw !== ow ? `<table class="ritab"><tr><th>Tape, cm</th><th>Week ${ow}</th><th>Week ${lw}</th><th>Change</th></tr>${sites.map(s => { const a = at(s, ow), z = at(s, lw); if (!a || !z) return ""; const d = tMean(z) - tMean(a); return `<tr><td>${esc(s)}</td><td>${fmtKg(tMean(a))}</td><td>${fmtKg(tMean(z))}</td><td>${riSign(d)}</td></tr>`; }).join("")}</table>` : `<p class="rif">${wks.length ? "One tape reading so far. The next one shows the change." : "No tape readings yet."} <a href="#progress/body">Measure</a></p>`;
-    return riCard(12, "Photo and tape compare", wks.length > 1 && lw !== ow ? `Week ${lw} against week ${ow}.` : "", `${settings.drive ? `<div class="chips eq" style="--n:3" data-ppose>${["front", "side", "back"].map(p => `<button type="button" data-v="${p}" class="${ppose === p ? "on" : ""}">${p[0].toUpperCase() + p.slice(1)}</button>`).join("")}</div><div class="pcmp riphoto" id="pcmp"><div class="sk" style="height:220px"></div></div><p class="rif">First and latest photo.</p>` : ""}${tab}`); });
-  // RI13 month review: on the last Sunday of the month
-  safe(13, () => { const sun = dateForIndex(i0 + 6), nx = new Date(sun.getTime() + 7 * dayMs); if (sun.getMonth() === nx.getMonth()) return "";
-    const ws = []; for (let v = w; v >= 1; v--) { if (dateForIndex(riI0(v) + 6).getMonth() !== sun.getMonth()) break; ws.unshift(v); }
-    const S = ws.map(riWeekStats), sum = f => S.reduce((a, s) => a + f(s), 0), bws = ws.map(v => num(rv(v, RV.bw))), bv = bws.filter(v => v != null), mon = sun.toLocaleDateString("en-GB", { month: "long" });
-    return riCard(13, "Month review", `${mon}: weeks ${ws[0]} to ${ws[ws.length - 1]}.`, riKpi([["Sessions", `${sum(s => s.done)} of ${sum(s => s.n)}`], ["New bests", sum(s => s.pr)], ["Hard sets", riNf(sum(s => s.hard))], ...(calmMode() ? [] : [["Bodyweight", bv.length > 1 ? riSign(bv[bv.length - 1] - bv[0]) + " kg" : bv.length ? fmtKg(bv[0]) + " kg" : "–"]])])
-      + (bv.length > 1 && !calmMode() ? riLine(bws, null, ws.map(v => "W" + v), "kg") + `<p class="rif">Weekly average bodyweight, ${mon}.</p>` : "")); });
-  // RI14 past reviews
-  safe(14, () => { const G = reviewGroups(), li = [];
-    for (let v = w - 1; v >= 1 && li.length < 6; v--) { const ds = G.map(([g, , dec]) => [g, rv(v, dec)]).filter(([, d]) => d), note = rv(v, "BP"); if (!ds.length && !note) continue;
-      li.push(`<li><button type="button" data-riwk="${v}"><b>Week ${v}${rv(v, 1) ? " · " + esc(rv(v, 1)) : ""}</b><span>${ds.map(([g, d]) => esc(String(d).toUpperCase()) + " " + esc(g)).join(" · ")}${note ? (ds.length ? ". " : "") + esc(note) : ""}</span><i aria-hidden="true">›</i></button></li>`); }
-    return li.length ? riCard(14, "Past reviews", "Earlier weeks, newest first.", `<ul class="rilist">${li.join("")}</ul>`) : ""; });
-  return out;
-}
 // the weekly goal as [mission name, exact line, icon, colour] (Kyle 21 Dec 00:26: his own mix of names; look G1); a goal the person typed is shown as they wrote it
 const RVM_IC = { fuel: '<path d="M7 3h10v4l-2 3v11H9V10L7 7z"/><path d="M9 14h6"/>', moon: '<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>', book: '<path d="M4 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z"/><path d="M20 5h-7v15h7z"/>',
   shoe: '<path d="M3 16l2-8 5 2 3 3 7 2v3H3z"/><path d="M3 19h17"/>', scale: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9a3 3 0 0 1 6 0"/><path d="M12 9l1-2"/>', flag: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>',
@@ -3782,7 +3659,6 @@ const RV_MF = [
   ["stretch", "Stretch Seeker", "Hold stretches for 10 minutes this week for each area you want to loosen.", "stretch", "#1F9AA8", ["mobility"]]];
 // Clear Head (alcohol) and Caffeine Curfew are for adults only (Fuel 24A.20: no caffeine prompts under 18); the others follow the goals picked in setup or Me
 const rvOk = k => !["alcohol", "caffeine"].includes(k) || !(u18() || (k === "caffeine" && calmMode()));   // #309: Hide weight and calories hides caffeine too
-const rvExtra = () => { const gs = settings.goals || []; return RV_MF.filter(m => rvOk(m[0]) && (!m[5] || m[5].some(g => gs.includes(g)))).map(m => "mf:" + m[0]); };
 function rvMission(f) {
   const mf = /^mf:(.+)$/.exec(f), x = mf && RV_MF.find(m => m[0] === mf[1]); if (x) return x.slice(1, 5);
   const pm = /^Protein: (.+) a day$/.exec(f);
@@ -3815,14 +3691,26 @@ document.addEventListener("click", ev => {
     saveSettings(); render(); }
   else if (wb) { pWeek = +wb.dataset.riwk; render(); scrollTo(0, 0); }
 });
+/* Progress parts in prog.js (21 Dec: keeps app.js inside its size budget): the powerlifting section and the 14 review cards.
+   It loads the first time Progress opens, not at app start, so the start files stay as small as the speed budget counts them. */
+let progApi = null, progFail = false;
+const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad.p = new Promise(res => {
+  const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
+  s.onload = () => { try {
+    progApi = window.GN_PROG({ get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; },
+      BENCH_TNG, COMP_LV, DAYI, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plN25, plOdds, plPeak, plStyleK, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, wUnit });
+    progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
+  s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 function viewProgress() {
   if (pWeek == null) pWeek = progWeekDefault();
   const w = pWeek;
   const PS = progSubs(), sub = PS.some(x => x[0] === subRoute) ? subRoute : PS[0][0];
   $("top").innerHTML = head("Progress", `Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}`,
     `<div class="row2">${stepper("pdown", "pup", w === 0 ? "Intro" : "Week " + w)}</div>${segs("progress", sub, PS)}`);
+  if (!progApi) { const was = progFail; progLoad().then(ok => { if (route === "progress" && ["pl", "review"].includes(progSubs().some(x => x[0] === subRoute) ? subRoute : progSubs()[0][0]) && (ok || !was)) { render(); if (ok) animateIn("fade"); } }); }   // prog.js: once, the first time Progress opens; a failed load redraws once to say so
   if (sub === "cardio") { $("view").innerHTML = progCardioView(); moProg(); return; }
-  if (sub === "pl") { $("view").innerHTML = plView(); gemsOn($("view")); moProg(); return; }   // powerlifting section, part 1
+  if (sub === "pl" && !progApi) { $("view").innerHTML = progFail ? `<p class="hint">This part of Progress could not load. Check your connection, then open it again.</p>` : `<div class="card"><div class="sk" style="width:60%;height:18px"></div></div>`; moProg(); return; }
+  if (sub === "pl") { $("view").innerHTML = progApi.plView(); gemsOn($("view")); moProg(); return; }   // powerlifting section, part 1
   let h = "";
   const S = {};
   // week in a nutshell
@@ -3901,7 +3789,7 @@ function viewProgress() {
     </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [recStrip(recs, w), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...riCards(w)] }[sub];
+  const pick = { overview: [recStrip(recs, w), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:4" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ["compete", "Compete"], ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join("");
   if (sub === "strength") $("view").dataset.stt = stTab; else delete $("view").dataset.stt;
@@ -4027,10 +3915,7 @@ const stTag = (t, h) => h ? h.replace("<section ", `<section data-stt="${t}" `) 
 const moIO = typeof IntersectionObserver === "function" ? new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; moIO.unobserve(e.target); e.target.classList.remove("mo-wait"); e.target.moRun && e.target.moRun(); }), { threshold: 0.5 }) : null;
 const moGo = () => !reduceMotion && !!moIO && !!document.body.animate;
 function moSeen(el, fn) { if (!el || !moGo()) return; el.classList.add("mo-wait"); el.moRun = fn; moIO.observe(el); }
-const MO_CROWN = `<svg class="mo-crown" viewBox="0 0 24 16" aria-hidden="true"><path d="M3 13 L2 4 L8 8 L12 2 L16 8 L22 4 L21 13 Z M3 15.5 H21"/></svg>`;
 const moPlinth = () => `<div class="mo-plinth" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg><i></i></div><p class="sub mo-plhow">Your first record shows here. Log an exercise in two sessions: when the second beats the first, that is a record.</p>`;
-// PS9: the week up to this one with the most hard sets (the Week report's number); none until two weeks have hard sets
-function moBestWk(w) { const H = [...Array(w)].map((_, k) => riWeekStats(k + 1).hard); if (H.filter(v => v > 0).length < 2) return 0; return H.indexOf(Math.max(...H)) + 1; }
 // PS16: the app's own range for a lift (blendE1 over every logged set: +-1 spread; more sessions narrow it down to the spread of the
 // best single set, and sets near failure with few reps are tighter). Full cell width = +-10% of the estimate.
 function moBand(n, now) {
@@ -8086,12 +7971,7 @@ function compCard() {
    Points: published DOTS, IPF GL and Wilks coefficients. Scores are only comparable inside one division. */
 let plLift = "bench", plWk = null, plReps = 3, plRpe = 8, plEdit = false, plDotsGoal = 0, plTool = "", plOver = 105, plTon = null;
 const PL_KEYS = ["squat", "bench", "deadlift"], PL_NAME = { squat: "Squat", bench: "Bench", deadlift: "Deadlift" };
-const PL_BLK = { vol: ["Volume", "#2563EB"], str: ["Strength", "#E8B400"], peak: ["Peaking", "#FF5A1F"], tap: ["Taper", "#1F9D55"] };
 const plCfg = () => settings.pl || (settings.pl = { date: "", name: "", goal: {} });
-/* D25/D34 (Kyle 18 Dec 22:35, option A): no meet data is copied into the app, because no calendar states free reuse terms.
-   The app links to the federations' own calendars, and the user types the meet in (date, name, federation). */
-const PL_FEDS = [["British Powerlifting", "https://www.britishpowerlifting.org/calendar", "IPF affiliate, tested"], ["BDFPA", "https://www.bdfpa.co.uk/competitions/", "Drug free"], ["IPF", "https://www.powerlifting.sport/championships/calendar", "International"]];
-const plFind = () => `<div class="plfind plgap"><div class="nutlabel">Find a meet</div><p class="hint">These links open each federation's own calendar. Pick a meet there, then type its date, name and federation here.</p><div class="plfeds">${PL_FEDS.map(([n, u, d]) => `<a class="plfed" href="${u}" target="_blank" rel="noopener noreferrer"><b>${esc(n)}</b><span>${esc(d)}</span></a>`).join("")}</div></div>`;
 const plN25 = v => Math.round(v / 2.5) * 2.5, plUp25 = v => Math.ceil(v / 2.5 - 1e-9) * 2.5;
 const plKg = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
 
@@ -8119,16 +7999,8 @@ function plData() {
   for (const k in out) out[k].series = Object.keys(out[k].wk).map(Number).sort((a, b) => a - b).map(w => [w, out[k].wk[w]]);
   return out;
 }
-const plStartForm = (ks, D0) => `<div class="plform plstart">${ks.map(k => `<label>${PL_NAME[k]} best, kg<input type="number" inputmode="decimal" step="2.5" min="20" max="600" data-plf="start:${k}" value="${esc((plCfg().start || {})[k] || "")}" placeholder="${k === "bench" ? "Paused, 1 rep" : "1 rep"}"></label>`).join("")}</div>
-  <p class="hint">Type your best single, or a recent heavy single you are sure of. Logged sets replace it as soon as you log that lift.</p>${plLbHint()}`;
-const plLbHint = () => wUnit() === "kg" ? "" : `<p class="hint">This page works in kg. Type goals and bests in kg: 1 kg is 2.2 lb, so 450 lb is 204 kg.</p>`;   // #287
 const plLoadFor = (o, e, reps, rir) => e * pctFor(countedReps(reps, rir), o.fam) / 100;   // load for reps at an estimated max
 const plGoal = o => num(plCfg().goal[o.key]) || plUp25(o.e1 * 1.03);
-function plMeet() {
-  const d = plCfg().date; if (!/^\d{4}-\d\d-\d\d$/.test(d)) return null;
-  const t = new Date(d + "T00:00:00"), days = Math.round((t - today0()) / 864e5); if (!(days >= 0)) return null;
-  return { days, weeks: Math.max(1, Math.ceil(days / 7)), date: t };
-}
 /* blocks, worked back from the meet: taper 1 week, peaking 2 to 3, strength and volume share the rest */
 function plPeak(o, n) {
   n = Math.max(2, Math.min(24, n));
@@ -8154,13 +8026,9 @@ const PL_DOTS = { m: [-307.75076, 24.0900756, -0.1918759221, 0.0007391293, -0.00
 const PL_WILKS = { m: [-216.0475144, 16.2606339, -0.002388645, -0.00113732, 7.01863e-06, -1.291e-08], f: [594.31747775582, -27.23842536447, 0.82112226871, -0.00930733913, 4.731582e-05, -9.054e-08] };
 const PL_GL = { m: [1199.72839, 1025.18162, 0.00921], f: [610.32796, 1045.59282, 0.03048] };   // classic (raw / sleeves)
 const plPoly = (c, x) => c.reduce((a, k, i) => a + k * x ** i, 0), plClamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const plSex = () => stdF() ? "f" : "m";
 const plDotsK = (sx, bw) => 500 / plPoly(PL_DOTS[sx], plClamp(bw, 40, sx === "m" ? 210 : 150));
 const plWilksK = (sx, bw) => 500 / plPoly(PL_WILKS[sx], sx === "m" ? plClamp(bw, 40, 201.9) : plClamp(bw, 26.51, 154.53));
 const plGlK = (sx, bw) => { const [A, Bc, C] = PL_GL[sx]; return 100 / (A - Bc * Math.exp(-C * bw)); };
-
-/* part 2 helpers */
-const plWkName = (o, wi) => o.wn && o.wn[wi] != null ? (o.wn[wi] === 0 ? "Intro" : "Week " + o.wn[wi]) : "Week";
 // fatigue: weeks where the logged effort ran at least 1 rep harder than planned, and weeks where the estimated max fell
 function plFatigue(o) {
   const wks = Object.keys(o.sets).map(Number).sort((a, b) => a - b), rowsW = wks.map(w => { const S = o.sets[w].filter(z => z.q != null); if (!S.length) return null; const top = S.reduce((a, z) => z.w > a.w || (z.w === a.w && z.q < a.q) ? z : a, S[0]); return { w, plan: top.plan, got: top.q, hard: top.q <= top.plan - 1 }; }).filter(Boolean).slice(-3);
@@ -8169,29 +8037,6 @@ function plFatigue(o) {
   return { rows: rowsW, dip, run, flag: dip || run, wk: n ? s[n - 1][0] : null };
 }
 const plEase = (o, nowWk) => { const e = (plCfg().ease || {})[o.key]; return e && e.pick === "y" && nowWk <= e.wk + 1 ? 0.95 : 1; };   // a taken lighter week lasts until the week after the flag
-// Prilepin's chart: zone, reps a set, range and best count of reps (an old coaching rule, not research)
-const PL_PRI = [[55, 70, "3–6", 18, 30, 24], [70, 80, "3–6", 12, 24, 18], [80, 90, "2–4", 10, 20, 15], [90, 999, "1–2", 4, 10, 7]];
-const PL_TOOLS = { sl: ["Slingshot bench", "bench", "Full reps. The sling helps most at the chest."], rb: ["Reverse band bench", "bench", "Bands hang from the rack and help at the bottom."], wo: ["Squat walk-out", "squat", "Unrack, stand, rack. No squat."], rp: ["Rack pull", "deadlift", "The bar starts just below the knee."] };
-function plWeight(meet) {
-  if (calmMode()) return "";
-  const tIdx = dailyIndexFor(today0()), pts = [], avg = [];
-  D.daily.forEach((r, i) => { if (i > tIdx || i < tIdx - 41) return; const a = num(r[colIdx("I")]), b = num(r[colIdx("J")]); if (r[colIdx("I")] !== undefined && r[colIdx("I")] !== "" && a != null) pts.push([i, a]); if (r[colIdx("J")] !== "" && b != null && pts.length) avg.push([i, b]); });
-  const lad = compLadder("squat", bwAt()), cls = num(plCfg().cls) || (lad && lad[1]) || null, now = avg.length ? avg[avg.length - 1][1] : pts.length ? pts[pts.length - 1][1] : null;
-  if (now == null) return `<section class="card plx"><h2>Weight class</h2><p class="sub">Log your morning weight on Today. This card then shows your 7-day average against your class limit.</p></section>`;
-  if (!cls) return `<section class="card plx"><h2>Weight class</h2><p class="sub">You are in the open class at ${now.toFixed(1)} kg, so there is no limit to make. Set a class under "Change" to track one.</p></section>`;
-  const need = now - cls, wk = meet ? meet.weeks : null, rate = need > 0 && wk ? need / now * 100 / wk : 0, st = need <= 0 ? 0 : !wk ? 4 : rate <= 0.5 ? 1 : rate <= 1 ? 2 : 3;
-  const ST = [["In your class", "ok", "Hold your weight. Nothing to do."], ["Easy pace", "ok", "A small daily cut in food gets you there."], ["Firm pace", "warn", "It can be done with a steady plan. Start this week."], ["Too fast", "bad", "Do not chase it. Lift in the class above or pick a later meet."], ["Over the limit", "warn", "Set a meet date to get a weekly pace."]][st];
-  const W = 340, H = 130, L = 34, R = 10, T = 10, B = 20, all = pts.concat(avg), x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(tIdx, x0 + 6), ys = all.map(p => p[1]).concat([cls]), y0 = Math.floor(Math.min(...ys) - 0.5), y1 = Math.ceil(Math.max(...ys) + 0.5);
-  const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
-  let s = `<svg class="chart pltrend" viewBox="0 0 ${W} ${H}" role="img" aria-label="Body weight against the ${cls} kg class limit">`;
-  for (let g = 0; g <= 2; g++) { const yv = y0 + (y1 - y0) * g / 2; s += `<line x1="${L}" x2="${W - R}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="var(--line)" opacity=".35"/><text x="${L - 4}" y="${Y(yv) + 4}" text-anchor="end">${yv.toFixed(1)}</text>`; }
-  s += `<line x1="${L}" x2="${W - R}" y1="${Y(cls)}" y2="${Y(cls)}" stroke="var(--pink,#FF2E7E)" stroke-width="2" stroke-dasharray="5 4"/><text x="${W - R}" y="${Y(cls) + 12}" text-anchor="end" fill="var(--pink,#FF2E7E)">${cls} KG CLASS</text>`;
-  s += pts.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.5" fill="var(--mut)" opacity=".6"/>`).join("") + (avg.length > 1 ? `<polyline fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" points="${avg.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}"/>` : "") + `</svg>`;
-  return `<section class="card plx"><h2>Weight class</h2><div class="plrow"><div class="plnw"><span class="num plbig">${now.toFixed(1)}</span> <span class="plunit">kg</span><div class="sub">7-day average</div></div><div class="plright"><span class="plchip ${ST[1]}">${ST[0]}</span>${need > 0 && wk ? `<div class="plgap"><b class="num">${(need / wk).toFixed(2)} kg a week</b></div><div class="sub">${rate.toFixed(2)}% of body weight, ${wk} week${wk === 1 ? "" : "s"}</div>` : need > 0 ? `<div class="plgap"><b class="num">${need.toFixed(1)} kg over</b></div>` : ""}</div></div>
-    ${s}<p class="sub plgap">${ST[2]}</p><p class="hint">Dots are morning weigh-ins, the line is the 7-day average. The app supports up to 1% of body weight a week by food. It does not plan water cuts.</p></section>`;
-}
-const plChips = (act, opts, cur) => `<div class="chips eq" style="--n:${opts.length}">${opts.map(([v, l]) => `<button type="button" data-pl="${act}" data-v="${v}" class="${String(cur) === String(v) ? "on" : ""}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join("")}</div>`;
-const plPlates = w => { const p = platesFor((w - 20) / 2); return w > 20 ? "Each side: " + (p.out.join(" + ") || "–") + (p.left > 0.01 ? " (" + plKg(p.left) + " kg short with your plates)" : "") : "Bar only"; };
 
 /* Powerlifting section, part 3: meet day. Picked by Kyle in the powerlifting lab, 15-16 Dec 2026:
    attempt plan by meet style with a make chance (WS1), work back from a goal total (WS3), warm-up room as a rail moved by
@@ -8199,143 +8044,12 @@ const plPlates = w => { const p = platesFor((w - 20) / 2); return w > 20 ? "Each
    The make chance is our own rough curve (95% of the max goes about 9 times in 10, 100% about 6 in 10), not research.
    Saved: settings.pl.style, settings.pl.att {d, res, w, take}, settings.pl.kit; the lifter count is kept on this phone (gl.plwu). */
 const PL_STYLE = { safe: ["Bank it", [0.90, 0.95, 0.985], "Nine good lifts first. Best for a first meet or a qualifying total."], std: ["Standard", [0.91, 0.96, 1], "An opener you could triple, a 3rd attempt at your estimated max."], send: ["Send it", [0.92, 0.975, 1.025], "A 3rd attempt above your estimated max. A PR if it goes."] };
-const PL_KIT = [["Singlet", 1], ["Belt", 1], ["Knee sleeves", 1], ["Wrist wraps", 1], ["Lifting shoes", 1], ["Long socks for the deadlift", 1], ["T-shirt, plain", 1], ["Membership card and ID", 0], ["Food and drink for the day", 0], ["Chalk and a towel", 0]];
 const PL_WU = [[0, 8, 24], [0.38, 5, 20], [0.55, 3, 16], [0.7, 2, 12], [0.82, 1, 8], [0.91, 1, 4]];
 let plGoalTot = 0, plWuLift = "", plTotT = 0;
 const plOdds = (w, e) => Math.max(2, Math.min(99, Math.round(100 / (1 + Math.exp((w / e * 100 - 100.8) / 2.1)))));
-const plOddCls = c => c > 80 ? "ok" : c > 50 ? "warn" : "bad";
 const plStyleK = () => PL_STYLE[plCfg().style] ? plCfg().style : "std";
 const plAtt = o => PL_STYLE[plStyleK()][1].map(f => r25(o.e1 * f));
 function plWuLadder(op) { return PL_WU.map(([f, r, at], i) => ({ w: i ? Math.max(25, plN25(op * f)) : 20, r, at })).filter((x, i, a) => !i || x.w < op && x.w > a[i - 1].w).concat([{ w: op, r: 1, at: 0, op: 1 }]); }
-function plMeetDay(D0, have, meet) {
-  const cfg = plCfg(), sk = plStyleK(), full = have.length === 3, ord = PL_KEYS.filter(k => D0[k]);
-  let h = `<h3 class="plhead">Meet day${meet ? ` · ${meet.days === 0 ? "today" : meet.days + " day" + (meet.days === 1 ? "" : "s") + " out"}` : ""}</h3>`;
-  // attempt plan by meet style (WS1)
-  const A = ord.map(k => ({ k, o: D0[k], att: plAtt(D0[k]) })), tot9 = A.reduce((a, x) => a + x.att[2], 0), PT = full ? compPlace("pl_total", tot9, bwAt()) : null;
-  h += `<section class="card plx"><h2>Attempt plan</h2>${plChips("style", Object.entries(PL_STYLE).map(([k, v]) => [k, v[0]]), sk)}<p class="sub plgap">${PL_STYLE[sk][2]}</p>
-    ${A.map(x => `<div class="plbox"><div class="plrow"><b class="num plmid">${PL_NAME[x.k]}</b><span class="sub">max ${plKg(x.o.e1)}</span></div><div class="platt">${x.att.map((w, i) => { const c = plOdds(w, x.o.e1); return `<div><span class="sub">${["Opener", "2nd", "3rd"][i]}</span><b class="num">${plKg(w)}</b><i class="plodd ${plOddCls(c)}"><i style="width:${c}%"></i></i><span class="sub">${c}% make</span></div>`; }).join("")}</div></div>`).join("")}
-    ${full ? `<div class="plrow plgap"><div><div class="nutlabel">Total if 9 for 9</div><span class="num plbig">${plKg(tot9)}</span> <span class="plunit">kg</span></div>${PT ? `<div class="plright">${compGem(PT.k, 3)}<div class="sub">${esc(COMP_LV[PT.k][0])}</div></div>` : ""}</div>` : ""}
-    <p class="hint">Make chance: our own rough curve from the percent of your estimated max (95% goes about 9 times in 10, 100% about 6 in 10). A guide, not research. Attempts round down to 2.5 kg.</p></section>`;
-  // work back from a goal total (WS3)
-  if (full) { const sum = A.reduce((a, x) => a + x.o.e1, 0), g = plGoalTot || A.reduce((a, x) => a + plGoal(x.o), 0), PG = compPlace("pl_total", g, bwAt());
-    h += `<section class="card plx"><h2>Goal total</h2><label class="plrange"><span>Goal <b>${plKg(g)} kg</b>${PG ? " · " + esc(COMP_LV[PG.k][0]) : ""}</span><input type="range" data-plf="gtot" min="${plN25(Math.min(g, sum * 0.9))}" max="${plN25(Math.max(g, sum * 1.08))}" step="2.5" value="${g}" aria-label="Goal total"></label>
-      <table class="t pltab"><tr><th>Lift</th><th>3rd needed</th><th>% max</th><th>Make</th></tr>${A.map(x => { const w = plUp25(x.o.e1 / sum * g), c = plOdds(w, x.o.e1); return `<tr><td><b>${PL_NAME[x.k]}</b></td><td class="n">${plKg(w)}</td><td class="n">${(w / x.o.e1 * 100).toFixed(0)}%</td><td class="n"><span class="plchip ${plOddCls(c)}">${c}%</span></td></tr>`; }).join("")}</table>
-      <p class="sub plgap">${g <= sum * 0.985 ? "In reach today. Plan it as a Bank it meet." : g <= sum * 1.01 ? "A full day: every 3rd attempt at your max." : `You need about <b>${plKg(g - sum)} kg</b> more across the three lifts. That is a training block, not a meet-day jump.`}</p>
-      <p class="hint">The goal is split across the lifts by your current maxes.</p></section>`; }
-  // warm-up room: a rail moved by a lifter count (RX2)
-  const wl = D0[plWuLift] ? plWuLift : ord[0], op = plAtt(D0[wl])[0], L = plWuLadder(op), out = Math.max(0, Math.min(30, ls.get("gl.plwu", 24))), cur = Math.max(0, L.filter(x => out <= x.at).length - 1);
-  h += `<section class="card plx"><h2>Warm-up room</h2>${plChips("wul", ord.map(k => [k, PL_NAME[k]]), wl)}
-    <div class="plwu"><div class="plbox"><span class="sub">Lifts out</span><b class="num plbig">${out}</b></div><button type="button" class="btn" data-pl="wu" data-v="-1">Lifter done</button><button type="button" class="btn alt" data-pl="wu" data-v="1" aria-label="Undo">↶</button></div>
-    <div class="plrail">${L.map((x, i) => `<div class="${i < cur ? "done" : i === cur ? "now" : ""}"><span class="plat">${x.at}</span><i></i><div><b class="num">${plKg(x.w)} × ${x.r}${x.op ? " · opener" : ""}</b>${i === cur ? `<span class="plchip ok">${x.op && out === 0 ? "You are up" : "Now"}</span><div class="sub">${esc(plPlates(x.w))}</div>` : ""}</div></div>`).join("")}</div>
-    <p class="hint">Left column: lifts before yours when the set starts. ${tapWord(1)} Lifter done each time someone in your flight lifts. Meets run late, so the count is the trigger, not the clock. ${out === 24 ? "" : `<button type="button" class="linkbtn" data-pl="wu" data-v="reset">Start again at 24</button>`}</p></section>`;
-  // attempts: the plan holds (RW3). Only the referees' call moves the plan.
-  if (full) { const cfgA = cfg.att && cfg.att.s === sk ? cfg.att : (cfg.att = { s: sk, res: [], take: 0 }), res = cfgA.res, W = [];
-    for (let i = 0; i < 9; i++) { const li = Math.floor(i / 3), ai = i % 3, pl = A[li].att; W[i] = ai === 0 ? pl[0] : res[i - 1] === false ? W[i - 1] : pl[ai]; if (i === 8 && cfgA.take && (res[7] !== false)) W[i] = cfgA.take; }
-    const i = res.length, done = i >= 9, best = l => Math.max(0, ...[0, 1, 2].map(a => res[l * 3 + a] ? W[l * 3 + a] : 0)), tot = best(0) + best(1) + best(2), PA = tot ? compPlace("pl_total", tot, bwAt()) : null;
-    const need = !done && i === 8 && PA && PA.next != null ? plUp25(PA.cut[PA.next] - best(0) - best(1)) : 0;
-    h += `<section class="card plx"><h2>On the platform</h2><table class="t pltab platt9"><tr><th></th><th>1st</th><th>2nd</th><th>3rd</th></tr>${PL_KEYS.map((k, l) => `<tr><td><b>${PL_NAME[k]}</b></td>${[0, 1, 2].map(a => { const j = l * 3 + a, r = res[j]; return `<td class="n${j === i ? " cur" : ""}${r === false ? " miss" : r == null && j !== i ? " todo" : ""}">${plKg(W[j])} ${r ? "✓" : r === false ? "✗" : ""}</td>`; }).join("")}</tr>`).join("")}</table>
-      ${done ? `<div class="plbox"><div class="plrow"><span><b class="num plmid">${res.filter(Boolean).length} for 9 · ${plKg(tot)} kg</b></span>${PA ? compGem(PA.k, 3) : ""}</div></div>` : `<div class="plbox"><div class="plrow"><div class="nutlabel">${PL_NAME[PL_KEYS[Math.floor(i / 3)]]} · attempt ${i % 3 + 1}</div><span class="plchip">${i % 3 && res[i - 1] === false ? "Repeat after a no lift" : "As planned"}</span></div><div><span class="num plbig">${plKg(W[i])}</span> <span class="plunit">kg</span></div><div class="sub">${esc(plPlates(W[i]))}</div>
-        ${need > W[i] && need <= D0.deadlift.e1 * 1.03 ? `<div class="sub plgap"><b>${plKg(need)} kg</b> would reach ${esc(COMP_LV[PA.next][0])}. <button type="button" class="linkbtn" data-pl="take" data-v="${need}">Use it</button></div>` : ""}
-        <div class="chips eq" style="--n:2"><button type="button" data-pl="att" data-v="1">⚪⚪⚪ Good lift</button><button type="button" data-pl="att" data-v="0">🔴 No lift</button></div></div>`}
-      <div class="plrow plgap"><span class="sub">Total so far <b class="num">${plKg(tot)} kg</b></span>${i ? `<button type="button" class="linkbtn" data-pl="attundo">Undo last</button>` : ""}${done ? `<button type="button" class="linkbtn" data-pl="attreset">Clear</button>` : ""}</div>
-      <p class="hint">A good lift moves to your planned weight, a no lift repeats it. How a lift felt does not change the plan. You or your coach can still change a weight by hand at the table.</p></section>`; }
-  // kit list (XT4)
-  const kit = cfg.kit || [], nk = PL_KIT.filter((_, j) => kit.includes(j)).length;
-  h += `<section class="card plx"><h2>Kit list</h2><div class="plrow"><span><b class="num plmid">${nk} of ${PL_KIT.length}</b> <span class="sub">packed</span></span>${nk === PL_KIT.length ? `<span class="plchip ok">Ready</span>` : ""}</div>
-    <div class="plkit">${PL_KIT.map((x, j) => `<button type="button" data-pl="kit" data-v="${j}" class="${kit.includes(j) ? "on" : ""}" aria-pressed="${kit.includes(j)}"><span>${kit.includes(j) ? "✓" : ""}</span><span>${x[0]}</span>${x[1] ? `<i class="plchip">Checked</i>` : ""}</button>`).join("")}</div>
-    <p class="hint">Checked = the referees look at it at kit check. Rules differ by federation: read yours.</p></section>`;
-  return h;
-}
-
-function plView() {
-  const D0 = plData(), have = PL_KEYS.filter(k => D0[k]);
-  if (!have.length) return `<section class="card plx plempty"><h2>Squat, bench, deadlift</h2><p class="sub">Type your current best for each lift to start now, or log a squat, a paused bench press or a deadlift. This page then plans the road to your next best lift: a top set for today, blocks back from your meet date, a forecast and your next milestone.</p>${plStartForm(PL_KEYS, D0)}</section>`;
-  if (!D0[plLift]) plLift = have[0];
-  const o = D0[plLift], cfg = plCfg(), meet = plMeet(), goal = plGoal(o), nowWk = Math.floor(dailyIndexFor(today0()) / 7), n = meet ? Math.min(24, meet.weeks) : 12;
-  const P = plPeak(o, n), tot = have.length === 3 ? PL_KEYS.reduce((a, k) => a + D0[k].e1, 0) : null, goalTot = have.length === 3 ? PL_KEYS.reduce((a, k) => a + plGoal(D0[k]), 0) : null;
-  const liftChips = plChips("lift", have.map(k => [k, PL_NAME[k]]), plLift);
-  let h = "";
-  // home: the meet drives the page
-  const easeK = plEase(o, nowWk), thisWk = Object.assign({}, P.W[0], easeK < 1 ? { kg: plN25(P.W[0].kg * easeK), eased: true } : {});
-  h += `<section class="card plx plhome"><div class="plrow"><div class="nutlabel">${meet ? esc(cfg.name || "Your meet") + (cfg.fed ? " · " + esc(cfg.fed) : "") : "No meet date yet"}</div><button type="button" class="btn alt sm" data-pl="edit">${plEdit ? "Close" : meet ? "Change" : "Set meet and goals"}</button></div>
-    ${meet ? `<div class="plrow"><div><span class="num plbig">${meet.days}</span> <span class="plunit">day${meet.days === 1 ? "" : "s"}</span></div><div class="plright"><div class="sub">${meet.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</div>${goalTot ? `<div><b class="num">${plKg(goalTot)}</b> <span class="sub">goal total</span></div>` : ""}</div></div>` : `<p class="sub">Add a meet date and the page counts back from it. With no date it plans a 12-week run-in.</p>`}
-    ${plEdit ? `<div class="plform">${plLbHint()}<label>Meet date<input type="date" data-plf="date" value="${esc(cfg.date || "")}" min="${isoDay(today0())}"></label>${plDateOld ? `<p class="hint">That date has passed. Pick a date from today on.</p>` : ""}<label>Meet name<input type="text" data-plf="name" maxlength="40" value="${esc(cfg.name || "")}" placeholder="Optional"></label><label>Federation<input type="text" data-plf="fed" maxlength="40" list="plfeds" value="${esc(cfg.fed || "")}" placeholder="Optional"></label><datalist id="plfeds">${PL_FEDS.map(f => `<option value="${esc(f[0])}">`).join("")}</datalist>
-      ${have.map(k => `<label>${PL_NAME[k]} goal, kg<input type="number" inputmode="decimal" step="2.5" min="20" max="600" data-plf="goal:${k}" value="${esc(cfg.goal[k] || "")}" placeholder="${plGoal(D0[k])}"></label>`).join("")}<label>Weight class limit, kg<input type="number" inputmode="decimal" step="0.5" min="30" max="200" data-plf="cls" value="${esc(cfg.cls || "")}" placeholder="From your body weight"></label><p class="hint">An empty goal means your estimated max plus 3%.</p></div>${PL_KEYS.some(k => D0[k] && D0[k].typed) ? `<div class="nutlabel plgap">Typed-in bests</div>${plStartForm(PL_KEYS.filter(k => D0[k] && D0[k].typed), D0)}` : ""}` : ""}${plEdit || !meet ? plFind() : ""}${PL_KEYS.some(k => !D0[k]) ? `<div class="nutlabel plgap">${!D0.bench && benchUnpaused() ? "Not counted yet" : "Not logged yet"}</div>${!D0.bench && benchUnpaused() ? `<p class="hint">${BENCH_TNG}</p>` : ""}${plStartForm(PL_KEYS.filter(k => !D0[k]), D0)}` : ""}
-    <div class="plnow"><div class="nutlabel">This week · ${thisWk.eased ? "Lighter week" : PL_BLK[thisWk.b][0]}</div><div class="plrow"><span><b class="num plmid">${PL_NAME[plLift]} ${plKg(thisWk.kg)} × ${thisWk.reps}</b></span><span class="sub">${thisWk.sets > 1 ? thisWk.sets + " sets" : "1 set"}</span></div></div></section>`;
-  const close = meet && meet.days <= 14; if (close) h += plMeetDay(D0, have, meet) + `<h3 class="plhead">Training</h3>`;
-  // today's top set
-  const tw = plN25(plLoadFor(o, o.e1, plReps, 10 - plRpe));
-  h += `<section class="card plx"><h2>Today's top set</h2>${liftChips}${o.typed ? `<p class="hint">${PL_NAME[plLift]}: from the best you typed in (${plKg(o.e1)} kg). Log a set of it to use your real numbers.</p>` : ""}${D0.bench ? "" : `<p class="hint">Bench counts only paused reps, the competition standard. Mark a bench set as paused to see it here.</p>`}<div class="nutlabel plgap">Reps</div>${plChips("reps", [1, 2, 3, 5].map(r => [r, r]), plReps)}<div class="nutlabel plgap">Reps left in the tank</div>${plChips("rpe", [[7, "3"], [8, "2"], [9, "1"], [10, "0"]], plRpe)}
-    <div class="plbox"><div><span class="num plbig">${plKg(tw)}</span> <span class="plunit">kg × ${plReps}</span></div><div class="sub">${(tw / o.e1 * 100).toFixed(0)}% of your ${plKg(o.e1)} kg estimated max. ${esc(plPlates(tw))}</div></div>
-    <div class="pl3"><div><span class="sub">Felt easy</span><b class="num">${plKg(tw + 2.5)}</b></div><div><span class="sub">As planned</span><b class="num">${plKg(tw)}</b></div><div><span class="sub">Felt heavy</span><b class="num">${plKg(plN25(tw * 0.96))}</b></div></div>
-    ${o.tng ? `<p class="hint">Bench numbers come from touch-and-go sets, lowered 4% for a paused lift.</p>` : ""}</section>`;
-  // peaking blocks
-  const sel = P.W[Math.min(plWk == null ? 0 : plWk, P.W.length - 1)];
-  h += `<section class="card plx"><h2>Road to ${plKg(P.goal)} kg</h2><div class="plrow"><span class="sub">${PL_NAME[plLift]} · ${plKg(o.e1)} kg now · ${P.goal > o.e1 ? "+" + plKg(P.goal - o.e1) + " kg" : "at your goal"} in ${n} week${n === 1 ? "" : "s"}${meet ? "" : " (no meet date)"}</span><span class="plchip ${["ok", "warn", "bad"][P.ok]}">${["Realistic", "A stretch", "Too much"][P.ok]}</span></div>
-    <div class="plbar">${P.W.map(x => `<button type="button" data-pl="wk" data-v="${x.i}" aria-label="Week ${x.i + 1}, ${PL_BLK[x.b][0]}" aria-pressed="${x.i === sel.i}" class="${x.i === sel.i ? "on" : ""}" style="background:${PL_BLK[x.b][1]}">${x.i + 1}</button>`).join("")}</div>
-    <div class="plkey">${P.blocks.map(([b, c]) => `<span><i style="background:${PL_BLK[b][1]}"></i>${PL_BLK[b][0]} ${c} wk</span>`).join("")}</div>
-    <div class="plbox"><div class="nutlabel">Week ${sel.i + 1} · ${PL_BLK[sel.b][0]} · ${n - sel.i - 1} week${n - sel.i - 1 === 1 ? "" : "s"} out</div><div class="plrow"><span><b class="num plmid">${plKg(sel.kg)} kg × ${sel.reps}</b>${sel.sets > 1 ? ` <span class="sub">${sel.sets} sets</span>` : ""}</span><span class="sub">${sel.of.toFixed(0)}% of today's max</span></div>${sel.b === "tap" ? `<div class="sub">One single at your opener early in the week, then rest.</div>` : ""}</div>
-    <p class="hint">Taper 1 week, peaking up to 3, then strength and volume share the rest. The split and the "realistic" mark are our estimate, not research.</p></section>`;
-  // trend and forecast
-  const meetWk = nowWk + n, F = plForecast(o, meetWk, nowWk);
-  h += `<section class="card plx"><h2>Forecast</h2>${plTrend(o, goal, nowWk, meetWk, F)}
-    ${F ? `<div class="pl3"><div><span class="sub">Max now</span><b class="num">${plKg(o.e1)}</b></div><div><span class="sub">${meet ? "Meet day" : "In " + n + " weeks"}</span><b class="num">${plKg(F.at)}</b></div><div class="dk"><span class="sub">Goal</span><b class="num">${plKg(goal)}</b></div></div>
-      <p class="sub plgap">${F.at >= goal ? `On this trend you have <b>${plKg(F.at - goal)} kg</b> in hand.` : `On this trend you land <b>${plKg(goal - F.at)} kg</b> short of your goal.`}</p>` : `<p class="sub">Three weeks with a logged ${PL_NAME[plLift].toLowerCase()} set of 10 reps or fewer draw the forecast.</p>`}
-    <p class="hint">Each dot is the best estimated max of a week. The dashed line carries the rate of your last 8 weeks forward, held to 0.5% a week at most, because early jumps do not last. Our estimate, not research.</p></section>`;
-  // milestones: the next one, and the ladder that fills itself
-  // a milestone must beat the estimated max, not only the last load: the lightest load for 5, 3, 2 or 1 reps that does so, closest to a logged best first
-  const cand = [5, 3, 2, 1].map(r => { const cur = o.rep[r] || 0, t = Math.max(cur + 2.5, plUp25(plLoadFor(o, o.e1, r, 0) + 0.01)); return { r, cur, t, gap: cur ? t - cur : 1e3 + r }; }).sort((a, b) => a.gap - b.gap), nx = cand[0];
-  const rungs = [[5, 0.25], [3, 0.5], [2, 0.75], [1, 1]].map(([r, f]) => { const e = o.e1 + (goal - o.e1) * f, w = r === 1 ? goal : plUp25(plLoadFor(o, e, r, 0)); return { r, w, done: (o.rep[r] || 0) >= w }; });
-  h += `<section class="card plx"><h2>Next milestone</h2><div class="plbox"><div class="plrow"><span><span class="num plbig">${plKg(nx.t)}</span> <span class="plunit">kg × ${nx.r}</span></span>${nx.cur ? `<span class="plchip ok">+${plKg(nx.t - nx.cur)} kg on your best</span>` : ""}</div><div class="sub">${nx.cur ? `Your heaviest set of ${nx.r === 1 ? "1 rep" : nx.r + " reps"} or more is ${plKg(nx.cur)} kg.` : `No set of ${nx.r} or more logged yet.`} This one beats your estimated max. The app ticks it when you log the set.</div></div>
-    <details class="more"><summary>Ladder to ${plKg(goal)} kg</summary><div class="plrungs">${rungs.slice().reverse().map(g => `<div class="${g.done ? "done" : ""}"><i></i><b class="num">${plKg(g.w)} × ${g.r}</b><span class="sub">${g.done ? "Done" : g.r === 1 ? (meet ? "Meet day" : "The goal") : (o.rep[g.r] ? "Best so far " + plKg(o.rep[g.r]) : "Not logged yet")}</span></div>`).join("")}</div></details></section>`;
-  // fatigue check: planned against logged effort (RW6) and a fall of the estimated max (RW7). The app offers, the lifter decides.
-  const FT = plFatigue(o), ease = (cfg.ease || {})[o.key], asked = ease && ease.wk === FT.wk;
-  h += `<section class="card plx"><h2>Fatigue check</h2>${FT.rows.length ? `<table class="t pltab"><tr><th>${PL_NAME[plLift]} top set</th><th>Planned</th><th>Logged</th><th></th></tr>${FT.rows.map(r => `<tr><td>${plWkName(o, r.w)}</td><td class="n">${r.plan}</td><td class="n"><b>${r.got}</b></td><td class="n"><span class="plchip ${r.hard ? "warn" : "ok"}">${r.hard ? "Harder" : "As planned"}</span></td></tr>`).join("")}</table><p class="hint">Reps left in the tank on the heaviest set of the week.</p>` : `<p class="sub">Log reps left in the tank on your ${PL_NAME[plLift].toLowerCase()} sets to compare them with the plan.</p>`}
-    ${FT.flag ? `<div class="plbox plwarn"><b>${FT.run && FT.dip ? "Two hard weeks, and your estimated max fell twice." : FT.run ? "Two weeks ran harder than planned." : "Your estimated max fell two weeks in a row."}</b><div class="sub">Offer: top sets 5% lighter for one week, then back to the plan.</div></div>
-      ${plChips("ease", [["y", "Take the lighter week"], ["n", "Keep the plan"]], asked ? ease.pick : "")}<p class="hint">${asked && ease.pick === "y" ? "Done. This week's top set is 5% lighter." : asked ? "Plan kept. The app asks again only if next week also flags." : "The app never changes the plan without your tap."}</p>` : `<p class="sub plgap">${FT.rows.length || o.series.length >= 3 ? "No flag. One hard or down week is normal." : ""}</p>`}</section>`;
-  // workload: Prilepin table for the latest logged week (IN2) and tonnage by week (IN3)
-  const wkAll = [...new Set(have.flatMap(k => Object.keys(D0[k].sets).map(Number)))].sort((a, b) => a - b).slice(-8), lastW = Object.keys(o.sets).map(Number).sort((a, b) => b - a)[0];
-  const ton = wkAll.map(w => { let t = 0, pw = 0; have.forEach(k => (D0[k].sets[w] || []).forEach(z => { t += z.w * z.r; pw += z.w * z.r * (z.w / D0[k].e1 * 100); })); return { w, t, pc: t ? pw / t : 0 }; }), tsel = ton.find(x => x.w === plTon) || ton[ton.length - 1], tmax = Math.max(1, ...ton.map(x => x.t));
-  if (tsel) h += `<section class="card plx"><h2>Workload</h2><div class="sub">${PL_NAME[plLift]}, latest logged week, against Prilepin's chart.</div><table class="t pltab"><tr><th>Zone</th><th>Reps a set</th><th>Your reps and the range</th></tr>${PL_PRI.map(([lo, hi, rs, mn, mx, opt]) => { const mine = (o.sets[lastW] || []).filter(z => z.w / o.e1 * 100 >= lo && z.w / o.e1 * 100 < hi).reduce((a, z) => a + z.r, 0), X = v => Math.min(100, v / 36 * 100), st = !mine ? "" : mine < mn ? "under the range" : mine > mx ? "over the range" : "in range";
-      return `<tr><td><b>${hi > 100 ? "90%+" : lo + "–" + (hi - 1) + "%"}</b></td><td class="n">${rs}</td><td><div class="plpri"><i class="rg" style="left:${X(mn)}%;width:${X(mx) - X(mn)}%"></i><i class="op" style="left:${X(opt)}%"></i>${mine ? `<i class="me${st === "in range" ? "" : " off"}" style="left:${X(mine)}%"></i>` : ""}</div><span class="sub">${mine ? mine + " reps · " + st : "none"} (${mn}–${mx})</span></td></tr>`; }).join("")}</table>
-    <div class="plrow plgap"><div><div class="nutlabel">Squat + bench + deadlift</div><span class="num plmid">${(tsel.t / 1000).toFixed(1)} tonnes</span></div><div class="plright"><b class="num">${tsel.pc.toFixed(0)}%</b><div class="sub">average of max</div></div></div>
-    <div class="plton">${ton.map(x => `<button type="button" data-pl="ton" data-v="${x.w}" class="${x === tsel ? "on" : ""}" aria-pressed="${x === tsel}" aria-label="${(x.t / 1000).toFixed(1)} tonnes"><i style="height:${Math.max(4, x.t / tmax * 100)}%"></i></button>`).join("")}</div>
-    <p class="hint">Green band: the chart's range. Dashed line: its best number. Bar: you. Prilepin's chart is an old coaching rule from weightlifting, not research, so it is a hint and never changes your plan. Percent uses today's estimated max.</p></section>`;
-  // overload dial (OL3)
-  const tools = Object.entries(PL_TOOLS).filter(([, t]) => D0[t[1]]);
-  if (tools.length) { const tk = PL_TOOLS[plTool] && D0[PL_TOOLS[plTool][1]] ? plTool : tools[0][0], t = PL_TOOLS[tk], oo = D0[t[1]], w = Math.floor(oo.e1 * plOver / 100 / 2.5 + 1e-9) * 2.5;
-    h += `<section class="card plx"><h2>Overload</h2><div class="chips">${tools.map(([k, v]) => `<button type="button" data-pl="tool" data-v="${k}" class="${k === tk ? "on" : ""}" aria-pressed="${k === tk}">${v[0]}</button>`).join("")}</div>
-      <label class="plrange"><span><b>${plOver}%</b> of your max</span><input type="range" data-plf="over" min="100" max="110" step="0.5" value="${plOver}" aria-label="Percent of your max"></label>
-      <div class="plbox"><div><span class="num plbig">${plKg(w)}</span> <span class="plunit">kg</span></div><div class="sub">${esc(plPlates(w))}. ${t[2]} ${plKg(Math.max(0, w - oo.e1))} kg above your ${plKg(oo.e1)} kg max.</div></div><p class="hint">The dial stops at 110%. Keep these to 1 to 3 reps, in the strength and peaking blocks.</p></section>`; }
-  h += plWeight(meet);
-  // clubs and badges (XT5). Decision B11: a badge is earned only from logged true singles; an estimate shows "est."
-  { const bw = bwAt(), proven = have.length === 3 && PL_KEYS.every(k => D0[k].single) ? PL_KEYS.reduce((a, k) => a + D0[k].single, 0) : 0, B = [];
-    if (tot) { const c0 = Math.max(100, Math.floor(tot / 100) * 100); [c0, c0 + 100].forEach(c => B.push([c + " club", proven >= c, tot >= c, proven >= c ? "Total " + plKg(proven) + " kg from singles" : tot >= c ? "Total about " + plKg(tot) + " kg. Prove it with singles." : plKg(c - tot) + " kg to go"])); }
-    [["squat", 2], ["bench", 1.5], ["deadlift", 2.5]].forEach(([k, m]) => { if (!D0[k]) return; const t = bw * m; B.push([m + "× body weight " + PL_NAME[k].toLowerCase(), D0[k].single >= t, D0[k].e1 >= t, D0[k].single >= t ? plKg(D0[k].single) + " kg single" : D0[k].e1 >= t ? "Prove it with a single of " + plKg(plUp25(t)) + " kg." : plKg(plUp25(t)) + " kg needed"]); });
-    h += `<section class="card plx"><h2>Clubs and badges</h2><div class="plbadges">${B.map(b => `<div class="${b[1] ? "got" : b[2] ? "est" : ""}"><b>${esc(b[0])}</b><span class="sub">${b[1] ? "Earned · " : b[2] ? "est. · " : ""}${esc(b[3])}</span></div>`).join("")}</div><p class="hint">A badge is earned by logged singles (1 rep). An estimate from heavier reps shows as est. until then.</p></section>`; }
-  // points
-  if (tot) { const sx = plSex(), bw = bwAt(), dk = plDotsK(sx, bw), dots = tot * dk, g = plDotsGoal || Math.ceil((dots + 1) / 25) * 25, need = g / dk;
-    h += `<section class="card plx"><h2>Points</h2><div class="sub">Total ${plKg(tot)} kg at ${bw.toFixed(1)} kg body weight, ${sx === "f" ? "women" : "men"}.</div>
-      <div class="pl3"><div class="dk"><span class="sub">DOTS</span><b class="num">${dots.toFixed(1)}</b></div><div><span class="sub">IPF GL</span><b class="num">${(tot * plGlK(sx, bw)).toFixed(2)}</b></div><div><span class="sub">Wilks</span><b class="num">${(tot * plWilksK(sx, bw)).toFixed(1)}</b></div></div>
-      <label class="plrange"><span>What total for <b>${g}</b> DOTS?</span><input type="range" data-plf="dots" min="200" max="600" step="5" value="${g}" aria-label="DOTS goal"></label>
-      <div class="plbox"><div class="plrow"><span><b class="num plmid">${plKg(plUp25(need))} kg total</b></span><span class="sub">${need > tot ? plKg(plUp25(need - tot)) + " kg to go" : "You have it"}</span></div><div class="sub">One more kg of body weight costs about ${(g / plDotsK(sx, bw + 1) - need).toFixed(1)} kg of total for the same score.</div></div>
-      <p class="hint">IPF GL uses the classic (raw, sleeves) numbers. DOTS and Wilks are the same in every division, so compare scores only inside one division.</p></section>`; }
-  else h += `<section class="card plx"><h2>Points</h2><p class="sub">DOTS, IPF GL and Wilks need a total. Still to log: ${PL_KEYS.filter(k => !D0[k]).map(k => PL_NAME[k].toLowerCase()).join(" and ")}.</p></section>`;
-  if (!close) h += plMeetDay(D0, have, meet);
-  return h;
-}
-function plTrend(o, goal, nowWk, meetWk, F) {
-  const p = o.series.slice(-10); if (!p.length) return "";
-  const W = 340, H = 150, L = 34, R = 10, T = 12, B = 22, ys = p.map(q => q[1]).concat([goal], F ? [F.at] : []), y0 = Math.floor((Math.min(...ys) - 2) / 5) * 5, y1 = Math.ceil((Math.max(...ys) + 2) / 5) * 5, x0 = p[0][0], x1 = Math.max(meetWk, x0 + 1);
-  const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
-  let s = `<svg class="chart pltrend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${PL_NAME[o.key]} estimated max by week, with your goal of ${plKg(goal)} kg">`;
-  for (let g = 0; g <= 2; g++) { const yv = y0 + (y1 - y0) * g / 2; s += `<line x1="${L}" x2="${W - R}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="var(--line)" opacity=".35"/><text x="${L - 4}" y="${Y(yv) + 4}" text-anchor="end">${Math.round(yv)}</text>`; }
-  s += `<line x1="${L}" x2="${W - R}" y1="${Y(goal)}" y2="${Y(goal)}" stroke="var(--pink,#FF2E7E)" stroke-width="2" stroke-dasharray="5 4"/><text x="${L + 4}" y="${Y(goal) - 4}" fill="var(--pink,#FF2E7E)">GOAL ${plKg(goal)}</text>`;
-  if (F) s += `<line x1="${X(F.from[0])}" y1="${Y(F.from[1])}" x2="${X(meetWk)}" y2="${Y(F.at)}" stroke="var(--red)" stroke-width="2.5" stroke-dasharray="2 5" stroke-linecap="round"/><circle cx="${X(meetWk)}" cy="${Y(F.at)}" r="4" fill="none" stroke="var(--red)" stroke-width="2"/>`;
-  if (p.length > 1) s += `<polyline fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" points="${p.map(q => X(q[0]) + "," + Y(q[1])).join(" ")}"/>`;
-  s += p.map((q, i) => `<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${i === p.length - 1 ? 4.5 : 3}" fill="${i === p.length - 1 ? "var(--red)" : "var(--card)"}" stroke="var(--ink)" stroke-width="2"/>`).join("");
-  return s + `<text x="${L}" y="${H - 4}">${p.length} wk logged</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${plMeet() ? "MEET" : "+" + (meetWk - nowWk) + " WK"}</text></svg>`;
-}
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-pl]"); if (!b) return;
   const a = b.dataset.pl, v = b.dataset.v;
@@ -9692,7 +9406,7 @@ async function formSend(F) {
 function errReport(msg, stack) {
   if (settings.errReports !== "1" || PRACTICE) return;
   const day = isoOf(new Date()), st = ls.get("gl.errRep", {}); if (st.day !== day) { st.day = day; st.n = 0; st.seen = []; }
-  const m = String(msg || "").slice(0, 200), at = (String(stack || "").match(/(app|sw|pfx|gem|comp|rules|exercises|standards|facts)\.js[^\s)]*:\d+(:\d+)?/) || [""])[0];
+  const m = String(msg || "").slice(0, 200), at = (String(stack || "").match(/(app|sw|pfx|gem|comp|rules|exercises|standards|facts|prog|obpc)\.js[^\s)]*:\d+(:\d+)?/) || [""])[0];
   if (!m || st.n >= 3 || st.seen.includes(m)) return; st.n++; st.seen.push(m); ls.set("gl.errRep", st);
   const own = settings.sheetMode === "linked";   // the owner's own reports carry "Owner" (Kyle 21 Dec: his errors first)
   formFeedback([isoOf(new Date()) + " " + new Date().toTimeString().slice(0, 5), CFG.version || "", route, "Error report", m + (at ? " (at " + at + ")" : "")], !own, own).catch(() => {});
