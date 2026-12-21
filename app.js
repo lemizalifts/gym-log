@@ -8523,7 +8523,8 @@ function lifeFacts(rs) {
    nm = lift name, rnd = seeded random, seen = { blk: Set, wk: Set } of themes already shown. Returns [{ t, th: [themes], fam }]. */
 function factLines(f, L, nm, rnd, seen, key) {
   const used = new Set(), out = [], rg = L.rg || "w", P = list => list.filter(i => i.rg === "w" || i.rg === rg);
-  const take = (cands, best) => { cands = cands.filter(Boolean);
+  // a line shown word for word before never comes back (Kyle 21 Dec: same weights for weeks); this session's new best or failure line may
+  const take = (cands, best) => { cands = cands.filter(c => c && (!seen.texts || !seen.texts.has(c.t) || c.th.some(t => t.endsWith("|" + key))));
     for (const bad of [seen.blk, seen.wk, new Set()]) { const ok = cands.filter(c => c.th.every(t => !used.has(t) && !bad.has(t))); if (ok.length) { const pool = best ? ok.slice(0, 3) : ok, c = pool[Math.floor(rnd() * pool.length)]; c.th.forEach(t => used.add(t)); return c; } }
     return null; };
   const T = f.ton / 1000, kg = v => fmtKg(v) + " kg", tn = v => v >= 1000 ? nfmt(v / 1000) + " tonnes" : Math.round(v) + " kg";
@@ -8582,12 +8583,14 @@ function equivalents(rs, key) {
   if (map[key] && map[key + "~"] === sig) return map[key];   // eq4 (21 Dec): today / all-time wording, so old saved lines are made again; #277: made again when the sets change
   if (!f.ton) return [];
   const hist = ls.get("gl.eq.hist", []), blk = start ? isoDay(start) : "", wk = (rs[0] || {}).week ?? week;
-  const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])), pairs: new Set(ls.get("gl.eq.pairs", [])) };
+  const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])), pairs: new Set(ls.get("gl.eq.pairs", [])), texts: new Set(ls.get("gl.eq.texts", [])) };
+  (map[key] || []).forEach(t => seen.texts.delete(t));   // a rebuild after an edit may show this session's own lines again
   const rnd = (() => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296); })();
   const sess = ls.get("gl.sess", {}), r0 = rs[0] || {}, mins = sessMins(sess[key.replace(/^s\|/, "")]) || 0, prevMins = sessMins(sess[(r0.week - 1) + "|" + r0.day]) || 0;
   const lines = factLines(f, Object.assign(lifeFacts(rs), { rg: eqRegion(), mins, prevMins }), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
   lines.forEach(c => c.th.forEach(t => hist.push([t, wk, blk]))); ls.set("gl.eq.hist", hist.slice(-600));
   ls.set("gl.eq.pairs", [...seen.pairs, ...lines.filter(c => c.pair).map(c => c.pair)].slice(-8000));
+  ls.set("gl.eq.texts", [...seen.texts, ...out].slice(-3000));
   map[key] = out; map[key + "~"] = sig; ls.set("gl.eq4.map", map);
   return out;
 }
