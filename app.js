@@ -2359,6 +2359,7 @@ let modMorph = null;   // modMorph {r, dir "in"}: the card is drawn as labels so
 let modTags0 = "", modKeys0 = [], modTile0 = false, mbEnd = null;   // modTile0 = the row showed tiles; mbEnd = finish a running unfold at once
 // Kyle 17 Dec 18:21: a superset split with "Too far apart" is not a superset any more: no SS modifier, no superset badge credit
 const ssLive = x => { const l = ssOf(x); return !!l && rows.some(y => y !== x && y.week === x.week && y.day === x.day && ssOf(y) === l && ssJoined(x, y)); };
+const modCount = x => modsOf(x.name).length;
 function modsName(name, on) {
   const added = /\s*\(added\)$/.test(name), base = name.replace(/\s*\[(?:LP|SH|DS|MR|RP|BFR)\]/g, "").replace(/\s*\(added\)$/, "").trim();
   return base + MODORD.filter(k => on.includes(k)).map(k => " [" + k + "]").join("") + (added ? " (added)" : "");
