@@ -1009,7 +1009,7 @@ document.addEventListener("click", async ev => {
   if (b.dataset.a === "fbk") { fbKindSet(el, el.dataset.kind === b.dataset.v ? "" : b.dataset.v); return; }
   fbStop();
   const t = $("fbtext").value.trim(); if (!t) { $("fbtext").focus(); return; }
-  if (PRACTICE) { b.textContent = "Not sent. A practice session sends nothing. End practice, then send it."; return; }   // #332
+  if (PRACTICE) { b.textContent = "Not sent: practice sends nothing. End practice, then send it."; return; }   // #332
   const kind = el.dataset.kind || (el.dataset.spoke ? "Voice note" : "Not sorted");
   b.textContent = "Sending…";
   const fr = [new Date().toISOString().slice(0, 16).replace("T", " "), CFG.version || "", el.dataset.where || "", kind, t];
@@ -1191,7 +1191,7 @@ function wkGoalPop() {
   const ck = el.classList.contains("done") && el.querySelector(".ck path"); if (ck) { const L = ck.getTotalLength(); ck.style.strokeDasharray = L; ck.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 500, delay: 250 + (n - was) * 180, easing: "ease-out", fill: "backwards" }); }
 }
 /* SG2 (Kyle 20 Dec): a rest day with cardio planned is not a full rest day: Today and Train name the cardio and open its log */
-const restCardioLine = () => { const c = cardioToday(), dn = Math.round(cardioSince(1).reduce((a, r) => a + num(r[2]), 0)); if (dn && !(c && dn < c.min)) return `<div class="ready rcardio">Cardio today: ${dn} min done.</div>`; if (dn) return `<div class="ready rcardio">Cardio today: ${dn} of ${c.min} min done. <a class="linkbtn" href="#train" data-trsw="cardio">Log cardio</a></div>`; return c ? `<div class="ready rcardio">Cardio today: ${esc(c.hard ? "hard intervals" : c.easy.toLowerCase())}, ${c.min} min. <a class="linkbtn" href="#train" data-trsw="cardio">Log cardio</a></div>` : ""; };
+const restCardioLine = () => { const c = cardioToday(), dn = Math.round(cardioSince(1).reduce((a, r) => a + num(r[2]), 0)); if (!dn && !c) return ""; const lk = ` <a class="linkbtn" href="#train" data-trsw="cardio">Log cardio</a>`; return `<div class="ready rcardio">Cardio today: ${!dn ? `${esc(c.hard ? "hard intervals" : c.easy.toLowerCase())}, ${c.min} min.${lk}` : c && dn < c.min ? `${dn} of ${c.min} min done.${lk}` : `${dn} min done.`}</div>`; };
 function viewToday() {
   const t0 = today0();
   if (tDay == null) tDay = Math.min(Math.max(0, dailyIndexFor(t0)), D.daily.length - 1);
@@ -3681,7 +3681,7 @@ function rvMissionNow(f, wk) {
   const i0 = riI0(wk), t0 = dailyIndexFor(today0()), ds = [0, 1, 2, 3, 4, 5, 6].map(k => i0 + k).filter(i => i <= t0), over = i0 + 6 < t0, so = over ? "" : " so far";
   if (!ds.length) return "";
   const end = ok => over ? (ok ? " Mission done." : " Mission missed.") : "", avg = v => v.reduce((a, b) => a + b, 0) / v.length;
-  if (/^mf:/.test(f)) return "The app does not track this mission, so check it yourself.";
+  if (/^mf:/.test(f)) return "The app does not track this mission.";
   if (f === "Log every set") { const rs = rows.filter(x => x.week === wk), n = rs.reduce((a, x) => a + Math.min(loggedSets(x), x.sets), 0), t = rs.reduce((a, x) => a + x.sets, 0); return t ? `${n} of ${t} sets logged${so}.${end(n >= t)}` : ""; }
   if (f === "Weigh in every morning") { const n = ds.filter(i => dval(i, "I") !== "").length; return `Weighed in on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
   if (/^Protein/.test(f)) { const pt = num(tgt("Protein target")), n = ds.filter(i => { const v = num(dval(i, "L")); return v != null && (!pt || v >= pt); }).length; return `Protein target met on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
@@ -4707,7 +4707,7 @@ function myCoachNotes() {
 }
 /* BS73 (Kyle 17 Dec 22:11 ✅): a guided practice session with light weights that saves nothing. Offered once, on first
    use ("Do you want a guided practice session?"), and again from Me > App and account. Steps tick as you do them. */
-const pracSteps = (t = tapWord()) => [["log", `Log a set: type the reps and the reps in reserve, then ${t} ✓.`], ["rest", `The rest timer starts by itself after a set. ${t[0].toUpperCase() + t.slice(1)} Done on it when you have rested.`], ["swap", `Swap an exercise: ${t} Swap on a card and pick one.`], ["fin", `Finish the session: ${t} Finish session on the last card, or Session tools.`]];
+const pracSteps = (t = tapWord()) => [["log", `Log a set: type the reps and the reps in reserve, then ${t} ✓.`], ["rest", `The rest timer starts by itself after a set. ${tapWord(1)} Done on it when you have rested.`], ["swap", `Swap an exercise: ${t} Swap on a card and pick one.`], ["fin", `Finish the session: ${t} Finish session on the last card, or Session tools.`]];
 let pracDone = new Set(), pracD = null;   // #333: [real data, practice copy]; Train shows the copy, every other page the real data
 function startPractice() {
   const p = planFor(today0()), fb = p && p.code ? p : { week: 1, code: (weekCodes()[0] || "D1") };
@@ -5230,12 +5230,12 @@ document.addEventListener("click", async ev => {
   if (act === "signoutall") { signOutAll(); return; }
   if (act === "othersheet") { const n = queue.length, was = ls.get("gl.outEmail", "");   // the sheet is gone or empty: the setup screen picks another one or starts a new one
     if (was && was !== ls.get("gl.email", "")) {   // another Google account signed out here before: its data must not reach this person's sheet
-      if (!confirm("Use another sheet? This phone still holds the data of the person who signed out before you. It is removed from this phone, then you pick a sheet or start a new one.")) return;
+      if (!confirm("Use another sheet? The data of the person who signed out before you is removed from this phone first.")) return;
       ls.off = true; for (const k of Object.keys(localStorage)) if (k.startsWith("gl.") && !PV_KEEP.includes(k) && k !== "gl.switches") localStorage.removeItem(k);
       try { indexedDB.deleteDatabase("gymnut"); } catch (_) {}
       history.replaceState(null, "", location.pathname); location.reload(); return; }
     if (!confirm(`Use another sheet? ${n ? `${n} change${n === 1 ? " was" : "s were"} not saved to your old sheet and ${n === 1 ? "is" : "are"} removed from this phone. ` : ""}${D ? "A file with everything on this phone downloads first. " : ""}Then you pick a sheet or start a new one.`)) return;
-    if (D) try { await exportAll(); } catch (_) { if (!confirm("The file did not download. Go on and remove the changes from this phone anyway?")) return; }
+    if (D) try { await exportAll(); } catch (_) { if (!confirm("The file did not download. Remove the changes anyway?")) return; }
     queue.length = 0; ls.set("gl.queue", queue); ls.del("gl.cache"); D = null; settings.sheetId = ""; settings.sheetFrom = ""; delete settings.sheetReady; saveSettings();
     $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSheetSetup(); return; }
   if (act === "sheetchk") { sheetCheck(); return; }
@@ -9393,11 +9393,11 @@ async function refresh(full, maySkip) {
     render();
   } catch (e) {
     if (e.code === "auth") { if (!queue.length) signInBanner(); }
-    else if (e.code === "noaccess") { if (CV()) { ls.del("gl.cview"); cvMsg("You can no longer open that lifter's sheet. You are back on your own sheet."); return refresh(true); } pickBanner(e.status === 403 ? "This Google account can no longer open your training sheet. Ask its owner to share it with you again and pick it once, or use another sheet." : ""); }
+    else if (e.code === "noaccess") { if (CV()) { ls.del("gl.cview"); cvMsg("You can no longer open that lifter's sheet. You are back on your own sheet."); return refresh(true); } pickBanner(e.status === 403 ? "This Google account can no longer open your training sheet. Ask its owner to share it again and pick it, or use another sheet." : ""); }
     else if (e.code === "offline") { if (!D) $("view").innerHTML = `<div class="empty">No signal and nothing saved on this device yet.</div>`; }
     else { const tab = e.status === 400 && (/Unable to parse range: '?([^'!]+)/.exec(e.msg || "") || [])[1];
-      $("banner").innerHTML = `<div class="msg bad">${e.code === "empty" ? "Your sheet reads back empty. Your sets are still on this phone, because the app did not replace its copy. If the sheet was cleared by mistake, restore it in Google Sheets (File, Version history), then try again."
-        : e.code === "layout" ? "The Log tab of your sheet does not look right: a column was removed or moved. The app kept the copy on this phone. Put the column back in Google Sheets (Edit, Undo, or File, Version history), then try again."
+      $("banner").innerHTML = `<div class="msg bad">${e.code === "empty" ? "Your sheet reads back empty. Your sets are still on this phone. To undo a clear, use File, Version history in Google Sheets, then try again."
+        : e.code === "layout" ? "A column of the Log tab was removed or moved, so the app kept your sets on this phone. Put it back in Google Sheets, then try again."
         : tab ? `The ${esc(tab)} tab is missing or was renamed in your sheet. Give it the name ${esc(tab)} again in Google Sheets, then try again.`
         : "Could not read the sheet: " + esc(e.msg || e.code || (e && e.message) || "")}<br><button type="button" data-act="reload">Try again</button>${e.code === "empty" ? ` <button type="button" data-act="othersheet">Use another sheet</button>` : ""}</div>`; $("banner").dataset.kind = "err"; }
     if (full) render();
@@ -9526,7 +9526,7 @@ const XLSX_TIP = "You can also do it yourself: open the file in Google Drive or 
 const PICK_TIP = "If Google says you do not have access, your browser is blocking Google's sign-in inside this page. In Firefox, tap the shield or lock icon in the address bar and turn off Enhanced Tracking Protection for this site. In Chrome, Edge or Samsung Internet, allow third-party cookies for this site. If you opened the link inside WhatsApp, Instagram or another app, open it in your browser instead.";
 function pickBanner(msg) {
   $("banner").dataset.kind = "pick";
-  $("banner").innerHTML = `<div class="msg warn">${esc(msg || "The app cannot open your training sheet. It was deleted, or this Google account has not picked it yet. If it was deleted, restore it from the Bin in Google Drive. Then pick it once so the app can open it again, or use another sheet.")} <button type="button" data-act="repick">Pick my sheet</button> <button type="button" data-act="othersheet">Use another sheet</button><br><span class="pktip">${esc(PICK_TIP)}</span></div>`;
+  $("banner").innerHTML = `<div class="msg warn">${esc(msg || "The app cannot open your training sheet. It was deleted, or this Google account has not picked it yet. Restore it from the Bin in Google Drive and pick it, or use another sheet.")} <button type="button" data-act="repick">Pick my sheet</button> <button type="button" data-act="othersheet">Use another sheet</button><br><span class="pktip">${esc(PICK_TIP)}</span></div>`;
 }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=repick]"); if (!b) return; ev.stopImmediatePropagation();
@@ -10539,7 +10539,7 @@ function progCardioView() {
     return { a, m: (D.cardio || []).filter(r => r[0] && r[0] >= ak && r[0] < bk).reduce((s, r) => s + (num(r[2]) || 0), 0) }; });
   const top = Math.max(1, cp ? cp.lvl : 0, ...W.map(x => x.m)), g = stepGoal();
   const st = [...Array(7)].map((_, k) => { const i = dailyIndexFor(new Date(t0.getTime() - (6 - k) * dayMs)); return i >= 0 && i < (D.daily || []).length ? num(dval(i, "AX")) || 0 : 0; }).filter(v => v), avg = st.length ? Math.round(st.reduce((a, v) => a + v, 0) / st.length) : 0;
-  return `${goalPlanCard()}<section class="card"><h2>Cardio minutes</h2><p class="sub">${cp ? `This week <b class="num">${cp.cur.min}</b> of ${cp.lvl} min in your ${esc(plan.n)} plan, the same count as on Train.` : `This week <b class="num">${W[7].m}</b> min.`}</p>
+  return `${goalPlanCard()}<section class="card"><h2>Cardio minutes</h2><p class="sub">${cp ? `This week <b class="num">${cp.cur.min}</b> of ${cp.lvl} min in your ${esc(plan.n)} plan.` : `This week <b class="num">${W[7].m}</b> min.`}</p>
     <div class="cdwk" role="img" aria-label="Cardio minutes, last 8 weeks: ${W.map(x => x.m).join(", ")}">${W.map((x, i) => `<span class="${i === 7 ? "now" : ""}"><i style="height:${Math.max(3, x.m / top * 100)}%"></i><em>${i === 7 ? "Now" : x.a.getDate() + "/" + (x.a.getMonth() + 1)}</em></span>`).join("")}</div>
     <p class="hint">Each bar is every minute you logged in one week, Monday to Sunday.${cp ? " Your plan's count can halve Easy minutes, so it can be lower." : ""}</p></section>
     <section class="card"><h2>Steps</h2><p class="sub">${avg ? `Average <b class="num">${avg.toLocaleString("en-GB")}</b> a day over the ${st.length} logged day${st.length === 1 ? "" : "s"} of the last 7. Your goal is ${g.toLocaleString("en-GB")}.` : "No steps logged in the last 7 days."}</p><a class="btn alt sm" href="#train">Log cardio or steps on Train</a></section>`;
