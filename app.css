@@ -1749,7 +1749,7 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 .pausebar{display:flex;align-items:center;justify-content:space-between;gap:12px}
 
 .coach .ntbtn{font-size:13px;margin-left:6px;font-weight:500}
-.ntline{margin-top:6px;font-size:13px}.ntline .chips{margin-top:4px}
+.ntline,.topline{margin-top:6px;font-size:13px}.topline{flex-basis:100%}.ntline .chips{margin-top:4px}
 
 /* 1.144.0: BS73 practice steps; #331 (Kyle 21 Dec): a card at the top of Train, not a floating bar */
 #pracbar ol{margin:6px 0 12px;padding-left:18px}#pracbar li.ok{color:var(--mut);text-decoration:line-through}
