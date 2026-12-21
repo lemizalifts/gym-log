@@ -1386,12 +1386,10 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 [data-hold] .holdfill{position:absolute;inset:0;background:color-mix(in srgb,var(--red) 35%,transparent);transform:scaleX(0);transform-origin:0 50%;pointer-events:none}
 [data-hold] .holdtip{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;opacity:.8}
 
-.tags .mbbit{position:absolute;pointer-events:none;border-radius:1px;z-index:2}
 .flychip{position:fixed;z-index:60;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--grn);color:#fff;font:600 12px/1.4 system-ui,sans-serif;will-change:transform}
 .msg.ok{background:color-mix(in srgb,var(--grn) 16%,var(--card))}
 #tools .busyrow{position:relative;background:var(--card);border-radius:10px;transition:box-shadow .3s}
 #tools .busyrow.lift{z-index:2;box-shadow:0 12px 26px rgba(0,0,0,.28)}
-.tags .mbbit{will-change:transform,opacity}
 .pbuild{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:var(--bg)}
 .pbin{position:relative;width:min(320px,84vw)}
 .pbb{position:relative;height:80px}

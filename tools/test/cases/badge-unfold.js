@@ -5,9 +5,9 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
 const row = (h, i) => h.page.evaluate(i => { const t = document.querySelector(`.card[data-i="${i}"] .tags`); return { compact: t.classList.contains("compact"), k: [...t.querySelectorAll(".mb")].map(b => [...b.classList].find(c => /^mb-/.test(c))) }; }, i);
 (async () => {
   for (const [from, rm, left, tiles] of [[["LP", "DS", "RP", "BFR"], ["DS", "RP"], ["mb-lp", "mb-bfr"], false], [["LP", "SH", "DS", "RP", "BFR"], ["SH", "DS"], ["mb-lp", "mb-rp", "mb-bfr"], true]]) {
-    for (const look of ["A", "B", "C", "D"]) {
+    { const look = "B";
       const h = await open({ hash: "#train" }); await h.page.waitForTimeout(1000);
-      const i = await h.ev(`MB_OUT = "${look}"; +document.querySelector("#view .card[data-i]").dataset.i`);
+      const i = await h.ev(`+document.querySelector("#view .card[data-i]").dataset.i`);
       await h.ev(`setMods(rows[${i}], ${JSON.stringify(from)}); 1`); await h.page.waitForTimeout(300);
       await h.page.click(`.card[data-i="${i}"] [data-a=mods]`); await h.page.waitForTimeout(500);
       for (const k of rm) { await h.page.click(`#modsheet [data-k=${k}]`); await h.page.waitForTimeout(200); }
@@ -15,15 +15,15 @@ const row = (h, i) => h.page.evaluate(i => { const t = document.querySelector(`.
       const a = await row(h, i);
       ok(a.compact && a.k.length === from.length, `${look} ${from.length}->${left.length}: right after closing, all ${from.length} tiles are still there (${a.k.join(" ")})`);
       await h.page.waitForTimeout(3500);
-      const b = await row(h, i), bits = await h.page.evaluate(() => document.querySelectorAll(".mbbit").length);
-      ok(b.compact === tiles && b.k.join() === left.join() && !bits, `${look} ${from.length}->${left.length}: ends as ${tiles ? "tiles" : "labels"} ${left.join(" ")} (${b.k.join(" ")}, compact ${b.compact}, bits ${bits})`);
+      const b = await row(h, i);
+      ok(b.compact === tiles && b.k.join() === left.join() , `${look} ${from.length}->${left.length}: ends as ${tiles ? "tiles" : "labels"} ${left.join(" ")} (${b.k.join(" ")}, compact ${b.compact})`);
       ok(!h.errs.length, "no page errors " + h.errs.join(" | "));
       await h.browser.close();
     }
   }
   { // a swap at 4 badges: SH off, BFR on; the count stays 4 but SH must still be seen leaving (review on PR 362)
     const h = await open({ hash: "#train" }); await h.page.waitForTimeout(1000);
-    const i = await h.ev(`MB_OUT = "A"; +document.querySelector("#view .card[data-i]").dataset.i`);
+    const i = await h.ev(`+document.querySelector("#view .card[data-i]").dataset.i`);
     await h.ev(`setMods(rows[${i}], ["LP","SH","DS","RP"]); 1`); await h.page.waitForTimeout(300);
     await h.page.click(`.card[data-i="${i}"] [data-a=mods]`); await h.page.waitForTimeout(500);
     for (const k of ["SH", "BFR"]) { await h.page.click(`#modsheet [data-k=${k}]`); await h.page.waitForTimeout(200); }
