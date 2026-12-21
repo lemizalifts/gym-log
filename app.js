@@ -3179,6 +3179,7 @@ function markSessionDone() {
   enqueue([{ range: `Daily!G${D0 + i}`, values: [[day]] }]);
 }
 function unmarkSessionDone() {
+  if (!dayRows(week, day).some(loggedSets)) { const f = ls.get("gl.fin", {}); if (f[sessKey()]) { delete f[sessKey()]; ls.set("gl.fin", f); } }   // #335: no set left = not finished
   // QA r2: the last set of today's session was cleared -> Daily "Session done" is cleared again
   const p = planFor(today0()); if (!p || p.week !== week || p.code !== day || dayRows(week, day).some(loggedSets)) return;
   const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length || dval(i, "G") !== day) return;
