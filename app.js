@@ -8967,7 +8967,8 @@ function libDemos(x) {
   return out;
 }
 const tierFirst = lib => { const want = { new: "setup", int: "feel", adv: "opt" }[expLevel()]; return lib[want] ? want : (DEMO_TIERS.find(t => lib[t[0]]) || [""])[0]; };
-const clipView = c => /^https?:/.test(c.clip) ? `<p class="sub"><a class="btn alt" href="${esc(c.clip)}" target="_blank" rel="noopener">Open the clip</a></p>` : `<iframe src="https://drive.google.com/file/d/${esc(c.clip)}/preview" allow="autoplay; fullscreen" allowfullscreen title="Demo clip"></iframe>`;
+// L1 (audit 21 Dec): a library row is written by any sheet editor, so only a Drive file id or a link to Drive or YouTube is shown
+const clipView = c => /^https:\/\/(drive\.google\.com\/|(www\.)?youtube\.com\/watch\?|youtu\.be\/)/.test(c.clip) ? `<p class="sub"><a class="btn alt" href="${esc(c.clip)}" target="_blank" rel="noopener">Open the clip</a></p>` : /^[\w-]{20,}$/.test(c.clip) ? `<iframe src="https://drive.google.com/file/d/${esc(c.clip)}/preview" allow="autoplay; fullscreen" allowfullscreen title="Demo clip"></iframe>` : "";
 function demoSheetEl() { let el = $("demosheet"); if (!el) { el = document.createElement("div"); el.id = "demosheet"; el.className = "sheet"; document.body.append(el); } return el; }
 // TN12: the clip frame opens out of a play triangle, as the Demo button's ▶ grows into it
 function moDemoOpen() {
