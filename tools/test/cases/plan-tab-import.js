@@ -60,6 +60,7 @@ const fs = require('fs'), path = require('path');
   check('"stack" gives no start load', ex['Rope Pushdowns'] && ex['Rope Pushdowns'].start == null, ex['Rope Pushdowns']);
   check('swap list: chest options for the bench, back options for the row', JSON.stringify(ex['Dumbbell Bench Press'].alts) === '["DB bench press","chest press machine"]' && JSON.stringify(ex['T-Bar rows'].alts) === '["Barbell row","machine row"]', [ex['Dumbbell Bench Press'].alts, ex['T-Bar rows'].alts]);
   check('swap list: only options that share a word (lateral raise, not shoulder press first)', ex['Lateral Raises'].alts[0] === 'DB lateral raise' && !(ex['Face Pulls (SS C)'].alts || []).length, [ex['Lateral Raises'].alts, ex['Face Pulls (SS C)'].alts]);
+  await h.ev('loadAll = async () => {}; 1');   // the harness cannot read the sheet back after the write
   await h.page.evaluate(() => document.querySelector('[data-act=impuse]').click()); await h.page.waitForTimeout(1200);
   const sw = JSON.parse(await h.ev('JSON.stringify(settings.startW || {})'));
   check('Use this plan saves the start loads by lift', sw['Dumbbell Bench Press'] === 32 && sw['Weighted Dips'] === 20 && !('Rope Pushdowns' in sw), sw);
@@ -72,6 +73,22 @@ const fs = require('fs'), path = require('path');
   const c = JSON.parse(card);
   check('Train: first load is the plan file weight', c.load === '36', c);
   check('Train: coach line names it', /Your plan file says 36 kg/.test(c.coach || ''), c.coach);
+  // review cases (21 Dec): files that look like plans but are not, or hold reps where a weight could be
+  const odd = JSON.parse(await h.ev(`(() => {
+    const P = (rows, sched) => planFromTabs([{ name: "T", rows, map: Object.fromEntries(rows[0].map(c => [c, ({ Day: "wo", Exercise: "ex", Reps: "reps" })[c]]).filter(e => e[1])) }], sched);
+    const wk = P([["Day", "Exercise", "Reps", "Start", "Week 1", "Week 2"], ["A", "Bench", "8", "", "3x8", "3x10"], ["", "Plank", "1", "", "60", ""], ["", "Squat", "5", "90", "100kg", "3x5"], ["", "Row", "8", "70", "", ""]]).weeks[0].sessions[0].ex.map(x => x.start ?? null);
+    const sc = schedOf([[["Mon", "Upper"], ["Tue", "Lower"], ["Wed", "Rest"], ["Thu", "Upper"], ["Fri", "Lower"], ["Sat", "Rest"], ["Sun", "Rest"]]]);
+    const rowsW = [["Day", "Exercise"], ["Day 1: Push", "Bench"], ["", "Dips"], ["Day 2: Pull", "Row"], [], ["Mon", "Day 1: Push"], ["Tue", "Rest"], ["Wed", "Day 2: Pull"], ["Thu", "Rest"], ["Fri", "Rest"]];
+    const wkDays = P(rowsW, schedOf([rowsW])).weeks[0].sessions.map(s => s.name);
+    return JSON.stringify({ wk, sc: sc[""], wkDays }); })()`));
+  check('week columns: "3x8" and a bare 60 are not weights; "100kg" is, a bare Start number is', JSON.stringify(odd.wk) === '[null,null,100,70]', odd.wk);
+  check('a 4-day week with Upper and Lower twice keeps all 4 days', JSON.stringify(odd.sc) === '["mon","tue","thu","fri"]', odd.sc);
+  check('a written-out week in the plan tab is not read as days', odd.wkDays.join('|') === 'Day 1: Push|Day 2: Pull', odd.wkDays);
+  const logMsg = await h.ev(`(async () => { const real = xlsxTabs; xlsxTabs = async () => [{ name: "Log", rows: [["Date", "Exercise", "Weight"], ["1st Dec", "Bench", "80"], ["3rd Dec", "Bench", "82"]] }];
+    location.hash = "#me"; await new Promise(r => setTimeout(r, 200)); await importHistory(new File([new Uint8Array([0x50, 0x4b, 3, 4])], "log.xlsx")); xlsxTabs = real; return histMsg + "|" + location.hash; })()`);
+  check('a dated log with no Reps column is not opened as a plan', /No dated sets found/.test(logMsg) && !/plan\/import/.test(logMsg), logMsg);
+  await h.ev(`(async () => { await writePlan({ weeks: [{ w: 1, deload: false, sessions: [{ name: "A", ex: [{ name: "Bench", sets: 3, reps: "8-12", rir: "1-2" }] }] }] }); })()`);
+  check('any other plan written clears the file start loads', !(await h.ev('!!settings.startW')));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // setup: a new person's own sheet with this plan tab starts onboarding on "I have my own plan" and the file's days

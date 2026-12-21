@@ -6740,6 +6740,7 @@ async function histXlsx(file) {
   }
   if (!rows.length) {   // no dated sets: a plan file (Day, Exercise, Sets, Reps) goes to the plan screen instead
     const pt = tabs.map(t => { const s = tabScan(t.rows), key = s && genKeys(s.H); if (!key || !key.ex) return null;
+      if (key.date && (/^date/i.test(key.date) || s.body.some(r => histDate(String(r[s.H.indexOf(key.date)] ?? ""))))) return null;   // a log, not a plan
       const map = {}; for (const [f, h] of Object.entries(key)) map[h] = f === "date" ? "wo" : f;   // "Day 1: Push" is a plan day, not a date
       if (!key.reps) { const c = s.H.findIndex((h, c) => !map[h] && guessCol(s.body.map(r => r[c]))[0] === "reps"); if (c >= 0) map[s.H[c]] = "reps"; }
       return { name: t.name, rows: t.rows, map }; }).filter(Boolean);
@@ -6822,7 +6823,7 @@ async function importOwnTabs() {
     }
     settings.planTabs = plans; settings.planSched = plans.length ? schedOf((j.valueRanges || []).map(vr => vr.values || [])) : {};
     // a new person whose file writes out the week (Mon Push ... Thu Rest): setup starts with those training days and "I have my own plan"
-    const sd = [...new Set(Object.values(settings.planSched))].map(d => [...WDAYS, "sun"].indexOf(d)).sort((a, b) => a - b);
+    const sd = (settings.planSched[""] || []).map(d => [...WDAYS, "sun"].indexOf(d)).sort((a, b) => a - b);
     if (plans.length && !ls.get("gl.onboarded")) { settings.split = "own"; if (sd.length && !(settings.wdays || []).length) { settings.wdays = sd; settings.days = sd.length; } }
     saveSettings();
     const tail = (plans.length ? ` Plan tab${plans.length > 1 ? "s" : ""} kept for your plan: ${plans.join(", ")}.` : "") + (skipped.length ? ` Not training tabs: ${skipped.join(", ")}.` : "");
@@ -9591,6 +9592,7 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
     ...libRows.flatMap(([i, n, c]) => [{ range: `Library!A${LIB0 + i}`, values: [[textSafe(n)]] }, ...libCredRanges(LIB0 + i, c)])] });
   } catch (e) { settings.planDays = pd0; throw e; }
   for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (D.lib = D.lib || [])[i] = v; }
+  { const sw = {}; base.sessions.forEach(s => s.ex.forEach(x => { if (x.start) sw[stripTags(x.name)] = x.start; })); if (Object.keys(sw).length) settings.startW = sw; else delete settings.startW; }   // first loads from a plan file; any other plan clears them
   settings.planDays = base.sessions.length; saveSettings(); if (opt.done) opt.done();
   await loadAll();
   return chk.warn;
@@ -9607,12 +9609,12 @@ async function readPlanTabs() {
    ("36kg", "80kg x8"); words like "stack" or "35kg single" are skipped. */
 /* a week written out in a tab ("Mon | Day 1: Push", "Thu | Rest"): label -> weekday, for the plan's days and setup's training days */
 function schedOf(tabRows) {
-  const out = {}; let n = 0;
+  const out = {}, on = new Set(); let n = 0;
   for (const v of tabRows) for (const r of v || []) { const d = String((r || [])[0] || "").trim().toLowerCase().match(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*$/), l = String((r || [])[1] || "").trim().toLowerCase();
-    if (d && l) { n++; if (!/^(rest|off|-)$/.test(l) && !out[l]) out[l] = d[1]; } }
-  return n >= 5 ? out : {};
+    if (d && l) { n++; if (!/^(rest|off|-)$/.test(l)) { on.add(d[1]); if (!out[l]) out[l] = d[1]; } } }
+  return n >= 5 ? Object.assign(out, { "": [...on] }) : {};   // key "" = every training weekday (Upper on Mon and Thu)
 }
-const LOADH = /^(start|starting|weight|load|kg|lbs?|w(ee)?k\s*\d+|week\s*\d+)\b/i;
+const LOADH = /^(start|starting|weight|load|kg|lbs?|w(ee)?k\s*\d+)\b/i, WEEKH = /^w(ee)?k\s*\d+/i;
 function planFromTabs(tabs, sched) {
   const sessions = [];
   tabs.forEach(({ name: tab, rows: v, map }) => {
@@ -9630,12 +9632,13 @@ function planFromTabs(tabs, sched) {
       const sx = reps.match(/^(\d+)\s*[x×]\s*(\d+(?:\s*[-–]\s*\d+)?)$/i); if (sx) { sets = sets || +sx[1]; reps = sx[2]; }   // "4x4-6" with Sets 4 is 4 x 4-6, not 4 x "4x4-6"
       if (/\d/.test(reps) || (cReps < 0 && sets)) cur.given = true;
       const rpe = cRpe >= 0 ? num(r[cRpe]) : null, rir = cRir >= 0 ? String(r[cRir] ?? "").trim() : rpe != null ? String(Math.max(0, Math.round(10 - rpe))) : "";
-      const wc = cW.map(c => String(r[c] ?? "").trim()).reverse().find(t => /^\d+(\.\d+)?\s*(kg|kgs|lb|lbs)?(\s*[x×]\s*\d+)?$/i.test(t)), start = wc ? kgOf(wc.match(/^[\d.]+/)[0], /lb/i.test(wc) ? "lb" : settings.histUnit || "kg") : null;   // "80kg x8" is 80 kg
+      // a week column holds reps or seconds as often as weight: there a cell needs its unit ("36kg"); "3x8" is never a weight
+      const wc = cW.slice().reverse().map(c => [String(r[c] ?? "").trim(), WEEKH.test(H[c]) && map[H[c]] !== "w"]).find(([t, wk]) => /^\d+(\.\d+)?\s*(kg|kgs|lb|lbs)(\s*[x×]\s*\d+)?$/i.test(t) || !wk && /^\d+(\.\d+)?$/.test(t)), wc0 = wc && wc[0], start = wc0 ? kgOf(wc0.match(/^[\d.]+/)[0], /lb/i.test(wc0) ? "lb" : settings.histUnit || "kg") : null;   // "80kg x8" is 80 kg
       cur.ex.push({ name, sets: Math.max(1, Math.min(REPS.length, Math.round(sets || 3))), reps: reps || "8-12", rir: rir || "1-2", group: guessGroup(name), ...(start > 0 ? { start } : {}) });
     }
   });
   // a block with no sets or reps under a day label (a swap list, a muscle table below the plan) is not a training day
-  const isDay = s => s.given || !sessions.some(x => x.tab === s.tab && x.given), ses = sessions.filter(s => s.ex.length && isDay(s));
+  const isDay = s => (s.given || !sessions.some(x => x.tab === s.tab && x.given)) && !(sched && sched[""] && /^(mon|tue|wed|thu|fri|sat|sun)[a-z]*$/i.test(s.name)), ses = sessions.filter(s => s.ex.length && isDay(s));
   if (!ses.length) return null;
   // that kind of block named for a muscle ("Chest: DB bench press / chest press machine") gives the Swap options of that muscle's lifts
   const swaps = {}; sessions.filter(s => !isDay(s)).forEach(s => { const g = Object.keys(PB_GROUPS).find(k => s.name.toLowerCase().startsWith(k.toLowerCase())) || guessGroup(s.name); if (g !== "Other") swaps[g] = (swaps[g] || []).concat(s.ex.flatMap(x => x.name.split(/\s+\/\s+|\s*;\s*/)).map(t => t.trim()).filter(Boolean)); });
@@ -9688,8 +9691,7 @@ document.addEventListener("click", async ev => {
   if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = null; return render(); }
   const plan = b.dataset.act === "pbuse" ? pb && pb.plan : imp && imp.plan, out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
   b.disabled = true; b.textContent = "Saving…";
-  try { if (plan === (imp && imp.plan)) { const sw = {}; plan.weeks[0].sessions.forEach(s => s.ex.forEach(x => { if (x.start) sw[stripTags(x.name)] = x.start; })); settings.startW = sw; saveSettings(); } else if (settings.startW) { delete settings.startW; saveSettings(); }   // first loads from the plan file; any new plan replaces them
-    const warn = await writePlan(plan);
+  try { const warn = await writePlan(plan);
     { const add = b.dataset.act !== "pbuse" || !pb ? "" : pb.o.style === "body" ? "body" : settings.trMode === "str" ? "power" : "" /* #283: built from the Strength card */; if (b.dataset.act === "pbuse" && add && !(settings.styles || []).includes(add)) { settings.styles = [...(settings.styles || []), add]; saveSettings(); } } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { imp = null; location.hash = "#plan/week"; }, 900); }
   catch (e) { out.textContent = e.msg || ("Could not save: " + (e.code || "error")); b.disabled = false; b.textContent = "Try again"; }
 }, true);
