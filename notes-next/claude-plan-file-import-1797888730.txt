@@ -1,1 +1,0 @@
-Me › Import takes a plan from an Excel file, with your latest weights as first loads, your swap list and your training days.
