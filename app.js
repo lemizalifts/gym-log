@@ -3259,7 +3259,7 @@ async function writeLog(x, kind) {
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AV${x.r}`, values: [[x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   if (kind === "sets" && await mergeRemote(x)) return writeLog(x, "all");   // BS92: another device saved sets here first
-  cacheLog(x); badgeCheck();
+  x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x); badgeCheck();   // #349: right with no signal; the sheet's own value replaces it below
   const ok = await enqueue(data);
   if (ok && !PRACTICE) {
     try { const [v] = await getRanges([`Log!U${x.r}:W${x.r}`]); const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); badgeCheck(); } catch (_) {}
@@ -5664,6 +5664,12 @@ function isPR(x) {
    The coach's load rules and the mid-session drop / raise skip the set (like a variant set), but it feeds the lift's own e1RM and
    PBs (taken as ~1 RIR). Offered on free-weight and machine compounds; anything with a 1-5 rep range or a barbell. */
 const HARDW = r => `=MAX(0,${[["I", "J"], ["K", "L"], ["M", "N"], ["O", "P"], ["Q", "R"]].map(([a, b]) => `AND($${a}${r}<>"",$${b}${r}<>"",N($${b}${r})<=3)*1`).join("+")}+${["I", "K", "M", "O", "Q"].map((c, k) => `IFERROR(INDEX(SPLIT($AU${r}&",,,,,",",",TRUE,FALSE),1,${k + 1})="str",FALSE)*MIN(0.5,0.15*N($${c}${r}))`).join("+")}-0.5*(REGEXMATCH($S${r},"(^|[^A-Za-z@-])(G|LB|B|OM)([^A-Za-z]|$)")+REGEXMATCH($S${r},"(^|[^A-Za-z@-])S([^A-Za-z]|$)")))`;
+/* the same count on the phone (#349): HARDW is worked out by the sheet and read back after each write, so with no signal
+   (or a read that fails) the set count stayed 0 or kept the old value. This mirrors HARDW cell for cell. */
+const hardLocal = x => { const N = v => +v || 0; let h = 0;
+  x.s.slice(0, 5).forEach(z => { if (z.reps !== "" && z.rir !== "" && N(z.rir) <= 3) h++; if (String(z.v || "").trim() === "str") h += Math.min(0.5, 0.15 * N(z.reps)); });
+  const f = String(x.flag || ""); h -= 0.5 * (/(^|[^A-Za-z@-])(G|LB|B|OM)([^A-Za-z]|$)/.test(f) + /(^|[^A-Za-z@-])S([^A-Za-z]|$)/.test(f));
+  return Math.max(0, Math.round(h * 1000) / 1000); };
 const strOK = x => !isTA(x) && (tagsOf(mk(x)).some(t => ["bar", "smith"].includes(t)) || /bench|squat|deadlift|press|row|pull-?up|dip/i.test(x.plain));
 /* session done (Kyle 15 Dec): once a session is finished, the Train tab shows a done screen for that day in place of the
    exercise cards, so it no longer looks like you are still on exercise 5. Each exercise opens its card for edits.

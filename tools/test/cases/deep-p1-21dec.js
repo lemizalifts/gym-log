@@ -1,4 +1,4 @@
-const { open, check } = require('../lib.js');
+const { open, check, logSet } = require('../lib.js');
 // Deep checks 21 Dec. #345: a shared session link (#steal=) gets the plan editor's limits, and text that starts with - + = @
 // reaches the sheet with a ' in front unless it is a plain number. #346: after the block's last week, nothing is planned:
 // Today says the block is over and links to Plan › Build, Train opens the last week, Quick log does not say "every set is logged".
@@ -33,5 +33,14 @@ const logA = h => h.writes.flatMap(w => (JSON.parse(w).data || [])).filter(d => 
   await h.browser.close();
   h = await open({ hash: '#today', token: true, now: '2027-02-12T09:00:00' }); await h.page.waitForTimeout(900);
   check('#346 the last week still plans its sessions', /Week 9/.test(await h.page.evaluate(() => document.body.innerText)) && (await h.ev('JSON.stringify(planFor(today0()))')).includes('"code":"D5"'));
+  await h.browser.close();
+  // #349: hard sets are worked out on the phone too, so with no signal they are not 0
+  h = await open({ hash: '#train', now: '2026-12-14T18:00:00', token: true, mode: 'offline' }); await h.page.waitForTimeout(800);
+  const I = await h.page.evaluate(() => [...document.querySelectorAll('.card[data-i]')].map(c => +c.dataset.i));
+  for (let k = 0; k < 2; k++) { await logSet(h, I[0], k, 8, 2, 60); await h.page.waitForTimeout(300); }
+  check('#349 2 sets at RIR 2 with no signal count 2 hard sets', await h.ev(`rows[${I[0]}].hard`) === '2');
+  check('#349 hardLocal follows HARDW: RIR 4 does not count, a strength set adds 0.15 a rep up to 0.5, a G flag takes 0.5', JSON.stringify(await h.ev(`[
+    hardLocal({ s: [{ reps: '8', rir: '4' }], flag: '' }), hardLocal({ s: [{ reps: '3', rir: '1', v: 'str' }], flag: '' }),
+    hardLocal({ s: [{ reps: '8', rir: '2' }, { reps: '8', rir: '1' }], flag: 'G' }), hardLocal({ s: [{ reps: '8', rir: '2' }], flag: 'G S' })]`)) === JSON.stringify([0, 1.45, 1.5, 0]));
   await h.browser.close();
 })();
