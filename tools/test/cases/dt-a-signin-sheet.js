@@ -44,6 +44,7 @@ const cacheRows = h => h.page.evaluate(() => ((JSON.parse(localStorage.getItem('
     await h.ev('location.hash = "#me"'); await h.page.waitForTimeout(400);
     h.page.on('dialog', d => d.accept());
     await h.page.evaluate(() => document.querySelector('[data-act="signout"]').click()); await h.page.waitForTimeout(800);
+    await h.ev('dispatchEvent(new Event("online"))'); await h.page.waitForTimeout(400);   // a later try to save does not bring it back
     const b = await banner(h), splash = await h.page.evaluate(() => (document.querySelector('.splash') || {}).innerText || '');
     check('#324 after Sign out the banner does not say the sign-in ran out', /ran out/.test(before) && !/ran out|Sign in again/i.test(b), { before: before.slice(0, 80), b });
     check('#324 the sign-in screen says what happens to the 2 waiting changes', /2 changes/.test(splash), splash.slice(0, 300));

@@ -24,7 +24,7 @@ function bigPut(v) {
 const bigGet = () => bigDb().then(db => new Promise(ok => { const q = db.transaction("kv").objectStore("kv").get(BIG_KEY); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); })).catch(() => null);
 const ls = {
   get(k, d) { if (PRACTICE && PRAC.has(k)) { const v = PRAC.get(k); return v === undefined ? d : JSON.parse(v); } try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
-  set(k, v) { if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, JSON.stringify(v)); return; }
+  set(k, v) { if (ls.off) return; if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, JSON.stringify(v)); return; }
     if (k === BIG_KEY && localStorage.getItem("gl.cview")) return;   // SC19: a lifter's sheet seen in coach view is never kept on the coach's phone
     if (k === BIG_KEY) { try { if (localStorage.getItem("gl.cacheIdb") || bigTooBig(v)) bigPut(v); } catch (_) {} return; }
     try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
@@ -84,10 +84,10 @@ function revokeToken() {
 async function signOutAll() {
   if (queue.length) { await flush().catch(() => false); }
   if (queue.length && !confirm(`${queue.length} change${queue.length === 1 ? " is" : "s are"} not in your sheet yet. Delete ${queue.length === 1 ? "it" : "them"} from this phone and sign out?`)) return;
-  revokeToken();
+  revokeToken(); ls.off = true;   // a draw before the reload must not write the old person's keys back
   for (const k of Object.keys(localStorage)) if (k.startsWith("gl.") || k === PV_BAK) localStorage.removeItem(k);
   try { indexedDB.deleteDatabase("gymnut"); } catch (_) {}
-  location.hash = ""; location.reload();
+  history.replaceState(null, "", location.pathname); location.reload();
 }
 /* BS95 (Kyle 17 Dec 22:11 ✅ with wiggle room): an old app on a second phone must not write in an old layout.
    LAYOUT_V goes up ONLY when a change moves or adds sheet columns or tabs; a normal update does not raise it.
@@ -263,7 +263,7 @@ function syncBadge(err) {
         setTimeout(() => { if (!queue.length && b.dataset.kind === "sync") { b.innerHTML = ""; b.dataset.kind = ""; } }, 1600); }
       else if (!b.querySelector(".msg.ok")) { b.innerHTML = ""; b.dataset.kind = ""; } }
     return; }
-  if (!n) return;
+  if (!n || (err?.code === "auth" && $("view").querySelector(".splash"))) return;   // the sign-in screen says it already
   b.dataset.kind = "sync";
   if (err?.code === "auth") {
     b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s" : ""} waiting.</b> Your Google sign-in ran out (it lasts 1 hour).<br><button type="button" data-act="reauth">Sign in again and save</button></div>`;
@@ -5206,7 +5206,8 @@ document.addEventListener("click", async ev => {
   if (act === "signoutall") { signOutAll(); return; }
   if (act === "sheetchk") { sheetCheck(); return; }
   if (act === "sheetfix") { sheetFix(); return; }
-  if (act === "signout") { revokeToken(); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; showSignIn(); return; }
+  if (act === "signout") { const n = queue.length; if (n && !confirm(`${n} change${n === 1 ? " is" : "s are"} not in your sheet yet. ${n === 1 ? "It stays" : "They stay"} on this phone and ${n === 1 ? "is" : "are"} saved after you sign in again with this Google account. Sign out?`)) return;
+    revokeToken(); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSignIn(); return; }
   // today
   if (act === "me" && privMin && route === "today" && !isDsk() && privacyDue()) { privMin = false; privCard(); return; }
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
@@ -9308,6 +9309,7 @@ function showSignIn(msg) {
   $("view").innerHTML = `<div class="splash"><div class="blocks" aria-hidden="true"><i style="right:-40px;top:3%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(3% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-20px;bottom:14%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:40px;bottom:8%;width:28px;height:28px;background:#FF2E7E"></i><i style="right:24px;bottom:22%;width:14px;height:90px;background:#ECE8DF"></i></div><img src="icons/lockup.svg" class="lockup" alt=""><div class="wordmark">GN Training Log<span class="k">BY GYM NUT</span></div>
     <p>${msg || (settings.sheetMode === "linked" ? "Sign in with the Google account that owns your training sheet." : "Sign in with Google. Next you pick your own training sheet, or start a new one.")}</p>
     ${CFG.clientId ? `<button class="btn full mo-gbtn" type="button" data-act="signin"><svg class="mo-g" viewBox="0 0 24 24" aria-hidden="true"><circle class="mo-gr" cx="12" cy="12" r="10.5" pathLength="100"/><path class="mo-gg" d="M17 8.6A6 6 0 1 0 18 12.4h-5.4"/><path class="mo-gt" pathLength="100" d="M6.8 12.6l3.5 3.5L17.4 8.6"/></svg><span class="mo-gtx">Sign in with Google</span></button>` : `<div class="msg warn">Setup is not finished: the Google client ID is missing.</div>`}
+    ${settings.sheetId && !ls.get("gl.signedIn") ? `<p class="hint">This phone keeps your settings${queue.length ? ` and ${queue.length} change${queue.length === 1 ? " that is" : "s that are"} not in your sheet yet` : ""} for your next sign-in.</p><button class="linkbtn" type="button" data-act="signoutall">Not you? Clear this phone</button>` : ""}
     <p class="hint">Your training data lives in your own Google account. Gym Nut has no server and keeps no copy. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
     ${navigator.standalone === false && /iPhone|iPad/.test(navigator.userAgent) ? `<p class="hint">Tip: Share → Add to Home Screen to use it like an app.</p>` : ""}</div>`;
   ageGate();
