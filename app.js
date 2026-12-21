@@ -690,6 +690,7 @@ async function loadAll(maySkip) {
     D.chk = Date.now(); if (setTabFail) setTimeout(() => loadSettingsTab(), 0);   // the settings read failed earlier: try again
     const ok = (ls.get("gl.tabsOk", {}) || {})[sid] || {};   // #355: the sheet is unchanged, so the tabs read last time are still there; without this, settings
     if (ok.set && setTab === undefined) setTab = true; if (ok.gym && gymTab === undefined) gymTab = true;   // and gyms never sync this session and the 04:00 review stays off
+    if (ok.lv > sheetLayoutV) { sheetLayoutV = ok.lv; if (sheetLayoutV > LAYOUT_V) syncBadge(queue.length ? { code: "old" } : undefined); }   // a newer app's layout lock holds after a re-open
     setTimeout(() => loadBlocks(), 0); setTimeout(() => demoLibLoad(), 0);   // blocks are other tabs read once; the demo library is another file
     return "same";
   }
@@ -2636,12 +2637,12 @@ function setStamp() {   // which keys changed since the last look: they get the 
   if (ch) { ls.set("gl.setSnap", snap); ls.set("gl.setT", t); }
   return ch;
 }
-const tabOk = k => { const a = ls.get("gl.tabsOk", {}) || {}, sid = settings.sheetId; if ((a[sid] || {})[k]) return; a[sid] = Object.assign({}, a[sid], { [k]: 1 }); ls.set("gl.tabsOk", a); };
+const tabOk = (k, x = {}) => { const a = ls.get("gl.tabsOk", {}) || {}, sid = settings.sheetId, o = Object.assign({ [k]: 1 }, x); if (Object.keys(o).every(j => (a[sid] || {})[j] === o[j])) return; a[sid] = Object.assign({}, a[sid], o); ls.set("gl.tabsOk", a); };
 async function loadSettingsTab() {
   if (!settings.sheetId || CV() || !featOn("settingsSync")) return; let v = [];
   let lv = [];
   try { [v, lv] = await getRanges(["'App settings'!A2:C300", "'App settings'!E2"]); setTab = true; tabOk("set"); } catch (e) { if (e && e.code === "http" && e.status === 400) setTab = null; else { setTabFail = 1; return; } } setTabFail = 0;
-  sheetLayoutV = +((lv || [])[0] || [])[0] || 0;
+  sheetLayoutV = +((lv || [])[0] || [])[0] || 0; if (setTab) tabOk("set", { lv: sheetLayoutV });   // remembered for an open on an unchanged sheet
   if (sheetLayoutV > LAYOUT_V) syncBadge(queue.length ? { code: "old" } : undefined);
   if (sheetLayoutV < LAYOUT_V && setTab) enqueueOnce([{ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [LAYOUT_V]] }]);
   setStamp(); const snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}); let ch = false, up = setTab === null;
@@ -3265,6 +3266,19 @@ async function wake(on) {
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") return; if (route === "train") wake(true);
   if (!$("timer").classList.contains("on")) restRestore(); else if (typeof tick === "function") tick(); });   // the phone may pause the timer while the app is away
+/* #364: the app stays open in the background while the PC logs cardio, adds an exercise or starts a new block. Back in
+   front after a minute or more, the app checks the sheet (one Drive request when nothing changed) and reloads it if it
+   changed, so it never writes from an old copy. Typed sets or cardio not saved yet are left alone (no reload then). */
+let hidAt = 0;
+const typedUnsaved = () => [...document.querySelectorAll(".card[data-i] :is([data-a=reps],[data-a=repsL],[data-a=repsR])")].some(el => { const x = rows[+el.closest(".card").dataset.i], z = x && x.s[+el.closest("[data-k]")?.dataset.k], a = el.dataset.a;
+  const saved = !z ? "" : a === "reps" ? z.reps : z.side ? z.side.split("/")[a === "repsL" ? 0 : 1] : a === "repsL" ? z.reps : "";
+  return el.value.trim() !== "" && el.value.trim() !== String(saved ?? ""); }) || !!($("cdMin") && $("cdMin").value.trim());
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") { hidAt = Date.now(); return; }
+  const away = hidAt ? Date.now() - hidAt : 0; hidAt = 0;
+  if (away < 60000 || !D || !token() || PRACTICE || CV() || typedUnsaved()) return;
+  const sid = settings.sheetId; sheetMod(sid).then(m => { if (m && m !== (ls.get("gl.mod", {}) || {})[sid] && !typedUnsaved()) { const f = document.activeElement; if (f && f.matches("input,select,textarea")) f.blur(); refresh(false); } });   // render() skips while an input has focus
+});
 function rowVals(x) { return [x.load, ...x.s.flatMap(s => [s.reps, s.rir])]; }
 const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(",") : "";
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
