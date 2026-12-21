@@ -9821,7 +9821,7 @@ document.addEventListener("click", async ev => {
   if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = null; return render(); }
   const plan = b.dataset.act === "pbuse" ? pb && pb.plan : imp && imp.plan, out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
   b.disabled = true; b.textContent = "Saving…";
-  try { const warn = await writePlan(plan); if (b.dataset.act === "pbuse" && pb.o.style === "body" && !(settings.styles || []).includes("body")) { settings.styles = [...(settings.styles || []), "body"]; saveSettings(); } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { imp = null; location.hash = "#plan/week"; }, 900); }
+  try { const warn = await writePlan(plan); if (b.dataset.act === "pbuse" && ["body", "power"].includes(pb.o.style) && !(settings.styles || []).includes(pb.o.style)) { settings.styles = [...(settings.styles || []), pb.o.style]; saveSettings(); } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { imp = null; location.hash = "#plan/week"; }, 900); }
   catch (e) { out.textContent = e.msg || ("Could not save: " + (e.code || "error")); b.disabled = false; b.textContent = "Try again"; }
 }, true);
 /* ================= Block builder (roadmap 27 + 28) =================
@@ -10452,7 +10452,7 @@ const trInPlan = () => { const t = trType(), st = settings.styles || [];
   return t[0] === "lift" || t[0] === "cardio" || st.includes(t[1]); };
 const TR_EMPTY = {
   str: ["Strength training is heavy squat, bench press and deadlift work at low reps. Your logged squats, bench presses and deadlifts still count in Progress › SBD.", "The block builder uses 5 to 8 reps on the big lifts when your goal in Me › Profile is Get stronger without Build muscle.",
-    `<button type="button" class="btn full" data-act="trbuild" data-kit="full">Open the block builder</button><a class="btn alt full" href="#progress/pl">See your SBD numbers</a>`],
+    `<button type="button" class="btn full" data-act="trbuild" data-kit="full" data-sty="power">Open the block builder</button><a class="btn alt full" href="#progress/pl">See your SBD numbers</a>`],
   body: ["Calisthenics is training with your body weight: pull-ups, dips, push-ups and holds.", "The block builder can make a block with bodyweight exercises only.",
     `<button type="button" class="btn full" data-act="trbuild" data-kit="bw" data-sty="body">Build a bodyweight block</button>`],
   iron: ["Hybrid is lifting and running in one plan, for example for a fitness race.", "The app has no Hybrid screen yet. Your lifting is under Muscle and your runs are under Cardio, and a cardio plan sets your weekly minutes.",
