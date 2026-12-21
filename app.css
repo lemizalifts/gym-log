@@ -1386,12 +1386,10 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 [data-hold] .holdfill{position:absolute;inset:0;background:color-mix(in srgb,var(--red) 35%,transparent);transform:scaleX(0);transform-origin:0 50%;pointer-events:none}
 [data-hold] .holdtip{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;opacity:.8}
 
-.tags .mbbit{position:absolute;pointer-events:none;border-radius:1px;z-index:2}
 .flychip{position:fixed;z-index:60;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--grn);color:#fff;font:600 12px/1.4 system-ui,sans-serif;will-change:transform}
 .msg.ok{background:color-mix(in srgb,var(--grn) 16%,var(--card))}
 #tools .busyrow{position:relative;background:var(--card);border-radius:10px;transition:box-shadow .3s}
 #tools .busyrow.lift{z-index:2;box-shadow:0 12px 26px rgba(0,0,0,.28)}
-.tags .mbbit{will-change:transform,opacity}
 .pbuild{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:var(--bg)}
 .pbin{position:relative;width:min(320px,84vw)}
 .pbb{position:relative;height:80px}
@@ -2154,6 +2152,9 @@ html.wksl{overflow-x:clip}
 .fkslide.done .fill{width:100%;background:var(--red)}.fkslide.done .tx{left:0;right:0;opacity:1}.fkslide.done .k{opacity:0;transition:opacity .2s}
 @media (max-width:399px){.fkslide .tx{font-size:16px;letter-spacing:.03em}}
 @media (max-width:359px){.fkslide{--kw:40px}.fkslide .tx{font-size:15px;letter-spacing:.01em;right:4px}}
+/* RW125 A (Kyle 21 Dec 22:15): under 360 px the two do not fit side by side, so Add an exercise sits on top and Slide to finish
+   under it, both full width; the slider leaves 3 px for its shadow inside the bar */
+@media (max-width:359px){.fkrow{flex-direction:column}.fkadd{flex:none;width:100%}.fkslide{flex:none;width:calc(100% - 3px)}}
 body:has(.timer.on) .fkbar{bottom:calc(var(--tabh) + 90px)}
 .pnsw{justify-self:end;font-size:13px;color:var(--mut)}.pnsum{margin:0;padding-left:18px;display:grid;gap:8px}
 .pnwait{display:grid;gap:10px;padding:6px 0}.pnwait i{display:block;height:12px;border-radius:6px;background:var(--line);animation:pnp .5s ease-in-out infinite alternate}.pnwait i:nth-child(2){width:85%}.pnwait i:nth-child(3){width:60%}@keyframes pnp{to{opacity:.35}}
@@ -2471,7 +2472,7 @@ svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;tran
 #top .trwk{border:2px solid var(--ink);border-radius:8px;background:var(--card);color:var(--ink);padding:8px 10px;font:700 14px/1 Inter,sans-serif;box-shadow:2px 2px 0 var(--ink);white-space:nowrap;min-height:44px}
 #top .trwk[aria-expanded=true]{background:var(--ink);color:var(--bg)}
 #top .trtools{margin-left:auto;white-space:nowrap;min-height:40px}
-#top .trtop .focus{display:inline}#top .trtop .ttl{min-width:0}#top .trtop .ttl .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .trwk .wks{display:none}@media (max-width:360px){#top .trwk .wkf{display:none}#top .trwk .wks{display:inline}#top .trwk{padding:8px 8px;font-size:13px}#top .trrow{gap:6px}}
+#top .trtop .focus{display:inline}#top .trtop .ttl{min-width:0}#top .trtop .ttl .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .trwk .wks{display:none}@media (max-width:360px){#top .trwk .wkf{display:none}#top .trwk .wks{display:inline}#top .trwk{padding:8px 8px;font-size:13px}#top .trrow{gap:6px}#top .trrow .trchip>span.pill{padding:0 6px;gap:4px;font-size:11px}#top .trrow .trchip b{display:none}#top .trrow .trtools{padding:0 8px}}@media (max-width:340px){#top .trrow .trchip i{display:none}#top .trrow>*{flex-shrink:0}#top .trrow{gap:4px}}
 #top .trpick{margin-top:8px}#top .trpick .days{margin-top:6px}
 #top .trtop .prog{margin-top:10px}
 .trtx .tebtns2{display:flex;gap:8px;flex-wrap:wrap}.trtx .tebtns2 .btn{flex:1}.trtx .finline{margin-top:12px}.trtx .wvol{margin-top:12px}

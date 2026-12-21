@@ -506,14 +506,14 @@ function nutriPlan(kgAt) {
   /* Fuel 2.2 table: at more than 20% (men) / 30% (women) body fat, prefer recomposition or fat loss first, maintenance to -10%,
      not a surplus. BMI 30+ stands in for body fat here, as above [EXTRAPOLATION]: Build muscle or Get stronger eat at maintenance. */
   const teen = u18(), adj0 = Math.max(teen ? 0 : -1, { loss: -0.15, "recomp-new": -0.15, "recomp-lean": -0.05, "recomp-loss": -0.1, recomp: 0, gain: { new: 0.1, int: 0.075, adv: 0.05 }[lvl], "gain-slow": 0.05, "maint-high": 0, maintain: 0 }[goal]);   // Fuel 24A.19 (B) and 1.5
-  const mwk = settings.maintWk, td = isoDay(today0()), mw = !!(mwk && adj0 < 0 && td >= mwk.from && td <= mwk.to), adj = mw ? 0 : adj0;   // R9: an accepted maintenance week
+  const mwk = settings.maintWk, td = isoDay(today0()), race = adj0 < 0 && raceMaint(), mw = !!(mwk && adj0 < 0 && td >= mwk.from && td <= mwk.to) || !!race, adj = mw ? 0 : adj0;   // R9: an accepted maintenance week; TT14 W6: no deficit in the taper and race week
   const floor = Math.max(rmr, sex === 1 ? 1500 : sex === 0 ? 1200 : 1350, teen ? maint : 0);
   const want = maint * (1 + adj) + (mw ? 0 : num(settings.kcalAdj) || 0), kcal = Math.round(Math.max(floor, want) / 10) * 10, low = floor > want;
   const cut = adj0 < 0, bmi = kg / (cm / 100) ** 2, pkg = bmi > 30 ? 27.5 * (cm / 100) ** 2 : kg;   // very heavy: protein from a BMI 27.5 weight
   const pPer = teen ? 1.6 : Math.min(2.4, { new: 1.6, int: 1.8, adv: 2 }[lvl] + (cut ? 0.4 : 0));   // under 18: top of Fuel 24A.19 / 4.12 1.2-1.6 g/kg, from food
   const prot = Math.round(pkg * pPer), fp = [25, 30, 35].includes(+settings.fatPct) ? +settings.fatPct / 100 : (cut ? 0.25 : 0.3), fat = Math.round(Math.max(kg * (cut ? 0.5 : 0.6), kcal * fp / 9));   // Kyle 16 Dec: fat share is his pick within Fuel Part 8 (25-35%)
   const carb = Math.max(0, Math.round((kcal - prot * 4 - fat * 9) / 4));
-  return { kg, rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), cardio: Math.round(cardio), act, goal, adj, kcal, days, low, want: Math.round(want / 10) * 10, prot, fat, carb, mw, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, u18: teen, teen: teen && (fl || low), eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
+  return { race, kg, rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), cardio: Math.round(cardio), act, goal, adj, kcal, days, low, want: Math.round(want / 10) * 10, prot, fat, carb, mw, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, u18: teen, teen: teen && (fl || low), eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
 }
 const NGOAL = { loss: "Lose fat: 15% under maintenance", "recomp-new": "Build muscle and lose fat: 15% under (new to lifting, more fat to lose)", "recomp-lean": "Build muscle and lose fat: 5% under (new to lifting)", "recomp-loss": "Build muscle and lose fat: 10% under", recomp: "Build muscle and lose fat: at maintenance (trained)", gain: "Build muscle: a small surplus", "gain-slow": "Get stronger: 5% over", "maint-high": "At maintenance: muscle builds without a surplus at your body size", maintain: "Maintenance" };
 // put the worked-out numbers in the cached targets now, and in the sheet when they changed
@@ -675,6 +675,27 @@ function queueOnto(d) {
         while (row.length <= c0 + j) row.push(""); row[c0 + j] = v; }); });
   }
 }
+/* #368: repair Tape rows that #366 damaged. That bug wrote [date, r1, r2, r3] to B:F, so C (site) holds reading 1 and
+   D:E hold readings 2-3, while F stays empty. Only rows with exactly that pattern are repaired: a date in B, a number in
+   C, D and E empty or numbers, F empty, and a site that the other weeks agree on for that position. Anything else
+   (hand edits) is left alone. */
+function tapeRepair() {
+  if (CV() || PRACTICE || !D || !D.tape) return;
+  const isN = x => /^\d{1,3}([.,]\d+)?$/.test(String(x ?? "").trim()), blank = x => String(x ?? "").trim() === "";
+  const k = [], seen = {}, votes = [];
+  D.tape.forEach((v, i) => { const w = v && !blank(v[0]) ? String(v[0]).trim() : null; k[i] = w == null ? -1 : (seen[w] = (seen[w] ?? -1) + 1);
+    const s = String(v?.[2] ?? "").trim(); if (k[i] >= 0 && s && !isN(s)) { const o = votes[k[i]] || (votes[k[i]] = {}); o[s] = (o[s] || 0) + 1; } });
+  const siteAt = j => { const e = Object.entries(votes[j] || {}).sort((a, b) => b[1] - a[1]); return e.length && (e.length === 1 || e[0][1] > e[1][1]) ? e[0][0] : ""; };
+  const data = [];
+  D.tape.forEach((v, i) => {
+    if (k[i] < 0 || blank(v[1]) || !isN(v[2]) || !(blank(v[3]) || isN(v[3])) || !(blank(v[4]) || isN(v[4])) || !blank(v[5])) return;
+    const site = siteAt(k[i]); if (!site) return;
+    const rd = [v[2], v[3], v[4]].map(x => blank(x) ? "" : String(x).trim().replace(",", ".")), r = TAPE0 + i;
+    v[2] = site; v[3] = rd[0]; v[4] = rd[1]; v[5] = rd[2]; data.push({ range: `Tape!C${r}:F${r}`, values: [[textSafe(site), ...rd]] });
+  });
+  if (data.length) { ls.set("gl.cache", D); enqueue(data); }
+  return data.length;
+}
 /* #360: a new row goes to the first free row of a tab. This device's copy can be old (the app stays open, the PC added a
    row meanwhile), so before it picks a free row it reads those rows again when online (4 s limit) and puts its own waiting
    writes back on them. No signal: the copy it has. */
@@ -707,7 +728,7 @@ async function loadAll(maySkip) {
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, sid: cvSid(), at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
   if (histWas) D.hist = histWas;
-  queueOnto(D);
+  queueOnto(D); tapeRepair();
   setTimeout(() => loadBlocks(), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
@@ -2365,7 +2386,10 @@ document.addEventListener("click", ev => {
    row changes, so later weeks keep their plan. A superset is set by pairing in Add exercise, so it is in the key only. */
 const MODORD = ["LP", "SH", "DS", "RP", "BFR"];
 let modFor = null;   // Log row number of the exercise the drawer is open for
-let modMorph = null, modN0 = 0;   // modMorph {r, dir "in"|"out"}: play the badge merge on that card once; modN0 = badges when the drawer opened
+let modMorph = null;   // modMorph {r, dir "in"}: the card is drawn as labels so the badge merge can play once
+// modTags0 = the badge row as it looked when the drawer opened: each toggle redraws the card behind the drawer, so at close
+// the card already shows the new badges and the removed ones would never be seen leaving
+let modTags0 = "", modKeys0 = [], modTile0 = false, mbEnd = null;   // modTile0 = the row showed tiles; mbEnd = finish a running unfold at once
 // Kyle 17 Dec 18:21: a superset split with "Too far apart" is not a superset any more: no SS modifier, no superset badge credit
 const ssLive = x => { const l = ssOf(x); return !!l && rows.some(y => y !== x && y.week === x.week && y.day === x.day && ssOf(y) === l && ssJoined(x, y)); };
 const modCount = x => modsOf(x.name).length;
@@ -2401,8 +2425,11 @@ async function setMods(x, on) {
 }
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-act=modclose]")) { ev.stopImmediatePropagation(); $("modsheet")?.classList.remove("on");
-    const x = rows.find(y => y.r === modFor), n = x ? modCount(x) : 0; modFor = null;
-    if (x && route === "train" && (n >= 3) !== (modN0 >= 3)) { modMorph = { r: x.r, dir: n >= 3 ? "in" : "out" }; const c = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (c) { const was = c.querySelector(".tags")?.innerHTML; c.outerHTML = card(x, rows.indexOf(x)); const tg = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .tags`); if (modMorph.dir === "in") mergeFx(tg); else if (was) unmergeFx(tg, was); } modMorph = null; }
+    const x = rows.find(y => y.r === modFor); modFor = null;
+    if (x && route === "train") { const i = rows.indexOf(x), c = document.querySelector(`.card[data-i="${i}"]`); if (!c) return;
+      c.outerHTML = card(x, i); let tg = document.querySelector(`.card[data-i="${i}"] .tags`); const tile = !!tg?.classList.contains("compact");
+      if (tile && !modTile0) { modMorph = { r: x.r, dir: "in" }; document.querySelector(`.card[data-i="${i}"]`).outerHTML = card(x, i); modMorph = null; mergeFx(document.querySelector(`.card[data-i="${i}"] .tags`)); }
+      else if (modTile0 && modKeys0.some(k => !modsOf(x.name).includes(k))) unmergeFx(tg, modTags0); }   // any badge taken off, also when one is swapped for another
     return; }
   const e1 = ev.target.closest("[data-act=exsave],[data-act=exset]");
   if (e1) { ev.stopImmediatePropagation(); const x = rows.find(y => y.r === modFor); if (x) setEx(x, e1.dataset.act === "exsave" ? $("exIn").value : e1.dataset.v); return; }
@@ -2410,7 +2437,7 @@ document.addEventListener("click", ev => {
   if (t) { ev.stopImmediatePropagation(); const x = rows.find(y => y.r === modFor); if (!x) return; const on = modsOf(x.name), k = t.dataset.k; setMods(x, on.includes(k) ? on.filter(q => q !== k) : [...on, k]); return; }
   const m = ev.target.closest("[data-a=mods]"); if (!m) return;
   const c = m.closest(".card[data-i]"); if (!c) return; ev.stopImmediatePropagation();
-  modFor = rows[+c.dataset.i].r; modN0 = modCount(rows[+c.dataset.i]); modsDrawer();
+  mbEnd?.(); modFor = rows[+c.dataset.i].r; const tg = c.querySelector(".tags"); modTags0 = tg?.innerHTML || ""; modTile0 = !!tg?.classList.contains("compact"); modKeys0 = modsOf(rows[+c.dataset.i].name); modsDrawer();
 });
 /* plate calculator: barbell exercises with a bar weight set in Plan > Machines */
 /* plates: the sizes this person's gym has (settings.plates; gyms differ, many have no 25 kg plates), and how they
@@ -4758,7 +4785,7 @@ function viewMe() {
     <div class="f wide" data-col="tcal" data-k="calories kcal diet"><label>Calories<span class="u">kcal a day · change when the advice says</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(tgt("Calorie advice"))}</div></div>
     ${auto ? `<div class="f wide" data-k="fat share percent carbs more carbohydrate macros split"><label>Fat share<span class="u">Part of your calories from fat. Less fat means more carbs. 25% is the lowest the research supports.</span></label>${chipsRow("fatPct", [["", "Auto"], ["25", "25%"], ["30", "30%"], ["35", "35%"]], settings.fatPct || "")}</div>` : ""}
     <div class="g3" data-k="macros protein fat carbs carbohydrate"><div><span>Protein g</span><b>${esc(tgt("Protein target") || "–")}</b></div><div><span>Fat g</span><b>${esc(tgt("Fat target") || "–")}</b></div><div><span>Carbs g</span><b>${esc(tgt("Carbohydrate target") || "–")}</b></div></div>
-    ${np ? how([`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).${np.u18 ? " This formula is made for adults, and the research gives none for under-18s." : ""}`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training${np.cardio ? ` + ${np.cardio} kcal a day for the cardio you logged (28-day mean)` : ""} = maintenance about ${np.maint} kcal.`, (() => { const e = 0.15 * np.rmr * np.act[3], r = v => Math.round(v / 50) * 50; return `For one person the resting burn equations can be about 15% too high or too low. That puts your real maintenance between about ${r(np.maint - e)} and ${r(np.maint + e)} kcal.`; })(), np.teen ? `${TEEN_FOOD} Your target is ${np.kcal} kcal.` : `${np.mw ? "Maintenance week until " + settings.maintWk.to + ", then back to your goal" : NGOAL[np.goal]}${np.adj ? ` (${np.adj > 0 ? "+" : ""}${Math.round(np.adj * 100)}%)` : ""}${num(settings.kcalAdj) ? `, ${settings.kcalAdj > 0 ? "+" : ""}${settings.kcalAdj} kcal from your own changes` : ""}${np.low ? ` would give ${np.want} kcal. The lowest target the app sets is ${np.kcal} kcal, so your target is ${np.kcal} kcal` : ""}.`, `Protein ${np.pPer} g per kg${np.u18 ? ", the top of the 1.2-1.6 g range for under-18s, from food" : ""}${np.adj < 0 ? ", higher while losing fat to keep muscle" : ""}${np.heavy ? " (worked out from a BMI 27.5 weight, not your full weight)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, "This is a start point. From week 3 the advice above checks it against your weight trend."], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
+    ${np ? how([`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).${np.u18 ? " This formula is made for adults, and the research gives none for under-18s." : ""}`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training${np.cardio ? ` + ${np.cardio} kcal a day for the cardio you logged (28-day mean)` : ""} = maintenance about ${np.maint} kcal.`, (() => { const e = 0.15 * np.rmr * np.act[3], r = v => Math.round(v / 50) * 50; return `For one person the resting burn equations can be about 15% too high or too low. That puts your real maintenance between about ${r(np.maint - e)} and ${r(np.maint + e)} kcal.`; })(), np.teen ? `${TEEN_FOOD} Your target is ${np.kcal} kcal.` : `${np.race ? "Maintenance until your race on " + fmtDate(new Date(np.race + "T00:00:00")) + ": no deficit in the taper and race week, then back to your goal" : np.mw ? "Maintenance week until " + settings.maintWk.to + ", then back to your goal" : NGOAL[np.goal]}${np.adj ? ` (${np.adj > 0 ? "+" : ""}${Math.round(np.adj * 100)}%)` : ""}${num(settings.kcalAdj) ? `, ${settings.kcalAdj > 0 ? "+" : ""}${settings.kcalAdj} kcal from your own changes` : ""}${np.low ? ` would give ${np.want} kcal. The lowest target the app sets is ${np.kcal} kcal, so your target is ${np.kcal} kcal` : ""}.`, `Protein ${np.pPer} g per kg${np.u18 ? ", the top of the 1.2-1.6 g range for under-18s, from food" : ""}${np.adj < 0 ? ", higher while losing fat to keep muscle" : ""}${np.heavy ? " (worked out from a BMI 27.5 weight, not your full weight)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, "This is a start point. From week 3 the advice above checks it against your weight trend."], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
     <div class="f" data-k="caffeine coffee pre workout"><label>Caffeine before training<span class="u">mg</span></label><div class="ro">${esc(tgt("Caffeine dose") || "–")}</div></div>`}
     <div class="f" data-k="block date monday week start"><label for="pStart">Week 1 start<span class="u">A Monday. Move it if you miss days.</span></label><input id="pStart" type="date" data-act="start" value="${esc(tgt("Week 1 start"))}"></div>`);
   h += meSec("look", `${esc(skin)} · ${esc((settings.theme || "auto")[0].toUpperCase() + (settings.theme || "auto").slice(1))}`, `
@@ -4848,49 +4875,37 @@ document.addEventListener("toggle", ev => {
    Where the browser has no view transitions, or with reduced motion, the look changes at once. */
 // Badge merge, "chain reaction": the labels stand at full size, then one after the other each label rumbles, is pulled into
 // itself and lands as an icon tile. Script-driven, so the start state is the real label on every browser.
-// Badge unfold, "crumble then spring out" (Kyle 14 Dec, the smoother 1b): the tiles shake, the removed ones crumble into
-// falling bits while their gap closes, and the ones that stay spring back out into full labels, one after the other.
+// Badge unfold after modifiers are removed (RW124 look B, Kyle 21 Dec 22:12). The row starts as it was when the drawer opened.
+// The removed tiles drop out of the row and their gap closes; if fewer than 3 are left, every tile that stays opens into its
+// full label at the same time, with no bounce.
 function unmergeFx(tags, oldHTML) {
   if (!tags || reduceMotion || !tags.animate) return;
-  const newHTML = tags.innerHTML, key = b => [...b.classList].find(c => /^mb-/.test(c));
-  const nb = [...tags.querySelectorAll(".mb")]; if (!nb.length) return;
-  const W = {}, cs0 = getComputedStyle(nb[0]); nb.forEach(b => W[key(b)] = b.offsetWidth);
-  const lbBg = cs0.backgroundColor, lbBd = cs0.borderTopColor;
+  const newHTML = tags.innerHTML, key = b => [...b.classList].find(c => /^mb-/.test(c)), toTiles = tags.classList.contains("compact");
+  const nb = [...tags.querySelectorAll(".mb")], W = {}; nb.forEach(b => W[key(b)] = b.offsetWidth);
+  const cs0 = nb[0] && getComputedStyle(nb[0]), lbBg = cs0 ? cs0.backgroundColor : "", lbBd = cs0 ? cs0.borderTopColor : "";
   tags.innerHTML = oldHTML; tags.classList.add("compact"); tags.style.position = "relative"; tags.style.contain = "layout";
   const bs = [...tags.querySelectorAll(".mb")], stay = bs.filter(b => key(b) in W), go = bs.filter(b => !(key(b) in W));
-  let ended = false; const end = () => { if (ended) return; ended = true; if (tags.isConnected) { tags.getAnimations({ subtree: true }).forEach(a => a.cancel()); tags.innerHTML = newHTML; tags.classList.remove("compact"); tags.style.position = ""; tags.style.contain = ""; } };
-  const T = (x, y, r) => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${r.toFixed(1)}deg)`;
-  const rum = []; for (let j = 0; j < 9; j++) { const g = (j + 1) / 9, sg = j % 2 ? 1 : -1; rum.push({ transform: T(sg * 1.8 * g, ((j % 3) - 1) * .9 * g, sg * 2 * g) }); } rum.push({ transform: "none" });
+  let ended = false; const end = () => { if (ended) return; ended = true; if (mbEnd === end) mbEnd = null; if (tags.isConnected) { tags.getAnimations({ subtree: true }).forEach(a => a.cancel()); tags.innerHTML = newHTML; tags.classList.toggle("compact", toTiles); tags.style.position = ""; tags.style.contain = ""; } };
+  mbEnd = end;
+  const col = b => getComputedStyle(b).getPropertyValue("--c").trim() || "#555", live = () => tags.isConnected && !ended;
+  const close = (b, d, ms) => b.animate([{ width: b.offsetWidth + "px", marginRight: "0px" }, { width: "0px", marginRight: "-8px", padding: "0px", borderWidth: "0px", boxShadow: "none" }], { duration: ms, delay: d, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+  // a staying tile opens into its label: the box grows to the label's width while the colour drains and the word slides in
+  const open = (b, d, ms, ease) => { const w = W[key(b)], c = col(b), t = b.querySelector(".mbt"); setTimeout(() => b.style.setProperty("--ic", c), d + ms * .4);   // the icon stays white on the colour, then takes the colour once the box is light
+    const sh = getComputedStyle(b).boxShadow, sh0 = sh.replace(/-?\d+(\.\d+)?px/g, "0px"), k = [{ width: "30px", height: "30px", borderRadius: "7px", background: c, borderColor: c, boxShadow: sh },
+    { width: w + "px", height: "26px", borderRadius: "4px", background: lbBg, borderColor: lbBd, boxShadow: sh0 }];
+    b.animate(k, { duration: ms, delay: d, easing: ease, fill: "forwards" });
+    if (t) t.animate([{ maxWidth: "0px", opacity: 0, paddingLeft: "0px" }, { maxWidth: "220px", opacity: 0, paddingLeft: "5px", offset: .35 }, { maxWidth: "220px", opacity: 1, paddingLeft: "5px" }], { duration: ms, delay: d, easing: "ease-out", fill: "forwards" }); };
+  const toLabels = () => { go.forEach(b => b.remove()); stay.forEach(b => b.classList.add("tile")); tags.classList.remove("compact"); };   // the closed gaps go first: label rows use a 6 px gap, not 8
+  const after = ms => setTimeout(() => { if (live()) { haptic(); end(); } }, ms);
   setTimeout(() => {
-    if (!tags.isConnected) return;
-    bs.forEach(b => b.animate(rum, { duration: 380, easing: "linear" }));
-    setTimeout(() => {
-      if (!tags.isConnected) return;
-      const rt = tags.getBoundingClientRect();
-      go.forEach((b, j) => setTimeout(() => {
-        const r = b.getBoundingClientRect(), col = getComputedStyle(b).getPropertyValue("--c").trim() || "#555";
-        b.style.visibility = "hidden";
-        for (let i = 0; i < 16; i++) { const p = document.createElement("i"), z = 3 + (i % 3) * 2; p.className = "mbbit"; p.style.cssText = `width:${z}px;height:${z}px;background:${col};left:${r.left - rt.left + Math.random() * (r.width - z)}px;top:${r.top - rt.top + Math.random() * (r.height - z)}px`; tags.appendChild(p);
-          const dx = (Math.random() - .5) * 26, rr = (Math.random() - .5) * 300;
-          p.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx * .4}px,-6px) rotate(${rr * .2}deg)`, offset: .15 }, { transform: `translate(${dx}px,46px) rotate(${rr}deg)`, opacity: 0 }], { duration: 900 + Math.random() * 260, delay: i * 16, easing: "cubic-bezier(.45,0,.8,.7)", fill: "both" }).finished.catch(() => {}).then(() => p.remove()); }
-        setTimeout(() => b.animate([{ width: b.offsetWidth + "px", marginRight: "0px" }, { width: "0px", marginRight: "-8px", padding: "0px", borderWidth: "0px" }], { duration: 560, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" }), 90);
-      }, j * 130));
-      setTimeout(() => {
-        if (!tags.isConnected) return;
-        stay.forEach(b => b.classList.add("tile")); tags.classList.remove("compact");
-        stay.forEach((b, i) => setTimeout(() => {
-          if (!b.isConnected) return;
-          const w = W[key(b)], col = getComputedStyle(b).getPropertyValue("--c").trim() || "#555", t = b.querySelector(".mbt");
-          b.style.setProperty("--ic", col); haptic();
-          b.animate([{ width: "30px", height: "30px", borderRadius: "7px", background: col, borderColor: col, transform: "scale(.85)" }, { width: w * 1.04 + "px", height: "26px", borderRadius: "4px", background: lbBg, borderColor: lbBd, transform: "none", offset: .62 }, { width: w + "px", height: "26px", borderRadius: "4px", background: lbBg, borderColor: lbBd, transform: "none" }], { duration: 700, easing: "cubic-bezier(.3,1.12,.45,1)", fill: "forwards" });
-          if (t) t.animate([{ maxWidth: "0px", opacity: 0, paddingLeft: "0px" }, { maxWidth: "220px", opacity: 0, paddingLeft: "5px", offset: .3 }, { maxWidth: "220px", opacity: 1, paddingLeft: "5px" }], { duration: 650, easing: "cubic-bezier(.25,.8,.35,1)", fill: "forwards" });
-          if (i === stay.length - 1) setTimeout(end, 760);
-        }, i * 150));
-        if (!stay.length) setTimeout(end, 1000);
-      }, 260);
-    }, 380);
-  }, 700);
-  setTimeout(end, 5500);   // safety: the final labels are always put back
+    if (!live()) return;
+    go.forEach((b, j) => { const s = j % 2 ? 1 : -1;
+      b.animate([{ transform: "none", opacity: 1 }, { transform: `translateY(16px) rotate(${s * 14}deg) scale(.8)`, opacity: 0 }], { duration: 300, easing: "cubic-bezier(.5,0,.9,.6)", fill: "forwards" });
+      close(b, 160, 280); });
+    const t0 = go.length ? 460 : 0; if (toTiles) return after(t0);
+    setTimeout(() => { if (!live()) return; toLabels(); stay.forEach(b => open(b, 0, 380, "cubic-bezier(.3,0,.2,1)")); after(400); }, t0);
+  }, 450);   // the drawer needs .42 s to slide away
+  setTimeout(end, 5500);   // safety: the final row is always put back
 }
 function mergeFx(tags) {
   if (!tags) return;
@@ -10212,10 +10227,10 @@ const CARDIO_HEAD = ["Date", "Type", "Minutes", "Effort", "Details", "Avg HR", "
 const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 const stepGoal = () => +settings.stepGoal || ({ desk: 7000, some: 8000, most: 10000, hard: 12000 })[settings.activity] || 8000;
 let cdLoading = false;
-async function loadCardio() {
-  if (cdLoading) return; cdLoading = true;
+function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
+async function loadCardio1() {
   try { const [v] = await getRanges(["Cardio!A2:K1000"]); D.cardio = v || []; queueOnto(D); } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
-  cdLoading = false; ls.set("gl.cache", D); nutriApply(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
+  ls.set("gl.cache", D); nutriApply(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;
@@ -10371,13 +10386,17 @@ const ttWait = () => `<section class="card"><p class="sub">${ttFail ? "This scre
 const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
   s.onload = () => { try { ttApi = window.GN_TT({ $, esc, num, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
     sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
-    vrows, trueLoad, sLoad, setE1, effQ, e1Kind,
+    vrows, trueLoad, sLoad, setE1, effQ, e1Kind, cardioOn: () => { try { return !!cardioPlan(); } catch (e) { return false; } }, cardioDays: () => { try { const cp = cardioPlan(), m = new Date(today0().getTime() - ((today0().getDay() + 6) % 7) * dayMs), o = {}; if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) o[isoDay(new Date(m.getTime() + d.k * dayMs))] = 1; }); return o; } catch (e) { return {}; } }, hasGoal, nutriApply, raceKcal: () => { try { const n = nutriAuto() && nutriPlan(); return n && n.race ? n.race : ""; } catch (e) { return ""; } },
     openLift: (w, c) => { week = w; day = c; curEx = 0; settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };
   s.onerror = () => { ttLoad.p = null; ttFail = Date.now(); s.remove(); res(); render(); }; document.head.append(s); }));
 const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
-function ttAfter() { if (route === "plan" && (settings.styles || []).some(s => /iron|grind/.test(s))) return ttApi ? ttApi.planWeek() : void ttLoad();
+function ttAfter() { if (route === "plan" && ((settings.styles || []).some(s => /iron|grind/.test(s)) || hasGoal("sport") || hasGoal("mobility"))) return ttApi ? ttApi.planWeek() : void ttLoad();
   if (route !== "train" || settings.trMode !== "body" || !trInPlan() || !$("view")) return; if (!ttApi) return void ttLoad();
   const h = ttApi.bodyTop(); if (h) $("view").insertAdjacentHTML("afterbegin", h); }
+/* TT14 W6 (Training Types Part 2.6; Conditioning 15.12): a Hybrid user in a deficit eats at maintenance through the taper and race
+   week (5 km, 10 km and obstacle races: 7 days; Hyrox-style: 14 days); for a half or full marathon, the last 4 weeks (F3, extrapolation). */
+function raceMaint() { const r = (settings.ttIron || {}).race; if (!(settings.styles || []).includes("iron") || !r || !r.d) return "";
+  const left = Math.round((new Date(r.d + "T00:00:00") - today0()) / dayMs); return left >= 0 && left < ({ half: 28, mar: 28, hyrox: 14 }[r.dist] || 7) ? r.d : ""; }
 const ttWm = r => num((String(r[10] || "").match(/"wm":(\d+)/) || [])[1]) || num(r[2]) || 0;
 function trEmptyHeader() { const t = trType(); $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>Train</h1><div class="sub">${esc(t[2])}${trInPlan() ? "" : " is not in your plan"}</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}</div>`; }
 /* TT13 (Kyle 19 Dec 22:00, A-C yes, no new tab): the open type is a chip in the Train header, under the chat and You buttons

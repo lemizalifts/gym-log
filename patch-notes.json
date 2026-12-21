@@ -1,4 +1,6 @@
 [
+  ["1.270.0", "2026-12-21", "Removing several modifiers on Train now shows the removed badges leave before the others open into labels.\nOn phones under 360 px wide, Add an exercise and Slide to finish now sit in two full-width rows, so both fit."],
+  ["1.269.0", "2026-12-21", "Sets you typed but did not save stay when you save another set of the same exercise."],
   ["1.264.0", "2026-12-21", "Me › Import takes a plan from an Excel file, with your latest weights as first loads, your swap list and your training days."],
   ["1.263.0", "2026-12-21", "A plan from your own sheet keeps your sets and reps, and a swap list under it is no longer read as extra days."],
   ["1.261.0", "2026-12-21", "Calisthenics, Hybrid and Conditioning now have their own screens: skill ladders, a lift-and-run day with a race countdown, and a round timer."],

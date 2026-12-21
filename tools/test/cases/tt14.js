@@ -184,6 +184,61 @@ const wait = h => h.page.waitForFunction(() => window.GN_TT && !/Loading…/.tes
   const words = (src.match(/["`][^"`]*["`]/g) || []).join(' ');
   check('no health or risk words in the new screen text', !/injur|risk|symptom|diagnos|disease|health|percentile|missed|VO2|calories burn/i.test(words), (words.match(/injur|risk|symptom|diagnos|disease|health|percentile|missed|VO2|calories burn/i) || [])[0]);
 
+  // ---------- follow-up: H1 short forms, W6, Sport and Mobility weeks, 320 px header ----------
+  const IR = ST.iron.ttIron, light = `(() => { for (let w = 0; w < 30; w++) for (const c of ["D1","D2","D3","D4","D5","D6","D7"]) { try { dayRows(w, c).filter(legLift).forEach(x => x.sets = 1); } catch (e) {} } })()`;
+  h = await open(opt('iron', { now: '2026-12-25T10:00:00' })); await wait(h); await h.ev(light);
+  const fri = await h.ev(`(() => { const d = ttApi.weekPlan().find(z => z.iso === "2026-12-25"); return { hard: d.runs.some(r => r.hard), lift: !!d.lift }; })()`);
+  const setLift = at => h.ev(`(() => { ${light}; const p = planFor(today0()); const x = dayRows(p.week, p.code)[0]; x.s[0].reps = "8"; x.at = "${at}"; $("view").innerHTML = ttApi.train(); })()`);
+  await setLift('2026-12-25T09:00'); await h.page.waitForTimeout(400);
+  const h1a = await h.ev(`({ t: $("view").innerText, easy: !!document.querySelector('[data-tt=rstart][data-easy]') })`);
+  await setLift('2026-12-25T03:00'); await h.page.waitForTimeout(400);
+  const h1b = await h.ev(`$("view").innerText`);
+  check('H1: a hard run started under 6 h after the lift turns into an easy run; after 6 h it stays hard', fri.hard && fri.lift && /Run: Easy/.test(h1a.t) && !/Run: Interval/.test(h1a.t) && h1a.easy && /Run: Interval/.test(h1b), { fri, a: h1a.t.slice(0, 300), b: h1b.slice(0, 200) });
+  await h.browser.close();
+  h = await open(opt('iron', { now: '2026-12-21T12:00:00', mut: D => { D.cardio = [['2026-12-21', 'Run', 30, 'hard', '', '', '09:00', '', '', '', '{"k":"Interval","km":6,"s":1800}']]; } })); await wait(h); await h.page.waitForTimeout(400);
+  const h1c = await h.ev(`$("view").innerText`);
+  check('H1: heavy legs under 6 h after a hard run: the lift card says upper body and accessory lifts today', /hard run ended under 6 hours ago/.test(h1c), h1c.slice(0, 300));
+  await h.browser.close();
+  // W6: a Hybrid user in a deficit eats at maintenance in the taper and race week, and the day card says so
+  const w6 = async (d, dist) => { const x = await open(opt('iron', { settings: Object.assign({ styles: ['pump', 'iron'], trMode: 'iron', goals: ['fatloss'], nutri: 'auto', height: 180, weight: 80, gender: 'male' }, { ttIron: Object.assign({}, IR, { race: { dist, d, goal: 0 } }) }) })); await wait(x); await x.page.waitForTimeout(400);
+    const r = await x.ev(`(() => { const n = nutriPlan(80); return { race: n && n.race, adj: n && n.adj, line: /No calorie deficit until your race/.test($("view").innerText), strip: [...document.querySelectorAll(".tt-d")].map(e => e.textContent) }; })()`); await x.browser.close(); return r; };
+  const wNear = await w6('2026-12-25', '10k'), wFar = await w6('2027-02-01', '10k'), wMar = await w6('2027-01-15', 'mar');
+  const w6m = async () => { const x = await open(opt('iron', { settings: { styles: ['pump', 'iron'], trMode: 'iron', goals: ['fatloss'], nutri: 'manual', height: 180, weight: 80, gender: 'male', ttIron: Object.assign({}, IR, { race: { dist: '10k', d: '2026-12-25', goal: 0 } }) } })); await wait(x); await x.page.waitForTimeout(400); const r = await x.ev(`/No calorie deficit until your race/.test($("view").innerText)`); await x.browser.close(); return r; };
+  check('race week strip: the race day says Race, and lift days in the last 72 h say upper body, not legs', wNear.strip.some(t => /^Fri.*Race/.test(t)) && !wNear.strip.slice(2, 5).some(t => /\(legs\)/.test(t)), wNear.strip);
+  check('W6: calories set by hand: no maintenance line, because the app does not change that target', !(await w6m()));
+  check('W6: race in 4 days: calories at maintenance (no deficit) and the day card says so; 6 weeks out the cut goes on; marathon: last 4 weeks', wNear.race === '2026-12-25' && wNear.adj === 0 && wNear.line && !wFar.race && wFar.adj < 0 && !wFar.line && wMar.race === '2027-01-15' && wMar.adj === 0, { wNear, wFar, wMar });
+  // Sport and Mobility: their sessions show in Plan › Week
+  const pwk = async goals => { const x = await open({ now: NOW, hash: '#plan/week', token: true, settings: { goals, styles: ['pump'], cardioPlan: false } }); await x.page.waitForTimeout(1800);
+    const r = await x.ev(`[...document.querySelectorAll(".plist .dayrow[data-dt]")].map(e => e.innerText.replace(/\\s+/g, " "))`); await x.browser.close(); return r; };
+  const sp = await pwk(['muscle', 'sport']), mo = await pwk(['muscle', 'mobility']);
+  h = await open({ now: NOW, hash: '#plan/week', token: true, settings: { goals: ['muscle', 'sport'], styles: ['pump'], cardioPlan: false } }); await h.page.waitForTimeout(1800);
+  const fast = await h.ev(`(() => { const d = ttApi.weekPlan(); return d.filter(x => (x.goal || []).some(g => g.fast)).map(x => [x.n, !!(x.lift && x.lift.legs), !!(d[x.k - 1] && d[x.k - 1].lift && d[x.k - 1].lift.legs)]); })()`); await h.browser.close();
+  check('Sport: sprints and jumps never on a heavy-leg day or the day after one', fast.length === 1 && !fast[0][1] && !fast[0][2], fast);
+  h = await open({ now: NOW, hash: '#plan/week', token: true, settings: { goals: ['muscle', 'sport', 'fitness'], styles: ['pump'], cardioPlan: true }, mut: D => { D.cardio = [['2026-12-21', 'Run', 25, 'hard', 'Sprints', '', '07:00', '', '', '', '']]; } }); await h.page.waitForTimeout(1800);
+  const spc = await h.ev(`[...document.querySelectorAll(".plist .dayrow[data-dt]")].map(e => e.innerText.replace(/\\s+/g, " "))`); await h.browser.close();
+  check('Sport with a cardio plan: goal sessions never share a day with planned cardio, no extra 20-min cardio, and one hard session done counts as the sport session', !spc.some(t => /Cardio planned/.test(t) && /Sport or game|Sprints/.test(t)) && !spc.some(t => /Cardio, 20 min/.test(t)) && !spc.some(t => /Sport or game session/.test(t)) && spc.some(t => /Sprints and jumps/.test(t)), spc);
+  const cnt = (a, re) => a.filter(t => re.test(t)).length;
+  check('Sport: Plan › Week shows the sport or game session, sprints and jumps, and 2 cardio sessions of 20 min', cnt(sp, /Sport or game session/) === 1 && cnt(sp, /Sprints and jumps/) === 1 && cnt(sp, /Cardio, 20 min/) === 2, sp);
+  check('Mobility: Plan › Week shows a holds session and 2 cardio sessions of 20 min', cnt(mo, /Mobility holds/) === 1 && cnt(mo, /Cardio, 20 min/) === 2, mo);
+  // 320 px: the Train header type chip is not cut off (Calisthenics has the longest name on the lifting header)
+  h = await open(opt('body', { vp: [320, 640] })); await wait(h); await h.page.waitForTimeout(300);
+  const hc = await h.ev(`(() => { const r = document.querySelector('#top .trrow'), p = r && r.querySelector('.trchip .pill'), last = r && r.lastElementChild.getBoundingClientRect(); return r ? { cut: p.scrollWidth > p.clientWidth + 1, right: Math.round(last.right), w: innerWidth } : null; })()`);
+  check('320 px: the Train header type chip shows its whole name and the row fits the screen', hc && !hc.cut && hc.right <= hc.w - 8, hc);
+  await h.browser.close();
+  // #358 for tt.js: a session saved on the phone goes below a session another device saved, not over it
+  h = await open(opt('grind')); await wait(h);
+  await h.ev(`(() => { D.cardio = [["2026-12-19", "Run", "30", "easy", "", "", "07:00", "", "", "", ""]]; const sheet = [...D.cardio, ["2026-12-21", "Bike", "40", "moderate", "PC", "", "08:00", "", "", "", ""]];
+    const gr = getRanges; getRanges = async r => r.length === 1 && /^Cardio!/.test(r[0]) ? new Promise(ok => setTimeout(() => ok([sheet.map(x => x.slice())]), 500)) : gr(r); loadCardio(); })()`);   // a slow read is already running
+  await h.page.evaluate(() => document.querySelector('[data-tt=gclass]').click());
+  const w0 = h.writes.length; await h.page.evaluate(() => { const b = document.querySelector('[data-tt=csave]'); b.click(); b.click(); }); await h.page.waitForTimeout(1500);
+  const rr = h.writes.slice(w0).join(' ').match(/Cardio!A\d+:K\d+/g) || [];
+  check('#358: a Conditioning class saved on the phone (while a slow Cardio read runs, Save tapped twice) goes once to row 4, below the PC session in row 3', rr.length === 1 && rr[0] === 'Cardio!A4:K4', rr);
+  await h.ev(`(() => { const gr = getRanges; getRanges = async r => r.length === 1 && /^Cardio!/.test(r[0]) ? new Promise(ok => setTimeout(() => ok([D.cardio.map(x => x.slice())]), 6000)) : gr(r); })()`);   // a read slower than 4 s
+  await h.page.evaluate(() => document.querySelector('[data-tt=gclass]').click());
+  const w1 = h.writes.length; await h.page.evaluate(() => document.querySelector('[data-tt=csave]').click()); await h.page.waitForTimeout(4600);
+  const rs = h.writes.slice(w1).join(' ').match(/Cardio!A\d+:K\d+/g) || [];
+  check('#358: when the Cardio read takes longer than 4 s, nothing is written and the person is asked to try again', !rs.length && /slow to load/.test(await h.ev(`document.body.innerText`)), rs);
+  await h.browser.close();
   // tt.js cannot load: a message, not Loading… for good, and no redraw loop
   h = await open(opt('grind', { hash: '#today' })); await h.page.route('**/tt.js*', r => r.abort());
   let loads = 0; h.page.on('request', r => { if (/tt\.js/.test(r.url())) loads++; });
