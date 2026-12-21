@@ -25,6 +25,13 @@ spend little: look at what the scripts flagged, not at everything.
 - SP8, SP9 were fixed in PR 255; check the current screen before you call them back.
 - Any issue closed with the label "wontfix".
 
+## Check before you call it a bug (false reports on 21 Dec, #267 and #269)
+- A "new best" in week 1 is real when an earlier session of that lift exists in the test data, even in the same week.
+  Check the log rows before filing.
+- A strength level (Novice, Intermediate, Elite) comes from the loads the test logged and the person's sex and
+  bodyweight. Work out what the tables say for those numbers before you call a level wrong. The friend-3wk profile
+  uses the owner's loads, so a high level there is expected.
+
 ## How to file
 - Use the GitHub CLI (gh). Look at the titles of open and closed issues with your label first:
   `gh issue list --label <label> --state all --limit 100`. If the same problem is there, add one short comment with

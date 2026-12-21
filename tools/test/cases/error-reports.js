@@ -13,4 +13,14 @@ const { open, check } = require('../lib.js');
   await h.ev('errReport("A"); errReport("B"); errReport("C")'); await h.page.waitForTimeout(300);
   check('at most 3 a day', sent.length === 3, sent.length);
   await h.browser.close();
+  // Kyle 21 Dec: the owner (linked sheet) can turn it on too; his reports carry "Owner".
+  const o = await open({ hash: '#me', settings: { sheetMode: 'linked', name: 'Kyle' } }); const os = [];
+  await o.page.context().route(/docs\.google\.com\/forms/, r => { os.push(r.request().postData()); r.fulfill({ status: 200, body: '' }); });
+  check('owner: Me offers the setting', await o.page.evaluate(() => !!document.querySelector('[data-set="errReports"]')));
+  await o.ev('errReport("Owner boom", "")'); await o.page.waitForTimeout(200);
+  check('owner: off by default', os.length === 0, os.length);
+  await o.ev('settings.errReports = "1"; errReport("Owner boom", "at x (http://gn.test/app.js:9:1)")'); await o.page.waitForTimeout(300);
+  const ob = decodeURIComponent((os[0] || '').replace(/\+/g, ' '));
+  check('owner: one report marked Owner', os.length === 1 && /Error report/.test(ob) && /Owner boom/.test(ob) && /Owner(&|$)/.test(ob), ob.slice(0, 300));
+  await o.browser.close();
 })();

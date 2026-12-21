@@ -29,10 +29,15 @@ const { open, check } = require('../lib.js');
   let s = await st();
   check('phone: the notice is a card on the body, 10 px above the tab bar, and not at the top of Today', s.card && s.body && !s.inView && s.gap === 10 && s.op === '1', s);
   check('no count on the profile button while the card shows', s.cnt === '');
+  // Kyle 21 Dec (look A, spec change): the phone card is one short line
+  const ln = await h.page.evaluate(() => { const c = document.querySelector('body > .privline'), sp = c.querySelector('span'); return { h: Math.round(c.getBoundingClientRect().height), t: sp.textContent, one: sp.getBoundingClientRect().height < 24 }; });
+  check('phone: the card is one line, at most 44 px high, with the short text', ln.h <= 44 && ln.one && /^Privacy page updated on \d+ Dec\.$/.test(ln.t), ln);
   await h.page.waitForTimeout(6100); s = await st();
   check('after 6 seconds the card goes and the profile button shows a count of 1', !s.card && s.cnt === '1', s);
   await h.page.evaluate(() => location.hash = '#plan'); await h.page.waitForTimeout(500); await h.page.evaluate(() => location.hash = '#today'); await h.page.waitForTimeout(500); s = await st();
   check('the count is still there after a visit to another tab', !s.card && s.cnt === '1', s);
+  await h.page.reload(); await h.page.waitForTimeout(900); s = await st();
+  check('after the app opens again the card stays folded: only the count shows', !s.card && s.cnt === '1', s);
   await h.page.click('.avatar'); await h.page.waitForTimeout(450); s = await st();
   check('a tap on the profile button brings the card back and stays on Today', s.card && s.cnt === '' && s.hash === '#today', s);
   await h.page.click('.privline .x'); await h.page.waitForTimeout(300); s = await st();

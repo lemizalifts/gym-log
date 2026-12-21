@@ -38,6 +38,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | pain-actions | rule R11: pain 3 to 5 offers a lower load, 6+ stops the lift and offers a swap |
 | feel-ill | rule R10: "I feel ill" on Today, effort cap or pause, steps back in, ill days leave the baselines |
 | gyms-tab | gyms kept in a Gyms tab of the sheet, Me > Gyms, location turned on again after a no |
+| xlsx-history | Excel files: Me › Import reads .xlsx tabs (dates, shared text, a title row above the headers); the setup picker can select every type Google Sheets imports and has an Upload tab |
 | small-phone-fixes | SP1-SP10: gym question out of the sticky Train top and setup's gym page counts, Train top folds on scroll, muscle tiles at 320, sheet titles wrap, six Progress tabs on one row, first-day hints in the page, setup opens Train on lifting |
 | strength-bodyweight | strength score: assisted lifts use bodyweight minus the stack, band tag gives no score |
 | pinned-note | one pinned note per machine in Machines column N, shown on the card every week |

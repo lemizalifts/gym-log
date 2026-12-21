@@ -8,8 +8,9 @@ const REPO = path.resolve(__dirname, "..", "..", "..");
   // 1. the privacy line shows the date the privacy page changed (PRIVACY_AT), not a typed date
   let h = await open({ ls: { "gl.privacySeen": "" } });
   const pv = await h.page.evaluate(() => (document.querySelector(".privline") || {}).innerText || "");
-  const at = await h.ev(`new Date(PRIVACY_AT + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })`);
-  check("privacy line says the date in PRIVACY_AT (" + at + ")", pv.includes("changed on " + at + "."), pv.slice(0, 60));
+  // spec change 21 Dec (Kyle, look A): the phone card is one short line with day and short month
+  const at = await h.ev(`new Date(PRIVACY_AT + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })`);
+  check("privacy line says the date in PRIVACY_AT (" + at + ")", pv.includes("updated on " + at + "."), pv.slice(0, 60));
   // 2. one pyramid layer is "1 layer"
   const py = await h.ev(`factLines({ bw: 80, ton: 2000, reps: 100, prs: [], parts: 0 }, { life: 3000, steps: 0, stepsLife: 0, only: ["pyramid"] }, x => x.n, () => 0.3, { blk: new Set(), wk: new Set() }, "q").map(c => c.t).join(" ")`);
   check("session facts: a pyramid of 1 layer, not 1 layers", /pyramid of 1 layer\./.test(py), py);

@@ -2,7 +2,7 @@
 const { open } = require("../lib.js");
 let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail++; };
 (async () => {
-  const h = await open({ hash: "#today", now: "2026-12-16T09:00:00" });   // week 1 of the seed block: the test logs a week-1 day
+  const h = await open({ hash: "#today", now: "2026-12-16T09:00:00" });   // week 1: the test logs a week 1 day, so the real date (week 2 from 21 Dec) must not be used
   await h.page.waitForTimeout(900);
   const ring = () => h.page.evaluate(() => { const r = document.querySelector("#top .wkring"); return r ? { p: +r.style.getPropertyValue("--p"), t: r.textContent, sub: document.querySelector("#top .sub").textContent, w: r.getBoundingClientRect().width } : null; });
   let r = await ring();

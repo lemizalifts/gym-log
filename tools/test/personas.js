@@ -7,6 +7,16 @@ const { open } = require("./lib.js"), fs = require("fs");
 const FRIEND = { sheetMode: "own", sheetId: "friend-sheet", sheetReady: true, ageOk: null };
 const PHONE = { "iphone-se": [320, 568], "iphone-15": [393, 852], "pixel-7": [412, 915], "galaxy-a14": [360, 800], "ipad": [820, 1180] }, PC = { "laptop": [1280, 720], "pc-1080": [1920, 1080], "pc-1366": [1366, 768] };
 // wd: 0 = Mon. start = first session date (a Monday or the next day picked)
+// A first load that fits the person: bodyweight x a rough ratio for the lift x experience, to 2.5 kg.
+// (Was 20 + 5 x exercise number for everyone: a 50 kg beginner then rated Intermediate, issue #267.)
+const startLoad = (P, name) => {
+  const n = String(name || "").toLowerCase();
+  const r = /leg press/.test(n) ? 1.2 : /deadlift|hip thrust|rdl/.test(n) ? 0.8 : /squat|lunge|split/.test(n) ? 0.6
+    : /bench|chest press|shoulder press|overhead/.test(n) ? 0.45 : /row|pulldown|pull-down|pull down/.test(n) ? 0.45
+    : /curl|raise|extension|fly|flye|pushdown|kickback/.test(n) ? 0.12 : 0.3;
+  const x = { start: 0.6, lt1: 0.8, "1to3": 1, "3plus": 1.2 }[P.exp] || 0.8, f = P.gender === "female" ? 0.75 : 1;
+  return Math.max(2.5, Math.round((P.w || 70) * r * x * f / 2.5) * 2.5);
+};
 exports.PERSONAS = [
   { n: "mia-16", who: "Mia, 16, girl, school netball, first time in a gym, 3 days", age: 16, gender: "female", goals: ["fitness", "sport"], exp: "start", wd: [0, 2, 4], mins: 45, act: "some", dev: "iphone-se", h: 163, w: 55 },
   { n: "josh-13", who: "Josh, 13, boy, wants to get strong for rugby, 2 days", age: 13, gender: "male", goals: ["strength", "sport"], exp: "start", wd: [1, 4], mins: 45, act: "most", dev: "galaxy-a14", h: 158, w: 47 },
@@ -132,7 +142,7 @@ async function runPersona(P) {
             const ld = c.querySelector("[data-a=load]"); if (ld && !ld.value) { ld.value = String(load); fire(ld, "input"); fire(ld, "change"); }
             set.querySelectorAll("[data-a=reps],[data-a=repsL],[data-a=repsR]").forEach(r => { r.value = "10"; fire(r, "input"); });
             const q = set.querySelector('.rir button[data-v="2"]'); if (q) q.click(); const sv = set.querySelector("[data-a=save]"); if (!sv) return "no save"; sv.click(); return "ok";
-          }, [i, s, 20 + k * 5]);
+          }, [i, s, startLoad(P, name)]);
           if (r !== "ok") { if (s === 0) note(`could not log a set on ${name} (${d}): ${r}`); break; }
           await wait(120);
         }
