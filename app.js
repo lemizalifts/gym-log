@@ -2132,6 +2132,11 @@ function coach(x) {
   if (techOf(p.flag).length && up) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
   if (oneOff && !up) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · last time looks like an off day" };
   if (up && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); if (h6) return { load: Lw, reps: Math.max(lo, Math.min(hi, repsAt(Lw))), t, why: "Hold the load · " + h6, r6: true }; }
+  // Feedback 21 Dec: the machine is at its heaviest setting, so more load is not possible. Hypertrophy Encyclopedia 1.4 (Grade A):
+  // growth is about the same from ~30 to 85% 1RM when sets end near failure, with up to ~30 reps. So reps go up to 30 at RIR 0-1;
+  // then 2.5: a slower lowering and a pause in the stretch make a light load harder; then one side at a time.
+  const top = topOf(x);
+  if (!K && top != null && W > top) return topCoach(x, top, hi);
   if (K && W !== Lw) why = up ? "↑ −" + fmtD(mk(x), Lw - W) + " help · you had more in the tank" : "↓ +" + fmtD(mk(x), W - Lw) + " help · last time was too hard";
   else if (W > Lw) why = "↑ +" + fmtD(mk(x), W - Lw) + " · you had more in the tank";
   else if (W < Lw) why = "↓ −" + fmtD(mk(x), Lw - W) + " · last time was too heavy";
@@ -2140,6 +2145,24 @@ function coach(x) {
   if (stalled) why += " · Stalled 3 sessions: try a swap or a new rep range";
   return { load: W, reps: rp, t, why, stalled };
 }
+/* top of a machine: the heaviest setting the person can load (settings.mtop, per machine key, in the machine's own unit).
+   Kept in App settings, so it follows the person to a new phone. */
+const topOf = x => { const v = (settings.mtop || {})[mk(x)]; const n = v == null || v === "" ? null : num(v); return n > 0 ? n : null; };
+function setTop(k, v) { const m = Object.assign({}, settings.mtop || {}); if (!(v > 0)) delete m[k]; else m[k] = v; settings.mtop = m; saveSettings(); }
+document.addEventListener("change", ev => { const k = ev.target.dataset?.mtop; if (k == null) return; ev.stopImmediatePropagation(); setTop(k, num(ev.target.value)); const c = ev.target.closest(".card[data-i]"); if (c) c.outerHTML = card(rows[+c.dataset.i], +c.dataset.i); }, true);
+function topCoach(x, top, hi) {
+  // stage = how many sessions at the top reached 30 reps on set 1: 0 add reps, 1 slow lowering + pause in the stretch, 2 one side at a time
+  const at = sessionsOf(x).filter(y => { const L = num(y.load); return L != null && L >= top; }),
+    r30 = at.filter(y => { const z = y.s.find(z => z.reps !== "" && !z.v); return z && +z.reps >= 30; }).length, stage = Math.min(2, r30),
+    z1 = at[0] && at[0].s.find(z => z.reps !== "" && !z.v), r1 = z1 ? +z1.reps : 0, lo = Math.max(hi, r1 + 1);
+  const why = stage === 0 ? "Machine maxed · add reps, up to 30"
+    : stage === 1 ? "Machine maxed · 30 reps reached: lower over 3 s and pause 2 s in the stretch"
+    : "Machine maxed · slow reps reached 30 too: one leg or one arm at a time";
+  return { load: top, reps: stage === 0 ? Math.min(30, lo) : hi, t: 1, why, top: true };
+}
+/* Feedback 21 Dec (look C, Kyle 19:44): the heaviest setting is typed in the machine setup. The coach line names it, with a link to change it. */
+const topLine = (x, co) => co.top ? `<div class="topline">Heaviest setting: ${esc(fmtL(mk(x), co.load))}. <button type="button" class="linkbtn" data-a="msetup">Change</button></div>` : "";
+const topField = n => `<label>Heaviest<input inputmode="decimal" data-mtop="${esc(n)}" value="${(settings.mtop || {})[n] ?? ""}" placeholder="no limit"></label>`;
 const fmtRir = t => (Number.isInteger(t) ? t : t.toFixed(1)).toString();
 /* BS75 evidence chip (Kyle 18 Dec, decisions page: A). Each coach line gets one small chip that names the section of the
    Hypertrophy Encyclopedia (2026.2) behind it and its evidence grade. A tap opens a short plain summary.
@@ -2147,20 +2170,24 @@ const fmtRir = t => (Number.isInteger(t) ? t : t.toFixed(1)).toString();
    D extrapolated (expert reasoning). The key comes from the coach's own reason, so each rule maps to one section.
    Remote switch: "evidence" in switches.json turns the chips off. */
 const EVB = {
-  "1.3": ["Proximity to failure", "A", "Muscle growth improves as sets end closer to failure. Stopping 1 to 2 reps short grew muscle about as well as going to failure, with less fatigue. That is why each set has a reps-in-reserve target."],
-  "2.1": ["Range of motion", "A-B", "A full range of motion grows muscle at least as well as a short one. The app holds the load until you own the full rep, then adds load."],
-  "2.4": ["Exercise variation", "B", "Some variation helps all parts of a muscle grow. Keep 1 to 2 main lifts per muscle for 4 to 8 weeks. When a lift stops moving, a swap or a new rep range is a normal next step."],
-  "5.8": ["Sleep", "B-C", "Short sleep lowers muscle building in lab studies. Long-term trials on muscle growth are missing. The app holds the load while your sleep is short."],
-  "5.9": ["Stress outside the gym", "C-D", "Students under high stress gained less strength in one 12-week study. No trial has measured muscle growth, so this rule is an extrapolation."],
-  "6.2": ["Recovery markers", "B-C", "Your first working set is the best sign of recovery. One low session can be an off day. Reps that fall for 2 or more sessions are a reason to ease off."],
-  "6.5": ["Joint and tendon pain", "C", "Pain that settles within 24 hours is usually acceptable. Otherwise use a pain-free variant or a lighter load. Tendons adapt more slowly than muscle."],
-  "7.1": ["Progressive overload", "B", "Adding load and adding reps gave about the same muscle growth in trained people. The app adds one of the two when your last session left reps in the tank."],
-  "7.2": ["Deloads, breaks and time off", "B", "A lighter week or a short break does not cost muscle size. Size stays about the same for 2 to 3 weeks without training. A lighter week lets fatigue fall."]
+  "1.3": ["Proximity to failure", "A"],
+  "1.4": ["Load and rep range", "A"],
+  "2.1": ["Range of motion", "A-B"],
+  "2.4": ["Exercise variation", "B"],
+  "5.8": ["Sleep", "B-C"],
+  "5.9": ["Stress outside the gym", "C-D"],
+  "6.2": ["Recovery markers", "B-C"],
+  "6.5": ["Joint and tendon pain", "C"],
+  "7.1": ["Progressive overload", "B"],
+  "7.2": ["Deloads, breaks and time off", "B"]
 };
+/* the summaries load on first open (evb.json), to keep app.js small */
+let evbT = null;
 function evKey(co, x) {
   if (!co) return ""; if (co.none) return "1.3";
   const w = String(co.why || "");
   if (x && isDl(x.week) || /^Deload/.test(w) || /last trained \d+ days ago/.test(w)) return "7.2";
+  if (co.top) return "1.4";
   if (/^Pain/.test(w)) return "6.5";
   if (/gave out last time/.test(w)) return "2.1";
   if (/off day|came in under your recent sessions/.test(w)) return "6.2";
@@ -2202,8 +2229,9 @@ function evThis(x) {
 }
 async function evSheet(k, x) {
   const e = EVB[k]; if (!e) return;
+  if (!evbT) evbT = await fetch("evb.json").then(r => r.ok ? r.json() : null).catch(() => null);
   if (x && !exev) exev = await fetch("exev.json").then(r => r.ok ? r.json() : null).catch(() => null); let el = $("evsheet"); if (!el) { el = document.createElement("div"); el.id = "evsheet"; el.className = "sheet"; document.body.append(el); }
-  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="evclose" aria-label="Close">✕</button><h2>The research</h2><span></span></div><div class="sheetbody">${x ? evThis(x) : ""}<section class="card">${x ? `<div class="nutlabel evwhy">Why the coach said this</div>` : ""}<div class="nutlabel">Hypertrophy Encyclopedia, section ${k}</div><h2>${esc(e[0])}</h2><p>${esc(e[2])}</p>${evKeyHtml(e[1])}<p class="sub">This is training information, not medical advice.</p><button type="button" class="btn alt full" data-act="evclose">Close</button></section></div>`;
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="evclose" aria-label="Close">✕</button><h2>The research</h2><span></span></div><div class="sheetbody">${x ? evThis(x) : ""}<section class="card">${x ? `<div class="nutlabel evwhy">Why the coach said this</div>` : ""}<div class="nutlabel">Hypertrophy Encyclopedia, section ${k}</div><h2>${esc(e[0])}</h2><p>${esc((evbT || {})[k] || "")}</p>${evKeyHtml(e[1])}<p class="sub">This is training information, not medical advice.</p><button type="button" class="btn alt full" data-act="evclose">Close</button></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=evsum],[data-act=evclose]"); if (!b) return; ev.stopImmediatePropagation();
@@ -2480,7 +2508,7 @@ function setupBox(x) {
   return `<div class="msetup"><div class="mq">${u ? "This machine" : "First time on this machine"}: how does it show the weight?</div>
     <div class="chips">${UNITS.map(([v, l]) => `<button type="button" data-a="munit" data-v="${v}" class="${u === v ? "on" : ""}">${l}</button>`).join("")}<button type="button" data-a="platetog">Plates I load</button></div>
     ${u && u !== "pin" ? `<div class="mq">Each pin adds how much?</div><div class="chips">${ch.map(v => `<button type="button" data-a="mstep" data-v="${v}" class="${m.step === v ? "on" : ""}">${v}${u === "num" ? "" : " " + u}</button>`).join("")}<input inputmode="decimal" data-a="mstepin" aria-label="Other step" placeholder="other" value="${m.step && !ch.includes(m.step) ? m.step : ""}"></div>` : ""}
-    ${u ? `<button type="button" class="btn alt" data-a="mdone">Done</button>` : ""}
+    <div class="mprof">${topField(mk(x))}</div><p class="sub">The coach never asks for more than the heaviest setting. It adds reps instead.</p>${u ? `<button type="button" class="btn alt" data-a="mdone">Done</button>` : ""}
     <p class="sub">You log the number the machine shows. Change this later in Plan › Exercises, or ${tapWord()} "Load" on this card.</p></div>`;
 }
 /* Machine setup (1.40.0, feedback item 10): each machine (movement > machine > setup) keeps its own seat / pad / handle
@@ -2847,7 +2875,7 @@ function card(x, i) {
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "＋ Modifiers"}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) ? "" : "No previous session yet")(prevDone(x)))}</div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
-  ${lastNote(x)}${lastVoice(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${fmtRir(co.t)} ${evChip(co, x)}` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>${evChip(co, x)}${ntLine(x)}`}</div>
+  ${lastNote(x)}${lastVoice(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${fmtRir(co.t)} ${evChip(co, x)}` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>${evChip(co, x)}${topLine(x, co)}${ntLine(x)}`}</div>
   ${wuLine(x, num(loadVal))}${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${isUni(x) ? (() => `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}`)() : ""}
   ${setupLine(x, p)}
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
@@ -4331,6 +4359,7 @@ function machRowHTML(n) {
     stack && `<label>Unit<select data-pf="9">${UNITS.map(([v, l]) => `<option value="${v}" ${(mp.unit || "kg") === v ? "selected" : ""}>${v === "num" ? "Number" : v === "pin" ? "Pin" : l}</option>`).join("")}</select></label>`,
     !has("bw", "band") || stack || plates || has("free") ? `<label>Step<input inputmode="decimal" data-pf="3" value="${esc(raw[3] ?? "")}" placeholder="${has("free") ? "2" : "2.5"}"></label>` : "",
     plates && `<label>${has("bar") ? "Bar kg" : "Empty kg"}<input inputmode="decimal" data-pf="4" value="${esc(raw[4] ?? "")}" placeholder="${has("bar") ? "20" : "0"}"></label>`,
+    (stack || plates) && topField(n),
     isV && `<label>Gym<input type="text" data-pf="11" value="${esc(raw[11] ?? "")}" placeholder="optional"></label>`].filter(Boolean).join("");
   return `<div class="mrow" data-mname="${esc(normQ(n))}"><b>${esc(isV ? nice(base) + " · " + n.slice(base.length + VSEP.length) : nice(n))}</b>${isV ? `<p class="sub">Saved machine. Its own settings and coach history.</p>` : prog[n] ? `<input type="text" class="txt" data-mach="${esc(n)}" value="${esc(p.machine || "")}" placeholder="Machine, seat, settings">` : `<p class="sub">Swapped in. Seat and pin notes go in the card's Notes.</p>`}
     <div class="chips sm eqtags" data-eqkey="${esc(n)}">${EQTAGS.map(([t, l]) => `<button type="button" data-mtag="${t}" class="${T.includes(t) ? "on" : ""}" aria-pressed="${T.includes(t)}">${l}</button>`).join("")}</div>
@@ -8508,7 +8537,8 @@ function lifeFacts(rs) {
    nm = lift name, rnd = seeded random, seen = { blk: Set, wk: Set } of themes already shown. Returns [{ t, th: [themes], fam }]. */
 function factLines(f, L, nm, rnd, seen, key) {
   const used = new Set(), out = [], rg = L.rg || "w", P = list => list.filter(i => i.rg === "w" || i.rg === rg);
-  const take = (cands, best) => { cands = cands.filter(Boolean);
+  // a line shown word for word before never comes back (Kyle 21 Dec: same weights for weeks); this session's new best or failure line may
+  const take = (cands, best) => { cands = cands.filter(c => c && (!seen.texts || !seen.texts.has(c.t) || c.th.some(t => t.endsWith("|" + key))));
     for (const bad of [seen.blk, seen.wk, new Set()]) { const ok = cands.filter(c => c.th.every(t => !used.has(t) && !bad.has(t))); if (ok.length) { const pool = best ? ok.slice(0, 3) : ok, c = pool[Math.floor(rnd() * pool.length)]; c.th.forEach(t => used.add(t)); return c; } }
     return null; };
   const T = f.ton / 1000, kg = v => fmtKg(v) + " kg", tn = v => v >= 1000 ? nfmt(v / 1000) + " tonnes" : Math.round(v) + " kg";
@@ -8567,12 +8597,14 @@ function equivalents(rs, key) {
   if (map[key] && map[key + "~"] === sig) return map[key];   // eq4 (21 Dec): today / all-time wording, so old saved lines are made again; #277: made again when the sets change
   if (!f.ton) return [];
   const hist = ls.get("gl.eq.hist", []), blk = start ? isoDay(start) : "", wk = (rs[0] || {}).week ?? week;
-  const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])), pairs: new Set(ls.get("gl.eq.pairs", [])) };
+  const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])), pairs: new Set(ls.get("gl.eq.pairs", [])), texts: new Set(ls.get("gl.eq.texts", [])) };
+  (map[key] || []).forEach(t => seen.texts.delete(t));   // a rebuild after an edit may show this session's own lines again
   const rnd = (() => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296); })();
   const sess = ls.get("gl.sess", {}), r0 = rs[0] || {}, mins = sessMins(sess[key.replace(/^s\|/, "")]) || 0, prevMins = sessMins(sess[(r0.week - 1) + "|" + r0.day]) || 0;
   const lines = factLines(f, Object.assign(lifeFacts(rs), { rg: eqRegion(), mins, prevMins }), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
   lines.forEach(c => c.th.forEach(t => hist.push([t, wk, blk]))); ls.set("gl.eq.hist", hist.slice(-600));
   ls.set("gl.eq.pairs", [...seen.pairs, ...lines.filter(c => c.pair).map(c => c.pair)].slice(-8000));
+  ls.set("gl.eq.texts", [...seen.texts, ...out].slice(-3000));
   map[key] = out; map[key + "~"] = sig; ls.set("gl.eq4.map", map);
   return out;
 }
