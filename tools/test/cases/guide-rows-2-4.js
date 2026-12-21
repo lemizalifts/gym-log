@@ -16,6 +16,7 @@ const { open, check } = require('../lib.js');
       await h.page.click('#guide [data-g=next]'); await h.page.waitForTimeout(350);
     }
     check(`${vp[0]} px ${r}: every step's light and card are on screen and apart`, texts.length >= 3 && !bad.length, bad[0] || texts.length);
+    if (vp[0] === 1440 && (r === 'progress' || r === 'plan')) check(`PC ${r}: the guide still explains the tabs`, texts.some(t => /Week is|Overview is/.test(t)), texts);
     if (vp[0] === 390) {
       check(`${r}: step 1 says what the page is for`, new RegExp('^' + r[0].toUpperCase() + r.slice(1) + ' (is|shows)').test(texts[0]), texts[0]);
       if (r === 'today') check('today: the guide points to Check-in fields and Targets in Me', texts.some(t => /Check-in fields/.test(t)) && texts.some(t => /Targets/.test(t) && /Look and feel/.test(t)), texts);

@@ -924,7 +924,8 @@ let guideOn = null;
 const guideSeen = () => ls.get("gl.guides", {}) || {};
 function guideAuto() {
   if (!GUIDE_PAGES.includes(route) || guideSeen()[route] || guideOn || PRACTICE || !ls.get("gl.onboarded") || !D) return;
-  const r = route; setTimeout(() => { if (route === r && !guideOn && !guideSeen()[r] && !document.querySelector('#onboard:not([hidden]), #agegate, .sheet.on, dialog[open], [aria-modal="true"]:not(#guide)')) guideStart(r); }, 700);
+  const r = route, ok = () => route === r && !guideOn && !PRACTICE && !guideSeen()[r] && !document.querySelector('#onboard:not([hidden]), #agegate, .sheet.on, dialog[open], [aria-modal="true"]:not(#guide)');
+  setTimeout(() => ok() && guideLoad().then(g => g && ok() && guideStart(r)), 700);   // checked again after a slow load
 }
 function guideStart(r) {
   if (!GUIDES) { guideLoad().then(g => g && route === r && !guideOn && guideStart(r)); return; }
@@ -5804,7 +5805,7 @@ function autoAdvance(x) {
   if (nx >= 0) setTimeout(() => goEx(nx), 700);
 }
 async function setPlain(x, plain, note) {
-  const u0 = unitOf(mk(x));
+  const u0 = unitOf(mk(x)); if (plain === (x.orig || x.plain)) x._fwd = "";   // Kyle 21 Dec (Feedback row 5): a cancelled swap drops the "later weeks too?" question
   { const g = gymNow(), o = x.orig || x.plain; if (g && g.id !== settings.gymMain && /^swap:/.test(note || "") && plain !== o) { g.has[o] = false; g.swaps[o] = plain; saveSettings(); } }
   { const t = $("tX"), was = shortName(x); x.plain = plain; if (tEnd && t.textContent.includes(was)) { t.textContent = t.textContent.replace(was, shortName(x)); tKept = 0; } }   // the rest bar names the exercise now done (#297)
   x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
