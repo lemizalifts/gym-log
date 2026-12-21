@@ -1,1 +1,0 @@
-After a session you can now see milestones (your 100th session, 10,000 reps), streaks, rep bests, your estimated max and how a lift has grown in four weeks.
