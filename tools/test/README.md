@@ -94,6 +94,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | qa-r2-loads | QA round 2 (Train): a load must be a number from 0 up ("12,5" saves as 12.5; "-20", "1e9" and "abc" are refused with a sentence and not written); the recap gives no "more sessions" fact for a total of 0 or less; clearing the last set of the day clears Daily G |
 | qa-r2-food | food targets from setup: the training burn counts the sessions in the picked plan (Full body ×3 with 7 days offered = 3 sessions), and a target held up by the lowest target the app sets says so on Me > Targets and the PC Done page, with no claim of a 15% cut |
 | copy-guard | BS98: a copy of the app on another address shows a "not the official address" warning; the official, test and preview hosts do not |
+| deep-p1-21dec | deep checks 21 Dec: a shared session link (#steal=) keeps the plan editor's limits (10 exercises, 1 to 5 sets, reps and RIR patterns) and text starting with - + = @ is written as text unless it is a plain number (#345); after the block's last week Today says the block is over and links to Plan › Build, Train and Plan open the last week, Quick log says so (#346) |
 
 ## Friend profiles and the friend preview
 

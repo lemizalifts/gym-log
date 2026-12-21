@@ -1,4 +1,5 @@
 [
+  ["1.258.0", "2026-12-21", "After a session you can now see milestones (your 100th session, 10,000 reps), streaks, rep bests, your estimated max and how a lift has grown in four weeks."],
   ["1.257.0", "2026-12-21", "Facts after a session never show the same line twice, even when you lift the same weights for weeks."],
   ["1.256.0", "2026-12-21", "Set a machine's heaviest setting in its setup, and the coach adds reps instead of weight once you reach it."],
   ["1.255.0", "2026-12-21", "Session facts compare your weights only with things you can picture, such as cars, bears and buses."],

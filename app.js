@@ -182,7 +182,7 @@ async function cvReload() {
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=cvopen],[data-act=cvexit]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "cvopen") cvOpen(); else cvExit(); }, true);
-const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d/.test(v)) ? "'" + v : v;
+const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v)) ? "'" + v : v;   // #345: only a plain number may start with "-"; "-1+IMAGE(...)" is a formula to Google
 
 /* write queue: survives reloads and sign-in redirects */
 let queue = ls.get("gl.queue", []);
@@ -771,6 +771,7 @@ function planFor(dt) {
   const d = Math.round((dt - start) / dayMs), to = trainOrder(), map = codeDays();
   if (d < 0) { if (d < -4) return null; return to ? { week: 0, code: null, pre: true } : { week: 0, code: ["I1","I2","I3",null][d + 4] }; }
   const w = Math.floor(d / 7) + 1; if (w > 24) return null;
+  const mw = maxWeek(); if (mw && w > mw) return { week: w, code: null, over: true };   // #346: the block's last week is over; nothing is planned until the next block
   const wd = (dt.getDay() + 6) % 7;
   if (map) return { week: w, code: Object.keys(map).find(k => map[k] === wd) || null };
   if (to) { const k = to.indexOf(wd); return { week: w, code: k < 0 ? null : "D" + (k + 1) }; }
@@ -1279,7 +1280,7 @@ function viewToday() {
   const isToday = dt.getTime() === t0.getTime();
   const pcode = p?.code, pname = pcode ? (p.week === 0 ? INTRO[pcode][1] : (sessNames[pcode] || pcode)).replace(" - ", ": ") : "Rest day";
   const wk = dval(i, "C") || (p && p.week != null ? String(p.week) : ""), phase = dval(i, "E");   // a row with no week number in the sheet falls back to the plan's week
-  $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${isToday ? esc(fmtDate(dt)).replace(new RegExp("\\b" + dt.getDate() + "\\b"), `<span class="mo-dnum">${dt.getDate()}</span>`) : esc(fmtDate(dt))} · ${p && p.pre ? "Before your start" : wk === "0" ? "Intro" : wk ? "Week " + wkRing(wk) : "After the block"}${phase && phase !== "Intro" && !(p && p.pre) ? " · " + esc(phase) : ""}`,
+  $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${isToday ? esc(fmtDate(dt)).replace(new RegExp("\\b" + dt.getDate() + "\\b"), `<span class="mo-dnum">${dt.getDate()}</span>`) : esc(fmtDate(dt))} · ${p && p.pre ? "Before your start" : wk === "0" ? "Intro" : wk && !(p && p.over) ? "Week " + wkRing(wk) : "After the block"}${phase && phase !== "Intro" && !(p && p.pre) ? " · " + esc(phase) : ""}`,
     `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div>${isToday ? "" : `<button type="button" class="linkbtn" data-act="dtoday">Back to today</button>`}</div>`);
   if (isToday) moDayFlip(t0);
   // a rest day has no Training section, unless that day already holds training data (a session done on a day off)
@@ -1295,8 +1296,10 @@ function viewToday() {
   const lead = privacyLine() + (isToday ? dobLine() : "") + pracOffer() + (isToday && !(p && p.pre) ? (tl ? "" : greetLine()) + moGhost(i) : "");   // BS73: offered once, on first use. TD1 greeting; NX1 B (Kyle 21 Dec): not on the phone, Today was too busy there (the PC headline D36 stays)
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
     <div class="ready">Your first session is ${esc(fmtDate(start))}. Until then there is nothing to do. Look around, and log a check-in below if you like.</div></div></div></section>`;
+  if (p && p.over && !secCount(i, "training")[0]) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>Your block is over</b>
+    <div class="ready">Week ${maxWeek()} was the last week of this block. Build a new block or start the next one in Plan › Build.</div><a class="btn" href="#plan/build" style="display:grid;place-items:center;text-decoration:none;margin-top:12px">Plan the next block</a></div></div></section>`;   // #346
   const notes = todayNotes(i, isToday), noteRows = k => tl ? notes.rows.filter(x => x[0] === k).map(tnoteRow).join("") : "";
-  if (p && !p.pre && p.week != null) h = h.replace(/<\/section>$/, wkGoal(p.week) + "</section>");   // RW122: the week goal sits last on the session card
+  if (p && !p.pre && !p.over && p.week != null) h = h.replace(/<\/section>$/, wkGoal(p.week) + "</section>");   // RW122: the week goal sits last on the session card
   let planH = h; if (tl && noteRows("session")) planH = planH.replace(/<\/section>$/, noteRows("session") + "</section>");
   const secH = {};
   if (!tl) planH += notes.card + notes.rows.map(([, k, t, d, href]) => `<a class="nudge n-${k}" href="${href}"><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></a>`).join("");
@@ -1727,13 +1730,14 @@ function defaultPick() {
   const p = planFor(today0());
   if (!p) return [0, "I1"];
   if (p.code) return [p.week, p.code];
+  if (p.over) return [maxWeek(), weekCodes()[0] || "D1"];   // #346: after the block, Train opens its last week
   for (let k = 1; k < 8; k++) { const t = today0(), q = planFor(new Date(t.getFullYear(), t.getMonth(), t.getDate() + k)); if (q && q.week > 0 && q.code) return [q.week, q.code]; }   // the next planned session, which can still be in this week
   return p.week === 0 ? [1, "D1"] : [Math.min(24, p.week + 1), "D1"];
 }
 const dayRows = (w, d) => { const rs = rows.filter(x => x.week === w && x.day === d), ord = (ls.get("gl.order", {})[w + "|" + d]) || []; if (!ord.length) return rs; const pos = r => { const i = ord.indexOf(r); return i < 0 ? 999 : i; }; return rs.slice().sort((a, b) => pos(a.r) - pos(b.r)); };
 const loggedSets = x => x.s.filter(s => s.reps !== "").length;
 const dayDone = (w, d) => { const rs = dayRows(w, d); return rs.length && rs.every(x => loggedSets(x) >= x.sets); };
-const maxWeek = () => rows.reduce((a, x) => Math.max(a, x.week), 0);
+let mwC = null; const maxWeek = () => { if (!mwC || mwC.r !== rows) mwC = { r: rows, w: rows.reduce((a, x) => Math.max(a, x.week), 0) }; return mwC.w; };
 
 /* GC8 status window, new look GC8R1 = C (Kyle 18 Dec, round 2 decisions page, no changes): one strip on Progress >
    Overview (week, hard sets done of planned, today's session, readiness, session streak), then 6 muscle groups with one
@@ -3111,6 +3115,10 @@ async function shareWorkout(btn) {
 function openSteal(data) {
   let w; try { w = JSON.parse(unb64u(data)); } catch (_) { return alertMsg("That session link is broken."); }
   if (!w || !Array.isArray(w.ex)) return;
+  /* #345: a link comes from someone else, so it gets the plan editor's limits: up to 10 exercises, 1 to 5 sets (the Log's room), reps like 10 or 8-12, RIR 0 to 5 */
+  const txt = v => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim(), okR = (v, re) => { const m = txt(v).match(re); return m && (!m[3] || +m[3] >= +m[1]) ? txt(v) : ""; };
+  w.ex = w.ex.filter(e => Array.isArray(e) && txt(e[0])).slice(0, 10).map(e => [txt(e[0]).slice(0, 60), Math.min(REPS.length, Math.max(1, Math.round(+e[1]) || 3)), okR(e[2], PE_REPS) || "8-12", okR(e[3], PE_RIR) || "1-2", e[4], e[5]]);
+  if (!w.ex.length) return alertMsg("That session link is broken.");
   let el = $("stealsheet"); if (!el) { el = document.createElement("div"); el.id = "stealsheet"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="stealclose" aria-label="Close">✕</button><h2>${esc(w.n || "Workout")}</h2><span></span></div><div class="sheetbody"><section class="card">
     ${w.by ? `<p class="sub">Shared by ${esc(w.by)}</p>` : ""}<div class="plist">${w.ex.map(e => `<div class="busyrow"><b>${esc(nice(e[0]))}</b><span>${esc(e[1])} × ${esc(e[2])} · RIR ${esc(e[3])}</span></div>`).join("")}</div>
@@ -3123,7 +3131,7 @@ document.addEventListener("click", async ev => {
   ev.stopImmediatePropagation(); const el = $("stealsheet");
   if (b.dataset.act === "stealclose") return el.classList.remove("on");
   b.disabled = true; b.textContent = "Adding…";
-  for (const e of el._w.ex) { if (Array.isArray(e[5]) && (e[5].length === 19 || e[5].length === 24) && e[5].some(Number)) await ensureLibrary(e[0], MUSC.map((_, k) => +e[5][k] || 0)); await addExercise(e[0], +e[1] || 3, e[2] || "8-12", e[3] || "1-2"); }
+  for (const e of el._w.ex) { if (Array.isArray(e[5]) && (e[5].length === 19 || e[5].length === 24) && e[5].some(Number)) await ensureLibrary(e[0], MUSC.map((_, k) => +e[5][k] || 0)); await addExercise(e[0], e[1], e[2], e[3]); }
   el.classList.remove("on");
 });
 const isDl = w => w === 9 || (settings.deloadW || []).includes(w);   // week 9 of the plan, or a deload week the person accepted in the review (R7)
@@ -3279,7 +3287,7 @@ async function writeLog(x, kind) {
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AV${x.r}`, values: [[x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   if (kind === "sets" && await mergeRemote(x)) return writeLog(x, "all");   // BS92: another device saved sets here first
-  cacheLog(x); badgeCheck();
+  x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x); badgeCheck();   // #349: right with no signal; the sheet's own value replaces it below
   const ok = await enqueue(data);
   if (ok && !PRACTICE) {
     try { const [v] = await getRanges([`Log!U${x.r}:W${x.r}`]); const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); badgeCheck(); } catch (_) {}
@@ -4161,7 +4169,7 @@ function viewPlan() {
   const sub0 = subRoute === "library" ? "machines" : subRoute, sub = ["week", "program", "machines", "cardio", "build", "import", "ex"].includes(sub0) ? sub0 : "week";
   const cur = planFor(today0()), t0 = isoOf(today0());
   if (planWeekDay !== t0) { planWeek = null; planWeekDay = t0; }   // #274: a new day opens on the week of today, not the week picked before the start date
-  if (planWeek == null) planWeek = Math.max(planMinW(), cur ? cur.week : 0);
+  if (planWeek == null) planWeek = Math.max(planMinW(), cur ? (cur.over ? maxWeek() : cur.week) : 0);   // #346: after the block, its last week
   const w = planWeek;
   $("top").innerHTML = head("Plan", sub === "week" || sub === "program" ? (w === 0 ? "Intro days" : "Week " + w) : (sub === "cardio" ? "Cardio and steps" : sub === "build" ? "Block builder" : sub === "import" ? "Your own plan" : sub === "ex" ? "Exercise" : "Exercises and machines"),
     `${sub === "week" || sub === "program" ? `<div class="row2">${stepper("plw-", "plw+", w === 0 ? "Intro" : "Week " + w)}</div>` : ""}${segs("plan", sub === "ex" ? "machines" : sub, planSubs())}`);
@@ -5459,6 +5467,7 @@ function stampGym() {   // BS85: a session at a gym other than the main one mark
 }
 function stampSession() {
   try { stampGym(); } catch (_) {}
+  loadFacts();
   const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now(); if (m[k] && !(m[k].start >= today0().getTime())) delete m[k];   // an entry from an earlier day starts over
   m[k] = m[k] || { start: n }; const e = m[k];
   if (e.end && (e.pausedAt || n - e.end > PAUSE_GAP)) e.paused = (e.paused || 0) + Math.max(0, n - e.end - PAUSE_REST);
@@ -5571,6 +5580,12 @@ function isPR(x) {
    The coach's load rules and the mid-session drop / raise skip the set (like a variant set), but it feeds the lift's own e1RM and
    PBs (taken as ~1 RIR). Offered on free-weight and machine compounds; anything with a 1-5 rep range or a barbell. */
 const HARDW = r => `=MAX(0,${[["I", "J"], ["K", "L"], ["M", "N"], ["O", "P"], ["Q", "R"]].map(([a, b]) => `AND($${a}${r}<>"",$${b}${r}<>"",N($${b}${r})<=3)*1`).join("+")}+${["I", "K", "M", "O", "Q"].map((c, k) => `IFERROR(INDEX(SPLIT($AU${r}&",,,,,",",",TRUE,FALSE),1,${k + 1})="str",FALSE)*MIN(0.5,0.15*N($${c}${r}))`).join("+")}-0.5*(REGEXMATCH($S${r},"(^|[^A-Za-z@-])(G|LB|B|OM)([^A-Za-z]|$)")+REGEXMATCH($S${r},"(^|[^A-Za-z@-])S([^A-Za-z]|$)")))`;
+/* the same count on the phone (#349): HARDW is worked out by the sheet and read back after each write, so with no signal
+   (or a read that fails) the set count stayed 0 or kept the old value. This mirrors HARDW cell for cell. */
+const hardLocal = x => { const N = v => +v || 0; let h = 0;
+  x.s.slice(0, 5).forEach(z => { if (z.reps !== "" && z.rir !== "" && N(z.rir) <= 3) h++; if (String(z.v || "").trim() === "str") h += Math.min(0.5, 0.15 * N(z.reps)); });
+  const f = String(x.flag || ""); h -= 0.5 * (/(^|[^A-Za-z@-])(G|LB|B|OM)([^A-Za-z]|$)/.test(f) + /(^|[^A-Za-z@-])S([^A-Za-z]|$)/.test(f));
+  return Math.max(0, Math.round(h * 1000) / 1000); };
 const strOK = x => !isTA(x) && (tagsOf(mk(x)).some(t => ["bar", "smith"].includes(t)) || /bench|squat|deadlift|press|row|pull-?up|dip/i.test(x.plain));
 /* session done (Kyle 15 Dec): once a session is finished, the Train tab shows a done screen for that day in place of the
    exercise cards, so it no longer looks like you are still on exercise 5. Each exercise opens its card for edits.
@@ -8175,40 +8190,8 @@ document.addEventListener("click", ev => {
    session are stored, so reopening it shows the same lines. Reference values and their sources: FACTS.md. */
 // [singular, plural, kg, theme, how to say "one", region]. Region "w" = known worldwide; "gb", "us", "in" = local extras
 // that only users in that country see (Kyle 15 Dec: a user in India or the US may not know Big Ben or Loch Ness).
-// Things and sentence formulas live in facts.js (window.GN_FACTS), so they can grow to thousands with no code change.
-const FX = window.GN_FACTS || { things: "", templates: [] };
-const ALL = FX.things.split("\n").map(r => r.trim()).filter(Boolean).map(r => { const p = r.split("|"); return { s: p[0], p: p[1], v: +p[2], k: p[3] || "o", rg: p[4] || "w", one: p[5] || 0, th: p[0] }; }).filter(it => it.v > 0);
-const TPL = FX.templates.map(([id, m, t, k]) => ({ id, m, t, k }));
-const G = { Moon: 1.62, Mars: 3.71 }, EARTH_G = 9.81;
-// [route, km, theme, partial wording, region]   walking routes, short to very long
-const ROUTES = [["a marathon's distance", 42.195, "marathon", "of the way through a marathon"], ["along the Panama Canal", 82, "panama"], ["along the Grand Canyon", 446, "canyon"],
-  ["along the River Nile", 6650, "nile"], ["along the Great Wall of China's main wall", 8850, "greatwall"], ["round the equator", 40075, "equator"], ["to the Moon", 384400, "moon"],
-  ["across Sydney Harbour Bridge", 1.149, "sydney"],
-  ["across Tower Bridge", 0.244, "towerbridge", 0, "gb"], ["along Loch Ness", 36.2, "lochness", 0, "gb"], ["along Hadrian's Wall", 117.5, "hadrian", 0, "gb"],
-  ["along the River Thames", 346, "thames", 0, "gb"], ["from Land's End to John o' Groats by road", 1400, "lejog", 0, "gb"],
-  ["across the Golden Gate Bridge", 2.737, "goldengate", 0, "us"], ["along Central Park", 4.0, "centralpark", 0, "us"], ["along Route 66", 3940, "route66", 0, "us"],
-  ["across the Bandra-Worli Sea Link", 5.6, "sealink", 0, "in"], ["along the Ganges", 2525, "ganges", 0, "in"]].map(([go, km, th, part, rg]) => ({ go, km, th, part, rg: rg || "w" }));
-// coins: [name, g, value in that money, how the sum is written]
-const COINS = { gb: ["£1 coins", 8.75, 1, v => "£" + v], us: ["quarters", 5.67, 0.25, v => "$" + v] };
-function eqRegion() {   // settings.region wins; else the phone's language, then its time zone
-  if (settings.region) return settings.region;
-  const l = (navigator.language || "").split("-")[1] || "", tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || "");
-  const r = { GB: "gb", US: "us", IN: "in" }[l.toUpperCase()];
-  return r || (tz === "Europe/London" ? "gb" : tz === "Asia/Kolkata" || tz === "Asia/Calcutta" ? "in" : /^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Indiana|Boise)/.test(tz) || tz.startsWith("Pacific/Honolulu") ? "us" : "w");
-}
-const STEP_M = 0.75, BLOCK_T = 2.5, PYR = k => k * (k + 1) * (2 * k + 1) / 6;   // blocks in a k-layer square pyramid
 const nfmt = n => n >= 100 ? Math.round(n).toLocaleString("en-GB") : n >= 10 ? String(Math.round(n)) : String(Math.round(n * 10) / 10);
 const cap = s => s[0].toUpperCase() + s.slice(1), one = it => it.one || ((/^[aeiou]/i.test(it.s) ? "an " : "a ") + it.s);
-// a count in words that never claims more than the true number: "2 elephants", "almost 3 buses", "1½ hippos", "more than 4 ..."
-function howMany(n, it) {
-  const k = Math.round(n), f = Math.floor(n), c = Math.ceil(n), w = m => (m === 1 ? one(it) : m + " " + it.p);
-  if (n >= 10) return nfmt(n) + " " + it.p;
-  if (n >= k && n - k < 0.08) return w(k);
-  if (f >= 1 && n >= f + 0.5 && n - f - 0.5 < 0.08) return f + "½ " + it.p;
-  if (c - n <= Math.min(0.25, 0.15 * c)) return "almost " + w(c);
-  return "more than " + w(f);
-}
-const weightOf = (n, it) => howMany(n, it).replace(/^(almost |more than )?/, "$1the weight of ");
 const pct = n => n >= 0.1 ? Math.floor(n * 100) + "%" : (Math.floor(n * 1000) / 10) + "%";
 function sessionFacts(rs) {
   const bw = bwAt(dIndexOf(rs[0] || { week: 0, day: "I1" }));
@@ -8232,68 +8215,44 @@ function lifeFacts(rs) {
   let wk = 0; for (const x of rows) { if (x.week !== r0.week || dIndexOf(x) > me) continue; for (const z of x.s) if (z.reps !== "") wk += (trueLoad(x, sLoad(x, z)) || 0) * +z.reps; }
   const pr = rows.filter(x => x.week === r0.week - 1 && x.day === r0.day && loggedSets(x)), seen = new Set();
   for (const x of rows) if (dIndexOf(x) <= me && loggedSets(x)) seen.add(x.week + "|" + x.day);
-  return { life, wk, steps: num(dval(me, "AX")) || 0, stepsLife, prev: pr.length ? sessionFacts(pr) : null, n: seen.size };
+  // Kyle 21 Dec: more facts from the log itself (all-time reps, hours, streaks, rep bests, estimated max, four weeks ago, gym)
+  let repsLife = 0; for (const x of rows) if (dIndexOf(x) <= me) for (const z of x.s) if (z.reps !== "") repsLife += +z.reps;
+  const sess = ls.get("gl.sess", {}) || {}, k0 = r0.week + "|" + r0.day; let minsLife = 0;
+  for (const [k, m] of Object.entries(sess)) { const [w, d] = k.split("|"); if (m && m.end && dIndexOf({ week: +w, day: d }) <= me) minsLife += sessMins(m) || 0; }
+  const here = rs.filter(loggedSets), earlier = x => rows.filter(y => keyOf(y) === keyOf(x) && tkey(y) < tkey(x) && loggedSets(y));
+  // rep best: most reps ever at one exact load on this lift, beaten today (a lift logged before at that load)
+  let repBest = null;
+  for (const x of here) { const old = earlier(x); for (const z of x.s) { if (z.reps === "") continue; const w = sLoad(x, z), r = +z.reps; if (!(w > 0)) continue;
+    const prevMax = Math.max(0, ...old.flatMap(y => y.s.filter(q => q.reps !== "" && sLoad(y, q) === w).map(q => +q.reps)));
+    if (prevMax && r > prevMax && (!repBest || r - prevMax > repBest.r - repBest.p)) repBest = { x, w, r, p: prevMax }; } }
+  // estimated max on the lift with the heaviest top set, against its first session in this log
+  let e1 = null; const bw = bwAt(me);
+  for (const x of here) { const st = stdOf(x.plain); if (!st || st.bw || !/bench|squat|deadlift|highbar|ohp|press|row|hip_thrust|hack|belt|incline|close_grip|rdl|pull/.test(st.key)) continue; const old = earlier(x); if (old.length < 2) continue;   // compound lifts only: a one-rep max on a leg extension means little
+    try { const a = sessE1(old[0], st, bw).e1, b = sessE1(x, st, bw).e1; if (a > 0 && b - a >= 1 && (!e1 || b - a > e1.b - e1.a)) e1 = { x, a, b }; } catch (_) {} }
+  // the same lift four weeks ago (25 to 31 days before), top load then and now
+  let ago = null;
+  for (const x of here) { const then = earlier(x).filter(y => me - dIndexOf(y) >= 25 && me - dIndexOf(y) <= 31).pop(); if (!then) continue;
+    const top = y => Math.max(0, ...y.s.filter(q => q.reps !== "").map(q => sLoad(y, q) || 0)), a = top(then), b = top(x);
+    if (a > 0 && b > a && (!ago || b - a > ago.b - ago.a)) ago = { x, a, b }; }
+  // weeks in a row with every planned session done (this week counts once all its sessions so far are done)
+  let streak = 0; for (let w = r0.week; w >= 1; w--) { const ds = [...new Set(rows.filter(y => y.week === w).map(y => y.day))].filter(d => w < r0.week || dIndexOf({ week: w, day: d }) <= me);
+    if (!ds.length || !ds.every(d => dayDone(w, d))) break; streak++; }
+  // start time against the last 30 days of timed sessions
+  const st0 = (sess[k0] || {}).start, others = Object.entries(sess).filter(([k, m]) => k !== k0 && m && m.start && st0 && st0 - m.start > 0 && st0 - m.start < 30 * 864e5).map(([, m]) => m.start);
+  const tod = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+  const early = st0 && others.length >= 5 && others.every(t => tod(t) > tod(st0)) ? "earliest" : st0 && others.length >= 5 && others.every(t => tod(t) < tod(st0)) ? "latest" : "";
+  // sessions at today's gym (a day marked with another gym does not count for the main one)
+  let gym = null; try { const g = gyms().length ? gymNow() : null; if (g) { const mk2 = marksAll(); let c = 0; for (const sk of seen) { const [w, d] = sk.split("|"), gi = (mk2[dayKey(dIndexOf({ week: +w, day: d }))] || {}).gym; if ((gi || settings.gymMain) === g.id) c++; } gym = { name: g.name, n: c }; } } catch (_) {}
+  return { life, wk, steps: num(dval(me, "AX")) || 0, stepsLife, prev: pr.length ? sessionFacts(pr) : null, n: seen.size,
+    repsLife, repsToday: here.reduce((a, x) => a + x.s.reduce((b, z) => b + (z.reps === "" ? 0 : +z.reps), 0), 0), minsLife, repBest, e1, ago, streak, start: st0 && new Date(st0).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), early, gym };
 }
-/* Pure: the fact lines from the numbers. f = sessionFacts, L = lifeFacts + { rg: region, only: [families] (tests and demos) },
-   nm = lift name, rnd = seeded random, seen = { blk: Set, wk: Set } of themes already shown. Returns [{ t, th: [themes], fam }]. */
-function factLines(f, L, nm, rnd, seen, key) {
-  const used = new Set(), out = [], rg = L.rg || "w", P = list => list.filter(i => i.rg === "w" || i.rg === rg);
-  // a line shown word for word before never comes back (Kyle 21 Dec: same weights for weeks); this session's new best or failure line may
-  const take = (cands, best) => { cands = cands.filter(c => c && (!seen.texts || !seen.texts.has(c.t) || c.th.some(t => t.endsWith("|" + key))));
-    for (const bad of [seen.blk, seen.wk, new Set()]) { const ok = cands.filter(c => c.th.every(t => !used.has(t) && !bad.has(t))); if (ok.length) { const pool = best ? ok.slice(0, 3) : ok, c = pool[Math.floor(rnd() * pool.length)]; c.th.forEach(t => used.add(t)); return c; } }
-    return null; };
-  const T = f.ton / 1000, kg = v => fmtKg(v) + " kg", tn = v => v >= 1000 ? nfmt(v / 1000) + " tonnes" : Math.round(v) + " kg";
-  const fits = (list, n, lo = 0.85, hi = 5.08) => P(list).filter(it => n / it.v >= lo && n / it.v <= hi).sort((a, b) => b.v - a.v);
-  const coin = COINS[rg], pairs = seen.pairs || new Set();
-  const M = { top: f.top && f.top.w, set: f.bigSet && f.bigSet.v, lift: f.bigLift && f.bigLift.v, ton: f.ton, week: L.wk, life: L.life, moon: f.top && f.top.w * EARTH_G / G.Moon, mars: f.top && f.top.w * EARTH_G / G.Mars };
-  const slot = (m, it) => { const n = M[m] / it.v, x = m === "moon" || m === "mars" ? nfmt(EARTH_G / G[m === "moon" ? "Moon" : "Mars"]) : "";
-    const lift = m === "top" || m === "moon" || m === "mars" ? f.top : m === "set" ? f.bigSet : m === "lift" ? f.bigLift : null;
-    return { wt: weightOf(n, it), lift: lift ? nm(lift.x) : "", load: f.top ? kg(f.top.w) : "", total: tn(M[m]), x,
-      reps: m === "lift" ? f.bigLift.reps : m === "set" ? f.bigSet.r : f.top ? f.top.r : "", sets: f.bigLift ? f.bigLift.sets : "",
-      setdesc: f.bigSet ? (f.bigSet.uni ? kg(f.bigSet.w / 2) + " each arm" : kg(f.bigSet.w)) + " × " + f.bigSet.r : "" }; };
-  // every template for this metric × every thing that fits (1 to 5 of it); pairs the user has seen go last
-  const mass = m => { if (!M[m]) return null; const ts = TPL.filter(t => t.m === m), its = fits(ALL, M[m]); const c = [];
-    for (const t of ts) for (const it of its) if (!t.k || t.k.includes(it.k)) c.push({ th: [it.th], pair: t.id + "|" + it.s, t: cap(t.t.replace(/\{(\w+)\}/g, (_, k) => String(slot(m, it)[k] ?? "")).replace(/\b1 (set|rep)s\b/g, "1 $1")) });
-    const fresh = c.filter(x => !pairs.has(x.pair)); return take(fresh.length ? fresh : c); };
-  const F = {
-    passed: () => take(P(ALL).filter(it => it.v >= 10000 && L.life >= it.v && L.life - f.ton < it.v).sort((a, b) => b.v - a.v).map(it => ({ th: [it.th], t: `Your all-time total is now ${nfmt(L.life / 1000)} tonnes. Today it passed the weight of ${one(it)} (${nfmt(it.v / 1000)} tonnes).` })), true),
-    ton: () => mass("ton"), lift: () => mass("lift"), set: () => mass("set"), top: () => mass("top"), week: () => L.wk > f.ton * 1.05 && mass("week"),
-    life: () => mass("life"), space: () => mass(rnd() < 0.5 ? "moon" : "mars") || mass("moon") || mass("mars"),
-    coins: () => coin && take([{ th: ["coins"], t: `You moved ${tn(f.ton)} today. That is the weight of ${coin[0]} worth ${(v => coin[3](v >= 1e6 ? nfmt(v / 1e6) + " million" : v >= 1000 ? Number(v.toPrecision(2)).toLocaleString("en-GB") : nfmt(v)))(f.ton * 1000 / coin[1] * coin[2])}.` }]),
-    next: () => { const it = P(ALL).filter(i => i.v >= 10000 && i.v > L.life).sort((a, b) => a.v - b.v)[0]; if (!it || !(f.ton > 0)) return null; const s = Math.ceil((it.v - L.life) / f.ton); return s <= 150 && take([{ th: [it.th], t: `Your all-time total is ${tn(L.life)}. After ${s} more session${s > 1 ? "s" : ""} like today, it will pass the weight of ${one(it)} (${nfmt(it.v / 1000)} tonnes).` }]); },
-    pyramid: () => { const b = L.life / 1000 / BLOCK_T; let k = 0; while (PYR(k + 1) <= b) k++; if (!k || !(f.ton > 0)) return null; const s = Math.ceil((PYR(k + 1) - b) * BLOCK_T * 1000 / f.ton);
-      return take([{ th: ["pyramid"], t: `Your all-time total is the weight of ${nfmt(b)} Great Pyramid blocks (about ${BLOCK_T} tonnes each). That is enough for a pyramid of ${k} layer${k === 1 ? "" : "s"}, and ${s} more session${s > 1 ? "s" : ""} like today would add layer ${k + 1}.` }]); },
-    walk: (km, scope) => take(P(ROUTES).flatMap(({ go, km: len, th, part }) => { const r = km / len, head = `${scope} about ${nfmt(km)} km. `;
-      if (r >= 1 && r <= 10) return [{ th: [th], v: len, t: head + `That is the same as walking ${go} ${r < 1.08 ? "once" : Math.abs(r - 2) < 0.08 ? "twice" : howMany(r, { s: "time", p: "times" })}.` }];
-      if (r >= 0.1 && r < 1) return [{ th: [th], v: len, t: head + `That is ${pct(r)} ${part || "of the way " + go}.` }];
-      return []; }).sort((a, b) => b.v - a.v), true),
-    stepsDay: () => L.steps >= 1000 && F.walk(L.steps * STEP_M / 1000, `Your ${L.steps.toLocaleString("en-GB")} steps today cover`),
-    stepsLife: () => L.stepsLife >= 20000 && F.walk(L.stepsLife * STEP_M / 1000, `All the steps you have logged since you started cover`),
-    // this session against itself and the same session last week (Kyle 21 Dec: use the session's own details)
-    vsLast: () => { const p = L.prev; if (!p || !p.ton || !f.ton) return null; const d = f.ton - p.ton, r = Math.abs(d) / p.ton;
-      return take([{ th: ["vsLast"], t: r < 0.02 ? `You moved about the same weight today as in the same session last week (${tn(p.ton)}).` : `You moved ${tn(Math.abs(d))} ${d > 0 ? "more" : "less"} today than in the same session last week (${tn(f.ton)} against ${tn(p.ton)}).` }]); },
-    repsLast: () => { const p = L.prev; if (!p || !p.reps || !f.reps || p.reps === f.reps) return null; const d = f.reps - p.reps;
-      return take([{ th: ["repsLast"], t: `You did ${f.reps} reps today, ${Math.abs(d)} ${d > 0 ? "more" : "fewer"} than in the same session last week.` }]); },
-    time: () => { if (!(L.mins >= 10) || !(f.sets >= 4)) return null; const per = Math.round(L.mins / f.sets * 2) / 2;
-      return take([{ th: ["time"], t: `Today's session took ${L.mins} minutes for ${f.sets} sets, which is about one set every ${per} minute${per === 1 ? "" : "s"}.` }]); },
-    timeLast: () => { if (!(L.mins >= 10) || !(L.prevMins >= 10)) return null; const d = L.mins - L.prevMins;
-      return take([{ th: ["timeLast"], t: Math.abs(d) <= 1 ? `Today's session took ${L.mins} minutes, about the same as the same session last week.` : `Today's session took ${L.mins} minutes, ${Math.abs(d)} minutes ${d < 0 ? "less" : "more"} than the same session last week.` }]); },
-    topUp: () => { const p = L.prev; if (!p) return null; const up = Object.entries(f.tops).filter(([n, t]) => p.tops[n] && t.w > p.tops[n].w).map(([n, t]) => ({ x: t.x, a: p.tops[n].w, b: t.w })).sort((u, v) => (v.b - v.a) - (u.b - u.a))[0];
-      return up && take([{ th: ["topUp"], t: `Your top weight on ${nm(up.x)} today was ${kg(up.b)}, which is ${kg(up.b - up.a)} more than in the same session last week.` }]); },
-    effort: () => f.rirN >= 4 && f.near && take([{ th: ["effort"], t: `${f.near} of your ${f.rirN} sets today ended 2 reps or fewer from failure.` }]),
-    count: () => L.n >= 2 && take([{ th: ["count"], t: `Today was your ${L.n}${(n => n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th")(L.n)} session since you started.` }]),
-    pr: () => f.prs.length && take([{ th: ["pr|" + key], t: `You set a new best today on ${(a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0])(f.prs.map(nm))}.` }]),
-    fail: () => f.fail && take([{ th: ["fail|" + key], t: `You took ${nm(f.fail.x)} to failure today, with ${f.fail.r} reps at ${kg(f.fail.w)}.` }]),
-    part: () => f.parts && take([{ th: ["part|" + key], t: `You did ${f.parts} partial rep${f.parts > 1 ? "s" : ""} today after your full reps ran out.` }])
-  };
-  const usedF = new Set(), first = (names) => { for (const n of names) { if (usedF.has(n) || (L.only && !L.only.includes(n))) continue; const c = F[n](); if (c) { usedF.add(n); c.fam = n; return c; } } return null; };
-  const shuf = a => a.map(v => [rnd(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
-  // 1 headline (a milestone passed today beats tonnage), 2 this session against last week or its time, 3 a comparison or a journey, 4 a moment from the session, else one more of 2 or 3
-  const sess = shuf(["vsLast", "repsLast", "time", "timeLast", "topUp", "effort", "count"]), odd = shuf(["lift", "set", "top", "space", "week", "coins", "next", "pyramid", "stepsDay", "stepsLife", "life"]);
-  for (const slot of [["passed", "ton"], sess, odd, ["pr", "fail", "part", ...sess, ...odd]]) { const c = first(slot); if (c) out.push(c); }
-  return out;
-}
+// facts.js (things, sentence formulas, factLines) loads on demand: when a session starts, or the summary or share card needs it
+let factsWait = null;
+function loadFacts() { if (typeof factLines === "function") return Promise.resolve(); return factsWait = factsWait || new Promise(ok => {
+  window.GN_APP = { fmtKg, nfmt, cap, one, pct, settings };   // app.js runs in a closure, so facts.js gets its helpers here
+  const sc = document.createElement("script"); sc.src = "facts.js?v=" + (CFG.version || ""); sc.onload = () => ok(); sc.onerror = () => { factsWait = null; ok(); }; document.head.append(sc); }); }
 function equivalents(rs, key) {
+  if (typeof factLines !== "function") { loadFacts().then(() => { if ($("nutshell")?.classList.contains("on") && typeof factLines === "function") nutshell(); }); return []; }
   const map = ls.get("gl.eq4.map", {}), f = sessionFacts(rs), sig = [f.ton, f.reps, f.top && f.top.w, f.top && f.top.r].join(",");
   if (map[key] && map[key + "~"] === sig) return map[key];   // eq4 (21 Dec): today / all-time wording, so old saved lines are made again; #277: made again when the sets change
   if (!f.ton) return [];
@@ -8315,6 +8274,7 @@ function cssCol(v, fb) { const d = document.createElement("i"); d.style.color = 
 /* ================= SHARE CARDS (drawn on a canvas, shared as a PNG) ================= */
 async function shareCard(kind) {
   try { await document.fonts.ready; } catch (_) {}
+  if (kind === "session") await loadFacts();
   const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
   const ac = cssCol("--orange", "#FF5A1F"), cy = cssCol("--cyan", "#19D3DA"), pk = cssCol("--pink", "#FF2E7E");
   g.fillStyle = "#0E0E0E"; g.fillRect(0, 0, W, H);
@@ -8840,7 +8800,7 @@ function parseQuick(t) {
 }
 function quickLog() {
   const p = planFor(today0()), qv = ls.get("gl.quickv", null); ls.del("gl.quick"); ls.del("gl.quickv");
-  if (!p || !p.code) return quickMsg("No session planned today.");
+  if (!p || !p.code) return quickMsg(p && p.over ? "Your block is over, so no session is planned today. Start the next block in Plan › Build." : "No session planned today.");
   week = p.week; day = p.code;
   const rs = dayRows(week, day), x = rs.find(y => loggedSets(y) < y.sets); if (!x) return quickMsg("Every set today is already logged.");
   const k = x.s.findIndex(z => z.reps === ""), prev = [...x.s].reverse().find(z => z.reps !== ""), co = coach(x);
