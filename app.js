@@ -5748,9 +5748,10 @@ function autoAdvance(x) {
 async function setPlain(x, plain, note) {
   { const g = gymNow(), o = x.orig || x.plain; if (g && g.id !== settings.gymMain && /^swap:/.test(note || "") && plain !== o) { g.has[o] = false; g.swaps[o] = plain; saveSettings(); } }
   x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
-  const v = D.log[x.r - 5]; if (v) { while (v.length < 27) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; } ls.set("gl.cache", D);
+  const vdrop = x.vr && !variantsOf(plain).some(m => m.name === x.vr); if (vdrop) x.vr = "";   // the old exercise's machine is not the new one's (#296)
+  const v = D.log[x.r - 5]; if (v) { while (v.length < (vdrop ? 46 : 27)) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; if (vdrop) v[45] = vrJoin(x); } ls.set("gl.cache", D);
   render();
-  if (await enqueue([{ range: `Log!AA${x.r}`, values: [[plain]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }])) {
+  if (await enqueue([{ range: `Log!AA${x.r}`, values: [[plain]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }, ...(vdrop ? [{ range: `Log!AT${x.r}`, values: [[textSafe(vrJoin(x))]] }] : [])])) {
     try { const [v2] = await getRanges([`Log!G${x.r}:G${x.r}`]); x.last = (v2[0] || [])[0] || ""; if (D.log[x.r - 5]) D.log[x.r - 5][6] = x.last; ls.set("gl.cache", D); if (route === "train") render(); } catch (_) {}
   }
 }
