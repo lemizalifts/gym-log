@@ -132,6 +132,7 @@ jobs:
             2) A="stress: 200 sets logged fast, double taps on every button, the network going offline and back during writes (lib.js state.mode offline/hang/refuse), a reload in the middle of a write, a full phone storage (localStorage quota), two tabs open at once";;
           esac
           echo "AREA=$A" >> "$GITHUB_ENV"
+          mkdir -p /tmp/fuzz
           gh label create fuzz -R "$R" --color D93F0B --description "Found by the weekly Claude edge-case job" 2>/dev/null || true
       - id: c
         uses: ./.github/actions/claude
@@ -149,6 +150,10 @@ jobs:
             A finding is a page error, a wrong or NaN number, lost or doubled data, a stuck screen, or a write that
             never reaches the sheet queue. Re-run a finding once to be sure. File each real finding with the script
             that shows it (in a code block) so a fix thread can turn it into a test. Do not change app files.
+            Shell rules (anything else is refused): one command per call, no cd, no &&, no pipes, no timeout.
+            Run a script as `node /tmp/fuzz/name.js` with the full path; require the helpers by full path
+            (require(process.env.GITHUB_WORKSPACE + '/tools/test/lib.js')); read files with Read, not cat or sed;
+            /tmp/fuzz already exists. Put time limits inside the script (setTimeout + process.exit).
       - name: Encrypt private findings
         if: always()
         run: |
@@ -199,6 +204,7 @@ jobs:
           npx playwright install --with-deps chromium
           A=$(grep -E "^$N\. " .github/claude/deep-areas.md)
           echo "AREA=$A" >> "$GITHUB_ENV"; echo "Area: $A" >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p /tmp/deep
           gh label create deep-test -R "$R" --color 5319E7 --description "Found by the nightly Claude deep feature test" 2>/dev/null || true
       - id: c
         uses: ./.github/actions/claude
@@ -223,6 +229,10 @@ jobs:
                error. Also ask: could a new user find this feature and understand what to do next?
             4. Re-run a finding once to be sure. File each real finding with the script that shows it (in a code
                block). Ideas that are not bugs go in one issue titled "Deep test ideas: <area>". Do not change app files.
+            Shell rules (anything else is refused): one command per call, no cd, no &&, no pipes, no timeout.
+            Run a script as `node /tmp/deep/name.js` with the full path; require the helpers by full path
+            (require(process.env.GITHUB_WORKSPACE + '/tools/test/lib.js')); read files with Read, not cat or sed;
+            /tmp/deep already exists. Put time limits inside the script (setTimeout + process.exit).
       - name: Encrypt private findings
         if: always()
         run: |
