@@ -40,4 +40,12 @@ const sbd = (bench = 'Competition bench press', w = [151, 100, 181]) => D => { [
     check('#290 one goal total: the Goal total card starts at the sum of the typed goals', /485 goal total/.test(r[0]) && /Goal 485 kg/.test(r[1]), [r[0], r[1].slice(0, 60)]);
     await h.browser.close();
   }
+  if (part(286)) {   // bench logged 4 weeks as plain "Bench press", no pause marked
+    const h = await open({ now: '2027-01-14T19:00:00', hash: '#train', mut: sbd('Bench press'), settings: { trMode: 'str', styles: ['power'] } }); await h.page.waitForTimeout(600);
+    const t = await h.page.evaluate(() => (document.querySelector('.sbdnow') || {}).innerText || '');
+    await h.page.evaluate(() => { location.hash = '#progress/pl'; }); await h.page.waitForTimeout(600);
+    const p = await h.page.evaluate(() => document.querySelector('.plhome').innerText);
+    check('#286 logged bench is not called "Not logged yet"; Train and SBD say it needs paused reps', /not as paused reps/i.test(t) && /not as paused reps/i.test(p) && !/Not logged yet/i.test(p), [t, p.slice(-400)]);
+    await h.browser.close();
+  }
 })();
