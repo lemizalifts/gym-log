@@ -1,4 +1,6 @@
 [
+  ["1.264.0", "2026-12-21", "Me › Import takes a plan from an Excel file, with your latest weights as first loads, your swap list and your training days."],
+  ["1.263.0", "2026-12-21", "A plan from your own sheet keeps your sets and reps, and a swap list under it is no longer read as extra days."],
   ["1.261.0", "2026-12-21", "Calisthenics, Hybrid and Conditioning now have their own screens: skill ladders, a lift-and-run day with a race countdown, and a round timer."],
   ["1.258.0", "2026-12-21", "After a session you can now see milestones (your 100th session, 10,000 reps), streaks, rep bests, your estimated max and how a lift has grown in four weeks."],
   ["1.257.0", "2026-12-21", "Facts after a session never show the same line twice, even when you lift the same weights for weeks."],
