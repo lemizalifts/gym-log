@@ -26,6 +26,7 @@ const tryLoad = (h, i, k, load) => h.page.evaluate(async ([i, k, load]) => {
   await tryLoad(h, I[2], 0, '0'); await h.page.waitForTimeout(150);
   check('0 (bodyweight only) still saves', (await h.ev(`rows[${I[2]}].s[0]`)).load === '0');
   // recap fact: a session total of 0 or less never gives "With -N more session"
+  await h.ev('loadFacts()');   // facts.js loads on demand
   const facts = await h.ev(`(() => { const out = [];
     for (const ton of [-20000, 0]) for (let s = 1; s < 40; s++) { let x = s; const rnd = () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296);
       factLines({ bw: 80, ton, reps: 16, top: { x: { n: "Squat" }, w: -20, r: 8 }, prs: [], parts: 0 }, { life: 500000 + ton, steps: 0, stepsLife: 0, only: ["next", "pyramid"] }, x => x.n, rnd, { blk: new Set(), wk: new Set() }, "q" + s).forEach(c => out.push(c.t)); }

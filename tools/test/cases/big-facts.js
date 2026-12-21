@@ -1,7 +1,7 @@
 const { open, check } = require('../lib.js');
 // Post-session facts (1.77.0): true numbers, few big things, variety across a block
 (async () => {
-  const h = await open({ hash: '#train' });
+  const h = await open({ hash: '#train' }); await h.ev('loadFacts()');
   const r = await h.ev(`(() => {
     const mkR = s => { let x = s; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); };
     const nm = x => x.n, none = { blk: new Set(), wk: new Set() };
@@ -34,7 +34,7 @@ const { open, check } = require('../lib.js');
 // end to end: log a set, open the nutshell sheet, the lines show and reopening gives the same lines
 (async () => {
   const { logSet } = require('../lib.js');
-  const h = await open({ hash: '#train' });
+  const h = await open({ hash: '#train' }); await h.ev('loadFacts()');
   await h.ev('curEx = 0; render()'); await h.page.waitForTimeout(200);
   await logSet(h, await h.ev('rows.indexOf(dayRows(week, day)[0])'), 0, 8, 2, 100); await h.page.waitForTimeout(500);
   await h.ev('nutshell()'); await h.page.waitForTimeout(800);
@@ -48,7 +48,7 @@ const { open, check } = require('../lib.js');
 })();
 // Kyle 21 Dec: every line says if it means today, this week or all-time; "almost" goes before "the weight of"; no average-rep, blink, pace or height lines
 (async () => {
-  const h = await open({ hash: '#train' });
+  const h = await open({ hash: '#train' }); await h.ev('loadFacts()');
   const t = await h.ev(`(() => { const mkR = s => { let x = s; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); }; const out = [];
     for (let s = 0; s < 60; s++) factLines({ bw: 77, ton: 33000 + s * 700, reps: 222, top: { x: { n: "Leg press" }, w: 200 + s, r: 10 }, bigSet: { x: { n: "Leg press" }, w: 200, r: 10, v: 2000 }, bigLift: { x: { n: "Leg press" }, v: 8000, sets: 4, reps: 40 }, prs: [{ n: "Squat" }], fail: { x: { n: "Curl" }, w: 20, r: 12 }, parts: 1, sets: 20, rirN: 20, near: 13, tops: { "Leg press": { x: { n: "Leg press" }, w: 200 } } },
       { life: 33000 * (s + 2), wk: 33000 * 2.5, steps: 8000, stepsLife: 9e5, rg: s % 2 ? "gb" : "us", mins: 68, prevMins: 74, n: 9, prev: { ton: 30900, reps: 208, tops: { "Leg press": { w: 190 } } } }, x => x.n, mkR(s + 3), { blk: new Set(), wk: new Set() }, "z" + s).forEach(c => out.push(c.t));
@@ -64,7 +64,7 @@ const { open, check } = require('../lib.js');
 })();
 // Kyle 21 Dec: a year of sessions (312) with the same weights every time shows no line twice and always 3+ lines
 (async () => {
-  const h = await open({ hash: '#train' });
+  const h = await open({ hash: '#train' }); await h.ev('loadFacts()');
   const r = await h.ev(`(() => { const mkR = s => { let x = s; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); };
     const pairs = new Set(), texts = new Set(), hist = []; let rep = 0, short = 0;
     for (let s = 0; s < 312; s++) { const seen = { blk: new Set(hist.filter(h => h[1] > s - 24).map(h => h[0])), wk: new Set(hist.filter(h => h[1] > s - 6).map(h => h[0])), pairs, texts };
@@ -80,7 +80,7 @@ const { open, check } = require('../lib.js');
 // review of PR 344: editing a set after the session rebuilds the lines; the session's own lines are not blocked by the no-repeat list
 (async () => {
   const { logSet } = require('../lib.js');
-  const h = await open({ hash: '#train' });
+  const h = await open({ hash: '#train' }); await h.ev('loadFacts()');
   await h.ev('curEx = 0; render()'); await h.page.waitForTimeout(200);
   const i = await h.ev('rows.indexOf(dayRows(week, day)[0])');
   await logSet(h, i, 0, 8, 2, 100); await h.page.waitForTimeout(400);
@@ -94,7 +94,7 @@ const { open, check } = require('../lib.js');
 })();
 // Kyle 21 Dec: facts from the log itself. Five weeks of sets, loads up 5 kg a week; week 5 day 1 is the 25th session
 (async () => {
-  const h = await open({ hash: '#train' });
+  const h = await open({ hash: '#train' }); await h.ev('loadFacts()');
   const r = await h.ev(`(() => { for (const y of rows) if (y.week >= 1 && y.week <= 5) y.s.forEach((z, i) => { z.reps = "8"; z.rir = "2"; z.load = String(40 + y.week * 5); });
     const rs = dayRows(5, "D1"), L = Object.assign(lifeFacts(rs), { rg: "gb" }), f = sessionFacts(rs), one = fam => (factLines(f, Object.assign({}, L, { only: [fam] }), x => x.plain, () => 0.3, { blk: new Set(), wk: new Set() }, "z")[0] || {}).t || "";
     return { L: { n: L.n, streak: L.streak, ago: !!L.ago, e1: !!L.e1 }, mile: one("mile"), ago: one("ago"), streak: one("streak"), e1: one("e1"), reps: one("lifeReps") }; })()`);

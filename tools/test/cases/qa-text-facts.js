@@ -6,7 +6,7 @@ const NEW = PROFILES.find(p => p.name === "new-friend");
 const REPO = path.resolve(__dirname, "..", "..", "..");
 (async () => {
   // 1. the privacy line shows the date the privacy page changed (PRIVACY_AT), not a typed date
-  let h = await open({ ls: { "gl.privacySeen": "" } });
+  let h = await open({ ls: { "gl.privacySeen": "" } }); await h.ev("loadFacts()");
   const pv = await h.page.evaluate(() => (document.querySelector(".privline") || {}).innerText || "");
   // spec change 21 Dec (Kyle, look A): the phone card is one short line with day and short month
   const at = await h.ev(`new Date(PRIVACY_AT + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })`);

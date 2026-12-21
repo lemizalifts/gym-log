@@ -5573,6 +5573,7 @@ function stampGym() {   // BS85: a session at a gym other than the main one mark
 }
 function stampSession() {
   try { stampGym(); } catch (_) {}
+  loadFacts();
   const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now(); if (m[k] && !(m[k].start >= today0().getTime())) delete m[k];   // an entry from an earlier day starts over
   m[k] = m[k] || { start: n }; const e = m[k];
   if (e.end && (e.pausedAt || n - e.end > PAUSE_GAP)) e.paused = (e.paused || 0) + Math.max(0, n - e.end - PAUSE_REST);
@@ -8460,41 +8461,8 @@ document.addEventListener("click", ev => {
    session are stored, so reopening it shows the same lines. Reference values and their sources: FACTS.md. */
 // [singular, plural, kg, theme, how to say "one", region]. Region "w" = known worldwide; "gb", "us", "in" = local extras
 // that only users in that country see (Kyle 15 Dec: a user in India or the US may not know Big Ben or Loch Ness).
-// Things and sentence formulas live in facts.js (window.GN_FACTS), so they can grow to thousands with no code change.
-const FX = window.GN_FACTS || { things: "", templates: [] };
-const ALL = FX.things.split("\n").map(r => r.trim()).filter(Boolean).map(r => { const p = r.split("|"); return { s: p[0], p: p[1], v: +p[2], k: p[3] || "o", rg: p[4] || "w", one: p[5] || 0, th: p[0] }; }).filter(it => it.v > 0);
-const TPL = FX.templates.map(([id, m, t, k]) => ({ id, m, t, k }));
-const G = { Moon: 1.62, Mars: 3.71 }, EARTH_G = 9.81;
-// [route, km, theme, partial wording, region]   walking routes, short to very long
-const ROUTES = [["a marathon's distance", 42.195, "marathon", "of the way through a marathon"], ["along the Panama Canal", 82, "panama"], ["along the Grand Canyon", 446, "canyon"],
-  ["along the River Nile", 6650, "nile"], ["along the Great Wall of China's main wall", 8850, "greatwall"], ["round the equator", 40075, "equator"], ["to the Moon", 384400, "moon"],
-  ["across Sydney Harbour Bridge", 1.149, "sydney"],
-  ["across Tower Bridge", 0.244, "towerbridge", 0, "gb"], ["along Loch Ness", 36.2, "lochness", 0, "gb"], ["along Hadrian's Wall", 117.5, "hadrian", 0, "gb"],
-  ["along the River Thames", 346, "thames", 0, "gb"], ["from Land's End to John o' Groats by road", 1400, "lejog", 0, "gb"],
-  ["across the Golden Gate Bridge", 2.737, "goldengate", 0, "us"], ["along Central Park", 4.0, "centralpark", 0, "us"], ["along Route 66", 3940, "route66", 0, "us"],
-  ["across the Bandra-Worli Sea Link", 5.6, "sealink", 0, "in"], ["along the Ganges", 2525, "ganges", 0, "in"]].map(([go, km, th, part, rg]) => ({ go, km, th, part, rg: rg || "w" }));
-// coins: [name, g, value in that money, how the sum is written]
-const COINS = { gb: ["£1 coins", 8.75, 1, v => "£" + v], us: ["quarters", 5.67, 0.25, v => "$" + v] };
-function eqRegion() {   // settings.region wins; else the phone's language, then its time zone
-  if (settings.region) return settings.region;
-  const l = (navigator.language || "").split("-")[1] || "", tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || "");
-  const r = { GB: "gb", US: "us", IN: "in" }[l.toUpperCase()];
-  return r || (tz === "Europe/London" ? "gb" : tz === "Asia/Kolkata" || tz === "Asia/Calcutta" ? "in" : /^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit|Indiana|Boise)/.test(tz) || tz.startsWith("Pacific/Honolulu") ? "us" : "w");
-}
-const STEP_M = 0.75, BLOCK_T = 2.5, PYR = k => k * (k + 1) * (2 * k + 1) / 6;   // blocks in a k-layer square pyramid
 const nfmt = n => n >= 100 ? Math.round(n).toLocaleString("en-GB") : n >= 10 ? String(Math.round(n)) : String(Math.round(n * 10) / 10);
 const cap = s => s[0].toUpperCase() + s.slice(1), one = it => it.one || ((/^[aeiou]/i.test(it.s) ? "an " : "a ") + it.s);
-// a count in words that never claims more than the true number: "2 elephants", "almost 3 buses", "1½ hippos", "more than 4 ..."
-function howMany(n, it) {
-  const k = Math.round(n), f = Math.floor(n), c = Math.ceil(n), w = m => (m === 1 ? one(it) : m + " " + it.p);
-  if (n >= 10) return nfmt(n) + " " + it.p;
-  if (n >= k && n - k < 0.08) return w(k);
-  if (f >= 1 && n >= f + 0.5 && n - f - 0.5 < 0.08) return f + "½ " + it.p;
-  if (c - n <= Math.min(0.25, 0.15 * c)) return "almost " + w(c);
-  return "more than " + w(f);
-}
-const weightOf = (n, it) => howMany(n, it).replace(/^(almost |more than )?/, "$1the weight of ");
-const ord = n => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 const pct = n => n >= 0.1 ? Math.floor(n * 100) + "%" : (Math.floor(n * 1000) / 10) + "%";
 function sessionFacts(rs) {
   const bw = bwAt(dIndexOf(rs[0] || { week: 0, day: "I1" }));
@@ -8549,83 +8517,12 @@ function lifeFacts(rs) {
   return { life, wk, steps: num(dval(me, "AX")) || 0, stepsLife, prev: pr.length ? sessionFacts(pr) : null, n: seen.size,
     repsLife, repsToday: here.reduce((a, x) => a + x.s.reduce((b, z) => b + (z.reps === "" ? 0 : +z.reps), 0), 0), minsLife, repBest, e1, ago, streak, start: st0 && new Date(st0).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), early, gym };
 }
-/* Pure: the fact lines from the numbers. f = sessionFacts, L = lifeFacts + { rg: region, only: [families] (tests and demos) },
-   nm = lift name, rnd = seeded random, seen = { blk: Set, wk: Set } of themes already shown. Returns [{ t, th: [themes], fam }]. */
-function factLines(f, L, nm, rnd, seen, key) {
-  const used = new Set(), out = [], rg = L.rg || "w", P = list => list.filter(i => i.rg === "w" || i.rg === rg);
-  // a line shown word for word before never comes back (Kyle 21 Dec: same weights for weeks); this session's new best or failure line may
-  const take = (cands, best) => { cands = cands.filter(c => c && (!seen.texts || !seen.texts.has(c.t) || c.th.some(t => t.endsWith("|" + key))));
-    for (const bad of [seen.blk, seen.wk, new Set()]) { const ok = cands.filter(c => c.th.every(t => !used.has(t) && !bad.has(t))); if (ok.length) { const pool = best ? ok.slice(0, 3) : ok, c = pool[Math.floor(rnd() * pool.length)]; c.th.forEach(t => used.add(t)); return c; } }
-    return null; };
-  const T = f.ton / 1000, kg = v => fmtKg(v) + " kg", tn = v => v >= 1000 ? nfmt(v / 1000) + " tonnes" : Math.round(v) + " kg";
-  const fits = (list, n, lo = 0.85, hi = 5.08) => P(list).filter(it => n / it.v >= lo && n / it.v <= hi).sort((a, b) => b.v - a.v);
-  const coin = COINS[rg], pairs = seen.pairs || new Set();
-  const M = { top: f.top && f.top.w, set: f.bigSet && f.bigSet.v, lift: f.bigLift && f.bigLift.v, ton: f.ton, week: L.wk, life: L.life, moon: f.top && f.top.w * EARTH_G / G.Moon, mars: f.top && f.top.w * EARTH_G / G.Mars };
-  const slot = (m, it) => { const n = M[m] / it.v, x = m === "moon" || m === "mars" ? nfmt(EARTH_G / G[m === "moon" ? "Moon" : "Mars"]) : "";
-    const lift = m === "top" || m === "moon" || m === "mars" ? f.top : m === "set" ? f.bigSet : m === "lift" ? f.bigLift : null;
-    return { wt: weightOf(n, it), lift: lift ? nm(lift.x) : "", load: f.top ? kg(f.top.w) : "", total: tn(M[m]), x,
-      reps: m === "lift" ? f.bigLift.reps : m === "set" ? f.bigSet.r : f.top ? f.top.r : "", sets: f.bigLift ? f.bigLift.sets : "",
-      setdesc: f.bigSet ? (f.bigSet.uni ? kg(f.bigSet.w / 2) + " each arm" : kg(f.bigSet.w)) + " × " + f.bigSet.r : "" }; };
-  // every template for this metric × every thing that fits (1 to 5 of it); pairs the user has seen go last
-  const mass = m => { if (!M[m]) return null; const ts = TPL.filter(t => t.m === m), its = fits(ALL, M[m]); const c = [];
-    for (const t of ts) for (const it of its) if (!t.k || t.k.includes(it.k)) c.push({ th: [it.th], pair: t.id + "|" + it.s, t: cap(t.t.replace(/\{(\w+)\}/g, (_, k) => String(slot(m, it)[k] ?? "")).replace(/\b1 (set|rep)s\b/g, "1 $1")) });
-    const fresh = c.filter(x => !pairs.has(x.pair)); return take(fresh.length ? fresh : c); };
-  const F = {
-    passed: () => take(P(ALL).filter(it => it.v >= 10000 && L.life >= it.v && L.life - f.ton < it.v).sort((a, b) => b.v - a.v).map(it => ({ th: [it.th], t: `Your all-time total is now ${nfmt(L.life / 1000)} tonnes. Today it passed the weight of ${one(it)} (${nfmt(it.v / 1000)} tonnes).` })), true),
-    ton: () => mass("ton"), lift: () => mass("lift"), set: () => mass("set"), top: () => mass("top"), week: () => L.wk > f.ton * 1.05 && mass("week"),
-    life: () => mass("life"), space: () => mass(rnd() < 0.5 ? "moon" : "mars") || mass("moon") || mass("mars"),
-    coins: () => coin && take([{ th: ["coins"], t: `You moved ${tn(f.ton)} today. That is the weight of ${coin[0]} worth ${(v => coin[3](v >= 1e6 ? nfmt(v / 1e6) + " million" : v >= 1000 ? Number(v.toPrecision(2)).toLocaleString("en-GB") : nfmt(v)))(f.ton * 1000 / coin[1] * coin[2])}.` }]),
-    next: () => { const it = P(ALL).filter(i => i.v >= 10000 && i.v > L.life).sort((a, b) => a.v - b.v)[0]; if (!it || !(f.ton > 0)) return null; const s = Math.ceil((it.v - L.life) / f.ton); return s <= 150 && take([{ th: [it.th], t: `Your all-time total is ${tn(L.life)}. After ${s} more session${s > 1 ? "s" : ""} like today, it will pass the weight of ${one(it)} (${nfmt(it.v / 1000)} tonnes).` }]); },
-    pyramid: () => { const b = L.life / 1000 / BLOCK_T; let k = 0; while (PYR(k + 1) <= b) k++; if (!k || !(f.ton > 0)) return null; const s = Math.ceil((PYR(k + 1) - b) * BLOCK_T * 1000 / f.ton);
-      return take([{ th: ["pyramid"], t: `Your all-time total is the weight of ${nfmt(b)} Great Pyramid blocks (about ${BLOCK_T} tonnes each). That is enough for a pyramid of ${k} layer${k === 1 ? "" : "s"}, and ${s} more session${s > 1 ? "s" : ""} like today would add layer ${k + 1}.` }]); },
-    walk: (km, scope) => take(P(ROUTES).flatMap(({ go, km: len, th, part }) => { const r = km / len, head = `${scope} about ${nfmt(km)} km. `;
-      if (r >= 1 && r <= 10) return [{ th: [th], v: len, t: head + `That is the same as walking ${go} ${r < 1.08 ? "once" : Math.abs(r - 2) < 0.08 ? "twice" : howMany(r, { s: "time", p: "times" })}.` }];
-      if (r >= 0.1 && r < 1) return [{ th: [th], v: len, t: head + `That is ${pct(r)} ${part || "of the way " + go}.` }];
-      return []; }).sort((a, b) => b.v - a.v), true),
-    stepsDay: () => L.steps >= 1000 && F.walk(L.steps * STEP_M / 1000, `Your ${L.steps.toLocaleString("en-GB")} steps today cover`),
-    stepsLife: () => L.stepsLife >= 20000 && F.walk(L.stepsLife * STEP_M / 1000, `All the steps you have logged since you started cover`),
-    // this session against itself and the same session last week (Kyle 21 Dec: use the session's own details)
-    vsLast: () => { const p = L.prev; if (!p || !p.ton || !f.ton) return null; const d = f.ton - p.ton, r = Math.abs(d) / p.ton;
-      return take([{ th: ["vsLast"], t: r < 0.02 ? `You moved about the same weight today as in the same session last week (${tn(p.ton)}).` : `You moved ${tn(Math.abs(d))} ${d > 0 ? "more" : "less"} today than in the same session last week (${tn(f.ton)} against ${tn(p.ton)}).` }]); },
-    repsLast: () => { const p = L.prev; if (!p || !p.reps || !f.reps || p.reps === f.reps) return null; const d = f.reps - p.reps;
-      return take([{ th: ["repsLast"], t: `You did ${f.reps} reps today, ${Math.abs(d)} ${d > 0 ? "more" : "fewer"} than in the same session last week.` }]); },
-    time: () => { if (!(L.mins >= 10) || !(f.sets >= 4)) return null; const per = Math.round(L.mins / f.sets * 2) / 2;
-      return take([{ th: ["time"], t: `Today's session took ${L.mins} minutes for ${f.sets} sets, which is about one set every ${per} minute${per === 1 ? "" : "s"}.` }]); },
-    timeLast: () => { if (!(L.mins >= 10) || !(L.prevMins >= 10)) return null; const d = L.mins - L.prevMins;
-      return take([{ th: ["timeLast"], t: Math.abs(d) <= 1 ? `Today's session took ${L.mins} minutes, about the same as the same session last week.` : `Today's session took ${L.mins} minutes, ${Math.abs(d)} minutes ${d < 0 ? "less" : "more"} than the same session last week.` }]); },
-    topUp: () => { const p = L.prev; if (!p) return null; const up = Object.entries(f.tops).filter(([n, t]) => p.tops[n] && t.w > p.tops[n].w).map(([n, t]) => ({ x: t.x, a: p.tops[n].w, b: t.w })).sort((u, v) => (v.b - v.a) - (u.b - u.a))[0];
-      return up && take([{ th: ["topUp"], t: `Your top weight on ${nm(up.x)} today was ${kg(up.b)}, which is ${kg(up.b - up.a)} more than in the same session last week.` }]); },
-    effort: () => f.rirN >= 4 && f.near && take([{ th: ["effort"], t: `${f.near} of your ${f.rirN} sets today ended 2 reps or fewer from failure.` }]),
-    count: () => L.n >= 2 && take([{ th: ["count"], t: `Today was your ${ord(L.n)} session since you started.` }]),
-    bwx: () => { if (!f.top || !(f.bw > 30) || !(f.top.w > 0)) return null; const r = f.top.w / f.bw; if (r < 0.5) return null;
-      return take([{ th: ["bwx"], t: r < 0.95 ? `Your ${kg(f.top.w)} ${nm(f.top.x)} today is ${Math.round(r * 100)}% of your body weight.` : `Your ${kg(f.top.w)} ${nm(f.top.x)} today is ${nfmt(r)} times your body weight.` }]); },
-    e1: () => L.e1 && take([{ th: ["e1"], t: `Your estimated one-rep max on ${nm(L.e1.x)} is ${kg(Math.round(L.e1.b))} today, up from ${kg(Math.round(L.e1.a))} in your first session of it.` }]),
-    repBest: () => L.repBest && take([{ th: ["repBest"], t: `Your ${L.repBest.r} reps at ${kg(L.repBest.w)} on ${nm(L.repBest.x)} today are the most you have done at that weight. Your best before was ${L.repBest.p}.` }]),
-    ago: () => L.ago && take([{ th: ["ago"], t: `Four weeks ago your top weight on ${nm(L.ago.x)} was ${kg(L.ago.a)}. Today it was ${kg(L.ago.b)}.` }]),
-    lifeReps: () => L.repsLife >= 1000 && take([{ th: ["lifeReps"], t: `With today's session, you have done ${L.repsLife.toLocaleString("en-GB")} reps since you started.` }]),
-    lifeHours: () => L.minsLife >= 600 && take([{ th: ["lifeHours"], t: `Your timed sessions add up to ${nfmt(L.minsLife / 60)} hours since you started.` }]),
-    streak: () => L.streak >= 2 && take([{ th: ["streak"], t: `With today's session, you have done every planned session for ${L.streak} weeks in a row.` }]),
-    startT: () => L.early && take([{ th: ["startT"], t: `You started today's session at ${L.start}, your ${L.early} start in the last 30 days.` }]),
-    gym: () => L.gym && L.gym.n >= 2 && take([{ th: ["gym"], t: `Today was your ${ord(L.gym.n)} session at ${L.gym.name}.` }]),
-    // milestones (Kyle 21 Dec): round session, rep and hour counts reached today come first
-    mile: () => { const M2 = [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000], RP = [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000], HR = [10, 25, 50, 100, 250, 500, 1000];
-      const c = [], before = L.repsLife - (L.repsToday || 0), hrs = L.minsLife / 60, hrs0 = (L.minsLife - (L.mins || 0)) / 60;
-      if (M2.includes(L.n) || (L.n > 1000 && L.n % 250 === 0)) c.push({ th: ["count"], t: `Today was your ${ord(L.n)} session since you started.` });
-      const rp = RP.filter(v => before < v && L.repsLife >= v).pop(); if (rp) c.push({ th: ["lifeReps"], t: `You passed ${rp.toLocaleString("en-GB")} reps since you started today. Your total is now ${L.repsLife.toLocaleString("en-GB")}.` });
-      const hr = HR.filter(v => hrs0 < v && hrs >= v).pop(); if (hr && L.mins) c.push({ th: ["lifeHours"], t: `Your timed sessions passed ${hr} hours since you started today.` });
-      return take(c); },
-    pr: () => f.prs.length && take([{ th: ["pr|" + key], t: `You set a new best today on ${(a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0])(f.prs.map(nm))}.` }]),
-    fail: () => f.fail && take([{ th: ["fail|" + key], t: `You took ${nm(f.fail.x)} to failure today, with ${f.fail.r} reps at ${kg(f.fail.w)}.` }]),
-    part: () => f.parts && take([{ th: ["part|" + key], t: `You did ${f.parts} partial rep${f.parts > 1 ? "s" : ""} today after your full reps ran out.` }])
-  };
-  const usedF = new Set(), first = (names) => { for (const n of names) { if (usedF.has(n) || (L.only && !L.only.includes(n))) continue; const c = F[n](); if (c) { usedF.add(n); c.fam = n; return c; } } return null; };
-  const shuf = a => a.map(v => [rnd(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
-  // 1 headline (a milestone passed today beats tonnage), 2 this session against last week or its time, 3 a comparison or a journey, 4 a moment from the session, else one more of 2 or 3
-  const sess = shuf(["vsLast", "repsLast", "time", "timeLast", "topUp", "effort", "count", "bwx", "e1", "repBest", "ago", "lifeReps", "lifeHours", "streak", "startT", "gym"]), odd = shuf(["lift", "set", "top", "space", "week", "coins", "next", "pyramid", "stepsDay", "stepsLife", "life"]);
-  for (const slot of [["mile", "passed", "ton"], sess, odd, ["passed", "pr", "fail", "part", ...sess, ...odd]]) { const c = first(slot); if (c) out.push(c); }
-  return out;
-}
+// facts.js (things, sentence formulas, factLines) loads on demand: when a session starts, or the summary or share card needs it
+let factsWait = null;
+function loadFacts() { if (typeof factLines === "function") return Promise.resolve(); return factsWait = factsWait || new Promise(ok => {
+  const sc = document.createElement("script"); sc.src = "facts.js?v=" + (CFG.version || ""); sc.onload = () => ok(); sc.onerror = () => { factsWait = null; ok(); }; document.head.append(sc); }); }
 function equivalents(rs, key) {
+  if (typeof factLines !== "function") { loadFacts().then(() => { if ($("nutshell")?.classList.contains("on") && typeof factLines === "function") nutshell(); }); return []; }
   const map = ls.get("gl.eq4.map", {}), f = sessionFacts(rs), sig = [f.ton, f.reps, f.top && f.top.w, f.top && f.top.r].join(",");
   if (map[key] && map[key + "~"] === sig) return map[key];   // eq4 (21 Dec): today / all-time wording, so old saved lines are made again; #277: made again when the sets change
   if (!f.ton) return [];
@@ -8647,6 +8544,7 @@ function cssCol(v, fb) { const d = document.createElement("i"); d.style.color = 
 /* ================= SHARE CARDS (drawn on a canvas, shared as a PNG) ================= */
 async function shareCard(kind) {
   try { await document.fonts.ready; } catch (_) {}
+  if (kind === "session") await loadFacts();
   const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
   const ac = cssCol("--orange", "#FF5A1F"), cy = cssCol("--cyan", "#19D3DA"), pk = cssCol("--pink", "#FF2E7E");
   g.fillStyle = "#0E0E0E"; g.fillRect(0, 0, W, H);

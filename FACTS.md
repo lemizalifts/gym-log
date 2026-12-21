@@ -11,6 +11,7 @@ Every item is tagged worldwide ("w") or local: "gb", "us", "in". A user sees wor
 known: UK (£1 coins, 8.75 g) and US (quarters, 5.67 g, $0.25).
 
 ## Things and sentence formulas (`facts.js`)
+`facts.js` also holds the fact engine (`factLines()`) since 21 Dec. It is not in index.html: it loads when the first set of a session is saved, or when the summary or share card needs it (`loadFacts()`), so app.js stays inside its size budget.
 `facts.js` holds two lists. **things**: one per line, `name|plural|kg|kind|region|how to say "one"` (kind: a animal,
 p person, o object, v vehicle, l landmark; region empty = worldwide, gb/us/in = local only). **templates**: sentence
 formulas per metric (top set, biggest set, one lift's total, session, week, everything logged, average rep, Moon, Mars)
