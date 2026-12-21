@@ -9534,7 +9534,7 @@ function planDays(sessions) {   // -> weekday number (1 = Mon) per session; with
 function planCheck(plan, force) {
   const warn = [], base = plan.weeks[0]; if (!base) return { err: "The plan has no weeks." };
   if (base.sessions.length > 6) return { err: "The app runs up to 6 sessions a week, with one rest day. This plan has " + base.sessions.length + "." };
-  const n = base.sessions.length, to = settings.wdays && settings.wdays.length && start ? settings.wdays.slice(0, 6) : null;   // every free day counts here
+  const wd = force && settings.wdaysNext && settings.wdaysNext.length ? settings.wdaysNext : settings.wdays, n = base.sessions.length, to = wd && wd.length && start ? wd.slice(0, 6) : null;   // every free day counts here
   if (to && n > to.length) return { err: `This plan has ${n} sessions a week, but you train ${to.length} days a week. Use a plan with ${to.length} sessions or fewer, or pick more training days in Me > App and account > Intro > Replay.` };
   const slots = base.sessions.reduce((a, s) => a + s.ex.length, 0); if (!slots) return { err: "The plan has no exercises." };
   if (slots > PLAN_MAXROWS) return { err: `The app holds up to ${PLAN_MAXROWS} exercises a week. This plan has ${slots}.` };
@@ -9684,21 +9684,23 @@ function viewImport() {
     ${impPreview(p, chk)}`;
 }
 /* Friend 21 Dec: a 5-day plan file met the 3 or 4 training days picked at setup, and the import stopped at "you train N days"
-   with only "Fit it into N days" (which merges his days). With nothing logged in this block, offer the plan's own days instead:
-   the weekdays the file wrote out (Mon Push ... Sat Lower), or the app's usual spread for that many days. */
+   with only "Fit it into N days" (which merges his days). Offer that many training days instead: the weekdays the file wrote
+   out, or the app's usual spread. Sessions still follow the order from the block's first day. With sets logged, the days are
+   kept for the new block (wdaysNext, applied by Start the next block), so this block's days do not move. */
+const impLogged = () => rows.some(x => x.week > 0 && loggedSets(x));
 function impDaysFix(p) {
-  const ses = p.weeks[0].sessions, n = ses.length, to = settings.wdays || [];
-  if (!to.length || n <= to.length || n > 6 || rows.some(x => x.week > 0 && loggedSets(x))) return null;
+  const ses = p.weeks[0].sessions, n = ses.length, lg = impLogged(), to = (lg && settings.wdaysNext) || settings.wdays || [];
+  if (!to.length || n <= to.length || n > 6) return null;
   const own = ses.map(s => WDAYS.indexOf(String(s.day || ""))), d = own.every(i => i >= 0) && new Set(own).size === n ? own : SPREAD[n].map(x => x - 1);
   return d.slice().sort((a, b) => a - b);
 }
-const impNewBlock = p => rows.some(x => x.week > 0 && loggedSets(x)) && !planCheck(p, true).err;
+const impNewBlock = p => impLogged() && !planCheck(p, true).err;
 const listAnd = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "";
 const impPreview = (p, chk) => p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(si >= planMax() ? "Extra day" : newDayName("D" + planDays(p.weeks[0].sessions)[si], p.weeks[0].sessions.length))} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b> <span>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}${x.start ? " · start " + fmtKg(x.start) + " kg" : ""}</span></div>`).join("")}</div></section>`).join("")}
-      <section class="card">${chk.err ? `<p class="msg warn">${esc(chk.err)}</p>${(d => d ? `<button type="button" class="btn full" data-act="impdays" data-d="${d.join(",")}">Train on ${esc(listAnd(d.map(i => WDN3[i])))}</button><p class="sub">Your training days change to fit this plan. Nothing is logged in this block yet, so nothing moves.</p>` : "")(impDaysFix(p))}${impNewBlock(p) ? `<button type="button" class="btn full" data-act="impnb">Start a new block with this plan</button><p class="sub">Your current block is copied to "Block" tabs in your sheet first, so nothing is lost. You confirm on the next screen.</p>` : ""}${p.weeks[0].sessions.length > planMax() ? `<p class="sub">The app can add the exercises of the extra day${p.weeks[0].sessions.length - planMax() > 1 ? "s" : ""} to the day with the fewest exercises. Your weekly sets stay the same.</p><button type="button" class="btn full" data-act="impfold">Fit it into ${planMax()} day${planMax() > 1 ? "s" : ""}</button>` : ""}` : `${chk.warn.map(t => `<p class="msg warn">${esc(t)}</p>`).join("")}<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>`  : "";
+      <section class="card">${chk.err ? `<p class="msg warn">${esc(impNewBlock(p) ? "You have logged sets in this block, so this plan starts a new block. Your current block is kept in your sheet." : chk.err)}</p>${(d => d ? `<button type="button" class="btn full" data-act="impdays" data-d="${d.join(",")}">Train on ${esc(listAnd(d.map(i => WDN3[i])))}</button><p class="sub">${impLogged() ? "These days start with the new block. Your current block keeps its days." : "Your training days change to fit this plan. Nothing is logged in this block yet, so nothing moves."}</p>` : "")(impDaysFix(p))}${impNewBlock(p) ? `<button type="button" class="btn full" data-act="impnb">Start a new block with this plan</button><p class="sub">Your current block is copied to "Block" tabs in your sheet first, so nothing is lost. You confirm on the next screen.</p>` : ""}${p.weeks[0].sessions.length > planMax() ? `<p class="sub">The app can add the exercises of the extra day${p.weeks[0].sessions.length - planMax() > 1 ? "s" : ""} to the day with the fewest exercises. Your weekly sets stay the same.</p><button type="button" class="btn full" data-act="impfold">Fit it into ${planMax()} day${planMax() > 1 ? "s" : ""}</button>` : ""}` : `${chk.warn.map(t => `<p class="msg warn">${esc(t)}</p>`).join("")}<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>`  : "";
 document.addEventListener("click", async ev => {
   const nbb = ev.target.closest("[data-act=impnb]"); if (nbb) { ev.stopImmediatePropagation(); if (imp && imp.plan) nbFromImport(imp.plan); return; }
-  const dd = ev.target.closest("[data-act=impdays]"); if (dd) { ev.stopImmediatePropagation(); settings.wdays = dd.dataset.d.split(",").map(Number); settings.days = settings.wdays.length; saveSettings(); haptic("tap"); render(); return; }
+  const dd = ev.target.closest("[data-act=impdays]"); if (dd) { ev.stopImmediatePropagation(); const d = dd.dataset.d.split(",").map(Number); if (impLogged()) settings.wdaysNext = d; else { settings.wdays = d; settings.days = d.length; } saveSettings(); haptic("tap"); render(); return; }
   const f = ev.target.closest("[data-act=impfold]"); if (f) { ev.stopImmediatePropagation(); if (imp && imp.plan) { imp.plan = planFold(imp.plan, planMax()); haptic("tap"); render(); } return; }
   const b = ev.target.closest("[data-act=impscan],[data-act=impuse],[data-act=pbuse]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = null; return render(); }
@@ -10122,8 +10124,8 @@ async function nbReady(plan, last) {
     nb.plan = plan; nb.have = have; nb.n = have ? last : last + 1; nb.st = ""; nb.msg = (chk.warn || []).join(" ");
 }
 async function nbFromImport(plan) {
-  imp = null; nb.st = "busy"; nb.msg = ""; nb.date = nbFirstDay(); if (location.hash !== "#plan/build") { location.hash = "#plan/build"; await new Promise(r => setTimeout(r, 0)); } render();
-  try { if (!(await flush()) || queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." }; await nbReady(planClean(plan), (await nbMeta()).last); }
+  nb.st = "busy"; nb.msg = ""; nb.date = nbFirstDay(); if (location.hash !== "#plan/build") { location.hash = "#plan/build"; await new Promise(r => setTimeout(r, 0)); } render();
+  try { if (!(await flush()) || queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." }; await nbReady(planClean(plan), (await nbMeta()).last); imp = null; }
   catch (e) { nb.st = ""; nb.plan = null; nb.msg = nbErr(e); }
   render(); const c = document.getElementById("nbcard"); if (c) c.scrollIntoView({ block: "start" });
 }

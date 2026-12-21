@@ -58,7 +58,7 @@ const click = (h, a) => h.page.evaluate(a => document.querySelector(`[data-act=$
   await h.ev(`(() => { const x = rows.find(r => r.week === 1 && r.r); const v = D.log[x.r - 5]; while (v.length < 34) v.push(""); v[7] = "20"; v[8] = "8"; v[9] = "2"; v[29] = "20"; ls.set("gl.cache", D); digest(); return x.plain; })()`);
   const S = await sheet(h);
   await imp5(h);
-  check("logged set still blocks Use this plan", !(await has(h, "impuse")) && /Finish it first/.test(await view(h)));
+  check("logged set still blocks Use this plan", !(await has(h, "impuse")) && /starts a new block/.test(await view(h)));
   check("new block button shown", await has(h, "impnb"));
   await click(h, "impnb"); await h.page.waitForTimeout(1500);
   check("goes to Plan > Build", await h.ev("location.hash") === "#plan/build");
@@ -76,5 +76,25 @@ const click = (h, a) => h.page.evaluate(a => document.querySelector(`[data-act=$
   check("card says the block is set", first && /is set/.test(await view(h)));
   await h.ev("location.hash = '#train'"); await h.page.waitForTimeout(800);
   const tv = await view(h); check("Train tab opens on Bench press", /Bench press/i.test(tv), tv.slice(0, 200));
+  await h.browser.close();
+  // 3. one test set logged AND only 3 days picked at setup (review case): the days go to the new block, then the new block runs
+  h = await open(Object.assign({}, p.opt, { now: NOW, hash: "#me" }));
+  await F.onboard(h, {});
+  await h.ev(`(() => { const x = rows.find(r => r.week === 1 && r.r); const v = D.log[x.r - 5]; while (v.length < 34) v.push(""); v[7] = "20"; v[8] = "8"; v[9] = "2"; v[29] = "20"; ls.set("gl.cache", D); digest(); })()`);
+  const S3 = await sheet(h), wd3 = await h.ev("JSON.stringify(settings.wdays)");
+  await imp5(h);
+  check("3 days + logged: days button shown, new block not yet", await has(h, "impdays") && !(await has(h, "impnb")));
+  await click(h, "impdays"); await h.page.waitForTimeout(300);
+  check("days kept for the new block only", await h.ev("JSON.stringify(settings.wdays)") === wd3 && await h.ev("settings.wdaysNext.length") === 5);
+  check("then the new block button shows", await has(h, "impnb") && /starts a new block/.test(await view(h)));
+  await click(h, "impnb"); await h.page.waitForTimeout(1500); await h.page.evaluate(() => document.querySelector("[data-act=nbgo]").click()); await h.page.waitForTimeout(2500);
+  check("new block written with 5 training days", S3.tabs.includes("Block 1 Log") && await h.ev("settings.wdays.length") === 5 && await h.ev("dayRows(week, day)[0].plain") === "Bench press");
+  await h.browser.close();
+  // 4. a failed start keeps the imported plan on screen to try again
+  h = await open(Object.assign({}, p.opt, { now: NOW, hash: "#me" }));
+  await F.onboard(h, { wdays: [0, 1, 2, 4, 5], days: 5 });
+  await h.ev(`(() => { const x = rows.find(r => r.week === 1 && r.r); const v = D.log[x.r - 5]; while (v.length < 34) v.push(""); v[8] = "8"; ls.set("gl.cache", D); digest(); })()`);
+  await imp5(h); await click(h, "impnb"); await h.page.waitForTimeout(1200);
+  check("offline start: plan kept, no archive card", await h.ev("!!(imp && imp.plan) && !nb.plan"));
   await h.browser.close();
 })().catch(e => { console.error(e); process.exit(1); });
