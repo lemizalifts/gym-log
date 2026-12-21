@@ -7365,7 +7365,7 @@ async function obFinish(quick) {
     settings.units = { h: ob.hu, w: ob.wu }; settings.goals = ob.age < AGE_ADULT ? (ob.goals.filter(g => g !== "fatloss").length ? ob.goals.filter(g => g !== "fatloss") : ["fitness"]) : ob.goals;  settings.priority = ob.prio.slice();   // under 18: no fat-loss goal (Fuel 24A.19)
     if (!(ob.styles || []).length) ob.styles = [styleFromGoals(ob.goals)];   // an old draft or a skipped page
     settings.styles = ob.styles.filter(styleOf).slice(0, 2); if (ob.styles.some(s => STYLE_CARDIO[s]) || ob.cardio != null) settings.cardioPlan = ob.styles.some(s => STYLE_CARDIO[s]) || ob.cardio; else delete settings.cardioPlan;
-    settings.trMode = "lift";   // SP10 (Kyle 20 Dec): setup always makes a lifting plan, so Train opens on it first; Cardio is second (the chip or a hold on Train)
+    settings.trMode = settings.styles[0] === "power" ? "str" : "lift";   // #288: Strength as the main pick is a lifting plan too, with the SBD card. SP10 (Kyle 20 Dec): setup always makes a lifting plan, so Train opens on it first; Cardio is second (the chip or a hold on Train)
     const dob = ob.dob && ageAt(ob.dob) === ob.age ? ob.dob : dobFromAge(ob.age);
     Object.assign(settings, { exp: ob.exp, days: ob.wdays.length, mins: ob.mins, split: ob.split, activity: ob.act, focus: ob.focus, age: ageAt(dob), dob });
     settings.ageOk = { band: ob.age >= AGE_ADULT ? "adult" : "teen", guardian: ob.age < AGE_ADULT, at: isoOf(new Date()) };
