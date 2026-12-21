@@ -81,4 +81,19 @@ const sbd = (bench = 'Competition bench press', w = [151, 100, 181]) => D => { [
     check('#283 a block built from the Strength card puts Strength in the plan', /power/.test(s[0]) && s[1] === true, s);
     await h.browser.close();
   }
+  if (part(269)) {   // false report: Plan > Week says "a new best" only when an earlier set of that lift exists
+    const h = await open({ hash: '#train', now: '2026-12-16T09:00:00', token: true }); await h.page.waitForTimeout(600);
+    await logSet(h, 38, 0, 10, 2, 22.5); await h.page.waitForTimeout(300);
+    const a = await h.ev('[sessHeadline(1, "D3"), rows.filter(x => x.week === 1).filter(isPR).length]');
+    check('#269 a first-ever log is a top set, not a new best, and not counted', /^Top set: Romanian deadlift 22.5 kg × 10/.test(a[0]) && a[1] === 0, a);
+    await h.browser.close();
+  }
+  if (part(267)) {   // false report: by the app's own table, incline press machine 22.5 kg x 10 (2 in reserve) for a 50 kg woman is Novice
+    const h = await open({ hash: '#today', now: '2026-12-16T09:00:00', settings: { std: 'f' } });
+    const r = await h.ev(`(() => { const n = "Incline press machine (30 deg)", st = stdOf(n), c = curve(st, 50), e = setE1(22.5, 10, effQ(2), e1Fam(n, st), refOf(st, 50)).e;
+      let sc = 100; for (let i = 1; i < c.length; i++) if (e <= c[i][0]) { sc = c[i - 1][1] + (e - c[i - 1][0]) / (c[i][0] - c[i - 1][0]) * (c[i][1] - c[i - 1][1]); break; }
+      return [st.key, +e.toFixed(1), Math.round(sc), tierOf(sc).label]; })()`);
+    check('#267 incline press machine 22.5 kg x 10 for a 50 kg woman scores Novice by the standards table', r[0] === 'machine_incline' && r[2] < 40 && /^Novice/.test(r[3]), r);
+    await h.browser.close();
+  }
 })();
