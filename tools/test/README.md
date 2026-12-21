@@ -39,6 +39,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | feel-ill | rule R10: "I feel ill" on Today, effort cap or pause, steps back in, ill days leave the baselines |
 | gyms-tab | gyms kept in a Gyms tab of the sheet, Me > Gyms, location turned on again after a no |
 | xlsx-history | Excel files: Me › Import reads .xlsx tabs (dates, shared text, a title row above the headers); the setup picker can select every type Google Sheets imports and has an Upload tab |
+| plan-tab-import | a plan tab with Day, Exercise, Sets and "Sets x Reps" columns: sets and reps kept, a swap list under the plan is not read as days, each lift goes to the right muscle |
 | small-phone-fixes | SP1-SP10: gym question out of the sticky Train top and setup's gym page counts, Train top folds on scroll, muscle tiles at 320, sheet titles wrap, six Progress tabs on one row, first-day hints in the page, setup opens Train on lifting |
 | strength-bodyweight | strength score: assisted lifts use bodyweight minus the stack, band tag gives no score |
 | pinned-note | one pinned note per machine in Machines column N, shown on the card every week |
@@ -58,6 +59,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | desktop-train | D14 = DT1 + D2B notes: web Train side panel with setup, cue, sets/time/moved; compact gym question; Session tools link in the side bar |
 | program-folds | D22 = DP1: Program days fold (today open), no trend line, phone rows in 2 lines fit one screen, web table adds Muscles, Rest, Best e1RM, Next target |
 | cardio-week | D24 = DC3: Plan > Cardio opens with the plan and this week day by day (done, planned, leg day); hard cardio off leg days and the day before; Quick log second; web plan full width + 3 columns |
+| tt14 | TT14 (Training Types Part 4): skill ladders pass/demote/min weeks/gates, Hybrid countdown phases, Riegel range and marathon +5%, 110% cap, timer total time per format, Foundations and progression, gains-only text, no health words, wearable gate, Plan › Week run and cardio days, 320 px and PC |
 | today-me-web | Kyle 18 Dec web notes: rest-day Today in 2 wide columns with compact boxes (label left, 132 px box right); Me fills the page; PC wait screen centred with no side bar; phone unchanged |
 | phone-layout-switch | D0 option A: on a PC, Me > Look and feel > "Layout on this computer" keeps the phone layout (kept on that computer only, survives a reload); no row on a phone |
 | setup-steps | D27 = L2: the sheet setup wait lists the real steps (current one spins, finished ones ticked, real % on the plan step); updates in place; an error shows Try again |
@@ -95,6 +97,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | copy-guard | BS98: a copy of the app on another address shows a "not the official address" warning; the official, test and preview hosts do not |
 | deep-p1-21dec | deep checks 21 Dec: a shared session link (#steal=) keeps the plan editor's limits (10 exercises, 1 to 5 sets, reps and RIR patterns) and text starting with - + = @ is written as text unless it is a plain number (#345); after the block's last week Today says the block is over and links to Plan › Build, Train and Plan open the last week, Quick log says so (#346) |
 | cardio-two-devices | the phone was left open while the PC saved a cardio session: the phone session goes to a new row, not over the PC row (#358) |
+| settings-same-load | the app opens on an unchanged sheet (SC15 skip, no sheet read): settings and gyms still sync and the 04:00 Sunday review still runs in that session (#355) |
 
 ## Friend profiles and the friend preview
 
