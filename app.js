@@ -3260,9 +3260,10 @@ const sLoad = (x, z) => num(z.load) ?? num(x.load);
 const nowStamp = () => { const d = new Date(); return isoDay(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 /* BS92 (17 Dec): phone and PC on the same row. Before a set is written, read the row from the sheet. A set that the
    sheet has and this device never saw (its cached row was empty there) is kept: if this device just saved a set in the
-   same slot, its set moves to the next free slot. Offline or no answer: write as before. */
+   same slot, its set moves to the next free slot. Offline or no answer: write as before. A write of this row that is still
+   waiting on this device (a cleared set) makes the sheet's copy stale, so the row is written as before (no merge). */
 async function mergeRemote(x) {
-  if (!navigator.onLine || !token()) return false;
+  if (!navigator.onLine || !token() || rowWaiting(x.r)) return false;
   const base = (D.log[x.r - 5] || []).slice();
   let rv, lv; try { [rv, lv] = await Promise.race([getRanges([`Log!H${x.r}:R${x.r}`, `Log!AD${x.r}:AH${x.r}`]), new Promise((_, no) => setTimeout(no, 4000))]); } catch (_) { return false; }
   const R = (rv || [])[0] || [], L = (lv || [])[0] || [];
