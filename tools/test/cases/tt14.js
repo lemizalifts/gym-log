@@ -95,6 +95,16 @@ const wait = h => h.page.waitForFunction(() => window.GN_TT && !/Loading…/.tes
   check('Save set keeps the set on the skill card', await h.ev(`(settings.ttBody.lg.pull || []).some(e => e.d === isoDay(today0()) && e.s.length === 1)`));
   await h.page.evaluate(() => document.querySelector('[data-tt=pain][data-id=pull]').click()); await h.page.waitForTimeout(200);
   check('a pain tap drops one step and holds it a week', await h.ev(`settings.ttBody.st.pull.i === 3 && settings.ttBody.st.pull.hold > isoDay(today0())`));
+  // setup edits keep progress: the step select shows the current step, unsaved ticks survive a skill tap, Save does not reset the step
+  await h.ev(`(() => { const b = settings.ttBody; b.st.pull = { i: 5, since: "2026-12-01", start: "2026-11-01", own: 4 }; b.place = { pull: 4 }; b.set = 0; b.pick = b.skills.slice(); render(); })()`); await h.page.waitForTimeout(300);
+  const sel0 = await h.ev(`document.querySelector('[data-tt-place=pull]').value`);
+  await h.page.evaluate(() => { document.querySelector('[data-tt-ch=beq] [data-v=band]').click(); document.querySelector('[data-tt-ch=bpick] [data-v=dip]').click(); }); await h.page.waitForTimeout(300);
+  const kept = await h.ev(`({ band: !!document.querySelector('[data-tt-ch=beq] [data-v=band].on'), sel: document.querySelector('[data-tt-place=pull]').value })`);
+  await h.page.evaluate(() => document.querySelector('[data-tt=bsave]').click()); await h.page.waitForTimeout(300);
+  const after = await h.ev(`({ i: settings.ttBody.st.pull.i, since: settings.ttBody.st.pull.since, eq: settings.ttBody.eq, sk: settings.ttBody.skills })`);
+  check('Change skills opens on the current step, keeps unsaved ticks over a skill tap, and Save keeps the step and its clock', sel0 === '5' && kept.band && kept.sel === '5' && after.i === 5 && after.since === '2026-12-01' && after.eq.includes('band') && after.sk.includes('dip'), { sel0, kept, after });
+  await h.ev(`(() => { const b = settings.ttBody; b.skills = ["hs"]; b.st.hs = { i: 1, since: "2026-10-01", start: "2026-10-01", own: 0 }; b.ts = {}; render(); })()`); await h.page.waitForTimeout(300);
+  check('a hold test day has a Hold timer that fills the result box', await h.ev(`(() => { const t = document.querySelector('[data-tt=hold][data-tgt]'); return !!t && !!document.querySelector("#" + t.dataset.tgt + "[data-tt-test]"); })()`));
   await h.ev(`settings.ttBody.skills = []; render()`); await h.page.waitForTimeout(300);
   check('without a skill goal Train opens like the lifting screen (no skill card)', await h.ev(`!document.querySelector('.tt-body') && !!document.querySelector('.card[data-i]')`));
   const step = await h.ev(`(() => { const x = rows.find(y => /pull-up|push-up|dip/i.test(y.plain)) || rows[0]; const old = x.plain; x.plain = "Pull-up"; const r = ttApi.rowStep(x); x.plain = old; return r; })()`);
@@ -174,6 +184,12 @@ const wait = h => h.page.waitForFunction(() => window.GN_TT && !/Loading…/.tes
   const words = (src.match(/["`][^"`]*["`]/g) || []).join(' ');
   check('no health or risk words in the new screen text', !/injur|risk|symptom|diagnos|disease|health|percentile|missed|VO2|calories burn/i.test(words), (words.match(/injur|risk|symptom|diagnos|disease|health|percentile|missed|VO2|calories burn/i) || [])[0]);
 
+  // tt.js cannot load: a message, not Loading… for good, and no redraw loop
+  h = await open(opt('grind', { hash: '#today' })); await h.page.route('**/tt.js*', r => r.abort());
+  let loads = 0; h.page.on('request', r => { if (/tt\.js/.test(r.url())) loads++; });
+  await h.page.evaluate(() => location.hash = '#train'); await h.page.waitForTimeout(1500);
+  check('if tt.js fails to load, Train says it could not load and does not retry in a loop', await h.ev(`/could not load/.test($("view").innerText)`) && loads <= 2, { loads, t: await h.ev(`$("view").innerText.slice(0, 120)`) });
+  await h.browser.close();
   // ---------- 320 px and PC ----------
   for (const [m, hash] of [['body', '#train'], ['iron', '#train'], ['grind', '#train'], ['body', '#progress/tt'], ['iron', '#progress/tt'], ['grind', '#progress/tt']]) {
     for (const vp of [[320, 640], [1280, 800]]) {

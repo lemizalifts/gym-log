@@ -188,9 +188,9 @@ window.GN_TT = A => {
   }
 
   function bodySetup() {
-    const b = B(), pick = b.pick || (b.skills || []).slice(), eq = b.eq || [];
+    const b = B(), pick = b.pick || (b.skills || []).slice(), eq = b.peq || b.eq || [], at = id => (b.pplace || {})[id] ?? (stOf(id) ? stOf(id).i : (b.place || {})[id] || 0);   // the current step, never the first saved start
     const sk = SK.map(s => [s[0], s[1] + (GATES[s[0]] && !gateOk(s[0]) ? ` <small>needs ${GATES[s[0]][1].join(" and ")}</small>` : ""), GATES[s[0]] && !gateOk(s[0])]);
-    const place = pick.map(id => `<label class="tt-f"><span>${esc(skOf(id)[1])}: where do you start?</span><select data-tt-place="${id}"><option value="0">I don't know: start at the first step</option>${stepsOf(id).map((t, i) => `<option value="${i}"${((b.place || {})[id] || 0) === i ? " selected" : ""}>${t[0]} ${esc(t[1])}: you can do ${stdTxt(stepsOf(id)[Math.max(0, i - 1)])}${i ? " of the step before" : ""}</option>`).join("")}</select></label>`).join("");
+    const place = pick.map(id => `<label class="tt-f"><span>${esc(skOf(id)[1])}: where do you start?</span><select data-tt-place="${id}"><option value="0">I don't know: start at the first step</option>${stepsOf(id).map((t, i) => `<option value="${i}"${at(id) === i ? " selected" : ""}>${t[0]} ${esc(t[1])}: you can do ${stdTxt(stepsOf(id)[Math.max(0, i - 1)])}${i ? " of the step before" : ""}</option>`).join("")}</select></label>`).join("");
     return card("tt-setup", `<h2>Set up Calisthenics</h2><p class="sub">Pick up to 3 skills to work on. Each skill has a ladder of steps with a standard to move up. If you only want to build muscle with your body weight, pick none: your session then shows the ladder step inside each exercise.</p>
       <div class="tt-lab">Skills (up to 3)</div>${chips("bpick", sk, pick, true)}
       <div class="tt-lab">Equipment</div>${chips("beq", [["bar", "Pull-up bar"], ["dip", "Dip bars or rings"], ["par", "Parallettes"], ["band", "Bands"], ["vest", "Vest or belt"]], eq, true)}
@@ -203,7 +203,7 @@ window.GN_TT = A => {
     const parts = ids.map(id => { const s = stOf(id), st = stepsOf(id)[s.i], lg = ((b.lg || {})[id] || []), on = lg.filter(e => e.i === s.i && e.d < t && e.d >= s.since), lastOk = on.length && meets(st, on[on.length - 1], st[3]) && !on[on.length - 1].p;
       const td = lg.find(e => e.d === t && e.i === s.i) || { s: [] }, wk = Math.floor(daysBetween(s.since, t) / 7) + 1, m = mv.find(z => z[0] === id);
       if (testDue(id) && !td.s.length && !ill()) return `<div class="tt-sk test"><div class="tt-skh"><b>${esc(skOf(id)[1])} · test day</b><span>${st[0]}</span></div><p class="sub">One all-out set of ${esc(st[1].toLowerCase())} after a warm-up and 3 minutes of rest: ${st[4] === "s" ? "hold as long as you can with good form" : "as many clean reps as you can"}. Stop when the form breaks.</p>
-        <div class="tt-set"><label class="tt-f"><span>${st[4] === "s" ? "Seconds" : "Reps"}</span><input inputmode="numeric" data-tt-test="${id}" aria-label="Test result"></label>${st[4] === "s" ? `<button type="button" class="btn alt" data-tt="hold" data-tgt="tt-test-${id}">Hold timer</button>` : ""}<button type="button" class="btn" data-tt="tsave" data-id="${id}">Save test</button><button type="button" class="linkbtn" data-tt="tskip" data-id="${id}">Not today</button></div></div>`;
+        <div class="tt-set"><label class="tt-f"><span>${st[4] === "s" ? "Seconds" : "Reps"}</span><input inputmode="numeric" id="tt-test-${id}" data-tt-test="${id}" aria-label="Test result"></label>${st[4] === "s" ? `<button type="button" class="btn alt" data-tt="hold" data-tgt="tt-test-${id}">Hold timer</button>` : ""}<button type="button" class="btn" data-tt="tsave" data-id="${id}">Save test</button><button type="button" class="linkbtn" data-tt="tskip" data-id="${id}">Not today</button></div></div>`;
       const down = ill() && s.i > 0 ? stepsOf(id)[s.i - 1] : null;
       return `<div class="tt-sk"><div class="tt-skh"><b>${esc(skOf(id)[1])} · ${st[0]} ${esc(st[1].toLowerCase())}</b><span>${lastOk ? "1" : "0"}/2 sessions passed</span></div>
         ${m ? `<p class="tt-mv">${m[1] === "up" ? `New step unlocked: ${st[0]}, ${esc(st[1].toLowerCase())}.` : `You are on ${st[0]} for at least a week.`}</p>` : ""}
@@ -705,7 +705,7 @@ window.GN_TT = A => {
   document.addEventListener("click", async ev => {
     const c = ev.target.closest("[data-tt-ch] button");
     if (c) { const key = c.parentElement.dataset.ttCh;
-      if (key === "bpick") { if (!c.classList.contains("on") && chosen("bpick").length >= 3) { A.quickMsg("Pick up to 3 skills. You can change them later."); return; } pick(c, key, (v, all) => { const b = S().ttBody = S().ttBody || {}; b.pick = all; go(); }); return; }
+      if (key === "bpick") { if (!c.classList.contains("on") && chosen("bpick").length >= 3) { A.quickMsg("Pick up to 3 skills. You can change them later."); return; } pick(c, key, (v, all) => { const b = S().ttBody = S().ttBody || {}; b.pick = all; b.peq = chosen("beq"); b.pplace = Object.fromEntries([...document.querySelectorAll("[data-tt-place]")].map(e => [e.dataset.ttPlace, +e.value])); go(); }); return; }   // keep unsaved choices over the redraw
       pick(c, key, v => {
         if (/^(rir|side)-/.test(key)) { const b = S().ttBody = S().ttBody || {}; (b.ui = b.ui || {})[key] = v; }
         if (key === "irace") { const f = $("tt-rf"); if (f) f.hidden = !v; }
@@ -715,8 +715,8 @@ window.GN_TT = A => {
     const b = ev.target.closest("[data-tt]"); if (!b) return; const a = b.dataset.tt;
     if (a === "bsave") { const bd = S().ttBody = S().ttBody || {}, ids = chosen("bpick"), t = iso(today0()); bd.skills = ids; bd.eq = chosen("beq"); bd.st = bd.st || {}; bd.place = {};
       ids.forEach(id => { const sel = document.querySelector(`[data-tt-place="${id}"]`), i = sel ? +sel.value : 0; bd.place[id] = i; if (!bd.st[id] || bd.st[id].i !== i) bd.st[id] = { i, since: t, start: t, own: i - 1 }; });
-      delete bd.pick; bd.set = 1; save(); go(); return; }
-    if (a === "bedit") { const bd = S().ttBody = S().ttBody || {}; bd.set = 0; bd.pick = (bd.skills || []).slice(); save(); go(); return; }
+      delete bd.pick; delete bd.peq; delete bd.pplace; bd.set = 1; save(); go(); return; }
+    if (a === "bedit") { const bd = S().ttBody = S().ttBody || {}; bd.set = 0; delete bd.peq; delete bd.pplace; bd.pick = (bd.skills || []).slice(); save(); go(); return; }
     if (a === "bset") { const id = b.dataset.id, bd = B(), s = bd.st[id], v = num($("tt-v-" + id).value); if (!(v > 0 && v < 1000)) { A.quickMsg("Add the reps or seconds first."); return; }
       const t = iso(today0()), lg = ((bd.lg = bd.lg || {})[id] = bd.lg[id] || []); let e = lg.find(x => x.d === t && x.i === s.i); if (!e) lg.push(e = { d: t, i: s.i, s: [] });
       e.s.push([v, num(($("tt-k-" + id) || {}).value) || "", chosen("rir-" + id)[0] ?? "2", /u/.test(stepsOf(id)[s.i][5]) ? chosen("side-" + id)[0] || "L" : "", (($("tt-b-" + id) || {}).value || "").slice(0, 20)]);

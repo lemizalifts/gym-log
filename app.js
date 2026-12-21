@@ -3188,7 +3188,7 @@ function viewTrain() {
   ls.set("gl.ui", { week, day, ex: curEx });
   applyMode();
   if (trCardio()) { trainHeader(); $("view").innerHTML = viewCardio(); gymSlot(); return; }   // the Cardio training type (hold menu or the PC bar)
-  if (!trInPlan() || /iron|grind/.test(settings.trMode)) { trEmptyHeader(); $("view").innerHTML = ttApi ? ttApi.train() : TT_WAIT; if (!ttApi) ttLoad(); return; }   // Kyle 20 Dec: a type the plan has none of; TT14: the Hybrid and Conditioning screens (tt.js)
+  if (!trInPlan() || /iron|grind/.test(settings.trMode)) { trEmptyHeader(); $("view").innerHTML = ttApi ? ttApi.train() : ttWait(); if (!ttApi) ttLoad(); return; }   // Kyle 20 Dec: a type the plan has none of; TT14: the Hybrid and Conditioning screens (tt.js)
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
@@ -3709,7 +3709,7 @@ function viewProgress() {
     `<div class="row2">${stepper("pdown", "pup", w === 0 ? "Intro" : "Week " + w)}</div>${segs("progress", sub, PS)}`);
   if (!progApi) { const was = progFail; progLoad().then(ok => { if (route === "progress" && ["pl", "review"].includes(progSubs().some(x => x[0] === subRoute) ? subRoute : progSubs()[0][0]) && (ok || !was)) { render(); if (ok) animateIn("fade"); } }); }   // prog.js: once, the first time Progress opens; a failed load redraws once to say so
   if (sub === "cardio") { $("view").innerHTML = progCardioView(); moProg(); return; }
-  if (sub === "tt") { $("view").innerHTML = ttApi ? ttApi.prog() : TT_WAIT; if (!ttApi) ttLoad(); return; }   // TT14: Skills, Hybrid or Work part (tt.js)
+  if (sub === "tt") { $("view").innerHTML = ttApi ? ttApi.prog() : ttWait(); if (!ttApi) ttLoad(); return; }   // TT14: Skills, Hybrid or Work part (tt.js)
   if (sub === "pl" && !progApi) { $("view").innerHTML = progFail ? `<p class="hint">This part of Progress could not load. Check your connection, then open it again.</p>` : `<div class="card"><div class="sk" style="width:60%;height:18px"></div></div>`; moProg(); return; }
   if (sub === "pl") { $("view").innerHTML = progApi.plView(); gemsOn($("view")); moProg(); return; }   // powerlifting section, part 1
   let h = "";
@@ -10313,13 +10313,14 @@ const trInPlan = () => { const t = trType(), st = settings.styles || [];
    tt.js adds the setup or skill card above it (ttAfter) and the ladder step inside each exercise row (ttStep). */
 const trTT = () => ["body", "iron", "grind"].includes(trType()[0]);
 let ttApi = null;
-const TT_WAIT = `<section class="card"><p class="sub">Loading…</p></section>`;
-const ttLoad = () => ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
+let ttFail = 0;   // time of the last failed tt.js load: shows a message, and stops a redraw loop for 10 s
+const ttWait = () => `<section class="card"><p class="sub">${ttFail ? "This screen could not load. Check your connection, then open it again." : "Loading…"}</p></section>`;
+const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
   s.onload = () => { try { ttApi = window.GN_TT({ $, esc, num, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
     sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
     vrows, trueLoad, sLoad, setE1, effQ, e1Kind,
-    openLift: (w, c) => { week = w; day = c; curEx = 0; settings.trMode = "lift"; saveSettings(); render(); } }); render(); } catch (e) { console.error(e); } res(); };
-  s.onerror = () => { ttLoad.p = null; res(); }; document.head.append(s); }));
+    openLift: (w, c) => { week = w; day = c; curEx = 0; settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };
+  s.onerror = () => { ttLoad.p = null; ttFail = Date.now(); s.remove(); res(); render(); }; document.head.append(s); }));
 const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
 function ttAfter() { if (route === "plan" && (settings.styles || []).some(s => /iron|grind/.test(s))) return ttApi ? ttApi.planWeek() : void ttLoad();
   if (route !== "train" || settings.trMode !== "body" || !trInPlan() || !$("view")) return; if (!ttApi) return void ttLoad();
