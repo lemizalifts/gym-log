@@ -6,10 +6,11 @@ const { open, check } = require("../lib.js");
   const g = () => h.ev(`(() => { const d = document.getElementById("guide"); if (!d) return null; const s = d.querySelector(".gspot").getBoundingClientRect(), t = d.querySelector(".gtip").getBoundingClientRect();
     return { num: d.querySelector(".gnum").textContent, text: d.querySelector("p").textContent, next: d.querySelector("[data-g=next]").textContent, over: s.bottom > t.top && s.top < t.bottom, inView: t.top >= 0 && t.bottom <= innerHeight }; })()`);
   let a = await g();
-  check("first visit to Today: the guide opens on step 1", a && /^1 of [3-5]$/.test(a.num) && /TRAIN/.test(a.text), a);
-  check("the card does not cover the lit part and is on screen", a && !a.over && a.inView, a);
+  // Kyle 21 Dec (Feedback row 3): step 1 now says what the page is for, with nothing lit; the lit steps start at step 2.
+  check("first visit to Today: the guide opens on step 1, which says what Today is", a && /^1 of [5-9]$/.test(a.num) && /^Today is/.test(a.text) && a.inView, a);
   await h.page.click("#guide [data-g=next]"); await h.page.waitForTimeout(400); a = await g();   // after the 0.25 s move
   check("Next goes to step 2", a && /^2 of/.test(a.num), a);
+  check("the card does not cover the lit part and is on screen", a && !a.over && a.inView, a);
   await h.ev("(render(), 1)"); await h.page.click("#guide [data-g=next]"); await h.page.waitForTimeout(400); a = await g();
   check("after a redraw the next step still lights a part of the page", a && /^3 of/.test(a.num) && !(await h.ev(`document.querySelector("#guide .gspot").getBoundingClientRect().width < 40`)), a);
   await h.page.click("#guide [data-g=skip]"); a = await g();
@@ -22,7 +23,7 @@ const { open, check } = require("../lib.js");
   for (const r of ["train", "progress", "plan"]) {
     await h.page.evaluate(r => { location.hash = "#" + r; }, r); await h.page.waitForTimeout(1600); a = await g();
     check(`first visit to ${r}: the guide opens`, a && /^1 of/.test(a.num), a);
-    if (a) { let n = 0; while ((await g()) && n++ < 6) await h.page.click("#guide [data-g=next]"); check(`${r}: Done on the last step closes it`, (await g()) === null); }
+    if (a) { let n = 0; while ((await g()) && n++ < 14) await h.page.click("#guide [data-g=next]"); check(`${r}: Done on the last step closes it`, (await g()) === null); }
   }
   await h.page.evaluate(() => { location.hash = "#me"; }); await h.page.waitForTimeout(800);
   check("Me has no guide and no ? button", (await g()) === null && !(await h.ev(`!!document.querySelector("#top .gdbtn")`)));
