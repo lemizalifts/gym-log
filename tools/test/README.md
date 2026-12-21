@@ -99,7 +99,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | resume-reload | the app comes back from the background after a new block started on the PC: it checks Drive and reloads before any write; an unchanged sheet is not reloaded; typed sets not saved are kept (#364) |
 | free-row-two-devices | the phone was left open while the PC added an exercise, a machine and a Library exercise: each new phone row goes to the next free row, not over the PC row (#360) |
 | cardio-two-devices | the phone was left open while the PC saved a cardio session: the phone session goes to a new row, not over the PC row (#358) |
-| settings-same-load | the app opens on an unchanged sheet (SC15 skip, no sheet read): settings and gyms still sync and the 04:00 Sunday review still runs in that session (#355) |
+| settings-same-load | the app opens on an unchanged sheet (SC15 skip, no sheet read): settings and gyms still sync and the 04:00 Sunday review still runs in that session (#355); a newer app's layout lock (App settings E2) still holds after that open (#370) |
 
 ## Friend profiles and the friend preview
 
