@@ -85,7 +85,7 @@ async function signOutAll() {
   if (queue.length) { await flush().catch(() => false); }
   if (queue.length && !confirm(`${queue.length} change${queue.length === 1 ? " is" : "s are"} not in your sheet yet. Delete ${queue.length === 1 ? "it" : "them"} from this phone and sign out?`)) return;
   revokeToken();
-  for (const k of Object.keys(localStorage)) if (k.startsWith("gl.")) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith("gl.") || k === PV_BAK) localStorage.removeItem(k);
   try { indexedDB.deleteDatabase("gymnut"); } catch (_) {}
   location.hash = ""; location.reload();
 }
@@ -5840,7 +5840,7 @@ function drawPicker() {
       <div class="f wide"><label for="pSS">Superset or giant set with</label><select id="pSS" class="txt"><option value="">No superset</option>${dayRows(week, day).filter(y => loggedSets(y) < y.sets || !y.sets).map(y => `<option value="${y.r}" ${String(pick.ssWith || "") === String(y.r) ? "selected" : ""}>${esc(nice(y.plain))}${ssOf(y) ? " (already in a superset)" : ""}</option>`).join("")}</select></div>
       <div class="g2"><div class="f tile"><label for="pReps">Reps</label><input id="pReps" type="text" class="txt" value="${esc(pick.reps)}" style="text-align:center"></div>
       <div class="f tile"><label for="pRir">RIR</label><input id="pRir" type="text" class="txt" value="${esc(pick.rir)}" style="text-align:center"></div></div>
-      <button type="button" class="btn full" data-act="paddok" style="margin-top:12px">Add to ${week === 0 ? INTRO[day][1].split(":")[0] : (sessNames[day] || day).split(" - ")[0]}</button>`;
+      <button type="button" class="btn full" data-act="paddok" style="margin-top:12px">Add to ${esc(week === 0 ? INTRO[day][1].split(":")[0] : (sessNames[day] || day).split(" - ")[0])}</button>`;
   } else {
     body = `<input id="pSearch" type="search" class="search" placeholder="Search exercises" value="${esc(pick.q)}" autocomplete="off">${fgrpChips(pick.g, "pg")}${kitChips(pick.k)}<div class="plist" id="plist">${plistHTML()}</div>`;
   }
@@ -5883,21 +5883,21 @@ async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0) {
     let l = ssOf(partner);
     if (!l) { const have = new Set(dayRows(week, day).map(ssOf).filter(Boolean)); l = "ABCDEFGHIJ".split("").find(c => !have.has(c)); const pv = D.log[partner.r - 5];
       // the partner's name gets the letter before its other tags: "Leg curl [LP]" -> "Leg curl (SS-B) [LP]"
-      const nn = partner.name.replace(/(\s*\[(?:LP|SH|DS|MR|RP|BFR)\])*(\s*\(added\))?$/, m => " (SS-" + l + ")" + m); pv[2] = nn; w.push({ range: `Log!C${partner.r}`, values: [[nn]] }); }
+      const nn = partner.name.replace(/(\s*\[(?:LP|SH|DS|MR|RP|BFR)\])*(\s*\(added\))?$/, m => " (SS-" + l + ")" + m); pv[2] = nn; w.push({ range: `Log!C${partner.r}`, values: [[textSafe(nn)]] }); }
     ssTag = " (SS-" + l + ")";
   }
   const full = name + ssTag + mods.map(k => " [" + k + "]").join("") + " (added)";
   const v = [String(week), day, full, String(sets), reps, rir, "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", name];
   D.log[r - 5] = v; ls.set("gl.cache", D); digest();
   { const rs = dayRows(week, day); curEx = slideIx(rs, rs.find(x => x.r === r)); } render();
-  await enqueue([...w, { range: `Log!A${r}:F${r}`, values: [[week, day, full, sets, reps, rir]] }, { range: `Log!AA${r}`, values: [[name]] }]);
+  await enqueue([...w, { range: `Log!A${r}:F${r}`, values: [[week, day, textSafe(full), sets, textSafe(reps), textSafe(rir)]] }, { range: `Log!AA${r}`, values: [[textSafe(name)]] }]);
 }
 async function ensureLibrary(name, cred) {
   if (libList().some(e => e.name.toLowerCase() === name.toLowerCase())) return;
   let i = (D.lib || []).findIndex(v => !v || !v[0]); if (i < 0) i = (D.lib || []).length;
   if (LIB0 + i > LIBN) return;
   const v = [name], c = MUSC.map((_, k) => cred[k] || 0); libCredSet(v, c); (D.lib = D.lib || [])[i] = v; ls.set("gl.cache", D);
-  await enqueue([{ range: `Library!A${LIB0 + i}`, values: [[name]] }, ...libCredRanges(LIB0 + i, c)]);
+  await enqueue([{ range: `Library!A${LIB0 + i}`, values: [[textSafe(name)]] }, ...libCredRanges(LIB0 + i, c)]);
 }
 function alertMsg(t) { $("banner").innerHTML = `<div class="msg bad">${esc(t)}</div>`; }
 document.addEventListener("click", async ev => {
@@ -9686,9 +9686,11 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   while (log.length < LOG_ROWS) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
   const used = new Set(order.map(sl => sl.code));
   const daily = (D.daily || []).map((_, i) => { if (i < 4) return ["Rest"]; const q = planFor(dateForIndex(i)); return [q && q.week > 0 && used.has(q.code) ? q.code : "Rest"]; });
+  // shared plans are someone else's text: a cell that starts with = would run as a formula in this sheet (audit 21 Dec M2)
+  const safe = rows => rows.map(r => r.map(textSafe));
   try {
   await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []),
-    { range: "Program!A5:AM45", values: prog }, { range: "Log!A5:F398", values: log }, { range: "Log!AA5:AC398", values: logX }, { range: `Daily!F6:F${5 + daily.length}`, values: daily },
+    { range: "Program!A5:AM45", values: safe(prog) }, { range: "Log!A5:F398", values: safe(log) }, { range: "Log!AA5:AC398", values: safe(logX) }, { range: `Daily!F6:F${5 + daily.length}`, values: daily },
     ...libRows.flatMap(([i, n, c]) => [{ range: `Library!A${LIB0 + i}`, values: [[textSafe(n)]] }, ...libCredRanges(LIB0 + i, c)])] });
   } catch (e) { settings.planDays = pd0; throw e; }
   for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (D.lib = D.lib || [])[i] = v; }

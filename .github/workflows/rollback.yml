@@ -34,6 +34,8 @@ jobs:
           if git rev-parse --verify --quiet "$WANT^{commit}" >/dev/null; then SHA=$(git rev-parse "$WANT^{commit}");
           else SHA=$(git log --format=%H -1 --grep="^$WANT:" origin/main); fi
           if [ -z "$SHA" ]; then echo "No commit found for $WANT"; exit 1; fi
+          # only a commit that is on main can go live (audit 21 Dec L2)
+          git merge-base --is-ancestor "$SHA" origin/main || { echo "$WANT is not on main"; exit 1; }
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"; git checkout -q "$SHA"; grep -o 'version: *"[^"]*"' config.js || true
       - name: Copy only the app files
         run: |
