@@ -1,1 +1,0 @@
-The block builder in Plan › Build now lets you pick your 5-day split: ULPPL, PPLUL or LULUL.

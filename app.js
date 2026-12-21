@@ -4647,6 +4647,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.253.0", "2026-12-21", "The block builder in Plan › Build now lets you pick your 5-day split: ULPPL, PPLUL or LULUL."],
   ["1.252.0", "2026-12-21", "Today is simpler, settings open as four short groups with a cog on the settings button, each page has a short guide, and your bedtime and wake time fill in your sleep when you have no wearable."],
   ["1.251.0", "2026-12-21", "You can now pick an Excel, .ods or CSV file at setup, or upload one from your phone, and Me › Import reads Excel files."],
   ["1.250.1", "2026-12-21", "Hide weight and calories now also hides body measurements and progress photos."],
