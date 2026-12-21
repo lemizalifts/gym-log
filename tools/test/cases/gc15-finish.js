@@ -48,6 +48,7 @@ const { open, check } = require('../lib.js');
   // it is in the Train header
   await h.ev(`(s => { delete s["${k}"].pausedAt; ls.set("gl.sess", s); })(ls.get("gl.sess"))`);
   await h.ev('location.hash = "#train"; render()'); await h.page.waitForTimeout(300);
-  check('the line shows on the Train tab', /Finish about/i.test(await h.ev('document.getElementById("top").innerText')));
+  // Kyle 21 Dec 17:27 (Train top A): on a phone the finish time moved into Tools; only the leave-by warning stays on the top
+  check('the line shows in Tools on the Train tab', (await h.ev('(openTools(), document.getElementById("tools").innerText)')).match(/Finish about/i));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

@@ -2509,8 +2509,16 @@ svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;tran
 /* SP1: the gym question sits at the top of the Train page, under the top part */
 #gymslot{margin:0 0 10px}#gymslot .gymq{margin-top:0}
 /* SP2: Train's top part folds to the session name and the exercise strip while you scroll down (phone) */
-#top.tfold .wrap>.row2,#top.tfold .wrap>.days,#top.tfold .wrap>.prog,#top.tfold .wrap>.wvol,#top.tfold .wrap>.finline,#top.tfold .ttl .sub,#top.tfold .trchip{display:none}
-#top.tfold .tr{align-items:center}#top.tfold .ttl h1{font-size:22px}#top.tfold .exstrip{padding-top:6px}
+/* Train top A (Kyle 21 Dec 17:27): two short rows on a phone, no fold */
+#top .trtop .tr{align-items:center}#top .trtop .ttl h1{font-size:clamp(22px,7vw,30px)}
+#top .trrow{display:flex;align-items:center;gap:8px;margin-top:8px}#top .trrow .trchip{margin:0}
+#top .trwk{border:2px solid var(--ink);border-radius:8px;background:var(--card);color:var(--ink);padding:8px 10px;font:700 14px/1 Inter,sans-serif;box-shadow:2px 2px 0 var(--ink);white-space:nowrap;min-height:40px}
+#top .trwk[aria-expanded=true]{background:var(--ink);color:var(--bg)}
+#top .trtools{margin-left:auto;white-space:nowrap;min-height:40px}
+#top .trtop .focus{display:inline}#top .trtop .ttl{min-width:0}#top .trtop .ttl .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .trwk .wks{display:none}@media (max-width:360px){#top .trwk .wkf{display:none}#top .trwk .wks{display:inline}#top .trwk{padding:8px 8px;font-size:13px}#top .trrow{gap:6px}}
+#top .trpick{margin-top:8px}#top .trpick .days{margin-top:6px}
+#top .trtop .prog{margin-top:10px}
+.trtx .tebtns2{display:flex;gap:8px;flex-wrap:wrap}.trtx .tebtns2 .btn{flex:1}.trtx .finline{margin-top:12px}.trtx .wvol{margin-top:12px}
 /* SP4 (Kyle 20 Dec, "shrink the text and see if it fits"): Progress muscle tiles on a 320-374 px phone */
 @media (max-width:374px){
   .sglist{gap:6px}.sglist button{padding:7px 7px;gap:3px 4px}

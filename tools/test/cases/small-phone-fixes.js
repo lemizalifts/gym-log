@@ -11,16 +11,12 @@ const LOG = `for (const w of [1,2,3]) rows.filter(x => x.week === w && ["D1","D2
   check("SP1 the gym question is at the top of the page, not in the part that stays on screen", !g.inTop && g.inView && g.top < 360, g);
   await h.page.evaluate(() => scrollTo(0, 900)); await h.page.waitForTimeout(400);
   check("SP1 scrolled down, an exercise card shows under the top part", await h.page.evaluate(() => { const t = document.getElementById("top").getBoundingClientRect().bottom, c = [...document.querySelectorAll("#view .card[data-i]")].some(e => { const r = e.getBoundingClientRect(); return r.bottom > t + 80 && r.top < innerHeight - 60; }); return c; }));
-  // SP2: folded while scrolled, open again at the top
-  const f = await h.page.evaluate(() => ({ fold: document.getElementById("top").classList.contains("tfold"), h: document.getElementById("top").getBoundingClientRect().height, strip: !!document.querySelector("#top #exstrip") && document.querySelector("#top #exstrip").offsetHeight > 0 }));
-  check("SP2 scrolling down folds the top to the name and the exercise strip", f.fold && f.h < 170 && f.strip, f);
-  // a slow scroll down (10 px steps) folds once and stays folded: no snap back to the top
+  // SP2 replaced by Kyle 21 Dec 17:27 (Train top A, no collapse: "my page keeps moving"): the top is short and keeps one size
+  const f = await h.page.evaluate(() => ({ h: Math.round(document.getElementById("top").getBoundingClientRect().height), strip: !!document.querySelector("#top #exstrip") && document.querySelector("#top #exstrip").offsetHeight > 0 }));
   await h.page.evaluate(() => scrollTo(0, 0)); await h.page.waitForTimeout(300);
-  const steps = []; for (let y = 10; y <= 600; y += 10) { await h.page.mouse.wheel(0, 10); await h.page.waitForTimeout(30); steps.push([await h.page.evaluate(() => scrollY), await h.page.evaluate(() => document.getElementById("top").classList.contains("tfold"))]); }
-  const flips = steps.slice(1).filter((x, k) => x[1] !== steps[k][1]).length;
-  check("SP2 a slow scroll folds once, keeps going down and does not flicker", flips === 1 && steps[steps.length - 1][1] && steps[steps.length - 1][0] > 200, { flips, end: steps[steps.length - 1] });
-  await h.page.evaluate(() => scrollTo(0, 0)); await h.page.waitForTimeout(300);
-  check("SP2 back at the top it opens again", await h.page.evaluate(() => !document.getElementById("top").classList.contains("tfold") && document.querySelector("#top .days").offsetHeight > 0));
+  const steps = []; for (let y = 10; y <= 400; y += 10) { await h.page.mouse.wheel(0, 10); await h.page.waitForTimeout(30); steps.push(await h.page.evaluate(() => Math.round(document.getElementById("top").getBoundingClientRect().height))); }
+  check("Train top A: short (under 230 px) with the exercise strip on screen", f.h < 230 && f.strip, f);
+  check("Train top A: the top keeps one size while scrolling (no fold)", steps.every(v => v === f.h), { f: f.h, steps: [...new Set(steps)] });
   await h.page.click("#gymslot [data-gym=later]"); await h.page.waitForTimeout(300);
   check("SP1 Not now removes the question", await h.page.evaluate(() => !document.querySelector(".gymq")));
   // SP5: Swap sheet title wraps
