@@ -26,6 +26,7 @@ const go = async (h, r, w = 700) => { await h.page.evaluate(r => location.hash =
   check("SG3: with no goal set it gives the research range", /Aim for 7,000-8,000 a day/.test(t));
   // SG6
   await h.ev(`(sourceSet("None"), 1)`);
+  await h.ev(`patchLoad()`);   // patch notes load from patch-notes.json when Me opens (21 Dec)
   check("SG6: no wearable: no Paste stats or Whoop notes", await h.ev(`patchList().every(n => !WEAR_NOTE.test(n[2])) && patchSum().every(x => !WEAR_NOTE.test(x))`));
   check("SG6: the summary line keeps the rest of its news", await h.ev(`patchSum().some(x => /your day as a timeline with a count in each box, a short guide on each page that the \\? button shows again\\./.test(x))`));
   await h.ev(`(sourceSet("Whoop"), 1)`); check("SG6: with Whoop the notes show", await h.ev(`patchList().some(n => /Paste stats/.test(n[2]))`));

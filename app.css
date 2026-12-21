@@ -179,6 +179,7 @@ table.t td.n{text-align:right;font:700 18px "Barlow Condensed",sans-serif}
 .timer{position:fixed;left:0;right:0;bottom:var(--tabh);z-index:7;background:var(--ink);color:var(--bg);padding:10px max(4vw,14px);transform:translateY(calc(100% + var(--tabh)));transition:transform .25s}
 .timer.on{transform:none}
 .timer.on.away{transform:translateY(calc(100% + var(--tabh)))}
+.timer:not(.on),.timer.away{visibility:hidden;transition:transform .38s,visibility 0s .38s}
 .timer .wrap{display:flex;align-items:center;gap:10px}
 .timer .t{font-size:40px;line-height:1;min-width:78px;font-weight:700}
 .timer .x{flex:1;font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -229,13 +230,7 @@ main:has(.deck){padding-left:0;padding-right:0}
 .obpage{flex:1;animation:vin .25s ease-out}
 .obpage h1{font-size:40px;margin:10px 0 6px}
 .obpage .lead{font-size:17px;color:var(--mut);margin:0 0 18px}
-.obicon{width:84px;height:84px;border-radius:18px}
 .obl{padding-left:18px;font-size:16px}.obl li{margin:8px 0}
-.obsrc{margin-top:8px}.obsrc button{height:48px;padding:0 18px}
-.obtour{display:flex;flex-direction:column;gap:12px}
-.obtour>div{display:grid;grid-template-columns:40px 1fr;gap:2px 12px;align-items:start;padding:12px;border:1.5px solid var(--line);border-radius:6px;background:var(--card)}
-.obtour svg{grid-row:span 2;width:32px;height:32px;fill:none;stroke:var(--red);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.obtour b{font-size:17px}.obtour span{font-size:14px;color:var(--mut)}
 .obfoot{padding-top:16px}
 .dots{display:flex;gap:6px;justify-content:center;margin-bottom:14px}
 .dots i{width:8px;height:8px;border-radius:2px;background:var(--soft);border:1px solid var(--line)}
@@ -327,7 +322,6 @@ body:has(.splash){background:#0E0E0E}
 .onboard .btn.alt{background:transparent;color:var(--ink);border-color:var(--ink);box-shadow:none}
 .onboard .btn{border-color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
 .onboard .dots i{border-color:var(--ink)}
-.onboard .obtour>div{border-color:var(--line)}
 
 @font-face{font-family:"Space Mono";font-weight:700;font-display:swap;src:url(fonts/space-mono-latin-700-normal.woff2) format("woff2")}
 .lockup{display:block;width:min(56vw,220px);height:auto;margin:0 0 14px -6px}
@@ -770,7 +764,6 @@ html[data-skin] .pm{border-radius:inherit}
 .demo.add{cursor:pointer;opacity:.85}button.demo{border:0;cursor:pointer}.demo.add{background:var(--soft);color:var(--ink);border:1.5px dashed var(--line)}
 .vidwrap video{width:100%;max-height:70vh;border:2px solid var(--line);border-radius:6px;background:#000}
 .ready .linkbtn{display:inline;margin-left:4px;font-size:14px}
-/* 1.11.1 */
 .travel{grid-template-columns:1fr auto auto}
 .travel .linkbtn{font-size:13px}
 .wu.calib{border-style:solid;border-color:color-mix(in srgb,var(--accent,#FF3D7F) 55%,var(--line))}
@@ -851,7 +844,6 @@ html[data-skin] .pm{border-radius:inherit}
 .oblead{font-size:17px;color:var(--mut);margin:0 0 20px}
 .obnote{font-size:14px;color:var(--mut);margin:18px auto 0;text-align:center;max-width:300px}
 /* welcome */
-.ob-hello{justify-content:center}
 .obhello{display:flex;flex-direction:column;align-items:center;text-align:center}
 .obmark{width:min(50vw,200px);height:auto;filter:drop-shadow(0 14px 36px rgba(255,90,31,.28))}
 .obhello .st:first-child{position:relative;animation:obMark .42s cubic-bezier(.2,.8,.2,1) both}
@@ -869,7 +861,6 @@ html[data-skin] .pm{border-radius:inherit}
 @keyframes obK{from{opacity:0}}
 .obwm{font-size:clamp(34px,11vw,46px)!important;margin-top:22px;text-align:center}
 .obhello .oblead{margin:18px auto 0;max-width:290px;color:var(--o-lead,#C9C3B8)}
-.ob-hello .blocks i{animation:obFloat 6s ease-in-out infinite alternate}.ob-hello .blocks i:nth-child(2n){animation-duration:7.5s;animation-direction:alternate-reverse}
 @keyframes obFloat{to{transform:translateY(-14px) rotate(3deg)}}
 /* name */
 .obbig{width:100%;background:transparent;border:0;border-bottom:3px solid var(--line);border-radius:0;font:400 32px/1.2 "Dela Gothic One",sans-serif;color:var(--ink);padding:12px 0;outline:none;transition:border-color .25s;margin-top:18px}
@@ -880,7 +871,7 @@ html[data-skin] .pm{border-radius:inherit}
 .obopt i{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);transition:all .25s cubic-bezier(.2,1.4,.4,1)}
 .obopt.on{border-color:var(--red);background:color-mix(in srgb,var(--red) 14%,var(--card))}
 .obopt.on i{border-color:var(--red);background:var(--red);box-shadow:inset 0 0 0 4px var(--o-c2,#1F1915)}
-.obopt:active,.obgoal:active,.obsum:active,.obskins .thtile:active{transform:scale(.97)}
+.obopt:active,.obgoal:active,.obsum:active{transform:scale(.97)}
 .tapped{animation:obPop .32s cubic-bezier(.2,1.4,.4,1)}
 @keyframes obPop{45%{transform:scale(1.04)}}
 .obfollow{margin-top:16px;padding:14px;border-radius:14px;background:var(--card);border:1.5px dashed var(--line)}
@@ -910,8 +901,6 @@ html[data-skin] .pm{border-radius:inherit}
 .obgoal em{position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 13px Inter,sans-serif;font-style:normal;background:var(--red);color:#0E0E0E;transform:scale(0);transition:transform .35s cubic-bezier(.2,1.6,.4,1)}
 .obgoal.on{border-color:var(--red);background:color-mix(in srgb,var(--red) 12%,var(--card))}.obgoal.on svg{stroke:var(--red)}.obgoal.on em{transform:scale(1)}
 /* why */
-.obchips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 18px}
-.obchips span{font:700 11px "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;padding:6px 10px;border-radius:99px;border:1.5px solid #19D3DA;color:#19D3DA}
 .obhow{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);margin-bottom:10px;color:var(--ink)}
 .obhow svg{width:30px;height:30px;flex:none;fill:none;stroke:var(--red);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .obhow b{display:block;font:400 18px "Dela Gothic One",sans-serif;margin-bottom:3px}.obhow span{font-size:14.5px;color:var(--mut);line-height:1.35}
@@ -919,7 +908,6 @@ html[data-skin] .pm{border-radius:inherit}
 .obrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 16px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);margin-bottom:10px}
 .obrow b{display:block;font-weight:600}.obrow span{font-size:13.5px;color:var(--mut);line-height:1.35}
 .ishare{width:16px;height:16px;vertical-align:-3px;fill:none;stroke:#19D3DA;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.obok{color:#19D3DA!important;font-size:22px!important}
 .obsmall{height:36px;padding:0 18px;border-radius:99px;border:0;background:var(--ink);color:var(--bg);font-weight:700;flex:none}
 .obsw{width:52px;height:32px;border-radius:99px;border:0;background:var(--line);padding:3px;flex:none;transition:background .25s}
 .obsw i{display:block;width:26px;height:26px;border-radius:50%;background:var(--ink);transition:transform .35s cubic-bezier(.2,1.4,.4,1);box-shadow:0 2px 6px rgba(0,0,0,.4)}
@@ -933,12 +921,6 @@ html[data-skin] .pm{border-radius:inherit}
 .obsum:first-child{border-top:0}.obsum span{color:var(--mut);flex:none}.obsum b{font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .obsum b::after{content:" ›";color:var(--mut)}
 .obh3{font:700 11px "Space Mono",ui-monospace,monospace!important;letter-spacing:.12em;text-transform:uppercase;color:#FF2E7E;margin:20px 0 8px}
-.obskins{display:flex;gap:10px;overflow-x:auto;margin:0 -22px;padding:8px 22px 8px;scroll-padding-inline:22px;scroll-snap-type:x mandatory;scrollbar-width:none}
-.obskins::-webkit-scrollbar{display:none}
-.obskins .thtile{flex:0 0 84px;scroll-snap-align:start;background:none;border:0;padding:0;color:var(--ink);display:flex;flex-direction:column;gap:5px;font-size:12px;transition:transform .15s}
-.obskins .thbg{height:62px}.obskins .thsub{display:none}
-.oblater{list-style:none;padding:0;margin:0;font-size:14px;color:var(--mut)}
-.oblater li{padding:9px 0;border-top:1px solid var(--o-l2,#2A2926)}.oblater li:first-child{border-top:0}.oblater li b{color:var(--ink);margin-right:6px}
 /* footer */
 .obfoot{padding-top:10px;display:flex;flex-direction:column;align-items:stretch;gap:4px;flex:none}
 .onboard .obgo{width:100%;height:58px;font-size:18px;border-radius:16px;letter-spacing:.01em;transition:transform .15s cubic-bezier(.2,.8,.2,1),box-shadow .15s,opacity .3s,filter .3s}
@@ -992,10 +974,6 @@ html[data-skin] .pm{border-radius:inherit}
 /* Me: search, jump bar, compact rows (1.17.0) */
 .msearch{margin-top:10px}
 .msearch input{width:100%;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px 0 36px;font:16px Inter,sans-serif;color:var(--ink);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:11px center}
-.mjump{display:flex;gap:6px;overflow-x:auto;margin:8px calc(-1 * max(4vw,14px)) 0;padding:0 max(4vw,14px) 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.mjump::-webkit-scrollbar{display:none}
-.mjump button{flex:none;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:13px;font-weight:600;color:var(--ink)}
-.mjump button:active{background:var(--ink);color:var(--bg)}
 details.msec{scroll-margin-top:12px}
 details.msec>summary h2{font-size:20px}
 details.msec>summary .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
@@ -1059,7 +1037,6 @@ html[data-motion=less] *,html[data-motion=less] *::before,html[data-motion=less]
 /* new-user preview */
 #pvbar{position:fixed;z-index:60;left:50%;transform:translateX(-50%);top:calc(6px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px;padding:5px 6px 5px 14px;border-radius:999px;background:#FF2E7E;color:#fff;font:600 13px/1 Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #pvbar button{border:0;border-radius:999px;background:#fff;color:#111;font:700 13px/1 Inter,system-ui,sans-serif;padding:7px 12px}
-/* 1.20.1 layout fixes: Program table keeps Edit clear of the RIR column */
 table.t td:has(>.editbtn){width:1%;padding-left:10px;text-align:right}
 table.t .editbtn{padding:0 7px}
 @media (max-width:400px){table.t td.n,table.t th[style*="right"]{padding-left:10px}}
@@ -1093,7 +1070,7 @@ table.t .editbtn{padding:0 7px}
   .obrk{height:32px}.obrank{gap:4px}.obcut{margin:0!important;padding:2px 0!important}
   .obgoal{min-height:76px;padding:9px 10px 8px}.obgoal svg{width:22px;height:22px;margin-bottom:3px}
   .obopt.two{height:60px}.obopt.tall{min-height:54px;padding-top:7px;padding-bottom:7px}
-  .obsum{padding:7px 12px}.obh3{margin:12px 0 6px}.obskins .thbg{height:52px}
+  .obsum{padding:7px 12px}.obh3{margin:12px 0 6px}
 }
 /* 1.23.0: what stopped the set (icon chips), fatigue options with one-line meaning, keep-my-load, first-time 4+ ask, muscle filter, machine groups */
 .fic{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;margin-right:5px}
@@ -1176,23 +1153,13 @@ html[data-cv] .proj{stroke:var(--ink)}
 .pedpick{display:flex;gap:6px;align-items:center;margin-top:8px}.pedpick input{flex:1;min-width:0}
 .pedsess .linkbtn{margin-top:6px}.pedex .linkbtn{margin-top:0}
 
-/* 1.29.0: Exercises list (lite rows), Cardio tab */
 .mlite>summary{display:flex;justify-content:space-between;align-items:baseline;gap:8px;cursor:pointer;list-style:none}
 .mlite>summary::-webkit-details-marker{display:none}
 .mlite>summary .sub{text-align:right;font-size:12px;min-width:0}
 .mlite[open]>summary{margin-bottom:6px}
 .mlite>.mrow{border:0;padding:0;margin:0}
-.cdrow{display:flex;gap:8px;align-items:flex-end;margin:8px 0}
-.cdrow label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600}
-.cdrow .txt{width:100%}
-.cdlbl{display:block;font-size:12px;font-weight:600;margin:8px 0 4px}
 [data-cd] button small{display:block;font-size:10px;font-weight:400;opacity:.75}
 [data-cd=e] button{height:auto;min-height:40px;flex-direction:column;padding:4px 8px;line-height:1.15}
-.cdbars{display:flex;gap:6px;height:80px;align-items:flex-end;margin:10px 0 4px}
-.cdbars>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
-.cdbars i{display:block;width:100%;min-height:2px;background:var(--line);opacity:.35;border-radius:3px 3px 0 0}
-.cdbars i.ok{background:var(--orange);opacity:1}
-.cdbars span{font-size:11px}
 .cditem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--line) 20%,transparent)}
 .cditem>span{display:flex;flex-direction:column;min-width:0}
 .chips[data-cd=e]{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -1201,7 +1168,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .libedbtn{display:block;margin:-4px 0 10px;font-size:13px}
 #libedit .libedbtn{display:none}
 .mlite>.mrow>b:first-child,.mlite>.mrow>b:first-child+p.sub{display:none}
-.issT{margin-bottom:4px}.isssum{margin-top:8px;line-height:1.5}
+.issT{margin-bottom:4px}
 
 #bdtoast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + var(--blurpad) + 12px);transform:translate(-50%,-140%);z-index:90;display:flex;gap:10px;align-items:center;max-width:min(92vw,420px);padding:10px 14px;border:2px solid var(--ink);border-radius:8px;background:var(--orange,#FF5A1F);color:#0D0D0F;box-shadow:4px 4px 0 var(--ink);text-decoration:none;transition:transform .35s cubic-bezier(.2,.9,.3,1.2)}
 #bdtoast.on{transform:translate(-50%,0)}
@@ -1221,10 +1188,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .crow summary::-webkit-details-marker{display:none}
 .crow .cn,.crow .cl{display:flex;flex-direction:column;gap:2px;min-width:0}.crow .cl{text-align:right;align-items:flex-end}
 .crow small{font-size:12px;color:var(--mut)}
-.cbadge{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--cc);color:var(--ci);border:1.5px solid var(--line);font:700 12px/1 "Space Mono",monospace;flex:none}
 .cest{font-style:normal;font:700 10px/1 "Space Mono",monospace;text-transform:uppercase;color:var(--mut);border:1px dashed var(--mut);border-radius:3px;padding:2px 4px;margin-left:4px}
-table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:first-child{width:34px}table.t.cladder tr.on td{font-weight:700;background:var(--soft)}
-.clegend i{border-radius:50%}
 
 /* 1.36.0: hidden blocks in Plan › Exercises search stay hidden (the grid display used to override [hidden]) */
 .mitem[hidden],.mgrp[hidden],.mrow[hidden]{display:none!important}
@@ -1265,10 +1229,6 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 @keyframes mbInT{0%{max-width:120px;padding-left:5px;opacity:1}30%,100%{max-width:0;padding-left:0;opacity:0}}
 @keyframes mbOut{0%{transform:scale(.7)}55%{transform:scale(1.08)}100%{transform:none}}
 @keyframes mbOutT{0%{max-width:0;opacity:0}100%{max-width:220px;opacity:1}}
-.tags.morph-in .mb{animation:mbIn .62s cubic-bezier(.3,.7,.3,1) both;animation-delay:calc(.7s + var(--i,0) * .05s)}
-.tags.morph-in .mbt{animation:mbInT .62s ease both;animation-delay:calc(.7s + var(--i,0) * .05s)}
-.tags.morph-out .mb{animation:mbOut .4s cubic-bezier(.3,.7,.3,1) both;animation-delay:calc(.7s + var(--i,0) * .05s)}
-.tags.morph-out .mbt{animation:mbOutT .4s ease both;animation-delay:calc(.7s + var(--i,0) * .05s)}
 .ssgroup>.ssh b .mb{height:28px;font-size:11px}
 .fin>div+div{margin-top:6px}.fin b{font-weight:700}
 /* 1.36.0: superset cards are tighter (same content: setup, first-time boxes and loads all stay) */
@@ -1291,23 +1251,6 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .mkrow b{color:var(--ink)}
 #pSS{height:44px;border:2px solid var(--line);border-radius:6px;background:var(--card);padding:0 10px;font-size:16px;width:100%;color:var(--ink)}
 /* 1.36.0: cardio panel matches the others: inputs and button one height; steps chart with axes and tappable days */
-.cdrow{align-items:flex-end}
-.cdrow .txt{height:44px;font-size:16px}
-.cdrow .btn{height:44px;min-height:44px;padding:0 18px;flex:none}
-.cdchart{display:grid;grid-template-columns:34px 1fr;grid-template-rows:140px auto;column-gap:6px;margin:14px 0 4px}
-.cdy{position:relative;border-right:1.5px solid var(--ink)}
-.cdy span{position:absolute;right:5px;transform:translateY(50%);font:600 10px/1 "Space Mono",monospace;color:var(--mut)}
-.cdplot{position:relative;display:flex;gap:6px;align-items:flex-end;border-bottom:1.5px solid var(--ink);padding:0 4px}
-.cdgrid{position:absolute;left:0;right:0;height:0;border-top:1px dashed var(--line);pointer-events:none}
-.cdgoal{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--grn);pointer-events:none;z-index:1}
-.cdgoal b{position:absolute;right:0;top:-15px;font:700 10px/1 "Space Mono",monospace;color:var(--grn);text-transform:uppercase}
-.cdplot button{flex:1;height:100%;display:flex;align-items:flex-end;background:none;border:0;padding:0;cursor:pointer;position:relative;z-index:2}
-.cdplot button i{display:block;width:100%;min-height:2px;border-radius:3px 3px 0 0;background:color-mix(in srgb,var(--ink) 28%,transparent)}
-.cdplot button.ok i{background:color-mix(in srgb,var(--orange) 55%,transparent)}
-.cdplot button.on i{background:var(--orange);box-shadow:0 0 0 2px var(--ink)}
-.cdx{grid-column:2;display:flex;gap:6px;padding:4px 4px 0}
-.cdx span{flex:1;text-align:center;font-size:11px;color:var(--mut)}.cdx span.on{color:var(--orange);font-weight:700}
-.cdread{min-height:22px;margin:6px 0 2px;font-size:14px}.cdread b{color:var(--orange)}
 /* 1.36.0: existing issues: kinds (several at once), then where, then a list with ✕ to remove */
 .issT+.issnote{margin-top:6px}
 .isslist{margin-top:10px;border-top:1px solid var(--line)}
@@ -1315,11 +1258,9 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .issrow b{margin-right:6px}.issrow .iconbtn{width:32px;height:32px;flex:none}
 .pq .sub{font-weight:400;font-size:12px}
 .chips.issT~.pq,.issT~.pq,.f>.pq:first-of-type{font-size:14px;font-weight:600;margin:10px 0 6px}
-/* 1.39.0 lift variants: picker on the card, tag on saved sets, sibling chips in history */
 .vpick{margin:8px 0 4px;font-size:14px}.vpick summary{cursor:pointer;color:var(--mut)}.vpick summary b{color:var(--ink)}.vpick .chips{margin-top:6px;flex-wrap:wrap}.vpick .sub{margin:6px 0 0;font-size:12px}
 .set .n .vtag{display:block;font-size:9px;line-height:1.1;letter-spacing:.02em;text-transform:uppercase;color:var(--orange,#FF5A1F)}
 .vsib{margin:6px 0 10px;flex-wrap:wrap}
-/* 1.40.0 gyms and machine setup */
 .gymq{margin:8px 0 2px;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--card);display:flex;flex-direction:column;gap:6px;font-size:14px}
 .gymq>span{color:var(--mut);font-size:13px}.gymq .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gymq .txt{flex:1;min-width:120px}.gymq .chips{flex-wrap:wrap}
 .gymat{margin:6px 0 0;font-size:13px;color:var(--mut)}.gymat b{color:var(--ink)}
@@ -1328,7 +1269,6 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .gklist{display:flex;flex-direction:column;margin:10px 0 14px}.gk{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}.gk input{width:22px;height:22px}
 .ssh .ssx{margin-left:6px;font-size:13px}.sssplit{margin:6px 0;font-size:13px;color:var(--mut)}
 
-/* 1.48.0: Me > Profile > Muscle ranking */
 .prk{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
 .prk li{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 6px 0 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--card)}
 .prk li.top{border-color:var(--red)}
@@ -1336,14 +1276,12 @@ table.t.cladder{margin:0 10px 10px;width:calc(100% - 20px)}table.t.cladder td:fi
 .prk b{flex:1;font-weight:600}
 .prk button{width:40px;height:36px;border-radius:6px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);font-size:18px;font-weight:700}
 .prk button:disabled{opacity:.3}
-/* 1.47.0: per-set state line on the Train card */
 .pendline{margin-top:8px;padding:6px 10px;border-radius:6px;font-size:13px;line-height:1.3;background:color-mix(in srgb,var(--amb,#E8A200) 18%,var(--card));border-left:3px solid var(--amb,#E8A200)}
 .pendline.ok{background:color-mix(in srgb,var(--grn,#1E9E5A) 16%,var(--card));border-left-color:var(--grn,#1E9E5A)}
 
 /* 1.52.0: colour-blind safe modifier badges (Okabe-Ito colours; the icon and the label still name each badge) */
 html[data-cv=safe] .mb-ss{--c:#0072B2;--cl:#56B4E9}html[data-cv=safe] .mb-lp{--c:#D55E00;--cl:#F0894A}html[data-cv=safe] .mb-sh{--c:#A8527F;--cl:#CC79A7}
 html[data-cv=safe] .mb-ds{--c:#8A6D00;--cl:#F0E442}html[data-cv=safe] .mb-rp{--c:#00785A;--cl:#35C49C}html[data-cv=safe] .mb-bfr{--c:#3A3A3A;--cl:#BDBDBD}
-/* 1.55.0 motion batch 1 (motion lab F1, I4, I7) */
 /* I4: the tick is drawn like a pen stroke */
 .gk input,.calchk input{-webkit-appearance:none;appearance:none;position:relative;flex:none;margin:0;border:2px solid var(--ink);border-radius:4px;background:var(--card);cursor:pointer}
 .gk input::after,.calchk input::after{content:"";position:absolute;inset:-5px -7px -1px -1px;background:var(--orange,#FF5A1F);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 13l6 6L22 4' fill='none' stroke='%23000' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 13l6 6L22 4' fill='none' stroke='%23000' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;clip-path:inset(0 100% 0 0);transition:clip-path .3s var(--ease)}
@@ -1354,7 +1292,6 @@ html.vtwipe::view-transition-old(root){animation:none}
 html.vtwipe::view-transition-new(root){animation:thrip 1s cubic-bezier(.35,.6,.25,1) both}
 @keyframes thrip{from{clip-path:circle(0 at var(--vx,50%) var(--vy,50%))}to{clip-path:circle(var(--vr,150vmax) at var(--vx,50%) var(--vy,50%))}}
 
-/* 1.56.0 motion batch 2 (motion lab E2, E4) */
 /* E2: the tick lands like a stamp on the set that was saved just now */
 .set.justsaved .save{animation:svStamp .42s cubic-bezier(.2,1.4,.4,1) var(--fxd,0ms) both}
 @keyframes svStamp{0%{transform:scale(1.7) rotate(-8deg);opacity:0}60%{transform:scale(.94) rotate(1deg);opacity:1}100%{transform:none}}
@@ -1364,25 +1301,21 @@ html.vtwipe::view-transition-new(root){animation:thrip 1s cubic-bezier(.35,.6,.2
 .timer::after{content:"";position:absolute;left:0;top:0;width:100%;height:5px;background:currentColor;transform-origin:0 50%;transform:scaleX(var(--rest,0));transition:transform .26s linear}
 .timer.go::after{transform:scaleX(0)}
 
-/* 1.58.0 motion batch 4 (motion lab F4): a new badge shakes until it is tapped */
 .badge.bnew{cursor:pointer;position:relative;z-index:1}
 .badge.bnew::after{content:"NEW";position:absolute;right:-8px;top:-9px;font:700 8px/1 "Space Mono",ui-monospace,monospace;padding:2px 3px;border:1.5px solid var(--ink);border-radius:3px;background:var(--card);color:var(--ink)}
 @keyframes bdShake{0%,62%,100%{transform:none}68%{transform:rotate(-5deg) scale(1.06)}76%{transform:rotate(5deg) scale(1.06)}84%{transform:rotate(-3deg)}92%{transform:rotate(2deg)}}
 #bdtoast.on i{display:inline-block;animation:bdShake 1.2s ease-in-out infinite}
 
-/* 1.59.0 motion batch 5 (motion lab H1, F3): the session summary builds up part by part */
 #nutshell.on .nut>*{animation:rise .5s var(--ease) both}
 #nutshell.on .nut>*:nth-child(1){animation-delay:0.22s}#nutshell.on .nut>*:nth-child(2){animation-delay:0.31s}#nutshell.on .nut>*:nth-child(3){animation-delay:0.40s}#nutshell.on .nut>*:nth-child(4){animation-delay:0.49s}#nutshell.on .nut>*:nth-child(5){animation-delay:0.58s}#nutshell.on .nut>*:nth-child(6){animation-delay:0.67s}#nutshell.on .nut>*:nth-child(7){animation-delay:0.76s}#nutshell.on .nut>*:nth-child(8){animation-delay:0.85s}
 #nutshell.on .prs span{animation:eqin .4s var(--ease) both}#nutshell.on .prs span:nth-of-type(1){animation-delay:0.85s}#nutshell.on .prs span:nth-of-type(2){animation-delay:0.97s}#nutshell.on .prs span:nth-of-type(3){animation-delay:1.09s}#nutshell.on .prs span:nth-of-type(4){animation-delay:1.21s}#nutshell.on .prs span:nth-of-type(5){animation-delay:1.33s}#nutshell.on .prs span:nth-of-type(6){animation-delay:1.45s}
 #nutshell.on .rurow>:first-child{animation:ruPop .7s cubic-bezier(.2,1.5,.4,1) 1.1s both}#nutshell.on .rurow:nth-of-type(2)>:first-child{animation-delay:1.3s}#nutshell.on .rurow:nth-of-type(3)>:first-child{animation-delay:1.5s}
 @keyframes ruPop{0%{transform:scale(0) rotate(-25deg);opacity:0}70%{transform:scale(1.15) rotate(4deg);opacity:1}100%{transform:none}}
 
-/* 1.60.0 motion batch 6 (motion lab E2): the "New best" sticker */
 .pbstick{position:fixed;z-index:60;pointer-events:none;padding:8px 12px;border:2px solid #0D0D0F;border-radius:6px;background:var(--cyan,#19D3DA);color:#0D0D0F;font:400 15px/1 "Dela Gothic One",sans-serif;text-transform:uppercase;box-shadow:3px 3px 0 #0D0D0F;transform:rotate(-7deg);animation:pbSlap .45s cubic-bezier(.2,1.5,.4,1) both;transition:transform .45s cubic-bezier(.5,0,.8,.3),opacity .45s}
 .pbstick.off{transform:rotate(14deg) translate(30px,-90px);opacity:0}
 @keyframes pbSlap{0%{transform:scale(2.6) rotate(12deg);opacity:0}60%{transform:scale(.92) rotate(-9deg);opacity:1}100%{transform:rotate(-7deg)}}
 
-/* 1.63.0 (Kyle 13 Dec 23:31-23:37): less text, tighter rows */
 .cp-note{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--ink),2px 2px 0 var(--shadow,#121212);color:var(--ink)}
 .cp-note::after{content:"›";margin-left:5px}.cp-note[aria-expanded=true]::after{content:"×"}
 .ppath{gap:4px 10px;font-size:12px;line-height:1.2}
@@ -1396,26 +1329,19 @@ details.more.big{margin-top:0}details.more.big>summary{display:flex;align-items:
 details.more.big>summary{font:inherit;text-transform:none;letter-spacing:0;color:var(--ink)}details.more.big>summary h2{margin:0}details.more.big>summary .sub{font-size:13px;white-space:nowrap}
 details.more.big>summary::after{display:none}details.more.big[open]>.plist{margin-top:12px}
 .plist.exgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.plist.exgrid button{padding:8px 10px;min-width:0}.plist.exgrid button b{font-size:13px;line-height:1.2}
-.cdtypes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}.cdtypes button{min-width:0;padding:0 4px;height:40px;font-size:12px;line-height:1.1;white-space:normal}
-.cdeff{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.cdeff button{min-width:0;height:auto;min-height:48px;padding:6px 4px;flex-direction:column;white-space:normal}
-.cdeff button small{display:block;font-size:10px;line-height:1.15;font-weight:500;opacity:.75;margin-top:2px}
-/* 1.61.0 motion batch 7 (motion lab A3): setup headlines rise word by word */
 .obw{display:inline-block;animation:obW .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--w) * 70ms + 140ms)}
 @keyframes obW{from{opacity:0;transform:translateY(.7em) rotate(4deg)}}
 /* machine profile link (1.66.0): QR code on white in every theme, so a phone camera reads it from the screen too */
 .qrbox{display:flex;justify-content:center;margin:12px 0}.qrbox svg{width:min(240px,70vw);height:auto;border-radius:8px;border:2px solid var(--line)}
 .machsharebtn{display:block;margin:10px 0 2px}.machshare .txt{width:100%;margin:6px 0 10px}
 
-/* 1.64.0: execution marker (the lifter's own words; own history like a machine variant) */
 .exrow{display:flex;gap:8px;margin-top:10px}.exrow .txt{flex:1;min-width:0;height:44px;font-size:16px}.exrow .btn{height:44px;min-height:44px;padding:0 16px;flex:none}
 .exrow .txt{border:2px solid var(--ink);border-radius:6px;background:var(--card);color:var(--ink);padding:0 10px}
 .exold{flex-wrap:wrap;gap:6px;margin-top:10px}
 .tag.extag{border:1.5px dashed var(--ink);background:var(--card);color:var(--ink)}.tag.extag b{font:700 10px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;margin-right:5px;color:var(--mut)}
-/* 1.63.0: the stepped load rolls like a counter */
 .rollfx{position:fixed;z-index:60;pointer-events:none;overflow:hidden;text-align:center}
 .rollfx span{position:absolute;inset:0;display:block}
 
-/* 1.71.0: Cardio page, look C (week strip and quick log) */
 .cl-lab{font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--mut)}
 .cl-in{height:48px;width:100%;border:2px solid var(--ink);border-radius:6px;background:var(--card);text-align:center;font:700 24px "Barlow Condensed",sans-serif;color:var(--ink)}
 .cl-in.t{font:15px Inter,sans-serif;text-align:left;padding:0 10px;height:44px}
@@ -1424,7 +1350,6 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .cl-seg{display:grid;grid-template-columns:repeat(var(--n,3),1fr);border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-top:6px}
 .cl-seg button{appearance:none;border:0;border-right:2px solid var(--ink);background:var(--card);color:var(--ink);min-height:46px;padding:6px 2px;font:600 13px/1.1 Inter,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .cl-seg button:last-child{border-right:0}.cl-seg button.on{background:var(--ink);color:var(--bg)}.cl-seg small{font-size:10px;font-weight:500;opacity:.7;margin-top:2px}
-.cl-hero .cl-lab{color:color-mix(in srgb,var(--bg) 65%,transparent)}
 .cl-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .cl-week{display:grid;grid-template-columns:repeat(7,1fr);border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-top:12px}
 .cl-week>div,.cl-week>button{border-right:1.5px solid var(--ink);padding:6px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;min-height:112px;justify-content:space-between}
@@ -1461,9 +1386,7 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 [data-hold] .holdfill{position:absolute;inset:0;background:color-mix(in srgb,var(--red) 35%,transparent);transform:scaleX(0);transform-origin:0 50%;pointer-events:none}
 [data-hold] .holdtip{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;opacity:.8}
 
-/* 1.74.0: badge unfold bits (crumble) */
 .tags .mbbit{position:absolute;pointer-events:none;border-radius:1px;z-index:2}
-/* 1.75.0 batch 3: B5 sets fly home, G2 lifted row, A2 plan builds */
 .flychip{position:fixed;z-index:60;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--grn);color:#fff;font:600 12px/1.4 system-ui,sans-serif;will-change:transform}
 .msg.ok{background:color-mix(in srgb,var(--grn) 16%,var(--card))}
 #tools .busyrow{position:relative;background:var(--card);border-radius:10px;transition:box-shadow .3s}
@@ -1485,7 +1408,6 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .stkimg{max-width:82%;height:auto;display:block}
 .nut .ssbtns:has(> :nth-child(3)){grid-template-columns:1fr 1fr 1fr}
 
-/* 1.78.0 feedback batch (15 Dec) */
 .ldeach{line-height:1.05}.ldeach small{display:block;font:500 10px/1.1 "Space Mono",monospace;color:var(--mut);text-transform:none}
 .cl-week>button{background:var(--card);color:inherit;font:inherit;border-top:0;border-bottom:0;border-left:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .cl-week>button.sel{background:color-mix(in srgb,var(--ink) 10%,var(--card));box-shadow:inset 0 -3px 0 var(--ink)}
@@ -1494,14 +1416,8 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .cl-tip{margin-top:8px}
 .fwdbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 0;padding:8px 10px;border:2px solid var(--ink);border-radius:6px;font-size:13px}.fwdbar span{flex:1 1 160px}.fwdbar.done{color:var(--grn);font-weight:600}
 .btn.sm{height:34px;padding:0 12px;font-size:13px}
-.finrow{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;padding:6px 0 8px;border-top:1px dashed var(--line)}
-.finrow .fl{font:700 10px/1.2 "Space Mono",monospace;text-transform:uppercase;color:var(--mut);max-width:74px}
-.finrow .fu{font:700 12px/1 "Space Mono",monospace;min-width:62px;text-align:right}
 .roll{position:relative;display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent);padding:2px 12px}
-.roll::-webkit-scrollbar{display:none}
-.rollw{position:relative;min-width:0}.rollw .roll{padding-right:22px}
-.rollw::after{content:"›";position:absolute;right:0;top:50%;transform:translateY(-50%);width:20px;height:36px;display:grid;place-items:center;border-radius:8px;background:var(--soft);color:var(--ink);font:700 20px/1 system-ui,sans-serif;pointer-events:none;transition:opacity .2s;animation:rollHint 1s ease-in-out 2}
-.rollw.end::after{opacity:0}@keyframes rollHint{50%{transform:translate(4px,-50%)}}
+.roll::-webkit-scrollbar{display:none}@keyframes rollHint{50%{transform:translate(4px,-50%)}}
 .roll button{flex:none;scroll-snap-align:center;width:36px;height:36px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);font:700 15px/1 "Barlow Condensed",sans-serif;color:inherit}
 .roll button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .ppath{display:block}
@@ -1513,36 +1429,27 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .ppath span+span::before{content:none}
 .unitfix{display:flex;gap:8px;margin:6px 0 12px}.unitfix .btn{flex:1;height:40px}
 
-/* 1.79.0 session done screen (Kyle 15 Dec) */
 .sdone .sdtop{display:flex;align-items:center;gap:12px;margin-bottom:10px}.sdone h2{margin:2px 0 0}
 .sdtick{flex:none;width:44px;height:44px;border:2px solid var(--ink);border-radius:50%;display:grid;place-items:center;background:var(--grn);color:#0D0D0F;font:700 22px/1 sans-serif;box-shadow:2px 2px 0 var(--ink)}
 .sdone .kpis{grid-template-columns:repeat(4,1fr)}.sdone .ssbtns{margin-top:12px}
 .sdlist{display:grid;gap:6px;margin-top:8px}.sdlist button{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:8px;text-align:left;padding:9px 12px;border:2px solid var(--ink);border-radius:6px;background:var(--card);color:inherit;font:inherit}
 .sdlist b{font-size:15px}.sdlist span{grid-column:1;font:400 12px/1.3 "Space Mono",monospace;color:var(--mut)}.sdlist i{grid-column:2;grid-row:1/3;align-self:center;font-style:normal;font-size:20px}
 .sdpb{display:inline-block;font:700 10px/1 "Space Mono",monospace;padding:2px 4px;border-radius:3px;background:var(--ink);color:var(--card);vertical-align:2px}
-.sdweek{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin:10px 0 8px}
-.sdweek>div{display:grid;justify-items:center;gap:3px;padding:7px 2px;border-right:1.5px solid var(--ink);min-width:0}.sdweek>div:last-child{border-right:0}
-.sdweek b{font:700 10px/1 "Space Mono",monospace;text-transform:uppercase}.sdweek span{width:22px;height:22px;border:1.5px solid var(--ink);border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700}
-.sdweek .on span{background:var(--grn);color:#0D0D0F}.sdweek .now{background:color-mix(in srgb,var(--cyan,#19D3DA) 22%,var(--card))}
-.sdweek small{font:400 9px/1.1 "Space Mono",monospace;color:var(--mut);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 /* strength set button: last in the RIR row, a different look so it reads as "instead of RIR" */
 .rir button.str{flex:1.25;font:700 10px/1 "Space Mono",monospace;letter-spacing:-.02em;border-style:dashed;margin-left:2px}
 .rir button.str.on{background:var(--gold,#FFC23D);color:#0D0D0F;border:1.5px solid var(--ink)}
 /* competition looks (choice pending, settings.compLook a/b/c) */
-/* 1.80.0 plate path: full stack per step + the change in words */
 .ppath .pp{grid-template-columns:86px 84px 1fr;align-items:center;padding:4px 0}
 .ppath .ppst{display:flex;flex-wrap:wrap;gap:3px;align-items:center}.ppath .ppst .pl{margin:0}.ppath .ppst em{font-style:normal;color:var(--mut)}
 .ppath .ppc{grid-column:2/-1;font-size:12px;color:var(--mut);font-family:inherit}
 .ppath .ppst .pl{font-size:11px;padding:3px 4px;min-width:20px}
 .ppath i.pl:not(.pl25,.pl20,.pl15,.pl10){color:var(--bg)}
-/* 1.81.0 session done: the exercise list folds */
 .sdex>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:1fr auto;align-items:baseline;column-gap:8px}
 .sdex>summary::-webkit-details-marker{display:none}
 .sdex>summary h2{margin:0}.sdex>summary .sub{grid-column:1;margin-top:2px}
 .sdex>summary::after{content:"";grid-column:2;grid-row:1/3;align-self:center;width:9px;height:9px;border-right:2.5px solid var(--ink);border-bottom:2.5px solid var(--ink);transform:rotate(45deg);transition:transform .25s}
 .sdex[open]>summary::after{transform:rotate(-135deg)}
 .sdone .sdnext{margin:10px 0 0}
-/* 1.81.0 warm-up: one line, plate steps fold under it */
 .wud>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .wud>summary::-webkit-details-marker{display:none}
 .wud .wupl{margin-left:auto;font:700 10px/1 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);display:inline-flex;align-items:center;gap:5px}
@@ -1550,7 +1457,6 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .wud[open] .wupl::after{transform:rotate(-135deg) translate(-1px,-1px)}
 .wud .ppath{margin-top:8px}
 
-/* 1.82.0 competition: scoreboard + attempt strip with level gems (Kyle 15 Dec) */
 canvas.cgem{image-rendering:pixelated;image-rendering:crisp-edges;display:block;height:auto;flex:none}
 .cpa .cpa-hero{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}.cpa .cpa-hero .num{font-size:56px;line-height:1}.cpa .cpa-hero small{font:600 16px "Barlow Condensed",sans-serif;margin-left:4px}
 .cpa .cpa-hero.sm{margin-top:12px;border-top:1.5px dashed var(--line);padding-top:8px}.cpa .cpa-hero.sm .num{font-size:34px}
@@ -1566,7 +1472,6 @@ canvas.cgem{image-rendering:pixelated;image-rendering:crisp-edges;display:block;
 .cpa-tng{color:var(--mut);margin-top:4px}
 .cpa-keyg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin:8px 0}.cpa-keyg div{display:flex;align-items:center;gap:8px}.cpa-keyg span{font:700 13px/1.15 "Space Mono",monospace;white-space:nowrap}
 .cpa .cpa-tiles.few{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
-/* 1.83.0: "I feel ill" on Today */
 .illask{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .illask .chipbtn{height:36px;padding:0 12px;border-radius:6px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:600 14px inherit}
 .illline .linkbtn{margin-left:4px}
@@ -1582,7 +1487,6 @@ svg.chart:has(.scrub.on) .pbpin{opacity:0}
 #obGo::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;background:inherit;font-size:24px;opacity:0;transform:scale(.4);pointer-events:none}
 #obGo.ticked::after{animation:obTick .46s cubic-bezier(.3,1.3,.5,1)}
 @keyframes obTick{0%{opacity:0;transform:scale(.4)}35%{opacity:1;transform:scale(1.15)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
-/* 1.90.0 recovery steps 5-7: night marks, review suggestions */
 .dec.dec2{grid-template-columns:2fr 1fr}
 /* AP24 tap fill on main buttons */
 .btn{position:relative;overflow:hidden}
@@ -1644,9 +1548,7 @@ html[data-cv=tritan]{--amb:light-dark(#7A7A7A,#B5B5B5)}
 .obdepth i:nth-child(1){width:260px;height:260px;right:-120px;top:18%;background:#FF5A1F;transform:translateX(calc(var(--obs,0) * -14px))}
 .obdepth i:nth-child(2){width:150px;height:150px;left:40%;bottom:16%;background:#19D3DA;border-radius:22px;transform:translateX(calc(var(--obs,0) * -26px)) rotate(calc(var(--obs,0) * 9deg))}
 .obdepth i:nth-child(3){width:90px;height:90px;left:120%;top:52%;background:#E8A100;transform:translateX(calc(var(--obs,0) * -38px))}
-.onboard:has(.ob-hello:not(.out-f):not(.out-b)) .obdepth{opacity:0}
 @media (prefers-reduced-motion:reduce){.obdepth i{transition:none}}
-/* 1.97.0 demo library: three tiers in the demo sheet */
 .dtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
 .dtabs button{height:40px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:700 12px/1 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.03em;cursor:pointer}
 .dtabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -1784,14 +1686,11 @@ html[data-motion=less] .badge.lock::before{animation:none}
 .nightask{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--amb);border-radius:10px;background:var(--soft)}.nightask.in{margin-top:10px}.nightask .pq{font-size:14px;font-weight:600;margin-bottom:8px}.nightask .chips{margin-bottom:6px}.nightask.done{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut);border-left-color:var(--line);background:none}
 .cpl .cpl-goal{font-size:12px;font-weight:600;color:var(--red);background:var(--soft);border-radius:99px;padding:3px 10px}.cpl-big{display:flex;align-items:baseline;gap:8px;margin:10px 0 6px}.cpl-big b{font-size:34px;line-height:1;font-variant-numeric:tabular-nums}.cpl-big span{color:var(--mut);font-size:14px}.cpl-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.cpl-bar i{display:block;height:100%;background:var(--red);border-radius:99px}.cpl-row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.cpl-row>.cl-lab{white-space:nowrap;padding-top:3px}.cpl-row .cpl-v{text-align:right;font-weight:600}.cpl-row small{display:block;font-weight:400;font-size:12px;color:var(--mut);max-width:240px;margin-top:2px}
 
-/* 1.126.0: numbered order when a last set has two or more finishers */
 .fin .finord{margin:4px 0 0;padding-left:20px}.fin .finord li{margin:2px 0}
 
-/* 1.128.0: rest-pause reps badge on the last set's reps box (Kyle 16 Dec 18:03) */
 .repw{position:relative;display:block;min-width:0}
 .rpb{position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--red);color:#fff;font:700 14px/22px "Barlow Condensed",sans-serif;text-align:center;box-shadow:0 0 0 2px var(--card);pointer-events:none}
 
-/* 1.130.0: Finish session at the end of the last exercise */
 .lastfin{margin-top:14px}
 
 /* B13 rework (Kyle 16 Dec): each mode keeps the app's own modifier and badge colours and swaps only a colour that type cannot see
@@ -1816,7 +1715,6 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 .recgrp>summary::after{content:"›";font-size:22px;color:var(--mut);transition:transform .2s}.recgrp[open]>summary::after{transform:rotate(90deg)}
 .recgrp>.plist{margin:0 0 12px}
 .recs [hidden]{display:none!important}
-/* 1.134.0: alcohol is one optional tap (Kyle 16 Dec 18:56) */
 .nightfood{margin:6px 0 10px;font-size:14px;color:var(--mut)}.nightfood .linkbtn{min-height:44px;display:inline-flex;align-items:center}.nightfood.on span{color:var(--ink)}.nightfood.on .linkbtn{min-height:0;display:inline}
 
 /* F6 = C (17 Dec): modifier number boxes on the last set, side by side */
@@ -1826,11 +1724,9 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 .fdbox input{width:100%;height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);text-align:center;font:700 20px/1 "Barlow Condensed",sans-serif;color:inherit}
 .finall .fdhint{grid-column:1/-1;margin:0}
 
-/* 1.143.0: F7 = C, the "Not up to it today?" row at the bottom of the Today card */
 .illrow{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:12px;padding:10px 0 0;border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent);font-size:14px;color:var(--mut);cursor:pointer}
 .illrow span:last-child{font-size:20px;line-height:1}
 
-/* 1.144.0: GC1 set review on the done screen (neutral colours: no red, no green) */
 .setrev summary{display:flex;flex-direction:column;gap:2px;cursor:pointer}
 .srlist{display:grid;gap:10px;margin-top:10px}
 .srrow b{display:block}
@@ -1840,41 +1736,31 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 .srl.sr-close{border-style:solid;opacity:.85}
 .srl.sr-short,.srl.sr-room{border-style:dashed}
 
-/* 1.146.0: GC16 coach changes in Me */
 .cnlist{display:grid;gap:12px;margin-top:8px}
 .cn b{font-size:13px}.cn p{margin:2px 0 0}
 .cn.new b::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-left:6px;vertical-align:middle}
 .cndot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:6px;vertical-align:middle}
 
-/* 1.144.0: GC10 enjoyment stars on the done screen: quiet, optional */
 .enjoy{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 4px;flex-wrap:wrap}
 .stars{display:flex;gap:2px}
 .stars button{all:unset;cursor:pointer;font-size:24px;line-height:1;padding:4px 3px;color:color-mix(in srgb,var(--ink) 22%,transparent)}
 .stars button.on{color:var(--amb)}
 
-/* 1.144.0: BS82 paused session bar on Train */
 .pausebar{display:flex;align-items:center;justify-content:space-between;gap:12px}
 
-/* 1.144.0: BS72 "Not today" on the coach line */
 .coach .ntbtn{font-size:13px;margin-left:6px;font-weight:500}
 .ntline{margin-top:6px;font-size:13px}.ntline .chips{margin-top:4px}
 
-/* 1.144.0: BS73 practice session bar */
-#pracbar{position:fixed;left:8px;right:8px;bottom:calc(var(--tabh,58px) + env(safe-area-inset-bottom) + 8px);z-index:55;background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:13px}
-#pracbar .pbhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#pracbar .pbhead span{color:var(--mut);flex:1}
-#pracbar .pbhead .btn{height:32px;min-height:0;padding:0 10px;font-size:12px}
-#pracbar ol{margin:6px 0 0;padding-left:18px}#pracbar li.ok{color:var(--mut);text-decoration:line-through}
+/* 1.144.0: BS73 practice steps; #331 (Kyle 21 Dec): a card at the top of Train, not a floating bar */
+#pracbar ol{margin:6px 0 12px;padding-left:18px}#pracbar li.ok{color:var(--mut);text-decoration:line-through}
 body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
 
-/* 1.144.0: GC14 best value lifts */
 .valg{margin-top:10px}.valg h3{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
 .valrow{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:4px 0;border-bottom:1px solid var(--line)}
 .valrow small{grid-column:1/-1;color:var(--mut);font-size:12px}
 
-/* 1.144.0: BS86 session headline in the plan list */
 .dayrow b .hl{display:block;font-weight:400;font-size:12px;color:var(--mut);margin-top:1px}
 
-/* 1.144.0: BS27 exercise dex */
 .dexcard [data-dexq]{margin:8px 0}
 .dexg h3{margin:12px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em}.dexg h3 span{color:var(--mut);text-transform:none;letter-spacing:0;font-weight:400}
 .dexe{display:grid;gap:1px;padding:6px 0 6px 10px;border-left:3px solid var(--line);margin:4px 0}
@@ -1897,7 +1783,6 @@ body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
 .privline{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:8px;font-size:13px;color:var(--mut)}
 .privline span,.dobline label{flex:1}.dobline{display:grid;grid-template-columns:1fr auto;row-gap:6px}.dobline label{grid-column:1/-1}.dobline input{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:inherit;min-height:44px}.privline a{font-weight:600;white-space:nowrap}.privline .x{background:none;border:0;font-size:18px;color:var(--mut);padding:0 4px}
 
-/* 1.151.0: age rule check (13+, 13 to 17 with permission) */
 .agegate{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 20px 20px}
 .agebox{max-width:380px;width:100%;display:flex;flex-direction:column;gap:12px}
 .agebox .chips{display:flex;gap:8px;flex-wrap:wrap}
@@ -2032,7 +1917,6 @@ td.n.up{color:var(--grn)}td.n.down{color:var(--red)}
 .stlist li.done{color:#9D978C}.stlist li.done i{background:#3CCB5A;border-color:#3CCB5A;color:#0E0E0E}.stlist li.done i::after{content:"✓"}
 @keyframes stspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.stlist li.now i{animation:none;border-color:#FF5A1F}.stlist li{transition:none}}
-/* 1.169.0 BS75: evidence chip on the coach line */
 .evchip,.evgr{all:unset;box-sizing:border-box;display:inline-block;margin:6px 0 0;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font:600 11px/1.7 "Space Mono",ui-monospace,monospace;color:var(--mut);cursor:pointer;white-space:nowrap}
 .evchip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .coach .why+.evchip{margin-left:0}
@@ -2378,12 +2262,9 @@ nav.tabs.holdup{z-index:61}nav.tabs.holdup a:not(.held){opacity:.28;pointer-even
 .holdm.n1.on a:nth-child(1){transform:translate(0,0)}
 .holdm.n3.on a:nth-child(1){transform:translate(-76px,0)}.holdm.n3.on a:nth-child(2){transform:translate(0,0);transition-delay:.04s}.holdm.n3.on a:nth-child(3){transform:translate(76px,0);transition-delay:.08s}
 .holdm svg.hi-protein{width:28px;height:28px}.holdm svg .hfill{fill:currentColor;stroke:none}
-.holdh{position:fixed;left:50%;bottom:calc(var(--tabh) + 12px);z-index:41;transform:translate(-50%,8px);background:var(--ink);color:var(--bg);font:600 13px Inter,system-ui,sans-serif;padding:8px 12px;border-radius:999px;white-space:nowrap;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
-.holdh.on{opacity:1;transform:translate(-50%,0)}
 .holdg{position:fixed;left:16px;right:16px;top:28%;z-index:63;text-align:center;color:#fff;font:600 16px/1.35 Inter,system-ui,sans-serif;opacity:0;transition:opacity .25s;pointer-events:none}
 .holdg.on{opacity:1}.holdg small{display:block;margin-top:6px;font-weight:400;font-size:13px;opacity:.85}
-html[data-motion=less] :is(.holdm a,.holds,.holdh,.holdg,.tabs a.holding svg){transition:none}
-@media (prefers-reduced-motion:reduce){.holdm a,.holds,.holdh,.holdg,.tabs a.holding svg{transition:none}}
+@media (prefers-reduced-motion:reduce){.holdm a,.holds,.holdg,.tabs a.holding svg{transition:none}}
 /* setup page "Do you use a wearable?": No wearable and Other full width, the four brands two by two; the tip appears after a pick */
 .oblist[data-obwear]{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .oblist[data-obwear]>button:first-child,.oblist[data-obwear]>button:last-child{grid-column:1/-1}
@@ -2584,9 +2465,16 @@ svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;tran
 }
 /* SP1: the gym question sits at the top of the Train page, under the top part */
 #gymslot{margin:0 0 10px}#gymslot .gymq{margin-top:0}
-/* SP2: Train's top part folds to the session name and the exercise strip while you scroll down (phone) */
-#top.tfold .wrap>.row2,#top.tfold .wrap>.days,#top.tfold .wrap>.prog,#top.tfold .wrap>.wvol,#top.tfold .wrap>.finline,#top.tfold .ttl .sub,#top.tfold .trchip{display:none}
-#top.tfold .tr{align-items:center}#top.tfold .ttl h1{font-size:22px}#top.tfold .exstrip{padding-top:6px}
+/* Train top A (Kyle 21 Dec 17:27): two short rows on a phone, no fold */
+#top .trtop .tr{align-items:center}#top .trtop .ttl h1{font-size:clamp(22px,7vw,30px)}
+#top .trrow{display:flex;align-items:center;gap:8px;margin-top:8px}#top .trrow .trchip{margin:0}
+#top .trwk{border:2px solid var(--ink);border-radius:8px;background:var(--card);color:var(--ink);padding:8px 10px;font:700 14px/1 Inter,sans-serif;box-shadow:2px 2px 0 var(--ink);white-space:nowrap;min-height:44px}
+#top .trwk[aria-expanded=true]{background:var(--ink);color:var(--bg)}
+#top .trtools{margin-left:auto;white-space:nowrap;min-height:40px}
+#top .trtop .focus{display:inline}#top .trtop .ttl{min-width:0}#top .trtop .ttl .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .trwk .wks{display:none}@media (max-width:360px){#top .trwk .wkf{display:none}#top .trwk .wks{display:inline}#top .trwk{padding:8px 8px;font-size:13px}#top .trrow{gap:6px}}
+#top .trpick{margin-top:8px}#top .trpick .days{margin-top:6px}
+#top .trtop .prog{margin-top:10px}
+.trtx .tebtns2{display:flex;gap:8px;flex-wrap:wrap}.trtx .tebtns2 .btn{flex:1}.trtx .finline{margin-top:12px}.trtx .wvol{margin-top:12px}
 /* SP4 (Kyle 20 Dec, "shrink the text and see if it fits"): Progress muscle tiles on a 320-374 px phone */
 @media (max-width:374px){
   .sglist{gap:6px}.sglist button{padding:7px 7px;gap:3px 4px}
@@ -2636,6 +2524,7 @@ html.mepg #top h1{font-size:clamp(20px,6vw,24px);line-height:1.05}
 /* NX3 A (21 Dec): page guide; the lit part is a hole in a dark layer, the card sits below it (or above near the bottom) */
 #guide{position:fixed;inset:0;z-index:2147483000}
 #guide .gspot{position:fixed;border-radius:12px;box-shadow:0 0 0 3px var(--orange,#FF5A1F),0 0 0 200vmax rgba(0,0,0,.6);pointer-events:none;transition:all .25s ease}
+#guide.nospot .gspot{left:50%!important;top:50%!important;width:0!important;height:0!important;box-shadow:0 0 0 200vmax rgba(0,0,0,.6)}
 #guide .gtip{position:fixed;left:12px;right:12px;max-width:420px;margin:0 auto;background:var(--card);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:4px 4px 0 var(--orange,#FF5A1F);padding:14px}
 #guide .gnum{font:700 13px/1 "Space Mono",ui-monospace,monospace;color:var(--mut)}
 #guide p{margin:6px 0 12px;font-size:17px;line-height:1.35}
@@ -2644,3 +2533,4 @@ html.mepg #top h1{font-size:clamp(20px,6vw,24px);line-height:1.05}
 .gdbtn{font:700 18px/1 Inter,sans-serif}
 /* NX3 A: while a session clock or a guest sits in the Train header, the ? button steps aside so the title keeps its room (RW94/95) */
 #top:has(.mo-clk,.mo-gstini) .gdbtn{display:none}
+.icbody{-webkit-mask:url(icons/body-type.svg) center/contain no-repeat;mask:url(icons/body-type.svg) center/contain no-repeat}

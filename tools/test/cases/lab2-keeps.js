@@ -6,8 +6,9 @@ let pass = 0, fail = 0; const check = (n, ok, x) => { ok ? pass++ : fail++; cons
   await h.page.waitForTimeout(400);
   const p0 = await h.page.evaluate(() => { const p = document.querySelector("#tabs .tpill"); return p ? { l: Math.round(p.getBoundingClientRect().left), w: Math.round(p.getBoundingClientRect().width), n: document.querySelectorAll("#tabs .tpill").length } : null; });
   check("NV1: one pill sits behind the active tab", p0 && p0.n === 1 && p0.l === 0 && p0.w > 60, p0);
-  await h.page.click('#tabs a[href="#progress"]'); await h.page.waitForTimeout(200);
-  const mid = await h.page.evaluate(() => Math.round(document.querySelector("#tabs .tpill").getBoundingClientRect().width));
+  // widest pill seen over 700 ms of frames, not one sample at 200 ms: on a busy CI runner the 200 ms sample could land after the stretch (CI 21 Dec: 123 px)
+  const wide = h.page.evaluate(() => new Promise(res => { let m = 0; const t0 = performance.now(); const f = () => { const p = document.querySelector("#tabs .tpill"); if (p) m = Math.max(m, p.getBoundingClientRect().width); performance.now() - t0 < 700 ? requestAnimationFrame(f) : res(Math.round(m)); }; requestAnimationFrame(f); }));
+  await h.page.click('#tabs a[href="#progress"]'); const mid = await wide;
   check("NV1: during the move the pill is wider than one tab", mid > p0.w * 1.3, [mid, p0.w]);
   await h.page.waitForTimeout(600);
   const p1 = await h.page.evaluate(() => { const r = document.querySelector("#tabs .tpill").getBoundingClientRect(), a = document.querySelector("#tabs a.on").getBoundingClientRect(); return [Math.round(r.left), Math.round(a.left), Math.round(r.width), Math.round(a.width)]; });

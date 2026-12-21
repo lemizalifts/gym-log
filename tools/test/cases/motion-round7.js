@@ -41,7 +41,8 @@ const today = 'week = planFor(today0()).week; day = planFor(today0()).code; curE
   h = await open({ now: "2026-12-21T12:00:00", hash: "#train" });
   await h.ev(today); await h.page.waitForTimeout(300);
   let dlg = 0; h.page.on("dialog", d => { dlg++; d.dismiss(); });
-  await h.page.click("#top .mo-gstadd"); await h.page.waitForTimeout(150);
+  await h.page.click("#top [data-act=tools]"); await h.page.waitForTimeout(400);   // Kyle 21 Dec 17:27 (Train top A): + Guest is in Tools on a phone
+  await h.page.click("#tools .mo-gstadd"); await h.page.waitForTimeout(150);
   check("RW95 + Guest opens a small name field, not prompt()", dlg === 0 && await h.page.evaluate(() => !!document.querySelector("#top .mo-gstq #moGstName")));
   await h.page.fill("#moGstName", "Jamie"); await h.page.click('#top [data-mog="add"]'); await h.page.waitForTimeout(700);
   const g = await h.page.evaluate(() => ({ ini: (document.querySelector("#top .tbtns .mo-gstini") || {}).textContent, head: (document.querySelector("#view .card .sh .mo-gstc") || {}).textContent,
@@ -63,7 +64,7 @@ const today = 'week = planFor(today0()).week; day = planFor(today0()).code; curE
   await h.page.click("#top .mo-gstini"); await h.page.waitForTimeout(150);
   check("RW95 tapping the initial asks to confirm first", await h.page.evaluate(() => !!document.querySelector('#top [data-mog="endok"]') && !!document.querySelector("#view .mo-gstc")));
   await h.page.click('#top [data-mog="endok"]'); await h.page.waitForTimeout(300);
-  check("RW95 ending guest mode removes the column and the phone copy", await h.page.evaluate(() => !document.querySelector(".mo-gstc,.mo-gstini") && !!document.querySelector("#top .mo-gstadd")) && await h.ev('ls.get("gl.guest", null) === null'));
+  check("RW95 ending guest mode removes the column and the phone copy", await h.page.evaluate(() => !document.querySelector(".mo-gstc,.mo-gstini")) && await h.ev('ls.get("gl.guest", null) === null && moGstBtn() !== ""'));   // Train top A: + Guest is offered again in Tools
   check("RW95 no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   /* RW97 */
@@ -161,11 +162,11 @@ const today = 'week = planFor(today0()).week; day = planFor(today0()).code; curE
   check("RW95 the guest's initial and yours sit together in one group", await h.page.evaluate(() => !!document.querySelector("#top .tbtns .mo-avg > .mo-gstini + .avatar")));
   // + Guest: not in coach view, not on the Cardio training type
   await h.ev('ls.del("gl.guest"); render(); 1'); await h.page.waitForTimeout(200);
-  check("RW95 + Guest is on the tools line", await h.page.evaluate(() => !!document.querySelector("#top .row2 > .mo-gstadd") && !document.querySelector("#top .tr .mo-gstadd")));
+  check("RW95 + Guest is in Tools (Train top A, Kyle 21 Dec 17:27)", await h.ev('(openTools(), !!document.querySelector("#tools .mo-gstadd") && !document.querySelector("#top .mo-gstadd"))')); await h.ev('($("tools").classList.remove("on"), 1)');
   await h.ev('ls.set("gl.cview", { id: "x", name: "Lee", who: "coach", at: Date.now() }); render(); 1'); await h.page.waitForTimeout(200);
-  check("RW95 no + Guest in coach view", await h.page.evaluate(() => !document.querySelector(".mo-gstadd")));
+  check("RW95 no + Guest in coach view", await h.ev(`(openTools(), $("tools").classList.remove("on"), !document.querySelector(".mo-gstadd"))`));
   await h.ev('ls.del("gl.cview"); settings.trMode = "cardio"; render(); 1'); await h.page.waitForTimeout(200);
-  check("RW95 no + Guest on the Cardio training type", await h.page.evaluate(() => !document.querySelector(".mo-gstadd")));
+  check("RW95 no + Guest on the Cardio training type", await h.ev(`(openTools(), $("tools").classList.remove("on"), !document.querySelector(".mo-gstadd"))`));
   check("RW95 gates no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // RW95 a phone: the guest's reps go under the set row, so the set row keeps main's sizes (RIR buttons 18 px at 320)

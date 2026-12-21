@@ -2,7 +2,7 @@
    and two open pull requests never clash on them (19 Dec: 39 of 59 PRs had to merge main again or renumber).
    node tools/stamp.js feat|fix   (run in the repo root)
    feat raises the middle number, fix the last one (Kyle's F9 rule). It writes config.js, every ?v= in index.html,
-   the cache name in sw.js (+1), and adds one Patch Notes row per file in notes-next/ (then deletes those files).
+   the cache name in sw.js (+1), and adds one row to patch-notes.json per file in notes-next/ (then deletes those files).
    Prints the new version. */
 const fs = require("fs"), path = require("path");
 const kind = process.argv[2], rd = f => fs.readFileSync(f, "utf8");
@@ -21,10 +21,9 @@ const nd = "notes-next", notes = fs.existsSync(nd) ? fs.readdirSync(nd).filter(n
 const rows = notes.map(n => fs.readFileSync(path.join(nd, n), "utf8").trim()).filter(Boolean)
   .map(t => `  [${JSON.stringify(v)}, "${day}", ${JSON.stringify(t)}],\n`).join("");
 notes.forEach(n => fs.unlinkSync(path.join(nd, n)));
-if (rows) {
-  const app = rd("app.js"), i = app.indexOf("const PATCH_NOTES = [");
-  if (i < 0) throw new Error("PATCH_NOTES not found in app.js");
-  const k = app.indexOf("\n", i) + 1;   // new rows go first: the list is newest first
-  fs.writeFileSync("app.js", app.slice(0, k) + rows + app.slice(k));
+if (rows) {   // patch-notes.json (loaded when Me opens): new rows go first, the list is newest first
+  const pn = rd("patch-notes.json"), k = pn.indexOf("\n") + 1;
+  if (!pn.startsWith("[\n")) throw new Error("patch-notes.json must start with [ and a new line");
+  fs.writeFileSync("patch-notes.json", pn.slice(0, k) + rows + pn.slice(k)); JSON.parse(rd("patch-notes.json"));
 }
 console.log(v);

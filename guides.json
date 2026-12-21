@@ -1,0 +1,39 @@
+{
+ "today": [
+  [null, "Today is your day, from morning to night: today's session and your check-ins. Each part fills in as you go."],
+  [".plancard, .tnode.c-session", "This is today's session. Tap it, or the Train tab, to start. Each set you log saves to your sheet."],
+  [".tnode[data-node=\"morning\"] details.sec, details.sec[data-sec=\"morning\"], .tnode.c-morning", "Morning: answer these after you wake. Your sleep and how you feel change the coach's advice for today."],
+  [".tnode.c-training", "Training: your session and its numbers fill in here as you log."],
+  [".tnode[data-node=\"day\"] details.sec, details.sec[data-sec=\"day\"], .tnode.c-day", "Food and day: fill this in before bed. Food, steps and how the day went."],
+  ["#top .avatar", "Today is yours to change. Want to track more, or less? Tap here, then Check-in fields, and turn each box on or off."],
+  ["#top .avatar", "Also in there: Targets for calories and protein, Profile and goals for your goals and body, Wearable to add a watch, and Look and feel for colours and dark mode."],
+  ["#top .gdbtn", "Tap ? to see this guide again."]
+ ],
+ "train": [
+  [null, "Train is where you do today's session. Each exercise has its own card, and every set you log saves to your sheet."],
+  ["#top .trchip, #trsw", "Your training type. Tap it, or hold the Train tab, to switch between Muscle, Strength, Cardio and the others."],
+  ["#top .trwk, #top .days, #side .svs", "Week and day: today is picked for you. Tap here to pick another day or week."],
+  ["#exstrip, #view > .tside", "Today's exercises. Tap one to go to its card."],
+  ["#deck .card[data-i] .ch", "The name of the exercise. Tap it to see your history for it."],
+  ["#deck .card[data-i] .coach", "The coach says what to aim for: the reps, and how hard each set should feel."],
+  ["#deck .card[data-i] .set", "Log a set: type the reps, tap how many more reps you could have done, then Save. The rest timer starts by itself."],
+  ["#deck .card[data-i] [data-a=swap]", "Machine busy? Pick another exercise from Swap."],
+  ["#top [data-act=\"tools\"]", "Tools: short on time, low on energy, away from your gym, or need a pause? Change today's session here. Voice notes, a guest, your finish time and your muscle sets are in here too."],
+  ["#top .gdbtn", "Tap ? to see this guide again."]
+ ],
+ "progress": [
+  [null, "Progress shows how your training is going: your sets, your strength, your body and your weekly review."],
+  ["#top .seg, #side .svs", "Overview is your week. Strength is your lifts. SBD is squat, bench and deadlift. Body is your weight and size. Review is the check at the end of each week."],
+  ["#view .stwin", "Hard sets this week for each muscle group. Tap a group to see each muscle in it."],
+  ["#view .sscore", "Your strength score for each muscle, from your best sets. It ranks you from Beginner to World Class."],
+  ["#view .recstrip, #view .kpis", "Your week in numbers: sessions, hard sets and new bests."],
+  ["#view .bdtiles", "Badges you earn by training. Tap See every badge for the full list."],
+  ["#top .gdbtn", "Tap ? to see this guide again."]
+ ],
+ "plan": [
+  [null, "Plan is your training block: this week, the whole program, and the tools to change it."],
+  ["#top .seg, #side .svs", "Week is this week's days. Program is the whole block. Exercises is your exercises and swaps. Cardio is your cardio plan. Build makes a new block."],
+  ["#view .card", "Each card is one day. Hold a day card to move it to another day."],
+  ["#top .gdbtn", "Tap ? to see this guide again."]
+ ]
+}

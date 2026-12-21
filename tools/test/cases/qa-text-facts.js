@@ -15,6 +15,7 @@ const REPO = path.resolve(__dirname, "..", "..", "..");
   const py = await h.ev(`factLines({ bw: 80, ton: 2000, reps: 100, prs: [], parts: 0 }, { life: 3000, steps: 0, stepsLife: 0, only: ["pyramid"] }, x => x.n, () => 0.3, { blk: new Set(), wk: new Set() }, "q").map(c => c.t).join(" ")`);
   check("session facts: a pyramid of 1 layer, not 1 layers", /pyramid of 1 layer,/.test(py), py);
   // 3. patch note grammar
+  await h.ev(`patchLoad()`);   // patch notes load from patch-notes.json when Me opens (21 Dec)
   const pn = await h.ev(`PATCH_NOTES.find(n => n[0] === "1.195.0")[2]`);
   check("patch note 1.195.0 names the You page in a correct sentence", /^The You page now has a profile card/.test(pn), pn);
   // 8b. Today food target uses the same number format as setup (3,260)
