@@ -3071,7 +3071,7 @@ function viewTrain() {
   ls.set("gl.ui", { week, day, ex: curEx });
   applyMode();
   if (trCardio()) { trainHeader(); $("view").innerHTML = viewCardio(); gymSlot(); return; }   // the Cardio training type (hold menu or the PC bar)
-  if (!trInPlan()) { trEmptyHeader(); $("view").innerHTML = trEmptyHtml(); return; }   // Kyle 20 Dec: a type the plan has none of
+  if (!trInPlan() || trNoScreen()) { trEmptyHeader(); $("view").innerHTML = trEmptyHtml(); return; }   // Kyle 20 Dec: a type the plan has none of
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
@@ -10503,6 +10503,7 @@ const trCardio = () => settings.trMode === "cardio";
    Muscle is the lifting plan itself and Cardio is a log, so both always open as before. */
 const trInPlan = () => { const t = trType(), st = settings.styles || [];
   return t[0] === "lift" || t[0] === "cardio" || st.includes(t[1]); };
+const trNoScreen = () => ["body", "iron", "grind"].includes(trType()[0]);   // #295 (Kyle 21 Dec, Not ready card): these types have no session screen yet
 const TR_EMPTY = {
   str: ["Strength training is heavy squat, bench press and deadlift work at low reps. Your logged squats, bench presses and deadlifts still count in Progress › SBD.", "The block builder uses 5 to 8 reps on the big lifts when your goal in Me › Profile is Get stronger without Build muscle.",
     `<button type="button" class="btn full" data-act="trbuild" data-kit="full">Open the block builder</button><a class="btn alt full" href="#progress/pl">See your SBD numbers</a>`],
@@ -10513,9 +10514,9 @@ const TR_EMPTY = {
   grind: ["Conditioning is short hard rounds: HIIT, circuits and bootcamp.", "The app cannot build Conditioning plans yet. You can log a hard session as cardio, with its time and effort.",
     `<button type="button" class="btn full" data-trsw="cardio">Log a session as cardio</button>`]
 };
-function trEmptyHeader() { const t = trType(); $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>Train</h1><div class="sub">${esc(t[2])} is not in your plan</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}</div>`; }
+function trEmptyHeader() { const t = trType(); $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>Train</h1><div class="sub">${esc(t[2])} ${trInPlan() ? "has no screen yet" : "is not in your plan"}</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}</div>`; }
 function trEmptyHtml() { const t = trType(), e = TR_EMPTY[t[0]] || TR_EMPTY.grind;
-  return `<section class="card trempty"><i class="stic" style="color:${t[3]}">${STYLE_ICON[t[1]]}</i><h2>You have no ${esc(t[2])} training in your plan</h2><p class="sub">${e[0]}</p><p class="sub">${e[1]}</p><div class="tebtns">${e[2]}<button type="button" class="btn alt full" data-trsw="lift">Back to Muscle, your plan</button></div></section>`; }
+  return `<section class="card trempty"><i class="stic" style="color:${t[3]}">${STYLE_ICON[t[1]]}</i><h2>${trInPlan() ? `${esc(t[2])} has no session screen yet. Your sessions are under Muscle.` : `You have no ${esc(t[2])} training in your plan`}</h2><p class="sub">${e[0]}</p><p class="sub">${e[1]}</p><div class="tebtns">${e[2]}<button type="button" class="btn alt full" data-trsw="lift">Back to Muscle, your plan</button></div></section>`; }
 /* TT13 (Kyle 19 Dec 22:00, A-C yes, no new tab): the open type is a chip in the Train header, under the chat and You buttons
    (a line of its own made the sticky header 30 px taller and pushed set buttons under it). Tap it to change type: on a phone
    it opens the same menu as holding the Train tab; on a PC it moves to the type bar. Strength adds an SBD card to the header,
