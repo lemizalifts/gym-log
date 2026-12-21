@@ -893,6 +893,7 @@ function go() {
 }
 function render() {
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
+  if (PRACTICE && pracD && D !== pracD[+(route === "train")]) { D = pracD[+(route === "train")]; digest(); }
   if (route !== "today") document.documentElement.classList.remove("restday");
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
   if (route !== "train") trFoldSet(false);
@@ -3158,7 +3159,7 @@ async function writeLog(x, kind) {
   if (kind === "sets" && await mergeRemote(x)) return writeLog(x, "all");   // BS92: another device saved sets here first
   cacheLog(x); badgeCheck();
   const ok = await enqueue(data);
-  if (ok) {
+  if (ok && !PRACTICE) {
     try { const [v] = await getRanges([`Log!U${x.r}:W${x.r}`]); const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); } catch (_) {}
   }
   return ok;
@@ -4699,10 +4700,10 @@ function myCoachNotes() {
 /* BS73 (Kyle 17 Dec 22:11 ✅): a guided practice session with light weights that saves nothing. Offered once, on first
    use ("Do you want a guided practice session?"), and again from Me > App and account. Steps tick as you do them. */
 const pracSteps = (t = tapWord()) => [["log", `Log a set: type the reps and the reps in reserve, then ${t} ✓.`], ["rest", `Start the rest timer, then ${t} Done on it.`], ["swap", `Swap an exercise: ${t} Swap on a card and pick one.`], ["fin", `Finish the session: ${t} Finish session on the last card, or Session tools.`]];
-let pracDone = new Set();
+let pracDone = new Set(), pracD = null;   // #333: [real data, practice copy]; Train shows the copy, every other page the real data
 function startPractice() {
   const p = planFor(today0()), fb = p && p.code ? p : { week: 1, code: (weekCodes()[0] || "D1") };
-  ls.set("gl.practiceAsked", 1); PRACTICE = true; PRAC.clear(); pracDone = new Set();
+  ls.set("gl.practiceAsked", 1); PRACTICE = true; PRAC.clear(); pracDone = new Set(); pracD = [D, JSON.parse(JSON.stringify(D))];
   week = fb.week; day = fb.code; curEx = 0; document.body.classList.add("practice"); location.hash = "#train"; render(); pracBar();
 }
 function endPractice() { PRACTICE = false; PRAC.clear(); document.body.classList.remove("practice"); location.hash = "#today"; location.reload(); }
