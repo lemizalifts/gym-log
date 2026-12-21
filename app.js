@@ -5337,7 +5337,8 @@ document.addEventListener("click", async ev => {
   if (act === "todayrecap") { week = +b.dataset.w; day = b.dataset.d; nutshell(); return; }
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
-  const rerender = () => { trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl; fresh.outerHTML = card(x, rows.indexOf(x)); };
+  // Kyle 21 Dec: saving one set drew the card again and wiped reps and RIR typed in its other sets; typed sets stay unless keep is false (Reset)
+  const rerender = (keep = true) => { trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); };
   if (a === "r3") {   // apply or undo the in-session rule for this muscle, then draw the session again
     const on = b.dataset.v === "1"; setR3(x, on ? b.dataset.lvl : null);
     x._bump = null; render(); return;
@@ -5400,7 +5401,7 @@ document.addEventListener("click", async ev => {
   if (a === "reset") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
     x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
-    rerender(); await writeLog(x, "all"); rerender(); return;
+    rerender(false); await writeLog(x, "all"); rerender(false); return;
   }
   if (a === "remove") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
@@ -5474,14 +5475,18 @@ function painAct(x, v, w) {
 /* Kyle 17 Dec 17:26: a tap on a modifier (stretch hold, partials, pain, fatigue) drew the card again and wiped reps and RIR
    that were typed but not saved yet. Read the unsaved values first, draw, then put them back. */
 function keepTyped(cardEl, redraw, x) {
-  const keep = [...cardEl.querySelectorAll(".set:not(.saved)")].map(el => ({ k: el.dataset.k, part: el.dataset.part,
-    ins: [...el.querySelectorAll("input")].map(i => [i.dataset.a, i.value]), rir: (el.querySelector(".rir .on") || {}).dataset?.v }));
-  const ld = cardEl.querySelector("[data-a=load]"), lv = ld && ld.value;
+  const keep = typedSets(cardEl), ld = cardEl.querySelector("[data-a=load]"), lv = ld && ld.value;
   redraw();
   const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (!fresh) return;
   const fl = fresh.querySelector("[data-a=load]"); if (fl && lv != null) fl.value = lv;
+  putTyped(x, keep);
+}
+const typedSets = cardEl => [...cardEl.querySelectorAll(".set:not(.saved)")].map(el => ({ k: el.dataset.k, part: el.dataset.part,
+  ins: [...el.querySelectorAll("input")].map(i => [i.dataset.a, i.value]), rir: (el.querySelector(".rir .on") || {}).dataset?.v }));
+function putTyped(x, keep) {
+  const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (!fresh) return;
   keep.forEach(o => { const el = fresh.querySelector(`.set[data-k="${o.k}"]:not(.saved)`); if (!el) return;
-    if (o.part) el.dataset.part = o.part;
+    if (o.part) { el.dataset.part = o.part; const n = el.querySelector("[data-a=part]"); if (n) n.innerHTML = (+o.k + 1) + `<small>+${o.part}<span class="pw">${+o.part === 1 ? "partial" : "partials"}</span></small>`; }
     o.ins.forEach(([a, v]) => { const i = el.querySelector(`input[data-a="${a}"]`); if (i && v !== "") i.value = v; });
     if (o.rir != null) el.querySelectorAll(".rir button").forEach(q => q.classList.toggle("on", q.dataset.v === o.rir)); });
 }
