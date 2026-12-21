@@ -15,7 +15,7 @@ const pr = n => PROFILES.find(p => p.name === n).opt;
   const m = await h.ev(`(() => { const d = document.createElement("button"); d.dataset.rifoc = "1"; d.dataset.v = "mf:caffeine"; document.body.append(d); d.click(); return [hiddenF("Q"), hiddenF("R")]; })()`);
   check("picking Caffeine Curfew turns on Caffeine and Last caffeine", m[0] === false && m[1] === false, m);
   await h.ev(`(location.hash = "#me/friends", 1)`); await h.page.waitForTimeout(600);   // a friend's own sheet has no Friends' feedback group
-  check("NX5 A: a link to a group this person does not have goes back to the list", await h.ev(`location.hash === "#me" && !document.getElementById("memenu").hidden`), await h.ev("location.hash"));
+  check("NX5 A: a link to a group this person does not have shows the list", await h.ev(`!document.getElementById("memenu").hidden && ![...document.querySelectorAll("details.msec")].some(d => !d.hidden)`));
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   const o = await open({ hash: "#today" }); await o.page.waitForTimeout(500);
   await o.page.evaluate(() => { location.hash = "#me/patch"; }); await o.page.waitForTimeout(500); await o.page.evaluate(() => { location.hash = "#today"; }); await o.page.waitForTimeout(500);
