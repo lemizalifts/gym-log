@@ -86,13 +86,13 @@ T[305] = async () => {
 
 T[327] = async () => {
   const out = [];
-  for (const now of ["2026-12-14T09:00:00", "2026-12-16T09:00:00", "2026-12-20T09:00:00"]) {
+  for (const now of ["2026-12-14T09:00:00", "2026-12-16T09:00:00"]) {   // Sun 20 Dec has no week 1 session left: Train opens on the next one, Tue of week 2
     const h = await open(Object.assign({}, nf, { vp: [390, 844], now }));
     await onboard(h, { name: "Sam", gender: "female", age: 30, goals: ["muscle"], styles: ["pump"], exp: "start", act: "some", wdays: [1, 3], mins: 60, wear: "None", split: "fb2", start: "2026-12-14" });
     await go(h, "#train"); out.push(now.slice(0, 10) + " " + await h.page.evaluate(() => (document.body.innerText.match(/Week \d+/g) || []).slice(0, 2).join(" ; ")));
     await h.browser.close();
   }
-  check("#327 Train shows Week 1 on the rest days of week 1 of a Tue/Thu plan", out.every(s => !/Week 2/.test(s) && /Week 1/.test(s)), out);
+  check("#327 Train shows Week 1 on the rest days of week 1 that have a week 1 session after them (Tue/Thu plan)", out.every(s => !/Week 2/.test(s) && /Week 1/.test(s)), out);
 };
 
 T[328] = async () => {
