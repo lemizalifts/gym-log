@@ -32,5 +32,9 @@ const formq = async h => JSON.parse(await h.ev('JSON.stringify(ls.get("gl.formq"
   // Kyle 21 Dec 17:39 (security audit M4): "Stop sending the name". A friend's note now goes with no name.
   check("a friend's note goes to the form with no name", fq.length === 1 && fq[0][4] === 'friend note one' && fq[0][5] === '', fq);
   check("a friend's note is also written to the friend's own sheet", f.writes.some(w => /friend note one/.test(w || '')) || /friend note one/.test(await fbq(f)));
+  // hq:review M4: a note queued before the update still held the name; it is blanked when sent
+  const sent = await f.ev(`(async () => { const got = []; const of = window.fetch; window.fetch = (u, o) => { if (/formResponse/.test(u)) { got.push(String(o.body)); return Promise.resolve(new Response("")); } return of(u, o); };
+    ls.set("gl.formq", [["2026-12-20 10:00", "1.250.0", "today", "Bug", "old note", "Sam Friend"]]); await formFeedback(); window.fetch = of; return got.join("|"); })()`);
+  check("an old queued note goes with no name", /old\+note/.test(sent) && !/Sam/.test(sent), sent);
   check('no errors (friend)', !f.errs.length, f.errs.slice(0, 3)); await f.browser.close();
 })();

@@ -1,7 +1,7 @@
 /* SP1-SP10 (Kyle's marks 20 Dec on the small-phone check): the gym question is not in Train's sticky top, setup's gym page
    counts as the answer, the top folds while you scroll, muscle tiles fit at 320, sheet titles wrap, six Progress tabs stay on
    one row, first-day hints sit in the page, and setup opens Train on the lifting plan. */
-const { open, check } = require("../lib.js");
+const { open, check, logSet } = require("../lib.js");
 const LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.holdHint": 1, "gl.privacySeen": "2099-01-01" };
 const LOG = `for (const w of [1,2,3]) rows.filter(x => x.week === w && ["D1","D2","D3"].includes(x.day)).forEach(x => { x.load = String(40 + w * 5); x.s.forEach(z => { z.reps = "8"; z.rir = "2"; }); x.hard = String(x.s.length + w); }); render(); 1`;
 (async () => {
@@ -17,6 +17,9 @@ const LOG = `for (const w of [1,2,3]) rows.filter(x => x.week === w && ["D1","D2
   const steps = []; for (let y = 10; y <= 400; y += 10) { await h.page.mouse.wheel(0, 10); await h.page.waitForTimeout(30); steps.push(await h.page.evaluate(() => Math.round(document.getElementById("top").getBoundingClientRect().height))); }
   check("Train top A: short (under 230 px) with the exercise strip on screen", f.h < 230 && f.strip, f);
   check("Train top A: the top keeps one size while scrolling (no fold)", steps.every(v => v === f.h), { f: f.h, steps: [...new Set(steps)] });
+  // hq:review: at 320 px the session clock went into the hidden week picker; it now sits beside the avatar
+  await logSet(h, await h.ev("rows.indexOf(dayRows(week, day)[0])"), 0, 8, 2, 40); await h.page.waitForTimeout(800);
+  check("Train top A: the session clock shows at 320 px", await h.page.evaluate(() => { const c = document.querySelector("#top .mo-clk"); return !!c && !c.closest(".trpick") && c.getBoundingClientRect().width > 0; }));
   await h.page.click("#gymslot [data-gym=later]"); await h.page.waitForTimeout(300);
   check("SP1 Not now removes the question", await h.page.evaluate(() => !document.querySelector(".gymq")));
   // SP5: Swap sheet title wraps

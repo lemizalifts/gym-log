@@ -885,7 +885,7 @@ function go() {
   const parts = (location.hash.replace("#", "") || "today").split("/");
   route = parts[0]; subRoute = parts[1] || ""; meSubDone = "";   // a new link may open a You section once
   if (!VIEWS[route]) route = "today";
-  if (route !== "train") wake(false);
+  if (route !== "train") { wake(false); trPick = false; }
   document.querySelectorAll(".tabs a").forEach(a => a.classList.toggle("on", a.dataset.r === route));
   // Kyle 16 Dec 17:40: the big rest timer shows only on Train; on other tabs the countdown sits on the Train tab only.
   $("timer").classList.toggle("away", route !== "train"); if ($("timer").classList.contains("on")) restTab(Math.max(0, Math.round((tEnd - Date.now()) / 1000)));
@@ -1777,7 +1777,7 @@ function trainHeader() {
   $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (isDl(week) ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>
     <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button>${moGstBtn()}</div>
     <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${sessFinished(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
-    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${isDsk() ? gymBar() : ""}${moGstBar()}${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}
+    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${gymBar()}${moGstBar()}${trSwitchHtml() + trSbdHtml()}
     ${weekVolLine(week)}
     ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
   const av = $("top").querySelector(".tbtns .avatar"), gi = moGstIni(); if (av && gi) { const w = document.createElement("span"); w.className = "mo-avg"; av.before(w); w.innerHTML = gi; w.append(av); }   // the guest's initial and yours stay together
@@ -5557,10 +5557,7 @@ const moClk = () => { const m = (ls.get("gl.sess", {}) || {})[sessKey()]; return
 // counted like stampSession/resumeSession: a pause or a gap over PAUSE_GAP keeps PAUSE_REST of rest after the last set
 const moClkT = m => fmtT(Math.max(0, Math.floor(((m.pausedAt ? Math.min(m.pausedAt, m.end + PAUSE_REST) : Date.now() - m.end > PAUSE_GAP ? m.end + PAUSE_REST : Date.now()) - m.start - (m.paused || 0)) / 1000)));
 let moClkI = 0, moClkHide = 0;
-const moClkMQ = matchMedia("(max-width: 374px)");   // a narrow phone: the clock sits on the tools line, not beside the session name
-const moClkHost = c => { const h = document.querySelector(moClkMQ.matches ? "#top .row2" : "#top .tbtns"); if (!h || c.parentElement === h) return;
-  if (moClkMQ.matches) { const g = h.querySelector(".mo-gstadd"); g ? g.before(c) : h.append(c); } else h.prepend(c); };
-moClkMQ.addEventListener("change", () => { const c = document.querySelector("#top .mo-clk"); if (c) moClkHost(c); });
+const moClkHost = c => { const h = document.querySelector("#top .tbtns"); if (h && c.parentElement !== h) h.prepend(c); };   // Train top A: the clock sits beside the avatar at every width
 function moClkPut() {
   const m = moClk(), tb = document.querySelector("#top .tbtns"); if (!m || !tb) return;
   tb.insertAdjacentHTML("afterbegin", `<span class="mo-clk${m.pausedAt ? " paused" : ""}${Date.now() < moClkHide ? " hide" : ""}" role="timer" aria-label="Session time"><i aria-hidden="true"></i><b class="num">${moClkT(m)}</b></span>`);
@@ -9693,7 +9690,7 @@ async function formFeedback(row, noName, mine) {
 async function formSend(F) {
   let q;
   while ((q = ls.get("gl.formq", [])).length) {
-    const body = new URLSearchParams(); F.entries.forEach((e, k) => { if (e) body.append(e, String(q[0][k] ?? "")); });
+    const body = new URLSearchParams(); F.entries.forEach((e, k) => { if (e) body.append(e, String(k === 5 && q[0][k] !== "Owner" ? "" : q[0][k] ?? "")); });   // M4: notes queued before the update lose the name too
     try { await fetch("https://docs.google.com/forms/d/e/" + encodeURIComponent(F.id) + "/formResponse", { method: "POST", mode: "no-cors", body }); }
     catch (_) { return false; }
     ls.set("gl.formq", ls.get("gl.formq", []).slice(1));   // re-read: a note added during the send stays queued
