@@ -1569,9 +1569,12 @@ const tnoteRow = ([, k, t, d, href]) => `<a class="tnote n-${k}" href="${href}">
 const tRing = (n, tot, sz = 30) => { const r = sz / 2 - 4, c = 2 * Math.PI * r; return `<svg class="tring" width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" aria-hidden="true"><circle cx="${sz / 2}" cy="${sz / 2}" r="${r}"/><circle cx="${sz / 2}" cy="${sz / 2}" r="${r}" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - (tot ? Math.min(1, n / tot) : 0))).toFixed(2)}" transform="rotate(-90 ${sz / 2} ${sz / 2})"/></svg>`; };
 /* D19 = DVD: the Sunday review as one compact card on Today. Steps go to pages the app has now. "Next week's sets" is done
    when every group has ADD, HOLD or CUT; the other steps count as done once opened from this card (gl.rvsteps). */
+// #268: a week with a suggestion, index, decision or note has something to review; an empty week shows one sentence
+const rvHasData = w => !!rv(w, "BP") || r4Week(w).length > 0 || !!recReviewHTML(w) || !!rvAutoLine(w) || reviewGroups().some(([, , dec, idx], k) => sugOf(w, k) || rv(w, dec) || (idx && rv(w, idx)));
 function reviewDayCard(rw) {
-  const seen = (ls.get("gl.rvsteps", {})[rw]) || {}, setsDone = reviewGroups().every(([, , dec]) => rv(rw, dec));
+  const seen = (ls.get("gl.rvsteps", {})[rw]) || {}, sets = rvHasData(rw), setsDone = reviewGroups().every(([, , dec]) => rv(rw, dec));
   const st = [["read", "Read your week", "#progress/review"], ["sets", "Next week's sets", "#progress/review"], ["plan", "Next week's plan", "#plan/week"], ["goals", "Goals", "#me/targets"], ["tape", "Measure", "#progress/body"], ["gyms", "Gym days", "#me/gyms"]]
+    .filter(([k]) => !(k === "tape" && calmMode()) && !(k === "sets" && !sets))   // #266 calm mode: no measuring; #268 nothing to pick yet
     .map(([k, t, href]) => ({ k, t, href, done: k === "sets" ? setsDone : !!seen[k] }));
   const n = st.filter(x => x.done).length, nx = st.find(x => !x.done); if (!nx) return "";
   return `<section class="card rvday" data-rvw="${rw}"><div class="nutlabel">Sunday review · week ${rw}</div><b class="rvdh">${n} of ${st.length} done</b>
@@ -3670,8 +3673,7 @@ function viewProgress() {
   S.nut = h; h = "";
   // Sunday review
   // #268: no suggestion, index or decision yet for this week = nothing to decide: one sentence, no buttons
-  const rvData = w >= 1 && reviewGroups().some(([, , dec, idx], k) => sugOf(w, k) || rv(w, dec) || (idx && rv(w, idx)));
-  if (w >= 1 && !rvData) h += `<section class="card"><h2>Sunday review</h2><p class="sub">No suggestions for week ${w} yet. The review needs a full week of logged sessions before it can suggest more or fewer sets. Until then your plan keeps the same sets.</p></section>`;
+  if (w >= 1 && !rvHasData(w)) h += `<section class="card"><h2>Sunday review</h2><p class="sub">No suggestions for week ${w} yet. The review needs a full week of logged sessions before it can suggest more or fewer sets. Until then your plan keeps the same sets.</p></section>`;
   else if (w >= 1) {
     h += `<section class="card"><div class="ch"><div><h2>Sunday review</h2><div class="sub">Your decision sets the sets for week ${w + 1}. Blue outline = the plan's suggestion. Blank = HOLD. Groups = your top 3 muscles from your setup ranking.</div></div></div>`;
     const r4 = r4Week(w);
@@ -3967,7 +3969,7 @@ function bodyCharts(tIdx) {
       const on = days.filter(d => d[1] != null && kt && Math.abs(d[1] - kt) <= kt * .1).length, logged = days.filter(d => d[1] != null).length;
       out += card("Food against target", `Last 14 days. ${kt ? `${on} of ${logged} logged days within 10% of ${Math.round(kt)} kcal.` : ""}`, g, `Bars = calories (<span class="dyk" style="--k:var(--grn)"></span> within 10% of the target, dashed line). Red dots = protein in grams (right axis)${pt ? `, target ${Math.round(pt)} g` : ""}.`); } }
   // DY6 tape change per site
-  { const Tp = typeof tapeRows === "function" ? tapeRows().filter(t => tMean(t) != null) : [], sites = [...new Set(Tp.map(t => t.site))];
+  if (!calmMode()) { const Tp = typeof tapeRows === "function" ? tapeRows().filter(t => tMean(t) != null) : [], sites = [...new Set(Tp.map(t => t.site))];
     const ch = sites.map(st => { const r = Tp.filter(t => t.site === st).sort((a, b) => a.week - b.week); return r.length > 1 ? [st, tMean(r[r.length - 1]) - tMean(r[0])] : null; }).filter(Boolean).sort((a, b) => b[1] - a[1]);
     if (ch.length) { const m = Math.max(...ch.map(c => Math.abs(c[1])), 0.5), rh = 22, Hh = ch.length * rh + 8, mid = 200, sc = 120 / m;
       let g = `<svg class="chart" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Tape change per site"><line x1="${mid}" x2="${mid}" y1="0" y2="${Hh}" stroke="var(--line)"/>`;
@@ -4100,8 +4102,8 @@ function asymCard() {
 
 /* ================= PLAN ================= */
 let planWeek = null, planWeekDay = null;
-// #274: week 0 = the intro days; only a sheet with logged intro sessions has them (a new plan starts at week 1)
-const planMinW = () => rows.some(y => y.week === 0 && loggedSets(y)) ? 0 : 1;
+// #274: week 0 = the intro days: shown when an intro session is logged or today is an intro day; a new plan starts at week 1
+const planMinW = () => rows.some(y => y.week === 0 && loggedSets(y)) || (p => p && p.week === 0 && p.code)(planFor(today0())) ? 0 : 1;
 function viewPlan() {
   if (subRoute === "cardio" && trCardio()) { location.replace("#train"); return; }   // on Cardio, the Cardio part is Train
   const sub0 = subRoute === "library" ? "machines" : subRoute, sub = ["week", "program", "machines", "cardio", "build", "import", "ex"].includes(sub0) ? sub0 : "week";

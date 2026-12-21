@@ -6,11 +6,16 @@ const LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.holdHint": 1, "gl.privacy
 (async () => {
   // #266: calm mode on Progress > Body
   let h = await open({ hash: "#progress/body", now: "2026-12-20T10:00:00", ls: LS, settings: { calm: true } }); await h.page.waitForTimeout(800);
+  await h.ev(`D.tape = [[1, "2026-12-14", "Waist", 80, 80, 80], [3, "2026-12-28", "Waist", 78, 78, 78]]; render(); 1`); await h.page.waitForTimeout(400);
   const calm = await h.page.evaluate(() => [...document.querySelectorAll("#view h2")].map(e => e.textContent.trim()));
-  check("#266 calm mode: no Body weight, Measurements or Progress photos card", !calm.some(t => /^(Body weight|Measurements|Progress photos)$/.test(t)), calm);
+  check("#266 calm mode: no Body weight, Measurements, tape chart or Progress photos card", !calm.some(t => /^(Body weight|Measurements|Progress photos)$|^Tape/.test(t)), calm);
   await h.ev(`settings.calm = false; render(); 1`); await h.page.waitForTimeout(500);
   const off = await h.page.evaluate(() => [...document.querySelectorAll("#view h2")].map(e => e.textContent.trim()));
-  check("#266 calm mode off: Progress photos card is back", off.includes("Progress photos"), off);
+  check("#266 calm mode off: Measurements, tape chart and Progress photos are back", off.includes("Progress photos") && off.includes("Measurements") && off.some(t => /^Tape/.test(t)), off);
+  const steps = async () => h.ev(`(() => { const d = document.createElement("div"); d.innerHTML = reviewDayCard(1); return [...d.querySelectorAll("[data-rvstep]")].map(a => a.dataset.rvstep); })()`);
+  await h.ev(`settings.calm = true; D.review[1] = []; 1`);
+  const st0 = await steps();
+  check("#266 #268 Today's review card: no Measure step in calm mode, no sets step in an empty week", !st0.includes("tape") && !st0.includes("sets") && st0.includes("read"), st0);
   check("no page errors (Body)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // #268: week 1 with no suggestion, index or decision
@@ -25,7 +30,10 @@ const LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.holdHint": 1, "gl.privacy
   // #274: Plan opened before the start date keeps no stale week; a plan with no logged intro starts at week 1
   h = await open({ hash: "#plan", now: "2026-12-12T10:00:00", ls: LS }); await h.page.waitForTimeout(800);
   const pre = await h.ev(`({ w: planWeek, intro: rows.some(y => y.week === 0 && loggedSets(y)) })`);
-  check("#274 before the start, a plan with no logged intro opens on week 1", pre.intro || pre.w === 1, pre);
+  const introDay = await h.ev(`!!(planFor(today0()) || {}).code`);
+  check("#274 on an intro day Plan opens on the intro days (week 0)", !introDay || pre.w === 0, { pre, introDay });
+  await h.ev(`planFor = (f => dt => (r => r && r.week === 0 ? { week: 0, code: null, pre: true } : r)(f(dt)))(planFor); planWeekDay = null; render(); 1`).catch(() => {});
+  check("#274 before the start of a plan with no intro days, Plan opens on week 1", await h.ev(`planWeek`) === 1, await h.ev(`planWeek`));
   await h.page.clock.setSystemTime(new Date("2026-12-15T10:00:00")); await h.ev(`render(); 1`); await h.page.waitForTimeout(400);
   check("#274 the next day Plan opens on the week of today", await h.ev(`planWeek === planFor(today0()).week`), await h.ev(`planWeek`));
   await h.ev(`planWeek = 3; render(); 1`); await h.page.waitForTimeout(200);
