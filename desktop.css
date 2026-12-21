@@ -64,6 +64,8 @@ html.dsk .sheet{left:calc(var(--side) + (100vw - var(--side) - 880px)/2);right:a
 html.dsk .timer{left:auto;right:28px;bottom:28px;width:460px;border:2px solid #0E0E0E;border-radius:8px;transform:translateY(calc(100% + 40px))}
 html.dsk .timer.on{transform:none}
 html.dsk .timer.on.away{transform:translateY(calc(100% + 40px))}
+html.dsk #pracbar{left:calc(var(--side) + 8px)}
+html.dsk body.practice:has(.timer.on:not(.away)) #pracbar{bottom:124px}
 /* pointer: hover marks what can be clicked */
 html.dsk .card:hover{border-color:var(--ink)}
 html.dsk button,html.dsk .btn,html.dsk summary{cursor:pointer}

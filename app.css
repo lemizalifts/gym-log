@@ -1865,6 +1865,7 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 #pracbar ol{margin:6px 0 0;padding-left:18px}#pracbar li.ok{color:var(--mut);text-decoration:line-through}
 body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
 body.practice:has(.sheet.on) #pracbar{display:none}
+body.practice:has(.timer.on:not(.away)) #pracbar{bottom:calc(var(--tabh,58px) + env(safe-area-inset-bottom) + 94px)}
 
 /* 1.144.0: GC14 best value lifts */
 .valg{margin-top:10px}.valg h3{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
