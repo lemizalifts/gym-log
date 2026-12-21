@@ -3602,7 +3602,8 @@ function riCards(w) {
   // RI10 focus for next week
   // Kyle 21 Dec: each weekly goal is a mission name and one exact line. The saved value stays the old text (rvMission reads both).
   safe(10, () => { const f = (settings.rvFocus || {})[w + 1] || "", pt = num(tgt("Protein target")), opts = [pt ? `Protein: ${riNf(pt)} g a day` : "Protein every day", "Sleep 7 hours or more", "Log every set", "8,000 steps a day", ...(calmMode() ? [] : ["Weigh in every morning"]), ...rvExtra()], fm = f && rvMission(f);
-    return riCard(10, "Mission for next week", "Pick one. Today shows it every day next week.", `<div class="rimsn">${opts.map(o => { const m = rvMission(o); return `<button type="button" data-rifoc="${w + 1}" data-v="${esc(o)}" class="${f === o ? "on" : ""}" aria-pressed="${f === o}" style="--mc:${m[3]}">${rvmIcon(m[2])}<b>${esc(m[0])}</b><small>${esc(m[1])}</small></button>`; }).join("")}</div><input class="rifown" data-rifown="${w + 1}" placeholder="Or type your own" maxlength="60" value="${opts.includes(f) ? "" : esc(f)}" aria-label="Your own goal">${f ? `<div class="riprev"><span>On Today next week</span><b>Mission: ${esc(fm[0])}</b>${fm[1] ? `<small>${esc(fm[1])}</small>` : ""}</div>` : ""}`); });
+    if (/^mf:/.test(f) && !opts.includes(f) && rvOk(f.slice(3))) opts.push(f);   // a saved mission stays a tile after a goal change
+    return riCard(10, "Mission for next week", "Pick one. Today shows it every day next week.", `<div class="rimsn">${opts.map(o => { const m = rvMission(o); return `<button type="button" data-rifoc="${w + 1}" data-v="${esc(o)}" class="${f === o ? "on" : ""}" aria-pressed="${f === o}" style="--mc:${m[3]}">${rvmIcon(m[2])}<b>${esc(m[0])}</b><small>${esc(m[1])}</small></button>`; }).join("")}</div><input class="rifown" data-rifown="${w + 1}" placeholder="Or type your own" maxlength="60" value="${opts.includes(f) || /^mf:/.test(f) ? "" : esc(f)}" aria-label="Your own goal">${f ? `<div class="riprev"><span>On Today next week</span><b>Mission: ${esc(fm[0])}</b>${fm[1] ? `<small>${esc(fm[1])}</small>` : ""}</div>` : ""}`); });
   // RI11 cardio week
   safe(11, () => { const c = (() => { try { return cardioPlan(); } catch (e) { return null; } })(), mins = ww => RI_WD.map((_, k) => { const iso = isoDay(dateForIndex(riI0(ww) + k)); return Math.round((D.cardio || []).filter(r => r && r[0] === iso && num(r[2]) > 0).reduce((a, r) => a + num(r[2]), 0)); });
     const a = mins(w), b = w > 1 ? mins(w - 1) : null, tot = a.reduce((x, y) => x + y, 0); if (!tot && !c) return "";
@@ -3651,7 +3652,8 @@ const RV_MF = [
   ["levelup", "Level Up", "Beat last week's load or reps on one main lift, at the same effort, this week.", "up", "#C77700", ["strength", "muscle"]],
   ["stretch", "Stretch Seeker", "Hold stretches for 10 minutes this week for each area you want to loosen.", "stretch", "#1F9AA8", ["mobility"]]];
 // Clear Head (alcohol) and Caffeine Curfew are for adults only (Fuel 24A.20: no caffeine prompts under 18); the others follow the goals picked in setup or Me
-const rvExtra = () => { const gs = settings.goals || []; return RV_MF.filter(m => (!["alcohol", "caffeine"].includes(m[0]) || !u18()) && (!m[5] || m[5].some(g => gs.includes(g)))).map(m => "mf:" + m[0]); };
+const rvOk = k => !["alcohol", "caffeine"].includes(k) || !u18();
+const rvExtra = () => { const gs = settings.goals || []; return RV_MF.filter(m => rvOk(m[0]) && (!m[5] || m[5].some(g => gs.includes(g)))).map(m => "mf:" + m[0]); };
 function rvMission(f) {
   const mf = /^mf:(.+)$/.exec(f), x = mf && RV_MF.find(m => m[0] === mf[1]); if (x) return x.slice(1, 5);
   const pm = /^Protein: (.+) a day$/.exec(f);
@@ -3661,7 +3663,7 @@ function rvMission(f) {
     "8,000 steps a day": ["Step Hunter", `Average ${stepGoal().toLocaleString("en-GB")} steps or more a day this week.`, "shoe", "#1F9D55"],
     "Weigh in every morning": ["Scale Scout", "Weigh yourself every morning this week.", "scale", "#FF5A1F"] })[f] || [f, "", "flag", "#6E685E"];
 }
-const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!f) return ""; const [n, t, ic, c] = rvMission(f); return `<section class="card rvfocus" style="--mc:${c}">${rvmIcon(ic)}<div><span>Mission this week</span><b>${esc(n)}</b>${t ? `<small>${esc(t)}</small>` : ""}</div></section>`; };
+const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!f || (/^mf:/.test(f) && !rvOk(f.slice(3)))) return ""; const [n, t, ic, c] = rvMission(f); return `<section class="card rvfocus" style="--mc:${c}">${rvmIcon(ic)}<div><span>Mission this week</span><b>${esc(n)}</b>${t ? `<small>${esc(t)}</small>` : ""}</div></section>`; };
 document.addEventListener("click", ev => {
   const m = ev.target.closest("[data-rimiss]"), f = ev.target.closest("[data-rifoc]"), wb = ev.target.closest("[data-riwk]");
   if (m) { const o = settings.rvMiss = Object.assign({}, settings.rvMiss), k = m.dataset.rimiss; if (o[k] === m.dataset.v) delete o[k]; else o[k] = m.dataset.v; saveSettings(); render(); }

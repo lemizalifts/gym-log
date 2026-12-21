@@ -22,4 +22,13 @@ const tiles = h => h.page.evaluate(() => [...document.querySelectorAll('[data-ri
   h = await open({ now: '2027-01-12T10:00:00', hash: '#today', token: true, settings: { goals: ['muscle'], rvFocus: { 5: 'mf:caffeine' } } }); await h.page.waitForTimeout(700);
   check('Today shows the picked mission with its exact line', /Mission this week Caffeine Curfew Finish your last coffee 9 hours or more before bed, every day this week\./i.test(await h.page.evaluate(() => (document.querySelector('#view .rvfocus') || {}).innerText?.replace(/\s+/g, ' ') || '')));
   check('no errors (Today)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+  // review on PR 273: a saved mission stays a tile after its goal is removed, and is never shown as typed text
+  h = await open({ now: '2027-01-10T10:00:00', hash: '#progress/review', token: true, settings: { goals: ['cardio'], rvFocus: { 5: 'mf:edge' } } }); await h.page.waitForTimeout(700);
+  t = await tiles(h);
+  check('a saved mission whose goal was removed still shows as a picked tile, and the own-goal box stays empty', t.includes('Edge Runner') && await h.page.evaluate(() => document.querySelector('[data-ri="10"] .on b')?.textContent === 'Edge Runner' && document.querySelector('[data-rifown]').value === ''), t);
+  await h.browser.close();
+  // review on PR 273: an adult's saved Caffeine Curfew is hidden on Today once a birth date makes them under 18 (Fuel 24A.20)
+  h = await open({ now: '2027-01-12T10:00:00', hash: '#today', token: true, settings: { goals: ['muscle'], rvFocus: { 5: 'mf:caffeine' }, dob: '2011-03-01', ageOk: { band: 'teen', guardian: true, at: '2026-12-18' } } }); await h.page.waitForTimeout(700);
+  check('under 18: a saved Caffeine Curfew does not show on Today', !(await h.page.evaluate(() => !!document.querySelector('#view .rvfocus'))));
+  await h.browser.close();
 })();
