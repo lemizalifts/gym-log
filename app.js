@@ -9821,7 +9821,7 @@ document.addEventListener("click", async ev => {
   if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = null; return render(); }
   const plan = b.dataset.act === "pbuse" ? pb && pb.plan : imp && imp.plan, out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
   b.disabled = true; b.textContent = "Saving…";
-  try { const warn = await writePlan(plan); if (b.dataset.act === "pbuse" && ["body", "power"].includes(pb.o.style) && !(settings.styles || []).includes(pb.o.style)) { settings.styles = [...(settings.styles || []), pb.o.style]; saveSettings(); } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { imp = null; location.hash = "#plan/week"; }, 900); }
+  try { const warn = await writePlan(plan); { const add = pb.o.style === "body" ? "body" : settings.trMode === "str" ? "power" : "" /* #283: built from the Strength card */; if (b.dataset.act === "pbuse" && add && !(settings.styles || []).includes(add)) { settings.styles = [...(settings.styles || []), add]; saveSettings(); } } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { imp = null; location.hash = "#plan/week"; }, 900); }
   catch (e) { out.textContent = e.msg || ("Could not save: " + (e.code || "error")); b.disabled = false; b.textContent = "Try again"; }
 }, true);
 /* ================= Block builder (roadmap 27 + 28) =================
@@ -10452,7 +10452,7 @@ const trInPlan = () => { const t = trType(), st = settings.styles || [];
   return t[0] === "lift" || t[0] === "cardio" || st.includes(t[1]); };
 const TR_EMPTY = {
   str: ["Strength training is heavy squat, bench press and deadlift work at low reps. Your logged squats, bench presses and deadlifts still count in Progress › SBD.", "The block builder uses 5 to 8 reps on the big lifts when your goal in Me › Profile is Get stronger without Build muscle.",
-    `<button type="button" class="btn full" data-act="trbuild" data-kit="full" data-sty="power">Open the block builder</button><a class="btn alt full" href="#progress/pl">See your SBD numbers</a>`],
+    `<button type="button" class="btn full" data-act="trbuild" data-kit="full">Open the block builder</button><a class="btn alt full" href="#progress/pl">See your SBD numbers</a>`],
   body: ["Calisthenics is training with your body weight: pull-ups, dips, push-ups and holds.", "The block builder can make a block with bodyweight exercises only.",
     `<button type="button" class="btn full" data-act="trbuild" data-kit="bw" data-sty="body">Build a bodyweight block</button>`],
   iron: ["Hybrid is lifting and running in one plan, for example for a fitness race.", "The app has no Hybrid screen yet. Your lifting is under Muscle and your runs are under Cardio, and a cardio plan sets your weekly minutes.",
@@ -10478,7 +10478,7 @@ const trSbdHtml = () => { if (settings.trMode !== "str" || !trInPlan()) return "
   const tot = have.length === 3 ? PL_KEYS.reduce((a, k) => a + D0[k].e1, 0) : 0, k0 = D0[plLift] ? plLift : have[0], o = D0[k0], tw = plN25(plLoadFor(o, o.e1, plReps, 10 - plRpe));
   return `<a class="sbdnow" href="#progress/pl"><span class="lab">Estimated max, kg</span><span class="g">${PL_KEYS.map(k => `<span><em>${PL_NAME[k]}</em><b class="num">${D0[k] ? plKg(D0[k].e1) : "–"}</b></span>`).join("")}<span class="t"><em>Total</em><b class="num">${tot ? plKg(tot) : "–"}</b></span></span><span class="tst">Next ${PL_NAME[k0].toLowerCase()} top set: ${plKg(tw)} kg × ${plReps}</span>${!D0.bench && benchUnpaused() ? `<span class="sub">${BENCH_TNG}</span>` : ""}</a>`; };
 const PROG_SUBS = [["overview", "Overview"], ["strength", "Strength"], ["pl", "SBD"], ["body", "Body"], ["review", "Review"]];
-const progSubs = () => settings.trMode === "str" && trInPlan() ? [PROG_SUBS[2], ...PROG_SUBS.filter(x => x[0] !== "pl")] : trCardio() ? [["cardio", "Cardio"], ...PROG_SUBS] : PROG_SUBS;
+const progSubs = () => settings.trMode === "str" ? [PROG_SUBS[2], ...PROG_SUBS.filter(x => x[0] !== "pl")] : trCardio() ? [["cardio", "Cardio"], ...PROG_SUBS] : PROG_SUBS;
 const planSubs = () => [["week", "Week"], ["program", "Program"], ["machines", "Exercises"], ["cardio", "Cardio"], ["build", "Build"]].filter(x => x[0] !== "cardio" || !trCardio());
 function progCardioView() {
   if (D.cardio === undefined) { loadCardio(); return `<section class="card"><p class="sub">Loading…</p></section>`; }

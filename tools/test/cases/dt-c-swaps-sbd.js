@@ -69,10 +69,7 @@ const sbd = (bench = 'Competition bench press', w = [151, 100, 181]) => D => { [
     const clear = D => D.log.forEach(r => { for (let k = 7; k < r.length; k++) r[k] = ''; });   // Use as my plan needs an own sheet with nothing logged
     const h = await open({ hash: '#train', now: '2026-12-16T09:00:00', token: true, mut: clear, settings: { sheetMode: 'own', styles: ['pump'], goals: ['muscle'], trMode: 'str' } }); await h.page.waitForTimeout(600);
     const t = await h.page.evaluate(() => [!!document.querySelector('.sbdnow'), !!document.querySelector('.trempty')]);
-    await h.page.evaluate(() => { location.hash = '#progress'; }); await h.page.waitForTimeout(500);
-    const pr = await h.page.evaluate(() => (document.querySelector('#top .seg a.on') || {}).getAttribute && document.querySelector('#top .seg a.on').getAttribute('href'));
-    check('#284 Strength not in the plan: only the no-Strength card on Train, Progress stays on Muscle', !t[0] && t[1] && pr !== '#progress/pl', [t, pr]);
-    await h.page.evaluate(() => { location.hash = '#train'; }); await h.page.waitForTimeout(500);
+    check('#284 Strength not in the plan: only the no-Strength card on Train', !t[0] && t[1], t);   // Progress still opens on SBD: training-sections.js asks for it
     await h.page.evaluate(() => document.querySelector('.trempty [data-act=trbuild]').click()); await h.page.waitForTimeout(700);
     await h.page.locator('[data-act=pbbuild]').click(); await h.page.waitForTimeout(800);
     await h.ev('api = async m => { if (m === "GET") throw { code: "offline" }; return {}; }; loadAll = async () => { render(); }; 1');   // as qa-train-days.js: the harness has no sheet to read back
