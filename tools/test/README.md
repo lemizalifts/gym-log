@@ -58,6 +58,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | desktop-train | D14 = DT1 + D2B notes: web Train side panel with setup, cue, sets/time/moved; compact gym question; Session tools link in the side bar |
 | program-folds | D22 = DP1: Program days fold (today open), no trend line, phone rows in 2 lines fit one screen, web table adds Muscles, Rest, Best e1RM, Next target |
 | cardio-week | D24 = DC3: Plan > Cardio opens with the plan and this week day by day (done, planned, leg day); hard cardio off leg days and the day before; Quick log second; web plan full width + 3 columns |
+| tt14 | TT14 (Training Types Part 4): skill ladders pass/demote/min weeks/gates, Hybrid countdown phases, Riegel range and marathon +5%, 110% cap, timer total time per format, Foundations and progression, gains-only text, no health words, wearable gate, Plan › Week run and cardio days, 320 px and PC |
 | today-me-web | Kyle 18 Dec web notes: rest-day Today in 2 wide columns with compact boxes (label left, 132 px box right); Me fills the page; PC wait screen centred with no side bar; phone unchanged |
 | phone-layout-switch | D0 option A: on a PC, Me > Look and feel > "Layout on this computer" keeps the phone layout (kept on that computer only, survives a reload); no row on a phone |
 | setup-steps | D27 = L2: the sheet setup wait lists the real steps (current one spins, finished ones ticked, real % on the plan step); updates in place; an error shows Try again |

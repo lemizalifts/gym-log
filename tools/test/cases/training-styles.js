@@ -97,13 +97,13 @@ const { open, check } = require("../lib.js");
   check("no page errors (setup again)", !r.errs.length, r.errs.slice(0, 3));
   await r.browser.close();
 
-  // ---- Calisthenics: a bodyweight plan with one skill hold a day
+  // ---- Calisthenics: a bodyweight plan; TT14A (Training Types 4.2) took the skill hold out of every session (skill block only for a picked skill)
   const p = await open({});
   const plan = JSON.parse(await p.ev('JSON.stringify((pl => ({ ses: pl.ses.map(s => s.ex.map(x => [x.name, eqOf(x.name), !!x.skill])), notes: pl.notes }))(pbBuild(Object.assign(pbDefaults(), { days: 4, exp: "int", mins: 60, kit: "bw", style: "body", lay: "" }))))'));
-  check("every Calisthenics day opens with a skill hold", plan.ses.every(s => s[0][2]), plan.ses.map(s => s[0][0]));
+  check("no Calisthenics day opens with a forced skill hold", plan.ses.every(s => !s.some(x => x[2])), plan.ses.map(s => s[0][0]));
   check("every exercise is bodyweight", plan.ses.every(s => s.every(x => x[1] === "bw")), plan.ses.flat().filter(x => x[1] !== "bw").map(x => x[0]));
-  check("each day has real work after the hold", plan.ses.every(s => s.length >= 4), plan.ses.map(s => s.length));
-  check("the plan says the hold reps are seconds", plan.notes.some(x => /seconds per hold/.test(x)));
+  check("each day has real work", plan.ses.every(s => s.length >= 3), plan.ses.map(s => s.length));
+  check("the plan points to the skill ladders on Train", plan.notes.some(x => /ladder step/.test(x)));
   const lift = JSON.parse(await p.ev('JSON.stringify((pl => pl.ses.map(s => [s.mins, s.ex.some(x => x.skill)]))(pbBuild(Object.assign(pbDefaults(), { days: 4, exp: "int", mins: 60, kit: "full", style: "power", lay: "" }))))'));
   check("other styles get no skill hold and no extra 8 minutes", lift.every(([m, sk]) => !sk && m <= 60), lift);
   await p.browser.close();
