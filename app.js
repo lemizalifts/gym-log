@@ -675,6 +675,27 @@ function queueOnto(d) {
         while (row.length <= c0 + j) row.push(""); row[c0 + j] = v; }); });
   }
 }
+/* #368: repair Tape rows that #366 damaged. That bug wrote [date, r1, r2, r3] to B:F, so C (site) holds reading 1 and
+   D:E hold readings 2-3, while F stays empty. Only rows with exactly that pattern are repaired: a date in B, a number in
+   C, D and E empty or numbers, F empty, and a site that the other weeks agree on for that position. Anything else
+   (hand edits) is left alone. */
+function tapeRepair() {
+  if (CV() || PRACTICE || !D || !D.tape) return;
+  const isN = x => /^\d{1,3}([.,]\d+)?$/.test(String(x ?? "").trim()), blank = x => String(x ?? "").trim() === "";
+  const k = [], seen = {}, votes = [];
+  D.tape.forEach((v, i) => { const w = v && !blank(v[0]) ? String(v[0]).trim() : null; k[i] = w == null ? -1 : (seen[w] = (seen[w] ?? -1) + 1);
+    const s = String(v?.[2] ?? "").trim(); if (k[i] >= 0 && s && !isN(s)) { const o = votes[k[i]] || (votes[k[i]] = {}); o[s] = (o[s] || 0) + 1; } });
+  const siteAt = j => { const e = Object.entries(votes[j] || {}).sort((a, b) => b[1] - a[1]); return e.length && (e.length === 1 || e[0][1] > e[1][1]) ? e[0][0] : ""; };
+  const data = [];
+  D.tape.forEach((v, i) => {
+    if (k[i] < 0 || blank(v[1]) || !isN(v[2]) || !(blank(v[3]) || isN(v[3])) || !(blank(v[4]) || isN(v[4])) || !blank(v[5])) return;
+    const site = siteAt(k[i]); if (!site) return;
+    const rd = [v[2], v[3], v[4]].map(x => blank(x) ? "" : String(x).trim().replace(",", ".")), r = TAPE0 + i;
+    v[2] = site; v[3] = rd[0]; v[4] = rd[1]; v[5] = rd[2]; data.push({ range: `Tape!C${r}:F${r}`, values: [[textSafe(site), ...rd]] });
+  });
+  if (data.length) { ls.set("gl.cache", D); enqueue(data); }
+  return data.length;
+}
 /* #360: a new row goes to the first free row of a tab. This device's copy can be old (the app stays open, the PC added a
    row meanwhile), so before it picks a free row it reads those rows again when online (4 s limit) and puts its own waiting
    writes back on them. No signal: the copy it has. */
@@ -707,7 +728,7 @@ async function loadAll(maySkip) {
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, sid: cvSid(), at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
   if (histWas) D.hist = histWas;
-  queueOnto(D);
+  queueOnto(D); tapeRepair();
   setTimeout(() => loadBlocks(), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
