@@ -2170,17 +2170,19 @@ const fmtRir = t => (Number.isInteger(t) ? t : t.toFixed(1)).toString();
    D extrapolated (expert reasoning). The key comes from the coach's own reason, so each rule maps to one section.
    Remote switch: "evidence" in switches.json turns the chips off. */
 const EVB = {
-  "1.3": ["Proximity to failure", "A", "Muscle growth improves as sets end closer to failure. Stopping 1 to 2 reps short grew muscle about as well as going to failure, with less fatigue. That is why each set has a reps-in-reserve target."],
-  "1.4": ["Load and rep range", "A", "Light and heavy loads grow muscle about the same when sets end near failure, from about 5 to 30 reps. When a machine has no heavier setting, more reps at RIR 0 to 1 still work. After 30 reps, a slower lowering and a pause in the stretch make the same load harder."],
-  "2.1": ["Range of motion", "A-B", "A full range of motion grows muscle at least as well as a short one. The app holds the load until you own the full rep, then adds load."],
-  "2.4": ["Exercise variation", "B", "Some variation helps all parts of a muscle grow. Keep 1 to 2 main lifts per muscle for 4 to 8 weeks. When a lift stops moving, a swap or a new rep range is a normal next step."],
-  "5.8": ["Sleep", "B-C", "Short sleep lowers muscle building in lab studies. Long-term trials on muscle growth are missing. The app holds the load while your sleep is short."],
-  "5.9": ["Stress outside the gym", "C-D", "Students under high stress gained less strength in one 12-week study. No trial has measured muscle growth, so this rule is an extrapolation."],
-  "6.2": ["Recovery markers", "B-C", "Your first working set is the best sign of recovery. One low session can be an off day. Reps that fall for 2 or more sessions are a reason to ease off."],
-  "6.5": ["Joint and tendon pain", "C", "Pain that settles within 24 hours is usually acceptable. Otherwise use a pain-free variant or a lighter load. Tendons adapt more slowly than muscle."],
-  "7.1": ["Progressive overload", "B", "Adding load and adding reps gave about the same muscle growth in trained people. The app adds one of the two when your last session left reps in the tank."],
-  "7.2": ["Deloads, breaks and time off", "B", "A lighter week or a short break does not cost muscle size. Size stays about the same for 2 to 3 weeks without training. A lighter week lets fatigue fall."]
+  "1.3": ["Proximity to failure", "A"],
+  "1.4": ["Load and rep range", "A"],
+  "2.1": ["Range of motion", "A-B"],
+  "2.4": ["Exercise variation", "B"],
+  "5.8": ["Sleep", "B-C"],
+  "5.9": ["Stress outside the gym", "C-D"],
+  "6.2": ["Recovery markers", "B-C"],
+  "6.5": ["Joint and tendon pain", "C"],
+  "7.1": ["Progressive overload", "B"],
+  "7.2": ["Deloads, breaks and time off", "B"]
 };
+/* the summaries load on first open (evb.json), to keep app.js small */
+let evbT = null;
 function evKey(co, x) {
   if (!co) return ""; if (co.none) return "1.3";
   const w = String(co.why || "");
@@ -2227,8 +2229,9 @@ function evThis(x) {
 }
 async function evSheet(k, x) {
   const e = EVB[k]; if (!e) return;
+  if (!evbT) evbT = await fetch("evb.json").then(r => r.ok ? r.json() : null).catch(() => null);
   if (x && !exev) exev = await fetch("exev.json").then(r => r.ok ? r.json() : null).catch(() => null); let el = $("evsheet"); if (!el) { el = document.createElement("div"); el.id = "evsheet"; el.className = "sheet"; document.body.append(el); }
-  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="evclose" aria-label="Close">✕</button><h2>The research</h2><span></span></div><div class="sheetbody">${x ? evThis(x) : ""}<section class="card">${x ? `<div class="nutlabel evwhy">Why the coach said this</div>` : ""}<div class="nutlabel">Hypertrophy Encyclopedia, section ${k}</div><h2>${esc(e[0])}</h2><p>${esc(e[2])}</p>${evKeyHtml(e[1])}<p class="sub">This is training information, not medical advice.</p><button type="button" class="btn alt full" data-act="evclose">Close</button></section></div>`;
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="evclose" aria-label="Close">✕</button><h2>The research</h2><span></span></div><div class="sheetbody">${x ? evThis(x) : ""}<section class="card">${x ? `<div class="nutlabel evwhy">Why the coach said this</div>` : ""}<div class="nutlabel">Hypertrophy Encyclopedia, section ${k}</div><h2>${esc(e[0])}</h2><p>${esc((evbT || {})[k] || "")}</p>${evKeyHtml(e[1])}<p class="sub">This is training information, not medical advice.</p><button type="button" class="btn alt full" data-act="evclose">Close</button></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=evsum],[data-act=evclose]"); if (!b) return; ev.stopImmediatePropagation();
