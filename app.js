@@ -3156,7 +3156,7 @@ async function writeLog(x, kind) {
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AV${x.r}`, values: [[x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   if (kind === "sets" && await mergeRemote(x)) return writeLog(x, "all");   // BS92: another device saved sets here first
-  cacheLog(x);
+  cacheLog(x); badgeCheck();
   const ok = await enqueue(data);
   if (ok) {
     try { const [v] = await getRanges([`Log!U${x.r}:W${x.r}`]); const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); } catch (_) {}
@@ -4418,7 +4418,7 @@ function streaks() {
 const BADGE_VER = 7;   // raise when badges are added, so ones already earned from old logs are recorded without a pop-up
 let bdQueue = [];
 function badgeCheck() {
-  if (!D || !rows.length) return;
+  if (!D || !rows.length || PRACTICE) return;
   // 1.123.0 (Kyle 16 Dec): strength scores were re-tuned, so Strength badges earned from the old scores are cleared once
   if (ls.get("gl.badgeVer", 0) < 5) { const strip = n => !/^(First muscle|Overall) /.test(n); ls.set("gl.badgesSeen", (ls.get("gl.badgesSeen", null) || []).filter(strip));
     ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(strip)); const w = ls.get("gl.badgeWhen", {}) || {}; Object.keys(w).forEach(n => { if (!strip(n)) delete w[n]; }); ls.set("gl.badgeWhen", w); }
