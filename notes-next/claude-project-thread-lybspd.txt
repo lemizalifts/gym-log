@@ -1,1 +1,1 @@
-When a machine has no heavier setting, tap Machine maxed out and the coach adds reps instead of weight.
+Set a machine's heaviest setting in its setup, and the coach adds reps instead of weight once you reach it.

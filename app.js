@@ -2144,7 +2144,8 @@ function coach(x) {
 /* top of a machine: the heaviest setting the person can load (settings.mtop, per machine key, in the machine's own unit).
    Kept in App settings, so it follows the person to a new phone. */
 const topOf = x => { const v = (settings.mtop || {})[mk(x)]; const n = v == null || v === "" ? null : num(v); return n > 0 ? n : null; };
-function setTop(x, v) { const m = Object.assign({}, settings.mtop || {}); if (v == null) delete m[mk(x)]; else m[mk(x)] = v; settings.mtop = m; saveSettings(); }
+function setTop(k, v) { const m = Object.assign({}, settings.mtop || {}); if (!(v > 0)) delete m[k]; else m[k] = v; settings.mtop = m; saveSettings(); }
+document.addEventListener("change", ev => { const k = ev.target.dataset?.mtop; if (k == null) return; ev.stopImmediatePropagation(); setTop(k, num(ev.target.value)); const c = ev.target.closest(".card[data-i]"); if (c) c.outerHTML = card(rows[+c.dataset.i], +c.dataset.i); }, true);
 function topCoach(x, top, hi) {
   // stage = how many sessions at the top reached 30 reps on set 1: 0 add reps, 1 slow lowering + pause in the stretch, 2 one side at a time
   const at = sessionsOf(x).filter(y => { const L = num(y.load); return L != null && L >= top; }),
@@ -2155,14 +2156,9 @@ function topCoach(x, top, hi) {
     : "Machine maxed · slow reps reached 30 too: one leg or one arm at a time";
   return { load: top, reps: stage === 0 ? Math.min(30, lo) : hi, t: 1, why, top: true };
 }
-/* Feedback 21 Dec: when the coach adds load, one tap says the machine has no heavier setting. Shown only on a coach line that
-   adds load, and on a machine at its top (to change it). Not on assisted machines or dumbbells. */
-function topLine(x, co) {
-  if (co.top) return `<div class="topline">Heaviest setting: ${esc(fmtL(mk(x), co.load))}. <button type="button" class="linkbtn" data-a="topx">Change</button></div>`;
-  const p = prevDone(x), L = p && num(p.load);
-  if (loggedSets(x) || !(L > 0) || assistK(x) || isDB(x) || !(co.load > L)) return "";
-  return `<div class="topline"><button type="button" class="linkbtn" data-a="topset" data-w="${L}">Machine maxed out at ${esc(fmtL(mk(x), L))}?</button></div>`;
-}
+/* Feedback 21 Dec (look C, Kyle 19:44): the heaviest setting is typed in the machine setup. The coach line names it, with a link to change it. */
+const topLine = (x, co) => co.top ? `<div class="topline">Heaviest setting: ${esc(fmtL(mk(x), co.load))}. <button type="button" class="linkbtn" data-a="msetup">Change</button></div>` : "";
+const topField = n => `<label>Heaviest<input inputmode="decimal" data-mtop="${esc(n)}" value="${(settings.mtop || {})[n] ?? ""}" placeholder="no limit"></label>`;
 const fmtRir = t => (Number.isInteger(t) ? t : t.toFixed(1)).toString();
 /* BS75 evidence chip (Kyle 18 Dec, decisions page: A). Each coach line gets one small chip that names the section of the
    Hypertrophy Encyclopedia (2026.2) behind it and its evidence grade. A tap opens a short plain summary.
@@ -2508,7 +2504,7 @@ function setupBox(x) {
   return `<div class="msetup"><div class="mq">${u ? "This machine" : "First time on this machine"}: how does it show the weight?</div>
     <div class="chips">${UNITS.map(([v, l]) => `<button type="button" data-a="munit" data-v="${v}" class="${u === v ? "on" : ""}">${l}</button>`).join("")}<button type="button" data-a="platetog">Plates I load</button></div>
     ${u && u !== "pin" ? `<div class="mq">Each pin adds how much?</div><div class="chips">${ch.map(v => `<button type="button" data-a="mstep" data-v="${v}" class="${m.step === v ? "on" : ""}">${v}${u === "num" ? "" : " " + u}</button>`).join("")}<input inputmode="decimal" data-a="mstepin" aria-label="Other step" placeholder="other" value="${m.step && !ch.includes(m.step) ? m.step : ""}"></div>` : ""}
-    ${u ? `<button type="button" class="btn alt" data-a="mdone">Done</button>` : ""}
+    <div class="mprof">${topField(mk(x))}</div><p class="sub">The coach never asks for more than the heaviest setting. It adds reps instead.</p>${u ? `<button type="button" class="btn alt" data-a="mdone">Done</button>` : ""}
     <p class="sub">You log the number the machine shows. Change this later in Plan › Exercises, or ${tapWord()} "Load" on this card.</p></div>`;
 }
 /* Machine setup (1.40.0, feedback item 10): each machine (movement > machine > setup) keeps its own seat / pad / handle
@@ -4355,6 +4351,7 @@ function machRowHTML(n) {
     stack && `<label>Unit<select data-pf="9">${UNITS.map(([v, l]) => `<option value="${v}" ${(mp.unit || "kg") === v ? "selected" : ""}>${v === "num" ? "Number" : v === "pin" ? "Pin" : l}</option>`).join("")}</select></label>`,
     !has("bw", "band") || stack || plates || has("free") ? `<label>Step<input inputmode="decimal" data-pf="3" value="${esc(raw[3] ?? "")}" placeholder="${has("free") ? "2" : "2.5"}"></label>` : "",
     plates && `<label>${has("bar") ? "Bar kg" : "Empty kg"}<input inputmode="decimal" data-pf="4" value="${esc(raw[4] ?? "")}" placeholder="${has("bar") ? "20" : "0"}"></label>`,
+    (stack || plates) && topField(n),
     isV && `<label>Gym<input type="text" data-pf="11" value="${esc(raw[11] ?? "")}" placeholder="optional"></label>`].filter(Boolean).join("");
   return `<div class="mrow" data-mname="${esc(normQ(n))}"><b>${esc(isV ? nice(base) + " · " + n.slice(base.length + VSEP.length) : nice(n))}</b>${isV ? `<p class="sub">Saved machine. Its own settings and coach history.</p>` : prog[n] ? `<input type="text" class="txt" data-mach="${esc(n)}" value="${esc(p.machine || "")}" placeholder="Machine, seat, settings">` : `<p class="sub">Swapped in. Seat and pin notes go in the card's Notes.</p>`}
     <div class="chips sm eqtags" data-eqkey="${esc(n)}">${EQTAGS.map(([t, l]) => `<button type="button" data-mtag="${t}" class="${T.includes(t) ? "on" : ""}" aria-pressed="${T.includes(t)}">${l}</button>`).join("")}</div>
@@ -5534,8 +5531,6 @@ document.addEventListener("click", async ev => {
     fRoll: f => { const t = b.dataset.t, v = t + b.dataset.v, had = f.includes(v), o = f.filter(z => !new RegExp("^" + t + "\\d").test(z)); return had ? o : [...o, v]; },
     ntv: f => { const v = "NT:" + b.dataset.v, had = f.includes(v); x._ntOpen = false; return [...f.filter(t => !/^NT:/.test(t)), ...(had ? [] : [v])]; },
     pv: f => [...f.filter(t => !/^P\d/.test(t)), ...(+b.dataset.v > 0 ? ["P" + b.dataset.v + (pl ? "@" + pl + (ps ? "-" + ps : "") : "")] : [])] };
-  if (a === "topset") { setTop(x, num(b.dataset.w)); rerender(); return; }
-  if (a === "topx") { setTop(x, null); rerender(); return; }
   if (a === "nt") { x._ntOpen = !x._ntOpen; keepTyped(cardEl, rerender, x); return; }
   if (a === "fF") { const fb = cardEl.querySelector(".fatbox"); fb.hidden = !fb.hidden; if (!fb.hidden) pbox.hidden = true; return; }
   if (a === "fP") { const fb = cardEl.querySelector(".fatbox"); if (fb) fb.hidden = true; pbox.hidden = !pbox.hidden; if (!pbox.hidden) pbox.classList.add("open"); return; }
