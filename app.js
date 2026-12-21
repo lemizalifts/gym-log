@@ -1102,6 +1102,7 @@ function field(i, f) {
   if (type === "time") v = String(v).slice(0, 5);
   const im = type === "int" ? "numeric" : (type === "text" || type === "time") ? "text" : "decimal";
   const extra = [];
+  if (col === "AC" && v !== "" && num(v) === sleepAutoOf(i).AC) extra.push(esc(SLEEP_NOTE));
   if (o.auto) { const a = dval(i, o.auto); if (a !== "") extra.push(`${o.autoL}: <b>${esc(col === "I" && wUnit() !== "kg" && num(a) != null ? bwTxt(num(a)) : a)}</b>`); }
   if (col === "Q" && v === "") extra.push(`<button type="button" class="linkbtn nocaf" data-act="nocaf">None</button>`);
   if (o.target) { const t = tgt(o.target); if (t !== "") extra.push(`${o.targetL || "Target"}: <b>${esc(isFinite(t) && String(t).trim() !== "" ? (+t).toLocaleString("en-GB") : t)}</b>`); }
@@ -1119,6 +1120,26 @@ function field(i, f) {
   }
   else ctl = `${o.signed ? `<div class="pmrow"><button type="button" class="pm" data-act="pm" data-for="${id}" aria-label="Change plus or minus">±</button>` : ""}<input id="${id}" inputmode="${im}" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">${o.signed ? "</div>" : ""}`;
   return `<div class="f ${type === "text" ? "wide" : "tile"}" data-col="${col}"><label for="${id}">${esc(label)}${col === "I" ? moWtArrow(i) : ""}${moGoalOn(col, v) ? MO_TICK : ""}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx">${extra.join(" · ")}</div></div>`;
+}
+/* Friend feedback 21 Dec: with no wearable, bedtime and wake time fill time in bed and hours of sleep. Hours of sleep is
+   time in bed minus 30 min (Recovery Encyclopedia 7.1: sleep is 30-60 min less than time in bed), so the short-night rule
+   gives the same answer from either box (under 6 h slept = under 6.5 h in bed, Part 8). A number the person typed is kept;
+   only an empty box or one this rule filled is changed. Wearable users keep their device numbers. */
+const SLEEP_EST = 0.5, SLEEP_NOTE = "Estimate: 30 min less than your time in bed. Change it if you know.", sleepAutoOf = i => ls.get("gl.sleepAuto", {})[dayKey(i)] || {};
+function sleepAuto(i) {
+  if (hasWearable()) return;
+  const tm = c => { const m = String(dval(i, c)).match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] + +m[2] / 60 : null; };
+  const b = tm("Z"), w = tm("AA"); if (b == null || w == null) return;
+  const tib = Math.round(((w - b + 24) % 24) * 100) / 100; if (!(tib >= 1 && tib <= 16)) return;
+  const all = ls.get("gl.sleepAuto", {}), k = dayKey(i), was = all[k] || {};
+  for (const [c, x] of [["AB", tib], ["AC", Math.round((tib - SLEEP_EST) * 100) / 100]]) {
+    const cur = num(dval(i, c)); if (cur != null && cur !== was[c]) continue;   // typed by the person: keep it
+    was[c] = x; if (cur === x) continue;
+    const fEl = document.querySelector(`.f[data-col="${c}"]`); queueCell(c, String(x), fEl);
+    if (fEl) { const h = fEl.querySelector("[data-hm=h]"), m = fEl.querySelector("[data-hm=m]"); if (h && m) { h.value = Math.floor(x); m.value = String(Math.round((x - Math.floor(x)) * 60)).padStart(2, "0"); }
+      if (c === "AC") { const fx = fEl.querySelector(".fx"); if (fx) fx.textContent = SLEEP_NOTE; } }
+  }
+  all[k] = was; ls.set("gl.sleepAuto", all);
 }
 /* fields you never use can be hidden (Me › Check-in fields); fields you skip for one day still count as done */
 const hiddenF = c => (calmMode() && CALM_F.includes(c)) || (settings.hideF || []).includes(c) || (!settings.source && !hasWearable() && WEAR_ONLY.includes(c));   // no wearable answer yet: wearable boxes stay hidden
@@ -1611,7 +1632,7 @@ async function refreshDailyRow(i) {
       if (f.length < 2) continue;
       const el = document.querySelector(`.f[data-col="${f[0]}"]`); if (!el) continue;
       if (f[3] === "ro") el.querySelector(".ro").textContent = dval(i, f[0]) || "–";
-      else if (f[4]?.auto) { const a = dval(i, f[4].auto); const fx = el.querySelector(".fx"); if (a !== "" && fx) fx.innerHTML = `${f[4].autoL}: <b>${esc(a)}</b>`; }
+      else if (f[4]?.auto) { const a = dval(i, f[4].auto); const fx = el.querySelector(".fx"); if (a !== "" && fx) fx.innerHTML = (f[0] === "AC" && num(dval(i, "AC")) === sleepAutoOf(i).AC ? esc(SLEEP_NOTE) + " · " : "") + `${f[4].autoL}: <b>${esc(a)}</b>`; }
     }
   } catch (_) {}
 }
@@ -5956,6 +5977,7 @@ document.addEventListener("change", async ev => {
     const H = num(h || "0"), Mi = num(m || "0");
     if (H == null || Mi == null || Mi > 59 || H > 24) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Hours 0–24, minutes 0–59"; return; }
     fEl.classList.remove("bad"); fx.classList.remove("bad"); const v = String(Math.round((H + Mi / 60) * 100) / 100);
+    if (el.dataset.col === "AC" && fx.textContent === SLEEP_NOTE && num(v) !== sleepAutoOf(tDay).AC) fx.textContent = "";   // typed over the estimate
     if (String(dval(tDay, el.dataset.col)) !== v) queueCell(el.dataset.col, v, fEl); return;
   }
   if (el.dataset.wu || el.dataset.ws) {   // SG1: body weight in lb, or st and lb -> kg in the sheet
@@ -5974,7 +5996,7 @@ document.addEventListener("change", async ev => {
     else if (type === "num" || type === "int") { if (v !== "" && num(v) == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Numbers only"; return; } if (v !== "") v = String(num(v)); }
     fx.classList.remove("bad"); fEl.classList.remove("bad");
     if (String(dval(tDay, el.dataset.col)) === v && !(el.dataset.col in pending)) return;
-    moGoalHit(fEl, el.dataset.col, dval(tDay, el.dataset.col), v); queueCell(el.dataset.col, v, fEl); return;
+    moGoalHit(fEl, el.dataset.col, dval(tDay, el.dataset.col), v); queueCell(el.dataset.col, v, fEl); if (el.dataset.col === "Z" || el.dataset.col === "AA") sleepAuto(tDay); return;
   }
   // me
   if (el.dataset.set === "coach" || el.dataset.set === "coachOwn") { settings[el.dataset.set] = coachCode(el.value); saveSettings(); render(); demoLibLoad(true); return; }
