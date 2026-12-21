@@ -32,5 +32,21 @@ const { open, check } = require('../lib.js');
   await h2.page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); }); await h2.page.waitForTimeout(800);
   const kept = await h2.ev(`({ start: isoDay(start), typed: document.querySelector('.card[data-i] [data-a=reps]').value })`);
   check('#364: reps typed but not saved stay on screen (no reload)', kept.typed === '9' && kept.start === b2, kept);
-  check('no errors', !h.errs.length && !h2.errs.length, [...h.errs, ...h2.errs].slice(0, 3)); await h.browser.close(); await h2.browser.close();
+  const back = async hh => { await hh.page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+    await hh.page.clock.fastForward(5 * 60000);
+    await hh.page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); }); await hh.page.waitForTimeout(800); };
+  // one-side reps (left/right boxes) typed but not saved: no reload
+  const h3 = await open({ now: '2026-12-21T09:00:00', hash: '#train', token: true }); await h3.page.waitForTimeout(500);
+  const b3 = await h3.ev(setup);
+  await h3.page.evaluate(() => { const k = document.querySelector('.card[data-i] [data-k]'); k.insertAdjacentHTML('beforeend', '<input data-a="repsL" value="7">'); });
+  await back(h3);
+  check('#364: one-side reps typed but not saved stay on screen (no reload)', await h3.ev('isoDay(start)') === b3, b3);
+  // a box has focus (nothing typed): the reload still redraws the screen
+  const h4 = await open({ now: '2026-12-21T09:00:00', hash: '#train', token: true }); await h4.page.waitForTimeout(500);
+  await h4.ev(setup); await h4.ev('cdLoading = true');   // keep the later cardio read from drawing the screen, so only the reload can
+  await h4.page.evaluate(() => { document.querySelectorAll('.card[data-i]').forEach(c => c.dataset.old = '1'); document.querySelector('.card[data-i] [data-a=reps]').focus(); });
+  await back(h4);
+  const r4 = await h4.ev(`({ start: isoDay(start), old: document.querySelectorAll('.card[data-old]').length })`);
+  check('#364: a box with focus does not stop the reloaded rows from showing', r4.start === '2027-01-04' && r4.old === 0, r4);
+  check('no errors', !h.errs.length && !h2.errs.length && !h3.errs.length && !h4.errs.length, [...h.errs, ...h2.errs, ...h3.errs, ...h4.errs].slice(0, 3)); await h.browser.close(); await h2.browser.close(); await h3.browser.close(); await h4.browser.close();
 })();
