@@ -6663,7 +6663,7 @@ const nz = v => { const n = num(v); return n == null ? "" : n; };
 const kgOf = (w, unit) => { const n = num(w); if (n == null) return ""; return Math.round((/lb/i.test(unit) ? n * LB : n) * 100) / 100; };
 // generic header names, lower case, without spaces or symbols
 const GEN = { date: /^(date|day|workoutdate|starttime|datetime|when)$/, ex: /^(exercise|exercisename|exercisetitle|movement|lift|name)$/, w: /^(weight|load|kg|weightkg|lbs|lb|weightlbs|weightlb|resistance)$/,
-  reps: /^(reps|rep|repetitions)$/, set: /^(set|sets|setorder|setindex|setno|setnumber)$/, rpe: /^(rpe)$/, rir: /^(rir|repsinreserve)$/, notes: /^(notes|note|comment|comments)$/, wo: /^(workout|workoutname|title|session)$/ };
+  reps: /^(reps|rep|repetitions|setsxreps|setsreps|setsandreps)$/, set: /^(set|sets|setorder|setindex|setno|setnumber)$/, rpe: /^(rpe)$/, rir: /^(rir|repsinreserve)$/, notes: /^(notes|note|comment|comments)$/, wo: /^(workout|workoutname|title|session)$/ };
 function histRows(text, unit) {   // -> {source, rows:[...HIST_HEAD order], err}
   const first = text.replace(/^﻿/, "").split(/\r?\n/)[0] || "", dl = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ";" : first.includes("\t") && !first.includes(",") ? "\t" : ",";
   const recs = parseCSV(text, dl), H = Object.keys(recs[0] || {}), has = k => H.includes(k), out = [];
@@ -6694,7 +6694,7 @@ function histGeneric(recs, H, unit, label, key0) {
   const wu = key.w && /lb/i.test(key.w) ? "lb" : unit, n = {};
   for (const r of recs) { const d = histDate(r[key.date]); if (!d || !r[key.ex]) continue; const k2 = d[0] + "|" + r[key.ex]; n[k2] = (n[k2] || 0) + 1;
     const rir = key.rir ? nz(r[key.rir]) : "";
-    out.push([d[0], d[1], label, key.wo ? r[key.wo] : "", r[key.ex], key.set ? (num(r[key.set]) || n[k2]) : n[k2], "normal", key.w ? kgOf(r[key.w], wu) : "", nz(r[key.reps]), key.rpe ? nz(r[key.rpe]) : "", rir, "", "", key.notes ? r[key.notes] : "", ""]); }
+    out.push([d[0], d[1], label, key.wo ? r[key.wo] : "", r[key.ex], key.set ? (num(r[key.set]) || n[k2]) : n[k2], "normal", key.w ? kgOf(r[key.w], wu) : "", nz(String(r[key.reps] ?? "").replace(/^\s*\d+\s*[x×]\s*/i, "")), key.rpe ? nz(r[key.rpe]) : "", rir, "", "", key.notes ? r[key.notes] : "", ""]); }
   return { source: label, rows: out };
 }
 // Library match: shared words, and the kit (barbell, dumbbell, cable, machine, smith) must not clash
@@ -6802,6 +6802,7 @@ async function importOwnTabs() {
     });
     if (!scan.length) return say(`No training tabs found. Tabs read: ${tabs.join(", ")}.`);
     if (scan.some(s => s.H.some(h => !s.map[h]))) { say("Match your columns…"); await askColumns(scan); }
+    else for (const s of scan) (settings.colMap = settings.colMap || {})[s.tab] = s.map;   // every header known: Plan › Import still needs the map
     const all = [], plans = [];
     for (const s of scan) {
       const key = {}; for (const [h, f] of Object.entries(s.map)) if (GEN[f] && !key[f]) key[f] = h;
@@ -6832,7 +6833,8 @@ function guessCol(vals) {
   const g = [];
   if (v.every(x => histDate(x))) g.push("date");
   if (nums.length === v.length) { const mx = Math.max(...nums); if (mx <= 10 && v.some(x => /\./.test(x))) g.push("rpe"); if (mx <= 5) g.push("rir", "set"); if (mx <= 30) g.push("reps"); if (mx > 5) g.push("w"); }
-  else if (all(/^\d+\s*[-–x×]\s*\d+$/)) g.push("reps");
+  else if (all(/^\d+\s*[-–x×]\s*\d+(\s*[-–]\s*\d+)?$/)) g.push("reps");   // 8-12, 3x10, 4x4-6
+  else if (v.filter(x => /^\d+(\.\d+)?\s*(kg|lb)s?\b/i.test(x)).length >= v.length / 2) g.push("w");   // 36kg, 35kg single, stack
   else if (v.some(x => /[a-z]{3,}/i.test(x))) g.push(v.some(x => x.split(/\s+/).length > 5) ? "notes" : "ex", "wo", "notes");
   return [...new Set(g)];
 }
@@ -9500,10 +9502,13 @@ document.addEventListener("click", ev => { if (moUpd.on && ev.target.closest("#s
 const PLAN_MAXROWS = 41, LOG_ROWS = 394, WDAYS = ["mon", "tue", "wed", "thu", "fri", "sat"];
 const SPREAD = { 1: [1], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6] };
 const GROUP_RE = [["Chest", /bench|chest|pec|fly|flye|dip|push.?up|incline|decline/i], ["Quads", /squat|leg press|lunge|leg ext|hack|split|step.?up|sissy/i],
-  ["Back", /row|pulldown|pull.?up|chin|lat\b|lats|pullover|t-bar/i], ["Hamstrings", /rdl|romanian|deadlift|leg curl|ham|good morning|nordic/i], ["Glutes", /hip thrust|glute|kickback|abduct/i],
+  ["Back", /row|pulldown|pull.?up|\bchin|lat\b|lats|pullover|t-bar/i], ["Hamstrings", /rdl|romanian|deadlift|leg curl|hamstring|\bham\b|good morning|nordic/i], ["Glutes", /hip thrust|glute|kickback|abduct/i],
   ["Shoulders", /shoulder|overhead press|ohp|military|lateral|delt|face pull|upright|arnold/i], ["Biceps", /curl|bicep/i], ["Triceps", /tricep|pushdown|skull|extension|jm press|close.?grip/i],
   ["Calves", /calf|calves/i], ["Abs", /crunch|\bab\b|abs|plank|leg raise|core|sit.?up/i]];
-const guessGroup = n => { const s = String(n); if (/leg curl/i.test(s)) return "Hamstrings"; if (/leg ext/i.test(s)) return "Quads"; return (GROUP_RE.find(([, re]) => re.test(s)) || ["Other"])[0]; };
+// the specific names first: "Hammer curl" is not hamstrings, "Incline curl" is not chest, "Calf press on leg press" is not quads
+const GROUP_PRE = [["Shoulders", /reverse fl|rear delt|face pull/i], ["Hamstrings", /leg curl|hamstring|\bham\b|glute.?ham|nordic|back ext|hyperext/i], ["Quads", /leg ext/i], ["Calves", /calf|calves/i],
+  ["Biceps", /curl|bicep/i], ["Triceps", /tricep|(?<!lat )pushdown|skull/i], ["Abs", /crunch|leg raise|\bab\b|plank|sit.?up/i], ["Glutes", /hip thrust|glute/i]];
+const guessGroup = n => { const s = String(n), p = GROUP_PRE.find(([, re]) => re.test(s)); if (p) return p[0]; return (GROUP_RE.find(([, re]) => re.test(s)) || ["Other"])[0]; };
 const STAGE_G = { Chest: 1, Quads: 2, Back: 3 };
 function planDays(sessions) {   // -> weekday number (1 = Mon) per session; with their own week: session order
   const to = trainOrder(sessions.length); if (to) return sessions.map((_, i) => Math.min(i, to.length - 1) + 1);
@@ -9594,12 +9599,14 @@ async function readPlanTabs() {
       if (wo || !cur) { const label = wo || tabs[k]; cur = sessions.find(s => s.name === label && s.tab === tabs[k]) || (sessions.push({ name: label, tab: tabs[k], ex: [] }), sessions[sessions.length - 1]); }
       if (!name || map[name] === "ex") continue;
       let sets = num(r[cSet]), reps = cReps >= 0 ? String(r[cReps] ?? "").trim() : "";
-      const sx = reps.match(/^(\d+)\s*[x×]\s*(\d+(?:\s*[-–]\s*\d+)?)$/i); if (sx && !sets) { sets = +sx[1]; reps = sx[2]; }
+      const sx = reps.match(/^(\d+)\s*[x×]\s*(\d+(?:\s*[-–]\s*\d+)?)$/i); if (sx) { sets = sets || +sx[1]; reps = sx[2]; }   // "4x4-6" with Sets 4 is 4 x 4-6, not 4 x "4x4-6"
+      if (/\d/.test(reps) || (cReps < 0 && sets)) cur.given = true;
       const rpe = cRpe >= 0 ? num(r[cRpe]) : null, rir = cRir >= 0 ? String(r[cRir] ?? "").trim() : rpe != null ? String(Math.max(0, Math.round(10 - rpe))) : "";
       cur.ex.push({ name, sets: Math.max(1, Math.min(REPS.length, Math.round(sets || 3))), reps: reps || "8-12", rir: rir || "1-2", group: guessGroup(name) });
     }
   });
-  const ses = sessions.filter(s => s.ex.length);
+  // a block with no sets or reps under a day label (a swap list, a muscle table below the plan) is not a training day
+  const ses = sessions.filter(s => s.ex.length && (s.given || !sessions.some(x => x.tab === s.tab && x.given)));
   if (!ses.length) return null;
   return { weeks: Array.from({ length: 9 }, (_, i) => ({ w: i + 1, deload: false, sessions: ses })) };
 }
