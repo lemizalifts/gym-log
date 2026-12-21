@@ -222,7 +222,7 @@ jobs:
     # Runs none of Claude's files: it applies the patch to a fresh main, refuses any change under .github/, pushes
     # the branch and opens a pull request (or, if Actions may not open pull requests here, an issue with the link).
     needs: flaky
-    if: always() && needs.flaky.result != 'skipped'
+    if: always() && needs.flaky.result != 'skipped' && github.event_name != 'pull_request'   # a label run keeps the fix as an artifact: its checkout holds the PR's own commits
     runs-on: ubuntu-latest
     permissions: { contents: write, pull-requests: write, issues: write }
     steps:
