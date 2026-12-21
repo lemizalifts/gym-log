@@ -8453,11 +8453,11 @@ document.addEventListener("input", ev => { const row = ev.target.closest(".tape"
 function saveTapeLocal() {
   const data = [], iso = isoDay(today0());   // BS80 + BS93: local day, not UTC (00:00-01:00 BST landed on the day before)
   document.querySelectorAll("#tapesheet .tape").forEach(row => {
-    const r = +row.dataset.tr, vals = [...row.querySelectorAll("input")].map(i => i.value.trim()), v = D.tape[r - TAPE0] || (D.tape[r - TAPE0] = []);
+    const r = +row.dataset.tr, vals = [...row.querySelectorAll("input")].map(i => { const t = i.value.trim().replace(",", "."); return /^\d{1,3}(\.\d+)?$/.test(t) && +t > 0 ? String(+t) : ""; }), v = D.tape[r - TAPE0] || (D.tape[r - TAPE0] = []);   // #366: numbers only (cm)
     while (v.length < 8) v.push("");
     if (vals.join("") === [v[3], v[4], v[5]].map(x => x ?? "").join("")) return;
     v[3] = vals[0]; v[4] = vals[1]; v[5] = vals[2]; if (!v[1] && vals.some(Boolean)) v[1] = iso;
-    data.push({ range: `Tape!B${r}:F${r}`, values: [[v[1], ...vals]] });
+    data.push({ range: `Tape!B${r}`, values: [[v[1]]] }, { range: `Tape!D${r}:F${r}`, values: [vals] });   // #366: C holds the site name
   });
   ls.set("gl.cache", D); return data;
 }
