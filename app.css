@@ -776,6 +776,7 @@ html[data-skin] .pm{border-radius:inherit}
 .set .lr{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .set .lr input{font-size:20px;padding:0}
 .tbtns{display:flex;gap:8px;align-items:center;flex:none}
+.avatar{position:relative}.avcog{position:absolute;right:-6px;bottom:-6px;width:21px;height:21px;border-radius:50%;background:var(--ink);color:var(--bg);border:2px solid var(--bg);display:grid;place-items:center;pointer-events:none}
 .fbbtn{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;padding:0}
 #fbsheet textarea{width:100%;margin-top:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px;font:16px/1.4 inherit;resize:vertical}
 #fbsheet .btn{margin-top:10px}
@@ -2085,19 +2086,9 @@ html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:no
 #bdtoast span{flex-direction:row;align-items:baseline;gap:6px;font-size:12px;line-height:1;overflow:hidden;text-overflow:ellipsis}
 #bdtoast b{font:700 10px/1 "Space Mono",ui-monospace,monospace;letter-spacing:.06em}
 
-/* TL14 (Kyle 18 Dec): phone Today = a row of progress rings, then the day as a timeline. Each step has one colour. */
+/* TL14 (Kyle 18 Dec): phone Today = the day as a timeline. Each step has one colour. */
 .c-morning{--sc:var(--cyan,#19D3DA)}.c-session{--sc:var(--orange,#FF5A1F)}.c-training{--sc:var(--pink,#FF2E7E)}.c-day{--sc:#E8A100}
-.tprog{max-width:640px;margin:0 auto 18px;padding:4px 2px 10px;border-bottom:2px solid var(--line)}
-.tprogr{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
-.tprogr>div{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
-.tprogr b{display:block;font-size:12px}.tprogr em{font-style:normal;font-size:11px;color:var(--mut)}
-.tring circle{fill:none;stroke-width:4;stroke:color-mix(in srgb,var(--sc,var(--ink)) 32%,transparent)}
-/* Kyle 20 Dec: with only two rings (a rest day) each ring sits beside its words, so the row is not two dots in empty space;
-   on the rest-day background the row sits on a card so the rings stand out from the dots */
-.tprogr.few{grid-auto-columns:auto;justify-content:center;gap:14px 34px}
-.tprogr.few>div{flex-direction:row;gap:10px;text-align:left}.tprogr.few b{font-size:14px}.tprogr.few em{font-size:12px}
-html.restday:not([data-skin]) .tprog{background:var(--card);border:2px solid var(--ink);border-radius:8px;box-shadow:4px 4px 0 var(--ink);padding:10px 12px}
-.tring circle+circle{stroke:var(--sc);stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+/* NX1 B (21 Dec): the ring row is gone; the timeline stays */
 .tline{position:relative;max-width:640px;margin:0 auto;padding-left:22px}
 .tline::before{content:"";position:absolute;left:6px;top:8px;bottom:20px;width:2px;background:var(--line)}
 .tnode{position:relative;padding-bottom:10px}
@@ -2107,7 +2098,7 @@ html.restday:not([data-skin]) .tprog{background:var(--card);border:2px solid var
 .tnode.now .ttime{color:var(--ink)}
 .tslot>*{margin-bottom:8px!important}
 .tslot>.plancard,.tslot>details.sec{border:2px solid var(--ink);box-shadow:4px 4px 0 var(--sc);border-radius:8px}
-.tslot>details.sec>summary{flex-wrap:wrap}.tslot>details.sec>summary{position:relative}.tslot>details.sec>summary .tick{position:absolute;width:1px;min-width:0;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}
+.tslot>details.sec>summary{flex-wrap:wrap}.tslot>details.sec>summary{position:relative}/* NX1 B (21 Dec): with the ring row gone, each box shows its own count again */
 .tnote{display:flex;align-items:center;gap:10px;flex:0 0 100%;margin:10px 0 -2px;padding:10px 0 0;border-top:1.5px solid var(--line);color:var(--ink);text-decoration:none;font-size:13.5px;line-height:1.3;font-weight:400}
 .plancard .tnote{grid-column:1/-1;width:100%;margin:10px 0 -4px}
 /* RW122 look B: the week goal, one line in #6CDA4B (bar on the left, light tint). #6CDA4B is 1.6:1 on the light card, so the text is ink.
@@ -2555,3 +2546,30 @@ body:has(.timer.on:not(.away)) .fpill{bottom:calc(var(--tabh) + 90px)}
 /* RW121 look B: the copy of a removed exercise card stays inside the card's own box while it dissolves */
 .crmb{position:fixed;z-index:4;overflow:hidden;pointer-events:none}
 .crmbp{position:absolute!important;left:0;margin:0!important;pointer-events:none}
+
+/* NX5 A (21 Dec): Me on the phone is a short grouped list; each row opens its own page */
+.memenu{max-width:640px;margin:0 auto 24px}
+.megh{font:700 13px/1 "Space Mono",ui-monospace,monospace;color:var(--mut);margin:18px 4px 8px;text-transform:uppercase;letter-spacing:.04em}
+.megrp{border:2px solid var(--ink);border-radius:12px;background:var(--card);overflow:hidden}
+.merow{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 14px;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
+.merow:first-child{border-top:0}
+.merow b{flex:1 1 auto;font-size:17px;font-weight:700}
+.merow span{flex:0 1 auto;color:var(--mut);font-size:14px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50%}
+.merow i{font-style:normal;color:var(--mut);font-size:20px}
+.merow:focus-visible{outline:3px solid var(--orange,#FF5A1F);outline-offset:-3px}
+html.mepg details.msec>summary{display:none}
+html.mepg details.msec{border:0;box-shadow:none;background:none}
+.meup{display:grid;place-items:center;flex:none;text-decoration:none;color:var(--ink);font:700 28px/1 Inter,sans-serif;margin-right:10px}
+html.mepg #top h1{font-size:clamp(20px,6vw,24px);line-height:1.05}
+
+/* NX3 A (21 Dec): page guide; the lit part is a hole in a dark layer, the card sits below it (or above near the bottom) */
+#guide{position:fixed;inset:0;z-index:2147483000}
+#guide .gspot{position:fixed;border-radius:12px;box-shadow:0 0 0 3px var(--orange,#FF5A1F),0 0 0 200vmax rgba(0,0,0,.6);pointer-events:none;transition:all .25s ease}
+#guide .gtip{position:fixed;left:12px;right:12px;max-width:420px;margin:0 auto;background:var(--card);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:4px 4px 0 var(--orange,#FF5A1F);padding:14px}
+#guide .gnum{font:700 13px/1 "Space Mono",ui-monospace,monospace;color:var(--mut)}
+#guide p{margin:6px 0 12px;font-size:17px;line-height:1.35}
+#guide .grow{display:flex;justify-content:space-between;gap:10px}#guide .grow .btn{min-height:44px;min-width:96px}
+@media (prefers-reduced-motion:reduce){#guide .gspot{transition:none}}
+.gdbtn{font:700 18px/1 Inter,sans-serif}
+/* NX3 A: while a session clock or a guest sits in the Train header, the ? button steps aside so the title keeps its room (RW94/95) */
+#top:has(.mo-clk,.mo-gstini) .gdbtn{display:none}

@@ -898,6 +898,7 @@ function render() {
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   if (PRACTICE && pracD && D !== pracD[+(route === "train")]) { D = pracD[+(route === "train")]; digest(); }
   if (route !== "today") document.documentElement.classList.remove("restday");
+  if (route !== "me") document.documentElement.classList.remove("mepg");   // NX5 A: the one-page Me style is for Me only
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
   if (route !== "train") trFoldSet(false);
   VIEWS[route](); trStyleAfter(); dkAfter();
@@ -908,8 +909,55 @@ function render() {
   if (ls.get("gl.steal", "")) { const t = ls.get("gl.steal", ""); ls.del("gl.steal"); setTimeout(() => openSteal(t), 300); }
   dskAfter();
   privCard(); holdHint(); holdNote();
-  rvAuto(); moIni();
+  rvAuto(); moIni(); guideAuto();
 }
+/* NX3 A (Kyle 21 Dec 13:02; a friend asked for a short guide on each page, with Skip). The first visit to Today, Train,
+   Progress and Plan dims the page and lights up one part at a time, with one sentence each. Skip or Done ends it, and it
+   does not come back by itself; the ? button next to settings plays it again at any time. Steps whose part is not on the
+   page are left out. */
+const GUIDES = {
+  today: [[".plancard", "This is today's session. Tap TRAIN to start it. Each set you log saves to your sheet."],
+    ['.tnode[data-node="morning"] details.sec, details.sec[data-sec="morning"]', "Answer the Morning questions after you wake. Your sleep and how you feel change the coach's advice for today."],
+    ['.tnode[data-node="day"] details.sec, details.sec[data-sec="day"]', "Fill in Food and day before bed. You can turn boxes on or off in Settings, under Check-in fields."],
+    ["#top .avatar", "Settings are here: your goals, targets, check-in boxes and more."], ["#top .gdbtn", "Tap ? to see this guide again."]],
+  train: [["#exstrip", "These are today's exercises. Tap one to go to it."], ["#deck .card[data-i]", "Each card is one exercise. Fill in each set as you do it, and it saves to your sheet."],
+    ["#top .avatar", "Settings are here."], ["#top .gdbtn", "Tap ? to see this guide again."]],
+  progress: [["#top .seg", "These tabs switch between the parts of Progress."], ["#view .recstrip", "Your records and new bests are here."], ["#top .gdbtn", "Tap ? to see this guide again."]],
+  plan: [["#top .seg", "These tabs switch between your week, your program, your machines and cardio."], ["#view .card", "Hold a day card to move it to another day."], ["#top .gdbtn", "Tap ? to see this guide again."]]
+};
+let guideOn = null;
+const guideSeen = () => ls.get("gl.guides", {}) || {};
+function guideAuto() {
+  if (!GUIDES[route] || guideSeen()[route] || guideOn || PRACTICE || !ls.get("gl.onboarded") || !D) return;
+  const r = route; setTimeout(() => { if (route === r && !guideOn && !guideSeen()[r] && !document.querySelector('#onboard:not([hidden]), #agegate, .sheet.on, dialog[open], [aria-modal="true"]:not(#guide)')) guideStart(r); }, 700);
+}
+function guideStart(r) {
+  const vis = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
+  const steps = (GUIDES[r] || []).map(([q, t]) => [document.querySelector(q), t, q]).filter(([el]) => vis(el)); if (!steps.length) return;
+  const all = guideSeen(); all[r] = 1; ls.set("gl.guides", all);   // seen once it opens, so it never traps anyone
+  const g = document.createElement("div"); g.id = "guide"; g.setAttribute("role", "dialog"); g.setAttribute("aria-modal", "true"); g.setAttribute("aria-label", "How this page works");
+  g.innerHTML = `<div class="gspot"></div><div class="gtip"><div class="gnum"></div><p></p><div class="grow"><button type="button" class="btn alt" data-g="skip">Skip</button><button type="button" class="btn" data-g="next">Next</button></div></div>`;
+  document.body.append(g); guideOn = { g, steps, k: 0, r };
+  g.addEventListener("click", ev => { const b = ev.target.closest("[data-g]"); if (!b) return; if (b.dataset.g === "skip" || guideOn.k >= guideOn.steps.length - 1) guideEnd(); else { guideOn.k++; guideShow(); } });
+  guideShow();
+}
+function guideShow() {
+  const { g, steps, k } = guideOn; if (!steps[k][0].isConnected) steps[k][0] = document.querySelector(steps[k][2]);   // a redraw replaced it
+  if (!steps[k][0]) { guideEnd(); return; }
+  const [el0, t] = steps[k], el = el0.matches("details") && el0.querySelector("summary") || el0, sp = g.querySelector(".gspot"), tip = g.querySelector(".gtip");
+  el.scrollIntoView({ block: "center", behavior: "instant" });
+  const b = el.getBoundingClientRect(), pad = 6, top = Math.max(4, b.top - pad), h = Math.min(innerHeight - 8, b.height + pad * 2);
+  Object.assign(sp.style, { left: Math.max(4, b.left - pad) + "px", top: top + "px", width: Math.min(innerWidth - 8, b.width + pad * 2) + "px", height: h + "px" });
+  g.querySelector(".gnum").textContent = `${k + 1} of ${steps.length}`; g.querySelector("p").textContent = t;
+  g.querySelector("[data-g=next]").textContent = k === steps.length - 1 ? "Done" : "Next";
+  const below = top + h + 12, th = tip.offsetHeight || 150;
+  tip.style.top = (below + th < innerHeight - 8 ? below : Math.max(8, top - th - 12)) + "px";
+  g.querySelector("[data-g=next]").focus({ preventScroll: true });
+}
+function guideEnd() { if (!guideOn) return; guideOn.g.remove(); guideOn = null; }
+addEventListener("keydown", ev => { if (guideOn && ev.key === "Escape") guideEnd(); });
+addEventListener("hashchange", guideEnd);
+addEventListener("resize", () => { if (guideOn) guideShow(); });
 /* YU1 (lab 3): the initials stamp into the avatar circle with a small press-down, once each time they change
    (and once on the first open), never on an ordinary render. */
 function moIni() {
@@ -942,7 +990,10 @@ const rvAutoLine = w => { const a = (ls.get("gl.rvauto", {}) || {})[w]; return a
 
 /* ================= shared header ================= */
 const initials = () => (settings.name || "Me").split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join("").toUpperCase();   // [...w]: an emoji is one character, not half of one
-const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" class="avatar" data-act="me" aria-label="Me and settings"><span class="mo-ini">${esc(initials())}</span></button></div>`;
+/* NX2 B (Kyle 21 Dec 13:02): a friend did not know the round letter button opens settings. A small cogwheel (8 teeth, not a
+   sun) sits on its corner. */
+const COG_BADGE = `<span class="avcog" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" fill-rule="evenodd" d="M20.4 12.8L23.1 14.3L21.4 18.2L18.5 17.4L17.4 18.5L18.2 21.4L14.3 23.1L12.8 20.4L11.2 20.4L9.7 23.1L5.8 21.4L6.6 18.5L5.5 17.4L2.6 18.2L0.9 14.3L3.6 12.8L3.6 11.2L0.9 9.7L2.6 5.8L5.5 6.6L6.6 5.5L5.8 2.6L9.7 0.9L11.2 3.6L12.8 3.6L14.3 0.9L18.2 2.6L17.4 5.5L18.5 6.6L21.4 5.8L23.1 9.7L20.4 11.2ZM15.3 12A3.3 3.3 0 1 0 8.7 12A3.3 3.3 0 1 0 15.3 12Z"/></svg></span>`;
+const avatarBtn = () => `<div class="tbtns"><button type="button" class="fbbtn" data-act="feedback" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>${GUIDES[route] ? `<button type="button" class="fbbtn gdbtn" data-act="guide" aria-label="How this page works">?</button>` : ""}<button type="button" class="avatar" data-act="me" aria-label="Me and settings"><span class="mo-ini">${esc(initials())}</span>${COG_BADGE}</button></div>`;
 /* feedback (roadmap 35): a note with the screen and version, appended to the Feedback tab; kept on the phone if offline */
 function screenName() { const r = (ls.get("gl.preview") ? "[preview] " : "") + route + (subRoute ? "/" + subRoute : ""); if (route === "train") { const x = (slides(dayRows(week, day))[curEx] || [])[0]; return r + " · " + (week === 0 ? "Intro" : "W" + week) + " " + day + (x ? " · " + nice(x.plain) : ""); } return r; }
 /* feedback kinds: pre-sorted so each report goes to the right fix (sent as the Kind column) */
@@ -1107,6 +1158,7 @@ function field(i, f) {
   if (type === "time") v = String(v).slice(0, 5);
   const im = type === "int" ? "numeric" : (type === "text" || type === "time") ? "text" : "decimal";
   const extra = [];
+  if (col === "AC" && v !== "" && num(v) === sleepAutoOf(i).AC) extra.push(esc(SLEEP_NOTE));
   if (o.auto) { const a = dval(i, o.auto); if (a !== "") extra.push(`${o.autoL}: <b>${esc(col === "I" && wUnit() !== "kg" && num(a) != null ? bwTxt(num(a)) : a)}</b>`); }
   if (col === "Q" && v === "") extra.push(`<button type="button" class="linkbtn nocaf" data-act="nocaf">None</button>`);
   if (o.target) { const t = tgt(o.target); if (t !== "") extra.push(`${o.targetL || "Target"}: <b>${esc(isFinite(t) && String(t).trim() !== "" ? (+t).toLocaleString("en-GB") : t)}</b>`); }
@@ -1124,6 +1176,25 @@ function field(i, f) {
   }
   else ctl = `${o.signed ? `<div class="pmrow"><button type="button" class="pm" data-act="pm" data-for="${id}" aria-label="Change plus or minus">±</button>` : ""}<input id="${id}" inputmode="${im}" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">${o.signed ? "</div>" : ""}`;
   return `<div class="f ${type === "text" ? "wide" : "tile"}" data-col="${col}"><label for="${id}">${esc(label)}${col === "I" ? moWtArrow(i) : ""}${moGoalOn(col, v) ? MO_TICK : ""}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx">${extra.join(" · ")}</div></div>`;
+}
+/* Friend feedback 21 Dec: with no wearable, bedtime and wake time fill time in bed and hours of sleep. Hours of sleep is
+   time in bed minus 30 min (Recovery Encyclopedia 7.1: sleep is 30-60 min less than time in bed), so the short-night rule
+   gives the same answer from either box (under 6 h slept = under 6.5 h in bed, Part 8). A number the person typed is kept;
+   only an empty box or one this rule filled is changed. Wearable users keep their device numbers. */
+const SLEEP_EST = 0.5, SLEEP_NOTE = "Estimate: 30 min less than your time in bed. Change it if you know.", sleepAutoOf = i => ls.get("gl.sleepAuto", {})[dayKey(i)] || {};
+function sleepAuto(i) {
+  if (hasWearable()) return;
+  const tm = c => { const m = String(dval(i, c)).match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] + +m[2] / 60 : null; };
+  const b = tm("Z"), w = tm("AA"), all = ls.get("gl.sleepAuto", {}), k = dayKey(i), was = all[k] || {};
+  const tib = b == null || w == null ? null : Math.round(((w - b + 24) % 24) * 100) / 100, ok = tib >= 1 && tib <= 16;   // no usable times: empty what this rule filled
+  for (const [c, x] of [["AB", ok ? tib : null], ["AC", ok ? Math.round((tib - SLEEP_EST) * 100) / 100 : null]]) {
+    const cur = num(dval(i, c)); if (cur != null && cur !== was[c]) continue;   // typed by the person: keep it
+    if (x == null) delete was[c]; else was[c] = x; if (cur === x) continue;
+    const fEl = document.querySelector(`.f[data-col="${c}"]`); queueCell(c, x == null ? "" : String(x), fEl);
+    if (fEl) { const h = fEl.querySelector("[data-hm=h]"), m = fEl.querySelector("[data-hm=m]"); if (h && m) { h.value = x == null ? "" : Math.floor(x); m.value = x == null ? "" : String(Math.round((x - Math.floor(x)) * 60)).padStart(2, "0"); }
+      if (c === "AC") { const fx = fEl.querySelector(".fx"); if (fx) fx.textContent = x == null ? "" : SLEEP_NOTE; } }
+  }
+  all[k] = was; ls.set("gl.sleepAuto", all);
 }
 /* fields you never use can be hidden (Me › Check-in fields); fields you skip for one day still count as done */
 const hiddenF = c => (calmMode() && CALM_F.includes(c)) || (settings.hideF || []).includes(c) || (!settings.source && !hasWearable() && WEAR_ONLY.includes(c));   // no wearable answer yet: wearable boxes stay hidden
@@ -1212,7 +1283,7 @@ function viewToday() {
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
   let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${isToday && !(p && p.pre) ? restCardioLine() : ""}${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Short session on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use a short session</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
     ${tl ? "" : `<div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>`}${isToday && pcode && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
-  const lead = privacyLine() + (isToday ? dobLine() : "") + pracOffer() + (isToday && !(p && p.pre) ? greetLine() + moGhost(i) : "");   // BS73: offered once, on first use. TD1 (lab 2): greeting
+  const lead = privacyLine() + (isToday ? dobLine() : "") + pracOffer() + (isToday && !(p && p.pre) ? (tl ? "" : greetLine()) + moGhost(i) : "");   // BS73: offered once, on first use. TD1 greeting; NX1 B (Kyle 21 Dec): not on the phone, Today was too busy there (the PC headline D36 stays)
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
     <div class="ready">Your first session is ${esc(fmtDate(start))}. Until then there is nothing to do. Look around, and log a check-in below if you like.</div></div></div></section>`;
   const notes = todayNotes(i, isToday), noteRows = k => tl ? notes.rows.filter(x => x[0] === k).map(tnoteRow).join("") : "";
@@ -1223,7 +1294,7 @@ function viewToday() {
   if (isToday && wk) planH += rvFocusLine(+wk);   // D37 RI10: the focus picked in the Sunday review
   for (const [key, title, sub0] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;
-    const sub = key === "morning" && calmMode() ? (hasWearable() ? "Recovery, sleep, how you feel" : "Sleep, how you feel") : key === "day" && calmMode() ? "Protein, steps, check-out" : hasWearable() ? sub0 : key === "training" ? "How the session went" : key === "day" ? "Food, steps, check-out" : sub0;   // nothing to train before the first session or on a rest day
+    const sub = key === "morning" && calmMode() ? (hasWearable() ? "Recovery, sleep, how you feel" : "Sleep, how you feel") : key === "day" && calmMode() ? "Protein, steps, check-out" : hasWearable() ? sub0 : key === "morning" ? "Weight, sleep, how you feel" : key === "training" ? "How the session went" : key === "day" ? "Food, steps, check-out" : sub0;   // nothing to train before the first session or on a rest day
     const [n, tot] = secCount(i, key);
     if (tl && key === "morning" && !nightAuto.has(dayKey(i)) && sigOff(i) && !markOf(i).none) { nightAuto.add(dayKey(i)); secOpened.add(dayKey(i) + "|morning"); }
     h = `<details class="sec" data-sec="${key}" ${(!tl && (key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (tl && secOpened.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span>${noteRows(key)}</summary><div class="secbody">`;
@@ -1247,12 +1318,10 @@ function viewToday() {
   if (!tl) h = lead + planH + SECS.map(([k]) => secH[k] || "").join("");
   else {
     const nowK = !isToday ? "" : hr < 11 ? "morning" : hr < 19 ? "session" : "day";
-    const ring = (k, label, n, tot, txt) => `<div class="c-${k}">${tRing(n, tot)}<span><b>${label}</b><em>${txt || n + " of " + tot}</em></span></div>`;
-    const rings = [secH.morning ? ring("morning", "Morning", ...secCount(i, "morning")) : "", pcode ? ring("session", "Session", sdone ? 1 : 0, 1, sdone ? "Done" : "To do") : "", secH.training ? ring("training", "Training", ...secCount(i, "training")) : "", secH.day ? ring("day", "Food", ...secCount(i, "day")) : ""].join("");
+    /* NX1 B (Kyle 21 Dec 13:02, a friend found Today busy): the ring row above the timeline is gone; it showed the same four counts as the timeline */
     const fin = k => k === "session" ? (pcode ? sdone : allDone) : (([n, t]) => t > 0 && n === t)(secCount(i, k));   // Kyle 19 Dec: a step's dot is filled when that step is done, hollow until then
     const node = (k, time, body) => body ? `<div class="tnode c-${k}${k === nowK ? " now" : ""}${fin(k) ? " done" : ""}" data-node="${k}"><div class="tdot"></div><div class="ttime">${time}${k === nowK ? " · now" : ""}</div><div class="tslot">${body}</div></div>` : "";
-    h = lead + `<div class="tprog" role="img" aria-label="Today's progress: ${parts.filter(q => q[1]).length} of ${parts.length} parts done"><div class="tprogr${(rings.match(/class="c-/g) || []).length < 3 ? " few" : ""}">${rings}</div></div>
-      <div class="tline">${node("morning", "Morning", secH.morning)}${node("session", pcode ? "Session" : "Plan", planH)}${node("training", "After the session", secH.training)}${node("day", "Evening", (secH.day || "") + notes.card)}</div>`;
+    h = lead + `<div class="tline">${node("morning", "Morning", secH.morning)}${node("session", pcode ? "Session" : "Plan", planH)}${node("training", "After the session", secH.training)}${node("day", "Evening", (secH.day || "") + notes.card)}</div>`;
   }
   $("view").innerHTML = h; wkGoalPop();
   if (isToday && allDone && ls.get("gl.dayDone") !== t0.toDateString()) { ls.set("gl.dayDone", t0.toDateString()); setTimeout(() => { dayStamp(); celebrate(document.querySelector(".plancard"), 46, true); }, 350); }
@@ -1566,12 +1635,11 @@ function todayNotes(i, isToday) {
   if (rw >= 1 && (rd === 6 || rd === 0)) rvc = reviewDayCard(rw);   // D19 = DVD (Kyle 18 Dec, phone): compact Sunday review card
   if (settings.source === "Whoop" && dval(i, "U") === "") out.push(["morning", "whoop", "Import last night's Whoop data", "Fills sleep and recovery for today.", "#me/wear"]);
   const prs = rows.filter(x => loggedSets(x) && isPR(x) && tkey(x) >= (planFor(today0())?.week || 0) * 10 - 10);
-  if (prs.length) out.push(["session", "pr", prs.length + " new best" + (prs.length > 1 ? "s" : "") + " recently", "Tap to view them.", "#progress/strength"]);
+  // NX1 B (Kyle 21 Dec): the "N new bests recently" line left the phone Today (too busy); the PC keeps it
+  if (prs.length && document.documentElement.classList.contains("dsk")) out.push(["session", "pr", prs.length + " new best" + (prs.length > 1 ? "s" : "") + " recently", "Tap to view them.", "#progress/strength"]);
   return { rows: out, card: rvc };
 }
 const tnoteRow = ([, k, t, d, href]) => `<a class="tnote n-${k}" href="${href}"><span><b>${esc(t)}</b><em>${esc(d)}</em></span><i aria-hidden="true">›</i></a>`;
-/* TL14: a progress ring. The track is grey; the arc takes the colour of its step (CSS --sc). */
-const tRing = (n, tot, sz = 30) => { const r = sz / 2 - 4, c = 2 * Math.PI * r; return `<svg class="tring" width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" aria-hidden="true"><circle cx="${sz / 2}" cy="${sz / 2}" r="${r}"/><circle cx="${sz / 2}" cy="${sz / 2}" r="${r}" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - (tot ? Math.min(1, n / tot) : 0))).toFixed(2)}" transform="rotate(-90 ${sz / 2} ${sz / 2})"/></svg>`; };
 /* D19 = DVD: the Sunday review as one compact card on Today. Steps go to pages the app has now. "Next week's sets" is done
    when every group has ADD, HOLD or CUT; the other steps count as done once opened from this card (gl.rvsteps). */
 // #268: a week with a suggestion, index, decision or note has something to review; an empty week shows one sentence
@@ -1616,13 +1684,11 @@ async function refreshDailyRow(i) {
       if (f.length < 2) continue;
       const el = document.querySelector(`.f[data-col="${f[0]}"]`); if (!el) continue;
       if (f[3] === "ro") el.querySelector(".ro").textContent = dval(i, f[0]) || "–";
-      else if (f[4]?.auto) { const a = dval(i, f[4].auto); const fx = el.querySelector(".fx"); if (a !== "" && fx) fx.innerHTML = `${f[4].autoL}: <b>${esc(a)}</b>`; }
+      else if (f[4]?.auto) { const a = dval(i, f[4].auto); const fx = el.querySelector(".fx"); if (a !== "" && fx) fx.innerHTML = (f[0] === "AC" && num(dval(i, "AC")) === sleepAutoOf(i).AC ? esc(SLEEP_NOTE) + " · " : "") + `${f[4].autoL}: <b>${esc(a)}</b>`; }
     }
   } catch (_) {}
 }
 function updateSecTicks() {
-  document.querySelectorAll(".tprogr > [class^=c-]").forEach(c => { const k = c.className.slice(2); if (!["morning", "training", "day"].includes(k)) return;
-    const [n, t] = secCount(tDay, k), sv = c.querySelector("svg.tring"), em = c.querySelector("em"); if (sv) sv.outerHTML = tRing(n, t); if (em) em.textContent = n + " of " + t; });
   document.querySelectorAll(".tline > .tnode").forEach(nd => { const k = nd.dataset.node; if (k === "session") return; const [n, t] = secCount(tDay, k); nd.classList.toggle("done", t > 0 && n === t); });
   document.querySelectorAll("details.sec").forEach(d => { const [n, t] = secCount(tDay, d.dataset.sec); const tk = d.querySelector(".tick"), was = tk.classList.contains("ok"); tk.textContent = n + "/" + t; tk.classList.toggle("ok", n === t); if (!was && n === t && t > 0) secFold(d); });
 }
@@ -3692,7 +3758,10 @@ function rvMissionNow(f, wk) {
 document.addEventListener("click", ev => {
   const m = ev.target.closest("[data-rimiss]"), f = ev.target.closest("[data-rifoc]"), wb = ev.target.closest("[data-riwk]");
   if (m) { const o = settings.rvMiss = Object.assign({}, settings.rvMiss), k = m.dataset.rimiss; if (o[k] === m.dataset.v) delete o[k]; else o[k] = m.dataset.v; saveSettings(); render(); }
-  else if (f) { const o = settings.rvFocus = Object.assign({}, settings.rvFocus), k = f.dataset.rifoc; if (o[k] === f.dataset.v) delete o[k]; else o[k] = f.dataset.v; saveSettings(); render(); }
+  else if (f) { const o = settings.rvFocus = Object.assign({}, settings.rvFocus), k = f.dataset.rifoc; if (o[k] === f.dataset.v) delete o[k]; else { o[k] = f.dataset.v;
+      const need = { "mf:fibre": ["O"], "mf:caffeine": ["Q", "R"] }[f.dataset.v];   // NX4 C: a mission turns on the boxes it reads
+      if (need) settings.hideF = (settings.hideF || []).filter(c => !need.includes(c)); }
+    saveSettings(); render(); }
   else if (wb) { pWeek = +wb.dataset.riwk; render(); scrollTo(0, 0); }
 });
 function viewProgress() {
@@ -4560,7 +4629,7 @@ function regionPlan(w) {
 /* ================= ME =================
    Grouped sections with a sticky search (the jump bar went in 1.18.0: all sections fit on about one screen when closed). Sections start closed; the open ones are kept on this phone.
    Search hides every row whose text (or data-k words) does not hold all the typed words. */
-const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["patch", "Patch Notes"], ["coachlog", "Coach changes"], ["practice", "Practice session"], ["sheetchk", "Sheet check"], ["app", "App and account"], ...(!isOwnSheet() ? [["friends", "Friends' feedback"]] : [])];
+const ME_SECS = [["profile", "Profile and goals"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import, export, delete"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["patch", "Patch Notes"], ["coachlog", "Coach changes"], ["practice", "Practice session"], ["sheetchk", "Sheet check"], ["app", "App and account"], ...(!isOwnSheet() ? [["friends", "Friends' feedback"]] : [])];
 let meOpen = new Set(ls.get("gl.meOpen", [])), meSubDone = "", meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
 /* RW80 (Kyle 19 Dec): a profile card at the top of You. No level: the app has none. Three counts and the block week. */
 function meCard() {
@@ -4573,7 +4642,13 @@ function meCard() {
     <div class="kpis"><div class="kpi"><div class="v">${sessions}</div><div class="l">Sessions</div></div><div class="kpi"><div class="v">${run}</div><div class="l">Full weeks in a row</div></div><div class="kpi"><div class="v">${bests}</div><div class="l">Bests this block</div></div></div>
     ${cur >= 1 && mw >= 1 ? `<div class="mcb"><span>This block</span><i><b style="width:${Math.round(Math.min(1, cur / mw) * 100)}%"></b></i><span>Week ${cur} of ${mw}</span></div>` : ""}</section>`;
 }
-const meSec = (id, sub, body) => `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
+/* NX5 A (Kyle 21 Dec 13:02: "settings way too cluttered ... long scrolls"). On the phone, Me opens as a short list in four
+   groups; each row opens its own page (#me/<id>) with a back arrow. Search still looks through every setting. The PC keeps
+   its side bar, which already shows one group at a time. */
+const ME_GROUPS = [["Your training", ["profile", "targets", "fields", "gyms"]], ["App", ["look", "access", "wear", "quick"]], ["Help and news", ["practice", "patch", "coachlog", "demos", "friends"]], ["Data and account", ["import", "sheetchk", "app"]]];
+let meSubs = {};
+const meTitle = id => (ME_SECS.find(x => x[0] === id) || [, id])[1];
+const meSec = (id, sub, body) => (meSubs[id] = sub, "") + `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
 const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
 const chipsRow = (set, opts, cur) => `<div class="chips eq" style="--n:${opts.length}" data-set="${set}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(cur) === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
 /* GC16 coach patch notes (Kyle 17 Dec 22:11 ✅): a plain list of coach rule changes in Me > Coach changes, with a dot
@@ -4596,6 +4671,7 @@ const verNum = v => String(v).split(".").reduce((a, x) => a * 1000 + (parseInt(x
    Me > Patch Notes: newest first, grouped by day, one plain sentence or two per change. A dot shows until it is opened.
    Add a line here only for a change a user would notice. Coach rule changes stay in Me > Coach changes (GC16). */
 const PATCH_NOTES = [   // [version, date, note]: newest first; one short sentence (Kyle 18 Dec: less text, clearer)
+  ["1.252.0", "2026-12-21", "Today is simpler, settings open as four short groups with a cog on the settings button, each page has a short guide, and your bedtime and wake time fill in your sleep when you have no wearable."],
   ["1.251.0", "2026-12-21", "You can now pick an Excel, .ods or CSV file at setup, or upload one from your phone, and Me › Import reads Excel files."],
   ["1.250.1", "2026-12-21", "Hide weight and calories now also hides body measurements and progress photos."],
   ["1.250.0", "2026-12-21", "12 new weekly missions, such as Caffeine Curfew and Engine Builder, show by the goals you picked."],
@@ -4672,7 +4748,7 @@ const PATCH_NOTES = [   // [version, date, note]: newest first; one short senten
 ];
 // Kyle 19 Dec 14:52: the Summary groups the notes by what a user does. Rewrite it at each release that adds a user-visible note.
 const PATCH_SUM = [
-  "Today: four progress rings, your day as a timeline, and Paste stats, with a prompt to copy into Whoop or another watch app.",
+  "Today: your day as a timeline with a count in each box, a short guide on each page that the ? button shows again, and Paste stats, with a prompt to copy into Whoop or another watch app.",
   "Train: your finish time, Remove a set and Add a set, a Plan done bar with a coach pick after your last set, pick your training type, such as Lifting, Strength or Cardio, by holding the Train tab on a phone or from the bar on a computer, a rest timer with +15 and -15 s, Retry on a set that did not save, and the research behind each exercise and each coach line.",
   "Progress: hard sets per muscle this week, your records in one strip, and 14 review cards on your week.",
   "Plan: your days as cards that you hold to move, and plans for Sport and Mobility goals.",
@@ -4753,11 +4829,14 @@ function privCard() {
 }
 const pracOffer = () => !featOn("practice") || PRACTICE || ls.get("gl.practiceAsked") || !ls.get("gl.onboarded") || (D?.log || []).some(r => (r[8] || "") !== "") ? "" :
   `<section class="card pracoffer"><h2>Do you want a guided practice session?</h2><p class="sub">It shows how to log a set, rest, swap and finish, with light weights. Nothing is saved to your sheet.</p><div class="ssbtns"><button type="button" class="btn" data-act="pracgo">Start practice</button><button type="button" class="btn alt" data-act="pracno">No thanks</button></div></section>`;
+const mePhone = () => !document.documentElement.classList.contains("dsk");
+const mePage = () => mePhone() && ME_SECS.some(x => x[0] === subRoute) ? subRoute : "";   // NX5 A: one group on its own page
 function viewMe() {
+  meSubs = {};
   // a link such as #me/wear opens its section once when you arrive; a later redraw (Refresh, weight saved) keeps what you opened
   if (ME_SECS.some(x => x[0] === subRoute) && meSubDone !== subRoute) { meSubDone = subRoute; if (!meOpen.has(subRoute)) { meOpen = new Set([subRoute]); ls.set("gl.meOpen", [subRoute]); } }
   const email = ls.get("gl.email", "");
-  $("top").innerHTML = `${auroraHead()}<div class="wrap"><div class="tr"><div class="ttl"><h1>Me</h1><div class="sub">${esc(settings.name || "")} · ${esc(email || "Signed in with Google")}</div></div><button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div>
+  $("top").innerHTML = `${auroraHead()}<div class="wrap"><div class="tr">${mePage() ? `<a class="iconbtn meup" href="#me" aria-label="Back to settings">‹</a>` : ""}<div class="ttl"><h1>${mePage() ? esc(meTitle(mePage())) : "Me"}</h1><div class="sub">${mePage() ? "Settings" : `${esc(settings.name || "")} · ${esc(email || "Signed in with Google")}`}</div></div><button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div>
     <div class="msearch"><input id="meQ" type="search" class="txt" placeholder="Search settings" autocomplete="off" enterkeyhint="search" value="${esc(meQ)}" aria-label="Search settings"></div></div>`;
   const src = settings.source, wh = WEAR_HOW[src], hid = (settings.hideF || []).length, skin = (SKINS[settings.skin || "nut"] || ["Nut"])[0];
   let h = meSec("profile", esc(settings.name || "Name, body, goals"), `
@@ -4792,12 +4871,12 @@ function viewMe() {
       <div class="fx">${how(wh.get, "How to get the zip")}</div><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>`
     : src && src !== "None" ? `<div class="f" data-k="import sync csv export file ${esc(src)} sleep hrv steps"><label>Import a data file<span class="u">Any CSV or zip export. The app finds the date, sleep, HRV, resting heart rate and steps columns. Keeps what you typed.</span></label><label class="btn alt">Choose file<input id="whoopFile" type="file" accept=".zip,.csv,.tsv,.txt,.json" hidden></label>
       <div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>` : !src ? `<p class="fx mrow">Pick yours to see how to import its data.</p>` : ""}
-    <div class="f" data-k="delete my data remove account erase gdpr"><label>Delete my Gym Nut data<span class="u">Downloads an export first, then deletes the tabs the app added to your sheet, ends the app's access to your Google account and clears this phone. Your training sheet stays in your Google Drive.</span></label><button type="button" class="btn alt" data-act="deleteall">Delete</button></div>
-    <div class="f" data-k="export everything download all data zip backup strong hevy"><label>Export everything<span class="u">One zip file: your sets in the Strong CSV format (Hevy and others import it), your daily data, and every setting and note kept on this phone.</span></label><button type="button" class="btn alt" data-act="exportall">Export</button></div>
-    <div class="f" data-k="export csv download daily data backup"><label>Export your daily data<span class="u">One CSV file, a row a day. It opens in any spreadsheet, and this app can read it back.</span></label><button type="button" class="btn alt" data-act="dailycsv">Download CSV</button></div>
     ${src && src !== "None" ? `<div class="f" data-k="new device changed wearable watch ring strap baseline normal"><label>New device?<span class="u">${settings.wearSince ? `Your HRV and resting heart rate normal starts again from ${esc(settings.wearSince)}. It takes about 3 weeks.` : "Devices measure in different ways. Tap this on the day you change, and your HRV and resting heart rate normal starts again."}</span></label>${settings.wearSince ? `<button type="button" class="btn alt" data-rec="wearnew" data-v="0">Undo</button>` : `<button type="button" class="btn alt" data-rec="wearnew" data-v="1">I changed my device today</button>`}</div>` : ""}`);
   h += meSec("demos", myRole() === "admin" ? "Admin" : myRole() === "coach" ? "Coach · " + esc(myOwner()) : coachCode(settings.coach) ? "Coach " + esc(coachCode(settings.coach)) : "Coach code", demoRows() + cvRow());
-  h += meSec("import", "Came from another app?", histRow());
+  h += meSec("import", "Bring data in, take it out", histRow() + `
+    <div class="f" data-k="delete my data remove account erase gdpr"><label>Delete my Gym Nut data<span class="u">Downloads an export first, then deletes the tabs the app added to your sheet, ends the app's access to your Google account and clears this phone. Your training sheet stays in your Google Drive.</span></label><button type="button" class="btn alt" data-act="deleteall">Delete</button></div>
+    <div class="f" data-k="export everything download all data zip backup strong hevy"><label>Export everything<span class="u">One zip file: your sets in the Strong CSV format (Hevy and others import it), your daily data, and every setting and note kept on this phone.</span></label><button type="button" class="btn alt" data-act="exportall">Export</button></div>
+    <div class="f" data-k="export csv download daily data backup"><label>Export your daily data<span class="u">One CSV file, a row a day. It opens in any spreadsheet, and this app can read it back.</span></label><button type="button" class="btn alt" data-act="dailycsv">Download CSV</button></div>`);   // NX5 A: export and delete moved here from Wearable
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
   h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">${calmMode() ? "Core: session, sleep and protein. Weight, calories and the other food boxes are hidden by Hide weight and calories." : "Core: session, weight, sleep, calories and protein."} Turn off what you never track.</p><p class="sub">Fields with a note in brackets are extras. Track them if you like them: the coach does not use them, and an import still saves them when they are off.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session" && !(calmMode() && CALM_F.includes(f[0])) && (hasWearable() || !WEAR_ONLY.includes(f[0]))).map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}${EXTRA_F[f[0]] ? ` <small>(${esc(EXTRA_F[f[0]])})</small>` : ""}</button>`).join("")}</div>`).join("")}</div>`);
@@ -4817,8 +4896,12 @@ function viewMe() {
     <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
     ${(isOwnSheet() || settings.sheetMode === "linked") && CFG.feedbackForm && !ls.get("gl.preview") ? `<div class="f wide" data-k="error crash reports bug send"><label>Send error reports<span class="u">When the app hits an error, it sends the error text, the screen and the version to the app's maker. No sheet data and no name. At most 3 a day.</span></label>${chipsRow("errReports", [["", "Off"], ["1", "On"]], settings.errReports || "")}</div>` : ""}
     <div class="f" data-k="clear phone shared sold sign out delete"><label>Shared or sold phone<span class="u">Signs out and deletes your settings and data from this phone. Your sheet keeps everything.</span></label><button class="btn alt" type="button" data-act="signoutall">Sign out and clear</button></div>`);
-  $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + meCard() + h;
-  if (meQ) meFilter();
+  const menu = `<nav class="memenu" id="memenu" aria-label="Settings">${ME_GROUPS.map(([g, ids]) => { const r = ids.filter(k => k in meSubs); return r.length ? `<h3 class="megh">${g}</h3><div class="megrp">${r.map(k => `<a class="merow" href="#me/${k}"><b>${esc(meTitle(k))}</b><span>${meSubs[k]}</span><i aria-hidden="true">›</i></a>`).join("")}</div>` : ""; }).join("")}</nav>`;
+  $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + (mePage() ? "" : meCard()) + menu + h;
+  if (mePage() && !(mePage() in meSubs)) { location.replace("#me"); return; }   // a link to a group this person does not have
+  meFilter();
+  if (mePage() === "patch" && patchNew()) ls.set("gl.patchSeen", PATCH_NOTES[0][0]);
+  if (mePage() === "coachlog") { const top = myCoachNotes()[0]; if (top && verNum(top[0]) > verNum(ls.get("gl.notesSeen", "0"))) ls.set("gl.notesSeen", top[0]); }
 }
 /* Colour vision (Kyle 15 Dec, B13: every type gets its own colours). Modes: protan (red-weak), deutan (green-weak),
    tritan (blue-yellow), safe (one set for all three, the mode of 1.18.0), grey (no colour vision). Each type mode changes
@@ -4845,7 +4928,10 @@ function meFilter() {
     let hit = 0;
     units.forEach(u => { const t = title + " " + u.textContent.toLowerCase() + " " + (u.dataset.k || ""); const ok = !words.length || words.every(w => t.includes(w)); u.classList.toggle("mhide", !ok); if (ok) hit++; });
     sec.hidden = words.length > 0 && !hit; sec.open = words.length ? hit > 0 : meOpen.has(sec.dataset.ms); if (hit) any = true;
+    if (!words.length && mePhone()) { const pg = mePage(); sec.hidden = sec.dataset.ms !== pg; if (pg === sec.dataset.ms) sec.open = true; }   // NX5 A
   });
+  const mm = $("memenu"); if (mm) mm.hidden = !!words.length || !!mePage() || !mePhone();
+  document.documentElement.classList.toggle("mepg", !words.length && !!mePage());
   const mc = $("mecard"); if (mc) mc.hidden = !!words.length;
   const n = $("meNone"); if (n) { n.hidden = !words.length || any; n.querySelector("b").textContent = meQ; }
 }
@@ -5245,6 +5331,7 @@ document.addEventListener("click", async ev => {
   // today
   if (act === "me" && privMin && route === "today" && !isDsk() && privacyDue()) { privMin = false; privCard(); return; }
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
+  if (act === "guide") { guideEnd(); guideStart(route); return; }
   if (act === "meback") { location.hash = meBack || "#today"; return; }
   if (act === "dtoday") { tDay = null; render(); return; }
   if (act === "moghostx") { ls.set("gl.moGhostX", dayKey(tDay)); b.closest(".mo-ghost")?.remove(); return; }
@@ -5997,6 +6084,7 @@ document.addEventListener("change", async ev => {
     const H = num(h || "0"), Mi = num(m || "0");
     if (H == null || Mi == null || Mi > 59 || H > 24) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Hours 0–24, minutes 0–59"; return; }
     fEl.classList.remove("bad"); fx.classList.remove("bad"); const v = String(Math.round((H + Mi / 60) * 100) / 100);
+    if (el.dataset.col === "AC" && fx.textContent === SLEEP_NOTE && num(v) !== sleepAutoOf(tDay).AC) fx.textContent = "";   // typed over the estimate
     if (String(dval(tDay, el.dataset.col)) !== v) queueCell(el.dataset.col, v, fEl); return;
   }
   if (el.dataset.wu || el.dataset.ws) {   // SG1: body weight in lb, or st and lb -> kg in the sheet
@@ -6014,8 +6102,9 @@ document.addEventListener("change", async ev => {
     if (type === "hours") { const h2 = hoursIn(v); if (h2 == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Use 8:18 or 8.3"; return; } v = h2; }
     else if (type === "num" || type === "int") { if (v !== "" && num(v) == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Numbers only"; return; } if (v !== "") v = String(num(v)); }
     fx.classList.remove("bad"); fEl.classList.remove("bad");
-    if (String(dval(tDay, el.dataset.col)) === v && !(el.dataset.col in pending)) return;
-    moGoalHit(fEl, el.dataset.col, dval(tDay, el.dataset.col), v); queueCell(el.dataset.col, v, fEl); return;
+    const zz = el.dataset.col === "Z" || el.dataset.col === "AA";
+    if (String(dval(tDay, el.dataset.col)) === v && !(el.dataset.col in pending)) { if (zz) sleepAuto(tDay); return; }   // times typed before this rule: re-entering them fills the boxes
+    moGoalHit(fEl, el.dataset.col, dval(tDay, el.dataset.col), v); queueCell(el.dataset.col, v, fEl); if (zz) sleepAuto(tDay); return;
   }
   // me
   if (el.dataset.set === "coach" || el.dataset.set === "coachOwn") { settings[el.dataset.set] = coachCode(el.value); saveSettings(); render(); demoLibLoad(true); return; }
@@ -6581,6 +6670,10 @@ const EXTRA_F = { T: "brand score", W: "not checked", X: "rough, ±3–6%", Y: "
 /* Kyle 19 Dec 18:23: every wearable feature (paste stats, HRV, resting heart rate, recovery score, strain, sleep stages) shows only
    to a person who picked a wearable in Me › Wearable. New wearable features must check this. Test: cases/wearable-gate.js.
    No answer yet: a friend's own sheet counts as no wearable; the owner's linked sheet (Whoop imports before Me › Wearable existed) counts as one. */
+/* NX4 C (Kyle 21 Dec 13:02; a friend: "don't give users too much choice in the beginning"). A new person starts with only the
+   Food and day boxes a coach rule or target reads (calories, protein, stress, joint pain). Carbs, fat, fibre, water, caffeine,
+   last caffeine and creatine start off; Me › Check-in fields turns any of them on. People who set up before this keep theirs. */
+const START_OFF = ["M", "N", "O", "P", "Q", "R", "S"];
 const hasWearable = () => settings.source ? settings.source !== "None" : !isOwnSheet();
 const WEAR_ONLY = ["T", "U", "V", "W", "X", "Y", "AD", "AF", "AG", "AH", "AI", "AJ", "AK", "AM", "AN", "AP", "AQ", "AR", "AS", "AT", "AU", "AV", "AO", "AW", "AY"];
 function sourceSet(src) {
@@ -7427,6 +7520,7 @@ async function obFinish(quick) {
   }
   if (!quick && ob.wear) { sourceSet(ob.wear); settings.sourceName = ob.wear === "Other" ? String(ob.wearOther || "").trim().slice(0, 30) : ""; saveSettings(); }   // the setup answer (phone page "wear", PC page "Start and gym")
   if (!settings.source && !ls.get("gl.onboarded")) sourceSet("None");   // new people only: an existing log keeps its fields
+  if (!ls.get("gl.onboarded")) { const hs = new Set(settings.hideF || []); START_OFF.forEach(c => hs.add(c)); settings.hideF = [...hs]; }   // NX4 C
   // new people read the privacy page at sign-in and have no earlier coach rules to compare with, so neither shows as "changed" or "new"
   if (!quick && !ls.get("gl.onboarded")) { ls.set("gl.privacySeen", PRIVACY_AT); ls.set("gl.notesSeen", CFG.version || "0"); }
   ls.set("gl.onboarded", true); saveSettings(); setTimeout(ageGate, 0);

@@ -1,11 +1,11 @@
-/* Kyle's gym notes, 19 Dec: 12:21 Today rings fill the moment an answer is in (not after the save reaches the sheet),
+/* Kyle's gym notes, 19 Dec: 12:21 Today rings (since NX1 B, 21 Dec: the Morning count) fill the moment an answer is in (not after the save reaches the sheet),
    13:10 a long "Instead of ..." tag wraps instead of being cut off, 13:17 the evidence sheet title fits and the grade
    key is one compact row with this insight's grade marked. */
 const { open, check } = require('../lib.js');
 (async () => {
   const h = await open({ hash: '#today', mode: 'hang' });   // writes never answer: the ring must not wait for them
   await h.page.waitForTimeout(600);
-  const ringTxt = () => h.page.evaluate(() => document.querySelector('.tprogr .c-morning em')?.textContent || '');
+  const ringTxt = () => h.page.evaluate(() => document.querySelector('details.sec[data-sec=morning] .tick')?.textContent.replace('/', ' of ') || '');
   const before = await ringTxt();
   const inp = await h.page.$('details.sec[data-sec=morning] input[data-col][data-type]');
   check('Today has a Morning ring and a typed Morning field', !!before && !!inp, before);

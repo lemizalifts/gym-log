@@ -1,7 +1,7 @@
 /* Lab 2 picks, batch F: greeting by the time of day (TD1), lighter deload week (PL3), swap flip (TR6), superset breathe (TR8). */
 const { open, check } = require('../lib.js');
 (async () => {
-  let h = await open({ now: '2026-12-21T09:00:00', hash: '#today' }); await h.page.waitForTimeout(400);
+  let h = await open({ now: '2026-12-21T09:00:00', hash: '#today', vp: [1440, 900] }); await h.page.waitForTimeout(400);   // NX1 B (21 Dec): the greeting shows on the PC Today only
   const g1 = await h.page.evaluate(() => { const g = document.querySelector('.greet'); return g ? [g.textContent, g.classList.contains('typing')] : null; });
   check('morning greeting is written out the first time', g1 && /^Good morning/.test(g1[0]) && g1[1] === true, g1);
   await h.ev('render()'); await h.page.waitForTimeout(200);
