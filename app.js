@@ -2163,6 +2163,10 @@ const evKeyHtml = g => `<div class="evkey" role="list" aria-label="Evidence grad
    Encyclopedia (exev.json, loaded on first open), then the book topics that apply, then the coach's rule. */
 let exev = null;
 const EVM = { "Chest - upper": "Upper chest", "Chest - mid/lower": "Lower chest", "Quads - vasti": "Quads", "Quads - rectus femoris": "Quads", "Calves - gastrocnemius": "Calves", "Calves - soleus": "Calves", "Triceps - long head": "Triceps", "Triceps - lateral/medial": "Triceps" };
+/* Kyle 21 Dec (Feedback row 6): no [EXTRAPOLATION] or [MECHANISM] tags in the exercise research. Each becomes one plain
+   sentence in front of the text, in words anyone can read. */
+const EV_TAGS = [["[EXTRAPOLATION]", "No study tested this exercise itself. This is our best reading of studies on similar exercises."], ["[MECHANISM]", "No study measured muscle growth from this exercise. This comes from how the joints and muscles move."]];
+const evPlain = t => { const said = EV_TAGS.filter(([k]) => t.includes(k)).map(([, v]) => v); return [...said, EV_TAGS.reduce((a, [k]) => a.split(k).join(""), t).replace(/\s+([.,])/g, "$1").replace(/\s{2,}/g, " ").trim()].join(" "); };
 const EVP = { L: ["Hardest when stretched", "The hardest part of the rep is when the muscle is stretched."], M: ["Hardest mid-rep", "The hardest part of the rep is in the middle."], S: ["Hardest when squeezed", "The hardest part of the rep is when the muscle is short."] };
 function evRow(x) {
   if (!x || !exev) return null;
@@ -2178,7 +2182,7 @@ function evThis(x) {
   const studies = r ? (r[2] ? r[2] + (r[2] === 1 ? " study" : " studies") : "no direct study") : "";
   return `<section class="card evx"><div class="evxh"><div class="nutlabel">This exercise</div>${r ? `<span class="evgr">Grade ${esc(r[1])} · ${studies}</span>` : ""}</div><h2>${esc(x.plain.split(" - ")[0])}</h2>
     <div class="evts">${main.map(t => tag(t)).join("")}${help.map(t => tag("+ " + t, " h")).join("")}${p ? tag(p[0], " p") : ""}</div>
-    <p>${r ? esc([p ? p[1] : "", r[3]].filter(Boolean).join(" ")) : "This exercise is not in the exercise book yet, so only the general research shows."}</p>
+    <p>${r ? esc([p ? p[1] : "", evPlain(r[3])].filter(Boolean).join(" ")) : "This exercise is not in the exercise book yet, so only the general research shows."}</p>
     <div class="nutlabel evxa">Also applies</div>${[["1.3", "Proximity to failure", "A", "Stop 1 to 2 reps short of failure."], ...(r && r[0] === "L" ? [["2.2", "Long muscle length", "C-D", "Hard work at a long muscle length may help growth."]] : []), ["2.1", "Range of motion", "A-B", "Use the full range you can control."], ["7.1", "Progressive overload", "B", "Add load or reps at the top of the rep range."], ["2.4", "Exercise variation", "B", "Keep this exercise 4 to 8 weeks before a swap."]]
       .map(([k, t, g, d]) => `<div class="evxr"><div><b>${t}</b><span class="evgr">${k} · ${g}</span></div><span class="sub">${d}</span></div>`).join("")}</section>`;
 }
