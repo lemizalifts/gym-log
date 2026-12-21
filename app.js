@@ -5485,7 +5485,8 @@ function keepTyped(cardEl, redraw, x) {
 const typedSets = (cardEl, x) => [...cardEl.querySelectorAll(".set")].map(el => ({ k: el.dataset.k, saved: el.classList.contains("saved"), part: el.dataset.part,
   ins: [...el.querySelectorAll("input")].map(i => [i.dataset.a, i.value]), rir: (el.querySelector(".rir .on") || {}).dataset?.v }))
   .filter(o => { if (!o.saved) return true; const z = x.s[+o.k]; if (!z) return false; const r = (o.ins.find(([a]) => a === "reps") || [])[1];
-    return (r != null && r.trim() !== String(z.reps)) || (o.rir != null && o.rir !== (z.v === "str" ? "S" : String(Math.min(4, +z.rir)))); });
+    const sd = z.side ? z.side.split("/") : [z.reps, ""], lr = [["repsL", sd[0]], ["repsR", sd[1]]].some(([a, v]) => { const t = (o.ins.find(([q]) => q === a) || [])[1]; return t != null && t.trim() !== String(v ?? ""); });   // one-side rows: L and R as in typedUnsaved
+    return lr || (r != null && r.trim() !== String(z.reps)) || (o.rir != null && o.rir !== (z.v === "str" ? "S" : String(Math.min(4, +z.rir)))); });
 function putTyped(x, keep) {
   const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (!fresh) return;
   // a row goes back only into a row in the same state: an edit to a saved set stays, but the set just saved or just cleared is drawn from x.s
