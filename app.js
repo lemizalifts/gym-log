@@ -8097,8 +8097,8 @@ function plMeetDay(D0, have, meet) {
     ${full ? `<div class="plrow plgap"><div><div class="nutlabel">Total if 9 for 9</div><span class="num plbig">${plKg(tot9)}</span> <span class="plunit">kg</span></div>${PT ? `<div class="plright">${compGem(PT.k, 3)}<div class="sub">${esc(COMP_LV[PT.k][0])}</div></div>` : ""}</div>` : ""}
     <p class="hint">Make chance: our own rough curve from the percent of your estimated max (95% goes about 9 times in 10, 100% about 6 in 10). A guide, not research. Attempts round down to 2.5 kg.</p></section>`;
   // work back from a goal total (WS3)
-  if (full) { const sum = A.reduce((a, x) => a + x.o.e1, 0), g = plGoalTot || plUp25(sum), PG = compPlace("pl_total", g, bwAt());
-    h += `<section class="card plx"><h2>Goal total</h2><label class="plrange"><span>Goal <b>${plKg(g)} kg</b>${PG ? " · " + esc(COMP_LV[PG.k][0]) : ""}</span><input type="range" data-plf="gtot" min="${plN25(sum * 0.9)}" max="${plN25(sum * 1.08)}" step="2.5" value="${g}" aria-label="Goal total"></label>
+  if (full) { const sum = A.reduce((a, x) => a + x.o.e1, 0), g = plGoalTot || A.reduce((a, x) => a + plGoal(x.o), 0), PG = compPlace("pl_total", g, bwAt());
+    h += `<section class="card plx"><h2>Goal total</h2><label class="plrange"><span>Goal <b>${plKg(g)} kg</b>${PG ? " · " + esc(COMP_LV[PG.k][0]) : ""}</span><input type="range" data-plf="gtot" min="${plN25(Math.min(g, sum * 0.9))}" max="${plN25(Math.max(g, sum * 1.08))}" step="2.5" value="${g}" aria-label="Goal total"></label>
       <table class="t pltab"><tr><th>Lift</th><th>3rd needed</th><th>% max</th><th>Make</th></tr>${A.map(x => { const w = plUp25(x.o.e1 / sum * g), c = plOdds(w, x.o.e1); return `<tr><td><b>${PL_NAME[x.k]}</b></td><td class="n">${plKg(w)}</td><td class="n">${(w / x.o.e1 * 100).toFixed(0)}%</td><td class="n"><span class="plchip ${plOddCls(c)}">${c}%</span></td></tr>`; }).join("")}</table>
       <p class="sub plgap">${g <= sum * 0.985 ? "In reach today. Plan it as a Bank it meet." : g <= sum * 1.01 ? "A full day: every 3rd attempt at your max." : `You need about <b>${plKg(g - sum)} kg</b> more across the three lifts. That is a training block, not a meet-day jump.`}</p>
       <p class="hint">The goal is split across the lifts by your current maxes.</p></section>`; }
@@ -8241,7 +8241,7 @@ document.addEventListener("change", ev => {
   else if (f === "name") cfg.name = i.value.trim().slice(0, 40);
   else if (f === "fed") { const v = i.value.trim().slice(0, 40); if (v) cfg.fed = v; else delete cfg.fed; }
   else if (f.startsWith("start:")) { const n = num(i.value), k = f.slice(6), st = cfg.start || (cfg.start = {}); if (n != null && n >= 20 && n <= 600) st[k] = plN25(n); else delete st[k]; }
-  else if (f.startsWith("goal:")) { const n = num(i.value), k = f.slice(5); if (n != null && n >= 20 && n <= 600) cfg.goal[k] = plN25(n); else delete cfg.goal[k]; }
+  else if (f.startsWith("goal:")) { const n = num(i.value), k = f.slice(5); if (n != null && n >= 20 && n <= 600) cfg.goal[k] = plN25(n); else delete cfg.goal[k]; plGoalTot = 0; }
   plWk = null; saveSettings(); render();
 });
 let sWin = "now", sSel = "";
