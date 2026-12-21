@@ -1129,15 +1129,14 @@ const SLEEP_EST = 0.5, SLEEP_NOTE = "Estimate: 30 min less than your time in bed
 function sleepAuto(i) {
   if (hasWearable()) return;
   const tm = c => { const m = String(dval(i, c)).match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] + +m[2] / 60 : null; };
-  const b = tm("Z"), w = tm("AA"); if (b == null || w == null) return;
-  const tib = Math.round(((w - b + 24) % 24) * 100) / 100; if (!(tib >= 1 && tib <= 16)) return;
-  const all = ls.get("gl.sleepAuto", {}), k = dayKey(i), was = all[k] || {};
-  for (const [c, x] of [["AB", tib], ["AC", Math.round((tib - SLEEP_EST) * 100) / 100]]) {
+  const b = tm("Z"), w = tm("AA"), all = ls.get("gl.sleepAuto", {}), k = dayKey(i), was = all[k] || {};
+  const tib = b == null || w == null ? null : Math.round(((w - b + 24) % 24) * 100) / 100, ok = tib >= 1 && tib <= 16;   // no usable times: empty what this rule filled
+  for (const [c, x] of [["AB", ok ? tib : null], ["AC", ok ? Math.round((tib - SLEEP_EST) * 100) / 100 : null]]) {
     const cur = num(dval(i, c)); if (cur != null && cur !== was[c]) continue;   // typed by the person: keep it
-    was[c] = x; if (cur === x) continue;
-    const fEl = document.querySelector(`.f[data-col="${c}"]`); queueCell(c, String(x), fEl);
-    if (fEl) { const h = fEl.querySelector("[data-hm=h]"), m = fEl.querySelector("[data-hm=m]"); if (h && m) { h.value = Math.floor(x); m.value = String(Math.round((x - Math.floor(x)) * 60)).padStart(2, "0"); }
-      if (c === "AC") { const fx = fEl.querySelector(".fx"); if (fx) fx.textContent = SLEEP_NOTE; } }
+    if (x == null) delete was[c]; else was[c] = x; if (cur === x) continue;
+    const fEl = document.querySelector(`.f[data-col="${c}"]`); queueCell(c, x == null ? "" : String(x), fEl);
+    if (fEl) { const h = fEl.querySelector("[data-hm=h]"), m = fEl.querySelector("[data-hm=m]"); if (h && m) { h.value = x == null ? "" : Math.floor(x); m.value = x == null ? "" : String(Math.round((x - Math.floor(x)) * 60)).padStart(2, "0"); }
+      if (c === "AC") { const fx = fEl.querySelector(".fx"); if (fx) fx.textContent = x == null ? "" : SLEEP_NOTE; } }
   }
   all[k] = was; ls.set("gl.sleepAuto", all);
 }
@@ -5995,8 +5994,9 @@ document.addEventListener("change", async ev => {
     if (type === "hours") { const h2 = hoursIn(v); if (h2 == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Use 8:18 or 8.3"; return; } v = h2; }
     else if (type === "num" || type === "int") { if (v !== "" && num(v) == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Numbers only"; return; } if (v !== "") v = String(num(v)); }
     fx.classList.remove("bad"); fEl.classList.remove("bad");
-    if (String(dval(tDay, el.dataset.col)) === v && !(el.dataset.col in pending)) return;
-    moGoalHit(fEl, el.dataset.col, dval(tDay, el.dataset.col), v); queueCell(el.dataset.col, v, fEl); if (el.dataset.col === "Z" || el.dataset.col === "AA") sleepAuto(tDay); return;
+    const zz = el.dataset.col === "Z" || el.dataset.col === "AA";
+    if (String(dval(tDay, el.dataset.col)) === v && !(el.dataset.col in pending)) { if (zz) sleepAuto(tDay); return; }   // times typed before this rule: re-entering them fills the boxes
+    moGoalHit(fEl, el.dataset.col, dval(tDay, el.dataset.col), v); queueCell(el.dataset.col, v, fEl); if (zz) sleepAuto(tDay); return;
   }
   // me
   if (el.dataset.set === "coach" || el.dataset.set === "coachOwn") { settings[el.dataset.set] = coachCode(el.value); saveSettings(); render(); demoLibLoad(true); return; }

@@ -20,6 +20,11 @@ const read = `(() => { const hm = c => { const f = document.querySelector('#view
   await h.ev(`(() => { const f = document.querySelector('#view .f[data-col="AC"]'); f.querySelector("[data-hm=h]").value = "6"; const m = f.querySelector("[data-hm=m]"); m.value = "10"; m.dispatchEvent(new Event("change", { bubbles: true })); return 1; })()`);
   await h.ev(setT("Z", "22:30")); await h.page.waitForTimeout(200); r = await h.ev(read);
   check("a typed hours of sleep is kept; time in bed still moves", +r.AC === 6.17 && +r.AB === 8 && !/Estimate/.test(r.fx), r);
+  await h.ev(setT("AA", "")); await h.page.waitForTimeout(200); r = await h.ev(read);
+  check("clearing the wake time empties the filled time in bed and keeps the typed hours of sleep", r.AB === "" && r.bAB === ":" && +r.AC === 6.17, r);
+  await h.ev(`(["Z","AA","AB","AC"].forEach(c => { pending[c] = ""; }), pending.Z = "23:00", pending.AA = "07:00", localStorage.removeItem("gl.sleepAuto"), render(), 1)`); await h.page.waitForTimeout(300);
+  await h.ev(setT("AA", "07:00")); await h.page.waitForTimeout(200); r = await h.ev(read);
+  check("times saved before this rule: re-entering the same wake time fills both boxes", +r.AB === 8 && +r.AC === 7.5, r);
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   const w = await open(Object.assign({}, o, { ls: ON, settings: Object.assign({}, o.settings, ADULT, { source: "Whoop" }) }));
