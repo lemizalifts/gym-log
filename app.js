@@ -2386,7 +2386,10 @@ document.addEventListener("click", ev => {
    row changes, so later weeks keep their plan. A superset is set by pairing in Add exercise, so it is in the key only. */
 const MODORD = ["LP", "SH", "DS", "RP", "BFR"];
 let modFor = null;   // Log row number of the exercise the drawer is open for
-let modMorph = null, modN0 = 0;   // modMorph {r, dir "in"|"out"}: play the badge merge on that card once; modN0 = badges when the drawer opened
+let modMorph = null;   // modMorph {r, dir "in"}: the card is drawn as labels so the badge merge can play once
+// modTags0 = the badge row as it looked when the drawer opened: each toggle redraws the card behind the drawer, so at close
+// the card already shows the new badges and the removed ones would never be seen leaving
+let modTags0 = "", modKeys0 = [], modTile0 = false, mbEnd = null;   // modTile0 = the row showed tiles; mbEnd = finish a running unfold at once
 // Kyle 17 Dec 18:21: a superset split with "Too far apart" is not a superset any more: no SS modifier, no superset badge credit
 const ssLive = x => { const l = ssOf(x); return !!l && rows.some(y => y !== x && y.week === x.week && y.day === x.day && ssOf(y) === l && ssJoined(x, y)); };
 const modCount = x => modsOf(x.name).length;
@@ -2422,8 +2425,11 @@ async function setMods(x, on) {
 }
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-act=modclose]")) { ev.stopImmediatePropagation(); $("modsheet")?.classList.remove("on");
-    const x = rows.find(y => y.r === modFor), n = x ? modCount(x) : 0; modFor = null;
-    if (x && route === "train" && (n >= 3) !== (modN0 >= 3)) { modMorph = { r: x.r, dir: n >= 3 ? "in" : "out" }; const c = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (c) { const was = c.querySelector(".tags")?.innerHTML; c.outerHTML = card(x, rows.indexOf(x)); const tg = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .tags`); if (modMorph.dir === "in") mergeFx(tg); else if (was) unmergeFx(tg, was); } modMorph = null; }
+    const x = rows.find(y => y.r === modFor); modFor = null;
+    if (x && route === "train") { const i = rows.indexOf(x), c = document.querySelector(`.card[data-i="${i}"]`); if (!c) return;
+      c.outerHTML = card(x, i); let tg = document.querySelector(`.card[data-i="${i}"] .tags`); const tile = !!tg?.classList.contains("compact");
+      if (tile && !modTile0) { modMorph = { r: x.r, dir: "in" }; document.querySelector(`.card[data-i="${i}"]`).outerHTML = card(x, i); modMorph = null; mergeFx(document.querySelector(`.card[data-i="${i}"] .tags`)); }
+      else if (modTile0 && modKeys0.some(k => !modsOf(x.name).includes(k))) unmergeFx(tg, modTags0); }   // any badge taken off, also when one is swapped for another
     return; }
   const e1 = ev.target.closest("[data-act=exsave],[data-act=exset]");
   if (e1) { ev.stopImmediatePropagation(); const x = rows.find(y => y.r === modFor); if (x) setEx(x, e1.dataset.act === "exsave" ? $("exIn").value : e1.dataset.v); return; }
@@ -2431,7 +2437,7 @@ document.addEventListener("click", ev => {
   if (t) { ev.stopImmediatePropagation(); const x = rows.find(y => y.r === modFor); if (!x) return; const on = modsOf(x.name), k = t.dataset.k; setMods(x, on.includes(k) ? on.filter(q => q !== k) : [...on, k]); return; }
   const m = ev.target.closest("[data-a=mods]"); if (!m) return;
   const c = m.closest(".card[data-i]"); if (!c) return; ev.stopImmediatePropagation();
-  modFor = rows[+c.dataset.i].r; modN0 = modCount(rows[+c.dataset.i]); modsDrawer();
+  mbEnd?.(); modFor = rows[+c.dataset.i].r; const tg = c.querySelector(".tags"); modTags0 = tg?.innerHTML || ""; modTile0 = !!tg?.classList.contains("compact"); modKeys0 = modsOf(rows[+c.dataset.i].name); modsDrawer();
 });
 /* plate calculator: barbell exercises with a bar weight set in Plan > Machines */
 /* plates: the sizes this person's gym has (settings.plates; gyms differ, many have no 25 kg plates), and how they
@@ -4869,49 +4875,37 @@ document.addEventListener("toggle", ev => {
    Where the browser has no view transitions, or with reduced motion, the look changes at once. */
 // Badge merge, "chain reaction": the labels stand at full size, then one after the other each label rumbles, is pulled into
 // itself and lands as an icon tile. Script-driven, so the start state is the real label on every browser.
-// Badge unfold, "crumble then spring out" (Kyle 14 Dec, the smoother 1b): the tiles shake, the removed ones crumble into
-// falling bits while their gap closes, and the ones that stay spring back out into full labels, one after the other.
+// Badge unfold after modifiers are removed (RW124 look B, Kyle 21 Dec 22:12). The row starts as it was when the drawer opened.
+// The removed tiles drop out of the row and their gap closes; if fewer than 3 are left, every tile that stays opens into its
+// full label at the same time, with no bounce.
 function unmergeFx(tags, oldHTML) {
   if (!tags || reduceMotion || !tags.animate) return;
-  const newHTML = tags.innerHTML, key = b => [...b.classList].find(c => /^mb-/.test(c));
-  const nb = [...tags.querySelectorAll(".mb")]; if (!nb.length) return;
-  const W = {}, cs0 = getComputedStyle(nb[0]); nb.forEach(b => W[key(b)] = b.offsetWidth);
-  const lbBg = cs0.backgroundColor, lbBd = cs0.borderTopColor;
+  const newHTML = tags.innerHTML, key = b => [...b.classList].find(c => /^mb-/.test(c)), toTiles = tags.classList.contains("compact");
+  const nb = [...tags.querySelectorAll(".mb")], W = {}; nb.forEach(b => W[key(b)] = b.offsetWidth);
+  const cs0 = nb[0] && getComputedStyle(nb[0]), lbBg = cs0 ? cs0.backgroundColor : "", lbBd = cs0 ? cs0.borderTopColor : "";
   tags.innerHTML = oldHTML; tags.classList.add("compact"); tags.style.position = "relative"; tags.style.contain = "layout";
   const bs = [...tags.querySelectorAll(".mb")], stay = bs.filter(b => key(b) in W), go = bs.filter(b => !(key(b) in W));
-  let ended = false; const end = () => { if (ended) return; ended = true; if (tags.isConnected) { tags.getAnimations({ subtree: true }).forEach(a => a.cancel()); tags.innerHTML = newHTML; tags.classList.remove("compact"); tags.style.position = ""; tags.style.contain = ""; } };
-  const T = (x, y, r) => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${r.toFixed(1)}deg)`;
-  const rum = []; for (let j = 0; j < 9; j++) { const g = (j + 1) / 9, sg = j % 2 ? 1 : -1; rum.push({ transform: T(sg * 1.8 * g, ((j % 3) - 1) * .9 * g, sg * 2 * g) }); } rum.push({ transform: "none" });
+  let ended = false; const end = () => { if (ended) return; ended = true; if (mbEnd === end) mbEnd = null; if (tags.isConnected) { tags.getAnimations({ subtree: true }).forEach(a => a.cancel()); tags.innerHTML = newHTML; tags.classList.toggle("compact", toTiles); tags.style.position = ""; tags.style.contain = ""; } };
+  mbEnd = end;
+  const col = b => getComputedStyle(b).getPropertyValue("--c").trim() || "#555", live = () => tags.isConnected && !ended;
+  const close = (b, d, ms) => b.animate([{ width: b.offsetWidth + "px", marginRight: "0px" }, { width: "0px", marginRight: "-8px", padding: "0px", borderWidth: "0px", boxShadow: "none" }], { duration: ms, delay: d, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+  // a staying tile opens into its label: the box grows to the label's width while the colour drains and the word slides in
+  const open = (b, d, ms, ease) => { const w = W[key(b)], c = col(b), t = b.querySelector(".mbt"); setTimeout(() => b.style.setProperty("--ic", c), d + ms * .4);   // the icon stays white on the colour, then takes the colour once the box is light
+    const sh = getComputedStyle(b).boxShadow, sh0 = sh.replace(/-?\d+(\.\d+)?px/g, "0px"), k = [{ width: "30px", height: "30px", borderRadius: "7px", background: c, borderColor: c, boxShadow: sh },
+    { width: w + "px", height: "26px", borderRadius: "4px", background: lbBg, borderColor: lbBd, boxShadow: sh0 }];
+    b.animate(k, { duration: ms, delay: d, easing: ease, fill: "forwards" });
+    if (t) t.animate([{ maxWidth: "0px", opacity: 0, paddingLeft: "0px" }, { maxWidth: "220px", opacity: 0, paddingLeft: "5px", offset: .35 }, { maxWidth: "220px", opacity: 1, paddingLeft: "5px" }], { duration: ms, delay: d, easing: "ease-out", fill: "forwards" }); };
+  const toLabels = () => { go.forEach(b => b.remove()); stay.forEach(b => b.classList.add("tile")); tags.classList.remove("compact"); };   // the closed gaps go first: label rows use a 6 px gap, not 8
+  const after = ms => setTimeout(() => { if (live()) { haptic(); end(); } }, ms);
   setTimeout(() => {
-    if (!tags.isConnected) return;
-    bs.forEach(b => b.animate(rum, { duration: 380, easing: "linear" }));
-    setTimeout(() => {
-      if (!tags.isConnected) return;
-      const rt = tags.getBoundingClientRect();
-      go.forEach((b, j) => setTimeout(() => {
-        const r = b.getBoundingClientRect(), col = getComputedStyle(b).getPropertyValue("--c").trim() || "#555";
-        b.style.visibility = "hidden";
-        for (let i = 0; i < 16; i++) { const p = document.createElement("i"), z = 3 + (i % 3) * 2; p.className = "mbbit"; p.style.cssText = `width:${z}px;height:${z}px;background:${col};left:${r.left - rt.left + Math.random() * (r.width - z)}px;top:${r.top - rt.top + Math.random() * (r.height - z)}px`; tags.appendChild(p);
-          const dx = (Math.random() - .5) * 26, rr = (Math.random() - .5) * 300;
-          p.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx * .4}px,-6px) rotate(${rr * .2}deg)`, offset: .15 }, { transform: `translate(${dx}px,46px) rotate(${rr}deg)`, opacity: 0 }], { duration: 900 + Math.random() * 260, delay: i * 16, easing: "cubic-bezier(.45,0,.8,.7)", fill: "both" }).finished.catch(() => {}).then(() => p.remove()); }
-        setTimeout(() => b.animate([{ width: b.offsetWidth + "px", marginRight: "0px" }, { width: "0px", marginRight: "-8px", padding: "0px", borderWidth: "0px" }], { duration: 560, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" }), 90);
-      }, j * 130));
-      setTimeout(() => {
-        if (!tags.isConnected) return;
-        stay.forEach(b => b.classList.add("tile")); tags.classList.remove("compact");
-        stay.forEach((b, i) => setTimeout(() => {
-          if (!b.isConnected) return;
-          const w = W[key(b)], col = getComputedStyle(b).getPropertyValue("--c").trim() || "#555", t = b.querySelector(".mbt");
-          b.style.setProperty("--ic", col); haptic();
-          b.animate([{ width: "30px", height: "30px", borderRadius: "7px", background: col, borderColor: col, transform: "scale(.85)" }, { width: w * 1.04 + "px", height: "26px", borderRadius: "4px", background: lbBg, borderColor: lbBd, transform: "none", offset: .62 }, { width: w + "px", height: "26px", borderRadius: "4px", background: lbBg, borderColor: lbBd, transform: "none" }], { duration: 700, easing: "cubic-bezier(.3,1.12,.45,1)", fill: "forwards" });
-          if (t) t.animate([{ maxWidth: "0px", opacity: 0, paddingLeft: "0px" }, { maxWidth: "220px", opacity: 0, paddingLeft: "5px", offset: .3 }, { maxWidth: "220px", opacity: 1, paddingLeft: "5px" }], { duration: 650, easing: "cubic-bezier(.25,.8,.35,1)", fill: "forwards" });
-          if (i === stay.length - 1) setTimeout(end, 760);
-        }, i * 150));
-        if (!stay.length) setTimeout(end, 1000);
-      }, 260);
-    }, 380);
-  }, 700);
-  setTimeout(end, 5500);   // safety: the final labels are always put back
+    if (!live()) return;
+    go.forEach((b, j) => { const s = j % 2 ? 1 : -1;
+      b.animate([{ transform: "none", opacity: 1 }, { transform: `translateY(16px) rotate(${s * 14}deg) scale(.8)`, opacity: 0 }], { duration: 300, easing: "cubic-bezier(.5,0,.9,.6)", fill: "forwards" });
+      close(b, 160, 280); });
+    const t0 = go.length ? 460 : 0; if (toTiles) return after(t0);
+    setTimeout(() => { if (!live()) return; toLabels(); stay.forEach(b => open(b, 0, 380, "cubic-bezier(.3,0,.2,1)")); after(400); }, t0);
+  }, 450);   // the drawer needs .42 s to slide away
+  setTimeout(end, 5500);   // safety: the final row is always put back
 }
 function mergeFx(tags) {
   if (!tags) return;
