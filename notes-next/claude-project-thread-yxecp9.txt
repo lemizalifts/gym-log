@@ -1,1 +1,0 @@
-Edits to a set you already saved stay on screen when you save another set.
