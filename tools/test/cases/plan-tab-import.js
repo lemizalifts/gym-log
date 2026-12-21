@@ -83,6 +83,8 @@ const fs = require('fs'), path = require('path');
     return JSON.stringify({ wk, sc: sc[""], wkDays }); })()`));
   check('week columns: "3x8" and a bare 60 are not weights; "100kg" is, a bare Start number is', JSON.stringify(odd.wk) === '[null,null,100,70]', odd.wk);
   check('a 4-day week with Upper and Lower twice keeps all 4 days', JSON.stringify(odd.sc) === '["mon","tue","thu","fri"]', odd.sc);
+  const amrap = JSON.parse(await h.ev(`JSON.stringify(planFromTabs([{ name: "T", rows: [["Day", "Exercise", "Sets", "Reps"], ["Day 1", "Bench", "4", "8-12"], ["Day 2", "Pull-ups", "3", "AMRAP"], ["", "Dips", "3", ""]], map: { Day: "wo", Exercise: "ex", Sets: "set", Reps: "reps" } }]).weeks[0].sessions.map(s => s.name))`));
+  check('a day with AMRAP or blank reps but a Sets number is kept (CI review on PR 357)', amrap.join('|') === 'Day 1|Day 2', amrap);
   check('a written-out week in the plan tab is not read as days', odd.wkDays.join('|') === 'Day 1: Push|Day 2: Pull', odd.wkDays);
   const logMsg = await h.ev(`(async () => { const real = xlsxTabs; xlsxTabs = async () => [{ name: "Log", rows: [["Date", "Exercise", "Weight"], ["1st Dec", "Bench", "80"], ["3rd Dec", "Bench", "82"]] }];
     location.hash = "#me"; await new Promise(r => setTimeout(r, 200)); await importHistory(new File([new Uint8Array([0x50, 0x4b, 3, 4])], "log.xlsx")); xlsxTabs = real; return histMsg + "|" + location.hash; })()`);
