@@ -71,14 +71,15 @@ const goal = h => h.page.evaluate(() => { const el = document.querySelector("#vi
     const p = b.querySelector("p"), row = b.querySelector(".fkrow"), add = b.querySelector(".fkadd"), k = w.querySelector(".k"), tx = w.querySelector(".tx"), cs = getComputedStyle(b), ws = getComputedStyle(w);
     const r = document.createRange(); r.selectNodeContents(tx); const lb = r.getBoundingClientRect(), wr = w.getBoundingClientRect(), kr = k.getBoundingClientRect();
     return { text: p.textContent, gap: Math.round((row.getBoundingClientRect().top - p.getBoundingClientRect().bottom) * 10) / 10, pad: [cs.paddingTop, cs.paddingBottom], fs: getComputedStyle(p).fontSize,
-      add: add.getBoundingClientRect().height, slide: wr.height, addLeft: add.getBoundingClientRect().right <= wr.left, label: tx.textContent, lfs: parseFloat(getComputedStyle(tx).fontSize),
+      add: add.getBoundingClientRect().height, slide: wr.height, addLeft: add.getBoundingClientRect().right <= wr.left, addTop: add.getBoundingClientRect().bottom <= wr.top, slideW: wr.width, rowW: row.getBoundingClientRect().width, shIn: wr.right + 3 <= b.getBoundingClientRect().right - parseFloat(cs.paddingRight), label: tx.textContent, lfs: parseFloat(getComputedStyle(tx).fontSize),
       clearL: Math.round((lb.left - kr.right) * 10) / 10, clearR: Math.round((wr.right - parseFloat(ws.borderRightWidth) - lb.right) * 10) / 10, rowInBar: row.getBoundingClientRect().right <= b.getBoundingClientRect().right,
       sw: document.documentElement.scrollWidth, vw: innerWidth, coach: !!b.querySelector("[data-act=fkcoach]"), dsk: document.documentElement.classList.contains("dsk") }; });
   for (const vp of [[320, 700], [360, 740], [390, 844], [430, 932], [1440, 900]]) {
     const tag = vp[0] === 1440 ? "RW123 PC" : `RW123 ${vp[0]}`, h = await bar(vp, false), m = await measure(h);
     check(`${tag}: the done sentence`, m && m.text === "Your session is done. If you are up for it, you can add more to today's plan." && !m.coach, m);
     check(`${tag}: sentence 14 px, 8 px above the buttons, 12 px padding top and bottom`, m.fs === "14px" && m.gap === 8 && m.pad.join() === "12px,12px", m);
-    check(`${tag}: Add an exercise on the left, Slide to finish on the right, both 48 px tall`, m.add === 48 && m.slide === 48 && m.addLeft && m.rowInBar && m.sw <= m.vw, m);
+    if (vp[0] < 360) check(`${tag}: RW125 A, Add an exercise on top, Slide to finish full width under it, shadow inside the bar, both 48 px tall`, m.add === 48 && m.slide === 48 && m.addTop && m.slideW >= m.rowW - 3 && m.shIn && m.sw <= m.vw, m);
+    else check(`${tag}: Add an exercise on the left, Slide to finish on the right, both 48 px tall`, m.add === 48 && m.slide === 48 && m.addLeft && m.rowInBar && m.sw <= m.vw, m);
     check(`${tag}: "Slide to finish" fits inside the track, clear of the knob and the right edge, at least 14 px`, m.label === "Slide to finish" && m.clearL >= 2 && m.clearR >= 2 && m.lfs >= 14, m);
     if (vp[0] === 1440) check("RW123 PC: the desktop layout is on", m.dsk);
     check(`${tag}: no page errors`, !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
