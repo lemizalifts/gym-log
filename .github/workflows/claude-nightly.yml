@@ -71,7 +71,9 @@ jobs:
           d=$(( 10#$(date -u +%j) % 3 )); echo "LOOK=$(printf '%s\n' $names | awk -v d=$d 'NR%3==d' | tr '\n' ' ')" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with: { name: qa-pictures, path: /tmp/fr, retention-days: 14 }
-      - run: gh label create nightly-qa -R "$R" --color FBCA04 --description "Found by the nightly Claude QA job" 2>/dev/null || true
+      - run: |
+          gh label create nightly-qa -R "$R" --color FBCA04 --description "Found by the nightly Claude QA job" 2>/dev/null || true
+          node .github/actions/claude/titles.mjs nightly-qa wontfix > /tmp/issues.txt
         env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
       - id: c
         uses: ./.github/actions/claude
@@ -80,7 +82,7 @@ jobs:
           budget_usd: "1.50"
           month_cap_usd: "18"
           max_turns: "60"
-          tools: "Read,Glob,Grep,Write,Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
+          tools: "Read,Glob,Grep,Write,Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
             Read .github/claude/nightly-brief.md and follow it. Label: nightly-qa. Run link: ${{ env.RUN_URL }} (pictures
             are in its qa-pictures download).
@@ -134,6 +136,7 @@ jobs:
           echo "AREA=$A" >> "$GITHUB_ENV"
           mkdir -p /tmp/fuzz
           gh label create fuzz -R "$R" --color D93F0B --description "Found by the weekly Claude edge-case job" 2>/dev/null || true
+          node .github/actions/claude/titles.mjs fuzz wontfix > /tmp/issues.txt
       - id: c
         uses: ./.github/actions/claude
         with:
@@ -141,7 +144,7 @@ jobs:
           budget_usd: "4"
           month_cap_usd: "12"
           max_turns: "80"
-          tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
+          tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
             Read .github/claude/nightly-brief.md and follow it. Label: fuzz. Run link: ${{ env.RUN_URL }}.
             Job: edge-case and stress testing of the app this week, in this area: ${{ env.AREA }}.
@@ -208,6 +211,7 @@ jobs:
           echo "AREA=$A" >> "$GITHUB_ENV"; echo "Area: $A" >> "$GITHUB_STEP_SUMMARY"
           mkdir -p /tmp/deep
           gh label create deep-test -R "$R" --color 5319E7 --description "Found by the nightly Claude deep feature test" 2>/dev/null || true
+          node .github/actions/claude/titles.mjs deep-test wontfix > /tmp/issues.txt
       - id: c
         uses: ./.github/actions/claude
         with:
@@ -215,11 +219,11 @@ jobs:
           budget_usd: "2"
           month_cap_usd: "112"
           max_turns: "150"
-          tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
+          tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
             Read .github/claude/nightly-brief.md and follow it. Label: deep-test. Other areas run at the same time:
-            run `gh issue list --label deep-test --state all --limit 200` just before you file, and comment on an
-            issue that already covers your finding instead of filing a new one. Try at least 10 different cases. Run link: ${{ env.RUN_URL }}.
+            just before you file, run `node ${{ github.workspace }}/.github/actions/claude/titles.mjs deep-test` for the
+            latest titles, and comment on an issue that already covers your finding instead of filing a new one. Try at least 10 different cases. Run link: ${{ env.RUN_URL }}.
             Job: test one feature that new users may not find at first, as a real person would, and how it acts on
             the other pages. Tonight's area: ${{ env.AREA }}
             1. Read the app code for this area (app.js and the files it loads) and the tests in tools/test/cases/
@@ -302,7 +306,7 @@ jobs:
           budget_usd: "3"
           month_cap_usd: "9"
           max_turns: "80"
-          tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git checkout -b:*),Bash(git add:*),Bash(git commit:*)"
+          tools: "Read,Glob,Grep,Write,Edit,Bash(node:*)"
           prompt: |
             Read .github/claude/nightly-brief.md first. Job: find and fix flaky tests in the gym-log test suite.
             Evidence: /tmp/main-fails.txt (files that failed in 3 runs of the suite on unchanged main tonight; a pass
@@ -315,15 +319,18 @@ jobs:
             condition (an element, a queue length), as tools/test/cases/sync-retry-layout.js does. Do not touch
             .github/. If you change app files (not only tests), add notes-next/claude-flaky-<yyyymmdd>.txt with one
             plain sentence. Never edit version lines in config.js, index.html or sw.js.
-            When the file passes 10 of 10: git checkout -b claude/flaky-<yyyymmdd>, commit with a clear message, and
-            write /tmp/pr.md (line 1 = PR title starting "fix:", then the body: the cause, the evidence before and
-            after, what changed). If you find no cause you trust, change nothing and write the evidence to /tmp/pr.md
+            When the file passes 10 of 10, leave your changes in the working tree (do not commit; the next step makes
+            the patch) and write /tmp/pr.md (line 1 = PR title starting "fix:", then the body: the cause, the evidence
+            before and after, what changed). If you find no cause you trust, change nothing and write the evidence to /tmp/pr.md
             under the title "NO FIX".
       - name: Hand the fix to the push job
         if: always() && env.WORK == 'yes'
         run: |
           mkdir -p /tmp/handoff; [ -s /tmp/pr.md ] && cp /tmp/pr.md /tmp/handoff/ && cat /tmp/pr.md >> "$GITHUB_STEP_SUMMARY"
-          git format-patch "$GITHUB_SHA"..HEAD -o /tmp/handoff/patches >/dev/null 2>&1 || true
+          # Audit L3: Claude has no git tools; the patch is made here with hooks and fsmonitor off.
+          g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }
+          g add -A && g diff --cached --no-renames --binary "$GITHUB_SHA" > /tmp/handoff/fix.patch || true
+          [ -s /tmp/handoff/fix.patch ] || rm -f /tmp/handoff/fix.patch
       - uses: actions/upload-artifact@v4
         if: always() && env.WORK == 'yes'
         with: { name: flaky-fix, path: /tmp/handoff, if-no-files-found: ignore, retention-days: 14 }
@@ -342,11 +349,13 @@ jobs:
         with: { name: flaky-fix, path: /tmp/handoff }
       - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
         run: |
-          [ -s /tmp/handoff/pr.md ] && ls /tmp/handoff/patches/*.patch >/dev/null 2>&1 || { echo "No fix to push."; exit 0; }
+          [ -s /tmp/handoff/pr.md ] && [ -s /tmp/handoff/fix.patch ] || { echo "No fix to push."; exit 0; }
           head -1 /tmp/handoff/pr.md | grep -q 'NO FIX' && { echo "Claude found no fix it trusts."; exit 0; }
           git config user.name "claude[bot]"; git config user.email "41898282+claude[bot]@users.noreply.github.com"
-          b="claude/flaky-$(date -u +%Y%m%d)"; git checkout -b "$b"; git am /tmp/handoff/patches/*.patch
-          if git diff --name-only "$GITHUB_SHA"..HEAD | grep -q '^\.github/'; then echo "::error::The fix touches .github/; not pushed."; exit 1; fi
+          b="claude/flaky-$(date -u +%Y%m%d)"; git checkout -b "$b"; git apply --index /tmp/handoff/fix.patch
+          # --no-renames: a file moved out of .github/ is listed under its old path too (audit L4)
+          if git diff --cached --no-renames --name-only | grep -q '^\.github/'; then echo "::error::The fix touches .github/; not pushed."; exit 1; fi
+          git commit -q -m "$(head -1 /tmp/handoff/pr.md)"
           git push origin "HEAD:refs/heads/$b"
           title=$(head -1 /tmp/handoff/pr.md); tail -n +2 /tmp/handoff/pr.md > /tmp/body.md
           printf '\n\nMade by the weekly Claude flaky-test job (%s). Merge only with Kyle'"'"'s OK. Tests start on the next push to this branch.\n' "$RUN_URL" >> /tmp/body.md
