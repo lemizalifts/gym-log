@@ -39,7 +39,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | feel-ill | rule R10: "I feel ill" on Today, effort cap or pause, steps back in, ill days leave the baselines |
 | gyms-tab | gyms kept in a Gyms tab of the sheet, Me > Gyms, location turned on again after a no |
 | xlsx-history | Excel files: Me › Import reads .xlsx tabs (dates, shared text, a title row above the headers); the setup picker can select every type Google Sheets imports and has an Upload tab |
-| plan-tab-import | a plan tab with Day, Exercise, Sets and "Sets x Reps" columns: sets and reps kept, a swap list under the plan is not read as days, each lift goes to the right muscle |
+| plan-tab-import | a plan tab with Day, Exercise, Sets and "Sets x Reps" columns: sets and reps kept, a swap list under the plan is not read as days, each lift goes to the right muscle; a plan file in Me › Import opens the plan review, Start / week N = first loads, swap list = Swap options, (SS B) pairs = supersets, a written-out week = training days |
 | small-phone-fixes | SP1-SP10: gym question out of the sticky Train top and setup's gym page counts, Train top folds on scroll, muscle tiles at 320, sheet titles wrap, six Progress tabs on one row, first-day hints in the page, setup opens Train on lifting |
 | strength-bodyweight | strength score: assisted lifts use bodyweight minus the stack, band tag gives no score |
 | pinned-note | one pinned note per machine in Machines column N, shown on the card every week |
@@ -98,7 +98,10 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | deep-p1-21dec | deep checks 21 Dec: a shared session link (#steal=) keeps the plan editor's limits (10 exercises, 1 to 5 sets, reps and RIR patterns) and text starting with - + = @ is written as text unless it is a plain number (#345); after the block's last week Today says the block is over and links to Plan › Build, Train and Plan open the last week, Quick log says so (#346) |
 | tape-repair | Tape rows damaged by #366 (reading 1 in Site, F empty) get their site back and readings in D:F on load; look-alike rows (F filled, no date, text site) are not touched (#368) |
 | tape-columns | saving tape readings writes the date to B and the 3 readings to D:F as numbers, and keeps the site name in C (#366) |
-| settings-same-load | the app opens on an unchanged sheet (SC15 skip, no sheet read): settings and gyms still sync and the 04:00 Sunday review still runs in that session (#355) |
+| resume-reload | the app comes back from the background after a new block started on the PC: it checks Drive and reloads before any write; an unchanged sheet is not reloaded; typed sets not saved are kept (#364) |
+| free-row-two-devices | the phone was left open while the PC added an exercise, a machine and a Library exercise: each new phone row goes to the next free row, not over the PC row (#360) |
+| cardio-two-devices | the phone was left open while the PC saved a cardio session: the phone session goes to a new row, not over the PC row (#358) |
+| settings-same-load | the app opens on an unchanged sheet (SC15 skip, no sheet read): settings and gyms still sync and the 04:00 Sunday review still runs in that session (#355); a newer app's layout lock (App settings E2) still holds after that open (#370) |
 
 ## Friend profiles and the friend preview
 
