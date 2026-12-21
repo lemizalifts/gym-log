@@ -5,7 +5,7 @@
 #   flaky  Wednesdays 03:41 UTC   job 6: the suite runs 3 times on main, plus the last 14 days of failures; when a
 #                                 test is flaky, Claude finds the cause and fixes it on a branch; a separate job
 #                                 pushes that branch and opens a pull request (Kyle merges)
-# Run one by hand: Actions > Claude nightly > Run workflow, pick the job.
+# Run one by hand: Actions > Claude nightly > Run workflow, pick the job; or add the label run-qa, run-fuzz or run-flaky to a PR.
 # Claude jobs get read-only repository access. Writes (spending ledger, the flaky branch) happen in separate jobs that
 # run none of Claude's files. Findings that could be security holes are encrypted to .github/claude/report-cert.pem.
 name: Claude nightly
@@ -14,6 +14,10 @@ on:
     - cron: "23 2 * * *"
     - cron: "41 3 * * 0"
     - cron: "41 3 * * 3"
+  # One run now, from a pull request of this repository: add the label run-qa, run-fuzz or run-flaky to it.
+  # (Threads cannot start workflow_dispatch: GitHub answers 403 to their token.)
+  pull_request:
+    types: [labeled]
   workflow_dispatch:
     inputs:
       job:
@@ -23,14 +27,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: claude-nightly-${{ github.event.schedule || inputs.job }}
+  group: claude-nightly-${{ github.event.schedule || inputs.job || github.event.label.name }}
   cancel-in-progress: false
 env:
   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
   FP: "37:2A:FB:E6:40:F8:70:FB:04:19:9D:CB:49:23:5E:47:03:C9:A5:56:E2:CC:77:9C:5E:9C:94:13:76:C3:1F:79"
 jobs:
   qa:
-    if: github.event.schedule == '23 2 * * *' || inputs.job == 'qa'
+    if: github.event.schedule == '23 2 * * *' || inputs.job == 'qa' || (github.event.label.name == 'run-qa' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 100
     permissions: { contents: read, issues: write, id-token: write }
@@ -103,7 +107,7 @@ jobs:
         with: { name: private-findings, path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
 
   fuzz:
-    if: github.event.schedule == '41 3 * * 0' || inputs.job == 'fuzz'
+    if: github.event.schedule == '41 3 * * 0' || inputs.job == 'fuzz' || (github.event.label.name == 'run-fuzz' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions: { contents: read, issues: write, id-token: write }
@@ -155,7 +159,7 @@ jobs:
         with: { name: private-findings, path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
 
   flaky:
-    if: github.event.schedule == '41 3 * * 3' || inputs.job == 'flaky'
+    if: github.event.schedule == '41 3 * * 3' || inputs.job == 'flaky' || (github.event.label.name == 'run-flaky' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions: { contents: read, actions: read, id-token: write }
@@ -218,7 +222,7 @@ jobs:
     # Runs none of Claude's files: it applies the patch to a fresh main, refuses any change under .github/, pushes
     # the branch and opens a pull request (or, if Actions may not open pull requests here, an issue with the link).
     needs: flaky
-    if: always() && needs.flaky.result != 'skipped'
+    if: always() && needs.flaky.result != 'skipped' && github.event_name != 'pull_request'   # a label run keeps the fix as an artifact: its checkout holds the PR's own commits
     runs-on: ubuntu-latest
     permissions: { contents: write, pull-requests: write, issues: write }
     steps:
