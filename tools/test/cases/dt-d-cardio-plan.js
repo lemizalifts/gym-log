@@ -15,7 +15,7 @@ T[281] = async () => {
     await h.page.waitForTimeout(1500);   // the numbers count up
     const kpi = await h.ev(`[...document.querySelectorAll("#view .kpi")].map(k => k.innerText.replace(/\\s+/g, " ")).find(t => /Cardio min/.test(t)) || ""`);
     await go(h, "#progress/cardio");
-    out.push({ goals: goals[0], kpi, prog: (await txt(h)).slice(0, 400) }); await h.browser.close();
+    out.push({ goals: goals[0], kpi, prog: (await txt(h)).slice(0, 1500) }); await h.browser.close();
   }
   const sp = out[0].prog, mo = out[1].prog;
   check("#281 no /150 on the Cardio min tile for Sport, Mobility or no cardio plan, and Progress > Cardio has the Sport and Mobility counts",
