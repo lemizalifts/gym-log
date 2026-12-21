@@ -5214,7 +5214,7 @@ document.addEventListener("click", async ev => {
   if (act === "dtoday") { tDay = null; render(); return; }
   if (act === "moghostx") { ls.set("gl.moGhostX", dayKey(tDay)); b.closest(".mo-ghost")?.remove(); return; }
   if (act === "dprev" || act === "dnext") { tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
-  if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; curEx = 0; if (!trInPlan()) { settings.trMode = "lift"; saveSettings(); } return; }   // a planned session opens on Muscle, not on a type the plan has none of
+  if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; curEx = 0; if (!trInPlan() || trCardio()) { settings.trMode = "lift"; saveSettings(); } return; }   // a planned session opens on Muscle, not on a type the plan has none of
   const fc = b.closest(".f .chips[data-col]");
   if (fc) { const was = b.classList.contains("on"); fc.querySelectorAll("button").forEach(z => z.classList.remove("on")); if (!was) b.classList.add("on"); queueCell(fc.dataset.col, was ? "" : b.dataset.v, fc.closest(".f")); return; }
   // me
