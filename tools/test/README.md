@@ -97,6 +97,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | copy-guard | BS98: a copy of the app on another address shows a "not the official address" warning; the official, test and preview hosts do not |
 | deep-p1-21dec | deep checks 21 Dec: a shared session link (#steal=) keeps the plan editor's limits (10 exercises, 1 to 5 sets, reps and RIR patterns) and text starting with - + = @ is written as text unless it is a plain number (#345); after the block's last week Today says the block is over and links to Plan › Build, Train and Plan open the last week, Quick log says so (#346) |
 | tape-columns | saving tape readings writes the date to B and the 3 readings to D:F as numbers, and keeps the site name in C (#366) |
+| free-row-two-devices | the phone was left open while the PC added an exercise, a machine and a Library exercise: each new phone row goes to the next free row, not over the PC row (#360) |
 | cardio-two-devices | the phone was left open while the PC saved a cardio session: the phone session goes to a new row, not over the PC row (#358) |
 | settings-same-load | the app opens on an unchanged sheet (SC15 skip, no sheet read): settings and gyms still sync and the 04:00 Sunday review still runs in that session (#355) |
 
