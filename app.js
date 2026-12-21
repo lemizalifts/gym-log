@@ -6473,7 +6473,7 @@ const STYLE_ICON = {
 "iron": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M9,5V10C13.03,12.47 8.44,14.97 6,16V19H21V16C14.59,13.27 17.47,9 22,8V5H9M2,6C2.81,8.13 4.42,9.5 7,10V6H2Z\" /></svg>",
 "pump": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M3 18.34C3 18.34 4 7.09 7 3L12 4L11 7.09H9V14.25H10C12 11.18 16.14 10.06 18.64 11.18C21.94 12.71 21.64 17.32 18.64 19.36C16.24 21 9 22.43 3 18.34Z\"/></svg>",
 "grind": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><g><path d=\"M15 3H9V1H15V3M13 19C13 20.03 13.26 21 13.71 21.83C13.16 21.94 12.59 22 12 22C7.03 22 3 17.97 3 13S7.03 4 12 4C14.12 4 16.07 4.74 17.62 6L19.04 4.56C19.55 5 20 5.46 20.45 5.97L19.03 7.39C20.26 8.93 21 10.88 21 13C21 13.12 21 13.23 21 13.35C20.36 13.13 19.7 13 19 13C15.69 13 13 15.69 13 19M13 7H11V14H13V7M23 17.89L20.11 17.64L19 15L17.87 17.64L15 17.89L17.18 19.77L16.5 22.58L19 21.09L21.45 22.58L20.8 19.77L23 17.89Z\" /></g></svg>",
-"body": "<svg aria-hidden=\"true\" viewBox=\"-8 -8 410 370\"><use href=\"icons/body-type.svg#b\"/></svg>"   // Kyle 21 Dec 16:02: the Body logo he chose (CL111 B, his own drawing), full detail in icons/body-type.svg so app.js stays under its size budget
+"body": "<svg aria-hidden=\"true\" class=\"icbody\" viewBox=\"-8 -8 410 370\"><rect x=\"-8\" y=\"-8\" width=\"410\" height=\"370\" fill=\"currentColor\"/></svg>"   // Kyle 21 Dec 16:02-16:50: Body and Calisthenics use his CL111 B exactly as on the Card Lab (icons/body-type.svg, a CSS mask in app.css); it replaced the stick figure
 };
 const styleOf = k => STYLES.find(s => s[0] === k);
 const STYLE_CV_ORDER = ["power", "pump", "iron", "body", "engine", "grind"];   // red, orange, gold, green, cyan, purple
