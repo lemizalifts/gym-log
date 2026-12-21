@@ -2353,13 +2353,12 @@ document.addEventListener("click", ev => {
    row changes, so later weeks keep their plan. A superset is set by pairing in Add exercise, so it is in the key only. */
 const MODORD = ["LP", "SH", "DS", "RP", "BFR"];
 let modFor = null;   // Log row number of the exercise the drawer is open for
-let modMorph = null, modN0 = 0;   // modMorph {r, dir "in"|"out"}: play the badge merge on that card once; modN0 = badges when the drawer opened
+let modMorph = null;   // modMorph {r, dir "in"}: the card is drawn as labels so the badge merge can play once
 // modTags0 = the badge row as it looked when the drawer opened: each toggle redraws the card behind the drawer, so at close
 // the card already shows the new badges and the removed ones would never be seen leaving
-let modTags0 = "", modKeys0 = [];
+let modTags0 = "", modKeys0 = [], modTile0 = false, mbEnd = null;   // modTile0 = the row showed tiles; mbEnd = finish a running unfold at once
 // Kyle 17 Dec 18:21: a superset split with "Too far apart" is not a superset any more: no SS modifier, no superset badge credit
 const ssLive = x => { const l = ssOf(x); return !!l && rows.some(y => y !== x && y.week === x.week && y.day === x.day && ssOf(y) === l && ssJoined(x, y)); };
-const modCount = x => modsOf(x.name).length;
 function modsName(name, on) {
   const added = /\s*\(added\)$/.test(name), base = name.replace(/\s*\[(?:LP|SH|DS|MR|RP|BFR)\]/g, "").replace(/\s*\(added\)$/, "").trim();
   return base + MODORD.filter(k => on.includes(k)).map(k => " [" + k + "]").join("") + (added ? " (added)" : "");
@@ -2392,10 +2391,11 @@ async function setMods(x, on) {
 }
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-act=modclose]")) { ev.stopImmediatePropagation(); $("modsheet")?.classList.remove("on");
-    const x = rows.find(y => y.r === modFor), n = x ? modCount(x) : 0; modFor = null;
-    if (x && route === "train") { const i = rows.indexOf(x), c = document.querySelector(`.card[data-i="${i}"]`), was = modTags0, gone = modN0 >= 3 && modKeys0.some(k => !modsOf(x.name).includes(k));   // any badge taken off, also when one is swapped for another
-      if (c && ((n >= 3) !== (modN0 >= 3) || gone)) { modMorph = { r: x.r, dir: n >= 3 && modN0 < 3 ? "in" : "out" }; c.outerHTML = card(x, i); const tg = document.querySelector(`.card[data-i="${i}"] .tags`);
-        if (modMorph.dir === "in") mergeFx(tg); else if (was) unmergeFx(tg, was); } modMorph = null; }
+    const x = rows.find(y => y.r === modFor); modFor = null;
+    if (x && route === "train") { const i = rows.indexOf(x), c = document.querySelector(`.card[data-i="${i}"]`); if (!c) return;
+      c.outerHTML = card(x, i); let tg = document.querySelector(`.card[data-i="${i}"] .tags`); const tile = !!tg?.classList.contains("compact");
+      if (tile && !modTile0) { modMorph = { r: x.r, dir: "in" }; document.querySelector(`.card[data-i="${i}"]`).outerHTML = card(x, i); modMorph = null; mergeFx(document.querySelector(`.card[data-i="${i}"] .tags`)); }
+      else if (modTile0 && modKeys0.some(k => !modsOf(x.name).includes(k))) unmergeFx(tg, modTags0); }   // any badge taken off, also when one is swapped for another
     return; }
   const e1 = ev.target.closest("[data-act=exsave],[data-act=exset]");
   if (e1) { ev.stopImmediatePropagation(); const x = rows.find(y => y.r === modFor); if (x) setEx(x, e1.dataset.act === "exsave" ? $("exIn").value : e1.dataset.v); return; }
@@ -2403,7 +2403,7 @@ document.addEventListener("click", ev => {
   if (t) { ev.stopImmediatePropagation(); const x = rows.find(y => y.r === modFor); if (!x) return; const on = modsOf(x.name), k = t.dataset.k; setMods(x, on.includes(k) ? on.filter(q => q !== k) : [...on, k]); return; }
   const m = ev.target.closest("[data-a=mods]"); if (!m) return;
   const c = m.closest(".card[data-i]"); if (!c) return; ev.stopImmediatePropagation();
-  modFor = rows[+c.dataset.i].r; modN0 = modCount(rows[+c.dataset.i]); modTags0 = c.querySelector(".tags")?.innerHTML || ""; modKeys0 = modsOf(rows[+c.dataset.i].name); modsDrawer();
+  mbEnd?.(); modFor = rows[+c.dataset.i].r; const tg = c.querySelector(".tags"); modTags0 = tg?.innerHTML || ""; modTile0 = !!tg?.classList.contains("compact"); modKeys0 = modsOf(rows[+c.dataset.i].name); modsDrawer();
 });
 /* plate calculator: barbell exercises with a bar weight set in Plan > Machines */
 /* plates: the sizes this person's gym has (settings.plates; gyms differ, many have no 25 kg plates), and how they
@@ -4835,7 +4835,8 @@ function unmergeFx(tags, oldHTML) {
   const cs0 = nb[0] && getComputedStyle(nb[0]), lbBg = cs0 ? cs0.backgroundColor : "", lbBd = cs0 ? cs0.borderTopColor : "";
   tags.innerHTML = oldHTML; tags.classList.add("compact"); tags.style.position = "relative"; tags.style.contain = "layout";
   const bs = [...tags.querySelectorAll(".mb")], stay = bs.filter(b => key(b) in W), go = bs.filter(b => !(key(b) in W));
-  let ended = false; const end = () => { if (ended) return; ended = true; if (tags.isConnected) { tags.getAnimations({ subtree: true }).forEach(a => a.cancel()); tags.innerHTML = newHTML; tags.classList.toggle("compact", toTiles); tags.style.position = ""; tags.style.contain = ""; } };
+  let ended = false; const end = () => { if (ended) return; ended = true; if (mbEnd === end) mbEnd = null; if (tags.isConnected) { tags.getAnimations({ subtree: true }).forEach(a => a.cancel()); tags.innerHTML = newHTML; tags.classList.toggle("compact", toTiles); tags.style.position = ""; tags.style.contain = ""; } };
+  mbEnd = end;
   const col = b => getComputedStyle(b).getPropertyValue("--c").trim() || "#555", live = () => tags.isConnected && !ended;
   const close = (b, d, ms) => b.animate([{ width: b.offsetWidth + "px", marginRight: "0px" }, { width: "0px", marginRight: "-8px", padding: "0px", borderWidth: "0px", boxShadow: "none" }], { duration: ms, delay: d, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
   // a staying tile opens into its label: the box grows to the label's width while the colour drains and the word slides in

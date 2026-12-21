@@ -1,1 +1,2 @@
 Removing several modifiers on Train now shows the removed badges leave before the others open into labels.
+On phones under 360 px wide, Add an exercise and Slide to finish now sit in two full-width rows, so both fit.

@@ -2152,6 +2152,9 @@ html.wksl{overflow-x:clip}
 .fkslide.done .fill{width:100%;background:var(--red)}.fkslide.done .tx{left:0;right:0;opacity:1}.fkslide.done .k{opacity:0;transition:opacity .2s}
 @media (max-width:399px){.fkslide .tx{font-size:16px;letter-spacing:.03em}}
 @media (max-width:359px){.fkslide{--kw:40px}.fkslide .tx{font-size:15px;letter-spacing:.01em;right:4px}}
+/* RW125 A (Kyle 21 Dec 22:15): under 360 px the two do not fit side by side, so Add an exercise sits on top and Slide to finish
+   under it, both full width; the slider leaves 3 px for its shadow inside the bar */
+@media (max-width:359px){.fkrow{flex-direction:column}.fkadd{flex:none;width:100%}.fkslide{flex:none;width:calc(100% - 3px)}}
 body:has(.timer.on) .fkbar{bottom:calc(var(--tabh) + 90px)}
 .pnsw{justify-self:end;font-size:13px;color:var(--mut)}.pnsum{margin:0;padding-left:18px;display:grid;gap:8px}
 .pnwait{display:grid;gap:10px;padding:6px 0}.pnwait i{display:block;height:12px;border-radius:6px;background:var(--line);animation:pnp .5s ease-in-out infinite alternate}.pnwait i:nth-child(2){width:85%}.pnwait i:nth-child(3){width:60%}@keyframes pnp{to{opacity:.35}}
