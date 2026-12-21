@@ -33,11 +33,14 @@ jobs:
           # A job's log can take a little while to be stored after the run ends (21 Dec: empty on the first read)
           for try in 1 2 3 4; do
             for j in $(gh api "repos/$R/actions/runs/$ID/jobs?per_page=50" --jq '.jobs[] | select(.conclusion=="failure") | .id' || true); do
-              { gh api "repos/$R/actions/jobs/$j/logs" 2>/dev/null || true; } | sed -E 's/^[0-9TZ:.-]+ //' | grep -E -B3 -A12 '^(FAIL|not ok)\b|Error|##\[error\]' | head -200 || true
+              { gh api "repos/$R/actions/jobs/$j/logs" 2>>/tmp/fetch-err.txt || true; } | sed -E 's/^[0-9TZ:.-]+ //' | grep -E -B3 -A12 '^(FAIL|not ok)\b|Error|##\[error\]' | head -200 || true
             done > /tmp/fail.txt
             grep -qE '^(FAIL|not ok)' /tmp/fail.txt && break; sleep 30
           done
           wc -l /tmp/fail.txt
+          # 21 Dec PR 342: fail.txt stayed empty after 4 tries; show why the log fetch failed (status lines only)
+          [ -s /tmp/fetch-err.txt ] && sort -u /tmp/fetch-err.txt | head -5 | cut -c1-200
+          true
       - id: c
         uses: ./.github/actions/claude
         with:
