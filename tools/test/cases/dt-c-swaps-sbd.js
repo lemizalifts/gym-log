@@ -25,4 +25,12 @@ const sbd = (bench = 'Competition bench press', w = [151, 100, 181]) => D => { [
     check('#304 Forecast "Now" is the same estimated max as the SBD card', s.length === 3 && s.every((v, i) => v === want[i]), [s, want]);
     await h.browser.close();
   }
+  if (part(303)) {
+    const h = await open({ hash: '#progress/pl', now: '2027-01-12T09:00:00', settings: { trMode: 'str', styles: ['power'], pl: { date: '2027-03-13', name: '', goal: {}, start: { squat: 130, bench: 90, deadlift: 160 } } } });
+    await h.page.locator('[data-pl=edit]').first().click();
+    const e = h.page.locator('[data-plf=date]'); await e.fill('2026-11-01'); await e.dispatchEvent('change'); await h.page.waitForTimeout(300);
+    const r = [await h.ev('settings.pl.date'), await h.page.evaluate(() => document.querySelector('.plhome').innerText)];
+    check('#303 a meet date in the past is not saved and the page says why', r[0] === '2027-03-13' && /That date has passed/.test(r[1]), [r[0], r[1].slice(0, 300)]);
+    await h.browser.close();
+  }
 })();
