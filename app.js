@@ -894,6 +894,7 @@ function go() {
 function render() {
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   if (route !== "today") document.documentElement.classList.remove("restday");
+  if (route !== "me") document.documentElement.classList.remove("mepg");   // NX5 A: the one-page Me style is for Me only
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
   if (route !== "train") trFoldSet(false);
   VIEWS[route](); trStyleAfter(); dkAfter();
@@ -924,11 +925,11 @@ let guideOn = null;
 const guideSeen = () => ls.get("gl.guides", {}) || {};
 function guideAuto() {
   if (!GUIDES[route] || guideSeen()[route] || guideOn || PRACTICE || !ls.get("gl.onboarded") || !D) return;
-  const r = route; setTimeout(() => { if (route === r && !guideOn && !guideSeen()[r] && !document.querySelector("#onboard:not([hidden]), .sheet.on, dialog[open]")) guideStart(r); }, 700);
+  const r = route; setTimeout(() => { if (route === r && !guideOn && !guideSeen()[r] && !document.querySelector('#onboard:not([hidden]), #agegate, .sheet.on, dialog[open], [aria-modal="true"]:not(#guide)')) guideStart(r); }, 700);
 }
 function guideStart(r) {
   const vis = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
-  const steps = (GUIDES[r] || []).map(([q, t]) => [document.querySelector(q), t]).filter(([el]) => vis(el)); if (!steps.length) return;
+  const steps = (GUIDES[r] || []).map(([q, t]) => [document.querySelector(q), t, q]).filter(([el]) => vis(el)); if (!steps.length) return;
   const all = guideSeen(); all[r] = 1; ls.set("gl.guides", all);   // seen once it opens, so it never traps anyone
   const g = document.createElement("div"); g.id = "guide"; g.setAttribute("role", "dialog"); g.setAttribute("aria-modal", "true"); g.setAttribute("aria-label", "How this page works");
   g.innerHTML = `<div class="gspot"></div><div class="gtip"><div class="gnum"></div><p></p><div class="grow"><button type="button" class="btn alt" data-g="skip">Skip</button><button type="button" class="btn" data-g="next">Next</button></div></div>`;
@@ -937,7 +938,9 @@ function guideStart(r) {
   guideShow();
 }
 function guideShow() {
-  const { g, steps, k } = guideOn, [el0, t] = steps[k], el = el0.matches("details") && el0.querySelector("summary") || el0, sp = g.querySelector(".gspot"), tip = g.querySelector(".gtip");
+  const { g, steps, k } = guideOn; if (!steps[k][0].isConnected) steps[k][0] = document.querySelector(steps[k][2]);   // a redraw replaced it
+  if (!steps[k][0]) { guideEnd(); return; }
+  const [el0, t] = steps[k], el = el0.matches("details") && el0.querySelector("summary") || el0, sp = g.querySelector(".gspot"), tip = g.querySelector(".gtip");
   el.scrollIntoView({ block: "center", behavior: "instant" });
   const b = el.getBoundingClientRect(), pad = 6, top = Math.max(4, b.top - pad), h = Math.min(innerHeight - 8, b.height + pad * 2);
   Object.assign(sp.style, { left: Math.max(4, b.left - pad) + "px", top: top + "px", width: Math.min(innerWidth - 8, b.width + pad * 2) + "px", height: h + "px" });
@@ -1626,12 +1629,12 @@ function todayNotes(i, isToday) {
   let rvc = "";
   if (rw >= 1 && (rd === 6 || rd === 0)) rvc = reviewDayCard(rw);   // D19 = DVD (Kyle 18 Dec, phone): compact Sunday review card
   if (settings.source === "Whoop" && dval(i, "U") === "") out.push(["morning", "whoop", "Import last night's Whoop data", "Fills sleep and recovery for today.", "#me/wear"]);
-  // NX1 B (Kyle 21 Dec): the "N new bests recently" line left Today; bests stay in Progress › Strength and on the session card
+  const prs = rows.filter(x => loggedSets(x) && isPR(x) && tkey(x) >= (planFor(today0())?.week || 0) * 10 - 10);
+  // NX1 B (Kyle 21 Dec): the "N new bests recently" line left the phone Today (too busy); the PC keeps it
+  if (prs.length && document.documentElement.classList.contains("dsk")) out.push(["session", "pr", prs.length + " new best" + (prs.length > 1 ? "s" : "") + " recently", "Tap to view them.", "#progress/strength"]);
   return { rows: out, card: rvc };
 }
 const tnoteRow = ([, k, t, d, href]) => `<a class="tnote n-${k}" href="${href}"><span><b>${esc(t)}</b><em>${esc(d)}</em></span><i aria-hidden="true">›</i></a>`;
-/* TL14: a progress ring. The track is grey; the arc takes the colour of its step (CSS --sc). */
-const tRing = (n, tot, sz = 30) => { const r = sz / 2 - 4, c = 2 * Math.PI * r; return `<svg class="tring" width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" aria-hidden="true"><circle cx="${sz / 2}" cy="${sz / 2}" r="${r}"/><circle cx="${sz / 2}" cy="${sz / 2}" r="${r}" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - (tot ? Math.min(1, n / tot) : 0))).toFixed(2)}" transform="rotate(-90 ${sz / 2} ${sz / 2})"/></svg>`; };
 /* D19 = DVD: the Sunday review as one compact card on Today. Steps go to pages the app has now. "Next week's sets" is done
    when every group has ADD, HOLD or CUT; the other steps count as done once opened from this card (gl.rvsteps). */
 // #268: a week with a suggestion, index, decision or note has something to review; an empty week shows one sentence
@@ -1681,8 +1684,6 @@ async function refreshDailyRow(i) {
   } catch (_) {}
 }
 function updateSecTicks() {
-  document.querySelectorAll(".tprogr > [class^=c-]").forEach(c => { const k = c.className.slice(2); if (!["morning", "training", "day"].includes(k)) return;
-    const [n, t] = secCount(tDay, k), sv = c.querySelector("svg.tring"), em = c.querySelector("em"); if (sv) sv.outerHTML = tRing(n, t); if (em) em.textContent = n + " of " + t; });
   document.querySelectorAll(".tline > .tnode").forEach(nd => { const k = nd.dataset.node; if (k === "session") return; const [n, t] = secCount(tDay, k); nd.classList.toggle("done", t > 0 && n === t); });
   document.querySelectorAll("details.sec").forEach(d => { const [n, t] = secCount(tDay, d.dataset.sec); const tk = d.querySelector(".tick"), was = tk.classList.contains("ok"); tk.textContent = n + "/" + t; tk.classList.toggle("ok", n === t); if (!was && n === t && t > 0) secFold(d); });
 }
@@ -4872,6 +4873,7 @@ function viewMe() {
     <div class="f" data-k="clear phone shared sold sign out delete"><label>Shared or sold phone<span class="u">Signs out and deletes your settings and data from this phone. Your sheet keeps everything.</span></label><button class="btn alt" type="button" data-act="signoutall">Sign out and clear</button></div>`);
   const menu = `<nav class="memenu" id="memenu" aria-label="Settings">${ME_GROUPS.map(([g, ids]) => { const r = ids.filter(k => k in meSubs); return r.length ? `<h3 class="megh">${g}</h3><div class="megrp">${r.map(k => `<a class="merow" href="#me/${k}"><b>${esc(meTitle(k))}</b><span>${meSubs[k]}</span><i aria-hidden="true">›</i></a>`).join("")}</div>` : ""; }).join("")}</nav>`;
   $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + (mePage() ? "" : meCard()) + menu + h;
+  if (mePage() && !(mePage() in meSubs)) { location.replace("#me"); return; }   // a link to a group this person does not have
   meFilter();
   if (mePage() === "patch" && patchNew()) ls.set("gl.patchSeen", PATCH_NOTES[0][0]);
   if (mePage() === "coachlog") { const top = myCoachNotes()[0]; if (top && verNum(top[0]) > verNum(ls.get("gl.notesSeen", "0"))) ls.set("gl.notesSeen", top[0]); }
@@ -7473,7 +7475,7 @@ async function obFinish(quick) {
   }
   if (!quick && ob.wear) { sourceSet(ob.wear); settings.sourceName = ob.wear === "Other" ? String(ob.wearOther || "").trim().slice(0, 30) : ""; saveSettings(); }   // the setup answer (phone page "wear", PC page "Start and gym")
   if (!settings.source && !ls.get("gl.onboarded")) sourceSet("None");   // new people only: an existing log keeps its fields
-  if (!quick && !ls.get("gl.onboarded")) { const hs = new Set(settings.hideF || []); START_OFF.forEach(c => hs.add(c)); settings.hideF = [...hs]; }   // NX4 C
+  if (!ls.get("gl.onboarded")) { const hs = new Set(settings.hideF || []); START_OFF.forEach(c => hs.add(c)); settings.hideF = [...hs]; }   // NX4 C
   // new people read the privacy page at sign-in and have no earlier coach rules to compare with, so neither shows as "changed" or "new"
   if (!quick && !ls.get("gl.onboarded")) { ls.set("gl.privacySeen", PRIVACY_AT); ls.set("gl.notesSeen", CFG.version || "0"); }
   ls.set("gl.onboarded", true); saveSettings(); setTimeout(ageGate, 0);

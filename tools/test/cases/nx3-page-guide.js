@@ -10,6 +10,8 @@ const { open, check } = require("../lib.js");
   check("the card does not cover the lit part and is on screen", a && !a.over && a.inView, a);
   await h.page.click("#guide [data-g=next]"); await h.page.waitForTimeout(400); a = await g();   // after the 0.25 s move
   check("Next goes to step 2", a && /^2 of/.test(a.num), a);
+  await h.ev("(render(), 1)"); await h.page.click("#guide [data-g=next]"); await h.page.waitForTimeout(400); a = await g();
+  check("after a redraw the next step still lights a part of the page", a && /^3 of/.test(a.num) && !(await h.ev(`document.querySelector("#guide .gspot").getBoundingClientRect().width < 40`)), a);
   await h.page.click("#guide [data-g=skip]"); a = await g();
   check("Skip closes it", a === null, a);
   await h.page.evaluate(() => { location.hash = "#plan"; }); await h.page.waitForTimeout(300); await h.page.evaluate(() => { location.hash = "#today"; }); await h.page.waitForTimeout(1400);
@@ -25,6 +27,9 @@ const { open, check } = require("../lib.js");
   await h.page.evaluate(() => { location.hash = "#me"; }); await h.page.waitForTimeout(800);
   check("Me has no guide and no ? button", (await g()) === null && !(await h.ev(`!!document.querySelector("#top .gdbtn")`)));
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+  const ag = await open({ hash: "#today", ls: { "gl.guides": {} }, settings: { ageOk: null } }); await ag.page.waitForTimeout(1400);
+  check("the guide waits while the age question is open", await ag.ev(`!!document.getElementById("agegate") && !document.getElementById("guide") && !(ls.get("gl.guides", {}) || {}).today`));
+  await ag.browser.close();
   const p = await open({ hash: "#today", ls: { "gl.guides": {} }, vp: [320, 640] }); await p.page.waitForTimeout(1400);
   const w = await p.ev(`[document.documentElement.scrollWidth, !!document.getElementById("guide"), [...document.querySelectorAll("#top .tbtns > *")].map(e => Math.round(e.getBoundingClientRect().right)).pop()]`);
   check("320 px phone: no sideways scroll, the header buttons fit, the guide opens", w[0] <= 320 && w[2] <= 320 && w[1], w);

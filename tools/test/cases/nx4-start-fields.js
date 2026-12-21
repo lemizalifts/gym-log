@@ -16,6 +16,10 @@ const pr = n => PROFILES.find(p => p.name === n).opt;
   check("picking Caffeine Curfew turns on Caffeine and Last caffeine", m[0] === false && m[1] === false, m);
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   const o = await open({ hash: "#today" }); await o.page.waitForTimeout(500);
+  await o.page.evaluate(() => { location.hash = "#me/patch"; }); await o.page.waitForTimeout(500); await o.page.evaluate(() => { location.hash = "#today"; }); await o.page.waitForTimeout(500);
+  check("NX5 A: the one-page Me style does not stay on Today", !(await o.ev(`document.documentElement.classList.contains("mepg")`)));
+  await o.ev(`(location.hash = "#me/friends", 1)`); await o.page.waitForTimeout(600);   // the owner's sheet has no Friends' feedback group
+  check("NX5 A: a link to a group this person does not have goes back to the list", await o.ev(`location.hash === "#me" && !document.getElementById("memenu").hidden`), await o.ev("location.hash"));
   check("owner (set up before NX4) keeps every food box", !(await o.ev(`START_OFF.some(c => hiddenF(c))`)));
   await o.browser.close();
 })();
