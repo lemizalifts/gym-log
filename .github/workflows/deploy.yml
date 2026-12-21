@@ -97,9 +97,10 @@ jobs:
         with:
           ref: ${{ needs.stamp.outputs.sha }}
       - name: Copy only the app files
+        # cards/ (Kyle's accepted card pieces) stays out of the live site until the cards are revealed (Kyle 20 Dec 23:51)
         run: |
           mkdir _site
-          git ls-files -z | grep -zv -E '^(tools/|\.github/|node_modules|notes-next/)' | xargs -0 -I{} cp --parents {} _site/
+          git ls-files -z | grep -zv -E '^(tools/|\.github/|node_modules|notes-next/|cards/)' | xargs -0 -I{} cp --parents {} _site/
           touch _site/.nojekyll
       - name: Remove the comments from app.js (Kyle 19 Dec; tools/strip.js, the speed budget test measures the same file)
         run: |

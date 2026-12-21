@@ -1,0 +1,254 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bloodline into the badge strip</title>
+<style>
+html,body{margin:0;background:transparent;overflow:hidden}#wrap{width:384px;height:576px;transform-origin:0 0}
+#card{position:relative;width:384px;height:576px;border-radius:14px;overflow:hidden;transform-origin:50% 50%;border-radius:18px}
+#art,#cv,#vg,#sh{position:absolute;inset:0;width:384px;height:576px;pointer-events:none}
+#sh{mix-blend-mode:soft-light}
+</style></head><body>
+<div id="wrap"><div id="card"><canvas id="art" width="768" height="1152"></canvas><canvas id="cv" width="768" height="1152"></canvas><div id="sh"></div><div id="vg"></div><img id="fin" alt=""></div></div>
+<script>
+const fit=()=>{document.getElementById('wrap').style.transform=`scale(${innerWidth/384})`};addEventListener('resize',fit);fit();
+// Veins test 2 (Kyle 17 Dec 23:42): veins lift the art (raised bulge with light and shadow), card bulges on each beat,
+// real lub-dub heartbeat (two knocks per pulse), 4 pulses, slower crawl, veins never cross, and the veins themselves
+// are pulled together into the badge (they become its outline, then it fills). Own procedural code, no third-party code.
+const Q=new URLSearchParams(location.search), BX=+(Q.get('bx')??338), BY=+(Q.get('by')??46), DPS=+(Q.get('fps')??24);
+const W=384,H=576, BS=+(Q.get('bs')??0.62);
+const cv=document.getElementById('cv'), g=cv.getContext('2d'); g.scale(2,2);
+const ac=document.getElementById('art'), ag=ac.getContext('2d',{willReadFrequently:true});
+const hc=document.createElement('canvas'); hc.width=W; hc.height=H; const hg=hc.getContext('2d',{willReadFrequently:true});
+const card=document.getElementById('card'), vg=document.getElementById('vg'), sh=document.getElementById('sh');
+let seed=7; const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+
+// ---------- grow the network once. All tips grow one step at a time together, so roots share space fairly.
+const S=78;                                   // growth steps in total; a point's step/S = when it appears (0-1)
+const CELL=4, GW=Math.ceil(W/CELL), GH=Math.ceil(H/CELL), grid=new Int16Array(GW*GH).fill(-1);
+const veins=[];                               // {pts:[{x,y,s}], w0, depth, root, parent, dead, ang}
+function mark(v,x,y,r){const c0=Math.floor((x-r)/CELL),c1=Math.floor((x+r)/CELL),r0=Math.floor((y-r)/CELL),r1=Math.floor((y+r)/CELL);
+  for(let cy=r0;cy<=r1;cy++)for(let cx=c0;cx<=c1;cx++)if(cx>=0&&cy>=0&&cx<GW&&cy<GH)grid[cy*GW+cx]=v;}
+function free(v,x,y,r){ if(x<2||y<2||x>W-2||y>H-2) return false;
+  const c0=Math.floor((x-r)/CELL),c1=Math.floor((x+r)/CELL),r0=Math.floor((y-r)/CELL),r1=Math.floor((y+r)/CELL);
+  for(let cy=r0;cy<=r1;cy++)for(let cx=c0;cx<=c1;cx++){if(cx<0||cy<0||cx>=GW||cy>=GH)continue;const o=grid[cy*GW+cx];if(o>=0&&o!==v&&o!==veins[v].parent&&veins[o].parent!==v)return false;}
+  return true;}
+const wAt=(v,i)=>Math.max(.5,v.w0*(1-0.75*i/S));
+const CX=W/2, CY=H/2+10;
+// 14 roots spread evenly round the whole edge (test 3: no empty corner)
+const starts=[];{const P=2*W+2*H;for(let k=0;k<14;k++){let u=((k+0.5)/14+(R()-.5)*0.02)*P;
+  if(u<W)starts.push([u/W,0]);else if((u-=W)<H)starts.push([1,u/H]);else if((u-=H)<W)starts.push([1-u/W,1]);else starts.push([0,1-(u-W)/H]);}}
+// test 6 (Kyle 00:35): one root in each corner too, so no corner stays empty
+// (corner roots removed again, Kyle 00:35: space the roots, do not add more)
+starts.forEach(([sx,sy],k)=>{const x=sx*W,y=sy*H;const a=Math.atan2(CY-y,CX-x)+(R()-.5)*.4;
+  veins.push({pts:[{x,y,s:0}],w0:4.6+R()*1.4,depth:0,root:k,parent:-2,dead:false,ang:a,age:0});});
+for(let s=1;s<=S;s++){
+  const n=veins.length;
+  for(let v=0;v<n;v++){const V=veins[v]; if(V.dead) continue;
+    const p=V.pts[V.pts.length-1];
+    const to=Math.atan2(CY-p.y,CX-p.x); let d=to-V.ang; d=Math.atan2(Math.sin(d),Math.cos(d));
+    V.ang+=d*(V.depth?0.03:0.07)+(R()-.5)*0.5;
+    const st=3.6, w=wAt(V,s), r=w/2+2.2; let ok=false;
+    for(const da of [0,.2,-.2,.4,-.4,.65,-.65,.9,-.9,1.2,-1.2,1.5,-1.5]){const a=V.ang+da, nx=p.x+Math.cos(a)*st*1.4, ny=p.y+Math.sin(a)*st*1.4;
+      if(V.age<3||free(v,nx,ny,r)){V.ang=a;ok=true;break;}}
+    const nx=p.x+Math.cos(V.ang)*st, ny=p.y+Math.sin(V.ang)*st;
+    if(!ok||Math.hypot(nx-CX,ny-CY)<52||(V.depth&&V.age>V.life)){V.dead=true;continue;}
+    mark(v,p.x,p.y,w/2+1); V.pts.push({x:nx,y:ny,s}); V.age++;
+    if(V.depth<3&&V.age>5&&R()<0.06-V.depth*0.015){const side=R()<.5?-1:1;
+      veins.push({pts:[{x:nx,y:ny,s}],w0:wAt(V,s)*0.85/(1-0.75*s/S),depth:V.depth+1,root:V.root,parent:v,dead:false,ang:V.ang+side*(0.6+R()*0.5),age:0,life:6+R()*16});}
+  }
+}
+for(let i=veins.length-1;i>=0;i--) if(veins[i].pts.length<3) veins[i].pts.length=0;
+// test 7 (Kyle 00:43): time every root by ITS OWN length, so each root grows a quarter of itself on each of the 4 pulses
+// (before, short roots were finished by pulse 2 and pulses 3-4 added almost nothing)
+{const mx={};for(const v of veins)for(const p of v.pts)mx[v.root]=Math.max(mx[v.root]||1,p.s);
+ for(const v of veins)for(const p of v.pts)p.g=p.s/(mx[v.root]*0.75)*S;}   // Kyle 00:49: stop at 3/4 of each root (where pulse 3 of 4 was), keep the middle clear
+
+// ---------- the badge: a blood drop whose outline is made from the 10 trunks
+const DR=17*BS; function dropPt(u){ // u 0-1 around the drop outline, from the tip, clockwise
+  const a=u*Math.PI*2; const tip=Math.pow(Math.abs(Math.sin(a/2)),1.0);
+  const x=Math.sin(a)*DR*0.78*tip, y=-Math.cos(a)*DR*(a<Math.PI*0.5||a>Math.PI*1.5?1.15:0.8);
+  return {x:BX+x,y:BY+y+3};}
+const IN=5, PER=2*(W-2*IN)+2*(H-2*IN);
+function perPt(u){u=((u%PER)+PER)%PER;const a=W-2*IN,b=H-2*IN;
+  if(u<a)return{x:IN+u,y:IN}; u-=a; if(u<b)return{x:W-IN,y:IN+u}; u-=b; if(u<a)return{x:W-IN-u,y:H-IN}; u-=a; return{x:IN,y:H-IN-u};}
+function perU(x,y){const a=W-2*IN,b=H-2*IN;const ds=[[y,0],[W-x,1],[H-y,2],[x,3]].sort((p,q)=>p[0]-q[0]);const sd=ds[0][1];
+  x=Math.min(W-IN,Math.max(IN,x));y=Math.min(H-IN,Math.max(IN,y));
+  return sd===0?x-IN:sd===1?a+(y-IN):sd===2?a+b+(W-IN-x):2*a+b+(H-IN-y);}
+function alongPoly(poly,len,t0,t1,w){const out=[];let acc=0;const a=t0*len,b=t1*len;
+  for(let i=1;i<poly.length;i++){const p=poly[i-1],q=poly[i],d=Math.hypot(q.x-p.x,q.y-p.y);
+    for(const z of [a,b]) if(z>=acc&&z<=acc+d){} 
+    if(acc+d>=a&&acc<=b){const s0=Math.max(0,(a-acc)/d),s1=Math.min(1,(b-acc)/d);
+      const hp=(u)=>(p.h||0)+((q.h||0)-(p.h||0))*u; if(!out.length)out.push({x:p.x+(q.x-p.x)*s0,y:p.y+(q.y-p.y)*s0,w,h:hp(s0)});out.push({x:p.x+(q.x-p.x)*s1,y:p.y+(q.y-p.y)*s1,w,h:hp(s1)});}
+    acc+=d;}
+  return out;}
+const RF=22*BS; const uB=perU(BX,BY), OX=BX, OY=BY+3;   // test 14 (Kyle 01:05): the bowl fills exactly where the badge will be
+const edgeRuns=starts.map(([sx,sy],k)=>{const u0=perU(sx*W,sy*H);let d=uB-u0; if(d>PER/2)d-=PER; if(d<-PER/2)d+=PER;
+  const poly=[];const n=Math.max(2,Math.ceil(Math.abs(d)/6));for(let i=0;i<=n;i++)poly.push(perPt(u0+d*i/n));{const P0=poly[poly.length-1], P1={x:OX,y:OY-RF*1.0}, side=-7;   // one shared curve, so all streams merge into one
+    const C={x:(P0.x+P1.x)/2+side,y:(P0.y+P1.y)/2-2};
+    for(let i=1;i<=12;i++){const u=i/12,a=(1-u)*(1-u),b2=2*u*(1-u),c=u*u; poly.push({x:a*P0.x+b2*C.x+c*P1.x,y:a*P0.y+b2*C.y+c*P1.y,h:u});}}
+  let len=0;for(let i=1;i<poly.length;i++)len+=Math.hypot(poly[i].x-poly[i-1].x,poly[i].y-poly[i-1].y);
+  return {poly,len,delay:0};});
+const RU=starts.map(([sx,sy])=>perU(sx*W,sy*H)).sort((a,b)=>a-b);
+const GAP=Math.max(...RU.map((u,i)=>((RU[(i+1)%RU.length]-u)+PER)%PER||PER));    // biggest gap between two roots along the edge
+// test 14 (Kyle 01:04): the border is slightly irregular, not a ruler line: it wanders in and out and swells along its length
+let TNOW=0;
+function perIn(u){const a=W-2*IN,b=H-2*IN;u=((u%PER)+PER)%PER;return u<a?[0,1]:u<a+b?[-1,0]:u<2*a+b?[0,-1]:[1,0];}
+function edgeOff(u){u=((u%PER)+PER)%PER;return 2.6+2.0*Math.sin(u*0.037+0.7)+1.3*Math.sin(u*0.091+2.1)+0.7*Math.sin(u*0.21+4.0);}   // px inward, 0-6.6
+const rnd=k=>{const q=Math.sin(k*12.9898)*43758.5453;return q-Math.floor(q);};
+function vw(u){u=((u%PER)+PER)%PER;return Math.max(0.5,0.84+0.27*Math.sin(u*0.043+1.3)+0.17*Math.sin(u*0.117+0.4)+0.1*Math.sin(u*0.29+2.2));}
+function flowPath(u0,u1,w,ph,tp0,tp1,gather){const out=[],Ln=u1-u0; if(Ln<=0.5) return out; const n=Math.max(2,Math.ceil(Ln/3));
+  for(let i=0;i<=n;i++){const u=u0+Ln*i/n,q=perPt(u),d=perIn(u),o=edgeOff(u), s=Math.sin(ph(u)*0.09+TNOW*8.5)*0.6+Math.sin(ph(u)*0.053+TNOW*5.1+1.7)*0.4, pulse=s>0?s*s*0.6:s*0.1;
+    const tp=Math.min(tp0>0?Math.pow(cl((u-u0)/tp0),0.7):1, tp1>0?Math.pow(cl((u1-u)/tp1),0.7):1);
+    out.push({x:q.x+d[0]*o,y:q.y+d[1]*o,w:w*vw(u)*(1+pulse)*(0.1+0.9*tp)*(gather?gather(u):1)});}
+  return out;}
+function arcPath(u0,u1,w){const out=[];const n=Math.max(2,Math.ceil(Math.abs(u1-u0)/4));for(let i=0;i<=n;i++){const u=u0+(u1-u0)*i/n,q=perPt(u),d=perIn(u),o=edgeOff(u);
+  out.push({x:q.x+d[0]*o,y:q.y+d[1]*o,w:w*(1+0.16*Math.sin(u*0.06+1.1)+0.08*Math.sin(u*0.17-TNOW*3))});}return out;}
+// sloshing in a tube: each run end has its own uneven speed (surges, a small slide back, then catches up); always 0 at 0 and 1 at 1
+function slosh(f,seed){f=cl(f);const e=f<.5?2*f*f:1-Math.pow(-2*f+2,2)/2;const s1=Math.sin(seed*12.9898)*43758.5453,r=s1-Math.floor(s1);
+  return cl(e+Math.sin(Math.PI*f)*(0.16*Math.sin(f*Math.PI*(2.5+2*r)+r*6.28)+0.07*Math.sin(f*Math.PI*7.3+r*3.1)));}
+const SIDE=[[-26,17,1.3],[19,10,4.1]];   // [offset along the edge from the pour point, length px, phase]
+const HOP=(()=>{const P0=(()=>{const q=perPt(uB),d=perIn(uB),o=edgeOff(uB);return{x:q.x+d[0]*o,y:q.y+d[1]*o};})(),P1={x:OX,y:OY-RF},C={x:(P0.x+P1.x)/2-5,y:(P0.y+P1.y)/2},poly=[{x:P0.x,y:P0.y,h:0}];
+  for(let i=1;i<=14;i++){const u=i/14,a=(1-u)*(1-u),b2=2*u*(1-u),c=u*u;poly.push({x:a*P0.x+b2*C.x+c*P1.x,y:a*P0.y+b2*C.y+c*P1.y,h:u});}
+  let len=0;for(let i=1;i<poly.length;i++)len+=Math.hypot(poly[i].x-poly[i-1].x,poly[i].y-poly[i-1].y);return {poly,len};})();
+const uA=perU(BX,0), uR=(W-2*IN)+(OY-IN), CORN=uR-uA, L1=(PER-CORN)*0.57, L2=(PER-CORN)*0.43;
+const bPt=u=>{const q=perPt(u),d=perIn(u),o=edgeOff(u);return{x:q.x+d[0]*o,y:q.y+d[1]*o};};
+const PA=bPt(uA), PB=bPt(uR);
+const LMAX=Math.max(...edgeRuns.map(e=>e.len)); edgeRuns.forEach(e=>e.dur=0.3+0.45*e.len/LMAX);   // test 8: far streams arrive later
+const trunks=veins.filter(v=>v.depth===0&&v.pts.length>2);
+// order trunks by their angle round the badge so neighbours stay neighbours (no crossing while they pull in)
+trunks.forEach(v=>v.ba=Math.atan2(v.pts[0].y-BY,v.pts[0].x-BX)); trunks.sort((a,b)=>a.ba-b.ba);
+trunks.forEach((v,i)=>{v.u0=i/trunks.length; v.u1=(i+1)/trunks.length;});
+
+// ---------- timeline (s): 4 lub-dub beats, slow crawl between, then the squeeze into the badge
+const BEATS=[0.3,1.9,3.4], DUB=0.24;   // test 9: 3 pulses (Kyle 00:48)
+const M0=BEATS[BEATS.length-1]+1.25, RT=1.9, B0=M0+1.0, FD=1.5, D0=B0+FD+0.25, DD=2.2, C0=D0+DD+0.2, C1=C0+0.45, LOOP=C1+2.7, OUT0=LOOP-1.0, M1=C0;   // test 13: pull-back, border fills both ways into a ring (FD), ring drains into the pour point (DD), squeeze
+const cl=k=>Math.min(1,Math.max(0,k)), ease=k=>1-Math.pow(1-cl(k),3), eio=k=>{k=cl(k);return k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2};
+function beatAmp(t){let a=0; if(t>M0+0.6) return 0;
+  for(const b of BEATS){const d1=t-b,d2=t-b-DUB; if(d1>=0)a=Math.max(a,(1-Math.exp(-d1*70))*Math.exp(-d1*4.4)); if(d2>=0)a=Math.max(a,0.6*(1-Math.exp(-d2*70))*Math.exp(-d2*4.4));}return a;}
+function waveAt(t,d,fr){if(t>M0) return 0; let w=0;
+  for(const b of BEATS)for(const oa of [[0,1],[DUB,0.55]]){const q=t-b-oa[0]; if(q<0||q>1.2) continue; const pos=q/0.5*Math.max(fr,0.18); w+=oa[1]*Math.exp(-Math.pow((d-pos)/0.11,2))*Math.exp(-q*1.5);}
+  return w;}
+function front(t){let f=0;BEATS.forEach((b,k)=>{if(t>=b){const p=(t-b);
+  // crawl: a small surge on lub, another on dub, then a slow creep until the next beat
+  const c=0.35*ease(p/0.22)+0.25*ease((p-DUB)/0.22)+0.40*ease((p-DUB-0.15)/0.9);
+  f=Math.max(f,(k+c)/BEATS.length);}});return cl(f);}
+
+// ---------- pictures
+document.getElementById('fin').src=Q.get('b')||'../img/mod_BFR.png';
+const img=new Image(); img.src=Q.get('a')||'card_pw.webp'; let base=null;
+img.onload=()=>{ag.drawImage(img,0,0,768,1152); base=ag.getImageData(0,0,768,1152); tick();};
+
+function veinPath(v,fr,m){ // points shown at growth fr, morph m (0-1) toward the badge
+  const out=[]; const sMax=fr*S;
+  for(let i=0;i<v.pts.length;i++){const p=v.pts[i]; if(p.g>sMax+1||(i===0&&p.g>sMax)) break;
+    let x=p.x,y=p.y; if(p.g>sMax){const q=v.pts[i-1],k=sMax-q.g; x=q.x+(p.x-q.x)*k; y=q.y+(p.y-q.y)*k;}
+    out.push({x,y,w:wAt(v,p.s),d:p.g/S});}
+  return out;}
+function stroke(c,path,wk,add,dx,dy){if(path.length<2)return;
+  for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i];c.lineWidth=b.w*wk+add;c.beginPath();c.moveTo(a.x+dx,a.y+dy);c.lineTo(b.x+dx,b.y+dy);c.stroke();}}
+
+
+// ---------- test 11: bowl and badge as bulges under the art (height map, red-only = modifier colour)
+const MC=[0x9E,0x1C,0x1A], MD=[0x68,0x18,0x14], ML=[0xD8,0x26,0x2A];   // app .mb-bfr --c and --cl, plus a deep shade
+function dome(shape,cx,cy,k){ // shape(scale) builds a path; nested fills give a round dome, k scales the height (0-1)
+  for(let j=0;j<22;j++){const lv=(j+1)/22*k, s=Math.sqrt(1-(j/22)*(j/22)); hg.fillStyle=`rgb(${Math.round(lv*255)},0,0)`; shape(s); hg.fill();}}
+function ropeH(path,w,k){for(let j=0;j<12;j++){const hw=Math.sqrt(1-(j/12)*(j/12)),c=Math.round((j+1)/12*k*255);hg.strokeStyle=`rgb(${c},0,0)`;hg.lineWidth=w*hw;hg.beginPath();path();hg.stroke();}}
+function badgeH(t,out){
+  if(t<C0) return; const kk=1-out; if(kk<=0.01) return;
+  const c=eio((t-C0)/(C1-C0)), q=t-C1, sc=(1+(q>0?0.1*Math.exp(-q*5)*Math.cos(q*13):0.06*Math.sin(Math.PI*c)))*(0.55+0.45*kk), dx=BX, dy=BY+3;
+  const shape=s=>{hg.beginPath();for(let k=0;k<=60;k++){const th=k/60*Math.PI*2;
+    const wob=1+(0.07*Math.sin(3*th+t*8)+0.04*Math.sin(5*th-t*11))*4*c*(1-c);
+    const ox=OX+Math.cos(th)*RF*wob*sc*s, oy=OY+Math.sin(th)*RF*wob*sc*s, p=dropPt(((th+Math.PI/2)/(Math.PI*2))%1);
+    const qx=dx+(p.x-dx)*s*sc, qy=dy+(p.y-dy)*s*sc; const x=ox+(qx-ox)*c, y=oy+(qy-oy)*c; k?hg.lineTo(x,y):hg.moveTo(x,y);}hg.closePath();};
+  dome(shape,OX,OY,kk);
+  const rp=ease((t-C1+0.05)/0.3)*kk;
+  if(rp>0) ropeH(()=>{hg.arc(BX,BY+2,(DR+7*BS)*sc,0,7);},5*BS,rp);
+}
+const NP=W*H, H0=new Float32Array(NP), Hb=new Float32Array(NP), Hw=new Float32Array(NP), Tm=new Float32Array(NP), TY=new Uint8Array(NP), DS=new Uint8Array(NP), WV=new Float32Array(256);
+function blur121(a,b){for(let y=0;y<H;y++){const o=y*W;Tm[o]=a[o];Tm[o+W-1]=a[o+W-1];for(let x=1;x<W-1;x++)Tm[o+x]=(a[o+x-1]+2*a[o+x]+a[o+x+1])*0.25;}
+  for(let x=0;x<W;x++){b[x]=Tm[x];b[(H-1)*W+x]=Tm[(H-1)*W+x];}
+  for(let y=1;y<H-1;y++){const o=y*W;for(let x=0;x<W;x++)b[o+x]=(Tm[o+x-W]+2*Tm[o+x]+Tm[o+x+W])*0.25;}}
+function boxR(a,b,r){const n=2*r+1;
+  for(let y=0;y<H;y++){const o=y*W;let acc=0;for(let x=-r;x<=r;x++)acc+=a[o+Math.min(W-1,Math.max(0,x))];
+    for(let x=0;x<W;x++){Tm[o+x]=acc/n;acc+=a[o+Math.min(W-1,x+r+1)]-a[o+Math.max(0,x-r)];}}
+  for(let x=0;x<W;x++){let acc=0;for(let y=-r;y<=r;y++)acc+=Tm[Math.min(H-1,Math.max(0,y))*W+x];
+    for(let y=0;y<H;y++){b[y*W+x]=acc/n;acc+=Tm[Math.min(H-1,y+r+1)*W+x]-Tm[Math.max(0,y-r)*W+x];}}}
+function metaPool(t,da){ if(t<D0||t>=C0) return;
+  const balls=[], vol=cl((da-0.02)/0.98), R=RF*Math.sqrt(vol);
+  const act1=cl((L1*(1-slosh(da,91)))/30), act2=cl((L2*(1-slosh(cl(da/0.8),57)))/30), early=cl(da/0.05);
+  if(R>0.5){balls.push([OX,OY,R,1]); const sr=R*0.36*(1-cl((da-0.78)/0.22)), so=R*0.5*(1-da*da);
+    if(sr>0.5){const th=t*1.3; balls.push([OX+Math.cos(th)*so,OY+Math.sin(th)*so*0.8,sr,1]); balls.push([OX-Math.cos(th*0.8+1)*so,OY-Math.sin(th*0.8+1)*so,sr*0.8,1]);}}
+  for(const m of [[PA,act1,0],[PB,act2,0.37]]){const P=m[0], a=m[1]*early; if(a<=0.02) continue; balls.push([P.x,P.y,4.8*a,0]);
+    const dx=OX-P.x, dy=OY-P.y, l=Math.hypot(dx,dy);
+    for(let k=0;k<4;k++){const s=((t*1.45+k/4+m[2])%1), e=Math.pow(s,1.25), sway=Math.sin(s*5+t*3+m[2]*9)*2.2*Math.sin(Math.PI*s);
+      balls.push([P.x+dx*e-dy/l*sway, P.y+dy*e+dx/l*sway, 4.5*a*(0.8+0.3*Math.sin(k*2.1+t*2.2)),0]);}}
+  if(!balls.length) return; const kp=0.05+0.45*R/RF;
+  for(let y=Math.max(1,Math.round(OY-70));y<Math.min(H-1,OY+70);y++)for(let x=Math.max(1,Math.round(OX-110));x<W-1;x++){let f=0,fp=0;
+    for(const b of balls){const ex=x-b[0],ey=y-b[1],qq=b[2]*b[2]/(ex*ex+ey*ey+0.5);f+=qq;if(b[3])fp+=qq;}
+    if(f>1){const hm=Math.sqrt(1-1/f)*(0.5+kp*Math.min(1,fp/f)), i=y*W+x; if(hm>H0[i]){H0[i]=hm;TY[i]=2;}}}
+}
+function strokeC(c,path,wk,add,lv,skin){if(path.length<2)return;
+  for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i];c.strokeStyle=skin?`rgb(${lv},255,${Math.round(Math.min(1,b.d||0)*255)})`:`rgb(${lv},0,0)`;c.lineWidth=b.w*wk+add;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}}
+const BR=[216,38,42], DP=[57,10,8], SC=[158,28,26], SW=[190,26,24];   /* measured from 12 real blood photos: shadow #390A08, deep #681814, middle #9E2927, lit #D83234 */
+function draw(t){
+  if(!base) return;
+  const amp=beatAmp(t), fr=front(t), m=cl((t-M0)/(C0-M0)), fa=cl((t-B0)/FD), da=cl((t-D0)/DD), out=ease((t-OUT0)/0.5);
+  const rk=cl((t-M0)/RT), frR=fr*(1-(rk<.5?2*rk*rk:1-Math.pow(-2*rk+2,2)/2));
+  for(let k=0;k<256;k++)WV[k]=waveAt(t,k/255,fr);
+  const paths=veins.filter(v=>v.pts.length).map(v=>{const p=veinPath(v,frR,0);for(const q of p)q.w*=1+0.75*WV[Math.min(255,Math.round(q.d*255))];return {v,p};});
+  if(fa>0&&da<1){ TNOW=t;
+    if(da<=0){const N=RU.length; RU.forEach((u,i)=>{const gR=((RU[(i+1)%N]-u)+PER)%PER||PER, gL=((u-RU[(i+N-1)%N])+PER)%PER||PER;
+      const sR=0.22+0.56*rnd(i+3.1), sL=1-(0.22+0.56*rnd(((i+N-1)%N)+3.1));
+      const pR=slosh(cl((fa-0.3*rnd(i+7.7))/(0.6+0.1*rnd(i+1.9))),i*2+1), pL=slosh(cl((fa-0.3*rnd(i+11.3))/(0.6+0.1*rnd(i+5.2))),i*2+2);
+      paths.push({v:null,p:flowPath(u-gL*sL*pL,u+gR*sR*pR,6.4,x=>-Math.abs(x-u),22*(1-Math.pow(pL,6)),22*(1-Math.pow(pR,6)),null)});});}
+    else {const h1=L1*(1-slosh(da,91)), h2=L2*(1-slosh(cl(da/0.8),57)), cc=CORN/2*(1-cl(da/0.14));
+      const gA=x=>1+0.35*Math.exp(-Math.pow((x-uA)/14,2)), gB=x=>1+0.35*Math.exp(-Math.pow((x-uR)/14,2));
+      if(h1>1)paths.push({v:null,p:flowPath(uA-h1,uA,6.4,x=>uA-x,Math.min(90,h1),0,gA)});
+      if(h2>1)paths.push({v:null,p:flowPath(uR,uR+h2,6.4,x=>x-uR,0,Math.min(90,h2),gB)});
+      if(cc>1){paths.push({v:null,p:flowPath(uA,uA+cc,6.4,x=>x-uA,0,Math.min(30,cc),null)});paths.push({v:null,p:flowPath(uR-cc,uR,6.4,x=>uR-x,Math.min(30,cc),0,null)});}}
+  }
+  hg.clearRect(0,0,W,H); hg.lineCap='round'; hg.lineJoin='round';
+  const sw=1+amp*0.22, NL=14;
+  for(let j=0;j<NL;j++){const lv=(j+1)/NL, hw=Math.sqrt(1-(j/NL)*(j/NL)), c=Math.round(lv*255);
+    for(const o of paths)if(o.v)strokeC(hg,o.p,(1.5*hw)*sw,(3.2*hw)*sw,c,true);
+    for(const o of paths)if(!o.v)strokeC(hg,o.p,1.5*hw,3.2*hw,Math.round(c*0.6),false);}
+  badgeH(t,out);
+  const hd=hg.getImageData(0,0,W,H).data;
+  for(let i=0;i<NP;i++){const a=hd[i*4+3]; if(a<8){H0[i]=0;TY[i]=0;DS[i]=0;} else {H0[i]=hd[i*4]*a/65025;TY[i]=hd[i*4+1]>127?1:2;DS[i]=hd[i*4+2];}}
+  metaPool(t,da);
+  blur121(H0,Hb); blur121(Hb,Hb); boxR(Hb,Hw,4);
+  const od=ag.createImageData(768,1152), o8=od.data, bd=base.data; o8.set(bd);
+  const lift=7+amp*5, LX=-0.45, LY=-0.6, LZ=0.66, hx=LX, hy=LY, hz=LZ+1, hl=Math.hypot(hx,hy,hz);
+  for(let y=4;y<H-4;y++)for(let x=4;x<W-4;x++){const i=y*W+x, h=Hb[i], hal=Hw[i], shd=Hw[i-4*W-4];
+    if(h<0.004&&hal<0.004&&shd<0.004) continue;
+    const ty=TY[i]||TY[i-1]||TY[i+1]||TY[i-W]||TY[i+W]||TY[i-2]||TY[i+2]||TY[i-2*W]||TY[i+2*W]||1, ns=ty===2?(h<0.62?2.9:1.7):1.6;
+    const gx=(Hb[i+2]-Hb[i-2])*0.9, gy=(Hb[i+2*W]-Hb[i-2*W])*0.9, nx=-gx*ns, ny=-gy*ns, nl=Math.hypot(nx,ny,1);
+    const dif=(nx*LX+ny*LY+LZ)/nl-LZ, sp0=Math.max(0,(nx*hx+ny*hy+hz)/(nl*hl));
+    const sx=Math.round(x*2-gx*lift), sy=Math.round(y*2-gy*lift);
+    let a,cr,cg,cb,L,ar,ag2,ab,shL;
+    if(ty===2){const k=h>1?1:h, u=k<0.5?k*2:(k-0.5)*2, A=k<0.5?BR:MC, B=k<0.5?MC:DP, ed=cl(h/0.1), es=ed*ed*(3-2*ed);
+      a=Math.min(0.98,0.8+0.3*k)*es; L=0.86+dif*0.55; cr=(A[0]+(B[0]-A[0])*u)*L; cg=(A[1]+(B[1]-A[1])*u)*L; cb=(A[2]+(B[2]-A[2])*u)*L;
+      const hq=cl((sp0-0.955)/0.02), sp=(hq*hq*(3-2*hq)*0.34+Math.pow(sp0,90)*0.7)*es, rim=cl((gx*LX+gy*LY)*ns*2.2)*0.3*(1-k*0.35)*es;
+      ar=255*sp+200*rim; ag2=236*sp+30*rim; ab=224*sp+28*rim; shL=1-0.3*shd*(1-es);
+    } else {const wv=WV[TY[i]?DS[i]:Math.max(DS[i-1],DS[i+1],DS[i-W],DS[i+W])];
+      const w1=Math.min(1,wv); a=Math.min(0.62,(h*0.13+Math.min(1,hal*1.5)*0.14)*(1+1.5*wv)+amp*hal*0.06); L=1+dif*(0.42+0.5*wv); cr=SC[0]+(SW[0]-SC[0])*w1; cg=SC[1]+(SW[1]-SC[1])*w1; cb=SC[2]+(SW[2]-SC[2])*w1;
+      const hk=cl(h/0.25), sp=Math.pow(sp0,34)*(0.16+0.22*wv+0.1*amp)*hk, lum=0;
+      ar=255*sp+150*lum; ag2=238*sp+10*lum; ab=230*sp+22*lum; shL=L*(1-0.16*shd*(1-hk));
+    }
+    for(let oy=0;oy<2;oy++)for(let ox=0;ox<2;ox++){
+      const X=Math.min(767,Math.max(0,sx+ox)),Y=Math.min(1151,Math.max(0,sy+oy)),si=(Y*768+X)*4,di=((y*2+oy)*768+x*2+ox)*4;
+      const r=bd[si]*shL*(1-a)+cr*a+ar, gg=bd[si+1]*shL*(1-a)+cg*a+ag2, b=bd[si+2]*shL*(1-a)+cb*a+ab;
+      o8[di]=r>255?255:r; o8[di+1]=gg>255?255:gg; o8[di+2]=b>255?255:b;}}
+  ag.putImageData(od,0,0);
+  g.clearRect(0,0,W,H);
+  card.style.transform=`perspective(900px) translateZ(${amp*15}px) scale(${1+amp*0.012})`;
+  
+  {const fin=document.getElementById('fin'),fo=cl((t-C1-0.35)/0.35)*(1-cl((t-LOOP+0.35)/0.3)),sz=Q.get('bw')||30;fin.style.cssText=`position:absolute;left:${BX-sz/2}px;top:${BY+2-sz/2}px;width:${sz}px;height:${sz}px;opacity:${fo};transform:scale(${0.9+0.1*fo})`;}
+  const vgA=(0.2+amp*0.42)*(1-m*0.6);
+  vg.style.background=`radial-gradient(ellipse at center, transparent ${58-amp*16}%, rgba(80,4,8,${vgA}) 100%)`;
+  sh.style.background=`radial-gradient(ellipse at 45% 42%, rgba(255,255,255,${amp*0.3}) 0, transparent 60%)`;
+}
+// drawn on twos by default (12 drawings a second); ?fps=24 or 60 to compare
+let t=+(Q.get('t0')??0); const step=1/DPS;
+const tick=()=>draw(Math.floor(t/step)*step);
+window.__advance=n=>{t+=n/60;tick();return '';}; window.__time=()=>t;
+if(!Q.has('manual')){let last=performance.now();const loop=now=>{t+=Math.min(0.1,(now-last)/1000);last=now;if(t>LOOP)t=0;tick();requestAnimationFrame(loop);};requestAnimationFrame(loop);}
+</script></body></html>
