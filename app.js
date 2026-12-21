@@ -5354,7 +5354,7 @@ document.addEventListener("click", async ev => {
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
   // Kyle 21 Dec: saving one set drew the card again and wiped reps and RIR typed in its other sets; typed sets stay unless keep is false (Reset)
-  const rerender = (keep = true) => { trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); };
+  const rerender = (keep = true) => { trainHeader(); const sb = $("view").querySelector(".sbdnow"); if (sb) sb.outerHTML = trSbdHtml(); const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`) || cardEl, t = keep && fresh.isConnected ? typedSets(fresh, x) : null; fresh.outerHTML = card(x, rows.indexOf(x)); if (t) putTyped(x, t); };
   if (a === "r3") {   // apply or undo the in-session rule for this muscle, then draw the session again
     const on = b.dataset.v === "1"; setR3(x, on ? b.dataset.lvl : null);
     x._bump = null; render(); return;
@@ -5491,17 +5491,22 @@ function painAct(x, v, w) {
 /* Kyle 17 Dec 17:26: a tap on a modifier (stretch hold, partials, pain, fatigue) drew the card again and wiped reps and RIR
    that were typed but not saved yet. Read the unsaved values first, draw, then put them back. */
 function keepTyped(cardEl, redraw, x) {
-  const keep = typedSets(cardEl), ld = cardEl.querySelector("[data-a=load]"), lv = ld && ld.value;
+  const keep = typedSets(cardEl, x), ld = cardEl.querySelector("[data-a=load]"), lv = ld && ld.value;
   redraw();
   const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (!fresh) return;
   const fl = fresh.querySelector("[data-a=load]"); if (fl && lv != null) fl.value = lv;
   putTyped(x, keep);
 }
-const typedSets = cardEl => [...cardEl.querySelectorAll(".set:not(.saved)")].map(el => ({ k: el.dataset.k, part: el.dataset.part,
-  ins: [...el.querySelectorAll("input")].map(i => [i.dataset.a, i.value]), rir: (el.querySelector(".rir .on") || {}).dataset?.v }));
+// a saved set is kept only when its reps or RIR on screen differ from what was saved (an edit not saved yet), so a change made by the app wins
+const typedSets = (cardEl, x) => [...cardEl.querySelectorAll(".set")].map(el => ({ k: el.dataset.k, saved: el.classList.contains("saved"), part: el.dataset.part,
+  ins: [...el.querySelectorAll("input")].map(i => [i.dataset.a, i.value]), rir: (el.querySelector(".rir .on") || {}).dataset?.v }))
+  .filter(o => { if (!o.saved) return true; const z = x.s[+o.k]; if (!z) return false; const r = (o.ins.find(([a]) => a === "reps") || [])[1];
+    const sd = z.side ? z.side.split("/") : [z.reps, ""], lr = [["repsL", sd[0]], ["repsR", sd[1]]].some(([a, v]) => { const t = (o.ins.find(([q]) => q === a) || [])[1]; return t != null && t.trim() !== String(v ?? ""); });   // one-side rows: L and R as in typedUnsaved
+    return lr || (r != null && r.trim() !== String(z.reps)) || (o.rir != null && o.rir !== (z.v === "str" ? "S" : String(Math.min(4, +z.rir)))); });
 function putTyped(x, keep) {
   const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (!fresh) return;
-  keep.forEach(o => { const el = fresh.querySelector(`.set[data-k="${o.k}"]:not(.saved)`); if (!el) return;
+  // a row goes back only into a row in the same state: an edit to a saved set stays, but the set just saved or just cleared is drawn from x.s
+  keep.forEach(o => { const el = fresh.querySelector(`.set[data-k="${o.k}"]`); if (!el || el.classList.contains("saved") !== !!o.saved) return;
     if (o.part) { el.dataset.part = o.part; const n = el.querySelector("[data-a=part]"); if (n) n.innerHTML = (+o.k + 1) + `<small>+${o.part}<span class="pw">${+o.part === 1 ? "partial" : "partials"}</span></small>`; }
     o.ins.forEach(([a, v]) => { const i = el.querySelector(`input[data-a="${a}"]`); if (i && v !== "") i.value = v; });
     if (o.rir != null) el.querySelectorAll(".rir button").forEach(q => q.classList.toggle("on", q.dataset.v === o.rir)); });
