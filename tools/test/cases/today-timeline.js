@@ -8,16 +8,15 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
     return { rings: q(".tprog .tprogr>div").map(d => d.className + "|" + d.querySelector("em").textContent), nodes: q(".tline .tnode").map(n => n.dataset.node + (n.classList.contains("now") ? "*" : "")),
       inNode: q(".tnode").map(n => n.dataset.node + ":" + (n.querySelector(".tslot>.plancard") ? "plan" : n.querySelector(".tslot>details.sec") ? n.querySelector("details.sec").dataset.sec : "")),
       flat: q("#view>details.sec").length, dayprog: q(".dayprog").length, nudge: q("#view .nudge").length, tickW: q(".tslot details.sec .tick").map(e => e.getBoundingClientRect().width).join(),
-      shadow: q(".tslot>details.sec, .tslot>.plancard").map(e => cs(e).boxShadow !== "none").join(), track: cs(document.querySelector(".tring circle")).stroke, arc: q(".tring circle+circle").map(e => cs(e).stroke),
+      shadow: q(".tslot>details.sec, .tslot>.plancard").map(e => cs(e).boxShadow !== "none").join(), arc: q(".tring circle+circle").map(e => cs(e).stroke),
       off: q(".tring circle+circle").map(e => +e.getAttribute("stroke-dashoffset") > 0), notes: q(".tnote").map(e => (e.closest(".tnode") || {}).dataset?.node + ":" + e.querySelector("b").textContent + "|" + e.querySelector("em").textContent), over: document.documentElement.scrollWidth > innerWidth }; });
   let a = await snap();
-  ok(a.rings.length === 4 && /c-morning/.test(a.rings[0]) && /c-session\|To do/.test(a.rings[1]), "4 rings: Morning, Session, Training, Food (" + a.rings.join("; ") + ")");
+  ok(a.rings.length === 0, "NX1 B (Kyle 21 Dec): no ring row above the timeline (" + a.rings.join("; ") + ")");
   ok(a.nodes.join() === "morning*,session,training,day", "the timeline has 4 steps and Morning is now at 09:00 (" + a.nodes.join() + ")");
   ok(a.inNode.join() === "morning:morning,session:plan,training:training,day:day", "each step holds its box");
   ok(a.flat === 0 && a.dayprog === 0 && a.nudge === 0, "the old progress chips and loose notice cards are gone");
-  ok(a.tickW === "1,1,1", "the n/tot counts are not shown in the boxes (still read by screen readers)");
-  ok(a.shadow === "true,true,true,true" && new Set(a.arc).size === 4, "each box has a shadow and each ring its own colour");
-  ok(a.off.every(Boolean) && a.track !== a.arc[0], "empty rings show only the grey track");
+  ok(a.tickW.split(",").length === 3 && a.tickW.split(",").every(w => +w >= 30), "NX1 B (21 Dec): each box shows its n/tot count, now that the ring row is gone (" + a.tickW + ")");
+  ok(a.shadow === "true,true,true,true", "each box has a shadow");
   ok(!a.over, "no sideways scroll");
   // Kyle 19 Dec: a step's dot is filled in its colour when the step is done, hollow until then (the "now" step is not filled)
   const dots = () => h.page.evaluate(() => [...document.querySelectorAll(".tline .tnode")].map(n => { const d = getComputedStyle(n.querySelector(".tdot")); return n.dataset.node + ":" + (d.backgroundColor === d.borderTopColor ? "full" : "hollow"); }).join());
@@ -34,7 +33,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   await h.ev('rows.filter(x => x.week === 1 && x.day === "D4").forEach(x => { x.load = "60"; x.s.forEach(z => { z.reps = "10"; z.rir = "2"; }); }); settings.source = "Whoop"; isPR = () => true; render(); 1');
   await h.page.waitForTimeout(600); a = await snap();
   ok(a.notes.some(n => /^morning:Import last night's Whoop data/.test(n)), "the Whoop row is inside the Morning box when the wearable is Whoop");
-  ok(a.notes.some(n => /^session:\d+ new bests? recently\|Tap to view them\.$/.test(n)), "the new bests row is inside the Session box, with no exercise list (" + a.notes.join("; ") + ")");
+  ok(!a.notes.some(n => /new bests? recently/.test(n)), "NX1 B (Kyle 21 Dec): no new bests row on Today (" + a.notes.join("; ") + ")");
   await h.ev('settings.source = "None"; render(); 1'); await h.page.waitForTimeout(400); a = await snap();
   ok(!a.notes.some(n => /Whoop/.test(n)), "no Whoop row for a person with no wearable");
   await h.ev('document.querySelector("details.sec[data-sec=morning] input").focus(); 1');

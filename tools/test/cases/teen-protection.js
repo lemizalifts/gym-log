@@ -24,7 +24,8 @@ const boxes = h => h.ev(`(() => { location.hash = "#today"; render(); document.q
   await h.page.evaluate(() => location.hash = "#me"); await h.page.waitForTimeout(500);
   const sw = await h.ev(`(() => { const c = document.querySelector('[data-set="calm"]'); return c ? c.querySelector(".on")?.dataset.v : null; })()`);
   check("16 years old: Me › Hide weight and calories is there and On", sw === "on", sw);
-  check("16 years old: Me names Beat for support", await h.ev(`/beateatingdisorders\\.org\\.uk/.test(document.querySelector("#view").innerText)`));
+  await h.page.evaluate(() => location.hash = "#me/targets"); await h.page.waitForTimeout(500);   // NX5 A (21 Dec): Me is a list; the line is on the Targets page
+  check("16 years old: Me › Targets names Beat for support", await h.ev(`/beateatingdisorders\\.org\\.uk/.test(document.querySelector("#view").innerText)`));
   // the off switch: weight comes back
   await h.page.evaluate(() => { document.querySelectorAll("#view details").forEach(d => d.open = true); });
   await h.page.click('[data-set="calm"] button[data-v="off"]'); await h.page.waitForTimeout(400);
