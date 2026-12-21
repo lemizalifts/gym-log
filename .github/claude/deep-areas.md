@@ -1,7 +1,7 @@
 # Deep test areas (one a night, in turn)
 
 Kyle, 21 Dec: the testers must go deep into the features that are less well known, and see how each one acts on
-the other pages. One line = one area. The job takes the next two lines each night (21 Dec = lines 1 and 2). Add a line to
+the other pages. One line = one area. Every line runs each night for now (PER_NIGHT in claude-nightly.yml). Add a line to
 add an area; keep each line one task a person would really try.
 
 1. SBD (powerlifting): a lifter who picks Strength, logs squat, bench and deadlift for 4 weeks, sets a meet date and goal total in Progress > SBD, then checks that the same maxes show on Progress > Strength, the records strip, Plan and the Train SBD card, in kg and in lb.

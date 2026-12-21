@@ -2,7 +2,7 @@
 #   qa     every night 02:23 UTC  jobs 1 + 4: the 18 persona testers and the accessibility / small-screen sweep run
 #                                 for free, then Claude (Sonnet 5.5) looks at what they flagged and files issues
 #   fuzz   Sundays 03:41 UTC      job 5: Claude writes and runs edge-case and stress scripts, files issues
-#   deep   every night 04:07 UTC  Kyle 21 Dec: Claude drives the app through two less-known features a night
+#   deep   every night 04:07 UTC  Kyle 21 Dec: Claude drives the app through every less-known feature in deep-areas.md each night
 #                                 (.github/claude/deep-areas.md) and checks how it acts on the other pages
 #   flaky  Wednesdays 03:41 UTC   job 6: the suite runs 3 times on main, plus the last 14 days of failures; when a
 #                                 test is flaky, Claude finds the cause and fixes it on a branch; a separate job
@@ -167,7 +167,7 @@ jobs:
         with: { name: private-findings, path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
 
   deep-plan:
-    # Which areas run: 2 a night in turn (21 Dec = areas 1 and 2); the label run-deep-all runs every area once.
+    # Which areas run: every area each night for now (Kyle 21 Dec: use the credit before 15 Jan); set PER_NIGHT lower to rotate.
     if: github.event.schedule == '7 4 * * *' || inputs.job == 'deep' || ((github.event.label.name == 'run-deep' || github.event.label.name == 'run-deep-all') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     outputs:
@@ -180,7 +180,9 @@ jobs:
         run: |
           n=$(grep -cE '^[0-9]+\. ' .github/claude/deep-areas.md)
           d=$(( ( $(date -u +%s) - $(date -u -d 2026-12-21 +%s) ) / 86400 ))
-          if [ "$ALL" = true ]; then a=$(seq 1 "$n" | paste -sd,); else a="$(( 2*d % n + 1 )),$(( (2*d+1) % n + 1 ))"; fi
+          # Every area every night while the promo credit lasts (an area costs about $0.20-0.50); PER_NIGHT < n rotates.
+          PER_NIGHT=$n; [ "$ALL" = true ] && PER_NIGHT=$n
+          a=$(for k in $(seq 0 $(( PER_NIGHT - 1 ))); do echo $(( (PER_NIGHT*d + k) % n + 1 )); done | sort -n | uniq | paste -sd,)
           echo "areas=[$a]" >> "$GITHUB_OUTPUT"; echo "Areas tonight: $a of $n" >> "$GITHUB_STEP_SUMMARY"
 
   deep:
@@ -212,10 +214,12 @@ jobs:
           job: deep
           budget_usd: "2"
           month_cap_usd: "112"
-          max_turns: "100"
+          max_turns: "150"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
-            Read .github/claude/nightly-brief.md and follow it. Label: deep-test. Run link: ${{ env.RUN_URL }}.
+            Read .github/claude/nightly-brief.md and follow it. Label: deep-test. Other areas run at the same time:
+            run `gh issue list --label deep-test --state all --limit 200` just before you file, and comment on an
+            issue that already covers your finding instead of filing a new one. Try at least 10 different cases. Run link: ${{ env.RUN_URL }}.
             Job: test one feature that new users may not find at first, as a real person would, and how it acts on
             the other pages. Tonight's area: ${{ env.AREA }}
             1. Read the app code for this area (app.js and the files it loads) and the tests in tools/test/cases/
