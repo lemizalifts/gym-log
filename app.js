@@ -675,6 +675,15 @@ function queueOnto(d) {
         while (row.length <= c0 + j) row.push(""); row[c0 + j] = v; }); });
   }
 }
+/* #360: a new row goes to the first free row of a tab. This device's copy can be old (the app stays open, the PC added a
+   row meanwhile), so before it picks a free row it reads those rows again when online (4 s limit) and puts its own waiting
+   writes back on them. No signal: the copy it has. */
+async function freshRows(tab, from, to, lastCol) {
+  const t = Q_TABS[tab]; if (!t || !D || !D[t[0]] || !navigator.onLine || !token() || PRACTICE || CV()) return;
+  try { const [v] = await Promise.race([getRanges([`${tab}!A${from}:${lastCol}${to}`]), new Promise((_, no) => setTimeout(no, 4000))]);
+    const rs = D[t[0]]; for (let r = from; r <= to; r++) { const got = (v || [])[r - from]; if (got && String(got[0] ?? "").trim()) rs[r - t[1]] = got; }   // only learns rows that are taken; never clears one
+    queueOnto(D); ls.set("gl.cache", D); } catch (_) {}
+}
 async function loadAll(maySkip) {
   const sid = settings.sheetId, mod = await sheetMod(sid);
   if (maySkip && mod && D && D.at && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
@@ -4324,8 +4333,9 @@ async function renameLift(from, to, cred) {
 }
 document.addEventListener("input", ev => { if (ev.target.id === "libSearch") $("libList").innerHTML = libHTML(ev.target.value); });
 document.addEventListener("change", ev => { if (ev.target.dataset?.act !== "issueother") return; settings.issueOther = Object.assign(issOther(), { [ev.target.dataset.k]: ev.target.value.trim() }); saveSettings(); });
-document.addEventListener("change", ev => {
+document.addEventListener("change", async ev => {
   const el = ev.target; const pn = el.closest("[data-prof]")?.dataset.prof || el.dataset.profurl; if (!pn || el.dataset.pf == null) return;
+  if (machRow(pn) < 0) await freshRows("Machines", 2, 200, "N");
   let i = machRow(pn); D.mach = D.mach || [];
   if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [pn, 1, "", "", "", "", ""]; }
   const row = D.mach[i]; while (row.length < 12) row.push(""); row[+el.dataset.pf] = el.value.trim(); if (el.dataset.pf === "1" && [1, 0.5, 0.333, 0.25].includes(+el.value)) row[7] = ""; ls.set("gl.cache", D);
@@ -5889,6 +5899,7 @@ function plistHTML() {
 }
 // mods = modifier tags (DS, MR, LP, SH, BFR); ssRow = the Log row of today's exercise to superset with (it gets the same letter)
 async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0) {
+  await freshRows("Log", ADD0, ADDN, "AV");
   const used = new Set(D.log.map((v, i) => (v && v[0] !== undefined && v[0] !== "") ? i + 5 : 0));
   let r = ADD0; while (r <= ADDN && used.has(r)) r++;
   if (r > ADDN) { alertMsg("The sheet has no free rows for added exercises."); return; }
@@ -5908,6 +5919,7 @@ async function addExercise(name, sets, reps, rir, mods = [], ssRow = 0) {
 }
 async function ensureLibrary(name, cred) {
   if (libList().some(e => e.name.toLowerCase() === name.toLowerCase())) return;
+  await freshRows("Library", LIB0, LIBN, "AL"); if (libList().some(e => e.name.toLowerCase() === name.toLowerCase())) return;
   let i = (D.lib || []).findIndex(v => !v || !v[0]); if (i < 0) i = (D.lib || []).length;
   if (LIB0 + i > LIBN) return;
   const v = [name], c = MUSC.map((_, k) => cred[k] || 0); libCredSet(v, c); (D.lib = D.lib || [])[i] = v; ls.set("gl.cache", D);
