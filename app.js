@@ -10473,12 +10473,12 @@ const sbdNow = () => { const B = compBest(), st = plCfg().start || {}, nm = { sq
   for (const k of PL_KEYS) { if (B[k]) out[k] = { e1: B[k].e1, fam: e1Fam(B[k].y.plain, stdOf(B[k].y.plain)) }; else if (num(st[k]) >= 20) { let fam = "bb"; try { fam = e1Fam(nm[k], stdOf(nm[k])); } catch (e) {} out[k] = { e1: num(st[k]), fam }; } }
   return out; };
 const benchUnpaused = () => vrows().some(y => loggedSets(y) && (compOf(y.plain) || [])[0] === "bench"), BENCH_TNG = "Bench is logged, but not as paused reps, so it does not count yet. Mark a bench set as paused, or type your best.";   // #286
-const trSbdHtml = () => { if (settings.trMode !== "str") return ""; const D0 = sbdNow(), have = PL_KEYS.filter(k => D0[k]);
+const trSbdHtml = () => { if (settings.trMode !== "str" || !trInPlan()) return ""; const D0 = sbdNow(), have = PL_KEYS.filter(k => D0[k]);
   if (!have.length) return `<a class="sbdnow none" href="#progress/pl"><b>Squat, bench and deadlift</b><span class="sub">Type your bests in Progress › SBD to see them here.</span></a>`;
   const tot = have.length === 3 ? PL_KEYS.reduce((a, k) => a + D0[k].e1, 0) : 0, k0 = D0[plLift] ? plLift : have[0], o = D0[k0], tw = plN25(plLoadFor(o, o.e1, plReps, 10 - plRpe));
   return `<a class="sbdnow" href="#progress/pl"><span class="lab">Estimated max, kg</span><span class="g">${PL_KEYS.map(k => `<span><em>${PL_NAME[k]}</em><b class="num">${D0[k] ? plKg(D0[k].e1) : "–"}</b></span>`).join("")}<span class="t"><em>Total</em><b class="num">${tot ? plKg(tot) : "–"}</b></span></span><span class="tst">Next ${PL_NAME[k0].toLowerCase()} top set: ${plKg(tw)} kg × ${plReps}</span>${!D0.bench && benchUnpaused() ? `<span class="sub">${BENCH_TNG}</span>` : ""}</a>`; };
 const PROG_SUBS = [["overview", "Overview"], ["strength", "Strength"], ["pl", "SBD"], ["body", "Body"], ["review", "Review"]];
-const progSubs = () => settings.trMode === "str" ? [PROG_SUBS[2], ...PROG_SUBS.filter(x => x[0] !== "pl")] : trCardio() ? [["cardio", "Cardio"], ...PROG_SUBS] : PROG_SUBS;
+const progSubs = () => settings.trMode === "str" && trInPlan() ? [PROG_SUBS[2], ...PROG_SUBS.filter(x => x[0] !== "pl")] : trCardio() ? [["cardio", "Cardio"], ...PROG_SUBS] : PROG_SUBS;
 const planSubs = () => [["week", "Week"], ["program", "Program"], ["machines", "Exercises"], ["cardio", "Cardio"], ["build", "Build"]].filter(x => x[0] !== "cardio" || !trCardio());
 function progCardioView() {
   if (D.cardio === undefined) { loadCardio(); return `<section class="card"><p class="sub">Loading…</p></section>`; }
