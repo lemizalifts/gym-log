@@ -113,6 +113,17 @@ T[328] = async () => {
     !/Lose fat/i.test(seen.goals || "x Lose fat") && !/Lose fat/i.test(seen.done || "x Lose fat") && g === '["strength"]', { g, goals: (seen.goals || "").slice(0, 200), done: ((seen.done || "").match(/Goals[^|]*\|?[^|]*/) || [""])[0] });
 };
 
+T[328.5] = async () => {   // the same on the PC setup (obpc.js)
+  const h = await open({ ls: { "gl.onboarded": false }, vp: [1833, 1000] }), p = h.page;
+  await p.waitForSelector("#onboard.obpc .op-rail", { timeout: 8000 }).catch(() => {});
+  const go = async () => { await p.click("#onboard .op-page:not(.leaving) #obpGo"); await p.waitForTimeout(450); };
+  await go(); await p.fill("#obpName", "Sam Test"); await p.click("[data-pk=gender][data-v=female]");
+  await h.ev('Object.assign(ob, { goals: ["fatloss", "strength"] }); 1');
+  await p.fill("[data-tn=by]", "2011"); await p.dispatchEvent("[data-tn=by]", "input"); await p.waitForTimeout(150); await p.click("[data-pa=guard]"); await go();
+  const g = await h.ev("JSON.stringify([ob.age, ob.goals])"); await h.browser.close();
+  check("#328 PC setup: an age under 18 drops Lose fat from the answers", /^\[1[3-7],\["strength"\]\]$/.test(g), g);
+};
+
 T[317] = async () => {
   const h = await open({ vp: [1366, 768], hash: "#plan" }); const hits = [];
   for (const r of ["#plan", "#today", "#me"]) { await go(h, r); await h.page.evaluate(() => document.activeElement.blur());
