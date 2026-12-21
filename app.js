@@ -4728,7 +4728,7 @@ function viewMe() {
     ${!isOwnSheet() && !ls.get("gl.preview") ? `<div class="f" data-k="preview new user friend test fresh start trial"><label>See it as a new user<span class="u">Sheet setup, onboarding and an empty log, as a friend sees them. Your log is put aside and comes back when you ${tapWord()} Exit.</span></label><button class="btn alt" type="button" data-act="pvstart">Preview</button></div>` : ""}
     <div class="f" data-k="version update cache new"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div>
     <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
-    ${isOwnSheet() && CFG.feedbackForm ? `<div class="f wide" data-k="error crash reports bug send"><label>Send error reports<span class="u">When the app hits an error, it sends the error text, the screen and the version to the app's maker. No sheet data and no name. At most 3 a day.</span></label>${chipsRow("errReports", [["", "Off"], ["1", "On"]], settings.errReports || "")}</div>` : ""}
+    ${(isOwnSheet() || settings.sheetMode === "linked") && CFG.feedbackForm && !ls.get("gl.preview") ? `<div class="f wide" data-k="error crash reports bug send"><label>Send error reports<span class="u">When the app hits an error, it sends the error text, the screen and the version to the app's maker. No sheet data and no name. At most 3 a day.</span></label>${chipsRow("errReports", [["", "Off"], ["1", "On"]], settings.errReports || "")}</div>` : ""}
     <div class="f" data-k="clear phone shared sold sign out delete"><label>Shared or sold phone<span class="u">Signs out and deletes your settings and data from this phone. Your sheet keeps everything.</span></label><button class="btn alt" type="button" data-act="signoutall">Sign out and clear</button></div>`);
   $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + meCard() + h;
   if (meQ) meFilter();
@@ -9487,7 +9487,8 @@ function errReport(msg, stack) {
   const day = isoOf(new Date()), st = ls.get("gl.errRep", {}); if (st.day !== day) { st.day = day; st.n = 0; st.seen = []; }
   const m = String(msg || "").slice(0, 200), at = (String(stack || "").match(/(app|sw|pfx|gem|comp|rules|exercises|standards|facts)\.js[^\s)]*:\d+(:\d+)?/) || [""])[0];
   if (!m || st.n >= 3 || st.seen.includes(m)) return; st.n++; st.seen.push(m); ls.set("gl.errRep", st);
-  formFeedback([isoOf(new Date()) + " " + new Date().toTimeString().slice(0, 5), CFG.version || "", route, "Error report", m + (at ? " (at " + at + ")" : "")], true).catch(() => {});
+  const own = settings.sheetMode === "linked";   // the owner's own reports carry "Owner" (Kyle 21 Dec: his errors first)
+  formFeedback([isoOf(new Date()) + " " + new Date().toTimeString().slice(0, 5), CFG.version || "", route, "Error report", m + (at ? " (at " + at + ")" : "")], !own, own).catch(() => {});
 }
 window.addEventListener("error", e => errReport(e.message, e.error && e.error.stack));
 window.addEventListener("unhandledrejection", e => { const r = e.reason; if (r && typeof r === "object" && r.code) return;   // the app's own {code} errors (offline, auth) are not bugs
