@@ -45,6 +45,12 @@ Not used (Kyle 15 Dec): "if an animal were as strong as you" facts. They do not 
   per lift and session length; the session clock (gl.sess, paused time left out) gives minutes and one set about every
   N minutes (sets ÷ minutes, rounded to half a minute). Rest timer times are not used: people leave it running or skip it.
   Sets with a logged RIR of 2 or less count as "2 reps or fewer from failure". The count is distinct sessions logged.
+- Log facts (Kyle 21 Dec): top set against body weight (Daily body weight); estimated one-rep max (the app's e1RM model,
+  compound lifts only) against the first session of that lift in the log; most reps ever at one exact load, beaten today;
+  top load four weeks ago (25 to 31 days back) against today; all-time reps; timed hours (session clock); weeks in a row
+  with every planned session done; start time when it is the earliest or latest of the last 30 days (5+ other sessions);
+  sessions at today's gym. Milestones come first: sessions 10, 25, 50, 75, 100, 150 ... 1,000 then every 250; reps
+  1,000 to 1,000,000; timed hours 10 to 1,000.
 - Removed 21 Dec (Kyle): average rep weight, blinks, pace per minute and climb height lines. The climb line assumed 0.5 m
   of travel for every rep, which is wrong for most lifts.
 - Steps: 0.75 m a step (typical adult walking stride; the line says so). Steps come from the daily steps column.

@@ -88,7 +88,21 @@ const { open, check } = require('../lib.js');
   // force a rebuild with the same sets (as after an edit that changes nothing shown): the same lines must come back
   const b = await h.ev('(() => { const m = ls.get("gl.eq4.map", {}); m["s|" + sessKey() + "~"] = "edited"; ls.set("gl.eq4.map", m); return equivalents(dayRows(week, day), "s|" + sessKey()); })()');
   // comparison picks may change (pairs seen), but a line with one fixed text (next milestone) must not be blocked by its own session
-  const fixed = a.find(t => /^Your all-time total is .* After \d+ more session/.test(t));
-  check('a rebuild keeps the session\'s fixed line and its line count', !!fixed && b.includes(fixed) && b.length === a.length, { a, b });
+  const fixed = a.filter(t => !/weight of/.test(t));
+  check('a rebuild keeps the session\'s fixed lines and its line count', fixed.length > 0 && fixed.every(t => b.includes(t)) && b.length === a.length, { a, b });
   check('no errors (rebuild)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+})();
+// Kyle 21 Dec: facts from the log itself. Five weeks of sets, loads up 5 kg a week; week 5 day 1 is the 25th session
+(async () => {
+  const h = await open({ hash: '#train' });
+  const r = await h.ev(`(() => { for (const y of rows) if (y.week >= 1 && y.week <= 5) y.s.forEach((z, i) => { z.reps = "8"; z.rir = "2"; z.load = String(40 + y.week * 5); });
+    const rs = dayRows(5, "D1"), L = Object.assign(lifeFacts(rs), { rg: "gb" }), f = sessionFacts(rs), one = fam => (factLines(f, Object.assign({}, L, { only: [fam] }), x => x.plain, () => 0.3, { blk: new Set(), wk: new Set() }, "z")[0] || {}).t || "";
+    return { L: { n: L.n, streak: L.streak, ago: !!L.ago, e1: !!L.e1 }, mile: one("mile"), ago: one("ago"), streak: one("streak"), e1: one("e1"), reps: one("lifeReps") }; })()`);
+  console.log(Object.values(r).slice(1).join('\n'));
+  check('25th session is a milestone line', /^Today was your 25th session since you started\.$/.test(r.mile), r.mile);
+  check('four weeks ago: 45 kg then, 65 kg today', /was 45 kg\. Today it was 65 kg\.$/.test(r.ago), r.ago);
+  check('5 weeks in a row with every planned session', /for 5 weeks in a row/.test(r.streak), r.streak);
+  check('estimated max line on a compound lift', /^Your estimated one-rep max on .* today, up from \d+ kg in your first session of it\./.test(r.e1), r.e1);
+  check('all-time reps line', /you have done [\d,]+ reps since you started/.test(r.reps), r.reps);
+  check('no errors (log facts)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();

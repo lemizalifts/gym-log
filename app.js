@@ -8494,6 +8494,7 @@ function howMany(n, it) {
   return "more than " + w(f);
 }
 const weightOf = (n, it) => howMany(n, it).replace(/^(almost |more than )?/, "$1the weight of ");
+const ord = n => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 const pct = n => n >= 0.1 ? Math.floor(n * 100) + "%" : (Math.floor(n * 1000) / 10) + "%";
 function sessionFacts(rs) {
   const bw = bwAt(dIndexOf(rs[0] || { week: 0, day: "I1" }));
@@ -8517,7 +8518,36 @@ function lifeFacts(rs) {
   let wk = 0; for (const x of rows) { if (x.week !== r0.week || dIndexOf(x) > me) continue; for (const z of x.s) if (z.reps !== "") wk += (trueLoad(x, sLoad(x, z)) || 0) * +z.reps; }
   const pr = rows.filter(x => x.week === r0.week - 1 && x.day === r0.day && loggedSets(x)), seen = new Set();
   for (const x of rows) if (dIndexOf(x) <= me && loggedSets(x)) seen.add(x.week + "|" + x.day);
-  return { life, wk, steps: num(dval(me, "AX")) || 0, stepsLife, prev: pr.length ? sessionFacts(pr) : null, n: seen.size };
+  // Kyle 21 Dec: more facts from the log itself (all-time reps, hours, streaks, rep bests, estimated max, four weeks ago, gym)
+  let repsLife = 0; for (const x of rows) if (dIndexOf(x) <= me) for (const z of x.s) if (z.reps !== "") repsLife += +z.reps;
+  const sess = ls.get("gl.sess", {}) || {}, k0 = r0.week + "|" + r0.day; let minsLife = 0;
+  for (const [k, m] of Object.entries(sess)) { const [w, d] = k.split("|"); if (m && m.end && dIndexOf({ week: +w, day: d }) <= me) minsLife += sessMins(m) || 0; }
+  const here = rs.filter(loggedSets), earlier = x => rows.filter(y => keyOf(y) === keyOf(x) && tkey(y) < tkey(x) && loggedSets(y));
+  // rep best: most reps ever at one exact load on this lift, beaten today (a lift logged before at that load)
+  let repBest = null;
+  for (const x of here) { const old = earlier(x); for (const z of x.s) { if (z.reps === "") continue; const w = sLoad(x, z), r = +z.reps; if (!(w > 0)) continue;
+    const prevMax = Math.max(0, ...old.flatMap(y => y.s.filter(q => q.reps !== "" && sLoad(y, q) === w).map(q => +q.reps)));
+    if (prevMax && r > prevMax && (!repBest || r - prevMax > repBest.r - repBest.p)) repBest = { x, w, r, p: prevMax }; } }
+  // estimated max on the lift with the heaviest top set, against its first session in this log
+  let e1 = null; const bw = bwAt(me);
+  for (const x of here) { const st = stdOf(x.plain); if (!st || st.bw || !/bench|squat|deadlift|highbar|ohp|press|row|hip_thrust|hack|belt|incline|close_grip|rdl|pull/.test(st.key)) continue; const old = earlier(x); if (old.length < 2) continue;   // compound lifts only: a one-rep max on a leg extension means little
+    try { const a = sessE1(old[0], st, bw).e1, b = sessE1(x, st, bw).e1; if (a > 0 && b - a >= 1 && (!e1 || b - a > e1.b - e1.a)) e1 = { x, a, b }; } catch (_) {} }
+  // the same lift four weeks ago (25 to 31 days before), top load then and now
+  let ago = null;
+  for (const x of here) { const then = earlier(x).filter(y => me - dIndexOf(y) >= 25 && me - dIndexOf(y) <= 31).pop(); if (!then) continue;
+    const top = y => Math.max(0, ...y.s.filter(q => q.reps !== "").map(q => sLoad(y, q) || 0)), a = top(then), b = top(x);
+    if (a > 0 && b > a && (!ago || b - a > ago.b - ago.a)) ago = { x, a, b }; }
+  // weeks in a row with every planned session done (this week counts once all its sessions so far are done)
+  let streak = 0; for (let w = r0.week; w >= 1; w--) { const ds = [...new Set(rows.filter(y => y.week === w).map(y => y.day))].filter(d => w < r0.week || dIndexOf({ week: w, day: d }) <= me);
+    if (!ds.length || !ds.every(d => dayDone(w, d))) break; streak++; }
+  // start time against the last 30 days of timed sessions
+  const st0 = (sess[k0] || {}).start, others = Object.entries(sess).filter(([k, m]) => k !== k0 && m && m.start && st0 && st0 - m.start > 0 && st0 - m.start < 30 * 864e5).map(([, m]) => m.start);
+  const tod = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+  const early = st0 && others.length >= 5 && others.every(t => tod(t) > tod(st0)) ? "earliest" : st0 && others.length >= 5 && others.every(t => tod(t) < tod(st0)) ? "latest" : "";
+  // sessions at today's gym (a day marked with another gym does not count for the main one)
+  let gym = null; try { const g = gyms().length ? gymNow() : null; if (g) { const mk2 = marksAll(); let c = 0; for (const sk of seen) { const [w, d] = sk.split("|"), gi = (mk2[dayKey(dIndexOf({ week: +w, day: d }))] || {}).gym; if ((gi || settings.gymMain) === g.id) c++; } gym = { name: g.name, n: c }; } } catch (_) {}
+  return { life, wk, steps: num(dval(me, "AX")) || 0, stepsLife, prev: pr.length ? sessionFacts(pr) : null, n: seen.size,
+    repsLife, repsToday: here.reduce((a, x) => a + x.s.reduce((b, z) => b + (z.reps === "" ? 0 : +z.reps), 0), 0), minsLife, repBest, e1, ago, streak, start: st0 && new Date(st0).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), early, gym };
 }
 /* Pure: the fact lines from the numbers. f = sessionFacts, L = lifeFacts + { rg: region, only: [families] (tests and demos) },
    nm = lift name, rnd = seeded random, seen = { blk: Set, wk: Set } of themes already shown. Returns [{ t, th: [themes], fam }]. */
@@ -8566,7 +8596,24 @@ function factLines(f, L, nm, rnd, seen, key) {
     topUp: () => { const p = L.prev; if (!p) return null; const up = Object.entries(f.tops).filter(([n, t]) => p.tops[n] && t.w > p.tops[n].w).map(([n, t]) => ({ x: t.x, a: p.tops[n].w, b: t.w })).sort((u, v) => (v.b - v.a) - (u.b - u.a))[0];
       return up && take([{ th: ["topUp"], t: `Your top weight on ${nm(up.x)} today was ${kg(up.b)}, which is ${kg(up.b - up.a)} more than in the same session last week.` }]); },
     effort: () => f.rirN >= 4 && f.near && take([{ th: ["effort"], t: `${f.near} of your ${f.rirN} sets today ended 2 reps or fewer from failure.` }]),
-    count: () => L.n >= 2 && take([{ th: ["count"], t: `Today was your ${L.n}${(n => n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th")(L.n)} session since you started.` }]),
+    count: () => L.n >= 2 && take([{ th: ["count"], t: `Today was your ${ord(L.n)} session since you started.` }]),
+    bwx: () => { if (!f.top || !(f.bw > 30) || !(f.top.w > 0)) return null; const r = f.top.w / f.bw; if (r < 0.5) return null;
+      return take([{ th: ["bwx"], t: r < 0.95 ? `Your ${kg(f.top.w)} ${nm(f.top.x)} today is ${Math.round(r * 100)}% of your body weight.` : `Your ${kg(f.top.w)} ${nm(f.top.x)} today is ${nfmt(r)} times your body weight.` }]); },
+    e1: () => L.e1 && take([{ th: ["e1"], t: `Your estimated one-rep max on ${nm(L.e1.x)} is ${kg(Math.round(L.e1.b))} today, up from ${kg(Math.round(L.e1.a))} in your first session of it.` }]),
+    repBest: () => L.repBest && take([{ th: ["repBest"], t: `Your ${L.repBest.r} reps at ${kg(L.repBest.w)} on ${nm(L.repBest.x)} today are the most you have done at that weight. Your best before was ${L.repBest.p}.` }]),
+    ago: () => L.ago && take([{ th: ["ago"], t: `Four weeks ago your top weight on ${nm(L.ago.x)} was ${kg(L.ago.a)}. Today it was ${kg(L.ago.b)}.` }]),
+    lifeReps: () => L.repsLife >= 1000 && take([{ th: ["lifeReps"], t: `With today's session, you have done ${L.repsLife.toLocaleString("en-GB")} reps since you started.` }]),
+    lifeHours: () => L.minsLife >= 600 && take([{ th: ["lifeHours"], t: `Your timed sessions add up to ${nfmt(L.minsLife / 60)} hours since you started.` }]),
+    streak: () => L.streak >= 2 && take([{ th: ["streak"], t: `With today's session, you have done every planned session for ${L.streak} weeks in a row.` }]),
+    startT: () => L.early && take([{ th: ["startT"], t: `You started today's session at ${L.start}, your ${L.early} start in the last 30 days.` }]),
+    gym: () => L.gym && L.gym.n >= 2 && take([{ th: ["gym"], t: `Today was your ${ord(L.gym.n)} session at ${L.gym.name}.` }]),
+    // milestones (Kyle 21 Dec): round session, rep and hour counts reached today come first
+    mile: () => { const M2 = [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000], RP = [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000], HR = [10, 25, 50, 100, 250, 500, 1000];
+      const c = [], before = L.repsLife - (L.repsToday || 0), hrs = L.minsLife / 60, hrs0 = (L.minsLife - (L.mins || 0)) / 60;
+      if (M2.includes(L.n) || (L.n > 1000 && L.n % 250 === 0)) c.push({ th: ["count"], t: `Today was your ${ord(L.n)} session since you started.` });
+      const rp = RP.filter(v => before < v && L.repsLife >= v).pop(); if (rp) c.push({ th: ["lifeReps"], t: `You passed ${rp.toLocaleString("en-GB")} reps since you started today. Your total is now ${L.repsLife.toLocaleString("en-GB")}.` });
+      const hr = HR.filter(v => hrs0 < v && hrs >= v).pop(); if (hr && L.mins) c.push({ th: ["lifeHours"], t: `Your timed sessions passed ${hr} hours since you started today.` });
+      return take(c); },
     pr: () => f.prs.length && take([{ th: ["pr|" + key], t: `You set a new best today on ${(a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0])(f.prs.map(nm))}.` }]),
     fail: () => f.fail && take([{ th: ["fail|" + key], t: `You took ${nm(f.fail.x)} to failure today, with ${f.fail.r} reps at ${kg(f.fail.w)}.` }]),
     part: () => f.parts && take([{ th: ["part|" + key], t: `You did ${f.parts} partial rep${f.parts > 1 ? "s" : ""} today after your full reps ran out.` }])
@@ -8574,8 +8621,8 @@ function factLines(f, L, nm, rnd, seen, key) {
   const usedF = new Set(), first = (names) => { for (const n of names) { if (usedF.has(n) || (L.only && !L.only.includes(n))) continue; const c = F[n](); if (c) { usedF.add(n); c.fam = n; return c; } } return null; };
   const shuf = a => a.map(v => [rnd(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
   // 1 headline (a milestone passed today beats tonnage), 2 this session against last week or its time, 3 a comparison or a journey, 4 a moment from the session, else one more of 2 or 3
-  const sess = shuf(["vsLast", "repsLast", "time", "timeLast", "topUp", "effort", "count"]), odd = shuf(["lift", "set", "top", "space", "week", "coins", "next", "pyramid", "stepsDay", "stepsLife", "life"]);
-  for (const slot of [["passed", "ton"], sess, odd, ["pr", "fail", "part", ...sess, ...odd]]) { const c = first(slot); if (c) out.push(c); }
+  const sess = shuf(["vsLast", "repsLast", "time", "timeLast", "topUp", "effort", "count", "bwx", "e1", "repBest", "ago", "lifeReps", "lifeHours", "streak", "startT", "gym"]), odd = shuf(["lift", "set", "top", "space", "week", "coins", "next", "pyramid", "stepsDay", "stepsLife", "life"]);
+  for (const slot of [["mile", "passed", "ton"], sess, odd, ["passed", "pr", "fail", "part", ...sess, ...odd]]) { const c = first(slot); if (c) out.push(c); }
   return out;
 }
 function equivalents(rs, key) {
