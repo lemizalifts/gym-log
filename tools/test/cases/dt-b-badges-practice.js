@@ -90,7 +90,7 @@ const covered = (h, sel) => h.page.evaluate(sel => { const b = [...document.quer
     const cov = [await covered(h, '#tSkip'), await covered(h, '#tPlus')], t1 = await h.page.evaluate(() => document.querySelectorAll('#pracbar li.ok').length);
     await h.page.evaluate(() => document.getElementById('tSkip').click()); await sleep(h, 300);
     const t2 = await h.page.evaluate(() => document.querySelectorAll('#pracbar li.ok').length);
-    const side = vp[0] > 1000 ? await h.page.evaluate(() => { const s = document.querySelector('#dside, .dside, aside'); return s ? document.getElementById('pracbar').getBoundingClientRect().left >= s.getBoundingClientRect().right - 1 : 'no side bar'; }) : true;
+    const side = vp[0] > 1000 ? await h.page.evaluate(() => { const s = document.getElementById('side'); return s ? document.getElementById('pracbar').getBoundingClientRect().left >= s.getBoundingClientRect().right - 1 : 'no side bar'; }) : true;
     check(`#330 ${vp.join('x')}: the rest timer's Done and +15 are not under the practice bar; step 2 ticks on Done, not by itself; no side bar covered`, !cov[0] && !cov[1] && t1 === 1 && t2 === 2 && side === true, { cov, t1, t2, side });
     await h.browser.close();
   }
