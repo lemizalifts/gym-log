@@ -22,6 +22,15 @@ const { open, check } = require('../lib.js');
     getRanges = async () => [[["100", "9", "2"]], [["100"]]]; x.s[0] = { reps: "7", rir: "0", load: "100", part: "", side: "", v: "" };
     return { merged: await mergeRemote(x), s0: x.s[0].reps }; })()`);
   check('BS92: a set this device already knew is not taken back (an edit on this device wins)', !g2.merged && g2.s0 === '7', g2);
+  const h3 = await open({ now: '2026-12-14T09:00:00', hash: '#train', mode: 'hang' }); await h3.page.waitForTimeout(400);   // own page: BS91 above stubs enqueue; hang = weak signal, writes do not reach the sheet yet
+  const g3 = await h3.ev(`(async () => { const x = dayRows(week, day)[2]; x.s.forEach(z => { z.reps = ""; z.rir = ""; }); const v = D.log[x.r - 5]; for (let k = 8; k <= 17; k++) v[k] = "";
+    ls.set(AUTH, { token: "t", exp: Date.now() + 1e8 }); x.s[0] = { reps: "10", rir: "2", load: "100", part: "", side: "", v: "" }; cacheLog(x);
+    getRanges = async () => [[["100", "10", "2"]], [["100"]]];   // the sheet still holds set 1
+    x.s[0] = { reps: "", rir: "", load: "100", part: "", side: "", v: "" }; writeLog(x, "sets"); await new Promise(r => setTimeout(r, 100));
+    x.s[1] = { reps: "9", rir: "1", load: "100", part: "", side: "", v: "" }; writeLog(x, "sets"); await new Promise(r => setTimeout(r, 300));
+    return { s0: x.s[0].reps, s1: x.s[1].reps, cached: D.log[x.r - 5][8] }; })()`);
+  check('no errors on the weak-signal page', !h3.errs.length, h3.errs.slice(0, 3)); await h3.browser.close();
+  check('BS92: a set cleared on this phone while its write is still waiting does not come back when the next set is saved', g3.s0 === '' && g3.cached === '' && g3.s1 === '9', g3);
   const src = await h.ev(`[saveTapeLocal.toString(), (typeof uploadPhoto === "function" ? uploadPhoto.toString() : "")].join("\\n")`);
   check('BS93: tape measurements use the local day, not the UTC day', /isoDay\((new Date\(\)|today0\(\))\)/.test(src) && !/toISOString\(\)\.slice\(0, 10\)/.test(src), '');
   const all = require('fs').readFileSync(require('path').join(__dirname, '../../../app.js'), 'utf8');
