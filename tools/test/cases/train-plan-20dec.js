@@ -14,8 +14,9 @@ const sw = (h, m) => h.page.evaluate(m => { const b = document.createElement('bu
     check(`${m} not in the plan: empty card, no session or recap`, s.e && !s.deck && s.h1 === 'Train' && s.btn >= 2, s);
   }
   await h.ev(`settings.styles = ["pump", "body"]`); await sw(h, 'body'); await h.ev(`settings.trMode = "lift"; settings.trMode = "body"; render()`); await h.page.waitForTimeout(400);
-  // Kyle 21 Dec 15:23 (#295, Not ready card): a picked Calisthenics, Hybrid or Conditioning has no session screen yet, so it shows the card too
-  check('a picked Calisthenics shows the not-ready card, not the Muscle session', await h.ev(`/no session screen yet/.test(document.querySelector('.trempty h2')?.textContent || '')`));
+  // TT14 (21 Dec) replaced the #295 not-ready card: a picked Calisthenics opens its setup above the lifting session
+  await h.page.waitForFunction(() => !!document.querySelector('.tt-setup'), null, { timeout: 8000 }).catch(() => {});
+  check('a picked Calisthenics opens its setup card, not the not-ready card', await h.ev(`!!document.querySelector('.tt-setup') && !document.querySelector('.trempty')`));
   await h.ev(`settings.styles = ["pump", "power"]; settings.trMode = "str"; render()`); await h.page.waitForTimeout(400);
   check('a type the person picked (Strength) still opens the plan', await h.ev(`!document.querySelector('.trempty')`));
   await h.ev(`settings.trMode = "lift"; render()`);

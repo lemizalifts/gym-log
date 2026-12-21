@@ -901,7 +901,7 @@ function render() {
   if (route !== "me") document.documentElement.classList.remove("mepg");   // NX5 A: the one-page Me style is for Me only
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
 
-  VIEWS[route](); trStyleAfter(); dkAfter();
+  VIEWS[route](); ttAfter(); trStyleAfter(); dkAfter();
   { const sg = document.querySelector("#top .seg"), on = sg && sg.querySelector("a.on"); if (on && sg.scrollWidth > sg.clientWidth + 1) sg.scrollLeft = Math.max(0, on.offsetLeft - sg.offsetLeft - 12); }   // SP8: the open tab is in view on a sliding row
   document.documentElement.classList.toggle("cview", !!CV());
   if (CV() && $("view")) $("view").insertAdjacentHTML("afterbegin", cvBar());
@@ -2871,7 +2871,7 @@ function card(x, i) {
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "＋ Modifiers"}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) ? "" : "No previous session yet")(prevDone(x)))}</div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
-  ${lastNote(x)}${lastVoice(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${fmtRir(co.t)} ${evChip(co, x)}` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>${evChip(co, x)}${topLine(x, co)}${ntLine(x)}`}</div>
+  ${lastNote(x)}${lastVoice(x)}${ttStep(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${fmtRir(co.t)} ${evChip(co, x)}` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>${evChip(co, x)}${topLine(x, co)}${ntLine(x)}`}</div>
   ${wuLine(x, num(loadVal))}${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${isUni(x) ? (() => `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}`)() : ""}
   ${setupLine(x, p)}
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
@@ -3188,7 +3188,7 @@ function viewTrain() {
   ls.set("gl.ui", { week, day, ex: curEx });
   applyMode();
   if (trCardio()) { trainHeader(); $("view").innerHTML = viewCardio(); gymSlot(); return; }   // the Cardio training type (hold menu or the PC bar)
-  if (!trInPlan() || trNoScreen()) { trEmptyHeader(); $("view").innerHTML = trEmptyHtml(); return; }   // Kyle 20 Dec: a type the plan has none of
+  if (!trInPlan() || /iron|grind/.test(settings.trMode)) { trEmptyHeader(); $("view").innerHTML = ttApi ? ttApi.train() : TT_WAIT; if (!ttApi) ttLoad(); return; }   // Kyle 20 Dec: a type the plan has none of; TT14: the Hybrid and Conditioning screens (tt.js)
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
@@ -3822,6 +3822,7 @@ function viewProgress() {
   $("top").innerHTML = head("Progress", `Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}`,
     `<div class="row2">${stepper("pdown", "pup", w === 0 ? "Intro" : "Week " + w)}</div>${segs("progress", sub, PS)}`);
   if (sub === "cardio") { $("view").innerHTML = progCardioView(); moProg(); return; }
+  if (sub === "tt") { $("view").innerHTML = ttApi ? ttApi.prog() : TT_WAIT; if (!ttApi) ttLoad(); return; }   // TT14: Skills, Hybrid or Work part (tt.js)
   if (sub === "pl") { $("view").innerHTML = plView(); gemsOn($("view")); moProg(); return; }   // powerlifting section, part 1
   let h = "";
   const S = {};
@@ -4293,8 +4294,8 @@ function viewPlan() {
     for (let k = 0; k < days; k++) {
       const dt = new Date(base.getTime() + k * dayMs), c = w === 0 ? codes[k] : planFor(dt)?.code, isT = dt.getTime() === today0().getTime();
       const rs = c ? dayRows(w, c) : [], done = c && rs.length && sessFinished(w, c), some = c && rs.some(loggedSets);
-      h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}${some ? (hl => hl ? `<small class="hl">${esc(hl)}</small>` : "")(sessHeadline(w, c)) : ""}${cdHl(dt)}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : ""}</span></a>`
-              : `<div class="dayrow rest ${isT ? "today" : ""}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>Rest${cdHl(dt)}</b><span class="st">${isT ? "Today" : ""}</span></div>`;   // Kyle 20 Dec: a rest day today is a plain row with a Today tag, no glow
+      h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}${some ? (hl => hl ? `<small class="hl">${esc(hl)}</small>` : "")(sessHeadline(w, c)) : ""}${cdHl(dt)}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : ""}</span></a>`
+              : (x => `<${x ? `a href="#train" data-trsw="cardio"` : "div"} class="dayrow ${x ? "" : "rest"} ${isT ? "today" : ""}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${x ? "Cardio" : "Rest"}${cdHl(dt)}</b><span class="st">${isT ? "Today" : ""}</span></${x ? "a" : "div"}>`)(cdP[isoDay(dt)]);   // Kyle 20 Dec: a rest day today is a plain row with a Today tag, no glow; TT14: a planned cardio, run or conditioning day is a training day (tt.js adds runs and conditioning)
     }
     h += `</div></section>`;
   } else if (sub === "program" && !DSK && codes.length) {
@@ -10147,17 +10148,12 @@ function pbBuild(o) {
   // with every exercise at 2 sets its last exercise goes, keeping one for the muscle and one for each session
   pri.slice(0, 3).forEach(g => under(g).forEach(h => { for (let n = 60; n-- && Math.round(own(h)) > Math.round(credOf(g, all())); ) { const hs = all().filter(x => x.group === h), x = hs.filter(x => x.peak > 2).pop(); if (x) { x.peak--; continue; }
     const s = hs.length > 1 && ses.filter(s => s.ex.length > 1 && s.ex.some(x => x.group === h)).pop(); if (!s) break; s.ex.splice(s.ex.indexOf(s.ex.filter(x => x.group === h).pop()), 1); } }));
-  // Calisthenics style: each session opens with one skill hold, done fresh (a first version from the general rules and the
-  // Equipment muscle maps; no calisthenics research yet, Kyle 19 Dec 19:51). Push days get the planche line, pull days the
-  // front lever, lower days the L-sit, full-body days the handstand. The hold gives no set credit, so the volume sums stay as they are.
-  if (o.style === "body") ses.forEach(s => { const gs = s.ex.map(x => x.group), push = gs.some(g => g === "Chest" || g === "Triceps"), pull = gs.some(g => g === "Back" || g === "Biceps"), legs = gs.some(g => g === "Quads" || g === "Hamstrings");
-    const name = push && pull || !(push || pull || legs) ? "Handstand hold (wall-supported)" : push ? "Planche lean" : pull ? "Tuck front lever" : "L-sit";
-    if (!s.ex.some(x => x.name === name) && !avoid.has(name)) { s.ex.unshift({ name, group: "Skill", comp: false, cred: [], peak: 3, top: 3, skill: true, reps: "8-15", rir: "2", rest: "2 min" }); s.mins = (s.mins || 0) + 8; } });
+  // TT14A (Training Types 4.2): no skill hold in every session. A skill block opens Train only for a person who picked a skill (tt.js).
   tot = fract();
   // a muscle the compounds already cover: say which lifts train it and how to add more (Kyle 19 Dec: the person should see why)
   const notes = [], feeders = g => [...new Set(all().filter(x => x.group !== g && pbGcred(x.cred, g) >= 0.5).sort((a, b) => pbGcred(b.cred, g) * b.peak - pbGcred(a.cred, g) * a.peak).map(x => nice(stripTags(x.name))))].slice(0, 3);
   const andJ = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "";
-  if (o.style === "body") notes.push("Each day opens with one skill hold: the planche lean, tuck front lever, L-sit or wall handstand. For these the reps are seconds per hold. Do them first, while you are fresh. This is a first version: the calisthenics research is still to come.");
+  if (o.style === "body") notes.push("Each exercise shows its ladder step on Train. Skills such as the handstand or front lever are picked on Train under Calisthenics, and come first in the session.");
   Object.keys(PB_GROUPS).forEach(g => { const f = andJ(feeders(g)), gl = g.toLowerCase();
     if (g === "Glutes" && priG.has(g) && covered[g] && f) notes.push(`Your ${f} already give your glutes about ${Math.round(tot[g])} sets a week, more than the target of ${peak[g]}. In a 9-week study, squats grew the glutes as much as hip thrusts and also grew the quads and inner thighs. Squats and hip thrusts grow the upper glutes little, so the plan adds hip abduction for them. You can still add hip thrusts with Edit plan in Plan › Week.`);
     else if (tot[g] > peak[g] * 1.3 && !all().some(x => x.group === g) && f) notes.push(`Your ${f} already give your ${gl} about ${Math.round(tot[g])} sets a week, more than the target of ${peak[g]}, so the plan has no separate ${gl} exercise. You can add one with Edit plan in Plan › Week.`); });
@@ -10444,19 +10440,20 @@ const CARDIO_T = [["Incline walk"], ["Stair climber"], ["Bike"], ["Rower"], ["Cr
 const MO_TALK = { easy: "Talk test: you can talk in full sentences.", mod: "Talk test: you can talk, but only in short sentences.", hard: "Talk test: you can say only a few words at a time." };
 const CARDIO_E = [["easy", "Easy", "can talk in full sentences"], ["mod", "Moderate", "can talk, but only in short sentences"], ["hard", "Hard", "a few words"]];
 const cdForm = { t: "Incline walk", e: "easy" };
-const CARDIO_HEAD = ["Date", "Type", "Minutes", "Effort", "Details", "Avg HR", "Time", "Workload", "Conditions", "Legs"], CARDIO_WU = ["W", "km/h", "level"];
+// K "More" (TT14, 21 Dec): JSON with the extra fields of a run (k kind, km, s seconds) or a conditioning session (tt.js). Older apps read A:J and ignore it.
+const CARDIO_HEAD = ["Date", "Type", "Minutes", "Effort", "Details", "Avg HR", "Time", "Workload", "Conditions", "Legs", "More"], CARDIO_WU = ["W", "km/h", "level"];
 const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 const stepGoal = () => +settings.stepGoal || ({ desk: 7000, some: 8000, most: 10000, hard: 12000 })[settings.activity] || 8000;
 let cdLoading = false;
 async function loadCardio() {
   if (cdLoading) return; cdLoading = true;
-  try { const [v] = await getRanges(["Cardio!A2:J1000"]); D.cardio = v || []; queueOnto(D); } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  try { const [v] = await getRanges(["Cardio!A2:K1000"]); D.cardio = v || []; queueOnto(D); } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
   cdLoading = false; ls.set("gl.cache", D); nutriApply(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;
   await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "Cardio" } } }] });
-  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Cardio!A1:J1", values: [CARDIO_HEAD] }] });
+  await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Cardio!A1:K1", values: [CARDIO_HEAD] }] });
   D.cardio = [];
 }
 let cdSel = -1;
@@ -10489,7 +10486,7 @@ function cardioPlan() {
   const novice = !!cp.novice, slow = novice || ageNow() >= 60, hardFrom = slow ? 8 : 4;
   const minsOf = k => { const a = isoDay(new Date(start.getTime() + k * 7 * dayMs)), b = isoDay(new Date(start.getTime() + (k + 1) * 7 * dayMs));
     const rs = (D.cardio || []).filter(r => r && r[0] >= a && r[0] < b && num(r[2]) > 0);
-    return { min: Math.round(rs.reduce((t, r) => t + num(r[2]) * (r[3] === "easy" ? (novice ? 1 : 0.5) : 1), 0)), hard: rs.filter(r => r[3] === "hard").length }; };
+    return { min: Math.round(rs.reduce((t, r) => t + (r[1] === "Conditioning" ? ttWm(r) * (novice && k < 12 ? 1 : 0.5) : num(r[2]) * (r[3] === "easy" ? (novice ? 1 : 0.5) : 1)), 0)), hard: rs.filter(r => r[3] === "hard").length }; };   // TT14C: Conditioning work minutes count half (in full for a person new to cardio, weeks 1-12; Training Types 3.4)
   let lvl = P.a; const hit = [];
   for (let k = 0; k < wk; k++) { const m = minsOf(k); hit.push(m.min >= lvl); const last4 = hit.slice(-4);
     if ((k + 1) % 4 !== 3 && last4.filter(Boolean).length >= Math.min(3, last4.length) && last4.length >= 3) lvl = Math.min(P.b, lvl + 15); }
@@ -10597,20 +10594,24 @@ const trCardio = () => settings.trMode === "cardio";
    Muscle is the lifting plan itself and Cardio is a log, so both always open as before. */
 const trInPlan = () => { const t = trType(), st = settings.styles || [];
   return t[0] === "lift" || t[0] === "cardio" || st.includes(t[1]); };
-const trNoScreen = () => ["body", "iron", "grind"].includes(trType()[0]);   // #295 (Kyle 21 Dec, Not ready card): these types have no session screen yet
-const TR_EMPTY = {
-  str: ["Strength training is heavy squat, bench press and deadlift work at low reps. Your logged squats, bench presses and deadlifts still count in Progress › SBD.", "The block builder uses 5 to 8 reps on the big lifts when your goal in Me › Profile is Get stronger without Build muscle.",
-    `<button type="button" class="btn full" data-act="trbuild" data-kit="full">Open the block builder</button><a class="btn alt full" href="#progress/pl">See your SBD numbers</a>`],
-  body: ["Calisthenics is training with your body weight: pull-ups, dips, push-ups and holds.", "The block builder can make a block with bodyweight exercises only.",
-    `<button type="button" class="btn full" data-act="trbuild" data-kit="bw" data-sty="body">Build a bodyweight block</button>`],
-  iron: ["Hybrid is lifting and running in one plan, for example for a fitness race.", "The app has no Hybrid screen yet. Your lifting is under Muscle and your runs are under Cardio, and a cardio plan sets your weekly minutes.",
-    `<a class="btn full" href="#plan/cardio">Open the cardio plan</a>`],
-  grind: ["Conditioning is short hard rounds: HIIT, circuits and bootcamp.", "The app cannot build Conditioning plans yet. You can log a hard session as cardio, with its time and effort.",
-    `<button type="button" class="btn full" data-trsw="cardio">Log a session as cardio</button>`]
-};
-function trEmptyHeader() { const t = trType(); $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>Train</h1><div class="sub">${esc(t[2])} ${trInPlan() ? "has no screen yet" : "is not in your plan"}</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}</div>`; }
-function trEmptyHtml() { const t = trType(), e = TR_EMPTY[t[0]] || TR_EMPTY.grind;
-  return `<section class="card trempty"><i class="stic" style="color:${t[3]}">${STYLE_ICON[t[1]]}</i><h2>${trInPlan() ? `${esc(t[2])} has no session screen yet. Your sessions are under Muscle.` : `You have no ${esc(t[2])} training in your plan`}</h2><p class="sub">${e[0]}</p><p class="sub">${e[1]}</p><div class="tebtns">${trInPlan() ? "" : `<button type="button" class="btn full" data-act="tradd">Add ${esc(t[2])} to my plan</button>`}${e[2]}<button type="button" class="btn alt full" data-trsw="lift">Back to Muscle, your plan</button></div></section>`; }
+/* TT14 (Kyle's TT14 marks 19 Dec 22:13; Training Types Encyclopedia Part 4): Calisthenics, Hybrid and Conditioning live in tt.js,
+   loaded the first time one of them opens (app.js is at its gzip budget). Calisthenics in the plan keeps the lifting session:
+   tt.js adds the setup or skill card above it (ttAfter) and the ladder step inside each exercise row (ttStep). */
+const trTT = () => ["body", "iron", "grind"].includes(trType()[0]);
+let ttApi = null;
+const TT_WAIT = `<section class="card"><p class="sub">Loading…</p></section>`;
+const ttLoad = () => ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
+  s.onload = () => { try { ttApi = window.GN_TT({ $, esc, num, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
+    sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
+    vrows, trueLoad, sLoad, setE1, effQ, e1Kind,
+    openLift: (w, c) => { week = w; day = c; curEx = 0; settings.trMode = "lift"; saveSettings(); render(); } }); render(); } catch (e) { console.error(e); } res(); };
+  s.onerror = () => { ttLoad.p = null; res(); }; document.head.append(s); }));
+const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
+function ttAfter() { if (route === "plan" && (settings.styles || []).some(s => /iron|grind/.test(s))) return ttApi ? ttApi.planWeek() : void ttLoad();
+  if (route !== "train" || settings.trMode !== "body" || !trInPlan() || !$("view")) return; if (!ttApi) return void ttLoad();
+  const h = ttApi.bodyTop(); if (h) $("view").insertAdjacentHTML("afterbegin", h); }
+const ttWm = r => num((String(r[10] || "").match(/"wm":(\d+)/) || [])[1]) || num(r[2]) || 0;
+function trEmptyHeader() { const t = trType(); $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>Train</h1><div class="sub">${esc(t[2])}${trInPlan() ? "" : " is not in your plan"}</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>${isDsk() ? trSwitchHtml() + trSbdHtml() : ""}</div>`; }
 /* TT13 (Kyle 19 Dec 22:00, A-C yes, no new tab): the open type is a chip in the Train header, under the chat and You buttons
    (a line of its own made the sticky header 30 px taller and pushed set buttons under it). Tap it to change type: on a phone
    it opens the same menu as holding the Train tab; on a PC it moves to the type bar. Strength adds an SBD card to the header,
@@ -10626,7 +10627,7 @@ const trSbdHtml = () => { if (settings.trMode !== "str" || !trInPlan()) return "
   const tot = have.length === 3 ? PL_KEYS.reduce((a, k) => a + D0[k].e1, 0) : 0, k0 = D0[plLift] ? plLift : have[0], o = D0[k0], tw = plN25(plLoadFor(o, o.e1, plReps, 10 - plRpe));
   return `<a class="sbdnow" href="#progress/pl"><span class="lab">Estimated max, kg</span><span class="g">${PL_KEYS.map(k => `<span><em>${PL_NAME[k]}</em><b class="num">${D0[k] ? plKg(D0[k].e1) : "–"}</b></span>`).join("")}<span class="t"><em>Total</em><b class="num">${tot ? plKg(tot) : "–"}</b></span></span><span class="tst">Next ${PL_NAME[k0].toLowerCase()} top set: ${plKg(tw)} kg × ${plReps}</span>${!D0.bench && benchUnpaused() ? `<span class="sub">${BENCH_TNG}</span>` : ""}</a>`; };
 const PROG_SUBS = [["overview", "Overview"], ["strength", "Strength"], ["pl", "SBD"], ["body", "Body"], ["review", "Review"]];
-const progSubs = () => settings.trMode === "str" ? [PROG_SUBS[2], ...PROG_SUBS.filter(x => x[0] !== "pl")] : trCardio() ? [["cardio", "Cardio"], ...PROG_SUBS] : cardioGoal() || (settings.goals || []).some(g => g === "sport" || g === "mobility") ? [...PROG_SUBS, ["cardio", "Cardio"]] : PROG_SUBS;
+const progSubs = () => trTT() && trInPlan() ? [["tt", { body: "Skills", iron: "Hybrid", grind: "Work" }[settings.trMode]], ...PROG_SUBS] : settings.trMode === "str" ? [PROG_SUBS[2], ...PROG_SUBS.filter(x => x[0] !== "pl")] : trCardio() ? [["cardio", "Cardio"], ...PROG_SUBS] : cardioGoal() || (settings.goals || []).some(g => g === "sport" || g === "mobility") ? [...PROG_SUBS, ["cardio", "Cardio"]] : PROG_SUBS;
 const planSubs = () => [["week", "Week"], ["program", "Program"], ["machines", "Exercises"], ["cardio", "Cardio"], ["build", "Build"]].filter(x => x[0] !== "cardio" || !trCardio());
 function progCardioView() {
   if (D.cardio === undefined) { loadCardio(); return `<section class="card"><p class="sub">Loading…</p></section>`; }
@@ -10694,7 +10695,7 @@ document.addEventListener("click", async ev => {
     const tk = $("cdTalk"); if (c.parentElement.dataset.cd === "e" && tk && tk.textContent !== MO_TALK[cdForm.e]) { tk.textContent = MO_TALK[cdForm.e]; if (!reduceMotion && tk.animate) tk.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 250, easing: "ease-out" }); }
     return; }
   const del = ev.target.closest("[data-cddel]");
-  if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = ["", "", "", "", "", "", "", "", "", ""]; enqueue([{ range: `Cardio!A${k + 2}:J${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
+  if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = Array(11).fill(""); enqueue([{ range: `Cardio!A${k + 2}:K${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
   const b = ev.target.closest("[data-act=cdsteps],[data-act=cdsave]"); if (!b) return;
   if (b.dataset.act === "cdsteps") {
     const g = Math.round(num($("cdGoal").value)); if (g >= 1000) { settings.stepGoal = g; saveSettings(); }
