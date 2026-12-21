@@ -3691,7 +3691,10 @@ const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!f || (/
 document.addEventListener("click", ev => {
   const m = ev.target.closest("[data-rimiss]"), f = ev.target.closest("[data-rifoc]"), wb = ev.target.closest("[data-riwk]");
   if (m) { const o = settings.rvMiss = Object.assign({}, settings.rvMiss), k = m.dataset.rimiss; if (o[k] === m.dataset.v) delete o[k]; else o[k] = m.dataset.v; saveSettings(); render(); }
-  else if (f) { const o = settings.rvFocus = Object.assign({}, settings.rvFocus), k = f.dataset.rifoc; if (o[k] === f.dataset.v) delete o[k]; else o[k] = f.dataset.v; saveSettings(); render(); }
+  else if (f) { const o = settings.rvFocus = Object.assign({}, settings.rvFocus), k = f.dataset.rifoc; if (o[k] === f.dataset.v) delete o[k]; else { o[k] = f.dataset.v;
+      const need = { "mf:fibre": ["O"], "mf:caffeine": ["Q", "R"] }[f.dataset.v];   // NX4 C: a mission turns on the boxes it reads
+      if (need) settings.hideF = (settings.hideF || []).filter(c => !need.includes(c)); }
+    saveSettings(); render(); }
   else if (wb) { pWeek = +wb.dataset.riwk; render(); scrollTo(0, 0); }
 });
 function viewProgress() {
@@ -6563,6 +6566,10 @@ const EXTRA_F = { T: "brand score", W: "not checked", X: "rough, ±3–6%", Y: "
 /* Kyle 19 Dec 18:23: every wearable feature (paste stats, HRV, resting heart rate, recovery score, strain, sleep stages) shows only
    to a person who picked a wearable in Me › Wearable. New wearable features must check this. Test: cases/wearable-gate.js.
    No answer yet: a friend's own sheet counts as no wearable; the owner's linked sheet (Whoop imports before Me › Wearable existed) counts as one. */
+/* NX4 C (Kyle 21 Dec 13:02; a friend: "don't give users too much choice in the beginning"). A new person starts with only the
+   Food and day boxes a coach rule or target reads (calories, protein, stress, joint pain). Carbs, fat, fibre, water, caffeine,
+   last caffeine and creatine start off; Me › Check-in fields turns any of them on. People who set up before this keep theirs. */
+const START_OFF = ["M", "N", "O", "P", "Q", "R", "S"];
 const hasWearable = () => settings.source ? settings.source !== "None" : !isOwnSheet();
 const WEAR_ONLY = ["T", "U", "V", "W", "X", "Y", "AD", "AF", "AG", "AH", "AI", "AJ", "AK", "AM", "AN", "AP", "AQ", "AR", "AS", "AT", "AU", "AV", "AO", "AW", "AY"];
 function sourceSet(src) {
@@ -7405,6 +7412,7 @@ async function obFinish(quick) {
   }
   if (!quick && ob.wear) { sourceSet(ob.wear); settings.sourceName = ob.wear === "Other" ? String(ob.wearOther || "").trim().slice(0, 30) : ""; saveSettings(); }   // the setup answer (phone page "wear", PC page "Start and gym")
   if (!settings.source && !ls.get("gl.onboarded")) sourceSet("None");   // new people only: an existing log keeps its fields
+  if (!quick && !ls.get("gl.onboarded")) { const hs = new Set(settings.hideF || []); START_OFF.forEach(c => hs.add(c)); settings.hideF = [...hs]; }   // NX4 C
   // new people read the privacy page at sign-in and have no earlier coach rules to compare with, so neither shows as "changed" or "new"
   if (!quick && !ls.get("gl.onboarded")) { ls.set("gl.privacySeen", PRIVACY_AT); ls.set("gl.notesSeen", CFG.version || "0"); }
   ls.set("gl.onboarded", true); saveSettings(); setTimeout(ageGate, 0);
