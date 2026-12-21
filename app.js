@@ -8462,8 +8462,9 @@ function factLines(f, L, nm, rnd, seen, key) {
   return out;
 }
 function equivalents(rs, key) {
-  const map = ls.get("gl.eq3.map", {}); if (map[key]) return map[key];   // eq3 (1.118.0): plain wording, so old saved lines are made again
-  const f = sessionFacts(rs); if (!f.ton) return [];
+  const map = ls.get("gl.eq3.map", {}), f = sessionFacts(rs), sig = [f.ton, f.reps, f.top && f.top.w, f.top && f.top.r].join(",");
+  if (map[key] && (map[key + "~"] || sig) === sig) return map[key];   // eq3 (1.118.0): plain wording, so old saved lines are made again; #277: made again when the sets change
+  if (!f.ton) return [];
   const hist = ls.get("gl.eq.hist", []), blk = start ? isoDay(start) : "", wk = (rs[0] || {}).week ?? week;
   const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])), pairs: new Set(ls.get("gl.eq.pairs", [])) };
   const rnd = (() => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296); })();
@@ -8471,7 +8472,7 @@ function equivalents(rs, key) {
   const lines = factLines(f, Object.assign(lifeFacts(rs), { rg: eqRegion(), mins }), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
   lines.forEach(c => c.th.forEach(t => hist.push([t, wk, blk]))); ls.set("gl.eq.hist", hist.slice(-600));
   ls.set("gl.eq.pairs", [...seen.pairs, ...lines.filter(c => c.pair).map(c => c.pair)].slice(-8000));
-  map[key] = out; ls.set("gl.eq3.map", map);
+  map[key] = out; map[key + "~"] = sig; ls.set("gl.eq3.map", map);
   return out;
 }
 
