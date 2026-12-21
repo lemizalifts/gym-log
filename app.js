@@ -8139,7 +8139,7 @@ function plView() {
   const easeK = plEase(o, nowWk), thisWk = Object.assign({}, P.W[0], easeK < 1 ? { kg: plN25(P.W[0].kg * easeK), eased: true } : {});
   h += `<section class="card plx plhome"><div class="plrow"><div class="nutlabel">${meet ? esc(cfg.name || "Your meet") + (cfg.fed ? " · " + esc(cfg.fed) : "") : "No meet date yet"}</div><button type="button" class="btn alt sm" data-pl="edit">${plEdit ? "Close" : meet ? "Change" : "Set meet and goals"}</button></div>
     ${meet ? `<div class="plrow"><div><span class="num plbig">${meet.days}</span> <span class="plunit">day${meet.days === 1 ? "" : "s"}</span></div><div class="plright"><div class="sub">${meet.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</div>${goalTot ? `<div><b class="num">${plKg(goalTot)}</b> <span class="sub">goal total</span></div>` : ""}</div></div>` : `<p class="sub">Add a meet date and the page counts back from it. With no date it plans a 12-week run-in.</p>`}
-    ${plEdit ? `<div class="plform"><label>Meet date<input type="date" data-plf="date" value="${esc(cfg.date || "")}" min="${isoDay(today0())}"></label><label>Meet name<input type="text" data-plf="name" maxlength="40" value="${esc(cfg.name || "")}" placeholder="Optional"></label><label>Federation<input type="text" data-plf="fed" maxlength="40" list="plfeds" value="${esc(cfg.fed || "")}" placeholder="Optional"></label><datalist id="plfeds">${PL_FEDS.map(f => `<option value="${esc(f[0])}">`).join("")}</datalist>
+    ${plEdit ? `<div class="plform"><label>Meet date<input type="date" data-plf="date" value="${esc(cfg.date || "")}" min="${isoDay(today0())}"></label>${plDateOld ? `<p class="hint">That date has passed. Pick a date from today on.</p>` : ""}<label>Meet name<input type="text" data-plf="name" maxlength="40" value="${esc(cfg.name || "")}" placeholder="Optional"></label><label>Federation<input type="text" data-plf="fed" maxlength="40" list="plfeds" value="${esc(cfg.fed || "")}" placeholder="Optional"></label><datalist id="plfeds">${PL_FEDS.map(f => `<option value="${esc(f[0])}">`).join("")}</datalist>
       ${have.map(k => `<label>${PL_NAME[k]} goal, kg<input type="number" inputmode="decimal" step="2.5" min="20" max="600" data-plf="goal:${k}" value="${esc(cfg.goal[k] || "")}" placeholder="${plGoal(D0[k])}"></label>`).join("")}<label>Weight class limit, kg<input type="number" inputmode="decimal" step="0.5" min="30" max="200" data-plf="cls" value="${esc(cfg.cls || "")}" placeholder="From your body weight"></label><p class="hint">An empty goal means your estimated max plus 3%.</p></div>${PL_KEYS.some(k => D0[k] && D0[k].typed) ? `<div class="nutlabel plgap">Typed-in bests</div>${plStartForm(PL_KEYS.filter(k => D0[k] && D0[k].typed), D0)}` : ""}` : ""}${plEdit || !meet ? plFind() : ""}${PL_KEYS.some(k => !D0[k]) ? `<div class="nutlabel plgap">Not logged yet</div>${plStartForm(PL_KEYS.filter(k => !D0[k]), D0)}` : ""}
     <div class="plnow"><div class="nutlabel">This week · ${thisWk.eased ? "Lighter week" : PL_BLK[thisWk.b][0]}</div><div class="plrow"><span><b class="num plmid">${PL_NAME[plLift]} ${plKg(thisWk.kg)} × ${thisWk.reps}</b></span><span class="sub">${thisWk.sets > 1 ? thisWk.sets + " sets" : "1 set"}</span></div></div></section>`;
   const close = meet && meet.days <= 14; if (close) h += plMeetDay(D0, have, meet) + `<h3 class="plhead">Training</h3>`;
@@ -8229,6 +8229,7 @@ document.addEventListener("click", ev => {
   else return;
   if (typeof haptic === "function") haptic("tap"); render();
 });
+let plDateOld = false;
 document.addEventListener("change", ev => {
   const i = ev.target.closest("[data-plf]"); if (!i) return;
   const f = i.dataset.plf, cfg = plCfg();
@@ -8236,7 +8237,7 @@ document.addEventListener("change", ev => {
   if (f === "gtot") { plGoalTot = +i.value; return render(); }
   if (f === "over") { plOver = Math.max(100, Math.min(110, +i.value || 105)); return render(); }
   if (f === "cls") { const n = num(i.value); if (n != null && n >= 30 && n <= 200) cfg.cls = n; else delete cfg.cls; saveSettings(); return render(); }
-  if (f === "date") cfg.date = /^\d{4}-\d\d-\d\d$/.test(i.value) ? i.value : "";
+  if (f === "date") { plDateOld = /^\d{4}-\d\d-\d\d$/.test(i.value) && i.value < isoDay(today0()); if (plDateOld) return render(); cfg.date = /^\d{4}-\d\d-\d\d$/.test(i.value) ? i.value : ""; }
   else if (f === "name") cfg.name = i.value.trim().slice(0, 40);
   else if (f === "fed") { const v = i.value.trim().slice(0, 40); if (v) cfg.fed = v; else delete cfg.fed; }
   else if (f.startsWith("start:")) { const n = num(i.value), k = f.slice(6), st = cfg.start || (cfg.start = {}); if (n != null && n >= 20 && n <= 600) st[k] = plN25(n); else delete st[k]; }
