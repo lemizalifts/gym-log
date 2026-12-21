@@ -48,4 +48,11 @@ const sbd = (bench = 'Competition bench press', w = [151, 100, 181]) => D => { [
     check('#286 logged bench is not called "Not logged yet"; Train and SBD say it needs paused reps', /not as paused reps/i.test(t) && /not as paused reps/i.test(p) && !/Not logged yet/i.test(p), [t, p.slice(-400)]);
     await h.browser.close();
   }
+  if (part(287)) {   // a lifter who picked lb
+    const h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/pl', mut: sbd(), settings: { trMode: 'str', styles: ['power'], units: { w: 'lb' } } }); await h.page.waitForTimeout(600);
+    await h.page.evaluate(() => document.querySelector('[data-pl=edit]').click()); await h.page.waitForTimeout(300);
+    const p = await h.page.evaluate(() => document.querySelector('.plhome').innerText);
+    check('#287 a lb lifter is told the SBD form works in kg before typing a goal', /works in kg/.test(p), p.slice(0, 500));
+    await h.browser.close();
+  }
 })();
