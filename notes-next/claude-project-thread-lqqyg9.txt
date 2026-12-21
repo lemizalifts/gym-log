@@ -1,1 +1,0 @@
-Train has a shorter top that stays still while you scroll, page guides explain each page, the Body icon is new, and feedback no longer sends your name.
