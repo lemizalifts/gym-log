@@ -8485,7 +8485,7 @@ function openTape() {
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=tape],[data-act=tapeclose],[data-act=tapesave],[data-tapew] button"); if (!b) return;
-  if (b.closest("[data-tapew]")) { saveTapeLocal(); tapeWeek = +b.dataset.v; openTape(); return; }
+  if (b.closest("[data-tapew]")) { const data = saveTapeLocal(); if (data.length) enqueue(data); tapeWeek = +b.dataset.v; openTape(); return; }   // typed readings reach the sheet before the week changes
   if (b.dataset.act === "tape") openTape();
   if (b.dataset.act === "tapeclose") $("tapesheet")?.classList.remove("on");
   if (b.dataset.act === "tapesave") { const data = saveTapeLocal(); if (data.length) enqueue(data); $("tapesheet")?.classList.remove("on"); if (route === "progress") render(); }
@@ -8494,11 +8494,12 @@ document.addEventListener("input", ev => { const row = ev.target.closest(".tape"
 function saveTapeLocal() {
   const data = [], iso = isoDay(today0());   // BS80 + BS93: local day, not UTC (00:00-01:00 BST landed on the day before)
   document.querySelectorAll("#tapesheet .tape").forEach(row => {
-    const r = +row.dataset.tr, vals = [...row.querySelectorAll("input")].map(i => i.value.trim()), v = D.tape[r - TAPE0] || (D.tape[r - TAPE0] = []);
+    const r = +row.dataset.tr, v = D.tape[r - TAPE0] || (D.tape[r - TAPE0] = []), ok = t => /^\d{1,3}(\.\d+)?$/.test(t) && +t > 0;
     while (v.length < 8) v.push("");
+    const vals = [...row.querySelectorAll("input")].map((i, k) => { const t = i.value.trim().replace(",", "."), old = String(v[3 + k] ?? "").replace(",", "."); return ok(t) ? String(+t) : t && ok(old) ? String(+old) : ""; });   // #366: numbers only (cm); a typo keeps the saved reading
     if (vals.join("") === [v[3], v[4], v[5]].map(x => x ?? "").join("")) return;
     v[3] = vals[0]; v[4] = vals[1]; v[5] = vals[2]; if (!v[1] && vals.some(Boolean)) v[1] = iso;
-    data.push({ range: `Tape!B${r}:F${r}`, values: [[v[1], ...vals]] });
+    data.push({ range: `Tape!B${r}`, values: [[v[1]]] }, { range: `Tape!D${r}:F${r}`, values: [vals] });   // #366: C holds the site name
   });
   ls.set("gl.cache", D); return data;
 }
