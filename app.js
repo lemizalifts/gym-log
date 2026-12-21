@@ -8283,7 +8283,8 @@ document.addEventListener("change", ev => {
   if (f === "over") { plOver = Math.max(100, Math.min(110, +i.value || 105)); return render(); }
   if (f === "cls") { const n = num(i.value); if (n != null && n >= 30 && n <= 200) cfg.cls = n; else delete cfg.cls; saveSettings(); return render(); }
   if (f === "date") { plDateOld = /^\d{4}-\d\d-\d\d$/.test(i.value) && i.value < isoDay(today0()); if (plDateOld) return render(); cfg.date = /^\d{4}-\d\d-\d\d$/.test(i.value) ? i.value : ""; }
-  else if (f === "name") cfg.name = i.value.trim().slice(0, 40);
+  else plDateOld = false;
+  if (f === "name") cfg.name = i.value.trim().slice(0, 40);
   else if (f === "fed") { const v = i.value.trim().slice(0, 40); if (v) cfg.fed = v; else delete cfg.fed; }
   else if (f.startsWith("start:")) { const n = num(i.value), k = f.slice(6), st = cfg.start || (cfg.start = {}); if (n != null && n >= 20 && n <= 600) st[k] = plN25(n); else delete st[k]; }
   else if (f.startsWith("goal:")) { const n = num(i.value), k = f.slice(5); if (n != null && n >= 20 && n <= 600) cfg.goal[k] = plN25(n); else delete cfg.goal[k]; plGoalTot = 0; }
