@@ -4559,7 +4559,7 @@ function regionPlan(w) {
 /* ================= ME =================
    Grouped sections with a sticky search (the jump bar went in 1.18.0: all sections fit on about one screen when closed). Sections start closed; the open ones are kept on this phone.
    Search hides every row whose text (or data-k words) does not hold all the typed words. */
-const ME_SECS = [["profile", "Profile"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["patch", "Patch Notes"], ["coachlog", "Coach changes"], ["practice", "Practice session"], ["sheetchk", "Sheet check"], ["app", "App and account"], ...(!isOwnSheet() ? [["friends", "Friends' feedback"]] : [])];
+const ME_SECS = [["profile", "Profile and goals"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import, export, delete"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["patch", "Patch Notes"], ["coachlog", "Coach changes"], ["practice", "Practice session"], ["sheetchk", "Sheet check"], ["app", "App and account"], ...(!isOwnSheet() ? [["friends", "Friends' feedback"]] : [])];
 let meOpen = new Set(ls.get("gl.meOpen", [])), meSubDone = "", meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
 /* RW80 (Kyle 19 Dec): a profile card at the top of You. No level: the app has none. Three counts and the block week. */
 function meCard() {
@@ -4572,7 +4572,13 @@ function meCard() {
     <div class="kpis"><div class="kpi"><div class="v">${sessions}</div><div class="l">Sessions</div></div><div class="kpi"><div class="v">${run}</div><div class="l">Full weeks in a row</div></div><div class="kpi"><div class="v">${bests}</div><div class="l">Bests this block</div></div></div>
     ${cur >= 1 && mw >= 1 ? `<div class="mcb"><span>This block</span><i><b style="width:${Math.round(Math.min(1, cur / mw) * 100)}%"></b></i><span>Week ${cur} of ${mw}</span></div>` : ""}</section>`;
 }
-const meSec = (id, sub, body) => `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
+/* NX5 A (Kyle 21 Dec 13:02: "settings way too cluttered ... long scrolls"). On the phone, Me opens as a short list in four
+   groups; each row opens its own page (#me/<id>) with a back arrow. Search still looks through every setting. The PC keeps
+   its side bar, which already shows one group at a time. */
+const ME_GROUPS = [["Your training", ["profile", "targets", "fields", "gyms"]], ["App", ["look", "access", "wear", "quick"]], ["Help and news", ["practice", "patch", "coachlog", "demos", "friends"]], ["Data and account", ["import", "sheetchk", "app"]]];
+let meSubs = {};
+const meTitle = id => (ME_SECS.find(x => x[0] === id) || [, id])[1];
+const meSec = (id, sub, body) => (meSubs[id] = sub, "") + `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
 const how = (steps, label = "How") => `<details class="how"><summary>${label}</summary><ol>${steps.map(t => `<li>${t}</li>`).join("")}</ol></details>`;
 const chipsRow = (set, opts, cur) => `<div class="chips eq" style="--n:${opts.length}" data-set="${set}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(cur) === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
 /* GC16 coach patch notes (Kyle 17 Dec 22:11 ✅): a plain list of coach rule changes in Me > Coach changes, with a dot
@@ -4752,11 +4758,14 @@ function privCard() {
 }
 const pracOffer = () => !featOn("practice") || PRACTICE || ls.get("gl.practiceAsked") || !ls.get("gl.onboarded") || (D?.log || []).some(r => (r[8] || "") !== "") ? "" :
   `<section class="card pracoffer"><h2>Do you want a guided practice session?</h2><p class="sub">It shows how to log a set, rest, swap and finish, with light weights. Nothing is saved to your sheet.</p><div class="ssbtns"><button type="button" class="btn" data-act="pracgo">Start practice</button><button type="button" class="btn alt" data-act="pracno">No thanks</button></div></section>`;
+const mePhone = () => !document.documentElement.classList.contains("dsk");
+const mePage = () => mePhone() && ME_SECS.some(x => x[0] === subRoute) ? subRoute : "";   // NX5 A: one group on its own page
 function viewMe() {
+  meSubs = {};
   // a link such as #me/wear opens its section once when you arrive; a later redraw (Refresh, weight saved) keeps what you opened
   if (ME_SECS.some(x => x[0] === subRoute) && meSubDone !== subRoute) { meSubDone = subRoute; if (!meOpen.has(subRoute)) { meOpen = new Set([subRoute]); ls.set("gl.meOpen", [subRoute]); } }
   const email = ls.get("gl.email", "");
-  $("top").innerHTML = `${auroraHead()}<div class="wrap"><div class="tr"><div class="ttl"><h1>Me</h1><div class="sub">${esc(settings.name || "")} · ${esc(email || "Signed in with Google")}</div></div><button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div>
+  $("top").innerHTML = `${auroraHead()}<div class="wrap"><div class="tr">${mePage() ? `<a class="iconbtn meup" href="#me" aria-label="Back to settings">‹</a>` : ""}<div class="ttl"><h1>${mePage() ? esc(meTitle(mePage())) : "Me"}</h1><div class="sub">${mePage() ? "Settings" : `${esc(settings.name || "")} · ${esc(email || "Signed in with Google")}`}</div></div><button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div>
     <div class="msearch"><input id="meQ" type="search" class="txt" placeholder="Search settings" autocomplete="off" enterkeyhint="search" value="${esc(meQ)}" aria-label="Search settings"></div></div>`;
   const src = settings.source, wh = WEAR_HOW[src], hid = (settings.hideF || []).length, skin = (SKINS[settings.skin || "nut"] || ["Nut"])[0];
   let h = meSec("profile", esc(settings.name || "Name, body, goals"), `
@@ -4791,12 +4800,12 @@ function viewMe() {
       <div class="fx">${how(wh.get, "How to get the zip")}</div><div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>`
     : src && src !== "None" ? `<div class="f" data-k="import sync csv export file ${esc(src)} sleep hrv steps"><label>Import a data file<span class="u">Any CSV or zip export. The app finds the date, sleep, HRV, resting heart rate and steps columns. Keeps what you typed.</span></label><label class="btn alt">Choose file<input id="whoopFile" type="file" accept=".zip,.csv,.tsv,.txt,.json" hidden></label>
       <div class="fx" id="whoopStatus">${esc(whoopMsg)}</div></div>` : !src ? `<p class="fx mrow">Pick yours to see how to import its data.</p>` : ""}
-    <div class="f" data-k="delete my data remove account erase gdpr"><label>Delete my Gym Nut data<span class="u">Downloads an export first, then deletes the tabs the app added to your sheet, ends the app's access to your Google account and clears this phone. Your training sheet stays in your Google Drive.</span></label><button type="button" class="btn alt" data-act="deleteall">Delete</button></div>
-    <div class="f" data-k="export everything download all data zip backup strong hevy"><label>Export everything<span class="u">One zip file: your sets in the Strong CSV format (Hevy and others import it), your daily data, and every setting and note kept on this phone.</span></label><button type="button" class="btn alt" data-act="exportall">Export</button></div>
-    <div class="f" data-k="export csv download daily data backup"><label>Export your daily data<span class="u">One CSV file, a row a day. It opens in any spreadsheet, and this app can read it back.</span></label><button type="button" class="btn alt" data-act="dailycsv">Download CSV</button></div>
     ${src && src !== "None" ? `<div class="f" data-k="new device changed wearable watch ring strap baseline normal"><label>New device?<span class="u">${settings.wearSince ? `Your HRV and resting heart rate normal starts again from ${esc(settings.wearSince)}. It takes about 3 weeks.` : "Devices measure in different ways. Tap this on the day you change, and your HRV and resting heart rate normal starts again."}</span></label>${settings.wearSince ? `<button type="button" class="btn alt" data-rec="wearnew" data-v="0">Undo</button>` : `<button type="button" class="btn alt" data-rec="wearnew" data-v="1">I changed my device today</button>`}</div>` : ""}`);
   h += meSec("demos", myRole() === "admin" ? "Admin" : myRole() === "coach" ? "Coach · " + esc(myOwner()) : coachCode(settings.coach) ? "Coach " + esc(coachCode(settings.coach)) : "Coach code", demoRows() + cvRow());
-  h += meSec("import", "Came from another app?", histRow());
+  h += meSec("import", "Bring data in, take it out", histRow() + `
+    <div class="f" data-k="delete my data remove account erase gdpr"><label>Delete my Gym Nut data<span class="u">Downloads an export first, then deletes the tabs the app added to your sheet, ends the app's access to your Google account and clears this phone. Your training sheet stays in your Google Drive.</span></label><button type="button" class="btn alt" data-act="deleteall">Delete</button></div>
+    <div class="f" data-k="export everything download all data zip backup strong hevy"><label>Export everything<span class="u">One zip file: your sets in the Strong CSV format (Hevy and others import it), your daily data, and every setting and note kept on this phone.</span></label><button type="button" class="btn alt" data-act="exportall">Export</button></div>
+    <div class="f" data-k="export csv download daily data backup"><label>Export your daily data<span class="u">One CSV file, a row a day. It opens in any spreadsheet, and this app can read it back.</span></label><button type="button" class="btn alt" data-act="dailycsv">Download CSV</button></div>`);   // NX5 A: export and delete moved here from Wearable
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
   h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">${calmMode() ? "Core: session, sleep and protein. Weight, calories and the other food boxes are hidden by Hide weight and calories." : "Core: session, weight, sleep, calories and protein."} Turn off what you never track.</p><p class="sub">Fields with a note in brackets are extras. Track them if you like them: the coach does not use them, and an import still saves them when they are off.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session" && !(calmMode() && CALM_F.includes(f[0]))).map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}${EXTRA_F[f[0]] ? ` <small>(${esc(EXTRA_F[f[0]])})</small>` : ""}</button>`).join("")}</div>`).join("")}</div>`);
@@ -4816,8 +4825,11 @@ function viewMe() {
     <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
     ${(isOwnSheet() || settings.sheetMode === "linked") && CFG.feedbackForm && !ls.get("gl.preview") ? `<div class="f wide" data-k="error crash reports bug send"><label>Send error reports<span class="u">When the app hits an error, it sends the error text, the screen and the version to the app's maker. No sheet data and no name. At most 3 a day.</span></label>${chipsRow("errReports", [["", "Off"], ["1", "On"]], settings.errReports || "")}</div>` : ""}
     <div class="f" data-k="clear phone shared sold sign out delete"><label>Shared or sold phone<span class="u">Signs out and deletes your settings and data from this phone. Your sheet keeps everything.</span></label><button class="btn alt" type="button" data-act="signoutall">Sign out and clear</button></div>`);
-  $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + meCard() + h;
-  if (meQ) meFilter();
+  const menu = `<nav class="memenu" id="memenu" aria-label="Settings">${ME_GROUPS.map(([g, ids]) => { const r = ids.filter(k => k in meSubs); return r.length ? `<h3 class="megh">${g}</h3><div class="megrp">${r.map(k => `<a class="merow" href="#me/${k}"><b>${esc(meTitle(k))}</b><span>${meSubs[k]}</span><i aria-hidden="true">›</i></a>`).join("")}</div>` : ""; }).join("")}</nav>`;
+  $("view").innerHTML = `<div class="mempty" id="meNone" hidden>No setting matches “<b></b>”.</div>` + (mePage() ? "" : meCard()) + menu + h;
+  meFilter();
+  if (mePage() === "patch" && patchNew()) ls.set("gl.patchSeen", PATCH_NOTES[0][0]);
+  if (mePage() === "coachlog") { const top = myCoachNotes()[0]; if (top && verNum(top[0]) > verNum(ls.get("gl.notesSeen", "0"))) ls.set("gl.notesSeen", top[0]); }
 }
 /* Colour vision (Kyle 15 Dec, B13: every type gets its own colours). Modes: protan (red-weak), deutan (green-weak),
    tritan (blue-yellow), safe (one set for all three, the mode of 1.18.0), grey (no colour vision). Each type mode changes
@@ -4844,7 +4856,10 @@ function meFilter() {
     let hit = 0;
     units.forEach(u => { const t = title + " " + u.textContent.toLowerCase() + " " + (u.dataset.k || ""); const ok = !words.length || words.every(w => t.includes(w)); u.classList.toggle("mhide", !ok); if (ok) hit++; });
     sec.hidden = words.length > 0 && !hit; sec.open = words.length ? hit > 0 : meOpen.has(sec.dataset.ms); if (hit) any = true;
+    if (!words.length && mePhone()) { const pg = mePage(); sec.hidden = sec.dataset.ms !== pg; if (pg === sec.dataset.ms) sec.open = true; }   // NX5 A
   });
+  const mm = $("memenu"); if (mm) mm.hidden = !!words.length || !!mePage() || !mePhone();
+  document.documentElement.classList.toggle("mepg", !words.length && !!mePage());
   const mc = $("mecard"); if (mc) mc.hidden = !!words.length;
   const n = $("meNone"); if (n) { n.hidden = !words.length || any; n.querySelector("b").textContent = meQ; }
 }
