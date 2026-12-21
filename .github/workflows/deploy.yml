@@ -35,7 +35,7 @@ jobs:
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           last=$(git log --format=%H --grep='^chore(version):' -n 1 || true)
           range=${last:+$last..}HEAD
-          app=$(git diff --name-only ${last:-HEAD~1} HEAD | grep -vE '^(tools/|\.github/|notes-next/README\.md$)|\.md$' || true)
+          app=$(git diff --name-only ${last:-HEAD~1} HEAD | grep -vE '^(tools/|\.github/|cards/|notes-next/README\.md$)|\.md$' || true)
           hand=$(git diff ${last:-HEAD~1} HEAD -- config.js | grep -E '^\+ *version:' || true)
           if [ -z "$app" ] && [ -z "$(ls notes-next/*.txt 2>/dev/null)" ]; then
             echo "Nothing the app ships changed since the last stamp: no new version." >> "$GITHUB_STEP_SUMMARY"

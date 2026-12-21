@@ -16,10 +16,11 @@
   let DATA = null, byId = null;
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   function use(d) { DATA = d; byId = new Map(d.pieces.map(p => [p.id, p])); return d; }
-  async function load(base) { return DATA || use(await fetch((base || "cards/") + "pieces.json").then(r => r.json())); }
+  async function load() { return DATA || use(await fetch("cards/pieces.json").then(r => r.json())); }
   // block and week mark: B3, one tick per week of the block (done = inked, this week = raised), W4
   function bw(b, w, n) {
-    n = n || 6; let t = "";
+    const num = (x, lo, hi, dflt) => Math.max(lo, Math.min(hi, Math.round(+x) || dflt));
+    b = num(b, 1, 99, 1); w = num(w, 1, 52, 1); n = num(n, 1, 52, 6); let t = "";
     for (let i = 0; i < n; i++) t += '<i class="' + (i < w - 1 ? "on" : i === w - 1 ? "now" : "") + '"></i>';
     return '<span class="fin136bw" aria-label="Block ' + b + ", week " + w + " of " + n + '"><b>B' + b + "</b><span>" + t + "</span><em>W" + w + "</em></span>";
   }
@@ -30,14 +31,17 @@
   }
   function fill(html, d) {
     const mv = d.moves || [], nm = d.nums || [];
-    const v = { name: d.name, session: d.session, date: d.date, serial: d.serial, art: d.art, level: Math.max(1, Math.min(5, Math.round(d.level || 1))) };
+    const v = { name: d.name, session: d.session, date: d.date, serial: d.serial, art: d.art, level: Math.max(1, Math.min(5, Math.round(+d.level) || 1)) };
     for (let i = 0; i < 3; i++) { v["m" + (i + 1) + "n"] = (mv[i] || {}).name; v["m" + (i + 1) + "v"] = (mv[i] || {}).value; }
     for (let i = 0; i < 5; i++) { v["n" + (i + 1) + "k"] = (nm[i] || {}).label; v["n" + (i + 1) + "v"] = (nm[i] || {}).value; }
     return html.replace(/\{\{(\w+)\}\}/g, (_, k) => k === "bw" ? bw(d.block || 1, d.week || 1, d.weeks || 6) : k === "mods" ? mods(d.mods) : esc(v[k]));
   }
   function piece(type, opts, d) {
     const L = "ABCDEF"[TYPES.indexOf(type)], find = (code, key) => byId.get(code + "~" + key);
-    if (opts.misprint === "CL200") return find("CL200", (opts.lettering === "B" ? "B" : "A") + d.art);
+    if (opts.misprint === "CL200") {   // pencil: drawn per art; an art with no drawing (or another type's art) uses a drawing of this type
+      const lt = opts.lettering === "B" ? "B" : "A", own = find("CL200", lt + d.art);
+      return own && own.type === type ? own : DATA.pieces.find(p => p.code === "CL200" && p.type === type && p.key[0] === lt);
+    }
     if (opts.misprint) return find(opts.misprint, L);
     if (opts.wear) return find(opts.wear, L) || DATA.pieces.find(p => p.code === opts.wear && p.type === type);
     return find("CL165", BASE[type]);

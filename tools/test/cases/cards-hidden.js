@@ -13,6 +13,8 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
   // 1. hidden: the app does not load the card files
   for (const f of ["index.html", "sw.js", "app.js"]) check(`${f} does not load cards/`, !/cards\/(card\.js|cards\.css|pieces\.json)/.test(fs.readFileSync(path.join(REPO, f), "utf8")));
   check("the Deploy step leaves cards/ out of the live site", /notes-next\/\|cards\/\)/.test(fs.readFileSync(path.join(REPO, ".github/workflows/deploy.yml"), "utf8")));
+  check("the Rollback step leaves cards/ out of the live site too", /notes-next\/\|cards\/\)/.test(fs.readFileSync(path.join(REPO, ".github/workflows/rollback.yml"), "utf8")));
+  check("a merge that only changes cards/ does not stamp a new app version", /grep -vE '\^\(tools\/\|\\\.github\/\|cards\/\|/.test(fs.readFileSync(path.join(REPO, ".github/workflows/deploy.yml"), "utf8")));
   const D = JSON.parse(fs.readFileSync(path.join(C, "pieces.json"), "utf8"));
   const kinds = D.pieces.reduce((a, p) => (a[p.kind] = (a[p.kind] || 0) + 1, a), {});
   check("base card for all six types", ["PW", "PU", "GR", "EN", "IR", "BO"].every(k => D.pieces.some(p => p.id === "CL165~" + k)), kinds);
@@ -57,7 +59,10 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
     await new Promise(r => setTimeout(r, 800));
     const card = out.querySelector(".gcard .fin136").getBoundingClientRect(), imgs = [...out.querySelectorAll("img")];
     return { res, ratio: card.height / card.width, broken: imgs.filter(i => !i.complete || !i.naturalWidth).map(i => i.getAttribute("src")),
-      text: out.innerText, defs: !!document.getElementById("gcard-defs"), fx: GymCards.effect("Rest-pause") };
+      text: out.innerText, defs: !!document.getElementById("gcard-defs"), fx: GymCards.effect("Rest-pause"),
+      odd: GymCards.render("power", Object.assign({}, S, { art: "PW98", block: '"><img src=x onerror=alert(1)>', week: "<svg/onload=1>", weeks: 1e9, level: "abc" })),
+      penNone: GymCards.render("body", Object.assign({}, S, { art: "BO10" }), { misprint: "CL200" }),
+      penOther: GymCards.render("iron", Object.assign({}, S, { art: "PW98" }), { misprint: "CL200" }) };
   }, [SAMPLE, ARTS]);
   check("every piece renders on all six types", !r.res.some(x => x.empty), r.res.filter(x => x.empty).slice(0, 3));
   check("no {{ }} marks left after filling", !r.res.some(x => x.marks), r.res.filter(x => x.marks).slice(0, 3));
@@ -68,6 +73,9 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
   check("every image on the rendered cards loads", !r.broken.length && !bad.length, { broken: r.broken.slice(0, 3), bad: bad.slice(0, 3) });
   check("the filters are added once", r.defs);
   check("the Rest-pause effect page is in the repo", !!r.fx && fs.existsSync(path.join(REPO, r.fx.split("?")[0])), r.fx);
+  check("odd block, week and level values cannot add tags and still draw a card", !/onerror|<svg\/onload|<img src=x/.test(r.odd) && !/NaN/.test(r.odd) && ((r.odd.match(/fin136bw[\s\S]*?<\/em>/) || [""])[0].match(/<i class/g) || []).length === 52);
+  check("the pencil misprint on an art with no drawing still gives a card of that type", /data-piece="CL200~/.test(r.penNone) && !/CL200~[AB](?!BO)/.test(r.penNone.match(/data-piece="[^"]+"/)[0]), r.penNone.slice(0, 80));
+  check("the pencil misprint never puts another type's art on the card", /data-piece="CL200~[AB]IR/.test(r.penOther), (r.penOther.match(/data-piece="[^"]+"/) || [""])[0]);
   check("no page errors", !errs.length, errs.slice(0, 3));
   await browser.close();
 })();
