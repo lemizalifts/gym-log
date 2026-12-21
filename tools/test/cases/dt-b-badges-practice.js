@@ -49,7 +49,8 @@ const covered = (h, sel) => h.page.evaluate(sel => { const b = [...document.quer
   // #314: the mission card on Today says how far the week is; the review of that week gives the result
   h = await open(Object.assign(friend('friend-3wk', { settings: { rvFocus: { 4: 'Log every set' } } }), { hash: '#today' })); await sleep(h, 600);
   { const t = await h.page.evaluate(() => (document.querySelector('#view .rvfocus') || {}).innerText || '');
-    await go(h, 'progress/review'); const rv = await h.page.evaluate(() => (document.querySelector('[data-ri="10"]') || {}).innerText || '');
+    await go(h, 'progress/review'); await h.page.waitForSelector('[data-ri="10"]', { timeout: 8000 }).catch(() => {});   // the review builds after the hash change; under CI load 600 ms was too short (rv was empty)
+    const rv = await h.page.evaluate(() => (document.querySelector('[data-ri="10"]') || {}).innerText || '');
     check('#314 Paper Trail: Today says "N of M sets logged" and Progress > Review of that week says it too', /\d+ of \d+ sets logged/.test(t) && /Paper Trail/.test(rv) && /\d+ of \d+ sets logged/.test(rv), { t, rv }); }
   await h.browser.close();
 
