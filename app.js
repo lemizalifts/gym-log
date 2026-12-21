@@ -687,9 +687,12 @@ async function loadAll(maySkip) {
   try { await ensureEnjoyCol(); } catch (_) {}
   try { await ensureLastSetCol(); } catch (_) {}
   try { await ensureEq5Cols(); } catch (_) {}
-  const [mach, log, pr, tg, dy, rv, lib, tape, rvh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6"]);
+  const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4"]);
+  const has = rs => (rs || []).some(r => r && r.some(c => String(c).trim() !== "")), hd = (lh || [])[0] || [];
+  if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
+  if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7]))) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   const cardioWas = D ? D.cardio : undefined, histWas = D ? D.hist : undefined;
-  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, at: Date.now() };
+  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, sid: cvSid(), at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
   if (histWas) D.hist = histWas;
   queueOnto(D);
@@ -5204,6 +5207,11 @@ document.addEventListener("click", async ev => {
     location.reload(); return;
   }
   if (act === "signoutall") { signOutAll(); return; }
+  if (act === "othersheet") { const n = queue.length;   // the sheet is gone or empty: the setup screen picks another one or starts a new one
+    if (!confirm(`Use another sheet? ${n ? `${n} change${n === 1 ? " was" : "s were"} not saved to your old sheet and ${n === 1 ? "is" : "are"} removed from this phone. ` : ""}${D ? "A file with everything on this phone downloads first. " : ""}Then you pick a sheet or start a new one.`)) return;
+    if (D) await exportAll().catch(() => {});
+    queue.length = 0; ls.set("gl.queue", queue); ls.del("gl.cache"); D = null; settings.sheetId = ""; settings.sheetFrom = ""; delete settings.sheetReady; saveSettings();
+    $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSheetSetup(); return; }
   if (act === "sheetchk") { sheetCheck(); return; }
   if (act === "sheetfix") { sheetFix(); return; }
   if (act === "signout") { const n = queue.length; if (n && !confirm(`${n} change${n === 1 ? " is" : "s are"} not in your sheet yet. ${n === 1 ? "It stays" : "They stay"} on this phone and ${n === 1 ? "is" : "are"} saved after you sign in again with this Google account. Sign out?`)) return;
@@ -9339,14 +9347,19 @@ function moSignNo() {   // back from Google with an error the person saw (not a 
 async function refresh(full, maySkip) {
   try {
     await loadAll(maySkip);
+    if ($("banner").dataset.kind === "err") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
     backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
     if (document.activeElement && document.activeElement.matches("input,select,textarea")) return;  // do not re-render under the thumb
     render();
   } catch (e) {
     if (e.code === "auth") { if (!queue.length) signInBanner(); }
-    else if (e.code === "noaccess") { if (CV()) { ls.del("gl.cview"); cvMsg("You can no longer open that lifter's sheet. You are back on your own sheet."); return refresh(true); } pickBanner(); }
+    else if (e.code === "noaccess") { if (CV()) { ls.del("gl.cview"); cvMsg("You can no longer open that lifter's sheet. You are back on your own sheet."); return refresh(true); } pickBanner(e.status === 403 ? "This Google account can no longer open your training sheet. Ask its owner to share it with you again and pick it once, or use another sheet." : ""); }
     else if (e.code === "offline") { if (!D) $("view").innerHTML = `<div class="empty">No signal and nothing saved on this device yet.</div>`; }
-    else { $("banner").innerHTML = `<div class="msg bad">Could not read the sheet: ${esc(e.msg || e.code || (e && e.message) || "")}<br><button type="button" data-act="reload">Try again</button></div>`; $("banner").dataset.kind = "err"; }
+    else { const tab = e.status === 400 && (/Unable to parse range: '?([^'!]+)/.exec(e.msg || "") || [])[1];
+      $("banner").innerHTML = `<div class="msg bad">${e.code === "empty" ? "Your sheet reads back empty. Your sets are still on this phone, because the app did not replace its copy. If the sheet was cleared by mistake, restore it in Google Sheets (File, Version history), then try again."
+        : e.code === "layout" ? "The Log tab of your sheet does not look right: a column was removed or moved. The app kept the copy on this phone. Put the column back in Google Sheets (Edit, Undo, or File, Version history), then try again."
+        : tab ? `The ${esc(tab)} tab is missing or was renamed in your sheet. Give it the name ${esc(tab)} again in Google Sheets, then try again.`
+        : "Could not read the sheet: " + esc(e.msg || e.code || (e && e.message) || "")}<br><button type="button" data-act="reload">Try again</button>${e.code === "empty" ? ` <button type="button" data-act="othersheet">Use another sheet</button>` : ""}</div>`; $("banner").dataset.kind = "err"; }
     if (full) render();
   }
 }
@@ -9473,13 +9486,13 @@ const XLSX_TIP = "You can also do it yourself: open the file in Google Drive or 
 const PICK_TIP = "If Google says you do not have access, your browser is blocking Google's sign-in inside this page. In Firefox, tap the shield or lock icon in the address bar and turn off Enhanced Tracking Protection for this site. In Chrome, Edge or Samsung Internet, allow third-party cookies for this site. If you opened the link inside WhatsApp, Instagram or another app, open it in your browser instead.";
 function pickBanner(msg) {
   $("banner").dataset.kind = "pick";
-  $("banner").innerHTML = `<div class="msg warn">${esc(msg || "Gym Nut now asks for less access to your Google account. Pick your training sheet once, so the app can open it again.")} <button type="button" data-act="repick">Pick my sheet</button><br><span class="pktip">${esc(PICK_TIP)}</span></div>`;
+  $("banner").innerHTML = `<div class="msg warn">${esc(msg || "The app cannot open your training sheet. It was deleted, or this Google account has not picked it yet. If it was deleted, restore it from the Bin in Google Drive. Then pick it once so the app can open it again, or use another sheet.")} <button type="button" data-act="repick">Pick my sheet</button> <button type="button" data-act="othersheet">Use another sheet</button><br><span class="pktip">${esc(PICK_TIP)}</span></div>`;
 }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=repick]"); if (!b) return; ev.stopImmediatePropagation();
   try {
     const id = await pickSheet([settings.sheetId]); if (!id) return;
-    if (id !== settings.sheetId) return pickBanner("That is a different sheet. Pick the sheet this app already uses, or sign out to start with another one.");
+    if (id !== settings.sheetId) return pickBanner("That is a different sheet. Pick the sheet this app already uses, or tap Use another sheet to change to it.");
     $("banner").innerHTML = ""; $("banner").dataset.kind = ""; await flush(); await refresh(true);
   } catch (e) { pickBanner(e.message || "The Google file window did not open."); }
 }, true);
