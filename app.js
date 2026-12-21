@@ -1191,7 +1191,7 @@ function wkGoalPop() {
   const ck = el.classList.contains("done") && el.querySelector(".ck path"); if (ck) { const L = ck.getTotalLength(); ck.style.strokeDasharray = L; ck.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 500, delay: 250 + (n - was) * 180, easing: "ease-out", fill: "backwards" }); }
 }
 /* SG2 (Kyle 20 Dec): a rest day with cardio planned is not a full rest day: Today and Train name the cardio and open its log */
-const restCardioLine = () => { const c = cardioToday(); return c ? `<div class="ready rcardio">Cardio today: ${esc(c.hard ? "hard intervals" : c.easy.toLowerCase())}, ${c.min} min. <a class="linkbtn" href="#train" data-trsw="cardio">Log cardio</a></div>` : ""; };
+const restCardioLine = () => { const c = cardioToday(), dn = Math.round(cardioSince(1).reduce((a, r) => a + num(r[2]), 0)); if (dn) return `<div class="ready rcardio">Cardio today: ${dn} min done.</div>`; return c ? `<div class="ready rcardio">Cardio today: ${esc(c.hard ? "hard intervals" : c.easy.toLowerCase())}, ${c.min} min. <a class="linkbtn" href="#train" data-trsw="cardio">Log cardio</a></div>` : ""; };
 function viewToday() {
   const t0 = today0();
   if (tDay == null) tDay = Math.min(Math.max(0, dailyIndexFor(t0)), D.daily.length - 1);
@@ -1210,7 +1210,7 @@ function viewToday() {
   const rd = sdone ? { lvl: "done", text: allDone ? "You logged everything today." : "Your session is done. Eat protein and sleep." } : readiness(i, pcode, p?.week);
   const tl = !document.documentElement.classList.contains("dsk");   // TL14 (Kyle 18 Dec): the phone Today is a ring row and a timeline; the desktop page keeps its own grid
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
-  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${!pcode && isToday && !(p && p.pre) ? restCardioLine() : ""}${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Short session on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use a short session</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
+  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${isToday && !(p && p.pre) ? restCardioLine() : ""}${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Short session on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use a short session</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
     ${tl ? "" : `<div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>`}${isToday && pcode && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
   const lead = privacyLine() + (isToday ? dobLine() : "") + pracOffer() + (isToday && !(p && p.pre) ? greetLine() + moGhost(i) : "");   // BS73: offered once, on first use. TD1 (lab 2): greeting
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
@@ -1652,6 +1652,7 @@ function defaultPick() {
   const p = planFor(today0());
   if (!p) return [0, "I1"];
   if (p.code) return [p.week, p.code];
+  for (let k = 1; k < 8; k++) { const t = today0(), q = planFor(new Date(t.getFullYear(), t.getMonth(), t.getDate() + k)); if (q && q.week > 0 && q.code) return [q.week, q.code]; }   // the next planned session, which can still be in this week
   return p.week === 0 ? [1, "D1"] : [Math.min(24, p.week + 1), "D1"];
 }
 const dayRows = (w, d) => { const rs = rows.filter(x => x.week === w && x.day === d), ord = (ls.get("gl.order", {})[w + "|" + d]) || []; if (!ord.length) return rs; const pos = r => { const i = ord.indexOf(r); return i < 0 ? 999 : i; }; return rs.slice().sort((a, b) => pos(a.r) - pos(b.r)); };
@@ -3717,9 +3718,10 @@ function viewProgress() {
   S.nut = h; h = "";
   // Sunday review
   // #268: no suggestion, index or decision yet for this week = nothing to decide: one sentence, no buttons
-  if (w >= 1 && !rvHasData(w)) h += `<section class="card"><h2>Sunday review</h2><p class="sub">No suggestions for week ${w} yet. The review needs a full week of logged sessions before it can suggest more or fewer sets. Until then your plan keeps the same sets.</p></section>`;
+  const pa = ((ls.get("gl.rvauto", {}) || {})[w - 1] || {}).got || [], paL = w > 1 && pa.length ? `<p class="sub rvautol">The week ${w - 1} review was applied for you at 04:00, because no decision was made: ${pa.map(([g, o]) => esc(g) + " " + o).join(", ")}. <button type="button" class="linkbtn" data-riwk="${w - 1}">See or change week ${w - 1}</button></p>` : "";
+  if (w >= 1 && !rvHasData(w)) h += `<section class="card"><h2>Sunday review</h2>${paL}<p class="sub">No suggestions for week ${w} yet. The review needs a full week of logged sessions before it can suggest more or fewer sets. Until then your plan keeps the same sets.</p></section>`;
   else if (w >= 1) {
-    h += `<section class="card"><div class="ch"><div><h2>Sunday review</h2><div class="sub">Your decision sets the sets for week ${w + 1}. Blue outline = the plan's suggestion. Blank = HOLD. Groups = your top 3 muscles from your setup ranking.</div></div></div>`;
+    h += `<section class="card"><div class="ch"><div><h2>Sunday review</h2><div class="sub">Your decision sets the sets for week ${w + 1}. Blue outline = the plan's suggestion. Blank = HOLD. Groups = your top 3 muscles from your setup ranking.</div></div></div>${paL}`;
     const r4 = r4Week(w);
     if (r4.length) h += `<div class="grp"><div class="tr"><b>First set under par, 2 sessions in a row</b></div><div class="sub">${r4.map(y => esc(nice(y.plain))).join(" · ")}. Hold the sets for ${r4.length > 1 ? "these lifts" : "this lift"} this week and look at your sleep and food before you add more.</div></div>`;
     h += recReviewHTML(w) + rvAutoLine(w);
@@ -4165,12 +4167,14 @@ function viewPlan() {
   if (sub === "week") {
     const base = w === 0 ? dateForIndex(0) : dateForIndex((w - 1) * 7 + 4);
     h += `<section class="card ${w > 0 && isDl(w) ? "dlweek" : ""}"><h2>${w === 0 ? "Intro days" : "Week " + w}${w > 0 && isDl(w) ? ` <span class="dlchip">Deload week</span>` : ""}</h2><div class="plist">`;   // PL3 (lab 2): a deload week looks lighter
-    const days = w === 0 ? 4 : 7;
+    const days = w === 0 ? 4 : 7, cdP = {};
+    try { const cp = cardioPlan(), t0 = today0(), m = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * dayMs); if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) cdP[isoDay(new Date(m.getTime() + d.k * dayMs))] = `${d.planHard ? "hard intervals" : cp.novice ? "easy or moderate" : "moderate"}, ${d.plan} min`; }); } catch (e) {}
+    const cdHl = dt => { const iso = isoDay(dt), n = Math.round((D.cardio || []).filter(r => r && r[0] === iso).reduce((a, r) => a + num(r[2]), 0)); return n ? `<small class="hl">Cardio ${n} min done</small>` : cdP[iso] ? `<small class="hl">Cardio planned: ${cdP[iso]}</small>` : ""; };
     for (let k = 0; k < days; k++) {
       const dt = new Date(base.getTime() + k * dayMs), c = w === 0 ? codes[k] : planFor(dt)?.code, isT = dt.getTime() === today0().getTime();
       const rs = c ? dayRows(w, c) : [], done = c && rs.length && sessFinished(w, c), some = c && rs.some(loggedSets);
-      h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}${some ? (hl => hl ? `<small class="hl">${esc(hl)}</small>` : "")(sessHeadline(w, c)) : ""}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : ""}</span></a>`
-              : `<div class="dayrow rest ${isT ? "today" : ""}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>Rest</b><span class="st">${isT ? "Today" : ""}</span></div>`;   // Kyle 20 Dec: a rest day today is a plain row with a Today tag, no glow
+      h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}${some ? (hl => hl ? `<small class="hl">${esc(hl)}</small>` : "")(sessHeadline(w, c)) : ""}${cdHl(dt)}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : ""}</span></a>`
+              : `<div class="dayrow rest ${isT ? "today" : ""}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>Rest${cdHl(dt)}</b><span class="st">${isT ? "Today" : ""}</span></div>`;   // Kyle 20 Dec: a rest day today is a plain row with a Today tag, no glow
     }
     h += `</div></section>`;
   } else if (sub === "program" && !DSK && codes.length) {
@@ -5240,7 +5244,7 @@ document.addEventListener("click", async ev => {
   if (act === "dtoday") { tDay = null; render(); return; }
   if (act === "moghostx") { ls.set("gl.moGhostX", dayKey(tDay)); b.closest(".mo-ghost")?.remove(); return; }
   if (act === "dprev" || act === "dnext") { tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
-  if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; curEx = 0; if (!trInPlan()) { settings.trMode = "lift"; saveSettings(); } return; }   // a planned session opens on Muscle, not on a type the plan has none of
+  if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; curEx = 0; if (!trInPlan() || trCardio()) { settings.trMode = "lift"; saveSettings(); } return; }   // a planned session opens on Muscle, not on a type the plan has none of
   const fc = b.closest(".f .chips[data-col]");
   if (fc) { const was = b.classList.contains("on"); fc.querySelectorAll("button").forEach(z => z.classList.remove("on")); if (!was) b.classList.add("on"); queueCell(fc.dataset.col, was ? "" : b.dataset.v, fc.closest(".f")); return; }
   // me
@@ -7351,6 +7355,7 @@ function obGo(d) {
   if (Date.now() - (ob.t || 0) < 420) return; ob.t = Date.now();   // one page per tap, even when a tap lands mid-transition
   document.activeElement?.blur?.();
   ob.dir = d; ob.step = Math.max(0, Math.min(OB.length - 1, ob.step + d));
+  if (ob.age < AGE_ADULT) ob.goals = ob.goals.filter(g => g !== "fatloss");   // under 18: no fat-loss goal (Fuel 24A.19), also when the age changes after the goals page
   haptic("tap"); obShow();
   if (d > 0 && !reduceMotion) { const g = $("obGo"); if (g && !g.hidden) { g.classList.remove("ticked"); void g.offsetWidth; g.classList.add("ticked"); setTimeout(() => g.classList.remove("ticked"), 460); } }   // OB22: the button flashes a tick as the page turns
 }
@@ -7393,7 +7398,10 @@ async function obFinish(quick) {
     settings.styles = ob.styles.filter(styleOf).slice(0, 2); if (ob.styles.some(s => STYLE_CARDIO[s]) || ob.cardio != null) settings.cardioPlan = ob.styles.some(s => STYLE_CARDIO[s]) || ob.cardio; else delete settings.cardioPlan;
     settings.trMode = settings.styles[0] === "power" ? "str" : "lift";   // #288: Strength as the main pick is a lifting plan too, with the SBD card. SP10 (Kyle 20 Dec): setup always makes a lifting plan, so Train opens on it first; Cardio is second (the chip or a hold on Train)
     const dob = ob.dob && ageAt(ob.dob) === ob.age ? ob.dob : dobFromAge(ob.age);
-    Object.assign(settings, { exp: ob.exp, days: ob.wdays.length, mins: ob.mins, split: ob.split, activity: ob.act, focus: ob.focus, age: ageAt(dob), dob });
+    // #305: a block with logged sets keeps its own days (and food from them); new days wait for the next block
+    const keepWk = !!(D && rows.some(loggedSets) && (settings.wdays || []).length && ob.wdays.join() !== settings.wdays.join());
+    if (keepWk) settings.wdaysNext = ob.wdays.slice(); else delete settings.wdaysNext;
+    Object.assign(settings, { exp: ob.exp, days: keepWk ? settings.days : ob.wdays.length, mins: ob.mins, split: ob.split, activity: ob.act, focus: ob.focus, age: ageAt(dob), dob });
     settings.ageOk = { band: ob.age >= AGE_ADULT ? "adult" : "teen", guardian: ob.age < AGE_ADULT, at: isoOf(new Date()) };
     // their own week: training days and the first session date. Only for someone with nothing logged yet, so an
     // existing log (the owner's) keeps its Monday-to-Saturday week
@@ -7423,6 +7431,8 @@ async function obFinish(quick) {
   if (w != null) setTodayWeight(w);
   nutriApply();
   if (sp) location.hash = "#plan/build"; else if (!quick && settings.split === "own") location.hash = "#plan/import"; else render();
+  if (!quick && settings.wdaysNext) { const n = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0], wn = d => d.map(i => WDN3[i]), mw = maxWeek();
+    quickMsg(`Your current block has logged sets, so it keeps your days, ${n(wn(trainOrder() || settings.wdays))}${mw ? `, until it ends on ${fmtDate(new Date(start.getFullYear(), start.getMonth(), start.getDate() + mw * 7 - 1))}` : ""}. Your new days, ${n(wn(settings.wdaysNext))}, start with your next block.`, true); }
   if (!quick && !sp) setTimeout(() => celebrate(document.querySelector(".plancard") || $("top"), 36, true), 380);
 }
 /* Setup before 1.200.0 left the template's Mon..Sat in Program col B, so their picked days (settings.wdays) were not used. Once per
@@ -10268,7 +10278,7 @@ async function nbGo() {
   const plan = nb.plan; if (!plan || nb.st === "busy") return;
   const de = nbDateErr(nb.date); if (de) { nb.msg = de; render(); return; }
   nb.st = "busy"; nb.msg = ""; render();
-  let step = "check", written = false; const keep = { prog: D.prog, targets: JSON.parse(JSON.stringify(D.targets || [])) };
+  let step = "check", written = false; const keep = { prog: D.prog, targets: JSON.parse(JSON.stringify(D.targets || [])) }, wdK = [settings.wdays, settings.days];
   try {
     if (!(await flush()) || queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." };
     const { sh, last } = await nbMeta();
@@ -10295,16 +10305,17 @@ async function nbGo() {
       ...["BC", "BH", "BM", "BO", "BP"].map(c => ({ range: `'Weekly Review'!${c}7:${c}31`, values: nbBlank(25, 1) })),
       { range: `Targets!B${tr}`, values: [[nb.date]] }];
     // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block
+    if (settings.wdaysNext) { settings.wdays = settings.wdaysNext; settings.days = settings.wdays.length; }   // #305: days picked in an Intro replay mid-block
     D.targets[tr - 1][1] = nb.date; D.prog = []; digest();
     await writePlan(plan, { force: true, extra, done: () => {
       written = true;
       for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest"]) ls.del(k);
-      settings.lastBlock = { n, at: isoOf(today0()), tops }; settings.blocks = Object.assign({}, settings.blocks, { [n]: { start: oldStart } }); saveSettings(); } });
+      delete settings.wdaysNext; settings.lastBlock = { n, at: isoOf(today0()), tops }; settings.blocks = Object.assign({}, settings.blocks, { [n]: { start: oldStart } }); saveSettings(); } });
     nb.st = "done"; nb.n = n; nb.plan = null; nb.msg = `Week 1 starts ${fmtDate(parseDay(nb.date))}. Your last block is in the "Block ${n} ..." tabs of your sheet.`;
     const pf = planFor(today0()); week = pf && pf.week > 0 ? pf.week : 1;
   } catch (e) {
     if (written) { nb.st = "done"; nb.plan = null; nb.msg = `The new block is in your sheet, but the app could not read it back. Open the app again when you are online.`; }
-    else { D.prog = keep.prog; D.targets = keep.targets; digest(); nb.st = ""; nb.msg = step === "write" && !(e && e.code === "plan") ? "The copy tabs are made, but the new block was not written. Your block is as it was. Try again when you are online." : nbErr(e); }
+    else { D.prog = keep.prog; D.targets = keep.targets; [settings.wdays, settings.days] = wdK; digest(); nb.st = ""; nb.msg = step === "write" && !(e && e.code === "plan") ? "The copy tabs are made, but the new block was not written. Your block is as it was. Try again when you are online." : nbErr(e); }
   }
   render();
 }
@@ -10511,7 +10522,7 @@ const trSbdHtml = () => { if (settings.trMode !== "str" || !trInPlan()) return "
   const tot = have.length === 3 ? PL_KEYS.reduce((a, k) => a + D0[k].e1, 0) : 0, k0 = D0[plLift] ? plLift : have[0], o = D0[k0], tw = plN25(plLoadFor(o, o.e1, plReps, 10 - plRpe));
   return `<a class="sbdnow" href="#progress/pl"><span class="lab">Estimated max, kg</span><span class="g">${PL_KEYS.map(k => `<span><em>${PL_NAME[k]}</em><b class="num">${D0[k] ? plKg(D0[k].e1) : "–"}</b></span>`).join("")}<span class="t"><em>Total</em><b class="num">${tot ? plKg(tot) : "–"}</b></span></span><span class="tst">Next ${PL_NAME[k0].toLowerCase()} top set: ${plKg(tw)} kg × ${plReps}</span>${!D0.bench && benchUnpaused() ? `<span class="sub">${BENCH_TNG}</span>` : ""}</a>`; };
 const PROG_SUBS = [["overview", "Overview"], ["strength", "Strength"], ["pl", "SBD"], ["body", "Body"], ["review", "Review"]];
-const progSubs = () => settings.trMode === "str" ? [PROG_SUBS[2], ...PROG_SUBS.filter(x => x[0] !== "pl")] : trCardio() ? [["cardio", "Cardio"], ...PROG_SUBS] : PROG_SUBS;
+const progSubs = () => settings.trMode === "str" ? [PROG_SUBS[2], ...PROG_SUBS.filter(x => x[0] !== "pl")] : trCardio() ? [["cardio", "Cardio"], ...PROG_SUBS] : cardioGoal() || (settings.goals || []).some(g => g === "sport" || g === "mobility") ? [...PROG_SUBS, ["cardio", "Cardio"]] : PROG_SUBS;
 const planSubs = () => [["week", "Week"], ["program", "Program"], ["machines", "Exercises"], ["cardio", "Cardio"], ["build", "Build"]].filter(x => x[0] !== "cardio" || !trCardio());
 function progCardioView() {
   if (D.cardio === undefined) { loadCardio(); return `<section class="card"><p class="sub">Loading…</p></section>`; }
@@ -10520,7 +10531,7 @@ function progCardioView() {
     return { a, m: (D.cardio || []).filter(r => r[0] && r[0] >= ak && r[0] < bk).reduce((s, r) => s + (num(r[2]) || 0), 0) }; });
   const top = Math.max(1, cp ? cp.lvl : 0, ...W.map(x => x.m)), g = stepGoal();
   const st = [...Array(7)].map((_, k) => { const i = dailyIndexFor(new Date(t0.getTime() - (6 - k) * dayMs)); return i >= 0 && i < (D.daily || []).length ? num(dval(i, "AX")) || 0 : 0; }).filter(v => v), avg = st.length ? Math.round(st.reduce((a, v) => a + v, 0) / st.length) : 0;
-  return `<section class="card"><h2>Cardio minutes</h2><p class="sub">${cp ? `This week <b class="num">${cp.cur.min}</b> of ${cp.lvl} min in your ${esc(plan.n)} plan, the same count as on Train.` : `This week <b class="num">${W[7].m}</b> min.`}</p>
+  return `${goalPlanCard()}<section class="card"><h2>Cardio minutes</h2><p class="sub">${cp ? `This week <b class="num">${cp.cur.min}</b> of ${cp.lvl} min in your ${esc(plan.n)} plan, the same count as on Train.` : `This week <b class="num">${W[7].m}</b> min.`}</p>
     <div class="cdwk" role="img" aria-label="Cardio minutes, last 8 weeks: ${W.map(x => x.m).join(", ")}">${W.map((x, i) => `<span class="${i === 7 ? "now" : ""}"><i style="height:${Math.max(3, x.m / top * 100)}%"></i><em>${i === 7 ? "Now" : x.a.getDate() + "/" + (x.a.getMonth() + 1)}</em></span>`).join("")}</div>
     <p class="hint">Each bar is every minute you logged in one week, Monday to Sunday.${cp ? " Your plan's count can halve Easy minutes, so it can be lower." : ""}</p></section>
     <section class="card"><h2>Steps</h2><p class="sub">${avg ? `Average <b class="num">${avg.toLocaleString("en-GB")}</b> a day over the ${st.length} logged day${st.length === 1 ? "" : "s"} of the last 7. Your goal is ${g.toLocaleString("en-GB")}.` : "No steps logged in the last 7 days."}</p><a class="btn alt sm" href="#train">Log cardio or steps on Train</a></section>`;
@@ -10569,7 +10580,7 @@ function viewCardio() {
       ${(() => { const d = days.find(z => z.iso === cdPick); if (!d) return `<p class="hint cl-tip">${tapWord(1)} a day for its numbers. Bars stop at your goal; ▲ = over it, 2× = double.</p>`;
         const cs = (D.cardio || []).filter(r => r[0] === d.iso);
         return `<div class="cl-day"><b>${esc(fmtDate(d.dt))}</b><span>${d.v ? `${nf(d.v)} steps · ${Math.round(100 * d.v / g)}% of your ${nf(g)} goal` : "No steps logged"}</span><span>${cs.length ? cs.map(r => `${esc(r[1])} ${esc(r[2])} min, ${esc(eff(r[3]))}`).join(" · ") : "No cardio"}</span></div>`; })()}
-      <div class="kpis"><div class="kpi"><div class="v">${nf(td)}</div><div class="l">Steps today</div></div><div class="kpi"><div class="v">${nf(avg)}</div><div class="l">7-day average</div></div><div class="kpi"><div class="v">${tot}<small>/${(cardioPlan() || {}).lvl || 150}</small></div><div class="l">Cardio min</div></div></div>${note}</section>
+      <div class="kpis"><div class="kpi"><div class="v">${nf(td)}</div><div class="l">Steps today</div></div><div class="kpi"><div class="v">${nf(avg)}</div><div class="l">7-day average</div></div><div class="kpi"><div class="v">${tot}${(cardioPlan() || {}).lvl ? `<small>/${cardioPlan().lvl}</small>` : settings.cardioPlan === false || (settings.goals || []).some(g => g === "sport" || g === "mobility") ? "" : "<small>/150</small>"}</div><div class="l">Cardio min</div></div></div>${note}</section>
     <section class="card"><div class="nutlabel">Sessions since Monday</div>${list}<details class="more"><summary>Type in steps or change the goal</summary>${stepForm}</details></section>${cardioGoal() ? `<p class="hint"><button type="button" class="btn alt" data-act="cdplan" data-v="0">Remove the cardio plan</button></p>` : ""}`;
 }
 document.addEventListener("input", ev => { if (ev.target.id === "cdMin") document.querySelectorAll("[data-cdmin].on").forEach(z => z.classList.remove("on")); });

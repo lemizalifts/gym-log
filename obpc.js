@@ -235,6 +235,7 @@ function obpGo(d) {
   if (d > 0 && obpK() === "done") return obFinish();
   const n = G.ob.pc + d; if (n < 0 || n >= OBP.length) return;
   const t = performance.now(); if (t - obpBusy < 160) return; obpBusy = t;
+  if (G.ob.age < AGE_ADULT) G.ob.goals = G.ob.goals.filter(g => g !== "fatloss");   // under 18: no fat-loss goal, also when the age changes after the goals page
   G.ob.pc = n; G.ob.dir = d; obpShow();
 }
 function obpStart(el) {

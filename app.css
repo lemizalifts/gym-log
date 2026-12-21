@@ -179,6 +179,7 @@ table.t td.n{text-align:right;font:700 18px "Barlow Condensed",sans-serif}
 .timer{position:fixed;left:0;right:0;bottom:var(--tabh);z-index:7;background:var(--ink);color:var(--bg);padding:10px max(4vw,14px);transform:translateY(calc(100% + var(--tabh)));transition:transform .25s}
 .timer.on{transform:none}
 .timer.on.away{transform:translateY(calc(100% + var(--tabh)))}
+.timer:not(.on),.timer.away{visibility:hidden;transition:transform .38s,visibility 0s .38s}
 .timer .wrap{display:flex;align-items:center;gap:10px}
 .timer .t{font-size:40px;line-height:1;min-width:78px;font-weight:700}
 .timer .x{flex:1;font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
