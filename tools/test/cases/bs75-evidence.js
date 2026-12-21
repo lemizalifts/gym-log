@@ -22,7 +22,7 @@ const { open, check } = require('../lib.js');
   const n = await h.ev('document.querySelectorAll(".card .coach .evchip").length'), c = await h.ev('document.querySelectorAll(".card .coach").length');
   check('every coach line on the Train tab has one chip', n > 0 && n === c, [n, c]);
   check('the chip reads "Book N · Grade X"', /^Book \d\.\d · Grade [A-D]/.test(await h.ev('document.querySelector(".evchip").textContent')));
-  await h.ev('document.querySelector(".evchip").click()'); await h.page.waitForTimeout(200);
+  await h.ev('document.querySelector(".evchip").click()'); await h.page.waitForSelector('#evsheet.on', { timeout: 5000 });   // evSheet() fetches evb.json and exev.json before it makes the sheet; 200 ms was too short under CI load
   const t = await h.ev('document.getElementById("evsheet").innerText');
   // spec change 19 Dec (gym note 13:17): the grade text became a compact A-D key row
   check('a tap opens the summary with the section, the grade and what the grade means', /section \d\.\d/i.test(t) && /Strong\s*B?\s*Moderate/i.test(t.replace(/\n/g, ' ')) && /not medical advice/i.test(t), t.slice(0, 200));
