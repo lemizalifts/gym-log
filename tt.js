@@ -32,7 +32,8 @@ window.GN_TT = A => {
     if (D().cardio === undefined) await Promise.resolve(A.loadCardio());
     for (let k = 0; k < 40 && D().cardio === undefined; k++) await new Promise(r => setTimeout(r, 250));   // a read already under way: wait for it, never write over row 2
     if (D().cardio === undefined) { A.quickMsg("Your Cardio tab is still loading. Try again in a moment."); return false; }
-    if (navigator.onLine) try { await Promise.race([A.loadCardio(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}   // #358: the row number comes from the sheet, so a session another device saved is not written over
+    if (navigator.onLine) { let ok = false; try { await Promise.race([Promise.resolve(A.loadCardio()).then(() => { ok = true; }), new Promise(r => setTimeout(r, 4000))]); } catch (e) { ok = true; }
+      if (!ok) { A.quickMsg("Your Cardio tab is slow to load, so nothing was saved yet. Try again in a moment."); return false; } }   // a guessed row number could write over a session another device saved   // #358: the row number comes from the sheet, so a session another device saved is not written over
     try { await A.cardioTab(); } catch (e) { A.quickMsg("Could not make the Cardio tab. Try again when you are online."); return false; }
     const C = D().cardio = D().cardio || []; C.push(row); const n = C.length + 1;
     A.enqueue([{ range: "Cardio!G1:K1", values: [A.CARDIO_HEAD.slice(6)] }, { range: `Cardio!A${n}:K${n}`, values: [row] }]);
