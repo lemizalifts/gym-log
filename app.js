@@ -8555,12 +8555,13 @@ function equivalents(rs, key) {
   if (!f.ton) return [];
   const hist = ls.get("gl.eq.hist", []), blk = start ? isoDay(start) : "", wk = (rs[0] || {}).week ?? week;
   const seen = { blk: new Set(hist.filter(h => h[2] === blk).map(h => h[0])), wk: new Set(hist.filter(h => h[2] === blk && h[1] === wk).map(h => h[0])), pairs: new Set(ls.get("gl.eq.pairs", [])), texts: new Set(ls.get("gl.eq.texts", [])) };
+  (map[key] || []).forEach(t => seen.texts.delete(t));   // a rebuild after an edit may show this session's own lines again
   const rnd = (() => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296); })();
   const sess = ls.get("gl.sess", {}), r0 = rs[0] || {}, mins = sessMins(sess[key.replace(/^s\|/, "")]) || 0, prevMins = sessMins(sess[(r0.week - 1) + "|" + r0.day]) || 0;
   const lines = factLines(f, Object.assign(lifeFacts(rs), { rg: eqRegion(), mins, prevMins }), x => nice(shortName(x)), rnd, seen, key), out = lines.map(c => c.t);
   lines.forEach(c => c.th.forEach(t => hist.push([t, wk, blk]))); ls.set("gl.eq.hist", hist.slice(-600));
   ls.set("gl.eq.pairs", [...seen.pairs, ...lines.filter(c => c.pair).map(c => c.pair)].slice(-8000));
-  ls.set("gl.eq.texts", [...seen.texts, ...out].slice(-1000));
+  ls.set("gl.eq.texts", [...seen.texts, ...out].slice(-3000));
   map[key] = out; map[key + "~"] = sig; ls.set("gl.eq4.map", map);
   return out;
 }

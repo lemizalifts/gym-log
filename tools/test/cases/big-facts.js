@@ -77,3 +77,18 @@ const { open, check } = require('../lib.js');
   check('312 sessions at the same weights: always 3 or more lines', r.short === 0, r.short);
   check('no errors (a year)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
+// review of PR 344: editing a set after the session rebuilds the lines; the session's own lines are not blocked by the no-repeat list
+(async () => {
+  const { logSet } = require('../lib.js');
+  const h = await open({ hash: '#train' });
+  await h.ev('curEx = 0; render()'); await h.page.waitForTimeout(200);
+  const i = await h.ev('rows.indexOf(dayRows(week, day)[0])');
+  await logSet(h, i, 0, 8, 2, 100); await h.page.waitForTimeout(400);
+  const a = await h.ev('equivalents(dayRows(week, day), "s|" + sessKey())');
+  // force a rebuild with the same sets (as after an edit that changes nothing shown): the same lines must come back
+  const b = await h.ev('(() => { const m = ls.get("gl.eq4.map", {}); m["s|" + sessKey() + "~"] = "edited"; ls.set("gl.eq4.map", m); return equivalents(dayRows(week, day), "s|" + sessKey()); })()');
+  // comparison picks may change (pairs seen), but a line with one fixed text (next milestone) must not be blocked by its own session
+  const fixed = a.find(t => /^Your all-time total is .* After \d+ more session/.test(t));
+  check('a rebuild keeps the session\'s fixed line and its line count', !!fixed && b.includes(fixed) && b.length === a.length, { a, b });
+  check('no errors (rebuild)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+})();
