@@ -2,7 +2,7 @@
 const { open } = require("../lib.js");
 let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail++; };
 (async () => {
-  const h = await open({ hash: "#today" });
+  const h = await open({ hash: "#today", now: "2026-12-16T09:00:00" });
   await h.page.waitForTimeout(900);
   const ring = () => h.page.evaluate(() => { const r = document.querySelector("#top .wkring"); return r ? { p: +r.style.getPropertyValue("--p"), t: r.textContent, sub: document.querySelector("#top .sub").textContent, w: r.getBoundingClientRect().width } : null; });
   let r = await ring();
