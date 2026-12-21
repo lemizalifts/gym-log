@@ -1,0 +1,1 @@
+An imported plan can now start a new block when you have already logged sets, and can use its own training days.
