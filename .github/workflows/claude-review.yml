@@ -1,6 +1,6 @@
 # Job 2: Claude reviews every pull request once, when it opens (or is marked ready, or reopened).
 # A second review on demand: add the label "claude-review". New pushes do not start a new review (cost).
-# Model: Sonnet 5.5 for up to $4 of reviews a day and $25 in all, then Haiku 5.5. When both shares are used up,
+# Model: Sonnet 5.5 for up to $4 of reviews a day and $14 in all, then Haiku 5.5. When both shares are used up,
 # the PR gets one comment saying so. Claude writes its findings to a file; the next step posts them as one comment
 # (no comment when it finds nothing). It never approves or merges.
 name: Claude review
@@ -52,7 +52,7 @@ jobs:
           job: review
           model: claude-sonnet-5-5
           budget_usd: "0.40"
-          month_cap_usd: "25"
+          month_cap_usd: "14"
           day_cap_usd: "4"
           max_turns: "30"
           prompt: ${{ env.BRIEF }}
@@ -64,7 +64,7 @@ jobs:
           job: review-haiku
           model: claude-haiku-5-5
           budget_usd: "0.05"
-          month_cap_usd: "10"
+          month_cap_usd: "4"
           max_turns: "30"
           prompt: ${{ env.BRIEF }}
           tools: "Read,Glob,Grep,Write"

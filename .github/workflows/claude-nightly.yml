@@ -78,7 +78,7 @@ jobs:
         with:
           job: qa
           budget_usd: "1.50"
-          month_cap_usd: "25"
+          month_cap_usd: "18"
           max_turns: "60"
           tools: "Read,Glob,Grep,Write,Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
@@ -138,7 +138,7 @@ jobs:
         with:
           job: fuzz
           budget_usd: "4"
-          month_cap_usd: "15"
+          month_cap_usd: "12"
           max_turns: "80"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
@@ -205,7 +205,7 @@ jobs:
         with:
           job: deep
           budget_usd: "2"
-          month_cap_usd: "80"
+          month_cap_usd: "112"
           max_turns: "100"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
@@ -286,7 +286,7 @@ jobs:
         with:
           job: flaky
           budget_usd: "3"
-          month_cap_usd: "13"
+          month_cap_usd: "9"
           max_turns: "80"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git checkout -b:*),Bash(git add:*),Bash(git commit:*)"
           prompt: |

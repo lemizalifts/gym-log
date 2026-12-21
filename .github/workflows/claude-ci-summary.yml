@@ -40,7 +40,7 @@ jobs:
           job: ci-summary
           model: claude-haiku-5-5
           budget_usd: "0.03"
-          month_cap_usd: "5"
+          month_cap_usd: "4"
           max_turns: "12"
           tools: "Read,Glob,Grep,Write"
           prompt: |
