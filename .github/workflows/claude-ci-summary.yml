@@ -30,9 +30,13 @@ jobs:
       - name: Collect the failed lines
         env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", ID: "${{ github.event.workflow_run.id }}" }
         run: |
-          for j in $(gh api "repos/$R/actions/runs/$ID/jobs?per_page=50" --jq '.jobs[] | select(.conclusion=="failure") | .id' || true); do
-            { gh api "repos/$R/actions/jobs/$j/logs" 2>/dev/null || true; } | sed -E 's/^[0-9TZ:.-]+ //' | grep -E -B3 -A12 '^(FAIL|not ok)\b|Error|##\[error\]' | head -200 || true
-          done > /tmp/fail.txt
+          # A job's log can take a little while to be stored after the run ends (21 Dec: empty on the first read)
+          for try in 1 2 3 4; do
+            for j in $(gh api "repos/$R/actions/runs/$ID/jobs?per_page=50" --jq '.jobs[] | select(.conclusion=="failure") | .id' || true); do
+              { gh api "repos/$R/actions/jobs/$j/logs" 2>/dev/null || true; } | sed -E 's/^[0-9TZ:.-]+ //' | grep -E -B3 -A12 '^(FAIL|not ok)\b|Error|##\[error\]' | head -200 || true
+            done > /tmp/fail.txt
+            grep -qE '^(FAIL|not ok)' /tmp/fail.txt && break; sleep 30
+          done
           wc -l /tmp/fail.txt
       - id: c
         uses: ./.github/actions/claude
@@ -40,7 +44,7 @@ jobs:
           job: ci-summary
           model: claude-haiku-5-5
           budget_usd: "0.03"
-          month_cap_usd: "5"
+          month_cap_usd: "4"
           max_turns: "12"
           tools: "Read,Glob,Grep,Write"
           prompt: |

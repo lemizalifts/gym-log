@@ -2,10 +2,12 @@
 #   qa     every night 02:23 UTC  jobs 1 + 4: the 18 persona testers and the accessibility / small-screen sweep run
 #                                 for free, then Claude (Sonnet 5.5) looks at what they flagged and files issues
 #   fuzz   Sundays 03:41 UTC      job 5: Claude writes and runs edge-case and stress scripts, files issues
+#   deep   every night 04:07 UTC  Kyle 21 Dec: Claude drives the app through every less-known feature in deep-areas.md each night
+#                                 (.github/claude/deep-areas.md) and checks how it acts on the other pages
 #   flaky  Wednesdays 03:41 UTC   job 6: the suite runs 3 times on main, plus the last 14 days of failures; when a
 #                                 test is flaky, Claude finds the cause and fixes it on a branch; a separate job
 #                                 pushes that branch and opens a pull request (Kyle merges)
-# Run one by hand: Actions > Claude nightly > Run workflow, pick the job; or add the label run-qa, run-fuzz or run-flaky to a PR.
+# Run one by hand: Actions > Claude nightly > Run workflow, pick the job; or add the label run-qa, run-fuzz, run-flaky, run-deep or run-deep-all (every deep area once) to a PR.
 # Claude jobs get read-only repository access. Writes (spending ledger, the flaky branch) happen in separate jobs that
 # run none of Claude's files. Findings that could be security holes are encrypted to .github/claude/report-cert.pem.
 name: Claude nightly
@@ -14,7 +16,8 @@ on:
     - cron: "23 2 * * *"
     - cron: "41 3 * * 0"
     - cron: "41 3 * * 3"
-  # One run now, from a pull request of this repository: add the label run-qa, run-fuzz or run-flaky to it.
+    - cron: "7 4 * * *"
+  # One run now, from a pull request of this repository: add the label run-qa, run-fuzz, run-flaky, run-deep or run-deep-all (every deep area once) to it.
   # (Threads cannot start workflow_dispatch: GitHub answers 403 to their token.)
   pull_request:
     types: [labeled]
@@ -22,7 +25,7 @@ on:
     inputs:
       job:
         type: choice
-        options: [qa, fuzz, flaky]
+        options: [qa, fuzz, flaky, deep]
         default: qa
 permissions:
   contents: read
@@ -75,7 +78,7 @@ jobs:
         with:
           job: qa
           budget_usd: "1.50"
-          month_cap_usd: "45"
+          month_cap_usd: "18"
           max_turns: "60"
           tools: "Read,Glob,Grep,Write,Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
@@ -129,13 +132,14 @@ jobs:
             2) A="stress: 200 sets logged fast, double taps on every button, the network going offline and back during writes (lib.js state.mode offline/hang/refuse), a reload in the middle of a write, a full phone storage (localStorage quota), two tabs open at once";;
           esac
           echo "AREA=$A" >> "$GITHUB_ENV"
+          mkdir -p /tmp/fuzz
           gh label create fuzz -R "$R" --color D93F0B --description "Found by the weekly Claude edge-case job" 2>/dev/null || true
       - id: c
         uses: ./.github/actions/claude
         with:
           job: fuzz
           budget_usd: "4"
-          month_cap_usd: "18"
+          month_cap_usd: "12"
           max_turns: "80"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |
@@ -146,6 +150,10 @@ jobs:
             A finding is a page error, a wrong or NaN number, lost or doubled data, a stuck screen, or a write that
             never reaches the sheet queue. Re-run a finding once to be sure. File each real finding with the script
             that shows it (in a code block) so a fix thread can turn it into a test. Do not change app files.
+            Shell rules (anything else is refused): one command per call, no cd, no &&, no pipes, no timeout.
+            Run a script as `node /tmp/fuzz/name.js` with the full path; require the helpers by full path
+            (require(process.env.GITHUB_WORKSPACE + '/tools/test/lib.js')); read files with Read, not cat or sed;
+            /tmp/fuzz already exists. Put time limits inside the script (setTimeout + process.exit).
       - name: Encrypt private findings
         if: always()
         run: |
@@ -157,6 +165,108 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: private-findings, path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
+
+  deep-plan:
+    # Which areas run: every area each night for now (Kyle 21 Dec: use the credit before 15 Jan); set PER_NIGHT lower to rotate.
+    if: github.event.schedule == '7 4 * * *' || inputs.job == 'deep' || ((github.event.label.name == 'run-deep' || github.event.label.name == 'run-deep-all') && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    outputs:
+      areas: ${{ steps.p.outputs.areas }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, sparse-checkout: .github/claude }
+      - id: p
+        env: { ALL: "${{ github.event.label.name == 'run-deep-all' }}" }
+        run: |
+          n=$(grep -cE '^[0-9]+\. ' .github/claude/deep-areas.md)
+          d=$(( ( $(date -u +%s) - $(date -u -d 2026-12-21 +%s) ) / 86400 ))
+          # Every area every night while the promo credit lasts (an area costs about $0.20-0.50); PER_NIGHT < n rotates.
+          PER_NIGHT=$n; [ "$ALL" = true ] && PER_NIGHT=$n
+          a=$(for k in $(seq 0 $(( PER_NIGHT - 1 ))); do echo $(( (PER_NIGHT*d + k) % n + 1 )); done | sort -n | uniq | paste -sd,)
+          echo "areas=[$a]" >> "$GITHUB_OUTPUT"; echo "Areas tonight: $a of $n" >> "$GITHUB_STEP_SUMMARY"
+
+  deep:
+    needs: deep-plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: { contents: read, issues: write, id-token: write }
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        area: ${{ fromJSON(needs.deep-plan.outputs.areas) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", N: "${{ matrix.area }}" }
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          A=$(grep -E "^$N\. " .github/claude/deep-areas.md)
+          echo "AREA=$A" >> "$GITHUB_ENV"; echo "Area: $A" >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p /tmp/deep
+          gh label create deep-test -R "$R" --color 5319E7 --description "Found by the nightly Claude deep feature test" 2>/dev/null || true
+      - id: c
+        uses: ./.github/actions/claude
+        with:
+          job: deep
+          budget_usd: "2"
+          month_cap_usd: "112"
+          max_turns: "150"
+          tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue list:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
+          prompt: |
+            Read .github/claude/nightly-brief.md and follow it. Label: deep-test. Other areas run at the same time:
+            run `gh issue list --label deep-test --state all --limit 200` just before you file, and comment on an
+            issue that already covers your finding instead of filing a new one. Try at least 10 different cases. Run link: ${{ env.RUN_URL }}.
+            Job: test one feature that new users may not find at first, as a real person would, and how it acts on
+            the other pages. Tonight's area: ${{ env.AREA }}
+            1. Read the app code for this area (app.js and the files it loads) and the tests in tools/test/cases/
+               that touch it, so you know what each page should show.
+            2. Write scripts in /tmp/deep/ with tools/test/lib.js (open with now, mut, settings, vp; ev; logSet) and
+               tools/test/friends.js (PROFILES, onboard, importPlan, logWeeks). Use the screens and taps a person
+               would use, not only ev(). Take screenshots (page.screenshot to /tmp/deep/*.jpg, type jpeg) and look at
+               them with Read.
+            3. After each step, check every page that should change (Today, Train, Progress and its tabs, Plan, Me):
+               the same numbers everywhere, nothing missing, nothing shown that does not fit this person, no page
+               error. Also ask: could a new user find this feature and understand what to do next?
+            4. Re-run a finding once to be sure. File each real finding with the script that shows it (in a code
+               block). Ideas that are not bugs go in one issue titled "Deep test ideas: <area>". Do not change app files.
+            Shell rules (anything else is refused): one command per call, no cd, no &&, no pipes, no timeout.
+            Run a script as `node /tmp/deep/name.js` with the full path; require the helpers by full path
+            (require(process.env.GITHUB_WORKSPACE + '/tools/test/lib.js')); read files with Read, not cat or sed;
+            /tmp/deep already exists. Put time limits inside the script (setTimeout + process.exit).
+      - name: Encrypt private findings
+        if: always()
+        run: |
+          [ -s /tmp/private.md ] || exit 0
+          git show "$GITHUB_WORKFLOW_SHA:.github/claude/report-cert.pem" > "$RUNNER_TEMP/cert.pem"
+          [ "$(openssl x509 -in "$RUNNER_TEMP/cert.pem" -noout -fingerprint -sha256 | cut -d= -f2)" = "$FP" ] || { echo "::error::Wrong certificate"; exit 1; }
+          openssl cms -encrypt -binary -aes256 -in /tmp/private.md -out "$RUNNER_TEMP/private.cms" -outform DER "$RUNNER_TEMP/cert.pem"
+          rm -f /tmp/private.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "private-findings-deep-${{ matrix.area }}", path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
+      # A matrix job has one output for all its runs, so each run hands its ledger line over as a small file
+      - if: always() && steps.c.outputs.line != ''
+        run: printf '%s' "$L" > "$RUNNER_TEMP/line.txt"
+        env: { L: "${{ steps.c.outputs.line }}" }
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.c.outputs.line != ''
+        with: { name: "spend-deep-${{ matrix.area }}", path: "${{ runner.temp }}/line.txt", retention-days: 3 }
+
+  deep-lines:
+    needs: deep
+    if: always() && needs.deep.result != 'skipped'
+    runs-on: ubuntu-latest
+    outputs:
+      lines: ${{ steps.l.outputs.lines }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "spend-deep-*", path: /tmp/sl }
+      - id: l
+        run: echo "lines=$(cat /tmp/sl/*/line.txt 2>/dev/null | tr -d '\n')" >> "$GITHUB_OUTPUT"
 
   flaky:
     if: github.event.schedule == '41 3 * * 3' || inputs.job == 'flaky' || (github.event.label.name == 'run-flaky' && github.event.pull_request.head.repo.full_name == github.repository)
@@ -190,7 +300,7 @@ jobs:
         with:
           job: flaky
           budget_usd: "3"
-          month_cap_usd: "13"
+          month_cap_usd: "9"
           max_turns: "80"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git checkout -b:*),Bash(git add:*),Bash(git commit:*)"
           prompt: |
@@ -244,8 +354,8 @@ jobs:
             || gh api "repos/$R/issues" -f title="Flaky-test fix ready on branch $b" -F body=@/tmp/body.md -f "labels[]=flaky" --jq .html_url
 
   spend:
-    needs: [qa, fuzz, flaky]
-    if: always() && format('{0}{1}{2}', needs.qa.outputs.lines, needs.fuzz.outputs.lines, needs.flaky.outputs.lines) != ''
+    needs: [qa, fuzz, flaky, deep-lines]
+    if: always() && format('{0}{1}{2}{3}', needs.qa.outputs.lines, needs.fuzz.outputs.lines, needs.flaky.outputs.lines, needs.deep-lines.outputs.lines) != ''
     permissions: { contents: write }
     uses: ./.github/workflows/spend-record.yml
-    with: { lines: "${{ needs.qa.outputs.lines }}${{ needs.fuzz.outputs.lines }}${{ needs.flaky.outputs.lines }}" }
+    with: { lines: "${{ needs.qa.outputs.lines }}${{ needs.fuzz.outputs.lines }}${{ needs.flaky.outputs.lines }}${{ needs.deep-lines.outputs.lines }}" }

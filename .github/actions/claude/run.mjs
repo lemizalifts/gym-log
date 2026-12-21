@@ -37,4 +37,11 @@ try {
 writeFileSync(e.OUT_FILE, JSON.stringify(messages));
 const r = messages.filter(m => m.type === 'result').at(-1) || {};
 console.log(`turns=${turns} error=${!!r.is_error} subtype=${r.subtype ?? '-'} cost=${r.total_cost_usd ?? 0}`);
+// Tool names only (and the first word of a shell command), so a run that stops early shows why without its text.
+const used = {};
+for (const m of messages) for (const c of (m.type === 'assistant' && m.message?.content) || [])
+  if (c.type === 'tool_use') { const k = c.name + (c.name === 'Bash' ? ':' + String(c.input?.command || '').trim().split(/\s+/)[0] : ''); used[k] = (used[k] || 0) + 1; }
+const denied = (r.permission_denials || []).map(d => d.tool_name + (d.tool_name === 'Bash' ? ':' + String(d.tool_input?.command || '').trim().split(/\s+/)[0] : ''));
+console.log('tools used: ' + JSON.stringify(used));
+console.log('refused: ' + JSON.stringify(denied));
 if (r.is_error) process.exitCode = 1;
