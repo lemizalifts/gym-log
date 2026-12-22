@@ -478,7 +478,7 @@ svg.heat text{font:700 11px "Space Mono",monospace;fill:var(--mut);letter-spacin
 .modenote{font:700 11px/1 "Space Mono",monospace;color:var(--orange,#FF5A1F);text-transform:uppercase}
 .set .n{all:unset;cursor:pointer;font:700 20px "Barlow Condensed",sans-serif;color:var(--mut);display:flex;flex-direction:column;align-items:flex-start;line-height:1}
 .set .n small{font:700 11px "Space Mono",monospace;color:var(--pink,#FF2E7E)}
-.set .n small .pw{display:block;font-size:8px;letter-spacing:-.02em}
+.set .n small .pw{display:block;font-size:11px;letter-spacing:-.02em}
 .plates{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:10px;font-size:13px}
 .plates b{font:700 11px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.06em;margin-right:4px}
 .pl{font-style:normal;font:700 13px/1 "Barlow Condensed",sans-serif;padding:6px 5px;border-radius:3px;background:var(--ink);color:var(--bg);min-width:26px;text-align:center}
@@ -2538,11 +2538,13 @@ html.mepg #top h1{font-size:clamp(20px,6vw,24px);line-height:1.05}
 .icbody{-webkit-mask:url(icons/body-type.svg) center/contain no-repeat;mask:url(icons/body-type.svg) center/contain no-repeat}
 /* DA1 C (Kyle 22 Dec): small coloured labels were 2.8-3.2:1 on light and under 4.5:1 in most skins and accents. The words are ink; a dot, triangle or underline in the colour keeps the signal. */
 .nutlabel{color:var(--ink);text-decoration:underline 3px var(--pink,#FF2E7E);text-underline-offset:4px}
-td.n.up,.ssnext .up,.busyrow span.up{color:var(--ink)}
-td.n.up::before,.ssnext .up::before,.busyrow span.up::before{content:"▲ " / "";color:var(--grn);font-size:.8em}
+td.n.up,td.n.down,.ssnext .up,.busyrow span.up,.rikpi i.up{color:var(--ink)}
+td.n.up::before,.ssnext .up::before,.busyrow span.up::before,.rikpi i.up::before{content:"▲ ";content:"▲ " / "";color:var(--grn);font-size:.8em}
+td.n.down::before{content:"▼ ";content:"▼ " / "";color:var(--red);font-size:.8em}
 .techcard .tech.used .techst,.rikpi i.dn,.ritab td.chg{color:var(--ink)}
 .techcard .tech.used .techst::before,.rikpi i.dn::before,.ritab td.chg::before{content:"";display:inline-block;width:.5em;height:.5em;border-radius:50%;margin-right:.35em;vertical-align:.08em;background:var(--red)}
 .techcard .tech.used .techst::before{background:var(--grn)}
+.plx .plnow .nutlabel{text-decoration-color:currentColor}
 .dks,html[data-skin=arcade] .dks{color:var(--ink);text-decoration:underline 3px var(--red);text-underline-offset:4px}
-/* DA3 A (Kyle 22 Dec): no mono label under 11 px */
-.sgt,.cpill,.cl-week .col u,.bdlv,.rk,.modenote,.vlast b{font-size:11px}
+/* DA3 A (Kyle 22 Dec): mono labels are 11 px; below 375 px the SP4 sizes and these two step-chart labels stay smaller so they fit their bars */
+@media (max-width:374px){.cl-week small,.cl-week .col u{font-size:10px}}
