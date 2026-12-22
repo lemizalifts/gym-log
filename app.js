@@ -1296,22 +1296,23 @@ addEventListener("keydown", ev => {
    white space (Kyle's note and screenshot 22 Dec). Only a scroll of the page makes iOS measure the window again, which is why
    a longer page cured it and a short page, which cannot scroll, did not (https://github.com/JeffBuda/space-exploration-pwa/pull/278).
    So the page is made tall for two frames, scrolled 20 px and put back. The first try (growing the page with no scroll) did
-   nothing on a real iPhone. The full height is the tallest window seen, or the screen (a Home Screen app fills it; the short
+   nothing on a real iPhone. The full height is the tallest window seen, or the screen on an iPhone (a Home Screen app fills it; the short
    state can also be there from the start). gapLog is shown in Me > App, so a screenshot gives the numbers from a real phone.
    navigator.standalone is true only in that kind of app. */
 let gapLog = "";
 if (navigator.standalone) {
-  const full = {}, note = () => { full[innerWidth] = Math.max(full[innerWidth] || 0, innerHeight); }, box = e => e?.matches?.("input, textarea, [contenteditable]"); let t = 0, run = 0, noScreen = false, first = "", last = "";
+  const full = {}, note = () => { full[innerWidth] = Math.max(full[innerWidth] || 0, innerHeight); }, box = e => e?.matches?.("input, textarea, [contenteditable]"); let t = 0, run = 0, first = "", last = "";
   note(); addEventListener("resize", note);
-  const scr = () => noScreen ? 0 : matchMedia("(orientation: portrait)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-  const nums = () => `${innerHeight} of ${Math.max(full[innerWidth] || 0, scr())} (view ${Math.round(window.visualViewport?.height ?? 0)}+${Math.round(window.visualViewport?.offsetTop ?? 0)})`;
+  // an iPhone app fills the screen; an iPad app can be a smaller window, so there the screen is no measure
+  const scr = () => !/iPhone/.test(navigator.userAgent) ? 0 : matchMedia("(orientation: portrait)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  const view = () => `(view ${Math.round(window.visualViewport?.height ?? 0)}, top ${Math.round(window.visualViewport?.offsetTop ?? 0)})`;
   const log = (x, start) => { if (start) first = x; else last += " " + x; gapLog = (first + last).trim(); };   // the start line, then the last keyboard or return that found a short window
   const pan = (left, why, me) => {
     if (me !== run || box(document.activeElement)) return;   // a newer check took over; or in the next box: the keyboard is still open
-    const want = Math.max(full[innerWidth] || 0, scr()), byScreen = innerHeight >= (full[innerWidth] || 0) - 4;
-    if (innerHeight >= want - 4) { if (why === "At the start") log(`${why}: ${nums()}, fine.`, true); else if (!why) log(`After ${3 - left} nudge${left < 2 ? "s" : ""}: ${nums()}, fine.`); return; }
-    if (!left) { log(`Still ${nums()} after 3 nudges.`); if (byScreen) noScreen = true; return; }   // a window that is never as tall as the screen (iPad window): the screen is no measure
-    if (why) { last = ""; log(`${why}: ${nums()}.`, why === "At the start"); }
+    const want = Math.max(full[innerWidth] || 0, scr()), start = why === "At the start";
+    if (innerHeight >= want - 4) { if (start) log(`At the start the window was full height, ${innerHeight} px.`, true); else if (!why) log(`After ${3 - left} nudge${left < 2 ? "s" : ""} it was ${innerHeight} px, which is full height.`); return; }
+    if (!left) { log(`After 3 nudges it was still ${innerHeight} px ${view()}.`); return; }
+    if (why) { last = ""; log(`${why === "On return" ? "On return to the app" : start ? why : "After the keyboard closed"} the window was ${innerHeight} px high, not ${want} ${view()}.`, start); }
     const y = scrollY, B = document.body; B.style.minHeight = Math.max(want, document.documentElement.scrollHeight) + 100 + "px"; scrollBy({ top: 20, behavior: "instant" });
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (Math.abs(scrollY - y - 20) < 2) scrollBy({ top: -20, behavior: "instant" });   // the person or the app moved the page meanwhile: leave it there
