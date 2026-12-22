@@ -52,9 +52,11 @@ exports.open = async (opt = {}) => {
   await page.addInitScript(o => { if (!sessionStorage.getItem("seeded")) { for (const k in o) localStorage.setItem(k, JSON.stringify(o[k])); sessionStorage.setItem("seeded", "1"); } }, items);
   if (opt.route) await opt.route(page, ctx);
   if (opt.now) await page.clock.install({ time: new Date(opt.now) });
-  await page.goto("http://gn.test/" + (opt.hash || "#today")); await page.waitForTimeout(400);
+  await page.goto("http://gn.test/" + (opt.hash || "#today"), { timeout: 90000 }); await page.waitForTimeout(400);
   return { browser, page, errs, writes, state, ev: s => page.evaluate(x => window.__ev(x), s) };
 };
+/* Wait until an app expression is true, 20 s at most; the check after it decides. A fixed wait fails on a slow machine. */
+exports.until = async (h, expr, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await h.ev("!!(" + expr + ")")) return true; await h.page.waitForTimeout(50); } return false; };
 exports.check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); if (!ok) process.exitCode = 1; };
 /* Log a set on the Train card of rows[i] by script. Use this, not a mouse click: the header and tab bar cover part of the card. */
 exports.logSet = (h, i, k, reps, rir, load) => h.page.evaluate(([i, k, reps, rir, load]) => {
