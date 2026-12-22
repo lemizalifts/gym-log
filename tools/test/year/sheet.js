@@ -18,7 +18,7 @@ exports.fakeSheet = async h => {
     for (let r = p.r0; r <= Math.min(r1, g.length - 1); r++) { const row = (g[r] || []).slice(p.c0, p.c1 == null ? undefined : p.c1 + 1).map(c => c ?? ""); while (row.length && row[row.length - 1] === "") row.pop(); out.push(row); }
     while (out.length && !out[out.length - 1].length) out.pop(); return out; };
   const write = (rg, values) => { const p = parse(rg); if (!p) return S.unknown.push("range " + rg); const g = tab(p.tab);
-    (values || []).forEach((row, i) => { const r = p.r0 + i; g[r] = g[r] || []; (row || []).forEach((c, j) => { while (g[r].length < p.c0 + j) g[r].push(""); g[r][p.c0 + j] = c == null ? "" : String(c); }); }); S.writes++; };
+    (values || []).forEach((row, i) => { const r = p.r0 + i; g[r] = g[r] || []; (row || []).forEach((c, j) => { while (g[r].length < p.c0 + j) g[r].push(""); g[r][p.c0 + j] = c == null ? "" : String(c).replace(/^'/, ""); }); }); S.writes++; };   // a leading ' only marks text in Google Sheets; it is never read back
   const clear = rg => { const p = parse(rg); if (!p || !S.tabs[p.tab]) return; const g = S.tabs[p.tab], r1 = p.r1 == null ? g.length - 1 : p.r1;
     for (let r = p.r0; r <= Math.min(r1, g.length - 1); r++) if (g[r]) for (let c = p.c0; c <= (p.c1 == null ? g[r].length - 1 : p.c1); c++) if (c < g[r].length) g[r][c] = ""; };
   await h.page.route(/sheets\.googleapis\.com/, async route => {
@@ -34,7 +34,7 @@ exports.fakeSheet = async h => {
     if (/^\/values:batchUpdate/.test(path)) { (body.data || []).forEach(d => write(d.range, d.values)); return ok({}); }
     if (/^\/values:batchClear/.test(path)) { (body.ranges || []).forEach(clear); return ok({}); }
     if (/^\/values\/.+:clear$/.test(path)) { clear(path.slice(8, -6)); return ok({}); }
-    if (/^\/values\/.+:append$/.test(path)) { const p = parse(path.slice(8, -7)); if (p) { const g = tab(p.tab); let r = g.length; while (r > 0 && !(g[r - 1] || []).some(c => c !== "" && c != null)) r--; (body.values || []).forEach((row, i) => { g[r + i] = []; row.forEach((c, j) => { while (g[r + i].length < p.c0 + j) g[r + i].push(""); g[r + i][p.c0 + j] = String(c ?? ""); }); }); S.writes++; } return ok({ updates: {} }); }
+    if (/^\/values\/.+:append$/.test(path)) { const p = parse(path.slice(8, -7)); if (p) { const g = tab(p.tab); let r = g.length; while (r > 0 && !(g[r - 1] || []).some(c => c !== "" && c != null)) r--; (body.values || []).forEach((row, i) => { g[r + i] = []; row.forEach((c, j) => { while (g[r + i].length < p.c0 + j) g[r + i].push(""); g[r + i][p.c0 + j] = String(c ?? "").replace(/^'/, ""); }); }); S.writes++; } return ok({ updates: {} }); }
     if (/^\/values\//.test(path) && rq.method() === "PUT") { write(path.slice(8), body.values); return ok({}); }
     if (/^:batchUpdate$/.test(path)) { const replies = [];
       for (const r of body.requests || []) {
