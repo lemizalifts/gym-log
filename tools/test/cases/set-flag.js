@@ -63,6 +63,9 @@ const sheetHalf = f => SHEETRX.reduce((n, rx) => n + rx.test(f), 0) * 0.5;
   check('an older flag with no set number: lit, half a set, as before', v.tired && /Counts as ½ set\./.test(v.fix), v);
   await tap(h, d, '[data-a=fS]'); await idle(h); check('another chip leaves the older flag alone: it still takes its half off', S.get('Log', dr)[18] === 'G S#1' && sheetHalf(S.get('Log', dr)[18]) === 1, S.get('Log', dr)[18]); await tap(h, d, '[data-a=fS]'); await idle(h);
   await logSet(h, d, 0, 12, 1, 120); await idle(h); check('saving a set leaves the older flag as it is, and it still takes the half off', S.get('Log', dr)[18] === 'G' && await h.ev(`hardLocal(rows[${d}])`) === 0.5, S.get('Log', dr)[18]);
+  await h.page.waitForTimeout(1300); await tap(h, d, '[data-a=fF]'); await tap(h, d, '[data-a=fat][data-v=LB]'); await idle(h); const o1 = S.get('Log', dr)[18];
+  await tap(h, d, '[data-a=fF]'); await tap(h, d, '[data-a=fat][data-v=LB]'); await idle(h);
+  check('another tired chip on a set leaves the older flag alone too', /^G (ok-)?LB#1$/.test(o1) && sheetHalf(o1) === 0.5 && S.get('Log', dr)[18] === 'G', [o1, S.get('Log', dr)[18]]);
   // 5 reload and a second phone read the same
   await h.page.reload(); await h.page.waitForTimeout(2500); await h.ev('sdOpen.add(sessKey()); render()'); await h.page.waitForTimeout(300);
   check('after a reload: flags and counts are the same', await h.ev(`[rows[${a}].flag, rows[${b}].flag, hardLocal(rows[${a}]), hardLocal(rows[${b}])].join("|")`) === 'ok-G#3|ok-G#2 G#3|4|2.5', await h.ev(`[rows[${a}].flag, rows[${b}].flag, hardLocal(rows[${a}]), hardLocal(rows[${b}])].join("|")`));

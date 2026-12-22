@@ -6356,7 +6356,7 @@ document.addEventListener("click", async ev => {
   if (a === "fF") { const fb = cardEl.querySelector(".fatbox"); fb.hidden = !fb.hidden; if (!fb.hidden) pbox.hidden = true; return; }
   if (a === "fP") { const fb = cardEl.querySelector(".fatbox"); if (fb) fb.hidden = true; pbox.hidden = !pbox.hidden; if (!pbox.hidden) pbox.classList.add("open"); return; }
   if (flagActs[a]) { const all = x.flag.split(/\s+/).filter(Boolean), L = lastSet(x), typed = L < x.s.length && [...cardEl.querySelectorAll(`[data-k="${L}"] :is([data-a=reps],[data-a=repsL])`)].some(e => e.value.trim()), k = typed ? L + 1 : flagSet(x);
-    const kind = t => a === "fS" ? t === "S" : a === "fT" ? t === b.dataset.v : /^(G|LB|B|OM)/.test(t), mine = t => { const m = t.match(LIMTOK); return m && (m[3] ? +m[3] === k : kind(limBare(t))); };   // an older flag with no set number changes only when its own chip is tapped
+    const kind = t => a === "fS" ? t === "S" : a === "fT" ? t === b.dataset.v : t.replace(/@\d$/, "") === (a === "fom" ? "OM" : b.dataset.v), mine = t => { const m = t.match(LIMTOK); return m && (m[3] ? +m[3] === k : kind(limBare(t))); };   // an older flag with no set number changes only when its own chip is tapped
     if (/^(fS|fat|fom|fT)$/.test(a)) { x.flag = [...all.filter(t => !mine(t)), ...flagActs[a](all.filter(mine).map(limBare)).map(t => t + "#" + k)].join(" "); flagFix(x); } else x.flag = flagActs[a](all).join(" ");
     if (a === "pv") painAct(x, +b.dataset.v, num(ld && ld.value)); keepTyped(cardEl, rerender, x);
     if ((a === "fat" && b.dataset.v === "OM" && fatKey(limOf(x.flag, flagSet(x)).map(limBare).join(" ")) === "OM") || a === "fom") { const fb2 = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fatbox`); if (fb2) fb2.hidden = false; }
