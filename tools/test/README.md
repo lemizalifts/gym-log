@@ -144,3 +144,7 @@ Every other test opens the owner's phone. `friends.js` holds friend profiles (ne
 - `a11y-sweep.js`: axe-core, tap targets under 24 and 44 px, text under 12 px and sideways scroll, for 2 profiles at 320, 360, 390 and 1366 px (104 screens, about 80 s). Writes `/tmp/fr/a11y.json`.
 - `live-check.js`: opens the live app on a phone and a PC and checks the version, page errors and the first screen.
 - Both run in `.github/workflows/claude-nightly.yml` and `live-check.yml`; see `.github/claude/README.md`.
+| a11y-keys | keyboard and screen reader: every sheet is a named modal dialog (focus in, Tab stays in, Escape closes but not while typing in a box, focus back to the opener), a focus ring on every Tab stop, Tab never stops in a closed sheet, button names hold the words they show (axe) |
+| a11y-zoom | zoom and small screens: pinch zoom allowed, short windows (phone on its side, PC at 200%) keep half the window to read, at 195-320 px and with Larger text titles break only between words, tables scroll in their card, set buttons 0-4+ stay 24 px wide |
+
+`node tools/test/a11y-hunt.js` is not a pass/fail test: it measures every main page in 23 screen states (zoom, foldables, landscape, Larger text, bold, right-to-left, dark/light and a theme switch) and lists what breaks, for a person to turn into cases.
