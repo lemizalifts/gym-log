@@ -40,6 +40,7 @@ const tryLoad = (h, i, k, load) => h.page.evaluate(async ([i, k, load]) => {
   await tryLoad(h, i0, 0, '60'); await h.page.waitForTimeout(400);
   const gOn = await h.ev(`dval(dailyIndexFor(today0()), "G")`);
   check('first set marks the day in Daily G', !!gOn, gOn);
+  await h.page.waitForTimeout(700);   // taps within a second of Save do not arm Clear (rage taps, train-chaos.js)
   await h.page.evaluate(async i => { for (let t = 0; t < 2; t++) { document.querySelector('.card[data-i="' + i + '"] .set [data-a=save]').click(); await new Promise(z => setTimeout(z, 300)); } }, i0);
   await h.page.waitForTimeout(500);
   const left = await h.ev(`dayRows(week, day).reduce((a, x) => a + loggedSets(x), 0)`), gOff = await h.ev(`dval(dailyIndexFor(today0()), "G")`);
