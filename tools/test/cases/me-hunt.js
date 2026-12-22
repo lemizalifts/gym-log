@@ -105,9 +105,9 @@ const fbRows = h => h.writes.map(w => { try { return JSON.parse(w).values || [];
     await h.browser.close(); }
   /* 11. Exports. Daily CSV: a value with a comma opened a quote that never closed. Sets CSV: a note starting with = ran as a formula in Excel. */
   { const h = await open({ hash: "#me/import" });
-    const r = await h.ev(`(() => { const i = 0; D.daily[i] = D.daily[i] || []; D.daily[i][colIdx("BK")] = 'sore, tired "really"';
+    const r = await h.ev(`(async () => { const i = 0; D.daily[i] = D.daily[i] || []; D.daily[i][colIdx("BK")] = 'sore, tired "really"';
       const x = rows.find(y => y.s && y.s.length); x.s[0].reps = 8; x.s[0].rir = 2; x.notes = '=HYPERLINK("http://evil","x")';
-      return { daily: dailyCsv(), sets: setsCsv() }; })()`).catch(e => ({ err: String(e) }));
+      await impApiLoad(); return { daily: __imp("dailyCsv()"), sets: __imp("setsCsv()") }; })()`).catch(e => ({ err: String(e) }));
     if (r.err) check("export check ran", false, r.err); else {
       const parse = t => { const out = []; let row = [], cell = "", q = false; for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"' && t[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; } else if (c === '"') q = true; else if (c === ",") { row.push(cell); cell = ""; } else if (c === "\n") { row.push(cell); out.push(row); row = []; cell = ""; } else cell += c; } row.push(cell); out.push(row); return out; };
       const d = parse(r.daily), w = d[0].length;
@@ -120,9 +120,9 @@ const fbRows = h => h.writes.map(w => { try { return JSON.parse(w).values || [];
   { const h = await open({ hash: "#me/import" });
     const csv = 'Date,Workout Name,Exercise Name,Set Order,Weight,Reps,Notes\n2026-12-15 10:00:00,W1,Bench Press,1,80,8,\n2026-02-29 10:00:00,W1,Bench Press,1,80,8,\n1969-12-31 10:00:00,W1,Bench Press,1,80,8,\n2039-01-20 10:00:00,W1,Bench Press,1,80,8,\n2026-12-14 10:00:00,W1,Bench Press,1,80,2147483648,\n2026-12-14 10:00:00,W1,Bench Press,2,80,-8,\n2026-12-14 10:00:00,W1,Bench Press,3,1e9,8,\n';
     const csv2 = 'Date,Exercise,Weight,Reps,RPE\n2026-12-15,Squat,100,5,8/10\n';
-    const r = await h.ev(`histClean(histRows(${JSON.stringify(csv)}, "kg").rows)`).catch(e => ({ err: String(e) }));
+    const r = await h.imp(`histClean(histRows(${JSON.stringify(csv)}, "kg").rows)`).catch(e => ({ err: String(e) }));
     check("history import keeps the real set and drops 6 impossible ones", r.rows && r.rows.length === 1 && r.rows[0][0] === "2026-12-15" && r.dropped === 6, r);
-    const r2 = await h.ev(`histClean(histRows(${JSON.stringify(csv2)}, "kg").rows)`);
+    const r2 = await h.imp(`histClean(histRows(${JSON.stringify(csv2)}, "kg").rows)`);
     check("review: an RPE written as 8/10 is blanked and the set is kept", r2.rows.length === 1 && r2.rows[0][9] === "", r2);
     await h.browser.close(); }
   /* 13. Wearable zip bomb: a 300 MB file packed in a small zip was unpacked in full on the phone. */
@@ -193,7 +193,7 @@ const fbRows = h => h.writes.map(w => { try { return JSON.parse(w).values || [];
     await h.browser.close(); }
   { // CSV: leading spaces before = and a name-less header
     const h = await open({ hash: "#me", settings: { name: "" }, ls: { "gl.email": "" } });
-    const c = await h.ev(`[csvCell(" =1+1"), csvCell("\\u00a0=1+1"), csvCell("-5"), csvCell("8")]`);
+    const c = await h.imp(`[csvCell(" =1+1"), csvCell("\\u00a0=1+1"), csvCell("-5"), csvCell("8")]`);
     check("review: a formula after leading spaces is kept as text in CSV", c[0].startsWith("'") && c[1].startsWith("'") && c[2] === "-5" && c[3] === "8", c);
     const sub = await h.page.evaluate(() => document.querySelector("#top .sub").textContent);
     check("PC hunter: with no name, the Me header has no leading dot", !/^\s*·/.test(sub), sub);
