@@ -8,7 +8,7 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   let h = await open({ now: '2026-12-18T09:00:00', token: true });
   check('Choose file takes an Excel file', await h.ev('/accept="[^"]*\\.xlsx/.test(histRow())'));
   const b64 = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'friend-log.xlsx')).toString('base64');
-  const out = JSON.parse(await h.ev(`(async () => { window.__rows = null; saveHistory = async (rows, src) => { window.__rows = rows; return src + ": " + rows.length + " sets"; };
+  const out = JSON.parse(await h.ev(`(async () => { window.__rows = null; await impApiLoad(); __imp('saveHistory = async (rows, src) => { window.__rows = rows; return src + ": " + rows.length + " sets"; }');
     const f = new File([Uint8Array.from(atob("${b64}"), c => c.charCodeAt(0))], "friend-log.xlsx", { type: "${XLSX}" });
     await importHistory(f); return JSON.stringify({ rows: window.__rows, msg: histMsg }); })()`));
   const r = out.rows || [];

@@ -59,7 +59,7 @@ const fresh = o => open(Object.assign({ now: "2026-12-22T08:00:00", token: true,
     const lab = await h.page.evaluate(() => [...document.querySelectorAll(".riweek span")].map(s => s.textContent).join(" "));
     check("the review's week strip starts on their first day (Wed)", /^Wed/.test(lab), lab);
     await h.ev(`(() => { const y = dayRows(1, "D2")[0]; y.s[0].reps = "8"; y.s[0].rir = "2"; y.load = "30"; return 1; })()`);
-    const csv = await h.ev("setsCsv().split('\\n').filter(l => / D2,/.test(l))[0] || ''"); check("the export dates Fri's sets 2026-12-25", /^2026-12-25/.test(csv), csv);
+    const csv = await h.imp("setsCsv().split('\\n').filter(l => / D2,/.test(l))[0] || ''"); check("the export dates Fri's sets 2026-12-25", /^2026-12-25/.test(csv), csv);
     check("a new person needs no move of old session times", await h.ev("settings.sessColFix === 1"));
     // a friend set up before this fix: enjoyment, end time and minutes of D2 (Fri) and D3 (Mon) sit on the old rows (Thu, Fri)
     await h.ev(`(() => { setTab = undefined; setTabFail = 1; delete settings.sessColFix; const C = ["BN", "BO", "BP"].map(colIdx), put = (i, v) => { const r = D.daily[i] || (D.daily[i] = []); while (r.length <= C[2]) r.push(""); C.forEach((c, k) => { r[c] = v[k]; }); };
