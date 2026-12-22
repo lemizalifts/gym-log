@@ -4202,11 +4202,13 @@ function markSessionDone() {
   const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 6) row.push(""); row[6] = day;
   enqueue([{ range: `Daily!G${D0 + i}`, values: [[day]] }]);
 }
+// the day mark holds only "D2": true when the D2 of another week was trained on that day, so the mark is not of this one
+const markOther = (w, d, dt) => rows.some(y => y.day === d && y.week !== w && !y.arch && trainedToday(y.week, d, dt));
 function unmarkSessionDone() {
   if (!dayRows(week, day).some(loggedSets)) { const f = ls.get("gl.fin", {}); if (f[sessKey()]) { delete f[sessKey()]; ls.set("gl.fin", f); }
     const ss = ls.get("gl.sess", {}) || {}; if (ss[sessKey()]) { delete ss[sessKey()]; ls.set("gl.sess", ss); document.querySelector(".pausebar")?.remove(); }   /* no set left: the session start, clock and pause go too */ sdOpen.delete(sessKey()); document.querySelector(".sdbackbar")?.remove(); }   // #335: no set left = not finished
   // QA r2: the last set of today's session was cleared -> Daily "Session done" is cleared again
-  const p = planFor(today0()); if (dayRows(week, day).some(loggedSets) || (p && p.code === day && p.week !== week && dayRows(p.week, day).some(loggedSets)) || rows.some(y => y.day === day && y.week !== week && !y.arch && trainedToday(y.week, day))) return;   // the mark holds only "D2": last week's D2 cleared, this week's D2 trained today
+  const p = planFor(today0()); if (dayRows(week, day).some(loggedSets) || (p && p.code === day && p.week !== week && dayRows(p.week, day).some(loggedSets)) || markOther(week, day)) return;
   const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length || dval(i, "G") !== day) return;
   D.daily[i][6] = ""; enqueue([{ range: `Daily!G${D0 + i}`, values: [[""]] }]);
 }
@@ -4235,7 +4237,7 @@ async function skipChange() {
       if (!confirm(`Skip the change to ${nice(shortName(y))}? Your sheet does not get it.` + (lost.length ? ` This is removed from this phone: ${lost.join("; ")}.` : "") + (back.length ? ` This comes back on this phone: ${back.join("; ")}.` : ""))) { D.log[r - 5] = now; digest(); return; }
       if (lastSave && lastSave.r === r) lastSave = null;
       const left = dayRows(w, d).some(loggedSets), want = left ? d : "", p = planFor(dateForIndex(i)), marks = queue.filter(q => dayMarkQ(q) === String(D0 + i)), first = marks[0] && marks[0].data[0].values[0][0];
-      if (((p && p.week === w) || (p && p.code) !== d) && (left ? first === "" : dval(i, "G") === d)) {   // the day mark follows the sets that are left
+      if (((p && p.week === w) || (p && p.code) !== d) && (left ? first === "" : dval(i, "G") === d && !markOther(w, d, dateForIndex(i)))) {   // the day mark follows the sets that are left
         drop.push(...marks); const has = !marks.length ? dval(i, "G") : first ? "" : d;   // what the sheet holds now
         D.daily[i][6] = want; if (has !== want) queue.push({ data: [{ range: `Daily!G${D0 + i}`, values: [[want]] }], t: Date.now(), k: {}, id: qid() });
       }
@@ -6845,7 +6847,7 @@ const sdOpen = new Set();
    from the row's "Done at" stamp (it follows the sheet to a second phone), or from this phone's session clock. A stamp before
    04:00 belongs to the evening before, as in lateShiftH. */
 const stampDay = t => { const d = new Date(t); return isoDay(d.getHours() < 4 ? new Date(t - 4 * 3600000) : d); };
-const trainedToday = (w, d) => { const t = isoDay(today0()), rs = dayRows(w, d).filter(loggedSets); if (!rs.length) return false;
+const trainedToday = (w, d, dt = today0()) => { const t = isoDay(dt), rs = dayRows(w, d).filter(loggedSets); if (!rs.length) return false;
   if (rs.some(y => { const a = atMs(y); return a != null && stampDay(a) === t; })) return true;
   const e = (ls.get("gl.sess", {}) || {})[w + "|" + d]; return !!(e && e.end && stampDay(e.end) === t); };
 const sessPast = (w, d) => { const i = sessIdx(w, d), dt = dateForIndex(i); return !!dt && dt < today0() && !trainedToday(w, d); };
