@@ -1,6 +1,6 @@
 // AF46 Year in Iron, AF47 training type, AF170 next-year goals, AF171 best five of the month, AF173 recap quiz (recap.js).
 // A fixture year: two earlier blocks (D.hist) and weeks 1-3 of this block, with "Done at" stamps, gyms, badges and wearable days.
-// SHOTS=1 also saves a screenshot of every story page at 390 and 1440 wide into the AF build folder.
+// SHOTS=1 also saves a screenshot of every story page at 320, 390 and 1440 wide into the AF build folder.
 const { open } = require("../lib.js"); const fs = require("fs");
 let fail = 0; const ok = (c, m, x) => { console.log((c ? "PASS " : "FAIL ") + m + (x !== undefined ? "  " + JSON.stringify(x) : "")); if (!c) fail++; };
 const SHOT = process.env.SHOTS ? "/mnt/project-files/App fixes/AF build/recap/" : null;
@@ -94,6 +94,7 @@ async function shots(h, kind, tag) {
   ok(/Not this time/.test(q1.t) && /up \d+%/.test(q1.t) && q1.ok === okName && q1.no, "AF173: a wrong pick shows the right lift and its % jump", q1);
   const J = await h.ev(`(() => { const s = recApi.stats(new Date(2026, 0, 1), new Date(2027, 0, 1)); return recApi.jumps(s).map(j => [j.li.k, Math.round(j.p)]); })()`);
   ok(J.length >= 3 && J[0][0] === okName.replace("°)", " deg)") || J[0][0] === okName, "AF173: the right answer is the lift with the biggest jump", J.slice(0, 3));
+  await goTo(h, "cover"); await h.page.waitForTimeout(1000); ok(await h.ev(`document.querySelector(".rc-big").textContent`) === "2026", "the cover shows the year as 2026, not counted up to 2,026", await h.ev(`document.querySelector(".rc-big").textContent`));
   await goTo(h, "total"); ok(await h.ev(`document.querySelector(".rc-big").dataset.n`) === String(expTon), "the count-up runs to the full total (897,600, not 897.6)", await h.ev(`document.querySelector(".rc-big").dataset.n`));
   // keyboard
   await h.page.keyboard.press("ArrowRight"); ok(await h.ev(`recApi.cur.P[recApi.cur.i].id !== "q-jump"`), "Arrow right goes to the next page");
@@ -150,6 +151,24 @@ async function shots(h, kind, tag) {
   await h.ev(`recApi.close(); 1`);
   const bad = await h.ev(`(() => { recApi.open("goals"); const s = document.querySelector('select[data-g="0"]'); s.value = "weeks"; s.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector('input[data-g="0"][data-f="n"]').value = ""; document.querySelector("[data-rcgoals] [type=submit]").click(); const t = document.querySelector(".rc-err").innerText; recApi.close(); return t; })()`);
   ok(/Goal 1: add a number/.test(bad), "AF170: a goal with no number is not saved and says why", bad);
+  // review fixes: a goal value that rounds to 0 is refused (it would show "Done. 0 of 0")
+  const tiny = await h.ev(`(() => { recApi.open("goals"); const s = document.querySelector('select[data-g="0"]'); s.value = "sess"; s.dispatchEvent(new Event("input", { bubbles: true })); const i = document.querySelector('input[data-g="0"][data-f="n"]'); i.value = "0.3"; i.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector("[data-rcgoals] [type=submit]").click(); const t = document.querySelector(".rc-err").innerText; recApi.close(); return { t, g: JSON.stringify(settings.yrGoals[2027]) }; })()`);
+  ok(/Goal 1: add a number above 0/.test(tiny.t) && !/"n":0/.test(tiny.g), "AF170: a goal of 0.3 sessions is refused, not saved as 0 and done", tiny);
+  // review fixes: a lift goal counts any set of a session, not only the session's top set (35 x 5 under a 37.5 x 3 top set)
+  const anyset = await h.ev(`(() => { const y = rows.find(x => keyOf(x) === "Belt squat" && x.week === 3 && loggedSets(x)); if (!y) return "no row"; const was = JSON.stringify(y.s);
+    y.s[0].load = "37.5"; y.s[0].reps = "3"; y.s[1].load = "35"; y.s[1].reps = "5";
+    const r = recApi.gProg({ k: "lift", ex: "Belt squat", kg: 35, r: 5 }, 2027); JSON.parse(was).forEach((z, i) => Object.assign(y.s[i], z)); return r; })()`);
+  ok(anyset && anyset.done === true, "AF170: 35 kg x 5 counts as done when 37.5 x 3 was the top set of the same session", anyset);
+  // review fixes: Mark as done keeps unsaved edits to the other goals
+  const keep = await h.ev(`(() => { recApi.open("goals"); const i = document.querySelector('input[data-g="1"][data-f="n"]'); i.value = "45"; i.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector("[data-rcdone]").click(); const v = (document.querySelector('input[data-g="1"][data-f="n"]') || {}).value; const d = settings.yrGoals[2027][2].done;
+    document.querySelector("[data-rcgoals] [type=submit]").click(); const out = { v, d, saved: settings.yrGoals[2027][1].n, done2: settings.yrGoals[2027][2].done }; recApi.close(); return out; })()`);
+  ok(keep.v === "45" && keep.saved === 45 && keep.done2 === keep.d, "AF170: Mark as done keeps an unsaved edit to another goal, and a later save keeps the done mark", keep);
+  // review fixes: the story title wraps, never cut with an ellipsis
+  const topFit = async () => { const out = []; for (const k of ["year", "five"]) { await h.ev(`recApi.open("${k}"); ${k === "five" ? 'document.querySelector("[data-rcmo=\'-1\']").click();' : ""} 1`);
+    out.push(await h.ev(`(() => { const b = document.querySelector(".rc-top b"), bs = [...document.querySelectorAll(".rc-top .rc-ib")].map(x => Math.round(x.getBoundingClientRect().height)), cs = getComputedStyle(b); return { t: b.textContent, cut: b.scrollWidth > b.clientWidth + 1 || cs.whiteSpace === "nowrap" || (cs.overflow !== "visible" && b.scrollHeight > b.clientHeight + 1), bs }; })()`)); await h.ev(`recApi.close(); 1`); } return out; };
+  const top390 = await topFit();
+  ok(top390.every(x => !x.cut && x.bs.every(n => n === 44)), "390 px: the story titles show in full and the top buttons stay 44 px", top390);
   ok(!h.errs.length, "no page errors", h.errs);
   // screenshots 390
   await shots(h, "year", "390"); await shots(h, "five", "390"); await shots(h, "goals", "390");
@@ -157,7 +176,7 @@ async function shots(h, kind, tag) {
   await h.browser.close();
 
   // ===== 320 px: nothing wider than the screen =====
-  h = await open({ hash: "#progress", now: "2027-01-10T10:00:00", mut, settings: gymsS, ls, vp: [320, 640] });
+  h = await open({ hash: "#progress", now: "2027-01-10T10:00:00", mut, settings: gymsS, ls, vp: [320, 640], dsf: SHOT ? 2 : 1 });
   await h.page.waitForFunction(() => document.querySelector(".rc-entry"), null, { timeout: 15000 }).catch(() => {});
   ok(await h.ev(`(() => { const e = document.querySelector(".rc-entry"), r = e.getBoundingClientRect(); return r.right <= innerWidth && [...e.querySelectorAll("*")].every(x => x.getBoundingClientRect().right <= r.right + 0.5); })()`), "320 px: the Progress card and its buttons fit");
   const wide = [];
@@ -166,7 +185,10 @@ async function shots(h, kind, tag) {
       if (i < n - 1) await h.ev(`document.querySelector("[data-rcgo='1']").click(); 1`); }
     await h.ev(`recApi.close(); 1`); }
   ok(!wide.length, "320 px: no story page is wider than the screen", wide);
+  const top320 = await topFit();
+  ok(top320.every(x => !x.cut && x.bs.every(n => n === 44)), "320 px: the story titles show in full and the top buttons stay 44 px", top320);
   ok(!h.errs.length, "no page errors at 320", h.errs);
+  await shots(h, "year", "320"); await shots(h, "five", "320"); await shots(h, "goals", "320");
   await h.browser.close();
 
   // ===== after the season (1 Mar 2027): a strip at the bottom with the goals line =====

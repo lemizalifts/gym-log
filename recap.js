@@ -52,8 +52,8 @@ function stats(a, b, lite) {   // lite: totals only (the Progress card), no reco
       if (r <= 3) single++; if (r <= 8) low++; else if (r <= 12) mid++; else high++;
       if (grp) groups[grp] = (groups[grp] || 0) + 1; exSets[k] = (exSets[k] || 0) + 1;
       if (pm.as) continue;
-      const L = sLoad(y, z); if (!(L > 0)) continue; const e = e1(L, r), li = lifts.get(k) || { k, y, grp, ss: new Map() }, ps = li.ss.get(sk) || { d, e: 0 };
-      if (e > ps.e) Object.assign(ps, { e, w: L, r, y }); li.ss.set(sk, ps); lifts.set(k, li); }
+      const L = sLoad(y, z); if (!(L > 0)) continue; const e = e1(L, r), li = lifts.get(k) || { k, y, grp, ss: new Map() }, ps = li.ss.get(sk) || { d, e: 0, all: [] };
+      ps.all.push({ w: L, r, y }); if (e > ps.e) Object.assign(ps, { e, w: L, r, y }); li.ss.set(sk, ps); lifts.set(k, li); }
   }
   const S = [...sess.values()].sort((x, y) => x.d - y.d);
   for (const s of S) {   // minutes: the session timer when it ran (this block), else first to last "Done at" stamp + one exercise
@@ -241,8 +241,8 @@ const gLabel = g => g.k === "lift" ? `${nice(g.ex)} ${fmtKg(g.kg)} kg × ${g.r |
 function gProg(g, Y, st) {
   st = st || stats(new Date(Y, 0, 1), new Date(Y + 1, 0, 1));
   if (g.k === "lift") { const li = st.L.filter(l => l.k.toLowerCase() === String(g.ex || "").toLowerCase() || nice(l.k).toLowerCase() === String(g.ex || "").toLowerCase());
-    let best = null; li.forEach(l => l.ss.forEach(p => { if (!best || p.w > best.w || (p.w === best.w && p.r > best.r)) best = p; }));
-    const done = li.some(l => l.ss.some(p => p.w >= g.kg && p.r >= (g.r || 1)));
+    let best = null; li.forEach(l => l.ss.forEach(s => s.all.forEach(p => { if (!best || p.w > best.w || (p.w === best.w && p.r > best.r)) best = p; })));   // every set, not only the top set of a session
+    const done = li.some(l => l.ss.some(s => s.all.some(p => p.w >= g.kg && p.r >= (g.r || 1))));
     return { done, t: best ? `Best so far in ${Y}: ${topTxt(best)}.` : `Not logged in ${Y} yet.`, p: best ? Math.min(1, best.w / g.kg) : 0 }; }
   const have = g.k === "weeks" ? st.wks.length : g.k === "sess" ? st.n : g.k === "ton" ? st.ton / 1000 : 0;
   if (g.k === "text") return { done: !!g.done, t: g.done ? "Marked as done." : "", p: g.done ? 1 : 0 };
@@ -267,7 +267,7 @@ function goalsSave(form) {
   gDraft.forEach((g, i) => { if (!g.k) return; const n = +g.n;
     if (g.k === "lift") { if (!String(g.ex || "").trim() || !(+g.kg > 0)) return err.push(`Goal ${i + 1}: add the exercise and a weight in kg.`); out.push({ k: "lift", ex: String(g.ex).trim().slice(0, 60), kg: +g.kg, r: Math.max(1, Math.round(+g.r || 1)) }); }
     else if (g.k === "text") { if (!String(g.t || "").trim()) return err.push(`Goal ${i + 1}: write the goal.`); out.push({ k: "text", t: String(g.t).trim().slice(0, 80), done: !!g.done }); }
-    else { if (!(n > 0) || (g.k === "weeks" && n > 53)) return err.push(`Goal ${i + 1}: add a number${g.k === "weeks" ? " from 1 to 53" : " above 0"}.`); out.push({ k: g.k, n: Math.round(n) }); } });
+    else { if (!(Math.round(n) >= 1) || (g.k === "weeks" && n > 53)) return err.push(`Goal ${i + 1}: add a number${g.k === "weeks" ? " from 1 to 53" : " above 0"}.`); out.push({ k: g.k, n: Math.round(n) }); } });
   const e = form.querySelector(".rc-err"); if (err.length) { e.textContent = err.join(" "); return false; }
   settings.yrGoals = Object.assign({}, settings.yrGoals, { [Y]: out }); saveSettings(); gDraft = null; return true;
 }
@@ -295,7 +295,7 @@ function pageHTML(p) {
   if (p.ax) x += `<div class="rc-ax">${p.ax.map(a => `<div><p>${a.l.map((l, k) => `<b class="${"HFLS"[a.i] === a.c === !k ? "on" : ""}">${l}</b>`).join("")}</p><i style="--p:${(1 - a.m / 100).toFixed(2)}"></i><small>${esc(a.why)}</small></div>`).join("")}</div>`;
   if (p.goals) x += goalsHTML();
   const list = p.list ? `<ol class="rc-list">${p.list.map((r, i) => `<li${p.rc ? ` style="--rc:${p.rc[i]}"` : ""}><b>${esc(r[0])}</b><span>${esc(r[1])}</span></li>`).join("")}</ol>` : "";
-  const bigN = /^[\d,]+$/.test(p.big || "") ? ` data-n="${p.big.replace(/,/g, "")}"` : "";
+  const bigN = p.id !== "cover" && /^[\d,]+$/.test(p.big || "") ? ` data-n="${p.big.replace(/,/g, "")}"` : "";
   return `<section class="rc-pg rc-${p.c}" style="${bg ? `--pb:${bg};--pi:${ink}` : ""}" data-id="${p.id}">
     <p class="rc-k">${esc(p.k)}</p>${p.big ? `<h2 class="rc-big${p.big.length > 12 || (!/[\d ]/.test(p.big) && p.big.length > 6) ? " long" : ""}"${bigN}>${esc(p.big)}</h2>` : ""}${p.u ? `<p class="rc-u">${esc(p.u)}</p>` : ""}
     ${q ? `<h2 class="rc-qh">${esc(p.l)}</h2>` : `<p class="rc-l">${esc(p.l)}</p>`}${list}${x}</section>`;
@@ -317,7 +317,7 @@ document.addEventListener("click", ev => {
   if (g) return go(+g.dataset.rcgo);
   if (q) { const p = cur.P[cur.i]; if (!cur.ans[p.id]) { cur.ans[p.id] = q.dataset.rcq; draw(); const a = $("rcap").querySelector(".rc-ans"); if (a) { a.tabIndex = -1; a.focus(); } } return; }
   if (mo) { bfMonth = new Date(bfMonth.getFullYear(), bfMonth.getMonth() + +mo.dataset.rcmo, 1); const r = bestFive(bfMonth); Object.assign(cur, { P: r.P, i: 0, title: "Best five of " + r.M }); $("rcap").setAttribute("aria-label", cur.title); draw(); return; }
-  if (dn) { const Y = goalYr(), gs = goalsOf(Y), i = +dn.dataset.rcdone; if (gs[i]) { gs[i].done = !gs[i].done; settings.yrGoals = Object.assign({}, settings.yrGoals, { [Y]: gs }); saveSettings(); gDraft = null; draw(); } return; }
+  if (dn) { const Y = goalYr(), gs = goalsOf(Y), i = +dn.dataset.rcdone; if (gs[i]) { gs[i].done = !gs[i].done; settings.yrGoals = Object.assign({}, settings.yrGoals, { [Y]: gs }); saveSettings(); if (gDraft && gDraft[i] && gDraft[i].k === "text") gDraft[i].done = gs[i].done; draw(); } return; }   // keep unsaved edits to the other goals
   // a tap on the page itself: left third goes back, the rest goes on (as in other story viewers)
   if (t.closest("button, a, input, select, label, textarea, form, .rc-top, .rc-nav")) return;
   const st = t.closest("[data-rcstage]"); if (!st) return; const r = st.getBoundingClientRect(); go(ev.clientX - r.left < r.width / 3 ? -1 : 1);
@@ -385,7 +385,7 @@ function css() {
 .rc-frame{position:relative;display:flex;flex-direction:column;width:100%;max-width:520px;height:100%;padding:calc(env(safe-area-inset-top) + 10px) 0 calc(env(safe-area-inset-bottom) + 10px)}
 @media (min-width:700px){.rc{background:color-mix(in srgb,var(--bg) 70%,#000);align-items:center}.rc-frame{height:min(100%,900px);max-width:min(506px,calc((100vh - 40px) * .5625 + 60px));background:var(--bg);border:2px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:6px 6px 0 var(--shadow)}}
 .rc-seg{display:flex;gap:4px;padding:0 14px}.rc-seg i{flex:1;height:4px;border-radius:2px;background:var(--rule)}.rc-seg i.done,.rc-seg i.on{background:var(--ink)}
-.rc-top{display:flex;align-items:center;gap:8px;padding:8px 14px}.rc-top b{flex:1;min-width:0;font:700 13px 'Space Mono',monospace;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rc-pos{font-size:13px;color:var(--mut);white-space:nowrap}
+.rc-top{display:flex;align-items:center;gap:8px;padding:8px 14px}.rc-top b{flex:1;min-width:0;font:700 13px/1.25 'Space Mono',monospace;text-transform:uppercase;overflow-wrap:anywhere}.rc-pos{font-size:13px;color:var(--mut);white-space:nowrap}
 .rc-ib{width:44px;height:44px;flex:none;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:18px;display:grid;place-items:center;padding:0}.rc-ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rc-stage{flex:1;min-height:0;overflow-y:auto;padding:0 14px;display:flex}
 .rc-pg{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:22px 20px;border-radius:12px;background:var(--pb,var(--card));color:var(--pi,var(--ink));border:2px solid var(--line);min-height:100%;height:max-content;box-sizing:border-box}
