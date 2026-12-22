@@ -14,7 +14,7 @@ const run = async (L, reps, top, act) => { const h = await open({ now: "2026-12-
 (async () => {
   let a = await run(100, 15); check("no top set: the coach adds load", a.load > 100 && !a.top && !/Heaviest setting/.test(a.card), a);
   a = await run(100, 15, null, "100"); check("typing 100 in the machine setup's Heaviest field: the coach holds 100 and adds reps", r0 && a.top && a.load === 100 && a.reps === 16 && a.t === 1 && Object.values(a.mtop)[0] === 100 && /Heaviest setting: 100 kg/.test(a.card) && /add reps, up to 30/.test(a.card) && !a.errs.length, a);
-  check("the evidence chip names book section 1.4", a.ev === "1.4" && /Book 1\.4/.test(a.card), a.card.slice(0, 300));
+  check("the evidence chip names book section 1.4", a.ev === "1.4" && /Research · grade/.test(a.card), a.card.slice(0, 300));
   a = await run(100, 29, 100); check("29 reps: target 30, not more", a.reps === 30 && /add reps/.test(a.why), a);
   a = await run(100, 30, 100); check("30 reps reached: slow lowering and a pause in the stretch", a.load === 100 && /lower over 3 s and pause 2 s/.test(a.why), a);
   a = await run(100, 15, 100, ""); check("clearing the field removes the top and the coach adds load again", !a.top && a.load > 100 && !Object.keys(a.mtop).length, a);

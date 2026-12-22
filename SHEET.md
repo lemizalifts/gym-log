@@ -72,7 +72,7 @@ Header row 5. Data starts on row 6.
 | E | Phase | formula |
 | F | Plan session | input |
 | G | Session done | input |
-| H | Low-priority day (Y) | input |
+| H | Short session (Y) | input |
 | I | BW morning kg | input |
 | J | BW 7-day avg | formula |
 | K | Calories kcal | input |
