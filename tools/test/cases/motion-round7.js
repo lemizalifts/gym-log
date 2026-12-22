@@ -87,7 +87,8 @@ const today = 'week = planFor(today0()).week; day = planFor(today0()).code; curE
 
   /* RW98 + RW99 */
   h = await open({ now: "2027-01-06T09:00:00", hash: "#progress/body", mut: body, settings: { source: "Whoop" } });
-  await h.page.waitForTimeout(300);
+  /* the band animation starts when the chart scrolls into view (moSeen, an IntersectionObserver) and runs 1.2 s: wait for it to start, not a fixed 300 ms (failed under CI load, PR 382) */
+  await h.page.waitForFunction(() => { const b = document.querySelector('svg.chart[aria-label="Body weight chart"] .mo-wband'); return b && b.getAnimations().length > 0; }, null, { timeout: 5000 }).catch(() => {});
   const bw = await h.page.evaluate(() => { const s = document.querySelector('svg.chart[aria-label="Body weight chart"]'), sec = s.closest("section");
     return { lab: [...s.querySelectorAll(".mo-endl")].map(t => t.textContent), band: !!s.querySelector(".mo-wband"), bandA: s.querySelector(".mo-wband").getAnimations().length, hint: sec.querySelector(".hint").textContent,
       sl: [...document.querySelectorAll('svg.chart[aria-label="Sleep against HRV"] .mo-endl')].map(t => t.textContent), slh: document.querySelector('svg.chart[aria-label="Sleep against HRV"]')?.closest("section").textContent || "",
