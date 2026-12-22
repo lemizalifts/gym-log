@@ -1,10 +1,13 @@
 // Network first for the app files (so updates show at once), cache as the fallback when offline.
-const CACHE = "gymnut-v317";
+const CACHE = "gymnut-v321";
 const SHELL = ["./", "./index.html", "./app.css", "./desktop.css", "./app.js", "./body.js", "./exercises.js", "./standards.js", "./rules.js", "./comp.js", "./gem.js", "./pfx.js", "./facts.js", "./obpc.js", "./prog.js", "./tt.js", "./fr.js", "./recap.js", "./config.js", "./patch-notes.json", "./guides.json", "./evb.json", "./icons/body-type.svg", "./manifest.webmanifest",
   "./icons/apple-touch-icon.png", "./icons/favicon-32.png", "./icons/mark.svg", "./icons/lockup.svg", "./icons/icon-192.png", "./fonts/barlow-condensed-latin-600-normal.woff2",
   "./fonts/barlow-condensed-latin-700-normal.woff2", "./fonts/inter-latin-400-normal.woff2",
   "./fonts/inter-latin-500-normal.woff2", "./fonts/inter-latin-600-normal.woff2", "./fonts/dela-gothic-one-latin-400-normal.woff2", "./fonts/space-mono-latin-700-normal.woff2"];
-self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())); });
+// install checks each file like a normal fetch (ours, below): a new version installed on a Wi-Fi login page fails and the
+// working version stays, instead of a copy made of login pages.
+self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => fetch(new Request(u, { cache: "reload" }))
+  .then(r => ours(new URL(u, location.href), r).then(ok => { if (!ok) throw new Error("not an app file: " + u); return c.put(u, r); }))))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 // SC1: on weak signal a request can hang for a long time before it fails. After 2.5 seconds the phone's copy is used;
 // the network request goes on in the background and updates the copy for the next open.
@@ -13,12 +16,23 @@ self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Pr
 const WAIT_MS = 2500, SLOW_MS = 30000; let slowUntil = 0;
 // Only a page open falls back to index.html: a missing script answered with HTML runs as broken JavaScript.
 const fromCache = req => caches.match(req).then(r => r || caches.match(req, { ignoreSearch: true })).then(r => r || (req.mode === "navigate" ? caches.match("./index.html") : Response.error()));
+const ours = (u, r) => {
+  if (!r.ok || r.redirected) return Promise.resolve(false);
+  const html = /text\/html/.test(r.headers.get("content-type") || ""), p = u.pathname;
+  if (/\/$|\/index\.html$/.test(p)) return html ? r.clone().text().then(t => /src="app\.js/.test(t), () => false) : Promise.resolve(false);
+  return Promise.resolve(!html || /\.html$/.test(p));
+};
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin) return;
   // x=<time> URLs (switches.json) are not stored: each would add one more cache entry per open.
   // cache: "no-cache" asks GitHub if the file changed (GitHub otherwise lets phones keep files for 10 min).
-  const net = fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" }).then(r => { if (r.ok && !u.searchParams.has("x")) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); } return r; });
+  // A Wi-Fi login page (captive portal) or a host error page can answer any file with 200 HTML. It is never stored over an
+  // app file, or the app would not open offline later; the stored copy is used instead. The app page must hold app.js.
+  const net = fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" }).then(r => ours(u, r).then(ok => {
+    if (ok && !u.searchParams.has("x")) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); }
+    return ok ? r : caches.match(e.request, { ignoreSearch: !u.searchParams.has("v") }).then(c => c || (e.request.mode === "navigate" ? caches.match("./index.html") : null)).then(c => c || r);
+  }));
   e.waitUntil(net.catch(() => {}));
   e.respondWith(new Promise(done => {
     let over = false;
