@@ -87,7 +87,8 @@ const today = 'week = planFor(today0()).week; day = planFor(today0()).code; curE
 
   /* RW98 + RW99 */
   h = await open({ now: "2027-01-06T09:00:00", hash: "#progress/body", mut: body, settings: { source: "Whoop" } });
-  await h.page.waitForTimeout(300);
+  /* the band animation starts when the chart scrolls into view (moSeen, an IntersectionObserver) and runs 1.2 s: wait for it to start, not a fixed 300 ms (failed under CI load, PR 382) */
+  await h.page.waitForFunction(() => { const b = document.querySelector('svg.chart[aria-label="Body weight chart"] .mo-wband'); return b && b.getAnimations().length > 0; }, null, { timeout: 5000 }).catch(() => {});
   const bw = await h.page.evaluate(() => { const s = document.querySelector('svg.chart[aria-label="Body weight chart"]'), sec = s.closest("section");
     return { lab: [...s.querySelectorAll(".mo-endl")].map(t => t.textContent), band: !!s.querySelector(".mo-wband"), bandA: s.querySelector(".mo-wband").getAnimations().length, hint: sec.querySelector(".hint").textContent,
       sl: [...document.querySelectorAll('svg.chart[aria-label="Sleep against HRV"] .mo-endl')].map(t => t.textContent), slh: document.querySelector('svg.chart[aria-label="Sleep against HRV"]')?.closest("section").textContent || "",
@@ -155,7 +156,7 @@ const today = 'week = planFor(today0()).week; day = planFor(today0()).code; curE
   await h.ev(today); await h.page.waitForTimeout(300);
   check("RW95 yesterday's guest: no column, and the phone copy is removed", await h.page.evaluate(() => !document.querySelector(".mo-gstc")) && await h.ev('ls.get("gl.guest", null) === null'));
   await h.ev('ls.set("gl.guest", { day: isoDay(today0()), name: "Sam", r: { "9|0": "12" } }); 1');
-  check("RW95 the export file leaves the guest out", await h.ev('!("gl.guest" in exportData().phone) && !JSON.stringify(exportData().phone).includes("Sam")'));
+  check("RW95 the export file leaves the guest out", await h.imp('!("gl.guest" in exportData().phone) && !JSON.stringify(exportData().phone).includes("Sam")'));
   // the initial is the first character, also outside the Basic Multilingual Plane
   await h.ev('ls.set("gl.guest", { day: isoDay(today0()), name: "\u{1D49C}va", r: {} }); render(); 1'); await h.page.waitForTimeout(200);
   check("RW95 the initial is a whole character", await h.page.evaluate(() => (document.querySelector("#top .mo-gstini") || {}).textContent === "\u{1D49C}"));

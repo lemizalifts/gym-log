@@ -7,7 +7,7 @@
    Storage: settings.ttBody, settings.ttIron, settings.ttGrind (small, synced to the "App settings" tab). Runs and
    conditioning sessions are rows of the Cardio tab, with the extra fields as JSON in column K ("More"). */
 "use strict";
-window.GN_TT_V = "1.276.6";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_TT_V = "1.286.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_TT = A => {
   const { $, esc, num, settings, dayMs, today0, isoDay, fmtDate } = A;
   const S = () => settings, save = () => A.saveSettings(), D = () => A.D(), go = () => A.render();
@@ -17,7 +17,19 @@ window.GN_TT = A => {
   const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const mmss = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
-  const parseTime = v => { const p = String(v || "").trim().split(":").map(Number); if (!p.length || p.some(x => !isFinite(x) || x < 0)) return 0; return p.reduce((a, x) => a * 60 + x, 0) * (p.length === 1 ? 60 : 1); };
+  // Typed numbers (hunt 22 Dec, codes U1 C4 T1 T60): a field takes only a number in its own form. "8,8,8", "I ran about 5k, maybe 6",
+  // "-20", "3O" (letter O) or "l5" give no number, so the form asks again instead of saving 8.88, 5.6, -20, 3 or 5.
+  // Time: "25:30", "1:02:03", "30", "30.5" or "30 min" (one number = minutes); every part after the first is under 60.
+  const parseTime = v => { const s = String(v ?? "").trim().replace(/ *(min|mins|minutes)$/i, ""); if (s.length > 20 || /^\d+[.,]\d\d$/.test(s)) return 0;   // "7.30" is a time typed with a dot: asked again, never 7.3 minutes
+    if (/^\d+([.,]\d+)?$/.test(s)) return Math.round(parseFloat(s.replace(",", ".")) * 60);
+    if (!/^\d+(:\d{1,2}){1,2}$/.test(s)) return 0; const p = s.split(":").map(Number); if (p.slice(1).some(x => x >= 60)) return 0;
+    return p.reduce((a, x) => a * 60 + x, 0); };
+  const intIn = (v, max) => { const s = String(v ?? "").trim().slice(0, 20); return /^\d+$/.test(s) && +s <= max ? +s : null; };   // a whole number from 0 to max
+  const decIn = (v, unit) => { const s = String(v ?? "").trim().toLowerCase().slice(0, 20).replace(new RegExp(" *(" + unit + ")$"), ""); return /^\d+([.,]\d+)?$/.test(s) ? parseFloat(s.replace(",", ".")) : null; };
+  const secIn = v => { const s = String(v ?? "").trim().slice(0, 20).replace(/ *(s|sec|secs|seconds)$/i, ""); if (/^\d+:\d{2}$/.test(s)) { const [m, x] = s.split(":").map(Number); return x < 60 ? m * 60 + x : null; } return intIn(s, 9999); };
+  const kmIn = v => { const s = String(v ?? "").trim().toLowerCase().slice(0, 20), m = s.match(/^(\d+(?:[.,]\d+)?) *(km|k|m|mi|miles?)?$/); if (!m) return null; const x = parseFloat(m[1].replace(",", "."));
+    return m[2] === "m" ? x / 1000 : /^mi/.test(m[2] || "") ? Math.round(x * 1609.344) / 1000 : x; };
+  const minsIn = A.minsIn;   // "1:30" and "1h 30" are 90 minutes, never 130 (app.js)
   const chips = (key, opts, cur, multi) => `<div class="chips tt-ch" data-tt-ch="${key}"${multi ? ' data-multi="1"' : ""}>${opts.map(([v, l, dis]) => `<button type="button" data-v="${esc(v)}" class="${(multi ? (cur || []).includes(v) : String(cur) === String(v)) ? "on" : ""}"${dis ? " disabled" : ""} aria-pressed="${multi ? (cur || []).includes(v) : String(cur) === String(v)}">${l}</button>`).join("")}</div>`;
   const card = (cls, h) => `<section class="card tt ${cls}">${h}</section>`;
   // G7: effort words with the talk test, no heart rate zones
@@ -36,7 +48,7 @@ window.GN_TT = A => {
     if (navigator.onLine) { let ok = false; try { await Promise.race([Promise.resolve(A.loadCardio()).then(() => { ok = true; }), new Promise(r => setTimeout(r, 4000))]); } catch (e) { ok = true; }
       if (!ok) { A.quickMsg("Your Cardio tab is slow to load, so nothing was saved yet. Try again in a moment."); return false; } }   // a guessed row number could write over a session another device saved   // #358: the row number comes from the sheet, so a session another device saved is not written over
     try { await A.cardioTab(); } catch (e) { A.quickMsg("Could not make the Cardio tab. Try again when you are online."); return false; }
-    const C = D().cardio = D().cardio || []; C.push(row); const n = C.length + 1;
+    const C = D().cardio = D().cardio || []; C.push(row); const n = C.length + 1; A.ls.set("gl.cache", D());   // kept on the phone at once, so the next row number is right after a reload
     A.enqueue([{ range: "Cardio!G1:K1", values: [A.CARDIO_HEAD.slice(6)] }, { range: `Cardio!A${n}:K${n}`, values: [row] }]);
     return true;
   }
@@ -86,7 +98,7 @@ window.GN_TT = A => {
   }
   const weekStrip = days => `<div class="tt-wk" role="list" aria-label="This week">${days.map(d => { const now = d.iso === iso(today0()), parts = [];
       const rd = (S().styles || []).includes("iron") && ironSet() && (I().race || {}).d, toRace = rd ? daysBetween(d.iso, rd) : -1;
-      if (d.lift) parts.push(`<span class="l">Lift${d.lift.legs ? (toRace >= 0 && toRace <= 3 ? " (upper body)" : " (legs)") : ""}</span>`);   // race week: no heavy legs in the last 72 h
+      if (d.lift) parts.push(`<span class="l">Lift${d.lift.legs ? (rd && !raceLegs(I().race.dist, toRace) ? " (upper body)" : " (legs)") : ""}</span>`);   // race week: no heavy legs in the last 72 h
       if (toRace === 0) parts.push(`<span class="r h">Race</span>`);
       d.runs.forEach(r => parts.push(`<span class="r${r.hard ? " h" : ""}">${esc(r.kind)} ${r.min}′</span>`));
       if (d.grind) parts.push(`<span class="g${d.grind.hard ? " h" : ""}">Grind ${d.grind.min}′</span>`);
@@ -296,7 +308,7 @@ window.GN_TT = A => {
   const LOAD_RE = { dbt: /thruster|front squat/i, gob: /goblet|squat/i, kbs: /swing|deadlift/i, dbr: /row/i, dbp: /overhead press|shoulder press|push press/i, dl: /deadlift/i, pc: /clean/i };
   const G = () => S().ttGrind || {};
   const grindSet = () => !!G().set;
-  const gWeek = () => G().start ? Math.floor(daysBetween(G().start, iso(monOf(today0()))) / 7) + 1 : 1;
+  const gWeek = () => G().start ? Math.max(1, Math.floor(daysBetween(G().start, iso(monOf(today0()))) / 7) + 1) : 1;   // a start date ahead of this phone's clock (set on another device) is week 1, not week -2
   const slowStart = () => { const a = A.ageNow(), h = num(S().height), w = num(S().weight); return a >= 60 || (h > 100 && w && w / ((h / 100) ** 2) >= 30) || S().experience === "start" || !!G().unfit; };
   const foundWeeks = () => slowStart() ? 8 : 4;
   const kitOk = id => { const k = MV[id][5], g = G(); if (!k) return true; if (k === "bar") return g.pull === "1-4" || g.pull === "5+"; return (g.eq || []).includes(k); };
@@ -308,11 +320,12 @@ window.GN_TT = A => {
     return true;
   }
   const swapOf = id => { let k = id; for (let n = 0; n < 3 && !allowed(k); n++) k = MV[k][6] || k; return allowed(k) ? k : ""; };
+  const HEAVY = ["pull", "kip", "dl", "pc", "dbp"];
   // stations: one for legs, one push, one pull or hinge, one core and one engine move, from the kit the person has
   const ROLES = [["legs", ["gob", "dbt", "sq", "lu", "stp"]], ["push", ["kpu", "pu", "dbp"]], ["pull", ["dbr", "kbs", "pull", "dl"]], ["core", ["su", "pl", "mc"]], ["engine", ["row", "bike", "sbp", "sj", "bp", "jj"]], ["legs2", ["lu", "sq", "stp", "kbs"]]];
   function stations(n, seed) {
     const out = [];
-    for (const [, ids] of ROLES) { if (out.length >= n) break; const ok = ids.map(swapOf).filter((k, i, a) => k && a.indexOf(k) === i && !out.includes(k)); if (ok.length) out.push(ok[seed % ok.length]); }
+    for (const [, ids] of ROLES) { if (out.length >= n) break; const ok = ids.map(swapOf).filter((k, i, a) => k && a.indexOf(k) === i && !out.includes(k)); if (ok.length) out.push(ok[(seed % ok.length + ok.length) % ok.length]); }
     return out;
   }
   function grindLvl() {   // one step a week (3.3): +1 round, then rest -5 s, then load +2.5-5%, then harder scaling; every 4th week holds
@@ -347,8 +360,9 @@ window.GN_TT = A => {
       const one = s.rounds * (s.work + s.rest) - s.rest; s.sets = Math.max(2, Math.min(6, Math.floor((mins * 60 - 10 * 60 + s.setRest) / (one + s.setRest)) + (lv.r || 0) - 1)); }
     if (s.fmt === "emom") { const oly = ids.includes("pc"); s.every = oly ? 120 : 60; s.rounds = Math.max(8, Math.min(24, Math.floor((mins - 8) * 60 / s.every)) + 2 * (lv.r || 0)); }
     if (s.fmt === "amrap") s.cap = Math.max(8, Math.min(20, mins - 10 + 2 * (lv.r || 0))) * 60;
-    if (s.fmt === "lad") { s.cap = Math.min(20, mins - 10) * 60; s.st = ids.slice(0, 3); }
+    if (s.fmt === "lad") { s.cap = Math.min(20, mins - 10) * 60; s.st = ids.filter(id => !HEAVY.includes(id)).slice(0, 3); }
     if (s.fmt === "chip") s.cap = Math.min(20, mins - 10) * 60;
+    if (s.fmt === "chip" || s.fmt === "amrap") s.st = s.st.filter(id => !HEAVY.includes(id));   // TT 3.6 rule 7: pull-ups, deadlifts, cleans and overhead presses go in EMOM or intervals, never in rounds against the clock (the ladder filters above)
     s.hard = !!hard || s.fmt === "chip";
     s.hardMin = s.fmt === "int" ? s.sets * s.rounds * s.work / 60 : s.fmt === "emom" ? s.rounds * 0.5 : s.cap / 60;
     return s;
@@ -359,6 +373,8 @@ window.GN_TT = A => {
     const cap = !m || m.n < 2 ? Math.floor(50 / Math.max(1, passes)) : Math.floor(50 / Math.max(1, passes) * Math.pow(1.25, Math.max(0, Math.floor(daysBetween(m.d, iso(today0())) / 7))));
     return Math.max(1, Math.min(amount, cap));
   }
+  // intervals: as many reps as good form allows, inside the entry cap (TT 3.6 rule 2); a cap of 100 or more reps a round does not bind
+  const intCap = (id, sets) => { const c = capReps(id, 999, sets); return c < 100 ? `as many as you can with good form, up to ${c} reps` : "as many as you can with good form"; };
   function loadFor(id, lv) {
     if (!MV[id][5] || MV[id][5] === "mach" || MV[id][5] === "bar") return "";
     const re = LOAD_RE[id], e1 = re ? e1Find(re) : 0;
@@ -368,19 +384,21 @@ window.GN_TT = A => {
   }
   function session(wk, n, soft) {   // the session as the timer runs it, with amounts, loads, entry caps and the deload; soft = the planner had no room for a Hard day (G2)
     const lv = grindLvl(), s = baseSession(wk, n, lv), g = G(), deload = g.deload === iso(monOf(today0()));
-    if (soft && s.hard) { s.fmt = "amrap"; s.ladder = null; s.hard = false; s.cap = Math.min(s.cap || 900, 900); }
+    if (soft && s.hard) { s.fmt = "amrap"; s.ladder = null; s.hard = false; s.cap = Math.min(s.cap || 900, 900); s.st = s.st.filter(id => !HEAVY.includes(id)); }
+    const first = n === 0 && wk <= foundWeeks() && !grinds().some(x => x.src === "app" && !x.bench);   // TT 3.6 rule 1: the first Foundations session has half the planned rounds
+    if (first) { if (s.fmt === "int") s.sets = Math.max(1, Math.round(s.sets / 2)); if (s.fmt === "emom") s.rounds = Math.max(4, Math.round(s.rounds / 2)); }
     if (deload) { if (s.fmt === "int") s.sets = Math.max(1, Math.round(s.sets / 2)); if (s.fmt === "emom") s.rounds = Math.max(4, Math.round(s.rounds / 2)); if (s.cap) s.cap = Math.round(s.cap / 2 / 60) * 60; }
     if (ill() || (g.hurt && daysBetween(g.hurt, iso(today0())) <= 7 && (g.hurtN || 0) < 2)) { s.easy = true; s.hard = false; if (s.fmt === "lad") { s.fmt = "emom"; s.every = 60; s.rounds = 10; s.cap = 0; s.ladder = null; } if (s.fmt === "int") s.sets = Math.max(1, Math.round(s.sets / 2)); if (s.fmt === "amrap") s.cap = Math.round(s.cap / 2 / 60) * 60 || 300; }   // G5: Easy and shorter
     const passes = s.fmt === "int" ? s.sets : s.fmt === "emom" ? Math.ceil(s.rounds / s.st.length) : s.fmt === "lad" ? 1 : 4;
     s.st = s.st.map(id => { const m = MV[id], amt = s.fmt === "lad" ? null : m[1] === "s" ? null : capReps(id, s.fmt === "emom" && MV[id][8] ? 3 : m[2], passes);
-      return { id, n: m[0], a: s.fmt === "int" ? (m[1] === "s" ? `${s.work} s` : "as many as you can with good form") : s.fmt === "lad" ? `${s.ladder.join("-")} reps` : m[1] === "s" ? `${m[2]} s` : `${amt}${m[1] === "cal" ? " cal" : ""}`, kg: loadFor(id, lv), legs: !!m[3], amt }; });
+      return { id, n: m[0], a: s.fmt === "int" ? (m[1] === "s" ? `${s.work} s` : intCap(id, s.sets)) : s.fmt === "lad" ? `${s.ladder.join("-")} reps` : m[1] === "s" ? `${m[2]} s` : `${amt}${m[1] === "cal" ? " cal" : ""}`, kg: loadFor(id, lv), legs: !!m[3], amt }; });
     s.id = [s.fmt, s.work, s.rest, s.every, s.cap / 60, s.st.map(x => x.id).join("+")].join("|");   // the workout's id: repeats compare only within it (3.4)
     s.min = Math.round((totalSec(s) + 8 * 60) / 60);
     return s;
   }
   const sessTitle = s => s.fmt === "int" ? `${plural(s.sets, "round")}, ${s.work}/${s.rest}, ${Math.round(totalSec(s) / 60)} min` : s.fmt === "emom" ? `${s.every === 60 ? "EMOM" : "E2MOM"} ${Math.round(totalSec(s) / 60)} min` : s.fmt === "amrap" ? `AMRAP ${s.cap / 60} min` : `For time, ${s.ladder ? s.ladder.join("-") : ""} ladder, ${s.cap / 60} min cap`;
   // 3 fixed in-app benchmarks (3.5), low skill; a scaling change starts a new line
-  const BENCH = { amrap12: ["12-min AMRAP", "10 air squats, 10 push-ups (or knee push-ups), 10 sit-ups, then 200 m row or 15 cal bike (or 10 reverse lunges)", 0.08], row2k: ["2 km row or 5 km bike", "As fast as you can hold, one go", 0.04], burp3: ["3-min burpees", "Count every rep in 3 minutes (step-back burpees with no-jump on)", 0.08] };
+  const BENCH = { amrap12: ["12-min AMRAP", "10 air squats, 10 push-ups (or knee push-ups), 10 sit-ups, then 200 m row or 15 cal bike (or 10 reverse lunges)", 0.13], row2k: ["2 km row or 5 km bike", "As fast as you can hold, one go", 0.04], burp3: ["3-min burpees", "Count every rep in 3 minutes (step-back burpees with no-jump on)", 0.13] };   // real change: 13% (TT 3.5, audit 22 Dec; Engel 2019), 4% for the row
   const benches = () => grinds().filter(x => x.bench);
   function benchDue() {
     if (gWeek() <= foundWeeks()) return null; const b = benches(), t = iso(today0());
@@ -406,22 +424,41 @@ window.GN_TT = A => {
   /* ================= Timer UI ================= */
   let T = null;   // the running timer
   function wake(on) { try { if (on && navigator.wakeLock) navigator.wakeLock.request("screen").then(l => { if (T) T.lock = l; }, () => {}); else if (T && T.lock) T.lock.release(); } catch (e) {} }
+  // The running timer is kept on the phone, so a reload, a closed app or a phone that drops the app in the background goes on
+  // where it was, with the time it was away counted (hunt 22 Dec, U7 T44). Hold timers fill an input on the page, so they are not kept.
+  const KEEP = "gl.ttT";
+  const keep = () => { if (T && !T.o.hold) { T.sv = Date.now(); const { iv, lock, ...k } = T; A.ls.set(KEEP, k); } };   // A.ls: practice mode keeps it in memory only
+  const unkeep = () => A.ls.del(KEEP);
+  function timerEl() { let el = $("tttimer"); if (!el) { el = document.createElement("div"); el.id = "tttimer"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Round timer"); document.body.append(el); }
+    el.style.setProperty("--tc", T.tc); el.hidden = false; return el; }
   function timerOpen(s, o = {}) {
     A.audioInit(); const sg = segs(s, o);
-    T = { s, sg, i: 0, left: sg[0].t, el: 0, plus: 0, rung: 0, chip: 0, paused: false, t0: Date.now(), work: 0, o, last: Date.now() };
-    let el = $("tttimer"); if (!el) { el = document.createElement("div"); el.id = "tttimer"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Round timer"); document.body.append(el); }
-    el.style.setProperty("--tc", A.trType()[3]); el.hidden = false; wake(true); tDraw(); T.iv = setInterval(tTick, 250);
+    T = { s, sg, i: 0, left: sg[0].t, el: 0, plus: 0, rung: 0, chip: 0, paused: false, t0: Date.now(), work: 0, o, last: Date.now(), tc: A.trType()[3] };
+    timerEl(); wake(true); tDraw(); T.iv = setInterval(tTick, 250); keep();
+  }
+  function timerBack() {   // once, when tt.js loads: a kept timer from the last 7 days opens again
+    const k = A.ls.get(KEEP, null); if (A.ls.get("gl.cview")) return;   // coach view: the coach's own timer waits until they are back on their own sheet
+    if (!k || !k.o || !k.s || !Array.isArray(k.s.st) || !Array.isArray(k.sg) || !k.sg.length || !(Date.now() - k.t0 < 7 * dayMs && Date.now() >= k.t0)) return unkeep();
+    try { T = k; timerEl(); if (T.res) return tResult(); wake(true); tTick(); if (T && !T.res) { tDraw(); T.iv = setInterval(tTick, 250); } }
+    catch (e) { if (T) clearInterval(T.iv); T = null; unkeep(); const el = $("tttimer"); if (el) { el.hidden = true; el.innerHTML = ""; } }   // a kept timer this version cannot draw is dropped, never a blank screen on every open
   }
   const cue = (n) => { A.beep(); try { navigator.vibrate && navigator.vibrate(n ? 120 : 300); } catch (e) {} };
   function tTick() {
-    if (!T || T.paused) { if (T) T.last = Date.now(); return; }
-    const now = Date.now(), dt = (now - T.last) / 1000; T.last = now; const g = T.sg[T.i]; if (!g) return;
-    const before = Math.ceil(T.left); T.left -= dt; T.el += dt; if (!["ready", "warm", "cool"].includes(g.k)) T.mainEl = (T.mainEl || 0) + dt; if (g.k === "work" || ["amrap", "ft", "lad", "chip"].includes(g.k)) T.work += dt;
-    const after = Math.ceil(T.left); if (after !== before && after <= 3 && after > 0) cue(1);
-    while (T && T.left <= 0) { const o = -T.left, k = T.sg[T.i].k; if (["ft", "lad", "chip"].includes(k)) T.capHit = true; nextSeg(); if (T && !T.res) T.left -= o; else return; }   // a locked phone catches up: the time over runs into the next parts
-    tDraw(true);
+    if (!T || T.res) return; const now = Date.now(); let dt = (now - T.last) / 1000; T.last = now;
+    if (T.paused || !(dt > 0)) return;   // a clock set back (by hand, or a network time fix) gives a step below 0: the timer waits, it never adds time back
+    const away = dt > 2, i0 = T.i;   // the app was asleep (locked phone, closed app): catch up quietly, then one cue, not one for every part passed
+    while (T && !T.res && dt > 0) {
+      const g = T.sg[T.i]; if (!g) return; const use = Math.min(dt, Math.max(0, T.left)), before = Math.ceil(T.left);
+      T.left -= use; T.el += use; dt -= use;
+      if (!["ready", "warm", "cool"].includes(g.k)) T.mainEl = (T.mainEl || 0) + use;
+      if (g.k === "work" || ["amrap", "ft", "lad", "chip"].includes(g.k)) T.work += use;   // only the seconds inside a work part count as work, also across a lock
+      const after = Math.ceil(T.left); if (!away && after !== before && after <= 3 && after > 0) cue(1);
+      if (T.left > 0) break; if (["ft", "lad", "chip"].includes(g.k)) T.capHit = true; nextSeg(away);
+    }
+    if (!T || T.res) return; if (away && T.i !== i0) cue(0);
+    tDraw(T.i === i0); if (T.i !== i0 || now - (T.sv || 0) > 5000) keep();   // kept after the catch-up too, so a close right after it loses nothing
   }
-  function nextSeg() { if (!T) return; T.i++; cue(0); if (T.i >= T.sg.length || (T.o.endMain && T.sg[T.i].k === "cool")) return tDone(); T.left = T.sg[T.i].t; tDraw(); }
+  function nextSeg(quiet) { if (!T) return; T.i++; if (!quiet) cue(0); if (T.i >= T.sg.length || (T.o.endMain && T.sg[T.i].k === "cool")) return tDone(); T.left = T.sg[T.i].t; if (!quiet) tDraw(); keep(); }
   function tDraw(soft) {
     const el = $("tttimer"); if (!el || !T) return; const g = T.sg[T.i], nx = T.sg.slice(T.i + 1).find(z => z.k === "work" || z.k === "warm" || z.k === "cool" || ["amrap", "ft", "lad", "chip"].includes(z.k));
     const totLeft = T.sg.slice(T.i + 1).reduce((a, z) => a + z.t, 0) + Math.max(0, T.left), up = ["ft", "lad", "chip"].includes(g.k);
@@ -446,12 +483,15 @@ window.GN_TT = A => {
     let res = {};
     if (T.o.hold) { const el = $("tttimer"); el.hidden = true; const v = Math.round(T.work), tg = T.o.hold; T = null; const inp = typeof tg === "string" && document.querySelector(tg);
       if (v > 0 && inp) { inp.value = v; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.focus(); } else if (v > 0) A.quickMsg(`Hold: ${v} s.`, true); return; }
-    if (T.o.run) { const k = T.o.run, sec = Math.round(T.mainEl || 0); tClose(); const el = $("ttrun"); if (el) { el.innerHTML = runForm(/Easy|Long|Tempo|Interval|Time trial/.test(k) ? k.split(" ")[0] === "Time" ? "Time trial" : k.split(" ")[0] : "Easy"); const f = $("tt-rt"); if (f && sec > 0) f.value = mmss(sec); el.scrollIntoView({ block: "nearest" }); } return; }   // a run started on the timer is logged as a run
+    if (T.o.run) { const k = T.o.run, sec = Math.round(T.mainEl || 0); tClose(); const el = $("ttrun"); if (!el && sec > 0) A.quickMsg(`Run: ${mmss(sec)}. Tap Log a run to save it.`, true); if (el) { el.innerHTML = runForm(/Easy|Long|Tempo|Interval|Time trial/.test(k) ? k.split(" ")[0] === "Time" ? "Time trial" : k.split(" ")[0] : "Easy"); const f = $("tt-rt"); if (f && sec > 0) f.value = mmss(sec); el.scrollIntoView({ block: "nearest" }); } return; }   // a run started on the timer is logged as a run
     if (s.fmt === "int") res = { plan: s.sets, done: Math.floor(doneMain.filter(g => g.k === "work").length / s.rounds) };
     if (s.fmt === "emom") res = { plan: s.rounds, done: doneMain.length };
     if (s.fmt === "amrap") res = { plan: 0, rounds: T.plus };
     if (["ft", "lad", "chip"].includes(s.fmt)) { if (T.o.endMain && !T.fin) T.capHit = true; res = T.capHit ? { cap: true } : { time: Math.round(T.fin || T.work) }; }   // ended early: rounds and reps, never a finish time
-    T.res = res; const el = $("tttimer"); el.dataset.k = "done";
+    T.res = res; tResult();
+  }
+  function tResult() {
+    const s = T.s, res = T.res, el = $("tttimer"); el.dataset.k = "done";
     const legs = s.st.some(x => x.legs) && !s.easy;
     el.innerHTML = `<div class="tt-tm tt-res"><h2>${T.o.bench ? esc(BENCH[T.o.bench][0]) : "Session done"}</h2>
       ${s.fmt === "amrap" ? `<label class="tt-f"><span>Full rounds</span><input inputmode="numeric" id="tt-rr" value="${T.plus}"></label><label class="tt-f"><span>Extra reps</span><input inputmode="numeric" id="tt-rx" value="0"></label>` : ""}
@@ -462,23 +502,27 @@ window.GN_TT = A => {
       <label class="calchk"><input type="checkbox" id="tt-legs"${legs ? " checked" : ""}> Legs worked hard</label>
       <label class="tt-f"><span>Notes</span><input id="tt-note" maxlength="200"></label>
       <div class="tt-tb"><button type="button" class="btn" data-tt="gsave">Save session</button><button type="button" class="btn alt" data-tt="gdrop">Do not save</button></div></div>`;
+    keep();
   }
   async function grindSave() {
-    const s = T.s, o = T.o, r = T.res, v = id => num(($(id) || {}).value), eff = (document.querySelector('[data-tt-ch="geff"] .on') || {}).dataset?.v || "mod";
+    const s = T.s, o = T.o, r = T.res, raw = id => String(($(id) || {}).value ?? "").trim(), eff = (document.querySelector('[data-tt-ch="geff"] .on') || {}).dataset?.v || "mod";
+    const whole = (id, max, def, what) => { const x = raw(id), n = x === "" ? def : intIn(x, max); if (n == null) A.quickMsg(`${what}: type a whole number from 0 to ${max}.`); return n; };   // "-5", "lots" or 150 extra reps are refused, never saved
     const rec = { fmt: s.fmt, w: s.work, r: s.rest, rp: s.sets || s.rounds, set: s.setRest, cap: s.cap, ev: s.every, st: s.st.map(x => [x.id, x.amt ?? "", x.kg || ""]), id: s.id, src: "app", wm: Math.round(T.work / 60) };
-    if (s.fmt === "int" || s.fmt === "emom") { rec.plan = r.plan; rec.done = Math.min(r.plan, Math.max(0, v("tt-rd") ?? r.done)); }
-    if (s.fmt === "amrap" || r.cap) { rec.rounds = v("tt-rr") || 0; rec.reps = v("tt-rx") || 0; }
+    if (s.fmt === "int" || s.fmt === "emom") { const d = whole("tt-rd", 9999, r.done, s.fmt === "int" ? "Rounds done" : "Minutes done"); if (d == null) return; rec.plan = r.plan; rec.done = Math.min(r.plan, d); }
+    if (s.fmt === "amrap" || r.cap) { const rr = whole("tt-rr", 999, 0, r.cap ? "Rounds" : "Full rounds"), rx = rr == null ? null : whole("tt-rx", 99, 0, "Extra reps"); if (rx == null) return; rec.rounds = rr; rec.reps = rx; }   // extra reps stay under 100: a benchmark score is rounds x 100 + reps
     if (r.time) rec.time = r.time;
-    if (o.bench) { rec.bench = o.bench; rec.sc = G().nojump ? "nojump" : "std"; const b = ($("tt-bt") || {}).value; rec.score = o.bench === "row2k" ? parseTime(b) : o.bench === "burp3" ? num(b) || 0 : (rec.rounds || 0) * 100 + (rec.reps || 0); }
-    const min = Math.max(1, Math.round((Date.now() - T.t0) / 60000)), note = ($("tt-note") || {}).value || "";
-    const row = [iso(today0()), "Conditioning", min, eff, A.textSafe(`${FMT[s.fmt]} ${s.st.map(x => x.n).join(", ")}${note ? ". " + note : ""}`.slice(0, 240)), "", A.hhmm(new Date()), "", "", $("tt-legs").checked ? "hard" : "", JSON.stringify(rec)];
+    if (o.bench) { rec.bench = o.bench; rec.sc = G().nojump ? "nojump" : "std"; const b = raw("tt-bt"); rec.score = o.bench === "row2k" ? parseTime(b) : o.bench === "burp3" ? intIn(b, 150) || 0 : rec.rounds * 100 + rec.reps;
+      if (o.bench === "row2k" && b && !(rec.score >= 240 && rec.score <= 3600)) { A.quickMsg("Type your time as m:ss, from 4:00 to 60:00."); return; }
+      if (o.bench === "burp3" && b && !rec.score) { A.quickMsg("Type the burpees as a whole number, up to 150."); return; } }
+    const min = Math.max(1, Math.round(T.el / 60)), note = raw("tt-note");   // minutes the timer ran: a pause, or a result left open for hours, does not count
+    const row = [iso(new Date(T.t0)), "Conditioning", min, eff, A.textSafe(`${FMT[s.fmt]} ${s.st.map(x => x.n).join(", ")}${A.plainText(note) ? ". " + A.plainText(note) : ""}`.slice(0, 240)), "", A.hhmm(new Date()), "", "", $("tt-legs").checked ? "hard" : "", JSON.stringify(rec)];
     if (o.bench && !(rec.score > 0)) { A.quickMsg("Add your result first."); return; }
     const btn = document.querySelector("[data-tt=gsave]"); if (btn) btn.disabled = true;
     if (!(await addRow(row))) { if (btn) btn.disabled = false; return; }   // the result stays on screen until the row is saved
     const g = G(); g.mv = g.mv || {}; s.st.forEach(x => { const m = g.mv[x.id]; if (!m) g.mv[x.id] = { d: iso(today0()), n: 1 }; else m.n++; });
     if (g.hurt) g.hurtN = (g.hurtN || 0) + 1; save(); tClose(); A.haptic("ok"); go();
   }
-  function tClose() { if (T) { clearInterval(T.iv); wake(false); } T = null; const el = $("tttimer"); if (el) { el.hidden = true; el.innerHTML = ""; } }
+  function tClose() { if (T) { clearInterval(T.iv); wake(false); } T = null; unkeep(); const el = $("tttimer"); if (el) { el.hidden = true; el.innerHTML = ""; } }
 
   /* ================= TT14C screens ================= */
   function grindSetup() {
@@ -531,8 +575,8 @@ window.GN_TT = A => {
     const bl = Object.keys(BENCH).map(k => { const xs = all.filter(x => x.bench === k); if (!xs.length) return ""; const lines = {}; xs.forEach(x => (lines[x.sc || "std"] = lines[x.sc || "std"] || []).push(x));
       return Object.entries(lines).map(([sc, ls]) => { const better = (a, b) => k === "row2k" ? a < b : a > b, fmt = v => k === "row2k" ? mmss(v) : k === "amrap12" ? `${Math.floor(v / 100)} rounds + ${v % 100} reps` : `${v} reps`;
         if (ls.length < 2) return `<li><b>${esc(BENCH[k][0])}${sc === "nojump" ? " (no jumps)" : ""}</b><span>First go ${fmt(ls[0].score)} on ${esc(fmtDate(day0(ls[0].d)))}. Your second go sets the baseline.</span></li>`;
-        const base = ls[1].score, best = ls.slice(1).reduce((a, x) => better(x.score, a) ? x.score : a, base), last = ls[ls.length - 1], rel = k === "row2k" ? (base - best) / base : (best - base) / Math.max(1, base);
-        return `<li><b>${esc(BENCH[k][0])}${sc === "nojump" ? " (no jumps)" : ""}</b><span>Baseline ${fmt(base)}. Best ${fmt(best)}${rel > BENCH[k][2] ? `, ${Math.round(rel * 100)}% better than your baseline` : ", the same as your baseline"}. Last go ${esc(fmtDate(day0(last.d)))}.</span></li>`; }).join(""); }).join("");
+        const base = ls[1].score, best = ls.slice(1).reduce((a, x) => better(x.score, a) ? x.score : a, base), last = ls[ls.length - 1], reps = v => k === "amrap12" ? Math.floor(v / 100) * 40 + v % 100 : v, rel = k === "row2k" ? (base - best) / base : (reps(best) - reps(base)) / Math.max(1, reps(base));   // a 12-min AMRAP round is 40 reps, so the % is on reps
+        return `<li><b>${esc(BENCH[k][0])}${sc === "nojump" ? " (no jumps)" : ""}</b><span>Baseline ${fmt(base)}. Best ${fmt(best)}${rel >= BENCH[k][2] - 1e-9 ? `, ${Math.round(rel * 100)}% better than your baseline` : ", the same as your baseline"}. Last go ${esc(fmtDate(day0(last.d)))}.</span></li>`; }).join(""); }).join("");
     // your repeats: rounds and reps only inside the same workout (3.4)
     const ids = {}; all.filter(x => x.id && !x.bench).forEach(x => (ids[x.id] = ids[x.id] || []).push(x));
     const rp = Object.values(ids).filter(xs => xs.length >= 2).map(xs => { const f = xs[0], score = x => x.fmt === "amrap" ? (x.rounds || 0) * 100 + (x.reps || 0) : x.time ? -x.time : x.done || 0, b = xs.reduce((a, x) => score(x) > score(a) ? x : a, xs[0]);
@@ -556,6 +600,8 @@ window.GN_TT = A => {
     ocr: [10, "Obstacle race", 12, null, 3], tac: [2.4, "Tactical run test", 8, null, 3]
   };
   const raceTab = k => RACE[k][3] || (k === "ocr" ? RACE["10k"][3] : RACE["5k"][3]);   // obstacle as 10 km plus grip work, tactical test as 5 km (2.5)
+  const LEGS_OUT = { "5k": 4, "10k": 5, half: 6, mar: 7, hyrox: 5, ocr: 5, tac: 4 };   // 2.W: last lower-body session N+ days out; never in the last 72 h (W3)
+  const raceLegs = (dist, toRace) => toRace < 0 || toRace >= Math.max(4, LEGS_OUT[dist] || 4);
   const PEAK_LONG = { "5k": 45, "10k": 60, half: 105, mar: 150, hyrox: 60, ocr: 60, tac: 40 };   // peak long-run minutes [EXTRAPOLATION]
   const I = () => S().ttIron || {};
   const ironSet = () => !!I().set;
@@ -576,20 +622,21 @@ window.GN_TT = A => {
     const pct = cd && cd.row ? num(String(cd.row[3]).split("-").pop()) / 100 : 0.75, base = !cd || cd.phase === "Base";
     const done = runs().filter(r => r.d >= days[0].iso && r.d <= days[6].iso);
     done.forEach(r => { const d = days.find(z => z.iso === r.d); if (d) d.runs.push({ kind: r.kind, min: r.min, hard: r.eff === "hard" || /Tempo|Interval|Race|Time trial/.test(r.kind), done: true }); });
-    const l30 = longest30() || num(ir.longest) || 0, cap = l30 ? Math.round(l30 * 1.1) : 25;              // R3: 110% of the longest run in 30 days, silent
+    const lg30 = longest30(), su = num(ir.longest) || 0, l30 = !ir.start || daysBetween(ir.start, t) < 14 ? Math.max(lg30, su) : lg30 || su, cap = l30 ? Math.round(l30 * 1.1) : 25;   // R3: 110% of the longest run in 30 days, silent; the setup answer stands for the first 2 weeks (2.W)
     const novice = ir.run30 === "no" && !runs().some(r => r.min >= 20 && r.kind !== "Walk");
     const wk4 = [1, 2, 3, 4].map(k => runs().filter(r => r.d >= iso(dAdd(day0(days[0].iso), -7 * k)) && r.d < iso(dAdd(day0(days[0].iso), -7 * (k - 1)))).reduce((a, r) => a + r.min, 0));
-    const ceil = Math.max(...wk4) ? Math.max(...wk4) * 1.2 : 0;                    // R4: +20% of the best of the last 4 weeks, silent
+    const best4 = Math.max(...wk4, l30 > lg30 ? su : 0), ceil = !best4 ? 0 : Math.floor(A.ageNow() >= 60 ? best4 * 1.15 : Math.max(best4 * 1.2, best4 < 70 ? best4 + 14 : 0));   // whole minutes   // R4: +20% of the best of the last 4 weeks, or +2 km (about 14 min) under 10 km a week; 15% at 60+ (2.W); silent. While the setup answer stands, its longest run counts as one week's minutes
     const plan = [];
     const longMin = Math.max(20, Math.min(cap, Math.round((PEAK_LONG[(ir.race || {}).dist] || 60) * pct)));
     plan.push({ kind: "Long", min: longMin, hard: false });
     const qn = n >= 3 ? (base ? 1 : 2) : base ? 0 : 1;                            // H5: 1 quality run in base, 2 in build
     for (let k = 0; k < qn && plan.length < n; k++) plan.push({ kind: k ? "Tempo" : "Interval", min: 30, hard: true });
     while (plan.length < n) plan.push({ kind: "Easy", min: novice ? 20 : 30, hard: false });
+    if (cd && cd.phase === "Taper") plan.forEach(p => { if (p.kind !== "Long") p.min = Math.max(15, Math.round(p.min * pct)); });   // 2.6: the whole week shrinks, not only the long run
     if (ir.start && !ir.prev && !runs().some(r => /Race|Time trial/.test(r.kind)) && Math.floor(daysBetween(ir.start, t) / 7) === 1) { const q = plan.find(p => p.hard) || plan[plan.length - 1]; Object.assign(q, { kind: "Time trial", min: 20, hard: true }); }   // the coach books a time trial in week 2
     if (cd && (cd.phase === "Race week" || cd.phase === "Race day")) { plan.forEach(p => { p.min = Math.max(15, Math.round(p.min / 2)); p.hard = false; if (p.kind !== "Easy") p.kind = "Easy"; }); plan[1] && Object.assign(plan[1], { kind: "Race pace", min: 20, hard: false }); }   // W1: keep the runs, shorten each, one short faster run
     if (cd && cd.ret) plan.forEach(p => { p.kind = "Easy"; p.hard = false; p.min = Math.min(p.min, 35); });
-    if (ceil) { let tot = plan.reduce((a, p) => a + p.min, 0) + done.reduce((a, r) => a + r.min, 0); for (const p of plan.filter(p => p.kind === "Easy")) { if (tot <= ceil) break; const cut = Math.min(p.min - 15, tot - ceil); if (cut > 0) { p.min -= cut; tot -= cut; } } }
+    if (ceil) { let tot = plan.reduce((a, p) => a + p.min, 0) + done.reduce((a, r) => a + r.min, 0); for (const p of [...plan.filter(p => p.kind === "Easy"), ...plan.filter(p => p.kind !== "Easy" && p.kind !== "Long"), ...plan.filter(p => p.kind === "Long")]) { if (tot <= ceil) break; const cut = Math.min(p.min - 15, tot - ceil); if (cut > 0) { p.min -= cut; tot -= cut; } } }   // easy runs first, then quality runs, then the long run
     plan.forEach(p => { p.min = Math.max(10, Math.min(p.min, cap)); });   // R3: every planned run, not only the long one
     if (novice) plan.forEach(p => { if (p.kind !== "Time trial") { p.kind = p.kind === "Long" ? "Long" : "Easy"; p.hard = false; p.walk = true; } });   // R5: walk breaks allowed
     const todo = plan.slice(); done.forEach(r => { const i = todo.findIndex(p => p.kind === r.kind); todo.splice(i >= 0 ? i : todo.length - 1, 1); });
@@ -611,7 +658,7 @@ window.GN_TT = A => {
   }
   // race-time prediction (2.7): Riegel k = 1.07 from the best qualifying effort in 6 weeks (not Hot); own k from 2+ distances
   function predict() {
-    const ir = I(), r = ir.race, t = iso(today0()); if (!r || !RACE[r.dist] || ["hyrox", "ocr"].includes(r.dist)) return null;
+    const ir = I(), r = ir.race, t = iso(today0()); if (!r || !RACE[r.dist] || ["hyrox", "ocr"].includes(r.dist) || !(daysBetween(t, r.d) >= 0)) return null;   // a race that is over gets no prediction
     const ef = runs().filter(x => /Race|Time trial/.test(x.kind) && x.km >= 1 && x.sec > 0 && !x.hot && daysBetween(x.d, t) <= 42).map(x => ({ km: x.km, s: x.sec, d: x.d }));
     if (ir.prev && ir.prev.km && ir.prev.s && daysBetween(ir.prev.d || t, t) <= 42) ef.push({ km: ir.prev.km, s: ir.prev.s, d: ir.prev.d || t });
     if (!ef.length) return null;
@@ -642,9 +689,10 @@ window.GN_TT = A => {
   const strip = () => { const cd = countdown(), r = I().race; if (!cd) return "";
     const when = cd.ret ? `Race done ${plural(cd.after, "day")} ago` : cd.days === 0 ? "Race day" : cd.days <= 14 ? `${plural(cd.days, "day")} to go` : `${plural(cd.wks, "week")} to go`;
     return `<div class="tt-cd" role="status"><b>${esc(RACE[r.dist][1])}</b><span>${when}</span><i>${esc(cd.phase)}</i></div>`; };
+  const ivN = min => Math.max(3, Math.min(6, Math.floor((min - 6) / 4)));   // 2-min hard reps in an interval run: 6 in 30 min, fewer in a shorter taper run
   function runLine(p, td) {
     const pr = predict(), paced = /Tempo|Interval|Race pace/.test(p.kind) && pr;
-    const what = p.walk ? `${p.min} min, run 1 min and walk 1 min` : p.kind === "Interval" ? `${p.min} min: 6 × 2 min hard, 2 min easy` : p.kind === "Tempo" ? `${p.min} min: 15 min steady in the middle` : p.kind === "Time trial" ? "3 km as fast as you can hold, after a 10-min warm-up" : p.kind === "Race pace" ? "5 × 2 min at race pace, 2 min easy between" : `${p.min} min`;
+    const what = p.walk ? `${p.min} min, run 1 min and walk 1 min` : p.kind === "Interval" ? `${p.min} min: ${ivN(p.min)} × 2 min hard, 2 min easy` : p.kind === "Tempo" ? `${p.min} min: ${Math.min(15, Math.round(p.min / 2))} min steady in the middle` : p.kind === "Time trial" ? "3 km as fast as you can hold, after a 10-min warm-up" : p.kind === "Race pace" ? "5 × 2 min at race pace, 2 min easy between" : `${p.min} min`;
     const eff = p.hard ? "Hard" : p.kind === "Long" ? "Easy to moderate" : "Easy";
     return `<b>Run: ${esc(p.kind)} ${esc(what)}</b><span>${eff}.${paced ? ` Target pace ${mmss(p.kind === "Tempo" ? pr.pace * 1.04 : pr.pace)} per km.` : ""}</span>`;
   }
@@ -658,7 +706,7 @@ window.GN_TT = A => {
     const liftShort = lift && lift.legs && !lift.done && hardRunAt && (Date.now() - hardRunAt) / 36e5 < 6;
     const runP = (td ? td.runs.filter(x => !x.done) : []).map(p => runShort && p.hard ? Object.assign({}, p, { kind: "Easy", hard: false, short: 1 }) : p);
     const liftFirst = ir.prio !== "run", items = [];
-    const liftItem = lift ? `<li class="tt-it"><div><b>Lift: ${esc(lift.name)}</b><span>About ${lift.mins} min.${liftShort ? " Your hard run ended under 6 hours ago: do the upper-body and accessory lifts today, and leave out the heavy leg lifts." : ""}${cd && (cd.phase === "Race week" || cd.phase === "Race day") && lift.legs ? " Race week: upper body only, no heavy legs in the last 72 h." : cd && cd.ret && t < cd.heavyBack && lift.legs ? ` Upper body today; heavy legs are back on ${esc(fmtDate(day0(cd.heavyBack)))}.` : ""}</span></div><div class="tt-ib"><button type="button" class="btn" data-tt="lift" data-w="${lift.week}" data-c="${lift.code}">${lift.done ? "Open" : "Start"}</button></div></li>` : "";
+    const liftItem = lift ? `<li class="tt-it"><div><b>Lift: ${esc(lift.name)}</b><span>About ${lift.mins} min.${liftShort ? " Your hard run ended under 6 hours ago: do the upper-body and accessory lifts today, and leave out the heavy leg lifts." : ""}${cd && !cd.ret && lift.legs && !raceLegs(r.dist, cd.days) ? ` Upper body only: your last lower-body session is ${plural(Math.max(4, LEGS_OUT[r.dist] || 4), "day")} or more before the race.` : cd && cd.ret && t < cd.heavyBack && lift.legs ? ` Upper body today; heavy legs are back on ${esc(fmtDate(day0(cd.heavyBack)))}.` : ""}</span></div><div class="tt-ib"><button type="button" class="btn" data-tt="lift" data-w="${lift.week}" data-c="${lift.code}">${lift.done ? "Open" : "Start"}</button></div></li>` : "";
     const runItems = runP.map((p, k) => `<li class="tt-it"><div>${runLine(p, td)}</div><div class="tt-ib"><button type="button" class="btn${k ? " alt" : ""}" data-tt="rstart" data-k="${k}"${p.short ? ' data-easy="1"' : ""}>Start</button><button type="button" class="btn alt" data-tt="rlog" data-kind="${esc(/Easy|Long|Tempo|Interval|Time trial/.test(p.kind) ? p.kind.split(" ")[0] : "Easy")}">Log</button></div></li>`);
     if (liftFirst) { if (liftItem) items.push(liftItem); items.push(...runItems); } else { items.push(...runItems); if (liftItem) items.push(liftItem); }
     let gap = "";
@@ -676,7 +724,8 @@ window.GN_TT = A => {
         ${cd && cd.phase === "Race week" ? `<p class="hint">Race week: keep the number of runs and make each shorter, with one short faster run 3 to 5 days out. Nothing new: no new exercise, shoes or food. No heavy legs in the last 72 hours.${["half", "mar"].includes(r.dist) ? " Eat plenty of carbohydrate in the last 1 to 2 days." : ""}</p>` : ""}
         <div class="tt-links"><button type="button" class="linkbtn" data-tt="rlog" data-kind="Easy">Log a run</button>${hurtBtn("iron")}<button type="button" class="linkbtn" data-tt="iedit">Change setup or race</button></div><div id="ttrun"></div>`)}
       ${card("", `<h2>This week</h2>${weekStrip(days)}<p class="hint">Hard runs and heavy legs go on different days. The long run is 2 days or more after heavy legs.${days.noLong ? " Your lifting plan has no day 2 days clear of heavy legs this week, so the long run is an easy run. Fewer heavy leg days make room for it." : ""}</p>`)}
-      ${pr ? card("", `<h2>Race prediction</h2><p class="tt-big num">${mmss(pr.lo)} to ${mmss(pr.hi)}</p><p class="sub">${esc(RACE[r.dist][1])}, from your ${pr.from.km} km in ${mmss(pr.from.s)} on ${esc(fmtDate(day0(pr.from.d)))}. ${pr.note ? esc(pr.note) : ""}</p>`) : r && !["hyrox", "ocr"].includes(r.dist) ? card("", `<h2>Race prediction</h2><p class="sub">Run a time trial to set your race pace: 3 km or 12 minutes as fast as you can hold.</p>`) : ""}
+      ${r && RACE[r.dist] && daysBetween(t, r.d) < 0 ? card("tt-next", `<h2>Your next race</h2><p class="sub">Your ${esc(RACE[r.dist][1].replace(/^(?!Hyrox)./, c => c.toLowerCase()))} on ${esc(fmtDate(day0(r.d)))} is done. Add your next race, and the countdown and race prediction start again.</p><button type="button" class="btn alt full" data-tt="iedit">Add your next race</button>`)
+        : pr ? card("", `<h2>Race prediction</h2><p class="tt-big num">${mmss(pr.lo)} to ${mmss(pr.hi)}</p><p class="sub">${esc(RACE[r.dist][1])}, from your ${pr.from.km} km in ${mmss(pr.from.s)} on ${esc(fmtDate(day0(pr.from.d)))}. ${pr.note ? esc(pr.note) : ""}</p>`) : r && !["hyrox", "ocr"].includes(r.dist) ? card("", `<h2>Race prediction</h2><p class="sub">Run a time trial to set your race pace: 3 km or 12 minutes as fast as you can hold.</p>`) : ""}
       ${rows.length ? card("", `<h2>Recent runs</h2><ul class="tt-list">${rows.map(x => `<li><b>${esc(fmtDate(day0(x.d)))} · ${esc(x.kind)}</b><span>${x.km ? `${x.km} km in ${mmss(x.sec)}, ${mmss(x.sec / x.km)} per km` : `${x.min} min`}</span></li>`).join("")}</ul>`) : ""}`;
   }
   function runForm(kind) {
@@ -752,24 +801,26 @@ window.GN_TT = A => {
       ids.forEach(id => { const sel = document.querySelector(`[data-tt-place="${id}"]`), i = sel ? +sel.value : 0; bd.place[id] = i; if (!bd.st[id] || bd.st[id].i !== i) bd.st[id] = { i, since: t, start: t, own: i - 1 }; });
       delete bd.pick; delete bd.peq; delete bd.pplace; bd.set = 1; save(); go(); return; }
     if (a === "bedit") { const bd = S().ttBody = S().ttBody || {}; bd.set = 0; delete bd.peq; delete bd.pplace; bd.pick = (bd.skills || []).slice(); save(); go(); return; }
-    if (a === "bset") { const id = b.dataset.id, bd = B(), s = bd.st[id], v = num($("tt-v-" + id).value); if (!(v > 0 && v < 1000)) { A.quickMsg("Add the reps or seconds first."); return; }
+    if (a === "bset") { const id = b.dataset.id, bd = B(), s = bd.st[id], hold = stepsOf(id)[s.i][4] === "s", v = hold ? secIn($("tt-v-" + id).value) : intIn($("tt-v-" + id).value, 999);
+      if (!(v > 0 && v < 1000)) { A.quickMsg(hold ? "Type one hold in seconds, for example 45." : "Type one set: the reps as a whole number, for example 8."); return; }   // "8,8,8" was saved as 8.88 reps
+      const kr = String(($("tt-k-" + id) || {}).value ?? "").trim(), kg = kr === "" || kr === "0" ? "" : decIn(kr, "kg"); if (kg !== "" && !(kg > 0 && kg <= 200)) { A.quickMsg("Added kg is the weight you add, up to 200 kg. Leave it blank for none."); return; }
       const t = iso(today0()), lg = ((bd.lg = bd.lg || {})[id] = bd.lg[id] || []); let e = lg.find(x => x.d === t && x.i === s.i); if (!e) lg.push(e = { d: t, i: s.i, s: [] });
-      e.s.push([v, num(($("tt-k-" + id) || {}).value) || "", chosen("rir-" + id)[0] ?? "2", /u/.test(stepsOf(id)[s.i][5]) ? chosen("side-" + id)[0] || "L" : "", (($("tt-b-" + id) || {}).value || "").slice(0, 20)]);
+      e.s.push([v, kg, chosen("rir-" + id)[0] ?? "2", /u/.test(stepsOf(id)[s.i][5]) ? chosen("side-" + id)[0] || "L" : "", (($("tt-b-" + id) || {}).value || "").slice(0, 20)]);
       bd.lg[id] = lg.slice(-10); save(); A.haptic("ok"); go(); return; }
     if (a === "pain") { painTap(b.dataset.id); A.quickMsg("One step down on this skill and the skills that load the same joint, for at least a week."); go(); return; }
     if (a === "tsave" || a === "tskip") { const id = b.dataset.id, bd = B(), s = bd.st[id], ts = ((bd.ts = bd.ts || {})[id] = bd.ts[id] || []);
       if (a === "tskip") { s.tnext = iso(dAdd(today0(), 7)); save(); go(); return; }   // the test comes back in a week
-      const v = num((document.querySelector(`[data-tt-test="${id}"]`) || {}).value); if (!(v > 0)) { A.quickMsg("Add your result first."); return; }
+      const tv = (document.querySelector(`[data-tt-test="${id}"]`) || {}).value, v = stepsOf(id)[s.i][4] === "s" ? secIn(tv) : intIn(tv, 999); if (!(v > 0 && v < 1000)) { A.quickMsg(stepsOf(id)[s.i][4] === "s" ? "Type your hold in seconds, from 1 to 999." : "Type your reps as a whole number, from 1 to 999."); return; }
       ts.push({ d: iso(today0()), i: s.i, v, bw: A.bwNow() || 0 }); bd.ts[id] = ts.slice(-12); save(); A.haptic("ok"); go(); return; }
     if (a === "hold") { const tg = b.dataset.tgt ? "#" + b.dataset.tgt : null; let sel = tg;
       if (!sel && b.dataset.i != null) { const cardEl = document.querySelector(`.card[data-i="${b.dataset.i}"]`), inp = cardEl && [...cardEl.querySelectorAll("[data-a=reps]")].find(r => r.value === ""); if (inp) { inp.id = inp.id || "tt-hold-" + b.dataset.i; sel = "#" + inp.id; } }
       timerOpen({ fmt: "hold", st: [] }, { warm: false, cool: false, hold: sel || true }); T.sg = [{ k: "ready", t: 10, lab: "Get ready" }, { k: "ft", t: 600, lab: "Hold", st: "Stop the timer when the hold ends" }]; T.left = 10; tDraw(); return; }
-    if (a === "pause") { T.paused = !T.paused; tDraw(); return; }
+    if (a === "pause") { T.paused = !T.paused; T.last = Date.now(); tDraw(); keep(); return; }
     if (a === "skip") { nextSeg(); return; }
-    if (a === "plus") { T.plus++; A.haptic("tap"); tDraw(); return; }
-    if (a === "rung") { if (T.rung + 1 < T.s.ladder.length) { T.rung++; tDraw(); } else { T.fin = T.work; T.left = 0; nextSeg(); } return; }
+    if (a === "plus") { T.plus++; A.haptic("tap"); tDraw(); keep(); return; }
+    if (a === "rung") { if (T.rung + 1 < T.s.ladder.length) { T.rung++; tDraw(); keep(); } else { T.fin = T.work; T.left = 0; nextSeg(); } return; }
     if (a === "ftdone") { T.fin = T.work; T.left = 0; nextSeg(); return; }
-    if (a === "chipn") { if (T.chip + 1 < T.s.st.length) { T.chip++; tDraw(); } else { T.fin = T.work; nextSeg(); } return; }
+    if (a === "chipn") { if (T.chip + 1 < T.s.st.length) { T.chip++; tDraw(); keep(); } else { T.fin = T.work; nextSeg(); } return; }
     if (a === "tend") { if (T.o.hold) { tDone(); return; } T.o.endMain = true; if (["ready", "warm"].includes(T.sg[T.i].k)) { tClose(); return; } tDone(); return; }
     if (a === "gsave") { grindSave(); return; }
     if (a === "gdrop") { tClose(); return; }
@@ -779,26 +830,35 @@ window.GN_TT = A => {
         : k === "row2k" ? { fmt: "ft", cap: 1800, st: [{ id: "row", n: "Row 2 km or bike 5 km", a: "one go", amt: "" }] } : { fmt: "amrap", cap: 180, st: [{ id: nj ? "sbp" : "bp", n: MV[nj ? "sbp" : "bp"][0], a: "count every rep", amt: "" }] };
       s.id = "bench:" + k; timerOpen(s, { bench: k }); return; }
     if (a === "gclass") { const el = $("ttclass"); if (el) { el.innerHTML = classForm(); el.scrollIntoView({ block: "nearest" }); } return; }
-    if (a === "csave") { const m = num($("tt-cm").value); if (!(m > 0 && m < 300)) { A.quickMsg("Add the minutes first."); return; }
-      const rec = { src: "class", rounds: num($("tt-cr").value) || 0, wm: m }, eff = chosen("ceff")[0] || "mod";
+    if (a === "csave") { const m = minsIn($("tt-cm").value); if (!(m > 0 && m < 300)) { A.quickMsg("Type the minutes as a whole number, for example 45 or 90."); return; }
+      const cr = String($("tt-cr").value).trim(), rd = cr === "" ? 0 : intIn(cr, 999); if (rd == null) { A.quickMsg("Rounds: type a whole number from 0 to 999, or leave it blank."); return; }
+      const rec = { src: "class", rounds: rd, wm: m }, eff = chosen("ceff")[0] || "mod";
       if (await addRow([iso(today0()), "Conditioning", m, eff, "Class", "", A.hhmm(new Date()), "", "", $("tt-cl").checked ? "hard" : "", JSON.stringify(rec)])) { A.haptic("ok"); go(); } return; }
     if (a === "deload") { const g = G(); g.deload = g.deload === iso(monOf(today0())) ? "" : iso(monOf(today0())); save(); go(); return; }
     if (a === "hurt") { const k = b.dataset.k === "iron" ? "ttIron" : "ttGrind", o = S()[k] = S()[k] || {}; o.hurt = iso(today0()); o.hurtN = 0; save(); A.quickMsg(b.dataset.k === "iron" ? "Your next runs are on a bike or another no-impact machine, same minutes, easy." : "Your next 2 sessions are easy and shorter."); go(); return; }
     if (a === "gedit" || a === "iedit") { const o = S()[a === "gedit" ? "ttGrind" : "ttIron"]; o.set = 0; save(); go(); return; }
     if (a === "gsetsave") { const g = S().ttGrind = S().ttGrind || {}; g.days = +chosen("gdays")[0] || 3; g.mins = +chosen("gmins")[0] || 30; g.eq = chosen("geq"); g.pull = chosen("gpull")[0] || "0";
       g.nojump = !!document.querySelector('[data-tt-tick="nojump"]').checked; g.unfit = !!document.querySelector('[data-tt-tick="unfit"]').checked; if (!g.start) g.start = iso(monOf(today0())); g.set = 1; save(); go(); return; }
-    if (a === "isave") { const ir = S().ttIron = S().ttIron || {}; ir.prio = chosen("iprio")[0] || "both"; ir.days = +chosen("idays")[0] || 5; ir.longDay = +(chosen("ilong")[0] ?? 5); ir.run30 = chosen("irun30")[0] || "ns"; ir.longest = num($("tt-il").value) || "";
-      const dist = chosen("irace")[0] || "", rd = $("tt-rd").value; if (dist && !rd) { A.quickMsg("Add the race date, or pick No race."); return; }
+    if (a === "isave") { const ir = S().ttIron = S().ttIron || {}, no = m => { A.quickMsg(m); };   // every answer is checked before any is kept
+      const dist = chosen("irace")[0] || "", rd = $("tt-rd").value, dd = daysBetween(iso(today0()), rd); if (dist && !rd) return no("Add the race date, or pick No race.");
+      if (dist && rd !== (ir.race || {}).d && !(dd >= 0)) return no("That race date is in the past. Pick the date of your next race, or No race.");   // an unchanged past race can stay: the card then offers the next one
+      if (dist && dd > 730) return no("Pick a race date in the next 2 years.");
+      const lr = String($("tt-il").value).trim(), lo = lr === "" ? "" : minsIn(lr); if (lo == null || !(lo === "" || (lo > 0 && lo <= 600))) return no("Longest run: type the minutes from 1 to 600, or leave it blank.");   // "-30" made every planned run 10 minutes
+      const pr = $("tt-pk").value.trim(), psr = $("tt-ps").value.trim(), pk = kmIn(pr), ps = parseTime(psr);
+      if ((pr || psr) && !(pk > 0 && pk < 400 && ps > 0)) return no("Recent race: add the distance in km and the time as m:ss, or leave both blank.");
+      if (pk && ps && (ps / pk < 120 || ps / pk > 1800)) return no(`Recent race: that is ${mmss(ps / pk)} per km. Check the distance and the time.`);
+      ir.prio = chosen("iprio")[0] || "both"; ir.days = +chosen("idays")[0] || 5; ir.longDay = +(chosen("ilong")[0] ?? 5); ir.run30 = chosen("irun30")[0] || "ns"; ir.longest = lo;
       ir.race = dist ? { dist, d: rd, goal: parseTime($("tt-rg").value) || 0 } : null;
-      const pk = num($("tt-pk").value), ps = parseTime($("tt-ps").value); ir.prev = pk > 0 && ps > 0 ? { km: pk, s: ps, d: ir.prev && ir.prev.km === pk && ir.prev.s === ps ? ir.prev.d : iso(today0()) } : null;
+      ir.prev = pk > 0 && ps > 0 ? { km: pk, s: ps, d: ir.prev && ir.prev.km === pk && ir.prev.s === ps ? ir.prev.d : iso(today0()) } : null;
       if (!ir.start) ir.start = iso(monOf(today0())); ir.set = 1; save(); A.nutriApply(); go(); return; }   // W6: a race date can change the calorie target
     if (a === "lift") { A.openLift(+b.dataset.w, b.dataset.c); return; }
     if (a === "rlog") { const el = $("ttrun"); if (el) { el.innerHTML = runForm(b.dataset.kind); el.scrollIntoView({ block: "nearest" }); } return; }
     if (a === "rstart") { const td = weekPlan().find(d => d.iso === iso(today0())), p0 = (td ? td.runs.filter(x => !x.done) : [])[+b.dataset.k]; if (!p0) return; const p = b.dataset.easy ? Object.assign({}, p0, { kind: "Easy", hard: false }) : p0;
-      const s = p.kind === "Interval" ? { fmt: "int", work: 120, rest: 120, rounds: 6, sets: 1, setRest: 0, st: [{ id: "run", n: "Run hard", a: "" }] } : { fmt: "ft", cap: p.min * 60, st: [{ id: "run", n: `${p.kind} run`, a: `${p.min} min` }] };
+      const s = p.kind === "Interval" ? { fmt: "int", work: 120, rest: 120, rounds: ivN(p.min), sets: 1, setRest: 0, st: [{ id: "run", n: "Run hard", a: "" }] } : { fmt: "ft", cap: p.min * 60, st: [{ id: "run", n: `${p.kind} run`, a: `${p.min} min` }] };
       timerOpen(s, { warm: p.kind === "Interval", cool: false, run: p.kind }); return; }
-    if (a === "rsave") { const km = num($("tt-rk").value), sec = parseTime($("tt-rt").value), kind = chosen("rkind")[0] || "Easy", eff = chosen("reff")[0] || "easy";
-      if (!(sec > 0) || !(km > 0 && km < 400)) { $("tt-rmsg").textContent = "Add the distance and the time."; return; }
+    if (a === "rsave") { const km = kmIn($("tt-rk").value), sec = parseTime($("tt-rt").value), kind = chosen("rkind")[0] || "Easy", eff = chosen("reff")[0] || "easy";
+      if (!(sec > 0) || !(km > 0 && km < 400)) { $("tt-rmsg").textContent = "Add the distance in km (for example 5 or 5.2) and the time (for example 30:00 or 1:05:00)."; return; }
+      if (sec / km < 120 || sec / km > 1800) { $("tt-rmsg").textContent = `That is ${mmss(sec / km)} per km. Check the distance and the time.`; return; }   // 5 km in 0:01 set a race prediction of 0:02
       const row = [iso(today0()), "Run", Math.max(1, Math.round(sec / 60)), eff, "", "", A.hhmm(new Date()), "", $("tt-rh").checked ? "Hot" : "", "", JSON.stringify({ k: kind, km, s: sec })];
       const ir = S().ttIron || {}; if (ir.hurt) { ir.hurtN = (ir.hurtN || 0) + 1; save(); }
       if (await addRow(row)) { A.haptic("ok"); go(); } return; }
@@ -832,5 +892,6 @@ window.GN_TT = A => {
 .tt-plus{min-height:64px;font-size:20px}.tt-tb{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}.tt-tb .btn{height:auto;min-height:48px;padding:6px 8px;line-height:1.1}.tt-res{text-align:left}.tt-res h2{text-align:center}
 html.dsk .tt-wk{gap:8px}html.dsk .tt-d{font-size:12px;padding:10px 4px}`;
   document.head.append(css);
-  return { train, planWeek, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, weekPlan, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose };
+  timerBack();
+  return { train, planWeek, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose };
 };

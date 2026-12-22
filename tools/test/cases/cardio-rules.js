@@ -19,7 +19,7 @@ const STALL = `(() => { const _c = coach; coach = x => Object.assign(_c(x), { st
 
   // Rule 1: Type x Effort table, 75% credit, 28-day mean
   a = await run([[day(1), 'Bike', '40', 'easy'], [day(3), 'Incline walk', '50', 'easy'], [day(5), 'Bike', '30', 'mod']]);
-  check('120 min: new dose text, no cut line, no running sentence', a.note === '120 min of cardio in the last 7 days. Inside the range that trials tested, cardio shows no cost to muscle size.' && a.page === a.note, a.note);
+  check('120 min: new dose text, no cut line, no running sentence', a.note === '120 min of cardio in the last 7 days. Inside the range that trials tested, cardio shows no cost to muscle size. Most of those trials were in people new to lifting.' && a.page === a.note, a.note);
   let exp = Math.round(0.75 * (40 * 3 + 50 * 3 + 30 * 5) * 80 / 60 / 28); check('energy: flat types at 3/5/7, 75% credit', a.np.cardio === exp && Math.abs(a.np.maint - (base + exp)) <= 1, [a.np.cardio, exp]);
   const met = await a.h.ev(`["Run","Stair climber","Cross-trainer","Bike","Rower","Incline walk","Other","Swim"].map(t => ["easy","mod","hard"].map(e => cardioMet(t, e)).join("/"))`);
   check('table: Run 6/7/9, Stair climber 4/6/8, Cross-trainer 3/5/8, others 3/5/7', met.join(' ') === '6/7/9 4/6/8 3/5/8 3/5/7 3/5/7 3/5/7 3/5/7 3/5/7', met);

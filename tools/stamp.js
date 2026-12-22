@@ -2,7 +2,7 @@
    and two open pull requests never clash on them (19 Dec: 39 of 59 PRs had to merge main again or renumber).
    node tools/stamp.js feat|fix   (run in the repo root)
    feat raises the middle number, fix the last one (Kyle's F9 rule). It writes config.js, every ?v= in index.html,
-   the cache name in sw.js (+1), the version line in prog.js, tt.js, fr.js and obpc.js, and adds one row to patch-notes.json per file in notes-next/ (then deletes those files).
+   the cache name in sw.js (+1), the version line of every lazy file (each root .js file that has one), and adds one row to patch-notes.json per file in notes-next/ (then deletes those files).
    Prints the new version. */
 const fs = require("fs"), path = require("path");
 const kind = process.argv[2], rd = f => fs.readFileSync(f, "utf8");
@@ -15,7 +15,10 @@ const v = `${a}.${b}.${c}`, day = new Date().toISOString().slice(0, 10);
 fs.writeFileSync("config.js", cfg.replace(cur[0], `version: "${v}"`));
 fs.writeFileSync("index.html", rd("index.html").replace(/\?v=\d+\.\d+\.\d+/g, "?v=" + v));
 // T49: the lazy files carry the version too, so an older open page can see that it is older (app.js lazyStale)
-for (const f of ["prog.js", "tt.js", "fr.js", "obpc.js", "recap.js"]) { const t = rd(f); if (!/GN_[A-Z]+_V = "\d+\.\d+\.\d+"/.test(t)) throw new Error("no version line in " + f); fs.writeFileSync(f, t.replace(/(GN_[A-Z]+_V = ")\d+\.\d+\.\d+"/, "$1" + v + '"')); }
+// The files are found by their version line, so a new lazy file needs no edit here (lazy-contract.js fails a lazy file with no such line).
+const VLINE = /^(window\.GN_[A-Z0-9_]+_V = ")\d+\.\d+\.\d+"/m, lazy = fs.readdirSync(".").filter(f => f.endsWith(".js") && VLINE.test(rd(f)));
+if (!lazy.length) throw new Error("no lazy file with a version line");
+for (const f of lazy) fs.writeFileSync(f, rd(f).replace(VLINE, "$1" + v + '"'));
 const sw = rd("sw.js"); if (!/gymnut-v\d+/.test(sw)) throw new Error("no cache name in sw.js");
 fs.writeFileSync("sw.js", sw.replace(/gymnut-v(\d+)/, (_, n) => "gymnut-v" + (+n + 1)));
 // One note file per pull request (notes-next/<branch>.txt: one short sentence, user-visible changes only).

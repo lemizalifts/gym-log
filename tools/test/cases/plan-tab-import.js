@@ -8,8 +8,8 @@ const ROWS = [["Day", "Exercise", "Sets", "Sets x Reps", "Start", "week 1"],
   [], [], ["Muscle", "Alternatives"], ["Chest", "DB bench press / chest press machine"], ["Abs", "Ab crunch machine"], ["Swap only when kit is taken or something hurts."]];
 (async () => {
   const h = await open({ now: '2026-12-21T21:00:00', token: true, settings: { sheetMode: 'own', sheetFrom: 'friend' } });
-  await h.ev(`sheetsCall = async (m, url) => /fields=sheets/.test(url) ? { sheets: [{ properties: { title: "Sheet1" } }] } : { valueRanges: [{ values: ${JSON.stringify(ROWS)} }] };
-    saveHistory = async () => ""; window.__p = importOwnTabs(); 1`);
+  await h.ev(`(async () => { sheetsCall = async (m, url) => /fields=sheets/.test(url) ? { sheets: [{ properties: { title: "Sheet1" } }] } : { valueRanges: [{ values: ${JSON.stringify(ROWS)} }] };
+    await impApiLoad(); __imp('saveHistory = async () => ""'); window.__p = importOwnTabs(); })()`);
   await h.page.waitForTimeout(300);
   const asked = await h.page.evaluate(() => [...document.querySelectorAll('#colsheet .colq label')].map(l => l.firstChild.textContent));
   check('"Sets x Reps" is read as reps without a question', !asked.some(t => /Sets x Reps/.test(t)), asked);
@@ -34,9 +34,9 @@ const ROWS = [["Day", "Exercise", "Sets", "Sets x Reps", "Start", "week 1"],
   check('swap list with words in the reps column is not a day; a tab with no numbers keeps its day', two.join('|') === 'Upper|Core', two);
   // every header known (no question): the column map is still saved, so Plan › Import can read the tab
   const clean = await h.ev(`(async () => { settings.colMap = {}; sheetsCall = async (m, url) => /fields=sheets/.test(url) ? { sheets: [{ properties: { title: "P" } }] } : { valueRanges: [{ values: [["Day", "Exercise", "Sets", "Sets x Reps"], ["Push", "Bench", "", "3x8-10"]] }] };
-    await importOwnTabs(); const p = await readPlanTabs(); return p ? p.weeks[0].sessions[0].ex[0].reps : "none"; })()`);
+    impApi = null; impApiLoad.p = null; await impApiLoad(); await importOwnTabs(); const p = await readPlanTabs(); return p ? p.weeks[0].sessions[0].ex[0].reps : "none"; })()`);
   check('a plan tab with only known headers imports with no question', clean === '8-10', clean);
-  const hist = await h.ev(`(async () => { let got; saveHistory = async rows => { got = rows; return ""; }; await importHistory(new File(["Date,Exercise,Weight,Sets x Reps\\n2026-12-01,Bench,80,3x10\\n"], "l.csv")); return got ? got[0][8] : histMsg; })()`);
+  const hist = await h.ev(`(async () => { await impApiLoad(); __imp('saveHistory = async rows => { window.__got = rows; return ""; }'); await importHistory(new File(["Date,Exercise,Weight,Sets x Reps\\n2026-12-01,Bench,80,3x10\\n"], "l.csv")); return window.__got ? window.__got[0][8] : histMsg; })()`);
   check('a dated log with "Sets x Reps" saves 10 reps, not 310', hist === 10, hist);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })().catch(e => { console.error(e); process.exit(1); });
@@ -86,18 +86,19 @@ const fs = require('fs'), path = require('path');
   const amrap = JSON.parse(await h.ev(`JSON.stringify(planFromTabs([{ name: "T", rows: [["Day", "Exercise", "Sets", "Reps"], ["Day 1", "Bench", "4", "8-12"], ["Day 2", "Pull-ups", "3", "AMRAP"], ["", "Dips", "3", ""]], map: { Day: "wo", Exercise: "ex", Sets: "set", Reps: "reps" } }]).weeks[0].sessions.map(s => s.name))`));
   check('a day with AMRAP or blank reps but a Sets number is kept (CI review on PR 357)', amrap.join('|') === 'Day 1|Day 2', amrap);
   check('a written-out week in the plan tab is not read as days', odd.wkDays.join('|') === 'Day 1: Push|Day 2: Pull', odd.wkDays);
-  const logMsg = await h.ev(`(async () => { const real = xlsxTabs; xlsxTabs = async () => [{ name: "Log", rows: [["Date", "Exercise", "Weight"], ["1st Dec", "Bench", "80"], ["3rd Dec", "Bench", "82"]] }];
-    location.hash = "#me"; await new Promise(r => setTimeout(r, 200)); await importHistory(new File([new Uint8Array([0x50, 0x4b, 3, 4])], "log.xlsx")); xlsxTabs = real; return histMsg + "|" + location.hash; })()`);
+  const logMsg = await h.ev(`(async () => { await impApiLoad(); __imp('window.__real = xlsxTabs; xlsxTabs = async () => window.__tabs'); window.__tabs = [{ name: "Log", rows: [["Date", "Exercise", "Weight"], ["1st Dec", "Bench", "80"], ["3rd Dec", "Bench", "82"]] }];
+    location.hash = "#me"; await new Promise(r => setTimeout(r, 200)); await importHistory(new File([new Uint8Array([0x50, 0x4b, 3, 4])], "log.xlsx")); __imp("xlsxTabs = window.__real"); return histMsg + "|" + location.hash; })()`);
   check('a dated log with no Reps column is not opened as a plan', /No dated sets found/.test(logMsg) && !/plan\/import/.test(logMsg), logMsg);
-  await h.ev(`(async () => { await writePlan({ weeks: [{ w: 1, deload: false, sessions: [{ name: "A", ex: [{ name: "Bench", sets: 3, reps: "8-12", rir: "1-2" }] }] }] }); })()`);
+  // 9 weeks: a 1-week plan written in week 2 of a block is now refused (its weeks would already be over, plan-chaos-22dec)
+  await h.ev(`(async () => { await writePlan({ weeks: Array.from({ length: 9 }, (_, i) => ({ w: i + 1, deload: false, sessions: [{ name: "A", ex: [{ name: "Bench", sets: 3, reps: "8-12", rir: "1-2" }] }] })) }); })()`);
   check('any other plan written clears the file start loads', !(await h.ev('!!settings.startW')));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // setup: a new person's own sheet with this plan tab starts onboarding on "I have my own plan" and the file's days
   const h2 = await open({ now: '2026-12-21T21:00:00', token: true, settings: { sheetMode: 'own', sheetFrom: 'f' } });
-  const s2 = JSON.parse(await h2.ev(`(async () => { const tabs = await xlsxTabs(new File([Uint8Array.from(atob("${b64}"), c => c.charCodeAt(0))], "p.xlsx"));
+  const s2 = JSON.parse(await h2.ev(`(async () => { await impApiLoad(); const tabs = await __imp("xlsxTabs")(new File([Uint8Array.from(atob("${b64}"), c => c.charCodeAt(0))], "p.xlsx"));
     sheetsCall = async (m, url) => /fields=sheets/.test(url) ? { sheets: tabs.map(t => ({ properties: { title: t.name } })) } : { valueRanges: tabs.map(t => ({ values: t.rows })) };
-    saveHistory = async () => ""; ls.del("gl.onboarded"); settings.wdays = []; settings.split = "";
+    impApi = null; impApiLoad.p = null; await impApiLoad(); __imp('saveHistory = async () => ""'); ls.del("gl.onboarded"); settings.wdays = []; settings.split = "";
     const p = importOwnTabs(); await new Promise(r => setTimeout(r, 300)); document.querySelector('[data-act=colsdone]')?.click(); await p;
     const plan = await readPlanTabs(); ls.set("gl.onboarded", true);
     return JSON.stringify({ split: settings.split, wdays: settings.wdays, days: planDays(plan.weeks[0].sessions) }); })()`));

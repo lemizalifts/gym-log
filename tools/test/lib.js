@@ -2,6 +2,8 @@
    phone cache (gl.cache) is seeded from seed.json, and every Google request is caught.
    open(opt) -> { page, ev, errs, writes, state, browser }
      ev("code")        runs code inside the app's own scope (rows, settings, coach(x) ...) and returns the value
+     imp("code")       the same inside import.js (importHistory, saveHistory, setsCsv ...), which it loads first. It gets app.js
+                       functions once, at load: a test that replaces one later sets impApi = null and impApiLoad.p = null
      errs              page errors and console errors
      writes            bodies of the writes the app sent to the Sheets API
      state.mode        "ok" (writes succeed), "offline" (writes fail), "hang" (writes never answer), "refuse" (Google answers 400), "reply" (writes are recorded and get state.reply, e.g. { status: 200, body: "<html>" })
@@ -9,19 +11,37 @@
         settings ({...} merged into gl.settings), ls ({key: value} extra localStorage), token (true = signed in), mode,
         vp ([width, height] of the window from the start, default the phone 390 x 844),
         touch (true = the window has a touch screen),
-        strip (true = serve app.js as the deploy step ships it, comments removed; needs esbuild). */
+        tz ("Europe/London", the phone's time zone; default the machine's), locale ("en-GB-u-hc-h12", the phone's language and 12-hour clock),
+        google ((route, url) => ...) answers every Google request instead (fakesheet.js),
+        strip (true = serve app.js as the deploy step ships it, comments removed; needs esbuild),
+        route (async (page, ctx) => {...}: adds page routes before the app opens; they win over the ones here),
+        sheet (true = a fake Google Sheet made from the seed answers the app's reads and writes, so a test can read back
+               what reached the sheet: h.sheet.read("Log!A5:AV700"); pass the h.sheet of one phone to open a second phone
+               on the same sheet; see monkey-sheet.js). Without it Google reads fail and the app runs from its phone copy. */
 const { chromium } = require("playwright"); const fs = require("fs"), path = require("path");
 const REPO = path.resolve(__dirname, "..", ".."), SEED = path.join(__dirname, "seed.json");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
 exports.open = async (opt = {}) => {
   if (!fs.existsSync(SEED)) throw new Error("Run: python3 tools/test/make-seed.py");
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ ...(opt.tz ? { timezoneId: opt.tz } : {}), viewport: { width: (opt.vp || [390])[0], height: (opt.vp || [0, 844])[1] }, deviceScaleFactor: opt.dsf || 1, hasTouch: !!opt.touch, serviceWorkers: "block" });
+  const ctx = await browser.newContext({ ...(opt.tz ? { timezoneId: opt.tz } : {}), ...(opt.locale ? { locale: opt.locale } : {}), viewport: { width: (opt.vp || [390])[0], height: (opt.vp || [0, 844])[1] }, deviceScaleFactor: opt.dsf || 1, hasTouch: !!opt.touch, serviceWorkers: "block" });
   const page = await ctx.newPage(), errs = [], writes = [], state = { mode: opt.mode || "ok" };
+  const D = JSON.parse(fs.readFileSync(SEED)); if (opt.mut) opt.mut(D);
+  if (D && D.s1 === undefined) D.s1 = true;   // this phone copy was read after the Log V:W formula rewrite
+  const sheet = opt.sheet ? (opt.sheet === true ? new (require("./monkey-sheet.js").FakeSheet)(D) : opt.sheet) : null;
   page.on("pageerror", e => errs.push(String(e)));
   page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|net::/.test(m.text())) errs.push(m.text()); });
   await ctx.route("**/*", route => {
     const u = new URL(route.request().url());
+    if (u.hostname !== "gn.test" && opt.google) return opt.google(route, u);   // a fake sheet that answers (fakesheet.js)
+    if (u.hostname !== "gn.test" && sheet && /googleapis\.com$/.test(u.hostname)) {   // the fake sheet answers reads and writes
+      const q = route.request(), w = q.method() !== "GET";
+      if (state.mode === "offline") return route.abort(); if (state.mode === "hang") return;
+      if (w && state.mode === "refuse") return route.fulfill({ status: 400, contentType: "application/json", body: '{"error":{"message":"Unable to parse range"}}' });
+      const r = sheet.handle(q.method(), q.url(), q.postData()); if (!r) return route.abort();
+      if (w && /sheets\.googleapis/.test(u.hostname)) writes.push(q.postData());
+      return route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+    }
     if (u.hostname !== "gn.test") {   // Google: writes are recorded, reads fail (the app then runs from its cache)
       if (/sheets\.googleapis/.test(u.hostname) && route.request().method() !== "GET") {
         if (state.mode === "offline") return route.abort(); if (state.mode === "hang") return;
@@ -29,6 +49,12 @@ exports.open = async (opt = {}) => {
         if (state.mode === "reply") { writes.push(route.request().postData()); return route.fulfill(state.reply); }   // a write that reached Google, with this answer (state.reply: status, body)
         writes.push(route.request().postData()); return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
       }
+      // two kinds of read are answered: the names in the Machines tab, which a machine save needs before it is sent (machPlace). The tab holds what the phone holds.
+      const rg = u.searchParams.getAll("ranges"); if (opt.token && state.mode !== "offline" && rg.length === 1 && rg[0] === "Machines!A2:N200")
+        return page.evaluate(() => window.__ev("JSON.stringify((D && D.mach || []).slice(0, 199))")).then(m => route.fulfill({ status: 200, contentType: "application/json", body: `{"valueRanges":[{"values":${m}}]}` })).catch(() => route.abort());
+      // and the names of the rows a waiting save goes to (rowsCheck: Log A:C, Program D, Library A). The tabs hold what the phone holds, with each waiting save's own row name.
+      if (opt.token && state.mode !== "offline" && rg.length && rg.every(r => /^(Log!A\d+:C\d+|Program!D\d+:D\d+|Library!A\d+:A\d+)$/.test(r)))
+        return page.evaluate(ids => window.__ev(`(ids => JSON.stringify(ids.map(id => { const [t, r] = id.split("!"), q = queue.find(x => x.k && x.k[id]), w = ROWKEY[t]; return { values: [q ? q.k[id].split("|") : ((D && D[w[4]] || [])[r - w[0]] || []).slice(w[2], w[3] + 1)] }; })))(${JSON.stringify(ids)})`), rg.map(r => r.replace(/^(\w+)![A-Z]+(\d+):.*$/, "$1!$2"))).then(v => route.fulfill({ status: 200, contentType: "application/json", body: `{"valueRanges":${v}}` })).catch(() => route.abort());
       return route.abort();
     }
     const p = u.pathname === "/" ? "/index.html" : u.pathname, f = path.join(REPO, p);
@@ -37,18 +63,22 @@ exports.open = async (opt = {}) => {
     if (p === "/app.js" && opt.strip) body = Buffer.from(require("../strip.js").strip(body.toString()));   // the live file: comments removed at deploy
     // the app is one closed function; this line lets a test reach inside it
     if (p === "/app.js") body = Buffer.from(body.toString().replace('"use strict";', '"use strict"; window.__ev = s => eval(s);'));
-    // the test hook above needs eval, so tests allow it; the rest of the page's security policy still applies (opt.csp: true keeps it as shipped)
+    if (p === "/import.js") body = Buffer.from(body.toString().replace('"use strict";', '"use strict"; window.__imp = s => eval(s);'));
+    // the test hooks above need eval, so tests allow it; the rest of the page's security policy still applies (opt.csp: true keeps it as shipped)
     if (p === "/index.html" && !opt.csp) body = Buffer.from(body.toString().replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"));
     route.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body });
   });
-  const D = JSON.parse(fs.readFileSync(SEED)); if (opt.mut) opt.mut(D);
-  const items = Object.assign({ "gl.cache": D, "gl.settings": Object.assign({ sheetId: "x", sheetMode: "linked", sound: false, haptics: false, ageOk: { band: "adult", guardian: false, at: "2026-12-18" } }, opt.settings || {}), "gl.onboarded": true, "gl.dobAsked": 1, "gl.guides": { today: 1, train: 1, progress: 1, plan: 1 }, "gl.migW5": { x: 1 }, "gl.migWstr2": { x: 1 }, "gl.migCred1": { x: 1 }, "gl.migCred2": { x: 1 }, "gl.eq5cols": { x: 1 } }, opt.ls || {});
+  const items = Object.assign({ "gl.cache": D, "gl.settings": Object.assign({ sheetId: "x", sheetMode: "linked", sound: false, haptics: false, ageOk: { band: "adult", guardian: false, at: "2026-12-18" } }, opt.settings || {}), "gl.onboarded": true, "gl.dobAsked": 1, "gl.guides": { today: 1, train: 1, "plan/week": 1, "plan/program": 1, "plan/machines": 1, "plan/cardio": 1, "plan/build": 1, "progress/overview": 1, "progress/strength": 1, "progress/pl": 1, "progress/body": 1, "progress/review": 1, me: 1 }, "gl.migW5": { x: 1 }, "gl.migVW": { x: 1 }, "gl.migCred1": { x: 1 }, "gl.migCred2": { x: 1 }, "gl.eq5cols": { x: 1 } }, opt.ls || {});
   if (opt.token) { items["gl.auth"] = { token: "t", exp: 4102444800000 }; items["gl.signedIn"] = true; }
   await page.addInitScript(o => { if (!sessionStorage.getItem("seeded")) { for (const k in o) localStorage.setItem(k, JSON.stringify(o[k])); sessionStorage.setItem("seeded", "1"); } }, items);
+  if (opt.route) await opt.route(page, ctx);
   if (opt.now) await page.clock.install({ time: new Date(opt.now) });
-  await page.goto("http://gn.test/" + (opt.hash || "#today")); await page.waitForTimeout(400);
-  return { browser, page, errs, writes, state, ev: s => page.evaluate(x => window.__ev(x), s) };
+  await page.goto("http://gn.test/" + (opt.hash || "#today"), { timeout: 90000 }); await page.waitForTimeout(400);
+  return { browser, page, errs, writes, state, sheet, ev: s => page.evaluate(x => window.__ev(x), s),
+    imp: s => page.evaluate(async x => { if (!await window.__ev("impApiLoad()")) throw new Error("import.js did not load"); return window.__imp(x); }, s) };
 };
+/* Wait until an app expression is true, 20 s at most; the check after it decides. A fixed wait fails on a slow machine. */
+exports.until = async (h, expr, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await h.ev("!!(" + expr + ")")) return true; await h.page.waitForTimeout(50); } return false; };
 exports.check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); if (!ok) process.exitCode = 1; };
 /* Log a set on the Train card of rows[i] by script. Use this, not a mouse click: the header and tab bar cover part of the card. */
 exports.logSet = (h, i, k, reps, rir, load) => h.page.evaluate(([i, k, reps, rir, load]) => {

@@ -12,11 +12,15 @@
 # run none of Claude's files. Findings that could be security holes are encrypted to .github/claude/report-cert.pem.
 name: Claude nightly
 on:
+  # PAUSED 22 Dec (Kyle): the scheduled bug-finding jobs (qa, fuzz, deep) found more than the fix queue can take, so
+  # their three start times are switched off below. The weekly flaky-test repair still runs. A label on a pull
+  # request (run-qa, run-fuzz, run-deep) or a manual start still works. RESTART: when fewer than 5 fix pull
+  # requests are open, take the "#" away from the three lines. The job conditions below still name these times.
   schedule:
-    - cron: "23 2 * * *"
-    - cron: "41 3 * * 0"
-    - cron: "41 3 * * 3"
-    - cron: "7 4 * * *"
+    # - cron: "23 2 * * *"    # qa, every night
+    # - cron: "41 3 * * 0"    # fuzz, Sunday
+    - cron: "41 3 * * 3"      # flaky-test repair, Wednesday
+    # - cron: "7 4 * * *"     # deep, every night
   # One run now, from a pull request of this repository: add the label run-qa, run-fuzz, run-flaky, run-deep or run-deep-all (every deep area once) to it.
   # (Threads cannot start workflow_dispatch: GitHub answers 403 to their token.)
   pull_request:
@@ -44,14 +48,13 @@ jobs:
     outputs:
       lines: ${{ steps.c.outputs.line }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22 }
-      - name: Install Playwright, Chromium and axe-core
-        run: |
-          npm install --no-save --no-package-lock playwright@1.63.0 axe-core@4
-          npx playwright install --with-deps chromium
+      - uses: ./.github/actions/browser
+        with:
+          packages: playwright@1.63.0 axe-core@4.14.1
       - name: Persona testers (3 groups at once) and the accessibility sweep
         run: |
           names=$(node -e 'console.log(require("./tools/test/personas.js").PERSONAS.map(p=>p.n).join(" "))')
@@ -69,7 +72,7 @@ jobs:
           tail -n 3 /tmp/hunt-*.txt || true
           # 6 of the 18 personas get their pictures looked at each night, so all 18 are seen every 3 nights
           d=$(( 10#$(date -u +%j) % 3 )); echo "LOOK=$(printf '%s\n' $names | awk -v d=$d 'NR%3==d' | tr '\n' ' ')" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: qa-pictures, path: /tmp/fr, retention-days: 14 }
       - run: |
           gh label create nightly-qa -R "$R" --color FBCA04 --description "Found by the nightly Claude QA job" 2>/dev/null || true
@@ -98,6 +101,10 @@ jobs:
                makes no sense for that person, wrong numbers, broken layout, a step a new user would not understand.
             3. Check the code (app.js, app.css) only to confirm a finding and name where it happens.
             4. File or comment as the brief says. Rank by harm to a new user; file the worst 5.
+            Do steps 1 to 4 in full. The run is not finished until you have opened the pictures in step 2 with Read.
+            Shell rules (anything else is refused): the only commands are `gh issue create` and `gh issue comment`, one
+            per call, no cd, no &&, no pipes. Read files with Read (use offset and limit for a big file) and Grep,
+            and find pictures with Glob, all with full /tmp paths. A refused command is not a reason to stop.
       # Inline, so nothing the run changed can alter it; the certificate must match FP.
       - name: Encrypt private findings
         if: always()
@@ -107,7 +114,7 @@ jobs:
           [ "$(openssl x509 -in "$RUNNER_TEMP/cert.pem" -noout -fingerprint -sha256 | cut -d= -f2)" = "$FP" ] || { echo "::error::Wrong certificate"; exit 1; }
           openssl cms -encrypt -binary -aes256 -in /tmp/private.md -out "$RUNNER_TEMP/private.cms" -outform DER "$RUNNER_TEMP/cert.pem"
           rm -f /tmp/private.md; echo "Private findings saved (encrypted)." >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: private-findings, path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
 
@@ -119,14 +126,13 @@ jobs:
     outputs:
       lines: ${{ steps.c.outputs.line }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22 }
+      - uses: ./.github/actions/browser
       - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
         run: |
-          npm install --no-save --no-package-lock playwright@1.63.0
-          npx playwright install --with-deps chromium
           # one area a week, in turn, so each area comes round every 3 weeks
           case $(( 10#$(date -u +%V) % 3 )) in
             0) A="numbers typed into every field (0, negative, 9999, decimals with a comma, empty, letters, emoji, 500 characters); units kg/lb/st; a 13-year-old and a 90-year-old; heights and weights at the edges";;
@@ -165,7 +171,7 @@ jobs:
           [ "$(openssl x509 -in "$RUNNER_TEMP/cert.pem" -noout -fingerprint -sha256 | cut -d= -f2)" = "$FP" ] || { echo "::error::Wrong certificate"; exit 1; }
           openssl cms -encrypt -binary -aes256 -in /tmp/private.md -out "$RUNNER_TEMP/private.cms" -outform DER "$RUNNER_TEMP/cert.pem"
           rm -f /tmp/private.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: private-findings, path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
 
@@ -176,7 +182,7 @@ jobs:
     outputs:
       areas: ${{ steps.p.outputs.areas }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false, sparse-checkout: .github/claude }
       - id: p
         env: { ALL: "${{ github.event.label.name == 'run-deep-all' }}" }
@@ -199,14 +205,13 @@ jobs:
       matrix:
         area: ${{ fromJSON(needs.deep-plan.outputs.areas) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22 }
+      - uses: ./.github/actions/browser
       - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", N: "${{ matrix.area }}" }
         run: |
-          npm install --no-save --no-package-lock playwright@1.63.0
-          npx playwright install --with-deps chromium
           A=$(grep -E "^$N\. " .github/claude/deep-areas.md)
           echo "AREA=$A" >> "$GITHUB_ENV"; echo "Area: $A" >> "$GITHUB_STEP_SUMMARY"
           mkdir -p /tmp/deep
@@ -249,14 +254,14 @@ jobs:
           [ "$(openssl x509 -in "$RUNNER_TEMP/cert.pem" -noout -fingerprint -sha256 | cut -d= -f2)" = "$FP" ] || { echo "::error::Wrong certificate"; exit 1; }
           openssl cms -encrypt -binary -aes256 -in /tmp/private.md -out "$RUNNER_TEMP/private.cms" -outform DER "$RUNNER_TEMP/cert.pem"
           rm -f /tmp/private.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: "private-findings-deep-${{ matrix.area }}", path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
       # A matrix job has one output for all its runs, so each run hands its ledger line over as a small file
       - if: always() && steps.c.outputs.line != ''
         run: printf '%s' "$L" > "$RUNNER_TEMP/line.txt"
         env: { L: "${{ steps.c.outputs.line }}" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always() && steps.c.outputs.line != ''
         with: { name: "spend-deep-${{ matrix.area }}", path: "${{ runner.temp }}/line.txt", retention-days: 3 }
 
@@ -267,7 +272,7 @@ jobs:
     outputs:
       lines: ${{ steps.l.outputs.lines }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { pattern: "spend-deep-*", path: /tmp/sl }
       - id: l
         run: echo "lines=$(cat /tmp/sl/*/line.txt 2>/dev/null | tr -d '\n')" >> "$GITHUB_OUTPUT"
@@ -280,13 +285,13 @@ jobs:
     outputs:
       lines: ${{ steps.c.outputs.line }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22 }
-      - run: |
-          npm install --no-save --no-package-lock playwright@1.63.0 axe-core@4 esbuild@0.24.0
-          npx playwright install --with-deps chromium
+      - uses: ./.github/actions/browser
+        with:
+          packages: playwright@1.63.0 axe-core@4.14.1 esbuild@0.24.0
       - name: Earlier failures and 3 runs of the suite on main
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
@@ -331,7 +336,7 @@ jobs:
           g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }
           g add -A && g diff --cached --no-renames --binary "$GITHUB_SHA" > /tmp/handoff/fix.patch || true
           [ -s /tmp/handoff/fix.patch ] || rm -f /tmp/handoff/fix.patch
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always() && env.WORK == 'yes'
         with: { name: flaky-fix, path: /tmp/handoff, if-no-files-found: ignore, retention-days: 14 }
 
@@ -343,8 +348,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions: { contents: write, pull-requests: write, issues: write }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         continue-on-error: true
         with: { name: flaky-fix, path: /tmp/handoff }
       - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
