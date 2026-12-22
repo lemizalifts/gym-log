@@ -16,16 +16,16 @@ const bench = (d, k, score, sc = 'std') => [d, 'Conditioning', 15, 'hard', '', '
       Object.assign(g, { eq, pull, nojump: nj, lv: {}, ev: w - 1, mv: {}, start: isoDay(new Date(mon.getTime() - (w - 1) * 7 * dayMs)) });
       for (let n = 0; n < 3; n++) { const s = T.session(w, n);
         // TT 3.6 rule 7: heavy or skill moves (deadlift, pull-ups, Olympic lifts) go in EMOM or intervals, never in rounds for time
-        if (["lad", "chip", "ft"].includes(s.fmt) && s.st.some(x => ["pull", "kip", "dl", "pc"].includes(x.id))) heavy.push([eq.join("+") || "none", pull, w, s.fmt, s.st.map(x => x.id).join("+")]);
+        if (["lad", "chip", "ft", "amrap"].includes(s.fmt) && s.st.some(x => ["pull", "kip", "dl", "pc", "dbp"].includes(x.id))) heavy.push([eq.join("+") || "none", pull, w, s.fmt, s.st.map(x => x.id).join("+")]);
         // TT 3.6 rule 2: a new movement gets 50 reps or fewer in total in each of its first 2 sessions
         if (s.fmt === "int") s.st.forEach(x => { const m = T.MV[x.id]; if (m[1] !== "r") return; const up = /up to (\\d+) reps/.exec(x.a); if (!up || +up[1] * s.sets > 50) cap.push([w, x.id, x.a, s.sets]); });
       } }
     // TT 3.6 rule 1: Foundations, half the planned rounds in session 1
     Object.assign(g, { eq: [], pull: "0", nojump: false, lv: {}, ev: 0, mv: {}, start: "2026-12-21" });
-    const b = T.baseSession(1, 0, {}), s1 = T.session(1, 0), b2 = T.baseSession(1, 1, {}), s2 = T.session(1, 1);
-    first.int = [b.fmt, b.sets, s1.sets]; first.emom = [b2.fmt, b2.rounds, s2.rounds];
+    const b = T.baseSession(1, 0, {}), s1 = T.session(1, 0);
+    first.int = [b.fmt, b.sets, s1.sets];
     return { heavy: heavy.slice(0, 6), heavyN: heavy.length, cap: cap.slice(0, 6), capN: cap.length, first }; })())`));
-  check('TT 3.6 rule 7: no strict pull-ups, deadlifts or cleans in a For time ladder or chipper (576 simulated sessions)', G.heavyN === 0, G.heavy);
+  check('TT 3.6 rule 7: no strict pull-ups, deadlifts, cleans or overhead presses in an AMRAP, For time ladder or chipper (576 simulated sessions)', G.heavyN === 0, G.heavy);
   check('TT 3.6 rule 2: interval stations show a rep cap, 50 reps or fewer in total for a new movement', G.capN === 0, G.cap);
   check('TT 3.6 rule 1: the first Foundations session has half the planned rounds', G.first.int[0] === 'int' && G.first.int[2] === Math.max(1, Math.round(G.first.int[1] / 2)), G.first);
   await h.browser.close();
@@ -35,6 +35,8 @@ const bench = (d, k, score, sc = 'std') => [d, 'Conditioning', 15, 'hard', '', '
     await b.page.waitForTimeout(300); const t = await b.ev(`$("view").innerText`); await b.browser.close(); return t; };
   let t = await benchCase([bench('2026-11-02', 'burp3', 45), bench('2026-11-12', 'burp3', 50), bench('2026-12-18', 'burp3', 56)]);
   check('3-min burpees: a 12% change shows as the same as the baseline, not a gain', /3-min burpees[\s\S]*the same as your baseline/.test(t) && !/12% better/.test(t), (t.match(/3-min burpees.*\n?.*/) || [''])[0]);
+  t = await benchCase([bench('2026-11-02', 'burp3', 90), bench('2026-11-12', 'burp3', 100), bench('2026-12-18', 'burp3', 113)]);
+  check('3-min burpees: exactly 13% shows as a gain (TT 3.5: "13% or more")', /13% better than your baseline/.test(t), (t.match(/3-min burpees.*\n?.*/) || [''])[0]);
   t = await benchCase([bench('2026-11-02', 'burp3', 45), bench('2026-11-12', 'burp3', 50), bench('2026-12-18', 'burp3', 57)]);
   check('3-min burpees: a 14% change shows as a gain', /14% better than your baseline/.test(t), (t.match(/3-min burpees.*\n?.*/) || [''])[0]);
   // 12-min AMRAP: a round is 40 reps (10 + 10 + 10 + the fourth station); the % is on reps, not on "rounds x 100 + reps"
@@ -64,7 +66,7 @@ const bench = (d, k, score, sc = 'std') => [d, 'Conditioning', 15, 'hard', '', '
     rows.push(...keep); return out; })())`));
   H.taper.forEach(([dist, pPh, tPh, pk, tp, got, want, other]) => check(`TT 2.6 taper, ${dist} ${tPh} week: run minutes about ${want}% of the peak week, the long run and the other runs`, pPh === 'Peak' && tPh === 'Taper' && got <= want + 8 && other <= want + 10, { peak: pk, taper: tp, got, other }));
   check('TT 2.3 R3: setup longest run 60 min, one 20-min run logged: runs may still go to 66 min (not 22)', H.cap > 30 && H.cap <= 66, H.cap);
-  check('TT 2.3 R4 + 2.W 60+: weekly run plan at most 120% (115% at 60+) of the best of the last 4 weeks (40 min; +2 km, about 14 min, under 10 km a week), long and quality runs included', H.ceil60 <= 54 && H.ceil <= 54, [H.ceil60, H.ceil]);
+  check('TT 2.3 R4 + 2.W 60+: weekly run plan at most 120% (115% at 60+) of the best of the last 4 weeks (40 min; +2 km, about 14 min, under 10 km a week), long and quality runs included', H.ceil60 <= 46 && H.ceil > 46 && H.ceil <= 54, [H.ceil60, H.ceil]);
   const want = { '5k': '00011111', '10k': '00001111', half: '00000111', mar: '00000011', hyrox: '00001111' };
   Object.keys(want).forEach(d => check(`TT 2.6: heavy legs ${d}, days 1-8 before the race = ${want[d]}`, H.legs[d] === want[d], H.legs[d]));
   await h.browser.close();

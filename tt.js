@@ -307,7 +307,7 @@ window.GN_TT = A => {
     return true;
   }
   const swapOf = id => { let k = id; for (let n = 0; n < 3 && !allowed(k); n++) k = MV[k][6] || k; return allowed(k) ? k : ""; };
-  const HEAVY = ["pull", "kip", "dl", "pc"];
+  const HEAVY = ["pull", "kip", "dl", "pc", "dbp"];
   // stations: one for legs, one push, one pull or hinge, one core and one engine move, from the kit the person has
   const ROLES = [["legs", ["gob", "dbt", "sq", "lu", "stp"]], ["push", ["kpu", "pu", "dbp"]], ["pull", ["dbr", "kbs", "pull", "dl"]], ["core", ["su", "pl", "mc"]], ["engine", ["row", "bike", "sbp", "sj", "bp", "jj"]], ["legs2", ["lu", "sq", "stp", "kbs"]]];
   function stations(n, seed) {
@@ -349,7 +349,7 @@ window.GN_TT = A => {
     if (s.fmt === "amrap") s.cap = Math.max(8, Math.min(20, mins - 10 + 2 * (lv.r || 0))) * 60;
     if (s.fmt === "lad") { s.cap = Math.min(20, mins - 10) * 60; s.st = ids.filter(id => !HEAVY.includes(id)).slice(0, 3); }
     if (s.fmt === "chip") s.cap = Math.min(20, mins - 10) * 60;
-    if (s.fmt === "lad" || s.fmt === "chip") s.st = s.st.filter(id => !HEAVY.includes(id));   // TT 3.6 rule 7: pull-ups, deadlifts and cleans go in EMOM or intervals, never in rounds for time
+    if (s.fmt === "chip" || s.fmt === "amrap") s.st = s.st.filter(id => !HEAVY.includes(id));   // TT 3.6 rule 7: pull-ups, deadlifts, cleans and overhead presses go in EMOM or intervals, never in rounds against the clock (the ladder filters above)
     s.hard = !!hard || s.fmt === "chip";
     s.hardMin = s.fmt === "int" ? s.sets * s.rounds * s.work / 60 : s.fmt === "emom" ? s.rounds * 0.5 : s.cap / 60;
     return s;
@@ -371,7 +371,7 @@ window.GN_TT = A => {
   }
   function session(wk, n, soft) {   // the session as the timer runs it, with amounts, loads, entry caps and the deload; soft = the planner had no room for a Hard day (G2)
     const lv = grindLvl(), s = baseSession(wk, n, lv), g = G(), deload = g.deload === iso(monOf(today0()));
-    if (soft && s.hard) { s.fmt = "amrap"; s.ladder = null; s.hard = false; s.cap = Math.min(s.cap || 900, 900); }
+    if (soft && s.hard) { s.fmt = "amrap"; s.ladder = null; s.hard = false; s.cap = Math.min(s.cap || 900, 900); s.st = s.st.filter(id => !HEAVY.includes(id)); }
     const first = n === 0 && wk <= foundWeeks() && !grinds().some(x => x.src === "app" && !x.bench);   // TT 3.6 rule 1: the first Foundations session has half the planned rounds
     if (first) { if (s.fmt === "int") s.sets = Math.max(1, Math.round(s.sets / 2)); if (s.fmt === "emom") s.rounds = Math.max(4, Math.round(s.rounds / 2)); }
     if (deload) { if (s.fmt === "int") s.sets = Math.max(1, Math.round(s.sets / 2)); if (s.fmt === "emom") s.rounds = Math.max(4, Math.round(s.rounds / 2)); if (s.cap) s.cap = Math.round(s.cap / 2 / 60) * 60; }
@@ -537,7 +537,7 @@ window.GN_TT = A => {
       return Object.entries(lines).map(([sc, ls]) => { const better = (a, b) => k === "row2k" ? a < b : a > b, fmt = v => k === "row2k" ? mmss(v) : k === "amrap12" ? `${Math.floor(v / 100)} rounds + ${v % 100} reps` : `${v} reps`;
         if (ls.length < 2) return `<li><b>${esc(BENCH[k][0])}${sc === "nojump" ? " (no jumps)" : ""}</b><span>First go ${fmt(ls[0].score)} on ${esc(fmtDate(day0(ls[0].d)))}. Your second go sets the baseline.</span></li>`;
         const base = ls[1].score, best = ls.slice(1).reduce((a, x) => better(x.score, a) ? x.score : a, base), last = ls[ls.length - 1], reps = v => k === "amrap12" ? Math.floor(v / 100) * 40 + v % 100 : v, rel = k === "row2k" ? (base - best) / base : (reps(best) - reps(base)) / Math.max(1, reps(base));   // a 12-min AMRAP round is 40 reps, so the % is on reps
-        return `<li><b>${esc(BENCH[k][0])}${sc === "nojump" ? " (no jumps)" : ""}</b><span>Baseline ${fmt(base)}. Best ${fmt(best)}${rel > BENCH[k][2] ? `, ${Math.round(rel * 100)}% better than your baseline` : ", the same as your baseline"}. Last go ${esc(fmtDate(day0(last.d)))}.</span></li>`; }).join(""); }).join("");
+        return `<li><b>${esc(BENCH[k][0])}${sc === "nojump" ? " (no jumps)" : ""}</b><span>Baseline ${fmt(base)}. Best ${fmt(best)}${rel >= BENCH[k][2] - 1e-9 ? `, ${Math.round(rel * 100)}% better than your baseline` : ", the same as your baseline"}. Last go ${esc(fmtDate(day0(last.d)))}.</span></li>`; }).join(""); }).join("");
     // your repeats: rounds and reps only inside the same workout (3.4)
     const ids = {}; all.filter(x => x.id && !x.bench).forEach(x => (ids[x.id] = ids[x.id] || []).push(x));
     const rp = Object.values(ids).filter(xs => xs.length >= 2).map(xs => { const f = xs[0], score = x => x.fmt === "amrap" ? (x.rounds || 0) * 100 + (x.reps || 0) : x.time ? -x.time : x.done || 0, b = xs.reduce((a, x) => score(x) > score(a) ? x : a, xs[0]);
@@ -586,7 +586,7 @@ window.GN_TT = A => {
     const lg30 = longest30(), su = num(ir.longest) || 0, l30 = !ir.start || daysBetween(ir.start, t) < 14 ? Math.max(lg30, su) : lg30 || su, cap = l30 ? Math.round(l30 * 1.1) : 25;   // R3: 110% of the longest run in 30 days, silent; the setup answer stands for the first 2 weeks (2.W)
     const novice = ir.run30 === "no" && !runs().some(r => r.min >= 20 && r.kind !== "Walk");
     const wk4 = [1, 2, 3, 4].map(k => runs().filter(r => r.d >= iso(dAdd(day0(days[0].iso), -7 * k)) && r.d < iso(dAdd(day0(days[0].iso), -7 * (k - 1)))).reduce((a, r) => a + r.min, 0));
-    const best4 = Math.max(...wk4, l30 > lg30 ? su : 0), ceil = best4 ? Math.max(best4 * (A.ageNow() >= 60 ? 1.15 : 1.2), best4 < 70 ? best4 + 14 : 0) : 0;   // R4: +20% of the best of the last 4 weeks (15% at 60+, 2.W), or +2 km (about 14 min) under 10 km a week; silent. While the setup answer stands, its longest run counts as one week's minutes
+    const best4 = Math.max(...wk4, l30 > lg30 ? su : 0), ceil = !best4 ? 0 : A.ageNow() >= 60 ? best4 * 1.15 : Math.max(best4 * 1.2, best4 < 70 ? best4 + 14 : 0);   // R4: +20% of the best of the last 4 weeks, or +2 km (about 14 min) under 10 km a week; 15% at 60+ (2.W); silent. While the setup answer stands, its longest run counts as one week's minutes
     const plan = [];
     const longMin = Math.max(20, Math.min(cap, Math.round((PEAK_LONG[(ir.race || {}).dist] || 60) * pct)));
     plan.push({ kind: "Long", min: longMin, hard: false });
