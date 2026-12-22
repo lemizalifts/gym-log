@@ -1,1 +1,0 @@
-The Calisthenics icon is now solid in the training type menu and in the type bar on a PC, so it is easy to see at small sizes.
