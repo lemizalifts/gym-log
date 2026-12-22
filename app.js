@@ -477,6 +477,7 @@ const wUnit = () => ["lb", "st"].includes(settings.units?.w) ? settings.units.w 
 /* SG1 (Kyle 20 Dec): body weight in the person's unit. The sheet keeps kg; the screen shows lb, or st and lb, and a typed
    lb or st value is saved as kg. Charts use lb for st users (a stones axis is hard to read). */
 const bwNum = kg => wUnit() === "kg" ? kg : kg / LB;
+const bwKg = v => { const t = String(v ?? "").trim().replace(",", ".").replace(/\s*kg$/i, ""); return /^\d{1,3}(\.\d+)?$/.test(t) && +t >= 20 && +t <= 400 ? +t : null; };   // a body weight in kg from the sheet, or null when it cannot be one
 const bwU = () => wUnit() === "kg" ? "kg" : "lb";
 const bwTxt = kg => kg == null || isNaN(kg) ? "–" : wUnit() === "st" ? (([a, b]) => `${a} st ${b} lb`)(kgToStLb(kg)) : wUnit() === "lb" ? Math.round(kg / LB * 10) / 10 + " lb" : Math.round(kg * 10) / 10 + " kg";
 // Me › Weight today box: shown and typed in the person's unit ("12 st 4" for st), returned in kg
@@ -2005,7 +2006,7 @@ document.addEventListener("change", async ev => {
   await enqueue([{ range: `Log!H${y.r}`, values: [[v]] }, { range: `Log!AD${y.r}:AH${y.r}`, values: [setLoads(y)] }]);
 });
 function sessionsOf(x, before = true) {
-  return rows.filter(y => y.plain === x.plain && vk(y) === vk(x) && loggedSets(y) && num(y.load) != null && (!before || tkey(y) < tkey(x)) && y !== x).sort((a, b) => tkey(b) - tkey(a));
+  return rows.filter(y => y.plain === x.plain && vk(y) === vk(x) && y !== x && (!before || tkey(y) < tkey(x))).map(saneRow).filter(y => loggedSets(y) && num(y.load) != null).sort((a, b) => tkey(b) - tkey(a));   // impossible sets left out (setBad)
 }
 /* In-session rule R3 and two-session flag R4 (Recovery Encyclopedia 13.7, 24.3). All from the set log, no new field.
    First work set of an exercise against the first work sets of its last 2-3 sessions within 21 days (same exercise and
@@ -2359,7 +2360,7 @@ function openHistory(x) {
   const W = 340, H = 110, L = 8, Rr = 8, T = 10, B = 18, pts = all.map((y, k) => [all.length - 1 - k, caps[k]]).reverse();
   let chart = "";
   if (pts.length > 1) {
-    const ys = pts.map(p => p[1]), y0 = Math.min(...ys) * 0.98, y1 = Math.max(...ys) * 1.02, xm = pts.length - 1;
+    const ys = pts.map(p => p[1]), y0 = Math.min(...ys) * 0.98, y1 = Math.max(Math.max(...ys) * 1.02, y0 + 1), xm = pts.length - 1;   // all at 0 kg: a flat line, not NaN
     const X = v => L + v / xm * (W - L - Rr), Y = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
     const rev = [...all].reverse(), sp = pts.map((p, k) => [+X(p[0]).toFixed(1), +Y(p[1]).toFixed(1), (rev[k].week === 0 ? "Intro" : "Week " + rev[k].week) + " · " + Math.round(p[1]) + " kg"]);
     const bi = pts.findIndex(p => p[1] === best), pin = bi >= 0 ? `<g class="pbpin" aria-hidden="true"><line x1="${X(pts[bi][0])}" x2="${X(pts[bi][0])}" y1="${Y(best) - 5}" y2="${Math.max(12, Y(best) - 22)}"/><circle cx="${X(pts[bi][0])}" cy="${Math.max(10, Y(best) - 26)}" r="8"/><text x="${X(pts[bi][0])}" y="${Math.max(10, Y(best) - 26) + 3}" text-anchor="middle">PB</text></g>` : "";
@@ -3311,6 +3312,30 @@ const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(","
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
 const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || x.load));
 const sLoad = (x, z) => num(z.load) ?? num(x.load);
+/* Progress hunt 22 Dec: a set no one can lift (9999 kg x 1000 reps, a negative or unreadable load such as "1e308", "1,000" or
+   "Infinity") stays in the sheet and on Train, but scores, bests, records, totals, charts and the coach leave it out, and
+   Strength names it so the person can fix it. Limits: 100 reps, 1500 kg after the machine's ratio (no lift record is near it). */
+const SANE_REPS = 100, SANE_KG = 1500;
+function setBad(y, z) {
+  if (z.reps === "") return "";
+  if (!/^\d{1,3}$/.test(String(z.reps).trim()) || +z.reps > SANE_REPS) return "reps";
+  const t = String(z.load !== "" && z.load != null ? z.load : y.load ?? "").trim(); if (t === "") return "";
+  if (!/^[£$€]?\s*\d+([.,]\d+)?\s*(kg|kgs|lb|lbs)?$/i.test(t) || /^\d{1,3},\d{3}$/.test(t)) return "load";
+  const w = trueLoad(y, num(t)); return w != null && w > SANE_KG ? "load" : "";
+}
+function saneRow(y) {   // the same row, or a copy with the impossible sets blanked (y._real points back at the row)
+  let out = y; const bad = y.s.map(z => setBad(y, z));
+  if (bad.some(Boolean)) { const s = y.s.map((z, k) => bad[k] ? Object.assign({}, z, { reps: "", load: "" }) : z), ok = s.find(z => z.reps !== "");
+    out = Object.assign({}, y, { s, load: setBad(y, { reps: "1", load: y.load }) ? (ok ? (num(ok.load) != null ? ok.load : "") : "") : y.load, _real: y._real || y, _bad: bad }); }
+  return out;
+}
+const badSets = () => hrows.concat(rows).map(y => y._real || y).flatMap(y => y.s.map((z, k) => setBad(y, z) ? { y, z, k } : null).filter(Boolean));
+function badCard() {   // Strength: which sets were left out, and where to fix them
+  const B = badSets().sort((a, b) => tkey(b.y) - tkey(a.y) || a.k - b.k); if (!B.length) return "";   // newest first
+  const wk = y => y.arch ? `Block ${y.arch} week ${y.bw}` : y.week === 0 ? "Intro" : "Week " + y.week;
+  const one = b => `${esc(nice(b.y.plain))}, ${wk(b.y)}, set ${b.k + 1}: ${esc(String(b.z.load !== "" ? b.z.load : b.y.load).trim().slice(0, 20) || "no load")}${/^[\d.]+$/.test(String(b.z.load !== "" ? b.z.load : b.y.load).trim()) ? " kg" : ""} × ${esc(String(b.z.reps).slice(0, 8))}`;
+  return `<section class="card badsets" role="note"><h2>${B.length} ${B.length === 1 ? "set is" : "sets are"} left out</h2><p class="sub">Your scores, bests, records, totals and the coach leave out a set with more than ${SANE_REPS} reps, more than ${fmtKg(SANE_KG)} kg, or a load that is not a number from 0 up. Fix ${B.length === 1 ? "it" : "them"} on Train or in the Log tab of your sheet.</p><ul class="sub">${B.slice(0, 5).map(b => `<li>${one(b)}</li>`).join("")}</ul>${B.length > 5 ? `<p class="sub">And ${B.length - 5} more.</p>` : ""}</section>`;
+}
 const nowStamp = () => { const d = new Date(); return isoDay(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 /* BS92 (17 Dec): phone and PC on the same row. Before a set is written, read the row from the sheet. A set that the
    sheet has and this device never saw (its cached row was empty there) is kept: if this device just saved a set in the
@@ -3765,7 +3790,10 @@ const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad
       BENCH_TNG, COMP_LV, DAYI, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plN25, plOdds, plPeak, plStyleK, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, wUnit });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
-function viewProgress() {
+function viewProgress() {   // Progress reads the log with the impossible sets left out (setBad); Train and the sheet keep them as typed
+  const keep = rows; rows = keep.map(saneRow); try { viewProgress0(); } finally { rows = keep; vrMemo = null; }
+}
+function viewProgress0() {
   if (pWeek == null) pWeek = progWeekDefault();
   const w = pWeek;
   const PS = progSubs(), sub = PS.some(x => x[0] === subRoute) ? subRoute : PS[0][0];
@@ -3812,7 +3840,7 @@ function viewProgress() {
   const pts = [], avg = [];
   // only up to today: the sheet's 7-day average formula repeats the last value on days that have not happened yet
   const tIdx = dailyIndexFor(today0());
-  D.daily.forEach((r, i) => { if (i > tIdx) return; const a = num(r[colIdx("I")]), b = num(r[colIdx("J")]); if (r[colIdx("I")] !== undefined && r[colIdx("I")] !== "" && a != null) pts.push([i, bwNum(a)]); if (r[colIdx("J")] !== "" && b != null && pts.length) avg.push([i, bwNum(b)]); });   // SG1: in the person's unit
+  D.daily.forEach((r, i) => { if (i > tIdx) return; const a = bwKg(r[colIdx("I")]), b = bwKg(r[colIdx("J")]); if (a != null) pts.push([i, bwNum(a)]); if (b != null && pts.length) avg.push([i, bwNum(b)]); });   // SG1: in the person's unit; H5: 9999, 0, -5 or "around 80" is not a weigh-in
   const lastAvg = avg.length ? avg[avg.length - 1][1] : null, sw = (v => v == null ? null : Math.round(bwNum(v) * 10) / 10)(num(tgt("Start bodyweight")));
   h += `<section class="card"><h2>Body weight</h2><div class="kpis">
     <div class="kpi"><div class="v">${lastAvg != null ? lastAvg.toFixed(1) : "–"}</div><div class="l">7-day avg ${bwU()}</div></div>
@@ -3854,7 +3882,7 @@ function viewProgress() {
     </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [recStrip(recs, w), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
+  const pick = { overview: [recStrip(recs, w), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [badCard(), stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:4" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ["compete", "Compete"], ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join("");
   if (sub === "strength") $("view").dataset.stt = stTab; else delete $("view").dataset.stt;
@@ -4050,7 +4078,7 @@ function bodyCharts(tIdx) {
   let out = "";
   // DY2 weigh-in calendar: last 5 weeks, colour = change from the previous weigh-in
   if (!calmMode()) { const end = tIdx, start = Math.max(0, end - 34), cells = []; let prev = null, any = 0;
-    for (let i = Math.max(0, start - 14); i <= end; i++) { const v = n(dval(i, "I")); if (i >= start) { const d = v != null && prev != null ? v - prev : null; cells.push([i, v, d]); if (v != null) any++; } if (v != null) prev = v; }
+    for (let i = Math.max(0, start - 14); i <= end; i++) { const v = bwKg(dval(i, "I")); if (i >= start) { const d = v != null && prev != null ? v - prev : null; cells.push([i, v, d]); if (v != null) any++; } if (v != null) prev = v; }
     if (any >= 3) { const off = (dateForIndex(start).getDay() + 6) % 7, cw = 40, ch = 22;
       const col = (v, d) => v == null ? "var(--soft)" : d == null || Math.abs(d) < 0.05 ? "color-mix(in srgb,var(--mut) 35%,var(--card))" : d < 0 ? `color-mix(in srgb,var(--grn) ${Math.min(100, 35 + Math.abs(d) * 140)}%,var(--card))` : `color-mix(in srgb,var(--red) ${Math.min(100, 35 + d * 140)}%,var(--card))`;
       const rowsN = Math.ceil((cells.length + off) / 7), svgH = rowsN * (ch + 4) + 18;
@@ -7710,7 +7738,8 @@ let vrMemo = null, vMeta = {};
 function vrows() {
   if (vrMemo && vrMemo.src === rows && vrMemo.n === rows.length) return vrMemo.out;
   const out = []; vMeta = {};
-  for (const y of hrows.concat(rows)) {   // earlier blocks first (read-only, x.arch = block number), then this block
+  for (const y0 of hrows.concat(rows)) {   // earlier blocks first (read-only, x.arch = block number), then this block
+    const y = saneRow(y0);   // impossible sets left out of Progress (setBad)
     const cv = z => z.v === "str" ? "" : (z.v || "");   // a strength set is the lift itself, not a variant (own PB and score stay shared)
     const nv = varOfName(y.plain), codes = [...new Set(y.s.filter(z => z.reps !== "").map(cv))];
     if (!nv && !codes.some(Boolean)) { out.push(y); continue; }
@@ -7718,7 +7747,7 @@ function vrows() {
       const parent = nv ? nv.parent : y.plain, code = c || (nv ? nv.code : ""), fam = nv && !c ? nv.fam : varFam(parent);
       const key = code ? varKey(parent, code) : y.plain;
       if (code) vMeta[key] = { parent, code, fam, own: y.plain };
-      out.push(Object.assign({}, y, { s: y.s.map(z => cv(z) === c ? z : Object.assign({}, z, { reps: "" })), key, _code: code, _real: y }));
+      out.push(Object.assign({}, y, { s: y.s.map(z => cv(z) === c ? z : Object.assign({}, z, { reps: "" })), key, _code: code, _real: y._real || y }));
     }
   }
   vrMemo = { src: rows, n: rows.length, out };
@@ -7798,9 +7827,11 @@ function blendE1(list, now) {
   if (!list.length) return null;
   const bySess = {}; for (const x of list) { const k = x.sk ?? 0; if (!bySess[k] || x.e * (1 - x.sd) > bySess[k].e * (1 - bySess[k].sd)) bySess[k] = x; }
   const use = Object.values(bySess), hl = E1R().halfLife ?? 28;
-  const wt = x => 1 / (x.sd * x.sd) * (now == null || x.di == null ? 1 : Math.pow(0.5, Math.max(0, now - x.di) / hl));
+  const age = x => now == null || x.di == null ? 0 : Math.max(0, now - x.di), a0 = Math.min(...use.map(age));   // ages from the newest session: the same blend, and no 0 ^ weights when every session is years old
+  const wt = x => 1 / (x.sd * x.sd) * Math.pow(0.5, (age(x) - a0) / hl);
   let W = 0, mu = 0, minSd = 1; for (const x of use) { W += wt(x); mu += wt(x) * Math.log(x.e); minSd = Math.min(minSd, x.sd); }
-  mu /= W; const sd = Math.max(Math.sqrt(1 / W), minSd), e1 = Math.exp(mu), top = list.reduce((a, x) => (x.e > a.e ? x : a)).top;
+  // old sessions widen the range, at most times or divided by e
+  mu /= W; const sd = Math.min(1, Math.max(Math.sqrt(1 / (W * Math.pow(0.5, a0 / hl))), minSd)), e1 = Math.exp(mu), top = list.reduce((a, x) => (x.e > a.e ? x : a)).top;
   return { e1, lo: Math.exp(mu - sd), hi: Math.exp(mu + sd), sd, top, n: use.length };
 }
 // every logged set of one row as an estimate (effective load: pulley ratio, scale start weight; bodyweight for dips, pull-ups, standing calf)
@@ -8161,7 +8192,13 @@ document.addEventListener("change", ev => {
   if (f === "dots") { plDotsGoal = +i.value; return render(); }
   if (f === "gtot") { plGoalTot = +i.value; return render(); }
   if (f === "over") { plOver = Math.max(100, Math.min(110, +i.value || 105)); return render(); }
-  if (f === "cls") { const n = num(i.value); if (n != null && n >= 30 && n <= 200) cfg.cls = n; else delete cfg.cls; saveSettings(); return render(); }
+  /* Progress hunt (T60, C4, U1, U2): "182,5", "180 kg" and "1 000" are read; "l80", "-5", "0", "1e3" or a sentence keep the saved number and say why
+     (a number box dropped them to empty, which deleted the saved best or goal without a word, and read "l80" as 80). Empty = clear. */
+  if (f === "cls" || /^(start|goal):/.test(f)) { const [lo, hi] = f === "cls" ? [30, 200] : [20, 600], t = i.value.trim(), s = t.replace(/\s+/g, "").replace(/kgs?$/i, "").replace(",", ".");
+    const n = /^\d+(\.\d+)?$/.test(s) ? +s : null, cur = f === "cls" ? cfg.cls : (cfg[f.split(":")[0]] || {})[f.split(":")[1]];
+    if (t !== "" && (n == null || n < lo || n > hi)) { i.value = cur ?? ""; flash(i.closest("label") || i.parentElement, `Type a number from ${lo} to ${hi} kg, like ${f === "cls" ? "83" : "182.5"}. ${cur != null ? "Your saved " + fmtKg(cur) + " kg is kept." : "Nothing was saved."}`); return; }
+    if (f === "cls") { if (n != null) cfg.cls = n; else delete cfg.cls; saveSettings(); return render(); }
+    i.value = n ?? ""; }
   if (f === "date") { plDateOld = /^\d{4}-\d\d-\d\d$/.test(i.value) && i.value < isoDay(today0()); if (plDateOld) return render(); cfg.date = /^\d{4}-\d\d-\d\d$/.test(i.value) ? i.value : ""; }
   else plDateOld = false;
   if (f === "name") cfg.name = i.value.trim().slice(0, 40);
@@ -8489,7 +8526,8 @@ document.addEventListener("click", ev => {
 
 /* ================= MEASUREMENTS (Tape tab: 3 readings per site, every 2 weeks) ================= */
 const TAPE0 = 5;
-const tapeRows = () => (D.tape || []).map((v, i) => ({ r: TAPE0 + i, week: num(v[0]), date: v[1] || "", site: v[2] || "", rd: [v[3], v[4], v[5]].map(num), mean: num(v[6]) })).filter(t => t.site && t.week != null);
+const tapeCm = v => { const t = String(v ?? "").trim().replace(",", "."); return /^\d{1,3}(\.\d+)?$/.test(t) && +t > 0 && +t <= 300 ? +t : null; };   // Progress hunt H5: "9999", "-3", "1e5" or "abc" typed in the sheet is not a reading
+const tapeRows = () => (D.tape || []).map((v, i) => ({ r: TAPE0 + i, week: num(v[0]), date: v[1] || "", site: v[2] || "", rd: [v[3], v[4], v[5]].map(tapeCm), mean: num(v[6]) })).filter(t => t.site && t.week != null);
 const tMean = t => { const a = t.rd.filter(v => v != null); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
 function tapeCard() {
   const T = tapeRows(); if (!T.length) return "";
@@ -8514,23 +8552,25 @@ function openTape() {
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=tape],[data-act=tapeclose],[data-act=tapesave],[data-tapew] button"); if (!b) return;
-  if (b.closest("[data-tapew]")) { const data = saveTapeLocal(); if (data.length) enqueue(data); tapeWeek = +b.dataset.v; openTape(); return; }   // typed readings reach the sheet before the week changes
+  if (b.closest("[data-tapew]")) { const data = saveTapeLocal(); if (data.length) enqueue(data); if (data.bad) return; tapeWeek = +b.dataset.v; openTape(); return; }   // a reading that is not a number stays in view with its message   // typed readings reach the sheet before the week changes
   if (b.dataset.act === "tape") openTape();
   if (b.dataset.act === "tapeclose") $("tapesheet")?.classList.remove("on");
-  if (b.dataset.act === "tapesave") { const data = saveTapeLocal(); if (data.length) enqueue(data); $("tapesheet")?.classList.remove("on"); if (route === "progress") render(); }
+  if (b.dataset.act === "tapesave") { const data = saveTapeLocal(); if (data.length) enqueue(data); if (data.bad) return; $("tapesheet")?.classList.remove("on"); if (route === "progress") render(); }
 });
-document.addEventListener("input", ev => { const row = ev.target.closest(".tape"); if (!row) return; const v = [...row.querySelectorAll("input")].map(i => num(i.value)).filter(x => x != null); row.querySelector(".tm").textContent = v.length ? fmtKg(v.reduce((a, c) => a + c, 0) / v.length) : ""; });
+document.addEventListener("input", ev => { const row = ev.target.closest(".tape"); if (!row) return; const v = [...row.querySelectorAll("input")].map(i => tapeCm(i.value.trim().replace(/\s*cm$/i, ""))).filter(x => x != null); row.querySelector(".tm").textContent = v.length ? fmtKg(v.reduce((a, c) => a + c, 0) / v.length) : ""; });
 function saveTapeLocal() {
-  const data = [], iso = isoDay(today0());   // BS80 + BS93: local day, not UTC (00:00-01:00 BST landed on the day before)
+  let bad = false; const data = [], iso = isoDay(today0());   // BS80 + BS93: local day, not UTC (00:00-01:00 BST landed on the day before)
   document.querySelectorAll("#tapesheet .tape").forEach(row => {
-    const r = +row.dataset.tr, v = D.tape[r - TAPE0] || (D.tape[r - TAPE0] = []), ok = t => /^\d{1,3}(\.\d+)?$/.test(t) && +t > 0;
-    while (v.length < 8) v.push("");
-    const vals = [...row.querySelectorAll("input")].map((i, k) => { const t = i.value.trim().replace(",", "."), old = String(v[3 + k] ?? "").replace(",", "."); return ok(t) ? String(+t) : t && ok(old) ? String(+old) : ""; });   // #366: numbers only (cm); a typo keeps the saved reading
+    const r = +row.dataset.tr, v = D.tape[r - TAPE0] || (D.tape[r - TAPE0] = []), cm = t => tapeCm(String(t ?? "").replace(/\s*cm$/i, ""));
+    while (v.length < 8) v.push(""); row.querySelector(".err")?.remove();
+    const vals = [...row.querySelectorAll("input")].map((i, k) => { const t = i.value.trim(), n = cm(t), o = cm(v[3 + k]);   // #366: numbers only (cm); a typo keeps the saved reading
+      if (t && n == null) { bad = true; flash(row, `"${t.slice(0, 20)}" is not a reading. Type cm from 1 to 300, like 35.5.${o != null ? " The saved " + fmtKg(o) + " is kept." : ""}`); i.value = o ?? ""; }   // Progress hunt U1/U2: it was dropped without a word
+      return n != null ? String(n) : t && o != null ? String(o) : ""; });
     if (vals.join("") === [v[3], v[4], v[5]].map(x => x ?? "").join("")) return;
     v[3] = vals[0]; v[4] = vals[1]; v[5] = vals[2]; if (!v[1] && vals.some(Boolean)) v[1] = iso;
     data.push({ range: `Tape!B${r}`, values: [[v[1]]] }, { range: `Tape!D${r}:F${r}`, values: [vals] });   // #366: C holds the site name
   });
-  ls.set("gl.cache", D); return data;
+  ls.set("gl.cache", D); data.bad = bad; return data;
 }
 
 /* ================= HEALTH TRENDS (last 14 days against the 14 before) ================= */

@@ -1,0 +1,127 @@
+// Progress bug hunt (22 Dec): absurd sets and readings that reach the sheet (typed in the sheet, an Excel import, "Yes, save it"
+// on Train's "Are you sure?") must not change scores, bests, totals, charts or the coach. Phone 390 and PC 1440.
+// H1 a 9999 kg x 1000 rep set made every muscle 100 "World class" and the coach asked for 256,992 kg next time.
+// H2 negative, "1e308", "1,000", "2147483648" and "Infinity" loads were counted (1e308 read as 1308 kg, 1,000 as 1 kg).
+// H3 a session at 0 kg drew the exercise chart with NaN points.
+// H4 a block start date before 1970 put "Range 0 to Infinity kg" on the Strength page.
+// H5 a 9999 kg, 0 kg or -5 kg weigh-in and a 9999 cm tape reading were drawn and used for the change since start.
+// H6 SBD goal and best boxes: "182,5", "-5", "1,000" or "Infinity" emptied the box and deleted the saved number without a word; "l80" saved 80.
+// H7 Measure sheet: "35 cm", "around 35" or "l5" was dropped without a word; "35 cm" is a reading. Followed to the phone copy, the sheet write and a reload.
+const { open, check } = require("../lib.js");
+const NOW = "2027-01-06T09:00:00", PHONE = [390, 844], PC = [1440, 900];
+const pad = v => { while (v.length < 48) v.push(""); return v; };
+const fill = (r, load, sets) => { pad(r); r[7] = load; sets.forEach(([q, s], k) => { r[8 + 2 * k] = q; r[9 + 2 * k] = s; r[29 + k] = load; }); };
+const base = D => D.log.forEach(r => { const w = +r[0]; if (w >= 1 && w <= 3 && r[2]) fill(r, String(30 + w * 2.5), [["10", "2"], ["9", "1"], ["8", "1"]]); });
+// week 3 of every lift is replaced by one absurd value
+const wk3 = f => D => { base(D); let k = 0; D.log.forEach(r => { if (+r[0] === 3 && r[2]) f(r, k++); }); };
+const huge = wk3(r => fill(r, "9999", [["1000", "0"], ["1000", "0"], ["1000", "0"]]));
+const JUNK = ["-50", "1e308", "1,000", "2147483648", "Infinity", "-0.5"];
+const junk = wk3((r, k) => fill(r, JUNK[k % JUNK.length], [["10", "2"], ["9", "1"], ["8", "1"]]));
+// page text without the "sets are left out" card, which quotes the bad sets as typed so they can be found and fixed
+const txt = (h, all) => h.page.evaluate(all => [...document.querySelectorAll("#view, .sheet.on")].map(e => { const c = e.cloneNode(true); if (!all) c.querySelectorAll(".badsets").forEach(b => b.remove()); return c.innerText || c.textContent; }).join("\n"), all);
+const nanAttrs = h => h.page.evaluate(() => [...document.querySelectorAll("#view *, .sheet.on *")].flatMap(e => [...e.attributes].filter(a => /NaN|Infinity/.test(a.value)).map(a => e.tagName + " " + a.name + "=" + a.value.slice(0, 40))).slice(0, 3));
+const go = async (h, sub) => { await h.page.evaluate(s => { location.hash = "#progress/overview"; location.hash = "#progress/" + s; }, sub); await h.page.waitForTimeout(700); };
+
+(async () => {
+  for (const [tag, vp] of [["phone", PHONE], ["PC", PC]]) {
+    // the clean block, for comparison
+    // the same block with week 3 not logged: what the scores should be once the bad week-3 sets are left out
+    let h = await open({ now: NOW, token: true, hash: "#progress", vp, mut: D => D.log.forEach(r => { const w = +r[0]; if (w >= 1 && w <= 2 && r[2]) fill(r, String(30 + w * 2.5), [["10", "2"], ["9", "1"], ["8", "1"]]); }) });
+    await go(h, "overview"); const wc0 = ((await txt(h)).match(/World class/gi) || []).length;
+    const clean = JSON.parse(await h.ev("JSON.stringify({ s: (S => S ? S.groups.map(g => g.g + ':' + (g.score == null ? '-' : Math.round(g.score))).join(',') : null)(strength()), rec: records().length, pr: rows.filter(x => loggedSets(x) && isPR(x)).length })"));
+    await h.browser.close();
+
+    // H1 huge sets
+    h = await open({ now: NOW, token: true, hash: "#progress", vp, mut: huge });
+    const hs = JSON.parse(await h.ev("JSON.stringify({ s: (S => S ? S.groups.map(g => g.g + ':' + (g.score == null ? '-' : Math.round(g.score))).join(',') : null)(strength()), rec: records().length, pr: rows.filter(x => loggedSets(x) && isPR(x)).length, ps: rows.filter(x => x.week === 3 && loggedSets(x)).length })"));
+    check(`${tag} H1 9999 kg x 1000 sets leave the strength score as it was`, hs.s === clean.s && hs.ps > 0, [hs.s, clean.s]);
+    check(`${tag} H1 9999 kg x 1000 sets are not new bests or records`, hs.pr <= clean.pr && hs.rec <= clean.rec, [hs, clean]);
+    const nx = await h.ev("(() => { const x = rows.find(y => y.week === 4 && y.plain && /Pendulum/.test(y.plain)); const c = x && coach(x); return c ? num(c.load ?? c.w ?? c.target) : null; })()");
+    check(`${tag} H1 the coach's next load is not built on a 9999 kg x 1000 set`, nx == null || nx < 200, nx);
+    await go(h, "overview"); let t = await txt(h);
+    check(`${tag} H1 the bad sets add no World class tags`, (t.match(/World class/gi) || []).length === wc0, [(t.match(/World class/gi) || []).length, wc0]);
+    await go(h, "strength"); t = await txt(h, true);
+    check(`${tag} H1 Strength names the sets it left out`, /left out/i.test(t) && /9999 kg × 1000/.test(t), t.match(/.{0,80}left out.{0,120}/i));
+    await go(h, "review"); t = await txt(h);
+    check(`${tag} H1 the review shows no 6-digit loads`, !/\d{6,}|\d{1,3}(,\d{3}){2,}/.test(t), t.match(/.{0,40}(\d{6,}|\d{1,3}(,\d{3}){2,}).{0,20}/));
+    check(`${tag} H1 no page errors`, !h.errs.length, h.errs.slice(0, 3));
+    await h.browser.close();
+
+    // H2 junk and negative loads
+    h = await open({ now: NOW, token: true, hash: "#progress", vp, mut: junk });
+    const js = JSON.parse(await h.ev("typeof setBad !== 'function' ? '{\"bad\":-1}' : JSON.stringify({ s: (S => S ? S.groups.map(g => g.g + ':' + (g.score == null ? '-' : Math.round(g.score))).join(',') : null)(strength()), bad: rows.filter(x => x.week === 3).flatMap(x => x.s.filter(z => z.reps !== '').map(z => setBad(x, z))).filter(Boolean).length })"));
+    check(`${tag} H2 negative, 1e308, 1,000, 2147483648 and Infinity loads are all marked unreadable`, js.bad > 0 && js.bad === await h.ev("rows.filter(x => x.week === 3).reduce((a, x) => a + loggedSets(x), 0)"), js);
+    await go(h, "strength"); t = await txt(h);
+    check(`${tag} H2 Strength shows no 9-digit or negative totals`, !/\d{1,3}(,\d{3}){2,}|\d{8,}|-\d{1,3},\d{3}/.test(t), t.match(/.{0,40}(\d{1,3}(,\d{3}){2,}|\d{8,}|-\d{1,3},\d{3}).{0,20}/));
+    check(`${tag} H2 no "Infinity" text and no 2147483648 kg`, !/Infinity|2147483648/.test(t), t.match(/.{0,40}(Infinity|2147483648).{0,20}/));
+    await h.page.evaluate(() => document.querySelector("#view [data-hist]")?.click()); await h.page.waitForTimeout(500);
+    t = await txt(h);
+    check(`${tag} H2 the history sheet shows no Infinity and no NaN in its chart`, !/Infinity/.test(t) && !(await nanAttrs(h)).length, [t.match(/.{0,30}Infinity.{0,20}/), await nanAttrs(h)]);
+    check(`${tag} H2 no page errors`, !h.errs.length, h.errs.slice(0, 3));
+    await h.browser.close();
+
+    // H3 0 kg sessions (bodyweight or empty bar typed as 0)
+    h = await open({ now: NOW, token: true, hash: "#progress/strength", vp, mut: D => D.log.forEach(r => { const w = +r[0]; if (w >= 1 && w <= 3 && r[2]) fill(r, "0", [["10", "2"], ["10", "1"]]); }) });
+    await go(h, "strength"); await h.page.evaluate(() => document.querySelector("#view [data-hist]")?.click()); await h.page.waitForTimeout(500);
+    check(`${tag} H3 the exercise chart at 0 kg has no NaN`, !(await nanAttrs(h)).length, await nanAttrs(h));
+    await h.browser.close();
+
+    // H4 block start before 1970
+    h = await open({ now: NOW, token: true, hash: "#progress/strength", vp, mut: D => { base(D); D.targets.forEach(r => { if (r && /^Week 1 start/.test(r[0])) r[1] = "1969-12-29"; }); } });
+    await go(h, "strength");
+    check(`${tag} H4 a 1969 block start gives no Infinity on Strength`, !(await nanAttrs(h)).length && !/Infinity|NaN/.test(await txt(h)), await nanAttrs(h));
+    await h.browser.close();
+
+    // H5 body weight and tape
+    h = await open({ now: NOW, token: true, hash: "#progress/body", vp, mut: D => { base(D);
+      D.daily.forEach((r, i) => { while (r.length < 12) r.push(""); if (i < 24) { r[8] = ["9999", "0", "-5", "80.2", "around 80"][i % 5]; r[9] = ["9999", "80.1", "0", "80.2", "-5"][i % 5]; } });
+      D.tape.forEach(t => { while (t.length < 8) t.push(""); if (t[2] === "Chest") { if (+t[0] === 0) { t[1] = "2026-12-14"; t[3] = "100"; t[4] = "101"; } if (+t[0] === 2) { t[1] = "2026-12-28"; t[3] = "9999"; t[4] = "102"; t[5] = "-3"; } } }); } });
+    await go(h, "body");
+    const wt = await h.ev("JSON.stringify([...document.querySelectorAll('#view svg.chart circle')].length)");
+    t = await txt(h);
+    const chart = await h.page.evaluate(() => { const s = document.querySelector("#view svg.chart"); return s ? [...s.querySelectorAll("text")].map(e => e.textContent).join(" ") : ""; });
+    check(`${tag} H5 the weight chart axis is not stretched by 9999, 0 or -5`, !/9999|^0\.0|−5|-5\.0/.test(chart) && !/\b(9[0-9]{3}|[1-9]\d{3,})\.\d\b/.test(chart), chart);
+    const chest = await h.page.evaluate(() => { const tr = [...document.querySelectorAll("#view table.t tr")].find(r => r.cells[0] && r.cells[0].textContent.trim() === "Chest"); return tr ? [...tr.cells].map(c => c.textContent.trim()) : null; });
+    check(`${tag} H5 a 9999 cm or negative tape reading is not used: Chest goes 100.5 to 102`, chest && chest[1] === "100.5" && chest[2] === "102", chest);
+    check(`${tag} H5 no page errors`, !h.errs.length, h.errs.slice(0, 3));
+    await h.browser.close();
+
+    // H6 SBD goal and best boxes (type the way people do; the box must not be a number box that drops text)
+    h = await open({ now: NOW, token: true, hash: "#progress/pl", vp, mut: base, settings: { pl: { start: { squat: 180, bench: 120, deadlift: 220 }, goal: { squat: 200 } } } });
+    await go(h, "pl"); await h.page.waitForTimeout(800); await h.page.evaluate(() => document.querySelector('[data-pl="edit"]')?.click()); await h.page.waitForTimeout(400);
+    const typeIn = async (f, v) => { const l = h.page.locator(`[data-plf="${f}"]`); await l.click(); await h.page.keyboard.press("Control+A"); await h.page.keyboard.press("Delete"); await h.page.keyboard.type(v); await h.page.keyboard.press("Tab"); await h.page.waitForTimeout(350); };
+    for (const v of ["-5", "1,000", "Infinity", "l80", "0", "I'm not sure, maybe 200?"]) {
+      await typeIn("goal:squat", v);
+      const r = JSON.parse(await h.ev("JSON.stringify({ g: plCfg().goal.squat ?? null, ls: (ls.get('gl.settings', {}).pl || {}).goal?.squat ?? null })"));
+      const msg = await h.page.evaluate(() => [...document.querySelectorAll("#view .err")].map(e => e.textContent).join(" "));
+      check(`${tag} H6 squat goal "${v}" keeps the saved 200 kg, on screen and on the phone, and says why`, r.g === 200 && r.ls === 200 && /from 20 to 600/.test(msg), [r, msg]);
+    }
+    await typeIn("goal:squat", "182,5");
+    check(`${tag} H6 squat goal "182,5" saves 182.5`, (await h.ev("plCfg().goal.squat")) === 182.5, await h.ev("plCfg().goal.squat"));
+    await typeIn("start:bench", "125 kg");
+    check(`${tag} H6 bench best "125 kg" saves 125`, (await h.ev("plCfg().start.bench")) === 125, await h.ev("plCfg().start.bench"));
+    await typeIn("start:bench", "");
+    check(`${tag} H6 an emptied best box still clears it`, (await h.ev("plCfg().start.bench ?? null")) === null);
+    await h.page.reload(); await h.page.waitForTimeout(900);
+    check(`${tag} H6 after a reload the goal is 182.5`, (await h.ev("plCfg().goal.squat")) === 182.5, await h.ev("plCfg().goal.squat"));
+    check(`${tag} H6 no page errors`, !h.errs.length, h.errs.slice(0, 3));
+    await h.browser.close();
+
+    // H7 Measure sheet: what reaches the phone copy and the sheet, and what a reload shows
+    h = await open({ now: NOW, token: true, hash: "#progress/body", vp, mut: D => { base(D); D.tape.forEach(t => { while (t.length < 8) t.push(""); if (t[2] === "Chest" && +t[0] === 0) { t[1] = "2026-12-14"; t[3] = "100"; } }); } });
+    await go(h, "body"); await h.ev("tapeWeek = 0; openTape()"); await h.page.waitForTimeout(500);
+    const putTape = async (site, vals) => h.page.evaluate(([site, vals]) => { const row = [...document.querySelectorAll("#tapesheet .tape")].find(r => r.querySelector("b").textContent === site); row.querySelectorAll("input").forEach((i, k) => { i.value = vals[k] ?? ""; i.dispatchEvent(new Event("input", { bubbles: true })); }); }, [site, vals]);
+    await putTape("Chest", ["around 101", "101 cm", "l01"]); await putTape("Waist at navel", ["80,5", "", ""]);
+    let w0 = h.writes.length; await h.page.evaluate(() => document.querySelector("#tapesheet [data-act=tapesave]").click()); await h.page.waitForTimeout(500);
+    const st7 = JSON.parse(await h.ev(`JSON.stringify({ open: $("tapesheet").classList.contains("on"), msg: [...document.querySelectorAll("#tapesheet .err")].map(e => e.textContent).join(" "), chest: D.tape.find(t => t[2] === "Chest" && +t[0] === 0).slice(3, 6), waist: D.tape.find(t => t[2] === "Waist at navel" && +t[0] === 0).slice(3, 6), lsChest: ls.get("gl.cache").tape.find(t => t[2] === "Chest" && +t[0] === 0).slice(3, 6) })`));
+    const sent = h.writes.slice(w0).join(" ");
+    check(`${tag} H7 "around 101" and "l01" are not readings: the sheet stays open and says so`, st7.open && /is not a reading/.test(st7.msg), st7);
+    check(`${tag} H7 "101 cm" is read as 101 and "80,5" as 80.5, on the phone and in the sheet write`, st7.chest[1] === "101" && st7.lsChest[1] === "101" && st7.waist[0] === "80.5" && /"80\.5"/.test(sent) && /"101"/.test(sent), [st7, sent.slice(0, 300)]);
+    check(`${tag} H7 the saved 100 stays where "around 101" was typed`, st7.chest[0] === "100" && st7.lsChest[0] === "100", st7.chest);
+    check(`${tag} H7 no sheet write holds the bad text`, !/around|l01/.test(sent), sent.slice(0, 200));
+    await h.page.reload(); await h.page.waitForTimeout(900);
+    check(`${tag} H7 after a reload the phone copy still has 100, 101 and 80.5`, JSON.stringify(await h.ev(`[D.tape.find(t => t[2] === "Chest" && +t[0] === 0).slice(3, 5), D.tape.find(t => t[2] === "Waist at navel" && +t[0] === 0)[3]]`)) === '[["100","101"],"80.5"]', await h.ev(`[D.tape.find(t => t[2] === "Chest" && +t[0] === 0).slice(3, 5), D.tape.find(t => t[2] === "Waist at navel" && +t[0] === 0)[3]]`));
+    check(`${tag} H7 no page errors`, !h.errs.length, h.errs.slice(0, 3));
+    await h.browser.close();
+  }
+})();
