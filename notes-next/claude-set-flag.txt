@@ -1,0 +1,1 @@
+The "What stopped the set?" flag now belongs to the set you tapped it on, the next set starts clear, and a set that still reached its reps and load counts as a full set.

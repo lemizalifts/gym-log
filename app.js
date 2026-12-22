@@ -2908,9 +2908,32 @@ function ntLine(x) {
 }
 const fatKey = fl => Object.keys(FATLOC).find(k => FATRX(k).test(fl)) || "";
 const omOf = fl => { const m = String(fl || "").match(/(?:^|\s)OM@(\d)/); return m ? FGRP[+m[1]]?.[0] || "" : ""; };
-function limiterLine(fl) { const k = fatKey(fl), bal = FATRX("S").test(fl), om = k === "OM" ? omOf(fl) : "";
-  const fix = [k ? (om ? `use Alt 1, or a version that takes your ${om.toLowerCase()} out` : FATLOC[k][1]) : "", bal ? "brace with a free hand or use a machine" : ""].filter(Boolean);
-  return (fix.length ? `<div class="limfix">Counts as ½ set. Next time: ${fix.join("; ")}.</div>` : "") + techOf(fl).map(t => `<div class="limfix">${TECH[t][1]}</div>`).join(""); }
+/* Kyle 22 Dec: the flag belongs to the set it was tapped on. "G#3" = grip stopped set 3. "ok-G#3" = the same, but the set
+   still reached its target reps and load, so it counts in full: FATRX and the sheet's hard-set formula (HARDW) both skip a
+   token that follows "-", so the app and the sheet agree with no formula change. A token with no "#" is an older flag for
+   the whole exercise and reads as before. The sheet takes off one half per exercise, not one per flagged set. */
+const LIMTOK = /^(ok-)?(G|LB|B|OM(?:@\d)?|S|FM|RM)(?:#(\d))?$/;
+const lastSet = x => x.s.reduce((n, z, k) => z.reps !== "" ? k + 1 : n, 0);
+const flagSet = x => { const L = lastSet(x); return L < 5 && new RegExp("#" + (L + 1) + "(\\s|$)").test(x.flag || "") ? L + 1 : Math.max(1, L); };   // the set the flag row is about: the last one logged, or the next one when a flag already waits on it (tapped while its reps were typed, not saved)
+const limBare = t => t.replace(/^ok-/, "").replace(/#\d$/, "");
+const limOf = (fl, k) => String(fl || "").split(/\s+/).filter(t => { const m = t.match(LIMTOK); return m && (!m[3] || +m[3] === k); });
+/* full set: the set reached the coach's reps and load, or the reps and load of the same set last time ("I still hit the same
+   weight and reps"). On a day the app itself cut the load (long gap, low first set) the reps alone decide. */
+const setHit = (x, k) => { const z = x.s[k - 1]; if (!z || z.reps === "" || z.v) return false; const c = coach(x), w = sLoad(x, z), K = assistK(x), ge = (a, t) => t == null || a == null || (K ? a <= t : a >= t);
+  if (+z.reps >= (c.reps || range(x.reps)[0]) && (c.none || x.gap || x.r3cut || ge(w, c.load))) return true;
+  const p = prevDone(x), ps = p && p.s.filter(q => q.reps !== "" && !q.v), q = ps && (ps[k - 1] || ps[ps.length - 1]);
+  return !!q && +z.reps >= +q.reps && sLoad(p, q) != null && w != null && ge(w, sLoad(p, q)); };
+const flagDrop = (x, k) => { x.flag = String(x.flag || "").split(/\s+/).filter(t => { const m = t.match(LIMTOK); return t && !(m && +m[3] === k); }).join(" "); };   // a cleared set takes its flag with it
+function flagFix(x) { const last = lastSet(x), was = x.flag;
+  x.flag = String(x.flag || "").split(/\s+/).filter(Boolean).flatMap(t => { const m = t.match(LIMTOK); if (!m || !m[3]) return [t]; if (+m[3] > last + 1 || (+m[3] < last && x.s[m[3] - 1].reps === "")) return [];
+    return [(/^(FM|RM)$/.test(m[2]) || !setHit(x, +m[3]) ? "" : "ok-") + m[2] + "#" + m[3]]; }).join(" ");
+  return x.flag !== was; }
+const FATTIP = { G: "try straps", LB: "try Alt 1 or a supported version", B: "rest longer first", OM: "try Alt 1" };   // Kyle 22 Dec 19:02: the card is too long, so one short line; the long advice stays in FATLOC for the Tired box
+function limiterLine(x) { const k = flagSet(x), mine = limOf(x.flag, k), fl = mine.map(limBare).join(" "), set = mine.some(t => t.includes("#")), ok = mine.some(t => /^ok-/.test(t)), half = mine.some(t => !/^ok-/.test(t) && !/^(FM|RM)/.test(limBare(t)));
+  const fk = fatKey(fl), fix = [fk ? FATTIP[fk] : "", FATRX("S").test(fl) ? "brace with a free hand" : ""].filter(Boolean), tech = techOf(fl);
+  const old = String(x.flag || "").split(/\s+/).map(t => t.match(LIMTOK)).filter(m => m && m[3] && +m[3] !== k).map(m => `set ${m[3]} ${(m[2] === "S" ? "balance" : m[2] === "FM" ? "form" : m[2] === "RM" ? "range" : FATLOC[m[2].split("@")[0]][0].toLowerCase())}${/^(FM|RM)$/.test(m[2]) ? "" : m[1] ? " (full set)" : " (½ set)"}`);
+  const t = [fix.length ? `${half ? (set ? `Set ${k} counts as ½ set.` : "Counts as ½ set.") : ok ? `Set ${k} counts in full.` : ""} Next time: ${fix.join("; ")}.` : "", tech.length ? `${tech.map(z => TECH[z][0]).join(" and ")} gave out: the coach holds the load next time.` : "", old.length ? `Earlier: ${old.join(", ")}.` : ""].filter(Boolean).join(" ");
+  return t ? `<div class="limfix">${t.trim()}</div>` : ""; }
 /* weaker side (plan): start with it and match its reps; if one side stays over 10% behind for 3 weeks, add 1 set for it */
 function sideGap(y) { let L = 0, R = 0; y.s.forEach(z => { const p = String(z.side || "").split("/"); if (p.length === 2 && p[0] !== "" && p[1] !== "") { L += +p[0]; R += +p[1]; } }); return L + R ? { L, R, weak: L < R ? "left" : L > R ? "right" : "", gap: Math.abs(L - R) / Math.max(L, R) } : null; }
 function sideInfo(x) {
@@ -3578,16 +3601,16 @@ function card(x, i) {
   if (x._pain) h += `<div class="bump down painstop"><span>Pain ${x._pain}/10. Stop this lift for today.</span>${loggedSets(x) || x.added ? "" : `<button type="button" data-a="painswap">Swap</button>`}</div>`;
   if (x._kept) h += `<div class="bump keep"><span>${esc(x._kept)}</span></div>`;
   if (mods.length) h += finText(mods);
-  const fl = x.flag, pm = fl.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
-  h += `<div class="flaglbl">What stopped the set?</div><div class="chips flags">
+  const fk0 = flagSet(x), fl = limOf(x.flag, fk0).map(limBare).join(" "), pm = x.flag.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
+  h += `<div class="flaglbl">What stopped set ${fk0}?</div><div class="chips flags">
     <button type="button" data-a="fF" class="${fk ? "on" : ""}" aria-label="Something else tired first">${ico("F")}${fk ? esc(fk === "OM" && omOf(fl) ? omOf(fl) : FATLOC[fk][0]) : "Tired"}</button>
     ${Object.entries(TECH).map(([k, [l]]) => `<button type="button" data-a="fT" data-v="${k}" class="${FATRX(k).test(fl) ? "on" : ""}" aria-label="${k === "FM" ? "Form broke down" : "Range got shorter"}">${ico(k)}${l}</button>`).join("")}
     <button type="button" data-a="fS" class="${/\bS\b/.test(fl) ? "on" : ""}">${ico("S")}Balance</button>
     <button type="button" data-a="fP" class="${pv ? "on" : ""}">${ico("P")}Pain${pv ? ` ${pv}/10` : ""}</button>
-    </div>${pv ? `<div class="limfix">Pain ${pv}/10${ploc[0] ? " · " + esc(PAINLOC[ploc[0]] || ploc[0]) + (ploc[1] ? " (" + ({ l: "left", r: "right", b: "both sides" })[ploc[1]] + ")" : "") : ""}</div>` : ""}${limiterLine(fl)}
+    </div>${pv ? `<div class="limfix">Pain ${pv}/10${ploc[0] ? " · " + esc(PAINLOC[ploc[0]] || ploc[0]) + (ploc[1] ? " (" + ({ l: "left", r: "right", b: "both sides" })[ploc[1]] + ")" : "") : ""}</div>` : ""}${limiterLine(x)}
     <div class="painbox fatbox" hidden><div class="pq">What gave out before the muscle you are training?</div><div class="fatopts" data-grp="floc">${Object.entries(FATLOC).map(([k, [l, , d]]) => `<button type="button" data-a="fat" data-v="${k}" class="${fk === k ? "on" : ""}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>
       ${fk === "OM" ? `<div class="pq">Which muscle?</div><div class="chips sm">${FGRP.map(([g], j) => `<button type="button" data-a="fom" data-v="${j}" class="${omOf(fl) === g ? "on" : ""}">${esc(g)}</button>`).join("")}</div>` : ""}
-      <p class="sub">It counts as ½ set for the muscle you train, and the card shows the fix.</p>
+      <p class="sub">It counts as ½ set for the muscle you train, unless the set still reached its reps and load. The card shows the fix.</p>
       ${fk ? `<button type="button" class="linkbtn" data-a="fat" data-v="${fk}">Remove fatigue flag</button>` : ""}</div>
     <div class="painbox" hidden><div class="pq">Where?</div><div class="chips sm" data-grp="ploc">${Object.entries(PAINLOC).map(([k, l]) => `<button type="button" data-a="ploc" data-v="${k}" class="${ploc[0] === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="chips sm" data-grp="pside">${[["l", "Left"], ["r", "Right"], ["b", "Both"]].map(([k, l]) => `<button type="button" data-a="pside" data-v="${k}" class="${ploc[1] === k ? "on" : ""}">${l}</button>`).join("")}</div>
@@ -4041,12 +4064,14 @@ async function writeLog1(x, kind) {
   /* SH16: the row to write is built after the read below, not before it. On a slow signal the read of set 2 can come back
      after set 3 is in the queue (set 3 skips the read while a write of the row waits), so set 2's older copy of the row
      was written last and set 3 left the sheet, while the phone still showed it. */
-  if (kind === "sets") { const r0 = x.r; let m = await mergeRemote(x); if (x.r !== r0 && await mergeRemote(x)) m = true; if (m) return writeLog(x, "all"); }   // BS92: another device saved sets here first
+  if (kind === "sets") { const r0 = x.r; let m = await mergeRemote(x); if (x.r !== r0 && await mergeRemote(x)) m = true; if (m) { flagFix(x); return writeLog(x, "all"); } }   // BS92: another device saved sets here first
+  if (kind === "sets") flagFix(x);   // a set flag follows its set: full or half is settled by the reps and load just saved
   const was = { r: x.r, v: (D.log[x.r - 5] || []).slice(), w: x.week, d: x.day, i: dailyIndexFor(today0()) };   // #463: the row before this change, for Skip
   const atv = vrJoin(x) === String(was.v[45] || "") ? null : textSafe(vrJoin(x));   // AT (machine variant): written only when this phone holds another value than its copy of the sheet; else left alone, because the other device can have set it since
   const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), atv, varStr(x), x.at ? "'" + x.at : ""]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => textSafe(z.part || ""))] }]
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => textSafe(z.part || ""))] }, { range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), atv, varStr(x), x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
+  if (kind === "sets" && x.flag !== String(was.v[18] || "")) data.push({ range: `Log!S${x.r}`, values: [[textSafe(x.flag)]] });   // the flag cell only: a note typed on another device stays
   x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
   const ok = await enqueue(data, was);
   if (ok && !PRACTICE) {
@@ -6288,7 +6313,7 @@ document.addEventListener("click", async ev => {
     if (cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v)) {
       if (lastSave && lastSave.r === x.r && lastSave.k === k && Date.now() - lastSave.at < 1000) return;   // taps within a second of Save (a slow phone tapped again and again) do not arm Clear
       if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Clear"; setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
-      x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; trDraftDrop(x, k); if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
+      x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; trDraftDrop(x, k); flagDrop(x, k + 1); if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
     if (x.week > Math.max(1, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1) + 1) { flash(setEl, `Week ${x.week} starts on ${fmtDate(dateForIndex(x.week * 7 - 3))}. You can log its sets from ${fmtDate(dateForIndex(x.week * 7 - 10))}.`); return; }   // this week and next week (a day early) are open
@@ -6323,8 +6348,11 @@ document.addEventListener("click", async ev => {
   if (a === "nt") { x._ntOpen = !x._ntOpen; keepTyped(cardEl, rerender, x); return; }
   if (a === "fF") { const fb = cardEl.querySelector(".fatbox"); fb.hidden = !fb.hidden; if (!fb.hidden) pbox.hidden = true; return; }
   if (a === "fP") { const fb = cardEl.querySelector(".fatbox"); if (fb) fb.hidden = true; pbox.hidden = !pbox.hidden; if (!pbox.hidden) pbox.classList.add("open"); return; }
-  if (flagActs[a]) { x.flag = flagActs[a](x.flag.split(/\s+/).filter(Boolean)).join(" "); if (a === "pv") painAct(x, +b.dataset.v, num(ld && ld.value)); keepTyped(cardEl, rerender, x);
-    if ((a === "fat" && b.dataset.v === "OM" && fatKey(x.flag) === "OM") || a === "fom") { const fb2 = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fatbox`); if (fb2) fb2.hidden = false; }
+  if (flagActs[a]) { const all = x.flag.split(/\s+/).filter(Boolean), L = lastSet(x), typed = L < x.s.length && [...cardEl.querySelectorAll(`[data-k="${L}"] :is([data-a=reps],[data-a=repsL])`)].some(e => e.value.trim()), k = typed ? L + 1 : flagSet(x);
+    const kind = t => a === "fS" ? t === "S" : a === "fT" ? t === b.dataset.v : /^(G|LB|B|OM)/.test(t), mine = t => { const m = t.match(LIMTOK); return m && (m[3] ? +m[3] === k : kind(limBare(t))); };   // an older flag with no set number changes only when its own chip is tapped
+    if (/^(fS|fat|fom|fT)$/.test(a)) { x.flag = [...all.filter(t => !mine(t)), ...flagActs[a](all.filter(mine).map(limBare)).map(t => t + "#" + k)].join(" "); flagFix(x); } else x.flag = flagActs[a](all).join(" ");
+    if (a === "pv") painAct(x, +b.dataset.v, num(ld && ld.value)); keepTyped(cardEl, rerender, x);
+    if ((a === "fat" && b.dataset.v === "OM" && fatKey(limOf(x.flag, flagSet(x)).map(limBare).join(" ")) === "OM") || a === "fom") { const fb2 = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fatbox`); if (fb2) fb2.hidden = false; }
     await writeLog(x, "flags"); return; }
 });
 /* Recovery rule R11, training changes only (Kyle 13 Dec: the app adjusts when the lifter says it hurts; no card, no health words).
