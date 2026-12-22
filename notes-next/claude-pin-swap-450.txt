@@ -1,0 +1,1 @@
+Fix: after a swap away from a pin or level machine, the pin number no longer counts as kg. Swapping back returns it.
