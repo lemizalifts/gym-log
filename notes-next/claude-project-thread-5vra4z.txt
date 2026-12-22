@@ -1,0 +1,1 @@
+Fast repeated taps no longer send feedback twice or clear a set you just saved, and closed panels no longer keep the keyboard open.
