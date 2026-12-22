@@ -5,7 +5,7 @@
      cutoff      a visible element runs past the right edge and nothing lets you scroll to it
      badtext     NaN, undefined, Infinity or [object Object] on the screen (text the monkey typed is left out)
      badwrite    the same words in a write to the sheet
-     dupappend   the same row appended twice within 5 s (a rage tap saved a set twice)
+     dupappend   the same row appended twice within 5 s, both answered by the sheet (a rage tap saved a set twice)
      blank       the page shows nothing
      stuck       the escape hatch (online, #today, Escape) does not bring Today back
      reloadloss  a reload changed the logged sets (data lost or doubled in the phone copy)
@@ -68,6 +68,9 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
   p.on("filechooser", fc => fc.setFiles(pick(files)).catch(() => {}));
   ctx.on("page", np => { if (np !== p) np.close().catch(() => {}); });
   let step = 0, errN = 0, reqN = 0;
+  // dupappend counts only appends the sheet answered: a send that failed (offline, refused) and went again is a retry, not a second row
+  const landed = []; p.on("response", r => { const q = r.request(), u = q.url().replace(/\?.*/, ""); if (!r.ok() || q.method() === "GET" || !/sheets\.googleapis.*:append/.test(u)) return;
+    const b = q.postData() || "", t = Date.now(); if (landed.some(o => o.u === u && o.b === b && t - o.t < 5000)) find("dupappend", u.split("/values/")[1] + " " + b.slice(0, 200), "dup|" + b.slice(0, 80)); landed.push({ t, u, b }); });
   const find = (kind, detail, key) => { const k = kind + "|" + (key || detail); if (seen.has(k)) return; seen.add(k);
     const f = { step, kind, detail: String(detail).slice(0, 600), route: p.url().replace(/^.*?#/, "#").slice(0, 80), vp: p.viewportSize(), last: rec.steps.slice(-6) }; rec.findings.push(f);
     if (!process.env.QUIET) console.log(`  [${prof.name} ${seed}] step ${step} ${kind}: ${f.detail.slice(0, 160)} (${f.route})`); };
@@ -152,7 +155,7 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
     for (; errN < h.errs.length; errN++) if (!/Access is denied for this document/.test(h.errs[errN])) find("pageerror", (stacks.find(x => x.includes(h.errs[errN].replace(/^\w+: /, "").slice(0, 40))) || h.errs[errN]), h.errs[errN].slice(0, 120));
     for (; reqN < reqs.length; reqN++) { const q = reqs[reqN], bad = /\bNaN\b|"undefined"|\[object Object\]|\bInfinity\b/.exec(q.b);
       if (bad && ![...typed].some(t => t && q.b.includes(t))) find("badwrite", bad[0] + " in " + q.b.slice(Math.max(0, bad.index - 120), bad.index + 80), "bw|" + bad[0]);
-      if (/:append/.test(q.u)) { const d = reqs.slice(0, reqN).find(o => o.u === q.u && o.b === q.b && q.t - o.t < 5000); if (d) find("dupappend", q.u.split("/values/")[1] + " " + q.b.slice(0, 200), "dup|" + q.b.slice(0, 80)); } }
+    }
     const s = await ev(() => { const de = document.documentElement, b = document.body; if (!b) return null; const txt = b.innerText || "";
       // the page clips sideways overflow (overflow-x: clip), so look for content cut off at the right edge instead:
       // a visible element past the screen edge that no sideways-scrolling box holds, not moving, not a ghost
