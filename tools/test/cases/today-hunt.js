@@ -161,16 +161,5 @@ const clear = h => h.ev(`Object.keys(pending).forEach(k => delete pending[k]); c
   await h.page.waitForTimeout(600); await h.ev(`document.querySelector('#view .f .chips[data-col="AZ"] button[data-v="4"]').click(); 1`);
   check("one tap later still clears the pick", (await h.ev(`dval(tDay, "AZ")`)) === "");
   await h.browser.close();
-  // 10. clock change (UK): a block that started in summer, seen in winter, and the owner's winter block seen after 28 Mar
-  for (const [st, now, d] of [["2027-06-07", "2027-11-10T09:00:00", "2027-11-10"], ["2026-12-14", "2027-04-07T09:00:00", "2027-04-07"]]) {
-    h = await open({ hash: "#today", now, tz: "Europe/London", mut: D => D.targets.forEach(x => { if (x && /^Week 1 start/.test(x[0])) x[1] = st; }) }); await h.page.waitForTimeout(700);
-    r = await h.ev(`[document.querySelector("#top h1").textContent, dayKey(tDay), dateForIndex(tDay).getHours()]`);
-    check(`after the clocks change, Today is still today (block from ${st}, on ${d})`, r[0] === "Today" && r[1] === d && r[2] === 0, r);
-    await h.browser.close();
-  }
-  // 10b. other dates built from a day: a maintenance week started on 28 Oct 2027 ends 7 days later on 3 Nov, not 2 Nov; a week that starts on a Wednesday lists each date once
-  h = await open({ hash: "#today", now: "2027-10-28T09:00:00", tz: "Europe/London", mut: D => D.targets.forEach(x => { if (x && /^Week 1 start/.test(x[0])) x[1] = "2027-01-06"; }) }); await h.page.waitForTimeout(700);
-  r = await h.ev(`(() => { const d = []; for (let i = dailyIndexFor(new Date(2027, 9, 27)); i < dailyIndexFor(new Date(2027, 9, 27)) + 7; i++) d.push(dayKey(i)); return [isoDay(addDays(today0(), 6)), d.join()]; })()`);
-  check("after the October clock change a 7-day span ends on the right date and no date repeats", r[0] === "2027-11-03" && r[1] === "2027-10-27,2027-10-28,2027-10-29,2027-10-30,2027-10-31,2027-11-01,2027-11-02", r);
-  await h.browser.close();
+  // 10. clock change: moved to PR 385 (date hunt), which makes dateForIndex count calendar days; tests in cases/clock-dst.js there
 })();
