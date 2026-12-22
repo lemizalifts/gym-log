@@ -7017,7 +7017,7 @@ const OB_EXP = [["start", "Just starting", "new", "New to the gym"], ["lt1", "Un
    so each muscle 2-3x a week; at most ~11 sets per muscle per session; short sessions favour full body;
    new lifters need less volume, so 3 full-body days is the start point even when more days are free. */
 const SPLITS = {
-  fb1: { days: 1, name: "Full body ×1", code: "F", why: "One full session a week keeps what you have and still builds a little." },
+  fb1: { days: 1, name: "Full body ×1", code: "F", why: "One full session a week can keep the muscle you have. Over 60, two sessions keep it better." },
   fb2: { days: 2, name: "Full body ×2", code: "FF", why: "It trains every muscle twice a week." },
   fb3: { days: 3, name: "Full body ×3", code: "FFF", why: "It trains every muscle three times a week." },
   ul4: { days: 4, name: "Upper / Lower", code: "ULUL", why: "It alternates upper and lower days, so each muscle is trained twice a week." },

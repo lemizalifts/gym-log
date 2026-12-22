@@ -38,3 +38,14 @@ for (const [i, [g, re]] of Object.entries(ex)) check(`exercise evidence row ${i}
 check('cardio line says most trials were in people new to lifting', /no cost to muscle size\. Most of those trials were in people new to lifting\./.test(app));
 check('mobility line says "on average" (Conditioning 16.6: 55 studies pooled; one chest trial favoured stretching)', /on average, full-range lifting improves range of motion as much as stretching does/.test(app));
 check('no exercise evidence text says "equal to"', !exev.some(r => /equal to the/.test(r[3] || '')));
+
+/* Second pass, 22 Dec: exercise labels (fr.js) against App Feature Evidence Part 1 after its 22 Dec audit */
+const fr = rd('fr.js'), facts = rd('facts.js'), sel = fr.slice(fr.indexOf('const SEL = ['), fr.indexOf('const MW = ['));
+check('labels: a single trial is never above grade C (1.2)', sel.length > 5000 && !/Grade [AB]/.test(sel), sel.match(/Grade [AB][^.]*/g));
+check('labels: incline press is Tested good for upper chest, not best (1.3)', /\["upper chest", "good"/.test(sel) && !/\["upper chest", "best"/.test(sel));
+check('labels: leg press calf raise is an untested variant (1.11)', /"Standing barbell calf raise"\], \["Leg press calf raise"/.test(sel));
+check('labels: no "grew the same" or "equal" from one small trial', !/\bthe same (as|\()|grew the same|was equal/.test(sel), sel.match(/.{30}(the same (as|\()|grew the same|was equal).{10}/g));
+check('labels: squat depth rows name the trial that disagrees', (sel.match(/Bloomquist 2013/g) || []).length === 2);
+const kg = n => +(facts.match(new RegExp('^' + n + '\\|[^|]*\\|([\\d.]+)', 'm')) || [])[1];
+check('facts: hammerhead shark and Siberian tiger use a typical adult weight, not a record', kg('hammerhead shark') <= 300 && kg('Siberian tiger') <= 200, [kg('hammerhead shark'), kg('Siberian tiger')]);
+check('one-day split: says it keeps muscle, with the over-60 limit (Bickel 2011, PMID 21131862)', /can keep the muscle you have\. Over 60, two sessions/.test(app) && !/still builds a little/.test(app));
