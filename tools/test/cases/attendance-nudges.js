@@ -73,6 +73,8 @@ const today = h => h.ev(`[...document.querySelectorAll("#view .attn")].map(e => 
 
   // RI15: set a time, keep it next week, download the calendar file with a 30-minute alarm
   h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: done([1, 2]) }); await h.page.waitForTimeout(900);
+  const rw = await h.ev(`[...document.querySelectorAll('[data-ri="15"] .attrow input')].map(e => e.getAttribute("aria-label"))`);
+  check("RI15: one time box for each of the 6 sessions, each named by its day only", JSON.stringify(rw) === JSON.stringify(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => "Start time for " + d)), rw);
   await h.page.fill('[data-attt="3|D1"]', "18:30"); await h.page.dispatchEvent('[data-attt="3|D1"]', "change"); await h.page.waitForTimeout(300);
   check("RI15: saving a time does not redraw the card (the box keeps the focus while typing)", await h.ev(`(() => { const e = document.querySelector('[data-attt="3|D1"]'); e.focus(); e.dispatchEvent(new Event("change", { bubbles: true })); return document.activeElement === e; })()`));
   check("RI15: the time is saved per week and session", (await h.ev(`JSON.stringify(settings.attPlan)`)) === JSON.stringify({ 3: { D1: { t: "18:30" } } }));
@@ -81,5 +83,9 @@ const today = h => h.ev(`[...document.querySelectorAll("#view .attn")].map(e => 
   check("calendar file: one session on Mon 28 Dec 18:30 with an alarm 30 minutes before", /DTSTART:20261228T183000/.test(ics) && /TRIGGER:-PT30M/.test(ics) && (ics.match(/BEGIN:VEVENT/g) || []).length === 1 && !BAN.test(ics), ics.slice(0, 300));
   await h.page.click('[data-act="attcope"]'); await h.page.waitForTimeout(200);
   check("coping line is kept once a block", (await h.ev(`JSON.stringify(settings.attCope)`)) === '{"1":1}');
+  // own training days (the plan's day names moved): the row and the calendar file use the session's own day
+  await h.ev(`(() => { for (const v of D.prog) if (String(v[0]).trim() === "D6") v[1] = "Sun"; cdCache = null; settings.attPlan = { 3: { D6: { t: "10:00" } } }; render(); })()`); await h.page.waitForTimeout(300);
+  const [dl2] = await Promise.all([h.page.waitForEvent("download"), h.page.click('[data-act="attics"]')]), ics2 = require("fs").readFileSync(await dl2.path(), "utf8");
+  check("own days: a session moved to Sunday is named Sun and goes in the calendar on Sun 3 Jan", /DTSTART:20270103T100000/.test(ics2) && await h.ev(`document.querySelector('[data-attt="3|D6"]').getAttribute("aria-label")`) === "Start time for Sun", ics2.slice(0, 250));
   check("no page errors (plan card)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 })();
