@@ -53,10 +53,16 @@ const REPO = path.resolve(__dirname, '..', '..', '..'), rd = f => fs.readFileSyn
   check('file: Alex\'s rows copied into another file do not open', await pull(moved, A.pub, read(A.file)) === null);
 
   // ---- what travels ----
-  const plain = JSON.stringify(got.items[0]), raw = drive[A.file];
+  /* Two reads below used to fail by chance. The item's id is 8 random characters and the file is random-looking
+     encrypted text, so "ill", "Alex" or "Beth" can turn up in them with no leak (1 run in 300 failed on 22 Dec).
+     The id is checked by its form and left out of the word search. The file is written 3 times: each save is
+     encrypted afresh, so a real leak is in every copy and a chance match is not. */
+  const plain = JSON.stringify({ ...got.items[0], id: '' }), raw = drive[A.file];
+  const raws = [raw, FS.toCsv(await FS.fileRows(A, T)), FS.toCsv(await FS.fileRows(A, T))], inAll = f => raws.every(f);
+  check('allow-list: the id of a shared session is 8 random characters, nothing else', /^[\w-]{8}$/.test(got.items[0].id) && raws[1] !== raws[2], got.items[0].id);
   check('allow-list: body weight, sleep, soreness, note, gym, place, own lift name never travel', !/bodyWeight|81\.2|sleep|quads|ill|Iron|Leeds|53\.8|secret/i.test(plain), plain);
   check('allow-list: a lift outside the catalogue travels with no name', got.items[0].ex[2][0] === '');
-  check('file: Google holds no name, lift, number or friend key', !raw.replace(A.pub, '').includes(L1) && !/102\.5|Alex|Beth/.test(raw) && !raw.includes(B.pub));
+  check('file: Google holds no name, lift, number or friend key', !inAll(r => r.replace(A.pub, '').includes(L1)) && !inAll(r => /102\.5/.test(r)) && !inAll(r => /Alex/.test(r)) && !inAll(r => /Beth/.test(r)) && !inAll(r => r.includes(B.pub)), raws.map(r => (r.match(/102\.5|Alex|Beth/g) || []).join()));
   const C0 = await mk('bests'); FS.post(C0, sess(T), T);
   check('FS3: bests only by default, with no sets, reps or load', C0.items[0].ex.length === 2 && C0.items[0].ex.every(e => e[1] === 0 && e[2] === 0 && e[3] === 0 && e[4] === 1), C0.items[0]);
   FS.post(C0, { date: T, kind: 'lift', lifts: [{ name: L1, sets: 3, reps: 5, kg: 50 }] }, T);

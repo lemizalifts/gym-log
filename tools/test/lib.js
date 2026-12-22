@@ -73,6 +73,18 @@ exports.open = async (opt = {}) => {
 };
 /* Wait until an app expression is true, 20 s at most; the check after it decides. A fixed wait fails on a slow machine. */
 exports.until = async (h, expr, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await h.ev("!!(" + expr + ")")) return true; await h.page.waitForTimeout(50); } return false; };
+/* settle(page, sel): waits until the parts matched by sel stop moving, then returns true (false after ms).
+   A fixed wait is too short when CI is loaded: the browser gets little time, so a page slide-in or a row's entrance is
+   still running when the test measures (layout-fit.js read 29 px high Plan rows this way on 22 Dec). "Stopped" = the same
+   boxes and scroll place in 3 reads 60 ms apart, and no animation that ends still running (endless ones, like the glow
+   on today's row, do not count). A test still judges the settled page by its own rule, so this hides no fault. */
+exports.settle = async (page, sel = "#view", ms = 8000) => { const end = Date.now() + ms; let last = null, same = 0;
+  while (Date.now() < end) {
+    const sig = await page.evaluate(sel => { const run = document.getAnimations().filter(a => a.playState === "running" && a.effect && isFinite(a.effect.getComputedTiming().endTime)).length;
+      return run + "|" + Math.round(scrollX) + "," + Math.round(scrollY) + "|" + [...document.querySelectorAll(sel)].map(e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round).join(); }).join(";"); }, sel).catch(() => null);
+    if (sig !== null && sig === last && sig.startsWith("0|")) { if (++same >= 2) return true; } else same = 0;
+    last = sig; await page.waitForTimeout(60); }
+  return false; };
 exports.check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); if (!ok) process.exitCode = 1; };
 /* Log a set on the Train card of rows[i] by script. Use this, not a mouse click: the header and tab bar cover part of the card. */
 exports.logSet = (h, i, k, reps, rir, load) => h.page.evaluate(([i, k, reps, rir, load]) => {
