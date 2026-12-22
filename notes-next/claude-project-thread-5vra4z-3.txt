@@ -1,0 +1,1 @@
+Save plan keeps your edit if you close the editor while it saves.
