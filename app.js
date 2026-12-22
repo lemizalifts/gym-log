@@ -8164,7 +8164,15 @@ function compCard() {
    Points: published DOTS, IPF GL and Wilks coefficients. Scores are only comparable inside one division. */
 let plLift = "bench", plWk = null, plReps = 3, plRpe = 8, plEdit = false, plDotsGoal = 0, plTool = "", plOver = 105, plTon = null;
 const PL_KEYS = ["squat", "bench", "deadlift"], PL_NAME = { squat: "Squat", bench: "Bench", deadlift: "Deadlift" };
-const plCfg = () => settings.pl || (settings.pl = { date: "", name: "", goal: {} });
+// Progress hunt 22 Dec (second device): App settings from another phone, an older app or a hand edit could hold "-5", "9999" or "abc".
+// Those showed "Road to -5 kg" and "8,982.5 kg x 3". Only values the boxes accept are kept (20-600 kg, class 30-200 kg, an ISO date).
+const plNum = (v, lo, hi) => { const t = String(v ?? "").trim().replace(",", "."), n = /^\d+(\.\d+)?$/.test(t) ? +t : null; return n != null && n >= lo && n <= hi ? n : null; };
+const plCfg = () => { if (!settings.pl || typeof settings.pl !== "object") settings.pl = { date: "", name: "", goal: {} };
+  const p = settings.pl; if (!p.goal || typeof p.goal !== "object") p.goal = {}; if (p.start != null && typeof p.start !== "object") delete p.start;
+  for (const o of [p.goal, p.start]) if (o) for (const k of Object.keys(o)) { const n = plNum(o[k], 20, 600); if (n == null) delete o[k]; else o[k] = n; }
+  if (p.cls != null && p.cls !== "") { const n = plNum(p.cls, 30, 200); if (n == null) delete p.cls; else p.cls = n; }
+  if (p.date && !/^\d{4}-\d\d-\d\d$/.test(p.date)) p.date = "";
+  return p; };
 const plN25 = v => Math.round(v / 2.5) * 2.5, plUp25 = v => Math.ceil(v / 2.5 - 1e-9) * 2.5;
 const plKg = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
 
