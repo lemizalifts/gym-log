@@ -82,6 +82,12 @@ const clear = h => h.ev(`Object.keys(pending).forEach(k => delete pending[k]); c
   await put(h, "L", "151"); await h.ev(`document.querySelector("[data-act=dtoday]").click(); 1`); await h.page.waitForTimeout(900);
   r = await h.ev(`[dval(${t - 1}, "L"), dval(${t}, "L")]`);
   check("a number typed just before Back to today stays on the day it was typed on", r[0] === "151" && r[1] !== "151", r);
+  // 7b. the cursor is still in the box when ‹ is tapped (an iPhone button tap does not take focus, so no change event)
+  await h.ev(`(() => { ${openAll}; const el = document.querySelector('#view input[data-col="M"]'); el.value = ""; el.focus(); return 1; })()`); await h.page.keyboard.type("222");
+  const td7 = await h.ev("tDay"); await h.ev(`document.querySelector("[data-act=dprev]").click(); 1`); await h.page.waitForTimeout(900);
+  r = await h.ev(`[dval(${td7}, "M"), dval(${td7} - 1, "M")]`);
+  check("a number with the cursor still in its box is saved on its own day when ‹ is tapped", r[0] === "222" && r[1] !== "222", r);
+  await h.ev(`tDay = null; render(); 1`);
   // 8. type a number and close the app at once (the app goes to the background before the half-second save)
   await put(h, "L", "163");
   await h.page.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("pagehide")); });
@@ -162,4 +168,9 @@ const clear = h => h.ev(`Object.keys(pending).forEach(k => delete pending[k]); c
     check(`after the clocks change, Today is still today (block from ${st}, on ${d})`, r[0] === "Today" && r[1] === d && r[2] === 0, r);
     await h.browser.close();
   }
+  // 10b. other dates built from a day: a maintenance week started on 28 Oct 2027 ends 7 days later on 3 Nov, not 2 Nov; a week that starts on a Wednesday lists each date once
+  h = await open({ hash: "#today", now: "2027-10-28T09:00:00", tz: "Europe/London", mut: D => D.targets.forEach(x => { if (x && /^Week 1 start/.test(x[0])) x[1] = "2027-01-06"; }) }); await h.page.waitForTimeout(700);
+  r = await h.ev(`(() => { const d = []; for (let i = dailyIndexFor(new Date(2027, 9, 27)); i < dailyIndexFor(new Date(2027, 9, 27)) + 7; i++) d.push(dayKey(i)); return [isoDay(addDays(today0(), 6)), d.join()]; })()`);
+  check("after the October clock change a 7-day span ends on the right date and no date repeats", r[0] === "2027-11-03" && r[1] === "2027-10-27,2027-10-28,2027-10-29,2027-10-30,2027-10-31,2027-11-01,2027-11-02", r);
+  await h.browser.close();
 })();

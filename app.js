@@ -800,7 +800,8 @@ function lateShiftH() {
 }
 const today0 = () => { const t = new Date(Date.now() - Math.max(dayEndH(), lateShiftH()) * 3600000); t.setHours(0, 0, 0, 0); return t; };
 const dailyIndexFor = dt => Math.round((dt - start) / dayMs) + 4;              // Daily row 6 = 4 days before week 1
-const dateForIndex = i => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i - 4);   // calendar days: adding 24 h steps landed on 23:00 the day before (or 01:00) once the clocks changed
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);   // calendar days: + n × 24 h lands on 23:00 the day before once the clocks go back
+const dateForIndex = i => addDays(start, i - 4);   // calendar days: adding 24 h steps landed on 23:00 the day before (or 01:00) once the clocks changed
 const fmtDate = d => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 /* their own week (settings.wdays, Mon = 0): the block week starts on their first session date (Week 1 start), session
    codes D1..D6 follow the order of their training days from that weekday, every other day is rest. Before the
@@ -1578,7 +1579,7 @@ function illState(w, d) {
 function illSet(kind) { settings.ill = { from: isoDay(today0()), kind }; saveSettings(); }
 function illBetter() { const il = settings.ill; if (!il || il.better) return; il.better = isoDay(today0()); settings.illLog = [...(settings.illLog || []), [il.from, il.better]].slice(-20); saveSettings(); }
 function illClear() { const il = settings.ill; if (il && il.better) settings.illLog = (settings.illLog || []).filter(e => e[0] !== il.from); delete settings.ill; saveSettings(); }
-const illOut = i => { const t = isoDay(dateForIndex(i)), il = settings.ill, add7 = e => isoDay(new Date(Date.parse(e + "T00:00:00") + 7 * dayMs));
+const illOut = i => { const t = isoDay(dateForIndex(i)), il = settings.ill, add7 = e => isoDay(addDays(new Date(e + "T00:00:00"), 7));
   return (il && !il.better && t >= il.from) || (settings.illLog || []).some(e => t >= e[0] && t <= add7(e[1])); };
 const ILL_TXT = { head: "Head cold: train if you want to. Every set stops with 2+ reps in reserve.", body: "No training today. The session stays in your plan.",
   1: "First day back: a walk or easy cardio, 30 min or less. No lifting today.", 2: "Second step back: half of the sets, 4+ reps in reserve.", 3: "Third step back: three quarters of the sets, 2 to 3 reps in reserve." };
@@ -1638,7 +1639,7 @@ function marksSync() {
   D.daily.forEach((row, i) => { const c = String((row || [])[MARKC] || "").trim(); if (!c) return; const m = {}, key = dayKey(i);
     c.split(/\s+/).forEach(t => { let x; if (t === "alc" || t === "heat") m[t] = 1; else if ((x = /^tz([+-]\d+)$/.exec(t))) m.tz = +x[1]; else if ((x = /^gym:(\S+)$/.exec(t))) m.gym = x[1];
       else if ((x = /^dl(\d+)$/.exec(t))) { if (!dl.has(+x[1])) { dl.add(+x[1]); chS = true; } if (at[+x[1]] !== key) { at[+x[1]] = key; chS = true; } }
-      else if (t === "mw" && (!mw || mw.from < key)) { const d = dateForIndex(i); mw = { from: key, to: isoDay(new Date(d.getTime() + 6 * dayMs)) }; chS = true; } });
+      else if (t === "mw" && (!mw || mw.from < key)) { const d = dateForIndex(i); mw = { from: key, to: isoDay(addDays(d, 6)) }; chS = true; } });
     const was = all[key] || {}, keep = Object.fromEntries(Object.entries(was).filter(([k]) => !LOCAL_MARK.has(k)));
     if (JSON.stringify(m) !== JSON.stringify(keep)) { Object.keys(was).forEach(k => { if (LOCAL_MARK.has(k)) m[k] = was[k]; }); if (Object.keys(m).length) all[key] = m; else delete all[key]; ch = true; } });
   if (ch) { ls.set("gl.marks", all); markMemo = null; }
@@ -3631,7 +3632,7 @@ function recReview(a, b) {
   if (a === "dlyes") { settings.deloadW = [...new Set([...(settings.deloadW || []), w])]; let base = {}; try { base = JSON.parse(b.dataset.base || "{}"); } catch (_) {} if (Object.keys(base).length) settings.deloadBase = Object.assign({}, settings.deloadBase, { [w]: base }); }
   if (a === "dlno") settings.deloadSkip = w;
   if (a === "dlundo") { settings.deloadW = (settings.deloadW || []).filter(v => v !== w); if (settings.deloadBase) delete settings.deloadBase[w]; }
-  if (a === "mwyes") settings.maintWk = { from: isoDay(today0()), to: isoDay(new Date(today0().getTime() + 6 * dayMs)) };
+  if (a === "mwyes") settings.maintWk = { from: isoDay(today0()), to: isoDay(addDays(today0(), 6)) };
   if (a === "mwno") settings.maintSkip = isoDay(today0());
   if (a === "mwundo") delete settings.maintWk;
   saveSettings(); if (a[0] === "m") nutriApply();
@@ -4308,7 +4309,7 @@ function viewPlan() {
     try { const cp = cardioPlan(), t0 = today0(), m = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * dayMs); if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) cdP[isoDay(new Date(m.getTime() + d.k * dayMs))] = `${d.planHard ? "hard intervals" : cp.novice ? "easy or moderate" : "moderate"}, ${d.plan} min`; }); } catch (e) {}
     const cdHl = dt => { const iso = isoDay(dt), n = Math.round((D.cardio || []).filter(r => r && r[0] === iso).reduce((a, r) => a + num(r[2]), 0)); return n ? `<small class="hl">Cardio ${n} min done</small>` : cdP[iso] ? `<small class="hl">Cardio planned: ${cdP[iso]}</small>` : ""; };
     for (let k = 0; k < days; k++) {
-      const dt = new Date(base.getTime() + k * dayMs), c = w === 0 ? codes[k] : planFor(dt)?.code, isT = dt.getTime() === today0().getTime();
+      const dt = addDays(base, k), c = w === 0 ? codes[k] : planFor(dt)?.code, isT = dt.getTime() === today0().getTime();
       const rs = c ? dayRows(w, c) : [], done = c && rs.length && sessFinished(w, c), some = c && rs.some(loggedSets);
       h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}${some ? (hl => hl ? `<small class="hl">${esc(hl)}</small>` : "")(sessHeadline(w, c)) : ""}${cdHl(dt)}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : ""}</span></a>`
               : (x => `<${x ? `a href="#train" data-trsw="cardio"` : "div"} class="dayrow ${x ? "" : "rest"} ${isT ? "today" : ""}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${x ? "Cardio" : "Rest"}${cdHl(dt)}</b><span class="st">${isT ? "Today" : ""}</span></${x ? "a" : "div"}>`)(cdP[isoDay(dt)]);   // Kyle 20 Dec: a rest day today is a plain row with a Today tag, no glow; TT14: a planned cardio, run or conditioning day is a training day (tt.js adds runs and conditioning)
@@ -5046,7 +5047,7 @@ const HOLD_IC = { play: '<path d="M8 5v14l11-7z"/>', scale: '<rect x="3" y="4" w
 const holdSess = () => { const p = planFor(today0()); return p && p.code && !sessFinished(p.week, p.code) ? p : null; };   // today's session, not yet finished
 function holdFocus(el) { if (!el) return; el.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" }); el.querySelector("input, button")?.focus({ preventScroll: true }); }
 const holdBox = (sec, col) => () => { const d = document.querySelector(`#view details.sec[data-sec="${sec}"]`); if (!d) return; d.open = true; holdFocus(d.querySelector(`.f[data-col="${col}"]`)); };
-const holdDay = () => { dayFlush(); tDay = null; };   // the Today boxes are for today, not the day last looked at
+const holdDay = () => { dayLeave(); tDay = null; };   // the Today boxes are for today, not the day last looked at
 const holdLift = () => { if (!trInPlan()) { settings.trMode = "lift"; saveSettings(); } };   // as the Train button on today's card: never a type the plan has none of
 /* key: [label, icon, page it opens, shown when, the task once the page is open, before the page opens] */
 const HOLD_T = {
@@ -5326,9 +5327,9 @@ document.addEventListener("click", async ev => {
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
   if (act === "guide") { guideEnd(); guideStart(route); return; }
   if (act === "meback") { location.hash = meBack || "#today"; return; }
-  if (act === "dtoday") { dayFlush(); tDay = null; render(); return; }
+  if (act === "dtoday") { dayLeave(); tDay = null; render(); return; }
   if (act === "moghostx") { ls.set("gl.moGhostX", dayKey(tDay)); b.closest(".mo-ghost")?.remove(); return; }
-  if (act === "dprev" || act === "dnext") { if (act === "dnext" && tDay >= todayMax()) return; dayFlush(); tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
+  if (act === "dprev" || act === "dnext") { if (act === "dnext" && tDay >= todayMax()) return; dayLeave(); tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
   if (act === "tradd") { settings.styles = [...new Set([...(settings.styles || []), trType()[1]])]; saveSettings(); render(); return; }   // #294 (Kyle 21 Dec 16:01): Add button on the Train type card
   if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; curEx = 0; if (!trInPlan() || trCardio()) { settings.trMode = "lift"; saveSettings(); } return; }   // a planned session opens on Muscle, not on a type the plan has none of
   const fc = b.closest(".f .chips[data-col]");
