@@ -4,18 +4,20 @@
    2 captive portal: a Wi-Fi login page answers every file with 200 HTML; once the signal is gone the app must still open
      from its copy (the portal page must not replace the app files)
    3 an old tab: a page still running an older app.js loads tt.js after a newer version went live
+   4 storage full for the copy: after the first install the browser refuses to store big files (a full phone). A new version
+     then goes live: online the app opens on it; offline it still opens, with no page error, from whatever copy it has
    Run: node tools/test/cases/sw-portal-old-tab.js */
 const { chromium } = require("playwright"); const http = require("http"), fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
 const REPO = path.resolve(__dirname, "..", "..", ".."), SEED = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "seed.json")));
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
 const check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); if (!ok) process.exitCode = 1; };
-const srv = { root: REPO, mode: "ok" };   // mode: ok, portal (200 HTML for everything), down (connection closed)
+const srv = { root: REPO, mode: "ok", swPre: "" };   // mode: ok, portal (200 HTML for everything), down (connection closed)
 const server = http.createServer((q, r) => {
   if (srv.mode === "down") return q.socket.destroy();
   if (srv.mode === "portal") { r.writeHead(200, { "Content-Type": "text/html" }); return r.end("<!DOCTYPE html><html><body><h1>Sign in to Free Wi-Fi</h1></body></html>"); }
   const p = decodeURIComponent(new URL(q.url, "http://x").pathname), f = path.join(srv.root, p === "/" ? "index.html" : p);
   if (!f.startsWith(srv.root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
-  r.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream", "Cache-Control": "max-age=600" }); r.end(fs.readFileSync(f));
+  r.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream", "Cache-Control": "max-age=600" }); r.end(p === "/sw.js" && srv.swPre ? srv.swPre + fs.readFileSync(f, "utf8") : fs.readFileSync(f));
 });
 const ITEMS = s => ({ "gl.cache": SEED, "gl.settings": Object.assign({ sheetId: "x", sheetMode: "linked", sound: false, haptics: false, ageOk: { band: "adult", guardian: false, at: "2026-12-18" } }, s || {}), "gl.onboarded": true, "gl.dobAsked": 1, "gl.guides": { today: 1, train: 1, progress: 1, plan: 1 }, "gl.migW5": { x: 1 }, "gl.migWstr2": { x: 1 }, "gl.migCred1": { x: 1 }, "gl.migCred2": { x: 1 }, "gl.eq5cols": { x: 1 } });
 async function start(settings) {
@@ -71,6 +73,31 @@ let BASE;
     const sv = await h.page.$('[data-tt="isave"]'); if (sv) { await sv.click(); await h.page.waitForTimeout(800); }
     check("old tab: no page error", !h.errs.length, h.errs.slice(0, 2));
     await h.browser.close(); fs.rmSync(old, { recursive: true, force: true });
+  }
+  { // 4 storage full for the copy. Every sw.js gets a first line that, once a worker has installed, makes the browser refuse
+    // to store any file over 20 KB (app.js, exercises.js and others), as on a full phone; small files still store.
+    srv.swPre = `const _op = caches.open.bind(caches);
+caches.open = n => _op(n).then(c => { const put = c.put.bind(c); c.put = (q, r) => r.clone().arrayBuffer().then(b => !(n === "gymnut-v1" && self.serviceWorker.state === "installing") && b.byteLength > 20000 ? Promise.reject(new DOMException("full", "QuotaExceededError")) : put(q, r)); return c; });\n`;
+    const old = fs.mkdtempSync(path.join(os.tmpdir(), "gn-old-"));
+    cp.execSync(`git -C "${REPO}" ls-files -z | xargs -0 -I{} cp --parents {} "${old}"`, { cwd: REPO });
+    for (const f of ["config.js", "index.html"]) fs.writeFileSync(path.join(old, f), fs.readFileSync(path.join(REPO, f), "utf8").replace(/version: "[\d.]+"/, 'version: "1.0.0"').replace(/\?v=[\d.]+/g, "?v=1.0.0"));
+    fs.writeFileSync(path.join(old, "sw.js"), fs.readFileSync(path.join(REPO, "sw.js"), "utf8").replace(/gymnut-v\d+/, "gymnut-v1"));
+    srv.root = old;
+    const h = await start();
+    await h.page.reload(); await h.page.waitForTimeout(800);
+    srv.root = REPO;   // a new version goes live; the phone is now full
+    await h.page.reload(); await h.page.waitForTimeout(2500); await h.page.reload(); await h.page.waitForTimeout(1500);
+    const on = await h.page.evaluate(() => window.GYM_CONFIG.version);
+    check("full phone: online, the app opens on the new version", on !== "1.0.0" && await appUp(h.page), [on, await shown(h.page)]);
+    srv.mode = "down"; await h.ctx.setOffline(true);
+    await h.page.reload(); await h.page.waitForTimeout(2000);
+    check("full phone: offline, the app still opens", await appUp(h.page), await shown(h.page));
+    await h.page.evaluate(() => { location.hash = "#progress"; }); await h.page.waitForTimeout(1500);
+    check("full phone: offline, Progress opens", await h.page.evaluate(() => !/could not load/i.test(document.getElementById("view").innerText)), await shown(h.page));
+    check("full phone: no page error", !h.errs.length, h.errs.slice(0, 3));
+    const big = await h.page.evaluate(async () => { const c = await caches.open("gymnut-v1"); return (await c.keys()).map(q => q.url.replace(/^.*\//, "")).filter(u => /^(app|exercises)\.js/.test(u)); });
+    check("full phone: the simulated full store kept only the first copy of the big files", big.length && big.every(u => !/v=1\.2/.test(u)), big);
+    srv.mode = "ok"; srv.swPre = ""; await h.browser.close(); fs.rmSync(old, { recursive: true, force: true });
   }
   server.close();
 })();

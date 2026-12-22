@@ -90,7 +90,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | qa-sw-version | service worker on a slow line after an update: a new index.html (?v=NEW) never runs the old cached app.js (?v=OLD); offline, the cached copy of the same version is used |
 | queue-safety | sets saved offline survive storage full (the sheet copy moves to IndexedDB) and no IndexedDB; a check-in answer typed, then the app closed, is kept |
 | dirty-upgrade | every stored gl.* key and gl.settings set to a value of the wrong kind (old version or damaged): every main page still opens |
-| sw-portal-old-tab | real service worker: offline start with the lazy files, a Wi-Fi login page never replaces the app's offline copy, an open older page reloads when tt.js is newer |
+| sw-portal-old-tab | real service worker: offline start with the lazy files, a Wi-Fi login page never replaces the app's offline copy, an open older page reloads when tt.js is newer; a full phone that refuses to store big files still opens online on the new version and offline from its copy |
 | stamp-lazy | the deploy stamp writes the version into prog.js and tt.js, and the repo's lines match config.js |
 | plan-lost-answer | plan save or import when the answer is lost, broken, 429 or 500: saving again ends the same as one clean save, the phone keeps its plan days |
 | history-lost-answer | history import when the answer is lost, broken, 429 or 500: importing the same file again adds each set once |
