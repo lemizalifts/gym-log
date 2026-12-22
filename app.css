@@ -2554,3 +2554,7 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .tscroll{overflow-x:auto;max-width:100%}
 /* Pinch zoom is on, so iOS zooms into a box under 16 px when it gets focus and stays zoomed: boxes on touch screens are 16 px. */
 @media (pointer:coarse){.notes select,.sides select,.pedhead select,.pastecard select,.cl-in.t{font-size:16px}}
+/* deep-test batch 22 Dec */
+.nobr{white-space:nowrap}
+.splash .hint a{color:inherit}
+#bdtoast b{flex:none}#bdtoast em{font-style:normal;line-height:1.25;min-width:0;overflow:hidden;text-overflow:ellipsis}

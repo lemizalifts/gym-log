@@ -1,0 +1,1 @@
+Thirteen confirmed reports from the 22 Dec deep tests are fixed: hidden body weight on SBD, the share picture's date, the bench badge text, the lb load label, six weekly missions now counted, the Privacy link, goal sessions on Today, practice notices, the sheet banner after a set, and three layout faults.
