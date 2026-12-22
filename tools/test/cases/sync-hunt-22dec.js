@@ -96,5 +96,35 @@ const banner = h => h.page.textContent('#banner');
   await h.ev(`imp = null; render()`); await h.page.waitForTimeout(300);
   check('SH7: after the sign-in the import screen has the plan again', await h.ev('!!(imp && imp.plan)') && !(await h.ev('ls.get("gl.impKeep")')));
   errs.push(...h.errs); await h.browser.close();
+  // SH1 (review): a modifier added offline renames the row; the set logged after it must not jam the queue, and Skip drops the right change
+  S = F.make(seed()); h = await start(S); x = await first(h);
+  S.mode = 'offline'; await h.ev(`setMods(rows[${x.ci}], ["LP"])`); await h.page.waitForTimeout(300); await logSet(h, x.ci, 0, 8, 2, 50); await h.page.waitForTimeout(600);
+  S.mode = 'ok'; await h.ev('flush()'); await until(async () => !(await h.ev('queue.length')));
+  check('SH1: a rename waiting offline and a set after it both reach the sheet', await h.ev('queue.length') === 0 && S.get('Log', x.r)[2] === x.name + ' [LP]' && S.get('Log', x.r)[8] === '8', { q: await h.ev('queue.length'), b: (await banner(h)).slice(0, 120) });
+  errs.push(...h.errs); await h.browser.close();
+  S = F.make(seed()); h = await start(S); x = await first(h);
+  const ci2 = await h.ev(`+[...document.querySelectorAll(".card[data-i]")][1].dataset.i`), r2 = await h.ev(`rows[${ci2}].r`);
+  S.mode = 'offline'; await logSet(h, x.ci, 0, 8, 2, 50); await h.page.waitForTimeout(400); await logSet(h, ci2, 0, 7, 1, 40); await h.page.waitForTimeout(600);
+  S.set('Log', r2, 2, 'Renamed on the PC'); S.mode = 'ok'; await h.ev('flush()'); await h.page.waitForTimeout(1200);
+  await h.page.evaluate(() => document.querySelector('[data-act=drop]').click()); await until(async () => !(await h.ev('queue.length')));
+  check('SH1: Skip on a "moved" stop drops that change and the other lift\'s set still saves', S.get('Log', x.r)[8] === '8' && (S.get('Log', r2)[8] || '') === '', { a: S.get('Log', x.r)[8], b: S.get('Log', r2)[8] });
+  errs.push(...h.errs); await h.browser.close();
+  // SH9: two windows of the app on one PC share the phone storage
+  S = F.make(seed()); h = await start(S);
+  { const p2 = await h.page.context().newPage(); await p2.goto('http://gn.test/#train'); await p2.waitForTimeout(2500); const ev2 = q => p2.evaluate(c => window.__ev(c), q);
+    S.mode = 'offline'; x = await first(h); await logSet(h, x.ci, 0, 8, 2, 50); await h.page.waitForTimeout(500);
+    const c2 = await ev2(`+[...document.querySelectorAll(".card[data-i]")][1].dataset.i`), r2 = await ev2(`rows[${c2}].r`);
+    await logSet({ page: p2 }, c2, 0, 7, 1, 40); await p2.waitForTimeout(500);
+    await h.ev(`settings.name = "Window A"; saveSettings()`); await h.page.waitForTimeout(300); await ev2(`settings.sound = true; saveSettings()`); await p2.waitForTimeout(300);
+    await h.page.close(); S.mode = 'ok'; await ev2('flush()'); await until(async () => !(await ev2('queue.length')));
+    check('SH9: a set waiting in a window that was closed still reaches the sheet from the other window', S.get('Log', x.r)[8] === '8' && S.get('Log', r2)[8] === '7', [S.get('Log', x.r)[8], S.get('Log', r2)[8]]);
+    check('SH9: a setting changed in one window is not undone by the other', await ev2('settings.name') === 'Window A' && await ev2('settings.sound') === true);
+    // online: window 2 must not send an old copy of a write window 3 already sent
+    const p3 = await p2.context().newPage(); await p3.goto('http://gn.test/#train'); await p3.waitForTimeout(2500);
+    const c3 = await p3.evaluate(() => +document.querySelector(".card[data-i]").dataset.i), r3 = await p3.evaluate(i => window.__ev(`rows[${i}].r`), c3);
+    await logSet({ page: p3 }, c3, 1, 6, 2, 50); await p3.waitForTimeout(1200); await logSet({ page: p3 }, c3, 1, 5, 2, 50); await p3.waitForTimeout(1200);
+    await ev2('flush()'); await p2.waitForTimeout(1200);
+    check('SH9: the other window does not send an old copy of a set again', S.get('Log', r3)[10] === '5', S.get('Log', r3).slice(8, 12)); }
+  await h.browser.close();
   check('no page errors', !errs.length, errs.slice(0, 3));
 })();
