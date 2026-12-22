@@ -1086,7 +1086,7 @@ const graphemes = t => typeof Intl !== "undefined" && Intl.Segmenter ? [...new I
 // a word gives its first letter, number or whole emoji; punctuation and marks are skipped ("<b> Sam" = S, O'Neil "Bob" = OB)
 const initialsOf = (n, none) => { const ws = cleanTxt(n).split(" ").map(w => graphemes(w).find(g => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(g))).filter(Boolean);
   return ws.length ? ws.slice(0, 2).join("").toUpperCase() : none; };
-const initials = () => initialsOf(settings.name, "Me");
+const initials = () => initialsOf(settings.name, "M");   // no name: "M" for Me, as before
 /* Me hunt (Kyle 22 Dec): a name is kept as the person would read it. Control, zero-width and right-to-left override marks are
    taken out (they made the avatar letter invisible or flipped it), stacked accent marks (Zalgo text) are cut to two per letter,
    and the length is cut to 40 letters (a pasted book went to the App settings tab, where a cell holds at most 50,000 characters). */
