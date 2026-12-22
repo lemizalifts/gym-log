@@ -1,0 +1,1 @@
+Weight and tape changes now show only when they are bigger than normal day-to-day spread.

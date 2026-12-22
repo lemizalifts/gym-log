@@ -555,6 +555,8 @@ function nutriApply() {
   if (settings.nutri !== "auto" || !D || !D.targets) return null;
   const n = nutriPlan(); if (!n) return null;
   const put = (row, v) => { if (!row) return null; const r = D.targets[row - 1] || (D.targets[row - 1] = []); while (r.length < 2) r.push(""); if (num(r[1]) === v) return null; r[1] = String(v); return { range: `Targets!B${row}`, values: [[v]] }; };
+  const k0 = num(tgt("Calorie target, now"));
+  if (k0 != null && Math.abs(n.kcal - k0) >= 100) { settings.calChg = isoDay(today0()); saveSettings(); }   // K1: a real intake change (new goal, new weight) starts the 7-day skip and 28-day wait; small weight-driven steps do not
   const w = [put(tgtRow("Calorie target, now"), n.kcal), put(tgtExact("Protein"), n.pPer), put(tgtExact("Fat"), n.fPer)].filter(Boolean);
   if (!num(tgt("Start bodyweight"))) { const r = put(tgtRow("Start bodyweight"), n.kg); if (r) w.push(r); }
   put(tgtRow("Current bodyweight"), n.kg); put(tgtRow("Protein target"), n.prot); put(tgtRow("Fat target"), n.fat); put(tgtRow("Carbohydrate target"), n.carb);
@@ -3702,18 +3704,62 @@ function progWeekDefault() {
   const d = Math.round((today0() - start) / dayMs);
   return d < 0 ? 0 : Math.min(24, Math.floor(d / 7) + 1);
 }
-/* projected body weight: the slope of the 7-day average over the last 14 days (least squares), drawn 14 days ahead
-   from today. Needs 7+ days of averages. */
+/* K5 (9.2.3): projected body weight = the 28-day trend (wtRate) drawn 14 days ahead from the last 7-day average, as a
+   cone (rate ± its 95% band). No projection while wtRate is null. In the person's unit (SG1). */
 function bwProjection(avg, tIdx) {
-  const a = avg.filter(p => p[0] >= tIdx - 14 && p[0] <= tIdx); if (a.length < 7) return null;
-  const n = a.length, mx = a.reduce((s, p) => s + p[0], 0) / n, my = a.reduce((s, p) => s + p[1], 0) / n;
-  const sxx = a.reduce((s, p) => s + (p[0] - mx) ** 2, 0); if (!sxx) return null;
-  const k = a.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / sxx, last = avg[avg.length - 1];
-  return { from: last, to: [last[0] + 14, last[1] + k * 14], rate: k * 7 };
+  const r = wtRate(tIdx), last = avg[avg.length - 1]; if (r.rate == null || !last) return null;
+  const k = bwNum(r.rate) / 7, hw = bwNum(r.hw) / 7;
+  return { from: last, to: [last[0] + 14, last[1] + k * 14], lo: last[1] + (k - hw) * 14, hi: last[1] + (k + hw) * 14, rate: k * 7, hw: hw * 7 };
+}
+/* K1 K4 K5 (Body Composition Measures 9.2.1, Kyle MR51 22 Dec): the weight trend from 28 days of weigh-ins, not 14 days
+   of the 7-day average. Least squares on the weigh-ins themselves, with a 95% band from the spread around the line.
+   Days 1-7 after a calorie change (settings.calChg), after the block start and after the 24 Dec-1 Jan holiday are left
+   out (water and food swings, Part 1). Needs 12+ weigh-ins and 2+ in each 7-day part of the window, else null + reason.
+   shortcut: the app has no weigh-in time or "after food" mark, so every weigh-in counts as a morning one; add a time
+   field to Daily if friends weigh in at random times. */
+const WT_WIN = 28;
+function wtSkip(i) {
+  const d = dateForIndex(i), dd = k => Math.round((d - k) / dayMs), cc = settings.calChg ? new Date(settings.calChg + "T00:00:00") : null;
+  if (i >= 4 && i <= 10) return true;   // first 7 days of the block
+  if (cc && !isNaN(cc) && dd(cc) >= 1 && dd(cc) <= 7) return true;
+  const y = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear(), h = new Date(y, 11, 24);
+  return dd(h) >= 0 && dd(h) <= 15;   // 24 Dec to 1 Jan, then 7 more days
+}
+function wtRate(endIdx, getW) {
+  const w = getW || (i => num(dval(i, "I"))), p = [];
+  for (let i = endIdx - WT_WIN + 1; i <= endIdx; i++) { if (i < 0 || wtSkip(i)) continue; const v = w(i); if (v != null && v > 0) p.push([i, v]); }
+  let sk = 0; for (let i = endIdx - WT_WIN + 1; i <= endIdx; i++) if (i >= 0 && wtSkip(i)) sk++;
+  const left = sk ? `; ${sk} days after a calorie change, a block start or the 24 Dec-1 Jan holiday are left out, so the trend comes back when they leave the 4 weeks` : "";
+  if (p.length < 12) return { rate: null, why: `${p.length} of 12 weigh-ins in the last 4 weeks${left}` };
+  for (let b = 0; b < 4; b++) { const lo = endIdx - WT_WIN + 1 + b * 7; let open = 0; for (let i = lo; i < lo + 7; i++) if (i >= 0 && !wtSkip(i)) open++;
+    if (open >= 4 && p.filter(q => q[0] >= lo && q[0] < lo + 7).length < 2) return { rate: null, why: `fewer than 2 weigh-ins in one of the 4 weeks${left}` }; }   // a week that is mostly left-out days has no minimum
+  const n = p.length, mx = p.reduce((s, q) => s + q[0], 0) / n, my = p.reduce((s, q) => s + q[1], 0) / n, sxx = p.reduce((s, q) => s + (q[0] - mx) ** 2, 0);
+  const k = p.reduce((s, q) => s + (q[0] - mx) * (q[1] - my), 0) / sxx, sd = Math.sqrt(p.reduce((s, q) => s + (q[1] - my - k * (q[0] - mx)) ** 2, 0) / (n - 2));
+  const at = my + k * (endIdx - mx);
+  return { rate: k * 7, hw: 1.96 * sd / Math.sqrt(sxx) * 7, pct: at ? k * 7 / at * 100 : 0, at, n, sd };
+}
+/* K1 calorie advice from wtRate (9.2.2): outside the target band by more than 0.1% of body weight a week = change by 150
+   kcal; else keep. 28 days between two changes (settings.calChg = the day of the last change on Me › Calories).
+   One source: the sheet's old 2-week formula (Targets B23/B24) is no longer read. Teens: no advice (Fuel 24A.19). */
+function calAdvice(endIdx = dailyIndexFor(today0())) {
+  if (calmMode() || u18()) return "";
+  const r = wtRate(endIdx), lo = num(tgt("Target gain, low")), hi = num(tgt("Target gain, high"));
+  if (r.rate == null) return `Calorie advice: no 4-week trend yet (${r.why}). Keep calories and weigh in on 4 or more mornings a week.`;
+  if (lo == null || hi == null) return "";
+  const dz = r.at * 0.001, cc = settings.calChg ? new Date(settings.calChg + "T00:00:00") : null, since = cc && !isNaN(cc) ? Math.round((today0() - cc) / dayMs) : 99;
+  const act = r.rate < lo - dz ? "Add 150 kcal" : r.rate > hi + dz ? "Take away 150 kcal" : "";
+  if (!act) return "Your 4-week trend is inside the target. Keep calories.";
+  if (since < 28) return `Keep calories until ${fmtDate(addD(cc, 28))}. Your last change needs 4 weeks to show in the trend.`;
+  return `${act}. Your 4-week trend is ${r.rate >= 0 ? "+" : "−"}${Math.abs(r.rate).toFixed(2)} kg a week; the target is ${lo}–${hi} kg a week.`;
+}
+// "Since start" (9.2.3): the first 7-day average with 4+ weigh-ins, not one typed start weight
+function wtFirstAvg(endIdx) {
+  for (let i = 6; i <= endIdx; i++) { const v = []; for (let j = i - 6; j <= i; j++) { const x = num(dval(j, "I")); if (x != null && x > 0) v.push(x); } if (v.length >= 4) return v.reduce((a, b) => a + b, 0) / v.length; }
+  return null;
 }
 function lineChart(pts, avg, proj, band) {
   const W = 340, H = 140, L = 30, R = 8, T = 10, B = 22;
-  const all = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[1]); if (!all.length) return `<div class="empty" style="padding:20px">No weigh-ins yet.</div>`;
+  const all = [...pts, ...avg, ...(proj ? [proj.to, [0, proj.lo], [0, proj.hi]] : [])].map(p => p[1]); if (!all.length) return `<div class="empty" style="padding:20px">No weigh-ins yet.</div>`;
   const xs = [...pts, ...avg, ...(proj ? [proj.to] : [])].map(p => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 6);
   let y0 = Math.floor(Math.min(...all) - .5), y1 = Math.ceil(Math.max(...all) + .5);
   const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
@@ -3729,9 +3775,10 @@ function lineChart(pts, avg, proj, band) {
   const endL = (x, y, t, col, an) => `<text class="mo-endl" x="${Math.max(L + 2, Math.min(W - R, x)).toFixed(1)}" y="${Math.max(T + 8, Math.min(H - B - 2, y)).toFixed(1)}" text-anchor="${an}" style="fill:${col}">${t}</text>`;   // RW98 (CH2): each line says its name at its end
   let ends = "";   // drawn last, on top of the goal band and the dashed line
   if (avg.length > 1) { const e = avg[avg.length - 1], ex = X(e[0]), room = ex + 62 < W - R; ends += endL(room ? ex + 5 : ex, Y(e[1]) + (proj && proj.to[1] < proj.from[1] ? -8 : 15), "7-day avg", "var(--red)", room ? "start" : "end"); }
-  if (proj) ends += endL(X(proj.to[0]) - 2, Y(proj.to[1]) + (proj.to[1] < proj.from[1] ? 15 : -9), `Heading ${proj.rate >= 0 ? "+" : "−"}${Math.abs(proj.rate).toFixed(2)} ${bwU()} a week`, "color-mix(in srgb,var(--cyan,#19D3DA) 65%,var(--ink))", "end");   // a falling line: the label sits under its end, clear of the line and of 7-day avg
+  if (proj) ends += endL(X(proj.to[0]) - 2, Y(proj.to[1]) + (proj.to[1] < proj.from[1] ? 15 : -9), `Trend ${proj.rate >= 0 ? "+" : "−"}${Math.abs(proj.rate).toFixed(2)} ±${proj.hw.toFixed(2)} ${bwU()} a week`, "color-mix(in srgb,var(--cyan,#19D3DA) 65%,var(--ink))", "end");   // a falling line: the label sits under its end, clear of the line and of 7-day avg
   if (proj && band && band.lo != null && band.hi != null) { const wk = (proj.to[0] - proj.from[0]) / 7, f = proj.from;   // DY1: goal range, from today at the target gain rates
     const yl = f[1] + band.lo * wk, yh = f[1] + band.hi * wk; s += `<polygon class="goalband" points="${X(f[0])},${Y(f[1])} ${X(proj.to[0])},${Y(Math.min(yh, y1))} ${X(proj.to[0])},${Y(Math.max(yl, y0))}" fill="color-mix(in srgb,var(--grn) 18%,transparent)"/>`; }
+  if (proj && proj.lo != null) s += `<polygon class="projcone" points="${X(proj.from[0])},${Y(proj.from[1])} ${X(proj.to[0])},${Y(proj.hi)} ${X(proj.to[0])},${Y(proj.lo)}" fill="color-mix(in srgb,var(--cyan,#19D3DA) 16%,transparent)"/>`;   // K5: the 95% range of the 4-week trend
   if (proj) s += `<line class="proj" x1="${X(proj.from[0])}" y1="${Y(proj.from[1])}" x2="${X(proj.to[0])}" y2="${Y(proj.to[1])}" stroke="var(--cyan,#19D3DA)" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round"/><circle cx="${X(proj.to[0])}" cy="${Y(proj.to[1])}" r="3" fill="none" stroke="var(--cyan,#19D3DA)" stroke-width="2"/><line x1="${X(proj.from[0])}" x2="${X(proj.from[0])}" y1="${T}" y2="${H - B}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${X(proj.from[0]) + 3}" y="${T + 8}">Today</text>`;
   const lbl = d => { const dt = dateForIndex(d); return dt.getDate() + " " + dt.toLocaleDateString("en-GB", { month: "short" }); };
   s += `<text x="${L}" y="${H - 6}">${lbl(x0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${lbl(x1)}</text>${ends}</svg>`;
@@ -3797,9 +3844,9 @@ function rvMission(f) {
   return ({ "Sleep 7 hours or more": ["Dream Keeper", "Average 7 hours of sleep or more a night this week.", "moon", "#7C5CFF"],
     "Log every set": ["Paper Trail", "Log every set of every session this week.", "book", "#1F9AA8"],
     "8,000 steps a day": ["Step Hunter", `Average ${stepGoal().toLocaleString("en-GB")} steps or more a day this week.`, "shoe", "#1F9D55"],
-    "Weigh in every morning": ["Scale Scout", "Weigh yourself every morning this week.", "scale", "#FF5A1F"] })[f] || [f, "", "flag", "#6E685E"];
+    "Weigh in every morning": ["Scale Scout", "Weigh in on 4 or more mornings this week.", "scale", "#FF5A1F"] })[f] || [f, "", "flag", "#6E685E"];
 }
-const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!f || (/^mf:/.test(f) && !rvOk(f.slice(3)))) return ""; const [n, t, ic, c] = rvMission(f), p = rvMissionNow(f, wk); return `<section class="card rvfocus" style="--mc:${c}">${rvmIcon(ic)}<div><span>Mission this week</span><b>${esc(n)}</b>${t ? `<small>${esc(t)}</small>` : ""}${p ? `<small>${esc(p)}</small>` : ""}</div></section>`; };
+const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!f || (f === "Weigh in every morning" && calmMode()) || (/^mf:/.test(f) && !rvOk(f.slice(3)))) return ""; const [n, t, ic, c] = rvMission(f), p = rvMissionNow(f, wk); return `<section class="card rvfocus" style="--mc:${c}">${rvmIcon(ic)}<div><span>Mission this week</span><b>${esc(n)}</b>${t ? `<small>${esc(t)}</small>` : ""}${p ? `<small>${esc(p)}</small>` : ""}</div></section>`; };
 // #314: how far the week's mission is, from the data the app has; the week after, done or missed
 function rvMissionNow(f, wk) {
   const i0 = riI0(wk), t0 = dailyIndexFor(today0()), ds = [0, 1, 2, 3, 4, 5, 6].map(k => i0 + k).filter(i => i <= t0), over = i0 + 6 < t0, so = over ? "" : " so far";
@@ -3807,7 +3854,7 @@ function rvMissionNow(f, wk) {
   const end = ok => over ? (ok ? " Mission done." : " Mission missed.") : "", avg = v => v.reduce((a, b) => a + b, 0) / v.length;
   if (/^mf:/.test(f)) return "The app does not track this mission.";
   if (f === "Log every set") { const rs = rows.filter(x => x.week === wk), n = rs.reduce((a, x) => a + Math.min(loggedSets(x), x.sets), 0), t = rs.reduce((a, x) => a + x.sets, 0); return t ? `${n} of ${t} sets logged${so}.${end(n >= t)}` : ""; }
-  if (f === "Weigh in every morning") { const n = ds.filter(i => dval(i, "I") !== "").length; return `Weighed in on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
+  if (f === "Weigh in every morning") { const n = ds.filter(i => dval(i, "I") !== "").length; return `Weighed in on ${n} of ${ds.length} days${so}.${end(n >= 4)}`; }   // K3 (Fuel 2.9): 4 a week is enough for the trend
   if (/^Protein/.test(f)) { const pt = num(tgt("Protein target")), n = ds.filter(i => { const v = num(dval(i, "L")); return v != null && (!pt || v >= pt); }).length; return `Protein target met on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
   const sl = f === "Sleep 7 hours or more", v = ds.map(i => sl ? nightH(i) : intN(dval(i, "AX"))).filter(x => x != null);
   if (sl || f === "8,000 steps a day") return v.length ? (sl ? `Average sleep${so}: ${fmtKg(avg(v))} hours over ${v.length} ${v.length === 1 ? "night" : "nights"}.${end(avg(v) >= 7)}` : `Average${so}: ${Math.round(avg(v)).toLocaleString("en-GB")} steps a day over ${v.length} ${v.length === 1 ? "day" : "days"}.${end(avg(v) >= stepGoal())}`) : `No ${sl ? "sleep" : "steps"} logged ${over ? "that" : "this"} week.${end(false)}`;
@@ -3886,13 +3933,20 @@ function viewProgress() {
   // only up to today: the sheet's 7-day average formula repeats the last value on days that have not happened yet
   const tIdx = dailyIndexFor(today0());
   D.daily.forEach((r, i) => { if (i > tIdx) return; const a = num(r[colIdx("I")]), b = num(r[colIdx("J")]); if (r[colIdx("I")] !== undefined && r[colIdx("I")] !== "" && a != null) pts.push([i, bwNum(a)]); if (r[colIdx("J")] !== "" && b != null && pts.length) avg.push([i, bwNum(b)]); });   // SG1: in the person's unit
-  const lastAvg = avg.length ? avg[avg.length - 1][1] : null, sw = (v => v == null ? null : Math.round(bwNum(v) * 10) / 10)(num(tgt("Start bodyweight")));
-  h += `<section class="card"><h2>Body weight</h2><div class="kpis">
-    <div class="kpi"><div class="v">${lastAvg != null ? lastAvg.toFixed(1) : "–"}</div><div class="l">7-day avg ${bwU()}</div></div>
-    <div class="kpi"><div class="v">${esc(rv(w, RV.chg) || "–")}</div><div class="l">Change this week</div></div>
-    <div class="kpi"><div class="v ${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "up" : "down") : ""}">${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "+" : "") + (lastAvg - sw).toFixed(1) : "–"}</div><div class="l">Since start${sw != null ? ` (${sw} ${bwU()})` : ""}</div></div></div>
-    ${(() => { const pr = bwProjection(avg, tIdx), bd = { lo: (v => v == null ? v : bwNum(v))(num(tgt("Target gain, low"))), hi: (v => v == null ? v : bwNum(v))(num(tgt("Target gain, high"))) }; return lineChart(pts, avg, pr, bd) + `<div class="hint">Dots = morning weigh-ins.${avg.length > 1 ? " The light red band runs from your lowest to your highest weigh-in over the last 7 days." : ""}${pr ? ` The dashed line is where you are heading at your current rate. Not a weigh-in.${bd.lo != null && bd.hi != null ? ` <span class="dyk" style="--k:color-mix(in srgb,var(--grn) 30%,var(--card))"></span> = your goal range at the target gain.` : ""}` : ""}`; })()} Target gain from week 3: ${esc(tgt("Target gain, low"))}–${esc(tgt("Target gain, high"))} kg a week.</div>
-    <div class="hint">${esc(tgt("Calorie advice"))}</div></section>`;
+  /* K4 (Body Composition Measures 9.2.3): no up/down colours; "Change this week" only past 0.5% of body weight;
+     "Since start" from the first 7-day average with 4+ weigh-ins; the 4-week trend from wtRate. Under 18 with calm mode
+     off: the 4-week trend only (9.3). */
+  const lastAvg = avg.length ? avg[avg.length - 1][1] : null, f0 = wtFirstAvg(tIdx), sw = f0 == null ? null : Math.round(bwNum(f0) * 10) / 10, wr = wtRate(tIdx);
+  const chg = num(rv(w, RV.chg)), chgOk = chg != null && lastAvg != null && Math.abs(bwNum(chg)) > lastAvg * 0.005;
+  const trendKpi = `<div class="kpi"><div class="v">${wr.rate == null ? "–" : (wr.rate >= 0 ? "+" : "−") + Math.abs(bwNum(wr.rate)).toFixed(2)}</div><div class="l">${wr.rate == null ? "4-week trend: not enough weigh-ins yet" : `4-week trend, ${bwU()} a week`}</div></div>`;
+  if (u18()) h += `<section class="card"><h2>Body weight</h2><div class="kpis">${trendKpi}</div><div class="hint">Weigh in on 4 or more mornings a week. The trend uses the last 4 weeks.</div></section>`;
+  else h += `<section class="card"><h2>Body weight</h2><div class="kpis">
+    <div class="kpi"><div class="v">${lastAvg != null ? lastAvg.toFixed(1) : "–"}</div><div class="l">7-day average ${bwU()}</div></div>
+    ${trendKpi}
+    <div class="kpi"><div class="v">${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "+" : "−") + Math.abs(lastAvg - sw).toFixed(1) : "–"}</div><div class="l">Since start${sw != null ? ` (${sw} ${bwU()})` : ""}</div></div></div>
+    ${chg == null ? "" : `<div class="hint">Change this week: ${chgOk ? esc(rv(w, RV.chg)) + " kg" : "within normal day-to-day spread"}.</div>`}
+    ${(() => { const pr = bwProjection(avg, tIdx), bd = { lo: (v => v == null ? v : bwNum(v))(num(tgt("Target gain, low"))), hi: (v => v == null ? v : bwNum(v))(num(tgt("Target gain, high"))) }; return lineChart(pts, avg, pr, bd) + `<div class="hint">Dots = morning weigh-ins.${avg.length > 1 ? " The light red band runs from your lowest to your highest weigh-in over the last 7 days." : ""}${pr ? ` The dashed line is your 4-week trend, 14 days ahead; the shaded cone is its likely range. Not a weigh-in.${bd.lo != null && bd.hi != null ? ` <span class="dyk" style="--k:color-mix(in srgb,var(--grn) 30%,var(--card))"></span> = your goal range at the target gain.` : ""}` : ""}`; })()} Target gain from week 3: ${esc(tgt("Target gain, low"))}–${esc(tgt("Target gain, high"))} kg a week.</div>
+    ${calAdvice(tIdx) ? `<div class="hint">${esc(calAdvice(tIdx))}</div>` : ""}</section>`;
   S.weight = calmMode() ? "" : kgText(h); h = "";   // SG1
   // sets per region
   const vals = REGIONS.map((n, k) => [n, num(rv(w, k < 19 ? 24 + k : 68 + k - 19)) || 0]).filter(([, v], k) => k < 19 || v > 0);   // EQ5 regions (Weekly Review BQ:BU) show once they have sets
@@ -4122,15 +4176,15 @@ function bodyCharts(tIdx) {
   const lb = i => { const d = dateForIndex(i); return d.getDate() + " " + d.toLocaleDateString("en-GB", { month: "short" }); };
   const card = (t, sub, svg, hint) => `<section class="card dych"><h2>${t}</h2><div class="sub">${sub}</div>${svg}${hint ? `<div class="hint">${hint}</div>` : ""}</section>`;
   let out = "";
-  // DY2 weigh-in calendar: last 5 weeks, colour = change from the previous weigh-in
-  if (!calmMode()) { const end = tIdx, start = Math.max(0, end - 34), cells = []; let prev = null, any = 0;
+  // DY2 weigh-in calendar: last 5 weeks, filled = weighed in (K2)
+  if (!calmMode() && !u18()) { const end = tIdx, start = Math.max(0, end - 34), cells = []; let prev = null, any = 0;
     for (let i = Math.max(0, start - 14); i <= end; i++) { const v = n(dval(i, "I")); if (i >= start) { const d = v != null && prev != null ? v - prev : null; cells.push([i, v, d]); if (v != null) any++; } if (v != null) prev = v; }
     if (any >= 3) { const off = (dateForIndex(start).getDay() + 6) % 7, cw = 40, ch = 22;
-      const col = (v, d) => v == null ? "var(--soft)" : d == null || Math.abs(d) < 0.05 ? "color-mix(in srgb,var(--mut) 35%,var(--card))" : d < 0 ? `color-mix(in srgb,var(--grn) ${Math.min(100, 35 + Math.abs(d) * 140)}%,var(--card))` : `color-mix(in srgb,var(--red) ${Math.min(100, 35 + d * 140)}%,var(--card))`;
+      const col = v => v == null ? "none" : "color-mix(in srgb,var(--mut) 55%,var(--card))";   // K2 (9.2.4): filled = weighed in, empty = no weigh-in; day-to-day change is noise, so no colour for lighter or heavier
       const rowsN = Math.ceil((cells.length + off) / 7), svgH = rowsN * (ch + 4) + 18;
       let g = `<svg class="chart dycal" viewBox="0 0 ${7 * (cw + 4)} ${svgH}" role="img" aria-label="Weigh-in calendar">` + "MTWTFSS".split("").map((d, k) => `<text x="${k * (cw + 4) + cw / 2}" y="11" text-anchor="middle">${d}</text>`).join("");
-      cells.forEach(([i, v, d], k) => { const q = k + off, x = (q % 7) * (cw + 4), y = 16 + Math.floor(q / 7) * (ch + 4); g += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="4" fill="${col(v, d)}"><title>${lb(i)}${v != null ? " · " + v.toFixed(1) + " kg" + (d != null ? " (" + (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(1) + ")" : "") : " · no weigh-in"}</title></rect>${i === end ? `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="4" fill="none" stroke="var(--ink)" stroke-width="2"/>` : ""}`; });
-      out += card("Weigh-in calendar", "Last 5 weeks. Each square is one day.", g + "</svg>", `<span class="dyk" style="--k:var(--grn)"></span> lighter than the weigh-in before. <span class="dyk" style="--k:var(--red)"></span> heavier. <span class="dyk" style="--k:var(--soft)"></span> no weigh-in. The outlined square is today.`); } }
+      cells.forEach(([i, v, d], k) => { const q = k + off, x = (q % 7) * (cw + 4), y = 16 + Math.floor(q / 7) * (ch + 4); g += `<rect x="${x + .5}" y="${y + .5}" width="${cw - 1}" height="${ch - 1}" rx="4" fill="${col(v)}" stroke="var(--line)"><title>${lb(i)}${v != null ? " · " + v.toFixed(1) + " kg" : " · no weigh-in"}</title></rect>${i === end ? `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="4" fill="none" stroke="var(--ink)" stroke-width="2"/>` : ""}`; });
+      out += card("Weigh-in calendar", "Last 5 weeks. Each square is one day.", g + "</svg>", `<span class="dyk" style="--k:color-mix(in srgb,var(--mut) 55%,var(--card))"></span> weighed in. An empty square = no weigh-in. The square with the dark outline is today. 4 or more a week is enough for your trend.`); } }
   // DY3 hard sets per week against weekly HRV
   if (hasWearable()) { const wk = []; for (let w = 1; w < (D.review || []).length; w++) { const sets = Array.from({ length: 19 }, (_, k) => n(rv(w, 24 + k)) || 0).reduce((a, b) => a + b, 0), hrv = n(rv(w, RV.hrv)); if (sets || hrv != null) wk.push([w, sets, hrv]); }
     const last = wk.slice(-8); if (last.filter(x => x[1]).length >= 2) { const sm = Math.max(...last.map(x => x[1]), 10), hv = last.map(x => x[2]).filter(v => v != null), h0 = hv.length ? Math.min(...hv) - 3 : 0, h1 = hv.length ? Math.max(...hv) + 3 : 1;
@@ -4158,13 +4212,15 @@ function bodyCharts(tIdx) {
       g += `<text x="${L}" y="${H - 6}">${lb(days[0][0])}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${lb(days[days.length - 1][0])}</text><text x="${W - R + 4}" y="${T + 8}">${Math.round(pm)} g</text></svg>`;
       const on = days.filter(d => d[1] != null && kt && Math.abs(d[1] - kt) <= kt * .1).length, logged = days.filter(d => d[1] != null).length;
       out += card("Food against target", `Last 14 days. ${kt ? `${on} of ${logged} logged days within 10% of ${Math.round(kt)} kcal.` : ""}`, g, `Bars = calories (<span class="dyk" style="--k:var(--grn)"></span> within 10% of the target, dashed line). Red dots = protein in grams (right axis)${pt ? `, target ${Math.round(pt)} g` : ""}.`); } }
-  // DY6 tape change per site
-  if (!calmMode()) { const Tp = typeof tapeRows === "function" ? tapeRows().filter(t => tMean(t) != null) : [], sites = [...new Set(Tp.map(t => t.site))];
-    const ch = sites.map(st => { const r = Tp.filter(t => t.site === st).sort((a, b) => a.week - b.week); return r.length > 1 ? [st, tMean(r[r.length - 1]) - tMean(r[0])] : null; }).filter(Boolean).sort((a, b) => b[1] - a[1]);
-    if (ch.length) { const m = Math.max(...ch.map(c => Math.abs(c[1])), 0.5), rh = 22, Hh = ch.length * rh + 8, mid = 200, sc = 120 / m;
+  // DY6 tape change per site (K6): site order, one neutral colour, each bar says if the change is real
+  if (!calmMode() && !u18()) { const Tp = typeof tapeRows === "function" ? tapeRows().filter(tapeOk) : [];
+    const ch = TAPE_SITES.map(st => { const c = tapeChange(st, Tp); return c ? [st, c] : null; }).filter(Boolean);
+    if (ch.length) { const m = Math.max(...ch.map(c => Math.abs(c[1].d)), 0.5), rh = 22, Hh = ch.length * rh + 8, mid = 120, sc = 50 / m;
       let g = `<svg class="chart" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Tape change per site"><line x1="${mid}" x2="${mid}" y1="0" y2="${Hh}" stroke="var(--line)"/>`;
-      ch.forEach(([st, d], k) => { const y = 4 + k * rh, w = Math.abs(d) * sc; g += `<text x="${mid - 6 - (d < 0 ? w : 0)}" y="${y + 14}" text-anchor="end">${esc(st)}</text><rect x="${d < 0 ? mid - w : mid}" y="${y + 3}" width="${Math.max(1, w)}" height="${rh - 8}" rx="3" fill="${d >= 0 ? "var(--red)" : "var(--grn)"}"/><text x="${(d < 0 ? mid : mid + w) + 4}" y="${y + 14}">${d >= 0 ? "+" : "−"}${fmtKg(Math.abs(d))}</text>`; });
-      out += card("Tape: change per site", "Change since your first measurement, in cm. Largest gain first.", g + "</svg>", `<span class="dyk" style="--k:var(--red)"></span> bigger. <span class="dyk" style="--k:var(--grn)"></span> smaller.`); } }
+      ch.forEach(([st, c], k) => { const d = c.d, y = 4 + k * rh, w = Math.abs(d) * sc; g += `<text x="${mid - 6 - (d < 0 ? w : 0)}" y="${y + 14}" text-anchor="end">${esc(st)}</text><rect x="${d < 0 ? mid - w : mid}" y="${y + 3}" width="${Math.max(1, w)}" height="${rh - 8}" rx="3" fill="color-mix(in srgb,var(--mut) ${c.real ? 70 : 35}%,var(--card))"/><text x="${(d < 0 ? mid : mid + w) + 4}" y="${y + 14}">${esc(tapeLbl(c))}</text>`; });
+      const lim = ch.filter(([st, c]) => tapeLimb(st) && c.real), bwA = i => num(dval(i, "J")), t0 = lim.length ? lim[0][1].a : null, bw0 = t0 ? bwA(Math.max(0, Math.min(tIdx, /^\d{4}-\d\d-\d\d$/.test(t0.date) ? dailyIndexFor(new Date(t0.date + "T00:00:00")) : 4 + (t0.week - 1) * 7))) : null, bw1 = bwA(tIdx);
+      const fat = lim.length && bw0 && bw1 && Math.abs(bw1 - bw0) / bw0 >= 0.01;   // App Feature Evidence 7.2: limb change while body weight moved 1%+
+      out += card("Tape: change per site", "Change since your first measurement, in cm. Arms, thighs and calves: the last entry in each 4 weeks counts.", g + "</svg>", `Darker bar = a real change (bigger than your measuring spread). Lighter bar = within measuring spread.${fat ? " Body weight also changed, so part of the arm, thigh or calf change may be fat or water." : ""}`); } }
   return out;
 }
 
@@ -4865,7 +4921,7 @@ function viewMe() {
   h += meSec("targets", calmMode() ? "Protein, block start" : "Calories, macros, block start", `
     ${calmRow()}
     ${calmMode() ? `<div class="f" data-k="protein"><label>Protein<span class="u">g a day, from food.${u18() ? " " + TEEN_FOOD : ""}</span></label><div class="ro">${esc(tgt("Protein target") || "–")}</div></div>` : `<div class="f wide" data-k="calories macros auto worked out manual"><label>Calories and macros<span class="u">${auto ? "Worked out from your body, activity, training and goals. Changes when they change." : "You set calories. Protein and fat follow your bodyweight."}</span></label>${chipsRow("nutri", [["auto", "Work them out for me"], ["", "I set them"]], auto ? "auto" : "")}</div>
-    <div class="f wide" data-col="tcal" data-k="calories kcal diet"><label>Calories<span class="u">kcal a day · change when the advice says</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(tgt("Calorie advice"))}</div></div>
+    <div class="f wide" data-col="tcal" data-k="calories kcal diet"><label>Calories<span class="u">kcal a day · change when the advice says</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(kgText(calAdvice()))}</div></div>
     ${auto ? `<div class="f wide" data-k="fat share percent carbs more carbohydrate macros split"><label>Fat share<span class="u">Part of your calories from fat. Less fat means more carbs. 25% is the lowest the research supports.</span></label>${chipsRow("fatPct", [["", "Auto"], ["25", "25%"], ["30", "30%"], ["35", "35%"]], settings.fatPct || "")}</div>` : ""}
     <div class="g3" data-k="macros protein fat carbs carbohydrate"><div><span>Protein g</span><b>${esc(tgt("Protein target") || "–")}</b></div><div><span>Fat g</span><b>${esc(tgt("Fat target") || "–")}</b></div><div><span>Carbs g</span><b>${esc(tgt("Carbohydrate target") || "–")}</b></div></div>
     ${np ? how([`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).${np.u18 ? " This formula is made for adults, and the research gives none for under-18s." : ""}`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training${np.cardio ? ` + ${np.cardio} kcal a day for the cardio you logged (28-day mean)` : ""} = maintenance about ${np.maint} kcal.`, (() => { const e = 0.15 * np.rmr * np.act[3], r = v => Math.round(v / 50) * 50; return `For one person the resting burn equations can be about 15% too high or too low. That puts your real maintenance between about ${r(np.maint - e)} and ${r(np.maint + e)} kcal.`; })(), np.teen ? `${TEEN_FOOD} Your target is ${np.kcal} kcal.` : `${np.race ? "Maintenance until your race on " + fmtDate(new Date(np.race + "T00:00:00")) + ": no deficit in the taper and race week, then back to your goal" : np.mw ? "Maintenance week until " + settings.maintWk.to + ", then back to your goal" : NGOAL[np.goal]}${np.adj ? ` (${np.adj > 0 ? "+" : ""}${Math.round(np.adj * 100)}%)` : ""}${num(settings.kcalAdj) ? `, ${settings.kcalAdj > 0 ? "+" : ""}${settings.kcalAdj} kcal from your own changes` : ""}${np.low ? ` would give ${np.want} kcal. The lowest target the app sets is ${np.kcal} kcal, so your target is ${np.kcal} kcal` : ""}.`, `Protein ${np.pPer} g per kg${np.u18 ? ", the top of the 1.2-1.6 g range for under-18s, from food" : ""}${np.adj < 0 ? ", higher while losing fat to keep muscle" : ""}${np.heavy ? " (worked out from a BMI 27.5 weight, not your full weight)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, "This is a start point. From week 3 the advice above checks it against your weight trend."], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
@@ -5374,11 +5430,11 @@ document.addEventListener("click", async ev => {
     if (k === "theme") themeFx(b, go); else go();
     return; }
   if ((act === "cal-" || act === "cal+") && nutriAuto()) {   // worked-out calories: keep the change as an offset, so it survives the next re-calculation
-    settings.kcalAdj = (num(settings.kcalAdj) || 0) + (act === "cal+" ? 50 : -50); saveSettings(); nutriApply(); render(); return;
+    settings.kcalAdj = (num(settings.kcalAdj) || 0) + (act === "cal+" ? 50 : -50); settings.calChg = isoDay(today0()); saveSettings(); nutriApply(); render(); return;   // K1: the trend skips 7 days after a change, and the advice waits 28
   }
   if (act === "cal-" || act === "cal+") {
     const r = tgtRow("Calorie target, now"); const cur = num(tgt("Calorie target, now")) || 2300; const nv = cur + (act === "cal+" ? 50 : -50);
-    D.targets[r - 1][1] = String(nv); ls.set("gl.cache", D); $("calV").textContent = nv;
+    D.targets[r - 1][1] = String(nv); ls.set("gl.cache", D); $("calV").textContent = nv; settings.calChg = isoDay(today0()); saveSettings();
     clearTimeout(viewMe.t); viewMe.t = setTimeout(async () => { if (await enqueue([{ range: `Targets!B${r}`, values: [[nv]] }])) refresh(false); }, 700);
     return;
   }
@@ -8579,24 +8635,48 @@ document.addEventListener("click", ev => {
 const TAPE0 = 5;
 const tapeRows = () => (D.tape || []).map((v, i) => ({ r: TAPE0 + i, week: num(v[0]), date: v[1] || "", site: v[2] || "", rd: [v[3], v[4], v[5]].map(num), mean: num(v[6]) })).filter(t => t.site && t.week != null);
 const tMean = t => { const a = t.rd.filter(v => v != null); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
+/* K6-K8 (Body Composition Measures 9.2.7, App Feature Evidence 7.1-7.5; Kyle MR51 22 Dec). Sites: waist and relaxed limbs
+   only; old Chest, Shoulders and flexed-arm rows stay in the sheet but are not offered or charted. Real change = the
+   larger of the site default and 2.77 x own typical error x 1.5 (same-session spread misses day-to-day change).
+   Waist is compared over 4+ weeks (8+ for a gain goal), limbs not before week 6. Limbs: one entry per 4 weeks; a later
+   entry in the same 4-week window replaces the earlier one in the comparison (the sheet keeps both). */
+const TAPE_SITES = ["Waist at navel", "Arm R relaxed", "Arm L relaxed", "Thigh R (mid)", "Thigh L (mid)", "Calf R", "Calf L"];
+const tapeOk = t => TAPE_SITES.includes(t.site), tapeLimb = s => s !== "Waist at navel";
+const TAPE_DEF = s => /^Waist/.test(s) ? 2 : /^Thigh/.test(s) ? 1.5 : 1;
+function tapeSd(t) { const a = t.rd.filter(v => v != null); if (a.length < 2) return null; const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1)); }
+function tapeUse(site, T = tapeRows()) {   // this site's entries with readings, oldest first, limbs at most one per 4 weeks
+  const e = T.filter(t => t.site === site && tMean(t) != null).sort((a, b) => a.week - b.week); if (!tapeLimb(site)) return e;
+  const by = new Map(); e.forEach(t => by.set(Math.floor((t.week - e[0].week) / 4), t));   // 4-week windows from the first entry: the last entry in each window counts
+  return [...by.values()];
+}
+function tapeChange(site, T = tapeRows()) {
+  const e = tapeUse(site, T); if (e.length < 2) return null;
+  const a = e[0], b = e[e.length - 1], gain = hasGoal("muscle") && !hasGoal("fatloss");
+  if (tapeLimb(site) ? b.week < 6 : b.week - a.week < (gain ? 8 : 4)) return null;
+  const sds = T.filter(t => t.site === site).map(tapeSd).filter(v => v != null), te = sds.length ? sds.reduce((x, y) => x + y, 0) / sds.length : 0;
+  const rc = Math.max(TAPE_DEF(site), 2.77 * te * 1.5), d = tMean(b) - tMean(a);
+  return { d, rc, real: Math.abs(d) > rc, a, b };
+}
+const tapeLbl = c => `${c.d >= 0 ? "+" : "−"}${fmtKg(Math.abs(c.d))} cm (${c.real ? "real" : "within measuring spread"})`;
 function tapeCard() {
-  const T = tapeRows(); if (!T.length) return "";
-  const sites = [...new Set(T.map(t => t.site))], done = T.filter(t => tMean(t) != null);
-  const first = s => done.filter(t => t.site === s).sort((a, b) => a.week - b.week)[0], last = s => done.filter(t => t.site === s).sort((a, b) => b.week - a.week)[0];
-  return `<section class="card"><div class="ch"><div><h2>Measurements</h2><div class="sub">3 readings per site, every 2 weeks. Mean shown.</div></div><button type="button" class="btn" data-act="tape">Measure</button></div>
-    ${done.length ? `<table class="t"><tr><th>Site</th><th style="text-align:right">First</th><th style="text-align:right">Latest</th><th style="text-align:right">Change</th></tr>${sites.map(s => { const a = first(s), b = last(s); if (!b) return ""; const d = tMean(b) - tMean(a);
-      return `<tr><td>${esc(s)}</td><td class="n">${fmtKg(tMean(a))}</td><td class="n">${fmtKg(tMean(b))}</td><td class="n ${d > 0.05 ? "up" : d < -0.05 ? "down" : ""}">${a === b ? "–" : (d >= 0 ? "+" : "") + fmtKg(d)}</td></tr>`; }).join("")}</table>` : `<p class="sub">No readings yet. ${tapWord(1)} Measure in the morning before food.</p>`}</section>`;
+  if (calmMode() || u18()) return "";   // 9.3: under 18 with calm mode off sees the 4-week weight trend only
+  const T = tapeRows().filter(tapeOk); if (!T.length) return "";
+  const done = T.filter(t => tMean(t) != null);
+  const first = s => tapeUse(s, T)[0], last = s => tapeUse(s, T).slice(-1)[0];
+  return `<section class="card"><div class="ch"><div><h2>Measurements</h2><div class="sub">Waist: every 2 weeks or more. Arms, thighs, calves: every 4 weeks.</div></div><button type="button" class="btn" data-act="tape">Measure</button></div>
+    ${done.length ? `<table class="t"><tr><th>Site</th><th style="text-align:right">First</th><th style="text-align:right">Latest</th><th style="text-align:right">Change</th></tr>${TAPE_SITES.map(s => { const a = first(s), b = last(s); if (!b) return ""; const c = tapeChange(s, T);
+      return `<tr><td>${esc(s)}</td><td class="n">${fmtKg(tMean(a))}</td><td class="n">${fmtKg(tMean(b))}</td><td class="n">${a === b ? "–" : c ? `${c.d >= 0 ? "+" : "−"}${fmtKg(Math.abs(c.d))}<br><small>${c.real ? "real" : "within spread"}</small>` : "<small>too soon</small>"}</td></tr>`; }).join("")}</table>` : `<p class="sub">No readings yet. ${tapWord(1)} Measure in the morning before food.</p>`}</section>`;
 }
 let tapeWeek = null;
 function openTape() {
-  const T = tapeRows(), weeks = [...new Set(T.map(t => t.week))].sort((a, b) => a - b);
+  const T = tapeRows().filter(tapeOk), weeks = [...new Set(T.map(t => t.week))].sort((a, b) => a - b);
   const cur = planFor(today0()), cw = cur ? cur.week : 0;
   if (tapeWeek == null) tapeWeek = weeks.filter(w => w <= cw).pop() ?? weeks[0];
   let el = $("tapesheet"); if (!el) { el = document.createElement("div"); el.id = "tapesheet"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="tapeclose" aria-label="Close">✕</button><h2>Measurements</h2><span></span></div><div class="sheetbody">
     <section class="card"><label class="sub">Checkpoint</label><div class="chips" data-tapew>${weeks.map(w => `<button type="button" data-v="${w}" class="${w === tapeWeek ? "on" : ""}">${w === 0 ? "Start" : "Wk " + w}</button>`).join("")}</div>
-    <p class="hint">Same tape, same marks, relaxed unless it says flexed. Enter up to 3 readings in cm.</p>
-    ${T.filter(t => t.week === tapeWeek).map(t => `<div class="tape" data-tr="${t.r}"><b>${esc(t.site)}</b>${t.rd.map((v, k) => `<input inputmode="decimal" aria-label="${esc(t.site)} reading ${k + 1}" value="${v ?? ""}" data-k="${k}">`).join("")}<span class="tm">${tMean(t) != null ? fmtKg(tMean(t)) : ""}</span></div>`).join("")}
+    <p class="hint">Same tape, same marks, relaxed. Enter up to 3 readings in cm. Arms, thighs and calves: once every 4 weeks; a second entry within 4 weeks replaces the first.</p>
+    ${T.filter(t => t.week === tapeWeek && tapeOk(t)).map(t => `<div class="tape" data-tr="${t.r}"><b>${esc(t.site)}</b>${t.rd.map((v, k) => `<input inputmode="decimal" aria-label="${esc(t.site)} reading ${k + 1}" value="${v ?? ""}" data-k="${k}">`).join("")}<span class="tm">${tMean(t) != null ? fmtKg(tMean(t)) : ""}</span></div>`).join("")}
     <button type="button" class="btn full" data-act="tapesave" style="margin-top:12px">Save</button></section></div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
