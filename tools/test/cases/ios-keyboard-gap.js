@@ -6,7 +6,7 @@
    not that iOS answers; Me > App shows the numbers the phone measured. */
 const { open, check } = require("../lib.js");
 const FULL = 932, STUCK = 873;
-async function run({ standalone = true, hash = "#train", tr = "lift", heals = true, startShort, screen = FULL, ipad, act }) {
+async function run({ standalone = true, hash = "#train", tr = "lift", heals = true, startShort, screen = FULL, ipad, idle, noDeck, act }) {
   const h = await open({ hash, vp: [430, startShort ? STUCK : FULL], touch: true, settings: { trMode: tr, styles: ["pump"] } }), p = h.page;
   const size = height => p.setViewportSize({ width: 430, height });
   await p.exposeFunction("iosShort", () => size(STUCK)); await p.exposeFunction("iosFull", () => size(FULL));
@@ -24,8 +24,8 @@ async function run({ standalone = true, hash = "#train", tr = "lift", heals = tr
     await p.evaluate(() => document.querySelector("#fbsheet [data-act=fbclose]").click());   // on iOS a tap on a button does not move the focus
     return typing; };
   let typing = null;
-  if (act) { await p.evaluate(act); await p.waitForTimeout(300); await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(650); await h.ev("goEx(1)"); }   // the deck starts to move as the page is nudged
-  else if (!startShort && !ipad) typing = await type();
+  if (act) { await p.evaluate(act); await p.waitForTimeout(300); await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(650); if (!noDeck) await h.ev("goEx(1)"); }   // the deck starts to move as the page is nudged
+  else if (!startShort && !ipad && !idle) typing = await type();
   await p.waitForTimeout(3200); const after = await S(); let again = null;
   if (ipad) { await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await p.waitForTimeout(3200); again = await S(); }
   await h.ev(`(location.hash = "#me", 1)`); await p.waitForTimeout(400);
@@ -35,8 +35,9 @@ async function run({ standalone = true, hash = "#train", tr = "lift", heals = tr
 (async () => {
   const all = await Promise.all([
     run({ tr: "grind" }), run({ hash: "#plan" }), run({ heals: false, act: () => document.querySelector("#deck input[data-a=reps]").focus() }),
-    run({ standalone: false, tr: "grind" }), run({ tr: "grind", heals: false }), run({ tr: "grind", startShort: true }), run({ tr: "grind", screen: 1100, heals: false, ipad: true })]);
-  const [a, plan, deck, tab, never, start, ipad] = all;
+    run({ standalone: false, tr: "grind" }), run({ tr: "grind", heals: false }), run({ tr: "grind", startShort: true }), run({ tr: "grind", screen: 1100, heals: false, ipad: true }), run({ hash: "#plan", idle: true }),
+    run({ hash: "#me", heals: false, act: () => { scrollTo(0, 600); document.querySelector("#meQ").focus(); new MutationObserver(() => { if (document.body.style.minHeight && !window.mv) { window.mv = 1; scrollTo(0, 300); } }).observe(document.body, { attributes: true }); }, noDeck: true })]);
+  const [a, plan, deck, tab, never, start, ipad, plan0, moved] = all;
   check("the pages are short: they fit the full window, so they cannot scroll", a.before.page <= FULL && plan.before.page <= FULL, [a.before, plan.before]);
   check("modelled fault: typing leaves a shorter window, and the page is left alone meanwhile", a.typing.win === STUCK && a.typing.pans === 0, a.typing);
   for (const [n, x] of [["Train, a type with no plan", a], ["Plan", plan]]) {
@@ -50,5 +51,7 @@ async function run({ standalone = true, hash = "#train", tr = "lift", heals = tr
   check("if iOS does not answer, it stops after 3 nudges and the page is as before", never.after.pans === 3 && never.after.min === "" && never.after.y === 0, never.after);
   check("a window that is never as tall as the screen (iPad window) is nudged at the start only, never again", ipad.after.pans === 3 && ipad.again.pans === 3, [ipad.after, ipad.again]);
   check("Me > App shows what the phone measured", /After the keyboard: 873 of 932 \(view \d+\+0\)\. After 1 nudge: 932 of 932 .*fine/.test(a.row) && /Still 873 of 932 .*after 3 nudges/.test(never.row), [a.row, never.row]);
+  check("Me > App: one short line when nothing was wrong", /^Window height checkAt the start: 932 of 932 \(view 932\+0\), fine\.$/.test(plan0.row), plan0.row);
+  check("a page the person moved during the nudge is left where they put it", moved.after.y === 300 && moved.after.min === "", moved.after);
   check("no page errors", !all.some(x => x.errs.length), all.flatMap(x => x.errs).slice(0, 3));
 })().catch(e => { console.error(e); process.exit(1); });

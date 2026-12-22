@@ -1301,21 +1301,23 @@ addEventListener("keydown", ev => {
    navigator.standalone is true only in that kind of app. */
 let gapLog = "";
 if (navigator.standalone) {
-  const full = {}, note = () => { full[innerWidth] = Math.max(full[innerWidth] || 0, innerHeight); }, box = e => e?.matches?.("input, textarea, [contenteditable]"); let t = 0, noScreen = false;
+  const full = {}, note = () => { full[innerWidth] = Math.max(full[innerWidth] || 0, innerHeight); }, box = e => e?.matches?.("input, textarea, [contenteditable]"); let t = 0, run = 0, noScreen = false, first = "", last = "";
   note(); addEventListener("resize", note);
   const scr = () => noScreen ? 0 : matchMedia("(orientation: portrait)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
   const nums = () => `${innerHeight} of ${Math.max(full[innerWidth] || 0, scr())} (view ${Math.round(window.visualViewport?.height ?? 0)}+${Math.round(window.visualViewport?.offsetTop ?? 0)})`;
-  const log = x => { gapLog = (gapLog + " " + x).slice(-300); };
-  const pan = (left, why) => {
-    if (box(document.activeElement)) return;   // in the next box: the keyboard is still open
+  const log = (x, start) => { if (start) first = x; else last += " " + x; gapLog = (first + last).trim(); };   // the start line, then the last keyboard or return that found a short window
+  const pan = (left, why, me) => {
+    if (me !== run || box(document.activeElement)) return;   // a newer check took over; or in the next box: the keyboard is still open
     const want = Math.max(full[innerWidth] || 0, scr()), byScreen = innerHeight >= (full[innerWidth] || 0) - 4;
-    if (innerHeight >= want - 4) { log(why ? `${why}: ${nums()}, fine.` : `After ${3 - left} nudge${left < 2 ? "s" : ""}: ${nums()}, fine.`); return; }
+    if (innerHeight >= want - 4) { if (why === "At the start") log(`${why}: ${nums()}, fine.`, true); else if (!why) log(`After ${3 - left} nudge${left < 2 ? "s" : ""}: ${nums()}, fine.`); return; }
     if (!left) { log(`Still ${nums()} after 3 nudges.`); if (byScreen) noScreen = true; return; }   // a window that is never as tall as the screen (iPad window): the screen is no measure
-    if (why) log(`${why}: ${nums()}.`);
-    const y = scrollY, B = document.body; B.style.minHeight = Math.max(want, document.documentElement.scrollHeight) + 100 + "px"; scrollTo({ top: y + 20, behavior: "instant" });
-    requestAnimationFrame(() => requestAnimationFrame(() => { scrollTo({ top: y, behavior: "instant" }); B.style.minHeight = ""; t = setTimeout(pan, 600, left - 1, ""); }));
+    if (why) { last = ""; log(`${why}: ${nums()}.`, why === "At the start"); }
+    const y = scrollY, B = document.body; B.style.minHeight = Math.max(want, document.documentElement.scrollHeight) + 100 + "px"; scrollBy({ top: 20, behavior: "instant" });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (Math.abs(scrollY - y - 20) < 2) scrollBy({ top: -20, behavior: "instant" });   // the person or the app moved the page meanwhile: leave it there
+      B.style.minHeight = ""; if (me === run) t = setTimeout(pan, 600, left - 1, "", me); }));
   };
-  const soon = why => { clearTimeout(t); t = setTimeout(pan, 600, 3, why); };   // 600 ms: the keyboard has closed and the window has settled
+  const soon = why => { clearTimeout(t); const me = ++run; t = setTimeout(pan, 600, 3, why, me); };   // 600 ms: the keyboard has closed and the window has settled
   addEventListener("focusout", ev => { if (box(ev.target)) soon("After the keyboard"); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) soon("On return"); }); soon("At the start");
 }
