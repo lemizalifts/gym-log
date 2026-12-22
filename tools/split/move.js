@@ -109,10 +109,7 @@ const cut = pieces.map(p => [p.a, p.b, '']); cut[0][2] = load.trimEnd();
 const outside = edits.filter(e => !pieces.some(p => e[0] >= p.a && e[1] <= p.b));
 fs.writeFileSync(path.join(ROOT, file), modText);
 fs.writeFileSync(APP, apply(src, 0, [...cut, ...outside]).replace(/\n{3,}/g, '\n\n'));
+// at the end of the list: every version stamp changes the line above its start, and an edit next to it conflicts
 const swp = path.join(ROOT, 'sw.js'), sw = fs.readFileSync(swp, 'utf8');
-if (!sw.includes(`"./${file}"`)) fs.writeFileSync(swp, sw.replace('"./config.js"', `"./${file}", "./config.js"`));
-// the deploy step stamps the version line of every lazy file: the new file joins its two lists
-for (const [f, a, b] of [['tools/stamp.js', '"obpc.js"]', `"obpc.js", "${file}"]`], ['.github/workflows/deploy.yml', 'fr.js obpc.js', `fr.js obpc.js ${file}`]]) {
-  const fp = path.join(ROOT, f), t = fs.readFileSync(fp, 'utf8'); if (t.includes(file)) continue;
-  if (!t.includes(a)) { console.error(`add ${file} to the lazy file list in ${f} by hand`); continue; } fs.writeFileSync(fp, t.split(a).join(b)); }
+if (!sw.includes(`"./${file}"`)) fs.writeFileSync(swp, sw.replace(/(const SHELL = \[[^\]]*)\]/, `$1, "./${file}"]`));
 console.log(`wrote ${file} and app.js. Call ${api}Load() before the first use, then run the tests.`);
