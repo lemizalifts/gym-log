@@ -19,6 +19,13 @@ const full = D => D.log.forEach(r => { const w = +r[0]; if (w >= 1 && r[2]) fill
     const t = {}; for (const s of ["overview", "strength", "body", "review"]) { await h.page.evaluate(s => { location.hash = "#progress/" + s; }, s); await h.page.waitForTimeout(1500); t[s] = Math.round(await h.ev("(() => { const t0 = performance.now(); render(); return performance.now() - t0; })()")); }
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
     check(`${tag} each Progress tab renders in under 2.5 s at CPU x6 with a full block`, Object.values(t).every(v => v < 2500), t);
+    // a pixel effect scrolled off screen (the Progress campfire) kept drawing every frame: about 114 ms of work per second here
+    await h.page.evaluate(() => { location.hash = "#progress/overview"; }); await h.page.waitForTimeout(1500); await h.page.evaluate(() => scrollTo(0, 0)); await h.page.waitForTimeout(300);
+    const off = await h.page.evaluate(() => [...document.querySelectorAll("canvas[data-pfx]")].filter(c => { const b = c.getBoundingClientRect(); return b.width && (b.bottom < 0 || b.top > innerHeight); }).length);
+    if (off) { const pc = await h.page.context().newCDPSession(h.page); await pc.send("Performance.enable"); const g = async () => (await pc.send("Performance.getMetrics")).metrics.find(x => x.name === "TaskDuration").value;
+      const a = await g(); await h.page.waitForTimeout(3000); const ms = Math.round((await g() - a) * 1000 / 3);
+      check(`${tag} an off-screen pixel effect does no work (${ms} ms per second, ${off} off screen)`, ms < 30, ms); }
+    else check(`${tag} an off-screen pixel effect does no work (no effect off screen at this size)`, true);
     check(`${tag} no page errors`, !h.errs.length, h.errs.slice(0, 3));
     await h.browser.close();
   }

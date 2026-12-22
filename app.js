@@ -6218,11 +6218,14 @@ function pfxPlay(cv, name, o = {}, cfg = {}) {
     const g = cv.getContext("2d"), fr = P.createFrame(w, h), img = new ImageData(w, h), fx = P.createFx(mod, opts), dur = m.duration || 1;
     const paint = () => { P.clearFrame(fr); fx.draw(fr); P.composite(fr, img.data, null); g.putImageData(img, 0, 0); };
     if (reduceMotion) { fx.update(dur * 0.6); paint(); return; }   // one still frame
-    let last = performance.now();
-    const step = t => { if (stopped) return; if (!cv.isConnected) { stopped = true; return; }
+    let last = performance.now(), seen = true;
+    // T52 hunt: an effect scrolled off screen kept drawing every frame (Progress campfire: 114 ms of work per second on a fast PC, about 6 times that on a slow phone). Off screen it now waits.
+    const io = window.IntersectionObserver && new IntersectionObserver(es => { seen = es[es.length - 1].isIntersecting; }); io && io.observe(cv);
+    const step = t => { if (stopped) { io && io.disconnect(); return; } if (!cv.isConnected) { stopped = true; io && io.disconnect(); return; }
+      if (!seen) { last = t; raf = requestAnimationFrame(step); return; }
       try { const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; fx.update(dt * (cfg.speed || 1)); paint();
-        if (!(m.loop || cfg.loop) && fx.t >= dur + 0.05) { stopped = true; cfg.onEnd && cfg.onEnd(); return; } raf = requestAnimationFrame(step);
-      } catch (e) { stopped = true; cfg.onEnd && cfg.onEnd(); } };
+        if (!(m.loop || cfg.loop) && fx.t >= dur + 0.05) { stopped = true; io && io.disconnect(); cfg.onEnd && cfg.onEnd(); return; } raf = requestAnimationFrame(step);
+      } catch (e) { stopped = true; io && io.disconnect(); cfg.onEnd && cfg.onEnd(); } };
     raf = requestAnimationFrame(step);
   }).catch(() => { cfg.onEnd && cfg.onEnd(); });
   return () => { stopped = true; cancelAnimationFrame(raf); };
