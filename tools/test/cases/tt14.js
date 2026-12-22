@@ -208,10 +208,10 @@ const wait = h => h.page.waitForFunction(() => window.GN_TT && !/Loading…/.tes
   check('W6: calories set by hand: no maintenance line, because the app does not change that target', !(await w6m()));
   check('W6: race in 4 days: calories at maintenance (no deficit) and the day card says so; 6 weeks out the cut goes on; marathon: last 4 weeks', wNear.race === '2026-12-25' && wNear.adj === 0 && wNear.line && !wFar.race && wFar.adj < 0 && !wFar.line && wMar.race === '2027-01-15' && wMar.adj === 0, { wNear, wFar, wMar });
   // Sport and Mobility: their sessions show in Plan › Week
-  const pwk = async goals => { const x = await open({ now: NOW, hash: '#plan/week', token: true, settings: { goals, styles: ['pump'], cardioPlan: false } }); await x.page.waitForTimeout(1800);
+  const pwk = async goals => { const x = await open({ now: NOW, hash: '#plan/week', token: true, settings: { goals, styles: ['pump'], cardioPlan: false, sport: { start: '2026-11-01', hard: true } } }); await x.page.waitForTimeout(1800);   // sport: a person used to Hard sessions (a new one waits 4 to 8 weeks, coach-audit-types-22dec.js)
     const r = await x.ev(`[...document.querySelectorAll(".plist .dayrow[data-dt]")].map(e => e.innerText.replace(/\\s+/g, " "))`); await x.browser.close(); return r; };
   const sp = await pwk(['muscle', 'sport']), mo = await pwk(['muscle', 'mobility']);
-  h = await open({ now: NOW, hash: '#plan/week', token: true, settings: { goals: ['muscle', 'sport'], styles: ['pump'], cardioPlan: false } }); await h.page.waitForTimeout(1800);
+  h = await open({ now: NOW, hash: '#plan/week', token: true, settings: { goals: ['muscle', 'sport'], styles: ['pump'], cardioPlan: false, sport: { start: '2026-11-01', hard: true } } }); await h.page.waitForTimeout(1800);
   const fast = await h.ev(`(() => { const d = ttApi.weekPlan(); return d.filter(x => (x.goal || []).some(g => g.fast)).map(x => [x.n, !!(x.lift && x.lift.legs), !!(d[x.k - 1] && d[x.k - 1].lift && d[x.k - 1].lift.legs)]); })()`); await h.browser.close();
   check('Sport: sprints and jumps never on a heavy-leg day or the day after one', fast.length === 1 && !fast[0][1] && !fast[0][2], fast);
   h = await open({ now: NOW, hash: '#plan/week', token: true, settings: { goals: ['muscle', 'sport', 'fitness'], styles: ['pump'], cardioPlan: true }, mut: D => { D.cardio = [['2026-12-21', 'Run', 25, 'hard', 'Sprints', '', '07:00', '', '', '', '']]; } }); await h.page.waitForTimeout(1800);
