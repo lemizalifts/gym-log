@@ -42,6 +42,13 @@ jobs:
           mkdir _site
           git ls-files -z | grep -zv -E '^(tools/|\.github/|node_modules|notes-next/|cards/)' | xargs -0 -I{} cp --parents {} _site/
           touch _site/.nojekyll
+      - name: Strip app.js the way that version's own deploy did (22 Dec; versions before the strip step ship as they are)
+        run: |
+          if [ -f tools/strip.js ]; then
+            npm install --no-save --no-package-lock esbuild@0.24.0
+            node tools/strip.js app.js _site/app.js
+            node --check _site/app.js
+          fi
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
