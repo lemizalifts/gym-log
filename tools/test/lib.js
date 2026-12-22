@@ -49,6 +49,12 @@ exports.open = async (opt = {}) => {
         if (state.mode === "reply") { writes.push(route.request().postData()); return route.fulfill(state.reply); }   // a write that reached Google, with this answer (state.reply: status, body)
         writes.push(route.request().postData()); return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
       }
+      // two kinds of read are answered: the names in the Machines tab, which a machine save needs before it is sent (machPlace). The tab holds what the phone holds.
+      const rg = u.searchParams.getAll("ranges"); if (opt.token && state.mode !== "offline" && rg.length === 1 && rg[0] === "Machines!A2:N200")
+        return page.evaluate(() => window.__ev("JSON.stringify((D && D.mach || []).slice(0, 199))")).then(m => route.fulfill({ status: 200, contentType: "application/json", body: `{"valueRanges":[{"values":${m}}]}` })).catch(() => route.abort());
+      // and the names of the rows a waiting save goes to (rowsCheck: Log A:C, Program D, Library A). The tabs hold what the phone holds, with each waiting save's own row name.
+      if (opt.token && state.mode !== "offline" && rg.length && rg.every(r => /^(Log!A\d+:C\d+|Program!D\d+:D\d+|Library!A\d+:A\d+)$/.test(r)))
+        return page.evaluate(ids => window.__ev(`(ids => JSON.stringify(ids.map(id => { const [t, r] = id.split("!"), q = queue.find(x => x.k && x.k[id]), w = ROWKEY[t]; return { values: [q ? q.k[id].split("|") : ((D && D[w[4]] || [])[r - w[0]] || []).slice(w[2], w[3] + 1)] }; })))(${JSON.stringify(ids)})`), rg.map(r => r.replace(/^(\w+)![A-Z]+(\d+):.*$/, "$1!$2"))).then(v => route.fulfill({ status: 200, contentType: "application/json", body: `{"valueRanges":${v}}` })).catch(() => route.abort());
       return route.abort();
     }
     const p = u.pathname === "/" ? "/index.html" : u.pathname, f = path.join(REPO, p);

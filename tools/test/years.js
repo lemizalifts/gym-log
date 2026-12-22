@@ -23,7 +23,7 @@ function parseRange(a1) {
 exports.fake = (D, opt = {}) => {
   const S = { tabs: {}, calls: [], backups: [], fail: null, mod: 1, nextId: 1000 };
   const add = (title, rows = 1000, cols = 26) => (S.tabs[title] = { id: S.nextId++, rows, cols, v: [] });
-  const put = (title, r0, c0, vals) => { const t = S.tabs[title]; (vals || []).forEach((row, i) => { const R = t.v[r0 + i] || (t.v[r0 + i] = []); (row || []).forEach((x, j) => { R[c0 + j] = x == null ? "" : String(x); }); }); };
+  const put = (title, r0, c0, vals) => { const t = S.tabs[title]; (vals || []).forEach((row, i) => { const R = t.v[r0 + i] || (t.v[r0 + i] = []); (row || []).forEach((x, j) => { if (x != null) R[c0 + j] = String(x); }); }); };   // null leaves the cell as it is, as in the real API
   // the template's own grid sizes (template.json): the app adds its later columns itself
   const tpl = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "template.json")));
   for (const sh of tpl.sheets) { const p = sh.properties; add(p.title, p.gridProperties.rowCount, p.gridProperties.columnCount);
