@@ -1617,6 +1617,9 @@ const BW_KG = [25, 350];
 /* food boxes: a value out of these ranges is a typo ("2147483648", "-500") and is not saved [EXTRAPOLATION: limits
    set well past any real day]. Every other number box takes 0 or more unless the field is signed. */
 const DAY_RANGE = { I: [BW_KG[0], BW_KG[1], "kg"], K: [0, 20000, "kcal"], L: [0, 1500, "g"], M: [0, 3000, "g"], N: [0, 1000, "g"], O: [0, 300, "g"], P: [0, 30, "L"], Q: [0, 3000, "mg"] };
+// Today bug hunt (22 Dec): the check-in and wearable boxes too (HRV 99999, resting HR 0, recovery 150% or SpO2 0 were saved)
+Object.assign(DAY_RANGE, { T: [0, 100, "%"], U: [1, 300, "ms"], V: [20, 150, "bpm"], W: [4, 40, "rpm"], X: [50, 100, "%"], Y: [-5, 5, "°C"], AF: [0, 100, "%"], AG: [0, 100, "%"], AH: [0, 100, "%"],
+  AO: [0, 21, ""], AP: [0, 21, ""], AQ: [0, 1440, "min"], AR: [30, 250, "bpm"], AS: [30, 250, "bpm"], AT: [0, 10000, "kcal"], AU: [0, 1440, "min"], AV: [0, 1440, "min"], AW: [0, 15000, "kcal"], AX: [0, 100000, ""], AY: [0, 3, ""] });
 const F_ALL = () => Object.values(F).flat();
 // an error in a box's note line ("Use 0 to 20,000 kcal") gives way to the note it replaced ("Target: 2,980") once the value is good
 const fxKeep = fx => { if (fx && fx.dataset.t0 == null) fx.dataset.t0 = fx.textContent; }, fxBack = fx => { if (fx && fx.dataset.t0 != null) { fx.textContent = fx.dataset.t0; delete fx.dataset.t0; } };
@@ -1630,7 +1633,7 @@ const F = {
     ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["SORE","Soreness","your top 3 muscles, on days that train them","sorelist"], ["HUNG","Hunger","asked only while your goal is fat loss","hunglist"]
   ],
   training: [
-    ["Session"], ["G","Session done","fills itself when you log your first set","session"], ["H","Short session","Y on a rough day: 25–35 min, 2 exercises, harder sets","yn"], ["BA","Session RPE","1–10, whole session","scale",{min:1,max:10}],
+    ["Session"], ["G","Session done","fills itself when you log your first set","session"], ["H","Short session","Y on a rough day: 25–35 min, 2 exercises, harder sets","yn"], ["BA","Session RPE","1 = very easy, 10 = max, whole session","scale",{min:1,max:10}],
     ["Workout (wearable)"], ["AP","Workout strain","","num"], ["AQ","Duration","min","int"], ["AR","Average HR","bpm","int"], ["AS","Max HR","bpm","int"], ["AT","Calories","kcal","int"], ["AU","HR zones 1–3","min","int"], ["AV","HR zones 4–5","min","int"],
     ["From the log"], ["BG","Hard sets done","","ro"], ["BH","Performance vs last week","","ro"]
   ],
@@ -1638,7 +1641,7 @@ const F = {
     ["Food"], ["K","Calories","kcal","int",{target:"Calorie target, now"}], ["L","Protein","g","int",{target:"Protein target"}], ["M","Carbs","g","int",{target:"Carbohydrate target"}], ["N","Fat","g","int",{target:"Fat target"}],
     ["O","Fibre","g","int"], ["P","Water","L","num"], ["Q","Caffeine","mg","int",{target:"Caffeine dose",targetL:"pre-workout"}], ["R","Last caffeine","time","time"], ["S","Creatine taken","","yn"],
     ["Day (wearable)"], ["AO","Day strain","end of day","num"], ["AW","Calories burned","kcal","int"], ["AY","Wearable stress","0–3","num"],
-    ["Check-out"], ["BE","Stress","1 = calm, 5 = high","scale",{min:1,max:5}], ["BF","Worst joint pain","0–10","scale",{min:0,max:10}], ["BK","Notes","","text"]
+    ["Check-out"], ["BE","Stress","1 = calm, 5 = high","scale",{min:1,max:5}], ["BF","Worst joint pain","0 = none, 10 = worst","scale",{min:0,max:10}], ["BK","Notes","","text"]
   ]
 };
 const SECS = [["morning","Morning","Weight, recovery, sleep, how you feel"],["training","Training","Session and wearable data"],["day","Food and day","Food, steps, strain, check-out"]];
@@ -1664,7 +1667,7 @@ function dayMuscles(i) {
   const pr = settings.priority || [];
   return seen.sort((a, b) => ((pr.indexOf(a) + 1) || 99) - ((pr.indexOf(b) + 1) || 99) || seen.indexOf(a) - seen.indexOf(b));
 }
-const soreFields = i => hiddenF("SORE") ? [] : dayMuscles(i).filter(g => soreCol()[g]).map((g, k) => [soreCol()[g] || "s:" + g, "Soreness: " + g.toLowerCase(), k ? "" : "1 = none, 5 = very", "scale", { min: 1, max: 5 }]);
+const soreFields = i => hiddenF("SORE") ? [] : dayMuscles(i).filter(g => soreCol()[g]).map(g => [soreCol()[g] || "s:" + g, "Soreness: " + g.toLowerCase(), "1 = none, 5 = very", "scale", { min: 1, max: 5 }]);   // every row says which end is which: Readiness runs the other way (5 = great)
 // the fields of a section for one day: the soreness placeholder becomes one row per muscle trained that day
 // "Session done" (type session) fills itself from the first logged set, so it is not shown or counted
 // Hunger (rule R9): asked only in a cut, because only there does the answer change a suggestion. Daily column BL since 1.99.0.
@@ -1675,6 +1678,7 @@ function hoursIn(v) {
   if (m) return String(Math.round((+m[1] + +m[2] / 60) * 100) / 100);
   const n = num(s); return n == null ? null : String(n);
 }
+const NOTE_MAX = 2000;   // Google refuses a cell over 50,000 characters, and a refused write holds every write after it
 
 const sessLabel = c => INTRO[c] ? "Intro " + c.slice(1) : (sessNames[c] ? sessNames[c].split(" - ")[0] : c);
 function field(i, f) {
@@ -1697,8 +1701,8 @@ function field(i, f) {
   if (col === "AC" && v !== "" && num(v) === sleepAutoOf(i).AC) extra.push(esc(SLEEP_NOTE));
   if (o.auto) { const a = dval(i, o.auto); if (a !== "") extra.push(`${o.autoL}: <b>${esc(col === "I" && wUnit() !== "kg" && num(a) != null ? bwTxt(num(a)) : a)}</b>`); }
   if (col === "Q" && v === "") extra.push(`<button type="button" class="linkbtn nocaf" data-act="nocaf">None</button>`);
-  if (o.target) { const t = tgt(o.target); if (t !== "") extra.push(`${o.targetL || "Target"}: <b>${esc(isFinite(t) && String(t).trim() !== "" ? (+t).toLocaleString("en-GB") : t)}</b>`); }
-  if (type === "text") ctl = `<input id="${id}" type="text" class="txt" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">`;
+  if (o.target) { const t = tgt(o.target); if (t != null && String(t).trim() !== "") extra.push(`${o.targetL || "Target"}: <b>${esc(isFinite(t) && String(t).trim() !== "" ? (+t).toLocaleString("en-GB") : t)}</b>`); }
+  if (type === "text") ctl = `<input id="${id}" type="text" class="txt" data-col="${col}" data-type="${type}" value="${esc(v)}" maxlength="${NOTE_MAX}" autocomplete="off">`;
   else if (type === "time") ctl = `<input id="${id}" type="time" data-col="${col}" data-type="${type}" value="${esc(v)}">`;
   else if (type === "hours") {   // two number boxes: the iPhone number pad has no ":" key
     const n = num(dval(i, col)), H = n == null ? "" : Math.floor(n), M = n == null ? "" : String(Math.round((n - Math.floor(n)) * 60)).padStart(2, "0");
@@ -1827,6 +1831,7 @@ function viewToday() {
   $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${isToday ? esc(fmtDate(dt)).replace(new RegExp("\\b" + dt.getDate() + "\\b"), `<span class="mo-dnum">${dt.getDate()}</span>`) : esc(fmtDate(dt))} · ${p && p.pre ? "Before your start" : wk === "0" ? "Intro" : wk && !(p && p.over) ? "Week " + wkRing(wk) : "After the block"}${phase && phase !== "Intro" && !(p && p.pre) ? " · " + esc(phase) : ""}`,
     `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div>${isToday || (offEnd && !dayOut()) ? "" : `<button type="button" class="linkbtn" data-act="dtoday">Back to today</button>`}</div>`);
   if (isToday) moDayFlip(t0);
+  { const nx = document.querySelector("#top [data-act=dnext]"); if (nx) nx.disabled = i >= todayMax(); }   // Today bug hunt: › stops at today
   // a rest day has no Training section, unless that day already holds training data (a session done on a day off)
   const noTrain = !pcode && !secCount(i, "training")[0] && !/^(I|D)\d/.test(dval(i, "G"));
   document.documentElement.classList.toggle("restday", noTrain && !(p && p.pre));   // D13: a rest day changes only the background (DR4 dots, DR5 wash); DR6 and DR8 dropped (Kyle 20 Dec)
@@ -1906,8 +1911,10 @@ const PASTE_F = [   // column, words that name it (most specific first), context
 const pasteType = col => (Object.values(F).flat().find(f => f[0] === col) || [])[3] || (col === "AX" ? "int" : "num");
 const PASTE_NM = { AX: "Steps", AT: "Workout calories", K: "Food calories", AQ: "Workout duration", AO: "Day strain", AY: "Wearable stress" };
 const pasteName = col => PASTE_NM[col] || (Object.values(F).flat().find(f => f[0] === col) || [, col])[1];
-// one value as the Daily field wants it, or null
-function pasteVal(col, raw) {
+// one value as the Daily field wants it, or null; a number outside the box's range is left out (recovery -50%, 30 h of sleep)
+function pasteVal(col, raw) { const v = pasteVal0(col, raw), t = pasteType(col); if (v == null || t === "time") return v;
+  const l = DAY_RANGE[col] || (t === "hours" ? [0, 24] : null); return l && !(+v >= l[0] && +v <= l[1]) ? null : v; }
+function pasteVal0(col, raw) {
   const t = ["AU", "AV"].includes(col) ? "num" : pasteType(col), s = String(raw).trim();   // zone minutes keep their decimal, as the sheet does
   if (t === "time") { const m = tMin(s.slice(Math.max(0, s.search(/\d{1,2}(?:[:.]\d{2}|\s*[ap]\.?\s?m)(?!\d)/i))).replace(/^(\d{1,2})[.](\d{2})/, "$1:$2").replace(/^(\d{1,2})\s*([ap]\.?\s?m)/i, "$1:00 $2").replace(/([ap])\.?\s?m\.?/i, "$1m")); return m == null ? null : hhmmOf(m); }   // T59: 10:45 p.m., 10.45pm, 10 pm
   const hm = s.match(/^(\d+)\s*h(?:ours?|rs?)?\s*(?:(\d+)\s*m(?:in(?:utes?)?)?)?$/i) || s.match(/^(\d+):(\d{2})$/);
@@ -1920,7 +1927,7 @@ function pasteVal(col, raw) {
 }
 // the text -> [{label, raw, col}] ; col "" = no match
 function pasteParse(text) {
-  const lines = String(text || "").replace(/[–—]/g, "-").split(/\r?\n/).map(l => l.trim()).filter(Boolean), out = [];
+  const lines = String(text || "").slice(0, 20000).replace(/[–—]/g, "-").split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 200), out = [];   // a stats block is under 100 lines; a whole book froze the page for 11 s
   for (const l of lines) {
     if (/^\|?\s*:?-{2,}/.test(l)) continue;   // markdown table rule line
     let label, raw;
@@ -2236,6 +2243,20 @@ function queueCell(col, val, fEl) {
   clearTimeout(pendTimer); pendTimer = setTimeout(saveCells, 500);
   updateSecTicks();   // gym note 19 Dec 12:21: the rings and ticks move the moment an answer is in, not after the save
 }
+/* Today bug hunt (22 Dec): a double tap on "Not today", "+ Add alcohol today" or a 1-5 chip undid the first tap (the second tap hit the
+   Undo or the same chip), or opened the "Not up to it today?" choices that the folding box moved under the finger; a double tap on "Not up to it
+   today?" picked "Blocked nose or sore throat", the choice drawn under the finger. For 350 ms after
+   one of these taps, another tap on the same spot is ignored. */
+let tglAt = 0, tglX = 0, tglY = 0;   // only real taps (detail > 0) on the same spot (within 40 px): a script's click() is never held back
+document.addEventListener("click", ev => { if (route !== "today" || !ev.target.closest || !ev.detail) return; const now = Date.now(), near = Math.hypot(ev.clientX - tglX, ev.clientY - tglY) < 40;
+  if (now - tglAt < 350 && near && ev.target.closest("#view, #top")) { ev.stopImmediatePropagation(); ev.preventDefault(); tglAt = now; return; }
+  if (ev.target.closest("#view [data-act=skiprest], #view [data-act=unskip], #view [data-rec], #view .f .chips[data-col] button, #view [data-act=nocaf], #view [data-act=illask], #view [data-act=illset]")) { tglAt = now; tglX = ev.clientX; tglY = ev.clientY; } }, true);
+// Today bug hunt (22 Dec): a number typed less than half a second before ‹, ›, Back to today or closing the app was saved on the
+// wrong day (the day shown when the timer ran) or lost. Anything that leaves the day saves the typed answers first.
+const dayFlush = () => { if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } };
+const dayLeave = () => { const f = document.activeElement; if (route === "today" && f && f.matches("#view input[data-col]")) f.blur(); dayFlush(); };   // a number still in a box with the cursor in it is kept too
+addEventListener("pagehide", dayLeave); document.addEventListener("visibilitychange", () => { if (document.hidden) dayLeave(); });
+const todayMax = () => Math.min(D.daily.length - 1, Math.max(0, dailyIndexFor(today0())));   // › stops at today: no check-in for a day not lived yet
 async function saveCells() {
   const i = pendDay, r = D0 + i, cols = Object.keys(pending); if (!cols.length) return;
   if (i == null) { for (const c of cols) delete pending[c]; return; }
@@ -6080,7 +6101,7 @@ const HOLD_IC = { play: '<path d="M8 5v14l11-7z"/>', scale: '<rect x="3" y="4" w
 const holdSess = () => { const p = planFor(today0()); return p && p.code && !sessFinished(p.week, p.code) ? p : null; };   // today's session, not yet finished
 function holdFocus(el) { if (!el) return; el.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" }); el.querySelector("input, button")?.focus({ preventScroll: true }); }
 const holdBox = (sec, col) => () => { const d = document.querySelector(`#view details.sec[data-sec="${sec}"]`); if (!d) return; d.open = true; holdFocus(d.querySelector(`.f[data-col="${col}"]`)); };
-const holdDay = () => { tDay = null; };   // the Today boxes are for today, not the day last looked at
+const holdDay = () => { dayLeave(); tDay = null; };   // the Today boxes are for today, not the day last looked at
 const holdLift = () => { if (!trInPlan()) { settings.trMode = "lift"; saveSettings(); } };   // as the Train button on today's card: never a type the plan has none of
 /* key: [label, icon, page it opens, shown when, the task once the page is open, before the page opens] */
 const HOLD_T = {
@@ -6376,10 +6397,10 @@ document.addEventListener("click", async ev => {
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
   if (act === "guide") { guideEnd(); guideStart(guideKey(), 1); return; }
   if (act === "meback") { location.hash = meBack || "#today"; return; }
-  if (act === "dtoday") { tDay = null; render(); return; }
+  if (act === "dtoday") { dayLeave(); tDay = null; render(); return; }
   if (act === "moghostx") { ls.set("gl.moGhostX", dayKey(tDay)); b.closest(".mo-ghost")?.remove(); return; }
   if ((act === "dprev" || act === "dnext") && tDay == null) { tDay = dayOut() > 0 ? D.daily.length - 1 : 0; render(); return; }   // from a day with no row: the block's nearest day
-  if (act === "dprev" || act === "dnext") { tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
+  if (act === "dprev" || act === "dnext") { if (act === "dnext" && tDay >= todayMax()) return; dayLeave(); tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
   if (act === "tradd") { settings.styles = [...new Set([...(settings.styles || []), trType()[1]])]; saveSettings(); render(); return; }   // #294 (Kyle 21 Dec 16:01): Add button on the Train type card
   if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; curEx = 0; if (!trInPlan() || trCardio()) { settings.trMode = "lift"; saveSettings(); } return; }   // a planned session opens on Muscle, not on a type the plan has none of
   const fc = b.closest(".f .chips[data-col]");
@@ -7200,8 +7221,8 @@ document.addEventListener("change", async ev => {
     const fEl = el.closest(".f"), box = el.closest(".hm"), h = box.querySelector("[data-hm=h]").value.trim(), m = box.querySelector("[data-hm=m]").value.trim(), fx = fEl.querySelector(".fx");
     if (h === "" && m === "") { if (dval(tDay, el.dataset.col) !== "") queueCell(el.dataset.col, "", fEl); return; }
     const H = num(h || "0"), Mi = num(m || "0");
-    if (H == null || Mi == null || Mi > 59 || H > 24) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Hours 0–24, minutes 0–59"; return; }
-    fEl.classList.remove("bad"); fx.classList.remove("bad"); const v = String(Math.round((H + Mi / 60) * 100) / 100);
+    if (H == null || Mi == null || Mi > 59 || H > 24 || H < 0 || Mi < 0) { fEl.classList.add("bad"); fx.classList.add("bad"); fxKeep(fx); fx.textContent = "Hours 0–24, minutes 0–59"; return; }   // -3 h -20 m was saved as -3.33 h of sleep
+    fEl.classList.remove("bad"); fx.classList.remove("bad"); fxBack(fx); const v = String(Math.round((H + Mi / 60) * 100) / 100);
     if (el.dataset.col === "AC" && fx.textContent === SLEEP_NOTE && num(v) !== sleepAutoOf(tDay).AC) fx.textContent = "";   // typed over the estimate
     if (String(dval(tDay, el.dataset.col)) !== v) queueCell(el.dataset.col, v, fEl); return;
   }
@@ -7219,7 +7240,8 @@ document.addEventListener("change", async ev => {
   if (el.dataset.col && el.dataset.type) {
     const fEl = el.closest(".f"), type = el.dataset.type; let v = el.value.trim();
     const fx = fEl.querySelector(".fx");
-    if (type === "hours") { const h2 = hoursIn(v); if (h2 == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Use 8:18 or 8.3"; return; } v = h2; }
+    if (type === "hours") { const h2 = hoursIn(v); if (h2 == null || +h2 < 0 || +h2 > 24) { fEl.classList.add("bad"); fx.classList.add("bad"); fxKeep(fx); fx.textContent = "Use 8:18 or 8.3"; return; } v = h2; }
+    else if (type === "text") v = v.slice(0, NOTE_MAX);   // Today bug hunt: War and Peace in Notes went to the sheet whole
     else if (type === "num" || type === "int") { const c = el.dataset.col, p = v === "" ? null : numIn(v, type === "int"), bad = t => { fEl.classList.add("bad"); fx.classList.add("bad"); fxKeep(fx); fx.textContent = t; };
       if (v !== "" && !p) { bad("Numbers only"); return; }
       if (p) { let n = p.v; if (c === "I") n = p.u === "lb" ? n * LB : p.u === "st" ? n * 14 * LB : n;   // "176 lb" typed in a kg box
