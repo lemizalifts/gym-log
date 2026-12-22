@@ -13,6 +13,11 @@ const today = h => h.ev(`[...document.querySelectorAll("#view .attn")].map(e => 
   let h = await open({ now: "2026-12-30T09:00:00", token: true, mut: done([1, 2], [[1, "D2"]]) }); await h.page.waitForTimeout(400);
   const a = await h.ev(`settings.att`); check("record: week 1 is done, open, done x4, not planned", a && a.d0 === "2026-12-14" && a.s.slice(0, 7) === "101111.", a); await h.browser.close();
 
+  // two copies of the record (another device, the sheet) join day by day: the longer history is never cut
+  h = await open({ now: "2026-12-30T09:00:00", token: true, mut: done([1, 2]) }); await h.page.waitForTimeout(300);
+  const m = await h.ev(`attMerge({ d0: "2026-12-14", s: "10", t: "1a--" }, ${JSON.stringify({ d0: "2026-09-14", s: "0".repeat(93), t: "--".repeat(93) })})`);
+  check("merge: earliest start kept, done beats open, the start time kept", m.d0 === "2026-09-14" && m.s.length === 93 && m.s.slice(91) === "10" && m.t.slice(182, 184) === "1a", m.s.slice(88)); await h.browser.close();
+
   // N4: yesterday was open, so today names the next session and offers the short version; never the miss
   h = await open({ now: "2026-12-30T09:00:00", token: true, mut: done([1, 2, 3], [[3, "D2"], [3, "D3"]]) }); await h.page.waitForTimeout(500);
   let t = await today(h); check("N4: one short line + short session button, never the miss", /^Short on time\? 25 minutes counts\. Use a short session$/.test(t) && await h.ev(`!!document.querySelector('.attn [data-act="shrink"]')`) && !BAN.test(t), t);
@@ -55,6 +60,7 @@ const today = h => h.ev(`[...document.querySelectorAll("#view .attn")].map(e => 
   // RI15: set a time, keep it next week, download the calendar file with a 30-minute alarm
   h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: done([1, 2]) }); await h.page.waitForTimeout(900);
   await h.page.fill('[data-attt="3|D1"]', "18:30"); await h.page.dispatchEvent('[data-attt="3|D1"]', "change"); await h.page.waitForTimeout(300);
+  check("RI15: saving a time does not redraw the card (the box keeps the focus while typing)", await h.ev(`(() => { const e = document.querySelector('[data-attt="3|D1"]'); e.focus(); e.dispatchEvent(new Event("change", { bubbles: true })); return document.activeElement === e; })()`));
   check("RI15: the time is saved per week and session", (await h.ev(`JSON.stringify(settings.attPlan)`)) === JSON.stringify({ 3: { D1: { t: "18:30" } } }));
   const [dl] = await Promise.all([h.page.waitForEvent("download"), h.page.click('[data-act="attics"]')]);
   const ics = require("fs").readFileSync(await dl.path(), "utf8");

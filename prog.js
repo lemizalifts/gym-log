@@ -46,16 +46,17 @@ function attP2(Gd) { if (!Gd || !Gd.ok) return null;
   return { a: hm(all.a), b: hm(all.a + 120), d: all.d, n: all.n }; }
 // P3 quick comeback: after an open planned day, a session within 2 days on 80%+ of 8+ occasions (4+ in each block)
 function attP3(Gd) { if (!Gd || !Gd.ok) return null;
-  const occ = L => { const o = []; L.forEach((x, j) => { if (!x.done && (j === 0 || L[j - 1].done)) { const nx = L.slice(j + 1).find(y => y.done); o.push(!!nx && nx.k - x.k <= 2); } }); return o; };
+  const occ = L => { const o = []; L.forEach((x, j) => { if (!x.done && (j === 0 || L[j - 1].done) && x.k + 2 < settings.att.s.length) { const nx = L.slice(j + 1).find(y => y.done); o.push(!!nx && nx.k - x.k <= 2); } }); return o; };
   const ok = (o, need) => o.length >= need && o.filter(Boolean).length / o.length >= 0.8, all = occ(Gd.P);
   return ok(all, 8) && Gd.segs.every(L => ok(occ(L), 4)) ? { d: all.filter(Boolean).length, n: all.length } : null; }
-// P4 short sessions grow: of 6+ short sessions (Daily H "Y" on a planned day), 50%+ ran the full plan or past 45 minutes (this block's log)
-function attP4() { const sess = ls.get("gl.sess", {}) || {}; let n = 0, d = 0;
+// P4 short sessions grow: of 6+ short sessions (Daily H "Y" on a planned day), 50%+ ran the full plan or past 45 minutes. Shown only
+// once the guard passes, but tested on this block's log alone: the session clock (gl.sess) starts again with each block.
+function attP4(Gd) { if (!Gd || !Gd.ok) return null; const sess = ls.get("gl.sess", {}) || {}; let n = 0, d = 0;
   for (const x of [...new Set(G.rows.filter(y => y.week >= 1).map(y => y.week + "|" + y.day))]) { const [w, c] = x.split("|"), rs = dayRows(+w, c); if (!rs.some(loggedSets)) continue;
     const i = Math.min(...rs.filter(loggedSets).map(y => dIndexOf(y))); if (!/^y/i.test(String(dval(i, "H")))) continue; n++;
     const m = sess[x], full = rs.every(y => loggedSets(y) >= y.sets), long = m && m.end && m.start && (m.end - m.start) / 60000 > 45; if (full || long) d++; }
   return n >= 6 && d / n >= 0.5 ? { d, n } : null; }
-// P6 own-behaviour link: planned days after 7+ hours in bed (Daily AB, typed by the person) against the rest, 15+ points higher, 8+ in each group
+// P6 own-behaviour link: planned days after 7+ hours in bed (Daily AB: typed, or filled by a sleep import; hidden when the person hides the box) against the rest, 15+ points higher, 8+ in each group
 function attP6(Gd) { if (!Gd || !Gd.ok || hiddenF("AB")) return null; const d0 = attD0(settings.att), t = (L, need) => { const A = [], B = [];
     L.forEach(x => { const v = num(dval(dailyIndexFor(new Date(d0.getTime() + x.k * dayMs)), "AB")); if (v == null) return; (v >= 7 ? A : B).push(x.done); });
     if (A.length < need || B.length < need) return null; const ra = A.filter(Boolean).length / A.length, rb = B.filter(Boolean).length / B.length; return ra - rb >= 0.15 ? { d: A.filter(Boolean).length, n: A.length } : null; };
@@ -165,7 +166,7 @@ function riCards(w) {
     const P = settings.attPlan || {}, cur = P[nw] || {}, prev = P[w] || {}, gy = gyms(), p2 = attP2(attGuard()), blk = ((settings.lastBlock || {}).n || 0) + 1, cope = (settings.attCope || {})[blk];
     const st = runOff() ? {} : streaks(), a = settings.att, age = a && a.s.indexOf("1") >= 0 ? (a.s.length - a.s.indexOf("1")) / 7 : 0, ask = settings.attKeep == null && (st.weeks >= 8 || age >= 26);
     const rowsH = codes.map(d => { const v = cur[d] || {}, nm = String(G.sessNames[d] || d).split(" - ")[0];
-      return `<div class="attrow"><b>${RI_WD[DAYI[d]]} · ${esc(nm)}</b><input type="time" data-attt="${nw}|${d}" value="${esc(v.t || "")}" aria-label="Start time for ${RI_WD[DAYI[d]]}"${p2 && !v.t ? ` placeholder="${p2.a}"` : ""}>${gy.length > 1 ? `<select data-attg="${nw}|${d}" aria-label="Gym for ${RI_WD[DAYI[d]]}"><option value="">Gym</option>${gy.map(g => `<option value="${esc(g.id)}"${v.g === g.id ? " selected" : ""}>${esc(g.name)}</option>`).join("")}</select>` : ""}</div>`; }).join("");
+      return `<div class="attrow"><b>${RI_WD[DAYI[d]]} · ${esc(nm)}</b><input type="time" data-attt="${nw}|${d}" value="${esc(v.t || "")}" aria-label="Start time for ${RI_WD[DAYI[d]]}>${gy.length > 1 ? `<select data-attg="${nw}|${d}" aria-label="Gym for ${RI_WD[DAYI[d]]}"><option value="">Gym</option>${gy.map(g => `<option value="${esc(g.id)}"${v.g === g.id ? " selected" : ""}>${esc(g.name)}</option>`).join("")}</select>` : ""}</div>`; }).join("");
     const cal = u18() || settings.attKeep === false ? "" : `<button type="button" class="btn alt" data-act="attics" data-w="${nw}"${codes.some(d => (cur[d] || {}).t) ? "" : " disabled"}>Add to my calendar</button><p class="rif">Your phone's calendar reminds you 30 minutes before each session. Gym Nut sends nothing.</p>`;
     return riCard(15, "Plan next week", `When and where for each session in week ${nw}. A session counts whenever you do it.`, `<div class="attplan">${rowsH}</div>
       <div class="attbtns">${Object.keys(prev).length ? `<button type="button" class="linkbtn" data-act="attsame" data-w="${nw}">Same as week ${w}</button>` : ""}${p2 && codes.some(d => !(cur[d] || {}).t) ? `<button type="button" class="linkbtn" data-act="attp2" data-w="${nw}" data-v="${p2.a}">Use ${p2.a} for all</button>` : ""}</div>
@@ -179,7 +180,7 @@ function riCards(w) {
     const p1 = attWd(1, Gd); if (p1) out2.push(`${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][p1.wd]}s are your most reliable day: ${p1.d} of ${p1.n} done.`);
     const p2 = attP2(Gd); if (p2) out2.push(`Most of your sessions start between ${p2.a} and ${p2.b}: ${p2.d} of ${p2.n}.`);
     const p3 = attP3(Gd); if (p3) out2.push(`After a day you did not train as planned, you were back within 2 days ${p3.d} of ${p3.n} times.`);
-    const p4 = attP4(); if (p4) out2.push(`${p4.d} of ${p4.n} short sessions turned into a full session.`);
+    const p4 = attP4(Gd); if (p4) out2.push(`${p4.d} of ${p4.n} short sessions turned into a full session.`);
     if (!runOff()) { const b = streaks().best; if (b >= 2) out2.push(`Your best run: ${b} weeks on target.`);
       const p6 = attP6(Gd); if (p6) out2.push(`On days after 7 or more hours in bed you trained on ${p6.d} of ${p6.n} planned days.`); }
     return riCard(16, "Your patterns", out2.length ? "From your own record. They describe what happened, not why." : "", out2.length ? `<ul class="attpat">${out2.slice(0, 3).map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="rif">No pattern is clear enough yet. Each one must show in your last two blocks.</p>`); });

@@ -2676,6 +2676,8 @@ async function loadSettingsTab() {
   setStamp(); const snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}); let ch = false, up = setTab === null;
   const seen = new Set();
   for (const r of v || []) { const k = r && r[0]; if (!k || SET_SKIP.has(k)) continue; seen.add(k); const at = +r[2] || 0;
+    if (k === "att") { let o = null; try { o = JSON.parse(r[1]); } catch (_) {} const m = attMerge(settings.att, o);   // Recovery 24.9 record: joined day by day, never replaced by a shorter copy
+      if (JSON.stringify(m) !== JSON.stringify(settings.att || null)) { settings.att = m; ch = true; } if (JSON.stringify(m) !== r[1]) up = true; continue; }
     if (at > (t[k] || 0)) { try { settings[k] = JSON.parse(r[1]); } catch (_) { continue; } if (settings[k] === null) delete settings[k]; snap[k] = r[1]; t[k] = at; ch = true; }
     else if (at < (t[k] || 0)) up = true; }
   if (Object.keys(t).some(k => !seen.has(k))) up = true;
@@ -3749,7 +3751,7 @@ function rvMissionNow(f, wk) {
 }
 document.addEventListener("change", ev => { const t = ev.target, k = t.dataset && (t.dataset.attt || t.dataset.attg); if (!k) return;   // RI15 start time and gym per session
   const [w, d] = k.split("|"), P = settings.attPlan = Object.assign({}, settings.attPlan); P[w] = Object.assign({}, P[w]); P[w][d] = Object.assign({}, P[w][d], { [t.dataset.attt ? "t" : "g"]: t.value });
-  saveSettings(); render(); });
+  saveSettings(); const ic = document.querySelector(`[data-act="attics"][data-w="${w}"]`); if (ic) ic.disabled = !Object.values(P[w]).some(x => x && x.t); });   // no redraw: it would take the focus off a time being typed
 document.addEventListener("click", ev => {
   const m = ev.target.closest("[data-rimiss]"), f = ev.target.closest("[data-rifoc]"), wb = ev.target.closest("[data-riwk]");
   if (m) { const o = settings.rvMiss = Object.assign({}, settings.rvMiss), k = m.dataset.rimiss; if (o[k] === m.dataset.v) delete o[k]; else o[k] = m.dataset.v; saveSettings(); render(); }
@@ -4524,10 +4526,10 @@ function streaks() {
 /* Recovery 24.9 build (Attendance and Nudges Parts 2, 3, 5, 6). settings.att keeps the attendance record across blocks (the Log holds
    only the current block): from d0, one character per calendar day: "1" planned and done, "0" planned and open, "i" planned and ill,
    "." not planned. t holds each done session's start time in 15-minute steps (two base-36 characters, "--" when not known), for P2.
-   attRec writes the days before today once a day. Only the plan and the set log feed it; no new field (Part 2.1). */
+   attRec writes the days before today; attMerge joins two copies (another device, the sheet) day by day, so no copy shortens the record. Only the plan and the set log feed it; no new field (Part 2.1). */
 const attD0 = a => new Date(a.d0 + "T00:00:00");
 function attRec() {
-  const t0 = today0(), key = isoDay(t0); if (!D || !rows.length || PRACTICE || ls.get("gl.attDay") === key) return; ls.set("gl.attDay", key);
+  const t0 = today0(); if (!D || !rows.length || PRACTICE) return;   // every render, so a session logged late for an earlier day counts at once; saved only on a change
   const a = Object.assign({ d0: isoDay(start), s: "", t: "" }, settings.att), why = settings.rvMiss || {}, sess = ls.get("gl.sess", {}) || {};
   let off = Math.round((start - attD0(a)) / dayMs); if (off < 0) { a.s = ".".repeat(-off) + a.s; a.t = "--".repeat(-off) + a.t; a.d0 = isoDay(start); off = 0; }
   const s = a.s.split(""), t = a.t.match(/../g) || [];
@@ -4539,6 +4541,11 @@ function attRec() {
     s[j] = c; if (m !== "--" || !t[j]) t[j] = m; }
   const n = { d0: a.d0, s: s.join(""), t: t.join("") }; if (JSON.stringify(n) !== JSON.stringify(settings.att)) { settings.att = n; saveSettings(); }
 }
+function attMerge(a, b) { if (!a || !a.s) return b; if (!b || !b.s) return a; const d0 = a.d0 < b.d0 ? a.d0 : b.d0, sh = x => Math.round((attD0(x) - new Date(d0 + "T00:00:00")) / dayMs);
+  const pa = sh(a), pb = sh(b), n = Math.max(pa + a.s.length, pb + b.s.length), R = { ".": 0, "0": 1, "i": 2, "1": 3 }; let s = "", t = "";
+  for (let k = 0; k < n; k++) { const ca = a.s[k - pa] || ".", cb = b.s[k - pb] || ".", ta = a.t.slice(2 * (k - pa), 2 * (k - pa) + 2), tb = b.t.slice(2 * (k - pb), 2 * (k - pb) + 2);
+    s += R[ca] >= R[cb] ? ca : cb; t += ta && ta !== "--" && k >= pa ? ta : tb && tb !== "--" && k >= pb ? tb : "--"; }
+  return { d0, s, t }; }
 /* the record as planned days: { k day index from d0, wd 0 Mon..6 Sun, done, m start minutes or null }; ill days are left out (2.1) */
 function attDays() { const a = settings.att; if (!a || !a.s) return []; const d0 = attD0(a), out = [];
   for (let k = 0; k < a.s.length; k++) { const c = a.s[k]; if (c !== "1" && c !== "0") continue; const m = a.t.slice(2 * k, 2 * k + 2);
@@ -4547,10 +4554,12 @@ function attDays() { const a = settings.att; if (!a || !a.s) return []; const d0
 /* the guard (5.1): 60 planned sessions over 12 weeks, and two blocks in a row: the last two blocks from settings.blocks, or the two
    halves of the record when fewer than two blocks are known. A pattern must pass in the whole record and in both blocks. */
 function attGuard() { const P = attDays(), wk = P.length ? Math.floor((P[P.length - 1].k - P[0].k) / 7) + 1 : 0; if (P.length < 60 || wk < 12) return { ok: false, P, n: P.length, wk };
-  const d0 = attD0(settings.att), cut = [...new Set(Object.values(settings.blocks || {}).map(b => b && b.start).filter(Boolean).concat(isoDay(start)))].sort()
-    .map(x => Math.round((new Date(x + "T00:00:00") - d0) / dayMs)).filter(k => k > P[0].k);
-  const b2 = cut.length >= 2 ? cut[cut.length - 1] : P[Math.floor(P.length / 2)].k, b1 = cut.length >= 2 ? cut[cut.length - 2] : P[0].k;
-  return { ok: true, P, n: P.length, wk, segs: [P.filter(x => x.k >= b1 && x.k < b2), P.filter(x => x.k >= b2)] }; }
+  // completed blocks only: the block in progress is too short to test in its first weeks
+  const d0 = attD0(settings.att), now = Math.round((start - d0) / dayMs), cut = [...new Set(Object.values(settings.blocks || {}).map(b => b && b.start).filter(Boolean))].sort()
+    .map(x => Math.round((new Date(x + "T00:00:00") - d0) / dayMs)).filter(k => k < now).concat(now), seg = (a, b) => P.filter(x => x.k >= a && x.k < b);
+  const segs = cut.length >= 3 && seg(cut[cut.length - 3], cut[cut.length - 2]).length >= 24 && seg(cut[cut.length - 2], now).length >= 24 ? [seg(cut[cut.length - 3], cut[cut.length - 2]), seg(cut[cut.length - 2], now)]
+    : [P.slice(0, Math.floor(P.length / 2)), P.slice(Math.floor(P.length / 2))];   // fewer than two completed blocks: the two halves of the record
+  return { ok: true, P, n: P.length, wk, segs }; }
 /* P1 test (5.2): a weekday's done-rate against the own mean, last 12 of that weekday, 8+ planned (4+ in each block). sign 1 = most
    reliable (shown); -1 = least reliable (never shown: it only puts the short session first on that day, 5.1 item 6, N3) */
 function attWd(sign, G) { G = G || attGuard(); if (!G.ok) return null;
@@ -5428,7 +5437,7 @@ document.addEventListener("click", async ev => {
     if (act === "attp2") { P[w] = Object.assign({}, P[w]); weekCodes().filter(d => dayRows(w, d).length).forEach(d => { if (!(P[w][d] || {}).t) P[w][d] = Object.assign({}, P[w][d], { t: b.dataset.v }); }); }
     if (act === "attkeep") settings.attKeep = b.dataset.v === "1";
     if (act === "attcope") { const c = settings.attCope = Object.assign({}, settings.attCope); if (c[b.dataset.v]) delete c[b.dataset.v]; else c[b.dataset.v] = 1; }
-    if (act === "attics" && !u18()) { const e = v => String(v).replace(/[\\;,]/g, m => "\\" + m), L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Gym Nut//EN"], stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
+    if (act === "attics" && !u18()) { const e = v => String(v).replace(/[\\;,]/g, m => "\\" + m).replace(/\r\n|\r|\n/g, "\\n"), L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Gym Nut//EN"], stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
       for (const [d, v] of Object.entries(P[w] || {})) { if (!v || !/^\d\d:\d\d$/.test(v.t || "") || !dayRows(w, d).length) continue; const st = isoDay(dateForIndex(riI0(w) + DAYI[d])).replace(/-/g, "") + "T" + v.t.replace(":", "") + "00", nm = String(sessNames[d] || d).split(" - ")[0], g = gyms().find(x => x.id === v.g);
         L.push("BEGIN:VEVENT", "UID:gn-" + w + "-" + d + "-" + st + "@gymnut", "DTSTAMP:" + stamp, "DTSTART:" + st, "DURATION:PT1H", "SUMMARY:" + e("Gym Nut: " + nm), ...(g ? ["LOCATION:" + e(g.name)] : []), "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + e(nm + " in 30 minutes. 25 minutes counts."), "TRIGGER:-PT30M", "END:VALARM", "END:VEVENT"); }
       L.push("END:VCALENDAR"); const f = document.createElement("a"); f.href = URL.createObjectURL(new Blob([L.join("\r\n") + "\r\n"], { type: "text/calendar" })); f.download = "gym-nut-week-" + w + ".ics"; document.body.append(f); f.click(); f.remove(); return; }
@@ -10305,7 +10314,7 @@ async function nbGo() {
     await writePlan(plan, { force: true, extra, done: () => {
       written = true;
       for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest"]) ls.del(k);
-      delete settings.wdaysNext; settings.lastBlock = { n, at: isoOf(today0()), tops }; settings.blocks = Object.assign({}, settings.blocks, { [n]: { start: oldStart } }); saveSettings(); } });
+      delete settings.wdaysNext; delete settings.attPlan; settings.lastBlock = { n, at: isoOf(today0()), tops }; settings.blocks = Object.assign({}, settings.blocks, { [n]: { start: oldStart } }); saveSettings(); } });
     nb.st = "done"; nb.n = n; nb.plan = null; nb.msg = `Week 1 starts ${fmtDate(parseDay(nb.date))}. Your last block is in the "Block ${n} ..." tabs of your sheet.`;
     const pf = planFor(today0()); week = pf && pf.week > 0 ? pf.week : 1; day = pf && pf.week > 0 && pf.code ? pf.code : null;   // 21 Dec: day kept the old block's pick, Train said "No session here"
   } catch (e) {

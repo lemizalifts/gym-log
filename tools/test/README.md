@@ -31,6 +31,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | goal-rules | goals change the coach |
 | cardio-rules | coach reads the Cardio tab: Type x Effort energy table with 75% credit, dose text, three-condition "cut cardio first", leg-day line triggers, session time, workload, Hot and "legs worked hard" in columns G to J (Conditioning Part 23.1, 23.4, 23.5) |
 | attendance-rules | Attendance and Nudges Part 8: weeks on target (ill days leave the target, the week in progress never ends it, quiet under 2, none under 18 or in calm mode), RI5 shows planned sessions done and never "missed", no weigh-in streak badges |
+| attendance-nudges | Recovery 24.9: attendance record across blocks and devices, Today nudges N3 N4 N6 N8 N9 and the Back mark, patterns P1-P6 behind the 60-session two-block guard, plan-next-week card and calendar file (none under 18) |
 | big-facts | post-session facts: true counts, no theme twice in a session, nutshell lines |
 | machine-link | machine profile link, QR code, import sheet (QR read-back needs `npm i jsqr`; skipped without it) |
 | baseline | shared baseline function (Recovery 24.2), Readiness against the own normal, autonomic second signal |
