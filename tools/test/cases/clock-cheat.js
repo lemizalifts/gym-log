@@ -20,6 +20,10 @@ const gap = async (now, stamp, wk = 5) => { const h = await open({ now, hash: "#
   check("the phone says 2037 today: week 5 is not 'back after 10 years'", a.gap === 0, a);
   a = await gap("2027-02-08T18:10:00", w => (w === 3 ? "2026-12-28" : "2027-01-04") + "T18:00", 9);
   check("a true 35-day break (week 4 to week 9) still counts", a.gap === 35, a);
+  a = await gap("2027-06-01T18:10:00", w => (w === 3 ? "2026-12-28" : "2027-01-04") + "T18:00", 9);
+  check("back 5 months after week 4 (review): the gap still counts", a.gap > 140, a);
+  a = await gap(NOW, w => (w === 3 ? "2026-12-28" : "2037-01-04") + "T18:00", 4);
+  check("a logged session with a thrown-out stamp keeps its own gap from the week before (review)", a.gap === 0 || a.gap >= 7, a);
 })();
 // rest timer: the phone's clock jumps back (10 years, or 1 hour) during a rest or before a reload
 (async () => {
@@ -33,6 +37,14 @@ const gap = async (now, stamp, wk = 5) => { const h = await open({ now, hash: "#
     let t = await tm(h); check(`clock back ${label} during a rest: the timer never shows more than the rest`, !t[0] || /^[0-3]:\d\d$/.test(t[1]), t);
     await h.page.reload(); await h.page.waitForTimeout(500); t = await tm(h);
     check(`clock back ${label}, then a reload: no rest of hours comes back`, !t[0] || /^[0-3]:\d\d$/.test(t[1]), t);
+    await h.page.evaluate(() => { localStorage.setItem("gl.rest", JSON.stringify({ end: Date.now() + 180000, txt: "Rest", at: Date.now() })); });
+    await h.page.clock.setSystemTime(new Date((await h.page.evaluate(() => Date.now())) - 36e5)); await h.page.reload(); await h.page.waitForTimeout(500);
+    await h.page.clock.fastForward(90000); await h.page.reload(); await h.page.waitForTimeout(500); t = await tm(h);
+    check(`clock back ${label}: 90 s later a second reload does not start the rest again (review)`, t[0] && /^1:[23]\d$/.test(t[1]), t);
+    await h.page.evaluate(() => document.getElementById("tSkip").click());
+    await h.page.clock.setSystemTime(new Date((await h.page.evaluate(() => Date.now())) - 1800000)); await h.page.waitForTimeout(400);
+    await h.ev(`startRest(rows[${i}], 0)`); await h.page.waitForTimeout(600); t = await tm(h);
+    check(`clock back ${label}, then back 30 min between rests: the next rest is not cut short (review)`, t[0] && /^[23]:\d\d$/.test(t[1]), t);
     await h.browser.close();
   }
 })();
