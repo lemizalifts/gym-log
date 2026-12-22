@@ -1,8 +1,9 @@
 /* Gym Nut: PC setup (D43, Kyle 19 Dec). Loaded by app.js only on a PC (obpOn), so phones never download it.
    It uses app.js globals (ob, settings, nutriPlan, splitRecs, obFinish ...). */
+window.GN_OBPC_V = "1.277.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_OBPC = G => {
 "use strict";
-const { $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx, ageAt, isoOf, DOB_WHY } = G;
+const { $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, hasText, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx, ageAt, isoOf, DOB_WHY } = G;
 /* ================= PC SETUP (D43, Kyle 19 Dec) =================
    On a PC (html.dsk) setup uses the wide layout: a rail of answers on the left, the question in the middle, notes beside it,
    and the Today screen filling in on the right as you answer. It asks every question the phone setup asks (all 18 phone
@@ -22,7 +23,7 @@ function obpNutri() {
 }
 /* day, month, year typed on the PC: the age on that date, or null for a date that does not exist (31 February) */
 function obpDob([d, m, y]) { const t = new Date(y, m - 1, d); if (t.getMonth() !== m - 1 || t > today0()) return null; obpDob.iso = isoOf(t); return ageAt(obpDob.iso); }
-const obpValid = () => ({ you: G.ob.name.trim() && obpFig() && (G.ob.age >= AGE_ADULT || G.ob.guard) && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad [data-tn=bd]"), body: G.ob.act && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad"), goals: G.ob.goals.length, week: G.ob.exp && G.ob.wdays.length && G.ob.mins, plan: G.ob.split, start: G.ob.start && G.ob.wear })[obpK()] ?? true;
+const obpValid = () => ({ you: hasText(G.ob.name) && obpFig() && (G.ob.age >= AGE_ADULT || G.ob.guard) && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad [data-tn=bd]"), body: G.ob.act && !document.querySelector("#onboard .op-page:not(.leaving) .op-tns.bad"), goals: G.ob.goals.length, week: G.ob.exp && G.ob.wdays.length && G.ob.mins, plan: G.ob.split, start: G.ob.start && G.ob.wear })[obpK()] ?? true;
 /* training styles and the cardio choice (19 Dec), the same answers as the phone pages "style" and "cardio" */
 const obpSty = () => { if (!G.ob.styles.length || G.ob.styAuto) { G.ob.styles = [styleFromGoals(G.ob.goals)]; G.ob.styAuto = true; }
   return styleList().map(([v, l, , d]) => { const n = G.ob.styles.indexOf(v); return `<button type="button" class="op-sty sty-${v} ${n >= 0 ? "on" : ""}" data-psty="${v}" aria-pressed="${n >= 0}"><i class="stic">${STYLE_ICON[v]}</i><b>${l}</b><span>${d}</span><em>${n === 0 ? "Main" : n === 1 ? "Second" : ""}</em></button>`; }).join(""); };
