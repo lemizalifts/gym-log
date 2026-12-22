@@ -22,8 +22,9 @@ exports.make = (D) => {
   const read = rg => { const p = parse(rg); if (!p || !tabs[p.tab]) throw rg; const out = [];
     for (let r = p.r0; r <= p.r1; r++) { const row = (S.get(p.tab, r) || []).slice(p.c0, p.c1 + 1).map(shown); while (row.length && row[row.length - 1] === "") row.pop(); out.push(row); }
     while (out.length && !out[out.length - 1].length) out.pop(); return { range: rg, values: out }; };
+  // a null value leaves the cell as it is, as in the real API
   const write = d => { const p = parse(d.range); if (!p || !tabs[p.tab]) throw d.range;
-    (d.values || []).forEach((vs, i) => (vs || []).forEach((v, j) => S.set(p.tab, p.r0 + i, p.c0 + j, v == null ? "" : String(v)))); };
+    (d.values || []).forEach((vs, i) => (vs || []).forEach((v, j) => { if (v != null) S.set(p.tab, p.r0 + i, p.c0 + j, String(v)); })); };
   const json = (route, status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   S.handler = (route, u) => {
     const host = u.hostname, m = route.request().method();
