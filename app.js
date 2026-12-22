@@ -1364,6 +1364,14 @@ addEventListener("keydown", ev => {
    app.css makes the document one status bar taller (html.ioshome). gapLog shows the phone's own numbers in Me > App. */
 const gapLog = () => !navigator.standalone ? "" : `The window is ${innerHeight} px high and the screen is ${matchMedia("(orientation: portrait)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)} px high.`;
 if (navigator.standalone) document.documentElement.classList.add("ioshome");
+/* iPhone zooms the page in when a box with text under 16 px gets focus, and it stays zoomed (Kyle's note 22 Dec, machine
+   setup; pinch zoom is allowed since the a11y hunt, so nothing held the page any more). The known boxes are 16 px in app.css.
+   This is the net for any other box, also in lazy files: a touch on a small box makes its text 16 px before it gets focus. */
+addEventListener("pointerdown", ev => {
+  const e = ev.pointerType === "mouse" ? null : ev.target.closest?.("input, select, textarea"); if (!e) return;
+  const z = parseFloat(getComputedStyle(document.body).zoom) || 1, px = parseFloat(getComputedStyle(e).fontSize);   // Large and Larger text scale the body
+  if (px * (document.body.contains(e) ? z : 1) < 16) e.style.fontSize = Math.ceil(160 / z) / 10 + "px";
+}, true);
 /* YU1 (lab 3): the initials stamp into the avatar circle with a small press-down, once each time they change
    (and once on the first open), never on an ordinary render. */
 function moIni() {
