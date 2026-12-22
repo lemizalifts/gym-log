@@ -8,7 +8,7 @@ const inked = sel => { const c = document.querySelector(sel); if (!c || !c.width
   let h = await open({ now: '2026-12-14T20:00:00', hash: '#today', mut });
   check('pfx.js is not loaded before an effect needs it', await h.page.evaluate(() => !window.GNPFX));
   check('no fire under a streak of 2', await h.ev('streakFire(1) === "" && streakFire(0) === ""'));
-  check('campfire from 2, brazier from 30', await h.ev('/campfire/.test(streakFire(2)) && /campfire/.test(streakFire(29)) && /brazier/.test(streakFire(30))'));
+  check('campfire from 2 weeks, brazier from 12', await h.ev('/campfire/.test(streakFire(2)) && /campfire/.test(streakFire(11)) && /brazier/.test(streakFire(12))'));
   await h.page.evaluate(() => { document.getElementById('view').insertAdjacentHTML('beforeend', '<div class="kpi kfire" id="tfire"></div>'); });
   await h.ev('document.getElementById("tfire").innerHTML = streakFire(12); pfxScan(document.getElementById("view")); 1');
   await h.page.waitForTimeout(900);
