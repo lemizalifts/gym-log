@@ -25,8 +25,10 @@ const READ = `(async () => { const n = nutriApply(); render(); await new Promise
   }
   h = await go({ goals: ["fatloss"], height: 180 }, 58, "Take away 150 kcal"); r = await h.ev(READ);   // BMI 17.9
   check("adult held under BMI 18.5: no weekly target on screen, no loss target and no advice in the sheet", r.hold === "bmi" && !(r.lo < 0) && !r.line && !r.adv && r.advW.length === 1 && r.advW[0] === "", r); await h.browser.close();
-  h = await go({ goals: ["muscle"] }, 62, ""); r = await h.ev(READ);   // turned 18, or the hold ended: the cell is empty
-  check("adult with an empty advice cell: the sheet's formula comes back, once", r.advW.length === 1 && /^=IF\(B\d+="","Wait for week 3",IF\(B\d+<B\d+,"Add 150 kcal",IF\(B\d+>B\d+\+0\.05,"Take away 150 kcal","Keep calories"\)\)\)$/.test(r.advW[0]), r.advW); await h.browser.close();
+  h = await go({ goals: ["muscle"] }, 62, ""); r = await h.ev(READ);
+  check("adult who emptied the advice cell on their own: the app leaves it empty", r.advW.length === 0, r.advW); await h.browser.close();
+  h = await go({ goals: ["muscle"], advOff: 1 }, 62, ""); r = await h.ev(READ);   // turned 18, or the hold ended: the app emptied the cell before
+  check("adult whose cell the app emptied before: the sheet's formula comes back, once, and the mark is cleared", (await h.ev("settings.advOff")) == null && r.advW.length === 1 && /^=IF\(B\d+="","Wait for week 3",IF\(B\d+<B\d+,"Add 150 kcal",IF\(B\d+>B\d+\+0\.05,"Take away 150 kcal","Keep calories"\)\)\)$/.test(r.advW[0]), r.advW); await h.browser.close();
   h = await go({ goals: ["fatloss"], age: 16, dob: "2010-03-01" }, 60, "Take away 150 kcal", ["-0.42", "-0.3"]); r = await h.ev(READ);
   check("age 16, loss target written from another phone: it still goes", r.lo === 0.1 && r.hi === 0.25 && r.advW[0] === "", r); await h.browser.close();
   h = await go({ goals: ["fatloss"], age: 16, dob: "2010-03-01", nutri: "manual" }, 60, "Take away 150 kcal", ["-0.42", "-0.3"]);
@@ -35,7 +37,7 @@ const READ = `(async () => { const n = nutriApply(); render(); await new Promise
   h = await go({ goals: ["fitness"], nutri: "manual" }, 70, "Keep calories", ["0.1", "0.25"]);
   r = await h.ev(`(async () => { const k = tgt("Calorie target, now"); nutriApply(); await new Promise(r => setTimeout(r, 900)); return { same: tgt("Calorie target, now") === k, lo: num(tgt("Target gain, low")), w: queue.flatMap(x => x.data || []).length }; })()`);
   check("adult with own targets: the app writes nothing", r.same && r.lo === 0.1 && r.w === 0, r); await h.browser.close();
-  h = await go({ goals: ["fatloss"], height: 180 }, 58, "");
+  h = await go({ goals: ["fatloss"], height: 180 }, 58, "Keep calories");
   r = await h.ev(`(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), a = "Targets!B" + tgtRow("Calorie advice"), kg = v => { D.daily.slice(0, 14).forEach(r => { r[8] = String(v); r[9] = String(v); }); const s = D.targets.find(x => x[0] === "Start bodyweight"); if (s) s[1] = String(v); settings.weight = String(v); nutriApply(); };
     kg(58); await wait(800); kg(68); await wait(800); kg(58); await wait(800); return queue.flatMap(x => x.data || []).filter(x => x.range === a).map(x => String(x.values[0][0]).slice(0, 4)); })()`);
   check("held, then a wrong weight typed and put right in one visit: the advice cell ends empty", r.length >= 2 && r[r.length - 1] === "" && r[r.length - 2] === "=IF(", r); await h.browser.close();
