@@ -40,7 +40,7 @@ jobs:
       - name: Copy only the app files
         run: |
           mkdir _site
-          git ls-files -z | grep -zv -E '^(tools/|\.github/|node_modules)' | xargs -0 -I{} cp --parents {} _site/
+          git ls-files -z | grep -zv -E '^(tools/|\.github/|node_modules|notes-next/|cards/)' | xargs -0 -I{} cp --parents {} _site/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
