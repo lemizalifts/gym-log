@@ -223,7 +223,7 @@ let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a l
 // It runs when a write is queued (so the stored queue stays small) and again at send time, so a write queued by an older version is cleaned too. A value that only becomes a formula once the
 // control characters are gone ("\u0001=IMAGE(...)") is kept as text; the app's own formulas hold no control characters.
 const CELL_MAX = 50000, cellSafe = v => { if (typeof v !== "string") return v; const c = v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ""); return (c === v ? c : textSafe(c)).slice(0, CELL_MAX); };
-const dataSafe = data => data.map(d => Array.isArray(d.values) ? Object.assign({}, d, { values: d.values.map(r => Array.isArray(r) ? r.map(cellSafe) : r) }) : d);
+const dataSafe = data => (Array.isArray(data) ? data : []).map(d => d && Array.isArray(d.values) ? Object.assign({}, d, { values: d.values.map(r => Array.isArray(r) ? r.map(cellSafe) : r) }) : d);
 function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } queue.push({ data: dataSafe(data), t: Date.now() }); ls.set("gl.queue", queue); syncBadge(); return flush(); }
 // no second copy of a waiting write (App settings, re-queued on each held refresh)
 const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);

@@ -6,7 +6,8 @@
    5. A machine QR link carries only a Drive or YouTube demo clip.
    6. A #log/ link from outside asks before it logs; the account's own link (with its key) logs at once.
    7. A gym id from the sheet stays a plain id (it is put in an HTML attribute).
-   8. w.html (the shared-workout page) has a script policy that matches its one inline script. */
+   8. w.html (the shared-workout page) has a script policy that matches its one inline script.
+   9. A broken item in the stored queue does not hold back later saves (verifier case, 22 Dec). */
 const { open, check, logSet } = require("../lib.js");
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const W = (h, ms) => h.page.waitForTimeout(ms || 400);
@@ -114,4 +115,13 @@ const bad = s => /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s);
   await p.goto("http://gn.test/w.html#" + data); await W(h, 400);
   check("8. w.html still draws a shared workout under its policy", (await p.evaluate(() => !!document.querySelector("#out .row") && /Bench press/.test(document.body.textContent))) && !viol.length, viol.slice(0, 2));
   await h.browser.close();
+
+  // 9. a broken item in the stored queue (from a crash or a hand edit) does not hold back later saves
+  for (const bad of [null, [null], "x", undefined]) {
+    h = await open({ token: true, hash: "#today", ls: { "gl.queue": [bad === undefined ? { t: 1 } : { data: bad, t: 1 }] } });
+    await h.ev(`enqueue([{ range: "Daily!C7", values: [["81.5"]] }])`); await W(h, 800);
+    const left = await h.ev("queue.length"), sentC7 = h.writes.some(w => /Daily!C7/.test(typeof w === "string" ? w : JSON.stringify(w)));
+    check(`9. a stored queue item with data ${JSON.stringify(bad === undefined ? "missing" : bad)} does not stop the next save`, left === 0 && sentC7, { left, sentC7 });
+    await h.browser.close();
+  }
 })();
