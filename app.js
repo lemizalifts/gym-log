@@ -10149,7 +10149,7 @@ document.addEventListener("click", async ev => {
   let from = "";
   if (b.dataset.act === "usesheet") { try { from = await pickSheet(settings.sheetFrom ? [settings.sheetFrom] : [], "", { convert: true }); } catch (e) { return showSheetSetup(e.message); } if (!from) return; settings.sheetFrom = from; saveSettings(); }
   setupSteps = { list: [...(from ? ["Opening your sheet", "Adding the app's tabs"] : ["Making your sheet"]), "Adding your plan", ...(from ? ["Copying your old sets"] : []), "Opening Today"] };
-  if (from) await impApiLoad();   // the copy of their old sets needs it below: load it before the sheet changes
+  if (from && !await impApiLoad()) return showSheetSetup(IMP_FAIL);   // it copies their old sets below: without it, stop before the sheet changes
   const done = await setupSheet(from); if (!done) return;
   if (done === "same") ls.set("gl.onboarded", 1);   // their own Gym Nut sheet: a returning user on a new device skips onboarding
   if (from && done !== "same") { setupSay("Copying your old sets…"); try { await loadAll(); } catch (_) {} await importOwnTabs(); }   // no extra step: read their tabs straight away
@@ -10487,7 +10487,7 @@ document.addEventListener("click", async ev => {
   const dd = ev.target.closest("[data-act=impdays]"); if (dd) { ev.stopImmediatePropagation(); const d = dd.dataset.d.split(",").map(Number); if (impLogged()) settings.wdaysNext = d; else { settings.wdays = d; settings.days = d.length; } saveSettings(); haptic("tap"); render(); return; }
   const f = ev.target.closest("[data-act=impfold]"); if (f) { ev.stopImmediatePropagation(); if (imp && imp.plan) { imp.plan = planFold(imp.plan, planMax()); haptic("tap"); render(); } return; }
   const b = ev.target.closest("[data-act=impscan],[data-act=impuse],[data-act=pbuse]"); if (!b) return; ev.stopImmediatePropagation();
-  if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = null; return render(); }
+  if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = impApi ? null : { msg: IMP_FAIL }; return render(); }
   const plan = b.dataset.act === "pbuse" ? pb && pb.plan : imp && imp.plan, out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
   b.disabled = true; b.textContent = "Saving…"; const from = location.hash;   // T25: Back during the save leaves the person where they went
   try { const warn = await writePlan(plan);
