@@ -538,9 +538,11 @@ function nutriApply() {
   const w = [put(tgtRow("Calorie target, now"), n.kcal), put(tgtExact("Protein"), n.pPer), put(tgtExact("Fat"), n.fPer)].filter(Boolean);
   if (!num(tgt("Start bodyweight"))) { const r = put(tgtRow("Start bodyweight"), n.kg); if (r) w.push(r); }
   // weekly rate (Targets B12:B13, read by the sheet's Calorie advice): Fuel 2.1, a deficit aims to lose 0.5-0.7% of body weight a week
-  // (0.5-1.0% at BMI 30+), as a negative change; other goals keep the sheet's gain, put back to 0.1-0.25 kg after a loss goal
-  const cut = ["loss", "recomp-new", "recomp-loss"].includes(n.goal), lo0 = num(tgt("Target gain, low")), rate = x => -Math.round(n.kg * x) / 100;
-  if (cut || lo0 < 0) w.push(...[put(tgtRow("Target gain, low"), cut ? rate(n.heavy ? 1 : 0.7) : 0.1), put(tgtRow("Target gain, high"), cut ? rate(0.5) : 0.25)].filter(Boolean));
+  // (0.5-1.0% at BMI 30+), as a negative change; other goals keep the sheet's gain, put back to 0.1-0.25 kg after a loss goal.
+  // Only cells that still hold the template's 0.1/0.25, are empty, or hold what the app wrote last (gl.rateW) change: typed values stay.
+  const cut = ["loss", "recomp-new", "recomp-loss"].includes(n.goal), lo0 = num(tgt("Target gain, low")), hi0 = num(tgt("Target gain, high")), rate = x => -Math.round(n.kg * x) / 100;
+  const own = (lo0 === 0.1 && hi0 === 0.25) || (!lo0 && !hi0) || String([lo0, hi0]) === String(ls.get("gl.rateW", [])), lo = cut ? rate(n.heavy ? 1 : 0.7) : 0.1, hi = cut ? rate(0.5) : 0.25;
+  if (own && (cut || lo0 < 0)) { w.push(...[put(tgtRow("Target gain, low"), lo), put(tgtRow("Target gain, high"), hi)].filter(Boolean)); ls.set("gl.rateW", [lo, hi]); }
   put(tgtRow("Current bodyweight"), n.kg); put(tgtRow("Protein target"), n.prot); put(tgtRow("Fat target"), n.fat); put(tgtRow("Carbohydrate target"), n.carb);
   ls.set("gl.cache", D);
   if (w.length) {   // several changes in a row go out as one write

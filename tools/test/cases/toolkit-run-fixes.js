@@ -67,6 +67,12 @@ const meet = "2027-03-01", bests = { squat: "200", bench: "140", deadlift: "240"
   await h.page.waitForTimeout(700);
   const u6 = await h.ev(`(() => { nutriApply(); render(); return { lo: num(tgt("Target gain, low")), hi: num(tgt("Target gain, high")), txt: document.querySelector("#view").innerText }; })()`);
   check("U6: Lose fat: the target is a loss of 0.4-0.6 kg a week at 80 kg, never a gain", u6.lo < 0 && u6.hi < 0 && /Target loss from week 3: 0\.4–0\.6 kg a week/.test(u6.txt) && !/Target gain/.test(u6.txt), { lo: u6.lo, hi: u6.hi, line: (u6.txt.match(/Target (gain|loss)[^\n]*/) || [""])[0] });
+    // U6 (verifier 22 Dec): rate values the person typed in Targets stay; only template or app-written values change
+  const typed = await h.ev(`(() => { const set = (k, v) => { const r = D.targets[tgtRow(k) - 1]; r[1] = v; };
+    set("Target gain, low", "-0.3"); set("Target gain, high", "-0.2"); nutriApply(); const a = [num(tgt("Target gain, low")), num(tgt("Target gain, high"))];
+    settings.goals = ["muscle"]; set("Target gain, low", "-0.5"); set("Target gain, high", "-0.4"); ls.set("gl.rateW", []); nutriApply(); const b = [num(tgt("Target gain, low")), num(tgt("Target gain, high"))];
+    return { a, b }; })()`);
+  check("U6: typed rates stay: Lose fat keeps -0.3/-0.2, Build muscle keeps -0.5/-0.4", String(typed.a) === "-0.3,-0.2" && String(typed.b) === "-0.5,-0.4", typed);
   await h.browser.close();
   // A5: accent text on the light cream cards reaches 4.5:1 (3:1 for the large Targets numbers), with the Nut and the Lime accents
   for (const accent of ["nut", "lime"]) {
