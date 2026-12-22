@@ -61,4 +61,15 @@ const RAW = /\bHTTP \d|\boffline\b|\bauth\b|\(error\)|: error\b|Google did not a
     check(`${status} on a save: after the app opens again, Pick my sheet is there and the change is kept`, after.includes("repick") && await g.ev("queue.length") >= n, after);
     await g.browser.close();
   }
+  // Google storage full comes back as a 403 too: the banner says that, and does not send the user to pick the sheet again
+  {
+    const g = await open({ now: "2026-12-14T18:00:00", hash: "#train", token: true }); await g.page.waitForTimeout(700);
+    await g.page.context().route(/sheets\.googleapis\.com/, r => r.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { message: "The user's Drive storage quota has been exceeded." } }) }));
+    await logSet(g, await g.page.evaluate(() => +document.querySelector(".card[data-i]").dataset.i), 0, 8, 2, 50); await g.page.waitForTimeout(1500);
+    const t = await g.page.innerText("#banner");
+    check("full Google storage on a save: the banner says to free up space, and that the change stays on this phone", /storage is full/.test(t) && /on this phone/.test(t) && /Try again/.test(t) && !/Pick my sheet|edit access/.test(t), t);
+    const p = await g.ev(`errSay({ code: "noaccess", status: 403, own: "full", msg: "Your Google storage is full. Free up space." }, "Could not save your plan.")`);
+    check("full Google storage on a plan save: the same advice, after what failed", p === "Could not save your plan. Your Google storage is full. Free up space.", p);
+    await g.browser.close();
+  }
 })();

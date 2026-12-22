@@ -19,10 +19,11 @@ const pill = h => h.page.evaluate(() => { const el = document.getElementById("fp
 const addOne = async h => { await h.ev('(week = 1, day = "D6", curEx = 0, render())'); await h.page.waitForTimeout(300);
   await h.ev('addExercise("Cable curl", 3, "10-12", "2")'); await h.page.waitForTimeout(400);
   return h.ev('(rows.find(x => x.added && x.plain === "Cable curl") || {}).r'); };
-const removeIt = h => h.page.evaluate(() => { const c = [...document.querySelectorAll("#view .card[data-i]")].find(c => c.querySelector("[data-a=remove]"));
+const removeIt = h => h.page.evaluate(async () => { const c = [...document.querySelectorAll("#view .card[data-i]")].find(c => c.querySelector("[data-a=remove]"));
   const b = c.querySelector("[data-a=remove]"), t = document.getElementById("tabs").getBoundingClientRect();
   scrollBy(0, b.getBoundingClientRect().bottom - (t.height ? t.top : innerHeight) + 60);   // the card runs on under the tab bar (PC: past the window), so the copy must be clipped
-  const cb = c.getBoundingClientRect().bottom; b.click(); b.click(); return cb; });   // two taps: arm, then remove
+  b.click(); await new Promise(r => setTimeout(r, 500));   // two taps: arm, then remove after a pause (a fast double tap is not the confirm, T21)
+  const cb = c.getBoundingClientRect().bottom; b.click(); return cb; });
 const after = (h, r) => h.page.evaluate(r => { const s = document.querySelector(".crmb"), p = s && s.querySelector(".crmbp");
   return { ghost: !!s, canvas: !!(s && s.querySelector("canvas")), copyInert: !!(p && p.inert), copyIds: p ? p.querySelectorAll("[id]").length : 0,
     realGone: !document.querySelector("#view [data-a=remove]"), cards: document.querySelectorAll("#view .card[data-i]").length,

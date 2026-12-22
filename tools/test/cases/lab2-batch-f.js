@@ -1,4 +1,4 @@
-/* Lab 2 picks, batch F: greeting by the time of day (TD1), lighter deload week (PL3), swap flip (TR6), superset breathe (TR8). */
+/* Lab 2 picks, batch F: greeting by the time of day (TD1), lighter deload week (PL3), swap flip (TR6), superset breathe (TR8; on each card's ::before ring since the 22 Dec design picks). */
 const { open, check } = require('../lib.js');
 (async () => {
   let h = await open({ now: '2026-12-21T09:00:00', hash: '#today', vp: [1440, 900] }); await h.page.waitForTimeout(400);   // NX1 B (21 Dec): the greeting shows on the PC Today only
@@ -16,7 +16,7 @@ const { open, check } = require('../lib.js');
   h = await open({ now: '2026-12-21T09:00:00', hash: '#train' }); await h.page.waitForTimeout(400);
   const fl = await h.ev('(() => { curEx = 0; render(); const x = (slides(dayRows(week, day))[0] || [])[0]; swapFlip(x); const el = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); return el ? el.getAnimations().length : -1; })()');
   check('the swapped card turns over', fl >= 1, fl);
-  const br = await h.ev('(() => { const d = document.createElement("div"); d.className = "ssgroup"; d.innerHTML = `<section class="card">a</section><section class="card">b</section>`; document.body.append(d); const n = [...d.children].map(c => getComputedStyle(c).animationName); d.remove(); return n; })()');
+  const br = await h.ev('(() => { const d = document.createElement("div"); d.className = "ssgroup"; d.innerHTML = `<section class="card">a</section><section class="card">b</section>`; document.body.append(d); const n = [...d.children].map(c => getComputedStyle(c, "::before").animationName); d.remove(); return n; })()');
   check('both cards of a superset breathe with the same animation', br[0] === 'ssBreathe' && br[1] === 'ssBreathe', br);
   check('no errors (train)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
