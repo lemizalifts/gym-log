@@ -1,1 +1,0 @@
-A fast double tap no longer resets or removes an exercise by accident.
