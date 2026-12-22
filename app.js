@@ -588,6 +588,8 @@ async function ensureGrid() {
    weekly hard sets (weeks 1-12, rows 8-19) with the same formula as Y:AQ. Library I / Weekly Review AF now mean the
    gastrocnemius. No column moves, so every other formula stays as it is. */
 const EQ5_NEW = ["Lower back", "Neck", "Hip flexors", "Shins", "Calves - soleus"];
+// T49: an adder whose answer was lost may still have added its columns, so the next one reads the sheet again
+async function colAdders() { for (const f of [ensureMarksCol, ensureEnjoyCol, ensureLastSetCol, ensureEq5Cols]) try { await f(); } catch (_) { layoutP = null; } }
 async function ensureEq5Cols() {
   const g = ls.get("gl.eq5cols", {}), sid = settings.sheetId; if (!sid || g[sid]) return;
   const m = await layoutRead(), P = t => (m.sheets || []).find(z => z.properties.title === t)?.properties;
@@ -750,10 +752,7 @@ async function loadAll(maySkip) {
     return "same";
   }
   layoutP = null; await ensureGrid();
-  try { await ensureMarksCol(); } catch (_) {}
-  try { await ensureEnjoyCol(); } catch (_) {}
-  try { await ensureLastSetCol(); } catch (_) {}
-  try { await ensureEq5Cols(); } catch (_) {}
+  await colAdders();
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4"]);
   const has = rs => (rs || []).some(r => r && String(r[1] || "").trim() && String(r[26] || r[2] || "").trim()), hd = (lh || [])[0] || [];
   if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
