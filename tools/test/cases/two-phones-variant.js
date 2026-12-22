@@ -15,4 +15,10 @@ const settle = async h => { await until(async () => !(await h.ev('queue.length')
   await act(b, cb.i, 1, { load: 100, reps: 7, rir: '1', save: 1 }); await settle(b);
   const v = S.get('Log', c.r) || [];
   check('after phone B (old copy) saved set 2, phone A\'s variant is still in Log AT', at() === at0 && at0 !== '', { before: at0, afterA: at1, afterB: at(), reps: [v[8], v[10]] });
-  await a.browser.close(); await b.browser.close(); })();
+  await a.browser.close(); await b.browser.close();
+  // from the PR's CI review: phone B (old copy, no variant) logs the FIRST set of the exercise, so no set of A's tells it to read again
+  { const S = F.make(seed()), a = await start(S), b = await start(S), c = await card(a), cb = await card(b, c.r), at = () => (S.get('Log', c.r) || [])[45] || '';
+    await a.ev(`setVariant(rows.find(y => y.r === ${c.r}), "Wide grip"); 1`); await settle(a); const at0 = at();
+    await act(b, cb.i, 0, { load: 100, reps: 8, rir: '2', save: 1 }); await settle(b);
+    check('after phone B (old copy) saved the first set, phone A\'s variant is still in Log AT', at() === at0 && at0 !== '', { before: at0, afterB: at(), reps: (S.get('Log', c.r) || [])[8] });
+    await a.browser.close(); await b.browser.close(); } })();
