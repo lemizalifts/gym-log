@@ -33,7 +33,8 @@ exports.PROFILES = [
 exports.ROUTES = ["today", "train", "progress", "progress/strength", "progress/pl", "progress/body", "progress/review", "plan", "plan/program", "plan/machines", "plan/cardio", "plan/build", "me"];
 /* Put OWN_PLAN in with the app's own writePlan() (the "Import" route a friend's own tab or Excel file takes). The Sheets
    write is applied to the phone cache here, because the harness has no sheet to read it back from. Then log n weeks. */
-exports.importPlan = async (h, n = 2) => h.ev(`(async () => { const real = api;
+exports.importPlan = async (h, n = 2) => { for (let i = 0; i < 40 && await h.ev("queue.length || !!flushing"); i++) await h.page.waitForTimeout(200);   // setup's last write must be in: writePlan refuses to start before that
+  return h.ev(`(async () => { const real = api;
   const put = (tab, r0, c0, vals) => { const k = { Program: "prog", Log: "log", Daily: "daily", Library: "lib" }[tab], off = { prog: 5, log: 5, daily: 6, lib: 5 }[k];
     vals.forEach((v, i) => { const row = D[k][r0 - off + i] || (D[k][r0 - off + i] = []); v.forEach((x, j) => { while (row.length <= c0 + j) row.push(""); row[c0 + j] = x === "" || x == null ? "" : String(x); }); }); };
   const col = s => [...s].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
@@ -41,11 +42,12 @@ exports.importPlan = async (h, n = 2) => h.ev(`(async () => { const real = api;
     for (const d of (b && b.data) || []) { const g = /^(\\w+)!([A-Z]+)(\\d+)/.exec(d.range); if (g) put(g[1], +g[3], col(g[2]), d.values); } return {}; };
   try { await writePlan(${JSON.stringify(OWN_PLAN)}); } catch (e) { if (e.code !== "offline") throw e; } finally { api = real; }
   D.log.forEach(r => { const w = +r[0]; if (w >= 1 && w <= ${n} && r[2]) { while (r.length < 47) r.push(""); r[7] = String(40 + w * 2.5); [["8", "2"], ["8", "1"], ["7", "1"]].forEach(([q, s], k) => { r[8 + 2 * k] = q; r[9 + 2 * k] = s; r[29 + k] = r[7]; }); } });
-  ls.set("gl.cache", D); digest(); render(); return D.log.filter(r => r[2]).length; })()`);
+  ls.set("gl.cache", D); digest(); render(); return D.log.filter(r => r[2]).length; })()`); };
 exports.OWN_PLAN = OWN_PLAN; exports.fill = fill; exports.logWeeks = logWeeks;
 /* Answer onboarding as a friend would: name Sam, 24, new to lifting, 3 days, own plan. Returns the steps seen. */
 exports.onboard = async (h, ans = {}) => { const seen = [];
   for (let i = 0; i < 40; i++) { const k = await h.ev("typeof ob !== 'undefined' && ob ? OB[ob.step] : null"); if (!k) break; seen.push(k);
     const on = await h.ev(`ob ? (Object.assign(ob, Object.assign({ name: ob.name || "Sam", gender: ob.gender || "male", age: 24, goals: ob.goals.length ? ob.goals : ["muscle"], exp: ob.exp || "new", wdays: ob.wdays.length ? ob.wdays : [1, 3, 5], mins: ob.mins || 60, act: ob.act || "light", hu: "cm", wu: "kg", start: ob.start || "2026-12-14", split: ob.split || "own", wear: ob.wear || "None" }, ${JSON.stringify(ans)})), 1) : 0`); if (!on) break;   // setup ended during the wait
-    await h.ev("obFoot()"); await h.page.evaluate(() => document.getElementById("obGo").click()); await h.page.waitForTimeout(500); }
+    if (!await h.ev(`ob && document.getElementById("obGo") ? (obFoot(), document.getElementById("obGo").click(), 1) : 0`)) break;   // one step: on a slow runner setup can also end here
+    await h.page.waitForTimeout(500); }
   await h.page.waitForTimeout(600); return seen; };
