@@ -7,13 +7,15 @@ const REDIRECT = CFG.redirectUri || (location.origin + location.pathname.replace
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nice = s => String(s ?? "").replace(/ deg\)/g, "°)").replace(/ - /g, " – ");
-/* a number as a person types it or a sheet in their region shows it: 12,345 and 1,234.5 (UK, US) or 1.234,5 and 82,5 (much of
-   Europe). With both marks the last one is the decimal point; a lone comma that groups 3 digits (12,345) is a thousands mark. */
+/* a number as a person types it or a sheet in their region shows it. With both marks the last one is the decimal point
+   (1,234.5 and 1.234,5); a lone comma is a decimal comma (82,5; 7,375 from a comma-decimal sheet); dots in groups of 3
+   (1.234.567) are thousands marks. Whole numbers such as steps use intN, where 12,345 and 12.345 are both 12345. */
 const num = v => { let t = String(v ?? "").replace(/[\s\u00a0\u202f']/g, ""); const c = t.lastIndexOf(","), d = t.lastIndexOf(".");
   if (c >= 0 && d >= 0) t = c > d ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
-  else if (c >= 0) t = /^-?\d{1,3}(,\d{3})+$/.test(t.replace(/[^\d,\-]/g, "")) ? t.replace(/,/g, "") : t.replace(",", ".");
-  else if (t.indexOf(".") !== d) t = t.replace(/\./g, "");
+  else if (c >= 0) t = t.replace(",", ".");
+  else if (/^-?\d{1,3}(\.\d{3}){2,}$/.test(t)) t = t.replace(/\./g, "");
   const n = parseFloat(t.replace(/[^\d.\-]/g, "")); return isFinite(n) ? n : null; };
+const intN = v => num(String(v ?? "").replace(/(\d)[,.](?=\d{3}(?!\d))/g, "$1"));
 // n calendar days after a local date. Adding n * 24 h is a day short or long across a clock change (BST/GMT): 31 Oct + 24 h = 31 Oct 23:00
 const addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes(), d.getSeconds());
 /* BS73 practice session: while PRACTICE is on, every write goes to an in-memory layer (PRAC) and nothing reaches the
@@ -1775,12 +1777,12 @@ document.addEventListener("click", ev => { const sm = ev.target.closest && ev.ta
 
 /* ================= TRAIN ================= */
 let week = null, day = null;
-function defaultPick() {
-  const p = planFor(today0());
-  if (!p) return today0() > start ? [maxWeek() || 24, weekCodes()[0] || "D1"] : [0, "I1"];   // the clock is past week 24: the block's last week, not Intro day 1
+function defaultPick(t0 = today0()) {
+  const p = planFor(t0);
+  if (!p) return t0 > start ? [maxWeek() || 24, weekCodes()[0] || "D1"] : [0, "I1"];   // the clock is past week 24: the block's last week, not Intro day 1
   if (p.code) return [p.week, p.code];
   if (p.over) return [maxWeek(), weekCodes()[0] || "D1"];   // #346: after the block, Train opens its last week
-  for (let k = 1; k < 8; k++) { const t = today0(), q = planFor(new Date(t.getFullYear(), t.getMonth(), t.getDate() + k)); if (q && q.week > 0 && q.code) return [q.week, q.code]; }   // the next planned session, which can still be in this week
+  for (let k = 1; k < 8; k++) { const t = t0, q = planFor(new Date(t.getFullYear(), t.getMonth(), t.getDate() + k)); if (q && q.week > 0 && q.code) return [q.week, q.code]; }   // the next planned session, which can still be in this week
   return p.week === 0 ? [1, "D1"] : [Math.min(24, p.week + 1), "D1"];
 }
 const dayRows = (w, d) => { const rs = rows.filter(x => x.week === w && x.day === d), ord = (ls.get("gl.order", {})[w + "|" + d]) || []; if (!ord.length) return rs; const pos = r => { const i = ord.indexOf(r); return i < 0 ? 999 : i; }; return rs.slice().sort((a, b) => pos(a.r) - pos(b.r)); };
@@ -3332,7 +3334,9 @@ function dayRoll() {
   const t = today0().getTime(); if (t === seenDay || !D) return;
   if (typedUnsaved() || Object.keys(pending).length) return;
   const f = document.activeElement; if (f && f.matches && f.matches("input,select,textarea")) return;
-  seenDay = t; tDay = null; if (week != null) { [week, day] = defaultPick(); curEx = 0; } render();
+  const was = new Date(seenDay), wasPick = defaultPick(was), wasI = Math.min(Math.max(0, dailyIndexFor(was)), D.daily.length - 1); seenDay = t;
+  if (tDay === wasI) tDay = null;   // a day picked by hand (yesterday's check-in, an earlier session) stays where it is
+  if (week != null && week === wasPick[0] && day === wasPick[1]) { [week, day] = defaultPick(); curEx = 0; } render();
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") dayRoll(); });
 setInterval(dayRoll, 60000);
@@ -3772,7 +3776,7 @@ function rvMissionNow(f, wk) {
   if (f === "Log every set") { const rs = rows.filter(x => x.week === wk), n = rs.reduce((a, x) => a + Math.min(loggedSets(x), x.sets), 0), t = rs.reduce((a, x) => a + x.sets, 0); return t ? `${n} of ${t} sets logged${so}.${end(n >= t)}` : ""; }
   if (f === "Weigh in every morning") { const n = ds.filter(i => dval(i, "I") !== "").length; return `Weighed in on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
   if (/^Protein/.test(f)) { const pt = num(tgt("Protein target")), n = ds.filter(i => { const v = num(dval(i, "L")); return v != null && (!pt || v >= pt); }).length; return `Protein target met on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
-  const sl = f === "Sleep 7 hours or more", v = ds.map(i => sl ? nightH(i) : num(dval(i, "AX"))).filter(x => x != null);
+  const sl = f === "Sleep 7 hours or more", v = ds.map(i => sl ? nightH(i) : intN(dval(i, "AX"))).filter(x => x != null);
   if (sl || f === "8,000 steps a day") return v.length ? (sl ? `Average sleep${so}: ${fmtKg(avg(v))} hours over ${v.length} ${v.length === 1 ? "night" : "nights"}.${end(avg(v) >= 7)}` : `Average${so}: ${Math.round(avg(v)).toLocaleString("en-GB")} steps a day over ${v.length} ${v.length === 1 ? "day" : "days"}.${end(avg(v) >= stepGoal())}`) : `No ${sl ? "sleep" : "steps"} logged ${over ? "that" : "this"} week.${end(false)}`;
   return "";
 }
@@ -6070,7 +6074,7 @@ document.addEventListener("change", async ev => {
     const fEl = el.closest(".f"), type = el.dataset.type; let v = el.value.trim();
     const fx = fEl.querySelector(".fx");
     if (type === "hours") { const h2 = hoursIn(v); if (h2 == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Use 8:18 or 8.3"; return; } v = h2; }
-    else if (type === "num" || type === "int") { if (v !== "" && num(v) == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Numbers only"; return; } if (v !== "") v = String(num(v)); }
+    else if (type === "num" || type === "int") { if (v !== "" && num(v) == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Numbers only"; return; } if (v !== "") v = String(type === "int" ? intN(v) : num(v)); }
     fx.classList.remove("bad"); fEl.classList.remove("bad");
     const zz = el.dataset.col === "Z" || el.dataset.col === "AA";
     if (String(dval(tDay, el.dataset.col)) === v && !(el.dataset.col in pending)) { if (zz) sleepAuto(tDay); return; }   // times typed before this rule: re-entering them fills the boxes
@@ -8319,7 +8323,7 @@ function sessionFacts(rs) {
 function lifeFacts(rs) {
   const r0 = rs[0] || { week: 0, day: "I1" }, me = dIndexOf(r0); let life = 0;
   for (const x of rows) { if (dIndexOf(x) > me) continue; for (const z of x.s) if (z.reps !== "") life += (trueLoad(x, sLoad(x, z)) || 0) * +z.reps; }
-  let stepsLife = 0; const D0 = (D && D.daily) || []; for (let j = 0; j <= Math.min(me, D0.length - 1); j++) stepsLife += num(dval(j, "AX")) || 0;
+  let stepsLife = 0; const D0 = (D && D.daily) || []; for (let j = 0; j <= Math.min(me, D0.length - 1); j++) stepsLife += intN(dval(j, "AX")) || 0;
   let wk = 0; for (const x of rows) { if (x.week !== r0.week || dIndexOf(x) > me) continue; for (const z of x.s) if (z.reps !== "") wk += (trueLoad(x, sLoad(x, z)) || 0) * +z.reps; }
   const pr = rows.filter(x => x.week === r0.week - 1 && x.day === r0.day && loggedSets(x)), seen = new Set();
   for (const x of rows) if (dIndexOf(x) <= me && loggedSets(x)) seen.add(x.week + "|" + x.day);
@@ -8351,7 +8355,7 @@ function lifeFacts(rs) {
   const early = st0 && others.length >= 5 && others.every(t => tod(t) > tod(st0)) ? "earliest" : st0 && others.length >= 5 && others.every(t => tod(t) < tod(st0)) ? "latest" : "";
   // sessions at today's gym (a day marked with another gym does not count for the main one)
   let gym = null; try { const g = gyms().length ? gymNow() : null; if (g) { const mk2 = marksAll(); let c = 0; for (const sk of seen) { const [w, d] = sk.split("|"), gi = (mk2[dayKey(dIndexOf({ week: +w, day: d }))] || {}).gym; if ((gi || settings.gymMain) === g.id) c++; } gym = { name: g.name, n: c }; } } catch (_) {}
-  return { life, wk, steps: num(dval(me, "AX")) || 0, stepsLife, prev: pr.length ? sessionFacts(pr) : null, n: seen.size,
+  return { life, wk, steps: intN(dval(me, "AX")) || 0, stepsLife, prev: pr.length ? sessionFacts(pr) : null, n: seen.size,
     repsLife, repsToday: here.reduce((a, x) => a + x.s.reduce((b, z) => b + (z.reps === "" ? 0 : +z.reps), 0), 0), minsLife, repBest, e1, ago, streak, start: st0 && new Date(st0).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), early, gym };
 }
 // facts.js (things, sentence formulas, factLines) loads on demand: when a session starts, or the summary or share card needs it
@@ -10416,7 +10420,7 @@ function goalPlanCard() {
 function cardioPlanCard() {
   const c = cardioPlan(); if (!c) return "";
   const nf = v => v.toLocaleString("en-GB"), pct = Math.min(100, Math.round(100 * c.cur.min / c.lvl)), steps = (() => { const t0 = today0(), vs = [];
-    for (let k = 0; k < 7; k++) { const i = dailyIndexFor(addD(t0, -k)); const v = i >= 0 ? num(dval(i, "AX")) : null; if (v) vs.push(v); } return vs.length ? Math.round(vs.reduce((a, b) => a + b, 0) / vs.length) : null; })();
+    for (let k = 0; k < 7; k++) { const i = dailyIndexFor(addD(t0, -k)); const v = i >= 0 ? intN(dval(i, "AX")) : null; if (v) vs.push(v); } return vs.length ? Math.round(vs.reduce((a, b) => a + b, 0) / vs.length) : null; })();
   const row = (l, v, s) => `<div class="cpl-row"><span class="cl-lab">${l}</span><span class="cpl-v">${v}${s ? `<small>${s}</small>` : ""}</span></div>`;
   const hardTxt = !c.P.hard ? row("Hard sessions", "Not needed", "Optional: 1 a week if you like it.")
     : c.hardOn ? row("Hard sessions", `${Math.min(c.cur.hard, c.hardN)} of ${c.hardN}`, "48 h apart. Start with 1 min bouts, build to 4 × 4 min.")
@@ -10455,7 +10459,7 @@ let ttApi = null;
 let ttFail = 0;   // time of the last failed tt.js load: shows a message, and stops a redraw loop for 10 s
 const ttWait = () => `<section class="card"><p class="sub">${ttFail ? "This screen could not load. Check your connection, then open it again." : "Loading…"}</p></section>`;
 const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
-  s.onload = () => { try { ttApi = window.GN_TT({ $, esc, num, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
+  s.onload = () => { try { ttApi = window.GN_TT({ $, esc, num, tMin, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
     sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
     vrows, trueLoad, sLoad, setE1, effQ, e1Kind, cardioOn: () => { try { return !!cardioPlan(); } catch (e) { return false; } }, cardioDays: () => { try { const cp = cardioPlan(), m = addD(today0(), -(((today0().getDay() + 6) % 7))), o = {}; if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) o[isoDay(addD(m, d.k))] = 1; }); return o; } catch (e) { return {}; } }, hasGoal, nutriApply, raceKcal: () => { try { const n = nutriAuto() && nutriPlan(); return n && n.race ? n.race : ""; } catch (e) { return ""; } },
     openLift: (w, c) => { week = w; day = c; curEx = 0; settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };
@@ -10493,7 +10497,7 @@ function progCardioView() {
   const W = [...Array(8)].map((_, i) => { const a = addD(mon, -((7 - i) * 7)), ak = isoDay(a), bk = isoDay(addD(a, 7));
     return { a, m: (D.cardio || []).filter(r => r[0] && r[0] >= ak && r[0] < bk).reduce((s, r) => s + (num(r[2]) || 0), 0) }; });
   const top = Math.max(1, cp ? cp.lvl : 0, ...W.map(x => x.m)), g = stepGoal();
-  const st = [...Array(7)].map((_, k) => { const i = dailyIndexFor(addD(t0, -(6 - k))); return i >= 0 && i < (D.daily || []).length ? num(dval(i, "AX")) || 0 : 0; }).filter(v => v), avg = st.length ? Math.round(st.reduce((a, v) => a + v, 0) / st.length) : 0;
+  const st = [...Array(7)].map((_, k) => { const i = dailyIndexFor(addD(t0, -(6 - k))); return i >= 0 && i < (D.daily || []).length ? intN(dval(i, "AX")) || 0 : 0; }).filter(v => v), avg = st.length ? Math.round(st.reduce((a, v) => a + v, 0) / st.length) : 0;
   return `${goalPlanCard()}<section class="card"><h2>Cardio minutes</h2><p class="sub">${cp ? `This week <b class="num">${cp.cur.min}</b> of ${cp.lvl} min in your ${esc(plan.n)} plan.` : `This week <b class="num">${W[7].m}</b> min.`}</p>
     <div class="cdwk" role="img" aria-label="Cardio minutes, last 8 weeks: ${W.map(x => x.m).join(", ")}">${W.map((x, i) => `<span class="${i === 7 ? "now" : ""}"><i style="height:${Math.max(3, x.m / top * 100)}%"></i><em>${i === 7 ? "Now" : x.a.getDate() + "/" + (x.a.getMonth() + 1)}</em></span>`).join("")}</div>
     <p class="hint">Each bar is every minute you logged in one week, Monday to Sunday.${cp ? " Your plan's count can halve Easy minutes, so it can be lower." : ""}</p></section>
@@ -10516,7 +10520,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-tr
 function viewCardio() {
   if (D.cardio === undefined) { loadCardio(); return `<section class="card"><p class="sub">Loading…</p></section>`; }
   const t0 = today0(), ti = dailyIndexFor(t0), g = stepGoal(), nf = v => v.toLocaleString("en-GB");
-  const days = [...Array(7)].map((_, k) => { const dt = addD(t0, -(6 - k)), i = dailyIndexFor(dt); return { dt, iso: isoDay(dt), v: i >= 0 && i < (D.daily || []).length ? num(dval(i, "AX")) || 0 : 0 }; });
+  const days = [...Array(7)].map((_, k) => { const dt = addD(t0, -(6 - k)), i = dailyIndexFor(dt); return { dt, iso: isoDay(dt), v: i >= 0 && i < (D.daily || []).length ? intN(dval(i, "AX")) || 0 : 0 }; });
   const logged = days.filter(d => d.v), avg = logged.length ? Math.round(logged.reduce((a, d) => a + d.v, 0) / logged.length) : 0, td = days[6].v;
   const mon = addD(t0, -(((t0.getDay() + 6) % 7))), monK = isoDay(mon);
   const wk = (D.cardio || []).map((r, k) => ({ r, k })).filter(({ r }) => r[0] && r[0] >= monK).sort((a, b) => b.r[0].localeCompare(a.r[0]));

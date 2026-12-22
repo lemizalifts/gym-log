@@ -34,8 +34,10 @@ const top = h => h.ev(`document.querySelector("#top").innerText.replace(/\\s+/g,
 
   // 4. Numbers and times as a sheet in another region shows them
   h = await open({ hash: "#me" });
-  r = await h.ev(`[num("12,345"), num("1.234,5"), num("82,5"), num("1,234.5"), num("1 234"), num("80"), num("-2,5")]`);
-  check("numbers with thousands separators read right (12,345 steps is 12345)", JSON.stringify(r) === JSON.stringify([12345, 1234.5, 82.5, 1234.5, 1234, 80, -2.5]), r);
+  r = await h.ev(`[num("1.234,5"), num("82,5"), num("1,234.5"), num("1 234"), num("80"), num("-2,5"), num("82.5."), num("0,125"), num("7,375"), num("1.234.567")]`);
+  check("numbers with both marks, decimal commas and stray dots read right (1.234,5 / 82,5 / 82.5.)", JSON.stringify(r) === JSON.stringify([1234.5, 82.5, 1234.5, 1234, 80, -2.5, 82.5, 0.125, 7.375, 1234567]), r);
+  r = await h.ev(`[intN("12,345"), intN("12.345"), intN("10,000 steps"), intN("8000")]`).catch(e => String(e).slice(0, 80));
+  check("steps written 12,345 or 12.345 read as 12345", JSON.stringify(r) === JSON.stringify([12345, 12345, 10000, 8000]), r);
   r = await h.ev(`[cardioTime(["", "", "", "", "", "", "6:30 PM"]), cardioTime(["", "", "", "", "", "", "18:30"]), cardioTime(["", "", "", "", "", "", "12:05 AM"]), new Date(hhmmAt("7:15 pm")).getHours()]`);
   check("12-hour times from the sheet (6:30 PM) read as 24-hour times", JSON.stringify(r) === JSON.stringify([1110, 1110, 5, 19]), r);
 
@@ -88,6 +90,12 @@ const top = h => h.ev(`document.querySelector("#top").innerText.replace(/\\s+/g,
   await away(h, 16 * 864e5);
   r = await h.ev(`[week, day]`);
   check("Train left open for 16 days opens today's session (week 3, D3), not week 1", r[0] === 3 && r[1] === "D3", r);
+  await h.browser.close();
+  // a session picked by hand just before midnight stays picked after midnight
+  h = await open({ tz: "Europe/London", now: "2026-12-16T23:58:00", hash: "#train" });
+  await h.ev(`(week = 1, day = "D1", render())`); await h.page.clock.fastForward(5 * 60000); await h.page.waitForTimeout(300);
+  r = await h.ev(`[week, day]`);
+  check("a session picked by hand at 23:58 is still open after midnight", r[0] === 1 && r[1] === "D1", r);
   await h.browser.close();
 
   // 11. A rest timer running when the phone was put away for 16 days
