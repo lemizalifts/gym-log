@@ -20,6 +20,18 @@ const first = async h => { const i = await h.ev('rows.indexOf(dayRows(week, day)
     const b = await banner(h), signed = await h.ev('!!token()');
     check(`T39: a login page with status ${st} waits for a signal, keeps the sign-in`, /waiting for a signal/i.test(b) && !/Skip/i.test(b) && signed, { b, signed });
     await h.browser.close(); }
+  // verifier 22 Dec: an HTML 400 or 413 (Google's own front-end error page) is a refusal, not a login page: Skip stays
+  for (const st of [400, 413]) { const S = sheet(); const h = await netOpen(S, { now: '2026-12-14T09:00:00', hash: '#train' }); await wait(1500);
+    const [i] = await first(h); S.net.portal = true; S.net.portalStatus = st; await logSet(h, i, 0, 8, 2, 100); await wait(1500);
+    const b = await banner(h);
+    check(`an HTML ${st} from Google is shown as not saved, with Skip`, /not saved/i.test(b) && /Skip/.test(b), b);
+    await h.browser.close(); }
+  // a feedback note Google refuses for good (400) is not retried again and again
+  { const S = sheet(); const h = await netOpen(S, { now: '2026-12-14T09:00:00', hash: '#today' }); await wait(1500);
+    let n = 0; await h.page.route(/:append/, r => { n++; r.fulfill({ status: 400, contentType: 'application/json', body: '{"error":{"message":"Unable to parse range"}}' }); });
+    await h.ev('openFeedback()'); await wait(300); await h.page.fill('#fbtext', 'refused note'); await h.page.evaluate(() => document.querySelector('[data-act=fbsend]').click()); await wait(9000);
+    check('a refused feedback note is sent once, not retried while the app is open', n === 1, n);
+    await h.browser.close(); }
   // T39: the app opens behind a Wi-Fi login page: no raw parser error on the screen
   { const S = sheet(); S.net.portal = true; const h = await netOpen(S, { now: '2026-12-14T09:00:00', hash: '#today' }); await wait(2500);
     const b = await banner(h);
