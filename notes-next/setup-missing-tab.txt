@@ -1,1 +1,0 @@
-On a new phone, picking your Gym Nut sheet with a deleted or renamed tab now opens it or tells you which tab to put back, and no longer makes a new empty sheet.

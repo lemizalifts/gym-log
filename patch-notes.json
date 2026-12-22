@@ -1,4 +1,5 @@
 [
+  ["1.281.4", "2026-12-22", "On a new phone, picking your Gym Nut sheet with a deleted or renamed tab now opens it or tells you which tab to put back, and no longer makes a new empty sheet."],
   ["1.281.3", "2026-12-22", "Fix: sets saved quickly on a slow signal all reach your sheet (the last one could stay only on the phone)."],
   ["1.281.2", "2026-12-22", "Fix: Skip on a change Google refused now names the set and removes the whole set, so the app no longer shows a set your sheet never got."],
   ["1.281.0", "2026-12-22", "A fast double tap no longer resets or removes an exercise by accident."],
