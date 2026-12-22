@@ -1,1 +1,0 @@
-Body weight and estimated max now have the same name on every screen.
