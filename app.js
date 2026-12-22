@@ -1621,8 +1621,9 @@ function baseStat(i, get, opt) {
 const BASE = { ready: { col: "AZ", floor: 0.5, need: 10, bad: -1 }, hrv: { col: "U", floor: 0.10, need: 14, bad: -1, ln: true }, rhr: { col: "V", floor: 2, need: 14, bad: 1 } };
 const baseOfSig = (i, k) => { const b = BASE[k]; return baseStat(i, d => { if (illOut(d) || (k !== "ready" && wearOut(d))) return null; const v = num(dval(d, b.col)); return v == null || (b.ln && v <= 0) ? null : b.ln ? Math.log(v) : v; }, b); };
 /* autonomic flag (R8): the 7-day HRV is down or the 7-day resting heart rate is up against the person's own baseline.
-   The two count once. It never acts alone: it is only a second signal beside a low Readiness check-in (R2). */
-const autoFlag = i => baseOfSig(i, "hrv").flag || baseOfSig(i, "rhr").flag;
+   The two count once. It never acts alone: it is only a second signal beside a low Readiness check-in (R2).
+   Wearable users only (R8, Fuel 25.13): numbers left in the sheet by an old device or an import never raise it. */
+const autoFlag = i => hasWearable() && (baseOfSig(i, "hrv").flag || baseOfSig(i, "rhr").flag);
 const nightH = i => { const s = num(dval(i, "AC")); if (s != null) return s; const b = num(dval(i, "AB")); return b == null ? null : b - 0.5; };
 
 /* ===== Recovery build steps 5 to 7 (1.90.0; Recovery Encyclopedia 24.4, 24.5, 18.2-18.3, 22.3, 23.5-23.7) =====
@@ -1682,7 +1683,7 @@ function wearOut(d) {
    off your normal, under those numbers, with a "Nothing unusual" answer. Alcohol is asked with Food ("Alcohol today" marks the coming night).
    Nothing here counts in the section totals, so it never holds up closing the day. */
 const sigAsk = i => { let h = false, r = false; try { h = !!baseOfSig(i, "hrv").flag; r = !!baseOfSig(i, "rhr").flag; } catch (_) {} return (h && r ? "Your HRV and resting heart rate are" : r ? "Your resting heart rate is" : "Your HRV is") + " off your normal today. Was anything different last night?"; };
-const sigOff = i => { try { return !!(baseOfSig(i, "hrv").flag || baseOfSig(i, "rhr").flag); } catch (_) { return false; } };
+const sigOff = i => { try { return autoFlag(i); } catch (_) { return false; } };
 const tzPick = m => { const tz = m.tz || 0, on = v => v ? "on" : ""; return tz ? `<div class="chips sm"><button type="button" data-rec="tzdir" data-v="1" class="${on(tz > 0)}">Flew east</button><button type="button" data-rec="tzdir" data-v="-1" class="${on(tz < 0)}">Flew west</button></div><div class="chips sm nums">${[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(v => `<button type="button" data-rec="tzn" data-v="${v}" class="${on(Math.abs(tz) === v)}">${v}</button>`).join("")}</div><div class="sub">Time zones crossed.</div>` : ""; };
 const whyChips = (m, list) => `<div class="chips sm">${list.map(([k, l]) => `<button type="button" data-rec="${k}" class="${m[k] ? "on" : ""}" aria-pressed="${!!m[k]}">${l}</button>`).join("")}</div>${tzPick(m)}`;
 function nightAsk(i) {   // under the recovery numbers, only when they are off (or the night is already marked)
@@ -3605,7 +3606,8 @@ function soreAbove(w, g) {
    Level 3 = 2 weeks after an accepted deload, 2 or more of those lifts are still 2.5% under their start: one more
    deload week (in a cut: the maintenance week). Levels 0 and 1 are R3 and R4. Level 4 is not built.
    R9 (cut only) = 2 of 3 on two 7-day means in a row: Hunger 1 point above the own baseline, Readiness 1 point under,
-   2 or more lifts down 5%. Accept = calories at maintenance for 7 days (automatic targets only).
+   2 or more lifts down 5%. Accept = calories at maintenance for 7 days (automatic targets only). No suggestion in the
+   21 days after a maintenance week, or after a Skip unless one more of the 3 becomes true (23.7 rule 2).
    Order with R7 (23.6): hunger raised = maintenance week first; the deload shows beside it only when all 3 are flagged. */
 function liftTrend(w, thr) {
   const end = (w - 1) * 7 + 6, by = {};
@@ -3649,12 +3651,12 @@ function deloadSug(w) {
   return { lvl: 2, next, lifts, cut };
 }
 const hungerBase = i => baseStat(i, d => illOut(d) ? null : num(dval(d, "BL")), { floor: 0.5, need: 10, bad: 1 });
+const in21 = d => isoDay(today0()) <= isoDay(addD(new Date(d + "T00:00:00"), 21));   // Recovery 23.7 rule 2: 21 days (calendar days, so a clock change does not shorten it)
 function maintSug(w) {
   if (!D || calmMode() || goalMode() !== "cut") return null;
   const mw = settings.maintWk, t = isoDay(today0());
   if (mw && t <= mw.to) return { on: mw };
-  if (mw && t <= isoDay(addD(new Date(mw.to + "T00:00:00"), 14))) return null;   // check again 14 days after the week
-  if (settings.maintSkip && t <= isoDay(addD(new Date(settings.maintSkip + "T00:00:00"), 14))) return null;
+  if (mw && in21(mw.to)) return null;
   const i = rvEndIdx(w); if (i < 25) return null;
   // in a deficit for 21 days: logged calories under maintenance on average, or the 7-day weight average is lower than 21 days ago
   const np = nutriPlan(), ks = []; for (let k = i - 20; k <= i; k++) { const v = num(dval(k, "K")); if (v != null) ks.push(v); }
@@ -3666,18 +3668,19 @@ function maintSug(w) {
   const ready = two(k => { const b = baseOfSig(k, "ready"); return b.ready && b.cur != null && b.cur - b.centre <= -1; });
   const perf = liftTrend(w, 0.05).length >= 2;
   if (hunger + ready + perf < 2) return null;
+  if (settings.maintSkip && in21(settings.maintSkip) && hunger + ready + perf <= (settings.maintSkipN ?? 3)) return null;   // after a Skip: no repeat for 21 days unless one more item becomes true
   return { hunger, ready, perf, kcal: np ? Math.round(np.maint / 10) * 10 : null, auto: nutriAuto() && !!np };
 }
 function recReviewHTML(w) {
   let h = ""; const names = a => a.map(l => esc(nice(l.n))).join(" and ");
   let ms = maintSug(w); const ds = deloadSug(w), d2 = ds && ds.lvl === 3 && ds.cut ? null : ds;
-  const forceM = !calmMode() && ds && ds.lvl === 3 && ds.cut && !(ms && ms.on);
+  const forceM = !calmMode() && ds && ds.lvl === 3 && ds.cut && !(ms && ms.on) && !(settings.maintSkip && in21(settings.maintSkip));   // a Skip also takes this card away
   if (ms && !ms.on && !ms.hunger && d2 && d2.lvl === 2) ms = null;   // 23.6 case A: lifts and readiness down, hunger quiet = the deload week only
   if (ms && ms.on) h += `<div class="grp" id="rvmaint"><div class="tr"><b>Maintenance week is on</b></div><div class="sub">Calories are at maintenance until ${esc(fmtDate(new Date(ms.on.to + "T00:00:00")))}. Train as planned. Your target goes back by itself.</div><button type="button" class="linkbtn" data-rec="mwundo">Undo</button></div>`;
   else if (ms || forceM) { const np = nutriPlan(), kcal = ms ? ms.kcal : np ? Math.round(np.maint / 10) * 10 : null, auto = ms ? ms.auto : nutriAuto() && !!np;
     const why = ms ? [ms.hunger && "hunger above your normal", ms.ready && "readiness under your normal", ms.perf && "two lifts down"].filter(Boolean).join(", ") + " for 2 weeks in your cut" : "your lifts did not come back after the deload week";
     h += `<div class="grp" id="rvmaint"><div class="tr"><b>A week at maintenance calories is suggested</b></div><div class="sub">Why: ${why}. ${kcal ? "About " + kcal + " kcal a day for 7 days. " : ""}Train as planned. Then the cut goes on.</div>
-      <div class="dec dec2">${auto ? `<button type="button" class="sug" data-rec="mwyes">Use it</button>` : ""}<button type="button" data-rec="mwno">Skip</button></div>${auto ? "" : `<div class="sub">Your targets are set by hand, so change the calorie target yourself.</div>`}</div>`; }
+      <div class="dec dec2">${auto ? `<button type="button" class="sug" data-rec="mwyes">Use it</button>` : ""}<button type="button" data-rec="mwno" data-w="${w}">Skip</button></div>${auto ? "" : `<div class="sub">Your targets are set by hand, so change the calorie target yourself.</div>`}</div>`; }
   if (d2 && d2.on) h += `<div class="grp" id="rvdeload"><div class="tr"><b>Deload week set for week ${d2.on}</b></div><div class="sub">Fewer sets, same loads, 3–4 reps in reserve. Then back to the normal plan.</div><button type="button" class="linkbtn" data-rec="dlundo" data-w="${d2.on}">Undo</button></div>`;
   else if (d2 && !(ms && !ms.on && ms.hunger && !(ms.ready && ms.perf))) h += `<div class="grp" id="rvdeload"><div class="tr"><b>${d2.lvl === 3 ? "One more deload week is suggested" : "A deload week is suggested"}</b></div><div class="sub">${names(d2.lifts.slice(0, 3))} ${d2.lvl === 3 ? "are not back to where they were" : "have slipped over the last 3 weeks, and your check-ins are under your normal"}. Week ${d2.next}: about 40% fewer sets, same loads, 3–4 reps in reserve. Every session stays in.</div>
       <div class="dec dec2"><button type="button" class="sug" data-rec="dlyes" data-w="${d2.next}" data-base="${esc(JSON.stringify(Object.fromEntries(d2.lifts.filter(l => l.base).map(l => [l.n, Math.round(l.base * 10) / 10]))))}">Use it for week ${d2.next}</button><button type="button" data-rec="dlno" data-w="${d2.next}">Skip</button></div></div>`;
@@ -3693,7 +3696,7 @@ function recReview(a, b) {
   if (a === "dlno") settings.deloadSkip = w;
   if (a === "dlundo") { settings.deloadW = (settings.deloadW || []).filter(v => v !== w); if (settings.deloadBase) delete settings.deloadBase[w]; }
   if (a === "mwyes") settings.maintWk = { from: isoDay(today0()), to: isoDay(addD(today0(), 6)) };
-  if (a === "mwno") settings.maintSkip = isoDay(today0());
+  if (a === "mwno") { const m = maintSug(w); settings.maintSkip = isoDay(today0()); settings.maintSkipN = m ? m.hunger + m.ready + m.perf : 3; }
   if (a === "mwundo") delete settings.maintWk;
   saveSettings(); if (a[0] === "m") nutriApply();
   if (/^(dlyes|dlundo|mwyes|mwundo)$/.test(a)) touch.forEach(i => marksWrite(i));
