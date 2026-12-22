@@ -36,4 +36,5 @@ check('weekly mission never says "missed" (Attendance book N10, 4.2)', !/Mission
 const ex = { 30: ['A', /does not prove the two are equal/], 32: ['C'], 42: ['A', /similar pec thickness/], 70: ['B', /9 men per group/], 455: ['A', /disagree/], 579: ['C'], 965: ['C', /1987 lab/] };
 for (const [i, [g, re]] of Object.entries(ex)) check(`exercise evidence row ${i}: grade ${g}${re ? ', caveat shown' : ''}`, exev[i][1] === g && (!re || re.test(exev[i][3])), exev[i].slice(1, 2).concat(exev[i][3].slice(0, 60)));
 check('cardio line says most trials were in people new to lifting', /no cost to muscle size\. Most of those trials were in people new to lifting\./.test(app));
+check('mobility line says "on average" (Conditioning 16.6: 55 studies pooled; one chest trial favoured stretching)', /on average, full-range lifting improves range of motion as much as stretching does/.test(app));
 check('no exercise evidence text says "equal to"', !exev.some(r => /equal to the/.test(r[3] || '')));

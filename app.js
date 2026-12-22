@@ -7264,7 +7264,7 @@ function obPage() {
   if (k === "style") { if (!ob.styles.length || ob.styAuto) { ob.styles = [styleFromGoals(ob.goals)]; ob.styAuto = true; }
     return `${st(0, `<h1>How do you like to train?</h1>`)}${st(1, `<p class="oblead">Pick 1 or 2. Your main pick sets your plan. Every style can earn every card type.</p>`)}
     ${st(2, `<div class="obstyles">${styleList().map(([v, l, , d]) => { const n = ob.styles.indexOf(v); return `<button type="button" class="obsty sty-${v} ${n >= 0 ? "on" : ""}" data-sty="${v}" aria-pressed="${n >= 0}"><i class="stband"></i><i class="stic">${STYLE_ICON[v]}</i><span><b>${l}</b><small>${d}</small></span><em>${n === 0 ? "Main" : n === 1 ? "Second" : ""}</em></button>`; }).join("")}</div>`)}
-    ${st(3, `<p class="obnote left">Mobility is not a style of its own: full-range lifting improves range of motion as much as stretching. Pick the Mobility goal to add short holds.</p>`)}`; }
+    ${st(3, `<p class="obnote left">Mobility is not a style of its own: on average, full-range lifting improves range of motion as much as stretching does. Pick the Mobility goal to add short holds.</p>`)}`; }
   if (k === "cardio") return obCardioPage();
   if (k === "focus") return `${st(0, `<h1>What do you want most?</h1>`)}${st(1, `<p class="oblead">It sets your muscle order. Fine-tune it next.</p>`)}
     ${st(2, `<div class="oblist" data-obfocus="1">${obFocusList().map(([v, l, d], n) => `<button type="button" class="obopt two tall ${ob.focus === v ? "on" : ""}" data-v="${v}">${n === 0 ? `<em>Suggested</em>` : ""}<span>${l}<small>${d}</small></span><i></i></button>`).join("")}
