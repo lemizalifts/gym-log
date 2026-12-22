@@ -68,7 +68,7 @@
   ["#view .stwin", "A hard set is one you end with 3 or fewer reps left in reserve. Each bar counts this week's hard sets for a muscle group against what your plan asks for. Weekly hard sets are the best single measure of how much growth work a muscle gets."],
   ["#view .sscore .ssh", "Your strength score goes from 0 to 100, based on your best sets. Everyone starts somewhere. The score rises as you get stronger, from Beginner up to World Class."],
   ["#view .sscore .sglist", "Spot your weak points here. Muscles near the bottom have the most room to grow. Tap one to see which lift raises its score, then make it a priority when you build your next block."],
-  ["#view .strk", "Streaks and badges. Each tile shows the next badge to earn. Tap a tile to see the whole family."]
+  ["#view .strk", "Showing up is what drives progress, and this card tracks it at a glance. The streak counts the weeks you hit your session target. Each badge tile names your next goal."]
  ],
  "progress/strength": [
   [null, "Training for a meet, or just to get stronger? Lifts shows each trend and where it is heading. Records keeps every best. Compete puts your squat, bench and deadlift against real meet levels. Totals adds up all your work."],
