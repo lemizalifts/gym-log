@@ -4660,10 +4660,10 @@ function rvMission(f) {
   return ({ "Sleep 7 hours or more": ["Dream Keeper", "Average 7 hours of sleep or more a night this week.", "moon", "#7C5CFF"],
     "Log every set": ["Paper Trail", "Log every set of every session this week.", "book", "#1F9AA8"],
     "8,000 steps a day": ["Step Hunter", `Average ${stepGoal().toLocaleString("en-GB")} steps or more a day this week.`, "shoe", "#1F9D55"],
-    "Weigh in 3 mornings": ["Scale Scout", "Weigh yourself on 3 mornings or more this week.", "scale", "#FF5A1F"],
-    "Weigh in every morning": ["Scale Scout", "Weigh yourself on 3 mornings or more this week.", "scale", "#FF5A1F"] })[f] || [f, "", "flag", "#6E685E"];
+    "Weigh in 4 mornings": ["Scale Scout", "Weigh yourself on 4 mornings or more this week.", "scale", "#FF5A1F"],
+    "Weigh in every morning": ["Scale Scout", "Weigh yourself on 4 mornings or more this week.", "scale", "#FF5A1F"] })[f] || [f, "", "flag", "#6E685E"];
 }
-const rvShow = f => !!f && !(/^mf:/.test(f) && !rvOk(f.slice(3))) && !(/^Weigh in (every|3) morning/.test(f) && calmMode());   // calm mode hides a weigh-in mission picked before it was on
+const rvShow = f => !!f && !(/^mf:/.test(f) && !rvOk(f.slice(3))) && !(/^Weigh in (every|4) morning/.test(f) && calmMode());   // calm mode hides a weigh-in mission picked before it was on
 const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!rvShow(f)) return ""; const [n, t, ic, c] = rvMission(f), p = rvMissionNow(f, wk); return `<section class="card rvfocus" style="--mc:${c}">${rvmIcon(ic)}<div><span>Mission this week</span><b>${esc(n)}</b>${t ? `<small>${esc(t)}</small>` : ""}${p ? `<small>${esc(p)}</small>` : ""}</div></section>`; };
 // #314: how far the week's mission is, from the data the app has; the week after, done or missed
 function rvMissionNow(f, wk) {
@@ -4672,7 +4672,7 @@ function rvMissionNow(f, wk) {
   const end = ok => over ? (ok ? " Mission done." : "") : "", avg = v => v.reduce((a, b) => a + b, 0) / v.length;
   if (/^mf:/.test(f)) return "The app does not track this mission.";
   if (f === "Log every set") { const rs = rows.filter(x => x.week === wk), n = rs.reduce((a, x) => a + Math.min(loggedSets(x), x.sets), 0), t = rs.reduce((a, x) => a + x.sets, 0); return t ? `${n} of ${t} sets logged${so}.${end(n >= t)}` : ""; }
-  if (f === "Weigh in 3 mornings" || f === "Weigh in every morning") { const n = ds.filter(i => dval(i, "I") !== "").length; return `Weighed in on ${n} of ${ds.length} days${so}.${end(n >= 3)}`; }   // Rewards book: no 7-of-7 weigh-in target (Attendance 4.4, Fuel 25.15)
+  if (f === "Weigh in 4 mornings" || f === "Weigh in every morning") { const n = ds.filter(i => dval(i, "I") !== "").length; return `Weighed in on ${n} of ${ds.length} days${so}.${end(n >= 4)}`; }   // Rewards book: no 7-of-7 weigh-in target (Attendance 4.4, Fuel 25.15)
   if (/^Protein/.test(f)) { const pt = num(tgt("Protein target")), n = ds.filter(i => { const v = num(dval(i, "L")); return v != null && (!pt || v >= pt); }).length; return `Protein target met on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
   const sl = f === "Sleep 7 hours or more", v = ds.map(i => sl ? nightH(i) : intN(dval(i, "AX"))).filter(x => x != null);
   if (sl || f === "8,000 steps a day") return v.length ? (sl ? `Average sleep${so}: ${fmtKg(avg(v))} hours over ${v.length} ${v.length === 1 ? "night" : "nights"}.${end(avg(v) >= 7)}` : `Average${so}: ${Math.round(avg(v)).toLocaleString("en-GB")} steps a day over ${v.length} ${v.length === 1 ? "day" : "days"}.${end(avg(v) >= stepGoal())}`) : `No ${sl ? "sleep" : "steps"} logged ${over ? "that" : "this"} week.${end(false)}`;

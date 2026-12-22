@@ -2,7 +2,7 @@
    1 Night owl: no new earners (Recovery 10.4); people who hold it keep it; never under 18.
    2 Hard-set badges count hard sets up to the planned sets (RG2); hidden in calm mode.
    3 Bench, Squat and Deadlift x body weight badges hidden in calm mode (they can be earned by losing weight).
-   4 Scale Scout asks for 3 weigh-ins a week, not 7 (Attendance 4.4, Fuel 25.15); old saved picks use the new target.
+   4 Scale Scout asks for 4 weigh-ins a week, not 7 (Attendance 4.4, Fuel 25.15); old saved picks use the new target.
    5 Volume Vault is offered only when the plan already holds 12+ sets a week for every priority muscle. */
 const { open, check } = require('../lib.js');
 const fams = h => h.ev('JSON.stringify([...new Set(badges().map(b => b[0]))])').then(JSON.parse);
@@ -35,15 +35,16 @@ const late = D => { for (let k = 0; k < 3; k++) { const r = D.daily[k] = D.daily
   check('calm mode: session, best and strength badges stay', ['Sessions', 'New bests', 'Strength'].every(x => f.includes(x)), f);
   check('no errors (badges)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
-  // 4 Scale Scout: 3 weigh-ins a week
+  // 4 Scale Scout: 4 weigh-ins a week
   h = await open({ now: '2027-01-10T10:00:00', hash: '#progress/review', token: true, settings: { calm: false, goals: ['muscle'] } }); await h.page.waitForTimeout(700);
   const ss = JSON.parse(await h.ev(`(() => { const i0 = riI0(1), I = colIdx("I");
-    for (let k = 0; k < 7; k++) { const r = D.daily[i0 + k] = D.daily[i0 + k] || []; while (r.length <= I) r.push(""); r[I] = k < 3 ? "80" : ""; }
-    return JSON.stringify({ line: rvMission("Weigh in 3 mornings")[1], old: rvMission("Weigh in every morning")[1], now: rvMissionNow("Weigh in every morning", 1) }); })()`));
-  check('Scale Scout asks for 3 mornings or more', /3 mornings or more this week\./.test(ss.line) && ss.old === ss.line, ss);
-  check('3 weigh-ins in a week = mission done (a saved old pick uses the new target)', /3 of 7 days\. Mission done\./.test(ss.now), ss.now);
+    const now = n => { for (let k = 0; k < 7; k++) { const r = D.daily[i0 + k] = D.daily[i0 + k] || []; while (r.length <= I) r.push(""); r[I] = k < n ? "80" : ""; } return rvMissionNow("Weigh in every morning", 1); };
+    return JSON.stringify({ line: rvMission("Weigh in 4 mornings")[1], old: rvMission("Weigh in every morning")[1], three: now(3), now: now(4) }); })()`));
+  check('Scale Scout asks for 4 mornings or more', /4 mornings or more this week\./.test(ss.line) && ss.old === ss.line, ss);
+  check('4 weigh-ins in a week = mission done (a saved old pick uses the new target)', /4 of 7 days\. Mission done\./.test(ss.now), ss.now);
+  check('3 weigh-ins in a week = not done', /3 of 7 days\./.test(ss.three) && !/Mission done/.test(ss.three), ss.three);
   const t = await h.page.evaluate(() => [...document.querySelectorAll('[data-ri="10"] .rimsn button')].map(b => b.dataset.v));
-  check('the review offers "Weigh in 3 mornings", not "every morning"', t.includes('Weigh in 3 mornings') && !t.includes('Weigh in every morning'), t);
+  check('the review offers "Weigh in 4 mornings", not "every morning"', t.includes('Weigh in 4 mornings') && !t.includes('Weigh in every morning'), t);
 
   // 5 Volume Vault only when the plan holds it
   const tiles = await h.page.evaluate(() => [...document.querySelectorAll('[data-ri="10"] .rimsn button b')].map(b => b.textContent));
