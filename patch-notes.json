@@ -1,4 +1,5 @@
 [
+  ["1.284.1", "2026-12-22", "Error messages now say what went wrong and what to do next, in plain sentences."],
   ["1.284.0", "2026-12-22", "The \"What stopped the set?\" flag now belongs to the set you tapped it on, the next set starts clear, and a set that still reached its reps and load counts as a full set."],
   ["1.284.0", "2026-12-22", "A saved set whose reps or RIR you change now shows Save until you save it."],
   ["1.284.0", "2026-12-22", "A swapped exercise keeps the rest time of its plan row, and a lift on two days uses the rest of that day's row."],
