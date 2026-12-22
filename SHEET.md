@@ -429,3 +429,18 @@ Made by the app. Header row 1.
 | E | Kit (JSON) | app |
 | F | Swaps (JSON) | app |
 | G | Changed | app |
+
+## Strength log
+
+Made by the app. Header row 1.
+
+| Column | Header | Kind |
+|---|---|---|
+| A | Date | app |
+| B | Lift | app |
+| C | Paused | app |
+| D | Max kg | app |
+| E | Felt | app |
+| F | Notes | app |
+| G | Done at | app |
+| H to W | S1 kg, S1 reps ... S8 kg, S8 reps | app |

@@ -56,7 +56,7 @@ const meet = "2027-03-01", bests = { squat: "200", bench: "140", deadlift: "240"
   check("U4: under 18, Strength has no Compete tab, no competition place and no meet levels", !st.chip && !st.place && !st.comp, st);
   await h.browser.close();
   // U5: with a meet date, Train's line and Progress › SBD's This week give the same set
-  h = await open({ now: "2026-12-21T09:00:00", hash: "#progress/pl", settings: { trMode: "str", styles: ["power"], pl: { date: meet, name: "", goal: {}, start: bests } } }); await h.page.waitForTimeout(900);
+  h = await open({ now: "2026-12-21T09:00:00", hash: "#progress/pl", settings: { trMode: "str", goals: ["strength"], styles: ["power"], pl: { date: meet, name: "", goal: {}, start: bests } } }); await h.page.waitForTimeout(900);
   const sbd = await h.ev(`(document.querySelector("#view .plnow") || {}).innerText || ""`), trl = await h.ev(`(() => { const d = document.createElement("div"); d.innerHTML = trSbdHtml(); return (d.querySelector(".tst") || {}).textContent || ""; })()`);
   const set = t => (t.replace(/\s+/g, " ").match(/(\d+(?:\.\d+)?)(?: kg)? × (\d+)/) || []).slice(1).join("×");
   check("U5: with a meet date, Train and Progress › SBD show the same set for this week", set(sbd) && set(sbd) === set(trl), { sbd: sbd.replace(/\s+/g, " "), train: trl });

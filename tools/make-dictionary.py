@@ -11,7 +11,8 @@ ADD = {"Log": {"AT": "Machine variant", "AU": "Set variants (paused, closegrip .
        "Library": {"AH": "Lower back", "AI": "Neck", "AJ": "Hip flexors", "AK": "Shins", "AL": "Calves - soleus"},
        "Weekly Review": {"BQ": "Sets: Lower back", "BR": "Sets: Neck", "BS": "Sets: Hip flexors", "BT": "Sets: Shins", "BU": "Sets: Calves - soleus"}}
 EXTRA = [("App settings", 1, [("A", "Setting (app)", "app"), ("B", "Value (JSON)", "app"), ("C", "Changed at", "app"), ("E", "Lowest app layout that may write", "app")]),
-         ("Gyms", 1, None)]
+         ("Gyms", 1, None),
+         ("Strength log", 1, [(c, h, "app") for c, h in zip("ABCDEFG", ["Date", "Lift", "Paused", "Max kg", "Felt", "Notes", "Done at"])] + [("H to W", "S1 kg, S1 reps ... S8 kg, S8 reps", "app")])]
 def col(i):
     s = ""; i += 1
     while i: i, r = divmod(i - 1, 26); s = chr(65 + r) + s

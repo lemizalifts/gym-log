@@ -20,14 +20,14 @@ const sbd = (bench = 'Competition bench press', w = [151, 100, 181]) => D => { [
     check('#296/#297 no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   }
   if (part(304)) {
-    const h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/strength', mut: sbd(), settings: { trMode: 'str', styles: ['power'] } }); await h.page.waitForTimeout(700);
+    const h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/strength', mut: sbd(), settings: { trMode: 'str', goals: ['strength'], styles: ['power'] } }); await h.page.waitForTimeout(700);
     const s = await h.page.evaluate(() => [...document.querySelectorAll('.dsfore tr')].slice(1).map(t => t.cells[1].textContent));
     const want = await h.ev('PL_KEYS.map(k => plKg(sbdNow()[k].e1))');
     check('#304 Forecast "Now" is the same estimated max as the SBD card', s.length === 3 && s.every((v, i) => v === want[i]), [s, want]);
     await h.browser.close();
   }
   if (part(303)) {
-    const h = await open({ hash: '#progress/pl', now: '2027-01-12T09:00:00', settings: { trMode: 'str', styles: ['power'], pl: { date: '2027-03-13', name: '', goal: {}, start: { squat: 130, bench: 90, deadlift: 160 } } } });
+    const h = await open({ hash: '#progress/pl', now: '2027-01-12T09:00:00', settings: { trMode: 'str', goals: ['strength'], styles: ['power'], pl: { date: '2027-03-13', name: '', goal: {}, start: { squat: 130, bench: 90, deadlift: 160 } } } });
     await h.page.locator('[data-pl=edit]').first().click();
     await h.page.evaluate(() => { const i = document.querySelector('[data-plf=date]'); i.value = '2026-11-01'; i.dispatchEvent(new Event('change', { bubbles: true })); }); await h.page.waitForTimeout(300);
     const r = [await h.ev('settings.pl.date'), await h.page.evaluate(() => document.querySelector('.plhome').innerText)];
@@ -36,13 +36,13 @@ const sbd = (bench = 'Competition bench press', w = [151, 100, 181]) => D => { [
   }
   if (part(290)) {
     const h = await open({ now: '2027-01-06T09:00:00', token: true, hash: '#progress/pl', mut: sbd(),
-      settings: { trMode: 'str', styles: ['power'], pl: { date: '2027-03-13', name: 'Spring Open', goal: { squat: 165, bench: 115, deadlift: 205 } } } }); await h.page.waitForTimeout(600);
+      settings: { trMode: 'str', goals: ['strength'], styles: ['power'], pl: { date: '2027-03-13', name: 'Spring Open', goal: { squat: 165, bench: 115, deadlift: 205 } } } }); await h.page.waitForTimeout(600);
     const r = await h.page.evaluate(() => [document.querySelector('.plhome .plright').innerText, ([...document.querySelectorAll('section.card')].find(s => /Goal total/.test((s.querySelector('h2') || {}).textContent)) || {}).innerText || '']);
     check('#290 one goal total: the Goal total card starts at the sum of the typed goals', /485 goal total/.test(r[0]) && /Goal 485 kg/.test(r[1]), [r[0], r[1].slice(0, 60)]);
     await h.browser.close();
   }
   if (part(286)) {   // bench logged 4 weeks as plain "Bench press", no pause marked
-    const h = await open({ now: '2027-01-14T19:00:00', hash: '#train', mut: sbd('Bench press'), settings: { trMode: 'str', styles: ['power'] } }); await h.page.waitForTimeout(600);
+    const h = await open({ now: '2027-01-14T19:00:00', hash: '#train', mut: sbd('Bench press'), settings: { trMode: 'str', goals: ['strength'], styles: ['power'] } }); await h.page.waitForTimeout(600);
     const t = await h.page.evaluate(() => (document.querySelector('.sbdnow') || {}).innerText || '');
     await h.page.evaluate(() => { location.hash = '#progress/pl'; }); await h.page.waitForTimeout(600);
     const p = await h.page.evaluate(() => document.querySelector('.plhome').innerText);
@@ -50,7 +50,7 @@ const sbd = (bench = 'Competition bench press', w = [151, 100, 181]) => D => { [
     await h.browser.close();
   }
   if (part(287)) {   // a lifter who picked lb
-    const h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/pl', mut: sbd(), settings: { trMode: 'str', styles: ['power'], units: { w: 'lb' } } }); await h.page.waitForTimeout(600);
+    const h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/pl', mut: sbd(), settings: { trMode: 'str', goals: ['strength'], styles: ['power'], units: { w: 'lb' } } }); await h.page.waitForTimeout(600);
     await h.page.evaluate(() => document.querySelector('[data-pl=edit]').click()); await h.page.waitForTimeout(300);
     const p = await h.page.evaluate(() => document.querySelector('.plhome').innerText);
     check('#287 a lb lifter is told the SBD form works in kg before typing a goal', /works in kg/.test(p), p.slice(0, 500));

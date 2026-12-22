@@ -41,6 +41,7 @@ exports.make = (D) => {
       const ap = /\/values\/([^/]+):append$/.exec(u.pathname);
       if (ap) { const tab = decodeURIComponent(ap[1]).split("!")[0], t = tabs[tab]; if (!t) throw decodeURIComponent(ap[1]); S.writes.push([{ range: tab + "!append", values: b.values }]);
         (b.values || []).forEach(v => t.rows.push(v.map(String))); return S.mode === "elevator" ? route.abort() : json(route, 200, {}); }
+      for (const q of b.requests || []) { const t = q.addSheet && q.addSheet.properties.title; if (!t) continue; if (tabs[t]) return json(route, 400, { error: { message: `A sheet with the name "${t}" already exists.` } }); put(t, 1, []); }   // a new tab is there for the next request
       return json(route, 200, { replies: [] });
     } catch (bad) { return json(route, 400, { error: { message: "Unable to parse range: " + bad } }); }
   };
