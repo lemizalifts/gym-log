@@ -9,6 +9,7 @@
         settings ({...} merged into gl.settings), ls ({key: value} extra localStorage), token (true = signed in), mode,
         vp ([width, height] of the window from the start, default the phone 390 x 844),
         touch (true = the window has a touch screen),
+        google ((route, url) => ...) answers every Google request instead (fakesheet.js),
         strip (true = serve app.js as the deploy step ships it, comments removed; needs esbuild),
         route (async (page, ctx) => {...}: adds page routes before the app opens; they win over the ones here). */
 const { chromium } = require("playwright"); const fs = require("fs"), path = require("path");
@@ -23,6 +24,7 @@ exports.open = async (opt = {}) => {
   page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|net::/.test(m.text())) errs.push(m.text()); });
   await ctx.route("**/*", route => {
     const u = new URL(route.request().url());
+    if (u.hostname !== "gn.test" && opt.google) return opt.google(route, u);   // a fake sheet that answers (fakesheet.js)
     if (u.hostname !== "gn.test") {   // Google: writes are recorded, reads fail (the app then runs from its cache)
       if (/sheets\.googleapis/.test(u.hostname) && route.request().method() !== "GET") {
         if (state.mode === "offline") return route.abort(); if (state.mode === "hang") return;
