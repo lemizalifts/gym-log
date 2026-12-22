@@ -32,7 +32,9 @@ const { PROFILES } = require('../friends.js');
       const two = await h.ev('D.log[X.r - 5].slice(29, 31).map(String)');
       check('set 2 at 20 kg does not turn set 1 into 20 kg or 7 kg', is(two, ['0', '20']), two);
       await swap(h, RDL); const s = await row(h);
-      check('a kg weight typed after the swap is kept, and the old pin number does not replace it', s[1] === '' && s[2] === '20' && s[6] === '0', s);
+      check('back on the machine: set 1 has its pin number and its machine again, and 20 kg is no pin number', s[1] === 'Stack' && s[2] === '7' && s[6] === '7', s);
+      await swap(h, DB); const t = await h.ev('[String(X.load), ...D.log[X.r - 5].slice(29, 31).map(String)]');
+      check('and the 20 kg set returns on the dumbbell exercise', is(t, ['20', '0', '20']), t);
       await h.browser.close();
     })(),
     (async () => {
@@ -82,6 +84,27 @@ const { PROFILES } = require('../friends.js');
       await h.ev(`X.s[0].load = '9'; cacheLog(X); 1`); await swap(h, RDL); const d = await ad();
       check('a set done again on the pin machine does not get the old kg weight', d[1] === '' && d[2] === '', d);
       check('swap chain: no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+    })(),
+    (async () => {   // a weight typed in the load box with no set saved must not wipe the other exercise's logged load
+      const typed = async (h, v) => { await h.ev(`(() => { const b = document.querySelector('.card[data-i="' + rows.indexOf(X) + '"] [data-a=load]'); b.value = '${v}'; b.dispatchEvent(new Event('input', { bubbles: true })); b.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()`); await h.page.waitForTimeout(200); };
+      const h = await start('pin'), was = await row(h); await swap(h, DB); await typed(h, 20); const box20 = await h.ev('String(X.load)'); await swap(h, RDL); const a = await row(h);
+      check('a kg weight typed with no set does not wipe the pin number', box20 === '20' && is(a, was), [box20, a]);
+      await swap(h, 'Assisted pull-up'); await logSet(h, await h.ev('rows.indexOf(X)'), 1, 8, 2, 30); await h.page.waitForTimeout(300); await swap(h, RDL); const b = await row(h);
+      check('a set on an assisted machine does not wipe it', b[2] === '7' && b[6] === '7', b); await h.browser.close();
+      const g = await start('kg'); await g.ev(`saveMach('Leg press', {9: 'pin'}); 1`); await swap(g, 'Leg press'); await typed(g, 12); await swap(g, RDL); const c = await row(g);
+      check('a pin number typed with no set does not wipe the kg weight', c[2] === '7' && c[6] === '7', c); await g.browser.close();
+    })(),
+    (async () => {   // kg, pin, lb, back to kg
+      const h = await start('kg'); await h.ev(`saveMach('Leg press', {9: 'pin'}); saveMach('Hip thrust', {9: 'lb'}); 1`);
+      await swap(h, 'Leg press'); await logSet(h, await h.ev('rows.indexOf(X)'), 1, 8, 2, 12); await h.page.waitForTimeout(300);
+      await swap(h, 'Hip thrust'); await logSet(h, await h.ev('rows.indexOf(X)'), 2, 8, 2, 100); await h.page.waitForTimeout(300); await swap(h, RDL);
+      const a = await h.ev('[String(X.load), ...D.log[X.r - 5].slice(29, 32).map(String)]');
+      check('100 lb does not become 100 kg, and the first kg weight returns', is(a, ['7', '7', '0', '0']), a); await h.browser.close();
+    })(),
+    (async () => {   // a real 0 kg set
+      const h = await start('kg'); await h.ev(`saveMach('Leg press', {9: 'pin'}); X.s[0].load = '0'; X.load = '0'; cacheLog(X); 1`); const was = await row(h);
+      await swap(h, 'Leg press'); await swap(h, RDL); const a = await row(h);
+      check('a set logged at 0 kg keeps its 0', was[6] === '0' && a[2] === '0' && a[6] === '0', [was, a]); await h.browser.close();
     })(),
     (async () => {
       const h = await start('lb'); await swap(h, DB); const s = await row(h);
