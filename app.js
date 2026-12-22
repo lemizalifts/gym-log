@@ -9095,10 +9095,17 @@ async function uploadClip(file, name) {
   const r2 = await fetch(loc, { method: "PUT", headers: { "Content-Type": type }, body: file }); if (!r2.ok) throw { code: "http", msg: "Upload failed (" + r2.status + ")." };
   return (await r2.json()).id;
 }
+// a demo clip must start like a video file (MP4/MOV/3GP "ftyp" box, WebM/MKV, AVI); the bytes decide, not the name or the picker
+async function isVideo(file) {
+  const b = new Uint8Array(await file.slice(0, 12).arrayBuffer()), at = (i, t) => String.fromCharCode(...b.slice(i, i + t.length)) === t;
+  return ["ftyp", "moov", "mdat", "wide"].some(t => at(4, t)) || (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) || (at(0, "RIFF") && at(8, "AVI "));
+}
 document.addEventListener("change", async ev => {
   const inp = ev.target; if (!inp.dataset || !inp.dataset.demofile || !inp.files[0]) return;
-  const lab = inp.closest("label"), n = inp.dataset.demofile; lab.firstChild.textContent = "Uploading… ";
-  try { const id = await uploadClip(inp.files[0], n); saveMach(n, { 5: "drive:" + id }); render(); }
+  const lab = inp.closest("label"), n = inp.dataset.demofile, f = inp.files[0]; inp.value = "";
+  if (!f.size || !(await isVideo(f))) { lab.firstChild.textContent = "That file is not a video. Pick a clip from your camera. "; return; }
+  lab.firstChild.textContent = "Uploading… ";
+  try { const id = await uploadClip(f, n); saveMach(n, { 5: "drive:" + id }); render(); }
   catch (e) { lab.firstChild.textContent = e.code === "auth" ? "Reconnect Drive in Progress › Body " : (e.msg || "Upload failed ") ; }
 });
 document.addEventListener("click", async ev => {
@@ -9130,12 +9137,12 @@ async function photoFolder() {
   ls.set("gl.pfolder", id); return id;
 }
 async function shrink(file) {   // max 1600 px, JPEG; drawing to a canvas also drops the photo's location data
-  const img = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+  const img = await createImageBitmap(file).catch(() => { throw { code: "notimg" }; }), k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
 }
 async function uploadPhoto(file, pose) {
-  const parent = await photoFolder(), blob = await shrink(file), date = isoDay(today0()), w = (planFor(today0()) || {}).week ?? "";
+  const blob = await shrink(file), parent = await photoFolder(), date = isoDay(today0()), w = (planFor(today0()) || {}).week ?? "";
   const meta = { name: `GN ${date} ${pose}.jpg`, parents: [parent], appProperties: { gn: "photo", pose, date, week: String(w) } };
   const fd = new FormData(); fd.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" })); fd.append("file", blob);
   await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", { method: "POST", body: fd });
@@ -9172,9 +9179,9 @@ document.addEventListener("click", ev => {
 });
 document.addEventListener("change", async ev => {
   if (ev.target.id !== "pfile" || !ev.target.files[0]) return;
-  const l = ev.target.closest("label"); l.firstChild.textContent = "Uploading…";
-  try { await uploadPhoto(ev.target.files[0], ppose); l.firstChild.textContent = "Saved"; drawPhotos(); }
-  catch (e) { l.firstChild.textContent = e.code === "auth" ? "Reconnect Drive first" : "Upload failed. Try again"; }
+  const l = ev.target.closest("label"), f = ev.target.files[0]; ev.target.value = ""; l.firstChild.textContent = "Uploading…";
+  try { await uploadPhoto(f, ppose); l.firstChild.textContent = "Saved"; drawPhotos(); }
+  catch (e) { l.firstChild.textContent = e.code === "auth" ? "Reconnect Drive first" : e.code === "notimg" ? "That file is not a photo. Pick a JPG or PNG." : "Upload failed. Try again"; }
 });
 
 
