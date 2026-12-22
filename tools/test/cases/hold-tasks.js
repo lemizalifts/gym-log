@@ -40,6 +40,7 @@ const mark = h => h.ev(`(() => { const t = dailyIndexFor(today0()); setMark(t, "
   check("adult: Progress is Measure, Baseline vs now, Pick a focus", (await names(h, "progress")).join() === "Measure,Baseline vs now,Pick a focus", await names(h, "progress")); await h.ev("(holdClose(), 1)");
   check("adult: Plan is Add an exercise, Change today, Edit plan", (await names(h, "plan")).join() === "Add an exercise,Change today,Edit plan", await names(h, "plan")); await h.ev("(holdClose(), 1)");
   const fit = await h.ev(`(holdOpen(document.querySelector("#tabs a[data-r=today]")), [...document.querySelectorAll(".holdm a b")].map(b => b.getBoundingClientRect()))`); await h.page.waitForTimeout(500);
+  await h.page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => 0))));   // the circles fly in (0.4 s with delay); a busy CI runner can still be mid-flight at 500 ms
   const geo = await h.page.evaluate(() => { const b = [...document.querySelectorAll(".holdm a b")].map(x => x.getBoundingClientRect()), a = [...document.querySelectorAll(".holdm a")].map(x => x.getBoundingClientRect());
     return { in: a.every(r => r.left >= 0 && r.right <= innerWidth), row: Math.max(...b.map(r => r.top)) - Math.min(...b.map(r => r.top)), apart: b.every((r, i) => !i || r.left - b[i - 1].right >= 8), icon: document.querySelector(".holdm svg.hi-protein path")?.getAttribute("fill-rule") }; });
   check("adult: the three Today circles sit in one row inside the screen, apart", geo.in && geo.row < 1 && geo.apart, geo); await h.ev("(holdClose(), 1)");
