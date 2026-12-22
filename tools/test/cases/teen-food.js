@@ -55,8 +55,8 @@ const me = async (s, fn) => {
     h = await open({ now: "2027-01-06T09:00:00", hash: "#plan/build", settings: Object.assign({}, base, { age, goals: ["fatloss"] }), mut }); await h.page.waitForTimeout(500);
     const o = await h.ev(`(() => { const s0 = sugOf(1, 0); deloadSug = () => ({ lvl: 3, next: 8, cut: goalMode() === "cut", lifts: [{ n: "A" }, { n: "B" }] });
       return { mode: goalMode(), s0, rv: recReviewHTML(7).replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ") }; })()`);
-    await h.page.evaluate(() => document.querySelector("[data-act=pbbuild]").click()); await h.page.waitForTimeout(300);
-    const note = await h.page.locator("#pbgoal").innerText().catch(() => "");
+    await h.page.evaluate(() => document.querySelector("[data-act=pbbuild]").click());   // the click runs render() at once
+    const note = await h.page.evaluate(() => (document.querySelector("#pbgoal") || {}).innerText || "");   // absent = "" at once (a locator waited 30 s)
     if (age === "16") {
       ok(o.mode !== "cut", `age 16 Lose fat: goalMode is not "cut" (${JSON.stringify(o.mode)})`);
       ok(o.s0 === "ADD", `age 16 Lose fat: the review keeps ADD (${o.s0})`);

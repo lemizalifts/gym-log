@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   shard:
-    # The suite runs on 3 machines at once, 4 files at a time on each (tools/test/all.js reads SHARD and JOBS).
+    # The suite runs on 6 machines at once, 4 files at a time on each (tools/test/all.js reads SHARD and JOBS).
     # A newer push to the same pull request cancels the older run; a run called by Deploy is never cancelled.
     concurrency:
       group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}-${{ matrix.shard }}
@@ -21,9 +21,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      tree: ${{ steps.tree.outputs.tree }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,14 +33,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - id: tree
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-chromium-1.63.0-${{ runner.os }}
       - name: Install Playwright and Chromium
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0 axe-core@4 esbuild@0.24.0
           npx playwright install --with-deps chromium
-      - name: Run tests (share ${{ matrix.shard }} of 3)
+      - name: Run tests (share ${{ matrix.shard }} of 6)
         run: node tools/test/all.js
         env:
-          SHARD: ${{ matrix.shard }}/3
+          SHARD: ${{ matrix.shard }}/6
           JOBS: 4
   test:
     # One check named "test" that is green only when every share passed.
@@ -47,6 +55,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: test "${{ needs.shard.result }}" = success
+  tested:
+    # When every share and the secret scan pass, leave a marker named after the exact files tested (the git tree).
+    # Deploy skips its own run of the suite when main's files match a marker (deploy.yml, job "check").
+    needs: [shard, secrets]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.sha }}" > tested.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-${{ needs.shard.outputs.tree }}
+          path: tested.txt
+          retention-days: 7
   secrets:
     # SC10: stop a key or token from reaching the public repo (also turn on push protection in
     # Settings > Code security, which blocks a known secret before it is pushed).
