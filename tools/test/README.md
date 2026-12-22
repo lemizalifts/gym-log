@@ -104,6 +104,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | free-row-two-devices | the phone was left open while the PC added an exercise, a machine and a Library exercise: each new phone row goes to the next free row, not over the PC row (#360) |
 | cardio-two-devices | the phone was left open while the PC saved a cardio session: the phone session goes to a new row, not over the PC row (#358) |
 | settings-same-load | the app opens on an unchanged sheet (SC15 skip, no sheet read): settings and gyms still sync and the 04:00 Sunday review still runs in that session (#355); a newer app's layout lock (App settings E2) still holds after that open (#370) |
+| toolkit-run-fixes | toolkit run 21 Dec: a Strength-style block opens its days with squat, paused bench and deadlift (Periodisation 4.2); a built day named by what it holds (Upper 1 + quads); under 18 no Compete tab, meet places, clubs or points; Train and SBD give one set for this week with a meet date; Lose fat targets a loss (Fuel 2.1); accent text 4.5:1 on light cards; focus never under the header or tab bar; check-in boxes and chips keep 24 px at 160 px wide; own anchor lifts; plain Train words; sheet Fix clears gl.grid68 |
 
 ## Friend profiles and the friend preview
 
