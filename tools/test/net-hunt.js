@@ -49,7 +49,7 @@ const FLOWS = {
     want: S => S.get("App settings", "A1:C300").some(r => r[0] === "height" && r[1] === '"183"') ? 1 : 0,
     seen: h => h.ev(`settings.height === "183"`), later: h => h.ev(`ls.get("gl.settings").height === "183"`) },
   import: { hash: "#me",
-    act: async h => { h.res = await h.ev(`saveHistory([["2026-11-02", "18:00", "Test", "Upper", "Bench press", "1", "", "80", "5", "", "", "", "", "", ""], ["2026-11-02", "18:00", "Test", "Upper", "Bench press", "2", "", "80", "5", "", "", "", "", "", ""]], "Test file", () => {}).then(x => x, e => "err: " + (e.msg || e.code || e.message))`); },
+    act: async h => { h.res = await h.imp(`saveHistory([["2026-11-02", "18:00", "Test", "Upper", "Bench press", "1", "", "80", "5", "", "", "", "", "", ""], ["2026-11-02", "18:00", "Test", "Upper", "Bench press", "2", "", "80", "5", "", "", "", "", "", ""]], "Test file", () => {}).then(x => x, e => "err: " + (e.msg || e.code || e.message))`); },
     want: S => S.get("History", "A2:O50").filter(r => r[0] === "2026-11-02").length / 2,
     seen: h => Promise.resolve(!/^err/.test(h.res || "")), later: () => Promise.resolve(true) },
   feedback: { hash: "#today",
