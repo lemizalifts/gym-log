@@ -10,7 +10,8 @@ const nice = s => String(s ?? "").replace(/ deg\)/g, "°)").replace(/ - /g, " �
 /* a number as a person types it or a sheet in their region shows it. With both marks the last one is the decimal point
    (1,234.5 and 1.234,5); a lone comma is a decimal comma (82,5; 7,375 from a comma-decimal sheet); dots in groups of 3
    (1.234.567) are thousands marks. Whole numbers such as steps use intN, where 12,345 and 12.345 are both 12345. */
-const num = v => { let t = String(v ?? "").replace(/[\s\u00a0\u202f']/g, ""); const c = t.lastIndexOf(","), d = t.lastIndexOf(".");
+const SCI = /^[-+]?\d*\.?\d+e[-+]?\d+$/i;   // Me hunt 22 Dec: "1e9" was read as 19; nobody types a weight or a count that way, so it is refused
+const num = v => { let t = String(v ?? "").replace(/[\s\u00a0\u202f']/g, ""); if (SCI.test(t)) return null; const c = t.lastIndexOf(","), d = t.lastIndexOf(".");
   if (c >= 0 && d >= 0) { const g = c > d ? "." : ",", x = c > d ? "," : ".", head = t.slice(0, t.indexOf(x)).replace(/[^\d.,\-]/g, "");
     t = new RegExp("^-?\\d{1,3}(\\" + g + "\\d{3})+$").test(head) ? t.split(g).join("").replace(x, ".") : t.slice(0, t.indexOf(x)).replace(g, "."); }   // 1.000,50 = 1000.5; 82.5, or 82,5. = 82.5 (a stray mark after the decimal point is cut off, never a thousands mark)
   else if (c >= 0) t = t.replace(",", ".");
@@ -111,9 +112,12 @@ function revokeToken() {
 }
 /* SC5: on a shared or sold phone, sign out must not leave the last person's settings or unsent sets (they would go to
    the old sheet when the next person signs in). Unsent sets are sent first; if some still wait, the person is asked. */
-async function signOutAll() {
+async function signOutAll(sure) {
   if (queue.length) { await flush().catch(() => false); }
-  if (queue.length && !confirm(`${queue.length} change${queue.length === 1 ? " is" : "s are"} not in your sheet yet. Delete ${queue.length === 1 ? "it" : "them"} from this phone and sign out?`)) return;
+  // Me hunt 22 Dec: one tap (a pocket tap) wiped the phone, with unsent feedback notes, and no question
+  if (!sure) { const n = queue.length, fb = ls.get("gl.fbq", []).length, lost = [n ? `${n} change${n === 1 ? " is" : "s are"} not in your sheet yet` : "", fb ? `${fb} feedback note${fb === 1 ? " is" : "s are"} not sent yet` : ""].filter(Boolean).join(" and ");
+    if (!confirm(`Sign out and delete the app's settings and data from this phone? Your sheet keeps your training.${lost ? " " + lost[0].toUpperCase() + lost.slice(1) + ". " + (n + fb === 1 ? "It is" : "They are") + " deleted too." : ""}`)) return; }
+  else if (queue.length && !confirm(`${queue.length} change${queue.length === 1 ? " is" : "s are"} not in your sheet yet. Delete ${queue.length === 1 ? "it" : "them"} from this phone and sign out?`)) return;
   revokeToken(); ls.off = true;   // a draw before the reload must not write the old person's keys back
   for (const k of Object.keys(localStorage)) if (k.startsWith("gl.") || k === PV_BAK) localStorage.removeItem(k);
   try { indexedDB.deleteDatabase("gymnut"); } catch (_) {}
@@ -1071,7 +1075,12 @@ function rvAuto() {
 const rvAutoLine = w => { const a = (ls.get("gl.rvauto", {}) || {})[w]; return a && a.got && a.got.length ? `<p class="sub rvautol">Applied for you at 04:00 after the review week ended, because no decision was made: ${a.got.map(([g, o]) => esc(g) + " " + o).join(", ")}. You can still change them below.</p>` : ""; };
 
 /* ================= shared header ================= */
-const initials = () => (settings.name || "Me").split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join("").toUpperCase();   // [...w]: an emoji is one character, not half of one
+/* Me hunt (Kyle 22 Dec): a name is kept as the person would read it. Control, zero-width and right-to-left override marks are
+   taken out (they made the avatar letter invisible or flipped it), stacked accent marks (Zalgo text) are cut to two per letter,
+   and the length is cut to 40 letters (a pasted book went to the App settings tab, where a cell holds at most 50,000 characters). */
+const graphemes = t => typeof Intl !== "undefined" && Intl.Segmenter ? [...new Intl.Segmenter().segment(t)].map(x => x.segment) : [...t];
+const cleanName = v => graphemes(String(v ?? "").replace(/[\u0000-\u001F\u007F-\u009F\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, "").replace(/(\p{M}{2})\p{M}+/gu, "$1").replace(/\s+/g, " ").trim()).slice(0, 40).join("").trim();
+const initials = () => (cleanName(settings.name) || "Me").split(" ").slice(0, 2).map(w => graphemes(w)[0]).join("").toUpperCase();   // a grapheme: a family emoji is one letter, not a quarter of one
 /* NX2 B (Kyle 21 Dec 13:02): a friend did not know the round letter button opens settings. A small cogwheel (8 teeth, not a
    sun) sits on its corner. */
 const COG_BADGE = `<span class="avcog" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" fill-rule="evenodd" d="M20.4 12.8L23.1 14.3L21.4 18.2L18.5 17.4L17.4 18.5L18.2 21.4L14.3 23.1L12.8 20.4L11.2 20.4L9.7 23.1L5.8 21.4L6.6 18.5L5.5 17.4L2.6 18.2L0.9 14.3L3.6 12.8L3.6 11.2L0.9 9.7L2.6 5.8L5.5 6.6L6.6 5.5L5.8 2.6L9.7 0.9L11.2 3.6L12.8 3.6L14.3 0.9L18.2 2.6L17.4 5.5L18.5 6.6L21.4 5.8L23.1 9.7L20.4 11.2ZM15.3 12A3.3 3.3 0 1 0 8.7 12A3.3 3.3 0 1 0 15.3 12Z"/></svg></span>`;
@@ -1092,25 +1101,32 @@ const MIC_HELP = /iPhone|iPad|iPod/.test(navigator.userAgent)
   ? "The microphone is blocked. On iPhone: Settings > Apps > Safari > Microphone > Ask, then open the app again. Or type your note."
   : "The microphone is blocked. Tap the lock or settings icon next to the web address, allow Microphone, then try again. Or type your note.";
 function fbMicOff(mic) { if (!mic) return; mic.classList.remove("on"); mic.setAttribute("aria-pressed", "false"); }
-function fbStop() { if (fbRec) { try { fbRec.stop(); } catch (_) {} } }
+function fbStop() { if (fbRec) { fbRec.onresult = null; try { fbRec.stop(); } catch (_) {} } }   // the last result after Send must not write the draft back
 function fbListen(el) {
   const SR = fbSR(), mic = el.querySelector("[data-a=fbmic]"), say = el.querySelector(".fbsay") || {}, box = $("fbtext"); if (!SR || !mic) return;
   if (fbRec) return fbStop();
   const r = new SR(); fbRec = r; r.lang = navigator.language || "en-GB"; r.interimResults = true; r.continuous = true;
-  const base = box.value.trim() ? box.value.trim() + " " : ""; let fin = "";
+  let base = box.value.trim() ? box.value.trim() + " " : "", fin = "", shown = null;
   mic.classList.add("on"); mic.setAttribute("aria-pressed", "true"); say.textContent = `Listening. ${tapWord(1)} the mic to stop.`;
-  r.onresult = e => { let mid = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t.trim() + " "; else mid += t; }
-    box.value = (base + fin + mid).replace(/\s+/g, " ").trimStart(); el.dataset.spoke = "1"; };
+  r.onresult = e => { if (shown !== null && box.value !== shown) { base = box.value.trim() ? box.value.trim() + " " : ""; fin = ""; }   // words typed while it listens are kept
+    let mid = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t.trim() + " "; else mid += t; }
+    box.value = (base + fin + mid).replace(/\s+/g, " ").trimStart(); shown = box.value; ls.set("gl.fbdraft", box.value); el.dataset.spoke = "1"; };
   // after "Don't allow": stop the pulse, say where to turn the mic on
   r.onerror = e => { const blocked = e.error === "not-allowed" || e.error === "service-not-allowed";
     if (blocked) ls.set("gl.micDenied", 1);
-    say.textContent = blocked ? MIC_HELP : e.error === "no-speech" ? `No speech heard. ${tapWord(1)} the mic and try again.` : "Speech did not work here. Type your note, or use the mic on your keyboard.";
+    say.textContent = blocked ? MIC_HELP : e.error === "aborted" || e.error === "audio-capture" ? `The microphone stopped, for example for a call. Your text is kept. ${tapWord(1)} the mic to go on.` : e.error === "no-speech" ? `No speech heard. ${tapWord(1)} the mic and try again.` : "Speech did not work here. Type your note, or use the mic on your keyboard.";
     fbMicOff(mic); fbRec = null; };
   r.onaudiostart = () => ls.del("gl.micDenied");
   r.onend = () => { fbRec = null; fbMicOff(mic); mic.setAttribute("aria-label", box.value.trim() ? "Speak more" : "Speak your note");
-    if (box.value.trim() && !/blocked|did not work|No speech/.test(say.textContent)) say.textContent = `Check the text, then ${tapWord()} Send. You can edit it.`; };
+    if (box.value.trim() && !/blocked|did not work|No speech|stopped/.test(say.textContent)) say.textContent = `Check the text, then ${tapWord()} Send. You can edit it.`; };
   try { r.start(); } catch (_) { r.onend(); }
 }
+/* Me hunt (Kyle 22 Dec): a note is cut at FB_MAX characters (Google refuses a cell over 50,000, and that note then blocked every
+   later one), is kept as a draft until it is sent, and a note of only invisible marks is not sent. */
+const FB_MAX = 5000;
+const fbClean = t => String(t ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").slice(0, FB_MAX).trim();
+const fbBlank = t => !t.replace(/[\s\p{Cf}\p{Z}]/gu, "");
+document.addEventListener("input", ev => { if (ev.target.id === "fbtext") ls.set("gl.fbdraft", ev.target.value.slice(0, FB_MAX)); });
 function openFeedback() {
   let el = $("fbsheet"); if (!el) { el = document.createElement("div"); el.id = "fbsheet"; el.className = "sheet"; document.body.append(el); }
   const where = screenName(), sr = !!fbSR();
@@ -1119,18 +1135,29 @@ function openFeedback() {
   const kinds = `<div class="pq">What kind?</div><p class="fbopt">${sr ? "Optional. A spoken note does not need one." : "Optional."}</p>
     <div class="fbkinds" data-grp="fbkind">${FBKINDS.map(([k, d]) => `<button type="button" data-a="fbk" data-v="${k}"><b>${k}</b><small>${d}</small></button>`).join("")}</div>`;
   const mic = sr ? `<button type="button" class="fbmic dot" data-a="fbmic" aria-pressed="false" aria-label="Speak your note"><i aria-hidden="true">${ic}</i><b></b></button>` : "";
-  const body = `${kinds}<div class="fbta${sr ? " in" : ""}"><textarea id="fbtext" rows="5" placeholder="What happened, or what would make this better?${sr ? ` ${tapWord(1)} the mic to speak.` : ""}"></textarea>${mic}</div>
+  const body = `${kinds}<div class="fbta${sr ? " in" : ""}"><textarea id="fbtext" rows="5" maxlength="${FB_MAX}" placeholder="What happened, or what would make this better?${sr ? ` ${tapWord(1)} the mic to speak.` : ""}"></textarea>${mic}</div>
     ${sr ? `<p class="fbsay">${ls.get("gl.micDenied") ? MIC_HELP : `${tapWord(1)} the mic and talk. The app writes it down.`}</p>` : ""}<p class="sub">Sent with: ${esc(where)} · v${esc(CFG.version || "")}</p>
     <button type="button" class="btn full" data-act="fbsend">Send</button>`;
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="fbclose" aria-label="Close">✕</button><h2>Feedback</h2><span></span></div><div class="sheetbody"><section class="card">${body}</section></div>`;
-  el.dataset.spoke = ""; fbKindSet(el, "");
+  el.dataset.spoke = ""; fbKindSet(el, ""); $("fbtext").value = ls.get("gl.fbdraft", "");
   requestAnimationFrame(() => { el.classList.add("on"); if (!sr) $("fbtext").focus(); });
   el.dataset.where = where;
 }
+// The note is kept on the phone before the send starts, so an app closed during a slow send does not lose it. One send runs at
+// a time: a second tap, or the send at start-up, does not post the same notes again (10 taps on Send wrote 10 rows).
+let fbBusy = null;
 async function sendFeedback(row) {
-  const q = ls.get("gl.fbq", []); if (row) q.push(row); if (!q.length) return true;
-  try { await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q }); ls.set("gl.fbq", []); return true; }
-  catch (_) { ls.set("gl.fbq", q); return false; }
+  if (row) ls.set("gl.fbq", ls.get("gl.fbq", []).concat([row]));
+  if (fbBusy) return fbBusy;
+  if (CV()) return false;   // coach view sends nothing, so the notes stay queued for the person's own view
+  fbBusy = (async () => { let q;
+    while ((q = ls.get("gl.fbq", [])).length) {
+      try { await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q.map(r => r.map(c => typeof c === "string" ? c.slice(0, FB_MAX) : c)) }, 15000); }   // a hung send ends, so later notes are not stuck behind it
+      catch (_) { return false; }
+      ls.set("gl.fbq", ls.get("gl.fbq", []).slice(q.length));   // re-read: a note added during the send stays queued
+    }
+    return true; })().finally(() => { fbBusy = null; });
+  return fbBusy;
 }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=feedback],[data-act=fbclose],[data-act=fbsend],#fbsheet [data-a=fbk],#fbsheet [data-a=fbmic]"); if (!b) return;
@@ -1141,8 +1168,9 @@ document.addEventListener("click", async ev => {
   if (b.dataset.a === "fbmic") return fbListen(el);
   if (b.dataset.a === "fbk") { fbKindSet(el, el.dataset.kind === b.dataset.v ? "" : b.dataset.v); return; }
   fbStop();
-  const t = $("fbtext").value.trim(); if (!t) { $("fbtext").focus(); return; }
+  const t = fbClean($("fbtext").value); if (fbBlank(t)) { $("fbtext").focus(); return; }
   if (PRACTICE) { b.textContent = "Not sent: practice sends nothing. End practice, then send it."; return; }   // #332
+  if (b.disabled) return; b.disabled = true; ls.del("gl.fbdraft");
   const kind = el.dataset.kind || (el.dataset.spoke ? "Voice note" : "Not sorted");
   b.textContent = "Sending…";
   const fr = [new Date().toISOString().slice(0, 16).replace("T", " "), CFG.version || "", el.dataset.where || "", kind, t];
@@ -2514,7 +2542,7 @@ function platesFor(perSide) {
 const perSideOf = (x, W) => (W - machOf(mk(x)).bar) / (sideK(mk(x)) > 1 ? 1 : 2);
 const mixFor = (x, W) => { const m = (settings.plateMix || {})[x.plain]; if (!m || !m.length) return null; const t = m.reduce((a, v) => a + v, 0); return Math.abs(t - perSideOf(x, W)) < 1e-6 ? m : null; };
 function platesLine(x, W) {
-  const m = machOf(mk(x)); if (m.bar == null || !W || W <= m.bar) return "";
+  const m = machOf(mk(x)); if (m.bar == null || !W || W <= m.bar || W > 1500) return "";   // "1e20" typed as a load never ran out of plates
   const mix = mixFor(x, W), { out, left } = mix ? { out: mix, left: 0 } : platesFor(perSideOf(x, W));
   return `<div data-plates><div class="plates"><b>Each side</b> ${out.map(v => `<i class="pl pl${String(v).replace(".", "_")}">${fmtP(v)}</i>`).join("")}${left ? ` <span class="sub">+${fmtKg(left)} kg short</span>` : ""}<button type="button" class="plchg" data-a="plateedit" aria-expanded="${plateOpen.has(x.plain)}">${mix ? "Your way ✎" : "Change ✎"}</button></div>${plateOpen.has(x.plain) ? plateEdit(x, W) : ""}</div>`;
 }
@@ -2828,7 +2856,7 @@ document.addEventListener("click", async ev => {
   if (a === "name") { gymQ = { k: "name", pos: gymQ && gymQ.pos }; trainHeader(); return; }
   if (a === "here") { const g = gymNow(); if (gymQ && gymQ.pos) { g.pts = [...(g.pts || []), gymQ.pos].slice(-5); saveSettings(); } gymPicked(g); return; }
   if (a === "at") { gymPicked(gymBy(b.dataset.id)); return; }
-  if (a === "add") { const nm = (($("gymName") || {}).value || "").trim(); if (!nm) { $("gymName")?.focus(); return; } const first = gymQ && gymQ.first, g = addGym(nm, gymQ && gymQ.pos); if (first) { settings.gymMain = g.id; saveSettings(); } gymPicked(g); return; }
+  if (a === "add") { const nm = cleanName(($("gymName") || {}).value); if (!nm) { $("gymName")?.focus(); return; } const first = gymQ && gymQ.first, g = addGym(nm, gymQ && gymQ.pos); if (first) { settings.gymMain = g.id; saveSettings(); } gymPicked(g); return; }
   if (a === "today") { gymDone(); render(); gymKit(); return; }
   if (a === "trip") { const u = ($("gymUntil") || {}).value; if (!u) { $("gymUntil")?.focus(); return; } setGymToday(gymQ.g, u); gymDone(); render(); gymKit(); return; }
 });
@@ -4835,6 +4863,12 @@ const privacyHtml = cls => `<div class="privline${cls || ""}"><span>${cls ? `Pri
 const privacyLine = () => privacyDue() && isDsk() ? privacyHtml() : "";
 /* SG8 (Kyle 20 Dec, card option B): an adult with no birth date is asked once on Today; closing it counts as the answer.
    13-17 answers are asked by the age check instead. */
+/* Me hunt (Kyle 22 Dec): what a person types or pastes in Me is cleaned, or refused with the reason under the field, never
+   saved as typed. */
+function meMsg(el, t) {
+  const f = el.closest(".f"); if (!f) return; let fx = f.querySelector(".fx.memsg"); if (!fx) { fx = document.createElement("div"); fx.className = "fx memsg"; fx.setAttribute("role", "status"); f.append(fx); }
+  fx.textContent = t || ""; const bad = !!t; f.classList.toggle("bad", bad); fx.classList.toggle("bad", bad); if (bad) nope(el);
+}
 const dobLine = () => ls.get("gl.onboarded") && !settings.dob && !ls.get("gl.dobAsked") && settings.ageOk?.band === "adult"
   ? `<div class="privline dobline"><label for="dobIn">Add your birth date so your age stays right.</label><input type="date" id="dobIn" max="${isoOf(today0())}"><button type="button" class="x" data-dobx="1" aria-label="Not now">×</button></div>` : "";
 document.addEventListener("click", ev => { if (!ev.target.closest("[data-dobx]")) return; ls.set("gl.dobAsked", 1); render(); });
@@ -4864,11 +4898,11 @@ function viewMe() {
   // a link such as #me/wear opens its section once when you arrive; a later redraw (Refresh, weight saved) keeps what you opened
   if (ME_SECS.some(x => x[0] === subRoute) && meSubDone !== subRoute) { meSubDone = subRoute; if (!meOpen.has(subRoute)) { meOpen = new Set([subRoute]); ls.set("gl.meOpen", [subRoute]); } }
   const email = ls.get("gl.email", "");
-  $("top").innerHTML = `${auroraHead()}<div class="wrap"><div class="tr">${mePage() ? `<a class="iconbtn meup" href="#me" aria-label="Back to settings">‹</a>` : ""}<div class="ttl"><h1>${mePage() ? esc(meTitle(mePage())) : "Me"}</h1><div class="sub">${mePage() ? "Settings" : `${esc(settings.name || "")} · ${esc(email || "Signed in with Google")}`}</div></div><button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div>
+  $("top").innerHTML = `${auroraHead()}<div class="wrap"><div class="tr">${mePage() ? `<a class="iconbtn meup" href="#me" aria-label="Back to settings">‹</a>` : ""}<div class="ttl"><h1>${mePage() ? esc(meTitle(mePage())) : "Me"}</h1><div class="sub">${mePage() ? "Settings" : `${[settings.name, email || "Signed in with Google"].filter(Boolean).map(esc).join(" · ")}`}</div></div><button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div>
     <div class="msearch"><input id="meQ" type="search" class="txt" placeholder="Search settings" autocomplete="off" enterkeyhint="search" value="${esc(meQ)}" aria-label="Search settings"></div></div>`;
   const src = settings.source, wh = WEAR_HOW[src], hid = (settings.hideF || []).length, skin = (SKINS[settings.skin || "nut"] || ["Nut"])[0];
   let h = meSec("profile", esc(settings.name || "Name, body, goals"), `
-    <div class="f" data-k="name"><label for="pName">Name</label><input id="pName" type="text" class="txt" data-set="name" value="${esc(settings.name)}"></div>
+    <div class="f" data-k="name"><label for="pName">Name</label><input id="pName" type="text" class="txt" data-set="name" maxlength="60" autocomplete="name" value="${esc(settings.name)}"></div>
     <div class="f" data-k="height tall"><label for="pH">Height<span class="u">cm</span></label><input id="pH" inputmode="numeric" data-set="height" value="${esc(settings.height)}"></div>
     <div class="f" data-k="age years old birthday birth date"><label for="pAge">Birth date<span class="u">${ageNow() ? "age " + ageNow() : ""}</span></label><input id="pAge" type="date" data-set="dob" value="${esc(settings.dob || "")}" max="${isoOf(today0())}"></div>
     ${calmMode() ? "" : `<div class="f wide" data-k="units weight kg lb pounds stone stones"><label>Weight unit<span class="u">Body weight on every page. Loads on Train stay in the unit of each machine.</span></label><div class="chips eq" style="--n:3">${[["kg", "kg"], ["lb", "lb"], ["st", "st and lb"]].map(([v, l]) => `<button type="button" data-act="wunit" data-v="${v}" class="${wUnit() === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
@@ -4918,7 +4952,7 @@ function viewMe() {
   if (featOn("sheetCheck")) h += meSec("sheetchk", hcRes ? (hcRes.bad.length ? `${hcRes.bad.length} problem${hcRes.bad.length > 1 ? "s" : ""} found` : "No problems found") : "Find moved or renamed columns", hcBody());
   h += meSec("app", `v${esc(CFG.version || "")} · ${queue.length ? queue.length + " waiting" : "all saved"}`, `
     ${!ls.get("gl.preview") ? `<div class="f" data-k="backup copy weekly drive restore version undo"><label>Weekly backup copy<span class="u">Once a week the app copies your sheet into the folder "Gym Nut backups" in your Google Drive. It keeps the newest 4 copies. <span id="bakLine">${bakLine()}</span></span></label><button type="button" class="btn alt" data-act="backupnow">Back up now</button></div>` : ""}
-    <div class="f wide" data-k="google sheet spreadsheet id link"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet. <a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open it</a></span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" value="${esc(settings.sheetId)}" style="font-size:16px"></div>
+    <div class="f wide" data-k="google sheet spreadsheet id link"><label for="pSheet">Google Sheet ID<span class="u">The app reads and writes this sheet. <a href="https://docs.google.com/spreadsheets/d/${esc(settings.sheetId)}/edit" target="_blank" rel="noopener">Open it</a></span></label><input id="pSheet" type="text" class="txt" data-set="sheetId" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(settings.sheetId)}" style="font-size:16px"></div>
     <div class="f" data-k="data sync refresh reload saved offline"><label>Data<span class="u">${D?.at ? "Loaded " + new Date(D.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""}${D?.chk > D?.at ? " · checked " + new Date(D.chk).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + ", no change" : ""}${queue.length ? " · " + queue.length + " waiting" : " · all saved"}</span></label><button class="btn alt" type="button" data-act="reload">Reload</button></div>
     <div class="f" data-k="coach effort rir calibration failure"><label>Effort calibration<span class="u">${(b => b.n ? `${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>
     <div class="f" data-k="intro onboarding questions setup"><label>Intro<span class="u">Ask the first-open questions again</span></label><button class="btn alt" type="button" data-act="intro">Replay</button></div>
@@ -4952,8 +4986,11 @@ function accRows() {
     <div class="f wide" data-k="dictation diction speak voice talk typing microphone mic"><label>Speak instead of typing<span class="u">Tap the mic on your keyboard in any text box.</span></label></div>
     <div class="f wide" data-k="screen reader voiceover talkback blind read aloud"><label>Screen readers<span class="u">VoiceOver (iPhone) and TalkBack (Android) read the app aloud. Turn them on in your phone's Accessibility settings.</span></label></div>`;
 }
+/* Me hunt (Kyle 22 Dec): a question typed as a sentence ("how do I change my weight unit") found nothing, because every word had
+   to match. Small question words are left out when other words remain. */
+const ME_STOP = /^(how|do|does|did|i|i'm|im|my|me|the|a|an|to|can|could|where|what|which|is|it|its|in|of|for|on|at|please|change|set|find|want|wanna|need|make|get|go|be|are|you|your|this|that|with|and|all|from|edit|see|show|use|turn|put|there|here|way|should|would|will|like|just|some)$/;
 function meFilter() {
-  const words = meQ.toLowerCase().split(/\s+/).filter(Boolean); let any = false;
+  const all = meQ.toLowerCase().replace(/[?!.,;:]+/g, " ").split(/\s+/).filter(Boolean), keep = all.filter(w => !ME_STOP.test(w)), words = keep.length ? keep : all; let any = false;
   document.querySelectorAll("details.msec").forEach(sec => {
     const title = sec.querySelector("summary h2").textContent.toLowerCase(), units = [...sec.querySelector(".secbody").children];
     let hit = 0;
@@ -5260,7 +5297,9 @@ function themeFx(btn, go) {
   const R = document.documentElement, r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
   R.style.setProperty("--vx", x + "px"); R.style.setProperty("--vy", y + "px");
   R.style.setProperty("--vr", Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + "px");
-  R.classList.add("vtwipe"); document.startViewTransition(go).finished.finally(() => R.classList.remove("vtwipe"));
+  R.classList.add("vtwipe"); const vt = document.startViewTransition(go);
+  vt.ready.catch(() => {});   // Me hunt 22 Dec: a second tap skips the first wipe; its rejection went out as an error report
+  vt.finished.finally(() => R.classList.remove("vtwipe")).catch(() => {});
 }
 function applyTheme() {
   applyAccent(); const R = document.documentElement, t = settings.theme || "auto"; if (t === "auto") delete R.dataset.theme; else R.dataset.theme = t;
@@ -5447,7 +5486,7 @@ document.addEventListener("click", async ev => {
   if (act === "gymloc") { b.textContent = "Asking…"; const pos = await getPos(); settings.gymGeo = !!pos; saveSettings(); geoSt = ""; await geoRead(); if (!pos && geoSt !== "blocked") gymMsg = "No location yet. Try again outside, or allow it in the browser."; render(); return; }
   if (act === "gymhere") { const g = gymBy(b.dataset.id); b.textContent = "Finding…"; const pos = await getPos(); if (pos && g) { g.pts = [...(g.pts || []), pos].slice(-5); settings.gymGeo = true; saveSettings(); gymMsg = "Saved this place for " + g.name + "."; } else gymMsg = "Could not find you. Check Location above."; geoSt = ""; await geoRead(); render(); return; }
   if (act === "gymmain") { settings.gymMain = b.dataset.id; saveSettings(); render(); return; }
-  if (act === "gymaddme") { const nm = (($("meGym") || {}).value || "").trim(); if (!nm) { $("meGym")?.focus(); return; } addGym(nm, null); render(); return; }
+  if (act === "gymaddme") { const nm = cleanName(($("meGym") || {}).value); if (!nm) { $("meGym")?.focus(); return; } addGym(nm, null); render(); return; }
   if (act === "resume") { resumeSession(); render(); return; }
   if (act === "recgym") { recGym = b.dataset.v; render(); return; }
   if (act === "enjoy") { const e = b.closest(".enjoy"); enjoySet(+e.dataset.w, e.dataset.d, +b.dataset.v); e.outerHTML = enjoyRow(+e.dataset.w, e.dataset.d); haptic("tap"); return; }
@@ -6150,7 +6189,15 @@ document.addEventListener("change", async ev => {
   }
   // me
   if (el.dataset.set === "coach" || el.dataset.set === "coachOwn") { settings[el.dataset.set] = coachCode(el.value); saveSettings(); render(); demoLibLoad(true); return; }
-  if (el.dataset.set === "dob") { const a = ageAt(el.value); if (el.value && (a < AGE_MIN || a > 110)) { el.value = settings.dob || ""; return; } }   // a date that gives under 13 is not kept
+  if (el.dataset.set === "dob") { const v = el.value, a = ageAt(v), why = !v ? "" : new Date(v + "T00:00:00") > today0() ? "That date is in the future." : a < AGE_MIN ? `That gives an age of ${a}. The app is for ages ${AGE_MIN} and up.` : a > 110 ? "Check the year: that gives an age over 110." : "";
+    if (why) { el.value = settings.dob || ""; meMsg(el, why); return; } meMsg(el, ""); }   // a date that gives under 13 is not kept, and the reason shows
+  if (el.dataset.set === "name") { const v = cleanName(el.value); el.value = v; if (v === (settings.name || "")) return; settings.name = v; saveSettings(); return; }
+  if (el.dataset.set === "sheetId") { const v = sheetIdOf(el.value); if (!v) {   // a pasted sheet link gives its ID (sheetIdOf, setup); anything else is refused
+    el.value = settings.sheetId || ""; meMsg(el, "Paste the link of your Google Sheet, or the long code after /d/ in that link."); return; }
+    meMsg(el, ""); el.value = v; if (v === settings.sheetId) return;
+    if (queue.length) await flush().catch(() => false);   // changes for the old sheet go to the old sheet, never into the new one
+    if (queue.length) { if (!confirm(`${queue.length} change${queue.length === 1 ? " is" : "s are"} not in your old sheet yet. Delete ${queue.length === 1 ? "it" : "them"} and use the new sheet?`)) { el.value = settings.sheetId || ""; return; } queue.length = 0; ls.set("gl.queue", queue); }
+    settings.sheetId = v; saveSettings(); refresh(true); return; }
   if (el.dataset.set) { settings[el.dataset.set] = el.value.trim();
     if (el.dataset.set === "dob") ageGate();
     if (el.dataset.set === "dob" && u18() && (settings.goals || []).includes("fatloss")) { settings.goals = settings.goals.filter(g => g !== "fatloss"); if (!settings.goals.length) settings.goals = ["fitness"]; }   // under 18: no fat-loss goal (Fuel 24A.19)
@@ -6471,7 +6518,7 @@ function genericRows(files) {
 /* export: the Daily tab as one CSV file, a row a day, with the same column names the import reads back */
 function dailyCsv() {
   const cols = [...F.morning, ...F.training, ...F.day].filter(f => f.length > 1 && /^[A-Z]{1,2}$/.test(f[0])).map(f => [f[0], f[1] + (f[2] && !/[=,]/.test(f[2]) && f[2].length < 8 ? " (" + f[2] + ")" : "")]).concat([["AX", "Steps"]]);
-  const q = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') : v, lines = [["Date", ...cols.map(c => c[1])].map(q).join(",")];
+  const q = csvCell, lines = [["Date", ...cols.map(c => c[1])].map(q).join(",")];   // was: the closing quote was missing, so a comma in a note broke the rest of the file
   (D.daily || []).forEach((row, i) => { const vals = cols.map(c => String(dval(i, c[0]) ?? "")); if (vals.some(v => v !== "")) lines.push([isoOf(dateForIndex(i)), ...vals].map(q).join(",")); });
   return lines.join("\n");
 }
@@ -6482,7 +6529,8 @@ async function importWhoop(file, statusEl) {
   try {
     say("Reading…");
     let files = {};
-    if (/\.zip$/i.test(file.name)) { const ff = await loadFflate(); const z = ff.unzipSync(new Uint8Array(await file.arrayBuffer())); for (const [n, b] of Object.entries(z)) files[n.split("/").pop()] = ff.strFromU8(b); }
+    if (file.size > ZIP_MAX) { say(TOOBIG); return; }
+    if (/\.zip$/i.test(file.name)) { const ff = await loadFflate(); const z = unzipSafe(ff, new Uint8Array(await file.arrayBuffer())); for (const [n, b] of Object.entries(z)) files[n.split("/").pop()] = ff.strFromU8(b); }
     else files[file.name] = await file.text();
     let [map, brand] = wearRows(files), matched = ""; const data = []; let days = 0;
     if (!brand) { const g = genericRows(files); if (!Object.keys(g.out).length) { say("No columns found that the app can read. The file needs a date column and one of: sleep, HRV, resting heart rate, steps."); return; } map = g.out; brand = "File"; matched = " Matched: " + g.used.join("; ") + "."; }
@@ -6495,7 +6543,7 @@ async function importWhoop(file, statusEl) {
     const ok = await enqueue(data);
     say((ok ? `${brand}: ${data.length} values over ${days} day${days > 1 ? "s" : ""}.` : "Saved on this phone; it goes to the sheet when you are back online.") + matched);
     if (ok) refresh(false);
-  } catch (e) { say("Could not read that file. Use the zip or the CSV file from your wearable's data export."); }
+  } catch (e) { say(e && e.code === "toobig" ? TOOBIG : "Could not read that file. Use the zip or the CSV file from your wearable's data export."); }
 }
 document.addEventListener("change", ev => { if (ev.target.id === "whoopFile" && ev.target.files[0]) importWhoop(ev.target.files[0], $("whoopStatus")); });
 document.addEventListener("click", ev => {
@@ -6505,7 +6553,8 @@ document.addEventListener("click", ev => {
 
 /* SC23 export everything (Kyle 17 Dec 22:11 ✅). The sheet already holds the data; this adds what lives only on the phone
    and a file other apps import. Sets use the Strong CSV layout (Date, Workout Name, ... RPE), which Hevy also reads. */
-const csvCell = v => { const t = String(v ?? ""); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+// Me hunt 22 Dec: text that starts with = + - or @ runs as a formula when the file opens in Excel; a ' in front keeps it text
+const csvCell = v => { let t = String(v ?? ""); if (/^[\s\u00a0]*[=+\-@]|^[\t\r]/.test(t) && !/^[-+]?\d+(\.\d+)?$/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
 function setsCsv() {
   const out = [["Date", "Workout Name", "Duration", "Exercise Name", "Set Order", "Weight", "Reps", "Distance", "Seconds", "Notes", "Workout Notes", "RPE"]];
   const all = [...rows, ...(typeof hrows !== "undefined" ? hrows : [])].filter(y => y && y.s && loggedSets(y));
@@ -6536,7 +6585,7 @@ async function deleteAll() {
     if (ids.length) await api("POST", ":batchUpdate", { requests: ids.map(sheetId => ({ deleteSheet: { sheetId } })) }); } catch (_) {}
   const sid = settings.sheetId;
   alert("Done. Your training sheet is still in your Google Drive" + (sid ? " (docs.google.com/spreadsheets/d/" + sid + ")" : "") + ". Delete it there if you want it gone too.");
-  queue.length = 0; ls.set("gl.queue", queue); await signOutAll(); return true;
+  queue.length = 0; ls.set("gl.queue", queue); await signOutAll(true); return true;
 }
 /* ================= onboarding (first open after sign-in) =================
    One question per screen, so each answer feels like it counts. Answers stay on this phone (settings):
@@ -6819,6 +6868,7 @@ function histDate(s) {   // -> [yyyy-mm-dd, hh:mm] or null. Day-first for slashe
   return null;
 }
 const nz = v => { const n = num(v); return n == null ? "" : n; };
+const kgOfH = (w, unit) => SCI.test(String(w ?? "").trim()) ? NaN : kgOf(w, unit);   // History import: "1e9" as a weight drops the row (histOk), not a set with no weight
 const kgOf = (w, unit) => { const n = num(w); if (n == null) return ""; return Math.round((/lb/i.test(unit) ? n * LB : n) * 100) / 100; };
 // generic header names, lower case, without spaces or symbols
 const GEN = { date: /^(date|day|workoutdate|starttime|datetime|when)$/, ex: /^(exercise|exercisename|exercisetitle|movement|lift|name)$/, w: /^(weight|load|kg|weightkg|lbs|lb|weightlbs|weightlb|resistance)$/,
@@ -6831,7 +6881,7 @@ function histRows(text, unit) {   // -> {source, rows:[...HIST_HEAD order], err}
     const wk = H.find(h => /^weight_(kg|lbs?)$/.test(h)) || "weight_kg";
     for (const r of recs) { const d = histDate(r.start_time); if (!d || !r.exercise_title) continue;
       const ty = (r.set_type || "normal").toLowerCase();
-      out.push([d[0], d[1], "Hevy", r.title || "", r.exercise_title, (+r.set_index || 0) + 1, ty === "dropset" ? "drop" : ty, kgOf(r[wk], wk), nz(r.reps), nz(r.rpe), "", num(r.distance_km) || "", num(r.duration_seconds) || "", r.exercise_notes || "", ""]); }
+      out.push([d[0], d[1], "Hevy", r.title || "", r.exercise_title, (+r.set_index || 0) + 1, ty === "dropset" ? "drop" : ty, kgOfH(r[wk], wk), nz(r.reps), nz(r.rpe), "", num(r.distance_km) || "", num(r.duration_seconds) || "", r.exercise_notes || "", ""]); }
     return { source: "Hevy", rows: out };
   }
   if (has("Exercise Name") && has("Set Order") && has("Date")) {
@@ -6840,7 +6890,7 @@ function histRows(text, unit) {   // -> {source, rows:[...HIST_HEAD order], err}
       if (/^rest timer$/i.test(r["Exercise Name"]) || (!num(r.Reps) && !num(r.Weight) && !num(r.Seconds) && !num(r.Distance))) continue;
       const so = String(r["Set Order"] || "").trim(), key = r.Date + "|" + r["Exercise Name"]; n[key] = (n[key] || 0) + 1;
       const ty = /^w/i.test(so) ? "warmup" : /^d/i.test(so) ? "drop" : /^f/i.test(so) ? "failure" : "normal";
-      out.push([d[0], d[1], "Strong", r["Workout Name"] || "", r["Exercise Name"], num(so) || n[key], ty, kgOf(r.Weight, r["Weight Unit"] || unit), nz(r.Reps), nz(r.RPE), "", num(r.Distance) || "", num(r.Seconds) || "", r.Notes || "", ""]); }
+      out.push([d[0], d[1], "Strong", r["Workout Name"] || "", r["Exercise Name"], num(so) || n[key], ty, kgOfH(r.Weight, r["Weight Unit"] || unit), nz(r.Reps), nz(r.RPE), "", num(r.Distance) || "", num(r.Seconds) || "", r.Notes || "", ""]); }
     return { source: "Strong", rows: out };
   }
   return histGeneric(recs, H, unit, "Spreadsheet");
@@ -6853,7 +6903,7 @@ function histGeneric(recs, H, unit, label, key0) {
   const wu = key.w && /lb/i.test(key.w) ? "lb" : unit, n = {};
   for (const r of recs) { const d = histDate(r[key.date]); if (!d || !r[key.ex]) continue; const k2 = d[0] + "|" + r[key.ex]; n[k2] = (n[k2] || 0) + 1;
     const rir = key.rir ? nz(r[key.rir]) : "";
-    out.push([d[0], d[1], label, key.wo ? r[key.wo] : "", r[key.ex], key.set ? (num(r[key.set]) || n[k2]) : n[k2], "normal", key.w ? kgOf(r[key.w], wu) : "", nz(String(r[key.reps] ?? "").replace(/^\s*\d+\s*[x×]\s*/i, "")), key.rpe ? nz(r[key.rpe]) : "", rir, "", "", key.notes ? r[key.notes] : "", ""]); }
+    out.push([d[0], d[1], label, key.wo ? r[key.wo] : "", r[key.ex], key.set ? (num(r[key.set]) || n[k2]) : n[k2], "normal", key.w ? kgOfH(r[key.w], wu) : "", nz(String(r[key.reps] ?? "").replace(/^\s*\d+\s*[x×]\s*/i, "")), key.rpe ? nz(r[key.rpe]) : "", rir, "", "", key.notes ? r[key.notes] : "", ""]); }
   return { source: label, rows: out };
 }
 // Library match: shared words, and the kit (barbell, dumbbell, cable, machine, smith) must not clash
@@ -6869,6 +6919,20 @@ function libMatch(name) {
     if (sc > bs) { bs = sc; best = l; } }
   return bs >= 0.5 ? best : "";
 }
+/* Me hunt (Kyle 22 Dec): sets that cannot be real are left out of History: a date that does not exist (29 Feb 2026), before 1980
+   or after tomorrow, reps under 0 or over 1000 (2147483648 came through), a weight over 1500 kg ("1e9"). */
+const histOk = r => { const [y, mo, d] = String(r[0]).split("-").map(Number), dt = new Date(y, mo - 1, d), hi = today0(); hi.setDate(hi.getDate() + 1);
+  const n = (v, lo, up) => v === "" || v == null || (typeof v === "number" && v >= lo && v <= up);
+  return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d && y >= 1980 && dt <= hi && n(r[7], -500, 1500) && n(r[8], 0, 1000) && n(r[11], 0, 1e6) && n(r[12], 0, 1e6); };
+function histClean(rows) { rows.forEach(r => { if (!(r[9] === "" || (typeof r[9] === "number" && r[9] >= 0 && r[9] <= 10))) r[9] = ""; });   // a bad RPE ("8/10") is blanked; the set stays
+  const ok = rows.filter(histOk); return { rows: ok, dropped: rows.length - ok.length }; }
+/* Me hunt: a small zip can unpack to gigabytes (a zip bomb) and the phone runs out of memory. Each file and the total are
+   checked against the sizes in the zip before anything is unpacked. A real wearable or Excel export is far smaller. */
+const ZIP_MAX = 60e6;
+function unzipSafe(ff, buf) { let tot = 0, big = false;
+  const z = ff.unzipSync(buf, { filter: f => { tot += f.originalSize; if (f.originalSize > ZIP_MAX || tot > ZIP_MAX) big = true; return !big; } });
+  if (big) throw { code: "toobig" }; return z; }
+const TOOBIG = "That file is too big to read on the phone (over 60 MB). Export a shorter date range and try again.";
 let histMsg = "";
 async function importHistory(file) {
   const say = t => { histMsg = t; const el = $("histStatus"); if (el) el.textContent = t; };
@@ -6876,14 +6940,16 @@ async function importHistory(file) {
     say("Reading…");
     if (/\.(ods|numbers)$/i.test(file.name)) return say("The app cannot read that file type here. Save it as .xlsx or CSV and pick the new file, or pick it at setup in Google's window.");
     if (/\.xls$/i.test(file.name)) return say("That is an old Excel file (.xls). Open it in Excel, save it as .xlsx or CSV, and pick the new file.");
+    if (file.size > ZIP_MAX) return say(TOOBIG);
     const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
     const res = head[0] === 0x50 && head[1] === 0x4b ? await histXlsx(file) : histRows(await file.text(), settings.histUnit || "kg");
     if (res.err) return say(res.err);
     if (res.plan) { say(""); imp = { plan: res.plan, msg: "", file: file.name }; if (location.hash === "#plan/import") render(); else location.hash = "#plan/import"; return; }
-    if (!res.rows.length) return say("No sets found in that file.");
-    histLast = { rows: res.rows, source: res.source };
-    say(await saveHistory(res.rows, res.source, say));
-  } catch (e) { say(e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read that file. Save it as .xlsx or CSV and try again."); }
+    const cl = histClean(res.rows), left = cl.dropped ? ` ${cl.dropped} row${cl.dropped > 1 ? "s" : ""} with a date or number that cannot be real ${cl.dropped > 1 ? "were" : "was"} left out.` : "";
+    if (!cl.rows.length) return say("No sets found in that file." + left);
+    histLast = { rows: cl.rows, source: res.source };
+    say(await saveHistory(cl.rows, res.source, say) + left);
+  } catch (e) { say(e && e.code === "toobig" ? TOOBIG : e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read that file. Save it as .xlsx or CSV and try again."); }
   finally { if (histLast && route === "me") render(); }
 }
 /* An Excel file (.xlsx, .xlsm) read on the phone: every tab with a Date, Exercise and Reps header row gives sets. */
@@ -6910,7 +6976,7 @@ async function histXlsx(file) {
 }
 // .xlsx -> [{ name, rows: [[cell text]] }]. Dates come out as yyyy-mm-dd (hh:mm), as histDate reads them.
 async function xlsxTabs(file) {
-  const ff = await loadFflate(), z = ff.unzipSync(new Uint8Array(await file.arrayBuffer()));
+  const ff = await loadFflate(), z = unzipSafe(ff, new Uint8Array(await file.arrayBuffer()));
   const xml = n => z[n] ? new DOMParser().parseFromString(ff.strFromU8(z[n]), "application/xml") : null;
   const tags = (d, t) => d ? [...d.getElementsByTagNameNS("*", t)] : [], txt = el => tags(el, "t").map(t => t.textContent).join("");   // any prefix: <row> and <x:row>
   const ss = tags(xml("xl/sharedStrings.xml"), "si").map(txt), st = xml("xl/styles.xml"), fmt = {};
@@ -7554,7 +7620,7 @@ async function obFinish(quick) {
   if (!quick && (ob.gym || "").trim()) { const far = (ob.gymList || []).find(x => x.n.toLowerCase() === ob.gym.trim().toLowerCase() && x.d > GYM_R), g = addGym(ob.gym.trim(), far ? null : ob.gymPos || null); settings.gymMain = settings.gymMain || g.id; if (ob.gymPos) settings.gymGeo = true; saveSettings(); }   // a saved gym picked from afar keeps its own spot
   else if (!quick && OB.includes("gym")) { settings.gymSkip = "2999-12-31"; saveSettings(); }   // SP1: setup already asked; no gym = no second ask on Train (Me › Gyms adds one)
   if (!quick) {
-    settings.name = ob.name.trim() || settings.name; settings.height = String(Math.round(ob.hcm));
+    settings.name = cleanName(ob.name) || settings.name; settings.height = String(Math.round(ob.hcm));
     settings.units = { h: ob.hu, w: ob.wu }; settings.goals = ob.age < AGE_ADULT ? (ob.goals.filter(g => g !== "fatloss").length ? ob.goals.filter(g => g !== "fatloss") : ["fitness"]) : ob.goals;  settings.priority = ob.prio.slice();   // under 18: no fat-loss goal (Fuel 24A.19)
     if (!(ob.styles || []).length) ob.styles = [styleFromGoals(ob.goals)];   // an old draft or a skipped page
     settings.styles = ob.styles.filter(styleOf).slice(0, 2); if (ob.styles.some(s => STYLE_CARDIO[s]) || ob.cardio != null) settings.cardioPlan = ob.styles.some(s => STYLE_CARDIO[s]) || ob.cardio; else delete settings.cardioPlan;
