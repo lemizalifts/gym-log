@@ -4,9 +4,10 @@
    its own names in G: constants and functions as they are, and app.js `let` values as getters (G.D, G.rows, G.plLift ...),
    so a value app.js changes later is read fresh. Write new Progress code here only if it uses no new app.js name,
    or add that name to progLoad in app.js. */
+window.GN_PROG_V = "1.276.7";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PROG = G => {
 "use strict";
-const { BENCH_TNG, COMP_LV, DAYI, illDay, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plN25, plOdds, plPeak, plStyleK, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, wUnit } = G;
+const { BENCH_TNG, COMP_LV, DAYI, dayOff, wkDayNames, illDay, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plN25, plOdds, plPeak, plStyleK, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, wUnit } = G;
 /* ===== D37 (Kyle 18 Dec 23:12: D30 v2 "Yes, build all 14"): 14 review cards under the Sunday review, phone and PC, from real data.
    RI1 week report, RI2 next week's loads (coach()), RI3 recovery trend (own normal = baseStat band), RI4 food week, RI5 planned
    sessions done (reason kept in settings.rvMiss; never a count of misses), RI6 pain check (log pain flags + Worst joint pain), RI7 deload check (the R7 signs, not a
@@ -33,12 +34,12 @@ const riKpi = list => `<div class="rikpi">${list.map(([a, b, c, cl]) => `<div><s
 const RI_DAYS = ["D1", "D2", "D3", "D4", "D5", "D6"];
 function riWeekStats(w) {
   const ds = RI_DAYS.filter(d => dayRows(w, d).length), wr = G.rows.filter(x => x.week === w), per = [0, 0, 0, 0, 0, 0, 0];
-  ds.forEach(d => { per[DAYI[d]] += dayRows(w, d).reduce((a, x) => a + (num(x.hard) || 0), 0); });
+  ds.forEach(d => { per[dayOff(d)] += dayRows(w, d).reduce((a, x) => a + (num(x.hard) || 0), 0); });
   return { n: ds.length, done: ds.filter(d => dayRows(w, d).some(loggedSets)).length, hard: wr.reduce((a, x) => a + (num(x.hard) || 0), 0), pr: wr.filter(x => loggedSets(x) && isPR(x)).length, per, bw: num(rv(w, RV.bw)) };
 }
 function riCards(w) {
   if (!G.D || w < 1) return [];
-  const out = [], t0 = dailyIndexFor(today0()), i0 = riI0(w), dayIs = k => i0 + k, past = k => dayIs(k) <= t0;
+  const out = [], t0 = dailyIndexFor(today0()), i0 = riI0(w), dayIs = k => i0 + k, past = k => dayIs(k) <= t0, RI_WD = wkDayNames();   // the block week starts on their first session day
   const safe = (k, f) => { try { const h = f(); if (h) out.push(h); } catch (e) { console.warn("review card " + k, e); } };
   // RI1 week report
   safe(1, () => { const a = riWeekStats(w), b = w > 1 ? riWeekStats(w - 1) : null, d = (x, y) => b ? (x === y ? "same" : riSign(x - y, 0)) : "";
@@ -70,16 +71,16 @@ function riCards(w) {
   // done, never a count of misses and never the word "missed". An open past day keeps its reason chips (they feed A7); "Not well" and
   // an I feel ill day leave the target, as in the weeks-on-target run. No red: an open day is a plain dashed outline.
   safe(5, () => { const why = settings.rvMiss || {}, any = G.rows.some(x => x.week >= 1 && loggedSets(x)), planned = RI_DAYS.filter(d => dayRows(w, d).length);
-    const isDone = d => dayRows(w, d).some(loggedSets), open = !any ? [] : planned.filter(d => past(DAYI[d]) && dayIs(DAYI[d]) < t0 && !isDone(d) && !isDl(w));
-    const off = d => !isDone(d) && (why[w + "|" + d] === "ill" || illDay(dayIs(DAYI[d]))), n = planned.filter(d => !off(d)).length, done = planned.filter(isDone).length;
-    const st = k => { const d = RI_DAYS.find(z => DAYI[z] === k); if (!d || !dayRows(w, d).length) return "rest"; if (isDone(d)) return "done"; return open.includes(d) ? "open" : ""; };
+    const isDone = d => dayRows(w, d).some(loggedSets), open = !any ? [] : planned.filter(d => past(dayOff(d)) && dayIs(dayOff(d)) < t0 && !isDone(d) && !isDl(w));
+    const off = d => !isDone(d) && (why[w + "|" + d] === "ill" || illDay(dayIs(dayOff(d)))), n = planned.filter(d => !off(d)).length, done = planned.filter(isDone).length;
+    const st = k => { const d = RI_DAYS.find(z => dayOff(z) === k); if (!d || !dayRows(w, d).length) return "rest"; if (isDone(d)) return "done"; return open.includes(d) ? "open" : ""; };
     const strip = `<div class="riweek">${RI_WD.map((nm, k) => `<span class="${st(k)}">${nm}</span>`).join("")}</div>`;
     const head = !any ? "Your planned sessions show here once you log the first one." : `${done} of ${n} planned ${n === 1 ? "session" : "sessions"} done this week.`;
     return riCard(5, "Planned sessions", head, open.map(d => { const k = w + "|" + d, nm = String(G.sessNames[d] || d).split(" - ")[0];
-      return `<div class="rimiss"><div><b>${RI_WD[DAYI[d]]} · ${esc(nm)}</b><span>Not logged. Tap what got in the way. It is kept with this week's review.</span></div><div class="richips">${[["busy", "Busy"], ["tired", "Tired"], ["ill", "Not well"], ["travel", "Travel"], ["other", "Other"]].map(([v, l]) => `<button type="button" data-rimiss="${esc(k)}" data-v="${v}" class="${why[k] === v ? "on" : ""}" aria-pressed="${why[k] === v}">${l}</button>`).join("")}</div></div>`; }).join("") + strip); });
+      return `<div class="rimiss"><div><b>${RI_WD[dayOff(d)]} · ${esc(nm)}</b><span>Not logged. Tap what got in the way. It is kept with this week's review.</span></div><div class="richips">${[["busy", "Busy"], ["tired", "Tired"], ["ill", "Not well"], ["travel", "Travel"], ["other", "Other"]].map(([v, l]) => `<button type="button" data-rimiss="${esc(k)}" data-v="${v}" class="${why[k] === v ? "on" : ""}" aria-pressed="${why[k] === v}">${l}</button>`).join("")}</div></div>`; }).join("") + strip); });
   // RI6 pain check
   safe(6, () => { const hits = [], side = { l: "left", r: "right", b: "both sides" };
-    for (const d of RI_DAYS) for (const x of dayRows(w, d)) { const m = String(x.flag || "").match(/\bP(\d+)(?:@([\w-]+))?/); if (!m || +m[1] < 1) continue; const [loc, sd] = (m[2] || "").split("-"); hits.push({ v: +m[1], loc, sd, n: nice(x.plain), day: RI_WD[DAYI[d]] }); }
+    for (const d of RI_DAYS) for (const x of dayRows(w, d)) { const m = String(x.flag || "").match(/\bP(\d+)(?:@([\w-]+))?/); if (!m || +m[1] < 1) continue; const [loc, sd] = (m[2] || "").split("-"); hits.push({ v: +m[1], loc, sd, n: nice(x.plain), day: RI_WD[dayOff(d)] }); }
     let jp = null, jd = ""; for (let k = 0; k < 7; k++) { const v = past(k) ? num(dval(dayIs(k), "BF")) : null; if (v != null && v > 0 && (jp == null || v > jp)) { jp = v; jd = RI_WD[k]; } }
     if (!hits.length && jp == null) return riCard(6, "Pain check", "", `<p class="rif">No pain was logged this week.</p>`);
     hits.sort((a, b) => b.v - a.v); const top = hits[0], MAP = { shoulder: "Shoulders", elbow: "Triceps", wrist: "Forearms", neck: "Neck", back: "Lower back", hip: "Glutes", knee: "Quads" }, g = top && MAP[top.loc];
@@ -96,7 +97,7 @@ function riCards(w) {
       <p class="rif">${sug && sug.on ? `A deload is set for week ${sug.on}.` : sug ? `A deload is suggested for week ${sug.next}. Answer it in the Sunday review above.` : `No deload is suggested this week.`}${nxt && !(sug && (sug.on || sug.next) === nxt) ? ` Your next planned deload is week ${nxt}.` : ""}</p></div></div>`); });
   // RI8 goal progress
   safe(8, () => { const P = plData(), M = plMeet(), cfg = plCfg(), sw = num(tgt("Start bodyweight")), bw = num(dval(Math.min(t0, i0 + 6), "J")) ?? num(rv(w, RV.bw)), list = [];
-    if (bw != null && !calmMode()) list.push(`<div><span>Bodyweight</span><div class="rinb">${sw != null ? `Start ${fmtKg(sw)} kg · ${riSign(bw - sw)} kg` : ""}</div><b>${fmtKg(bw)} kg</b></div>`);
+    if (bw != null && !calmMode()) list.push(`<div><span>Body weight</span><div class="rinb">${sw != null ? `Start ${fmtKg(sw)} kg · ${riSign(bw - sw)} kg` : ""}</div><b>${fmtKg(bw)} kg</b></div>`);
     for (const k of PL_KEYS) { const o = P[k]; if (!o) continue; const g = plGoal(o), p = Math.min(1, o.e1 / g); list.push(`<div><span>${PL_NAME[k]}</span><div class="ribar"><i style="width:${(p * 100).toFixed(1)}%"></i></div><b>${plKg(o.e1)} of ${plKg(g)} kg</b></div>`); }
     if (!list.length && !M) return "";
     return riCard(8, "Goal progress", P.squat || P.bench || P.deadlift ? "Estimated max against your goal for each lift." : "", `<div class="rigoal">${list.join("")}</div>${M ? `<div class="rimeet"><b>${esc(cfg.name || "Your meet")}${cfg.fed ? " · " + esc(cfg.fed) : ""}</b><span>${M.date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · ${M.weeks} ${M.weeks === 1 ? "week" : "weeks"} left</span></div>` : `<p class="rif"><a href="#progress/pl">Add a meet in SBD</a></p>`}`); });
@@ -105,7 +106,7 @@ function riCards(w) {
     return riCard(9, "Block progress", `Week ${w} of ${N}.`, `<div class="riblock" style="--n:${N}">${(bw => [...Array(N)].map((_, k) => { const v = k + 1; return `<span class="${v < w ? "done" : v === w ? "now" : ""}${isDl(v) ? " dl" : ""}${v === bw ? " mo-best" : ""}">${v === bw ? MO_CROWN : ""}W${v}${isDl(v) ? "<small>deload</small>" : ""}</span>`; }).join(""))(moBestWk(w))}</div><p class="rif">${moBestWk(w) ? `The crown marks week ${moBestWk(w)}, the week with the most hard sets so far. ` : ""}${left > 0 ? `${left} ${left === 1 ? "week" : "weeks"} left in this block.` : "This is the last week of the block."}${dls.length ? ` Week ${dls[0]} is a deload week.` : ""}</p>`); });
   // RI10 focus for next week
   // Kyle 21 Dec: each weekly goal is a mission name and one exact line. The saved value stays the old text (rvMission reads both). No own-goal box (Kyle 21 Dec, Feedback); an own goal saved before stays on Today until a tile is picked.
-  safe(10, () => { const cur = (settings.rvFocus || {})[w], cp = cur && !(/^mf:/.test(cur) && !rvOk(cur.slice(3))) ? rvMissionNow(cur, w) : "", now = cp ? `<p class="rif">Mission for week ${w}, ${esc(rvMission(cur)[0])}: ${esc(cp)}</p>` : "";
+  safe(10, () => { const cur = (settings.rvFocus || {})[w], cp = rvShow(cur) ? rvMissionNow(cur, w) : "", now = cp ? `<p class="rif">Mission for week ${w}, ${esc(rvMission(cur)[0])}: ${esc(cp)}</p>` : "";
     if (riI0(w + 1) <= t0) return now ? riCard(10, "Mission", "", now) : "";   // #315: the next week has started, so no mission is picked for it here
     const f = (settings.rvFocus || {})[w + 1] || "", pt = num(tgt("Protein target")), opts = [pt ? `Protein: ${riNf(pt)} g a day` : "Protein every day", "Sleep 7 hours or more", "Log every set", "8,000 steps a day", ...(calmMode() ? [] : ["Weigh in every morning"]), ...rvExtra()], fm = f && rvMission(f);
     if (/^mf:/.test(f) && !opts.includes(f) && rvOk(f.slice(3))) opts.push(f);   // a saved mission stays a tile after a goal change
@@ -126,7 +127,7 @@ function riCards(w) {
     const ws = []; for (let v = w; v >= 1; v--) { if (dateForIndex(riI0(v) + 6).getMonth() !== sun.getMonth()) break; ws.unshift(v); }
     const S = ws.map(riWeekStats), sum = f => S.reduce((a, s) => a + f(s), 0), bws = ws.map(v => num(rv(v, RV.bw))), bv = bws.filter(v => v != null), mon = sun.toLocaleDateString("en-GB", { month: "long" });
     return riCard(13, "Month review", `${mon}: weeks ${ws[0]} to ${ws[ws.length - 1]}.`, riKpi([["Sessions", `${sum(s => s.done)} of ${sum(s => s.n)}`], ["New bests", sum(s => s.pr)], ["Hard sets", riNf(sum(s => s.hard))], ...(calmMode() ? [] : [["Bodyweight", bv.length > 1 ? riSign(bv[bv.length - 1] - bv[0]) + " kg" : bv.length ? fmtKg(bv[0]) + " kg" : "–"]])])
-      + (bv.length > 1 && !calmMode() ? riLine(bws, null, ws.map(v => "W" + v), "kg") + `<p class="rif">Weekly average bodyweight, ${mon}.</p>` : "")); });
+      + (bv.length > 1 && !calmMode() ? riLine(bws, null, ws.map(v => "W" + v), "kg") + `<p class="rif">Weekly average body weight, ${mon}.</p>` : "")); });
   // RI14 past reviews
   safe(14, () => { const G = reviewGroups(), li = [];
     for (let v = w - 1; v >= 1 && li.length < 6; v--) { const ds = G.map(([g, , dec]) => [g, rv(v, dec)]).filter(([, d]) => d), note = rv(v, "BP"); if (!ds.length && !note) continue;

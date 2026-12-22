@@ -11,7 +11,7 @@ const scan = async h => { const out = {};
     await h.page.evaluate(r => location.hash = "#" + r, r); await h.page.waitForTimeout(600);
     out[r] = await h.page.evaluate(src => { document.querySelectorAll("#view details").forEach(d => d.open = true);
       document.querySelectorAll("#view .pnotes").forEach(e => e.style.display = "none");   /* patch notes describe app changes, not the user's body or food */ const rx = new RegExp(src, "i");
-      return document.querySelector("#view").innerText.split("\n").filter(l => rx.test(l) && !/Hide weight and calories|Hides body weight|hidden by Hide weight|× bodyweight|^Bodyweight$|Bodyweight \/ assisted|FIRST \d+ KG/i.test(l)).slice(0, 6); }, BODY.source);
+      return document.querySelector("#view").innerText.split("\n").filter(l => rx.test(l) && !/Hide weight and calories|Hides body weight|hidden by Hide weight|× body ?weight|^Bodyweight$|Bodyweight \/ assisted|FIRST \d+ KG/i.test(l)).slice(0, 6); }, BODY.source);
   } return out; };
 const seed = h => h.ev(`(() => { const t = dailyIndexFor(today0()); for (let i = Math.max(0, t - 13); i <= t; i++) { const r = D.daily[i]; if (!r) continue; r[colIdx("K")] = 2100; r[colIdx("L")] = 120; r[colIdx("I")] = 60 + (i % 3) * 0.4; } render(); return 1; })()`);   // calories and weigh-ins logged, so the charts that use them would draw
 const boxes = h => h.ev(`(() => { location.hash = "#today"; render(); document.querySelectorAll("details.sec").forEach(d => d.open = true); return ["I", "K", "S", "Q"].filter(c => document.querySelector('#view [data-col="' + c + '"]')); })()`);

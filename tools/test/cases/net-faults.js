@@ -32,6 +32,14 @@ const first = async h => { const i = await h.ev('rows.indexOf(dayRows(week, day)
     await h.ev('openFeedback()'); await wait(300); await h.page.fill('#fbtext', 'refused note'); await h.page.evaluate(() => document.querySelector('[data-act=fbsend]').click()); await wait(9000);
     check('a refused feedback note is sent once, not retried while the app is open', n === 1, n);
     await h.browser.close(); }
+  // the owner's form copy of a note: exactly once, for a friend whose sheet gave no answer and for an owner whose sheet refused
+  for (const [who, mode, st] of [['friend, no signal', 'own', 0], ['owner, refused', 'linked', 400]]) {
+    const S = sheet(); const h = await netOpen(S, { now: '2026-12-14T09:00:00', hash: '#today', settings: { sheetMode: mode } }); await wait(1500);
+    let form = 0, down = !st; await h.page.route(/formResponse/, r => { if (down) return r.abort(); form++; r.fulfill({ status: 200, body: '' }); });
+    if (st) await h.page.route(/:append/, r => r.fulfill({ status: st, contentType: 'application/json', body: '{"error":{"message":"no"}}' })); else S.net.offline = true;
+    await h.ev('openFeedback()'); await wait(300); await h.page.fill('#fbtext', 'form note'); await h.page.evaluate(() => document.querySelector('[data-act=fbsend]').click()); await wait(1500);
+    const held = await h.ev('ls.get("gl.formq", []).length'); down = false; S.net.offline = false; await h.ev('fbFlush().then(() => formFeedback())'); await wait(4000);
+    check(`the form copy of a note goes once (${who})`, form === 1 && held === 1, { form, held }); await h.browser.close(); }
   // T39: the app opens behind a Wi-Fi login page: no raw parser error on the screen
   { const S = sheet(); S.net.portal = true; const h = await netOpen(S, { now: '2026-12-14T09:00:00', hash: '#today' }); await wait(2500);
     const b = await banner(h);

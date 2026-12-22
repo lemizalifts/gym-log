@@ -8,7 +8,7 @@ const mut = D => D.daily.forEach((r, i) => { if (i < 27) { while (r.length < 60)
   check('training load and recovery shows', t.includes('Training load and recovery'), t);
   check('sleep and HRV shows', t.includes('Sleep and HRV'), t);
   check('food against target shows', t.includes('Food against target'), t);
-  check('sleep average in Health trends is a number', await h.page.evaluate(() => !/NaN/.test(document.getElementById('view').textContent)));
+  check('sleep average in Recovery trends is a number', await h.page.evaluate(() => !/NaN/.test(document.getElementById('view').textContent)));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   const e = await open({ hash: '#progress/body', mut: D => D.daily.forEach(r => { r[8] = ''; r[9] = ''; }) });
   check('with no data the new chart cards stay hidden', await e.page.evaluate(() => !document.querySelector('.dych')));

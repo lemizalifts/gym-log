@@ -12,7 +12,7 @@ const { open, check } = require('../lib.js');
   check('no trend chart', await h.page.evaluate(() => !document.querySelector('.dkc svg polyline, .dkc .trend')));
   await h.page.setViewportSize({ width: 1440, height: 900 }); await h.page.waitForTimeout(700);
   const wb = await h.page.evaluate(() => ({ heads: [...document.querySelectorAll('.pgday:not(.shut) th')].slice(0, 9).map(e => e.textContent), tools: getComputedStyle(document.querySelector('.pgtools')).display }));
-  check('web shows Muscles, Rest and Best e1RM columns', ['Muscles', 'Rest', 'Best e1RM', 'Next target'].every(t => wb.heads.includes(t)), wb);
+  check('web shows Muscles, Rest and Best estimated max columns', ['Muscles', 'Rest', 'Best estimated max', 'Next target'].every(t => wb.heads.includes(t)), wb);
   await h.page.evaluate(() => document.querySelector('[data-pgall="open"]').click()); await h.page.waitForTimeout(200);
   check('Open all opens every day', (await st()).every(x => x[0] === '1'));
   await h.page.evaluate(() => document.querySelector('[data-pgall="today"]').click()); await h.page.waitForTimeout(200);
