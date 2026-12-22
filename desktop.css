@@ -271,7 +271,7 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 @keyframes obpLeave{to{opacity:0;transform:translateY(-18px)}}
 @keyframes obpLeaveB{to{opacity:0;transform:translateY(18px)}}
 .obpc .op-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 28px;align-items:start}
-.obpc .op-row2:has(>.op-fld[hidden]){grid-template-columns:minmax(0,1fr)}   /* PC hunt 22 Dec: with one field hidden, birth date got half the row and its year box was cut to "19" */
+.obpc .op-row2:has([data-tn=by]){grid-template-columns:minmax(0,1fr)}   /* PC hunt 22 Dec: birth date got half the row and its year box was cut to "19" */
 .obpc .op-fld{display:flex;flex-direction:column;gap:10px}
 .obpc .op-fld>label{font:600 11px/1.4 Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
 .obpc .op-nudge{margin-left:8px;color:var(--o);letter-spacing:.04em;text-transform:none;font-size:12px}
@@ -283,8 +283,8 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 .obpc .op-opt b{display:block;font-size:15px}.obpc .op-opt span{display:block;font-size:12.5px;color:var(--mut)}
 .obpc .op-opt.on{border-color:var(--o);background:var(--tint)}.obpc .op-opt:active{transform:scale(.97)}
 .obpc .op-sug{display:inline-block;font:600 10px/1 Inter;letter-spacing:.08em;text-transform:uppercase;color:var(--o);margin-bottom:4px;font-style:normal}
-.obpc .op-tns{display:flex;flex-wrap:wrap;gap:10px}.obpc .op-tn{display:flex;flex:none;align-items:center;gap:8px}
-.obpc .op-tn input{width:92px;flex:none;font:700 26px/1 "Barlow Condensed",sans-serif;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.obpc .op-tns{display:flex;gap:10px}.obpc .op-tn{display:flex;align-items:center;gap:8px}
+.obpc .op-tn input{width:92px;font:700 26px/1 "Barlow Condensed",sans-serif;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 .obpc .op-tn input:focus-visible{outline:none;border-color:var(--o)}.obpc .op-tn i{font-style:normal;color:var(--mut);font-size:14px}.obpc .op-tns.bad input:invalid{border-color:#FF2E7E}
 .obpc .op-seg{display:inline-flex;background:var(--soft);border-radius:10px;padding:4px;gap:2px;position:relative;margin-left:8px;vertical-align:middle;text-transform:none;letter-spacing:0}
 .obpc .op-seg button{position:relative;z-index:1;border:0;background:none;padding:7px 14px;border-radius:8px;font:600 13px Inter;color:var(--ink)}

@@ -74,6 +74,10 @@ const base = { now: "2027-01-06T09:00:00", token: true, mut };
     await h.page.evaluate(() => [...document.querySelectorAll("#onboard button")].find(b => /let's go/i.test(b.textContent))?.click()); await wait(900);
     const bx = await h.page.evaluate(() => [...document.querySelectorAll('#onboard [data-tn="bd"], #onboard [data-tn="bm"], #onboard [data-tn="by"]')].map(i => ({ w: Math.round(i.getBoundingClientRect().width), top: Math.round(i.getBoundingClientRect().top) })));
     check(`6 PC setup at ${vp[0]} px: day, month and year boxes 92 px wide on one row`, bx.length === 3 && bx.every(b => b.w >= 90) && new Set(bx.map(b => b.top)).size === 1, bx);
+    // the standards field shows for nonbinary: the row must still hold all three boxes (CI review)
+    await h.page.click('#onboard [data-pk=gender][data-v=nonbinary]').catch(() => {}); await wait(300);
+    const nb = await h.page.evaluate(() => [...document.querySelectorAll('#onboard [data-tn="bd"], #onboard [data-tn="bm"], #onboard [data-tn="by"]')].map(i => ({ w: Math.round(i.getBoundingClientRect().width), top: Math.round(i.getBoundingClientRect().top) })));
+    check(`6 PC setup at ${vp[0]} px, nonbinary: birth date boxes still 92 px on one row`, nb.length === 3 && nb.every(b => b.w >= 90) && new Set(nb.map(b => b.top)).size === 1, nb);
     await h.browser.close();
   }
   // 7 PC setup in a 1366 x 650 window, page 3 (goals) is taller than the window: the wheel brings Continue into view
@@ -89,7 +93,7 @@ const base = { now: "2027-01-06T09:00:00", token: true, mut };
   const wide = [];
   for (const r of ["train", "progress", "progress/strength", "plan/program"]) {
     await h.page.evaluate(r => { location.hash = "#" + r; }, r); await wait(900);
-    wide.push(...(await h.page.evaluate(r => [...document.querySelectorAll("#view>*")].filter(e => e.offsetWidth > 660 && !/deck|dkpick|tline/.test(e.className)).map(e => r + " " + (e.id || e.className) + " " + e.offsetWidth), r)));
+    wide.push(...(await h.page.evaluate(r => [...document.querySelectorAll("#view>*")].filter(e => e.offsetWidth > (document.querySelector("#view .card")?.offsetWidth || 640) + 2 && !/deck|dkpick|tline/.test(e.className)).map(e => r + " " + (e.id || e.className) + " " + e.offsetWidth), r)));
   }
   check("8 a 1024 px window: Train, Progress and Program blocks are no wider than the cards", !wide.length, wide);
   check("no page errors", !h.errs.length, h.errs);
