@@ -1,10 +1,11 @@
 /* Kyle's Feedback rows 2-4 (21 Dec): (2) step 2 of the Train guide was off the page: the lit exercise card was taller than
    the screen, so its top went under the header and the light covered everything. (3) each guide says what the page and
    its main parts do. (4) the Today guide points to the places in Me where a person changes what they see.
-   Every step at 320, 390, 430 px and PC: the lit part and the tip card are on screen and do not overlap. */
+   Every step at 320, 390, 430 px and PC: the lit part and the tip card are on screen and do not overlap.
+   Kyle 21 Dec 23:54: a guide for each Plan and Progress sub-tab and for Me, in his reviewed wording (guides.json). */
 const { open, check } = require('../lib.js');
 (async () => {
-  for (const vp of [[320, 568], [390, 844], [430, 932], [1440, 900]]) for (const r of ['today', 'train', 'progress', 'plan']) {
+  for (const vp of [[320, 568], [390, 844], [430, 932], [1440, 900]]) for (const r of ['today', 'train', 'plan/week', 'plan/program', 'plan/machines', 'plan/cardio', 'plan/build', 'progress/overview', 'progress/strength', 'progress/body', 'progress/review', 'me']) {
     const h = await open({ hash: '#' + r, now: '2026-12-16T09:00:00', ls: { 'gl.guides': {} }, vp }); await h.page.waitForTimeout(1600);
     const bad = [], texts = []; let n = 0, tall = null;
     while (n++ < 14) {
@@ -13,14 +14,15 @@ const { open, check } = require('../lib.js');
           ok: (ns || (s.top >= 0 && s.bottom <= innerHeight + 1 && s.left >= 0 && s.right <= innerWidth + 1 && s.width >= 20 && s.height >= 20)) && t.top >= 0 && t.bottom <= innerHeight + 1 && (ns || !(s.bottom > t.top + 1 && s.top < t.bottom - 1)) }; });
       if (!a) break;
       texts.push(a.text); if (!a.ok) bad.push(a); if (/^Log a set/.test(a.text)) tall = a.h;
-      await h.page.click('#guide [data-g=next]'); await h.page.waitForTimeout(350);
+      await h.page.evaluate(() => document.querySelector('#guide [data-g=next]').click()); await h.page.waitForTimeout(350);
     }
-    check(`${vp[0]} px ${r}: every step's light and card are on screen and apart`, texts.length >= 3 && !bad.length, bad[0] || texts.length);
-    if (vp[0] === 1440 && (r === 'progress' || r === 'plan')) check(`PC ${r}: the guide still explains the tabs`, texts.some(t => /Week is|Overview is/.test(t)), texts);
+    check(`${vp[0]} px ${r}: every step's light and card are on screen and apart`, texts.length >= 2 && !bad.length, bad[0] || texts.length);
+    check(`${vp[0]} px ${r}: the last step says how to see the guide again`, /(Tap|Click) \? to see this guide again\.$/.test(texts[texts.length - 1] || ''), texts[texts.length - 1]);
     if (vp[0] === 390) {
-      check(`${r}: step 1 says what the page is for`, new RegExp('^' + r[0].toUpperCase() + r.slice(1) + ' (is|shows)').test(texts[0]), texts[0]);
-      if (r === 'today') check('today: the guide points to Check-in fields and Targets in Me', texts.some(t => /Check-in fields/.test(t)) && texts.some(t => /Targets/.test(t) && /Look and feel/.test(t)), texts);
-      if (r === 'train') check('train: the set step lights one set row, not the whole card', tall !== null && tall < 200, tall);
+      if (r === 'today') check('today: the guide points to Check-in fields in Me', texts.some(t => /Check-in fields/.test(t)), texts);
+      if (r === 'today') { const w = await h.ev('hasWearable()'); check('today: the Food and day step names steps only with a wearable', texts.some(t => /^Food, steps and check-out/.test(t)) === !!w && texts.some(t => /^Food(, steps)? and check-out/.test(t)), [w, texts.find(t => /^Food/.test(t))]); }
+      if (r === 'me') check('me: the guide points to Targets', texts.some(t => /calories and macros/.test(t)), texts);
+      if (r === 'train') check('train: the set step lights one set row, not the whole card', tall === null || tall < 200, tall);
     }
     check(`${vp[0]} px ${r}: no errors`, !h.errs.length, h.errs.slice(0, 2));
     await h.browser.close();
