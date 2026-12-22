@@ -2572,7 +2572,10 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .tc .cprev .last{margin:0;font-size:13px;line-height:1.4}.tc .cprev .wu{margin:0;padding:0;border:0;font-size:13px;line-height:1.4}.tc .cprev .wud[open]{flex-basis:100%}
 .tc .load{flex-wrap:wrap;margin:8px 0 4px;gap:7px}.tc .load.held{margin-top:20px}.tc .plates{margin-top:7px}
 .tc .lbx{flex:1;min-width:0;line-height:1.2}.tc .lbx>label,.tc .lbx .ldlbl{width:auto;text-align:left}.tc .lbx .eqbox.eqset:not([open]){margin-top:1px}.tc .lbx .eqbox.eqset:not([open])>summary{display:block;padding:0}.tc .lbx .eqbox.eqset:not([open])>summary span{white-space:normal;line-height:1.2}.tc .lbx .eqbox.eqset:not([open])>summary::after{margin-left:3px}
-.tc .lbx summary,.tc .tl summary,.tc .coach .evchip{position:relative;z-index:1}.tc .heldtag{pointer-events:none}
+.tc .lbx summary,.tc .coach .evchip{position:relative;z-index:1}
+/* 44 px taps for two close lines: "Load" reaches up into the gap, the equipment line reaches down over the column names */
+html:not(.dsk) .tc .lbx .ldlbl{padding-top:27px;margin-top:-27px}html:not(.dsk) .tc .lbx .eqset:not([open])>summary::before{content:"";position:absolute;inset:0 0 -25px}
+html:not(.dsk) .tc .tl summary{min-height:44px}html:not(.dsk) .tc .tl .mach{min-height:44px}.tc .heldtag{pointer-events:none}
 .tc .lbx:has(.eqbox[open]){flex-basis:100%}
 .tc .sh{padding-top:0}
 .tc .tools{margin:12px 0 4px;padding-top:6px;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent)}

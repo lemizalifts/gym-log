@@ -15,7 +15,7 @@ const LONG = "Side-lying hip abduction (slight internal rotation, forward roll)"
     if (o.some(v => v == null) || o.some((v, k) => k && v < o[k - 1])) bad.push([d, i, o]);
     const second = await ev(`slides(dayRows(2, day)).some(g => g.indexOf(dayRows(2, day)[${i}]) > 0)`), gap = await page.evaluate(r => { scrollTo(0, 0); const s = document.querySelector(`.card[data-r="${r}"] .save`).getBoundingClientRect(); return innerHeight - 58 - s.bottom; }, row);
     // the equipment and cue lines take their own taps, corner to corner (their neighbours have invisible 44 px hit areas)
-    stolen.push(...await page.evaluate(r => [...document.querySelectorAll(`.card[data-r="${r}"] :is(.lbx,.tl) summary`)].flatMap(e => { e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); return !b.height ? [] : [[b.left + 4, b.top + 2], [b.left + 4, b.bottom - 2]].map(p => document.elementFromPoint(...p)).filter(h => !h || !e.contains(h)).map(h => r + " " + e.innerText.slice(0, 20) + " < " + (h && (h.dataset.a || h.className))); }), row));
+    stolen.push(...await page.evaluate(r => [...document.querySelectorAll(`.card[data-r="${r}"] :is(.lbx,.tl,.cprev) summary`)].flatMap(e => { e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); return !b.height ? [] : [[b.left + 4, b.top + 2], [b.left + 4, b.bottom - 2]].map(p => document.elementFromPoint(...p)).filter(h => !h || !e.contains(h)).map(h => r + " " + e.innerText.slice(0, 20) + " < " + (h && (h.dataset.a || h.className))); }), row));
     if (!second && gap < 0) hid.push([d, i, Math.round(gap)]);
   }
   check("every card: name, plan line, tags, coach box with last week, Save, tools, in this order", !bad.length, bad.slice(0, 3));
