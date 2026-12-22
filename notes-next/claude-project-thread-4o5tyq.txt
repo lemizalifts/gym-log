@@ -1,1 +1,0 @@
-Food, weight and height boxes read 2,000, 1,80, 5'11" and "176 lb" the way you meant them, and refuse typos such as -500 kcal or 800 kg.

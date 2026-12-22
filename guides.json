@@ -1,39 +1,111 @@
 {
  "today": [
-  [null, "Today is your day, from morning to night: today's session and your check-ins. Each part fills in as you go."],
-  [".plancard, .tnode.c-session", "This is today's session. Tap it, or the Train tab, to start. Each set you log saves to your sheet."],
-  [".tnode[data-node=\"morning\"] details.sec, details.sec[data-sec=\"morning\"], .tnode.c-morning", "Morning: answer these after you wake. Your sleep and how you feel change the coach's advice for today."],
-  [".tnode.c-training", "Training: your session and its numbers fill in here as you log."],
-  [".tnode[data-node=\"day\"] details.sec, details.sec[data-sec=\"day\"], .tnode.c-day", "Food and day: fill this in before bed. Food, steps and how the day went."],
-  ["#top .avatar", "Today is yours to change. Want to track more, or less? Tap here, then Check-in fields, and turn each box on or off."],
-  ["#top .avatar", "Also in there: Targets for calories and protein, Profile and goals for your goals and body, Wearable to add a watch, and Look and feel for colours and dark mode."],
-  ["#top .gdbtn", "Tap ? to see this guide again."]
+  [null, "This page follows your day from morning to evening. It shows your session and your check-ins. Each part fills in as you log it."],
+  [".plancard, .tnode.c-session", "This is today's session from your plan. Tap Train to start it."],
+  [".plancard .illrow", "Ill, very sore or short on sleep? Tap here. The app changes today's session to fit how you feel."],
+  [".plancard .wkgoal", "Each dot stands for one planned session and fills in when you finish it."],
+  [
+   ".tnode[data-node=\"morning\"] details.sec, details.sec[data-sec=\"morning\"], .tnode.c-morning",
+   "Fill this in after you wake up. Your sleep and how you feel change the coach's advice for the session."
+  ],
+  [
+   ".tnode[data-node=\"day\"] details.sec, details.sec[data-sec=\"day\"], .tnode.c-day",
+   ["Food, steps and check-out. Fill this in before bed.", "Food and check-out. Fill this in before bed."]
+  ],
+  [".skiprest", "Busy morning? Tap this to mark the empty boxes as done. Even a few answers help the coach."],
+  ["#top .daynav", "Use ‹ and › to move between dates. Forgot a day? You can fill it in later."],
+  ["#top .avatar", "Want to track more, or less? Tap here, then Check-in fields, and turn each box on or off."]
  ],
  "train": [
-  [null, "Train is where you do today's session. Each exercise has its own card, and every set you log saves to your sheet."],
-  ["#top .trchip, #trsw", "Your training type. Tap it, or hold the Train tab, to switch between Muscle, Strength, Cardio and the others."],
-  ["#top .trwk, #top .days, #side .svs", "Week and day: today is picked for you. Tap here to pick another day or week."],
-  ["#exstrip, #view > .tside", "Today's exercises. Tap one to go to its card."],
-  ["#deck .card[data-i] .ch", "The name of the exercise. Tap it to see your history for it."],
-  ["#deck .card[data-i] .coach", "The coach says what to aim for: the reps, and how hard each set should feel."],
-  ["#deck .card[data-i] .set", "Log a set: type the reps, tap how many more reps you could have done, then Save. The rest timer starts by itself."],
-  ["#deck .card[data-i] [data-a=swap]", "Machine busy? Pick another exercise from Swap."],
-  ["#top [data-act=\"tools\"]", "Tools: short on time, low on energy, away from your gym, or need a pause? Change today's session here. Voice notes, a guest, your finish time and your muscle sets are in here too."],
-  ["#top .gdbtn", "Tap ? to see this guide again."]
+  [null, "Here you do the session. Each exercise has its own card: swipe sideways, or tap a name in the row at the top."],
+  ["#deck .card[data-i] .coach", "The coach line gives the target: the load, the reps, and how many to keep in reserve. The Research chip shows the research behind it."],
+  ["#deck .card[data-i] .set", "To log a set, type the reps, pick how many more you could have done, then tap Save. The rest timer starts by itself."],
+  ["#deck .card[data-i] .flags", "If grip, form or range ended a set before the muscle did, tap the reason. The coach then keeps the same load next time, so you can own it first."],
+  ["#deck .card[data-i] [data-a=msetup]", "New machine? Tap Load ✎ and pick how it displays the weight: kg, lb or a pin number. Always type what the machine shows."],
+  ["#deck .card[data-i] [data-a=setupedit]", "Tap Add setup to save your seat, pad and handle positions and a short note. They show on this card each time you use the machine."],
+  ["#deck .card[data-i] details.eqbox", "Equipment says how the lift is done. If your gym has two machines for it, save each one here. Each keeps its own numbers and coach history."],
+  ["#deck .card[data-i] .notes", "Machine busy? Tap Swap… to pick another exercise for the same muscles."],
+  ["#top [data-act=tools]", "Short on time or low on energy? Open Session tools to fit the session to your day. The app trims the least important sets first, so the main lift stays whole."]
  ],
- "progress": [
-  [null, "Progress shows how your training is going: your sets, your strength, your body and your weekly review."],
-  ["#top .seg, #side .svs", "Overview is your week. Strength is your lifts. SBD is squat, bench and deadlift. Body is your weight and size. Review is the check at the end of each week."],
-  ["#view .stwin", "Hard sets this week for each muscle group. Tap a group to see each muscle in it."],
-  ["#view .sscore", "Your strength score for each muscle, from your best sets. It ranks you from Beginner to World Class."],
-  ["#view .recstrip, #view .kpis", "Your week in numbers: sessions, hard sets and new bests."],
-  ["#view .bdtiles", "Badges you earn by training. Tap See every badge for the full list."],
-  ["#top .gdbtn", "Tap ? to see this guide again."]
+ "plan/week": [
+  [null, "Plan holds your training block. This tab lists the current 7 days, one row each."],
+  ["#top .seg, #side .svs", "Week: the current 7 days. Program: every session in the block. Exercises: your lifts and machine settings. Cardio: minutes and steps. Build: start a fresh one."],
+  ["#view a.dayrow.today", "Tap any day with a session to open it in Train. The current day is tagged Today."],
+  ["#view .dayrow.rest", "A day with no session in your plan shows Rest. Cardio planned for that day shows on the same row."]
  ],
- "plan": [
-  [null, "Plan is your training block: this week, the whole program, and the tools to change it."],
-  ["#top .seg, #side .svs", "Week is this week's days. Program is the whole block. Exercises is your exercises and swaps. Cardio is your cardio plan. Build makes a new block."],
-  ["#view .card", "Each card is one day. Hold a day card to move it to another day."],
-  ["#top .gdbtn", "Tap ? to see this guide again."]
+ "plan/program": [
+  [null, "Every session in your block is here, with the sets, reps and reps in reserve for each exercise."],
+  ["#view .dkc.today", "Each card is one session. Swipe sideways for the next."],
+  ["#view .dkc.today [data-dkx]", "Tap an exercise to see its history. Hold it to move it to another day. Once the block starts, moves are locked until the next one."],
+  ["#view #dkpick", "Tap a day here to jump straight to its card."],
+  ["#view [data-act=pled]", "Edit plan changes the sessions themselves: sets, reps, reps in reserve, rest and cues."]
+ ],
+ "plan/machines": [
+  [null, "Every lift the app knows is here, grouped by muscle. The ones you use show their machine settings. Changes save as you make them."],
+  ["#view details.mgrp:not([hidden])", "Tap a muscle group to open it. Each exercise you use shows its settings below."],
+  ["#view .mrow:not(.mlite) [data-mach]", "Type the machine name, seat and settings. They show on the exercise card in Train."],
+  ["#view .mrow:not(.mlite) .eqtags", "Tap the tags that say how the lift is done. Mix and match, for example Cable and One arm at a time."],
+  ["#view .mrow:not(.mlite) [data-pf='9']", "Pick how the machine displays the weight: kg, lb, a pin number, or a plain number. You always log what it shows."],
+  ["#view .mrow:not(.mlite) [data-pf='3']", "Set how much the weight goes up each time, for example 2.5 kg. The coach's loads snap to it."],
+  ["#view .mrow:not(.mlite) [data-mtop]", "What is the heaviest weight on this machine's stack? Type it here. When you reach it, the coach stops adding weight and gives you more reps instead."]
+ ],
+ "plan/cardio": [
+  [null, "Cardio helps your heart, your recovery and your fitness for lifting. Log each session here and watch your weekly minutes add up."],
+  ["#view [data-act=cdplan]", "Add a plan to set your weekly minutes and which days have a session."],
+  ["#view .cl-tiles", "Pick the activity, the minutes and how hard it was, then tap Save session."],
+  ["#view .cl-seg ~ details.more, #view details.more", "Open this to add the clock time, heart rate, and workload such as watts or speed. Use the same machine and unit each time so sessions compare."],
+  ["#view .cl-week", "Steps and cardio minutes for the last 7 days. Tap a bar for its numbers."]
+ ],
+ "plan/build": [
+  [null, "Build is where you make a new training block. Fill in what you want, and the plan is made from your answers."],
+  ["#view [data-pb=pri]", "Pick up to 3 muscles you most want to grow, in order. They get more weekly sets: for example 18 instead of 12 after 1 to 3 years of training. Extra sets cost recovery, so a 4th would take sets from everything else. Picking 1 or 2 is fine too."],
+  ["#view .issT", "Working around pain or an old injury? Pick what kind and where. Lifts that load a sore spot are left out, so everything else keeps moving."],
+  ["#view .pbgo", "When you are happy with your choices, tap Build the block. The app then makes your new plan."],
+  ["#view #shpcard", "Liked your plan? Share it with a friend here. The app copies only the plan into a new sheet. Set that sheet to Anyone with the link, then send the link. Your sets and body data stay private."]
+ ],
+ "progress/overview": [
+  [null, "See how your training is going. This tab sums up the week at a glance."],
+  ["#view .stwin", "A hard set is one you end with 3 or fewer reps left in reserve. Each bar counts this week's hard sets for a muscle group against what your plan asks for. Weekly hard sets are the best single measure of how much growth work a muscle gets."],
+  ["#view .sscore .ssh", "Your strength score goes from 0 to 100, based on your best sets. Everyone starts somewhere. The score rises as you get stronger, from Beginner up to World Class."],
+  ["#view .sscore .sglist", "Spot your weak points here. Muscles near the bottom have the most room to grow. Tap one to see which lift raises its score, then make it a priority when you build your next block."],
+  ["#view .strk", "Showing up is what drives progress, and this card tracks it at a glance. The streak counts the weeks you hit your session target. Each badge tile names your next goal."]
+ ],
+ "progress/strength": [
+  [null, "Training for a meet, or just to get stronger? Lifts shows each trend and where it is heading. Records keeps every best. Compete puts your squat, bench and deadlift against real meet levels. Totals adds up all your work."],
+  ["#view .dsplat", "Feeling stuck? Check here. Any exercise with no new best for 3 weeks shows up with one change to try, such as a new rep range, to get it moving again."],
+  ["#view .dsanch", "See your strength trend here. These numbers are estimates from your training sets, so they show direction, not a weight to attempt. They become more accurate with each session."],
+  ["#view .techcard", "Want some variety? Each method here fits your training age and comes with a grade that shows how strong the evidence behind it is."]
+ ],
+ "progress/pl": [
+  [null, "Track squat, bench press and deadlift here. Type your current best for each to start."],
+  ["#view .plhome", "If you plan to compete soon, add your meet date and goals here. No meet in mind? The page still plans a 12-week run."],
+  ["#view .plroad", "Where you are now and how far there is to go. Realistic means the gap fits the time left; A stretch means possible but hard. Tap any week for the weight and reps it asks for."],
+  ["#view .plfore", "Will you reach your goal in time? Each dot is a week's top estimated max, and the dashed line extends your recent rate to meet day. It starts after 3 weeks of sets of 10 reps or fewer, since lower reps predict a max more reliably."],
+  ["#view .plwt", "Close to a class limit? This card tracks your 7-day average against it. If you are over, it sets a pace by food only, never water cuts, and tells you when the class above is the better choice."],
+  ["#view .plpts", "See where you stack up. DOTS, IPF GL and Wilks turn your total into one score that cancels out body weight. Meets use them to pick the best lifter overall. Wilks is the oldest of the three."],
+  ["#view .plwroom", "Your meet-day helper. In the warm-up room, tap Lifter done each time someone in your flight lifts. The count tells you which warm-up to take and which plates to load, so you reach the platform warm but fresh."]
+ ],
+ "progress/body": [
+  [null, "Weight, size and photos live here, and every part is optional. Some people love the numbers, others would rather not look. Both are fine: the coach still plans your sessions either way."],
+  ["#view .tapec", "If you want a clearer picture than weight alone, add measurements. Tap Measure every 2 weeks, in the morning before food, so each one is taken the same way. Three readings per site cut tape errors."],
+  ["#view .photoc", "Want to see your progress side by side? Add a photo now and then. They are kept in your own Drive, not by us, and nobody sees them unless you share them yourself."]
+ ],
+ "progress/review": [
+  [null, "This is how your plan adapts to you. Recovering well and lifting strong? The suggestion is more sets. Sore or stalling? It holds or cuts. Agree, or choose your own; with no answer by 04:00 Monday, the app's pick is used."],
+  ["#view .sunrv", "This is where you steer next week. One tap per muscle tells the coach whether to add sets, keep them, or ease off."],
+  ["#view [data-ri='2']", "A sneak peek at next week. For each exercise you see what you did last time, what the coach will ask for, and the reason for any change. Changes are highlighted, so you walk in knowing the plan."],
+  ["#view [data-ri='5']", "Life sometimes gets the best of us, and that's fine. If you missed a session, tap a reason such as Busy, Tired or Travel. It is kept with this week's review, so you can look back and see what gets in the way."],
+  ["#view [data-ri='7']", "Never heard of a deload? It is a lighter week that helps you recover so progress keeps coming. Your plan already has one in week 9. This card adds an extra one only when 2 signs of fatigue show together."],
+  ["#view [data-ri='10']", "Fancy going the extra mile? Choose one mission for the coming week, like logging every set or sleeping 7 hours or more. Missions are for fun and leave your plan alone. Watch your progress on the Today page."]
+ ],
+ "me": [
+  [null, "This part is all about you and the app. It ranges from your body, goals and targets, through looks and accessibility, all the way to bringing data in, taking a copy out or deleting it."],
+  ["#memenu a[href='#me/profile'], #side .svs a[href='#me/profile']", "Goals changed, or your weight has moved a lot? Update it here. The coach and the block builder read your name, body and goals, so keeping them current keeps your advice right."],
+  ["#memenu a[href='#me/targets'], #side .svs a[href='#me/targets']", "Eating for your goal starts here: daily calories and macros, set for you. Prefer more carbs? Lower the fat share. Rather not see calories at all? Turn on Hide weight and calories."],
+  ["#memenu a[href='#me/fields'], #side .svs a[href='#me/fields']", "Too many boxes on the Today page? Turn off the ones you do not use, and the app stops asking for them. Want more detail? Switch extra ones on."],
+  ["#memenu a[href='#me/gyms'], #side .svs a[href='#me/gyms']", "Training somewhere new, or on holiday? Add the gym here and tick what it has. When you train there, any lift it cannot do is swapped for the closest match."],
+  ["#memenu a[href='#me/look'], #side .svs a[href='#me/look']", "Don't like the colours, or need bigger text? Change it here: themes, dark mode and, just below, accessibility for colour vision, text size, motion and sound."],
+  ["#memenu a[href='#me/practice'], #side .svs a[href='#me/practice']", "New to the app, or worried about breaking something? Open a practice session and press every button. Nothing you do there is saved."],
+  ["#memenu a[href='#me/import'], #side .svs a[href='#me/import']", "Moving from another app or spreadsheet? Bring your data in here. You can also take a full copy out at any time, or delete everything if you leave."]
  ]
 }

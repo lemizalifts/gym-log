@@ -83,4 +83,13 @@ const light = d => { d.daily.forEach(r => { if (r) r[8] = ""; }); const r = d.ta
       check("Me › Targets gives the reason and Beat, with no body comment", /The app sets no deficit here/.test(t) && /beateatingdisorders\.org\.uk/.test(t) && !/underweight|BMI is/i.test(t), t); }
     check(`${name}: no errors`, !g.errs.length, g.errs.slice(0, 3)); await g.browser.close();
   }
+  // the sheet's weekly rate (Targets B12:B13) after main's U6 rule: a held person is at maintenance, so the sheet must not ask for a loss
+  for (const [name, s, kg, want] of [["age 65, BMI 23, Lose fat (held)", { age: 65, dob: "1961-06-01" }, 63, "none"], ["BMI 17.9, Lose fat (held)", {}, 49, "none"], ["BMI 28, age 30, Lose fat", {}, 76, "0.7"], ["BMI 31, age 30, Lose fat", {}, 85, "1"]]) {
+    const g = await open({ now: "2026-12-27T19:00:00", hash: "#progress/body", settings: Object.assign({ nutri: "auto", goals: ["fatloss"], height: 165, gender: "female", age: 30, dob: "1996-03-01", calm: false, weight: String(kg) }, s), mut: D => D.daily.slice(0, 14).forEach(r => { r[8] = String(kg); r[9] = String(kg); }) });
+    await g.page.waitForTimeout(700);
+    const r = await g.ev(`(() => { const n = nutriApply(); return { hold: n.hold, kcal: n.kcal, maint: n.maint, lo: num(tgt("Target gain, low")), hi: num(tgt("Target gain, high")) }; })()`);
+    if (want === "none") check(`${name}: the sheet gets no weekly loss target`, !!r.hold && !(r.lo < 0) && !(r.hi < 0), r);
+    else check(`${name}: weekly loss target is 0.5 to ${want}% of body weight (Fuel 2.1)`, !r.hold && r.hi === -Math.round(kg * 0.5) / 100 && r.lo === -Math.round(kg * +want) / 100, r);
+    await g.browser.close();
+  }
 })();

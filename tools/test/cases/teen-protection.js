@@ -50,7 +50,7 @@ const boxes = h => h.ev(`(() => { location.hash = "#today"; render(); document.q
   await h.ev(`Object.assign(ob, { name: "Sam", gender: "female", age: 16, guard: true }); ob.step = OB.indexOf("goals"); obShow(true); 1`); await h.page.waitForTimeout(600);
   const g = await h.ev(`[...document.querySelectorAll("[data-goal]")].map(b => b.dataset.goal)`);
   check("phone setup at 16: no Lose fat goal", g.length > 3 && !g.includes("fatloss"), g);
-  await h.ev(`ob.goals = ["fatloss", "muscle"]; ob.wdays = [0, 2, 4]; ob.mins = 60; ob.exp = "new"; ob.act = "some"; ob.split = "own"; ob.start = isoDay(today0()); ob.wear = "None"; obFinish(); 1`); await h.page.waitForFunction(() => !window.ob && typeof settings !== "undefined", null, { timeout: 15000 }).catch(() => {}); await h.page.waitForTimeout(4000);
+  await h.ev(`ob.goals = ["fatloss", "muscle"]; ob.wdays = [0, 2, 4]; ob.mins = 60; ob.exp = "new"; ob.act = "some"; ob.split = "own"; ob.start = isoDay(today0()); ob.wear = "None"; obFinish(); 1`); await h.page.waitForFunction(() => window.__ev("!ob") && !document.getElementById("onboard"), null, { timeout: 15000 }).catch(() => {}); await h.page.waitForTimeout(1000);   // obFinish sets ob = null, then removes the setup screen at 450 ms; 1 s more lets a late error reach the no-errors check (the old wait read window.ob, which never exists, so it always ran 15 s + 4 s)
   check("finished setup at 16: Lose fat is not saved as a goal", await h.ev(`JSON.stringify(settings.goals)`) === '["muscle"]', await h.ev(`settings.goals`));
   check("phone setup: no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   h = await open(Object.assign({}, nf, { vp: [1440, 900] }));
