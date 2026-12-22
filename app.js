@@ -2679,7 +2679,7 @@ async function loadSettingsTab() {
   setStamp(); const snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}); let ch = false, up = setTab === null;
   const seen = new Set();
   for (const r of v || []) { const k = r && r[0]; if (!k || SET_SKIP.has(k)) continue; seen.add(k); const at = +r[2] || 0;
-    if (k === "att") { let o = null; try { o = JSON.parse(r[1]); } catch (_) {} const m = attMerge(settings.att, o);   // Recovery 24.9 record: joined day by day, never replaced by a shorter copy
+    if (k === "att") { let o = null, m; try { o = JSON.parse(r[1]); } catch (_) {} try { m = attMerge(settings.att, o); } catch (_) { m = attClean(settings.att); } if (!m) continue;   // Recovery 24.9 record: joined day by day, never replaced by a shorter copy
       if (JSON.stringify(m) !== JSON.stringify(settings.att || null)) { settings.att = m; ch = true; } if (JSON.stringify(m) !== r[1]) up = true; continue; }
     if (at > (t[k] || 0)) { try { settings[k] = JSON.parse(r[1]); } catch (_) { continue; } if (settings[k] === null) delete settings[k]; snap[k] = r[1]; t[k] = at; ch = true; }
     else if (at < (t[k] || 0)) up = true; }
@@ -4537,8 +4537,9 @@ function streaks() {
    attRec writes the days before today; attMerge joins two copies (another device, the sheet) day by day, so no copy shortens the record. Only the plan and the set log feed it; no new field (Part 2.1). */
 const attD0 = a => new Date(a.d0 + "T00:00:00");
 function attRec() {
+  if (settings.att) { const c = attClean(settings.att); if (JSON.stringify(c) !== JSON.stringify(settings.att)) { if (c) settings.att = c; else delete settings.att; } }   // a damaged copy never reaches the readers
   const t0 = today0(); if (!D || !rows.length || PRACTICE) return;   // every render, so a session logged late for an earlier day counts at once; saved only on a change
-  const a = Object.assign({ d0: isoDay(start), s: "", t: "" }, settings.att), why = settings.rvMiss || {}, sess = ls.get("gl.sess", {}) || {};
+  const a = Object.assign({ d0: isoDay(start), s: "", t: "" }, attClean(settings.att)), why = settings.rvMiss || {}, sess = ls.get("gl.sess", {}) || {};
   let off = Math.round((start - attD0(a)) / dayMs); if (off < 0) { a.s = ".".repeat(-off) + a.s; a.t = "--".repeat(-off) + a.t; a.d0 = isoDay(start); off = 0; }
   const s = a.s.split(""), t = a.t.match(/../g) || [];
   for (let k = 0, dt = new Date(start); dt < t0; k++, dt = new Date(start.getTime() + k * dayMs)) {
@@ -4549,7 +4550,13 @@ function attRec() {
     s[j] = c; if (m !== "--" || !t[j]) t[j] = m; }
   const n = { d0: a.d0, s: s.join(""), t: t.join("") }; if (JSON.stringify(n) !== JSON.stringify(settings.att)) { settings.att = n; saveSettings(); }
 }
-function attMerge(a, b) { if (!a || !a.s) return b; if (!b || !b.s) return a; const d0 = a.d0 < b.d0 ? a.d0 : b.d0, sh = x => Math.round((attD0(x) - new Date(d0 + "T00:00:00")) / dayMs);
+/* a copy from the sheet or storage is kept only in the shape attRec writes: a real ISO d0, s of "1" "0" "i" "." (at most ATT_MAX days), t rebuilt as "--" pairs where unreadable */
+const ATT_MAX = 3660;   // shortcut: a record past 10 years is dropped, not trimmed; trim to the last ATT_MAX days if anyone gets near it
+function attClean(x) { if (!x || typeof x !== "object" || typeof x.d0 !== "string" || !/^\d{4}-\d\d-\d\d$/.test(x.d0) || isNaN(attD0(x)) || isoDay(attD0(x)) !== x.d0) return null;
+  if (typeof x.s !== "string" || x.s.length > ATT_MAX || /[^10i.]/.test(x.s)) return null;
+  const t = typeof x.t === "string" ? x.t : "", m = []; for (let k = 0; k < x.s.length; k++) { const c = t.slice(2 * k, 2 * k + 2); m.push(/^[0-9a-z]{2}$/.test(c) ? c : "--"); }
+  return { d0: x.d0, s: x.s, t: m.join("") }; }
+function attMerge(a, b) { a = attClean(a); b = attClean(b); if (!a || !a.s) return b && b.s ? b : a || b; if (!b || !b.s) return a; const d0 = a.d0 < b.d0 ? a.d0 : b.d0, sh = x => Math.round((attD0(x) - new Date(d0 + "T00:00:00")) / dayMs);
   const pa = sh(a), pb = sh(b), n = Math.max(pa + a.s.length, pb + b.s.length), R = { ".": 0, "0": 1, "i": 2, "1": 3 }; let s = "", t = "";
   for (let k = 0; k < n; k++) { const ca = a.s[k - pa] || ".", cb = b.s[k - pb] || ".", ta = a.t.slice(2 * (k - pa), 2 * (k - pa) + 2), tb = b.t.slice(2 * (k - pb), 2 * (k - pb) + 2);
     s += R[ca] >= R[cb] ? ca : cb; t += ta && ta !== "--" && k >= pa ? ta : tb && tb !== "--" && k >= pb ? tb : "--"; }

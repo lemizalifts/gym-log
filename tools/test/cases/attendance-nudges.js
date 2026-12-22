@@ -16,7 +16,21 @@ const today = h => h.ev(`[...document.querySelectorAll("#view .attn")].map(e => 
   // two copies of the record (another device, the sheet) join day by day: the longer history is never cut
   h = await open({ now: "2026-12-30T09:00:00", token: true, mut: done([1, 2]) }); await h.page.waitForTimeout(300);
   const m = await h.ev(`attMerge({ d0: "2026-12-14", s: "10", t: "1a--" }, ${JSON.stringify({ d0: "2026-09-14", s: "0".repeat(93), t: "--".repeat(93) })})`);
-  check("merge: earliest start kept, done beats open, the start time kept", m.d0 === "2026-09-14" && m.s.length === 93 && m.s.slice(91) === "10" && m.t.slice(182, 184) === "1a", m.s.slice(88)); await h.browser.close();
+  check("merge: earliest start kept, done beats open, the start time kept", m.d0 === "2026-09-14" && m.s.length === 93 && m.s.slice(91) === "10" && m.t.slice(182, 184) === "1a", m.s.slice(88));
+  // a damaged or hostile copy from the sheet never throws, never empties a good record, and never gets in (verifier, PR 401)
+  const good = { d0: "2026-11-02", s: "1.0.1..", t: "1c----1d------" }, odd = [null, 5, "x", [], {}, { s: 5 }, { s: "1", t: null, d0: "2026-11-02" }, { s: "1", t: 7, d0: "2026-11-02" },
+    { s: "10", t: "1c--", d0: "garbage" }, { s: "10", t: "1c--" }, { s: "10", t: "1c--", d0: "2026-02-31" }, { s: ["1"], t: "1c", d0: "2026-11-02" }, { s: "1".repeat(200000), t: "", d0: "1990-01-01" }, { s: "<img src=x>", t: "<b>", d0: "2026-11-02" }];
+  const bad = await h.ev(`(() => { const g = ${JSON.stringify(good)}, out = []; for (const o of ${JSON.stringify(odd)}) for (const m of [() => attMerge(g, o), () => attMerge(o, g)]) {
+      try { const r = m(); if (!r || r.d0 > g.d0 || r.s.length < g.s.length || /[^10i.]/.test(r.s) || r.s.length > 3660 || r.t.length !== 2 * r.s.length) out.push(JSON.stringify(o).slice(0, 40) + " -> " + JSON.stringify(r).slice(0, 60)); }
+      catch (e) { out.push(JSON.stringify(o).slice(0, 40) + " throws " + e.message); } } return out; })()`);
+  check("merge: 14 damaged sheet copies, both ways, keep the good 7-day record and throw nothing", !bad.length, bad);
+  const short = await h.ev(`JSON.stringify(attMerge(${JSON.stringify(good)}, { d0: "2026-11-02", s: "11", t: 7 }))`);
+  check("merge: a copy with an unreadable time list still joins its days", short === JSON.stringify({ d0: "2026-11-02", s: "110.1..", t: "1c----1d------" }), short);
+  const loop = await h.ev(`(async () => { settings.att = ${JSON.stringify(good)}; settings.sheetId = settings.sheetId || "x"; const keep = getRanges;
+    getRanges = async () => [[["att", '{"s":"1","t":null,"d0":"2026-11-02"}', "1"], ["zzAttProbe", '"after"', "9999999999999"]], [["999"]]];
+    try { await loadSettingsTab(); } finally { getRanges = keep; } return { att: settings.att, after: settings.zzAttProbe }; })()`);
+  check("sheet read: a bad att cell does not stop the settings rows after it, and the good record stays", loop.after === "after" && loop.att && loop.att.s.startsWith("1.0.1.."), loop);
+  await h.browser.close();
 
   // N4: yesterday was open, so today names the next session and offers the short version; never the miss
   h = await open({ now: "2026-12-30T09:00:00", token: true, mut: done([1, 2, 3], [[3, "D2"], [3, "D3"]]) }); await h.page.waitForTimeout(500);
