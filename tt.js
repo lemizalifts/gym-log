@@ -50,7 +50,7 @@ window.GN_TT = A => {
      Hard session (G3). Easy runs may share a lifting day, after the lift (H4). */
   function liftDay(dt) {
     let p = null; try { p = A.planFor(dt); } catch (e) {} if (!p || !p.code) return null;
-    const rs = A.dayRows(p.week, p.code), legs = rs.filter(A.legLift).reduce((a, x) => a + (num(x.sets) || 0), 0);
+    const rs = A.dayRows(p.week, p.code), legs = rs.filter(A.legLift).reduce((a, x) => a + (num(x.upSkip ? x.setsBase : x.sets) || 0), 0);
     return { week: p.week, code: p.code, name: (A.sessName(p.code) || p.code).split(" - ")[0], legs: legs >= A.LEG_HEAVY, mins: Math.max(30, Math.min(90, rs.reduce((a, x) => a + (num(x.sets) || 0), 0) * 3)), done: rs.some(A.loggedSets), rows: rs };
   }
   function weekPlan(ref) {
@@ -671,7 +671,7 @@ window.GN_TT = A => {
     const runP = (td ? td.runs.filter(x => !x.done) : []).map(p => runShort && p.hard ? Object.assign({}, p, { kind: "Easy", hard: false, short: 1 }) : p);
     const liftFirst = ir.prio !== "run", items = [];
     const upOnly = !lift || !lift.legs || lift.done ? "" : liftShort ? "hard run today" : cd && !cd.ret && !raceLegs(r.dist, cd.days) ? "race soon" : cd && cd.ret && t < cd.heavyBack ? "race just done" : "";
-    const liftItem = lift ? `<li class="tt-it"><div><b>Lift: ${esc(lift.name)}</b><span>About ${lift.mins} min.${liftShort ? " Your hard run ended under 6 hours ago: do the upper-body and accessory lifts today, and leave out the heavy leg lifts." : ""}${cd && !cd.ret && lift.legs && !raceLegs(r.dist, cd.days) ? ` Upper body only: your last lower-body session is ${plural(Math.max(4, LEGS_OUT[r.dist] || 4), "day")} or more before the race.` : cd && cd.ret && t < cd.heavyBack && lift.legs ? ` Upper body today; heavy legs are back on ${esc(fmtDate(day0(cd.heavyBack)))}.` : ""}</span></div><div class="tt-ib"><button type="button" class="btn" data-tt="lift" data-w="${lift.week}" data-c="${lift.code}" data-up="${upOnly}">${lift.done ? "Open" : "Start"}</button></div></li>` : "";
+    const liftItem = lift ? `<li class="tt-it"><div><b>Lift: ${esc(lift.name)}</b><span>About ${lift.mins} min.${liftShort ? " Your hard run ended under 6 hours ago: do the upper-body and accessory lifts today, and leave out the heavy leg lifts." : ""}${cd && !cd.ret && lift.legs && !raceLegs(r.dist, cd.days) ? ` Upper body only: your last lower-body session is ${plural(Math.max(4, LEGS_OUT[r.dist] || 4), "day")} or more before the race.` : cd && cd.ret && t < cd.heavyBack && lift.legs ? ` Upper body today; heavy legs are back on ${esc(fmtDate(day0(cd.heavyBack)))}.` : ""}</span></div><div class="tt-ib"><button type="button" class="btn" data-tt="lift" data-w="${lift.week}" data-c="${lift.code}" data-up="${upOnly}" data-upt="${liftShort ? +hardRunAt + 216e5 : ""}">${lift.done ? "Open" : "Start"}</button></div></li>` : "";
     const runItems = runP.map((p, k) => `<li class="tt-it"><div>${runLine(p, td)}</div><div class="tt-ib"><button type="button" class="btn${k ? " alt" : ""}" data-tt="rstart" data-k="${k}"${p.short ? ' data-easy="1"' : ""}>Start</button><button type="button" class="btn alt" data-tt="rlog" data-kind="${esc(/Easy|Long|Tempo|Interval|Time trial/.test(p.kind) ? p.kind.split(" ")[0] : "Easy")}">Log</button></div></li>`);
     if (liftFirst) { if (liftItem) items.push(liftItem); items.push(...runItems); } else { items.push(...runItems); if (liftItem) items.push(liftItem); }
     let gap = "";
@@ -806,7 +806,7 @@ window.GN_TT = A => {
       ir.race = dist ? { dist, d: rd, goal: parseTime($("tt-rg").value) || 0 } : null;
       const pk = num($("tt-pk").value), ps = parseTime($("tt-ps").value); ir.prev = pk > 0 && ps > 0 ? { km: pk, s: ps, d: ir.prev && ir.prev.km === pk && ir.prev.s === ps ? ir.prev.d : iso(today0()) } : null;
       if (!ir.start) ir.start = iso(monOf(today0())); ir.set = 1; save(); A.nutriApply(); go(); return; }   // W6: a race date can change the calorie target
-    if (a === "lift") { A.openLift(+b.dataset.w, b.dataset.c, b.dataset.up); return; }
+    if (a === "lift") { A.openLift(+b.dataset.w, b.dataset.c, b.dataset.up, +b.dataset.upt); return; }
     if (a === "rlog") { const el = $("ttrun"); if (el) { el.innerHTML = runForm(b.dataset.kind); el.scrollIntoView({ block: "nearest" }); } return; }
     if (a === "rstart") { const td = weekPlan().find(d => d.iso === iso(today0())), p0 = (td ? td.runs.filter(x => !x.done) : [])[+b.dataset.k]; if (!p0) return; const p = b.dataset.easy ? Object.assign({}, p0, { kind: "Easy", hard: false }) : p0;
       const s = p.kind === "Interval" ? { fmt: "int", work: 120, rest: 120, rounds: ivN(p.min), sets: 1, setRest: 0, st: [{ id: "run", n: "Run hard", a: "" }] } : { fmt: "ft", cap: p.min * 60, st: [{ id: "run", n: `${p.kind} run`, a: `${p.min} min` }] };
