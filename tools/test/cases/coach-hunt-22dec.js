@@ -7,10 +7,11 @@ const { open, check } = require('../lib.js');
 const EX = /Incline press machine/;
 const fill = (v, load, sets, at, flag) => { while (v.length < 48) v.push(''); v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); if (at) v[47] = at; if (flag) v[18] = flag; };
 const S = (r, q, n = 3) => Array.from({ length: n }, () => [r, q]);
-const coachAt = async (wk, now = '2026-12-30T09:00:00') => {
-  const h = await open({ now, hash: '#today', mut: D => D.log.forEach(r => { if (wk[r[0]] && EX.test(r[2] || '')) fill(r, ...wk[r[0]]); }) });
-  const q = Math.max(...Object.keys(wk).map(Number)) + 1;
-  const c = JSON.parse(await h.ev(`JSON.stringify(coach(rows.find(x => /Incline press machine/.test(x.name) && x.week === ${q})))`));
+const coachAt = async (wk, now = '2026-12-30T09:00:00', ren) => {   // ren: the lift's new name in Log and Program (an assisted lift)
+  const nm = v => ren ? v.map(c => typeof c === 'string' ? c.replace(EX, ren) : c) : v;
+  const h = await open({ now, hash: '#today', mut: D => { D.log = D.log.map(nm); D.prog = D.prog.map(nm); D.log.forEach(r => { if (wk[r[0]] && (ren ? (r[2] || '').includes(ren) : EX.test(r[2] || ''))) fill(r, ...wk[r[0]]); }); } });
+  const q = Math.max(...Object.keys(wk).map(Number)) + 1, rx = ren ? JSON.stringify(ren) : 'null';
+  const c = JSON.parse(await h.ev(`JSON.stringify(coach(rows.find(x => (${rx} ? x.name.includes(${rx}) : /Incline press machine/.test(x.name)) && x.week === ${q})))`));
   c.errs = h.errs.slice(0, 2); await h.browser.close(); return c;
 };
 (async () => {
@@ -28,6 +29,10 @@ const coachAt = async (wk, now = '2026-12-30T09:00:00') => {
   check('a 3x load after a normal session holds the load of the session before and says why', c.load === 50 && c.typo && /looks like a typo/.test(c.why), c);
   c = await coachAt({ 1: ['100', S('10', '2')], 2: ['40', S('10', '2')] });
   check('a lighter load on purpose (100 then 40) is followed, never answered with the old 100', !c.typo && c.load < 60, c);
+  c = await coachAt({ 1: ['100', S('10', '2')], 2: ['40', S('10', '2')], 3: ['40', S('7', '2')] });
+  check('an off day after a lighter load on purpose holds that load, not less (the drop is not the earlier bad day)', c.load >= 40 && c.load < 50, c);
+  c = await coachAt({ 1: ['20', S('8', '2')], 2: ['45', S('8', '2')] }, undefined, 'Assisted dip machine');
+  check('an assisted lift eased on purpose (stack 20 then 45) is followed, not answered with the old 20', !c.none && c.load >= 40, c);
   c = await coachAt({ 1: ['50', S('10', '2')], 2: ['150', S('10', '2')], 3: ['150', S('10', '2')] });
   check('a second session at the new load shows it was real: the coach follows it', c.load >= 150 && !c.typo, c);
   c = await coachAt({ 1: ['50', S('10', '2')], 2: ['150', S('10', '2')], 3: ['50', S('10', '2')] });
@@ -58,8 +63,8 @@ const coachAt = async (wk, now = '2026-12-30T09:00:00') => {
 
   // a new block started on another phone: this phone's 04:00 marks and review steps of the old block do not count
   { const h = await open({ now: '2026-12-30T09:00:00', hash: '#today', settings: { lastBlock: { n: 1, at: '2026-12-13' } }, ls: { 'gl.rvauto': { 1: { at: 1, got: [['Chest', 'ADD']] }, _b: '2026-09-07' }, 'gl.rvsteps': { 1: { sets: 1 } } } });
-    const r = await h.ev(`[rvAutoLine(1), JSON.stringify(lsBlk("gl.rvsteps")), (lsBlkSet("gl.rvauto", { 2: { got: [] } }), lsBlk("gl.rvauto")._b === isoOf(start))]`);
-    check('04:00 marks of another block read as empty; steps saved before the update are kept; new ones carry the block', r[0] === '' && r[1] === '{"1":{"sets":1}}' && r[2] === true, r);
+    const r = await h.ev(`[rvAutoLine(1), JSON.stringify(lsBlk("gl.rvsteps")), (lsBlkSet("gl.rvauto", { 2: { got: [] } }), lsBlk("gl.rvauto")._b === isoOf(start)), (start = new Date(2027, 1, 1), JSON.stringify(lsBlk("gl.rvsteps")))]`);
+    check('04:00 marks of another block read as empty; steps saved before the update are kept in their block but not in a later one; new ones carry the block', r[0] === '' && r[1] === '{"1":{"sets":1}}' && r[2] === true && r[3] === '{}', r);
     await h.browser.close(); }
 
   // isDl() named week 9 the deload week for every plan: a 6-week builder block coached its real deload week 6 as a normal
@@ -70,6 +75,10 @@ const coachAt = async (wk, now = '2026-12-30T09:00:00') => {
     check(`a ${W}-week builder block: week ${W} is the deload week and week 9 is not`, r[0] === true && r[1] === true && r[2] === false, r);
     await h.browser.close();
   }
+  { const h = await open({ now: '2026-12-15T09:00:00', hash: '#plan/build', token: true });
+    const r = await h.ev(`(async () => { const o = pbDefaults(); o.weeks = 9; const p = pbBuild(o); p.weeks.forEach(w => w.deload = false); try { await writePlan(p, { force: true }); } catch (e) {} return [isDl(9), settings.dlWeek]; })()`);
+    check('an imported plan with no deload flag keeps week 9 as the deload week (the sheet still holds half sets there)', r[0] === true && r[1] === 9, r);
+    await h.browser.close(); }
   { const h = await open({ now: '2026-12-15T09:00:00', hash: '#today' });
     check('a sheet with no plan record keeps week 9 as the deload week (the 9-week template)', await h.ev(`isDl(9) && !isDl(8)`));
     await h.browser.close(); }

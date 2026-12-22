@@ -1018,7 +1018,8 @@ addEventListener("hashchange", go);
    another device left this phone's old weeks marked as done. Each store now carries its block's start date (_b); a store
    from another block reads as empty. */
 const blkKey = () => start ? isoOf(start) : "";
-function lsBlk(k) { const o = ls.get(k, {}) || {}; return !o._b || o._b === blkKey() ? o : {}; }   // no _b = saved before 22 Dec: kept (nbGo clears this phone's store itself)
+const BLK_TAGGED = "2026-12-22";   // stores written from this date on carry _b
+function lsBlk(k) { const o = ls.get(k, {}) || {}; return o._b ? (o._b === blkKey() ? o : {}) : blkKey() > BLK_TAGGED ? {} : o; }   // no _b = saved before the tags: kept for a block that began before them, stale for a later one (started on another phone)
 const lsBlkSet = (k, o) => ls.set(k, Object.assign(o, { _b: blkKey() }));
 function rvAuto() {
   if (!D || !start || PRACTICE || ls.get("gl.preview") || rvAuto.busy) return;
@@ -2180,7 +2181,8 @@ function coach(x) {
   let cap = hist[0].cap, oneOff = false;
   // an off day is a worse result at about the same load; a load lowered on purpose (100 to 40 after an injury) is not, or the
   // coach answered it with +65 kg (coach hunt 22 Dec, PR 383 review)
-  if (hist[1] && cap < hist[1].cap * 0.97 && !(hist[2] && hist[1].cap < hist[2].cap * 0.97) && (assistK(x) || !(hist[0].Lw < hist[1].Lw * 0.9))) { cap = hist[1].cap * 0.985; oneOff = true; }
+  const AK = assistK(x), work = h => AK ? Math.max(0.5, AK - h.Lw) : h.Lw, cut = (a, b) => work(a) < work(b) * 0.9;   // assisted: a bigger stack is less work
+  if (hist[1] && cap < hist[1].cap * 0.97 && !(hist[2] && hist[1].cap < hist[2].cap * 0.97 && !cut(hist[1], hist[2])) && !cut(hist[0], hist[1])) { cap = hist[1].cap * 0.985; oneOff = true; }
   cap *= 1.01;
   const Lw = hist[0].Lw;
   const pain = /\bP([4-9]|10)\b/.test(p.flag || "");
@@ -5280,7 +5282,7 @@ document.addEventListener("click", async ev => {
       history.replaceState(null, "", location.pathname); location.reload(); return; }
     if (!confirm(`Use another sheet? ${n ? `${n} change${n === 1 ? " was" : "s were"} not saved to your old sheet and ${n === 1 ? "is" : "are"} removed from this phone. ` : ""}${D ? "A file with everything on this phone downloads first. " : ""}Then you pick a sheet or start a new one.`)) return;
     if (D) try { await exportAll(); } catch (_) { if (!confirm("The file did not download. Remove the changes anyway?")) return; }
-    queue.length = 0; ls.set("gl.queue", queue); ls.del("gl.cache"); D = null; settings.sheetId = ""; settings.sheetFrom = ""; delete settings.sheetReady; saveSettings();
+    queue.length = 0; ls.set("gl.queue", queue); ls.del("gl.cache"); D = null; settings.sheetId = ""; settings.sheetFrom = ""; settings.dlWeek = null; delete settings.sheetReady; saveSettings();
     $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSheetSetup(); return; }
   if (act === "sheetchk") { sheetCheck(); return; }
   if (act === "sheetfix") { sheetFix(); return; }
@@ -9690,7 +9692,7 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   } catch (e) { settings.planDays = pd0; throw e; }
   for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (D.lib = D.lib || [])[i] = v; }
   { const sw = {}; base.sessions.forEach(s => s.ex.forEach(x => { if (x.start) sw[stripTags(x.name)] = x.start; })); if (Object.keys(sw).length) settings.startW = sw; else delete settings.startW; }   // first loads from a plan file; any other plan clears them
-  settings.planDays = base.sessions.length; settings.dlWeek = dl; saveSettings(); if (opt.done) opt.done();   // dlWeek: this plan's own deload week (0 = none), read by isDl
+  settings.planDays = base.sessions.length; settings.dlWeek = dl || 9; saveSettings(); if (opt.done) opt.done();   // dlWeek: this plan's deload week, read by isDl; a plan with no deload flag (imports) keeps the sheet's half-sets column at week 9
   await loadAll();
   return chk.warn;
 }
