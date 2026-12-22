@@ -12,6 +12,10 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 - `mut` changes the seed before the app starts (for example, a logged week 1 so the coach has history).
 - Click by script (`logSet`, or `el.click()` in `page.evaluate`). A mouse click on a Train card can land on the header or the tab bar.
 
+## Break-it sample
+
+`node tools/test/break-it.js monkey 1/3` (shares 1/3 to 3/3) runs the monkey on 3 of the 9 app areas, 200 random steps each. `node tools/test/break-it.js year 1/2` (and 2/2) runs 2 made-up lifters for 20 weeks each. The Break-it workflow runs all five shares on every pull request with the PR number as `SEED`, and a failed share prints the replay command. A share whose tool is not on the branch yet (`monkey.js`, `year/`) is skipped with a note.
+
 ## Feature tests
 
 `node tools/test/all.js` runs the smoke test and every file in `cases/` (about 4 minutes), and prints one line per file. `node tools/test/all.js cardio` runs only the files whose name holds that word. Each file in `cases/` tests one feature against its rule:
