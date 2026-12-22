@@ -1091,10 +1091,14 @@ function openFeedback() {
 /* T21 (22 Dec): one send at a time. Two sends at once each posted the whole queue (rows twice), and the first answer
    emptied the queue under a note added meanwhile. */
 let fbChain = Promise.resolve(true);
-function sendFeedback(row) { const run = fbChain.then(() => sendFeedbackNow(row), () => sendFeedbackNow(row)); fbChain = run; return run; }
-async function sendFeedbackNow(row) {
-  const q = ls.get("gl.fbq", []); if (row) { q.push(row); ls.set("gl.fbq", q); } if (!q.length) return true;
-  try { await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q }); ls.set("gl.fbq", ls.get("gl.fbq", []).slice(q.length)); return true; }
+function sendFeedback(row) {
+  if (row) ls.set("gl.fbq", ls.get("gl.fbq", []).concat([row]));   // on the phone at once, so a force-close while an earlier send waits keeps it
+  const run = fbChain.then(sendFeedbackNow, sendFeedbackNow); fbChain = run; return run;
+}
+async function sendFeedbackNow() {
+  const q = ls.get("gl.fbq", []); if (!q.length) return true;
+  // 20 s cap: a write that never answers would hold every later note behind it
+  try { await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q }, 20000); ls.set("gl.fbq", ls.get("gl.fbq", []).slice(q.length)); return true; }
   catch (_) { return false; }
 }
 document.addEventListener("click", async ev => {
