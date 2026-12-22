@@ -1,1 +1,0 @@
-Plan files now import from CSV and .ods, with one tab per week or a Week column, and odd cells are cleaned up.
