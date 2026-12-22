@@ -444,7 +444,8 @@ function legHeavyRecent() {   // "today", "yesterday" or "" for the most recent 
 const ageAt = (dob, d = today0()) => { const b = new Date(dob + "T00:00:00"); if (!dob || isNaN(b)) return 0; let a = d.getFullYear() - b.getFullYear(); if (d.getMonth() < b.getMonth() || (d.getMonth() === b.getMonth() && d.getDate() < b.getDate())) a--; return a; };
 const ageNow = () => settings.dob ? ageAt(settings.dob) : num(settings.age) || 0;
 const dobFromAge = a => `${today0().getFullYear() - a}-01-01`;   // only when an answer has an age and no date (tests, old setup)
-const u18 = () => ageNow() > 0 && ageNow() < AGE_ADULT;
+/* Children's code std 7 (high privacy by default): with no birth date or age, a 13-17 answer on the age check still counts as under 18 */
+const u18 = () => { const a = ageNow(); return a > 0 ? a < AGE_ADULT : settings.ageOk?.band === "teen"; };
 /* Kyle 19 Dec 21:19, teen protection. Fuel 25.14 (ED-safe mode: hide weight and calorie targets, with an off switch, on by default
    under 18) and 24A.19 (under 18: weight trend hidden by default, no deficit or cut features), 24A.20 (no creatine, caffeine or
    energy-drink prompts under 18). "Hide weight and calories" in Me › Calories, macros, block start; settings.calm overrides the default.
@@ -3146,7 +3147,7 @@ function qrSvg(text, px) { const q = qrMatrix(text); if (!q) return ""; const n 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" width="${px || 240}" height="${px || 240}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${s}" height="${s}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; }
 function workoutData(w, d) {
   const rs = dayRows(w, d).filter(x => x.sets > 0);
-  return { v: 1, n: sessNames[d] || d, by: settings.name || "", ex: rs.map(x => { const e = libList().find(v => v.name === x.plain); return [x.plain, x.setsBase ?? x.sets, String(x.reps), String(x.rirBase ?? x.rir), (prog[x.plain] || {}).rest || "", e ? e.cred : []]; }) };
+  return { v: 1, n: sessNames[d] || d, by: u18() ? "" : settings.name || "", ex: rs.map(x => { const e = libList().find(v => v.name === x.plain); return [x.plain, x.setsBase ?? x.sets, String(x.reps), String(x.rirBase ?? x.rir), (prog[x.plain] || {}).rest || "", e ? e.cred : []]; }) };
 }
 async function shareWorkout(btn) {
   const url = new URL("w.html", location.href.split("#")[0]).href + "#" + b64u(JSON.stringify(workoutData(week, day)));
@@ -8942,7 +8943,8 @@ function demoBtn(x) {
 const DEMO_TIERS = [["setup", "Set-up"], ["feel", "Feel it"], ["opt", "Optimise"]], LIB_ADMIN = "gymnut";
 let demoLib = ls.get("gl.demolib") || { at: 0, rows: [] };
 const coachCode = v => String(v || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 24);
-const myOwner = () => isAdmin() ? LIB_ADMIN : coachCode(settings.coachOwn);
+// Children's code std 7: under 18 there is no coach role, so a teen cannot film a clip that is shared by public link
+const myOwner = () => isAdmin() ? LIB_ADMIN : u18() ? "" : coachCode(settings.coachOwn);
 const myRole = () => isAdmin() ? "admin" : myOwner() ? "coach" : "user";
 const canFilm = () => myRole() !== "user";
 const tierKey = t => { t = String(t || "").toLowerCase(); return /^set/.test(t) ? "setup" : /^feel/.test(t) ? "feel" : /^opt/.test(t) ? "opt" : ""; };
@@ -9002,6 +9004,7 @@ async function demoPublish(id, plain, vr, tier, again) {
       const got = await pickSheet([CFG.demoLib], "Pick the Gym Nut demo library").catch(() => "");
       if (got === CFG.demoLib) return demoPublish(id, plain, vr, tier, true);
     }
+    if (!r.ok) await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions/anyoneWithLink`, { method: "DELETE" }).catch(() => {});   // not in the library, so the clip must not stay public
     if (r.status === 403 || r.status === 404) return "This account cannot write to the demo library. Ask for edit access, then pick the library when the app asks.";
     if (!r.ok) return "The library did not save it (" + r.status + ").";
     const j = await r.json().catch(() => ({})), m = /!A(\d+)/.exec(j?.updates?.updatedRange || "");
@@ -9034,7 +9037,7 @@ document.addEventListener("click", async ev => {
 const demoRows = () => {
   const role = myRole(), n = new Set((demoLib.rows || []).filter(v => v.owner === myOwner()).map(v => v.row)).size;
   return `<div class="f" data-k="coach code client demo clips library"><label for="pCoach">Coach code<span class="u">${coachCode(settings.coach) ? "You see your coach's demo clips first" : "From your coach. You then see their demo clips first"}</span></label><input id="pCoach" type="text" class="txt" data-set="coach" value="${esc(settings.coach || "")}" autocapitalize="none" autocomplete="off" maxlength="24" placeholder="None"></div>
-    ${role === "admin" ? `<div class="f" data-k="role admin demo library"><label>Demo library<span class="u">You are the admin. Your clips are the default for everyone · ${n} in the library</span></label><div class="ro">Admin</div></div>` : `<div class="f" data-k="i am a coach role demo library film clients"><label for="pCoachOwn">I coach people<span class="u">${role === "coach" ? `Your clients type this code · ${n} of your clips in the library` : "Pick a code for your clients. Filming needs edit access to the demo library"}</span></label><input id="pCoachOwn" type="text" class="txt" data-set="coachOwn" value="${esc(settings.coachOwn || "")}" autocapitalize="none" autocomplete="off" maxlength="24" placeholder="Not a coach"></div>`}`;
+    ${role === "admin" ? `<div class="f" data-k="role admin demo library"><label>Demo library<span class="u">You are the admin. Your clips are the default for everyone · ${n} in the library</span></label><div class="ro">Admin</div></div>` : u18() ? "" : `<div class="f" data-k="i am a coach role demo library film clients"><label for="pCoachOwn">I coach people<span class="u">${role === "coach" ? `Your clients type this code · ${n} of your clips in the library` : "Pick a code for your clients. Filming needs edit access to the demo library"}</span></label><input id="pCoachOwn" type="text" class="txt" data-set="coachOwn" value="${esc(settings.coachOwn || "")}" autocapitalize="none" autocomplete="off" maxlength="24" placeholder="Not a coach"></div>`}`;
 };
 async function uploadClip(file, name) {
   const parent = await photoFolder(), type = file.type || "video/quicktime", ext = (file.name.split(".").pop() || "mov").slice(0, 5);
