@@ -36,13 +36,12 @@ const ls = {
     if (k === BIG_KEY) { ls.lastBig = v; try { if (localStorage.getItem("gl.cacheIdb") || bigTooBig(v)) bigPut(v); } catch (_) {} return; }
     try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { ls.full(k, v); } },
   /* Storage full: the sheet copy (by far the biggest key, and a copy the sheet can give back) leaves localStorage at once
-     so this key (a waiting set, a setting) is saved now; the copy then goes to IndexedDB. If that still leaves no room,
-     the person is told, because the change is only in this page until it reaches the sheet. */
+     so this key (a waiting set, a setting) is saved now; the copy then goes to IndexedDB. (The banner for a queue that
+     still cannot be kept is SH4, PR 393.) */
   full(k, v) {
     const t = localStorage.getItem(BIG_KEY);
     const big = () => ls.lastBig || JSON.parse(t);   // the newest copy, not the older text still in localStorage
     if (t) { try { localStorage.removeItem(BIG_KEY); localStorage.setItem(k, JSON.stringify(v)); bigPut(big()); return; } catch (_) { try { bigPut(big()); } catch (_) {} } }
-    if (!ls.fullSaid && typeof quickMsg === "function") { ls.fullSaid = true; try { quickMsg("This device's storage is full, so your last change is kept only while the app stays open. Stay online so it reaches your sheet, and free some space."); } catch (_) {} }
   },
   del(k) { if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, undefined); return; } try { localStorage.removeItem(k); if (k === BIG_KEY && localStorage.getItem("gl.cacheIdb")) { localStorage.removeItem("gl.cacheIdb"); bigDb().then(db => db.transaction("kv", "readwrite").objectStore("kv").delete(BIG_KEY)).catch(() => {}); } } catch (_) {} }
 };
@@ -159,12 +158,7 @@ async function api(method, path, body, ms) {
   if (r.status === 404) { const j = await r.json().catch(() => ({})); throw { code: "noaccess", status: 404, msg: j?.error?.message || "HTTP 404" }; }   // BS6: not picked yet (or gone)
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw { code: "http", status: r.status, msg: j?.error?.message || ("HTTP " + r.status) }; }
   if ($("banner").dataset.kind === "auth") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
-  // T37: a 2xx comes from Google over HTTPS, so a write it answered is in the sheet even when the body is empty (204) or
-  // broken. Sending it again would add a second Feedback row. A read with a broken body counts as no signal.
-  // A read whose body is empty, cut off or broken counts as no signal: an empty read must never look like an empty sheet.
-  const txt = await r.text().catch(() => null);
-  if (method !== "GET") { try { return txt ? JSON.parse(txt) : {}; } catch (_) { return {}; } }
-  try { return JSON.parse(txt); } catch (_) { throw { code: "offline" }; }
+  return r.json();
 }
 async function getRanges(ranges) {
   const q = ranges.map(r => "ranges=" + encodeURIComponent(r)).join("&");
@@ -209,23 +203,10 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ac
 const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v)) ? "'" + v : v;   // #345: only a plain number may start with "-"; "-1+IMAGE(...)" is a formula to Google
 
 /* write queue: survives reloads and sign-in redirects */
-/* Two tabs (or a tab and the installed app) share one stored queue. Each change reads the stored list first and changes
-   that, so a tab never writes back an old list without the other tab's sets. A set sent twice is harmless: writes go to
-   fixed cells. queue keeps the same array, because other code holds it. */
-const queue = [];
-// qOnly: writes this tab could not store (storage full). They stay in memory and join every re-read, so they are still sent.
-const qOnly = [];
-const qSame = (a, b) => a.id ? a.id === b.id : a.t === b.t && JSON.stringify(a.data) === JSON.stringify(b.data);
-function qLoad() { const st = ls.get("gl.queue", []), list = Array.isArray(st) ? st.filter(q => q && q.data) : [];
-  queue.splice(0, queue.length, ...list, ...qOnly.filter(m => !list.some(q => qSame(q, m)))); }
-function qSave() { ls.set("gl.queue", queue); if (PRACTICE) return; const st = ls.get("gl.queue", []), kept = Array.isArray(st) ? st : [];
-  qOnly.splice(0, qOnly.length, ...queue.filter(q => !kept.some(k => qSame(k, q)))); }
-function qDrop(it) { qLoad(); const i = queue.findIndex(q => qSame(q, it)); if (i >= 0) queue.splice(i, 1); const j = qOnly.findIndex(q => qSame(q, it)); if (j >= 0) qOnly.splice(j, 1); qSave(); }
-qLoad();
-addEventListener("storage", e => { if (e.key === "gl.queue" && !PRACTICE) { qLoad(); if (typeof syncBadge === "function") try { syncBadge(); markPending(); } catch (_) {} } });
+let queue = ls.get("gl.queue", []);
 let flushing = null;
 let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a lost signal, not a sign-in), and the set saved last
-function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } qLoad(); queue.push({ data, t: Date.now(), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }); qSave(); syncBadge(); return flush(); }
+function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } queue.push({ data, t: Date.now() }); ls.set("gl.queue", queue); syncBadge(); return flush(); }
 // no second copy of a waiting write (App settings, re-queued on each held refresh)
 const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);
 /* SC2: Google answers 429 (over quota) or 5xx (busy). Its limits page asks for a retry with growing waits:
@@ -243,8 +224,7 @@ function flush() {
   flushing = (async () => {
     if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
     while (queue.length) {
-      const it = queue[0];   // kept: another tab can change queue while this send waits
-      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: it.data }, 20000); qDrop(it); markPending(); syncCount(); }
+      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); syncCount(); }
       catch (e) { hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }
     }
     retryN = 0; hardErr = false; syncBadge(); markPending(); return true;
@@ -312,8 +292,6 @@ function syncBadge(err) {
   } else if (err) {
     b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${esc(err.msg || "Google Sheets refused the change.")}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`;
   }
-  // T50: storage full: these changes are only in the open app, so closing it loses them
-  const mem = qOnly.length; if (mem && b.querySelector(".msg") && !b.querySelector(".fullnote")) b.querySelector(".msg").insertAdjacentHTML("beforeend", `<br><span class="fullnote">${mem} of them ${mem === 1 ? "is" : "are"} not stored on this device because its storage is full. Keep the app open until they save, and free some space.</span>`);
 }
 addEventListener("online", () => flush());
 
@@ -1128,19 +1106,10 @@ function openFeedback() {
   requestAnimationFrame(() => { el.classList.add("on"); if (!sr) $("fbtext").focus(); });
   el.dataset.where = where;
 }
-// The note is kept on the phone before it is sent, and only the rows that were sent leave the list: a note written while
-// an earlier send is still running is never lost.
-let fbBusy = null; const fbOnly = [];   // one send at a time, or two sends would append the same waiting note twice; fbOnly: notes storage could not keep
-function sendFeedback(row) {
-  if (row) { const q = ls.get("gl.fbq", []), n = (Array.isArray(q) ? q : []).concat([row]); ls.set("gl.fbq", n); if (ls.get("gl.fbq", []).length !== n.length) fbOnly.push(row); }
-  if (fbBusy) return fbBusy.then(() => sendFeedback());
-  return (fbBusy = fbSend().finally(() => { fbBusy = null; }));
-}
-async function fbSend() {
-  const st = ls.get("gl.fbq", []), mem = fbOnly.slice(), q = st.concat(mem); if (!q.length) return true;
-  try { await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q });
-    fbOnly.splice(0, mem.length); ls.set("gl.fbq", ls.get("gl.fbq", []).slice(st.length)); return true; }
-  catch (_) { return false; }
+async function sendFeedback(row) {
+  const q = ls.get("gl.fbq", []); if (row) q.push(row); if (!q.length) return true;
+  try { await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q }); ls.set("gl.fbq", []); return true; }
+  catch (_) { ls.set("gl.fbq", q); return false; }
 }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=feedback],[data-act=fbclose],[data-act=fbsend],#fbsheet [data-a=fbk],#fbsheet [data-a=fbmic]"); if (!b) return;
@@ -5283,7 +5252,7 @@ document.addEventListener("click", async ev => {
   if (act === "appupdate") { location.reload(); return; }
   if (act === "phonelay") { ls.set("gl.phonelay", b.dataset.v === "1"); dskSet(); render(); return; }
   if (act === "flush") return flush();
-  if (act === "drop") { if (flushing) return; if (queue.length) qDrop(queue[0]); syncBadge(); flush(); return; }   // only the change Google refused; the sets behind it still save
+  if (act === "drop") { queue.shift(); ls.set("gl.queue", queue); syncBadge(); flush(); return; }   // only the change Google refused; the sets behind it still save
   if (act === "reload") { await refresh(true); return; }
   if (act === "intro") { showOnboarding(); return; }
   if (act === "update") {
