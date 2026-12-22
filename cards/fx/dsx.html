@@ -1,0 +1,187 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drop set effect</title>
+<style>
+html,body{margin:0;background:transparent;overflow:hidden}
+#wrap{width:384px;height:576px;transform-origin:0 0;position:relative}
+#c{width:384px;height:576px;display:block;border-radius:18px}
+#fin{position:absolute;opacity:0;pointer-events:none}
+</style></head><body>
+<div id="wrap"><canvas id="c" width="768" height="1152"></canvas><img id="fin" alt=""></div>
+<script>
+{
+// Own code. Drop set (Avalanche) modifier effect, 10 variations (?v=1..10). Card Lab CL94.
+// The weight drops, the set goes on: pulses that get harder, and on the last one the card's glass cracks like a
+// real phone screen (radial and ring fractures, shards that shift and catch the light, a crushed point where it hit).
+// Every variation ends in the Drop set badge at bx/by.
+const Q=new URLSearchParams(location.search), V=+(Q.get('v')??1), BX=+(Q.get('bx')??334), BY=+(Q.get('by')??361), BW=+(Q.get('bw')??27);
+const MANUAL=Q.has('manual'), T0=+(Q.get('t0')??0), RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const W=384,H=576,W2=768,H2=1152, C=[0xA8,0x7A,0x05], CL=[0xF2,0xBC,0x2B];
+const AX0=27,AX1=357,AY0=88,AY1=333,ACX=192,ACY=210;
+const fit=()=>{document.getElementById('wrap').style.transform=`scale(${innerWidth/384})`};addEventListener('resize',fit);fit();
+const fin=document.getElementById('fin');fin.src='../img/mod_DS.png';fin.style.cssText=`left:${BX-BW/2}px;top:${BY-BW/2}px;width:${BW}px;height:${BW}px;opacity:0;position:absolute`;
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+const cl=k=>Math.min(1,Math.max(0,k)),ease=k=>1-Math.pow(1-cl(k),3),eio=k=>{k=cl(k);return k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2},bump=(t,a,b)=>t<a||t>b?0:Math.sin(Math.PI*(t-a)/(b-a));
+let seed=V*7919+3;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+// ---------- variation set-up: pulses [time, strength, x, y, kind], crack {t, x, y, R, grow}, light-to-badge time, badge time
+const LOOP=7.0;
+const S={
+ 1:{p:[[.6,1,ACX,ACY,'beat'],[1.45,1.5,ACX,ACY,'beat'],[2.3,2.1,ACX,ACY,'beat']],c:{t:3.2,x:ACX,y:ACY,R:165,n:15},lt:3.75,b:4.5},
+ 2:{p:[[.6,1,BX,BY,'ring'],[1.35,1.4,BX,BY,'ring'],[2.1,1.9,BX,BY,'ring']],c:{t:2.95,x:BX,y:BY-2,R:200,n:16},lt:-1,b:3.15},
+ 3:{p:[[.6,1,0,0,'fall'],[1.4,.85,0,0,'fall'],[2.2,.7,0,0,'fall']],c:{t:3.15,x:AX0+34,y:AY1-24,R:235,n:14,fall:1.3},lt:3.7,b:4.4},
+ 4:{p:[[.6,1.6,ACX,ACY,'plate',150],[1.4,1.6,ACX,ACY,'plate',110],[2.2,1.6,ACX,ACY,'plate',75]],c:{t:3.05,x:ACX,y:AY0+62,R:175,n:13},lt:3.6,b:4.3},
+ 5:{p:[[.6,1,ACX,ACY,'swell'],[1.45,1,ACX,ACY,'swell'],[2.3,1,ACX,ACY,'swell']],c:{t:3.15,x:ACX,y:ACY+6,R:170,n:17,big:1},lt:3.75,b:4.5},
+ 6:{p:[[.5,1,0,0,'sweep'],[1.35,1.3,0,0,'sweep'],[2.2,1.7,0,0,'sweep']],c:{t:3.25,x:ACX-20,y:128,R:270,n:14},lt:3.8,b:4.6},
+ 7:{p:[[.6,1,ACX,ACY,'dull'],[1.45,1.2,ACX,ACY,'dull'],[2.3,1.4,ACX,ACY,'dull']],c:{t:3.15,x:66,y:116,R:250,n:15,chips:1},lt:3.7,b:4.6},
+ 8:{p:[[.5,.9,250,180,'beat'],[.75,.9,250,180,'beat'],[1.6,1.3,250,180,'beat'],[1.85,1.3,250,180,'beat']],c:{t:2.95,x:250,y:180,R:185,n:15,shake:1},lt:3.5,b:4.3},
+ 9:{p:[[.6,2.2,ACX,ACY,'echo',190],[1.4,1.8,ACX,ACY,'echo',140],[2.2,1.4,ACX,ACY,'echo',90]],c:{t:3.0,x:ACX,y:ACY,R:260,n:12,slow:1.6},lt:4.3,b:5.0},
+ 11:{p:[[.6,1,BX,BY,'ring'],[1.35,1.4,BX,BY,'ring'],[2.1,1.9,BX,BY,'ring']],c:{t:2.95,x:BX,y:BY-2,R:215,n:17,knock:1,shk:2.2,ring:2},lt:-1,b:3.15},
+ 12:{p:[[.6,1,BX,BY,'ring'],[1.35,1.4,BX,BY,'ring'],[2.1,1.9,BX,BY,'ring']],c:{t:2.95,x:BX,y:BY-2,R:225,n:18,knock:1,shk:2.2,ring:2,burst:1},lt:-1,b:3.15},
+ 13:{p:[[.6,1,BX,BY,'ring'],[1.35,1.4,BX,BY,'ring'],[2.1,1.9,BX,BY,'ring']],c:{t:2.95,x:BX,y:BY-2,R:250,n:18,knock:1.2,shk:2.4,ring:2.2,burst:1,creak:1},lt:-1,b:3.15},
+ 14:{p:[[.5,1.2,BX,BY,'ring'],[1.2,1.7,BX,BY,'ring'],[1.9,2.3,BX,BY,'ring']],c:{t:2.85,x:BX,y:BY-2,R:260,n:19,knock:1.6,shk:3,ring:2.6,burst:1.4,creak:1,charge:1},lt:-1,b:3.05},
+ 15:{p:[[.5,1.2,BX,BY,'ring'],[1.2,1.7,BX,BY,'ring'],[1.9,2.3,BX,BY,'ring']],c:{t:2.85,x:BX,y:BY-2,R:270,n:20,knock:1.6,shk:3,ring:2.6,burst:1.6,creak:1,charge:1,dust:1,bounce:1},lt:-1,b:3.05},
+ 10:{p:[[.6,1,ACX+30,ACY+20,'beat'],[1.4,1.3,ACX+30,ACY+20,'beat'],[2.2,1.6,ACX+30,ACY+20,'beat'],[3.0,2.1,ACX+30,ACY+20,'beat']],c:{t:.62,x:ACX+30,y:ACY+20,R:205,n:15,stages:[.62,1.42,2.22,3.02]},lt:3.6,b:4.3}
+}[V];
+const CK=S.c;
+// ---------- the crack: radial rays, ring fractures, branches, crushed point. Geometry fixed per variation.
+const toB=Math.atan2(BY-CK.y,BX-CK.x), dB=Math.hypot(BX-CK.x,BY-CK.y);
+const rays=[];
+for(let i=0;i<CK.n;i++){
+  let a=(i/CK.n)*6.283+(R()-.5)*(5.5/CK.n);
+  const len=CK.R*(0.45+R()*0.75);rays.push({a,len});
+}
+if(S.lt>=0){ // one ray always runs from the impact to the badge: the light travels down it
+  let best=0,bd=9;rays.forEach((r,i)=>{const d=Math.abs(Math.atan2(Math.sin(r.a-toB),Math.cos(r.a-toB)));if(d<bd){bd=d;best=i}});rays[best].a=toB;rays[best].len=dB+6;rays[best].toB=1;
+}
+rays.sort((p,q)=>p.a-q.a);
+const STEP=3;
+rays.forEach(r=>{r.pts=[];let a=r.a,da=0;for(let s=0;s<=r.len;s+=STEP){da+=(R()-.5)*0.05;da*=0.9;a=r.a+da+(r.toB?0:0);r.pts.push([CK.x+Math.cos(a)*s,CK.y+Math.sin(a)*s,a]);}
+  if(r.toB){const n=r.pts.length;r.pts.forEach((p,i)=>{const f=i/(n-1);p[0]=CK.x+(BX-CK.x)*f+Math.sin(f*9+V)*3*(1-f)*f*4;p[1]=CK.y+(BY-CK.y)*f+Math.cos(f*7+V)*3*(1-f)*f*4;p[2]=Math.atan2(p[1]-CK.y,p[0]-CK.x)});}
+  r.w=0.75+R()*0.9;});
+const angAt=(r,rad)=>{const i=Math.min(r.pts.length-1,Math.round(rad/STEP));return r.pts[i][2]};
+const RINGS=[.16,.34,.58,.82].map(f=>CK.R*f*(0.9+R()*0.2));
+const ringJit=[...Array(64)].map(()=>R());
+const rj=(j,a)=>{const u=((a/6.283)%1+1)%1*16;const i=Math.floor(u),f=u-i;const A=ringJit[(j*16+i)%64],B=ringJit[(j*16+i+1)%64];return 1+0.08*((A+(B-A)*f)-.5)};
+// ring fracture segments between neighbouring rays (not every gap: real webs are broken)
+const rings=[];RINGS.forEach((rr,j)=>{for(let i=0;i<rays.length;i++){const r1=rays[i],r2=rays[(i+1)%rays.length];if(R()<0.32)continue;const m=rr*rj(j,r1.a);if(r1.len<m||r2.len<m)continue;
+  let a1=angAt(r1,m),a2=angAt(r2,m);if(a2<a1)a2+=6.283;const pts=[];const n=Math.max(3,Math.round((a2-a1)*m/4));for(let k=0;k<=n;k++){const a=a1+(a2-a1)*k/n;const q=m*rj(j,a)*(1+(R()-.5)*0.025);pts.push([CK.x+Math.cos(a)*q,CK.y+Math.sin(a)*q])}
+  rings.push({pts,r:m,w:0.55+R()*0.5});}});
+// branches: short side cracks off the rays
+const br=[];rays.forEach(r=>{const nb=Math.floor(r.len/45);for(let b=0;b<nb;b++){const i=Math.floor((0.2+R()*0.75)*(r.pts.length-1));const [x,y,a]=r.pts[i];let ba=a+(R()<.5?1:-1)*(0.35+R()*0.6),bx=x,by=y;const pts=[[x,y]];const L=8+R()*30;for(let s=0;s<L;s+=3){ba+=(R()-.5)*0.25;bx+=Math.cos(ba)*3;by+=Math.sin(ba)*3;pts.push([bx,by])}br.push({pts,r:Math.hypot(x-CK.x,y-CK.y),w:0.4+R()*0.4})}});
+// crushed point
+const crush=[...Array(70)].map(()=>{const a=R()*6.283,d=R()*14,L=2+R()*6,b=a+(R()-.5)*2;return[CK.x+Math.cos(a)*d,CK.y+Math.sin(a)*d,Math.cos(b)*L,Math.sin(b)*L]});
+// shard map (1x): sector between rays x ring band -> each shard gets its own small shift and tilt
+const SH=new Int16Array(W*H).fill(-1),SR=new Float32Array(W*H);
+const shard=[];for(let i=0;i<400;i++)shard.push([(R()-.5),(R()-.5),(R()-.5)]);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const dx=x-CK.x,dy=y-CK.y,rr=Math.hypot(dx,dy);if(rr>CK.R*1.05)continue;const a=Math.atan2(dy,dx);
+  let s=0;for(let i=0;i<rays.length;i++){const r=rays[i];if(r.len<rr)continue;let ra=angAt(r,rr);if(ra>Math.PI)ra-=6.283;if(ra<=a)s=i+1}
+  let j=0;for(let k=0;k<RINGS.length;k++)if(rr>RINGS[k]*rj(k,a))j=k+1;
+  const id=((s%rays.length)*5+j)%400;SH[y*W+x]=id;SR[y*W+x]=rr;}
+// crack drawing at 2x on its own canvas (dark fracture core, a lit edge on one side, glints where the face catches the light)
+const kc=document.createElement('canvas');kc.width=W2;kc.height=H2;const kg=kc.getContext('2d');
+function stroke(pts,w,dark){kg.lineCap='round';kg.lineJoin='round';
+  for(let i=1;i<pts.length;i++){const [x0,y0]=pts[i-1],[x1,y1]=pts[i];const nx=-(y1-y0),ny=x1-x0,nl=Math.hypot(nx,ny)||1;const lit=((nx/nl)*-0.7+(ny/nl)*-0.7);
+    const a=0.45+0.5*Math.abs(Math.sin(i*1.7+x0*0.13+y0*0.07));
+    kg.strokeStyle=`rgba(6,8,12,${(dark*a).toFixed(3)})`;kg.lineWidth=w*2;kg.beginPath();kg.moveTo(x0*2,y0*2);kg.lineTo(x1*2,y1*2);kg.stroke();
+    const o=lit>0?-1:1;kg.strokeStyle=`rgba(255,255,255,${(0.28+0.5*Math.max(0,Math.abs(lit)-.2)*a).toFixed(3)})`;kg.lineWidth=Math.max(0.6,w*0.9);kg.beginPath();kg.moveTo(x0*2+o*nx/nl*w*1.3,y0*2+o*ny/nl*w*1.3);kg.lineTo(x1*2+o*nx/nl*w*1.3,y1*2+o*ny/nl*w*1.3);kg.stroke();
+    if(Math.abs(lit)>0.82&&((i*7+Math.round(x0))%5===0)){kg.strokeStyle='rgba(255,255,255,.85)';kg.lineWidth=w*1.6;kg.beginPath();kg.moveTo(x0*2,y0*2);kg.lineTo(x1*2,y1*2);kg.stroke();}}}
+// layers sorted by distance so they can be revealed as the crack runs outward
+const parts=[];
+rays.forEach(r=>{for(let s=1;s<r.pts.length;s+=4){const seg=r.pts.slice(s-1,Math.min(r.pts.length,s+4));const rr=(s*STEP);parts.push({r:rr,f:()=>stroke(seg,r.w*(1-0.55*rr/(r.len+1))+0.35,0.9)})}});
+rings.forEach(q=>parts.push({r:q.r,f:()=>stroke(q.pts,q.w,0.75)}));
+br.forEach(q=>parts.push({r:q.r+6,f:()=>stroke(q.pts,q.w,0.6)}));
+parts.sort((p,q)=>p.r-q.r);
+let drawnTo=-1;
+function crackTo(rad){ // draw new parts up to radius rad (the crack only grows)
+  if(rad<drawnTo)return;
+  if(drawnTo<0){kg.clearRect(0,0,W2,H2);
+    const gr=kg.createRadialGradient(CK.x*2,CK.y*2,0,CK.x*2,CK.y*2,30);gr.addColorStop(0,'rgba(255,255,255,.55)');gr.addColorStop(.5,'rgba(230,235,240,.25)');gr.addColorStop(1,'rgba(255,255,255,0)');kg.fillStyle=gr;kg.beginPath();kg.arc(CK.x*2,CK.y*2,30,0,7);kg.fill();
+    crush.forEach(([x,y,dx,dy],i)=>{kg.strokeStyle=i%3?'rgba(10,12,16,.7)':'rgba(255,255,255,.8)';kg.lineWidth=1.1;kg.beginPath();kg.moveTo(x*2,y*2);kg.lineTo((x+dx)*2,(y+dy)*2);kg.stroke();});}
+  for(const p of parts){if(p.r>drawnTo&&p.r<=rad)p.f();}
+  drawnTo=rad;}
+// ---------- glass chips (variation 7) and light along the badge ray
+const CH=[...Array(26)].map(()=>({x:CK.x+(R()-.5)*30,y:CK.y+(R()-.5)*30,vx:(R()-.2)*60,vy:-20-R()*40,s:1+R()*2.2,d:R()*0.5}));
+const bray=rays.find(r=>r.toB);
+const BU=[...Array(Math.round(34*(CK.burst||0)))].map(()=>{const a=-Math.PI*(0.15+R()*0.95),v=120+R()*260;return{a,v,s:1.4+R()*3.4,rot:R()*6.28,vr:(R()-.5)*14,d:R()*0.05}});
+const DU=[...Array(CK.dust?18:0)].map(()=>({a:-Math.PI*(0.1+R()*0.9),v:20+R()*50,r:8+R()*18}));
+// height + emission maps (1x) for the badge dome, pulse relief and light
+const hc=document.createElement('canvas');hc.width=W;hc.height=H;const hg=hc.getContext('2d',{willReadFrequently:true});
+const ec=document.createElement('canvas');ec.width=W;ec.height=H;const eg=ec.getContext('2d',{willReadFrequently:true});
+const Hm=new Float32Array(W*H),Em=new Float32Array(W*H);
+function domeH(cx,cy,r,k){for(let j=0;j<12;j++){const f=j/12,rr=r*Math.sqrt(1-f*f);const v=Math.round(128+k*120*(f+0.08));hg.fillStyle=`rgb(${v},${v},${v})`;hg.beginPath();hg.arc(cx,cy,rr,0,7);hg.fill();}}
+function glowDot(x,y,r,a){const gr=eg.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(255,255,255,${cl(a)})`);gr.addColorStop(1,'rgba(255,255,255,0)');eg.fillStyle=gr;eg.beginPath();eg.arc(x,y,r,0,7);eg.fill();}
+function crackRad(t){ // how far the crack has run
+  if(t<CK.t)return -1;
+  if(CK.stages){let r=-1;CK.stages.forEach((ts,i)=>{if(t>=ts)r=Math.max(r,CK.R*[.14,.38,.68,1.05][i]*ease((t-ts)/0.14))});return r}
+  if(CK.creak){const a=CK.R*0.72*ease((t-CK.t)/0.12),b=CK.R*1.05*ease((t-CK.t-0.38)/0.22);return Math.max(a,b)}
+  const dur=CK.slow||0.16;return CK.R*1.05*(CK.slow?eio((t-CK.t)/dur):ease((t-CK.t)/dur));}
+let base=null;const img=new Image();img.src=Q.get('a')||'card_DS.webp';
+img.onload=()=>{const o=document.createElement('canvas');o.width=W2;o.height=H2;const x=o.getContext('2d');x.drawImage(img,0,0,W2,H2);base=x.getImageData(0,0,W2,H2).data;start();};
+const out=g.createImageData(W2,H2),od=out.data;
+function draw(t){
+  const fade=1-cl((t-LOOP+0.5)/0.5);
+  hg.fillStyle='rgb(128,128,128)';hg.fillRect(0,0,W,H);eg.clearRect(0,0,W,H);
+  // pulses
+  const pul=[];let bul=null,sc=1,sh=[0,0],dull=0;
+  for(const [tp,k,px,py,kind,lim] of S.p){const d=t-tp;if(d<-0.35||d>1.4)continue;
+    if(kind==='beat'||kind==='swell'){const b=bump(t,tp,tp+0.42);if(b>0){bul=[px,py,150,(kind==='swell'?2.2+1.2*S.p.findIndex(p=>p[0]===tp):2.3*k)*b];glowDot(px,py,40+26*k,b*0.18*k)}if(d>0&&d<0.9)pul.push([px,py,d*240,16,1.1*k]);}
+    if(kind==='ring'){if(d>0&&d<1.1)pul.push([px,py,d*300,14,1.6*k]);if(d>0&&d<0.4)domeH(px,py,10,-0.6*bump(t,tp,tp+0.4)*k);glowDot(px,py,22,bump(t,tp,tp+0.5)*0.4);}
+    if(kind==='fall'){if(d>-0.32&&d<0)sc=Math.min(sc,1-0.1*k*((d+0.32)/0.32)**2);if(d>=0&&d<0.5)sh=[0,k*6*Math.exp(-d*9)*Math.cos(d*55)];}
+    if(kind==='plate'||kind==='echo'){if(d>0&&d<1){const rr=Math.min(lim,d*260);pul.push([px,py,rr,18,1.5*k*(1-cl((d-0.6)/0.4))]);}}
+    if(kind==='sweep'){if(d>0&&d<0.9){const y=52+(BY-52)*eio(d/0.9);pul.push([ACX,-1200,1200+y,20,1.4*k]);}}
+    if(kind==='dull'){dull=Math.max(dull,0.1*k*bump(t,tp,tp+0.9));if(d>0&&d<0.9)pul.push([px,py,d*240,16,1.2*k]);}
+  }
+  // the hit that cracks it
+  const rc=crackRad(t);const dc=t-CK.t;
+  if(dc>=0&&dc<0.6){const k=Math.exp(-dc*(CK.shk?6:8)),m=CK.shk||1;sh=[sh[0]+Math.sin(dc*80)*(CK.shake?5:2.5)*k*m,sh[1]+Math.cos(dc*66)*(CK.shake?4:2)*k*m];if(CK.fall&&dc<0.4)sh[1]+=CK.fall*7*Math.exp(-dc*9)*Math.cos(dc*55);pul.push([CK.x,CK.y,dc*420,22+(CK.ring?10:0),3.2*k*(CK.ring||1)]);if(CK.ring&&dc>0.1)pul.push([CK.x,CK.y,(dc-0.1)*360,16,1.6*k*CK.ring]);}
+  if(CK.fall&&dc>-0.34&&dc<0)sc=Math.min(sc,1-0.13*((dc+0.34)/0.34)**2);
+  if(CK.knock){if(dc>-0.28&&dc<0)sc=Math.min(sc,1-0.045*CK.knock*ease((dc+0.28)/0.28));if(dc>=0&&dc<0.6)sc=1+0.035*CK.knock*Math.exp(-dc*7)*Math.cos(dc*24);}
+  if(CK.charge&&dc>-0.9&&dc<0.05){dull=Math.max(dull,0.06*ease((dc+0.9)/0.9));}
+  if(rc>0)crackTo(rc);else if(drawnTo>=0&&t<CK.t){drawnTo=-1;kg.clearRect(0,0,W2,H2);}
+  // light runs down the crack into the badge, the badge rises
+  if(S.lt>=0&&bray&&t>S.lt){const q=eio((t-S.lt)/0.65);const n=bray.pts.length-1,i=Math.min(n,Math.floor(q*n));const [x,y]=bray.pts[i];
+    if(q<1)for(let k=0;k<6;k++){const j=Math.max(0,i-k*3);glowDot(bray.pts[j][0],bray.pts[j][1],9-k,(0.8-k*0.12)*fade)}}
+  if(S.lt<0&&t>CK.t){glowDot(BX,BY,26,0.45*Math.exp(-(t-CK.t)*2)*fade);}
+  if(t>S.b-0.3){const k=ease((t-S.b+0.3)/0.6);domeH(BX,BY,BW*0.5*Math.min(1,0.3+k),0.9*k*fade);glowDot(BX,BY,BW*0.8,0.5*k*(1-cl((t-S.b-0.2)/0.6))*fade);}
+  if(bul){}
+  const hd=hg.getImageData(0,0,W,H).data;for(let i=0,j=0;i<W*H;i++,j+=4)Hm[i]=(hd[j]-128)/128;
+  eg.filter='blur(2px)';eg.drawImage(ec,0,0);eg.filter='none';const ed=eg.getImageData(0,0,W,H).data;for(let i=0,j=3;i<W*H;i++,j+=4)Em[i]=ed[j]/255;
+  const crk=rc>0?fade:0, SHK=(CK.big?3.2:2.2);
+  for(let y=0;y<H2;y++){for(let x=0;x<W2;x++){
+    const ux=(x-W)/sc+W-sh[0]*2, uy=(y-H)/sc+H-sh[1]*2;const o4=(y*W2+x)*4;
+    if(ux<0||uy<0||ux>=W2||uy>=H2){od[o4+3]=0;continue;}
+    const x1=ux>>1,y1=uy>>1,i1=y1*W+x1;
+    let dx=0,dy=0,L=1;
+    const inArt=x1>AX0&&x1<AX1&&y1>AY0&&y1<AY1;
+    if(inArt){for(const [cx,cy,rad,w,k] of pul){const rr=Math.hypot(x1-cx,y1-cy),f=rr-rad;if(f>-w&&f<w){const s=(1-Math.abs(f)/w)*k;dx+=s*(x1-cx)/(rr||1);dy+=s*(y1-cy)/(rr||1);}}
+      if(bul){const [cx,cy,Rb,k]=bul;const rr=Math.hypot(x1-cx,y1-cy);if(rr<Rb){const s=k*Math.sin(Math.PI*rr/Rb)*0.9;dx-=s*(x1-cx)/(rr||1);dy-=s*(y1-cy)/(rr||1);}}}
+    if(crk>0){const id=SH[i1];if(id>=0&&SR[i1]<rc){const s=shard[id];const near=cl(1-SR[i1]/CK.R)*0.7+0.3;dx+=s[0]*SHK*near*crk;dy+=s[1]*SHK*near*crk;L+=s[2]*0.16*near*crk;}}
+    const hx=(Hm[i1+(x1<W-1?1:0)]-Hm[i1-(x1>0?1:0)]),hy=(Hm[i1+(y1<H-1?W:0)]-Hm[i1-(y1>0?W:0)]);
+    dx-=hx*7;dy-=hy*7;
+    let sx=Math.round(ux+dx*2),sy=Math.round(uy+dy*2);sx=sx<0?0:sx>=W2?W2-1:sx;sy=sy<0?0:sy>=H2?H2-1:sy;const si=(sy*W2+sx)*4;
+    let r=base[si],gg=base[si+1],b=base[si+2];
+    if(dull>0&&inArt){const m=(r+gg+b)/3;r+=(m-r)*dull*3;gg+=(m-gg)*dull*3;b+=(m-b)*dull*3;}
+    const Lh=1+(-hx*0.7-hy*0.7)*2.4,sp=Math.max(0,-hx*0.7-hy*0.7)*1.5,e=Em[i1];
+    const dim=1-(1-sc)*1.3;
+    od[o4]=r*L*Lh*dim+sp*255+e*CL[0]*1.1;od[o4+1]=gg*L*Lh*dim+sp*255+e*CL[1]*1.05;od[o4+2]=b*L*Lh*dim+sp*255+e*CL[2]*0.9;od[o4+3]=base[(Math.round(uy)*W2+Math.round(ux))*4+3];
+  }}
+  g.putImageData(out,0,0);
+  if(rc>0){g.save();g.globalAlpha=fade;g.translate(W,H);g.scale(sc,sc);g.translate(-W+sh[0]*2,-H+sh[1]*2);
+    g.beginPath();g.roundRect(0,0,W2,H2,36);g.clip();g.drawImage(kc,0,0);
+    if(CK.chips&&dc>0){CH.forEach(c=>{const d=dc-c.d;if(d<0||d>2.4)return;const q=eio((d-0.9)/1.3);let x=c.x+c.vx*Math.min(d,0.9)*0.6,y=c.y+c.vy*Math.min(d,0.9)+60*Math.min(d,0.9)**2;x+=(BX-x)*q;y+=(BY-y)*q;
+      g.globalAlpha=fade*(1-cl((q-0.85)/0.15));g.fillStyle='rgba(235,242,250,.9)';g.beginPath();g.moveTo(x*2,y*2-c.s*2);g.lineTo(x*2+c.s*1.6,y*2+c.s);g.lineTo(x*2-c.s*1.4,y*2+c.s*1.3);g.closePath();g.fill();g.strokeStyle='rgba(20,24,30,.6)';g.lineWidth=1;g.stroke();});}
+    if(BU.length&&dc>0){BU.forEach(c=>{const d=dc-c.d;if(d<0||d>1.3)return;const x=CK.x+Math.cos(c.a)*c.v*d,y=CK.y+Math.sin(c.a)*c.v*d+420*d*d,r=c.rot+c.vr*d,s=c.s;
+      g.globalAlpha=fade*(1-cl((d-0.8)/0.5));g.save();g.translate(x*2,y*2);g.rotate(r);g.fillStyle='rgba(225,235,245,.55)';g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=1;
+      g.beginPath();g.moveTo(-s*2,-s);g.lineTo(s*2.2,-s*0.4);g.lineTo(s*0.3,s*1.8);g.closePath();g.fill();g.stroke();g.strokeStyle='rgba(10,12,16,.5)';g.beginPath();g.moveTo(s*2.2,-s*0.4);g.lineTo(s*0.3,s*1.8);g.stroke();g.restore();});}
+    if(DU.length&&dc>0){DU.forEach(p=>{const d=dc;if(d>2)return;const x=CK.x+Math.cos(p.a)*p.v*d,y=CK.y+Math.sin(p.a)*p.v*d-8*d,rr=p.r*(1+d);const gr=g.createRadialGradient(x*2,y*2,0,x*2,y*2,rr*2);
+      gr.addColorStop(0,`rgba(240,244,250,${(0.2*Math.exp(-d*1.6)*fade).toFixed(3)})`);gr.addColorStop(1,'rgba(240,244,250,0)');g.globalAlpha=1;g.fillStyle=gr;g.beginPath();g.arc(x*2,y*2,rr*2,0,7);g.fill();});}
+    g.restore();g.globalAlpha=1;}
+  const k=ease((t-S.b)/0.45);fin.style.opacity=k*fade;const bb=CK.bounce?1+0.22*Math.exp(-(t-S.b)*5)*Math.abs(Math.sin((t-S.b)*11))*(t>S.b?1:0):1;fin.style.transform=`scale(${(0.8+0.2*k)*bb})`;
+}
+function start(){
+  if(RM){draw(S.b+1);return;}
+  if(MANUAL){draw(T0);return;}
+  const t00=performance.now()-T0*1000;let last=-1;let vis=true;try{new IntersectionObserver(e=>{vis=e[0].isIntersecting}).observe(document.body)}catch(e){}
+  const tick=now=>{const t=((now-t00)/1000)%LOOP;const f=Math.floor(t*20);if(vis&&f!==last){last=f;draw(t);}requestAnimationFrame(tick);};requestAnimationFrame(tick);
+}
+}
+</script></body></html>
