@@ -3,7 +3,8 @@
    2 a right-click held on a "Hold to ..." button does nothing; only the main button holds
    3 Back while a sheet is open closes the sheet on the next page
    4 a long side bar list (Me at 1280 x 720) keeps the main links full height and scrolls instead
-   5 the PC "new bests" line says Click, not Tap */
+   5 the PC "new bests" line says Click, not Tap
+   6 PC setup at 1100-1280 px: the birth date boxes are full width and show the whole year (the year box showed "19") */
 const { open, check } = require("../lib");
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const mut = D => { D.log.forEach(r => { const w = +r[0]; if (w >= 1 && w <= 3) { while (r.length < 47) r.push(""); r[7] = "50"; [[10, 2], [9, 1], [8, 1]].forEach(([a, b], k) => { r[8 + 2 * k] = String(a); r[9 + 2 * k] = String(b); r[29 + k] = "50"; }); } }); };
@@ -66,4 +67,12 @@ const base = { now: "2027-01-06T09:00:00", token: true, mut };
   check("5 PC Today: the new bests line says Click", nb.length > 0 && nb.every(t => /^Click/.test(t)), nb);
   check("no page errors", !h.errs.length, h.errs);
   await h.browser.close();
+  // 6 PC setup, page 1, at 1100 and 1280 px: each birth date box is 92 px and holds its value
+  for (const vp of [[1100, 700], [1280, 720]]) {
+    h = await open(Object.assign({}, require("../friends").PROFILES.find(p => p.name === "new-friend").opt, { vp, hash: "#today" })); await wait(900);
+    await h.page.evaluate(() => [...document.querySelectorAll("#onboard button")].find(b => /let's go/i.test(b.textContent))?.click()); await wait(900);
+    const bx = await h.page.evaluate(() => [...document.querySelectorAll('#onboard [data-tn="bd"], #onboard [data-tn="bm"], #onboard [data-tn="by"]')].map(i => ({ w: Math.round(i.getBoundingClientRect().width), top: Math.round(i.getBoundingClientRect().top) })));
+    check(`6 PC setup at ${vp[0]} px: day, month and year boxes 92 px wide on one row`, bx.length === 3 && bx.every(b => b.w >= 90) && new Set(bx.map(b => b.top)).size === 1, bx);
+    await h.browser.close();
+  }
 })();
