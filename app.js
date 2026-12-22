@@ -8896,8 +8896,13 @@ function plMeet() {
 }
 /* U5: this week's set of the block worked back from the meet (12 weeks with no date), 5% lighter in a taken lighter week.
    Progress › SBD and Train both read it, so they show one number */
+// a week of the meet plan after a miss: the date does not move, so the step stays and only the load comes down
+function strMeetWk(o, n, pk) {
+  const now = +monOf(today0()), x = strPast(o.key).pop(), w = pk.b === "tap" ? pk : Object.assign({}, pk, { kg: pk.kg + strUp(o.key) }); if (!x || now - x.m > strFar) return w;
+  const was = plPeak(x.mx > 0 ? Object.assign({}, o, { e1: x.mx }) : o, n + Math.round((now - x.m) / (7 * dayMs))).W[0]; return strUnder(w, strCap(x, was.kg, was.reps));
+}
 function plThisWk(o0, n) { const done = strWeekRow(o0.key), mx = done && num(done[3]), o = mx > 0 ? Object.assign({}, o0, { e1: mx }) : o0;   // a lift trained this week keeps the max it was planned from
-  const pk = plMeet() && !strNew() ? plPeak(o, n).W[0] : null, w = !pk ? strWave(o.key, o.e1) : pk.b === "tap" ? pk : Object.assign({}, pk, { kg: pk.kg + strUp(o.key) }), e = plEase(o, Math.floor(dailyIndexFor(today0()) / 7)); return e < 1 ? Object.assign({}, w, { kg: plN25(w.kg * e), eased: true }) : w; }
+  const pk = plMeet() && !strNew() ? plPeak(o, n).W[0] : null, w = !pk ? strWave(o.key, o.e1) : strMeetWk(o, n, pk), e = plEase(o, Math.floor(dailyIndexFor(today0()) / 7)); return e < 1 ? Object.assign({}, w, { kg: plN25(w.kg * e), eased: true }) : w; }
 
 /* Powerlifting section, part 3: meet day. Picked by Kyle in the powerlifting lab, 15-16 Dec 2026:
    attempt plan by meet style with a make chance (WS1), work back from a goal total (WS3), warm-up room as a rail moved by
@@ -11295,29 +11300,41 @@ const strWeekRow = key => strOfWeek(key)[0] || null;
    Under 1 year of lifting, or under 18: sets of 8 at 70%, no heavy singles. */
 const STR_WAVE = [[85, 5, "heavy fives"], [90, 3, "heavy triples"], [93, 2, "heavy doubles"], [80, 3, "light week"]];
 const strNew = () => u18() || expLevel() === "new";
-// the days before this week the lift was trained: in this section, or in the Log for someone who does not use it
+// the days before today the lift was trained: in this section, or in the Log for someone who does not use it. S = [kg, reps] of each set
 function strPast(key) {
-  const now = +monOf(today0()), L = strShown() ? strLive().filter(r => strKey(r[1]) === key).map(r => [+parseDay(r[0]), r[4]])
-    : vrows().filter(y => loggedSets(y) && (compOf(vMeta[keyOf(y)] ? vMeta[keyOf(y)].parent : y.plain) || [])[0] === key).map(y => [+dateForIndex(dIndexOf(y)), ""]);
-  return L.map(([t, f]) => ({ t, f, m: +monOf(new Date(t)) })).filter(x => x.m < now).sort((a, b) => a.t - b.t);
+  const L = strShown() ? strLive().filter(r => strKey(r[1]) === key).map(r => ({ t: +parseDay(r[0]), f: r[4], mx: num(r[3]), S: strSets(r).filter(z => z.reps !== "").map(z => [num(z.load), +z.reps]) }))
+    : vrows().filter(y => loggedSets(y) && (compOf(vMeta[keyOf(y)] ? vMeta[keyOf(y)].parent : y.plain) || [])[0] === key).map(y => ({ t: +dateForIndex(dIndexOf(y)), f: "", mx: 0, S: y.s.filter(z => z.reps !== "").map(z => [num(sLoad(y, z)), +z.reps]) }));
+  return L.map(x => Object.assign(x, { m: +monOf(new Date(x.t)) })).filter(x => x.t < +today0()).sort((a, b) => a.t - b.t);
 }
-const strUp = key => { const p = strPast(key).pop(); return p && p.f === "Easy" && +monOf(today0()) - p.m <= 22 * dayMs ? 2.5 : 0; };   // the last top set felt easy
+const strFar = 22 * dayMs, strUp = key => { const now = +monOf(today0()), p = strPast(key).filter(x => x.m < now).pop(); return p && p.f === "Easy" && now - p.m <= strFar ? 2.5 : 0; };   // the last top set felt easy
+/* The most to put on the bar after day x, or 0 when its top set went up. A miss = 0 reps on the heaviest load of the day, or fewer reps than
+   planned (kg, reps) at the planned load. The next top set is then at least 5% lighter (App Feature Evidence 5.6 rule 6, Recovery 13.7: 5-10%).
+   A heavier set than planned with fewer reps is a choice, and a missed back-off says nothing about the top set. */
+function strCap(x, kg, reps) {
+  const made = Math.max(0, ...x.S.filter(z => z[1] >= 1).map(z => z[0])), bad = x.S.filter(z => !(z[1] >= 1) && z[0] > made).map(z => z[0]), top = x.S[0];
+  if (top && top[1] >= 1 && (top[1] < reps && top[0] <= kg + 2.5 || x.f === "Missed" && !bad.length) && !x.S.some(z => z[0] >= top[0] && z[1] >= reps)) bad.push(top[0]);
+  return bad.length ? Math.floor(Math.min(...bad) * 0.95 / 2.5) * 2.5 : 0;
+}
+const strUnder = (w, cap) => cap > 0 && w.kg > cap ? Object.assign({}, w, { kg: cap, miss: true }) : w;
 function strWave(key, max) {
-  if (strNew()) return { b: "new", pct: 70, reps: 8, sets: 3, kg: plN25(max * 0.7) + strUp(key), of: 70 };
-  const now = +monOf(today0()), wk = [...new Set(strPast(key).map(x => x.m))], far = 22 * dayMs;
-  let n = 0; wk.forEach((w, i) => { n = i && w - wk[i - 1] > far ? 1 : n + 1; }); if (!wk.length || now - wk[wk.length - 1] > far) n = 0;
-  const wi = n % 4, [pct, reps] = STR_WAVE[wi], up = strUp(key);
-  return { b: "wave", wi, pct, reps, sets: 3, kg: plN25(max * pct / 100) + up, of: pct };
+  const now = +monOf(today0()), P = strPast(key), last = P[P.length - 1], near = last && now - last.m <= strFar, up = strUp(key);
+  if (strNew()) return strUnder({ b: "new", pct: 70, reps: 8, sets: 3, kg: plN25(max * 0.7) + up, of: 70 }, near ? strCap(last, plN25((last.mx || max) * 0.7), 6) : 0);
+  // one step a week; a week with a miss comes again when the next step is not lighter than the load that failed
+  const load = (i, mx) => plN25(mx * STR_WAVE[i][0] / 100), wk = P.filter((x, i) => x.m < now && !(P[i + 1] && P[i + 1].m === x.m)), miss = (x, i) => strCap(x, load(i, x.mx || max), STR_WAVE[i][1]);
+  let wi = 0; wk.forEach((x, i) => { if (i && x.m - wk[i - 1].m > strFar) wi = 0; const c = miss(x, wi), nx = (wi + 1) % 4; x.cap = c; if (!c || load(nx, max) <= c) wi = nx; });
+  if (!near) wi = 0;
+  const [pct, reps] = STR_WAVE[wi];
+  return strUnder({ b: "wave", wi, pct, reps, sets: 3, kg: load(wi, max) + up, of: pct }, !near ? 0 : last.m < now ? last.cap : miss(last, wi));
 }
 /* The sets of one strength day, for Train and Progress › SBD, so both show the same numbers. w = the week from plThisWk or strWave.
    A deload in the muscle plan keeps one set, never heavier than the week's own. The last 2 days before a meet have no sets. */
 function strDay(w, max, felt) {
-  const m = plMeet(), back = (/^(Hard|Missed)$/.test(felt || "") ? 0.96 : 1) * (w.eased ? 0.95 : 1); let dl = false;
+  const m = plMeet(), back = (/^(Hard|Missed)$/.test(felt || "") ? 0.96 : 1) * (w.eased ? 0.95 : 1) * (w.miss ? 0.95 : 1), why = w.miss ? "Your last top set did not go up, so this one is at least 5% lighter." : ""; let dl = false;
   if (m && m.days < 3) return { rest: 1, sets: [], why: m.days ? "Your meet is close: rest now." : "Meet day: your attempts are on Progress › SBD." };
   if (strShown()) try { const p = planFor(today0()); dl = !!p && isDl(p.week); } catch (e) {}
   if (dl) return { dl, sets: [["Light set", Math.min(w.kg, plN25(max * 0.8)), w.reps]], why: "Deload week in your plan: one light set." };
-  if (w.b === "wave") { const bo = Math.min(w.kg, plN25(max * 0.8 * back)), r = w.wi === 3 ? 3 : 5; return { sets: [["Top set", w.kg, w.reps], ["Back-off 1", bo, r], ["Back-off 2", bo, r]], why: "" }; }
-  return { sets: Array.from({ length: w.sets }, (_, i) => ["Set " + (i + 1), i ? plN25(w.kg * back / (w.eased ? 0.95 : 1)) : w.kg, w.reps]), why: "" };
+  if (w.b === "wave") { const bo = Math.min(w.kg, plN25(max * 0.8 * back)), r = w.wi === 3 ? 3 : 5; return { sets: [["Top set", w.kg, w.reps], ["Back-off 1", bo, r], ["Back-off 2", bo, r]], why }; }
+  return { sets: Array.from({ length: w.sets }, (_, i) => ["Set " + (i + 1), i ? plN25(w.kg * (/^(Hard|Missed)$/.test(felt || "") ? 0.96 : 1)) : w.kg, w.reps]), why };
 }
 // a muscle lift done on the day of a heavy lift for the same muscle: a drop in reps there is no stall
 const STR_MUS = { squat: ["Quads", "Glutes"], "Paused squat": ["Quads", "Glutes"], bench: ["Chest", "Triceps", "Shoulders"], deadlift: ["Hamstrings", "Glutes", "Back"] };

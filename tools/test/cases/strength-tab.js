@@ -162,4 +162,17 @@ const part = async (n, f) => { if (!ONLY || ONLY === n) await f(); };
     const v = JSON.parse(await h.ev(`JSON.stringify((() => { const wk = []; for (const d of ["2026-12-22", "2026-12-29", "2027-01-05"]) { const w = Math.floor((dailyIndexFor(parseDay(d)) - 4) / 7) + 1, y = rows.find(x => x.week === w); if (!y) continue; y.plain = "Squat"; y.name = "Squat"; y.load = "140"; y.s[0].reps = "5"; y.s[0].load = "140"; wk.push(w); } return [wk.length, plThisWk(plData().squat, 12).wi, strShown()]; })())`));
     check("3 weeks of squats in the Log: SBD stands on week 4", v[0] === 3 && v[1] === 3 && v[2] === false, v); await h.browser.close();
   });
+  await part("miss", async () => {   // Kyle, 22 Dec: 160 x 0, and the next week still asked for 160
+    const at = "2026-12-29T16:00:00", b = (d, f, ...s) => row(d, "Bench press", "yes", 150, f, ...s), top = async (rows, x = {}, now = at) => { const o = await both(now, x, rows); return [o.sets[0], o.sbd, o.all, o.sets]; };
+    const a = await top([b("2026-12-22", "Missed", 127.5, 0)]); check("0 reps at 127.5: the same week again, 5% lighter, on both pages", a[0] === "120×5" && /week 1 of 4/i.test(a[1]) && /120 × 5/.test(a[1]) && /did not go up/i.test(a[2]), a);
+    const c = await top([b("2026-12-15", "", 127.5, 5), b("2026-12-22", "Missed", 135, 0)]); check("0 reps at 135 in week 2: 127.5, not 140", c[0] === "127.5×3", c);
+    const d = await top([b("2026-12-15", "", 127.5, 5), b("2026-12-22", "", 135, 1)]); check("1 of 3 reps at 135 with no feel tapped: 127.5, not 140", d[0] === "127.5×3", d);
+    const ok = await top([b("2026-12-15", "", 127.5, 5), b("2026-12-22", "", 147.5, 1)]); check("a heavier single by choice is not a miss", ok[0] === "140×2", ok);
+    const bo = await top([b("2026-12-22", "", 127.5, 5, 120, 0)]); check("a missed back-off does not cut the top set", bo[0] === "135×3", bo);
+    const back = await top([b("2026-12-15", "Missed", 127.5, 0), b("2026-12-22", "", 120, 5)]); check("made at the lighter load: the weeks go on", back[0] === "135×3", back);
+    const same = await top([b("2026-12-28", "Missed", 127.5, 0)]); check("a second day in the same week is lighter too", same[0] === "120×5", same);
+    const lt = await top([b("2026-12-01", "", 127.5, 5), b("2026-12-08", "", 135, 3), b("2026-12-22", "Missed", 140, 0)]); check("a miss before the light week: the light week comes", lt[0] === "120×3", lt);
+    const mt = await top([b("2026-12-22", "Missed", 102.5, 0)], meet("2027-03-20")), m0 = await top([], meet("2027-03-20")); check("with a meet date too", parseFloat(mt[0]) <= 97.5 && parseFloat(m0[0]) > 97.5 && mt[1].includes(mt[0].replace("×", " × ")), [mt, m0]);
+    const nw = await top([b("2026-12-22", "", 105, 5)], { exp: "lt1" }); check("a new lifter who gets 5 of 8 reps goes lighter", nw[0] === "97.5×8", nw);
+  });
 })();
