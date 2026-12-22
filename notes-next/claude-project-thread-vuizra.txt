@@ -1,1 +1,1 @@
-Your training run now counts weeks, and the Sunday review shows sessions done, not missed.
+The Sunday review lets you plan next week's session times and add them to your phone calendar, and shows patterns from your own record.
