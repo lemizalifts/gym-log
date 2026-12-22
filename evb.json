@@ -1,12 +1,12 @@
 {
-"1.3": "Muscle growth improves as sets end closer to failure. Stopping 1 to 2 reps short grew muscle about as well as going to failure, with less fatigue. That is why each set has a reps-in-reserve target.",
-"1.4": "Light and heavy loads grow muscle about the same when sets end near failure, from about 5 to 30 reps. When a machine has no heavier setting, more reps at RIR 0 to 1 still work. After 30 reps, a slower lowering and a pause in the stretch make the same load harder.",
-"2.1": "A full range of motion grows muscle at least as well as a short one. The app holds the load until you own the full rep, then adds load.",
-"2.4": "Some variation helps all parts of a muscle grow. Keep 1 to 2 main lifts per muscle for 4 to 8 weeks. When a lift stops moving, a swap or a new rep range is a normal next step.",
-"5.8": "Short sleep lowers muscle building in lab studies. Long-term trials on muscle growth are missing. The app holds the load while your sleep is short.",
-"5.9": "Students under high stress gained less strength in one 12-week study. No trial has measured muscle growth, so this rule is an extrapolation.",
-"6.2": "Your first working set is the best sign of recovery. One low session can be an off day. Reps that fall for 2 or more sessions are a reason to ease off.",
-"6.5": "Pain that settles within 24 hours is usually acceptable. Otherwise use a pain-free variant or a lighter load. Tendons adapt more slowly than muscle.",
-"7.1": "Adding load and adding reps gave about the same muscle growth in trained people. The app adds one of the two when your last session left reps in the tank.",
-"7.2": "A lighter week or a short break does not cost muscle size. Size stays about the same for 2 to 3 weeks without training. A lighter week lets fatigue fall."
+"1.3": "Pooled studies suggest that muscle grows a little more as sets end closer to failure. The reps left in those studies were estimated afterwards, so this is not certain. In trained lifters, stopping 1 to 2 reps short grew muscle about as well as going to failure, with less fatigue. When you do only 1 set, going to failure may help a little. That is why each set has a reps-in-reserve target.",
+"1.4": "Light and heavy loads grow muscle about the same when sets end near failure, from about 5 to 30 reps. When a machine has no heavier setting, more reps at RIR 0 to 1 still work. Above about 30 reps, growth was lower in one study. A slower lowering and a pause in the stretch make the same load harder, but no study has tested this for growth.",
+"2.1": "A full range of motion grows muscle better than short reps at the top of the lift. In small studies, short reps in the stretched part grew muscle as well as full reps, and sometimes more. The app holds the load until you own the full rep, then adds load.",
+"2.4": "In most studies, changing exercises did not add muscle size. Small studies suggest that a second exercise can reach parts of a muscle that one lift misses. Keep 1 to 2 main lifts per muscle for 4 to 8 weeks, so you can see your progress. When a lift stops moving, a swap or a new rep range is a normal next step.",
+"5.8": "In short lab studies, very little sleep lowered how fast muscle protein was built. In one of them, exercise kept it at the normal rate. No study has measured muscle growth over weeks of short sleep. The app holds the load while your sleep is short, to be careful.",
+"5.9": "Students under high stress gained less strength in one 12-week study of 135 students. No study has measured muscle growth, so this rule is an extrapolation.",
+"6.2": "Your first working set is a useful sign of recovery, because it is measured the same way each time. One low session can be an off day. Reps that fall for 2 or more sessions are a reason to ease off.",
+"6.5": "No muscle growth study tested this rule. It comes from one small trial with runners and jumpers, who kept training when pain was mild and gone by the next day. If pain lasts into the next day or gets worse from week to week, use a pain-free variant or a lighter load. Tendons adapt more slowly than muscle.",
+"7.1": "In one 8-week study of 43 trained adults, adding load and adding reps grew the legs by about the same amount. The app adds one of the two when your last session left reps in the tank.",
+"7.2": "In one study of trained lifters, a full week off did not cost muscle size, but their leg strength rose less. In one small study of beginners, lighter weeks did not cost size. After 4 weeks off, trained arms got smaller in one study. A lighter week lets fatigue fall."
 }

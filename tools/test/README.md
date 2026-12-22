@@ -31,6 +31,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | goal-rules | goals change the coach |
 | cardio-rules | coach reads the Cardio tab: Type x Effort energy table with 75% credit, dose text, three-condition "cut cardio first", leg-day line triggers, session time, workload, Hot and "legs worked hard" in columns G to J (Conditioning Part 23.1, 23.4, 23.5) |
 | attendance-rules | Attendance and Nudges Part 8: weeks on target (ill days leave the target, the week in progress never ends it, quiet under 2, none under 18 or in calm mode), RI5 shows planned sessions done and never "missed", no weigh-in streak badges |
+| text-claims | evidence texts and grades match the 22 Dec evidence audit: no "at least as well", "best sign", "usually acceptable", "Mission missed" or "lowest the research supports"; chip grades as in the Hypertrophy Encyclopedia 2026.3; 7 exercise evidence rows (file check, no browser) |
 | big-facts | post-session facts: true counts, no theme twice in a session, nutshell lines |
 | machine-link | machine profile link, QR code, import sheet (QR read-back needs `npm i jsqr`; skipped without it) |
 | baseline | shared baseline function (Recovery 24.2), Readiness against the own normal, autonomic second signal |
