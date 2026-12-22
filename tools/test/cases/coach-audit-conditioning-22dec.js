@@ -1,4 +1,4 @@
-// Coach audit 22 Dec (thread "Audit coach: cardio and training types"): the coach's calls for Conditioning, Hybrid and
+// Coach audit 22 Dec, Conditioning and Hybrid (thread "Audit coach: cardio and training types"): the coach's calls for Conditioning, Hybrid and
 // cardio, run on many simulated users and checked against the Training Types Encyclopedia (TT) and the Conditioning
 // Encyclopedia (CE). Each check names the rule it holds the app to.
 const { open, check } = require('../lib.js');
