@@ -138,4 +138,3 @@ Every other test opens the owner's phone. `friends.js` holds friend profiles (ne
 - `a11y-sweep.js`: axe-core, tap targets under 24 and 44 px, text under 12 px and sideways scroll, for 2 profiles at 320, 360, 390 and 1366 px (104 screens, about 80 s). Writes `/tmp/fr/a11y.json`.
 - `live-check.js`: opens the live app on a phone and a PC and checks the version, page errors and the first screen.
 - Both run in `.github/workflows/claude-nightly.yml` and `live-check.yml`; see `.github/claude/README.md`.
-| motion-paint-cost | design audit 22 Dec: looping animations on Plan use opacity or transform only (the today glow cross-fades two fixed glows), Plan idle at 6x CPU under 250 ms of main thread in 4 s, reduced motion stops the glow |
