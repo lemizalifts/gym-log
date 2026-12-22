@@ -389,6 +389,8 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 .top .tr{align-items:flex-start}
 .ttl{flex:1;min-width:0}
 .ttl h1{overflow-wrap:break-word;hyphens:none}
+/* a one-word title of 8+ letters ("Progress") broke mid-word on phones up to ~400 px: shrink it to fit */
+html:not(.dsk) .ttl h1.lw{font-size:min(28px,5.8vw)}
 .ttl .sub .focus{display:block;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
 .avatar{flex:none;width:42px;height:42px;border-radius:50%;border:2px solid var(--ink);background:var(--orange,#FF5A1F);color:#0D0D0F;font:400 15px/1 "Dela Gothic One",sans-serif;box-shadow:2px 2px 0 var(--cyan,#19D3DA);padding:0;display:grid;place-items:center}
@@ -2016,7 +2018,7 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 @media (max-width:340px){.rimsn{grid-template-columns:1fr}}
 .rvfocus{display:flex;gap:12px;align-items:center;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}.rvfocus i{width:48px;height:48px;border-radius:10px}.rvfocus span{display:block;font:700 11px "Space Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .rvfocus b{display:block;font:400 22px/1.05 "Dela Gothic One",sans-serif;text-transform:uppercase;overflow-wrap:anywhere}.rvfocus small,.riprev small{display:block;font-size:13px;color:var(--mut);margin-top:3px}
-.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:nowrap}
+.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:nowrap}.ritab td{overflow-wrap:anywhere}@media (max-width:360px){.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:normal}}
 html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:not(.dsk) .ribody,html:not(.dsk) .rigauge svg{max-width:220px;margin:0 auto}
 
 /* Progress 2: records strip */

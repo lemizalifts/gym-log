@@ -1,0 +1,1 @@
+Progress opens faster on slow phones, and on small phones its title and the Next week's loads table now fit the screen.

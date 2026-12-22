@@ -1142,7 +1142,7 @@ function wkRing(wk) {
   const w = +wk, ds = ["D1", "D2", "D3", "D4", "D5", "D6"].filter(d => dayRows(w, d).length), n = ds.filter(d => dayRows(w, d).some(loggedSets)).length;
   return ds.length ? `<span class="wkring" style="--p:${(n / ds.length).toFixed(3)}" title="${n} of ${ds.length} training days done this week">${esc(wk)}</span>` : esc(wk);
 }
-function head(title, sub, row2 = "") { return `<div class="wrap"><div class="tr"><div class="ttl"><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ""}</div>${avatarBtn()}</div>${row2}</div>`; }
+function head(title, sub, row2 = "") { return `<div class="wrap"><div class="tr"><div class="ttl"><h1${/[^\s<>]{8}/.test(title) ? ' class="lw"' : ""}>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ""}</div>${avatarBtn()}</div>${row2}</div>`; }
 const stepper = (dn, up, label) => `<div class="wk"><button type="button" data-act="${dn}" aria-label="Previous">‹</button><span class="num">${label}</span><button type="button" data-act="${up}" aria-label="Next">›</button></div>`;
 const segs = (tab, cur, items) => `<div class="seg" role="tablist">${items.map(([k, l]) => `<a href="#${tab}/${k}" role="tab" class="${k === cur ? "on" : ""}">${l}</a>`).join("")}</div>`;
 let subRoute = "";
@@ -4477,7 +4477,7 @@ function lifeTags(y) {
   if (sleep != null && sleep < 6) tags.push(["sleep", "Slept " + fmtKg(Math.round(sleep * 10) / 10) + " h"]);
   if (rec != null && rec < 34) tags.push(["red", "Red recovery " + rec + "%"]);
   if (kcalPrev != null && tgtK != null && kcalPrev < tgtK - 300) tags.push(["deficit", "Deficit day"]);
-  const before = rows.filter(z => loggedSets(z) && tkey(z) < tkey(y)).sort((a, b) => tkey(b) - tkey(a))[0];
+  const ty = tkey(y); let before = null, tb = -Infinity; for (const z of rows) { const t = tkey(z); if (t < ty && t > tb && loggedSets(z)) { before = z; tb = t; } }   // the session just before y, in one pass (T52 hunt)
   if (before && dIndexOf(y) - dIndexOf(before) >= 7) tags.push(["comeback", "Comeback after " + (dIndexOf(y) - dIndexOf(before)) + " days"]);
   return tags;
 }
@@ -5960,9 +5960,11 @@ const libCredOf = v => MUSC.map((_, k) => num((v || [])[lcol(k)]) || 0);
 function libCredSet(v, cred) { while (v.length < LIBX + 5) v.push(""); cred.forEach((c, k) => v[lcol(k)] = String(c)); }
 const libCredRanges = (row, cred) => [{ range: `Library!B${row}:T${row}`, values: [cred.slice(0, 19)] }, { range: `Library!AH${row}:AL${row}`, values: [MUSC.slice(19).map((_, k) => cred[19 + k] || 0)] }];
 const CAT = (window.GN_EXERCISES || []).map(([name, c, tags, al]) => { const cred = CAT_K.map(() => 0); String(c).split(" ").forEach(t => { const [k, h] = t.split(":"), i = CAT_K.indexOf(k); if (i >= 0) cred[i] = h ? 0.5 : 1; }); return { name, cred, tags, al: al || "", cat: true }; });
-const catOf = n => CAT.find(e => e.name.toLowerCase() === String(n).toLowerCase());
+const CAT_BY = new Map(); CAT.forEach(e => { const k = e.name.toLowerCase(); if (!CAT_BY.has(k)) CAT_BY.set(k, e); });   // T52 hunt: a lookup, not a walk through 1,000 names on every call (Progress took 2-6 s on a slow phone)
+const catOf = n => CAT_BY.get(String(n).toLowerCase());
 /* name first, then the other names (aliases) */
-const catMatch = n => { const q = String(n).toLowerCase().trim(); return catOf(q) || CAT.find(e => e.al && e.al.toLowerCase().split(" · ").includes(q)); };
+const CAT_AL = new Map(); CAT.forEach(e => e.al && e.al.toLowerCase().split(" · ").forEach(a => { if (!CAT_AL.has(a)) CAT_AL.set(a, e); }));
+const catMatch = n => { const q = String(n).toLowerCase().trim(); return catOf(q) || CAT_AL.get(q); };
 const catList = () => { const have = new Set([...libList(), ...altList()].map(e => e.name.toLowerCase())); return CAT.filter(e => !have.has(e.name.toLowerCase())); };
 const libList = () => (D.lib || []).filter(v => v[0]).map(v => ({ name: v[0], cred: libCredOf(v) }));
 const credText = c => MUSC.map((m, k) => c[k] ? (c[k] === 1 ? m : m + " ½") : "").filter(Boolean).join(", ");
@@ -7855,7 +7857,12 @@ const pctMain = r => { const R = E1R(), P = R.pct || [100, 15], M = (R.repsMain 
   if (lr >= M[M.length - 1]) return P[P.length - 1];
   for (let i = 0; i < M.length - 1; i++) if (lr >= M[i] && lr <= M[i + 1]) return P[i] + (lr - M[i]) / (M[i + 1] - M[i]) * (P[i + 1] - P[i]);
   return 100; };
+const pctMemo = new Map();   // T52 hunt: the same reps and family give the same %; 25 curve steps per set made Progress slow
 function pctFor(R, fam) {
+  const E = E1R(), mk0 = fam + "|" + R; if (pctMemo.src !== E) { pctMemo.clear(); pctMemo.src = E; } if (pctMemo.has(mk0)) return pctMemo.get(mk0);
+  const p0 = pctFor0(R, fam); pctMemo.set(mk0, p0); return p0;
+}
+function pctFor0(R, fam) {
   const F = (E1R().fam || {})[fam] || [1, 1], kOf2 = p => { const kk = F[0] + (F[1] - F[0]) * Math.min(1, Math.max(0, (85 - p) / 30)); return 1 + (kk - 1) * Math.min(1, (R - 1) / 4); };
   let p = pctMain(R); for (let i = 0; i < 25; i++) p = pctMain(R / kOf2(p)); return p;
 }
