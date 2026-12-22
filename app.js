@@ -200,9 +200,9 @@ async function api(method, path, body, ms) {
   if (!/json/i.test(r.headers.get("content-type") || "")) throw { code: "offline", broken: true };
   try { return await r.json(); } catch (_) { throw { code: "offline", broken: true }; }
 }
-async function getRanges(ranges) {
+async function getRanges(ranges, ms) {
   const q = ranges.map(r => "ranges=" + encodeURIComponent(r)).join("&");
-  const j = await api("GET", "/values:batchGet?" + q + "&valueRenderOption=FORMATTED_VALUE");
+  const j = await api("GET", "/values:batchGet?" + q + "&valueRenderOption=FORMATTED_VALUE", undefined, ms);
   return (j.valueRanges || []).map(v => v.values || []);
 }
 /* SC19 coach view (Kyle 18 Dec, decisions page A with a change: 'Coach view Alex's sheet. This is all you need in the
@@ -1353,7 +1353,9 @@ async function sendFeedback(row) {
   fbBusy = (async () => { let q;
     while ((q = arrOf("gl.fbq", Array.isArray)).length) {
       try {
-        let have = null; if (ls.get("gl.fbTry")) try { [have] = await getRanges(["Feedback!A1:E2000"]); } catch (e) { if (e && (e.broken || e.code === "auth" || e.code === "noaccess" || e.status === 429 || e.status >= 500)) return false; ls.del("gl.fbTry"); }   // T37: a broken answer or a busy Google: the note waits, a send now could land twice. No read for another reason: send anyway (a note twice is better than a note stuck)
+        let have = null; const look = () => getRanges(["Feedback!A1:E2000"], 15000), dropped = e => e && e.code === "offline" && !e.broken;
+        // T37, T42: no good answer: the note waits, because a send now could land twice. A read dropped twice, or a 400 (no such tab): send anyway (a note twice is better than a note stuck).
+        if (ls.get("gl.fbTry")) try { [have] = await look().catch(e => { if (dropped(e)) return look(); throw e; }); } catch (e) { if (!dropped(e) && !(e && e.status === 400)) return false; ls.del("gl.fbTry"); }
         if (have) { const n0 = q.length, seen = new Set((have || []).map(keyJoin)); q = q.filter(r => !seen.has(keyJoin(fbCut(r))));
           ls.set("gl.fbq", q.concat(arrOf("gl.fbq", Array.isArray).slice(n0))); ls.del("gl.fbTry"); if (!q.length) continue; }
         ls.set("gl.fbTry", 1);
@@ -9985,7 +9987,7 @@ function showSheetSetup(msg) {
 async function setupSheet(from) {
   try {
     setupSay(from ? "Opening your sheet" : "Making your sheet");
-    const tpl = await (await fetch("template.json?v=" + encodeURIComponent(CFG.version || ""))).json();
+    const tpl = await fetch("template.json?v=" + encodeURIComponent(CFG.version || "")).then(r => r.json()).catch(() => { throw { code: "offline" }; });
     const mon = nextMonday(), serial = Math.round((Date.UTC(mon.getFullYear(), mon.getMonth(), mon.getDate()) - SERIAL0) / 864e5);
     const tg = tpl.sheets.find(s => s.properties.title === "Targets");
     for (const d of tg ? tg.data : []) if (d.startRow === 4) (d.rowData[0].values[1 - d.startColumn] || {}).userEnteredValue = { numberValue: serial };   // B5 week 1 start: next Monday

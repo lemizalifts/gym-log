@@ -36,4 +36,10 @@ const BAD = { 500: err(500), 403: err(403), 429: err(429), 204: { body: null, in
       await h.browser.close(); }
     check(`${k}, ${from ? 'own sheet' : 'new sheet'}: tapping again gives one ready sheet with the whole plan`, !fails.length, fails.slice(0, 4));
     check(`${k}, ${from ? 'own sheet' : 'new sheet'}: no program error text on the screen`, !raw.length, raw.slice(0, 2)); }
+  for (const [k, bad] of [['login page', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<html>Sign in</html>' })], ['no signal', r => r.abort()]]) {
+    const h = await open({ hash: '#today', token: true, settings: { sheetId: '', sheetMode: 'own', sheetReady: undefined } });
+    await h.page.evaluate(FAKE); await h.page.route(/template\.json/, bad); await h.ev('setupSheet("")');
+    const said = await h.page.evaluate(() => document.body.innerText);
+    check(`${k} on the app's own plan file: the screen says there is no signal`, /No signal\. Try again/.test(said) && !/Unexpected|Failed to fetch/.test(said));
+    await h.page.unroute(/template\.json/); check(`${k} on the plan file: tapping again makes the sheet`, await h.ev('setupSheet("").then(String)') === 'true'); await h.browser.close(); }
 })();
