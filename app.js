@@ -1012,7 +1012,10 @@ function moIni() {
 addEventListener("hashchange", go);
 // Back, Forward or a side bar link while a sheet is open: the sheet stayed open over the next page (PC hunt 22 Dec)
 let sheetRoute = location.hash.split("/")[0];
-addEventListener("hashchange", () => { const r = location.hash.split("/")[0]; if (r !== sheetRoute) document.querySelectorAll("body > .sheet.on").forEach(e => e.classList.remove("on")); sheetRoute = r; });
+// Each sheet closes through its own close button, so its clean-up runs (mic off, video stopped); "Your columns" waits for Done
+addEventListener("hashchange", () => { const r = location.hash.split("/")[0]; if (r !== sheetRoute) document.querySelectorAll("body > .sheet.on:not(#colsheet)").forEach(e => {
+  for (let k = 0; k < 3 && e.classList.contains("on"); k++) { const x = e.querySelector('.sheethead [data-act$="close"], .sheethead [data-act="pback"]'); if (!x) break; x.click(); }   // the picker's Back steps out one level at a time
+  e.classList.remove("on"); }); sheetRoute = r; });
 /* D20 (Kyle 18 Dec 21:33, Yes): when the Sunday review of the week just ended is not done by 04:00 on the first day of the
    next block week (Monday for most people), the app applies the plan's suggestion to every group that has no decision yet.
    Only that one week, never older weeks; groups with a decision are left alone; groups with no suggestion stay blank
@@ -5224,7 +5227,7 @@ document.addEventListener("click", async ev => {
   if (act === "shpuse") { useSharedPlan(($("shpLink") || {}).value); return; }
   if (act === "deleteall") { deleteAll(); return; }
   if (act === "appupdate") { location.reload(); return; }
-  if (act === "phonelay") { ls.set("gl.phonelay", b.dataset.v === "1"); dskSet(); render(); return; }
+  if (act === "phonelay") { ls.set("gl.phonelay", b.dataset.v === "1"); const was = DSK; dskSet(); if (DSK === was) render(); return; }
   if (act === "flush") return flush();
   if (act === "drop") { queue.shift(); ls.set("gl.queue", queue); syncBadge(); flush(); return; }   // only the change Google refused; the sets behind it still save
   if (act === "reload") { await refresh(true); return; }
@@ -10546,7 +10549,7 @@ document.addEventListener("click", async ev => {
 // The choice is kept on this computer only (not in the sheet), so other computers and phones are not changed.
 // Resizing the window or Ctrl+/- zoom across the PC gate draws the page again. Typed but unsaved sets, form boxes and
 // the cursor stay as they were (they were wiped: PC hunt 22 Dec, T28 and C32).
-function keepTyped(fn) {
+function keepTypedPage(fn) {
   const cards = [...document.querySelectorAll("#view .card[data-i]")].map(c => { const x = rows[+c.dataset.i]; return x ? [x, typedSets(c, x)] : null; }).filter(Boolean);
   const box = e => !/^(hidden|file|button|submit|reset)$/.test(e.type), boxes = [...document.querySelectorAll("#view input[id], #view textarea[id], #view select[id]")].filter(e => box(e) && !e.closest(".card[data-i]")).map(e => [e.id, e.type, /checkbox|radio/.test(e.type) ? e.checked : e.value]);
   const f = document.activeElement, fc = f && f.closest && f.closest(".card[data-i]"), at = f && f.id ? "#" + CSS.escape(f.id) : fc && f.dataset.a ? `.card[data-i="${fc.dataset.i}"] .set[data-k="${f.closest(".set")?.dataset.k}"] [data-a="${f.dataset.a}"]` : null;
@@ -10562,7 +10565,7 @@ function dskSet() {
   if (on === DSK) return;
   DSK = on; document.documentElement.classList.toggle("dsk", on);
   if (!on) { $("side")?.remove(); $("dtop")?.remove(); document.querySelectorAll("#view>.tside,#view>.tinfo,#view>.dwk").forEach(e => e.remove()); }
-  if (D && start) keepTyped(render);   // not before the first digest: a small sheet copy (a friend's) is read before boot, and dateForIndex needs start
+  if (D && start) keepTypedPage(render);   // not before the first digest: a small sheet copy (a friend's) is read before boot, and dateForIndex needs start
 }
 const DSK_SUB = { get progress() { return progSubs(); }, get plan() { return planSubs(); } };
 const dskSub = () => route === "progress" ? (DSK_SUB.progress.some(x => x[0] === subRoute) ? subRoute : DSK_SUB.progress[0][0])
