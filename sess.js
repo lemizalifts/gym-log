@@ -170,7 +170,7 @@ window.GN_SESS = A => {
 .wu .sbtn{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:6px}.wu .sbtn .btn{min-height:44px}
 .cpill.sgl{background:#C9C3F5}.card:has(.sbo.act) .coach{display:none}
 .sfull{position:fixed;inset:0;z-index:300;background:var(--bg);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));overflow:auto}
-.sfull[hidden]{display:none}.sfull[data-k=work]{background:color-mix(in srgb,var(--grn) 22%,var(--bg))}.sfull[data-k=over]{background:color-mix(in srgb,#F2B33D 40%,var(--bg))}
+.sfull[hidden]{display:none}.sfull[data-k=work]{background:color-mix(in srgb,var(--grn) 22%,var(--bg))}.sfull[data-k=over]{background:light-dark(color-mix(in srgb,#F2B33D 40%,var(--bg)),color-mix(in srgb,#F2B33D 16%,var(--bg)))}
 .sbox{width:100%;max-width:1100px;display:flex;flex-direction:column;gap:12px;text-align:center}
 .sbig{font-size:clamp(64px,26vw,140px);font-weight:700;line-height:1}.slab{font-size:20px;font-weight:600;overflow-wrap:anywhere}.ssub{font-size:16px;color:var(--mut);margin:0}
 .sbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.sbtns .btn{min-height:56px;font-size:18px}
