@@ -39,7 +39,6 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | sleep-hold | rule R6: a week of short sleep or 2 weeks of raised stress holds the load |
 | pain-actions | rule R11: pain 3 to 5 offers a lower load, 6+ stops the lift and offers a swap |
 | feel-ill | rule R10: "I feel ill" on Today, effort cap or pause, steps back in, ill days leave the baselines |
-| text-errors | error messages give a plain reason and a next step: no raw "offline", "auth" or "HTTP 500", advice that fits the error, input checks as full sentences |
 | childrens-code | ICO Children's code, high privacy by default: no coach role or public clips under 18, no name in a teen's shared session link; a clip the demo library refused does not stay public |
 | gyms-tab | gyms kept in a Gyms tab of the sheet, Me > Gyms, location turned on again after a no |
 | xlsx-history | Excel files: Me › Import reads .xlsx tabs (dates, shared text, a title row above the headers); the setup picker can select every type Google Sheets imports and has an Upload tab |
