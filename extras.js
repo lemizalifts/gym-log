@@ -288,7 +288,8 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
     const ac = cssCol("--orange", "#FF5A1F"), cy = cssCol("--cyan", "#19D3DA"), DG = "'Dela Gothic One', sans-serif", MO = "'Space Mono', monospace", IN = "Inter, sans-serif";
     const T = (s, x, y, font, col, al = "left", maxW) => { g.font = font; g.fillStyle = col; g.textAlign = al; let tt = String(s); if (maxW) while (g.measureText(tt).width > maxW && tt.length > 4) tt = tt.slice(0, -2) + "…"; g.fillText(tt, x, y); };
     const top = F.top ? `${shortName(F.top.x)} ${F.setTxt(F.top.x, F.top.w, F.top.r)}` : "", bests = F.f.prs.length, nm = F.nm.toUpperCase();
-    const stats = [["Volume", F.vol], ["Sets", String(F.sets)], ["New bests", String(bests)]].concat(F.mins ? [["Minutes", String(F.mins)]] : []);
+    // as on the sticker, a day with no new best never prints a zero
+    const stats = [["Volume", F.vol], ["Sets", String(F.sets)]].concat(bests ? [["New bests", String(bests)]] : [], F.mins ? [["Minutes", String(F.mins)]] : []);
     const statBlock = (x, y, ink, mut) => stats.forEach(([l, v], i) => { const cx = x + (i % 2) * 470, cyy = y + Math.floor(i / 2) * 210; T(l.toUpperCase(), cx, cyy, `700 30px ${MO}`, mut); T(v, cx, cyy + 100, `400 84px ${DG}`, ink, "left", 440); });
     const foot = col => { g.fillStyle = ac; g.beginPath(); g.arc(96, H - 120, 16, 0, 7); g.fill(); T("GYM NUT", 126, H - 108, `700 34px ${MO}`, col); };
     if (t === 0 || t === 5) { const dark = t === 5, ink = dark ? "#ECE8DF" : "#14130F", mut = dark ? "#9D978C" : "#6B665C";
@@ -301,7 +302,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
       g.fillStyle = "#0E0E0E"; g.fillRect(x + 18, y + 18, w, h); g.fillStyle = "#F3EEE4"; g.fillRect(x, y, w, h); g.lineWidth = 6; g.strokeStyle = "#0E0E0E"; g.strokeRect(x, y, w, h);
       g.fillStyle = cy; g.fillRect(x + 60, y + 70, 260, 56); T("SESSION DONE", x + 76, y + 110, `700 30px ${MO}`, "#0E0E0E");
       T(nm, x + 60, y + 250, `400 84px ${DG}`, "#14130F", "left", w - 120); T(F.date, x + 60, y + 320, `600 36px ${IN}`, "#6B665C");
-      statBlock(x + 60, y + 470, "#14130F", "#6B665C"); if (top) T("Top set · " + top, x + 60, y + h - 80, `600 40px ${IN}`, "#14130F", "left", w - 120);
+      statBlock(x + 60, y + 470, "#14130F", "#6B665C"); if (top) { T("TOP SET", x + 60, y + h - 150, `700 30px ${MO}`, "#6B665C"); T(top, x + 60, y + h - 80, `600 44px ${IN}`, "#14130F", "left", w - 120); }
       foot("#0E0E0E"); }
     else if (t === 2) { g.fillStyle = "#0E0E0E"; g.fillRect(0, 0, W, H); const big = F.f.ton >= 1000 ? fmtKg(Math.round(F.f.ton / 100) / 10) : String(Math.round(F.f.ton)), unit = F.f.ton >= 1000 ? "TONNES MOVED" : "KG MOVED";
       let fs = 420; g.font = `400 ${fs}px ${DG}`; while (g.measureText(big).width > W - 120 && fs > 120) { fs -= 10; g.font = `400 ${fs}px ${DG}`; }
