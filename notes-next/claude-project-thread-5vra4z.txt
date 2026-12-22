@@ -1,1 +1,1 @@
-A fast double tap on Remove from this session no longer removes the exercise at once.
+A fast double tap no longer resets or removes an exercise by accident.
