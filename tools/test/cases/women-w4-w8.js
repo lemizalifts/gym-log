@@ -55,7 +55,8 @@ const BAD = /period|cycle phase|pregnan|postpartum|contracep|ovulat|midwife|\bGP
   a = await h.ev(`(() => { const n = nutriPlan(); settings.hold = ""; const m = nutriPlan(); settings.hold = "2026-12-20"; return { on: n && [n.adj, n.kcal, n.hp], off: m && [m.adj, m.kcal] }; })()`);
   check("W8: no calorie deficit while on (Lose fat goal is 15% under when off)", a.on && a.on[0] === 0 && a.on[2] && a.off && a.off[0] < 0 && a.on[1] > a.off[1], a);
   // review: Hold removes only the goal deficit; the person's own +/- calorie changes still count, as the Me text says
-  a = await h.ev(`(() => { settings.kcalAdj = 200; const n = nutriPlan(); settings.kcalAdj = 0; const m = nutriPlan(); return [n.kcal, m.kcal, n.adj]; })()`);
+  // adjV 2 = a change made with the − and + buttons on the formula of now, as a tap sets it
+  a = await h.ev(`(() => { settings.kcalAdj = 200; settings.adjV = 2; const n = nutriPlan(); settings.kcalAdj = 0; const m = nutriPlan(); return [n.kcal, m.kcal, n.adj]; })()`);
   check("W8: own calorie changes (+200 kcal) still count while on", a[2] === 0 && a[0] - a[1] >= 190 && a[0] - a[1] <= 210, a);
   a = await h.ev(`(() => { week = 2; day = ${X}.day; applyMode(); return dayRows(2, day).map(x => x.rir).filter(r => /F/.test(r) || rirT(r) < 1); })()`);
   check("W8: no set is planned to failure while on", !a.length, a);

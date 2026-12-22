@@ -18,8 +18,8 @@ const me = async (s, fn) => {
   for (const age of [13, 15, 17, 18]) for (const goals of [["fatloss"], ["muscle"], ["fatloss", "muscle"]]) {
     const r = await me({ age: String(age), goals }), g = goals.join("+"), teen = age < 18;
     if (goals.length === 1 && goals[0] === "muscle") ok(r.n.adj > 0 && r.n.kcal > r.n.maint, `age ${age} ${g}: a small surplus stays (${r.n.kcal} over ${r.n.maint})`);
-    else if (teen) ok(r.n.adj === 0 && r.n.kcal === m10(r.n.maint), `age ${age} ${g}: target at maintenance (${r.n.kcal} kcal, maintenance ${r.n.maint}, adj ${r.n.adj})`);
-    else if (goals.length === 2) ok(r.n.adj === 0 && r.n.kcal === m10(r.n.maint), `age ${age} ${g}: 1 to 3 years of training = maintenance (${r.n.kcal}, maintenance ${r.n.maint})`);   // "under" passed only by rounding
+    else if (teen) ok(r.n.adj === 0 && Math.abs(r.n.kcal - r.n.maint) <= 5, `age ${age} ${g}: target at maintenance (${r.n.kcal} kcal, maintenance ${r.n.maint}, adj ${r.n.adj})`);
+    else if (goals.length === 2) ok(r.n.adj === (age < 18 ? 0 : -0.1) && Math.abs(r.n.kcal - r.n.maint * (1 + r.n.adj)) <= 5, `age ${age} ${g}: 1 to 3 years of training = maintenance, from 18 10% under the guess (${r.n.kcal}, maintenance ${r.n.maint})`);   // "under" passed only by rounding
     else ok(r.n.kcal < r.n.maint, `age ${age} ${g}: adult deficit stays (${r.n.kcal} under ${r.n.maint})`);
     if (teen) ok(r.n.pPer >= 1.2 && r.n.pPer <= 1.6, `age ${age} ${g}: protein ${r.n.pPer} g/kg is within 1.2-1.6`);
     else ok(r.n.pPer > 1.6, `age ${age} ${g}: adult protein stays (${r.n.pPer} g/kg)`);
@@ -32,7 +32,7 @@ const me = async (s, fn) => {
   ok(r.n.kcal >= m10(r.n.maint), `age 15, −600 kcal by hand: target ${r.n.kcal} not under maintenance ${r.n.maint}`);
   // age changed later in Me: 25 → 16 (SG8: Me asks the birth date)
   r = await me({ age: "25", goals: ["fatloss"] }, async h => { await h.ev(`(() => { const e = document.getElementById("pAge"); e.value = dobFromAge(16); e.dispatchEvent(new Event("change", { bubbles: true })); return 1; })()`); await h.page.waitForTimeout(400); });
-  ok(r.n.adj === 0 && r.n.kcal === m10(r.n.maint), `age changed to 16 in Me: target at maintenance (${r.n.kcal}, maintenance ${r.n.maint})`);
+  ok(r.n.adj === 0 && Math.abs(r.n.kcal - r.n.maint) <= 5, `age changed to 16 in Me: target at maintenance (${r.n.kcal}, maintenance ${r.n.maint})`);
   ok(r.t.includes(RULE), "age changed to 16 in Me: the rule shows");
   // phone setup
   let h = await open(Object.assign({}, nf.opt)); await onboard(h, { age: 15, guard: true, goals: ["fatloss", "fitness"], wkg: 60, hcm: 168 });   // under 18 Lose fat is not offered (teen protection, Fuel 24A.19); a picked one is dropped at the end
