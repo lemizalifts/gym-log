@@ -1,7 +1,8 @@
 // QA round 2 (19 Dec): setup body answers at the edges.
 // 1. A weight left at its default (phone wheel not moved) is saved, so the food targets work on Today.
 // 2. PC: a typed height or weight outside the wheel limits blocks Continue and Enter and says the limit.
-// 3. Every unit keeps to 120-230 cm and 35-250 kg (ft/in, lb, st/lb), on the phone wheels and the PC boxes.
+// 3. Every unit keeps to 100-250 cm and 25-350 kg (ft/in, lb, st/lb), on the phone wheels and the PC boxes (widened 22 Dec
+//    from 120-230 cm and 35-250 kg so the extreme bodies of the nutrition hunt, 30 kg, 300 kg, 100 cm and 250 cm, can set up).
 // 4. PC: a decimal age is refused. 5. PC: "1 day" and "1 session", not "1 days". 6. Avatar initials keep a whole emoji.
 const { open, check } = require("../lib.js");
 const { PROFILES, onboard } = require("../friends.js");
@@ -23,26 +24,26 @@ const read = h => h.page.evaluate(() => document.getElementById("obRead").textCo
   check("phone: no page errors", !h.errs.length, h.errs.slice(0, 3));
   await h.browser.close();
 
-  // 3. phone wheels: 7'11", 5 st 0 lb, 39 st 13 lb and 75 lb stay inside 120-230 cm and 35-250 kg, and the wheel agrees
+  // 3. phone wheels: 8'11", 4 st 0 lb, 55 st 13 lb and 50 lb stay inside 100-250 cm and 25-350 kg, and the wheel agrees
   h = await open(Object.assign({}, nf.opt, { vp: [390, 844] }));
   const unit = async (k, u) => { await h.page.evaluate(([k, u]) => document.querySelector(`[data-obu=${k}] [data-v="${u}"]`).click(), [k, u]); await W(h, 500); };
   await h.ev("ob.step = OB.indexOf('height'); obShow()"); await W(h, 600);
-  await unit("hu", "ftin"); await wheel(h, "hft", 7); await wheel(h, "hin", 11); await W(h, 900);
+  await unit("hu", "ftin"); await wheel(h, "hft", 8); await wheel(h, "hin", 11); await W(h, 900);
   // the wheel snaps back to the limit with a smooth scroll; on a slow runner that can take more than 900 ms
   let hcm, r, wf, wi; for (let t = 0; t < 10; t++) { hcm = await h.ev("ob.hcm"); r = await read(h); wf = await on(h, "hft"); wi = await on(h, "hin"); if (r === `${wf}′ ${wi}″`) break; await W(h, 300); }
-  check("phone 7′ 11″: height kept at 230 cm or less", hcm <= 230, hcm);
-  check("phone 7′ 11″: the wheels and the readout agree", r === `${wf}′ ${wi}″`, `${r} vs ${wf}′ ${wi}″`);
-  await unit("hu", "cm"); r = await read(h); check("phone 7′ 11″ then cm: the cm wheel matches the readout", r === (await on(h, "hcm")) + " cm", r + " vs " + await on(h, "hcm"));
+  check("phone 8′ 11″: height kept at 250 cm or less", hcm <= 250, hcm);
+  check("phone 8′ 11″: the wheels and the readout agree", r === `${wf}′ ${wi}″`, `${r} vs ${wf}′ ${wi}″`);
+  await unit("hu", "cm"); r = await read(h); check("phone 8′ 11″ then cm: the cm wheel matches the readout", r === (await on(h, "hcm")) + " cm", r + " vs " + await on(h, "hcm"));
   await h.ev("ob.step = OB.indexOf('weight'); obShow()"); await W(h, 600);
-  for (const [s, l] of [[5, 0], [39, 13]]) {
+  for (const [s, l] of [[4, 0], [55, 13]]) {
     await unit("wu", "st"); await wheel(h, "wst", s); await wheel(h, "wsl", l); await W(h, 900);
     const kg = await h.ev("ob.wkg"); r = await read(h);
-    check(`phone ${s} st ${l} lb: weight kept within 35 to 250 kg`, kg >= 35 && kg <= 250, kg);
+    check(`phone ${s} st ${l} lb: weight kept within 25 to 350 kg`, kg >= 25 && kg <= 350, kg);
     check(`phone ${s} st ${l} lb: the wheels and the readout agree`, r === `${await on(h, "wst")} st ${await on(h, "wsl")} lb`, r);
     await unit("wu", "kg"); r = await read(h); check(`phone ${s} st ${l} lb then kg: the kg wheel matches the readout`, r === (await on(h, "wkg")) + " kg", r + " vs " + await on(h, "wkg"));
   }
-  await unit("wu", "lb"); await wheel(h, "wlb", 75); await W(h, 500);
-  check("phone 75 lb (34 kg): the lb wheel starts at 35 kg or more", (await h.ev("ob.wkg")) >= 35, await h.ev("ob.wkg"));
+  await unit("wu", "lb"); await wheel(h, "wlb", 50); await W(h, 500);
+  check("phone 50 lb (23 kg): the lb wheel starts at 25 kg or more", (await h.ev("ob.wkg")) >= 25, await h.ev("ob.wkg"));
   check("phone wheels: no page errors", !h.errs.length, h.errs.slice(0, 3));
   await h.browser.close();
 
@@ -63,11 +64,11 @@ const read = h => h.page.evaluate(() => document.getElementById("obRead").textCo
   check("PC: on page 2", /Step 2/.test(await kick()), await kick());
   await p.click(cur + "[data-pk=act][data-v=desk]");
   const seg = async (k, u) => { await p.click(cur + `[data-pseg=${k}] [data-v=${u}]`); await W(h, 100); };
-  const bad = [["hu", "cm", [["cm", 50]], /120 to 230 cm/], ["hu", "cm", [["cm", 300]], /120 to 230 cm/],
-    ["hu", "ftin", [["ft", 3], ["in", 0]], /4′ 0″ to 7′ 6″/], ["hu", "ftin", [["ft", 8], ["in", 11]], /4′ 0″ to 7′ 6″/], ["hu", "ftin", [["ft", 0], ["in", 13]], /4′ 0″ to 7′ 6″/], ["hu", "ftin", [["ft", 7], ["in", 11]], /4′ 0″ to 7′ 6″/],
-    ["wu", "kg", [["kg", -10]], /35 to 250 kg/], ["wu", "kg", [["kg", 0]], /35 to 250 kg/], ["wu", "kg", [["kg", 20]], /35 to 250 kg/], ["wu", "kg", [["kg", 500]], /35 to 250 kg/],
-    ["wu", "lb", [["lb", 1000]], /78 to 551 lb/], ["wu", "lb", [["lb", 75]], /78 to 551 lb/],
-    ["wu", "st", [["st", 5], ["sl", 0]], /5 st 8 lb to 39 st 5 lb/], ["wu", "st", [["st", 39], ["sl", 13]], /5 st 8 lb to 39 st 5 lb/]];
+  const bad = [["hu", "cm", [["cm", 50]], /100 to 250 cm/], ["hu", "cm", [["cm", 300]], /100 to 250 cm/],
+    ["hu", "ftin", [["ft", 3], ["in", 0]], /3′ 4″ to 8′ 2″/], ["hu", "ftin", [["ft", 8], ["in", 11]], /3′ 4″ to 8′ 2″/], ["hu", "ftin", [["ft", 0], ["in", 13]], /3′ 4″ to 8′ 2″/], ["hu", "ftin", [["ft", 8], ["in", 3]], /3′ 4″ to 8′ 2″/],
+    ["wu", "kg", [["kg", -10]], /25 to 350 kg/], ["wu", "kg", [["kg", 0]], /25 to 350 kg/], ["wu", "kg", [["kg", 20]], /25 to 350 kg/], ["wu", "kg", [["kg", 500]], /25 to 350 kg/],
+    ["wu", "lb", [["lb", 1000]], /56 to 771 lb/], ["wu", "lb", [["lb", 50]], /56 to 771 lb/],
+    ["wu", "st", [["st", 3], ["sl", 13]], /4 st 0 lb to 55 st 1 lb/], ["wu", "st", [["st", 55], ["sl", 13]], /4 st 0 lb to 55 st 1 lb/]];
   for (const [k, u, vals, re] of bad) {
     const tag = `PC ${vals.map(v => v[1] + " " + v[0]).join(" ")}`;
     await seg(k, u); for (const [id, v] of vals) await type(id, v);
@@ -78,7 +79,7 @@ const read = h => h.page.evaluate(() => document.getElementById("obRead").textCo
     check(`${tag}: Enter stays on page 2`, /Step 2/.test(await kick()), await kick());
     if (!/Step 2/.test(await kick())) { await p.click(cur + "[data-pa=back]"); await W(h); }
     const after = [await h.ev("ob.hcm"), await h.ev("ob.wkg")];
-    check(`${tag}: height and weight stay within limits`, after[0] >= 120 && after[0] <= 230 && after[1] >= 35 && after[1] <= 250, JSON.stringify([before, after]));
+    check(`${tag}: height and weight stay within limits`, after[0] >= 100 && after[0] <= 250 && after[1] >= 25 && after[1] <= 350, JSON.stringify([before, after]));
     await seg(k, u === "cm" || u === "ftin" ? (u === "cm" ? "ftin" : "cm") : (u === "kg" ? "lb" : "kg"));   // a unit switch clears the bad box
   }
   await seg("hu", "cm"); await type("cm", 180); await seg("wu", "kg"); await type("kg", 80);

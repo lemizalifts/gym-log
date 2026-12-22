@@ -7,7 +7,7 @@ const { open, check } = require("../lib.js");
     return { num: d.querySelector(".gnum").textContent, text: d.querySelector("p").textContent, next: d.querySelector("[data-g=next]").textContent, over: s.bottom > t.top && s.top < t.bottom, inView: t.top >= 0 && t.bottom <= innerHeight }; })()`);
   let a = await g();
   // Kyle 21 Dec (Feedback row 3): step 1 now says what the page is for, with nothing lit; the lit steps start at step 2.
-  check("first visit to Today: the guide opens on step 1, which says what Today is", a && /^1 of [5-9]$/.test(a.num) && /^Today is/.test(a.text) && a.inView, a);
+  check("first visit to Today: the guide opens on step 1, which says what the page is for", a && /^1 of [5-9]$/.test(a.num) && /^This page follows your day/.test(a.text) && a.inView, a);
   await h.page.click("#guide [data-g=next]"); await h.page.waitForTimeout(400); a = await g();   // after the 0.25 s move
   check("Next goes to step 2", a && /^2 of/.test(a.num), a);
   check("the card does not cover the lit part and is on screen", a && !a.over && a.inView, a);
@@ -20,13 +20,21 @@ const { open, check } = require("../lib.js");
   await h.page.click("#top .gdbtn"); await h.page.waitForTimeout(200); a = await g();
   check("the ? button plays it again from step 1", a && /^1 of/.test(a.num), a);
   await h.page.keyboard.press("Escape"); check("Escape closes it", (await g()) === null);
-  for (const r of ["train", "progress", "plan"]) {
+  for (const r of ["train", "progress/overview", "plan/week", "me"]) {
     await h.page.evaluate(r => { location.hash = "#" + r; }, r); await h.page.waitForTimeout(1600); a = await g();
     check(`first visit to ${r}: the guide opens`, a && /^1 of/.test(a.num), a);
     if (a) { let n = 0; while ((await g()) && n++ < 14) await h.page.click("#guide [data-g=next]"); check(`${r}: Done on the last step closes it`, (await g()) === null); }
   }
-  await h.page.evaluate(() => { location.hash = "#me"; }); await h.page.waitForTimeout(800);
-  check("Me has no guide and no ? button", (await g()) === null && !(await h.ev(`!!document.querySelector("#top .gdbtn")`)));
+  // Kyle 21 Dec 23:54: Me has its own guide now; a Me sub-page (Targets) has none
+  check("Me has a ? button", await h.ev(`!!document.querySelector("#top .gdbtn")`));
+  await h.page.evaluate(() => { location.hash = "#me/targets"; }); await h.page.waitForTimeout(800);
+  check("a Me sub-page has no guide and no ? button", (await g()) === null && !(await h.ev(`!!document.querySelector("#top .gdbtn")`)));
+  // SBD before any best is typed: no guide by itself (only the opening line exists), but ? still shows that line
+  await h.page.evaluate(() => { location.hash = "#progress/pl"; }); await h.page.waitForTimeout(1600);
+  check("SBD with no bests: no guide by itself", (await g()) === null);
+  await h.page.click("#top .gdbtn"); await h.page.waitForTimeout(200); a = await g();
+  check("SBD with no bests: ? shows the opening line", a && a.num === "1 of 1" && /Type your current best/.test(a.text), a);
+  await h.page.keyboard.press("Escape");
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   const ag = await open({ hash: "#today", ls: { "gl.guides": {} }, settings: { ageOk: null } }); await ag.page.waitForTimeout(1400);
   check("the guide waits while the age question is open", await ag.ev(`!!document.getElementById("agegate") && !document.getElementById("guide") && !(ls.get("gl.guides", {}) || {}).today`));

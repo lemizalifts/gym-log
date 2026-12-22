@@ -23,7 +23,7 @@ const groups = s => new Set(s.ex.map(x => x.g));
   { const p = await h.ev(build({ exp: "new", days: 4, mins: 60, pri: ["Glutes", "Quads", "Hamstrings"] }, "female"));
     const gl = p.ses.flatMap(s => s.ex.filter(x => x.g === "Glutes"));
     check("glutes first: the glute exercise is hip abduction", gl.length && gl.every(x => /abduct/i.test(x.n)), gl.map(x => x.n));
-    check("glutes first: the note explains squats vs hip thrusts and how to add one", p.notes.some(t => /as much as hip thrusts/.test(t) && /upper glutes/.test(t) && /Edit plan/.test(t)), p.notes);
+    check("glutes first: the note explains squats vs hip thrusts and how to add one", p.notes.some(t => /34 beginners/.test(t) && /similar amount/.test(t) && /side glutes/.test(t) && /Edit plan/.test(t)), p.notes);
     check("glutes first, new lifter: upper days have no leg work (12 sets a week need 2 sessions, §1.6)", p.ses.filter(s => /Upper/.test(s.n)).every(s => !s.ex.some(x => ["Glutes", "Quads", "Hamstrings"].includes(x.g))), p.ses.map(s => [s.n, s.ex.map(x => x.g).join()]));
     const lower = p.ses.find(s => /Lower/.test(s.n));
     check("glutes first: a lower day starts with a squat-type lift, not the isolation", lower && !/abduct/i.test(lower.ex[0].n), lower && lower.ex[0].n); }

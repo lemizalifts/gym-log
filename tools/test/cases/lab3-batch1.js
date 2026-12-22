@@ -1,4 +1,4 @@
-// Lab 3 picks, batch 1. TN13: +15 / -15 on the rest timer show a small block at the end of the bar. PN12: today's row in the plan glows.
+// Lab 3 picks, batch 1. TN13: +15 / -15 on the rest timer show a small block at the end of the bar. PN12: today's row in the plan glows (the glow is on its ::before/::after layers since PR 417).
 const { open } = require("../lib.js");
 let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail++; };
 (async () => {
@@ -16,7 +16,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   ok((await h.page.evaluate(() => document.querySelectorAll("#timer .tblk").length)) === 1 && Math.abs(+(await h.ev("tEnd")) - end0) < 50, "-15 lifts a block off and takes 15 seconds off");
   await h.page.waitForTimeout(500);
   await h.ev('$("timer").classList.remove("on", "keep"); clearInterval(tInt); location.hash = "#plan"; 1'); await h.page.waitForTimeout(900);
-  const g = await h.page.evaluate(() => { const t = document.querySelector(".dayrow.today"), o = document.querySelector(".dayrow:not(.today)"); return t ? { an: getComputedStyle(t).animationName, sh: getComputedStyle(t).boxShadow, osh: o ? getComputedStyle(o).boxShadow : "none", n: document.querySelectorAll(".dayrow.today").length } : null; });
+  const g = await h.page.evaluate(() => { const t = document.querySelector(".dayrow.today"), o = document.querySelector(".dayrow:not(.today)"); return t ? { an: getComputedStyle(t, "::after").animationName, sh: getComputedStyle(t, "::after").boxShadow, osh: o ? getComputedStyle(o).boxShadow : "none", n: document.querySelectorAll(".dayrow.today").length } : null; });
   ok(g && g.n === 1 && g.an === "dayLit" && g.sh !== "none", "today's row in the plan has the glow");
   ok(g && g.osh === "none", "other days have no glow");
   ok(!h.errs.length, "no page errors " + h.errs.join(" | "));
