@@ -14,6 +14,12 @@ const first = async h => { const i = await h.ev('rows.indexOf(dayRows(week, day)
     S.net.portal = false; let ok = false; for (let k = 0; k < 15 && !ok; k++) { await wait(1000); ok = (S.get('Log', `H${r}:J${r}`)[0] || []).join() === '100,8,2'; }
     check('T39: after the login page the set reaches the sheet with no tap', ok, S.get('Log', `H${r}:J${r}`));
     check('T39: no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }
+  // T39: some login pages answer 401, 403 or 404. Still no signal: no Skip, and no sign-out
+  for (const st of [401, 403]) { const S = sheet(); const h = await netOpen(S, { now: '2026-12-14T09:00:00', hash: '#train' }); await wait(1500);
+    const [i] = await first(h); S.net.portal = true; S.net.portalStatus = st; await logSet(h, i, 0, 8, 2, 100); await wait(1500);
+    const b = await banner(h), signed = await h.ev('!!token()');
+    check(`T39: a login page with status ${st} waits for a signal, keeps the sign-in`, /waiting for a signal/i.test(b) && !/Skip/i.test(b) && signed, { b, signed });
+    await h.browser.close(); }
   // T39: the app opens behind a Wi-Fi login page: no raw parser error on the screen
   { const S = sheet(); S.net.portal = true; const h = await netOpen(S, { now: '2026-12-14T09:00:00', hash: '#today' }); await wait(2500);
     const b = await banner(h);

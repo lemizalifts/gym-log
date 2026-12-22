@@ -8,6 +8,7 @@ const txt = h => h.page.evaluate(() => document.getElementById("banner").innerTe
 
 /* faults: on(S, h) starts it, off(S, h) ends it; hold = ms it lasts after the action starts */
 const CODES = {
+  T0: { name: "control: no fault", hold: 1000, on: async () => {}, off: async () => {} },
   T33: { name: "elevator: 5G, 2G, offline and back mid-request", hold: 4000,
     on: async (S, h) => { S.net.latency = 2000; setTimeout(async () => { S.net.offline = true; await h.page.context().setOffline(true).catch(() => {}); }, 700); },
     off: async (S, h) => { S.net.offline = false; S.net.latency = 0; await h.page.context().setOffline(false).catch(() => {}); } },
@@ -45,7 +46,7 @@ const FLOWS = {
     later: h => h.ev(`String((D.tape[${h.tr} - TAPE0] || [])[3]) === "37.5"`) },
   profile: { hash: "#me",
     act: async h => { await h.ev(`(async () => { if (setTab === undefined) setTab = true; settings.height = "183"; saveSettings(); await setSync(true); })()`); },
-    want: S => S.get("App settings", "A1:C300").some(r => r[0] === "height" && r[1] === "183") ? 1 : 0,
+    want: S => S.get("App settings", "A1:C300").some(r => r[0] === "height" && r[1] === '"183"') ? 1 : 0,
     seen: h => h.ev(`settings.height === "183"`), later: h => h.ev(`ls.get("gl.settings").height === "183"`) },
   import: { hash: "#me",
     act: async h => { h.res = await h.ev(`saveHistory([["2026-11-02", "18:00", "Test", "Upper", "Bench press", "1", "", "80", "5", "", "", "", "", "", ""], ["2026-11-02", "18:00", "Test", "Upper", "Bench press", "2", "", "80", "5", "", "", "", "", "", ""]], "Test file", () => {}).then(x => x, e => "err: " + (e.msg || e.code || e.message))`); },
@@ -79,12 +80,12 @@ async function cell(code, flow) {
   out.sheet = n; out.screen = await F.seen(h).catch(e => "err " + e); out.later = await F.later(h).catch(e => "err " + e);
   if (flow === "start") { await h.ev("refresh(true)"); await wait(2000); out.sheet = await h.ev(`dval(10, "I") === "77.7"`); }
   out.local = await h.ev(`JSON.stringify(ls.get("gl.queue", []).length)`).then(x => x === "0").catch(() => false);
-  await h.page.reload(); await wait(2500); out.reload = await F.seen(h).catch(e => "err " + e);
+  await h.page.reload(); await wait(4000); out.reload = await F.seen(h).catch(e => "err " + e); out.sheetAfterReload = F.want(S, h);
   out.errs = h.errs.slice(0, 3); const keep = { r: h.r, di: h.di, tr: h.tr, i0: h.i0 }; await h.browser.close();
   if (flow !== "setup") { const g = await netOpen(S, { now: "2026-12-14T09:30:00", hash: F.hash }); Object.assign(g, keep); await wait(500); await g.ev("refresh(true)").catch(() => {}); await wait(2500);
     out.device2 = await F.seen(g).catch(e => "err " + e); if (g.errs.length) out.errs.push(...g.errs.slice(0, 2)); await g.browser.close(); }
-  out.dupes = n > 1; out.s = Math.round((Date.now() - t0) / 1000);
+  if (h.res !== undefined) out.res = String(h.res).slice(0, 200); out.dupes = n > 1; out.s = Math.round((Date.now() - t0) / 1000);
   console.log(JSON.stringify(out));
 }
 (async () => { const [c, f] = process.argv.slice(2);
-  for (const code of c ? [c] : Object.keys(CODES)) for (const flow of f ? [f] : Object.keys(FLOWS)) await cell(code, flow).catch(e => console.log(JSON.stringify({ code, flow, crash: String(e).slice(0, 300) }))); })();
+  for (const code of c ? [c] : Object.keys(CODES).filter(k => k !== "T0")) for (const flow of f ? [f] : Object.keys(FLOWS)) await cell(code, flow).catch(e => console.log(JSON.stringify({ code, flow, crash: String(e).slice(0, 300) }))); })();

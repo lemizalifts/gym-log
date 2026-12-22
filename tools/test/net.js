@@ -4,7 +4,7 @@
    const h = await netOpen(S, opt)   open() from lib.js, with every Google request going to S through S.net
    S.net = { offline, portal, latency, kbps, loss, lostAfterWrite }   change it at any time:
      offline         every request fails (no signal; use h.page.context().setOffline too, so the browser fires its events)
-     portal          a captive portal: every Google request gets 200 with an HTML login page
+     portal          a captive portal: every Google request gets an HTML login page (status portalStatus, default 200)
      latency         ms added to every request (half before Google reads or writes the sheet, half after)
      kbps            request and answer bytes are sent at this speed
      loss            share of requests (0-1) whose packets are lost: they wait 2-12 s, and half of those never answer
@@ -44,7 +44,7 @@ exports.route = (S) => async (page) => {
     const q = route.request(), u = new URL(q.url()), body = q.postData() || "", n = S.net, method = q.method();
     S.log.push(method + " " + decodeURIComponent(u.pathname + u.search).slice(0, 160));
     if (n.offline) return route.abort("internetdisconnected").catch(() => {});
-    if (n.portal) return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: PORTAL }).catch(() => {});
+    if (n.portal) return route.fulfill({ status: n.portalStatus || 200, contentType: "text/html; charset=utf-8", body: PORTAL }).catch(() => {});
     let lost = false;
     if (n.lose > 0) { n.lose--; lost = true; }
     else if (n.loss && S.rnd() < n.loss) { await wait(2000 + S.rnd() * 10000); lost = S.rnd() < 0.5; }
