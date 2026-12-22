@@ -460,7 +460,7 @@ function factLines(f, L, nm, rnd, seen, key) {
     ago: () => L.ago && take([{ th: ["ago"], t: `Four weeks ago your top weight on ${nm(L.ago.x)} was ${kg(L.ago.a)}. Today it was ${kg(L.ago.b)}.` }]),
     lifeReps: () => L.repsLife >= 1000 && take([{ th: ["lifeReps"], t: `With today's session, you have done ${L.repsLife.toLocaleString("en-GB")} reps since you started.` }]),
     lifeHours: () => L.minsLife >= 600 && take([{ th: ["lifeHours"], t: `Your timed sessions add up to ${nfmt(L.minsLife / 60)} hours since you started.` }]),
-    streak: () => L.streak >= 2 && take([{ th: ["streak"], t: `With today's session, you have done every planned session for ${L.streak} weeks in a row.` }]),
+    streak: () => L.streak >= 2 && take([{ th: ["streak"], t: `With today's session, you have been on target for ${L.streak} weeks in a row.` }]),
     startT: () => L.early && take([{ th: ["startT"], t: `You started today's session at ${L.start}, your ${L.early} start in the last 30 days.` }]),
     gym: () => L.gym && L.gym.n >= 2 && take([{ th: ["gym"], t: `Today was your ${ord(L.gym.n)} session at ${L.gym.name}.` }]),
     // milestones (Kyle 21 Dec): round session, rep and hour counts reached today come first

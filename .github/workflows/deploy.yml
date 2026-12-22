@@ -36,7 +36,7 @@ jobs:
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           last=$(git log --format=%H --grep='^chore(version):' -n 1 || true)
           range=${last:+$last..}HEAD
-          app=$(git diff --name-only ${last:-HEAD~1} HEAD | grep -vE '^(tools/|\.github/|notes-next/README\.md$)|\.md$' || true)
+          app=$(git diff --name-only ${last:-HEAD~1} HEAD | grep -vE '^(tools/|\.github/|cards/|notes-next/README\.md$)|\.md$' || true)
           hand=$(git diff ${last:-HEAD~1} HEAD -- config.js | grep -E '^\+ *version:' || true)
           if [ -z "$app" ] && [ -z "$(ls notes-next/*.txt 2>/dev/null)" ]; then
             echo "Nothing the app ships changed since the last stamp: no new version." >> "$GITHUB_STEP_SUMMARY"
@@ -44,12 +44,14 @@ jobs:
             # An older pull request set the version by hand: keep its number, do not raise it twice.
             echo "The version was set by hand in the merged change ($hand): kept, not raised again." >> "$GITHUB_STEP_SUMMARY"
             v=$(grep -oE 'version: "[0-9.]+"' config.js | grep -oE '[0-9.]+[0-9]')
+            # the lazy files carry the same version (app.js lazyStale), or an older open page would not see it is older
+            sed -i -E "s/(GN_[A-Z]+_V = \")[0-9.]+\"/\1$v\"/" prog.js tt.js fr.js obpc.js; git add prog.js tt.js fr.js obpc.js
             git commit -q --allow-empty -m "chore(version): $v kept (set by hand) [skip ci]"
             for i in 1 2 3; do git push origin HEAD:main && break; sleep 5; git pull -q --rebase origin main; done
           else
             kind=fix; git log --format=%s "$range" | grep -vqE '^fix' && kind=feat
             v=$(node tools/stamp.js $kind)
-            git add -A config.js index.html sw.js app.js patch-notes.json notes-next
+            git add -A config.js index.html sw.js app.js prog.js tt.js fr.js obpc.js patch-notes.json notes-next
             git commit -qm "chore(version): $v [skip ci]"
             for i in 1 2 3; do git push origin HEAD:main && break; sleep 5; git pull -q --rebase origin main; done
             echo "Version $v ($kind) stamped on main." >> "$GITHUB_STEP_SUMMARY"
@@ -107,9 +109,10 @@ jobs:
         with:
           ref: ${{ needs.stamp.outputs.sha }}
       - name: Copy only the app files
+        # cards/ (Kyle's accepted card pieces) stays out of the live site until the cards are revealed (Kyle 20 Dec 23:51)
         run: |
           mkdir _site
-          git ls-files -z | grep -zv -E '^(tools/|\.github/|node_modules|notes-next/)' | xargs -0 -I{} cp --parents {} _site/
+          git ls-files -z | grep -zv -E '^(tools/|\.github/|node_modules|notes-next/|cards/)' | xargs -0 -I{} cp --parents {} _site/
           touch _site/.nojekyll
       - name: Remove the comments from app.js (Kyle 19 Dec; tools/strip.js, the speed budget test measures the same file)
         run: |

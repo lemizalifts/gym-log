@@ -30,13 +30,16 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | colour-vision-types | a colour set per type of colour blindness, checked with a simulation of each type |
 | goal-rules | goals change the coach |
 | cardio-rules | coach reads the Cardio tab: Type x Effort energy table with 75% credit, dose text, three-condition "cut cardio first", leg-day line triggers, session time, workload, Hot and "legs worked hard" in columns G to J (Conditioning Part 23.1, 23.4, 23.5) |
+| attendance-rules | Attendance and Nudges Part 8: weeks on target (ill days leave the target, the week in progress never ends it, quiet under 2, none under 18 or in calm mode), RI5 shows planned sessions done and never "missed", no weigh-in streak badges |
 | big-facts | post-session facts: true counts, no theme twice in a session, nutshell lines |
 | machine-link | machine profile link, QR code, import sheet (QR read-back needs `npm i jsqr`; skipped without it) |
 | baseline | shared baseline function (Recovery 24.2), Readiness against the own normal, autonomic second signal |
 | any-wearable | import from any wearable file by column headers, daily data export |
+| upload-files | bad files on every upload point (.exe renamed, empty, corrupt, PDF, 500-megapixel PNG): demo clips must be real video bytes before they reach Drive or the Machines tab; photos that are not images say so; data files and Me › Import refuse and write nothing |
 | sleep-hold | rule R6: a week of short sleep or 2 weeks of raised stress holds the load |
 | pain-actions | rule R11: pain 3 to 5 offers a lower load, 6+ stops the lift and offers a swap |
 | feel-ill | rule R10: "I feel ill" on Today, effort cap or pause, steps back in, ill days leave the baselines |
+| childrens-code | ICO Children's code, high privacy by default: no coach role or public clips under 18, no name in a teen's shared session link; a clip the demo library refused does not stay public |
 | gyms-tab | gyms kept in a Gyms tab of the sheet, Me > Gyms, location turned on again after a no |
 | xlsx-history | Excel files: Me › Import reads .xlsx tabs (dates, shared text, a title row above the headers); the setup picker can select every type Google Sheets imports and has an Upload tab |
 | plan-tab-import | a plan tab with Day, Exercise, Sets and "Sets x Reps" columns: sets and reps kept, a swap list under the plan is not read as days, each lift goes to the right muscle; a plan file in Me › Import opens the plan review, Start / week N = first loads, swap list = Swap options, (SS B) pairs = supersets, a written-out week = training days |
@@ -67,7 +70,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | review-auto-apply | D20: a Sunday review not done by 04:00 on the first day of the next block week gets the suggestions for groups with no decision; once; decisions kept; untrained weeks skipped; the review says so |
 | meet-links | D34: SBD links to the British Powerlifting, BDFPA and IPF calendars (new tab, no referrer) while no meet is set; a typed meet keeps date, name and federation; card shows name · federation and the countdown; empty federation removed |
 | d36-review-web | D36: PC Today on a rest day: greeting headline above the practice card, privacy note at the bottom, review card beside the plan card with Continue in its header, logo in the side bar; phone unchanged |
-| d37-review-cards | D37: the 14 review cards (RI1-RI14) under the Sunday review from real data: numbers, saved missed reason and focus, focus on Today, month review on the last Sunday, PC 2 columns, no-data lines |
+| d37-review-cards | D37: the 14 review cards (RI1-RI14) under the Sunday review from real data: numbers, saved reason for an open day and focus, focus on Today, month review on the last Sunday, PC 2 columns, no-data lines |
 | empty-strength-sbd | Kyle 18 Dec: empty Strength score shows the body map and every muscle "Not ranked yet"; SBD works without a logged session from typed bests (settings.pl.start) |
 | strength-d16 | D16: Strength page with plateau finder, records calendar, forecast, lifetime totals, variants and gyms, anchor lifts from the log, competition place; phone tabs Lifts / Records / Compete / Totals; web shows every card |
 | exercise-page | D23 = DE3: exercise page at #plan/ex from the history sheet: key numbers, estimated max by week with sets, rep maxes, history, muscles, setup, swaps; web 2 columns |
@@ -80,13 +83,23 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | qa-skip-link | phone setup (new friend, 390x844): "I have used it before" shows only on the first page and is hidden on all 17 later pages, so a tap cannot close setup and drop the answers given |
 | qa-pc-setup | QA of the PC setup (1.197.0): one weekday click on page 5 picks that day; a typed age under 13 or over 90 blocks Continue and Enter and shows the reason; the selected option and the side-card headings reach 4.5:1 contrast in every theme and system setting |
 | qa-r2-weight | setup body answers at the edges: a weight left at its default is saved (food targets on Today); PC typed height or weight outside 120-230 cm / 35-250 kg (any unit) or a decimal age blocks Continue and Enter and shows the limit; phone ft/in and st/lb wheels stay inside the cm/kg limits and agree with the readout; PC "1 day", "1 session"; emoji name initials |
-| strip-live | Kyle 19 Dec: the live app.js has its comments removed by the deploy step (tools/strip.js, esbuild 0.24.0); the stripped file draws every page, logs a set, has no page errors; speed-budget measures that file |
+| strip-live | Kyle 19 Dec: the live app.js has its comments, line breaks and indents removed by the deploy step (tools/strip.js, esbuild 0.24.0); the stripped file draws every page, logs a set, has no page errors; speed-budget measures that file |
 | friend-profiles-1/2/3 | friends' phones (sheetMode "own"), not the owner's: 5 profiles from `friends.js` go through the real onboarding (the Excel friend also through the real plan import), every page on phone and PC in light and dark; 3-day plans, day-1 notices, PC first draw |
 | qa-text-rule | 1.203.0: a new friend walks the phone and PC setup, Today, Train and Progress (PC: every page, feedback sheet, practice bar, sign-in bar); none of the old punchy or narrative lines show, and the PC never says "tap" |
 | fb-owner-alert | the owner's Feedback-button note is written to the owner's sheet first, then sent to the form named Owner (the form's script fires the alert once it finds that row); offline both wait; preview is not Owner; a queued note is sent once; friends still send to their own sheet and the form |
 | qa-train-days | a new user who picks Mon, Wed, Fri in setup (phone and PC) gets D1, D2, D3 on Mon, Wed, Fri before and after Build the block > Use as my plan (Program B, Daily F, planFor, Train tabs); the owner's Program column B days are unchanged |
 | qa-sw-cache | service worker with a real worker on localhost: every file index.html loads (and the app's logo images) is in SHELL; a new user's second open with no signal runs body.js with no page error; switches.json?x= responses are not stored, so the cache does not grow per open |
 | qa-sw-version | service worker on a slow line after an update: a new index.html (?v=NEW) never runs the old cached app.js (?v=OLD); offline, the cached copy of the same version is used |
+| queue-safety | sets saved offline survive storage full (the sheet copy moves to IndexedDB) and no IndexedDB; a check-in answer typed, then the app closed, is kept |
+| dirty-upgrade | every stored gl.* key and gl.settings set to a value of the wrong kind (old version or damaged): every main page still opens |
+| sw-portal-old-tab | real service worker: offline start with the lazy files, a Wi-Fi login page never replaces the app's offline copy, an open older page reloads when tt.js is newer; a full phone that refuses to store big files still opens online on the new version and offline from its copy |
+| stamp-lazy | the deploy stamp writes the version into prog.js and tt.js, and the repo's lines match config.js |
+| plan-lost-answer | plan save or import when the answer is lost, broken, 429 or 500: saving again ends the same as one clean save, the phone keeps its plan days |
+| history-lost-answer | history import when the answer is lost, broken, 429 or 500: importing the same file again adds each set once |
+| profile-lost-answer | Me settings save when making the App settings tab or writing rows gets a lost, broken, 429 or 500 answer: the setting stays on the phone, reaches the sheet on the next start, one tab only |
+| back-during-save | Back during "Use this plan": the save finishes and the app does not pull the person back to Plan from the page they went to |
+| layout-lost | older sheet, Google adds the Daily columns but the answer is lost: the next column adder in the same start reads the sheet again, so no column is added twice |
+| setup-lost-answer | setup when Google did the change but the answer was lost or broken: the own sheet still gets its plan, "Start a new sheet" makes one file, an old marker never refills a ready sheet |
 | qa-plan-queue | a new plan (writePlan) with writes still waiting in the queue: offline it is refused with "1 change is still saving to your sheet. Try again when you are online."; online the waiting Log write lands before the plan |
 | qa-old-days | a friend set up before 1.200.0 (picked Mon, Wed, Fri; Program B still Mon..Sat) gets their days in Program B once on load (settings.wdFix); days moved by hand and the owner's sheet are not touched |
 | qa-setup-reload | a reload at step 5 of the phone setup and page 5 of the PC setup reopens on the same step with the same answers (gl.obDraft); finish clears them |

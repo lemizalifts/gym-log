@@ -1,0 +1,249 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rest-pause variations</title>
+<style>
+html,body{margin:0;background:transparent;overflow:hidden}
+#wrap{width:384px;height:576px;transform-origin:0 0}
+#c{width:384px;height:576px;display:block;border-radius:18px}
+#fin{position:absolute;opacity:0;pointer-events:none}
+</style></head><body>
+<div id="wrap" style="position:relative"><canvas id="c" width="768" height="1152"></canvas><img id="fin" alt=""></div>
+<script>
+{
+// Own code. Rest-pause ("Stop time") x10 variations, Card Lab CL112. Built on the CL66 relief engine (stop.html).
+// Every variation: time slows tick by tick, stops (colour drains, motion freezes), the seal slides into the badge slot, time starts again.
+const Q=new URLSearchParams(location.search), BX=+(Q.get('bx')??334), BY=+(Q.get('by')??361), BW=+(Q.get('bw')??27), V=+(Q.get('v')??1);
+const MANUAL=Q.has('manual'), T0=+(Q.get('t0')??0), RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const W=384,H=576,W2=768,H2=1152, C=[0x0F,0x8C,0x7A], CL=[0x36,0xD1,0xB7];
+// seal: clock | watch | hour | pause ; stop: ease | snap | scan | sand ; back: radial | sweep | up | snap ; extras
+const P={1:{seal:'clock',nt:12,stop:'ease',back:'radial'},
+ 2:{seal:'clock',nt:12,stop:'ease',back:'sweep'},
+ 3:{seal:'watch',nt:6,stop:'snap',back:'sweep',flash:1},
+ 4:{seal:'hour',nt:8,stop:'sand',back:'up'},
+ 5:{seal:'pause',nt:6,stop:'scan',back:'radial'},
+ 6:{seal:'clock',nt:12,stop:'ease',back:'radial',ghost:1},
+ 7:{seal:'clock',nt:12,stop:'ease',back:'sweep',dust:1},
+ 8:{seal:'watch',nt:10,stop:'ease',back:'radial',ripple:1},
+ 9:{seal:'pause',nt:8,stop:'scan',back:'up',scanline:1},
+ 10:{seal:'watch',nt:12,stop:'snap',back:'sweep',ripple:1,dust:1,flash:1,bounce:1},
+ // CL115 = CL112 J rework (Kyle 21:57): no hard flash, clock stops one tick early, turns into the pause sign, rewinds as it shrinks into the badge, colour drains and returns gradually
+ 11:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1},
+ 12:{seal:'watch',nt:12,stop:'ease',back:'hand',ripple:1,dust:1,soft:1,bounce:1,rw:1},
+ 13:{seal:'watch',nt:12,stop:'ease',back:'badge',ripple:1,dust:1,soft:1,bounce:1,rw:1},
+ // CL116 (Kyle 22:47): a seal like an old grimoire circle, the text rings in the Pied type rune cipher, our own icons, the seal in the badge's teal and shine
+ 14:{seal:'watch',nt:12,stop:'ease',back:'hand',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:1},
+ 15:{seal:'watch',nt:12,stop:'ease',back:'hand',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2},
+ 16:{seal:'watch',nt:12,stop:'ease',back:'hand',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:3},
+ // CL117 (Kyle 23:10): our own nod, no copied words: 'toki wa tomatta' (time has stopped) in the rune cipher, menacing go-go-go letters while time is stopped, time stays stopped for exactly 5 ticks
+ 17:{seal:'watch',nt:12,stop:'ease',back:'hand',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:1,hold5:1},
+ 18:{seal:'watch',nt:12,stop:'ease',back:'hand',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,hold5:1},
+ 19:{seal:'watch',nt:12,stop:'ease',back:'hand',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:3,hold5:1},
+ // CL119 = CL117 B rework (Kyle 23:15): a DRAWN magic ring (glowing lines, no metal relief), runes fill the whole ring, colour dims and returns over the whole card, go-go-go faster and shaking
+ 20:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:1},
+ 21:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:2},
+ 22:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:3},
+ // CL120 = CL119 C rework (Kyle 23:30): go-go-go with more impact, faster, shorter gaps
+ 23:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:3,gi:0.18,pop:1},
+ 24:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:3,gi:0.14,pop:1,lines:1},
+ 25:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:3,gi:0.1,pop:1,lines:1,jolt:1},
+ // CL122 = CL120 C rework (Kyle 20 Dec 09:51): six equal go-go-go groups, spread out better
+ 26:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:3,gi:0.1,pop:1,lines:1,jolt:1,g6:1},
+ 27:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:3,gi:0.1,pop:1,lines:1,jolt:1,g6:2},
+ 28:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:3,gi:0.1,pop:1,lines:1,jolt:1,g6:3},
+ 29:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:3,gi:0.1,pop:1,lines:1,jolt:1,g6:3,shk:0.3},
+ 30:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:3,gi:0.1,pop:1,lines:1,jolt:1,g6:3,shk:0.6},
+ 31:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:3,gi:0.1,pop:1,lines:1,jolt:1,g6:3,shk:1.0},
+ // CL157 = CL152 C rework (Kyle 20 Dec 17:11): the card moves to the corner as the last shake is about to fade. mv = point in the last group's shake fade where the move starts;
+ // the 5 stopped ticks are kept (exactly 5) but squeezed to end on the move (tl = lead before tick 1, tick length set from the gap). mvd = move length.
+ 32:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:3,gi:0.1,pop:1,lines:1,jolt:1,g6:3,shk:1.0,mv:0.85,tl:0.12},
+ 33:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:3,gi:0.1,pop:1,lines:1,jolt:1,g6:3,shk:1.0,mv:0.70,tl:0.12,mvd:1.7},
+ 34:{seal:'watch',nt:12,stop:'ease',back:'all',ripple:1,dust:1,soft:1,bounce:1,rw:1,sig:2,nod:2,shake:1,hold5:1,draw:3,gi:0.1,pop:1,lines:1,jolt:1,g6:3,shk:1.0,mv:0.50,tl:0.12,mvd:1.7}}[V]||{};
+const RUNE={A:'ᚨ',B:'ᛒ',C:'ᚲ',D:'ᛞ',E:'ᛖ',F:'ᚠ',G:'ᚷ',H:'ᚺ',I:'ᛁ',J:'ᛃ',K:'ᚲ',L:'ᛚ',M:'ᛗ',N:'ᚾ',O:'ᛟ',P:'ᛈ',Q:'ᚲ',R:'ᚱ',S:'ᛋ',T:'ᛏ',U:'ᚢ',V:'ᚹ',W:'ᚹ',X:'ᛪ',Y:'ᛃ',Z:'ᛉ'};
+const enc=t=>t.split(' ').map(w=>[...w].map(c=>RUNE[c]||c).join('')).join(' ᛫ ')+' ᛭ ';
+// Kyle's phrase (22:47), lab only: a quote from JoJo's Bizarre Adventure. Long marks dropped (Wārudo -> WARUDO, darō -> DARO, Kakyōin -> KAKYOIN).
+const PN1=enc('TOKI WA TOMATTA TOKI WA TOMATTA'),PN2=enc('TIME HAS STOPPED TIME HAS STOPPED');
+const PH1=enc('KORE GA ZA WARUDO DA MOTTOMO JIKAN NO TOMATTE IRU OMAE NI WA'), PH2=enc('MIE MO SEZU KANJI MO SHINAI DARO GA NA SHINEI KAKYOIN');
+const ICO={};for(const m of['RP','DS','SS','BFR','LP','SH']){const im=new Image();im.src='../img/mod_'+m+'.png';im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');x.drawImage(im,0,0,96,96);x.globalCompositeOperation='source-in';x.fillStyle='#fff';x.fillRect(0,0,96,96);ICO[m]=c;};}
+const BT=[14,112,97];
+const fit=()=>{document.getElementById('wrap').style.transform=`scale(${innerWidth/384})`};addEventListener('resize',fit);fit();
+const fin=document.getElementById('fin');fin.src='../img/mod_RP.png';fin.style.cssText=`left:${BX-BW/2}px;top:${BY-BW/2}px;width:${BW}px;height:${BW}px;opacity:0;position:absolute`;
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+const cl=k=>Math.min(1,Math.max(0,k)),ease=k=>1-Math.pow(1-cl(k),3),eio=k=>{k=cl(k);return k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2};
+const NT=P.nt, TK0=0.9, TT=[];{let t=TK0,d=0.12*12/NT,f=Math.pow(2.6,1/NT);for(let i=0;i<NT;i++){TT.push(t);t+=d;d*=f;}}
+const STOP=TT[P.rw?NT-2:NT-1]+0.25, TL=P.tl??0.5, MVAT=P.mv?(P.pop?0.12:0.5)+5*(P.gi||0.6)+P.mv*P.shk:0, TP=P.mv?(MVAT-TL)/5:0.6, HOLD=STOP+(P.mv?MVAT:P.hold5?TL+5*TP:1.1), MV0=HOLD, MV1=MV0+(P.mvd??(P.rw?2.0:1.4)), SPIN0=MV1, SPIN1=SPIN0+(P.rw?0:0.5), DOME0=SPIN1-0.1, BADGE=SPIN1+0.25, LOOP=BADGE+2.3;
+const CX=192, CY=200, R0=P.draw?98:112, WX0=29,WX1=354,WY0=76,WY1=331;
+let base=null,GR; const img=new Image(); img.src=Q.get('a')||'card_pw.webp';
+const FF=new FontFace('Run','url(font/NotoSansRunic-Regular.ttf)');document.fonts.add(FF);const FL=FF.load().catch(()=>0);
+img.onload=async()=>{await FL;const o=document.createElement('canvas');o.width=W2;o.height=H2;const x=o.getContext('2d');x.drawImage(img,0,0,W2,H2);base=x.getImageData(0,0,W2,H2).data;
+  GR=new Uint8ClampedArray(W2*H2);for(let i=0,j=0;i<W2*H2;i++,j+=4)GR[i]=0.3*base[j]+0.59*base[j+1]+0.11*base[j+2];start();};
+const hc=document.createElement('canvas');hc.width=W;hc.height=H;const hg=hc.getContext('2d',{willReadFrequently:true});
+const ec=document.createElement('canvas');ec.width=W;ec.height=H;const eg=ec.getContext('2d',{willReadFrequently:true});
+const Hm=new Float32Array(W*H), Em=new Float32Array(W*H);
+function rope(path,w,k,dir){for(let j=0;j<10;j++){const f=j/10,hw=Math.sqrt(1-f*f);const v=Math.round(128+dir*k*110*(f+0.1));hg.strokeStyle=`rgb(${v},${v},${v})`;hg.lineWidth=Math.max(0.6,w*hw);hg.lineCap='round';hg.lineJoin='round';hg.beginPath();path(hg);hg.stroke();}}
+function domeH(cx,cy,r,k){for(let j=0;j<12;j++){const f=j/12,rr=r*Math.sqrt(1-f*f);const v=Math.round(128+k*120*(f+0.08));hg.fillStyle=`rgb(${v},${v},${v})`;hg.beginPath();hg.arc(cx,cy,rr,0,7);hg.fill();}}
+function glow(path,w,k){if(k<=0)return;eg.globalAlpha=Math.min(1,k);eg.strokeStyle='#fff';eg.lineWidth=w;eg.lineCap='round';eg.beginPath();path(eg);eg.stroke();eg.globalAlpha=1;}
+function shapePaths(cx,cy,r,ticks,hand){ // list of [path, width factor, dir]
+  const w=Math.max(2.2,r*0.075),L=[];
+  const tickP=(i,n)=>{const a=-Math.PI/2+i/n*Math.PI*2,l=i%3?0.12:0.2;return c=>{c.moveTo(cx+Math.cos(a)*r*(0.98-l),cy+Math.sin(a)*r*(0.98-l));c.lineTo(cx+Math.cos(a)*r*0.92,cy+Math.sin(a)*r*0.92)}};
+  const handP=h=>c=>{c.moveTo(cx-Math.cos(h)*r*0.12,cy-Math.sin(h)*r*0.12);c.lineTo(cx+Math.cos(h)*r*0.82,cy+Math.sin(h)*r*0.82)};
+  if(P.seal==='clock'||P.seal==='watch'){
+    if(P.sig){L.push([c=>c.arc(cx,cy,r,0,7),w,1]);L.push([c=>c.arc(cx,cy,r*0.83,0,7),w*0.45,1]);L.push([c=>c.arc(cx,cy,r*0.66,0,7),w*0.6,1]);
+      for(let i=0;i<4;i++){const a=i*Math.PI/2;L.push([c=>{c.moveTo(cx+Math.cos(a)*r*0.1,cy+Math.sin(a)*r*0.1);c.lineTo(cx+Math.cos(a)*r*0.64,cy+Math.sin(a)*r*0.64)},w*0.45,1]);}
+      for(let i=0;i<ticks;i++){const a=-Math.PI/2+i/NT*Math.PI*2;L.push([c=>{c.moveTo(cx+Math.cos(a)*r*1.0,cy+Math.sin(a)*r*1.0);c.lineTo(cx+Math.cos(a)*r*1.06,cy+Math.sin(a)*r*1.06)},w*0.7,1]);}
+      if(P.sig>=2)for(let i=0;i<4;i++){const a=Math.PI/4+i*Math.PI/2,b=r*1.04,e=r*1.32;L.push([c=>{c.moveTo(cx+Math.cos(a-0.09)*b,cy+Math.sin(a-0.09)*b);c.lineTo(cx+Math.cos(a)*e,cy+Math.sin(a)*e);c.lineTo(cx+Math.cos(a+0.09)*b,cy+Math.sin(a+0.09)*b)},w*0.4,1]);}}
+    else{L.push([c=>c.arc(cx,cy,r,0,7),w,-1]);L.push([c=>c.arc(cx,cy,r*0.72,0,7),w*0.5,-1]);
+    for(let i=0;i<ticks;i++)L.push([tickP(i,NT),w*(i%3?0.7:1),-1]);}
+    if(P.seal==='watch'&&!P.sig){L.push([c=>{c.moveTo(cx,cy-r*1.02);c.lineTo(cx,cy-r*1.2)},w*1.3,1]);L.push([c=>{c.moveTo(cx-r*0.12,cy-r*1.24);c.lineTo(cx+r*0.12,cy-r*1.24)},w*1.6,1]);}
+    if(hand!=null)L.push([handP(hand),w*0.9,1,'h']);
+    if(P.rw&&PZ>0){const bw=r*0.2,bh=r*0.62;for(const s of[-1,1])L.push([c=>{c.moveTo(cx+s*r*0.2,cy-bh*0.5);c.lineTo(cx+s*r*0.2,cy+bh*0.5)},bw,1,'p']);}
+  }else if(P.seal==='hour'){
+    const a=r*0.62,b=r*1.0;L.push([c=>{c.moveTo(cx-a,cy-b);c.lineTo(cx+a,cy-b);c.lineTo(cx+r*0.06,cy);c.lineTo(cx+a,cy+b);c.lineTo(cx-a,cy+b);c.lineTo(cx-r*0.06,cy);c.closePath()},w,-1]);
+    L.push([c=>{c.moveTo(cx-a*1.2,cy-b);c.lineTo(cx+a*1.2,cy-b)},w*1.4,1]);L.push([c=>{c.moveTo(cx-a*1.2,cy+b);c.lineTo(cx+a*1.2,cy+b)},w*1.4,1]);
+    for(let i=0;i<ticks;i++){const yy=cy-b*0.85+i/NT*b*0.8;L.push([c=>{c.moveTo(cx-a*(1-(yy-cy+b)/b)*0.8,yy);c.lineTo(cx+a*(1-(yy-cy+b)/b)*0.8,yy)},w*0.35,-1]);}
+  }else{ // pause bars, each tick deepens them
+    const bw=r*0.22,bh=r*0.9,k=0.4+0.6*ticks/NT;
+    for(const s of[-1,1])L.push([c=>{c.moveTo(cx+s*r*0.32,cy-bh*0.5);c.lineTo(cx+s*r*0.32,cy+bh*0.5)},bw*k+2,-1]);
+    L.push([c=>c.arc(cx,cy,r,0,7),w*0.6,-1]);
+  }
+  return [L,w];
+}
+let PZ=0, SK=0, SEAL=null;
+function ringRot(t){const a=TK0-0.3;if(t<a)return 0;const r1=1.4*ease((Math.min(t,STOP)-a)/(STOP-a));if(t<MV0)return r1;const s=eio((t-MV0-0.35)/(MV1-MV0-0.35));return r1-s*(r1+Math.PI*2*0.75);}
+function ringText(txt,cx,cy,rr,fs,rot,dir){hg.font=fs+'px Run';eg.font=fs+'px Run';let a=rot;for(const ch of txt){const w=hg.measureText(ch).width||fs*0.5;const da=(w+fs*0.12)/rr;a+=da/2*dir;
+  for(const c of[hg,eg]){c.save();c.translate(cx+Math.cos(a-Math.PI/2)*rr,cy+Math.sin(a-Math.PI/2)*rr);c.rotate(dir>0?a:a+Math.PI);c.textAlign='center';c.textBaseline='middle';c.fillText(ch,0,0);c.restore();}a+=da/2*dir;if(Math.abs(a-rot)>Math.PI*2-da)break;}}
+function icon(m,cx,cy,sz,k){if(!ICO[m]||sz<3)return;hg.globalAlpha=k*0.8;hg.drawImage(ICO[m],cx-sz/2,cy-sz/2,sz,sz);hg.globalAlpha=1;}
+function sigil(cx,cy,r,k,rot,g){if(r<18)return; const fs=r*0.13;
+  const v=Math.round(128+k*105);hg.fillStyle=`rgb(${v},${v},${v})`;eg.fillStyle='#fff';eg.globalAlpha=Math.min(1,g*0.55);
+  ringText(P.nod?PN1:PH1,cx,cy,r*0.915,fs,rot,1); ringText(P.nod?PN2:PH2,cx,cy,r*0.745,fs*0.95,P.sig===3?-rot:rot,P.sig===3?-1:1); eg.globalAlpha=1;
+  const q=[['RP',-1,-1],['DS',1,-1],['SS',-1,1],['BFR',1,1]];for(const[m,sx,sy]of q)icon(m,cx+sx*r*0.27,cy+sy*r*0.27,r*0.24*(1-PZ*0.5),k);
+  if(P.sig>=2){const o=[['LP',0],['SH',1],['LP',2],['SH',3]];for(const[m,i]of o){const a=Math.PI/4+i*Math.PI/2+rot*0.0;icon(m,cx+Math.cos(a)*r*1.12,cy+Math.sin(a)*r*1.12,r*0.17,k);}}}
+function handAt(t){let a=-Math.PI/2,n=0;const NN=P.rw?NT-1:NT;for(let i=0;i<NN;i++){if(t>=TT[i])n=i+1;}const i=n-1;if(i<0)return[a,0];const k=ease((t-TT[i])/0.12);return[a+(i+k)/NT*Math.PI*2-Math.PI*2/NT,n];}
+function build(t){
+  hg.fillStyle='rgb(128,128,128)';hg.fillRect(0,0,W,H);eg.clearRect(0,0,W,H);
+  let cx=CX,cy=CY,r=R0,press=0,gk=0,hand=null,ticks=0;
+  PZ=0;
+  if(t>=TK0-0.3&&t<MV0){const[a,n]=handAt(t);hand=a;ticks=n;press=ease((t-TK0+0.3)/0.5);gk=cl((t-STOP+0.6)/0.6)*(P.soft?0.6:0.9);if(P.hold5&&t>STOP+TL){const u=(t-STOP-TL)/TP;if(u<5)gk*=1+0.6*Math.exp(-(u%1)*7);}if(P.rw){ticks=NT;PZ=eio((t-STOP)/0.6);}}
+  else if(t>=MV0&&t<SPIN1+0.2){const k=eio((t-MV0)/(MV1-MV0));
+    cx=(1-k)*(1-k)*CX+2*(1-k)*k*(CX+120)+k*k*BX;cy=(1-k)*(1-k)*CY+2*(1-k)*k*(CY+40)+k*k*BY;r=R0+(BW*0.46-R0)*k;ticks=NT;press=1-0.25*Math.sin(Math.PI*k);gk=0.9+0.4*Math.sin(Math.PI*k);hand=-Math.PI/2;
+    if(P.rw){const a0=handAt(MV0)[0];PZ=Math.max(1-eio((t-MV0)/0.45),eio((t-MV1+0.5)/0.45));const s=eio((t-MV0-0.35)/(MV1-MV0-0.35));hand=a0-s*(a0+Math.PI/2+Math.PI*2);gk=(P.soft?0.6:0.9)*(1-0.3*Math.sin(Math.PI*k));}
+    else if(t>=SPIN0){const s=cl((t-SPIN0)/(SPIN1-SPIN0));hand=-Math.PI/2+eio(s)*Math.PI*4;}}
+  if(r<R0&&t>=DOME0&&!P.draw){domeH(BX,BY,BW*0.5,ease((t-DOME0)/0.5)*0.9);}
+  SEAL={cx,cy,r,press,f:t>BADGE?1-cl((t-BADGE)/0.4):1,hand,ticks,rot:ringRot(t),on:press>0&&t<BADGE+0.4};
+  if(press>0&&t<BADGE+0.4&&!P.draw){const f=t>BADGE?1-cl((t-BADGE)/0.4):1;const[L,w]=shapePaths(cx,cy,r,ticks,hand);
+    for(const[p,ww,d,kd]of L){const kk=kd==='h'?1-PZ:kd==='p'?PZ:1;if(kk<=0.01)continue;rope(p,ww,press*f*kk,d);glow(p,ww*0.45,gk*f*kk);}
+    if(P.sig)sigil(cx,cy,r,press*f,ringRot(t),gk*f); SK=press*f; if(hand!=null&&P.seal!=='hour'&&P.seal!=='pause')domeH(cx,cy,w*0.9,press*f*0.8);}
+  const hd=hg.getImageData(0,0,W,H).data;for(let i=0,j=0;i<W*H;i++,j+=4)Hm[i]=(hd[j]-128)/128;
+  eg.filter='blur(2.5px)';eg.drawImage(ec,0,0);eg.filter='none';const ed=eg.getImageData(0,0,W,H).data;for(let i=0,j=3;i<W*H;i++,j+=4)Em[i]=ed[j]/255;
+}
+// dust motes that drift, slow and hang still while time is stopped
+const R=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(V*977+11);const DU=[];for(let i=0;i<70;i++)DU.push({x:WX0+R()*(WX1-WX0),y:WY0+R()*(WY1-WY0),vx:(R()-.5)*30,vy:-10-R()*25,s:.6+R()*1.6,p:R()*6});
+let dpos=0,lastT=0;
+function freezeAt(t,x1,y1){ // 0 = running colour, 1 = stopped
+  let f=0;
+  if(P.stop==='snap')f=t>=STOP-0.05?1:t<TK0?0:eio((t-TK0)/(STOP-TK0))*0.25;
+  else if(P.stop==='scan'){const sy=WY0-10+(WY1-WY0+20)*cl((t-TK0)/(STOP-TK0));f=y1<sy?1:0;}
+  else if(P.stop==='sand'){const sy=WY0-10+(WY1-WY0+20)*eio((t-TK0)/(STOP-TK0));f=y1<sy?1:cl(1-(y1-sy)/14);}
+  else f=t<TK0?0:t<STOP?eio((t-TK0)/(STOP-TK0)):1;
+  if(t>=MV0){const u=t-MV0;let back;
+    if(P.back==='sweep'){let a=Math.atan2(y1-CY,x1-CX)+Math.PI/2;if(a<0)a+=Math.PI*2;back=cl((u*2.6-a)/0.5);}
+    else if(P.back==='up'){back=cl(((u*230)-(WY1-y1))/50);}
+    else if(P.back==='snap'){back=u>0.6?1:0;}
+    else if(P.back==='all'){back=eio(u/2.4);}
+    else if(P.back==='hand'){let a=-(Math.atan2(y1-CY,x1-CX)+Math.PI/2);a=((a%(Math.PI*2))+Math.PI*2)%(Math.PI*2);back=Math.max(cl((u/2.0*Math.PI*2-a)/1.6),eio(u/2.8));}
+    else if(P.back==='badge'){back=cl((u*170-Math.hypot(x1-BX,y1-BY))/140);}
+    else{back=cl((u*260-Math.hypot(x1-CX,y1-CY))/90);}
+    f*=1-back;}
+  return f*0.92;
+}
+const out=g.createImageData(W2,H2),od=out.data;
+function draw(t){
+  build(t);
+  const run=t<TK0?1:t<STOP?Math.pow(1-(t-TK0)/(STOP-TK0),1.6):0;
+  const back=cl((t-MV0-0.2)/2.2);
+  const ph=t<STOP?t*2.2:t<MV0?STOP*2.2:STOP*2.2+(t-MV0)*2.2*back;
+  // waves: freeze in place while stopped (ripple), else move on
+  const sh=[];for(let i=0;i<NT;i++){const tt=P.ripple&&t>=STOP&&t<MV0+0.4?Math.min(t,STOP):t;const d=tt-TT[i];if(d>=0&&d<0.6){let a=(1-i/NT*0.6);if(P.ripple&&t>=MV0)a*=1-cl((t-MV0)/0.4);sh.push([d,a]);}}
+  const fl=P.flash?Math.max(0,1-Math.abs(t-STOP)/0.12)*0.8:P.soft?Math.max(0,Math.sin(Math.PI*cl((t-STOP+0.15)/0.6)))*0.07:0, rp=P.ripple&&t>=STOP&&t<MV0;
+  for(let y=0;y<H2;y++){const y1=y>>1;for(let x=0;x<W2;x++){const x1=x>>1,i1=y1*W+x1;
+    let dx=0,dy=0;const inArt=x1>WX0&&x1<WX1&&y1>WY0&&y1<WY1;
+    let fz=inArt?freezeAt(t,x1,y1):0;
+    const amp=2.6*Math.max(P.stop==='scan'||P.stop==='sand'?(1-fz/0.92):run,back*0.9);
+    if(inArt&&amp>0){dx=amp*Math.sin(y*0.021+ph)*Math.cos(x*0.013-ph*0.7);dy=amp*0.7*Math.cos(x*0.018+ph*0.8);}
+    if(inArt)for(const[d,a]of sh){const rr=Math.hypot(x1-CX,y1-CY),f=rr-(R0*0.2+d*420);if(Math.abs(f)<14){const k=(1-Math.abs(f)/14)*(1-d/0.6)*a*(rp?4.5:3.2);dx+=k*(x1-CX)/(rr||1);dy+=k*(y1-CY)/(rr||1);}}
+    const hx=(Hm[i1+(x1<W-1?1:0)]-Hm[i1-(x1>0?1:0)]),hy=(Hm[i1+(y1<H-1?W:0)]-Hm[i1-(y1>0?W:0)]);dx-=hx*7;dy-=hy*7;
+    let sx=Math.round(x+dx*2),sy=Math.round(y+dy*2);sx=sx<0?0:sx>=W2?W2-1:sx;sy=sy<0?0:sy>=H2?H2-1:sy;const si=(sy*W2+sx)*4;
+    let r=base[si],gg=base[si+1],b=base[si+2];
+    if(P.ghost&&inArt&&run>0.05&&run<0.98){ // echo frames: the art trails behind itself while it slows
+      const k=(1-run)*run*4*0.5;const ex=Math.round(x+dx*2-14*(1-run)),ey=Math.round(y+dy*2+6*(1-run));if(ex>=0&&ex<W2&&ey>=0&&ey<H2){const ei=(ey*W2+ex)*4;r+=(base[ei]-r)*k;gg+=(base[ei+1]-gg)*k;b+=(base[ei+2]-b)*k;}}
+    if(P.sig&&Hm[i1]>0.015){const m=Math.min(1,Hm[i1]*9)*SK;r+=(BT[0]-r)*m;gg+=(BT[1]-gg)*m;b+=(BT[2]-b)*m;fz*=1-m;}
+    if(fz>0){const gy=GR[sy*W2+sx];const tr=gy*0.86+C[0]*0.14*fz,tg=gy*0.92+C[1]*0.2*fz,tb=gy*0.95+C[2]*0.24*fz;r+=(tr-r)*fz;gg+=(tg-gg)*fz;b+=(tb-b)*fz;}
+    if(P.scanline&&inArt&&t>TK0&&t<STOP+0.1){const sy2=WY0-10+(WY1-WY0+20)*cl((t-TK0)/(STOP-TK0));const k=Math.max(0,1-Math.abs(y1-sy2)/2.2);r+=k*CL[0];gg+=k*CL[1];b+=k*CL[2];}
+    const L=1+(-hx*0.7-hy*0.7)*(P.sig?3.2:2.4),sp=Math.max(0,-hx*0.7-hy*0.7)*(P.sig?2.4:1.6),e=Em[i1]*(P.sig?0.35:1),o=(y*W2+x)*4;
+    const fk=inArt?fl*255:0;
+    od[o]=r*L+sp*255+e*CL[0]*1.1+fk;od[o+1]=gg*L+sp*255+e*CL[1]*1.1+fk;od[o+2]=b*L+sp*255+e*CL[2]*1.1+fk;od[o+3]=base[o+3];
+  }}
+  g.putImageData(out,0,0);
+  if(P.draw)drawSeal(t);
+  if(P.nod)gogo(t);
+  if(P.jolt){let j=0;const t0=STOP+0.12;for(let i=0;i<GO.length;i++){const d=t-(t0+i*P.gi);if(d>=0&&d<0.15)j=Math.max(j,1-d/0.15);}cv.style.transform=j?`translate(${(Math.sin(t*97)*3*j).toFixed(1)}px,${(Math.cos(t*83)*2*j).toFixed(1)}px)`:'';}
+  if(P.dust){ // motes move with the art's time and hang still while it is stopped
+    const sp=t<STOP?run:t<MV0?0:back;const T=t<STOP?t:t<MV0?STOP:STOP+(t-MV0)*back;
+    g.save();g.beginPath();g.rect(WX0*2,WY0*2,(WX1-WX0)*2,(WY1-WY0)*2);g.clip();
+    for(const d of DU){let px=d.x+d.vx*T*0.4,py=d.y+d.vy*T*0.4+Math.sin(T*2+d.p)*3;px=WX0+((px-WX0)%(WX1-WX0)+(WX1-WX0))%(WX1-WX0);py=WY0+((py-WY0)%(WY1-WY0)+(WY1-WY0))%(WY1-WY0);
+      const fz=t>=STOP&&t<MV0;g.fillStyle=fz?`rgba(${CL[0]},${CL[1]},${CL[2]},.9)`:'rgba(255,250,235,.7)';g.beginPath();g.arc(px*2,py*2,d.s*(fz?1.6:1.2),0,7);g.fill();
+      if(sp>0.05&&!fz){g.strokeStyle='rgba(255,250,235,.25)';g.lineWidth=d.s;g.beginPath();g.moveTo(px*2,py*2);g.lineTo((px-d.vx*0.05*sp)*2,(py-d.vy*0.05*sp)*2);g.stroke();}}
+    g.restore();}
+  const k=ease((t-BADGE)/0.45),o=k*(1-cl((t-LOOP+0.35)/0.35));fin.style.opacity=o;
+  const bo=P.bounce?1+0.35*Math.exp(-6*Math.max(0,t-BADGE))*Math.sin(Math.max(0,t-BADGE)*18):1;fin.style.transform=`scale(${(0.82+0.18*k)*bo})`;
+}
+// Drawn magic ring (CL119): glowing lines in the pause badge's teal, runes fill the whole ring.
+function fillRing(txt,rr,fs){g.font=fs+'px Run';const unit=[...txt];const wsum=unit.reduce((a,c)=>a+(g.measureText(c).width||fs*.5)+fs*.14,0);
+  const n=Math.max(1,Math.round(2*Math.PI*rr/wsum));const all=[];for(let i=0;i<n;i++)all.push(...unit);const tot=all.reduce((a,c)=>a+(g.measureText(c).width||fs*.5)+fs*.14,0);return{all,k:2*Math.PI*rr/tot};}
+const RC={};function wob(i){return P.draw===2?Math.sin(i*12.9898)*0.9:0}
+function drawSeal(t){if(!SEAL||!SEAL.on)return;const{cx,cy,r,press,f,hand,ticks,rot}=SEAL;const K=press*f;if(K<=0.01)return;
+  const S=2,X=cx*S,Y=cy*S,Rr=r*S,q=P.draw===2?1:ease((t-TK0+0.3)/1.0), small=r<40;
+  g.save();g.globalAlpha=Math.min(1,K*1.15);g.lineCap='round';g.lineJoin='round';
+  if(P.draw===3){g.fillStyle='rgba(4,40,35,.55)';g.beginPath();g.arc(X,Y,Rr*1.0,0,7);g.fill();}
+  const lw=Math.max(1.2,Rr*0.022);
+  const stroke=(fn,w)=>{for(const[pass,col,ww,bl]of[[0,'#19c3a6',w*2.2,Rr*0.09],[1,'#5ff0d6',w,Rr*0.03],[2,'rgba(240,255,252,.95)',w*0.38,0]]){g.shadowColor='#14b89c';g.shadowBlur=bl;g.strokeStyle=col;g.lineWidth=ww;g.globalAlpha=Math.min(1,K*1.15)*(pass?1:0.45);g.beginPath();fn();g.stroke();}g.shadowBlur=0;g.globalAlpha=Math.min(1,K*1.15);};
+  const arc=(rr,a0=0)=>()=>g.arc(X+wob(rr),Y+wob(rr+1),rr,-Math.PI/2+a0,-Math.PI/2+a0+q*Math.PI*2);
+  stroke(arc(Rr),lw*1.3); stroke(arc(Rr*0.78),lw*0.8); stroke(arc(Rr*0.6),lw);
+  if(P.draw===2){stroke(arc(Rr*1.015,0.3),lw*0.5);stroke(arc(Rr*0.765,1.1),lw*0.4);}
+  for(let i=0;i<4;i++){const a=i*Math.PI/2;stroke(()=>{g.moveTo(X+Math.cos(a)*Rr*0.08,Y+Math.sin(a)*Rr*0.08);g.lineTo(X+Math.cos(a)*Rr*0.08+Math.cos(a)*Rr*0.5*q,Y+Math.sin(a)*Rr*0.08+Math.sin(a)*Rr*0.5*q)},lw*0.7);}
+  for(let i=0;i<Math.min(ticks,NT);i++){const a=-Math.PI/2+i/NT*Math.PI*2;stroke(()=>{g.moveTo(X+Math.cos(a)*Rr,Y+Math.sin(a)*Rr);g.lineTo(X+Math.cos(a)*Rr*1.07,Y+Math.sin(a)*Rr*1.07)},lw*0.9);}
+  for(let i=0;i<4;i++){const a=Math.PI/4+i*Math.PI/2,b=Rr*1.0,e=Rr*(1+0.3*q);stroke(()=>{g.moveTo(X+Math.cos(a-0.1)*b,Y+Math.sin(a-0.1)*b);g.lineTo(X+Math.cos(a)*e,Y+Math.sin(a)*e);g.lineTo(X+Math.cos(a+0.1)*b,Y+Math.sin(a+0.1)*b)},lw*0.6);}
+  if(!small){ // runes: one wide ring that fills the whole circle, read clockwise
+    const fs=Rr*0.15,rr=Rr*0.89,key=Math.round(fs*4);if(!RC[key])RC[key]=fillRing(P.nod?PN1:PH1,rr,fs);const{all,k}=RC[key];
+    g.font=fs+'px Run';g.textAlign='center';g.textBaseline='middle';let a=rot;const nShow=Math.floor(all.length*q);
+    for(let i=0;i<nShow;i++){const c=all[i];const w=((g.measureText(c).width||fs*.5)+fs*.14)*k/rr;a+=w/2;g.save();g.translate(X+Math.cos(a-Math.PI/2)*rr,Y+Math.sin(a-Math.PI/2)*rr);g.rotate(a);
+      g.shadowColor='#14b89c';g.shadowBlur=fs*0.5;g.fillStyle='#7ff5df';g.fillText(c,0,0);g.shadowBlur=0;g.fillStyle='rgba(245,255,253,.95)';g.font=(fs*0.96)+'px Run';g.fillText(c,0,0);g.font=fs+'px Run';g.restore();a+=w/2;}
+    const q4=[['RP',-1,-1],['DS',1,-1],['SS',-1,1],['BFR',1,1]];for(const[m,sx,sy]of q4){if(!ICO[m])continue;if(!RC['i'+m]){const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d');x.drawImage(ICO[m],0,0);x.globalCompositeOperation='source-in';x.fillStyle='#8ff7e3';x.fillRect(0,0,96,96);RC['i'+m]=c;}
+      const sz=Rr*0.2*(1-PZ*0.6);g.shadowColor='#14b89c';g.shadowBlur=Rr*0.04;g.globalAlpha=Math.min(1,K*1.15)*q;g.drawImage(RC['i'+m],X+sx*Rr*0.27-sz/2,Y+sy*Rr*0.27-sz/2,sz,sz);g.shadowBlur=0;}
+    g.globalAlpha=Math.min(1,K*1.15);}
+  if(hand!=null&&PZ<0.99){g.globalAlpha=Math.min(1,K*1.15)*(1-PZ);stroke(()=>{g.moveTo(X-Math.cos(hand)*Rr*0.1,Y-Math.sin(hand)*Rr*0.1);g.lineTo(X+Math.cos(hand)*Rr*0.55,Y+Math.sin(hand)*Rr*0.55)},lw*1.3);}
+  if(PZ>0.01){g.globalAlpha=Math.min(1,K*1.15)*PZ;const bw=Rr*0.11,bh=Rr*0.6;for(const sx of[-1,1]){const x0=X+sx*Rr*0.17-bw/2;stroke(()=>{g.roundRect(x0,Y-bh/2,bw,bh,bw/2)},lw);
+      g.fillStyle='rgba(25,195,166,.35)';g.beginPath();g.roundRect(x0,Y-bh/2,bw,bh,bw/2);g.fill();}}
+  g.restore();}
+const GO=P.g6===1?[[31,100,-8],[290,100,8],[31,206,-6],[294,206,6],[31,312,-8],[290,312,8]]
+ :P.g6===2?[[31,100,-8],[290,100,8],[294,206,6],[290,312,8],[31,312,-8],[31,206,-6]]
+ :P.g6===3?[[31,94,-10],[290,118,9],[31,200,-5],[294,226,6],[31,316,-9],[290,316,10]]
+ :P.draw?[[30,96,-10],[270,96,8],[30,316,-6],[270,316,8],[26,206,-4]]:[[50,112,-10],[262,100,8],[44,262,-6],[256,250,10],[150,318,-3]];
+function gogo(t){const t0=STOP+(P.pop?0.12:0.5);if(t<t0||t>MV0+0.7)return;const out=1-cl((t-MV0)/0.6);
+  g.save();g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+  for(let i=0;i<GO.length;i++){const ti=t0+i*(P.gi||0.6);if(t<ti)break;const a=ease((t-ti)/(P.pop?0.035:P.shake?0.08:0.35))*out;if(a<=0)continue;const[x,y,rz]=GO[i];
+    const SHK=P.nod===3||P.shake, big=P.nod===3?1.35:P.g6?0.74:P.draw?0.82:P.shake?1.15:1, up=SHK?0:(t-ti)*6, kd=P.shk?Math.max(0,1-(t-ti)/P.shk):1, sh=SHK?Math.sin(t*60+i*1.7)*1.8*kd:0, sv=SHK?Math.cos(t*53+i)*1.2*kd:0, sz=26*big*(P.pop?1+0.75*Math.exp(-(t-ti)*16):(0.8+0.2*ease((t-ti)/(P.shake?0.08:0.25))));
+    if(P.lines&&t-ti<0.22){const k=1-(t-ti)/0.22,cx2=(x+40)*2,cy2=y*2;g.save();g.globalAlpha=k*out;g.strokeStyle='#bff9ee';g.lineWidth=3;g.shadowColor='#19c3a6';g.shadowBlur=10;g.beginPath();
+      for(let j=0;j<10;j++){const an=j/10*Math.PI*2+i,r1=60+(1-k)*50,r2=r1+30*k;g.moveTo(cx2+Math.cos(an)*r1,cy2+Math.sin(an)*r1*0.6);g.lineTo(cx2+Math.cos(an)*r2,cy2+Math.sin(an)*r2*0.6);}g.stroke();g.restore();}
+    g.save();g.translate((x+sh)*2+sz,(y-up+(typeof sv!=='undefined'?sv:0))*2);g.rotate(rz*Math.PI/180);g.globalAlpha=a;g.font=`900 ${sz*2}px "Hiragino Sans","Yu Gothic","Noto Sans JP","WenQuanYi Zen Hei",sans-serif`;
+    for(let k=0;k<3;k++){const ox=k*sz*2.15,oy=k*sz*0.34;
+      if(P.nod===2){g.lineWidth=7;g.strokeStyle='rgba(255,255,255,.9)';g.strokeText('ゴ',ox,oy);const gr=g.createLinearGradient(0,oy-sz,0,oy+sz);gr.addColorStop(0,'#7fe3cf');gr.addColorStop(.45,'#0e7061');gr.addColorStop(1,'#063a32');g.fillStyle=gr;g.fillText('ゴ',ox,oy);}
+      else{g.lineWidth=8;g.strokeStyle='#fff';g.strokeText('ゴ',ox,oy);g.lineWidth=3;g.strokeStyle='#1a0b24';g.strokeText('ゴ',ox,oy);g.fillStyle='#5b2a86';g.fillText('ゴ',ox,oy);}}
+    g.restore();}
+  g.restore();}
+function start(){
+  if(RM){draw(BADGE+1);return;}
+  if(MANUAL){draw(T0);return;}
+  const t00=performance.now()-T0*1000;let last=-1;
+  const tick=now=>{const t=((now-t00)/1000)%LOOP;const f=Math.floor(t*24);if(f!==last){last=f;draw(t);}requestAnimationFrame(tick);};requestAnimationFrame(tick);
+}
+}
+</script></body></html>
