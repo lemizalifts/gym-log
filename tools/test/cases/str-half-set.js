@@ -1,14 +1,14 @@
 /* a strength set counts 0.15 of a hard set per rep, at most 0.5 (sheet formula, Log col W), and a past session with reps but no weight asks for it. */
 const { open, check } = require('../lib.js');
 (async () => {
-  let h = await open({ now: '2026-12-15T17:00:00', hash: '#train', token: true, ls: { 'gl.migWstr2': {} } });
+  let h = await open({ now: '2026-12-15T17:00:00', hash: '#train', token: true, ls: { 'gl.migVW': {} } });
   await h.page.waitForTimeout(600);
   const f5 = await h.ev('HARDW(5)');
   check('hard-set formula: STR set = 0.15 per rep, max 0.5, by set position', [['I', 1], ['K', 2], ['M', 3], ['O', 4], ['Q', 5]].every(([c, k]) => f5.includes(`IFERROR(INDEX(SPLIT($AU5&",,,,,",",",TRUE,FALSE),1,${k})="str",FALSE)*MIN(0.5,0.15*N($${c}5))`)) && /N\(\$R5\)<=3/.test(f5), f5);
   const tpl = JSON.stringify(require('../../../template.json'));
   check('new sheets get the same formula', tpl.includes(JSON.stringify(f5).slice(1, -1)) && tpl.includes(JSON.stringify(await h.ev('HARDW(700)')).slice(1, -1)));
-  await h.ev('migHardW()'); await h.page.waitForTimeout(500); await h.ev('migHardW()'); await h.page.waitForTimeout(300);
-  const w = h.writes.map(x => JSON.stringify(x)).filter(x => x.includes('Log!W5:W700'));
+  await h.ev('migVW()'); await h.page.waitForTimeout(500); await h.ev('migVW()'); await h.page.waitForTimeout(300);
+  const w = h.writes.map(x => JSON.stringify(x)).filter(x => x.includes('Log!V5:W700'));
   check('the sheet gets the formula once', w.length === 1 && w[0].includes('$AU700'), w.length);
   check('no errors (formula)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 

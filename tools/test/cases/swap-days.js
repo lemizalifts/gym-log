@@ -9,6 +9,10 @@ const tap = (h, sel) => h.page.evaluate(q => { const b = document.querySelector(
 const mv = (h, w, s, c, k) => h.ev(`swMove(${w}, "${s}", "${c}", ${k})`);
 const phone = (S, now, x = {}) => open(Object.assign({ now, hash: "#train", token: true, google: S.handler }, x));
 const show = async (h, w, d) => { await h.ev(`week = ${w}; day = "${d}"; curEx = 0; location.hash = "#train"; render(); 1`); await h.page.waitForTimeout(250); };
+// Today: the Swap button, the list, one tap
+const today = async h => { await h.ev(`location.hash = "#today"; tDay = null; render(); 1`); await h.page.waitForTimeout(300); };
+const swap = async (h, c) => { await today(h); await tap(h, ".plancard .swgo"); await tap(h, `#swsheet [data-act=swnow][data-c=${c}]`); await wait(h, "!queue.length"); await h.page.waitForTimeout(300); };
+const list = async h => { await today(h); const b = await h.page.$(".plancard .swgo"); if (!b) return ""; await tap(h, ".plancard .swgo"); const t = await h.page.evaluate(() => document.querySelector("#swsheet .sheetbody").innerText.replace(/\s+/g, " ")); await tap(h, "#swsheet [data-act=swclose]"); return t; };
 const idx = (h, w, d) => h.ev(`rows.indexOf(dayRows(${w}, "${d}")[0])`);
 const F7 = S => S.tabs.Daily.rows.slice(11, 18).map(r => (r[5] || "")).join(" ");   // Daily F of week 2
 (async () => {
@@ -16,19 +20,22 @@ const F7 = S => S.tabs.Daily.rows.slice(11, 18).map(r => (r[5] || "")).join(" ")
   for (const [vp, tag] of [[[320, 640], "320"], [[1280, 800], "PC"]]) {
     const S = F.make(seed()), h = await phone(S, TUE, { vp }), log0 = JSON.stringify(S.tabs.Log.rows), prog0 = JSON.stringify(S.tabs.Program.rows);
     await wait(h, "setTab !== undefined && !queue.length"); await show(h, 2, "D4");
-    const bar = await h.page.evaluate(() => document.querySelector(".swbar")?.innerText || "");
-    check(`${tag}: Train on Thursday's session offers it for today and says what moves`, /planned for Thu/.test(bar) && /moves to Thu/.test(bar) && /Only this week/.test(bar), bar);
-    check(`${tag}: nothing runs off the side`, await h.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await tap(h, ".swbar [data-act=swnow]"); await wait(h, "!queue.length"); await h.page.waitForTimeout(300);
+    check(`${tag}: Train has no swap button, box or line`, !(await h.page.$("#top [data-act^=sw], #view [data-act^=sw]")));
+    await today(h); const cd = await h.page.evaluate(() => [...document.querySelectorAll(".plancard .plan>.btn")].map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), r.height >= 44, Math.round(r.top), b.scrollWidth <= b.clientWidth]; }));
+    check(`${tag}: Today has Train and Swap side by side, 44 px or more, text inside`, cd.length === 2 && cd[0][0] === "Train" && cd[1][0] === "Swap" && cd.every(x => x[1] && x[3]) && cd[0][2] === cd[1][2], cd);
+    const li = await list(h); check(`${tag}: the list asks, names today's plan, an open session and a planned one`, /TODAY'S PLAN/i.test(li) && /OPEN FROM MON/i.test(li) && /PLANNED THU/i.test(li) && /Only this week changes/.test(li) && !/missed|should|must/i.test(li), li);
+    check(`${tag}: closing the list changes nothing`, (await wk(h, 2)) === "123456-");
+    await swap(h, "D4"); check(`${tag}: nothing runs off the side`, await h.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const say = await h.page.evaluate(() => document.querySelector("#swtoast").innerText); check(`${tag}: the message says what is today's and what moved, and Today shows it`, /Upper B is today's session/.test(say) && /Upper A moves to Thu/.test(say) && /Upper B/.test(await h.page.evaluate(() => document.querySelector(".plancard .plan b").innerText)), say);
     check(`${tag}: week 2 is D1 D4 D3 D2 D5 D6 rest`, (await wk(h, 2)) === "143256-", await wk(h, 2));
     check(`${tag}: weeks 1 and 3 keep the plan`, (await wk(h, 1)) === "123456-" && (await wk(h, 3)) === "123456-");
-    check(`${tag}: the bar is gone and the day buttons are in day order`, !(await h.page.$(".swbar")) && (await h.page.evaluate(() => [...document.querySelectorAll("[data-tday]")].map(b => b.dataset.tday + b.textContent.trim()).join())) === "D1Mon,D4Tue,D3Wed,D2Thu,D5Fri,D6Sat");
-    await tap(h, "#banner [data-act=swnow]"); await wait(h, "!queue.length"); check(`${tag}: Undo in the message gives the plan's week back`, (await wk(h, 2)) === "123456-" && F7(S) === "D1 D2 D3 D4 D5 D6 Rest", F7(S));
-    await show(h, 2, "D4"); await tap(h, ".swbar [data-act=swnow]"); await wait(h, "!queue.length"); await h.page.waitForTimeout(300);
+    await show(h, 2, "D4"); check(`${tag}: the day buttons on Train are in day order`, (await h.page.evaluate(() => [...document.querySelectorAll("[data-tday]")].map(b => b.dataset.tday + b.textContent.trim()).join())) === "D1Mon,D4Tue,D3Wed,D2Thu,D5Fri,D6Sat");
+    await tap(h, "#swtoast [data-act=swnow]"); await wait(h, "!queue.length"); check(`${tag}: Undo in the message gives the plan's week back`, (await wk(h, 2)) === "123456-" && F7(S) === "D1 D2 D3 D4 D5 D6 Rest" && !(await h.page.$("#swtoast")), F7(S));
+    await swap(h, "D4");
     check(`${tag}: no Log or Program cell changed`, JSON.stringify(S.tabs.Log.rows) === log0 && JSON.stringify(S.tabs.Program.rows) === prog0);
     check(`${tag}: Daily "Plan session" of the week follows`, F7(S) === "D1 D4 D3 D2 D5 D6 Rest", F7(S));
     const row = S.tabs["App settings"].rows.find(r => r[0] === "days_w2"); check(`${tag}: the setting is in the sheet`, !!row && /2026-12-14\|143256-/.test(row[1]), row);
-    await logSet(h, await idx(h, 2, "D4"), 0, 8, 2, 60); await wait(h, "!queue.length"); await h.page.waitForTimeout(400);
+    await show(h, 2, "D4"); await logSet(h, await idx(h, 2, "D4"), 0, 8, 2, 60); await wait(h, "!queue.length"); await h.page.waitForTimeout(400);
     const got = S.tabs.Log.rows.slice(1).filter(r => r[8]); check(`${tag}: a set goes to the row of week 2, D4`, got.length === 1 && got[0][0] === "2" && got[0][1] === "D4", got.map(r => r.slice(0, 3)));
     check(`${tag}: it is today's session: Today, cap and day mark`, await h.ev(`isTodays(2, "D4") && D.daily[dailyIndexFor(today0())][6] === "D4"`));
     // a second phone on the same sheet
@@ -66,8 +73,8 @@ const F7 = S => S.tabs.Daily.rows.slice(11, 18).map(r => (r[5] || "")).join(" ")
   // 4. stars, end time and minutes follow their session; weeks on target, Sunday review and coach order
   S = F.make(seed()); h = await phone(S, TUE, { ls: { "gl.grid66": { x: 1 }, "gl.grid68": { x: 1 } } }); await wait(h, "setTab !== undefined && !queue.length");
   await show(h, 2, "D4"); await logSet(h, await idx(h, 2, "D4"), 0, 8, 2, 60); await h.page.waitForTimeout(400); await h.ev("render(); 1");
-  check("one set of Thursday's session is saved first: the offer stays, with other words", /Make it today's/.test(await h.page.evaluate(() => document.querySelector(".swbar")?.innerText || "")));
-  await h.ev(`enjoySet(2, "D4", 4); lastSetWrite(2, "D4", "11:05", 55); 1`); await tap(h, ".swbar [data-act=swnow]"); await wait(h, "!queue.length"); await h.page.waitForTimeout(300);
+  const st = await list(h); check("one set of Thursday's session is saved first: the list says Started today", /STARTED TODAY/i.test(st), st);
+  await h.ev(`enjoySet(2, "D4", 4); lastSetWrite(2, "D4", "11:05", 55); 1`); await swap(h, "D4");
   const bn = i => S.get("Daily", 6 + i).slice(65, 68).join("|"); check("the stars, end time and minutes moved from Thursday to Tuesday", bn(12) === "4|11:05|55" && !bn(14).replace(/\|/g, ""), [bn(12), bn(14)]);
   check("the session date is Tuesday", /Tue/.test(await h.ev(`sessDate(dayRows(2, "D4")[0])`)));
   check("the coach reads the days in their new order (D4 before D3 and D2)", await h.ev(`tkey(dayRows(2, "D4")[0]) < tkey(dayRows(2, "D3")[0]) && tkey(dayRows(2, "D3")[0]) < tkey(dayRows(2, "D2")[0])`));
@@ -81,20 +88,18 @@ const F7 = S => S.tabs.Daily.rows.slice(11, 18).map(r => (r[5] || "")).join(" ")
   check("Edit plan moves D1 to Sunday: week 3 follows, week 1 keeps Monday, week 2 keeps its own days", (await wk(h, 3)) === "-234561" && (await wk(h, 1)) === "123456-" && (await wk(h, 2)) === "143256-", [await wk(h, 1), await wk(h, 2), await wk(h, 3)]);
   check("no page errors (review, plan)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
-  // 5. the sheet by taps, the Today line for an open session, no signal, a reload
+  // 5. an open session today, then the week's sheet by taps, no signal, a reload
   S = F.make(seed()); h = await phone(S, TUE, { hash: "#today" }); await wait(h, "setTab !== undefined && !queue.length"); await h.page.waitForTimeout(300);
-  const t = await h.page.evaluate(() => document.querySelector(".plancard .swbar")?.innerText || ""); check("Today names Monday's open session, in neutral words", /from Mon is still open/.test(t) && !/missed|should|must/i.test(t), t);
-  S.mode = "offline"; await tap(h, ".plancard [data-act=swopen]"); await h.page.waitForTimeout(300);
+  S.mode = "offline"; await tap(h, ".plancard .swgo"); await tap(h, "#swsheet [data-act=swnow][data-c=D1]"); await h.page.waitForTimeout(300); check("Monday's open session is today's, the others keep their order", (await wk(h, 2)) === "-123456", await wk(h, 2));
+  await h.ev(`location.hash = "#plan/week"; 1`); await h.page.waitForTimeout(400); await tap(h, "#view [data-act=swopen]"); await h.page.waitForTimeout(300);
   const names = () => h.page.evaluate(() => [...document.querySelectorAll(".swrow b")].map(b => b.childNodes[0].textContent)); const n0 = await names();
-  check("the week shows with Monday's session today and Monday free", n0[0] === "Rest" && n0.length === 7, n0);
+  check("Plan › Week opens the 7 days, Monday is free", n0[0] === "Rest" && n0.length === 7, n0);
   await tap(h, "[data-swk='6']"); await tap(h, "[data-swk='5']"); check("two taps swap Saturday and Sunday", (await h.ev("sw.s")) === "-123465", await h.ev("sw.s"));
   await tap(h, "[data-act=swsave]"); await h.page.waitForTimeout(400); check("saved with no signal", (await wk(h, 2)) === "-123465" && await h.ev("queue.length > 0"));
   await h.page.reload(); await h.page.waitForTimeout(800); check("kept after a reload with no signal", (await wk(h, 2)) === "-123465", await wk(h, 2));
   S.mode = "ok"; await h.ev("flush()"); await wait(h, "!queue.length"); check("sent when the signal is back", F7(S) === "Rest D1 D2 D3 D4 D6 D5", F7(S));
-  await h.ev(`location.hash = "#today"; tDay = null; render(); 1`); await h.page.waitForTimeout(300); check("the open-session line is gone", !(await h.page.$(".plancard .swbar")));
   await h.ev(`swSheet(2); 1`); await tap(h, "[data-act=swown]"); await tap(h, "[data-act=swsave]"); await h.page.waitForTimeout(300); check("Back to the plan's days", (await wk(h, 2)) === P);
-  await tap(h, ".plancard [data-act=swoff]"); await h.page.waitForTimeout(200); check("Leave it hides the line", !(await h.page.$(".plancard .swbar")));
-  await h.ev(`settings.deloadW = [2]; ls.del("gl.swoff"); render(); 1`); check("no line in a deload week", !(await h.page.$(".plancard .swbar"))); await h.ev(`settings.deloadW = []; settings.rvMiss = { "2|D1": "ill" }; render(); 1`); check("no line for a day marked Not well", !(await h.page.$(".plancard .swbar")));
+  await h.ev("tDay = dailyIndexFor(today0()) + 1; location.hash = '#today'; render(); 1"); await h.page.waitForTimeout(200); check("another day on Today has no Swap", !(await h.page.$(".swgo")));
   check("no page errors (sheet)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // 6. two phones: two weeks changed before either reads the other's change, and the same week changed twice
@@ -115,13 +120,13 @@ const F7 = S => S.tabs.Daily.rows.slice(11, 18).map(r => (r[5] || "")).join(" ")
   const go = async (now, x) => { const S = F.make(seed()), h = await phone(S, now, x); await wait(h, "setTab !== undefined && !queue.length"); return [S, h]; };
   [S, h] = await go("2026-12-24T10:00:00"); await at(h, 2, "D4", "2026-12-22T10:00:00");
   await is("Thursday's session was trained on Tuesday: Tuesday's open session can take today", mv(h, 2, P, "D2", 3), "143256-"); await is("and the trained one can go to its own day", mv(h, 2, P, "D4", 1), "143256-");
-  await h.ev("ls.set('gl.swoff', {'2026-12-14|2|D3': 1, '2026-12-14|2|D1': 1}); location.hash = '#today'; tDay = null; render(); 1"); await h.page.waitForTimeout(300); check("Today offers the open session although today's own session is trained", /Upper A from Tue is still open/.test(await h.page.evaluate(() => document.querySelector(".plancard .swbar")?.innerText || "")));
+  const lt = await list(h); check("Today lists the open session of Tuesday, and does not offer the one that is logged", /OPEN FROM TUE/i.test(lt) && /Already logged: Upper B/.test(lt) === false, lt);
   await at(h, 2, "D2", "2026-12-24T09:00:00"); await is("both trained on each other's day: one move puts both right", mv(h, 2, P, "D2", 3), "143256-"); await h.browser.close();
   [S, h] = await go("2026-12-24T10:00:00"); await at(h, 2, "D1", "2026-12-22T10:00:00"); await is("a session goes to the day it was trained: no open session lands on a day that is over", mv(h, 2, P, "D1", 1), "-132456"); await h.browser.close();
 
   [S, h] = await go("2026-12-21T18:00:00"); await show(h, 2, "D1"); await logSet(h, await idx(h, 2, "D1"), 0, 8, 2, 60); await wait(h, "!queue.length"); check("Monday's session marks Monday", G(S, 0) === "D1", G(S, 0)); await h.browser.close();
   h = await phone(S, TUE, { mut: D => Object.assign(D, { log: S.tabs.Log.rows.slice(1) }) }); await h.ev("loadAll()"); await wait(h, `dayRows(2, "D1").some(loggedSets)`); await show(h, 2, "D1");
-  await h.ev("sdOpen.add(sessKey()); curEx = 1; render(); 1"); await logSet(h, (await idx(h, 2, "D1")) + 1, 0, 8, 2, 60); await wait(h, "!queue.length"); check("a forgotten set on Tuesday leaves Tuesday's mark free, and Monday's session is not offered for today", G(S, 1) === "" && !(await h.page.$(".swbar")), G(S, 1));
+  await h.ev("sdOpen.add(sessKey()); curEx = 1; render(); 1"); await logSet(h, (await idx(h, 2, "D1")) + 1, 0, 8, 2, 60); await wait(h, "!queue.length"); check("a forgotten set on Tuesday leaves Tuesday's mark free", G(S, 1) === "", G(S, 1));
   await show(h, 2, "D2"); await logSet(h, await idx(h, 2, "D2"), 0, 8, 2, 60); await wait(h, "!queue.length"); check("then Tuesday's session gets Tuesday's mark", G(S, 1) === "D2", G(S, 1)); await h.browser.close();
 
   [S, h] = await go("2026-12-24T10:00:00"); await at(h, 1, "D2", "2026-12-15T10:00:00"); await show(h, 2, "D2"); await logSet(h, await idx(h, 2, "D2"), 0, 8, 2, 60); await wait(h, "!queue.length"); const g1 = G(S, 3);
@@ -132,5 +137,7 @@ const F7 = S => S.tabs.Daily.rows.slice(11, 18).map(r => (r[5] || "")).join(" ")
 
   [S, h] = await go("2026-12-13T10:00:00"); await h.ev(`swSet(1, "213456-"); 1`); await wait(h, "!queue.length"); await h.ev(`location.hash = "#plan/program"; openPlanEditor(); 1`); const free = await h.ev("!ped.locked");
   await h.ev(`ped.sessions.find(x => x.code === "D1").day = 6; savePlanEditor().catch(() => {}); 1`); await wait(h, `settings.days_w1 === "" && !queue.length`, 25000); check("sessions with new numbers after Edit plan: the old day change is gone", free && (await h.ev("settings.days_w1")) === "" && (await wk(h, 1)) === (await wk(h, 2)), [free, await wk(h, 1), await wk(h, 2)]);
+  await h.browser.close();   [S, h] = await go("2026-12-27T10:00:00"); for (const c of ["D1", "D2", "D3", "D4", "D5"]) await at(h, 2, c, "2026-12-2" + c[1] + "T10:00:00"); const rd = await list(h);
+  check("rest day: Swap offers the one session left, and names the logged ones", /OPEN FROM SAT/i.test(rd) && /Already logged: Lower A, Upper A, Lower B, Upper B, Lower C/.test(rd), rd); await at(h, 2, "D6", "2026-12-26T10:00:00"); check("all six logged: no Swap button", (await list(h)) === "");
   check("no page errors (review cases)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
