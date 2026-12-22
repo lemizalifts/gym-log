@@ -395,6 +395,9 @@ html.dsk .fpill{bottom:24px;max-width:min(70vw,420px)}
 html.dsk[data-r=train] #view>#pracbar{grid-row:1}
 html.dsk[data-r=train] #view:has(>#pracbar)>.deck{grid-row:2}
 html.dsk[data-r=train] #view:has(>#pracbar)>.tside,html.dsk[data-r=train] #view:has(>#pracbar)>.tinfo{grid-row:1/span 2}
+/* The bar that offers another day's session for today sits above the three columns */
+html.dsk[data-r=train] #view>.swbar{grid-row:1;grid-column:1/-1;margin:0}
+html.dsk[data-r=train] #view:has(>.swbar)>:is(.deck,.tside,.tinfo){grid-row:2}
 /* DS2 (Kyle 22 Dec, design audit): PC Today cards match the phone timeline cards: 8 px corners and a shadow in the step colour */
 html.dsk[data-r=today] #view>details.sec[data-sec=morning]{--sc:var(--cyan,#19D3DA)}html.dsk[data-r=today] #view>.plancard{--sc:var(--orange,#FF5A1F)}html.dsk[data-r=today] #view>details.sec[data-sec=training]{--sc:var(--pink,#FF2E7E)}html.dsk[data-r=today] #view>details.sec[data-sec=day]{--sc:#E8A100}
 html.dsk[data-r=today] #view>:is(details.sec,.plancard){border:2px solid var(--ink);box-shadow:4px 4px 0 var(--sc);border-radius:8px}

@@ -34,7 +34,7 @@ const riKpi = list => `<div class="rikpi">${list.map(([a, b, c, cl]) => `<div><s
 const RI_DAYS = ["D1", "D2", "D3", "D4", "D5", "D6"];
 function riWeekStats(w) {
   const ds = RI_DAYS.filter(d => dayRows(w, d).length), wr = G.rows.filter(x => x.week === w), per = [0, 0, 0, 0, 0, 0, 0];
-  ds.forEach(d => { per[dayOff(d)] += dayRows(w, d).reduce((a, x) => a + (num(x.hard) || 0), 0); });
+  ds.forEach(d => { per[dayOff(d, w)] += dayRows(w, d).reduce((a, x) => a + (num(x.hard) || 0), 0); });
   return { n: ds.length, done: ds.filter(d => dayRows(w, d).some(loggedSets)).length, hard: wr.reduce((a, x) => a + (num(x.hard) || 0), 0), pr: wr.filter(x => loggedSets(x) && isPR(x)).length, per, bw: num(rv(w, RV.bw)) };
 }
 function riCards(w) {
@@ -71,16 +71,16 @@ function riCards(w) {
   // done, never a count of misses and never the word "missed". An open past day keeps its reason chips (they feed A7); "Not well" and
   // an I feel ill day leave the target, as in the weeks-on-target run. No red: an open day is a plain dashed outline.
   safe(5, () => { const why = settings.rvMiss || {}, any = G.rows.some(x => x.week >= 1 && loggedSets(x)), planned = RI_DAYS.filter(d => dayRows(w, d).length);
-    const isDone = d => dayRows(w, d).some(loggedSets), open = !any ? [] : planned.filter(d => past(dayOff(d)) && dayIs(dayOff(d)) < t0 && !isDone(d) && !isDl(w));
-    const off = d => !isDone(d) && (why[w + "|" + d] === "ill" || illDay(dayIs(dayOff(d)))), n = planned.filter(d => !off(d)).length, done = planned.filter(isDone).length;
-    const st = k => { const d = RI_DAYS.find(z => dayOff(z) === k); if (!d || !dayRows(w, d).length) return "rest"; if (isDone(d)) return "done"; return open.includes(d) ? "open" : ""; };
+    const isDone = d => dayRows(w, d).some(loggedSets), open = !any ? [] : planned.filter(d => past(dayOff(d, w)) && dayIs(dayOff(d, w)) < t0 && !isDone(d) && !isDl(w));
+    const off = d => !isDone(d) && (why[w + "|" + d] === "ill" || illDay(dayIs(dayOff(d, w)))), n = planned.filter(d => !off(d)).length, done = planned.filter(isDone).length;
+    const st = k => { const d = RI_DAYS.find(z => dayOff(z, w) === k); if (!d || !dayRows(w, d).length) return "rest"; if (isDone(d)) return "done"; return open.includes(d) ? "open" : ""; };
     const strip = `<div class="riweek">${RI_WD.map((nm, k) => `<span class="${st(k)}">${nm}</span>`).join("")}</div>`;
     const head = !any ? "Your planned sessions show here once you log the first one." : `${done} of ${n} planned ${n === 1 ? "session" : "sessions"} done this week.`;
     return riCard(5, "Planned sessions", head, open.map(d => { const k = w + "|" + d, nm = String(G.sessNames[d] || d).split(" - ")[0];
-      return `<div class="rimiss"><div><b>${RI_WD[dayOff(d)]} · ${esc(nm)}</b><span>Not logged. Tap what got in the way. It is kept with this week's review.</span></div><div class="richips">${[["busy", "Busy"], ["tired", "Tired"], ["ill", "Not well"], ["travel", "Travel"], ["other", "Other"]].map(([v, l]) => `<button type="button" data-rimiss="${esc(k)}" data-v="${v}" class="${why[k] === v ? "on" : ""}" aria-pressed="${why[k] === v}">${l}</button>`).join("")}</div></div>`; }).join("") + strip); });
+      return `<div class="rimiss"><div><b>${RI_WD[dayOff(d, w)]} · ${esc(nm)}</b><span>Not logged. Tap what got in the way. It is kept with this week's review.</span></div><div class="richips">${[["busy", "Busy"], ["tired", "Tired"], ["ill", "Not well"], ["travel", "Travel"], ["other", "Other"]].map(([v, l]) => `<button type="button" data-rimiss="${esc(k)}" data-v="${v}" class="${why[k] === v ? "on" : ""}" aria-pressed="${why[k] === v}">${l}</button>`).join("")}</div></div>`; }).join("") + strip); });
   // RI6 pain check
   safe(6, () => { const hits = [], side = { l: "left", r: "right", b: "both sides" };
-    for (const d of RI_DAYS) for (const x of dayRows(w, d)) { const m = String(x.flag || "").match(/\bP(\d+)(?:@([\w-]+))?/); if (!m || +m[1] < 1) continue; const [loc, sd] = (m[2] || "").split("-"); hits.push({ v: +m[1], loc, sd, n: nice(x.plain), day: RI_WD[dayOff(d)] }); }
+    for (const d of RI_DAYS) for (const x of dayRows(w, d)) { const m = String(x.flag || "").match(/\bP(\d+)(?:@([\w-]+))?/); if (!m || +m[1] < 1) continue; const [loc, sd] = (m[2] || "").split("-"); hits.push({ v: +m[1], loc, sd, n: nice(x.plain), day: RI_WD[dayOff(d, w)] }); }
     let jp = null, jd = ""; for (let k = 0; k < 7; k++) { const v = past(k) ? num(dval(dayIs(k), "BF")) : null; if (v != null && v > 0 && (jp == null || v > jp)) { jp = v; jd = RI_WD[k]; } }
     if (!hits.length && jp == null) return riCard(6, "Pain check", "", `<p class="rif">No pain was logged this week.</p>`);
     hits.sort((a, b) => b.v - a.v); const top = hits[0], MAP = { shoulder: "Shoulders", elbow: "Triceps", wrist: "Forearms", neck: "Neck", back: "Lower back", hip: "Glutes", knee: "Quads" }, g = top && MAP[top.loc];

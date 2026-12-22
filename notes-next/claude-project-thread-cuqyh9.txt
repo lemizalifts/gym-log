@@ -1,0 +1,1 @@
+You can now change training days for one week only, on Train or Plan, and the other weeks stay the same.

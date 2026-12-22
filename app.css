@@ -1906,7 +1906,7 @@ td.n.up{color:var(--grn-t)}td.n.down{color:var(--red-t)}
 .pastecard .pstn{grid-column:1/-1;font-size:12px;opacity:.75}.pastecard .pstn.bad{color:var(--bad,#c33);opacity:1}
 .pastecard .pstrep{display:flex;gap:8px;align-items:center;font-size:13px;margin:10px 0}
 .pastecard .pstagain{display:block;margin:10px auto 0}
-.sdbackbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 12px 10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc,#ff5a1f) 10%,transparent);font-size:13.5px}.sdbackbar .btn{flex:none;padding:8px 12px;font-size:13px}
+:is(.sdbackbar,.swbar){display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 12px 10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc,#ff5a1f) 10%,transparent);font-size:13.5px}:is(.sdbackbar,.swbar) .btn{flex:none;padding:8px 12px;font-size:13px}
 /* 1.168.0 GC15: finish-time line under the Train progress bar, and the leave-by inputs in Session tools */
 .finline{margin-top:6px;font-size:13px;line-height:1.35}.finline span{color:var(--mut)}
 .finwarn{margin-top:4px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--red,#e5484d) 14%,transparent);color:var(--ink)}
@@ -2560,3 +2560,10 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .tscroll{overflow-x:auto;max-width:100%}
 /* Pinch zoom is on, so iOS zooms into a box under 16 px when it gets focus and stays zoomed: boxes on touch screens are 16 px. */
 @media (pointer:coarse){.notes select,.sides select,.pedhead select,.pastecard select,.cl-in.t{font-size:16px}}
+
+/* change days for one week */
+.swbar{margin:0 0 10px}.plancard .swbar{margin:10px 0 0;flex-wrap:wrap}.swb2{display:flex;align-items:center;gap:12px}.swbtn{display:block;margin:6px 0 0;min-height:44px;text-align:left}.swfull{margin:0 0 6px}
+.swlist{display:grid;gap:6px;margin:10px 0 14px}.swlist~.btn{margin-top:8px}
+.swrow{display:grid;grid-template-columns:58px 1fr auto;align-items:center;gap:10px;min-height:52px;padding:6px 10px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-align:left;font:inherit}
+.swrow .dd{font:700 12px/1.25 "Space Mono",ui-monospace,monospace;text-transform:uppercase;color:var(--mut)}.swrow b{font-weight:600;overflow-wrap:anywhere}.swrow small{display:block;font-weight:400;font-size:12px;color:var(--mut)}.swrow i{font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase}
+.swrow.today{background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card))}.swrow.new{border-style:dashed;border-color:var(--ink)}.swrow.on{border:2px solid var(--orange,#FF5A1F);box-shadow:0 0 0 2px var(--orange,#FF5A1F)}
