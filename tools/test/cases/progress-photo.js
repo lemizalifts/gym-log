@@ -15,13 +15,16 @@ const dims = b => { for (let i = 0; i < b.length - 9; i++) if (b[i] === 0xff && 
       return r.fulfill({ status: 200, contentType: "application/json", body: '{"files":[]}' }); });
     const img = (w, hh, kind, type) => h.page.evaluate(([w, hh, kind, type]) => { const c = document.createElement("canvas"); c.width = w; c.height = hh; const g = c.getContext("2d");
       if (kind === "black" || kind === "white") { g.fillStyle = kind === "black" ? "#000" : "#fff"; g.fillRect(0, 0, w, hh); }
+      else if (kind === "noise") { const d = g.createImageData(w, hh); let r = 7; for (let i = 0; i < d.data.length; i += 4) { r = (r * 1103515245 + 12345) & 0x7fffffff; const v = Math.max(0, Math.min(255, 12 + ((r >> 8) % 29) - 14)); d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }
       else { const d = kind === "dark", gr = g.createLinearGradient(0, 0, w, hh); gr.addColorStop(0, d ? "#060606" : "#c96"); gr.addColorStop(1, d ? "#262626" : "#346"); g.fillStyle = gr; g.fillRect(0, 0, w, hh); g.fillStyle = d ? "#303030" : "#fff"; g.fillRect(w * .4, hh * .1, w * .2, hh * .8); }
       return c.toDataURL(type, 0.9).split(",")[1]; }, [w, hh, kind, type]).then(s => Buffer.from(s, "base64"));
     const label = () => h.page.evaluate(() => document.querySelector(".pbtn")?.firstChild.textContent);
     const pick = async (name, mimeType, buffer, wait = 2500) => { ups.length = 0; await h.ev("render()"); await h.page.waitForTimeout(300); await h.page.setInputFiles("#pfile", { name, mimeType, buffer }); await h.page.waitForTimeout(wait); return label(); };
     for (const k of ["black", "white"]) { const m = await pick(k + ".png", "image/png", await img(1200, 1600, k, "image/png"));
       check(`${tag} an all-${k} photo is not saved and says why`, !ups.length && /one colour/.test(m), [ups.length, m]); }
-    let m = await pick("dark.jpg", "image/jpeg", await img(1200, 1600, "dark", "image/jpeg"));
+    let m = await pick("noise.png", "image/png", await img(1200, 1600, "noise", "image/png"));
+    check(`${tag} a covered lens (dark frame with sensor noise) is not saved`, !ups.length && /one colour/.test(m), [ups.length, m]);
+    m = await pick("dark.jpg", "image/jpeg", await img(1200, 1600, "dark", "image/jpeg"));
     check(`${tag} a dark but real photo is still saved`, ups.length === 1 && m === "Saved", [ups.length, m]);
     m = await pick("side.jpg", "image/jpeg", exif6(await img(1600, 1200, "photo", "image/jpeg")));
     const d = ups[0] && dims(ups[0]);
@@ -29,9 +32,12 @@ const dims = b => { for (let i = 0; i < b.length - 9; i++) if (b[i] === 0xff && 
     await h.ev("typeof PHOTO_WAIT !== 'undefined' && (PHOTO_WAIT = 6000)"); stall = true;
     const p = await img(1200, 1600, "photo", "image/jpeg"); m = await pick("a.jpg", "image/jpeg", p, 1200);
     await h.page.setInputFiles("#pfile", { name: "a.jpg", mimeType: "image/jpeg", buffer: p }).catch(() => {}); await h.page.waitForTimeout(800);
+    await h.ev("render()"); await h.page.waitForTimeout(300);   // a redraw (pose chip, back from the camera) while it uploads
+    const lb = await label(); await h.page.setInputFiles("#pfile", { name: "a.jpg", mimeType: "image/jpeg", buffer: p }).catch(() => {}); await h.page.waitForTimeout(800);
+    check(`${tag} after a redraw the button still says Uploading…`, lb === "Uploading…", lb);
     check(`${tag} picking again while a photo uploads does not send a second copy`, ups.length === 1, ups.length);
     await h.page.waitForTimeout(7000); m = await label();
-    check(`${tag} a stalled upload stops and says to check the signal`, /stopped after \d+ seconds/.test(m), m);
+    check(`${tag} a stalled upload stops and says to check the signal`, /stopped after \d+ seconds/.test(m) && /may still have saved/.test(m), m);
     check(`${tag} no page errors`, !h.errs.length, h.errs.slice(0, 3));
     await h.browser.close();
   }

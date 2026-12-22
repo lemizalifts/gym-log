@@ -9201,12 +9201,12 @@ async function shrink(file) {   // max 1600 px, JPEG; drawing to a canvas also d
   const img = await createImageBitmap(file).catch(() => { throw { code: "notimg" }; }), k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
   // U14 (Progress hunt 22 Dec): a covered lens or a black or white frame was saved and became the "Latest" photo in the compare
-  const t = document.createElement("canvas"); t.width = t.height = 32; const g = t.getContext("2d", { willReadFrequently: true }); g.drawImage(c, 0, 0, 32, 32);
+  const t = document.createElement("canvas"); t.width = t.height = 32; const g = t.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, 32, 32);   // averaged, so sensor noise on a covered lens does not count as a picture
   const px = g.getImageData(0, 0, 32, 32).data, L = []; for (let i = 0; i < px.length; i += 4) L.push(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
   const mu = L.reduce((a, b) => a + b, 0) / L.length, sd = Math.sqrt(L.reduce((a, b) => a + (b - mu) ** 2, 0) / L.length); if (sd < 3) throw { code: "blank" };
   const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85)); if (!blob || !blob.size) throw { code: "notimg" }; return blob;
 }
-let PHOTO_WAIT = 90000;   // C27: a stalled connection left "Uploading…" for ever; after this the upload stops and says so
+let PHOTO_WAIT = 90000, pBusy = false;   // C27: a stalled connection left "Uploading…" for ever; after this the upload stops and says so
 async function uploadPhoto(file, pose) {
   const ac = new AbortController(), tm = setTimeout(() => ac.abort(), PHOTO_WAIT);
   try { await Promise.race([uploadPhoto0(file, pose, ac.signal), new Promise((_, no) => ac.signal.addEventListener("abort", () => no({ code: "slow" })))]); } finally { clearTimeout(tm); }
@@ -9230,7 +9230,7 @@ function photoCard() {
   return `<section class="card"><div class="ch"><div><h2>Progress photos</h2><div class="sub">Same light, same spot, morning. Saved to your Google Drive.</div></div></div>
     <div class="chips eq" style="--n:3" data-ppose>${["front", "side", "back"].map(p => `<button type="button" data-v="${p}" class="${ppose === p ? "on" : ""}">${p[0].toUpperCase() + p.slice(1)}</button>`).join("")}</div>
     <div class="pcmp" id="pcmp"><div class="sk" style="height:220px"></div></div>
-    <label class="btn full pbtn">Add ${ppose} photo<input type="file" accept="image/*" id="pfile" hidden></label></section>`;
+    <label class="btn full pbtn">${pBusy ? "Uploading…" : `Add ${ppose} photo`}<input type="file" accept="image/*" id="pfile" hidden${pBusy ? " disabled" : ""}></label></section>`;
 }
 async function drawPhotos() {
   const el = $("pcmp"); if (!el) return;
@@ -9249,11 +9249,12 @@ document.addEventListener("click", ev => {
 });
 document.addEventListener("change", async ev => {
   if (ev.target.id !== "pfile" || !ev.target.files[0]) return;
-  const i = ev.target, l = i.closest("label"), f = i.files[0]; i.value = ""; if (i.dataset.busy) return;   // C27: a second pick while one uploads made two photos
-  i.dataset.busy = "1"; i.disabled = true; l.firstChild.textContent = "Uploading…";
-  try { await uploadPhoto(f, ppose); l.firstChild.textContent = "Saved"; drawPhotos(); }
-  catch (e) { l.firstChild.textContent = e.code === "auth" ? "Reconnect Drive first" : e.code === "notimg" ? "That file is not a photo. Pick a JPG or PNG." : e.code === "blank" ? "That photo is all one colour, so it shows nothing. Take it again in good light." : e.code === "slow" ? `The upload stopped after ${Math.round(PHOTO_WAIT / 1000)} seconds. Check your signal and try again.` : "Upload failed. Try again"; }
-  finally { delete i.dataset.busy; i.disabled = false; }
+  const i = ev.target, f = i.files[0]; i.value = ""; if (pBusy) return;   // C27: a second pick while one uploads made two photos (kept outside the page, so a redraw keeps it)
+  const say = t => { const l = document.querySelector(".pbtn"); if (l) l.firstChild.textContent = t; };
+  pBusy = true; i.disabled = true; say("Uploading…");
+  try { await uploadPhoto(f, ppose); pBusy = false; say("Saved"); drawPhotos(); }
+  catch (e) { pBusy = false; if (e.code === "slow") drawPhotos(); say(e.code === "auth" ? "Reconnect Drive first" : e.code === "notimg" ? "That file is not a photo. Pick a JPG or PNG." : e.code === "blank" ? "That photo is all one colour, so it shows nothing. Take it again in good light." : e.code === "slow" ? `The upload stopped after ${Math.round(PHOTO_WAIT / 1000)} seconds. It may still have saved, so check the photos above before you try again.` : "Upload failed. Try again"); }
+  finally { pBusy = false; const n = $("pfile"); if (n) n.disabled = false; }
 });
 
 
