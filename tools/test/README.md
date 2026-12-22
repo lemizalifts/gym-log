@@ -103,6 +103,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | free-row-two-devices | the phone was left open while the PC added an exercise, a machine and a Library exercise: each new phone row goes to the next free row, not over the PC row (#360) |
 | cardio-two-devices | the phone was left open while the PC saved a cardio session: the phone session goes to a new row, not over the PC row (#358) |
 | settings-same-load | the app opens on an unchanged sheet (SC15 skip, no sheet read): settings and gyms still sync and the 04:00 Sunday review still runs in that session (#355); a newer app's layout lock (App settings E2) still holds after that open (#370) |
+| plan-chaos-22dec | plan hunt 22 Dec: CSV, TSV and .ods plan files, one tab per week, a Week column, Mon-Sat day names, "3 sets of 10", odd cells (sentences, 0, 999999, zero-width, 60,000 letters, 82,5kg, N/A, Rest); a photo, PDF or program picked; a plan into a block that started long ago starts a new block (screen, phone copy, sheet, reload, second phone); Edit plan names and muscle credit; Rest and Cue limits; demo clip type, size and triple tap; machine Step and Bar kg limits; a cell over 50,000 letters no longer stops the write queue |
 
 ## Friend profiles and the friend preview
 
