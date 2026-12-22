@@ -1,1 +1,0 @@
-Small coloured text is now dark with a coloured mark, the Sugar tab bar and small labels are easier to read, and Hybrid and the Today screen share a brighter yellow.

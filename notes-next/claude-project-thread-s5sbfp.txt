@@ -1,0 +1,1 @@
+Sets 2 and 3 now have their own rep targets, from how many reps you usually lose between sets.
