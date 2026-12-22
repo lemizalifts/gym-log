@@ -4,7 +4,7 @@ const { open } = require("../lib.js");
 const { PROFILES, onboard } = require("../friends.js");
 const nf = PROFILES.find(p => p.name === "new-friend");
 let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail++; };
-const RULE = "Under 18, the app sets your target at maintenance because you are still growing.";
+const RULE = "Under 18, the app never sets your target under maintenance, because you are still growing.";
 const base = { weight: "60", height: "168", gender: "male", activity: "some", days: 3, mins: 60, exp: "1to3", nutri: "auto" };
 const m10 = v => Math.round(v / 10) * 10;
 const me = async (s, fn) => {
@@ -19,6 +19,7 @@ const me = async (s, fn) => {
     const r = await me({ age: String(age), goals }), g = goals.join("+"), teen = age < 18;
     if (goals.length === 1 && goals[0] === "muscle") ok(r.n.adj > 0 && r.n.kcal > r.n.maint, `age ${age} ${g}: a small surplus stays (${r.n.kcal} over ${r.n.maint})`);
     else if (teen) ok(r.n.adj === 0 && r.n.kcal === m10(r.n.maint), `age ${age} ${g}: target at maintenance (${r.n.kcal} kcal, maintenance ${r.n.maint}, adj ${r.n.adj})`);
+    else if (goals.length === 2) ok(r.n.adj === 0 && r.n.kcal === m10(r.n.maint), `age ${age} ${g}: 1 to 3 years of training = maintenance (${r.n.kcal}, maintenance ${r.n.maint})`);   // "under" passed only by rounding
     else ok(r.n.kcal < r.n.maint, `age ${age} ${g}: adult deficit stays (${r.n.kcal} under ${r.n.maint})`);
     if (teen) ok(r.n.pPer >= 1.2 && r.n.pPer <= 1.6, `age ${age} ${g}: protein ${r.n.pPer} g/kg is within 1.2-1.6`);
     else ok(r.n.pPer > 1.6, `age ${age} ${g}: adult protein stays (${r.n.pPer} g/kg)`);
@@ -55,8 +56,8 @@ const me = async (s, fn) => {
     h = await open({ now: "2027-01-06T09:00:00", hash: "#plan/build", settings: Object.assign({}, base, { age, goals: ["fatloss"] }), mut }); await h.page.waitForTimeout(500);
     const o = await h.ev(`(() => { const s0 = sugOf(1, 0); deloadSug = () => ({ lvl: 3, next: 8, cut: goalMode() === "cut", lifts: [{ n: "A" }, { n: "B" }] });
       return { mode: goalMode(), s0, rv: recReviewHTML(7).replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ") }; })()`);
-    await h.page.evaluate(() => document.querySelector("[data-act=pbbuild]").click()); await h.page.waitForTimeout(300);
-    const note = await h.page.locator("#pbgoal").innerText().catch(() => "");
+    await h.page.evaluate(() => document.querySelector("[data-act=pbbuild]").click()); await h.page.waitForTimeout(100);   // the click runs render() at once; 100 ms lets its 50 ms scroll timer run, so an error there still counts
+    const note = await h.page.evaluate(() => (document.querySelector("#pbgoal") || {}).innerText || "");   // absent = "" at once (a locator waited 30 s)
     if (age === "16") {
       ok(o.mode !== "cut", `age 16 Lose fat: goalMode is not "cut" (${JSON.stringify(o.mode)})`);
       ok(o.s0 === "ADD", `age 16 Lose fat: the review keeps ADD (${o.s0})`);

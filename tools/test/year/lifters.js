@@ -1,0 +1,51 @@
+/* 20 made-up lifters for the year run. No real person's data.
+   styles = the training types picked in setup (power Strength, pump Muscle, engine Endurance, body Calisthenics, iron Hybrid, grind Conditioning).
+   blocks: the block lengths they pick in the builder, in order (the last one repeats).
+   ev (by year week): miss [weeks not trained], ill [weeks], sleepShort [weeks], lowReady [weeks], badDay [weeks with an off day],
+   skipDay { week: "D2" }, pain { from, to, lift (regex), level 3-9 }, goal { week: [goals] },
+   mode { week: "str" | "body" | "iron" | "grind" | "cardio" | "lift" } = the Train type from that week,
+   injAt [week, [issues]] = the builder is told about an issue from that week.
+   habit: honest (default), "early" stops 2 reps sooner, "failure" takes every set to failure. rirBias: how far their RIR guess is off. */
+const r = (a, b, s = 1) => { const o = []; for (let i = a; i <= b; i += s) o.push(i); return o; };
+exports.LIFTERS = [
+  { n: "mia-16", who: "Mia, 16, school netball, first time in a gym", age: 16, gender: "female", goals: ["fitness", "sport"], styles: ["iron"], exp: "start", wd: [0, 2, 4], mins: 45, act: "some", h: 163, w: 55, blocks: [6, 8], rirBias: -1,
+    ev: { miss: [14, 15, 30, 31, 32, 33], ill: [22], badDay: [5, 18, 40] } },
+  { n: "josh-13", who: "Josh, 13, wants to get strong for rugby", age: 13, gender: "male", goals: ["strength", "sport"], styles: ["power"], exp: "start", wd: [1, 4], mins: 45, act: "most", h: 158, w: 47, blocks: [8], habit: "failure",
+    ev: { miss: [16, 34, 35], goal: { 20: ["strength", "muscle"] }, badDay: [9] } },
+  { n: "priya-22", who: "Priya, 22, student, glutes and legs", age: 22, gender: "female", goals: ["muscle"], styles: ["pump"], exp: "lt1", wd: [0, 1, 3, 4], mins: 60, act: "some", h: 160, w: 58, blocks: [9],
+    ev: { miss: [24, 25, 26], pain: { from: 12, to: 14, lift: "lunge|split", level: 5 }, sleepShort: [20, 21], badDay: [7, 30] } },
+  { n: "tom-25", who: "Tom, 25, 3+ years, wants size, 6 days", age: 25, gender: "male", goals: ["muscle", "strength"], styles: ["pump"], exp: "3plus", wd: [0, 1, 2, 3, 4, 5], mins: 90, act: "desk", h: 182, w: 86, blocks: [12], habit: "failure",
+    ev: { miss: [27], lowReady: r(18, 22), sleepShort: [19, 20, 21], goal: { 37: ["fatloss"] }, badDay: [8, 9, 44] } },
+  { n: "sara-31", who: "Sara, 31, wants to lose fat, desk job", age: 31, gender: "female", goals: ["fatloss", "health"], styles: ["pump"], exp: "lt1", wd: [0, 2, 4], mins: 45, act: "desk", h: 168, w: 82, blocks: [9], habit: "early", rirBias: 1,
+    ev: { miss: [11, 29, 30], ill: [17], goal: { 40: ["muscle"] }, lowReady: r(24, 27) } },
+  { n: "dan-38", who: "Dan, 38, dad, 1 day a week", age: 38, gender: "male", goals: ["health", "muscle"], styles: ["pump"], exp: "1to3", wd: [5], mins: 60, act: "most", h: 178, w: 95, blocks: [9],
+    ev: { miss: [6, 13, 14, 15, 16, 17, 18, 41], badDay: [22] } },
+  { n: "alex-27", who: "Alex, 27, non-binary, 5 days, mobility too", age: 27, gender: "nonbinary", std: "f", goals: ["muscle", "mobility"], styles: ["pump"], exp: "1to3", wd: [0, 1, 2, 4, 5], mins: 60, act: "some", h: 172, w: 68, blocks: [8],
+    ev: { mode: { 26: "body" }, miss: [35], pain: { from: 20, to: 21, lift: "press", level: 4 } } },
+  { n: "jo-45", who: "Jo, 45, prefers not to say, cardio and health", age: 45, gender: "na", std: "m", goals: ["cardio", "health"], styles: ["engine"], exp: "start", wd: [1, 3], mins: 60, act: "some", h: 170, w: 74, blocks: [9], habit: "early",
+    ev: { miss: [10, 11, 12, 38], mode: { 30: "cardio", 34: "lift" } } },
+  { n: "linda-58", who: "Linda, 58, strength for bones", age: 58, gender: "female", goals: ["strength", "health"], styles: ["power"], exp: "start", wd: [0, 2, 4], mins: 45, act: "some", h: 162, w: 70, blocks: [9], habit: "early", rirBias: 1,
+    ev: { miss: [19, 20], pain: { from: 8, to: 10, lift: "squat|leg press", level: 4 }, ill: [44] } },
+  { n: "ray-70", who: "Ray, 70, retired, keep moving", age: 70, gender: "male", goals: ["health", "mobility"], styles: ["pump"], exp: "start", wd: [1, 4], mins: 45, act: "some", h: 175, w: 80, blocks: [9], habit: "early",
+    ev: { miss: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24], ill: [36], pain: { from: 30, to: 31, lift: "row|pull", level: 6 } } },
+  { n: "kev-34", who: "Kev, 34, gym every day, 3+ years", age: 34, gender: "male", goals: ["muscle"], styles: ["pump"], exp: "3plus", wd: [0, 1, 2, 3, 4, 5, 6], mins: 75, act: "hard", h: 180, w: 90, blocks: [12, 9], habit: "failure",
+    ev: { sleepShort: r(14, 17), lowReady: r(14, 19), badDay: [15, 16, 17, 33] } },
+  { n: "nina-29", who: "Nina, 29, powerlifter, strength first", age: 29, gender: "female", goals: ["strength"], styles: ["power"], exp: "3plus", wd: [0, 1, 3, 4], mins: 90, act: "desk", h: 165, w: 63, blocks: [12, 8],
+    ev: { miss: [26], pain: { from: 15, to: 16, lift: "bench|press", level: 6 }, lowReady: r(31, 34) } },
+  { n: "omar-41", who: "Omar, 41, wants muscle and less fat", age: 41, gender: "male", goals: ["muscle", "fatloss"], styles: ["pump"], exp: "1to3", wd: [0, 2, 4], mins: 60, act: "desk", h: 176, w: 88, blocks: [9, 6],
+    ev: { goal: { 19: ["fatloss"], 37: ["muscle"] }, miss: [28, 45, 46], ill: [10] } },
+  { n: "ella-35", who: "Ella, 35, home dumbbells and a bench", age: 35, gender: "female", goals: ["muscle", "fatloss"], styles: ["pump"], exp: "lt1", wd: [0, 1, 3, 4], mins: 60, act: "some", h: 170, w: 66, blocks: [8], kit: "db",
+    ev: { miss: [21, 22], skipDay: { 5: "D2", 9: "D3", 17: "D1" }, badDay: [12] } },
+  { n: "ben-52", who: "Ben, 52, health first, bad lower back", age: 52, gender: "male", goals: ["health", "strength"], styles: ["power"], exp: "1to3", wd: [0, 2, 4], mins: 60, act: "desk", h: 183, w: 104, blocks: [9],
+    ev: { injAt: [1, ["back"]], pain: { from: 6, to: 9, lift: "deadlift|row|squat", level: 5 }, miss: [23, 24, 25, 26], goal: { 30: ["fatloss", "health"] } } },
+  { n: "zoe-19", who: "Zoe, 19, calisthenics at the park", age: 19, gender: "female", goals: ["muscle"], styles: ["body"], exp: "lt1", wd: [0, 1, 2, 3, 4], mins: 75, act: "most", h: 155, w: 50, blocks: [8], kit: "bw",
+    ev: { mode: { 1: "body" }, miss: [18, 40, 41], badDay: [6, 25] } },
+  { n: "sam-24", who: "Sam, 24, hybrid: lifts and runs", age: 24, gender: "male", goals: ["muscle", "cardio"], styles: ["iron"], exp: "lt1", wd: [0, 2, 4], mins: 60, act: "some", h: 185, w: 77, blocks: [9], cardio: true,
+    ev: { mode: { 14: "iron" }, miss: [33], sleepShort: [26, 27] } },
+  { n: "gwen-66", who: "Gwen, 66, 2 days, wants to stay mobile", age: 66, gender: "female", goals: ["mobility", "health"], styles: ["pump"], exp: "start", wd: [2, 5], mins: 45, act: "desk", h: 158, w: 76, blocks: [6], habit: "early", rirBias: 1,
+    ev: { miss: [9, 27, 28, 29, 30, 31], ill: [15, 42], pain: { from: 20, to: 22, lift: "press|raise", level: 4 } } },
+  { n: "ivy-44", who: "Ivy, 44, bootcamp and circuits", age: 44, gender: "female", goals: ["fitness", "fatloss"], styles: ["grind"], exp: "1to3", wd: [0, 2, 3, 5], mins: 45, act: "most", h: 166, w: 71, blocks: [6, 9],
+    ev: { mode: { 10: "grind", 30: "lift" }, miss: [22, 23], lowReady: r(36, 38) } },
+  { n: "vik-80", who: "Vik, 80, started after a fall, machines only", age: 80, gender: "male", goals: ["health", "strength"], styles: ["power"], exp: "start", wd: [1, 4], mins: 45, act: "desk", h: 170, w: 72, blocks: [9], kit: "mc", habit: "early",
+    ev: { miss: [8, 25, 26, 27], ill: [18, 39], badDay: [5, 12, 30] } }
+];
