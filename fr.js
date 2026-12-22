@@ -163,6 +163,11 @@ window.GN_FR = A => {
       <p class="sub">The card is made on this phone and goes through your phone's share menu, the same as a photo. It holds no numbers, body data or gym.${A.shareName() ? "" : " Your name is left off: Private profile is on."}</p></section>`);
     return el;
   }
+  async function shoutPic() {   // only the picture changes: rebuilding the sheet would eat a tap on Share and scroll to the top
+    const im = document.querySelector("#frshout .frshot"); if (!im) return; const c = await shoutCanvas();
+    im.src = c.toDataURL("image/png"); im.alt = "Shout-out card: " + WORDS[sh.w] + (sh.name ? " for " + sh.name : "");
+    document.querySelectorAll("#frshout [data-fr-w] button").forEach((q, i) => { q.classList.toggle("on", i === sh.w); q.setAttribute("aria-pressed", i === sh.w); });
+  }
   async function shoutSend() {
     const c = await shoutCanvas(), blob = await new Promise(r => c.toBlob(r, "image/png")), file = new File([blob], "gym-nut-shout-out.png", { type: "image/png" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
@@ -175,11 +180,11 @@ window.GN_FR = A => {
     if (act === "close") return b.closest(".sheet").classList.remove("on");
     if (act === "invsend") return shareUrl(b, "Gym Nut starter plan", $("frinv")._url);
     if (act === "shsend") return shoutSend();
-    if (b.closest("[data-fr-w]")) { sh.w = +b.dataset.v; A.haptic("tap"); shoutOpen(true); }
+    if (b.closest("[data-fr-w]")) { sh.w = +b.dataset.v; A.haptic("tap"); shoutPic(); }
   });
   document.addEventListener("change", ev => {
-    if (ev.target.id === "frName") { sh.name = nameOk(ev.target.value); shoutOpen(true); }
-    if (ev.target.id === "frLift") { sh.lift = ev.target.value; shoutOpen(true); }
+    if (ev.target.id === "frName") { sh.name = nameOk(ev.target.value); ev.target.value = sh.name; shoutPic(); }
+    if (ev.target.id === "frLift") { sh.lift = ev.target.value; shoutPic(); }
   });
   return { liftTxt, selRows, selCard, inviteOpen, inviteRead, inviteData, shoutOpen, shoutCanvas, WORDS, sh };
 };

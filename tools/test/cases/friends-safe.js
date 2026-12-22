@@ -64,6 +64,9 @@ const page = async (h, n) => { await h.ev(`exPage = ${JSON.stringify(n)}; locati
   check("AF87: a friend's plan has a Keep my own plan button", await h.ev(`!!document.querySelector("[data-act=invkeep]")`));
   await h.page.click("[data-act=invkeep]"); await h.page.waitForTimeout(400);
   check("AF87: Keep my own plan leaves the plan as it was", await h.ev(`location.hash === "#plan/week" && imp === null`));
+  await h.ev(`frLoad(); ls.set("gl.invite", b64u(JSON.stringify(frApi.inviteData()))); location.hash = "#today"; 1`); await h.page.waitForTimeout(800);
+  check("AF87: a link opened after fr.js has loaded still opens", await h.ev(`location.hash === "#plan/import" && !ls.get("gl.invite", "")`), await h.ev(`location.hash`));
+  check("AF93: changing the name keeps the same Share button (no rebuild)", await h.ev(`(() => { const b = document.querySelector("[data-fr=shsend]"), i = document.getElementById("frName"); i.value = "Kim"; i.dispatchEvent(new Event("change", { bubbles: true })); return document.querySelector("[data-fr=shsend]") === b; })()`));
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // teen: the switch stays on and is not offered
