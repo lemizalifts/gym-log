@@ -8993,7 +8993,8 @@ function demoBtn(x) {
 const DEMO_TIERS = [["setup", "Set-up"], ["feel", "Feel it"], ["opt", "Optimise"]], LIB_ADMIN = "gymnut";
 let demoLib = ls.get("gl.demolib") || { at: 0, rows: [] };
 const coachCode = v => String(v || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 24);
-const myOwner = () => isAdmin() ? LIB_ADMIN : coachCode(settings.coachOwn);
+// Children's code std 7: under 18 there is no coach role, so a teen cannot film a clip that is shared by public link
+const myOwner = () => isAdmin() ? LIB_ADMIN : u18() ? "" : coachCode(settings.coachOwn);
 const myRole = () => isAdmin() ? "admin" : myOwner() ? "coach" : "user";
 const canFilm = () => myRole() !== "user";
 const tierKey = t => { t = String(t || "").toLowerCase(); return /^set/.test(t) ? "setup" : /^feel/.test(t) ? "feel" : /^opt/.test(t) ? "opt" : ""; };
@@ -9053,13 +9054,16 @@ async function demoPublish(id, plain, vr, tier, again) {
       const got = await pickSheet([CFG.demoLib], "Pick the Gym Nut demo library").catch(() => "");
       if (got === CFG.demoLib) return demoPublish(id, plain, vr, tier, true);
     }
+    if (!r.ok) await demoClose(id);
     if (r.status === 403 || r.status === 404) return "This account cannot write to the demo library. Ask for edit access, then pick the library when the app asks.";
     if (!r.ok) return "The library did not save it (" + r.status + ").";
     const j = await r.json().catch(() => ({})), m = /!A(\d+)/.exec(j?.updates?.updatedRange || "");
     demoLib.rows.push({ row: m ? +m[1] : 0, owner: own, ex: normQ(plain), mach: normQ(vr), tier, clip: id }); demoLib.at = m ? Date.now() : 0; ls.set("gl.demolib", demoLib);
     return "";
-  } catch (e) { return e.code === "auth" ? "Drive needs permission again. Reconnect in Progress › Body." : e.code === "offline" ? "No connection." : (e.msg || "Could not share the clip."); }
+  } catch (e) { await demoClose(id); return e.code === "auth" ? "Drive needs permission again. Reconnect in Progress › Body." : e.code === "offline" ? "No connection." : (e.msg || "Could not share the clip."); }
 }
+// a clip the library did not take must not stay public, unless another library row already uses it
+const demoClose = id => demoLib.rows.some(v => v.clip === id) ? Promise.resolve() : gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions/anyoneWithLink`, { method: "DELETE" }).catch(() => {});
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-demolib],[data-demotier],[data-act=demopub],[data-act=demounpub]"); if (!b) return;
   if (b.dataset.demolib) { demoLibShow(b.dataset.demolib, b.dataset.vr, ""); moDemoOpen(); demoLibLoad(); return; }
@@ -9085,7 +9089,7 @@ document.addEventListener("click", async ev => {
 const demoRows = () => {
   const role = myRole(), n = new Set((demoLib.rows || []).filter(v => v.owner === myOwner()).map(v => v.row)).size;
   return `<div class="f" data-k="coach code client demo clips library"><label for="pCoach">Coach code<span class="u">${coachCode(settings.coach) ? "You see your coach's demo clips first" : "From your coach. You then see their demo clips first"}</span></label><input id="pCoach" type="text" class="txt" data-set="coach" value="${esc(settings.coach || "")}" autocapitalize="none" autocomplete="off" maxlength="24" placeholder="None"></div>
-    ${role === "admin" ? `<div class="f" data-k="role admin demo library"><label>Demo library<span class="u">You are the admin. Your clips are the default for everyone · ${n} in the library</span></label><div class="ro">Admin</div></div>` : `<div class="f" data-k="i am a coach role demo library film clients"><label for="pCoachOwn">I coach people<span class="u">${role === "coach" ? `Your clients type this code · ${n} of your clips in the library` : "Pick a code for your clients. Filming needs edit access to the demo library"}</span></label><input id="pCoachOwn" type="text" class="txt" data-set="coachOwn" value="${esc(settings.coachOwn || "")}" autocapitalize="none" autocomplete="off" maxlength="24" placeholder="Not a coach"></div>`}`;
+    ${role === "admin" ? `<div class="f" data-k="role admin demo library"><label>Demo library<span class="u">You are the admin. Your clips are the default for everyone · ${n} in the library</span></label><div class="ro">Admin</div></div>` : u18() ? "" : `<div class="f" data-k="i am a coach role demo library film clients"><label for="pCoachOwn">I coach people<span class="u">${role === "coach" ? `Your clients type this code · ${n} of your clips in the library` : "Pick a code for your clients. Filming needs edit access to the demo library"}</span></label><input id="pCoachOwn" type="text" class="txt" data-set="coachOwn" value="${esc(settings.coachOwn || "")}" autocapitalize="none" autocomplete="off" maxlength="24" placeholder="Not a coach"></div>`}`;
 };
 async function uploadClip(file, name) {
   const parent = await photoFolder(), type = file.type || "video/quicktime", ext = (file.name.split(".").pop() || "mov").slice(0, 5);
