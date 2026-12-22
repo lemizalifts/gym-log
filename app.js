@@ -189,7 +189,9 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ac
 const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v)) ? "'" + v : v;   // #345: only a plain number may start with "-"; "-1+IMAGE(...)" is a formula to Google
 
 /* write queue: survives reloads and sign-in redirects */
-let queue = ls.get("gl.queue", []);
+const qOk = v => Array.isArray(v) ? v.filter(q => q && typeof q === "object" && Array.isArray(q.data)) : [];   // SH10: a broken stored queue ([1, null], 7) stopped the app at start
+const arrOf = (k, ok = () => true) => { const v = ls.get(k, []); return Array.isArray(v) ? v.filter(ok) : []; };
+let queue = qOk(ls.get("gl.queue", []));
 /* SH9 (PC hunter cross-report, 22 Dec): two windows of the app share one localStorage. Each wrote its own queue over the
    other's, so closing one window while offline lost its unsent sets. Now every waiting write has an id; a window merges the
    other window's waiting writes into its own (a "storage" event, and before each save of the queue), and a sent write's id
@@ -197,13 +199,13 @@ let queue = ls.get("gl.queue", []);
 const qid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 queue.forEach(q => { if (!q.id) q.id = qid(); });
 function qMerge() {
-  const sent = new Set(ls.get("gl.qSent", []) || []), mine = new Set(queue.map(q => q.id));
-  const add = (ls.get("gl.queue", []) || []).filter(q => q && q.id && !mine.has(q.id) && !sent.has(q.id));
+  const sent = new Set(arrOf("gl.qSent")), mine = new Set(queue.map(q => q.id));
+  const add = qOk(ls.get("gl.queue", [])).filter(q => q.id && !mine.has(q.id) && !sent.has(q.id));
   for (let i = queue.length - 1; i >= 0; i--) if (sent.has(queue[i].id)) queue.splice(i, 1);
   if (add.length) { queue.push(...add); queue.sort((a, b) => (a.t || 0) - (b.t || 0)); }
   return add.length;
 }
-const qSent = ids => { if (!ids.length) return; const l = (ls.get("gl.qSent", []) || []).concat(ids); ls.set("gl.qSent", l.slice(-400)); };
+const qSent = ids => { if (!ids.length) return; const l = arrOf("gl.qSent").concat(ids); ls.set("gl.qSent", l.slice(-400)); };
 function qClear() { qSent(queue.map(q => q.id)); queue.length = 0; ls.set("gl.queue", queue); }
 addEventListener("storage", e => {
   if (e.key === "gl.queue" && !PRACTICE && !CV()) { if (qMerge()) { syncBadge(); if (typeof markPending === "function") markPending(); flush(); } }
@@ -1176,16 +1178,16 @@ function openFeedback() {
    rows already there are not sent again. */
 let fbBusy = null;
 async function sendFeedback(row) {
-  if (row) { const q0 = ls.get("gl.fbq", []); q0.push(row); ls.set("gl.fbq", q0); }
+  if (row) { const q0 = arrOf("gl.fbq", Array.isArray); q0.push(row); ls.set("gl.fbq", q0); }
   if (fbBusy) return fbBusy.then(() => sendFeedback());
   fbBusy = (async () => {
-    let q = ls.get("gl.fbq", []); if (!q.length) return true;
+    let q = arrOf("gl.fbq", Array.isArray); if (!q.length) return true;
     try {
       if (ls.get("gl.fbTry")) { const n0 = q.length, [have] = await getRanges(["Feedback!A1:E2000"]), seen = new Set((have || []).map(keyJoin)); q = q.filter(r => !seen.has(keyJoin(r)));
-        ls.set("gl.fbq", q.concat(ls.get("gl.fbq", []).slice(n0))); ls.del("gl.fbTry"); if (!q.length) return true; }
+        ls.set("gl.fbq", q.concat(arrOf("gl.fbq", Array.isArray).slice(n0))); ls.del("gl.fbTry"); if (!q.length) return true; }
       ls.set("gl.fbTry", 1);
       await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q });
-      const left = ls.get("gl.fbq", []).slice(q.length); ls.set("gl.fbq", left); ls.del("gl.fbTry"); return true;
+      const left = arrOf("gl.fbq", Array.isArray).slice(q.length); ls.set("gl.fbq", left); ls.del("gl.fbTry"); return true;
     } catch (e) { if (e && (e.code === "auth" || e.code === "noaccess" || (e.code === "http" && e.status < 500 && e.status !== 429))) ls.del("gl.fbTry"); return false; }   // refused = not added
   })().finally(() => { fbBusy = null; });
   return fbBusy;

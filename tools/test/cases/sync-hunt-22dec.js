@@ -126,5 +126,13 @@ const banner = h => h.page.textContent('#banner');
     await ev2('flush()'); await p2.waitForTimeout(1200);
     check('SH9: the other window does not send an old copy of a set again', S.get('Log', r3)[10] === '5', S.get('Log', r3).slice(8, 12)); }
   await h.browser.close();
+  // SH10: broken values left in phone storage by an old version must not stop the app
+  for (const [k, v] of [['gl.queue', [1, 'a', null]], ['gl.queue', null], ['gl.queue', 7], ['gl.fbq', null], ['gl.qSent', 7]]) {
+    S = F.make(seed()); h = await start(S, { ls: { [k]: v } });
+    for (const r of ['today', 'train', 'progress', 'plan', 'me']) { await h.page.evaluate(r => location.hash = '#' + r, r); await h.page.waitForTimeout(250); }
+    check(`SH10: ${k} = ${JSON.stringify(v)} in storage does not stop any page`, !h.errs.length, h.errs.slice(0, 2)); await h.browser.close(); }
+  S = F.make(seed()); { const r = S.tabs.Log.r0; h = await start(S, { ls: { 'gl.queue': [1, null, { id: 'old1', data: [{ range: `Log!AS${r}`, values: [['kept']] }] }] } });
+    await until(async () => S.get('Log', r)[44] === 'kept');
+    check('SH10: a good waiting write next to broken ones still reaches the sheet', S.get('Log', r)[44] === 'kept' && !h.errs.length, [S.get('Log', r)[44], h.errs.slice(0, 1)]); await h.browser.close(); }
   check('no page errors', !errs.length, errs.slice(0, 3));
 })();
