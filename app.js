@@ -2738,8 +2738,11 @@ async function setSync(force) {
   if (!setStamp() && !force) return;
   if (setTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "App settings", gridProperties: { rowCount: 300, columnCount: 5, frozenRowCount: 1 } } } }] }); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) return; }
     setTab = true; enqueue([{ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [LAYOUT_V]] }]); }
+  enqueueOnce(setRows());
+}
+function setRows() {   // the whole App settings tab as writes
   const t = ls.get("gl.setT", {}), keys = Object.keys(t).sort();
-  enqueueOnce([{ range: "'App settings'!A1:C1", values: [SET_HEAD] }, { range: `'App settings'!A2:C${keys.length + 1}`, values: keys.map(k => [k, "'" + setVal(k), "'" + t[k]]) }]);   // ' keeps both as text, so Sheets does not turn them into numbers or TRUE
+  return [{ range: "'App settings'!A1:C1", values: [SET_HEAD] }, { range: `'App settings'!A2:C${keys.length + 1}`, values: keys.map(k => [k, "'" + setVal(k), "'" + t[k]]) }];   // ' keeps both as text, so Sheets does not turn them into numbers or TRUE
 }
 async function loadGyms() {
   if (!settings.sheetId || CV()) return; let v = [];
@@ -7582,11 +7585,12 @@ async function obFinish(quick) {
 /* Hunt 22 Dec: before dayOff(), a session's enjoyment, end time and minutes (Daily BN:BP) went to the row of day DAYI of the
    block week, not to the session's own day. Once per sheet, for their own days, move each value to the session's day.
    Every old value is read before any write, because one session's old row can be another session's new row.
-   Safe to run twice: the flag follows the sheet (App settings), so the move waits until that tab has been read, and a
-   value never lands on a row that already holds a session time unless that row's own value moves on in the same pass. */
+   Safe to run twice: the flag is written to the sheet's App settings tab in the same write as the move, and the move
+   waits until this phone has read that tab. A value never lands on a row that already holds a session time unless that
+   row's own value moves on in the same pass. With settings sync off it does not run. */
 function fixSessCols() {
   if (settings.sessColFix || !start || !D || !D.daily || ob || !ls.get("gl.onboarded") || CV()) return;
-  if (featOn("settingsSync") && (setTab === undefined || setTabFail)) return;   // a second phone: read the sheet's flag first
+  if (!featOn("settingsSync") || setTab !== true || setTabFail) return;   // read the sheet's flag first, and have a tab to write it to
   const C = ["BN", "BO", "BP"].map(colIdx), mv = [], at = new Map();
   for (let w = 1; w <= (maxWeek() || 0); w++) for (const d of ["D1", "D2", "D3", "D4", "D5", "D6"]) {
     if (!dayRows(w, d).length) continue; const a = (w - 1) * 7 + 4 + DAYI[d], b = sessIdx(w, d); if (a === b) continue;
@@ -7598,7 +7602,7 @@ function fixSessCols() {
     const put = [], g = s => !!(ls.get(s, {}) || {})[settings.sheetId];
     at.forEach((v, i) => { if (i < 0 || i >= D.daily.length) return; const row = D.daily[i] || (D.daily[i] = []); while (row.length <= C[2]) row.push(""); C.forEach((c, k) => { row[c] = v[k]; });
       if (g("gl.grid66") && g("gl.grid68")) put.push({ range: `Daily!BN${D0 + i}:BP${D0 + i}`, values: [v] }); });
-    ls.set("gl.cache", D); if (put.length) enqueue(put); }
+    ls.set("gl.cache", D); settings.sessColFix = 1; setStamp(); if (put.length) enqueue(put.concat(setRows())); }   // one write: the moved cells and the flag
   settings.sessColFix = 1; saveSettings();
 }
 /* Setup before 1.200.0 left the template's Mon..Sat in Program col B, so their picked days (settings.wdays) were not used. Once per
