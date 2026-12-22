@@ -12,6 +12,10 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 - `mut` changes the seed before the app starts (for example, a logged week 1 so the coach has history).
 - Click by script (`logSet`, or `el.click()` in `page.evaluate`). A mouse click on a Train card can land on the header or the tab bar.
 
+## Break-it sample
+
+`node tools/test/break-it.js monkey 1/3` (shares 1/3 to 3/3) runs the monkey on 3 of the 9 app areas, 200 random steps each. `node tools/test/break-it.js year 1/2` (and 2/2) runs 2 made-up lifters for 20 weeks each. The Break-it workflow runs all five shares on every pull request with the PR number as `SEED`, and a failed share prints the replay command. A share whose tool is not on the branch yet (`monkey.js`, `year/`) is skipped with a note.
+
 ## Feature tests
 
 `node tools/test/all.js` runs the smoke test and every file in `cases/` (about 4 minutes), and prints one line per file. `node tools/test/all.js cardio` runs only the files whose name holds that word. Each file in `cases/` tests one feature against its rule:
@@ -31,11 +35,13 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | goal-rules | goals change the coach |
 | cardio-rules | coach reads the Cardio tab: Type x Effort energy table with 75% credit, dose text, three-condition "cut cardio first", leg-day line triggers, session time, workload, Hot and "legs worked hard" in columns G to J (Conditioning Part 23.1, 23.4, 23.5) |
 | attendance-rules | Attendance and Nudges Part 8: weeks on target (ill days leave the target, the week in progress never ends it, quiet under 2, none under 18 or in calm mode), RI5 shows planned sessions done and never "missed", no weigh-in streak badges |
+| text-claims | evidence texts and grades match the 22 Dec evidence audit: no "at least as well", "best sign", "usually acceptable", "Mission missed" or "lowest the research supports"; chip grades as in the Hypertrophy Encyclopedia 2026.3; 7 exercise evidence rows (file check, no browser) |
 | big-facts | post-session facts: true counts, no theme twice in a session, nutshell lines |
 | machine-link | machine profile link, QR code, import sheet (QR read-back needs `npm i jsqr`; skipped without it) |
 | baseline | shared baseline function (Recovery 24.2), Readiness against the own normal, autonomic second signal |
 | any-wearable | import from any wearable file by column headers, daily data export |
 | upload-files | bad files on every upload point (.exe renamed, empty, corrupt, PDF, 500-megapixel PNG): demo clips must be real video bytes before they reach Drive or the Machines tab; photos that are not images say so; data files and Me › Import refuse and write nothing |
+| r2-sleep | rule R2 after the Recovery audit (MR48): sleep alone gives the effort cap with the main lift first, never the short session; low readiness with a short night still gives it |
 | sleep-hold | rule R6: a week of short sleep or 2 weeks of raised stress holds the load |
 | pain-actions | rule R11: pain 3 to 5 offers a lower load, 6+ stops the lift and offers a swap |
 | feel-ill | rule R10: "I feel ill" on Today, effort cap or pause, steps back in, ill days leave the baselines |
@@ -63,7 +69,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | badge-tiles | 1.154.0: D15 = DB3 badges as family tiles (tier word, dots, next badge); every badge stays in the "See every badge" fold |
 | desktop-train | D14 = DT1 + D2B notes: web Train side panel with setup, cue, sets/time/moved; compact gym question; Session tools link in the side bar |
 | me-hunt | 22 Dec Me and Feedback hunt: name cleaned (length, zero-width, RTL, Zalgo, emoji initials), sheet link pasted, birth date refused with a reason, one Feedback row per tap, note kept before a slow send, 1 MB paste cut to fit a cell, draft kept, typed words kept while the mic listens, Sign out and clear asks first, CSV exports (closing quote, =formula), impossible History rows left out, zip bomb refused, sentence search in settings, fast Light/Dark taps |
-| program-folds | D22 = DP1: Program days fold (today open), no trend line, phone rows in 2 lines fit one screen, web table adds Muscles, Rest, Best e1RM, Next target |
+| program-folds | D22 = DP1: Program days fold (today open), no trend line, phone rows in 2 lines fit one screen, web table adds Muscles, Rest, Best estimated max, Next target |
 | cardio-week | D24 = DC3: Plan > Cardio opens with the plan and this week day by day (done, planned, leg day); hard cardio off leg days and the day before; Quick log second; web plan full width + 3 columns |
 | tt14 | TT14 (Training Types Part 4): skill ladders pass/demote/min weeks/gates, Hybrid countdown phases, Riegel range and marathon +5%, 110% cap, timer total time per format, Foundations and progression, gains-only text, no health words, wearable gate, Plan › Week run and cardio days, 320 px and PC |
 | today-me-web | Kyle 18 Dec web notes: rest-day Today in 2 wide columns with compact boxes (label left, 132 px box right); Me fills the page; PC wait screen centred with no side bar; phone unchanged |
@@ -88,6 +94,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | qa-pc-setup | QA of the PC setup (1.197.0): one weekday click on page 5 picks that day; a typed age under 13 or over 90 blocks Continue and Enter and shows the reason; the selected option and the side-card headings reach 4.5:1 contrast in every theme and system setting |
 | qa-r2-weight | setup body answers at the edges: a weight left at its default is saved (food targets on Today); PC typed height or weight outside 120-230 cm / 35-250 kg (any unit) or a decimal age blocks Continue and Enter and shows the limit; phone ft/in and st/lb wheels stay inside the cm/kg limits and agree with the readout; PC "1 day", "1 session"; emoji name initials |
 | strip-live | Kyle 19 Dec: the live app.js has its comments, line breaks and indents removed by the deploy step (tools/strip.js, esbuild 0.24.0); the stripped file draws every page, logs a set, has no page errors; speed-budget measures that file |
+| lazy-contract | App split plan 22 Dec: every file app.js loads on first use is in the service worker list and not in index.html; app.js passes every name a lazy file asks for (no browser) |
 | friend-profiles-1/2/3 | friends' phones (sheetMode "own"), not the owner's: 5 profiles from `friends.js` go through the real onboarding (the Excel friend also through the real plan import), every page on phone and PC in light and dark; 3-day plans, day-1 notices, PC first draw |
 | qa-text-rule | 1.203.0: a new friend walks the phone and PC setup, Today, Train and Progress (PC: every page, feedback sheet, practice bar, sign-in bar); none of the old punchy or narrative lines show, and the PC never says "tap" |
 | fb-owner-alert | the owner's Feedback-button note is written to the owner's sheet first, then sent to the form named Owner (the form's script fires the alert once it finds that row); offline both wait; preview is not Owner; a queued note is sent once; friends still send to their own sheet and the form |
@@ -114,8 +121,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | qa-r2-food | food targets from setup: the training burn counts the sessions in the picked plan (Full body ×3 with 7 days offered = 3 sessions), and a target held up by the lowest target the app sets says so on Me > Targets and the PC Done page, with no claim of a 15% cut |
 | copy-guard | BS98: a copy of the app on another address shows a "not the official address" warning; the official, test and preview hosts do not |
 | deep-p1-21dec | deep checks 21 Dec: a shared session link (#steal=) keeps the plan editor's limits (10 exercises, 1 to 5 sets, reps and RIR patterns) and text starting with - + = @ is written as text unless it is a plain number (#345); after the block's last week Today says the block is over and links to Plan › Build, Train and Plan open the last week, Quick log says so (#346) |
-| nutrition-inputs | nutrition hunt 22 Dec: food, weight and height boxes read "2,000", "2.000", "1 800", "72,5", "176 lb", "1.80", "5'11" as meant and refuse -500, 2147483648, Infinity, 800 kg; followed to the phone copy, the sheet write, the targets, a reload and a second phone; − and + on calories stop at the lowest target and 1,000 kcal; setup takes 25-350 kg and 100-250 cm |
-| fuel-rules-22dec | Fuel book target rules: no deficit under BMI 18.5 or lean from 60, the 500 kcal and 0.75% a week caps, 75% training credit, the 1.4 start, protein by body size, calm mode |
+| sync-hunt-22dec | sync hunt 22 Dec, on a fake sheet that answers (fakesheet.js): a set waiting while the Log tab is sorted or rows move lands on its own lift, or waits with a message when the lift is gone (SH1); a Wi-Fi login page or empty answer is no signal (SH2); an inserted Log column stops the read (SH3); full phone storage is said (SH4); a wrong kind of value typed in App settings is not used (SH5); formula-like names stay text (SH8); feedback is not added twice (SH6); an expired sign-in on plan import keeps the plan (SH7); two windows on one PC keep each other's waiting sets and settings (SH9) |
 | tape-repair | Tape rows damaged by #366 (reading 1 in Site, F empty) get their site back and readings in D:F on load; look-alike rows (F filled, no date, text site) are not touched (#368) |
 | tape-columns | saving tape readings writes the date to B and the 3 readings to D:F as numbers, and keeps the site name in C (#366) |
 | resume-reload | the app comes back from the background after a new block started on the PC: it checks Drive and reloads before any write; an unchanged sheet is not reloaded; typed sets not saved are kept (#364) |
@@ -138,9 +144,15 @@ Every other test opens the owner's phone. `friends.js` holds friend profiles (ne
 
 `node tools/test/hunt.js [base ...]` is the setting hunter (Kyle 20 Dec). For each base (owner, friend-3wk, friend-excel, or a persona name) it turns each setting and state on and off, reads every page and Today and Train on each day of one week, and saves the text to `/tmp/fr/hunt-<base>.json`. `node tools/test/hunt-report.js` then lists settings that change nothing, words that still show when a setting is off, and training talk on rest days (`/tmp/fr/hunt-hits.json`). About 18 min a base; run 3 at once. New features that depend on a state use the checkers in app.js (SG5: `restKind()`, `isFemale()`, `isTeen()`, `hasCardioPlan()`, `wUnit()` and the rest), and `cases/setting-gates.js` tests them.
 | train-plan-20dec | Kyle 20 Dec: no pixel figure on the Train tab, Train for a type not in the plan offers to build it, plain Rest row today in Plan › Week, Program day cards cut to the shortest day with "and N more exercises", caffeine None today |
+| setup-hunt-22dec | new-user hunt 22 Dec: Today opens on today after setup; skipping setup asks the age question at once; "none", "N/A", "-" or an invisible mark in the gym box makes no gym; invisible names are refused and control marks taken out; the setup draft is kept on every page; initials keep whole emoji and skip punctuation; with their own days and a non-Monday start, session dates, "Next" on the done screen, the Sunday review's planned sessions and week strip, and the export follow their days |
+| template-privacy | Privacy audit 22 Dec: a new sheet built from template.json holds none of the owner's calorie targets or his maintenance and Whoop note; carbohydrate grams stay blank until a calorie target is set. |
 
 ## Nightly checks (not in all.js)
 
 - `a11y-sweep.js`: axe-core, tap targets under 24 and 44 px, text under 12 px and sideways scroll, for 2 profiles at 320, 360, 390 and 1366 px (104 screens, about 80 s). Writes `/tmp/fr/a11y.json`.
 - `live-check.js`: opens the live app on a phone and a PC and checks the version, page errors and the first screen.
 - Both run in `.github/workflows/claude-nightly.yml` and `live-check.yml`; see `.github/claude/README.md`.
+| a11y-keys | keyboard and screen reader: every sheet is a named modal dialog (focus in, Tab stays in, Escape closes but not while typing in a box, focus back to the opener), a focus ring on every Tab stop, Tab never stops in a closed sheet, button names hold the words they show (axe) |
+| a11y-zoom | zoom and small screens: pinch zoom allowed, short windows (phone on its side, PC at 200%) keep half the window to read, at 195-320 px and with Larger text titles break only between words, tables scroll in their card, set buttons 0-4+ stay 24 px wide |
+
+`node tools/test/a11y-hunt.js` is not a pass/fail test: it measures every main page in 23 screen states (zoom, foldables, landscape, Larger text, bold, right-to-left, dark/light and a theme switch) and lists what breaks, for a person to turn into cases.

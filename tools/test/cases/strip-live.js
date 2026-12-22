@@ -4,9 +4,11 @@ const { open, check, logSet } = require('../lib.js');
 const ROUTES = ['#today', '#train', '#progress', '#progress/strength', '#plan', '#plan/program', '#me'];
 (async () => {
   const src = require('fs').readFileSync(require('path').resolve(__dirname, '../../../app.js'), 'utf8'), out = require('../../strip.js').strip(src);
-  // esbuild keeps a few comments that sit inside array literals; the rest go
-  const left = out.split('\n').filter(l => /^\s*(\/\/|\/\*)/.test(l)).length;
-  check('stripped app.js keeps fewer than 20 comment lines (source has hundreds)', left < 20, left);
+  // 22 Dec: the live file has no line breaks, so a count of comment lines cannot fail. Five comment texts from the source must be gone.
+  const marks = ['BS73 practice session', 'SC16: browsers give a site', '================= TODAY', '================= boot', '================= PC layout'];
+  check('the source holds the 5 comment texts this test looks for', marks.every(m => src.includes(m)));
+  check('stripped app.js holds none of them', !marks.some(m => out.includes(m)));
+  check('stripped app.js has no line breaks between statements (under 1,000 lines)', out.split('\n').length < 1000, out.split('\n').length);
   check('stripped app.js keeps "use strict" (the test hook needs it)', out.includes('"use strict";'));
   const h = await open({ strip: true, hash: '#today', now: '2026-12-14T09:00:00', token: true });
   for (const r of ROUTES) { await h.page.evaluate(r => { location.hash = r; }, r); await h.page.waitForTimeout(400);
