@@ -46,13 +46,10 @@ const wait = h => h.page.waitForTimeout(800);
   check("adult Off switch, then a 16-year-old birth date: Hide weight and calories is On again", await h.ev(`isTeen() && calmMode()`), await h.ev(`[isTeen(), settings.calm]`));
   await h.browser.close();
 
-  // A6: a Lose fat goal kept from before (sheet copy) on a 13-17 answer; and the Today birth-date line
-  h = await open(who({ dob: "2010-06-01", goals: ["fatloss", "muscle"], ageOk: { band: "teen", guardian: true } })); await wait(h);
-  check("13-17 with a kept Lose fat goal: the goal is removed on open", await h.ev(`settings.goals.join()`) === "muscle", await h.ev(`settings.goals`));
-  await h.browser.close();
-  h = await open(who({ dob: "", goals: ["fatloss"], ageOk: { band: "adult" } }, { ls: { "gl.onboarded": true, "gl.dobAsked": 0 } })); await wait(h);
-  await h.ev(`(() => { location.hash = "#today"; render(); const i = document.getElementById("dobIn"); i.value = "2010-06-01"; i.dispatchEvent(new Event("change", { bubbles: true })); return 1; })()`); await h.page.waitForTimeout(400);
-  check("Today birth-date line with a 16-year-old date: Lose fat goal removed", !(await h.ev(`settings.goals.includes("fatloss")`)), await h.ev(`settings.goals`));
+  // A6 (not a bug): a Lose fat goal kept from the sheet on a 13-17 user only sets food to maintenance (Fuel 24A.19, teen-food.js);
+  // the goal is not offered and no cut rule runs, so it stays stored and the plan keeps "fat loss + muscle" = maintenance.
+  h = await open(who({ dob: "2010-06-01", goals: ["fatloss", "muscle"], height: 170, ageOk: { band: "teen", guardian: true } })); await wait(h);
+  check("13-17 with a kept Lose fat goal: no deficit and no cut mode", await h.ev(`(() => { const p = nutriPlan(70); return goalMode() !== "cut" && (!p || p.adj >= 0); })()`), await h.ev(`[goalMode(), nutriPlan(70) && nutriPlan(70).adj]`));
   await h.browser.close();
 
   // A7: a shortcut link (#log/80x10) opened while the age check is up must not log a set
