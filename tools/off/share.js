@@ -99,21 +99,20 @@ window.GN_SHARE = A => {
   }
   /* Removing a friend makes a new file key: that friend can read nothing saved from now on. */
   function removeFriend(me, pub) { delete me.friends[pub]; me.out = me.out.filter(r => r.to !== pub); me.K = b64u(rnd(32)); }
-  /* Private profile (AF89): the file goes empty for everyone. */
+  /* Private profile (AF89): the file holds filler only, for everyone. */
   function goPrivate(me) { me.on = false; me.items = []; me.out = []; me.K = b64u(rnd(32)); }
 
   /* The whole file, built again from the phone's own state. Padded and shuffled, with new row labels on every save, so
      row counts, order and labels say nothing. today is needed: items older than 7 days leave the file on every save. */
   async function fileRows(me, today) {
-    if (!me.on) return [["h", "1", me.pub, "-"]];
-    prune(me, today);
+    const on = me.on === true; if (on) prune(me, today);   // off or private: the same 49 rows, all filler, so the file does not show the switch
     const salt = b64u(rnd(9)), k = [], i = [], r = [], junk = () => rnd(32), B = kind => kind + "|" + me.file;
-    const pairs = {}; for (const pub of Object.keys(me.friends).slice(0, MAX_FRIENDS)) { try { pairs[pub] = await pair(me, pub); } catch (_) {} }
+    const pairs = {}; for (const pub of on ? Object.keys(me.friends).slice(0, MAX_FRIENDS) : []) { try { pairs[pub] = await pair(me, pub); } catch (_) {} }
     for (const pub in pairs) { const [iv, ct] = await seal(pairs[pub].key, { K: me.K }, PAD_SMALL, B("k")); k.push(["k", await pairs[pub].tag("k", me.file, salt), iv, ct]); }
     while (k.length < MAX_FRIENDS) { const [iv, ct] = await seal(junk(), {}, PAD_SMALL, B("k")); k.push(["k", b64u(rnd(9)), iv, ct]); }
-    for (const it of me.items.slice(-PAD_ITEMS)) { const [iv, ct] = await seal(unb(me.K), it, PAD_ITEM, B("i")); i.push(["i", b64u(rnd(9)), iv, ct]); }
+    for (const it of on ? me.items.slice(-PAD_ITEMS) : []) { const [iv, ct] = await seal(unb(me.K), it, PAD_ITEM, B("i")); i.push(["i", b64u(rnd(9)), iv, ct]); }
     while (i.length < PAD_ITEMS) { const [iv, ct] = await seal(junk(), {}, PAD_ITEM, B("i")); i.push(["i", b64u(rnd(9)), iv, ct]); }
-    for (const x of me.out) { if (!pairs[x.to] || r.length >= MAX_FRIENDS) continue; const [iv, ct] = await seal(pairs[x.to].key, { ref: x.ref, p: x.p }, PAD_SMALL, B("r")); r.push(["r", await pairs[x.to].tag("r", me.file, salt), iv, ct]); }
+    for (const x of on ? me.out : []) { if (!pairs[x.to] || r.length >= MAX_FRIENDS) continue; const [iv, ct] = await seal(pairs[x.to].key, { ref: x.ref, p: x.p }, PAD_SMALL, B("r")); r.push(["r", await pairs[x.to].tag("r", me.file, salt), iv, ct]); }
     while (r.length < MAX_FRIENDS) { const [iv, ct] = await seal(junk(), {}, PAD_SMALL, B("r")); r.push(["r", b64u(rnd(9)), iv, ct]); }
     return [["h", "1", me.pub, salt]].concat(shuffle(k), shuffle(i), shuffle(r));
   }

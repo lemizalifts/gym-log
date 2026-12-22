@@ -26,10 +26,10 @@ const REPO = path.resolve(__dirname, '..', '..', '..'), rd = f => fs.readFileSyn
   const m = FS.mayShare;
   check('gate: off by default, adults only at launch (FS6)', !m({ age: 30 }) && m({ age: 30, friendsOn: true }) && !m({ age: 17, friendsOn: true, guardianFriends: true }) && !m({ age: 12, friendsOn: true }) && !m({ friendsOn: true }) && !m(null));
   const off = await mk('offp', false); FS.post(off, sess(T), T);
-  check('gate: a person who has not switched Friends on shares nothing', off.items.length === 0 && (await FS.fileRows(off, T)).length === 1 && await FS.accept(off, FS.inviteOf(await mk('zz')), 'Zed') === null);
+  check('gate: a person who has not switched Friends on shares nothing', off.items.length === 0 && (await FS.fileRows(off, T)).length === 49 && await FS.accept(off, FS.inviteOf(await mk('zz')), 'Zed') === null);
 
   const teen = await FS.newPerson(fid('teen')); FS.switchOn(teen, ADULT); FS.post(teen, sess(T), T);
-  check('gate: switching on is refused under 18, and it empties what an adult setting shared before', teen.on === true && teen.items.length === 1 && FS.switchOn(teen, { age: 15, friendsOn: true }) === false && teen.on === false && teen.items.length === 0 && (await FS.fileRows(teen, T)).length === 1);
+  check('gate: switching on is refused under 18, and it empties what an adult setting shared before', teen.on === true && teen.items.length === 1 && FS.switchOn(teen, { age: 15, friendsOn: true }) === false && teen.on === false && teen.items.length === 0 && (await FS.fileRows(teen, T)).length === 49);
   FS.post(teen, sess(T), T); check('gate: a person under 18 posts nothing', teen.items.length === 0);
 
   // ---- both must accept ----
@@ -98,7 +98,9 @@ const REPO = path.resolve(__dirname, '..', '..', '..'), rd = f => fs.readFileSyn
   await save(Q, T);
   check('7 days: an old session leaves the file on the next save, with no new post', Q.items.length === 0);
   FS.goPrivate(A); await save(A);
-  check('private profile: the file is empty for everyone', read(A.file).length === 1 && await pull(B, A.pub, read(A.file)) === null);
+  check('private profile: nobody reads anything, and the file keeps the size and shape of a file that is on', A.items.length === 0 && await pull(B, A.pub, read(A.file)) === null && shape(read(A.file)) === shape(r2));
+  FS.switchOn(A, ADULT); await save(A);
+  check('private profile: switching on again does not bring old sessions or the old key back', A.items.length === 0 && (await pull(B, A.pub, read(A.file))).items.length === 0);
   const evil = read(B.file).map(r => r.slice()); evil.push(['i', 'xxxxxxxx', 'AAAAAAAAAAAAAAAA', 'AAAA'], ['i', 'y', '!!', '<script>'], ['k', '', '', '']);
   check('reader: damaged rows are skipped and the rest still reads', (await pull(Cc, B.pub, evil)).items.length === 1);
 
