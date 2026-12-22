@@ -324,7 +324,7 @@ function yearBest() {
     if (!o.all || t.e > o.all.e) o.all = Object.assign({ i }, t);
     if (dateForIndex(i).getFullYear() === yr && (!o.yr || t.e > o.yr.e)) o.yr = Object.assign({ i }, t);
     by.set(k, o); }
-  const L = [...by.values()].filter(o => o.yr).sort((a, b) => b.n - a.n), st = t => `${fmtKg(t.w)} kg × ${t.r}<br><span class="sub">${stDd(t.i)}</span>`;
+  const L = [...by.values()].filter(o => o.yr).sort((a, b) => b.n - a.n), st = t => `<span style="white-space:nowrap">${fmtKg(t.w)} kg × ${t.r}</span><br><span class="sub">${stDd(t.i)}</span>`;
   const row = o => `<tr><td>${esc(nice(keyOf(o.y)))}${vk(o.y) ? ` <span class="sub">${esc(vk(o.y))}</span>` : ""}</td><td>${st(o.yr)}</td><td>${o.all.e > o.yr.e * 1.005 ? st(o.all) : `<b>This year</b>`}</td></tr>`;
   const head = `<tr><th>Lift</th><th>Best in ${yr}</th><th>Best ever</th></tr>`;
   return `<section class="card stybest"><h2>This year's bests</h2><p class="sub">Your best set of each lift in ${yr}, next to your best ever. Best = the set with the highest estimated max.</p>
@@ -332,7 +332,7 @@ function yearBest() {
     <div class="grp"><b>Start new bests</b><p class="sub">${bf ? `New bests count from ${stDd(G.dailyIndexFor(new Date(bf + "T00:00:00")))}. Sets before that date stay in your history, and they do not count when the app looks for a new best.` : "After a long break or a move to a new gym, new bests can count from today. Your old bests stay in your history."}</p>
     <button type="button" class="btn alt" data-act="bestfrom" data-v="${bf ? "" : isoDay(today0())}">${bf ? "Count all bests again" : "Start new bests from today"}</button></div></section>`;
 }
-// AF56: average reps in reserve you typed per lift per week, last 6 weeks with a typed value
+// AF56: average reps in reserve you typed per lift per week, the last 4 weeks of this block with a typed value (G.rows: this block only)
 function effort() {
   const by = {}; for (const y of G.rows.filter(loggedSets)) { for (const z of y.s) { if (z.reps === "" || z.rir === "" || String(z.v || "").trim() === "str") continue; const v = num(z.rir); if (v == null || v < 0 || v > 10) continue;
     const o = by[y.plain] = by[y.plain] || {}, w = o[y.week] = o[y.week] || [0, 0]; w[0] += v; w[1]++; } }
@@ -366,7 +366,7 @@ function balance() {
   const nm = ["Push", "Pull", "Front of thigh", "Back of thigh and glutes"];
   return `<section class="card stbal"><h2>Balance of your week</h2><p class="sub">Hard sets for pushing and pulling lifts, and for the front and back of the thigh, in your last 4 weeks.</p>
     <table class="t"><tr><th>Week</th>${nm.map(n => `<th class="n">${n}</th>`).join("")}</tr>${ws.slice(-4).reverse().map(w => `<tr><td>${w === 0 ? "Intro" : "Week " + w}</td>${wk[w].map(v => `<td class="n">${Math.round(v * 10) / 10}</td>`).join("")}</tr>`).join("")}</table>
-    <p class="hint">Counts only. If a muscle is one of your goals and it gets few sets, add a lift for it.</p></section>`;
+    <p class="hint">These are set counts, not targets. If a muscle is one of your goals and it gets few sets, add a lift for it.</p></section>`;
 }
 // AF44: any two blocks side by side: sessions, sets, hard sets and the best estimated max of each lift both blocks have
 let bvA = null, bvB = null;
