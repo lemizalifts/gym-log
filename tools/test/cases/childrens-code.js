@@ -28,5 +28,13 @@ const who = (s, extra) => Object.assign({}, f3, { ls: { "gl.onboarded": true }, 
     const msg = await demoPublish("CLIP1", "Bench press", "", "setup", true); gfetch = og; window.fetch = of; return { msg, log }; })()`);
   check("library refused the clip: an error is shown", /cannot write/.test(calls.msg), calls.msg);
   check("library refused the clip: public link opened, then closed", calls.log.length === 2 && /^POST CLIP1\/permissions$/.test(calls.log[0]) && /^DELETE CLIP1\/permissions\/anyoneWithLink$/.test(calls.log[1]), calls.log);
+  const again = await h.ev(`(async () => { const log = []; const of = window.fetch, og = gfetch; demoLib.rows.push({ row: 9, owner: "samcoach", ex: "bench press", mach: "", tier: "setup", clip: "CLIP2" });
+    gfetch = async (u, o = {}) => { log.push((o.method || "GET") + " " + u.replace(/^.*files\\//, "")); return { ok: true, json: async () => ({}) }; };
+    window.fetch = async (u, o = {}) => /sheets\\.googleapis/.test(u) ? { ok: false, status: 500, json: async () => ({}) } : of(u, o);
+    await demoPublish("CLIP2", "Bench press", "", "opt", true);
+    window.fetch = async (u, o = {}) => { if (/sheets\\.googleapis/.test(u)) throw { code: "offline" }; return of(u, o); };
+    await demoPublish("CLIP3", "Bench press", "", "opt", true); gfetch = og; window.fetch = of; return log; })()`);
+  check("failed publish of a clip already in the library: its public link stays open", !again.includes("DELETE CLIP2/permissions/anyoneWithLink"), again);
+  check("no connection after the link opened: the link is closed", again.includes("DELETE CLIP3/permissions/anyoneWithLink"), again);
   check("adult: no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
