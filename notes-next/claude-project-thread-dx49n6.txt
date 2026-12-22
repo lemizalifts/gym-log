@@ -1,0 +1,1 @@
+Sessions, the Sunday review and the export now use your own training days when your week does not start on a Monday.

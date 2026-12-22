@@ -1,0 +1,63 @@
+// New-user setup hunt, 22 Dec (1.274.0): bugs found by doing what new people do (odd names, "none" as a gym, skipping
+// setup) and by a first week that starts on a day other than Monday.
+const { open, check } = require('../lib.js');
+const { onboard, importPlan } = require('../friends.js');
+const FRIEND = { sheetMode: "own", sheetId: "friend-sheet", sheetReady: true, ageOk: null };
+const OB_STEP = d => ["hello", "name", "gender"][d.step];
+const fresh = o => open(Object.assign({ now: "2026-12-22T08:00:00", token: true, settings: FRIEND, ls: { "gl.onboarded": false } }, o));
+(async () => {
+  // 1. Today opens on today after setup. Before: Today was drawn behind setup with the template's start date, setup moved
+  //    Week 1 start, and Today kept the old row number, so it showed Thu 31 Dec "Week 2" and a weight typed there went to 31 Dec.
+  { const h = await fresh(); await onboard(h, { wdays: [0, 2, 4], start: "2026-12-23", split: "own" });
+    await h.page.evaluate(() => location.hash = "#today"); await h.page.waitForTimeout(600);
+    const t = await h.ev("({ shown: isoOf(dateForIndex(tDay)), today: isoOf(today0()) })");
+    check("Today shows today's date after setup, not a later one", t.shown === t.today, t);
+    check("no page errors (1)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }
+  // 2. "I have used it before" on the first page: the age question shows at once. Before: it showed only after a reload.
+  { const h = await fresh(); await h.page.evaluate(() => document.getElementById("obSkip").click()); await h.page.waitForTimeout(900);
+    check("skipping setup asks the age question in the same visit", await h.page.evaluate(() => !!document.getElementById("agegate")));
+    await h.browser.close(); }
+  // 3. "none", "N/A", "-" or an invisible character in the optional gym box is not saved as a gym called "none".
+  for (const g of ["none", "N/A", "-", "\u200b"]) { const h = await fresh(); await onboard(h, { gym: g, split: "own" });
+    const r = await h.ev("({ gyms: gyms().map(x => x.name), skip: settings.gymSkip || '' })");
+    check(`gym box "${g === "\u200b" ? "zero-width space" : g}" makes no gym and counts as skipped`, !r.gyms.length && !!r.skip, r); await h.browser.close(); }
+  // 4. A name made only of invisible characters (zero-width spaces, right-to-left marks) is not accepted, and control
+  //    characters are taken out of a real name. Before: setup went on and the avatar circle was blank.
+  { const h = await fresh(); await h.page.locator("#obGo").click(); await h.page.waitForTimeout(650);
+    await h.page.fill("#obName", "\u200b\u200b\u202e"); await h.page.waitForTimeout(200);
+    check("an invisible name keeps Continue off", await h.ev("document.getElementById('obGo').disabled"));
+    await h.browser.close(); }
+  { const h = await fresh(); await onboard(h, { name: "\u202eSam\u200b", split: "own" });
+    const n = await h.ev("settings.name"); check("control characters are taken out of the saved name", n === "Sam", n); await h.browser.close(); }
+  // 4b. Every page turn keeps the answers on the phone. Before: only going to the background did, so a browser crash or a
+  //     flat battery mid-setup sent the person back to an earlier page with older answers.
+  { const h = await fresh(); await h.page.locator("#obGo").click(); await h.page.waitForTimeout(650);
+    await h.page.fill("#obName", "Ria"); await h.page.locator("#obGo").click(); await h.page.waitForTimeout(650);
+    const d = await h.ev("(ls.get('gl.obDraft') || {})"); check("the setup draft holds the name and the page just reached", d.name === "Ria" && OB_STEP(d) === "gender", { name: d.name, step: d.step });
+    await h.browser.close(); }
+  // 5. Initials: an emoji name keeps its whole emoji, punctuation is not an initial ("<S" and 'O"' before).
+  { const h = await open({});
+    const r = await h.ev(`[["\u{1F468}\u200d\u{1F469}\u200d\u{1F467}", "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}"], ['O\\'Neil "Bob"', "OB"], ["- Sam :)", "S"], ["Anna-Lena Ruiz", "AR"]].map(([n, want]) => { settings.name = n; return [n, initials(), want]; })`);
+    r.forEach(([n, got, want]) => check(`initials of ${JSON.stringify(n)} = ${want}`, got === want, got)); await h.browser.close(); }
+  // 6. Their own days with a first session on a Wednesday (Mon, Wed, Fri): D1 = Wed, D2 = Fri, D3 = Mon. Before: dates came
+  //    from D1..D6 = day 1..6 of the block week, so Fri's session was dated Thu and Mon's Fri.
+  { const h = await fresh(); await onboard(h, { wdays: [0, 2, 4], start: "2026-12-23", split: "own" }); await importPlan(h, 0);
+    const days = await h.ev(`["D1", "D2", "D3"].map(d => isoOf(dateForIndex(sessIdx(1, d))))`);
+    check("session dates follow their days: Wed 23, Fri 25, Mon 28 Dec", days.join() === "2026-12-23,2026-12-25,2026-12-28", days);
+    await h.ev(`(() => { const x = dayRows(1, "D1")[0]; x.s[0].reps = "10"; x.s[0].rir = "2"; x.load = "20"; return 1; })()`);
+    await h.page.clock.setSystemTime(new Date("2026-12-26T10:00:00"));
+    const p = await h.ev(`({ d3past: sessPast(1, "D3"), d2past: sessPast(1, "D2") })`);
+    check("on Sat 26 Fri's session is past and Mon's is not", p.d2past && !p.d3past, p);
+    await h.page.evaluate(() => location.hash = "#train"); await h.ev(`week = 1; day = "D1"; render(); 1`); await h.page.waitForTimeout(600);
+    const sd = await h.page.evaluate(() => (document.querySelector(".sdnext") || {}).textContent || "");
+    check("the done screen does not say every session this week is done while Mon's is still to come", !/Every session this week is done/.test(sd) && /Mon/.test(sd), sd);
+    await h.page.clock.setSystemTime(new Date("2026-12-27T19:00:00"));
+    await h.page.evaluate(() => location.hash = "#progress/review"); await h.page.waitForTimeout(1500);
+    const miss = await h.page.evaluate(() => [...document.querySelectorAll(".rimiss b")].map(b => b.textContent));
+    check("Sunday review lists only Fri's session as missed, not Mon's that is still to come", miss.length === 1 && /^Fri/.test(miss[0]), miss);
+    const lab = await h.page.evaluate(() => [...document.querySelectorAll(".riweek span")].map(s => s.textContent).join(" "));
+    check("the review's week strip starts on their first day (Wed)", /^Wed/.test(lab), lab);
+    await h.ev(`(() => { const y = dayRows(1, "D2")[0]; y.s[0].reps = "8"; y.s[0].rir = "2"; y.load = "30"; return 1; })()`);
+    const csv = await h.ev("setsCsv().split('\\n').filter(l => / D2,/.test(l))[0] || ''"); check("the export dates Fri's sets 2026-12-25", /^2026-12-25/.test(csv), csv);
+    check("no page errors (6)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }
+})();
