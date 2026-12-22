@@ -586,7 +586,7 @@ window.GN_TT = A => {
     const lg30 = longest30(), su = num(ir.longest) || 0, l30 = !ir.start || daysBetween(ir.start, t) < 14 ? Math.max(lg30, su) : lg30 || su, cap = l30 ? Math.round(l30 * 1.1) : 25;   // R3: 110% of the longest run in 30 days, silent; the setup answer stands for the first 2 weeks (2.W)
     const novice = ir.run30 === "no" && !runs().some(r => r.min >= 20 && r.kind !== "Walk");
     const wk4 = [1, 2, 3, 4].map(k => runs().filter(r => r.d >= iso(dAdd(day0(days[0].iso), -7 * k)) && r.d < iso(dAdd(day0(days[0].iso), -7 * (k - 1)))).reduce((a, r) => a + r.min, 0));
-    const best4 = Math.max(...wk4, l30 > lg30 ? su : 0), ceil = !best4 ? 0 : A.ageNow() >= 60 ? best4 * 1.15 : Math.max(best4 * 1.2, best4 < 70 ? best4 + 14 : 0);   // R4: +20% of the best of the last 4 weeks, or +2 km (about 14 min) under 10 km a week; 15% at 60+ (2.W); silent. While the setup answer stands, its longest run counts as one week's minutes
+    const best4 = Math.max(...wk4, l30 > lg30 ? su : 0), ceil = !best4 ? 0 : Math.floor(A.ageNow() >= 60 ? best4 * 1.15 : Math.max(best4 * 1.2, best4 < 70 ? best4 + 14 : 0));   // whole minutes   // R4: +20% of the best of the last 4 weeks, or +2 km (about 14 min) under 10 km a week; 15% at 60+ (2.W); silent. While the setup answer stands, its longest run counts as one week's minutes
     const plan = [];
     const longMin = Math.max(20, Math.min(cap, Math.round((PEAK_LONG[(ir.race || {}).dist] || 60) * pct)));
     plan.push({ kind: "Long", min: longMin, hard: false });

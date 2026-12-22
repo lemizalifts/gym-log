@@ -61,12 +61,15 @@ const bench = (d, k, score, sc = 'std') => [d, 'Conditioning', 15, 'hard', '', '
     // TT 2.W OA 60+: weekly planning ceiling 15% (not 20%) of the best of the last 4 weeks
     D.cardio = [1, 2, 3, 4].map(k => [at(-7 * k + 2), "Run", 40, "easy", "", "", "07:00", "", "", "", '{"k":"Long"}']); ir.longest = 40;
     settings.age = 64; out.ceil60 = tot(); delete settings.age; out.ceil = tot();
+    D.cardio = D.cardio.map(r => { r = r.slice(); r[2] = 41; return r; }); ir.longest = 41; settings.age = 64;   // 41 x 1.15 = 47.15: every run stays a whole number of minutes
+    out.whole = T.weekPlan().flatMap(d => d.runs.map(r => r.min)); delete settings.age;
     // TT 2.6 W3 + 2.W: no heavy legs in the last 72 h; last lower session 4+ (5 km), 5+ (10 km, Hyrox-style), 6+ (half), 7 (marathon) days out
     for (const d of ["5k", "10k", "half", "mar", "hyrox"]) out.legs[d] = [1, 2, 3, 4, 5, 6, 7, 8].map(n => T.raceLegs ? (T.raceLegs(d, n) ? 1 : 0) : -1).join("");
     rows.push(...keep); return out; })())`));
   H.taper.forEach(([dist, pPh, tPh, pk, tp, got, want, other]) => check(`TT 2.6 taper, ${dist} ${tPh} week: run minutes about ${want}% of the peak week, the long run and the other runs`, pPh === 'Peak' && tPh === 'Taper' && got <= want + 8 && other <= want + 10, { peak: pk, taper: tp, got, other }));
   check('TT 2.3 R3: setup longest run 60 min, one 20-min run logged: runs may still go to 66 min (not 22)', H.cap > 30 && H.cap <= 66, H.cap);
   check('TT 2.3 R4 + 2.W 60+: weekly run plan at most 120% (115% at 60+) of the best of the last 4 weeks (40 min; +2 km, about 14 min, under 10 km a week), long and quality runs included', H.ceil60 <= 46 && H.ceil > 46 && H.ceil <= 54, [H.ceil60, H.ceil]);
+  check('TT 2.W 60+: the weekly ceiling keeps every run a whole number of minutes (41-min best week)', H.whole.length && H.whole.every(Number.isInteger) && H.whole.reduce((a, m) => a + m, 0) <= 47, H.whole);
   const want = { '5k': '00011111', '10k': '00001111', half: '00000111', mar: '00000011', hyrox: '00001111' };
   Object.keys(want).forEach(d => check(`TT 2.6: heavy legs ${d}, days 1-8 before the race = ${want[d]}`, H.legs[d] === want[d], H.legs[d]));
   await h.browser.close();
