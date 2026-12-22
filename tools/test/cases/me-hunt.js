@@ -184,4 +184,11 @@ const fbRows = h => h.writes.map(w => { try { return JSON.parse(w).values || [];
     const sub = await h.page.evaluate(() => document.querySelector("#top .sub").textContent);
     check("PC hunter: with no name, the Me header has no leading dot", !/^\s*·/.test(sub), sub);
     await h.browser.close(); }
+  { // gym name in Me: invisible marks only, and Zalgo with RTL override
+    const h = await open({ hash: "#me/gyms" });
+    const add = v => h.page.evaluate(v => { const i = document.getElementById("meGym"); i.value = v; document.querySelector("[data-act=gymaddme]").click(); }, v).then(() => h.page.waitForTimeout(150));
+    await add("\u200B\u202E \u2060"); const n0 = await h.ev("gyms().length");
+    await add("\u202EZ̸̢̛̛̝͍̺̟̗̬ Gym"); const g = await h.ev("gyms().map(x => x.name)");
+    check("Me gyms: an invisible name adds no gym; marks are taken out of a real one", n0 === 0 && g.length === 1 && !/[\u202E\u200B]/.test(g[0]) && [...g[0]].filter(c => /\p{M}/u.test(c)).length <= 2, { n0, g });
+    await h.browser.close(); }
 })();
