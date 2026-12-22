@@ -1,0 +1,48 @@
+// Fuel book target rules (22 Dec): who gets a deficit, how large it may be, what training and body size add.
+// Run: node tools/test/cases/fuel-rules-22dec.js
+const { open, check } = require("../lib.js");
+const { PROFILES } = require("../friends.js");
+const f3 = PROFILES.find(p => p.name === "friend-3wk").opt;
+const who = s => Object.assign({}, f3, { settings: Object.assign({}, f3.settings, { nutri: "auto", weight: "80", height: "180", age: 30, dob: "1996-06-01", gender: "male", activity: "some", goals: ["muscle"], days: 3, planDays: 3, mins: 60, units: { h: "cm", w: "kg" } }, s) });
+(async () => {
+  const h = await open(who({})); await h.page.waitForTimeout(700);
+  // one body per call; age is set by birth date
+  const plan = (s, kg) => h.ev(`(() => { const s = ${JSON.stringify(s)}; if (s.age) s.dob = (2026 - s.age) + "-06-01"; Object.assign(settings, { height: "180", age: 30, dob: "1996-06-01", gender: "male", activity: "some", days: 3, planDays: 3, mins: 60, kcalAdj: 0, maintWk: null, split: "fb3", calm: null }, s); return nutriPlan(${kg}); })()`);
+  let n = await plan({ goals: ["fatloss"] }, 58);   // BMI 17.9
+  check("BMI under 18.5 + Lose fat: no deficit (26A.18 E2)", n.hold === "bmi" && n.kcal >= n.maint - 5, n);
+  n = await plan({ goals: ["fatloss"], kcalAdj: -300 }, 58);
+  check("BMI under 18.5 + Lose fat: an own change of -300 kcal does not bring the deficit back", n.kcal >= n.maint - 5, n);
+  n = await plan({ goals: ["fatloss"] }, 80);
+  check("BMI 24.7, age 30 + Lose fat: 15% deficit kept", !n.hold && n.adj === -0.15 && Math.abs(n.kcal - n.maint * 0.85) <= 6, n);
+  n = await plan({ goals: ["fatloss"], age: 65 }, 75);   // BMI 23.1
+  check("age 65, BMI 23 + Lose fat: no deficit (2.10)", n.hold === "age60" && Math.abs(n.kcal - n.maint) <= 5, n);
+  n = await plan({ goals: ["fatloss"], age: 65 }, 95);   // BMI 29.3
+  check("age 65, BMI 29 + Lose fat: a deficit, at most 0.75% of body weight a week", n.kcal < n.maint && n.maint - n.kcal <= 95 * 0.0075 * 1100 + 6, n);
+  n = await plan({ goals: ["fatloss", "muscle"], activity: "hard", exp: "lt1", days: 6, planDays: 6, split: "own" }, 110);
+  check("Lose fat + Build muscle, big burn: the deficit stops at 500 kcal (2.1)", n.maint > 3400 && Math.abs(n.maint - n.kcal - 500) <= 6, n);
+  check("... and this body really had more than 500 kcal at 15%", n.cap === "recomp" && n.maint * 0.15 > 500, n);
+  n = await plan({ goals: ["fitness"], activity: "hard" }, 80);
+  check("training counts at 75% (1.2): 3 x 60 min at 80 kg = 103 kcal a day", n.train === 103, n.train);
+  n = await plan({ goals: ["fitness"], activity: "desk" }, 80);
+  check("3 sessions a week and a desk job: maintenance starts at 1.4 x resting burn (1.2)", Math.abs(n.maint - 1.4 * n.rmr) <= 2 && n.seed14, n);
+  n = await plan({ goals: ["fitness"], activity: "desk", days: 2, planDays: 2, split: "own" }, 80);
+  check("2 sessions a week: no 1.4 start", !n.seed14 && n.maint < 1.4 * n.rmr, n);
+  const pr = []; for (const kg of [80, 89, 95, 97.2, 97.3, 120, 160]) pr.push((await plan({ goals: ["fatloss"] }, kg)).prot);
+  check("protein never falls as body weight rises (4.6)", pr.every((p, i) => !i || p >= pr[i - 1]), pr);
+  n = await plan({ goals: ["muscle"], age: 15 }, 60);
+  check("age 15 + Build muscle: never under maintenance", n.kcal >= n.maint - 5 && n.kcal > n.maint, n);
+  check("... and the text says so (it said 'at maintenance')", /never sets your target under maintenance/.test(await h.ev("TEEN_FOOD")));
+  await h.browser.close();
+
+  // what the screens show
+  for (const [name, s, wantCalm] of [["BMI 17.9 + Lose fat", { weight: "58", goals: ["fatloss"] }, true], ["BMI 17.9 + Build muscle", { weight: "58", goals: ["muscle"] }, false], ["BMI 17.9 + Lose fat, calm set to off by the person", { weight: "58", goals: ["fatloss"], calm: false }, false]]) {
+    const o = who(s); if (s.calm == null) delete o.settings.calm;
+    const g = await open(Object.assign(o, { hash: "#me/targets", mut: d => { (d.daily || []).forEach(r => { if (r && r[8]) r[8] = ""; }); } })); await g.page.waitForTimeout(900);
+    await g.ev(`(() => { D.daily.forEach(r => { if (r) r[colIdx("I")] = ""; }); D.targets[tgtRow("Current bodyweight") - 1][1] = "58"; settings.weight = "58"; render(); return 1; })()`); await g.page.waitForTimeout(400);
+    const c = await g.ev("[calmMode(), nutriPlan() && nutriPlan().kg, nutriPlan() && nutriPlan().hold]");
+    check(`${name}: weight and calories hidden = ${wantCalm}`, c[0] === wantCalm, c);
+    if (s.calm === false) { const t = await g.page.evaluate(() => { document.querySelectorAll("details").forEach(d => d.open = true); return (document.querySelector("#view").textContent.match(/How it is worked out.{0,900}/) || [""])[0]; });
+      check("Me › Targets gives the reason and Beat, with no body comment", /The app sets no deficit here/.test(t) && /beateatingdisorders\.org\.uk/.test(t) && !/underweight|BMI is/i.test(t), t); }
+    check(`${name}: no errors`, !g.errs.length, g.errs.slice(0, 3)); await g.browser.close();
+  }
+})();
