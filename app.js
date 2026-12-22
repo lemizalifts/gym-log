@@ -8806,6 +8806,9 @@ document.addEventListener("click", async ev => {
   if (!ped) return;
   if (a === "pedsave") { if (ped.saving) return; ped.saving = true; b.disabled = true; b.textContent = "Saving…"; try { await savePlanEditor(); ped = null; await moSheetPrint(b); $("pled")?.classList.remove("on"); render(); } catch (e) { if (!ped) return; ped.saving = false; ped.err = e.msg || "Could not save the plan."; drawPlanEditor(); } return; }
   const k = b.dataset.ped, S = ped.sessions[+b.dataset.s], xi = +b.dataset.x; let fl = null;
+  const pk = ped.pick && ped.pick.s === +b.dataset.s && ped.pick.x != null ? ped.pick : null;   // an open Swap follows its exercise when the list changes
+  if (pk && k === "rm") { if (pk.x === xi) ped.pick = null; else if (pk.x > xi) pk.x--; }
+  if (pk && (k === "up" || k === "dn")) { const j = xi + (k === "up" ? -1 : 1); if (pk.x === xi) pk.x = j; else if (pk.x === j) pk.x = xi; }
   if (k === "up" || k === "dn") { const j = xi + (k === "up" ? -1 : 1); [S.ex[xi], S.ex[j]] = [S.ex[j], S.ex[xi]];
     fl = { s: +b.dataset.s, a: xi, b: j, top: [...b.closest(".pedsess").querySelectorAll(".pedex")].map(r => r.getBoundingClientRect().top) }; }
   else if (k === "rm") S.ex.splice(xi, 1);
@@ -8813,6 +8816,7 @@ document.addEventListener("click", async ev => {
   else if (k === "add") ped.pick = { s: +b.dataset.s, x: null };
   else if (k === "cx") ped.pick = null;
   else if (k === "ok") { const n = ($("pedIn")?.value || "").trim(); if (!n) return; const P = ped.sessions[ped.pick.s];
+    if (ped.pick.x != null && !P.ex[ped.pick.x]) { ped.pick = null; return drawPlanEditor(); }
     if (ped.pick.x != null) { const x = P.ex[ped.pick.x], tags = String(x.name).slice(stripTags(x.name).length); if (!x.was) x.was = x.name; x.name = n + (ped.locked ? "" : tags); }
     else if (P.ex.length >= 10) { ped.pick = null; ped.err = "Up to 10 exercises a session."; return drawPlanEditor(); } else P.ex.push({ name: n, src: -1 });
     ped.pick = null; }

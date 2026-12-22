@@ -40,5 +40,23 @@ const W = (h, ms) => h.page.waitForTimeout(ms || 400);
     check("M4 no page error", !h.errs.length, h.errs.slice(0, 2));
     await h.browser.close();
   }
+  // M5: Plan › Edit plan: Swap opened on an exercise, then an exercise of the same day removed or moved before OK.
+  // The swap kept the old place number: OK threw "reading 'name'" (the place was gone), or renamed the exercise that
+  // had moved into that place (wrong data)
+  for (const k of ["rm", "dn"]) {
+    const h = await open({ now: "2026-12-14T09:00:00", token: true, hash: "#plan/program" }); await W(h, 800);
+    await h.page.evaluate(() => document.querySelector("[data-act=pled]").click()); await W(h, 600);
+    const n = await h.ev("ped.sessions[0].ex.length"), last = n - 1, names0 = await h.ev("ped.sessions[0].ex.map(x => x.name)");
+    const at = k === "rm" ? last : 0;   // rm: Swap the last exercise, then remove the one before it; dn: Swap the first, then move it down
+    await h.page.evaluate(x => document.querySelector(`#pled [data-ped=sw][data-s="0"][data-x="${x}"]`).click(), at); await W(h, 200);
+    await h.page.evaluate(([k, x]) => document.querySelector(`#pled [data-ped=${k}][data-s="0"][data-x="${x}"]`).click(), [k, k === "rm" ? last - 1 : 0]); await W(h, 200);
+    const inp = await h.page.$("#pedIn"); if (inp) { await inp.fill("Cable fly"); await h.page.evaluate(() => document.querySelector("#pled [data-ped=ok]")?.click()); await W(h, 300); }
+    const names = await h.ev("ped.sessions[0].ex.map(x => x.name)");
+    check(`M5 Swap open, then ${k === "rm" ? "an exercise removed" : "the exercise moved"}: no page error`, !h.errs.length, h.errs.slice(0, 2));
+    // the exercise the person picked to swap is the one renamed, or nothing is renamed
+    const picked = names0[at], ok = !names.includes("Cable fly") || !names.includes(picked) && names.filter(x => x === "Cable fly").length === 1 && names.length === (k === "rm" ? n - 1 : n);
+    check(`M5 ${k}: OK never renames an exercise other than the one picked`, ok && (k !== "dn" || names.indexOf("Cable fly") !== 0 || picked === names0[1]), { picked, names });
+    await h.browser.close();
+  }
   // M2 (Me opened while a check-in answer saves: flatMap error) is the same bug as the date hunter's PR 385, tested in clock-chaos.js.
 })();
