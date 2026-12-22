@@ -26,6 +26,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -43,7 +45,7 @@ jobs:
           AREA: ${{ matrix.area }}
           MONKEY_OUT: /tmp/monkey
           QUIET: "1"
-          FAIL_ON: pageerror,freeze,reloadloss,device2,stuck,dupappend,storage,badwrite,sheetformula,queuestuck
+          FAIL_ON: pageerror,freeze,reloadloss,device2,stuck,dupappend,storage,badwrite,sheetformula,queuestuck,leak,cutoff
       - uses: actions/upload-artifact@v4
         if: always()
         with:

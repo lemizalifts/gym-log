@@ -2,7 +2,7 @@
    swipes, scrolls, types hostile text, presses back, reloads, goes offline, turns the phone, changes the clock and
    leaves the app, for STEPS steps. After each step the run checks the page:
      pageerror   a page error or console error
-     sideways    the page scrolls sideways (wider than the screen)
+     cutoff      a visible element runs past the right edge and nothing lets you scroll to it
      badtext     NaN, undefined, Infinity or [object Object] on the screen (text the monkey typed is left out)
      badwrite    the same words in a write to the sheet
      dupappend   the same row appended twice within 5 s (a rage tap saved a set twice)
@@ -10,7 +10,7 @@
      stuck       the escape hatch (online, #today, Escape) does not bring Today back
      reloadloss  a reload changed the logged sets (data lost or doubled in the phone copy)
      leak        JS heap or DOM nodes keep growing after garbage collection
-   Every run uses the fake Google Sheet (fakesheet.js), and ends with an audit that follows the data all the way:
+   Every run uses the fake Google Sheet (monkey-sheet.js), and ends with an audit that follows the data all the way:
      1 screen (the checks above), 2 phone storage (every gl.* key parses, no NaN in the phone copy), 3 the sheet (every
      write parses and lands in a real range; no typed =formula reaches the sheet as a formula), 4 later use (every page,
      the coach, the Sunday review and the recap draw without errors on the final data), 5 a reload (the phone copy and
@@ -50,6 +50,8 @@ const FILES = () => { const d = path.join(OUT, "files"); fs.mkdirSync(d, { recur
   for (const k in f) fs.writeFileSync(path.join(d, k), f[k]); return Object.keys(f).map(k => path.join(d, k)); };
 
 async function run({ seed, steps, profile, vp, replay, upto }) {
+  // R draws the choices a step saves (what to tap, what to type); L draws the rest (touch or mouse, waits, dialog answers)
+  // and starts again at each step from the seed and the step number, so a replay sees the same L as the first run
   const R = rng(seed), pick = a => a[Math.floor(R() * a.length)], pickW = w => { let t = R() * Object.values(w).reduce((a, b) => a + b, 0); for (const k in w) { t -= w[k]; if (t < 0) return k; } };
   const prof = PROFILES.find(p => p.name === profile) || PROFILES[0], files = FILES();
   const home = AREA ? AREA.routes[0] : "today";
@@ -61,7 +63,8 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
     for (const f of ["replaceState", "pushState"]) { const o = history[f].bind(history); history[f] = (a, b, u) => { keep(f, u); return o(a, b, u); }; }
     addEventListener("hashchange", e => keep("hashchange", e.newURL)); });
   const stacks = []; p.on("pageerror", e => stacks.push(String(e.stack || e).split("\n").slice(0, 4).join(" | ")));
-  p.on("dialog", d => (R() < 0.6 ? d.accept(R() < 0.5 ? pick(HOSTILE) : undefined) : d.dismiss()).catch(() => {}));
+  let L = rng(seed * 10007);
+  p.on("dialog", d => (L() < 0.6 ? d.accept(L() < 0.5 ? HOSTILE[Math.floor(L() * HOSTILE.length)] : undefined) : d.dismiss()).catch(() => {}));
   p.on("filechooser", fc => fc.setFiles(pick(files)).catch(() => {}));
   ctx.on("page", np => { if (np !== p) np.close().catch(() => {}); });
   let step = 0, errN = 0, reqN = 0;
@@ -78,7 +81,7 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
   const back2app = async () => { if (!inApp()) { await p.goto("http://gn.test/#today").catch(() => {}); await settle(400); } };
   const ev = s => p.evaluate(s).catch(() => null);
   // candidates a user can hit: visible, on screen, the top element at its centre
-  const focusOn = () => AREA && AREA.focus && R() < 0.75 ? AREA.focus : "";
+  const focusOn = () => AREA && AREA.focus && L() < 0.75 ? AREA.focus : "";
   const cands = () => p.evaluate(sel => { const out = [], W = innerWidth, H = innerHeight, box = sel ? document.querySelector(sel) : document; if (!box) return out; if (box.tagName === "DETAILS") box.open = true;
     box.querySelectorAll("button,a[href],[data-a],[data-act],[data-r],input,select,textarea,summary,label,[role=button],[role=tab],[onclick],[tabindex]").forEach(el => {
       const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.right < 0 || r.top > H || r.left > W || el.disabled) return;
@@ -89,7 +92,7 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
     return out; }, focusOn()).catch(() => []) || [];
   const fields = () => p.evaluate(sel => { const out = [], box = sel ? document.querySelector(sel) : document; if (!box) return out; if (box.tagName === "DETAILS") box.open = true; box.querySelectorAll("input:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea,[contenteditable=true]").forEach((el, i) => { const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || el.disabled || el.readOnly) return;
     el.dataset.mk = i; out.push({ i, sig: [el.tagName, el.id, el.type, el.name || el.dataset.a || el.dataset.k || el.dataset.pk || "", el.placeholder || ""].join("|"), onScreen: r.bottom > 0 && r.top < innerHeight }); }); return out; }, focusOn()).catch(() => []) || [];
-  const tap = async (x, y) => { if (opt.touch && R() < 0.7) await p.touchscreen.tap(x, y); else await p.mouse.click(x, y, { delay: R() < 0.2 ? 0 : 20 }); };
+  const tap = async (x, y) => { if (opt.touch && L() < 0.7) await p.touchscreen.tap(x, y); else await p.mouse.click(x, y, { delay: L() < 0.2 ? 0 : 20 }); };
   const swipe = async (x0, y0, x1, y1) => { const n = 6; await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y: y0 }] });
     for (let i = 1; i <= n; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x0 + (x1 - x0) * i / n, y: y0 + (y1 - y0) * i / n }] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); };
@@ -103,7 +106,7 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
       case "tap": case "rage": case "pair": { const c = await cands(); if (!c.length && a.x == null) return;
         const t = a.sig ? (c.find(e => e.sig === a.sig) || a) : pick(c); a.sig = t.sig; a.x = t.x; a.y = t.y;
         if (a.k === "tap") await tap(t.x, t.y);
-        else if (a.k === "rage") { a.n = a.n || 3 + Math.floor(R() * 15); for (let i = 0; i < a.n; i++) { await p.mouse.click(t.x, t.y).catch(() => {}); if (R() < 0.5) await settle(Math.floor(R() * 40)); } }
+        else if (a.k === "rage") { a.n = a.n || 3 + Math.floor(R() * 15); for (let i = 0; i < a.n; i++) { await p.mouse.click(t.x, t.y).catch(() => {}); if (L() < 0.5) await settle(Math.floor(L() * 40)); } }
         else { const u = a.sig2 ? (c.find(e => e.sig === a.sig2) || a.u) : pick(c); a.sig2 = u.sig; a.u = { x: u.x, y: u.y }; await Promise.all([p.mouse.click(t.x, t.y), p.mouse.click(u.x, u.y)]).catch(() => {}); }
         break; }
       case "pocket": { a.x = a.x ?? Math.floor(R() * W); a.y = a.y ?? Math.floor(R() * H); await tap(a.x, a.y); break; }
@@ -237,7 +240,7 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
       await settle(300); if (inApp()) await check().catch(() => {}); else { errN = h.errs.length; await back2app(); }   // left the app: the next open must still be whole
       await settle(600); await check().catch(() => {});
     }
-    if (mode === "leak") { const heavy = AREA ? AREA.routes : ["progress", "progress/strength", "progress/body", "progress/review", "plan/build", "me", "train"];
+    if (mode === "leak") { const heavy = AREA ? [...AREA.routes, AREA.routes[0] === "today" ? "plan" : "today"] /* a page opened again needs a page between */ : ["progress", "progress/strength", "progress/body", "progress/review", "plan/build", "me", "train"];
       for (step = 0; step < steps; step++) { for (const r of heavy) { await p.evaluate(x => { location.hash = "#" + x; }, r).catch(() => {}); await settle(60); }
         if (step % 25 === 24) { await p.evaluate(x => { location.hash = "#" + x; }, heavy[0]).catch(() => {}); await settle(400); await metric(); await check().catch(() => {}); } }
       const m = rec.metrics.slice(1); if (m.length >= 4) { const a = m[0], b = m[m.length - 1], mid = m[Math.floor(m.length / 2)];
@@ -253,17 +256,16 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
   const MODE = process.env.MODE || ""; rec.mode = MODE;
   if (MODE) await special(MODE);
   for (step = 0; !MODE && step < N; step++) {
-    const a = plan ? Object.assign({}, plan[step]) : { k: pickW(WEIGHTS) };
+    const a = plan ? Object.assign({}, plan[step]) : { k: pickW(WEIGHTS) }; L = rng(seed * 10007 + step + 1);
     if (a.k === "font" && /rtl/.test(a.z || "")) dirSet = true;
     const t0 = Date.now(), slow = await Promise.race([act(a).then(() => 0, e => { if (!/Target closed|has been closed/.test(e.message)) a.err = e.message.slice(0, 120); return 0; }), new Promise(r => setTimeout(() => r(1), 30000))]);
     if (slow || Date.now() - t0 > 15000) { rec.steps.push(a); find("freeze", `the page did not answer for ${Math.round((Date.now() - t0) / 1000)} s after: ${JSON.stringify(a).slice(0, 200)}`, "freeze|" + a.k);
       if (slow) { save(); await h.browser.close().catch(() => {}); return { file: saved, findings: rec.findings }; } }
     if (a.k === "font" && a.z === "rtl") dirSet = true; if (a.k === "font" && a.z === "ltr") dirSet = false;
-    if (rec.steps[rec.steps.length - 1] !== a) rec.steps.push(a); await settle(a.k === "reload" ? 50 : 120 + Math.floor(R() * 120)); if (step % 25 === 24) save();
+    if (rec.steps[rec.steps.length - 1] !== a) rec.steps.push(a); await settle(a.k === "reload" ? 50 : 120 + Math.floor(L() * 120)); if (step % 25 === 24) save();
     if (await Promise.race([check().then(() => 0, e => { a.cerr = e.message.slice(0, 80); return 0; }), new Promise(r => setTimeout(() => r(1), 30000))])) {
       find("freeze", "the page did not answer a 30 s check after: " + JSON.stringify(a).slice(0, 200), "freeze|check"); save(); await h.browser.close().catch(() => {}); return { file: saved, findings: rec.findings }; }
-    if (step % 50 === 49) { await hatch(); await check().catch(() => {}); }
-    if (step % 100 === 99) await metric();
+    if (step % 50 === 49) { await hatch(); await check().catch(() => {}); await metric(); }
   }
   if (process.env.DUMP) console.log("DUMP", JSON.stringify(await h.ev(process.env.DUMP).catch(e => e.message)), process.env.DUMP_SHEET ? JSON.stringify(h.sheet.read(process.env.DUMP_SHEET)) : "");   // debugging a replay
   await hatch(); await metric();
@@ -283,7 +285,8 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
   const seed = +(a[0] || Date.now() % 1e6), steps = +(a[1] || 300), runs = +(process.env.RUNS || 1);
   const vpOf = v => VPS[v] || (/^\d+x\d+$/.test(v || "") ? v.split("x").map(Number) : null);
   if (runs === 1) { const prof = process.env.PROFILE || (AREA && AREA.profile) || PROFILES[seed % PROFILES.length].name, vp = vpOf(process.env.VP) || Object.values(VPS)[seed % Object.keys(VPS).length];
-    const t0 = Date.now(), res = await run({ seed, steps, profile: prof, vp }).catch(e => ({ file: "(harness stopped: " + e.message.split("\n")[0] + ")", findings: [] }));
+    const t0 = Date.now(), res = await run({ seed, steps, profile: prof, vp }).catch(e => ({ file: "(harness stopped: " + e.message.split("\n")[0] + ")", findings: [], stopped: true }));
+    if (res.stopped) process.exitCode = 1;   // a crashed harness must not pass the nightly job
     console.log(`seed ${seed} ${prof} ${vp.join("x")}: ${steps} steps in ${Math.round((Date.now() - t0) / 1000)} s, ${res.findings.length} findings -> ${res.file}`);
     if (process.env.FAIL_ON) { const k = process.env.FAIL_ON.split(","), bad = res.findings.filter(f => k.includes(f.kind)); bad.forEach(f => console.log(`FAIL ${f.kind} at step ${f.step} ${f.route}: ${f.detail.slice(0, 300)}`)); if (bad.length) process.exitCode = 1; }
     return; }

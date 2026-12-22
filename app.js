@@ -1107,7 +1107,7 @@ document.addEventListener("click", async ev => {
   fbStop();
   const t = $("fbtext").value.trim(); if (!t) { $("fbtext").focus(); return; }
   if (PRACTICE) { b.textContent = "Not sent: practice sends nothing. End practice, then send it."; return; }   // #332
-  if (b.disabled) return; b.disabled = true;   // a second tap while it sends would send the same note again
+  b.disabled = true;   // a second tap while it sends would send the same note again
   const kind = el.dataset.kind || (el.dataset.spoke ? "Voice note" : "Not sorted");
   b.textContent = "Sending…";
   const fr = [new Date().toISOString().slice(0, 16).replace("T", " "), CFG.version || "", el.dataset.where || "", kind, t];

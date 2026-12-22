@@ -16,7 +16,7 @@ const W = (h, ms) => h.page.waitForTimeout(ms || 400);
     await h.browser.close();
   }
   // M3: Send in the feedback sheet tapped again while it says "Sending…" (a slow network): each tap appended the same
-  // note to the Feedback tab and posted it to the form again (rage tap, T21); offline, each tap queued it again
+  // note to the Feedback tab and posted it to the form again (rage tap, T21). The offline case is a guard: it passed before the fix too
   for (const mode of ["ok", "offline"]) {
     const h = await open({ now: "2026-12-14T09:00:00", token: true, sheet: true, hash: "#today", settings: FRIEND }), forms = [];
     h.page.on("request", q => { if (/docs\.google\.com\/forms/.test(q.url())) forms.push(q.url()); });
@@ -36,7 +36,10 @@ const W = (h, ms) => h.page.waitForTimeout(ms || 400);
     const h = await open({ now: "2027-01-06T09:00:00", token: true, hash: "#plan/machines" }); await W(h, 1200);
     const r = await h.page.evaluate(() => { const el = document.getElementById("machSearch"), t0 = performance.now(); el.value = "War and Peace. ".repeat(70000); el.dispatchEvent(new InputEvent("input", { bubbles: true })); return { ms: Math.round(performance.now() - t0), len: el.value.length, max: el.maxLength }; });
     check("M4 1 MB pasted into the exercise search: the page answers within 1 s", r.ms < 1000, r);
-    check("M4 every search box keeps at most 100 characters", r.len <= 100 && r.max === 100, r);
+    check("M4 the exercise search keeps at most 100 characters", r.len <= 100 && r.max === 100, r);
+    await h.page.evaluate(() => { location.hash = "#me"; }); await W(h, 900);
+    const m = await h.page.evaluate(() => { const el = document.getElementById("meQ"), t0 = performance.now(); el.value = "War and Peace. ".repeat(70000); el.dispatchEvent(new InputEvent("input", { bubbles: true })); return { ms: Math.round(performance.now() - t0), len: (document.getElementById("meQ") || el).value.length, max: el.maxLength }; });
+    check("M4 1 MB pasted into the Me settings search: kept to 100 characters, answers within 1 s", m.len <= 100 && m.max === 100 && m.ms < 1000, m);
     check("M4 no page error", !h.errs.length, h.errs.slice(0, 2));
     await h.browser.close();
   }
