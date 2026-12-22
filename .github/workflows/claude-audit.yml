@@ -19,7 +19,7 @@ jobs:
     outputs:
       lines: ${{ steps.c.outputs.line }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { fetch-depth: 0, persist-credentials: false }
       - id: c
         uses: ./.github/actions/claude
@@ -57,7 +57,7 @@ jobs:
           openssl cms -encrypt -binary -aes256 -in /tmp/private.md -out "$RUNNER_TEMP/private.cms" -outform DER "$RUNNER_TEMP/cert.pem"
           rm -f /tmp/private.md; echo "Report saved (encrypted)." >> "$GITHUB_STEP_SUMMARY"
         env: { FP: "37:2A:FB:E6:40:F8:70:FB:04:19:9D:CB:49:23:5E:47:03:C9:A5:56:E2:CC:77:9C:5E:9C:94:13:76:C3:1F:79" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: audit-report, path: "${{ runner.temp }}/private.cms", if-no-files-found: ignore, retention-days: 30 }
   spend:
