@@ -1609,7 +1609,7 @@ html[data-cv=tritan]{--amb:light-dark(#7A7A7A,#B5B5B5)}
 @keyframes tycur{50%{opacity:0}}
 /* pixel effects (game layer) */
 .pfxfly{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-50%)}
-.kpi.kfire{position:relative;overflow:hidden}
+.kpi.kfire{position:relative;overflow:hidden}.kpi.kfire .l{padding-right:22px}
 .pfxfire{position:absolute;right:2px;bottom:0;pointer-events:none;opacity:.95}
 .pfxfire.big{right:0;bottom:-4px}
 .sdone{position:relative}
@@ -1999,7 +1999,7 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 .rimiss{display:grid;gap:8px;margin-bottom:10px}.rimiss span{display:block;font-size:13px;color:var(--mut)}
 .richips{display:flex;flex-wrap:wrap;gap:6px}.richips button{border:1.5px solid var(--ink);background:none;color:var(--ink);border-radius:99px;padding:6px 12px;font:inherit;font-size:14px}.richips button.on{background:color-mix(in srgb,var(--red) 22%,transparent);border-color:var(--red);color:var(--ink)}
 .richips.big button{font-size:15px;padding:8px 14px}
-.riweek{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.riweek span{text-align:center;font-size:12px;padding:6px 0;border-radius:4px;border:1.5px solid var(--line)}.riweek .done{background:color-mix(in srgb,var(--ri-ok) 22%,transparent);border-color:var(--ri-ok)}.riweek .miss{border-color:var(--red);color:var(--red);font-weight:700}.riweek .rest{color:var(--mut)}
+.riweek{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.riweek span{text-align:center;font-size:12px;padding:6px 0;border-radius:4px;border:1.5px solid var(--line)}.riweek .done{background:color-mix(in srgb,var(--ri-ok) 22%,transparent);border-color:var(--ri-ok)}.riweek .open{border-style:dashed;border-color:var(--mut)}.riweek .rest{color:var(--mut)}
 .ripain{display:grid;grid-template-columns:minmax(0,180px) 1fr;gap:14px;align-items:center}.ripain.nofig{grid-template-columns:1fr}.ripain ul{margin:6px 0 0;padding-left:18px;font-size:14px}.ribody svg{width:100%;height:auto;display:block}
 .rigauge{display:grid;grid-template-columns:minmax(0,180px) 1fr;gap:14px;align-items:center}.richk{margin:0;padding-left:18px;font-size:14px;color:var(--mut)}.richk li.on{color:var(--ink);font-weight:600}
 .rigoal>div{display:grid;grid-template-columns:90px 1fr auto;gap:10px;align-items:center;padding:5px 0;font-size:14px}.rigoal b{text-align:right}.rinb{font-size:13px;color:var(--mut)}
