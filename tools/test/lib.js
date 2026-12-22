@@ -19,7 +19,7 @@ const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "
 exports.open = async (opt = {}) => {
   if (!fs.existsSync(SEED)) throw new Error("Run: python3 tools/test/make-seed.py");
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: (opt.vp || [390])[0], height: (opt.vp || [0, 844])[1] }, deviceScaleFactor: opt.dsf || 1, hasTouch: !!opt.touch, serviceWorkers: "block" });
+  const ctx = await browser.newContext({ ...(opt.tz ? { timezoneId: opt.tz } : {}), viewport: { width: (opt.vp || [390])[0], height: (opt.vp || [0, 844])[1] }, deviceScaleFactor: opt.dsf || 1, hasTouch: !!opt.touch, serviceWorkers: "block" });
   const page = await ctx.newPage(), errs = [], writes = [], state = { mode: opt.mode || "ok" };
   const D = JSON.parse(fs.readFileSync(SEED)); if (opt.mut) opt.mut(D);
   const sheet = opt.sheet ? (opt.sheet === true ? new (require("./monkey-sheet.js").FakeSheet)(D) : opt.sheet) : null;
