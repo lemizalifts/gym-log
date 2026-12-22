@@ -91,5 +91,7 @@ const friend = PROFILES.find(p => p.name === 'new-friend');
       await h.page.waitForTimeout(400); const z = await h.ev(`rows[${j}].s[0]`);
       check('one-side lift "08" and "10" with a pasted space saves 8 reps and side 8/10', z.reps === '8' && z.side === '8/10', z); }
     else check('a one-side lift is on this day for the L/R check', false);
+    const acc = await h.ev(`[qHit("Barbell bench press", "bénch"), qHit("Barbell bench press", "BENCH"), qHit("Barbell bench press", "bench("), qHit("Barbell bench press", "squat")]`);
+    check('exercise search ignores accents and brackets ("bénch" finds bench press)', JSON.stringify(acc) === '[true,true,true,false]', acc);
     check('5-7: no errors', !h.errs.length, h.errs.slice(0, 2)); await h.browser.close(); }
 })();
