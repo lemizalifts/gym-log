@@ -37,7 +37,8 @@ const fresh = o => open(Object.assign({ now: "2026-12-22T08:00:00", token: true,
     await h.browser.close(); }
   // 5. Initials: an emoji name keeps its whole emoji, punctuation is not an initial ("<S" and 'O"' before).
   { const h = await open({});
-    const r = await h.ev(`[["\u{1F468}\u200d\u{1F469}\u200d\u{1F467}", "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}"], ['O\\'Neil "Bob"', "OB"], ["- Sam :)", "S"], ["Anna-Lena Ruiz", "AR"]].map(([n, want]) => { settings.name = n; return [n, initials(), want]; })`);
+    const r = await h.ev(`[["\u{1F468}\u200d\u{1F469}\u200d\u{1F467}", "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}"], ['O\\'Neil "Bob"', "OB"], ["Sam\\tLee", "SL"], ["- Sam :)", "S"], ["Anna-Lena Ruiz", "AR"]].map(([n, want]) => { settings.name = n; return [n, initials(), want]; })`);
+    r.push(["setup avatar of \u{1F600} Sam", await h.ev(`obInitials("\u{1F600} Sam")`), "\u{1F600}S"]);
     r.forEach(([n, got, want]) => check(`initials of ${JSON.stringify(n)} = ${want}`, got === want, got)); await h.browser.close(); }
   // 6. Their own days with a first session on a Wednesday (Mon, Wed, Fri): D1 = Wed, D2 = Fri, D3 = Mon. Before: dates came
   //    from D1..D6 = day 1..6 of the block week, so Fri's session was dated Thu and Mon's Fri.
@@ -59,5 +60,12 @@ const fresh = o => open(Object.assign({ now: "2026-12-22T08:00:00", token: true,
     check("the review's week strip starts on their first day (Wed)", /^Wed/.test(lab), lab);
     await h.ev(`(() => { const y = dayRows(1, "D2")[0]; y.s[0].reps = "8"; y.s[0].rir = "2"; y.load = "30"; return 1; })()`);
     const csv = await h.ev("setsCsv().split('\\n').filter(l => / D2,/.test(l))[0] || ''"); check("the export dates Fri's sets 2026-12-25", /^2026-12-25/.test(csv), csv);
+    check("a new person needs no move of old session times", await h.ev("settings.sessColFix === 1"));
+    // a friend set up before this fix: enjoyment, end time and minutes of D2 (Fri) and D3 (Mon) sit on the old rows (Thu, Fri)
+    await h.ev(`(() => { delete settings.sessColFix; const C = ["BN", "BO", "BP"].map(colIdx), put = (i, v) => { const r = D.daily[i] || (D.daily[i] = []); while (r.length <= C[2]) r.push(""); C.forEach((c, k) => { r[c] = v[k]; }); };
+      put(4 + 1, ["4", "18:40", "52"]); put(4 + 2, ["5", "19:45", "61"]); fixSessCols(); return 1; })()`);
+    const mv = await h.ev(`["D2", "D3"].map(d => ({ d, end: lastSetOf(1, d), mins: sessMinOf(1, d) }))`);
+    check("old session times move to their own day: Fri 18:40 52 min, Mon 19:45 61 min", mv[0].end === "18:40" && mv[0].mins === "52" && mv[1].end === "19:45" && mv[1].mins === "61", mv);
+    check("Thu's row no longer holds Fri's session time", await h.ev(`String(D.daily[5][colIdx("BO")] || "") === ""`));
     check("no page errors (6)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }
 })();

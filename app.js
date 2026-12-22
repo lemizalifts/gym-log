@@ -1035,14 +1035,15 @@ const rvAutoLine = w => { const a = (ls.get("gl.rvauto", {}) || {})[w]; return a
 /* ================= shared header ================= */
 /* hunt 22 Dec: typed text keeps no invisible marks (zero-width space, direction overrides, controls) and counts as text only
    with a letter, number or emoji in it. Joiners stay: emoji sequences and some scripts need them. */
-const cleanTxt = v => String(v ?? "").replace(/[\u0000-\u001f\u007f\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, "").replace(/\s+/g, " ").trim();
+const cleanTxt = v => String(v ?? "").replace(/[\u0000-\u0008\u000e-\u001f\u007f\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, "").replace(/\s+/g, " ").trim();
 const hasText = v => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(cleanTxt(v));
 // "none", "N/A", "-" typed in an optional box means no answer
 const blankWord = v => !hasText(v) || /^(none|nothing|no|nope|n\/?a|nil|null|not sure|idk|no gym|x|\?+)$/i.test(cleanTxt(v));
 const graphemes = t => typeof Intl !== "undefined" && Intl.Segmenter ? [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(t)].map(g => g.segment) : [...t];
 // a word gives its first letter, number or whole emoji; punctuation and marks are skipped ("<b> Sam" = S, O'Neil "Bob" = OB)
-const initials = () => { const ws = cleanTxt(settings.name).split(" ").map(w => graphemes(w).find(g => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(g))).filter(Boolean);
-  return ws.length ? ws.slice(0, 2).join("").toUpperCase() : "Me"; };
+const initialsOf = (n, none) => { const ws = cleanTxt(n).split(" ").map(w => graphemes(w).find(g => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(g))).filter(Boolean);
+  return ws.length ? ws.slice(0, 2).join("").toUpperCase() : none; };
+const initials = () => initialsOf(settings.name, "Me");
 /* NX2 B (Kyle 21 Dec 13:02): a friend did not know the round letter button opens settings. A small cogwheel (8 teeth, not a
    sun) sits on its corner. */
 const COG_BADGE = `<span class="avcog" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" fill-rule="evenodd" d="M20.4 12.8L23.1 14.3L21.4 18.2L18.5 17.4L17.4 18.5L18.2 21.4L14.3 23.1L12.8 20.4L11.2 20.4L9.7 23.1L5.8 21.4L6.6 18.5L5.5 17.4L2.6 18.2L0.9 14.3L3.6 12.8L3.6 11.2L0.9 9.7L2.6 5.8L5.5 6.6L6.6 5.5L5.8 2.6L9.7 0.9L11.2 3.6L12.8 3.6L14.3 0.9L18.2 2.6L17.4 5.5L18.5 6.6L21.4 5.8L23.1 9.7L20.4 11.2ZM15.3 12A3.3 3.3 0 1 0 8.7 12A3.3 3.3 0 1 0 15.3 12Z"/></svg></span>`;
@@ -7204,7 +7205,7 @@ function obChips() {
     if (pg && pg.animate) setTimeout(() => { haptic("ok"); pg.animate([{ transform: "scale(1)" }, { transform: "scale(1.035)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,1.3,.5,1)" }); }, d);
   } else if (k !== "done") delete box.dataset.fin;
 }
-const obInitials = n => n.trim().split(/\s+/).filter(w => /^[\p{L}]/u.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?";
+const obInitials = n => initialsOf(n, "?");   // the same rule as the header avatar
 // body map preview for a gender answer (male and female maps; everyone else the neutral one)
 function obFig(g) { const f = settings.figure; settings.figure = g === "female" ? "f" : g === "male" ? "m" : "n"; const svg = bodySVG(null, { front: true, nohit: true }); settings.figure = f; return svg; }
 // a name in a headline is shown at full size on one line, or the headline is used without it (never cut, never tiny)
@@ -7510,6 +7511,7 @@ async function obFinish(quick) {
   }
   if (!quick && ob.wear) { sourceSet(ob.wear); settings.sourceName = ob.wear === "Other" ? String(ob.wearOther || "").trim().slice(0, 30) : ""; saveSettings(); }   // the setup answer (phone page "wear", PC page "Start and gym")
   if (!settings.source && !ls.get("gl.onboarded")) sourceSet("None");   // new people only: an existing log keeps its fields
+  if (!ls.get("gl.onboarded")) settings.sessColFix = 1;   // new people save session times on the right day from the start: nothing to move
   if (!ls.get("gl.onboarded")) { const hs = new Set(settings.hideF || []); START_OFF.forEach(c => hs.add(c)); settings.hideF = [...hs]; }   // NX4 C
   // new people read the privacy page at sign-in and have no earlier coach rules to compare with, so neither shows as "changed" or "new"
   if (!quick && !ls.get("gl.onboarded")) { ls.set("gl.privacySeen", PRIVACY_AT); ls.set("gl.notesSeen", CFG.version || "0"); }
@@ -7526,6 +7528,22 @@ async function obFinish(quick) {
   if (!quick && settings.wdaysNext) { const n = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0], wn = d => d.map(i => WDN3[i]), mw = maxWeek();
     quickMsg(`Your current block has logged sets, so it keeps ${(trainOrder() || settings.wdays || []).length ? "your days, " + n(wn(trainOrder() || settings.wdays)) : "its days"}${mw ? `, until it ends on ${fmtDate(new Date(start.getFullYear(), start.getMonth(), start.getDate() + mw * 7 - 1))}` : ""}. Your new days, ${n(wn(settings.wdaysNext))}, start with your next block.`, true); }
   if (!quick && !sp) setTimeout(() => celebrate(document.querySelector(".plancard") || $("top"), 36, true), 380);
+}
+/* Hunt 22 Dec: before dayOff(), a session's enjoyment, end time and minutes (Daily BN:BP) went to the row of day DAYI of the
+   block week, not to the session's own day. Once per sheet, for their own days, move each value to the session's day.
+   Every old value is read before any write, because one session's old row can be another session's new row. */
+function fixSessCols() {
+  if (settings.sessColFix || !start || !D || !D.daily || ob || !ls.get("gl.onboarded")) return;
+  const C = ["BN", "BO", "BP"].map(colIdx), mv = [], at = new Map();
+  for (let w = 1; w <= (maxWeek() || 0); w++) for (const d of ["D1", "D2", "D3", "D4", "D5", "D6"]) {
+    if (!dayRows(w, d).length) continue; const a = (w - 1) * 7 + 4 + DAYI[d], b = sessIdx(w, d); if (a === b) continue;
+    const v = C.map(c => String((D.daily[a] || [])[c] ?? "")); if (v.some(Boolean)) mv.push([a, b, v]); }
+  if (mv.length) { mv.forEach(([a]) => at.set(a, ["", "", ""])); mv.forEach(([, b, v]) => at.set(b, v));
+    const put = [], g = s => !!(ls.get(s, {}) || {})[settings.sheetId];
+    at.forEach((v, i) => { if (i < 0 || i >= D.daily.length) return; const row = D.daily[i] || (D.daily[i] = []); while (row.length <= C[2]) row.push(""); C.forEach((c, k) => { row[c] = v[k]; });
+      if (g("gl.grid66") && g("gl.grid68")) put.push({ range: `Daily!BN${D0 + i}:BP${D0 + i}`, values: [v] }); });
+    ls.set("gl.cache", D); if (put.length) enqueue(put); }
+  settings.sessColFix = 1; saveSettings();
 }
 /* Setup before 1.200.0 left the template's Mon..Sat in Program col B, so their picked days (settings.wdays) were not used. Once per
    sheet (settings.wdFix follows the sheet): when col B is still exactly that pattern, put their days there as setup does now. */
@@ -9580,7 +9598,7 @@ async function boot() {
   $("tabs").hidden = false;
   digest(); go(); restRestore();
   if (!ls.get("gl.onboarded")) showOnboarding(); else ageGate();
-  if (token()) { fetchEmail(); await flush(); await refresh(false, true); fixOldDays(); sendFeedback().then(ok => (ok || isOwnSheet()) && formFeedback()); }   // sheet first: the form's script looks for the owner's row there
+  if (token()) { fetchEmail(); await flush(); await refresh(false, true); fixOldDays(); fixSessCols(); sendFeedback().then(ok => (ok || isOwnSheet()) && formFeedback()); }   // sheet first: the form's script looks for the owner's row there
   else signInBanner();
   if (Date.now() - ls.get("gl.quick", 0) < 120000) { quickLog(); render(); }
 }
