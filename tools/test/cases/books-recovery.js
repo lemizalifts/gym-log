@@ -32,6 +32,8 @@ const fill = (D, n, f) => { for (let k = 0; k <= n; k++) { const row = D.daily[k
   a = await mw({ maintSkip: "2026-12-31", maintSkipN: 2 }); check("skipped 17 days ago, the same 2 items: no repeat inside 21 days", a.m === null && a.txt === "", a.m); await a.h.browser.close();
   a = await mw({ maintSkip: "2026-12-31" }); check("skipped 17 days ago by an older app (no item count kept): no repeat inside 21 days", a.m === null, a.m); await a.h.browser.close();
   a = await mw({ maintSkip: "2026-12-31", maintSkipN: 2 }, true); check("skipped 17 days ago with 2 items, now all 3 are true: suggested again", !!a.m && a.m.hunger && a.m.ready && a.m.perf, a.m); await a.h.browser.close();
+  a = await mw({ maintSkip: "2026-12-31" }, true); check("skipped by an older app, all 3 true now: still no repeat inside 21 days", a.m === null, a.m); await a.h.browser.close();
+  a = await mw({ maintSkip: "2026-12-27", maintSkipN: 2 }); check("skipped 21 days ago: day 21 is still inside the wait", a.m === null, a.m); await a.h.browser.close();
   a = await mw({ maintSkip: "2026-12-26", maintSkipN: 2 }); check("skipped 22 days ago: suggested again", !!a.m, a.m); await a.h.browser.close();
   a = await mw({ maintWk: { from: "2026-12-25", to: "2026-12-31" } }); check("a maintenance week ended 17 days ago: no new suggestion inside 21 days", a.m === null, a.m); await a.h.browser.close();
   a = await mw({ maintWk: { from: "2026-12-20", to: "2026-12-26" } }); check("a maintenance week ended 22 days ago: suggested again", !!a.m, a.m); await a.h.browser.close();
