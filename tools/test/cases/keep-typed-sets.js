@@ -32,7 +32,7 @@ const { open, check } = require('../lib.js');
   await h.ev(`(() => { const b = ${card}.querySelector('.set[data-k="1"] [data-a=save]'); b.click(); ${card}.querySelector('.set[data-k="1"] [data-a=save]').click(); })()`); await h.page.waitForTimeout(600);
   s = await read();
   check('Clear on a saved set still empties it', !s[1].saved && !s[1].reps && (await h.ev(`rows[${i}].s[1].reps`)) === '' && s[0].reps === '12', s);
-  const hasReset = await h.ev(`(() => { const b = ${card}.querySelector('[data-a=reset]'); if (!b) return false; b.click(); ${card}.querySelector('[data-a=reset]').click(); return true; })()`); await h.page.waitForTimeout(600);
+  const hasReset = await h.ev(`(async () => { const b = ${card}.querySelector('[data-a=reset]'); if (!b) return false; b.click(); await new Promise(r => setTimeout(r, 500)); ${card}.querySelector('[data-a=reset]').click(); return true; })()`); await h.page.waitForTimeout(600);
   s = await read();
   check('Reset still clears typed sets too', hasReset && s.every(z => !z.saved && !z.reps && !z.part), s);
   // one-side lift: an L/R edit to a saved set stays too

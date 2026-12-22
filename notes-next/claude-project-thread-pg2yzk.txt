@@ -1,1 +1,0 @@
-Me takes a pasted sheet link, Feedback sends one note per tap and keeps your draft, and Sign out and clear asks first.
