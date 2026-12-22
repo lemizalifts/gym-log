@@ -14,7 +14,7 @@ const num = v => { const n = parseFloat(String(v ?? "").replace(",", ".").replac
    or none, give null, so the box says "Numbers only" instead of saving a wrong value. -> { v, u } or null. */
 const UNIT_RX = /^(kcal|cals?|calories|kgs?|kilos?|lbs?|pounds?|st|stones?|g|grams?|mg|ml|l|litres?|liters?|cm|m|ft|in|%)\.?$/i;
 function numIn(t, int) {
-  let s = String(t ?? "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim().replace(/^(?:[£$€~≈]|about|approx\.?|around|ca\.?)\s*/i, ""); if (!s) return null;
+  let s = String(t ?? "").replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/^([-−])\s+/, "-").replace(/^−/, "-").trim().replace(/^(?:[£$€~≈]|about|approx\.?|around|ca\.?)\s*/i, ""); if (!s) return null;
   let u = ""; const um = /^(.*?\d[\dOoIl.,\s]*?)\s*([a-z%]+)\.?\s*[?!.]*$/i.exec(s);
   if (um && UNIT_RX.test(um[2])) { u = um[2].toLowerCase().replace(/s$/, "").replace(/^(kilo|kg)$/, "kg").replace(/^(pound|lb)$/, "lb").replace(/^stone$/, "st").replace(/^(cal|calorie)$/, "kcal").replace(/^(gram)$/, "g").replace(/^(litre|liter)$/, "l"); s = um[1].trim(); }
   if (/^[-−]?[\dOoIl][\dOoIl.,\s]*$/.test(s) && /\d/.test(s)) s = s.replace(/[Oo]/g, "0").replace(/[Il]/g, "1").replace("−", "-");
@@ -502,13 +502,15 @@ const bwTxt = kg => kg == null || isNaN(kg) ? "–" : wUnit() === "st" ? (([a, b
 const H_CM = [100, 250];
 function hIn(t) {
   t = String(t || "").trim().replace(/[′’`´]/g, "'").replace(/[″”]|''/g, '"'); const fti = settings.units?.h === "ftin";
-  const fi = /^(\d)\s*(?:'|ft|feet|foot)\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*(?:"|in|inch|inches)?)?$/i.exec(t) || (fti ? /^(\d)(?:\s+|[.,])(\d{1,2})$/.exec(t) : null);
+  const fi = /^(\d)\s*(?:'|ft|feet|foot)\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*(?:"|in|inch|inches)?)?$/i.exec(t) || (fti ? /^(\d)(?:\s+|[.,])(\d{1,2})$/.exec(t) : null), mcm = /^([12])\s*m\s*(\d{2})$/i.exec(t);   // "1m80"
+  if (mcm) { const c = +mcm[1] * 100 + +mcm[2]; return c >= H_CM[0] && c <= H_CM[1] ? c : null; }
   let cm = fi && +(fi[2] || 0).toString().replace(",", ".") < 12 ? (+fi[1] * 12 + +String(fi[2] || "0").replace(",", ".")) * 2.54 : null;
   if (cm == null) { const p = numIn(t); if (!p) return null; const v = p.v, u = p.u;
     cm = u === "m" ? v * 100 : u === "in" ? v * 2.54 : u === "ft" ? v * 30.48 : u === "cm" ? v : v < 3 ? v * 100 : fti && v <= 8 ? v * 30.48 : fti && v < 100 ? v * 2.54 : v; }
   return cm >= H_CM[0] && cm <= H_CM[1] ? Math.round(cm) : null;
 }
-const hShow = () => { const c = num(settings.height); return !c ? "" : settings.units?.h === "ftin" ? (([f, i]) => `${f}' ${i}"`)(cmToFtIn(c)) : String(Math.round(c)); };
+const hCm = () => { const c = num(settings.height); return c > 0 && c < 3 ? c * 100 : c; };   // a height kept in metres before 22 Dec
+const hShow = () => { const c = hCm(); return !c ? "" : settings.units?.h === "ftin" ? (([f, i]) => `${f}' ${i}"`)(cmToFtIn(c)) : String(Math.round(c)); };
 // Me › Weight today box: shown and typed in the person's unit ("12 st 4" for st), returned in kg
 const bwIn = kg => { const k = num(kg); return k == null ? "" : wUnit() === "kg" ? String(kg) : wUnit() === "lb" ? String(Math.round(k / LB * 10) / 10) : (([a, b]) => `${a} st ${b}`)(kgToStLb(k)); };
 // a unit typed after the number wins over the person's unit: "176 lb" in a kg box is 79.8 kg, "80 kg" in a lb box is 80 kg
@@ -527,7 +529,7 @@ const expLevel = () => (typeof OB_EXP !== "undefined" && (OB_EXP.find(e => e[0] 
    held to ±1,000 kcal [EXTRAPOLATION: 20 taps, past any change the weekly advice asks for]. */
 const KADJ = 1000, kcalAdjOf = () => Math.max(-KADJ, Math.min(KADJ, num(settings.kcalAdj) || 0));
 function nutriPlan(kgAt) {
-  const kg = kgAt || bwNow(), cm0 = num(settings.height), cm = cm0 > 0 && cm0 < 3 ? cm0 * 100 : cm0, age = ageNow() || 30;   // a height typed in metres before 22 Dec
+  const kg = kgAt || bwNow(), cm = hCm(), age = ageNow() || 30;   // a height typed in metres before 22 Dec
   if (!kg || !cm || cm < H_CM[0] || cm > H_CM[1] || kg < BW_KG[0] || kg > BW_KG[1]) return null;   // "5'11" kept as 511 cm gave 5,900 kcal
   const g = settings.gender, sex = g === "male" ? 1 : g === "female" ? 0 : stdF() ? 0 : settings.std === "m" ? 1 : 0.5;
   const sp = SPLITS[settings.split], days = Math.min(+settings.days || 3, +settings.planDays || (sp ? sp.days : 6)), mins = +settings.mins || 60, act = ACTIVITY.find(a => a[0] === settings.activity) || ACTIVITY[0];   // sessions in the picked plan, not days offered (Full body ×3 on 7 days = 3)
@@ -5339,7 +5341,7 @@ document.addEventListener("click", async ev => {
     settings.kcalAdj = a; saveSettings(); nutriApply(); render(); return;
   }
   if (act === "cal-" || act === "cal+") {
-    const r = tgtRow("Calorie target, now"); const cur = num(tgt("Calorie target, now")) || 2300, lo = nutriPlan()?.floor || 1200, nv = Math.max(lo, Math.min(10000, cur + (act === "cal+" ? 50 : -50)));   // your own calories: not under the lowest target, not over 10,000
+    const r = tgtRow("Calorie target, now"); const cur = num(tgt("Calorie target, now")) || 2300, lo = nutriPlan()?.floor || 1200, step = cur + (act === "cal+" ? 50 : -50), nv = act === "cal-" ? (cur <= lo ? cur : Math.max(lo, step)) : (cur >= 10000 ? cur : Math.min(10000, step));   // your own calories: − stops at the lowest target, + at 10,000; a value already past either is left alone
     if (nv === cur) { nope(b); return; }
     D.targets[r - 1][1] = String(nv); ls.set("gl.cache", D); $("calV").textContent = nv;
     clearTimeout(viewMe.t); viewMe.t = setTimeout(async () => { if (await enqueue([{ range: `Targets!B${r}`, values: [[nv]] }])) refresh(false); }, 700);
@@ -6094,6 +6096,8 @@ document.addEventListener("change", async ev => {
     else if (type === "num" || type === "int") { const c = el.dataset.col, p = v === "" ? null : numIn(v, type === "int"), bad = t => { fEl.classList.add("bad"); fx.classList.add("bad"); fxKeep(fx); fx.textContent = t; };
       if (v !== "" && !p) { bad("Numbers only"); return; }
       if (p) { let n = p.v; if (c === "I") n = p.u === "lb" ? n * LB : p.u === "st" ? n * 14 * LB : n;   // "176 lb" typed in a kg box
+        if (p.u === "ml" && c === "P" || p.u === "kg" && /^[LMNO]$/.test(c) || p.u === "g" && c === "Q") n = p.u === "ml" ? n / 1000 : n * 1000;   // "500 ml" water, "0.2 g" caffeine
+        if (type === "num" && DAY_RANGE[c] && n > DAY_RANGE[c][1] && /^\d{1,3},\d{3}$/.test(v.replace(/[^\d,]/g, ""))) n = +v.replace(/[^\d,]/g, "").replace(",", ".");   // "1,500" L or "72,500" kg = a decimal comma
         const rg = DAY_RANGE[c], signed = (F_ALL().find(f => f[0] === c)?.[4] || {}).signed;
         if (rg && (n < rg[0] || n > rg[1])) { bad(`Use ${rg[0].toLocaleString("en-GB")} to ${rg[1].toLocaleString("en-GB")}${rg[2] ? " " + rg[2] : ""}`); return; }
         if (n < 0 && !signed) { bad("Use 0 or more"); return; }
@@ -7119,7 +7123,7 @@ function showOnboarding() {
   const g = settings.gender || "", base = g === "female" ? [164, 65] : g === "male" ? [178, 80] : [171, 72];
   const tw = num(D ? tgt("Current bodyweight") : "");
   ob = { step: 0, dir: 1, name: settings.name || "", gender: g, std: settings.std || "",
-    hcm: num(settings.height) || base[0], hu: settings.units?.h || (us ? "ftin" : "cm"),
+    hcm: hCm() || base[0], hu: settings.units?.h || (us ? "ftin" : "cm"),
     wkg: tw || base[1], wu: settings.units?.w || (us ? "lb" : "kg"), wTouched: false,
     goals: [...(settings.goals || [])], styles: (settings.styles || []).filter(styleOf), cardio: null, skin: settings.skin || "nut",
     prio: (settings.priority || []).filter(m => OB_MUSCLES.includes(m)).concat(OB_MUSCLES.filter(m => !(settings.priority || []).includes(m))),

@@ -31,6 +31,10 @@ const cacheDay = (h, c) => h.ev(`String((JSON.parse(localStorage.getItem("gl.cac
     if (want) check(`U2 ${c} "${t}" saved as ${want}`, (await day(h, c)) === want && cells(h, new RegExp(`^Daily!${c}\\d+$`)).map(String).includes(want), { day: await day(h, c), r });
     else check(`T1/T2 ${c} "${t}" refused`, r.bad && !cells(h, new RegExp(`^Daily!${c}\\d+$`)).length, r);
   }
+  for (const [c, t, want] of [["P", "500 ml", "0.5"], ["P", "1,500", "1.5"], ["Q", "0.2 g", "200"], ["M", "0.3 kg", "300"]]) {
+    const r = await typeIn(h, `#view input[data-col="${c}"]`, t); await h.page.waitForTimeout(700);
+    check(`review: ${c} "${t}" saved as ${want} (unit or decimal comma read)`, (await day(h, c)) === want, { day: await day(h, c), r });
+  }
   // later: Progress › Body "Food against target" reads the 2000, not 2
   await h.page.evaluate(() => location.hash = "#progress/body"); await h.page.waitForTimeout(600);
   check("downstream: the food chart counts the 2,000 kcal day", await h.ev(`num(dval(dailyIndexFor(today0()), "K")) === 2000`));
@@ -66,6 +70,8 @@ const cacheDay = (h, c) => h.ev(`String((JSON.parse(localStorage.getItem("gl.cac
     await h.ev(`settings.height = "170"; 1`); await typeIn(h, "#pH", t); await h.page.waitForTimeout(250);
     check(`U1/U2 Height "${t}" saved as ${want} cm`, (await h.ev("settings.height")) === want && JSON.parse(await h.page.evaluate(() => localStorage.getItem("gl.settings"))).height === want, await h.ev("settings.height"));
   }
+  await h.ev(`settings.height = "170"; 1`); await typeIn(h, "#pH", "1m80"); await h.page.waitForTimeout(250);
+  check('review: Height "1m80" saved as 180 cm (was 180 before the fix, keep it)', (await h.ev("settings.height")) === "180", await h.ev("settings.height"));
   for (const t of ["18000", "-180", "0", "1e3", "Infinity", "5'11 or 6'"]) {
     await h.ev(`settings.height = "180"; 1`); h.writes.length = 0; await typeIn(h, "#pH", t); await h.page.waitForTimeout(900);
     const big = cells(h, /^Targets!B\d+$/).some(v => +v > 10000);
@@ -82,7 +88,13 @@ const cacheDay = (h, c) => h.ev(`String((JSON.parse(localStorage.getItem("gl.cac
   h = await open(who({ height: "511" })); await h.page.waitForTimeout(700);
   check('T49 a height kept as "511" gives no target (was 5,900 kcal)', (await h.ev("nutriPlan()")) === null && !cells(h, /^Targets!B\d+$/).some(v => +v > 5000), cells(h, /^Targets/)); await h.browser.close();
   h = await open(who({ height: "1.8" })); await h.page.waitForTimeout(700);
-  check('T49 a height kept as "1.8" is read as 180 cm', (await h.ev("nutriPlan().prot")) > 100, await h.ev("nutriPlan().prot")); await h.browser.close();
+  check('T49 a height kept as "1.8" is read as 180 cm', (await h.ev("nutriPlan().prot")) > 100, await h.ev("nutriPlan().prot"));
+  await h.page.evaluate(() => location.hash = "#me/profile"); await h.page.waitForTimeout(400);
+  check('review: Me shows a height kept as "1.8" as 180, not 2', (await h.page.evaluate(() => document.querySelector("#pH").value)) === "180");
+  check('review: setup starts from 180 cm for a height kept as "1.8"', Math.round(await h.ev("(showOnboarding(), ob.hcm)")) === 180, await h.ev("ob.hcm")); await h.browser.close();
+  h = await open(who({ nutri: "", calm: false }, { hash: "#me/targets", mut: D => { const r = D.targets.find(v => String(v[0]).startsWith("Calorie target, now")); if (r) r[1] = "1100"; } })); await h.page.waitForTimeout(700);
+  await h.page.evaluate(() => document.querySelector('[data-act="cal-"]')?.click()); await h.page.waitForTimeout(900);
+  check("review: own target 1,100 kcal (under the lowest): − leaves it, it does not jump up", (await h.ev(`tgt("Calorie target, now")`)) === "1100", await h.ev(`tgt("Calorie target, now")`)); await h.browser.close();
 
   // Me › Targets: the − and + buttons under rage taps
   for (const age of [30, 15]) {
