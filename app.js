@@ -412,7 +412,7 @@ function cardioNote() {
   const rs = cardioSince(7); if (!rs.length) return "";
   const tot = Math.round(rs.reduce((a, r) => a + num(r[2]), 0)), gs = settings.goals || [];
   const cut = (gs.includes("muscle") || gs.includes("strength")) && !gs.some(g => ["cardio", "fatloss", "fitness", "sport"].includes(g)) && (tot > CARDIO_CAP || rs.length >= 4) && legStall();
-  return `${tot} min of cardio in the last 7 days. Inside the range that trials tested, cardio shows no cost to muscle size.${cut ? " A leg lift has stalled for 3 sessions. If you drop something, cut cardio first." : ""}`;
+  return `${tot} min of cardio in the last 7 days. Inside the range that trials tested, cardio shows no cost to muscle size.${cut ? " A leg lift has stalled for 3 weeks. If you drop something, cut cardio first." : ""}`;
 }
 const cardioTime = r => { const m = /^(\d{1,2}):(\d{2})/.exec(String((r && r[6]) || "")); return m ? +m[1] * 60 + +m[2] : null; };
 function cardioLegHit() {   // the session that triggers the leg-day line, or null
@@ -460,7 +460,7 @@ const isTrainDay = dt => !!dayPlan(dt)?.code;
 const isRestDay = dt => { const p = dayPlan(dt); return !!p && !p.pre && !p.code; };
 const restKind = dt => isTrainDay(dt) ? "train" : !isRestDay(dt) ? "none" : (!dt || +dt === +today0()) && cardioToday() ? "rest-cardio" : "rest";
 const isIntroWeek = dt => dayPlan(dt)?.week === 0;
-const isDeloadWeek = w => isDl(+w);   // week 9 of the plan, or a deload week the person accepted in the review
+const isDeloadWeek = w => isDl(+w);   // the plan's deload week, or a deload week the person accepted in the review
 const sessionDoneToday = () => { const p = dayPlan(); return !!(p && p.code && sessFinished(p.week, p.code)); };
 const isFemale = () => settings.gender === "female", isMale = () => settings.gender === "male";
 const stdF = () => settings.std === "f";   // women's strength standards and classes (asked in setup when sex is not male or female)
@@ -2039,7 +2039,10 @@ function gapOf(x) {
   if (gapMemo.has(x)) return gapMemo.get(x);
   const g = exInfo(x).group, ref = atMs(x) ?? (loggedSets(x) ? null : Date.now()); let out = 0;
   if (g && ref != null && x.week >= 1) { let last = null;
-    for (const y of rows) { if (y.week === x.week && y.day === x.day) continue; const t = atMs(y); if (t == null || t >= ref || (last != null && t <= last) || exInfo(y).group !== g) continue; last = t; }
+    // Year run Y3: every lift with a direct credit for the muscle counts (a wide-elbow row leads with the rear delts and still trains the back).
+    // Y4: the last block counts too (hrows), so the first week of a new block still knows how long the muscle was away.
+    const direct = y => { if (exInfo(y).group === g) return true; const e = (D.lib || []).find(v => v && v[0] === y.plain); return !!e && libCredOf(e).some((c, k) => c >= 1 && MGROUP[k] === g); };
+    for (const y of hrows.concat(rows)) { if (!y.arch && y.week === x.week && y.day === x.day) continue; const t = atMs(y); if (t == null || t >= ref || (last != null && t <= last) || !direct(y)) continue; last = t; }
     if (last != null) { const d0 = new Date(last), d1 = new Date(ref); d0.setHours(0, 0, 0, 0); d1.setHours(0, 0, 0, 0); const days = Math.round((d1 - d0) / dayMs); if (days >= 14) out = days; } }
   gapMemo.set(x, out); return out;
 }
@@ -2152,7 +2155,12 @@ function coach(x) {
   cap *= 1.01;
   const Lw = hist[0].Lw;
   const pain = /\bP([4-9]|10)\b/.test(p.flag || "");
-  const stalled = hist.length >= 3 && Math.max(...hist.map(h => h.cap)) / Math.min(...hist.map(h => h.cap)) < 1.01;
+  /* Year run Y2: stalled = no gain for 3 weeks (Hypertrophy 2.4: keep an anchor lift for 4 to 8 weeks). The best session of
+     the last 3 weeks is no better than the sessions 3 to 5 weeks back. Was any 3 sessions within 1%: a lift trained 3 times a
+     week at the load the coach gave was "stalled" after 5 days. Deload, gap, pain and ill sessions are left out. */
+  const stalled = !x.gap && (() => { const ss = sessionsOf(x).filter(y => !isDl(y.week) && !painHi(y) && !illSess(y) && !gapOf(y) && dnum(x) - dnum(y) <= 35), c = y => capOf(y, t).cap,
+    now = ss.filter(y => dnum(x) - dnum(y) < 21).map(c), old = ss.filter(y => dnum(x) - dnum(y) >= 21).map(c);
+    return ss.length >= 3 && now.length >= 2 && old.length >= 1 && Math.max(...now) < Math.max(...old) * 1.01; })();
   // assisted machine: the search runs on the work (K - stack), so less help = more load; the answer goes back to a stack number
   const K = assistK(x), ew = w => K ? K - w : w, repsE = E => Math.floor(30 * (cap / E - 1) - t + 1e-9), repsAt = w => repsE(ew(w));
   let E = ew(Lw);
@@ -2175,7 +2183,7 @@ function coach(x) {
   else if (W < Lw) why = "↓ −" + fmtD(mk(x), Lw - W) + " · last time was too heavy";
   else if (rp > r1) why = "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · same load";
   else why = "Hold · match last time";
-  if (stalled) why += " · Stalled 3 sessions: try a swap or a new rep range";
+  if (stalled) why += " · Stalled 3 weeks: try a swap or a new rep range";
   return { load: W, reps: rp, t, why, stalled };
 }
 /* top of a machine: the heaviest setting the person can load (settings.mtop, per machine key, in the machine's own unit).
@@ -3175,7 +3183,17 @@ document.addEventListener("click", async ev => {
   for (const e of el._w.ex) { if (Array.isArray(e[5]) && (e[5].length === 19 || e[5].length === 24) && e[5].some(Number)) await ensureLibrary(e[0], MUSC.map((_, k) => +e[5][k] || 0)); await addExercise(e[0], e[1], e[2], e[3]); }
   el.classList.remove("on");
 });
-const isDl = w => w === 9 || (settings.deloadW || []).includes(w);   // week 9 of the plan, or a deload week the person accepted in the review (R7)
+/* Year run Y1 (Periodisation Models PZ8): the deload week is the plan's own, not always week 9. The builder ends 6, 8, 9 and 12
+   week blocks with a deload, so week 9 of a 12-week block got the deload rule on full sets and the real last week got none.
+   The plan's deload week = its last week, when that week has clearly fewer planned sets than the week before (Recovery 23.1:
+   a deload cuts sets by 30-50%). A plan with the same sets every week has none. */
+let dlC = null;
+function planDl() {
+  if (dlC && dlC.r === rows) return dlC.w;
+  const mw = maxWeek(), sum = w => rows.reduce((a, x) => a + (x.week === w ? (x.setsBase ?? x.sets) : 0), 0), last = mw > 1 ? sum(mw) : 0;
+  dlC = { r: rows, w: last > 0 && last <= sum(mw - 1) * 0.75 ? mw : 0 }; return dlC.w;
+}
+const isDl = w => (w >= 1 && w === planDl()) || (settings.deloadW || []).includes(w);   // the plan's deload week, or a deload week the person accepted in the review (R7)
 function applyMode() {
   applyMode0();
   /* after the time / energy / low-priority modes: R3 (first set under par) and the R1 effort cap. The stricter rule wins. */
@@ -3504,7 +3522,7 @@ function r7Support(i) {
 }
 function deloadSug(w) {
   const next = w + 1, dl = settings.deloadW || []; if (!D || w < 4 || next > 24 || isDl(next)) return dl.includes(next) ? { on: next } : null;
-  const i = rvEndIdx(w), lastDl = Math.max(0, ...[9, ...dl].filter(v => v < next)), userDl = Math.max(0, ...dl.filter(v => v < next));
+  const i = rvEndIdx(w), lastDl = Math.max(0, ...[planDl(), ...dl].filter(v => v < next)), userDl = Math.max(0, ...dl.filter(v => v < next));
   for (let k = 0; k < 14; k++) if (illOut(i - k)) return null;
   { const end = (w - 1) * 7 + 6; if (rows.some(y => y.week >= 1 && loggedSets(y) && dnum(y) <= end && end - dnum(y) <= 21 && gapOf(y))) return null; }   // 24.5: 21 days after a gap of 14 days or more
   const cut = goalMode() === "cut", base = (settings.deloadBase || {})[userDl];
