@@ -7,7 +7,7 @@
 window.GN_PROG_V = "1.286.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PROG = G => {
 "use strict";
-const { BENCH_TNG, COMP_LV, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit } = G;
+const { BENCH_TNG, COMP_LV, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit } = G;
 /* ===== D37 (Kyle 18 Dec 23:12: D30 v2 "Yes, build all 14"): 14 review cards under the Sunday review, phone and PC, from real data.
    RI1 week report, RI2 next week's loads (coach()), RI3 recovery trend (own normal = baseStat band), RI4 food week, RI5 planned
    sessions done (reason kept in settings.rvMiss; never a count of misses), RI6 pain check (log pain flags + Worst joint pain), RI7 deload check (the R7 signs, not a
@@ -59,7 +59,7 @@ function attP4(Gd) { if (!Gd || !Gd.ok) return null; const sess = ls.get("gl.ses
   return n >= 6 && d / n >= 0.5 ? { d, n } : null; }
 // P6 own-behaviour link: planned days after 7+ hours in bed (Daily AB: typed, or filled by a sleep import; hidden when the person hides the box) against the rest, 15+ points higher, 8+ in each group
 function attP6(Gd) { if (!Gd || !Gd.ok || hiddenF("AB")) return null; const d0 = attD0(settings.att), t = (L, need) => { const A = [], B = [];
-    L.forEach(x => { const v = num(dval(dailyIndexFor(new Date(d0.getTime() + x.k * dayMs)), "AB")); if (v == null) return; (v >= 7 ? A : B).push(x.done); });
+    L.forEach(x => { const v = num(dval(dailyIndexFor(addD(d0, x.k)), "AB")); if (v == null) return; (v >= 7 ? A : B).push(x.done); });
     if (A.length < need || B.length < need) return null; const ra = A.filter(Boolean).length / A.length, rb = B.filter(Boolean).length / B.length; return ra - rb >= 0.15 ? { d: A.filter(Boolean).length, n: A.length } : null; };
   const all = t(Gd.P, 8); return all && Gd.segs.every(L => t(L, 4)) ? all : null; }
 function riCards(w) {
@@ -163,7 +163,7 @@ function riCards(w) {
   // N2 free route: a calendar file with an alarm 30 minutes before each session; the phone's own calendar reminds, the app sends
   // nothing (no push, no server). Under 18: no reminders outside the app (7.2), so no calendar file. N7: after 8 weeks on target in a
   // row or 26 weeks of training, ask once whether to keep the calendar button. Coping line: once a block (3.1).
-  safe(15, () => { const nw = w + 1, codes = RI_DAYS.filter(d => dayRows(nw, d).length); if (!codes.length) return "";
+  safe(15, () => { if (!attOwn()) return ""; const nw = w + 1, codes = RI_DAYS.filter(d => dayRows(nw, d).length); if (!codes.length) return "";
     const P = settings.attPlan || {}, cur = P[nw] || {}, prev = P[w] || {}, gy = gyms(), p2 = attP2(attGuard()), blk = ((settings.lastBlock || {}).n || 0) + 1, cope = (settings.attCope || {})[blk];
     const st = runOff() ? {} : streaks(), a = settings.att, age = a && a.s.indexOf("1") >= 0 ? (a.s.length - a.s.indexOf("1")) / 7 : 0, ask = settings.attKeep == null && (st.weeks >= 8 || age >= 26);
     const rowsH = codes.map(d => { const v = cur[d] || {}, nm = String(G.sessNames[d] || d).split(" - ")[0];
@@ -176,7 +176,7 @@ function riCards(w) {
   // RI16 patterns (P1-P6, Attendance and Nudges 5.1, 5.2; Recovery 24.9). Only positive patterns, at most 3, own history with counts,
   // never a cause. The guard: 60 planned sessions over 12 weeks, and each pattern holds in the last two blocks. Under 18 or calm mode:
   // P1-P4 only (no run, no body link). P6 uses only a field the person fills in themselves (time in bed), never a wearable field.
-  safe(16, () => { const Gd = attGuard(), out2 = [];
+  safe(16, () => { if (!attOwn()) return ""; const Gd = attGuard(), out2 = [];
     if (!Gd.ok) return riCard(16, "Your patterns", "", `<p class="rif">Patterns from your own record show after 60 planned sessions over 12 weeks. So far: ${Gd.n} planned ${Gd.n === 1 ? "session" : "sessions"} over ${Gd.wk} ${Gd.wk === 1 ? "week" : "weeks"}.</p>`);
     const p1 = attWd(1, Gd); if (p1) out2.push(`${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][p1.wd]}s are your most reliable day: ${p1.d} of ${p1.n} done.`);
     const p2 = attP2(Gd); if (p2) out2.push(`Most of your sessions start between ${p2.a} and ${p2.b}: ${p2.d} of ${p2.n}.`);
@@ -191,7 +191,9 @@ document.addEventListener("change", ev => { const t = ev.target, k = t.dataset &
   const [w, d] = k.split("|"), P = settings.attPlan = Object.assign({}, settings.attPlan); P[w] = Object.assign({}, P[w]); P[w][d] = Object.assign({}, P[w][d], { [t.dataset.attt ? "t" : "g"]: t.value });
   saveSettings(); const ic = document.querySelector(`[data-act="attics"][data-w="${w}"]`); if (ic) ic.disabled = !Object.values(P[w]).some(x => x && x.t); });   // no redraw: it would take the focus off a time being typed
 /* the buttons of RI15 "Plan next week" (ds = the button's data-*) */
-function attAct(act, ds) { const w = +ds.w, P = settings.attPlan = Object.assign({}, settings.attPlan);
+let attTap = ["", 0];
+function attAct(act, ds) { if (attTap[0] === act && Date.now() - attTap[1] < 450) return; attTap = [act, Date.now()];   // a fast double tap is one tap
+  const w = +ds.w, P = settings.attPlan = Object.assign({}, settings.attPlan);
   if (act === "attsame") P[w] = JSON.parse(JSON.stringify(P[w - 1] || {}));
   if (act === "attp2") { P[w] = Object.assign({}, P[w]); weekCodes().filter(d => dayRows(w, d).length).forEach(d => { if (!(P[w][d] || {}).t) P[w][d] = Object.assign({}, P[w][d], { t: ds.v }); }); }
   if (act === "attkeep") settings.attKeep = ds.v === "1";

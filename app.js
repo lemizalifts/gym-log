@@ -259,7 +259,7 @@ async function cvReload() {
   try { await loadAll(false); }
   catch (e) {
     if (CV()) { ls.del("gl.cview"); cvMsg("Could not open that sheet. Ask the lifter to share it with this Google account, then try again."); }
-    if (!CV() && cvKeep) D = cvKeep;
+    if (!CV() && cvKeep) { D = cvKeep; digest(); }   // back with no signal: the own sets too, not the lifter's rows on the own sheet
   }
   if (!CV()) { cvKeep = null; if (queue.length) flush(); }
   document.documentElement.classList.toggle("cview", !!CV());
@@ -564,8 +564,9 @@ function parseRow(v, i) {
   return { added: i + 5 >= ADD0, orig: stripTags(g(2)), r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: g(4), rir: g(5), last: g(6),
     load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(29 + k), split: g(34 + k), part: g(39 + k), side: (String(g(44) || "").split(",")[k] || ""), v: (String(g(46) || "").split(",")[k] || "").trim() })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26), vr: vrPart(g(45), 0), ex: vrPart(g(45), 1), at: String(g(47) || "") };
 }
+let digD = null;   // the sheet copy that rows and start were read from
 function digest() {
-  if (!D) return;
+  if (!D) return; digD = D;
   biasCache = null; cdCache = null;
   rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); saving.forEach((o, x) => rowNow(x, o));   // SH17
   prog = {}; sessNames = {};
@@ -4699,7 +4700,7 @@ const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; progFail = true; s.remove(); return res(false); } try {
     progApi = window.GN_PROG({ get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; },
-      BENCH_TNG, COMP_LV, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit });
+      BENCH_TNG, COMP_LV, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 function viewProgress() {   // Progress reads the log with the impossible sets left out (setBad); Train and the sheet keep them as typed
@@ -5467,13 +5468,16 @@ function streaks() {
    "." not planned. t holds each done session's start time in 15-minute steps (two base-36 characters, "--" when not known), for P2.
    attRec writes the days before today; attMerge joins two copies (another device, the sheet) day by day, so no copy shortens the record. Only the plan and the set log feed it; no new field (Part 2.1). */
 const attD0 = a => new Date(a.d0 + "T00:00:00");
+/* the rows on screen are the person's own sheet. In coach view, and on the way back until the own sheet is read again, they are the
+   lifter's, but settings.att stays the coach's own: it is not written and not compared with that plan. */
+const attOwn = () => !CV() && digD === D && (!D || !D.sid || D.sid === cvSid());
 function attRec() {
   if (settings.att) { const c = attClean(settings.att); if (JSON.stringify(c) !== JSON.stringify(settings.att)) { if (c) settings.att = c; else delete settings.att; } }   // a damaged copy never reaches the readers
-  const t0 = today0(); if (!D || !rows.length || PRACTICE) return;   // every render, so a session logged late for an earlier day counts at once; saved only on a change
+  const t0 = today0(); if (!D || !rows.length || PRACTICE || !attOwn()) return;   // every render, so a session logged late for an earlier day counts at once; saved only on a change
   const a = Object.assign({ d0: isoDay(start), s: "", t: "" }, settings.att), why = settings.rvMiss || {}, sess = ls.get("gl.sess", {}) || {};
   let off = Math.round((start - attD0(a)) / dayMs); if (off < 0) { a.s = ".".repeat(-off) + a.s; a.t = "--".repeat(-off) + a.t; a.d0 = isoDay(start); off = 0; }
   const s = a.s.split(""), t = a.t.match(/../g) || [];
-  for (let k = 0, dt = new Date(start); dt < t0; k++, dt = new Date(start.getTime() + k * dayMs)) {
+  for (let k = 0, dt = new Date(start); dt < t0; k++, dt = addD(start, k)) {
     const p = planFor(dt), j = off + k; while (s.length < j) s.push("."); while (t.length < j) t.push("--");
     let c = ".", m = "--"; if (p && p.code && p.week >= 1) { if (dayRows(p.week, p.code).some(loggedSets)) { c = "1"; const st = (sess[p.week + "|" + p.code] || {}).start;
         if (st) { const d = new Date(st); m = Math.floor((d.getHours() * 60 + d.getMinutes()) / 15).toString(36).padStart(2, "0"); } }
@@ -5495,7 +5499,7 @@ function attMerge(a, b) { a = attClean(a); b = attClean(b); if (!a || !a.s) retu
 /* the record as planned days: { k day index from d0, wd 0 Mon..6 Sun, done, m start minutes or null }; ill days are left out (2.1) */
 function attDays() { const a = settings.att; if (!a || !a.s) return []; const d0 = attD0(a), out = [];
   for (let k = 0; k < a.s.length; k++) { const c = a.s[k]; if (c !== "1" && c !== "0") continue; const m = a.t.slice(2 * k, 2 * k + 2);
-    out.push({ k, wd: (new Date(d0.getTime() + k * dayMs).getDay() + 6) % 7, done: c === "1", m: m && m !== "--" ? parseInt(m, 36) * 15 : null }); }
+    out.push({ k, wd: (addD(d0, k).getDay() + 6) % 7, done: c === "1", m: m && m !== "--" ? parseInt(m, 36) * 15 : null }); }
   return out; }
 /* the guard (5.1): 60 planned sessions over 12 weeks, and two blocks in a row: the last two blocks from settings.blocks, or the two
    halves of the record when fewer than two blocks are known. A pattern must pass in the whole record and in both blocks. */
@@ -5519,13 +5523,13 @@ function attWd(sign, G) { G = G || attGuard(); if (!G.ok) return null;
    session, one reason, a choice of how; never the miss, never guilt, loss, "should" or "must". */
 const ATT_SHORT = "Short on time? 25 minutes counts. And 25 minutes can turn into 60.", ATT_HABIT = "A gym habit usually takes a few months, and one day off does not undo it.";
 function attNudge(i, p, sdone, low) {
-  const a = settings.att; if (!a || !p || !p.code || p.week < 1 || illDay(i)) return "";
+  const a = settings.att; if (!a || !attOwn() || !p || !p.code || p.week < 1 || illDay(i)) return "";
   const key = isoDay(today0()), n = Math.round((today0() - attD0(a)) / dayMs), s = a.s.slice(0, n), last = s.lastIndexOf("1"), pi = s.search(/[01i]\.*$/), prevOpen = pi >= 0 && s[pi] === "0" && n - pi <= 3;
   const line = (t, short) => `<div class="ready attn">${esc(t)}${short && !(ls.get("gl.mode", {})[p.week + "|" + p.code] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${p.code}" data-v="1">Use a short session</button>` : ""}</div>`;
   if (sdone) { const b = ls.get("gl.attBack", {}); if (!prevOpen || (b.w === p.week && b.d !== key)) return ""; ls.set("gl.attBack", { w: p.week, d: key }); return line("Back on the plan."); }
   if (low) return "";   // the readiness line already offers the short session
   const idx = d => Math.round((new Date(d + "T00:00:00") - attD0(a)) / dayMs), pr = ls.get("gl.attP", []).filter(d => d < key).slice(-2);
-  if (pr.length === 2 && pr.every(d => a.s[idx(d)] === "0")) { ls.set("gl.attPause", isoDay(new Date(today0().getTime() + 7 * dayMs))); ls.set("gl.attP", []); }
+  if (pr.length === 2 && pr.every(d => a.s[idx(d)] === "0")) { ls.set("gl.attPause", isoDay(addD(today0(), 7))); ls.set("gl.attP", []); }
   const ask = t => { const L = ls.get("gl.attP", []); if (!L.includes(key)) ls.set("gl.attP", [...L, key].slice(-6)); return t; };
   if ((ls.get("gl.attPause") || "") <= key) {
     if (last >= 0 && n - last >= 14) { const dt = today0(); return line(ask("Today restarts your plan. Loads start lighter after a break, and 25 minutes counts." + (dt.getDate() === 1 ? " A new month starts today." : dt.getDay() === 1 ? " A new week starts today." : "")), true); }
