@@ -1,1 +1,0 @@
-The Feedback microphone starts again after your phone stops it in the background.
