@@ -13,9 +13,13 @@ const go = async pl => { const h = await open({ now: "2027-01-06T09:00:00", toke
   check("bad goals from another device do not show (no negative or 4-digit kg)", !/-\d+(\.\d+)? kg|\d,\d{3}(\.\d)? kg|NaN|Infinity/.test(txt), (txt.match(/.{0,30}(-\d+ kg|\d,\d{3}(\.\d)? kg).{0,20}/g) || []).slice(0, 3));
   check("bad values are dropped from the plan", JSON.stringify(cfg.goal) === "{}" && JSON.stringify(cfg.start || {}) === "{}" && cfg.cls == null, cfg);
   check("no page errors (bad values)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
-  ({ h, txt, cfg } = await go({ date: "not a date", goal: { squat: "182,5", bench: "120" }, start: { deadlift: 220 }, cls: "83" }));
-  check("good values from another device are kept (182,5 -> 182.5, \"120\" -> 120, class 83)", cfg.goal.squat === 182.5 && cfg.goal.bench === 120 && cfg.start.deadlift === 220 && cfg.cls === 83 && cfg.date === "", cfg);
+  ({ h, txt, cfg } = await go({ date: "not a date", goal: { squat: "182,5", bench: "120", deadlift: "180 kg" }, start: { deadlift: 220 }, cls: "83" }));
+  check("good values from another device are kept (182,5 -> 182.5, \"120\" -> 120, \"180 kg\" -> 180, class 83)", cfg.goal.squat === 182.5 && cfg.goal.bench === 120 && cfg.goal.deadlift === 180 && cfg.start.deadlift === 220 && cfg.cls === 83 && cfg.date === "", cfg);
   check("no page errors (good values)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+  ({ h, txt, cfg } = await go({ goal: [], start: [] }));
+  await h.ev("(() => { plCfg().goal.squat = 150; plCfg().start = plCfg().start || {}; plCfg().start.bench = 100; saveSettings(); })()");
+  const kept = await h.ev("JSON.parse(localStorage.getItem('gl.settings')).pl");
+  check("a goal or best set where a list was stored is saved (list from a hand edit)", kept && kept.goal && kept.goal.squat === 150, kept); await h.browser.close();
   ({ h, txt, cfg } = await go("junk"));
   check("a settings value that is not an object starts an empty plan", cfg && typeof cfg.goal === "object" && !h.errs.length, [cfg, h.errs.slice(0, 2)]); await h.browser.close();
 })();
