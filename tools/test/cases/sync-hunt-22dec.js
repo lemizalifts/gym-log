@@ -29,10 +29,10 @@ const banner = h => h.page.textContent('#banner');
   check('SH1: with the app open, the set goes to its own lift after a sort', S.get('Log', rowOf(S, x))[8] === '9', { at: rowOf(S, x), got: S.get('Log', rowOf(S, x)).slice(7, 10), old: S.get('Log', x.r).slice(0, 10), b: (await banner(h)).slice(0, 100) });
   check('SH1: the other lift\'s set is not taken into this card as "another device"', !/Another device/.test(await banner(h)) && S.get('Log', x.r)[8] === '12');
   errs.push(...h.errs); await h.browser.close();
-  // SH1: the PC replaced the plan, so the lift is nowhere in the Log tab: the set waits and the banner says why
+  // SH1: the lift's row was deleted on the PC, so the lift is nowhere in the Log tab and another lift sits on its row: the set waits and the banner says why
   S = F.make(seed()); h = await start(S); x = await first(h);
   S.mode = 'offline'; await logSet(h, x.ci, 0, 8, 2, 50); await h.page.waitForTimeout(600);
-  S.tabs.Log.rows.forEach((r, i) => { if (i && r && r[2] === x.name) r[2] = 'Hack squat'; }); const before = JSON.stringify(S.get('Log', x.r)); S.mode = 'ok';
+  S.deleteRows('Log', x.r, 1); const before = JSON.stringify(S.get('Log', x.r)); S.mode = 'ok';
   await h.ev('flush()'); await h.page.waitForTimeout(1200);
   check('SH1: a lift that is gone from the sheet is not written over another row', JSON.stringify(S.get('Log', x.r)) === before);
   check('SH1: the set stays on the phone and the banner says the rows moved', await h.ev('queue.length') > 0 && /no longer on row/.test(await banner(h)), (await banner(h)).slice(0, 160));
@@ -105,9 +105,21 @@ const banner = h => h.page.textContent('#banner');
   S = F.make(seed()); h = await start(S); x = await first(h);
   const ci2 = await h.ev(`+[...document.querySelectorAll(".card[data-i]")][1].dataset.i`), r2 = await h.ev(`rows[${ci2}].r`);
   S.mode = 'offline'; await logSet(h, x.ci, 0, 8, 2, 50); await h.page.waitForTimeout(400); await logSet(h, ci2, 0, 7, 1, 40); await h.page.waitForTimeout(600);
-  S.set('Log', r2, 2, 'Renamed on the PC'); S.mode = 'ok'; await h.ev('flush()'); await h.page.waitForTimeout(1200);
+  const nextRow = JSON.stringify(S.get('Log', r2 + 1)); S.deleteRows('Log', r2, 1); S.mode = 'ok'; await h.ev('flush()'); await h.page.waitForTimeout(1200);
   await h.page.evaluate(() => document.querySelector('[data-act=drop]').click()); await until(async () => !(await h.ev('queue.length')));
-  check('SH1: Skip on a "moved" stop drops that change and the other lift\'s set still saves', S.get('Log', x.r)[8] === '8' && (S.get('Log', r2)[8] || '') === '', { a: S.get('Log', x.r)[8], b: S.get('Log', r2)[8] });
+  check('SH1: Skip on a "moved" stop drops that change and the other lift\'s set still saves', S.get('Log', x.r)[8] === '8' && JSON.stringify(S.get('Log', r2)) === nextRow, { a: S.get('Log', x.r)[8], b: S.get('Log', r2).slice(0, 10) });
+  errs.push(...h.errs); await h.browser.close();
+  // SH1 (verifier 22 Dec): a lift name corrected in place on the PC while a set waits: the set saves on that row and nothing waits
+  S = F.make(seed()); h = await start(S); x = await first(h);
+  S.mode = 'offline'; await logSet(h, x.ci, 0, 8, 2, 50); await h.page.waitForTimeout(600);
+  S.set('Log', x.r, 2, x.name + ' (typo fixed)'); S.mode = 'ok'; await h.ev('flush()'); await until(async () => !(await h.ev('queue.length')));
+  check('SH1: a name corrected in place on the PC does not stop the save; the set lands on that row', S.get('Log', x.r)[8] === '8' && await h.ev('queue.length') === 0 && !/no longer on row/.test(await banner(h)), { at: S.get('Log', x.r).slice(0, 10), q: await h.ev('queue.length') });
+  await logSet(h, x.ci, 1, 7, 2, 50); await until(async () => S.get('Log', x.r)[10] === '7');
+  check('SH1: the next set after the rename saves too', S.get('Log', x.r)[10] === '7' && await h.ev('queue.length') === 0, S.get('Log', x.r).slice(7, 12));
+  // a row deleted above the waiting set (the verifier's case): the set follows its lift
+  S.mode = 'offline'; await logSet(h, x.ci, 2, 6, 2, 50); await h.page.waitForTimeout(600);
+  S.deleteRows('Log', x.r - 1, 1); S.mode = 'ok'; await h.ev('flush()'); await until(async () => !(await h.ev('queue.length')));
+  check('SH1: a row deleted above a waiting set: the set lands on its own lift, one row up', S.get('Log', x.r - 1)[12] === '6' && (S.get('Log', x.r)[12] || '') !== '6', [S.get('Log', x.r - 1).slice(0, 3), S.get('Log', x.r - 1)[12]]);
   errs.push(...h.errs); await h.browser.close();
   // SH9: two windows of the app on one PC share the phone storage
   S = F.make(seed()); h = await start(S);
