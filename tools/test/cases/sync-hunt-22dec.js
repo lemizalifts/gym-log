@@ -106,6 +106,7 @@ const banner = h => h.page.textContent('#banner');
   const ci2 = await h.ev(`+[...document.querySelectorAll(".card[data-i]")][1].dataset.i`), r2 = await h.ev(`rows[${ci2}].r`);
   S.mode = 'offline'; await logSet(h, x.ci, 0, 8, 2, 50); await h.page.waitForTimeout(400); await logSet(h, ci2, 0, 7, 1, 40); await h.page.waitForTimeout(600);
   const nextRow = JSON.stringify(S.get('Log', r2 + 1)); S.deleteRows('Log', r2, 1); S.mode = 'ok'; await h.ev('flush()'); await h.page.waitForTimeout(1200);
+  h.page.on('dialog', d => d.accept());   // #463: Skip asks first
   await h.page.evaluate(() => document.querySelector('[data-act=drop]').click()); await until(async () => !(await h.ev('queue.length')));
   check('SH1: Skip on a "moved" stop drops that change and the other lift\'s set still saves', S.get('Log', x.r)[8] === '8' && JSON.stringify(S.get('Log', r2)) === nextRow, { a: S.get('Log', x.r)[8], b: S.get('Log', r2).slice(0, 10) });
   errs.push(...h.errs); await h.browser.close();

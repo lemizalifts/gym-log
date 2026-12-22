@@ -1,0 +1,1 @@
+Fix: Skip on a change Google refused now names the set and removes the whole set, so the app no longer shows a set your sheet never got.
