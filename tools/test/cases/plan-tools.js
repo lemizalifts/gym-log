@@ -23,6 +23,10 @@ const logRdl = `rows.filter(x => x.plain === "Romanian deadlift" && x.week >= 1 
   const st = await h.ev(`pb.plan.ses.flatMap(s => s.ex.filter(x => x.comp).map(x => x.reps))`);
   check("AF21: Strength plan puts the main lifts at 5-8 reps", st.length && st.every(r => r === "5-8"), st);
   check("AF21: Strength plan says why", /Strength plan: main lifts at 5–8 reps/.test(await txt(h, "#pbnotes")));
+  // a ready plan does not keep an earlier specialisation or accessory answer (review 22 Dec)
+  await h.ev(`pb.o.spec = "Chest"; pb.o.rot = "rot"; pb.o.exp = "int"; 1`); await h.page.click("[data-pt=tpl][data-k=fb3]"); await h.page.waitForTimeout(400);
+  const fb = await h.ev(`[pb.o.spec, pb.o.rot, ls.get("gl.pb", {}).spec, pb.plan.notes.filter(n => /^(Specialise|Fresh accessories)/.test(n)).length]`);
+  check("AF21: Full body 3 days after a chest build comes out even (spec None, accessories kept)", fb[0] === "none" && fb[1] === "keep" && fb[2] === "none" && fb[3] === 0, fb);
   // AF31: specialise one muscle: more sets there, the same weekly total
   const sp = await h.ev(`(() => { const o = Object.assign({}, pb.o, { tpl: "", days: 4, exp: "int" }), tot = p => p.ses.reduce((a, s) => a + s.ex.reduce((b, x) => b + x.peak, 0), 0);
     const a = ptApi.fix(pbBuild(Object.assign({}, o, { spec: "none" }))), b = ptApi.fix(pbBuild(Object.assign({}, o, { spec: "Biceps" })));
@@ -31,6 +35,16 @@ const logRdl = `rows.filter(x => x.plain === "Romanian deadlift" && x.week >= 1 
   check("AF31: the weekly total stays the same", sp.a === sp.b, sp);
   check("AF31: the note says where the sets came from", /^Specialise biceps: \d+ → \d+ sets a week/.test(sp.note) && /came from/.test(sp.note), sp.note);
   check("AF31: no exercise over 4 sets, all weeks rebuilt", sp.cap && sp.wk === 9, sp);
+  // cuts for a specialisation: a compound credits other muscles too, so no cut may touch the specialised muscle or take
+  // any muscle that had 6+ sets below 6 (review 22 Dec: triceps spec used to cut incline press, biceps spec cut rows)
+  const cuts = await h.ev(`(() => { const bad = []; let n = 0, cutN = 0;
+    for (const days of [2, 3, 4, 6]) for (const exp of ["int", "adv"]) for (const g of Object.keys(PB_GROUPS)) {
+      const o = Object.assign({}, pb.o, { tpl: "", days, exp, rot: "keep", spec: "none" }), a = pbBuild(o), b = ptApi.fix(pbBuild(Object.assign({}, o, { spec: g }))); n++;
+      const fr = (p, k) => p.ses.reduce((s, t) => s + t.ex.reduce((u, x) => u + x.peak * pbGcred(x.cred, k), 0), 0);
+      b.ses.forEach((s, i) => s.ex.forEach(x => { const y = (a.ses[i] || { ex: [] }).ex.find(y => y.name === x.name); if (y && x.peak < y.peak) { cutN++; if (pbGcred(x.cred, g) > 0) bad.push(days + exp + " " + g + ": cut " + x.name); } }));
+      Object.keys(PB_GROUPS).forEach(k => { if (k !== g && fr(a, k) >= 6 && fr(b, k) < 6 - 1e-9) bad.push(days + exp + " " + g + ": " + k + " below 6"); });
+    } return { n, cutN, bad: bad.slice(0, 6) }; })()`);
+  check("AF31: no cut touches the specialised muscle or drops any credited muscle below 6 sets (" + cuts.n + " builds)", cuts.n >= 80 && cuts.cutN > 0 && !cuts.bad.length, cuts);
   check("AF31: not offered to lifters under 1 year", await h.ev(`(() => { pb.o.exp = "new"; pb.plan = null; render(); return !document.querySelector("[data-pb=spec]"); })()`));
   // AF30: fresh accessories keep the compounds and swap isolation lifts done this block for ones not done
   const rot = await h.ev(`(() => { const o = Object.assign({}, pb.o, { tpl: "", days: 4, exp: "int", spec: "none" }), cur = new Set(rows.map(x => x.plain));
@@ -78,9 +92,12 @@ const logRdl = `rows.filter(x => x.plain === "Romanian deadlift" && x.week >= 1 
   await h.page.fill("#ptwwW", "40"); await h.page.fill("#ptwwR", "10"); await h.ev(`document.querySelector("[data-pt=wwq][data-v='2']").click(); document.querySelector("[data-pt=wwgo]").click()`); await h.page.waitForTimeout(100);
   const out = await txt(h, "#ptwwOut");
   check("AF209: 40 kg x 10 at RIR 2 gives a working weight a little above 40 kg for the low end of the range", /Your working weight: \d/.test(out), out);
+  check("AF209: the sheet says what happens to it (fills the load box), not that the coach starts from it", /Saved as your starting weight: it fills the load box/.test(out) && !/coach starts from this/.test(out), out);
   await h.ev(`document.querySelector("[data-pt=wwuse]").click()`); await h.page.waitForTimeout(400);
-  const sw = await h.ev(`(settings.startW || {})[${JSON.stringify(n)}]`);
+  const sw = await h.ev(`(settings.ptWW || {})[${JSON.stringify(n)}]`);
   check("AF209: saved as the lift's start load, and the card shows it", sw > 0 && new RegExp("Working weight found: " + sw).test(await h.ev(`$("view").innerText`)), sw);
+  const cl = await h.ev(`(() => { const i = rows.findIndex(x => x.plain === ${JSON.stringify(n)} && !loggedSets(x)); const el = document.createElement("div"); el.innerHTML = card(rows[i], i); return [(el.querySelector("input[data-a=load]") || {}).value, (el.querySelector(".coach") || {}).textContent]; })()`);
+  check("AF209: the coach line says 'Your working weight is', not 'Your plan file says', and the load box holds it", new RegExp("Your working weight is " + sw + " kg").test(cl[1]) && !/plan file/.test(cl[1]) && +cl[0] === sw, cl);
   check("Train: no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // no finisher or stretch for users who did not switch on or pick Mobility; plan-tools.js is not even loaded
   h = await open({ now: "2026-12-22T09:00:00", token: true, hash: "#train", mut: D => { D.log.forEach(r => { if (r && r[0]) { r[7] = r[7] || "20"; } }); }, settings: { goals: ["muscle"] } }); await h.page.waitForTimeout(1500);
@@ -125,6 +142,16 @@ const logRdl = `rows.filter(x => x.plain === "Romanian deadlift" && x.week >= 1 
   // under 18: no tape trend; no Mobility goal: no mobility checks
   h = await open({ now: "2027-02-08T09:00:00", token: true, hash: "#progress/body", mut: tape, settings: { goals: ["muscle"], age: 15, dob: "2011-06-01", ptTape: true, ageOk: { band: "teen", guardian: true, at: "2026-12-18" } } }); await wait(h);
   check("AF55: hidden under 18 even when switched on; AF153 hidden without the Mobility goal", !(await h.ev(`!!document.querySelector("#pttape, #ptmob")`)));
+  await h.browser.close();
+
+  // AF209 + plan files (review 22 Dec): applying a plan file keeps the weights found with the tool, except for a lift the
+  // file itself gives a start weight
+  h = await open({ now: "2026-12-21T21:00:00", token: true, settings: { sheetMode: "own", ptWW: { "Dumbbell Bench Press": 30, "Hack squat": 100 } }, hash: "#me" });
+  const b64 = require("fs").readFileSync(require("path").join(__dirname, "..", "fixtures", "plan-tab.xlsx")).toString("base64");
+  await h.ev(`(async () => { await importHistory(new File([Uint8Array.from(atob("${b64}"), c => c.charCodeAt(0))], "plan.xlsx")); await new Promise(r => setTimeout(r, 300)); loadAll = async () => {}; })()`);
+  await h.page.evaluate(() => document.querySelector("[data-act=impuse]").click()); await h.page.waitForTimeout(1200);
+  const keep = await h.ev(`[JSON.stringify(settings.ptWW || {}), (settings.startW || {})["Dumbbell Bench Press"]]`);
+  check("AF209: a plan file keeps found working weights; its own start weight replaces the found one for that lift", keep[0] === '{"Hack squat":100}' && keep[1] === 32, keep);
   await h.browser.close();
 
   // 320 px: no card wider than the screen

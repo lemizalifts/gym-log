@@ -100,7 +100,9 @@ window.GN_PT = G => {
     const pri = new Set(p.priG), took = {};
     let cut = 0;
     for (let n = 200; n-- && cut < added;) {
-      const c = p.ses.flatMap(s => s.ex).filter(x => x.group !== g && x.peak > 2 && fract(p, x.group) - 1 >= 6)
+      // a compound credits more than its own group (a row also trains biceps), so every muscle it credits must stay at 6+
+      // and it must not credit the specialised muscle at all
+      const c = p.ses.flatMap(s => s.ex).filter(x => x.peak > 2 && GROUPS.every(h => { const v = pbGcred(x.cred, h); return !v || (h !== g && fract(p, h) - v >= 6); }))
         .sort((a, b) => (pri.has(a.group) - pri.has(b.group)) || (a.comp - b.comp) || (fract(p, b.group) - fract(p, a.group)))[0];
       if (!c) break; c.peak--; cut++; took[c.group] = (took[c.group] || 0) + 1;
     }
@@ -243,11 +245,11 @@ window.GN_PT = G => {
 
   /* ================= AF209: find my working weight ================= */
   // Recovery 13.2: RIR guesses are usable at 12 reps or fewer and 3 or fewer in reserve, so the last ramp set must be one of
-  // those. Load from it with the coach's formula (Epley with RIR); the coach starts from it (settings.startW) and then
-  // learns from the logged sets as usual.
+  // those. Load from it with the coach's formula (Epley with RIR). It is kept in settings.ptWW (not startW, which a
+  // new plan file replaces) and only fills the load box until the lift has logged sets; coach() then works from those sets.
   function wwBtn(x) {
     if (G.loggedSets(x) || x.last || G.lastBlockOf(x) || ["pin", "num", "lb"].includes(G.unitOf(G.mk(x))) || G.eqOf(x.plain) === "bw" || /assist/i.test(x.plain)) return "";   // bodyweight and assisted lifts have no working weight to find
-    const sw = (settings.startW || {})[x.plain];
+    const sw = (settings.ptWW || {})[x.plain];
     return `<div class="wu"><b>New lift</b> ${sw ? `Working weight found: ${fmtKg(sw)} kg. ` : "2 or 3 ramp sets find your working weight. "}<button type="button" class="linkbtn ptlk" data-pt="ww" data-n="${esc(x.plain)}" style="font-size:inherit">${sw ? "Find again" : "Find my working weight"}</button></div>`;
   }
   let wwX = null, wwQ = 2;
@@ -269,7 +271,7 @@ window.GN_PT = G => {
     if (!w || !(r > 0)) { out.textContent = "Enter the weight and the reps of your last ramp set."; return; }
     if (r > 12 || wwQ >= 4) { out.textContent = "That set was too light to read: more than 12 reps or 4 or more left. Add weight and do one more ramp set."; return; }
     const [lo] = G.range(x.reps), t = G.rirT(x.rir), e1 = w * (1 + (r + G.effQ(wwQ)) / 30), st = G.stepFor(x, w), W = G.snapFrom(e1 / (1 + (lo + t) / 30), w, st, x);
-    out.innerHTML = `Your working weight: <b>${fmtKg(W)} kg</b> for ${lo} reps at RIR ${esc(x.rir)}. The coach starts from this and adjusts from your sets.`;
+    out.innerHTML = `Your working weight: <b>${fmtKg(W)} kg</b> for ${lo} reps at RIR ${esc(x.rir)}. Saved as your starting weight: it fills the load box for your first session, and the coach works from your logged sets after that.`;
     const b = document.querySelector("[data-pt=wwgo]"); b.textContent = `Use ${fmtKg(W)} kg`; b.dataset.pt = "wwuse"; b.dataset.w = W;
   }
 
@@ -360,7 +362,7 @@ window.GN_PT = G => {
   /* ================= clicks ================= */
   function click(b) {
     const a = b.dataset.pt, pb = G.pb;
-    if (a === "tpl" && pb) { const t = TPL.find(t => t[0] === b.dataset.k); if (!t) return; pb.o = Object.assign(pb.o, { tpl: "", tid: t[0] }, t[3]); G.haptic && G.haptic("tap"); return buildNow(); }
+    if (a === "tpl" && pb) { const t = TPL.find(t => t[0] === b.dataset.k); if (!t) return; pb.o = Object.assign(pb.o, { tpl: "", tid: t[0], spec: "none", rot: "keep" }, t[3]); G.haptic && G.haptic("tap"); return buildNow(); }   // a ready plan is even: no specialisation or rotation left over from an earlier build
     if (a === "tploff" && pb) { pb.o.tpl = ""; pb.o.tid = ""; return buildNow(); }
     if (a === "sp") { spLift = b.dataset.n; return go(); }
     if (a === "fin") { settings.ptFin = b.dataset.v === "1"; save(); return go(); }
@@ -369,7 +371,7 @@ window.GN_PT = G => {
     if (a === "ww") { const x = G.rows.find(y => y.plain === b.dataset.n && !G.loggedSets(y)) || G.rows.find(y => y.plain === b.dataset.n); if (x) wwOpen(x); return; }
     if (a === "wwq") { wwQ = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach(c => { c.classList.toggle("on", c === b); c.setAttribute("aria-pressed", c === b); }); const u = document.querySelector("[data-pt=wwuse]"); if (u) { u.dataset.pt = "wwgo"; u.textContent = "Work it out"; } return; }
     if (a === "wwgo") return wwCalc();
-    if (a === "wwuse") { settings.startW = Object.assign({}, settings.startW, { [wwX.plain]: +b.dataset.w }); save(); $("ptsheet")?.classList.remove("on"); return go(); }
+    if (a === "wwuse") { settings.ptWW = Object.assign({}, settings.ptWW, { [wwX.plain]: +b.dataset.w }); save(); $("ptsheet")?.classList.remove("on"); return go(); }
     if (a === "close") return $("ptsheet")?.classList.remove("on");
     if (a === "lgot") { const L = ls.get("gl.ptLearn", { seen: [] }); if (!L.seen.includes(L.k)) L.seen.push(L.k); L.hide = 1; ls.set("gl.ptLearn", L); return go(); }
     if (a === "loff") { settings.ptLearnOff = true; save(); return go(); }
