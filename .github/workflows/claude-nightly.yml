@@ -222,7 +222,7 @@ jobs:
         with:
           job: deep
           budget_usd: "2"
-          month_cap_usd: "112"
+          month_cap_usd: "32"     # was 112: 80 moved to the first check of pull requests (22 Dec) while deep is paused
           max_turns: "150"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(mkdir:*),Bash(ls:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
           prompt: |

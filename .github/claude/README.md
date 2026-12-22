@@ -10,7 +10,8 @@ Sign-in is workload identity: no API key is stored. The ids are in `.github/acti
 | 3 | Security and dependency audit (`claude-audit.yml`) | once, by hand or label `run-audit` on a PR | Opus 5.5 | $12 | $12 | encrypted `audit-report` |
 | 5 | Edge-case and stress scripts (`claude-nightly.yml` fuzz) | Sundays | Sonnet 5.5 | $4 | $12 | issues labelled `fuzz` |
 | 6 | Flaky tests (`claude-nightly.yml` flaky) | Wednesdays | Sonnet 5.5 | $3 | $9 | a fix branch and pull request (Kyle merges) |
-| 12 | Deep feature test (`claude-nightly.yml` deep) | every night, 04:07 UTC (label `run-deep-all` on a PR = every area once) | Sonnet 5.5 | $2 an area | $112 | issues labelled `deep-test`; every area in `.github/claude/deep-areas.md` each night (about $0.35 an area) |
+| 12 | Deep feature test (`claude-nightly.yml` deep) | every night, 04:07 UTC (label `run-deep-all` on a PR = every area once) | Sonnet 5.5 | $2 an area | $32 (was $112; paused 22 Dec) | issues labelled `deep-test`; every area in `.github/claude/deep-areas.md` each night (about $0.35 an area) |
+| 13 | First check of each app pull request (`claude-first-check.yml`) | an app PR opens, or label `first-check` | Opus 5.5 | $5 | $80 | one PR comment for the checkers: red/green table, faults with scripts; never a grade |
 | 8 | Live app check (`live-check.yml`) | after each deploy and nightly | none | $0 | $0 | issue labelled `live-check` |
 | 11 | Test-failure summary (`claude-ci-summary.yml`) | tests fail on a PR | Haiku 5.5 | $0.03 | $4 | a PR comment |
 
