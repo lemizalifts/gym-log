@@ -40,6 +40,15 @@ const BB = 53, BC = 54, BG = 58, BH = 59, AY = 50, AZ = 51;
   const so = await h.ev(`[sugOf(1, 0), sugOf(1, 1)]`);
   check('a soreness average of 2147483648 is ignored (HOLD stays); a real 4 still turns the soreness-only HOLD into ADD', so[0] === 'HOLD' && so[1] === 'ADD', so);
   await h.browser.close();
+  // a saved review note went to the sheet but not to the phone copy: the next redraw showed an empty box until the next sheet read
+  h = await open({ now: '2026-12-20T18:00:00', hash: '#progress/review', token: true, mut: mut({ [BB]: 'HOLD' }) });
+  await h.ev('pWeek = 1; render(); 1'); await h.page.waitForTimeout(300);
+  await h.page.focus('#view input[data-act="rnote"]'); await h.page.keyboard.insertText('slept badly all week'); await h.page.keyboard.press('Tab'); await h.page.waitForTimeout(300);
+  await h.ev('render(); 1'); await h.page.waitForTimeout(300);
+  const nt = await h.page.evaluate(() => [document.querySelector('#view input[data-act="rnote"]').value, window.__ev('rv(1, "BP")')]);
+  const sent = wr(h).some(x => /BP8=slept badly all week/.test(x));
+  check('a saved review note stays in the box after a redraw and is sent to the sheet', nt[0] === 'slept badly all week' && nt[1] === 'slept badly all week' && sent, { nt, w: wr(h) });
+  await h.browser.close();
   // soreness: the 1-5 scale only
   h = await open({ now: '2026-12-20T18:00:00', hash: '#today' });
   const s = await h.ev(`(() => { const col = soreCol().Chest, c = colIdx(col), i0 = dailyIndexFor(start), ix = [0, 1, 2, 3, 4, 5, 6].map(k => i0 + 28 + k);   // week 5, after 4 weeks of normal soreness
