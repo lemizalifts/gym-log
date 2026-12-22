@@ -14,6 +14,10 @@ const W = (r, v) => `[{ "range": "Log!F${r}", "values": [[${v}]] }]`;
     const q = JSON.parse(await h.ev('JSON.stringify(queue.map(x => x.data[0].values[0][0]))'));
     check('storage full: the set saved offline survives a reload', q.includes(103), { q, filled });
     const n = await h.ev('D && D.log && D.log.length'); check('storage full: the sheet copy is still there', n > 5, n);
+    // ls.set tells the caller whether the value was kept (PR 393's SH4 banner reads this): true once room was made, false when nothing can be freed
+    const ok = await h.ev('ls.set("gl.zcheck", 1)'); check('ls.set returns true when the value is kept', ok === true, ok);
+    await h.page.evaluate(() => { const s = 'x'.repeat(250000); try { for (let i = 0; i < 400; i++) localStorage.setItem('gl.zfillB' + i, s); } catch (_) {} for (const n of [10000, 1000, 100, 10, 1]) try { for (let j = 0; j < 2000; j++) localStorage.setItem('gl.zg' + n + '_' + j, 'y'.repeat(n)); } catch (_) {} });
+    const no = await h.ev('ls.set("gl.zcheck2", "z".repeat(5000))'); check('ls.set returns false when storage is full and nothing can be freed', no === false, no);
     await h.browser.close();
   }
   { // 4 check-in answer, then the app is closed at once

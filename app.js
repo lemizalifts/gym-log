@@ -44,14 +44,15 @@ const ls = {
   set(k, v) { if (ls.off) return; if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, JSON.stringify(v)); return; }
     if (k === BIG_KEY && localStorage.getItem("gl.cview")) return;   // SC19: a lifter's sheet seen in coach view is never kept on the coach's phone
     if (k === BIG_KEY) { ls.lastBig = v; try { if (localStorage.getItem("gl.cacheIdb") || bigTooBig(v)) bigPut(v); } catch (_) {} return; }
-    try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { ls.full(k, v); } },
+    try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return ls.full(k, v); } },   // false = not kept (SH4 banner, PR 393)
   /* Storage full: the sheet copy (by far the biggest key, and a copy the sheet can give back) leaves localStorage at once
      so this key (a waiting set, a setting) is saved now; the copy then goes to IndexedDB. (The banner for a queue that
      still cannot be kept is SH4, PR 393.) */
   full(k, v) {
     const t = localStorage.getItem(BIG_KEY);
     const big = () => ls.lastBig || JSON.parse(t);   // the newest copy, not the older text still in localStorage
-    if (t) { try { localStorage.removeItem(BIG_KEY); localStorage.setItem(k, JSON.stringify(v)); bigPut(big()); return; } catch (_) { try { bigPut(big()); } catch (_) {} } }
+    if (t) { try { localStorage.removeItem(BIG_KEY); localStorage.setItem(k, JSON.stringify(v)); bigPut(big()); return true; } catch (_) { try { bigPut(big()); } catch (_) {} } }
+    return false;
   },
   del(k) { if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, undefined); return; } try { localStorage.removeItem(k); if (k === BIG_KEY && localStorage.getItem("gl.cacheIdb")) { localStorage.removeItem("gl.cacheIdb"); bigDb().then(db => db.transaction("kv", "readwrite").objectStore("kv").delete(BIG_KEY)).catch(() => {}); } } catch (_) {} }
 };
