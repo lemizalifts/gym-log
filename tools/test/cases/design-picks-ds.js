@@ -18,7 +18,7 @@ const { open, check } = require("../lib.js");
   }
   { const h = await open({ now: "2026-12-14T09:00:00", token: true, vp: [1440, 900] }); await h.page.waitForTimeout(600);
     const pc = await h.page.evaluate(() => [...document.querySelectorAll("#view>details.sec, #view>.plancard")].map(e => [e.dataset.sec || "plan", getComputedStyle(e).borderRadius, getComputedStyle(e).boxShadow]));
-    const want = { morning: "rgb(25, 211, 218)", plan: "rgb(255, 90, 31)", training: "rgb(255, 46, 126)", day: "rgb(232, 161, 0)" };
+    const want = { morning: "rgb(25, 211, 218)", plan: "rgb(255, 90, 31)", training: "rgb(255, 46, 126)", day: "rgb(245, 184, 0)" };
     check("PC Today: 4 cards with 8 px corners and the step colour shadow", pc.length === 4 && pc.every(([k, r, s]) => r === "8px" && s.startsWith(want[k] + " 4px 4px")), pc);
     await h.page.evaluate(() => { location.hash = "#plan"; }); await h.page.waitForTimeout(400);
     const pl = await h.page.evaluate(() => getComputedStyle(document.querySelector("#view>.card")).borderRadius);

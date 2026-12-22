@@ -2,7 +2,7 @@
 const { open, check } = require("../lib.js");
 (async () => {
   const h = await open({ now: "2026-12-20T09:00:00", hash: "#me/wear", token: true, settings: { source: "Other" } });
-  const gen = files => h.ev(`genericRows(${JSON.stringify(files)})`);
+  const gen = files => h.imp(`genericRows(${JSON.stringify(files)})`);
   // 1. an Oura-like file: ISO dates, seconds, snake_case
   let g = await gen({ "oura.csv": "date,total_sleep_duration,time_in_bed,average_hrv,lowest_heart_rate,deep_sleep_duration,rem_sleep_duration,bedtime_start,bedtime_end,readiness_score,steps\n2026-12-14,27000,28800,62,48,5400,6300,2026-12-13T23:10:00+00:00,2026-12-14T07:10:00+00:00,81,9120\n2026-12-15,25200,27000,58,50,4800,6000,2026-12-14T23:40:00+00:00,2026-12-15T07:10:00+00:00,77,10400\n" });
   let d = g.out["2026-12-14"] || {};
@@ -29,7 +29,7 @@ const { open, check } = require("../lib.js");
   const wr = h.writes.join(" "); check("values are sent to the Daily tab, only for days inside the block", /Daily!AC\d+/.test(wr) && /Daily!U\d+/.test(wr) && /"7.5"/.test(wr) && (wr.match(/Daily!AC/g) || []).length === 2, wr.slice(0, 300));
   await h.ev(`(() => { const ci = c => colIdx(c); [[${iday}, "AC", "7.5"], [${iday}, "U", "62"], [${iday + 1}, "V", "50"], [${iday + 1}, "AC", "7"]].forEach(([i, c, v]) => { const r = D.daily[i] = D.daily[i] || []; while (r.length < 60) r.push(""); r[ci(c)] = v; }); })()`);
   // 7. export reads back
-  const out = await h.ev(`dailyCsv()`); const back = await gen({ "back.csv": out });
+  const out = await h.imp(`dailyCsv()`); const back = await gen({ "back.csv": out });
   check("export has a header and the two days", /^Date,/.test(out) && out.split("\n").length >= 3 && /Hours of sleep/.test(out.split("\n")[0]), out.split("\n")[0].slice(0, 200));
   check("the app reads its own export back", back.out["2026-12-14"] && back.out["2026-12-14"].AC === "7.5" && back.out["2026-12-14"].U === "62" && back.out["2026-12-15"].V === "50", [back.out["2026-12-14"], back.used]);
   check("the export button is on the page", await h.page.evaluate(() => !!document.querySelector("[data-act=dailycsv]")));
