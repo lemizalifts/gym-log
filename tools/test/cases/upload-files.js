@@ -13,8 +13,10 @@ const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(
 const crcT = [...Array(256)].map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc = b => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 const chunk = (ty, d) => { const l = Buffer.alloc(4), c = Buffer.alloc(4), td = Buffer.concat([Buffer.from(ty), d]); l.writeUInt32BE(d.length); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+// stripes, not one flat colour: the photo check refuses a blank frame, and this image must still reach the size cap
+const stripes = s => { const rw = Math.ceil(s / 8) + 1, b = Buffer.alloc(rw * s, 0x0f); for (let y = 0; y < s; y++) b[y * rw] = 0; return b; };
 const bombPng = s => { const ih = Buffer.alloc(13); ih.writeUInt32BE(s, 0); ih.writeUInt32BE(s, 4); ih[8] = 1;
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("IDAT", zlib.deflateSync(Buffer.alloc((Math.ceil(s / 8) + 1) * s), { level: 9 })), chunk("IEND", Buffer.alloc(0))]); };
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("IDAT", zlib.deflateSync(stripes(s), { level: 9 })), chunk("IEND", Buffer.alloc(0))]); };
 const quiet = async h => JSON.stringify(await h.ev("[ls.get('gl.cache'), ls.get('gl.queue')]"));
 (async () => {
   // 1. Progress photo (Progress > Body) and demo clip, with Drive answered by a fake

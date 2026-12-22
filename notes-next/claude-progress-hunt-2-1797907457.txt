@@ -1,1 +1,1 @@
-Progress opens faster on slow phones, and on small phones its title and the Next week's loads table now fit the screen.
+Progress opens faster on slow phones, its title and loads table fit small phones, machine units typed as LB or Pin now count right, and a blank or stalled body photo now says what went wrong.
