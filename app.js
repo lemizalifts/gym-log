@@ -30,12 +30,12 @@ function numIn(t, int) {
   if (um && UNIT_RX.test(um[2])) { u = um[2].toLowerCase().replace(/s$/, "").replace(/^(kilo|kg)$/, "kg").replace(/^(pound|lb)$/, "lb").replace(/^stone$/, "st").replace(/^(cal|calorie)$/, "kcal").replace(/^(gram)$/, "g").replace(/^(litre|liter)$/, "l"); s = um[1].trim(); }
   if (/^[-−]?[\dOoIl][\dOoIl.,\s]*$/.test(s) && /\d/.test(s)) s = s.replace(/[Oo]/g, "0").replace(/[Il]/g, "1").replace("−", "-");
   s = s.replace(/(\d)[\s\u00A0\u202F](?=\d{3}\b)/g, "$1");   // 1 800
-  const runs = s.match(/-?\d[\d.,]*\d|-?\d/g) || [];   // "maybe around 2,000", "2,000 or so": read the one number in the words
+  const runs = s.match(/-?\.?\d[\d.,]*\d|-?\.?\d/g) || [];   // "maybe around 2,000", "2,000 or so": read the one number in the words
   if (runs.length === 1 && runs[0] !== s) s = runs[0];
   if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, "");   // 2,000 / 1,000.5
   else if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) && (int || /,/.test(s))) s = s.replace(/\./g, "").replace(",", ".");   // 2.000 / 1.000,5
   const ms = s.match(/(^|[^\d.,])-?\d+(?:[.,]\d+)?|^\.\d+/g) || [];
-  if (ms.length !== 1 || /\d[.,]\d+[.,]\d/.test(s)) return null;
+  if (ms.length !== 1 || /\d[.,]\d+[.,]\d|[.,]{2}/.test(s)) return null;   // "80.5.5", "70,,5": not one clear number
   const v = parseFloat(ms[0].replace(/^[^\d.\-]+/, "").replace(",", "."));
   return isFinite(v) ? { v, u } : null;
 }
