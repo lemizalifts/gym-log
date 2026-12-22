@@ -10497,13 +10497,17 @@ const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p ||
   s.onerror = () => { ttLoad.p = null; ttFail = Date.now(); s.remove(); res(); render(); }; document.head.append(s); }));
 /* Batch 5 (AF21, AF28-AF31, AF33, AF34, AF55, AF153, AF203, AF209): plan and coach tools in plan-tools.js, loaded the first
    time one of their places opens (Plan › Build, the end of a session, a new lift, a rest day, Progress › Body). */
-let ptApi = null, ptFail = 0;
+let ptApi = null, ptFail = 0, ptQ = [];
 const ptLoad = () => ptApi || Date.now() - ptFail < 1e4 ? Promise.resolve() : ptLoad.p || (ptLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "plan-tools.js?v=" + (CFG.version || "");
   s.onload = () => { try { ptApi = window.GN_PT({ get rows() { return rows; }, get pb() { return pb; }, esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, expLevel, calmMode, PB_GROUPS, PB_LOW, PB_INJ, SPREAD, CAT,
-    pbGcred, saveSettings, render, haptic, libList, catOf, restSec, kitHas, eqOf, painIssues, pbBuild, trainOrder, loggedSets, sLoad, planFor, dayRows, isDl, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor }); render(); }
-    catch (e) { console.error(e); ptFail = Date.now(); } ptLoad.p = null; res(); };
-  s.onerror = () => { ptFail = Date.now(); ptLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
-const pt = (k, ...a) => ptApi ? ptApi[k](...a) || "" : (ptLoad(), "");
+    pbGcred, saveSettings, render, haptic, libList, catOf, restSec, kitHas, eqOf, painIssues, pbBuild, trainOrder, loggedSets, sLoad, planFor, dayRows, isDl, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor });
+      // a full render() would redraw Progress › Body and cut the weigh-in band's first-draw animation (RW99): put the Body
+      // cards into their slot, and render only when another place asked for something that now has content
+      const q = ptQ, el = $("pt-body"); ptQ = []; let need = 0; if (el) { el.insertAdjacentHTML("beforebegin", ptApi.body() || ""); el.remove(); }
+      q.forEach(([k, a]) => { if (!(el && k === "body") && ptApi[k](...a)) need = 1; }); if (need) render(); }
+    catch (e) { console.error(e); ptFail = Date.now(); ptQ = []; } ptLoad.p = null; res(); };
+  s.onerror = () => { ptFail = Date.now(); ptLoad.p = null; ptQ = []; s.remove(); res(); }; document.head.append(s); }));
+const pt = (k, ...a) => ptApi ? ptApi[k](...a) || "" : (ptQ.push([k, a]), ptLoad(), k === "body" ? '<template id="pt-body"></template>' : "");
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-pt]"); if (b) ptLoad().then(() => ptApi && ptApi.click(b)); });
 /* AF19 evidence labels, AF87 invite and AF93 shout-out live in fr.js, loaded on first use (app.js gzip budget) */
 let frApi = null;
