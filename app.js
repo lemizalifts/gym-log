@@ -9625,7 +9625,7 @@ document.addEventListener("click", async ev => {
   }
   if (b.dataset.act === "demounpub") {   // the public link closes first: if that fails the row stays, so it can be tried again
     const row = +b.dataset.row, id = b.dataset.id; if (!row) { demoLibLoad(true); return; }
-    b.disabled = true;
+    b.disabled = true; await demoLibLoad(true);   // another phone can have added a row for this clip since the last load
     if (!demoLib.rows.some(v => v.clip === id && v.row !== row) && !(await demoShutOr(b, id))) return;
     try { await demoRowOut(row, id); } catch (_) { b.disabled = false; b.textContent = "The library still lists this clip. Hold to try again."; return; }
     render(); demoLibShow(b.dataset.n, b.dataset.vr, "");
@@ -9672,7 +9672,11 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=demoremove]"); if (!b) return;
   const id = b.dataset.id; b.disabled = true; b.textContent = "Removing…";
   if (!(await demoShutOr(b, id))) return;
-  for (const v of demoLib.rows.filter(v => v.clip === id)) if (v.row) await demoRowOut(v.row, id).catch(() => {});   // a row that stays shows a clip nobody can open
+  await demoLibLoad(true);   // another phone can have added a row for this clip since the last load
+  try { for (const v of demoLib.rows.filter(v => v.clip === id && v.row)) await demoRowOut(v.row, id); }
+  catch (e) {   // an account that can no longer edit the library must still be able to remove its clip here
+    if (e.code !== "auth" && e.res?.status !== 404) { b.disabled = false; b.textContent = "The library still lists this clip. Hold to try again."; return; }
+  }
   saveMach(b.dataset.n, { 5: "" }); if (b.isConnected) $("demosheet")?.classList.remove("on"); render();
 });
 /* ================= PROGRESS PHOTOS in your own Google Drive (drive.file: the app sees only files it made) ================= */

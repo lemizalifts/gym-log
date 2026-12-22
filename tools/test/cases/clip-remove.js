@@ -5,9 +5,14 @@ const f3 = PROFILES.find(p => p.name === "friend-3wk").opt;
 const opt = Object.assign({}, f3, { token: true, ls: { "gl.onboarded": true }, settings: Object.assign({}, f3.settings, { age: 30, dob: "1996-06-01", ageOk: { band: "adult" }, coachOwn: "samcoach", drive: true }) });
 const LIFT = "Bench press";
 // run one removal: reply(url) gives the HTTP status, 0 = no signal; act = the button; taps = how many clicks
-const run = (h, { act, rows, status, taps = 1, inRow = "CLIPCLIPCLIPCLIPCLIP1", gone = "Permission not found: anyoneWithLink.", yes = false }) => h.ev(`(async () => {
+const run = (h, { act, rows, sheet = rows, status, taps = 1, inRow = "CLIPCLIPCLIPCLIPCLIP1", gone = "Permission not found: anyoneWithLink.", yes = false }) => h.ev(`(async () => {
   const log = [], of = window.fetch, st = ${status}; demoLibShow = () => {}; window.confirm = () => { log.push("ask"); return ${yes}; };   // no real Drive frame in the test
   window.fetch = async (u, o = {}) => { u = String(u);
+    if (/gviz/.test(u)) throw new TypeError("Failed to fetch");
+    if (/Demos!A2/.test(decodeURIComponent(u))) {   // the whole list: what the library holds now, which can be newer than the app's copy
+      const s = st("list"), vals = []; if (!s) throw new TypeError("Failed to fetch");
+      for (const v of ${JSON.stringify(sheet)}) vals[v.row - 2] = [v.owner, v.ex, v.mach, v.tier, v.clip];
+      return new Response(s === 200 ? JSON.stringify({ values: Array.from(vals, v => v || []) }) : "{}", { status: s }); }
     if (!/permissions\\/anyoneWithLink|Demos!|Demos%21/.test(u)) return of(u, o);
     const what = /anyoneWithLink/.test(u) ? "link" : o.method === "POST" ? "row" : "read", s = st(what); log.push(what);
     await new Promise(r => setTimeout(r, 40)); if (!s) throw new TypeError("Failed to fetch");
@@ -43,6 +48,16 @@ const row = (n, o) => ({ row: n, owner: "samcoach", ex: "bench press", mach: "",
   check("Google cannot find the file and the person says yes: the clip goes", r.clip === "", r);
   r = await run(h, { act: "demoremove", rows: [row(7)], status: `() => 200`, inRow: "SOMEONE-ELSES-CLIP-00001" });
   check("the library row now holds another clip: that row is not emptied", r.log.join() === "link,read" && r.clip === "" && r.left === 0, r);
+  r = await run(h, { act: "demoremove", rows: [row(7)], status: `w => w === "row" ? 0 : 200` });
+  check("remove, signal lost after the link closed: the clip stays and the app says the library still lists it", r.clip !== "" && r.left === 1 && /library still lists/.test(r.text) && !r.disabled, r);
+  r = await run(h, { act: "demoremove", rows: [row(7)], status: `w => w === "link" ? 200 : 403` });
+  check("an account that can no longer edit the library can still remove its clip", r.clip === "", r);
+  r = await run(h, { act: "demoremove", rows: [], sheet: [row(12)], status: `() => 200` });
+  check("remove: a row added on another phone goes too", r.log.join() === "link,read,row" && r.left === 0 && r.clip === "", r);
+  r = await run(h, { act: "demounpub", rows: [row(7)], sheet: [row(7), row(12, { tier: "feel" })], status: `() => 200` });
+  check("take out of the library: a row added on another phone keeps the link open", r.log.join() === "read,row" && r.left === 1, r);
+  r = await run(h, { act: "demounpub", rows: [row(7)], status: `() => 200`, taps: 2 });
+  check("take out of the library tapped twice fast: one request each", r.log.join() === "link,read,row", r);
   r = await run(h, { act: "demounpub", rows: [row(7)], status: `() => 0` });
   check("take out of the library with no signal: the row stays, so it can be tried again", r.left === 1 && /^Not removed/.test(r.text) && !r.disabled, r);
   r = await run(h, { act: "demounpub", rows: [row(7)], status: `w => w === "link" ? 500 : 200` });
