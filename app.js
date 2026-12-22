@@ -3300,7 +3300,7 @@ function card(x, i) {
   else if (x.r3cut && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: r3Load(x, co.load), why: "↓ 5–10% today · an earlier first set came in under your recent sessions" };
   else if (x.gap && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: gapLoad(x, co.load, x.gap), why: `↓ about ${x.gap >= 28 ? 25 : 10}% today · ${exInfo(x).group ? exInfo(x).group.toLowerCase() : "this muscle"} last trained ${x.gap} days ago` };
   const sw0 = co.none && !["pin", "num", "lb"].includes(unitOf(mk(x))) ? (settings.startW || {})[x.plain] : null;
-  const loadVal = (r3own && loggedSets(x) === 1 && !isTA(x) ? fmtKg(co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || (sw0 ? fmtKg(sw0) : "")));
+  const loadVal = (r3own && loggedSets(x) === 1 && !isTA(x) ? fmtKg(co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load && (z.load !== "0" || !ls.get("gl.pinswap", {})[pinKey(x)])) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || (sw0 ? fmtKg(sw0) : "")));
   const wu = warmup(x, num(loadVal)), uni = isUni(x);
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}" data-r="${x.r}">
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "Modifiers"} for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : `<span aria-hidden="true" style="margin-right:.3em">＋</span>Modifiers`}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
@@ -5938,7 +5938,7 @@ document.addEventListener("click", async ev => {
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x);
     lastSave = { r: x.r, k, at: Date.now() };
-    if (lv) pinZero(x, k);
+    pinMine(x, k); if (lv) pinZero(x, k);
     if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     const clkR = !moClk() && b.getBoundingClientRect();   // RW94: the first saved set of today's session starts the clock
@@ -6310,6 +6310,7 @@ function autoAdvance(x) {
 }
 const pinKey = x => [x.week, x.day, x.orig, x.r].join("|");
 /* a set whose pin number was dropped (#450) does not take the weight of the next set. On an assisted machine 0 would mean no help, the hardest set, so there it does. */
+const pinMine = (x, k) => { const p = ls.get("gl.pinswap", {}), e = p[pinKey(x)]; if (e && e.own && e.own[k]) { delete e.own[k]; ls.set("gl.pinswap", p); } };   // set k is saved on the exercise the row is on now
 const pinZero = (x, k) => { if (ls.get("gl.pinswap", {})[pinKey(x)] && !isAssist(mk(x))) x.s.forEach((z, j) => { if (j !== k && z.reps !== "" && !z.load) z.load = "0"; }); };
 async function setPlain(x, plain, note) {
   const all = ls.get("gl.pinswap", {}), key = pinKey(x), had = all[key] && all[key].own ? all[key] : null, st = had || { own: {}, box: {}, vr: {} };
@@ -6328,8 +6329,7 @@ async function setPlain(x, plain, note) {
     const here = (t, ex, u) => ex === plain || t === "" || t == null ? t || "" : kind(u) === "pin" || k1 === "pin" ? "" : kind(u) === k1 ? t : num(t) == null ? "" : String(Math.round((k1 === "kg" ? num(t) * 0.4536 : num(t) / 0.4536) * 2) / 2);
     x.s.forEach((z, k) => { const o = st.own[k], zl = z.load == null ? "" : String(z.load);
       if (z.reps === "") delete st.own[k];
-      else if (!o || o.ex === ex0) st.own[k] = { ex: ex0, u: u0, load: zl !== "" ? zl : o ? o.load : box0 };
-      else if (!(zl === o.shown || o.shown === "" && (zl === "0" || isAssist(mk({ plain: ex0, vr: vr0 })) && zl === String(box0)))) st.own[k] = { ex: ex0, u: u0, load: zl };   // done again on this exercise
+      else if (!o || o.ex === ex0) st.own[k] = { ex: ex0, u: u0, load: zl !== "" ? zl : o ? o.load : box0 };   // a set saved here has no owner yet (pinMine)
     });
     st.box[ex0] = box0; st.vr[ex0] = vr0;
     x.s.forEach((z, k) => { const o = st.own[k]; if (o) o.shown = z.load = here(o.load, o.ex, o.u); });
@@ -9481,7 +9481,7 @@ function quickLog() {
   let load = prev ? (prev.load || x.load) : (co.load != null ? fmtKg(co.load) : x.load), reps = prev ? prev.reps : String(co.reps), rir = prev ? prev.rir : String(Math.round(co.t));
   if (qv) { load = qv.load; reps = qv.reps; if (qv.rir !== "") rir = qv.rir; }   // BS83: values said or typed into the shortcut
   if (!load || !reps) return quickMsg("Log the first set of " + nice(shortName(x)) + " on the card. The shortcut copies it after that.");
-  pinZero(x, k); if (!x.load) x.load = load;
+  pinMine(x, k); pinZero(x, k); if (!x.load) x.load = load;
   x.s[k] = { reps, rir, load, part: "", split: prev ? prev.split || "" : "" };
   stampSession(); markSessionDone(); writeLog(x, "sets");
   curEx = slideIx(rs, x); uiSave();

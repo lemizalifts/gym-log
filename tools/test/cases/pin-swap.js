@@ -81,7 +81,7 @@ const { PROFILES } = require('../friends.js');
       await swap(h, RDL); const b = await ad(); await swap(h, 'Leg press'); const c = await ad();
       check('kg set, pin set, back to kg: the kg weight returns and the pin set has no weight', is(a, ['Leg press', '12', '0', '12']) && is(b, [RDL, '7', '7', '0']), [a, b]);
       check('and the pin number returns on the pin machine', is(c, ['Leg press', '12', '0', '12']), c);
-      await h.ev(`X.s[0].load = '9'; cacheLog(X); 1`); await swap(h, RDL); const d = await ad();
+      await logSet(h, await h.ev('rows.indexOf(X)'), 0, 9, 2, 9); await h.page.waitForTimeout(300); await swap(h, RDL); const d = await ad();
       check('a set done again on the pin machine does not get the old kg weight', d[1] === '' && d[2] === '', d);
       check('swap chain: no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
     })(),
@@ -93,6 +93,16 @@ const { PROFILES } = require('../friends.js');
       check('a set on an assisted machine does not wipe it', b[2] === '7' && b[6] === '7', b); await h.browser.close();
       const g = await start('kg'); await g.ev(`saveMach('Leg press', {9: 'pin'}); 1`); await swap(g, 'Leg press'); await typed(g, 12); await swap(g, RDL); const c = await row(g);
       check('a pin number typed with no set does not wipe the kg weight', c[2] === '7' && c[6] === '7', c); await g.browser.close();
+    })(),
+    (async () => {   // review 22 Dec: the "0" of a set with no load here is no load for the box, and a set saved again belongs to the exercise it is saved on
+      const h = await start('pin'); await swap(h, DB); await logSet(h, await h.ev('rows.indexOf(X)'), 1, 10, 2, 20); await h.page.waitForTimeout(300); await swap(h, RDL);
+      check('back on the machine the load box shows the pin number, not 0', (await box(h)) === '7', await box(h)); await h.browser.close();
+      for (const lv of ['', 0]) { const g = await start('pin'); await swap(g, DB); await logSet(g, await g.ev('rows.indexOf(X)'), 0, 12, 2, lv); await g.page.waitForTimeout(300); await swap(g, RDL); const s = await row(g);
+        check(`a set saved again with ${lv === '' ? 'no load' : '0 kg'} on the other exercise does not get the pin number`, s[4] === '12' && s[3] !== '7' && s[6] !== '7', s); await g.browser.close(); }
+      const a = await start('pin'); await swap(a, 'Assisted pull-up'); await logSet(a, await a.ev('rows.indexOf(X)'), 1, 8, 2, 30); await a.page.waitForTimeout(300); await reload(a);
+      await a.ev(`(() => { const b = document.querySelector('.card[data-i="' + rows.indexOf(X) + '"] [data-a=load]'); b.value = '35'; b.dispatchEvent(new Event('input', { bubbles: true })); b.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()`); await a.page.waitForTimeout(200);
+      await swap(a, RDL); const s = await row(a);
+      check('assisted machine, rows read again, new box value: the pin number still returns', s[2] === '7' && s[6] === '7' && s[1] === 'Stack', s); await a.browser.close();
     })(),
     (async () => {   // kg, pin, lb, back to kg
       const h = await start('kg'); await h.ev(`saveMach('Leg press', {9: 'pin'}); saveMach('Hip thrust', {9: 'lb'}); 1`);
