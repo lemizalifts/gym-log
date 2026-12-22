@@ -125,3 +125,4 @@ Every other test opens the owner's phone. `friends.js` holds friend profiles (ne
 - `a11y-sweep.js`: axe-core, tap targets under 24 and 44 px, text under 12 px and sideways scroll, for 2 profiles at 320, 360, 390 and 1366 px (104 screens, about 80 s). Writes `/tmp/fr/a11y.json`.
 - `live-check.js`: opens the live app on a phone and a PC and checks the version, page errors and the first screen.
 - Both run in `.github/workflows/claude-nightly.yml` and `live-check.yml`; see `.github/claude/README.md`.
+| year-recap | AF46/47/170/171/173: Year in Iron story from every block of the Log (totals, run of weeks, best lifts, jumps, months, gyms, cards, wearable), training type with 4 scales and traits, quiz before answers, best five of a month, next-year goals with progress; season card vs strip, under 18, reduced motion, 320 px, PC frame |
