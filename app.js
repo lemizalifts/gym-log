@@ -20,6 +20,26 @@ const num = v => { let t = String(v ?? "").replace(/[\s\u00a0\u202f']/g, ""); if
 const intN = v => num(String(v ?? "").replace(/(\d)[,.](?=\d{3}(?!\d))/g, "$1"));
 // n calendar days after a local date. Adding n * 24 h is a day short or long across a clock change (BST/GMT): 31 Oct + 24 h = 31 Oct 23:00
 const addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes(), d.getSeconds());
+/* A number a person typed (playbook U1, U2, C4, T60): "2,000", "2 000" and (in whole-number boxes) "2.000" are two
+   thousand, "72,5" is 72.5, a letter O or l among the digits is 0 or 1, a unit after the number is read ("80 kg",
+   "176 lb", "2.5 L"), and a sentence with one number keeps it ("maybe around 45?"). Two numbers ("80-85", "80.5.5"),
+   or none, give null, so the box says "Numbers only" instead of saving a wrong value. -> { v, u } or null. */
+const UNIT_RX = /^(kcals?|cals?|calories|kgs?|kilos?|lbs?|pounds?|st|stones?|g|grams?|mg|ml|l|litres?|liters?|cm|m|ft|in|%)\.?$/i;
+function numIn(t, int) {
+  let s = String(t ?? "").replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/^([-−])\s+/, "-").replace(/^−/, "-").trim().replace(/^(?:[£$€~≈]|about|approx\.?|around|ca\.?)\s*/i, ""); if (!s) return null;
+  let u = ""; const um = /^(.*?\d[\dOoIl.,\s]*?)\s*([a-z%]+)\.?\s*[?!.]*$/i.exec(s);
+  if (um && UNIT_RX.test(um[2])) { u = um[2].toLowerCase().replace(/s$/, "").replace(/^(kilo|kg)$/, "kg").replace(/^(pound|lb)$/, "lb").replace(/^stone$/, "st").replace(/^(cal|calorie)$/, "kcal").replace(/^(gram)$/, "g").replace(/^(litre|liter)$/, "l"); s = um[1].trim(); }
+  if (/^[-−]?[\dOoIl][\dOoIl.,\s]*$/.test(s) && /\d/.test(s)) s = s.replace(/[Oo]/g, "0").replace(/[Il]/g, "1").replace("−", "-");
+  s = s.replace(/(\d)[\s\u00A0\u202F](?=\d{3}\b)/g, "$1");   // 1 800
+  const runs = s.match(/-?\.?\d[\d.,]*\d|-?\.?\d/g) || [];   // "maybe around 2,000", "2,000 or so": read the one number in the words
+  if (runs.length === 1 && runs[0] !== s) s = runs[0];
+  if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, "");   // 2,000 / 1,000.5
+  else if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) && (int || /,/.test(s))) s = s.replace(/\./g, "").replace(",", ".");   // 2.000 / 1.000,5
+  const ms = s.match(/(^|[^\d.,])-?\d+(?:[.,]\d+)?|^\.\d+/g) || [];
+  if (ms.length !== 1 || /\d[.,]\d+[.,]\d|[.,]{2}/.test(s)) return null;   // "80.5.5", "70,,5": not one clear number
+  const v = parseFloat(ms[0].replace(/^[^\d.\-]+/, "").replace(",", "."));
+  return isFinite(v) ? { v, u } : null;
+}
 /* BS73 practice session: while PRACTICE is on, every write goes to an in-memory layer (PRAC) and nothing reaches the
    phone's storage or the sheet. Ending practice (or reloading the app) drops the layer, so the real data is untouched. */
 let PRACTICE = false; const PRAC = new Map(), PRAC_KEEP = new Set(["gl.auth", "gl.signedIn", "gl.authErr", "gl.practiceAsked"]);
@@ -490,7 +510,7 @@ function setTodayWeight(w) {   // Me › Weight today and onboarding: today's Da
   enqueue([{ range: `Daily!I${D0 + i}`, values: [[w]] }]);
 }
 function bwNow() {   // mean of the weights logged in the 7 days up to the latest one; then the sheet; then the profile
-  const ws = []; (D?.daily || []).forEach((r, i) => { const v = num(r && r[8]); if (v) ws.push([i, v]); });
+  const ws = []; (D?.daily || []).forEach((r, i) => { const v = num(r && r[8]); if (v >= BW_KG[0] && v <= BW_KG[1]) ws.push([i, v]); });   // a typo kept in the sheet (8 or 800 kg) does not move the targets
   if (ws.length) { const last = ws[ws.length - 1][0], wk = ws.filter(([i]) => i > last - 7).map(w => w[1]); return Math.round(wk.reduce((a, b) => a + b, 0) / wk.length * 10) / 10; }
   return num(tgt("Start bodyweight")) || num(settings.weight) || null;
 }
@@ -597,19 +617,40 @@ const wUnit = () => ["lb", "st"].includes(settings.units?.w) ? settings.units.w 
 const bwNum = kg => wUnit() === "kg" ? kg : kg / LB;
 const bwU = () => wUnit() === "kg" ? "kg" : "lb";
 const bwTxt = kg => kg == null || isNaN(kg) ? "–" : wUnit() === "st" ? (([a, b]) => `${a} st ${b} lb`)(kgToStLb(kg)) : wUnit() === "lb" ? Math.round(kg / LB * 10) / 10 + " lb" : Math.round(kg * 10) / 10 + " kg";
+/* Me › Height: cm, metres ("1.80"), or feet and inches ("5'11", "5 ft 11", "71 in"; "5 11" and "5.11" for ft/in users)
+   -> whole cm, or null outside 100-250 cm. Shown in the person's unit. */
+const H_CM = [100, 250];
+function hIn(t) {
+  t = String(t || "").trim().replace(/[′’`´]/g, "'").replace(/[″”]|''/g, '"'); const fti = settings.units?.h === "ftin";
+  const fi = /^(\d)\s*(?:'|ft|feet|foot)\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*(?:"|in|inch|inches)?)?$/i.exec(t) || (fti ? /^(\d)(?:\s+|[.,])(\d{1,2})$/.exec(t) : null), mcm = /^([12])\s*m\s*(\d{2})$/i.exec(t);   // "1m80"
+  if (mcm) { const c = +mcm[1] * 100 + +mcm[2]; return c >= H_CM[0] && c <= H_CM[1] ? c : null; }
+  let cm = fi && +(fi[2] || 0).toString().replace(",", ".") < 12 ? (+fi[1] * 12 + +String(fi[2] || "0").replace(",", ".")) * 2.54 : null;
+  if (cm == null) { const p = numIn(t); if (!p) return null; const v = p.v, u = p.u;
+    cm = u === "m" ? v * 100 : u === "in" ? v * 2.54 : u === "ft" ? v * 30.48 : u === "cm" ? v : v < 3 ? v * 100 : fti && v <= 8 ? v * 30.48 : fti && v < 100 ? v * 2.54 : v; }
+  return cm >= H_CM[0] && cm <= H_CM[1] ? Math.round(cm) : null;
+}
+const hCm = () => { const c = num(settings.height); return c > 0 && c < 3 ? c * 100 : c; };   // a height kept in metres before 22 Dec
+const hShow = () => { const c = hCm(); return !c ? "" : settings.units?.h === "ftin" ? (([f, i]) => `${f}' ${i}"`)(cmToFtIn(c)) : String(Math.round(c)); };
 // Me › Weight today box: shown and typed in the person's unit ("12 st 4" for st), returned in kg
 const bwIn = kg => { const k = num(kg); return k == null ? "" : wUnit() === "kg" ? String(kg) : wUnit() === "lb" ? String(Math.round(k / LB * 10) / 10) : (([a, b]) => `${a} st ${b}`)(kgToStLb(k)); };
-const bwFromIn = t => { t = String(t || "").trim(); if (wUnit() === "kg") return num(t); const g = wUnit() === "st" ? /^(\d+)(?:\s*st\s*|\s+)(\d+(?:\.\d+)?)\s*(?:lb)?$/i.exec(t) : null;
-  const n1 = num(t), lbs = g ? +g[1] * 14 + +g[2] : wUnit() === "st" && n1 != null ? (n1 > 40 ? n1 : n1 * 14) : n1;   // st: "12 4", "12.5" (stones) or "176" (pounds)
-  return lbs == null || isNaN(lbs) ? null : Math.round(lbs * LB * 100) / 100; };
+// a unit typed after the number wins over the person's unit: "176 lb" in a kg box is 79.8 kg, "80 kg" in a lb box is 80 kg
+const bwFromIn = t => { t = String(t || "").trim(); const g = /^(\d+)\s*(?:st|stones?)\s*(\d+(?:[.,]\d+)?)\s*(?:lbs?)?$/i.exec(t) || (wUnit() === "st" ? /^(\d+)\s+(\d+(?:[.,]\d+)?)$/.exec(t) : null);
+  if (g) return Math.round((+g[1] * 14 + +g[2].replace(",", ".")) * LB * 100) / 100;
+  const p = numIn(t); if (!p) return null; const u = p.u || wUnit(), n1 = p.v;
+  if (u === "kg") return n1; const lbs = u === "st" ? (p.u || n1 <= 40 ? n1 * 14 : n1) : n1;   // st: "12.5" (stones) or "176" (pounds)
+  return Math.round(lbs * LB * 100) / 100; };
 // every "84.2 kg" (or "0.1–0.25 kg") in a block of body-weight text, in the person's unit
 const kgText = h => wUnit() === "kg" ? h : String(h).replace(/(−|-|\+)?(\d+(?:\.\d+)?)(?:(–|-)(\d+(?:\.\d+)?))? ?kg\b/g, (m, sg, a, d, b) => (sg || "") + Math.round(a / LB * 10) / 10 + (b ? d + Math.round(b / LB * 10) / 10 : "") + " lb");
 const CALM_F = ["I", "K", "M", "N", "S", "Q", "R", "HUNG", "AT", "AW"];   // weight, calories, carbs, fat, creatine, caffeine, hunger, burned calories
 const TEEN_FOOD = "Under 18, the app sets your target at maintenance because you are still growing.";
 const expLevel = () => (typeof OB_EXP !== "undefined" && (OB_EXP.find(e => e[0] === settings.exp) || [])[2]) || "int";
+/* the − and + buttons on worked-out calories keep an offset (settings.kcalAdj). Rage taps had no end: 300 taps of +
+   wrote 14,970 kcal to the sheet, and − kept counting under the lowest target, so + then looked dead. The offset is
+   held to ±1,000 kcal [EXTRAPOLATION: 20 taps, past any change the weekly advice asks for]. */
+const KADJ = 1000, kcalAdjOf = () => Math.max(-KADJ, Math.min(KADJ, num(settings.kcalAdj) || 0));
 function nutriPlan(kgAt) {
-  const kg = kgAt || bwNow(), cm = num(settings.height), age = ageNow() || 30;
-  if (!kg || !cm) return null;
+  const kg = kgAt || bwNow(), cm = hCm(), age = ageNow() || 30;   // a height typed in metres before 22 Dec
+  if (!kg || !cm || cm < H_CM[0] || cm > H_CM[1] || kg < BW_KG[0] || kg > BW_KG[1]) return null;   // "5'11" kept as 511 cm gave 5,900 kcal
   const g = settings.gender, sex = g === "male" ? 1 : g === "female" ? 0 : stdF() ? 0 : settings.std === "m" ? 1 : 0.5;
   const sp = SPLITS[settings.split], days = Math.min(+settings.days || 3, +settings.planDays || (sp ? sp.days : 6)), mins = +settings.mins || 60, act = ACTIVITY.find(a => a[0] === settings.activity) || ACTIVITY[0];   // sessions in the picked plan, not days offered (Full body ×3 on 7 days = 3)
   const rmr = days >= 3 ? 11.936 * kg + 587.728 * cm / 100 - 8.129 * age + 191.027 * sex + 29.279 : 9.99 * kg + 6.25 * cm - 4.92 * age + 166 * sex - 161;
@@ -626,12 +667,12 @@ function nutriPlan(kgAt) {
   const teen = u18(), adj0 = Math.max(teen ? 0 : -1, { loss: -0.15, "recomp-new": -0.15, "recomp-lean": -0.05, "recomp-loss": -0.1, recomp: 0, gain: { new: 0.1, int: 0.075, adv: 0.05 }[lvl], "gain-slow": 0.05, "maint-high": 0, maintain: 0 }[goal]);   // Fuel 24A.19 (B) and 1.5
   const mwk = settings.maintWk, td = isoDay(today0()), race = adj0 < 0 && raceMaint(), mw = !!(mwk && adj0 < 0 && td >= mwk.from && td <= mwk.to) || !!race, adj = mw ? 0 : adj0;   // R9: an accepted maintenance week; TT14 W6: no deficit in the taper and race week
   const floor = Math.max(rmr, sex === 1 ? 1500 : sex === 0 ? 1200 : 1350, teen ? maint : 0);
-  const want = maint * (1 + adj) + (mw ? 0 : num(settings.kcalAdj) || 0), kcal = Math.round(Math.max(floor, want) / 10) * 10, low = floor > want;
+  const base = maint * (1 + adj), want = base + (mw ? 0 : kcalAdjOf()), kcal = Math.round(Math.max(floor, want) / 10) * 10, low = floor > want;
   const cut = adj0 < 0, bmi = kg / (cm / 100) ** 2, pkg = bmi > 30 ? 27.5 * (cm / 100) ** 2 : kg;   // very heavy: protein from a BMI 27.5 weight
   const pPer = teen ? 1.6 : Math.min(2.4, { new: 1.6, int: 1.8, adv: 2 }[lvl] + (cut ? 0.4 : 0));   // under 18: top of Fuel 24A.19 / 4.12 1.2-1.6 g/kg, from food
   const prot = Math.round(pkg * pPer), fp = [25, 30, 35].includes(+settings.fatPct) ? +settings.fatPct / 100 : (cut ? 0.25 : 0.3), fat = Math.round(Math.max(kg * (cut ? 0.5 : 0.6), kcal * fp / 9));   // Kyle 16 Dec: fat share is his pick within Fuel Part 8 (25-35%)
   const carb = Math.max(0, Math.round((kcal - prot * 4 - fat * 9) / 4));
-  return { race, kg, rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), cardio: Math.round(cardio), act, goal, adj, kcal, days, low, want: Math.round(want / 10) * 10, prot, fat, carb, mw, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, u18: teen, teen: teen && (fl || low), eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
+  return { race, kg, base, floor: Math.round(floor), rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), cardio: Math.round(cardio), act, goal, adj, kcal, days, low, want: Math.round(want / 10) * 10, prot, fat, carb, mw, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, u18: teen, teen: teen && (fl || low), eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
 }
 const NGOAL = { loss: "Lose fat: 15% under maintenance", "recomp-new": "Build muscle and lose fat: 15% under (new to lifting, set from your height and weight)", "recomp-lean": "Build muscle and lose fat: 5% under (new to lifting, set from your height and weight)", "recomp-loss": "Build muscle and lose fat: 10% under", recomp: "Build muscle and lose fat: at maintenance (trained)", gain: "Build muscle: a small surplus", "gain-slow": "Get stronger: 5% over", "maint-high": "At maintenance: muscle builds without a surplus, set from your height and weight", maintain: "Maintenance" };
 // put the worked-out numbers in the cached targets now, and in the sheet when they changed
@@ -1360,6 +1401,14 @@ const stepper = (dn, up, label) => `<div class="wk"><button type="button" data-a
 const segs = (tab, cur, items) => `<div class="seg" role="tablist">${items.map(([k, l]) => `<a href="#${tab}/${k}" role="tab" class="${k === cur ? "on" : ""}">${l}</a>`).join("")}</div>`;
 let subRoute = "";
 /* ================= TODAY ================= */
+/* body weight the app accepts, in kg (Me, Today, setup): 25-350 kg covers the extreme bodies the app is tested with */
+const BW_KG = [25, 350];
+/* food boxes: a value out of these ranges is a typo ("2147483648", "-500") and is not saved [EXTRAPOLATION: limits
+   set well past any real day]. Every other number box takes 0 or more unless the field is signed. */
+const DAY_RANGE = { I: [BW_KG[0], BW_KG[1], "kg"], K: [0, 20000, "kcal"], L: [0, 1500, "g"], M: [0, 3000, "g"], N: [0, 1000, "g"], O: [0, 300, "g"], P: [0, 30, "L"], Q: [0, 3000, "mg"] };
+const F_ALL = () => Object.values(F).flat();
+// an error in a box's note line ("Use 0 to 20,000 kcal") gives way to the note it replaced ("Target: 2,980") once the value is good
+const fxKeep = fx => { if (fx && fx.dataset.t0 == null) fx.dataset.t0 = fx.textContent; }, fxBack = fx => { if (fx && fx.dataset.t0 != null) { fx.textContent = fx.dataset.t0; delete fx.dataset.t0; } };
 const F = {
   morning: [
     ["Body"], ["I","Weight","kg, morning, after the toilet","num",{auto:"J",autoL:"7-day avg"}],
@@ -5154,7 +5203,7 @@ function viewMe() {
   const src = settings.source, wh = WEAR_HOW[src], hid = (settings.hideF || []).length, skin = (SKINS[settings.skin || "nut"] || ["Nut"])[0];
   let h = meSec("profile", esc(settings.name || "Name, body, goals"), `
     <div class="f" data-k="name"><label for="pName">Name</label><input id="pName" type="text" class="txt" data-set="name" maxlength="60" autocomplete="name" value="${esc(settings.name)}"></div>
-    <div class="f" data-k="height tall"><label for="pH">Height<span class="u">cm</span></label><input id="pH" inputmode="numeric" data-set="height" value="${esc(settings.height)}"></div>
+    <div class="f" data-k="height tall"><label for="pH">Height<span class="u">${settings.units?.h === "ftin" ? "ft and in" : "cm"}</span></label><input id="pH" inputmode="${settings.units?.h === "ftin" ? "text" : "numeric"}" data-set="height" value="${esc(hShow())}"></div>
     <div class="f" data-k="age years old birthday birth date"><label for="pAge">Birth date<span class="u">${ageNow() ? "age " + ageNow() : ""}</span></label><input id="pAge" type="date" data-set="dob" value="${esc(settings.dob || "")}" max="${isoOf(today0())}"></div>
     ${calmMode() ? "" : `<div class="f wide" data-k="units weight kg lb pounds stone stones"><label>Weight unit<span class="u">Body weight on every page. Loads on Train stay in the unit of each machine.</span></label><div class="chips eq" style="--n:3">${[["kg", "kg"], ["lb", "lb"], ["st", "st and lb"]].map(([v, l]) => `<button type="button" data-act="wunit" data-v="${v}" class="${wUnit() === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
     ${calmMode() ? "" : `<div class="f" data-k="bodyweight weight scale"><label for="pW">Weight today<span class="u">${wUnit() === "st" ? "st and lb" : bwU()} · goes in today's log</span></label><input id="pW" inputmode="${wUnit() === "st" ? "text" : "decimal"}" data-act="bwnow" value="${esc(bwIn(todayWeight()))}" placeholder="${esc(bwIn(bwNow()) || "–")}"></div>
@@ -5692,10 +5741,14 @@ document.addEventListener("click", async ev => {
     if (k === "theme") themeFx(b, go); else go();
     return; }
   if ((act === "cal-" || act === "cal+") && nutriAuto()) {   // worked-out calories: keep the change as an offset, so it survives the next re-calculation
-    settings.kcalAdj = (num(settings.kcalAdj) || 0) + (act === "cal+" ? 50 : -50); saveSettings(); nutriApply(); render(); return;
+    const n = nutriPlan(), a0 = kcalAdjOf(), lo = n ? Math.max(-KADJ, Math.ceil((n.floor - n.base) / 50) * 50) : -KADJ;
+    const a = act === "cal+" ? Math.min(KADJ, Math.max(a0, lo) + 50) : a0 <= lo ? a0 : Math.max(lo, a0 - 50);   // lo: the lowest offset that still moves the target
+    if (a === a0) { nope(b); return; }
+    settings.kcalAdj = a; saveSettings(); nutriApply(); render(); return;
   }
   if (act === "cal-" || act === "cal+") {
-    const r = tgtRow("Calorie target, now"); const cur = num(tgt("Calorie target, now")) || 2300; const nv = cur + (act === "cal+" ? 50 : -50);
+    const r = tgtRow("Calorie target, now"); const cur = num(tgt("Calorie target, now")) || 2300, lo = nutriPlan()?.floor || 1200, step = cur + (act === "cal+" ? 50 : -50), nv = act === "cal-" ? (cur <= lo ? cur : Math.max(lo, step)) : (cur >= 10000 ? cur : Math.min(10000, step));   // your own calories: − stops at the lowest target, + at 10,000; a value already past either is left alone
+    if (nv === cur) { nope(b); return; }
     D.targets[r - 1][1] = String(nv); ls.set("gl.cache", D); $("calV").textContent = nv;
     clearTimeout(viewMe.t); viewMe.t = setTimeout(async () => { if (await enqueue([{ range: `Targets!B${r}`, values: [[nv]] }])) refresh(false); }, 700);
     return;
@@ -6452,10 +6505,12 @@ document.addEventListener("change", async ev => {
   }
   if (el.dataset.wu || el.dataset.ws) {   // SG1: body weight in lb, or st and lb -> kg in the sheet
     const fEl = el.closest(".f"), fx = fEl.querySelector(".fx"), q = k => (fEl.querySelector(`[data-ws=${k}]`) || {}).value?.trim() ?? "";
-    if (el.dataset.wu && el.value.trim() !== "" && num(el.value.trim()) == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Numbers only"; return; }
-    const lbs = el.dataset.wu ? (el.value.trim() === "" ? null : num(el.value.trim())) : (q("st") === "" && q("lb") === "" ? null : (num(q("st") || "0") ?? NaN) * 14 + (num(q("lb") || "0") ?? NaN));
-    if (lbs != null && !(lbs > 0 && lbs < 1000)) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Numbers only"; return; }
-    fEl.classList.remove("bad"); fx.classList.remove("bad"); const v = lbs == null ? "" : String(Math.round(lbs * LB * 100) / 100);
+    const bad = t => { fEl.classList.add("bad"); fx.classList.add("bad"); fxKeep(fx); fx.textContent = t; };
+    const p = el.dataset.wu && el.value.trim() !== "" ? numIn(el.value) : null; if (el.dataset.wu && el.value.trim() !== "" && !p) { bad("Numbers only"); return; }
+    const pq = k => q(k) === "" ? 0 : numIn(q(k))?.v ?? NaN;
+    const lbs = el.dataset.wu ? (p ? (p.u === "kg" ? p.v / LB : p.u === "st" ? p.v * 14 : p.v) : null) : (q("st") === "" && q("lb") === "" ? null : pq("st") * 14 + pq("lb"));
+    if (lbs != null && !(lbs * LB >= BW_KG[0] && lbs * LB <= BW_KG[1])) { bad(isNaN(lbs) ? "Numbers only" : `Use ${Math.ceil(BW_KG[0] / LB)} to ${Math.floor(BW_KG[1] / LB)} lb`); return; }
+    fEl.classList.remove("bad"); fx.classList.remove("bad"); fxBack(fx); const v = lbs == null ? "" : String(Math.round(lbs * LB * 100) / 100);
     if (String(dval(tDay, "I")) !== v) { moGoalHit(fEl, "I", dval(tDay, "I"), v); queueCell("I", v, fEl); } return;
   }
   // today fields
@@ -6463,13 +6518,25 @@ document.addEventListener("change", async ev => {
     const fEl = el.closest(".f"), type = el.dataset.type; let v = el.value.trim();
     const fx = fEl.querySelector(".fx");
     if (type === "hours") { const h2 = hoursIn(v); if (h2 == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Use 8:18 or 8.3"; return; } v = h2; }
-    else if (type === "num" || type === "int") { if (v !== "" && num(v) == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Numbers only"; return; } if (v !== "") v = String(type === "int" ? intN(v) : num(v)); }
-    fx.classList.remove("bad"); fEl.classList.remove("bad");
+    else if (type === "num" || type === "int") { const c = el.dataset.col, p = v === "" ? null : numIn(v, type === "int"), bad = t => { fEl.classList.add("bad"); fx.classList.add("bad"); fxKeep(fx); fx.textContent = t; };
+      if (v !== "" && !p) { bad("Numbers only"); return; }
+      if (p) { let n = p.v; if (c === "I") n = p.u === "lb" ? n * LB : p.u === "st" ? n * 14 * LB : n;   // "176 lb" typed in a kg box
+        if (p.u === "ml" && c === "P" || p.u === "kg" && /^[LMNO]$/.test(c) || p.u === "g" && c === "Q") n = p.u === "ml" ? n / 1000 : n * 1000;   // "500 ml" water, "0.2 g" caffeine
+        if (type === "num" && DAY_RANGE[c] && n > DAY_RANGE[c][1] && /^\d{1,3},\d{3}$/.test(v.replace(/[^\d,]/g, ""))) n = +v.replace(/[^\d,]/g, "").replace(",", ".");   // "1,500" L or "72,500" kg = a decimal comma
+        const rg = DAY_RANGE[c], signed = (F_ALL().find(f => f[0] === c)?.[4] || {}).signed;
+        if (rg && (n < rg[0] || n > rg[1])) { bad(`Use ${rg[0].toLocaleString("en-GB")} to ${rg[1].toLocaleString("en-GB")}${rg[2] ? " " + rg[2] : ""}`); return; }
+        if (n < 0 && !signed) { bad("Use 0 or more"); return; }
+        v = String(type === "int" ? Math.round(n) : Math.round(n * 100) / 100); } }
+    fx.classList.remove("bad"); fEl.classList.remove("bad"); fxBack(fx);
     const zz = el.dataset.col === "Z" || el.dataset.col === "AA";
     if (String(dval(tDay, el.dataset.col)) === v && !(el.dataset.col in pending)) { if (zz) sleepAuto(tDay); return; }   // times typed before this rule: re-entering them fills the boxes
     moGoalHit(fEl, el.dataset.col, dval(tDay, el.dataset.col), v); queueCell(el.dataset.col, v, fEl); if (zz) sleepAuto(tDay); return;
   }
   // me
+  if (el.dataset.set === "height") {   // "1.80", "5'11" or "18000" was saved as typed and gave targets from 0 to 160,000 kcal
+    if (!el.value.trim()) { el.closest(".f").querySelector(".err")?.remove(); settings.height = ""; saveSettings(); el.value = ""; render(); return; }   // an empty box clears the height
+    const cm = hIn(el.value); if (cm == null) { if (el.value.trim()) flash(el.closest(".f"), `Use ${H_CM[0]}-${H_CM[1]} cm, or feet and inches such as 5' 11"`); el.value = hShow(); return; }
+    el.closest(".f").querySelector(".err")?.remove(); settings.height = String(cm); saveSettings(); el.value = hShow(); if (nutriApply()) render(); return; }
   if (el.dataset.set === "coach" || el.dataset.set === "coachOwn") { settings[el.dataset.set] = coachCode(el.value); saveSettings(); render(); demoLibLoad(true); return; }
   if (el.dataset.set === "dob") { const v = el.value, a = ageAt(v), why = !v ? "" : new Date(v + "T00:00:00") > today0() ? "That date is in the future." : a < AGE_MIN ? `That gives an age of ${a}. The app is for ages ${AGE_MIN} and up.` : a > 110 ? "Check the year: that gives an age over 110." : "";
     if (why) { el.value = settings.dob || ""; meMsg(el, why); return; } meMsg(el, ""); }   // a date that gives under 13 is not kept, and the reason shows
@@ -6484,7 +6551,7 @@ document.addEventListener("change", async ev => {
     if (el.dataset.set === "dob") ageGate();
     if (el.dataset.set === "dob" && u18() && (settings.goals || []).includes("fatloss")) { settings.goals = settings.goals.filter(g => g !== "fatloss"); if (!settings.goals.length) settings.goals = ["fitness"]; }   // under 18: no fat-loss goal (Fuel 24A.19)
     saveSettings(); if (el.dataset.set === "sheetId") refresh(true); if (el.dataset.set === "dob") { nutriApply(); render(); return; } if (el.dataset.set === "height" && nutriApply()) render(); return; }
-  if (el.dataset.act === "bwnow") { const v = bwFromIn(el.value); if (v == null || v < 25 || v > 350) { if (el.value.trim()) nope(el); return; } setTodayWeight(v); if (nutriApply()) render(); return; }
+  if (el.dataset.act === "bwnow") { const v = bwFromIn(el.value); if (v == null || v < BW_KG[0] || v > BW_KG[1]) { if (el.value.trim()) nope(el); return; } setTodayWeight(v); if (nutriApply()) render(); return; }
   if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; const se = startDateErr(el.value); if (se) { flash(el.closest(".f") || el, se); el.value = tgt("Week 1 start"); return; } D.targets[r - 1][1] = el.value; digest(); if (await enqueue([{ range: `Targets!B${r}`, values: [[el.value]] }])) refresh(false); return; }
   if (el.dataset.act === "rnote") { const r = WR0 + pWeek; enqueue([{ range: `'Weekly Review'!BP${r}`, values: [[textSafe(el.value.trim())]] }]); return; }
   // train
@@ -7510,7 +7577,7 @@ function showOnboarding() {
   const g = settings.gender || "", base = g === "female" ? [164, 65] : g === "male" ? [178, 80] : [171, 72];
   const tw = num(D ? tgt("Current bodyweight") : "");
   ob = { step: 0, dir: 1, name: settings.name || "", gender: g, std: settings.std || "",
-    hcm: num(settings.height) || base[0], hu: settings.units?.h || (us ? "ftin" : "cm"),
+    hcm: hCm() || base[0], hu: settings.units?.h || (us ? "ftin" : "cm"),
     wkg: tw || base[1], wu: settings.units?.w || (us ? "lb" : "kg"), wTouched: false,
     goals: [...(settings.goals || [])], styles: (settings.styles || []).filter(styleOf), cardio: null, skin: settings.skin || "nut",
     prio: (settings.priority || []).filter(m => OB_MUSCLES.includes(m)).concat(OB_MUSCLES.filter(m => !(settings.priority || []).includes(m))),
@@ -7699,9 +7766,9 @@ function obPage() {
     return `${st(0, `<h1>When were you born?</h1>`)}${st(1, `<div class="obread num" id="obRead">${ob.age}</div>${wheels([["bd", obRange(1, 31, 1), d, "day"], ["bm", obRange(1, 12, 1), m, "month"], ["by", obRange(Y - 90, Y - AGE_MIN, 1), y, "year"]])}`)}${st(2, `<p class="obnote" id="obYoung" ${ob.age >= AGE_MIN ? "hidden" : ""}>Gym Nut is for people aged 13 and over.</p>` + obGuardHtml())}
     ${st(2, `<p class="obnote">The law sets extra rules for under-18s, and your age is part of your calorie target, so we ask your birth date. Nobody else sees it.</p>`)}`; }
   if (k === "height") return `${st(0, `<h1>How tall are you?</h1>`)}${st(1, `<div class="obseg obunit" data-obu="hu">${[["cm", "cm"], ["ftin", "ft / in"]].map(([v, l]) => `<button type="button" class="${ob.hu === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}
-    ${st(2, `<div class="obread num" id="obRead">${hLabel(ob.hcm, ob.hu)}</div>${ob.hu === "cm" ? wheels([["hcm", obRange(120, 230, 1), Math.round(ob.hcm), "cm"]]) : (([f, i]) => wheels([["hft", obRange(4, 7, 1), f, "ft"], ["hin", obRange(0, 11, 1), i, "in"]]))(cmToFtIn(ob.hcm))}`)}`;
+    ${st(2, `<div class="obread num" id="obRead">${hLabel(ob.hcm, ob.hu)}</div>${ob.hu === "cm" ? wheels([["hcm", obRange(H_CM[0], H_CM[1], 1), Math.round(ob.hcm), "cm"]]) : (([f, i]) => wheels([["hft", obRange(3, 8, 1), f, "ft"], ["hin", obRange(0, 11, 1), i, "in"]]))(cmToFtIn(ob.hcm))}`)}`;
   if (k === "weight") return `${st(0, `<h1>What do you weigh?</h1>`)}${st(1, `<div class="obseg obunit" data-obu="wu">${[["kg", "kg"], ["lb", "lb"], ["st", "st / lb"]].map(([v, l]) => `<button type="button" class="${ob.wu === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}
-    ${st(2, `<div class="obread num" id="obRead">${wLabel(ob.wkg, ob.wu)}</div>${ob.wu === "kg" ? wheels([["wkg", obRange(35, 250, 0.5), Math.round(ob.wkg * 2) / 2, "kg"]]) : ob.wu === "lb" ? wheels([["wlb", obRange(78, 551, 1), Math.round(ob.wkg / 0.45359237), "lb"]]) : (([s, l]) => wheels([["wst", obRange(5, 39, 1), s, "st"], ["wsl", obRange(0, 13, 1), l, "lb"]]))(kgToStLb(ob.wkg))}`)}
+    ${st(2, `<div class="obread num" id="obRead">${wLabel(ob.wkg, ob.wu)}</div>${ob.wu === "kg" ? wheels([["wkg", obRange(BW_KG[0], BW_KG[1], 0.5), Math.round(ob.wkg * 2) / 2, "kg"]]) : ob.wu === "lb" ? wheels([["wlb", obRange(56, 771, 1), Math.round(ob.wkg / 0.45359237), "lb"]]) : (([s, l]) => wheels([["wst", obRange(4, 55, 1), s, "st"], ["wsl", obRange(0, 13, 1), l, "lb"]]))(kgToStLb(ob.wkg))}`)}
     ${st(3, `<p class="obnote">It sets your strength score and food targets. Log it each morning to see the trend.</p>`)}`;
   if (k === "act") return `${st(0, `<h1>How active are you outside the gym?</h1>`)}${st(1, `<p class="oblead">Your work and walking are part of your calorie target.</p>`)}
     ${st(2, `<div class="oblist" data-obact="1">${OB_ACT.map(([v, l, d]) => `<button type="button" class="obopt two ${ob.act === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
@@ -7798,10 +7865,10 @@ function obWheel(id, v) {
     ob.dob = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`; v = ageAt(ob.dob); const yg = $("obYoung"); if (yg) yg.hidden = v >= AGE_MIN; }
   if (id === "age" || id === "bd" || id === "bm" || id === "by") { ob.age = v; const r = $("obRead"); if (r) r.textContent = v; const g = $("obGuard"); if (g) g.hidden = v >= AGE_ADULT; obFoot(); return; }
   if (id === "hcm") ob.hcm = v;
-  else if (id === "hft" || id === "hin") { const t = Math.min(90, g("hft") * 12 + g("hin")); ob.hcm = t * 2.54; obSnap("hft", "hin", t, 12); }   // 7′ 6″ = the 230 cm top of the cm wheel
+  else if (id === "hft" || id === "hin") { const t = Math.max(40, Math.min(98, g("hft") * 12 + g("hin"))); ob.hcm = t * 2.54; obSnap("hft", "hin", t, 12); }   // 3′ 4″ to 8′ 2″ = the 100-250 cm of the cm wheel (H_CM)
   else { ob.wTouched = true;
     if (id === "wkg") ob.wkg = v; else if (id === "wlb") ob.wkg = v * 0.45359237;
-    else { const t = Math.max(78, Math.min(551, g("wst") * 14 + g("wsl"))); ob.wkg = t * 0.45359237; obSnap("wst", "wsl", t, 14); } }   // 78 to 551 lb = the 35 to 250 kg of the kg wheel
+    else { const t = Math.max(56, Math.min(771, g("wst") * 14 + g("wsl"))); ob.wkg = t * 0.45359237; obSnap("wst", "wsl", t, 14); } }   // 56 to 771 lb = the 25 to 350 kg of the kg wheel (BW_KG)
   const r = $("obRead"); if (r) r.textContent = OB[ob.step] === "height" ? hLabel(ob.hcm, ob.hu) : wLabel(ob.wkg, ob.wu);
 }
 function obSnap(a, b, t, n, go = 0) {   // a clamped two-wheel answer (ft/in, st/lb): turn the wheels back to it, so they agree with the readout

@@ -51,8 +51,8 @@ function obpInstall() {
 const obpOpts = (key, list, cur) => `<div class="op-opts">${list.map(([v, l, d]) => `<button type="button" class="op-opt ${String(cur) === String(v) ? "on" : ""}" data-pk="${key}" data-v="${v}" aria-pressed="${String(cur) === String(v)}"><b>${l}</b>${d ? `<span>${d}</span>` : ""}</button>`).join("")}</div>`;
 const obpSeg = (key, list, cur) => `<span class="op-seg" data-pseg="${key}">${list.map(([v, l]) => `<button type="button" data-v="${v}" class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}">${l}</button>`).join("")}<i class="op-pill"></i></span>`;
 const obpNum = (id, val, lo, hi, step, u, lab) => `<label class="op-tn"><input type="number" inputmode="${step < 1 ? "decimal" : "numeric"}" data-tn="${id}" min="${lo}" max="${hi}" step="${step}" value="${val}" aria-label="${lab}"><i>${u}</i></label>`;
-const obpH = () => G.ob.hu === "cm" ? obpNum("cm", Math.round(G.ob.hcm), 120, 230, 1, "cm", "Height in cm") : (([a, b]) => obpNum("ft", a, 4, 7, 1, "ft", "Height, feet") + obpNum("in", b, 0, 11, 1, "in", "Height, inches"))(obpFtIn(G.ob.hcm));
-const obpW = () => G.ob.wu === "kg" ? obpNum("kg", Math.round(G.ob.wkg * 10) / 10, 35, 250, 0.1, "kg", "Weight in kg") : G.ob.wu === "lb" ? obpNum("lb", Math.round(G.ob.wkg / 0.45359237), 78, 551, 1, "lb", "Weight in pounds") : (([a, b]) => obpNum("st", a, 5, 39, 1, "st", "Weight, stone") + obpNum("sl", b, 0, 13, 1, "lb", "Weight, pounds"))(obpStLb(G.ob.wkg));
+const obpH = () => G.ob.hu === "cm" ? obpNum("cm", Math.round(G.ob.hcm), 100, 250, 1, "cm", "Height in cm") : (([a, b]) => obpNum("ft", a, 3, 8, 1, "ft", "Height, feet") + obpNum("in", b, 0, 11, 1, "in", "Height, inches"))(obpFtIn(G.ob.hcm));
+const obpW = () => G.ob.wu === "kg" ? obpNum("kg", Math.round(G.ob.wkg * 10) / 10, 25, 350, 0.1, "kg", "Weight in kg") : G.ob.wu === "lb" ? obpNum("lb", Math.round(G.ob.wkg / 0.45359237), 56, 771, 1, "lb", "Weight in pounds") : (([a, b]) => obpNum("st", a, 4, 55, 1, "st", "Weight, stone") + obpNum("sl", b, 0, 13, 1, "lb", "Weight, pounds"))(obpStLb(G.ob.wkg));
 const obpWhy = (t, p, x) => `<div class="op-why ${x || ""}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><b>${t}</b><p>${p}</p></div>`;
 const obpStrip = id => { const sp = SPLITS[id], use = G.ob.wdays.slice(0, sp.days); return `<div class="op-strip">${"MTWTFSS".split("").map((l, n) => { const at = use.indexOf(n); return `<i class="${at >= 0 ? "on" : ""}">${at >= 0 ? sp.code[at] : l}</i>`; }).join("")}</div>`; };
 const obpRecs = () => splitRecs(G.ob.exp, G.ob.wdays.length, G.ob.mins, G.ob.prio);
@@ -176,8 +176,8 @@ function obpRefresh(pg) {
   const q = id => pg.querySelector("#" + id);
   if (q("obpGuard")) q("obpGuard").hidden = G.ob.age >= AGE_ADULT;
   const am = q("obpAgeMsg"), ai = pg.querySelector("[data-tn=bd]"); if (am && ai) { const b = ai.closest(".op-tns"); am.hidden = !b.classList.contains("bad"); am.textContent = b.dataset.why === "young" ? `You must be ${AGE_MIN} or older to use the app.` : "Enter a real date: day, month number and year."; }
-  const bm = q("obpBodyMsg"); if (bm) { const t = [q("obpH").classList.contains("bad") && (G.ob.hu === "cm" ? "Enter a height from 120 to 230 cm." : "Enter a height from 4′ 0″ to 7′ 6″."),
-    q("obpW").classList.contains("bad") && { kg: "Enter a weight from 35 to 250 kg.", lb: "Enter a weight from 78 to 551 lb.", st: "Enter a weight from 5 st 8 lb to 39 st 5 lb." }[G.ob.wu]].filter(Boolean).join(" "); bm.hidden = !t; bm.textContent = t; }
+  const bm = q("obpBodyMsg"); if (bm) { const t = [q("obpH").classList.contains("bad") && (G.ob.hu === "cm" ? "Enter a height from 100 to 250 cm." : "Enter a height from 3′ 4″ to 8′ 2″."),
+    q("obpW").classList.contains("bad") && { kg: "Enter a weight from 25 to 350 kg.", lb: "Enter a weight from 56 to 771 lb.", st: "Enter a weight from 4 st 0 lb to 55 st 1 lb." }[G.ob.wu]].filter(Boolean).join(" "); bm.hidden = !t; bm.textContent = t; }
   if (q("obpStd")) q("obpStd").hidden = !G.ob.gender || ["male", "female"].includes(G.ob.gender);
   if (q("obpSched")) q("obpSched").textContent = obpSched();
   if (q("obpWhyB")) q("obpWhyB").innerHTML = obpBody();
@@ -206,9 +206,9 @@ function obpWire(pg) {
   const wo = pg.querySelector("#obpWearO"); if (wo) wo.addEventListener("input", () => { G.ob.wearOther = wo.value; obpWearTip(pg); });
   pg.addEventListener("input", e => { const i = e.target.closest("[data-tn]"); if (!i) return; const box = i.closest(".op-tns");
     const ids = [...box.querySelectorAll("[data-tn]")].map(x => x.dataset.tn), v = ids.map(id => { const el = box.querySelector(`[data-tn="${id}"]`), x = parseFloat(el.value); return isFinite(x) && x >= +el.min && x <= +el.max && (!["bd", "bm", "by"].includes(id) || x % 1 === 0) ? x : null; });
-    // the answer in cm or kg; the phone wheels' limits (120-230 cm, 35-250 kg) hold in every unit, so 7′ 11″ or 5 st 0 lb is refused
+    // the answer in cm or kg; the phone wheels' limits (100-250 cm, 25-350 kg) hold in every unit, so 8′ 6″ or 3 st 0 lb is refused
     let f = ids[0], val = v.includes(null) ? null : f === "bd" ? obpDob(v) : f === "ft" ? (v[0] * 12 + v[1]) * 2.54 : f === "lb" ? v[0] * 0.45359237 : f === "st" ? (v[0] * 14 + v[1]) * 0.45359237 : v[0],
-      lim = { bd: [AGE_MIN, 110], cm: [120, 230], ft: [120, 230], kg: [35, 250], lb: [35, 250], st: [35, 250] }[f], bad = val == null || (lim && (val < lim[0] || val > lim[1]));
+      lim = { bd: [AGE_MIN, 110], cm: [100, 250], ft: [100, 250], kg: [25, 350], lb: [25, 350], st: [25, 350] }[f], bad = val == null || (lim && (val < lim[0] || val > lim[1]));
     box.classList.toggle("bad", !!bad); box.dataset.why = f === "bd" && val != null && val < AGE_MIN ? "young" : ""; if (bad) return obpRefresh(pg);
     if (f === "bd") { G.ob.age = val; G.ob.dob = obpDob.iso; } else if (f === "cm" || f === "ft") G.ob.hcm = val; else { G.ob.wTouched = true; G.ob.wkg = val; }
     obpRefresh(pg); });
