@@ -303,7 +303,7 @@ let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a l
 // control characters are gone ("\u0001=IMAGE(...)") is kept as text; the app's own formulas hold no control characters.
 const CELL_MAX = 50000, cellSafe = v => { if (typeof v !== "string") return v; const c = v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ""); return (c === v ? c : textSafe(c)).slice(0, CELL_MAX); };
 const dataSafe = data => (Array.isArray(data) ? data : []).map(d => d && Array.isArray(d.values) ? Object.assign({}, d, { values: d.values.map(r => Array.isArray(r) ? r.map(cellSafe) : r) }) : d);
-function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); queue.push({ data, t: Date.now(), k: { ...rowKeys(data), ...(ren?.k) }, id: qid(), ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush(); }
+function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); const id = qid(); queue.push({ data, t: Date.now(), k: { ...rowKeys(data), ...(ren?.k) }, id, ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush().then(ok => ok || !queue.some(q => q.id === id)); }
 /* SH4: a phone with no free storage cannot keep the write queue. The app said "On this phone" while the change was only in
    memory, so closing the app lost it. Now the banner says so until the queue is kept again or sent. */
 let qFull = false;
@@ -401,7 +401,7 @@ function flush() {
       const first = queue[0];
       try { if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
-      try { if (await setFresh(q0) !== "skip") await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: Date.now() }); setSent(q0); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
+      try { if (await setFresh(q0) === "later") continue; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: Date.now() }); setSent(q0); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
       catch (e) { queue.forEach(q => qChecked.delete(q));
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
           if (g !== null) { q0.grew = 1; qKeep(); } if (g && queue.includes(q0)) continue; }
@@ -3466,8 +3466,7 @@ function setMerge(v) {
 function setSyncSoon() { if (setTab === undefined || !featOn("settingsSync")) return; clearTimeout(setSyncT); setSyncT = setTimeout(setSync, 1500); }
 async function setSync(force) {
   if (setTab === undefined || !settings.sheetId || CV()) return;
-  if (!setStamp() && !force && !setOwed) return;
-  setOwed = false;
+  if (!setStamp() && !force) return;
   if (setTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "App settings", gridProperties: { rowCount: 300, columnCount: 5, frozenRowCount: 1 } } } }] }); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) return; }
     setTab = true; enqueue([{ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [LAYOUT_V]] }]); }
   enqueueOnce(setRows());
@@ -3475,7 +3474,7 @@ async function setSync(force) {
 /* SH12: a settings write holds every setting, so an older copy (another phone changed one since, or this write waited for a
    signal or a sign-in) put the newer values back. The tab is read just before the write goes, and the newer change wins per key. */
 let setReadAt = 0;   // when the app opened on a sheet that did not change since the last load: a write right after it needs no read
-const setSeenT = {}; let setSeen = false, setOwed = false;   // setOwed: a settings write was held back (its read got no answer) and is still to send. setSeenT: the stamp each setting had in the sheet when this phone last read it (a setting not in the sheet then: 0)
+const setSeenT = {}; let setSeen = false;   // setSeenT: the stamp each setting had in the sheet when this phone last read it (a setting not in the sheet then: 0)
 function setSent(q) {   // a settings write is in the sheet: its stamps are what the sheet holds now
   for (const w of Array.isArray(q.data) ? q.data : []) if (w && /^'App settings'!A2/.test(w.range)) { for (const r of w.values || []) if (r && r[0]) setSeenT[r[0]] = +String(r[2]).replace(/^'/, "") || 0; setSeen = true; }
 }
@@ -3484,9 +3483,10 @@ async function setFresh(q) {
   const rest = q.data.filter(w => !(w && /^'App settings'!A/.test(w.range)));
   try { const [v] = await Promise.race([getRanges(["'App settings'!A2:C300"]), new Promise((_, no) => setTimeout(no, 8000))]); setStamp(); setMerge(v); }
   catch (e) { if (e && e.code === "http" && e.status === 400) return;   // the tab is not there yet: nothing to merge
-    // no answer to the read: this copy of the settings may be older than the sheet's, so a settings-only write is not sent now and goes with the next sync.
-    // A write that also holds other cells (the one-time move of session times with its done flag) must stay one write, so it goes as it is, as before this fix
-    if (rest.length) return; q.data = []; setOwed = true; setTimeout(() => setSync(), 15000); return "skip"; }
+    if (rest.length) return;
+    const settingsOnly = x => Array.isArray(x.data) && x.data.length > 0 && x.data.every(w => w && /^'App settings'!A/.test(w.range));
+    if (!(e && e.code === "auth") && queue.some(x => !settingsOnly(x))) { queue.sort((a, b) => settingsOnly(a) - settingsOnly(b)); qKeep(); return "later"; }
+    throw e && e.code && e.code !== "http" ? e : { code: "offline" }; }
   q.data = rest.concat(setRows());
 }
 function setRows() {   // the whole App settings tab as writes
