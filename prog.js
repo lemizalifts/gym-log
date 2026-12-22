@@ -4,7 +4,7 @@
    its own names in G: constants and functions as they are, and app.js `let` values as getters (G.D, G.rows, G.plLift ...),
    so a value app.js changes later is read fresh. Write new Progress code here only if it uses no new app.js name,
    or add that name to progLoad in app.js. */
-window.GN_PROG_V = "1.283.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PROG_V = "1.283.7";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PROG = G => {
 "use strict";
 const { BENCH_TNG, COMP_LV, DAYI, dayOff, wkDayNames, illDay, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit } = G;
@@ -90,7 +90,7 @@ function riCards(w) {
       `<div class="ripain${fig ? "" : " nofig"}">${fig}<div><b>${head}</b><ul>${hits.map(h => `<li>${esc(h.n)} on ${h.day}: pain ${h.v} of 10${h.loc ? ", " + esc((PAINLOC[h.loc] || h.loc).toLowerCase()) + (h.sd ? " " + side[h.sd] : "") : ""}</li>`).join("")}${jp != null && hits.length ? `<li>Worst joint pain at check-out: ${jp} of 10 on ${jd}</li>` : ""}</ul>${hits.some(h => h.v >= 4) ? `<p class="rif">Next time, the coach holds the load on a lift with pain 4 or more, or offers its first alternative.</p>` : ""}</div></div>`); });
   // RI7 deload check (the R7 signs)
   safe(7, () => { const cut = goalMode() === "cut", i = rvEndIdx(w), lifts = liftTrend(w, cut ? 0.05 : 0.025), sup = r7Support(i); let chk = 0; for (let k = i - 13; k <= i; k++) if (k >= 0 && num(dval(k, "AZ")) != null) chk++;
-    const s1 = lifts.length >= 2, s2 = sup >= 7, met = s1 + s2, sug = deloadSug(w), nxt = [9, ...(settings.deloadW || [])].filter(v => v > w).sort((a, b) => a - b)[0];
+    const s1 = lifts.length >= 2, s2 = sup >= 7, met = s1 + s2, sug = deloadSug(w), nxt = [...Array(Math.max(0, ...G.rows.map(x => x.week)))].map((_, k) => k + 1).filter(v => v > w && isDl(v))[0];
     const arc = met / 2, ang = Math.PI * (1 - arc), ex = 100 + 80 * Math.cos(ang), ey = 100 - 80 * Math.sin(ang);
     return riCard(7, "Deload check", "A deload is suggested when 2 signs show together.", `<div class="rigauge"><svg viewBox="0 0 200 110" role="img" aria-label="${met} of 2 signs"><path d="M20 100 A80 80 0 0 1 180 100" fill="none" class="ritrk" stroke-width="16"/>${met ? `<path d="M20 100 A80 80 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" class="rilin" stroke-width="16"/>` : ""}<text x="100" y="92" text-anchor="middle" font-size="30" font-weight="700">${met}</text><text x="100" y="108" text-anchor="middle" font-size="10" class="rimt">of 2 signs</text></svg>
       <div><ul class="richk"><li class="${s1 ? "on" : ""}">Lifts down ${cut ? "5" : "2.5"}% or more: ${lifts.length} (2 needed)</li><li class="${s2 ? "on" : ""}">Low readiness or short sleep: ${sup} of 14 days (7 needed)</li><li class="${chk >= 10 ? "on" : ""}">Readiness check-ins: ${chk} of 14 days (10 needed)</li></ul>

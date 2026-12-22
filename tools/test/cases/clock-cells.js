@@ -55,4 +55,12 @@ const ahead = async () => { const REAL = "2027-03-24T12:00:00Z", D = block("2027
   const gy = S.tabs.Gyms, row = gy.rows.find(x => x && x[1] === "B name"); row[6] = "24/03/2099"; await a.page.evaluate(() => { const s = JSON.parse(localStorage["gl.settings"]); s.gyms[0].upd = "24/03/2099"; localStorage["gl.settings"] = JSON.stringify(s); });
   await a.page.reload(); await a.page.waitForTimeout(3000); await put(a, 11000, "C name"); check("a broken date in the Gyms tab: the next change gets a real date again", /^2027-/.test((gy.rows.find(x => x && x[1] === "C name") || [])[6] || ""), gy.rows);
   await a.browser.close(); await b.browser.close(); };
-(async () => { await Promise.all([ahead(), change("2027-10-04", "2027-10-31", "en-GB"), change("2027-03-01", "2027-03-28", "en-GB-u-hc-h12"), cheat()]); })();
+// SH12 + T56: phone B is open and has not read phone A's change (A's clock is 10 years ahead); B changes the same setting
+const aheadUnread = async () => { const REAL = "2027-03-24T12:00:00Z", D = block("2027-03-01", "2027-03-23"), S = F.make(D), b = await phone(D, S, REAL); await b.page.waitForTimeout(1500);
+  const a = await phone(D, S, "2037-03-24T12:00:00Z"), cell = () => ((S.tabs["App settings"].rows.find(x => x && x[0] === "stepGoal") || [])[1] || "").replace(/^'/, "");
+  await a.ev("settings.stepGoal = 9000; saveSettings()"); for (let t = 0; t < 40 && cell() !== "9000"; t++) await a.page.waitForTimeout(150);
+  const a0 = cell(); await b.ev("settings.stepGoal = 12000; saveSettings()"); for (let t = 0; t < 60 && cell() !== "12000"; t++) await b.page.waitForTimeout(150); await b.page.waitForTimeout(800);
+  const r = [a0, cell(), await b.ev("settings.stepGoal")]; await a.page.clock.setSystemTime(new Date(REAL)); await a.page.reload(); await a.page.waitForTimeout(3500); r.push(await a.ev("settings.stepGoal"));
+  check("a setting changed on a phone that has not read the other phone's change (clock 10 years ahead) stays, in the sheet and on both phones", r.join() === "9000,12000,12000,12000", r);
+  await a.browser.close(); await b.browser.close(); };
+(async () => { await Promise.all([ahead(), aheadUnread(), change("2027-10-04", "2027-10-31", "en-GB"), change("2027-03-01", "2027-03-28", "en-GB-u-hc-h12"), cheat()]); })();
