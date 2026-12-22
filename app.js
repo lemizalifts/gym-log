@@ -259,7 +259,7 @@ async function cvReload() {
   try { await loadAll(false); }
   catch (e) {
     if (CV()) { ls.del("gl.cview"); cvMsg("Could not open that sheet. Ask the lifter to share it with this Google account, then try again."); }
-    if (!CV() && cvKeep) D = cvKeep;
+    if (!CV() && cvKeep) { D = cvKeep; digest(); }   // back with no signal: the own sets too, not the lifter's rows on the own sheet
   }
   if (!CV()) { cvKeep = null; if (queue.length) flush(); }
   document.documentElement.classList.toggle("cview", !!CV());
@@ -564,8 +564,9 @@ function parseRow(v, i) {
   return { added: i + 5 >= ADD0, orig: stripTags(g(2)), r: i + 5, week: +g(0), day: g(1), name: g(2), sets: Math.min(5, parseInt(g(3)) || 0), reps: g(4), rir: g(5), last: g(6),
     load: g(7), s: REPS.map((_, k) => ({ reps: g(8 + 2 * k), rir: g(9 + 2 * k), load: g(29 + k), split: g(34 + k), part: g(39 + k), side: (String(g(44) || "").split(",")[k] || ""), v: (String(g(46) || "").split(",")[k] || "").trim() })), flag: g(18), notes: g(19), vs: g(20), hard: g(22), plain: g(26), vr: vrPart(g(45), 0), ex: vrPart(g(45), 1), at: String(g(47) || "") };
 }
+let digD = null;   // the sheet copy that rows and start were read from
 function digest() {
-  if (!D) return;
+  if (!D) return; digD = D;
   biasCache = null; cdCache = null;
   rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); saving.forEach((o, x) => rowNow(x, o));   // SH17
   prog = {}; sessNames = {};
@@ -1267,6 +1268,7 @@ function render() {
   if (route !== "me") document.documentElement.classList.remove("mepg");   // NX5 A: the one-page Me style is for Me only
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
 
+  try { attRec(); } catch (e) { console.warn("attRec", e); }   // Recovery 24.9: the attendance record
   trDraftTake(); VIEWS[route](); if (route === "train") trDraftPut(); ttAfter(); trStyleAfter(); dkAfter();
   { const sg = document.querySelector("#top .seg"), on = sg && sg.querySelector("a.on"); if (on && sg.scrollWidth > sg.clientWidth + 1) sg.scrollLeft = Math.max(0, on.offsetLeft - sg.offsetLeft - 12); }   // SP8: the open tab is in view on a sliding row
   document.documentElement.classList.toggle("cview", !!CV());
@@ -1828,7 +1830,7 @@ function viewToday() {
   const rd = sdone ? { lvl: "done", text: allDone ? "You logged everything today." : "Your session is done. Eat protein and sleep." } : readiness(i, pcode, p?.week);
   const tl = !document.documentElement.classList.contains("dsk");   // TL14 (Kyle 18 Dec): the phone Today is a ring row and a timeline; the desktop page keeps its own grid
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
-  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${isToday && !(p && p.pre) ? restCardioLine() : ""}${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Short session on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use a short session</button>`) : ""}</div>` : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
+  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${isToday && !(p && p.pre) ? restCardioLine() : ""}${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Short session on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use a short session</button>`) : ""}</div>` : ""}${isToday && !ilS && pcode ? (() => { try { return attNudge(i, p, sdone, rd && rd.lvl === "low"); } catch (_) { return ""; } })() : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
     ${tl ? "" : `<div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>`}${isToday && pcode && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
   const lead = (offEnd ? `<div class="ready">${tI > tClamp ? `Your block ended on ${esc(fmtDate(dt))}. These boxes are for that day. Start your next block in <a class="linkbtn" href="#plan/build">Plan › Build</a>.` : `Your block starts on ${esc(fmtDate(start))}. These boxes are for ${esc(fmtDate(dt))}.`}</div>` : "") + privacyLine() + (isToday ? dobLine() : "") + pracOffer() + (isToday && !(p && p.pre) ? (tl ? "" : greetLine()) + moGhost(i) : "");   // BS73: offered once, on first use. TD1 greeting; NX1 B (Kyle 21 Dec): not on the phone, Today was too busy there (the PC headline D36 stays)
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
@@ -2312,8 +2314,8 @@ function statusCard(w) {
   const plan = regionPlan(w), done = regionDone(w), r1 = v => Math.round(v * 2) / 2, pc = (d, p) => p ? Math.min(100, Math.round(100 * d / p)) : 0;
   const tot = REGIONS.reduce((a, r) => a + plan[r], 0), dn = REGIONS.reduce((a, r) => a + Math.min(done[r], plan[r] || done[r]), 0); if (!tot) return "";
   const p = planFor(today0()), today = p && p.week > 0 && p.code ? String(sessNames[p.code] || p.code).split(" - ")[0] + " today" : "Rest day today";
-  const rd = num(dval(dailyIndexFor(today0()), "AZ")), st = (() => { try { return runOff() ? 0 : streaks().weeks; } catch (_) { return 0; } })();
-  const sub = [today, rd != null ? "Readiness " + fmtKg(rd) + " of 5" : "", st >= 2 ? st + " weeks on target" : ""].filter(Boolean).join(" · ");
+  const rd = num(dval(dailyIndexFor(today0()), "AZ")), st = (() => { try { return runOff() ? {} : streaks(); } catch (_) { return {}; } })();
+  const sub = [today, rd != null ? "Readiness " + fmtKg(rd) + " of 5" : "", st.weeks >= 2 ? st.weeks + " weeks on target" : st.back ? "Back on target" : ""].filter(Boolean).join(" · ");
   const grp = ([g, rs]) => { const pl = rs.reduce((a, r) => a + plan[r], 0); if (!pl) return ""; const d = rs.reduce((a, r) => a + done[r], 0), on = stOpen === g;
     return `<button type="button" class="stg${on ? " on" : ""}" data-stg="${esc(g)}" aria-expanded="${on}"><h4>${esc(g)}<em>${fmtKg(r1(d))}/${fmtKg(r1(pl))}</em></h4><div class="stbar"><i><b style="width:${pc(d, pl)}%"></b></i><em>${pc(d, pl)}%</em></div>${on ? `<div class="stmus">${rs.filter(r => plan[r] > 0).map(r => `<div><span>${esc(r.replace(" - ", ": "))}</span><em>${fmtKg(r1(done[r]))}/${fmtKg(r1(plan[r]))}</em></div>`).join("")}</div>` : ""}</button>`; };
   return `<section class="stwin" aria-label="Status"><div class="ststrip"><b>Week ${w} · ${fmtKg(r1(dn))} of ${fmtKg(r1(tot))} hard sets</b><span>${esc(sub)}</span></div>
@@ -3422,6 +3424,9 @@ function setMerge(v) {
   const snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}); let ch = false, up = false;
   const seen = new Set(), read = setSeen; setSeen = true;
   for (const r of v || []) { const k = r && r[0]; if (!k || SET_SKIP.has(k)) continue; seen.add(k); const at = +r[2] || 0, was = k in setSeenT ? setSeenT[k] : read ? 0 : undefined; setSeenT[k] = at;
+    if (k === "att") { let o = null, m; try { o = JSON.parse(r[1]); } catch (_) {} try { m = attMerge(settings.att, o); } catch (_) { m = attClean(settings.att); }   // Recovery 24.9 record: joined day by day, never replaced by a shorter copy
+      if (!m) continue; const j = JSON.stringify(m); if (j !== JSON.stringify(settings.att || null)) { settings.att = m; ch = true; }
+      if (j !== r[1]) up = true; else if (snap[k] !== j) { snap[k] = j; t[k] = Math.max(at, t[k] || 0); ch = true; } continue; }
     // SH12 + T56: this phone changed the setting after its last read of the sheet, and the sheet's stamp is in the future (the other phone's clock is ahead): this change is the newer one
     if (at > Date.now() + 60000 && was !== undefined && (t[k] || 0) > was && at !== was && r[1] !== snap[k]) { t[k] = at + 1; ls.set("gl.setT", t); up = true; continue; }
     if (at > (t[k] || 0) || (at > 1 && at === t[k] && r[1] !== snap[k])) { let nv;   // same stamp on two phones: the sheet's value counts, so both end the same
@@ -4726,7 +4731,7 @@ const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; progFail = true; s.remove(); return res(false); } try {
     progApi = window.GN_PROG({ get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; },
-      BENCH_TNG, COMP_LV, DAYI, dayOff, wkDayNames, illDay, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit });
+      BENCH_TNG, COMP_LV, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 function viewProgress() {   // Progress reads the log with the impossible sets left out (setBad); Train and the sheet keep them as typed
@@ -5482,12 +5487,89 @@ function weekTally(w) {
   return { n, done };
 }
 function streaks() {
-  const p = planFor(today0()), mw = maxWeek(), cw = p ? (p.pre ? 0 : p.week) : mw + 1, last = Math.min(cw, mw); let weeks = 0, best = 0;
+  const p = planFor(today0()), mw = maxWeek(), cw = p ? (p.pre ? 0 : p.week) : mw + 1, last = Math.min(cw, mw); let weeks = 0, best = 0, broke = false;
   for (let w = 1; w <= last; w++) { const t = weekTally(w); if (!t.n) continue;
-    if (t.done >= t.n) { weeks++; best = Math.max(best, weeks); } else if (w !== cw) weeks = 0; }
+    if (t.done >= t.n) { weeks++; best = Math.max(best, weeks); } else if (w !== cw) { weeks = 0; broke = true; } }
   const sessions = new Set(rows.filter(loggedSets).map(x => x.week + "|" + x.day)).size;
   let checks = 0; for (let i = Math.min(D.daily.length - 1, dailyIndexFor(today0())); i >= 0; i--) if (dval(i, "I") !== "") checks++;
-  return { weeks, best, sessions, checks };
+  return { weeks, best, sessions, checks, back: weeks === 1 && broke };   // back: the first week on target after a run ended ("Back on target", 4.1)
+}
+/* Recovery 24.9 build (Attendance and Nudges Parts 2, 3, 5, 6). settings.att keeps the attendance record across blocks (the Log holds
+   only the current block): from d0, one character per calendar day: "1" planned and done, "0" planned and open, "i" planned and ill,
+   "." not planned. t holds each done session's start time in 15-minute steps (two base-36 characters, "--" when not known), for P2.
+   attRec writes the days before today; attMerge joins two copies (another device, the sheet) day by day, so no copy shortens the record. Only the plan and the set log feed it; no new field (Part 2.1). */
+const attD0 = a => new Date(a.d0 + "T00:00:00");
+/* the rows on screen are the person's own sheet. In coach view, and on the way back until the own sheet is read again, they are the
+   lifter's, but settings.att stays the coach's own: it is not written and not compared with that plan. */
+const attOwn = () => !CV() && digD === D && (!D || !D.sid || D.sid === cvSid());
+function attRec() {
+  if (settings.att) { const c = attClean(settings.att); if (JSON.stringify(c) !== JSON.stringify(settings.att)) { if (c) settings.att = c; else delete settings.att; } }   // a damaged copy never reaches the readers
+  const t0 = today0(); if (!D || !rows.length || PRACTICE || !attOwn()) return;   // every render, so a session logged late for an earlier day counts at once; saved only on a change
+  const a = Object.assign({ d0: isoDay(start), s: "", t: "" }, settings.att), why = settings.rvMiss || {}, sess = ls.get("gl.sess", {}) || {};
+  let off = Math.round((start - attD0(a)) / dayMs); if (off < 0) { a.s = ".".repeat(-off) + a.s; a.t = "--".repeat(-off) + a.t; a.d0 = isoDay(start); off = 0; }
+  const s = a.s.split(""), t = a.t.match(/../g) || [];
+  for (let k = 0, dt = new Date(start); dt < t0; k++, dt = addD(start, k)) {
+    const p = planFor(dt), j = off + k; while (s.length < j) s.push("."); while (t.length < j) t.push("--");
+    let c = ".", m = "--"; if (p && p.code && p.week >= 1) { if (dayRows(p.week, p.code).some(loggedSets)) { c = "1"; const st = (sess[p.week + "|" + p.code] || {}).start;
+        if (st) { const d = new Date(st); m = Math.floor((d.getHours() * 60 + d.getMinutes()) / 15).toString(36).padStart(2, "0"); } }
+      else c = illDay(dailyIndexFor(dt)) || why[p.week + "|" + p.code] === "ill" ? "i" : "0"; }
+    s[j] = c; if (m !== "--" || !t[j]) t[j] = m; }
+  const n = { d0: a.d0, s: s.join(""), t: t.join("") }; if (JSON.stringify(n) !== JSON.stringify(settings.att)) { settings.att = n; saveSettings(); }
+}
+/* a copy from the sheet or storage is kept only in the shape attRec writes: a real ISO d0, s of "1" "0" "i" "." (at most ATT_MAX days), t rebuilt as "--" pairs where unreadable */
+const ATT_MAX = 3660;   // shortcut: a record past 10 years is dropped, not trimmed; trim to the last ATT_MAX days if anyone gets near it
+function attClean(x) { if (!x || typeof x !== "object" || typeof x.d0 !== "string" || !/^\d{4}-\d\d-\d\d$/.test(x.d0) || isNaN(attD0(x)) || isoDay(attD0(x)) !== x.d0) return null;
+  if (typeof x.s !== "string" || x.s.length > ATT_MAX || /[^10i.]/.test(x.s)) return null;
+  const t = typeof x.t === "string" ? x.t : "", m = []; for (let k = 0; k < x.s.length; k++) { const c = t.slice(2 * k, 2 * k + 2); m.push(/^[0-9a-z]{2}$/.test(c) ? c : "--"); }
+  return { d0: x.d0, s: x.s, t: m.join("") }; }
+function attMerge(a, b) { a = attClean(a); b = attClean(b); if (!a || !a.s) return b && b.s ? b : a || b; if (!b || !b.s) return a; const d0 = a.d0 < b.d0 ? a.d0 : b.d0, sh = x => Math.round((attD0(x) - new Date(d0 + "T00:00:00")) / dayMs);
+  const pa = sh(a), pb = sh(b), n = Math.max(pa + a.s.length, pb + b.s.length), R = { ".": 0, "0": 1, "i": 2, "1": 3 }; let s = "", t = "";
+  for (let k = 0; k < n; k++) { const ca = a.s[k - pa] || ".", cb = b.s[k - pb] || ".", ta = a.t.slice(2 * (k - pa), 2 * (k - pa) + 2), tb = b.t.slice(2 * (k - pb), 2 * (k - pb) + 2);
+    s += R[ca] >= R[cb] ? ca : cb; t += ta && ta !== "--" && k >= pa ? ta : tb && tb !== "--" && k >= pb ? tb : "--"; }
+  return { d0, s, t }; }
+/* the record as planned days: { k day index from d0, wd 0 Mon..6 Sun, done, m start minutes or null }; ill days are left out (2.1) */
+function attDays() { const a = settings.att; if (!a || !a.s) return []; const d0 = attD0(a), out = [];
+  for (let k = 0; k < a.s.length; k++) { const c = a.s[k]; if (c !== "1" && c !== "0") continue; const m = a.t.slice(2 * k, 2 * k + 2);
+    out.push({ k, wd: (addD(d0, k).getDay() + 6) % 7, done: c === "1", m: m && m !== "--" ? parseInt(m, 36) * 15 : null }); }
+  return out; }
+/* the guard (5.1): 60 planned sessions over 12 weeks, and two blocks in a row: the last two blocks from settings.blocks, or the two
+   halves of the record when fewer than two blocks are known. A pattern must pass in the whole record and in both blocks. */
+function attGuard() { const P = attDays(), wk = P.length ? Math.floor((P[P.length - 1].k - P[0].k) / 7) + 1 : 0; if (P.length < 60 || wk < 12) return { ok: false, P, n: P.length, wk };
+  // completed blocks only: the block in progress is too short to test in its first weeks
+  const d0 = attD0(settings.att), now = Math.round((start - d0) / dayMs), cut = [...new Set(Object.values(settings.blocks || {}).map(b => b && b.start).filter(Boolean))].sort()
+    .map(x => Math.round((new Date(x + "T00:00:00") - d0) / dayMs)).filter(k => k < now).concat(now), seg = (a, b) => P.filter(x => x.k >= a && x.k < b);
+  const segs = cut.length >= 3 && seg(cut[cut.length - 3], cut[cut.length - 2]).length >= 24 && seg(cut[cut.length - 2], now).length >= 24 ? [seg(cut[cut.length - 3], cut[cut.length - 2]), seg(cut[cut.length - 2], now)]
+    : [P.slice(0, Math.floor(P.length / 2)), P.slice(Math.floor(P.length / 2))];   // fewer than two completed blocks: the two halves of the record
+  return { ok: true, P, n: P.length, wk, segs }; }
+/* P1 test (5.2): a weekday's done-rate against the own mean, last 12 of that weekday, 8+ planned (4+ in each block). sign 1 = most
+   reliable (shown); -1 = least reliable (never shown: it only puts the short session first on that day, 5.1 item 6, N3) */
+function attWd(sign, G) { G = G || attGuard(); if (!G.ok) return null;
+  const test = (L, need) => { if (!L.length) return null; const mean = L.filter(x => x.done).length / L.length; let best = null;
+    for (let wd = 0; wd < 7; wd++) { const g = L.filter(x => x.wd === wd).slice(-12); if (g.length < need) continue; const d = g.filter(x => x.done).length, r = d / g.length;
+      if ((r - mean) * sign >= 0.15 && (!best || (r - best.r) * sign > 0)) best = { wd, r, d, n: g.length }; } return best; };
+  const all = test(G.P, 8); return all && G.segs.every(L => { const b = test(L, 4); return b && b.wd === all.wd; }) ? all : null; }
+/* Today nudges (Part 6): at most one line on a planned day, in the app only. N8 restart after 14+ days, N4 next session after an open
+   day, N3 short session first on the least reliable weekday, N6 habit line once in the first 12 weeks. N9: two prompts in a row with no
+   session pause them for 7 days. After a session that follows an open day: "Back on the plan." once a week (3.2). N10 words: the
+   session, one reason, a choice of how; never the miss, never guilt, loss, "should" or "must". */
+const ATT_SHORT = "Short on time? 25 minutes counts. And 25 minutes can turn into 60.", ATT_HABIT = "A gym habit usually takes a few months, and one day off does not undo it.";
+function attNudge(i, p, sdone, low) {
+  const a = settings.att; if (!a || !attOwn() || !p || !p.code || p.week < 1 || illDay(i)) return "";
+  const key = isoDay(today0()), n = Math.round((today0() - attD0(a)) / dayMs), s = a.s.slice(0, n), last = s.lastIndexOf("1"), pi = s.search(/[01i]\.*$/), prevOpen = pi >= 0 && s[pi] === "0" && n - pi <= 3;
+  const line = (t, short) => `<div class="ready attn">${esc(t)}${short && !(ls.get("gl.mode", {})[p.week + "|" + p.code] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${p.code}" data-v="1">Use a short session</button>` : ""}</div>`;
+  if (sdone) { const b = ls.get("gl.attBack", {}); if (!prevOpen || (b.w === p.week && b.d !== key)) return ""; ls.set("gl.attBack", { w: p.week, d: key }); return line("Back on the plan."); }
+  if (low) return "";   // the readiness line already offers the short session
+  const idx = d => Math.round((new Date(d + "T00:00:00") - attD0(a)) / dayMs), pr = ls.get("gl.attP", []).filter(d => d < key).slice(-2);
+  if (pr.length === 2 && pr.every(d => a.s[idx(d)] === "0")) { ls.set("gl.attPause", isoDay(addD(today0(), 7))); ls.set("gl.attP", []); }
+  const ask = t => { const L = ls.get("gl.attP", []); if (!L.includes(key)) ls.set("gl.attP", [...L, key].slice(-6)); return t; };
+  if ((ls.get("gl.attPause") || "") <= key) {
+    if (last >= 0 && n - last >= 14) { const dt = today0(); return line(ask("Today restarts your plan. Loads start lighter after a break, and 25 minutes counts." + (dt.getDate() === 1 ? " A new month starts today." : dt.getDay() === 1 ? " A new week starts today." : "")), true); }
+    if (prevOpen) return line(ask("Short on time? 25 minutes counts."), true);   // N4: the next session is the card above; one short line
+    const wk = attWd(-1); if (wk && wk.wd === (today0().getDay() + 6) % 7) return line(ask(ATT_SHORT), true);
+  }
+  const age = last >= 0 ? (n - s.indexOf("1")) / 7 : 0, hb = ls.get("gl.attHabit");
+  if (!hb && age >= 1 && age < 12) ls.set("gl.attHabit", key);
+  return (hb || key) === key && age >= 1 && age < 12 ? line(ATT_HABIT) : "";
 }
 /* unlock pop-up: a badge earned since the last check shows for a few seconds. The first check on a phone only
    records what is already earned, so old badges never pop up. */
@@ -6394,6 +6476,8 @@ document.addEventListener("click", async ev => {
   if (act === "recgym") { recGym = b.dataset.v; render(); return; }
   if (act === "enjoy") { const e = b.closest(".enjoy"); enjoySet(+e.dataset.w, e.dataset.d, +b.dataset.v); e.outerHTML = enjoyRow(+e.dataset.w, e.dataset.d); haptic("tap"); return; }
   if (act === "shrink") { setLpd(b.dataset.w + "|" + b.dataset.d, +b.dataset.v === 1); render(); return; }
+  // RI15 plan next week (Attendance and Nudges N1, N2, N7): the calendar file is the only reminder; none under 18 (7.2)
+  if (/^att(same|p2|keep|cope|ics)$/.test(act)) { if (progApi) progApi.attAct(act, b.dataset); return; }   // the plan card lives in prog.js
   if (act === "todayrecap") { week = +b.dataset.w; day = b.dataset.d; nutshell(); return; }
   const cardEl = b.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i], a = b.dataset.a, ld = cardEl.querySelector("[data-a=load]");
@@ -11172,7 +11256,7 @@ async function nbGo() {
       // null, not delete: the settings sync only sends keys that still exist, so a deleted key never reached the other phones
       const old = {}; for (const k of ["deloadW", "deloadAt", "deloadBase", "deloadSkip", "rvAutoW", "rvFocus", "rvMiss", ...(settings.ill && settings.ill.better ? ["ill"] : [])]) if (settings[k] != null) { old[k] = settings[k]; settings[k] = null; }
       for (const k of ["gl.rvauto", "gl.rvsteps"]) ls.del(k);
-      delete settings.wdaysNext; settings.lastBlock = { n, at: isoOf(today0()), tops }; settings.blocks = Object.assign({}, settings.blocks, { [n]: Object.keys(old).length ? { start: oldStart, old } : { start: oldStart } }); saveSettings(); } });
+      delete settings.wdaysNext; if (settings.attPlan) settings.attPlan = null; settings.lastBlock = { n, at: isoOf(today0()), tops }; settings.blocks = Object.assign({}, settings.blocks, { [n]: Object.keys(old).length ? { start: oldStart, old } : { start: oldStart } }); saveSettings(); } });
     nb.st = "done"; nb.n = n; nb.plan = null; nb.msg = `Week 1 starts ${fmtDate(parseDay(nb.date))}. Your last block is in the "Block ${n} ..." tabs of your sheet.`;
     const pf = planFor(today0()); week = pf && pf.week > 0 ? pf.week : 1; day = pf && pf.week > 0 && pf.code ? pf.code : null;   // 21 Dec: day kept the old block's pick, Train said "No session here"
   } catch (e) {
