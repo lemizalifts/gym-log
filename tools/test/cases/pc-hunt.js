@@ -1,0 +1,61 @@
+/* PC hunt (22 Dec): bugs found on a PC browser at 1280-2560 px with a mouse, window resizing, Ctrl+/- zoom and Back/Forward.
+   1 resizing or zooming across the PC gate (1100 px) kept typed, unsaved sets, form boxes and the cursor (T28, C32)
+   2 a right-click held on a "Hold to ..." button does nothing; only the main button holds
+   3 Back while a sheet is open closes the sheet on the next page
+   4 a long side bar list (Me at 1280 x 720) keeps the main links full height and scrolls instead
+   5 the PC "new bests" line says Click, not Tap */
+const { open, check } = require("../lib");
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const mut = D => { D.log.forEach(r => { const w = +r[0]; if (w >= 1 && w <= 3) { while (r.length < 47) r.push(""); r[7] = "50"; [[10, 2], [9, 1], [8, 1]].forEach(([a, b], k) => { r[8 + 2 * k] = String(a); r[9 + 2 * k] = String(b); r[29 + k] = "50"; }); } }); };
+const base = { now: "2027-01-06T09:00:00", token: true, mut };
+(async () => {
+  // 1a Train: reps and RIR typed in a set, then the window goes below 1100 px (Ctrl + zoom) and back
+  let h = await open(Object.assign({ vp: [1440, 900], hash: "#train" }, base));
+  const i = await h.ev("rows.indexOf(dayRows(week, day)[0])"), sel = `.card[data-i="${i}"] .set[data-k="0"]`;
+  await h.page.click(`${sel} [data-a=reps]`); await h.page.keyboard.type("7");
+  await h.page.evaluate(s => document.querySelector(s + ' .rir button[data-v="2"]').click(), sel);
+  await h.page.click(`${sel} [data-a=reps]`);
+  const typed = () => h.page.evaluate(s => ({ reps: document.querySelector(s + " [data-a=reps]")?.value, rir: document.querySelector(s + " .rir .on")?.dataset.v, focus: document.activeElement?.dataset?.a }), sel);
+  await h.page.setViewportSize({ width: 1024, height: 700 }); await wait(500);
+  const mid = await typed();
+  await h.page.setViewportSize({ width: 1440, height: 900 }); await wait(500);
+  const back = await typed();
+  check("1 Train: typed reps and RIR stay through a resize below the PC gate", mid.reps === "7" && mid.rir === "2", mid);
+  check("1 Train: and back on the PC layout, with the cursor still in the box", back.reps === "7" && back.rir === "2" && back.focus === "reps", back);
+  check("1 Train: nothing was saved by the resize", h.writes.length === 0, h.writes.length);
+  await h.browser.close();
+  // 1b Cardio quick log: minutes and detail typed, then a resize
+  h = await open(Object.assign({ vp: [1440, 900], hash: "#plan/cardio" }, base)); await wait(300);
+  await h.page.click("#cdMin"); await h.page.keyboard.type("30");
+  await h.page.setViewportSize({ width: 960, height: 1040 }); await wait(500); await h.page.setViewportSize({ width: 1440, height: 900 }); await wait(500);
+  const cd = await h.page.evaluate(() => ({ min: document.getElementById("cdMin")?.value, focus: document.activeElement?.id }));
+  check("1 Cardio: typed minutes and the cursor stay through a resize", cd.min === "30" && cd.focus === "cdMin", cd);
+  // 2 a right-click held on a hold button
+  await h.page.evaluate(() => { const b = document.createElement("button"); b.dataset.hold = "1"; b.textContent = "Hold to remove"; b.style.cssText = "position:fixed;left:600px;top:400px;width:200px;height:50px;z-index:99"; b.addEventListener("click", () => window.__fired = (window.__fired || 0) + 1); document.body.append(b); });
+  await h.page.mouse.move(700, 425); await h.page.mouse.down({ button: "right" }); await wait(1300); await h.page.mouse.up({ button: "right" });
+  check("2 a right-click held on a hold button does nothing", !(await h.page.evaluate(() => window.__fired)));
+  await h.page.mouse.down(); await wait(1300); await h.page.mouse.up();
+  check("2 the main mouse button held still works", (await h.page.evaluate(() => window.__fired)) === 1);
+  await h.browser.close();
+  // 3 Back with Session tools open
+  h = await open(Object.assign({ vp: [1440, 900], hash: "#progress" }, base));
+  await h.page.evaluate(() => location.hash = "#train"); await wait(500);
+  await h.page.evaluate(() => document.querySelector('.top [data-act="tools"]').click()); await wait(400);
+  const was = await h.page.evaluate(() => document.querySelector("#tools.on") != null);
+  await h.page.goBack(); await wait(500);
+  const now = await h.page.evaluate(() => ({ hash: location.hash, open: [...document.querySelectorAll("body > .sheet.on")].map(e => e.id) }));
+  check("3 Back from Train with Session tools open closes the sheet", was && now.hash === "#progress" && !now.open.length, now);
+  await h.browser.close();
+  // 4 + 5 side bar at 1280 x 720 on Me; PC new-bests line
+  h = await open(Object.assign({ vp: [1280, 720], hash: "#me" }, base)); await wait(500);
+  const sb = await h.page.evaluate(() => ({ nav: [...document.querySelectorAll("#side a.nv")].map(a => Math.round(a.getBoundingClientRect().height)), scroll: document.getElementById("side").scrollHeight > document.getElementById("side").clientHeight }));
+  check("4 Me at 1280 x 720: side bar links keep 48 px and the bar scrolls", sb.nav.every(n => n >= 46) && sb.scroll, sb);
+
+  check("no page errors", !h.errs.length, h.errs);
+  await h.browser.close();
+  h = await open(Object.assign({}, require("../friends").PROFILES[0].opt, { vp: [1440, 900], hash: "#today" })); await wait(500);   // owner: 3 weeks with rising loads, so new bests
+  const nb = await h.page.evaluate(() => [...document.querySelectorAll("#view *")].map(e => e.childElementCount ? "" : e.textContent).filter(t => /to view them/.test(t)));
+  check("5 PC Today: the new bests line says Click", nb.length > 0 && nb.every(t => /^Click/.test(t)), nb);
+  check("no page errors", !h.errs.length, h.errs);
+  await h.browser.close();
+})();

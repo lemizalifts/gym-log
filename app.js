@@ -1010,6 +1010,9 @@ function moIni() {
   s.parentElement.animate([{ transform: "none" }, { transform: "scale(.9)" }, { transform: "none" }], { duration: 220, delay: 280, easing: "ease-out" });
 }
 addEventListener("hashchange", go);
+// Back, Forward or a side bar link while a sheet is open: the sheet stayed open over the next page (PC hunt 22 Dec)
+let sheetRoute = location.hash.split("/")[0];
+addEventListener("hashchange", () => { const r = location.hash.split("/")[0]; if (r !== sheetRoute) document.querySelectorAll("body > .sheet.on").forEach(e => e.classList.remove("on")); sheetRoute = r; });
 /* D20 (Kyle 18 Dec 21:33, Yes): when the Sunday review of the week just ended is not done by 04:00 on the first day of the
    next block week (Monday for most people), the app applies the plan's suggestion to every group that has no decision yet.
    Only that one week, never older weeks; groups with a decision are left alone; groups with no suggestion stay blank
@@ -1681,7 +1684,7 @@ function todayNotes(i, isToday) {
   if (settings.source === "Whoop" && dval(i, "U") === "") out.push(["morning", "whoop", "Import last night's Whoop data", "Fills sleep and recovery for today.", "#me/wear"]);
   const prs = rows.filter(x => loggedSets(x) && isPR(x) && tkey(x) >= (planFor(today0())?.week || 0) * 10 - 10);
   // NX1 B (Kyle 21 Dec): the "N new bests recently" line left the phone Today (too busy); the PC keeps it
-  if (prs.length && document.documentElement.classList.contains("dsk")) out.push(["session", "pr", prs.length + " new best" + (prs.length > 1 ? "s" : "") + " recently", "Tap to view them.", "#progress/strength"]);
+  if (prs.length && document.documentElement.classList.contains("dsk")) out.push(["session", "pr", prs.length + " new best" + (prs.length > 1 ? "s" : "") + " recently", tapWord(1) + " to view them.", "#progress/strength"]);
   return { rows: out, card: rvc };
 }
 const tnoteRow = ([, k, t, d, href]) => `<a class="tnote n-${k}" href="${href}"><span><b>${esc(t)}</b><em>${esc(d)}</em></span><i aria-hidden="true">›</i></a>`;
@@ -5114,7 +5117,7 @@ new MutationObserver(() => { if (document.querySelector(".empty[data-drop]:not(:
 (() => {
   let cur = null;
   const stop = () => { if (!cur) return; const { b, a } = cur; cur = null; if (a.playState === "running") { a.reverse(); } };
-  document.addEventListener("pointerdown", ev => { const b = ev.target.closest("[data-hold]"); if (!b) return;
+  document.addEventListener("pointerdown", ev => { const b = ev.target.closest("[data-hold]"); if (!b || ev.button !== 0) return;   // a right-click held on "Hold to remove" removed the clip (PC hunt 22 Dec)
     let f = b.querySelector(".holdfill"); if (!f) { f = document.createElement("i"); f.className = "holdfill"; f.setAttribute("aria-hidden", "true"); b.prepend(f); }
     const a = f.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 900, easing: "linear", fill: "forwards" }); cur = { b, a };
     a.finished.then(() => { if (cur && cur.b === b) { cur = null; haptic("ok"); b.dataset.held = "1"; b.click(); delete b.dataset.held; } }).catch(() => {});
@@ -10541,13 +10544,25 @@ document.addEventListener("click", async ev => {
    D9C, D12B (decisions page). Nothing here runs on a phone: every function returns at once when DSK is false. */
 // D0 (option A): a browser on a PC can show the website layout; Me > Look and feel > "Layout on this computer" can keep the phone layout.
 // The choice is kept on this computer only (not in the sheet), so other computers and phones are not changed.
+// Resizing the window or Ctrl+/- zoom across the PC gate draws the page again. Typed but unsaved sets, form boxes and
+// the cursor stay as they were (they were wiped: PC hunt 22 Dec, T28 and C32).
+function keepTyped(fn) {
+  const cards = [...document.querySelectorAll("#view .card[data-i]")].map(c => { const x = rows[+c.dataset.i]; return x ? [x, typedSets(c, x)] : null; }).filter(Boolean);
+  const box = e => !/^(hidden|file|button|submit|reset)$/.test(e.type), boxes = [...document.querySelectorAll("#view input[id], #view textarea[id], #view select[id]")].filter(e => box(e) && !e.closest(".card[data-i]")).map(e => [e.id, e.type, /checkbox|radio/.test(e.type) ? e.checked : e.value]);
+  const f = document.activeElement, fc = f && f.closest && f.closest(".card[data-i]"), at = f && f.id ? "#" + CSS.escape(f.id) : fc && f.dataset.a ? `.card[data-i="${fc.dataset.i}"] .set[data-k="${f.closest(".set")?.dataset.k}"] [data-a="${f.dataset.a}"]` : null;
+  let sel = null; try { sel = f && f.selectionStart != null ? [f.selectionStart, f.selectionEnd] : null; } catch (_) {}
+  fn();
+  cards.forEach(([x, t]) => putTyped(x, t));
+  boxes.forEach(([id, type, v]) => { const e = $(id); if (!e || e.type !== type) return; if (/checkbox|radio/.test(type)) e.checked = v; else if (e.value !== v) e.value = v; });
+  const g = at && document.querySelector(at); if (g && g.focus) { g.focus({ preventScroll: true }); if (sel) try { g.setSelectionRange(sel[0], sel[1]); } catch (_) {} }
+}
 const dskCan = () => dskMQ.matches && !(navigator.standalone || matchMedia("(display-mode: standalone)").matches);
 function dskSet() {
   const on = dskCan() && !ls.get("gl.phonelay", false);
   if (on === DSK) return;
   DSK = on; document.documentElement.classList.toggle("dsk", on);
   if (!on) { $("side")?.remove(); $("dtop")?.remove(); document.querySelectorAll("#view>.tside,#view>.tinfo,#view>.dwk").forEach(e => e.remove()); }
-  if (D && start) render();   // not before the first digest: a small sheet copy (a friend's) is read before boot, and dateForIndex needs start
+  if (D && start) keepTyped(render);   // not before the first digest: a small sheet copy (a friend's) is read before boot, and dateForIndex needs start
 }
 const DSK_SUB = { get progress() { return progSubs(); }, get plan() { return planSubs(); } };
 const dskSub = () => route === "progress" ? (DSK_SUB.progress.some(x => x[0] === subRoute) ? subRoute : DSK_SUB.progress[0][0])

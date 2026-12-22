@@ -16,6 +16,7 @@ html.dsk #side a.nv.on{color:#ECE8DF;border-left-color:var(--red);background:#1A
 html.dsk #side a.nv svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 html.dsk #side a.nv.on svg{stroke:var(--red)}
 html.dsk #side .grow{flex:1}
+html.dsk #side>*{flex-shrink:0}
 html.dsk #side .foot{padding:0 22px;font-size:12px;color:#8C877D;line-height:1.5}
 html.dsk #side .foot b{display:block;color:#ECE8DF;font-weight:600}
 html.dsk #app{margin-left:var(--side)}

@@ -119,6 +119,7 @@ Every other test opens the owner's phone. `friends.js` holds friend profiles (ne
 
 `node tools/test/hunt.js [base ...]` is the setting hunter (Kyle 20 Dec). For each base (owner, friend-3wk, friend-excel, or a persona name) it turns each setting and state on and off, reads every page and Today and Train on each day of one week, and saves the text to `/tmp/fr/hunt-<base>.json`. `node tools/test/hunt-report.js` then lists settings that change nothing, words that still show when a setting is off, and training talk on rest days (`/tmp/fr/hunt-hits.json`). About 18 min a base; run 3 at once. New features that depend on a state use the checkers in app.js (SG5: `restKind()`, `isFemale()`, `isTeen()`, `hasCardioPlan()`, `wUnit()` and the rest), and `cases/setting-gates.js` tests them.
 | train-plan-20dec | Kyle 20 Dec: no pixel figure on the Train tab, Train for a type not in the plan offers to build it, plain Rest row today in Plan › Week, Program day cards cut to the shortest day with "and N more exercises", caffeine None today |
+| pc-hunt | PC hunt 22 Dec: a resize or Ctrl+/- zoom across the PC gate keeps typed sets, form boxes and the cursor; a right-click held on a hold button does nothing; Back closes an open sheet; a long side bar scrolls with full-height links; the PC new-bests line says Click |
 
 ## Nightly checks (not in all.js)
 
