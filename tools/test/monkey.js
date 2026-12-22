@@ -151,11 +151,17 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
       if (bad && ![...typed].some(t => t && q.b.includes(t))) find("badwrite", bad[0] + " in " + q.b.slice(Math.max(0, bad.index - 120), bad.index + 80), "bw|" + bad[0]);
       if (/:append/.test(q.u)) { const d = reqs.slice(0, reqN).find(o => o.u === q.u && o.b === q.b && q.t - o.t < 5000); if (d) find("dupappend", q.u.split("/values/")[1] + " " + q.b.slice(0, 200), "dup|" + q.b.slice(0, 80)); } }
     const s = await ev(() => { const de = document.documentElement, b = document.body; if (!b) return null; const txt = b.innerText || "";
-      const wide = de.scrollWidth - de.clientWidth; let who = "";
-      if (wide > 2) { const w = innerWidth; for (const el of document.querySelectorAll("#app *")) { const r = el.getBoundingClientRect(); if (r.right > w + 2 && r.width > 0 && getComputedStyle(el).position !== "fixed") { who = el.tagName + "." + [...el.classList].join(".") + (el.id ? "#" + el.id : ""); break; } } }
+      // the page clips sideways overflow (overflow-x: clip), so look for content cut off at the right edge instead:
+      // a visible element past the screen edge that no sideways-scrolling box holds, not moving, not a ghost
+      let wide = 0, who = ""; const W = innerWidth, roots = new Set([de, b, document.getElementById("app")]);
+      if (window.__mkN = (window.__mkN || 0) + 1, window.__mkN % 8 === 0) for (const el of document.querySelectorAll("#app *")) { const r = el.getBoundingClientRect();
+        if (r.right <= W + 2 || r.width === 0 || r.height === 0 || r.left >= W || el.closest(".wkghost") || el.getAnimations?.({ subtree: false }).length) continue;
+        let p = el.parentElement, held = false; while (p && !roots.has(p)) { const o = getComputedStyle(p); if (/auto|scroll|hidden|clip/.test(o.overflowX) || o.position === "fixed" || p.getAnimations?.().length) { held = true; break; } p = p.parentElement; }
+        if (held || getComputedStyle(el).position === "fixed" || getComputedStyle(el).visibility === "hidden") continue;
+        wide = Math.round(r.right - W); who = el.tagName + "." + [...el.classList].join(".") + (el.id ? "#" + el.id : "") + " '" + (el.textContent || "").trim().slice(0, 30) + "'"; break; }
       return { wide, who, txt: txt.slice(0, 200000), len: txt.trim().length, ob: !!document.querySelector("#ob:not([hidden]), .ob") }; });
     if (!s) return;
-    if (s.wide > 2 && document_dir_ok()) find("sideways", `${s.wide}px wider at ${p.viewportSize().width}px: ${s.who}`, "w|" + s.who + "|" + p.url().replace(/^.*?#/, "").split("/")[0]);
+    if (s.wide > 2 && document_dir_ok()) find("cutoff", `${s.wide}px cut off at the right edge at ${p.viewportSize().width}px: ${s.who}`, "w|" + s.who + "|" + p.url().replace(/^.*?#/, "").split("/")[0]);
     let t = s.txt; for (const x of typed) if (x && x.length > 1) t = t.split(x).join(" ");
     const m = /(^|[^\w])(NaN|undefined|Infinity|\[object Object\])([^\w]|$)/.exec(t); if (m) find("badtext", m[2] + ": …" + t.slice(Math.max(0, m.index - 80), m.index + 60).replace(/\s+/g, " ") + "…", "bt|" + m[2] + "|" + t.slice(Math.max(0, m.index - 30), m.index).replace(/\s+/g, " "));
     if (s.len < 5) find("blank", "the page shows no text", "blank|" + p.url().replace(/^.*?#/, ""));
@@ -259,6 +265,7 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
     if (step % 50 === 49) { await hatch(); await check().catch(() => {}); }
     if (step % 100 === 99) await metric();
   }
+  if (process.env.DUMP) console.log("DUMP", JSON.stringify(await h.ev(process.env.DUMP).catch(e => e.message)), process.env.DUMP_SHEET ? JSON.stringify(h.sheet.read(process.env.DUMP_SHEET)) : "");   // debugging a replay
   await hatch(); await metric();
   if (!process.env.NO_AUDIT) await audit().catch(e => find("pageerror", "audit: " + e.message, "audit"));
   // leak: compare heap and DOM nodes on Today after the first and the last hatch (both on Today, after a GC)
