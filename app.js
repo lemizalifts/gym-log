@@ -303,17 +303,17 @@ let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a l
 // control characters are gone ("\u0001=IMAGE(...)") is kept as text; the app's own formulas hold no control characters.
 const CELL_MAX = 50000, cellSafe = v => { if (typeof v !== "string") return v; const c = v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ""); return (c === v ? c : textSafe(c)).slice(0, CELL_MAX); };
 const dataSafe = data => (Array.isArray(data) ? data : []).map(d => d && Array.isArray(d.values) ? Object.assign({}, d, { values: d.values.map(r => Array.isArray(r) ? r.map(cellSafe) : r) }) : d);
-function enqueue(data, u) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); queue.push({ data, t: Date.now(), k: rowKeys(data), id: qid(), ...(u ? { u } : {}) }); qKeep(); syncBadge(); return flush(); }
+function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); queue.push({ data, t: Date.now(), k: { ...rowKeys(data), ...(ren?.k) }, id: qid(), ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush(); }
 /* SH4: a phone with no free storage cannot keep the write queue. The app said "On this phone" while the change was only in
    memory, so closing the app lost it. Now the banner says so until the queue is kept again or sent. */
 let qFull = false;
 const qKeep = () => { if (!PRACTICE) qMerge(); qFull = ls.set("gl.queue", queue) === false && !PRACTICE; };
 /* SH1 (sync hunt 22 Dec): a write names its row by number, but a person can sort a tab, or delete or insert rows, in
    Google Sheets while a set waits on the phone (or while the app stays open). The write then landed on another lift's row.
-   Now each waiting write of one row of Log, Program, Machines or Library keeps that row's name (Log: week, day, exercise).
+   Now each waiting write of one row of Log, Program or Library keeps that row's name (Log: week, day, exercise).
    Before the queue is sent, those cells are read once. A row that no longer holds its name is found again by that name
    and the write moves there; if it is not found exactly once, the write waits and the banner says why. */
-const ROWKEY = { Log: [5, 700, 0, 2, "log"], Program: [5, 45, 3, 3, "prog"], Machines: [2, 200, 0, 0, "mach"], Library: [5, 400, 0, 0, "lib"] };
+const ROWKEY = { Log: [5, 700, 0, 2, "log"], Program: [5, 45, 3, 3, "prog"], Library: [5, 400, 0, 0, "lib"] };
 const RANGE1 = /^(\w+)!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/;
 const keyJoin = v => (v || []).map(c => String(c ?? "").trim()).join("|");
 function rowKeys(data) {
@@ -332,26 +332,53 @@ async function rowsCheck() {
   const todo = queue.filter(q => !qChecked.has(q)); todo.forEach(q => qChecked.add(q));
   // a row renamed by a write still waiting before this one (a modifier, an added lift) holds its old name in the sheet until that write is in
   const renamedBefore = new Map(); { const seen = new Set(); for (const q of queue) { renamedBefore.set(q, new Set(seen)); for (const id of (q.k && q.k._n) || []) seen.add(id); } }
-  const keyed = q => Object.entries(q.k || {}).filter(([id]) => id !== "_n" && !renamedBefore.get(q).has(id));
+  const waits = (q, id) => renamedBefore.get(q).has(id), keyed = q => Object.entries(q.k || {}).filter(([id]) => id !== "_n" && !waits(q, id));
+  todo.forEach(q => { if (Object.keys(q.k || {}).some(id => waits(q, id))) qChecked.delete(q); });   // checked again when it is first in line: the rename can move to another row
   const ids = [...new Set(todo.flatMap(q => keyed(q).map(([id]) => id)))]; if (!ids.length) return;
   const at = ids.map(id => { const [tab, r] = id.split("!"), t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${r}:${colName(t[3])}${r}`; });
-  let got; try { got = await getRanges(at, 20000); } catch (e) { if (e && e.code === "offline") return; throw e; }   // no answer: send as before (the send fails too when the signal is gone)
+  const colOf = tab => { const t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${t[0]}:${colName(t[3])}${t[1]}`; }, many = ids.length > 40 && [...new Set(ids.map(id => id.split("!")[0]))];   // a rename can name hundreds of rows: whole columns then, so the address does not get too long
+  let got = await getRanges(many ? many.map(colOf) : at, 20000); if (many) { const v = got; got = ids.map(id => { const [tab, r] = id.split("!"); return [(v[many.indexOf(tab)] || [])[r - ROWKEY[tab][0]]]; }); }   // no answer: the write waits for the next try. It was sent unchecked before, so one lost read put a note on another lift's row
   const now = {}; ids.forEach((id, i) => now[id] = keyJoin(((got[i] || [])[0] || [])));
-  const bad = todo.flatMap(q => keyed(q).filter(([id, key]) => now[id] !== key).map(([id, key]) => ({ q, id, key }))); if (!bad.length) return;
+  const bad = todo.flatMap(q => keyed(q).filter(([id, key]) => now[id] !== key && now[id] !== q.kn?.[id]).map(([id, key]) => ({ q, id, key }))); if (!bad.length) return;
   const tabs = [...new Set(bad.map(b => b.id.split("!")[0]))], all = {}, known = {};
-  (await getRanges(tabs.map(tab => { const t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${t[0]}:${colName(t[3])}${t[1]}`; }), 20000)).forEach((v, i) => all[tabs[i]] = (v || []).map(keyJoin));
+  (await getRanges(tabs.map(colOf), 20000)).forEach((v, i) => all[tabs[i]] = (v || []).map(keyJoin));
+  const moves = new Map();   // all moves of one write are made together: after a sort, row 7 can go to 9 while 9 goes to 7
   for (const b of bad) {
     const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = []; all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
+    const kn = b.q.kn?.[b.id]; if (!hits.length && kn) all[tab].forEach((key, i) => { if (key === kn) hits.push(t[0] + i); });   // a rename that is in the sheet already (its answer was lost)
     if (!hits.length && now[b.id] === "") continue;   // the row reads back empty and the lift is nowhere else: no other lift's data is there, so it is written as before
     // the old name is nowhere and the row holds a name this phone has never seen on any row: the name was corrected in place on the PC (not a sort or a deleted row, which bring a known lift here), so the write goes to the same row
     if (!hits.length && !(known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))))).has(now[b.id])) { b.q.k[b.id] = now[b.id]; rowsMoved = true; continue; }   // rowsMoved: read the sheet again so this phone has the new name
+    if (!hits.length && kn) { if (!moves.has(b.q)) moves.set(b.q, {}); moves.get(b.q)[b.id] = 0; continue; }   // a rename of a row that was deleted on the PC: nothing to rename there
+    if (kn && hits.length) {   // a rename: the same lift can be on more than one row (two days of the plan), so its rows are paired in order
+      const sib = Object.keys(b.q.k).filter(id => id.startsWith(tab + "!") && b.q.k[id] === b.key).sort((x, y) => x.split("!")[1] - y.split("!")[1]);
+      if (!moves.has(b.q)) moves.set(b.q, {}); sib.forEach((id, i) => moves.get(b.q)[id] = hits[i] ?? 0); continue; }
     if (hits.length !== 1) throw { code: "moved", own: "moved", q: b.q, msg: `${nice(b.key.split("|").pop())} is no longer on row ${r} of the ${tab} tab (the tab was sorted, or rows were deleted). The change is kept on this phone. Put the rows back with Edit, Undo or File, Version history in Google Sheets, then try again.` };
-    const to = hits[0], re = new RegExp("^" + tab + "!([A-Z]+)" + r + "(?::([A-Z]+)" + r + ")?$");
-    for (const w of b.q.data) { const g = re.exec(w.range || ""); if (g) w.range = `${tab}!${g[1]}${to}` + (g[2] ? `:${g[2]}${to}` : ""); }
-    delete b.q.k[b.id]; b.q.k[tab + "!" + to] = b.key; rowsMoved = true;
-    if (tab === "Log" && b.q.u && b.q.u.r === +r) b.q.u.r = to;   // Skip takes the writes of this row
+    if (!moves.has(b.q)) moves.set(b.q, {}); moves.get(b.q)[b.id] = hits[0];
+  }
+  for (const [q, mv] of moves) { rowsMoved = true;
+    q.data = q.data.filter(w => { const g = RANGE1.exec(w?.range || ""), to = g && mv[g[1] + "!" + g[3]]; if (to) w.range = `${g[1]}!${g[2]}${to}` + (g[4] ? `:${g[4]}${to}` : ""); return to !== 0; });
+    for (const f of ["k", "kn"]) if (q[f]) q[f] = Object.fromEntries(Object.entries(q[f]).filter(([id]) => mv[id] !== 0).map(([id, v]) => mv[id] ? [id.split("!")[0] + "!" + mv[id], v] : [id, v]));
+    if (q.k._n) q.k._n = [...new Set(q.k._n.flatMap(id => mv[id] ? [id, id.split("!")[0] + "!" + mv[id]] : [id]))];   // a later write of the new row waits for this one too
+    if (q.u && mv["Log!" + q.u.r]) q.u.r = mv["Log!" + q.u.r];   // Skip takes the writes of this row
+    if (!q.data.length && queue.includes(q)) queue.splice(queue.indexOf(q), 1), qSent([q.id]);
   }
   qKeep();
+}
+/* A write of a machine always holds the machine's name (column A), so the check above has no old name to compare: after a sort
+   of the Machines tab it went over another machine. Each such write now reads the tab just before it is sent and goes to the
+   row that holds its name (a rename: the old name, q.was). It holds only the changed cells. When the name is not in the tab
+   (new, or deleted or renamed on the PC), the whole machine as this phone knows it (q.full) goes to its own row number when
+   that row is empty, else to the first empty row, never over another machine. */
+async function machPlace(q) {
+  let m = null; for (const w of q.data || []) { const g = /^Machines!A(\d+)(:[A-Z]+)?/.exec(w?.range || ""); if (g && +g[1] > 1) m = { w, i: g[1] - 2, end: g[2] || "" }; } if (!m) return;
+  const key = v => keyJoin([v]).replace(/^'/, ""), own = key(m.w.values?.[0]?.[0]); if (!own || (!m.end && !q.was && !q.full)) return;   // a rename kept by an older app version has no old name: it goes where it was meant to
+  const rows = (await readPast((await getRanges(["Machines!A2:N200"], 20000))[0], "Machines", "N", 200)) || [];
+  const free = v => !(v || []).some(c => String(c ?? "").trim()), find = n => n ? rows.findIndex(v => key((v || [])[0]) === n) : -1;
+  let to = [q.was, own].includes(key((rows[m.i] || [])[0]) || null) ? m.i : find(q.was); if (to < 0) to = find(own);
+  if (to < 0) { to = m.i; if (!free(rows[to])) { to = rows.findIndex(free); if (to < 0) to = rows.length; } if (q.full) { m.w.values = [q.full]; m.end = ":N"; } }
+  if (to !== m.i) rowsMoved = true;
+  m.w.range = `Machines!A${to + 2}` + (m.end && m.end + (to + 2)); qKeep();
 }
 // no second copy of a waiting write (App settings, re-queued on each held refresh)
 const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);
@@ -371,7 +398,8 @@ function flush() {
   flushing = (async () => {
     if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
     while (queue.length) {
-      try { if (!qChecked.has(queue[0])) await rowsCheck(); } catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
+      const first = queue[0];
+      try { if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
       try { if (await setFresh(q0) !== "skip") await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: Date.now() }); setSent(q0); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
       catch (e) { queue.forEach(q => qChecked.delete(q));
@@ -5291,33 +5319,32 @@ document.addEventListener("click", async ev => {
 /* rename everywhere the app keys on the name: Library A (+ credit), Machines A, Log AA and the planned name in Log C,
    Program D (keeps its tags) and Q. One batch, so the sheet never holds half a rename. */
 async function renameLift(from, to, cred) {
-  const data = [], rep = v => String(v || "").replace(from, to);
-  const li = libRowOf(from); if (li >= 0) { const v = D.lib[li]; v[0] = to; libCredSet(v, cred); data.push({ range: `Library!A${LIB0 + li}`, values: [[textSafe(to)]] }, ...libCredRanges(LIB0 + li, cred)); }
+  const key = (tab, r) => { const t = ROWKEY[tab]; return keyJoin(((D[t[4]] || [])[r - t[0]] || []).slice(t[2], t[3] + 1)); };
+  const data = [], k = {}, kn = {}, rep = v => String(v || "").replace(from, to), mi = to !== from ? machRow(from) : -1;
+  const li = libRowOf(from); if (li >= 0) { const v = D.lib[li]; k["Library!" + (LIB0 + li)] = from; v[0] = to; libCredSet(v, cred); data.push({ range: `Library!A${LIB0 + li}`, values: [[textSafe(to)]] }, ...libCredRanges(LIB0 + li, cred)); }
   if (to !== from) {
-    const mi = machRow(from); if (mi >= 0) { D.mach[mi][0] = to; data.push({ range: `Machines!A${mi + 2}`, values: [[textSafe(to)]] }); }
-    (D.log || []).forEach((v, k) => { if (!v) return; const r = k + 5;
+    if (mi >= 0) { D.mach[mi][0] = to; data.push({ range: `Machines!A${mi + 2}`, values: [[textSafe(to)]] }); }
+    (D.log || []).forEach((v, i) => { if (!v) return; const r = i + 5; if (v[26] === from || stripTags(v[2]) === from) k["Log!" + r] = key("Log", r);
       if (v[26] === from) { v[26] = to; data.push({ range: `Log!AA${r}`, values: [[textSafe(to)]] }); }
       if (stripTags(v[2]) === from) { v[2] = rep(v[2]); data.push({ range: `Log!C${r}`, values: [[textSafe(v[2])]] }); } });
-    (D.prog || []).forEach((v, k) => { if (!v) return; const r = k + 5;
+    (D.prog || []).forEach((v, i) => { if (!v) return; const r = i + 5; if (v[16] === from) k["Program!" + r] = key("Program", r);
       if (v[16] === from) { v[16] = to; data.push({ range: `Program!Q${r}`, values: [[textSafe(to)]] }); if (stripTags(v[3]) === from) { v[3] = rep(v[3]); data.push({ range: `Program!D${r}`, values: [[textSafe(v[3])]] }); } } });
   }
   ls.set("gl.cache", D); digest();
-  if (data.length) await enqueue(data);
+  for (const id in k) kn[id] = key(...id.split("!"));   // each row's name before (k) and after (kn) the rename: the row is found by either (see rowsCheck)
+  if (data.length) await enqueue(data, null, { k, q: { kn, ...(mi >= 0 ? { was: from, full: machFull(D.mach[mi]) } : {}) } });
 }
 document.addEventListener("input", ev => { if (ev.target.id === "libSearch") $("libList").innerHTML = libHTML(ev.target.value); });
 document.addEventListener("change", ev => { if (ev.target.dataset?.act !== "issueother") return; settings.issueOther = Object.assign(issOther(), { [ev.target.dataset.k]: ev.target.value.trim() }); saveSettings(); });
 document.addEventListener("change", async ev => {
   const el = ev.target; const pn = el.closest("[data-prof]")?.dataset.prof || el.dataset.profurl; if (!pn || el.dataset.pf == null) return;
   if (machRow(pn) < 0) await freshRows("Machines", 2, 200, "N");
-  let i = machRow(pn); D.mach = D.mach || [];
-  if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [pn, 1, "", "", "", "", ""]; }
-  const row = D.mach[i]; while (row.length < 12) row.push("");
+  const row = (D.mach || [])[machRow(pn)] || [];
   // 22 Dec: Step and Bar kg took "-5", "NaN" and 60,000 letters; a cell over Google's 50,000 limit stopped every later save
   const k = +el.dataset.pf, lim = { 3: [0.1, 50, "Enter the step as a number, for example 2.5 (0.1 to 50)."], 4: [0, 300, "Enter the bar or empty weight in kg, for example 20 (0 to 300)."] }[k];
   let val = txtClean(el.value, k === 5 ? 500 : 200);
   if (lim && val !== "") { const n = num(val); if (inR(n, lim[0], lim[1]) == null || !(k === 4 ? /^\s*[\d.,]+\s*(kg)?\s*$/i : /^\s*[\d.,]+\s*(kg|lbs?)?\s*$/i).test(val)) { el.value = row[k] ?? ""; alertMsg(lim[2]); return; } val = String(n); }
-  el.value = val; row[k] = val; if (el.dataset.pf === "1" && [1, 0.5, 0.333, 0.25].includes(+el.value)) row[7] = ""; ls.set("gl.cache", D);
-  enqueue([{ range: `Machines!A${i + 2}:L${i + 2}`, values: [row.slice(0, 12).map(v => textSafe(String(v ?? "")))] }]);
+  el.value = val; saveMach(pn, { [k]: val, ...(k === 1 && [1, 0.5, 0.333, 0.25].includes(+val) ? { 7: "" } : {}) }, "L");
 });
 document.addEventListener("change", ev => {
   const el = ev.target; if (!el.dataset.mach) return;
@@ -9936,11 +9963,13 @@ document.addEventListener("input", ev => {
     `Real load = stack × ${f.ratio}${f.start ? (f.start > 0 ? " + " : " − ") + fmtKg(Math.abs(f.start)) : ""} kg.${L ? ` Your last ${fmtKg(L)} kg on the stack is <b>${fmtKg(L * f.ratio + f.start)} kg</b> at the handles.` : ""}`;
 });
 document.addEventListener("change", ev => { if (ev.target.id === "calTwo") $("calP1")?.dispatchEvent(new Event("input", { bubbles: true })); });
-function saveMach(n, vals) {
+const machFull = row => Array.from({ length: 14 }, (_, c) => textSafe(String(row[c] ?? "")));
+// sends the name and the changed cells only (null: Google leaves the cell as it is), so a change made on the PC in another cell stays
+function saveMach(n, vals, last = "N") {
   let i = machRow(n); D.mach = D.mach || [];
-  if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; }
+  if (i < 0) { i = D.mach.findIndex(v => !v || !v.some(c => String(c ?? "").trim())); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; }
   const row = D.mach[i]; while (row.length < 14) row.push(""); Object.assign(row, vals); tagMemo = null; ls.set("gl.cache", D);
-  enqueue([{ range: `Machines!A${i + 2}:N${i + 2}`, values: [row.slice(0, 14).map(v => textSafe(String(v ?? "")))] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])]);
+  enqueue([{ range: `Machines!A${i + 2}:${last}${i + 2}`, values: [row.slice(0, colIdx(last) + 1).map((v, c) => !c || c in vals ? textSafe(String(v ?? "")) : null)] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])], null, { q: { full: machFull(row) } });
 }
 /* plate-loaded (Bar kg set): the step is the smallest plate the person can add. Per-side machines step by one plate, others by a pair.
    Only the step is stored (Machines col D); the plate is worked back from it, so the sheet needs no new column. */
