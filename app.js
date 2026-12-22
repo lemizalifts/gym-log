@@ -412,7 +412,7 @@ function cardioNote() {
   const rs = cardioSince(7); if (!rs.length) return "";
   const tot = Math.round(rs.reduce((a, r) => a + num(r[2]), 0)), gs = settings.goals || [];
   const cut = (gs.includes("muscle") || gs.includes("strength")) && !gs.some(g => ["cardio", "fatloss", "fitness", "sport"].includes(g)) && (tot > CARDIO_CAP || rs.length >= 4) && legStall();
-  return `${tot} min of cardio in the last 7 days. Inside the range that trials tested, cardio shows no cost to muscle size.${cut ? " A leg lift has stalled for 3 sessions. If you drop something, cut cardio first." : ""}`;
+  return `${tot} min of cardio in the last 7 days. Inside the range that trials tested, cardio shows no cost to muscle size. Most of those trials were in people new to lifting.${cut ? " A leg lift has stalled for 3 sessions. If you drop something, cut cardio first." : ""}`;
 }
 const cardioTime = r => { const m = /^(\d{1,2}):(\d{2})/.exec(String((r && r[6]) || "")); return m ? +m[1] * 60 + +m[2] : null; };
 function cardioLegHit() {   // the session that triggers the leg-day line, or null
@@ -2231,7 +2231,7 @@ function evKey(co, x) {
 const evChip = (co, x) => { if (!featOn("evidence")) return ""; const k = evKey(co, x), e = EVB[k]; return e ? `<button type="button" class="evchip" data-act="evsum" data-ev="${k}" aria-label="Evidence: book section ${k}, grade ${e[1]}">Book ${k} · Grade ${e[1]}</button>` : ""; };
 // Grade key: one compact row, this grade marked, once per sheet
 const EV_GRADES = [["A", "Strong", "many trials pooled"], ["B", "Moderate", "several good trials"], ["C", "Weak", "small or indirect trials"], ["D", "Expert view", "no direct trial"]];
-const evKeyHtml = g => `<div class="evkey" role="list" aria-label="Evidence grades">${EV_GRADES.map(([k, l, d]) => `<span role="listitem" class="${k === g ? "on" : ""}" title="${d}"><b>${k}</b>${l}</span>`).join("")}</div>`;
+const evKeyHtml = g => `<div class="evkey" role="list" aria-label="Evidence grades">${EV_GRADES.map(([k, l, d]) => `<span role="listitem" class="${String(g).split("-").includes(k) ? "on" : ""}" title="${d}"><b>${k}</b>${l}</span>`).join("")}</div>`;
 /* RX2 research per exercise (Kyle 19 Dec 13:15 note, look picked 16:42: all open, nothing folded). "This exercise" comes
    first: muscles from the Library credit, where the rep is hardest, grade and reason from the Equipment and Exercises
    Encyclopedia (exev.json, loaded on first open), then the book topics that apply, then the coach's rule. */
@@ -4174,7 +4174,7 @@ document.addEventListener("input", ev => { if (!ev.target.matches?.("[data-dexq]
   for (const e of document.querySelectorAll("#dexc .dexe")) e.hidden = !!dexQ && !e.dataset.q.includes(dexQ); });
 /* BS26 technique tree (Kyle 17 Dec: suggest only, nothing locked). Order and grades from the Hypertrophy book 2026.1:
    Part 9 training age (NOV: low volume, RIR is inaccurate; INT: volume and long-length selection; ADV: specialization),
-   table row "Hard/effective sets" A, "ROM / long length" A-B, 8.2 antagonist supersets B, 3.3 drop sets A / rest-pause B
+   table row "Hard/effective sets" A, "ROM / long length" A-B, 8.2 antagonist supersets B, 3.3 drop sets B (22 Dec audit: 12 small trials) / rest-pause B
    (similar growth to straight sets, mainly less time), 3.4 lengthened partials B-C, stretch holds C.
    The month marks (0, 3, 6, 12, 36) are OUR spacing of the book's novice / intermediate / advanced stages, not study numbers. */
 const TECHTREE = [

@@ -20,6 +20,9 @@ const over = [
   ['6.2', /best sign/, 'no head-to-head data'],
   ['6.5', /usually acceptable/, 'one 38-person tendon trial'],
   ['7.1', /in trained people/, 'one 8-week legs-only trial'],
+  ['1.4', /^[^]*After 30 reps, a slower/, 'no study tested slow lowering for growth'],
+  ['5.8', /^Short sleep lowers muscle building/, 'protein synthesis only, no growth trial'],
+  ['5.9', /extrapolation/, 'plain words'],
   ['7.2', /does not cost muscle size/, '4 weeks off cut arm size in trained lifters']
 ];
 for (const [k, re, why] of over) check(`evb ${k} does not overstate (${why})`, !re.test(evb[k]), evb[k].slice(0, 90));
@@ -32,4 +35,5 @@ check('weekly mission never says "missed" (Attendance book N10, 4.2)', !/Mission
 
 const ex = { 30: ['A', /does not prove the two are equal/], 32: ['C'], 42: ['A', /similar pec thickness/], 70: ['B', /9 men per group/], 455: ['A', /disagree/], 579: ['C'], 965: ['C', /1987 lab/] };
 for (const [i, [g, re]] of Object.entries(ex)) check(`exercise evidence row ${i}: grade ${g}${re ? ', caveat shown' : ''}`, exev[i][1] === g && (!re || re.test(exev[i][3])), exev[i].slice(1, 2).concat(exev[i][3].slice(0, 60)));
+check('cardio line says most trials were in people new to lifting', /no cost to muscle size\. Most of those trials were in people new to lifting\./.test(app));
 check('no exercise evidence text says "equal to"', !exev.some(r => /equal to the/.test(r[3] || '')));
