@@ -1292,19 +1292,32 @@ addEventListener("keydown", ev => {
   if (!f.length) return; const i = f.indexOf(document.activeElement);
   if (i < 0 || (ev.shiftKey && i === 0) || (!ev.shiftKey && i === f.length - 1)) { ev.preventDefault(); f[ev.shiftKey ? f.length - 1 : 0].focus(); }
 });
-/* iOS Home Screen app: after the keyboard closes, iOS can keep the window about 59 px shorter, so the tab bar floats above
-   white space (Kyle's note 22 Dec; https://dev.to/cederhook/fixing-the-ios-standalone-pwa-keyboard-bug-that-shrinks-your-viewport-for-good-63d).
-   It measures the window again only when something as tall as the full window is laid out, so a longer page cured it and a
-   short page did not. So the page is made that tall for a moment. navigator.standalone is true only in that kind of app. */
+/* iOS Home Screen app: after the keyboard closes, iOS can keep the window about 60 px shorter, so the tab bar floats above
+   white space (Kyle's note and screenshot 22 Dec). Only a scroll of the page makes iOS measure the window again, which is why
+   a longer page cured it and a short page, which cannot scroll, did not (https://github.com/JeffBuda/space-exploration-pwa/pull/278).
+   So the page is made tall for two frames, scrolled 20 px and put back. The first try (growing the page with no scroll) did
+   nothing on a real iPhone. The full height is the tallest window seen, or the screen (a Home Screen app fills it; the short
+   state can also be there from the start). gapLog is shown in Me > App, so a screenshot gives the numbers from a real phone.
+   navigator.standalone is true only in that kind of app. */
+let gapLog = "";
 if (navigator.standalone) {
-  const full = {}, note = () => { full[innerWidth] = Math.max(full[innerWidth] || 0, innerHeight); }, box = e => e?.matches?.("input, textarea, [contenteditable]"); let t = 0;
+  const full = {}, note = () => { full[innerWidth] = Math.max(full[innerWidth] || 0, innerHeight); }, box = e => e?.matches?.("input, textarea, [contenteditable]"); let t = 0, noScreen = false;
   note(); addEventListener("resize", note);
-  const regrow = left => {
-    const short = innerHeight < full[innerWidth] - 4 && !box(document.activeElement);   // in the next box: the keyboard is still open
-    document.body.style.minHeight = short && left ? Math.max(full[innerWidth], document.documentElement.scrollHeight) + 100 + "px" : "";   // taller than now on each try, so each one is a new layout
-    if (short && left) t = setTimeout(regrow, 200, left - 1);
+  const scr = () => noScreen ? 0 : matchMedia("(orientation: portrait)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  const nums = () => `${innerHeight} of ${Math.max(full[innerWidth] || 0, scr())} (view ${Math.round(window.visualViewport?.height ?? 0)}+${Math.round(window.visualViewport?.offsetTop ?? 0)})`;
+  const log = x => { gapLog = (gapLog + " " + x).slice(-300); };
+  const pan = (left, why) => {
+    if (box(document.activeElement)) return;   // in the next box: the keyboard is still open
+    const want = Math.max(full[innerWidth] || 0, scr()), byScreen = innerHeight >= (full[innerWidth] || 0) - 4;
+    if (innerHeight >= want - 4) { log(why ? `${why}: ${nums()}, fine.` : `After ${3 - left} nudge${left < 2 ? "s" : ""}: ${nums()}, fine.`); return; }
+    if (!left) { log(`Still ${nums()} after 3 nudges.`); if (byScreen) noScreen = true; return; }   // a window that is never as tall as the screen (iPad window): the screen is no measure
+    if (why) log(`${why}: ${nums()}.`);
+    const y = scrollY, B = document.body; B.style.minHeight = Math.max(want, document.documentElement.scrollHeight) + 100 + "px"; scrollTo({ top: y + 20, behavior: "instant" });
+    requestAnimationFrame(() => requestAnimationFrame(() => { scrollTo({ top: y, behavior: "instant" }); B.style.minHeight = ""; t = setTimeout(pan, 600, left - 1, ""); }));
   };
-  addEventListener("focusout", ev => { if (box(ev.target)) { clearTimeout(t); t = setTimeout(regrow, 200, 4); } });   // 200 ms: the keyboard has started to close
+  const soon = why => { clearTimeout(t); t = setTimeout(pan, 600, 3, why); };   // 600 ms: the keyboard has closed and the window has settled
+  addEventListener("focusout", ev => { if (box(ev.target)) soon("After the keyboard"); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) soon("On return"); }); soon("At the start");
 }
 /* YU1 (lab 3): the initials stamp into the avatar circle with a small press-down, once each time they change
    (and once on the first open), never on an ordinary render. */
@@ -5405,6 +5418,7 @@ function viewMe() {
     <div class="f" data-k="coach effort rir calibration failure"><label>Effort calibration<span class="u">${(b => b.n ? `${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>
     <div class="f" data-k="intro onboarding questions setup"><label>Intro<span class="u">Ask the first-open questions again</span></label><button class="btn alt" type="button" data-act="intro">Replay</button></div>
     ${!isOwnSheet() && !ls.get("gl.preview") ? `<div class="f" data-k="preview new user friend test fresh start trial"><label>See it as a new user<span class="u">Sheet setup, onboarding and an empty log, as a friend sees them. Your log is put aside and comes back when you ${tapWord()} Exit.</span></label><button class="btn alt" type="button" data-act="pvstart">Preview</button></div>` : ""}
+    ${gapLog ? `<div class="f wide" data-k="window size screen height tab bar gap"><label>Window height check<span class="u">${esc(gapLog.trim())}</span></label></div>` : ""}
     <div class="f" data-k="version update cache new"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div>
     <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
     ${(isOwnSheet() || settings.sheetMode === "linked") && CFG.feedbackForm && !ls.get("gl.preview") ? `<div class="f wide" data-k="error crash reports bug send"><label>Send error reports<span class="u">When the app hits an error, it sends the error text, the screen and the version to the app's maker. No sheet data and no name. At most 3 a day.</span></label>${chipsRow("errReports", [["", "Off"], ["1", "On"]], settings.errReports || "")}</div>` : ""}
