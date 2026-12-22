@@ -26,6 +26,8 @@ const RAW = /\bHTTP \d|\boffline\b|\bauth\b|\(error\)|: error\b|Google did not a
   // a browser error (no network on a Drive call) or a code error is never shown as it is
   const tf = await h.ev(`errSay(new TypeError("Failed to fetch"), "Could not load photos.")`);
   check("a browser error gets the lead and a next step first", /^Could not load photos\. Try again\b/.test(tf), tf);
+  const own = await h.ev(`errSay(new Error("The app could not convert that file. Save it as Google Sheets"), "Could not open that sheet.")`);
+  check("an Error the app wrote itself is shown as it is", own === "The app could not convert that file. Save it as Google Sheets.", own);
   const drv = await h.ev(`(async () => { const f = window.fetch; window.fetch = () => Promise.reject(new TypeError("Failed to fetch")); try { await gfetch("https://www.googleapis.com/drive/v3/files"); } catch (e) { return e.code; } finally { window.fetch = f; } })()`);
   check("a Drive call with no network is an offline error", drv === "offline", drv);
   // the write banner: a Google server fault says so, with no "HTTP 502"

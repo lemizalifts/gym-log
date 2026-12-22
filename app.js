@@ -146,7 +146,7 @@ async function api(method, path, body, ms) {
    "HTTP 500". A message the app wrote itself (code "plan", or a msg with no code) is shown as it is. */
 function errSay(e, lead) {
   const c = e && e.code, s = e && e.status, m = String(e && (e.msg || e.message) || "").replace(/\.$/, "");
-  if (m && (c === "plan" || !c && !(e instanceof Error))) return m + ".";   // a browser or code error ("Failed to fetch") is not shown as is
+  if (m && (c === "plan" || !c && !(e instanceof TypeError))) return m + ".";   // a browser or code error ("Failed to fetch") is not shown as is
   return (lead ? lead + " " : "") + (c === "offline" ? "No signal. Try again when you are online."
     : c === "auth" ? "Your Google sign-in has ended. Sign in again, then try again."
     : s === 403 || s === 404 ? "This Google account cannot open the file. Check that you are signed in with the account that owns it, then try again."
