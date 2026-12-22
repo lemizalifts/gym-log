@@ -3815,7 +3815,7 @@ async function skipChange() {
       const l = D.log[r - 5], now = l.slice(), was = { s: x.s.map(z => ({ ...z })), load: x.load, flag: x.flag, notes: x.notes };
       for (let k = 7; k < 48; k++) if (k < 26 || k > 28) l[k] = v[k] ?? "";   // A:G and AA:AC (name, place in the plan) are not part of a set
       digest(); const y = rows.find(z => z.r === r), sig = (z, o) => [z.reps, z.rir, z.load || o.load, z.side, z.part].map(c => String(c ?? "")).join(), lost = [], back = [];
-      was.s.forEach((z, k) => { const o = y.s[k] || {}; if (z.reps === "") { if (o.reps) back.push(`set ${k + 1}`); } else if (sig(z, was) !== sig(o, y)) lost.push(`set ${k + 1}, ${fmtL(mk(y), num(z.load || was.load) || 0)} × ${z.reps}`); });
+      was.s.forEach((z, k) => { const o = y.s[k] || {}; if (z.reps === "") { if (o.reps) back.push(`set ${k + 1}`); } else if (sig(z, was) !== sig(o, y)) { const kg = num(z.load || was.load); lost.push(`set ${k + 1}, ${kg == null ? `${z.reps} reps` : `${fmtL(mk(y), kg)} × ${z.reps}`}`); } });
       if (was.flag !== y.flag) lost.push("your flag"); if (was.notes !== y.notes) lost.push("your note");
       if (!confirm(`Skip the change to ${nice(shortName(y))}? Your sheet does not get it.` + (lost.length ? ` This is removed from this phone: ${lost.join("; ")}.` : "") + (back.length ? ` This comes back on this phone: ${back.join("; ")}.` : ""))) { D.log[r - 5] = now; digest(); return; }
       if (lastSave && lastSave.r === r) lastSave = null;

@@ -68,6 +68,9 @@ const note = async () => {
   const { S, h, asked, ids, r } = await start(); S.mode = 'status:400';
   await h.ev(`(() => { const x = rows[${ids[0]}]; x.notes = "left knee clicks"; writeLog(x, "flags"); })()`); await wait(300); await log2(h, ids[0], 0, 8, 2, 60); await refused(h); await skip(h); await wait(500);
   check('a waiting note on the same lift is named too', /60 kg × 8; your note/.test(asked[0] || ''), asked); await end(h); };
+const noLoad = async () => {
+  const { S, h, asked, ids } = await start(); S.mode = 'status:400'; await log2(h, ids[0], 0, 8, 2, ''); await refused(h); await skip(h); await wait(300);
+  check('a set saved with no load is named by its reps, not as 0 kg', /set 1, 8 reps/.test(asked[0] || '') && !/ 0 kg/.test(asked[0]), asked); await end(h); };
 const week = async () => {   // today's session is in the sheet; the refused set is in week 1
   const { S, h, asked, ids, r, g } = await start();
   await log2(h, ids[0], 0, 8, 2, 60); await until(() => S.get('Daily', g)[6]); await wait(500); await h.ev('week = 1; curEx = 0; render(); 1'); await wait(300);
@@ -92,4 +95,4 @@ const coachV = async () => {
   const { S, h, asked, ids } = await start(); S.mode = 'status:400'; await log2(h, ids[0], 0, 8, 2, 60); await refused(h); const n = await h.ev('queue.length'); S.mode = 'ok';
   await h.ev('ls.set("gl.cview", { id: "lifter", name: "A", who: "Alex", at: 1 }); cvReload().then(() => 1)'); await wait(800); await h.page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'drop'; document.getElementById('banner').append(b); b.click(); }); await wait(400);
   check('in coach view Skip leaves the coach\'s own waiting set alone', !asked.length && await h.ev('queue.length') === n, [asked, n]); await end(h); };
-(async () => { await Promise.all([one(), no(), two()]); await Promise.all([second(), signal(), landed()]); await Promise.all([markOnly(), note(), week(), relog()]); await Promise.all([cleared(), sorted(), coachV()]); check('no page errors', !errs.length, errs.slice(0, 3)); })();
+(async () => { await Promise.all([one(), no(), two()]); await Promise.all([second(), signal(), landed()]); await Promise.all([markOnly(), note(), week(), relog()]); await Promise.all([cleared(), sorted(), coachV(), noLoad()]); check('no page errors', !errs.length, errs.slice(0, 3)); })();
