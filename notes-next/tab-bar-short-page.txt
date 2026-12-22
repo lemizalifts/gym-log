@@ -1,1 +1,0 @@
-The bottom bar no longer jumps on a short Train page on iPhone, and the page is no longer moved by the app.

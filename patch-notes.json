@@ -1,4 +1,5 @@
 [
+  ["1.285.3", "2026-12-22", "The bottom bar no longer jumps on a short Train page on iPhone, and the page is no longer moved by the app."],
   ["1.285.2", "2026-12-22", "Machine settings and exercise renames now go to the right row after you sort the Google Sheet on a PC."],
   ["1.285.1", "2026-12-22", "Progress leaves out sets no one could lift, such as 9999 kg or 1000 reps, and lists them on Strength so you can fix them."],
   ["1.284.1", "2026-12-22", "Error messages now say what went wrong and what to do next, in plain sentences."],
