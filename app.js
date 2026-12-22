@@ -2729,8 +2729,9 @@ async function loadSettingsTab() {
     else if (at < (t[k] || 0)) up = true; }
   if (Object.keys(t).some(k => !seen.has(k))) up = true;
   if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); render(); }
+  fixSessCols();   // before the settings write below, so its done flag goes out with it
   if (up) setSync(true);
-  rvAuto(); fixSessCols();
+  rvAuto();
 }
 function setSyncSoon() { if (setTab === undefined || !featOn("settingsSync")) return; clearTimeout(setSyncT); setSyncT = setTimeout(setSync, 1500); }
 async function setSync(force) {
