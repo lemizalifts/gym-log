@@ -2587,7 +2587,7 @@ const atOk = (y, t) => { if (y.arch || !(y.week >= 1) || DAYI[y.day] == null || 
 const atMs = y => { const t = y.at ? Date.parse(y.at) : NaN; return isFinite(t) && atOk(y, t) ? t : null; };
 // a logged session whose stamp was thrown out still happened: its planned day stands in for it. Coach hunt 22 Dec: the same for a
 // row with no stamp at all (typed in the sheet, imported, or from before 1.99.0), or 38 days off still added load
-const gapT = y => { const t = atMs(y); return t != null ? t : !y.arch && y.week >= 1 && DAYI[y.day] != null && start && loggedSets(y) ? Math.min(planAt(y), Date.now()) : null; };
+const gapT = y => { const t = atMs(y); return t != null ? t : (y.arch || y.week >= 1) && DAYI[y.day] != null && start && loggedSets(y) ? Math.min(planAt(y), Date.now()) : null; };   // an earlier block with no stamps (year run J6): its planned day too, or a year away gave no gap cut
 const atHour = y => { const m = /T(\d\d):(\d\d)/.exec(y.at || ""); return m ? +m[1] + +m[2] / 60 : null; };
 let gapMemo = null;
 function gapOf(x) {
@@ -2744,9 +2744,16 @@ function blockStart(x, lo, hi, t) {
   const n = hrows.reduce((a, y) => Math.max(a, y.arch), 0);   // only the block just before this one: an older block is not "last block"
   const all = hrows.filter(y => y.arch === n && y.plain === x.plain && vk(y) === vk(x) && num(y.load) != null).sort((a, b) => tkey(b) - tkey(a));
   if (!all.length || painHi(all[0])) return null;   // pain on the last session: the person finds a load that is fine today
-  // the old block's last week is its deload (planDl): its light load is not a load cut on purpose, and not the start
-  const endW = hrows.reduce((a, y) => y.arch === n ? Math.max(a, y.week) : a, 0), real = all.filter(y => y.week !== endW && !painHi(y));
-  const ses = (real.length ? real : all.filter(y => !painHi(y))).slice(0, 3), K = assistK(x), ew = w => K ? K - w : w;
+  /* The old block's last week is its deload (planDl) when the session has 75% of the sets or fewer, or only easy sets (3+ in
+     reserve) after a harder session: its light load is not a load cut on purpose, and not the start. A block that stopped early
+     has no deload week. bw = the week number inside the old block (week counts back from this block's start). */
+  const endW = hrows.reduce((a, y) => y.arch === n ? Math.max(a, y.bw) : a, -Infinity), nS = y => y.s.filter(z => repsOf(z) > 0).length, hard = y => y.s.some(z => repsOf(z) > 0 && rirOf(z, t) < 3);
+  const dl = all[1] && all[0].bw === endW && (nS(all[0]) <= nS(all[1]) * 0.75 || (!hard(all[0]) && hard(all[1])));
+  // a load typed wrong (1000 for 100) is not a base: the same test as inside a block (loadTypo), against the nearest other session
+  const typo = (y, i, A) => { const L = num(y.load), o = A[i + 1] || A[i - 1], o2 = A[i + 2]; return !K && !!o && !painHi(y) && loadTypo(L, num(o.load)) && !(A[i + 1] && o2 && !loadTypo(L, num(o2.load))); };
+  const K = assistK(x), ew = w => K ? K - w : w, real = all.filter((y, i, A) => !(dl && i === 0) && !painHi(y) && !typo(y, i, A));
+  const ses = (real.length ? real : all.filter(y => !painHi(y))).slice(0, 3);
+  if (!real.length && ses.some((y, i, A) => typo(y, i, A))) return null;
   const H = ses.map(y => ({ ...capOf(y, t), y })).filter(h => h.cap > 0 && h.Lw > 0 && ew(h.Lw) > 0);
   if (!H.length || H.some(h => h.Lw > 2000)) return null;   // a pasted 2147483648 kg is no base for a load
   // the two coach rules of a normal week hold here too. A load cut by over 10% on purpose is the new start (load jump limit):
