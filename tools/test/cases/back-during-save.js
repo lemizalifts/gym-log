@@ -19,4 +19,17 @@ const { OWN_PLAN } = require('../friends.js');
   }
   check('no page error', !h.errs.length, h.errs.slice(0, 2));
   await h.browser.close();
+  { // history import from a file: Back to Today while the sets save
+    const h2 = await open({ hash: '#me', token: true });
+    await h2.ev(`(() => { window.__n = 0; api = async (m, p, b) => { await new Promise(r => setTimeout(r, 700)); if (m === "GET" && /fields=sheets/.test(p)) return { sheets: [] }; if (m === "GET") return { valueRanges: [{ values: [] }] }; if (/:append/.test(p)) window.__n += b.values.length; return {}; };
+      const f = new File(["Date,Exercise,Weight,Reps\\n2026-11-02,Bench Press,80,8\\n2026-11-02,Bench Press,80,7\\n"], "log.csv", { type: "text/csv" }); window.__p = importHistory(f); })()`);
+    await h2.page.waitForTimeout(300); await h2.page.evaluate(() => { location.hash = '#today'; }); await h2.page.waitForTimeout(300);
+    const mid = await h2.page.evaluate(() => location.hash);
+    await h2.ev('window.__p'); await h2.page.waitForTimeout(500);
+    const r = JSON.parse(await h2.ev('JSON.stringify({ hash: location.hash, n: window.__n, msg: histMsg })'));
+    check('Back during a history import: the sets still save', r.n === 2, r);
+    check('Back during a history import: the person stays where they went', r.hash === mid && mid === '#today', { mid, r });
+    check('history import: no page error', !h2.errs.length, h2.errs.slice(0, 2));
+    await h2.browser.close();
+  }
 })();
