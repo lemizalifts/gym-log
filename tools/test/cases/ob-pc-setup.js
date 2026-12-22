@@ -59,7 +59,8 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   await go(); ok(/Step 10/.test(await kick()), "page 10: done");
   await W(600); ok(await p.evaluate(() => /Olympic|Paris 2024/.test(document.querySelector("#obpFact p").textContent)), "Did you know shows a fact with no athlete name");
   ok(await p.evaluate(() => /Rest burn [\d,]+ kcal/.test(document.querySelector("#onboard .op-qa").textContent)), "food target is explained");
-  await p.click("#onboard .op-page:not(.leaving) #obpGo"); await p.waitForTimeout(3600);
+  await p.click("#onboard .op-page:not(.leaving) #obpGo");
+  await p.waitForFunction(() => !document.getElementById("onboard"), null, { timeout: 10000 }).catch(() => {});   // the closing animation takes 3.4 s; a fixed 3.6 s wait failed on a slow runner
   const s = await h.ev("({ n: settings.name, g: settings.gender, std: settings.std, age: settings.age, d: settings.days, sp: settings.split, pr: settings.priority.slice(0,3).join(), gy: (settings.gyms||[]).map(g=>g.name).join(), on: ls.get('gl.onboarded') })");
   ok(s.n === "Sam Test" && s.g === "nonbinary" && s.std === "f" && s.age === 25 && s.d === 5 && s.sp === "lul5" && s.pr === "Glutes,Hamstrings,Quads" && s.on, "finish saves the answers like the phone setup (" + JSON.stringify(s) + ")");
   ok(!(await p.evaluate(() => !!document.getElementById("onboard"))), "setup closes");
