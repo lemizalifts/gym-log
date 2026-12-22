@@ -164,11 +164,11 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
     el.querySelectorAll(".hrow").forEach(h => { let any = false; h.querySelectorAll(".hsets>span[data-r]").forEach(e => { const ok = +e.dataset.r >= lo && +e.dataset.r <= hi && (!l || e.dataset.l === l); e.classList.toggle("exno", !ok); if (ok) { any = true; n++; } }); h.classList.toggle("exno", !any); if (any) s++; });
     el.querySelector("[data-xf=n]").textContent = r || l ? `${pl(n, "set")} in ${pl(s, "session")} match.` : ""; };
 
-  /* ===== AF185 odd number check, second test: far from your usual load on this lift (the median top set of your last 8
+  /* ===== AF185 odd number check, second test: far above your usual load on this lift (the median top set of your last 8
      sessions). A kg/lb mix-up (x 2.2) or a missed or extra digit (x 10) is offered as the likely fix. */
   const odd = (x, v, U) => { const k = histKey(x.plain), tops = done().filter(y => keyOf(y) === k && !(y.week === x.week && y.day === x.day)).sort((a, b) => tkey(b) - tkey(a)).slice(0, 8).map(y => Math.max(0, ...sets(y).map(o => o.w || 0))).filter(w => w > 0);
     if (tops.length < 2) return null; const s = tops.slice().sort((a, b) => a - b), u = s[s.length >> 1];
-    if (!(v > u * 1.8 && v - u >= 15) && !(v < u * 0.4 && u - v >= 15)) return null;
+    if (!(v > u * 1.8 && v - u >= 15)) return null;   // only too heavy: a light day (practice, technique, a deload) is normal and is not asked about
     const cands = [v / 10, v * 10, v * KG_LB, v / KG_LB].map(c => Math.round(c * 2) / 2).filter(c => Math.abs(c - u) <= u * 0.25).sort((a, b) => Math.abs(a - u) - Math.abs(b - u)), fix = cands[0];
     return { msg: `Are you sure? Your usual top set on this lift is about ${fmtKg(u)}${U}.` + (fix ? ` Did you mean ${fmtKg(fix)}${U}?` : ""), fix: fix ? fmtKg(fix) : null, fixL: fix ? fmtKg(fix) + U : "" }; };
   // the same test over the whole log: rows that look like typos, with Keep (remembered) or open the history to check
