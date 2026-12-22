@@ -33,8 +33,11 @@ CLEAR = {
     "Machines": (2, None),
     "Feedback": (2, None),
 }
-# single cells holding the owner's own numbers (row, column, 1-based): start bodyweight and its source note
-CLEAR_CELLS = {"Targets": {(6, 2), (6, 4)}}
+# single cells holding the owner's own numbers (row, column, 1-based): start bodyweight and its source note, his calorie
+# targets and their note (maintenance range, Whoop average). Privacy audit 22 Dec; test cases/template-privacy.js.
+CLEAR_CELLS = {"Targets": {(6, 2), (6, 4), (7, 2), (7, 4), (8, 2)}}
+# formulas changed for a blank sheet: carbohydrate grams stay blank until there is a calorie target (not negative)
+SET_FORMULA = {"Targets": {(20, 2): '=IF(B8="","",ROUND((B8-B18*4-B19*9)/4,0))'}}
 fmts = {s["properties"]["title"]: grid(s) for s in Fm["sheets"]}
 out = []
 for sh in V["sheets"]:
@@ -47,6 +50,7 @@ for sh in V["sheets"]:
         if not v: continue
         if "formulaValue" not in v and r + 1 >= first and (cc is None or c in cc): continue
         if (r + 1, c + 1) in CLEAR_CELLS.get(t, set()): continue
+        if (r + 1, c + 1) in SET_FORMULA.get(t, {}): v = {"formulaValue": SET_FORMULA[t][(r + 1, c + 1)]}
         nf = fg.get((r, c), {}).get("userEnteredFormat", {}).get("numberFormat")
         x = {"userEnteredValue": v}
         if nf: x["userEnteredFormat"] = {"numberFormat": nf}
