@@ -2,6 +2,8 @@
    phone cache (gl.cache) is seeded from seed.json, and every Google request is caught.
    open(opt) -> { page, ev, errs, writes, state, browser }
      ev("code")        runs code inside the app's own scope (rows, settings, coach(x) ...) and returns the value
+     imp("code")       the same inside import.js (importHistory, saveHistory, setsCsv ...), which it loads first. It gets app.js
+                       functions once, at load: a test that replaces one later sets impApi = null and impApiLoad.p = null
      errs              page errors and console errors
      writes            bodies of the writes the app sent to the Sheets API
      state.mode        "ok" (writes succeed), "offline" (writes fail), "hang" (writes never answer), "refuse" (Google answers 400), "reply" (writes are recorded and get state.reply, e.g. { status: 200, body: "<html>" })
@@ -47,6 +49,12 @@ exports.open = async (opt = {}) => {
         if (state.mode === "reply") { writes.push(route.request().postData()); return route.fulfill(state.reply); }   // a write that reached Google, with this answer (state.reply: status, body)
         writes.push(route.request().postData()); return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
       }
+      // two kinds of read are answered: the names in the Machines tab, which a machine save needs before it is sent (machPlace). The tab holds what the phone holds.
+      const rg = u.searchParams.getAll("ranges"); if (opt.token && state.mode !== "offline" && rg.length === 1 && rg[0] === "Machines!A2:N200")
+        return page.evaluate(() => window.__ev("JSON.stringify((D && D.mach || []).slice(0, 199))")).then(m => route.fulfill({ status: 200, contentType: "application/json", body: `{"valueRanges":[{"values":${m}}]}` })).catch(() => route.abort());
+      // and the names of the rows a waiting save goes to (rowsCheck: Log A:C, Program D, Library A). The tabs hold what the phone holds, with each waiting save's own row name.
+      if (opt.token && state.mode !== "offline" && rg.length && rg.every(r => /^(Log!A\d+:C\d+|Program!D\d+:D\d+|Library!A\d+:A\d+)$/.test(r)))
+        return page.evaluate(ids => window.__ev(`(ids => JSON.stringify(ids.map(id => { const [t, r] = id.split("!"), q = queue.find(x => x.k && x.k[id]), w = ROWKEY[t]; return { values: [q ? q.k[id].split("|") : ((D && D[w[4]] || [])[r - w[0]] || []).slice(w[2], w[3] + 1)] }; })))(${JSON.stringify(ids)})`), rg.map(r => r.replace(/^(\w+)![A-Z]+(\d+):.*$/, "$1!$2"))).then(v => route.fulfill({ status: 200, contentType: "application/json", body: `{"valueRanges":${v}}` })).catch(() => route.abort());
       return route.abort();
     }
     const p = u.pathname === "/" ? "/index.html" : u.pathname, f = path.join(REPO, p);
@@ -55,7 +63,8 @@ exports.open = async (opt = {}) => {
     if (p === "/app.js" && opt.strip) body = Buffer.from(require("../strip.js").strip(body.toString()));   // the live file: comments removed at deploy
     // the app is one closed function; this line lets a test reach inside it
     if (p === "/app.js") body = Buffer.from(body.toString().replace('"use strict";', '"use strict"; window.__ev = s => eval(s);'));
-    // the test hook above needs eval, so tests allow it; the rest of the page's security policy still applies (opt.csp: true keeps it as shipped)
+    if (p === "/import.js") body = Buffer.from(body.toString().replace('"use strict";', '"use strict"; window.__imp = s => eval(s);'));
+    // the test hooks above need eval, so tests allow it; the rest of the page's security policy still applies (opt.csp: true keeps it as shipped)
     if (p === "/index.html" && !opt.csp) body = Buffer.from(body.toString().replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"));
     route.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body });
   });
@@ -66,7 +75,8 @@ exports.open = async (opt = {}) => {
   if (opt.route) await opt.route(page, ctx);
   if (opt.now) await page.clock.install({ time: new Date(opt.now) });
   await page.goto("http://gn.test/" + (opt.hash || "#today"), { timeout: 90000 }); await page.waitForTimeout(400);
-  return { browser, page, errs, writes, state, sheet, ev: s => page.evaluate(x => window.__ev(x), s) };
+  return { browser, page, errs, writes, state, sheet, ev: s => page.evaluate(x => window.__ev(x), s),
+    imp: s => page.evaluate(async x => { if (!await window.__ev("impApiLoad()")) throw new Error("import.js did not load"); return window.__imp(x); }, s) };
 };
 /* Wait until an app expression is true, 20 s at most; the check after it decides. A fixed wait fails on a slow machine. */
 exports.until = async (h, expr, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await h.ev("!!(" + expr + ")")) return true; await h.page.waitForTimeout(50); } return false; };

@@ -1,4 +1,12 @@
 [
+  ["1.285.3", "2026-12-22", "The bottom bar no longer jumps on a short Train page on iPhone, and the page is no longer moved by the app."],
+  ["1.285.2", "2026-12-22", "Machine settings and exercise renames now go to the right row after you sort the Google Sheet on a PC."],
+  ["1.285.1", "2026-12-22", "Progress leaves out sets no one could lift, such as 9999 kg or 1000 reps, and lists them on Strength so you can fix them."],
+  ["1.284.1", "2026-12-22", "Error messages now say what went wrong and what to do next, in plain sentences."],
+  ["1.284.0", "2026-12-22", "The \"What stopped the set?\" flag now belongs to the set you tapped it on, the next set starts clear, and a set that still reached its reps and load counts as a full set."],
+  ["1.284.0", "2026-12-22", "A saved set whose reps or RIR you change now shows Save until you save it."],
+  ["1.284.0", "2026-12-22", "A swapped exercise keeps the rest time of its plan row, and a lift on two days uses the rest of that day's row."],
+  ["1.284.0", "2026-12-22", "Exercise search finds a lift when the pasted text has hidden characters, and a new exercise or machine can no longer be saved with an invisible name, a placeholder such as \"none\", or as a second copy of one that exists."],
   ["1.283.13", "2026-12-22", "The coach no longer follows one set whose weight was typed 10 times too big."],
   ["1.283.12", "2026-12-22", "Today no longer puts your weight, food or sleep into another day's row when the block has ended or has not started."],
   ["1.283.11", "2026-12-22", "The Feedback microphone starts again after your phone stops it in the background."],
