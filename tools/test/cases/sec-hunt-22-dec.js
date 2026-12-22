@@ -42,16 +42,16 @@ const bad = s => /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s);
   // 2. CSV export
   await h.ev(`rows[${i0}].notes = "=HYPERLINK(\\"https://example.invalid\\",\\"x\\")"`);
   await h.ev(`D.daily[dailyIndexFor(today0())][colIdx("BK")] = "=HYPERLINK(\\"https://example.invalid\\",\\"hi\\"), then more"`);
-  const dcsv = await h.ev("dailyCsv()");
+  const dcsv = await h.imp("dailyCsv()");
   check("2. the daily CSV keeps a note that starts with = as text and closes its quotes", /"'=HYPERLINK\(""https:\/\/example.invalid"",""hi""\), then more"/.test(dcsv), dcsv.split("\n").find(l => /HYPERLINK/.test(l)));
-  const csv = await h.ev("setsCsv()"), cells = csv.split("\n").slice(1).flatMap(l => l.split(","));
+  const csv = await h.imp("setsCsv()"), cells = csv.split("\n").slice(1).flatMap(l => l.split(","));
   check("2. no CSV cell starts with = + - or @ (except plain numbers)", cells.every(c => !/^"?[=+@]/.test(c) && !/^"?-(?!\d+(\.\d+)?"?$)/.test(c)), cells.filter(c => /^"?[=+\-@]/.test(c)).slice(0, 3));
   check("2. the note is kept, as text", /'=HYPERLINK/.test(csv));
 
   // 3. wearable import
   await h.ev(`Object.keys(Object.prototype).length`);
-  await h.ev(`whoopRows({ "physiological_cycles.csv": "Wake onset,Recovery score %,Heart rate variability (ms)\\n__proto__,55,60\\n" })`);
-  await h.ev(`garminRows({ "sleep.json": JSON.stringify([{ calendarDate: "__proto__", deepSleepSeconds: 3600 }]) })`);
+  await h.imp(`whoopRows({ "physiological_cycles.csv": "Wake onset,Recovery score %,Heart rate variability (ms)\\n__proto__,55,60\\n" })`);
+  await h.imp(`garminRows({ "sleep.json": JSON.stringify([{ calendarDate: "__proto__", deepSleepSeconds: 3600 }]) })`);
   check("3. a date of __proto__ in a Whoop or Garmin file does not add keys to every object", await h.ev("({}).T === undefined && ({}).U === undefined && ({}).AJ === undefined"), await h.ev("Object.keys(Object.getPrototypeOf({}))"));
   sent.length = 0;
   const d0 = await h.ev("isoOf(dateForIndex(dailyIndexFor(today0())))");
@@ -70,7 +70,7 @@ const bad = s => /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s);
   const z2 = await h.ev(`(async () => { const b = new Uint8Array(${JSON.stringify([...fs.readFileSync(xf)])}); await importHistory(new File([b], "plan.xlsx")); return histMsg; })()`);
   check("4. an Excel file that unpacks to 70 MB is refused before it is unpacked", /too big/.test(z2), z2);
   const pic = ff.zipSync({ "xl/workbook.xml": ff.strToU8("<workbook/>"), "xl/media/image1.png": new Uint8Array(45e6) }, { level: 1 });
-  const z4 = await h.ev(`(async () => { try { await xlsxTabs(new File([new Uint8Array(${JSON.stringify([...pic])})], "plan.xlsx")); return "opened"; } catch (e) { return e && e.msg || String(e); } })()`);
+  const z4 = await h.ev(`(async () => { try { await impApiLoad(); await __imp("xlsxTabs")(new File([new Uint8Array(${JSON.stringify([...pic])})], "plan.xlsx")); return "opened"; } catch (e) { return e && e.msg || String(e); } })()`);
   check("4. an Excel file with a 45 MB picture still opens (only its XML counts)", z4 === "opened", z4);
   const ok = ff.zipSync({ "physiological_cycles.csv": ff.strToU8("Wake onset,Recovery score %\n2026-12-14 07:00:00,55\n"), "big/activity.fit": new Uint8Array(50e6) }, { level: 1 });
   const z3 = await h.ev(`(async () => { const f = new File([new Uint8Array(${JSON.stringify([...ok])})], "export.zip"); await importWhoop(f); return whoopMsg; })()`);
