@@ -9,7 +9,7 @@ html.dsk #tabs{display:none!important}
 /* side bar */
 html.dsk #side{position:fixed;left:0;top:0;bottom:0;width:var(--side);z-index:9;background:#0E0E0E;color:#ECE8DF;display:flex;flex-direction:column;border-right:3px solid var(--red);padding:22px 0 18px}
 html.dsk #side .brand{display:flex;align-items:center;gap:10px;padding:0 22px 22px;font:800 24px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#ECE8DF;text-decoration:none}
-html.dsk #side .brand i{width:30px;height:30px;border-radius:50%;background:var(--red);display:grid;place-items:center;font:800 15px/1 "Barlow Condensed",sans-serif;font-style:normal;color:#0E0E0E}
+html.dsk #side .brand i{width:30px;height:30px;border-radius:50%;background:var(--red);display:grid;place-items:center;font:800 15px/1 "Barlow Condensed",sans-serif;font-style:normal;color:var(--onred)}
 html.dsk #side a.nv{display:flex;align-items:center;gap:14px;height:48px;padding:0 22px;color:#8C877D;text-decoration:none;font:600 16px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;border-left:4px solid transparent}
 html.dsk #side a.nv:hover{color:#ECE8DF;background:#1A1A1A}
 html.dsk #side a.nv.on{color:#ECE8DF;border-left-color:var(--red);background:#1A1A1A}
