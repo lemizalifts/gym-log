@@ -19,6 +19,10 @@ const { open, check, logSet } = require('../lib.js'), F = require('../fakesheet.
   check('a saved set puts the load in both', await phone() === '77' && sheet() === '77', await phone() + ' / ' + sheet());
   await type('99'); await note('second note'); await idle();
   check('after a set: a new typed load with only a note save changes neither copy', await phone() === '77' && sheet() === '77', await phone() + ' / ' + sheet());
+  // the read of the sheet's own values after a set save is slow, and the next load is typed in that time
+  await type('77'); await h.ev('(() => { const g = getRanges; getRanges = async function (r) { if (String(r[0]).includes("!U")) await new Promise(z => setTimeout(z, 1500)); return g.apply(this, arguments); }; })(); 1');
+  await logSet(h, i, 1, 8, 2, 77); await h.page.waitForTimeout(500); await type('99'); await h.page.waitForTimeout(2800); await idle();
+  check('a load typed while the save finishes is not in the phone copy', await phone() === '77' && sheet() === '77', await phone() + ' / ' + sheet());
   check('no page errors', !h.errs.length, h.errs.slice(0, 2).join(' | '));
   await h.browser.close();
 })().catch(e => { console.log('CRASH', e); process.exit(1); });
