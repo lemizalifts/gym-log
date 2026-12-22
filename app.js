@@ -189,6 +189,7 @@ async function api(method, path, body, ms) {
     r = await fetch("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(cvSid()) + path, {
       method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: ms && window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined });
   } catch (_) { throw { code: "offline" }; }
+  if (r.status === 511 || !portalFree(r)) throw { code: "offline" };   // T39: a Wi-Fi login page answered (any status), not Google
   if (r.status === 401) { ls.del(AUTH); throw { code: "auth" }; }
   if (r.status === 403) { const j = await r.json().catch(() => ({})), m = j?.error?.message || ""; if (/scope|insufficient/i.test(m)) throw { code: "auth" };
     throw { code: "noaccess", status: 403, msg: /quota|storage/i.test(m) ? "Your Google storage is full, so Google stopped changes to your sheet. Free up space in Google Drive (or Gmail or Photos), then tap Try again." : /permission/i.test(m) ? "This Google account can no longer change your sheet. Ask its owner to give you edit access again, then tap Try again." : m || "HTTP 403" }; }
@@ -200,6 +201,9 @@ async function api(method, path, body, ms) {
   if (!/json/i.test(r.headers.get("content-type") || "")) throw { code: "offline" };
   try { return await r.json(); } catch (_) { throw { code: "offline" }; }
 }
+/* T39 (network hunt 22 Dec): on a station or hotel Wi-Fi that is not logged in yet, every request gets the Wi-Fi's own HTML
+   login page with status 200. That is no signal, not Google refusing the change: the write stays waiting. */
+const portalFree = r => !(/text\/html/i.test(r.headers.get("content-type") || "") && (r.ok || [401, 403].includes(r.status) || (r.status >= 300 && r.status < 400)));   // only the statuses a login page uses: an HTML 400 or 413 from Google stays a refusal with Skip
 async function getRanges(ranges) {
   const q = ranges.map(r => "ranges=" + encodeURIComponent(r)).join("&");
   const j = await api("GET", "/values:batchGet?" + q + "&valueRenderOption=FORMATTED_VALUE");
@@ -266,6 +270,9 @@ addEventListener("storage", e => {
   if (e.key === "gl.settings" && e.newValue) { try { const nv = JSON.parse(e.newValue); for (const k of Object.keys(settings)) if (!(k in nv)) delete settings[k]; Object.assign(settings, nv); if (typeof render === "function" && D) render(); } catch (_) {} }   // SH9: the other window's settings, so this one does not write its old copy back
 });
 let flushing = null;
+/* T35 (network hunt 22 Dec): writes that reached the sheet lately. A read sent before such a write can come back after it
+   (slow or lost packets) with the old cells; the load puts these back on its copy, as it does with waiting writes. */
+let landed = [];
 let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a lost signal, not a sign-in), and the set saved last
 // sec 22 Dec: Google refuses a cell over 50,000 characters, and a refused write stays first in the queue and holds back every
 // later one (a pasted essay in Notes stopped every set after it from saving). Control characters such as a null byte are dropped.
@@ -273,7 +280,7 @@ let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a l
 // control characters are gone ("\u0001=IMAGE(...)") is kept as text; the app's own formulas hold no control characters.
 const CELL_MAX = 50000, cellSafe = v => { if (typeof v !== "string") return v; const c = v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ""); return (c === v ? c : textSafe(c)).slice(0, CELL_MAX); };
 const dataSafe = data => (Array.isArray(data) ? data : []).map(d => d && Array.isArray(d.values) ? Object.assign({}, d, { values: d.values.map(r => Array.isArray(r) ? r.map(cellSafe) : r) }) : d);
-function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); queue.push({ data, t: Date.now(), k: rowKeys(data), id: qid() }); qKeep(); syncBadge(); return flush(); }
+function enqueue(data, u) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); queue.push({ data, t: Date.now(), k: rowKeys(data), id: qid(), ...(u ? { u } : {}) }); qKeep(); syncBadge(); return flush(); }
 /* SH4: a phone with no free storage cannot keep the write queue. The app said "On this phone" while the change was only in
    memory, so closing the app lost it. Now the banner says so until the queue is kept again or sent. */
 let qFull = false;
@@ -319,19 +326,21 @@ async function rowsCheck() {
     const to = hits[0], re = new RegExp("^" + tab + "!([A-Z]+)" + r + "(?::([A-Z]+)" + r + ")?$");
     for (const w of b.q.data) { const g = re.exec(w.range || ""); if (g) w.range = `${tab}!${g[1]}${to}` + (g[2] ? `:${g[2]}${to}` : ""); }
     delete b.q.k[b.id]; b.q.k[tab + "!" + to] = b.key; rowsMoved = true;
+    if (tab === "Log" && b.q.u && b.q.u.r === +r) b.q.u.r = to;   // Skip takes the writes of this row
   }
   qKeep();
 }
 // no second copy of a waiting write (App settings, re-queued on each held refresh)
 const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);
-/* SC2: Google answers 429 (over quota) or 5xx (busy). Its limits page asks for a retry with growing waits:
+/* SC2: Google answers 429 (over quota) or 5xx (busy), or (T36, T39) the request got no answer while the phone has a signal.
+   Its limits page asks for a retry with growing waits:
    1, 2, 4 ... seconds plus up to 1 second at random, at most 64 seconds. Writes go to fixed cells, so a repeat is harmless. */
 let retryN = 0, retryT = null;
-const retryable = e => e && e.code === "http" && (e.status === 429 || e.status >= 500);
+const retryable = e => e && ((e.code === "http" && (e.status === 429 || e.status >= 500)) || (e.code === "offline" && navigator.onLine));   // T36/T39: a lost answer or a Wi-Fi login page fires no "online" event
 function retryLater(e) {
   if (!retryable(e) || retryT) return;
   const ms = Math.min(64000, 1000 * 2 ** Math.min(retryN++, 6) + Math.random() * 1000);
-  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); }, ms);
+  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); if (fbWaiting()) fbFlush(); }, ms);
 }
 function flush() {
   if (CV()) return Promise.resolve(false);   // SC19: the coach's own waiting writes wait until "Back to my sheet"
@@ -341,7 +350,7 @@ function flush() {
     while (queue.length) {
       try { if (!qChecked.has(queue[0])) await rowsCheck(); } catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
-      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
+      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: Date.now() }); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
       catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = null; hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }   // checked again on the next try: the sheet can change meanwhile
     }
     retryN = 0; hardErr = false; syncBadge(); markPending();
@@ -413,7 +422,13 @@ function syncBadge(err) {
     b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${esc(err.msg || "Google Sheets refused the change.")}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button>${full}</div>`;
   }
 }
-addEventListener("online", () => flush());
+addEventListener("online", () => { flush(); if (fbWaiting()) fbFlush(); });
+/* T33/T39 (network hunt 22 Dec): a feedback note saved with no signal says "It sends when you are online". It is sent when
+   the signal is back or the login page is passed (the retry above), not only at the next app open. The owner's form copy
+   follows the sheet row, as at app start. */
+const fbWaiting = () => (ls.get("gl.fbq", []) || []).length > 0;
+const fbLost = () => !!ls.get("gl.fbTry");   // set before a send, kept only when it got no answer (a refusal clears it)
+const fbFlush = () => sendFeedback().then(ok => { if (ok || isOwnSheet()) formFeedback(); if (!ok && fbLost()) retryLater({ code: "offline" }); return ok; });
 
 /* ---------------- data ---------------- */
 const REPS = ["I","K","M","O","Q"], RIRC = ["J","L","N","P","R"];
@@ -792,10 +807,10 @@ async function ensureMarksCol() {
 /* The two worked-out Log columns, once per sheet: V (set-1 index) and W (hard sets, HARDW), rows 5-700 in one write.
    V used the row's load (H) with the reps of set 1, so it was wrong when the load changed between sets (bench 120, 140, 160
    gave 186.7, not 140). It feeds "vs last week", Daily BH and the Sunday review. Set 1 now uses its own load (AD); a row with
-   no per-set load keeps H. W counted a missed rep (0 reps, 0 in reserve) as a hard set.
+   no per-set load keeps H. Set 1 at 0 with a number in H = no kg load on this exercise (a pin number, or a belt added later): empty. W counted a missed rep (0 reps, 0 in reserve) as a hard set.
    D.s1 = this copy was read after the rewrite; the automatic Monday review waits for it, or it would save a decision made
    from the old numbers. */
-const SET1IX = r => `=IF(OR($H${r}="",$I${r}=""),"",ROUND(IF($AD${r}="",$H${r},$AD${r})*(1+($I${r}+N($J${r}))/30),1))`;
+const SET1IX = r => `=IF(OR($H${r}="",$I${r}="",AND($AD${r}<>"",N($AD${r})=0,N($H${r})<>0)),"",ROUND(IF($AD${r}="",$H${r},$AD${r})*(1+($I${r}+N($J${r}))/30),1))`;
 const set1Done = () => !!ls.get("gl.migVW", {})[settings.sheetId];
 let vwBusy = false;
 async function migVW() {   // not through the write queue: a refused rewrite (protected columns) there would hold back every set after it
@@ -845,9 +860,10 @@ async function sheetMod(sid) { if (CV()) return "";   // SC19: coach view always
 }
 // waiting writes go back onto a fresh sheet copy, so a held refresh keeps them on screen
 const Q_TABS = { Machines: ["mach", 2, 200], Log: ["log", 5, 700], Program: ["prog", 5, 45], Targets: ["targets", 1, 24], Daily: ["daily", 6, 177], Library: ["lib", 5, 400], Tape: ["tape", 5, 200], Cardio: ["cardio", 2, 1000] };
-function queueOnto(d) {
+function queueOnto(d, since) {
   if (CV()) return;
-  for (const q of queue) for (const w of q.data || []) {
+  if (since != null) landed = landed.filter(l => Date.now() - l.t < 6e5);   // 10 minutes is far longer than any read
+  for (const q of since != null ? [...landed.filter(l => l.t >= since), ...queue] : queue) for (const w of q.data || []) {
     const g = /^(?:'([^']+)'|(\w+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
     const tab = g[1] || g[2], r0 = +g[4], c0 = colIdx(g[3]);
     (w.values || []).forEach((vs, k) => { const r = r0 + k;
@@ -908,6 +924,7 @@ async function loadAll(maySkip) {
   }
   layoutP = null; await ensureGrid();
   await colAdders(); const s1 = set1Done();
+  const sent = Date.now();   // T35: writes that land after this may be missing from what the read returns
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4"]);
   const has = rs => (rs || []).some(r => r && String(r[1] || "").trim() && String(r[26] || r[2] || "").trim()), hd = (lh || [])[0] || [];
   if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
@@ -916,7 +933,7 @@ async function loadAll(maySkip) {
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, sid: cvSid(), at: Date.now(), s1 };
   if (cardioWas !== undefined) D.cardio = cardioWas;
   if (histWas) D.hist = histWas;
-  queueOnto(D); tapeRepair();
+  queueOnto(D, sent); tapeRepair();
   setTimeout(() => loadBlocks(), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
@@ -924,7 +941,7 @@ async function loadAll(maySkip) {
   setTimeout(() => loadSettingsTab(), 0);   // BS3: settings follow the sheet too
   migCred();   // before digest, so this load already counts the new credits
   digest();
-  try { if (await syncReview()) { [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); queueOnto(D); } } catch (_) {}   // next load tries again
+  try { if (await syncReview()) { const t = Date.now(); [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); queueOnto(D, t); } } catch (_) {}   // next load tries again
   ls.set("gl.cache", D);
   // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
   // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
@@ -1444,8 +1461,9 @@ document.addEventListener("click", async ev => {
   // same row already in the owner's Feedback tab (only the owner can write there), so it fires at once and adds no row.
   const own = settings.sheetMode === "linked" && !ls.get("gl.preview");
   const ok = await sendFeedback(fr.slice());
-  if (own && !ok) ls.set("gl.formq", ls.get("gl.formq", []).concat([fr.concat(["Owner"])]));   // sent after the sheet write, at the next open
+  if (own && !ok) ls.set("gl.formq", ls.get("gl.formq", []).concat([fr.concat(["Owner"])]));   // sent after the sheet write
   else await formFeedback(fr, false, own);
+  if (!ok && fbLost()) retryLater({ code: "offline" });
   b.textContent = ok ? "Sent. Thank you." : "Saved. It sends when you are online.";
   setTimeout(() => { el.classList.remove("on"); delete b.dataset.busy; }, 900);
 });
@@ -3817,8 +3835,9 @@ async function writeLog(x, kind) {
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AV${x.r}`, values: [[x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   if (kind === "sets" && await mergeRemote(x)) return writeLog(x, "all");   // BS92: another device saved sets here first
+  const was = { r: x.r, v: (D.log[x.r - 5] || []).slice(), w: x.week, d: x.day, i: dailyIndexFor(today0()) };   // #463: the row before this change, for Skip
   x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
-  const ok = await enqueue(data);
+  const ok = await enqueue(data, was);
   if (ok && !PRACTICE) {
     try { const [v] = await getRanges([`Log!U${x.r}:W${x.r}`]); const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); badgeSoon(); } catch (_) {}
   }
@@ -3850,6 +3869,42 @@ function unmarkSessionDone() {
   const p = planFor(today0()); if (!p || p.week !== week || p.code !== day || dayRows(week, day).some(loggedSets)) return;
   const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length || dval(i, "G") !== day) return;
   D.daily[i][6] = ""; enqueue([{ range: `Daily!G${D0 + i}`, values: [[""]] }]);
+}
+
+/* #463: Skip on a refused change. One saved set waits as two writes (the day's "Session done" and the Log row). Skip took
+   only the first, and the phone still showed the set as logged. Now a set goes as a whole, after a question that names what
+   is lost: every waiting write of its Log row that a save made (each holds the whole row), its day mark, and the phone's copy. */
+const dayMarkQ = q => (/^Daily!G(\d+)$/.exec(q.data.length === 1 && q.data[0].range || "") || [])[1];
+async function skipChange() {
+  if (CV()) { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; return; }   // the coach's own changes wait until "Back to my sheet"
+  if (flushing) await flushing;   // "Try again" may still be sending it
+  const head = () => queue.includes(movedQ) ? movedQ : queue[0], m = head() && dayMarkQ(head());
+  if (m && queue.some(q => q.u && D0 + q.u.i === +m)) {   // only the day mark may be refused: the sets go first, so Skip cannot take a set Google accepts
+    const marks = queue.filter(q => dayMarkQ(q) === m), rest = queue.filter(q => dayMarkQ(q) !== m); queue.splice(0, queue.length, ...rest, ...marks); await flush(); if (!hardErr) return; }
+  const q0 = head(); if (!q0) return; const u = q0.u, drop = u ? queue.filter(q => q.u && q.u.r === u.r) : [q0];
+  if (u) {
+    const { v, w, d, i } = drop[0].u, key = l => keyJoin((l || []).slice(0, 3)); let r = u.r;   // v = the row before the first of these changes
+    if (key(D.log[r - 5]) !== key(v)) { const hits = D.log.flatMap((l, k) => key(l) === key(v) ? [k + 5] : []); if (hits.length === 1) r = hits[0]; }   // the sheet was sorted, this phone has the old order
+    const x = rows.find(y => y.r === r && y.week === w && y.day === d);   // none = the exercise was removed since: nothing on the phone to put back
+    if (x) {
+      const l = D.log[r - 5], now = l.slice(), was = { s: x.s.map(z => ({ ...z })), load: x.load, flag: x.flag, notes: x.notes };
+      for (let k = 7; k < 48; k++) if (k < 26 || k > 28) l[k] = v[k] ?? "";   // A:G and AA:AC (name, place in the plan) are not part of a set
+      digest(); const y = rows.find(z => z.r === r), sig = (z, o) => [z.reps, z.rir, z.load || o.load, z.side, z.part].map(c => String(c ?? "")).join(), lost = [], back = [];
+      was.s.forEach((z, k) => { const o = y.s[k] || {}; if (z.reps === "") { if (o.reps) back.push(`set ${k + 1}`); } else if (sig(z, was) !== sig(o, y)) { const kg = num(z.load || was.load); lost.push(`set ${k + 1}, ${kg == null ? `${z.reps} reps` : `${fmtL(mk(y), kg)} × ${z.reps}`}`); } });
+      if (was.flag !== y.flag) lost.push("your flag"); if (was.notes !== y.notes) lost.push("your note");
+      if (!confirm(`Skip the change to ${nice(shortName(y))}? Your sheet does not get it.` + (lost.length ? ` This is removed from this phone: ${lost.join("; ")}.` : "") + (back.length ? ` This comes back on this phone: ${back.join("; ")}.` : ""))) { D.log[r - 5] = now; digest(); return; }
+      if (lastSave && lastSave.r === r) lastSave = null;
+      const left = dayRows(w, d).some(loggedSets), want = left ? d : "", p = planFor(dateForIndex(i)), marks = queue.filter(q => dayMarkQ(q) === String(D0 + i)), first = marks[0] && marks[0].data[0].values[0][0];
+      if (p && p.week === w && p.code === d && (left ? first === "" : dval(i, "G") === d)) {   // the day mark follows the sets that are left
+        drop.push(...marks); const has = !marks.length ? dval(i, "G") : first ? "" : d;   // what the sheet holds now
+        D.daily[i][6] = want; if (has !== want) queue.push({ data: [{ range: `Daily!G${D0 + i}`, values: [[want]] }], t: Date.now(), k: {}, id: qid() });
+      }
+      const at = [week, day]; [week, day] = [w, d]; unmarkSessionDone(); [week, day] = at;   // the session clock and Finish of that session
+      ls.set("gl.cache", D); if (tabBC) try { tabBC.postMessage({ sid: settings.sheetId, log: [r, l] }); } catch (_) {}
+    }
+  }
+  for (const q of drop) { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); } qSent(drop.map(q => q.id));
+  movedQ = null; qKeep(); syncBadge(); if (u) render(); if (await flush() && u) refresh(false);   // the phone shows what the sheet has
 }
 
 /* rest timer */
@@ -5757,7 +5812,7 @@ document.addEventListener("click", async ev => {
   if (act === "appupdate") { location.reload(); return; }
   if (act === "phonelay") { ls.set("gl.phonelay", b.dataset.v === "1"); const was = DSK; dskSet(); if (DSK === was) render(); return; }
   if (act === "flush") return flush();
-  if (act === "drop") { const i = movedQ ? queue.indexOf(movedQ) : -1; qSent(queue.splice(i >= 0 ? i : 0, 1).map(q => q.id)); movedQ = null; qKeep(); syncBadge(); flush(); return; }   // only the change Google refused; the sets behind it still save
+  if (act === "drop") return skipChange();
   if (act === "reload") { await refresh(true); return; }
   if (act === "intro") { showOnboarding(); return; }
   if (act === "update") {
@@ -5954,12 +6009,14 @@ document.addEventListener("click", async ev => {
   if (a === "oddno") { setEl.querySelector(".oddask")?.remove(); (document.getElementById(ld.id) || ld).focus(); return; }
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); return; }
   if (a === "reset") {
-    if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
+    if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
+    if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
     x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
     rerender(false); await writeLog(x, "all"); rerender(false); return;
   }
   if (a === "remove") {
-    if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
+    if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
+    if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
     const fx = crumbleCard(cardEl), r = x.r; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; unmarkSessionDone(); ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render(); if (fx) fx();
     enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AR${r}`, values: [Array(15).fill("")] }]);
     return;
@@ -10049,9 +10106,10 @@ async function sheetMadeSince(t) {
 async function sheetsCall(method, url, body) {
   const t = token(20); if (!t) throw { code: "auth" };
   let r; try { r = await fetch(url, { method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); } catch (_) { throw { code: "offline" }; }
+  if (r.status === 511 || !portalFree(r)) throw { code: "offline" };   // T39: a Wi-Fi login page
   if (r.status === 401) { ls.del(AUTH); throw { code: "auth" }; }
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw { code: "http", status: r.status, msg: j?.error?.message || ("HTTP " + r.status) }; }
-  return r.json();
+  return r.json().catch(() => { throw { code: "offline" }; });
 }
 const SS = "https://sheets.googleapis.com/v4/spreadsheets";
 const sheetIdOf = v => (String(v || "").match(/\/d\/([-\w]{25,})/) || String(v || "").match(/^\s*([-\w]{25,})\s*$/) || [])[1] || "";

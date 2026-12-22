@@ -3,15 +3,18 @@ const { open, check, logSet } = require('../lib.js'); const FS = require('../fak
 const fs = require('fs'), path = require('path');
 const T = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'template.json'))).sheets.find(s => s.properties.title === 'Log');
 const F = {}; T.data.forEach(b => { const f = (b.rowData[0].values || [])[21 - (b.startColumn || 0)]?.userEnteredValue?.formulaValue; if (f) F[b.startRow + 1] = f; });
-// a small reader for this one formula: IF, OR, ROUND, N, = and arithmetic
-const calc = (f, r, c) => Function('IF', 'OR', 'ROUND', 'N', 'c', 'return ' + f.slice(1).replace(/\$([A-Z]+)(\d+)/g, (_, k, n) => { if (+n !== r) throw new Error(`row ${n} in row ${r}`); return `c.${k}`; }).replace(/=/g, '===')
-)((a, b, d) => a ? b : d, (...a) => a.some(Boolean), (v, d) => Math.round(v * 10 ** d) / 10 ** d, v => +v || 0, { H: '', I: '', J: '', AD: '', ...c });
+// a small reader for this one formula: IF, OR, AND, ROUND, N, =, <> and arithmetic
+const calc = (f, r, c) => Function('IF', 'OR', 'AND', 'ROUND', 'N', 'c', 'return ' + f.slice(1).replace(/\$([A-Z]+)(\d+)/g, (_, k, n) => { if (+n !== r) throw new Error(`row ${n} in row ${r}`); return `c.${k}`; }).replace(/<>/g, '!==').replace(/(?<![!=])=(?!=)/g, '===')
+)((a, b, d) => a ? b : d, (...a) => a.some(Boolean), (...a) => a.every(Boolean), (v, d) => Math.round(v * 10 ** d) / 10 ** d, v => +v || 0, { H: '', I: '', J: '', AD: '', ...c });
 const all = (f, r, n) => {
   check(`${n}: 120 x 1 @ RIR 4, then 140 and 160 = 140, not 186.7`, calc(f, r, { H: 160, AD: 120, I: 1, J: 4 }) === 140, calc(f, r, { H: 160, AD: 120, I: 1, J: 4 }));
   check(`${n}: same load on every set does not change (60 x 8 @ 2 = 80)`, calc(f, r, { H: 60, AD: 60, I: 8, J: 2 }) === 80);
   check(`${n}: an old row with no per-set load keeps the row's load`, calc(f, r, { H: 60, I: 8, J: 2 }) === 80);
   check(`${n}: an empty row stays empty`, calc(f, r, {}) === '' && calc(f, r, { H: 60 }) === '');
   check(`${n}: bodyweight (0) stays 0`, calc(f, r, { H: 0, AD: 0, I: 8, J: 2 }) === 0);
+  // PR 468: 0 in a set's own cell = no kg load on this exercise, and H can hold a pin number (12)
+  check(`${n}: set 1 with no load after a swap (0, box says 12) shows nothing`, calc(f, r, { H: 12, AD: 0, I: 8, J: 2 }) === '', calc(f, r, { H: 12, AD: 0, I: 8, J: 2 }));
+  check(`${n}: bodyweight on an old row with no per-set load stays 0`, calc(f, r, { H: 0, I: 8, J: 2 }) === 0);
 };
 const until = async (f, ms = 12000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await new Promise(r => setTimeout(r, 200)); } return false; };
 const isV = d => d.some(w => w.range === 'Log!V5:W700'), OLD = r => `=IF(OR($H${r}="",$I${r}=""),"",ROUND($H${r}*(1+($I${r}+N($J${r}))/30),1))`;
