@@ -1600,7 +1600,7 @@ function wkRing(wk) {
   const w = +wk, ds = ["D1", "D2", "D3", "D4", "D5", "D6"].filter(d => dayRows(w, d).length), n = ds.filter(d => dayRows(w, d).some(loggedSets)).length;
   return ds.length ? `<span class="wkring" style="--p:${(n / ds.length).toFixed(3)}" title="${n} of ${ds.length} training days done this week">${esc(wk)}</span>` : esc(wk);
 }
-function head(title, sub, row2 = "") { return `<div class="wrap"><div class="tr"><div class="ttl"><h1${/[^\s<>]{8}/.test(title) ? ' class="lw"' : ""}>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ""}</div>${avatarBtn()}</div>${row2}</div>`; }
+function head(title, sub, row2 = "") { return `<div class="wrap"><div class="tr"><div class="ttl"><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ""}</div>${avatarBtn()}</div>${row2}</div>`; }
 const stepper = (dn, up, label) => `<div class="wk"><button type="button" data-act="${dn}" aria-label="Previous">‹</button><span class="num">${label}</span><button type="button" data-act="${up}" aria-label="Next">›</button></div>`;
 const segs = (tab, cur, items) => `<div class="seg" role="tablist">${items.map(([k, l]) => `<a href="#${tab}/${k}" role="tab" class="${k === cur ? "on" : ""}">${l}</a>`).join("")}</div>`;
 let subRoute = "";

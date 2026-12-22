@@ -1,6 +1,6 @@
-// C21 (Progress hunt 22 Dec): on a phone 320 to 400 px wide the page title broke mid-word as "PROGRE / SS", and at 320 px the
-// Review "Next week's loads" table ran 6 px past its card, so the "Why" column was cut at the card edge.
-// Checks: the Progress title sits on one line, no Review or Strength table runs past its card, and nothing errors.
+// C21 (Progress hunt 22 Dec): at 320 px the Review "Next week's loads" table ran 6 px past its card, so the "Why" column was
+// cut at the card edge. Checks: no Review or Strength table runs past its card, and nothing errors.
+// The title check is a guard only: fitTitle (PR 412) already keeps "Progress" on one line, and this PR does not change the title.
 const { open, check } = require("../lib.js");
 const pad = v => { while (v.length < 48) v.push(""); return v; };
 const fill = (r, load, sets) => { pad(r); r[7] = load; sets.forEach(([q, s], k) => { r[8 + 2 * k] = q; r[9 + 2 * k] = s; r[29 + k] = load; }); };

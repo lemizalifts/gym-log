@@ -394,8 +394,6 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 .top .tr{align-items:flex-start}
 .ttl{flex:1;min-width:0}
 .ttl h1{overflow-wrap:break-word;hyphens:none}
-/* a one-word title of 8+ letters ("Progress") broke mid-word on phones up to ~400 px: shrink it to fit */
-html:not(.dsk) .ttl h1.lw{font-size:min(28px,5.8vw)}
 .ttl .sub .focus{display:block;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
 .avatar{flex:none;width:42px;height:42px;border-radius:50%;border:2px solid var(--ink);background:var(--orange,#FF5A1F);color:var(--onred);font:400 15px/1 "Dela Gothic One",sans-serif;box-shadow:2px 2px 0 var(--cyan,#19D3DA);padding:0;display:grid;place-items:center}
