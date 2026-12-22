@@ -17,20 +17,38 @@ let PRACTICE = false; const PRAC = new Map(), PRAC_KEEP = new Set(["gl.auth", "g
 const BIG_KEY = "gl.cache", BIG_MAX = 3.5e6;
 const bigTooBig = v => { try { const t = JSON.stringify(v); if (t.length * 2 < BIG_MAX) { localStorage.setItem(BIG_KEY, t); return false; } } catch (_) {} return true; };
 const bigDb = () => new Promise((ok, no) => { const r = indexedDB.open("gymnut", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+// The localStorage copy goes only after IndexedDB confirms the write. Where IndexedDB fails (some private modes), the copy
+// stays in (or goes back to) localStorage, so the app still opens offline.
 function bigPut(v) {
-  try { localStorage.removeItem(BIG_KEY); localStorage.setItem("gl.cacheIdb", "1"); } catch (_) {}
-  bigDb().then(db => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, BIG_KEY); }).catch(() => {});
+  return bigDb().then(db => new Promise((ok, no) => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, BIG_KEY); tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error); }))
+    .then(() => { try { localStorage.setItem("gl.cacheIdb", "1"); localStorage.removeItem(BIG_KEY); } catch (_) {} return true; },
+      () => { try { localStorage.setItem(BIG_KEY, JSON.stringify(v)); localStorage.removeItem("gl.cacheIdb"); } catch (_) {} return false; });
 }
 const bigGet = () => bigDb().then(db => new Promise(ok => { const q = db.transaction("kv").objectStore("kv").get(BIG_KEY); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); })).catch(() => null);
+const kindOf = v => Array.isArray(v) ? "list" : v === null ? "null" : typeof v;
 const ls = {
-  get(k, d) { if (PRACTICE && PRAC.has(k)) { const v = PRAC.get(k); return v === undefined ? d : JSON.parse(v); } try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
+  // T49 dirty upgrade: a value of another kind than the default (null, a number or text where a list or an object is read,
+  // left by an older version or a broken write) reads as the default, so a page never breaks on it.
+  get(k, d) { let v; if (PRACTICE && PRAC.has(k)) { v = PRAC.get(k); if (v === undefined) return d; } else { try { v = localStorage.getItem(k); } catch (_) { return d; } if (v == null) return d; }
+    try { v = JSON.parse(v); } catch (_) { return d; } return d == null || kindOf(v) === kindOf(d) ? v : d; },
   set(k, v) { if (ls.off) return; if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, JSON.stringify(v)); return; }
     if (k === BIG_KEY && localStorage.getItem("gl.cview")) return;   // SC19: a lifter's sheet seen in coach view is never kept on the coach's phone
     if (k === BIG_KEY) { try { if (localStorage.getItem("gl.cacheIdb") || bigTooBig(v)) bigPut(v); } catch (_) {} return; }
-    try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { ls.full(k, v); } },
+  /* Storage full: the sheet copy (by far the biggest key, and a copy the sheet can give back) leaves localStorage at once
+     so this key (a waiting set, a setting) is saved now; the copy then goes to IndexedDB. If that still leaves no room,
+     the person is told, because the change is only in this page until it reaches the sheet. */
+  full(k, v) {
+    const t = localStorage.getItem(BIG_KEY);
+    if (t) { try { localStorage.removeItem(BIG_KEY); localStorage.setItem(k, JSON.stringify(v)); bigPut(JSON.parse(t)); return; } catch (_) { try { bigPut(JSON.parse(t)); } catch (_) {} } }
+    if (!ls.fullSaid && typeof quickMsg === "function") { ls.fullSaid = true; try { quickMsg("This phone's storage is full, so your last change is not saved on the phone. Stay online so it reaches your sheet, and free some space."); } catch (_) {} }
+  },
   del(k) { if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, undefined); return; } try { localStorage.removeItem(k); if (k === BIG_KEY && localStorage.getItem("gl.cacheIdb")) { localStorage.removeItem("gl.cacheIdb"); bigDb().then(db => db.transaction("kv", "readwrite").objectStore("kv").delete(BIG_KEY)).catch(() => {}); } } catch (_) {} }
 };
 const settings = Object.assign({ sheetId: CFG.sheetId || "", sound: true, haptics: true, name: "", height: "" }, ls.get("gl.settings", {}));
+// T49: an older or damaged copy can hold one value where a list is read now ("lift" for ["lift"]).
+const SET_WORDS = ["goals", "styles", "priority", "avoid", "issues", "hideF", "planTabs"], SET_LISTS = [...SET_WORDS, "deloadW", "wdays", "illLog", "plates", "gyms"];
+for (const k of SET_LISTS) if (k in settings && !Array.isArray(settings[k])) { if (SET_WORDS.includes(k) && typeof settings[k] === "string" && settings[k]) settings[k] = [settings[k]]; else delete settings[k]; }
 const saveSettings = () => { ls.set("gl.settings", settings); if (typeof gymSyncSoon === "function") gymSyncSoon(); if (typeof setSyncSoon === "function") setSyncSoon(); };
 /* Trial users (friends): a phone that never used the owner's sheet picks its own sheet after sign-in. The app adds
    its tabs inside that file and leaves the user's own tabs alone (see sheet setup). "linked" = a phone that already
@@ -140,7 +158,10 @@ async function api(method, path, body, ms) {
   if (r.status === 404) { const j = await r.json().catch(() => ({})); throw { code: "noaccess", status: 404, msg: j?.error?.message || "HTTP 404" }; }   // BS6: not picked yet (or gone)
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw { code: "http", status: r.status, msg: j?.error?.message || ("HTTP " + r.status) }; }
   if ($("banner").dataset.kind === "auth") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
-  return r.json();
+  // T37: a 2xx comes from Google over HTTPS, so a write it answered is in the sheet even when the body is empty (204) or
+  // broken. Sending it again would add a second Feedback row. A read with a broken body counts as no signal.
+  const txt = await r.text().catch(() => "");
+  try { return txt ? JSON.parse(txt) : {}; } catch (_) { if (method !== "GET") return {}; throw { code: "offline" }; }
 }
 async function getRanges(ranges) {
   const q = ranges.map(r => "ranges=" + encodeURIComponent(r)).join("&");
@@ -185,10 +206,18 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ac
 const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v)) ? "'" + v : v;   // #345: only a plain number may start with "-"; "-1+IMAGE(...)" is a formula to Google
 
 /* write queue: survives reloads and sign-in redirects */
-let queue = ls.get("gl.queue", []);
+/* Two tabs (or a tab and the installed app) share one stored queue. Each change reads the stored list first and changes
+   that, so a tab never writes back an old list without the other tab's sets. A set sent twice is harmless: writes go to
+   fixed cells. queue keeps the same array, because other code holds it. */
+const queue = [];
+function qLoad() { const st = ls.get("gl.queue", []); queue.splice(0, queue.length, ...(Array.isArray(st) ? st.filter(q => q && q.data) : [])); }
+const qSame = (a, b) => a.id ? a.id === b.id : a.t === b.t && JSON.stringify(a.data) === JSON.stringify(b.data);
+function qDrop(it) { qLoad(); const i = queue.findIndex(q => qSame(q, it)); if (i >= 0) queue.splice(i, 1); ls.set("gl.queue", queue); }
+qLoad();
+addEventListener("storage", e => { if (e.key === "gl.queue" && !PRACTICE) { qLoad(); if (typeof syncBadge === "function") try { syncBadge(); markPending(); } catch (_) {} } });
 let flushing = null;
 let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a lost signal, not a sign-in), and the set saved last
-function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } queue.push({ data, t: Date.now() }); ls.set("gl.queue", queue); syncBadge(); return flush(); }
+function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } qLoad(); queue.push({ data, t: Date.now(), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }); ls.set("gl.queue", queue); syncBadge(); return flush(); }
 // no second copy of a waiting write (App settings, re-queued on each held refresh)
 const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);
 /* SC2: Google answers 429 (over quota) or 5xx (busy). Its limits page asks for a retry with growing waits:
@@ -206,7 +235,7 @@ function flush() {
   flushing = (async () => {
     if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
     while (queue.length) {
-      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); syncCount(); }
+      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); qDrop(queue[0]); markPending(); syncCount(); }
       catch (e) { hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }
     }
     retryN = 0; hardErr = false; syncBadge(); markPending(); return true;
@@ -1088,10 +1117,19 @@ function openFeedback() {
   requestAnimationFrame(() => { el.classList.add("on"); if (!sr) $("fbtext").focus(); });
   el.dataset.where = where;
 }
-async function sendFeedback(row) {
-  const q = ls.get("gl.fbq", []); if (row) q.push(row); if (!q.length) return true;
-  try { await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q }); ls.set("gl.fbq", []); return true; }
-  catch (_) { ls.set("gl.fbq", q); return false; }
+// The note is kept on the phone before it is sent, and only the rows that were sent leave the list: a note written while
+// an earlier send is still running is never lost.
+let fbBusy = null;   // one send at a time, or two sends would append the same waiting note twice
+function sendFeedback(row) {
+  if (row) { const q = ls.get("gl.fbq", []); ls.set("gl.fbq", (Array.isArray(q) ? q : []).concat([row])); }
+  if (fbBusy) return fbBusy.then(() => sendFeedback());
+  return (fbBusy = fbSend().finally(() => { fbBusy = null; }));
+}
+async function fbSend() {
+  const q = ls.get("gl.fbq", []); if (!Array.isArray(q) || !q.length) return true;
+  try { await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q });
+    const now = ls.get("gl.fbq", []); ls.set("gl.fbq", Array.isArray(now) ? now.slice(q.length) : []); return true; }
+  catch (_) { return false; }
 }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=feedback],[data-act=fbclose],[data-act=fbsend],#fbsheet [data-a=fbk],#fbsheet [data-a=fbmic]"); if (!b) return;
@@ -1703,6 +1741,10 @@ function reviewDayCard(rw) {
 }
 document.addEventListener("click", ev => { const a = ev.target.closest("[data-rvstep]"); if (!a) return; const c = a.closest("[data-rvw]"); if (!c || a.dataset.rvstep === "sets") return;
   const all = ls.get("gl.rvsteps", {}), w = c.dataset.rvw; all[w] = Object.assign({}, all[w], { [a.dataset.rvstep]: 1 }); ls.set("gl.rvsteps", all); });
+// T25 / U18: back closes the app, or it is swiped away, inside the 0.5 s wait: the typed answers are saved first.
+// saveCells keeps them on the phone and in the write queue before its first wait, so this finishes before the page goes.
+const pendNow = () => { if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } };
+addEventListener("pagehide", pendNow); document.addEventListener("visibilitychange", () => { if (document.hidden) pendNow(); });
 function queueCell(col, val, fEl) {
   if (col.startsWith("s:")) { const all = ls.get("gl.sore", {}), k = dayKey(tDay); all[k] = Object.assign(all[k] || {}, { [col.slice(2)]: val }); ls.set("gl.sore", all); fEl?.classList.add("saved"); updateSecTicks(); return; }
   pending[col] = val; fEl?.classList.remove("saved", "bad"); fEl?.classList.add("saving");
@@ -3757,10 +3799,16 @@ document.addEventListener("click", ev => {
 });
 /* Progress parts in prog.js (21 Dec: keeps app.js inside its size budget): the powerlifting section and the 14 review cards.
    It loads the first time Progress opens, not at app start, so the start files stay as small as the speed budget counts them. */
+/* T49 two versions: a page left open on an older app.js loads prog.js or tt.js from the server, which is always the
+   newest copy (21 Dec: an open 1.260 page that loaded the 1.270 tt.js broke on Save in "Set up Hybrid": A.nutriApply is
+   not a function). Each lazy file carries its version (stamped at deploy). A newer file means this page is old: it reloads
+   now, or when the typed sets on Train are saved and the app is hidden. An older file (an offline copy) still runs. */
+const verGt = (a, b) => { const x = String(a || "").split(".").map(Number), y = String(b || "").split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+const lazyStale = v => { if (!verGt(v, CFG.version)) return false; if (typedUnsaved()) { swReload.wait = true; moUpd(); } else swReload(); return true; };
 let progApi = null, progFail = false;
 const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
-  s.onload = () => { try {
+  s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; return res(false); } try {
     progApi = window.GN_PROG({ get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; },
       BENCH_TNG, COMP_LV, DAYI, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plN25, plOdds, plPeak, plStyleK, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, wUnit });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
@@ -4516,13 +4564,13 @@ let bdQueue = [];
 function badgeCheck() {
   if (!D || !rows.length || PRACTICE) return;
   // 1.123.0 (Kyle 16 Dec): strength scores were re-tuned, so Strength badges earned from the old scores are cleared once
-  if (ls.get("gl.badgeVer", 0) < 5) { const strip = n => !/^(First muscle|Overall) /.test(n); ls.set("gl.badgesSeen", (ls.get("gl.badgesSeen", null) || []).filter(strip));
+  if (ls.get("gl.badgeVer", 0) < 5) { const strip = n => !/^(First muscle|Overall) /.test(n); ls.set("gl.badgesSeen", ls.get("gl.badgesSeen", []).filter(strip));
     ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(strip)); const w = ls.get("gl.badgeWhen", {}) || {}; Object.keys(w).forEach(n => { if (!strip(n)) delete w[n]; }); ls.set("gl.badgeWhen", w); }
   // 1.135.0 (Kyle 16 Dec 23:57-23:58): badges were kept from estimates and from the wrong lifts (pendulum squat, dip machine). All badges are
   // worked out again once under the strict rules; one that is no longer earned is taken away, with no pop-up for the rest.
-  if (ls.get("gl.badgeVer", 0) < 6 && ls.get("gl.badgesSeen", null)) { ls.set("gl.badgesSeen", []); const ok = new Set(badges().filter(b => b[2]).map(b => b[1]));
+  if (ls.get("gl.badgeVer", 0) < 6 && Array.isArray(ls.get("gl.badgesSeen", null))) { ls.set("gl.badgesSeen", []); const ok = new Set(badges().filter(b => b[2]).map(b => b[1]));
     ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(n => ok.has(n))); const w = ls.get("gl.badgeWhen", {}) || {}; Object.keys(w).forEach(n => { if (!ok.has(n)) delete w[n]; }); ls.set("gl.badgeWhen", w); }
-  const key = "gl.badgesSeen", seen = ls.get(key, null), now = badges().filter(b => b[2]).map(b => b[1]), newVer = ls.get("gl.badgeVer", 0) !== BADGE_VER;
+  const key = "gl.badgesSeen", seen = (v => Array.isArray(v) ? v : null)(ls.get(key, null)), now = badges().filter(b => b[2]).map(b => b[1]), newVer = ls.get("gl.badgeVer", 0) !== BADGE_VER;
   ls.set(key, [...new Set([...(seen || []), ...now])]); ls.set("gl.badgeVer", BADGE_VER); if (!seen || newVer) return;
   const fresh = now.filter(n => !seen.includes(n)); if (!fresh.length) return;
   const when = ls.get("gl.badgeWhen", {}) || {}; fresh.forEach(n => { when[n] = isoDay(today0()); }); ls.set("gl.badgeWhen", when);
@@ -5223,7 +5271,7 @@ document.addEventListener("click", async ev => {
   if (act === "appupdate") { location.reload(); return; }
   if (act === "phonelay") { ls.set("gl.phonelay", b.dataset.v === "1"); dskSet(); render(); return; }
   if (act === "flush") return flush();
-  if (act === "drop") { queue.shift(); ls.set("gl.queue", queue); syncBadge(); flush(); return; }   // only the change Google refused; the sets behind it still save
+  if (act === "drop") { if (queue.length) qDrop(queue[0]); syncBadge(); flush(); return; }   // only the change Google refused; the sets behind it still save
   if (act === "reload") { await refresh(true); return; }
   if (act === "intro") { showOnboarding(); return; }
   if (act === "update") {
@@ -10415,7 +10463,7 @@ let ttApi = null;
 let ttFail = 0;   // time of the last failed tt.js load: shows a message, and stops a redraw loop for 10 s
 const ttWait = () => `<section class="card"><p class="sub">${ttFail ? "This screen could not load. Check your connection, then open it again." : "Loading…"}</p></section>`;
 const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
-  s.onload = () => { try { ttApi = window.GN_TT({ $, esc, num, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
+  s.onload = () => { if (lazyStale(window.GN_TT_V)) { ttLoad.p = null; return res(); } try { ttApi = window.GN_TT({ $, esc, num, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
     sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
     vrows, trueLoad, sLoad, setE1, effQ, e1Kind, cardioOn: () => { try { return !!cardioPlan(); } catch (e) { return false; } }, cardioDays: () => { try { const cp = cardioPlan(), m = new Date(today0().getTime() - ((today0().getDay() + 6) % 7) * dayMs), o = {}; if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) o[isoDay(new Date(m.getTime() + d.k * dayMs))] = 1; }); return o; } catch (e) { return {}; } }, hasGoal, nutriApply, raceKcal: () => { try { const n = nutriAuto() && nutriPlan(); return n && n.race ? n.race : ""; } catch (e) { return ""; } },
     openLift: (w, c) => { week = w; day = c; curEx = 0; settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };

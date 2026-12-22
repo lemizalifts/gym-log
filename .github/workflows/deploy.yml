@@ -48,7 +48,7 @@ jobs:
           else
             kind=fix; git log --format=%s "$range" | grep -vqE '^fix' && kind=feat
             v=$(node tools/stamp.js $kind)
-            git add -A config.js index.html sw.js app.js patch-notes.json notes-next
+            git add -A config.js index.html sw.js app.js prog.js tt.js patch-notes.json notes-next
             git commit -qm "chore(version): $v [skip ci]"
             for i in 1 2 3; do git push origin HEAD:main && break; sleep 5; git pull -q --rebase origin main; done
             echo "Version $v ($kind) stamped on main." >> "$GITHUB_STEP_SUMMARY"
