@@ -32,4 +32,12 @@ const train = async (styles, extra, theme = "light") => { const h = await open({
   check("Today: no word is yellow on the light theme", !(await words(h)).length, await words(h));
   check("Today: the old amber #E8A100 is gone", !(await h.page.evaluate(() => [...document.querySelectorAll("body *")].filter(e => { const c = getComputedStyle(e); return [c.color, c.backgroundColor, c.borderTopColor, c.borderLeftColor, c.boxShadow, c.stroke, c.fill].some(v => v.includes("232, 161, 0")); }).length)));
   check("Today: no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+  /* marks that need rare states: drawn into the page, so the app's own CSS is what is measured */
+  const rare = async theme => { const x = await open({ hash: "#today", settings: { theme } }); const r = await x.page.evaluate(() => { const d = document.createElement("div"); d.innerHTML = '<button class="op-sty sty-iron on">x</button><button class="obsty sty-iron on"><i class="stic"><svg></svg></i></button><span class="pill warn">x</span><div class="stars"><button class="on">x</button></div><svg class="mo-crown"></svg><div class="ttw" style="--tc:light-dark(#F5B800,#FFC23D)"><div class="cdwk tt-bars"><span><i></i></span></div></div><div class="rvfocus" style="--mc:#F5B800"><i></i></div>'; document.querySelector("#view").append(d);
+    const g = (q, k) => getComputedStyle(d.querySelector(q))[k]; return { left: g(".op-sty", "borderLeftColor"), top: g(".op-sty", "borderTopColor"), card: g(".obsty", "borderTopColor"), anvil: g(".obsty svg", "stroke"), pill: g(".pill", "color"), star: g(".stars button", "webkitTextStrokeColor"), fill: g(".mo-crown", "fill"), line: g(".mo-crown", "stroke"), bar: g(".tt-bars i", "boxShadow"), icon: g(".rvfocus i", "color") }; }); await x.browser.close(); return r; };
+  const L = await rare("light"), K = await rare("dark");
+  check("setup: a picked Hybrid card keeps its yellow band and has ink edges", L.left === Y && L.top === INK && L.card === INK && L.anvil === INK, L);
+  check("light: warning words, stars, crown and bars use ink", L.pill === INK && L.star === INK && L.fill === Y && L.line === INK && L.bar.includes(INK), L);
+  check("the mission icon on yellow is ink", L.icon === INK && K.icon === INK, [L.icon, K.icon]);
+  check("dark: the crown and warning words keep their look", K.line === Y && K.pill === Y && K.fill === "rgb(24, 24, 24)" && K.left === "rgb(255, 194, 61)" && K.top === K.left, K);
 })().catch(e => { console.error(e); process.exit(1); });
