@@ -19,8 +19,8 @@ exports.make = (D) => {
   const parse = rg => { const m = /^(?:'((?:[^']|'')+)'|([^!]+))!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(rg); if (!m) return null;
     return { tab: (m[1] || m[2]).replace(/''/g, "'"), c0: colIdx(m[3]), r0: +m[4], c1: m[5] ? colIdx(m[5]) : colIdx(m[3]), r1: m[6] ? +m[6] : +m[4] }; };
   const shown = v => { v = v == null ? "" : String(v); return v[0] === "=" ? "" : v[0] === "'" ? v.slice(1) : v; };
-  const read = rg => { const p = parse(rg); if (!p || !tabs[p.tab]) throw rg; const out = [];
-    for (let r = p.r0; r <= p.r1; r++) { const row = (S.get(p.tab, r) || []).slice(p.c0, p.c1 + 1).map(shown); while (row.length && row[row.length - 1] === "") row.pop(); out.push(row); }
+  const read = (rg, raw) => { const p = parse(rg); if (!p || !tabs[p.tab]) throw rg; const out = [];
+    for (let r = p.r0; r <= p.r1; r++) { const row = (S.get(p.tab, r) || []).slice(p.c0, p.c1 + 1).map(raw ? v => v == null ? "" : String(v) : shown); while (row.length && row[row.length - 1] === "") row.pop(); out.push(row); }
     while (out.length && !out[out.length - 1].length) out.pop(); return { range: rg, values: out }; };
   const write = d => { const p = parse(d.range); if (!p || !tabs[p.tab]) throw d.range;
     (d.values || []).forEach((vs, i) => (vs || []).forEach((v, j) => S.set(p.tab, p.r0 + i, p.c0 + j, v == null ? "" : String(v)))); };
@@ -34,7 +34,7 @@ exports.make = (D) => {
     if (S.mode === "empty") return route.fulfill({ status: 204, body: "" });
     const st = /^status:(\d+)$/.exec(S.mode); if (st) return json(route, +st[1], { error: { message: +st[1] === 403 ? "The caller does not have permission" : "Backend Error" } });
     try {
-      if (m === "GET" && /values:batchGet/.test(u.pathname)) { const rs = u.searchParams.getAll("ranges"); S.reads.push(rs); return json(route, 200, { valueRanges: rs.map(read) }); }
+      if (m === "GET" && /values:batchGet/.test(u.pathname)) { const rs = u.searchParams.getAll("ranges"); S.reads.push(rs); return json(route, 200, { valueRanges: rs.map(rg => read(rg, u.searchParams.get("valueRenderOption") === "FORMULA")) }); }   // FORMULA: the cell as typed, formulas included
       if (m === "GET") return json(route, 200, { sheets: Object.keys(tabs).map((title, i) => ({ properties: { sheetId: i + 1, title, gridProperties: { rowCount: 1000, columnCount: 80 } } })) });
       const b = JSON.parse(route.request().postData() || "{}");
       if (/values:batchUpdate/.test(u.pathname)) { S.writes.push(b.data); (b.data || []).forEach(write); S.modified = new Date(Date.now() + S.writes.length).toISOString(); return S.mode === "elevator" ? route.abort() : json(route, 200, {}); }
