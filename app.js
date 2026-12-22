@@ -2560,14 +2560,15 @@ function capOf(p, t, B = 0) {
 /* A failed set (22 Dec: 160 kg x 0, and the coach asked for 160 kg x 2 the week after). 0 reps at a load, or a load where even
    the reps in reserve reach neither the bottom of that session's range nor of today's. The next load is then at least 5% lower (App Feature
    Evidence 5.6 rule 6: a set 2+ reps short = 5% less; Recovery 13.7: 5-10% less), whatever the lighter sets of that day estimate.
-   e = the work of the lightest failed load, s = the best reps + reserve at that load or above, floor = the best estimate below it. */
+   e = the work of the lightest failed load, s = the best reps + reserve at that load or above, zero = the work of the
+   lightest load that gave 0 reps (0 = none), floor = the best estimate below it. */
 function missOf(p, lo, t, ew) {
   lo = Math.min(lo, range(p.reps)[0] || lo);
   const L = p.s.filter(z => z.reps !== "" && (!z.v || (z.v === "str" && +z.reps === 0))).map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, e: ew(sLoad(p, z) ?? num(p.load)) })).filter(z => z.e > 0).sort((a, b) => a.e - b.e);   // no load and no body weight: nothing to take off
   for (const z of L) {
     const up = L.filter(y => y.e >= z.e), s = Math.max(...up.map(y => y.r ? y.r + y.q : 0));
     if (z.r === 0 ? up.some(y => y.e > z.e && y.r > 0) : s >= lo || up.some(y => y.r && y.q >= 4)) continue;   // a heavier set went up, or 4+ in reserve: not a failed load
-    return { e: z.e, s, zero: up.some(y => !y.r), floor: Math.max(0, ...L.filter(y => y.e < z.e && y.r).map(y => y.e * (1 + (y.r + y.q) / 30))) };
+    return { e: z.e, s, zero: (up.find(y => !y.r) || { e: 0 }).e, floor: Math.max(0, ...L.filter(y => y.e < z.e && y.r).map(y => y.e * (1 + (y.r + y.q) / 30))) };
   }
   return null;
 }
@@ -2606,6 +2607,7 @@ function coach(x) {
       if (w > 0) w = snapFrom(w, L, st, x);
       if (!K && w >= bad) w = bad - st;
       if (w <= 0) w = B > 0 ? 0 : bad;
+      if (miss.zero && w === bad) return { load: w, reps: 1, t: 3.5, why: "Deload · no reps last time, and there is no lighter load here: swap to an easier version" };
     }
     return { load: w, reps: lo, t: 3.5, why: "Deload · " + (w !== hard ? "lighter" : "same") + " load, stop at RIR 3–4, no finisher" };
   }
@@ -2653,7 +2655,7 @@ function coach(x) {
   const rpBig = bigStep ? Math.max(1, Math.min(30, Math.max(repsE(E), r1 >= hi && s1.q >= t ? r1 + 1 : 0))) : 0;
   if (bigStep && (rpBig > hi || bw0)) rp = bw0 ? Math.min(rpBig, r1 >= lo ? 30 : lo) : rpBig;
   let why;
-  const stuck = miss && !miss.s && ew(W) >= miss.e, mw = miss ? fmtL(mk(x), K ? K - miss.e : miss.e - B) : "";   // 0 reps at the lightest load there is
+  const stuck = miss && !miss.s && ew(W) >= miss.e, mw = miss && miss.zero ? fmtL(mk(x), K ? K - miss.zero : miss.zero - B) : "";   // 0 reps at the lightest load there is
   if (stuck) return { load: Lw, reps: 1, t, why: pain ? "Pain last time · use the first alternative" : "No reps last time, and there is no lighter load here: try 1 rep, or swap to an easier version" };
   if (pain) return { load: miss ? W : Lw, reps: miss ? rp : Math.min(hi, r1), t, why: miss ? "Pain last time · less load, or use the first alternative" : "Pain last time · hold, or use the first alternative" };
   if (back && (up || W === Lw)) return { load: Lw, reps: Math.max(lo, r1), t, why: full.length ? "Back to your load from before the deload week" : "Hold · no added load in the first session after a deload week" };
@@ -6451,7 +6453,7 @@ function nutshell() {
     <div class="kpi"><div class="v">${mins ?? "–"}</div><div class="l">Minutes</div></div>
     <div class="kpi"><div class="v">${nfmt(vol / 1000)}</div><div class="l">Tonnes moved</div></div></div>
     ${sdTime(m)}
-    ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))} · ${esc(fmtL(mk(x), sLoad(x, x.s[0]) || 0))} × ${esc(x.s[0].reps)}</span>`).join("")}</div>` : rows.some(y => !rs.includes(y) && loggedSets(y)) ? `<div class="prs"><b>No new bests</b><span>No lift went above your best today.</span></div>` : ""}
+    ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => { const f = x.s.find(z => +z.reps > 0) || x.s[0]; return `<span>${esc(shortName(x))} · ${esc(fmtL(mk(x), sLoad(x, f) || 0))} × ${esc(f.reps)}</span>`; }).join("")}</div>` : rows.some(y => !rs.includes(y) && loggedSets(y)) ? `<div class="prs"><b>No new bests</b><span>No lift went above your best today.</span></div>` : ""}
     ${(eqs => eqs.length ? `<div class="eqs">${eqs.map(t => `<p>${esc(t)}</p>`).join("")}</div>` : "")(equivalents(rs, "s|" + sessKey()))}
     ${(ru => ru.length ? `<div class="rankup"><div class="nutlabel">Rank up</div>${ru.map(r => `<div class="rurow">${badgeSVG(r.k, 34)}<b>${esc(r.g)}</b><span>${esc(r.label)}</span></div>`).join("")}</div>` : "")(rankUps())}
     <div class="ssbtns" style="margin-top:18px"><button type="button" class="btn alt" data-act="shareSession">Share</button><button type="button" class="btn alt" data-act="sticker">Sticker</button><button type="button" class="btn" data-act="nutclose">Done</button></div></div>`;

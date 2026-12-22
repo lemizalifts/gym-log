@@ -61,6 +61,11 @@ const { open, check, logSet } = require("../lib.js");
   r = await h.ev(`JSON.stringify(taPrefill((() => { SIM({ n: "${B}", reps: "8-12", rir: "1-2", hist: [{ sets: [[65, 0, 0]] }] }); rows[0].s[0].split = "5/0/60"; return rows[1]; })(), { load: 50 }))`);
   check("torque arm: the horns add up to the lower load", JSON.parse(r).reduce((a, v) => a + v, 0) === 50, r);
 
+  r = await sim({ n: B, reps: "3-5", rir: "0-1", hist: [{ sets: [[150, 1, 0], [160, 0, 0]] }] });
+  check("150 x 1, then 160 x 0: the reason names 160 kg, not 150 kg", /160 kg/.test(r.why) && r.load <= 142.5, r);
+  r = await dlo({ n: "DB Bench Press", reps: "8-12", rir: "1-2", hist: [{ sets: [[2.5, 0, 0]] }] });
+  check("deload week, 0 reps at the lightest load: an easier version, not 8 reps at that load", /easier/.test(r[1]) || r[0] < 2.5, r);
+
   // 4. a set that is not a failure changes nothing
   r = await sim({ n: B, reps: "8-12", rir: "1-2", hist: [{ sets: [[100, 10, 2], [100, 9, 1], [100, 7, 1]] }] });
   check("last set 1 rep under the range after good sets: the load stays", r.load === 100, r);
@@ -87,6 +92,9 @@ const { open, check, logSet } = require("../lib.js");
   check("160 kg x 0 is no new best, no record, and reads as short", !e.pr && !e.rec && !e.cap && e.first < 155 && e.lab === "short", e);
   await sim({ n: B, reps: "1-3", rir: "0-1", hist: [{ sets: [[160, 0, 0], [150, 3, 0]] }, { sets: [[100, 5, 2]] }] });
   check("100 kg x 5 after 160 x 0 and 150 x 3 is no new best", !(await h.ev(`isPR(rows[1])`)));
+  await sim({ n: B, reps: "1-3", rir: "0-1", hist: [{ sets: [[100, 3, 0]] }, { sets: [[120, 0, 0], [110, 5, 0]] }] });
+  const nut = await h.ev(`(() => { const y = rows[1]; week = y.week; day = y.day; nutshell(); return (document.querySelector("#nutshell .prs") || {}).textContent || "none"; })()`);
+  check("the new best card shows the set that went up, not the 0-rep set", /110 kg × 5/.test(nut), nut);
   const bias = JSON.parse(await h.ev(`(() => { SIM({ n: "${B}", reps: "1-3", rir: "0-1", hist: [{ sets: [[120, 1, 4], [160, 0, 0]] }] }); return JSON.stringify(rirBias()); })()`));
   check("the RIR check does not learn from a set with 0 reps", bias.n === 0, bias);
   await h.browser.close();
