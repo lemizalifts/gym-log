@@ -10024,8 +10024,28 @@ async function demoPublish(id, plain, vr, tier, again) {
     return "";
   } catch (e) { await demoClose(id); return e.code === "auth" ? "Drive needs permission again. Reconnect in Progress › Body." : e.code === "offline" ? "No connection." : (e.msg || "Could not share the clip."); }
 }
+// Closes a clip's public link. "Permission not found" = it has none, which is what we want. "File not found" = deleted in
+// Drive, or filmed with another Google account and maybe still public: only the person knows which.
+const demoShut = id => gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions/anyoneWithLink`, { method: "DELETE" }).catch(async e => {
+  if (e.res?.status !== 404) throw e;
+  if (!/permission not found/i.test(await e.res.text().catch(() => ""))) throw { code: "gone" };
+});
+// true = closed, or the person says to go on; otherwise the button says why nothing was removed
+async function demoShutOr(b, id) {
+  try { await demoShut(id); return true; } catch (e) {
+    if (e.code === "gone" && confirm("Google cannot find this clip with this account. If you filmed it with another Google account, it can still be public: sign in with that account first. Remove it here anyway?")) return true;
+    b.disabled = false; b.textContent = "Not removed. " + (e.code === "gone" ? "Hold to try again." : e.code === "auth" ? "Drive needs permission again: reconnect in Progress › Body." : e.code === "http" ? "Google did not close the clip's public link. Hold to try again." : "No connection, so the clip's public link could not be closed. Hold to try again.");
+    return false;
+  }
+}
+// Empties a clip's library row; other rows keep their numbers. The list can be 6 hours old, so the row is read first: it can hold another clip by now.
+async function demoRowOut(row, id) {
+  const v = await (await gfetch(libUrl("/values/" + encodeURIComponent(`Demos!E${row}`)))).json();
+  if (clipId(v.values?.[0]?.[0]) === id) await gfetch(libUrl("/values/" + encodeURIComponent(`Demos!A${row}:F${row}`) + ":clear"), { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  demoLib.rows = demoLib.rows.filter(v => v.row !== row); ls.set("gl.demolib", demoLib);
+}
 // a clip the library did not take must not stay public, unless another library row already uses it
-const demoClose = id => demoLib.rows.some(v => v.clip === id) ? Promise.resolve() : gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions/anyoneWithLink`, { method: "DELETE" }).catch(() => {});
+const demoClose = id => demoLib.rows.some(v => v.clip === id) ? Promise.resolve() : demoShut(id).catch(() => {});
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-demolib],[data-demotier],[data-act=demopub],[data-act=demounpub]"); if (!b) return;
   if (b.dataset.demolib) { demoLibShow(b.dataset.demolib, b.dataset.vr, ""); moDemoOpen(); demoLibLoad(); return; }
@@ -10037,14 +10057,11 @@ document.addEventListener("click", async ev => {
     if (err) { box.querySelectorAll("button").forEach(x => { x.disabled = false; }); b.textContent = (DEMO_TIERS.find(t => t[0] === b.dataset.tier) || [])[1]; box.querySelector(".sub").textContent = err; return; }
     render(); demoLibShow(b.dataset.n, b.dataset.vr, b.dataset.tier); return;
   }
-  if (b.dataset.act === "demounpub") {   // the row is emptied (other rows keep their numbers) and the public link is closed
+  if (b.dataset.act === "demounpub") {   // the public link closes first: if that fails the row stays, so it can be tried again
     const row = +b.dataset.row, id = b.dataset.id; if (!row) { demoLibLoad(true); return; }
-    try {
-      const r = await fetch(libUrl("/values/" + encodeURIComponent(`Demos!A${row}:F${row}`) + ":clear"), { method: "POST", headers: { Authorization: "Bearer " + token(20), "Content-Type": "application/json" }, body: "{}" });
-      if (!r.ok) { b.textContent = "The library did not change (" + r.status + ")."; return; }
-      demoLib.rows = demoLib.rows.filter(v => v.row !== row); ls.set("gl.demolib", demoLib);
-      if (!demoLib.rows.some(v => v.clip === id)) gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions/anyoneWithLink`, { method: "DELETE" }).catch(() => {});
-    } catch (_) { b.textContent = "No connection."; return; }
+    b.disabled = true; await demoLibLoad(true);   // another phone can have added a row for this clip since the last load
+    if (!demoLib.rows.some(v => v.clip === id && v.row !== row) && !(await demoShutOr(b, id))) return;
+    try { await demoRowOut(row, id); } catch (_) { b.disabled = false; b.textContent = "The library still lists this clip. Hold to try again."; return; }
     render(); demoLibShow(b.dataset.n, b.dataset.vr, "");
   }
 });
@@ -10083,19 +10100,30 @@ document.addEventListener("click", async ev => {
   if (b.dataset.act === "democonnect") { if (confirm("Demo clips are saved in your own Google Drive. Connect Drive now? You come back to the app after.")) { settings.drive = true; saveSettings(); signIn(false); } return; }
   const el = demoSheetEl();
   if (b.dataset.act === "democlose") { el.querySelector("video")?.pause(); el.classList.remove("on"); return; }
-  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="democlose" aria-label="Close">✕</button><h2>${esc(nice(b.dataset.demoname))}</h2><span></span></div><div class="sheetbody"><div class="vidwrap"><div class="sk" style="height:320px"></div></div>${canFilm() && CFG.demoLib ? `<div class="dpub"><h3>Add to the demo library as</h3><div class="chips eq" style="--n:3">${DEMO_TIERS.map(([k, l]) => `<button type="button" data-act="demopub" data-tier="${k}" data-id="${esc(b.dataset.demoplay)}" data-n="${esc(b.dataset.demoname)}" data-vr="${esc(b.dataset.vr || "")}">${l}</button>`).join("")}</div><p class="sub">${myRole() === "admin" ? "Everyone sees it." : "Your clients see it."} Anyone who has the link can watch a library clip.</p></div>` : ""}<button type="button" class="linkbtn" data-act="demoremove" data-hold="1" data-n="${esc(b.dataset.demoname)}">Hold to remove this clip</button></div>`;
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="democlose" aria-label="Close">✕</button><h2>${esc(nice(b.dataset.demoname))}</h2><span></span></div><div class="sheetbody"><div class="vidwrap"><div class="sk" style="height:320px"></div></div>${canFilm() && CFG.demoLib ? `<div class="dpub"><h3>Add to the demo library as</h3><div class="chips eq" style="--n:3">${DEMO_TIERS.map(([k, l]) => `<button type="button" data-act="demopub" data-tier="${k}" data-id="${esc(b.dataset.demoplay)}" data-n="${esc(b.dataset.demoname)}" data-vr="${esc(b.dataset.vr || "")}">${l}</button>`).join("")}</div><p class="sub">${myRole() === "admin" ? "Everyone sees it." : "Your clients see it."} Anyone who has the link can watch a library clip.</p></div>` : ""}<button type="button" class="linkbtn" data-act="demoremove" data-hold="1" data-id="${esc(b.dataset.demoplay)}" data-n="${esc(b.dataset.demoname)}">Hold to remove this clip</button></div>`;
   requestAnimationFrame(() => el.classList.add("on")); moDemoOpen();
   try { const src = await photoSrc(b.dataset.demoplay); el.querySelector(".vidwrap").innerHTML = `<video src="${src}" controls playsinline autoplay muted loop></video>`; }
   catch (e) { el.querySelector(".vidwrap").innerHTML = `<p class="sub">${e.code === "auth" ? "Drive needs permission again. Reconnect in Progress › Body." : esc(e.msg || "Could not load the clip.")}</p>`; }
 });
-document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=demoremove]"); if (!b) return; saveMach(b.dataset.n, { 5: "" }); $("demosheet")?.classList.remove("on"); render(); });
+// the clip goes only once its public link is known to be closed: without the clip here, nobody could close it later
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-act=demoremove]"); if (!b) return;
+  const id = b.dataset.id; b.disabled = true; b.textContent = "Removing…";
+  if (!(await demoShutOr(b, id))) return;
+  await demoLibLoad(true);   // another phone can have added a row for this clip since the last load
+  try { for (const v of demoLib.rows.filter(v => v.clip === id && v.row)) await demoRowOut(v.row, id); }
+  catch (e) {   // an account that can no longer edit the library must still be able to remove its clip here
+    if (e.code !== "auth" && e.res?.status !== 404) { b.disabled = false; b.textContent = "The library still lists this clip. Hold to try again."; return; }
+  }
+  saveMach(b.dataset.n, { 5: "" }); if (b.isConnected) $("demosheet")?.classList.remove("on"); render();
+});
 /* ================= PROGRESS PHOTOS in your own Google Drive (drive.file: the app sees only files it made) ================= */
 async function gfetch(url, opt = {}) {
   if (PRACTICE && opt.method && opt.method !== "GET") return new Response("{}");
   const t = token(20); if (!t) throw { code: "auth" };
   const r = await fetch(url, { ...opt, headers: { Authorization: "Bearer " + t, ...(opt.headers || {}) } });
   if (r.status === 401 || r.status === 403) throw { code: "auth" };
-  if (!r.ok) throw { code: "http", msg: "Drive: HTTP " + r.status };
+  if (!r.ok) throw { code: "http", msg: "Drive: HTTP " + r.status, res: r };
   return r;
 }
 async function photoFolder() {
