@@ -289,7 +289,7 @@ const retryable = e => e && ((e.code === "http" && (e.status === 429 || e.status
 function retryLater(e) {
   if (!retryable(e) || retryT) return;
   const ms = Math.min(64000, 1000 * 2 ** Math.min(retryN++, 6) + Math.random() * 1000);
-  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); }, ms);
+  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); if (fbWaiting()) fbFlush(); }, ms);
 }
 function flush() {
   if (CV()) return Promise.resolve(false);   // SC19: the coach's own waiting writes wait until "Back to my sheet"
@@ -371,7 +371,12 @@ function syncBadge(err) {
     b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${esc(err.msg || "Google Sheets refused the change.")}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button>${full}</div>`;
   }
 }
-addEventListener("online", () => flush());
+addEventListener("online", () => { flush(); if (fbWaiting()) fbFlush(); });
+/* T33/T39 (network hunt 22 Dec): a feedback note saved with no signal says "It sends when you are online". It is sent when
+   the signal is back or the login page is passed (the retry above), not only at the next app open. The owner's form copy
+   follows the sheet row, as at app start. */
+const fbWaiting = () => (ls.get("gl.fbq", []) || []).length > 0;
+const fbFlush = () => sendFeedback().then(ok => { if (ok || isOwnSheet()) formFeedback(); if (!ok) retryLater({ code: "offline" }); return ok; });
 
 /* ---------------- data ---------------- */
 const REPS = ["I","K","M","O","Q"], RIRC = ["J","L","N","P","R"];
@@ -1241,7 +1246,8 @@ document.addEventListener("click", async ev => {
   // same row already in the owner's Feedback tab (only the owner can write there), so it fires at once and adds no row.
   const own = settings.sheetMode === "linked" && !ls.get("gl.preview");
   const ok = await sendFeedback(fr.slice());
-  if (own && !ok) ls.set("gl.formq", ls.get("gl.formq", []).concat([fr.concat(["Owner"])]));   // sent after the sheet write, at the next open
+  if (own && !ok) { ls.set("gl.formq", ls.get("gl.formq", []).concat([fr.concat(["Owner"])])); }   // sent after the sheet write
+  if (!ok) retryLater({ code: "offline" });
   else await formFeedback(fr, false, own);
   b.textContent = ok ? "Sent. Thank you." : "Saved. It sends when you are online.";
   setTimeout(() => { el.classList.remove("on"); delete b.dataset.busy; }, 900);

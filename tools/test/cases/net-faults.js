@@ -26,6 +26,16 @@ const first = async h => { const i = await h.ev('rows.indexOf(dayRows(week, day)
     check('T39: opening behind a login page shows no "not valid JSON" error', !/JSON|Unexpected token|Could not read/i.test(b), b);
     check('T39: Today still opens from the phone copy', await h.page.evaluate(() => !!document.querySelector('#view .card, #view section')));
     await h.browser.close(); }
+  // T33/T39: a feedback note saved with no signal says "It sends when you are online". It must send once the signal is
+  // back (or the login page is passed) while the app stays open, not only at the next app open
+  for (const how of ['offline', 'portal']) { const S = sheet(); const h = await netOpen(S, { now: '2026-12-14T09:00:00', hash: '#today' }); await wait(1500);
+    if (how === 'offline') { S.net.offline = true; await h.page.context().setOffline(true); } else S.net.portal = true;
+    await h.ev('openFeedback()'); await wait(300); await h.page.fill('#fbtext', 'note ' + how); await h.page.evaluate(() => document.querySelector('[data-act=fbsend]').click()); await wait(1500);
+    const said = await h.page.evaluate(() => document.querySelector('[data-act=fbsend]')?.textContent || '');
+    if (how === 'offline') { S.net.offline = false; await h.page.context().setOffline(false); } else S.net.portal = false;
+    let n = 0; for (let k = 0; k < 15 && !n; k++) { await wait(1000); n = S.get('Feedback', 'A1:E50').filter(v => v[4] === 'note ' + how).length; }
+    check(`T33/T39: a feedback note saved with no signal (${how}) sends when the signal is back, with the app still open`, /sends when you are online/.test(said) && n === 1, { said, n });
+    await h.browser.close(); }
   // T35: a slow read is on its way when a set is saved; the read comes back without the set. The set must stay.
   { const S = sheet(); const h = await netOpen(S, { now: '2026-12-14T09:00:00', hash: '#train' }); await wait(1500);
     const [i, r] = await first(h); S.net.latency = 3000; h.ev('refresh(true)'); await wait(4700); S.net.latency = 0;
