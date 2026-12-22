@@ -1,0 +1,1 @@
+A weight typed with a stray comma after it, like 82.5, is read as 82.5 again, not 825.

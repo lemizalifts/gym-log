@@ -11,7 +11,8 @@ const nice = s => String(s ?? "").replace(/ deg\)/g, "Â°)").replace(/ - /g, " â€
    (1,234.5 and 1.234,5); a lone comma is a decimal comma (82,5; 7,375 from a comma-decimal sheet); dots in groups of 3
    (1.234.567) are thousands marks. Whole numbers such as steps use intN, where 12,345 and 12.345 are both 12345. */
 const num = v => { let t = String(v ?? "").replace(/[\s\u00a0\u202f']/g, ""); const c = t.lastIndexOf(","), d = t.lastIndexOf(".");
-  if (c >= 0 && d >= 0) t = c > d ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+  if (c >= 0 && d >= 0) { const g = c > d ? "." : ",", x = c > d ? "," : ".", head = t.slice(0, t.indexOf(x)).replace(/[^\d.,\-]/g, "");
+    t = new RegExp("^-?\\d{1,3}(\\" + g + "\\d{3})+$").test(head) ? t.split(g).join("").replace(x, ".") : t.slice(0, t.indexOf(x)).replace(g, "."); }   // 1.000,50 = 1000.5; 82.5, or 82,5. = 82.5 (a stray mark after the decimal point is cut off, never a thousands mark)
   else if (c >= 0) t = t.replace(",", ".");
   else if (/^-?\d{1,3}(\.\d{3}){2,}$/.test(t)) t = t.replace(/\./g, "");
   const n = parseFloat(t.replace(/[^\d.\-]/g, "")); return isFinite(n) ? n : null; };
