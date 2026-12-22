@@ -32,7 +32,7 @@ const inked = sel => { const c = document.querySelector(sel); if (!c || !c.width
   check('no orb, coin, fireflies or toast flourish (see in app first)', await h.ev('typeof orbFx === "undefined" && typeof fireflyFx === "undefined"'));
   check('aurora only from 100 sessions', await h.ev('auroraHead() === ""'));
   await h.ev('ls.set("gl.dlfx", []); settings.deloadW = [week]; deloadFx(); 1'); await h.page.waitForTimeout(900);
-  check('deload week: feathers play once', await h.page.evaluate(inked, 'canvas.pfxfly') > 30 && await h.ev('ls.get("gl.dlfx", []).includes(week)'));
+  check('deload week: feathers play once', await h.page.evaluate(inked, 'canvas.pfxfly') > 30 && await h.ev('ls.get("gl.dlfx", []).includes(blkKey() + "|" + week)'));
   await h.ev('deloadFx(); 1'); await h.page.waitForTimeout(100);
   check('not a second time', await h.page.evaluate(() => document.querySelectorAll('canvas.pfxfly').length) === 1);
   if (process.env.SHOT) await h.page.screenshot({ path: process.env.SHOT + '-feather.png' });

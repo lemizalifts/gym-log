@@ -26,8 +26,8 @@ const coachAt = async (wk, now = '2026-12-30T09:00:00') => {
   check('a pasted 2147483648 kg is no base for a load', c.none, c);
   c = await coachAt({ 1: ['50', S('10', '2')], 2: ['150', S('10', '2')] });
   check('a 3x load after a normal session holds the load of the session before and says why', c.load === 50 && c.typo && /looks like a typo/.test(c.why), c);
-  c = await coachAt({ 1: ['50', S('10', '2')], 2: ['5', S('10', '2')] });
-  check('a tenth of the load (5 for 50) does not become the new base', c.load === 50 && c.typo, c);
+  c = await coachAt({ 1: ['100', S('10', '2')], 2: ['40', S('10', '2')] });
+  check('a lighter load on purpose (100 then 40) is followed, never answered with the old 100', !c.typo && c.load < 60, c);
   c = await coachAt({ 1: ['50', S('10', '2')], 2: ['150', S('10', '2')], 3: ['150', S('10', '2')] });
   check('a second session at the new load shows it was real: the coach follows it', c.load >= 150 && !c.typo, c);
   c = await coachAt({ 1: ['50', S('10', '2')], 2: ['150', S('10', '2')], 3: ['50', S('10', '2')] });
@@ -57,9 +57,21 @@ const coachAt = async (wk, now = '2026-12-30T09:00:00') => {
     await h.browser.close(); }
 
   // a new block started on another phone: this phone's 04:00 marks and review steps of the old block do not count
-  { const h = await open({ now: '2026-12-30T09:00:00', hash: '#today', settings: { lastBlock: { n: 1, at: '2026-12-13' } }, ls: { 'gl.rvauto': { 1: { at: 1, got: [['Chest', 'ADD']] } }, 'gl.rvsteps': { 1: { sets: 1 } } } });
+  { const h = await open({ now: '2026-12-30T09:00:00', hash: '#today', settings: { lastBlock: { n: 1, at: '2026-12-13' } }, ls: { 'gl.rvauto': { 1: { at: 1, got: [['Chest', 'ADD']] }, _b: '2026-09-07' }, 'gl.rvsteps': { 1: { sets: 1 } } } });
     const r = await h.ev(`[rvAutoLine(1), JSON.stringify(lsBlk("gl.rvsteps")), (lsBlkSet("gl.rvauto", { 2: { got: [] } }), lsBlk("gl.rvauto")._b === isoOf(start))]`);
-    check('old-block 04:00 marks and review steps read as empty after a new block; new ones carry the block', r[0] === '' && r[1] === '{}' && r[2] === true, r);
+    check('04:00 marks of another block read as empty; steps saved before the update are kept; new ones carry the block', r[0] === '' && r[1] === '{"1":{"sets":1}}' && r[2] === true, r);
+    await h.browser.close(); }
+
+  // isDl() named week 9 the deload week for every plan: a 6-week builder block coached its real deload week 6 as a normal
+  // week (load up) and a 12-week block cut week 9 to deload loads (Periodisation book PZ8)
+  for (const W of [6, 12]) {
+    const h = await open({ now: '2026-12-15T09:00:00', hash: '#plan/build', token: true });
+    const r = await h.ev(`(async () => { const o = pbDefaults(); o.weeks = ${W}; const p = pbBuild(o); try { await writePlan(p, { force: true }); } catch (e) {} return [p.weeks[p.weeks.length - 1].deload, isDl(${W}), isDl(9), settings.dlWeek]; })()`);
+    check(`a ${W}-week builder block: week ${W} is the deload week and week 9 is not`, r[0] === true && r[1] === true && r[2] === false, r);
+    await h.browser.close();
+  }
+  { const h = await open({ now: '2026-12-15T09:00:00', hash: '#today' });
+    check('a sheet with no plan record keeps week 9 as the deload week (the 9-week template)', await h.ev(`isDl(9) && !isDl(8)`));
     await h.browser.close(); }
 
   // machine at its heaviest setting: the slow-tempo stage moves on at 30 slow reps, so it must not ask for 10 at RIR 1

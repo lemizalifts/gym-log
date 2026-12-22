@@ -1016,9 +1016,9 @@ addEventListener("hashchange", go);
    (blank = HOLD). Done once per week (gl.rvauto); the review shows which groups were applied for you. */
 /* Coach hunt 22 Dec: gl.rvauto and gl.rvsteps are keyed by block week and live on each phone, so a new block started on
    another device left this phone's old weeks marked as done. Each store now carries its block's start date (_b); a store
-   from another block, or an unmarked one once any block was started anew, reads as empty. */
+   from another block reads as empty. */
 const blkKey = () => start ? isoOf(start) : "";
-function lsBlk(k) { const o = ls.get(k, {}) || {}; return (o._b ? o._b === blkKey() : !settings.lastBlock) ? o : {}; }
+function lsBlk(k) { const o = ls.get(k, {}) || {}; return !o._b || o._b === blkKey() ? o : {}; }   // no _b = saved before 22 Dec: kept (nbGo clears this phone's store itself)
 const lsBlkSet = (k, o) => ls.set(k, Object.assign(o, { _b: blkKey() }));
 function rvAuto() {
   if (!D || !start || PRACTICE || ls.get("gl.preview") || rvAuto.busy) return;
@@ -2130,10 +2130,9 @@ function assistK(x) {
 const repsOf = z => { const n = num(z.reps); return n != null && n >= 0 && n <= 100 ? Math.round(n) : null; };
 const RIR_MAX = (window.GN_RULES && GN_RULES.e1 && GN_RULES.e1.rirMax) || 5;
 const rirOf = (z, t) => { const n = z.rir === "" ? null : num(z.rir); return n == null ? t : Math.max(0, Math.min(RIR_MAX, n)); };
-/* A load far from the session before (the Train page's own "Are you sure?" limits: 1.5 times and 20 more, or half and
-   10 less) is most likely a typo that was saved anyway. The coach then works from the session before, until a second
+/* A load far above the session before (the Train page's own "Are you sure?" limit: 1.5 times and 20 more) is most likely a typo that was saved anyway. The coach then works from the session before, until a second
    session at the new load shows it was real. */
-const loadTypo = (a, b) => a != null && b != null && b > 0 && ((a > b * 1.5 && a - b >= 20) || (a < b * 0.5 && b - a >= 10));
+const loadTypo = (a, b) => a != null && b != null && b > 0 && a > b * 1.5 && a - b >= 20;   // only a jump up: a lower load may be on purpose (injury, reset), and holding the old heavy load would be unsafe
 function capOf(p, t) {
   const L = num(p.load), K = assistK(p), ew = w => K ? Math.max(0.5, K - w) : w;
   const sets = p.s.filter(z => repsOf(z) != null && (p._real || !z.v)).map(z => ({ r: repsOf(z), q: effQ(rirOf(z, t)), w: sLoad(p, z) ?? L }));
@@ -2179,7 +2178,9 @@ function coach(x) {
   const nl = y => num(y.load), hist = ses.filter((y, i) => !(i > 0 && ses[i + 1] && loadTypo(nl(y), nl(ses[i + 1])) && loadTypo(nl(y), nl(ses[i - 1])))).slice(0, 3).map(y => capOf(y, t)).filter(h => h.cap > 0);
   if (!hist.length) return { none: true, reps: lo, hi, t };
   let cap = hist[0].cap, oneOff = false;
-  if (hist[1] && cap < hist[1].cap * 0.97 && !(hist[2] && hist[1].cap < hist[2].cap * 0.97)) { cap = hist[1].cap * 0.985; oneOff = true; }
+  // an off day is a worse result at about the same load; a load lowered on purpose (100 to 40 after an injury) is not, or the
+  // coach answered it with +65 kg (coach hunt 22 Dec, PR 383 review)
+  if (hist[1] && cap < hist[1].cap * 0.97 && !(hist[2] && hist[1].cap < hist[2].cap * 0.97) && (assistK(x) || !(hist[0].Lw < hist[1].Lw * 0.9))) { cap = hist[1].cap * 0.985; oneOff = true; }
   cap *= 1.01;
   const Lw = hist[0].Lw;
   const pain = /\bP([4-9]|10)\b/.test(p.flag || "");
@@ -3210,7 +3211,11 @@ document.addEventListener("click", async ev => {
   for (const e of el._w.ex) { if (Array.isArray(e[5]) && (e[5].length === 19 || e[5].length === 24) && e[5].some(Number)) await ensureLibrary(e[0], MUSC.map((_, k) => +e[5][k] || 0)); await addExercise(e[0], e[1], e[2], e[3]); }
   el.classList.remove("on");
 });
-const isDl = w => w === 9 || (settings.deloadW || []).includes(w);   // week 9 of the plan, or a deload week the person accepted in the review (R7)
+/* the plan's own deload week, or one the person accepted in the review (R7). Coach hunt 22 Dec (Periodisation book PZ8): this was
+   week 9 for every plan, so a 6-week builder block coached its deload week 6 as a normal week and a 12-week block cut week 9.
+   writePlan keeps the plan's deload week in settings.dlWeek (0 = none); a sheet set up before that keeps the 9-week template's week 9. */
+const planDl = () => settings.dlWeek != null ? +settings.dlWeek || 0 : 9;
+const isDl = w => (w > 0 && w === planDl()) || (settings.deloadW || []).includes(w);
 function applyMode() {
   applyMode0();
   /* after the time / energy / low-priority modes: R3 (first set under par) and the R1 effort cap. The stricter rule wins. */
@@ -3539,7 +3544,7 @@ function r7Support(i) {
 }
 function deloadSug(w) {
   const next = w + 1, dl = settings.deloadW || []; if (!D || w < 4 || next > 24 || isDl(next)) return dl.includes(next) ? { on: next } : null;
-  const i = rvEndIdx(w), lastDl = Math.max(0, ...[9, ...dl].filter(v => v < next)), userDl = Math.max(0, ...dl.filter(v => v < next));
+  const i = rvEndIdx(w), lastDl = Math.max(0, ...[planDl(), ...dl].filter(v => v > 0 && v < next)), userDl = Math.max(0, ...dl.filter(v => v < next));
   for (let k = 0; k < 14; k++) if (illOut(i - k)) return null;
   { const end = (w - 1) * 7 + 6; if (rows.some(y => y.week >= 1 && loggedSets(y) && dnum(y) <= end && end - dnum(y) <= 21 && gapOf(y))) return null; }   // 24.5: 21 days after a gap of 14 days or more
   const cut = goalMode() === "cut", base = (settings.deloadBase || {})[userDl];
@@ -9685,7 +9690,7 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   } catch (e) { settings.planDays = pd0; throw e; }
   for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (D.lib = D.lib || [])[i] = v; }
   { const sw = {}; base.sessions.forEach(s => s.ex.forEach(x => { if (x.start) sw[stripTags(x.name)] = x.start; })); if (Object.keys(sw).length) settings.startW = sw; else delete settings.startW; }   // first loads from a plan file; any other plan clears them
-  settings.planDays = base.sessions.length; saveSettings(); if (opt.done) opt.done();
+  settings.planDays = base.sessions.length; settings.dlWeek = dl; saveSettings(); if (opt.done) opt.done();   // dlWeek: this plan's own deload week (0 = none), read by isDl
   await loadAll();
   return chk.warn;
 }
