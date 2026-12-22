@@ -976,7 +976,7 @@ function render() {
   if (route !== "me") document.documentElement.classList.remove("mepg");   // NX5 A: the one-page Me style is for Me only
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
 
-  VIEWS[route](); ttAfter(); trStyleAfter(); dkAfter();
+  trDraftTake(); VIEWS[route](); if (route === "train") trDraftPut(); ttAfter(); trStyleAfter(); dkAfter();
   { const sg = document.querySelector("#top .seg"), on = sg && sg.querySelector("a.on"); if (on && sg.scrollWidth > sg.clientWidth + 1) sg.scrollLeft = Math.max(0, on.offsetLeft - sg.offsetLeft - 12); }   // SP8: the open tab is in view on a sliding row
   document.documentElement.classList.toggle("cview", !!CV());
   if (CV() && $("view")) $("view").insertAdjacentHTML("afterbegin", cvBar());
@@ -1621,8 +1621,9 @@ function baseStat(i, get, opt) {
 const BASE = { ready: { col: "AZ", floor: 0.5, need: 10, bad: -1 }, hrv: { col: "U", floor: 0.10, need: 14, bad: -1, ln: true }, rhr: { col: "V", floor: 2, need: 14, bad: 1 } };
 const baseOfSig = (i, k) => { const b = BASE[k]; return baseStat(i, d => { if (illOut(d) || (k !== "ready" && wearOut(d))) return null; const v = num(dval(d, b.col)); return v == null || (b.ln && v <= 0) ? null : b.ln ? Math.log(v) : v; }, b); };
 /* autonomic flag (R8): the 7-day HRV is down or the 7-day resting heart rate is up against the person's own baseline.
-   The two count once. It never acts alone: it is only a second signal beside a low Readiness check-in (R2). */
-const autoFlag = i => baseOfSig(i, "hrv").flag || baseOfSig(i, "rhr").flag;
+   The two count once. It never acts alone: it is only a second signal beside a low Readiness check-in (R2).
+   Wearable users only (R8, Fuel 25.13): numbers left in the sheet by an old device or an import never raise it. */
+const autoFlag = i => hasWearable() && (baseOfSig(i, "hrv").flag || baseOfSig(i, "rhr").flag);
 const nightH = i => { const s = num(dval(i, "AC")); if (s != null) return s; const b = num(dval(i, "AB")); return b == null ? null : b - 0.5; };
 
 /* ===== Recovery build steps 5 to 7 (1.90.0; Recovery Encyclopedia 24.4, 24.5, 18.2-18.3, 22.3, 23.5-23.7) =====
@@ -1682,7 +1683,7 @@ function wearOut(d) {
    off your normal, under those numbers, with a "Nothing unusual" answer. Alcohol is asked with Food ("Alcohol today" marks the coming night).
    Nothing here counts in the section totals, so it never holds up closing the day. */
 const sigAsk = i => { let h = false, r = false; try { h = !!baseOfSig(i, "hrv").flag; r = !!baseOfSig(i, "rhr").flag; } catch (_) {} return (h && r ? "Your HRV and resting heart rate are" : r ? "Your resting heart rate is" : "Your HRV is") + " off your normal today. Was anything different last night?"; };
-const sigOff = i => { try { return !!(baseOfSig(i, "hrv").flag || baseOfSig(i, "rhr").flag); } catch (_) { return false; } };
+const sigOff = i => { try { return autoFlag(i); } catch (_) { return false; } };
 const tzPick = m => { const tz = m.tz || 0, on = v => v ? "on" : ""; return tz ? `<div class="chips sm"><button type="button" data-rec="tzdir" data-v="1" class="${on(tz > 0)}">Flew east</button><button type="button" data-rec="tzdir" data-v="-1" class="${on(tz < 0)}">Flew west</button></div><div class="chips sm nums">${[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(v => `<button type="button" data-rec="tzn" data-v="${v}" class="${on(Math.abs(tz) === v)}">${v}</button>`).join("")}</div><div class="sub">Time zones crossed.</div>` : ""; };
 const whyChips = (m, list) => `<div class="chips sm">${list.map(([k, l]) => `<button type="button" data-rec="${k}" class="${m[k] ? "on" : ""}" aria-pressed="${!!m[k]}">${l}</button>`).join("")}</div>${tzPick(m)}`;
 function nightAsk(i) {   // under the recovery numbers, only when they are off (or the night is already marked)
@@ -1727,6 +1728,9 @@ function recRules(i) {
   return { lpd, cap: lpd || lowR || s0 || underR || ill, why, any: rd != null || h0 != null, auto, underR, building: bs && !bs.ready ? bs : null };
 }
 /* the effort cap follows the session planned for today only (the check-in is today's) */
+// muscles of today's planned session with soreness 4 or more in today's check-in (the same rule as the Today card)
+function soreToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return []; const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return [];
+  const sc = soreCol(); return dayMuscles(i).filter(g => { const v = num(dval(i, sc[g] || "s:" + g)); return v != null && v >= 4; }); }
 function capToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return false; const i = dailyIndexFor(today0()); return i >= 0 && i < D.daily.length && recRules(i).cap; }
 function readiness(i, code, w) {
   if (!code) return null;
@@ -3000,7 +3004,7 @@ function card(x, i) {
   const sw0 = co.none && !["pin", "num", "lb"].includes(unitOf(mk(x))) ? (settings.startW || {})[x.plain] : null;
   const loadVal = (r3own && loggedSets(x) === 1 && !isTA(x) ? fmtKg(co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || (sw0 ? fmtKg(sw0) : "")));
   const wu = warmup(x, num(loadVal)), uni = isUni(x);
-  let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
+  let h = `<section class="card ${done ? "done" : ""}" data-i="${i}" data-r="${x.r}">
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="Modifiers for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "＋ Modifiers"}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) ? "" : "No previous session yet")(prevDone(x)))}</div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
@@ -3280,6 +3284,11 @@ function applyMode() {
     else { x.sets = Math.max(n, 1, x.sets - (x.sets === x.setsBase ? 1 : 0)); x.modeNote = "first set under par · 1 set fewer"; rir2(x, "first set under par"); x.r3cut = true; }
   }
   if (cap) rs.forEach(x => { x.capped = true; rir2(x, "effort cap today"); });
+  /* Recovery 24 (Soreness row, R5): soreness 4 or more today = 3 reps in reserve for that muscle (or the first alternative).
+     Today already says so; the Train targets follow it, and no failure set for that muscle. */
+  const sore = soreToday(week, day);
+  if (sore.length) { const lib = libList(); rs.forEach(x => { if (x.lpd === "skip") return; const e = lib.find(v => v.name === x.plain), gs = e ? Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 1) : [exInfo(x).group];
+    if (gs.some(g => sore.includes(g)) && rirT(x.rir) < 3) { x.rir = "3"; x.rirNote = "still sore"; x.capped = true; } }); }
   rs.forEach(x => { const d = gapOf(x); x.gap = d; if (!d || x.lpd === "skip") return; const n = loggedSets(x);   // R12
     x.sets = Math.max(n, 1, Math.min(x.sets, d >= 28 ? Math.round(x.setsBase * 0.5) : x.setsBase - 1)); if (!x.modeNote) x.modeNote = `back after ${d} days · ${d >= 28 ? "half the sets" : "1 set fewer"}`; });
   const ill = illState(week, day);   // R10 return steps: fewer sets and more reps in reserve; logged sets always stay
@@ -3324,9 +3333,12 @@ function applyMode0() {
     }
   }
 }
+/* the app opened again on a later day showed the session picked the last time (gl.ui), so new sets went into an old
+   session. gl.ui keeps the day it was picked on; a new day opens its own session. (Left open across days: dayRoll, PR 385.) */
+const uiSave = () => ls.set("gl.ui", { week, day, ex: curEx, on: isoDay(today0()) });
 function viewTrain() {
-  if (week == null) { const ui = ls.get("gl.ui", {}); [week, day] = ui.week != null ? [ui.week, ui.day] : defaultPick(); curEx = ui.ex || 0; }
-  ls.set("gl.ui", { week, day, ex: curEx });
+  if (week == null) { const ui = ls.get("gl.ui", {}), same = ui.week != null && (!ui.on || ui.on === isoDay(today0())); [week, day] = same ? [ui.week, ui.day] : defaultPick(); curEx = same ? ui.ex || 0 : 0; }
+  uiSave();
   applyMode();
   if (trCardio()) { trainHeader(); $("view").innerHTML = viewCardio(); gymSlot(); return; }   // the Cardio training type (hold menu or the PC bar)
   if (!trInPlan() || /iron|grind/.test(settings.trMode)) { trEmptyHeader(); $("view").innerHTML = ttApi ? ttApi.train() : ttWait(); if (!ttApi) ttLoad(); return; }   // Kyle 20 Dec: a type the plan has none of; TT14: the Hybrid and Conditioning screens (tt.js)
@@ -3367,7 +3379,7 @@ function markStrip() {
   const st = $("exstrip"); if (!st) return;
   st.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === curEx));
   st.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-  ls.set("gl.ui", { week, day, ex: curEx });
+  uiSave();
   dskCur();
 }
 function goEx(k, smooth = true) {
@@ -3459,8 +3471,14 @@ function cacheLog(x) {
   const v = D.log[x.r - 5] || (D.log[x.r - 5] = []); while (v.length < 23) v.push("");
   [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
   while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 48) v.push(""); v[46] = varStr(x); v[47] = x.at || "";
-  ls.set("gl.cache", D);
+  ls.set("gl.cache", D); if (tabBC && !PRACTICE && !CV()) try { tabBC.postMessage({ sid: settings.sheetId, log: [x.r, v] }); } catch (_) {}
 }
+/* two tabs of the app (a phone browser tab and the home-screen app, or two PC tabs): a set saved in one tab was wiped when
+   the other tab, still holding the old row, saved the next set, because a save writes the whole row. Each saved row is
+   sent to the other tabs, which take it in before their next save. */
+const tabBC = (() => { try { return new BroadcastChannel("gn-tabs"); } catch (_) { return null; } })();
+if (tabBC) tabBC.onmessage = e => { const m = e.data || {}; if (!D || PRACTICE || CV() || m.sid !== settings.sheetId || !Array.isArray(m.log)) return; const [r, v] = m.log; if (!(r >= 5) || !Array.isArray(v)) return;
+  D.log[r - 5] = v; digest(); if (route === "train" || route === "today") render(); };
 function markSessionDone() {
   // first saved set of today's planned session -> Daily "Session done"
   const p = planFor(today0()); if (!p || p.week !== week || p.code !== day) return;
@@ -3588,7 +3606,8 @@ function soreAbove(w, g) {
    Level 3 = 2 weeks after an accepted deload, 2 or more of those lifts are still 2.5% under their start: one more
    deload week (in a cut: the maintenance week). Levels 0 and 1 are R3 and R4. Level 4 is not built.
    R9 (cut only) = 2 of 3 on two 7-day means in a row: Hunger 1 point above the own baseline, Readiness 1 point under,
-   2 or more lifts down 5%. Accept = calories at maintenance for 7 days (automatic targets only).
+   2 or more lifts down 5%. Accept = calories at maintenance for 7 days (automatic targets only). No suggestion in the
+   21 days after a maintenance week, or after a Skip unless one more of the 3 becomes true (23.7 rule 2).
    Order with R7 (23.6): hunger raised = maintenance week first; the deload shows beside it only when all 3 are flagged. */
 function liftTrend(w, thr) {
   const end = (w - 1) * 7 + 6, by = {};
@@ -3632,12 +3651,12 @@ function deloadSug(w) {
   return { lvl: 2, next, lifts, cut };
 }
 const hungerBase = i => baseStat(i, d => illOut(d) ? null : num(dval(d, "BL")), { floor: 0.5, need: 10, bad: 1 });
+const in21 = d => isoDay(today0()) <= isoDay(addD(new Date(d + "T00:00:00"), 21));   // Recovery 23.7 rule 2: 21 days (calendar days, so a clock change does not shorten it)
 function maintSug(w) {
   if (!D || calmMode() || goalMode() !== "cut") return null;
   const mw = settings.maintWk, t = isoDay(today0());
   if (mw && t <= mw.to) return { on: mw };
-  if (mw && t <= isoDay(addD(new Date(mw.to + "T00:00:00"), 14))) return null;   // check again 14 days after the week
-  if (settings.maintSkip && t <= isoDay(addD(new Date(settings.maintSkip + "T00:00:00"), 14))) return null;
+  if (mw && in21(mw.to)) return null;
   const i = rvEndIdx(w); if (i < 25) return null;
   // in a deficit for 21 days: logged calories under maintenance on average, or the 7-day weight average is lower than 21 days ago
   const np = nutriPlan(), ks = []; for (let k = i - 20; k <= i; k++) { const v = num(dval(k, "K")); if (v != null) ks.push(v); }
@@ -3649,18 +3668,19 @@ function maintSug(w) {
   const ready = two(k => { const b = baseOfSig(k, "ready"); return b.ready && b.cur != null && b.cur - b.centre <= -1; });
   const perf = liftTrend(w, 0.05).length >= 2;
   if (hunger + ready + perf < 2) return null;
+  if (settings.maintSkip && in21(settings.maintSkip) && hunger + ready + perf <= (settings.maintSkipN ?? 3)) return null;   // after a Skip: no repeat for 21 days unless one more item becomes true
   return { hunger, ready, perf, kcal: np ? Math.round(np.maint / 10) * 10 : null, auto: nutriAuto() && !!np };
 }
 function recReviewHTML(w) {
   let h = ""; const names = a => a.map(l => esc(nice(l.n))).join(" and ");
   let ms = maintSug(w); const ds = deloadSug(w), d2 = ds && ds.lvl === 3 && ds.cut ? null : ds;
-  const forceM = !calmMode() && ds && ds.lvl === 3 && ds.cut && !(ms && ms.on);
+  const forceM = !calmMode() && ds && ds.lvl === 3 && ds.cut && !(ms && ms.on) && !(settings.maintSkip && in21(settings.maintSkip));   // a Skip also takes this card away
   if (ms && !ms.on && !ms.hunger && d2 && d2.lvl === 2) ms = null;   // 23.6 case A: lifts and readiness down, hunger quiet = the deload week only
   if (ms && ms.on) h += `<div class="grp" id="rvmaint"><div class="tr"><b>Maintenance week is on</b></div><div class="sub">Calories are at maintenance until ${esc(fmtDate(new Date(ms.on.to + "T00:00:00")))}. Train as planned. Your target goes back by itself.</div><button type="button" class="linkbtn" data-rec="mwundo">Undo</button></div>`;
   else if (ms || forceM) { const np = nutriPlan(), kcal = ms ? ms.kcal : np ? Math.round(np.maint / 10) * 10 : null, auto = ms ? ms.auto : nutriAuto() && !!np;
     const why = ms ? [ms.hunger && "hunger above your normal", ms.ready && "readiness under your normal", ms.perf && "two lifts down"].filter(Boolean).join(", ") + " for 2 weeks in your cut" : "your lifts did not come back after the deload week";
     h += `<div class="grp" id="rvmaint"><div class="tr"><b>A week at maintenance calories is suggested</b></div><div class="sub">Why: ${why}. ${kcal ? "About " + kcal + " kcal a day for 7 days. " : ""}Train as planned. Then the cut goes on.</div>
-      <div class="dec dec2">${auto ? `<button type="button" class="sug" data-rec="mwyes">Use it</button>` : ""}<button type="button" data-rec="mwno">Skip</button></div>${auto ? "" : `<div class="sub">Your targets are set by hand, so change the calorie target yourself.</div>`}</div>`; }
+      <div class="dec dec2">${auto ? `<button type="button" class="sug" data-rec="mwyes">Use it</button>` : ""}<button type="button" data-rec="mwno" data-w="${w}">Skip</button></div>${auto ? "" : `<div class="sub">Your targets are set by hand, so change the calorie target yourself.</div>`}</div>`; }
   if (d2 && d2.on) h += `<div class="grp" id="rvdeload"><div class="tr"><b>Deload week set for week ${d2.on}</b></div><div class="sub">Fewer sets, same loads, 3–4 reps in reserve. Then back to the normal plan.</div><button type="button" class="linkbtn" data-rec="dlundo" data-w="${d2.on}">Undo</button></div>`;
   else if (d2 && !(ms && !ms.on && ms.hunger && !(ms.ready && ms.perf))) h += `<div class="grp" id="rvdeload"><div class="tr"><b>${d2.lvl === 3 ? "One more deload week is suggested" : "A deload week is suggested"}</b></div><div class="sub">${names(d2.lifts.slice(0, 3))} ${d2.lvl === 3 ? "are not back to where they were" : "have slipped over the last 3 weeks, and your check-ins are under your normal"}. Week ${d2.next}: about 40% fewer sets, same loads, 3–4 reps in reserve. Every session stays in.</div>
       <div class="dec dec2"><button type="button" class="sug" data-rec="dlyes" data-w="${d2.next}" data-base="${esc(JSON.stringify(Object.fromEntries(d2.lifts.filter(l => l.base).map(l => [l.n, Math.round(l.base * 10) / 10]))))}">Use it for week ${d2.next}</button><button type="button" data-rec="dlno" data-w="${d2.next}">Skip</button></div></div>`;
@@ -3676,7 +3696,7 @@ function recReview(a, b) {
   if (a === "dlno") settings.deloadSkip = w;
   if (a === "dlundo") { settings.deloadW = (settings.deloadW || []).filter(v => v !== w); if (settings.deloadBase) delete settings.deloadBase[w]; }
   if (a === "mwyes") settings.maintWk = { from: isoDay(today0()), to: isoDay(addD(today0(), 6)) };
-  if (a === "mwno") settings.maintSkip = isoDay(today0());
+  if (a === "mwno") { const m = maintSug(w); settings.maintSkip = isoDay(today0()); settings.maintSkipN = m ? m.hunger + m.ready + m.perf : 3; }
   if (a === "mwundo") delete settings.maintWk;
   saveSettings(); if (a[0] === "m") nutriApply();
   if (/^(dlyes|dlundo|mwyes|mwundo)$/.test(a)) touch.forEach(i => marksWrite(i));
@@ -3689,7 +3709,11 @@ function goalMode() {
 }
 const r4For = (w, g) => { const lib = libList(); return r4Week(w).filter(y => { const e = lib.find(v => v.name === y.plain); return e && pbGcred(e.cred, g) >= 1; }); };
 function sugOf(w, k) {
-  const [g, sug] = reviewGroups()[k], slot = RV_SLOTS[k]; let s = String(rv(w, sug) || "");
+  const [g, sug, dec] = reviewGroups()[k], slot = RV_SLOTS[k]; let s = String(rv(w, sug) || "");
+  // the review of a deload week (week 9, an accepted R7 week, or a group set to DELOAD last review): the sheet writes "Deload week" (the week that ended, not advice), and that week's lower
+  // numbers are not a trend. Recovery 23.1: one deload week, then back to the normal plan = HOLD, never a second DELOAD.
+  // joint pain 6+ (Weekly Review W) still cuts: pain is not a deload effect
+  if (s && (isDl(w) || /^deload week/i.test(s) || (w > 1 && rv(w - 1, dec) === "DELOAD"))) return (num(rv(w, "W")) ?? 0) >= 6 ? "CUT" : "HOLD (back to your normal sets after the deload week)";
   if (!slot) return s;
   if (/^HOLD/i.test(s)) { const st = num(rv(w, "R")), so = num(rv(w, slot.savg)), v2 = pctNum(rv(w, slot.vs2)); if (!(st != null && st >= 4) && so != null && so >= 3 && !(v2 != null && v2 < 0.0105)) s = "ADD"; }
   if (/^ADD/i.test(s) && soreAbove(w, g) && r4For(w, g).length) s = "HOLD";
@@ -5208,8 +5232,20 @@ new MutationObserver(ms => {
   }
 }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
 // I6: an odd number asks once when you save, and never blocks: "Yes, save it" saves at once. Two cases offer the likely fix.
+/* a number as people type it (Kyle 22 Dec, oblivious-user tests): "1,000" was saved as 1.000 kg, "80kg", "£50", a pasted
+   zero-width space or other digit scripts were refused, "08" and "100." were saved as typed. Thousands commas go, one
+   comma is a decimal point (82,5), "1.000,5" is European, the unit the card already shows is dropped, other digits are
+   read as 0-9. Anything else (words, ~, ?) stays as typed, so the check after it still refuses it. */
+function setNum(v, u) {
+  let t = String(v ?? "").normalize("NFKC").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").replace(/[\u0660-\u0669\u06f0-\u06f9\u0966-\u096f]/g, c => String(c.charCodeAt(0) - (c < "\u06f0" ? 0x660 : c < "\u0966" ? 0x6f0 : 0x966))).trim();
+  t = t.replace(/^[£$€]\s*/, "").replace(u === "lb" ? /\s*(lbs?|pounds?)\.?$/i : /\s*(kgs?|kilos?)\.?$/i, "").trim();
+  if (/^\d{1,3}\.\d{3}$/.test(t)) return t;   // "1.000" is 1 or 1000: refused, so it is typed again
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, ""); else if (/^\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, "").replace(",", "."); else t = t.replace(",", ".");
+  return /^(\d+\.?\d*|\.\d+)$/.test(t) ? String(+t) : t;
+}
 function oddAsk(x, k, lv, reps) {
   const r = +reps; if (r > 50) return { msg: `Are you sure? That is ${r} reps in one set.` };
+  if (r === 0) return { msg: "Are you sure? 0 reps saves a missed set. To remove a set, tap its tick twice." };
   const u = unitOf(mk(x)); if (u === "pin" || u === "num" || lv === "") return null;
   const v = num(lv); if (!(v > 0)) return null;
   const prev = [...x.s].filter((z, j) => j !== k && z.reps !== "" && num(z.load) > 0).map(z => num(z.load)).pop() || num(String(x.last || "").split(" x ")[0]) || 0;
@@ -5578,26 +5614,28 @@ document.addEventListener("click", async ev => {
     if (setEl.classList.contains("nosave")) { b.textContent = "…"; b.disabled = true; await flush(); if (b.isConnected) b.disabled = false; return; }   // RW83: Retry sends the waiting writes again
     const k = +setEl.dataset.k, on = setEl.querySelector(".rir .on"), cur = x.s[k], coSave = coach(x);
     const lrL = setEl.querySelector("[data-a=repsL]"), lrR = setEl.querySelector("[data-a=repsR]");
-    const sv = lrL ? [lrL.value.trim(), lrR.value.trim()] : null, side = sv && sv.some(Boolean) ? sv.join("/") : "";
-    const reps = sv ? (sv.filter(Boolean).length ? String(Math.min(...sv.filter(Boolean).map(Number))) : "") : setEl.querySelector("[data-a=reps]").value.trim();   // one-side lifts: the weaker side counts (plan: match it)
+    const sv = lrL ? [setNum(lrL.value), setNum(lrR.value)] : null, side = sv && sv.some(Boolean) ? sv.join("/") : "";
+    const reps = sv ? (sv.filter(Boolean).length ? String(Math.min(...sv.filter(Boolean).map(Number))) : "") : setNum(setEl.querySelector("[data-a=reps]").value);   // one-side lifts: the weaker side counts (plan: match it)
     if (cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v)) {
+      if (lastSave && lastSave.r === x.r && lastSave.k === k && Date.now() - lastSave.at < 1000) return;   // taps within a second of Save (a slow phone tapped again and again) do not arm Clear
       if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Clear"; setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
-      x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
+      x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; trDraftDrop(x, k); if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
     if (x.week > Math.max(1, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1) + 1) { flash(setEl, `Week ${x.week} starts on ${fmtDate(dateForIndex(x.week * 7 - 3))}. You can log its sets from ${fmtDate(dateForIndex(x.week * 7 - 10))}.`); return; }   // this week and next week (a day early) are open
     if (sv && sv.some(v => v && !/^\d{1,3}$/.test(v))) { flash(setEl, "Reps must be whole numbers"); return; }
     if (!/^\d{1,3}$/.test(reps) || !on) { flash(setEl, !reps ? "Enter reps" : !on ? "Pick RIR" : "Reps must be a whole number"); return; }
-    const lv = ld.value.trim().replace(",", ".");   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
+    const lv = setNum(ld.value, unitOf(mk(x)));   // QA r2: "-20", "1e9" or "abc" went to the sheet as typed; a comma is a decimal point
     if (lv !== "" && !/^(\d+\.?\d*|\.\d+)$/.test(lv)) { flash(setEl, "Load must be a number from 0 up"); return; }
+    if (/^\d{1,3}\.\d{3}$/.test(lv)) { flash(setEl, `Is that ${+lv} or ${lv.replace(".", "")}? Type it without the dot.`); return; }   // "1.000" is 1 or 1000
     if (setEl.dataset.oddok !== "1") { const q = oddAsk(x, k, lv, reps); if (q) { showOdd(setEl, ld, q); return; } }
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x);
-    lastSave = { r: x.r, k };
+    lastSave = { r: x.r, k, at: Date.now() };
     if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
-    x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
+    trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     const clkR = !moClk() && b.getBoundingClientRect();   // RW94: the first saved set of today's session starts the clock
-    audioInit(); startRest(x, k); stampSession(); liveCalibrate(x, k); rerender(); if (clkR) moClkFly(clkR); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
+    audioInit(); startRest(x, k); stampSession(cur.reps === ""); liveCalibrate(x, k); rerender(); if (clkR) moClkFly(clkR); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
     if (dayDone(week, day)) { if (!fkOn(week, day)) setTimeout(nutshell, 600); } else autoAdvance(x);   // FK3: the nutshell waits for Finish on the Plan done bar
     // Kyle 16 Dec 18:47: the done screen showed only after leaving the day; when the last planned set is saved, draw the Train tab again
     const ok = await writeLog(x, "sets"); if (dayDone(week, day) && route === "train") { render(); } else { rerender(); savedFx(cardEl.dataset.i, k, fx0); }   // the card was drawn again: the stamp goes on from where it was
@@ -5645,6 +5683,21 @@ const typedSets = (cardEl, x) => [...cardEl.querySelectorAll(".set")].map(el => 
   .filter(o => { if (!o.saved) return true; const z = x.s[+o.k]; if (!z) return false; const r = (o.ins.find(([a]) => a === "reps") || [])[1];
     const sd = z.side ? z.side.split("/") : [z.reps, ""], lr = [["repsL", sd[0]], ["repsR", sd[1]]].some(([a, v]) => { const t = (o.ins.find(([q]) => q === a) || [])[1]; return t != null && t.trim() !== String(v ?? ""); });   // one-side rows: L and R as in typedUnsaved
     return lr || (r != null && r.trim() !== String(z.reps)) || (o.rir != null && o.rir !== (z.v === "str" ? "S" : String(Math.min(4, +z.rir)))); });
+/* Typed but unsaved reps and RIR were wiped by any full redraw: + set, Pause, Later, a swap, Today and back, or the app
+   closed mid-set. They are kept per Log row for today (gl.tdraft) and put back when Train draws; a set saved or cleared
+   since is drawn from x.s (putTyped only fills a row in the same saved state). */
+const trDraftGet = () => { const d = ls.get("gl.tdraft", null), t = isoDay(today0()); return d && d.on === t ? d : { on: t, r: {} }; };
+function trDraftTake() {
+  if (PRACTICE || CV()) return; const cs = document.querySelectorAll("#view .card[data-i]"); if (!cs.length || !rows) return; const d = trDraftGet();
+  cs.forEach(c => { const x = rows.find(y => String(y.r) === c.dataset.r); if (!x) return; const k = typedSets(c, x).filter(o => o.part || o.rir || o.ins.some(([a, v]) => a !== "load" && String(v).trim()));
+    if (k.length) d.r[x.r] = k; else delete d.r[x.r]; });
+  if (Object.keys(d.r).length) ls.set("gl.tdraft", d); else ls.del("gl.tdraft");
+}
+function trDraftPut() { if (PRACTICE || CV()) return; const d = ls.get("gl.tdraft", null); if (!d || d.on !== isoDay(today0())) return; for (const r in d.r) { const x = rows.find(y => String(y.r) === r); if (x) putTyped(x, d.r[r]); } }
+const trDraftDrop = (x, k) => { const d = ls.get("gl.tdraft", null); if (!d || !d.r[x.r]) return; d.r[x.r] = d.r[x.r].filter(o => +o.k !== k); if (!d.r[x.r].length) delete d.r[x.r]; ls.set("gl.tdraft", d); };
+let trDraftT = 0;
+document.addEventListener("input", ev => { if (route === "train" && ev.target.closest?.(".card[data-i] .set")) { clearTimeout(trDraftT); trDraftT = setTimeout(trDraftTake, 300); } });
+document.addEventListener("click", ev => { if (route === "train" && ev.target.closest?.(".card[data-i] .set .rir button")) { clearTimeout(trDraftT); trDraftT = setTimeout(trDraftTake, 300); } });
 function putTyped(x, keep) {
   const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (!fresh) return;
   // a row goes back only into a row in the same state: an edit to a saved set stays, but the set just saved or just cleared is drawn from x.s
@@ -5662,10 +5715,11 @@ function stampGym() {   // BS85: a session at a gym other than the main one mark
   const g = gymNow(); if (!g || g.id === settings.gymMain) return; const i = dailyIndexFor(today0()), all = ls.get("gl.marks", {}) || {}, k = dayKey(i);
   if ((all[k] || {}).gym === g.id) return; all[k] = Object.assign({}, all[k], { gym: g.id }); ls.set("gl.marks", all); markMemo = null; try { marksWrite(i); } catch (_) {}
 }
-function stampSession() {
-  try { stampGym(); } catch (_) {}
+function stampSession(newSet = true) {
   loadFacts();
-  const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now(); if (m[k] && !(m[k].start >= today0().getTime())) delete m[k];   // an entry from an earlier day starts over
+  const m = ls.get("gl.sess", {}), k = sessKey(), n = Date.now();
+  if (!newSet && sessPast(week, day)) return;   // an edit to a saved set of an earlier day's session keeps that session's times (they were reset to 1 minute); a missed session trained today is timed
+  try { stampGym(); } catch (_) {} if (m[k] && !(m[k].start >= today0().getTime())) delete m[k];   // an entry from an earlier day starts over
   m[k] = m[k] || { start: n }; const e = m[k];
   if (e.end && (e.pausedAt || n - e.end > PAUSE_GAP)) e.paused = (e.paused || 0) + Math.max(0, n - e.end - PAUSE_REST);
   delete e.pausedAt; e.end = n; ls.set("gl.sess", m);
@@ -6059,7 +6113,8 @@ function simil(a, b) { let d = 0, na = 0, nb = 0; for (let k = 0; k < a.length; 
 const FGRP = [["Chest", [0, 1]], ["Back", [11, 12, 13, 19, 20]], ["Shoulders", [8, 9, 10]], ["Arms", [14, 15, 16, 17]], ["Quads", [2, 3]], ["Hams + glutes", [4, 5, 6]], ["Calves", [7, 22, 23]], ["Abs", [18, 21]]];
 const inGrp = (cred, g) => { const ix = (FGRP.find(f => f[0] === g) || [])[1]; if (!ix) return true; const mx = Math.max(...cred); return ix.some(k => cred[k] === 1 || (mx > 0 && cred[k] === mx)); };
 const fgrpChips = (cur, attr) => `<div class="chips fgrp" role="group" aria-label="Filter by muscle"><button type="button" data-${attr}="" class="${cur ? "" : "on"}">All</button>${FGRP.map(([g]) => `<button type="button" data-${attr}="${esc(g)}" class="${cur === g ? "on" : ""}">${esc(g)}</button>`).join("")}</div>`;
-const normQ = t => String(t || "").toLowerCase().replace(/[()\-–,]/g, " ").replace(/\s+/g, " ").trim();
+// "bénch" (a keyboard that adds accents) found no exercise: accents are ignored
+const normQ = t => String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[()\-–,]/g, " ").replace(/\s+/g, " ").trim();
 // Kyle 17 Dec 18:25: the name itself must contain every typed word (anywhere, any order). Other names (aliases) do not count.
 const qHit = (name, q) => { const n = normQ(name); return normQ(q).split(" ").every(w => !w || n.includes(w)); };
 /* the plan's Alt 1 / Alt 2 that are not in the Library yet: searchable too, with the muscle credit of the lift they replace */
@@ -9057,7 +9112,7 @@ function quickLog() {
   if (!x.load) x.load = load;
   x.s[k] = { reps, rir, load, part: "", split: prev ? prev.split || "" : "" };
   stampSession(); markSessionDone(); writeLog(x, "sets");
-  curEx = slideIx(rs, x); ls.set("gl.ui", { week, day, ex: curEx });
+  curEx = slideIx(rs, x); uiSave();
   quickMsg(`Logged set ${k + 1} of ${nice(shortName(x))}: ${fmtL(mk(x), num(load) || 0)} × ${reps}, RIR ${rir}. Wrong? Change it on the card.`, true);
 }
 function quickMsg(t, ok) { $("banner").dataset.kind = "quick"; $("banner").innerHTML = `<div class="msg ${ok ? "" : "warn"}">${esc(t)} <button type="button" data-act="quickok">OK</button></div>`; setTimeout(() => { if ($("banner").dataset.kind === "quick") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; } }, 9000); }

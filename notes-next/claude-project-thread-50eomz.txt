@@ -1,1 +1,0 @@
-Text on coloured buttons and badges is now readable in every skin and on the Strength and Conditioning colours.
