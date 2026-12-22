@@ -9,7 +9,10 @@
    6. Film a demo: a photo or a 2 GB clip is not sent to Drive; a tap during an upload does not start a second one.
    7. Plan › Import after a reload (the picked file is gone) points to Me › Import, not "only for your own Google Sheet".
    8. Plan › Machines: Step and Bar kg take only sane numbers ("-5" made + go down); an old bad step in a sheet is ignored;
-      text boxes are cut to 200 letters; a cell over Google's 50,000 limit no longer stops every later save. */
+      text boxes are cut to 200 letters; a cell over Google's 50,000 limit no longer stops every later save.
+   9. Review findings (hq:review): "1,000" is 1000; Home and Gym tabs are not weeks; an extra tab or an empty week tab;
+      a "2026" typo in the Week column; "30s" stays a timed hold; UTF-16 text; the .ods picker; a 26 KB .ods bomb;
+      a file over 20 MB; Plan › Build in an expired block offers a new block; a phone already stuck on a long cell. */
 const fs = require("fs"), path = require("path"), { open, check } = require("../lib.js"), F = require("../friends.js");
 const colN = s => s.split("").reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;
 const ORG = { Log: ["log", 5], Program: ["prog", 5], Daily: ["daily", 6], Targets: ["targets", 1], "Weekly Review": ["review", 7], Library: ["lib", 1] };
@@ -59,6 +62,16 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   const ods = await file(h, "plan.ods", fx("plan.ods"));
   check(".ods: read on the phone, merged day cell kept, comma weight 82,5 kg read", ods.s && ods.s[0][0] === "Push" && ods.s[0][1].length === 2 && ods.s[0][1][0][4] === 82.5 && ods.s[1][1][0][4] === 60.5, ods);
   const tpw = await file(h, "plan-tab-per-week.xlsx", fx("plan-tab-per-week.xlsx"));
+  const pt = (tabs) => h.ev(`JSON.stringify((p => p && { n: p.weeks.length, w1: p.weeks[0].sessions.map(s => s.name + ":" + s.ex.map(x => x.name + (x.start ? "@" + x.start : "")).join(",")) , w3: p.weeks[2] && p.weeks[2].sessions.map(s => s.ex.map(x => x.name + (x.start ? "@" + x.start : "")).join(",")) })(planFromTabs(${JSON.stringify(tabs)}.map(t => Object.assign(t, { map: { Day: "wo", Week: "skip", Exercise: "ex", Sets: "set", Reps: "reps", Weight: "w" } })))))`).then(JSON.parse);
+  const H4 = ["Day", "Exercise", "Sets", "Reps", "Weight"], tab = (name, ...rows) => ({ name, rows: [H4, ...rows] });
+  const hg = await pt([tab("Home", ["Day 1", "Home press", "3", "8", ""], ["Day 2", "Home row", "3", "8", ""]), tab("Gym", ["Day 1", "Gym press", "3", "8", ""], ["Day 2", "Gym row", "3", "8", ""])]);
+  check("Home and Gym tabs with the same day names are not 2 weeks", hg && hg.n === 9 && hg.w1.length === 4, hg);
+  const wu = await pt([tab("Week 1", ["Day 1", "Bench press", "3", "8", "60kg"]), tab("Week 2", ["Day 1", "Bench press", "3", "8", "62.5kg"]), tab("Warm-up", ["Day 1", "Band pull-apart", "2", "15", ""])]);
+  check("Week 1, Week 2 and a Warm-up tab: 2 weeks of 1 day", wu && wu.n === 2 && wu.w1.length === 1, wu);
+  const bw = await pt([tab("Week 1", ["Day 1", "Bench press", "3", "8", "60kg"]), tab("Week 2"), tab("Week 3", ["Day 1", "Bench press", "3", "8", "1,000kg"])]);
+  check("an empty Week 2 tab keeps Week 3 in week 3; \"1,000kg\" is 1000 kg", bw && bw.n === 3 && /@1000$/.test(bw.w1[0]), bw);
+  const ty = JSON.parse(await h.ev(`JSON.stringify(planFromTabs([{ name: "P", rows: [["Week", "Day", "Exercise", "Sets", "Reps"], ["1", "Mon", "Squat", "3", "5"], ["2026", "Mon", "Squat", "3", "5"], ["2", "Mon", "Squat", "3", "5"], ["", "", "Plank", "3", "30s"]], map: { Day: "wo", Exercise: "ex", Sets: "set", Reps: "reps" } }]).weeks.map(W => W.sessions[0].ex.map(x => x.name + " " + x.reps).join(",")))`));
+  check('a "2026" typo in the Week column makes no extra weeks; "30s" stays 30s', ty.length === 2 && ty[1] === "Squat 5,Plank 30s", ty);
   check("one tab per week: 3 days, not 12", tpw.s && tpw.s.length === 3, tpw.s && tpw.s.map(s => s[0]));
   check("one tab per week: 4 weeks, the light last week is a deload", tpw.weeks && tpw.weeks.length === 4 && tpw.weeks[3][0] === true && /Bench press 1/.test(tpw.weeks[3][1]), tpw.weeks);
   check("one tab per week: newest week's weight is the start load", tpw.s && tpw.s[0][1][0][4] === 70, tpw.s && tpw.s[0][1][0]);
@@ -83,8 +96,18 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
     const r = await file(h, nm, Buffer.from(bytes));
     check(`${nm}: says it is a ${kind}, not "no rows"`, r.msg.includes(`a ${kind}, not a spreadsheet`) && !r.s, r.msg);
   }
-  await h.browser.close();
 
+  const u16 = await file(h, "plan.txt", Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("Day\tExercise\tSets\tReps\r\nPush\tBench press\t3\t8\r\n", "utf16le")]));
+  check("Excel Unicode Text (UTF-16) plan is read", u16.s && u16.s[0][1][0][0] === "Bench press", u16.msg);
+  check("the Me › Import picker lets an .ods file be picked", await h.page.evaluate(() => /\.ods/.test(document.getElementById("histFile")?.accept || "")) || await h.ev("location.hash = '#me'; new Promise(r => setTimeout(() => r(/\\.ods/.test(document.getElementById('histFile')?.accept || '')), 500))"));
+  const bombXml = '<?xml version="1.0"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:spreadsheet>' +
+    '<table:table table:name="T">' + '<table:table-row table:number-rows-repeated="1000"><table:table-cell table:number-columns-repeated="100" office:value-type="string"><text:p>x</text:p></table:table-cell></table:table-row>'.repeat(5) + '</table:table>'.repeat(1).repeat(1) + ('<table:table table:name="T">' + '<table:table-row table:number-rows-repeated="1000"><table:table-cell table:number-columns-repeated="100" office:value-type="string"><text:p>x</text:p></table:table-cell></table:table-row>'.repeat(5) + '</table:table>').repeat(2999) + '</office:spreadsheet></office:body></office:document-content>';
+  const t0 = Date.now(), bomb = await h.ev(`(async () => { const ff = await loadFflate(), z = ff.zipSync({ mimetype: ff.strToU8("application/vnd.oasis.opendocument.spreadsheet"), "content.xml": ff.strToU8(${JSON.stringify(bombXml)}) });
+    const t = await xlsxTabs(new File([z], "bomb.ods")); return JSON.stringify({ kb: Math.round(z.length / 1024), tabs: t.length, cells: t.reduce((a, x) => a + x.rows.reduce((b, r) => b + r.length, 0), 0) }); })()`).then(JSON.parse);
+  check("a small .ods of 3,000 tables of repeats is capped (no crash)", bomb.tabs <= 50 && bomb.cells <= 200000 && Date.now() - t0 < 30000, Object.assign(bomb, { ms: Date.now() - t0 }));
+  const huge = await h.ev(`(async () => { histMsg = ""; const f = new File([new Uint8Array(8)], "backup.xlsx"); Object.defineProperty(f, "size", { value: 25e6 }); await importHistory(f); return histMsg; })()`);
+  check("a 25 MB file is refused with its size", /That file is 25 MB/.test(huge), huge);
+  await h.browser.close();
   // ---------- 3. import into a block that started 11 weeks ago, nothing logged ----------
   h = await open(Object.assign({}, p.opt, { now: "2027-03-03T10:00:00", hash: "#me" }));
   await F.onboard(h, {}); await wipeLog(h);
@@ -103,9 +126,20 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   const tr = (S.D.targets || []).find(r => r && String(r[0]).startsWith("Week 1 start"));
   check("sheet: Week 1 start and the plan's 3 lifts are in the sheet", tr && tr[1] === "2027-03-08" && (S.D.prog || []).filter(r => r && r[3]).map(r => r[3]).join() === "Bench press,Barbell row,Back squat", tr);
   check("sheet: old block kept in Block 1 tabs", S.tabs.includes("Block 1 Log"));
+  check("Plan › Build after it: a fresh block, Use as my plan is back", await h.ev("blockWeekNow()") <= 1);
   await h.page.clock.setFixedTime(new Date("2027-03-09T10:00:00")); await h.page.reload(); await h.page.waitForTimeout(1500);
   await h.ev("location.hash = '#train'"); await h.page.waitForTimeout(900);
   check("after a reload on Tue 9 Mar: Train opens on Bench press, week 1 day 1", /Bench press/.test(await view(h)) && await h.ev("JSON.stringify(planFor(today0()))") === '{"week":1,"code":"D1"}', (await view(h)).slice(0, 120));
+  await h.browser.close();
+  // Plan › Build in an expired block with nothing logged: the new-block button, not a Use button that can only fail
+  h = await open(Object.assign({}, p.opt, { now: "2027-03-03T10:00:00", hash: "#me" }));
+  await F.onboard(h, {}); await wipeLog(h); await sheet(h);
+  await h.ev("location.hash = '#plan/build'"); await h.page.waitForTimeout(600);
+  await h.page.evaluate(() => document.querySelector("[data-act=pbbuild]").click()); await h.page.waitForTimeout(1200);
+  check("Build starts on the 3 days a week the person trains (not 6)", await h.ev("pb.plan.weeks[0].sessions.length") === 3, await h.ev("pb.plan.weeks[0].sessions.length"));
+  check("Build in an expired block: no Use as my plan, a new-block button and the reason", !(await has(h, "pbuse")) && await has(h, "pbnb") && /so this block's weeks would already be over/.test(await view(h)));
+  await click(h, "pbnb"); await h.page.waitForTimeout(1500);
+  check("Build's new-block button opens the Start the next block card", await has(h, "nbgo"));
   await h.browser.close();
   // a second phone reads the same sheet
   const sheetD = S.D;
@@ -170,7 +204,7 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   const nm = await h.page.evaluate(() => document.querySelector("#view [data-pf='3']").closest("[data-prof]").dataset.prof);
   const stepAt = () => h.ev(`JSON.stringify([machOf(${JSON.stringify(nm)}).step, (D.mach[machRow(${JSON.stringify(nm)})] || [])[3] ?? "", document.querySelector("#banner").innerText])`).then(JSON.parse);
   for (const v of ["-5", "2147483648", "NaN", "about 5 kg", "0"]) { await pf("#view [data-pf='3']", v); await h.page.waitForTimeout(200); const st = await stepAt();
-    check(`machine Step "${v}" is refused with a reason`, st[1] !== v && /Enter the step in kg/.test(st[2]) && (st[0] == null || st[0] > 0), st); }
+    check(`machine Step "${v}" is refused with a reason`, st[1] !== v && /Enter the step as a number/.test(st[2]) && (st[0] == null || st[0] > 0), st); }
   await pf("#view [data-pf='3']", "2,5"); await h.page.waitForTimeout(300);
   check('machine Step "2,5" saves as 2.5', (await stepAt())[0] === 2.5);
   check("an old step of -5 in the sheet is ignored (+ goes up again)", await h.ev('machOf("Old bad machine").step') === null && await h.ev('stepFor({ plain: "Old bad machine", name: "Old bad machine" }, 50)') > 0);
@@ -178,6 +212,9 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   check("machine setup text is cut to 200 letters", await h.page.evaluate(() => document.querySelector("#view [data-mach]").value.length) === 200);
   h.writes.length = 0;
   const q = await h.ev(`(async () => { await enqueue([{ range: "Feedback!A2", values: [["x".repeat(60000)]] }]); await enqueue([{ range: "Feedback!A3", values: [["after"]] }]); return queue.length; })()`);
+  // a write queued before this fix (saved on the phone, not cut by enqueue) is cut when it is sent
+  const stuck = await h.ev(`(async () => { queue.push({ t: 1, data: [{ range: "Feedback!A9", values: [["q".repeat(60000)]] }] }); ls.set("gl.queue", queue); await flush(); return queue.length; })()`);
+  check("a phone already stuck on a 60,000-letter cell from before is freed", stuck === 0 && big === 0, { stuck, big });
   check("a 60,000-letter cell is cut to 50,000 and the queue keeps going", q === 0 && big === 0 && h.writes.some(w => /after/.test(w)), { q, big });
   await h.browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

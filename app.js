@@ -209,7 +209,7 @@ function flush() {
   flushing = (async () => {
     if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
     while (queue.length) {
-      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); syncCount(); }
+      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: cellCut(queue[0].data) }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); syncCount(); }
       catch (e) { hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }
     }
     retryN = 0; hardErr = false; syncBadge(); markPending(); return true;
@@ -4386,9 +4386,9 @@ document.addEventListener("change", async ev => {
   if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [pn, 1, "", "", "", "", ""]; }
   const row = D.mach[i]; while (row.length < 12) row.push("");
   // 22 Dec: Step and Bar kg took "-5", "NaN" and 60,000 letters; a cell over Google's 50,000 limit stopped every later save
-  const k = +el.dataset.pf, lim = { 3: [0.1, 50, "Enter the step in kg, for example 2.5 (0.1 to 50)."], 4: [0, 300, "Enter the bar or empty weight in kg, for example 20 (0 to 300)."] }[k];
+  const k = +el.dataset.pf, lim = { 3: [0.1, 50, "Enter the step as a number, for example 2.5 (0.1 to 50)."], 4: [0, 300, "Enter the bar or empty weight in kg, for example 20 (0 to 300)."] }[k];
   let val = el.value.replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, "").trim().slice(0, k === 5 ? 500 : 200);
-  if (lim && val !== "") { const n = num(val); if (inR(n, lim[0], lim[1]) == null || !/^\s*[\d.,]+\s*(kg)?\s*$/i.test(val)) { el.value = row[k] ?? ""; alertMsg(lim[2]); return; } val = String(n); }
+  if (lim && val !== "") { const n = num(val); if (inR(n, lim[0], lim[1]) == null || !/^\s*[\d.,]+\s*(kg|lbs?)?\s*$/i.test(val)) { el.value = row[k] ?? ""; alertMsg(lim[2]); return; } val = String(n); }
   el.value = val; row[k] = val; if (el.dataset.pf === "1" && [1, 0.5, 0.333, 0.25].includes(+el.value)) row[7] = ""; ls.set("gl.cache", D);
   enqueue([{ range: `Machines!A${i + 2}:L${i + 2}`, values: [row.slice(0, 12).map(v => textSafe(String(v ?? "")))] }]);
 });
@@ -6785,9 +6785,10 @@ async function importHistory(file) {
     say("Reading…");
     if (/\.numbers$/i.test(file.name)) return say("The app cannot read Numbers files. In Numbers, use File, Export To, Excel, and pick the new file.");
     if (/\.xls$/i.test(file.name)) return say("That is an old Excel file (.xls). Open it in Excel, save it as .xlsx or CSV, and pick the new file.");
+    if (file.size > 20e6) return say(`That file is ${Math.round(file.size / 1e6)} MB. A plan or workout log is far smaller: pick the spreadsheet itself, not a backup or a video.`);
     const head = new Uint8Array(await file.slice(0, 512).arrayBuffer()), kind = fileKind(head);
-    if (kind) return say(`${kind === "file" ? "That file is not a spreadsheet" : `That is a ${kind}, not a spreadsheet`}. The app reads .xlsx, .ods and .csv files. Put your plan in a sheet with Day, Exercise, Sets and Reps columns, or build one in Plan › Build.`);
-    const res = head[0] === 0x50 && head[1] === 0x4b ? await histXlsx(file) : histText(await file.text());
+    if (kind) return say(`${kind === "file" ? "That file is not a spreadsheet" : `That is a ${kind}, not a spreadsheet`}. The app reads .xlsx, .ods and .csv files. Type your plan (Day, Exercise, Sets, Reps) or your workouts (Date, Exercise, Weight, Reps) into a sheet and pick that file.`);
+    const res = head[0] === 0x50 && head[1] === 0x4b ? await histXlsx(file) : histText(head[0] === 0xff && head[1] === 0xfe ? new TextDecoder("utf-16le").decode(await file.arrayBuffer()) : head[0] === 0xfe && head[1] === 0xff ? new TextDecoder("utf-16be").decode(await file.arrayBuffer()) : await file.text());
     if (res.err) return say(res.err);
     if (res.plan) { say(""); imp = { plan: res.plan, msg: "", file: file.name }; if (location.hash === "#plan/import") render(); else location.hash = "#plan/import"; return; }
     if (!res.rows.length) return say("No sets found in that file.");
@@ -6803,6 +6804,7 @@ function fileKind(b) {
   if ((b[0] === 0xff && b[1] === 0xd8) || a(0) === "\x89PNG" || a(0) === "GIF8" || a(8) === "WEBP" || (a(4) === "ftyp" && /^(hei|hev|mif|avi)/.test(a(8)))) return "photo";
   if (a(0) === "%PDF") return "PDF";
   if (b[0] === 0x4d && b[1] === 0x5a) return "program";
+  if ((b[0] === 0xff && b[1] === 0xfe) || (b[0] === 0xfe && b[1] === 0xff)) return "";   // Excel's "Unicode Text" (UTF-16) is text
   return b[0] !== 0x50 && b.includes(0) ? "file" : "";
 }
 /* A CSV or TSV file: sets with dates go to History; with no dated sets, Day, Exercise, Sets and Reps columns are a plan */
@@ -6836,7 +6838,7 @@ function planOfTabs(tabs) {
 }
 // .xlsx -> [{ name, rows: [[cell text]] }]. Dates come out as yyyy-mm-dd (hh:mm), as histDate reads them.
 async function xlsxTabs(file) {
-  const ff = await loadFflate(), z = ff.unzipSync(new Uint8Array(await file.arrayBuffer()));
+  const ff = await loadFflate(), z = ff.unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: f => f.originalSize < 50e6 && /^(mimetype|content\.xml|xl\/|\[Content_Types\])/.test(f.name) });   // a zip bomb or a big picture inside is not opened
   if (z.mimetype && /opendocument\.spreadsheet/.test(ff.strFromU8(z.mimetype))) return odsTabs(ff, z);
   const xml = n => z[n] ? new DOMParser().parseFromString(ff.strFromU8(z[n]), "application/xml") : null;
   const tags = (d, t) => d ? [...d.getElementsByTagNameNS("*", t)] : [], txt = el => tags(el, "t").map(t => t.textContent).join("");   // any prefix: <row> and <x:row>
@@ -6865,17 +6867,19 @@ async function xlsxTabs(file) {
 function odsTabs(ff, z) {
   const N = { t: "urn:oasis:names:tc:opendocument:xmlns:table:1.0", o: "urn:oasis:names:tc:opendocument:xmlns:office:1.0", x: "urn:oasis:names:tc:opendocument:xmlns:text:1.0" };
   const doc = new DOMParser().parseFromString(ff.strFromU8(z["content.xml"] || new Uint8Array()), "application/xml"), at = (el, ns, n) => el.getAttributeNS(N[ns], n) || "";
-  return [...doc.getElementsByTagNameNS(N.t, "table")].map(t => {
+  // one budget for the whole file: a 26 KB file of 3,000 tables of repeats ran the tab out of memory (review 22 Dec)
+  let left = 200000;
+  return [...doc.getElementsByTagNameNS(N.t, "table")].filter(t => t.parentNode && t.parentNode.localName === "spreadsheet").slice(0, 50).map(t => {
     const rows = [];
     for (const r of t.getElementsByTagNameNS(N.t, "table-row")) {
-      if (rows.length >= 5000) break;
+      if (rows.length >= 5000 || left <= 0) break;
       const out = [];
       for (const c of r.children) { if (!/^(covered-)?table-cell$/.test(c.localName)) continue;
         const ty = at(c, "o", "value-type"), d = at(c, "o", "date-value");
         const v = ty === "date" && d ? d.slice(0, 10) + (/T(?!00:00)\d\d:\d\d/.test(d) ? " " + d.slice(11, 16) : "") : /^(float|percentage|currency)$/.test(ty) ? at(c, "o", "value") : [...c.getElementsByTagNameNS(N.x, "p")].map(p => p.textContent).join(" ");
         const n = Math.min(+at(c, "t", "number-columns-repeated") || 1, v ? 100 : 30); for (let k = 0; k < n && out.length < 200; k++) out.push(v); }
       while (out.length && out[out.length - 1] === "") out.pop();
-      const n = Math.min(+at(r, "t", "number-rows-repeated") || 1, out.length ? 1000 : 1); for (let k = 0; k < n && rows.length < 5000; k++) rows.push(out.slice());
+      const n = Math.min(+at(r, "t", "number-rows-repeated") || 1, out.length ? 1000 : 1); for (let k = 0; k < n && rows.length < 5000 && left > 0; k++) { rows.push(out.slice()); left -= out.length + 1; }
     }
     return { name: at(t, "t", "name") || "Sheet", rows };
   });
@@ -6993,7 +6997,7 @@ function askColumns(scan) {
 function histRow() {   // Me › Import; ids histFile / histStatus and data-act histunit / histtabs are used by the import code
   const own = isOwnSheet(), n = histLast ? new Set(histLast.rows.map(r => r[0])).size : 0;
   return `<p class="sub mrow" data-k="import another app switch strong hevy fitbod">Bring your workouts here. The app turns your last 4 weeks into a plan.</p>
-    <div class="f" data-k="old workouts history strong hevy fitbod csv spreadsheet import export"><label>From another app<span class="u">Strong, Hevy, Fitbod, an Excel file or any CSV file</span></label><label class="btn alt">Choose file<input id="histFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain,.xlsx,.xlsm,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel" hidden></label>
+    <div class="f" data-k="old workouts history strong hevy fitbod csv spreadsheet import export"><label>From another app<span class="u">Strong, Hevy, Fitbod, an Excel file or any CSV file</span></label><label class="btn alt">Choose file<input id="histFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain,.xlsx,.xlsm,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel,.ods,application/vnd.oasis.opendocument.spreadsheet" hidden></label>
     <div class="fx hrow"><div class="chips mini" data-act="histunit" aria-label="Weight unit in the file">${["kg", "lb"].map(u => `<button type="button" data-v="${u}" class="${(settings.histUnit || "kg") === u ? "on" : ""}">${u}</button>`).join("")}</div>${how([
       "<b>Strong</b>: Profile → Settings → Export data. Save the CSV to Files.",
       "<b>Hevy</b>: Profile → Settings → Export &amp; import data → Export workouts.",
@@ -9659,7 +9663,7 @@ function planCheck(plan, force) {
   let weeks = plan.weeks.length; if (weeks * slots > LOG_ROWS) { weeks = Math.floor(LOG_ROWS / slots); warn.push(`Only the first ${weeks} weeks fit.`); }
   if (!force && rows.some(x => x.week > 0 && loggedSets(x))) return { err: "You have already logged sets in this block. Finish it first; a new plan starts a new block." };
   // 22 Dec: a plan written into a block that started long ago was "set", but its weeks were already over, so Plan showed only rest days
-  if (!force && blockWeekNow() > plan.weeks.length) return { err: `Your block started on ${fmtDate(start)}, so this plan's ${plan.weeks.length} weeks would already be over. A new plan starts a new block.` };
+  if (!force && blockWeekNow() > weeks) return { err: `Your block started on ${fmtDate(start)}, so this plan's ${weeks} weeks would already be over. A new plan starts a new block.` };
   // Hypertrophy 2026.1 §1.1: practical ranges top out at 25-35 sets for a priority muscle; 40-52 have not reliably beaten ~30
   const top = {}; plan.weeks.forEach(W => { const t = {}; W.sessions.forEach(s => s.ex.forEach(x => { const g = x.group || guessGroup(x.name); t[g] = (t[g] || 0) + (+x.sets || 0); })); for (const g in t) top[g] = Math.max(top[g] || 0, t[g]); });
   for (const g in top) if (g !== "Other" && top[g] > 35) warn.push(`${g} gets ${top[g]} sets a week. The research ranges go up to 35 sets a week for one muscle, and more has not been shown to build more muscle.`);
@@ -9743,6 +9747,7 @@ const LOADH = /^(start|starting|weight|load|kg|lbs?|w(ee)?k\s*\d+)\b/i, WEEKH = 
 /* a plan file is someone's own typing: the same limits as the plan editor and a shared session link (#345). Reps like 10 or
    8-12 (1 to 99); a number inside words is kept ("about 8 or so" is 8); words with no number ("AMRAP") stay; else 8-12. */
 const repsOk = t => { t = String(t ?? "").replace(/[\u0000-\u001f]/g, " ").trim(); if (PE_REPS.test(t)) return t;
+  if (/^\d{1,3}(\s*[-–]\s*\d{1,3})?\s*(s|secs?|seconds?|mins?|minutes?)$/i.test(t)) return t;   // a timed hold ("30s", "1-2 min") stays as written
   const r = t.match(/(\d+)\s*[-–]\s*(\d+)/), n = t.match(/\d+/), lo = r ? +r[1] : n ? +n[0] : 0, hi = r ? +r[2] : lo;
   if (lo >= 1 && hi <= 99 && hi >= lo) return r ? lo + "-" + hi : String(lo);
   return !/\d/.test(t) && t.length <= 20 ? t : ""; };
@@ -9759,7 +9764,7 @@ function planFromTabs(tabs, sched) {
     const cW = H.map((h, c) => map[h] === "w" || (!map[h] || map[h] === "skip") && LOADH.test(h) ? c : -1).filter(c => c >= 0);
     let cur = null;
     for (const r of v.slice(hi + 1)) {
-      const name = cleanName(r[cEx]), wo = cWo >= 0 ? String(r[cWo] ?? "").trim() : "", wk = cWk >= 0 ? parseInt(r[cWk]) || (cur ? cur.wk : 1) : 1;
+      const name = cleanName(r[cEx]), wo = cWo >= 0 ? String(r[cWo] ?? "").trim() : "", wk = cWk >= 0 ? (n => n >= 1 && n <= 52 ? n : cur ? cur.wk : 1)(parseInt(r[cWk])) : 1;
       if (wo || !cur || cur.wk !== wk) { const label = wo || (cur && cur.wk !== wk && cWo >= 0 ? cur.name : tab); cur = sessions.find(s => s.name === label && s.tab === tab && s.wk === wk) || (sessions.push({ name: label, tab, wk, ex: [] }), sessions[sessions.length - 1]); }
       if (!name || map[name] === "ex" || NOT_EX.test(name)) continue;
       // people type what they mean: "4", "3-4", "maybe 3?" all start with the number of sets
@@ -9770,7 +9775,7 @@ function planFromTabs(tabs, sched) {
       reps = repsOk(reps);
       const rpe = cRpe >= 0 ? num(r[cRpe]) : null, rir = cRir >= 0 ? rirOk(r[cRir]) : rpe != null && rpe >= 4 && rpe <= 10 ? String(Math.max(0, Math.round(10 - rpe))) : "";
       // a week column holds reps or seconds as often as weight: there a cell needs its unit ("36kg"); "3x8" is never a weight
-      const wc = cW.slice().reverse().map(c => [String(r[c] ?? "").trim(), WEEKH.test(H[c]) && map[H[c]] !== "w"]).find(([t, wk]) => /^\d+([.,]\d+)?\s*(kg|kgs|lb|lbs)(\s*[x×]\s*\d+)?$/i.test(t) || !wk && /^\d+([.,]\d+)?$/.test(t)), wc0 = wc && wc[0], start = wc0 ? kgOf(wc0.match(/^[\d.,]+/)[0], /lb/i.test(wc0) ? "lb" : settings.histUnit || "kg") : null;   // "80kg x8" is 80 kg; "82,5kg" is 82.5 kg
+      const wc = cW.slice().reverse().map(c => [String(r[c] ?? "").trim(), WEEKH.test(H[c]) && map[H[c]] !== "w"]).find(([t, wk]) => /^\d+([.,]\d+)?\s*(kg|kgs|lb|lbs)(\s*[x×]\s*\d+)?$/i.test(t) || !wk && /^\d+([.,]\d+)?$/.test(t)), wc0 = wc && wc[0].replace(/^(\d{1,3}),(\d{3})(?!\d)/, "$1$2"), start = wc0 ? kgOf(wc0.match(/^[\d.,]+/)[0], /lb/i.test(wc0) ? "lb" : settings.histUnit || "kg") : null;   // "80kg x8" is 80 kg; "82,5kg" is 82.5 kg
       cur.ex.push({ name, sets: Math.max(1, Math.min(REPS.length, Math.round(sets || 3))), reps: reps || "8-12", rir: rir || "1-2", group: guessGroup(name), ...(start > 0 ? { start } : {}) });
     }
   });
@@ -9780,8 +9785,10 @@ function planFromTabs(tabs, sched) {
   if (!days.length) return null;
   /* weeks: a Week column, or one tab per week with the same day labels ("Week 1", "Week 2" tabs). Week 1 gives the days;
      a later week gives each day's sets, reps and lifts by position, and its weights are the newest start loads. */
-  const tabsD = [...new Set(days.map(s => s.tab))], lab = t => days.filter(s => s.tab === t && s.wk === 1).map(s => s.name.toLowerCase()).join("|");
-  if (tabsD.length > 1 && tabsD.every(t => lab(t) === lab(tabsD[0]))) days.forEach(s => s.wk = tabsD.indexOf(s.tab) + 1);
+  // tabs count as weeks only when named so ("Week 2", "Wk 3", "W4"); a Home and a Gym tab with the same day names are two plans' days
+  const wkN = t => +(String(t).match(/^\s*(?:week|wk|w)\s*(\d{1,2})\s*$/i) || [])[1] || 0, lab = t => days.filter(s => s.tab === t && s.wk === 1).map(s => s.name.toLowerCase()).join("|");
+  const tabsW = [...new Set(days.map(s => s.tab))].filter(t => wkN(t) >= 1 && wkN(t) <= 52);
+  if (tabsW.length > 1 && tabsW.every(t => lab(t) === lab(tabsW[0]))) { for (let i = days.length - 1; i >= 0; i--) if (!tabsW.includes(days[i].tab)) days.splice(i, 1); const w0 = Math.min(...tabsW.map(wkN)) - 1; days.forEach(s => s.wk = wkN(s.tab) - w0); }
   const nW = Math.max(...days.map(s => s.wk)), ses = days.filter(s => s.wk === Math.min(...days.map(z => z.wk)));
   const weekOf = k => ses.map(b => days.find(s => s.wk === k && s.name.toLowerCase() === b.name.toLowerCase()) || b);
   if (nW > 1) ses.forEach(b => b.ex.forEach((x, xi) => { for (let k = nW; k > 1; k--) { const y = weekOf(k)[ses.indexOf(b)].ex[xi]; if (y && y.start && words(y.name).join() === words(x.name).join()) { x.start = y.start; break; } } }));
@@ -9820,7 +9827,7 @@ function viewImport() {
   const own = isOwnSheet();
   if (!imp && own && (settings.planTabs || []).length) { imp = { msg: "Reading your plan…" }; readPlanTabs().then(p => { imp = { plan: p, msg: p ? "" : "No exercises found in your plan tabs." }; if (route === "plan" && subRoute === "import") render(); }).catch(e => { imp = { msg: "Could not read your sheet: " + (e.msg || e.code || "error") }; render(); }); }
   const p = imp && imp.plan, chk = p ? planCheck(p) : null;
-  if (imp && imp.file) return `<section class="card"><h2>Your plan from ${esc(imp.file)}</h2><p class="sub">Your days, exercises, sets and reps, the same every week.${p && p.weeks[0].sessions.some(s => s.ex.some(x => x.start)) ? " Your latest weights are each lift's first load." : ""} You can change anything later in Plan.</p></section>` + impPreview(p, chk);
+  if (imp && imp.file) return `<section class="card"><h2>Your plan from ${esc(imp.file)}</h2><p class="sub">Your days, exercises, sets and reps${p && p.weeks.length < 9 ? `, over the file's ${p.weeks.length} weeks` : ", the same every week"}.${p && p.weeks[0].sessions.some(s => s.ex.some(x => x.start)) ? " Your latest weights are each lift's first load." : ""} You can change anything later in Plan.</p></section>` + impPreview(p, chk);
   if (imp && imp.src) return `<section class="card"><h2>Your plan from ${esc(imp.src)}</h2><p class="sub">Made from your last 4 weeks: each workout, its exercises in your usual order, and your usual sets and reps. The same every week. You can change anything later in Plan.</p></section>` + impPreview(p, chk);
   return `<section class="card"><h2>Bring in your own plan</h2>
     ${!own ? `<p class="sub">Pick your plan file (.xlsx, .ods or .csv) in <a href="#me">Me › Import</a>, or build a plan in Build.</p>` :
@@ -9842,12 +9849,13 @@ function impDaysFix(p) {
   return d.slice().sort((a, b) => a - b);
 }
 const blockWeekNow = () => start ? Math.max(0, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1) : 0;   // 0 before week 1
-const impNewBlock = p => (impLogged() || blockWeekNow() > p.weeks.length) && !planCheck(p, true).err;
+const planOver = p => { const c = planCheck(p, true); return !c.err && blockWeekNow() > c.weeks; };   // the plan's weeks (as many as fit) are already behind today
+const impNewBlock = p => (impLogged() || planOver(p)) && !planCheck(p, true).err;
 const listAnd = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "";
 const impPreview = (p, chk) => p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(si >= planMax() ? "Extra day" : newDayName("D" + planDays(p.weeks[0].sessions)[si], p.weeks[0].sessions.length))} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b> <span>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}${x.start ? " · start " + fmtKg(x.start) + " kg" : ""}</span></div>`).join("")}</div></section>`).join("")}
       <section class="card">${chk.err ? `<p class="msg warn">${esc(impNewBlock(p) ? (impLogged() ? "You have logged sets in this block, so this plan starts a new block." : `Your block started on ${fmtDate(start)}, so this plan starts a new block.`) + " Your current block is kept in your sheet." : chk.err)}</p>${(d => d ? `<button type="button" class="btn full" data-act="impdays" data-d="${d.join(",")}">Train on ${esc(listAnd(d.map(i => WDN3[i])))}</button><p class="sub">${impLogged() ? "These days start with the new block. Your current block keeps its days." : "Your training days change to fit this plan. Nothing is logged in this block yet, so nothing moves."}</p>` : "")(impDaysFix(p))}${impNewBlock(p) ? `<button type="button" class="btn full" data-act="impnb">Start a new block with this plan</button><p class="sub">Your current block is copied to "Block" tabs in your sheet first, so nothing is lost. You confirm on the next screen.</p>` : ""}${p.weeks[0].sessions.length > planMax() ? `<p class="sub">The app can add the exercises of the extra day${p.weeks[0].sessions.length - planMax() > 1 ? "s" : ""} to the day with the fewest exercises. Your weekly sets stay the same.</p><button type="button" class="btn full" data-act="impfold">Fit it into ${planMax()} day${planMax() > 1 ? "s" : ""}</button>` : ""}` : `${chk.warn.map(t => `<p class="msg warn">${esc(t)}</p>`).join("")}<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>`  : "";
 document.addEventListener("click", async ev => {
-  const nbb = ev.target.closest("[data-act=impnb]"); if (nbb) { ev.stopImmediatePropagation(); if (imp && imp.plan) nbFromImport(imp.plan); return; }
+  const nbb = ev.target.closest("[data-act=impnb],[data-act=pbnb]"); if (nbb) { ev.stopImmediatePropagation(); const pl = nbb.dataset.act === "pbnb" ? pb && pb.plan : imp && imp.plan; if (pl) nbFromImport(pl); return; }
   const dd = ev.target.closest("[data-act=impdays]"); if (dd) { ev.stopImmediatePropagation(); const d = dd.dataset.d.split(",").map(Number); if (impLogged()) settings.wdaysNext = d; else { settings.wdays = d; settings.days = d.length; } saveSettings(); haptic("tap"); render(); return; }
   const f = ev.target.closest("[data-act=impfold]"); if (f) { ev.stopImmediatePropagation(); if (imp && imp.plan) { imp.plan = planFold(imp.plan, planMax()); haptic("tap"); render(); } return; }
   const b = ev.target.closest("[data-act=impscan],[data-act=impuse],[data-act=pbuse]"); if (!b) return; ev.stopImmediatePropagation();
@@ -9925,7 +9933,7 @@ function issueHint(n) {
     by("other") && `Loads your ${by("other")}${issOther().type ? " (" + issOther().type + ")" : ""}. Go by what your doctor or physio told you.`].filter(Boolean).map(t => `<div class="issuehint">${t}</div>`).join("");
 }
 let pb = null;
-function pbDefaults() { const rank = pbPri(settings.priority).slice(0, 3), sv = ls.get("gl.pb", {}), o = Object.assign({ exp: "adv", days: 6, mins: 75, kit: "full", pri: rank.length ? rank : ["Chest", "Back", "Quads"], inj: [], weeks: 9 }, sv, { rk: 1 });
+function pbDefaults() { const rank = pbPri(settings.priority).slice(0, 3), sv = ls.get("gl.pb", {}), o = Object.assign({ exp: "adv", days: (settings.wdays || []).length || +settings.days || 6, mins: 75, kit: "full", pri: rank.length ? rank : ["Chest", "Back", "Quads"], inj: [], weeks: 9 }, sv, { rk: 1 });
   if (!sv.rk && rank.length) o.pri = rank;   // priorities saved before 19 Dec are old labels: the setup ranking wins
   o.pri = pbPri(o.pri).slice(0, 3); if (settings.issues) o.inj = settings.issues.slice(); o.days = Math.max(1, Math.min(6, o.days)); return o; }
 // 5-day split: the one picked in setup or in the builder, else lower-led priorities give LULUL (Kyle 21 Dec: a friend who
@@ -10076,12 +10084,12 @@ function viewBuilder() {
   const p = pb.plan;
   if (p) {
     const w1 = pbWeekly(p, 1), wp = pbWeekly(p, Math.max(1, p.weeks.length - 1)), wd = pbWeekly(p, p.weeks.length);
-    const gm = goalMode(), pbLogged = rows.some(x => x.week > 0 && loggedSets(x)), pbUse = isOwnSheet() && !pbLogged;   // writePlan refuses while the block has logged sets
+    const gm = goalMode(), pbLogged = rows.some(x => x.week > 0 && loggedSets(x)), pbOver = !pbLogged && planOver(p), pbUse = isOwnSheet() && !pbLogged && !pbOver;   // writePlan refuses while the block has logged sets, or when the plan's weeks are already over
     h += `${gm ? `<section class="card" id="pbgoal"><h2>Your goal</h2><p class="sub">${gm === "strength" ? "You picked Get stronger without Build muscle, so compound lifts are at 5–8 reps with 2.5–3 min rest. Heavy loads build strength best. Accessory lifts keep the muscle-building ranges." : "You picked Lose fat without Build muscle. The plan keeps its sets and effort; in the Sunday review the coach will hold sets, not add them, while you are in a deficit. Your loads still go up when your reps allow."}</p></section>` : ""}${p.warn.length ? `<section class="card warnc">${p.warn.map(t => `<p>${esc(t)}</p>`).join("")}</section>` : ""}${(p.notes || []).length ? `<section class="card" id="pbnotes"><h2>Why these exercises</h2>${p.notes.map(t => `<p class="sub">${esc(t)}</p>`).join("")}</section>` : ""}
       <section class="card"><h2>Weekly sets per muscle</h2><p class="sub">Fractional sets (indirect work counts half). Week 1 → peak → deload.</p><div class="pbvol">${Object.keys(PB_GROUPS).map(g => `<div class="${p.priG.includes(g) ? "pri" : ""}"><b>${g}</b><span>${Math.round(w1[g])} → ${Math.round(wp[g])} → ${Math.round(wd[g])}</span></div>`).join("")}</div></section>
       <section class="card"><h2>Sessions</h2><p class="sub">Sets shown as week 1 → peak. Week 1 is at RIR 2 to find your loads.</p>${p.ses.map((s, si) => `<details class="pbs"><summary><b>${esc(s.code)} · ${esc(s.name)}</b><span>${s.ex.length} exercises · ~${s.mins} min</span></summary><div class="plist">${s.ex.map((x, k) => `<div class="pbx"><b>${esc(nice(x.name))}</b><span>${p.weeks[0].sessions[si].ex[k].sets}→${x.peak} × ${esc(x.reps)} · RIR ${esc(x.rir)} · ${esc(x.rest)}</span></div>`).join("")}</div></details>`).join("")}</section>
-      <section class="card"><h2>Use it</h2><p class="sub">${isOwnSheet() ? (pbLogged ? "Your current block has logged sets, so this block cannot replace it. " : rows.length ? "Use as my plan puts this block in place of the plan you have now. Nothing is logged in that plan yet, so nothing is lost. " : "Use as my plan makes this block your plan now. ") : ""}Save to my sheet writes the whole block, week by week, to a \"Next block\" tab.${rows.length ? " It does not touch your current plan." : ""} When this block is finished, \"Start the next block\" on this page puts that tab in place.</p>
-      ${pbUse ? `<button type="button" class="btn full" data-act="pbuse">Use as my plan</button>` : ""}<button type="button" class="btn ${pbUse ? "alt " : ""}full" data-act="pbsave"${pbUse ? ' style="margin-top:8px"' : ""}>Save to my sheet</button><div class="fx" id="pbmsg"></div></section>`;
+      <section class="card"><h2>Use it</h2><p class="sub">${isOwnSheet() ? (pbLogged ? "Your current block has logged sets, so this block cannot replace it. " : pbOver ? `Your block started on ${fmtDate(start)}, so this block's weeks would already be over. Start a new block with it instead. ` : rows.length ? "Use as my plan puts this block in place of the plan you have now. Nothing is logged in that plan yet, so nothing is lost. " : "Use as my plan makes this block your plan now. ") : ""}Save to my sheet writes the whole block, week by week, to a \"Next block\" tab.${rows.length ? " It does not touch your current plan." : ""} When this block is finished, \"Start the next block\" on this page puts that tab in place.</p>
+      ${pbUse ? `<button type="button" class="btn full" data-act="pbuse">Use as my plan</button>` : isOwnSheet() && pbOver ? `<button type="button" class="btn full" data-act="pbnb">Start a new block with this plan</button>` : ""}<button type="button" class="btn ${pbUse ? "alt " : ""}full" data-act="pbsave"${pbUse ? ' style="margin-top:8px"' : ""}>Save to my sheet</button><div class="fx" id="pbmsg"></div></section>`;
   }
   return h;
 }
