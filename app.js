@@ -4519,8 +4519,8 @@ function recStrip(recs, w) {
   const all = (recs || []).filter(r => r.top); if (!all.length) return "";
   const top = all.filter(r => !r.y.arch && r.y.week === w).slice(0, 3), wk = w === 0 ? "Intro week" : "Week " + w;
   const lab = `<span class="lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/></svg>Records</span>`;
-  if (!top.length) return `<a class="recstrip" href="#progress/strength" data-recstrip>${lab}<span class="c"><em>${wk}</em> <b>No new records</b></span><span class="vh">. Show all records.</span><i aria-hidden="true">›</i></a>`;
-  return `<a class="recstrip" href="#progress/strength" data-recstrip>${lab}<span class="vh">${wk} records: </span>${top.map(r => `<span class="c"><em>${esc(shortName(r.y, 2))}</em> <b class="num">${fmtKg(r.top.w)}<small> kg × ${esc(r.top.r)}</small></b><span class="vh">. </span></span>`).join("")}<span class="vh">Show all records.</span><i aria-hidden="true">›</i></a>`;
+  if (!top.length) return `<a class="recstrip" href="#progress/strength" data-recstrip>${lab} <span class="c"><em>${wk}</em> <b>No new records</b></span><span class="vh">. Show all records.</span><i aria-hidden="true">›</i></a>`;
+  return `<a class="recstrip" href="#progress/strength" data-recstrip>${lab}<span class="vh"> ${wk} records: </span>${top.map(r => `<span class="c"><em>${esc(shortName(r.y, 2))}</em> <b class="num">${fmtKg(r.top.w)}<small> kg × ${esc(r.top.r)}</small></b><span class="vh">. </span></span>`).join("")}<span class="vh">Show all records.</span><i aria-hidden="true">›</i></a>`;
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-recstrip]")) stTab = "records"; });
 const recBtn = r => `<button type="button" data-hist="${esc(keyOf(r.y))}"><b>${esc(recName(r))}</b><span><em class="rk rk-${r.kind}">${esc(r.label)}</em> ${recWhen(r)} · ${recTop(r)}${r.tags.length && r.kind === "best" ? " · " + r.tags.map(t => t[1]).join(", ") : ""}</span></button>`;
