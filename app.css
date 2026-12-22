@@ -2599,6 +2599,8 @@ html:not([data-skin],[data-cv]) .cvprev i:nth-child(2){color:#121212}
 .tc .pr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px}.tc .cpills,.tc .tags{display:contents}
 .tc .cpill{padding:0 6px;letter-spacing:.04em}
 .tc .coach{margin-top:8px;padding:6px 9px;gap:2px 8px}.tc .coach .cv{margin-right:auto}.tc .coach .evchip{margin:0}.tc .coach .why{flex:1 1 auto}.tc .coach .ntbtn{margin-left:0}
+/* the coach line can hold a target per set ("15, 14, 12"): the reason wraps, so Not today stays on its line */
+@media(min-width:360px){.tc .coach{column-gap:6px}.tc .coach .evchip{padding-left:6px;padding-right:6px;letter-spacing:0}.tc .coach .why{flex:1 1 100px}}
 .tc .cprev{flex-basis:100%;display:flex;flex-wrap:wrap;gap:0 14px;margin-top:2px;padding-top:3px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}.tc .cprev:not(:has(>:not(:empty))){display:none}
 .tc .cprev .last{margin:0;font-size:13px;line-height:1.4}.tc .cprev .wu{margin:0;padding:0;border:0;font-size:13px;line-height:1.4}.tc .cprev .wud[open]{flex-basis:100%}
 .tc .load{flex-wrap:wrap;margin:8px 0 4px;gap:7px}.tc .load.held{margin-top:20px}.tc .plates{margin-top:7px}

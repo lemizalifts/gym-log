@@ -49,6 +49,11 @@ const LONG = "Side-lying hip abduction (slight internal rotation, forward roll)"
   await ev(`((y => { y._vnew = true; eqOpen.add(y.plain); })(${x}), render(), 1)`); await page.waitForTimeout(250);
   const nb = await ev(`(e => [Math.round(e.offsetWidth), getComputedStyle(e).textAlign])(${card}.querySelector("[data-vn=name]"))`);
   check("the new machine name box is full width at 320 px", nb[0] > 200 && nb[1] !== "center", nb);
+  // a target per set makes the coach line long: "102 kg × 15, 14, 13 · RIR 0"
+  await ev(`(() => { const c0 = coach; coach = x => ({ ...c0(x), none: false, miss: false, load: 102, reps: 15, t: 0, why: "↑ +2 reps · same load" }); week = 2; day = ${JSON.stringify(days[1])}; curEx = 0; render(); return 1; })()`);
+  for (const w of [360, 375, 390, 412]) { await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(150);
+    const m = await page.evaluate(() => { const c = document.querySelector("#deck .card .coach"), n = c.querySelector(".ntbtn"), y = c.querySelector(".why"); return { line: c.querySelector(".cv").textContent, under: Math.round(n.getBoundingClientRect().top - y.getBoundingClientRect().bottom) }; });
+    check(`Not today stays on the line of the coach's reason at ${w} px`, /15, 14, 13/.test(m.line) && m.under < -2, m); }
   // the longest catalogue name
   for (const [w, hh] of [[320, 568], [390, 844]]) { await page.setViewportSize({ width: w, height: hh });
     await ev(`(() => { week = 2; day = ${JSON.stringify(days[0])}; const y = dayRows(2, day)[0]; y.plain = y.orig = y.name = ${JSON.stringify(LONG)}; curEx = 0; render(); return 1; })()`); await page.waitForTimeout(250);
