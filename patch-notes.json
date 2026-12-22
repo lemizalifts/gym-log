@@ -1,4 +1,6 @@
 [
+  ["1.283.13", "2026-12-22", "The coach no longer follows one set whose weight was typed 10 times too big."],
+  ["1.283.12", "2026-12-22", "Today no longer puts your weight, food or sleep into another day's row when the block has ended or has not started."],
   ["1.283.11", "2026-12-22", "The Feedback microphone starts again after your phone stops it in the background."],
   ["1.283.10", "2026-12-22", "The coach ignores typos and impossible numbers in your sheet, starts a new block without the old block's deload weeks, and reads Sunday review choices typed in the sheet with extra spaces."],
   ["1.283.9", "2026-12-22", "\"Set 1 vs last week\" now compares the weight you used in set 1, and a missed set (0 reps) no longer counts as a hard set."],

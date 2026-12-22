@@ -362,13 +362,38 @@ function flush() {
       try { if (!qChecked.has(queue[0])) await rowsCheck(); } catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
       try { if (await setFresh(q0) !== "skip") await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: Date.now() }); setSent(q0); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
-      catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = null; hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }   // checked again on the next try: the sheet can change meanwhile
+      catch (e) { queue.forEach(q => qChecked.delete(q));
+        if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
+          if (g !== null) { q0.grew = 1; qKeep(); } if (g && queue.includes(q0)) continue; }
+        movedQ = null; hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }   // checked again on the next try: the sheet can change meanwhile
     }
     retryN = 0; hardErr = false; syncBadge(); markPending();
     if (rowsMoved) { rowsMoved = false; setTimeout(() => refresh(false), 0); }   // the phone copy still has the old row numbers
     return true;
   })().finally(() => { flushing = null; });
   return flushing;
+}
+/* A tab that is full. Google refuses a write to a row or column the tab's grid does not have, and a refused write stays
+   first in the queue, so every later change waited behind it. That met cardio session 1,000 (a new tab has 1,000 rows) and
+   machine 200 (the template's Machines tab has 200 rows). When Google refuses a write, the app reads the size of each tab
+   the write names; where the write ends past the grid it adds the missing rows (plus GROW_ROWS spare) or columns and sends
+   the same write again, once. A write that names a missing tab, or one that would need more than GROW_MAX rows, is not
+   touched: that is another fault and shows as before. Both requests stop after 20 s, so a slow answer cannot hold the queue. */
+const GROW_ROWS = 1000, GROW_MAX = 5000;
+async function growFor(data) {
+  try {
+    const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)", null, 20000), need = {};
+    for (const w of data || []) { const g = /^(?:'((?:[^']|'')+)'|([^!]+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
+      const t = (g[1] || g[2]).replace(/''/g, "'"), vs = w.values || [], o = need[t] || (need[t] = { r: 0, c: 0 });
+      o.r = Math.max(o.r, +g[4] + Math.max(1, vs.length) - 1); o.c = Math.max(o.c, colIdx(g[3]) + Math.max(1, ...vs.map(v => (v || []).length))); }
+    const reqs = [];
+    for (const t in need) { const p = (m.sheets || []).find(z => z.properties.title === t)?.properties; if (!p) return false;
+      const r = need[t].r - p.gridProperties.rowCount, c = need[t].c - p.gridProperties.columnCount; if (r > GROW_MAX || c > 100) return false;
+      if (r > 0) reqs.push({ appendDimension: { sheetId: p.sheetId, dimension: "ROWS", length: r + GROW_ROWS } });
+      if (c > 0) reqs.push({ appendDimension: { sheetId: p.sheetId, dimension: "COLUMNS", length: c } }); }
+    if (!reqs.length) return false;
+    await api("POST", ":batchUpdate", { requests: reqs }, 20000); layoutP = null; return true;
+  } catch (_) { return null; }
 }
 /* Per-set state (1.47.0, roadmap item 1): a Train card whose sets are still in the write queue says "On this phone", and
    says "In your sheet" for a moment when they land. rowWaiting reads the queue, so it is right after a reload too. */
@@ -900,7 +925,10 @@ async function sheetMod(sid) { if (CV()) return "";   // SC19: coach view always
   catch (_) { return ""; }   // no answer: do the full load
 }
 // waiting writes go back onto a fresh sheet copy, so a held refresh keeps them on screen
-const Q_TABS = { Machines: ["mach", 2, 200], Log: ["log", 5, 700], Program: ["prog", 5, 45], Targets: ["targets", 1, 24], Daily: ["daily", 6, 177], Library: ["lib", 5, 400], Tape: ["tape", 5, 200], Cardio: ["cardio", 2, 1000] };
+const Q_TABS = { Machines: ["mach", 2, 5200], Log: ["log", 5, 700], Program: ["prog", 5, 45], Targets: ["targets", 1, 24], Daily: ["daily", 6, 177], Library: ["lib", 5, 400], Tape: ["tape", 5, 200], Cardio: ["cardio", 2, 50000] };
+/* Machines and Cardio grow for as long as the person trains. The first read keeps its fixed range (rows 2-200, 2-1000);
+   only when that range comes back full does the app read the tab to its end, so a normal load costs no extra request. */
+const readPast = async (v, tab, lastCol, cap) => (v || []).length >= cap - 1 ? (await getRanges([`${tab}!A2:${lastCol}`]))[0] : v;
 function queueOnto(d, since) {
   if (CV()) return;
   if (since != null) landed = landed.filter(l => Date.now() - l.t < 6e5);   // 10 minutes is far longer than any read
@@ -969,10 +997,11 @@ async function loadAll(maySkip) {
   const sent = Date.now();   // T35: writes that land after this may be missing from what the read returns
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4"]);
   const has = rs => (rs || []).some(r => r && String(r[1] || "").trim() && String(r[26] || r[2] || "").trim()), hd = (lh || [])[0] || [];
+  const machAll = await readPast(mach, "Machines", "N", 200);
   if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
   if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26])) || logShift(hd)) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   const cardioWas = D ? D.cardio : undefined, histWas = D ? D.hist : undefined;
-  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, sid: cvSid(), at: Date.now(), s1 };
+  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: cvSid(), at: Date.now(), s1 };
   if (cardioWas !== undefined) D.cardio = cardioWas;
   if (histWas) D.hist = histWas;
   queueOnto(D, sent); tapeRepair();
@@ -1739,8 +1768,25 @@ function wkGoalPop() {
 }
 /* SG2 (Kyle 20 Dec): a rest day with cardio planned is not a full rest day: Today and Train name the cardio and open its log */
 const restCardioLine = () => { const c = cardioToday(), dn = Math.round(cardioSince(1).reduce((a, r) => a + num(r[2]), 0)); if (!dn && !c) return ""; const lk = ` <a class="linkbtn" href="#train" data-trsw="cardio">Log cardio</a>`; return `<div class="ready rcardio">Cardio today: ${!dn ? `${esc(c.hard ? "hard intervals" : c.easy.toLowerCase())}, ${c.min} min.${lk}` : c && dn < c.min ? `${dn} of ${c.min} min done.${lk}` : `${dn} min done.`}</div>`; };
+/* A day the Daily tab has no row for: more than 4 days before week 1, or after the block's last day. Today used to open
+   the nearest row, so today's weight, food and sleep went into another day's row and the next day wrote over them.
+   Now Today names the real date, says which days the block holds and saves nothing. The arrows still open the block's
+   own days. dayOut(): -1 before the first row, 1 after the last, 0 inside. */
+const dayOut = () => { if (!start || !D || !D.daily || !D.daily.length) return 0; const i = dailyIndexFor(today0()); return i < 0 ? -1 : i > D.daily.length - 1 ? 1 : 0; };
+function viewDayOut(t0, out) {
+  document.documentElement.classList.remove("restday");
+  const first = dateForIndex(0), last = dateForIndex(D.daily.length - 1);
+  $("top").innerHTML = head("Today", `${esc(fmtDate(t0))} · ${out < 0 ? "Before your start" : "After the block"}`,
+    `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div></div>`);
+  $("view").innerHTML = privacyLine() + (out < 0
+    ? `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
+    <div class="ready">Your first session is ${esc(fmtDate(start))}. The days in your sheet start on ${esc(fmtDate(first))}. Until then the app has no day to save your weight, food or sleep to.</div><button type="button" class="linkbtn" data-act="dnext" style="margin-top:12px">Open ${esc(fmtDate(first))}</button></div></div></section>`
+    : `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>Your block is over</b>
+    <div class="ready">The days of this block ended on ${esc(fmtDate(last))}. Your sheet has no row for today, so the app cannot save today's weight, food or sleep. Start the next block to log your days again.</div><a class="btn" href="#plan/build" style="display:grid;place-items:center;text-decoration:none;margin-top:12px">Plan the next block</a><button type="button" class="linkbtn" data-act="dprev" style="margin-top:12px">Open ${esc(fmtDate(last))}</button></div></div></section>`);
+}
 function viewToday() {
   const t0 = today0();
+  if (tDay == null && dayOut()) return viewDayOut(t0, dayOut());
   const tI = dailyIndexFor(t0), tClamp = Math.min(Math.max(0, tI), D.daily.length - 1);
   if (tDay == null) tDay = tClamp;
   const i = tDay, dt = dateForIndex(i), p = planFor(dt);
@@ -1748,7 +1794,7 @@ function viewToday() {
   const pcode = p?.code, pname = pcode ? (p.week === 0 ? INTRO[pcode][1] : (sessNames[pcode] || pcode)).replace(" - ", ": ") : "Rest day";
   const wk = dval(i, "C") || (p && p.week != null ? String(p.week) : ""), phase = dval(i, "E");   // a row with no week number in the sheet falls back to the plan's week
   $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${isToday ? esc(fmtDate(dt)).replace(new RegExp("\\b" + dt.getDate() + "\\b"), `<span class="mo-dnum">${dt.getDate()}</span>`) : esc(fmtDate(dt))} · ${p && p.pre ? "Before your start" : wk === "0" ? "Intro" : wk && !(p && p.over) ? "Week " + wkRing(wk) : "After the block"}${phase && phase !== "Intro" && !(p && p.pre) ? " · " + esc(phase) : ""}`,
-    `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div>${isToday || offEnd ? "" : `<button type="button" class="linkbtn" data-act="dtoday">Back to today</button>`}</div>`);
+    `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div>${isToday || (offEnd && !dayOut()) ? "" : `<button type="button" class="linkbtn" data-act="dtoday">Back to today</button>`}</div>`);
   if (isToday) moDayFlip(t0);
   // a rest day has no Training section, unless that day already holds training data (a session done on a day off)
   const noTrain = !pcode && !secCount(i, "training")[0] && !/^(I|D)\d/.test(dval(i, "G"));
@@ -2160,7 +2206,8 @@ function queueCell(col, val, fEl) {
   updateSecTicks();   // gym note 19 Dec 12:21: the rings and ticks move the moment an answer is in, not after the save
 }
 async function saveCells() {
-  const i = pendDay, r = D0 + i, cols = Object.keys(pending); if (!cols.length || i == null) return;   // the day it was typed for: "‹" or "Back to today" can come before the half-second save
+  const i = pendDay, r = D0 + i, cols = Object.keys(pending); if (!cols.length) return;
+  if (i == null) { for (const c of cols) delete pending[c]; return; }
   const data = cols.map(c => ({ range: `Daily!${c}${r}`, values: [[textSafe(pending[c])]] }));
   for (const c of cols) { const row = D.daily[i] || (D.daily[i] = []); while (row.length <= colIdx(c)) row.push(""); row[colIdx(c)] = pending[c]; delete pending[c]; }
   ls.set("gl.cache", D);
@@ -2610,9 +2657,21 @@ const rirOf = (z, t) => { const n = z.rir === "" ? null : num(z.rir); return n =
 /* A load far above the session before (the Train page's own "Are you sure?" limit: 1.5 times and 20 more) is most likely a typo
    that was saved anyway. The coach then works from the session before, until a second session at the new load shows it was real. */
 const loadTypo = (a, b) => a != null && b != null && b > 0 && a > b * 1.5 && a - b >= 20;   // only a jump up: a lower load may be on purpose (injury, reset), and holding the old heavy load would be unsafe
+/* The same for ONE set's own load cell (60 typed as 600): the coach followed it and asked for 622.5 kg. A set load counts at
+   the middle load of the session's sets when all of these are true: it is over 5 times that middle load and 20 more; it is the
+   only such set (20, 20, 20, 110, 110 are real heavy sets); and no set in the 3 sessions before comes near it (a squat at 140
+   after a warm-up set of 20 is real when the weeks before show 140). With no session before, only a slipped decimal counts:
+   8 to 12.5 times the middle load, so a first session of 20, 20, 140 stays as logged. The row load is left out of the middle
+   (it repeats set 1). Not caught: the same typo two sessions in a row, and loads under about 2.3 kg. */
+const cLoad = (p, z) => { const w = sLoad(p, z); if (w == null || assistK(p) || bwLift(p)) return w;
+  const all = p.s.filter(v => v.reps !== "").map(v => sLoad(p, v)).filter(v => v > 0).sort((a, b) => a - b), mid = all[Math.floor((all.length - 1) / 2)];
+  if (!(mid > 0 && w > mid * 5 && w - mid >= 20 && all.filter(v => v > mid * 5).length === 1)) return w;
+  const was = sessionsOf(p).slice(0, 3);
+  if (!was.length) return w >= mid * 8 && w <= mid * 12.5 ? mid : w;
+  return was.some(y => y.s.some(v => v.reps !== "" && sLoad(y, v) >= w / 1.5)) ? w : mid; };
 function capOf(p, t, B = 0) {
   const L = num(p.load), K = assistK(p), ew = w => K ? Math.max(0.5, K - w) : w + B;
-  const sets = p.s.filter(z => repsOf(z) > 0 && (p._real || !z.v)).map(z => ({ r: repsOf(z), q: effQ(rirOf(z, t)), w: sLoad(p, z) ?? L }));   // 0 reps shows no strength at that load (see missOf)
+  const sets = p.s.filter(z => repsOf(z) > 0 && (p._real || !z.v)).map(z => ({ r: repsOf(z), q: effQ(rirOf(z, t)), w: cLoad(p, z) ?? L }));   // 0 reps shows no strength at that load (see missOf)
   if (!sets.length) return { cap: 0, sets, Lw: L };
   return { cap: Math.max(...sets.map((z, k) => ew(z.w) * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k))), sets, vl: sets.reduce((a, z) => a + ew(z.w) * z.r, 0),
     Lw: K ? sets.reduce((a, z) => Math.min(a, z.w), Infinity) : sets.reduce((a, z) => Math.max(a, z.w), 0) || L };   // Lw = the hardest load of last time
@@ -2624,7 +2683,7 @@ function capOf(p, t, B = 0) {
    lightest load that gave 0 reps (0 = none), floor = the best estimate below it. */
 function missOf(p, lo, t, ew) {
   lo = Math.min(lo, range(p.reps)[0] || lo);
-  const L = p.s.filter(z => z.reps !== "" && (!z.v || (z.v === "str" && +z.reps === 0))).map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, e: ew(sLoad(p, z) ?? num(p.load)) })).filter(z => z.e > 0).sort((a, b) => a.e - b.e);   // no load and no body weight: nothing to take off
+  const L = p.s.filter(z => z.reps !== "" && (!z.v || (z.v === "str" && +z.reps === 0))).map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, e: ew(cLoad(p, z) ?? num(p.load)) })).filter(z => z.e > 0).sort((a, b) => a.e - b.e);   // no load and no body weight: nothing to take off
   for (const z of L) {
     const up = L.filter(y => y.e >= z.e), s = Math.max(...up.map(y => y.r ? y.r + y.q : 0));
     if (z.r === 0 ? up.some(y => y.e > z.e && y.r > 0) : s >= lo || up.some(y => y.r && y.q >= 4)) continue;   // a heavier set went up, or 4+ in reserve: not a failed load
@@ -2662,7 +2721,7 @@ function coach(x) {
   if (typo) p = ses[1];
   const L = num(p.load), st = stepFor(x, L);
   if (L > 2000) return { none: true, reps: lo, hi, t };   // 2147483648 kg from a pasted cell is no base for a load
-  const sets = p.s.filter(z => repsOf(z) != null && !z.v).map(z => ({ r: repsOf(z), q: rirOf(z, t), w: sLoad(p, z) ?? L }));
+  const sets = p.s.filter(z => repsOf(z) != null && !z.v).map(z => ({ r: repsOf(z), q: rirOf(z, t), w: cLoad(p, z) ?? L }));
   const B = !assistK(x) && bwLift(x) ? bwNow() || bwAt() : 0, bw0 = B > 0 && !(L > 0), K = assistK(x), ew = w => K ? K - w : w + B, miss = missOf(p, lo, t, ew);
   if (!sets.length) return { none: true, reps: lo, hi, t, miss: !!miss };
   if (isDlRow(x)) {   // the hardest load that went up; with none, about 10% under the failed one
@@ -2698,7 +2757,7 @@ function coach(x) {
   for (const y of full.slice(1, 3)) {
     const m = missOf(y, 1, t, ew);
     if (m && m.e > best) lim = Math.min(lim, Math.max(best, m.e * 0.95));
-    best = Math.max(best, ...y.s.filter(z => +z.reps > 0).map(z => ew(sLoad(y, z) ?? num(y.load))));
+    best = Math.max(best, ...y.s.filter(z => +z.reps > 0).map(z => ew(cLoad(y, z) ?? num(y.load))));
   }
   const Lw = K ? Math.min(...sets.map(z => z.w)) : Math.max(...sets.map(z => z.w)) || L;   // the hardest load of last time, failed or not
   const pain = /\bP([4-9]|10)\b/.test(p0.flag || "");
@@ -6093,6 +6152,7 @@ document.addEventListener("click", async ev => {
   if (act === "meback") { location.hash = meBack || "#today"; return; }
   if (act === "dtoday") { tDay = null; render(); return; }
   if (act === "moghostx") { ls.set("gl.moGhostX", dayKey(tDay)); b.closest(".mo-ghost")?.remove(); return; }
+  if ((act === "dprev" || act === "dnext") && tDay == null) { tDay = dayOut() > 0 ? D.daily.length - 1 : 0; render(); return; }   // from a day with no row: the block's nearest day
   if (act === "dprev" || act === "dnext") { tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
   if (act === "tradd") { settings.styles = [...new Set([...(settings.styles || []), trType()[1]])]; saveSettings(); render(); return; }   // #294 (Kyle 21 Dec 16:01): Add button on the Train type card
   if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; curEx = 0; if (!trInPlan() || trCardio()) { settings.trMode = "lift"; saveSettings(); } return; }   // a planned session opens on Muscle, not on a type the plan has none of
@@ -11470,7 +11530,7 @@ const stepGoal = () => +settings.stepGoal || ({ desk: 7000, some: 8000, most: 10
 let cdLoading = false;
 function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
 async function loadCardio1() {
-  try { const [v] = await getRanges(["Cardio!A2:K1000"]); D.cardio = v || []; queueOnto(D); } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  try { const [v] = await getRanges(["Cardio!A2:K1000"]); D.cardio = (await readPast(v, "Cardio", "K", 1000)) || []; queueOnto(D); } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
   ls.set("gl.cache", D); nutriApply(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
@@ -11753,7 +11813,7 @@ document.addEventListener("click", async ev => {
   if (wu) $("cdWorkU").value = wu; if (wT && !(wv > 0 && wv < 100000)) return bad("Workload: type a number, for example 180 or 7.5, and pick W, km/h or level, or leave it blank.");   // "180 kcal" was saved as 180 W
   b.disabled = true; b.textContent = "Saving…";
   try { await cardioTab(); } catch (e) { $("cdmsg").textContent = "Could not make the Cardio tab: " + (e.msg || e.code || "error") + ". Try again when you are online."; b.disabled = false; b.textContent = "Save session"; return; }
-  if (navigator.onLine && token() && !PRACTICE && !CV() && D.cardio) try { const [v] = await Promise.race([getRanges(["Cardio!A2:K1000"]), new Promise((_, no) => setTimeout(no, 4000))]); D.cardio = v || []; queueOnto(D); } catch (_) {}   // #358: the row comes from the sheet, so a session another device saved is not overwritten
+  if (navigator.onLine && token() && !PRACTICE && !CV() && D.cardio) try { const v = await Promise.race([getRanges(["Cardio!A2:K1000"]).then(([v]) => readPast(v, "Cardio", "K", 1000)), new Promise((_, no) => setTimeout(no, 4000))]); D.cardio = v || []; queueOnto(D); } catch (_) {}   // #358: the row comes from the sheet, so a session another device saved is not overwritten
   const nw = new Date(), at = /^\d{2}:\d{2}$/.test($("cdTime").value) ? $("cdTime").value : hhmm(nw);
   const work = wv > 0 ? wv + " " + $("cdWorkU").value : "";
   const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at, work, $("cdHot").checked ? "Hot" : "", cdForm.t === "Other" && $("cdLegs").checked ? "hard" : ""]; D.cardio.push(row); ls.set("gl.cache", D);   // the phone copy has the row at once: a reload with no sheet read would give the next session this row number and write over it
