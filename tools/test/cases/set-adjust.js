@@ -8,7 +8,8 @@ const { open, check } = require('../lib.js');
     return { sets: x.sets, base: x.setsBase, rowsShown: c.querySelectorAll('.set').length, tick: c.querySelector('.tick').textContent, less: !!c.querySelector('[data-a=setless]:not([disabled])'), more: !!c.querySelector('[data-a=setmore]:not([disabled])'), lessShown: !!c.querySelector('[data-a=setless]'), r: x.r, col: D.log[x.r - 5][3] }; })()`);
   const a = await st();
   check('the card has Remove a set', a.less, a);
-  await h.page.click('.card[data-i] [data-a=setless]'); await h.page.waitForTimeout(400);
+  await h.page.click('.card[data-i] [data-a=setless]');
+  await h.page.waitForFunction(() => !document.querySelector('.card[data-i] .set[inert]'), null, { timeout: 5000 }).catch(() => {});   // setFx keeps an inert copy of the removed row while it slides out (360 ms); under CI load 400 ms was too short
   const b = await st();
   check('Remove a set shows one set row fewer', b.sets === a.sets - 1 && b.rowsShown === a.rowsShown - 1, [a, b]);
   const sent = JSON.stringify(await h.ev('ls.get("gl.queue", [])')) + h.writes.join(' ');

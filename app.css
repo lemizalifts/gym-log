@@ -1386,12 +1386,10 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 [data-hold] .holdfill{position:absolute;inset:0;background:color-mix(in srgb,var(--red) 35%,transparent);transform:scaleX(0);transform-origin:0 50%;pointer-events:none}
 [data-hold] .holdtip{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;opacity:.8}
 
-.tags .mbbit{position:absolute;pointer-events:none;border-radius:1px;z-index:2}
 .flychip{position:fixed;z-index:60;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--grn);color:#fff;font:600 12px/1.4 system-ui,sans-serif;will-change:transform}
 .msg.ok{background:color-mix(in srgb,var(--grn) 16%,var(--card))}
 #tools .busyrow{position:relative;background:var(--card);border-radius:10px;transition:box-shadow .3s}
 #tools .busyrow.lift{z-index:2;box-shadow:0 12px 26px rgba(0,0,0,.28)}
-.tags .mbbit{will-change:transform,opacity}
 .pbuild{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:var(--bg)}
 .pbin{position:relative;width:min(320px,84vw)}
 .pbb{position:relative;height:80px}
@@ -1746,10 +1744,10 @@ html[data-cv=tritan] .tags.compact .mb-lp,html[data-cv=tritan] .mb.tile.mb-lp,ht
 .stars button{all:unset;cursor:pointer;font-size:24px;line-height:1;padding:4px 3px;color:color-mix(in srgb,var(--ink) 22%,transparent)}
 .stars button.on{color:var(--amb)}
 
-.pausebar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pausebar{display:flex;align-items:center;justify-content:space-between;gap:12px}.pausebar>div{min-width:0}.pausebar>.btn{flex:none;white-space:nowrap}
 
 .coach .ntbtn{font-size:13px;margin-left:6px;font-weight:500}
-.ntline{margin-top:6px;font-size:13px}.ntline .chips{margin-top:4px}
+.ntline,.topline{margin-top:6px;font-size:13px}.topline{flex-basis:100%}.ntline .chips{margin-top:4px}
 
 /* 1.144.0: BS73 practice steps; #331 (Kyle 21 Dec): a card at the top of Train, not a floating bar */
 #pracbar ol{margin:6px 0 12px;padding-left:18px}#pracbar li.ok{color:var(--mut);text-decoration:line-through}
@@ -2154,6 +2152,9 @@ html.wksl{overflow-x:clip}
 .fkslide.done .fill{width:100%;background:var(--red)}.fkslide.done .tx{left:0;right:0;opacity:1}.fkslide.done .k{opacity:0;transition:opacity .2s}
 @media (max-width:399px){.fkslide .tx{font-size:16px;letter-spacing:.03em}}
 @media (max-width:359px){.fkslide{--kw:40px}.fkslide .tx{font-size:15px;letter-spacing:.01em;right:4px}}
+/* RW125 A (Kyle 21 Dec 22:15): under 360 px the two do not fit side by side, so Add an exercise sits on top and Slide to finish
+   under it, both full width; the slider leaves 3 px for its shadow inside the bar */
+@media (max-width:359px){.fkrow{flex-direction:column}.fkadd{flex:none;width:100%}.fkslide{flex:none;width:calc(100% - 3px)}}
 body:has(.timer.on) .fkbar{bottom:calc(var(--tabh) + 90px)}
 .pnsw{justify-self:end;font-size:13px;color:var(--mut)}.pnsum{margin:0;padding-left:18px;display:grid;gap:8px}
 .pnwait{display:grid;gap:10px;padding:6px 0}.pnwait i{display:block;height:12px;border-radius:6px;background:var(--line);animation:pnp .5s ease-in-out infinite alternate}.pnwait i:nth-child(2){width:85%}.pnwait i:nth-child(3){width:60%}@keyframes pnp{to{opacity:.35}}
@@ -2365,7 +2366,7 @@ html.dsk.mo-upd #side .brand::after{content:"\27F3";position:absolute;left:50px;
 @keyframes mo-breathe{0%,100%{transform:scale(.75);opacity:.45}50%{transform:scale(1.2);opacity:1}}
 .mo-talk{margin:6px 0 0}
 /* Training styles (19 Dec): setup page, cardio page, Train switch. Colours: STYLES in app.js */
-.sty-power{--sc:light-dark(#D61F35,#FF3B4E);--se:#FFE2E4}.sty-pump{--sc:#FF5A1F;--se:#FFB59A}.sty-iron{--sc:light-dark(#9A6B00,#FFC23D);--se:#B2882B}.sty-body{--sc:light-dark(#1E8E3E,#3CCB5A);--se:#1E662D}.sty-engine{--sc:light-dark(#0B8A90,#19D3DA);--se:#021516}.sty-grind{--sc:light-dark(#8B3FE6,#A45CFF);--se:#100919}
+.sty-power{--sc:light-dark(#D61F35,#FF3B4E);--se:#FFE2E4}.sty-pump{--sc:#FF5A1F;--se:#FFB59A}.sty-iron{--sc:light-dark(#B87A00,#FFC23D);--se:#B2882B}.sty-body{--sc:light-dark(#1E8E3E,#3CCB5A);--se:#1E662D}.sty-engine{--sc:light-dark(#0B8A90,#19D3DA);--se:#021516}.sty-grind{--sc:light-dark(#8B3FE6,#A45CFF);--se:#100919}
 /* colour-vision modes (Kyle 19 Dec 20:52, colours 21:31): each style is a gradient from its colour to a step on a light-to-dark
    ladder in colour order (Strength red, Muscle orange, Hybrid gold, Calisthenics green, Endurance cyan, Conditioning purple);
    the lists are drawn in that order (STYLE_CV_ORDER in app.js). Measured with the Machado 2009 matrices, light and dark --sc:
@@ -2404,7 +2405,7 @@ html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.
    clear Hybrid) and 72 px rows, so the top row's names clear the circles under them */
 .holdm a:focus{outline:none}
 .holdm a[data-trsw] span{white-space:nowrap}
-.holdm a[data-trsw].on b{background:var(--sc);color:var(--card);border-color:var(--sc);box-shadow:3px 3px 0 var(--ink)}
+.holdm a[data-trsw].on b{background:var(--sc);color:var(--card);border-color:var(--sc);box-shadow:3px 3px 0 var(--ink)}.holdm a[data-trsw=iron].on b{color:#121212}
 .holdm.six.on a:nth-child(1){transform:translate(-76px,-72px)}.holdm.six.on a:nth-child(2){transform:translate(0,-72px);transition-delay:.03s}.holdm.six.on a:nth-child(3){transform:translate(76px,-72px);transition-delay:.06s}
 .holdm.six.on a:nth-child(4){transform:translate(-76px,0);transition-delay:.09s}.holdm.six.on a:nth-child(5){transform:translate(0,0);transition-delay:.12s}.holdm.six.on a:nth-child(6){transform:translate(76px,0);transition-delay:.15s}
 
@@ -2471,7 +2472,7 @@ svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;tran
 #top .trwk{border:2px solid var(--ink);border-radius:8px;background:var(--card);color:var(--ink);padding:8px 10px;font:700 14px/1 Inter,sans-serif;box-shadow:2px 2px 0 var(--ink);white-space:nowrap;min-height:44px}
 #top .trwk[aria-expanded=true]{background:var(--ink);color:var(--bg)}
 #top .trtools{margin-left:auto;white-space:nowrap;min-height:40px}
-#top .trtop .focus{display:inline}#top .trtop .ttl{min-width:0}#top .trtop .ttl .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .trwk .wks{display:none}@media (max-width:360px){#top .trwk .wkf{display:none}#top .trwk .wks{display:inline}#top .trwk{padding:8px 8px;font-size:13px}#top .trrow{gap:6px}}
+#top .trtop .focus{display:inline}#top .trtop .ttl{min-width:0}#top .trtop .ttl .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .trwk .wks{display:none}@media (max-width:360px){#top .trwk .wkf{display:none}#top .trwk .wks{display:inline}#top .trwk{padding:8px 8px;font-size:13px}#top .trrow{gap:6px}#top .trrow .trchip>span.pill{padding:0 6px;gap:4px;font-size:11px}#top .trrow .trchip b{display:none}#top .trrow .trtools{padding:0 8px}}@media (max-width:340px){#top .trrow .trchip i{display:none}#top .trrow>*{flex-shrink:0}#top .trrow{gap:4px}}
 #top .trpick{margin-top:8px}#top .trpick .days{margin-top:6px}
 #top .trtop .prog{margin-top:10px}
 .trtx .tebtns2{display:flex;gap:8px;flex-wrap:wrap}.trtx .tebtns2 .btn{flex:1}.trtx .finline{margin-top:12px}.trtx .wvol{margin-top:12px}

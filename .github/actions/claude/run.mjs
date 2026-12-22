@@ -5,10 +5,16 @@
 // Prints only counts and the cost, never Claude's text, because the run logs of this public repository are public.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { guardHooks } from './guard.mjs';
 
 const e = process.env;
 const { query } = await import(pathToFileURL(`${e.SDK_DIR}/node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs`).href);
 const tools = e.TOOLS.split(',').map(s => s.trim()).filter(Boolean);
+// Audit L3: Claude gets only the variables it needs. Never ACTIONS_* (they mint GitHub sign-in tokens), and the
+// GitHub token only for jobs that may run gh.
+const KEEP = ['PATH', 'HOME', 'USER', 'LANG', 'TMPDIR', 'TZ', 'CI', 'GITHUB_WORKSPACE', 'GITHUB_REPOSITORY'];
+const env = Object.fromEntries(Object.entries(e).filter(([k]) => KEEP.includes(k) || k.startsWith('ANTHROPIC_')));
+if (tools.some(t => t.startsWith('Bash(gh '))) env.GH_TOKEN = e.GH_TOKEN;
 const messages = [];
 let turns = 0;
 try {
@@ -23,7 +29,8 @@ try {
       settingSources: [],                 // ignore any .claude/ settings in the checkout
       additionalDirectories: ['/tmp'],    // jobs hand files to later steps through /tmp
       cwd: e.GITHUB_WORKSPACE,
-      env: { ...e },
+      env,
+      hooks: guardHooks(e.GITHUB_WORKSPACE),
     },
   })) {
     messages.push(m);

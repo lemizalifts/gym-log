@@ -90,8 +90,9 @@ const mark = h => h.ev(`(() => { const t = dailyIndexFor(today0()); setMark(t, "
     check(`${tag}: PC layout, tab bar hidden`, await h.ev(`document.documentElement.classList.contains("dsk") && getComputedStyle(document.getElementById("tabs")).display === "none"`));
     for (const k of await h.ev(`["today", "progress", "plan"].flatMap(holdKeys)`)) {
       await h.page.evaluate(() => { location.hash = "#me"; }); await h.page.waitForTimeout(300);
-      const t = await h.ev(`HOLD_T["${k}"][0]`); await h.ev(`(holdGo("${k}"), 1)`); await h.page.waitForTimeout(1000);
-      check(`${tag}: ${t} opens its task`, !!(await h.ev(OPENED[t])), await h.page.evaluate(() => ({ hash: location.hash, focus: document.activeElement?.outerHTML.slice(0, 80) }))); await shut(h); }
+      const t = await h.ev(`HOLD_T["${k}"][0]`); await h.ev(`(holdGo("${k}"), 1)`);
+      let ok = false; for (let n = 0; n < 20 && !ok; n++) { await h.page.waitForTimeout(250); ok = !!(await h.ev(OPENED[t])); }   // up to 5 s: on a busy runner the Progress page draws late, so the sheet opens after 1 s
+      check(`${tag}: ${t} opens its task`, ok, await h.page.evaluate(() => ({ hash: location.hash, focus: document.activeElement?.outerHTML.slice(0, 80) }))); await shut(h); }
     a = await alc(h);
     check(age < 18 ? `${tag}: no alcohol link or chip` : `${tag}: + Add alcohol today is there`, age < 18 ? !a.link && !a.chip && !a.words : a.link, a);
     check(`${tag}: no page errors`, !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }
