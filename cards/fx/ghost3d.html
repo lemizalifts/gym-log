@@ -1,0 +1,289 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Superset holographic ghost in 3D</title>
+<style>
+html,body{margin:0;background:transparent;overflow:hidden}
+#wrap{width:384px;height:576px;transform-origin:0 0;position:relative}
+#stage{position:absolute;inset:0;perspective:900px;perspective-origin:50% 50%}
+#rig{position:absolute;inset:0;transform-style:preserve-3d}
+#rig>*{position:absolute;left:0;top:0;width:384px;height:576px}
+#rig>canvas{display:block}
+.gh{opacity:0}
+#sh{border-radius:14px;background:rgba(0,0,0,.75);filter:blur(16px);opacity:0}
+#fin{opacity:0;pointer-events:none}
+</style></head><body>
+<div id="wrap"><div id="stage"><div id="rig">
+<canvas class="gh" width="768" height="1152"></canvas><canvas class="gh" width="768" height="1152"></canvas><canvas class="gh" width="768" height="1152"></canvas>
+<div id="sh"></div><canvas id="c" width="768" height="1152"></canvas><img id="fin" alt="">
+</div></div></div>
+<script>
+{
+// Own code. Superset "holographic ghost in 3D" x3, Card Lab CL156 (rework of CL151 D, Kyle 20 Dec 17:10).
+// Same hologram as ghost.html v=4 (teal/magenta fringe, scanlines, VHS line tearing, flicker), but the ghost copy
+// moves diagonally BACK in depth: CSS 3D (perspective, preserve-3d, translateZ < 0) with a small tilt of the whole card,
+// and a soft shadow of the solid card falls on it. The solid card stays in front. Then the ghost snaps forward into it
+// and the Superset badge settles in its slot. No full-card flash. Params as ghost.html: a, v, bx, by, bw, t0, manual.
+// prefers-reduced-motion shows the still end state with the badge.
+const Q=new URLSearchParams(location.search),BX=+(Q.get('bx')??334),BY=+(Q.get('by')??361),BW=+(Q.get('bw')??27),V=+(Q.get('v')??1);
+const MANUAL=Q.has('manual'),T0=+(Q.get('t0')??0),RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const W2=768,H2=1152,NB=36,BH=H2/NB;
+const fit=()=>{document.getElementById('wrap').style.transform=`scale(${innerWidth/384})`};addEventListener('resize',fit);fit();
+const fin=document.getElementById('fin');fin.src='../img/mod_SS.png';fin.style.cssText=`left:${BX-BW/2}px;top:${BY-BW/2}px;width:${BW}px;height:${BW}px;opacity:0`;
+const cv=document.getElementById('c');let g=cv.getContext('2d');const GC=[...document.querySelectorAll('.gh')],GX=GC.map(c=>c.getContext('2d'));
+const cl=k=>Math.min(1,Math.max(0,k)),ease=k=>1-Math.pow(1-cl(k),3),eio=k=>{k=cl(k);return k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2},ein=k=>Math.pow(cl(k),3);
+const lerp=(a,b,k)=>a+(b-a)*k,hash=(a,b)=>{const s=Math.sin(a*127.1+b*311.7)*43758.5453;return s-Math.floor(s)};
+const mk=(w=W2,h=H2)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')]};
+const TEAL='#19f0d8',MAG='#ff3cc8';
+let BASE,GT,GM,GLT,GLM,SCAN,BT,BM;
+// a hologram copy of the card: luminosity kept, hue forced to one colour, lifted, scanlines cut out of it
+function holo(src,col,lift){const [c,x]=mk(src.width,src.height);x.drawImage(src,0,0);x.globalCompositeOperation='color';x.fillStyle=col;x.fillRect(0,0,c.width,c.height);
+  x.globalCompositeOperation='screen';x.fillStyle=lift;x.fillRect(0,0,c.width,c.height);
+  x.globalCompositeOperation='destination-in';x.drawImage(src,0,0);
+  if(src.width===W2){x.globalCompositeOperation='destination-out';x.fillStyle='rgba(0,0,0,.62)';for(let y=0;y<c.height;y+=5)x.fillRect(0,y,c.width,2);}
+  x.globalCompositeOperation='source-over';return c;}
+// cheap blur that works on every phone: shrink, then draw back up smoothed
+function soft(src){const [s,sx]=mk(W2/8,H2/8);sx.drawImage(src,0,0,W2/8,H2/8);const [c,x]=mk();x.imageSmoothingEnabled=true;x.drawImage(s,0,0,W2,H2);return c;}
+const img=new Image();img.src=Q.get('a')||'card_SS.webp';const bimg=new Image();bimg.src='../img/mod_SS.png';
+let n=0;const ready=()=>{if(++n<2)return;
+  [BASE]=(()=>{const [c,x]=mk();x.drawImage(img,0,0,W2,H2);return [c]})();
+  GT=holo(BASE,TEAL,'rgb(0,84,80)');GM=holo(BASE,MAG,'rgb(86,0,64)');GLT=soft(GT);GLM=soft(GM);
+  const [s,sx]=mk();sx.drawImage(BASE,0,0);sx.globalCompositeOperation='source-in';sx.fillStyle='#000';sx.fillRect(0,0,W2,H2);   // card-shaped black
+  const [s2,sx2]=mk();for(let y=0;y<H2;y+=5)sx2.fillRect(0,y,W2,2);sx2.globalCompositeOperation='destination-in';sx2.drawImage(s,0,0);SCAN=s2;
+  const [b,bx]=mk(96,96);bx.drawImage(bimg,0,0,96,96);BT=holo(b,TEAL,'rgb(0,40,40)');BM=holo(b,MAG,'rgb(40,0,30)');
+  if(V>=4)mkStrong();if(V>=7)mkReadable();if(V===10)mkOrange();if(MIX)mkMix();if(BK)mkBack();
+  start();};
+img.onload=ready;bimg.onload=ready;img.onerror=bimg.onerror=ready;
+
+// ---------- one layer of the card, drawn in horizontal bands so lines can tear ----------
+// x,y: centre offset in card px; s: scale; tear: max band shift in card px; p: share of bands torn; fr: frame number (24 fps)
+function layer(src,x,y,s,a,op,tear,p,fr,roll){if(a<=0.01)return;g.globalCompositeOperation=op;
+  const ox=W2/2+x*2-W2*s/2,oy=H2/2+y*2-H2*s/2;
+  for(let i=0;i<NB;i++){let sh=0;if(tear>0&&hash(i,fr)<p)sh=(hash(i+50,fr)-0.5)*4*tear;
+    let ba=a;if(roll!=null){const d=Math.abs(i/NB-roll);ba=a*(0.78+0.5*Math.exp(-d*d*90));}
+    g.globalAlpha=Math.min(1,ba);g.drawImage(src,0,i*BH,W2,BH,ox+sh,oy+i*BH*s,W2*s,BH*s+1);}
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';}
+// a full ghost: teal and magenta copies split by the fringe. back=true: full strength behind the solid card, with glow;
+// back=false: a thin see-through copy over the solid card (tints it, never whitens it)
+function ghost(x,y,s,a,fr,tear,p,mix,fx,roll,back){
+  const ta=a*(1-0.55*Math.max(0,mix)),ma=a*(1-0.55*Math.max(0,-mix)),op=back?'screen':'source-over';
+  if(back){layer(GLT,x-fx,y,s*1.01,ta*0.45,'lighter',0,0,fr);layer(GLM,x+fx,y,s*1.01,ma*0.3,'lighter',0,0,fr);}
+  layer(GM,x+fx,y,s,ma*(back?0.75:0.6),op,tear,p,fr+7,roll);layer(GT,x-fx,y,s,ta*(back?0.9:0.75),op,tear,p,fr,roll);}
+// the solid card: drawn whole, a light fringe and scanlines while the hologram is live
+function solid(x,y,s,h,fr,tear,p){layer(BASE,x,y,s,1,'source-over',tear,p,fr);
+  if(h>0.01){layer(GT,x-2.2*h,y,s,0.16*h,'screen',0,0,fr);layer(GM,x+2.2*h,y,s,0.12*h,'screen',0,0,fr);
+    const ox=W2/2+x*2-W2*s/2,oy=H2/2+y*2-H2*s/2;g.globalAlpha=0.16*h;g.drawImage(SCAN,ox,oy,W2*s,H2*s);g.globalAlpha=1;}}
+
+// ---------- the three variations ----------
+// Each f(t) returns: r:[rotateX,rotateY] tilt of the whole card (deg), sb: scale of the whole rig, h: hologram on the solid card,
+// G:[[x,y,z,alpha,mix]] ghosts in card px (z < 0 = behind), tear, p, fx, roll, sh:[x,y,opacity] the solid card's shadow.
+const shake=(t,S,amp)=>{const d=t-S;return d>=0&&d<0.45?[amp*Math.exp(-d*11)*Math.cos(d*70),amp*0.5*Math.exp(-d*11)*Math.sin(d*55)]:[0,0]};
+const P=[[0,0],[-7,4],[5,-5],[-4,-6],[7,3],[-6,6],[3,-3],[-8,-2]];  // small D-style flicker jumps around the ghost's place
+const jit=(t,amp)=>{const j=Math.floor((t-0.3)/0.14),q=P[((j%P.length)+P.length)%P.length];return [q[0]*amp,q[1]*amp]};
+const flick=fr=>0.72+0.28*hash(fr,3);
+const VS={
+// A: the ghost slips back and up-left; the card turns a little toward it
+1:{po:'8% 6%',SN:2.0,loop:5.0,t0:1.2,f(t){const fr=Math.floor(t*24),o=eio((t-0.3)/0.5),sn=ein((t-2.0)/0.11),k=o*(1-sn),on=t>0.3&&t<2.11;
+  const [jx,jy]=jit(t,k);return{r:[5*k,-8*k],sb:1-0.2*k,h:k,G:on?[[(-74+jx)*k,(-64+jy)*k,-170*k-1,ease((t-0.3)/0.15)*flick(fr)*(1-sn*0.3),hash(Math.floor(t/0.14),9)-0.5]]:[],
+  tear:12,p:0.3,fx:8,roll:(t*0.9)%1,sh:[-8*k,-7*k,0.38*k]}}},
+// B: the ghost drops back and down-right in two flicker steps, each one deeper, then snaps forward
+2:{po:'92% 94%',SN:2.05,loop:5.0,t0:1.45,f(t){const fr=Math.floor(t*24),sn=ein((t-2.05)/0.11),on=t>0.3&&t<2.16;
+  const s1=ease((t-0.3)/0.12),s2=ease((t-1.05)/0.1),d=(s1*0.45+s2*0.55)*(1-sn),k=ease((t-0.3)/0.3)*(1-sn);
+  const gl=Math.abs(t-1.05)<0.12?1:0;const [jx,jy]=jit(t,0.8*d);
+  return{r:[-3*k-2*d,5*k+4*d],sb:1-0.2*k,h:k,G:on?[[(66+jx)*d,(56+jy)*d,-250*d-1,(gl?0.45+0.55*hash(fr,5):flick(fr))*s1,hash(Math.floor(t/0.14),9)-0.5]]:[],
+  tear:gl?22:12,p:gl?0.5:0.3,fx:8,roll:(t*0.9)%1,sh:[8*d,7*d,0.38*k]}}},
+// C: the ghost goes far back (up-right), two fainter copies left at depths between, then all snap forward one after another
+3:{po:'94% 6%',SN:2.1,loop:5.2,t0:1.5,f(t){const fr=Math.floor(t*24),o=eio((t-0.3)/0.7),k=ease((t-0.3)/0.3)*(1-ein((t-2.1)/0.2)),on=t>0.3&&t<2.32;
+  const s=i=>1-ein((t-2.1-0.05*i)/0.1);   // the nearest copy snaps first, the far one last
+  const [jx,jy]=jit(t,k*0.7),G=[];
+  if(on){const fa=ease((t-0.3)/0.15)*flick(fr),mix=hash(Math.floor(t/0.14),9)-0.5;
+    const d0=o*s(2),d1=Math.min(o,ease((t-0.5)/0.5))*s(1),d2=Math.min(o,ease((t-0.7)/0.5))*s(0);
+    G.push([(80+jx)*d0,(-84+jy)*d0,-440*d0-1,fa,mix]);                           // the ghost, far back
+    G.push([54*d1,-56*d1,-290*d1-1,0.6*fa*(d1>0.02?1:0),-mix]);                // trail copy, middle
+    G.push([27*d2,-28*d2,-140*d2-1,0.38*fa*(d2>0.02?1:0),mix]);}                 // trail copy, near
+  return{r:[5*k,6*k],sb:1-0.2*k,h:k,G,tear:12,p:0.3,fx:8,roll:(t*0.9)%1,sh:[8*k,-8*k,0.38*k]}}}};
+
+// ---------- CL159 (rework of CL156 C, Kyle 20 Dec 17:43 "needs to be more noticeable"): v=4,5,6 ----------
+// Same motion as v=3, but the hologram is strong: deep saturated teal and magenta copies, a wide colour split, bright
+// scanlines and a soft glow round the ghost edge (4). 5 also shows the ghost THROUGH the solid card as a faint hologram
+// overlay. 6 = 5 plus a larger ghost offset further out, RGB edge tearing and flicker. The rig is a little smaller and the
+// vanishing point lower than in 3, so the ghost no longer clips at the top of the frame.
+const ST=V>=4,OVL=V===5||V===6,BIG=V===6,GP=0.88;   // GP: the ghost is drawn at 88% inside its canvas, so the glow has room
+const TEAL2='#00f0d2',MAG2='#ff10b0',BLU2='#3d6bff';
+let GT2,GM2,GB2,GLT2,GLM2,OVc,OVx,LSCAN;
+function holo2(src,col,line){const [c,x]=mk(src.width,src.height);x.drawImage(src,0,0);
+  x.globalCompositeOperation='color';x.fillStyle=col;x.fillRect(0,0,c.width,c.height);
+  x.globalCompositeOperation='multiply';x.globalAlpha=0.8;x.fillRect(0,0,c.width,c.height);       // deeper, more saturated
+  x.globalAlpha=0.4;x.globalCompositeOperation='screen';x.fillRect(0,0,c.width,c.height);x.globalAlpha=1;
+  x.globalCompositeOperation='destination-out';x.fillStyle='rgba(0,0,0,.5)';for(let y=0;y<c.height;y+=6)x.fillRect(0,y+3,c.width,2);
+  x.globalCompositeOperation='lighter';x.fillStyle=line;for(let y=0;y<c.height;y+=6)x.fillRect(0,y,c.width,2);   // bright scanlines
+  x.globalCompositeOperation='destination-in';x.drawImage(src,0,0);x.globalCompositeOperation='source-over';return c;}
+function soft2(src){const [s,sx]=mk(W2/16,H2/16);sx.drawImage(src,0,0,W2/16,H2/16);const [c,x]=mk();x.imageSmoothingEnabled=true;x.drawImage(s,0,0,W2,H2);return c;}
+function mkStrong(){GT2=holo2(BASE,TEAL2,'rgba(60,255,225,.5)');GM2=holo2(BASE,MAG2,'rgba(255,60,200,.5)');GB2=holo2(BASE,BLU2,'rgba(90,130,255,.5)');
+  GLT2=soft2(GT2);GLM2=soft2(GM2);[OVc,OVx]=mk();
+  const [l,lx]=mk();lx.fillStyle='rgba(110,255,236,1)';for(let y=0;y<H2;y+=6)lx.fillRect(0,y,W2,2);lx.globalCompositeOperation='destination-in';lx.drawImage(BASE,0,0);LSCAN=l;}
+const drop=fr=>BIG&&hash(Math.floor(fr/2),17)<0.12?0.3:1;             // 6: short flicker drop-outs of the hologram only
+// one strong ghost into context g: glow, magenta, teal, and in 6 a blue copy torn further out at the edges
+function ghostS(x,y,s,a,fr,tear,p,mix,fx,roll,back){
+  const ta=a*(1-0.4*Math.max(0,mix)),ma=a*(1-0.4*Math.max(0,-mix)),op='source-over';   // drawn over, not screened, so overlaps stay teal, never white
+  if(back){layer(GLT2,x-fx,y,s*1.07,ta*0.6,'lighter',0,0,fr);layer(GLM2,x+fx,y,s*1.07,ma*0.5,'lighter',0,0,fr);}
+  layer(GM2,x+fx,y,s,ma*(back?1:0.8),op,tear,p,fr+7,roll);layer(GT2,x-fx,y,s,ta*(back?0.8:0.7),op,tear,p,fr,roll);
+  if(BIG)layer(GB2,x+fx*1.6,y,s,a*(back?0.4:0.3),'source-over',tear*2.4,0.12,fr+13,null);}
+function v3s(o){return {po:o.po,SN:2.1,loop:5.2,t0:1.5,f(t){const fr=Math.floor(t*24),oo=eio((t-0.3)/0.7),k=ease((t-0.3)/0.3)*(1-ein((t-2.1)/0.2)),on=t>0.3&&t<2.32;
+  const s=i=>1-ein((t-2.1-0.05*i)/0.1);
+  const [jx,jy]=jit(t,k*0.7),G=[];
+  if(on){const fl=BIG?0.55+0.45*hash(fr,3):0.85+0.15*hash(fr,3),fa=ease((t-0.3)/0.15)*fl*drop(fr),mix=hash(Math.floor(t/0.14),9)-0.5;
+    const d0=oo*s(2),d1=Math.min(oo,ease((t-0.5)/0.5))*s(1),d2=Math.min(oo,ease((t-0.7)/0.5))*s(0);
+    // each copy is scaled up by as much as its depth shrinks it (gs at the far end), so more of it shows round the card
+    G.push([(o.X+jx)*d0,(o.Y+jy)*d0,-440*d0-1,fa,mix,1+(o.gs-1)*d0]);
+    G.push([o.X*0.67*d1,o.Y*0.67*d1,-290*d1-1,0.85*fa*(d1>0.02?1:0),-mix,1+(o.gs-1)*0.66*d1]);
+    G.push([o.X*0.34*d2,o.Y*0.34*d2,-140*d2-1,0.62*fa*(d2>0.02?1:0),mix,1+(o.gs-1)*0.32*d2]);}
+  return{r:[5*k,6*k],sb:1-(1-o.sb)*k,h:k,G,tear:o.tear,p:o.p,fx:o.fx,roll:(t*0.9)%1,sh:[8*k,-8*k,0.38*k]}}}}
+VS[4]=v3s({po:'78% 26%',sb:0.76,X:60,Y:-66,tear:12,p:0.3,fx:15,gs:1.3});
+VS[5]=v3s({po:'78% 26%',sb:0.76,X:60,Y:-66,tear:12,p:0.3,fx:15,gs:1.3});
+VS[6]=v3s({po:'78% 30%',sb:0.7,X:58,Y:-90,tear:22,p:0.42,fx:18,gs:1.4});
+
+// ---------- CL163 (rework of CL159 C, Kyle 20 Dec 19:00): v=7,8,9 ----------
+// Kyle: see the WHOLE card as a hologram, the art and all the stats, not only a slight depth change; flicker, then snap back.
+// So the hologram here keeps the card's light and dark (text stays readable): the colour is swapped for teal, a thin magenta
+// copy gives the colour split, faint scan lines run over it. 7: the hologram rises out in front of the card, full size.
+// 8: the whole card turns into the hologram where it is, then a solid card snaps back in. 9: the card splits into two whole
+// cards side by side, solid and hologram, then they snap together.
+let RT,RMg,RGL;
+function holoR(src,col,lift){const [c,x]=mk(src.width,src.height);x.drawImage(src,0,0);
+  x.globalCompositeOperation='color';x.globalAlpha=0.82;x.fillStyle=col;x.fillRect(0,0,c.width,c.height);x.globalAlpha=1;
+  x.globalCompositeOperation='screen';x.fillStyle=lift;x.fillRect(0,0,c.width,c.height);
+  x.globalCompositeOperation='destination-out';x.fillStyle='rgba(0,0,0,.28)';for(let y=0;y<c.height;y+=6)x.fillRect(0,y,c.width,2);
+  x.globalCompositeOperation='lighter';x.fillStyle='rgba(120,255,235,.10)';for(let y=3;y<c.height;y+=6)x.fillRect(0,y,c.width,1);
+  x.globalCompositeOperation='destination-in';x.drawImage(src,0,0);x.globalCompositeOperation='source-over';return c;}
+function mkReadable(){RT=holoR(BASE,'#19f0d8','rgb(0,40,38)');RMg=holoR(BASE,'#ff3cc8','rgb(40,0,30)');RGL=soft(RT);}
+// one readable hologram card into context g at (x,y) card px, scale s, strength a
+function ghostR(x,y,s,a,fr,tear,p,fx,roll){
+  layer(RGL,x,y,s*1.04,a*0.55,'lighter',0,0,fr);
+  layer(RMg,x+fx,y,s,a*0.45,'source-over',tear,p,fr+7,roll);
+  layer(RT,x,y,s,a*0.92,'source-over',tear,p,fr,roll);}
+const RD=V>=7;
+const fl7=fr=>{const h=hash(Math.floor(fr/2),21);return h<0.08?0.35:h<0.16?0.7:0.9+0.1*hash(fr,4)};   // flicker with short drop-outs
+// 7: rises out. The solid card sinks back and dims; the full hologram lifts up and forward over it, holds, then drops back in.
+VS[7]={po:'50% 40%',SN:2.6,loop:5.4,t0:1.6,f(t){const fr=Math.floor(t*24),o=eio((t-0.3)/0.55),sn=ein((t-2.6)/0.14),k=o*(1-sn),on=t>0.3&&t<2.74;
+  return{r:[6*k,0],sb:1-0.34*k,h:0.3*k,G:on?[[120*k,-56*k,90*k,ease((t-0.3)/0.2)*fl7(fr),0,1]]:[],dim:0.3*k,cz:-40*k,tx:-58*k,tear:8,p:0.22,fx:5,roll:(t*0.8)%1,sh:[0,10*k,0.5*k]}}};
+// 8: becomes. The card itself turns into the hologram (art and stats stay where they are), flickers and tears, then the solid card snaps back.
+VS[8]={po:'50% 50%',SN:2.5,loop:5.2,t0:1.4,f(t){const fr=Math.floor(t*24),o=eio((t-0.3)/0.4),sn=ein((t-2.5)/0.1),k=o*(1-sn);
+  return{r:[3*Math.sin(t*2.2)*k,-4*Math.sin(t*1.7)*k],sb:1-0.08*k,h:0,G:[],hf:k*fl7(fr),tear:10,p:0.25,fx:6,roll:(t*0.8)%1,sh:[0,0,0]}}};
+// 9: splits. Two whole cards side by side, the solid one left, the hologram right; they hold, then snap together.
+VS[9]={po:'50% 50%',SN:2.6,loop:5.4,t0:1.6,f(t){const fr=Math.floor(t*24),o=eio((t-0.3)/0.6),sn=ein((t-2.6)/0.12),k=o*(1-sn),on=t>0.3&&t<2.72;
+  return{r:[0,0],sb:1-0.52*k,tx:-94*k,h:0.25*k,G:on?[[372*k,0,0,ease((t-0.3)/0.2)*fl7(fr),0,1]]:[],tear:8,p:0.22,fx:5,roll:(t*0.8)%1,sh:[0,0,0]}}};
+
+// ---------- CL164 (Kyle 20 Dec 19:28 on CL163 A): v=10 ----------
+// Same motion as v=7 (rises out). The hologram card is #2cb5a8; every glitch is the orange accent #d88f45: the colour-split
+// copy, the torn line bands, the flicker drop-outs, the fringe on the solid card and the badge copies.
+const HC='#2cb5a8',GO='#d88f45',OG=V===10||(V>=11&&V<=13);
+let OT,OO,OGL;
+// only the torn bands of src, shifted, so the tearing itself is orange
+function tornOnly(src,x,y,s,a,tear,p,fr){g.globalCompositeOperation='source-over';const ox=W2/2+x*2-W2*s/2,oy=H2/2+y*2-H2*s/2;
+  for(let i=0;i<NB;i++){if(hash(i,fr)>=p)continue;const sh=(hash(i+50,fr)-0.5)*4*tear;g.globalAlpha=Math.min(1,a);
+    g.drawImage(src,0,i*BH,W2,BH,ox+sh,oy+i*BH*s,W2*s,BH*s+1);}g.globalAlpha=1;}
+function mkOrange(){OT=holoR(BASE,HC,'rgb(0,30,28)');OO=holoR(BASE,GO,'rgb(50,22,0)');OGL=soft(OT);
+  GT=holo(BASE,HC,'rgb(0,60,56)');GM=holo(BASE,GO,'rgb(70,32,0)');
+  const [b,bx]=mk(96,96);bx.drawImage(bimg,0,0,96,96);BT=holo(b,HC,'rgb(0,30,28)');BM=holo(b,GO,'rgb(40,18,0)');}
+function ghostO(x,y,s,a,fr,tear,p,fx,roll){
+  const drop=hash(Math.floor(fr/2),21)<0.16;                                        // flicker drop-out frames flash the orange copy
+  layer(OGL,x,y,s*1.04,a*0.5,'lighter',0,0,fr);
+  layer(OO,x+fx,y,s,a*(drop?0.7:0.4),'source-over',0,0,fr+7,null);                  // orange colour split, a few px to the right
+  layer(OT,x,y,s,a*(drop?0.55:0.92),'source-over',0,0,fr,roll);                     // the teal hologram, whole and readable
+  tornOnly(OO,x,y,s,a*0.95,tear,p,fr);}                                              // torn bands in orange on top
+VS[10]=VS[7];
+
+// ---------- CL166 (Kyle 20 Dec 20:39 on CL164 A): v=11,12,13 ----------
+// Orange #d88f45 stays the main glitch colour, but the glitch needs the usual black, white and grey variance mixed in.
+// Torn bands now pick a source per band: orange, grey, white, or a black gap. 12 adds thin classic RGB shades (red and
+// blue copies a few px apart) on some bands. 13 adds block static (small grey/white/black rectangles) and one
+// grey roll bar sweeping down the hologram.
+const MIX=V>=11&&V<=13;
+let GG,GW,GR,GB3;
+function grey(src,lum,lift){const [c,x]=mk(src.width,src.height);x.drawImage(src,0,0);x.globalCompositeOperation='saturation';x.fillStyle='#808080';x.fillRect(0,0,c.width,c.height);
+  x.globalCompositeOperation=lum>0?'screen':'multiply';x.fillStyle=lift;x.fillRect(0,0,c.width,c.height);x.globalCompositeOperation='destination-in';x.drawImage(src,0,0);x.globalCompositeOperation='source-over';return c;}
+function mkMix(){mkOrange();GG=grey(BASE,1,'rgb(40,40,40)');GW=grey(BASE,1,'rgb(170,170,170)');GR=holoR(BASE,'#ff2a3c','rgb(40,0,0)');GB3=holoR(BASE,'#2a6bff','rgb(0,0,40)');}
+function tornMix(x,y,s,a,tear,p,fr){const ox=W2/2+x*2-W2*s/2,oy=H2/2+y*2-H2*s/2;g.globalCompositeOperation='source-over';
+  for(let i=0;i<NB;i++){if(hash(i,fr)>=p)continue;const sh=(hash(i+50,fr)-0.5)*4*tear,k=hash(i+90,fr),yy=oy+i*BH*s,hh=BH*s+1;
+    g.globalAlpha=Math.min(1,a);
+    if(k<0.45)g.drawImage(OO,0,i*BH,W2,BH,ox+sh,yy,W2*s,hh);                     // orange, most bands
+    else if(k<0.65)g.drawImage(GG,0,i*BH,W2,BH,ox+sh,yy,W2*s,hh);                // grey
+    else if(k<0.8)g.drawImage(GW,0,i*BH,W2,BH,ox+sh,yy,W2*s,hh);                 // white
+    else{g.fillStyle='#050505';g.globalAlpha=Math.min(1,a)*0.85;g.fillRect(ox+sh,yy,W2*s,hh*(0.4+0.6*hash(i+7,fr)));}   // black gap
+    if(V===12&&hash(i+130,fr)<0.35){g.globalAlpha=Math.min(1,a)*0.55;g.globalCompositeOperation='screen';
+      g.drawImage(GR,0,i*BH,W2,BH,ox+sh-10,yy,W2*s,hh);g.drawImage(GB3,0,i*BH,W2,BH,ox+sh+10,yy,W2*s,hh);g.globalCompositeOperation='source-over';}}
+  g.globalAlpha=1;}
+function staticBlocks(x,y,s,a,fr){const ox=W2/2+x*2-W2*s/2,oy=H2/2+y*2-H2*s/2,n=10+Math.floor(hash(fr,31)*16);
+  for(let j=0;j<n;j++){const bx=hash(j,fr+3)*W2*s,by=hash(j+40,fr+3)*H2*s,bw=(8+hash(j+80,fr)*60)*s,bh=(4+hash(j+120,fr)*14)*s,c=hash(j+160,fr);
+    g.fillStyle=c<0.35?'#0a0a0a':c<0.65?'#8a8a8a':c<0.85?'#f2f2f2':GO;g.globalAlpha=a*(0.55+0.4*hash(j+200,fr));g.fillRect(ox+bx,oy+by,bw,bh);}
+  // grey roll bar
+  const ry=((fr*9)%(H2*1.3))-H2*0.15;g.globalAlpha=a*0.22;g.fillStyle='#bdbdbd';g.fillRect(ox,oy+ry*s,W2*s,22*s);g.globalAlpha=1;}
+function ghostM(x,y,s,a,fr,tear,p,fx,roll){
+  const drop=hash(Math.floor(fr/2),21)<0.16,dk=hash(Math.floor(fr/2),23)<0.06;
+  layer(OGL,x,y,s*1.04,a*0.5,'lighter',0,0,fr);
+  layer(OO,x+fx,y,s,a*(drop?0.6:0.38),'source-over',0,0,fr+7,null);              // orange colour split stays the lead accent
+  layer(GG,x-fx*0.7,y,s,a*0.18,'source-over',0,0,fr+3,null);                       // a faint grey ghost on the other side
+  layer(dk?GG:OT,x,y,s,a*(drop?0.5:0.92),'source-over',0,0,fr,roll);              // rare frames drop to grey, like a lost signal
+  tornMix(x,y,s,a*0.95,tear,p,fr);
+  if(V===13)staticBlocks(x,y,s,a,fr);}
+VS[11]=VS[7];VS[12]=VS[7];VS[13]=VS[7];
+
+// ---------- CL172 (Kyle 20 Dec 20:42-20:43): back to the CL163 A glitch (torn hologram lines, colour-split copy), with the
+// accent colour put INTO that glitch. v=14: the CL163 A glitch exactly, the magenta split copy now orange #d88f45, card #2cb5a8.
+// 15: 14 plus a little grey: some torn lines show a grey copy, and a thin dark gap on a few lines. 16: 14 plus the old magenta
+// kept faintly on the other side, so the split has two colours, orange leading.
+const BK=V>=14&&V<=16;let KT,KO,KM,KG,KGL;
+function mkBack(){KT=holoR(BASE,'#2cb5a8','rgb(0,40,38)');KO=holoR(BASE,'#d88f45','rgb(90,45,5)');KM=holoR(BASE,'#ff3cc8','rgb(40,0,30)');KG=grey(BASE,1,'rgb(60,60,60)');KGL=soft(KT);
+  GT=holo(BASE,'#2cb5a8','rgb(0,60,56)');GM=holo(BASE,'#d88f45','rgb(70,32,0)');
+  const [b,bx]=mk(96,96);bx.drawImage(bimg,0,0,96,96);BT=holo(b,'#2cb5a8','rgb(0,30,28)');BM=holo(b,'#d88f45','rgb(40,18,0)');}
+function ghostK(x,y,s,a,fr,tear,p,fx,roll){
+  layer(KGL,x,y,s*1.04,a*0.55,'lighter',0,0,fr);
+  if(V===16)layer(KM,x-fx*1.6,y,s,a*0.45,'source-over',tear,p,fr+11,roll);
+  layer(KT,x,y,s,a*0.9,'source-over',tear,p,fr,roll);
+  layer(KO,x+fx*3.4,y,s,a*0.48,'screen',tear*1.6,p*1.2,fr+7,roll);                // orange split copy screened on top: bright edges double in orange
+  if(V===15){const ox=W2/2+x*2-W2*s/2,oy=H2/2+y*2-H2*s/2;
+    for(let i=0;i<NB;i++){const h=hash(i+300,fr);if(h<0.06){const sh=(hash(i+350,fr)-0.5)*4*tear;g.globalAlpha=a*0.85;g.drawImage(KG,0,i*BH,W2,BH,ox+sh,oy+i*BH*s,W2*s,BH*s+1);}
+      else if(h<0.09){g.globalAlpha=a*0.7;g.fillStyle='#060606';g.fillRect(ox,oy+i*BH*s+BH*s*0.4,W2*s,3*s);}}g.globalAlpha=1;}}
+VS[14]=VS[7];VS[15]=VS[7];VS[16]=VS[7];
+const VV=VS[V]||VS[1],SN=VV.SN,LOOP=VV.loop,BADGE=SN+0.3;
+const rig=document.getElementById('rig'),shd=document.getElementById('sh');
+// the vanishing point sits in the corner the ghost goes to, so going back in depth also carries it there
+document.getElementById('stage').style.perspectiveOrigin=VV.po;
+
+function draw(t){const fr=Math.floor(t*24),st=VV.f(t);
+  const [jx,jy]=shake(t,SN+0.12,3.2);
+  rig.style.transform=`translateX(${st.tx||0}px) scale(${st.sb}) rotateX(${st.r[0]}deg) rotateY(${st.r[1]}deg)`;
+  // ghosts: the first is drawn as the full hologram; the trail copies reuse it with other tearing
+  GC.forEach((c,i)=>{const G=st.G[i];if(!G||G[3]<=0.01){c.style.opacity=0;return;}
+    const [x,y,z,a,mix0]=G,mix=-0.4+0.5*mix0;g=GX[i];g.clearRect(0,0,W2,H2);
+    if(BK){ghostK(0,0,1,1,fr+i*5,st.tear,st.p,st.fx,st.roll);c.style.opacity=Math.min(1,a);c.style.transform=`translate3d(${x}px,${y}px,${z}px)`;return;}
+    if(OG&&V>=11){ghostM(0,0,1,1,fr+i*5,st.tear*1.4,st.p*1.15,st.fx,st.roll);c.style.opacity=Math.min(1,a);c.style.transform=`translate3d(${x}px,${y}px,${z}px)`;return;}
+    if(OG){ghostO(0,0,1,1,fr+i*5,st.tear*1.4,st.p,st.fx,st.roll);c.style.opacity=Math.min(1,a);c.style.transform=`translate3d(${x}px,${y}px,${z}px)`;return;}
+    if(RD){ghostR(0,0,1,1,fr+i*5,st.tear,st.p,st.fx,st.roll);c.style.opacity=Math.min(1,a);c.style.transform=`translate3d(${x}px,${y}px,${z}px)`;return;}
+    if(ST){ghostS(0,0,GP,1,fr+i*5,st.tear,st.p,mix,st.fx,st.roll,true);c.style.opacity=Math.min(1,a);c.style.transform=`translate3d(${x}px,${y}px,${z}px) scale(${G[5]/GP})`;return;}
+    ghost(0,0,1,1,fr+i*5,st.tear,st.p,mix,st.fx,st.roll,true);
+    c.style.opacity=Math.min(1,a);c.style.transform=`translate3d(${x}px,${y}px,${z}px)`;});
+  // the soft shadow of the solid card, just behind it, falls toward the ghost
+  shd.style.opacity=st.sh[2];shd.style.transform=`translate3d(${st.sh[0]+jx}px,${st.sh[1]+jy}px,-8px)`;
+  // the solid card in front: a short burst of torn lines at the snap, then it settles
+  g=cv.getContext('2d');g.clearRect(0,0,W2,H2);cv.style.transform=`translate3d(${jx}px,${jy}px,${st.cz||0}px)`;cv.style.filter=st.dim?`brightness(${1-st.dim})`:'';
+  const ds=t-SN-0.12,burst=ds>=0&&ds<0.17?1:0;
+  if(RD&&st.hf>0.01){layer(BASE,0,0,1,Math.max(0,1-st.hf*1.15),'source-over',st.tear*st.hf,st.p,fr);ghostR(0,0,1,Math.min(1,st.hf*1.1),fr,st.tear,st.p,st.fx,st.roll);}
+  else solid(0,0,1,st.h+(burst?0.7:0),fr,burst?9:st.tear*st.h*0.5,burst?0.3:st.p*0.5);
+  // 5 and 6: the ghost shows through the solid card as a faint hologram, at the place it is seen behind it
+  if(OVL&&st.G[0]&&st.G[0][3]>0.01){const cr=cv.getBoundingClientRect(),gr=GC[0].getBoundingClientRect(),u=cr.width/384;
+    const dx=((gr.left+gr.right)-(cr.left+cr.right))/2/u,dy=((gr.top+gr.bottom)-(cr.top+cr.bottom))/2/u,gs=gr.width/cr.width*GP,a=st.G[0][3]*st.h*st.h;   // fades out with the snap, so it never lightens the card
+    const gg=g;g=OVx;g.clearRect(0,0,W2,H2);ghostS(dx,dy,gs,1,fr+3,st.tear,st.p,0,st.fx,st.roll,false);
+    g.globalCompositeOperation='destination-in';g.drawImage(BASE,0,0);g.globalCompositeOperation='source-over';g=gg;
+    g.globalCompositeOperation='screen';g.globalAlpha=0.42*a;g.drawImage(OVc,0,0);g.globalAlpha=0.22*st.h*a;g.drawImage(LSCAN,0,0);
+    g.globalAlpha=1;g.globalCompositeOperation='source-over';}
+  // badge: a teal and a magenta copy close onto the slot, then the real badge settles
+  const bk=eio((t-SN-0.05)/0.45),bo=bk>0?1-cl((t-SN-0.55)/0.25):0;
+  if(bo>0.01){const sp=18*(1-bk),r=BW*2*(1.4-0.4*bk);for(const [c,dx] of [[BT,-sp],[BM,sp]]){g.globalAlpha=0.75*bo;g.globalCompositeOperation='screen';g.drawImage(c,BX*2+dx*2-r/2,BY*2-r/2,r,r);}g.globalAlpha=1;g.globalCompositeOperation='source-over';}
+  const k=ease((t-BADGE)/0.4),o=k*(1-cl((t-LOOP+0.3)/0.3));fin.style.opacity=o;fin.style.transform=`translateZ(1px) scale(${0.85+0.15*k})`;}
+function start(){
+  if(RM){draw(LOOP-0.5);return;}
+  if(MANUAL){draw(T0);return;}
+  const t00=performance.now()-T0*1000;let last=-1;
+  const tick=now=>{const t=((now-t00)/1000)%LOOP;const f=Math.floor(t*24);if(f!==last){last=f;draw(t);}requestAnimationFrame(tick);};requestAnimationFrame(tick);}
+}
+</script></body></html>
