@@ -4,7 +4,7 @@ const { open } = require("../lib.js");
 const { PROFILES, onboard } = require("../friends.js");
 const nf = PROFILES.find(p => p.name === "new-friend");
 let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fail++; };
-const RULE = "Under 18, the app sets your target at maintenance because you are still growing.";
+const RULE = "Under 18, the app never sets your target under maintenance, because you are still growing.";
 const base = { weight: "60", height: "168", gender: "male", activity: "some", days: 3, mins: 60, exp: "1to3", nutri: "auto" };
 const m10 = v => Math.round(v / 10) * 10;
 const me = async (s, fn) => {
