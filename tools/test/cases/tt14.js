@@ -57,7 +57,7 @@ const wait = h => h.page.waitForFunction(() => window.GN_TT && !/Loading…/.tes
   // Work part: no rounds across different workouts, no kg x reps
   await h.page.evaluate(() => location.hash = '#progress/tt'); await h.page.waitForTimeout(500);
   const work = await h.ev(`$("view").innerText`);
-  check('Progress › Work shows sessions, week streak and work minutes', /Sessions this week/.test(work) && /Week streak/.test(work) && /Work minutes a week/i.test(work), work.slice(0, 200));
+  check('Progress › Work shows sessions, the week run (from 2) or lifetime sessions, and work minutes', /Sessions this week/.test(work) && /Weeks in a row|Sessions\n/.test(work) && /Work minutes a week/i.test(work), work.slice(0, 200));
   check('Work part has no kg × reps, strain, calories or heart rate', !/tonnage|kg ×|volume load|strain|calorie|heart rate|VO2/i.test(work));
   check('no page errors on Conditioning', !h.errs.length, h.errs);
   await h.browser.close();

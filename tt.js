@@ -522,6 +522,7 @@ window.GN_TT = A => {
     if (!grindSet()) return grindSetup();
     const all = grinds(), mon = monOf(today0()), W = [...Array(8)].map((_, i) => { const a = dAdd(mon, (i - 7) * 7), b = dAdd(a, 7), xs = all.filter(x => x.d >= iso(a) && x.d < iso(b));
       return { a, n: xs.length, wm: xs.reduce((t, x) => t + (num(x.wm) || x.min), 0), load: xs.reduce((t, x) => t + x.min * ({ easy: 3, mod: 5, hard: 8 }[x.eff] || 5), 0) }; });
+    // Attendance and Nudges 4.1: the run of weeks shows from 2 and goes quiet when it ends (lifetime sessions instead); none under 18 or in calm mode
     let streak = 0; for (let i = 7; i >= 0; i--) { if (W[i].n) streak++; else if (i < 7) break; }
     const bars = (k, lab, f) => { const top = Math.max(1, ...W.map(w => w[k])); return `<div class="cdwk tt-bars" role="img" aria-label="${lab}, last 8 weeks: ${W.map(w => w[k]).join(", ")}">${W.map((w, i) => `<span class="${i === 7 ? "now" : ""}"><i style="height:${Math.max(3, w[k] / top * 100)}%"></i><em>${i === 7 ? "Now" : w.a.getDate() + "/" + (w.a.getMonth() + 1)}</em></span>`).join("")}</div>`; };
     const wksData = W.filter(w => w.n).length;
@@ -536,7 +537,7 @@ window.GN_TT = A => {
     const rp = Object.values(ids).filter(xs => xs.length >= 2).map(xs => { const f = xs[0], score = x => x.fmt === "amrap" ? (x.rounds || 0) * 100 + (x.reps || 0) : x.time ? -x.time : x.done || 0, b = xs.reduce((a, x) => score(x) > score(a) ? x : a, xs[0]);
       const txt = x => x.fmt === "amrap" ? `${x.rounds || 0} rounds + ${x.reps || 0} reps` : x.time ? mmss(x.time) : `${x.done || 0} of ${x.plan} rounds`;
       return `<li><b>${esc(FMT[f.fmt])}: ${esc((f.st || []).map(z => (MV[z[0]] || [z[0]])[0]).join(", "))}</b><span>${xs.length} times. Best ${txt(b)} on ${esc(fmtDate(day0(b.d)))}.</span></li>`; }).join("");
-    return `${card("", `<h2>Work</h2><div class="kpis"><div class="kpi"><div class="v">${W[7].n}</div><div class="l">Sessions this week</div></div><div class="kpi"><div class="v">${streak}</div><div class="l">Week streak</div></div><div class="kpi"><div class="v">${W[7].wm}</div><div class="l">Work min this week</div></div></div>
+    return `${card("", `<h2>Work</h2><div class="kpis"><div class="kpi"><div class="v">${W[7].n}</div><div class="l">Sessions this week</div></div>${streak >= 2 && !A.runOff() ? `<div class="kpi"><div class="v">${streak}</div><div class="l">Weeks in a row</div></div>` : `<div class="kpi"><div class="v">${all.length}</div><div class="l">Sessions</div></div>`}<div class="kpi"><div class="v">${W[7].wm}</div><div class="l">Work min this week</div></div></div>
         <h3 class="tt-h3">Work minutes a week</h3>${bars("wm", "Work minutes")}<p class="hint">Work minutes from the timer, or the class minutes. They count half toward a cardio plan (in full in your first 12 weeks if you are new to cardio).</p>
         ${wksData >= 3 ? `<h3 class="tt-h3">Weekly load</h3>${bars("load", "Weekly load")}<p class="hint">Minutes × effort (Easy 3, Moderate 5, Hard 8), summed per week. One session tells little; the weekly sums show your training.</p>` : `<p class="hint">Your weekly load (minutes × effort) shows after 3 weeks with sessions.</p>`}`)}
       ${card("", `<h2>Benchmarks</h2>${bl ? `<ul class="tt-list">${bl}</ul>` : `<p class="sub">No benchmark yet. One comes after Foundations: the first go is practice, the second sets your baseline, then a retest every 6 to 8 weeks.</p>`}`)}
@@ -652,7 +653,7 @@ window.GN_TT = A => {
     const doneRuns = runs().filter(x => x.d === t), lift = td && td.lift, hrs = at => at ? (Date.now() - new Date(at)) / 36e5 : 99;
     // H1: the second session of a two-session day starts under 6 h after the first: a hard run turns easy (silently); heavy legs give way to upper body
     const liftAt = lift && lift.done ? lift.rows.map(x => x.at).filter(x => x && x.startsWith(t)).sort().pop() : "", runShort = hrs(liftAt) < 6;
-    const hardRunAt = cRows().filter(r => r[0] === t && r[1] === "Run" && r[6] && (r[3] === "hard" || /Tempo|Interval|Race|Time trial/.test(more(r).k || ""))).map(r => { const [h, m] = String(r[6]).split(":").map(Number); return new Date(day0(t).getTime() + ((h || 0) * 60 + (m || 0) + (r[10] ? 0 : num(r[2]) || 0)) * 6e4); }).sort((x, y) => y - x)[0];   // column G: the time the run was logged (its end) for runs logged here, the start for the cardio form
+    const hardRunAt = cRows().filter(r => r[0] === t && r[1] === "Run" && r[6] && (r[3] === "hard" || /Tempo|Interval|Race|Time trial/.test(more(r).k || ""))).map(r => { const mn = A.tMin(r[6]) || 0, h = Math.floor(mn / 60), m = mn % 60; return new Date(day0(t).getTime() + ((h || 0) * 60 + (m || 0) + (r[10] ? 0 : num(r[2]) || 0)) * 6e4); }).sort((x, y) => y - x)[0];   // column G: the time the run was logged (its end) for runs logged here, the start for the cardio form
     const liftShort = lift && lift.legs && !lift.done && hardRunAt && (Date.now() - hardRunAt) / 36e5 < 6;
     const runP = (td ? td.runs.filter(x => !x.done) : []).map(p => runShort && p.hard ? Object.assign({}, p, { kind: "Easy", hard: false, short: 1 }) : p);
     const liftFirst = ir.prio !== "run", items = [];
