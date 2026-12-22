@@ -15,9 +15,12 @@ const wr = h => h.writes.map(w => { try { return JSON.parse(w); } catch (_) { re
   check('04:00 auto-apply after the deload week writes no DELOAD for week 10', !w.some(x => /=DELOAD$/.test(x)), w);
   check('the suggestion for every group after the deload week is HOLD (outline and Accept all read it)', await h.ev(`reviewGroups().map((_, k) => sugOf(9, k)).every(s => /^HOLD/.test(s))`), await h.ev(`reviewGroups().map((_, k) => sugOf(9, k))`));
   await h.page.waitForTimeout(300);
-  await h.ev(`(() => { pWeek = 9; render(); const b = document.querySelector('[data-act=acceptall]'); if (b) b.click(); return 1; })()`); await h.page.waitForTimeout(600);
-  w = wr(h);
-  check('"Accept all" on the deload week review writes no DELOAD', !w.some(x => /=DELOAD$/.test(x)), w);
+  const n0 = h.writes.length;
+  await h.ev(`location.hash = "#progress/review"; 1`); await h.page.waitForTimeout(300); await h.ev(`pWeek = 9; render(); 1`); await h.page.waitForTimeout(400);
+  check('"Accept all" button is on the review page', await h.ev(`!!document.querySelector('[data-act=acceptall]')`));
+  await h.page.evaluate(() => document.querySelector('[data-act=acceptall]').click()); await h.page.waitForTimeout(600);
+  w = wr({ writes: h.writes.slice(n0) }).filter(x => /Weekly Review/.test(x));
+  check('"Accept all" on the deload week review writes HOLD, no DELOAD', w.length === 4 && !w.some(x => /=DELOAD$/.test(x)), w);
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // a deload week the person accepted in the review (R7, week 6): its lower numbers must not turn into CUT for week 7
   h = await ready(await open({ now: '2027-01-25T05:00:00', hash: '#today', token: true, settings: { deloadW: [6] }, mut: D => { D.log.forEach(r => { if (r[0] === '6') fill(r); }); while (D.review.length < 8) D.review.push([]); const r = D.review[6]; while (r.length < 70) r.push(''); r[0] = '6'; [53, 58, 63, 65].forEach(c => { r[c] = 'CUT'; }); } })); await h.page.waitForTimeout(800);
@@ -27,5 +30,10 @@ const wr = h => h.writes.map(w => { try { return JSON.parse(w); } catch (_) { re
   // joint pain 6+ in the deload week still cuts the muscle groups
   h = await ready(await open({ now: '2027-02-15T05:00:00', hash: '#today', token: true, mut: D => { mut(D); D.review[9][22] = '7'; } })); await h.page.waitForTimeout(800);
   check('joint pain 6+ in the deload week: the 3 muscle groups and Everything else still get CUT', await h.ev(`reviewGroups().map((_, k) => sugOf(9, k)).filter(s => s === "CUT").length`) === 4, await h.ev(`reviewGroups().map((_, k) => sugOf(9, k))`));
+  await h.browser.close();
+  // a group set to DELOAD in the week 5 review = a Chest deload in week 6: its review must not CUT Chest for week 7
+  h = await ready(await open({ now: '2027-01-25T05:00:00', hash: '#today', token: true, mut: D => { D.log.forEach(r => { if (r[0] === '6') fill(r); }); while (D.review.length < 8) D.review.push([]); [5, 6].forEach(k => { const r = D.review[k]; while (r.length < 70) r.push(''); r[0] = String(k); }); D.review[5][54] = 'DELOAD'; D.review[6][53] = 'CUT'; D.review[6][58] = 'CUT'; } })); await h.page.waitForTimeout(800);
+  w = wr(h);
+  check('a group deloaded from the review buttons gets HOLD after it, other groups keep their CUT', w.includes("'Weekly Review'!BC13=HOLD") && w.includes("'Weekly Review'!BH13=CUT"), w);
   await h.browser.close();
 })();

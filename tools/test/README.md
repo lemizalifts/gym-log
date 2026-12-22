@@ -66,6 +66,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | phone-layout-switch | D0 option A: on a PC, Me > Look and feel > "Layout on this computer" keeps the phone layout (kept on that computer only, survives a reload); no row on a phone |
 | setup-steps | D27 = L2: the sheet setup wait lists the real steps (current one spins, finished ones ticked, real % on the plan step); updates in place; an error shows Try again |
 | review-auto-apply | D20: a Sunday review not done by 04:00 on the first day of the next block week gets the suggestions for groups with no decision; once; decisions kept; untrained weeks skipped; the review says so |
+| review-deload-week | the review of a deload week (sheet "Deload week", an accepted R7 week, or a group set to DELOAD): HOLD, never a second DELOAD; CUT only for joint pain 6+ (Recovery 23.1) |
 | meet-links | D34: SBD links to the British Powerlifting, BDFPA and IPF calendars (new tab, no referrer) while no meet is set; a typed meet keeps date, name and federation; card shows name · federation and the countdown; empty federation removed |
 | d36-review-web | D36: PC Today on a rest day: greeting headline above the practice card, privacy note at the bottom, review card beside the plan card with Continue in its header, logo in the side bar; phone unchanged |
 | d37-review-cards | D37: the 14 review cards (RI1-RI14) under the Sunday review from real data: numbers, saved reason for an open day and focus, focus on Today, month review on the last Sunday, PC 2 columns, no-data lines |
