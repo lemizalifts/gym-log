@@ -8897,12 +8897,12 @@ function plMeet() {
 /* U5: this week's set of the block worked back from the meet (12 weeks with no date), 5% lighter in a taken lighter week.
    Progress › SBD and Train both read it, so they show one number */
 // a week of the meet plan after a miss: the date does not move, so the step stays and only the load comes down
-function strMeetWk(o, n, pk) {
-  const now = +monOf(today0()), x = strPast(o.key).pop(), w = pk.b === "tap" ? pk : Object.assign({}, pk, { kg: pk.kg + strUp(o.key) }); if (!x || now - x.m > strFar) return w;
-  const was = plPeak(x.mx > 0 ? Object.assign({}, o, { e1: x.mx }) : o, n + Math.round((now - x.m) / (7 * dayMs))).W[0]; return strUnder(w, strCap(x, was.kg, was.reps));
+function strMeetWk(o, pk) {
+  const end = +plMeet().date, now = +monOf(today0()), w = pk.b === "tap" ? pk : Object.assign({}, pk, { kg: pk.kg + strUp(o.key) });
+  return strUnder(w, strPast(o.key).filter(x => now - x.m <= strFar).reduce((cap, x) => { const was = plPeak(x.mx > 0 ? Object.assign({}, o, { e1: x.mx }) : o, Math.ceil(Math.round((end - x.t) / dayMs) / 7)).W[0]; return strNext(cap, x, was.kg, was.reps); }, 0));
 }
 function plThisWk(o0, n) { const done = strWeekRow(o0.key), mx = done && num(done[3]), o = mx > 0 ? Object.assign({}, o0, { e1: mx }) : o0;   // a lift trained this week keeps the max it was planned from
-  const pk = plMeet() && !strNew() ? plPeak(o, n).W[0] : null, w = !pk ? strWave(o.key, o.e1) : strMeetWk(o, n, pk), e = plEase(o, Math.floor(dailyIndexFor(today0()) / 7)); return e < 1 ? Object.assign({}, w, { kg: plN25(w.kg * e), eased: true }) : w; }
+  const pk = plMeet() && !strNew() ? plPeak(o, n).W[0] : null, w = !pk ? strWave(o.key, o.e1) : strMeetWk(o, pk), e = plEase(o, Math.floor(dailyIndexFor(today0()) / 7)); return e < 1 ? Object.assign({}, w, { kg: plN25(w.kg * e), eased: true }) : w; }
 
 /* Powerlifting section, part 3: meet day. Picked by Kyle in the powerlifting lab, 15-16 Dec 2026:
    attempt plan by meet style with a make chance (WS1), work back from a goal total (WS3), warm-up room as a rail moved by
@@ -11300,31 +11300,35 @@ const strWeekRow = key => strOfWeek(key)[0] || null;
    Under 1 year of lifting, or under 18: sets of 8 at 70%, no heavy singles. */
 const STR_WAVE = [[85, 5, "heavy fives"], [90, 3, "heavy triples"], [93, 2, "heavy doubles"], [80, 3, "light week"]];
 const strNew = () => u18() || expLevel() === "new";
-// the days before today the lift was trained: in this section, or in the Log for someone who does not use it. S = [kg, reps] of each set
+// the days before today the lift was trained: in this section, or in the Log (log: 1) for someone who does not use it. S = [kg, reps] of each set; rows of one day are one day
 function strPast(key) {
-  const L = strShown() ? strLive().filter(r => strKey(r[1]) === key).map(r => ({ t: +parseDay(r[0]), f: r[4], mx: num(r[3]), S: strSets(r).filter(z => z.reps !== "").map(z => [num(z.load), +z.reps]) }))
-    : vrows().filter(y => loggedSets(y) && (compOf(vMeta[keyOf(y)] ? vMeta[keyOf(y)].parent : y.plain) || [])[0] === key).map(y => ({ t: +dateForIndex(dIndexOf(y)), f: "", mx: 0, S: y.s.filter(z => z.reps !== "").map(z => [num(sLoad(y, z)), +z.reps]) }));
-  return L.map(x => Object.assign(x, { m: +monOf(new Date(x.t)) })).filter(x => x.t < +today0()).sort((a, b) => a.t - b.t);
+  const L = strShown() ? strLive().filter(r => strKey(r[1]) === key).map(r => ({ t: +parseDay(r[0]), f: r[4] || "", mx: num(r[3]) || 0, S: strSets(r).filter(z => z.reps !== "").map(z => [num(z.load), +z.reps]) }))
+    : vrows().filter(y => loggedSets(y) && (compOf(vMeta[keyOf(y)] ? vMeta[keyOf(y)].parent : y.plain) || [])[0] === key).map(y => ({ t: +dateForIndex(dIndexOf(y)), f: "", mx: 0, log: 1, S: y.s.filter(z => z.reps !== "").map(z => [num(sLoad(y, z)), +z.reps]) }));
+  const by = {}; L.filter(x => x.t < +today0()).forEach(x => { const b = by[x.t]; if (!b) by[x.t] = x; else { b.S = b.S.concat(x.S); b.mx = b.mx || x.mx; b.f = b.f === "Missed" ? b.f : x.f || b.f; } });
+  return Object.values(by).sort((a, b) => a.t - b.t).map(x => Object.assign(x, { m: +monOf(new Date(x.t)) }));
 }
 const strFar = 22 * dayMs, strUp = key => { const now = +monOf(today0()), p = strPast(key).filter(x => x.m < now).pop(); return p && p.f === "Easy" && now - p.m <= strFar ? 2.5 : 0; };   // the last top set felt easy
 /* The most to put on the bar after day x, or 0 when its top set went up. A miss = 0 reps on the heaviest load of the day, or fewer reps than
-   planned (kg, reps) at the planned load. The next top set is then at least 5% lighter (App Feature Evidence 5.6 rule 6, Recovery 13.7: 5-10%).
-   A heavier set than planned with fewer reps is a choice, and a missed back-off says nothing about the top set. */
+   planned (kg, reps) near the planned load. The next top set is then at least 5% lighter (App Feature Evidence 5.6 rule 6, Recovery 13.7: 5-10%).
+   A heavier set than planned with fewer reps is a choice, and a missed back-off says nothing about the top set. In the Log the plan was another one, so only 0 reps count. */
 function strCap(x, kg, reps) {
-  const made = Math.max(0, ...x.S.filter(z => z[1] >= 1).map(z => z[0])), bad = x.S.filter(z => !(z[1] >= 1) && z[0] > made).map(z => z[0]), top = x.S[0];
-  if (top && top[1] >= 1 && (top[1] < reps && top[0] <= kg + 2.5 || x.f === "Missed" && !bad.length) && !x.S.some(z => z[0] >= top[0] && z[1] >= reps)) bad.push(top[0]);
+  const top = x.S.filter(z => z[1] >= 1).sort((a, b) => b[0] - a[0] || b[1] - a[1])[0] || [0, 0], bad = x.S.filter(z => !(z[1] >= 1) && z[0] > top[0]).map(z => z[0]);
+  if (!x.log && top[0] >= kg * 0.9 && top[1] < reps && (top[0] <= kg + 2.5 || x.f === "Missed" && !bad.length)) bad.push(top[0]);
   return bad.length ? Math.floor(Math.min(...bad) * 0.95 / 2.5) * 2.5 : 0;
 }
+// the cap after one more day: a light day (under 90% of what was planned) says nothing, so an older miss still counts
+const strNext = (cap, x, kg, reps) => { const k = cap ? Math.min(kg, cap) : kg; return strCap(x, k, reps) || (Math.max(0, ...x.S.map(z => z[0])) >= k * 0.9 ? 0 : cap); };
 const strUnder = (w, cap) => cap > 0 && w.kg > cap ? Object.assign({}, w, { kg: cap, miss: true }) : w;
 function strWave(key, max) {
-  const now = +monOf(today0()), P = strPast(key), last = P[P.length - 1], near = last && now - last.m <= strFar, up = strUp(key);
-  if (strNew()) return strUnder({ b: "new", pct: 70, reps: 8, sets: 3, kg: plN25(max * 0.7) + up, of: 70 }, near ? strCap(last, plN25((last.mx || max) * 0.7), 6) : 0);
+  const now = +monOf(today0()), P = strPast(key), nw = strNew(), up = strUp(key), load = (i, mx) => plN25(mx * (nw ? 70 : STR_WAVE[i][0]) / 100);
   // one step a week; a week with a miss comes again when the next step is not lighter than the load that failed
-  const load = (i, mx) => plN25(mx * STR_WAVE[i][0] / 100), wk = P.filter((x, i) => x.m < now && !(P[i + 1] && P[i + 1].m === x.m)), miss = (x, i) => strCap(x, load(i, x.mx || max), STR_WAVE[i][1]);
-  let wi = 0; wk.forEach((x, i) => { if (i && x.m - wk[i - 1].m > strFar) wi = 0; const c = miss(x, wi), nx = (wi + 1) % 4; x.cap = c; if (!c || load(nx, max) <= c) wi = nx; });
-  if (!near) wi = 0;
-  const [pct, reps] = STR_WAVE[wi];
-  return strUnder({ b: "wave", wi, pct, reps, sets: 3, kg: load(wi, max) + up, of: pct }, !near ? 0 : last.m < now ? last.cap : miss(last, wi));
+  let wi = 0, cap = 0; P.forEach((x, i) => {
+    if (i && x.m - P[i - 1].m > strFar) wi = cap = 0;
+    cap = strNext(cap, x, load(wi, x.mx || max), nw ? 6 : STR_WAVE[wi][1]);
+    const nx = (wi + 1) % 4; if (x.m < now && !(P[i + 1] && P[i + 1].m === x.m) && (!cap || load(nx, max) <= cap)) wi = nx; });
+  if (!P.length || now - P[P.length - 1].m > strFar) wi = cap = 0;
+  if (nw) return strUnder({ b: "new", pct: 70, reps: 8, sets: 3, kg: load(0, max) + up, of: 70 }, cap);
+  const [pct, reps] = STR_WAVE[wi]; return strUnder({ b: "wave", wi, pct, reps, sets: 3, kg: load(wi, max) + up, of: pct }, cap);
 }
 /* The sets of one strength day, for Train and Progress › SBD, so both show the same numbers. w = the week from plThisWk or strWave.
    A deload in the muscle plan keeps one set, never heavier than the week's own. The last 2 days before a meet have no sets. */
@@ -11360,7 +11364,7 @@ async function loadStr1() {
 let strApi = null;
 const strLoad = () => strApi || Date.now() - ttFail < 1e4 ? Promise.resolve() : strLoad.p || (strLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "str.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_STR_V)) { strLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { strApi = window.GN_STR({ $, D: () => D, CV, LOAD_MAX, PL_NAME, PL_KEYS, PRACTICE: () => PRACTICE, STR_HEAD, STR_KEY, STR_MAX, STR_WAVE, api, compBest, cvSid, dailyIndexFor, dataSafe, didLand: data => landed.push({ data, t: Date.now() }), esc, fmtDate, haptic, isDsk, isoDay, layoutLocked, loadStr, ls, num, parseDay,
-    plCfg, plGoal, plKg, plMeet, plN25, plNext, plThisWk, recRules, render, restFor, saveSettings, setE1, sbdNow, strAll, strDay, strPend, strPut, strRead, syncBadge, setPlLift: k => { plLift = k; }, settings, strLive, strNew, strOfWeek, strSets, strWave, hhmm, today0, trEmptyHeader, wUnit, plData }); ttFail = 0; } catch (e) { console.error(e); strLoad.p = null; ttFail = Date.now(); } res(); if (route === "train" && strOwn()) render(); };
+    plCfg, plGoal, plKg, plMeet, plN25, plNext, plThisWk, recRules, render, restFor, saveSettings, setE1, sbdNow, strAll, strCap, strDay, strPend, strPut, strRead, syncBadge, setPlLift: k => { plLift = k; }, settings, strLive, strNew, strOfWeek, strSets, strWave, hhmm, today0, trEmptyHeader, wUnit, plData }); ttFail = 0; } catch (e) { console.error(e); strLoad.p = null; ttFail = Date.now(); } res(); if (route === "train" && strOwn()) render(); };
   s.onerror = () => { strLoad.p = null; ttFail = Date.now(); s.remove(); res(); if (route === "train" && strOwn()) render(); }; document.head.append(s); }));
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-strgo]"); if (!b) return; settings.trMode = "str"; saveSettings(); strLoad().then(() => { if (strApi) strApi.add(b.dataset.strgo); location.hash = "#train"; render(); scrollTo(0, 0); }); });   // Progress › SBD: "Train bench on Strength"
 /* AF19 evidence labels, AF87 invite and AF93 shout-out live in fr.js, loaded on first use (app.js gzip budget) */
