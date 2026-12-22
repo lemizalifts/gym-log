@@ -1006,6 +1006,27 @@ addEventListener("resize", () => { if (guideOn) guideShow(); });
    once and then shown with class "on". When one opens it gets role="dialog", aria-modal and its title as its name, and focus
    moves to its first button; Tab and Shift+Tab go round inside it; Escape presses its close button; when it closes, focus
    goes back to the button that opened it. A closed sheet waits below the screen, so it is inert: Tab cannot stop in it. */
+/* Narrow screens (a phone at 150-200% zoom is 195-260 px wide; Larger text makes 320 px act like 256): a page title
+   never breaks inside a word, so its size steps down until every word fits on its line (to 18 px, then the buttons
+   beside it move under it); a wide table
+   scrolls sideways inside its card instead of being cut off (WCAG 1.4.10; a11y hunt 22 Dec). */
+let fitQ = 0;
+function fitNarrow() {
+  fitQ = 0; const h = document.querySelector("#top h1");
+  if (h) { h.style.fontSize = ""; const words = () => { const out = [], w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT); let n;
+      while ((n = w.nextNode())) for (const m of n.textContent.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); out.push(r); } return out; };
+    const broken = () => words().some(r => new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1);
+    const row = h.closest(".tr"); if (row) row.classList.remove("trwrap");
+    const shrink = min => { for (let px = parseFloat(getComputedStyle(h).fontSize); px > min && broken(); ) { px = Math.max(min, px - 1); h.style.fontSize = px + "px"; } };
+    shrink(18);   // still too long at 18 px: the buttons beside the title move under it, and the title gets the whole width
+    if (broken() && row) { row.classList.add("trwrap"); h.style.fontSize = ""; shrink(14); } }
+  const edge = t => { for (let x = t.parentElement; x && x !== document.body; x = x.parentElement) { const o = getComputedStyle(x).overflowX; if (o !== "visible") return x.getBoundingClientRect().right; } return innerWidth; };
+  document.querySelectorAll("#view table").forEach(t => { if (!t.getClientRects().length) return; t.classList.toggle("tscroll", t.classList.contains("tscroll") ? t.scrollWidth > t.clientWidth + 1 : t.getBoundingClientRect().right > edge(t) + 1); });
+}
+const fitSoon = () => { if (!fitQ) fitQ = requestAnimationFrame(fitNarrow); };
+for (const id of ["top", "view"]) { const e = $(id); if (e) new MutationObserver(fitSoon).observe(e, { childList: true, subtree: id === "top", characterData: id === "top" }); }   // app.js loads last in the body, so both exist
+addEventListener("resize", fitSoon); document.fonts?.addEventListener?.("loadingdone", fitSoon);   // a title font that loads late is wider
+
 const sheetTop = () => [...document.querySelectorAll(".sheet.on")].pop();
 const sheetOpener = new WeakMap();
 new MutationObserver(ms => { for (const m of ms) {
@@ -1015,7 +1036,7 @@ new MutationObserver(ms => { for (const m of ms) {
   s.inert = !on;
   if (!on) { const o = sheetOpener.get(s); sheetOpener.delete(s); if (!was || !o || sheetTop() || !(document.activeElement === document.body || s.contains(document.activeElement))) continue;
     // the page may have drawn the opener again while the sheet was open: then the new button with the same id or action
-    (o.el.isConnected ? o.el : o.key && document.querySelector(o.key))?.focus({ preventScroll: true }); continue; }
+    const back = o.el.isConnected ? o.el : o.key ? document.querySelector(o.key) : null; if (back) back.focus({ preventScroll: true }); continue; }
   s.setAttribute("role", "dialog"); s.setAttribute("aria-modal", "true");
   const hd = s.querySelector(".sheethead h2"); if (hd) { hd.id = hd.id || s.id + "H"; s.setAttribute("aria-labelledby", hd.id); }
   const a = document.activeElement; if (a && a !== document.body && !s.contains(a)) sheetOpener.set(s, { el: a, key: a.id ? "#" + CSS.escape(a.id) : a.dataset.act ? `#app [data-act="${CSS.escape(a.dataset.act)}"]` : "" });
@@ -2942,7 +2963,7 @@ function card(x, i) {
   const loadVal = (r3own && loggedSets(x) === 1 && !isTA(x) ? fmtKg(co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : (x.last.split(" kg")[0] || (sw0 ? fmtKg(sw0) : "")));
   const wu = warmup(x, num(loadVal)), uni = isUni(x);
   let h = `<section class="card ${done ? "done" : ""}" data-i="${i}">
-  <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "Modifiers"} for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : `<span aria-hidden="true">＋ </span>Modifiers`}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
+  <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "Modifiers"} for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : `<span aria-hidden="true" style="margin-right:.3em">＋</span>Modifiers`}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) ? "" : "No previous session yet")(prevDone(x)))}</div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
   ${lastNote(x)}${lastVoice(x)}${ttStep(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${fmtRir(co.t)}${sw0 ? `. Your plan file says ${esc(fmtKg(sw0))} kg` : ""} ${evChip(co, x)}` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>${evChip(co, x)}${topLine(x, co)}${ntLine(x)}`}</div>
