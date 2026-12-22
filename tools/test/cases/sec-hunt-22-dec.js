@@ -20,7 +20,7 @@ const bad = s => /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s);
   h.state.mode = "ok";
   const sent = [];
   await p.route(/sheets\.googleapis\.com/, r => {
-    if (r.request().method() === "GET") return r.abort();
+    if (r.request().method() === "GET") return r.fallback();   // lib.js answers the row check, and no other read
     const body = r.request().postData() || "", j = JSON.parse(body), cells = (j.data || []).flatMap(d => (d.values || []).flat()).map(String);
     if (cells.some(c => c.length > 50000)) return r.fulfill({ status: 400, contentType: "application/json", body: '{"error":{"message":"Your input contains more than the maximum of 50000 characters in a single cell."}}' });
     sent.push(body); r.fulfill({ status: 200, contentType: "application/json", body: "{}" });
