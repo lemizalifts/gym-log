@@ -492,6 +492,9 @@ const wUnit = () => ["lb", "st"].includes(settings.units?.w) ? settings.units.w 
    lb or st value is saved as kg. Charts use lb for st users (a stones axis is hard to read). */
 const bwNum = kg => wUnit() === "kg" ? kg : kg / LB;
 const bwKg = v => { const t = String(v ?? "").trim().replace(",", ".").replace(/\s*kg$/i, ""); return /^\d{1,3}(\.\d+)?$/.test(t) && +t >= 20 && +t <= 400 ? +t : null; };   // a body weight in kg from the sheet, or null when it cannot be one
+// the sheet's 7-day average (Daily J) is built from raw weigh-ins: when a 9999 or -5 kg weigh-in sits in that week, average the good ones instead
+const wAvg = k => { let bad = false, n = 0, t = 0; for (let j = Math.max(0, k - 6); j <= k; j++) { const r = dval(j, "I"), v = bwKg(r); if (v != null) { n++; t += v; } else if (String(r ?? "").trim() !== "") bad = true; }
+  return bad ? (n ? t / n : null) : bwKg(dval(k, "J")); };
 const bwU = () => wUnit() === "kg" ? "kg" : "lb";
 const bwTxt = kg => kg == null || isNaN(kg) ? "–" : wUnit() === "st" ? (([a, b]) => `${a} st ${b} lb`)(kgToStLb(kg)) : wUnit() === "lb" ? Math.round(kg / LB * 10) / 10 + " lb" : Math.round(kg * 10) / 10 + " kg";
 // Me › Weight today box: shown and typed in the person's unit ("12 st 4" for st), returned in kg
@@ -1287,7 +1290,7 @@ const moGhost = i => i < 2 || moAny(i - 1) || !moAny(i - 2) || ls.get("gl.moGhos
   `<div class="mo-ghost" role="status"><span>Yesterday has no check-in.</span><button type="button" class="btn sm alt" data-act="dprev">Fill</button><button type="button" class="iconbtn" data-act="moghostx" aria-label="Hide this">✕</button></div>`;
 /* TY13: beside the weight, a small arrow turned to the angle of the 2-week trend (least squares over the weigh-ins) */
 function moWtArrow(i) {
-  const pts = []; for (let j = Math.max(0, i - 13); j <= i; j++) { const v = num(dval(j, "I")); if (v != null) pts.push([j, v]); }
+  const pts = []; for (let j = Math.max(0, i - 13); j <= i; j++) { const v = bwKg(dval(j, "I")); if (v != null) pts.push([j, v]); }   // a 9999 or -5 kg weigh-in does not swing the arrow
   if (pts.length < 4 || pts[pts.length - 1][0] - pts[0][0] < 7) return "";
   const n = pts.length, mx = pts.reduce((a, q) => a + q[0], 0) / n, my = pts.reduce((a, q) => a + q[1], 0) / n;
   const wk = 7 * pts.reduce((a, q) => a + (q[0] - mx) * (q[1] - my), 0) / pts.reduce((a, q) => a + (q[0] - mx) ** 2, 0), r = Math.round(wk * 10) / 10;
@@ -3600,7 +3603,7 @@ function maintSug(w) {
   const i = rvEndIdx(w); if (i < 25) return null;
   // in a deficit for 21 days: logged calories under maintenance on average, or the 7-day weight average is lower than 21 days ago
   const np = nutriPlan(), ks = []; for (let k = i - 20; k <= i; k++) { const v = num(dval(k, "K")); if (v != null) ks.push(v); }
-  const wNow = num(dval(i, "J")), wOld = num(dval(i - 21, "J"));
+  const wNow = wAvg(i), wOld = wAvg(i - 21);
   const def = np && ks.length >= 10 ? ks.reduce((a, v) => a + v, 0) / ks.length < np.maint - 100 : wNow != null && wOld != null && wNow < wOld;
   if (!def) return null;
   const two = f => f(i) && f(i - 7);
@@ -7759,7 +7762,7 @@ function curve(st, bw) {
 function scoreFor(st, e1, bw) { const c = curve(st, bw); if (e1 >= c[7][0]) return 100; for (let i = 1; i < c.length; i++) if (e1 <= c[i][0]) return c[i - 1][1] + (e1 - c[i - 1][0]) / (c[i][0] - c[i - 1][0]) * (c[i][1] - c[i - 1][1]); return 100; }
 function e1For(st, s, bw) { const c = curve(st, bw); if (s >= 100) return c[7][0]; for (let i = 1; i < c.length; i++) if (s <= c[i][1]) return c[i - 1][0] + (s - c[i - 1][1]) / (c[i][1] - c[i - 1][1]) * (c[i][0] - c[i - 1][0]); return c[7][0]; }
 function bwAt(i) {
-  for (let j = Math.min(i ?? 1e9, D.daily.length - 1); j >= 0; j--) { const v = bwKg(dval(j, "J")) ?? bwKg(dval(j, "I")); if (v) return v; }   // 9999 or -5 kg weigh-ins are skipped (Progress hunt)
+  for (let j = Math.min(i ?? 1e9, D.daily.length - 1); j >= 0; j--) { const v = wAvg(j) ?? bwKg(dval(j, "I")); if (v) return v; }   // 9999 or -5 kg weigh-ins are skipped (Progress hunt)
   return num(tgt("Current bodyweight")) || num(tgt("Start bodyweight")) || 77;
 }
 /* Lift variants (1.39.0, feedback item 11, agreed 13 Dec). A variant (paused, close grip, Larsen ...) is a tag on a set, or

@@ -140,6 +140,13 @@ const go = async (h, sub) => { await h.page.evaluate(s => { location.hash = "#pr
     const bw = JSON.parse(await h.ev("JSON.stringify([bwAt(dailyIndexFor(today0())), bwNow()])"));
     check(`${tag} H8 9999 and -5 kg weigh-ins are not used as body weight`, bw.every(v => v == null || (v >= 20 && v <= 400)), bw);
     await h.browser.close();
+    // review finding on PR 432: the 2-week weight arrow and the 21-day deficit check read raw weigh-ins and the sheet's 7-day average
+    h = await open({ now: NOW, token: true, hash: "#progress", vp, mut: D => { base(D); D.daily.forEach((r, i) => { while (r.length < 12) r.push(""); if (i < 60) { r[8] = "80"; r[9] = "80"; } }); } });
+    const ar = await h.ev(`(() => { const i = 40, lab = () => (moWtArrow(i).match(/aria-label="([^"]+)"/) || [])[1]; D.daily[i][8] = "9999"; const up = lab(); D.daily[i][8] = "-5"; const dn = lab();
+      D.daily[i][9] = "68.4"; const avg = typeof wAvg === "function" ? wAvg(i) : +D.daily[i][9]; return [up, dn, avg]; })()`);
+    check(`${tag} H8 a 9999 or -5 kg weigh-in does not swing the 2-week weight arrow`, ar[0] === "2-week trend: flat" && ar[1] === "2-week trend: flat", ar);
+    check(`${tag} H8 a -5 kg weigh-in does not pull the 7-day average used for the deficit check (got ${ar[2]})`, ar[2] === 80, ar);
+    await h.browser.close();
     h = await open({ now: NOW, token: true, hash: "#train", vp, mut: D => { base(D); D.log.forEach(r => { if (+r[0] === 2 && r[2]) fill(r, "9999", [["10", "2"], ["9", "1"], ["8", "1"]]); }); } });
     const cut = await h.ev("rows.filter(x => x.week === 3 && loggedSets(x)).filter(x => { const v = r3Calc(x); return v && /cut|stop/.test(JSON.stringify(v)); }).length");
     check(`${tag} H8 a 9999 kg week before does not make week-3 lifts "cut"`, cut === 0, cut);
