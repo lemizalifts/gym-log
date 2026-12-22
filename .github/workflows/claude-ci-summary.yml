@@ -28,20 +28,26 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { ref: "${{ github.event.workflow_run.head_sha }}", path: pr, persist-credentials: false }
       - name: Collect the failed lines
+        id: f
         env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", ID: "${{ github.event.workflow_run.id }}" }
         run: |
           # A job's log can take a little while to be stored after the run ends (21 Dec: empty on the first read)
           for try in 1 2 3 4; do
             for j in $(gh api "repos/$R/actions/runs/$ID/jobs?per_page=50" --jq '.jobs[] | select(.conclusion=="failure") | .id' || true); do
-              { gh api "repos/$R/actions/jobs/$j/logs" 2>>/tmp/fetch-err.txt || true; } | sed -E 's/^[0-9TZ:.-]+ //' | grep -E -B3 -A12 '^(FAIL|not ok)\b|Error|##\[error\]' | head -200 || true
+              # 22 Dec PR 401: a newer gh refuses a log with colour codes ("the response contains terminal escape
+              # sequences"), so all 8 fetches failed. curl reads it (-L: the log is behind a redirect; curl does not
+              # send the token to the second host); sed takes the colour codes out.
+              { curl -sSfL --max-time 60 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$R/actions/jobs/$j/logs" 2>>/tmp/fetch-err.txt || true; } | sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g; s/^[0-9TZ:.-]+ //' | grep -E -B3 -A12 '^(FAIL|not ok)\b|Error|##\[error\]' | head -200 || true
             done > /tmp/fail.txt
             grep -qE '^(FAIL|not ok)' /tmp/fail.txt && break; sleep 30
           done
           wc -l /tmp/fail.txt
           # 21 Dec PR 342: fail.txt stayed empty after 4 tries; show why the log fetch failed (status lines only)
           [ -s /tmp/fetch-err.txt ] && sort -u /tmp/fetch-err.txt | head -5 | cut -c1-200
-          true
+          # No failed line could be read: stop here. Claude would only write "cause unknown", and that run costs money.
+          if [ -s /tmp/fail.txt ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "::warning::No failed line could be read from the logs; no summary is written."; fi
       - id: c
+        if: steps.f.outputs.ok == '1'
         uses: ./.github/actions/claude
         with:
           job: ci-summary
@@ -58,6 +64,7 @@ jobs:
             whether it looks like a real bug, a test that needs updating, or a timing flake. Say "guess" where you
             guess. Your last message: "done".
       - name: Post it on the pull request
+        if: steps.f.outputs.ok == '1'
         env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", PR: "${{ github.event.workflow_run.pull_requests[0].number }}", URL: "${{ github.event.workflow_run.html_url }}" }
         run: |
           [ -n "$PR" ] && [ -s /tmp/summary.md ] || exit 0
