@@ -6,8 +6,8 @@
    SEED picks the screen size, the monkey seeds and which lifters run. CI passes the PR number, so a re-run of the same PR
    repeats the same sample, and the next PR covers other lifters and seeds. A part whose tool is not on the branch yet is
    skipped with a note (monkey.js comes with PR 400, year/ with PR 424).
-   BASE_DIR: a checkout of the PR's base with this branch's tools/test copied in. A failed run is replayed there with the
-   same seed; when main fails the same way (same kinds at the same steps, or the same year-run fault), the fault is not the PR's, so it prints a warning and does not fail the PR.
+   BASE_DIR: a checkout of the PR's base with this branch's tools/test copied in. A failed run is replayed there (monkey: the
+   same saved steps; year: the same lifter); when main fails the same way (same kinds at the same steps, or the same year-run fault), the fault is not the PR's, so it prints a warning and does not fail the PR.
    Run: node tools/test/break-it.js monkey 1/3     node tools/test/break-it.js year 2/2
         SEED=440 STEPS=200 WEEKS=20 LIFTERS=4 node tools/test/break-it.js year 1/1 */
 const { spawn } = require("child_process"), fs = require("fs"), path = require("path");
@@ -46,8 +46,15 @@ const skip = why => { console.log(`::notice::break-it ${part}: skipped, ${why}`)
       let tag = r.code ? "FAIL" : "pass";
       if (r.code) { console.log(fails.slice(0, 8).join("\n") || r.out.split("\n").slice(-15).join("\n")); console.log(`  replay: AREA=${area} VP=${vp} node tools/test/monkey.js ${seed} ${STEPS}`);
         // excused only when main gives the same FAIL lines (kind, step, route and message; code line numbers left out)
-        const b = await onBase("monkey.js", [String(seed), String(STEPS)], Object.assign({}, env, { MONKEY_OUT: OUT + "/base" })), mine = fsig(r.out);
-        if (b && b.code && mine.length && mine.every(f => fsig(b.out).includes(f))) { tag = "MAIN"; console.log(`::warning::monkey ${area} seed ${seed} fails on main too: not this PR's fault, open an issue`); } else bad++; }
+        // main replays the saved steps of this run, not the seed: with the seed alone main can take other steps part-way
+        // (PR 442, seed 44646, from about step 165) and a fault that is on main too is then blamed on the PR
+        const trace = fs.readdirSync(OUT).filter(f => f.startsWith(seed + "-") && f.endsWith(".json") && !f.endsWith(".replay.json")).map(f => path.join(OUT, f))[0];
+        const benv = Object.assign({}, env, { MONKEY_OUT: OUT + "/base" }), mine = fsig(r.out); let base = [];
+        const b = trace ? await onBase("monkey.js", ["--replay", trace], benv) : await onBase("monkey.js", [String(seed), String(STEPS)], benv);
+        if (b && trace) { try { base = JSON.parse(fs.readFileSync(path.join(OUT, "base", path.basename(trace, ".json") + ".replay.json"), "utf8")).findings
+          .filter(f => FAIL_ON.split(",").includes(f.kind)).map(f => sig(`FAIL ${f.kind} at step ${f.step} ${f.route}: ${f.detail.slice(0, 300)}`.split("\n")[0])); } catch (_) {} }
+        else if (b && b.code) base = fsig(b.out);
+        if (b && mine.length && mine.every(f => base.includes(f))) { tag = "MAIN"; console.log(`::warning::monkey ${area} seed ${seed} fails on main too: not this PR's fault, open an issue`); } else bad++; }
       console.log(`${tag} monkey ${area} ${vp} seed ${seed}, ${STEPS} steps (${r.secs} s)`);
     }
   } else if (part === "year") {
