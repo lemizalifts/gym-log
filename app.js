@@ -3738,7 +3738,7 @@ const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!rvShow(
 function rvMissionNow(f, wk) {
   const i0 = riI0(wk), t0 = dailyIndexFor(today0()), ds = [0, 1, 2, 3, 4, 5, 6].map(k => i0 + k).filter(i => i <= t0), over = i0 + 6 < t0, so = over ? "" : " so far";
   if (!ds.length) return "";
-  const end = ok => over && ok ? " Mission done." : "", avg = v => v.reduce((a, b) => a + b, 0) / v.length;
+  const end = ok => over ? (ok ? " Mission done." : "") : "", avg = v => v.reduce((a, b) => a + b, 0) / v.length;
   if (/^mf:/.test(f)) return "The app does not track this mission.";
   if (f === "Log every set") { const rs = rows.filter(x => x.week === wk), n = rs.reduce((a, x) => a + Math.min(loggedSets(x), x.sets), 0), t = rs.reduce((a, x) => a + x.sets, 0); return t ? `${n} of ${t} sets logged${so}.${end(n >= t)}` : ""; }
   if (f === "Weigh in every morning") { const n = ds.filter(i => dval(i, "I") !== "").length; return `Weighed in on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
