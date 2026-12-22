@@ -3324,7 +3324,7 @@ function card(x, i) {
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
     const tog = eqBox(x);
-    if (!ta) return platesLine(x, num(loadVal)) + `<div class="load${co && co.r6 ? " held" : ""}">${co && co.r6 ? heldTag(co.why) : ""}${needsSetup(x) ? `<button type="button" class="ldlbl" data-a="msetup">${unitOf(mk(x)) === "pin" ? "Pin" : "Load" + (uLbl(mk(x)) ? " " + uLbl(mk(x)) : "")}<span class="vh">: machine units and steps</span> <span aria-hidden="true">✎</span></button>` : (oneDB(x) ? `<label for="ld${i}" class="ldeach">${uLbl(mk(x)) === "lb" ? "Lb" : "Kg"} <small>per dumbbell</small></label>` : bwLift(x) ? `<label for="ld${i}" class="ldeach">Added ${uLbl(mk(x)) === "lb" ? "lb" : "kg"} <small>0 = bodyweight only</small></label>` : `<label for="ld${i}">${unitOf(mk(x)) === "pin" ? "Pin" : ("Load " + uLbl(mk(x))).trim()}</label>`)}<button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load" aria-label="Load">${moAsDn(x, loadVal, "card")}<button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>${tog}`;
+    if (!ta) return platesLine(x, num(loadVal)) + `<div class="load${co && co.r6 ? " held" : ""}">${co && co.r6 ? heldTag(co.why) : ""}${needsSetup(x) ? `<button type="button" class="ldlbl" data-a="msetup">${unitOf(mk(x)) === "pin" ? "Pin" : "Load" + (uLbl(mk(x)) ? " " + uLbl(mk(x)) : "")}<span class="vh">: machine units and steps</span> <span aria-hidden="true">✎</span></button>` : (oneDB(x) ? `<label for="ld${i}" class="ldeach">${uLbl(mk(x)) === "lb" ? "Lb" : "Kg"} <small>per dumbbell</small></label>` : bwLift(x) ? `<label for="ld${i}" class="ldeach">Added ${uLbl(mk(x)) === "lb" ? "lb" : "kg"} <small>0 = bodyweight only</small></label>` : `<label for="ld${i}">${unitOf(mk(x)) === "pin" ? "Pin" : ("Load " + (uLbl(mk(x)) ?? "kg")).trim()}</label>`)}<button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load" aria-label="Load">${moAsDn(x, loadVal, "card")}<button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>${tog}`;
     return `<div class="horns">${HORN.map((h, k) => `<label class="horn"><span>${h}</span><input inputmode="decimal" data-a="horn" data-k="${k}" value="${sp[k] || ""}" placeholder="0"></label>`).join("")}<div class="htot"><span>Total</span><b class="num" data-tot>${fmtKg(splitTot(sp))}</b></div></div>
       <input type="hidden" id="ld${i}" data-a="load" value="${fmtKg(splitTot(sp))}">
       ${co.load != null && !co.none ? `<div class="hint">Coach: ${fmtKg(co.load)} kg total. Change goes on <b>Begin</b> (stretch hardest).</div>` : ""}${tog}`; })()}
@@ -4188,10 +4188,11 @@ function rvMissionNow(f, wk) {
   const end = ok => over ? (ok ? " Mission done." : "") : "", avg = v => v.reduce((a, b) => a + b, 0) / v.length;
   if (/^mf:/.test(f)) {
     const k = f.slice(3), from = isoDay(dateForIndex(i0)), to = isoDay(dateForIndex(i0 + 6)), cd = ((D && D.cardio) || []).filter(r => r && r[0] >= from && r[0] <= to && num(r[2]) > 0), done = rows.filter(x => x.week === wk && loggedSets(x));
+    if ((k === "cardio" || k === "hiit") && D && D.cardio === undefined) { loadCardio(); return ""; }   // not read yet: no false 0
     if (k === "fibre") { const n = ds.filter(i => num(dval(i, "O")) >= 30).length; return `30 g of fibre met on ${n} of ${ds.length} days${so}.${end(n >= 7)}`; }
     if (k === "cardio") { const n = Math.round(cd.reduce((a, r) => a + num(r[2]), 0)); return `${n} of 150 minutes${so}.${end(n >= 150)}`; }
     if (k === "hiit") { const n = cd.filter(r => r[3] === "hard").length; return `${n} hard cardio ${n === 1 ? "session" : "sessions"}${so}.${end(n >= 1)}`; }
-    if (k === "edge") { const z = done.flatMap(x => x.s.filter(s => s.reps !== "")), n = z.filter(s => s.rir !== "" && num(s.rir) != null && num(s.rir) <= 3).length; return `${n} of ${z.length} logged sets ended with 3 reps or fewer left${so}.${end(z.length > 0 && n === z.length)}`; }
+    if (k === "edge") { const z = done.flatMap(x => x.s.filter(s => s.reps !== "" && s.v !== "str")), n = z.filter(s => s.rir !== "" && num(s.rir) != null && num(s.rir) <= 3).length; return z.length ? `${n} of ${z.length} logged sets ended with 3 reps or fewer left${so}.${end(n === z.length)}` : `No sets logged${so}.`; }
     if (k === "volume") { const pr = (settings.priority || []).filter(g => PB_GROUPS[g]), gs = (pr.length ? pr : reviewMuscles()).slice(0, 3), lib = libList(), v = gs.map(g => done.reduce((a, x) => { const e = lib.find(y => y.name === x.plain); return a + (e ? (num(x.hard) || 0) * Math.min(1, pbGcred(e.cred, g)) : 0); }, 0)); return `Hard sets${so}: ${gs.map((g, j) => `${g} ${fmtKg(Math.floor(v[j] * 2) / 2)}`).join(", ")}. The mission is 12 each.${end(v.every(n => n >= 12))}`; }
     if (k === "levelup") {   // set 1 against set 1 of last week: more load or more reps, the other not lower, and not closer to failure
       const up = done.filter(x => { const y = prevDone(x), a = x.s[0], b = y && y.week === wk - 1 && y.s[0]; if (!b || isAssist(mk(x)) || a.reps === "" || b.reps === "" || a.rir === "" || b.rir === "") return false; const l = (sLoad(x, a) || 0) - (sLoad(y, b) || 0), n = a.reps - b.reps; return l >= 0 && n >= 0 && l + n > 0 && num(a.rir) >= num(b.rir); });
@@ -4861,8 +4862,8 @@ document.addEventListener("click", ev => {
 });
 
 /* ================= PRs, life-adjusted records, streaks, badges, heatmap ================= */
-const sessDay = () => dateForIndex(dIndexOf({ week, day }));   // the day of the open session, not the day on the phone (#447)
-const pastDay = t => +sessDay() >= +today0() ? t : t.replace(/more (sessions?) like today/g, "more $1 like that one").replace(/\b(T|t)oday's session/g, (_, c) => (c === "T" ? "T" : "t") + "hat session").replace(/\b(T|t)oday\b/g, (_, c) => (c === "T" ? "T" : "t") + "hat day");
+const sessDay = () => { const t = dayRows(week, day).map(atMs).filter(v => v != null).sort((a, b) => a - b)[0], d = t != null ? new Date(t - Math.max(dayEndH(), lateShiftH()) * 3600000) : dateForIndex(dIndexOf({ week, day })); d.setHours(0, 0, 0, 0); return d; };   // the day the open session was done (its first saved set), else its planned day; not the day on the phone (#447)
+const pastDay = t => +sessDay() >= +today0() ? t : t.replace(/\. Today it was /g, ". In that session it was ").replace(/ since you started today\./g, " since you started, in that session.").replace(/\bis ([^.]*?) today, up from/g, "was $1 that day, up from").replace(/more (sessions?) like today/g, "more $1 like that one").replace(/\b(T|t)oday's session/g, (_, c) => (c === "T" ? "T" : "t") + "hat session").replace(/\b(T|t)oday\b/g, (_, c) => (c === "T" ? "T" : "t") + "hat day");
 const dIndexOf = y => y.week === 0 ? (DAYI[y.day] ?? 0) : (y.week - 1) * 7 + 4 + ((y.arch ? DAYI[y.day] : dayOff(y.day)) ?? 0);
 function lifeTags(y) {
   const i = dIndexOf(y), tags = [], sleep = num(dval(i, "AC")), rec = num(dval(i, "T"));
@@ -6247,7 +6248,7 @@ function nutshell() {
     <div class="kpi"><div class="v">${mins ?? "–"}</div><div class="l">Minutes</div></div>
     <div class="kpi"><div class="v">${nfmt(vol / 1000)}</div><div class="l">Tonnes moved</div></div></div>
     ${sdTime(m)}
-    ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))} · ${esc(fmtL(mk(x), num(x.load) || 0))} × ${esc(x.s[0].reps)}</span>`).join("")}</div>` : rows.some(y => !rs.includes(y) && loggedSets(y)) ? `<div class="prs"><b>No new bests</b><span>No lift went above your best today.</span></div>` : ""}
+    ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))} · ${esc(fmtL(mk(x), num(x.load) || 0))} × ${esc(x.s[0].reps)}</span>`).join("")}</div>` : rows.some(y => !rs.includes(y) && loggedSets(y)) ? `<div class="prs"><b>No new bests</b><span>${pastDay("No lift went above your best today.")}</span></div>` : ""}
     ${(eqs => eqs.length ? `<div class="eqs">${eqs.map(t => `<p>${esc(pastDay(t))}</p>`).join("")}</div>` : "")(equivalents(rs, "s|" + sessKey()))}
     ${(ru => ru.length ? `<div class="rankup"><div class="nutlabel">Rank up</div>${ru.map(r => `<div class="rurow">${badgeSVG(r.k, 34)}<b>${esc(r.g)}</b><span>${esc(r.label)}</span></div>`).join("")}</div>` : "")(rankUps())}
     <div class="ssbtns" style="margin-top:18px"><button type="button" class="btn alt" data-act="shareSession">Share</button><button type="button" class="btn alt" data-act="sticker">Sticker</button><button type="button" class="btn" data-act="nutclose">Done</button></div></div>`;
@@ -6446,7 +6447,7 @@ const FGRP = [["Chest", [0, 1]], ["Back", [11, 12, 13, 19, 20]], ["Shoulders", [
 const inGrp = (cred, g) => { const ix = (FGRP.find(f => f[0] === g) || [])[1]; if (!ix) return true; const mx = Math.max(...cred); return ix.some(k => cred[k] === 1 || (mx > 0 && cred[k] === mx)); };
 const fgrpChips = (cur, attr) => `<div class="chips fgrp" role="group" aria-label="Filter by muscle"><button type="button" data-${attr}="" class="${cur ? "" : "on"}">All</button>${FGRP.map(([g]) => `<button type="button" data-${attr}="${esc(g)}" class="${cur === g ? "on" : ""}">${esc(g)}</button>`).join("")}</div>`;
 // "bénch" (a keyboard that adds accents) found no exercise: accents are ignored
-const normQ = t => cleanTxt(t).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[()\-–,]/g, " ").replace(/\s+/g, " ").trim();
+const normQ = t => String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[()\-–,]/g, " ").replace(/\s+/g, " ").trim();
 // Kyle 17 Dec 18:25: the name itself must contain every typed word (anywhere, any order). Other names (aliases) do not count.
 const qHit = (name, q) => { const n = normQ(name); return normQ(q).split(" ").every(w => !w || n.includes(w)); };
 /* the plan's Alt 1 / Alt 2 that are not in the Library yet: searchable too, with the muscle credit of the lift they replace */
@@ -6507,7 +6508,7 @@ document.addEventListener("click", async ev => {
   if (act === "pnew") { pick.custom = { name: pick.q, cred: MUSC.map(() => 0) }; return drawPicker(); }
   if (b.dataset.mc != null) { const k = +b.dataset.mc, c = pick.custom; c.name = $("cName").value; c.cred[k] = c.cred[k] === 0 ? 1 : c.cred[k] === 1 ? 0.5 : 0; return drawPicker(); }
   if (act === "pcustomok") {
-    const c = pick.custom; c.name = [...cleanTxt($("cName").value)].slice(0, 80).join("").trim();   // a pasted invisible character made a nameless exercise
+    const c = pick.custom; c.name = $("cName").value.trim();
     if (!c.name) { $("cName").focus(); return; }
     if (!c.cred.some(Boolean)) { b.textContent = "Pick at least one muscle"; return; }
     await ensureLibrary(c.name, c.cred); pick.custom = null; return choose(c.name, c.cred);
@@ -9041,7 +9042,7 @@ async function stickerCanvas(lay) {
     const pr = F.f.prs;
     lines.push(["lbl", head]);
     if (pr.length) { lines.push(["xl", `${pr.length} new best${pr.length > 1 ? "s" : ""}`]); lines.push(["sub", pr.slice(0, 3).map(x => { const b = F.best(x); return `${shortName(x)} ${b ? F.setTxt(x, b.w, b.r) : ""}`; }).join(" · ")]); }
-    else if (F.top) { lines.push(["xl", F.setTxt(F.top.x, F.top.w, F.top.r)]); lines.push(["sub", `${shortName(F.top.x)} · top set today`]); }
+    else if (F.top) { lines.push(["xl", F.setTxt(F.top.x, F.top.w, F.top.r)]); lines.push(["sub", `${shortName(F.top.x)} · top set ${pastDay("today")}`]); }
     else lines.push(["xl", `${F.sets} sets`]);
     lines.push(["row", "Volume", F.vol + (F.mins ? ` · ${F.mins} min` : "")]);
   } else {
@@ -10921,7 +10922,7 @@ let cdLoading = false;
 function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
 async function loadCardio1() {
   try { const [v] = await getRanges(["Cardio!A2:K1000"]); D.cardio = v || []; queueOnto(D); } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
-  ls.set("gl.cache", D); nutriApply(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
+  ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
   if (D.cardio !== null) return;

@@ -81,7 +81,7 @@ html.dsk #side a.sv.on{color:#ECE8DF;box-shadow:inset 3px 0 0 var(--red)}
 /* Progress overview (D3C): the first card large on the left, the others in a column on the right */
 html.dsk[data-r=progress][data-s=overview] #view{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;columns:auto}
 html.dsk[data-r=progress][data-s=overview] #view>*{grid-column:2;margin:0}
-html.dsk[data-r=progress][data-s=overview] #view>.recstrip{grid-column:1/-1;display:flex;max-width:none}
+html.dsk[data-r=progress][data-s=overview] #view>.recstrip{grid-column:1/-1;grid-row:1;display:flex;max-width:none}
 html.dsk[data-r=progress][data-s=overview] #view>.sscore{grid-column:1;grid-row:1/span 30}
 html.dsk[data-r=progress][data-s=overview] #view:has(>.recstrip)>.sscore{grid-row:2/span 30}
 /* Strength: the records folds sit in two columns */
