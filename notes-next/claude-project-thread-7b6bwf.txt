@@ -1,1 +1,0 @@
-The coach ignores typos and impossible numbers in your sheet, starts a new block without the old block's deload weeks, and reads Sunday review choices typed in the sheet with extra spaces.
