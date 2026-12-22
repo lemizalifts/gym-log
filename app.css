@@ -2535,3 +2535,6 @@ html.mepg #top h1{font-size:clamp(20px,6vw,24px);line-height:1.05}
 /* NX3 A: while a session clock or a guest sits in the Train header, the ? button steps aside so the title keeps its room (RW94/95) */
 #top:has(.mo-clk,.mo-gstini) .gdbtn{display:none}
 .icbody{-webkit-mask:url(icons/body-type.svg) center/contain no-repeat;mask:url(icons/body-type.svg) center/contain no-repeat}
+
+/* AF build batch 1 (Progress › Strength cards) */
+.stx{overflow-x:auto}.stbsel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}.stbsel select{flex:1;min-width:120px}.stbal th.n,.steff th.n{font-size:11px;text-align:right}.stybest td .sub{font-size:12px}
