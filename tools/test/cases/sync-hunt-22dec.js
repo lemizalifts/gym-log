@@ -114,7 +114,7 @@ const banner = h => h.page.textContent('#banner');
   S.mode = 'offline'; await logSet(h, x.ci, 0, 8, 2, 50); await h.page.waitForTimeout(600);
   S.set('Log', x.r, 2, x.name + ' (typo fixed)'); S.mode = 'ok'; await h.ev('flush()'); await until(async () => !(await h.ev('queue.length')));
   check('SH1: a name corrected in place on the PC does not stop the save; the set lands on that row', S.get('Log', x.r)[8] === '8' && await h.ev('queue.length') === 0 && !/no longer on row/.test(await banner(h)), { at: S.get('Log', x.r).slice(0, 10), q: await h.ev('queue.length') });
-  await logSet(h, x.ci, 1, 7, 2, 50); await until(async () => S.get('Log', x.r)[10] === '7');
+  await logSet(h, x.ci, 1, 7, 2, 50); await until(async () => S.get('Log', x.r)[10] === '7' && !(await h.ev('queue.length')));   // the sheet has the value a moment before the app hears back and empties its queue
   check('SH1: the next set after the rename saves too', S.get('Log', x.r)[10] === '7' && await h.ev('queue.length') === 0, S.get('Log', x.r).slice(7, 12));
   // a row deleted above the waiting set (the verifier's case): the set follows its lift
   S.mode = 'offline'; await logSet(h, x.ci, 2, 6, 2, 50); await h.page.waitForTimeout(600);

@@ -18,7 +18,7 @@
  ],
  "train": [
   [null, "Here you do the session. Each exercise has its own card: swipe sideways, or tap a name in the row at the top."],
-  ["#deck .card[data-i] .coach", "The coach line gives the target: the load, the reps, and how many to keep in reserve. The Book chip shows the research behind it."],
+  ["#deck .card[data-i] .coach", "The coach line gives the target: the load, the reps, and how many to keep in reserve. The Research chip shows the research behind it."],
   ["#deck .card[data-i] .set", "To log a set, type the reps, pick how many more you could have done, then tap Save. The rest timer starts by itself."],
   ["#deck .card[data-i] .flags", "If grip, form or range ended a set before the muscle did, tap the reason. The coach then keeps the same load next time, so you can own it first."],
   ["#deck .card[data-i] [data-a=msetup]", "New machine? Tap Load ✎ and pick how it displays the weight: kg, lb or a pin number. Always type what the machine shows."],
