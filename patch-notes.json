@@ -1,4 +1,7 @@
 [
+  ["1.283.4", "2026-12-22", "On iPhone, the tab bar goes back to the bottom after the keyboard closes (second fix), and Me › App shows a window height check."],
+  ["1.283.4", "2026-12-22", "A tap on a text box no longer zooms the iPhone screen in, and a zoomed screen can be pinched back out."],
+  ["1.283.4", "2026-12-22", "The Train voice note says what to do when the microphone is refused or does not start, and shows your words while you talk."],
   ["1.283.3", "2026-12-22", "On two devices, one no longer undoes the other's tape readings, settings or plan edits, and a plan edit is kept if your sign-in runs out."],
   ["1.283.2", "2026-12-22", "The coach now uses your plan's own deload week, waits 3 weeks before it calls a lift stalled, and counts a break between blocks."],
   ["1.283.1", "2026-12-22", "The coach never asks for the same or a heavier load after a set that failed, such as 160 kg for 0 reps."],

@@ -1,1 +1,0 @@
-A tap on a text box no longer zooms the iPhone screen in, and a zoomed screen can be pinched back out.

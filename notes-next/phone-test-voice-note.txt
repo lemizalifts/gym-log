@@ -1,1 +1,0 @@
-The Train voice note says what to do when the microphone is refused or does not start, and shows your words while you talk.
