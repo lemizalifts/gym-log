@@ -21,7 +21,20 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
   const codes = k => [...new Set(D.pieces.filter(p => p.kind === k).map(p => p.code))];
   check("12 accepted misprints, each on all six types", codes("misprint").length === 12 && codes("misprint").filter(c => c !== "CL200").every(c => D.pieces.filter(p => p.code === c).length === 6), codes("misprint"));
   check("8 accepted wears, each on all six types", codes("wear").length === 8 && codes("wear").every(c => D.pieces.filter(p => p.code === c).length === 6), codes("wear"));
-  check("Rest-pause, Superset and Drop set effects", ["Rest-pause", "Superset", "Drop set"].every(n => D.pieces.some(p => p.kind === "effect" && p.name === n)));
+  check("Rest-pause, Superset, Drop set and Deep end effects", ["Rest-pause", "Superset", "Drop set", "Deep end"].every(n => D.pieces.some(p => p.kind === "effect" && p.name === n)));
+  check("the decided binder idle (CL233 C) is stored", D.pieces.some(p => p.id === "CL233~C" && p.kind === "binder" && /cards\/fx\/binder\.html\?v=6/.test(p.html)));
+  // Kyle 22 Dec: 8 to 10 base arts per type, exactly the ones he kept (Base Art Lab + CL234)
+  const KEPT = { PW: "PW12a PW45 PW64 PW67 PW77 PW81 PW82 PW98 PW101", PU: "PU02 PU61 PU97 PU101 PU113 PU130 PU147 PU211",
+    GR: "GR81 GR88 GR112 GR130 GR141 GR164 GR184 GR197", EN: "EN17 EN41 EN45 EN58 EN85 EN86 EN93 EN107 EN124",
+    IR: "IR64 IR110 IR163 IR218 IR231 IR235 IR237 IR241 IR250 IR251", BO: "BO04 BO10 BO14 BO64 BO68 BO77 BO83 BO102" };
+  const kept = Object.values(KEPT).join(" ").split(" ").sort(), files = fs.readdirSync(path.join(C, "art")).map(f => f.replace(/\.webp$/, "")).sort();
+  check("the art list is exactly the arts Kyle kept", JSON.stringify([...D.arts].sort()) === JSON.stringify(kept), D.arts.filter(a => !kept.includes(a)).concat(kept.filter(a => !D.arts.includes(a))));
+  check("cards/art holds only the kept arts", JSON.stringify(files) === JSON.stringify(kept), files.filter(a => !kept.includes(a)).concat(kept.filter(a => !files.includes(a))));
+  check("no pencil misprint of a dropped art", D.pieces.filter(p => p.code === "CL200").every(p => kept.includes(p.key.slice(1))), D.pieces.filter(p => p.code === "CL200" && !kept.includes(p.key.slice(1))).map(p => p.id).slice(0, 4));
+  const penImgs = fs.readdirSync(path.join(C, "img")).filter(f => /^(pen198|pc200a|pc200b)_/.test(f) && !kept.includes(f.replace(/^\w+?_|\.webp$/g, "")));
+  check("no pencil drawing of a dropped art in cards/img", !penImgs.length, penImgs.slice(0, 4));
+  check("8 to 10 arts for every type", Object.keys(KEPT).every(k => { const n = D.arts.filter(a => a.startsWith(k)).length; return n >= 8 && n <= 10; }));
+  for (const f of ["fx/flood9.html", "fx/binder.html"]) check(`${f} loads nothing from outside the app`, !/https?:\/\//.test(fs.readFileSync(path.join(C, f), "utf8")));
   // 2. every file a piece or the CSS points at is in the repo
   const css = fs.readFileSync(path.join(C, "cards.css"), "utf8"), refs = new Set();
   for (const p of D.pieces) for (const m of p.html.matchAll(/(?:src|data-poster)="(cards\/[^"?#{]+)"/g)) refs.add(m[1]);

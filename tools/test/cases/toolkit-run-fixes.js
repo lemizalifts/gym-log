@@ -97,4 +97,23 @@ const meet = "2027-03-01", bests = { squat: "200", bench: "140", deadlift: "240"
     return [...document.querySelectorAll("#view .hm input, #view .chips.eq button")].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().width)); });
   check("A3: 160 px wide: check-in time boxes and equal chips are at least 24 px wide", a3.length > 0 && Math.min(...a3) >= 24, { n: a3.length, min: Math.min(...a3) });
   await h.browser.close();
+  // Merge with PR 420 (22 Dec): the guides name the chip as Train shows it, and under 18 the Strength guide does not name the Compete tab
+  for (const [who, dob] of [["16", "2010-06-01"], ["adult", "1990-06-01"]]) {
+    h = await open({ hash: "#progress/strength", settings: { dob } }); await h.page.waitForTimeout(700);
+    const g = await h.ev(`(async () => { await guideLoad(); if (!guideOn) guideStart("progress/strength", true); return { t: guideOn ? guideOn.steps[0][1] : "", chip: JSON.stringify(GUIDES).includes("Book chip"), u: u18() }; })()`);
+    check(`guide: ${who}: the Strength guide ${who === "16" ? "leaves out" : "names"} the Compete tab`, /Records keeps every best/.test(g.t) && /Compete/.test(g.t) === (who === "adult") && g.u === (who === "16") && !g.chip, g);
+    await h.browser.close();
+  }
+  // No signal and a double tap on the two changed writers: one value per cell, nothing lost
+  h = await open({ hash: "#me", token: true, mode: "offline", now: "2026-12-27T19:00:00", settings: { nutri: "auto", goals: ["fatloss"], height: 165, gender: "female", age: 45, dob: "1981-03-01" }, mut: D => D.daily.slice(0, 14).forEach(r => { r[8] = "80"; r[9] = "80"; }) });
+  await h.page.waitForTimeout(700);
+  const net = await h.ev(`(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), q = () => queue.flatMap(x => x.data || []);
+    const lo = "Targets!B" + tgtRow("Target gain, low"); nutriApply(); nutriApply(); await wait(1200); nutriApply(); await wait(1200);
+    const rate = q().filter(x => x.range === lo).map(x => x.values[0][0]);
+    const sid = settings.sheetId, mk = () => ({ bad: [{ fix: 1, t: "Daily", c: "BO", row: 5, want: "Session ended (app)" }] }); ls.set("gl.grid68", { [sid]: 1 });
+    hcRes = mk(); await Promise.allSettled([sheetFix(), sheetFix()]); const head = [...new Set(q().filter(x => /Daily'!BO5/.test(x.range)).map(x => x.values[0][0]))];
+    return { rate, now: num(tgt("Target gain, low")), head, g68: !!(ls.get("gl.grid68", {}) || {})[sid] }; })()`);
+  check("no signal: the loss rate waits in the queue once, and a second call adds no second value", net.rate.length === 1 && net.rate[0] < 0 && net.now === net.rate[0], net);
+  check("no signal and a double tap on Fix: the header waits with one value and the column mark is cleared", net.head.length === 1 && net.head[0] === "Session ended (app)" && !net.g68, net);
+  await h.browser.close();
 })();

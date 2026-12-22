@@ -3,7 +3,10 @@
    Budgets set 17 Dec 2026 at about 15% over the sizes and times of 1.144.0. */
 const { open, check } = require('../lib.js'); const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const ROOT = path.resolve(__dirname, '..', '..', '..');
-const FILES = ['index.html', 'app.js', 'app.css', 'desktop.css', 'exercises.js', 'standards.js', 'rules.js', 'comp.js', 'gem.js', 'pfx.js', 'facts.js', 'config.js'];
+// 22 Dec: the list is read from index.html, so it is the files a start really loads (it held pfx.js and facts.js, which
+// load on first use, and missed body.js)
+const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const FILES = ['index.html', ...[...HTML.matchAll(/(?:src|href)="([\w.-]+\.(?:js|css))\?v=/g)].map(m => m[1])];
 const GZ_BUDGET = 560 * 1024, APP_GZ_BUDGET = 345 * 1024, RENDER_MS = 5000;
 (async () => {
   const gz = f => zlib.gzipSync(fs.readFileSync(path.join(ROOT, f))).length;

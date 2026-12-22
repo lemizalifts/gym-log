@@ -8,4 +8,7 @@ cards/ holds every card piece Kyle accepted in the Card Lab. It is made from the
 3. `python3 tools/cards/export.py` picks the accepted pieces (the YES list plus the decided picks named in it).
 4. Serve /home/user/cardlab5 on port 8765 and run `node tools/cards/prune.js`: it keeps only the CSS the pieces use and scopes it under `.gcard`.
 5. `python3 tools/cards/assemble.py` writes cards/pieces.json, cards/cards.css and copies the pictures and effect pages.
+   The base arts it keeps are the `DECIDED` list at its top (8 to 10 per type, Kyle 22 Dec). Arts made after the lab export
+   (IR250, IR251) are read from `/tmp/rw234/art`; Deep end and the binder idle are copied from Card Lab 2 (`/tmp/lab2/site/fx`).
+   All of these are in the card backup `card-work-22-dec-1130.tgz`.
 6. `node tools/test/cases/cards-hidden.js` checks the result.
