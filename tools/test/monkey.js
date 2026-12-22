@@ -178,7 +178,7 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
     while (o.length && o[o.length - 1].every(v => v === "")) o.pop(); return JSON.stringify(o); };   // rows past the last set (formula columns only) are not data
   const audit = async () => {   // follow the data: storage, sheet, later use, reload, second phone
     step = "audit"; await hatch(); h.state.mode = "ok"; await ctx.setOffline(false);
-    for (let i = 0; i < 45 && await queueLen(); i++) {   // a write that hung waits for its 20 s time-out first await p.evaluate(() => dispatchEvent(new Event("online"))).catch(() => {}); await settle(700); }
+    for (let i = 0; i < 45 && await queueLen(); i++) { /* a write that hung waits for its 20 s time-out first */ await p.evaluate(() => dispatchEvent(new Event("online"))).catch(() => {}); await settle(700); }
     const q = await queueLen(); rec.audit = { queueLeft: q };
     if (q) { rec.audit.queue = await ev(() => (JSON.parse(localStorage.getItem("gl.queue") || "[]") || []).slice(0, 3).map(x => (x.data || []).map(d => d.range).join(", ").slice(0, 200)));
       rec.audit.badge = await ev(() => { const b = document.querySelector(".sync, #sync, [data-sync]"); return b ? b.textContent.trim().slice(0, 120) : ""; });
