@@ -117,11 +117,11 @@ const key = d => d.toISOString().slice(0, 10);
   }
   /* ---- 4. ill days and the streak; pain and step-back sessions stay out of the first-set rule ---- */
   {
-    const done = D => { for (const v of D.log.filter(r => r[0] === "1" && (r[1] === "D1" || r[1] === "D3"))) { while (v.length < 32) v.push(""); v[7] = "50"; v[8] = "10"; v[9] = "2"; v[29] = "50"; } };
-    let h = await open({ now: "2026-12-17T09:00:00", token: true, mut: done });   // Thu of week 1: Mon and Wed done, Tue missed
-    const s0 = await h.ev(`streaks().train`); await h.browser.close();
-    h = await open({ now: "2026-12-17T09:00:00", token: true, mut: done, settings: { illLog: [["2026-12-15", "2026-12-15"]] } });
-    const s1 = await h.ev(`streaks().train`); check("a missed session breaks the streak; an ill day does not", s0 === 1 && s1 === 2, { s0, s1 });
+    const all = D => { for (const v of D.log.filter(r => ["1", "2"].includes(r[0]) && /^D[1-6]$/.test(r[1]) && !(r[0] === "1" && r[1] === "D2"))) { while (v.length < 32) v.push(""); v[7] = "50"; v[8] = "10"; v[9] = "2"; v[29] = "50"; } };
+    let h = await open({ now: "2026-12-30T09:00:00", token: true, mut: all });   // Wed of week 3: weeks 1 and 2 done but Tue of week 1
+    const s0 = await h.ev(`streaks().weeks`); await h.browser.close();
+    h = await open({ now: "2026-12-30T09:00:00", token: true, mut: all, settings: { illLog: [["2026-12-15", "2026-12-15"]] } });
+    const s1 = await h.ev(`streaks().weeks`); check("an open planned day ends its week on target; an ill day does not", s0 === 1 && s1 === 2, { s0, s1 });
     const r = await h.ev(`(() => { const x = rows.find(y => y.week === 4 && y.day === "D1"); x.flag = "P4"; const a = painHi(x); x.flag = "P2 G"; const b = painHi(x); settings.ill = { from: "2026-12-01", kind: "body", better: "2026-12-03", s2: "4|D1" }; return { a, b, c: illSess(x), d: illSess(rows.find(y => y.week === 5 && y.day === "D1")), dl: [isDl(9), isDl(6)] }; })()`);
     check("pain 3+ and step-back sessions are marked as left out", r.a && !r.b && r.c && !r.d && r.dl[0] && !r.dl[1], r); await h.browser.close();
   }
