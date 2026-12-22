@@ -31,6 +31,10 @@ const BB = 53, BC = 54, BG = 58, BH = 59, AY = 50, AZ = 51;
   h = await ready(await open({ now: '2026-12-21T05:00:00', hash: '#today', token: true, mut: mut({ [BB]: 'ADD', [BC]: '??', [BG]: 'HOLD', [BH]: 'CUT' }) })); await h.page.waitForTimeout(800); w = wr(h);
   check('04:00: a clean decision is left alone; "??" in a decision cell gets the suggestion', !w.some(x => /BH8/.test(x)) && w.includes("'Weekly Review'!BC8=ADD"), w);
   await h.browser.close();
+  // words the person typed are theirs: "Cut, sore" is a CUT and is never overwritten; "Hold 2 sets" keeps its words
+  h = await ready(await open({ now: '2026-12-21T05:00:00', hash: '#today', token: true, mut: mut({ [BB]: 'ADD', [BC]: 'Cut, sore', [BG]: 'ADD', [BH]: 'Hold 2 sets' }) })); await h.page.waitForTimeout(800); w = wr(h);
+  check('04:00: "Cut, sore" and "Hold 2 sets" are kept as typed, never replaced by the ADD suggestion', !w.some(x => /BC8|BH8/.test(x)) && await h.ev(`decOf(rv(1, "BC")) === "CUT" && decOf(rv(1, "BH")) === "HOLD"`), w);
+  await h.browser.close();
   // soreness: the 1-5 scale only
   h = await open({ now: '2026-12-20T18:00:00', hash: '#today' });
   const s = await h.ev(`(() => { const col = soreCol().Chest, c = colIdx(col), i0 = dailyIndexFor(start), ix = [0, 1, 2, 3, 4, 5, 6].map(k => i0 + 28 + k);   // week 5, after 4 weeks of normal soreness

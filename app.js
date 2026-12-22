@@ -1048,7 +1048,7 @@ function rvAuto() {
   if (featOn("settingsSync") && setTab === undefined) return;   // another phone may have done it (settings.rvAutoW): wait for the sheet's settings
   const r = WR0 + w, rowv = D.review[w] || (D.review[w] = []), data = [], got = [];
   for (const [k, [g, , dec]] of reviewGroups().entries()) {
-    const had = decOf(rv(w, dec)), o = had || ["ADD", "HOLD", "CUT", "DELOAD"].find(z => String(sugOf(w, k)).toUpperCase().startsWith(z)); if (!o || (had && rv(w, dec) === had)) continue;
+    const had = decOf(rv(w, dec)), o = had || ["ADD", "HOLD", "CUT", "DELOAD"].find(z => String(sugOf(w, k)).toUpperCase().startsWith(z)); const raw = String(rv(w, dec)); if (!o || (had && (raw === had || /[a-z\d]/i.test(raw.trim().slice(had.length)))) || (!had && /[a-z]/i.test(raw))) continue;   // words the person typed are kept: only case, spaces and stray marks are cleaned, only cells with no letters get the suggestion
     while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); if (!had) got.push([g, o]);   // had: the person's own decision, written in the form the Program formulas read
   }
   done[w] = { at: Date.now(), got }; lsBlkSet("gl.rvauto", done); settings.rvAutoW = w; saveSettings();
@@ -3711,7 +3711,7 @@ let pWeek = null;
 const rv = (w, col) => (D.review[w] || [])[typeof col === "number" ? col : colIdx(col)] ?? "";
 /* Coach hunt 22 Dec: a decision typed in the sheet as "cut " or " Hold" lit no button and the 04:00 apply skipped it, but the
    Program formulas compare it exactly (BC7="CUT"), so the plan did not change. decOf reads it the way the person meant it. */
-const decOf = v => { const t = String(v ?? "").trim().toUpperCase(); return ["ADD", "HOLD", "CUT", "DELOAD"].find(o => t === o || t.startsWith(o + " ")) || ""; };
+const decOf = v => (String(v ?? "").trim().toUpperCase().match(/^(ADD|HOLD|CUT|DELOAD)(?![A-Z])/) || [])[1] || "";   // "Cut, sore" = CUT; "Cutback" is not
 function reviewWeekDefault() {
   const d = Math.round((today0() - start) / dayMs);
   if (d < 6) return 0;                      // nothing to review before the first Sunday of week 1
