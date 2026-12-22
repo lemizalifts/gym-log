@@ -2602,17 +2602,30 @@ function heldTag(why) {
 function blockStart(x, lo, hi, t) {
   if (x.week < 1 || !hrows.length || isDlRow(x) || bwLift(x) || (settings.startW || {})[x.plain] != null) return null;   // a deload week, a bodyweight lift and a start load from the person's own plan file keep their own rules
   const n = hrows.reduce((a, y) => Math.max(a, y.arch), 0);   // only the block just before this one: an older block is not "last block"
-  const ses = hrows.filter(y => y.arch === n && y.plain === x.plain && vk(y) === vk(x) && num(y.load) != null).sort((a, b) => tkey(b) - tkey(a)).slice(0, 3);
-  if (!ses.length || painHi(ses[0])) return null;   // pain on the last session: the person finds a load that is fine today
-  const best = ses.filter(y => !painHi(y)).map(y => capOf(y, t)).filter(h => h.cap > 0).sort((a, b) => b.cap - a.cap)[0];
-  if (!best || !(best.Lw > 0)) return null;
-  const K = assistK(x), ew = w => K ? K - w : w, st = stepFor(x, best.Lw), repsE = E => Math.floor(30 * (best.cap / E - 1) - t + 1e-9);
-  let E = ew(best.Lw); if (!(E > 0)) return null;
+  const all = hrows.filter(y => y.arch === n && y.plain === x.plain && vk(y) === vk(x) && num(y.load) != null).sort((a, b) => tkey(b) - tkey(a));
+  if (!all.length || painHi(all[0])) return null;   // pain on the last session: the person finds a load that is fine today
+  // the old block's last week is its deload (planDl): its light load is not a load cut on purpose, and not the start
+  const endW = hrows.reduce((a, y) => y.arch === n ? Math.max(a, y.week) : a, 0), real = all.filter(y => y.week !== endW && !painHi(y));
+  const ses = (real.length ? real : all.filter(y => !painHi(y))).slice(0, 3), K = assistK(x), ew = w => K ? K - w : w;
+  const H = ses.map(y => ({ ...capOf(y, t), y })).filter(h => h.cap > 0 && h.Lw > 0 && ew(h.Lw) > 0);
+  if (!H.length) return null;
+  // the two coach rules of a normal week hold here too. A load cut by over 10% on purpose is the new start (load jump limit):
+  const eased = H[1] && H[0].y === ses[0] && ew(H[0].Lw) < ew(H[1].Lw) * 0.9 && range(H[0].y.reps)[0] <= range(H[1].y.reps)[0];
+  const best = eased ? H[0] : H.slice().sort((a, b) => b.cap - a.cap)[0];
+  const st = stepFor(x, best.Lw), repsE = E => Math.floor(30 * (best.cap / E - 1) - t + 1e-9);
+  // a failed set: at least 5% under that load, until that load or a heavier one goes up (missOf)
+  let lim = Infinity, up = 0;
+  ses.forEach((y, k) => { const m = missOf(y, k ? 1 : lo, t, ew); if (m && m.e > up) lim = Math.min(lim, Math.max(up, m.e * 0.95)); up = Math.max(up, ...y.s.filter(z => +z.reps > 0).map(z => ew(sLoad(y, z) ?? num(y.load)))); });
+  let E = ew(best.Lw);
   while (repsE(E) > hi && (!K || E + st <= K)) E += st;   // this block's rep range is lower than the old one: a heavier start
+  // at most 10% or one step over the hardest load that went up last time, unless this block's rep range starts lower
+  const from = Math.max(0, ...H[0].sets.map(z => ew(z.w)));
+  if (from > 0 && lo >= range(H[0].y.reps)[0]) while (E - from > st + 1e-6 && E > from * 1.1 + 1e-6) E -= st;
   while (repsE(E) < lo && E - st > 0) E -= st;            // or higher: a lighter start
+  const E1 = E; while (E > lim + 1e-6 && E - st > 0) E -= st;
   const W = K ? Math.round((K - E) * 100) / 100 : lbSnap(x, E, best.Lw), top = topOf(x);
   if (!K && top != null && W > top) return null;
-  const how = W === best.Lw ? "same load" : (K ? W < best.Lw : W > best.Lw) ? (K ? "less help" : "a heavier load") + " for this rep range" : (K ? "more help" : "a lighter load") + " for this rep range";
+  const how = E < E1 ? "5% or more under the load of a failed set" : W === best.Lw ? "same load" : (K ? W < best.Lw : W > best.Lw) ? (K ? "less help" : "a heavier load") + " for this rep range" : (K ? "more help" : "a lighter load") + " for this rep range";
   return { load: W, reps: Math.max(lo, Math.min(hi, repsE(E))), t, why: "Start from your last block · " + how, start: true };
 }
 function coach(x) {
