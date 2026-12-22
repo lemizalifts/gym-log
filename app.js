@@ -27,7 +27,7 @@ const ls = {
   set(k, v) { if (ls.off) return; if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, JSON.stringify(v)); return; }
     if (k === BIG_KEY && localStorage.getItem("gl.cview")) return;   // SC19: a lifter's sheet seen in coach view is never kept on the coach's phone
     if (k === BIG_KEY) { try { if (localStorage.getItem("gl.cacheIdb") || bigTooBig(v)) bigPut(v); } catch (_) {} return; }
-    try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+    try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } },
   del(k) { if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, undefined); return; } try { localStorage.removeItem(k); if (k === BIG_KEY && localStorage.getItem("gl.cacheIdb")) { localStorage.removeItem("gl.cacheIdb"); bigDb().then(db => db.transaction("kv", "readwrite").objectStore("kv").delete(BIG_KEY)).catch(() => {}); } } catch (_) {} }
 };
 const settings = Object.assign({ sheetId: CFG.sheetId || "", sound: true, haptics: true, name: "", height: "" }, ls.get("gl.settings", {}));
@@ -136,11 +136,15 @@ async function api(method, path, body, ms) {
       method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: ms && window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined });
   } catch (_) { throw { code: "offline" }; }
   if (r.status === 401) { ls.del(AUTH); throw { code: "auth" }; }
-  if (r.status === 403) { const j = await r.json().catch(() => ({})); if (/scope|insufficient/i.test(j?.error?.message || "")) throw { code: "auth" }; throw { code: "noaccess", status: 403, msg: j?.error?.message || "HTTP 403" }; }
+  if (r.status === 403) { const j = await r.json().catch(() => ({})), m = j?.error?.message || ""; if (/scope|insufficient/i.test(m)) throw { code: "auth" };
+    throw { code: "noaccess", status: 403, msg: /quota|storage/i.test(m) ? "Your Google storage is full, so Google stopped changes to your sheet. Free up space in Google Drive (or Gmail or Photos), then tap Try again." : /permission/i.test(m) ? "This Google account can no longer change your sheet. Ask its owner to give you edit access again, then tap Try again." : m || "HTTP 403" }; }
   if (r.status === 404) { const j = await r.json().catch(() => ({})); throw { code: "noaccess", status: 404, msg: j?.error?.message || "HTTP 404" }; }   // BS6: not picked yet (or gone)
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw { code: "http", status: r.status, msg: j?.error?.message || ("HTTP " + r.status) }; }
   if ($("banner").dataset.kind === "auth") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
-  return r.json();
+  // SH2: a Wi-Fi login page (a hotel or gym network) or a proxy answers 200 with a web page or nothing. That is no signal,
+  // not Google refusing the change: the write waits and is sent again (writes go to fixed cells, so a repeat is harmless).
+  if (!/json/i.test(r.headers.get("content-type") || "")) throw { code: "offline" };
+  try { return await r.json(); } catch (_) { throw { code: "offline" }; }
 }
 async function getRanges(ranges) {
   const q = ranges.map(r => "ranges=" + encodeURIComponent(r)).join("&");
@@ -188,7 +192,45 @@ const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d+(\
 let queue = ls.get("gl.queue", []);
 let flushing = null;
 let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a lost signal, not a sign-in), and the set saved last
-function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } queue.push({ data, t: Date.now() }); ls.set("gl.queue", queue); syncBadge(); return flush(); }
+function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } queue.push({ data, t: Date.now(), k: rowKeys(data) }); qKeep(); syncBadge(); return flush(); }
+/* SH4: a phone with no free storage cannot keep the write queue. The app said "On this phone" while the change was only in
+   memory, so closing the app lost it. Now the banner says so until the queue is kept again or sent. */
+let qFull = false;
+const qKeep = () => { qFull = ls.set("gl.queue", queue) === false && !PRACTICE; };
+/* SH1 (sync hunt 22 Dec): a write names its row by number, but a person can sort a tab, or delete or insert rows, in
+   Google Sheets while a set waits on the phone (or while the app stays open). The write then landed on another lift's row.
+   Now each waiting write of one row of Log, Program, Machines or Library keeps that row's name (Log: week, day, exercise).
+   Before the queue is sent, those cells are read once. A row that no longer holds its name is found again by that name
+   and the write moves there; if it is not found exactly once, the write waits and the banner says why. */
+const ROWKEY = { Log: [5, 700, 0, 2, "log"], Program: [5, 45, 3, 3, "prog"], Machines: [2, 200, 0, 0, "mach"], Library: [5, 400, 0, 0, "lib"] };
+const RANGE1 = /^(\w+)!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/;
+const keyJoin = v => (v || []).map(c => String(c ?? "").trim()).join("|");
+function rowKeys(data) {
+  const k = {}; if (!D) return k;
+  for (const w of data || []) { const g = RANGE1.exec(w.range || ""), t = g && ROWKEY[g[1]]; if (!t || (g[5] && g[5] !== g[3]) || (w.values || []).length > 1) continue;
+    const r = +g[3], c0 = colIdx(g[2]), c1 = g[4] ? colIdx(g[4]) : c0 + Math.max(0, ((w.values || [])[0] || []).length - 1); if (r < t[0] || r > t[1]) continue;
+    const id = g[1] + "!" + r; if (c0 <= t[3] && c1 >= t[2]) { k[id] = null; continue; }   // this write changes the row's own name: nothing to check
+    if (k[id] === null) continue; const key = keyJoin(((D[t[4]] || [])[r - t[0]] || []).slice(t[2], t[3] + 1)); if (key.replace(/\|/g, "")) k[id] = key; }
+  for (const id in k) if (k[id] === null) delete k[id];
+  return k;
+}
+let rowsMoved = false;
+async function rowsCheck() {
+  const ids = [...new Set(queue.flatMap(q => Object.keys(q.k || {})))]; if (!ids.length) return;
+  const at = ids.map(id => { const [tab, r] = id.split("!"), t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${r}:${colName(t[3])}${r}`; });
+  const got = await getRanges(at), now = {}; ids.forEach((id, i) => now[id] = keyJoin(((got[i] || [])[0] || [])));
+  const bad = queue.flatMap(q => Object.entries(q.k || {}).filter(([id, key]) => now[id] !== key).map(([id, key]) => ({ q, id, key }))); if (!bad.length) return;
+  const tabs = [...new Set(bad.map(b => b.id.split("!")[0]))], all = {};
+  (await getRanges(tabs.map(tab => { const t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${t[0]}:${colName(t[3])}${t[1]}`; }))).forEach((v, i) => all[tabs[i]] = (v || []).map(keyJoin));
+  for (const b of bad) {
+    const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = []; all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
+    if (hits.length !== 1) throw { code: "moved", msg: `${nice(b.key.split("|").pop())} is no longer on row ${r} of the ${tab} tab (the tab was sorted, or rows were deleted). The change is kept on this phone. Put the rows back with Edit, Undo or File, Version history in Google Sheets, then try again.` };
+    const to = hits[0], re = new RegExp("^" + tab + "!([A-Z]+)" + r + "(?::([A-Z]+)" + r + ")?$");
+    for (const w of b.q.data) { const g = re.exec(w.range || ""); if (g) w.range = `${tab}!${g[1]}${to}` + (g[2] ? `:${g[2]}${to}` : ""); }
+    delete b.q.k[b.id]; b.q.k[tab + "!" + to] = b.key; rowsMoved = true;
+  }
+  ls.set("gl.queue", queue);
+}
 // no second copy of a waiting write (App settings, re-queued on each held refresh)
 const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);
 /* SC2: Google answers 429 (over quota) or 5xx (busy). Its limits page asks for a retry with growing waits:
@@ -205,11 +247,14 @@ function flush() {
   if (flushing) return flushing.then(() => queue.length ? flush() : true);
   flushing = (async () => {
     if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
+    try { await rowsCheck(); } catch (e) { hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
     while (queue.length) {
-      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); syncCount(); }
+      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); qKeep(); markPending(); syncCount(); }
       catch (e) { hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }
     }
-    retryN = 0; hardErr = false; syncBadge(); markPending(); return true;
+    retryN = 0; hardErr = false; syncBadge(); markPending();
+    if (rowsMoved) { rowsMoved = false; setTimeout(() => refresh(false), 0); }   // the phone copy still has the old row numbers
+    return true;
   })().finally(() => { flushing = null; });
   return flushing;
 }
@@ -265,14 +310,15 @@ function syncBadge(err) {
     return; }
   if (!n || (err?.code === "auth" && $("view").querySelector(".splash"))) return;   // the sign-in screen says it already
   b.dataset.kind = "sync";
+  const full = qFull ? `<br><b>Your phone's storage is full.</b> These changes are kept only while the app stays open. Free some space, and do not close the app until they are saved.` : "";
   if (err?.code === "auth") {
-    b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s" : ""} waiting.</b> Your Google sign-in ran out (it lasts 1 hour).<br><button type="button" data-act="reauth">Sign in again and save</button></div>`;
+    b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s" : ""} waiting.</b> Your Google sign-in ran out (it lasts 1 hour).<br><button type="button" data-act="reauth">Sign in again and save</button>${full}</div>`;
   } else if (err?.code === "old") {
-    b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s" : ""} waiting.</b> A newer version of the app changed the layout of your sheet. Update the app to save them.<br><button type="button" data-act="appupdate">Update now</button></div>`;
+    b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s" : ""} waiting.</b> A newer version of the app changed the layout of your sheet. Update the app to save them.<br><button type="button" data-act="appupdate">Update now</button>${full}</div>`;
   } else if (err?.code === "offline") {
-    b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s are" : " is"} waiting for a signal.</b> They save when you are back online.<br><button type="button" data-act="flush">Try now</button></div>`;
+    b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s are" : " is"} waiting for a signal.</b> They save when you are back online. On a Wi-Fi network with a login page, sign in to it first.<br><button type="button" data-act="flush">Try now</button>${full}</div>`;
   } else if (err) {
-    b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${esc(err.msg || "Google Sheets refused the change.")}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`;
+    b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${esc(err.msg || "Google Sheets refused the change.")}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button>${full}</div>`;
   }
 }
 addEventListener("online", () => flush());
@@ -705,6 +751,14 @@ async function freshRows(tab, from, to, lastCol) {
     const rs = D[t[0]]; for (let r = from; r <= to; r++) { const got = (v || [])[r - from]; if (got && String(got[0] ?? "").trim()) rs[r - t[1]] = got; }   // only learns rows that are taken; never clears one
     queueOnto(D); ls.set("gl.cache", D); } catch (_) {}
 }
+/* SH3: a column inserted or deleted in the middle of the Log tab (after AA, where the check above does not look) moved the
+   per-set loads, splits and side reps one column over, and the app read and wrote them shifted. Three or more of the Log
+   headers found one to three columns away from their place = a moved column. A renamed header never matches, so it is no stop. */
+const LOG_HEAD = ["Week", "Day", "Exercise", "Sets", "Reps", "RIR", "Last week", "Load kg", "S1 reps", "S1 RIR", "S2 reps", "S2 RIR", "S3 reps", "S3 RIR", "S4 reps", "S4 RIR", "S5 reps", "S5 RIR", "Flag", "Notes", "vs last week", "Set-1 index", "Hard sets", "Key", "Prev row", "Key2", "Plain name", "Prog idx", "Group idx", "S1 load", "S2 load", "S3 load", "S4 load", "S5 load", "S1 split B/M/E", "S2 split B/M/E", "S3 split B/M/E", "S4 split B/M/E", "S5 split B/M/E", "S1 partial reps", "S2 partial reps", "S3 partial reps", "S4 partial reps", "S5 partial reps", "Side reps L/R per set", "Machine variant", "Set variants (paused, closegrip ...)", "Done at (first set)"];
+function logShift(hd) {
+  const h = (hd || []).map(v => String(v ?? "").trim().toLowerCase()), want = LOG_HEAD.map(v => v.toLowerCase());
+  return [-3, -2, -1, 1, 2, 3].some(o => want.filter((v, c) => h[c + o] === v).length >= 3);
+}
 async function loadAll(maySkip) {
   const sid = settings.sheetId, mod = await sheetMod(sid);
   if (maySkip && mod && D && D.at && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
@@ -723,7 +777,7 @@ async function loadAll(maySkip) {
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4"]);
   const has = rs => (rs || []).some(r => r && String(r[1] || "").trim() && String(r[26] || r[2] || "").trim()), hd = (lh || [])[0] || [];
   if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
-  if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26]))) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
+  if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26])) || logShift(hd)) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   const cardioWas = D ? D.cardio : undefined, histWas = D ? D.hist : undefined;
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, sid: cvSid(), at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
@@ -1088,10 +1142,25 @@ function openFeedback() {
   requestAnimationFrame(() => { el.classList.add("on"); if (!sr) $("fbtext").focus(); });
   el.dataset.where = where;
 }
+/* SH6: an append is not a fixed cell, so a repeat adds the row again. Two sends at once (a second tap, or the send at app
+   start) both appended the same notes, and an answer lost on the way back (the note did reach the sheet) sent it again on
+   the next open. Now one send runs at a time, and after a send whose answer was lost the Feedback tab is read first and
+   rows already there are not sent again. */
+let fbBusy = null;
 async function sendFeedback(row) {
-  const q = ls.get("gl.fbq", []); if (row) q.push(row); if (!q.length) return true;
-  try { await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q }); ls.set("gl.fbq", []); return true; }
-  catch (_) { ls.set("gl.fbq", q); return false; }
+  if (row) { const q0 = ls.get("gl.fbq", []); q0.push(row); ls.set("gl.fbq", q0); }
+  if (fbBusy) return fbBusy.then(() => sendFeedback());
+  fbBusy = (async () => {
+    let q = ls.get("gl.fbq", []); if (!q.length) return true;
+    try {
+      if (ls.get("gl.fbTry")) { const n0 = q.length, [have] = await getRanges(["Feedback!A1:E2000"]), seen = new Set((have || []).map(keyJoin)); q = q.filter(r => !seen.has(keyJoin(r)));
+        ls.set("gl.fbq", q.concat(ls.get("gl.fbq", []).slice(n0))); ls.del("gl.fbTry"); if (!q.length) return true; }
+      ls.set("gl.fbTry", 1);
+      await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q });
+      const left = ls.get("gl.fbq", []).slice(q.length); ls.set("gl.fbq", left); ls.del("gl.fbTry"); return true;
+    } catch (e) { if (e && (e.code === "auth" || e.code === "noaccess" || (e.code === "http" && e.status < 500 && e.status !== 429))) ls.del("gl.fbTry"); return false; }   // refused = not added
+  })().finally(() => { fbBusy = null; });
+  return fbBusy;
 }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=feedback],[data-act=fbclose],[data-act=fbsend],#fbsheet [data-a=fbk],#fbsheet [data-a=fbmic]"); if (!b) return;
@@ -1105,6 +1174,7 @@ document.addEventListener("click", async ev => {
   const t = $("fbtext").value.trim(); if (!t) { $("fbtext").focus(); return; }
   if (PRACTICE) { b.textContent = "Not sent: practice sends nothing. End practice, then send it."; return; }   // #332
   const kind = el.dataset.kind || (el.dataset.spoke ? "Voice note" : "Not sorted");
+  if (b.dataset.busy) return; b.dataset.busy = "1";   // SH6: a second tap while it sends added the note twice
   b.textContent = "Sending…";
   const fr = [new Date().toISOString().slice(0, 16).replace("T", " "), CFG.version || "", el.dataset.where || "", kind, t];
   // Kyle 19 Dec 18:42: the owner's note starts the same Claude check as a friend's. It is written to the sheet first (a
@@ -1115,7 +1185,7 @@ document.addEventListener("click", async ev => {
   if (own && !ok) ls.set("gl.formq", ls.get("gl.formq", []).concat([fr.concat(["Owner"])]));   // sent after the sheet write, at the next open
   else await formFeedback(fr, false, own);
   b.textContent = ok ? "Sent. Thank you." : "Saved. It sends when you are online.";
-  setTimeout(() => el.classList.remove("on"), 900);
+  setTimeout(() => { el.classList.remove("on"); delete b.dataset.busy; }, 900);
 });
 /* TY17: the week number on Today sits in a thin ring that fills by the training days done this week */
 function wkRing(wk) {
@@ -2002,7 +2072,7 @@ document.addEventListener("change", async ev => {
   const y = rows[+el.dataset.pvload], v = el.value.trim().replace(",", "."); if (!y || num(v) == null || num(v) <= 0) return;
   y.load = v; y.s.forEach(z => { if (z.reps !== "") z.load = v; });
   cacheLog(y); render();
-  await enqueue([{ range: `Log!H${y.r}`, values: [[v]] }, { range: `Log!AD${y.r}:AH${y.r}`, values: [setLoads(y)] }]);
+  await enqueue([{ range: `Log!H${y.r}`, values: [[v]] }, { range: `Log!AD${y.r}:AH${y.r}`, values: [setLoads(y).map(textSafe)] }]);
 });
 function sessionsOf(x, before = true) {
   return rows.filter(y => y.plain === x.plain && vk(y) === vk(x) && loggedSets(y) && num(y.load) != null && (!before || tkey(y) < tkey(x)) && y !== x).sort((a, b) => tkey(b) - tkey(a));
@@ -2421,7 +2491,7 @@ async function setMods(x, on) {
   const nn = modsName(x.name, on); if (nn === x.name) return;
   const v = D.log[x.r - 5]; if (v) v[2] = nn; x.name = nn; ls.set("gl.cache", D);
   digest(); if (route === "train") render(); modsDrawer();
-  await enqueue([{ range: `Log!C${x.r}`, values: [[nn]] }]);
+  await enqueue([{ range: `Log!C${x.r}`, values: [[textSafe(nn)]] }   /* SH8: names read back from the sheet can start with = */]);
 }
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-act=modclose]")) { ev.stopImmediatePropagation(); $("modsheet")?.classList.remove("on");
@@ -2654,6 +2724,17 @@ function hcBody() {
 /* BS3 (Kyle 17 Dec 22:11 ✅): settings also live in the person's own sheet, tab "App settings" (key, value as JSON,
    changed at). A new phone, a cleared browser or a new web address gets them back with one sign-in. The newer change
    wins per key. The sheet link itself (sheetId, sheetMode) and the gym list (own "Gyms" tab) stay out. */
+/* SH5: a value typed by hand in the App settings tab is used only when it is the same kind as the one on this phone (a
+   list, a table, a number, a word, yes/no), or the kind those settings always hold when this phone has none yet. */
+const SET_ARR = new Set(["styles", "priority", "goals", "deloadW", "issues", "illLog", "wdays", "wdaysNext", "days", "hideF", "avoid", "plates", "planTabs"]),
+  SET_OBJ = new Set(["deloadAt", "plateMix", "planSched", "issueType", "gymClose", "deloadBase", "colMap", "blocks", "startW", "mtop", "ageOk"]);
+const setKind = v => v === null ? "null" : Array.isArray(v) ? "array" : typeof v;
+function setKindOk(k, v) {
+  if (v === null) return true;
+  if (k === "wdays" || k === "wdaysNext") return Array.isArray(v) && v.every(d => Number.isInteger(d) && d >= 0 && d <= 6);
+  const cur = settings[k]; if (cur != null) return setKind(cur) === setKind(v) || (typeof cur !== "object" && typeof v !== "object");   // "70" for 70 is fine
+  return SET_ARR.has(k) ? Array.isArray(v) : SET_OBJ.has(k) ? setKind(v) === "object" : true;
+}
 const SET_SKIP = new Set(["sheetId", "sheetMode", "gyms"]), SET_HEAD = ["Setting (app)", "Value (JSON)", "Changed at"];
 let setTab, setTabFail = 0, setSyncT = 0;
 const setVal = k => JSON.stringify(settings[k] === undefined ? null : settings[k]);
@@ -2675,7 +2756,8 @@ async function loadSettingsTab() {
   setStamp(); const snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}); let ch = false, up = setTab === null;
   const seen = new Set();
   for (const r of v || []) { const k = r && r[0]; if (!k || SET_SKIP.has(k)) continue; seen.add(k); const at = +r[2] || 0;
-    if (at > (t[k] || 0)) { try { settings[k] = JSON.parse(r[1]); } catch (_) { continue; } if (settings[k] === null) delete settings[k]; snap[k] = r[1]; t[k] = at; ch = true; }
+    if (at > (t[k] || 0)) { let nv; try { nv = JSON.parse(r[1]); } catch (_) { up = true; continue; } if (!setKindOk(k, nv)) { up = true; continue; }   // SH5: a hand edit of the wrong kind ("Monday" for the training days) stopped every page; the phone's value goes back
+      settings[k] = nv; if (settings[k] === null) delete settings[k]; snap[k] = r[1]; t[k] = at; ch = true; }
     else if (at < (t[k] || 0)) up = true; }
   if (Object.keys(t).some(k => !seen.has(k))) up = true;
   if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); render(); }
@@ -3319,7 +3401,8 @@ const nowStamp = () => { const d = new Date(); return isoDay(d) + "T" + String(d
 async function mergeRemote(x) {
   if (!navigator.onLine || !token() || rowWaiting(x.r)) return false;
   const base = (D.log[x.r - 5] || []).slice();
-  let rv, lv; try { [rv, lv] = await Promise.race([getRanges([`Log!H${x.r}:R${x.r}`, `Log!AD${x.r}:AH${x.r}`]), new Promise((_, no) => setTimeout(no, 4000))]); } catch (_) { return false; }
+  let rv, lv, kv; try { [rv, lv, kv] = await Promise.race([getRanges([`Log!H${x.r}:R${x.r}`, `Log!AD${x.r}:AH${x.r}`, `Log!A${x.r}:C${x.r}`]), new Promise((_, no) => setTimeout(no, 4000))]); } catch (_) { return false; }
+  if (keyJoin((kv || [])[0]) !== keyJoin(base.slice(0, 3))) return false;   // SH1: the row holds another lift now (sorted tab); the queue finds this lift's row
   const R = (rv || [])[0] || [], L = (lv || [])[0] || [];
   let changed = false;
   for (let k = 0; k < x.s.length; k++) {
@@ -3338,8 +3421,8 @@ async function mergeRemote(x) {
 async function writeLog(x, kind) {
   if (kind === "sets") pracTick("log");
   if (kind === "sets" || kind === "all") { if (!loggedSets(x)) x.at = ""; else if (!x.at) x.at = nowStamp(); }   // Done at: when the first set of the row was logged
-  const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), textSafe(vrJoin(x)), varStr(x), x.at ? "'" + x.at : ""]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => z.part || "")] }]
-    : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AV${x.r}`, values: [[x.at ? "'" + x.at : ""]] }]
+  const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), textSafe(vrJoin(x)), varStr(x), x.at ? "'" + x.at : ""]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => textSafe(z.part || ""))] }]
+    : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AV${x.r}`, values: [[x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   if (kind === "sets" && await mergeRemote(x)) return writeLog(x, "all");   // BS92: another device saved sets here first
   x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x); badgeCheck();   // #349: right with no signal; the sheet's own value replaces it below
@@ -5815,7 +5898,7 @@ async function setPlain(x, plain, note) {
   if (toKg) { x.load = kgOf(x.load); x.s.forEach(z => { if (z.load !== "" && z.load != null) z.load = kgOf(z.load); }); cacheLog(x); }   // sets logged in lb before the swap stay the same weight in kg
   const v = D.log[x.r - 5]; if (v) { while (v.length < (vdrop ? 46 : 27)) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; if (vdrop) v[45] = vrJoin(x); } ls.set("gl.cache", D);
   render();
-  if (await enqueue([{ range: `Log!AA${x.r}`, values: [[plain]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }, ...(vdrop ? [{ range: `Log!AT${x.r}`, values: [[textSafe(vrJoin(x))]] }] : []), ...(toKg ? [{ range: `Log!H${x.r}`, values: [[x.load]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }] : [])])) {
+  if (await enqueue([{ range: `Log!AA${x.r}`, values: [[textSafe(plain)]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }, ...(vdrop ? [{ range: `Log!AT${x.r}`, values: [[textSafe(vrJoin(x))]] }] : []), ...(toKg ? [{ range: `Log!H${x.r}`, values: [[x.load]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }] : [])])) {
     try { const [v2] = await getRanges([`Log!G${x.r}:G${x.r}`]); x.last = (v2[0] || [])[0] || ""; if (D.log[x.r - 5]) D.log[x.r - 5][6] = x.last; ls.set("gl.cache", D); if (route === "train") render(); } catch (_) {}
   }
 }
@@ -5862,7 +5945,7 @@ async function swapForward(x) {
   const name = x._fwd, ys = laterSlots(x); x._fwd = ""; if (!name || !ys.length) return render();
   const data = [];
   for (const y of ys) { y.plain = name; y.notes = "swap: " + name; y.last = ""; const v = D.log[y.r - 5]; if (v) { while (v.length < 27) v.push(""); v[26] = name; v[19] = y.notes; }
-    data.push({ range: `Log!AA${y.r}`, values: [[name]] }, { range: `Log!T${y.r}`, values: [[textSafe(y.notes)]] }); }
+    data.push({ range: `Log!AA${y.r}`, values: [[textSafe(name)]] }, { range: `Log!T${y.r}`, values: [[textSafe(y.notes)]] }); }
   x._fwdDone = ys.length; ls.set("gl.cache", D); render(); await enqueue(data);
 }
 const MUSC = ["Chest - upper","Chest - mid/lower","Quads - vasti","Quads - rectus femoris","Hamstrings","Adductors","Glutes","Calves - gastrocnemius","Front delts","Side delts","Rear delts","Lats","Upper back","Traps","Biceps","Triceps - long head","Triceps - lateral/medial","Forearms","Abs","Lower back","Neck","Hip flexors","Shins","Calves - soleus"];
@@ -8854,7 +8937,7 @@ async function savePlanEditor() {
       log.push([w, codeOf.get(S), x.name, (o && o[0]) || v[ph], (o && o[1]) || v[11], (o && o[2]) || v[12]]); logX.push([stripTags(x.name), k, STAGE_G[v[17] || guessGroup(x.name)] || 4]); })); }
     const room = 398 - r0 + 1; if (log.length > room) throw { msg: `The sheet has room for ${room} rows of weeks; this plan needs ${log.length}. Remove some exercises.` };
     while (log.length < room) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
-    data.push({ range: "Program!A5:AM45", values: prog.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!A${r0}:F398`, values: log.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!AA${r0}:AC398`, values: logX });
+    data.push({ range: "Program!A5:AM45", values: prog.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!A${r0}:F398`, values: log.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!AA${r0}:AC398`, values: logX.map(r => r.map(textSafe)) });
     D.prog = prog.map(v => v.slice(0, 17));
   }
   cdCache = null; ls.set("gl.cache", D); digest();
@@ -9238,7 +9321,7 @@ async function refresh(full, maySkip) {
     else if (e.code === "offline") { if (!D) $("view").innerHTML = `<div class="empty">No signal and nothing saved on this device yet.</div>`; }
     else { const tab = e.status === 400 && (/Unable to parse range: '?([^'!]+)/.exec(e.msg || "") || [])[1];
       $("banner").innerHTML = `<div class="msg bad">${e.code === "empty" ? "Your sheet reads back empty. Your sets are still on this phone. To undo a clear, use File, Version history in Google Sheets, then try again."
-        : e.code === "layout" ? "A column of the Log tab was removed or moved, so the app kept your sets on this phone. Put it back in Google Sheets, then try again."
+        : e.code === "layout" ? "A column of the Log tab was added, removed or moved, so the app kept your sets on this phone. Undo that in Google Sheets (Edit, Undo or File, Version history), then try again."
         : tab ? `The ${esc(tab)} tab is missing or was renamed in your sheet. Give it the name ${esc(tab)} again in Google Sheets, then try again.`
         : "Could not read the sheet: " + esc(e.msg || e.code || (e && e.message) || "")}<br><button type="button" data-act="reload">Try again</button>${e.code === "empty" ? ` <button type="button" data-act="othersheet">Use another sheet</button>` : ""}</div>`; $("banner").dataset.kind = "err"; }
     if (full) render();
@@ -9728,6 +9811,7 @@ function planFold(plan, max) {
 }
 function viewImport() {
   const own = isOwnSheet();
+  { const k = ls.get("gl.impKeep"); if (k) { ls.del("gl.impKeep"); if (!imp && k.plan && Date.now() - k.at < 864e5) imp = { plan: k.plan, msg: "" }; } }   // SH7: back from the sign-in
   if (!imp && own && (settings.planTabs || []).length) { imp = { msg: "Reading your plan…" }; readPlanTabs().then(p => { imp = { plan: p, msg: p ? "" : "No exercises found in your plan tabs." }; if (route === "plan" && subRoute === "import") render(); }).catch(e => { imp = { msg: "Could not read your sheet: " + (e.msg || e.code || "error") }; render(); }); }
   const p = imp && imp.plan, chk = p ? planCheck(p) : null;
   if (imp && imp.file) return `<section class="card"><h2>Your plan from ${esc(imp.file)}</h2><p class="sub">Your days, exercises, sets and reps, the same every week.${p && p.weeks[0].sessions.some(s => s.ex.some(x => x.start)) ? " Your latest weights are each lift's first load." : ""} You can change anything later in Plan.</p></section>` + impPreview(p, chk);
@@ -9765,7 +9849,11 @@ document.addEventListener("click", async ev => {
   b.disabled = true; b.textContent = "Saving…";
   try { const warn = await writePlan(plan);
     { const add = b.dataset.act !== "pbuse" || !pb ? "" : pb.o.style === "body" ? "body" : settings.trMode === "str" ? "power" : "" /* #283: built from the Strength card */; if (b.dataset.act === "pbuse" && add && !(settings.styles || []).includes(add)) { settings.styles = [...(settings.styles || []), add]; saveSettings(); } } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { imp = null; location.hash = "#plan/week"; }, 900); }
-  catch (e) { out.textContent = e.msg || ("Could not save: " + (e.code || "error")); b.disabled = false; b.textContent = "Try again"; }
+  catch (e) {
+    if (e && e.code === "auth") {   // SH7: the sign-in ran out on this screen ("Could not save: auth", and Try again failed the same way). The plan is kept through the sign-in.
+      ls.set("gl.impKeep", { plan, at: Date.now() }); out.textContent = "Your Google sign-in ran out. Sign in again: your plan is kept, and you save it with one tap after."; b.disabled = false; b.textContent = "Sign in again";
+      b.dataset.act = "reauth"; history.replaceState(null, "", location.pathname + "#plan/import"); return; }
+    out.textContent = e.msg || ("Could not save: " + (e.code || "error")); b.disabled = false; b.textContent = "Try again"; }
 }, true);
 /* ================= Block builder (roadmap 27 + 28) =================
    Builds a multi-week hypertrophy block from a few answers, with the same rules as the plan
