@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
   checks: read
   pull-requests: read
   pages: write
@@ -57,9 +58,10 @@ jobs:
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   check:
-    # A squash merge gives main the same files as the pull request's last commit when that commit already held main.
-    # If so, and that commit passed the tests, the same tests are not run a second time: the deploy starts at once.
-    # In every other case (a stale branch, a direct push, a manual run) the full test suite runs first.
+    # When a passing Tests run already tested main's exact files, the same tests are not run a second time: the deploy
+    # starts at once. Two ways to know: a marker from that run (step 1 below), or the old rule: a squash merge gives
+    # main the same files as the pull request's last commit when that commit already held main, and it passed.
+    # In every other case (main moved after the last test run, a direct push of untested files) the full suite runs first.
     runs-on: ubuntu-latest
     outputs:
       tested: ${{ steps.same.outputs.tested }}
@@ -71,7 +73,15 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           tested=false
-          if [ "${{ github.event_name }}" = push ]; then
+          # 1. A passing Tests run already tested exactly these files: its marker is named after the git tree. A pull
+          #    request's run tests the pull request merged into main as main was then, so this matches whenever main
+          #    did not move between that run and the merge. Only runs from this repository count, never a fork's.
+          #    If any call fails, the count is 0 and the tests run.
+          tree=$(gh api "repos/$R/commits/$SHA" --jq .commit.tree.sha || true)
+          mark=$( [ -n "$tree" ] && gh api "repos/$R/actions/artifacts?name=tested-$tree&per_page=20" --jq "[.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == ${{ github.repository_id }})] | length" || echo 0)
+          echo "files $tree, passing runs that tested these files: $mark"
+          if [ "${mark:-0}" -gt 0 ]; then tested=true; fi
+          if [ "$tested" = false ] && [ "${{ github.event_name }}" = push ]; then
             head=$(gh api "repos/$R/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null)][0].head.sha // empty' || true)
             if [ -n "$head" ]; then
               t1=$(gh api "repos/$R/commits/$SHA" --jq .commit.tree.sha)
