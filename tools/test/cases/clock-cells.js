@@ -50,5 +50,9 @@ const ahead = async () => { const REAL = "2027-03-24T12:00:00Z", D = block("2027
   await put(a, 9000, "Old name"); await a.page.clock.setSystemTime(new Date(REAL)); const b = await phone(D, S, REAL); await b.page.waitForTimeout(1500); const b0 = await got(b); await put(b, 12000, "New name");
   await a.page.reload(); await a.page.waitForTimeout(3500); await b.page.reload(); await b.page.waitForTimeout(3500); const r = [b0, await got(a), await got(b)];
   check("a setting and a gym saved with the clock 10 years ahead: a later change on a second phone stays on both phones", r.join("|") === "9000,Old name|12000,New name|12000,New name", r);
+  await put(a, 10000, "A name"); await b.page.clock.fastForward(1000); await put(b, 11000, "B name"); for (const h of [a, b, a]) { await h.page.reload(); await h.page.waitForTimeout(3500); }
+  const q = [await got(a), await got(b)]; check("both phones change them before either reads the other's change: both end on the same, the last one saved", q[0] === "11000,B name" && q[1] === q[0], q);
+  const gy = S.tabs.Gyms, row = gy.rows.find(x => x && x[1] === "B name"); row[6] = "24/03/2099"; await a.page.evaluate(() => { const s = JSON.parse(localStorage["gl.settings"]); s.gyms[0].upd = "24/03/2099"; localStorage["gl.settings"] = JSON.stringify(s); });
+  await a.page.reload(); await a.page.waitForTimeout(3000); await put(a, 11000, "C name"); check("a broken date in the Gyms tab: the next change gets a real date again", /^2027-/.test((gy.rows.find(x => x && x[1] === "C name") || [])[6] || ""), gy.rows);
   await a.browser.close(); await b.browser.close(); };
 (async () => { await Promise.all([ahead(), change("2027-10-04", "2027-10-31", "en-GB"), change("2027-03-01", "2027-03-28", "en-GB-u-hc-h12"), cheat()]); })();
