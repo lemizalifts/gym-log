@@ -28,7 +28,8 @@ const run = (args, env) => new Promise(res => {
 const onBase = async (rel, args, env) => { if (!BASE || !fs.existsSync(path.join(BASE, "tools/test", rel))) return null;
   return run([path.join(BASE, "tools/test", rel), ...args], env); };
 // a failure without code line numbers, version tags or checkout folders, so the same fault on main and on the PR compares equal
-const sig = s => String(s).replace(/\?v=[^\s:)]+/g, "").replace(/:\d+:\d+/g, "").replace(/[^\s()]*\/tools\/test\//g, "tools/test/");
+// a freeze line holds measured seconds and a tap place, which differ from run to run: it compares on kind, step and page only
+const sig = s => String(s).replace(/^(FAIL freeze at step \S+ \S+?):.*$/m, "$1").replace(/\?v=[^\s:)]+/g, "").replace(/:\d+:\d+/g, "").replace(/[^\s()]*\/tools\/test\//g, "tools/test/");
 const fsig = out => out.split("\n").filter(l => /^FAIL\b/.test(l)).map(sig);
 const skip = why => { console.log(`::notice::break-it ${part}: skipped, ${why}`); process.exit(0); };
 
@@ -50,9 +51,10 @@ const skip = why => { console.log(`::notice::break-it ${part}: skipped, ${why}`)
         // (PR 442, seed 44646, from about step 165) and a fault that is on main too is then blamed on the PR
         const trace = fs.readdirSync(OUT).filter(f => f.startsWith(seed + "-") && f.endsWith(".json") && !f.endsWith(".replay.json")).map(f => path.join(OUT, f))[0];
         const benv = Object.assign({}, env, { MONKEY_OUT: OUT + "/base" }), mine = fsig(r.out); let base = [];
+        const got = trace && path.join(OUT, "base", path.basename(trace, ".json") + ".replay.json"); if (got) fs.rmSync(got, { force: true });   // never read an older run's file
         const b = trace ? await onBase("monkey.js", ["--replay", trace], benv) : await onBase("monkey.js", [String(seed), String(STEPS)], benv);
-        if (b && trace) { try { base = JSON.parse(fs.readFileSync(path.join(OUT, "base", path.basename(trace, ".json") + ".replay.json"), "utf8")).findings
-          .filter(f => FAIL_ON.split(",").includes(f.kind)).map(f => sig(`FAIL ${f.kind} at step ${f.step} ${f.route}: ${f.detail.slice(0, 300)}`.split("\n")[0])); } catch (_) {} }
+        if (b && trace) { try { base = JSON.parse(fs.readFileSync(got, "utf8")).findings
+          .filter(f => FAIL_ON.split(",").includes(f.kind)).map(f => sig(`FAIL ${f.kind} at step ${f.step} ${f.route}: ${f.detail.slice(0, 300)}`.toWellFormed().split("\n")[0])); } catch (_) {} }
         else if (b && b.code) base = fsig(b.out);
         if (b && mine.length && mine.every(f => base.includes(f))) { tag = "MAIN"; console.log(`::warning::monkey ${area} seed ${seed} fails on main too: not this PR's fault, open an issue`); } else bad++; }
       console.log(`${tag} monkey ${area} ${vp} seed ${seed}, ${STEPS} steps (${r.secs} s)`);
