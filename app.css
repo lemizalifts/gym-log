@@ -1149,7 +1149,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .eqbox>summary::after{content:"✎";margin-left:auto;flex:none}
 .eqbox[open]{padding-bottom:10px}
 .eqtags{gap:6px}.eqtags button{height:auto;min-height:34px;padding:5px 10px;font-size:13px;line-height:1.15;white-space:normal}
-.eqbox .vsel{margin-top:10px}.eqbox .vsel select{flex:1;min-width:0}
+.eqbox+.vsel{display:inline-flex;position:relative;z-index:1;margin:-2px 0 -26px;max-width:100%}.eqbox+.vsel::after{content:"▾" / "";position:absolute;right:0;top:3px;font-size:12px;line-height:16px;pointer-events:none}.eqbox+.vsel>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.card .eqbox+.vsel select{field-sizing:content;max-width:10.6em;height:44px;border:0;background:none;box-shadow:none;-webkit-appearance:none;appearance:none;padding:0 14px 22px 0;font-weight:700;font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-overflow:ellipsis}.histm{margin:8px 0}.eqbox .vsel{margin-top:10px}.eqbox .vsel select{flex:1;min-width:0}
 .vnew input{display:block;width:100%;box-sizing:border-box;margin-top:6px}
 .mrow .eqtags{margin:8px 0}
 /* plan editor */
@@ -2616,3 +2616,5 @@ html:not(.dsk) .tc .tl summary{min-height:44px}html:not(.dsk) .tc .tl .mach{min-
 .tc .tl{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;font-size:13px}.tc .tl>*{margin:0}.tc .tl summary{min-height:0;padding:6px 0;font-size:13px}.tc .tl details[open]{flex-basis:100%}.tc .tl .mach{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}.tc .tl .mach>*{margin:0}.tc .tl .msetup{flex-basis:100%;margin:6px 0}
 .tc .sssplit{margin:6px 0 0}.tc .tools>.msetup{margin:8px 0 4px}
 @media(max-width:340px){.tc .load>input{width:84px}.tc .meta{gap:2px 9px;font-size:13px}.tc .meta.long{gap:2px 6px;font-size:12px}.tc .meta.long b{font-size:15px}.tc .cpill{padding:0 5px;letter-spacing:0}}
+/* narrow card (small phone, PC column): the load label, kit and machine name go on one line above the load, so the name is not cut */
+html.dsk .tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex-basis:100%}html.dsk .tc .lbx:not(:has(.eqbox[open]))>.vsel{margin:-26px 0 -2px}html.dsk .card.tc .lbx:not(:has(.eqbox[open]))>.vsel select{padding:22px 14px 0 0}html.dsk .tc .lbx:not(:has(.eqbox[open]))>.vsel::after{top:auto;bottom:3px}@media (max-width:360px){.tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex-basis:100%}.tc .lbx:not(:has(.eqbox[open]))>.vsel{margin:-26px 0 -2px}.card.tc .lbx:not(:has(.eqbox[open]))>.vsel select{padding:22px 14px 0 0}.tc .lbx:not(:has(.eqbox[open]))>.vsel::after{top:auto;bottom:3px}}
