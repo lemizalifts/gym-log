@@ -4618,9 +4618,6 @@ function rvMissionNow(f, wk) {
   if (sl || f === "8,000 steps a day") return v.length ? (sl ? `Average sleep${so}: ${fmtKg(avg(v))} hours over ${v.length} ${v.length === 1 ? "night" : "nights"}.${end(avg(v) >= 7)}` : `Average${so}: ${Math.round(avg(v)).toLocaleString("en-GB")} steps a day over ${v.length} ${v.length === 1 ? "day" : "days"}.${end(avg(v) >= stepGoal())}`) : `No ${sl ? "sleep" : "steps"} logged ${over ? "that" : "this"} week.${end(false)}`;
   return "";
 }
-document.addEventListener("change", ev => { const t = ev.target, k = t.dataset && (t.dataset.attt || t.dataset.attg); if (!k) return;   // RI15 start time and gym per session
-  const [w, d] = k.split("|"), P = settings.attPlan = Object.assign({}, settings.attPlan); P[w] = Object.assign({}, P[w]); P[w][d] = Object.assign({}, P[w][d], { [t.dataset.attt ? "t" : "g"]: t.value });
-  saveSettings(); const ic = document.querySelector(`[data-act="attics"][data-w="${w}"]`); if (ic) ic.disabled = !Object.values(P[w]).some(x => x && x.t); });   // no redraw: it would take the focus off a time being typed
 document.addEventListener("click", ev => {
   const m = ev.target.closest("[data-rimiss]"), f = ev.target.closest("[data-rifoc]"), wb = ev.target.closest("[data-riwk]");
   if (m) { const o = settings.rvMiss = Object.assign({}, settings.rvMiss), k = m.dataset.rimiss; if (o[k] === m.dataset.v) delete o[k]; else o[k] = m.dataset.v; saveSettings(); render(); }
@@ -5412,7 +5409,7 @@ const attD0 = a => new Date(a.d0 + "T00:00:00");
 function attRec() {
   if (settings.att) { const c = attClean(settings.att); if (JSON.stringify(c) !== JSON.stringify(settings.att)) { if (c) settings.att = c; else delete settings.att; } }   // a damaged copy never reaches the readers
   const t0 = today0(); if (!D || !rows.length || PRACTICE) return;   // every render, so a session logged late for an earlier day counts at once; saved only on a change
-  const a = Object.assign({ d0: isoDay(start), s: "", t: "" }, attClean(settings.att)), why = settings.rvMiss || {}, sess = ls.get("gl.sess", {}) || {};
+  const a = Object.assign({ d0: isoDay(start), s: "", t: "" }, settings.att), why = settings.rvMiss || {}, sess = ls.get("gl.sess", {}) || {};
   let off = Math.round((start - attD0(a)) / dayMs); if (off < 0) { a.s = ".".repeat(-off) + a.s; a.t = "--".repeat(-off) + a.t; a.d0 = isoDay(start); off = 0; }
   const s = a.s.split(""), t = a.t.match(/../g) || [];
   for (let k = 0, dt = new Date(start); dt < t0; k++, dt = new Date(start.getTime() + k * dayMs)) {

@@ -187,6 +187,9 @@ function riCards(w) {
     return riCard(16, "Your patterns", out2.length ? "From your own record. They describe what happened, not why." : "", out2.length ? `<ul class="attpat">${out2.slice(0, 3).map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="rif">No pattern is clear enough yet. Each one must show in your last two blocks.</p>`); });
   return out;
 }
+document.addEventListener("change", ev => { const t = ev.target, k = t.dataset && (t.dataset.attt || t.dataset.attg); if (!k) return;   // RI15 start time and gym per session
+  const [w, d] = k.split("|"), P = settings.attPlan = Object.assign({}, settings.attPlan); P[w] = Object.assign({}, P[w]); P[w][d] = Object.assign({}, P[w][d], { [t.dataset.attt ? "t" : "g"]: t.value });
+  saveSettings(); const ic = document.querySelector(`[data-act="attics"][data-w="${w}"]`); if (ic) ic.disabled = !Object.values(P[w]).some(x => x && x.t); });   // no redraw: it would take the focus off a time being typed
 /* the buttons of RI15 "Plan next week" (ds = the button's data-*) */
 function attAct(act, ds) { const w = +ds.w, P = settings.attPlan = Object.assign({}, settings.attPlan);
   if (act === "attsame") P[w] = JSON.parse(JSON.stringify(P[w - 1] || {}));
