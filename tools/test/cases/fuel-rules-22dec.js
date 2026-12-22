@@ -4,6 +4,7 @@ const { open, check } = require("../lib.js");
 const { PROFILES } = require("../friends.js");
 const f3 = PROFILES.find(p => p.name === "friend-3wk").opt;
 const who = s => Object.assign({}, f3, { settings: Object.assign({}, f3.settings, { nutri: "auto", weight: "80", height: "180", age: 30, dob: "1996-06-01", gender: "male", activity: "some", goals: ["muscle"], days: 3, planDays: 3, mins: 60, units: { h: "cm", w: "kg" } }, s) });
+const light = d => { d.daily.forEach(r => { if (r) r[8] = ""; }); const r = d.targets.find(v => v && v[0] === "Start bodyweight"); if (r) r[1] = "58"; };   // no weigh-ins, 58 kg at the start
 (async () => {
   const h = await open(who({})); await h.page.waitForTimeout(700);
   // one body per call; age is set by birth date
@@ -20,7 +21,7 @@ const who = s => Object.assign({}, f3, { settings: Object.assign({}, f3.settings
   check("age 65, BMI 29 + Lose fat: a deficit, at most 0.75% of body weight a week", n.kcal < n.maint && n.maint - n.kcal <= 95 * 0.0075 * 1100 + 6, n);
   n = await plan({ goals: ["fatloss", "muscle"], activity: "hard", exp: "lt1", days: 6, planDays: 6, split: "own" }, 110);
   check("Lose fat + Build muscle, big burn: the deficit stops at 500 kcal (2.1)", n.maint > 3400 && Math.abs(n.maint - n.kcal - 500) <= 6, n);
-  check("... and this body really had more than 500 kcal at 15%", n.cap === "recomp" && n.maint * 0.15 > 500, n);
+  check("... and this body really had more than 500 kcal at 15%", n.cap === true && n.maint * 0.15 > 500, n);
   n = await plan({ goals: ["fitness"], activity: "hard" }, 80);
   check("training counts at 75% (1.2): 3 x 60 min at 80 kg = 103 kcal a day", n.train === 103, n.train);
   n = await plan({ goals: ["fitness"], activity: "desk" }, 80);
@@ -32,13 +33,35 @@ const who = s => Object.assign({}, f3, { settings: Object.assign({}, f3.settings
   n = await plan({ goals: ["muscle"], age: 15 }, 60);
   check("age 15 + Build muscle: never under maintenance", n.kcal >= n.maint - 5 && n.kcal > n.maint, n);
   check("... and the text says so (it said 'at maintenance')", /never sets your target under maintenance/.test(await h.ev("TEEN_FOOD")));
+  n = await plan({ goals: ["fatloss"], age: 65, kcalAdj: -900 }, 80);
+  check("age 65 + own change of -900 kcal: still at most 0.75% of body weight a week (660 kcal)", n.maint - n.kcal <= 666, n);
+  check("age 65, lean, Lose fat: the review does not treat it as a cut", (await plan({ goals: ["fatloss"], age: 65 }, 75)).hold === "age60" && await h.ev(`(() => { planHold = "age60"; const g = goalMode(); planHold = ""; return g !== "cut" && goalMode() === "cut"; })()`));
+  // + then - on a held target comes back to the same number, at every height
+  const back = await h.ev(`(() => { Object.assign(settings, { goals: ["fatloss"], age: 30, dob: "1996-06-01", kcalAdj: 0 }); const bad = []; for (let c = 170; c < 190; c++) { settings.height = String(c); const kg = 17.5 * (c / 100) ** 2, n = nutriPlan(kg), lo = Math.max(-KADJ, Math.ceil((n.floor - n.base - 1) / 50) * 50); if (lo > 0) bad.push([c, lo]); } settings.kcalAdj = 0; return bad; })()`);
+  check("+ then - returns to the held target at every height", !back.length, back);
   await h.browser.close();
+
+  // the numbers hide at once when Lose fat is tapped, and come back when it is taken off
+  { const o = who({ weight: "58", goals: ["muscle"] }); delete o.settings.calm; const g = await open(Object.assign(o, { hash: "#me/profile", mut: light })); await g.page.waitForTimeout(700);
+    const tap = async () => { await g.page.evaluate(() => { document.querySelectorAll("details").forEach(d => d.open = true); document.querySelector('[data-act="goaltog"][data-v="fatloss"]').click(); }); await g.page.waitForTimeout(700); return g.ev("[calmMode(), !!document.querySelector('#calV'), settings.goals.join('+'), calAdvice()]"); };
+    const on = await tap(), off = await tap();
+    check("Me: tap Lose fat at BMI 17.9 hides the numbers at once, with no calorie advice", on[0] === true && /fatloss/.test(on[2]) && on[3] === "", on);
+    check("Me: take Lose fat off and they come back", off[0] === false && !/fatloss/.test(off[2]), off); await g.browser.close(); }
+  // PC setup
+  { const nf = PROFILES.find(p => p.name === "new-friend").opt, g = await open(Object.assign({}, nf, { vp: [1440, 900] }));
+    await g.page.waitForSelector("#onboard.obpc .op-rail", { timeout: 8000 }).catch(() => {});
+    await g.ev(`(() => { Object.assign(ob, { name: "Sam", gender: "male", age: 30, hcm: 180, wkg: 58, act: "some", goals: ["fatloss"], exp: "lt1", wdays: [0, 2, 4], days: 3, mins: 60, split: "fb3", wear: "None", start: "2026-12-21" }); ob.pc = 10; obpApi.obpShow(true); return 1; })()`); await g.page.waitForTimeout(1000);
+    const t = await g.page.evaluate(() => document.querySelector("#onboard").innerText);
+    check("PC setup at BMI 17.9 + Lose fat: protein and Beat show, calories and weight do not", /g protein/.test(t) && /beateatingdisorders/.test(t) && !/kcal|58 kg/.test(t), (t.match(/.*(kcal|58 kg).*/g) || []).slice(0, 4));
+    await g.ev(`(() => { Object.assign(ob, { age: 16, guard: true, wkg: 60, goals: ["muscle"] }); obpApi.obpShow(true); return 1; })()`); await g.page.waitForTimeout(1000);
+    const t16 = await g.page.evaluate(() => document.querySelector("#onboard").innerText);
+    check("PC setup at 16: no body weight and no comparison with an athlete's weight", !/60 kg|Olympic/.test(t16), (t16.match(/.*(60 kg|Olympic).*/g) || []).slice(0, 3));
+    check("PC setup: no errors", !g.errs.length, g.errs.slice(0, 3)); await g.browser.close(); }
 
   // what the screens show
   for (const [name, s, wantCalm] of [["BMI 17.9 + Lose fat", { weight: "58", goals: ["fatloss"] }, true], ["BMI 17.9 + Build muscle", { weight: "58", goals: ["muscle"] }, false], ["BMI 17.9 + Lose fat, calm set to off by the person", { weight: "58", goals: ["fatloss"], calm: false }, false]]) {
     const o = who(s); if (s.calm == null) delete o.settings.calm;
-    const g = await open(Object.assign(o, { hash: "#me/targets", mut: d => { (d.daily || []).forEach(r => { if (r && r[8]) r[8] = ""; }); } })); await g.page.waitForTimeout(900);
-    await g.ev(`(() => { D.daily.forEach(r => { if (r) r[colIdx("I")] = ""; }); D.targets[tgtRow("Current bodyweight") - 1][1] = "58"; settings.weight = "58"; render(); return 1; })()`); await g.page.waitForTimeout(400);
+    const g = await open(Object.assign(o, { hash: "#me/targets", mut: light })); await g.page.waitForTimeout(900);
     const c = await g.ev("[calmMode(), nutriPlan() && nutriPlan().kg, nutriPlan() && nutriPlan().hold]");
     check(`${name}: weight and calories hidden = ${wantCalm}`, c[0] === wantCalm, c);
     if (s.calm === false) { const t = await g.page.evaluate(() => { document.querySelectorAll("details").forEach(d => d.open = true); return (document.querySelector("#view").textContent.match(/How it is worked out.{0,900}/) || [""])[0]; });
