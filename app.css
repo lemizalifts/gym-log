@@ -435,6 +435,7 @@ table.t td.n,table.t th[style*="right"]{padding-left:14px;white-space:nowrap}
 :root{--ease:cubic-bezier(.22,1,.36,1)}
 html{height:100%}
 body{min-height:100dvh}
+html.ioshome{min-height:calc(100% + var(--sat,env(safe-area-inset-top)))}   /* iPhone Home Screen app: see gapLog in app.js; a short page must be taller than the window iOS measures first, or the tab bar floats */
 #view.enter{animation:none}
 .in-left{animation:inL .38s var(--ease) both}
 .in-right{animation:inR .38s var(--ease) both}
