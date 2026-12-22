@@ -34,5 +34,7 @@ for (const f of fs.readdirSync(ROOT).filter(f => f.endsWith('.js') && f !== 'app
   check(`${f}: app.js passes every name the file asks for (${asked.size})`, miss.length === 0, miss);
   const wr = [...new Set([...src.matchAll(new RegExp('\\b' + g + '\\.([A-Za-z_$][\\w$]*)\\s*(?:[-+*/]?=(?!=)|\\+\\+|--)', 'g'))].map(x => x[1]))].filter(n => !has.sets.has(n));
   check(`${f}: app.js has a setter for every value the file writes`, wr.length === 0, wr);
-  if (/_V = "/.test(src)) for (const t of ['tools/stamp.js', '.github/workflows/deploy.yml']) check(`${f} is in the version stamp list of ${t}`, rd(t).includes(f));
+  // tools/stamp.js and deploy.yml find a lazy file by this line; without it an older open page runs a newer file with the old name list
+  check(`${f} has its version line`, new RegExp('^window\\.' + m[1] + '_V = "\\d+\\.\\d+\\.\\d+"', 'm').test(src));
+  check(`${f}: app.js checks that version (lazyStale)`, app.includes(`lazyStale(window.${m[1]}_V)`));
 }
