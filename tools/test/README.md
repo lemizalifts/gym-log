@@ -25,6 +25,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | muscle-ranking | ranking editor in Me > Profile |
 | kit-filter | kit chips in Add exercise and Swap |
 | rest-reload | rest timer after a reload |
+| years-caps-days | data that lasts for years, part 1, on a Google Sheet kept in memory (`years.js`): a write past a tab's last row (cardio session 1,000, machine 200) gets its rows and does not hold later saves; Machines and Cardio are read to their end; a date the block has no Daily row for saves nothing into another day; a typed value goes to the day it was typed on |
 | qa-queue-reload | sets waiting in the write queue stay on Train and in the phone copy when a refresh reads the sheet; a refresh does not queue the same App settings write again |
 | colour-vision | colour-blind safe and greyscale colours |
 | colour-vision-types | a colour set per type of colour blindness, checked with a simulation of each type |

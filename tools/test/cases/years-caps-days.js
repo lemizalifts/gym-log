@@ -44,6 +44,26 @@ const typeWeight = (h, v) => h.page.evaluate(async v => { const f = document.que
     check("A2 after a full load the phone still has machine 200", await h.ev(`D.mach.some(v => v && v[0] === "Made-up machine 200")`));
     await h.browser.close(); }
 
+  /* ---- A3 (review): the signal drops while the app asks for the tab's size; the write must still get its rows later ---- */
+  { let S, drop = 0;
+    const h = await open({ token: true, hash: "#train", now: "2026-12-16T09:00:00", mut: D => { D.mach = Array.from({ length: 199 }, (_, k) => ["Made-up machine " + (k + 1), "1", "", "2.5"]); S = Y.fake(D); }, before: ctx => S.route(ctx) });
+    await wait(h, 3000);
+    S.fail = q => q.method === "GET" && /^\/v4\/spreadsheets\/x$/.test(q.path) && drop++ < 1 ? "abort" : undefined;   // the first size read fails
+    await h.ev(`saveMach("Made-up machine 200", { 3: "5" })`); await wait(h, 1500);
+    await h.ev("flush()"); await wait(h, 1500);
+    check("A3 after one failed size read, the next try adds the rows and saves machine 200", (S.get("Machines!A201:A201")[0] || [])[0] === "Made-up machine 200" && await h.ev("queue.length") === 0, [drop, await banner(h)]);
+    await h.browser.close(); }
+
+  /* ---- B0 (review): a value typed on one day is saved to that day when the page leaves it within half a second ---- */
+  { let S;
+    const h = await open({ token: true, hash: "#today", now: "2027-06-08T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, before: ctx => S.route(ctx) });
+    await wait(h, 3000);
+    await h.page.evaluate(() => document.querySelector("[data-act=dprev]").click()); await wait(h, 300);
+    await h.page.evaluate(() => { const d = document.querySelector('details[data-sec="morning"]'); if (d) d.open = true; const f = document.querySelector('.f[data-col="I"] input'); f.value = "81.4"; f.dispatchEvent(new Event("input", { bubbles: true })); f.dispatchEvent(new Event("change", { bubbles: true })); document.querySelector("[data-act=dtoday]").click(); });
+    await wait(h, 2000);
+    check("B0 the weight is in the row of the day it was typed on (30 May), not in the first row", (S.get("Daily!I177:I177")[0] || [])[0] === "81.4" && !(S.get("Daily!I6:I6")[0] || [])[0], [S.get("Daily!I177:I177"), S.get("Daily!I6:I6")]);
+    await h.browser.close(); }
+
   /* ---- B1: a day after the block's last Daily row (the seed block ends on Sun 30 May 2027) ---- */
   { let S;
     const h = await open({ token: true, hash: "#today", now: "2027-06-08T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, before: ctx => S.route(ctx) });

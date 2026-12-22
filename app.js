@@ -208,7 +208,8 @@ function flush() {
     while (queue.length) {
       try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); syncCount(); }
       catch (e) {
-        if (e && e.code === "http" && e.status === 400 && !queue[0].grew) { queue[0].grew = 1; ls.set("gl.queue", queue); if (await growFor(queue[0].data)) continue; }   // the tab was full: it has more rows now, send the same write again
+        if (e && e.code === "http" && e.status === 400 && queue[0] && !queue[0].grew) { const it = queue[0], g = await growFor(it.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
+          if (g !== null) { it.grew = 1; ls.set("gl.queue", queue); } if (g && queue[0] === it) continue; }
         hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }
     }
     retryN = 0; hardErr = false; syncBadge(); markPending(); return true;
@@ -220,11 +221,11 @@ function flush() {
    machine 200 (the template's Machines tab has 200 rows). When Google refuses a write, the app reads the size of each tab
    the write names; where the write ends past the grid it adds the missing rows (plus GROW_ROWS spare) or columns and sends
    the same write again, once. A write that names a missing tab, or one that would need more than GROW_MAX rows, is not
-   touched: that is another fault and shows as before. */
+   touched: that is another fault and shows as before. Both requests stop after 20 s, so a slow answer cannot hold the queue. */
 const GROW_ROWS = 1000, GROW_MAX = 5000;
 async function growFor(data) {
   try {
-    layoutP = null; const m = await layoutRead(), need = {};
+    const m = await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)", null, 20000), need = {};
     for (const w of data || []) { const g = /^(?:'((?:[^']|'')+)'|([^!]+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
       const t = (g[1] || g[2]).replace(/''/g, "'"), vs = w.values || [], o = need[t] || (need[t] = { r: 0, c: 0 });
       o.r = Math.max(o.r, +g[4] + Math.max(1, vs.length) - 1); o.c = Math.max(o.c, colIdx(g[3]) + Math.max(1, ...vs.map(v => (v || []).length))); }
@@ -234,8 +235,8 @@ async function growFor(data) {
       if (r > 0) reqs.push({ appendDimension: { sheetId: p.sheetId, dimension: "ROWS", length: r + GROW_ROWS } });
       if (c > 0) reqs.push({ appendDimension: { sheetId: p.sheetId, dimension: "COLUMNS", length: c } }); }
     if (!reqs.length) return false;
-    await api("POST", ":batchUpdate", { requests: reqs }); layoutP = null; return true;
-  } catch (_) { return false; }
+    await api("POST", ":batchUpdate", { requests: reqs }, 20000); layoutP = null; return true;
+  } catch (_) { return null; }
 }
 /* Per-set state (1.47.0, roadmap item 1): a Train card whose sets are still in the write queue says "On this phone", and
    says "In your sheet" for a moment when they land. rowWaiting reads the queue, so it is right after a reload too. */
@@ -1179,9 +1180,9 @@ const F = {
 const SECS = [["morning","Morning","Weight, recovery, sleep, how you feel"],["training","Training","Session and wearable data"],["day","Food and day","Food, steps, strain, check-out"]];
 let tDay = null;  // Daily index (0-based) being edited
 const pending = {};  // col -> value waiting to save
-let pendTimer = null;
+let pendTimer = null, pendDay = null;   // pendDay: the day the waiting cells were typed on. The page can move to another day (or to a date with no row) before the half-second save runs.
 
-function dval(i, col) { if (i === tDay && col in pending) return pending[col];   // typed, not saved yet (gym note 19 Dec 12:21)
+function dval(i, col) { if (i === pendDay && col in pending) return pending[col];   // typed, not saved yet (gym note 19 Dec 12:21)
   if (col.startsWith("s:")) return (ls.get("gl.sore", {})[dayKey(i)] || {})[col.slice(2)] ?? ""; return (D.daily[i] || [])[colIdx(col)] ?? ""; }
 /* soreness: asked only where an answer changes a decision. It is rated for the 3 review groups (the person's top 3
    muscles, see RV_SLOTS; Daily BB, BC, BD), and only on a day that trains them. Soreness alone never holds sets
@@ -1750,12 +1751,13 @@ document.addEventListener("click", ev => { const a = ev.target.closest("[data-rv
   const all = ls.get("gl.rvsteps", {}), w = c.dataset.rvw; all[w] = Object.assign({}, all[w], { [a.dataset.rvstep]: 1 }); ls.set("gl.rvsteps", all); });
 function queueCell(col, val, fEl) {
   if (col.startsWith("s:")) { const all = ls.get("gl.sore", {}), k = dayKey(tDay); all[k] = Object.assign(all[k] || {}, { [col.slice(2)]: val }); ls.set("gl.sore", all); fEl?.classList.add("saved"); updateSecTicks(); return; }
-  pending[col] = val; fEl?.classList.remove("saved", "bad"); fEl?.classList.add("saving");
+  pending[col] = val; pendDay = tDay; fEl?.classList.remove("saved", "bad"); fEl?.classList.add("saving");
   clearTimeout(pendTimer); pendTimer = setTimeout(saveCells, 500);
   updateSecTicks();   // gym note 19 Dec 12:21: the rings and ticks move the moment an answer is in, not after the save
 }
 async function saveCells() {
-  const i = tDay, r = D0 + i, cols = Object.keys(pending); if (!cols.length) return;
+  const i = pendDay, r = D0 + i, cols = Object.keys(pending); if (!cols.length) return;
+  if (i == null) { for (const c of cols) delete pending[c]; return; }
   const data = cols.map(c => ({ range: `Daily!${c}${r}`, values: [[textSafe(pending[c])]] }));
   for (const c of cols) { const row = D.daily[i] || (D.daily[i] = []); while (row.length <= colIdx(c)) row.push(""); row[colIdx(c)] = pending[c]; delete pending[c]; }
   ls.set("gl.cache", D);
