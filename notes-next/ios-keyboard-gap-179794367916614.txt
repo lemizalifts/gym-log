@@ -1,0 +1,1 @@
+On iPhone, the tab bar goes back to the bottom of the screen after you type and close the keyboard.
