@@ -1357,44 +1357,13 @@ addEventListener("keydown", ev => {
   if (!f.length) return; const i = f.indexOf(document.activeElement);
   if (i < 0 || (ev.shiftKey && i === 0) || (!ev.shiftKey && i === f.length - 1)) { ev.preventDefault(); f[ev.shiftKey ? f.length - 1 : 0].focus(); }
 });
-/* iOS Home Screen app: after the keyboard closes, iOS can keep the window about 60 px shorter, so the tab bar floats above
-   white space (Kyle's note and screenshot 22 Dec). Only a scroll of the page makes iOS measure the window again, which is why
-   a longer page cured it and a short page, which cannot scroll, did not (https://github.com/JeffBuda/space-exploration-pwa/pull/278).
-   So the page is made tall for two frames, scrolled 20 px and put back. The first try (growing the page with no scroll) did
-   nothing on a real iPhone. The full height is the tallest window seen, or the screen on an iPhone (a Home Screen app fills it; the short
-   state can also be there from the start). gapLog is shown in Me > App, so a screenshot gives the numbers from a real phone.
-   navigator.standalone is true only in that kind of app. */
-let gapLog = "";
-if (navigator.standalone) {
-  const full = {}, note = () => { full[innerWidth] = Math.max(full[innerWidth] || 0, innerHeight); }, box = e => e?.matches?.("input, textarea, [contenteditable]"); let t = 0, run = 0, first = "", last = "";
-  note(); addEventListener("resize", note);
-  // an iPhone app fills the screen; an iPad app can be a smaller window, so there the screen is no measure
-  const scr = () => !/iPhone/.test(navigator.userAgent) ? 0 : matchMedia("(orientation: portrait)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-  const view = () => `(view ${Math.round(window.visualViewport?.height ?? 0)}, top ${Math.round(window.visualViewport?.offsetTop ?? 0)})`;
-  const log = (x, start) => { if (start) first = x; else last += " " + x; gapLog = (first + last).trim(); };   // the start line, then the last keyboard or return that found a short window
-  const pan = (left, why, me) => {
-    if (me !== run || box(document.activeElement)) return;   // a newer check took over; or in the next box: the keyboard is still open
-    const want = Math.max(full[innerWidth] || 0, scr()), start = why === "At the start";
-    if (innerHeight >= want - 4) { if (start) log(`At the start the window was full height, ${innerHeight} px.`, true); else if (!why) log(`After ${3 - left} nudge${left < 2 ? "s" : ""} it was ${innerHeight} px, which is full height.`); return; }
-    if (!left) { log(`After 3 nudges it was still ${innerHeight} px ${view()}.`); return; }
-    if (why) { last = ""; log(`${why === "On return" ? "On return to the app" : start ? why : "After the keyboard closed"} the window was ${innerHeight} px high, not ${want} ${view()}.`, start); }
-    const y = scrollY, B = document.body; B.style.minHeight = Math.max(want, document.documentElement.scrollHeight) + 100 + "px"; scrollBy({ top: 20, behavior: "instant" });
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (Math.abs(scrollY - y - 20) < 2) scrollBy({ top: -20, behavior: "instant" });   // the person or the app moved the page meanwhile: leave it there
-      B.style.minHeight = ""; if (me === run) t = setTimeout(pan, 600, left - 1, "", me); }));
-  };
-  const soon = why => { clearTimeout(t); const me = ++run; t = setTimeout(pan, 600, 3, why, me); };   // 600 ms: the keyboard has closed and the window has settled
-  addEventListener("focusout", ev => { if (box(ev.target)) soon("After the keyboard"); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) soon("On return"); }); soon("At the start");
-}
-/* iPhone zooms the page in when a box with text under 16 px gets focus, and it stays zoomed (Kyle's note 22 Dec, machine
-   setup; pinch zoom is allowed since the a11y hunt, so nothing held the page any more). The known boxes are 16 px in app.css.
-   This is the net for any other box, also in lazy files: a touch on a small box makes its text 16 px before it gets focus. */
-addEventListener("pointerdown", ev => {
-  const e = ev.pointerType === "mouse" ? null : ev.target.closest?.("input, select, textarea"); if (!e) return;
-  const z = parseFloat(getComputedStyle(document.body).zoom) || 1, px = parseFloat(getComputedStyle(e).fontSize);   // Large and Larger text scale the body
-  if (px * (document.body.contains(e) ? z : 1) < 16) e.style.fontSize = Math.ceil(160 / z) / 10 + "px";
-}, true);
+/* iPhone, app opened from the Home Screen icon: the tab bar floated about 60 px above the bottom of the screen on a page too
+   short to scroll (Kyle 22 Dec: Train with no plan for Calisthenics, Hybrid or Conditioning). With the status bar style
+   black-translucent iOS measures the window shorter by the status bar until the document is taller than that short window.
+   Two fixes that moved the page from script failed on his phone (the second made the bar jump), so nothing is moved now:
+   app.css makes the document one status bar taller (html.ioshome). gapLog shows the phone's own numbers in Me > App. */
+const gapLog = () => !navigator.standalone ? "" : `The window is ${innerHeight} px high and the screen is ${matchMedia("(orientation: portrait)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)} px high.`;
+if (navigator.standalone) document.documentElement.classList.add("ioshome");
 /* YU1 (lab 3): the initials stamp into the avatar circle with a small press-down, once each time they change
    (and once on the first open), never on an ordinary render. */
 function moIni() {
@@ -5703,7 +5672,7 @@ function viewMe() {
     <div class="f" data-k="coach effort rir calibration failure"><label>Effort calibration<span class="u">${(b => b.n ? `${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>
     <div class="f" data-k="intro onboarding questions setup"><label>Intro<span class="u">Ask the first-open questions again</span></label><button class="btn alt" type="button" data-act="intro">Replay</button></div>
     ${!isOwnSheet() && !ls.get("gl.preview") ? `<div class="f" data-k="preview new user friend test fresh start trial"><label>See it as a new user<span class="u">Sheet setup, onboarding and an empty log, as a friend sees them. Your log is put aside and comes back when you ${tapWord()} Exit.</span></label><button class="btn alt" type="button" data-act="pvstart">Preview</button></div>` : ""}
-    ${gapLog ? `<div class="f wide" data-k="window size screen height tab bar gap"><label>Window height check<span class="u">${esc(gapLog.trim())}</span></label></div>` : ""}
+    ${gapLog() ? `<div class="f wide" data-k="window size screen height tab bar gap"><label>Window height check<span class="u">${esc(gapLog())}</span></label></div>` : ""}
     <div class="f" data-k="version update cache new"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div>
     <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
     ${(isOwnSheet() || settings.sheetMode === "linked") && CFG.feedbackForm && !ls.get("gl.preview") ? `<div class="f wide" data-k="error crash reports bug send"><label>Send error reports<span class="u">When the app hits an error, it sends the error text, the screen and the version to the app's maker. No sheet data and no name. At most 3 a day.</span></label>${chipsRow("errReports", [["", "Off"], ["1", "On"]], settings.errReports || "")}</div>` : ""}
