@@ -7,6 +7,19 @@ for _d in ('img', 'fx', 'art'):
 for _d in ('img', 'fx', 'art'): os.makedirs(APP + '/' + _d, exist_ok=True)
 frags = json.load(open('/tmp/exp/frags.json')); assets = json.load(open('/tmp/exp/assets.json'))
 arts = json.load(open('/tmp/exp/arts.json'))
+# The base art Kyle decided per type (Base Art Lab, 22 Dec 10:47-10:49, and Card Lab 2 CL234, 10:16): 8 to 10 per type.
+# Any art not listed here is left out of cards/. IR250 and IR251 come from the CL234 round (image model, then 200 shapes).
+DECIDED = {
+    'power': ['PW12a', 'PW45', 'PW64', 'PW67', 'PW77', 'PW81', 'PW82', 'PW98', 'PW101'],
+    'pump': ['PU02', 'PU61', 'PU97', 'PU101', 'PU113', 'PU130', 'PU147', 'PU211'],
+    'grind': ['GR81', 'GR88', 'GR112', 'GR130', 'GR141', 'GR164', 'GR184', 'GR197'],
+    'engine': ['EN17', 'EN41', 'EN45', 'EN58', 'EN85', 'EN86', 'EN93', 'EN107', 'EN124'],
+    'iron': ['IR64', 'IR110', 'IR163', 'IR218', 'IR231', 'IR235', 'IR237', 'IR241', 'IR250', 'IR251'],
+    'body': ['BO04', 'BO10', 'BO14', 'BO64', 'BO68', 'BO77', 'BO83', 'BO102'],
+}
+NEW_ART = '/tmp/rw234/art'   # finished 512 x 704 webp files of arts made after the lab export
+keep = {c for cs in DECIDED.values() for c in cs}
+arts = {c: f for c, f in arts.items() if c in keep} | {c: None for c in keep if c not in arts}
 
 def tmpl(h):
     h = h.replace('img/§ART§.webp', 'cards/art/{{art}}.webp')
@@ -25,6 +38,7 @@ def tmpl(h):
 
 pieces = []
 for f in frags:
+    if f['code'] == 'CL200' and f['key'][1:] not in keep: continue   # no pencil drawing of an art Kyle dropped
     h = tmpl(f['html']); x = {k: f[k] for k in ('id', 'code', 'key', 'kind', 'name', 'type')} | {'html': h}
     if f['code'] == 'CL200': x['fixedText'] = True   # the pencil card is a drawing of the lab sample card, text and all
     elif f['kind'] in ('base', 'misprint', 'wear') and not all('{{' + k + '}}' in h for k in ('name', 'm1n', 'n1v')): x['fixedText'] = True
@@ -37,6 +51,15 @@ for i, t in enumerate(['power', 'pump', 'grind', 'engine', 'iron', 'body']):
     L = 'ABCDEF'[i]; _I.open(f'/tmp/wat184/w3B_{L}.png').save(f'{APP}/img/wr208B_{t}.webp', quality=86)
     pieces.append({'id': f'CL208~B{L}', 'code': 'CL208', 'key': 'B' + L, 'kind': 'wear', 'name': 'Raindrops (water)', 'type': t, 'fixedText': True,
                    'html': f'<div class="wv fin136 gbaked" style="aspect-ratio:2/3;background:none"><img src="cards/img/wr208B_{t}.webp" alt="" style="width:100%;height:100%;object-fit:contain;display:block"></div>'})
+
+# Pieces decided after the lab export, built in Card Lab 2 (/tmp/lab2/site/fx): their pages are copied as they are.
+FX2 = '/tmp/lab2/site/fx'
+# CL222 C Deep end (Lengthened partials), decided 21 Dec 19:50: the card sinks into deep water and the LP badge forms.
+pieces.append({'id': 'CL222~C', 'code': 'CL222', 'key': 'C', 'kind': 'effect', 'name': 'Deep end', 'type': None,
+               'html': '<iframe class="vfx" src="cards/fx/flood9.html?a=card_fin_LP.webp&amp;v=3&amp;bx=342&amp;by=367&amp;bw=30" title="Deep end"></iframe>'})
+# CL233 C binder idle, decided 21 Dec 23:22: one band of light crosses the page, each card lifts as it passes.
+pieces.append({'id': 'CL233~C', 'code': 'CL233', 'key': 'C', 'kind': 'binder', 'name': 'Binder idle', 'type': None,
+               'html': '<iframe class="vfx" src="cards/fx/binder.html?v=6" title="Binder idle"></iframe>'})
 
 # SVG filters the pieces use (defined once on the lab page, outside the items)
 S = open(LAB + '/export.html').read(); soup = BeautifulSoup(S, 'html.parser')
@@ -55,6 +78,7 @@ missing_ids = [i for i in ids if not soup.find(id=i)]
 # files
 need = set()
 for u in assets:
+    if (m := re.match(r'img/(?:pen198|pc200a|pc200b)_(\w+)\.webp', u)) and m.group(1) not in keep: continue
     if u.startswith('#'): continue
     need.add(u.split('?')[0].split('#')[0])
 for p in pieces:
@@ -70,10 +94,13 @@ for n in sorted(need):
     s = os.path.join(LAB, n)
     if not os.path.exists(s): gone.append(n); continue
     d = os.path.join(APP, n); os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copy(s, d); copied += 1
+for n in ['flood9.html', 'card_fin_LP.webp', 'binder.html'] + ['bnd/' + f for f in sorted(os.listdir(FX2 + '/bnd'))]:
+    d = os.path.join(APP, 'fx', n); os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copy(os.path.join(FX2, n), d); copied += 1
 # liked arts, by art code
 for c, f in arts.items():
     src = f and os.path.join(LAB, 'img', f + '.webp')
     if src and os.path.exists(src): shutil.copy(src, f'{APP}/art/{c}.webp'); continue
+    if os.path.exists(f'{NEW_ART}/{c}.webp'): shutil.copy(f'{NEW_ART}/{c}.webp', f'{APP}/art/{c}.webp'); continue
     z = [x for x in (f'/tmp/zipwork/cards/{d}/{c}_{v}.png' for d in os.listdir('/tmp/zipwork/cards') for v in (200, 100)) if os.path.exists(x)]
     if z:
         from PIL import Image

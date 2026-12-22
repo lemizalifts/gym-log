@@ -11,14 +11,16 @@ const rowOf = w => { const m = w.match(/"range":"Cardio!A(\d+):J\d+","values":\[
   const save = async (min, hr = '', det = '', work = '') => { await setv(h, 'cdMin', min); await setv(h, 'cdHr', hr); await setv(h, 'cdDet', det); await setv(h, 'cdWork', work);
     const n = h.writes.length; await click(h, '[data-act=cdsave]'); await p.waitForTimeout(900); return { row: rowOf(h.writes.slice(n).join(' ')), msg: await h.ev('($("cdmsg") || {}).textContent || ""') }; };
   // T1 T2 U1 U2 C4: minutes
-  for (const bad of ['3O', 'l5', "I'm not sure, maybe around 45?", '-20', '0', '2147483648', 'NaN', 'Infinity', 'none', '5:30', '1.5', '4' + ' '.repeat(200000) + '5 min']) {
+  for (const bad of ['about 1 hour', '80-85', '45 kg', '-20', '0', '2147483648', 'NaN', 'Infinity', 'none', '5:30', '1.5', '4' + ' '.repeat(200000) + '5 min']) {
     const r = await save(bad); check(`minutes "${bad.slice(0, 30)}" is not saved, and the form says what to type`, !r.row && /for example 45 or 90/.test(r.msg), r);
   }
-  let r = await save('1:30'); check('minutes "1:30" are saved as 90, not 130', r.row && r.row[2] === 90, r.row);
+  let r; for (const [v, want] of [['3O', 30], ['l5', 15], ["I'm not sure, maybe around 45?", 45]]) { r = await save(v); check(`minutes "${v}" are saved as ${want}, the same rule as the food and weight boxes (numIn)`, r.row && r.row[2] === want, r); }
+  r = await save('1:30'); check('minutes "1:30" are saved as 90, not 130', r.row && r.row[2] === 90, r.row);
   r = await save('1h 30'); check('minutes "1h 30" are saved as 90', r.row && r.row[2] === 90, r.row);
   r = await save('45,5'); check('minutes "45,5" (comma decimal) are saved as 46', r.row && r.row[2] === 46, r.row);
   // heart rate
   for (const bad of ['-5', '2147483648', '5', 'fast']) { r = await save('20', bad); check(`heart rate "${bad}" is not saved`, !r.row && /heart rate/.test(r.msg), r); }
+  r = await save('20', 'l45'); check('heart rate "l45" (letter l) is saved as 145', r.row && r.row[5] === 145, r.row);
   r = await save('20', '145 bpm'); check('heart rate "145 bpm" is saved as 145', r.row && r.row[5] === 145, r.row);
   r = await save('20', '', '', 'lots'); check('workload "lots" is not saved', !r.row && /Workload/.test(r.msg), r);
   r = await save('20', '', '', '180 kcal'); check('workload "180 kcal" is not saved as 180 W', !r.row && /Workload/.test(r.msg), r);
@@ -33,10 +35,10 @@ const rowOf = w => { const m = w.match(/"range":"Cardio!A(\d+):J\d+","values":\[
   const view = await h.ev('$("view").innerText');
   check('the session list shows 90 min, never 130 min or "-5 bpm"', /Incline walk · 90 min/.test(view) && !/130 min/.test(view) && !/-5 bpm/.test(view), view.slice(0, 300));
   const kpi = await h.ev('(D.cardio || []).filter(r => r[0] >= "2026-12-21").reduce((a, r) => a + (num(r[2]) || 0), 0)');
-  check('cardio minutes this week are the sum of the saved rows', new RegExp(`\\b${kpi}\\b`).test(view) && kpi === 90 * 2 + 46 + 20 * 10, kpi);
+  check('cardio minutes this week are the sum of the saved rows', new RegExp(`\\b${kpi}\\b`).test(view) && kpi === 30 + 15 + 45 + 90 * 2 + 46 + 20 * 11, kpi);
   // steps (Type in steps)
   const steps = async v => { await p.evaluate(v => { const d = document.querySelector('#cdSteps'); d.closest('details').open = true; d.value = v; }, v); const n = h.writes.length; await click(h, '[data-act=cdsteps]'); await p.waitForTimeout(500); return h.writes.slice(n).join(' ').match(/"Daily!AX\d+","values":\[\[(\d+)\]\]/); };
-  for (const bad of ['-500', 'lots', '2147483648', '8.5']) { const w = await steps(bad); check(`steps "${bad}" are not saved`, !w, w && w[1]); }
+  for (const bad of ['-500', '-8k', 'lots', '2147483648', '8.5']) { const w = await steps(bad); check(`steps "${bad}" are not saved`, !w, w && w[1]); }
   for (const [v, want] of [['8.5k', 8500], ['8,500', 8500], ['12 000', 12000]]) { const w = await steps(v); check(`steps "${v}" are saved as ${want}`, w && +w[1] === want, w && w[1]); }
   check('the Cardio page shows 12,000 steps today', /12,000/.test(await h.ev('$("view").innerText')));
   // C21: nothing scrolls sideways; C22: taps on text, numbers and headings do nothing
@@ -60,5 +62,19 @@ const rowOf = w => { const m = w.match(/"range":"Cardio!A(\d+):J\d+","values":\[
   const v2 = await h.ev('$("view").innerText');
   const kpi2 = JSON.parse(rows).filter(r => r[0] >= '2026-12-21').reduce((a, r) => a + (+r[2] || 0), 0);
   check('a second phone with the same Cardio rows shows 90 min sessions and the same week total', /Incline walk · 90 min/.test(v2) && kpi2 === kpi + 25 && new RegExp(`\\b${kpi2}/150`).test(v2.replace(/\n/g, ' ')), [kpi2, v2.match(/\d+\n?\/150/)]);
+  await h.browser.close();
+  // no signal and double taps (codes T40, C22): one row on the phone, one send when the signal is back, a delete sent once
+  h = await open({ now: NOW, hash: '#train', token: true, settings: { trMode: 'cardio' } }); await h.page.waitForTimeout(1500);
+  const dbl = sel => h.page.evaluate(s => { const b = document.querySelector(s); if (!b) return; b.click(); (document.querySelector(s) || b).click(); }, sel);
+  const live = () => h.ev('(D.cardio || []).filter(r => r[0]).length'), c0 = await live();
+  h.state.mode = 'offline'; await h.page.context().setOffline(true);
+  await setv(h, 'cdMin', '30'); await dbl('[data-act=cdsave]'); await h.page.waitForTimeout(6000);
+  check('no signal, Save session tapped twice: one row, kept on the phone', (await live()) - c0 === 1 && (await h.ev('JSON.parse(localStorage.getItem("gl.cache")).cardio.filter(r => r[0]).length')) - c0 === 1, (await live()) - c0);
+  await h.page.evaluate(() => { const d = document.querySelector('#cdSteps'); d.closest('details').open = true; d.value = '9000'; }); await dbl('[data-act=cdsteps]'); await h.page.waitForTimeout(600);
+  await h.page.context().setOffline(false); h.state.mode = 'ok'; await h.page.evaluate(() => window.dispatchEvent(new Event('online'))); await h.page.waitForTimeout(4000);
+  const sentRows = h.writes.join(' ').match(/"range":"Cardio!A\d+:J\d+"/g) || [], sentSteps = h.writes.join(' ').match(/"Daily!AX\d+","values":\[\[9000\]\]/g) || [];
+  check('signal back: the session is sent once and the steps are 9000', sentRows.length === 1 && sentSteps.length >= 1 && !h.errs.length, [sentRows, sentSteps.length, h.errs.slice(0, 1)]);
+  const w0 = h.writes.length; await dbl('[data-cddel]'); await h.page.waitForTimeout(800);
+  check('Delete tapped twice removes one session and sends one blank row', (await live()) === c0 && (h.writes.slice(w0).join(' ').match(/"range":"Cardio!A\d+:K\d+"/g) || []).length === 1, (await live()) - c0);
   await h.browser.close();
 })();

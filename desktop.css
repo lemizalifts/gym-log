@@ -9,13 +9,14 @@ html.dsk #tabs{display:none!important}
 /* side bar */
 html.dsk #side{position:fixed;left:0;top:0;bottom:0;width:var(--side);z-index:9;background:#0E0E0E;color:#ECE8DF;display:flex;flex-direction:column;border-right:3px solid var(--red);padding:22px 0 18px}
 html.dsk #side .brand{display:flex;align-items:center;gap:10px;padding:0 22px 22px;font:800 24px/1 "Barlow Condensed",sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#ECE8DF;text-decoration:none}
-html.dsk #side .brand i{width:30px;height:30px;border-radius:50%;background:var(--red);display:grid;place-items:center;font:800 15px/1 "Barlow Condensed",sans-serif;font-style:normal;color:#0E0E0E}
+html.dsk #side .brand i{width:30px;height:30px;border-radius:50%;background:var(--red);display:grid;place-items:center;font:800 15px/1 "Barlow Condensed",sans-serif;font-style:normal;color:var(--onred)}
 html.dsk #side a.nv{display:flex;align-items:center;gap:14px;height:48px;padding:0 22px;color:#8C877D;text-decoration:none;font:600 16px/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;border-left:4px solid transparent}
 html.dsk #side a.nv:hover{color:#ECE8DF;background:#1A1A1A}
 html.dsk #side a.nv.on{color:#ECE8DF;border-left-color:var(--red);background:#1A1A1A}
 html.dsk #side a.nv svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 html.dsk #side a.nv.on svg{stroke:var(--red)}
 html.dsk #side .grow{flex:1}
+html.dsk #side>*{flex-shrink:0}
 html.dsk #side .foot{padding:0 22px;font-size:12px;color:#8C877D;line-height:1.5}
 html.dsk #side .foot b{display:block;color:#ECE8DF;font-weight:600}
 html.dsk #app{margin-left:var(--side)}
@@ -230,6 +231,7 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 
 /* ===== PC setup (D43, 19 Dec): rail of answers, question + notes, Today filling in on the right. Only #onboard.obpc,
    which app.js makes only on a PC (dskCan, website layout). Motion: transform and opacity only, one ease-out. ===== */
+#onboard.obpc{overflow-y:auto;overscroll-behavior:contain}   /* PC hunt 22 Dec: the phone rule (overflow hidden) cut Continue off on a 1366 x 650 browser window, and the wheel could not reach it */
 #onboard.obpc{--o:#FF5A1F;--c:#19D3DA;--pn:#151515;--rw:#1c1c1c;--tint:#2a1710;--rail:#141414;--rl:#262626;--dash:#2f2d2a;--hov:#5a5650;--out:cubic-bezier(.23,1,.32,1);--io:cubic-bezier(.645,.045,.355,1);font:400 15px/1.45 Inter,system-ui,sans-serif}
 :root[data-theme=light] #onboard.obpc{--pn:#FFFFFF;--rw:#F4F1EA;--tint:#FFE9DF;--rail:#ECE8DF;--rl:#D6D0C4;--dash:#CFC8BB;--hov:#A39C90}
 #onboard.obpc [hidden]{display:none!important}
@@ -269,6 +271,7 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 @keyframes obpLeave{to{opacity:0;transform:translateY(-18px)}}
 @keyframes obpLeaveB{to{opacity:0;transform:translateY(18px)}}
 .obpc .op-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 28px;align-items:start}
+.obpc .op-row2:has([data-tn=by]){grid-template-columns:minmax(0,1fr)}   /* PC hunt 22 Dec: birth date got half the row and its year box was cut to "19" */
 .obpc .op-fld{display:flex;flex-direction:column;gap:10px}
 .obpc .op-fld>label{font:600 11px/1.4 Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
 .obpc .op-nudge{margin-left:8px;color:var(--o);letter-spacing:.04em;text-transform:none;font-size:12px}
@@ -392,3 +395,6 @@ html.dsk .fpill{bottom:24px;max-width:min(70vw,420px)}
 html.dsk[data-r=train] #view>#pracbar{grid-row:1}
 html.dsk[data-r=train] #view:has(>#pracbar)>.deck{grid-row:2}
 html.dsk[data-r=train] #view:has(>#pracbar)>.tside,html.dsk[data-r=train] #view:has(>#pracbar)>.tinfo{grid-row:1/span 2}
+/* DS2 (Kyle 22 Dec, design audit): PC Today cards match the phone timeline cards: 8 px corners and a shadow in the step colour */
+html.dsk[data-r=today] #view>details.sec[data-sec=morning]{--sc:var(--cyan,#19D3DA)}html.dsk[data-r=today] #view>.plancard{--sc:var(--orange,#FF5A1F)}html.dsk[data-r=today] #view>details.sec[data-sec=training]{--sc:var(--pink,#FF2E7E)}html.dsk[data-r=today] #view>details.sec[data-sec=day]{--sc:#E8A100}
+html.dsk[data-r=today] #view>:is(details.sec,.plancard){border:2px solid var(--ink);box-shadow:4px 4px 0 var(--sc);border-radius:8px}
