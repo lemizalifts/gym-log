@@ -166,4 +166,19 @@ const go = async (h, sub) => { await h.page.evaluate(s => { location.hash = "#pr
     check(`${tag} H9 impossible sets are still left out, odd notes are read right`, JSON.stringify(kinds) === JSON.stringify([["reps", null, ""], ["reps", 80, ""], ["reps", 80, ""], ["reps", null, ""], ["reps", 80, ""], ["reps", null, ""], ["load", null, ""], ["load", null, ""], ["", null, "5"], ["", null, "5"], ["", 80, "8"], ["", null, "90"], ["", null, "120"]]), kinds);
     await h.browser.close();
   }
+  // H10 (checker, 22 Dec): a failed set typed with an extra zero (2000 × 0 for 200 × 0) must still lower the coach's next load.
+  // The coach keeps that set at the session's middle load; Progress still leaves it out, because its true load is not known.
+  const h = await open({ now: "2026-12-21T09:00:00", hash: "#today" });
+  await h.ev(`window.MK = (n, wk, d, reps, rir, sets) => { const s = sets.map(([w, r, q]) => ({ reps: String(r), rir: String(q), load: String(w), split: "", part: "", side: "", v: "" })); while (s.length < 5) s.push({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" });
+      return { added: true, orig: n, r: 900 + wk * 10 + (+d[1]), week: wk, day: d, name: n, plain: n, sets: 3, reps, rir, last: "", load: sets.length ? String(sets[sets.length - 1][0]) : "", s, flag: "", notes: "", vs: "", hard: "", vr: "", ex: "" }; };
+    window.SIM = hist => { rows = hist.map((z, i) => MK("Barbell Squat", i + 1, "D2", "4-6", "1-2", z)); const x = MK("Barbell Squat", hist.length + 1, "D2", "4-6", "1-2", []); rows.push(x); biasCache = null; r3Memo = null; gapMemo = null; const c = coach(x); return c.load + " | " + c.why; }`);
+  const wk1 = [[200, 4, 2], [200, 5, 0], [200, 6, 2], [200, 5, 2]], sim = last => h.ev(`SIM(${JSON.stringify([wk1, last])})`);
+  const right = await sim([[200, 0, 1], [200, 4, 2]]);
+  check("H10 a failed rep at 200 kg lowers the next load", /^190 \|.*no rep at 200 kg/.test(right), right);
+  for (const w of [2000, 20000]) { const got = await sim([[w, 0, 1], [200, 4, 2]]); check(`H10 the same failed set typed ${w} kg gives the same advice`, got === right, got); }
+  const real = await sim([[2000, 5, 1], [200, 4, 2]]);
+  check("H10 a done set typed 2000 kg never raises the load past a 10 kg step", parseFloat(real) <= 210, real);
+  const left = JSON.parse(await h.ev(`JSON.stringify([saneRow(rows[1]).s.filter(z => z.reps !== "").length, saneRow(rows[1], true).s.filter(z => z.reps !== "").map(z => z.load)])`));
+  check("H10 Progress still leaves the 2000 kg set out; the coach reads it at 200 kg", left[0] === 1 && JSON.stringify(left[1]) === '["200","200"]', left);
+  await h.browser.close();
 })();

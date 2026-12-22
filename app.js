@@ -2544,7 +2544,8 @@ document.addEventListener("change", async ev => {
   await enqueue([{ range: `Log!H${y.r}`, values: [[textSafe(v)]] }, { range: `Log!AD${y.r}:AH${y.r}`, values: [setLoads(y).map(textSafe)] }]);
 });
 function sessionsOf(x, before = true) {
-  return rows.filter(y => y.plain === x.plain && vk(y) === vk(x) && y !== x && (!before || tkey(y) < tkey(x))).map(saneRow).filter(y => loggedSets(y) && num(y.load) != null).sort((a, b) => tkey(b) - tkey(a));   // impossible sets left out (setBad)
+  return rows.filter(y => y.plain === x.plain && vk(y) === vk(x) && y !== x && (!before || tkey(y) < tkey(x))).map(y => saneRow(y, true)).filter(y => loggedSets(y) && num(y.load) != null).sort((a, b) => tkey(b) - tkey(a))
+    .map((y, i, a) => y._typo && a[i + 1] && !a[i + 1]._typo ? Object.assign({}, y, { load: y._typo }) : y);   // impossible sets left out (setBad)
 }
 /* In-session rule R3 and two-session flag R4 (Recovery Encyclopedia 13.7, 24.3). All from the set log, no new field.
    First work set of an exercise against the first work sets of its last 2-3 sessions within 21 days (same exercise and
@@ -4120,15 +4121,21 @@ function setBad(y, z) {
   const w = k === "kg" ? trueLoad(y, num(t)) : null; if (w != null && w > SANE_KG) return "load";
   return r == null || r > (TIMED.test(y.plain) ? 3600 : w > 50 ? 100 : 500) ? "reps" : "";   // 120 push-ups or light swings are real; 120 reps over 50 kg is a typo
 }
-function saneRow(y) {   // the same row, or a copy with the impossible sets blanked and odd notes read as plain numbers (y._real points back at the row)
+function saneRow(y, coach) {   // the same row, or a copy with the impossible sets blanked and odd notes read as plain numbers (y._real points back at the row)
   const noKg = t => num(t) != null && loadKind(t) === "none";   // "Pin 8": num() would read 8 kg. "BW" is no number, so it can stay
   const own = String(y.load ?? "").trim(), ownBad = !!setBad(y, { reps: "1", load: own }) || noKg(own);
   const odd = z => z.reps !== "" && (setBad(y, z) || String(repsTyped(z.reps)) !== String(z.reps) || noKg(loadOf(y, z)));
   if (!ownBad && !y.s.some(odd)) return y;
   // in the copy each set carries its own load, so a set that lost its kg does not take the row's
-  const s = y.s.map(z => z.reps === "" ? z : setBad(y, z) ? Object.assign({}, z, { reps: "", load: "" }) : Object.assign({}, z, { reps: String(repsTyped(z.reps)), load: noKg(loadOf(y, z)) ? "" : loadOf(y, z) }));
+  /* For the coach, a set with real reps and a load over the limit (2000 typed for 200) stays, at the middle load of the session's
+     good sets: a failed rep must still lower the next load. Progress leaves the set out, because its true load is not known. */
+  const heavy = z => coach && setBad(y, z) === "load" && loadKind(loadOf(y, z)) === "kg" && !setBad(y, Object.assign({}, z, { load: "0" }));
+  const good = y.s.filter(z => z.reps !== "" && !setBad(y, z) && loadKind(loadOf(y, z)) === "kg").map(z => num(loadOf(y, z))).filter(w => w > 0).sort((a, b) => a - b), mid = good[Math.floor((good.length - 1) / 2)];
+  const s = y.s.map(z => z.reps === "" ? z : heavy(z) && mid ? Object.assign({}, z, { reps: String(repsTyped(z.reps)), load: String(mid) }) : setBad(y, z) ? Object.assign({}, z, { reps: "", load: "" }) : Object.assign({}, z, { reps: String(repsTyped(z.reps)), load: noKg(loadOf(y, z)) ? "" : loadOf(y, z) }));
   const done = s.filter(z => z.reps !== ""), ok = done.find(z => num(z.load) != null);
-  return Object.assign({}, y, { s, load: done.some(z => z.load === "") ? "" : ownBad ? (ok ? ok.load : "") : y.load, _real: y._real || y });
+  const o = Object.assign({}, y, { s, load: done.some(z => z.load === "") ? "" : ownBad ? (ok ? ok.load : "") : y.load, _real: y._real || y });
+  if (coach && mid && heavy({ reps: "1", load: own })) o._typo = own;   // sessionsOf puts the typed load back when the session before can show the typo (loadTypo holds the load)
+  return o;
 }
 const badSets = () => hrows.concat(rows).map(y => y._real || y).flatMap(y => y.s.map((z, k) => setBad(y, z) ? { y, z, k } : null).filter(Boolean));
 function badCard() {   // Strength: which sets were left out, and where to fix them
