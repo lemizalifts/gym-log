@@ -25,7 +25,7 @@ const startAt = d => D => { D.targets.find(r => String(r[0]).startsWith("Week 1 
     const row = D.daily[i] || (D.daily[i] = []); row[colIdx("I")] = "";
     return { st: streaks(), same: dateForIndex(i).getTime() === t.getTime() }; })())`));
   check("in summer time a winter block still knows which Daily row is today", r2.same, r2);
-  check("the check-in streak counts the 5 days before today when today is not filled in yet", r2.st.check >= 5, r2.st);
+  check("the check-in count includes the 5 days before today when today is not filled in yet", (r2.st.checks ?? r2.st.check) >= 5, r2.st);
   await h.browser.close();
 
   // 3. New York, start-date picker on 25 Oct 2027 (clocks go back on 7 Nov 2027): every day is offered once
