@@ -1,0 +1,1 @@
+Today's boxes read 2,500 as 2500, refuse typing mistakes, keep a number typed just before you switch day or close the app, and show the right date after the clocks change.

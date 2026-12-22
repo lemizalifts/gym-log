@@ -375,7 +375,7 @@ function setTodayWeight(w) {   // Me › Weight today and onboarding: today's Da
   enqueue([{ range: `Daily!I${D0 + i}`, values: [[w]] }]);
 }
 function bwNow() {   // mean of the weights logged in the 7 days up to the latest one; then the sheet; then the profile
-  const ws = []; (D?.daily || []).forEach((r, i) => { const v = num(r && r[8]); if (v) ws.push([i, v]); });
+  const ws = []; (D?.daily || []).forEach((r, i) => { const v = num(r && r[8]); if (v >= DLIM.I[0] && v <= DLIM.I[1]) ws.push([i, v]); });   // a weight typed straight into the sheet as 0 or 99999 is left out
   if (ws.length) { const last = ws[ws.length - 1][0], wk = ws.filter(([i]) => i > last - 7).map(w => w[1]); return Math.round(wk.reduce((a, b) => a + b, 0) / wk.length * 10) / 10; }
   return num(tgt("Start bodyweight")) || num(settings.weight) || null;
 }
@@ -761,7 +761,7 @@ function lateShiftH() {
 }
 const today0 = () => { const t = new Date(Date.now() - Math.max(dayEndH(), lateShiftH()) * 3600000); t.setHours(0, 0, 0, 0); return t; };
 const dailyIndexFor = dt => Math.round((dt - start) / dayMs) + 4;              // Daily row 6 = 4 days before week 1
-const dateForIndex = i => new Date(start.getTime() + (i - 4) * dayMs);
+const dateForIndex = i => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i - 4);   // calendar days: adding 24 h steps landed on 23:00 the day before (or 01:00) once the clocks changed
 const fmtDate = d => d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 /* their own week (settings.wdays, Mon = 0): the block week starts on their first session date (Week 1 start), session
    codes D1..D6 follow the order of their training days from that weekday, every other day is rest. Before the
@@ -1137,7 +1137,7 @@ const F = {
     ["How you feel"], ["AZ","Readiness","1 = flat, 5 = great","scale",{min:1,max:5}], ["SORE","Soreness","your top 3 muscles, on days that train them","sorelist"], ["HUNG","Hunger","asked only while your goal is fat loss","hunglist"]
   ],
   training: [
-    ["Session"], ["G","Session done","fills itself when you log your first set","session"], ["H","Short session","Y on a rough day: 25–35 min, 2 exercises, harder sets","yn"], ["BA","Session RPE","1–10, whole session","scale",{min:1,max:10}],
+    ["Session"], ["G","Session done","fills itself when you log your first set","session"], ["H","Short session","Y on a rough day: 25–35 min, 2 exercises, harder sets","yn"], ["BA","Session RPE","1 = very easy, 10 = max, whole session","scale",{min:1,max:10}],
     ["Workout (wearable)"], ["AP","Workout strain","","num"], ["AQ","Duration","min","int"], ["AR","Average HR","bpm","int"], ["AS","Max HR","bpm","int"], ["AT","Calories","kcal","int"], ["AU","HR zones 1–3","min","int"], ["AV","HR zones 4–5","min","int"],
     ["From the log"], ["BG","Hard sets done","","ro"], ["BH","Performance vs last week","","ro"]
   ],
@@ -1145,7 +1145,7 @@ const F = {
     ["Food"], ["K","Calories","kcal","int",{target:"Calorie target, now"}], ["L","Protein","g","int",{target:"Protein target"}], ["M","Carbs","g","int",{target:"Carbohydrate target"}], ["N","Fat","g","int",{target:"Fat target"}],
     ["O","Fibre","g","int"], ["P","Water","L","num"], ["Q","Caffeine","mg","int",{target:"Caffeine dose",targetL:"pre-workout"}], ["R","Last caffeine","time","time"], ["S","Creatine taken","","yn"],
     ["Day (wearable)"], ["AO","Day strain","end of day","num"], ["AW","Calories burned","kcal","int"], ["AY","Wearable stress","0–3","num"],
-    ["Check-out"], ["BE","Stress","1 = calm, 5 = high","scale",{min:1,max:5}], ["BF","Worst joint pain","0–10","scale",{min:0,max:10}], ["BK","Notes","","text"]
+    ["Check-out"], ["BE","Stress","1 = calm, 5 = high","scale",{min:1,max:5}], ["BF","Worst joint pain","0 = none, 10 = worst","scale",{min:0,max:10}], ["BK","Notes","","text"]
   ]
 };
 const SECS = [["morning","Morning","Weight, recovery, sleep, how you feel"],["training","Training","Session and wearable data"],["day","Food and day","Food, steps, strain, check-out"]];
@@ -1171,7 +1171,7 @@ function dayMuscles(i) {
   const pr = settings.priority || [];
   return seen.sort((a, b) => ((pr.indexOf(a) + 1) || 99) - ((pr.indexOf(b) + 1) || 99) || seen.indexOf(a) - seen.indexOf(b));
 }
-const soreFields = i => hiddenF("SORE") ? [] : dayMuscles(i).filter(g => soreCol()[g]).map((g, k) => [soreCol()[g] || "s:" + g, "Soreness: " + g.toLowerCase(), k ? "" : "1 = none, 5 = very", "scale", { min: 1, max: 5 }]);
+const soreFields = i => hiddenF("SORE") ? [] : dayMuscles(i).filter(g => soreCol()[g]).map(g => [soreCol()[g] || "s:" + g, "Soreness: " + g.toLowerCase(), "1 = none, 5 = very", "scale", { min: 1, max: 5 }]);   // every row says which end is which: Readiness runs the other way (5 = great)
 // the fields of a section for one day: the soreness placeholder becomes one row per muscle trained that day
 // "Session done" (type session) fills itself from the first logged set, so it is not shown or counted
 // Hunger (rule R9): asked only in a cut, because only there does the answer change a suggestion. Daily column BL since 1.99.0.
@@ -1182,6 +1182,31 @@ function hoursIn(v) {
   if (m) return String(Math.round((+m[1] + +m[2] / 60) * 100) / 100);
   const n = num(s); return n == null ? null : String(n);
 }
+/* Today bug hunt (Kyle 22 Dec): a number as people type it. "2,500" is 2500 (a thousands comma), "82,5" is 82.5, "1.082,50" is
+   1082.5; a £, $ or € in front and a unit after it are ignored. A sentence, a range (45-50) or 5e3 is not one number: null.
+   Before this, num() read "2,500" as 2.5 and "maybe around 45?" as 0.45. */
+const UNIT_OK = /^(|kg|kgs|g|mg|ml|l|litres?|liters?|kcal|cal|bpm|rpm|ms|%|°c?|c|h|hrs?|mins?|lbs?)$/;
+const numIn = s => { let t = String(s ?? "").replace(/[\u200b-\u200d\u2060\ufeff\s]/g, "").replace(/[\u2212\u2013]/g, "-").replace(/^[£$€]/, "").toLowerCase();
+  const u = (t.match(/[a-z%°]+$/) || [""])[0]; t = t.slice(0, t.length - u.length); if (!UNIT_OK.test(u)) return null;
+  if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, "");
+  else if (/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, "").replace(",", ".");
+  else if (/^[-+]?\d*,\d+$/.test(t)) t = t.replace(",", ".");
+  return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(t) ? { n: +t, u } : null; };
+// the range a Daily box keeps (a body weight of 0 or 99999 kg, -300 kcal or 9999 L of water is a typing mistake)
+const DLIM = { I: [25, 350], K: [0, 15000], L: [0, 600], M: [0, 2000], N: [0, 600], O: [0, 200], P: [0, 15], Q: [0, 2000], T: [0, 100], U: [1, 300], V: [20, 150], W: [4, 40], X: [50, 100], Y: [-5, 5],
+  AF: [0, 100], AG: [0, 100], AH: [0, 100], AO: [0, 21], AP: [0, 21], AQ: [0, 1440], AR: [30, 250], AS: [30, 250], AT: [0, 10000], AU: [0, 1440], AV: [0, 1440], AW: [0, 15000], AX: [0, 100000], AY: [0, 3] };
+const limTxt = l => `Type a number from ${l[0].toLocaleString("en-GB")} to ${l[1].toLocaleString("en-GB")}.`;
+// one typed Daily number -> { v } to save, or { err } to show; ml in the Water (L) box and lb in the kg box are changed
+function dayNum(col, raw, type) {
+  const p = numIn(raw); if (!p) return { err: "Type one number, like 2500." };
+  let n = p.n; if (col === "P" && p.u === "ml") n /= 1000; if (col === "I" && /^lbs?$/.test(p.u)) n *= LB;
+  n = type === "int" ? Math.round(n) : Math.round(n * 100) / 100;
+  const l = DLIM[col]; return l && (n < l[0] || n > l[1]) ? { err: limTxt(l) } : { v: String(n) };
+}
+const NOTE_MAX = 2000;   // Google refuses a cell over 50,000 characters, and a refused write holds every write after it
+// a box's error line; a good entry after it brings back what the line said before (the target, the 7-day average)
+const fxBad = (fEl, t) => { const fx = fEl.querySelector(".fx"); if (!fx) return; if (fx.dataset.was == null) fx.dataset.was = fx.innerHTML; fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = t; };
+const fxOk = fEl => { const fx = fEl.querySelector(".fx"); fEl.classList.remove("bad"); if (!fx) return; fx.classList.remove("bad"); if (fx.dataset.was != null) { fx.innerHTML = fx.dataset.was; delete fx.dataset.was; } };
 
 const sessLabel = c => INTRO[c] ? "Intro " + c.slice(1) : (sessNames[c] ? sessNames[c].split(" - ")[0] : c);
 function field(i, f) {
@@ -1204,8 +1229,8 @@ function field(i, f) {
   if (col === "AC" && v !== "" && num(v) === sleepAutoOf(i).AC) extra.push(esc(SLEEP_NOTE));
   if (o.auto) { const a = dval(i, o.auto); if (a !== "") extra.push(`${o.autoL}: <b>${esc(col === "I" && wUnit() !== "kg" && num(a) != null ? bwTxt(num(a)) : a)}</b>`); }
   if (col === "Q" && v === "") extra.push(`<button type="button" class="linkbtn nocaf" data-act="nocaf">None</button>`);
-  if (o.target) { const t = tgt(o.target); if (t !== "") extra.push(`${o.targetL || "Target"}: <b>${esc(isFinite(t) && String(t).trim() !== "" ? (+t).toLocaleString("en-GB") : t)}</b>`); }
-  if (type === "text") ctl = `<input id="${id}" type="text" class="txt" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">`;
+  if (o.target) { const t = tgt(o.target); if (t != null && String(t).trim() !== "") extra.push(`${o.targetL || "Target"}: <b>${esc(isFinite(t) && String(t).trim() !== "" ? (+t).toLocaleString("en-GB") : t)}</b>`); }
+  if (type === "text") ctl = `<input id="${id}" type="text" class="txt" data-col="${col}" data-type="${type}" value="${esc(v)}" maxlength="${NOTE_MAX}" autocomplete="off">`;
   else if (type === "time") ctl = `<input id="${id}" type="time" data-col="${col}" data-type="${type}" value="${esc(v)}">`;
   else if (type === "hours") {   // two number boxes: the iPhone number pad has no ":" key
     const n = num(dval(i, col)), H = n == null ? "" : Math.floor(n), M = n == null ? "" : String(Math.round((n - Math.floor(n)) * 60)).padStart(2, "0");
@@ -1314,7 +1339,7 @@ function viewToday() {
   const pcode = p?.code, pname = pcode ? (p.week === 0 ? INTRO[pcode][1] : (sessNames[pcode] || pcode)).replace(" - ", ": ") : "Rest day";
   const wk = dval(i, "C") || (p && p.week != null ? String(p.week) : ""), phase = dval(i, "E");   // a row with no week number in the sheet falls back to the plan's week
   $("top").innerHTML = head(isToday ? "Today" : esc(fmtDate(dt)), `${isToday ? esc(fmtDate(dt)).replace(new RegExp("\\b" + dt.getDate() + "\\b"), `<span class="mo-dnum">${dt.getDate()}</span>`) : esc(fmtDate(dt))} · ${p && p.pre ? "Before your start" : wk === "0" ? "Intro" : wk && !(p && p.over) ? "Week " + wkRing(wk) : "After the block"}${phase && phase !== "Intro" && !(p && p.pre) ? " · " + esc(phase) : ""}`,
-    `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day">›</button></div>${isToday ? "" : `<button type="button" class="linkbtn" data-act="dtoday">Back to today</button>`}</div>`);
+    `<div class="row2"><div class="daynav"><button class="iconbtn" type="button" data-act="dprev" aria-label="Previous day">‹</button><button class="iconbtn" type="button" data-act="dnext" aria-label="Next day"${i >= todayMax() ? " disabled" : ""}>›</button></div>${isToday ? "" : `<button type="button" class="linkbtn" data-act="dtoday">Back to today</button>`}</div>`);
   if (isToday) moDayFlip(t0);
   // a rest day has no Training section, unless that day already holds training data (a session done on a day off)
   const noTrain = !pcode && !secCount(i, "training")[0] && !/^(I|D)\d/.test(dval(i, "G"));
@@ -1395,8 +1420,10 @@ const PASTE_F = [   // column, words that name it (most specific first), context
 const pasteType = col => (Object.values(F).flat().find(f => f[0] === col) || [])[3] || (col === "AX" ? "int" : "num");
 const PASTE_NM = { AX: "Steps", AT: "Workout calories", K: "Food calories", AQ: "Workout duration", AO: "Day strain", AY: "Wearable stress" };
 const pasteName = col => PASTE_NM[col] || (Object.values(F).flat().find(f => f[0] === col) || [, col])[1];
-// one value as the Daily field wants it, or null
-function pasteVal(col, raw) {
+// one value as the Daily field wants it, or null; a number outside the box's range is left out (recovery -50%, 30 h of sleep)
+function pasteVal(col, raw) { const v = pasteVal0(col, raw), t = pasteType(col); if (v == null || t === "time") return v;
+  const l = DLIM[col] || (t === "hours" ? [0, 24] : null); return l && !(+v >= l[0] && +v <= l[1]) ? null : v; }
+function pasteVal0(col, raw) {
   const t = ["AU", "AV"].includes(col) ? "num" : pasteType(col), s = String(raw).trim();   // zone minutes keep their decimal, as the sheet does
   if (t === "time") { const m = s.match(/(\d{1,2})[:.](\d{2})\s*(am|pm)?/i); if (!m) return null; let h = +m[1]; if (m[3]) h = h % 12 + (/pm/i.test(m[3]) ? 12 : 0); return String(h).padStart(2, "0") + ":" + m[2]; }
   const hm = s.match(/^(\d+)\s*h(?:ours?|rs?)?\s*(?:(\d+)\s*m(?:in(?:utes?)?)?)?$/i) || s.match(/^(\d+):(\d{2})$/);
@@ -1409,7 +1436,7 @@ function pasteVal(col, raw) {
 }
 // the text -> [{label, raw, col}] ; col "" = no match
 function pasteParse(text) {
-  const lines = String(text || "").replace(/[–—]/g, "-").split(/\r?\n/).map(l => l.trim()).filter(Boolean), out = [];
+  const lines = String(text || "").slice(0, 20000).replace(/[–—]/g, "-").split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 200), out = [];   // a stats block is under 100 lines; a whole book froze the page for 11 s
   for (const l of lines) {
     if (/^\|?\s*:?-{2,}/.test(l)) continue;   // markdown table rule line
     let label, raw;
@@ -1709,9 +1736,23 @@ function queueCell(col, val, fEl) {
   clearTimeout(pendTimer); pendTimer = setTimeout(saveCells, 500);
   updateSecTicks();   // gym note 19 Dec 12:21: the rings and ticks move the moment an answer is in, not after the save
 }
+/* Today bug hunt (22 Dec): a double tap on "Not today", "+ Add alcohol today" or a 1-5 chip undid the first tap (the second tap hit the
+   Undo or the same chip), or opened the "Not up to it today?" choices that the folding box moved under the finger; a double tap on "Not up to it
+   today?" picked "Blocked nose or sore throat", the choice drawn under the finger. For 350 ms after
+   one of these taps, other taps on the page are ignored. */
+let tglAt = 0;
+document.addEventListener("click", ev => { if (route !== "today" || !ev.target.closest) return; const now = Date.now();
+  if (now - tglAt < 350 && ev.target.closest("#view, #top")) { ev.stopImmediatePropagation(); ev.preventDefault(); tglAt = now; return; }
+  if (ev.target.closest("#view [data-act=skiprest], #view [data-act=unskip], #view [data-rec], #view .f .chips[data-col] button, #view [data-act=nocaf], #view [data-act=illask], #view [data-act=illset]")) tglAt = now; }, true);
+// Today bug hunt (22 Dec): a number typed less than half a second before ‹, ›, Back to today or closing the app was saved on the
+// wrong day (the day shown when the timer ran) or lost. Anything that leaves the day saves the typed answers first.
+const dayFlush = () => { if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } };
+const dayLeave = () => { const f = document.activeElement; if (route === "today" && f && f.matches("#view input[data-col]")) f.blur(); dayFlush(); };   // a number still in a box with the cursor in it is kept too
+addEventListener("pagehide", dayLeave); document.addEventListener("visibilitychange", () => { if (document.hidden) dayLeave(); });
+const todayMax = () => Math.min(D.daily.length - 1, Math.max(0, dailyIndexFor(today0())));   // › stops at today: no check-in for a day not lived yet
 async function saveCells() {
   const i = tDay, r = D0 + i, cols = Object.keys(pending); if (!cols.length) return;
-  const data = cols.map(c => ({ range: `Daily!${c}${r}`, values: [[textSafe(pending[c])]] }));
+  const data = cols.map(c => ({ range: `Daily!${c}${r}`, values: [[textSafe(String(pending[c] ?? "").slice(0, 49000))]] }));
   for (const c of cols) { const row = D.daily[i] || (D.daily[i] = []); while (row.length <= colIdx(c)) row.push(""); row[colIdx(c)] = pending[c]; delete pending[c]; }
   ls.set("gl.cache", D);
   const ok = await enqueue(data);
@@ -4971,7 +5012,7 @@ const HOLD_IC = { play: '<path d="M8 5v14l11-7z"/>', scale: '<rect x="3" y="4" w
 const holdSess = () => { const p = planFor(today0()); return p && p.code && !sessFinished(p.week, p.code) ? p : null; };   // today's session, not yet finished
 function holdFocus(el) { if (!el) return; el.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" }); el.querySelector("input, button")?.focus({ preventScroll: true }); }
 const holdBox = (sec, col) => () => { const d = document.querySelector(`#view details.sec[data-sec="${sec}"]`); if (!d) return; d.open = true; holdFocus(d.querySelector(`.f[data-col="${col}"]`)); };
-const holdDay = () => { tDay = null; };   // the Today boxes are for today, not the day last looked at
+const holdDay = () => { dayFlush(); tDay = null; };   // the Today boxes are for today, not the day last looked at
 const holdLift = () => { if (!trInPlan()) { settings.trMode = "lift"; saveSettings(); } };   // as the Train button on today's card: never a type the plan has none of
 /* key: [label, icon, page it opens, shown when, the task once the page is open, before the page opens] */
 const HOLD_T = {
@@ -5251,9 +5292,9 @@ document.addEventListener("click", async ev => {
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
   if (act === "guide") { guideEnd(); guideStart(route); return; }
   if (act === "meback") { location.hash = meBack || "#today"; return; }
-  if (act === "dtoday") { tDay = null; render(); return; }
+  if (act === "dtoday") { dayFlush(); tDay = null; render(); return; }
   if (act === "moghostx") { ls.set("gl.moGhostX", dayKey(tDay)); b.closest(".mo-ghost")?.remove(); return; }
-  if (act === "dprev" || act === "dnext") { tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
+  if (act === "dprev" || act === "dnext") { if (act === "dnext" && tDay >= todayMax()) return; dayFlush(); tDay = Math.min(D.daily.length - 1, Math.max(0, tDay + (act === "dnext" ? 1 : -1))); render(); return; }
   if (act === "tradd") { settings.styles = [...new Set([...(settings.styles || []), trType()[1]])]; saveSettings(); render(); return; }   // #294 (Kyle 21 Dec 16:01): Add button on the Train type card
   if (act === "totrain") { week = +b.dataset.w; day = b.dataset.d; curEx = 0; if (!trInPlan() || trCardio()) { settings.trMode = "lift"; saveSettings(); } return; }   // a planned session opens on Muscle, not on a type the plan has none of
   const fc = b.closest(".f .chips[data-col]");
@@ -6022,26 +6063,27 @@ document.addEventListener("change", async ev => {
     const fEl = el.closest(".f"), box = el.closest(".hm"), h = box.querySelector("[data-hm=h]").value.trim(), m = box.querySelector("[data-hm=m]").value.trim(), fx = fEl.querySelector(".fx");
     if (h === "" && m === "") { if (dval(tDay, el.dataset.col) !== "") queueCell(el.dataset.col, "", fEl); return; }
     const H = num(h || "0"), Mi = num(m || "0");
-    if (H == null || Mi == null || Mi > 59 || H > 24) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Hours 0–24, minutes 0–59"; return; }
-    fEl.classList.remove("bad"); fx.classList.remove("bad"); const v = String(Math.round((H + Mi / 60) * 100) / 100);
+    if (H == null || Mi == null || Mi > 59 || H > 24 || H < 0 || Mi < 0) { fxBad(fEl, "Hours 0–24, minutes 0–59"); return; }
+    fxOk(fEl); const v = String(Math.round((H + Mi / 60) * 100) / 100);
     if (el.dataset.col === "AC" && fx.textContent === SLEEP_NOTE && num(v) !== sleepAutoOf(tDay).AC) fx.textContent = "";   // typed over the estimate
     if (String(dval(tDay, el.dataset.col)) !== v) queueCell(el.dataset.col, v, fEl); return;
   }
   if (el.dataset.wu || el.dataset.ws) {   // SG1: body weight in lb, or st and lb -> kg in the sheet
-    const fEl = el.closest(".f"), fx = fEl.querySelector(".fx"), q = k => (fEl.querySelector(`[data-ws=${k}]`) || {}).value?.trim() ?? "";
-    if (el.dataset.wu && el.value.trim() !== "" && num(el.value.trim()) == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Numbers only"; return; }
-    const lbs = el.dataset.wu ? (el.value.trim() === "" ? null : num(el.value.trim())) : (q("st") === "" && q("lb") === "" ? null : (num(q("st") || "0") ?? NaN) * 14 + (num(q("lb") || "0") ?? NaN));
-    if (lbs != null && !(lbs > 0 && lbs < 1000)) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Numbers only"; return; }
-    fEl.classList.remove("bad"); fx.classList.remove("bad"); const v = lbs == null ? "" : String(Math.round(lbs * LB * 100) / 100);
+    const fEl = el.closest(".f"), q = k => (fEl.querySelector(`[data-ws=${k}]`) || {}).value?.trim() ?? "";
+    const nIn = t => (numIn(t) || {}).n ?? NaN;
+    if (el.dataset.wu && el.value.trim() !== "" && numIn(el.value.trim()) == null) { fxBad(fEl, "Type one number, like 180."); return; }
+    const lbs = el.dataset.wu ? (el.value.trim() === "" ? null : nIn(el.value.trim())) : (q("st") === "" && q("lb") === "" ? null : nIn(q("st") || "0") * 14 + nIn(q("lb") || "0"));
+    if (lbs != null && !(lbs * LB >= DLIM.I[0] && lbs * LB <= DLIM.I[1])) { fxBad(fEl, isNaN(lbs) ? "Numbers only" : `Type a weight from ${Math.ceil(DLIM.I[0] / LB)} to ${Math.floor(DLIM.I[1] / LB)} lb.`); return; }
+    fxOk(fEl); const v = lbs == null ? "" : String(Math.round(lbs * LB * 100) / 100);
     if (String(dval(tDay, "I")) !== v) { moGoalHit(fEl, "I", dval(tDay, "I"), v); queueCell("I", v, fEl); } return;
   }
   // today fields
   if (el.dataset.col && el.dataset.type) {
     const fEl = el.closest(".f"), type = el.dataset.type; let v = el.value.trim();
-    const fx = fEl.querySelector(".fx");
-    if (type === "hours") { const h2 = hoursIn(v); if (h2 == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Use 8:18 or 8.3"; return; } v = h2; }
-    else if (type === "num" || type === "int") { if (v !== "" && num(v) == null) { fEl.classList.add("bad"); fx.classList.add("bad"); fx.textContent = "Numbers only"; return; } if (v !== "") v = String(num(v)); }
-    fx.classList.remove("bad"); fEl.classList.remove("bad");
+    if (type === "hours") { const h2 = hoursIn(v); if (h2 == null || +h2 < 0 || +h2 > 24) { fxBad(fEl, "Use 8:18 or 8.3"); return; } v = h2; }
+    else if ((type === "num" || type === "int") && v !== "") { const d = dayNum(el.dataset.col, v, type); if (d.err) { fxBad(fEl, d.err); return; } v = d.v; }
+    else if (type === "text") v = v.slice(0, NOTE_MAX);
+    fxOk(fEl);
     const zz = el.dataset.col === "Z" || el.dataset.col === "AA";
     if (String(dval(tDay, el.dataset.col)) === v && !(el.dataset.col in pending)) { if (zz) sleepAuto(tDay); return; }   // times typed before this rule: re-entering them fills the boxes
     moGoalHit(fEl, el.dataset.col, dval(tDay, el.dataset.col), v); queueCell(el.dataset.col, v, fEl); if (zz) sleepAuto(tDay); return;
