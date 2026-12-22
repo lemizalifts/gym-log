@@ -9423,6 +9423,12 @@ function signInBanner() { $("banner").dataset.kind = "auth"; $("banner").innerHT
    from there. "I don't have one" makes a new file. */
 const SERIAL0 = Date.UTC(1899, 11, 30);
 function nextMonday(d = new Date()) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + (((8 - x.getDay()) % 7) || 7)); return x; }
+// the newest "Gym Nut training log" this app made since t (drive.file lists only the app's own files); "" when none or no answer
+async function sheetMadeSince(t) {
+  try { const q = `name = 'Gym Nut training log' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and createdTime > '${new Date(t - 120000).toISOString()}'`;
+    const j = await (await gfetch("https://www.googleapis.com/drive/v3/files?orderBy=createdTime%20desc&pageSize=1&fields=files(id)&q=" + encodeURIComponent(q))).json();
+    return (j.files && j.files[0] && j.files[0].id) || ""; } catch (_) { return ""; }
+}
 async function sheetsCall(method, url, body) {
   const t = token(20); if (!t) throw { code: "auth" };
   let r; try { r = await fetch(url, { method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); } catch (_) { throw { code: "offline" }; }
@@ -9470,17 +9476,28 @@ async function setupSheet(from) {
     let target = settings.sheetId, ids = settings.sheetIds;
     if (!target) {
       let have = [];
-      if (from) { const m = await sheetsCall("GET", SS + "/" + encodeURIComponent(from) + "?fields=sheets.properties(title,sheetId)"); have = (m.sheets || []).map(s => s.properties.title); }
-      if (from && names.every(n => have.includes(n))) { if (setupSteps) setupSteps.list = ["Opening your sheet", "Opening Today"]; settings.sheetId = from; settings.sheetReady = true; settings.sheetFrom = ""; saveSettings(); return "same"; }   // already a Gym Nut sheet: open it as it is
-      if (from) setupSay("Adding the app's tabs");
-      if (from && !names.some(n => have.includes(n))) {
+      let m = {}; if (from) { m = await sheetsCall("GET", SS + "/" + encodeURIComponent(from) + "?fields=sheets.properties(title,sheetId)"); have = (m.sheets || []).map(s => s.properties.title); }
+      // T38: our own "add the tabs" went through but its answer was lost: the tabs are there and still empty, so fill them
+      const mk = ls.get("gl.mkSheet", {});
+      if (from && mk.from === from && Date.now() - mk.t < 3600000 && names.every(n => have.includes(n))) { target = from; ids = names.map(n => ((m.sheets || []).find(s => s.properties.title === n) || {}).properties.sheetId);
+        Object.assign(settings, { sheetId: target, sheetIds: ids, sheetReady: false, sheetMode: "own", sheetFrom: from }); saveSettings(); }
+      else if (from && names.every(n => have.includes(n))) { if (setupSteps) setupSteps.list = ["Opening your sheet", "Opening Today"]; settings.sheetId = from; settings.sheetReady = true; settings.sheetFrom = ""; saveSettings(); return "same"; }   // already a Gym Nut sheet: open it as it is
+      if (from && !target) setupSay("Adding the app's tabs");
+      if (target) {}
+      else if (from && !names.some(n => have.includes(n))) { ls.set("gl.mkSheet", { from, t: Date.now() });
         const j = await sheetsCall("POST", SS + "/" + encodeURIComponent(from) + ":batchUpdate", { requests: tpl.sheets.map(s => ({ addSheet: { properties: s.properties } })) });
         target = from; ids = j.replies.map(r => r.addSheet.properties.sheetId);
       } else {
-        const j = await sheetsCall("POST", SS, { properties: { title: "Gym Nut training log" }, sheets: tpl.sheets.map((s, k) => ({ properties: Object.assign({}, s.properties, { sheetId: k + 1, index: k }) })) });
-        target = j.spreadsheetId; ids = tpl.sheets.map((_, k) => k + 1);
+        // T38: a new file was made but its answer was lost: the next tap uses that file (the app can list the files it made)
+        // instead of making a second "Gym Nut training log". No answer from Drive: a new file, as before.
+        const made = mk.t && !mk.from && Date.now() - mk.t < 3600000 ? await sheetMadeSince(mk.t) : "";
+        if (made) target = made;
+        else { ls.set("gl.mkSheet", { t: Date.now() });
+          const j = await sheetsCall("POST", SS, { properties: { title: "Gym Nut training log" }, sheets: tpl.sheets.map((s, k) => ({ properties: Object.assign({}, s.properties, { sheetId: k + 1, index: k }) })) });
+          target = j.spreadsheetId; }
+        ids = tpl.sheets.map((_, k) => k + 1);
       }
-      Object.assign(settings, { sheetId: target, sheetIds: ids, sheetReady: false, sheetMode: "own", sheetFrom: from || "" }); saveSettings();
+      if (!settings.sheetId) { Object.assign(settings, { sheetId: target, sheetIds: ids, sheetReady: false, sheetMode: "own", sheetFrom: from || "" }); saveSettings(); }
     }
     const reqs = [];
     tpl.sheets.forEach((s, k) => s.data.forEach(d => reqs.push({ updateCells: { start: { sheetId: ids[k], rowIndex: d.startRow, columnIndex: d.startColumn }, rows: d.rowData, fields: "userEnteredValue,userEnteredFormat.numberFormat" } })));
@@ -9488,7 +9505,7 @@ async function setupSheet(from) {
       setupSay(`Adding your plan · ${Math.round(i / reqs.length * 100)}%`);
       await api("POST", ":batchUpdate", { requests: reqs.slice(i, i + 250) });
     }
-    settings.sheetReady = true; delete settings.sheetIds; saveSettings();
+    settings.sheetReady = true; delete settings.sheetIds; saveSettings(); ls.del("gl.mkSheet");
     return true;
   } catch (e) {
     if (e && e.code === "auth") { signIn(false); return false; }
