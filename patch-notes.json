@@ -1,4 +1,5 @@
 [
+  ["1.283.9", "2026-12-22", "\"Set 1 vs last week\" now compares the weight you used in set 1, and a missed set (0 reps) no longer counts as a hard set."],
   ["1.283.8", "2026-12-22", "Removing a demo clip now also closes its public link."],
   ["1.283.6", "2026-12-22", "Plan files now import from CSV and .ods, with one tab per week or a Week column, and odd cells are cleaned up."],
   ["1.283.4", "2026-12-22", "On iPhone, the tab bar goes back to the bottom after the keyboard closes (second fix), and Me › App shows a window height check."],
