@@ -6255,8 +6255,10 @@ document.addEventListener("click", async ev => {
   if (a === "eqtag") { const k = mk(x), plateOn = setTag(k, b.dataset.v); eqOpen.add(x.plain); if (plateOn) x._setup = true; if (b.dataset.v === "uni") x._sidehint = hasTag(k, "uni"); rerender(); return; }
   if (a === "eachtog") { const k = mk(x), on = b.dataset.v === "each", mp0 = minPlate(k); if ((machOf(k).sides === "each") === on) return; saveMach(k, { 8: on ? "each" : "" }); if (mp0) saveMach(k, { 3: plateStep(k, mp0) }); eqOpen.add(x.plain); rerender(); return; }
   if (a === "vcancel") { x._vnew = false; rerender(); return; }
-  if (a === "vsave") { const box = b.closest(".vnew"), nm = box.querySelector("[data-vn=name]").value.trim().replace(/@/g, ""), gym = box.querySelector("[data-vn=gym]").value.trim();
-    if (!nm) { box.querySelector("[data-vn=name]").focus(); return; }
+  if (a === "vsave") { const box = b.closest(".vnew"), nm = txtClean(box.querySelector("[data-vn=name]").value.replace(/@/g, ""), 40), gym = txtClean(box.querySelector("[data-vn=gym]").value, 30);
+    if (!nm || NOT_EX.test(nm)) { box.querySelector("[data-vn=name]").focus(); return; }
+    const had = variantsOf(x.plain).find(v => v.name.toLowerCase() === nm.toLowerCase());   // "hammer Strength" is the saved "Hammer strength", not a second machine
+    if (had) { x._vnew = false; setVariant(x, had.name); eqOpen.add(x.plain); rerender(); return; }
     const src = (D.mach || [])[machRow(mk(x))] || [], key = x.plain + VSEP + nm, row = src.slice(1, 11); while (row.length < 10) row.push("");
     const v = {}; row.forEach((val, j) => v[j + 1] = j === 4 ? "" : val); v[11] = gym; if (!src.length) v[1] = 1; saveMach(key, v);
     x._vnew = false; setVariant(x, nm); eqOpen.add(x.plain); rerender(); return; }
@@ -6822,7 +6824,7 @@ const FGRP = [["Chest", [0, 1]], ["Back", [11, 12, 13, 19, 20]], ["Shoulders", [
 const inGrp = (cred, g) => { const ix = (FGRP.find(f => f[0] === g) || [])[1]; if (!ix) return true; const mx = Math.max(...cred); return ix.some(k => cred[k] === 1 || (mx > 0 && cred[k] === mx)); };
 const fgrpChips = (cur, attr) => `<div class="chips fgrp" role="group" aria-label="Filter by muscle"><button type="button" data-${attr}="" class="${cur ? "" : "on"}">All</button>${FGRP.map(([g]) => `<button type="button" data-${attr}="${esc(g)}" class="${cur === g ? "on" : ""}">${esc(g)}</button>`).join("")}</div>`;
 // "bénch" (a keyboard that adds accents) found no exercise: accents are ignored
-const normQ = t => String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[()\-–,]/g, " ").replace(/\s+/g, " ").trim();
+const normQ = t => cleanTxt(t).replace(/[\u200c\u200d\u061c\u180e]/g, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[()\-–,]/g, " ").replace(/\s+/g, " ").trim();
 // Kyle 17 Dec 18:25: the name itself must contain every typed word (anywhere, any order). Other names (aliases) do not count.
 const qHit = (name, q) => { const n = normQ(name); return normQ(q).split(" ").every(w => !w || n.includes(w)); };
 /* the plan's Alt 1 / Alt 2 that are not in the Library yet: searchable too, with the muscle credit of the lift they replace */
@@ -6883,8 +6885,11 @@ document.addEventListener("click", async ev => {
   if (act === "pnew") { pick.custom = { name: pick.q, cred: MUSC.map(() => 0) }; return drawPicker(); }
   if (b.dataset.mc != null) { const k = +b.dataset.mc, c = pick.custom; c.name = $("cName").value; c.cred[k] = c.cred[k] === 0 ? 1 : c.cred[k] === 1 ? 0.5 : 0; return drawPicker(); }
   if (act === "pcustomok") {
-    const c = pick.custom; c.name = $("cName").value.trim();
-    if (!c.name) { $("cName").focus(); return; }
+    // 22 Dec: "none", an invisible name and 60,000 letters were saved as exercises, and "Leg  press" made a second Leg press with its own history
+    const c = pick.custom; c.name = exName($("cName").value); $("cName").value = c.name;
+    if (!c.name || NOT_EX.test(c.name)) { $("cName").focus(); b.textContent = "Type the name of the exercise"; return; }
+    const key = n => normQ(n).replace(/ /g, ""), same = key(c.name) && [...libList(), ...altList(), ...catList()].find(z => key(z.name) === key(c.name));   // case, spacing and hyphens only: "Curl 2" and "Prone Y raise" are their own lifts
+    if (same) { pick.custom = null; return choose(same.name, same.cred); }
     if (!c.cred.some(Boolean)) { b.textContent = "Pick at least one muscle"; return; }
     await ensureLibrary(c.name, c.cred); pick.custom = null; return choose(c.name, c.cred);
   }
