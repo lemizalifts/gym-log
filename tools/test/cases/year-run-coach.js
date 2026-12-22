@@ -46,6 +46,9 @@ async function block(weeks, now) {
     // review: a set edit in place (the Add a set button) must not leave the old answer
     const r4 = await h.ev(`(() => { rows.filter(x => x.week === 12).forEach(x => setPlan(x, 1)); return planDl(); })()`);
     check("Y1 the deload week follows a set edit made in the app", r4 === 12, r4);
+    // review: the block badges follow the plan length; an account with no plan must not earn "Block finished"
+    const r5 = await h.ev(`(() => { rows = []; mwC = null; dlC = null; return badges().filter(b => /^(Block finished|Deload done)$/.test(b[1])).map(b => [b[1], b[2]]); })()`);
+    check("Y1 no plan: the Block finished and Deload done badges are not earned", r5.length === 2 && r5.every(b => b[1] === false), r5);
     await h.browser.close();
   }
   // ---- Y2 ---- the owner's seed block: Pendulum squat on D1 once a week
