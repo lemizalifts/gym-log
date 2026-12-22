@@ -48,10 +48,9 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22 }
-      - name: Install Playwright, Chromium and axe-core
-        run: |
-          npm install --no-save --no-package-lock playwright@1.63.0 axe-core@4.14.1
-          npx playwright install --with-deps chromium
+      - uses: ./.github/actions/browser
+        with:
+          packages: playwright@1.63.0 axe-core@4.14.1
       - name: Persona testers (3 groups at once) and the accessibility sweep
         run: |
           names=$(node -e 'console.log(require("./tools/test/personas.js").PERSONAS.map(p=>p.n).join(" "))')
@@ -127,10 +126,9 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22 }
+      - uses: ./.github/actions/browser
       - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
         run: |
-          npm install --no-save --no-package-lock playwright@1.63.0
-          npx playwright install --with-deps chromium
           # one area a week, in turn, so each area comes round every 3 weeks
           case $(( 10#$(date -u +%V) % 3 )) in
             0) A="numbers typed into every field (0, negative, 9999, decimals with a comma, empty, letters, emoji, 500 characters); units kg/lb/st; a 13-year-old and a 90-year-old; heights and weights at the edges";;
@@ -207,10 +205,9 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22 }
+      - uses: ./.github/actions/browser
       - env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", N: "${{ matrix.area }}" }
         run: |
-          npm install --no-save --no-package-lock playwright@1.63.0
-          npx playwright install --with-deps chromium
           A=$(grep -E "^$N\. " .github/claude/deep-areas.md)
           echo "AREA=$A" >> "$GITHUB_ENV"; echo "Area: $A" >> "$GITHUB_STEP_SUMMARY"
           mkdir -p /tmp/deep
@@ -288,9 +285,9 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22 }
-      - run: |
-          npm install --no-save --no-package-lock playwright@1.63.0 axe-core@4.14.1 esbuild@0.24.0
-          npx playwright install --with-deps chromium
+      - uses: ./.github/actions/browser
+        with:
+          packages: playwright@1.63.0 axe-core@4.14.1 esbuild@0.24.0
       - name: Earlier failures and 3 runs of the suite on main
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
