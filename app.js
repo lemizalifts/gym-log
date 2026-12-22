@@ -188,6 +188,12 @@ const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d+(\
 let queue = ls.get("gl.queue", []);
 let flushing = null;
 let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a lost signal, not a sign-in), and the set saved last
+// sec 22 Dec: Google refuses a cell over 50,000 characters, and a refused write stays first in the queue and holds back every
+// later one (a pasted essay in Notes stopped every set after it from saving). Control characters such as a null byte are dropped.
+// It runs at send time, so a write queued by an older version is cleaned too. A value that only becomes a formula once the
+// control characters are gone ("\u0001=IMAGE(...)") is kept as text; the app's own formulas hold no control characters.
+const cellSafe = v => { if (typeof v !== "string") return v; const c = v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ""); return (c === v ? c : textSafe(c)).slice(0, 50000); };
+const dataSafe = data => data.map(d => Array.isArray(d.values) ? Object.assign({}, d, { values: d.values.map(r => Array.isArray(r) ? r.map(cellSafe) : r) }) : d);
 function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } queue.push({ data, t: Date.now() }); ls.set("gl.queue", queue); syncBadge(); return flush(); }
 // no second copy of a waiting write (App settings, re-queued on each held refresh)
 const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);
@@ -206,7 +212,7 @@ function flush() {
   flushing = (async () => {
     if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
     while (queue.length) {
-      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); syncCount(); }
+      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(queue[0].data) }, 20000); queue.shift(); ls.set("gl.queue", queue); markPending(); syncCount(); }
       catch (e) { hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }
     }
     retryN = 0; hardErr = false; syncBadge(); markPending(); return true;
@@ -911,9 +917,13 @@ function countUp(root) {
 function go() {
   if (location.hash.startsWith("#steal=")) { ls.set("gl.steal", location.hash.slice(7)); history.replaceState(null, "", location.pathname + "#train"); }
   if (location.hash.startsWith("#machine=")) { ls.set("gl.machlink", location.hash.slice(9)); history.replaceState(null, "", location.pathname + "#train"); }
+  // #quick stays keyless: the Android long-press shortcut (manifest) cannot hold a key, and it only repeats the person's own last set
   if (location.hash === "#quick") { ls.set("gl.quick", Date.now()); history.replaceState(null, "", location.pathname + "#train"); if (D) quickLog(); }
   // BS83: shortcut and voice links. #start opens today's session; #log/80x10@2 logs the next set as 80 kg × 10 at 2 in reserve
-  if (location.hash.startsWith("#log/")) { const v = parseQuick(decodeURIComponent(location.hash.slice(5))); history.replaceState(null, "", location.pathname + "#train"); if (v) { ls.set("gl.quickv", v); ls.set("gl.quick", Date.now()); if (D) quickLog(); } else quickMsg("That link did not hold a weight and reps, for example 80x10."); }
+  // sec 22 Dec: any web page or message can open a link, so a #log/ link logs at once only with this account's key (the links
+  // in Me hold it); a link without it asks first
+  if (location.hash.startsWith("#log/")) { let t = decodeURIComponent(location.hash.slice(5)); const km = t.match(/^(\w{8,})\/(.*)$/); if (km) t = km[2];
+    const v = parseQuick(t); history.replaceState(null, "", location.pathname + "#train"); if (v) { ls.set("gl.quickv", v); ls.set("gl.quickask", !(km && settings.qkey && km[1] === settings.qkey)); ls.set("gl.quick", Date.now()); if (D) quickLog(); } else quickMsg("That link did not hold a weight and reps, for example 80x10."); }
   if (location.hash === "#start") { history.replaceState(null, "", location.pathname + "#train"); const p = D && planFor(today0()); if (p && p.code) { week = p.week; day = p.code; const rs = dayRows(week, day), x = rs.find(y => loggedSets(y) < y.sets); curEx = x ? slideIx(rs, x) : 0; ls.set("gl.ui", { week, day, ex: curEx }); } else if (D) quickMsg("No session planned today."); }
   if ($("tabs").hidden) return;
   const parts = (location.hash.replace("#", "") || "today").split("/");
@@ -1332,8 +1342,8 @@ function viewToday() {
   if (p && p.over && !secCount(i, "training")[0]) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>Your block is over</b>
     <div class="ready">Week ${maxWeek()} was the last week of this block. Build a new block or start the next one in Plan › Build.</div><a class="btn" href="#plan/build" style="display:grid;place-items:center;text-decoration:none;margin-top:12px">Plan the next block</a></div></div></section>`;   // #346
   const notes = todayNotes(i, isToday), noteRows = k => tl ? notes.rows.filter(x => x[0] === k).map(tnoteRow).join("") : "";
-  if (p && !p.pre && !p.over && p.week != null) h = h.replace(/<\/section>$/, wkGoal(p.week) + "</section>");   // RW122: the week goal sits last on the session card
-  let planH = h; if (tl && noteRows("session")) planH = planH.replace(/<\/section>$/, noteRows("session") + "</section>");
+  if (p && !p.pre && !p.over && p.week != null) h = h.replace(/<\/section>$/, () => wkGoal(p.week) + "</section>");   // RW122: the week goal sits last on the session card
+  let planH = h; if (tl && noteRows("session")) planH = planH.replace(/<\/section>$/, () => noteRows("session") + "</section>");
   const secH = {};
   if (!tl) planH += notes.card + notes.rows.map(([, k, t, d, href]) => `<a class="nudge n-${k}" href="${href}"><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></a>`).join("");
   if (isToday && wk) planH += rvFocusLine(+wk);   // D37 RI10: the focus picked in the Sunday review
@@ -2590,7 +2600,7 @@ async function geoOK() { if (!settings.gymGeo || !navigator.geolocation) return 
 const GYM_HEAD = ["Id", "Name", "Main gym (1)", "Places (lat,lon; lat,lon)", "Kit (JSON)", "Swaps (JSON)", "Changed"];
 const gymJ = (t, d) => { try { const v = JSON.parse(t || ""); return v && typeof v === "object" ? v : d; } catch (_) { return d; } };
 const gymRowOf = g => [g.id, g.name, g.id === settings.gymMain ? "1" : "", (g.pts || []).map(p => p.lat + "," + p.lon).join("; "), JSON.stringify(g.has || {}), JSON.stringify(g.swaps || {}), g.upd || ""];
-const gymOfRow = r => ({ id: String(r[0]), name: String(r[1]).slice(0, 40), pts: String(r[3] || "").split(";").map(t => t.split(",").map(Number)).filter(a => a.length === 2 && a.every(isFinite) && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180).map(([lat, lon]) => ({ lat, lon })).slice(-5), has: gymJ(r[4], {}), swaps: gymJ(r[5], {}), upd: String(r[6] || "") });
+const gymOfRow = r => ({ id: String(r[0]).replace(/[^\w-]/g, "").slice(0, 40), name: String(r[1]).slice(0, 40), pts: String(r[3] || "").split(";").map(t => t.split(",").map(Number)).filter(a => a.length === 2 && a.every(isFinite) && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180).map(([lat, lon]) => ({ lat, lon })).slice(-5), has: gymJ(r[4], {}), swaps: gymJ(r[5], {}), upd: String(r[6] || "") });
 const gymSig = g => JSON.stringify([g.name, g.pts || [], g.has || {}, g.swaps || {}, g.id === settings.gymMain]);
 let gymTab;   // undefined = not read yet (nothing is written before the first read), null = the sheet has no Gyms tab, true = it has
 /* BS90 sheet health check (Kyle 17 Dec 22:11 ✅). People edit their own sheets; one moved column makes the coach read the
@@ -3025,6 +3035,7 @@ function machProfile(key) {
 }
 const machLinkOf = key => location.href.split("#")[0] + "#machine=" + b64u(JSON.stringify(machProfile(key)));
 /* a link is other people's text: every field is checked and cut to size before it is shown or saved */
+const CLIP_OK = /^https:\/\/(drive\.google\.com\/|(www\.)?youtube\.com\/watch\?|youtu\.be\/)/;   // L1: only Drive or YouTube clips from other people
 function machParse(data) {
   let a; try { a = JSON.parse(unb64u(data)); } catch (_) { return null; }
   if (!Array.isArray(a) || a[0] !== 1) return null;
@@ -3033,7 +3044,7 @@ function machParse(data) {
   const ratio = +a[3] > 0 && +a[3] <= 4 ? +a[3] : 1, start = Math.abs(+a[4]) <= 200 ? +a[4] || 0 : 0, step = nn(a[5]), bar = nn(a[6]);
   return { name, vr: str(a[2], 40).replace(/@/g, ""), ratio, start, step: step !== "" && step > 0 && step <= 50 ? step : "", bar: bar !== "" && bar >= 0 && bar <= 100 ? bar : "",
     unit: UNITS.some(u => u[0] === a[7]) ? a[7] : "", tags: str(a[8], 60).split(",").filter(t => EQTAGS.some(e => e[0] === t)).join(","), sides: ["each", "uni"].includes(a[9]) ? a[9] : "",
-    setup: str(a[10], 120), demo: /^https:\/\/[^\s"'<>]{4,200}$/.test(a[11] || "") ? a[11] : "", cred: Array.isArray(a[12]) && (a[12].length === 19 || a[12].length === 24) && a[12].every(v => +v >= 0 && +v <= 1) ? a[12].map(Number) : null };
+    setup: str(a[10], 120), demo: CLIP_OK.test(a[11] || "") && /^[^\s"'<>]{1,250}$/.test(a[11]) ? a[11] : "", /* sec 22 Dec: a QR sticker is anyone's text: Drive or YouTube clips only, as L1 */ cred: Array.isArray(a[12]) && (a[12].length === 19 || a[12].length === 24) && a[12].every(v => +v >= 0 && +v <= 1) ? a[12].map(Number) : null };
 }
 const machFacts = p => [p.tags && p.tags.split(",").map(t => (EQTAGS.find(e => e[0] === t) || [, t])[1]).join(" · "), p.unit && "Shows " + (UNITS.find(u => u[0] === p.unit) || [, p.unit])[1], p.ratio !== 1 && "Pulley ratio " + p.ratio, p.start ? "Start load " + fmtKg(p.start) + " kg" : "", p.step !== "" && "Step " + fmtKg(p.step), p.bar !== "" && "Bar or sled " + fmtKg(p.bar) + " kg", p.sides === "each" && "Load typed per side"].filter(Boolean);
 function machSheet(html, title) {
@@ -6192,6 +6203,11 @@ function pbFx(i) {
   setTimeout(() => el.classList.add("off"), 2400); setTimeout(() => el.remove(), 2900);
 }
 /* ================= Whoop import (zip from Whoop's data export) ================= */
+/* sec 22 Dec: a small zip can unpack to gigabytes and stop the phone. The sizes in the zip's index are checked before
+   anything is unpacked, and fflate unpacks no more than the size the index states. */
+const UNZIP_MAX = 40e6, unzipSafe = (ff, buf, want) => { let tot = 0;
+  return ff.unzipSync(buf, { filter: f => { if (want && !want.test(f.name)) return false; tot += f.originalSize;
+    if (f.originalSize > UNZIP_MAX || tot > UNZIP_MAX) throw { code: "big", msg: "That file unpacks to more than " + Math.round(UNZIP_MAX / 1e6) + " MB, so the app did not open it. Use a smaller file, for example a shorter date range." }; return true; } }); };
 function loadFflate() { return window.fflate ? Promise.resolve(window.fflate) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "vendor/fflate.min.js"; sc.onload = () => ok(window.fflate); sc.onerror = no; document.head.append(sc); }); }
 function parseCSV(t, dl = ",") {
   const out = []; let row = [], f = "", q = false;
@@ -6203,10 +6219,12 @@ function parseCSV(t, dl = ",") {
   const head = out.shift() || []; return out.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, k) => [h, r[k] ?? ""])));
 }
 const dOnly = ts => String(ts).slice(0, 10), hm = ts => String(ts).slice(11, 16), h2 = m => m === "" || m == null ? "" : String(Math.round(+m / 60 * 100) / 100);
+// sec 22 Dec: a date read from a file becomes a key of a plain object, so a "date" of __proto__ changed every object in the app
+const ISO_D = /^\d{4}-\d\d-\d\d$/;
 function whoopRows(files) {
   // map: Daily date (yyyy-mm-dd) -> {col: value}
   const cyc = parseCSV(files["physiological_cycles.csv"] || ""), wk = parseCSV(files["workouts.csv"] || "");
-  const out = {}, put = (d, c, v) => { if (v === "" || v == null) return; (out[d] = out[d] || {})[c] = String(v); };
+  const out = {}, put = (d, c, v) => { if (v === "" || v == null || !ISO_D.test(d)) return; (out[d] = out[d] || {})[c] = String(v); };
   const temps = cyc.map(r => +r["Skin temp (celsius)"]).filter(Boolean), base = temps.length ? temps.slice(0, 30).sort((a, b) => a - b)[Math.floor(Math.min(30, temps.length) / 2)] : null;
   for (const r of cyc) {
     const d = dOnly(r["Wake onset"]); if (!d) continue;
@@ -6220,7 +6238,7 @@ function whoopRows(files) {
     if (r["Cycle end time"]) { put(d, "AO", r["Day Strain"]); put(d, "AW", r["Energy burned (cal)"]); }
   }
   const byDay = {};
-  for (const r of wk) { const d = dOnly(r["Workout start time"]); if (d) (byDay[d] = byDay[d] || []).push(r); }
+  for (const r of wk) { const d = dOnly(r["Workout start time"]); if (ISO_D.test(d)) (byDay[d] = byDay[d] || []).push(r); }
   for (const [d, list] of Object.entries(byDay)) {
     const mins = list.reduce((a, r) => a + (+r["Duration (min)"] || 0), 0); if (!mins) continue;
     put(d, "AP", Math.max(...list.map(r => +r["Activity Strain"] || 0)));
@@ -6243,7 +6261,7 @@ const jparse = t => { try { return JSON.parse(t); } catch (_) { return null; } }
 const locHM = v => { if (v == null || v === "") return ""; if (typeof v === "number") { const d = new Date(v); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); } const m = String(v).match(/T?(\d{2}):(\d{2})/); return m ? m[1] + ":" + m[2] : ""; };
 const hrs = (sec, div = 3600) => sec == null || sec === "" || isNaN(+sec) ? "" : String(Math.round(+sec / div * 100) / 100);
 function garminRows(files) {
-  const out = {}, put = (d, c, v) => { if (v === "" || v == null || (typeof v === "number" && isNaN(v))) return; (out[d] = out[d] || {})[c] = String(v); };
+  const out = {}, put = (d, c, v) => { if (v === "" || v == null || (typeof v === "number" && isNaN(v)) || !ISO_D.test(d)) return; (out[d] = out[d] || {})[c] = String(v); };
   for (const [n, t] of Object.entries(files)) {
     if (!/\.json$/i.test(n)) continue;
     const j = jparse(t); const arr = Array.isArray(j) ? j : (j && Array.isArray(j.sleepData) ? j.sleepData : null); if (!arr) continue;
@@ -6266,7 +6284,7 @@ function garminRows(files) {
   return out;
 }
 function fitbitRows(files) {
-  const out = {}, put = (d, c, v) => { if (v === "" || v == null || (typeof v === "number" && isNaN(v))) return; (out[d] = out[d] || {})[c] = String(v); };
+  const out = {}, put = (d, c, v) => { if (v === "" || v == null || (typeof v === "number" && isNaN(v)) || !ISO_D.test(d)) return; (out[d] = out[d] || {})[c] = String(v); };
   const steps = {}, kcal = {};
   const day = s => { const m = String(s).match(/(\d{4})-(\d{2})-(\d{2})|(\d{2})\/(\d{2})\/(\d{2})/); return !m ? "" : m[1] ? m[1] + "-" + m[2] + "-" + m[3] : "20" + m[6] + "-" + m[4] + "-" + m[5]; };
   for (const [n, t] of Object.entries(files)) {
@@ -6368,7 +6386,7 @@ function genericRows(files) {
 /* export: the Daily tab as one CSV file, a row a day, with the same column names the import reads back */
 function dailyCsv() {
   const cols = [...F.morning, ...F.training, ...F.day].filter(f => f.length > 1 && /^[A-Z]{1,2}$/.test(f[0])).map(f => [f[0], f[1] + (f[2] && !/[=,]/.test(f[2]) && f[2].length < 8 ? " (" + f[2] + ")" : "")]).concat([["AX", "Steps"]]);
-  const q = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') : v, lines = [["Date", ...cols.map(c => c[1])].map(q).join(",")];
+  const q = csvCell, lines = [["Date", ...cols.map(c => c[1])].map(q).join(",")];
   (D.daily || []).forEach((row, i) => { const vals = cols.map(c => String(dval(i, c[0]) ?? "")); if (vals.some(v => v !== "")) lines.push([isoOf(dateForIndex(i)), ...vals].map(q).join(",")); });
   return lines.join("\n");
 }
@@ -6379,20 +6397,20 @@ async function importWhoop(file, statusEl) {
   try {
     say("Reading…");
     let files = {};
-    if (/\.zip$/i.test(file.name)) { const ff = await loadFflate(); const z = ff.unzipSync(new Uint8Array(await file.arrayBuffer())); for (const [n, b] of Object.entries(z)) files[n.split("/").pop()] = ff.strFromU8(b); }
+    if (/\.zip$/i.test(file.name)) { const ff = await loadFflate(); const z = unzipSafe(ff, new Uint8Array(await file.arrayBuffer()), /\.(csv|tsv|txt|json)$/i); for (const [n, b] of Object.entries(z)) files[n.split("/").pop()] = ff.strFromU8(b); }
     else files[file.name] = await file.text();
     let [map, brand] = wearRows(files), matched = ""; const data = []; let days = 0;
     if (!brand) { const g = genericRows(files); if (!Object.keys(g.out).length) { say("No columns found that the app can read. The file needs a date column and one of: sleep, HRV, resting heart rate, steps."); return; } map = g.out; brand = "File"; matched = " Matched: " + g.used.join("; ") + "."; }
     D.daily.forEach((row, i) => {
       const v = map[isoOf(dateForIndex(i))]; if (!v) return; days++;
-      for (const [c, val] of Object.entries(v)) { if (dval(i, c) !== "" && ls.get("gl.whoopOverwrite") !== true) continue; data.push({ range: `Daily!${c}${D0 + i}`, values: [[val]] }); }
+      for (const [c, val] of Object.entries(v)) { if (dval(i, c) !== "" && ls.get("gl.whoopOverwrite") !== true) continue; data.push({ range: `Daily!${c}${D0 + i}`, values: [[textSafe(val)]] }); }
     });
     if (!data.length) { say((days ? "Nothing new: those days are already filled." : "No " + (brand === "File" ? "" : brand + " ") + "days inside the block dates yet.") + matched); return; }
     say("Saving " + data.length + " values…");
     const ok = await enqueue(data);
     say((ok ? `${brand}: ${data.length} values over ${days} day${days > 1 ? "s" : ""}.` : "Saved on this phone; it goes to the sheet when you are back online.") + matched);
     if (ok) refresh(false);
-  } catch (e) { say("Could not read that file. Use the zip or the CSV file from your wearable's data export."); }
+  } catch (e) { say(e && e.code === "big" ? e.msg : "Could not read that file. Use the zip or the CSV file from your wearable's data export."); }
 }
 document.addEventListener("change", ev => { if (ev.target.id === "whoopFile" && ev.target.files[0]) importWhoop(ev.target.files[0], $("whoopStatus")); });
 document.addEventListener("click", ev => {
@@ -6402,7 +6420,8 @@ document.addEventListener("click", ev => {
 
 /* SC23 export everything (Kyle 17 Dec 22:11 ✅). The sheet already holds the data; this adds what lives only on the phone
    and a file other apps import. Sets use the Strong CSV layout (Date, Workout Name, ... RPE), which Hevy also reads. */
-const csvCell = v => { const t = String(v ?? ""); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+// sec 22 Dec: a cell that starts with = + - @ runs as a formula when the file is opened in Excel or Sheets; a ' keeps it as text
+const csvCell = v => { let t = String(v ?? ""); if (/^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
 function setsCsv() {
   const out = [["Date", "Workout Name", "Duration", "Exercise Name", "Set Order", "Weight", "Reps", "Distance", "Seconds", "Notes", "Workout Notes", "RPE"]];
   const all = [...rows, ...(typeof hrows !== "undefined" ? hrows : [])].filter(y => y && y.s && loggedSets(y));
@@ -6780,7 +6799,7 @@ async function importHistory(file) {
     if (!res.rows.length) return say("No sets found in that file.");
     histLast = { rows: res.rows, source: res.source };
     say(await saveHistory(res.rows, res.source, say));
-  } catch (e) { say(e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read that file. Save it as .xlsx or CSV and try again."); }
+  } catch (e) { say(e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : e && e.code === "big" ? e.msg : "Could not read that file. Save it as .xlsx or CSV and try again."); }
   finally { if (histLast && route === "me") render(); }
 }
 /* An Excel file (.xlsx, .xlsm) read on the phone: every tab with a Date, Exercise and Reps header row gives sets. */
@@ -6807,7 +6826,7 @@ async function histXlsx(file) {
 }
 // .xlsx -> [{ name, rows: [[cell text]] }]. Dates come out as yyyy-mm-dd (hh:mm), as histDate reads them.
 async function xlsxTabs(file) {
-  const ff = await loadFflate(), z = ff.unzipSync(new Uint8Array(await file.arrayBuffer()));
+  const ff = await loadFflate(), z = unzipSafe(ff, new Uint8Array(await file.arrayBuffer()), /\.(xml|rels)$/i);
   const xml = n => z[n] ? new DOMParser().parseFromString(ff.strFromU8(z[n]), "application/xml") : null;
   const tags = (d, t) => d ? [...d.getElementsByTagNameNS("*", t)] : [], txt = el => tags(el, "t").map(t => t.textContent).join("");   // any prefix: <row> and <x:row>
   const ss = tags(xml("xl/sharedStrings.xml"), "si").map(txt), st = xml("xl/styles.xml"), fmt = {};
@@ -8869,6 +8888,8 @@ async function savePlanEditor() {
    reps and RIR as your last set (or the coach's target for set 1), then shows Train so you can fix it. */
 const BASE_URL = CFG.redirectUri || location.origin + location.pathname, QUICK_URL = BASE_URL + "#quick";
 // "80x10@2", "80 x 10 @ 2", "80*10", "80,10,2": weight, reps, and reps in reserve (optional). Values stay on the phone.
+// the key in this account's own #log/ links (synced with the other settings, so Safari and the installed app share it)
+const qKey = () => settings.qkey || (settings.qkey = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => (b % 36).toString(36)).join(""), saveSettings(), settings.qkey);
 function parseQuick(t) {
   const m = String(t || "").trim().replace(/,/g, " ").match(/^(\d+(?:[.]\d+)?)\s*(?:[x×*]|\s)\s*(\d{1,3})(?:\s*(?:@|\s)\s*(\d{1,2}))?$/i);
   if (!m) return null; const w = +m[1], r = +m[2], q = m[3] != null ? +m[3] : null;
@@ -8876,7 +8897,7 @@ function parseQuick(t) {
   return { load: String(w), reps: String(r), rir: q == null ? "" : String(q) };
 }
 function quickLog() {
-  const p = planFor(today0()), qv = ls.get("gl.quickv", null); ls.del("gl.quick"); ls.del("gl.quickv");
+  const p = planFor(today0()), qv = ls.get("gl.quickv", null), ask = qv && ls.get("gl.quickask", false); ls.del("gl.quick"); ls.del("gl.quickv"); ls.del("gl.quickask");
   if (!p || !p.code) return quickMsg(p && p.over ? "Your block is over, so no session is planned today. Start the next block in Plan › Build." : "No session planned today.");
   week = p.week; day = p.code;
   const rs = dayRows(week, day), x = rs.find(y => loggedSets(y) < y.sets); if (!x) return quickMsg("Every set today is already logged.");
@@ -8884,6 +8905,7 @@ function quickLog() {
   let load = prev ? (prev.load || x.load) : (co.load != null ? fmtKg(co.load) : x.load), reps = prev ? prev.reps : String(co.reps), rir = prev ? prev.rir : String(Math.round(co.t));
   if (qv) { load = qv.load; reps = qv.reps; if (qv.rir !== "") rir = qv.rir; }   // BS83: values said or typed into the shortcut
   if (!load || !reps) return quickMsg("Log the first set of " + nice(shortName(x)) + " on the card. The shortcut copies it after that.");
+  if (ask && !confirm(`Log ${load} × ${reps}${rir !== "" ? " at " + rir + " in reserve" : ""} on ${nice(shortName(x))}? This link has no key. Copy the log link again from Me › Shortcuts and it logs without asking.`)) return quickMsg("Nothing was logged.");
   if (!x.load) x.load = load;
   x.s[k] = { reps, rir, load, part: "", split: prev ? prev.split || "" : "" };
   stampSession(); markSessionDone(); writeLog(x, "sets");
@@ -8904,9 +8926,9 @@ function quickRows() {   // +1 set: iPhone uses a Shortcut; Android uses the ins
     ${meOS === "iphone" ? `<div class="row"><input readonly value="${esc(QUICK_URL)}" class="txt" id="qurl" aria-label="Link"><button type="button" class="btn alt" data-act="copyq">Copy</button></div>` : ""}</div>
     <div class="f wide" data-k="shortcut voice siri google assistant start today log set weight reps"><label>More shortcut links<span class="u">Put these in a Shortcut the same way. Then you can say "Hey Siri" and the Shortcut's name.</span></label>
     <ol class="steps"><li><b>Start today's session:</b> opens Train on the next set you have not logged.<div class="row"><input readonly value="${esc(BASE_URL + "#start")}" class="txt" aria-label="Start link"></div></li>
-    <li><b>Log a set with your numbers:</b> the link ends with weight x reps, and @ reps in reserve if you want, for example <b>80x10@2</b>.<div class="row"><input readonly value="${esc(BASE_URL + "#log/80x10@2")}" class="txt" aria-label="Log link"></div></li>
+    <li><b>Log a set with your numbers:</b> the link ends with weight x reps, and @ reps in reserve if you want, for example <b>80x10@2</b>.<div class="row"><input readonly value="${esc(BASE_URL + "#log/" + qKey() + "/80x10@2")}" class="txt" aria-label="Log link"></div></li>
     <li>For voice: in Shortcuts add <b>Ask for Input</b> (Number) for the weight and again for the reps, then <b>Open URLs</b> with the link and the two answers in place of 80 and 10.</li></ol>
-    <p class="sub">The numbers stay on your phone. Do not share a link that holds your numbers.</p></div>`;
+    <p class="sub">The numbers stay on your phone. Do not share these links: they can log sets to your account.</p></div>`;
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=meos] button,[data-act=meinstall]"); if (!b) return; ev.stopImmediatePropagation();
@@ -8968,7 +8990,7 @@ function libDemos(x) {
 }
 const tierFirst = lib => { const want = { new: "setup", int: "feel", adv: "opt" }[expLevel()]; return lib[want] ? want : (DEMO_TIERS.find(t => lib[t[0]]) || [""])[0]; };
 // L1 (audit 21 Dec): a library row is written by any sheet editor, so only a Drive file id or a link to Drive or YouTube is shown
-const clipView = c => /^https:\/\/(drive\.google\.com\/|(www\.)?youtube\.com\/watch\?|youtu\.be\/)/.test(c.clip) ? `<p class="sub"><a class="btn alt" href="${esc(c.clip)}" target="_blank" rel="noopener">Open the clip</a></p>` : /^[\w-]{20,}$/.test(c.clip) ? `<iframe src="https://drive.google.com/file/d/${esc(c.clip)}/preview" allow="autoplay; fullscreen" allowfullscreen title="Demo clip"></iframe>` : "";
+const clipView = c => CLIP_OK.test(c.clip) ? `<p class="sub"><a class="btn alt" href="${esc(c.clip)}" target="_blank" rel="noopener">Open the clip</a></p>` : /^[\w-]{20,}$/.test(c.clip) ? `<iframe src="https://drive.google.com/file/d/${esc(c.clip)}/preview" allow="autoplay; fullscreen" allowfullscreen title="Demo clip"></iframe>` : "";
 function demoSheetEl() { let el = $("demosheet"); if (!el) { el = document.createElement("div"); el.id = "demosheet"; el.className = "sheet"; document.body.append(el); } return el; }
 // TN12: the clip frame opens out of a play triangle, as the Demo button's ▶ grows into it
 function moDemoOpen() {

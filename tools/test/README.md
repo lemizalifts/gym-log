@@ -58,6 +58,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | rest-day-look | 1.152.0: D13 rest day = background only (dots, warm wash, soft shadows, blue-grey corner dots), Today only, default theme only |
 | badge-tiles | 1.154.0: D15 = DB3 badges as family tiles (tier word, dots, next badge); every badge stays in the "See every badge" fold |
 | desktop-train | D14 = DT1 + D2B notes: web Train side panel with setup, cue, sets/time/moved; compact gym question; Session tools link in the side bar |
+| sec-hunt-22-dec | security hunt 22 Dec: oversized or control-character cells cannot jam the save queue or slip in a formula, CSV exports keep = + - @ as text, zip bombs are refused before unpacking, wearable files cannot pollute objects or write formulas, QR demo links are Drive or YouTube only, #log/ links from outside ask first, w.html has a script policy |
 | program-folds | D22 = DP1: Program days fold (today open), no trend line, phone rows in 2 lines fit one screen, web table adds Muscles, Rest, Best e1RM, Next target |
 | cardio-week | D24 = DC3: Plan > Cardio opens with the plan and this week day by day (done, planned, leg day); hard cardio off leg days and the day before; Quick log second; web plan full width + 3 columns |
 | tt14 | TT14 (Training Types Part 4): skill ladders pass/demote/min weeks/gates, Hybrid countdown phases, Riegel range and marathon +5%, 110% cap, timer total time per format, Foundations and progression, gains-only text, no health words, wearable gate, Plan › Week run and cardio days, 320 px and PC |
