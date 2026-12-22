@@ -1,6 +1,6 @@
 // Children's code audit (22 Dec): high privacy by default for 13 to 17 (ICO Age appropriate design code, standard 7).
-// Under 18: no coach role (a coach's clip is shared by public link), no name in a shared session link, and a 13-17 answer with no
-// birth date still counts as under 18. For everyone: a clip that the demo library did not take does not stay public.
+// Under 18: no coach role (a coach's clip is shared by public link), no name in a shared session link (a 13-17 answer with no
+// birth date counting as under 18 is PR 387). For everyone: a clip that the demo library did not take does not stay public.
 const { open, check } = require("../lib.js");
 const { PROFILES } = require("../friends.js");
 const f3 = PROFILES.find(p => p.name === "friend-3wk").opt;
@@ -12,8 +12,6 @@ const who = (s, extra) => Object.assign({}, f3, { ls: { "gl.onboarded": true }, 
   check("16 years old: Me has no 'I coach people' field", !(await h.ev(`demoRows().includes("pCoachOwn")`)));
   check("16 years old: Me keeps the Coach code field for clients", await h.ev(`demoRows().includes("pCoach\\"")`));
   check("16 years old: a shared session link has no name", await h.ev(`workoutData(week, day).by`) === "", await h.ev(`workoutData(week, day).by`));
-  await h.ev(`settings.dob = ""; settings.age = ""; 1`);
-  check("13-17 answer with no birth date or age: counts as under 18", await h.ev(`u18() && calmMode() && myRole() === "user"`));
   check("16 years old: no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   h = await open(who({ age: 30, dob: "1996-06-01", ageOk: { band: "adult" } }));
