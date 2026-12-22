@@ -161,6 +161,7 @@ Every other test opens the owner's phone. `friends.js` holds friend profiles (ne
 | ios-keyboard-gap | iPhone Home Screen app: when the window stays short after the keyboard closes, the page is nudged (made tall and scrolled 20 px for two frames) so iOS measures it again and the tab bar is at the bottom; the page, the deck and the focus stay; Me > App shows the measured numbers; never in a browser tab. The iOS fault is modelled, Chromium has no iOS keyboard |
 | coach-hunt-22dec | coach hunt 22 Dec: sheet values the Train page never allows (RIR 99 or -3, reps 9999 or -5, 2147483648 kg), a 3x load jump held as a typo (a drop is followed) until a second session, at most about 10% more from sets over 15 reps, a gap with no "Done at" stamps, machine-maxed slow stage up to 30 reps, no NaN in Plan headlines |
 | review-hunt-22dec | Sunday review values typed in the sheet: a suggestion with pasted spaces, a decision typed as "cut " (lit, written back as CUT at 04:00), "??" in a decision cell, an index of NaN or #DIV/0!, soreness "4 out of 5" (1-5 scale only) |
+| coach-set-typo | one set's own load cell typed 10 times too big (60, 600, 60): the coach counts it at the session's middle load; a top set with back-off sets and a ramp stay as logged |
 
 `node tools/test/a11y-hunt.js` is not a pass/fail test: it measures every main page in 23 screen states (zoom, foldables, landscape, Larger text, bold, right-to-left, dark/light and a theme switch) and lists what breaks, for a person to turn into cases.
 
