@@ -15,7 +15,7 @@ window.GN_FR = A => {
   const { $, esc, nice } = A;
 
   /* ================= AF19 exercise evidence ================= */
-  const V = "Close variant of the tested lift (same joint angles and muscle length), so this is one grade lower.";
+  const V = "The trial did not test this exercise. It is a close variant of the tested lift (same joint angles and muscle length), so count it as one grade lower than that.";
   // [names, close variants, [[region, "best" | "good", reason, detail], ...]]
   const SEL = [
     [["Barbell bench press", "Paused bench press"], ["Smith machine bench press", "Machine chest press", "Plate-loaded chest press"], [
@@ -63,7 +63,7 @@ window.GN_FR = A => {
     [["Stiff-leg deadlift", "Romanian deadlift"], ["Dumbbell Romanian deadlift", "Smith machine Romanian deadlift"], [
       ["hamstrings", "good", "Grew semimembranosus. Nordics grew semitendinosus (1 trial, 9 weeks).", "Morin 2025: 36 people, 9 weeks. Grade C."]]],
     [["Barbell hip thrust"], ["Hip thrust machine", "Smith machine hip thrust"], [
-      ["glutes", "good", "Matched back squats for glute growth (1 trial, untrained).", "Plotkin 2023: 34 untrained people, 9 weeks, MRI. Part-funded by a gift from two authors' businesses. One author's company also gave the hip thrust machine, which a 2026 correction added. Grade C."]]],
+      ["glutes", "good", "Matched back squats for glute growth (1 trial, untrained).", "Plotkin 2023: 34 untrained people, 9 weeks, MRI. Part-funded by a gift from two authors' businesses. One author's company also gave the hip thrust machine, and the trial was registered after it was done. A 2026 correction added both facts. Grade C."]]],
     [["Cable straight-leg hip extension"], [], [["glutes", "good", "Grew glute max 9% against 5% for hip abduction, mostly the lower glute (1 trial).", "Attarieh 2026: 17 people, 10 weeks, MRI. Grade C."]]],
     [["Hip abduction machine"], ["Cable hip abduction"], [
       ["upper glute", "best", "Grew upper glute and glute medius more than hip extension (1 trial, 10 weeks).", "Attarieh 2026: 17 people, 10 weeks, MRI. Grade C."]]],
