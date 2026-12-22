@@ -1,1 +1,0 @@
-Keyboard, screen reader and zoom fixes: sheets close with Escape and keep focus inside, every button shows a focus ring, pinch zoom works, and headers, tables and set buttons fit at 200% zoom and on a phone on its side.
