@@ -1,0 +1,78 @@
+# Nightly monkey run (no Claude, no API credit): tools/test/monkey.js drives one area of the app per job with seeded
+# random taps, rage taps, swipes, hostile typing, back, reload, offline, resizes and clock jumps, against a fake Google
+# Sheet, then checks phone storage, the sheet, every page, a reload and a second phone. Agreed with the API-credits QA
+# thread 22 Dec: own file and label ("monkey"), 01:17 UTC so it does not overlap claude-nightly, issues one per new
+# failure signature. Run one now: Actions > Monkey > Run workflow, or the label run-monkey on a same-repo pull request.
+name: Monkey
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+concurrency:
+  group: monkey-${{ github.event_name }}-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  run:
+    if: github.event_name != 'pull_request' || (github.event.label.name == 'run-monkey' && github.event.pull_request.head.repo.full_name == github.repository)
+    strategy:
+      fail-fast: false
+      matrix:
+        area: [today, food, train, progress, review, plan, cardio, me, setup]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Monkey run (${{ matrix.area }})
+        # a new seed each night; the screen size rotates by night (phone, PC, 320 px)
+        run: |
+          SEED=$(( GITHUB_RUN_NUMBER * 100 + ${{ strategy.job-index }} ))
+          VP=$(echo phone pc small | cut -d' ' -f$(( GITHUB_RUN_NUMBER % 3 + 1 )))
+          VP=$VP node tools/test/monkey.js $SEED 300
+        env:
+          AREA: ${{ matrix.area }}
+          MONKEY_OUT: /tmp/monkey
+          QUIET: "1"
+          FAIL_ON: pageerror,freeze,reloadloss,device2,stuck,dupappend,storage,badwrite,sheetformula,queuestuck
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monkey-${{ matrix.area }}
+          path: /tmp/monkey/*.json
+          retention-days: 14
+  issues:
+    # one issue per new failure signature; runs only the repo's own reporting script, never the app
+    needs: run
+    if: always() && github.event_name != 'pull_request' && needs.run.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/test/monkey-issues.js
+            .github/actions/claude/titles.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: monkey-*
+          path: /tmp/monkey
+          merge-multiple: true
+      - name: File issues
+        run: |
+          gh label create monkey -R "$GITHUB_REPOSITORY" --color 5319E7 --description "Found by the nightly monkey run" 2>/dev/null || true
+          node tools/test/monkey-issues.js /tmp/monkey
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

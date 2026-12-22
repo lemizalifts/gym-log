@@ -174,11 +174,17 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
     if (ok && !ok.ob && (ok.v < 5 || !ok.tabs || ok.at !== "#" + home)) find("stuck", `#${home} does not come back (tab bar ${ok.tabs ? "shown" : "hidden"}, page ${ok.at}): ${ok.vt.slice(0, 60)} | nav: ${(await ev(() => (window.__navlog || []).slice(-4).join(" || "))) || ""}`, "stuck|" + (rec.steps.slice(-1)[0] || {}).k);
   };
   const bad = v => { const m = /^(NaN|undefined|Infinity|-Infinity|\[object Object\]|null)$/.exec(String(v).trim()); return m && ![...typed].includes(String(v).trim()) ? m[1] : ""; };
-  const sets = rows => JSON.stringify((rows || []).map(r => [...[0, 1, 2, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 29, 30, 31, 32, 33].map(c => String((r || [])[c] ?? "").trim())]));
+  const sets = rows => { const o = (rows || []).map(r => [...[0, 1, 2, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 29, 30, 31, 32, 33].map(c => String((r || [])[c] ?? "").trim())]);
+    while (o.length && o[o.length - 1].every(v => v === "")) o.pop(); return JSON.stringify(o); };   // rows past the last set (formula columns only) are not data
   const audit = async () => {   // follow the data: storage, sheet, later use, reload, second phone
     step = "audit"; await hatch(); h.state.mode = "ok"; await ctx.setOffline(false);
-    for (let i = 0; i < 20 && await queueLen(); i++) { await p.evaluate(() => dispatchEvent(new Event("online"))).catch(() => {}); await settle(700); }
+    for (let i = 0; i < 45 && await queueLen(); i++) {   // a write that hung waits for its 20 s time-out first await p.evaluate(() => dispatchEvent(new Event("online"))).catch(() => {}); await settle(700); }
     const q = await queueLen(); rec.audit = { queueLeft: q };
+    if (q) { rec.audit.queue = await ev(() => (JSON.parse(localStorage.getItem("gl.queue") || "[]") || []).slice(0, 3).map(x => (x.data || []).map(d => d.range).join(", ").slice(0, 200)));
+      rec.audit.badge = await ev(() => { const b = document.querySelector(".sync, #sync, [data-sync]"); return b ? b.textContent.trim().slice(0, 120) : ""; });
+      rec.audit.signedIn = await ev(() => { try { return !!window.__ev("token()"); } catch (_) { return null; } });
+      rec.audit.lastSheetCalls = h.sheet.log.slice(-5);
+      if (rec.audit.signedIn) find("queuestuck", `${q} writes still wait 30 s after the network came back, signed in: ${rec.audit.queue.join(" | ")}`, "qs"); }
     // 2 phone storage
     const st = await p.evaluate(() => { const out = { bad: [], cells: [] }; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^gl\./.test(k)) continue; try { JSON.parse(localStorage.getItem(k)); } catch (_) { out.bad.push(k); } }
       let D = null; try { D = window.__ev("D"); } catch (_) {} if (D) for (const t of ["log", "daily", "prog", "lib", "mach", "tape", "targets", "review"]) (D[t] || []).forEach((r, i) => (r || []).forEach((v, j) => { if (typeof v === "number" && isFinite(v)) return; if (typeof v !== "string" && v != null) out.cells.push([t, i, j, typeof v + ":" + String(v)]); else out.cells.push([t, i, j, v]); }));
@@ -271,7 +277,9 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
   const vpOf = v => VPS[v] || (/^\d+x\d+$/.test(v || "") ? v.split("x").map(Number) : null);
   if (runs === 1) { const prof = process.env.PROFILE || (AREA && AREA.profile) || PROFILES[seed % PROFILES.length].name, vp = vpOf(process.env.VP) || Object.values(VPS)[seed % Object.keys(VPS).length];
     const t0 = Date.now(), res = await run({ seed, steps, profile: prof, vp }).catch(e => ({ file: "(harness stopped: " + e.message.split("\n")[0] + ")", findings: [] }));
-    console.log(`seed ${seed} ${prof} ${vp.join("x")}: ${steps} steps in ${Math.round((Date.now() - t0) / 1000)} s, ${res.findings.length} findings -> ${res.file}`); return; }
+    console.log(`seed ${seed} ${prof} ${vp.join("x")}: ${steps} steps in ${Math.round((Date.now() - t0) / 1000)} s, ${res.findings.length} findings -> ${res.file}`);
+    if (process.env.FAIL_ON) { const k = process.env.FAIL_ON.split(","), bad = res.findings.filter(f => k.includes(f.kind)); bad.forEach(f => console.log(`FAIL ${f.kind} at step ${f.step} ${f.route}: ${f.detail.slice(0, 300)}`)); if (bad.length) process.exitCode = 1; }
+    return; }
   // several runs: each in its own process, JOBS at a time
   const jobs = Math.max(1, +process.env.JOBS || 2), queue = Array.from({ length: runs }, (_, i) => seed + i); let n = 0;
   await Promise.all(Array.from({ length: jobs }, async () => { while (queue.length) { const s = queue.shift();
