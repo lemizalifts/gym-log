@@ -3677,10 +3677,10 @@ async function mergeRemote(x) {
 async function writeLog(x, kind) {
   if (kind === "sets") pracTick("log");
   if (kind === "sets" || kind === "all") { if (!loggedSets(x)) x.at = ""; else if (!x.at) x.at = nowStamp(); }   // Done at: when the first set of the row was logged
+  if (kind === "sets" && await mergeRemote(x)) return writeLog(x, "all");   // BS92: another device saved sets here first
   const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), textSafe(vrJoin(x)), varStr(x), x.at ? "'" + x.at : ""]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => textSafe(z.part || ""))] }]
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AV${x.r}`, values: [[x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
-  if (kind === "sets" && await mergeRemote(x)) return writeLog(x, "all");   // BS92: another device saved sets here first
   x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x); badgeCheck();   // #349: right with no signal; the sheet's own value replaces it below
   const ok = await enqueue(data);
   if (ok && !PRACTICE) {
@@ -5853,6 +5853,7 @@ document.addEventListener("click", async ev => {
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x);
     lastSave = { r: x.r, k, at: Date.now() };
+    if (lv && ls.get("gl.pinswap", {})[pinKey(x)]) x.s.forEach((z, j) => { if (j !== k && z.reps !== "" && !z.load) z.load = "0"; });   // #450: a set whose pin number was dropped does not take this set's weight
     if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     const clkR = !moClk() && b.getBoundingClientRect();   // RW94: the first saved set of today's session starts the clock
@@ -6222,18 +6223,21 @@ function autoAdvance(x) {
   const nx = sl.findIndex((h, j) => j > k && h.some(y => loggedSets(y) < y.sets));
   if (nx >= 0) setTimeout(() => goEx(nx), 700);
 }
+const pinKey = x => [x.week, x.day, x.orig, x.r].join("|");
 async function setPlain(x, plain, note) {
-  const u0 = unitOf(mk(x)), was0 = { plain: x.plain, vr: x.vr, load: x.load, s: x.s.map(z => z.load) }; if (plain === (x.orig || x.plain)) x._fwd = "";   // Kyle 21 Dec (Feedback row 5): a cancelled swap drops the "later weeks too?" question
+  const m0 = mk(x), u0 = unitOf(m0), was0 = { plain: x.plain, vr: x.vr, load: x.load, s: x.s.map(z => z.load) }; if (plain === (x.orig || x.plain)) x._fwd = "";   // Kyle 21 Dec (Feedback row 5): a cancelled swap drops the "later weeks too?" question
   { const g = gymNow(), o = x.orig || x.plain; if (g && g.id !== settings.gymMain && /^swap:/.test(note || "") && plain !== o) { g.has[o] = false; g.swaps[o] = plain; saveSettings(); } }
   { const t = $("tX"), was = shortName(x); x.plain = plain; if (tEnd && t.textContent.includes(was)) { t.textContent = t.textContent.replace(was, shortName(x)); tKept = 0; } }   // the rest bar names the exercise now done (#297)
   x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
   const vdrop = x.vr && !variantsOf(plain).some(m => m.name === x.vr); if (vdrop) x.vr = "";   // the old exercise's machine is not the new one's (#296)
-  /* a pin or level number is no weight (#450): it does not follow the row to another unit. Swapping back returns it if no new weight was typed. */
-  const u1 = unitOf(mk(x)), pinny = u0 !== u1 && [u0, u1].some(u => u === "pin" || u === "num"), bare = () => ![x.load, ...x.s.map(z => z.load)].some(t => t !== "" && t != null);
-  const back = x._pin && x._pin.plain === plain && bare() ? x._pin : null;
-  if (back) { x.vr = back.vr; x.load = back.load; x.s.forEach((z, k) => { z.load = back.s[k]; }); x._pin = null; cacheLog(x); } else if (pinny && !bare()) x._pin = was0;
-  const vset = vdrop || !!back, toKg = !back && !bare() && (pinny || vdrop && u0 === "lb" && u1 === "kg" && loggedSets(x)), lset = toKg || !!back, kgOf = t => pinny ? "" : num(t) == null ? t : String(Math.round(num(t) * 0.4536 * 2) / 2);
-  if (toKg) { x.load = kgOf(x.load); x.s.forEach(z => { if (z.load !== "" && z.load != null) z.load = kgOf(z.load); }); cacheLog(x); }   // sets logged in lb before the swap stay the same weight in kg
+  /* a pin or level number is no weight (#450): it does not follow the row to another machine. Swapping back returns it if no new weight was typed. */
+  const u1 = unitOf(mk(x)), bare = ![x.load, ...x.s.map(z => z.load)].some(t => t !== "" && t != null), pins = ls.get("gl.pinswap", {}), was = pins[pinKey(x)], back = bare && was && was.plain === plain;
+  const pinny = !back && !bare && mk(x) !== m0 && [u0, u1].some(u => u === "pin" || u === "num"), toKg = !pinny && vdrop && u0 === "lb" && u1 === "kg" && loggedSets(x);
+  const kgOf = t => num(t) == null ? t : String(Math.round(num(t) * 0.4536 * 2) / 2);
+  if (back) { x.vr = was.vr; x.load = was.load; x.s.forEach((z, k) => { z.load = was.s[k]; }); delete pins[pinKey(x)]; }
+  else if (pinny) { x.load = ""; x.s.forEach(z => { z.load = ""; }); pins[pinKey(x)] = was0; }
+  else if (toKg) { x.load = kgOf(x.load); x.s.forEach(z => { if (z.load !== "" && z.load != null) z.load = kgOf(z.load); }); }   // sets logged in lb before the swap stay the same weight in kg
+  const vset = vdrop || back, lset = back || pinny || toKg; if (lset) { ls.set("gl.pinswap", pins); draftLoad(x); cacheLog(x); }
   const v = D.log[x.r - 5]; if (v) { while (v.length < (vset ? 46 : 27)) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; if (vset) v[45] = vrJoin(x); } ls.set("gl.cache", D);
   render();
   if (await enqueue([{ range: `Log!AA${x.r}`, values: [[textSafe(plain)]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }, ...(vset ? [{ range: `Log!AT${x.r}`, values: [[textSafe(vrJoin(x))]] }] : []), ...(lset ? [{ range: `Log!H${x.r}`, values: [[x.load]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }] : [])])) {
@@ -10739,7 +10743,7 @@ async function nbGo() {
     D.targets[tr - 1][1] = nb.date; D.prog = []; digest();
     await writePlan(plan, { force: true, extra, done: () => {
       written = true;
-      for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest"]) ls.del(k);
+      for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.pinswap", "gl.settimes", "gl.dayDone", "gl.rest"]) ls.del(k);
       delete settings.wdaysNext; settings.lastBlock = { n, at: isoOf(today0()), tops }; settings.blocks = Object.assign({}, settings.blocks, { [n]: { start: oldStart } }); saveSettings(); } });
     nb.st = "done"; nb.n = n; nb.plan = null; nb.msg = `Week 1 starts ${fmtDate(parseDay(nb.date))}. Your last block is in the "Block ${n} ..." tabs of your sheet.`;
     const pf = planFor(today0()); week = pf && pf.week > 0 ? pf.week : 1; day = pf && pf.week > 0 && pf.code ? pf.code : null;   // 21 Dec: day kept the old block's pick, Train said "No session here"

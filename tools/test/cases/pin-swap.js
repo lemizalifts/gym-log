@@ -11,6 +11,8 @@ const { PROFILES } = require('../friends.js');
   // [exercise, machine, load, set 1 load, set 1 reps, cached H, cached AD, cached AT]
   const row = h => h.ev('(() => { const v = D.log[X.r - 5]; return [X.plain, X.vr, String(X.load), String(X.s[0].load || ""), String(X.s[0].reps), String(v[7]), String(v[29]), v[45] || ""]; })()');
   const swap = async (h, n) => { await h.ev(`swapTo(X, ${JSON.stringify(n)}).then(() => 1)`); await h.page.waitForTimeout(300); };
+  const box = h => h.ev('document.querySelector(`.card[data-i="${rows.indexOf(X)}"] [data-a=load]`).value');
+  const reload = h => h.ev('(() => { const r = X.r; digest(); X = rows.find(y => y.r === r); render(); return 1; })()');
   const is = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const DB = 'DB Romanian deadlift', RDL = 'Romanian deadlift';
   await Promise.all([
@@ -25,8 +27,27 @@ const { PROFILES } = require('../friends.js');
     }),
     (async () => {
       const h = await start('pin'); await swap(h, DB);
-      await h.ev('X.load = X.s[0].load = "20"; cacheLog(X); 1'); await swap(h, RDL); const s = await row(h);
-      check('a kg weight typed after the swap is kept, and the old pin number does not replace it', s[1] === '' && s[2] === '20' && s[6] === '20', s);
+      check('the load box does not show the old pin number', (await box(h)) !== '7', await box(h));
+      await logSet(h, await h.ev('rows.indexOf(X)'), 1, 10, 2, 20); await h.page.waitForTimeout(300);
+      const two = await h.ev('D.log[X.r - 5].slice(29, 31).map(String)');
+      check('set 2 at 20 kg does not turn set 1 into 20 kg or 7 kg', is(two, ['0', '20']), two);
+      await swap(h, RDL); const s = await row(h);
+      check('a kg weight typed after the swap is kept, and the old pin number does not replace it', s[1] === '' && s[2] === '20' && s[6] === '0', s);
+      await h.browser.close();
+    })(),
+    (async () => {
+      const h = await start('pin'), was = await row(h); await swap(h, DB); await reload(h); await swap(h, RDL); const s = await row(h);
+      check('the number also returns when the rows were read again between the swaps', is(s, was), s);
+      await h.ev(`saveMach('${DB}', {9: 'pin'}); 1`); await swap(h, DB); const o = await row(h);
+      check('a pin number does not follow to another pin machine', o[2] === '' && o[6] === '', o);
+      await swap(h, RDL); const e = await row(h); check('and it returns from there too', is(e, was), e);
+      await h.browser.close();
+    })(),
+    (async () => {
+      const h = await start('pin');   // the sheet answers slowly: the save must send the row as it is after the swap
+      const s = await h.ev(`(async () => { const q = []; const m = mergeRemote, e = enqueue; mergeRemote = () => new Promise(r => setTimeout(() => r(false), 300)); enqueue = async d => { q.push(...d); return false; };
+        const w = writeLog(X, 'sets'); await swapTo(X, '${DB}'); await w; mergeRemote = m; enqueue = e; return q.filter(d => d.range.startsWith('Log!H')).map(d => String(d.values[0][0])); })()`);
+      check('a slow save does not write the pin number again after the swap', s.length === 2 && s.every(v => v === ''), s);
       await h.browser.close();
     })(),
     (async () => {
