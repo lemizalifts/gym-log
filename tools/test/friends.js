@@ -46,6 +46,8 @@ exports.OWN_PLAN = OWN_PLAN; exports.fill = fill; exports.logWeeks = logWeeks;
 /* Answer onboarding as a friend would: name Sam, 24, new to lifting, 3 days, own plan. Returns the steps seen. */
 exports.onboard = async (h, ans = {}) => { const seen = [];
   for (let i = 0; i < 40; i++) { const k = await h.ev("typeof ob !== 'undefined' && ob ? OB[ob.step] : null"); if (!k) break; seen.push(k);
-    const on = await h.ev(`ob ? (Object.assign(ob, Object.assign({ name: ob.name || "Sam", gender: ob.gender || "male", age: 24, goals: ob.goals.length ? ob.goals : ["muscle"], exp: ob.exp || "new", wdays: ob.wdays.length ? ob.wdays : [1, 3, 5], mins: ob.mins || 60, act: ob.act || "light", hu: "cm", wu: "kg", start: ob.start || "2026-12-14", split: ob.split || "own", wear: ob.wear || "None" }, ${JSON.stringify(ans)})), 1) : 0`); if (!on) break;   // setup ended during the wait
-    await h.ev("obFoot()"); await h.page.evaluate(() => document.getElementById("obGo").click()); await h.page.waitForTimeout(500); }
+    const on = await h.ev(`ob ? (Object.assign(ob, Object.assign({ name: ob.name || "Sam", gender: ob.gender || "male", age: 24, goals: ob.goals.length ? ob.goals : ["muscle"], exp: ob.exp || "new", wdays: ob.wdays.length ? ob.wdays : [1, 3, 5], mins: ob.mins || 60, act: ob.act || "light", hu: "cm", wu: "kg", start: ob.start || "2026-12-14", split: ob.split || "own", wear: ob.wear || "None" }, ${JSON.stringify(ans)})), obFoot(), document.getElementById("obGo").click(), 1) : 0`); if (!on) break;   // setup ended during the wait
+    // the answers, the footer and the tap are one page call: as three calls, a slow "Building your plan" could end setup
+    // between them, and obFoot() then read ob.step of null (Deploy run 51180802771, 22 Dec). The app's own taps check ob first.
+    await h.page.waitForTimeout(500); }
   await h.page.waitForTimeout(600); return seen; };
