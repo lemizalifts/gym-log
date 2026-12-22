@@ -404,7 +404,7 @@ function cardioSince(days) {   // sessions in the last N days (today included)
 function cardioKcalDay(kg) { const rs = cardioSince(28); return CARDIO_CREDIT * rs.reduce((a, r) => a + num(r[2]) * cardioMet(r[1], r[3]) * kg / 60, 0) / 28; }
 const isRun = r => /^run/i.test(r[1] || "");
 const legLift = x => { const e = libList().find(v => v.name === x.plain); return !!e && Math.max(pbGcred(e.cred, "Quads"), pbGcred(e.cred, "Hamstrings"), pbGcred(e.cred, "Glutes")) >= 1; };
-function legStall() {   // the coach's own stall flag (3 sessions inside 1%) on a leg lift of this plan week
+function legStall() {   // the coach's own stall flag (no gain for 3 weeks) on a leg lift of this plan week
   const p = planFor(today0()); if (!p) return false;
   try { return rows.some(x => x.week === p.week && legLift(x) && coach(x).stalled); } catch (e) { return false; }
 }
@@ -2041,8 +2041,10 @@ function gapOf(x) {
   if (g && ref != null && x.week >= 1) { let last = null;
     // Year run Y3: every lift with a direct credit for the muscle counts (a wide-elbow row leads with the rear delts and still trains the back).
     // Y4: the last block counts too (hrows), so the first week of a new block still knows how long the muscle was away.
-    const direct = y => { if (exInfo(y).group === g) return true; const e = (D.lib || []).find(v => v && v[0] === y.plain); return !!e && libCredOf(e).some((c, k) => c >= 1 && MGROUP[k] === g); };
-    for (const y of hrows.concat(rows)) { if (!y.arch && y.week === x.week && y.day === x.day) continue; const t = atMs(y); if (t == null || t >= ref || (last != null && t <= last) || !direct(y)) continue; last = t; }
+    // The stamped rows and the answer per lift are built once per memo: with a year of earlier blocks this loop runs for every card.
+    const M = gapMemo, st = M.st || (M.st = hrows.concat(rows).map(y => [atMs(y), y]).filter(v => v[0] != null)), dir = M.dir || (M.dir = new Map());
+    const direct = y => { const k = g + "|" + y.plain; if (!dir.has(k)) { const e = (D.lib || []).find(v => v && v[0] === y.plain); dir.set(k, exInfo(y).group === g || (!!e && libCredOf(e).some((c, i) => c >= 1 && MGROUP[i] === g))); } return dir.get(k); };
+    for (const [t, y] of st) { if (!y.arch && y.week === x.week && y.day === x.day) continue; if (t >= ref || (last != null && t <= last) || !direct(y)) continue; last = t; }
     if (last != null) { const d0 = new Date(last), d1 = new Date(ref); d0.setHours(0, 0, 0, 0); d1.setHours(0, 0, 0, 0); const days = Math.round((d1 - d0) / dayMs); if (days >= 14) out = days; } }
   gapMemo.set(x, out); return out;
 }
@@ -2158,7 +2160,7 @@ function coach(x) {
   /* Year run Y2: stalled = no gain for 3 weeks (Hypertrophy 2.4: keep an anchor lift for 4 to 8 weeks). The best session of
      the last 3 weeks is no better than the sessions 3 to 5 weeks back. Was any 3 sessions within 1%: a lift trained 3 times a
      week at the load the coach gave was "stalled" after 5 days. Deload, gap, pain and ill sessions are left out. */
-  const stalled = !x.gap && (() => { const ss = sessionsOf(x).filter(y => !isDl(y.week) && !painHi(y) && !illSess(y) && !gapOf(y) && dnum(x) - dnum(y) <= 35), c = y => capOf(y, t).cap,
+  const stalled = !gapOf(x) && (() => { const ss = sessionsOf(x).filter(y => dnum(x) - dnum(y) <= 35 && !isDl(y.week) && !painHi(y) && !illSess(y) && !gapOf(y)), c = y => capOf(y, t).cap,
     now = ss.filter(y => dnum(x) - dnum(y) < 21).map(c), old = ss.filter(y => dnum(x) - dnum(y) >= 21).map(c);
     return ss.length >= 3 && now.length >= 2 && old.length >= 1 && Math.max(...now) < Math.max(...old) * 1.01; })();
   // assisted machine: the search runs on the work (K - stack), so less help = more load; the answer goes back to a stack number
@@ -2850,7 +2852,7 @@ function setFx(x, more, change) {
     gone.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(-100%)", opacity: .4 }], { duration: 360, easing: E, fill: "forwards" });
   }
 }
-function setPlan(x, b) { x.setsBase = x.sets = b; const row = D.log[x.r - 5]; if (row) { row[3] = String(b); ls.set("gl.cache", D); } enqueue([{ range: `Log!D${x.r}`, values: [[b]] }]); }
+function setPlan(x, b) { x.setsBase = x.sets = b; dlC = null; const row = D.log[x.r - 5]; if (row) { row[3] = String(b); ls.set("gl.cache", D); } enqueue([{ range: `Log!D${x.r}`, values: [[b]] }]); }
 /* FK3 (Kyle 19 Dec 15:06): when every planned set is saved, Train stays open with a small bar instead of the recap.
    Coach pick = the muscle group most short of its weekly plan, after the hard sets done and the sets still planned on
    other days; Your own = the exercise list; Finish = the recap. The bar stays until one of them is tapped. */
@@ -3190,8 +3192,9 @@ document.addEventListener("click", async ev => {
 let dlC = null;
 function planDl() {
   if (dlC && dlC.r === rows) return dlC.w;
-  const mw = maxWeek(), sum = w => rows.reduce((a, x) => a + (x.week === w ? (x.setsBase ?? x.sets) : 0), 0), last = mw > 1 ? sum(mw) : 0;
-  dlC = { r: rows, w: last > 0 && last <= sum(mw - 1) * 0.75 ? mw : 0 }; return dlC.w;
+  // Sets per lift, not the week's total: a last week with fewer days or fewer lifts at full sets is a short week, not a deload.
+  const mw = maxWeek(), avg = w => { let s = 0, n = 0; for (const x of rows) { const v = x.week === w ? (x.setsBase ?? x.sets) : 0; if (v > 0) { s += v; n++; } } return n ? s / n : 0; }, last = mw > 1 ? avg(mw) : 0;
+  dlC = { r: rows, w: last > 0 && last <= avg(mw - 1) * 0.75 ? mw : 0 }; return dlC.w;
 }
 const isDl = w => (w >= 1 && w === planDl()) || (settings.deloadW || []).includes(w);   // the plan's deload week, or a deload week the person accepted in the review (R7)
 function applyMode() {
@@ -4601,7 +4604,7 @@ function badges() {
   const bests = recs.filter(r => r.kind === "best").length, hard = rows.reduce((a, x) => a + (num(x.hard) || 0), 0);
   const fullW = w => ["D1","D2","D3","D4","D5","D6"].filter(d => dayRows(w, d).length).every(d => dayRows(w, d).every(x => loggedSets(x) > 0 && loggedSets(x) >= x.sets)) && dayRows(w, "D1").length > 0;
   let run = 0, bestRun = 0; for (let w = 1; w <= 9; w++) { run = fullW(w) ? run + 1 : 0; bestRun = Math.max(bestRun, run); }
-  const fullN = [1,2,3,4,5,6,7,8,9].filter(fullW).length;
+  const fullN = [...Array(maxWeek())].map((_, k) => k + 1).filter(fullW).length;
   const S = done.length ? strength("best") : null, top = S ? Math.max(-1, ...S.groups.filter(g => g.score != null && !g.est).map(g => tierOf(g.score).k)) : -1, ov = S && S.overall != null ? tierOf(S.overall).k : -1;
   // bodyweight ratios from a load actually lifted (Kyle 16 Dec 23:57: an estimate is not a lift): the heaviest set of 1+ reps on the
   // competition lift itself (same rule as the SBD page: no pendulum or hack squat, no machine or touch-and-go bench), against bodyweight that day
@@ -4619,7 +4622,7 @@ function badges() {
   add("Hard sets", [[50, 0], [100, 1], [500, 2], [1000, 3], [5000, 4], [10000, 5]].map(([n, r]) => [n.toLocaleString("en-GB") + " hard sets", hard >= n, r, ...of(Math.round(hard), n, "Hard sets")]));
   add("Strength", [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["First muscle " + TIERS[k][0], top >= k, r, k ? Math.max(0, top) / k : +(top >= 0), "Best muscle now: " + (top >= 0 ? TIERS[top][0] : "none with a firm score yet. Striped muscles are estimates and do not count")]).concat([[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["Overall " + TIERS[k][0], fullN >= 1 && ov >= k, r, fullN >= 1 ? (k ? Math.max(0, ov) / k : +(ov >= 0)) : 0, fullN >= 1 ? "Overall now: " + (ov >= 0 ? TIERS[ov][0] : "no score yet") : "Overall badges start after your first full week of sessions"])));
   const lifeN = recs.filter(r => r.kind !== "best").length;
-  add("Blocks", [...[[1, 0], [3, 1], [5, 2], [10, 3], [20, 4], [40, 5]].map(([n, r]) => [n === 1 ? "Life-adjusted record" : n + " life-adjusted records", lifeN >= n, r, ...of(lifeN, n, "Bests on a hard day (low sleep, red recovery, a deficit or a comeback)")]), ["Deload done", dayRows(9, "D1").some(loggedSets), 2, 0, "Log the deload week"], ["Block finished", fullN === 9, 3, ...of(fullN, 9, "Full weeks in this block")]]);
+  add("Blocks", [...[[1, 0], [3, 1], [5, 2], [10, 3], [20, 4], [40, 5]].map(([n, r]) => [n === 1 ? "Life-adjusted record" : n + " life-adjusted records", lifeN >= n, r, ...of(lifeN, n, "Bests on a hard day (low sleep, red recovery, a deficit or a comeback)")]), ["Deload done", !!planDl() && dayRows(planDl(), "D1").some(loggedSets), 2, 0, "Log the deload week"], ["Block finished", fullN === maxWeek(), 3, ...of(fullN, maxWeek(), "Full weeks in this block")]]);
   // BD6 new badges (Kyle's lab 2 picks). Dawn patrol is not built.
   const sess = [...new Set(done.map(x => dIndexOf(x)))].sort((a, b) => a - b), gap = Math.max(0, ...sess.slice(1).map((v, k) => v - sess[k]));
   const lenSets = done.filter(x => modsOf(x.name).some(m => m === "LP" || m === "SH")).length;

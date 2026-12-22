@@ -39,6 +39,13 @@ async function block(weeks, now) {
     check("Y1 a plan with no lighter last week has no deload week", r.length === 0, r);
     const r2 = await h.ev(`(() => { settings.deloadW = [5]; return [...Array(12)].map((_, k) => k + 1).filter(w => isDl(w)); })()`);
     check("Y1 a deload week accepted in the review still counts", r2.join() === "5", r2);
+    // review: a last week that only has fewer days (same sets per lift) is a short week, not a deload
+    const r3 = await h.ev(`(() => { settings.deloadW = []; const d = rows.find(x => x.week === 12).day; rows = rows.filter(x => !(x.week === 12 && x.day === d)); mwC = null;
+      const sum = w => rows.reduce((a, x) => a + (x.week === w ? x.sets : 0), 0); return { dl: planDl(), last: sum(12), before: sum(11) }; })()`);
+    check("Y1 a last week with fewer days at full sets is not a deload week", r3.dl === 0 && r3.last <= r3.before * 0.75, r3);
+    // review: a set edit in place (the Add a set button) must not leave the old answer
+    const r4 = await h.ev(`(() => { rows.filter(x => x.week === 12).forEach(x => setPlan(x, 1)); return planDl(); })()`);
+    check("Y1 the deload week follows a set edit made in the app", r4 === 12, r4);
     await h.browser.close();
   }
   // ---- Y2 ---- the owner's seed block: Pendulum squat on D1 once a week
