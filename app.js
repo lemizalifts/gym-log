@@ -4388,7 +4388,7 @@ document.addEventListener("change", async ev => {
   // 22 Dec: Step and Bar kg took "-5", "NaN" and 60,000 letters; a cell over Google's 50,000 limit stopped every later save
   const k = +el.dataset.pf, lim = { 3: [0.1, 50, "Enter the step as a number, for example 2.5 (0.1 to 50)."], 4: [0, 300, "Enter the bar or empty weight in kg, for example 20 (0 to 300)."] }[k];
   let val = el.value.replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, "").trim().slice(0, k === 5 ? 500 : 200);
-  if (lim && val !== "") { const n = num(val); if (inR(n, lim[0], lim[1]) == null || !/^\s*[\d.,]+\s*(kg|lbs?)?\s*$/i.test(val)) { el.value = row[k] ?? ""; alertMsg(lim[2]); return; } val = String(n); }
+  if (lim && val !== "") { const n = num(val); if (inR(n, lim[0], lim[1]) == null || !(k === 4 ? /^\s*[\d.,]+\s*(kg)?\s*$/i : /^\s*[\d.,]+\s*(kg|lbs?)?\s*$/i).test(val)) { el.value = row[k] ?? ""; alertMsg(lim[2]); return; } val = String(n); }
   el.value = val; row[k] = val; if (el.dataset.pf === "1" && [1, 0.5, 0.333, 0.25].includes(+el.value)) row[7] = ""; ls.set("gl.cache", D);
   enqueue([{ range: `Machines!A${i + 2}:L${i + 2}`, values: [row.slice(0, 12).map(v => textSafe(String(v ?? "")))] }]);
 });

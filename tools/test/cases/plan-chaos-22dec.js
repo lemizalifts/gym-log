@@ -207,6 +207,10 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
     check(`machine Step "${v}" is refused with a reason`, st[1] !== v && /Enter the step as a number/.test(st[2]) && (st[0] == null || st[0] > 0), st); }
   await pf("#view [data-pf='3']", "2,5"); await h.page.waitForTimeout(300);
   check('machine Step "2,5" saves as 2.5', (await stepAt())[0] === 2.5);
+  if (await h.page.evaluate(() => !!document.querySelector("#view [data-pf='4']"))) {
+    await pf("#view [data-pf='4']", "45 lb"); await h.page.waitForTimeout(300);
+    check('machine Bar "45 lb" is refused (the bar is kept in kg)', await h.ev(`(D.mach[machRow(${JSON.stringify(nm)})] || [])[4] ?? ""`) !== "45" && /bar or empty weight in kg/.test(await h.page.evaluate(() => document.querySelector("#banner").innerText)));
+  } else check("machine Bar box is on the page", false);
   check("an old step of -5 in the sheet is ignored (+ goes up again)", await h.ev('machOf("Old bad machine").step') === null && await h.ev('stepFor({ plain: "Old bad machine", name: "Old bad machine" }, 50)') > 0);
   await pf("#view [data-mach]", "\u200b" + "Seat 4 ".repeat(9000)); await h.page.waitForTimeout(400);
   check("machine setup text is cut to 200 letters", await h.page.evaluate(() => document.querySelector("#view [data-mach]").value.length) === 200);
