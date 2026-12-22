@@ -36,6 +36,8 @@ const top = h => h.ev(`document.querySelector("#top").innerText.replace(/\\s+/g,
   h = await open({ hash: "#me" });
   r = await h.ev(`[num("1.234,5"), num("82,5"), num("1,234.5"), num("1 234"), num("80"), num("-2,5"), num("82.5."), num("0,125"), num("7,375"), num("1.234.567")]`);
   check("numbers with both marks, decimal commas and stray dots read right (1.234,5 / 82,5 / 82.5.)", JSON.stringify(r) === JSON.stringify([1234.5, 82.5, 1234.5, 1234, 80, -2.5, 82.5, 0.125, 7.375, 1234567]), r);
+  r = await h.ev(`["82.5,", "22.5,", "62.5,0", "82.5kg, hard", "82.5,85", "7.5, 8", "82,5.", "82,5.0", "1.234.567,8", "1,234,567.8"].map(num)`);
+  check("a comma typed after the decimal point (82.5, / 82.5kg, hard / 7.5, 8) and a dot after a decimal comma (82,5.) never make the number 10 times bigger", JSON.stringify(r) === JSON.stringify([82.5, 22.5, 62.5, 82.5, 82.5, 7.5, 82.5, 82.5, 1234567.8, 1234567.8]), r);
   r = await h.ev(`[intN("12,345"), intN("12.345"), intN("10,000 steps"), intN("8000")]`).catch(e => String(e).slice(0, 80));
   check("steps written 12,345 or 12.345 read as 12345", JSON.stringify(r) === JSON.stringify([12345, 12345, 10000, 8000]), r);
   r = await h.ev(`[cardioTime(["", "", "", "", "", "", "6:30 PM"]), cardioTime(["", "", "", "", "", "", "18:30"]), cardioTime(["", "", "", "", "", "", "12:05 AM"]), new Date(hhmmAt("7:15 pm")).getHours()]`);
@@ -68,6 +70,8 @@ const top = h => h.ev(`document.querySelector("#top").innerText.replace(/\\s+/g,
   check("the plate list for an impossible load comes back at once, with no plates", r && r.n === 0 && r.ms < 200, r);
   r = await h.page.evaluate(() => { const ld = document.querySelector(".card[data-i] [data-a=load]"); ld.value = "2147483648"; ld.dispatchEvent(new Event("input", { bubbles: true })); ld.dispatchEvent(new Event("change", { bubbles: true })); return new Promise(z => setTimeout(() => z({ v: ld.value, card: document.querySelector(".card[data-i]").innerText }), 400)); });
   check("a load over 1,500 is refused with a reason, and no warm-up uses it", r.v === "" && /more than any real load/.test(r.card) && !/1073741823/.test(r.card), { v: r.v, card: r.card.slice(0, 200) });
+  r = await h.page.evaluate(() => { const ld = document.querySelector(".card[data-i] [data-a=load]"); ld.value = "82.5,"; ld.dispatchEvent(new Event("input", { bubbles: true })); ld.dispatchEvent(new Event("change", { bubbles: true })); return new Promise(z => setTimeout(() => z({ v: ld.value, card: document.querySelector(".card[data-i]").innerText }), 400)); });
+  check("82.5, typed in the Load box is kept as 82.5, not 825", r.v !== "" && parseFloat(r.v) === 82.5 && /WARM-UP/i.test(r.card) && Math.max(...((/WARM-UP([^\n]*)/i.exec(r.card) || ["", ""])[1].match(/\d+(?:\.\d+)?(?= ×)/g) || [999]).map(Number)) < 82.5, { v: r.v, card: r.card.slice(0, 200) });
   check("no page errors on Train", !h.errs.length, h.errs.slice(0, 3));
   await h.browser.close();
 
