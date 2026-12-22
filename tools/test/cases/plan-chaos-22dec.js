@@ -12,7 +12,10 @@
       text boxes are cut to 200 letters; a cell over Google's 50,000 limit no longer stops every later save.
    9. Review findings (hq:review): "1,000" is 1000; Home and Gym tabs are not weeks; an extra tab or an empty week tab;
       a "2026" typo in the Week column; "30s" stays a timed hold; UTF-16 text; the .ods picker; a 26 KB .ods bomb;
-      a file over 20 MB; Plan › Build in an expired block offers a new block; a phone already stuck on a long cell. */
+      a file over 20 MB; Plan › Build in an expired block offers a new block; a phone already stuck on a long cell.
+  10. Coverage cells with no result (T7, T9, C4): a family emoji stays one emoji and a cut never leaves half an
+      emoji (Edit plan, plan file, machine text); "1O" reps is 10.
+      Followed to the sheet, a reload and a second phone. */
 const fs = require("fs"), path = require("path"), { open, check } = require("../lib.js"), F = require("../friends.js");
 const colN = s => s.split("").reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;
 const ORG = { Log: ["log", 5], Program: ["prog", 5], Daily: ["daily", 6], Targets: ["targets", 1], "Weekly Review": ["review", 7], Library: ["lib", 1] };
@@ -220,5 +223,98 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   const stuck = await h.ev(`(async () => { queue.push({ t: 1, data: [{ range: "Feedback!A9", values: [["q".repeat(60000)]] }] }); ls.set("gl.queue", queue); await flush(); return queue.length; })()`);
   check("a phone already stuck on a 60,000-letter cell from before is freed", stuck === 0 && big === 0, { stuck, big });
   check("a 60,000-letter cell is cut to 50,000 and the queue keeps going", q === 0 && big === 0 && h.writes.some(w => /after/.test(w)), { q, big });
+  await h.browser.close();
+
+  // ---------- 10. cells with no result: emoji, letters for digits, duplicate names (fakesheet.js answers as the sheet) ----------
+  const FS = require("../fakesheet.js"), w = ms => new Promise(r => setTimeout(r, ms));
+  const seed0 = () => { const D = JSON.parse(JSON.stringify(require("../seed.json"))); D.log = (D.log || []).map(r => { r = (r || []).slice(); for (let i = 7; i < 19; i++) if (r[i] !== undefined) r[i] = ""; return r; }); return D; };   // no set logged yet
+  const st = async (S, hash) => { const g = await open({ now: "2026-12-21T09:00:00", hash, token: true, google: S.handler }); for (let i = 0; i < 40 && !S.reads.length; i++) await w(200); await w(1200); return g; };
+  const half = t => /[\ud800-\udbff](?![\udc00-\udfff])|(^|[^\ud800-\udbff])[\udc00-\udfff]/.test(t);   // half of an emoji
+  const ZAL = "B" + "\u0335\u0321\u0350".repeat(12) + "ench Z", ZAL4 = "B\u0335\u0321\u0350\u0335ench Z";   // a stack of 36 accents is cut to 4
+  const FAM = "👨‍👩‍👧‍👦 press 💪🏽", CUT = "x".repeat(79) + "💪🏽 row", J = JSON.stringify;
+  // Edit plan: swap the first lift for an emoji name, then for a name whose 80th letter is inside an emoji
+  let S10 = FS.make(seed0()); h = await st(S10, "#plan/program");
+  const swap = async v => { await h.ev("openPlanEditor()"); await w(300); await h.ev("ped.pick = { s: 0, x: 0 }; drawPlanEditor()");
+    await h.page.evaluate(v => { document.getElementById("pedIn").value = v; document.querySelector("[data-ped=ok]").click(); }, v); const n = await h.ev("ped.sessions[0].ex[0].name");
+    await click(h, "pedsave"); await w(3000); return n; };
+  const n1 = await swap(FAM);
+  check("Edit plan: a family emoji in a name stays one emoji", n1 === FAM, n1);
+  check("Edit plan: the emoji name is in the sheet (Program and Log) and on the phone copy", S10.tabs.Program.rows.some(r => r && r[3] === FAM) && S10.tabs.Log.rows.some(r => r && r[2] === FAM) && await h.page.evaluate(n => JSON.parse(localStorage["gl.cache"]).prog.some(r => r && r[3] === n), FAM));
+  await h.ev("location.hash = '#train'"); await w(700);
+  check("Edit plan: Train shows the emoji lift, the coach answers, no sideways scroll", await h.ev(`(() => { const x = rows.find(x => x.plain === ${J(FAM)} && x.week > 0); if (!x) return false; week = x.week; day = x.day; render(); return typeof coach(x) === "object" && document.getElementById("view").innerText.includes(${J(FAM)}) && document.documentElement.scrollWidth <= innerWidth; })()`));
+  await h.page.reload(); await w(1500);
+  check("Edit plan: the emoji lift is there after a reload", await h.ev(`!!prog[${J(FAM)}]`));
+  let h2 = await st(S10, "#plan/program");
+  check("Edit plan: a second phone reads the emoji lift from the sheet", await h2.ev(`!!prog[${J(FAM)}]`) && !h2.errs.length, h2.errs.slice(0, 2)); await h2.browser.close();
+  const n2 = await swap(CUT);
+  check("Edit plan: a name cut at 80 letters does not end in half an emoji", n2.length <= 80 && !half(n2) && S10.tabs.Program.rows.some(r => r && r[3] === n2), [n2.length, half(n2)]);
+  // machine setup text
+  await h.ev("location.hash = '#plan/machines'"); await w(700);
+  const mn = await h.page.evaluate(() => document.querySelector("#view [data-mach]").dataset.mach);
+  const mset = async v => { await h.page.evaluate(([n, v]) => { const i = [...document.querySelectorAll("[data-mach]")].find(e => e.dataset.mach === n); i.value = v; i.dispatchEvent(new Event("change", { bubbles: true })); }, [mn, v]); await w(700); return (S10.tabs.Program.rows.find(r => r && r[16] === mn) || [])[15]; };
+  check("machine setup text: a family emoji stays one emoji in the sheet", await mset("Seat 4 " + FAM) === "Seat 4 " + FAM);
+  const m2 = await mset("y".repeat(199) + "💪🏽");
+  check("machine setup text: the 200-letter cut does not leave half an emoji", m2.length <= 200 && !half(m2), [m2 && m2.length, half(m2 || "")]);
+  check("no page errors (Edit plan and machines with emoji)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
+  // a plan file: emoji names, and a letter typed for a digit
+  S10 = FS.make(seed0()); h = await st(S10, "#me");
+  const r10 = await file(h, "plan.csv", Buffer.from("Day,Exercise,Sets,Reps\nPush," + FAM + ",3,1O\n," + CUT + ",l,8-l2\nPull,Barbell row,3,AMRAP\n," + ZAL + ",3,8\n"));
+  check("plan file: the family emoji name stays whole and the long one has no half emoji", r10.s && r10.s[0][1][0][0] === FAM && !half(r10.s[0][1][1][0]) && r10.s[0][1][1][0].length <= 80, r10.s && r10.s[0][1].map(x => x[0].length));
+  check('plan file: reps "1O" is 10 and "8-l2" is 8-12 (a letter typed for a digit); AMRAP stays', r10.s && r10.s[0][1][0][2] === "10" && r10.s[0][1][1][2] === "8-12" && r10.s[1][1][0][2] === "AMRAP", r10.s && r10.s.map(s => s[1].map(x => x[2])));
+  await click(h, "impuse"); await w(3500);
+  check("plan file: the emoji lift is in the sheet (Program, Log, Library)", ["Program", "Log", "Library"].every(t => S10.tabs[t].rows.some(r => r && r.includes(FAM))), await h.ev("histMsg + ' ' + location.hash"));
+  await h.ev("location.hash = '#train'"); await w(700);
+  for (const n of [FAM, ZAL4]) check(`plan file: Train shows ${n === FAM ? "the emoji" : "the Zalgo"} lift and the coach reads its history, no sideways scroll`, await h.ev(`(() => { const x = rows.find(x => x.plain === ${J(n)} && x.week > 0); if (!x) return false; week = x.week; day = x.day; render(); return typeof coach(x) === "object" && Array.isArray(sessionsOf(x)) && document.getElementById("view").innerText.includes(${J(n)}) && document.documentElement.scrollWidth <= innerWidth; })()`));
+  await h.page.reload(); await w(1500); h2 = await st(S10, "#plan/week");
+  check("plan file: after a reload and on a second phone the emoji lift is in the plan", await h.ev(`!!prog[${J(FAM)}]`) && await h2.ev(`!!prog[${J(FAM)}]`) && !h.errs.length && !h2.errs.length, [h.errs[0], h2.errs[0]]);
+  await h2.browser.close(); await h.browser.close();
+  // one string per cell (T5 zero-width, T6 blank, T8 right-to-left override, U3 spaces and line breaks, C39 autocorrect): screen, phone copy, sheet, Train, reload, second phone
+  S10 = FS.make(seed0()); h = await st(S10, "#plan/machines");
+  const lsProg = (c, v) => h.page.evaluate(([c, v]) => JSON.parse(localStorage["gl.cache"]).prog.some(r => r && r[c] === v), [c, v]);
+  const onTrain = async (g, n, txt) => { await g.ev("location.hash = '#train'"); await w(600); return g.ev(`(() => { const x = rows.find(x => x.plain === ${J(n)} && x.week > 0); if (!x) return false; week = x.week; day = x.day; render(); return typeof coach(x) === "object" && document.getElementById("view").innerText.includes(${J(txt)}); })()`); };
+  for (const [code, v, want] of [["T5", "Seat\u200b 4\ufeff, pin 6", "Seat 4, pin 6"], ["T8", "\u202eSeat 4, pin 9\u202c", "Seat 4, pin 9"], ["U3", "  Seat   4 \n pin 12\t ", "Seat 4 pin 12"]]) {
+    await h.ev("location.hash = '#plan/machines'"); await w(600);
+    const g = await mset(v), box = await h.page.evaluate(n => [...document.querySelectorAll("[data-mach]")].find(e => e.dataset.mach === n).value, mn), p = await lsProg(15, want), l = await onTrain(h, mn, want);
+    await h.page.reload(); await w(1300); const r = await h.ev(`prog[${J(mn)}].machine`); h2 = await st(S10, "#train"); const d = await h2.ev(`prog[${J(mn)}].machine`); await h2.browser.close();
+    check(`${code} machine setup text ${J(v)} is ${J(want)} on screen, phone copy, sheet, Train, reload and second phone`, [box, g, r, d].every(z => z === want) && p && l, { box, g, p, l, r, d });
+  }
+  // Edit plan: a blank name changes nothing; a right-to-left override is taken out
+  await h.ev("location.hash = '#plan/program'"); await w(600);
+  const w0 = S10.writes.length, was10 = await h.ev("(openPlanEditor(), ped.sessions[0].ex[0].name)"); await w(300);
+  await h.ev("ped.pick = { s: 0, x: 0 }; drawPlanEditor()"); await h.page.evaluate(() => { document.getElementById("pedIn").value = "  \t  "; document.querySelector("[data-ped=ok]").click(); });
+  check("T6 Edit plan: a blank name changes nothing (screen, phone copy, sheet: 0 writes)", await h.ev("ped.sessions[0].ex[0].name") === was10 && S10.writes.length === w0 && await lsProg(3, was10));
+  await click(h, "pedclose"); await w(200);
+  const n8 = await swap("\u202eCable\u202c twist"), l8 = await onTrain(h, "Cable twist", "Cable twist");
+  await h.page.reload(); await w(1300); h2 = await st(S10, "#train");
+  check("T8 Edit plan: a right-to-left override is taken out of the name (screen, phone copy, sheet, Train, reload, second phone)", n8 === "Cable twist" && await lsProg(3, "Cable twist") && S10.tabs.Program.rows.some(r => r && r[3] === "Cable twist") && S10.tabs.Log.rows.some(r => r && r[2] === "Cable twist") && l8 && await h.ev('!!prog["Cable twist"]') && await h2.ev('!!prog["Cable twist"]'), { n8, l8 });
+  check("no page errors (one string per cell)", !h.errs.length && !h2.errs.length, [h.errs[0], h2.errs[0]]); await h2.browser.close(); await h.browser.close();
+  // a plan file: a blank name row, a right-to-left override, an autocorrected name
+  S10 = FS.make(seed0()); h = await st(S10, "#me");
+  const r11 = await file(h, "plan.csv", Buffer.from("Day,Exercise,Sets,Reps\nPull,\u202eBarbell row\u202c,3,8\n,   ,3,8\n,Lat pull down,3,10\n"));
+  check("T6 T8 plan file: the blank-name row is left out and the override is taken out", r11.s && r11.s[0][1].map(x => x[0]).join("|") === "Barbell row|Lat pull down", r11.s);
+  await click(h, "impuse"); await w(3500);
+  const pr = n => S10.tabs.Program.rows.find(r => r && r[3] === n) || [], lb = n => S10.tabs.Library.rows.find(r => r && r[0] === n) || [];
+  check("T8 plan file: Barbell row is in the sheet and the phone copy, with no hidden character", pr("Barbell row").length > 0 && S10.tabs.Log.rows.some(r => r && r[2] === "Barbell row") && await lsProg(3, "Barbell row") && !S10.tabs.Program.rows.some(r => r && /[\u202a-\u202e]/.test(String(r[3]))));
+  check('C39 plan file: "Lat pull down" (autocorrect) counts for the lats in Program and Library', +pr("Lat pull down")[20 + 11] > 0 && +lb("Lat pull down")[1 + 11] > 0, [pr("Lat pull down").slice(17), lb("Lat pull down").slice(0, 20)]);
+  const l11 = [await onTrain(h, "Barbell row", "Barbell row"), await onTrain(h, "Lat pull down", "Lat pull down")];
+  await h.page.reload(); await w(1300); h2 = await st(S10, "#train");
+  check("T6 T8 C39 plan file: Train and the coach read both lifts; the same plan after a reload and on a second phone", l11.every(Boolean) && await h.ev('Object.keys(prog).sort().join()') === "Barbell row,Lat pull down" && await h2.ev('Object.keys(prog).sort().join()') === "Barbell row,Lat pull down" && !h.errs.length && !h2.errs.length, { l11, e: [h.errs[0], h2.errs[0]] });
+  await h2.browser.close();
+  // C8, C21, C22: nothing here may write
+  const wr = S10.writes.length, essay = "the one where you sit down and pull the bar to your chest, my mate calls it something else ".repeat(25);
+  const quiet = () => S10.writes.length === wr && !h.errs.length;
+  for (const [hash, sel, nm] of [["#plan/program", "#pedIn", "Plan exercise search (the Edit plan exercise box, typed, not saved)"], ["#plan/machines", "#machSearch", "Machine search"]]) {
+    await h.ev(`location.hash = ${J(hash)}`); await w(700);
+    if (sel === "#pedIn") { await h.ev("openPlanEditor(); ped.pick = { s: 0, x: 0 }; drawPlanEditor()"); await w(300); }
+    const got = await h.page.evaluate(([sel, t]) => { const i = document.querySelector(sel); if (!i) return "no box"; i.value = t; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); return document.documentElement.scrollWidth <= innerWidth ? "ok" : "wide"; }, [sel, essay]); await w(500);
+    if (sel === "#pedIn") { await click(h, "pedclose"); await w(200); }
+    check(`C8 ${nm}: a 2,300-letter essay gives no error, no sideways scroll and 0 writes`, got === "ok" && quiet(), { got, writes: S10.writes.length - wr, e: h.errs[0] });
+  }
+  let side = 0, taps = 0;
+  for (const sub of ["week", "program", "machines", "cardio", "build", "import"]) { await h.ev(`location.hash = "#plan/${sub}"`); await w(500);
+    await h.page.mouse.move(195, 400); await h.page.mouse.wheel(600, 0); await w(120); side += await h.page.evaluate(() => Math.abs(scrollX) + (document.documentElement.scrollWidth > innerWidth ? 1 : 0)); await h.page.evaluate(() => scrollTo(0, 0));
+    taps += await h.page.evaluate(() => { const els = [...document.querySelectorAll("#view h2, #view h3, #view p, #view .sub, #view section, #top h1")].filter(e => !e.closest("button,a,label,summary,input,select,[role=button]") && !e.querySelector("button,a,label,summary,input,select")).slice(0, 25); els.forEach(e => e.click()); return els.length; }); await w(150); }
+  check("C21 Plan: a sideways wheel on all 6 Plan pages moves nothing sideways, 0 writes", side === 0 && quiet(), { side, writes: S10.writes.length - wr });
+  check("C22 Plan: taps on headings, text and cards (not buttons) on all 6 Plan pages do nothing: no error, 0 writes", taps > 20 && quiet(), { taps, writes: S10.writes.length - wr, e: h.errs[0] });
   await h.browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

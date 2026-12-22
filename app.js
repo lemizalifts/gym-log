@@ -5053,14 +5053,14 @@ document.addEventListener("change", async ev => {
   const row = D.mach[i]; while (row.length < 12) row.push("");
   // 22 Dec: Step and Bar kg took "-5", "NaN" and 60,000 letters; a cell over Google's 50,000 limit stopped every later save
   const k = +el.dataset.pf, lim = { 3: [0.1, 50, "Enter the step as a number, for example 2.5 (0.1 to 50)."], 4: [0, 300, "Enter the bar or empty weight in kg, for example 20 (0 to 300)."] }[k];
-  let val = el.value.replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, "").trim().slice(0, k === 5 ? 500 : 200);
+  let val = txtClean(el.value, k === 5 ? 500 : 200);
   if (lim && val !== "") { const n = num(val); if (inR(n, lim[0], lim[1]) == null || !(k === 4 ? /^\s*[\d.,]+\s*(kg)?\s*$/i : /^\s*[\d.,]+\s*(kg|lbs?)?\s*$/i).test(val)) { el.value = row[k] ?? ""; alertMsg(lim[2]); return; } val = String(n); }
   el.value = val; row[k] = val; if (el.dataset.pf === "1" && [1, 0.5, 0.333, 0.25].includes(+el.value)) row[7] = ""; ls.set("gl.cache", D);
   enqueue([{ range: `Machines!A${i + 2}:L${i + 2}`, values: [row.slice(0, 12).map(v => textSafe(String(v ?? "")))] }]);
 });
 document.addEventListener("change", ev => {
   const el = ev.target; if (!el.dataset.mach) return;
-  const n = el.dataset.mach, v = el.value.replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, "").trim().slice(0, 200), data = []; el.value = v;
+  const n = el.dataset.mach, v = txtClean(el.value, 200), data = []; el.value = v;
   (D.prog || []).forEach((r, k) => { if (r[16] === n) { while (r.length < 17) r.push(""); r[15] = v; data.push({ range: `Program!P${5 + k}`, values: [[textSafe(v)]] }); } });
   if (prog[n]) prog[n].machine = v; ls.set("gl.cache", D);
   if (data.length) enqueue(data);
@@ -9737,7 +9737,7 @@ async function savePlan0() {
   const [full] = await getRanges(["Program!A5:AM45"], 20000), lib = [...libList(), ...catList()], data = [];
   const order = ped.sessions.slice().sort((a, b) => a.day - b.day);
   // C39 (22 Dec): "Lat pull down" or "Leg  press" (autocorrect, a double space) found no lift, so it counted for no muscle at all
-  const sq = n => words(n).join(""), credOf = n => { const e = lib.find(v => v.name.toLowerCase() === n.toLowerCase()) || lib.find(v => sq(v.name) === sq(n)); return e ? e.cred : null; };
+  const sq = sqName, credOf = n => { const e = lib.find(v => v.name.toLowerCase() === n.toLowerCase()) || lib.find(v => sq(v.name) === sq(n)); return e ? e.cred : null; };
   for (const S of order) for (const x of S.ex) { const pl = stripTags(x.name); if (!libList().some(e => e.name === pl)) { const c = credOf(pl); if (c) { if (Date.now() - t0 > 30000) throw { msg: "Google is slow to answer, so the plan is not saved yet. Your changes are still here. Try again in a moment." };   // nothing of the plan is changed before this point
       await ensureLibrary(pl, c); } } }
   if (ped.locked) {
@@ -10569,7 +10569,12 @@ function planCheck(plan, force) {
    sheet cell and a card (a 60,000-letter paste passed Google's 50,000 cell limit and the whole write failed) */
 // "none", "N/A", "-", "Rest" typed where a lift goes is not a lift (a plan file's rest day, a placeholder left in a box)
 const NOT_EX = /^(none|nothing|n\/?a|nil|null|undefined|tb[acd]|-+|—|–|\?+|\.+|x|rest|rest day|off|day off)$/i;
-const exName = v => String(v ?? "").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g, "").replace(/\s+/g, " ").trim().slice(0, 80).trim();
+/* Typed text for a sheet cell: cleanTxt (no control or invisible characters; the joiner inside a family or flag emoji stays),
+   a stack of accents cut to 4, and at most n letters, where the cut never lands inside an emoji (half an emoji is a broken character). */
+const txtClean = (v, n) => { const t = cleanTxt(String(v ?? "").slice(0, n * 20)).replace(/(\p{M}{4})\p{M}+/gu, "$1");
+  let o = ""; for (const g of graphemes(t)) { if (o.length + g.length > n) break; o += g; }
+  return /[^\u200c\u200d\s]/.test(o) ? o.trim() : ""; };
+const exName = v => txtClean(v, 80), sqName = n => words(n).join("");
 const planClean = plan => ({ weeks: (plan.weeks || []).map(W => Object.assign({}, W, { sessions: (W.sessions || []).map(s => Object.assign({}, s, { name: exName(s.name).slice(0, 40) || "Session",
   ex: (s.ex || []).filter(x => exName(x.name)).map(x => Object.assign({}, x, { name: exName(x.name), sets: Math.max(1, Math.min(REPS.length, parseInt(x.sets) || 1)) })) })) })) });
 async function writePlan(plan, opt) {   // opt (Start next block): force = sets are logged, extra = more ranges for the same write, done() = called when the write is in
@@ -10642,7 +10647,9 @@ function schedOf(tabRows) {
 const LOADH = /^(start|starting|weight|load|kg|lbs?|w(ee)?k\s*\d+)\b/i, WEEKH = /^w(ee)?k\s*\d+/i, HEAD_ROWS = 30;
 /* a plan file is someone's own typing: the same limits as the plan editor and a shared session link (#345). Reps like 10 or
    8-12 (1 to 99); a number inside words is kept ("about 8 or so" is 8); words with no number ("AMRAP") stay; else 8-12. */
-const repsOk = t => { t = String(t ?? "").replace(/[\u0000-\u001f]/g, " ").trim(); if (PE_REPS.test(t)) return t;
+// a letter typed for a digit: "1O" is 10 and "8-l2" is 8-12 (only when the cell holds nothing but digits, O, l, I and a dash)
+const olNum = t => { t = String(t ?? "").trim(); return /\d/.test(t) && /^[\doOlI\s\-–]+$/.test(t) ? t.replace(/[oO]/g, "0").replace(/[lI]/g, "1") : t; };
+const repsOk = t => { t = olNum(String(t ?? "").replace(/[\u0000-\u001f]/g, " ")); if (PE_REPS.test(t)) return t;
   if (/^\d{1,3}(\s*[-–]\s*\d{1,3})?\s*(s|secs?|seconds?|mins?|minutes?)$/i.test(t)) return t;   // a timed hold ("30s", "1-2 min") stays as written
   const r = t.match(/(\d+)\s*[-–]\s*(\d+)/), n = t.match(/\d+/), lo = r ? +r[1] : n ? +n[0] : 0, hi = r ? +r[2] : lo;
   if (lo >= 1 && hi <= 99 && hi >= lo) return r ? lo + "-" + hi : String(lo);
@@ -10664,7 +10671,7 @@ function planFromTabs(tabs, sched) {
       if (wo || !cur || cur.wk !== wk) { const label = wo || (cur && cur.wk !== wk && cWo >= 0 ? cur.name : tab); cur = sessions.find(s => s.name === label && s.tab === tab && s.wk === wk) || (sessions.push({ name: label, tab, wk, ex: [] }), sessions[sessions.length - 1]); }
       if (!name || map[name] === "ex" || NOT_EX.test(name)) continue;
       // people type what they mean: "4", "3-4", "maybe 3?" all start with the number of sets
-      let sets = (String(r[cSet] ?? "").match(/\d+/) || [])[0], reps = cReps >= 0 ? String(r[cReps] ?? "").trim() : "";
+      let sets = (olNum(r[cSet]).match(/\d+/) || [])[0], reps = cReps >= 0 ? String(r[cReps] ?? "").trim() : "";
       sets = sets != null ? +sets : null;
       const sx = reps.match(/^(\d+)\s*(?:[x×*]|sets?\s*(?:of|x|×)?)\s*(\d+(?:\s*[-–]\s*\d+)?)(?:\s*reps?)?$/i); if (sx) { sets = sets || +sx[1]; reps = sx[2]; }   // "4x4-6" with Sets 4 is 4 x 4-6, not 4 x "4x4-6"; "3 sets of 10"
       if (/\d/.test(reps) || sets != null) cur.given = true;   // "AMRAP" or blank reps with a Sets number is still a training day
