@@ -9,7 +9,8 @@
         settings ({...} merged into gl.settings), ls ({key: value} extra localStorage), token (true = signed in), mode,
         vp ([width, height] of the window from the start, default the phone 390 x 844),
         touch (true = the window has a touch screen),
-        strip (true = serve app.js as the deploy step ships it, comments removed; needs esbuild). */
+        strip (true = serve app.js as the deploy step ships it, comments removed; needs esbuild),
+        before ((ctx, page) => ..., runs before the app loads; routes added there win over the ones below). */
 const { chromium } = require("playwright"); const fs = require("fs"), path = require("path");
 const REPO = path.resolve(__dirname, "..", ".."), SEED = path.join(__dirname, "seed.json");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
@@ -45,6 +46,7 @@ exports.open = async (opt = {}) => {
   if (opt.token) { items["gl.auth"] = { token: "t", exp: 4102444800000 }; items["gl.signedIn"] = true; }
   await page.addInitScript(o => { if (!sessionStorage.getItem("seeded")) { for (const k in o) localStorage.setItem(k, JSON.stringify(o[k])); sessionStorage.setItem("seeded", "1"); } }, items);
   if (opt.now) await page.clock.install({ time: new Date(opt.now) });
+  if (opt.before) await opt.before(ctx, page);   // a test adds its own routes (a sheet kept in memory: years.js) before the app starts
   await page.goto("http://gn.test/" + (opt.hash || "#today")); await page.waitForTimeout(400);
   return { browser, page, errs, writes, state, ev: s => page.evaluate(x => window.__ev(x), s) };
 };
