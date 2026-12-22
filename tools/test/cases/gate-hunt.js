@@ -20,8 +20,11 @@ const wait = h => h.page.waitForTimeout(800);
   check("future birth date: the age check asks for the date again", await gate(h) && await h.page.evaluate(() => !!document.getElementById("ageDob")));
   await h.browser.close();
 
-  // A2: a birth date the app cannot read (typed in the sheet as 16/05/2010)
-  h = await open(who({ dob: "16/05/2010", ageOk: { band: "teen", guardian: true } })); await wait(h);
+  // A2: a birth date typed in the sheet as 16/05/2010 is read as a UK date; one the app cannot read at all is asked again
+  h = await open(who({ dob: "16/05/2010", ageOk: { band: "adult" } })); await wait(h);
+  check("birth date 16/05/2010 from the sheet: read as 16 May 2010, under 18, permission asked", await h.ev(`settings.dob === "2010-05-16" && isTeen() && calmMode()`) && await gate(h), await h.ev(`[settings.dob, isTeen()]`));
+  await h.browser.close();
+  h = await open(who({ dob: "sometime in 2010", ageOk: { band: "teen", guardian: true } })); await wait(h);
   check("unreadable birth date on a 13-17 answer: still under 18, weight and calories hidden", await h.ev(`isTeen() && calmMode()`), await h.ev(`[ageNow(), isTeen(), calmMode()]`));
   check("unreadable birth date: the age check asks for the date again", await gate(h));
   await h.browser.close();
@@ -100,6 +103,26 @@ const wait = h => h.page.waitForTimeout(800);
   // T61: flags flipped in the phone's storage (gl.settings): an adult answer and Off switch on a 16-year-old birth date
   h = await open(who({ dob: "2010-06-01", calm: false, ageOk: { band: "adult" } })); await wait(h);
   check("stored adult answer + Off switch on a 16-year-old birth date: age check asks, weight hidden", await gate(h) && await h.ev(`isTeen() && calmMode() && !settings.ageOk.guardian`), await h.ev(`[settings.ageOk, settings.calm]`));
+  await h.browser.close();
+
+
+  // review 1: Hide weight and calories reset on a move to 13-17 reaches the sheet and a second phone
+  h = await open(who({ dob: "1996-06-01", calm: false, ageOk: { band: "adult" } })); await wait(h);
+  await h.ev(`(setStamp(), setStamp(), location.hash = "#me/profile", render(), 1)`); await h.page.waitForTimeout(400);   // this phone's copy as the sheet has it
+  await h.ev(`(() => { const i = document.querySelector('#view [data-set="dob"]'); i.value = "2010-06-01"; i.dispatchEvent(new Event("change", { bubbles: true })); return 1; })()`); await h.page.waitForTimeout(400);
+  await h.ev(`(setStamp(), 1)`);
+  const sent = await h.ev(`[ls.get("gl.setSnap", {}).calm, ls.get("gl.setT", {}).calm]`);
+  check("phone A: the Off switch removed by the move to 13-17 is stamped for the sheet", sent[0] === "null" && sent[1] > 1, sent);
+  await h.browser.close();
+  h = await open(who({ dob: "1996-06-01", calm: false, ageOk: { band: "adult" } })); await wait(h);
+  await h.ev(`(async () => { const t = Date.now() + 60000; getRanges = async () => [[["calm", "null", String(t)], ["dob", JSON.stringify("2010-06-01"), String(t)], ["ageOk", JSON.stringify({ band: "teen", guardian: true }), String(t)]], [["1"]]]; await loadSettingsTab(); return 1; })()`); await h.page.waitForTimeout(400);
+  check("phone B: reads phone A's rows and hides weight and calories", await h.ev(`isTeen() && calmMode() && settings.calm == null`), await h.ev(`[isTeen(), settings.calm]`));
+  await h.browser.close();
+
+  // review 2: setup run again by an adult with the Off switch, answering 16
+  h = await open(who({ dob: "1996-06-01", calm: false, ageOk: { band: "adult" } })); await wait(h);
+  await h.ev(`(showOnboarding(), Object.assign(ob, { age: 16, dob: "2010-06-01", guard: true, goals: ["muscle"], wdays: [0, 2, 4], mins: 60, exp: "new", act: "some", split: "own", wear: "None" }), obFinish(), 1)`); await h.page.waitForTimeout(3000);
+  check("setup run again with age 16: Hide weight and calories is On", await h.ev(`isTeen() && calmMode()`), await h.ev(`[isTeen(), settings.calm]`));
   await h.browser.close();
 
   // guard: a 29 February birthday turns 18 on 1 March in a year with no 29 February

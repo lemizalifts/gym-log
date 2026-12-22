@@ -2660,7 +2660,8 @@ const setVal = k => JSON.stringify(settings[k] === undefined ? null : settings[k
 function setStamp() {   // which keys changed since the last look: they get the time now
   // first look on a phone: its values get time 1 (set up here) or 0 (not set up yet), so a sheet copy wins over a new phone's defaults
   const first = ls.get("gl.setT", null) === null, snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}), now = first ? (ls.get("gl.onboarded") ? 1 : 0) : Date.now(); let ch = first;
-  for (const k of Object.keys(settings)) { if (SET_SKIP.has(k)) continue; const v = setVal(k); if (snap[k] !== v) { snap[k] = v; t[k] = now; ch = true; } }
+  for (const k of new Set([...Object.keys(settings), ...Object.keys(snap)])) { if (SET_SKIP.has(k)) continue;   // a deleted key is a change too, so the delete reaches the sheet and the other phones
+    const v = setVal(k); if (snap[k] !== v) { snap[k] = v; t[k] = now; ch = true; } }
   if (ch) { ls.set("gl.setSnap", snap); ls.set("gl.setT", t); }
   return ch;
 }
@@ -7017,6 +7018,8 @@ function ageSync() {
   let ch = false; const at = isoOf(new Date());
   // a move to 13-17 asks the permission tick, and a Hide weight and calories Off chosen as an adult does not carry over
   const toTeen = () => { settings.ageOk = { band: "teen", guardian: false, at }; delete settings.calm; ch = true; };
+  const uk = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(settings.dob || "");   // typed in the sheet as 16/05/2010
+  if (uk) { settings.dob = `${uk[3]}-${uk[2].padStart(2, "0")}-${uk[1].padStart(2, "0")}`; ch = true; }
   if (settings.dob) { const a = ageAt(settings.dob);
     if (!(a > 0 && a <= 110)) { delete settings.dob; ch = true; }   // a date in the future or one the app cannot read (16/05/2010 typed in the sheet): asked again
     else {
@@ -7472,6 +7475,7 @@ async function obFinish(quick) {
     const keepWk = !!(D && rows.some(loggedSets) && ((settings.wdays || []).length ? ob.wdays.join() !== settings.wdays.join() : ob.wdays.length !== (+settings.days || (trainOrder() || []).length || 3)));
     if (keepWk) settings.wdaysNext = ob.wdays.slice(); else delete settings.wdaysNext;
     Object.assign(settings, { exp: ob.exp, days: keepWk ? settings.days : ob.wdays.length, mins: ob.mins, split: ob.split, activity: ob.act, focus: ob.focus, age: ageAt(dob), dob });
+    if (ob.age < AGE_ADULT && settings.ageOk?.band !== "teen") delete settings.calm;   // setup run again with an under-18 age: Hide weight and calories starts On
     settings.ageOk = { band: ob.age >= AGE_ADULT ? "adult" : "teen", guardian: ob.age < AGE_ADULT, at: isoOf(new Date()) };
     // their own week: training days and the first session date. Only for someone with nothing logged yet, so an
     // existing log (the owner's) keeps its Monday-to-Saturday week
@@ -8888,8 +8892,8 @@ function parseQuick(t) {
   return { load: String(w), reps: String(r), rir: q == null ? "" : String(q) };
 }
 function quickLog() {
+  if (ls.get("gl.onboarded") && (!ageOkNow() || dobNeeded())) return quickMsg("Answer the age check first, then open the link again.");   // a shortcut link never logs a set behind the age check
   const p = planFor(today0()), qv = ls.get("gl.quickv", null); ls.del("gl.quick"); ls.del("gl.quickv");
-  if (ls.get("gl.onboarded") && (!ageOkNow() || dobNeeded())) return;   // a shortcut link never logs a set behind the age check
   if (!p || !p.code) return quickMsg(p && p.over ? "Your block is over, so no session is planned today. Start the next block in Plan › Build." : "No session planned today.");
   week = p.week; day = p.code;
   const rs = dayRows(week, day), x = rs.find(y => loggedSets(y) < y.sets); if (!x) return quickMsg("Every set today is already logged.");
