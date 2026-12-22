@@ -1,1 +1,0 @@
-A swapped exercise keeps the rest time of its plan row, and a lift on two days uses the rest of that day's row.
