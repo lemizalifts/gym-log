@@ -23,6 +23,10 @@ const friend = PROFILES.find(p => p.name === 'new-friend');
     const i = await first(h); await logSet(h, i, 0, 8, 2, 100); await h.page.waitForTimeout(400); await h.page.clock.fastForward(5 * 60000); await logSet(h, i, 1, 8, 2, 100); await h.page.waitForTimeout(400);
     const m = await h.ev(`ls.get('gl.sess', {})['1|D1'] || null`);
     check('Monday\'s missed session trained on Tuesday gets a start and keeps counting', !!m && m.end - m.start >= 5 * 60000, m);
+    await h.page.clock.fastForward(24 * 3600000); await h.ev('render()'); await goto(h, 1, 'D1'); await h.ev('sdOpen.add(sessKey()); render()'); await h.page.waitForTimeout(200);
+    await logSet(h, i, 2, 8, 2, 100); await h.page.waitForTimeout(400);
+    const m2 = await h.ev(`ls.get('gl.sess', {})['1|D1'] || null`);
+    check('a new set on the same missed session a day later is timed again', !!m2 && m2.end > m.end, m2);
     await h.browser.close(); }
   // 2. two tabs: a set saved in one tab is not wiped by the other tab's next save
   { const h = await open({ now: '2026-12-14T10:00:00', hash: '#train' }); await h.ev('curEx=0; render()');
@@ -64,13 +68,14 @@ const friend = PROFILES.find(p => p.name === 'new-friend');
   }
   // 5. numbers as people type them; 6. rage taps on Save do not clear the set; 7. 0 reps asks first
   { const h = await open({ now: '2026-12-14T10:00:00', hash: '#train' }); await h.ev('curEx=0; render()'); const i = await first(h);
-    for (const [reps, load, want] of [['8', '1,000', null], ['8', '82,5', '82.5'], ['8', '80kg', '80'], ['8', '80 kg', '80'], ['8', '\u200b100', '100'], ['08', '100.', '100'], ['8', '£50', '50'], ['8', '1.000,5', null]]) {
+    for (const [reps, load, want] of [['8', '1,000', null], ['8', '82,5', '82.5'], ['8', '80kg', '80'], ['8', '80 kg', '80'], ['8', '\u200b100', '100'], ['08', '100.', '100'], ['8', '£50', '50'], ['8', '1.000,5', null], ['8', '1.000', 'refused']]) {
       await h.ev(`rows[${i}].s = rows[${i}].s.map(() => ({ reps: '', rir: '', load: '', split: '', part: '', side: '', v: '' })); rows[${i}].load = ''; render()`); await h.page.waitForTimeout(100);
       const r = await h.page.evaluate(([i, reps, load]) => { const c = document.querySelector(`.card[data-i="${i}"]`), s = c.querySelector('.set[data-k="0"]'), f = (e, t) => e.dispatchEvent(new Event(t, { bubbles: true }));
         const l = c.querySelector('[data-a=load]'); l.value = load; f(l, 'input'); const r = s.querySelector('[data-a=reps]'); r.value = reps; f(r, 'input'); s.querySelector('.rir button[data-v="2"]').click(); s.querySelector('[data-a=save]').click();
         return { odd: !!document.querySelector(`.card[data-i="${i}"] .oddask`) }; }, [i, reps, load]);
       await h.page.waitForTimeout(300); const z = await h.ev(`rows[${i}].s[0]`);
-      if (want) check(`reps "${reps}", load "${load}" saves ${z.reps} x ${want}`, z.reps === '8' && z.load === want, z);
+      if (want === 'refused') check(`load "${load}" is refused with a question (1 or 1000), not saved`, z.reps === '' && /1 or 1000/.test(await h.ev(`document.querySelector('.card[data-i="${i}"] .err')?.textContent || ''`)), z);
+      else if (want) check(`reps "${reps}", load "${load}" saves ${z.reps} x ${want}`, z.reps === '8' && z.load === want, z);
       else check(`load "${load}" is read as a thousand and asks first, not saved as 1 kg`, r.odd && z.reps === '', { r, z });
     }
     await h.ev(`rows[${i}].s = rows[${i}].s.map(() => ({ reps: '', rir: '', load: '', split: '', part: '', side: '', v: '' })); render()`); await h.page.waitForTimeout(100);
