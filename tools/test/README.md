@@ -130,6 +130,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | cardio-two-devices | the phone was left open while the PC saved a cardio session: the phone session goes to a new row, not over the PC row (#358) |
 | settings-same-load | the app opens on an unchanged sheet (SC15 skip, no sheet read): settings and gyms still sync and the 04:00 Sunday review still runs in that session (#355); a newer app's layout lock (App settings E2) still holds after that open (#370) |
 | year-run-coach | faults found by the 52-week run: the deload week is the plan's own last lighter week for 6, 8, 9 and 12 week blocks (Y1); "Stalled" needs 3 weeks with no gain and never shows in a deload week (Y2); "back after a gap" counts every lift with a direct credit for the muscle (Y3) and still knows the gap in week 1 of a new block (Y4) |
+| new-block-load | week 1 of a new block starts a known lift from the last block (best of its last 3 sessions, same load, reps for this card's RIR; gap rule on top); no prefill after pain, for a lift from an older block, a bodyweight lift, a deload week, a plan-file start load or a load over the machine's top |
 
 ## Friend profiles and the friend preview
 
