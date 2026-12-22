@@ -91,6 +91,13 @@ const top = h => h.ev(`document.querySelector("#top").innerText.replace(/\\s+/g,
   r = await h.ev(`[week, day]`);
   check("Train left open for 16 days opens today's session (week 3, D3), not week 1", r[0] === 3 && r[1] === "D3", r);
   await h.browser.close();
+  // a voice note typed on the week 1 session, the phone put away for 2 days with the note sheet open
+  h = await open({ tz: "Europe/London", now: "2026-12-14T09:00:00", hash: "#train" });
+  await h.ev(`openVoice()`); await h.page.waitForTimeout(400); await h.ev(`$("vtext").value = "Pendulum squat seat on 4"`);
+  await away(h, 2 * 864e5);
+  r = await h.ev(`[week, day, $("vtext").value]`);
+  check("a voice note left open keeps its session and its words when the day changes", r[0] === 1 && r[1] === "D1" && r[2] === "Pendulum squat seat on 4", r);
+  await h.browser.close();
   // a session picked by hand just before midnight stays picked after midnight
   h = await open({ tz: "Europe/London", now: "2026-12-16T23:58:00", hash: "#train" });
   await h.ev(`(week = 1, day = "D1", render())`); await h.page.clock.fastForward(5 * 60000); await h.page.waitForTimeout(300);

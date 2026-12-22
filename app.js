@@ -3332,7 +3332,7 @@ document.addEventListener("visibilitychange", () => {
 let seenDay = today0().getTime();
 function dayRoll() {
   const t = today0().getTime(); if (t === seenDay || !D) return;
-  if (typedUnsaved() || Object.keys(pending).length) return;
+  if (typedUnsaved() || Object.keys(pending).length || [...document.querySelectorAll(".sheet.on textarea, .sheet.on input[type=text]")].some(e => e.value.trim())) return;   // an open sheet with words in it (a voice note) stays on its session
   const f = document.activeElement; if (f && f.matches && f.matches("input,select,textarea")) return;
   const was = new Date(seenDay), wasPick = defaultPick(was), wasI = Math.min(Math.max(0, dailyIndexFor(was)), D.daily.length - 1); seenDay = t;
   if (tDay === wasI) tDay = null;   // a day picked by hand (yesterday's check-in, an earlier session) stays where it is
