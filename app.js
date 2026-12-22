@@ -3933,7 +3933,7 @@ function viewTrain() {
   const rs = dayRows(week, day);
   const sl = slides(rs); if (curEx > sl.length) curEx = 0;
   trainHeader();
-  const rc = isRestDay(today0()) && cardioToday(), rcH = (rc ? `<section class="card rcardio"><h2>Cardio today</h2><p class="sub">Today has no lifting in your plan. Your cardio plan has ${esc(rc.hard ? "hard intervals" : rc.easy.toLowerCase())}, ${rc.min} min.</p><button type="button" class="btn full" data-trsw="cardio">Log cardio</button></section>` : "");   // SG2
+  const rc = isRestDay(today0()) && cardioToday(), rcH = rc ? `<section class="card rcardio"><h2>Cardio today</h2><p class="sub">Today has no lifting in your plan. Your cardio plan has ${esc(rc.hard ? "hard intervals" : rc.easy.toLowerCase())}, ${rc.min} min.</p><button type="button" class="btn full" data-trsw="cardio">Log cardio</button></section>` : "";   // SG2
   const fk = rs.length && !sdOpen.has(sessKey()) && fkOn(week, day);
   if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey()) && !fk) { $("view").innerHTML = rcH + sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); return; }
   const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button>${sessFinished(week, day) && sdOpen.has(sessKey()) ? `<button type="button" class="btn alt full" data-act="sdback" style="margin-top:10px">Back to the recap</button>` : `<button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button>`}</section>`;
@@ -4060,6 +4060,7 @@ async function writeLog(x, kind) {
   try { return await writeLog1(x, kind); } finally { if (!--o.n) saving.delete(x); }
 }
 async function writeLog1(x, kind) {
+  $("swtoast")?.remove();   // no Undo of a swap in the middle of a session
   if (kind === "sets") pracTick("log");
   if (kind === "sets" || kind === "all") { if (!loggedSets(x)) x.at = ""; else if (!x.at) x.at = nowStamp(); }   // Done at: when the first set of the row was logged
   /* SH16: the row to write is built after the read below, not before it. On a slow signal the read of set 2 can come back
@@ -6572,10 +6573,10 @@ function swPicks() {
   return [...s].map(z => "D" + z).filter(c => c !== "D-" && c !== p.code && dayRows(w, c).length).map(c => [c, swMove(w, s, c, t).s]).filter(([, r]) => r && r !== s);
 }
 function swPick() {
-  const l = swPicks(); if (!l.length) return render();
+  const l = swPicks(); if (!l.length) { $("swsheet")?.classList.remove("on"); sw = null; return render(); }
   const p = planFor(today0()), w = p.week, s = wkDays(w) || planStr(), t = swToday(w), dn = wkDayNames(), log = weekCodes(w).filter(c => c !== p.code && swHas(w, c) && !l.some(x => x[0] === c)).map(swNm);
-  const row = (c, st, r) => { const [n, ...m] = String(sessNames[c] || c).split(" - "); return `<button type="button" class="swrow swp${r ? "" : " today"}" ${r ? `data-act="swnow" data-w="${w}" data-c="${c}" data-s="${r}"` : `data-act="swclose"`}><b>${esc(n)}${m.length ? `<small>${esc(m.join(" - "))}</small>` : ""}</b><i>${st}</i></button>`; };
-  const el = swEl(" swpick"); sw = { w, s };
+  const row = (c, st, r) => { const [n, ...m] = String(sessNames[c] || c).split(" - "); return `<button type="button" class="swrow swp${r ? "" : " today"}" data-act="${r ? "swnow" : "swclose"}" data-c="${c}"><b>${esc(n)}${m.length ? `<small>${esc(m.join(" - "))}</small>` : ""}</b><i>${st}</i></button>`; };
+  const el = swEl(" swpick"); sw = { w, s, at: performance.now() };
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="swclose" aria-label="Close">✕</button><h2>What do you want to train today?</h2><span></span></div><div class="sheetbody">
     <div class="swlist">${p.code ? row(p.code, "Today's plan") : ""}${l.map(([c, r]) => { const k = s.indexOf(c[1]); return row(c, swHas(w, c) ? "Started today" : `${k < t ? "Open from" : "Planned"} ${dn[k]}`, r); }).join("")}</div>
     <p class="hint">${log.length ? `Already logged: ${esc(log.join(", "))}. ` : ""}Only this week changes.</p></div>`;
@@ -6595,11 +6596,12 @@ function swSet(w, s, c) {
   const p1 = planFor(today0());
   if (p0 && p1 && p1.week === w && p0.code !== p1.code) {   // today has another session now: Train opens it, and "Short session" follows it
     [week, day] = [w, p1.code || day]; curEx = 0; uiSave();
+    const il = settings.ill, k0 = w + "|" + p0.code; if (il && p0.code && !swHas(w, p0.code)) for (const q of ["s2", "s3"]) if (il[q] === k0) il[q] = p1.code ? w + "|" + p1.code : "";   // the step back after illness stays with today (R10)
     const y = p1.code && lpd(p1.code) ? "Y" : ""; if (i >= 0 && i < D.daily.length && (y || (p0.code && lpd(p0.code))) && cell(i, 7) !== y) { set(i, 7, y); put.push({ range: `Daily!H${D0 + i}`, values: [[y]] }); } }
   ls.set("gl.cache", D); setStamp();
   enqueue(setTab === true && featOn("settingsSync") ? put.concat(setRows()) : put); saveSettings(); digest(); render();
   $("swtoast")?.remove(); if (c === "undo" || !swDiff(was, s).length) return;
-  document.body.insertAdjacentHTML("beforeend", `<div id="swtoast" role="status"><span>${c ? `<b>${esc(swNm(c))} is today's session.</b> ${esc(swSays(was, s, c))}` : `<b>Week ${w} days changed.</b>`}</span><button type="button" data-act="swnow" data-w="${w}" data-c="undo" data-s="${was}">Undo</button></div>`);
+  document.body.insertAdjacentHTML("beforeend", `<div id="swtoast" role="status"><span>${c ? `<b>${esc(swNm(c))} is today's session.</b> ${esc(swSays(was, s, c))}` : `<b>Week ${w} days changed.</b>`}</span><button type="button" data-act="swnow" data-w="${w}" data-s="${was}" data-now="${s}">Undo</button></div>`);
   const el = $("swtoast"); setTimeout(() => el.remove(), 9000);
 }
 // the sheet with the 7 days: tap a session, then tap its new day. Nothing is saved before Save.
@@ -6621,7 +6623,12 @@ document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-swk],[data-act^=sw]"); if (!b || !/^sw(go|open|now|close|save|own)$/.test(b.dataset.act || "swnow")) return; const a = b.dataset.act; ev.stopImmediatePropagation(); ev.preventDefault();
   if (a === "swopen") { if (ped && ped.saving) return; $("pled")?.classList.remove("on"); if ($("pled")) ped = null; return swSheet(+b.dataset.w); }
   if (a === "swgo") return swPick();
-  if (a === "swnow") { b.disabled = true; haptic("ok"); $("swsheet")?.classList.remove("on"); sw = null; swSet(+b.dataset.w, b.dataset.s, b.dataset.c); return document.querySelector(".swgo")?.focus({ preventScroll: true }); }
+  if (b.dataset.now) {   // Undo: only while the week is still as this swap left it
+    const w = +b.dataset.w; $("swtoast").remove(); haptic("ok"); if ((wkDays(w) || planStr()) === b.dataset.now) swSet(w, b.dataset.s, "undo"); return; }
+  if (b.closest(".swp") && (!sw || performance.now() - sw.at < 500)) return;   // the second tap of a double tap on Swap lands on this list
+  if (a === "swnow") {   // worked out again now: midnight, a sync or a logged set can change the week while the list is open
+    const c = b.dataset.c, p = swPicks().find(x => x[0] === c); if (!p) return swPick();
+    haptic("ok"); $("swsheet").classList.remove("on"); sw = null; swSet(planFor(today0()).week, p[1], c); return document.querySelector(".swgo")?.focus({ preventScroll: true }); }
   if (!sw) return;
   if (a === "swclose" || a === "swsave") { const { w, s } = sw; sw = null; $("swsheet").classList.remove("on"); if (a === "swsave") { haptic("ok"); swSet(w, s); } return; }
   if (a === "swown") { sw.s = planStr(); sw.pick = sw.msg = ""; return swDraw(); }
