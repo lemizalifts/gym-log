@@ -36,8 +36,8 @@ const RAW = /\bHTTP \d|\boffline\b|\bauth\b|\(error\)|: error\b|Google did not a
 
   // history import: a failed save to Google is not blamed on the file
   const hist = {};
-  for (const [k, e] of [["s429", '{ code: "http", status: 429 }'], ["cut", 'new SyntaxError("Unexpected end of JSON input")']]) hist[k] = await h.ev(`(async () => { const s = saveHistory;
-    saveHistory = async () => { throw ${e}; }; try { await importHistory(new File(["Date,Exercise,Weight,Reps\\n2026-11-02,Bench Press,60,8\\n"], "h.csv", { type: "text/csv" })); return histMsg; } finally { saveHistory = s; } })()`);
+  for (const [k, e] of [["s429", '{ code: "http", status: 429 }'], ["cut", 'new SyntaxError("Unexpected end of JSON input")']]) hist[k] = await h.ev(`(async () => { await impApiLoad(); window.__imp("window.__save = saveHistory");
+    window.__imp(${JSON.stringify(`saveHistory = async () => { throw ${e}; }`)}); try { await importHistory(new File(["Date,Exercise,Weight,Reps\\n2026-11-02,Bench Press,60,8\\n"], "h.csv", { type: "text/csv" })); return histMsg; } finally { window.__imp("saveHistory = window.__save"); } })()`);
   check("history import: a failed save does not say the file is bad", Object.values(hist).every(t => /not saved to your sheet/.test(t) && !/Save it as \.xlsx/.test(t)), hist);
 
   // a set with no reps says what to enter, as a full sentence

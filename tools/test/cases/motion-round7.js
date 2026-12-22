@@ -156,7 +156,7 @@ const today = 'week = planFor(today0()).week; day = planFor(today0()).code; curE
   await h.ev(today); await h.page.waitForTimeout(300);
   check("RW95 yesterday's guest: no column, and the phone copy is removed", await h.page.evaluate(() => !document.querySelector(".mo-gstc")) && await h.ev('ls.get("gl.guest", null) === null'));
   await h.ev('ls.set("gl.guest", { day: isoDay(today0()), name: "Sam", r: { "9|0": "12" } }); 1');
-  check("RW95 the export file leaves the guest out", await h.ev('!("gl.guest" in exportData().phone) && !JSON.stringify(exportData().phone).includes("Sam")'));
+  check("RW95 the export file leaves the guest out", await h.imp('!("gl.guest" in exportData().phone) && !JSON.stringify(exportData().phone).includes("Sam")'));
   // the initial is the first character, also outside the Basic Multilingual Plane
   await h.ev('ls.set("gl.guest", { day: isoDay(today0()), name: "\u{1D49C}va", r: {} }); render(); 1'); await h.page.waitForTimeout(200);
   check("RW95 the initial is a whole character", await h.page.evaluate(() => (document.querySelector("#top .mo-gstini") || {}).textContent === "\u{1D49C}"));

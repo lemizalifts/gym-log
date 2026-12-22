@@ -37,7 +37,7 @@ exports.importPlan = async (h, n = 2) => h.ev(`(async () => { const real = api;
   const put = (tab, r0, c0, vals) => { const k = { Program: "prog", Log: "log", Daily: "daily", Library: "lib" }[tab], off = { prog: 5, log: 5, daily: 6, lib: 5 }[k];
     vals.forEach((v, i) => { const row = D[k][r0 - off + i] || (D[k][r0 - off + i] = []); v.forEach((x, j) => { while (row.length <= c0 + j) row.push(""); row[c0 + j] = x === "" || x == null ? "" : String(x); }); }); };
   const col = s => [...s].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
-  api = async (m, p, b) => { if (m === "GET") throw { code: "offline" };
+  const realApi = api; api = async (m, p, b) => { if (m === "GET") return realApi(m, p, b);
     for (const d of (b && b.data) || []) { const g = /^(\\w+)!([A-Z]+)(\\d+)/.exec(d.range); if (g) put(g[1], +g[3], col(g[2]), d.values); } return {}; };
   try { await writePlan(${JSON.stringify(OWN_PLAN)}); } catch (e) { if (e.code !== "offline") throw e; } finally { api = real; }
   D.log.forEach(r => { const w = +r[0]; if (w >= 1 && w <= ${n} && r[2]) { while (r.length < 47) r.push(""); r[7] = String(40 + w * 2.5); [["8", "2"], ["8", "1"], ["7", "1"]].forEach(([q, s], k) => { r[8 + 2 * k] = q; r[9 + 2 * k] = s; r[29 + k] = r[7]; }); } });
