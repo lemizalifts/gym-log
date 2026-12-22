@@ -303,17 +303,17 @@ let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a l
 // control characters are gone ("\u0001=IMAGE(...)") is kept as text; the app's own formulas hold no control characters.
 const CELL_MAX = 50000, cellSafe = v => { if (typeof v !== "string") return v; const c = v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ""); return (c === v ? c : textSafe(c)).slice(0, CELL_MAX); };
 const dataSafe = data => (Array.isArray(data) ? data : []).map(d => d && Array.isArray(d.values) ? Object.assign({}, d, { values: d.values.map(r => Array.isArray(r) ? r.map(cellSafe) : r) }) : d);
-function enqueue(data, u) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); queue.push({ data, t: Date.now(), k: rowKeys(data), id: qid(), ...(u ? { u } : {}) }); qKeep(); syncBadge(); return flush(); }
+function enqueue(data, u, ren) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); queue.push({ data, t: Date.now(), k: { ...rowKeys(data), ...(ren?.k) }, id: qid(), ...(u ? { u } : {}), ...(ren?.q || {}) }); qKeep(); syncBadge(); return flush(); }
 /* SH4: a phone with no free storage cannot keep the write queue. The app said "On this phone" while the change was only in
    memory, so closing the app lost it. Now the banner says so until the queue is kept again or sent. */
 let qFull = false;
 const qKeep = () => { if (!PRACTICE) qMerge(); qFull = ls.set("gl.queue", queue) === false && !PRACTICE; };
 /* SH1 (sync hunt 22 Dec): a write names its row by number, but a person can sort a tab, or delete or insert rows, in
    Google Sheets while a set waits on the phone (or while the app stays open). The write then landed on another lift's row.
-   Now each waiting write of one row of Log, Program, Machines or Library keeps that row's name (Log: week, day, exercise).
+   Now each waiting write of one row of Log, Program or Library keeps that row's name (Log: week, day, exercise).
    Before the queue is sent, those cells are read once. A row that no longer holds its name is found again by that name
    and the write moves there; if it is not found exactly once, the write waits and the banner says why. */
-const ROWKEY = { Log: [5, 700, 0, 2, "log"], Program: [5, 45, 3, 3, "prog"], Machines: [2, 200, 0, 0, "mach"], Library: [5, 400, 0, 0, "lib"] };
+const ROWKEY = { Log: [5, 700, 0, 2, "log"], Program: [5, 45, 3, 3, "prog"], Library: [5, 400, 0, 0, "lib"] };
 const RANGE1 = /^(\w+)!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/;
 const keyJoin = v => (v || []).map(c => String(c ?? "").trim()).join("|");
 function rowKeys(data) {
@@ -332,26 +332,53 @@ async function rowsCheck() {
   const todo = queue.filter(q => !qChecked.has(q)); todo.forEach(q => qChecked.add(q));
   // a row renamed by a write still waiting before this one (a modifier, an added lift) holds its old name in the sheet until that write is in
   const renamedBefore = new Map(); { const seen = new Set(); for (const q of queue) { renamedBefore.set(q, new Set(seen)); for (const id of (q.k && q.k._n) || []) seen.add(id); } }
-  const keyed = q => Object.entries(q.k || {}).filter(([id]) => id !== "_n" && !renamedBefore.get(q).has(id));
+  const waits = (q, id) => renamedBefore.get(q).has(id), keyed = q => Object.entries(q.k || {}).filter(([id]) => id !== "_n" && !waits(q, id));
+  todo.forEach(q => { if (Object.keys(q.k || {}).some(id => waits(q, id))) qChecked.delete(q); });   // checked again when it is first in line: the rename can move to another row
   const ids = [...new Set(todo.flatMap(q => keyed(q).map(([id]) => id)))]; if (!ids.length) return;
   const at = ids.map(id => { const [tab, r] = id.split("!"), t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${r}:${colName(t[3])}${r}`; });
-  let got; try { got = await getRanges(at, 20000); } catch (e) { if (e && e.code === "offline") return; throw e; }   // no answer: send as before (the send fails too when the signal is gone)
+  const colOf = tab => { const t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${t[0]}:${colName(t[3])}${t[1]}`; }, many = ids.length > 40 && [...new Set(ids.map(id => id.split("!")[0]))];   // a rename can name hundreds of rows: whole columns then, so the address does not get too long
+  let got = await getRanges(many ? many.map(colOf) : at, 20000); if (many) { const v = got; got = ids.map(id => { const [tab, r] = id.split("!"); return [(v[many.indexOf(tab)] || [])[r - ROWKEY[tab][0]]]; }); }   // no answer: the write waits for the next try. It was sent unchecked before, so one lost read put a note on another lift's row
   const now = {}; ids.forEach((id, i) => now[id] = keyJoin(((got[i] || [])[0] || [])));
-  const bad = todo.flatMap(q => keyed(q).filter(([id, key]) => now[id] !== key).map(([id, key]) => ({ q, id, key }))); if (!bad.length) return;
+  const bad = todo.flatMap(q => keyed(q).filter(([id, key]) => now[id] !== key && now[id] !== q.kn?.[id]).map(([id, key]) => ({ q, id, key }))); if (!bad.length) return;
   const tabs = [...new Set(bad.map(b => b.id.split("!")[0]))], all = {}, known = {};
-  (await getRanges(tabs.map(tab => { const t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${t[0]}:${colName(t[3])}${t[1]}`; }), 20000)).forEach((v, i) => all[tabs[i]] = (v || []).map(keyJoin));
+  (await getRanges(tabs.map(colOf), 20000)).forEach((v, i) => all[tabs[i]] = (v || []).map(keyJoin));
+  const moves = new Map();   // all moves of one write are made together: after a sort, row 7 can go to 9 while 9 goes to 7
   for (const b of bad) {
     const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = []; all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
+    const kn = b.q.kn?.[b.id]; if (!hits.length && kn) all[tab].forEach((key, i) => { if (key === kn) hits.push(t[0] + i); });   // a rename that is in the sheet already (its answer was lost)
     if (!hits.length && now[b.id] === "") continue;   // the row reads back empty and the lift is nowhere else: no other lift's data is there, so it is written as before
     // the old name is nowhere and the row holds a name this phone has never seen on any row: the name was corrected in place on the PC (not a sort or a deleted row, which bring a known lift here), so the write goes to the same row
     if (!hits.length && !(known[tab] || (known[tab] = new Set(((D && D[t[4]]) || []).map(v => keyJoin((v || []).slice(t[2], t[3] + 1)))))).has(now[b.id])) { b.q.k[b.id] = now[b.id]; rowsMoved = true; continue; }   // rowsMoved: read the sheet again so this phone has the new name
+    if (!hits.length && kn) { if (!moves.has(b.q)) moves.set(b.q, {}); moves.get(b.q)[b.id] = 0; continue; }   // a rename of a row that was deleted on the PC: nothing to rename there
+    if (kn && hits.length) {   // a rename: the same lift can be on more than one row (two days of the plan), so its rows are paired in order
+      const sib = Object.keys(b.q.k).filter(id => id.startsWith(tab + "!") && b.q.k[id] === b.key).sort((x, y) => x.split("!")[1] - y.split("!")[1]);
+      if (!moves.has(b.q)) moves.set(b.q, {}); sib.forEach((id, i) => moves.get(b.q)[id] = hits[i] ?? 0); continue; }
     if (hits.length !== 1) throw { code: "moved", own: "moved", q: b.q, msg: `${nice(b.key.split("|").pop())} is no longer on row ${r} of the ${tab} tab (the tab was sorted, or rows were deleted). The change is kept on this phone. Put the rows back with Edit, Undo or File, Version history in Google Sheets, then try again.` };
-    const to = hits[0], re = new RegExp("^" + tab + "!([A-Z]+)" + r + "(?::([A-Z]+)" + r + ")?$");
-    for (const w of b.q.data) { const g = re.exec(w.range || ""); if (g) w.range = `${tab}!${g[1]}${to}` + (g[2] ? `:${g[2]}${to}` : ""); }
-    delete b.q.k[b.id]; b.q.k[tab + "!" + to] = b.key; rowsMoved = true;
-    if (tab === "Log" && b.q.u && b.q.u.r === +r) b.q.u.r = to;   // Skip takes the writes of this row
+    if (!moves.has(b.q)) moves.set(b.q, {}); moves.get(b.q)[b.id] = hits[0];
+  }
+  for (const [q, mv] of moves) { rowsMoved = true;
+    q.data = q.data.filter(w => { const g = RANGE1.exec(w?.range || ""), to = g && mv[g[1] + "!" + g[3]]; if (to) w.range = `${g[1]}!${g[2]}${to}` + (g[4] ? `:${g[4]}${to}` : ""); return to !== 0; });
+    for (const f of ["k", "kn"]) if (q[f]) q[f] = Object.fromEntries(Object.entries(q[f]).filter(([id]) => mv[id] !== 0).map(([id, v]) => mv[id] ? [id.split("!")[0] + "!" + mv[id], v] : [id, v]));
+    if (q.k._n) q.k._n = [...new Set(q.k._n.flatMap(id => mv[id] ? [id, id.split("!")[0] + "!" + mv[id]] : [id]))];   // a later write of the new row waits for this one too
+    if (q.u && mv["Log!" + q.u.r]) q.u.r = mv["Log!" + q.u.r];   // Skip takes the writes of this row
+    if (!q.data.length && queue.includes(q)) queue.splice(queue.indexOf(q), 1), qSent([q.id]);
   }
   qKeep();
+}
+/* A write of a machine always holds the machine's name (column A), so the check above has no old name to compare: after a sort
+   of the Machines tab it went over another machine. Each such write now reads the tab just before it is sent and goes to the
+   row that holds its name (a rename: the old name, q.was). It holds only the changed cells. When the name is not in the tab
+   (new, or deleted or renamed on the PC), the whole machine as this phone knows it (q.full) goes to its own row number when
+   that row is empty, else to the first empty row, never over another machine. */
+async function machPlace(q) {
+  let m = null; for (const w of q.data || []) { const g = /^Machines!A(\d+)(:[A-Z]+)?/.exec(w?.range || ""); if (g && +g[1] > 1) m = { w, i: g[1] - 2, end: g[2] || "" }; } if (!m) return;
+  const key = v => keyJoin([v]).replace(/^'/, ""), own = key(m.w.values?.[0]?.[0]); if (!own || (!m.end && !q.was && !q.full)) return;   // a rename kept by an older app version has no old name: it goes where it was meant to
+  const rows = (await readPast((await getRanges(["Machines!A2:N200"], 20000))[0], "Machines", "N", 200)) || [];
+  const free = v => !(v || []).some(c => String(c ?? "").trim()), find = n => n ? rows.findIndex(v => key((v || [])[0]) === n) : -1;
+  let to = [q.was, own].includes(key((rows[m.i] || [])[0]) || null) ? m.i : find(q.was); if (to < 0) to = find(own);
+  if (to < 0) { to = m.i; if (!free(rows[to])) { to = rows.findIndex(free); if (to < 0) to = rows.length; } if (q.full) { m.w.values = [q.full]; m.end = ":N"; } }
+  if (to !== m.i) rowsMoved = true;
+  m.w.range = `Machines!A${to + 2}` + (m.end && m.end + (to + 2)); qKeep();
 }
 // no second copy of a waiting write (App settings, re-queued on each held refresh)
 const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);
@@ -371,7 +398,8 @@ function flush() {
   flushing = (async () => {
     if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
     while (queue.length) {
-      try { if (!qChecked.has(queue[0])) await rowsCheck(); } catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
+      const first = queue[0];
+      try { if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
       try { if (await setFresh(q0) !== "skip") await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: Date.now() }); setSent(q0); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
       catch (e) { queue.forEach(q => qChecked.delete(q));
@@ -580,7 +608,7 @@ function setTodayWeight(w) {   // Me › Weight today and onboarding: today's Da
   enqueue([{ range: `Daily!I${D0 + i}`, values: [[w]] }]);
 }
 function bwNow() {   // mean of the weights logged in the 7 days up to the latest one; then the sheet; then the profile
-  const ws = []; (D?.daily || []).forEach((r, i) => { const v = num(r && r[8]); if (v >= BW_KG[0] && v <= BW_KG[1]) ws.push([i, v]); });   // a typo kept in the sheet (8 or 800 kg) does not move the targets
+  const ws = []; (D?.daily || []).forEach((r, i) => { const v = bwKg(r && r[8]); if (v != null && v >= BW_KG[0] && v <= BW_KG[1]) ws.push([i, v]); });   // a typo kept in the sheet (8, 800, 9999 or -5 kg) does not move the targets
   if (ws.length) { const last = ws[ws.length - 1][0], wk = ws.filter(([i]) => i > last - 7).map(w => w[1]); return Math.round(wk.reduce((a, b) => a + b, 0) / wk.length * 10) / 10; }
   return num(tgt("Start bodyweight")) || num(settings.weight) || null;
 }
@@ -692,6 +720,10 @@ const wUnit = () => ["lb", "st"].includes(settings.units?.w) ? settings.units.w 
 /* SG1 (Kyle 20 Dec): body weight in the person's unit. The sheet keeps kg; the screen shows lb, or st and lb, and a typed
    lb or st value is saved as kg. Charts use lb for st users (a stones axis is hard to read). */
 const bwNum = kg => wUnit() === "kg" ? kg : kg / LB;
+const bwKg = v => { const t = String(v ?? "").trim().replace(",", ".").replace(/\s*kg$/i, ""); return /^\d{1,3}(\.\d+)?$/.test(t) && +t >= 20 && +t <= 400 ? +t : null; };   // a body weight in kg from the sheet, or null when it cannot be one
+// the sheet's 7-day average (Daily J) is built from raw weigh-ins: when a 9999 or -5 kg weigh-in sits in that week, average the good ones instead
+const wAvg = k => { let bad = false, n = 0, t = 0; for (let j = Math.max(0, k - 6); j <= k; j++) { const r = dval(j, "I"), v = bwKg(r); if (v != null) { n++; t += v; } else if (String(r ?? "").trim() !== "") bad = true; }
+  return bad ? (n ? t / n : null) : bwKg(dval(k, "J")); };
 const bwU = () => wUnit() === "kg" ? "kg" : "lb";
 const bwTxt = kg => kg == null || isNaN(kg) ? "–" : wUnit() === "st" ? (([a, b]) => `${a} st ${b} lb`)(kgToStLb(kg)) : wUnit() === "lb" ? Math.round(kg / LB * 10) / 10 + " lb" : Math.round(kg * 10) / 10 + " kg";
 /* Me › Height: cm, metres ("1.80"), or feet and inches ("5'11", "5 ft 11", "71 in"; "5 11" and "5.11" for ft/in users)
@@ -1373,36 +1405,13 @@ addEventListener("keydown", ev => {
   if (!f.length) return; const i = f.indexOf(document.activeElement);
   if (i < 0 || (ev.shiftKey && i === 0) || (!ev.shiftKey && i === f.length - 1)) { ev.preventDefault(); f[ev.shiftKey ? f.length - 1 : 0].focus(); }
 });
-/* iOS Home Screen app: after the keyboard closes, iOS can keep the window about 60 px shorter, so the tab bar floats above
-   white space (Kyle's note and screenshot 22 Dec). Only a scroll of the page makes iOS measure the window again, which is why
-   a longer page cured it and a short page, which cannot scroll, did not (https://github.com/JeffBuda/space-exploration-pwa/pull/278).
-   So the page is made tall for two frames, scrolled 20 px and put back. The first try (growing the page with no scroll) did
-   nothing on a real iPhone. The full height is the tallest window seen, or the screen on an iPhone (a Home Screen app fills it; the short
-   state can also be there from the start). gapLog is shown in Me > App, so a screenshot gives the numbers from a real phone.
-   navigator.standalone is true only in that kind of app. */
-let gapLog = "";
-if (navigator.standalone) {
-  const full = {}, note = () => { full[innerWidth] = Math.max(full[innerWidth] || 0, innerHeight); }, box = e => e?.matches?.("input, textarea, [contenteditable]"); let t = 0, run = 0, first = "", last = "";
-  note(); addEventListener("resize", note);
-  // an iPhone app fills the screen; an iPad app can be a smaller window, so there the screen is no measure
-  const scr = () => !/iPhone/.test(navigator.userAgent) ? 0 : matchMedia("(orientation: portrait)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-  const view = () => `(view ${Math.round(window.visualViewport?.height ?? 0)}, top ${Math.round(window.visualViewport?.offsetTop ?? 0)})`;
-  const log = (x, start) => { if (start) first = x; else last += " " + x; gapLog = (first + last).trim(); };   // the start line, then the last keyboard or return that found a short window
-  const pan = (left, why, me) => {
-    if (me !== run || box(document.activeElement)) return;   // a newer check took over; or in the next box: the keyboard is still open
-    const want = Math.max(full[innerWidth] || 0, scr()), start = why === "At the start";
-    if (innerHeight >= want - 4) { if (start) log(`At the start the window was full height, ${innerHeight} px.`, true); else if (!why) log(`After ${3 - left} nudge${left < 2 ? "s" : ""} it was ${innerHeight} px, which is full height.`); return; }
-    if (!left) { log(`After 3 nudges it was still ${innerHeight} px ${view()}.`); return; }
-    if (why) { last = ""; log(`${why === "On return" ? "On return to the app" : start ? why : "After the keyboard closed"} the window was ${innerHeight} px high, not ${want} ${view()}.`, start); }
-    const y = scrollY, B = document.body; B.style.minHeight = Math.max(want, document.documentElement.scrollHeight) + 100 + "px"; scrollBy({ top: 20, behavior: "instant" });
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (Math.abs(scrollY - y - 20) < 2) scrollBy({ top: -20, behavior: "instant" });   // the person or the app moved the page meanwhile: leave it there
-      B.style.minHeight = ""; if (me === run) t = setTimeout(pan, 600, left - 1, "", me); }));
-  };
-  const soon = why => { clearTimeout(t); const me = ++run; t = setTimeout(pan, 600, 3, why, me); };   // 600 ms: the keyboard has closed and the window has settled
-  addEventListener("focusout", ev => { if (box(ev.target)) soon("After the keyboard"); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) soon("On return"); }); soon("At the start");
-}
+/* iPhone, app opened from the Home Screen icon: the tab bar floated about 60 px above the bottom of the screen on a page too
+   short to scroll (Kyle 22 Dec: Train with no plan for Calisthenics, Hybrid or Conditioning). With the status bar style
+   black-translucent iOS measures the window shorter by the status bar until the document is taller than that short window.
+   Two fixes that moved the page from script failed on his phone (the second made the bar jump), so nothing is moved now:
+   app.css makes the document one status bar taller (html.ioshome). gapLog shows the phone's own numbers in Me > App. */
+const gapLog = () => !navigator.standalone ? "" : `The window is ${innerHeight} px high and the screen is ${matchMedia("(orientation: portrait)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)} px high.`;
+if (navigator.standalone) document.documentElement.classList.add("ioshome");
 /* iPhone zooms the page in when a box with text under 16 px gets focus, and it stays zoomed (Kyle's note 22 Dec, machine
    setup; pinch zoom is allowed since the a11y hunt, so nothing held the page any more). The known boxes are 16 px in app.css.
    This is the net for any other box, also in lazy files: a touch on a small box makes its text 16 px before it gets focus. */
@@ -1745,7 +1754,7 @@ const moGhost = i => i < 2 || moAny(i - 1) || !moAny(i - 2) || ls.get("gl.moGhos
   `<div class="mo-ghost" role="status"><span>Yesterday has no check-in.</span><button type="button" class="btn sm alt" data-act="dprev">Fill</button><button type="button" class="iconbtn" data-act="moghostx" aria-label="Hide this">✕</button></div>`;
 /* TY13: beside the weight, a small arrow turned to the angle of the 2-week trend (least squares over the weigh-ins) */
 function moWtArrow(i) {
-  const pts = []; for (let j = Math.max(0, i - 13); j <= i; j++) { const v = num(dval(j, "I")); if (v != null) pts.push([j, v]); }
+  const pts = []; for (let j = Math.max(0, i - 13); j <= i; j++) { const v = bwKg(dval(j, "I")); if (v != null) pts.push([j, v]); }   // a 9999 or -5 kg weigh-in does not swing the arrow
   if (pts.length < 4 || pts[pts.length - 1][0] - pts[0][0] < 7) return "";
   const n = pts.length, mx = pts.reduce((a, q) => a + q[0], 0) / n, my = pts.reduce((a, q) => a + q[1], 0) / n;
   const wk = 7 * pts.reduce((a, q) => a + (q[0] - mx) * (q[1] - my), 0) / pts.reduce((a, q) => a + (q[0] - mx) ** 2, 0), r = Math.round(wk * 10) / 10;
@@ -2541,7 +2550,8 @@ document.addEventListener("change", async ev => {
   await enqueue([{ range: `Log!H${y.r}`, values: [[textSafe(v)]] }, { range: `Log!AD${y.r}:AH${y.r}`, values: [setLoads(y).map(textSafe)] }]);
 });
 function sessionsOf(x, before = true) {
-  return rows.filter(y => y.plain === x.plain && vk(y) === vk(x) && loggedSets(y) && num(y.load) != null && (!before || tkey(y) < tkey(x)) && y !== x).sort((a, b) => tkey(b) - tkey(a));
+  return rows.filter(y => y.plain === x.plain && vk(y) === vk(x) && y !== x && (!before || tkey(y) < tkey(x))).map(y => saneRow(y, true)).filter(y => loggedSets(y) && num(y.load) != null).sort((a, b) => tkey(b) - tkey(a))
+    .map((y, i, a) => y._typo && a[i + 1] && !a[i + 1]._typo ? Object.assign({}, y, { load: y._typo }) : y);   // impossible sets left out (setBad)
 }
 /* In-session rule R3 and two-session flag R4 (Recovery Encyclopedia 13.7, 24.3). All from the set log, no new field.
    First work set of an exercise against the first work sets of its last 2-3 sessions within 21 days (same exercise and
@@ -2550,7 +2560,8 @@ function sessionsOf(x, before = true) {
    R4 = R3 on the same exercise in 2 sessions in a row: the lift goes to the weekly review. A good set never adds load. */
 const dnum = y => y.week === 0 ? (DAYI[y.day] ?? 0) - 4 : (y.week - 1) * 7 + ((y.arch ? DAYI[y.day] : dayOff(y.day)) ?? 0);
 function firstSet(y) {
-  const z = y.s.find(q => q.reps !== "" && !q.v); if (!z) return null;
+  const k = y.s.findIndex(q => q.reps !== "" && !q.v); if (k < 0 || setBad(y, y.s[k])) return null;   // an impossible set is no first set (Progress hunt)
+  y = saneRow(y); const z = y.s[k];
   const r = num(z.reps), q = z.rir === "" ? rirT(y.rirBase ?? y.rir) : num(z.rir), w = sLoad(y, z);
   if (r == null || q == null || !w || r > 12 || q >= 4) return null;
   return { r, q, w, e: r > 0 ? w * (1 + (r + q) / 30) : w * 0.95 };   // 0 reps: the max is under this load
@@ -3044,7 +3055,7 @@ function openHistory(x) {
   const W = 340, H = 110, L = 8, Rr = 8, T = 10, B = 18, good = all.filter((y, k) => caps[k] > 0), pts = good.map((y, k) => [good.length - 1 - k, caps[all.indexOf(y)]]).reverse();
   let chart = "";
   if (pts.length > 1) {
-    const ys = pts.map(p => p[1]), y0 = Math.min(...ys) * 0.98, y1 = Math.max(...ys) * 1.02, xm = pts.length - 1;
+    const ys = pts.map(p => p[1]), y0 = Math.min(...ys) * 0.98, y1 = Math.max(Math.max(...ys) * 1.02, y0 + 1), xm = pts.length - 1;   // all at 0 kg: a flat line, not NaN
     const X = v => L + v / xm * (W - L - Rr), Y = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
     const rev = [...good].reverse(), sp = pts.map((p, k) => [+X(p[0]).toFixed(1), +Y(p[1]).toFixed(1), (rev[k].week === 0 ? "Intro" : "Week " + rev[k].week) + " · " + Math.round(p[1]) + " kg"]);
     const bi = pts.findIndex(p => p[1] === best), pin = bi >= 0 ? `<g class="pbpin" aria-hidden="true"><line x1="${X(pts[bi][0])}" x2="${X(pts[bi][0])}" y1="${Y(best) - 5}" y2="${Math.max(12, Y(best) - 22)}"/><circle cx="${X(pts[bi][0])}" cy="${Math.max(10, Y(best) - 26)}" r="8"/><text x="${X(pts[bi][0])}" y="${Math.max(10, Y(best) - 26) + 3}" text-anchor="middle">PB</text></g>` : "";
@@ -4094,6 +4105,54 @@ const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(","
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
 const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || x.load));
 const sLoad = (x, z) => num(z.load) ?? num(x.load);
+/* Progress hunt 22 Dec: a set no one can lift (9999 kg x 1000 reps, a negative load, "1e308", "Infinity", or "1,000", which reads as 1 kg)
+   stays in the sheet and on Train, but scores, bests, records, totals, charts and the coach leave it out, and Strength names it
+   so the person can fix it. Honest notes are not faults (checker, 22 Dec): "BW", "Bar" or "Pin 8" loses only its kg and keeps its reps, and a
+   hold, carry or skip logged in seconds, metres or turns gets a far higher limit. */
+const SANE_KG = 1500, TIMED = /\bplanks?\b|side bridge|wall.?sit|\b[lv].?sit\b|\bholds?\b|\bcarr(y|ies)\b|\bwalks?\b|\bsleds?\b|\bprowler\b|\byoke\b|\bhangs?\b(?!\s+(power|muscle|squat|clean|snatch|high|pull))|isometric|jump.?rope|skipping/i;
+// reps as typed: "60s", "8 reps" and "1:30" are read; "8+2" (rest-pause) and "8-10" count the first number, the reps done in one go. null = not a count
+function repsTyped(v) {
+  const t = String(v ?? "").trim(); let m;
+  if ((m = /^(\d{1,2}):([0-5]\d)$/.exec(t))) return m[1] * 60 + +m[2];
+  if ((m = /^(\d{1,2})\s*(m|mins?|minutes?)$/i.exec(t))) return m[1] * 60;
+  m = /^(\d{1,5})([.,]\d+)?\s*(s|secs?|seconds?|reps?|x)?\.?$/i.exec(t) || /^(\d{1,3})\s*[+/–-]\s*\d{1,3}$/.exec(t); return m ? +m[1] : null;
+}
+// a typed load: "bad" = an impossible or misread number, "none" = words, or a number that is not the whole weight (pin 8, 20/side, 2x20), "kg" = num() reads it right
+function loadKind(t) {
+  if (/^[+-]?inf(inity)?$|^nan$|^[+-]?[\d.]+e[+-]?\d+$/i.test(t) || /^[£$€]?\s*-/.test(t) || /^\d{1,3}(,\d{3})+$/.test(t)) return "bad";
+  const bw = /^(bw|body.?weight)\s*/i.exec(t), r = bw ? t.slice(bw[0].length) : t, n = r.match(/\d+([.,]\d*)?|[.,]\d+/g) || [];
+  return n.length !== 1 || (bw && !/^\+/.test(r)) || /\b(pins?|level|setting|hole|plates?)\b|side/i.test(r) ? "none" : "kg";
+}
+const loadOf = (y, z) => String(z.load !== "" && z.load != null ? z.load : y.load ?? "").trim();
+function setBad(y, z) {
+  if (z.reps === "") return "";
+  const t = loadOf(y, z), k = t === "" ? "none" : loadKind(t), r = repsTyped(z.reps); if (k === "bad") return "load";
+  const w = k === "kg" ? trueLoad(y, num(t)) : null; if (w != null && w > SANE_KG) return "load";
+  return r == null || r > (TIMED.test(y.plain) ? 3600 : w > 50 ? 100 : 500) ? "reps" : "";   // 120 push-ups or light swings are real; 120 reps over 50 kg is a typo
+}
+function saneRow(y, coach) {   // the same row, or a copy with the impossible sets blanked and odd notes read as plain numbers (y._real points back at the row)
+  const noKg = t => num(t) != null && loadKind(t) === "none";   // "Pin 8": num() would read 8 kg. "BW" is no number, so it can stay
+  const own = String(y.load ?? "").trim(), ownBad = !!setBad(y, { reps: "1", load: own }) || noKg(own);
+  const odd = z => z.reps !== "" && (setBad(y, z) || String(repsTyped(z.reps)) !== String(z.reps) || noKg(loadOf(y, z)));
+  if (!ownBad && !y.s.some(odd)) return y;
+  // in the copy each set carries its own load, so a set that lost its kg does not take the row's
+  /* For the coach, a set with real reps and a load over the limit (2000 typed for 200) stays, at the middle load of the session's
+     good sets: a failed rep must still lower the next load. Progress leaves the set out, because its true load is not known. */
+  const heavy = z => coach && setBad(y, z) === "load" && loadKind(loadOf(y, z)) === "kg" && !setBad(y, Object.assign({}, z, { load: "0" }));
+  const good = y.s.filter(z => z.reps !== "" && !setBad(y, z) && loadKind(loadOf(y, z)) === "kg").map(z => num(loadOf(y, z))).filter(w => w > 0).sort((a, b) => a - b), mid = good[Math.floor((good.length - 1) / 2)];
+  const s = y.s.map(z => z.reps === "" ? z : heavy(z) && mid ? Object.assign({}, z, { reps: String(repsTyped(z.reps)), load: String(mid) }) : setBad(y, z) ? Object.assign({}, z, { reps: "", load: "" }) : Object.assign({}, z, { reps: String(repsTyped(z.reps)), load: noKg(loadOf(y, z)) ? "" : loadOf(y, z) }));
+  const done = s.filter(z => z.reps !== ""), ok = done.find(z => num(z.load) != null);
+  const o = Object.assign({}, y, { s, load: done.some(z => z.load === "") ? "" : ownBad ? (ok ? ok.load : "") : y.load, _real: y._real || y });
+  if (coach && mid && heavy({ reps: "1", load: own })) o._typo = own;   // sessionsOf puts the typed load back when the session before can show the typo (loadTypo holds the load)
+  return o;
+}
+const badSets = () => hrows.concat(rows).map(y => y._real || y).flatMap(y => y.s.map((z, k) => setBad(y, z) ? { y, z, k } : null).filter(Boolean));
+function badCard() {   // Strength: which sets were left out, and where to fix them
+  const B = badSets().sort((a, b) => tkey(b.y) - tkey(a.y) || a.k - b.k); if (!B.length) return "";   // newest first
+  const wk = y => y.arch ? `Block ${y.arch} week ${y.bw}` : y.week === 0 ? "Intro" : "Week " + y.week;
+  const one = b => { const t = String(b.z.load !== "" ? b.z.load : b.y.load ?? "").trim(); return `${esc(nice(b.y.plain))}, ${wk(b.y)}, set ${b.k + 1}: ${esc(t.slice(0, 20) || "no load")}${/^[\d.]+$/.test(t) ? " kg" : ""} × ${esc(String(b.z.reps).slice(0, 8))}`; };
+  return `<section class="card badsets" role="note"><h2>${B.length} ${B.length === 1 ? "set is" : "sets are"} left out</h2><p class="sub">Your scores, bests, records, totals and the coach leave out a set no one can lift, such as 1,000 reps, more than ${fmtKg(SANE_KG)} kg or a load under 0. Fix ${B.length === 1 ? "it" : "them"} on Train or in the Log tab of your sheet.</p><ul class="sub">${B.slice(0, 5).map(b => `<li>${one(b)}</li>`).join("")}</ul>${B.length > 5 ? `<p class="sub">And ${B.length - 5} more.</p>` : ""}</section>`;
+}
 const nowStamp = () => { const d = new Date(); return isoDay(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 /* BS92 (17 Dec): phone and PC on the same row. Before a set is written, read the row from the sheet. A set that the
    sheet has and this device never saw (its cached row was empty there) is kept: if this device just saved a set in the
@@ -4390,7 +4449,7 @@ function maintSug(w) {
   const i = rvEndIdx(w); if (i < 25) return null;
   // in a deficit for 21 days: logged calories under maintenance on average, or the 7-day weight average is lower than 21 days ago
   const np = nutriPlan(), ks = []; for (let k = i - 20; k <= i; k++) { const v = num(dval(k, "K")); if (v != null) ks.push(v); }
-  const wNow = num(dval(i, "J")), wOld = num(dval(i - 21, "J"));
+  const wNow = wAvg(i), wOld = wAvg(i - 21);
   const def = np && ks.length >= 10 ? ks.reduce((a, v) => a + v, 0) / ks.length < np.maint - 100 : wNow != null && wOld != null && wNow < wOld;
   if (!def) return null;
   const two = f => f(i) && f(i - 7);
@@ -4583,7 +4642,7 @@ const RV_MF = [
   ["fibre", "Fibre Force", "Eat 30 g of fibre or more every day this week.", "fibre", "#1F9D55", ["health", "fatloss", "fitness"]],
   ["caffeine", "Caffeine Curfew", "Finish your last coffee 9 hours or more before bed, every day this week.", "cup", "#8A5A2B", null],
   ["wake", "Iron Clock", "Wake within 30 minutes of the same time every day this week.", "clock", "#2563EB", null],
-  ["daylight", "Sunrise Patrol", "Get 30 minutes of outdoor daylight soon after you wake, 5 days or more this week.", "sun", "#E8A100", null],
+  ["daylight", "Sunrise Patrol", "Get 30 minutes of outdoor daylight soon after you wake, 5 days or more this week.", "sun", "#F5B800", null],
   ["late", "Early Finish", "End every hard session 2 hours or more before bed this week.", "moon", "#7C5CFF", null],
   ["alcohol", "Clear Head", "No more than 2 drinks on any day, and none after training, this week.", "glass", "#1F9AA8", null],
   ["cardio", "Engine Builder", "Do 150 minutes or more of cardio this week.", "heart", "#D7263D", ["cardio", "health", "fitness", "fatloss", "sport"]],
@@ -4597,7 +4656,7 @@ const rvOk = k => !["alcohol", "caffeine"].includes(k) || !(u18() || (k === "caf
 function rvMission(f) {
   const mf = /^mf:(.+)$/.exec(f), x = mf && RV_MF.find(m => m[0] === mf[1]); if (x) return x.slice(1, 5);
   const pm = /^Protein: (.+) a day$/.exec(f);
-  if (pm || f === "Protein every day") return ["Feed the Machine", pm ? `Eat ${pm[1]} of protein every day this week.` : "Eat your protein target every day this week.", "fuel", "#E8A100"];
+  if (pm || f === "Protein every day") return ["Feed the Machine", pm ? `Eat ${pm[1]} of protein every day this week.` : "Eat your protein target every day this week.", "fuel", "#F5B800"];
   return ({ "Sleep 7 hours or more": ["Dream Keeper", "Average 7 hours of sleep or more a night this week.", "moon", "#7C5CFF"],
     "Log every set": ["Paper Trail", "Log every set of every session this week.", "book", "#1F9AA8"],
     "8,000 steps a day": ["Step Hunter", `Average ${stepGoal().toLocaleString("en-GB")} steps or more a day this week.`, "shoe", "#1F9D55"],
@@ -4643,7 +4702,10 @@ const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad
       BENCH_TNG, COMP_LV, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
-function viewProgress() {
+function viewProgress() {   // Progress reads the log with the impossible sets left out (setBad); Train and the sheet keep them as typed
+  const keep = rows; rows = keep.map(saneRow); try { viewProgress0(); } finally { rows = keep; vrMemo = null; }
+}
+function viewProgress0() {
   if (pWeek == null) pWeek = progWeekDefault();
   const w = pWeek;
   const PS = progSubs(), sub = PS.some(x => x[0] === subRoute) ? subRoute : PS[0][0]; guideSub = sub;
@@ -4690,7 +4752,7 @@ function viewProgress() {
   const pts = [], avg = [];
   // only up to today: the sheet's 7-day average formula repeats the last value on days that have not happened yet
   const tIdx = dailyIndexFor(today0());
-  D.daily.forEach((r, i) => { if (i > tIdx) return; const a = num(r[colIdx("I")]), b = num(r[colIdx("J")]); if (r[colIdx("I")] !== undefined && r[colIdx("I")] !== "" && a != null) pts.push([i, bwNum(a)]); if (r[colIdx("J")] !== "" && b != null && pts.length) avg.push([i, bwNum(b)]); });   // SG1: in the person's unit
+  D.daily.forEach((r, i) => { if (i > tIdx) return; const a = bwKg(r[colIdx("I")]), b = bwKg(r[colIdx("J")]); if (a != null) pts.push([i, bwNum(a)]); if (b != null && pts.length) avg.push([i, bwNum(b)]); });   // SG1: in the person's unit; H5: 9999, 0, -5 or "around 80" is not a weigh-in
   const lastAvg = avg.length ? avg[avg.length - 1][1] : null, sw = (v => v == null ? null : Math.round(bwNum(v) * 10) / 10)(num(tgt("Start bodyweight")));
   h += `<section class="card"><h2>Body weight</h2><div class="kpis">
     <div class="kpi"><div class="v">${lastAvg != null ? lastAvg.toFixed(1) : "–"}</div><div class="l">7-day avg ${bwU()}</div></div>
@@ -4726,7 +4788,7 @@ function viewProgress() {
     </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [recStrip(recs, w), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
+  const pick = { overview: [recStrip(recs, w), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [badCard(), stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
   if (u18() && stTab === "compete") stTab = "lifts";   // U4: under 18, no comparison with other lifters, so no Compete tab
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:${u18() ? 3 : 4}" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ...(u18() ? [] : [["compete", "Compete"]]), ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join("");
@@ -4926,7 +4988,7 @@ function bodyCharts(tIdx) {
   let out = "";
   // DY2 weigh-in calendar: last 5 weeks, colour = change from the previous weigh-in
   if (!calmMode()) { const end = tIdx, start = Math.max(0, end - 34), cells = []; let prev = null, any = 0;
-    for (let i = Math.max(0, start - 14); i <= end; i++) { const v = n(dval(i, "I")); if (i >= start) { const d = v != null && prev != null ? v - prev : null; cells.push([i, v, d]); if (v != null) any++; } if (v != null) prev = v; }
+    for (let i = Math.max(0, start - 14); i <= end; i++) { const v = bwKg(dval(i, "I")); if (i >= start) { const d = v != null && prev != null ? v - prev : null; cells.push([i, v, d]); if (v != null) any++; } if (v != null) prev = v; }
     if (any >= 3) { const off = (dateForIndex(start).getDay() + 6) % 7, cw = 40, ch = 22;
       const col = (v, d) => v == null ? "var(--soft)" : d == null || Math.abs(d) < 0.05 ? "color-mix(in srgb,var(--mut) 35%,var(--card))" : d < 0 ? `color-mix(in srgb,var(--grn) ${Math.min(100, 35 + Math.abs(d) * 140)}%,var(--card))` : `color-mix(in srgb,var(--red) ${Math.min(100, 35 + d * 140)}%,var(--card))`;
       const rowsN = Math.ceil((cells.length + off) / 7), svgH = rowsN * (ch + 4) + 18;
@@ -5238,33 +5300,32 @@ document.addEventListener("click", async ev => {
 /* rename everywhere the app keys on the name: Library A (+ credit), Machines A, Log AA and the planned name in Log C,
    Program D (keeps its tags) and Q. One batch, so the sheet never holds half a rename. */
 async function renameLift(from, to, cred) {
-  const data = [], rep = v => String(v || "").replace(from, to);
-  const li = libRowOf(from); if (li >= 0) { const v = D.lib[li]; v[0] = to; libCredSet(v, cred); data.push({ range: `Library!A${LIB0 + li}`, values: [[textSafe(to)]] }, ...libCredRanges(LIB0 + li, cred)); }
+  const key = (tab, r) => { const t = ROWKEY[tab]; return keyJoin(((D[t[4]] || [])[r - t[0]] || []).slice(t[2], t[3] + 1)); };
+  const data = [], k = {}, kn = {}, rep = v => String(v || "").replace(from, to), mi = to !== from ? machRow(from) : -1;
+  const li = libRowOf(from); if (li >= 0) { const v = D.lib[li]; k["Library!" + (LIB0 + li)] = from; v[0] = to; libCredSet(v, cred); data.push({ range: `Library!A${LIB0 + li}`, values: [[textSafe(to)]] }, ...libCredRanges(LIB0 + li, cred)); }
   if (to !== from) {
-    const mi = machRow(from); if (mi >= 0) { D.mach[mi][0] = to; data.push({ range: `Machines!A${mi + 2}`, values: [[textSafe(to)]] }); }
-    (D.log || []).forEach((v, k) => { if (!v) return; const r = k + 5;
+    if (mi >= 0) { D.mach[mi][0] = to; data.push({ range: `Machines!A${mi + 2}`, values: [[textSafe(to)]] }); }
+    (D.log || []).forEach((v, i) => { if (!v) return; const r = i + 5; if (v[26] === from || stripTags(v[2]) === from) k["Log!" + r] = key("Log", r);
       if (v[26] === from) { v[26] = to; data.push({ range: `Log!AA${r}`, values: [[textSafe(to)]] }); }
       if (stripTags(v[2]) === from) { v[2] = rep(v[2]); data.push({ range: `Log!C${r}`, values: [[textSafe(v[2])]] }); } });
-    (D.prog || []).forEach((v, k) => { if (!v) return; const r = k + 5;
+    (D.prog || []).forEach((v, i) => { if (!v) return; const r = i + 5; if (v[16] === from) k["Program!" + r] = key("Program", r);
       if (v[16] === from) { v[16] = to; data.push({ range: `Program!Q${r}`, values: [[textSafe(to)]] }); if (stripTags(v[3]) === from) { v[3] = rep(v[3]); data.push({ range: `Program!D${r}`, values: [[textSafe(v[3])]] }); } } });
   }
   ls.set("gl.cache", D); digest();
-  if (data.length) await enqueue(data);
+  for (const id in k) kn[id] = key(...id.split("!"));   // each row's name before (k) and after (kn) the rename: the row is found by either (see rowsCheck)
+  if (data.length) await enqueue(data, null, { k, q: { kn, ...(mi >= 0 ? { was: from, full: machFull(D.mach[mi]) } : {}) } });
 }
 document.addEventListener("input", ev => { if (ev.target.id === "libSearch") $("libList").innerHTML = libHTML(ev.target.value); });
 document.addEventListener("change", ev => { if (ev.target.dataset?.act !== "issueother") return; settings.issueOther = Object.assign(issOther(), { [ev.target.dataset.k]: ev.target.value.trim() }); saveSettings(); });
 document.addEventListener("change", async ev => {
   const el = ev.target; const pn = el.closest("[data-prof]")?.dataset.prof || el.dataset.profurl; if (!pn || el.dataset.pf == null) return;
   if (machRow(pn) < 0) await freshRows("Machines", 2, 200, "N");
-  let i = machRow(pn); D.mach = D.mach || [];
-  if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [pn, 1, "", "", "", "", ""]; }
-  const row = D.mach[i]; while (row.length < 12) row.push("");
+  const row = (D.mach || [])[machRow(pn)] || [];
   // 22 Dec: Step and Bar kg took "-5", "NaN" and 60,000 letters; a cell over Google's 50,000 limit stopped every later save
   const k = +el.dataset.pf, lim = { 3: [0.1, 50, "Enter the step as a number, for example 2.5 (0.1 to 50)."], 4: [0, 300, "Enter the bar or empty weight in kg, for example 20 (0 to 300)."] }[k];
   let val = txtClean(el.value, k === 5 ? 500 : 200);
   if (lim && val !== "") { const n = num(val); if (inR(n, lim[0], lim[1]) == null || !(k === 4 ? /^\s*[\d.,]+\s*(kg)?\s*$/i : /^\s*[\d.,]+\s*(kg|lbs?)?\s*$/i).test(val)) { el.value = row[k] ?? ""; alertMsg(lim[2]); return; } val = String(n); }
-  el.value = val; row[k] = val; if (el.dataset.pf === "1" && [1, 0.5, 0.333, 0.25].includes(+el.value)) row[7] = ""; ls.set("gl.cache", D);
-  enqueue([{ range: `Machines!A${i + 2}:L${i + 2}`, values: [row.slice(0, 12).map(v => textSafe(String(v ?? "")))] }]);
+  el.value = val; saveMach(pn, { [k]: val, ...(k === 1 && [1, 0.5, 0.333, 0.25].includes(+val) ? { 7: "" } : {}) }, "L");
 });
 document.addEventListener("change", ev => {
   const el = ev.target; if (!el.dataset.mach) return;
@@ -5826,7 +5887,7 @@ function viewMe() {
     <div class="f" data-k="coach effort rir calibration failure"><label>Effort calibration<span class="u">${(b => b.n ? `${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>
     <div class="f" data-k="intro onboarding questions setup"><label>Intro<span class="u">Ask the first-open questions again</span></label><button class="btn alt" type="button" data-act="intro">Replay</button></div>
     ${!isOwnSheet() && !ls.get("gl.preview") ? `<div class="f" data-k="preview new user friend test fresh start trial"><label>See it as a new user<span class="u">Sheet setup, onboarding and an empty log, as a friend sees them. Your log is put aside and comes back when you ${tapWord()} Exit.</span></label><button class="btn alt" type="button" data-act="pvstart">Preview</button></div>` : ""}
-    ${gapLog ? `<div class="f wide" data-k="window size screen height tab bar gap"><label>Window height check<span class="u">${esc(gapLog.trim())}</span></label></div>` : ""}
+    ${gapLog() ? `<div class="f wide" data-k="window size screen height tab bar gap"><label>Window height check<span class="u">${esc(gapLog())}</span></label></div>` : ""}
     <div class="f" data-k="version update cache new"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div>
     <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
     ${(isOwnSheet() || settings.sheetMode === "linked") && CFG.feedbackForm && !ls.get("gl.preview") ? `<div class="f wide" data-k="error crash reports bug send"><label>Send error reports<span class="u">When the app hits an error, it sends the error text, the screen and the version to the app's maker. No sheet data and no name. At most 3 a day.</span></label>${chipsRow("errReports", [["", "Off"], ["1", "On"]], settings.errReports || "")}</div>` : ""}
@@ -6687,9 +6748,10 @@ const setIdx = (L, s) => !(+s.reps > 0) ? 0 : L * (1 + (+s.reps + (s.rir === "" 
 function isPR(x) {
   const L = num(x.load); if (L == null) return false;
   const V = vrows(), first = y => y.s.find(z => +z.reps > 0), K = assistK(x), ew = v => K ? Math.max(0.5, K - v) : v;   // assisted: less help = more
-  return V.filter(p => (p._real || p) === x && first(p)).some(p => {
+  const X = x._real || x;   // inside Progress, x can be a copy with impossible sets left out
+  return V.filter(p => (p._real || p) === X && first(p)).some(p => {
     const me = setIdx(ew(sLoad(p, first(p)) ?? L), first(p)); let best = 0, any = false;
-    for (const y of V) if ((y._real || y) !== x && keyOf(y) === keyOf(p) && vk(y) === vk(x) && tkey(y) < tkey(x) && first(y) && num(y.load) != null) { any = true; best = Math.max(best, setIdx(ew(sLoad(y, first(y)) ?? num(y.load)), first(y))); }
+    for (const y of V) if ((y._real || y) !== X && keyOf(y) === keyOf(p) && vk(y) === vk(x) && tkey(y) < tkey(x) && first(y) && num(y.load) != null) { any = true; best = Math.max(best, setIdx(ew(sLoad(y, first(y)) ?? num(y.load)), first(y))); }
     return any && me > best * 1.005; });
 }
 /* strength set (Kyle 15 Dec): a low-rep set near your best, logged with STR in place of an RIR. Its hard-set credit grows with
@@ -8347,7 +8409,7 @@ function curve(st, bw) {
 function scoreFor(st, e1, bw) { const c = curve(st, bw); if (e1 >= c[7][0]) return 100; for (let i = 1; i < c.length; i++) if (e1 <= c[i][0]) return c[i - 1][1] + (e1 - c[i - 1][0]) / (c[i][0] - c[i - 1][0]) * (c[i][1] - c[i - 1][1]); return 100; }
 function e1For(st, s, bw) { const c = curve(st, bw); if (s >= 100) return c[7][0]; for (let i = 1; i < c.length; i++) if (s <= c[i][1]) return c[i - 1][0] + (s - c[i - 1][1]) / (c[i][1] - c[i - 1][1]) * (c[i][0] - c[i - 1][0]); return c[7][0]; }
 function bwAt(i) {
-  for (let j = Math.min(i ?? 1e9, D.daily.length - 1); j >= 0; j--) { const v = num(dval(j, "J")) ?? num(dval(j, "I")); if (v) return v; }
+  for (let j = Math.min(i ?? 1e9, D.daily.length - 1); j >= 0; j--) { const v = wAvg(j) ?? bwKg(dval(j, "I")); if (v) return v; }   // 9999 or -5 kg weigh-ins are skipped (Progress hunt)
   return num(tgt("Current bodyweight")) || num(tgt("Start bodyweight")) || 77;
 }
 /* Lift variants (1.39.0, feedback item 11, agreed 13 Dec). A variant (paused, close grip, Larsen ...) is a tag on a set, or
@@ -8392,7 +8454,8 @@ let vrMemo = null, vMeta = {};
 function vrows() {
   if (vrMemo && vrMemo.src === rows && vrMemo.n === rows.length) return vrMemo.out;
   const out = []; vMeta = {};
-  for (const y of hrows.concat(rows)) {   // earlier blocks first (read-only, x.arch = block number), then this block
+  for (const y0 of hrows.concat(rows)) {   // earlier blocks first (read-only, x.arch = block number), then this block
+    const y = saneRow(y0);   // impossible sets left out of Progress (setBad)
     const cv = z => z.v === "str" ? "" : (z.v || "");   // a strength set is the lift itself, not a variant (own PB and score stay shared)
     const nv = varOfName(y.plain), codes = [...new Set(y.s.filter(z => z.reps !== "").map(cv))];
     if (!nv && !codes.some(Boolean)) { out.push(y); continue; }
@@ -8400,7 +8463,7 @@ function vrows() {
       const parent = nv ? nv.parent : y.plain, code = c || (nv ? nv.code : ""), fam = nv && !c ? nv.fam : varFam(parent);
       const key = code ? varKey(parent, code) : y.plain;
       if (code) vMeta[key] = { parent, code, fam, own: y.plain };
-      out.push(Object.assign({}, y, { s: y.s.map(z => cv(z) === c ? z : Object.assign({}, z, { reps: "" })), key, _code: code, _real: y }));
+      out.push(Object.assign({}, y, { s: y.s.map(z => cv(z) === c ? z : Object.assign({}, z, { reps: "" })), key, _code: code, _real: y._real || y }));
     }
   }
   vrMemo = { src: rows, n: rows.length, out };
@@ -8484,9 +8547,11 @@ function blendE1(list, now) {
   if (!list.length) return null;
   const bySess = {}; for (const x of list) { const k = x.sk ?? 0; if (!bySess[k] || x.e * (1 - x.sd) > bySess[k].e * (1 - bySess[k].sd)) bySess[k] = x; }
   const use = Object.values(bySess), hl = E1R().halfLife ?? 28;
-  const wt = x => 1 / (x.sd * x.sd) * (now == null || x.di == null ? 1 : Math.pow(0.5, Math.max(0, now - x.di) / hl));
+  const age = x => now == null || x.di == null ? 0 : Math.max(0, now - x.di), a0 = Math.min(...use.map(age));   // ages from the newest session: the same blend, and no 0 ^ weights when every session is years old
+  const wt = x => 1 / (x.sd * x.sd) * Math.pow(0.5, (age(x) - a0) / hl);
   let W = 0, mu = 0, minSd = 1; for (const x of use) { W += wt(x); mu += wt(x) * Math.log(x.e); minSd = Math.min(minSd, x.sd); }
-  mu /= W; const sd = Math.max(Math.sqrt(1 / W), minSd), e1 = Math.exp(mu), top = list.reduce((a, x) => (x.e > a.e ? x : a)).top;
+  // old sessions widen the range, at most times or divided by e
+  mu /= W; const sd = Math.min(1, Math.max(Math.sqrt(1 / (W * Math.pow(0.5, a0 / hl))), minSd)), e1 = Math.exp(mu), top = list.reduce((a, x) => (x.e > a.e ? x : a)).top;
   return { e1, lo: Math.exp(mu - sd), hi: Math.exp(mu + sd), sd, top, n: use.length };
 }
 // every logged set of one row as an estimate (effective load: pulley ratio, scale start weight; bodyweight for dips, pull-ups, standing calf)
@@ -8856,7 +8921,13 @@ document.addEventListener("change", ev => {
   if (f === "dots") { plDotsGoal = +i.value; return render(); }
   if (f === "gtot") { plGoalTot = +i.value; return render(); }
   if (f === "over") { plOver = Math.max(100, Math.min(110, +i.value || 105)); return render(); }
-  if (f === "cls") { const n = num(i.value); if (n != null && n >= 30 && n <= 200) cfg.cls = n; else delete cfg.cls; saveSettings(); return render(); }
+  /* Progress hunt (T60, C4, U1, U2): "182,5", "180 kg" and "1 000" are read; "l80", "-5", "0", "1e3" or a sentence keep the saved number and say why
+     (a number box dropped them to empty, which deleted the saved best or goal without a word, and read "l80" as 80). Empty = clear. */
+  if (f === "cls" || /^(start|goal):/.test(f)) { const [lo, hi] = f === "cls" ? [30, 200] : [20, 600], t = i.value.trim(), s = t.replace(/\s+/g, "").replace(/kgs?$/i, "").replace(",", ".");
+    const n = /^\d+(\.\d+)?$/.test(s) ? +s : null, cur = f === "cls" ? cfg.cls : (cfg[f.split(":")[0]] || {})[f.split(":")[1]];
+    if (t !== "" && (n == null || n < lo || n > hi)) { i.value = cur ?? ""; flash(i.closest("label") || i.parentElement, `Type a number from ${lo} to ${hi} kg, like ${f === "cls" ? "83" : "182.5"}. ${cur != null ? "Your saved " + fmtKg(cur) + " kg is kept." : "Nothing was saved."}`); return; }
+    if (f === "cls") { if (n != null) cfg.cls = n; else delete cfg.cls; saveSettings(); return render(); }
+    i.value = n ?? ""; }
   if (f === "date") { plDateOld = /^\d{4}-\d\d-\d\d$/.test(i.value) && i.value < isoDay(today0()); if (plDateOld) return render(); cfg.date = /^\d{4}-\d\d-\d\d$/.test(i.value) ? i.value : ""; }
   else plDateOld = false;
   if (f === "name") cfg.name = i.value.trim().slice(0, 40);
@@ -9185,7 +9256,8 @@ document.addEventListener("click", ev => {
 
 /* ================= MEASUREMENTS (Tape tab: 3 readings per site, every 2 weeks) ================= */
 const TAPE0 = 5;
-const tapeRows = () => (D.tape || []).map((v, i) => ({ r: TAPE0 + i, week: num(v[0]), date: v[1] || "", site: v[2] || "", rd: [v[3], v[4], v[5]].map(num), mean: num(v[6]) })).filter(t => t.site && t.week != null);
+const tapeCm = v => { const t = String(v ?? "").trim().replace(",", "."); return /^\d{1,3}(\.\d+)?$/.test(t) && +t > 0 && +t <= 300 ? +t : null; };   // Progress hunt H5: "9999", "-3", "1e5" or "abc" typed in the sheet is not a reading
+const tapeRows = () => (D.tape || []).map((v, i) => ({ r: TAPE0 + i, week: num(v[0]), date: v[1] || "", site: v[2] || "", rd: [v[3], v[4], v[5]].map(tapeCm), mean: num(v[6]) })).filter(t => t.site && t.week != null);
 const tMean = t => { const a = t.rd.filter(v => v != null); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
 function tapeCard() {
   const T = tapeRows(); if (!T.length) return "";
@@ -9210,24 +9282,26 @@ function openTape() {
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=tape],[data-act=tapeclose],[data-act=tapesave],[data-tapew] button"); if (!b) return;
-  if (b.closest("[data-tapew]")) { const data = saveTapeLocal(); if (data.length) enqueue(data); tapeWeek = +b.dataset.v; openTape(); return; }   // typed readings reach the sheet before the week changes
+  if (b.closest("[data-tapew]")) { const data = saveTapeLocal(); if (data.length) enqueue(data); if (data.bad) return; tapeWeek = +b.dataset.v; openTape(); return; }   // a reading that is not a number stays in view with its message   // typed readings reach the sheet before the week changes
   if (b.dataset.act === "tape") openTape();
   if (b.dataset.act === "tapeclose") $("tapesheet")?.classList.remove("on");
-  if (b.dataset.act === "tapesave") { const data = saveTapeLocal(); if (data.length) enqueue(data); $("tapesheet")?.classList.remove("on"); if (route === "progress") render(); }
+  if (b.dataset.act === "tapesave") { const data = saveTapeLocal(); if (data.length) enqueue(data); if (data.bad) return; $("tapesheet")?.classList.remove("on"); if (route === "progress") render(); }
 });
-document.addEventListener("input", ev => { const row = ev.target.closest(".tape"); if (!row) return; const v = [...row.querySelectorAll("input")].map(i => num(i.value)).filter(x => x != null); row.querySelector(".tm").textContent = v.length ? fmtKg(v.reduce((a, c) => a + c, 0) / v.length) : ""; });
+document.addEventListener("input", ev => { const row = ev.target.closest(".tape"); if (!row) return; const v = [...row.querySelectorAll("input")].map(i => tapeCm(i.value.trim().replace(/\s*cm$/i, ""))).filter(x => x != null); row.querySelector(".tm").textContent = v.length ? fmtKg(v.reduce((a, c) => a + c, 0) / v.length) : ""; });
 function saveTapeLocal() {
-  const data = [], iso = isoDay(today0());   // BS80 + BS93: local day, not UTC (00:00-01:00 BST landed on the day before)
+  let bad = false; const data = [], iso = isoDay(today0());   // BS80 + BS93: local day, not UTC (00:00-01:00 BST landed on the day before)
   document.querySelectorAll("#tapesheet .tape").forEach(row => {
-    const r = +row.dataset.tr, v = D.tape[r - TAPE0] || (D.tape[r - TAPE0] = []), ok = t => /^\d{1,3}(\.\d+)?$/.test(t) && +t > 0;
-    while (v.length < 8) v.push("");
-    const vals = [...row.querySelectorAll("input")].map((i, k) => { const t = i.value.trim().replace(",", "."), old = String(v[3 + k] ?? "").replace(",", "."); return ok(t) ? String(+t) : t && ok(old) ? String(+old) : ""; });   // #366: numbers only (cm); a typo keeps the saved reading
-    const put = vals.map((t, k) => { const o = String(v[3 + k] ?? "").trim().replace(",", "."); return t === (ok(o) ? String(+o) : o) ? null : t; }); if (put.every(t => t === null)) return;   // SH11: null = Google leaves the cell as it is, so a reading typed on another phone stays ("90,0" is still 90)
+    const r = +row.dataset.tr, v = D.tape[r - TAPE0] || (D.tape[r - TAPE0] = []), cm = t => tapeCm(String(t ?? "").replace(/\s*cm$/i, ""));
+    while (v.length < 8) v.push(""); row.querySelector(".err")?.remove();
+    const vals = [...row.querySelectorAll("input")].map((i, k) => { const t = i.value.trim(), n = cm(t), o = cm(v[3 + k]);   // #366: numbers only (cm); a typo keeps the saved reading
+      if (t && n == null) { bad = true; flash(row, `"${t.slice(0, 20)}" is not a reading. Type cm from 1 to 300, like 35.5.${o != null ? " The saved " + fmtKg(o) + " is kept." : ""}`); i.value = o ?? ""; }   // Progress hunt U1/U2: it was dropped without a word
+      return n != null ? String(n) : t && o != null ? String(o) : ""; });
+    const put = vals.map((t, k) => { const raw = String(v[3 + k] ?? "").trim(), o = cm(raw); return t === (o != null ? String(o) : raw) ? null : t; }); if (put.every(t => t === null)) return;   // SH11: null = Google leaves the cell as it is, so a reading typed on another phone stays ("90,0" is still 90)
     if (!v[1] && vals.some(Boolean)) { v[1] = iso; data.push({ range: `Tape!B${r}`, values: [[iso]] }); }
     data.push({ range: `Tape!D${r}:F${r}`, values: [put] });   // #366: C holds the site name
     vals.forEach((t, k) => v[3 + k] = t);
   });
-  ls.set("gl.cache", D); return data;
+  ls.set("gl.cache", D); data.bad = bad; return data;
 }
 
 /* ================= HEALTH TRENDS (last 14 days against the 14 before) ================= */
@@ -9946,11 +10020,13 @@ document.addEventListener("input", ev => {
     `Real load = stack × ${f.ratio}${f.start ? (f.start > 0 ? " + " : " − ") + fmtKg(Math.abs(f.start)) : ""} kg.${L ? ` Your last ${fmtKg(L)} kg on the stack is <b>${fmtKg(L * f.ratio + f.start)} kg</b> at the handles.` : ""}`;
 });
 document.addEventListener("change", ev => { if (ev.target.id === "calTwo") $("calP1")?.dispatchEvent(new Event("input", { bubbles: true })); });
-function saveMach(n, vals) {
+const machFull = row => Array.from({ length: 14 }, (_, c) => textSafe(String(row[c] ?? "")));
+// sends the name and the changed cells only (null: Google leaves the cell as it is), so a change made on the PC in another cell stays
+function saveMach(n, vals, last = "N") {
   let i = machRow(n); D.mach = D.mach || [];
-  if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; }
+  if (i < 0) { i = D.mach.findIndex(v => !v || !v.some(c => String(c ?? "").trim())); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; }
   const row = D.mach[i]; while (row.length < 14) row.push(""); Object.assign(row, vals); tagMemo = null; ls.set("gl.cache", D);
-  enqueue([{ range: `Machines!A${i + 2}:N${i + 2}`, values: [row.slice(0, 14).map(v => textSafe(String(v ?? "")))] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])]);
+  enqueue([{ range: `Machines!A${i + 2}:${last}${i + 2}`, values: [row.slice(0, colIdx(last) + 1).map((v, c) => !c || c in vals ? textSafe(String(v ?? "")) : null)] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])], null, { q: { full: machFull(row) } });
 }
 /* plate-loaded (Bar kg set): the step is the smallest plate the person can add. Per-side machines step by one plate, others by a pair.
    Only the step is stored (Machines col D); the plate is worked back from it, so the sheet needs no new column. */
@@ -11294,7 +11370,7 @@ function cardioPlanCard() {
    powerlifting and the big three. Cardio shows the cardio screen; the other types show the lifting screen in their colour for now
    (a skeleton: their own screens come with the research). Every icon in the menu takes the colour of the type that is open now. */
 const TR_TYPES = [["lift", "pump", "Muscle", "#FF5A1F"], ["str", "power", "Strength", "light-dark(#D61F35,#FF3B4E)"], ["cardio", "engine", "Cardio", "light-dark(#0B8A90,#19D3DA)"],
-  ["body", "body", "Calisthenics", "light-dark(#1E8E3E,#3CCB5A)"], ["iron", "iron", "Hybrid", "light-dark(#B87A00,#FFC23D)"], ["grind", "grind", "Conditioning", "light-dark(#8B3FE6,#A45CFF)"]];
+  ["body", "body", "Calisthenics", "light-dark(#1E8E3E,#3CCB5A)"], ["iron", "iron", "Hybrid", "light-dark(#F5B800,#FFC23D)"], ["grind", "grind", "Conditioning", "light-dark(#8B3FE6,#A45CFF)"]];
 // ink on a type-coloured fill: white where dark ink is under 4.5:1 (light Strength 3.7:1, light Conditioning 3.5:1); black on light Calisthenics green (#121212 is 4.46:1)
 const TR_ON = { str: "light-dark(#fff,#121212)", body: "light-dark(#000,#121212)", grind: "light-dark(#fff,#121212)" };
 const trType = () => TR_TYPES.find(t => t[0] === settings.trMode) || TR_TYPES[0];
@@ -11370,7 +11446,7 @@ const trSwitchHtml = () => { const cur = trType(); return `<div class="trsw" id=
 const trHoldItems = () => { const cur = trType(); return TR_TYPES.map(([v, k, l]) => { const on = v === cur[0]; return `<a role="menuitemradio" aria-checked="${on}" href="#train" class="${on ? "on" : ""}" style="--sc:${cur[3]}" data-trsw="${v}"><b>${STYLE_ICON[k]}</b><span>${l}</span></a>`; }).join(""); };
 function trStyleAfter() {
   const R = document.documentElement, onT = route === "train" && !!D, cur = trType(), cd = onT && trCardio(), c = onT && cur[0] !== "lift" ? cur[3] : "";
-  R.classList.toggle("trcardio", cd);
+  R.classList.toggle("trcardio", cd); R.classList.toggle("triron", onT && cur[0] === "iron");
   if ((settings.skin || "nut") === "nut") { if (c) { R.style.setProperty("--orange", c); R.style.setProperty("--red", c); R.style.setProperty("--onred", TR_ON[cur[0]] || ""); } else applyAccent(); }
   if (!onT || !$("view")) return;
   if (!isDsk() && !$("view").querySelector(".sbdnow")) $("view").insertAdjacentHTML("afterbegin", trSbdHtml());   // phone: the header is sticky, so the SBD card scrolls with the page
