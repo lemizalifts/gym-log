@@ -518,7 +518,7 @@ const tgtRow = label => { const i = (D?.targets || []).findIndex(v => String(v[0
    nutriAuto(): the app sets calories, protein g/kg and fat g/kg in Targets (B8, B9, B10), so the sheet's own
    formulas agree. Anything else (Kyle's original sheet): the sheet's numbers stay as they are.
    RMR: Ten Haaf 2014 (PMID 25275434) when training 3+ days a week, else Mifflin-St Jeor. The seed is corrected later by the
-   weight trend (Calorie advice). Activity factors exclude the gym; training is added as 5 MET x session time [EXTRAPOLATION]. */
+   weight trend (Calorie advice). Activity factors exclude the gym; training is added as 4 MET above rest x session time, 75% of it [EXTRAPOLATION]. */
 const ACTIVITY = [["desk", "Mostly sitting", "Desk job, car, sofa", 1.25], ["some", "On my feet some", "Some walking or standing", 1.4], ["most", "On my feet most of the day", "Shop, ward, waiting tables", 1.55], ["hard", "Hard physical work", "Building, farming, labouring", 1.75]];
 const tgtExact = label => { const i = (D?.targets || []).findIndex(v => String(v[0] || "").trim() === label); return i < 0 ? null : i + 1; };
 const todayWeight = () => { const i = D ? dailyIndexFor(today0()) : -1; return i >= 0 ? (D.daily[i] || [])[8] || "" : ""; };
@@ -606,7 +606,14 @@ const u18 = () => ageNow() > 0 && ageNow() < AGE_ADULT;
    under 18) and 24A.19 (under 18: weight trend hidden by default, no deficit or cut features), 24A.20 (no creatine, caffeine or
    energy-drink prompts under 18). "Hide weight and calories" in Me › Calories, macros, block start; settings.calm overrides the default.
    Load on the bar is not body weight and stays. Test: cases/teen-protection.js. */
-const calmMode = () => settings.calm != null ? !!settings.calm : u18();
+const calmMode = () => settings.calm != null ? !!settings.calm : u18() || planHold === "bmi";
+/* Fuel 26A.18 E2: a BMI under 18.5 with a fat-loss goal also hides the numbers by default (set at each render from nutriPlan) */
+let planHold = "";
+const holdSet = () => { try { planHold = D && !CV() && nutriPlan()?.hold || ""; } catch (e) { planHold = ""; } };   // not in coach view: the sheet and the settings are two people
+/* one mistyped weight (45 for 85 kg) must not hide the box that corrects it: until the last two weigh-ins are both under
+   BMI 18.5, the app hides the calories but keeps the weight box on Today and in Me */
+const wtOpen = () => { if (settings.calm != null || u18() || planHold !== "bmi") return false;
+  const ws = (D?.daily || []).map(x => num(x && x[8])).filter(v => v >= BW_KG[0] && v <= BW_KG[1]).slice(-2); return ws.length < 2 || ws.some(v => v / (hCm() / 100) ** 2 >= 18.5); };
 /* SG5 (Kyle 20 Dec): one checker for each state a page can depend on. A feature that shows, hides or changes text for a
    state asks its checker here, never settings.x or planFor() by hand, so every case of the state is handled the same
    way. tools/test/hunt.js turns each state on and off and reads every page; cases/setting-gates.js checks each checker.
@@ -661,7 +668,7 @@ const bwFromIn = t => { t = String(t || "").trim(); const g = /^(\d+)\s*(?:st|st
 // every "84.2 kg" (or "0.1–0.25 kg") in a block of body-weight text, in the person's unit
 const kgText = h => wUnit() === "kg" ? h : String(h).replace(/(−|-|\+)?(\d+(?:\.\d+)?)(?:(–|-)(\d+(?:\.\d+)?))? ?kg\b/g, (m, sg, a, d, b) => (sg || "") + Math.round(a / LB * 10) / 10 + (b ? d + Math.round(b / LB * 10) / 10 : "") + " lb");
 const CALM_F = ["I", "K", "M", "N", "S", "Q", "R", "HUNG", "AT", "AW"];   // weight, calories, carbs, fat, creatine, caffeine, hunger, burned calories
-const TEEN_FOOD = "Under 18, the app sets your target at maintenance because you are still growing.";
+const TEEN_FOOD = "Under 18, the app never sets your target under maintenance, because you are still growing.";   // was "sets your target at maintenance": a teen with Build muscle gets a small surplus (Fuel 24A.19: maintenance or surplus)
 const expLevel = () => (typeof OB_EXP !== "undefined" && (OB_EXP.find(e => e[0] === settings.exp) || [])[2]) || "int";
 /* the − and + buttons on worked-out calories keep an offset (settings.kcalAdj). Rage taps had no end: 300 taps of +
    wrote 14,970 kcal to the sheet, and − kept counting under the lowest target, so + then looked dead. The offset is
@@ -673,8 +680,8 @@ function nutriPlan(kgAt) {
   const g = settings.gender, sex = g === "male" ? 1 : g === "female" ? 0 : stdF() ? 0 : settings.std === "m" ? 1 : 0.5;
   const sp = SPLITS[settings.split], days = Math.min(+settings.days || 3, +settings.planDays || (sp ? sp.days : 6)), mins = +settings.mins || 60, act = ACTIVITY.find(a => a[0] === settings.activity) || ACTIVITY[0];   // sessions in the picked plan, not days offered (Full body ×3 on 7 days = 3)
   const rmr = days >= 3 ? 11.936 * kg + 587.728 * cm / 100 - 8.129 * age + 191.027 * sex + 29.279 : 9.99 * kg + 6.25 * cm - 4.92 * age + 166 * sex - 161;
-  const train = 4 * kg * days * mins / 60 / 7;   // net 4 MET above rest, spread over the week
-  const cardio = cardioKcalDay(kg), maint = rmr * act[3] + train + cardio;
+  const train = CARDIO_CREDIT * 4 * kg * days * mins / 60 / 7;   // net 4 MET above rest, spread over the week; 75% counts, as for cardio (Fuel 1.2: "add back 75% of estimated exercise calories in every phase")
+  const cardio = cardioKcalDay(kg), own = rmr * act[3] + train, seed14 = days >= 3 && own < 1.4 * rmr, maint = (seed14 ? 1.4 * rmr : own) + cardio;   // Fuel 1.2: the first guess for people who train is 1.4-1.8 x resting burn
   const gs = settings.goals || [], fl = gs.includes("fatloss"), mu = gs.includes("muscle"), lvl = expLevel(), bmi0 = kg / (cm / 100) ** 2;
   /* goals have no order (Kyle 19 Dec). Lose fat + Build muscle together = recomposition, set by training age and body fat
      (Fuel 2.3, Grade B novice / high fat, Grade C trained / lean): new lifters at BMI 25+ (BMI as the body-fat
@@ -683,16 +690,27 @@ function nutriPlan(kgAt) {
   const goal = fl && mu ? (lvl === "new" ? (bmi0 >= 25 ? "recomp-new" : "recomp-lean") : bmi0 >= 30 ? "recomp-loss" : "recomp") : fl ? "loss" : (mu || gs.includes("strength")) && bmi0 >= 30 ? "maint-high" : mu ? "gain" : gs.includes("strength") ? "gain-slow" : "maintain";
   /* Fuel 2.2 table: at more than 20% (men) / 30% (women) body fat, prefer recomposition or fat loss first, maintenance to -10%,
      not a surplus. BMI 30+ stands in for body fat here, as above [EXTRAPOLATION]: Build muscle or Get stronger eat at maintenance. */
-  const teen = u18(), adj0 = Math.max(teen ? 0 : -1, { loss: -0.15, "recomp-new": -0.15, "recomp-lean": -0.05, "recomp-loss": -0.1, recomp: 0, gain: { new: 0.1, int: 0.075, adv: 0.05 }[lvl], "gain-slow": 0.05, "maint-high": 0, maintain: 0 }[goal]);   // Fuel 24A.19 (B) and 1.5
+  /* no deficit (Fuel 26A.18 E2 and 2.10 ED-RISK): a BMI under 18.5 with a fat-loss goal pauses the deficit. From 60 (Fuel 2.10 OA,
+     Grade B): a deficit only with fat to lose, BMI 25+ as the stand-in, as above [EXTRAPOLATION]. */
+  const hold = u18() || !fl ? "" : bmi0 < 18.5 ? "bmi" : age >= 60 && bmi0 < 25 ? "age60" : "";
+  const teen = u18(), adj0 = Math.max(teen || hold ? 0 : -1, { loss: -0.15, "recomp-new": -0.15, "recomp-lean": -0.05, "recomp-loss": -0.1, recomp: 0, gain: { new: 0.1, int: 0.075, adv: 0.05 }[lvl], "gain-slow": 0.05, "maint-high": 0, maintain: 0 }[goal]);   // Fuel 24A.19 (B) and 1.5
   const mwk = settings.maintWk, td = isoDay(today0()), race = adj0 < 0 && raceMaint(), mw = !!(mwk && adj0 < 0 && td >= mwk.from && td <= mwk.to) || !!race, adj = mw ? 0 : adj0;   // R9: an accepted maintenance week; TT14 W6: no deficit in the taper and race week
-  const floor = Math.max(rmr, sex === 1 ? 1500 : sex === 0 ? 1200 : 1350, teen ? maint : 0);
-  const base = maint * (1 + adj), want = base + (mw ? 0 : kcalAdjOf()), kcal = Math.round(Math.max(floor, want) / 10) * 10, low = floor > want;
-  const cut = adj0 < 0, bmi = kg / (cm / 100) ** 2, pkg = bmi > 30 ? 27.5 * (cm / 100) ** 2 : kg;   // very heavy: protein from a BMI 27.5 weight
+  const floor = Math.max(rmr, sex === 1 ? 1500 : sex === 0 ? 1200 : 1350, teen || hold ? maint : age >= 60 && fl ? maint - kg * 0.0075 * 1100 : 0);   // from 60, at most 0.75% of body weight a week, own changes included (Fuel 2.10 OA, Grade B; 1 kg fat = 7,700 kcal). hold: the - button and an older own change do not bring the deficit back
+  /* at most 500 kcal a day under maintenance when muscle gain is a goal (Fuel 2.1, Grade B; -15% of 4,000 kcal was 600) */
+  const cap = mu && maint * -adj > 500;
+  const base = cap ? maint - 500 : maint * (1 + adj), adjS = cap ? Math.round((base / maint - 1) * 100) / 100 : adj;
+  const want = base + (mw ? 0 : kcalAdjOf()), kcal = Math.round(Math.max(floor, want) / 10) * 10, low = floor > want;
+  const cut = adj0 < 0, bmi = kg / (cm / 100) ** 2, pkg = Math.min(kg, 27.5 * (cm / 100) ** 2);   // very heavy: protein from a BMI 27.5 weight (Fuel 4.6). From 27.5, not 30: a step at 30 gave a 97 kg person more protein than a 120 kg one
   const pPer = teen ? 1.6 : Math.min(2.4, { new: 1.6, int: 1.8, adv: 2 }[lvl] + (cut ? 0.4 : 0));   // under 18: top of Fuel 24A.19 / 4.12 1.2-1.6 g/kg, from food
   const prot = Math.round(pkg * pPer), fp = [25, 30, 35].includes(+settings.fatPct) ? +settings.fatPct / 100 : (cut ? 0.25 : 0.3), fat = Math.round(Math.max(kg * (cut ? 0.5 : 0.6), kcal * fp / 9));   // Kyle 16 Dec: fat share is his pick within Fuel Part 8 (25-35%)
   const carb = Math.max(0, Math.round((kcal - prot * 4 - fat * 9) / 4));
-  return { race, kg, base, floor: Math.round(floor), rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), cardio: Math.round(cardio), act, goal, adj, kcal, days, low, want: Math.round(want / 10) * 10, prot, fat, carb, mw, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 30, u18: teen, teen: teen && (fl || low), eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
+  return { race, kg, base, floor: Math.round(floor), seed14, rmr: Math.round(rmr), maint: Math.round(maint), train: Math.round(train), cardio: Math.round(cardio), act, goal, adj: adjS, hold, cap, bmi: Math.round(bmi0 * 10) / 10, kcal, days, low, want: Math.round(want / 10) * 10, prot, fat, carb, mw, pPer: Math.round(prot / kg * 100) / 100, fPer: Math.round(fat / kg * 100) / 100, heavy: bmi > 27.5, u18: teen, teen: teen && (fl || low), eq: days >= 3 ? "Ten Haaf" : "Mifflin-St Jeor", ageSet: !!num(settings.age) };
 }
+/* the goal line of Me › Targets and the PC setup, with the reason when the app holds or caps the deficit */
+const NHOLD = { bmi: "Lose fat: at maintenance, set from your height and weight. The app sets no deficit here. If food or body weight worries you, Beat can help: beateatingdisorders.org.uk", age60: "Lose fat: at maintenance, set from your age, height and weight. From 60, a deficit can cost muscle and bone, so the app sets no deficit here" };
+const CAP500 = ", held to 500 kcal under maintenance so muscle can still grow";
+const calAdvice = () => planHold === "bmi" ? "" : tgt("Calorie advice");   // the sheet can say "Take away 150 kcal"
+const ngoalTxt = (n, pct) => n.hold ? NHOLD[n.hold] : (NGOAL[n.goal] || "") + (n.adj ? ` (${n.adj > 0 ? "+" : "−"}${pct ? Math.round(Math.abs(n.adj) * 1000) / 10 : Math.round(Math.abs(n.adj) * 100)}%${n.cap ? CAP500 : ""})` : "");
 const NGOAL = { loss: "Lose fat: 15% under maintenance", "recomp-new": "Build muscle and lose fat: 15% under (new to lifting, set from your height and weight)", "recomp-lean": "Build muscle and lose fat: 5% under (new to lifting, set from your height and weight)", "recomp-loss": "Build muscle and lose fat: 10% under", recomp: "Build muscle and lose fat: at maintenance (trained)", gain: "Build muscle: a small surplus", "gain-slow": "Get stronger: 5% over", "maint-high": "At maintenance: muscle builds without a surplus, set from your height and weight", maintain: "Maintenance" };
 // put the worked-out numbers in the cached targets now, and in the sheet when they changed
 function nutriApply() {
@@ -704,8 +722,8 @@ function nutriApply() {
   // weekly rate (Targets B12:B13, read by the sheet's Calorie advice): Fuel 2.1, a deficit aims to lose 0.5-0.7% of body weight a week
   // (0.5-1.0% at BMI 30+), as a negative change; other goals keep the sheet's gain, put back to 0.1-0.25 kg after a loss goal.
   // Only cells that still hold the template's 0.1/0.25, are empty, or hold what the app wrote last (gl.rateW) change: typed values stay.
-  const cut = ["loss", "recomp-new", "recomp-loss"].includes(n.goal), lo0 = num(tgt("Target gain, low")), hi0 = num(tgt("Target gain, high")), rate = x => -Math.round(n.kg * x) / 100;
-  const own = (lo0 === 0.1 && hi0 === 0.25) || (!lo0 && !hi0) || String([lo0, hi0]) === String(ls.get("gl.rateW", [])), lo = cut ? rate(n.heavy ? 1 : 0.7) : 0.1, hi = cut ? rate(0.5) : 0.25;
+  const cut = !n.hold && ["loss", "recomp-new", "recomp-loss"].includes(n.goal), lo0 = num(tgt("Target gain, low")), hi0 = num(tgt("Target gain, high")), rate = x => -Math.round(n.kg * x) / 100;
+  const own = (lo0 === 0.1 && hi0 === 0.25) || (!lo0 && !hi0) || String([lo0, hi0]) === String(ls.get("gl.rateW", [])), lo = cut ? rate(n.bmi > 30 ? 1 : 0.7) : 0.1, hi = cut ? rate(0.5) : 0.25;
   if (own && (cut || lo0 < 0)) { w.push(...[put(tgtRow("Target gain, low"), lo), put(tgtRow("Target gain, high"), hi)].filter(Boolean)); ls.set("gl.rateW", [lo, hi]); }
   put(tgtRow("Current bodyweight"), n.kg); put(tgtRow("Protein target"), n.prot); put(tgtRow("Fat target"), n.fat); put(tgtRow("Carbohydrate target"), n.carb);
   ls.set("gl.cache", D);
@@ -1116,6 +1134,7 @@ function go() {
     const v = parseQuick(t); history.replaceState(null, "", location.pathname + "#train"); if (v) { ls.set("gl.quickv", v); ls.set("gl.quickask", !(km && settings.qkey && km[1] === settings.qkey)); ls.set("gl.quick", Date.now()); if (D) quickLog(); } else quickMsg("That link did not hold a weight and reps, for example 80x10."); }
   if (location.hash === "#start") { history.replaceState(null, "", location.pathname + "#train"); const p = D && planFor(today0()); if (p && p.code) { week = p.week; day = p.code; const rs = dayRows(week, day), x = rs.find(y => loggedSets(y) < y.sets); curEx = x ? slideIx(rs, x) : 0; ls.set("gl.ui", { week, day, ex: curEx }); } else if (D) quickMsg("No session planned today."); }
   if ($("tabs").hidden) return;
+  holdSet();
   const parts = (location.hash.replace("#", "") || "today").split("/");
   route = parts[0]; subRoute = parts[1] || ""; meSubDone = "";   // a new link may open a You section once
   if (!VIEWS[route]) route = "today";
@@ -1131,6 +1150,7 @@ function go() {
 function render() {
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   if (PRACTICE && pracD && D !== pracD[+(route === "train")]) { D = pracD[+(route === "train")]; digest(); }
+  holdSet();
   if (route !== "today") document.documentElement.classList.remove("restday");
   if (route !== "me") document.documentElement.classList.remove("mepg");   // NX5 A: the one-page Me style is for Me only
   document.documentElement.classList.toggle("mo-train", route === "train");   // BG1: faint chalk specks behind the Train cards (CSS)
@@ -1586,7 +1606,7 @@ function sleepAuto(i) {
   all[k] = was; ls.set("gl.sleepAuto", all);
 }
 /* fields you never use can be hidden (Me › Check-in fields); fields you skip for one day still count as done */
-const hiddenF = c => (calmMode() && CALM_F.includes(c)) || (settings.hideF || []).includes(c) || (!settings.source && !hasWearable() && WEAR_ONLY.includes(c));   // no wearable answer yet: wearable boxes stay hidden
+const hiddenF = c => (calmMode() && CALM_F.includes(c) && !(c === "I" && wtOpen())) || (settings.hideF || []).includes(c) || (!settings.source && !hasWearable() && WEAR_ONLY.includes(c));   // no wearable answer yet: wearable boxes stay hidden
 const skipKey = i => "gl.skip." + i, skippedF = (i, c) => (ls.get(skipKey(i), []) || []).includes(c);
 function secCount(i, key) { const fs = fieldsOf(key, i).filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "text" && !hiddenF(f[0]));   /* free-text Notes are optional: they never count toward done */ return [fs.filter(f => dval(i, f[0]) !== "" || skippedF(i, f[0]) || noCaf(i, f[0])).length, fs.length]; }
 // Kyle 20 Dec (Feedback): on a day with no caffeine, "Last caffeine" has no answer, so 0 mg counts it as done
@@ -1618,7 +1638,7 @@ function moWtArrow(i) {
   const n = pts.length, mx = pts.reduce((a, q) => a + q[0], 0) / n, my = pts.reduce((a, q) => a + q[1], 0) / n;
   const wk = 7 * pts.reduce((a, q) => a + (q[0] - mx) * (q[1] - my), 0) / pts.reduce((a, q) => a + (q[0] - mx) ** 2, 0), r = Math.round(wk * 10) / 10;
   const deg = Math.abs(r) < 0.1 ? 0 : Math.max(-60, Math.min(60, -wk * 60));
-  return `<svg class="mo-wtar" viewBox="0 0 16 16" style="--a:${deg.toFixed(0)}deg" role="img" aria-label="2-week trend: ${r ? (r > 0 ? "up " : "down ") + Math.abs(r) + " kg a week" : "flat"}"><path d="M2 8h11M9 4l4 4-4 4"/></svg>`;
+  return `<svg class="mo-wtar" viewBox="0 0 16 16" style="--a:${deg.toFixed(0)}deg" role="img" aria-label="2-week trend: ${r ? (r > 0 ? "up " : "down ") + kgText(Math.abs(r) + " kg") + " a week" : "flat"}"><path d="M2 8h11M9 4l4 4-4 4"/></svg>`;
 }
 /* AP3 (lab 2): a food field that reaches its target gets a tick that draws, and the number pops once */
 const MO_TICK = `<svg class="mo-gtick" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>`;
@@ -4107,7 +4127,7 @@ function recReview(a, b) {
 // Lose fat with Build muscle = recomposition, which only the food target changes (nutriPlan)
 function goalMode() {
   const gs = settings.goals || [], mu = gs.includes("muscle");
-  return gs.includes("fatloss") && !mu && !u18() ? "cut" : gs.includes("strength") && !mu ? "strength" : "";   // under 18 the target is maintenance (Fuel 24A.19), so the maintenance rules apply
+  return gs.includes("fatloss") && !mu && !u18() && !(planHold && nutriAuto()) ? "cut" : gs.includes("strength") && !mu ? "strength" : "";   // under 18 the target is maintenance (Fuel 24A.19), so the maintenance rules apply
 }
 const r4For = (w, g) => { const lib = libList(); return r4Week(w).filter(y => { const e = lib.find(v => v.name === y.plain); return e && pbGcred(e.cred, g) >= 1; }); };
 function sugOf(w, k) {
@@ -4365,7 +4385,7 @@ function viewProgress() {
     <div class="kpi"><div class="v">${esc(rv(w, RV.chg) || "–")}</div><div class="l">Change this week</div></div>
     <div class="kpi"><div class="v ${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "up" : "down") : ""}">${lastAvg != null && sw != null ? (lastAvg - sw >= 0 ? "+" : "") + (lastAvg - sw).toFixed(1) : "–"}</div><div class="l">Since start${sw != null ? ` (${sw} ${bwU()})` : ""}</div></div></div>
     ${(() => { const pr = bwProjection(avg, tIdx), bd = { lo: (v => v == null ? v : bwNum(v))(num(tgt("Target gain, low"))), hi: (v => v == null ? v : bwNum(v))(num(tgt("Target gain, high"))) }; return lineChart(pts, avg, pr, bd) + `<div class="hint">Dots = morning weigh-ins.${avg.length > 1 ? " The light red band runs from your lowest to your highest weigh-in over the last 7 days." : ""}${pr ? ` The dashed line is where you are heading at your current rate. Not a weigh-in.${bd.lo != null && bd.hi != null ? ` <span class="dyk" style="--k:color-mix(in srgb,var(--grn) 30%,var(--card))"></span> = your goal range at the target rate.` : ""}` : ""}${bd.lo < 0 ? ` Target loss from week 3: ${fmtKg(-num(tgt("Target gain, high")))}–${fmtKg(-num(tgt("Target gain, low")))} kg a week.` : ` Target gain from week 3: ${esc(tgt("Target gain, low"))}–${esc(tgt("Target gain, high"))} kg a week.`}`; })()}</div>
-    <div class="hint">${esc(tgt("Calorie advice"))}</div></section>`;
+    <div class="hint">${esc(calAdvice())}</div></section>`;
   S.weight = calmMode() ? "" : kgText(h); h = "";   // SG1
   // sets per region
   const vals = REGIONS.map((n, k) => [n, num(rv(w, k < 19 ? 24 + k : 68 + k - 19)) || 0]).filter(([, v], k) => k < 19 || v > 0);   // EQ5 regions (Weekly Review BQ:BU) show once they have sets
@@ -4948,7 +4968,7 @@ function lifeTags(y) {
   const kcalPrev = num(dval(Math.max(0, i - 1), "K")), tgtK = num(tgt("Calorie target, now"));
   if (sleep != null && sleep < 6) tags.push(["sleep", "Slept " + fmtKg(Math.round(sleep * 10) / 10) + " h"]);
   if (rec != null && rec < 34) tags.push(["red", "Red recovery " + rec + "%"]);
-  if (kcalPrev != null && tgtK != null && kcalPrev < tgtK - 300) tags.push(["deficit", "Deficit day"]);
+  if (kcalPrev != null && tgtK != null && kcalPrev < tgtK - 300 && !calmMode()) tags.push(["deficit", "Deficit day"]);   // Hide weight and calories hides calorie-based tags too
   const before = rows.filter(z => loggedSets(z) && tkey(z) < tkey(y)).sort((a, b) => tkey(b) - tkey(a))[0];
   if (before && dIndexOf(y) - dIndexOf(before) >= 7) tags.push(["comeback", "Comeback after " + (dIndexOf(y) - dIndexOf(before)) + " days"]);
   return tags;
@@ -5021,7 +5041,7 @@ function recFolds(recs) {
     return `<details class="recgrp"><summary><b>${esc(g)}</b><span class="sub">${es.length} exercise${es.length === 1 ? "" : "s"} · ${n} record${n === 1 ? "" : "s"}</span></summary><div class="plist">${es.map(recExBtn).join("")}</div></details>`; }).join("");
 }
 const recSearch = id => `<input type="search" class="search recq" data-recq="${id}" placeholder="Find an exercise" autocomplete="off" enterkeyhint="search" aria-label="Find an exercise">`;
-const recIntro = (recs) => { const ex = recByEx(recs).length; return `<p class="sub">${recs.length} record${recs.length === 1 ? "" : "s"} on ${ex} exercise${ex === 1 ? "" : "s"}. A record is a new best, or a best on a hard day (low sleep, red recovery, a deficit, a comeback).</p>`; };
+const recIntro = (recs) => { const ex = recByEx(recs).length; return `<p class="sub">${recs.length} record${recs.length === 1 ? "" : "s"} on ${ex} exercise${ex === 1 ? "" : "s"}. A record is a new best, or a best on a hard day (low sleep, red recovery, ${calmMode() ? "" : "a deficit, "}a comeback).</p>`; };
 function recCard() {
   if (recGym && !gymBy(recGym)) recGym = "";
   const recs = records(recGym), gc = gyms().length > 1 ? `<div class="chips sm recgyms" role="group" aria-label="Gym">${[["", "All gyms"], ...gyms().map(g => [g.id, g.name])].map(([v, l]) => `<button type="button" data-act="recgym" data-v="${esc(v)}" class="${recGym === v ? "on" : ""}">${esc(l)}</button>`).join("")}</div>` : "";
@@ -5333,8 +5353,8 @@ function viewMe() {
     <div class="f" data-k="name"><label for="pName">Name</label><input id="pName" type="text" class="txt" data-set="name" maxlength="60" autocomplete="name" value="${esc(settings.name)}"></div>
     <div class="f" data-k="height tall"><label for="pH">Height<span class="u">${settings.units?.h === "ftin" ? "ft and in" : "cm"}</span></label><input id="pH" inputmode="${settings.units?.h === "ftin" ? "text" : "numeric"}" data-set="height" value="${esc(hShow())}"></div>
     <div class="f" data-k="age years old birthday birth date"><label for="pAge">Birth date<span class="u">${ageNow() ? "age " + ageNow() : ""}</span></label><input id="pAge" type="date" data-set="dob" value="${esc(settings.dob || "")}" max="${isoOf(today0())}"></div>
-    ${calmMode() ? "" : `<div class="f wide" data-k="units weight kg lb pounds stone stones"><label>Weight unit<span class="u">Body weight on every page. Loads on Train stay in the unit of each machine.</span></label><div class="chips eq" style="--n:3">${[["kg", "kg"], ["lb", "lb"], ["st", "st and lb"]].map(([v, l]) => `<button type="button" data-act="wunit" data-v="${v}" class="${wUnit() === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
-    ${calmMode() ? "" : `<div class="f" data-k="bodyweight weight scale"><label for="pW">Weight today<span class="u">${wUnit() === "st" ? "st and lb" : bwU()} · goes in today's log</span></label><input id="pW" inputmode="${wUnit() === "st" ? "text" : "decimal"}" data-act="bwnow" value="${esc(bwIn(todayWeight()))}" placeholder="${esc(bwIn(bwNow()) || "–")}"></div>
+    ${calmMode() && !wtOpen() ? "" : `<div class="f wide" data-k="units weight kg lb pounds stone stones"><label>Weight unit<span class="u">Body weight on every page. Loads on Train stay in the unit of each machine.</span></label><div class="chips eq" style="--n:3">${[["kg", "kg"], ["lb", "lb"], ["st", "st and lb"]].map(([v, l]) => `<button type="button" data-act="wunit" data-v="${v}" class="${wUnit() === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
+    ${calmMode() && !wtOpen() ? "" : `<div class="f" data-k="bodyweight weight scale"><label for="pW">Weight today<span class="u">${wUnit() === "st" ? "st and lb" : bwU()} · goes in today's log</span></label><input id="pW" inputmode="${wUnit() === "st" ? "text" : "decimal"}" data-act="bwnow" value="${esc(bwIn(todayWeight()))}" placeholder="${esc(bwIn(bwNow()) || "–")}"></div>
     <div class="f" data-k="bodyweight weight average"><label>7-day average<span class="u">${wUnit() === "st" ? "st and lb" : bwU()}</span></label><div class="ro">${esc(wUnit() === "kg" ? (bwNow() || tgt("Current bodyweight") || "–") : (k => k == null ? "–" : bwTxt(k))(num(bwNow() || tgt("Current bodyweight"))))}</div></div>`}
     ${profileRows()}
     <div class="f wide" data-k="coach strictness careful standard push reps in reserve effort how hard"><label>How hard the coach pushes<span class="u">Careful plans 1 more rep in reserve on every set. Push plans 1 fewer, but heavy squat, bench and deadlift stay at 1 or more. The research shows Push adds at most a little muscle, no strength, and more tiredness. Auto picks from your first goal: ${STRICT[strictAuto()][0]} now.</span></label>${chipsRow("strict", [["", "Auto"], ["careful", "Careful"], ["std", "Standard"], ["push", "Push"]], settings.strict || "")}</div>
@@ -5343,10 +5363,10 @@ function viewMe() {
   h += meSec("targets", calmMode() ? "Protein, block start" : "Calories, macros, block start", `
     ${calmRow()}
     ${calmMode() ? `<div class="f" data-k="protein"><label>Protein<span class="u">g a day, from food.${u18() ? " " + TEEN_FOOD : ""}</span></label><div class="ro">${esc(tgt("Protein target") || "–")}</div></div>` : `<div class="f wide" data-k="calories macros auto worked out manual"><label>Calories and macros<span class="u">${auto ? "Worked out from your body, activity, training and goals. Changes when they change." : "You set calories. Protein and fat follow your body weight."}</span></label>${chipsRow("nutri", [["auto", "Work them out for me"], ["", "I set them"]], auto ? "auto" : "")}</div>
-    <div class="f wide" data-col="tcal" data-k="calories kcal diet"><label>Calories<span class="u">kcal a day · change when the advice says</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(tgt("Calorie advice"))}</div></div>
+    <div class="f wide" data-col="tcal" data-k="calories kcal diet"><label>Calories<span class="u">kcal a day · change when the advice says</span></label><div class="row"><button class="step" type="button" data-act="cal-" aria-label="Less">−</button><span class="ro" id="calV" style="flex:1">${esc(tgt("Calorie target, now") || "–")}</span><button class="step" type="button" data-act="cal+" aria-label="More">+</button></div><div class="fx">${esc(calAdvice())}</div></div>
     ${auto ? `<div class="f wide" data-k="fat share percent carbs more carbohydrate macros split"><label>Fat share<span class="u">Part of your calories from fat. Less fat means more carbs. 25% is the app's lowest setting. No study has shown a training gain from going lower.</span></label>${chipsRow("fatPct", [["", "Auto"], ["25", "25%"], ["30", "30%"], ["35", "35%"]], settings.fatPct || "")}</div>` : ""}
     <div class="g3" data-k="macros protein fat carbs carbohydrate"><div><span>Protein g</span><b>${esc(tgt("Protein target") || "–")}</b></div><div><span>Fat g</span><b>${esc(tgt("Fat target") || "–")}</b></div><div><span>Carbs g</span><b>${esc(tgt("Carbohydrate target") || "–")}</b></div></div>
-    ${np ? how([`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).${np.u18 ? " This formula is made for adults, and the research gives none for under-18s." : ""}`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training${np.cardio ? ` + ${np.cardio} kcal a day for the cardio you logged (28-day mean)` : ""} = maintenance about ${np.maint} kcal.`, (() => { const e = 0.15 * np.rmr * np.act[3], r = v => Math.round(v / 50) * 50; return `For one person the resting burn equations can be about 15% too high or too low. That puts your real maintenance between about ${r(np.maint - e)} and ${r(np.maint + e)} kcal.`; })(), np.teen ? `${TEEN_FOOD} Your target is ${np.kcal} kcal.` : `${np.race ? "Maintenance until your race on " + fmtDate(new Date(np.race + "T00:00:00")) + ": no deficit in the taper and race week, then back to your goal" : np.mw ? "Maintenance week until " + settings.maintWk.to + ", then back to your goal" : NGOAL[np.goal]}${np.adj ? ` (${np.adj > 0 ? "+" : ""}${Math.round(np.adj * 100)}%)` : ""}${num(settings.kcalAdj) ? `, ${settings.kcalAdj > 0 ? "+" : ""}${settings.kcalAdj} kcal from your own changes` : ""}${np.low ? ` would give ${np.want} kcal. The lowest target the app sets is ${np.kcal} kcal, so your target is ${np.kcal} kcal` : ""}.`, `Protein ${np.pPer} g per kg${np.u18 ? ", the top of the 1.2-1.6 g range for under-18s, from food" : ""}${np.adj < 0 ? ", higher while losing fat to keep muscle" : ""}${np.heavy ? " (worked out from the weight for BMI 27.5 at your height)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, "This is a start point. From week 3 the advice above checks it against your weight trend."], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
+    ${np ? how([`Resting burn ${np.rmr} kcal (${np.eq}${np.ageSet ? "" : ", age taken as 30 until you add it"}).${np.u18 ? " This formula is made for adults, and the research gives none for under-18s." : ""}`, `× ${np.act[3]} for ${np.act[1].toLowerCase()}, + ${np.train} kcal a day for training${np.cardio ? ` + ${np.cardio} kcal a day for the cardio you logged (28-day mean)` : ""}${np.seed14 ? ", raised to 1.4 × resting burn, the lowest start the research gives for people who train" : ""} = maintenance about ${np.maint} kcal.`, (() => { const e = 0.15 * np.rmr * np.act[3], r = v => Math.round(v / 50) * 50; return `For one person the resting burn equations can be about 15% too high or too low. That puts your real maintenance between about ${r(np.maint - e)} and ${r(np.maint + e)} kcal.`; })(), np.teen ? `${TEEN_FOOD} Your target is ${np.kcal} kcal.` : `${np.race ? "Maintenance until your race on " + fmtDate(new Date(np.race + "T00:00:00")) + ": no deficit in the taper and race week, then back to your goal" : np.mw ? "Maintenance week until " + settings.maintWk.to + ", then back to your goal" : ngoalTxt(np)}${num(settings.kcalAdj) ? `, ${settings.kcalAdj > 0 ? "+" : ""}${settings.kcalAdj} kcal from your own changes` : ""}${np.low ? ` would give ${np.want} kcal. The lowest target the app sets is ${np.kcal} kcal, so your target is ${np.kcal} kcal` : ""}.`, `Protein ${np.pPer} g per kg${np.u18 ? ", the top of the 1.2-1.6 g range for under-18s, from food" : ""}${np.adj < 0 ? ", higher while losing fat to keep muscle" : ""}${np.heavy ? " (worked out from the weight for BMI 27.5 at your height)" : ""}. Fat ${np.fPer} g per kg. Carbs fill the rest.`, "This is a start point. From week 3 the advice above checks it against your weight trend."], "How it is worked out") : (auto ? `<p class="sub">Add your height and weight in Profile to work these out.</p>` : "")}
     <div class="f" data-k="caffeine coffee pre workout"><label>Caffeine before training<span class="u">mg</span></label><div class="ro">${esc(tgt("Caffeine dose") || "–")}</div></div>`}
     <div class="f" data-k="block date monday week start"><label for="pStart">Week 1 start<span class="u">A Monday. Move it if you miss days.</span></label><input id="pStart" type="date" data-act="start" value="${esc(tgt("Week 1 start"))}"></div>`);
   h += meSec("look", `${esc(skin)} · ${esc((settings.theme || "auto")[0].toUpperCase() + (settings.theme || "auto").slice(1))}`, `
@@ -5869,7 +5889,7 @@ document.addEventListener("click", async ev => {
     if (k === "theme") themeFx(b, go); else go();
     return; }
   if ((act === "cal-" || act === "cal+") && nutriAuto()) {   // worked-out calories: keep the change as an offset, so it survives the next re-calculation
-    const n = nutriPlan(), a0 = kcalAdjOf(), lo = n ? Math.max(-KADJ, Math.ceil((n.floor - n.base) / 50) * 50) : -KADJ;
+    const n = nutriPlan(), a0 = kcalAdjOf(), lo = n ? Math.max(-KADJ, Math.ceil((n.floor - n.base - 1) / 50) * 50) : -KADJ;
     const a = act === "cal+" ? Math.min(KADJ, Math.max(a0, lo) + 50) : a0 <= lo ? a0 : Math.max(lo, a0 - 50);   // lo: the lowest offset that still moves the target
     if (a === a0) { nope(b); return; }
     settings.kcalAdj = a; saveSettings(); nutriApply(); render(); return;
@@ -7225,7 +7245,7 @@ function prioRow() {
     ${dirty ? `<p class="sub">Saving changes the 3 review groups in your sheet's Weekly Review tab to ${list.slice(0, 3).join(", ")}, with 2 anchor lifts each from your own plan.</p><div class="chips eq" style="--n:2"><button type="button" data-act="priosave" class="on">Save ranking</button><button type="button" data-act="priocancel">Cancel</button></div>` : ""}</div>`;
 }
 /* Me › Calories, macros, block start: the teen-protection switch (calmMode). Under 18 it starts on. */
-const calmRow = () => `<div class="f wide" data-k="hide weight calories ed safe eating disorder teen under 18 body image"><label>Hide weight and calories<span class="u">Hides body weight, calories, carbs, fat, hunger, caffeine and creatine everywhere in the app. Protein and your training stay. ${u18() ? "On by default under 18." : "Off by default."} If food or body weight worries you, Beat can help: <a href="https://www.beateatingdisorders.org.uk" target="_blank" rel="noopener">beateatingdisorders.org.uk</a>.</span></label>${chipsRow("calm", [["on", "On"], ["off", "Off"]], calmMode() ? "on" : "off")}</div>`;
+const calmRow = () => `<div class="f wide" data-k="hide weight calories ed safe eating disorder teen under 18 body image"><label>Hide weight and calories<span class="u">Hides body weight, calories, carbs, fat, hunger, caffeine and creatine everywhere in the app. Protein and your training stay. ${u18() ? "On by default under 18." : planHold === "bmi" ? "On by default, set from your height, weight and goals." : "Off by default."} If food or body weight worries you, Beat can help: <a href="https://www.beateatingdisorders.org.uk" target="_blank" rel="noopener">beateatingdisorders.org.uk</a>.</span></label>${chipsRow("calm", [["on", "On"], ["off", "Off"]], calmMode() ? "on" : "off")}</div>`;
 function profileRows() {
   const gs = settings.goals || [];
   return `<div class="f wide" data-k="gender sex male female"><label>Gender<span class="u">Sets the body map and standards below.</span></label><div class="chips" data-set="gender">${GENDERS.map(([v, l]) => `<button type="button" data-v="${v}" class="${settings.gender === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
@@ -8193,7 +8213,7 @@ const obpLoad = () => obpApi ? Promise.resolve(true) : new Promise(res => {
   const s = document.createElement("script"); s.src = "obpc.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_OBPC_V)) { s.remove(); return res(false); } try {
     obpApi = window.GN_OBPC({ get ob() { return ob; }, get obInstall() { return obInstall; }, set obInstall(v) { obInstall = v; }, get reduceMotion() { return reduceMotion; },
-      $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, hasText, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3,
+      $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, hasText, GENDERS, GOALS, GUARD_TEXT, NGOAL, ngoalTxt, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3,
       applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx, ageAt, isoOf, DOB_WHY });
     res(true); } catch (e) { res(false); } };
   s.onerror = () => res(false); document.head.append(s); });
