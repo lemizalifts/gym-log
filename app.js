@@ -2067,7 +2067,8 @@ function sessionsOf(x, before = true) {
    R4 = R3 on the same exercise in 2 sessions in a row: the lift goes to the weekly review. A good set never adds load. */
 const dnum = y => y.week === 0 ? (DAYI[y.day] ?? 0) - 4 : (y.week - 1) * 7 + (DAYI[y.day] ?? 0);
 function firstSet(y) {
-  const z = y.s.find(q => q.reps !== "" && !q.v); if (!z || setBad(y, z)) return null;   // an impossible set is no first set (Progress hunt)
+  const k = y.s.findIndex(q => q.reps !== "" && !q.v); if (k < 0 || setBad(y, y.s[k])) return null;   // an impossible set is no first set (Progress hunt)
+  y = saneRow(y); const z = y.s[k];
   const r = num(z.reps), q = z.rir === "" ? rirT(y.rirBase ?? y.rir) : num(z.rir), w = sLoad(y, z);
   if (r == null || q == null || !w || r > 12 || q >= 4) return null;
   return { r, q, w, e: w * (1 + (r + q) / 30) };
@@ -3384,29 +3385,47 @@ const sideStr = x => x.s.some(z => z.side) ? x.s.map(z => z.side || "").join(","
 const varStr = x => x.s.some(z => z.v && z.reps !== "") ? x.s.map(z => z.reps !== "" && z.v || "").join(",") : "";
 const setLoads = x => x.s.map(z => z.reps === "" ? "" : (z.load || x.load));
 const sLoad = (x, z) => num(z.load) ?? num(x.load);
-/* Progress hunt 22 Dec: a set no one can lift (9999 kg x 1000 reps, a negative or unreadable load such as "1e308", "1,000" or
-   "Infinity") stays in the sheet and on Train, but scores, bests, records, totals, charts and the coach leave it out, and
-   Strength names it so the person can fix it. Limits: 100 reps, 1500 kg after the machine's ratio (no lift record is near it). */
-const SANE_REPS = 100, SANE_KG = 1500;
+/* Progress hunt 22 Dec: a set no one can lift (9999 kg x 1000 reps, a negative load, "1e308", "Infinity", or "1,000", which reads as 1 kg)
+   stays in the sheet and on Train, but scores, bests, records, totals, charts and the coach leave it out, and Strength names it
+   so the person can fix it. Honest notes are not faults (checker, 22 Dec): "BW", "Bar" or "Pin 8" loses only its kg and keeps its reps, and a
+   hold, carry or skip logged in seconds, metres or turns gets a far higher limit. */
+const SANE_KG = 1500, TIMED = /\bplanks?\b|side bridge|wall.?sit|\b[lv].?sit\b|\bholds?\b|\bcarr(y|ies)\b|\bwalks?\b|\bsleds?\b|\bprowler\b|\byoke\b|\bhangs?\b(?!\s+(power|muscle|squat|clean|snatch|high|pull))|isometric|jump.?rope|skipping/i;
+// reps as typed: "60s", "8 reps" and "1:30" are read; "8+2" (rest-pause) and "8-10" count the first number, the reps done in one go. null = not a count
+function repsOf(v) {
+  const t = String(v ?? "").trim(); let m;
+  if ((m = /^(\d{1,2}):([0-5]\d)$/.exec(t))) return m[1] * 60 + +m[2];
+  if ((m = /^(\d{1,2})\s*(m|mins?|minutes?)$/i.exec(t))) return m[1] * 60;
+  m = /^(\d{1,5})([.,]\d+)?\s*(s|secs?|seconds?|reps?|x)?\.?$/i.exec(t) || /^(\d{1,3})\s*[+/–-]\s*\d{1,3}$/.exec(t); return m ? +m[1] : null;
+}
+// a typed load: "bad" = an impossible or misread number, "none" = words, or a number that is not the whole weight (pin 8, 20/side, 2x20), "kg" = num() reads it right
+function loadKind(t) {
+  if (/^[+-]?inf(inity)?$|^nan$|^[+-]?[\d.]+e[+-]?\d+$/i.test(t) || /^[£$€]?\s*-/.test(t) || /^\d{1,3}(,\d{3})+$/.test(t)) return "bad";
+  const bw = /^(bw|body.?weight)\s*/i.exec(t), r = bw ? t.slice(bw[0].length) : t, n = r.match(/\d+([.,]\d*)?|[.,]\d+/g) || [];
+  return n.length !== 1 || (bw && !/^\+/.test(r)) || /\b(pins?|level|setting|hole|plates?)\b|side/i.test(r) ? "none" : "kg";
+}
+const loadOf = (y, z) => String(z.load !== "" && z.load != null ? z.load : y.load ?? "").trim();
 function setBad(y, z) {
   if (z.reps === "") return "";
-  if (!/^\d{1,3}$/.test(String(z.reps).trim()) || +z.reps > SANE_REPS) return "reps";
-  const t = String(z.load !== "" && z.load != null ? z.load : y.load ?? "").trim(); if (t === "") return "";
-  if (!/^[£$€]?\s*(\d+([.,]\d*)?|[.,]\d+)\s*(kg|kgs|lb|lbs)?$/i.test(t) || /^\d{1,3},\d{3}$/.test(t)) return "load";
-  const w = trueLoad(y, num(t)); return w != null && w > SANE_KG ? "load" : "";
+  const t = loadOf(y, z), k = t === "" ? "none" : loadKind(t), r = repsOf(z.reps); if (k === "bad") return "load";
+  const w = k === "kg" ? trueLoad(y, num(t)) : null; if (w != null && w > SANE_KG) return "load";
+  return r == null || r > (TIMED.test(y.plain) ? 3600 : w > 50 ? 100 : 500) ? "reps" : "";   // 120 push-ups or light swings are real; 120 reps over 50 kg is a typo
 }
-function saneRow(y) {   // the same row, or a copy with the impossible sets blanked (y._real points back at the row)
-  let out = y; const bad = y.s.map(z => setBad(y, z));
-  if (bad.some(Boolean)) { const s = y.s.map((z, k) => bad[k] ? Object.assign({}, z, { reps: "", load: "" }) : z), ok = s.find(z => z.reps !== "");
-    out = Object.assign({}, y, { s, load: setBad(y, { reps: "1", load: y.load }) ? (ok ? (num(ok.load) != null ? ok.load : "") : "") : y.load, _real: y._real || y, _bad: bad }); }
-  return out;
+function saneRow(y) {   // the same row, or a copy with the impossible sets blanked and odd notes read as plain numbers (y._real points back at the row)
+  const noKg = t => num(t) != null && loadKind(t) === "none";   // "Pin 8": num() would read 8 kg. "BW" is no number, so it can stay
+  const own = String(y.load ?? "").trim(), ownBad = !!setBad(y, { reps: "1", load: own }) || noKg(own);
+  const odd = z => z.reps !== "" && (setBad(y, z) || String(repsOf(z.reps)) !== String(z.reps) || noKg(loadOf(y, z)));
+  if (!ownBad && !y.s.some(odd)) return y;
+  // in the copy each set carries its own load, so a set that lost its kg does not take the row's
+  const s = y.s.map(z => z.reps === "" ? z : setBad(y, z) ? Object.assign({}, z, { reps: "", load: "" }) : Object.assign({}, z, { reps: String(repsOf(z.reps)), load: noKg(loadOf(y, z)) ? "" : loadOf(y, z) }));
+  const done = s.filter(z => z.reps !== ""), ok = done.find(z => num(z.load) != null);
+  return Object.assign({}, y, { s, load: done.some(z => z.load === "") ? "" : ownBad ? (ok ? ok.load : "") : y.load, _real: y._real || y });
 }
 const badSets = () => hrows.concat(rows).map(y => y._real || y).flatMap(y => y.s.map((z, k) => setBad(y, z) ? { y, z, k } : null).filter(Boolean));
 function badCard() {   // Strength: which sets were left out, and where to fix them
   const B = badSets().sort((a, b) => tkey(b.y) - tkey(a.y) || a.k - b.k); if (!B.length) return "";   // newest first
   const wk = y => y.arch ? `Block ${y.arch} week ${y.bw}` : y.week === 0 ? "Intro" : "Week " + y.week;
   const one = b => { const t = String(b.z.load !== "" ? b.z.load : b.y.load ?? "").trim(); return `${esc(nice(b.y.plain))}, ${wk(b.y)}, set ${b.k + 1}: ${esc(t.slice(0, 20) || "no load")}${/^[\d.]+$/.test(t) ? " kg" : ""} × ${esc(String(b.z.reps).slice(0, 8))}`; };
-  return `<section class="card badsets" role="note"><h2>${B.length} ${B.length === 1 ? "set is" : "sets are"} left out</h2><p class="sub">Your scores, bests, records, totals and the coach leave out a set with more than ${SANE_REPS} reps, more than ${fmtKg(SANE_KG)} kg, or a load that is not a number from 0 up. Fix ${B.length === 1 ? "it" : "them"} on Train or in the Log tab of your sheet.</p><ul class="sub">${B.slice(0, 5).map(b => `<li>${one(b)}</li>`).join("")}</ul>${B.length > 5 ? `<p class="sub">And ${B.length - 5} more.</p>` : ""}</section>`;
+  return `<section class="card badsets" role="note"><h2>${B.length} ${B.length === 1 ? "set is" : "sets are"} left out</h2><p class="sub">Your scores, bests, records, totals and the coach leave out a set no one can lift, such as 1,000 reps, more than ${fmtKg(SANE_KG)} kg or a load under 0. Fix ${B.length === 1 ? "it" : "them"} on Train or in the Log tab of your sheet.</p><ul class="sub">${B.slice(0, 5).map(b => `<li>${one(b)}</li>`).join("")}</ul>${B.length > 5 ? `<p class="sub">And ${B.length - 5} more.</p>` : ""}</section>`;
 }
 const nowStamp = () => { const d = new Date(); return isoDay(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 /* BS92 (17 Dec): phone and PC on the same row. Before a set is written, read the row from the sheet. A set that the
