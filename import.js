@@ -1,10 +1,10 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (impApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_IMPORT_V = "1.283.13";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_IMPORT_V = "1.284.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_IMPORT = G_ => {
 "use strict";
-const { $, CFG, D0, DAYI, F, HEAD_ROWS, MON, REPS, SCI, SS, WDAYS, api, colName, dateForIndex, dayOff, dval, enqueue, esc, formFeedback, getRanges, guessGroup, isoOf, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parseCSV, planFromTabs, qClear, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, textSafe, today0 } = G_;
+const { $, CFG, D0, DAYI, F, HEAD_ROWS, MON, REPS, SCI, SS, WDAYS, api, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, formFeedback, getRanges, guessGroup, isoOf, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parseCSV, planFromTabs, qClear, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, textSafe, today0 } = G_;
 /* ================= Whoop import (zip from Whoop's data export) ================= */
 function loadFflate() { return window.fflate ? Promise.resolve(window.fflate) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "vendor/fflate.min.js"; sc.onload = () => ok(window.fflate); sc.onerror = no; document.head.append(sc); }); }
 const dOnly = ts => String(ts).slice(0, 10), hm = ts => String(ts).slice(11, 16), h2 = m => m === "" || m == null ? "" : String(Math.round(+m / 60 * 100) / 100);
@@ -312,7 +312,9 @@ async function importHistory(file) {
     const cl = histClean(res.rows), left = cl.dropped ? ` ${cl.dropped} row${cl.dropped > 1 ? "s" : ""} with a date or number that cannot be real ${cl.dropped > 1 ? "were" : "was"} left out.` : "";
     if (!cl.rows.length) return say("No sets found in that file." + left);
     G_.histLast = { rows: cl.rows, source: res.source };
-    say(await saveHistory(cl.rows, res.source, say) + left);
+    let saved; try { saved = await saveHistory(cl.rows, res.source, say); }
+    catch (e) { return say(errSay(e && e.code ? e : { code: "http" }, "The file is fine, but the sets were not saved to your sheet. Sets that did save are not added twice.")); }   // a failed save is not a bad file
+    say(saved + left);
   } catch (e) { say(e && e.code === "toobig" ? TOOBIG : e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read that file. Save it as .xlsx or CSV and try again."); }
   finally { if (G_.histLast && G_.route === "me") render(); }
 }
@@ -457,7 +459,7 @@ async function importOwnTabs() {
     const tail = (plans.length ? ` Plan tab${plans.length > 1 ? "s" : ""} kept for your plan: ${plans.join(", ")}.` : "") + (skipped.length ? ` Not training tabs: ${skipped.join(", ")}.` : "");
     if (!all.length) return say(plans.length ? tail.trim() + " Tap Use my plan to see it." : "No dated sets found." + tail);   // a plan file is not a log with nothing in it
     say((await saveHistory(all, "Your sheet", say)) + tail);
-  } catch (e) { say(e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read your sheet: " + ((e && (e.msg || e.message)) || "error") + "."); }
+  } catch (e) { say(errSay(e, "Could not read your sheet.")); }
 }
 // header row = the row in the first 15 with the most known column names (at least 2); null when there is none
 function tabScan(v) {
