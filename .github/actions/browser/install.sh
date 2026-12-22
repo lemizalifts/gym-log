@@ -8,8 +8,14 @@ LIMIT=${LIMIT:-300}; DEBS=${DEBS:-$HOME/.cache/apt-debs}
 try() {
   timeout -k 15 "$LIMIT" "$@" && return 0
   echo "::warning::'$*' failed or took over $LIMIT s; trying once more"
-  # a stopped apt can leave a package half set up
-  if [ -n "${CI:-}" ]; then sudo dpkg --configure -a || true; fi
+  # timeout runs as the runner user and cannot stop apt, which runs as root: stop it here, or the second try waits on
+  # its lock. apt keeps what it fetched (partial/) and goes on from there. A stopped apt can leave a package half set up.
+  if [ -n "${CI:-}" ]; then
+    sudo pkill -x apt-get || true
+    for _ in 1 2 3 4 5 6; do pgrep -x apt-get > /dev/null || break; sleep 5; done
+    sudo pkill -9 -x apt-get || true
+    sudo dpkg --configure -a || true
+  fi
   timeout -k 15 "$LIMIT" "$@"
 }
 if [ -n "${CI:-}" ]; then
@@ -20,4 +26,4 @@ fi
 try npm install --no-save --no-package-lock $PACKAGES || exit 1
 try npx playwright install --with-deps chromium || exit 1
 # the cache step reads the folder as the runner user; apt wrote it as root
-if [ -n "${CI:-}" ]; then sudo chmod -R a+rX "$DEBS" || true; sudo rm -rf "$DEBS/partial" "$DEBS/lock" || true; fi
+if [ -n "${CI:-}" ]; then sudo rm -rf "$DEBS/partial" "$DEBS/lock" || true; sudo chmod -R a+rX "$DEBS" || true; fi
