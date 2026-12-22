@@ -2657,9 +2657,21 @@ const rirOf = (z, t) => { const n = z.rir === "" ? null : num(z.rir); return n =
 /* A load far above the session before (the Train page's own "Are you sure?" limit: 1.5 times and 20 more) is most likely a typo
    that was saved anyway. The coach then works from the session before, until a second session at the new load shows it was real. */
 const loadTypo = (a, b) => a != null && b != null && b > 0 && a > b * 1.5 && a - b >= 20;   // only a jump up: a lower load may be on purpose (injury, reset), and holding the old heavy load would be unsafe
+/* The same for ONE set's own load cell (60 typed as 600): the coach followed it and asked for 622.5 kg. A set load counts at
+   the middle load of the session's sets when all of these are true: it is over 5 times that middle load and 20 more; it is the
+   only such set (20, 20, 20, 110, 110 are real heavy sets); and no set in the 3 sessions before comes near it (a squat at 140
+   after a warm-up set of 20 is real when the weeks before show 140). With no session before, only a slipped decimal counts:
+   8 to 12.5 times the middle load, so a first session of 20, 20, 140 stays as logged. The row load is left out of the middle
+   (it repeats set 1). Not caught: the same typo two sessions in a row, and loads under about 2.3 kg. */
+const cLoad = (p, z) => { const w = sLoad(p, z); if (w == null || assistK(p) || bwLift(p)) return w;
+  const all = p.s.filter(v => v.reps !== "").map(v => sLoad(p, v)).filter(v => v > 0).sort((a, b) => a - b), mid = all[Math.floor((all.length - 1) / 2)];
+  if (!(mid > 0 && w > mid * 5 && w - mid >= 20 && all.filter(v => v > mid * 5).length === 1)) return w;
+  const was = sessionsOf(p).slice(0, 3);
+  if (!was.length) return w >= mid * 8 && w <= mid * 12.5 ? mid : w;
+  return was.some(y => y.s.some(v => v.reps !== "" && sLoad(y, v) >= w / 1.5)) ? w : mid; };
 function capOf(p, t, B = 0) {
   const L = num(p.load), K = assistK(p), ew = w => K ? Math.max(0.5, K - w) : w + B;
-  const sets = p.s.filter(z => repsOf(z) > 0 && (p._real || !z.v)).map(z => ({ r: repsOf(z), q: effQ(rirOf(z, t)), w: sLoad(p, z) ?? L }));   // 0 reps shows no strength at that load (see missOf)
+  const sets = p.s.filter(z => repsOf(z) > 0 && (p._real || !z.v)).map(z => ({ r: repsOf(z), q: effQ(rirOf(z, t)), w: cLoad(p, z) ?? L }));   // 0 reps shows no strength at that load (see missOf)
   if (!sets.length) return { cap: 0, sets, Lw: L };
   return { cap: Math.max(...sets.map((z, k) => ew(z.w) * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k))), sets, vl: sets.reduce((a, z) => a + ew(z.w) * z.r, 0),
     Lw: K ? sets.reduce((a, z) => Math.min(a, z.w), Infinity) : sets.reduce((a, z) => Math.max(a, z.w), 0) || L };   // Lw = the hardest load of last time
@@ -2671,7 +2683,7 @@ function capOf(p, t, B = 0) {
    lightest load that gave 0 reps (0 = none), floor = the best estimate below it. */
 function missOf(p, lo, t, ew) {
   lo = Math.min(lo, range(p.reps)[0] || lo);
-  const L = p.s.filter(z => z.reps !== "" && (!z.v || (z.v === "str" && +z.reps === 0))).map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, e: ew(sLoad(p, z) ?? num(p.load)) })).filter(z => z.e > 0).sort((a, b) => a.e - b.e);   // no load and no body weight: nothing to take off
+  const L = p.s.filter(z => z.reps !== "" && (!z.v || (z.v === "str" && +z.reps === 0))).map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, e: ew(cLoad(p, z) ?? num(p.load)) })).filter(z => z.e > 0).sort((a, b) => a.e - b.e);   // no load and no body weight: nothing to take off
   for (const z of L) {
     const up = L.filter(y => y.e >= z.e), s = Math.max(...up.map(y => y.r ? y.r + y.q : 0));
     if (z.r === 0 ? up.some(y => y.e > z.e && y.r > 0) : s >= lo || up.some(y => y.r && y.q >= 4)) continue;   // a heavier set went up, or 4+ in reserve: not a failed load
@@ -2709,7 +2721,7 @@ function coach(x) {
   if (typo) p = ses[1];
   const L = num(p.load), st = stepFor(x, L);
   if (L > 2000) return { none: true, reps: lo, hi, t };   // 2147483648 kg from a pasted cell is no base for a load
-  const sets = p.s.filter(z => repsOf(z) != null && !z.v).map(z => ({ r: repsOf(z), q: rirOf(z, t), w: sLoad(p, z) ?? L }));
+  const sets = p.s.filter(z => repsOf(z) != null && !z.v).map(z => ({ r: repsOf(z), q: rirOf(z, t), w: cLoad(p, z) ?? L }));
   const B = !assistK(x) && bwLift(x) ? bwNow() || bwAt() : 0, bw0 = B > 0 && !(L > 0), K = assistK(x), ew = w => K ? K - w : w + B, miss = missOf(p, lo, t, ew);
   if (!sets.length) return { none: true, reps: lo, hi, t, miss: !!miss };
   if (isDlRow(x)) {   // the hardest load that went up; with none, about 10% under the failed one
@@ -2745,7 +2757,7 @@ function coach(x) {
   for (const y of full.slice(1, 3)) {
     const m = missOf(y, 1, t, ew);
     if (m && m.e > best) lim = Math.min(lim, Math.max(best, m.e * 0.95));
-    best = Math.max(best, ...y.s.filter(z => +z.reps > 0).map(z => ew(sLoad(y, z) ?? num(y.load))));
+    best = Math.max(best, ...y.s.filter(z => +z.reps > 0).map(z => ew(cLoad(y, z) ?? num(y.load))));
   }
   const Lw = K ? Math.min(...sets.map(z => z.w)) : Math.max(...sets.map(z => z.w)) || L;   // the hardest load of last time, failed or not
   const pain = /\bP([4-9]|10)\b/.test(p0.flag || "");
