@@ -1477,7 +1477,7 @@ const MIC_HELP = /iPhone|iPad|iPod/.test(navigator.userAgent)
   ? "The microphone is blocked. On iPhone: Settings > Apps > Safari > Microphone > Ask, then open the app again. Or type your note."
   : "The microphone is blocked. Tap the lock or settings icon next to the web address, allow Microphone, then try again. Or type your note.";
 function fbMicOff(mic) { if (!mic) return; mic.classList.remove("on"); mic.setAttribute("aria-pressed", "false"); }
-function fbStop() { if (fbRec) { fbRec.onresult = null; try { fbRec.stop(); } catch (_) {} } }   // the last result after Send must not write the draft back
+function fbStop() { const r = fbRec; if (r) { r.onresult = null; try { r.stop(); } catch (_) {} r.onend(); } }   // the last result after Send must not write the draft back; onend runs here because a phone that cut the mic in the background may never send it, and the mic then stayed on "Listening"
 function fbListen(el) {
   const SR = fbSR(), mic = el.querySelector("[data-a=fbmic]"), say = el.querySelector(".fbsay") || {}, box = $("fbtext"); if (!SR || !mic) return;
   if (fbRec) return fbStop();
@@ -1488,12 +1488,12 @@ function fbListen(el) {
     let mid = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t.trim() + " "; else mid += t; }
     box.value = (base + fin + mid).replace(/\s+/g, " ").trimStart(); shown = box.value; ls.set("gl.fbdraft", box.value); el.dataset.spoke = "1"; };
   // after "Don't allow": stop the pulse, say where to turn the mic on
-  r.onerror = e => { const blocked = e.error === "not-allowed" || e.error === "service-not-allowed";
+  r.onerror = e => { if (fbRec && fbRec !== r) return; const blocked = e.error === "not-allowed" || e.error === "service-not-allowed";
     if (blocked) ls.set("gl.micDenied", 1);
     say.textContent = blocked ? MIC_HELP : e.error === "aborted" || e.error === "audio-capture" ? `The microphone stopped, for example for a call. Your text is kept. ${tapWord(1)} the mic to go on.` : e.error === "no-speech" ? `No speech heard. ${tapWord(1)} the mic and try again.` : "Speech did not work here. Type your note, or use the mic on your keyboard.";
     fbMicOff(mic); fbRec = null; };
   r.onaudiostart = () => ls.del("gl.micDenied");
-  r.onend = () => { fbRec = null; fbMicOff(mic); mic.setAttribute("aria-label", box.value.trim() ? "Speak more" : "Speak your note");
+  r.onend = () => { if (fbRec && fbRec !== r) return; fbRec = null; fbMicOff(mic); mic.setAttribute("aria-label", box.value.trim() ? "Speak more" : "Speak your note");
     if (box.value.trim() && !/blocked|did not work|No speech|stopped/.test(say.textContent)) say.textContent = `Check the text, then ${tapWord()} Send. You can edit it.`; };
   try { r.start(); } catch (_) { r.onend(); }
 }
