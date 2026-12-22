@@ -4510,7 +4510,7 @@ function weekTally(w) {
   return { n, done };
 }
 function streaks() {
-  const p = planFor(today0()), mw = maxWeek(), cw = p ? (p.pre ? 0 : p.week) : mw, last = Math.min(cw, mw); let weeks = 0, best = 0;
+  const p = planFor(today0()), mw = maxWeek(), cw = p ? (p.pre ? 0 : p.week) : mw + 1, last = Math.min(cw, mw); let weeks = 0, best = 0;
   for (let w = 1; w <= last; w++) { const t = weekTally(w); if (!t.n) continue;
     if (t.done >= t.n) { weeks++; best = Math.max(best, weeks); } else if (w !== cw) weeks = 0; }
   const sessions = new Set(rows.filter(loggedSets).map(x => x.week + "|" + x.day)).size;
@@ -4579,7 +4579,7 @@ function badgeShow() {
    green uncommon, blue rare, purple epic, gold legendary, red mythic. Once earned, a badge stays earned (gl.badgesSeen). */
 const RARITY = ["#A29D93", "#3CCB5A", "#3B8CFF", "#A45CFF", "#FFC23D", "#FF3B4E"], RARITY_N = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic"];
 function badges() {
-  const done = rows.filter(loggedSets), sessions = new Set(done.map(x => x.week + "|" + x.day)).size, recs = records(), st = streaks();
+  const done = rows.filter(loggedSets), sessions = new Set(done.map(x => x.week + "|" + x.day)).size, recs = records();
   const bests = recs.filter(r => r.kind === "best").length, hard = rows.reduce((a, x) => a + (num(x.hard) || 0), 0);
   const fullW = w => ["D1","D2","D3","D4","D5","D6"].filter(d => dayRows(w, d).length).every(d => dayRows(w, d).every(x => loggedSets(x) > 0 && loggedSets(x) >= x.sets)) && dayRows(w, "D1").length > 0;
   let run = 0, bestRun = 0; for (let w = 1; w <= 9; w++) { run = fullW(w) ? run + 1 : 0; bestRun = Math.max(bestRun, run); }
@@ -8320,7 +8320,7 @@ function lifeFacts(rs) {
     if (a > 0 && b > a && (!ago || b - a > ago.b - ago.a)) ago = { x, a, b }; }
   // weeks on target in a row (weekTally: ill days leave the target), this week counting once all its sessions so far are done; none under 18 or in calm mode
   let streak = 0; if (!runOff()) { const ds = [...new Set(rows.filter(y => y.week === r0.week).map(y => y.day))].filter(d => dIndexOf({ week: r0.week, day: d }) <= me);
-    if (ds.length && ds.every(d => dayDone(r0.week, d))) { streak = 1; for (let w = r0.week - 1; w >= 1; w--) { const t = weekTally(w); if (!t.n) continue; if (t.done < t.n) break; streak++; } } }
+    if (ds.length && ds.every(d => dayRows(r0.week, d).some(loggedSets) || illDay(dIndexOf({ week: r0.week, day: d })) || (settings.rvMiss || {})[r0.week + "|" + d] === "ill")) { streak = 1; for (let w = r0.week - 1; w >= 1; w--) { const t = weekTally(w); if (!t.n) continue; if (t.done < t.n) break; streak++; } } }
   // start time against the last 30 days of timed sessions
   const st0 = (sess[k0] || {}).start, others = Object.entries(sess).filter(([k, m]) => k !== k0 && m && m.start && st0 && st0 - m.start > 0 && st0 - m.start < 30 * 864e5).map(([, m]) => m.start);
   const tod = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };

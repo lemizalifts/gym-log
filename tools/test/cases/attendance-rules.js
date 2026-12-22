@@ -49,5 +49,12 @@ const txt = h => h.ev(`document.getElementById("view").innerText`);
   const c5 = await h.ev(`(document.querySelector('[data-ri="5"]') || {}).innerText || ""`);
   check('RI5: "5 of 6 planned sessions done", the open day keeps its chips, no "missed"', /5 of 6 planned sessions done/.test(c5) && /Wed ·/.test(c5) && /Not well/.test(c5) && !/missed/i.test(c5), c5.slice(0, 200));
   const red = await h.ev(`[...document.querySelectorAll('[data-ri="5"] .riweek span')].some(e => getComputedStyle(e).color === getComputedStyle(document.documentElement).getPropertyValue("--red").trim())`);
-  check("RI5: no red on the week strip", !red); await h.browser.close();
+  check("RI5: no red on the week strip", !red);
+  await h.page.click('[data-ri="5"] [data-rimiss][data-v="busy"]'); await h.page.waitForTimeout(300);
+  const chip = await h.ev(`(() => { const b = document.querySelector('[data-ri="5"] .richips button.on'), red = getComputedStyle(document.documentElement).getPropertyValue("--red").trim(), t = document.createElement("i"); t.style.color = red; document.body.append(t); const rc = getComputedStyle(t).color; t.remove(); return !!b && getComputedStyle(b).borderTopColor !== rc; })()`);
+  check("RI5: a picked reason chip is not red", chip); await h.browser.close();
+
+  // after the plan ends, an unfinished last week ends the run (it is no longer in progress)
+  h = await open({ now: "2027-08-01T09:00:00", token: true, mut: done([1, 2, 3, 4, 5, 6, 7, 8]) });
+  s = await h.ev(`streaks()`); check("plan over, week 9 not done: the run is 0, the best run 8 is kept", s.weeks === 0 && s.best === 8, s); await h.browser.close();
 })();
