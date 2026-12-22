@@ -1,0 +1,1 @@
+The app now uses one name for each thing: body weight for your weight, estimated max for your best lift estimate, and best instead of PB.
