@@ -8,6 +8,16 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nice = s => String(s ?? "").replace(/ deg\)/g, "°)").replace(/ - /g, " – ");
 const num = v => { const n = parseFloat(String(v ?? "").replace(",", ".").replace(/[^\d.\-]/g, "")); return isFinite(n) ? n : null; };
+/* Hunt 22 Dec (codes U1 U2 C4 T1 T60): a typed amount must be a number in its own form, or the form asks again. "1:30" and
+   "1h 30" are 90 minutes (num read 130); "8.5k" steps are 8,500 (num read 85); "12 000", "12,000" and "12.000" are 12,000;
+   words, "-5", a letter O or l give null. plainText drops invisible and direction characters, piles of accents (Zalgo) and
+   "none" or "N/A" typed into an optional box. */
+const minsIn = v => { const s = String(v ?? "").trim().toLowerCase().replace(/\s*(m|min|mins|minutes)$/, ""), hm = s.match(/^(\d{1,2})\s*(?::|h|hr|hrs|hours?)\s*(\d{1,2})?$/);
+  if (hm) return +(hm[2] || 0) < 60 ? +hm[1] * 60 + +(hm[2] || 0) : null; return /^\d+([.,]\d+)?$/.test(s) ? Math.round(parseFloat(s.replace(",", "."))) : null; };
+const stepsIn = v => { const s = String(v ?? "").trim().toLowerCase().replace(/\s*steps?$/, ""), k = s.match(/^(\d+(?:[.,]\d+)?)\s*k$/);
+  return /^\d{1,3}([ ,.]\d{3})+$/.test(s) ? +s.replace(/\D/g, "") : /^\d+$/.test(s) ? +s : k ? Math.round(parseFloat(k[1].replace(",", ".")) * 1000) : null; };
+const plainText = v => { const s = String(v ?? "").replace(/[\u0000-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").replace(/(\p{M}{2})\p{M}+/gu, "$1").replace(/\s+/g, " ").trim();
+  return /^(none|n\/?a|nil|nothing|-+|\.+|\?+)$/i.test(s) ? "" : s; };
 /* BS73 practice session: while PRACTICE is on, every write goes to an in-memory layer (PRAC) and nothing reaches the
    phone's storage or the sheet. Ending practice (or reloading the app) drops the layer, so the real data is untouched. */
 let PRACTICE = false; const PRAC = new Map(), PRAC_KEEP = new Set(["gl.auth", "gl.signedIn", "gl.authErr", "gl.practiceAsked"]);
@@ -10416,7 +10426,7 @@ let ttFail = 0;   // time of the last failed tt.js load: shows a message, and st
 const ttWait = () => `<section class="card"><p class="sub">${ttFail ? "This screen could not load. Check your connection, then open it again." : "Loading…"}</p></section>`;
 const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
   s.onload = () => { try { ttApi = window.GN_TT({ $, esc, num, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
-    ls, sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
+    ls, minsIn, plainText, sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
     vrows, trueLoad, sLoad, setE1, effQ, e1Kind, cardioOn: () => { try { return !!cardioPlan(); } catch (e) { return false; } }, cardioDays: () => { try { const cp = cardioPlan(), m = new Date(today0().getTime() - ((today0().getDay() + 6) % 7) * dayMs), o = {}; if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) o[isoDay(new Date(m.getTime() + d.k * dayMs))] = 1; }); return o; } catch (e) { return {}; } }, hasGoal, nutriApply, raceKcal: () => { try { const n = nutriAuto() && nutriPlan(); return n && n.race ? n.race : ""; } catch (e) { return ""; } },
     openLift: (w, c) => { week = w; day = c; curEx = 0; settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };
   s.onerror = () => { ttLoad.p = null; ttFail = Date.now(); s.remove(); res(); render(); }; document.head.append(s); }));
@@ -10514,22 +10524,27 @@ document.addEventListener("click", async ev => {
     const tk = $("cdTalk"); if (c.parentElement.dataset.cd === "e" && tk && tk.textContent !== MO_TALK[cdForm.e]) { tk.textContent = MO_TALK[cdForm.e]; if (!reduceMotion && tk.animate) tk.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 250, easing: "ease-out" }); }
     return; }
   const del = ev.target.closest("[data-cddel]");
-  if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = Array(11).fill(""); enqueue([{ range: `Cardio!A${k + 2}:K${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
+  if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = Array(11).fill(""); ls.set("gl.cache", D); enqueue([{ range: `Cardio!A${k + 2}:K${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
   const b = ev.target.closest("[data-act=cdsteps],[data-act=cdsave]"); if (!b) return;
   if (b.dataset.act === "cdsteps") {
-    const g = Math.round(num($("cdGoal").value)); if (g >= 1000) { settings.stepGoal = g; saveSettings(); }
-    const v = String($("cdSteps").value).replace(/[^\d]/g, ""), i = dailyIndexFor(today0());
+    const gT = $("cdGoal").value.trim(), g = stepsIn(gT), sT = $("cdSteps").value.trim(), sv = sT === "" ? "" : stepsIn(sT);
+    if (gT && !(g >= 1000 && g <= 100000)) return quickMsg("Daily goal: type the steps from 1,000 to 100,000.");
+    if (sv === null || sv > 150000) return quickMsg("Steps: type a whole number, for example 8500, 8,500 or 8.5k.");   // "8.5k" was saved as 85 steps
+    if (g) { settings.stepGoal = g; saveSettings(); }
+    const v = String(sv), i = dailyIndexFor(today0());
     if (v !== "" && i >= 0 && i < D.daily.length) { const row = D.daily[i] || (D.daily[i] = []); while (row.length <= colIdx("AX")) row.push(""); row[colIdx("AX")] = v; enqueue([{ range: `Daily!AX${D0 + i}`, values: [[+v]] }]); }
     haptic && haptic("ok"); render(); return;
   }
-  const m = Math.round(num($("cdMin").value)); if (!(m > 0 && m < 600)) { $("cdmsg").textContent = "Add the minutes first."; return; }
-  const hr = Math.round(num($("cdHr").value)) || "", det = textSafe($("cdDet").value.trim());
+  const m = minsIn($("cdMin").value), bad = t => { $("cdmsg").textContent = t; }; if (!(m > 0 && m < 600)) return bad("Type the minutes as a number, for example 45 or 1:30.");
+  const hrT = $("cdHr").value.trim().replace(/\s*bpm$/i, ""), hr = hrT === "" ? "" : /^\d{2,3}$/.test(hrT) && +hrT >= 30 && +hrT <= 230 ? +hrT : null, det = textSafe(plainText($("cdDet").value));
+  if (hr === null) return bad("Average heart rate: type the beats a minute, from 30 to 230, or leave it blank.");   // "-5" was saved and shown as "-5 bpm"
+  const wT = $("cdWork").value.trim(), wm = wT.match(/^(\d+(?:[.,]\d+)?)\s*[a-z/ ]*$/i), wv = wm ? num(wm[1]) : null; if (wT && !(wv > 0 && wv < 100000)) return bad("Workload: type a number, for example 180 or 7.5, or leave it blank.");
   b.disabled = true; b.textContent = "Saving…";
   try { await cardioTab(); } catch (e) { $("cdmsg").textContent = "Could not make the Cardio tab: " + (e.msg || e.code || "error") + ". Try again when you are online."; b.disabled = false; b.textContent = "Save session"; return; }
   if (navigator.onLine && token() && !PRACTICE && !CV() && D.cardio) try { const [v] = await Promise.race([getRanges(["Cardio!A2:K1000"]), new Promise((_, no) => setTimeout(no, 4000))]); D.cardio = v || []; queueOnto(D); } catch (_) {}   // #358: the row comes from the sheet, so a session another device saved is not overwritten
   const nw = new Date(), at = /^\d{2}:\d{2}$/.test($("cdTime").value) ? $("cdTime").value : hhmm(nw);
-  const wv = num($("cdWork").value), work = wv > 0 && wv < 100000 ? wv + " " + $("cdWorkU").value : "";
-  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at, work, $("cdHot").checked ? "Hot" : "", cdForm.t === "Other" && $("cdLegs").checked ? "hard" : ""]; D.cardio.push(row);
+  const work = wv > 0 ? wv + " " + $("cdWorkU").value : "";
+  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at, work, $("cdHot").checked ? "Hot" : "", cdForm.t === "Other" && $("cdLegs").checked ? "hard" : ""]; D.cardio.push(row); ls.set("gl.cache", D);   // the phone copy has the row at once: a reload with no sheet read would give the next session this row number and write over it
   enqueue([{ range: "Cardio!G1:J1", values: [CARDIO_HEAD.slice(6)] }, { range: `Cardio!A${D.cardio.length + 1}:J${D.cardio.length + 1}`, values: [row] }]);   // G1:J1: older sheets have no header there
   haptic && haptic("ok"); render();
 });

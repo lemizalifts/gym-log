@@ -28,8 +28,7 @@ window.GN_TT = A => {
   const secIn = v => { const s = String(v ?? "").trim().replace(/\s*(s|sec|secs|seconds)$/i, ""); if (/^\d+:\d{2}$/.test(s)) { const [m, x] = s.split(":").map(Number); return x < 60 ? m * 60 + x : null; } return intIn(s, 9999); };
   const kmIn = v => { const s = String(v ?? "").trim().toLowerCase(), m = s.match(/^(\d+(?:[.,]\d+)?)\s*(km|k|m|mi|miles?)?$/); if (!m) return null; const x = parseFloat(m[1].replace(",", "."));
     return m[2] === "m" ? x / 1000 : /^mi/.test(m[2] || "") ? Math.round(x * 1609.344) / 1000 : x; };
-  const minsIn = v => { const s = String(v ?? "").trim().toLowerCase().replace(/\s*(m|min|mins|minutes)$/, ""), hm = s.match(/^(\d{1,2})\s*(?::|h|hr|hrs|hours?)\s*(\d{1,2})?$/);
-    if (hm) return +(hm[2] || 0) < 60 ? +hm[1] * 60 + +(hm[2] || 0) : null; return /^\d+([.,]\d+)?$/.test(s) ? Math.round(parseFloat(s.replace(",", "."))) : null; };   // "1:30" and "1h 30" are 90 minutes, never 130
+  const minsIn = A.minsIn;   // "1:30" and "1h 30" are 90 minutes, never 130 (app.js)
   const chips = (key, opts, cur, multi) => `<div class="chips tt-ch" data-tt-ch="${key}"${multi ? ' data-multi="1"' : ""}>${opts.map(([v, l, dis]) => `<button type="button" data-v="${esc(v)}" class="${(multi ? (cur || []).includes(v) : String(cur) === String(v)) ? "on" : ""}"${dis ? " disabled" : ""} aria-pressed="${multi ? (cur || []).includes(v) : String(cur) === String(v)}">${l}</button>`).join("")}</div>`;
   const card = (cls, h) => `<section class="card tt ${cls}">${h}</section>`;
   // G7: effort words with the talk test, no heart rate zones
@@ -48,7 +47,7 @@ window.GN_TT = A => {
     if (navigator.onLine) { let ok = false; try { await Promise.race([Promise.resolve(A.loadCardio()).then(() => { ok = true; }), new Promise(r => setTimeout(r, 4000))]); } catch (e) { ok = true; }
       if (!ok) { A.quickMsg("Your Cardio tab is slow to load, so nothing was saved yet. Try again in a moment."); return false; } }   // a guessed row number could write over a session another device saved   // #358: the row number comes from the sheet, so a session another device saved is not written over
     try { await A.cardioTab(); } catch (e) { A.quickMsg("Could not make the Cardio tab. Try again when you are online."); return false; }
-    const C = D().cardio = D().cardio || []; C.push(row); const n = C.length + 1;
+    const C = D().cardio = D().cardio || []; C.push(row); const n = C.length + 1; A.ls.set("gl.cache", D());   // kept on the phone at once, so the next row number is right after a reload
     A.enqueue([{ range: "Cardio!G1:K1", values: [A.CARDIO_HEAD.slice(6)] }, { range: `Cardio!A${n}:K${n}`, values: [row] }]);
     return true;
   }
@@ -509,7 +508,7 @@ window.GN_TT = A => {
       if (o.bench === "row2k" && b && !(rec.score >= 240 && rec.score <= 3600)) { A.quickMsg("Type your time as m:ss, from 4:00 to 60:00."); return; }
       if (o.bench === "burp3" && b && !rec.score) { A.quickMsg("Type the burpees as a whole number, up to 150."); return; } }
     const min = Math.max(1, Math.round(T.el / 60)), note = raw("tt-note");   // minutes the timer ran: a pause, or a result left open for hours, does not count
-    const row = [iso(new Date(T.t0)), "Conditioning", min, eff, A.textSafe(`${FMT[s.fmt]} ${s.st.map(x => x.n).join(", ")}${note ? ". " + note : ""}`.slice(0, 240)), "", A.hhmm(new Date()), "", "", $("tt-legs").checked ? "hard" : "", JSON.stringify(rec)];
+    const row = [iso(new Date(T.t0)), "Conditioning", min, eff, A.textSafe(`${FMT[s.fmt]} ${s.st.map(x => x.n).join(", ")}${A.plainText(note) ? ". " + A.plainText(note) : ""}`.slice(0, 240)), "", A.hhmm(new Date()), "", "", $("tt-legs").checked ? "hard" : "", JSON.stringify(rec)];
     if (o.bench && !(rec.score > 0)) { A.quickMsg("Add your result first."); return; }
     const btn = document.querySelector("[data-tt=gsave]"); if (btn) btn.disabled = true;
     if (!(await addRow(row))) { if (btn) btn.disabled = false; return; }   // the result stays on screen until the row is saved
