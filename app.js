@@ -12,13 +12,15 @@ const num = v => { const n = parseFloat(String(v ?? "").replace(",", ".").replac
    thousand, "72,5" is 72.5, a letter O or l among the digits is 0 or 1, a unit after the number is read ("80 kg",
    "176 lb", "2.5 L"), and a sentence with one number keeps it ("maybe around 45?"). Two numbers ("80-85", "80.5.5"),
    or none, give null, so the box says "Numbers only" instead of saving a wrong value. -> { v, u } or null. */
-const UNIT_RX = /^(kcal|cals?|calories|kgs?|kilos?|lbs?|pounds?|st|stones?|g|grams?|mg|ml|l|litres?|liters?|cm|m|ft|in|%)\.?$/i;
+const UNIT_RX = /^(kcals?|cals?|calories|kgs?|kilos?|lbs?|pounds?|st|stones?|g|grams?|mg|ml|l|litres?|liters?|cm|m|ft|in|%)\.?$/i;
 function numIn(t, int) {
   let s = String(t ?? "").replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/^([-−])\s+/, "-").replace(/^−/, "-").trim().replace(/^(?:[£$€~≈]|about|approx\.?|around|ca\.?)\s*/i, ""); if (!s) return null;
   let u = ""; const um = /^(.*?\d[\dOoIl.,\s]*?)\s*([a-z%]+)\.?\s*[?!.]*$/i.exec(s);
   if (um && UNIT_RX.test(um[2])) { u = um[2].toLowerCase().replace(/s$/, "").replace(/^(kilo|kg)$/, "kg").replace(/^(pound|lb)$/, "lb").replace(/^stone$/, "st").replace(/^(cal|calorie)$/, "kcal").replace(/^(gram)$/, "g").replace(/^(litre|liter)$/, "l"); s = um[1].trim(); }
   if (/^[-−]?[\dOoIl][\dOoIl.,\s]*$/.test(s) && /\d/.test(s)) s = s.replace(/[Oo]/g, "0").replace(/[Il]/g, "1").replace("−", "-");
   s = s.replace(/(\d)[\s\u00A0\u202F](?=\d{3}\b)/g, "$1");   // 1 800
+  const runs = s.match(/-?\d[\d.,]*\d|-?\d/g) || [];   // "maybe around 2,000", "2,000 or so": read the one number in the words
+  if (runs.length === 1 && runs[0] !== s) s = runs[0];
   if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, "");   // 2,000 / 1,000.5
   else if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) && (int || /,/.test(s))) s = s.replace(/\./g, "").replace(",", ".");   // 2.000 / 1.000,5
   const ms = s.match(/(^|[^\d.,])-?\d+(?:[.,]\d+)?|^\.\d+/g) || [];
@@ -6109,6 +6111,7 @@ document.addEventListener("change", async ev => {
   }
   // me
   if (el.dataset.set === "height") {   // "1.80", "5'11" or "18000" was saved as typed and gave targets from 0 to 160,000 kcal
+    if (!el.value.trim()) { el.closest(".f").querySelector(".err")?.remove(); settings.height = ""; saveSettings(); el.value = ""; render(); return; }   // an empty box clears the height
     const cm = hIn(el.value); if (cm == null) { if (el.value.trim()) flash(el.closest(".f"), `Use ${H_CM[0]}-${H_CM[1]} cm, or feet and inches such as 5' 11"`); el.value = hShow(); return; }
     el.closest(".f").querySelector(".err")?.remove(); settings.height = String(cm); saveSettings(); el.value = hShow(); if (nutriApply()) render(); return; }
   if (el.dataset.set === "coach" || el.dataset.set === "coachOwn") { settings[el.dataset.set] = coachCode(el.value); saveSettings(); render(); demoLibLoad(true); return; }

@@ -17,7 +17,7 @@ const cacheDay = (h, c) => h.ev(`String((JSON.parse(localStorage.getItem("gl.cac
 (async () => {
   // Today › Food: calories typed the way people type them
   let h = await open(who()); await h.page.waitForTimeout(700);
-  for (const [t, want] of [["2,000", "2000"], ["2.000", "2000"], ["1 800", "1800"], ["about 2000 kcal", "2000"], ["2OOO", "2000"]]) {
+  for (const [t, want] of [["2,000", "2000"], ["2.000", "2000"], ["1 800", "1800"], ["about 2000 kcal", "2000"], ["2OOO", "2000"], ["2,000 kcals", "2000"], ["maybe around 2,000", "2000"], ["2,000 or so", "2000"]]) {
     await h.ev(`(() => { D.daily[dailyIndexFor(today0())][colIdx("K")] = ""; render(); return 1; })()`); h.writes.length = 0;
     const r = await typeIn(h, '#view input[data-col="K"]', t); await h.page.waitForTimeout(900);
     check(`T60/U2/C4 Calories "${t}": saved as ${want} on the phone, in the phone copy and in the sheet`, (await day(h, "K")) === want && (await cacheDay(h, "K")) === want && cells(h, /^Daily!K\d+$/).map(String).includes(want) && !r.bad, { day: await day(h, "K"), sheet: cells(h, /^Daily!K/), r });
@@ -55,6 +55,10 @@ const cacheDay = (h, c) => h.ev(`String((JSON.parse(localStorage.getItem("gl.cac
     h.writes.length = 0; r = await typeIn(h, '#view input[data-col="I"]', t); await h.page.waitForTimeout(900);
     check(`T1 Weight "${t}" kg refused, nothing written`, r.bad && !cells(h, /^Daily!I\d+$/).length && (await day(h, "I")) === "79.83", { r, day: await day(h, "I") });
   }
+  { h.writes.length = 0; const r2 = await typeIn(h, '#view input[data-col="I"]', "82.5,"); await h.page.waitForTimeout(900);
+    check('C4 Weight "82.5," (comma typed after) is saved as 82.5 kg, not 825', (await day(h, "I")) === "82.5" && cells(h, /^Daily!I\d+$/).map(String).includes("82.5"), { day: await day(h, "I"), r2 });
+    await typeIn(h, '#view input[data-col="I"]', "79.83"); await h.page.waitForTimeout(600);
+  }
   await h.ev(`(() => { D.daily[dailyIndexFor(today0()) - 1][colIdx("I")] = "800"; return 1; })()`);
   check("downstream: an 800 kg weigh-in already in the sheet does not move the 7-day weight or the targets", (await h.ev("bwNow()")) < 100 && (await h.ev("nutriPlan().kcal")) < 5000, [await h.ev("bwNow()"), await h.ev("nutriPlan().kcal")]);
   await h.browser.close();
@@ -82,7 +86,9 @@ const cacheDay = (h, c) => h.ev(`String((JSON.parse(localStorage.getItem("gl.cac
   h = await open(who({ units: { h: "ftin", w: "lb" } }, { hash: "#me/profile" })); await h.page.waitForTimeout(700);
   check("ft/in user: Me shows height in feet and inches", (await h.page.evaluate(() => document.querySelector("#pH").value)) === `5' 11"` && /ft and in/.test(await h.page.evaluate(() => document.querySelector("#pH").closest(".f").innerText)));
   await typeIn(h, "#pH", "6 1"); await h.page.waitForTimeout(300);
-  check('ft/in user: "6 1" is 6 ft 1 in = 185 cm', (await h.ev("settings.height")) === "185", await h.ev("settings.height")); await h.browser.close();
+  check('ft/in user: "6 1" is 6 ft 1 in = 185 cm', (await h.ev("settings.height")) === "185", await h.ev("settings.height"));
+  await typeIn(h, "#pH", ""); await h.page.waitForTimeout(300);
+  check("Me: an empty Height box clears the height (it used to put the old one back)", (await h.ev("settings.height")) === "" && JSON.parse(await h.page.evaluate(() => localStorage.getItem("gl.settings"))).height === "" && (await h.page.evaluate(() => document.querySelector("#pH").value)) === "", await h.ev("settings.height")); await h.browser.close();
 
   // dirty data from before the fix: a height kept as "511" or "1.8"
   h = await open(who({ height: "511" })); await h.page.waitForTimeout(700);
