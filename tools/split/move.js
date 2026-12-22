@@ -112,4 +112,4 @@ fs.writeFileSync(APP, apply(src, 0, [...cut, ...outside]).replace(/\n{3,}/g, '\n
 // at the end of the list: every version stamp changes the line above its start, and an edit next to it conflicts
 const swp = path.join(ROOT, 'sw.js'), sw = fs.readFileSync(swp, 'utf8');
 if (!sw.includes(`"./${file}"`)) fs.writeFileSync(swp, sw.replace(/(const SHELL = \[[^\]]*)\]/, `$1, "./${file}"]`));
-console.log(`wrote ${file} and app.js. Call ${api}Load() before the first use, then run the tests.`);
+console.log(`wrote ${file} and app.js. Call ${api}Load() before the first use, run git add ${file}, then run the tests.`);

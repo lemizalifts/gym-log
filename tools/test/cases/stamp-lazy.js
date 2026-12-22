@@ -3,9 +3,9 @@ const { check } = require('../lib.js');
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 const REPO = path.resolve(__dirname, '..', '..', '..'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gn-stamp-'));
 for (const f of ['index.html', 'patch-notes.json', ...fs.readdirSync(REPO).filter(f => f.endsWith('.js'))]) fs.copyFileSync(path.join(REPO, f), path.join(tmp, f));
-fs.writeFileSync(path.join(tmp, 'brand-new.js'), '/* x */\nwindow.GN_BN_V = "0.0.1";\nwindow.GN_BN = G => {};\n');   // a new lazy file with no edit to the deploy files
+fs.writeFileSync(path.join(tmp, 'brand-new.js'), '/* x */\nwindow.GN_BN2_V = "0.0.1";\nwindow.GN_BN2 = G => {};\n');   // a new lazy file with no edit to the deploy files
 const v = cp.execFileSync('node', [path.join(REPO, 'tools', 'stamp.js'), 'fix'], { cwd: tmp }).toString().trim();
-const at = f => (fs.readFileSync(path.join(tmp, f), 'utf8').match(/GN_[A-Z]+_V = "([\d.]+)"/) || [])[1];
+const at = f => (fs.readFileSync(path.join(tmp, f), 'utf8').match(/GN_[A-Z0-9_]+_V = "([\d.]+)"/) || [])[1];
 check('stamp: prog.js gets the new version', at('prog.js') === v, [at('prog.js'), v]);
 check('stamp: tt.js gets the new version', at('tt.js') === v, [at('tt.js'), v]);
 check('stamp: fr.js gets the new version', at('fr.js') === v, [at('fr.js'), v]);
@@ -22,11 +22,11 @@ fs.rmSync(tmp, { recursive: true, force: true });
 // deploy stamp sets every line; the stamp itself is checked above.
 const cv = fs.readFileSync(path.join(REPO, 'config.js'), 'utf8').match(/version: "([\d.]+)"/)[1];
 const vGt = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
-for (const f of stamped) { const v = (fs.readFileSync(path.join(REPO, f), 'utf8').match(/GN_[A-Z]+_V = "([\d.]+)"/) || [])[1];
+for (const f of stamped) { const v = (fs.readFileSync(path.join(REPO, f), 'utf8').match(/GN_[A-Z0-9_]+_V = "([\d.]+)"/) || [])[1];
   check(`repo: ${f} has a version line no newer than config.js`, !!v && !vGt(v, cv), [v, cv]); }
 // every file app.js loads later (s.src = "x.js?v=") carries a version line, is stamped, and its loader checks it
 const app = fs.readFileSync(path.join(REPO, 'app.js'), 'utf8');
 for (const [, f] of app.matchAll(/s\.src = "([a-z-]+\.js)\?v="/g)) {
-  const k = (fs.readFileSync(path.join(REPO, f), 'utf8').match(/window\.(GN_[A-Z]+_V) = "/) || [])[1];
+  const k = (fs.readFileSync(path.join(REPO, f), 'utf8').match(/window\.(GN_[A-Z0-9_]+_V) = "/) || [])[1];
   check(`lazy ${f}: has a version line, stamp.js writes it, its loader checks it`, !!k && stamped.includes(f) && app.includes(`lazyStale(window.${k})`), k);
 }
