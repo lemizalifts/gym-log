@@ -457,7 +457,8 @@ function digest() {
     if (!prog[plain]) prog[plain] = { alt1: v[4] || "", alt2: v[5] || "", rest: v[13] || "90 s", cue: v[14] || "", machine: v[15] || "" };
     else if (!prog[plain].machine && v[15]) prog[plain].machine = v[15];
   }
-  start = parseDay(tgt("Week 1 start")) || new Date(2026, 11, 14);
+  const was = start; start = parseDay(tgt("Week 1 start")) || new Date(2026, 11, 14);
+  if (was && +was !== +start) { if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } tDay = null; }   // a typed answer saves to its own row first; a new Week 1 start (setup, a new block, another phone) moves every Daily row: Today reopens on today
   blockRulesMark();
   hrows = histRowsOf(); vrMemo = null;
   nutriApply();
@@ -698,7 +699,7 @@ async function ensureEnjoyCol() {
   await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Daily!BN5", values: [["Enjoyment (1-5, app)"]] }] });
   g[sid] = 1; ls.set("gl.grid66", g);
 }
-const sessIdx = (w, d) => w === 0 ? DAYI[d] : (w - 1) * 7 + 4 + DAYI[d];
+const sessIdx = (w, d) => w === 0 ? DAYI[d] : (w - 1) * 7 + 4 + dayOff(d);
 function enjoyRow(w, d) {
   if (!featOn("enjoy")) return "";
   const i = sessIdx(w, d), v = i >= 0 && D.daily?.[i] ? String(D.daily[i][colIdx("BN")] || "") : "";
@@ -1221,12 +1222,21 @@ function rvAuto() {
 const rvAutoLine = w => { const a = (ls.get("gl.rvauto", {}) || {})[w]; return a && a.got && a.got.length ? `<p class="sub rvautol">Applied for you at 04:00 after the review week ended, because no decision was made: ${a.got.map(([g, o]) => esc(g) + " " + o).join(", ")}. You can still change them below.</p>` : ""; };
 
 /* ================= shared header ================= */
+/* hunt 22 Dec: typed text keeps no invisible marks (zero-width space, direction overrides, controls) and counts as text only
+   with a letter, number or emoji in it. Joiners stay: emoji sequences and some scripts need them. */
+const cleanTxt = v => String(v ?? "").replace(/[\u0000-\u0008\u000e-\u001f\u007f\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, "").replace(/\s+/g, " ").trim();
+const hasText = v => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(cleanTxt(v));
+// "none", "N/A", "-" typed in an optional box means no answer
+const blankWord = v => !hasText(v) || /^(none|nothing|no|nope|n\/?a|nil|null|not sure|idk|no gym|x|\?+)$/i.test(cleanTxt(v));
+const graphemes = t => typeof Intl !== "undefined" && Intl.Segmenter ? [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(t)].map(g => g.segment) : [...t];
+// a word gives its first letter, number or whole emoji; punctuation and marks are skipped ("<b> Sam" = S, O'Neil "Bob" = OB)
+const initialsOf = (n, none) => { const ws = cleanTxt(n).split(" ").map(w => graphemes(w).find(g => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(g))).filter(Boolean);
+  return ws.length ? ws.slice(0, 2).join("").toUpperCase() : none; };
+const initials = () => initialsOf(settings.name, "M");   // no name: "M" for Me, as before
 /* Me hunt (Kyle 22 Dec): a name is kept as the person would read it. Control, zero-width and right-to-left override marks are
    taken out (they made the avatar letter invisible or flipped it), stacked accent marks (Zalgo text) are cut to two per letter,
    and the length is cut to 40 letters (a pasted book went to the App settings tab, where a cell holds at most 50,000 characters). */
-const graphemes = t => typeof Intl !== "undefined" && Intl.Segmenter ? [...new Intl.Segmenter().segment(t)].map(x => x.segment) : [...t];
 const cleanName = v => graphemes(String(v ?? "").replace(/[\u0000-\u001F\u007F-\u009F\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, "").replace(/(\p{M}{2})\p{M}+/gu, "$1").replace(/\s+/g, " ").trim()).slice(0, 40).join("").trim();
-const initials = () => (cleanName(settings.name) || "Me").split(" ").slice(0, 2).map(w => graphemes(w)[0]).join("").toUpperCase();   // a grapheme: a family emoji is one letter, not a quarter of one
 /* NX2 B (Kyle 21 Dec 13:02): a friend did not know the round letter button opens settings. A small cogwheel (8 teeth, not a
    sun) sits on its corner. */
 const COG_BADGE = `<span class="avcog" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" fill-rule="evenodd" d="M20.4 12.8L23.1 14.3L21.4 18.2L18.5 17.4L17.4 18.5L18.2 21.4L14.3 23.1L12.8 20.4L11.2 20.4L9.7 23.1L5.8 21.4L6.6 18.5L5.5 17.4L2.6 18.2L0.9 14.3L3.6 12.8L3.6 11.2L0.9 9.7L2.6 5.8L5.5 6.6L6.6 5.5L5.8 2.6L9.7 0.9L11.2 3.6L12.8 3.6L14.3 0.9L18.2 2.6L17.4 5.5L18.5 6.6L21.4 5.8L23.1 9.7L20.4 11.2ZM15.3 12A3.3 3.3 0 1 0 8.7 12A3.3 3.3 0 1 0 15.3 12Z"/></svg></span>`;
@@ -2133,7 +2143,21 @@ function ssNext(x) {
    - otherwise same load, +1 rep (+2 if it was clearly easier than target)
    - deload week: same load, bottom of the range, stop at RIR 3-4, no finisher (fewer reps, not less weight) */
 const DAYI = { I1: 0, I2: 1, I3: 2, D1: 0, D2: 1, D3: 2, D4: 3, D5: 4, D6: 5 };
-const tkey = x => x.week * 10 + (DAYI[x.day] ?? 0);
+/* A session's day in its block week (0 = the weekday of Week 1 start), the same mapping planFor uses. Their own week puts
+   D1..D6 on their training days from their first session day, so D2 is not always the day after D1: Mon, Wed and Fri
+   from a Wednesday start give D1 = 0, D2 = 2, D3 = 5 (hunt 22 Dec). The owner's Mon..Sat sheet keeps DAYI. */
+let doMemo = null;
+const dayOff = d => {
+  if (!/^D[1-6]$/.test(d) || !start) return DAYI[d];
+  const m = codeDays(), k = +start + "|" + (settings.wdays || []).join() + "|" + (settings.planDays || "") + "|" + (settings.split || "");
+  if (!doMemo || doMemo.m !== m || doMemo.k !== k) { const s0 = (start.getDay() + 6) % 7, o = m ? null : trainOrder(), map = {};
+    for (let n = 1; n <= 6; n++) { const c = "D" + n, wd = m ? m[c] : o ? o[n - 1] : null; map[c] = wd == null ? DAYI[c] : (wd - s0 + 7) % 7; }
+    doMemo = { m, k, map }; }
+  return doMemo.map[d];
+};
+// the weekday names of the block week, from its first day (Mon..Sun when Week 1 starts on a Monday)
+const wkDayNames = () => { const s0 = start ? (start.getDay() + 6) % 7 : 0; return WDN3.map((_, k) => WDN3[(s0 + k) % 7]); };
+const tkey = x => x.week * 10 + ((x.week && !x.arch ? dayOff(x.day) : DAYI[x.day]) ?? 0);
 function range(t) { const m = String(t).match(/(\d+)\s*[-–]\s*(\d+)/); if (m) return [+m[1], +m[2]]; const n = parseInt(t); return isFinite(n) ? [n, n] : [8, 12]; }
 function rirT(t) { const m = String(t).match(/(\d+)(?:\s*[-–]\s*(\d+))?/); if (!m) return 2; return m[2] ? (+m[1] + +m[2]) / 2 : +m[1]; }
 const PAINLOC = { shoulder: "Shoulder", elbow: "Elbow", wrist: "Wrist", neck: "Neck", back: "Lower back", hip: "Hip", knee: "Knee", other: "Other" };
@@ -2248,7 +2272,7 @@ function sessionsOf(x, before = true) {
    machine variant). Same load and RIR: 2+ reps short = "cut", 4+ short = "stop". Any load: e1RM 5% or more down = "cut".
    Needs 2 earlier sessions. Sets over 12 reps or RIR 4+ are left out, and so are deload and calibration weeks.
    R4 = R3 on the same exercise in 2 sessions in a row: the lift goes to the weekly review. A good set never adds load. */
-const dnum = y => y.week === 0 ? (DAYI[y.day] ?? 0) - 4 : (y.week - 1) * 7 + (DAYI[y.day] ?? 0);
+const dnum = y => y.week === 0 ? (DAYI[y.day] ?? 0) - 4 : (y.week - 1) * 7 + ((y.arch ? DAYI[y.day] : dayOff(y.day)) ?? 0);
 function firstSet(y) {
   const z = y.s.find(q => q.reps !== "" && !q.v); if (!z) return null;
   const r = num(z.reps), q = z.rir === "" ? rirT(y.rirBase ?? y.rir) : num(z.rir), w = sLoad(y, z);
@@ -2595,7 +2619,7 @@ function taPrefill(x, co) {
   return sp;
 }
 /* ===== exercise history ===== */
-function sessDate(y) { const i = y.week === 0 && !y.arch ? DAYI[y.day] : (y.week - 1) * 7 + 4 + DAYI[y.day]; return fmtDate(dateForIndex(i)); }
+function sessDate(y) { const i = y.week === 0 && !y.arch ? DAYI[y.day] : (y.week - 1) * 7 + 4 + (y.arch ? DAYI[y.day] : dayOff(y.day)); return fmtDate(dateForIndex(i)); }
 const histKey = n => { const v = varOfName(n); return v ? varKey(v.parent, v.code) : n; };
 function openHistory(x) {
   const hk = x.key || histKey(x.plain), V = vrows(), all = V.filter(y => keyOf(y) === hk && loggedSets(y)).sort((a, b) => tkey(b) - tkey(a));
@@ -2939,6 +2963,7 @@ async function loadSettingsTab() {
     else if (at < (t[k] || 0)) up = true; }
   if (Object.keys(t).some(k => !seen.has(k))) up = true;
   if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); render(); }
+  fixSessCols();   // before the settings write below, so its done flag goes out with it
   if (up) setSync(true);
   rvAuto();
 }
@@ -2948,8 +2973,11 @@ async function setSync(force) {
   if (!setStamp() && !force) return;
   if (setTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "App settings", gridProperties: { rowCount: 300, columnCount: 5, frozenRowCount: 1 } } } }] }); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) return; }
     setTab = true; enqueue([{ range: "'App settings'!E1:E2", values: [["Lowest app layout that may write"], [LAYOUT_V]] }]); }
+  enqueueOnce(setRows());
+}
+function setRows() {   // the whole App settings tab as writes
   const t = ls.get("gl.setT", {}), keys = Object.keys(t).sort();
-  enqueueOnce([{ range: "'App settings'!A1:C1", values: [SET_HEAD] }, { range: `'App settings'!A2:C${keys.length + 1}`, values: keys.map(k => [k, "'" + setVal(k), "'" + t[k]]) }]);   // ' keeps both as text, so Sheets does not turn them into numbers or TRUE
+  return [{ range: "'App settings'!A1:C1", values: [SET_HEAD] }, { range: `'App settings'!A2:C${keys.length + 1}`, values: keys.map(k => [k, "'" + setVal(k), "'" + t[k]]) }];   // ' keeps both as text, so Sheets does not turn them into numbers or TRUE
 }
 async function loadGyms() {
   if (!settings.sheetId || CV()) return; let v = [];
@@ -4073,7 +4101,7 @@ const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; progFail = true; s.remove(); return res(false); } try {
     progApi = window.GN_PROG({ get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; },
-      BENCH_TNG, COMP_LV, DAYI, illDay, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plN25, plOdds, plPeak, plStyleK, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, wUnit });
+      BENCH_TNG, COMP_LV, DAYI, dayOff, wkDayNames, illDay, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plN25, plOdds, plPeak, plStyleK, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, wUnit });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 function viewProgress() {
@@ -4710,7 +4738,7 @@ document.addEventListener("click", ev => {
 });
 
 /* ================= PRs, life-adjusted records, streaks, badges, heatmap ================= */
-const dIndexOf = y => y.week === 0 ? (DAYI[y.day] ?? 0) : (y.week - 1) * 7 + 4 + (DAYI[y.day] ?? 0);
+const dIndexOf = y => y.week === 0 ? (DAYI[y.day] ?? 0) : (y.week - 1) * 7 + 4 + ((y.arch ? DAYI[y.day] : dayOff(y.day)) ?? 0);
 function lifeTags(y) {
   const i = dIndexOf(y), tags = [], sleep = num(dval(i, "AC")), rec = num(dval(i, "T"));
   const kcalPrev = num(dval(Math.max(0, i - 1), "K")), tgtK = num(tgt("Calorie target, now"));
@@ -6013,7 +6041,7 @@ const strOK = x => !isTA(x) && (tagsOf(mk(x)).some(t => ["bar", "smith"].include
    exercise cards, so it no longer looks like you are still on exercise 5. Each exercise opens its card for edits.
    The week strip builds up: "That's 2 in the books". Finished = every planned set logged, or "Finish" tapped. */
 const sdOpen = new Set();
-const sessPast = (w, d) => { const i = w === 0 ? DAYI[d] : (w - 1) * 7 + 4 + DAYI[d], dt = dateForIndex(i); return !!dt && dt < today0(); };
+const sessPast = (w, d) => { const i = sessIdx(w, d), dt = dateForIndex(i); return !!dt && dt < today0(); };
 // finished = every planned set logged, or "Finish" tapped, or a past day with sets logged (it can't be carried on)
 const sessFinished = (w, d) => dayDone(w, d) || (dayRows(w, d).some(loggedSets) && (!!ls.get("gl.fin", {})[w + "|" + d] || sessPast(w, d)));
 // 15 Dec 20:31 (Kyle): the exercise list folds; no "in the books" card; the exercise bar goes once the session is done
@@ -6783,7 +6811,7 @@ const csvCell = v => { let t = String(v ?? ""); if (/^[\s\u00a0]*[=+\-@]|^[\t\r]
 function setsCsv() {
   const out = [["Date", "Workout Name", "Duration", "Exercise Name", "Set Order", "Weight", "Reps", "Distance", "Seconds", "Notes", "Workout Notes", "RPE"]];
   const all = [...rows, ...(typeof hrows !== "undefined" ? hrows : [])].filter(y => y && y.s && loggedSets(y));
-  for (const y of all) { const i = y.week === 0 && !y.arch ? DAYI[y.day] : (y.week - 1) * 7 + 4 + DAYI[y.day], dt = start ? isoOf(dateForIndex(i)) + " 00:00:00" : "";
+  for (const y of all) { const i = y.week === 0 && !y.arch ? DAYI[y.day] : (y.week - 1) * 7 + 4 + (y.arch ? DAYI[y.day] : dayOff(y.day)), dt = start ? isoOf(dateForIndex(i)) + " 00:00:00" : "";
     const wn = (y.arch ? y.arch + " " : "") + (y.week === 0 ? "Intro" : "W" + y.week) + " " + y.day;
     y.s.forEach((z, k) => { if (z.reps === "") return; const L = sLoad(y, z); out.push([dt, wn, "", nice(stripTags(y.name)), k + 1, L ?? "", z.reps, "", "", k === 0 ? (y.notes || "") : "", "", z.rir === "" || z.rir == null ? "" : Math.max(0, 10 - +z.rir)]); }); }
   return out.map(r => r.map(csvCell).join(",")).join("\n");
@@ -7421,7 +7449,7 @@ const dobNeeded = () => settings.ageOk?.band === "teen" && !settings.dob;
 function ageGate() {
   ageSync();
   const old = $("agegate");
-  if ((ageOkNow() && !dobNeeded()) || ($("onboard") && !$("onboard").hidden)) { if (old) old.remove(); return; }
+  if ((ageOkNow() && !dobNeeded()) || ($("onboard") && !$("onboard").hidden && !$("onboard").classList.contains("bye"))) { if (old) old.remove(); return; }
   if (settings.ageOk?.band === "teen" && ageAns == null) { ageAns = "teen"; ageGuard = !!settings.ageOk.guardian; ageDob = settings.dob || ""; }
   const el = old || Object.assign(document.createElement("div"), { id: "agegate", className: "agegate" });
   el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "ageH");
@@ -7475,7 +7503,7 @@ function showOnboarding() {
 }
 function obValid() {
   const k = OB[ob.step];
-  if (k === "name") return ob.name.trim().length > 0;
+  if (k === "name") return hasText(ob.name);
   if (k === "age") return ob.age >= AGE_MIN && (ob.age >= AGE_ADULT || !!ob.guard);
   if (k === "gender") return !!ob.gender && (["male", "female"].includes(ob.gender) || !!ob.std);
   if (k === "goals") return ob.goals.some(g => !(ob.age < AGE_ADULT && g === "fatloss"));
@@ -7567,7 +7595,7 @@ function obChips() {
     if (pg && pg.animate) setTimeout(() => { haptic("ok"); pg.animate([{ transform: "scale(1)" }, { transform: "scale(1.035)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,1.3,.5,1)" }); }, d);
   } else if (k !== "done") delete box.dataset.fin;
 }
-const obInitials = n => n.trim().split(/\s+/).filter(w => /^[\p{L}]/u.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?";
+const obInitials = n => initialsOf(n, "?");   // the same rule as the header avatar
 // body map preview for a gender answer (male and female maps; everyone else the neutral one)
 function obFig(g) { const f = settings.figure; settings.figure = g === "female" ? "f" : g === "male" ? "m" : "n"; const svg = bodySVG(null, { front: true, nohit: true }); settings.figure = f; return svg; }
 // a name in a headline is shown at full size on one line, or the headline is used without it (never cut, never tiny)
@@ -7767,6 +7795,7 @@ function obShow(swap) {
   pg.innerHTML = obPage(); if (!swap) obWords(pg);
   if (old && swap) { old.replaceWith(pg); pg.classList.remove("in-f", "in-b"); pg.classList.add("same"); }
   else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), ob.dir > 0 ? 380 : 220); } stage.append(pg); stage.scrollTop = 0; }
+  obKeep();   // hunt 22 Dec: keep the answers on every page turn, not only when the app goes to the background (a crash or a flat battery lost them)
   wheelInit(pg); rankInit(pg); obFit(pg); if ($("obGstack")) obGfit($("obGstack")); obFoot(); obHop(pg.querySelector(".obstairs")); if (!swap) obType(pg);
   if (OB[ob.step] === "name" && !swap) { const i = $("obName"); i.addEventListener("input", () => { ob.name = i.value; obNameSize(i); const a = $("obAva"), t = esc(obInitials(i.value)); if (a && a.firstChild.textContent !== obInitials(i.value)) { a.innerHTML = `<span>${t}</span>`; a.classList.remove("tapped"); void a.offsetWidth; a.classList.add("tapped"); } obFoot(); }); setTimeout(() => i.focus({ preventScroll: true }), 60); }
 }
@@ -7842,7 +7871,7 @@ function planBuildFx(host) {
 async function obFinish(quick) {
   if (ob && ob.building) return;
   if (!quick && ob) { ob.building = true; await planBuildFx($("onboard")); if (!ob) return; }
-  if (!quick && (ob.gym || "").trim()) { const far = (ob.gymList || []).find(x => x.n.toLowerCase() === ob.gym.trim().toLowerCase() && x.d > GYM_R), g = addGym(ob.gym.trim(), far ? null : ob.gymPos || null); settings.gymMain = settings.gymMain || g.id; if (ob.gymPos) settings.gymGeo = true; saveSettings(); }   // a saved gym picked from afar keeps its own spot
+  if (!quick && !blankWord(ob.gym)) { const gn = cleanTxt(ob.gym), far = (ob.gymList || []).find(x => x.n.toLowerCase() === gn.toLowerCase() && x.d > GYM_R), g = addGym(gn, far ? null : ob.gymPos || null); settings.gymMain = settings.gymMain || g.id; if (ob.gymPos) settings.gymGeo = true; saveSettings(); }   // a saved gym picked from afar keeps its own spot
   else if (!quick && OB.includes("gym")) { settings.gymSkip = "2999-12-31"; saveSettings(); }   // SP1: setup already asked; no gym = no second ask on Train (Me › Gyms adds one)
   if (!quick) {
     settings.name = cleanName(ob.name) || settings.name; settings.height = String(Math.round(ob.hcm));
@@ -7872,6 +7901,7 @@ async function obFinish(quick) {
   }
   if (!quick && ob.wear) { sourceSet(ob.wear); settings.sourceName = ob.wear === "Other" ? String(ob.wearOther || "").trim().slice(0, 30) : ""; saveSettings(); }   // the setup answer (phone page "wear", PC page "Start and gym")
   if (!settings.source && !ls.get("gl.onboarded")) sourceSet("None");   // new people only: an existing log keeps its fields
+  if (!ls.get("gl.onboarded")) settings.sessColFix = 1;   // new people save session times on the right day from the start: nothing to move
   if (!ls.get("gl.onboarded")) { const hs = new Set(settings.hideF || []); START_OFF.forEach(c => hs.add(c)); settings.hideF = [...hs]; }   // NX4 C
   // new people read the privacy page at sign-in and have no earlier coach rules to compare with, so neither shows as "changed" or "new"
   if (!quick && !ls.get("gl.onboarded")) { ls.set("gl.privacySeen", PRIVACY_AT); ls.set("gl.notesSeen", CFG.version || "0"); }
@@ -7888,6 +7918,29 @@ async function obFinish(quick) {
   if (!quick && settings.wdaysNext) { const n = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0], wn = d => d.map(i => WDN3[i]), mw = maxWeek();
     quickMsg(`Your current block has logged sets, so it keeps ${(trainOrder() || settings.wdays || []).length ? "your days, " + n(wn(trainOrder() || settings.wdays)) : "its days"}${mw ? `, until it ends on ${fmtDate(new Date(start.getFullYear(), start.getMonth(), start.getDate() + mw * 7 - 1))}` : ""}. Your new days, ${n(wn(settings.wdaysNext))}, start with your next block.`, true); }
   if (!quick && !sp) setTimeout(() => celebrate(document.querySelector(".plancard") || $("top"), 36, true), 380);
+}
+/* Hunt 22 Dec: before dayOff(), a session's enjoyment, end time and minutes (Daily BN:BP) went to the row of day DAYI of the
+   block week, not to the session's own day. Once per sheet, for their own days, move each value to the session's day.
+   Every old value is read before any write, because one session's old row can be another session's new row.
+   Safe to run twice: the flag is written to the sheet's App settings tab in the same write as the move, and the move
+   waits until this phone has read that tab. A value never lands on a row that already holds a session time unless that
+   row's own value moves on in the same pass. With settings sync off it does not run. */
+function fixSessCols() {
+  if (settings.sessColFix || !start || !D || !D.daily || ob || !ls.get("gl.onboarded") || CV()) return;
+  if (!featOn("settingsSync") || setTab !== true || setTabFail) return;   // read the sheet's flag first, and have a tab to write it to
+  const C = ["BN", "BO", "BP"].map(colIdx), mv = [], at = new Map();
+  for (let w = 1; w <= (maxWeek() || 0); w++) for (const d of ["D1", "D2", "D3", "D4", "D5", "D6"]) {
+    if (!dayRows(w, d).length) continue; const a = (w - 1) * 7 + 4 + DAYI[d], b = sessIdx(w, d); if (a === b) continue;
+    const v = C.map(c => String((D.daily[a] || [])[c] ?? "")); if (v.some(Boolean)) mv.push([a, b, v]); }
+  const full = i => C.some(c => String((D.daily[i] || [])[c] ?? "") !== "");
+  for (;;) {   // drop a move onto a filled row that is not itself moving, until none is left
+    const src = new Set(mv.map(m => m[0])), bad = mv.findIndex(([, b]) => full(b) && !src.has(b)); if (bad < 0) break; mv.splice(bad, 1); }
+  if (mv.length) { mv.forEach(([a]) => at.set(a, ["", "", ""])); mv.forEach(([, b, v]) => at.set(b, v));
+    const put = [], g = s => !!(ls.get(s, {}) || {})[settings.sheetId];
+    at.forEach((v, i) => { if (i < 0 || i >= D.daily.length) return; const row = D.daily[i] || (D.daily[i] = []); while (row.length <= C[2]) row.push(""); C.forEach((c, k) => { row[c] = v[k]; });
+      if (g("gl.grid66") && g("gl.grid68")) put.push({ range: `Daily!BN${D0 + i}:BP${D0 + i}`, values: [v] }); });
+    ls.set("gl.cache", D); settings.sessColFix = 1; setStamp(); if (put.length) enqueue(put.concat(setRows())); }   // one write: the moved cells and the flag
+  settings.sessColFix = 1; saveSettings();
 }
 /* Setup before 1.200.0 left the template's Mon..Sat in Program col B, so their picked days (settings.wdays) were not used. Once per
    sheet (settings.wdFix follows the sheet): when col B is still exactly that pattern, put their days there as setup does now. */
@@ -7912,7 +7965,7 @@ const obpLoad = () => obpApi ? Promise.resolve(true) : new Promise(res => {
   const s = document.createElement("script"); s.src = "obpc.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_OBPC_V)) { s.remove(); return res(false); } try {
     obpApi = window.GN_OBPC({ get ob() { return ob; }, get obInstall() { return obInstall; }, set obInstall(v) { obInstall = v; }, get reduceMotion() { return reduceMotion; },
-      $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3,
+      $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, hasText, GENDERS, GOALS, GUARD_TEXT, NGOAL, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3,
       applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx, ageAt, isoOf, DOB_WHY });
     res(true); } catch (e) { res(false); } };
   s.onerror = () => res(false); document.head.append(s); });
@@ -9970,7 +10023,7 @@ async function boot() {
   $("tabs").hidden = false;
   digest(); go(); restRestore();
   if (!ls.get("gl.onboarded")) showOnboarding(); else ageGate();
-  if (token()) { fetchEmail(); await flush(); await refresh(false, true); fixOldDays(); sendFeedback().then(ok => (ok || isOwnSheet()) && formFeedback()); }   // sheet first: the form's script looks for the owner's row there
+  if (token()) { fetchEmail(); await flush(); await refresh(false, true); fixOldDays(); fixSessCols(); sendFeedback().then(ok => (ok || isOwnSheet()) && formFeedback()); }   // sheet first: the form's script looks for the owner's row there
   else signInBanner();
   if (Date.now() - ls.get("gl.quick", 0) < 120000) { quickLog(); render(); }
 }
