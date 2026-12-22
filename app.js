@@ -250,6 +250,7 @@ async function rowsCheck() {
   (await getRanges(tabs.map(tab => { const t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${t[0]}:${colName(t[3])}${t[1]}`; }))).forEach((v, i) => all[tabs[i]] = (v || []).map(keyJoin));
   for (const b of bad) {
     const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = []; all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
+    if (!hits.length && now[b.id] === "") continue;   // the row reads back empty and the lift is nowhere else: no other lift's data is there, so it is written as before
     if (hits.length !== 1) throw { code: "moved", q: b.q, msg: `${nice(b.key.split("|").pop())} is no longer on row ${r} of the ${tab} tab (the tab was sorted, or rows were deleted). The change is kept on this phone. Put the rows back with Edit, Undo or File, Version history in Google Sheets, then try again.` };
     const to = hits[0], re = new RegExp("^" + tab + "!([A-Z]+)" + r + "(?::([A-Z]+)" + r + ")?$");
     for (const w of b.q.data) { const g = re.exec(w.range || ""); if (g) w.range = `${tab}!${g[1]}${to}` + (g[2] ? `:${g[2]}${to}` : ""); }
@@ -3429,7 +3430,7 @@ async function mergeRemote(x) {
   if (!navigator.onLine || !token() || rowWaiting(x.r)) return false;
   const base = (D.log[x.r - 5] || []).slice();
   let rv, lv, kv; try { [rv, lv, kv] = await Promise.race([getRanges([`Log!H${x.r}:R${x.r}`, `Log!AD${x.r}:AH${x.r}`, `Log!A${x.r}:C${x.r}`]), new Promise((_, no) => setTimeout(no, 4000))]); } catch (_) { return false; }
-  if (keyJoin((kv || [])[0]) !== keyJoin(base.slice(0, 3))) return false;   // SH1: the row holds another lift now (sorted tab); the queue finds this lift's row
+  if (kv && keyJoin(kv[0]) !== keyJoin(base.slice(0, 3))) return false;   // SH1: the row holds another lift now (sorted tab); the queue finds this lift's row
   const R = (rv || [])[0] || [], L = (lv || [])[0] || [];
   let changed = false;
   for (let k = 0; k < x.s.length; k++) {
