@@ -771,7 +771,9 @@ let lateC = { at: 0, h: 0 };
 function lateShiftH() {
   const now = Date.now(); if (now - lateC.at < 30000) return lateC.h;
   let h = 0; const hr = new Date(now).getHours();
-  if (hr < 4) { try { const m = ls.get("gl.sess", {}); if (Object.values(m || {}).some(e => e && e.end && now - e.end < 4 * 3600000)) h = 4; } catch (e) {} }
+  if (hr < 4) { try { const m = ls.get("gl.sess", {}); if (Object.values(m || {}).some(e => e && e.end && now - e.end < 4 * 3600000)) h = 4; } catch (e) {}
+    // Kyle 22 Dec 00:40 (Feedback): yesterday's check-in is complete and he has not slept yet: the day is still that day until 04:00
+    if (!h) { const y = new Date(now); y.setDate(y.getDate() - 1); if (ls.get("gl.dayDone") === y.toDateString()) h = 4; } }
   lateC = { at: now, h }; return h;
 }
 const today0 = () => { const t = new Date(Date.now() - Math.max(dayEndH(), lateShiftH()) * 3600000); t.setHours(0, 0, 0, 0); return t; };
@@ -1335,7 +1337,7 @@ function viewToday() {
   // a rest day has no Training section, unless that day already holds training data (a session done on a day off)
   const noTrain = !pcode && !secCount(i, "training")[0] && !/^(I|D)\d/.test(dval(i, "G"));
   document.documentElement.classList.toggle("restday", noTrain && !(p && p.pre));   // D13: a rest day changes only the background (DR4 dots, DR5 wash); DR6 and DR8 dropped (Kyle 20 Dec)
-  const hr = new Date().getHours(), openKey = !isToday ? "" : hr < 11 ? "morning" : hr < 19 && !noTrain ? "training" : "day";
+  const hr = new Date().getHours(), openKey = !isToday || hr < 4 ? "" : hr < 11 ? "morning" : hr < 19 && !noTrain ? "training" : "day";
   const sdone = !!(pcode && sessFinished(p.week, pcode)), parts = dayParts(i), allDone = parts.every(q => q[1]);
   const rd = sdone ? { lvl: "done", text: allDone ? "You logged everything today." : "Your session is done. Eat protein and sleep." } : readiness(i, pcode, p?.week);
   const tl = !document.documentElement.classList.contains("dsk");   // TL14 (Kyle 18 Dec): the phone Today is a ring row and a timeline; the desktop page keeps its own grid
@@ -1357,7 +1359,7 @@ function viewToday() {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;
     const sub = key === "morning" && calmMode() ? (hasWearable() ? "Recovery, sleep, how you feel" : "Sleep, how you feel") : key === "day" && calmMode() ? "Protein, steps, check-out" : hasWearable() ? sub0 : key === "morning" ? "Weight, sleep, how you feel" : key === "training" ? "How the session went" : key === "day" ? "Food, steps, check-out" : sub0;   // nothing to train before the first session or on a rest day
     const [n, tot] = secCount(i, key);
-    if (tl && key === "morning" && !nightAuto.has(dayKey(i)) && sigOff(i) && !markOf(i).none) { nightAuto.add(dayKey(i)); secOpened.add(dayKey(i) + "|morning"); }
+    if (tl && key === "morning" && hr >= 4 && !nightAuto.has(dayKey(i)) && sigOff(i) && !markOf(i).none) { nightAuto.add(dayKey(i)); secOpened.add(dayKey(i) + "|morning"); }
     h = `<details class="sec" data-sec="${key}" ${(!tl && (key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (tl && secOpened.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span>${noteRows(key)}</summary><div class="secbody">`;
     // Kyle 18 Dec: a clear button where the numbers go. 19 Dec: only for a person who picked a wearable (Me › Wearable), never for "None" or no answer
     if (key !== "day" && hasWearable()) h += pasteSec === key && pasteOpen ? pasteCard(i) : pasteTile(key);
@@ -1378,7 +1380,7 @@ function viewToday() {
   }
   if (!tl) h = lead + planH + SECS.map(([k]) => secH[k] || "").join("");
   else {
-    const nowK = !isToday ? "" : hr < 11 ? "morning" : hr < 19 ? "session" : "day";
+    const nowK = !isToday || hr < 4 ? "" : hr < 11 ? "morning" : hr < 19 ? "session" : "day";
     /* NX1 B (Kyle 21 Dec 13:02, a friend found Today busy): the ring row above the timeline is gone; it showed the same four counts as the timeline */
     const fin = k => k === "session" ? (pcode ? sdone : allDone) : (([n, t]) => t > 0 && n === t)(secCount(i, k));   // Kyle 19 Dec: a step's dot is filled when that step is done, hollow until then
     const node = (k, time, body) => body ? `<div class="tnode c-${k}${k === nowK ? " now" : ""}${fin(k) ? " done" : ""}" data-node="${k}"><div class="tdot"></div><div class="ttime">${time}${k === nowK ? " · now" : ""}</div><div class="tslot">${body}</div></div>` : "";
@@ -1809,8 +1811,8 @@ function statusCard(w) {
   const plan = regionPlan(w), done = regionDone(w), r1 = v => Math.round(v * 2) / 2, pc = (d, p) => p ? Math.min(100, Math.round(100 * d / p)) : 0;
   const tot = REGIONS.reduce((a, r) => a + plan[r], 0), dn = REGIONS.reduce((a, r) => a + Math.min(done[r], plan[r] || done[r]), 0); if (!tot) return "";
   const p = planFor(today0()), today = p && p.week > 0 && p.code ? String(sessNames[p.code] || p.code).split(" - ")[0] + " today" : "Rest day today";
-  const rd = num(dval(dailyIndexFor(today0()), "AZ")), st = (() => { try { return streaks().train; } catch (_) { return 0; } })();
-  const sub = [today, rd != null ? "Readiness " + fmtKg(rd) + " of 5" : "", st ? st + "-session streak" : ""].filter(Boolean).join(" · ");
+  const rd = num(dval(dailyIndexFor(today0()), "AZ")), st = (() => { try { return runOff() ? 0 : streaks().weeks; } catch (_) { return 0; } })();
+  const sub = [today, rd != null ? "Readiness " + fmtKg(rd) + " of 5" : "", st >= 2 ? st + " weeks on target" : ""].filter(Boolean).join(" · ");
   const grp = ([g, rs]) => { const pl = rs.reduce((a, r) => a + plan[r], 0); if (!pl) return ""; const d = rs.reduce((a, r) => a + done[r], 0), on = stOpen === g;
     return `<button type="button" class="stg${on ? " on" : ""}" data-stg="${esc(g)}" aria-expanded="${on}"><h4>${esc(g)}<em>${fmtKg(r1(d))}/${fmtKg(r1(pl))}</em></h4><div class="stbar"><i><b style="width:${pc(d, pl)}%"></b></i><em>${pc(d, pl)}%</em></div>${on ? `<div class="stmus">${rs.filter(r => plan[r] > 0).map(r => `<div><span>${esc(r.replace(" - ", ": "))}</span><em>${fmtKg(r1(done[r]))}/${fmtKg(r1(plan[r]))}</em></div>`).join("")}</div>` : ""}</button>`; };
   return `<section class="stwin" aria-label="Status"><div class="ststrip"><b>Week ${w} · ${fmtKg(r1(dn))} of ${fmtKg(r1(tot))} hard sets</b><span>${esc(sub)}</span></div>
@@ -3343,7 +3345,7 @@ document.addEventListener("visibilitychange", () => {
 let seenDay = today0().getTime();
 function dayRoll() {
   const t = today0().getTime(); if (t === seenDay || !D) return;
-  if (typedUnsaved() || Object.keys(pending).length) return;
+  if (typedUnsaved() || Object.keys(pending).length || [...document.querySelectorAll(".sheet.on textarea, .sheet.on input[type=text]")].some(e => e.value.trim())) return;   // an open sheet with words in it (a voice note) stays on its session
   const f = document.activeElement; if (f && f.matches && f.matches("input,select,textarea")) return;
   const was = new Date(seenDay), wasPick = defaultPick(was), wasI = Math.min(Math.max(0, dailyIndexFor(was)), D.daily.length - 1); seenDay = t;
   if (tDay === wasI) tDay = null;   // a day picked by hand (yesterday's check-in, an earlier session) stays where it is
@@ -3812,7 +3814,7 @@ const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
   s.onload = () => { try {
     progApi = window.GN_PROG({ get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; },
-      BENCH_TNG, COMP_LV, DAYI, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plN25, plOdds, plPeak, plStyleK, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, wUnit });
+      BENCH_TNG, COMP_LV, DAYI, illDay, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plN25, plOdds, plPeak, plStyleK, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, wUnit });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 function viewProgress() {
@@ -3893,7 +3895,7 @@ function viewProgress() {
   const exs = [...new Set(rows.filter(loggedSets).map(x => x.plain))].sort();
   S.exlist = `<section class="card"><details class="more big"><summary><h2>Every exercise</h2><span class="sub">${exs.length} · ${tapWord()} one for its history</span></summary><div class="plist exgrid">${exs.map(n => `<button type="button" data-hist="${esc(n)}"><b>${esc(nice(n))}</b><span>${(k => k + (k === 1 ? " session" : " sessions"))(sessionsOf({ plain: n, week: 99, day: "D6" }).length)}</span></button>`).join("") || `<p class="sub">Nothing logged yet.</p>`}</div></details></section>`;
   const st = streaks(), bd = badges(), recs = records(), bdNew = ls.get("gl.badgesNew", []) || [], bdWhen = ls.get("gl.badgeWhen", {}) || {};
-  S.streak = `<section class="card"><div class="kpis"${hiddenF("I") ? ' style="grid-template-columns:repeat(2,1fr)"' : ""}><div class="kpi kfire">${streakFire(st.train)}<div class="v">${st.train}</div><div class="l">Session streak</div></div>${hiddenF("I") ? "" : `<div class="kpi"><div class="v">${st.check}</div><div class="l">Check-in streak</div></div>`}<div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
+  S.streak = `<section class="card"><div class="kpis"${hiddenF("I") ? ' style="grid-template-columns:repeat(2,1fr)"' : ""}>${!runOff() && st.weeks >= 2 ? `<div class="kpi kfire">${streakFire(st.weeks)}<div class="v">${st.weeks}</div><div class="l">Weeks on target</div></div>` : `<div class="kpi"><div class="v">${st.sessions}</div><div class="l">Sessions</div></div>`}${hiddenF("I") ? "" : `<div class="kpi"><div class="v">${st.checks}</div><div class="l">Check-ins</div></div>`}<div class="kpi"><div class="v">${bd.filter(b => b[2]).length}<small>/${bd.length}</small></div><div class="l">Badges</div></div></div>
     ${bdTiles(bd, bdNew)}<details class="bdall"${bd.some(x => x[2] && bdNew.includes(x[1])) ? " open" : ""}><summary>See every badge</summary>
     ${[...new Set(bd.map(b => b[0]))].map(f => { const fb = bd.filter(b => b[0] === f), lv = bdLevel(f, fb);
       return `<div class="bdfam"><b>${f}${lv.k ? ` <em class="bdlv lv${lv.k}${lv.up ? " up" : ""}">${lv.n}</em>` : ""}</b><div class="badges">${fb.map(([, n, ok, r, p, how]) => { const nw = ok && bdNew.includes(n), back = (ok ? "Earned" + (bdWhen[n] ? " " + new Date(bdWhen[n] + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "") + " · " : "") + how;
@@ -4546,18 +4548,26 @@ function recFilter(card) {   // hide exercises that do not match the search; ope
 }
 document.addEventListener("input", ev => { const id = ev.target.dataset && ev.target.dataset.recq; if (id && $(id)) recFilter($(id)); });
 const illDay = i => { const t = isoDay(dateForIndex(i)), il = settings.ill; return !!(il && t >= il.from && (!il.better || t <= il.better)) || (settings.illLog || []).some(e => t >= e[0] && t <= e[1]); };
+/* Weeks on target (Attendance and Nudges 4.1 and N5, Conditioning 22.9, Kyle 13 Dec): the run counts weeks, never days.
+   A week is on target when every planned session in it has a logged set; a short session counts, and a session done on
+   another day counts for its own plan day. A planned day the person marked ill (I feel ill, or "Not well" in the Sunday
+   review) leaves the target. The week in progress never ends the run. A run under 2 shows nothing, so a run that ends goes
+   quiet: no zero, no "lost". Lifetime totals (sessions, check-ins) never go down. Under 18 or Hide weight and calories:
+   no run counter at all, lifetime totals only (runOff). */
+const runOff = () => u18() || calmMode();
+function weekTally(w) {
+  let n = 0, done = 0; const why = settings.rvMiss || {};
+  for (let k = 0; k < 7; k++) { const i = riI0(w) + k, p = planFor(dateForIndex(i)); if (!p || !p.code || p.week !== w) continue;
+    if (dayRows(w, p.code).some(loggedSets)) { n++; done++; } else if (!illDay(i) && why[w + "|" + p.code] !== "ill") n++; }
+  return { n, done };
+}
 function streaks() {
-  const t = today0(); let train = 0, check = 0;
-  // training streak: planned sessions done in a row (rest days skip), counting back from the last planned day before or on today
-  for (let i = Math.min(D.daily.length - 1, dailyIndexFor(t)); i >= 0; i--) {
-    const p = planFor(dateForIndex(i)); if (!p || !p.code) continue;
-    const done = dayRows(p.week, p.code).some(loggedSets);
-    if (done) train++; else if (dateForIndex(i).getTime() === t.getTime() || illDay(i)) continue; else break;   // a day the person said they were ill does not break the streak
-  }
-  for (let i = Math.min(D.daily.length - 1, dailyIndexFor(t)); i >= 0; i--) {
-    if (dval(i, "I") !== "") check++; else if (dateForIndex(i).getTime() === t.getTime()) continue; else break;
-  }
-  return { train, check };
+  const p = planFor(today0()), mw = maxWeek(), cw = p ? (p.pre ? 0 : p.week) : mw + 1, last = Math.min(cw, mw); let weeks = 0, best = 0;
+  for (let w = 1; w <= last; w++) { const t = weekTally(w); if (!t.n) continue;
+    if (t.done >= t.n) { weeks++; best = Math.max(best, weeks); } else if (w !== cw) weeks = 0; }
+  const sessions = new Set(rows.filter(loggedSets).map(x => x.week + "|" + x.day)).size;
+  let checks = 0; for (let i = Math.min(D.daily.length - 1, dailyIndexFor(today0())); i >= 0; i--) if (dval(i, "I") !== "") checks++;
+  return { weeks, best, sessions, checks };
 }
 /* unlock pop-up: a badge earned since the last check shows for a few seconds. The first check on a phone only
    records what is already earned, so old badges never pop up. */
@@ -4621,7 +4631,7 @@ function badgeShow() {
    green uncommon, blue rare, purple epic, gold legendary, red mythic. Once earned, a badge stays earned (gl.badgesSeen). */
 const RARITY = ["#A29D93", "#3CCB5A", "#3B8CFF", "#A45CFF", "#FFC23D", "#FF3B4E"], RARITY_N = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic"];
 function badges() {
-  const done = rows.filter(loggedSets), sessions = new Set(done.map(x => x.week + "|" + x.day)).size, recs = records(), st = streaks();
+  const done = rows.filter(loggedSets), sessions = new Set(done.map(x => x.week + "|" + x.day)).size, recs = records();
   const bests = recs.filter(r => r.kind === "best").length, hard = rows.reduce((a, x) => a + (num(x.hard) || 0), 0);
   const fullW = w => ["D1","D2","D3","D4","D5","D6"].filter(d => dayRows(w, d).length).every(d => dayRows(w, d).every(x => loggedSets(x) > 0 && loggedSets(x) >= x.sets)) && dayRows(w, "D1").length > 0;
   let run = 0, bestRun = 0; for (let w = 1; w <= 9; w++) { run = fullW(w) ? run + 1 : 0; bestRun = Math.max(bestRun, run); }
@@ -4637,8 +4647,8 @@ function badges() {
   const add = (f, list) => list.forEach(([n, ok, r, p, how]) => B.push([f, n, !!ok, r, ok ? 1 : Math.max(0, Math.min(1, +p || 0)), how || ""]));
   const of = (have, need, unit) => [have / need, `${unit}: ${(+have).toLocaleString("en-GB")} of ${(+need).toLocaleString("en-GB")}`];
   add("Sessions", [[1, 0], [10, 0], [25, 1], [50, 2], [100, 3], [250, 4], [500, 5]].map(([n, r]) => [n === 1 ? "First session" : n + " sessions", sessions >= n, r, ...of(sessions, n, "Sessions logged")]));
-  add("Full weeks in a row", [[1, 0], [2, 1], [3, 2], [4, 3], [6, 4], [9, 5]].map(([n, r]) => [n === 1 ? "Full week" : n + " full weeks", bestRun >= n, r, ...of(bestRun, n, "Best run of weeks with every planned set")]));
-  if (!hiddenF("I")) add("Check-in streak", [[3, 0], [7, 1], [30, 2], [60, 3], [100, 4], [365, 5]].map(([n, r]) => [n + "-day check-in streak", st.check >= n, r, ...of(st.check, n, "Days in a row with your weight logged")]));   // #308: a check-in is a weigh-in, so it is left out when the weight box is hidden
+  if (!runOff()) add("Full weeks in a row", [[1, 0], [2, 1], [3, 2], [4, 3], [6, 4], [9, 5]].map(([n, r]) => [n === 1 ? "Full week" : n + " full weeks", bestRun >= n, r, ...of(bestRun, n, "Best run of weeks with every planned set")]));
+  // Fuel 25.15 rule 3, Attendance and Nudges 4.4: no badge for days in a row of weigh-ins; Progress shows the lifetime count of check-ins instead
   add("New bests", [[1, 0], [10, 1], [25, 2], [50, 3], [100, 4], [250, 5]].map(([n, r]) => [n === 1 ? "First new best" : n + " new bests", bests >= n, r, ...of(bests, n, "New bests")]));
   add("Hard sets", [[50, 0], [100, 1], [500, 2], [1000, 3], [5000, 4], [10000, 5]].map(([n, r]) => [n.toLocaleString("en-GB") + " hard sets", hard >= n, r, ...of(Math.round(hard), n, "Hard sets")]));
   add("Strength", [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["First muscle " + TIERS[k][0], top >= k, r, k ? Math.max(0, top) / k : +(top >= 0), "Best muscle now: " + (top >= 0 ? TIERS[top][0] : "none with a firm score yet. Striped muscles are estimates and do not count")]).concat([[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]].map(([k, r]) => ["Overall " + TIERS[k][0], fullN >= 1 && ov >= k, r, fullN >= 1 ? (k ? Math.max(0, ov) / k : +(ov >= 0)) : 0, fullN >= 1 ? "Overall now: " + (ov >= 0 ? TIERS[ov][0] : "no score yet") : "Overall badges start after your first full week of sessions"])));
@@ -6203,7 +6213,7 @@ function pfxScan(root) {
     let o = {}; try { o = JSON.parse(cv.dataset.pfxo || "{}"); } catch (_) {}
     pfxPlay(cv, name, o, { ramp: ramp || "", scale: +sc || 1, smooth: sm === "1", loop: cv.dataset.loop === "1", onEnd: () => { if (cv.dataset.once === "1") cv.remove(); } }); });
 }
-/* PX8, PX9: a fire beside the session streak. It grows with the streak; from 30 it is a brazier. No fire under 2 (a broken streak shows nothing). */
+/* PX8, PX9: a fire beside the weeks-on-target run. It grows with the run; from 12 weeks it is a brazier. No fire under 2 (a run that ends shows nothing). */
 /* PX33: on a rest day the Train tab is iced over; it thaws on the next training day. Kyle 20 Dec: the frozen pixel figure
    over the icon read as a trophy or a chess knight, so only the icon turns ice blue now. Kyle 20 Dec later: sleeping Z's (small to big, rising) in place of the icon, in the tab colour, not blue. */
 function tabFrost() {
@@ -6230,8 +6240,8 @@ function auroraHead() {
 }
 function streakFire(n) {
   if (n < 2) return "";
-  return n >= 30 ? `<canvas class="pfxfire big" data-pfx="fire/brazier|orange|.36" aria-hidden="true"></canvas>`
-    : `<canvas class="pfxfire" data-pfx="fire/campfire|orange|${(0.22 + Math.min(n, 29) / 29 * 0.16).toFixed(2)}" data-pfxo='{"height":${Math.round(14 + Math.min(n, 29) / 29 * 14)}}' aria-hidden="true"></canvas>`;
+  return n >= 12 ? `<canvas class="pfxfire big" data-pfx="fire/brazier|orange|.36" aria-hidden="true"></canvas>`
+    : `<canvas class="pfxfire" data-pfx="fire/campfire|orange|${(0.22 + Math.min(n, 11) / 11 * 0.16).toFixed(2)}" data-pfxo='{"height":${Math.round(14 + Math.min(n, 11) / 11 * 14)}}' aria-hidden="true"></canvas>`;
 }
 function pbFx(i) {
   const card = document.querySelector(`.card[data-i="${i}"]`); if (!card) return;
@@ -8362,9 +8372,9 @@ function lifeFacts(rs) {
   for (const x of here) { const then = earlier(x).filter(y => me - dIndexOf(y) >= 25 && me - dIndexOf(y) <= 31).pop(); if (!then) continue;
     const top = y => Math.max(0, ...y.s.filter(q => q.reps !== "").map(q => sLoad(y, q) || 0)), a = top(then), b = top(x);
     if (a > 0 && b > a && (!ago || b - a > ago.b - ago.a)) ago = { x, a, b }; }
-  // weeks in a row with every planned session done (this week counts once all its sessions so far are done)
-  let streak = 0; for (let w = r0.week; w >= 1; w--) { const ds = [...new Set(rows.filter(y => y.week === w).map(y => y.day))].filter(d => w < r0.week || dIndexOf({ week: w, day: d }) <= me);
-    if (!ds.length || !ds.every(d => dayDone(w, d))) break; streak++; }
+  // weeks on target in a row (weekTally: ill days leave the target), this week counting once all its sessions so far are done; none under 18 or in calm mode
+  let streak = 0; if (!runOff()) { const ds = [...new Set(rows.filter(y => y.week === r0.week).map(y => y.day))].filter(d => dIndexOf({ week: r0.week, day: d }) <= me);
+    if (ds.length && ds.every(d => dayRows(r0.week, d).some(loggedSets) || illDay(dIndexOf({ week: r0.week, day: d })) || (settings.rvMiss || {})[r0.week + "|" + d] === "ill")) { streak = 1; for (let w = r0.week - 1; w >= 1; w--) { const t = weekTally(w); if (!t.n) continue; if (t.done < t.n) break; streak++; } } }
   // start time against the last 30 days of timed sessions
   const st0 = (sess[k0] || {}).start, others = Object.entries(sess).filter(([k, m]) => k !== k0 && m && m.start && st0 && st0 - m.start > 0 && st0 - m.start < 30 * 864e5).map(([, m]) => m.start);
   const tod = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
@@ -10476,7 +10486,7 @@ let ttFail = 0;   // time of the last failed tt.js load: shows a message, and st
 const ttWait = () => `<section class="card"><p class="sub">${ttFail ? "This screen could not load. Check your connection, then open it again." : "Loading…"}</p></section>`;
 const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
   s.onload = () => { try { ttApi = window.GN_TT({ $, esc, num, tMin, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
-    sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
+    runOff, sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
     vrows, trueLoad, sLoad, setE1, effQ, e1Kind, cardioOn: () => { try { return !!cardioPlan(); } catch (e) { return false; } }, cardioDays: () => { try { const cp = cardioPlan(), m = addD(today0(), -(((today0().getDay() + 6) % 7))), o = {}; if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) o[isoDay(addD(m, d.k))] = 1; }); return o; } catch (e) { return {}; } }, hasGoal, nutriApply, raceKcal: () => { try { const n = nutriAuto() && nutriPlan(); return n && n.race ? n.race : ""; } catch (e) { return ""; } },
     openLift: (w, c) => { week = w; day = c; curEx = 0; settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };
   s.onerror = () => { ttLoad.p = null; ttFail = Date.now(); s.remove(); res(); render(); }; document.head.append(s); }));
@@ -10588,7 +10598,7 @@ document.addEventListener("click", async ev => {
   if (navigator.onLine && token() && !PRACTICE && !CV() && D.cardio) try { const [v] = await Promise.race([getRanges(["Cardio!A2:K1000"]), new Promise((_, no) => setTimeout(no, 4000))]); D.cardio = v || []; queueOnto(D); } catch (_) {}   // #358: the row comes from the sheet, so a session another device saved is not overwritten
   const nw = new Date(), at = /^\d{2}:\d{2}$/.test($("cdTime").value) ? $("cdTime").value : hhmm(nw);
   const wv = num($("cdWork").value), work = wv > 0 && wv < 100000 ? wv + " " + $("cdWorkU").value : "";
-  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at, work, $("cdHot").checked ? "Hot" : "", cdForm.t === "Other" && $("cdLegs").checked ? "hard" : ""]; D.cardio.push(row);
+  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at, work, $("cdHot").checked ? "Hot" : "", cdForm.t === "Other" && $("cdLegs").checked ? "hard" : ""]; D.cardio.push(row); ls.set("gl.cache", D);   // kept on the phone: without it a reload lost the session, and the next one went to the same sheet row
   enqueue([{ range: "Cardio!G1:J1", values: [CARDIO_HEAD.slice(6)] }, { range: `Cardio!A${D.cardio.length + 1}:J${D.cardio.length + 1}`, values: [row] }]);   // G1:J1: older sheets have no header there
   haptic && haptic("ok"); render();
 });

@@ -1,1 +1,1 @@
-Dates stay right across the clock changes, numbers like 12,345 and times like 6:30 PM read correctly, and an app left open for days moves to the real today.
+Dates stay right across the clock changes, numbers like 12,345 and times like 6:30 PM read correctly, an app left open for days moves to the real today, and Today keeps a finished day until 4 am.
