@@ -199,7 +199,7 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   // ---------- 8. Plan › Machines ----------
   const own = F.PROFILES.find(x => x.name === "owner");
   h = await open(Object.assign({}, own.opt, { hash: "#plan/machines", mut: D => { (D.mach = D.mach || [])[40] = ["Old bad machine", "1", "", "-5", "", "", "", "", "", "", "", ""]; } }));
-  let big = 0; await h.page.route(/sheets\.googleapis\.com/, route => { const rq = route.request(); if (rq.method() === "GET") return route.abort();
+  let big = 0; await h.page.route(/sheets\.googleapis\.com/, route => { const rq = route.request(); if (rq.method() === "GET") return route.fallback();   // lib.js answers the read that a machine save makes first; other reads fail as before
     if ((rq.postData() || "").length > 50100) { big++; return route.fulfill({ status: 400, contentType: "application/json", body: '{"error":{"code":400,"message":"Your input contains more than the maximum of 50000 characters in a single cell."}}' }); }
     h.writes.push(rq.postData()); return route.fulfill({ status: 200, contentType: "application/json", body: "{}" }); });
   await h.page.waitForTimeout(500);
