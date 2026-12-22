@@ -1,1 +1,0 @@
-Train keeps sets you typed but did not save, opens today's session on a new day, reads numbers like 1,000 or 80kg, and two open tabs no longer undo each other's sets.
