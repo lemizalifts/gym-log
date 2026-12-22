@@ -1014,11 +1014,17 @@ addEventListener("hashchange", go);
    next block week (Monday for most people), the app applies the plan's suggestion to every group that has no decision yet.
    Only that one week, never older weeks; groups with a decision are left alone; groups with no suggestion stay blank
    (blank = HOLD). Done once per week (gl.rvauto); the review shows which groups were applied for you. */
+/* Coach hunt 22 Dec: gl.rvauto and gl.rvsteps are keyed by block week and live on each phone, so a new block started on
+   another device left this phone's old weeks marked as done. Each store now carries its block's start date (_b); a store
+   from another block, or an unmarked one once any block was started anew, reads as empty. */
+const blkKey = () => start ? isoOf(start) : "";
+function lsBlk(k) { const o = ls.get(k, {}) || {}; return (o._b ? o._b === blkKey() : !settings.lastBlock) ? o : {}; }
+const lsBlkSet = (k, o) => ls.set(k, Object.assign(o, { _b: blkKey() }));
 function rvAuto() {
   if (!D || !start || PRACTICE || ls.get("gl.preview") || rvAuto.busy) return;
   const p = planFor(today0()), w = p && p.week ? p.week - 1 : 0; if (w < 1) return;
   const due = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7, 4); if (Date.now() < due) return;
-  const done = ls.get("gl.rvauto", {}); if (done[w] || +settings.rvAutoW >= w || !rows.some(x => x.week === w && loggedSets(x))) return;   // nothing trained that week = nothing to apply
+  const done = lsBlk("gl.rvauto"); if (done[w] || +settings.rvAutoW >= w || !rows.some(x => x.week === w && loggedSets(x))) return;   // nothing trained that week = nothing to apply
   if (featOn("settingsSync") && setTab === undefined) return;   // another phone may have done it (settings.rvAutoW): wait for the sheet's settings
   const r = WR0 + w, rowv = D.review[w] || (D.review[w] = []), data = [], got = [];
   for (const [k, [g, , dec]] of reviewGroups().entries()) {
@@ -1026,10 +1032,10 @@ function rvAuto() {
     const o = ["ADD", "HOLD", "CUT", "DELOAD"].find(z => String(sugOf(w, k)).toUpperCase().startsWith(z)); if (!o) continue;
     while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); got.push([g, o]);
   }
-  done[w] = { at: Date.now(), got }; ls.set("gl.rvauto", done); settings.rvAutoW = w; saveSettings();
+  done[w] = { at: Date.now(), got }; lsBlkSet("gl.rvauto", done); settings.rvAutoW = w; saveSettings();
   if (data.length) { rvAuto.busy = true; enqueue(data).then(ok => { rvAuto.busy = false; if (ok) refresh(false); }, () => { rvAuto.busy = false; }); }
 }
-const rvAutoLine = w => { const a = (ls.get("gl.rvauto", {}) || {})[w]; return a && a.got && a.got.length ? `<p class="sub rvautol">Applied for you at 04:00 after the review week ended, because no decision was made: ${a.got.map(([g, o]) => esc(g) + " " + o).join(", ")}. You can still change them below.</p>` : ""; };
+const rvAutoLine = w => { const a = lsBlk("gl.rvauto")[w]; return a && a.got && a.got.length ? `<p class="sub rvautol">Applied for you at 04:00 after the review week ended, because no decision was made: ${a.got.map(([g, o]) => esc(g) + " " + o).join(", ")}. You can still change them below.</p>` : ""; };
 
 /* ================= shared header ================= */
 const initials = () => (settings.name || "Me").split(/\s+/).filter(Boolean).slice(0, 2).map(w => [...w][0]).join("").toUpperCase();   // [...w]: an emoji is one character, not half of one
@@ -1690,7 +1696,7 @@ const tnoteRow = ([, k, t, d, href]) => `<a class="tnote n-${k}" href="${href}">
 // #268: a week with a suggestion, index, decision or note has something to review; an empty week shows one sentence
 const rvHasData = w => !!rv(w, "BP") || r4Week(w).length > 0 || !!recReviewHTML(w) || !!rvAutoLine(w) || reviewGroups().some(([, , dec, idx], k) => sugOf(w, k) || rv(w, dec) || (idx && rv(w, idx)));
 function reviewDayCard(rw) {
-  const seen = (ls.get("gl.rvsteps", {})[rw]) || {}, sets = rvHasData(rw), setsDone = reviewGroups().every(([, , dec]) => rv(rw, dec));
+  const seen = lsBlk("gl.rvsteps")[rw] || {}, sets = rvHasData(rw), setsDone = reviewGroups().every(([, , dec]) => rv(rw, dec));
   const st = [["read", "Read your week", "#progress/review"], ["sets", "Next week's sets", "#progress/review"], ["plan", "Next week's plan", "#plan/week"], ["goals", "Goals", "#me/targets"], ["tape", "Measure", "#progress/body"], ["gyms", "Gym days", "#me/gyms"]]
     .filter(([k]) => !(k === "tape" && calmMode()) && !(k === "sets" && !sets))   // #266 calm mode: no measuring; #268 nothing to pick yet
     .map(([k, t, href]) => ({ k, t, href, done: k === "sets" ? setsDone : !!seen[k] }));
@@ -1702,7 +1708,7 @@ function reviewDayCard(rw) {
     <a class="btn full rvdgo" href="${nx.href}" data-rvstep="${nx.k}">Continue</a></section>`;
 }
 document.addEventListener("click", ev => { const a = ev.target.closest("[data-rvstep]"); if (!a) return; const c = a.closest("[data-rvw]"); if (!c || a.dataset.rvstep === "sets") return;
-  const all = ls.get("gl.rvsteps", {}), w = c.dataset.rvw; all[w] = Object.assign({}, all[w], { [a.dataset.rvstep]: 1 }); ls.set("gl.rvsteps", all); });
+  const all = lsBlk("gl.rvsteps"), w = c.dataset.rvw; all[w] = Object.assign({}, all[w], { [a.dataset.rvstep]: 1 }); lsBlkSet("gl.rvsteps", all); });
 function queueCell(col, val, fEl) {
   if (col.startsWith("s:")) { const all = ls.get("gl.sore", {}), k = dayKey(tDay); all[k] = Object.assign(all[k] || {}, { [col.slice(2)]: val }); ls.set("gl.sore", all); fEl?.classList.add("saved"); updateSecTicks(); return; }
   pending[col] = val; fEl?.classList.remove("saved", "bad"); fEl?.classList.add("saving");
@@ -2034,7 +2040,10 @@ function r3Of(x) {
 /* Coach hunt 22 Dec: rows with no stamp (logged in the sheet, imported, or from before 1.99.0) gave no gap at all, so 38 days
    off still added load. A logged row with no stamp now counts on its planned day (noon), which is close enough for a 14-day rule. */
 const atMs = y => { const t = y.at ? Date.parse(y.at) : NaN; if (isFinite(t)) return t;
-  if (!start || !(y.week >= 1) || DAYI[y.day] == null || !loggedSets(y)) return null; const d = dateForIndex(sessIdx(y.week, y.day)); d.setHours(12, 0, 0, 0); return d.getTime(); };
+  if (!start || !(y.week >= 1) || !loggedSets(y)) return null; const wd = codeWd(y.day); if (wd == null) return null;
+  const d = new Date(start.getTime() + ((y.week - 1) * 7 + (wd - (start.getDay() + 6) % 7 + 7) % 7) * dayMs); d.setHours(12, 0, 0, 0); return d.getTime(); };
+// the weekday (0 = Monday) a day code is trained on, the same way planFor reads it: own days, then the training order, then D1 = Monday
+const codeWd = c => { const m = codeDays(); if (m) return m[c] ?? null; const to = trainOrder(), k = /^D(\d)$/.exec(c || ""); if (to) return k ? to[+k[1] - 1] ?? null : null; return DAYI[c] ?? null; };
 const atHour = y => { const m = /T(\d\d):(\d\d)/.exec(y.at || ""); return m ? +m[1] + +m[2] / 60 : null; };
 let gapMemo = null;
 function gapOf(x) {
@@ -2153,7 +2162,10 @@ function heldTag(why) {
 function coach(x) {
   const [lo, hi] = range(x.reps), t = rirT(x.rir); let p = prevDone(x);
   if (!p) return { none: true, reps: lo, hi, t };
-  const ses = sessionsOf(x), typo = !assistK(x) && ses.length >= 2 && loadTypo(num(ses[0].load), num(ses[1].load)), bad = typo ? p : null;
+  // not a typo: a load back near the one two sessions ago (the typo was the session before), a session with pain 3+ (a lighter
+  // load is the pain rule's own advice), or a jump from the lighter intro week
+  const ses = sessionsOf(x), typo = !assistK(x) && ses.length >= 2 && ses[1].week >= 1 && !painHi(ses[0]) && loadTypo(num(ses[0].load), num(ses[1].load))
+    && !(ses[2] && !loadTypo(num(ses[0].load), num(ses[2].load))), bad = typo ? p : null;
   if (typo) p = ses[1];
   const L = num(p.load), st = stepFor(x, L);
   if (!(L > 0) || L > 2000) return { none: true, reps: lo, hi, t };   // 2147483648 kg from a pasted cell is no base for a load
@@ -2163,7 +2175,8 @@ function coach(x) {
   if (typo) return { load: L, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, typo: true, why: `Hold · last time's ${fmtL(mk(x), num(bad.load))} is far from the session before (${fmtL(mk(x), L)}), so it looks like a typo. The coach uses ${fmtL(mk(x), L)} until a second session at the new load` };
   // capacity: best set estimate; later sets are done tired, so they count a little more (about 1 rep per set)
   // lookback: the last 3 sessions. One bad day (3%+ below the session before) holds; two in a row lowers the target.
-  const hist = sessionsOf(x).slice(0, 3).map(y => capOf(y, t)).filter(h => h.cap > 0);
+  // a typo between two normal sessions (50, 150, 50) is left out of the lookback, or the 150 came back as an "off day" to beat
+  const nl = y => num(y.load), hist = ses.filter((y, i) => !(i > 0 && ses[i + 1] && loadTypo(nl(y), nl(ses[i + 1])) && loadTypo(nl(y), nl(ses[i - 1])))).slice(0, 3).map(y => capOf(y, t)).filter(h => h.cap > 0);
   if (!hist.length) return { none: true, reps: lo, hi, t };
   let cap = hist[0].cap, oneOff = false;
   if (hist[1] && cap < hist[1].cap * 0.97 && !(hist[2] && hist[1].cap < hist[2].cap * 0.97)) { cap = hist[1].cap * 0.985; oneOff = true; }
@@ -2208,8 +2221,8 @@ document.addEventListener("change", ev => { const k = ev.target.dataset?.mtop; i
 function topCoach(x, top, hi) {
   // stage = how many sessions at the top reached 30 reps on set 1: 0 add reps, 1 slow lowering + pause in the stretch, 2 one side at a time
   const at = sessionsOf(x).filter(y => { const L = num(y.load); return L != null && L >= top; }),
-    r30 = at.filter(y => { const z = y.s.find(z => z.reps !== "" && !z.v); return z && +z.reps >= 30; }).length, stage = Math.min(2, r30),
-    z1 = at[0] && at[0].s.find(z => z.reps !== "" && !z.v), r1 = z1 ? +z1.reps : 0, lo = Math.max(hi, r1 + 1);
+    r30 = at.filter(y => { const z = y.s.find(z => z.reps !== "" && !z.v); return z && repsOf(z) >= 30; }).length, stage = Math.min(2, r30),
+    z1 = at[0] && at[0].s.find(z => z.reps !== "" && !z.v), r1 = z1 ? repsOf(z1) || 0 : 0, lo = Math.max(hi, r1 + 1);
   const why = stage === 0 ? "Machine maxed · add reps, up to 30"
     : stage === 1 ? "Machine maxed · 30 reps reached: lower over 3 s and pause 2 s in the stretch"
     : "Machine maxed · slow reps reached 30 too: one leg or one arm at a time";
@@ -3813,7 +3826,7 @@ function viewProgress() {
   S.nut = h; h = "";
   // Sunday review
   // #268: no suggestion, index or decision yet for this week = nothing to decide: one sentence, no buttons
-  const pa = ((ls.get("gl.rvauto", {}) || {})[w - 1] || {}).got || [], paL = w > 1 && pa.length ? `<p class="sub rvautol">The week ${w - 1} review was applied for you at 04:00, because no decision was made: ${pa.map(([g, o]) => esc(g) + " " + o).join(", ")}. <button type="button" class="linkbtn" data-riwk="${w - 1}">See or change week ${w - 1}</button></p>` : "";
+  const pa = (lsBlk("gl.rvauto")[w - 1] || {}).got || [], paL = w > 1 && pa.length ? `<p class="sub rvautol">The week ${w - 1} review was applied for you at 04:00, because no decision was made: ${pa.map(([g, o]) => esc(g) + " " + o).join(", ")}. <button type="button" class="linkbtn" data-riwk="${w - 1}">See or change week ${w - 1}</button></p>` : "";
   if (w >= 1 && !rvHasData(w)) h += `<section class="card"><h2>Sunday review</h2>${paL}<p class="sub">No suggestions for week ${w} yet. The review needs a full week of logged sessions before it can suggest more or fewer sets. Until then your plan keeps the same sets.</p></section>`;
   else if (w >= 1) {
     h += `<section class="card"><div class="ch"><div><h2>Sunday review</h2><div class="sub">Your decision sets the sets for week ${w + 1}. Blue outline = the plan's suggestion. A group you leave blank gets that suggestion at 04:00 on the first day of next week, or holds if it has none. Groups = your top 3 muscles from your setup ranking.</div></div></div>${paL}`;
@@ -6191,8 +6204,8 @@ function comboFx(x, i) {
 }
 /* PX30: the first time a deload week opens on Train, feathers burst: it is lighter on purpose. Once per week. */
 function deloadFx() {
-  if (reduceMotion || !week || !isDl(week)) return; const seen = ls.get("gl.dlfx", []); if (seen.includes(week)) return;
-  ls.set("gl.dlfx", [...seen, week].slice(-12)); setTimeout(() => pfxAt($("top") || $("view"), "holy/feather-burst", {}, { ramp: "cyan", scale: 1.8, dy: 120 }), 350);
+  if (reduceMotion || !week || !isDl(week)) return; const seen = ls.get("gl.dlfx", []), key = blkKey() + "|" + week; if (seen.includes(key)) return;
+  ls.set("gl.dlfx", [...seen, key].slice(-12)); setTimeout(() => pfxAt($("top") || $("view"), "holy/feather-burst", {}, { ramp: "cyan", scale: 1.8, dy: 120 }), 350);
 }
 /* PX39: from 100 logged sessions an aurora moves behind the header of You. */
 function auroraHead() {
@@ -10246,7 +10259,8 @@ async function nbGo() {
       for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest"]) ls.del(k);
       /* Coach hunt 22 Dec: these are keyed by block week, so the old block's week 5 deload, skips, missions and 04:00 mark carried
          into the new block's week 5 (and rvAutoW 8 kept the 04:00 apply off until week 9). They stay with the old block. */
-      const old = {}; for (const k of ["deloadW", "deloadAt", "deloadBase", "deloadSkip", "rvAutoW", "rvFocus", "rvMiss"]) if (settings[k] != null) { old[k] = settings[k]; delete settings[k]; }
+      // null, not delete: the settings sync only sends keys that still exist, so a deleted key never reached the other phones
+      const old = {}; for (const k of ["deloadW", "deloadAt", "deloadBase", "deloadSkip", "rvAutoW", "rvFocus", "rvMiss", ...(settings.ill && settings.ill.better ? ["ill"] : [])]) if (settings[k] != null) { old[k] = settings[k]; settings[k] = null; }
       for (const k of ["gl.rvauto", "gl.rvsteps"]) ls.del(k);
       delete settings.wdaysNext; settings.lastBlock = { n, at: isoOf(today0()), tops }; settings.blocks = Object.assign({}, settings.blocks, { [n]: Object.keys(old).length ? { start: oldStart, old } : { start: oldStart } }); saveSettings(); } });
     nb.st = "done"; nb.n = n; nb.plan = null; nb.msg = `Week 1 starts ${fmtDate(parseDay(nb.date))}. Your last block is in the "Block ${n} ..." tabs of your sheet.`;

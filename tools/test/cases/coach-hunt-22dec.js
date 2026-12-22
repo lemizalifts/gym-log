@@ -5,7 +5,7 @@
    30 reps but the slow-tempo stage asked for 10 reps at RIR 1; a pasted 2147483648 kg; NaN in the Plan session headline. */
 const { open, check } = require('../lib.js');
 const EX = /Incline press machine/;
-const fill = (v, load, sets, at) => { while (v.length < 48) v.push(''); v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); if (at) v[47] = at; };
+const fill = (v, load, sets, at, flag) => { while (v.length < 48) v.push(''); v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); if (at) v[47] = at; if (flag) v[18] = flag; };
 const S = (r, q, n = 3) => Array.from({ length: n }, () => [r, q]);
 const coachAt = async (wk, now = '2026-12-30T09:00:00') => {
   const h = await open({ now, hash: '#today', mut: D => D.log.forEach(r => { if (wk[r[0]] && EX.test(r[2] || '')) fill(r, ...wk[r[0]]); }) });
@@ -30,6 +30,12 @@ const coachAt = async (wk, now = '2026-12-30T09:00:00') => {
   check('a tenth of the load (5 for 50) does not become the new base', c.load === 50 && c.typo, c);
   c = await coachAt({ 1: ['50', S('10', '2')], 2: ['150', S('10', '2')], 3: ['150', S('10', '2')] });
   check('a second session at the new load shows it was real: the coach follows it', c.load >= 150 && !c.typo, c);
+  c = await coachAt({ 1: ['50', S('10', '2')], 2: ['150', S('10', '2')], 3: ['50', S('10', '2')] });
+  check('back at 50 after a 150 typo: the 50 is not called a typo', c.load >= 50 && c.load < 60 && !c.typo, c);
+  c = await coachAt({ 1: ['100', S('10', '2')], 2: ['45', S('10', '2'), '', 'P5'] });
+  check('a lighter session with pain 5 is not a typo: the pain rule speaks', !c.typo && /^Pain/.test(c.why), c);
+  c = await coachAt({ 0: ['30', S('10', '3')], 1: ['60', S('10', '2')] });
+  check('week 1 at twice the light intro load is not a typo', !c.typo && c.load >= 60, c);
   c = await coachAt({ 1: ['50', S('30', '0')] });
   check('30 reps to failure in a 6-10 range: at most about 10% more in one session (was +27.5 kg)', c.load > 50 && c.load <= 55 && /high-rep sets/.test(c.why), c);
   c = await coachAt({ 1: ['50', S('12', '1')] });
@@ -43,6 +49,18 @@ const coachAt = async (wk, now = '2026-12-30T09:00:00') => {
     check(`38 days off ${stamp ? 'with' : 'without'} stamps: half the sets and about 25% less load`, r.gap === 38 && r.sets === Math.round(r.base * 0.5) && /about 25% today/.test(r.card) && !h.errs.length, r);
     await h.browser.close();
   }
+
+  // own training days Mon, Wed, Fri: an unstamped D3 row counts on Friday, not Wednesday
+  { const h = await open({ now: '2026-12-30T09:00:00', hash: '#today', settings: { wdays: [0, 2, 4], days: 3, planDays: 3 }, mut: D => { D.prog.forEach(v => { if (v) v[1] = ''; }); D.log.forEach(r => { if (r[0] === '1') fill(r, '50', S('10', '2')); }); } });
+    const d = await h.ev(`(() => { const x = rows.find(y => y.week === 1 && y.day === "D3" && loggedSets(y)), y2 = rows.find(y => y.week === 1 && y.day === "D2" && loggedSets(y)); const p = z => { const t = new Date(atMs(z)); t.setHours(0, 0, 0, 0); return (planFor(t) || {}).code; }; return [p(x), p(y2), x && new Date(atMs(x)).getDay(), JSON.stringify(codeDays()), JSON.stringify(trainOrder())]; })()`);
+    check('an unstamped row is dated on a day the plan trains that code (own days Mon, Wed, Fri)', d[0] === 'D3' && d[1] === 'D2' && d[2] === 5 && d[3] === 'null', d);
+    await h.browser.close(); }
+
+  // a new block started on another phone: this phone's 04:00 marks and review steps of the old block do not count
+  { const h = await open({ now: '2026-12-30T09:00:00', hash: '#today', settings: { lastBlock: { n: 1, at: '2026-12-13' } }, ls: { 'gl.rvauto': { 1: { at: 1, got: [['Chest', 'ADD']] } }, 'gl.rvsteps': { 1: { sets: 1 } } } });
+    const r = await h.ev(`[rvAutoLine(1), JSON.stringify(lsBlk("gl.rvsteps")), (lsBlkSet("gl.rvauto", { 2: { got: [] } }), lsBlk("gl.rvauto")._b === isoOf(start))]`);
+    check('old-block 04:00 marks and review steps read as empty after a new block; new ones carry the block', r[0] === '' && r[1] === '{}' && r[2] === true, r);
+    await h.browser.close(); }
 
   // machine at its heaviest setting: the slow-tempo stage moves on at 30 slow reps, so it must not ask for 10 at RIR 1
   { const h = await open({ now: '2026-12-21T09:00:00', hash: '#today', mut: D => D.log.forEach(r => { if (r[0] === '1' && EX.test(r[2] || '')) fill(r, '100', S('30', '0')); }) });
