@@ -40,6 +40,17 @@ function numIn(t, int) {
   const v = parseFloat(ms[0].replace(/^[^\d.\-]+/, "").replace(",", "."));
   return isFinite(v) ? { v, u } : null;
 }
+/* Hunt 22 Dec (codes U1 U2 C4 T1 T60): cardio amounts follow numIn (one rule for the app: "3O" is 30, "about 45" is 45), plus
+   the forms numIn does not know. "1:30" and "1h 30" are 90 minutes (num read 130); "5:30" is a watch time and "1.5" may mean
+   hours, so both are asked again; "8.5k" steps are 8,500 (num read 85). A minus sign, a unit of another kind or two numbers
+   give null. plainText drops invisible and direction characters, piles of accents (Zalgo) and "none" or "N/A" in an optional box. */
+const minsIn = v => { let s = String(v ?? "").trim().toLowerCase(); if (s.length > 40) return null; s = s.replace(/ *(m|min|mins|minutes)[?!.]*$/, "");   // long pastes: no slow regex
+  const hm = s.match(/^(\d{1,2}) *(:|h|hr|hrs|hours?) *(\d{1,2})?$/); if (hm) return +(hm[3] || 0) < 60 && (hm[2] !== ":" || +hm[1] <= 3) ? +hm[1] * 60 + +(hm[3] || 0) : null;
+  const p = /\d *h/.test(s) ? null : numIn(s, true); return p && !p.u && p.v >= 0 && !(p.v % 1 && p.v < 10) ? Math.round(p.v) : null; };   // "about 1 hour" is not 1 minute
+const stepsIn = v => { const s = String(v ?? "").trim().toLowerCase(); if (s.length > 40) return null; const t = s.replace(/ *steps?[?!.]*$/, ""), k = t.match(/^[^\d-]*?(\d+(?:[.,]\d+)?) *k$/);
+  if (k) return Math.round(parseFloat(k[1].replace(",", ".")) * 1000); const p = /\d *k\b/.test(t) ? null : numIn(t, true); return p && !p.u && p.v >= 0 && p.v % 1 === 0 ? p.v : null; };
+const plainText = v => { const s = String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").replace(/(\p{M}{2})\p{M}+/gu, "$1").replace(/\s+/g, " ").trim();
+  return /^(none|n\/?a|nil|nothing|-+|\.+|\?+)$/i.test(s) ? "" : s; };
 /* BS73 practice session: while PRACTICE is on, every write goes to an in-memory layer (PRAC) and nothing reaches the
    phone's storage or the sheet. Ending practice (or reloading the app) drops the layer, so the real data is untouched. */
 let PRACTICE = false; const PRAC = new Map(), PRAC_KEEP = new Set(["gl.auth", "gl.signedIn", "gl.authErr", "gl.practiceAsked"]);
@@ -11247,7 +11258,7 @@ let ttFail = 0;   // time of the last failed tt.js load: shows a message, and st
 const ttWait = () => `<section class="card"><p class="sub">${ttFail ? "This screen could not load. Check your connection, then open it again." : "Loading…"}</p></section>`;
 const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_TT_V)) { ttLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { ttApi = window.GN_TT({ $, esc, num, tMin, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
-    runOff, sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
+    ls, minsIn, plainText, runOff, sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
     vrows, trueLoad, sLoad, setE1, effQ, e1Kind, cardioOn: () => { try { return !!cardioPlan(); } catch (e) { return false; } }, cardioDays: () => { try { const cp = cardioPlan(), m = addD(today0(), -(((today0().getDay() + 6) % 7))), o = {}; if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) o[isoDay(addD(m, d.k))] = 1; }); return o; } catch (e) { return {}; } }, hasGoal, nutriApply, raceKcal: () => { try { const n = nutriAuto() && nutriPlan(); return n && n.race ? n.race : ""; } catch (e) { return ""; } },
     openLift: (w, c) => { week = w; day = c; curEx = 0; settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };
   s.onerror = () => { ttLoad.p = null; ttFail = Date.now(); s.remove(); res(); render(); }; document.head.append(s); }));
@@ -11261,7 +11272,8 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-act=invk
   const b = ev.target.closest("[data-act=frinvite],[data-act=frshout]"); if (!b) return; ev.stopImmediatePropagation();
   frLoad().then(() => frApi && (b.dataset.act === "frinvite" ? frApi.inviteOpen() : frApi.shoutOpen())); });
 const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
-function ttAfter() { if (route === "plan" && ((settings.styles || []).some(s => /iron|grind/.test(s)) || hasGoal("sport") || hasGoal("mobility"))) return ttApi ? ttApi.planWeek() : void ttLoad();
+function ttAfter() { if (!ttApi && ls.get("gl.ttT")) ttLoad();   // a round timer that was running when the app closed opens again (tt.js: timerBack)
+  if (route === "plan" && ((settings.styles || []).some(s => /iron|grind/.test(s)) || hasGoal("sport") || hasGoal("mobility"))) return ttApi ? ttApi.planWeek() : void ttLoad();
   if (route !== "train" || settings.trMode !== "body" || !trInPlan() || !$("view")) return; if (!ttApi) return void ttLoad();
   const h = ttApi.bodyTop(); if (h) $("view").insertAdjacentHTML("afterbegin", h); }
 /* TT14 W6 (Training Types Part 2.6; Conditioning 15.12): a Hybrid user in a deficit eats at maintenance through the taper and race
@@ -11353,22 +11365,28 @@ document.addEventListener("click", async ev => {
     const tk = $("cdTalk"); if (c.parentElement.dataset.cd === "e" && tk && tk.textContent !== MO_TALK[cdForm.e]) { tk.textContent = MO_TALK[cdForm.e]; if (!reduceMotion && tk.animate) tk.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 250, easing: "ease-out" }); }
     return; }
   const del = ev.target.closest("[data-cddel]");
-  if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = Array(11).fill(""); enqueue([{ range: `Cardio!A${k + 2}:K${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
+  if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = Array(11).fill(""); ls.set("gl.cache", D); enqueue([{ range: `Cardio!A${k + 2}:K${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
   const b = ev.target.closest("[data-act=cdsteps],[data-act=cdsave]"); if (!b) return;
   if (b.dataset.act === "cdsteps") {
-    const g = Math.round(num($("cdGoal").value)); if (g >= 1000) { settings.stepGoal = g; saveSettings(); }
-    const v = String($("cdSteps").value).replace(/[^\d]/g, ""), i = dailyIndexFor(today0());
+    const gT = $("cdGoal").value.trim(), g = stepsIn(gT), sT = $("cdSteps").value.trim(), sv = sT === "" ? "" : stepsIn(sT);
+    if (gT && !(g >= 1000 && g <= 100000)) return quickMsg("Daily goal: type the steps from 1,000 to 100,000.");
+    if (sv === null || sv > 150000) return quickMsg("Steps: type a whole number, for example 8500, 8,500 or 8.5k.");   // "8.5k" was saved as 85 steps
+    if (g) { settings.stepGoal = g; saveSettings(); }
+    const v = String(sv), i = dailyIndexFor(today0());
     if (v !== "" && i >= 0 && i < D.daily.length) { const row = D.daily[i] || (D.daily[i] = []); while (row.length <= colIdx("AX")) row.push(""); row[colIdx("AX")] = v; enqueue([{ range: `Daily!AX${D0 + i}`, values: [[+v]] }]); }
     haptic && haptic("ok"); render(); return;
   }
-  const m = Math.round(num($("cdMin").value)); if (!(m > 0 && m < 600)) { $("cdmsg").textContent = "Add the minutes first."; return; }
-  const hr = Math.round(num($("cdHr").value)) || "", det = textSafe($("cdDet").value.trim());
+  const m = minsIn($("cdMin").value), bad = t => { $("cdmsg").textContent = t; }; if (!(m > 0 && m < 600)) return bad("Type the minutes as a whole number, for example 45 or 90.");
+  const hrT = $("cdHr").value.trim().slice(0, 20).replace(/ *bpm$/i, ""), hrP = numIn(hrT, true), hr = hrT === "" ? "" : hrP && !hrP.u && hrP.v % 1 === 0 && hrP.v >= 30 && hrP.v <= 230 ? hrP.v : null, det = textSafe(plainText($("cdDet").value));
+  if (hr === null) return bad("Average heart rate: type the beats a minute, from 30 to 230, or leave it blank.");   // "-5" was saved and shown as "-5 bpm"
+  const wT = $("cdWork").value.trim().slice(0, 20), wm = wT.match(/^(\d+(?:[.,]\d+)?) *([a-z/]*)$/i), wu = wm && wm[2] ? CARDIO_WU.find(u => u.toLowerCase() === wm[2].toLowerCase()) : null, wv = wm && (!wm[2] || wu) ? num(wm[1]) : null;
+  if (wu) $("cdWorkU").value = wu; if (wT && !(wv > 0 && wv < 100000)) return bad("Workload: type a number, for example 180 or 7.5, and pick W, km/h or level, or leave it blank.");   // "180 kcal" was saved as 180 W
   b.disabled = true; b.textContent = "Saving…";
   try { await cardioTab(); } catch (e) { $("cdmsg").textContent = "Could not make the Cardio tab: " + (e.msg || e.code || "error") + ". Try again when you are online."; b.disabled = false; b.textContent = "Save session"; return; }
   if (navigator.onLine && token() && !PRACTICE && !CV() && D.cardio) try { const [v] = await Promise.race([getRanges(["Cardio!A2:K1000"]), new Promise((_, no) => setTimeout(no, 4000))]); D.cardio = v || []; queueOnto(D); } catch (_) {}   // #358: the row comes from the sheet, so a session another device saved is not overwritten
   const nw = new Date(), at = /^\d{2}:\d{2}$/.test($("cdTime").value) ? $("cdTime").value : hhmm(nw);
-  const wv = num($("cdWork").value), work = wv > 0 && wv < 100000 ? wv + " " + $("cdWorkU").value : "";
-  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at, work, $("cdHot").checked ? "Hot" : "", cdForm.t === "Other" && $("cdLegs").checked ? "hard" : ""]; D.cardio.push(row); ls.set("gl.cache", D);   // kept on the phone: without it a reload lost the session, and the next one went to the same sheet row
+  const work = wv > 0 ? wv + " " + $("cdWorkU").value : "";
+  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at, work, $("cdHot").checked ? "Hot" : "", cdForm.t === "Other" && $("cdLegs").checked ? "hard" : ""]; D.cardio.push(row); ls.set("gl.cache", D);   // the phone copy has the row at once: a reload with no sheet read would give the next session this row number and write over it
   enqueue([{ range: "Cardio!G1:J1", values: [CARDIO_HEAD.slice(6)] }, { range: `Cardio!A${D.cardio.length + 1}:J${D.cardio.length + 1}`, values: [row] }]);   // G1:J1: older sheets have no header there
   haptic && haptic("ok"); render();
 });

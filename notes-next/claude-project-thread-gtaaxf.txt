@@ -1,0 +1,1 @@
+After your race date passes, Hybrid asks for your next race, and the round timer keeps going when the app is closed or reloaded.
