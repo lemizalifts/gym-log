@@ -79,6 +79,16 @@ const amrap = cap => `ttApi.timerOpen({ fmt: "amrap", cap: ${cap}, st: [{ id: "s
   check('B5 a saved session does not open again after a reload', !(await h.ev('!!$("tttimer") && !$("tttimer").hidden')));
   check('reload: no page errors', !h.errs.length, h.errs.slice(0, 2));
   await h.browser.close();
+  // B11: a kept timer this version cannot draw (an older shape) is dropped, never a blank overlay on every open
+  h = await go('grind', GRIND, { ls: { 'gl.ttT': { s: { fmt: 'ft', st: [] }, o: { bench: 'gone' }, sg: [{ k: 'ft', t: 60 }], i: 1, res: { cap: true }, t0: T0 - 60000, last: T0 } } }); await wait(h);
+  check('B11 a damaged kept timer: no overlay, the Conditioning screen works, the key is gone', !(await h.ev('!!$("tttimer") && !$("tttimer").hidden')) && /Grind:/.test(await h.ev('$("view").innerText')) && (await h.ev('localStorage.getItem("gl.ttT")')) === null, h.errs.slice(0, 1));
+  await h.browser.close();
+  // B12: a run timer that ended while the app was closed says the time, so the run can still be logged
+  h = await go('iron', IRON); await wait(h);
+  await h.ev('ttApi.timerOpen({ fmt: "ft", cap: 120, st: [{ id: "run", n: "Easy run", a: "2 min" }] }, { warm: false, cool: false, run: "Easy" })'); await h.page.clock.runFor(3000);
+  await h.page.clock.setSystemTime(new Date((await h.ev('Date.now()')) + 600000)); await h.page.reload(); await h.page.waitForTimeout(1500);
+  check('B12 a run timer that ended while closed shows its time to log', /Run: 2:00/.test(await h.ev('$("banner").innerText')), await h.ev('$("banner").innerText'));
+  await h.browser.close();
 
   // ---------- Hybrid ----------
   h = await go('iron', IRON); await wait(h);
@@ -101,6 +111,7 @@ const amrap = cap => `ttApi.timerOpen({ fmt: "amrap", cap: ${cap}, st: [{ id: "s
     await h.page.evaluate(k => document.querySelector(`[data-tt-ch=rkind] [data-v="${k}"]`).click(), kind); const n = h.writes.length; await click(h, '[data-tt=rsave]'); await h.page.waitForTimeout(700); return h.writes.slice(n).join(' '); };
   check('H2 5 km in 0:01 is not saved (a pace of 0:00 per km)', !(await runTry('5', '0:01')), '');
   check('H2 a time of "1:2:3:4" is not saved', !(await runTry('5', '1:2:3:4')), '');
+  check('H2 a time typed "25.30" is not saved as 25.3 minutes', !(await runTry('5', '25.30', 'Easy')), '');
   check('H2 a distance of "I ran about 5k, maybe 6" is not saved as 5.6 km', !(await runTry('I ran about 5k, maybe 6', '30:00', 'Easy')), '');
   check('H2 ... and the form says what to type', /distance in km/.test(await tx(h, '#tt-rmsg')), await tx(h, '#tt-rmsg'));
   const ok = await runTry('5,5', '27:30', 'Easy');

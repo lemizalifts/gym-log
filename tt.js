@@ -19,14 +19,14 @@ window.GN_TT = A => {
   // Typed numbers (hunt 22 Dec, codes U1 C4 T1 T60): a field takes only a number in its own form. "8,8,8", "I ran about 5k, maybe 6",
   // "-20", "3O" (letter O) or "l5" give no number, so the form asks again instead of saving 8.88, 5.6, -20, 3 or 5.
   // Time: "25:30", "1:02:03", "30", "30.5" or "30 min" (one number = minutes); every part after the first is under 60.
-  const parseTime = v => { const s = String(v ?? "").trim().replace(/\s*(min|mins|minutes)$/i, "");
+  const parseTime = v => { const s = String(v ?? "").trim().replace(/ *(min|mins|minutes)$/i, ""); if (s.length > 20 || /^\d+[.,]\d\d$/.test(s)) return 0;   // "7.30" is a time typed with a dot: asked again, never 7.3 minutes
     if (/^\d+([.,]\d+)?$/.test(s)) return Math.round(parseFloat(s.replace(",", ".")) * 60);
     if (!/^\d+(:\d{1,2}){1,2}$/.test(s)) return 0; const p = s.split(":").map(Number); if (p.slice(1).some(x => x >= 60)) return 0;
     return p.reduce((a, x) => a * 60 + x, 0); };
-  const intIn = (v, max) => { const s = String(v ?? "").trim(); return /^\d+$/.test(s) && +s <= max ? +s : null; };   // a whole number from 0 to max
-  const decIn = (v, unit) => { const s = String(v ?? "").trim().toLowerCase().replace(new RegExp("\\s*(" + unit + ")$"), ""); return /^\d+([.,]\d+)?$/.test(s) ? parseFloat(s.replace(",", ".")) : null; };
-  const secIn = v => { const s = String(v ?? "").trim().replace(/\s*(s|sec|secs|seconds)$/i, ""); if (/^\d+:\d{2}$/.test(s)) { const [m, x] = s.split(":").map(Number); return x < 60 ? m * 60 + x : null; } return intIn(s, 9999); };
-  const kmIn = v => { const s = String(v ?? "").trim().toLowerCase(), m = s.match(/^(\d+(?:[.,]\d+)?)\s*(km|k|m|mi|miles?)?$/); if (!m) return null; const x = parseFloat(m[1].replace(",", "."));
+  const intIn = (v, max) => { const s = String(v ?? "").trim().slice(0, 20); return /^\d+$/.test(s) && +s <= max ? +s : null; };   // a whole number from 0 to max
+  const decIn = (v, unit) => { const s = String(v ?? "").trim().toLowerCase().slice(0, 20).replace(new RegExp(" *(" + unit + ")$"), ""); return /^\d+([.,]\d+)?$/.test(s) ? parseFloat(s.replace(",", ".")) : null; };
+  const secIn = v => { const s = String(v ?? "").trim().slice(0, 20).replace(/ *(s|sec|secs|seconds)$/i, ""); if (/^\d+:\d{2}$/.test(s)) { const [m, x] = s.split(":").map(Number); return x < 60 ? m * 60 + x : null; } return intIn(s, 9999); };
+  const kmIn = v => { const s = String(v ?? "").trim().toLowerCase().slice(0, 20), m = s.match(/^(\d+(?:[.,]\d+)?) *(km|k|m|mi|miles?)?$/); if (!m) return null; const x = parseFloat(m[1].replace(",", "."));
     return m[2] === "m" ? x / 1000 : /^mi/.test(m[2] || "") ? Math.round(x * 1609.344) / 1000 : x; };
   const minsIn = A.minsIn;   // "1:30" and "1h 30" are 90 minutes, never 130 (app.js)
   const chips = (key, opts, cur, multi) => `<div class="chips tt-ch" data-tt-ch="${key}"${multi ? ' data-multi="1"' : ""}>${opts.map(([v, l, dis]) => `<button type="button" data-v="${esc(v)}" class="${(multi ? (cur || []).includes(v) : String(cur) === String(v)) ? "on" : ""}"${dis ? " disabled" : ""} aria-pressed="${multi ? (cur || []).includes(v) : String(cur) === String(v)}">${l}</button>`).join("")}</div>`;
@@ -430,10 +430,10 @@ window.GN_TT = A => {
     timerEl(); wake(true); tDraw(); T.iv = setInterval(tTick, 250); keep();
   }
   function timerBack() {   // once, when tt.js loads: a kept timer from the last 7 days opens again
-    const k = A.ls.get(KEEP, null);
-    if (!k || !Array.isArray(k.sg) || !k.s || !(Date.now() - k.t0 < 7 * dayMs && Date.now() >= k.t0)) return unkeep();
-    T = k; timerEl(); if (T.res) return tResult();
-    wake(true); tTick(); if (T && !T.res) { tDraw(); T.iv = setInterval(tTick, 250); }
+    const k = A.ls.get(KEEP, null); if (A.ls.get("gl.cview")) return;   // coach view: the coach's own timer waits until they are back on their own sheet
+    if (!k || !k.o || !k.s || !Array.isArray(k.s.st) || !Array.isArray(k.sg) || !k.sg.length || !(Date.now() - k.t0 < 7 * dayMs && Date.now() >= k.t0)) return unkeep();
+    try { T = k; timerEl(); if (T.res) return tResult(); wake(true); tTick(); if (T && !T.res) { tDraw(); T.iv = setInterval(tTick, 250); } }
+    catch (e) { if (T) clearInterval(T.iv); T = null; unkeep(); const el = $("tttimer"); if (el) { el.hidden = true; el.innerHTML = ""; } }   // a kept timer this version cannot draw is dropped, never a blank screen on every open
   }
   const cue = (n) => { A.beep(); try { navigator.vibrate && navigator.vibrate(n ? 120 : 300); } catch (e) {} };
   function tTick() {
@@ -449,7 +449,7 @@ window.GN_TT = A => {
       if (T.left > 0) break; if (["ft", "lad", "chip"].includes(g.k)) T.capHit = true; nextSeg(away);
     }
     if (!T || T.res) return; if (away && T.i !== i0) cue(0);
-    tDraw(T.i === i0); if (now - (T.sv || 0) > 5000) keep();
+    tDraw(T.i === i0); if (T.i !== i0 || now - (T.sv || 0) > 5000) keep();   // kept after the catch-up too, so a close right after it loses nothing
   }
   function nextSeg(quiet) { if (!T) return; T.i++; if (!quiet) cue(0); if (T.i >= T.sg.length || (T.o.endMain && T.sg[T.i].k === "cool")) return tDone(); T.left = T.sg[T.i].t; if (!quiet) tDraw(); keep(); }
   function tDraw(soft) {
@@ -476,7 +476,7 @@ window.GN_TT = A => {
     let res = {};
     if (T.o.hold) { const el = $("tttimer"); el.hidden = true; const v = Math.round(T.work), tg = T.o.hold; T = null; const inp = typeof tg === "string" && document.querySelector(tg);
       if (v > 0 && inp) { inp.value = v; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.focus(); } else if (v > 0) A.quickMsg(`Hold: ${v} s.`, true); return; }
-    if (T.o.run) { const k = T.o.run, sec = Math.round(T.mainEl || 0); tClose(); const el = $("ttrun"); if (el) { el.innerHTML = runForm(/Easy|Long|Tempo|Interval|Time trial/.test(k) ? k.split(" ")[0] === "Time" ? "Time trial" : k.split(" ")[0] : "Easy"); const f = $("tt-rt"); if (f && sec > 0) f.value = mmss(sec); el.scrollIntoView({ block: "nearest" }); } return; }   // a run started on the timer is logged as a run
+    if (T.o.run) { const k = T.o.run, sec = Math.round(T.mainEl || 0); tClose(); const el = $("ttrun"); if (!el && sec > 0) A.quickMsg(`Run: ${mmss(sec)}. Tap Log a run to save it.`, true); if (el) { el.innerHTML = runForm(/Easy|Long|Tempo|Interval|Time trial/.test(k) ? k.split(" ")[0] === "Time" ? "Time trial" : k.split(" ")[0] : "Easy"); const f = $("tt-rt"); if (f && sec > 0) f.value = mmss(sec); el.scrollIntoView({ block: "nearest" }); } return; }   // a run started on the timer is logged as a run
     if (s.fmt === "int") res = { plan: s.sets, done: Math.floor(doneMain.filter(g => g.k === "work").length / s.rounds) };
     if (s.fmt === "emom") res = { plan: s.rounds, done: doneMain.length };
     if (s.fmt === "amrap") res = { plan: 0, rounds: T.plus };
@@ -790,15 +790,15 @@ window.GN_TT = A => {
       delete bd.pick; delete bd.peq; delete bd.pplace; bd.set = 1; save(); go(); return; }
     if (a === "bedit") { const bd = S().ttBody = S().ttBody || {}; bd.set = 0; delete bd.peq; delete bd.pplace; bd.pick = (bd.skills || []).slice(); save(); go(); return; }
     if (a === "bset") { const id = b.dataset.id, bd = B(), s = bd.st[id], hold = stepsOf(id)[s.i][4] === "s", v = hold ? secIn($("tt-v-" + id).value) : intIn($("tt-v-" + id).value, 999);
-      if (!(v > 0 && v < 1000)) { A.quickMsg(hold ? "Type one hold in seconds, for example 45 or 1:05." : "Type one set: the reps as a whole number, for example 8."); return; }   // "8,8,8" was saved as 8.88 reps
-      const kr = String(($("tt-k-" + id) || {}).value ?? "").trim(), kg = kr === "" || kr === "0" ? "" : decIn(kr, "kg"); if (kg !== "" && !(kg > 0 && kg <= 200)) { A.quickMsg("Added kg is the weight you add, from 0.5 to 200 kg. Leave it blank for none."); return; }
+      if (!(v > 0 && v < 1000)) { A.quickMsg(hold ? "Type one hold in seconds, for example 45." : "Type one set: the reps as a whole number, for example 8."); return; }   // "8,8,8" was saved as 8.88 reps
+      const kr = String(($("tt-k-" + id) || {}).value ?? "").trim(), kg = kr === "" || kr === "0" ? "" : decIn(kr, "kg"); if (kg !== "" && !(kg > 0 && kg <= 200)) { A.quickMsg("Added kg is the weight you add, up to 200 kg. Leave it blank for none."); return; }
       const t = iso(today0()), lg = ((bd.lg = bd.lg || {})[id] = bd.lg[id] || []); let e = lg.find(x => x.d === t && x.i === s.i); if (!e) lg.push(e = { d: t, i: s.i, s: [] });
       e.s.push([v, kg, chosen("rir-" + id)[0] ?? "2", /u/.test(stepsOf(id)[s.i][5]) ? chosen("side-" + id)[0] || "L" : "", (($("tt-b-" + id) || {}).value || "").slice(0, 20)]);
       bd.lg[id] = lg.slice(-10); save(); A.haptic("ok"); go(); return; }
     if (a === "pain") { painTap(b.dataset.id); A.quickMsg("One step down on this skill and the skills that load the same joint, for at least a week."); go(); return; }
     if (a === "tsave" || a === "tskip") { const id = b.dataset.id, bd = B(), s = bd.st[id], ts = ((bd.ts = bd.ts || {})[id] = bd.ts[id] || []);
       if (a === "tskip") { s.tnext = iso(dAdd(today0(), 7)); save(); go(); return; }   // the test comes back in a week
-      const tv = (document.querySelector(`[data-tt-test="${id}"]`) || {}).value, v = stepsOf(id)[s.i][4] === "s" ? secIn(tv) : intIn(tv, 999); if (!(v > 0 && v < 1000)) { A.quickMsg("Type your result as a whole number from 1 to 999."); return; }
+      const tv = (document.querySelector(`[data-tt-test="${id}"]`) || {}).value, v = stepsOf(id)[s.i][4] === "s" ? secIn(tv) : intIn(tv, 999); if (!(v > 0 && v < 1000)) { A.quickMsg(stepsOf(id)[s.i][4] === "s" ? "Type your hold in seconds, from 1 to 999." : "Type your reps as a whole number, from 1 to 999."); return; }
       ts.push({ d: iso(today0()), i: s.i, v, bw: A.bwNow() || 0 }); bd.ts[id] = ts.slice(-12); save(); A.haptic("ok"); go(); return; }
     if (a === "hold") { const tg = b.dataset.tgt ? "#" + b.dataset.tgt : null; let sel = tg;
       if (!sel && b.dataset.i != null) { const cardEl = document.querySelector(`.card[data-i="${b.dataset.i}"]`), inp = cardEl && [...cardEl.querySelectorAll("[data-a=reps]")].find(r => r.value === ""); if (inp) { inp.id = inp.id || "tt-hold-" + b.dataset.i; sel = "#" + inp.id; } }
@@ -818,7 +818,7 @@ window.GN_TT = A => {
         : k === "row2k" ? { fmt: "ft", cap: 1800, st: [{ id: "row", n: "Row 2 km or bike 5 km", a: "one go", amt: "" }] } : { fmt: "amrap", cap: 180, st: [{ id: nj ? "sbp" : "bp", n: MV[nj ? "sbp" : "bp"][0], a: "count every rep", amt: "" }] };
       s.id = "bench:" + k; timerOpen(s, { bench: k }); return; }
     if (a === "gclass") { const el = $("ttclass"); if (el) { el.innerHTML = classForm(); el.scrollIntoView({ block: "nearest" }); } return; }
-    if (a === "csave") { const m = minsIn($("tt-cm").value); if (!(m > 0 && m < 300)) { A.quickMsg("Type the minutes as a number, for example 45 or 1:30."); return; }
+    if (a === "csave") { const m = minsIn($("tt-cm").value); if (!(m > 0 && m < 300)) { A.quickMsg("Type the minutes as a whole number, for example 45 or 90."); return; }
       const cr = String($("tt-cr").value).trim(), rd = cr === "" ? 0 : intIn(cr, 999); if (rd == null) { A.quickMsg("Rounds: type a whole number from 0 to 999, or leave it blank."); return; }
       const rec = { src: "class", rounds: rd, wm: m }, eff = chosen("ceff")[0] || "mod";
       if (await addRow([iso(today0()), "Conditioning", m, eff, "Class", "", A.hhmm(new Date()), "", "", $("tt-cl").checked ? "hard" : "", JSON.stringify(rec)])) { A.haptic("ok"); go(); } return; }
@@ -831,7 +831,7 @@ window.GN_TT = A => {
       const dist = chosen("irace")[0] || "", rd = $("tt-rd").value, dd = daysBetween(iso(today0()), rd); if (dist && !rd) return no("Add the race date, or pick No race.");
       if (dist && rd !== (ir.race || {}).d && !(dd >= 0)) return no("That race date is in the past. Pick the date of your next race, or No race.");   // an unchanged past race can stay: the card then offers the next one
       if (dist && dd > 730) return no("Pick a race date in the next 2 years.");
-      const lr = String($("tt-il").value).trim().replace(/\s*(min|mins|minutes)$/i, ""), lo = lr === "" ? "" : intIn(lr, 600); if (lo == null || lo === 0) return no("Longest run: type the minutes from 1 to 600, or leave it blank.");   // "-30" made every planned run 10 minutes
+      const lr = String($("tt-il").value).trim(), lo = lr === "" ? "" : minsIn(lr); if (lo == null || !(lo === "" || (lo > 0 && lo <= 600))) return no("Longest run: type the minutes from 1 to 600, or leave it blank.");   // "-30" made every planned run 10 minutes
       const pr = $("tt-pk").value.trim(), psr = $("tt-ps").value.trim(), pk = kmIn(pr), ps = parseTime(psr);
       if ((pr || psr) && !(pk > 0 && pk < 400 && ps > 0)) return no("Recent race: add the distance in km and the time as m:ss, or leave both blank.");
       if (pk && ps && (ps / pk < 120 || ps / pk > 1800)) return no(`Recent race: that is ${mmss(ps / pk)} per km. Check the distance and the time.`);

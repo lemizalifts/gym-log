@@ -11,8 +11,8 @@ const rowOf = w => { const m = w.match(/"range":"Cardio!A(\d+):J\d+","values":\[
   const save = async (min, hr = '', det = '', work = '') => { await setv(h, 'cdMin', min); await setv(h, 'cdHr', hr); await setv(h, 'cdDet', det); await setv(h, 'cdWork', work);
     const n = h.writes.length; await click(h, '[data-act=cdsave]'); await p.waitForTimeout(900); return { row: rowOf(h.writes.slice(n).join(' ')), msg: await h.ev('($("cdmsg") || {}).textContent || ""') }; };
   // T1 T2 U1 U2 C4: minutes
-  for (const bad of ['3O', 'l5', "I'm not sure, maybe around 45?", '-20', '0', '2147483648', 'NaN', 'Infinity', 'none']) {
-    const r = await save(bad); check(`minutes "${bad}" is not saved, and the form says what to type`, !r.row && /for example 45 or 1:30/.test(r.msg), r);
+  for (const bad of ['3O', 'l5', "I'm not sure, maybe around 45?", '-20', '0', '2147483648', 'NaN', 'Infinity', 'none', '5:30', '1.5', '4' + ' '.repeat(200000) + '5 min']) {
+    const r = await save(bad); check(`minutes "${bad.slice(0, 30)}" is not saved, and the form says what to type`, !r.row && /for example 45 or 90/.test(r.msg), r);
   }
   let r = await save('1:30'); check('minutes "1:30" are saved as 90, not 130', r.row && r.row[2] === 90, r.row);
   r = await save('1h 30'); check('minutes "1h 30" are saved as 90', r.row && r.row[2] === 90, r.row);
@@ -21,8 +21,10 @@ const rowOf = w => { const m = w.match(/"range":"Cardio!A(\d+):J\d+","values":\[
   for (const bad of ['-5', '2147483648', '5', 'fast']) { r = await save('20', bad); check(`heart rate "${bad}" is not saved`, !r.row && /heart rate/.test(r.msg), r); }
   r = await save('20', '145 bpm'); check('heart rate "145 bpm" is saved as 145', r.row && r.row[5] === 145, r.row);
   r = await save('20', '', '', 'lots'); check('workload "lots" is not saved', !r.row && /Workload/.test(r.msg), r);
+  r = await save('20', '', '', '180 kcal'); check('workload "180 kcal" is not saved as 180 W', !r.row && /Workload/.test(r.msg), r);
+  r = await save('20', '', '', '7,5 km/h'); check('workload "7,5 km/h" is saved as 7.5 km/h', r.row && r.row[7] === '7.5 km/h', r.row);
   // detail text: T5 zero-width, T6 spaces, T7 emoji, T8 right-to-left override, T9 Zalgo, C2 placeholders, T3 a huge paste
-  const dets = [['\u200b\u200b', ''], ['    ', ''], ['none', ''], ['N/A', ''], ['\u202eesrever 5 km', 'esrever 5 km'], ['Hill' + '\u0301\u0302\u0303\u0304\u0305\u0306'.repeat(5), 'Hill\u0301\u0302'], ['Park run 👨‍👩‍👧 ❤️', 'Park run 👨‍👩‍👧 ❤️']];
+  const dets = [['\u200b\u200b', ''], ['    ', ''], ['none', ''], ['N/A', ''], ['\u202eesrever 5 km', 'esrever 5 km'], ['Hill' + '\u0301\u0302\u0303\u0304\u0305\u0306'.repeat(5), 'Hill\u0301\u0302'], ['Park run 👨‍👩‍👧 ❤️', 'Park run 👨‍👩‍👧 ❤️'], ['Hill\trepeats x6', 'Hill repeats x6']];
   for (const [d, want] of dets) { r = await save('20', '', d); check(`detail ${JSON.stringify(d).slice(0, 14)} is saved as ${JSON.stringify(want)}`, r.row && r.row[4] === want, r.row && r.row[4]); }
   await setv(h, 'cdMin', '20'); await p.focus('#cdDet'); await p.evaluate(() => { document.getElementById('cdDet').value = ''; });
   await p.keyboard.insertText('War and Peace. '.repeat(70000));
@@ -31,7 +33,7 @@ const rowOf = w => { const m = w.match(/"range":"Cardio!A(\d+):J\d+","values":\[
   const view = await h.ev('$("view").innerText');
   check('the session list shows 90 min, never 130 min or "-5 bpm"', /Incline walk · 90 min/.test(view) && !/130 min/.test(view) && !/-5 bpm/.test(view), view.slice(0, 300));
   const kpi = await h.ev('(D.cardio || []).filter(r => r[0] >= "2026-12-21").reduce((a, r) => a + (num(r[2]) || 0), 0)');
-  check('cardio minutes this week are the sum of the saved rows', new RegExp(`\\b${kpi}\\b`).test(view) && kpi === 90 * 2 + 46 + 20 * 8, kpi);
+  check('cardio minutes this week are the sum of the saved rows', new RegExp(`\\b${kpi}\\b`).test(view) && kpi === 90 * 2 + 46 + 20 * 10, kpi);
   // steps (Type in steps)
   const steps = async v => { await p.evaluate(v => { const d = document.querySelector('#cdSteps'); d.closest('details').open = true; d.value = v; }, v); const n = h.writes.length; await click(h, '[data-act=cdsteps]'); await p.waitForTimeout(500); return h.writes.slice(n).join(' ').match(/"Daily!AX\d+","values":\[\[(\d+)\]\]/); };
   for (const bad of ['-500', 'lots', '2147483648', '8.5']) { const w = await steps(bad); check(`steps "${bad}" are not saved`, !w, w && w[1]); }

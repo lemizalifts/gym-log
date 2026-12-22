@@ -12,11 +12,12 @@ const num = v => { const n = parseFloat(String(v ?? "").replace(",", ".").replac
    "1h 30" are 90 minutes (num read 130); "8.5k" steps are 8,500 (num read 85); "12 000", "12,000" and "12.000" are 12,000;
    words, "-5", a letter O or l give null. plainText drops invisible and direction characters, piles of accents (Zalgo) and
    "none" or "N/A" typed into an optional box. */
-const minsIn = v => { const s = String(v ?? "").trim().toLowerCase().replace(/\s*(m|min|mins|minutes)$/, ""), hm = s.match(/^(\d{1,2})\s*(?::|h|hr|hrs|hours?)\s*(\d{1,2})?$/);
-  if (hm) return +(hm[2] || 0) < 60 ? +hm[1] * 60 + +(hm[2] || 0) : null; return /^\d+([.,]\d+)?$/.test(s) ? Math.round(parseFloat(s.replace(",", "."))) : null; };
-const stepsIn = v => { const s = String(v ?? "").trim().toLowerCase().replace(/\s*steps?$/, ""), k = s.match(/^(\d+(?:[.,]\d+)?)\s*k$/);
+const minsIn = v => { const s = String(v ?? "").trim().toLowerCase().replace(/ *(m|min|mins|minutes)$/, ""), hm = s.match(/^(\d{1,2}) *(:|h|hr|hrs|hours?) *(\d{1,2})?$/); if (s.length > 20) return null;   // long pastes: no slow regex
+  if (hm) return +(hm[3] || 0) < 60 && (hm[2] !== ":" || +hm[1] <= 3) ? +hm[1] * 60 + +(hm[3] || 0) : null;   // "5:30" is a watch time (m:ss), not 330 minutes: asked again
+  return /^\d+([.,]\d+)?$/.test(s) && !(/[.,]/.test(s) && parseFloat(s.replace(",", ".")) < 10) ? Math.round(parseFloat(s.replace(",", "."))) : null; };   // "1.5" may mean hours: asked again
+const stepsIn = v => { const s = String(v ?? "").trim().toLowerCase().replace(/ *steps?$/, ""), k = s.length > 20 ? null : s.match(/^(\d+(?:[.,]\d+)?) *k$/); if (s.length > 20) return null;
   return /^\d{1,3}([ ,.]\d{3})+$/.test(s) ? +s.replace(/\D/g, "") : /^\d+$/.test(s) ? +s : k ? Math.round(parseFloat(k[1].replace(",", ".")) * 1000) : null; };
-const plainText = v => { const s = String(v ?? "").replace(/[\u0000-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").replace(/(\p{M}{2})\p{M}+/gu, "$1").replace(/\s+/g, " ").trim();
+const plainText = v => { const s = String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").replace(/(\p{M}{2})\p{M}+/gu, "$1").replace(/\s+/g, " ").trim();
   return /^(none|n\/?a|nil|nothing|-+|\.+|\?+)$/i.test(s) ? "" : s; };
 /* BS73 practice session: while PRACTICE is on, every write goes to an in-memory layer (PRAC) and nothing reaches the
    phone's storage or the sheet. Ending practice (or reloading the app) drops the layer, so the real data is untouched. */
@@ -10535,10 +10536,11 @@ document.addEventListener("click", async ev => {
     if (v !== "" && i >= 0 && i < D.daily.length) { const row = D.daily[i] || (D.daily[i] = []); while (row.length <= colIdx("AX")) row.push(""); row[colIdx("AX")] = v; enqueue([{ range: `Daily!AX${D0 + i}`, values: [[+v]] }]); }
     haptic && haptic("ok"); render(); return;
   }
-  const m = minsIn($("cdMin").value), bad = t => { $("cdmsg").textContent = t; }; if (!(m > 0 && m < 600)) return bad("Type the minutes as a number, for example 45 or 1:30.");
-  const hrT = $("cdHr").value.trim().replace(/\s*bpm$/i, ""), hr = hrT === "" ? "" : /^\d{2,3}$/.test(hrT) && +hrT >= 30 && +hrT <= 230 ? +hrT : null, det = textSafe(plainText($("cdDet").value));
+  const m = minsIn($("cdMin").value), bad = t => { $("cdmsg").textContent = t; }; if (!(m > 0 && m < 600)) return bad("Type the minutes as a whole number, for example 45 or 90.");
+  const hrT = $("cdHr").value.trim().slice(0, 20).replace(/ *bpm$/i, ""), hr = hrT === "" ? "" : /^\d{2,3}$/.test(hrT) && +hrT >= 30 && +hrT <= 230 ? +hrT : null, det = textSafe(plainText($("cdDet").value));
   if (hr === null) return bad("Average heart rate: type the beats a minute, from 30 to 230, or leave it blank.");   // "-5" was saved and shown as "-5 bpm"
-  const wT = $("cdWork").value.trim(), wm = wT.match(/^(\d+(?:[.,]\d+)?)\s*[a-z/ ]*$/i), wv = wm ? num(wm[1]) : null; if (wT && !(wv > 0 && wv < 100000)) return bad("Workload: type a number, for example 180 or 7.5, or leave it blank.");
+  const wT = $("cdWork").value.trim().slice(0, 20), wm = wT.match(/^(\d+(?:[.,]\d+)?) *([a-z/]*)$/i), wu = wm && wm[2] ? CARDIO_WU.find(u => u.toLowerCase() === wm[2].toLowerCase()) : null, wv = wm && (!wm[2] || wu) ? num(wm[1]) : null;
+  if (wu) $("cdWorkU").value = wu; if (wT && !(wv > 0 && wv < 100000)) return bad("Workload: type a number, for example 180 or 7.5, and pick W, km/h or level, or leave it blank.");   // "180 kcal" was saved as 180 W
   b.disabled = true; b.textContent = "Saving…";
   try { await cardioTab(); } catch (e) { $("cdmsg").textContent = "Could not make the Cardio tab: " + (e.msg || e.code || "error") + ". Try again when you are online."; b.disabled = false; b.textContent = "Save session"; return; }
   if (navigator.onLine && token() && !PRACTICE && !CV() && D.cardio) try { const [v] = await Promise.race([getRanges(["Cardio!A2:K1000"]), new Promise((_, no) => setTimeout(no, 4000))]); D.cardio = v || []; queueOnto(D); } catch (_) {}   // #358: the row comes from the sheet, so a session another device saved is not overwritten
