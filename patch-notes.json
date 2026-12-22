@@ -1,4 +1,11 @@
 [
+  ["1.280.0", "2026-12-22", "Today cards on a computer now match the phone, and button text and card shadows are more even."],
+  ["1.280.0", "2026-12-22", "Every Plan and Progress sub-tab and the Me page now has its own short first-visit guide, and the ? button plays it again."],
+  ["1.280.0", "2026-12-22", "Food, weight and height boxes read 2,000, 1,80, 5'11\" and \"176 lb\" the way you meant them, and refuse typos such as -500 kcal or 800 kg."],
+  ["1.280.0", "2026-12-22", "The glowing today row on Plan uses much less battery on older phones."],
+  ["1.280.0", "2026-12-22", "Today, Progress and saving a set respond faster when you have a long training history."],
+  ["1.280.0", "2026-12-22", "The cardio training type is now called Cardio in setup too, matching the Train menu."],
+  ["1.280.0", "2026-12-22", "Conditioning and Hybrid plans follow the research more closely: safer first sessions, a real taper and fairer benchmark results."],
   ["1.279.0", "2026-12-22", "On short sleep alone you now keep the full session with easier sets and your main lift first; the short session needs a low readiness score too."],
   ["1.278.0", "2026-12-22", "Evidence notes and grades now say how small or indirect the studies are, and the weekly mission no longer says \"missed\"."],
   ["1.277.0", "2026-12-22", "The privacy page now says who reads feedback, what shared links and demo clips show, and who hosts the app."],

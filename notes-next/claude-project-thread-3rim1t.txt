@@ -1,1 +1,0 @@
-Every Plan and Progress sub-tab and the Me page now has its own short first-visit guide, and the ? button plays it again.

@@ -5,7 +5,7 @@ window.GYM_CONFIG = {
   sheetId: "1sBC_VKar7W9KgpwbaoNog4CvIOmywQFQ8mb3pok0b68",
   // BS6: Google Picker key. Public by design: Google limits it to lemizalifts.github.io and to the Picker API only.
   pickerKey: "AIzaSyCT-dkbbvR0mqWt98rfwMsCpt9BcWv1jGY",
-  version: "1.279.0",
+  version: "1.280.0",
   // Demo library: one Google Sheet (tab "Demos") that lists every shared demo clip. Anyone with the link can view it;
   // only the owner and the coaches the owner adds as editors can write. Empty = no library.
   demoLib: "1PhV47nKNYQ4XcM9Za-opDWc4tEBZWHrevZYxaMCxxv0",
