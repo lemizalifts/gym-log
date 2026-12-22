@@ -2610,13 +2610,18 @@ const rirOf = (z, t) => { const n = z.rir === "" ? null : num(z.rir); return n =
 /* A load far above the session before (the Train page's own "Are you sure?" limit: 1.5 times and 20 more) is most likely a typo
    that was saved anyway. The coach then works from the session before, until a second session at the new load shows it was real. */
 const loadTypo = (a, b) => a != null && b != null && b > 0 && a > b * 1.5 && a - b >= 20;   // only a jump up: a lower load may be on purpose (injury, reset), and holding the old heavy load would be unsafe
-/* The same for ONE set's own load cell (60 typed as 600): the coach followed it and asked for 622.5 kg. A set load over 5 times
-   the middle load of the session's sets, and 20 more, counts at that middle load. A slipped decimal is 10 times, so it is caught;
-   a ramp (20, 60, 100) or a top set with light back-off sets (100, 30, 30) is under 5 times and stays as logged. The row load is
-   left out of the middle (it repeats set 1). Only ONE such set in a session is a typo: two or more (20, 20, 20, 110, 110) are real heavy sets. Not caught: loads under about 2.3 kg. */
+/* The same for ONE set's own load cell (60 typed as 600): the coach followed it and asked for 622.5 kg. A set load counts at
+   the middle load of the session's sets when all of these are true: it is over 5 times that middle load and 20 more; it is the
+   only such set (20, 20, 20, 110, 110 are real heavy sets); and no set in the 3 sessions before comes near it (a squat at 140
+   after a warm-up set of 20 is real when the weeks before show 140). With no session before, only a slipped decimal counts:
+   8 to 12.5 times the middle load, so a first session of 20, 20, 140 stays as logged. The row load is left out of the middle
+   (it repeats set 1). Not caught: the same typo two sessions in a row, and loads under about 2.3 kg. */
 const cLoad = (p, z) => { const w = sLoad(p, z); if (w == null || assistK(p) || bwLift(p)) return w;
   const all = p.s.filter(v => v.reps !== "").map(v => sLoad(p, v)).filter(v => v > 0).sort((a, b) => a - b), mid = all[Math.floor((all.length - 1) / 2)];
-  return mid > 0 && w > mid * 5 && w - mid >= 20 && all.filter(v => v > mid * 5).length === 1 ? mid : w; };
+  if (!(mid > 0 && w > mid * 5 && w - mid >= 20 && all.filter(v => v > mid * 5).length === 1)) return w;
+  const was = sessionsOf(p).slice(0, 3);
+  if (!was.length) return w >= mid * 8 && w <= mid * 12.5 ? mid : w;
+  return was.some(y => y.s.some(v => v.reps !== "" && sLoad(y, v) >= w / 1.5)) ? w : mid; };
 function capOf(p, t, B = 0) {
   const L = num(p.load), K = assistK(p), ew = w => K ? Math.max(0.5, K - w) : w + B;
   const sets = p.s.filter(z => repsOf(z) > 0 && (p._real || !z.v)).map(z => ({ r: repsOf(z), q: effQ(rirOf(z, t)), w: cLoad(p, z) ?? L }));   // 0 reps shows no strength at that load (see missOf)

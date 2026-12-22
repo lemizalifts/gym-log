@@ -43,4 +43,16 @@ const coachAt = async wk => {
   check('two sets, 60 then 600: the coach works from 60', c.load >= 60 && c.load <= 66, c);
   c = await coachAt({ 1: [['20', '20', '20', '110', '110']] });
   check('three light sets then two heavy sets (20, 20, 20, 110, 110) are real: the coach works from 110', c.load >= 105, c);
+  // verifier cases (22 Dec): a real heavy set beside light sets, with the weeks before at that load
+  const W = ['140', '140', '140'];
+  c = await coachAt({ 1: [W], 2: [W], 3: [['20', '140']] });
+  check('two weeks at 140, then 20 and 140: the coach works from 140', c.load >= 135, c);
+  c = await coachAt({ 1: [W], 2: [W], 3: [['20', '20', '140']] });
+  check('two weeks at 140, then 20, 20, 140: the coach works from 140', c.load >= 135, c);
+  c = await coachAt({ 1: [W], 2: [W], 3: [['140', '20']] });
+  check('two weeks at 140, then 140 and one light back-off set of 20: the coach works from 140', c.load >= 135, c);
+  c = await coachAt({ 1: [['20', '20', '140']] });
+  check('a first session of 20, 20, 140 (7 times, not a slipped decimal) is real: the coach works from 140', c.load >= 135, c);
+  c = await coachAt({ 1: [['60', '60', '60']], 2: [['60', '60', '60']], 3: [['60', '600', '60']] });
+  check('two weeks at 60, then 60, 600, 60: the 600 is a typo, the next load is not above 66', c.load >= 60 && c.load <= 66, c);
 })();
