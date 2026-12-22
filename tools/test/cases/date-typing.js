@@ -26,7 +26,9 @@ const boxes = async () => {
   check("Me: a birth date in 2040, typed in 2027, is refused with the reason and the old one stays", r.join() === "1990-04-02,1990-04-02,true", r);
   const w = await h.ev(`tgt("Week 1 start")`); await show(h);
   await type(h, "#pStart", us("2027-01-11")); r = await h.ev(`tgt("Week 1 start")`); check("Me: a typed block start is kept", r === "2027-01-11" && r !== w, { w, r }); await done(h, "Me");
-  h = await open({ ...base, hash: "#today", ls: { "gl.dobAsked": 0 }, settings: { ageOk: ADULT } });
+  h = await open({ ...base, hash: "#today", vp: [320, 700], ls: { "gl.dobAsked": 0 }, settings: { ageOk: ADULT } });
+  const geo = () => h.page.evaluate(() => { const a = document.querySelector("#dobIn").getBoundingClientRect(), x = document.querySelector("[data-dobx]").getBoundingClientRect(), m = document.querySelector(".dobline .datemsg")?.getBoundingClientRect(); return { box: Math.round(a.width), gap: Math.round(x.top - a.top), under: !!m && m.top >= a.bottom }; }), g0 = await geo();
+  await type(h, "#dobIn", us("2021-02-29")); r = await geo(); check("Today, 320 px: the refusal sits under the birth date box, which keeps its width beside the × button", r.box === g0.box && r.gap === g0.gap && r.under, { g0, r });
   await type(h, "#dobIn", us("1990-04-02"), "Enter"); r = await h.ev(`settings.dob`); check("Today: the birth date line takes a typed date on Enter", r === "1990-04-02", r); await done(h, "Today");
   h = await open({ ...base, hash: "#today", settings: { ageOk: null } }); await h.page.click('[data-age="teen"]'); await h.page.waitForTimeout(150);
   await type(h, "#ageDob", us("2011-05-01")); r = await h.page.evaluate(() => document.querySelector("#ageDob")?.value); check("Age check: a typed birth date stays in the box", r === "2011-05-01", r); await done(h, "Age check");
