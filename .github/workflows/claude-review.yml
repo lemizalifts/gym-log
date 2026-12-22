@@ -38,7 +38,7 @@ jobs:
     outputs:
       lines: ${{ steps.sonnet.outputs.line }}${{ steps.haiku.outputs.line }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { fetch-depth: 1, persist-credentials: false }
       - name: Get the change
         env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}", PR: "${{ github.event.pull_request.number }}" }
