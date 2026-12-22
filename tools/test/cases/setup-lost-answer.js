@@ -2,14 +2,17 @@
    The person taps again. Their own sheet must still get the app's plan and headers, and "Start a new sheet" must not make a
    second file. A fake Google in the page keeps the tabs and files that were really made. */
 const { open, check } = require('../lib.js');
-const FAKE = `(() => { const G = window.__G = { tabs: [], files: 0, cells: 0, lose: 0 }; const real = window.fetch;
+const FAKE = `(() => { const G = window.__G = { tabs: [], files: 0, made: [], cells: 0, lose: 0, typed: false }; const real = window.fetch;
   window.fetch = async (u, o = {}) => { u = String(u);
-    if (/drive\\/v3\\/files\\?/.test(u)) return new Response(JSON.stringify({ files: G.files ? [{ id: 'new' + G.files }] : [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (/drive\\/v3\\/files\\?/.test(u)) { const q = decodeURIComponent(u.split('q=')[1] || ''), gt = (q.match(/createdTime > '([^']+)'/) || [])[1], lt = (q.match(/createdTime < '([^']+)'/) || [])[1];
+      const f = G.made.filter(x => (!gt || x.at > gt) && (!lt || x.at < lt)).sort((a, b) => b.at.localeCompare(a.at));
+      return new Response(JSON.stringify({ files: f.slice(0, 1).map(x => ({ id: x.id })) }), { status: 200, headers: { 'Content-Type': 'application/json' } }); }
     if (!/sheets\\.googleapis/.test(u)) return real(u, o);
     const body = o.body ? JSON.parse(o.body) : {}, m = o.method || 'GET', ok = j => new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (m === 'GET' && /\\/values\\//.test(u)) return ok({ values: G.typed ? [['80', '8', '2']] : [] });
     const lose = () => { if (G.lose > 0) { G.lose--; throw new TypeError('Failed to fetch'); } };
     if (m === 'GET' && /fields=sheets/.test(u)) return ok({ sheets: G.tabs.map((t, i) => ({ properties: { title: t, sheetId: i + 1 } })) });
-    if (m === 'POST' && /spreadsheets$/.test(u)) { G.files++; lose(); return ok({ spreadsheetId: 'new' + G.files }); }
+    if (m === 'POST' && /spreadsheets$/.test(u)) { G.files++; G.made.push({ id: 'new' + G.files, at: new Date().toISOString() }); lose(); return ok({ spreadsheetId: 'new' + G.files }); }
     if (m === 'POST' && /:batchUpdate/.test(u)) { const add = (body.requests || []).filter(r => r.addSheet); add.forEach(r => G.tabs.push(r.addSheet.properties.title));
       G.cells += (body.requests || []).filter(r => r.updateCells).length; lose(); return ok({ replies: add.map((r, i) => ({ addSheet: { properties: { sheetId: G.tabs.length - add.length + i + 1 } } })) }); }
     return ok({}); }; })()`;
@@ -37,4 +40,23 @@ const FAKE = `(() => { const G = window.__G = { tabs: [], files: 0, cells: 0, lo
   const r = await h.ev(`setupSheet("${from}").then(String)`), G = await h.page.evaluate(() => window.__G);
   check('a ready Gym Nut sheet with an old marker: opened as it is, nothing written over it', r === 'same' && G.cells === 0, { r, cells: G.cells });
   await h.browser.close();
+})();
+// a newer file made on another device after the lost tap is never taken, and hand-typed sets are never cleared
+(async () => {
+  const h = await open({ hash: '#today', token: true, settings: { sheetId: '', sheetMode: 'own' } });
+  await h.page.evaluate(FAKE);
+  await h.page.evaluate(() => { window.__G.lose = 1; });
+  await h.ev('setupSheet("").catch(() => false)');
+  await h.page.evaluate(() => { window.__G.made.push({ id: 'laptop', at: new Date(Date.now() + 10 * 60000).toISOString() }); window.__G.cells = 0; });
+  const st = await h.ev('setupSheet("").then(() => settings.sheetId)');
+  check('a newer sheet from another device is not reused', st === 'new1', st);
+  await h.browser.close();
+  const h2 = await open({ hash: '#today', token: true, settings: { sheetId: '', sheetMode: 'own' } });
+  await h2.page.evaluate(FAKE); const from = 'OWNSHEET1234567890123456789';
+  await h2.page.evaluate(() => { window.__G.lose = 1; });
+  await h2.ev(`setupSheet("${from}").catch(() => false)`);
+  await h2.page.evaluate(() => { window.__G.typed = true; window.__G.cells = 0; });   // the person typed sets into the new tabs by hand
+  const r = await h2.ev(`setupSheet("${from}").then(String)`), G = await h2.page.evaluate(() => window.__G);
+  check('own sheet: sets typed into the new tabs by hand are never written over', r === 'same' && G.cells === 0, { r, cells: G.cells });
+  await h2.browser.close();
 })();

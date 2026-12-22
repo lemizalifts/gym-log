@@ -9425,7 +9425,7 @@ const SERIAL0 = Date.UTC(1899, 11, 30);
 function nextMonday(d = new Date()) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + (((8 - x.getDay()) % 7) || 7)); return x; }
 // the newest "Gym Nut training log" this app made since t (drive.file lists only the app's own files); "" when none or no answer
 async function sheetMadeSince(t) {
-  try { const q = `name = 'Gym Nut training log' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and createdTime > '${new Date(t - 120000).toISOString()}'`;
+  try { const q = `name = 'Gym Nut training log' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false and createdTime > '${new Date(t - 120000).toISOString()}' and createdTime < '${new Date(t + 120000).toISOString()}'`;   // only the file from that tap, never a later one (another device's)
     const j = await (await gfetch("https://www.googleapis.com/drive/v3/files?orderBy=createdTime%20desc&pageSize=1&fields=files(id)&q=" + encodeURIComponent(q))).json();
     return (j.files && j.files[0] && j.files[0].id) || ""; } catch (_) { return ""; }
 }
@@ -9479,15 +9479,16 @@ async function setupSheet(from) {
       let m = {}; if (from) { m = await sheetsCall("GET", SS + "/" + encodeURIComponent(from) + "?fields=sheets.properties(title,sheetId)"); have = (m.sheets || []).map(s => s.properties.title); }
       // T38: our own "add the tabs" went through but its answer was lost: the tabs are there and still empty, so fill them
       const mk = ls.get("gl.mkSheet", {});
-      if (from && mk.from === from && Date.now() - mk.t < 3600000 && names.every(n => have.includes(n))) { target = from; ids = names.map(n => ((m.sheets || []).find(s => s.properties.title === n) || {}).properties.sheetId);
-        Object.assign(settings, { sheetId: target, sheetIds: ids, sheetReady: false, sheetMode: "own", sheetFrom: from }); saveSettings(); }
+      // Only while the logged columns are still empty: a set typed in by hand meanwhile is never cleared.
+      if (from && mk.from === from && Date.now() - mk.t < 3600000 && names.every(n => have.includes(n))
+        && !((await sheetsCall("GET", SS + "/" + encodeURIComponent(from) + "/values/" + encodeURIComponent("Log!H5:L700"))).values || []).some(r => r.some(v => v !== ""))) {
+        target = from; ids = names.map(n => ((m.sheets || []).find(s => s.properties.title === n) || {}).properties.sheetId); }
       else if (from && names.every(n => have.includes(n))) { if (setupSteps) setupSteps.list = ["Opening your sheet", "Opening Today"]; settings.sheetId = from; settings.sheetReady = true; settings.sheetFrom = ""; saveSettings(); return "same"; }   // already a Gym Nut sheet: open it as it is
       if (from && !target) setupSay("Adding the app's tabs");
-      if (target) {}
-      else if (from && !names.some(n => have.includes(n))) { ls.set("gl.mkSheet", { from, t: Date.now() });
+      if (!target && from && !names.some(n => have.includes(n))) { ls.set("gl.mkSheet", { from, t: Date.now() });
         const j = await sheetsCall("POST", SS + "/" + encodeURIComponent(from) + ":batchUpdate", { requests: tpl.sheets.map(s => ({ addSheet: { properties: s.properties } })) });
         target = from; ids = j.replies.map(r => r.addSheet.properties.sheetId);
-      } else {
+      } else if (!target) {
         // T38: a new file was made but its answer was lost: the next tap uses that file (the app can list the files it made)
         // instead of making a second "Gym Nut training log". No answer from Drive: a new file, as before.
         const made = mk.t && !mk.from && Date.now() - mk.t < 3600000 ? await sheetMadeSince(mk.t) : "";
