@@ -15,13 +15,15 @@ const base = { now: "2027-01-06T09:00:00", token: true, mut };
   await h.page.click(`${sel} [data-a=reps]`); await h.page.keyboard.type("7");
   await h.page.evaluate(s => document.querySelector(s + ' .rir button[data-v="2"]').click(), sel);
   await h.page.click(`${sel} [data-a=reps]`);
-  const typed = () => h.page.evaluate(s => ({ reps: document.querySelector(s + " [data-a=reps]")?.value, rir: document.querySelector(s + " .rir .on")?.dataset.v, focus: document.activeElement?.dataset?.a }), sel);
+  await h.page.evaluate(i => { const l = document.querySelector(`.card[data-i="${i}"] [data-a=load]`); l.value = "82.5"; l.dispatchEvent(new Event("input", { bubbles: true })); }, i);
+  await h.page.click(`${sel} [data-a=reps]`);
+  const typed = () => h.page.evaluate(s => ({ load: document.querySelector(s).closest(".card").querySelector("[data-a=load]")?.value, reps: document.querySelector(s + " [data-a=reps]")?.value, rir: document.querySelector(s + " .rir .on")?.dataset.v, focus: document.activeElement?.dataset?.a }), sel);
   await h.page.setViewportSize({ width: 1024, height: 700 }); await wait(500);
   const mid = await typed();
   await h.page.setViewportSize({ width: 1440, height: 900 }); await wait(500);
   const back = await typed();
-  check("1 Train: typed reps and RIR stay through a resize below the PC gate", mid.reps === "7" && mid.rir === "2", mid);
-  check("1 Train: and back on the PC layout, with the cursor still in the box", back.reps === "7" && back.rir === "2" && back.focus === "reps", back);
+  check("1 Train: typed load, reps and RIR stay through a resize below the PC gate", mid.load === "82.5" && mid.reps === "7" && mid.rir === "2", mid);
+  check("1 Train: and back on the PC layout, with the cursor still in the box", back.load === "82.5" && back.reps === "7" && back.rir === "2" && back.focus === "reps", back);
   check("1 Train: nothing was saved by the resize", h.writes.length === 0, h.writes.length);
   await h.browser.close();
   // 1b Cardio quick log: minutes and detail typed, then a resize
@@ -45,6 +47,12 @@ const base = { now: "2027-01-06T09:00:00", token: true, mut };
   await h.page.goBack(); await wait(500);
   const now = await h.page.evaluate(() => ({ hash: location.hash, open: [...document.querySelectorAll("body > .sheet.on")].map(e => e.id) }));
   check("3 Back from Train with Session tools open closes the sheet", was && now.hash === "#progress" && !now.open.length, now);
+  // 3b a sheet with a typed, unsaved box stays open (a tape reading typed, then Back): nothing typed is lost
+  await h.ev('location.hash = "#progress"; openTape()'); await wait(600);
+  await h.page.evaluate(() => { const t = document.querySelector("#tapesheet .tape input"); t.value = "83.5"; t.dispatchEvent(new Event("input", { bubbles: true })); });
+  await h.page.evaluate(() => location.hash = "#today"); await wait(600);
+  const tp = await h.page.evaluate(() => ({ open: !!document.querySelector("#tapesheet.on"), typed: [...document.querySelectorAll("#tapesheet .tape input")].some(i => i.value === "83.5") }));
+  check("3 a tape reading typed, then Back: the sheet stays open with the reading", tp.open && tp.typed, tp);
   await h.browser.close();
   // 4 + 5 side bar at 1280 x 720 on Me; PC new-bests line
   h = await open(Object.assign({ vp: [1280, 720], hash: "#me" }, base)); await wait(500);

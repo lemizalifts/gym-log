@@ -1033,6 +1033,8 @@ addEventListener("hashchange", go);
 let sheetRoute = location.hash.split("/")[0];
 // Each sheet closes through its own close button, so its clean-up runs (mic off, video stopped); "Your columns" waits for Done
 addEventListener("hashchange", () => { const r = location.hash.split("/")[0]; if (r !== sheetRoute) document.querySelectorAll("body > .sheet.on:not(#colsheet)").forEach(e => {
+  // a sheet with typed, unsaved boxes (tape readings, a note) stays open so nothing typed is lost (offline hunt 22 Dec)
+  if ([...e.querySelectorAll("input:not([type=hidden]), textarea")].some(i => /checkbox|radio/.test(i.type) ? i.checked !== i.defaultChecked : i.value !== i.defaultValue)) return;
   for (let k = 0; k < 3 && e.classList.contains("on"); k++) { const x = e.querySelector('.sheethead [data-act$="close"], .sheethead [data-act="pback"]'); if (!x) break; x.click(); }   // the picker's Back steps out one level at a time
   e.classList.remove("on"); }); sheetRoute = r; });
 /* D20 (Kyle 18 Dec 21:33, Yes): when the Sunday review of the week just ended is not done by 04:00 on the first day of the
@@ -10633,12 +10635,12 @@ document.addEventListener("click", async ev => {
 // Resizing the window or Ctrl+/- zoom across the PC gate draws the page again. Typed but unsaved sets, form boxes and
 // the cursor stay as they were (they were wiped: PC hunt 22 Dec, T28 and C32).
 function keepTypedPage(fn) {
-  const cards = [...document.querySelectorAll("#view .card[data-i]")].map(c => { const x = rows[+c.dataset.i]; return x ? [x, typedSets(c, x)] : null; }).filter(Boolean);
+  const cards = [...document.querySelectorAll("#view .card[data-i]")].map(c => { const x = rows[+c.dataset.i]; return x ? [x, typedSets(c, x), c.querySelector("[data-a=load]")?.value] : null; }).filter(Boolean);
   const box = e => !/^(hidden|file|button|submit|reset)$/.test(e.type), boxes = [...document.querySelectorAll("#view input[id], #view textarea[id], #view select[id]")].filter(e => box(e) && !e.closest(".card[data-i]")).map(e => [e.id, e.type, /checkbox|radio/.test(e.type) ? e.checked : e.value]);
   const f = document.activeElement, fc = f && f.closest && f.closest(".card[data-i]"), at = f && f.id ? "#" + CSS.escape(f.id) : fc && f.dataset.a ? `.card[data-i="${fc.dataset.i}"] .set[data-k="${f.closest(".set")?.dataset.k}"] [data-a="${f.dataset.a}"]` : null;
   let sel = null; try { sel = f && f.selectionStart != null ? [f.selectionStart, f.selectionEnd] : null; } catch (_) {}
   fn();
-  cards.forEach(([x, t]) => putTyped(x, t));
+  cards.forEach(([x, t, lv]) => { const fl = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] [data-a=load]`); if (fl && lv != null) fl.value = lv; putTyped(x, t); });   // the typed Load box too (CI review)
   boxes.forEach(([id, type, v]) => { const e = $(id); if (!e || e.type !== type) return; if (/checkbox|radio/.test(type)) e.checked = v; else if (e.value !== v) e.value = v; });
   const g = at && document.querySelector(at); if (g && g.focus) { g.focus({ preventScroll: true }); if (sel) try { g.setSelectionRange(sel[0], sel[1]); } catch (_) {} }
 }
