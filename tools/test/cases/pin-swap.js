@@ -50,6 +50,29 @@ const { PROFILES } = require('../friends.js');
       check('a slow save does not write the pin number again after the swap', s.length === 2 && s.every(v => v === ''), s);
       await h.browser.close();
     })(),
+    (async () => {   // the dropped weight is no "0 kg" for the coach
+      const h = await start('pin'); await swap(h, DB); const at = await h.ev('rows.indexOf(X)');
+      await h.ev(`ls.set('gl.quickv', { load: '20', reps: '10', rir: '0' }); { const f = planFor; planFor = () => ({ week: X.week, code: X.day }); quickLog(); planFor = f; } 1`); await h.page.waitForTimeout(300);
+      const two = await h.ev('X.s.slice(0, 2).map(z => String(z.load))');
+      check('quick log: set 2 does not give set 1 its weight', is(two, ['0', '20']), [at, two]);
+      const b = await h.ev('(biasCache = null, rirBias().bias)');
+      check('the RIR calibration ignores a set without a weight', b < 1, b); await h.browser.close();
+    })(),
+    (async () => {
+      const h = await start('pin'); await swap(h, 'Assisted pull-up'); await logSet(h, await h.ev('rows.indexOf(X)'), 1, 8, 2, 30); await h.page.waitForTimeout(300);
+      const two = await h.ev('D.log[X.r - 5].slice(29, 31).map(String)');
+      check('assisted machine: no set is stored as 0 help', is(two, ['30', '30']), two); await h.browser.close();
+    })(),
+    (async () => {
+      const h = await start('kg'); await h.ev(`saveMach('Leg press', {9: 'pin'}); 1`); await swap(h, 'Leg press'); const m = await row(h); await swap(h, DB); const s = await row(h);
+      check('kg, then a pin machine, then kg: the pin machine shows no kg and the kg weight comes back', m[2] === '' && s[2] === '7' && s[6] === '7' && s[1] === '', [m, s]); await h.browser.close();
+    })(),
+    (async () => {
+      const h = await start('pin'); await h.ev(`X.s[0] = { ...X.s[0], reps: '', rir: '', load: '' }; X.load = ''; cacheLog(X); 1`); await swap(h, DB);
+      check('a typed pin number without a set leaves the load box too', (await box(h)) !== '7', await box(h)); await h.browser.close();
+      const g = await start('pin'); await swap(g, DB); await g.ev('(() => { const b = document.querySelector(`.card[data-i="${rows.indexOf(X)}"] [data-a=reset]`); b.click(); b.click(); return 1; })()'); await g.page.waitForTimeout(300); await swap(g, RDL); const s = await row(g);
+      check('after Reset, swapping back does not return the old number', s[2] === '' && s[4] === '', s); await g.browser.close();
+    })(),
     (async () => {
       const h = await start('lb'); await swap(h, DB); const s = await row(h);
       check('lb: the weight still becomes kg', s[2] === '45.5' && s[6] === '45.5', s); await h.browser.close();

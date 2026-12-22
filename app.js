@@ -2364,7 +2364,7 @@ function rirBias() {
     const ss = y.s.filter(z => !z.v).map(z => ({ r: num(z.reps), q: num(z.rir), w: sLoad(y, z) ?? L })).filter(z => z.r != null && z.q != null);
     const f = ss.findIndex(z => z.q === 0); if (f <= 0) continue;
     const capF = ss[f].w * (1 + ss[f].r / 30);
-    for (let j = 0; j < f; j++) { const e = ss[j]; if (e.q < 2) continue;
+    for (let j = 0; j < f; j++) { const e = ss[j]; if (e.q < 2 || !(e.w > 0)) continue;
       const capJ = capF * (1 + 0.025 * (f - j)); diffs.push((30 * (capJ / e.w - 1) - e.r) - e.q); }
   }
   const n = diffs.length, mean = n ? diffs.reduce((a, b) => a + b, 0) / n : 0;
@@ -5638,12 +5638,12 @@ document.addEventListener("click", async ev => {
       history.replaceState(null, "", location.pathname); location.reload(); return; }
     if (!confirm(`Use another sheet? ${n ? `${n} change${n === 1 ? " was" : "s were"} not saved to your old sheet and ${n === 1 ? "is" : "are"} removed from this phone. ` : ""}${D ? "A file with everything on this phone downloads first. " : ""}Then you pick a sheet or start a new one.`)) return;
     if (D) try { await exportAll(); } catch (_) { if (!confirm("The file did not download. Remove the changes anyway?")) return; }
-    qClear(); ls.del("gl.cache"); D = null; settings.sheetId = ""; settings.sheetFrom = ""; delete settings.sheetReady; saveSettings();
+    qClear(); ls.del("gl.cache"); ls.del("gl.pinswap"); D = null; settings.sheetId = ""; settings.sheetFrom = ""; delete settings.sheetReady; saveSettings();
     $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSheetSetup(); return; }
   if (act === "sheetchk") { sheetCheck(); return; }
   if (act === "sheetfix") { sheetFix(); return; }
   if (act === "signout") { const n = queue.length; if (n && !confirm(`${n} change${n === 1 ? " is" : "s are"} not in your sheet yet. ${n === 1 ? "It stays" : "They stay"} on this phone and ${n === 1 ? "is" : "are"} saved after you sign in again with this Google account. Sign out?`)) return;
-    revokeToken(); ls.set("gl.outEmail", ls.get("gl.email", "")); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSignIn(); return; }
+    revokeToken(); ls.set("gl.outEmail", ls.get("gl.email", "")); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); ls.del("gl.pinswap"); D = null; $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSignIn(); return; }
   // today
   if (act === "me" && privMin && route === "today" && !isDsk() && privacyDue()) { privMin = false; privCard(); return; }
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
@@ -5815,6 +5815,7 @@ document.addEventListener("click", async ev => {
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); return; }
   if (a === "reset") {
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
+    { const p = ls.get("gl.pinswap", {}); delete p[pinKey(x)]; ls.set("gl.pinswap", p); }
     x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
     rerender(false); await writeLog(x, "all"); rerender(false); return;
   }
@@ -5853,7 +5854,7 @@ document.addEventListener("click", async ev => {
     delete setEl.dataset.oddok; setEl.querySelector(".oddask")?.remove();
     const wasPR = isPR(x);
     lastSave = { r: x.r, k, at: Date.now() };
-    if (lv && ls.get("gl.pinswap", {})[pinKey(x)]) x.s.forEach((z, j) => { if (j !== k && z.reps !== "" && !z.load) z.load = "0"; });   // #450: a set whose pin number was dropped does not take this set's weight
+    if (lv) pinZero(x, k);
     if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
     trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     const clkR = !moClk() && b.getBoundingClientRect();   // RW94: the first saved set of today's session starts the clock
@@ -6224,20 +6225,22 @@ function autoAdvance(x) {
   if (nx >= 0) setTimeout(() => goEx(nx), 700);
 }
 const pinKey = x => [x.week, x.day, x.orig, x.r].join("|");
+/* a set whose pin number was dropped (#450) does not take the weight of the next set. On an assisted machine 0 would mean no help, the hardest set, so there it does. */
+const pinZero = (x, k) => { if (ls.get("gl.pinswap", {})[pinKey(x)] && !isAssist(mk(x))) x.s.forEach((z, j) => { if (j !== k && z.reps !== "" && !z.load) z.load = "0"; }); };
 async function setPlain(x, plain, note) {
-  const m0 = mk(x), u0 = unitOf(m0), was0 = { plain: x.plain, vr: x.vr, load: x.load, s: x.s.map(z => z.load) }; if (plain === (x.orig || x.plain)) x._fwd = "";   // Kyle 21 Dec (Feedback row 5): a cancelled swap drops the "later weeks too?" question
+  const m0 = mk(x), u0 = unitOf(m0), was0 = { plain: x.plain, vr: x.vr, u: u0, load: x.load, s: x.s.map(z => z.load) }; if (plain === (x.orig || x.plain)) x._fwd = "";   // Kyle 21 Dec (Feedback row 5): a cancelled swap drops the "later weeks too?" question
   { const g = gymNow(), o = x.orig || x.plain; if (g && g.id !== settings.gymMain && /^swap:/.test(note || "") && plain !== o) { g.has[o] = false; g.swaps[o] = plain; saveSettings(); } }
   { const t = $("tX"), was = shortName(x); x.plain = plain; if (tEnd && t.textContent.includes(was)) { t.textContent = t.textContent.replace(was, shortName(x)); tKept = 0; } }   // the rest bar names the exercise now done (#297)
   x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
   const vdrop = x.vr && !variantsOf(plain).some(m => m.name === x.vr); if (vdrop) x.vr = "";   // the old exercise's machine is not the new one's (#296)
-  /* a pin or level number is no weight (#450): it does not follow the row to another machine. Swapping back returns it if no new weight was typed. */
-  const u1 = unitOf(mk(x)), bare = ![x.load, ...x.s.map(z => z.load)].some(t => t !== "" && t != null), pins = ls.get("gl.pinswap", {}), was = pins[pinKey(x)], back = bare && was && was.plain === plain;
-  const pinny = !back && !bare && mk(x) !== m0 && [u0, u1].some(u => u === "pin" || u === "num"), toKg = !pinny && vdrop && u0 === "lb" && u1 === "kg" && loggedSets(x);
+  /* a pin or level number is no weight (#450): it does not follow the row to another machine. Swapping back returns it if no new weight was typed; a kg weight also comes back on the next kg exercise. */
+  const u1 = unitOf(mk(x)), bare = ![x.load, ...x.s.map(z => z.load)].some(t => t !== "" && t != null), pins = ls.get("gl.pinswap", {}), was = pins[pinKey(x)], home = bare && was && was.plain === plain, back = home || bare && was && was.u === "kg" && u1 === "kg";
+  const pinU = mk(x) !== m0 && [u0, u1].some(u => u === "pin" || u === "num"), pinny = !back && !bare && pinU, toKg = !pinny && vdrop && u0 === "lb" && u1 === "kg" && loggedSets(x);
   const kgOf = t => num(t) == null ? t : String(Math.round(num(t) * 0.4536 * 2) / 2);
-  if (back) { x.vr = was.vr; x.load = was.load; x.s.forEach((z, k) => { z.load = was.s[k]; }); delete pins[pinKey(x)]; }
+  if (back) { if (home) x.vr = was.vr; x.load = was.load; x.s.forEach((z, k) => { z.load = was.s[k]; }); delete pins[pinKey(x)]; }
   else if (pinny) { x.load = ""; x.s.forEach(z => { z.load = ""; }); pins[pinKey(x)] = was0; }
   else if (toKg) { x.load = kgOf(x.load); x.s.forEach(z => { if (z.load !== "" && z.load != null) z.load = kgOf(z.load); }); }   // sets logged in lb before the swap stay the same weight in kg
-  const vset = vdrop || back, lset = back || pinny || toKg; if (lset) { ls.set("gl.pinswap", pins); draftLoad(x); cacheLog(x); }
+  const vset = vdrop || home, lset = back || pinny || toKg; if (lset || pinU) draftLoad(x); if (lset) { ls.set("gl.pinswap", pins); cacheLog(x); }
   const v = D.log[x.r - 5]; if (v) { while (v.length < (vset ? 46 : 27)) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; if (vset) v[45] = vrJoin(x); } ls.set("gl.cache", D);
   render();
   if (await enqueue([{ range: `Log!AA${x.r}`, values: [[textSafe(plain)]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }, ...(vset ? [{ range: `Log!AT${x.r}`, values: [[textSafe(vrJoin(x))]] }] : []), ...(lset ? [{ range: `Log!H${x.r}`, values: [[x.load]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }] : [])])) {
@@ -9363,7 +9366,7 @@ function quickLog() {
   let load = prev ? (prev.load || x.load) : (co.load != null ? fmtKg(co.load) : x.load), reps = prev ? prev.reps : String(co.reps), rir = prev ? prev.rir : String(Math.round(co.t));
   if (qv) { load = qv.load; reps = qv.reps; if (qv.rir !== "") rir = qv.rir; }   // BS83: values said or typed into the shortcut
   if (!load || !reps) return quickMsg("Log the first set of " + nice(shortName(x)) + " on the card. The shortcut copies it after that.");
-  if (!x.load) x.load = load;
+  pinZero(x, k); if (!x.load) x.load = load;
   x.s[k] = { reps, rir, load, part: "", split: prev ? prev.split || "" : "" };
   stampSession(); markSessionDone(); writeLog(x, "sets");
   curEx = slideIx(rs, x); uiSave();
