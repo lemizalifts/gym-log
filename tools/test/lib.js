@@ -9,7 +9,10 @@
         settings ({...} merged into gl.settings), ls ({key: value} extra localStorage), token (true = signed in), mode,
         vp ([width, height] of the window from the start, default the phone 390 x 844),
         touch (true = the window has a touch screen),
-        strip (true = serve app.js as the deploy step ships it, comments removed; needs esbuild). */
+        strip (true = serve app.js as the deploy step ships it, comments removed; needs esbuild),
+        sheet (true = a fake Google Sheet made from the seed answers the app's reads and writes, so a test can read back
+               what reached the sheet: h.sheet.read("Log!A5:AV700"); pass the h.sheet of one phone to open a second phone
+               on the same sheet; see fakesheet.js). Without it Google reads fail and the app runs from its phone copy. */
 const { chromium } = require("playwright"); const fs = require("fs"), path = require("path");
 const REPO = path.resolve(__dirname, "..", ".."), SEED = path.join(__dirname, "seed.json");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
@@ -18,10 +21,20 @@ exports.open = async (opt = {}) => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: (opt.vp || [390])[0], height: (opt.vp || [0, 844])[1] }, deviceScaleFactor: opt.dsf || 1, hasTouch: !!opt.touch, serviceWorkers: "block" });
   const page = await ctx.newPage(), errs = [], writes = [], state = { mode: opt.mode || "ok" };
+  const D = JSON.parse(fs.readFileSync(SEED)); if (opt.mut) opt.mut(D);
+  const sheet = opt.sheet ? (opt.sheet === true ? new (require("./fakesheet.js").FakeSheet)(D) : opt.sheet) : null;
   page.on("pageerror", e => errs.push(String(e)));
   page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|net::/.test(m.text())) errs.push(m.text()); });
   await ctx.route("**/*", route => {
     const u = new URL(route.request().url());
+    if (u.hostname !== "gn.test" && sheet && /googleapis\.com$/.test(u.hostname)) {   // the fake sheet answers reads and writes
+      const q = route.request(), w = q.method() !== "GET";
+      if (state.mode === "offline") return route.abort(); if (state.mode === "hang") return;
+      if (w && state.mode === "refuse") return route.fulfill({ status: 400, contentType: "application/json", body: '{"error":{"message":"Unable to parse range"}}' });
+      const r = sheet.handle(q.method(), q.url(), q.postData()); if (!r) return route.abort();
+      if (w && /sheets\.googleapis/.test(u.hostname)) writes.push(q.postData());
+      return route.fulfill({ status: r.status, contentType: "application/json", body: JSON.stringify(r.body) });
+    }
     if (u.hostname !== "gn.test") {   // Google: writes are recorded, reads fail (the app then runs from its cache)
       if (/sheets\.googleapis/.test(u.hostname) && route.request().method() !== "GET") {
         if (state.mode === "offline") return route.abort(); if (state.mode === "hang") return;
@@ -40,13 +53,12 @@ exports.open = async (opt = {}) => {
     if (p === "/index.html" && !opt.csp) body = Buffer.from(body.toString().replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"));
     route.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body });
   });
-  const D = JSON.parse(fs.readFileSync(SEED)); if (opt.mut) opt.mut(D);
   const items = Object.assign({ "gl.cache": D, "gl.settings": Object.assign({ sheetId: "x", sheetMode: "linked", sound: false, haptics: false, ageOk: { band: "adult", guardian: false, at: "2026-12-18" } }, opt.settings || {}), "gl.onboarded": true, "gl.dobAsked": 1, "gl.guides": { today: 1, train: 1, progress: 1, plan: 1 }, "gl.migW5": { x: 1 }, "gl.migWstr2": { x: 1 }, "gl.migCred1": { x: 1 }, "gl.migCred2": { x: 1 }, "gl.eq5cols": { x: 1 } }, opt.ls || {});
   if (opt.token) { items["gl.auth"] = { token: "t", exp: 4102444800000 }; items["gl.signedIn"] = true; }
   await page.addInitScript(o => { if (!sessionStorage.getItem("seeded")) { for (const k in o) localStorage.setItem(k, JSON.stringify(o[k])); sessionStorage.setItem("seeded", "1"); } }, items);
   if (opt.now) await page.clock.install({ time: new Date(opt.now) });
   await page.goto("http://gn.test/" + (opt.hash || "#today")); await page.waitForTimeout(400);
-  return { browser, page, errs, writes, state, ev: s => page.evaluate(x => window.__ev(x), s) };
+  return { browser, page, errs, writes, state, sheet, ev: s => page.evaluate(x => window.__ev(x), s) };
 };
 exports.check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); if (!ok) process.exitCode = 1; };
 /* Log a set on the Train card of rows[i] by script. Use this, not a mouse click: the header and tab bar cover part of the card. */
