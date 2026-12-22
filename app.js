@@ -612,7 +612,7 @@ function legHeavyRecent() {   // "today", "yesterday" or "" for the most recent 
 const ageAt = (dob, d = today0()) => { const b = new Date(dob + "T00:00:00"); if (!dob || isNaN(b)) return 0; let a = d.getFullYear() - b.getFullYear(); if (d.getMonth() < b.getMonth() || (d.getMonth() === b.getMonth() && d.getDate() < b.getDate())) a--; return a; };
 const ageNow = () => settings.dob ? ageAt(settings.dob) : num(settings.age) || 0;
 const dobFromAge = a => `${today0().getFullYear() - a}-01-01`;   // only when an answer has an age and no date (tests, old setup)
-const u18 = () => ageNow() > 0 && ageNow() < AGE_ADULT;
+const u18 = () => { const a = ageNow(); return a > 0 && a <= 110 ? a < AGE_ADULT : settings.ageOk?.band === "teen"; };   // no usable age: the 13-17 answer decides
 /* Kyle 19 Dec 21:19, teen protection. Fuel 25.14 (ED-safe mode: hide weight and calorie targets, with an off switch, on by default
    under 18) and 24A.19 (under 18: weight trend hidden by default, no deficit or cut features), 24A.20 (no creatine, caffeine or
    energy-drink prompts under 18). "Hide weight and calories" in Me › Calories, macros, block start; settings.calm overrides the default.
@@ -1655,7 +1655,7 @@ function sleepAuto(i) {
   all[k] = was; ls.set("gl.sleepAuto", all);
 }
 /* fields you never use can be hidden (Me › Check-in fields); fields you skip for one day still count as done */
-const hiddenF = c => (calmMode() && CALM_F.includes(c) && !(c === "I" && wtOpen())) || (settings.hideF || []).includes(c) || (!settings.source && !hasWearable() && WEAR_ONLY.includes(c));   // no wearable answer yet: wearable boxes stay hidden
+const hiddenF = c => (calmMode() && CALM_F.includes(c) && !(c === "I" && wtOpen())) || (settings.hideF || []).includes(c) || (!hasWearable() && WEAR_ONLY.includes(c));   // no wearable (None or no answer): wearable boxes stay hidden, also when the hidden list came from an older app or the sheet
 const skipKey = i => "gl.skip." + i, skippedF = (i, c) => (ls.get(skipKey(i), []) || []).includes(c);
 function secCount(i, key) { const fs = fieldsOf(key, i).filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "text" && !hiddenF(f[0]));   /* free-text Notes are optional: they never count toward done */ return [fs.filter(f => dval(i, f[0]) !== "" || skippedF(i, f[0]) || noCaf(i, f[0])).length, fs.length]; }
 // Kyle 20 Dec (Feedback): on a day with no caffeine, "Last caffeine" has no answer, so 0 mg counts it as done
@@ -3225,7 +3225,8 @@ function setStamp() {   // which keys changed since the last look: they get the 
   // first look on a phone: its values get time 1 (set up here) or 0 (not set up yet), so a sheet copy wins over a new phone's defaults
   // T56: a change is always newer than the one before it, also when that one was made on a phone whose clock was years ahead
   const first = ls.get("gl.setT", null) === null, snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}), now = first ? (ls.get("gl.onboarded") ? 1 : 0) : Date.now(); let ch = first;
-  for (const k of Object.keys(settings)) { if (SET_SKIP.has(k)) continue; const v = setVal(k); if (snap[k] !== v) { snap[k] = v; t[k] = first ? now : Math.max(now, (t[k] || 0) + 1); ch = true; } }
+  for (const k of new Set([...Object.keys(settings), ...Object.keys(snap)])) { if (SET_SKIP.has(k)) continue;   // a deleted key is a change too, so the delete reaches the sheet and the other phones
+    const v = setVal(k); if (snap[k] !== v) { snap[k] = v; t[k] = first ? now : Math.max(now, (t[k] || 0) + 1); ch = true; } }
   if (ch) { ls.set("gl.setSnap", snap); ls.set("gl.setT", t); }
   return ch;
 }
@@ -3254,7 +3255,7 @@ function setMerge(v) {
       settings[k] = nv; if (settings[k] === null) delete settings[k]; snap[k] = r[1]; t[k] = at; ch = true; }
     else if (at < (t[k] || 0)) up = true; }
   if (Object.keys(t).some(k => !seen.has(k))) up = true;
-  if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); if (!document.activeElement?.matches("input,select,textarea")) render(); }   // not under the thumb
+  if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); if (!document.activeElement?.closest("#agegate")) ageGate(); if (!document.activeElement?.matches("input,select,textarea")) render(); }   // not under the thumb; the age check runs at once on a birth date from another phone
   return up;
 }
 function setSyncSoon() { if (setTab === undefined || !featOn("settingsSync")) return; clearTimeout(setSyncT); setSyncT = setTimeout(setSync, 1500); }
@@ -7920,7 +7921,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ac
    joined before this rule) answers once on a full-screen check. The answer is kept in settings.ageOk, so it also goes
    to the sheet's App settings tab and a new phone does not ask again. Under 13 cannot get past the check. */
 const AGE_MIN = 13, AGE_ADULT = 18;
-const ageOkNow = () => { const a = settings.ageOk; return !!a && (a.band === "adult" || (a.band === "teen" && a.guardian)); };
+const ageOkNow = () => { const a = settings.ageOk, n = ageNow(); return !!a && !(n > 0 && n < AGE_MIN) && (a.band === "adult" || (a.band === "teen" && a.guardian)); };
 const GUARD_TEXT = "A parent, guardian or supervisor has said that I can use Gym Nut.";
 function obGuardHtml() {
   return `<div id="obGuard" ${ob.age >= AGE_ADULT ? "hidden" : ""}><p class="obnote">You are under 18, so you need permission from a parent, guardian or supervisor.</p>
@@ -7929,10 +7930,21 @@ function obGuardHtml() {
 const DOB_WHY = "The law sets extra rules for under-18s, so we ask your birth date.";
 /* keeps settings.age and the 13-17 answer in step with the birth date: at 18 the teen answer becomes adult by itself */
 function ageSync() {
-  if (!settings.dob) return false; const a = ageAt(settings.dob); let ch = false;
-  if (num(settings.age) !== a) { settings.age = a; ch = true; }
-  if (a >= AGE_ADULT && settings.ageOk?.band === "teen") { settings.ageOk = Object.assign({}, settings.ageOk, { band: "adult", at: isoOf(new Date()) }); ch = true; }
-  if (a < AGE_ADULT && settings.ageOk?.band === "adult") { settings.ageOk = { band: "teen", guardian: false, at: isoOf(new Date()) }; ch = true; }   // an under-18 date needs the permission tick
+  let ch = false; const at = isoOf(new Date());
+  // a move to 13-17 asks the permission tick, and a Hide weight and calories Off chosen as an adult does not carry over
+  const toTeen = () => { settings.ageOk = { band: "teen", guardian: false, at }; delete settings.calm; ch = true; };
+  const uk = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(settings.dob || "");   // typed in the sheet as 16/05/2010
+  if (uk) { settings.dob = `${uk[3]}-${uk[2].padStart(2, "0")}-${uk[1].padStart(2, "0")}`; ch = true; }
+  if (settings.dob) { const a = ageAt(settings.dob);
+    if (!(a > 0 && a <= 110)) { delete settings.dob; ch = true; }   // a date in the future or one the app cannot read (16/05/2010 typed in the sheet): asked again
+    else {
+      if (num(settings.age) !== a) { settings.age = a; ch = true; }
+      if (a >= AGE_ADULT && settings.ageOk?.band === "teen") { settings.ageOk = Object.assign({}, settings.ageOk, { band: "adult", at }); ch = true; }
+      if (a < AGE_ADULT && settings.ageOk?.band === "adult") toTeen();
+    } }
+  const n = ageNow();
+  if (!settings.dob && n > 0 && n < AGE_ADULT && settings.ageOk?.band === "adult") toTeen();   // an old "18 or over" answer with a typed age under 18
+  if (n > 0 && n < AGE_MIN && settings.ageOk?.guardian) { settings.ageOk = Object.assign({}, settings.ageOk, { guardian: false, at }); ch = true; }   // under 13 cannot pass
   if (ch) saveSettings(); return ch;
 }
 let ageAns = null, ageGuard = false, ageDob = "";
@@ -7941,7 +7953,8 @@ const dobNeeded = () => settings.ageOk?.band === "teen" && !settings.dob;
 function ageGate() {
   ageSync();
   const old = $("agegate");
-  if ((ageOkNow() && !dobNeeded()) || ($("onboard") && !$("onboard").hidden && !$("onboard").classList.contains("bye"))) { if (old) old.remove(); return; }
+  const lock = on => [...document.body.children].forEach(e => { if (on && e.id !== "agegate" && !e.inert) { e.inert = true; e.dataset.ageinert = 1; } else if (!on && e.dataset.ageinert) { e.inert = false; delete e.dataset.ageinert; } });   // Tab and screen readers cannot reach the app behind the check
+  if ((ageOkNow() && !dobNeeded()) || ($("onboard") && !$("onboard").hidden && !$("onboard").classList.contains("bye"))) { if (old) old.remove(); lock(false); return; }
   if (settings.ageOk?.band === "teen" && ageAns == null) { ageAns = "teen"; ageGuard = !!settings.ageOk.guardian; ageDob = settings.dob || ""; }
   const el = old || Object.assign(document.createElement("div"), { id: "agegate", className: "agegate" });
   el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "ageH");
@@ -7956,6 +7969,7 @@ function ageGate() {
     ${ageAns === "u13" ? `<p class="msg warn">Gym Nut is for people aged 13 and over, so you cannot use it yet.</p>` : `<button type="button" class="btn full" data-age="go" ${ok ? "" : "disabled"}>Continue</button>`}
     <p class="hint"><a href="privacy.html#age" target="_blank" rel="noopener">Why we ask</a></p></div>`;
   if (!old) document.body.append(el);
+  lock(true);
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-age]"); if (!b) return;   // no #agegate in front: a date typed just before this click has redrawn the box
@@ -7963,6 +7977,7 @@ document.addEventListener("click", ev => {
   if (v === "go") { const da = ageAt(ageDob), ok = ageAns === "adult" || (ageAns === "teen" && ageDob && (da >= AGE_ADULT ? da <= 110 : da >= AGE_MIN && ageGuard)); if (!ok) return;
     if (ageAns === "teen") { settings.dob = ageDob; settings.age = da; }
     const band = ageAns === "teen" && da >= AGE_ADULT ? "adult" : ageAns;
+    if (band === "teen" && settings.ageOk?.band !== "teen") delete settings.calm;
     settings.ageOk = { band, guardian: band === "teen", at: isoOf(new Date()) }; saveSettings(); ageGate(); if (u18() && nutriApply()) render(); return; }
   if (v === "guard") ageGuard = !ageGuard; else { ageAns = v; if (v !== "teen") ageGuard = false; }
   ageGate();
@@ -8377,6 +8392,7 @@ async function obFinish(quick) {
     const keepWk = !!(D && rows.some(loggedSets) && ((settings.wdays || []).length ? ob.wdays.join() !== settings.wdays.join() : ob.wdays.length !== (+settings.days || (trainOrder() || []).length || 3)));
     if (keepWk) settings.wdaysNext = ob.wdays.slice(); else delete settings.wdaysNext;
     Object.assign(settings, { exp: ob.exp, days: keepWk ? settings.days : ob.wdays.length, mins: ob.mins, split: ob.split, activity: ob.act, focus: ob.focus, age: ageAt(dob), dob });
+    if (ob.age < AGE_ADULT && settings.ageOk?.band !== "teen") delete settings.calm;   // setup run again with an under-18 age: Hide weight and calories starts On
     settings.ageOk = { band: ob.age >= AGE_ADULT ? "adult" : "teen", guardian: ob.age < AGE_ADULT, at: isoOf(new Date()) };
     // their own week: training days and the first session date. Only for someone with nothing logged yet, so an
     // existing log (the owner's) keeps its Monday-to-Saturday week
@@ -9224,7 +9240,7 @@ const nfmt = n => n >= 100 ? Math.round(n).toLocaleString("en-GB") : n >= 10 ? S
 const cap = s => s[0].toUpperCase() + s.slice(1), one = it => it.one || ((/^[aeiou]/i.test(it.s) ? "an " : "a ") + it.s);
 const pct = n => n >= 0.1 ? Math.floor(n * 100) + "%" : (Math.floor(n * 1000) / 10) + "%";
 function sessionFacts(rs) {
-  const bw = bwAt(dIndexOf(rs[0] || { week: 0, day: "I1" }));
+  const bw = calmMode() ? null : bwAt(dIndexOf(rs[0] || { week: 0, day: "I1" }));   // Hide weight and calories: no "times your body weight" fact
   let ton = 0, reps = 0, top = null, bigSet = null, fail = null, parts = 0, bigLift = null, sets = 0, rirN = 0, near = 0; const tops = {};
   for (const x of rs) { const lt = { x, v: 0, sets: 0, reps: 0 }; for (const z of x.s) { if (z.reps === "") continue; lt.v += (trueLoad(x, sLoad(x, z)) || 0) * +z.reps; lt.sets++; lt.reps += +z.reps; } if (lt.sets && (!bigLift || lt.v > bigLift.v)) bigLift = lt; }
   for (const x of rs) for (const z of x.s) { if (z.reps === "") continue;
@@ -9877,6 +9893,7 @@ function parseQuick(t) {
 }
 function quickLog() {
   if (planSaving) { quickHeld = true; ls.del("gl.quick"); ls.del("gl.quickv"); ls.del("gl.quickask"); return; }
+  if (ls.get("gl.onboarded") && (!ageOkNow() || dobNeeded())) { ls.del("gl.quick"); ls.del("gl.quickv"); ls.del("gl.quickask"); return quickMsg("Answer the age check first, then open the link again."); }   // a shortcut link never logs a set behind the age check, and nothing is kept for a later #quick
   const p = planFor(today0()), qv = ls.get("gl.quickv", null), ask = qv && ls.get("gl.quickask", false); ls.del("gl.quick"); ls.del("gl.quickv"); ls.del("gl.quickask");
   if (!p || !p.code) return quickMsg(p && p.over ? "Your block is over, so no session is planned today. Start the next block in Plan › Build." : "No session planned today.");
   week = p.week; day = p.code;
