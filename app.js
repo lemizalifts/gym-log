@@ -2895,7 +2895,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-gy
 function varPick(x) {
   const ch = varOfName(x.plain) ? [] : varChoices(x.plain) || []; if (!ch.length) return "";
   const cur = x._var || "";
-  return `<details class="vpick"${cur ? " open" : ""}><summary>Variant: <b>${esc(cur ? varLabel(cur) : "Standard")}</b></summary><div class="chips sm">${["", ...ch].map(c => `<button type="button" data-a="var" data-v="${c}" class="${cur === c ? "on" : ""}">${esc(c ? varLabel(c) : "Standard")}</button>`).join("")}</div><p class="sub">Sets saved while a variant is picked get their own best and score, and don't count for ${esc(nice(x.plain))}.</p></details>`;
+  return `<details class="vpick"${cur ? " open" : ""}><summary>Variant: <b>${esc(cur ? varLabel(cur) : "Standard")}</b></summary><div class="chips sm">${["", ...ch].map(c => `<button type="button" data-a="var" data-v="${c}" class="${cur === c ? "on" : ""}">${esc(c ? varLabel(c) : "Standard")}</button>`).join("")}</div><p class="sub">Sets saved while a variant is picked get their own PB and score, and don't count for ${esc(nice(x.plain))}.</p></details>`;
 }
 // Remove/Add a set: planned sets in Log col D, this row only; never below the saved sets
 /* RW105 look A (Kyle 20 Dec): two equal buttons, Remove left and Add right. Each stays on the card and turns grey when it
