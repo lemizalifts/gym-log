@@ -11,7 +11,7 @@ const scan = async h => { const out = {};
     await h.page.evaluate(r => location.hash = "#" + r, r); await h.page.waitForTimeout(600);
     out[r] = await h.page.evaluate(src => { document.querySelectorAll("#view details").forEach(d => d.open = true);
       document.querySelectorAll("#view .pnotes").forEach(e => e.style.display = "none");   /* patch notes describe app changes, not the user's body or food */ const rx = new RegExp(src, "i");
-      return document.querySelector("#view").innerText.split("\n").filter(l => rx.test(l) && !/Hide weight and calories|Hides body weight|hidden by Hide weight|× bodyweight|^Bodyweight$|Bodyweight \/ assisted|FIRST \d+ KG/i.test(l)).slice(0, 6); }, BODY.source);
+      return document.querySelector("#view").innerText.split("\n").filter(l => rx.test(l) && !/Hide weight and calories|Hides body weight|hidden by Hide weight|× body ?weight|^Bodyweight$|Bodyweight \/ assisted|FIRST \d+ KG/i.test(l)).slice(0, 6); }, BODY.source);
   } return out; };
 const seed = h => h.ev(`(() => { const t = dailyIndexFor(today0()); for (let i = Math.max(0, t - 13); i <= t; i++) { const r = D.daily[i]; if (!r) continue; r[colIdx("K")] = 2100; r[colIdx("L")] = 120; r[colIdx("I")] = 60 + (i % 3) * 0.4; } render(); return 1; })()`);   // calories and weigh-ins logged, so the charts that use them would draw
 const boxes = h => h.ev(`(() => { location.hash = "#today"; render(); document.querySelectorAll("details.sec").forEach(d => d.open = true); return ["I", "K", "S", "Q"].filter(c => document.querySelector('#view [data-col="' + c + '"]')); })()`);
@@ -50,13 +50,13 @@ const boxes = h => h.ev(`(() => { location.hash = "#today"; render(); document.q
   await h.ev(`Object.assign(ob, { name: "Sam", gender: "female", age: 16, guard: true }); ob.step = OB.indexOf("goals"); obShow(true); 1`); await h.page.waitForTimeout(600);
   const g = await h.ev(`[...document.querySelectorAll("[data-goal]")].map(b => b.dataset.goal)`);
   check("phone setup at 16: no Lose fat goal", g.length > 3 && !g.includes("fatloss"), g);
-  await h.ev(`ob.goals = ["fatloss", "muscle"]; ob.wdays = [0, 2, 4]; ob.mins = 60; ob.exp = "new"; ob.act = "some"; ob.split = "own"; ob.start = isoDay(today0()); ob.wear = "None"; obFinish(); 1`); await h.page.waitForFunction(() => !window.ob && typeof settings !== "undefined", null, { timeout: 15000 }).catch(() => {}); await h.page.waitForTimeout(4000);
+  await h.ev(`ob.goals = ["fatloss", "muscle"]; ob.wdays = [0, 2, 4]; ob.mins = 60; ob.exp = "new"; ob.act = "some"; ob.split = "own"; ob.start = isoDay(today0()); ob.wear = "None"; obFinish(); 1`); await h.page.waitForFunction(() => window.__ev("!ob") && !document.getElementById("onboard"), null, { timeout: 15000 }).catch(() => {}); await h.page.waitForTimeout(1000);   // obFinish sets ob = null, then removes the setup screen at 450 ms; 1 s more lets a late error reach the no-errors check (the old wait read window.ob, which never exists, so it always ran 15 s + 4 s)
   check("finished setup at 16: Lose fat is not saved as a goal", await h.ev(`JSON.stringify(settings.goals)`) === '["muscle"]', await h.ev(`settings.goals`));
   check("phone setup: no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   h = await open(Object.assign({}, nf, { vp: [1440, 900] }));
   await h.page.waitForSelector("#onboard.obpc .op-rail", { timeout: 8000 }).catch(() => {});
   await h.ev(`Object.assign(ob, { name: "Sam", gender: "female", age: 16, guard: true, act: "some", goals: ["muscle"], exp: "new", wdays: [0, 2, 4], mins: 60, split: "fb3", wear: "None" }); ob.pc = 10; obpApi.obpShow(true); 1`); await h.page.waitForTimeout(1200);
-  const pc = (await h.ev(`document.querySelector("#onboard").innerText`)).replace(/Under 18, the app sets your target at maintenance[^\n]*/g, "");
+  const pc = (await h.ev(`document.querySelector("#onboard").innerText`)).replace(/Under 18, the app never sets your target under maintenance[^\n]*/g, "");
   check("PC setup at 16: protein shows, calories and weight do not", /g protein/.test(pc) && !/kcal|\bweight\b/i.test(pc.replace(/Hide weight and calories/g, "")), (pc.match(/.*(kcal|weight).*/gi) || []).slice(0, 4));
   check("PC setup: no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();

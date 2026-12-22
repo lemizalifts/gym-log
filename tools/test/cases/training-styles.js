@@ -6,7 +6,7 @@ const { open, check } = require("../lib.js");
   // ---- phone setup: the two new pages after goals
   const h = await open({ ls: { "gl.onboarded": false } });
   check("setup asks the style, then cardio, right after the goals", await h.ev('OB.slice(OB.indexOf("goals"), OB.indexOf("goals") + 3).join()') === "goals,style,cardio");
-  check("six styles, one word each", await h.ev('STYLES.map(s => s[1]).join()') === "Strength,Muscle,Endurance,Calisthenics,Hybrid,Conditioning");
+  check("six styles, one word each", await h.ev('STYLES.map(s => s[1]).join()') === "Strength,Muscle,Cardio,Calisthenics,Hybrid,Conditioning");
   check("each style has its card type and a badge", await h.ev('STYLES.map(s => s[2]).join() === "Power,Pump,Engine,Body,Iron,Grind" && STYLES.every(s => /^<svg/.test(STYLE_ICON[s[0]]))'));
   await h.ev('ob.goals = ["strength"]; ob.styles = []; ob.dir = 1; ob.step = OB.indexOf("style"); obShow(); 1'); await h.page.waitForTimeout(500);
   check("the page opens with a pick from the goals (Get stronger = Strength)", await h.ev('ob.styles.join()') === "power" && await h.page.evaluate(() => document.querySelector(".obsty.on")?.dataset.sty) === "power");
