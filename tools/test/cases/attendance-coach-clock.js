@@ -36,7 +36,7 @@ const clock = async (tz, start, now) => {
 };
 const doubleTap = async () => {
   const h = await open({ hash: "#progress/review", now: "2026-12-27T10:00:00", token: true, mut: D => done(D, [1, 2]) }); await wait(900);
-  await h.page.dblclick('[data-act="attcope"]'); await wait(200);
+  await h.ev(`[1, 2].forEach(() => document.querySelector('[data-act="attcope"]').click())`); await wait(200);
   check("a fast double tap keeps the coping line on", await h.ev("JSON.stringify(settings.attCope)") === '{"1":1}'); await wait(500);
   await h.page.click('[data-act="attcope"]'); await wait(200);
   check("a later tap turns it off", await h.ev("JSON.stringify(settings.attCope)") === "{}"); await h.browser.close();
