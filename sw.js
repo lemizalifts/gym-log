@@ -31,7 +31,7 @@ self.addEventListener("fetch", e => {
   // app file, or the app would not open offline later; the stored copy is used instead. The app page must hold app.js.
   const net = fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" }).then(r => ours(u, r).then(ok => {
     if (ok && !u.searchParams.has("x")) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); }
-    return ok ? r : caches.match(e.request, { ignoreSearch: true }).then(c => c || (e.request.mode === "navigate" ? caches.match("./index.html") : null)).then(c => c || r);
+    return ok ? r : caches.match(e.request, { ignoreSearch: !u.searchParams.has("v") }).then(c => c || (e.request.mode === "navigate" ? caches.match("./index.html") : null)).then(c => c || r);
   }));
   e.waitUntil(net.catch(() => {}));
   e.respondWith(new Promise(done => {

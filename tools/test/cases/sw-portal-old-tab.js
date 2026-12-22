@@ -4,7 +4,7 @@
    2 captive portal: a Wi-Fi login page answers every file with 200 HTML; once the signal is gone the app must still open
      from its copy (the portal page must not replace the app files)
    3 an old tab: a page still running an older app.js loads tt.js after a newer version went live
-   Run: node tools/test/cases/sw-cache.js */
+   Run: node tools/test/cases/sw-portal-old-tab.js */
 const { chromium } = require("playwright"); const http = require("http"), fs = require("fs"), path = require("path"), os = require("os"), cp = require("child_process");
 const REPO = path.resolve(__dirname, "..", "..", ".."), SEED = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "seed.json")));
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };

@@ -40,6 +40,42 @@ const W = (r, v) => `[{ "range": "Log!F${r}", "values": [[${v}]] }]`;
     check('closed in the 0.5 s wait: the check-in answer is on the phone and waiting for the sheet', r[0] === '81.5' && r[1], r);
     await h.browser.close();
   }
+  { // 5 two tabs send at the same time: tab B sends 201 then fails on 202 while tab A's send of 201 is still slow
+    const h = await open({ hash: '#today', mode: 'offline', token: true });
+    await h.ev(`enqueue(${W(8, 201)})`); await h.ev(`enqueue(${W(9, 202)})`); await h.page.waitForTimeout(200);
+    const p2 = await h.page.context().newPage(); await p2.goto('http://gn.test/#today'); await p2.waitForTimeout(500);
+    const S = /sheets\.googleapis/;
+    await h.page.route(S, async r => { if (r.request().method() === 'GET') return r.abort(); await new Promise(z => setTimeout(z, 1500)); r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });
+    await p2.route(S, r => r.request().method() !== 'GET' && /201/.test(r.request().postData() || '') ? r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }) : r.abort());
+    h.page.evaluate(() => window.__ev('flush()')).catch(() => {}); await h.page.waitForTimeout(200);
+    await p2.evaluate(() => window.__ev('flush()')); await h.page.waitForTimeout(2200);
+    const q = await h.page.evaluate(() => JSON.parse(localStorage.getItem('gl.queue') || '[]').map(x => x.data[0].values[0][0]));
+    check('two tabs sending: the set the other tab could not send still waits', q.includes(202), q);
+    await h.browser.close();
+  }
+  { // 6 storage full and the sheet copy already in IndexedDB: two sets saved offline both stay (in memory) and both are sent
+    const h = await open({ hash: '#today', mode: 'offline', token: true });
+    await h.ev('D.pad = "x".repeat(2e6); ls.set("gl.cache", D)'); await h.page.waitForTimeout(500);
+    await h.page.evaluate(() => { for (const n of [250000, 10000, 1000, 100, 10, 1]) try { for (let j = 0; j < 2000; j++) localStorage.setItem('gl.zf' + n + '_' + j, 'y'.repeat(n)); } catch (_) {} });
+    await h.ev(`enqueue(${W(10, 301)})`); await h.ev(`enqueue(${W(11, 302)})`); await h.page.waitForTimeout(300);
+    const mem = JSON.parse(await h.ev('JSON.stringify(queue.map(x => x.data[0].values[0][0]))'));
+    check('storage full, nothing to move: both sets still wait in the open app', mem.includes(301) && mem.includes(302), mem);
+    await h.ev('flush()'); await h.page.waitForTimeout(300); check('storage full: the person is told', /storage is full/.test(await h.page.evaluate(() => document.getElementById('banner').innerText)));
+    h.state.mode = 'ok'; await h.ev('flush()'); await h.page.waitForTimeout(500);
+    const sent = h.writes.join(' '); check('storage full: both sets reach the sheet', sent.includes('301') && sent.includes('302'));
+    await h.browser.close();
+  }
+  { // 7 typed into a check-in field and closed 0.3 s later (the field waits 1.2 s before it counts as changed)
+    const h = await open({ hash: '#today', mode: 'offline', token: true, now: '2026-12-16T09:00:00' });
+    const sel = "I";
+    if (sel) {
+      await h.page.evaluate(c => { const el = document.querySelector(`#view .f[data-col="${c}"] input`); el.focus(); for (const t of ['8', '81', '81.', '81.5']) { el.value = t; el.dispatchEvent(new Event('input', { bubbles: true })); } }, sel); await h.page.waitForTimeout(300);
+      await h.page.reload(); await h.page.waitForTimeout(600);
+      const r = JSON.parse(await h.ev(`JSON.stringify([D.daily[tDay] && D.daily[tDay][colIdx("${sel}")], queue.some(q => q.data.some(d => d.range.startsWith("Daily!${sel}")))])`));
+      check(`typed into check-in ${sel}, closed after 0.3 s: the answer is kept and waits for the sheet`, r[0] === '81.5' && r[1], r);
+    } else check('typed check-in field found on Today', false);
+    await h.browser.close();
+  }
   { // 3 IndexedDB broken
     const h = await open({ hash: '#today', mode: 'offline', token: true });
     await h.page.addInitScript(() => { indexedDB.open = () => { const r = {}; setTimeout(() => { r.error = new Error('no idb'); r.onerror && r.onerror(); }, 0); return r; }; });

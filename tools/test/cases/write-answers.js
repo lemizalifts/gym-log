@@ -34,4 +34,28 @@ const BAD = { '500': 500, '429': 429, '403': 403 };
     check(`${name}: sent once the answer is OK again`, await h.ev('queue.length') === 0 && h.writes.some(w => (w || '').includes(name)));
     check(`${name}: no page error`, !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
   }
+  { // a read (GET) answered 200 with an empty or cut-off body is no signal, never an empty sheet
+    for (const body of ['', '{"valueRanges": [{"range": "Log!A5"']) {
+      const h = await open({ hash: '#today', token: true });
+      await h.page.route(/sheets\.googleapis/, r => r.request().method() === 'GET' ? r.fulfill({ status: 200, contentType: 'application/json', body }) : r.abort());
+      const r = await h.ev('getRanges(["Log!A5:B6"]).then(v => "read " + JSON.stringify(v), e => "error " + (e && e.code))');
+      check(`read with body ${JSON.stringify(body.slice(0, 12))}: counts as no signal`, r === 'error offline', r);
+      await h.browser.close();
+    }
+  }
+  { // two feedback notes, the second written while the first is still sending
+    const h = await open({ hash: '#today', token: true }); const sent = [];
+    await h.page.route(/sheets\.googleapis/, async r => { if (r.request().method() === 'GET') return r.abort(); const b = r.request().postData(); await new Promise(z => setTimeout(z, 600)); sent.push(b); r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });
+    h.ev('sendFeedback(["t", "1", "today", "Bug", "noteA"])').catch(() => {}); await h.page.waitForTimeout(100);
+    await h.ev('sendFeedback(["t", "1", "today", "Bug", "noteB"])'); await h.page.waitForTimeout(300);
+    const all = sent.join(' '); check('overlapping feedback: each note is appended once', (all.match(/noteA/g) || []).length === 1 && (all.match(/noteB/g) || []).length === 1, sent.length);
+    check('overlapping feedback: nothing left waiting', (await h.page.evaluate(() => JSON.parse(localStorage.getItem('gl.fbq') || '[]').length)) === 0);
+    await h.page.unroute(/sheets\.googleapis/); h.state.mode = 'offline';
+    await h.page.route(/sheets\.googleapis/, async r => { await new Promise(z => setTimeout(z, 600)); r.abort(); });
+    h.ev('sendFeedback(["t", "1", "today", "Bug", "noteC"])').catch(() => {}); await h.page.waitForTimeout(100);
+    await h.ev('sendFeedback(["t", "1", "today", "Bug", "noteD"])'); await h.page.waitForTimeout(300);
+    const q = await h.page.evaluate(() => JSON.parse(localStorage.getItem('gl.fbq') || '[]').map(r => r[4]));
+    check('overlapping feedback offline: both notes wait on the phone', q.includes('noteC') && q.includes('noteD'), q);
+    await h.browser.close();
+  }
 })();

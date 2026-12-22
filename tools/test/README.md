@@ -87,6 +87,11 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | qa-train-days | a new user who picks Mon, Wed, Fri in setup (phone and PC) gets D1, D2, D3 on Mon, Wed, Fri before and after Build the block > Use as my plan (Program B, Daily F, planFor, Train tabs); the owner's Program column B days are unchanged |
 | qa-sw-cache | service worker with a real worker on localhost: every file index.html loads (and the app's logo images) is in SHELL; a new user's second open with no signal runs body.js with no page error; switches.json?x= responses are not stored, so the cache does not grow per open |
 | qa-sw-version | service worker on a slow line after an update: a new index.html (?v=NEW) never runs the old cached app.js (?v=OLD); offline, the cached copy of the same version is used |
+| queue-safety | sets saved offline are never lost: two tabs adding or sending at once, storage full (the sheet copy moves to IndexedDB, or the sets stay in the open app with a note), no IndexedDB, a check-in answer typed then the app closed |
+| write-answers | each answer to a save: 2xx with a broken or empty body counts as done (no second Feedback row), 403/429/500 keep the write until it saves, a cut-off read counts as no signal, overlapping feedback sends |
+| dirty-upgrade | every stored gl.* key and gl.settings set to a value of the wrong kind (old version or damaged): every main page still opens |
+| sw-portal-old-tab | real service worker: offline start with the lazy files, a Wi-Fi login page never replaces the app's offline copy, an open older page reloads when tt.js is newer |
+| stamp-lazy | the deploy stamp writes the version into prog.js and tt.js, and the repo's lines match config.js |
 | qa-plan-queue | a new plan (writePlan) with writes still waiting in the queue: offline it is refused with "1 change is still saving to your sheet. Try again when you are online."; online the waiting Log write lands before the plan |
 | qa-old-days | a friend set up before 1.200.0 (picked Mon, Wed, Fri; Program B still Mon..Sat) gets their days in Program B once on load (settings.wdFix); days moved by hand and the owner's sheet are not touched |
 | qa-setup-reload | a reload at step 5 of the phone setup and page 5 of the PC setup reopens on the same step with the same answers (gl.obDraft); finish clears them |

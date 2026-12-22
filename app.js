@@ -33,15 +33,16 @@ const ls = {
     try { v = JSON.parse(v); } catch (_) { return d; } return d == null || kindOf(v) === kindOf(d) ? v : d; },
   set(k, v) { if (ls.off) return; if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, JSON.stringify(v)); return; }
     if (k === BIG_KEY && localStorage.getItem("gl.cview")) return;   // SC19: a lifter's sheet seen in coach view is never kept on the coach's phone
-    if (k === BIG_KEY) { try { if (localStorage.getItem("gl.cacheIdb") || bigTooBig(v)) bigPut(v); } catch (_) {} return; }
+    if (k === BIG_KEY) { ls.lastBig = v; try { if (localStorage.getItem("gl.cacheIdb") || bigTooBig(v)) bigPut(v); } catch (_) {} return; }
     try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { ls.full(k, v); } },
   /* Storage full: the sheet copy (by far the biggest key, and a copy the sheet can give back) leaves localStorage at once
      so this key (a waiting set, a setting) is saved now; the copy then goes to IndexedDB. If that still leaves no room,
      the person is told, because the change is only in this page until it reaches the sheet. */
   full(k, v) {
     const t = localStorage.getItem(BIG_KEY);
-    if (t) { try { localStorage.removeItem(BIG_KEY); localStorage.setItem(k, JSON.stringify(v)); bigPut(JSON.parse(t)); return; } catch (_) { try { bigPut(JSON.parse(t)); } catch (_) {} } }
-    if (!ls.fullSaid && typeof quickMsg === "function") { ls.fullSaid = true; try { quickMsg("This phone's storage is full, so your last change is not saved on the phone. Stay online so it reaches your sheet, and free some space."); } catch (_) {} }
+    const big = () => ls.lastBig || JSON.parse(t);   // the newest copy, not the older text still in localStorage
+    if (t) { try { localStorage.removeItem(BIG_KEY); localStorage.setItem(k, JSON.stringify(v)); bigPut(big()); return; } catch (_) { try { bigPut(big()); } catch (_) {} } }
+    if (!ls.fullSaid && typeof quickMsg === "function") { ls.fullSaid = true; try { quickMsg("This device's storage is full, so your last change is kept only while the app stays open. Stay online so it reaches your sheet, and free some space."); } catch (_) {} }
   },
   del(k) { if (PRACTICE && !PRAC_KEEP.has(k)) { PRAC.set(k, undefined); return; } try { localStorage.removeItem(k); if (k === BIG_KEY && localStorage.getItem("gl.cacheIdb")) { localStorage.removeItem("gl.cacheIdb"); bigDb().then(db => db.transaction("kv", "readwrite").objectStore("kv").delete(BIG_KEY)).catch(() => {}); } } catch (_) {} }
 };
@@ -160,8 +161,10 @@ async function api(method, path, body, ms) {
   if ($("banner").dataset.kind === "auth") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
   // T37: a 2xx comes from Google over HTTPS, so a write it answered is in the sheet even when the body is empty (204) or
   // broken. Sending it again would add a second Feedback row. A read with a broken body counts as no signal.
-  const txt = await r.text().catch(() => "");
-  try { return txt ? JSON.parse(txt) : {}; } catch (_) { if (method !== "GET") return {}; throw { code: "offline" }; }
+  // A read whose body is empty, cut off or broken counts as no signal: an empty read must never look like an empty sheet.
+  const txt = await r.text().catch(() => null);
+  if (method !== "GET") { try { return txt ? JSON.parse(txt) : {}; } catch (_) { return {}; } }
+  try { return JSON.parse(txt); } catch (_) { throw { code: "offline" }; }
 }
 async function getRanges(ranges) {
   const q = ranges.map(r => "ranges=" + encodeURIComponent(r)).join("&");
@@ -210,14 +213,19 @@ const textSafe = v => (typeof v === "string" && /^[=+\-@]/.test(v) && !/^-?\d+(\
    that, so a tab never writes back an old list without the other tab's sets. A set sent twice is harmless: writes go to
    fixed cells. queue keeps the same array, because other code holds it. */
 const queue = [];
-function qLoad() { const st = ls.get("gl.queue", []); queue.splice(0, queue.length, ...(Array.isArray(st) ? st.filter(q => q && q.data) : [])); }
+// qOnly: writes this tab could not store (storage full). They stay in memory and join every re-read, so they are still sent.
+const qOnly = [];
 const qSame = (a, b) => a.id ? a.id === b.id : a.t === b.t && JSON.stringify(a.data) === JSON.stringify(b.data);
-function qDrop(it) { qLoad(); const i = queue.findIndex(q => qSame(q, it)); if (i >= 0) queue.splice(i, 1); ls.set("gl.queue", queue); }
+function qLoad() { const st = ls.get("gl.queue", []), list = Array.isArray(st) ? st.filter(q => q && q.data) : [];
+  queue.splice(0, queue.length, ...list, ...qOnly.filter(m => !list.some(q => qSame(q, m)))); }
+function qSave() { ls.set("gl.queue", queue); if (PRACTICE) return; const st = ls.get("gl.queue", []), kept = Array.isArray(st) ? st : [];
+  qOnly.splice(0, qOnly.length, ...queue.filter(q => !kept.some(k => qSame(k, q)))); }
+function qDrop(it) { qLoad(); const i = queue.findIndex(q => qSame(q, it)); if (i >= 0) queue.splice(i, 1); const j = qOnly.findIndex(q => qSame(q, it)); if (j >= 0) qOnly.splice(j, 1); qSave(); }
 qLoad();
 addEventListener("storage", e => { if (e.key === "gl.queue" && !PRACTICE) { qLoad(); if (typeof syncBadge === "function") try { syncBadge(); markPending(); } catch (_) {} } });
 let flushing = null;
 let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a lost signal, not a sign-in), and the set saved last
-function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } qLoad(); queue.push({ data, t: Date.now(), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }); ls.set("gl.queue", queue); syncBadge(); return flush(); }
+function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } qLoad(); queue.push({ data, t: Date.now(), id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }); qSave(); syncBadge(); return flush(); }
 // no second copy of a waiting write (App settings, re-queued on each held refresh)
 const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);
 /* SC2: Google answers 429 (over quota) or 5xx (busy). Its limits page asks for a retry with growing waits:
@@ -235,7 +243,8 @@ function flush() {
   flushing = (async () => {
     if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
     while (queue.length) {
-      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); qDrop(queue[0]); markPending(); syncCount(); }
+      const it = queue[0];   // kept: another tab can change queue while this send waits
+      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: it.data }, 20000); qDrop(it); markPending(); syncCount(); }
       catch (e) { hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }
     }
     retryN = 0; hardErr = false; syncBadge(); markPending(); return true;
@@ -303,6 +312,8 @@ function syncBadge(err) {
   } else if (err) {
     b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${esc(err.msg || "Google Sheets refused the change.")}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`;
   }
+  // T50: storage full: these changes are only in the open app, so closing it loses them
+  const mem = qOnly.length; if (mem && b.querySelector(".msg") && !b.querySelector(".fullnote")) b.querySelector(".msg").insertAdjacentHTML("beforeend", `<br><span class="fullnote">${mem} of them ${mem === 1 ? "is" : "are"} not stored on this device because its storage is full. Keep the app open until they save, and free some space.</span>`);
 }
 addEventListener("online", () => flush());
 
@@ -1119,16 +1130,16 @@ function openFeedback() {
 }
 // The note is kept on the phone before it is sent, and only the rows that were sent leave the list: a note written while
 // an earlier send is still running is never lost.
-let fbBusy = null;   // one send at a time, or two sends would append the same waiting note twice
+let fbBusy = null; const fbOnly = [];   // one send at a time, or two sends would append the same waiting note twice; fbOnly: notes storage could not keep
 function sendFeedback(row) {
-  if (row) { const q = ls.get("gl.fbq", []); ls.set("gl.fbq", (Array.isArray(q) ? q : []).concat([row])); }
+  if (row) { const q = ls.get("gl.fbq", []), n = (Array.isArray(q) ? q : []).concat([row]); ls.set("gl.fbq", n); if (ls.get("gl.fbq", []).length !== n.length) fbOnly.push(row); }
   if (fbBusy) return fbBusy.then(() => sendFeedback());
   return (fbBusy = fbSend().finally(() => { fbBusy = null; }));
 }
 async function fbSend() {
-  const q = ls.get("gl.fbq", []); if (!Array.isArray(q) || !q.length) return true;
+  const st = ls.get("gl.fbq", []), mem = fbOnly.slice(), q = st.concat(mem); if (!q.length) return true;
   try { await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q });
-    const now = ls.get("gl.fbq", []); ls.set("gl.fbq", Array.isArray(now) ? now.slice(q.length) : []); return true; }
+    fbOnly.splice(0, mem.length); ls.set("gl.fbq", ls.get("gl.fbq", []).slice(st.length)); return true; }
   catch (_) { return false; }
 }
 document.addEventListener("click", async ev => {
@@ -1743,7 +1754,8 @@ document.addEventListener("click", ev => { const a = ev.target.closest("[data-rv
   const all = ls.get("gl.rvsteps", {}), w = c.dataset.rvw; all[w] = Object.assign({}, all[w], { [a.dataset.rvstep]: 1 }); ls.set("gl.rvsteps", all); });
 // T25 / U18: back closes the app, or it is swiped away, inside the 0.5 s wait: the typed answers are saved first.
 // saveCells keeps them on the phone and in the write queue before its first wait, so this finishes before the page goes.
-const pendNow = () => { if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } };
+const pendNow = () => { document.querySelectorAll("input,textarea").forEach(el => { if (el._t) { clearTimeout(el._t); el._t = 0; el.dispatchEvent(new Event("change", { bubbles: true })); } });
+  if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } };
 addEventListener("pagehide", pendNow); document.addEventListener("visibilitychange", () => { if (document.hidden) pendNow(); });
 function queueCell(col, val, fEl) {
   if (col.startsWith("s:")) { const all = ls.get("gl.sore", {}), k = dayKey(tDay); all[k] = Object.assign(all[k] || {}, { [col.slice(2)]: val }); ls.set("gl.sore", all); fEl?.classList.add("saved"); updateSecTicks(); return; }
@@ -3808,7 +3820,7 @@ const lazyStale = v => { if (!verGt(v, CFG.version)) return false; if (typedUnsa
 let progApi = null, progFail = false;
 const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; return res(false); } try {
+  s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; progFail = true; s.remove(); return res(false); } try {
     progApi = window.GN_PROG({ get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; },
       BENCH_TNG, COMP_LV, DAYI, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plN25, plOdds, plPeak, plStyleK, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, wUnit });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
@@ -5271,7 +5283,7 @@ document.addEventListener("click", async ev => {
   if (act === "appupdate") { location.reload(); return; }
   if (act === "phonelay") { ls.set("gl.phonelay", b.dataset.v === "1"); dskSet(); render(); return; }
   if (act === "flush") return flush();
-  if (act === "drop") { if (queue.length) qDrop(queue[0]); syncBadge(); flush(); return; }   // only the change Google refused; the sets behind it still save
+  if (act === "drop") { if (flushing) return; if (queue.length) qDrop(queue[0]); syncBadge(); flush(); return; }   // only the change Google refused; the sets behind it still save
   if (act === "reload") { await refresh(true); return; }
   if (act === "intro") { showOnboarding(); return; }
   if (act === "update") {
@@ -10463,7 +10475,7 @@ let ttApi = null;
 let ttFail = 0;   // time of the last failed tt.js load: shows a message, and stops a redraw loop for 10 s
 const ttWait = () => `<section class="card"><p class="sub">${ttFail ? "This screen could not load. Check your connection, then open it again." : "Loading…"}</p></section>`;
 const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_TT_V)) { ttLoad.p = null; return res(); } try { ttApi = window.GN_TT({ $, esc, num, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
+  s.onload = () => { if (lazyStale(window.GN_TT_V)) { ttLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { ttApi = window.GN_TT({ $, esc, num, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
     sessName: c => sessNames[c], rowIndex: x => rows.indexOf(x), trType, trInPlan, cardioTab, loadCardio, enqueue, quickMsg, haptic, beep, audioInit, textSafe, hhmm, bwNow, ageNow, sbdNow,
     vrows, trueLoad, sLoad, setE1, effQ, e1Kind, cardioOn: () => { try { return !!cardioPlan(); } catch (e) { return false; } }, cardioDays: () => { try { const cp = cardioPlan(), m = new Date(today0().getTime() - ((today0().getDay() + 6) % 7) * dayMs), o = {}; if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) o[isoDay(new Date(m.getTime() + d.k * dayMs))] = 1; }); return o; } catch (e) { return {}; } }, hasGoal, nutriApply, raceKcal: () => { try { const n = nutriAuto() && nutriPlan(); return n && n.race ? n.race : ""; } catch (e) { return ""; } },
     openLift: (w, c) => { week = w; day = c; curEx = 0; settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };
