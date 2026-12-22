@@ -19,7 +19,7 @@ const cards = h => h.page.evaluate(() => Object.fromEntries([...document.querySe
   let h = await open({ now: '2027-01-10T10:00:00', hash: '#progress/review', token: true }); await h.page.waitForTimeout(600);
   let c = await cards(h);
   check('no data: cards show, empty ones say so', c[1] && /No food was logged this week/.test(c[4] || '') && /No pain was logged/.test(c[6] || ''), Object.keys(c));
-  check('no data: no missed sessions before anything is logged', /No sessions were missed/.test(c[5] || ''), c[5]);
+  check('no data: RI5 waits for the first session and never says "missed"', /once you log the first one/.test(c[5] || '') && !/missed/i.test(c[5] || ''), c[5]);
   check('no data: no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // seeded week 4 (Sunday 10 Jan 2027), phone
   h = await open({ now: '2027-01-10T10:00:00', hash: '#progress/review', token: true }); await h.page.waitForTimeout(500);
@@ -29,7 +29,7 @@ const cards = h => h.page.evaluate(() => Object.fromEntries([...document.querySe
   check('RI2 next week loads come from the coach', /exercises change/.test(c[2]) && /\d+(\.\d)? × \d+/.test(c[2]), c[2].slice(0, 160));
   check('RI3 recovery trend has charts and a normal band', await h.page.evaluate(() => document.querySelectorAll('[data-ri="3"] polyline').length >= 3 && document.querySelectorAll('[data-ri="3"] .riband').length >= 3));
   check('RI4 food week: 7 of 7 days logged', /Days logged 7 of 7/.test(c[4]), c[4].slice(0, 200));
-  check('RI5 missed Saturday with reason chips', /1 session was missed/.test(c[5]) && /Sat ·/.test(c[5]), c[5].slice(0, 100));
+  check('RI5: 5 of 6 planned sessions done, Saturday open with reason chips, no "missed"', /5 of 6 planned sessions done/.test(c[5]) && /Sat ·/.test(c[5]) && !/missed/i.test(c[5]), c[5].slice(0, 100));
   check('RI6 pain check names the lift, the side and lights the body model', c[6].includes('Shoulder (right) · 4 of 10') && await h.page.evaluate(() => /fill="var\(--red\)"/.test(document.querySelector('[data-ri="6"] .ribody').innerHTML)), c[6].slice(0, 160));
   check('RI7 deload check shows the R7 signs, not a score', /of 2 signs/.test(c[7]) && /Readiness check-ins: 14 of 14 days/.test(c[7]) && /next planned deload is week 9/.test(c[7]), c[7].slice(0, 200));
   check('RI8 goal progress: squat goal and the meet', /Squat 150 of 180 kg/.test(c[8]) && /British Classic · British Powerlifting/.test(c[8]) && /9 weeks left/.test(c[8]), c[8]);
