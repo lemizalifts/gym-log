@@ -129,6 +129,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | free-row-two-devices | the phone was left open while the PC added an exercise, a machine and a Library exercise: each new phone row goes to the next free row, not over the PC row (#360) |
 | cardio-two-devices | the phone was left open while the PC saved a cardio session: the phone session goes to a new row, not over the PC row (#358) |
 | settings-same-load | the app opens on an unchanged sheet (SC15 skip, no sheet read): settings and gyms still sync and the 04:00 Sunday review still runs in that session (#355); a newer app's layout lock (App settings E2) still holds after that open (#370) |
+| year-run-coach | faults found by the 52-week run: the deload week is the plan's own last lighter week for 6, 8, 9 and 12 week blocks (Y1); "Stalled" needs 3 weeks with no gain and never shows in a deload week (Y2); "back after a gap" counts every lift with a direct credit for the muscle (Y3) and still knows the gap in week 1 of a new block (Y4) |
 
 ## Friend profiles and the friend preview
 
@@ -158,3 +159,11 @@ Every other test opens the owner's phone. `friends.js` holds friend profiles (ne
 | ios-keyboard-gap | iPhone Home Screen app: when the window stays short after the keyboard closes, the page grows for a moment so iOS measures it again and the tab bar is at the bottom; the page, the deck and the focus stay; never in a browser tab. The iOS fault is modelled, Chromium has no iOS keyboard |
 
 `node tools/test/a11y-hunt.js` is not a pass/fail test: it measures every main page in 23 screen states (zoom, foldables, landscape, Larger text, bold, right-to-left, dark/light and a theme switch) and lists what breaks, for a person to turn into cases.
+
+## Year run (not in all.js)
+
+`node tools/test/year/run.js [name ...]` takes 20 made-up lifters (`year/lifters.js`: ages 13 to 80, all 6 training types, 1 to 7 days) through 52 weeks of the real app. Each one goes through setup, the block builder, "Use as my plan", every session, the daily check-ins, the Sunday review and "Start the next block". The year also holds missed weeks, illness, pain, short sleep, goal changes and type changes. The coach's advice is read from the Train card. A lifter model (`year/model.js`) answers it from a strength the app never sees, and the sets are saved with the app's own `writeLog`. The sheet is a fake that works from A1 for every tab (`year/sheet.js`). About 5 to 15 minutes a lifter; run 3 at once. Results go to `/tmp/year/<name>.json` (set `YEAR_OUT` for another folder).
+
+`node tools/test/year/judge.js [rule] [n]` checks each week against 14 rules, each tied to a book section, and writes `judge.json`. `node tools/test/year/trace.js <name> [lift]` prints one lifter's year set by set. A finding becomes a fault only with a failing check in `cases/`.
+
+Not covered: the Weekly Review suggestions that the sheet's own formulas make (the fake sheet has no formulas), Google sign-in, real machines' units, and browsers other than Chromium.
