@@ -1,0 +1,1 @@
+Today no longer puts your weight, food or sleep into another day's row when the block has ended or has not started.
