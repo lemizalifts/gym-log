@@ -911,6 +911,7 @@ function countUp(root) {
 function go() {
   if (location.hash.startsWith("#steal=")) { ls.set("gl.steal", location.hash.slice(7)); history.replaceState(null, "", location.pathname + "#train"); }
   if (location.hash.startsWith("#machine=")) { ls.set("gl.machlink", location.hash.slice(9)); history.replaceState(null, "", location.pathname + "#train"); }
+  if (location.hash.startsWith("#invite=")) { const t = location.hash.slice(8); if (t.length < 20000) ls.set("gl.invite", t); history.replaceState(null, "", location.pathname + "#today"); }
   if (location.hash === "#quick") { ls.set("gl.quick", Date.now()); history.replaceState(null, "", location.pathname + "#train"); if (D) quickLog(); }
   // BS83: shortcut and voice links. #start opens today's session; #log/80x10@2 logs the next set as 80 kg × 10 at 2 in reserve
   if (location.hash.startsWith("#log/")) { const v = parseQuick(decodeURIComponent(location.hash.slice(5))); history.replaceState(null, "", location.pathname + "#train"); if (v) { ls.set("gl.quickv", v); ls.set("gl.quick", Date.now()); if (D) quickLog(); } else quickMsg("That link did not hold a weight and reps, for example 80x10."); }
@@ -941,6 +942,8 @@ function render() {
   if (CV() && $("view")) $("view").insertAdjacentHTML("afterbegin", cvBar());
   if (ls.get("gl.machlink", "")) { const t = ls.get("gl.machlink", ""); ls.del("gl.machlink"); setTimeout(() => openMachLink(t), 300); }
   if (ls.get("gl.steal", "")) { const t = ls.get("gl.steal", ""); ls.del("gl.steal"); setTimeout(() => openSteal(t), 300); }
+  if (ls.get("gl.invite", "") && D && ls.get("gl.onboarded") && ageOkNow() && !$("agegate") && !($("onboard") && !$("onboard").hidden)) {   // AF87: after setup, never over it
+    frLoad().then(() => { const t = ls.get("gl.invite", ""); if (!frApi || !t) return; ls.del("gl.invite"); const p = frApi.inviteRead(t); if (!p) return alertMsg("That invite link is broken."); imp = { plan: p, msg: "", inv: 1 }; location.hash = "#plan/import"; }); }
   dskAfter();
   privCard(); holdHint(); holdNote(); pracBar();
   rvAuto(); moIni(); guideAuto();
@@ -3144,9 +3147,13 @@ function qrMatrix(text) {
 }
 function qrSvg(text, px) { const q = qrMatrix(text); if (!q) return ""; const n = q.length, s = n + 8; let d = ""; q.forEach((row, r) => row.forEach((b, c) => { if (b) d += `M${c + 4} ${r + 4}h1v1h-1z`; }));
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" width="${px || 240}" height="${px || 240}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${s}" height="${s}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; }
+/* AF89 private profile (Kyle 21 Dec 23:56; App Feature Evidence Part 3.4 std 7, 3.V): on for everyone until they turn it off;
+   always on under 18 (the parent permission does not name friend features). Read before anything leaves the phone with a name. */
+const isPriv = () => u18() || settings.privOff !== true;
+const shareName = () => isPriv() ? "" : String(settings.name || "").trim();
 function workoutData(w, d) {
   const rs = dayRows(w, d).filter(x => x.sets > 0);
-  return { v: 1, n: sessNames[d] || d, by: u18() ? "" : settings.name || "", ex: rs.map(x => { const e = libList().find(v => v.name === x.plain); return [x.plain, x.setsBase ?? x.sets, String(x.reps), String(x.rirBase ?? x.rir), (prog[x.plain] || {}).rest || "", e ? e.cred : []]; }) };
+  return { v: 1, n: sessNames[d] || d, by: shareName(), ex: rs.map(x => { const e = libList().find(v => v.name === x.plain); return [x.plain, x.setsBase ?? x.sets, String(x.reps), String(x.rirBase ?? x.rir), (prog[x.plain] || {}).rest || "", e ? e.cred : []]; }) };
 }
 async function shareWorkout(btn) {
   const url = new URL("w.html", location.href.split("#")[0]).href + "#" + b64u(JSON.stringify(workoutData(week, day)));
@@ -3912,7 +3919,8 @@ function exPageHTML(n) {
       ${hist ? `<section class="card"><div class="nutlabel">History</div><table class="t"><tr><th>Week</th><th>Load</th><th>Reps</th><th class="n">Est. max</th></tr>${hist}</table></section>` : ""}
       <section class="card">${mus.length ? `<div class="nutlabel">Muscles worked</div><div class="exmus">${mus.map(([g, v]) => `<span>${esc(g)}</span><span class="exbar"><i style="width:${Math.min(100, v * 100)}%"></i></span><span class="n">${Math.round(Math.min(1, v) * 100)}%</span>`).join("")}</div>` : ""}
         ${setup.length ? `<div class="nutlabel plgap">Machine setup</div><div class="kpis expk">${setup.map(([l, v]) => kpi(esc(v), l)).join("")}</div>` : ""}
-        ${swaps.length ? `<div class="nutlabel plgap">Swaps</div><div class="chips sm">${swaps.map(a => `<button type="button" data-expage="${esc(a)}">${esc(nice(a))}</button>`).join("")}</div>` : ""}</section></div></div>`;
+        ${swaps.length ? `<div class="nutlabel plgap">Swaps</div><div class="chips sm">${swaps.map(a => `<button type="button" data-expage="${esc(a)}">${esc(nice(a))}</button>`).join("")}</div>` : ""}</section>
+      ${frApi ? frApi.selCard((catMatch(n) || {}).name || n, cred) : (frLoad(), "")}</div></div>`;
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-expage]"); if (!b) return; exPage = b.dataset.expage; $("history")?.classList.remove("on");
   if (location.hash === "#plan/ex") { render(); scrollTo(0, 0); } else location.hash = "#plan/ex"; });
@@ -4640,7 +4648,7 @@ function regionPlan(w) {
 /* ================= ME =================
    Grouped sections with a sticky search (the jump bar went in 1.18.0: all sections fit on about one screen when closed). Sections start closed; the open ones are kept on this phone.
    Search hides every row whose text (or data-k words) does not hold all the typed words. */
-const ME_SECS = [["profile", "Profile and goals"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import, export, delete"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["patch", "Patch Notes"], ["coachlog", "Coach changes"], ["practice", "Practice session"], ["sheetchk", "Sheet check"], ["app", "App and account"], ...(!isOwnSheet() ? [["friends", "Friends' feedback"]] : [])];
+const ME_SECS = [["profile", "Profile and goals"], ["targets", "Targets"], ["look", "Look and feel"], ["wear", "Wearable"], ["gyms", "Gyms"], ["access", "Accessibility"], ["demos", "Demos and coach"], ["import", "Import, export, delete"], ["quick", "Shortcuts"], ["fields", "Check-in fields"], ["patch", "Patch Notes"], ["coachlog", "Coach changes"], ["practice", "Practice session"], ["sheetchk", "Sheet check"], ["app", "App and account"], ["share", "Friends and sharing"], ...(!isOwnSheet() ? [["friends", "Friends' feedback"]] : [])];
 let meOpen = new Set(ls.get("gl.meOpen", [])), meSubDone = "", meQ = "", meOS = /android/i.test(navigator.userAgent) ? "android" : "iphone";
 /* RW80 (Kyle 19 Dec): a profile card at the top of You. No level: the app has none. Three counts and the block week. */
 function meCard() {
@@ -4656,7 +4664,7 @@ function meCard() {
 /* NX5 A (Kyle 21 Dec 13:02: "settings way too cluttered ... long scrolls"). On the phone, Me opens as a short list in four
    groups; each row opens its own page (#me/<id>) with a back arrow. Search still looks through every setting. The PC keeps
    its side bar, which already shows one group at a time. */
-const ME_GROUPS = [["Your training", ["profile", "targets", "fields", "gyms"]], ["App", ["look", "access", "wear", "quick"]], ["Help and news", ["practice", "patch", "coachlog", "demos", "friends"]], ["Data and account", ["import", "sheetchk", "app"]]];
+const ME_GROUPS = [["Your training", ["profile", "targets", "fields", "gyms"]], ["App", ["look", "access", "wear", "quick"]], ["Help and news", ["practice", "patch", "coachlog", "demos", "friends"]], ["Data and account", ["share", "import", "sheetchk", "app"]]];
 let meSubs = {};
 const meTitle = id => (ME_SECS.find(x => x[0] === id) || [, id])[1];
 const meSec = (id, sub, body) => (meSubs[id] = sub, "") + `<details class="sec msec" id="ms-${id}" data-ms="${id}"${meOpen.has(id) ? " open" : ""}><summary><div><h2>${(ME_SECS.find(x => x[0] === id) || [, id])[1]}</h2>${sub ? `<div class="sub">${sub}</div>` : ""}</div><i class="chev" aria-hidden="true"></i></summary><div class="secbody">${body}</div></details>`;
@@ -4815,6 +4823,9 @@ function viewMe() {
     <div class="f" data-k="delete my data remove account erase gdpr"><label>Delete my Gym Nut data<span class="u">Downloads an export first, then deletes the tabs the app added to your sheet, ends the app's access to your Google account and clears this phone. Your training sheet stays in your Google Drive.</span></label><button type="button" class="btn alt" data-act="deleteall">Delete</button></div>
     <div class="f" data-k="export everything download all data zip backup strong hevy"><label>Export everything<span class="u">One zip file: your sets in the Strong CSV format (Hevy and others import it), your daily data, and every setting and note kept on this phone.</span></label><button type="button" class="btn alt" data-act="exportall">Export</button></div>
     <div class="f" data-k="export csv download daily data backup"><label>Export your daily data<span class="u">One CSV file, a row a day. It opens in any spreadsheet, and this app can read it back.</span></label><button type="button" class="btn alt" data-act="dailycsv">Download CSV</button></div>`);   // NX5 A: export and delete moved here from Wearable
+  h += meSec("share", isPriv() ? "Private profile on" : "Private profile off", `<div class="f wide" data-k="private profile privacy hide friends name share"><label>Private profile<span class="u">${u18() ? "Under 18, this stays on." : "On by default."} When it is on, your name is left off the Gym Nut links and pictures you share. A Google Sheet you share can still show your Google account name. Gym Nut has no friend lists, feeds or search, so nobody can find you in the app.</span></label>${u18() ? "" : chipsRow("priv", [["on", "On"], ["off", "Off"]], isPriv() ? "on" : "off")}</div>
+    <div class="f" data-k="invite friend link starter plan"><label>Invite a friend<span class="u">A link to Gym Nut with your plan as their starter plan. It holds the plan only, with no name, loads or history.</span></label><button type="button" class="btn alt" data-act="frinvite">Invite</button></div>
+    <div class="f" data-k="shout-out shoutout huge lift friend card congratulate"><label>Send a shout-out<span class="u">A "Huge lift" picture for a friend, sent with your phone's share menu.</span></label><button type="button" class="btn alt" data-act="frshout">Make one</button></div>`);
   h += friendFeedbackSec();
   h += meSec("quick", "Log a set from your home screen", quickRows());
   h += meSec("fields", hid ? hid + " hidden" : "All shown", `<div class="mrow" data-k="check-in check in daily fields hide show today complete"><h3>Day complete needs</h3><div class="chips eq" style="--n:2"><button type="button" data-act="daycore" data-v="0" class="${settings.dayCore ? "" : "on"}">Every field shown</button><button type="button" data-act="daycore" data-v="1" class="${settings.dayCore ? "on" : ""}">Core only</button></div><p class="sub">${calmMode() ? "Core: session, sleep and protein. Weight, calories and the other food boxes are hidden by Hide weight and calories." : "Core: session, weight, sleep, calories and protein."} Turn off what you never track.</p><p class="sub">Fields with a note in brackets are extras. Track them if you like them: the coach does not use them, and an import still saves them when they are off.</p>${SECS.map(([k, title]) => `<h3>${title}</h3><div class="chips ftog">${F[k].filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "session" && !(calmMode() && CALM_F.includes(f[0])) && (hasWearable() || !WEAR_ONLY.includes(f[0]))).map(f => `<button type="button" data-act="fieldtog" data-col="${f[0]}" class="${hiddenF(f[0]) ? "" : "on"}" aria-pressed="${!hiddenF(f[0])}">${esc(f[1])}${EXTRA_F[f[0]] ? ` <small>(${esc(EXTRA_F[f[0]])})</small>` : ""}</button>`).join("")}</div>`).join("")}</div>`);
@@ -5291,6 +5302,7 @@ document.addEventListener("click", async ev => {
   if (sc && sc.dataset.set === "gender") { genderSet(b.dataset.v); nutriApply(); render(); return; }
   if (sc && sc.dataset.set === "source") { sourceSet(b.dataset.v); render(); return; }
   if (sc && sc.dataset.set === "calm") { settings.calm = b.dataset.v === "on"; saveSettings(); haptic("tap"); render(); return; }
+  if (sc && sc.dataset.set === "priv") { if (b.dataset.v === "off" && !u18()) settings.privOff = true; else delete settings.privOff; saveSettings(); haptic("tap"); render(); return; }
   if (sc) { const k = sc.dataset.set; let v = b.dataset.v; if (k === "sound" || k === "haptics") v = v === "true"; settings[k] = v; saveSettings();
     const go = () => { applyTheme(); if (k === "activity" || k === "nutri" || k === "fatPct") nutriApply(); render(); };
     if (k === "theme") themeFx(b, go); else go();
@@ -9743,6 +9755,7 @@ function viewImport() {
   if (!imp && own && (settings.planTabs || []).length) { imp = { msg: "Reading your plan…" }; readPlanTabs().then(p => { imp = { plan: p, msg: p ? "" : "No exercises found in your plan tabs." }; if (route === "plan" && subRoute === "import") render(); }).catch(e => { imp = { msg: "Could not read your sheet: " + (e.msg || e.code || "error") }; render(); }); }
   const p = imp && imp.plan, chk = p ? planCheck(p) : null;
   if (imp && imp.file) return `<section class="card"><h2>Your plan from ${esc(imp.file)}</h2><p class="sub">Your days, exercises, sets and reps, the same every week.${p && p.weeks[0].sessions.some(s => s.ex.some(x => x.start)) ? " Your latest weights are each lift's first load." : ""} You can change anything later in Plan.</p></section>` + impPreview(p, chk);
+  if (imp && imp.inv) return `<section class="card"><h2>A starter plan from a friend</h2><p class="sub">A friend sent you their plan: sessions, exercises, sets, reps and reps in reserve. No name, loads or history came with it. The same every week. You can change anything later in Plan.</p><button type="button" class="btn alt full" data-act="invkeep">Keep my own plan</button></section>` + impPreview(p, chk);
   if (imp && imp.src) return `<section class="card"><h2>Your plan from ${esc(imp.src)}</h2><p class="sub">Made from your last 4 weeks: each workout, its exercises in your usual order, and your usual sets and reps. The same every week. You can change anything later in Plan.</p></section>` + impPreview(p, chk);
   return `<section class="card"><h2>Bring in your own plan</h2>
     ${!own ? `<p class="sub">This works for people who set up the app with their own Google Sheet. You can also build a plan in Build.</p>` :
@@ -10111,7 +10124,7 @@ let shp = { msg: "", url: "" };
 async function sharePlan() {
   shp = { msg: "Copying your plan…", url: "" }; render();
   try { const [v] = await getRanges([`'${NB_TAB}'!A1:I2000`]); if (!v || !nbParse(v)) throw { code: "plan", msg: `There is no plan in your "${NB_TAB}" tab yet. Build a block and save it first.` };
-    const name = (settings.name ? settings.name + "'s plan" : "Gym Nut plan") + " " + isoOf(new Date());
+    const name = (shareName() ? shareName() + "'s plan" : "Gym Nut plan") + " " + isoOf(new Date());
     const ns = await sheetsCall("POST", SS, { properties: { title: name }, sheets: [{ properties: { title: NB_TAB } }] });
     await sheetsCall("PUT", SS + "/" + ns.spreadsheetId + "/values/" + encodeURIComponent(`'${NB_TAB}'!A1`) + "?valueInputOption=RAW", { values: v });
     shp = { url: "https://docs.google.com/spreadsheets/d/" + ns.spreadsheetId, msg: `Your plan is in a new sheet with only the plan in it. Open it, ${tapWord()} Share, set General access to Anyone with the link (Viewer), and send that link.` };
@@ -10432,6 +10445,15 @@ const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p ||
     vrows, trueLoad, sLoad, setE1, effQ, e1Kind, cardioOn: () => { try { return !!cardioPlan(); } catch (e) { return false; } }, cardioDays: () => { try { const cp = cardioPlan(), m = new Date(today0().getTime() - ((today0().getDay() + 6) % 7) * dayMs), o = {}; if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) o[isoDay(new Date(m.getTime() + d.k * dayMs))] = 1; }); return o; } catch (e) { return {}; } }, hasGoal, nutriApply, raceKcal: () => { try { const n = nutriAuto() && nutriPlan(); return n && n.race ? n.race : ""; } catch (e) { return ""; } },
     openLift: (w, c) => { week = w; day = c; curEx = 0; settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };
   s.onerror = () => { ttLoad.p = null; ttFail = Date.now(); s.remove(); res(); render(); }; document.head.append(s); }));
+/* AF19 evidence labels, AF87 invite and AF93 shout-out live in fr.js, loaded on first use (app.js gzip budget) */
+let frApi = null;
+const frLoad = () => frApi ? Promise.resolve() : frLoad.p || (frLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "fr.js?v=" + (CFG.version || "");
+  s.onload = () => { try { frApi = window.GN_FR({ $, esc, nice, b64u, unb64u, REPS, PE_REPS, PE_RIR, cssCol, haptic, libList, shareName,
+    planNow: () => weekCodes().map(c => workoutData(maxWeek() >= 1 ? 1 : week, c)).filter(w => w.ex.length) }); if (route === "plan" && subRoute === "ex") render(); } catch (e) { console.error(e); frLoad.p = null; } res(); };
+  s.onerror = () => { frLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
+document.addEventListener("click", ev => { if (ev.target.closest("[data-act=invkeep]")) { ev.stopImmediatePropagation(); imp = null; location.hash = "#plan/week"; return; }
+  const b = ev.target.closest("[data-act=frinvite],[data-act=frshout]"); if (!b) return; ev.stopImmediatePropagation();
+  frLoad().then(() => frApi && (b.dataset.act === "frinvite" ? frApi.inviteOpen() : frApi.shoutOpen())); });
 const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
 function ttAfter() { if (route === "plan" && ((settings.styles || []).some(s => /iron|grind/.test(s)) || hasGoal("sport") || hasGoal("mobility"))) return ttApi ? ttApi.planWeek() : void ttLoad();
   if (route !== "train" || settings.trMode !== "body" || !trInPlan() || !$("view")) return; if (!ttApi) return void ttLoad();
