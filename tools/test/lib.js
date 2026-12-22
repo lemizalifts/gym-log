@@ -10,7 +10,8 @@
         vp ([width, height] of the window from the start, default the phone 390 x 844),
         touch (true = the window has a touch screen),
         google ((route, url) => ...) answers every Google request instead (fakesheet.js),
-        strip (true = serve app.js as the deploy step ships it, comments removed; needs esbuild). */
+        strip (true = serve app.js as the deploy step ships it, comments removed; needs esbuild),
+        route (async (page, ctx) => {...}: adds page routes before the app opens; they win over the ones here). */
 const { chromium } = require("playwright"); const fs = require("fs"), path = require("path");
 const REPO = path.resolve(__dirname, "..", ".."), SEED = path.join(__dirname, "seed.json");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
@@ -47,6 +48,7 @@ exports.open = async (opt = {}) => {
   const items = Object.assign({ "gl.cache": D, "gl.settings": Object.assign({ sheetId: "x", sheetMode: "linked", sound: false, haptics: false, ageOk: { band: "adult", guardian: false, at: "2026-12-18" } }, opt.settings || {}), "gl.onboarded": true, "gl.dobAsked": 1, "gl.guides": { today: 1, train: 1, "plan/week": 1, "plan/program": 1, "plan/machines": 1, "plan/cardio": 1, "plan/build": 1, "progress/overview": 1, "progress/strength": 1, "progress/pl": 1, "progress/body": 1, "progress/review": 1, me: 1 }, "gl.migW5": { x: 1 }, "gl.migWstr2": { x: 1 }, "gl.migCred1": { x: 1 }, "gl.migCred2": { x: 1 }, "gl.eq5cols": { x: 1 } }, opt.ls || {});
   if (opt.token) { items["gl.auth"] = { token: "t", exp: 4102444800000 }; items["gl.signedIn"] = true; }
   await page.addInitScript(o => { if (!sessionStorage.getItem("seeded")) { for (const k in o) localStorage.setItem(k, JSON.stringify(o[k])); sessionStorage.setItem("seeded", "1"); } }, items);
+  if (opt.route) await opt.route(page, ctx);
   if (opt.now) await page.clock.install({ time: new Date(opt.now) });
   await page.goto("http://gn.test/" + (opt.hash || "#today")); await page.waitForTimeout(400);
   return { browser, page, errs, writes, state, ev: s => page.evaluate(x => window.__ev(x), s) };
