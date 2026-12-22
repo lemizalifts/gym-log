@@ -1,0 +1,1 @@
+Shortcut log links that did not come from your own Me page now ask before they log a set.
