@@ -132,6 +132,7 @@ Every other test opens the owner's phone. `friends.js` holds friend profiles (ne
 
 `node tools/test/hunt.js [base ...]` is the setting hunter (Kyle 20 Dec). For each base (owner, friend-3wk, friend-excel, or a persona name) it turns each setting and state on and off, reads every page and Today and Train on each day of one week, and saves the text to `/tmp/fr/hunt-<base>.json`. `node tools/test/hunt-report.js` then lists settings that change nothing, words that still show when a setting is off, and training talk on rest days (`/tmp/fr/hunt-hits.json`). About 18 min a base; run 3 at once. New features that depend on a state use the checkers in app.js (SG5: `restKind()`, `isFemale()`, `isTeen()`, `hasCardioPlan()`, `wUnit()` and the rest), and `cases/setting-gates.js` tests them.
 | train-plan-20dec | Kyle 20 Dec: no pixel figure on the Train tab, Train for a type not in the plan offers to build it, plain Rest row today in Plan › Week, Program day cards cut to the shortest day with "and N more exercises", caffeine None today |
+| share-off | friend sharing built switched off (tools/off/share.js, review page FS1 to FS6): not in the live site, never loaded or named by the app; both people must accept, a stranger reads nothing, only catalogue names and numbers travel, bests only by default, 20 friends, adults only, 7 days, fixed file size, remove a friend, private profile, 10 reads at a time with one retry |
 
 ## Nightly checks (not in all.js)
 
