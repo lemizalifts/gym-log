@@ -29,7 +29,7 @@ window.GN_CG = A => {
 .cg-steps h3{font-size:16px;margin:3px 0 4px}
 .cg-steps p{margin:0 0 4px;font-size:15px;line-height:1.45}
 .cg-sets{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
-.cg-sets span{border:1.5px solid var(--line);border-radius:6px;padding:3px 8px;font-size:14px;white-space:nowrap}
+.cg-sets span{border:1.5px solid var(--line);border-radius:6px;padding:3px 8px;font-size:14px;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
 .cg-ans{margin-top:4px;padding:12px 14px;border-radius:8px;background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card))}
 .cg-ans b{display:block;font:700 28px/1.1 "Barlow Condensed",sans-serif}
 .cg-term{font-size:14px;color:var(--mut);margin:0 0 12px}

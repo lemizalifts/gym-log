@@ -99,6 +99,17 @@ function png() {   // a 42 x 42 checker image as a stand-in QR
   check("AF97: an old 7-column Gyms tab gets column H first, then the notes", /appendDimension/.test(mw) && /"sheetId":77/.test(mw) && /Gyms!H1:H2/.test(mw) && mw.indexOf("appendDimension") < mw.indexOf("Gyms!H1"), mw.slice(0, 200));
   await h.browser.close();
 
+  /* ---------- 320 px: long set chips (RIR not logged, 4 or more left) wrap inside the step column ---------- */
+  const mutNL = D => { mut(D); D.log.filter(r => r[26] === NAME && r[0] == 4).forEach(v => { v[8] = "10"; v[9] = ""; v[11] = "5"; }); };
+  h = await open({ now: "2027-01-21T09:00:00", hash: "#train", settings: Object.assign({ gymSkip: "2099-01-01" }, GYMS), mut: mutNL, dsf: 2, token: true, vp: [320, 640], ls: { "gl.gymAsk": "2027-01-21", "gl.gymH": { x: 1 } } }); await day5(h);
+  await h.page.evaluate(() => document.querySelector(".card .cv").click()); await h.page.waitForTimeout(600);
+  const chips = await h.page.evaluate(() => [...document.querySelectorAll("#cgsheet .cg-sets span")].map(s => { const r = s.getBoundingClientRect(), li = s.closest("li").getBoundingClientRect(); return { t: s.textContent, spill: s.scrollWidth - s.clientWidth, out: r.right > li.right + 1 || r.right > innerWidth }; }));
+  check("320 px: the why sheet shows a not-logged RIR set and a 4-or-more set", chips.some(c => /RIR not logged \(counted as 2\)/.test(c.t)) && chips.some(c => /4 or more left/.test(c.t)), chips.map(c => c.t));
+  check("320 px: every set chip wraps inside its step column (no text spills out)", chips.length && chips.every(c => c.spill <= 1 && !c.out), chips.filter(c => c.spill > 1 || c.out));
+  check("320 px: the why sheet does not scroll sideways", await h.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll("#cgsheet, #cgsheet *")].every(e => !/auto|scroll/.test(getComputedStyle(e).overflowX) || e.scrollWidth <= e.clientWidth + 1)));   // overflow:hidden cards clip their own dot pattern on purpose
+  await shot(h, "why-this-weight-rir-not-logged-320");
+  check("no page errors (320 chips)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+
   /* ---------- 320 px and PC ---------- */
   for (const vp of [[320, 640], [1440, 900]]) {
     h = await go({ settings: { cgHome: { kit: ["bar"], bar: 20, plates: { 20: 1 } } }, opt: { vp } }); await day5(h);
