@@ -10572,7 +10572,7 @@ document.addEventListener("click", async ev => {
   if (navigator.onLine && token() && !PRACTICE && !CV() && D.cardio) try { const [v] = await Promise.race([getRanges(["Cardio!A2:K1000"]), new Promise((_, no) => setTimeout(no, 4000))]); D.cardio = v || []; queueOnto(D); } catch (_) {}   // #358: the row comes from the sheet, so a session another device saved is not overwritten
   const nw = new Date(), at = /^\d{2}:\d{2}$/.test($("cdTime").value) ? $("cdTime").value : hhmm(nw);
   const wv = num($("cdWork").value), work = wv > 0 && wv < 100000 ? wv + " " + $("cdWorkU").value : "";
-  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at, work, $("cdHot").checked ? "Hot" : "", cdForm.t === "Other" && $("cdLegs").checked ? "hard" : ""]; D.cardio.push(row);
+  const row = [isoDay(today0()), cdForm.t, m, cdForm.e, det, hr, at, work, $("cdHot").checked ? "Hot" : "", cdForm.t === "Other" && $("cdLegs").checked ? "hard" : ""]; D.cardio.push(row); ls.set("gl.cache", D);   // kept on the phone: without it a reload lost the session, and the next one went to the same sheet row
   enqueue([{ range: "Cardio!G1:J1", values: [CARDIO_HEAD.slice(6)] }, { range: `Cardio!A${D.cardio.length + 1}:J${D.cardio.length + 1}`, values: [row] }]);   // G1:J1: older sheets have no header there
   haptic && haptic("ok"); render();
 });
