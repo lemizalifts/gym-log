@@ -85,9 +85,9 @@ details.cue{margin-top:8px;font-size:14px;color:var(--mut)}details.cue summary{c
 
 /* logger */
 .load{display:flex;align-items:center;gap:8px;margin:14px 0 8px}
-.load label{font-weight:600;font-size:14px;width:62px}
+.load .lbx>label{font-weight:600;font-size:14px;width:62px}
 .step{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-size:22px;font-weight:600;flex:none}
-.load input{width:110px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:center;font:700 24px "Barlow Condensed",sans-serif}
+.load>input{width:110px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:center;font:700 24px "Barlow Condensed",sans-serif}
 .set{display:grid;grid-template-columns:28px 60px 1fr 52px;gap:4px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .set .n{font:700 20px "Barlow Condensed",sans-serif;color:var(--mut)}
 .set input{height:48px;width:100%;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:center;font:700 24px "Barlow Condensed",sans-serif}
@@ -2567,14 +2567,15 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .tc .meta.long{gap:2px 8px;font-size:13px}.tc .meta.long b{font-size:17px}
 .tc .pr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px}.tc .cpills,.tc .tags{display:contents}
 .tc .cpill{padding:0 6px;letter-spacing:.04em}
-.tc .coach{margin-top:8px;padding:6px 9px;gap:2px 8px}.tc .coach .cv{margin-right:auto}.tc .coach .evchip{margin:0}.tc .coach .why{flex:1 1 auto;flex-basis:auto}.tc .coach .ntbtn{margin-left:0}
+.tc .coach{margin-top:8px;padding:6px 9px;gap:2px 8px}.tc .coach .cv{margin-right:auto}.tc .coach .evchip{margin:0}.tc .coach .why{flex:1 1 auto}.tc .coach .ntbtn{margin-left:0}
 .tc .cprev{flex-basis:100%;display:flex;flex-wrap:wrap;gap:0 14px;margin-top:2px;padding-top:3px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}.tc .cprev:not(:has(>:not(:empty))){display:none}
 .tc .cprev .last{margin:0;font-size:13px;line-height:1.4}.tc .cprev .wu{margin:0;padding:0;border:0;font-size:13px;line-height:1.4}.tc .cprev .wud[open]{flex-basis:100%}
 .tc .load{flex-wrap:wrap;margin:8px 0 4px;gap:7px}.tc .load.held{margin-top:20px}.tc .plates{margin-top:7px}
-.tc .lbx{flex:1;min-width:0;line-height:1.2}.tc .lbx label,.tc .lbx .ldlbl{width:auto;text-align:left}.tc .lbx .eqbox.eqset:not([open]){margin-top:1px}.tc .lbx .eqbox.eqset:not([open])>summary{display:block;padding:0}.tc .lbx .eqbox.eqset:not([open])>summary span{white-space:normal;line-height:1.2}.tc .lbx .eqbox.eqset:not([open])>summary::after{margin-left:3px}
+.tc .lbx{flex:1;min-width:0;line-height:1.2}.tc .lbx>label,.tc .lbx .ldlbl{width:auto;text-align:left}.tc .lbx .eqbox.eqset:not([open]){margin-top:1px}.tc .lbx .eqbox.eqset:not([open])>summary{display:block;padding:0}.tc .lbx .eqbox.eqset:not([open])>summary span{white-space:normal;line-height:1.2}.tc .lbx .eqbox.eqset:not([open])>summary::after{margin-left:3px}
+.tc .lbx summary,.tc .tl summary,.tc .coach .evchip{position:relative;z-index:1}.tc .heldtag{pointer-events:none}
 .tc .lbx:has(.eqbox[open]){flex-basis:100%}
 .tc .sh{padding-top:0}
 .tc .tools{margin:12px 0 4px;padding-top:6px;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent)}
 .tc .tl{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;font-size:13px}.tc .tl>*{margin:0}.tc .tl summary{min-height:0;padding:6px 0;font-size:13px}.tc .tl details[open]{flex-basis:100%}.tc .tl .mach{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}.tc .tl .mach>*{margin:0}.tc .tl .msetup{flex-basis:100%;margin:6px 0}
 .tc .sssplit{margin:6px 0 0}.tc .tools>.msetup{margin:8px 0 4px}
-@media(max-width:340px){.tc .load input{width:84px}.tc .meta{gap:2px 9px;font-size:13px}.tc .meta.long{gap:2px 6px;font-size:12px}.tc .meta.long b{font-size:15px}.tc .cpill{padding:0 5px;letter-spacing:0}}
+@media(max-width:340px){.tc .load>input{width:84px}.tc .meta{gap:2px 9px;font-size:13px}.tc .meta.long{gap:2px 6px;font-size:12px}.tc .meta.long b{font-size:15px}.tc .cpill{padding:0 5px;letter-spacing:0}}

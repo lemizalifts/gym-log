@@ -6328,7 +6328,7 @@ document.addEventListener("click", async ev => {
     if (x.s[k] && x.s[k].reps !== "") { x.s[k].rir = String(v); liveCalibrate(x, k); if (v >= 16) x._bump = null, x._kept = "Too light to learn from. Clear this set (tap its ✓ twice), then try single reps with more load until one feels like a real set of 10–15."; }
     rerender(); await writeLog(x, "sets"); rerender(); return;
   }
-  if (a === "msetup") { x._setup = x._setup ? false : "load"; rerender(); return; }
+  if (a === "msetup") { x._setup = x._setup === "load" ? false : "load"; rerender(); return; }
   if (a === "fwdyes") { await swapForward(x); return; }
   if (a === "fwdno") { x._fwd = ""; rerender(); return; }
   if (a === "munit") { const v = b.dataset.v; saveMach(mk(x), v === "pin" ? { 9: v, 3: "1" } : { 9: v }); x._setup = x._setup || "under"; rerender(); return; }
