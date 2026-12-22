@@ -8900,7 +8900,7 @@ function parseQuick(t) {
   return { load: String(w), reps: String(r), rir: q == null ? "" : String(q) };
 }
 function quickLog() {
-  if (ls.get("gl.onboarded") && (!ageOkNow() || dobNeeded())) return quickMsg("Answer the age check first, then open the link again.");   // a shortcut link never logs a set behind the age check
+  if (ls.get("gl.onboarded") && (!ageOkNow() || dobNeeded())) { ls.del("gl.quick"); ls.del("gl.quickv"); return quickMsg("Answer the age check first, then open the link again."); }   // nothing kept: a later #quick must not log this link's numbers   // a shortcut link never logs a set behind the age check
   const p = planFor(today0()), qv = ls.get("gl.quickv", null); ls.del("gl.quick"); ls.del("gl.quickv");
   if (!p || !p.code) return quickMsg(p && p.over ? "Your block is over, so no session is planned today. Start the next block in Plan › Build." : "No session planned today.");
   week = p.week; day = p.code;

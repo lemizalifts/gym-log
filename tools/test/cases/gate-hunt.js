@@ -57,6 +57,7 @@ const wait = h => h.page.waitForTimeout(800);
     h = await open(who(s, { now: "2026-12-14T18:00:00", hash: "#log/80x10@2" })); await h.page.waitForTimeout(2500);
     const logW = h.writes.filter(w => /"Log!/.test(w));
     check(`shortcut link behind the age check (${n}): no set is logged`, await gate(h) && !logW.length, logW.map(w => w.slice(0, 120)));
+    check(`shortcut link behind the age check (${n}): its numbers are not kept for a later #quick`, await h.ev(`ls.get("gl.quickv", null) == null && !ls.get("gl.quick", 0)`), await h.ev(`ls.get("gl.quickv", null)`));
     await h.browser.close();
   }
 
