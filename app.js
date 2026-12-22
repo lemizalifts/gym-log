@@ -591,6 +591,10 @@ const calmMode = () => settings.calm != null ? !!settings.calm : u18() || planHo
 /* Fuel 26A.18 E2: a BMI under 18.5 with a fat-loss goal also hides the numbers by default (set at each render from nutriPlan) */
 let planHold = "";
 const holdSet = () => { try { planHold = D && !CV() && nutriPlan()?.hold || ""; } catch (e) { planHold = ""; } };   // not in coach view: the sheet and the settings are two people
+/* one mistyped weight (45 for 85 kg) must not hide the box that corrects it: until the last two weigh-ins are both under
+   BMI 18.5, the app hides the calories but keeps the weight box on Today and in Me */
+const wtOpen = () => { if (settings.calm != null || u18() || planHold !== "bmi") return false;
+  const ws = (D?.daily || []).map(x => num(x && x[8])).filter(v => v >= BW_KG[0] && v <= BW_KG[1]).slice(-2); return ws.length < 2 || ws.some(v => v / (hCm() / 100) ** 2 >= 18.5); };
 /* SG5 (Kyle 20 Dec): one checker for each state a page can depend on. A feature that shows, hides or changes text for a
    state asks its checker here, never settings.x or planFor() by hand, so every case of the state is handled the same
    way. tools/test/hunt.js turns each state on and off and reads every page; cases/setting-gates.js checks each checker.
@@ -1538,7 +1542,7 @@ function sleepAuto(i) {
   all[k] = was; ls.set("gl.sleepAuto", all);
 }
 /* fields you never use can be hidden (Me › Check-in fields); fields you skip for one day still count as done */
-const hiddenF = c => (calmMode() && CALM_F.includes(c)) || (settings.hideF || []).includes(c) || (!settings.source && !hasWearable() && WEAR_ONLY.includes(c));   // no wearable answer yet: wearable boxes stay hidden
+const hiddenF = c => (calmMode() && CALM_F.includes(c) && !(c === "I" && wtOpen())) || (settings.hideF || []).includes(c) || (!settings.source && !hasWearable() && WEAR_ONLY.includes(c));   // no wearable answer yet: wearable boxes stay hidden
 const skipKey = i => "gl.skip." + i, skippedF = (i, c) => (ls.get(skipKey(i), []) || []).includes(c);
 function secCount(i, key) { const fs = fieldsOf(key, i).filter(f => f.length > 1 && f[3] !== "ro" && f[3] !== "text" && !hiddenF(f[0]));   /* free-text Notes are optional: they never count toward done */ return [fs.filter(f => dval(i, f[0]) !== "" || skippedF(i, f[0]) || noCaf(i, f[0])).length, fs.length]; }
 // Kyle 20 Dec (Feedback): on a day with no caffeine, "Last caffeine" has no answer, so 0 mg counts it as done
@@ -5221,8 +5225,8 @@ function viewMe() {
     <div class="f" data-k="name"><label for="pName">Name</label><input id="pName" type="text" class="txt" data-set="name" maxlength="60" autocomplete="name" value="${esc(settings.name)}"></div>
     <div class="f" data-k="height tall"><label for="pH">Height<span class="u">${settings.units?.h === "ftin" ? "ft and in" : "cm"}</span></label><input id="pH" inputmode="${settings.units?.h === "ftin" ? "text" : "numeric"}" data-set="height" value="${esc(hShow())}"></div>
     <div class="f" data-k="age years old birthday birth date"><label for="pAge">Birth date<span class="u">${ageNow() ? "age " + ageNow() : ""}</span></label><input id="pAge" type="date" data-set="dob" value="${esc(settings.dob || "")}" max="${isoOf(today0())}"></div>
-    ${calmMode() ? "" : `<div class="f wide" data-k="units weight kg lb pounds stone stones"><label>Weight unit<span class="u">Body weight on every page. Loads on Train stay in the unit of each machine.</span></label><div class="chips eq" style="--n:3">${[["kg", "kg"], ["lb", "lb"], ["st", "st and lb"]].map(([v, l]) => `<button type="button" data-act="wunit" data-v="${v}" class="${wUnit() === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
-    ${calmMode() ? "" : `<div class="f" data-k="bodyweight weight scale"><label for="pW">Weight today<span class="u">${wUnit() === "st" ? "st and lb" : bwU()} · goes in today's log</span></label><input id="pW" inputmode="${wUnit() === "st" ? "text" : "decimal"}" data-act="bwnow" value="${esc(bwIn(todayWeight()))}" placeholder="${esc(bwIn(bwNow()) || "–")}"></div>
+    ${calmMode() && !wtOpen() ? "" : `<div class="f wide" data-k="units weight kg lb pounds stone stones"><label>Weight unit<span class="u">Body weight on every page. Loads on Train stay in the unit of each machine.</span></label><div class="chips eq" style="--n:3">${[["kg", "kg"], ["lb", "lb"], ["st", "st and lb"]].map(([v, l]) => `<button type="button" data-act="wunit" data-v="${v}" class="${wUnit() === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
+    ${calmMode() && !wtOpen() ? "" : `<div class="f" data-k="bodyweight weight scale"><label for="pW">Weight today<span class="u">${wUnit() === "st" ? "st and lb" : bwU()} · goes in today's log</span></label><input id="pW" inputmode="${wUnit() === "st" ? "text" : "decimal"}" data-act="bwnow" value="${esc(bwIn(todayWeight()))}" placeholder="${esc(bwIn(bwNow()) || "–")}"></div>
     <div class="f" data-k="bodyweight weight average"><label>7-day average<span class="u">${wUnit() === "st" ? "st and lb" : bwU()}</span></label><div class="ro">${esc(wUnit() === "kg" ? (bwNow() || tgt("Current bodyweight") || "–") : (k => k == null ? "–" : bwTxt(k))(num(bwNow() || tgt("Current bodyweight"))))}</div></div>`}
     ${profileRows()}
     <div class="f wide" data-k="coach strictness careful standard push reps in reserve effort how hard"><label>How hard the coach pushes<span class="u">Careful plans 1 more rep in reserve on every set. Push plans 1 fewer, but heavy squat, bench and deadlift stay at 1 or more. The research shows Push adds at most a little muscle, no strength, and more tiredness. Auto picks from your first goal: ${STRICT[strictAuto()][0]} now.</span></label>${chipsRow("strict", [["", "Auto"], ["careful", "Careful"], ["std", "Standard"], ["push", "Push"]], settings.strict || "")}</div>

@@ -49,6 +49,19 @@ const light = d => { d.daily.forEach(r => { if (r) r[8] = ""; }); const r = d.ta
     const on = await tap(), off = await tap();
     check("Me: tap Lose fat at BMI 17.9 hides the numbers at once, with no calorie advice", on[0] === true && /fatloss/.test(on[2]) && on[3] === "", on);
     check("Me: take Lose fat off and they come back", off[0] === false && !/fatloss/.test(off[2]), off); await g.browser.close(); }
+  // one mistyped weight: 85 kg on Lose fat, no other weigh-in, types 45; Today opens again and the box is there to correct it
+  { const o = who({ weight: "85", goals: ["fatloss"] }); delete o.settings.calm; const g = await open(Object.assign(o, { mut: d => { light(d); const r = d.targets.find(v => v && v[0] === "Start bodyweight"); if (r) r[1] = "85"; } })); await g.page.waitForTimeout(700);
+    const type = async v => { await g.page.evaluate(v => { document.querySelectorAll("details").forEach(d => d.open = true); const e = document.querySelector('#view input[data-col="I"]'); if (e) { e.value = v; e.dispatchEvent(new Event("change", { bubbles: true })); } }, v); await g.page.waitForTimeout(500); };
+    const seen = () => g.page.evaluate(() => { document.querySelectorAll("details").forEach(d => d.open = true); return [!!document.querySelector('#view input[data-col="I"]'), !!document.querySelector('#view input[data-col="K"]')]; });
+    const go = async x => { await g.page.evaluate(x => { location.hash = x; }, x); await g.page.waitForTimeout(500); };
+    const k0 = await g.ev("nutriPlan().kcal"); await type("45"); await go("#me/profile"); const me = await g.page.evaluate(() => !!document.querySelector("#pW")); await go("#today"); const b = await seen(), held = await g.ev("planHold");
+    check("85 kg types 45 once: Today keeps the weight box, calories are hidden", held === "bmi" && b[0] && !b[1], [held, b]);
+    check("... and Me keeps Weight today", me);
+    await type("85"); await go("#me/profile"); await go("#today"); const a = await seen();
+    check("... typing 85 brings the target and the calories box back", (await g.ev("nutriPlan().kcal")) === k0 && a[0] && a[1], [k0, await g.ev("nutriPlan().kcal"), a]);
+    await g.ev(`(() => { const i = dailyIndexFor(today0()); D.daily[i][8] = "57"; D.daily[i - 1][8] = "57"; render(); return 1; })()`); const two = await seen();
+    check("two weigh-ins under BMI 18.5: the weight box is hidden too", !two[0] && !two[1], two);
+    check("mistyped weight: no errors", !g.errs.length, g.errs.slice(0, 3)); await g.browser.close(); }
   // PC setup
   { const nf = PROFILES.find(p => p.name === "new-friend").opt, g = await open(Object.assign({}, nf, { vp: [1440, 900] }));
     await g.page.waitForSelector("#onboard.obpc .op-rail", { timeout: 8000 }).catch(() => {});
