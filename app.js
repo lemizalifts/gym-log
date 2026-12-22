@@ -215,11 +215,13 @@ function rowKeys(data) {
   return k;
 }
 let rowsMoved = false;
+const qChecked = new WeakSet();   // checked in this flush run; a write queued while the run goes on is checked when the run reaches it
 async function rowsCheck() {
-  const ids = [...new Set(queue.flatMap(q => Object.keys(q.k || {})))]; if (!ids.length) return;
+  const todo = queue.filter(q => !qChecked.has(q)); todo.forEach(q => qChecked.add(q));
+  const ids = [...new Set(todo.flatMap(q => Object.keys(q.k || {})))]; if (!ids.length) return;
   const at = ids.map(id => { const [tab, r] = id.split("!"), t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${r}:${colName(t[3])}${r}`; });
   const got = await getRanges(at), now = {}; ids.forEach((id, i) => now[id] = keyJoin(((got[i] || [])[0] || [])));
-  const bad = queue.flatMap(q => Object.entries(q.k || {}).filter(([id, key]) => now[id] !== key).map(([id, key]) => ({ q, id, key }))); if (!bad.length) return;
+  const bad = todo.flatMap(q => Object.entries(q.k || {}).filter(([id, key]) => now[id] !== key).map(([id, key]) => ({ q, id, key }))); if (!bad.length) return;
   const tabs = [...new Set(bad.map(b => b.id.split("!")[0]))], all = {};
   (await getRanges(tabs.map(tab => { const t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${t[0]}:${colName(t[3])}${t[1]}`; }))).forEach((v, i) => all[tabs[i]] = (v || []).map(keyJoin));
   for (const b of bad) {
@@ -247,10 +249,10 @@ function flush() {
   if (flushing) return flushing.then(() => queue.length ? flush() : true);
   flushing = (async () => {
     if (layoutLocked()) { hardErr = false; syncBadge({ code: "old" }); markPending(); return false; }
-    try { await rowsCheck(); } catch (e) { hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
     while (queue.length) {
+      try { if (!qChecked.has(queue[0])) await rowsCheck(); } catch (e) { queue.forEach(q => qChecked.delete(q)); hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: queue[0].data }, 20000); queue.shift(); qKeep(); markPending(); syncCount(); }
-      catch (e) { hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }
+      catch (e) { queue.forEach(q => qChecked.delete(q)); hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }   // checked again on the next try: the sheet can change meanwhile
     }
     retryN = 0; hardErr = false; syncBadge(); markPending();
     if (rowsMoved) { rowsMoved = false; setTimeout(() => refresh(false), 0); }   // the phone copy still has the old row numbers
