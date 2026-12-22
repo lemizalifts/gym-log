@@ -2,7 +2,8 @@
 const { check } = require('../lib.js');
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 const REPO = path.resolve(__dirname, '..', '..', '..'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gn-stamp-'));
-for (const f of ['config.js', 'index.html', 'sw.js', 'prog.js', 'tt.js', 'fr.js', 'obpc.js', 'patch-notes.json']) fs.copyFileSync(path.join(REPO, f), path.join(tmp, f));
+const STAMPED = JSON.parse(fs.readFileSync(path.join(REPO, 'tools', 'stamp.js'), 'utf8').match(/for \(const f of (\[[^\]]*\])\) \{ const t = rd/)[1]);   // every lazy file stamp.js writes
+for (const f of new Set(['config.js', 'index.html', 'sw.js', 'patch-notes.json', ...STAMPED])) fs.copyFileSync(path.join(REPO, f), path.join(tmp, f));
 const v = cp.execFileSync('node', [path.join(REPO, 'tools', 'stamp.js'), 'fix'], { cwd: tmp }).toString().trim();
 const at = f => (fs.readFileSync(path.join(tmp, f), 'utf8').match(/GN_[A-Z]+_V = "([\d.]+)"/) || [])[1];
 check('stamp: prog.js gets the new version', at('prog.js') === v, [at('prog.js'), v]);
