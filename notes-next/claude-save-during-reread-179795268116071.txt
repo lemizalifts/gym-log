@@ -1,0 +1,1 @@
+Fix: sets saved while a row is sorted or edited on a PC stay on their own exercise (they could go to the next exercise or leave the screen).
