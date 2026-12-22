@@ -2542,10 +2542,12 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .set .n:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 /* Short windows (a phone on its side, a PC at 200% zoom): the page header scrolls away, so the bars that stay on
    screen leave more than half of it to read (WCAG 1.4.10; a11y hunt 22 Dec). */
-@media (max-height:500px){.top,#top{position:relative}}
+@media (max-height:500px){#top{position:relative}}
 #top .tr.trwrap{flex-wrap:wrap}#top .tr.trwrap>.ttl{flex:1 1 100%}
 /* Narrow screens: the 0 1 2 3 4+ buttons get their own line under the set when they would be under 24 px wide. */
 @media (max-width:300px){.set>.rir{grid-row:2;grid-column:1/-1;flex-wrap:wrap}.set>.rir button{min-width:30px}.set>.mo-gstc{grid-row:3}}
 @media (max-width:400px){html[data-ts=xl] .set>.rir{grid-row:2;grid-column:1/-1;flex-wrap:wrap}html[data-ts=xl] .set>.rir button{min-width:30px}html[data-ts=xl] .set>.mo-gstc{grid-row:3}}
 @media (max-width:340px){html[data-ts=l] .set>.rir{grid-row:2;grid-column:1/-1;flex-wrap:wrap}html[data-ts=l] .set>.rir button{min-width:30px}html[data-ts=l] .set>.mo-gstc{grid-row:3}}
-table.tscroll{display:block;overflow-x:auto;max-width:100%}
+.tscroll{overflow-x:auto;max-width:100%}
+/* Pinch zoom is on, so iOS zooms into a box under 16 px when it gets focus and stays zoomed: boxes on touch screens are 16 px. */
+@media (pointer:coarse){.notes select,.sides select,.pedhead select,.pastecard select,.cl-in.t{font-size:16px}}

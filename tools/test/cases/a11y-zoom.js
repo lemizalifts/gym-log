@@ -35,7 +35,7 @@ const cutJs = () => { const out = []; for (const td of document.querySelectorAll
   for (const [w, hgt, name, x] of [[195, 422, "phone at 200% zoom (195 px)"], [260, 562, "phone at 150% zoom (260 px)"], [280, 653, "foldable cover screen (280 px)"], [320, 568, "320 px with Larger text", { ts: "xl" }]]) {
     const h = await open(Object.assign({}, owner.opt, { vp: [w, hgt], touch: true, hash: "#today", settings: Object.assign({}, owner.opt.settings || {}, x || {}) })); await h.page.emulateMedia({ reducedMotion: "reduce" });
     for (const r of ["today", "train", "progress", "progress/strength", "progress/review", "plan", "plan/cardio", "me"]) {
-      await h.page.evaluate(r => { location.hash = "#" + r; }, r); await h.page.waitForTimeout(600);
+      await h.page.evaluate(r => { location.hash = "#" + r; }, r); await h.page.waitForTimeout(600); await h.page.evaluate(() => document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))));
       const [split, side, cut] = await h.page.evaluate(`[(${splitJs})(), document.scrollingElement.scrollWidth - innerWidth, (${cutJs})()]`);
       if (split) check(`${name} ${r}: page title breaks only between words`, !split.length, split);
       check(`${name} ${r}: nothing scrolls sideways`, side <= 0, { by: side });

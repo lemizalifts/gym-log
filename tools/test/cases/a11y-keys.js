@@ -29,6 +29,13 @@ const top = () => [...document.querySelectorAll(".sheet.on")].pop();
       await h.page.waitForTimeout(400);
       check(`${scr} ${txt}: focus goes back to the button that opened it (or the same button drawn again)`, await h.page.evaluate(() => { const a = document.activeElement, o = window.__op; return a === o || (!o.isConnected && a.tagName === o.tagName && a.dataset.act === o.dataset.act && a.textContent === o.textContent); }));
     }
+    // Feedback: the text box gets the focus, and Escape while typing keeps the sheet and the words (review 22 Dec)
+    await h.ev("openFeedback()"); await h.page.waitForTimeout(500);
+    // with speech input the app leaves the mic first on purpose; without it the text box gets the focus
+    check(`${scr} Feedback: the focus is in the sheet, on the text box when there is no speech input`, await h.page.evaluate(() => { const a = document.activeElement; return document.getElementById("fbsheet").contains(a) && (!!(window.SpeechRecognition || window.webkitSpeechRecognition) || a.id === "fbtext"); }));
+    await h.page.focus("#fbtext"); await h.page.keyboard.type("bench felt heavy"); await h.page.keyboard.press("Escape"); await h.page.waitForTimeout(400);
+    check(`${scr} Feedback: Escape in the text box keeps the sheet open and the words`, await h.page.evaluate(() => document.getElementById("fbsheet").classList.contains("on") && document.getElementById("fbtext").value.includes("bench")));
+    await h.page.evaluate(() => document.querySelector("#fbsheet .sheethead .iconbtn").click()); await h.page.waitForTimeout(400);
     // 2. focus ring on every Tab stop
     for (const route of ["today", "train", "plan/program"]) {
       await h.page.evaluate(r => { location.hash = "#" + r; }, route); await h.page.waitForTimeout(600);

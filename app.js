@@ -1002,31 +1002,40 @@ addEventListener("keydown", ev => { if (guideOn && ev.key === "Escape") guideEnd
 addEventListener("hashchange", guideEnd);
 addEventListener("resize", () => { if (guideOn) guideShow(); });
 
-/* Sheets are dialogs for keyboards and screen readers (WCAG 2.1.2, 2.4.3, 4.1.2; a11y hunt 22 Dec). Every .sheet is made
-   once and then shown with class "on". When one opens it gets role="dialog", aria-modal and its title as its name, and focus
-   moves to its first button; Tab and Shift+Tab go round inside it; Escape presses its close button; when it closes, focus
-   goes back to the button that opened it. A closed sheet waits below the screen, so it is inert: Tab cannot stop in it. */
 /* Narrow screens (a phone at 150-200% zoom is 195-260 px wide; Larger text makes 320 px act like 256): a page title
    never breaks inside a word, so its size steps down until every word fits on its line (to 18 px, then the buttons
    beside it move under it); a wide table
    scrolls sideways inside its card instead of being cut off (WCAG 1.4.10; a11y hunt 22 Dec). */
-let fitQ = 0;
-function fitNarrow() {
-  fitQ = 0; const h = document.querySelector("#top h1");
-  if (h) { h.style.fontSize = ""; const words = () => { const out = [], w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT); let n;
-      while ((n = w.nextNode())) for (const m of n.textContent.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); out.push(r); } return out; };
-    const broken = () => words().some(r => new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1);
-    const row = h.closest(".tr"); if (row) row.classList.remove("trwrap");
-    const shrink = min => { for (let px = parseFloat(getComputedStyle(h).fontSize); px > min && broken(); ) { px = Math.max(min, px - 1); h.style.fontSize = px + "px"; } };
-    shrink(18);   // still too long at 18 px: the buttons beside the title move under it, and the title gets the whole width
-    if (broken() && row) { row.classList.add("trwrap"); h.style.fontSize = ""; shrink(14); } }
-  const edge = t => { for (let x = t.parentElement; x && x !== document.body; x = x.parentElement) { const o = getComputedStyle(x).overflowX; if (o !== "visible") return x.getBoundingClientRect().right; } return innerWidth; };
-  document.querySelectorAll("#view table").forEach(t => { if (!t.getClientRects().length) return; t.classList.toggle("tscroll", t.classList.contains("tscroll") ? t.scrollWidth > t.clientWidth + 1 : t.getBoundingClientRect().right > edge(t) + 1); });
+let fitQ = 0, fitT = 0, fitKey = "";
+function fitTitle() {
+  fitT = 0; const h = document.querySelector("#top h1"); if (!h) return;
+  const key = h.textContent + "|" + innerWidth + "|" + (document.documentElement.dataset.ts || "") + "|" + document.fonts?.status;
+  if (h._fit === key) return;   // the session clock rewrites #top every second; the title has not changed
+  h.style.fontSize = ""; const words = () => { const out = [], w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) for (const m of n.textContent.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); out.push(r); } return out; };
+  const broken = () => words().some(r => new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1);
+  const row = h.closest(".tr"); if (row) row.classList.remove("trwrap");
+  const shrink = min => { for (let px = parseFloat(getComputedStyle(h).fontSize); px > min && broken(); ) { px = Math.max(min, px - 1); h.style.fontSize = px + "px"; } };
+  shrink(18);   // still too long at 18 px: the buttons beside the title move under it, and the title gets the whole width
+  if (broken() && row) { row.classList.add("trwrap"); h.style.fontSize = ""; shrink(14); }
+  h._fit = key;
 }
-const fitSoon = () => { if (!fitQ) fitQ = requestAnimationFrame(fitNarrow); };
-for (const id of ["top", "view"]) { const e = $(id); if (e) new MutationObserver(fitSoon).observe(e, { childList: true, subtree: id === "top", characterData: id === "top" }); }   // app.js loads last in the body, so both exist
-addEventListener("resize", fitSoon); document.fonts?.addEventListener?.("loadingdone", fitSoon);   // a title font that loads late is wider
+function fitTables() {
+  fitQ = 0;
+  const edge = t => { for (let x = t.parentElement; x && x !== document.body; x = x.parentElement) { const o = getComputedStyle(x).overflowX; if (o !== "visible") return x.getBoundingClientRect().right; } return innerWidth; };
+  // a div that scrolls goes round the table (display:block on the table itself would drop its table role for VoiceOver)
+  document.querySelectorAll("#view table").forEach(t => { if (!t.getClientRects().length || t.parentElement.classList.contains("tscroll")) return;
+    if (t.getBoundingClientRect().right > edge(t) + 1) { const d = document.createElement("div"); d.className = "tscroll"; t.replaceWith(d); d.append(t); } });
+}
+const fitSoon = () => { if (!fitT) fitT = requestAnimationFrame(fitTitle); if (!fitQ) fitQ = requestAnimationFrame(fitTables); };
+if ($("top")) new MutationObserver(() => { if (!fitT) fitT = requestAnimationFrame(fitTitle); }).observe($("top"), { childList: true, subtree: true, characterData: true });
+if ($("view")) new MutationObserver(() => { if (!fitQ) fitQ = requestAnimationFrame(fitTables); }).observe($("view"), { childList: true });   // app.js loads last in the body, so both exist
+addEventListener("resize", () => { document.querySelectorAll("#view .tscroll").forEach(d => d.replaceWith(d.firstElementChild)); fitSoon(); }); document.fonts?.addEventListener?.("loadingdone", fitSoon);   // a title font that loads late is wider
 
+/* Sheets are dialogs for keyboards and screen readers (WCAG 2.1.2, 2.4.3, 4.1.2; a11y hunt 22 Dec). Every .sheet is made
+   once and then shown with class "on". When one opens it gets role="dialog", aria-modal and its title as its name, and focus
+   moves to its first button; Tab and Shift+Tab go round inside it; Escape presses its close button; when it closes, focus
+   goes back to the button that opened it. A closed sheet waits below the screen, so it is inert: Tab cannot stop in it. */
 const sheetTop = () => [...document.querySelectorAll(".sheet.on")].pop();
 const sheetOpener = new WeakMap();
 new MutationObserver(ms => { for (const m of ms) {
@@ -1034,18 +1043,19 @@ new MutationObserver(ms => { for (const m of ms) {
   const on = s.classList.contains("on"), was = m.type === "childList" ? null : (m.oldValue || "").split(" ").includes("on");
   if (on === was) continue;
   s.inert = !on;
-  if (!on) { const o = sheetOpener.get(s); sheetOpener.delete(s); if (!was || !o || sheetTop() || !(document.activeElement === document.body || s.contains(document.activeElement))) continue;
+  if (!on) { const o = sheetOpener.get(s); sheetOpener.delete(s); const up = sheetTop(); if (!was || !o || (up && !up.contains(o.el)) || !(document.activeElement === document.body || s.contains(document.activeElement))) continue;
     // the page may have drawn the opener again while the sheet was open: then the new button with the same id or action
     const back = o.el.isConnected ? o.el : o.key ? document.querySelector(o.key) : null; if (back) back.focus({ preventScroll: true }); continue; }
   s.setAttribute("role", "dialog"); s.setAttribute("aria-modal", "true");
-  const hd = s.querySelector(".sheethead h2"); if (hd) { hd.id = hd.id || s.id + "H"; s.setAttribute("aria-labelledby", hd.id); }
+  const hd = s.querySelector(".sheethead h2, h2, .nutlabel"); if (hd) { hd.id = hd.id || s.id + "H"; s.setAttribute("aria-labelledby", hd.id); }
   const a = document.activeElement; if (a && a !== document.body && !s.contains(a)) sheetOpener.set(s, { el: a, key: a.id ? "#" + CSS.escape(a.id) : a.dataset.act ? `#app [data-act="${CSS.escape(a.dataset.act)}"]` : "" });
   requestAnimationFrame(() => { if (s.classList.contains("on") && !s.contains(document.activeElement)) s.querySelector(".sheethead button, button, [href], input, select, textarea")?.focus({ preventScroll: true }); });
 } }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });
 new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains("sheet") && !n.classList.contains("on")) n.inert = true; }))).observe(document.body, { childList: true });
 addEventListener("keydown", ev => {
   const s = sheetTop(); if (!s || ev.defaultPrevented) return;
-  if (ev.key === "Escape") { const x = s.querySelector(".sheethead .iconbtn"); if (x) { ev.preventDefault(); x.click(); } return; }
+  if (ev.key === "Escape") { if (ev.isComposing || ev.target.matches?.("input, textarea, select, [contenteditable]")) return;   // Escape in a box belongs to the box; it never throws typed work away
+    const x = s.querySelector(".sheethead .iconbtn") || s.querySelector('[data-act$="close"]'); if (x) { ev.preventDefault(); x.click(); } return; }
   if (ev.key !== "Tab") return;
   const f = [...s.querySelectorAll("button, [href], input, select, textarea, summary, [tabindex]:not([tabindex='-1'])")].filter(e => !e.disabled && e.getClientRects().length && getComputedStyle(e).visibility !== "hidden");
   if (!f.length) return; const i = f.indexOf(document.activeElement);
@@ -1135,7 +1145,7 @@ function openFeedback() {
     <button type="button" class="btn full" data-act="fbsend">Send</button>`;
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="fbclose" aria-label="Close">✕</button><h2>Feedback</h2><span></span></div><div class="sheetbody"><section class="card">${body}</section></div>`;
   el.dataset.spoke = ""; fbKindSet(el, "");
-  requestAnimationFrame(() => { el.classList.add("on"); if (!sr) $("fbtext").focus(); });
+  requestAnimationFrame(() => { el.classList.add("on"); el.inert = false; if (!sr) $("fbtext").focus(); });
   el.dataset.where = where;
 }
 async function sendFeedback(row) {
