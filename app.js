@@ -4638,7 +4638,7 @@ const RV_MF = [
   ["fibre", "Fibre Force", "Eat 30 g of fibre or more every day this week.", "fibre", "#1F9D55", ["health", "fatloss", "fitness"]],
   ["caffeine", "Caffeine Curfew", "Finish your last coffee 9 hours or more before bed, every day this week.", "cup", "#8A5A2B", null],
   ["wake", "Iron Clock", "Wake within 30 minutes of the same time every day this week.", "clock", "#2563EB", null],
-  ["daylight", "Sunrise Patrol", "Get 30 minutes of outdoor daylight soon after you wake, 5 days or more this week.", "sun", "#E8A100", null],
+  ["daylight", "Sunrise Patrol", "Get 30 minutes of outdoor daylight soon after you wake, 5 days or more this week.", "sun", "#F5B800", null],
   ["late", "Early Finish", "End every hard session 2 hours or more before bed this week.", "moon", "#7C5CFF", null],
   ["alcohol", "Clear Head", "No more than 2 drinks on any day, and none after training, this week.", "glass", "#1F9AA8", null],
   ["cardio", "Engine Builder", "Do 150 minutes or more of cardio this week.", "heart", "#D7263D", ["cardio", "health", "fitness", "fatloss", "sport"]],
@@ -4652,7 +4652,7 @@ const rvOk = k => !["alcohol", "caffeine"].includes(k) || !(u18() || (k === "caf
 function rvMission(f) {
   const mf = /^mf:(.+)$/.exec(f), x = mf && RV_MF.find(m => m[0] === mf[1]); if (x) return x.slice(1, 5);
   const pm = /^Protein: (.+) a day$/.exec(f);
-  if (pm || f === "Protein every day") return ["Feed the Machine", pm ? `Eat ${pm[1]} of protein every day this week.` : "Eat your protein target every day this week.", "fuel", "#E8A100"];
+  if (pm || f === "Protein every day") return ["Feed the Machine", pm ? `Eat ${pm[1]} of protein every day this week.` : "Eat your protein target every day this week.", "fuel", "#F5B800"];
   return ({ "Sleep 7 hours or more": ["Dream Keeper", "Average 7 hours of sleep or more a night this week.", "moon", "#7C5CFF"],
     "Log every set": ["Paper Trail", "Log every set of every session this week.", "book", "#1F9AA8"],
     "8,000 steps a day": ["Step Hunter", `Average ${stepGoal().toLocaleString("en-GB")} steps or more a day this week.`, "shoe", "#1F9D55"],
@@ -11290,7 +11290,7 @@ function cardioPlanCard() {
    powerlifting and the big three. Cardio shows the cardio screen; the other types show the lifting screen in their colour for now
    (a skeleton: their own screens come with the research). Every icon in the menu takes the colour of the type that is open now. */
 const TR_TYPES = [["lift", "pump", "Muscle", "#FF5A1F"], ["str", "power", "Strength", "light-dark(#D61F35,#FF3B4E)"], ["cardio", "engine", "Cardio", "light-dark(#0B8A90,#19D3DA)"],
-  ["body", "body", "Calisthenics", "light-dark(#1E8E3E,#3CCB5A)"], ["iron", "iron", "Hybrid", "light-dark(#B87A00,#FFC23D)"], ["grind", "grind", "Conditioning", "light-dark(#8B3FE6,#A45CFF)"]];
+  ["body", "body", "Calisthenics", "light-dark(#1E8E3E,#3CCB5A)"], ["iron", "iron", "Hybrid", "light-dark(#F5B800,#FFC23D)"], ["grind", "grind", "Conditioning", "light-dark(#8B3FE6,#A45CFF)"]];
 // ink on a type-coloured fill: white where dark ink is under 4.5:1 (light Strength 3.7:1, light Conditioning 3.5:1); black on light Calisthenics green (#121212 is 4.46:1)
 const TR_ON = { str: "light-dark(#fff,#121212)", body: "light-dark(#000,#121212)", grind: "light-dark(#fff,#121212)" };
 const trType = () => TR_TYPES.find(t => t[0] === settings.trMode) || TR_TYPES[0];
@@ -11366,7 +11366,7 @@ const trSwitchHtml = () => { const cur = trType(); return `<div class="trsw" id=
 const trHoldItems = () => { const cur = trType(); return TR_TYPES.map(([v, k, l]) => { const on = v === cur[0]; return `<a role="menuitemradio" aria-checked="${on}" href="#train" class="${on ? "on" : ""}" style="--sc:${cur[3]}" data-trsw="${v}"><b>${STYLE_ICON[k]}</b><span>${l}</span></a>`; }).join(""); };
 function trStyleAfter() {
   const R = document.documentElement, onT = route === "train" && !!D, cur = trType(), cd = onT && trCardio(), c = onT && cur[0] !== "lift" ? cur[3] : "";
-  R.classList.toggle("trcardio", cd);
+  R.classList.toggle("trcardio", cd); R.classList.toggle("triron", onT && cur[0] === "iron");
   if ((settings.skin || "nut") === "nut") { if (c) { R.style.setProperty("--orange", c); R.style.setProperty("--red", c); R.style.setProperty("--onred", TR_ON[cur[0]] || ""); } else applyAccent(); }
   if (!onT || !$("view")) return;
   if (!isDsk() && !$("view").querySelector(".sbdnow")) $("view").insertAdjacentHTML("afterbegin", trSbdHtml());   // phone: the header is sticky, so the SBD card scrolls with the page
