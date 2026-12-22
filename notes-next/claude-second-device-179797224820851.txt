@@ -1,1 +1,0 @@
-A second device (such as Safari after the Home Screen app) now shows a finished session as finished and does not show every guide again.

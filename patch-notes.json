@@ -1,4 +1,7 @@
 [
+  ["1.289.0", "2026-12-22", "The Sunday review lets you plan next week's session times and add them to your phone calendar, and shows patterns from your own record."],
+  ["1.289.0", "2026-12-22", "Today's boxes read 2,500 as 2500, refuse typing mistakes, keep a number typed just before you switch day or close the app, and ignore a double tap."],
+  ["1.289.0", "2026-12-22", "A second device (such as Safari after the Home Screen app) now shows a finished session as finished and does not show every guide again."],
   ["1.288.0", "2026-12-22", "Fast taps no longer delete two cardio sessions, and your Sunday review choice and note stay on the phone with no signal."],
   ["1.287.1", "2026-12-22", "Progress opens faster on slow phones, its loads table fits small phones, machine units typed as LB or Pin now count right, and a blank or stalled body photo now says what went wrong."],
   ["1.287.0", "2026-12-22", "Sets 2 and 3 now have their own rep targets, from how many reps you usually lose between sets."],
