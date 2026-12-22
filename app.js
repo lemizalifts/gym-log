@@ -1316,20 +1316,44 @@ addEventListener("keydown", ev => {
   if (!f.length) return; const i = f.indexOf(document.activeElement);
   if (i < 0 || (ev.shiftKey && i === 0) || (!ev.shiftKey && i === f.length - 1)) { ev.preventDefault(); f[ev.shiftKey ? f.length - 1 : 0].focus(); }
 });
-/* iOS Home Screen app: after the keyboard closes, iOS can keep the window about 59 px shorter, so the tab bar floats above
-   white space (Kyle's note 22 Dec; https://dev.to/cederhook/fixing-the-ios-standalone-pwa-keyboard-bug-that-shrinks-your-viewport-for-good-63d).
-   It measures the window again only when something as tall as the full window is laid out, so a longer page cured it and a
-   short page did not. So the page is made that tall for a moment. navigator.standalone is true only in that kind of app. */
+/* iOS Home Screen app: after the keyboard closes, iOS can keep the window about 60 px shorter, so the tab bar floats above
+   white space (Kyle's note and screenshot 22 Dec). Only a scroll of the page makes iOS measure the window again, which is why
+   a longer page cured it and a short page, which cannot scroll, did not (https://github.com/JeffBuda/space-exploration-pwa/pull/278).
+   So the page is made tall for two frames, scrolled 20 px and put back. The first try (growing the page with no scroll) did
+   nothing on a real iPhone. The full height is the tallest window seen, or the screen on an iPhone (a Home Screen app fills it; the short
+   state can also be there from the start). gapLog is shown in Me > App, so a screenshot gives the numbers from a real phone.
+   navigator.standalone is true only in that kind of app. */
+let gapLog = "";
 if (navigator.standalone) {
-  const full = {}, note = () => { full[innerWidth] = Math.max(full[innerWidth] || 0, innerHeight); }, box = e => e?.matches?.("input, textarea, [contenteditable]"); let t = 0;
+  const full = {}, note = () => { full[innerWidth] = Math.max(full[innerWidth] || 0, innerHeight); }, box = e => e?.matches?.("input, textarea, [contenteditable]"); let t = 0, run = 0, first = "", last = "";
   note(); addEventListener("resize", note);
-  const regrow = left => {
-    const short = innerHeight < full[innerWidth] - 4 && !box(document.activeElement);   // in the next box: the keyboard is still open
-    document.body.style.minHeight = short && left ? Math.max(full[innerWidth], document.documentElement.scrollHeight) + 100 + "px" : "";   // taller than now on each try, so each one is a new layout
-    if (short && left) t = setTimeout(regrow, 200, left - 1);
+  // an iPhone app fills the screen; an iPad app can be a smaller window, so there the screen is no measure
+  const scr = () => !/iPhone/.test(navigator.userAgent) ? 0 : matchMedia("(orientation: portrait)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+  const view = () => `(view ${Math.round(window.visualViewport?.height ?? 0)}, top ${Math.round(window.visualViewport?.offsetTop ?? 0)})`;
+  const log = (x, start) => { if (start) first = x; else last += " " + x; gapLog = (first + last).trim(); };   // the start line, then the last keyboard or return that found a short window
+  const pan = (left, why, me) => {
+    if (me !== run || box(document.activeElement)) return;   // a newer check took over; or in the next box: the keyboard is still open
+    const want = Math.max(full[innerWidth] || 0, scr()), start = why === "At the start";
+    if (innerHeight >= want - 4) { if (start) log(`At the start the window was full height, ${innerHeight} px.`, true); else if (!why) log(`After ${3 - left} nudge${left < 2 ? "s" : ""} it was ${innerHeight} px, which is full height.`); return; }
+    if (!left) { log(`After 3 nudges it was still ${innerHeight} px ${view()}.`); return; }
+    if (why) { last = ""; log(`${why === "On return" ? "On return to the app" : start ? why : "After the keyboard closed"} the window was ${innerHeight} px high, not ${want} ${view()}.`, start); }
+    const y = scrollY, B = document.body; B.style.minHeight = Math.max(want, document.documentElement.scrollHeight) + 100 + "px"; scrollBy({ top: 20, behavior: "instant" });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (Math.abs(scrollY - y - 20) < 2) scrollBy({ top: -20, behavior: "instant" });   // the person or the app moved the page meanwhile: leave it there
+      B.style.minHeight = ""; if (me === run) t = setTimeout(pan, 600, left - 1, "", me); }));
   };
-  addEventListener("focusout", ev => { if (box(ev.target)) { clearTimeout(t); t = setTimeout(regrow, 200, 4); } });   // 200 ms: the keyboard has started to close
+  const soon = why => { clearTimeout(t); const me = ++run; t = setTimeout(pan, 600, 3, why, me); };   // 600 ms: the keyboard has closed and the window has settled
+  addEventListener("focusout", ev => { if (box(ev.target)) soon("After the keyboard"); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) soon("On return"); }); soon("At the start");
 }
+/* iPhone zooms the page in when a box with text under 16 px gets focus, and it stays zoomed (Kyle's note 22 Dec, machine
+   setup; pinch zoom is allowed since the a11y hunt, so nothing held the page any more). The known boxes are 16 px in app.css.
+   This is the net for any other box, also in lazy files: a touch on a small box makes its text 16 px before it gets focus. */
+addEventListener("pointerdown", ev => {
+  const e = ev.pointerType === "mouse" ? null : ev.target.closest?.("input, select, textarea"); if (!e) return;
+  const z = parseFloat(getComputedStyle(document.body).zoom) || 1, px = parseFloat(getComputedStyle(e).fontSize);   // Large and Larger text scale the body
+  if (px * (document.body.contains(e) ? z : 1) < 16) e.style.fontSize = Math.ceil(160 / z) / 10 + "px";
+}, true);
 /* YU1 (lab 3): the initials stamp into the avatar circle with a small press-down, once each time they change
    (and once on the first open), never on an ordinary render. */
 function moIni() {
@@ -5565,6 +5589,7 @@ function viewMe() {
     <div class="f" data-k="coach effort rir calibration failure"><label>Effort calibration<span class="u">${(b => b.n ? `${b.n} failure-set check${b.n > 1 ? "s" : ""}: your RIR runs ${b.bias >= 0 ? "+" : ""}${b.bias.toFixed(1)} reps` : "Learns from sets you take to failure")(rirBias())}</span></label><div class="ro" style="color:var(--mut)">${(b => b.n ? (b.bias >= 0 ? "+" : "") + b.bias.toFixed(1) : "–")(rirBias())}</div></div>
     <div class="f" data-k="intro onboarding questions setup"><label>Intro<span class="u">Ask the first-open questions again</span></label><button class="btn alt" type="button" data-act="intro">Replay</button></div>
     ${!isOwnSheet() && !ls.get("gl.preview") ? `<div class="f" data-k="preview new user friend test fresh start trial"><label>See it as a new user<span class="u">Sheet setup, onboarding and an empty log, as a friend sees them. Your log is put aside and comes back when you ${tapWord()} Exit.</span></label><button class="btn alt" type="button" data-act="pvstart">Preview</button></div>` : ""}
+    ${gapLog ? `<div class="f wide" data-k="window size screen height tab bar gap"><label>Window height check<span class="u">${esc(gapLog.trim())}</span></label></div>` : ""}
     <div class="f" data-k="version update cache new"><label>App version<span class="u">${esc(CFG.version || "")}</span></label><button class="btn alt" type="button" data-act="update">Update</button></div>
     <div class="f" data-k="google account log out logout sign out"><label>Google account<span class="u">${esc(email || "")}</span></label><button class="btn alt" type="button" data-act="signout">Sign out</button></div>
     ${(isOwnSheet() || settings.sheetMode === "linked") && CFG.feedbackForm && !ls.get("gl.preview") ? `<div class="f wide" data-k="error crash reports bug send"><label>Send error reports<span class="u">When the app hits an error, it sends the error text, the screen and the version to the app's maker. No sheet data and no name. At most 3 a day.</span></label>${chipsRow("errReports", [["", "Off"], ["1", "On"]], settings.errReports || "")}</div>` : ""}
@@ -9446,30 +9471,47 @@ function voicePlan(text) {
   for (const sn of text.split(/[.!?]+\s*|\n+/).map(t => t.trim()).filter(Boolean)) { const x = matchEx(sn, rs); if (x) out.set(x, [...(out.get(x) || []), sn]); else rest.push(sn); }
   return { out, rest };
 }
-let rec = null;
+let rec = null; const VOICE_WAIT = 4000;
+// closing the page ends the listening for good: a phone that never answered stop() left rec set, and the button was then dead until a reload (Kyle 22 Dec)
+function voiceOff() { const o = rec; rec = null; if (!o) return; o.onresult = null; try { o.stop(); } catch (_) {} o.onend?.(); }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=voice],[data-act=voiceclose],[data-act=voicesave],[data-act=mic]"); if (!b) return;
   const a = b.dataset.act;
   if (a === "voice") return openVoice();
-  if (a === "voiceclose") { rec?.stop(); return $("voice")?.classList.remove("on"); }
+  if (a === "voiceclose") { voiceOff(); return $("voice")?.classList.remove("on"); }
   if (a === "mic") {
-    if (rec) { rec.stop(); return; }
-    rec = new SR(); rec.lang = "en-GB"; rec.continuous = true; rec.interimResults = false; const ta = $("vtext");
+    if (rec) { const o = rec; try { o.stop(); } catch (_) {} setTimeout(() => { if (rec === o) o.onend?.(); }, 1000); return; }   // a phone that does not answer Stop must not leave the button stuck
+    const r = rec = new SR(); r.lang = navigator.language || "en-GB"; r.continuous = true; r.interimResults = true; const ta = $("vtext"), say = $("vprev");
+    // Kyle 22 Dec (phone script A1): the button said Stop, no microphone started and no words came. The words now show while
+    // you talk (a phone that gives no final result until Stop showed nothing), a refused or silent microphone says so, and the
+    // button goes back to Start when the phone has not started to listen after VOICE_WAIT.
+    let base = ta.value.trim() ? ta.value.trim() + ". " : "", fin = "", shown = null, heard = false, why = "";
+    const off = () => { clearTimeout(wait); r.onend = null; if (rec === r) rec = null; b.textContent = "● Start talking"; b.classList.remove("on", "hear"); };
+    // While the phone still shows its "allow the microphone" question the wait starts again: a slow answer is not a dead microphone.
+    const giveUp = async () => { if (heard || rec !== r) return;
+      const asks = await navigator.permissions?.query({ name: "microphone" }).then(x => x.state === "prompt", () => false); if (heard || rec !== r) return;
+      if (asks && ++tries < 8) { wait = setTimeout(giveUp, VOICE_WAIT); return; }   // at most about 30 s, then the button is free again
+      why = "Speech did not start on this device. Type your note, or use the microphone on your keyboard."; say.innerHTML = `<span class="hint">${why}</span>`; r.onresult = null; try { r.abort ? r.abort() : r.stop(); } catch (_) {} off(); ta.focus(); };
+    let tries = 0, wait = setTimeout(giveUp, VOICE_WAIT);
+    r.onstart = r.onaudiostart = () => { heard = true; ls.del("gl.micDenied"); };
     // AP10: the button pulses while the phone hears your voice, and bumps when words land
-    rec.onspeechstart = () => b.classList.add("hear"); rec.onspeechend = () => b.classList.remove("hear");
-    rec.addEventListener("result", () => { if (!reduceMotion && b.animate) b.animate([{ transform: "scale(1.08)" }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.3,1.3,.5,1)" }); });
-    rec.addEventListener("end", () => b.classList.remove("hear"));
-    rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) ta.value += (ta.value && !/\s$/.test(ta.value) ? ". " : "") + e.results[i][0].transcript.trim(); ta.dispatchEvent(new Event("input", { bubbles: true })); };
-    rec.onend = () => { rec = null; b.textContent = "● Start talking"; b.classList.remove("on"); };
-    rec.onerror = () => { $("vprev").innerHTML = `<span class="hint">The microphone is not available here. Use the keyboard microphone instead.</span>`; };
-    try { rec.start(); b.textContent = "■ Stop"; b.classList.add("on"); } catch (_) { rec = null; }
+    r.onspeechstart = () => b.classList.add("hear"); r.onspeechend = () => b.classList.remove("hear");
+    r.onresult = e => { heard = true; if (shown !== null && ta.value !== shown) { base = ta.value.trim() ? ta.value.trim() + ". " : ""; fin = ""; }   // words typed while it listens are kept
+      let mid = "", got = false; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript.trim(); if (!t) continue; if (e.results[i].isFinal) { fin += (fin ? ". " : "") + t; got = true; } else mid += (mid ? " " : "") + t; }
+      ta.value = base + fin + (mid ? (fin ? ". " : "") + mid : ""); shown = ta.value; ta.dispatchEvent(new Event("input", { bubbles: true }));
+      if (got && !reduceMotion && b.animate) b.animate([{ transform: "scale(1.08)" }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.3,1.3,.5,1)" }); };
+    r.onerror = e => { const blocked = e.error === "not-allowed" || e.error === "service-not-allowed"; if (blocked) ls.set("gl.micDenied", 1);
+      why = blocked ? MIC_HELP : e.error === "no-speech" ? `No speech heard. ${tapWord(1)} Start talking and try again.` : e.error === "aborted" || e.error === "audio-capture" ? `The microphone stopped, for example for a call. Your text is kept. ${tapWord(1)} Start talking to go on.` : "Speech did not work here. Type your note, or use the microphone on your keyboard.";
+      if (!/did not start/.test(say.textContent)) say.innerHTML = `<span class="hint">${why}</span>`; off(); };
+    r.onend = off;
+    try { r.start(); b.textContent = "■ Stop"; b.classList.add("on"); say.textContent = ""; } catch (_) { off(); }
     return;
   }
   if (a === "voicesave") {
     const { out, rest } = voicePlan($("vtext").value);
     for (const [x, ss] of out) { x.notes = [x.notes, "Voice: " + ss.join(". ")].filter(Boolean).join(" · "); writeLog(x, "flags"); }
     if (rest.length) { const i = dailyIndexFor(today0()); if (i >= 0 && i < D.daily.length) { const row = D.daily[i]; while (row.length <= colIdx("BK")) row.push(""); row[colIdx("BK")] = [row[colIdx("BK")], rest.join(". ")].filter(Boolean).join(" · "); enqueue([{ range: `Daily!BK${D0 + i}`, values: [[textSafe(row[colIdx("BK")])]] }]); } }
-    rec?.stop(); $("voice")?.classList.remove("on"); render();
+    voiceOff(); $("voice")?.classList.remove("on"); render();
   }
 });
 document.addEventListener("input", ev => {
@@ -10091,8 +10133,13 @@ document.addEventListener("click", ev => {
 }, true);
 
 /* ================= boot ================= */
-// iOS ignores user-scalable=no for pinch; block the gesture events directly.
-["gesturestart","gesturechange","gestureend"].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+// iOS ignores user-scalable=no for pinch; block the gesture events directly. But a page that is zoomed in already must let
+// the pinch through, or the person cannot get out: after the viewport allowed zoom again (a11y hunt), a tap on a small box
+// zoomed the page in and this line then refused the pinch out (Kyle 22 Dec: "I could not pinch and zoom the screen out").
+["gesturestart","gesturechange","gestureend"].forEach(t => document.addEventListener(t, e => { if (!(window.visualViewport?.scale > 1.01)) e.preventDefault(); }, { passive: false }));
+// On iOS maximum-scale=1 stops the zoom on focus (second guard after the 16 px boxes). Android keeps its pinch zoom: there
+// the same words would block it, and Android does not zoom on focus.
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) { const m = document.querySelector("meta[name=viewport]"); if (m && !/maximum-scale/.test(m.content)) m.content += ",maximum-scale=1"; }
 // Double-tap zoom is off through touch-action: manipulation in app.css, so fast taps on + and ✓ still count.
 
 /* BS98: the code is public, so anyone can host a copy. A copy cannot sign in (Google allows only the official address),

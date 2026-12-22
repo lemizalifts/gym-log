@@ -1,0 +1,1 @@
+On iPhone, the tab bar goes back to the bottom after the keyboard closes (second fix), and Me › App shows a window height check.
