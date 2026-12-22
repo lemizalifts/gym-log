@@ -3,7 +3,8 @@
    person on a PC would. Pass sheet.handler as open({ google }) and token: true.
    sheet.tabs[name] = { r0: first row number, rows: [[cell, ...], ...] }; sheet.get(tab, row) / sheet.set(tab, row, col, v);
    sheet.mode: "ok", "offline" (every Google request fails), "status:NNN" (every Sheets request answers NNN),
-   "html" (a Wi-Fi login page answers 200 with HTML), "empty" (200 with no body), "elevator" (writes reach the sheet but the answer is lost). sheet.reads / sheet.writes record traffic. */
+   "html" (a Wi-Fi login page answers 200 with HTML), "empty" (200 with no body), "elevator" (writes reach the sheet but the answer is lost), "cut" (writes reach the sheet, every answer is 200 with half a JSON body),
+   "did:500" (the same with any status: a proxy turns the good answer into 500, 403, 429 or 204). sheet.reads / sheet.writes record traffic. */
 const fs = require("fs"), path = require("path");
 const colIdx = c => [...c].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 const LOGH = (() => { const s = fs.readFileSync(path.join(__dirname, "..", "..", "SHEET.md"), "utf8").split("## Log")[1].split("\n## ")[0];
@@ -25,13 +26,15 @@ exports.make = (D) => {
   const write = d => { const p = parse(d.range); if (!p || !tabs[p.tab]) throw d.range;
     (d.values || []).forEach((vs, i) => (vs || []).forEach((v, j) => S.set(p.tab, p.r0 + i, p.c0 + j, v == null ? "" : String(v)))); };
   const json = (route, status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-  S.handler = (route, u) => {
+  S.handler = (route0, u) => { let route = route0;
     const host = u.hostname, m = route.request().method();
     if (S.mode === "offline") return route.abort();
     if (host === "www.googleapis.com" && /\/drive\/v3\/files\/[^/]+$/.test(u.pathname) && m === "GET") return json(route, 200, { modifiedTime: S.modified });
     if (!/sheets\.googleapis/.test(host)) return route.abort();
     if (S.mode === "html") return route.fulfill({ status: 200, contentType: "text/html", body: "<html><body>Sign in to the Wi-Fi</body></html>" });
     if (S.mode === "empty") return route.fulfill({ status: 204, body: "" });
+    const did = /^did:(\d+)$/.exec(S.mode); if (did) { const full = route.fulfill.bind(route); route = { request: () => route0.request(), abort: () => route0.abort(), fulfill: () => full({ status: +did[1], contentType: "application/json", body: +did[1] === 204 ? "" : '{"error":{"message":"Bad gateway"}}' }) }; }
+    if (S.mode === "cut") { const full = route.fulfill.bind(route); route = { request: () => route0.request(), abort: () => route0.abort(), fulfill: o => full(Object.assign({}, o, { body: '{"spreadsheetId":"x","rep' })) }; }
     const st = /^status:(\d+)$/.exec(S.mode); if (st) return json(route, +st[1], { error: { message: +st[1] === 403 ? "The caller does not have permission" : "Backend Error" } });
     try {
       if (m === "GET" && /values:batchGet/.test(u.pathname)) { const rs = u.searchParams.getAll("ranges"); S.reads.push(rs); return json(route, 200, { valueRanges: rs.map(read) }); }

@@ -104,6 +104,9 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | history-lost-answer | history import when the answer is lost, broken, 429 or 500: importing the same file again adds each set once |
 | profile-lost-answer | Me settings save when making the App settings tab or writing rows gets a lost, broken, 429 or 500 answer: the setting stays on the phone, reaches the sheet on the next start, one tab only |
 | back-during-save | Back during "Use this plan": the save finishes and the app does not pull the person back to Plan from the page they went to |
+| save-faults | finish a session, a check-in, a tape reading and a feedback note while the network lies (half a JSON body, login page, 204, answer lost, 403, 429, 500, before or after the save landed): kept on the phone through a reload, in the sheet once, the same on a second phone |
+| setup-faults | make the sheet while one Google answer is broken (500, 403, 429, 204, login page, half a JSON body), before or after it landed: tap again gives one ready sheet, no program error text |
+| reinstall-unsaved | app deleted and installed again in the middle of a session: saved sets and settings come back; two windows with one slow and one failed send lose nothing |
 | layout-lost | older sheet, Google adds the Daily columns but the answer is lost: the next column adder in the same start reads the sheet again, so no column is added twice |
 | setup-lost-answer | setup when Google did the change but the answer was lost or broken: the own sheet still gets its plan, "Start a new sheet" makes one file, an old marker never refills a ready sheet |
 | qa-plan-queue | a new plan (writePlan) with writes still waiting in the queue: offline it is refused with "1 change is still saving to your sheet. Try again when you are online."; online the waiting Log write lands before the plan |

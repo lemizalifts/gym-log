@@ -177,8 +177,8 @@ async function api(method, path, body, ms) {
   if ($("banner").dataset.kind === "auth") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
   // SH2: a Wi-Fi login page (a hotel or gym network) or a proxy answers 200 with a web page or nothing. That is no signal,
   // not Google refusing the change: the write waits and is sent again (writes go to fixed cells, so a repeat is harmless).
-  if (!/json/i.test(r.headers.get("content-type") || "")) throw { code: "offline" };
-  try { return await r.json(); } catch (_) { throw { code: "offline" }; }
+  if (!/json/i.test(r.headers.get("content-type") || "")) throw { code: "offline", broken: true };
+  try { return await r.json(); } catch (_) { throw { code: "offline", broken: true }; }
 }
 async function getRanges(ranges) {
   const q = ranges.map(r => "ranges=" + encodeURIComponent(r)).join("&");
@@ -1312,13 +1312,13 @@ async function sendFeedback(row) {
   fbBusy = (async () => { let q;
     while ((q = arrOf("gl.fbq", Array.isArray)).length) {
       try {
-        let have = null; if (ls.get("gl.fbTry")) try { [have] = await getRanges(["Feedback!A1:E2000"]); } catch (_) { ls.del("gl.fbTry"); }   // no read: send anyway (a note twice is better than a note stuck)
+        let have = null; if (ls.get("gl.fbTry")) try { [have] = await getRanges(["Feedback!A1:E2000"]); } catch (e) { if (e && (e.broken || e.code === "auth" || e.code === "noaccess" || e.status === 429 || e.status >= 500)) return false; ls.del("gl.fbTry"); }   // T37: a broken answer or a busy Google: the note waits, a send now could land twice. No read for another reason: send anyway (a note twice is better than a note stuck)
         if (have) { const n0 = q.length, seen = new Set((have || []).map(keyJoin)); q = q.filter(r => !seen.has(keyJoin(fbCut(r))));
           ls.set("gl.fbq", q.concat(arrOf("gl.fbq", Array.isArray).slice(n0))); ls.del("gl.fbTry"); if (!q.length) continue; }
         ls.set("gl.fbTry", 1);
         await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q.map(fbCut) }, 15000);   // a hung send ends, so later notes are not stuck behind it
         ls.del("gl.fbTry");
-      } catch (e) { if (e && (e.code === "auth" || e.code === "noaccess" || (e.code === "http" && e.status < 500 && e.status !== 429))) ls.del("gl.fbTry"); return false; }   // refused = not added
+      } catch (_) { return false; }   // T42: a proxy can turn "added" into any error, so gl.fbTry stays: the next send looks first
       ls.set("gl.fbq", arrOf("gl.fbq", Array.isArray).slice(q.length));   // re-read: a note added during the send stays queued
     }
     return true; })().finally(() => { fbBusy = null; });
@@ -9879,7 +9879,7 @@ async function sheetsCall(method, url, body) {
   let r; try { r = await fetch(url, { method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); } catch (_) { throw { code: "offline" }; }
   if (r.status === 401) { ls.del(AUTH); throw { code: "auth" }; }
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw { code: "http", status: r.status, msg: j?.error?.message || ("HTTP " + r.status) }; }
-  return r.json();
+  try { return await r.json(); } catch (_) { throw { code: "offline" }; }   // T37: a Wi-Fi login page, an empty or a cut answer is no signal, as in api()
 }
 const SS = "https://sheets.googleapis.com/v4/spreadsheets";
 const sheetIdOf = v => (String(v || "").match(/\/d\/([-\w]{25,})/) || String(v || "").match(/^\s*([-\w]{25,})\s*$/) || [])[1] || "";

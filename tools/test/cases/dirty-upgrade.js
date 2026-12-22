@@ -4,7 +4,7 @@
 const { open, check } = require('../lib.js');
 const fs = require('fs'), path = require('path');
 const SRC = ['app.js', 'prog.js', 'tt.js', 'facts.js', 'obpc.js'].map(f => fs.readFileSync(path.join(__dirname, '..', '..', '..', f), 'utf8')).join('\n');
-const KEEP = new Set(['gl.queue', 'gl.fbq', 'gl.cache', 'gl.settings', 'gl.onboarded', 'gl.auth', 'gl.signedIn', 'gl.cacheIdb', 'gl.cview', 'gl.preview', 'gl.guest']);   // these pick the screen, not a page error; gl.queue and gl.fbq are tested with PR 393 (sync hunt owns the queue)
+const KEEP = new Set(['gl.cache', 'gl.settings', 'gl.onboarded', 'gl.auth', 'gl.signedIn', 'gl.cacheIdb', 'gl.cview', 'gl.preview', 'gl.guest']);   // these pick the screen, not a page error
 const KEYS = [...new Set([...SRC.matchAll(/ls\.(?:get|set)\("(gl\.[A-Za-z0-9_]+)"/g)].map(m => m[1]))].filter(k => !KEEP.has(k));
 const KINDS = { null: 'null', number: '7', string: '"x"', object: '{"a":1}', list: '[1,"a",null]', notjson: '{oops' };
 const PAGES = ['#today', '#train', '#progress', '#plan', '#me'];
