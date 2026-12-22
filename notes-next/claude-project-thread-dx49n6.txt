@@ -1,2 +1,0 @@
-Sessions, the Sunday review and the export now use your own training days when your week does not start on a Monday.
-New sheets start with blank calorie targets until setup or you fill them in.
