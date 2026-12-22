@@ -26,6 +26,8 @@ const quiet = async h => JSON.stringify(await h.ev("[ls.get('gl.cache'), ls.get(
     return r.fulfill({ status: 200, contentType: "application/json", body: '{"files":[]}' }); });
   const photo = async (name, mimeType, buffer) => { ups.length = 0; await h.ev("render()"); await h.page.waitForTimeout(300);
     await h.page.setInputFiles("#pfile", { name, mimeType, buffer }); await h.page.waitForTimeout(2500);
+    // a slow runner can still be shrinking a big photo after 2.5 s: wait for the upload to end (at most 20 s), so it is not counted in the next check
+    await h.page.waitForFunction(() => !/Uploading/.test(document.querySelector(".pbtn").firstChild.textContent), null, { timeout: 17500 }).catch(() => {});
     return h.page.evaluate(() => document.querySelector(".pbtn").firstChild.textContent); };
   for (const [what, n, m, b] of [["an .exe renamed .jpg", "me.jpg", "image/jpeg", EXE], ["an empty file", "empty.jpg", "image/jpeg", Buffer.alloc(0)], ["a broken JPEG", "bad.jpg", "image/jpeg", BADJPG], ["a PDF", "doc.pdf", "application/pdf", PDF]]) {
     const before = await quiet(h), msg = await photo(n, m, b);

@@ -14,7 +14,7 @@ const typeWeight = (h, v) => h.page.evaluate(async v => { const f = document.que
 (async () => {
   /* ---- A1: cardio session 1,000 and the changes after it ---- */
   { let S;
-    const h = await open({ token: true, hash: "#plan/cardio", now: "2026-12-16T09:00:00", mut: D => { D.cardio = Y.years(D, { cardio: 999 }).cardio; S = Y.fake(D); }, before: ctx => S.route(ctx) });
+    const h = await open({ token: true, hash: "#plan/cardio", now: "2026-12-16T09:00:00", mut: D => { D.cardio = Y.years(D, { cardio: 999 }).cardio; S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
     await wait(h, 3000);
     check("A1 setup: 999 cardio sessions on the phone, the Cardio tab has 1,000 rows", await h.ev("D.cardio.length") === 999 && S.tabs.Cardio.rows === 1000);
     await saveCardio(h, 33);
@@ -34,7 +34,7 @@ const typeWeight = (h, v) => h.page.evaluate(async v => { const f = document.que
 
   /* ---- A2: machine 200 (the template's Machines tab has 200 rows) ---- */
   { let S;
-    const h = await open({ token: true, hash: "#train", now: "2026-12-16T09:00:00", mut: D => { D.mach = Array.from({ length: 199 }, (_, k) => ["Made-up machine " + (k + 1), "1", "", "2.5"]); S = Y.fake(D); }, before: ctx => S.route(ctx) });
+    const h = await open({ token: true, hash: "#train", now: "2026-12-16T09:00:00", mut: D => { D.mach = Array.from({ length: 199 }, (_, k) => ["Made-up machine " + (k + 1), "1", "", "2.5"]); S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
     await wait(h, 3000);
     check("A2 setup: rows 2 to 200 of Machines are taken, the tab has 200 rows", await h.ev("D.mach.length") === 199 && S.tabs.Machines.rows === 200);
     await h.ev(`saveMach("Made-up machine 200", { 3: "5" })`); await wait(h, 2000);
@@ -46,7 +46,7 @@ const typeWeight = (h, v) => h.page.evaluate(async v => { const f = document.que
 
   /* ---- A3 (review): the signal drops while the app asks for the tab's size; the write must still get its rows later ---- */
   { let S, drop = 0;
-    const h = await open({ token: true, hash: "#train", now: "2026-12-16T09:00:00", mut: D => { D.mach = Array.from({ length: 199 }, (_, k) => ["Made-up machine " + (k + 1), "1", "", "2.5"]); S = Y.fake(D); }, before: ctx => S.route(ctx) });
+    const h = await open({ token: true, hash: "#train", now: "2026-12-16T09:00:00", mut: D => { D.mach = Array.from({ length: 199 }, (_, k) => ["Made-up machine " + (k + 1), "1", "", "2.5"]); S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
     await wait(h, 3000);
     S.fail = q => q.method === "GET" && /^\/v4\/spreadsheets\/x$/.test(q.path) && drop++ < 1 ? "abort" : undefined;   // the first size read fails
     await h.ev(`saveMach("Made-up machine 200", { 3: "5" })`); await wait(h, 1500);
@@ -56,7 +56,7 @@ const typeWeight = (h, v) => h.page.evaluate(async v => { const f = document.que
 
   /* ---- B0 (review): a value typed on one day is saved to that day when the page leaves it within half a second ---- */
   { let S;
-    const h = await open({ token: true, hash: "#today", now: "2027-06-08T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, before: ctx => S.route(ctx) });
+    const h = await open({ token: true, hash: "#today", now: "2027-06-08T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
     await wait(h, 3000);
     await h.page.evaluate(() => document.querySelector("[data-act=dprev]").click()); await wait(h, 300);
     await h.page.evaluate(() => { const d = document.querySelector('details[data-sec="morning"]'); if (d) d.open = true; const f = document.querySelector('.f[data-col="I"] input'); f.value = "81.4"; f.dispatchEvent(new Event("input", { bubbles: true })); f.dispatchEvent(new Event("change", { bubbles: true })); document.querySelector("[data-act=dtoday]").click(); });
@@ -66,7 +66,7 @@ const typeWeight = (h, v) => h.page.evaluate(async v => { const f = document.que
 
   /* ---- B1: a day after the block's last Daily row (the seed block ends on Sun 30 May 2027) ---- */
   { let S;
-    const h = await open({ token: true, hash: "#today", now: "2027-06-08T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, before: ctx => S.route(ctx) });
+    const h = await open({ token: true, hash: "#today", now: "2027-06-08T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
     await wait(h, 3000);
     const last = await h.ev("D.daily.length - 1"), top = await h.page.evaluate(() => document.getElementById("top").innerText.replace(/\s+/g, " "));
     check("B1 setup: today has no row (index past the last Daily row)", await h.ev("dailyIndexFor(today0())") > last);
@@ -83,7 +83,7 @@ const typeWeight = (h, v) => h.page.evaluate(async v => { const f = document.que
 
   /* ---- B2: more than 4 days before week 1 (week 1 starts Mon 14 Dec 2026; the first Daily row is Thu 10 Dec) ---- */
   { let S;
-    const h = await open({ token: true, hash: "#today", now: "2026-12-08T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, before: ctx => S.route(ctx) });
+    const h = await open({ token: true, hash: "#today", now: "2026-12-08T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
     await wait(h, 3000);
     const top = await h.page.evaluate(() => document.getElementById("top").innerText.replace(/\s+/g, " "));
     check("B2 setup: today is before the first Daily row", await h.ev("dailyIndexFor(today0())") < 0);
@@ -96,7 +96,7 @@ const typeWeight = (h, v) => h.page.evaluate(async v => { const f = document.que
 
   /* ---- B3: a day inside the block is as before ---- */
   { let S;
-    const h = await open({ token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, before: ctx => S.route(ctx) });
+    const h = await open({ token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
     await wait(h, 3000);
     const i = await h.ev("dailyIndexFor(today0())");
     await h.page.evaluate(() => { const d = document.querySelector('details[data-sec="morning"]'); if (d) d.open = true; });

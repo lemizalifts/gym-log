@@ -15,13 +15,14 @@ const { open, check } = require('../lib.js');
   check('first set low today: recovery markers (6.2)', await k({ why: '↓ 5–10% for the rest of today · first set came in under your recent sessions' }) === '6.2');
   check('short sleep: sleep (5.8)', await k({ why: 'Hold the load · your sleep averaged 5.5 h over the last 7 nights', r6: true }) === '5.8');
   check('stress: stress outside the gym (5.9)', await k({ why: 'Hold the load · your stress has been above your normal for 2 weeks', r6: true }) === '5.9');
-  check('stalled: exercise variation (2.4)', await k({ why: 'Hold · match last time · Stalled 3 sessions: try a swap or a new rep range', stalled: true }) === '2.4');
+  check('stalled: exercise variation (2.4)', await k({ why: 'Hold · match last time · Stalled 3 weeks: try a swap or a new rep range', stalled: true }) === '2.4');
   check('every key has a summary and a grade', await h.ev('fetch("evb.json").then(r => r.json()).then(T => ["1.3","1.4","2.1","2.4","5.8","5.9","6.2","6.5","7.1","7.2"].every(q => EVB[q] && /^[A-D](-[A-D])?$/.test(EVB[q][1]) && T[q].length > 60))'));
+  check('the grade key marks both ends of a range grade (A-B marks A and B)', await h.ev('(evKeyHtml("A-B").match(/class="on"/g) || []).length') === 2 && await h.ev('(evKeyHtml("C").match(/class="on"/g) || []).length') === 1);
   // on the Train tab
   await h.ev('location.hash = "#train"; render()'); await h.page.waitForTimeout(400);
   const n = await h.ev('document.querySelectorAll(".card .coach .evchip").length'), c = await h.ev('document.querySelectorAll(".card .coach").length');
   check('every coach line on the Train tab has one chip', n > 0 && n === c, [n, c]);
-  check('the chip reads "Book N · Grade X"', /^Book \d\.\d · Grade [A-D]/.test(await h.ev('document.querySelector(".evchip").textContent')));
+  check('the chip reads "Research · grade X" and its label names the book section (W8, 22 Dec)', /^Research · grade [A-D]/.test(await h.ev('document.querySelector(".evchip").textContent')) && /book section \d\.\d/.test(await h.ev('document.querySelector(".evchip").getAttribute("aria-label")')));
   await h.ev('document.querySelector(".evchip").click()'); await h.page.waitForSelector('#evsheet.on', { timeout: 5000 });   // evSheet() fetches evb.json and exev.json before it makes the sheet; 200 ms was too short under CI load
   const t = await h.ev('document.getElementById("evsheet").innerText');
   // spec change 19 Dec (gym note 13:17): the grade text became a compact A-D key row
