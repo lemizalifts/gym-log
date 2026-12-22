@@ -52,7 +52,7 @@ const flag = h => h.ev(`!!ls.get("gl.migVW", {})[settings.sheetId]`);
     check('Monday auto review: decides from the new index (ADD), not the old one (CUT)', dec.length > 0 && dec.every(v => v === 'ADD'), dec); check('Monday auto review: no errors', !h.errs.length, h.errs); await h.browser.close(); }
   { // protected columns: Google refuses the rewrite; sets still save and the Monday review is not stopped
     const S = oldSheet(), google = (rt, u) => /Log!V5:W700/.test(rt.request().postData() || '') ? rt.fulfill({ status: 400, contentType: 'application/json', body: '{"error":{"message":"You are trying to edit a protected cell or object."}}' }) : S.handler(rt, u);
-    const h = await live(S, { google }); await until(() => h.ev('!!D.s1')); const ci = await h.ev(`+document.querySelector(".card[data-i]").dataset.i`), r = await h.ev(`rows[${ci}].r`); await logSet(h, ci, 0, 9, 2, 50); await until(() => S.get('Log', r)[8] === '9');
+    const h = await live(S, { google }); await until(() => h.ev('!!D.s1')); const ci = await h.ev(`+document.querySelector(".card[data-i]").dataset.i`), r = await h.ev(`rows[${ci}].r`); await logSet(h, ci, 0, 9, 2, 50); await until(async () => S.get('Log', r)[8] === '9' && await h.ev('!queue.length'));   // the sheet has the set a moment before the app reads the answer
     check('refused rewrite: a set still saves, the review is free to run, not marked as done', S.get('Log', r)[8] === '9' && await h.ev('D.s1 === true && !queue.length') && !(await flag(h)) && /ROUND\(\$H5\*/.test(S.get('Log', 5)[21])); await h.browser.close(); }
   { // a coach who looks at another person's sheet, or practice mode: enqueue answers "done" without a write
     const h = await open({ now: '2026-12-21T09:00:00', hash: '#today' });
