@@ -6228,19 +6228,24 @@ const pinKey = x => [x.week, x.day, x.orig, x.r].join("|");
 /* a set whose pin number was dropped (#450) does not take the weight of the next set. On an assisted machine 0 would mean no help, the hardest set, so there it does. */
 const pinZero = (x, k) => { if (ls.get("gl.pinswap", {})[pinKey(x)] && !isAssist(mk(x))) x.s.forEach((z, j) => { if (j !== k && z.reps !== "" && !z.load) z.load = "0"; }); };
 async function setPlain(x, plain, note) {
-  const m0 = mk(x), u0 = unitOf(m0), was0 = { plain: x.plain, vr: x.vr, u: u0, load: x.load, s: x.s.map(z => z.load) }; if (plain === (x.orig || x.plain)) x._fwd = "";   // Kyle 21 Dec (Feedback row 5): a cancelled swap drops the "later weeks too?" question
+  const m0 = mk(x), u0 = unitOf(m0), was0 = { plain: x.plain, vr: x.vr, u: u0, load: x.load, s: x.s.map(z => z.reps === "" ? z.load : z.load || x.load) }; if (plain === (x.orig || x.plain)) x._fwd = "";   // Kyle 21 Dec (Feedback row 5): a cancelled swap drops the "later weeks too?" question
   { const g = gymNow(), o = x.orig || x.plain; if (g && g.id !== settings.gymMain && /^swap:/.test(note || "") && plain !== o) { g.has[o] = false; g.swaps[o] = plain; saveSettings(); } }
   { const t = $("tX"), was = shortName(x); x.plain = plain; if (tEnd && t.textContent.includes(was)) { t.textContent = t.textContent.replace(was, shortName(x)); tKept = 0; } }   // the rest bar names the exercise now done (#297)
   x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
   const vdrop = x.vr && !variantsOf(plain).some(m => m.name === x.vr); if (vdrop) x.vr = "";   // the old exercise's machine is not the new one's (#296)
-  /* a pin or level number is no weight (#450): it does not follow the row to another machine. Swapping back returns it if no new weight was typed; a kg weight also comes back on the next kg exercise. */
-  const u1 = unitOf(mk(x)), bare = ![x.load, ...x.s.map(z => z.load)].some(t => t !== "" && t != null), pins = ls.get("gl.pinswap", {}), was = pins[pinKey(x)], home = bare && was && was.plain === plain, back = home || bare && was && was.u === "kg" && u1 === "kg";
-  const pinU = mk(x) !== m0 && [u0, u1].some(u => u === "pin" || u === "num"), pinny = !back && !bare && pinU, toKg = !pinny && vdrop && u0 === "lb" && u1 === "kg" && loggedSets(x);
-  const kgOf = t => num(t) == null ? t : String(Math.round(num(t) * 0.4536 * 2) / 2);
-  if (back) { if (home) x.vr = was.vr; x.load = was.load; x.s.forEach((z, k) => { z.load = was.s[k]; }); delete pins[pinKey(x)]; }
-  else if (pinny) { x.load = ""; x.s.forEach(z => { z.load = ""; }); pins[pinKey(x)] = was0; }
-  else if (toKg) { x.load = kgOf(x.load); x.s.forEach(z => { if (z.load !== "" && z.load != null) z.load = kgOf(z.load); }); }   // sets logged in lb before the swap stay the same weight in kg
-  const vset = vdrop || home, lset = back || pinny || toKg; if (lset || pinU) draftLoad(x); if (lset) { ls.set("gl.pinswap", pins); cacheLog(x); }
+  /* A pin or level number is no weight (#450): loads do not follow the row to or from such a machine. Each exercise keeps its own loads in gl.pinswap
+     and gets them back on return; a kg load also comes back on another kg exercise. A set done on the other machine then has no load here (0). */
+  const u1 = unitOf(mk(x)), all = ls.get("gl.pinswap", {}), mine = all[pinKey(x)] || {}, bare = ![x.load, ...x.s.map(z => z.load)].some(t => t !== "" && t != null);
+  const pinU = mk(x) !== m0 && [u0, u1].some(u => u === "pin" || u === "num"), pinny = pinU && !bare, src = (bare || pinU) && (mine[plain] || u1 === "kg" && Object.values(mine).find(q => q.u === "kg")) || null, home = !!src && src.plain === plain;
+  const toKg = !pinU && !src && vdrop && u0 === "lb" && u1 === "kg" && loggedSets(x), kgOf = t => num(t) == null ? t : String(Math.round(num(t) * 0.4536 * 2) / 2);
+  if (pinny) { mine[was0.plain] = was0; x.load = ""; x.s.forEach(z => { z.load = ""; }); }
+  if (src) {
+    delete mine[src.plain]; if (home) x.vr = src.vr;
+    x.s.forEach((z, k) => { if (!(num(was0.s[k]) > 0)) z.load = src.s[k]; });
+    if (!loggedSets(x) || x.s.some(z => z.reps !== "" && num(z.load) > 0)) x.load = src.load; else x.s.forEach(z => { z.load = ""; });
+  } else if (toKg) { x.load = kgOf(x.load); x.s.forEach(z => { if (z.load !== "" && z.load != null) z.load = kgOf(z.load); }); }   // sets logged in lb before the swap stay the same weight in kg
+  const vset = vdrop || home, lset = pinny || !!src || toKg; if (lset || pinU) draftLoad(x);
+  if (lset) { if (Object.keys(mine).length) all[pinKey(x)] = mine; else delete all[pinKey(x)]; ls.set("gl.pinswap", all); if (x.load) pinZero(x); cacheLog(x); }
   const v = D.log[x.r - 5]; if (v) { while (v.length < (vset ? 46 : 27)) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; if (vset) v[45] = vrJoin(x); } ls.set("gl.cache", D);
   render();
   if (await enqueue([{ range: `Log!AA${x.r}`, values: [[textSafe(plain)]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }, ...(vset ? [{ range: `Log!AT${x.r}`, values: [[textSafe(vrJoin(x))]] }] : []), ...(lset ? [{ range: `Log!H${x.r}`, values: [[x.load]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }] : [])])) {

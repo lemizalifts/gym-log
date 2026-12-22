@@ -73,6 +73,16 @@ const { PROFILES } = require('../friends.js');
       const g = await start('pin'); await swap(g, DB); await g.ev('(() => { const b = document.querySelector(`.card[data-i="${rows.indexOf(X)}"] [data-a=reset]`); b.click(); b.click(); return 1; })()'); await g.page.waitForTimeout(300); await swap(g, RDL); const s = await row(g);
       check('after Reset, swapping back does not return the old number', s[2] === '' && s[4] === '', s); await g.browser.close();
     })(),
+    (async () => {   // a set on each exercise: neither number is lost, and neither moves to the other exercise
+      const h = await start('kg'); await h.ev(`saveMach('Leg press', {9: 'pin'}); 1`); const ad = () => h.ev('[X.plain, String(X.load), ...D.log[X.r - 5].slice(29, 31).map(String)]');
+      await swap(h, 'Leg press'); await logSet(h, await h.ev('rows.indexOf(X)'), 1, 8, 2, 12); await h.page.waitForTimeout(300); const a = await ad();
+      await swap(h, RDL); const b = await ad(); await swap(h, 'Leg press'); const c = await ad();
+      check('kg set, pin set, back to kg: the kg weight returns and the pin set has no weight', is(a, ['Leg press', '12', '0', '12']) && is(b, [RDL, '7', '7', '0']), [a, b]);
+      check('and the pin number returns on the pin machine', is(c, ['Leg press', '12', '0', '12']), c);
+      await h.ev(`X.s[0].load = '9'; cacheLog(X); 1`); await swap(h, RDL); const d = await ad();
+      check('a set done again on the pin machine does not get the old kg weight', d[1] === '' && d[2] === '', d);
+      check('swap chain: no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+    })(),
     (async () => {
       const h = await start('lb'); await swap(h, DB); const s = await row(h);
       check('lb: the weight still becomes kg', s[2] === '45.5' && s[6] === '45.5', s); await h.browser.close();
