@@ -1,0 +1,1 @@
+Machine settings and exercise renames now go to the right row after you sort the Google Sheet on a PC.

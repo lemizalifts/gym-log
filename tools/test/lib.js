@@ -47,6 +47,9 @@ exports.open = async (opt = {}) => {
         if (state.mode === "reply") { writes.push(route.request().postData()); return route.fulfill(state.reply); }   // a write that reached Google, with this answer (state.reply: status, body)
         writes.push(route.request().postData()); return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
       }
+      // one read is answered: the names in the Machines tab, which a machine save needs before it is sent (machPlace). The tab holds what the phone holds.
+      const rg = u.searchParams.getAll("ranges"); if (opt.token && state.mode !== "offline" && rg.length === 1 && rg[0] === "Machines!A2:N200")
+        return page.evaluate(() => window.__ev("JSON.stringify((D && D.mach || []).slice(0, 199))")).then(m => route.fulfill({ status: 200, contentType: "application/json", body: `{"valueRanges":[{"values":${m}}]}` })).catch(() => route.abort());
       return route.abort();
     }
     const p = u.pathname === "/" ? "/index.html" : u.pathname, f = path.join(REPO, p);
