@@ -34,6 +34,12 @@ const RAW = /\bHTTP \d|\boffline\b|\bauth\b|\(error\)|: error\b|Google did not a
   const ban = await h.ev(`(() => { queue.push({ range: "Log!H5", values: [["60"]] }); syncBadge({ code: "http", status: 502, msg: "HTTP 502" }); const t = $("banner").innerText; queue.length = 0; return t; })()`);
   check("write banner: a server fault gives no raw code", /Google did not answer/.test(ban) && !/HTTP/.test(ban), ban);
 
+  // history import: a failed save to Google is not blamed on the file
+  const hist = {};
+  for (const [k, e] of [["s429", '{ code: "http", status: 429 }'], ["cut", 'new SyntaxError("Unexpected end of JSON input")']]) hist[k] = await h.ev(`(async () => { const s = saveHistory;
+    saveHistory = async () => { throw ${e}; }; try { await importHistory(new File(["Date,Exercise,Weight,Reps\\n2026-11-02,Bench Press,60,8\\n"], "h.csv", { type: "text/csv" })); return histMsg; } finally { saveHistory = s; } })()`);
+  check("history import: a failed save does not say the file is bad", Object.values(hist).every(t => /not saved to your sheet/.test(t) && !/Save it as \.xlsx/.test(t)), hist);
+
   // a set with no reps says what to enter, as a full sentence
   const msg = await h.page.evaluate(async () => { location.hash = "#train"; await new Promise(z => setTimeout(z, 500));
     const c = [...document.querySelectorAll(".card[data-i]")].find(c => c.querySelector("input[data-a=load]:not([type=hidden])")); if (!c) return "no card";

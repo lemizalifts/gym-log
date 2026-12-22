@@ -6799,7 +6799,9 @@ async function importHistory(file) {
     if (res.plan) { say(""); imp = { plan: res.plan, msg: "", file: file.name }; if (location.hash === "#plan/import") render(); else location.hash = "#plan/import"; return; }
     if (!res.rows.length) return say("No sets found in that file.");
     histLast = { rows: res.rows, source: res.source };
-    say(await saveHistory(res.rows, res.source, say));
+    let saved; try { saved = await saveHistory(res.rows, res.source, say); }
+    catch (e) { return say(errSay(e && e.code ? e : { code: "http" }, "The file is fine, but the sets were not saved to your sheet. Sets that did save are not added twice.")); }   // a failed save is not a bad file
+    say(saved);
   } catch (e) { say(e && e.code === "offline" ? "No signal. Try again when you are online." : e && e.code === "auth" ? "Sign in again, then try again." : "Could not read that file. Save it as .xlsx or CSV and try again."); }
   finally { if (histLast && route === "me") render(); }
 }
