@@ -17,6 +17,7 @@ const { open, check } = require('../lib.js');
       await h.page.evaluate(() => document.querySelector('#guide [data-g=next]').click()); await h.page.waitForTimeout(350);
     }
     check(`${vp[0]} px ${r}: every step's light and card are on screen and apart`, texts.length >= 2 && !bad.length, bad[0] || texts.length);
+    if (vp[0] === 1440) check(`PC ${r}: no step says tap (a PC has a mouse)`, !texts.some(x => /\btap\b/i.test(x)), texts.find(x => /\btap\b/i.test(x)));
     check(`${vp[0]} px ${r}: the last step says how to see the guide again`, /(Tap|Click) \? to see this guide again\.$/.test(texts[texts.length - 1] || ''), texts[texts.length - 1]);
     if (vp[0] === 390) {
       if (r === 'today') check('today: the guide points to Check-in fields in Me', texts.some(t => /Check-in fields/.test(t)), texts);

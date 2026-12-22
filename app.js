@@ -969,7 +969,7 @@ const guideVis = el => el && el.getClientRects().length && getComputedStyle(el).
 const guidePick = q => [...document.querySelectorAll(q)].find(e => guideVis(e) ? (b => b.right > 0 && b.left < innerWidth)(e.getBoundingClientRect()) : e.closest("details:not([open])")) || null;
 function guideStart(r, byHand) {
   if (!GUIDES) { guideLoad().then(g => g && guideKey() === r && !guideOn && guideStart(r, byHand)); return; }
-  const pick = guidePick, steps = (GUIDES[r] || []).map(([q, t]) => [q && pick(q), Array.isArray(t) ? t[hasWearable() ? 0 : 1] : t, q]).filter(([el, , q]) => !q || el); if (steps.length < (byHand ? 1 : 2)) return;   // the ? button shows even the opening line alone (SBD before any best is typed)
+  const pick = guidePick, steps = (GUIDES[r] || []).map(([q, t]) => [q && pick(q), (x => DSK ? x.replace(/\bTap\b/g, "Click").replace(/\btap\b/g, "click") : x)(Array.isArray(t) ? t[hasWearable() ? 0 : 1] : t), q]).filter(([el, , q]) => !q || el); if (steps.length < (byHand ? 1 : 2)) return;   // the ? button shows even the opening line alone (SBD before any best is typed)
   steps[steps.length - 1][1] += ` ${tapWord(1)} ? to see this guide again.`;   // on the last step shown, whichever steps this screen has
   const all = guideSeen(); all[r] = 1; ls.set("gl.guides", all);   // seen once it opens, so it never traps anyone
   const g = document.createElement("div"); g.id = "guide"; g.setAttribute("role", "dialog"); g.setAttribute("aria-modal", "true"); g.setAttribute("aria-label", "How this page works");
