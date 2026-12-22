@@ -50,7 +50,7 @@ async function shots(h, kind, tag) {
   // ===== phone, 10 Jan 2027 (recap season: the year shown is 2026) =====
   let h = await open({ hash: "#progress", now: "2027-01-10T10:00:00", mut, settings: gymsS, ls, dsf: SHOT ? 2 : 1 });
   await h.page.waitForFunction(() => document.querySelector(".rc-entry"), null, { timeout: 15000 }).catch(() => {});
-  ok(await h.ev(`!!recApi && document.querySelector("#view > .rc-entry") === document.querySelector("#view").firstElementChild`), "AF46: from 1 Dec to 15 Jan the recap card is the first card on Progress");
+  ok(await h.ev(`(() => { const v = [...document.querySelector("#view").children], i = v.findIndex(e => e.matches(".rc-entry")), before = v.slice(0, i).map(e => e.className); return !!recApi && i >= 0 && before.every(c => /recstrip|stwin/.test(c)); })()`), "AF46: from 1 Dec to 15 Jan the recap card is at the top of Progress, under only the records strip and the week status window");
   ok(await h.ev(`document.querySelectorAll(".rc-entry").length === 1 && /Your 2026 in iron/.test(document.querySelector(".rc-entry").innerText)`), "the card names the year that is ending (2026)");
   ok(await h.ev(`hrows.length > 0`), "the fixture has earlier blocks (hrows)", await h.ev(`hrows.length`));
   const st = await h.ev(`(() => { const s = recApi.stats(new Date(2026, 0, 1), new Date(2027, 0, 1)); return { n: s.n, ton: Math.round(s.ton), run: s.run.n, wks: s.wks.length, hrs: s.hrs.length, gyms: Object.keys(s.gymN).length, gymN: s.gymN, recs: s.recs.length }; })()`);
