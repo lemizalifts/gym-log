@@ -7,7 +7,8 @@ const REDIRECT = CFG.redirectUri || (location.origin + location.pathname.replace
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nice = s => String(s ?? "").replace(/ deg\)/g, "°)").replace(/ - /g, " – ");
-const num = v => { const t = String(v ?? "").trim(); if (/^[-+]?\d*\.?\d+e[-+]?\d+$/i.test(t)) { const e = +t; return isFinite(e) ? e : null; }   // Me hunt 22 Dec: "1e9" read as 19
+const SCI = /^[-+]?\d*\.?\d+e[-+]?\d+$/i;
+const num = v => { const t = String(v ?? "").trim(); if (SCI.test(t)) return null;   // Me hunt 22 Dec: "1e9" was read as 19; nobody types a weight or a count that way, so it is refused
   const n = parseFloat(t.replace(",", ".").replace(/[^\d.\-]/g, "")); return isFinite(n) ? n : null; };
 /* BS73 practice session: while PRACTICE is on, every write goes to an in-memory layer (PRAC) and nothing reaches the
    phone's storage or the sheet. Ending practice (or reloading the app) drops the layer, so the real data is untouched. */
@@ -6773,6 +6774,7 @@ function histDate(s) {   // -> [yyyy-mm-dd, hh:mm] or null. Day-first for slashe
   return null;
 }
 const nz = v => { const n = num(v); return n == null ? "" : n; };
+const kgOfH = (w, unit) => SCI.test(String(w ?? "").trim()) ? NaN : kgOf(w, unit);   // History import: "1e9" as a weight drops the row (histOk), not a set with no weight
 const kgOf = (w, unit) => { const n = num(w); if (n == null) return ""; return Math.round((/lb/i.test(unit) ? n * LB : n) * 100) / 100; };
 // generic header names, lower case, without spaces or symbols
 const GEN = { date: /^(date|day|workoutdate|starttime|datetime|when)$/, ex: /^(exercise|exercisename|exercisetitle|movement|lift|name)$/, w: /^(weight|load|kg|weightkg|lbs|lb|weightlbs|weightlb|resistance)$/,
@@ -6785,7 +6787,7 @@ function histRows(text, unit) {   // -> {source, rows:[...HIST_HEAD order], err}
     const wk = H.find(h => /^weight_(kg|lbs?)$/.test(h)) || "weight_kg";
     for (const r of recs) { const d = histDate(r.start_time); if (!d || !r.exercise_title) continue;
       const ty = (r.set_type || "normal").toLowerCase();
-      out.push([d[0], d[1], "Hevy", r.title || "", r.exercise_title, (+r.set_index || 0) + 1, ty === "dropset" ? "drop" : ty, kgOf(r[wk], wk), nz(r.reps), nz(r.rpe), "", num(r.distance_km) || "", num(r.duration_seconds) || "", r.exercise_notes || "", ""]); }
+      out.push([d[0], d[1], "Hevy", r.title || "", r.exercise_title, (+r.set_index || 0) + 1, ty === "dropset" ? "drop" : ty, kgOfH(r[wk], wk), nz(r.reps), nz(r.rpe), "", num(r.distance_km) || "", num(r.duration_seconds) || "", r.exercise_notes || "", ""]); }
     return { source: "Hevy", rows: out };
   }
   if (has("Exercise Name") && has("Set Order") && has("Date")) {
@@ -6794,7 +6796,7 @@ function histRows(text, unit) {   // -> {source, rows:[...HIST_HEAD order], err}
       if (/^rest timer$/i.test(r["Exercise Name"]) || (!num(r.Reps) && !num(r.Weight) && !num(r.Seconds) && !num(r.Distance))) continue;
       const so = String(r["Set Order"] || "").trim(), key = r.Date + "|" + r["Exercise Name"]; n[key] = (n[key] || 0) + 1;
       const ty = /^w/i.test(so) ? "warmup" : /^d/i.test(so) ? "drop" : /^f/i.test(so) ? "failure" : "normal";
-      out.push([d[0], d[1], "Strong", r["Workout Name"] || "", r["Exercise Name"], num(so) || n[key], ty, kgOf(r.Weight, r["Weight Unit"] || unit), nz(r.Reps), nz(r.RPE), "", num(r.Distance) || "", num(r.Seconds) || "", r.Notes || "", ""]); }
+      out.push([d[0], d[1], "Strong", r["Workout Name"] || "", r["Exercise Name"], num(so) || n[key], ty, kgOfH(r.Weight, r["Weight Unit"] || unit), nz(r.Reps), nz(r.RPE), "", num(r.Distance) || "", num(r.Seconds) || "", r.Notes || "", ""]); }
     return { source: "Strong", rows: out };
   }
   return histGeneric(recs, H, unit, "Spreadsheet");
@@ -6807,7 +6809,7 @@ function histGeneric(recs, H, unit, label, key0) {
   const wu = key.w && /lb/i.test(key.w) ? "lb" : unit, n = {};
   for (const r of recs) { const d = histDate(r[key.date]); if (!d || !r[key.ex]) continue; const k2 = d[0] + "|" + r[key.ex]; n[k2] = (n[k2] || 0) + 1;
     const rir = key.rir ? nz(r[key.rir]) : "";
-    out.push([d[0], d[1], label, key.wo ? r[key.wo] : "", r[key.ex], key.set ? (num(r[key.set]) || n[k2]) : n[k2], "normal", key.w ? kgOf(r[key.w], wu) : "", nz(String(r[key.reps] ?? "").replace(/^\s*\d+\s*[x×]\s*/i, "")), key.rpe ? nz(r[key.rpe]) : "", rir, "", "", key.notes ? r[key.notes] : "", ""]); }
+    out.push([d[0], d[1], label, key.wo ? r[key.wo] : "", r[key.ex], key.set ? (num(r[key.set]) || n[k2]) : n[k2], "normal", key.w ? kgOfH(r[key.w], wu) : "", nz(String(r[key.reps] ?? "").replace(/^\s*\d+\s*[x×]\s*/i, "")), key.rpe ? nz(r[key.rpe]) : "", rir, "", "", key.notes ? r[key.notes] : "", ""]); }
   return { source: label, rows: out };
 }
 // Library match: shared words, and the kit (barbell, dumbbell, cable, machine, smith) must not clash

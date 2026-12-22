@@ -143,7 +143,7 @@ const fbRows = h => h.writes.map(w => { try { return JSON.parse(w).values || [];
   /* Review findings (hq:review, 22 Dec). */
   { // a load typed as "1e20" (now read as 1e20, not 120) must not loop for ever over plates
     const h = await open({ hash: "#me" });
-    const t0 = Date.now(), r = await h.ev(`(() => { const x = rows.find(y => machOf(mk(y)).bar != null) || rows[0]; machOf(mk(x)).bar = machOf(mk(x)).bar ?? 20; return platesLine(x, num("1e20")); })()`);
+    const t0 = Date.now(), r = await h.ev(`(() => { const x = rows.find(y => machOf(mk(y)).bar != null) || rows[0]; machOf(mk(x)).bar = machOf(mk(x)).bar ?? 20; return platesLine(x, 1e20); })()`);
     check("review: a load of 1e20 draws no plate line and returns at once", r === "" && Date.now() - t0 < 3000, { ms: Date.now() - t0 });
     await h.browser.close(); }
   { // Send while the mic still listens: the last speech result must not bring the note back as a draft
@@ -190,5 +190,10 @@ const fbRows = h => h.writes.map(w => { try { return JSON.parse(w).values || [];
     await add("\u200B\u202E \u2060"); const n0 = await h.ev("gyms().length");
     await add("\u202EZ̸̢̛̛̝͍̺̟̗̬ Gym"); const g = await h.ev("gyms().map(x => x.name)");
     check("Me gyms: an invisible name adds no gym; marks are taken out of a real one", n0 === 0 && g.length === 1 && !/[\u202E\u200B]/.test(g[0]) && [...g[0]].filter(c => /\p{M}/u.test(c)).length <= 2, { n0, g });
+    await h.browser.close(); }
+  { // CI review: "1e9" typed as a Train load must not log a billion kg (num() reads scientific notation as no number)
+    const h = await open({ hash: "#me" });
+    const r = await h.ev(`[num("1e9"), num("1E+05"), num("80"), num("80,5"), num("£50")]`);
+    check("review: num() refuses 1e9 and 1E+05 and still reads 80, 80,5 and £50", r[0] === null && r[1] === null && r[2] === 80 && r[3] === 80.5 && r[4] === 50, r);
     await h.browser.close(); }
 })();
