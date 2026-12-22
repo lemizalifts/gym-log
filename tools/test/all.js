@@ -9,7 +9,8 @@ const SOLO = ["speed-budget.js"];
 const all = [path.join(__dirname, "smoke.js"), ...fs.readdirSync(path.join(__dirname, "cases")).filter(f => f.endsWith(".js")).sort().map(f => path.join(__dirname, "cases", f))].filter(f => f.includes(want));
 // Shards: deal files out by their last known run time (tools/test/times.json), longest first, to the share with the least time.
 const [k, n] = (process.env.SHARD || "1/1").split("/").map(Number);
-let times = {}; try { times = JSON.parse(fs.readFileSync(path.join(__dirname, "times.json"), "utf8")); } catch (_) {}
+// times-auto.json is newer: Deploy writes it from the last green run (times-auto.sh). Do not edit it by hand.
+let times = {}; for (const f of ["times.json", "times-auto.json"]) try { Object.assign(times, JSON.parse(fs.readFileSync(path.join(__dirname, f), "utf8"))); } catch (_) {}
 const est = f => times[path.basename(f)] || 20;
 const load = Array(n).fill(0), mine = [];
 [...all].sort((a, b) => est(b) - est(a) || a.localeCompare(b)).forEach(f => { const i = load.indexOf(Math.min(...load)); load[i] += est(f); if (i === k - 1) mine.push(f); });
