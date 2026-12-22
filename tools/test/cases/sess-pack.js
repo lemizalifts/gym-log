@@ -16,10 +16,9 @@ const card = (h, i) => h.page.evaluate(i => (document.querySelector(`.card[data-
   const sq = await h.ev('rows.indexOf(dayRows(week, day).find(x => x.plain === "Squat"))'), pk = await h.ev('rows.indexOf(dayRows(week, day).find(x => x.plain === "Plank"))');
   check('seeded lifts are on today\'s session', sq >= 0 && pk >= 0, [sq, pk]);
 
-  // AF24: default on for the Strength type, 1+ years, on squat; set 1 is the top set
-  await h.ev('ls.set("gl.blockRules", { [settings.sheetId + "|" + isoOf(start)]: 1 }); render()');
-  check('AF24 default waits for the next block (COACH_V 2): a block that started earlier has no back-off line', !/Back-off/i.test(await card(h, sq)));
-  await h.ev('ls.del("gl.blockRules"); render()');
+  // AF24: opt-in only (an on-by-default would need a COACH_V bump); turned on here for squat; set 1 is the top set
+  check('AF24 off by default and the coach version stays 1: no back-off line before set 1', !/Back-off/i.test(await card(h, sq)) && await h.ev('COACH_V === 1'));
+  await h.ev('settings.boff = { Squat: 1 }; render()');
   check('AF24 before set 1: says set 1 is the top set', /Set 1 is your top set/.test(await card(h, sq)));
   await logSet(h, sq, 0, 3, 1, 140); await P.waitForTimeout(400);
   const b = JSON.parse(await h.ev(`JSON.stringify(sessApi.backoff(rows[${sq}]))`));
@@ -87,10 +86,14 @@ const card = (h, i) => h.page.evaluate(i => (document.querySelector(`.card[data-
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // AF24 readiness: a top set 5%+ under the last sessions = one back-off set fewer at RIR 2+; off by default for the Muscle type
-  h = await open({ now: NOW, hash: '#train', mut: mut(150), settings: POWER }); await h.page.waitForTimeout(900);
+  h = await open({ now: NOW, hash: '#train', mut: mut(150), settings: { ...POWER, boff: { Squat: 1 } } }); await h.page.waitForTimeout(900);
   await logSet(h, sq, 0, 3, 1, 135); await h.page.waitForTimeout(400);
   const r = JSON.parse(await h.ev(`JSON.stringify(sessApi.backoff(rows[${sq}]))`));
   check('AF24 readiness: top set under the last sessions = 1 back-off set fewer', r.down >= 5 && r.n === 2 && r.bQ >= 2 && /under your last sessions/.test(await card(h, sq)), r);
+  await h.browser.close();
+  h = await open({ now: NOW, hash: '#train', mut: mut(140), settings: POWER }); await h.page.waitForTimeout(900);
+  await logSet(h, sq, 0, 3, 1, 140); await h.page.waitForTimeout(400);
+  check('AF24 Strength type on squat: after set 1 (RIR 1) the card offers "Turn on", nothing is on by itself', /Work out the weight of your next sets from this top set/.test(await card(h, sq)) && !/back-off sets? of \d+ reps at/.test(await card(h, sq)));
   await h.browser.close();
   h = await open({ now: NOW, hash: '#train', mut: mut(140), settings: { styles: ['pump'], exp: '1to3' } }); await h.page.waitForTimeout(900);
   check('AF24 Muscle type: no back-off line by default', !/Back-off/.test(await card(h, sq)));

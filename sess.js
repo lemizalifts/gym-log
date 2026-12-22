@@ -15,8 +15,10 @@
         under the last sessions (21 days) means one back-off set fewer at RIR 2 or more. During back-offs (5.6.6): a set
         at RIR target + 2 or more adds 2.5% once; a set 2+ reps short, or RIR 0 against a target of 2+, takes 5% off and
         that set is the last one. Default on (5.1, 5.V) only for the Strength type at 1+ years of training on squat, bench
-        and deadlift; any other barbell-style lift turns it on from the card after its first set is logged as a strength
-        set (STR). The default is a coach change, so it starts with the next block (COACH_V 2). New lifters keep fixed loads (5.4, Recovery 13.2). Switch per lift: settings.boff[plain] = 1 or 0. */
+        and deadlift. In the app it is opt-in only: an "on by default" would be a coach change that needs a COACH_V bump
+        (README, BS7), so the card offers "Turn on" after set 1 instead: on squat, bench and deadlift for the Strength type at
+        1+ years, and on any other barbell-style lift once set 1 is logged as a strength set (STR). New lifters keep fixed
+        loads (5.4, Recovery 13.2). Switch per lift: settings.boff[plain] = 1 or 0. */
 "use strict";
 window.GN_SESS = A => {
   const { $, esc, num, ls } = A, S = () => A.settings;
@@ -111,8 +113,8 @@ window.GN_SESS = A => {
 
   /* ===== AF24: back-off sets from today's top set (Part 5.6) ===== */
   const boOk = x => x.sets >= 2 && A.strOK(x) && !A.isTA(x) && !A.bwLift(x) && !["pin", "num"].includes(A.unitOf(A.mk(x)));
-  const boDef = x => A.ruleOn(2) && (S().styles || []).includes("power") && A.expLevel() !== "new" && ["squat", "bench", "deadlift"].includes((A.compOf(x.plain) || [])[0]);
-  const boOn = x => { const v = (S().boff || {})[x.plain]; return v != null ? !!v : boDef(x); };
+  const boFit = x => (S().styles || []).includes("power") && A.expLevel() !== "new" && ["squat", "bench", "deadlift"].includes((A.compOf(x.plain) || [])[0]);
+  const boOn = x => !!(S().boff || {})[x.plain];   // opt-in only: no coach change, so no COACH_V bump
   const qOf = z => z.v === "str" ? 1 : z.rir === "" ? null : +z.rir;
   const e1Of = (x, z) => { const w = A.sLoad(x, z), r = +z.reps, q = qOf(z); return w > 0 && r >= 1 && r <= 10 && q != null && q <= 3 ? A.setE1(w, r, A.effQ(q), A.e1Kind(x.plain), null).e : 0; };
   function backoff(x) {
@@ -136,7 +138,7 @@ window.GN_SESS = A => {
   function boLine(x) {
     if (!boOk(x) || A.expLevel() === "new" && (S().boff || {})[x.plain] == null) return "";
     const z = x.s[0], logged = z && z.reps !== "", on = boOn(x), id = esc(x.plain);
-    if (!on) return logged && z.v === "str" && A.loggedSets(x) < x.sets ? `<div class="wu sbo"><b>Back-off sets</b> Work out the weight of your next sets from this top set? <button type="button" class="linkbtn" data-sess="boon" data-p="${id}">Turn on</button></div>` : "";
+    if (!on) return logged && (z.v === "str" || boFit(x) && (S().boff || {})[x.plain] == null) && A.loggedSets(x) < x.sets ? `<div class="wu sbo"><b>Back-off sets</b> Work out the weight of your next sets from this top set? <button type="button" class="linkbtn" data-sess="boon" data-p="${id}">Turn on</button></div>` : "";
     const off = ` <button type="button" class="linkbtn" data-sess="booff" data-p="${id}">Turn off</button>`;
     if (!logged) return `<div class="wu sbo"><b>Back-off sets</b> Set 1 is your top set. The weight of the sets after it comes from how set 1 went.${off}</div>`;
     const b = backoff(x), done = A.loggedSets(x);

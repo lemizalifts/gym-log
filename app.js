@@ -126,7 +126,7 @@ function loadSwitches() {
    COACH_V goes up with each change to the coach's advice. The block remembers the COACH_V it started with, and new advice
    is written as  if (ruleOn(N)) { new way } else { old way }  so a block that started before version N keeps the old way
    until the next block. A fix to a plain bug is not wrapped: it applies at once. */
-const COACH_V = 2;   // 2: back-off sets on by default for the Strength type on squat, bench and deadlift (sess.js, AF24)
+const COACH_V = 1;
 function blockRulesMark() {
   if (!start || !settings.sheetId) return; const m = ls.get("gl.blockRules", {}), k = settings.sheetId + "|" + isoOf(start);
   if (m[k] == null) { m[k] = COACH_V; ls.set("gl.blockRules", m); }
@@ -3265,7 +3265,7 @@ function applyMode0() {
    first time the lifting Train screen opens. Train works without it; the cards draw again once it is in (unless sets are typed). */
 let sessApi = null;
 const sessLoad = () => sessLoad.p || (sessLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "sess.js?v=" + (CFG.version || "");
-  s.onload = () => { try { sessApi = window.GN_SESS({ $, esc, num, ls, nice, shortName, isoDay, today0, dayRows, loggedSets, coach, fmtL, fmtKg, mk, range, rirT, setE1, loadFor, countedReps, e1Kind, effQ, sLoad, stepFor, snapFrom, strOK, isTA, bwLift, unitOf, expLevel, compOf, tkey, dIndexOf, ruleOn, audioInit, beep, haptic, quickMsg, saveSettings, render,
+  s.onload = () => { try { sessApi = window.GN_SESS({ $, esc, num, ls, nice, shortName, isoDay, today0, dayRows, loggedSets, coach, fmtL, fmtKg, mk, range, rirT, setE1, loadFor, countedReps, e1Kind, effQ, sLoad, stepFor, snapFrom, strOK, isTA, bwLift, unitOf, expLevel, compOf, tkey, dIndexOf, audioInit, beep, haptic, quickMsg, saveSettings, render,
     get settings() { return settings; }, get rows() { return rows; }, get week() { return week; } }); if (route === "train" && !typedUnsaved()) render(); } catch (e) { console.error(e); } res(); };
   s.onerror = () => { sessLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 function viewTrain() {
