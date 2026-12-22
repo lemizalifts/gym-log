@@ -10,9 +10,13 @@ check('stamp: tt.js gets the new version', at('tt.js') === v, [at('tt.js'), v]);
 check('stamp: fr.js gets the new version', at('fr.js') === v, [at('fr.js'), v]);
 check('stamp: config.js has the same version', fs.readFileSync(path.join(tmp, 'config.js'), 'utf8').includes(`version: "${v}"`));
 fs.rmSync(tmp, { recursive: true, force: true });
-// between stamps the repo's own lines must match config.js, or lazyStale reloads every open (a version set by hand)
+// between stamps a repo line must never be newer than config.js, or lazyStale reloads every open (a version set by hand).
+// An older line is harmless (lazyStale acts only on a newer file) and is normal in a PR's test merge with main until the
+// deploy stamp sets every line; the stamp itself is checked above.
 const cv = fs.readFileSync(path.join(REPO, 'config.js'), 'utf8').match(/version: "([\d.]+)"/)[1];
-for (const f of ['prog.js', 'tt.js', 'fr.js', 'obpc.js']) check(`repo: ${f} version line matches config.js`, (fs.readFileSync(path.join(REPO, f), 'utf8').match(/GN_[A-Z]+_V = "([\d.]+)"/) || [])[1] === cv);
+const vGt = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+for (const f of ['prog.js', 'tt.js', 'fr.js', 'obpc.js']) { const v = (fs.readFileSync(path.join(REPO, f), 'utf8').match(/GN_[A-Z]+_V = "([\d.]+)"/) || [])[1];
+  check(`repo: ${f} has a version line no newer than config.js`, !!v && !vGt(v, cv), [v, cv]); }
 // every file app.js loads later (s.src = "x.js?v=") carries a version line, is stamped, and its loader checks it
 const app = fs.readFileSync(path.join(REPO, 'app.js'), 'utf8'), stamp = fs.readFileSync(path.join(REPO, 'tools', 'stamp.js'), 'utf8');
 for (const [, f] of app.matchAll(/s\.src = "([a-z]+\.js)\?v="/g)) {
