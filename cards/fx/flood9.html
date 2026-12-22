@@ -1,0 +1,284 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deep end CL222: the calming ripple stops the storm</title>
+<style>
+html,body{margin:0;height:100%;background:#0d0f0e;overflow:hidden}
+#c{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#fin{position:absolute;opacity:0;pointer-events:none;transform-origin:50% 50%}
+</style></head><body>
+<canvas id="c"></canvas><img id="fin" alt="">
+<script>
+{
+// Own code. Deep end (Lengthened partials), Card Lab CL175 (Kyle 20 Dec 21:42 + 21:43: photoreal water, but in our card art theme).
+// A phone screen floods: jets gush in from the left and right edges, meet in the middle, foam where they collide, pile up against the
+// card (a solid collider), spill over its top and soak it. When the card is under, it is let go and sinks with drag, buoyancy and a
+// small wobble. Then the water goes dead calm, one drop falls and ONE ripple spreads.
+// Simulation: GPU shallow water, virtual-pipe model (flux + depth passes, half-float textures). Rendering: one fragment shader with
+// height-gradient normals + layered noise micro waves, Snell refraction with RGB split, Schlick Fresnel, GGX glints, Beer-Lambert depth
+// colour, caustics, foam from speed and convergence, meniscus at the card edge, wet gloss on the card, turquoise light through crests.
+// Params: a (card image), v (1-3), bx, by, bw (badge centre and width in 384x576 card px), manual + t0 for stills.
+const Q=new URLSearchParams(location.search),V=+(Q.get('v')??1),MANUAL=Q.has('manual'),T0=+(Q.get('t0')??0),RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const BX=+(Q.get('bx')??342),BY=+(Q.get('by')??367),BW=+(Q.get('bw')??30);
+// variations. Colours come from the Body card palette (dk #1a241d, nm #5fe08a, the art's dark green glow), not stock ocean blue.
+// 1 Real: the full look.  2 Torrent: harder jets, more foam, deeper water.  3 Facets: same light, but the surface breaks into flat
+// facets like the card art's shapes.
+// CL181 (Kyle on CL175 C, 21:57): facets kept, the water much more aggressive, still ONLY at the moment the drop hits, no hard reset.
+// 1 Rough: hard jets and sloshing until the drop.  2 Storm: harder still, bigger slosh.  3 Relentless: the jets never stop until the drop lands.
+const P0={1:{jet:1.9,sig:[0.95,0.42,0.52],facet:1,foam:.55,slosh:.9,jetEnd:4.4},2:{jet:2.5,sig:[1.1,0.5,0.6],facet:1,foam:.75,slosh:1.4,jetEnd:4.4},3:{jet:1.9,sig:[0.95,0.42,0.52],facet:1,foam:.55,slosh:1.0,jetEnd:6.0}}[V]||{jet:1.9,sig:[0.95,0.42,0.52],facet:1,foam:1.0,slosh:.9,jetEnd:4.4};
+const P1={1:{jet:2.4,sig:[1.05,0.48,0.58],facet:1,foam:.6,slosh:1.4,fc:24,fj:.2},2:{jet:3.0,sig:[1.15,0.52,0.62],facet:1,foam:.75,slosh:1.8,fc:28,fj:.24},3:{jet:3.6,sig:[1.25,0.56,0.66],facet:1,foam:.9,slosh:2.3,fc:32,fj:.28}}[V]||P0;
+const P2={1:{jet:3.0,sig:[1.25,0.6,0.7],facet:1,foam:.8,slosh:2.6,fc:28,fj:.24,surge:2.2,vol:1.7,deep:1.5},2:{jet:3.6,sig:[1.4,0.66,0.76],facet:1,foam:.95,slosh:3.2,fc:32,fj:.28,surge:3.2,vol:2.1,deep:1.9},3:{jet:3.6e5,sig:[1.4,0.66,0.76],facet:1,foam:.95,slosh:3.2,fc:32,fj:.28,surge:3.2,vol:2.1,deep:1.9}}[2];
+const P=P2;
+// CL220 (Kyle 21 Dec 12:59 on CL216 C): the card must float on top of the water the moment the drop hits; it rises, timed exactly.
+// v1 steady rise 0.9 s, v2 quick rise 0.45 s with a small pop above the surface that settles in 0.35 s, v3 slow 1.6 s rise from deep.
+// CL222 (Kyle 21 Dec 18:02 on CL220 C: "it rises too quick so you don't see the calming ripple that stops all water motion"):
+// the storm keeps raging after the hit; ONE ring leaves the card edge and the water goes dead calm only where the ring has passed.
+// v1 1.6 s rise, ring 0.18/s; v2 same in slow motion (0.35x) from the hit; v3 2.4 s gentle rise, slower ring 0.12/s with a bright crest.
+const RISE={1:{dur:1.6,pop:0,spd:.18,slow:0,crest:1},2:{dur:1.6,pop:0,spd:.18,slow:.35,crest:1},3:{dur:2.4,pop:0,spd:.12,slow:0,crest:1.6}}[V]||{dur:1.6,pop:0,spd:.18,slow:0,crest:1};
+const D=0,FALL=0.6,LOOP=5.6+FALL+6.0,SPS=150,DT=0.11,G=9.81,HC=0.55;
+const T_JET0=0.15,T_JET1=5.6+0.6+3.6,T_REL=2.7,T_D0=5.6,T_D1=5.6+FALL,T_CALM=T_D1,T_BADGE=T_D1+1.7;
+const cv=document.getElementById('c');const gl=cv.getContext('webgl2',{antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:true});
+const fin=document.getElementById('fin');fin.src='../img/mod_LP.png';
+if(!gl){document.body.innerHTML='<p style="color:#ccc;font:14px sans-serif;padding:20px">This effect needs WebGL 2.</p>';}
+gl&&gl.getExtension('EXT_color_buffer_float');gl&&gl.getExtension('EXT_color_buffer_half_float');
+let W=0,H=0,NX=0,NY=0,DPR=1;
+const VS=`#version 300 es
+in vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}`;
+const COMMON=`#version 300 es
+precision highp float;in vec2 uv;uniform vec2 uN;
+// card collider: rounded rect in sim uv space (0-1, y up), aspect corrected
+uniform vec4 uCard;uniform float uRot,uAsp;
+// three gushing jets on each side, at different heights, pulsing a little
+uniform float uT;
+float h1(float x){return fract(sin(x*127.1)*43758.5453);}
+float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h1(i),h1(i+1.),f);}
+// every point of the border gushes: strength and pulse speed change along the edge (side 0 left, 1 right, 2 bottom, 3 top)
+uniform float uSurge;
+float jets(float y,float side){float o=side*17.3;float sg=1.+uSurge*pow(n1(uT*.55+side*3.7),3.)*2.;float spd=.8+2.6*n1(y*7.+o+3.);
+  float a=n1(y*23.+o)*.55+n1(y*61.+o+9.)*.3+.15;float p=.55+.45*sin(uT*(2.+spd*3.)+y*40.+o);float b=n1(y*13.-uT*spd+o*2.);
+  return pow(clamp(a*p*(.5+b),0.,1.6),1.3)*1.5*sg;}
+uniform float uRing;
+float sdCard(vec2 q);
+float behind(vec2 q){return uRing<0.?0.:smoothstep(.015,-.015,max(0.,sdCard(q))-uRing);}
+float sdCard(vec2 q){vec2 d=q-uCard.xy;d.x*=uAsp;float c=cos(uRot),s=sin(uRot);d=vec2(c*d.x+s*d.y,-s*d.x+c*d.y);vec2 hs=vec2(uCard.z*uAsp,uCard.w);float r=hs.x*.07;
+  vec2 k=abs(d)-hs+r;return length(max(k,0.))+min(max(k.x,k.y),0.)-r;}
+`;
+const FS_FLUX=COMMON+`
+uniform sampler2D S,F;uniform float dt,g,damp,jet,jetOn,slosh;out vec4 o;
+float eta(vec2 q){vec4 s=texture(S,q);return s.r+s.g;}
+void main(){vec2 px=1./uN;vec4 s=texture(S,uv);float e=s.r+s.g;vec4 f=texture(F,uv);
+  // order: x=left y=right z=down w=up
+  vec4 dh=vec4(e-eta(uv-vec2(px.x,0)),e-eta(uv+vec2(px.x,0)),e-eta(uv-vec2(0,px.y)),e-eta(uv+vec2(0,px.y)));
+  f=max(vec4(0),f*damp+dt*g*dh);
+  // sloshing: the whole body of water is thrown from side to side and up and down, varying across the screen
+  vec2 sf=slosh*vec2(sin(uT*2.3+uv.y*6.)+.5*sin(uT*5.1-uv.y*11.),cos(uT*1.9+uv.x*5.)+.5*sin(uT*4.3+uv.x*9.));
+  f+=dt*vec4(max(0.,-sf.x),max(0.,sf.x),max(0.,-sf.y),max(0.,sf.y))*min(1.,s.r*2.);
+  // walls: nothing leaves the screen
+  if(uv.x<px.x)f.x=0.;if(uv.x>1.-px.x)f.y=0.;if(uv.y<px.y)f.z=0.;if(uv.y>1.-px.y)f.w=0.;
+  // jets: water is pushed hard inward from both side edges, in two bands of the screen height
+  float jl=jets(uv.y,0.)*(1.-behind(uv)),jr=jets(uv.y,1.)*(1.-behind(uv));
+  if(uv.x<4.*px.x)f.y+=jetOn*jet*jl*1.1;if(uv.x>1.-4.*px.x)f.x+=jetOn*jet*jr*1.1;
+  if(uv.y<4.*px.y)f.w+=jetOn*jet*jets(uv.x,2.)*1.1*(1.-behind(uv));if(uv.y>1.-4.*px.y)f.z+=jetOn*jet*jets(uv.x,3.)*1.1*(1.-behind(uv));
+  f*=1.-behind(uv);float k=min(1.,s.r/max(1e-5,(f.x+f.y+f.z+f.w)*dt));o=f*k;}`;
+const FS_DEPTH=COMMON+`
+uniform sampler2D S,F,Vv;uniform float dt,jet,jetOn,cardOn,hc,foamK,uFlat,srcK;uniform vec3 drop;layout(location=0) out vec4 o;layout(location=1) out vec4 ov;
+void main(){vec2 px=1./uN;vec4 s=texture(S,uv);vec4 f=texture(F,uv);
+  vec4 fl=texture(F,uv-vec2(px.x,0)),fr=texture(F,uv+vec2(px.x,0)),fd=texture(F,uv-vec2(0,px.y)),fu=texture(F,uv+vec2(0,px.y));
+  if(uv.x<px.x)fl=vec4(0);if(uv.x>1.-px.x)fr=vec4(0);if(uv.y<px.y)fd=vec4(0);if(uv.y>1.-px.y)fu=vec4(0);
+  float inn=fl.y+fr.x+fd.w+fu.z,out_=f.x+f.y+f.z+f.w;float d0=s.r;float d=max(0.,d0+dt*(inn-out_));
+  // sources at the side edges (the jets bring water in)
+  float jo=jetOn*(1.-behind(uv));if(uv.x<3.*px.x)d+=jo*jets(uv.y,0.)*srcK;if(uv.x>1.-3.*px.x)d+=jo*jets(uv.y,1.)*srcK;
+  if(uv.y<3.*px.y)d+=jo*jets(uv.x,2.)*srcK*.66;if(uv.y>1.-3.*px.y)d+=jo*jets(uv.x,3.)*srcK*.66;
+  // the drop: a dip with a raised lip, once
+  if(drop.z>0.){float r=length((uv-drop.xy)*vec2(uAsp,1.))*uN.y;d=max(0.,d-drop.z*exp(-r*r/18.));}
+  float bh=behind(uv);if(uFlat*bh>0.){float e0=texture(S,uv-vec2(px.x,0)).r+texture(S,uv-vec2(px.x,0)).g,e1=texture(S,uv+vec2(px.x,0)).r+texture(S,uv+vec2(px.x,0)).g,e2=texture(S,uv-vec2(0,px.y)).r+texture(S,uv-vec2(0,px.y)).g,e3=texture(S,uv+vec2(0,px.y)).r+texture(S,uv+vec2(0,px.y)).g;
+    d=max(0.,mix(d,.25*(e0+e1+e2+e3)-s.g,uFlat*bh));}
+  float b=cardOn*hc*(1.-smoothstep(-.5/uN.y,.5/uN.y,sdCard(uv)));
+  // velocity from the fluxes
+  float da=max(.02,.5*(d0+d));vec2 vel=vec2(fl.y-f.x+f.y-fr.x,fd.w-f.z+f.w-fu.z)*.5/da;
+  vec2 vl=texture(Vv,uv-vec2(px.x,0)).xy,vr=texture(Vv,uv+vec2(px.x,0)).xy,vd=texture(Vv,uv-vec2(0,px.y)).xy,vu=texture(Vv,uv+vec2(0,px.y)).xy;
+  float div=.5*((vr.x-vl.x)+(vu.y-vd.y)),curl=.5*((vr.y-vl.y)-(vu.x-vd.x));
+  float edge=cardOn*exp(-abs(sdCard(uv))*uN.y*.6);
+  float dl=texture(S,uv-vec2(px.x,0)).r,dr=texture(S,uv+vec2(px.x,0)).r,dd2=texture(S,uv-vec2(0,px.y)).r,du=texture(S,uv+vec2(0,px.y)).r;float front=length(vec2(dr-dl,du-dd2))*(1.-smoothstep(.15,.6,d));
+  float foam=s.b*mix(.962,.88,bh)+.5*foamK*dt*(max(0.,length(vel)-2.5)*.03+max(0.,-div)*.4+max(0.,abs(curl)-.4)*.04+front*2.5)*smoothstep(.01,.08,d);
+  float wet=max(s.a,step(.015,d)*step(sdCard(uv),0.));
+  o=vec4(d,b,clamp(foam,0.,1.),wet);ov=vec4(vel,div,curl);}`;
+const FS_DRAW=COMMON+`
+#define FC ${P.fc.toFixed(1)}
+#define FJ ${P.fj.toFixed(3)}
+#define DEEP ${(P.deep||1).toFixed(2)}
+
+uniform sampler2D S,Vv,C;uniform vec2 uRes;uniform float t,pool,sink,scl,tilt,calmU,facet,cardOn,crestK;uniform vec3 sig;uniform vec4 dropB;uniform vec3 rip;uniform float flt,rs;out vec4 o;
+// hash, value noise and a cheap simplex-like gradient noise for micro waves
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+vec2 h22(vec2 p){float n=h21(p);return vec2(n,h21(p+n));}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+1.),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
+float vor(vec2 p){vec2 i=floor(p),f=fract(p);float m=8.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 b=vec2(x,y);vec2 r=b+.5+.42*sin(t*1.3+6.28*h22(i+b))-f;m=min(m,dot(r,r));}return sqrt(m);}
+float surf(vec2 q){vec4 s=texture(S,q);return s.r+s.g;}
+// the card and the screen under the water
+vec3 floorCol(vec2 q,float zc,out float onCard){onCard=0.;
+  vec2 d=(q-uCard.xy);d.x*=uAsp;float c=cos(uRot),s=sin(uRot);d=vec2(c*d.x+s*d.y,-s*d.x+c*d.y);d/=scl;d.y/=max(.2,cos(tilt));
+  vec2 hs=vec2(uCard.z*uAsp,uCard.w);vec2 cu=d/hs*.5+.5;float r=hs.x*.07;vec2 k=abs(d)-hs+r;float sd=length(max(k,0.))+min(max(k.x,k.y),0.)-r;
+  // the screen: the app's dark background, a faint grain so refraction can be seen
+  vec2 qa=q*vec2(uAsp,1.);vec3 bg=vec3(.05,.058,.054)*(.85+.3*vn(qa*260.))*(1.-.35*length(q-.5));
+  // the sinking card throws a soft shadow onto the screen below it
+  float sh=smoothstep(.06,-.02,sd-zc*.05)*min(1.,max(0.,zc)*.6);bg*=1.-.55*sh;
+  if(sd<0.){onCard=1.;vec3 cc=texture(C,vec2(cu.x,1.-cu.y)).rgb;return cc;}
+  return bg;}
+void main(){vec2 q=uv;vec2 px=1./uN;vec4 s=texture(S,q);float d=s.r;float wet=s.a;float calm=calmU*behind(q);
+  vec2 vel=texture(Vv,q).xy;float sp=length(vel);
+  // normals from the height field + layered micro waves (strong where the water is rough, gone when it is dead calm)
+  float e=s.r+s.g;vec2 gr1=vec2(surf(q+vec2(px.x,0))-surf(q-vec2(px.x,0)),surf(q+vec2(0,px.y))-surf(q-vec2(0,px.y)))*.5;
+  vec2 gr2=vec2(surf(q+vec2(px.x*1.5,0))-surf(q-vec2(px.x*1.5,0)),surf(q+vec2(0,px.y*1.5))-surf(q-vec2(0,px.y*1.5)))/3.;vec2 gr=mix(gr1,gr2,calm);
+  float wat=smoothstep(.004,.03,d);
+  vec2 wq=q*vec2(uAsp,1.);float rough=(1.-calm)*(.45+min(1.,sp*.35))*wat;
+  vec2 mw=vec2(0);vec2 fq=wq-vel*.004*t;
+  for(int i=0;i<7;i++){float fi=float(i);float an=fi*2.39996+.4;vec2 dir=vec2(cos(an),sin(an));float k=38.*pow(1.38,fi);float w=sqrt(9.81*k)*.55;
+    float ph=dot(dir,fq)*k-t*w+fi*1.7;mw+=dir*cos(ph)*(1.2/pow(1.3,fi));}
+  mw*=.16;mw+=vec2(vn(wq*90.+t*2.)-.5,vn(wq*90.-t*2.+5.)-.5)*.25;
+  vec2 gtot=gr*(2.6+.5*calm)+mw*rough*1.5;
+  // ONE ripple: a single travelling ring from the drop point (height = one smooth crest and trough)
+  float ringCrest=0.;
+  // the drop lands on the floating card: the card is knocked down a hair and ONE ring leaves from its whole edge
+  if(rip.z>0.){float sdc=sdCard(q)*uRes.y;vec2 e2=vec2(.6/uRes.x,0.),e3=vec2(0.,.6/uRes.y);vec2 gd=normalize(vec2(sdCard(q+e2)-sdCard(q-e2),sdCard(q+e3)-sdCard(q-e3))+1e-6);
+    float rr=max(0.,sdc);float c=uRing*uRes.y,w=uRes.y*.03;float sx=(rr-c)/w;
+    float amp=.6*crestK*exp(-rip.z*.25)/sqrt(1.+rr/(uRes.y*.3));float dh=amp*(-2.*sx)*exp(-sx*sx)*step(0.,sdc);gtot+=gd*dh;ringCrest=exp(-sx*sx)*step(0.,sdc)*crestK;}
+  if(facet>.5){vec2 cell=floor(wq*FC+gtot*3.);vec2 j=h22(cell)-.5;gtot=floor(gtot*4.+.5)/4.+j*(FJ*rough+.05*wat);}
+  vec3 N=normalize(vec3(-gtot,1.));vec3 Vd=vec3(0,0,1);vec3 L=normalize(vec3(-.45,.6,.68));
+  // depth over what lies below: the card (thin layer over it, plus how far it has sunk) or the screen (plus the flooded pool)
+  float oc;floorCol(q,sink,oc);float depth=oc>.5?(d+pool)*(1.-.8*rs)+sink*.5:d+pool;
+  // Snell refraction (n 1.33) with an RGB split: the card warps and magnifies under the water
+  vec2 off=clamp(-N.xy*depth*.02,vec2(-.01),vec2(.01))*wat;vec3 col;float o1,o2,o3;
+  col.r=floorCol(q+off*1.06,sink,o1).r;col.g=floorCol(q+off,sink,o2).g;col.b=floorCol(q+off*.94,sink,o3).b;
+  // the wet card: darker, a little richer, glossy
+  float wetc=max(wet,step(.5,o2)*wat);if(o2>.5){col=mix(col,pow(col,vec3(1.18))*.86,wetc*.8);}
+  // caustics: two layers of moving cells, bent by the surface, stronger with depth
+  vec2 cq=wq*7.+N.xy*1.6;float ca=pow(1.-vor(cq),5.)+pow(1.-vor(cq*1.37+vec2(4.1,t*.2)),5.);
+  float cdep=(1.-exp(-depth*2.2))*wat*(1.-.6*calm);col+=col*ca*cdep*.7+vec3(.6,1.,.8)*ca*cdep*.035;
+  // Beer-Lambert: clear when thin, deep green-teal where it pools (Body card palette)
+  vec3 T=exp(-sig*depth*.75*DEEP);vec3 deep=vec3(.03,.15,.13);col=col*mix(vec3(1),T,wat)+deep*(1.-T)*wat;
+  col+=vec3(.16,.36,.3)*min(1.,sp*.06)*wat*(1.-calm)*.35;
+  {float mean=(surf(q+vec2(px.x*6.,0))+surf(q-vec2(px.x*6.,0))+surf(q+vec2(0,px.y*6.))+surf(q-vec2(0,px.y*6.)))*.25;float hr=clamp((e-mean)*5.,-1.,1.)*(1.-calm);col*=1.+hr*.45*wat;}
+  // light through thick backlit crests (turquoise-green)
+  float lap=surf(q+vec2(px.x,0))+surf(q-vec2(px.x,0))+surf(q+vec2(0,px.y))+surf(q-vec2(0,px.y))-4.*e;
+  float crest=clamp(-lap*14.,0.,1.)*smoothstep(.2,1.2,d)*wat;col+=vec3(.12,.62,.45)*crest*pow(max(0.,dot(N,normalize(-L+vec3(0,0,1.2)))),2.)*.55;
+  // Fresnel reflection of a soft studio sky, glints (GGX)
+  vec3 R=reflect(-Vd,N);float fr=.02+.98*pow(1.-max(0.,dot(N,Vd)),5.);
+  vec3 sky=mix(vec3(.04,.07,.06),vec3(.3,.4,.36),smoothstep(-.2,.9,R.y));vec2 bxr=abs(R.xy-vec2(-.22,.34));sky+=vec3(1.,.98,.94)*1.6*smoothstep(.06,.04,max(bxr.x*.7,bxr.y));vec2 b2=abs(R.xy-vec2(.28,.12));sky+=vec3(.8,1.,.92)*.9*smoothstep(.07,.05,max(b2.x,b2.y*1.6));vec2 b3=abs(R.xy-vec2(.05,-.2));sky+=vec3(.7)*.6*smoothstep(.09,.07,max(b3.x*.5,b3.y));
+  col=mix(col,sky,clamp(fr,0.,1.)*wat);
+  vec3 Hh=normalize(L+Vd);float a2=mix(.004,.02,facet);float nh=max(0.,dot(N,Hh));float Dg=a2/(3.1416*pow(nh*nh*(a2-1.)+1.,2.));
+  col+=vec3(1.,.98,.92)*min(3.,Dg*.012)*wat*(.35+.65*(1.-calm*.6));
+  // wet gloss on the card itself where the water has been and is now thin
+  if(o2>.5)col+=vec3(.9)*min(1.5,Dg*.004)*wetc*(1.-wat*.5);
+  // meniscus: the water clings to the card edge in a thin bright, bent line
+  float sd=sdCard(q)*uN.y;float sdp=sd*uRes.y/uN.y;float men=cardOn*wat*exp(-abs(sdp+1.5)*.9)*smoothstep(.0,.25,d);col+=vec3(.75,.95,.85)*men*.1;col*=1.-cardOn*wat*.3*exp(-abs(sdp-3.)*.6);
+  // foam, froth and aerated water: broken up by cells, slightly green-white
+  vec2 vd=sp>1e-3?vel/sp:vec2(1,0);vec2 sq=vec2(dot(wq,vd),dot(wq,vec2(-vd.y,vd.x)));float lace=smoothstep(.08,.32,vor(vec2(sq.x*16.,sq.y*26.)-vec2(t*min(3.,sp*.05),0.)));float lace2=smoothstep(.1,.3,vor(wq*70.+vel*.02));
+  float fm=smoothstep(.22,.7,s.b)*(1.-.75*lace)*(.6+.4*lace2);float bub=smoothstep(.05,.3,vor(wq*55.+vel*.03));
+  float cur=smoothstep(.62,.8,fbm(vec2(sq.x*5.,sq.y*70.)-vec2(t*min(2.,sp*.08),0.)))*min(1.,sp*.05)*wat*(1.-calm);col+=vec3(.55,.75,.68)*cur*.18;
+  float fo=fm*mix(.7,1.,bub)*wat;col=mix(col,vec3(.88,.95,.92),clamp(fo,0.,.9));
+  col+=vec3(.7,.95,.85)*ringCrest*.12;
+  // CL220 floating card: dry-looking art over the water (a thin wet sheen), a dark contact line and a bright meniscus round it
+  if(flt>0.){float o5;vec3 cc=floorCol(q,0.,o5);float sdp2=sdCard(q)*uRes.y;
+    if(o5>.5){cc=mix(cc,pow(cc,vec3(1.12))*.9,.55);cc+=vec3(.9)*min(1.,Dg*.003)*.5;
+      if(rip.z>0.){vec2 dq=(q-rip.xy)*vec2(uAsp,1.)*uRes.y;float bd=length(dq)/(uRes.y*.013);float bead=exp(-bd*bd);float ring=exp(-pow((length(dq)-uRes.y*.03*min(1.,rip.z*6.))/(uRes.y*.006),2.))*exp(-rip.z*2.5);
+        cc=mix(cc,cc*.72,bead*.8+ring*.5);cc+=vec3(1.)*exp(-pow(length(dq-vec2(-.3,.35)*uRes.y*.008)/(uRes.y*.004),2.))*.9*smoothstep(0.,.05,rip.z);}
+      col=mix(col,cc,flt);}
+    else{float cl=exp(-max(0.,sdp2)*.12);col*=1.-.45*cl*flt;col+=vec3(.75,.95,.88)*exp(-pow(sdp2-2.,2.)*.35)*.22*flt;}}
+  // CL193 the falling drop, modelled as real water (Kyle on CL188: "the falling water droplet ... perfectly modelled to water").
+  // Seen from above it is a clear sphere of water: a ball lens that shows the scene under it upside down and shrunk, with a dark
+  // ring near the rim (total internal reflection), Fresnel sky light at the rim, a sharp key highlight and a soft one on the far side,
+  // and on the surface below a soft shadow with a bright caustic where the drop focuses the light. It shivers slightly as it falls.
+  if(dropB.z>0.){float R=dropB.z/844.;vec2 asp=vec2(uAsp,1.);
+    float osc=.055*sin(t*46.)*(1.-dropB.w*.5);vec2 dd=(q-dropB.xy)*asp/R;dd*=vec2(1.+osc,1.-osc);float rr=length(dd);
+    // shadow on the water below: offset by the drop's height, softer when high, a focused bright spot inside it
+    float hgt=1.-dropB.w;vec2 sp=(q-dropB.xy-vec2(-.035,.055)*hgt)*asp/R;float sl=length(sp)/(1.2+hgt*1.6);
+    col*=1.-.3*exp(-sl*sl*1.8)*(.45+.55*dropB.w);col+=vec3(.95,1.,.92)*exp(-sl*sl*14.)*(.12+.3*dropB.w);
+    float edge=1.-smoothstep(.965,1.,rr);
+    if(edge>0.){float nz=sqrt(max(0.,1.-min(rr*rr,1.)));vec3 n2=normalize(vec3(dd,nz*1.15));
+      // ball lens: the image through it is inverted and shrunk, with a little colour split at the edge
+      vec2 ref=dropB.xy-(dd/asp)*R*2.6*(1.-.35*rr*rr);
+      float o4;vec3 rc;rc.r=floorCol(ref+(dd/asp)*R*.04,sink,o4).r;rc.g=floorCol(ref,sink,o4).g;rc.b=floorCol(ref-(dd/asp)*R*.04,sink,o4).b;
+      rc=mix(rc*vec3(.8,.92,.9),col,.4);
+      float F=.02+.98*pow(1.-nz,5.);vec3 sky=vec3(.42,.6,.58);
+      vec3 dcol=mix(rc,sky,F*.6);
+      dcol*=1.-.6*smoothstep(.72,.94,rr)*(1.-smoothstep(.93,.99,rr));  // dark band of total internal reflection
+      dcol+=vec3(.85,1.,.95)*smoothstep(.94,.99,rr)*.18;                  // thin bright rim
+      vec3 Ld=normalize(vec3(-.45,.6,.9));float g1=pow(max(0.,dot(reflect(-vec3(0,0,1),n2),Ld)),180.);
+      float g2=exp(-pow(length(dd-vec2(.38,-.42)),2.)*30.)*.35;           // soft light leaving the far side
+      dcol+=vec3(1.)*g1*2.2+vec3(.9,1.,.95)*g2;
+      col=mix(col,dcol,edge);}}
+  o=vec4(pow(col,vec3(1./1.06)),1.);}`;
+function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
+function prog(fs){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.bindAttribLocation(p,0,'p');gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
+  for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name]=gl.getUniformLocation(p,a.name);}return {p,u};}
+let PF,PD,PR,quad,texC,S=[],F=[],VV=[],fbF=[],fbS=[];
+function tex(w,h){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w,h,0,gl.RGBA,gl.HALF_FLOAT,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;}
+function fb(...ts){const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);ts.forEach((t,i)=>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,gl.TEXTURE_2D,t,0));
+  gl.drawBuffers(ts.map((_,i)=>gl.COLOR_ATTACHMENT0+i));return f;}
+function setup(){DPR=Math.min(1.5,devicePixelRatio||1);W=Math.round(innerWidth*DPR);H=Math.round(innerHeight*DPR);cv.width=W;cv.height=H;
+  NX=110;NY=Math.round(NX*H/W);
+  S=[tex(NX,NY),tex(NX,NY)];F=[tex(NX,NY),tex(NX,NY)];VV=[tex(NX,NY),tex(NX,NY)];
+  fbF=[fb(F[0]),fb(F[1])];fbS=[fb(S[0],VV[0]),fb(S[1],VV[1])];}
+// card layout in screen uv (y up): centred, 72% of the width, 2:3
+function cardRect(){const cw=0.72,chPx=cw*W*1.5,ch=chPx/H;return [0.5,0.5,cw/2,ch/2];}
+// card motion after release: buoyancy, quadratic drag (terminal speed), a flutter that grows with speed
+let wa=0,cz,cvz,crot,ctl,cstep,cur=0,simStep=0,dropDone=false,czR=null,riseK=0;
+function reset(){for(const f of [...fbF,...fbS]){gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}wa=0;cz=0;cvz=0;crot=0;ctl=0;cur=0;simStep=0;dropDone=false;czR=null;riseK=0;}
+const T_R0=()=>T_D1-RISE.dur;
+function flt(tt){return Math.min(1,Math.max(0,(tt-(T_D1-0.08))/0.08));}
+function physics(tt,dt){if(tt<T_REL)return;
+  if(tt>=T_R0()){if(czR===null)czR=cz;const k=Math.min(1,(tt-T_R0())/RISE.dur);const e=k*k*(3-2*k);riseK=e;cz=czR*(1-e);cvz=0;
+    if(tt>=T_D1&&RISE.pop>0){const u=(tt-T_D1)/0.35;cz=u<1?-RISE.pop*Math.sin(Math.PI*Math.min(1,u*1.4))*(1-u):0;}
+    const env=Math.max(0,Math.min(1,(T_D1-tt)/1.4));const ev=env*env*(3-2*env);crot=(0.05*wa*Math.sin(tt*3.1)+0.02*Math.sin(tt*1.3)*wa)*ev;ctl=0.25*wa*Math.sin(tt*2.3+1)*ev;if(tt>=T_D1){crot=0;ctl=0;}return;}const gEff=9.81*(1-1/1.6)*0.06,c=0.9;const floorZ=1.6;
+  cvz+=(gEff-c*cvz*Math.abs(cvz))*dt;if(cz>=floorZ){cvz*=0.6;cz=floorZ;}cz=Math.min(floorZ,cz+cvz*dt);
+  wa+=(Math.min(1,Math.max(0,cvz/0.2))-wa)*Math.min(1,dt*1.1);const fl=wa;const env=Math.max(0,Math.min(1,(T_D1-tt)/1.4));const ev=env*env*(3-2*env);crot=(0.05*fl*Math.sin(tt*3.1)+0.02*Math.sin(tt*1.3)*fl)*ev;ctl=0.25*fl*Math.sin(tt*2.3+1)*ev;if(tt>=T_D1){crot=0;ctl=0;}}
+function stepSim(tt){const jetOn=(tt>T_JET0&&tt<T_JET1)?Math.min(1,(tt-T_JET0)/0.15)*Math.min(1,(T_JET1-tt)/0.15):0;
+  // the instant the drop lands: every flow stops and the surface is pulled flat (dead calm), then only the drop's own ripple moves
+  let damp=1-0.0025;const flat=tt>=T_D1?0.85:0;
+  const sl=(tt>0.6&&tt<T_JET1)?P.slosh*Math.min(1,(tt-0.6)/0.5):0;
+  const cardOn=tt<T_REL?1:0;const r=cardRect();
+  let drop=[0,0,0];if(!dropDone&&tt>=T_D1){dropDone=true;}
+  gl.viewport(0,0,NX,NY);
+  gl.useProgram(PF.p);gl.bindFramebuffer(gl.FRAMEBUFFER,fbF[1-cur]);bindT(PF,'S',S[cur],0);bindT(PF,'F',F[cur],1);
+  com(PF,r);gl.uniform1f(PF.u.dt,DT);gl.uniform1f(PF.u.g,G);gl.uniform1f(PF.u.damp,damp);gl.uniform1f(PF.u.jet,P.jet);gl.uniform1f(PF.u.jetOn,jetOn);gl.uniform1f(PF.u.slosh,sl);
+  gl.drawArrays(gl.TRIANGLES,0,6);
+  gl.useProgram(PD.p);gl.bindFramebuffer(gl.FRAMEBUFFER,fbS[1-cur]);bindT(PD,'S',S[cur],0);bindT(PD,'F',F[1-cur],1);bindT(PD,'Vv',VV[cur],2);
+  com(PD,r);gl.uniform1f(PD.u.dt,DT);gl.uniform1f(PD.u.jet,P.jet);gl.uniform1f(PD.u.jetOn,jetOn);gl.uniform1f(PD.u.cardOn,cardOn);gl.uniform1f(PD.u.hc,HC);gl.uniform1f(PD.u.foamK,P.foam);
+  gl.uniform3f(PD.u.drop,...drop);gl.uniform1f(PD.u.uFlat,flat);gl.uniform1f(PD.u.srcK,0.13*(P.vol||1)*2.45/(T_JET1-T_JET0));gl.drawArrays(gl.TRIANGLES,0,6);
+  // F[1-cur] holds the new flux; swap both
+  cur=1-cur;}
+function bindT(pr,name,t,unit){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(pr.u[name],unit);}
+function ringR(tt){return tt>=T_D1?(tt-T_D1)*RISE.spd:-1;}
+function com(pr,r){gl.uniform1f(pr.u.uRing,ringR(simStep/SPS));if(pr.u.uSurge)gl.uniform1f(pr.u.uSurge,P.surge||0);gl.uniform1f(pr.u.uT,simStep/SPS);gl.uniform2f(pr.u.uN,NX,NY);gl.uniform4f(pr.u.uCard,...r);gl.uniform1f(pr.u.uRot,crot);gl.uniform1f(pr.u.uAsp,W/H);}
+const lerpN=(a,b,k)=>a+(b-a)*k;
+function render(tt){const r=cardRect();gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(PR.p);
+  bindT(PR,'S',S[cur],0);bindT(PR,'Vv',VV[cur],1);bindT(PR,'C',texC,2);com(PR,r);
+  const pool=Math.min(1,Math.max(0,(tt-2.0)/2.0))*0.9,calm=tt>=T_D1?1:0;
+  gl.uniform2f(PR.u.uRes,W,H);gl.uniform1f(PR.u.t,tt);gl.uniform1f(PR.u.pool,pool);gl.uniform1f(PR.u.sink,cz);gl.uniform1f(PR.u.scl,1/(1+cz*0.16));
+  gl.uniform1f(PR.u.tilt,ctl);gl.uniform1f(PR.u.calmU,calm);gl.uniform1f(PR.u.crestK,RISE.crest);gl.uniform1f(PR.u.facet,P.facet);gl.uniform1f(PR.u.cardOn,tt<T_REL?1:0);gl.uniform3f(PR.u.sig,...P.sig);
+  let db=[0,0,0,0];if(tt>T_D0&&tt<T_D1){const k=(tt-T_D0)/(T_D1-T_D0),e=k*k;db=[r[0],r[1]+r[3]*0.38,lerpN(36,11,e),e];}
+  gl.uniform4f(PR.u.dropB,...db);gl.uniform1f(PR.u.flt,flt(tt));gl.uniform1f(PR.u.rs,riseK);if(D===3){const sm=x=>x<=0?0:x>=1?1:x*x*(3-2*x);const zi=sm((tt-(T_D0-0.5))/0.7),zo=sm((tt-(T_D1+0.15))/1.1);const z=1+1.6*zi*(1-zo);const oy=(1-(r[1]+r[3]*0.38))*100;cv.style.transformOrigin=`50% ${oy}%`;cv.style.transform=`scale(${z})`;}gl.uniform3f(PR.u.rip,r[0],r[1]+r[3]*0.38,tt>T_D1?tt-T_D1:0);gl.drawArrays(gl.TRIANGLES,0,6);
+  // the Lengthened partials badge settles in its slot on the sunk card
+  const s=1/(1+cz*0.16),cwPx=r[2]*2*innerWidth*s,chPx=cwPx*1.5,cx=innerWidth/2,cy=innerHeight/2;
+  const bx=cx+(BX/384-0.5)*cwPx,by=cy+(BY/576-0.5)*chPx,bw=BW/384*cwPx;const k=Math.min(1,Math.max(0,(tt-T_BADGE)/0.45));
+  fin.style.cssText=`left:${bx-bw/2}px;top:${by-bw/2}px;width:${bw}px;height:${bw}px;opacity:${k};transform:scale(${0.8+0.2*k})`;}
+window.dbg=()=>{gl.bindFramebuffer(gl.FRAMEBUFFER,fbS[cur]);gl.readBuffer(gl.COLOR_ATTACHMENT0);const b=new Float32Array(NX*NY*4);gl.readPixels(0,0,NX,NY,gl.RGBA,gl.FLOAT,b);
+  let sm=0,mx=0,fo=0,cs=0,cn=0;const r=cardRect();for(let i=0;i<NX*NY;i++){const d=b[i*4];sm+=d;mx=Math.max(mx,d);fo+=b[i*4+2];const x=(i%NX)/NX,y=Math.floor(i/NX)/NY;if(Math.abs(x-r[0])<r[2]&&Math.abs(y-r[1])<r[3]){cs+=d;cn++;}}
+  let wc=0,prof=[];for(let x=0;x<NX;x+=10){let a=0;for(let y=0;y<NY;y++)a+=b[(y*NX+x)*4];prof.push(+(a/NY).toFixed(2));}for(let i=0;i<NX*NY;i++)if(b[i*4]>.03)wc++;
+  return {wet:wc/NX/NY,prof:prof.join(' '),mean:sm/NX/NY,max:mx,foam:fo/NX/NY,onCard:cs/Math.max(1,cn),cz};};
+function advance(tt){const target=Math.floor(tt*SPS);while(simStep<target){const st=simStep/SPS;physics(st,1/SPS);stepSim(st);simStep++;}}
+function init(){PF=prog(FS_FLUX);PD=prog(FS_DEPTH);PR=prog(FS_DRAW);
+  quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  texC=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texC);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+  gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  setup();reset();
+  if(RM||MANUAL){const tt=RM?LOOP-0.5:T0;advance(tt);render(tt);document.body.dataset.ready='1';return;}
+  let t00=performance.now()-T0*1000,loopN=-1;
+  loopN=0;const SA=T_D0-0.3,SB=T_D1,SL=0.25,warp=x=>x<SA?x:x<SA+(SB-SA)/SL?SA+(x-SA)*SL:SB+(x-SA-(SB-SA)/SL);const SA2=T_D1-0.3,SB2=T_D1+2.2,warp2=x=>{const sl=RISE.slow;if(!sl||x<SA2)return x;const end=SA2+(SB2-SA2)/sl;return x<end?SA2+(x-SA2)*sl:SB2+(x-end);};const tick=now=>{const rt=(now-t00)/1000,tt=Math.min(LOOP,D===2?warp(rt):warp2(rt));advance(tt);render(tt);if(tt<LOOP)requestAnimationFrame(tick);};requestAnimationFrame(tick);}
+const img=new Image();img.src=Q.get('a')||'card_fin_LP.webp';img.onload=()=>{try{init();}catch(e){document.body.dataset.err=e.message;console.error(e);}};
+}
+</script></body></html>
