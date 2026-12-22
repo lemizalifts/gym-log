@@ -1,1 +1,0 @@
-On two devices, one no longer undoes the other's tape readings, settings or plan edits, and a plan edit is kept if your sign-in runs out.
