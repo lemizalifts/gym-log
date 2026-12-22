@@ -1,1 +1,0 @@
-Fix: sets saved quickly on a slow signal all reach your sheet (the last one could stay only on the phone).
