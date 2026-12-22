@@ -4,7 +4,7 @@ const fs = require("fs"), path = require("path"); const { open, check } = requir
 const RAW = /\bHTTP \d|\boffline\b|\bauth\b|\(error\)|: error\b|Google did not answer \(/;
 (async () => {
   const src = fs.readFileSync(path.join(__dirname, "..", "..", "..", "app.js"), "utf8");
-  const old = ['(e.msg || e.code || "error")', '"Could not save: "', '"Upload failed ("', '"Drive: HTTP "', '"Drive copy: HTTP "', '"Google did not answer ("', '"No connection."'].filter(s => src.includes(s));
+  const old = ['(e.msg || e.code || "error")', '"Could not save: "', '"Upload failed ("', '"Drive: HTTP "', '"Drive copy: HTTP "', '"Google did not answer ("', '"No connection."', '"Setup stopped: "'].filter(s => src.includes(s));
   check("source: no message is built from a raw error code", !old.length, old);
 
   const h = await open({ now: "2026-12-14T18:00:00", hash: "#plan", token: true }); await h.page.waitForTimeout(700);
@@ -22,6 +22,15 @@ const RAW = /\bHTTP \d|\boffline\b|\bauth\b|\(error\)|: error\b|Google did not a
     await useSharedPlan("https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg/edit"); return shp.msg; })()`);
   check("shared plan: no raw code in any error", Object.values(shared).every(t => !RAW.test(t)), shared);
   check("shared plan: an ended sign-in does not blame the signal", /Sign in again/.test(shared.auth) && !/signal/.test(shared.auth), shared.auth);
+
+  // a browser error (no network on a Drive call) or a code error is never shown as it is
+  const tf = await h.ev(`errSay(new TypeError("Failed to fetch"), "Could not load photos.")`);
+  check("a browser error gets the lead and a next step first", /^Could not load photos\. Try again\b/.test(tf), tf);
+  const drv = await h.ev(`(async () => { const f = window.fetch; window.fetch = () => Promise.reject(new TypeError("Failed to fetch")); try { await gfetch("https://www.googleapis.com/drive/v3/files"); } catch (e) { return e.code; } finally { window.fetch = f; } })()`);
+  check("a Drive call with no network is an offline error", drv === "offline", drv);
+  // the write banner: a Google server fault says so, with no "HTTP 502"
+  const ban = await h.ev(`(() => { queue.push({ range: "Log!H5", values: [["60"]] }); syncBadge({ code: "http", status: 502, msg: "HTTP 502" }); const t = $("banner").innerText; queue.length = 0; return t; })()`);
+  check("write banner: a server fault gives no raw code", /Google did not answer/.test(ban) && !/HTTP/.test(ban), ban);
 
   // a set with no reps says what to enter, as a full sentence
   const msg = await h.page.evaluate(async () => { location.hash = "#train"; await new Promise(z => setTimeout(z, 500));

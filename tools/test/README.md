@@ -38,6 +38,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | sleep-hold | rule R6: a week of short sleep or 2 weeks of raised stress holds the load |
 | pain-actions | rule R11: pain 3 to 5 offers a lower load, 6+ stops the lift and offers a swap |
 | feel-ill | rule R10: "I feel ill" on Today, effort cap or pause, steps back in, ill days leave the baselines |
+| text-errors | error messages give a plain reason and a next step: no raw "offline", "auth" or "HTTP 500", advice that fits the error, input checks as full sentences |
 | gyms-tab | gyms kept in a Gyms tab of the sheet, Me > Gyms, location turned on again after a no |
 | xlsx-history | Excel files: Me › Import reads .xlsx tabs (dates, shared text, a title row above the headers); the setup picker can select every type Google Sheets imports and has an Upload tab |
 | plan-tab-import | a plan tab with Day, Exercise, Sets and "Sets x Reps" columns: sets and reps kept, a swap list under the plan is not read as days, each lift goes to the right muscle; a plan file in Me › Import opens the plan review, Start / week N = first loads, swap list = Swap options, (SS B) pairs = supersets, a written-out week = training days |

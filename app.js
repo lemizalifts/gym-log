@@ -146,7 +146,7 @@ async function api(method, path, body, ms) {
    "HTTP 500". A message the app wrote itself (code "plan", or a msg with no code) is shown as it is. */
 function errSay(e, lead) {
   const c = e && e.code, s = e && e.status, m = String(e && (e.msg || e.message) || "").replace(/\.$/, "");
-  if (m && (c === "plan" || !c)) return m + ".";
+  if (m && (c === "plan" || !c && !(e instanceof Error))) return m + ".";   // a browser or code error ("Failed to fetch") is not shown as is
   return (lead ? lead + " " : "") + (c === "offline" ? "No signal. Try again when you are online."
     : c === "auth" ? "Your Google sign-in has ended. Sign in again, then try again."
     : s === 403 || s === 404 ? "This Google account cannot open the file. Check that you are signed in with the account that owns it, then try again."
@@ -284,7 +284,7 @@ function syncBadge(err) {
   } else if (err?.code === "offline") {
     b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s are" : " is"} waiting for a signal.</b> They save when you are back online.<br><button type="button" data-act="flush">Try now</button></div>`;
   } else if (err) {
-    b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> Google Sheets refused ${n > 1 ? "them" : "it"}${err.msg ? ` ("${esc(String(err.msg).replace(/\.$/, ""))}")` : ""}. Try again. If it fails again, skip the change and enter it again.<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`;
+    b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${err.status >= 500 ? "Google did not answer. Try again in a few minutes." : `Google Sheets refused ${n > 1 ? "them" : "it"}${err.msg && !/^HTTP \d+$/.test(err.msg) ? ` ("${esc(String(err.msg).replace(/\.$/, ""))}")` : ""}. Try again. If it fails again, skip the change and enter it again.`}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`;
   }
 }
 addEventListener("online", () => flush());
@@ -9077,7 +9077,7 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ac
 async function gfetch(url, opt = {}) {
   if (PRACTICE && opt.method && opt.method !== "GET") return new Response("{}");
   const t = token(20); if (!t) throw { code: "auth" };
-  const r = await fetch(url, { ...opt, headers: { Authorization: "Bearer " + t, ...(opt.headers || {}) } });
+  let r; try { r = await fetch(url, { ...opt, headers: { Authorization: "Bearer " + t, ...(opt.headers || {}) } }); } catch (_) { throw { code: "offline" }; }
   if (r.status === 401 || r.status === 403) throw { code: "auth" };
   if (!r.ok) throw { code: "http", status: r.status };
   return r;
@@ -9317,7 +9317,7 @@ async function backupSheet(now) { if (CV()) return;   // SC19: no backup while a
 function bakLine() {
   const t = bakStamp(), err = ls.get("gl.bakErr");
   const when = t ? `The last copy is from ${esc(new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}.` : "There is no copy yet.";
-  return when + (err && err.at > t ? ` The last try did not work. ${esc(err.msg)}` : "");
+  return when + (err && err.at > t ? ` The last try did not work.${/HTTP \d/.test(err.msg) ? "" : " " + esc(err.msg)}` : "");
 }
 /* ================= BS6: Google Picker + drive.file =================
    The app asks only for drive.file: it can open the files a person picked in Google's own file window, and the files
@@ -9476,7 +9476,7 @@ async function setupSheet(from) {
   } catch (e) {
     if (e && e.code === "auth") { signIn(false); return false; }
     if (!settings.sheetId) { showSheetSetup(e && e.status === 404 ? "Could not find that sheet. Check the link, and that you are signed in with the account that owns it." : e && e.code === "offline" ? "No signal. Try again when you are online." : errSay(e, "Could not open that sheet.")); return false; }
-    setupSay(e && e.code === "offline" ? "No signal. Setup finishes the next time you open the app online." : "Setup stopped: " + ((e && (e.msg || e.message)) || "error") + ".", true);
+    setupSay(e && e.code === "offline" ? "No signal. Setup finishes the next time you open the app online." : errSay(e, "Setup stopped."), true);
     return false;
   }
 }
