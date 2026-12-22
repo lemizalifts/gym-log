@@ -6224,7 +6224,9 @@ document.addEventListener("click", async ev => {
     backupSheet(true).then(r => { if (l) l.innerHTML = r === "skip" ? "The app cannot make a copy now. Sign in and try again." : bakLine(); }, () => { if (l) l.innerHTML = bakLine(); }).finally(() => { b.disabled = false; }); return; }
   if (act === "shpshare") { sharePlan(); return; }
   if (act === "shpuse") { useSharedPlan(($("shpLink") || {}).value); return; }
-  if (act === "deleteall") { deleteAll(); return; }
+  if (act === "deleteall") {   // T21: more taps while it deletes do not ask again
+    if (deleteAll.busy) return; deleteAll.busy = true;   // not on the button: a redraw makes a new button
+    try { await deleteAll(); } finally { deleteAll.busy = false; } return; }
   if (act === "appupdate") { location.reload(); return; }
   if (act === "phonelay") { ls.set("gl.phonelay", b.dataset.v === "1"); const was = DSK; dskSet(); if (DSK === was) render(); return; }
   if (act === "flush") return flush();
@@ -6313,13 +6315,13 @@ document.addEventListener("click", async ev => {
   if (act === "acceptall") {
     const data = [], r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []);
     for (const [k, [, sug, dec]] of reviewGroups().entries()) { const sv = String(sugOf(pWeek, k)).toUpperCase(), o = ["ADD","HOLD","CUT","DELOAD"].find(z => sv.startsWith(z)); if (!o) continue; while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); }
-    render(); document.querySelectorAll("#view .dec button.on").forEach((z, n) => decStamp(z, n * 90)); if (data.length && await enqueue(data)) refresh(false); return;
+    render(); document.querySelectorAll("#view .dec button.on").forEach((z, n) => decStamp(z, n * 90)); if (data.length) ls.set("gl.cache", D); if (data.length && await enqueue(data)) refresh(false); return;
   }
   const dc = b.closest(".dec[data-dec]");
   if (dc) {
     const was = b.classList.contains("on"), v = was ? "" : b.dataset.v;
     dc.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === b && !was)); if (!was) decStamp(b, 0);
-    const r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []); while (rowv.length <= colIdx(dc.dataset.dec)) rowv.push(""); rowv[colIdx(dc.dataset.dec)] = v;
+    const r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []); while (rowv.length <= colIdx(dc.dataset.dec)) rowv.push(""); rowv[colIdx(dc.dataset.dec)] = v; ls.set("gl.cache", D);   // on the phone too: a reload with no signal showed no choice
     if (await enqueue([{ range: `'Weekly Review'!${dc.dataset.dec}${r}`, values: [[v]] }])) refresh(false);
     return;
   }
@@ -7129,7 +7131,7 @@ document.addEventListener("change", async ev => {
     saveSettings(); if (el.dataset.set === "sheetId") refresh(true); if (el.dataset.set === "dob") { nutriApply(); render(); return; } if (el.dataset.set === "height" && nutriApply()) render(); return; }
   if (el.dataset.act === "bwnow") { const v = bwFromIn(el.value); if (v == null || v < BW_KG[0] || v > BW_KG[1]) { if (el.value.trim()) nope(el); return; } setTodayWeight(v); if (nutriApply()) render(); return; }
   if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; const se = startDateErr(el.value); if (se) { flash(el.closest(".f") || el, se); el.value = tgt("Week 1 start"); return; } D.targets[r - 1][1] = el.value; digest(); if (await enqueue([{ range: `Targets!B${r}`, values: [[el.value]] }])) refresh(false); return; }
-  if (el.dataset.act === "rnote") { const r = WR0 + pWeek, v = textSafe(el.value.trim()), rowv = D.review[pWeek] || (D.review[pWeek] = []); while (rowv.length <= colIdx("BP")) rowv.push(""); rowv[colIdx("BP")] = v; enqueue([{ range: `'Weekly Review'!BP${r}`, values: [[v]] }]); return; }   // phone copy too, or a redraw showed the note as gone
+  if (el.dataset.act === "rnote") { const r = WR0 + pWeek, v = textSafe(el.value.trim()), rowv = D.review[pWeek] || (D.review[pWeek] = []); while (rowv.length <= colIdx("BP")) rowv.push(""); rowv[colIdx("BP")] = v; ls.set("gl.cache", D); enqueue([{ range: `'Weekly Review'!BP${r}`, values: [[v]] }]); return; }   // phone copy too, or a redraw showed the note as gone
   // train
   const cardEl = el.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i];
@@ -11416,7 +11418,8 @@ document.addEventListener("click", async ev => {
     const tk = $("cdTalk"); if (c.parentElement.dataset.cd === "e" && tk && tk.textContent !== MO_TALK[cdForm.e]) { tk.textContent = MO_TALK[cdForm.e]; if (!reduceMotion && tk.animate) tk.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 250, easing: "ease-out" }); }
     return; }
   const del = ev.target.closest("[data-cddel]");
-  if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r) return; D.cardio[k] = Array(11).fill(""); ls.set("gl.cache", D); enqueue([{ range: `Cardio!A${k + 2}:K${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
+  if (del) { const k = +del.dataset.cddel, r = D.cardio[k]; if (!r || Date.now() - (render.cdDel || 0) < 600) return; render.cdDel = Date.now();   // T21: the next row moves under the finger, so a double tap deleted two sessions
+    D.cardio[k] = Array(11).fill(""); ls.set("gl.cache", D); enqueue([{ range: `Cardio!A${k + 2}:K${k + 2}`, values: [D.cardio[k]] }]); render(); return; }
   const b = ev.target.closest("[data-act=cdsteps],[data-act=cdsave]"); if (!b) return;
   if (b.dataset.act === "cdsteps") {
     const gT = $("cdGoal").value.trim(), g = stepsIn(gT), sT = $("cdSteps").value.trim(), sv = sT === "" ? "" : stepsIn(sT);
