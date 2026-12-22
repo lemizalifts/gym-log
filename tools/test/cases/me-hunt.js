@@ -6,23 +6,8 @@ const set = (h, sel, val) => h.page.evaluate(([sel, val]) => { const el = docume
 const fbOpen = h => h.page.evaluate(() => document.querySelector("[data-act=feedback]").click()).then(() => h.page.waitForTimeout(150));
 const fbType = (h, t) => h.page.evaluate(t => { const b = document.getElementById("fbtext"); b.value = t; b.dispatchEvent(new Event("input", { bubbles: true })); }, t);
 const fbRows = h => h.writes.map(w => { try { return JSON.parse(w).values || []; } catch (_) { return []; } }).flat().filter(r => r && r.length === 5);
-const KG = 80;
 (async () => {
-  /* 1. Height: feet and inches, metres and text gave wild calorie and protein targets that went to the sheet. */
-  for (const [inp, want] of [["5'11", 180], ["5ft 11in", 180], ["6 ft", 183], ["1.80", 180], ["180cm", 180], ["999999", null], ["-180", null], ["1e9", null], ["about 180", null]]) {
-    const h = await open({ hash: "#me/profile", settings: { nutri: "auto", gender: "male", goals: ["muscle"], height: "178" } });
-    await set(h, "#pW", String(KG)); await set(h, "#pH", inp); await h.page.waitForTimeout(200);
-    const r = await h.ev(`({ h: settings.height, n: nutriPlan(), ls: JSON.parse(localStorage.getItem("gl.settings")).height, box: document.getElementById("pH").value, msg: (document.getElementById("pH").closest(".f").querySelector(".fx") || {}).textContent || "" })`);
-    const ok = want ? r.h === String(want) && r.ls === String(want) && r.n && r.n.kcal > 1500 && r.n.kcal < 4500 && r.n.prot > 100 : r.h === "178" && r.ls === "178" && /cm/.test(r.msg) && r.n.kcal > 1500 && r.n.kcal < 4500;
-    check(`height "${inp}" -> ${want ? want + " cm" : "refused, old 178 kept, message shown"}`, ok, { h: r.h, kcal: r.n && r.n.kcal, prot: r.n && r.n.prot, msg: r.msg });
-    await h.browser.close();
-  }
-  { // an old phone that saved "5'11" before this fix: the targets ignore it instead of planning 5000+ kcal
-    const h = await open({ hash: "#me/targets", settings: { nutri: "auto", gender: "male", goals: ["muscle"], height: "999999" } });
-    await h.ev(`setTodayWeight(${KG})`);
-    check("a bad stored height gives no calorie plan", (await h.ev("nutriPlan()")) === null);
-    await h.browser.close();
-  }
+  /* 1. Height is checked by nutrition-inputs.js (PR 386), so it is not tested twice here. */
   /* 2. Feedback Send: 10 fast taps sent 10 rows to the sheet and 10 notes to the form. */
   { const h = await open({ hash: "#today", token: true }); await fbOpen(h);
     await fbType(h, "rage tap note");
@@ -87,7 +72,7 @@ const KG = 80;
   for (const [inp, ini] of [["A".repeat(1 << 20), "A"], ["\u202Eevil\u202C Bob", "EB"], ["   \u200B  ", "M"], ["👨‍👩‍👧‍👦 Kyle", "👨‍👩‍👧‍👦K"], ["Z̸̢̛̛̝͍̺̟̗̬͍̗͓̹̥̟͖̤͓̥̝̫̼̏̓̈́ Smith", "Z̸̢S"]]) {
     const h = await open({ hash: "#me/profile" }); await set(h, "#pName", inp); await h.page.waitForTimeout(100);
     const r = await h.ev(`({ n: settings.name, ls: JSON.parse(localStorage.getItem("gl.settings")).name, i: initials() })`);
-    check(`name ${JSON.stringify(inp.slice(0, 12))}${inp.length > 12 ? "…" : ""} is cleaned and the avatar reads "${ini}"`, r.n.length <= 60 && r.ls === r.n && !/[\u200B\u202A-\u202E\u2066-\u2069]/.test(r.n) && [...r.n].filter(c => /\p{M}/u.test(c)).length <= 40 && r.i === ini, { len: r.n.length, i: r.i });
+    check(`name ${JSON.stringify(inp.slice(0, 12))}${inp.length > 12 ? "…" : ""} is cleaned and the avatar reads "${ini}"`, r.n.length <= 60 && (r.ls || "") === r.n && !/[\u200B\u202A-\u202E\u2066-\u2069]/.test(r.n) && [...r.n].filter(c => /\p{M}/u.test(c)).length <= 40 && r.i === ini, { len: r.n.length, i: r.i });
     await h.browser.close();
   }
   /* 9. Sheet ID: a pasted sheet link or garbage was saved as the ID, so every read and write went to a sheet that does not exist. */
@@ -120,8 +105,11 @@ const KG = 80;
   /* 12. History import: impossible sets (29 Feb 2026, 1969, a future year, reps 2147483648, reps -8, weight 1e9) went into History. */
   { const h = await open({ hash: "#me/import" });
     const csv = 'Date,Workout Name,Exercise Name,Set Order,Weight,Reps,Notes\n2026-12-15 10:00:00,W1,Bench Press,1,80,8,\n2026-02-29 10:00:00,W1,Bench Press,1,80,8,\n1969-12-31 10:00:00,W1,Bench Press,1,80,8,\n2039-01-20 10:00:00,W1,Bench Press,1,80,8,\n2026-12-14 10:00:00,W1,Bench Press,1,80,2147483648,\n2026-12-14 10:00:00,W1,Bench Press,2,80,-8,\n2026-12-14 10:00:00,W1,Bench Press,3,1e9,8,\n';
+    const csv2 = 'Date,Exercise,Weight,Reps,RPE\n2026-12-15,Squat,100,5,8/10\n';
     const r = await h.ev(`histClean(histRows(${JSON.stringify(csv)}, "kg").rows)`).catch(e => ({ err: String(e) }));
     check("history import keeps the real set and drops 6 impossible ones", r.rows && r.rows.length === 1 && r.rows[0][0] === "2026-12-15" && r.dropped === 6, r);
+    const r2 = await h.ev(`histClean(histRows(${JSON.stringify(csv2)}, "kg").rows)`);
+    check("review: an RPE written as 8/10 is blanked and the set is kept", r2.rows.length === 1 && r2.rows[0][9] === "", r2);
     await h.browser.close(); }
   /* 13. Wearable zip bomb: a 300 MB file packed in a small zip was unpacked in full on the phone. */
   { const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gnbomb-")), z = path.join(dir, "bomb.zip");
@@ -132,19 +120,11 @@ const KG = 80;
     const mem = await h.page.evaluate(() => performance.memory ? performance.memory.usedJSHeapSize : 0);
     check("a zip that unpacks to 300 MB is refused before it is unpacked", /too big/i.test(st) && mem < 150e6, { st, mb: Math.round(mem / 1e6) });
     await h.browser.close(); fs.rmSync(dir, { recursive: true, force: true }); }
-  /* 14. Birth date out of range was put back with no word; Week 1 start took a Wednesday and the year 1969. */
+  /* 14. Birth date out of range was put back with no word. (Week 1 start is checked by PR 385's test.) */
   for (const [inp, re] of [["2030-01-01", /future/], ["2016-01-01", /13/], ["1800-01-01", /year/]]) {
     const h = await open({ hash: "#me/profile", now: "2026-12-22T10:00:00" }); await set(h, "#pAge", inp); await h.page.waitForTimeout(100);
     const msg = await h.page.evaluate(() => (document.getElementById("pAge").closest(".f").querySelector(".fx") || {}).textContent || "");
     check(`birth date ${inp} is refused with a reason`, re.test(msg) && !(await h.ev("settings.dob")), msg);
-    await h.browser.close();
-  }
-  for (const [inp, want] of [["2026-12-16", "2026-12-14"], ["1969-12-31", null], ["0001-01-01", null]]) {
-    const h = await open({ hash: "#me/targets", token: true, now: "2026-12-22T10:00:00" }); const old = await h.ev(`tgt("Week 1 start")`);
-    await set(h, "#pStart", inp); await h.page.waitForTimeout(300);
-    const r = await h.ev(`({ v: tgt("Week 1 start"), msg: (document.getElementById("pStart").closest(".f").querySelector(".fx") || {}).textContent || "" })`);
-    const sent = h.writes.filter(w => /Week|Targets/.test(w) || /"values":\[\["\d{4}-/.test(w)).join(" ");
-    check(`Week 1 start ${inp} -> ${want || "refused"}`, want ? r.v === want && sent.includes(want) && !sent.includes(inp) : r.v === old && !sent.includes(inp) && r.msg.length > 5, { r, sent: sent.slice(0, 120) });
     await h.browser.close();
   }
   /* 15. Settings search: a question typed as a sentence found nothing. */
@@ -159,5 +139,49 @@ const KG = 80;
     await h.page.evaluate(() => { const c = [...document.querySelectorAll('[data-act=theme], .chips button')].filter(b => /^(Light|Dark)$/.test(b.textContent.trim())); for (let i = 0; i < 6; i++) c[i % 2].click(); });
     await h.page.waitForTimeout(800);
     check("Light and Dark tapped 6 times fast throw no error", h.errs.length === 0, h.errs);
+    await h.browser.close(); }
+  /* Review findings (hq:review, 22 Dec). */
+  { // a load typed as "1e20" (now read as 1e20, not 120) must not loop for ever over plates
+    const h = await open({ hash: "#me" });
+    const t0 = Date.now(), r = await h.ev(`(() => { const x = rows.find(y => machOf(mk(y)).bar != null) || rows[0]; machOf(mk(x)).bar = machOf(mk(x)).bar ?? 20; return platesLine(x, num("1e20")); })()`);
+    check("review: a load of 1e20 draws no plate line and returns at once", r === "" && Date.now() - t0 < 3000, { ms: Date.now() - t0 });
+    await h.browser.close(); }
+  { // Send while the mic still listens: the last speech result must not bring the note back as a draft
+    const h = await open({ hash: "#today", token: true });
+    await h.page.evaluate(() => { class SR { constructor() { window.__sr = this; } start() {} stop() { const r = this.onresult; setTimeout(() => { r && r({ resultIndex: 0, results: [Object.assign([{ transcript: "late words" }], { isFinal: true })] }); this.onend && this.onend(); }, 5); } } window.SpeechRecognition = SR; });
+    await fbOpen(h); await h.page.evaluate(() => document.querySelector("[data-a=fbmic]").click());
+    await h.page.evaluate(() => window.__sr.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: "the timer froze" }], { isFinal: true })] }));
+    await h.page.evaluate(() => document.querySelector("[data-act=fbsend]").click()); await h.page.waitForTimeout(1200); await fbOpen(h);
+    const v = await h.page.evaluate(() => document.getElementById("fbtext").value);
+    check("review: a note sent while the mic listens is not kept as a draft", v === "" && fbRows(h).filter(r => /timer froze/.test(r[4])).length === 1, { v, n: fbRows(h).length });
+    await h.browser.close(); }
+  { // a hung send ends after 15 s, so a later note is not stuck behind it
+    const h = await open({ hash: "#today", token: true }); h.state.mode = "hang";
+    await h.ev(`sendFeedback(["t", "v", "w", "k", "n1"]); 1`); await h.page.waitForTimeout(300); h.state.mode = "ok";
+    await h.page.waitForTimeout(16000); await h.ev(`sendFeedback(["t", "v", "w", "k", "n2"]).then(ok => window.__ok = ok); 1`); await h.page.waitForTimeout(800);
+    const r = await h.ev(`({ ok: window.__ok, q: ls.get("gl.fbq", []).length })`);
+    check("review: after a hung send, the next note and the waiting one both send", r.ok === true && r.q === 0 && fbRows(h).map(x => x[4]).join() === "n1,n2", { r, rows: fbRows(h).map(x => x[4]) });
+    await h.browser.close(); }
+  { // coach view sends nothing, so it must not empty the queue and say "sent"
+    const h = await open({ hash: "#today", token: true, ls: { "gl.cview": "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdEFGH" } });
+    const r = await h.ev(`sendFeedback(["t", "v", "w", "k", "coach note"]).then(ok => ({ ok, q: ls.get("gl.fbq", []).length }))`);
+    check("review: in coach view a note stays queued", r.ok === false && r.q === 1, r);
+    await h.browser.close(); }
+  { // a new sheet ID while changes for the old sheet still wait: they must not land in the new sheet
+    const h = await open({ hash: "#me/app", token: true, settings: { sheetId: "1OldOldOldOldOldOldOldOldOldOldOldOldOldOldO" } }); h.state.mode = "offline";
+    const urls = []; h.page.on("request", q => { if (/sheets\.googleapis/.test(q.url()) && q.method() !== "GET") urls.push(q.url()); });
+    let asked = ""; h.page.on("dialog", d => { asked = d.message(); d.dismiss(); });
+    await h.ev(`enqueue([{ range: "Daily!B5", values: [["old sheet value"]] }]); 1`); await h.page.waitForTimeout(300); h.state.mode = "offline";
+    await set(h, "#pSheet", "https://docs.google.com/spreadsheets/d/1NewNewNewNewNewNewNewNewNewNewNewNewNewNewN/edit"); await h.page.waitForTimeout(600);
+    h.state.mode = "ok"; await h.ev(`flush().catch(() => 0)`); await h.page.waitForTimeout(400);
+    const r = await h.ev(`({ s: settings.sheetId, q: queue.length })`);
+    check("review: changes waiting for the old sheet are never written into a new sheet", /not in your old sheet/.test(asked) && r.s.startsWith("1Old") && !urls.some(u => /1New/.test(u)), { asked, r, urls });
+    await h.browser.close(); }
+  { // CSV: leading spaces before = and a name-less header
+    const h = await open({ hash: "#me", settings: { name: "" }, ls: { "gl.email": "" } });
+    const c = await h.ev(`[csvCell(" =1+1"), csvCell("\\u00a0=1+1"), csvCell("-5"), csvCell("8")]`);
+    check("review: a formula after leading spaces is kept as text in CSV", c[0].startsWith("'") && c[1].startsWith("'") && c[2] === "-5" && c[3] === "8", c);
+    const sub = await h.page.evaluate(() => document.querySelector("#top .sub").textContent);
+    check("PC hunter: with no name, the Me header has no leading dot", !/^\s*·/.test(sub), sub);
     await h.browser.close(); }
 })();
