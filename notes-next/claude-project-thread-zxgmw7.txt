@@ -1,0 +1,1 @@
+Error messages now say what went wrong and what to do next, in plain sentences.

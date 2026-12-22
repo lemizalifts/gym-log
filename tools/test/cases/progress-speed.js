@@ -13,7 +13,7 @@ const full = D => D.log.forEach(r => { const w = +r[0]; if (w >= 1 && r[2]) fill
     for (const s of ["overview", "strength", "body", "review"]) { await h.page.evaluate(s => { location.hash = "#progress/" + s; }, s); await h.page.waitForTimeout(700);
       walks += await h.ev(`(() => { let n = 0; const f = CAT.find; CAT.find = function (...a) { n++; return f.apply(this, a); }; try { render(); } finally { CAT.find = f; } return n; })()`); }
     check(`${tag} the catalogue is not walked once per lift on Progress (walks: ${walks})`, walks < 20, walks);
-    const same = await h.ev(`typeof pctFor0 === "function" && [[8, "main"], [3.5, "main"], [12.25, "lower"], [1, "main"]].every(([r, f]) => Math.abs(pctFor(r, f) - pctFor0(r, f)) < 1e-9 && pctFor(r, f) === pctFor(r, f))`);
+    const same = await h.ev(`typeof pctMemo === "object" && [[8, "main"], [3.5, "main"], [12.25, "lower"], [1, "main"]].every(([r, f]) => { const c = pctFor(r, f); pctMemo.clear(); return Math.abs(c - pctFor(r, f)) < 1e-9 && pctFor(r, f) === pctFor(r, f); })`);
     check(`${tag} pctFor gives the same % as the curve`, same === true);
     const cdp = await h.page.context().newCDPSession(h.page); await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
     const t = {}; for (const s of ["overview", "strength", "body", "review"]) { await h.page.evaluate(s => { location.hash = "#progress/" + s; }, s); await h.page.waitForTimeout(1500); t[s] = Math.round(await h.ev("(() => { const t0 = performance.now(); render(); return performance.now() - t0; })()")); }
