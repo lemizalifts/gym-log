@@ -412,7 +412,7 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 .dayrow.rest b{color:var(--mut);font-weight:400}
 .dayrow.today{background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card));border-radius:6px}
 /* PN12: today's row in the plan glows like a lit window */
-.dayrow.today{position:relative;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--orange,#FF5A1F) 45%,transparent)}.dayrow.today::before,.dayrow.today::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;animation:dayLit 2.8s ease-in-out infinite alternate}.dayrow.today::before{box-shadow:0 0 16px color-mix(in srgb,#FFB347 50%,transparent);--o0:1;--o1:0}.dayrow.today::after{box-shadow:0 0 26px color-mix(in srgb,#FFB347 72%,transparent);opacity:0;--o0:0;--o1:1}
+.dayrow.today{position:relative;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--orange,#FF5A1F) 45%,transparent)}.plist{isolation:isolate}.dayrow.today::before,.dayrow.today::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;animation:dayLit 2.8s ease-in-out infinite alternate}.dayrow.today::before{box-shadow:0 0 16px color-mix(in srgb,#FFB347 50%,transparent);--o0:1;--o1:0}.dayrow.today::after{box-shadow:0 0 26px color-mix(in srgb,#FFB347 72%,transparent);opacity:0;--o0:0;--o1:1}
 @keyframes dayLit{from{opacity:var(--o0)}to{opacity:var(--o1)}}
 /* Kyle 20 Dec: the glow made today's Rest row look like a button; a rest day today stays a plain row with a Today tag */
 .dayrow.rest.today{background:none;box-shadow:none;animation:none;border-radius:0}.dayrow.rest.today::before,.dayrow.rest.today::after{content:none}
