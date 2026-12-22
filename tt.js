@@ -886,6 +886,7 @@ window.GN_TT = A => {
 .tt-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}.tt-list li{display:flex;flex-direction:column;gap:2px}.tt-list span{font-size:13px;color:var(--mut)}
 .tt-bars{--cc:var(--tc)}.tt-bars.w12{grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}.tt-h3{font-size:14px;margin:14px 0 4px}.tt-big{font-size:32px;font-weight:700;margin:6px 0}.tt-big small{font-size:14px;font-weight:500}.tt-bars span.best i{outline:2px solid var(--tc,var(--acc))}
 #tttimer{position:fixed;inset:0;z-index:300;background:var(--bg);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));overflow:auto}
+#tttimer[hidden]{display:none}
 #tttimer[data-k=work],#tttimer[data-k=amrap],#tttimer[data-k=ft],#tttimer[data-k=lad],#tttimer[data-k=chip]{background:color-mix(in srgb,var(--tc,var(--acc)) 26%,var(--bg))}
 .tt-tm{width:100%;max-width:520px;display:flex;flex-direction:column;gap:10px;text-align:center}.tt-tm .tt-big{font-size:clamp(64px,26vw,140px);line-height:1;margin:0}
 .tt-tl{font-size:18px;font-weight:600}.tt-st{font-size:22px;font-weight:600;overflow-wrap:anywhere}.tt-st small{display:block;font-size:15px;font-weight:500}.tt-nx,.tt-sub{font-size:15px;color:var(--mut)}
