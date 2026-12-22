@@ -41,4 +41,6 @@ const coachAt = async wk => {
   check('two sets, 600 then 60: the coach works from 60', c.load >= 60 && c.load <= 66, c);
   c = await coachAt({ 1: [['60', '600']] });
   check('two sets, 60 then 600: the coach works from 60', c.load >= 60 && c.load <= 66, c);
+  c = await coachAt({ 1: [['20', '20', '20', '110', '110']] });
+  check('three light sets then two heavy sets (20, 20, 20, 110, 110) are real: the coach works from 110', c.load >= 105, c);
 })();

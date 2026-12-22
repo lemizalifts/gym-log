@@ -2613,10 +2613,10 @@ const loadTypo = (a, b) => a != null && b != null && b > 0 && a > b * 1.5 && a -
 /* The same for ONE set's own load cell (60 typed as 600): the coach followed it and asked for 622.5 kg. A set load over 5 times
    the middle load of the session's sets, and 20 more, counts at that middle load. A slipped decimal is 10 times, so it is caught;
    a ramp (20, 60, 100) or a top set with light back-off sets (100, 30, 30) is under 5 times and stays as logged. The row load is
-   left out of the middle (it repeats set 1). Not caught: half or more of the sets typed wrong, and loads under about 2.3 kg. */
+   left out of the middle (it repeats set 1). Only ONE such set in a session is a typo: two or more (20, 20, 20, 110, 110) are real heavy sets. Not caught: loads under about 2.3 kg. */
 const cLoad = (p, z) => { const w = sLoad(p, z); if (w == null || assistK(p) || bwLift(p)) return w;
   const all = p.s.filter(v => v.reps !== "").map(v => sLoad(p, v)).filter(v => v > 0).sort((a, b) => a - b), mid = all[Math.floor((all.length - 1) / 2)];
-  return mid > 0 && w > mid * 5 && w - mid >= 20 ? mid : w; };
+  return mid > 0 && w > mid * 5 && w - mid >= 20 && all.filter(v => v > mid * 5).length === 1 ? mid : w; };
 function capOf(p, t, B = 0) {
   const L = num(p.load), K = assistK(p), ew = w => K ? Math.max(0.5, K - w) : w + B;
   const sets = p.s.filter(z => repsOf(z) > 0 && (p._real || !z.v)).map(z => ({ r: repsOf(z), q: effQ(rirOf(z, t)), w: cLoad(p, z) ?? L }));   // 0 reps shows no strength at that load (see missOf)
