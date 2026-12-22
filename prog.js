@@ -314,8 +314,9 @@ const stDd = i => { const d = dateForIndex(i); return d.getDate() + " " + stMon[
 const stAll = () => [...G.hrows, ...G.rows].filter(y => y && y.s && loggedSets(y));   // real rows: one per exercise row, earlier blocks first
 const stHard = y => { const v = num(y.hard); return y.hard !== "" && v != null ? v : hardLocal(y); };
 const stCred = n => (libList().find(e => e.name === n) || catList().find(e => e.name === n) || catOf(n) || {}).cred || [];
-const stTop = y => y.s.reduce((a, z) => { if (z.reps === "" || !(+z.reps >= 1)) return a; const w = sLoad(y, z); if (w == null) return a;
-  const e = (trueLoad(y, w) || 0) * (1 + Math.min(12, +z.reps) / 30); return !a || e > a.e ? { w, r: +z.reps, e } : a; }, null);
+// best set of a row by estimated max; an assisted lift counts less help as more (capOf's rule); a pin or step machine ranks by its own number
+const stTop = y => { const K = G.assistK(y); return y.s.reduce((a, z) => { if (z.reps === "" || !(+z.reps >= 1)) return a; const w = sLoad(y, z); if (w == null) return a;
+  const e = (K ? Math.max(0.5, K - w) : trueLoad(y, w) ?? w) * (1 + Math.min(12, +z.reps) / 30); return !a || e > a.e ? { w, r: +z.reps, e } : a; }, null); };
 // AF39 + AF202: best set ever and best set this year, per lift (and variant); the bests-from date starts new bests
 function yearBest() {
   const yr = today0().getFullYear(), bf = settings.bestFrom, by = new Map();
@@ -324,8 +325,8 @@ function yearBest() {
     if (!o.all || t.e > o.all.e) o.all = Object.assign({ i }, t);
     if (dateForIndex(i).getFullYear() === yr && (!o.yr || t.e > o.yr.e)) o.yr = Object.assign({ i }, t);
     by.set(k, o); }
-  const L = [...by.values()].filter(o => o.yr).sort((a, b) => b.n - a.n), st = t => `<span style="white-space:nowrap">${fmtKg(t.w)} kg × ${t.r}</span><br><span class="sub">${stDd(t.i)}</span>`;
-  const row = o => `<tr><td>${esc(nice(keyOf(o.y)))}${vk(o.y) ? ` <span class="sub">${esc(vk(o.y))}</span>` : ""}</td><td>${st(o.yr)}</td><td>${o.all.e > o.yr.e * 1.005 ? st(o.all) : `<b>This year</b>`}</td></tr>`;
+  const L = [...by.values()].filter(o => o.yr).sort((a, b) => b.n - a.n), st = (t, o) => `<span style="white-space:nowrap">${esc(G.fmtL(G.mk(o.y), t.w))} × ${t.r}</span><br><span class="sub">${stDd(t.i)}</span>`;
+  const row = o => `<tr><td>${esc(nice(keyOf(o.y)))}${vk(o.y) ? ` <span class="sub">${esc(vk(o.y))}</span>` : ""}</td><td>${st(o.yr, o)}</td><td>${o.all.e > o.yr.e * 1.005 ? st(o.all, o) : `<b>This year</b>`}</td></tr>`;
   const head = `<tr><th>Lift</th><th>Best in ${yr}</th><th>Best ever</th></tr>`;
   return `<section class="card stybest"><h2>This year's bests</h2><p class="sub">Your best set of each lift in ${yr}, next to your best ever. Best = the set with the highest estimated max.</p>
     ${L.length ? `<table class="t">${head}${L.slice(0, 8).map(row).join("")}</table>${L.length > 8 ? `<details class="more"><summary>${L.length - 8} more lifts</summary><table class="t">${head}${L.slice(8).map(row).join("")}</table></details>` : ""}` : `<p class="sub">Nothing logged in ${yr} yet.</p>`}
