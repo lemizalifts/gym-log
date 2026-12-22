@@ -16,7 +16,7 @@
         at RIR target + 2 or more adds 2.5% once; a set 2+ reps short, or RIR 0 against a target of 2+, takes 5% off and
         that set is the last one. Default on (5.1, 5.V) only for the Strength type at 1+ years of training on squat, bench
         and deadlift; any other barbell-style lift turns it on from the card after its first set is logged as a strength
-        set (STR). New lifters keep fixed loads (5.4, Recovery 13.2). Switch per lift: settings.boff[plain] = 1 or 0. */
+        set (STR). The default is a coach change, so it starts with the next block (COACH_V 2). New lifters keep fixed loads (5.4, Recovery 13.2). Switch per lift: settings.boff[plain] = 1 or 0. */
 "use strict";
 window.GN_SESS = A => {
   const { $, esc, num, ls } = A, S = () => A.settings;
@@ -111,7 +111,7 @@ window.GN_SESS = A => {
 
   /* ===== AF24: back-off sets from today's top set (Part 5.6) ===== */
   const boOk = x => x.sets >= 2 && A.strOK(x) && !A.isTA(x) && !A.bwLift(x) && !["pin", "num"].includes(A.unitOf(A.mk(x)));
-  const boDef = x => (S().styles || []).includes("power") && A.expLevel() !== "new" && ["squat", "bench", "deadlift"].includes((A.compOf(x.plain) || [])[0]);
+  const boDef = x => A.ruleOn(2) && (S().styles || []).includes("power") && A.expLevel() !== "new" && ["squat", "bench", "deadlift"].includes((A.compOf(x.plain) || [])[0]);
   const boOn = x => { const v = (S().boff || {})[x.plain]; return v != null ? !!v : boDef(x); };
   const qOf = z => z.v === "str" ? 1 : z.rir === "" ? null : +z.rir;
   const e1Of = (x, z) => { const w = A.sLoad(x, z), r = +z.reps, q = qOf(z); return w > 0 && r >= 1 && r <= 10 && q != null && q <= 3 ? A.setE1(w, r, A.effQ(q), A.e1Kind(x.plain), null).e : 0; };
@@ -147,7 +147,9 @@ window.GN_SESS = A => {
     return `<div class="wu sbo act"><b>Back-off sets</b> Today's top set puts your estimated max at ${A.fmtKg(Math.round(b.e1 * 2) / 2)} kg, so do ${b.stop ? "1 more set" : `${b.n} back-off set${b.n > 1 ? "s" : ""}`} of ${b.bR} reps at ${W}, ${b.bQ} reps in reserve.${b.down ? ` The top set was ${b.down}% under your last sessions, so that is one set fewer than planned.` : ""}${b.note ? " " + b.note : ""}
       <span class="sbtn"><button type="button" class="btn sm" data-sess="bouse" data-i="${A.rows.indexOf(x)}" data-w="${b.W}">Use ${esc(W)}</button>${off}</span></div>`;
   }
-  const card = x => boLine(x) + holdLine(x) + restLine(x);
+  // a slip in this file must never stop the Train screen from drawing: each part fails to an empty string
+  const safe = f => x => { try { return f(x); } catch (e) { console.warn(e); return ""; } };
+  const card = safe(x => boLine(x) + holdLine(x) + restLine(x));
 
   document.addEventListener("click", ev => {
     if (G && ev.target.closest("#sglance")) { glanceShut(); return; }
@@ -177,5 +179,5 @@ window.GN_SESS = A => {
 @media (max-width:359px){.sline{font-size:52px}}
 .sx{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;width:48px;height:48px;border-radius:24px;border:2px solid var(--ink);background:transparent;color:var(--ink);font-size:20px}`;
   document.head.append(css);
-  return { card, pill, rest, hold, backoff, holdOpen, glanceOpen };
+  return { card, pill: safe(pill), rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, glanceOpen };
 };

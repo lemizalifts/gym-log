@@ -17,6 +17,9 @@ const card = (h, i) => h.page.evaluate(i => (document.querySelector(`.card[data-
   check('seeded lifts are on today\'s session', sq >= 0 && pk >= 0, [sq, pk]);
 
   // AF24: default on for the Strength type, 1+ years, on squat; set 1 is the top set
+  await h.ev('ls.set("gl.blockRules", { [settings.sheetId + "|" + isoOf(start)]: 1 }); render()');
+  check('AF24 default waits for the next block (COACH_V 2): a block that started earlier has no back-off line', !/Back-off/i.test(await card(h, sq)));
+  await h.ev('ls.del("gl.blockRules"); render()');
   check('AF24 before set 1: says set 1 is the top set', /Set 1 is your top set/.test(await card(h, sq)));
   await logSet(h, sq, 0, 3, 1, 140); await P.waitForTimeout(400);
   const b = JSON.parse(await h.ev(`JSON.stringify(sessApi.backoff(rows[${sq}]))`));
