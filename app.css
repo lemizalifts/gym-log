@@ -278,6 +278,7 @@ details.sec[open]>summary{border-bottom:2px solid var(--line)}
 .btn.alt{background:var(--card);color:var(--ink);border:2px solid var(--line)}
 .save{background:var(--red);color:var(--onred);border:2px solid var(--line);border-radius:6px;box-shadow:2px 2px 0 var(--shadow);font-family:"Barlow Condensed",sans-serif;font-size:19px;text-transform:uppercase}
 .set.saved .save{background:var(--grn);color:var(--ongrn)}
+.set.saved.edited .save{background:var(--red);color:var(--onred);animation:none}
 .set.saved input{border-color:var(--grn)}
 .step,.wk button,.iconbtn{border:2px solid var(--line);border-radius:6px;background:var(--card);box-shadow:2px 2px 0 var(--shadow)}
 .load input,.set input,.f input,.notes input,.notes select{border:2px solid var(--line);border-radius:6px}
@@ -2559,4 +2560,4 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media (max-width:340px){html[data-ts=l] .set>.rir{grid-row:2;grid-column:1/-1;flex-wrap:wrap}html[data-ts=l] .set>.rir button{min-width:30px}html[data-ts=l] .set>.mo-gstc{grid-row:3}}
 .tscroll{overflow-x:auto;max-width:100%}
 /* Pinch zoom is on, so iOS zooms into a box under 16 px when it gets focus and stays zoomed: boxes on touch screens are 16 px. */
-@media (pointer:coarse){.notes select,.sides select,.pedhead select,.pastecard select,.cl-in.t{font-size:16px}}
+@media (pointer:coarse){.notes select,.sides select,.pedhead select,.pastecard select,.cl-in.t,.setupedit .sgrid input,.pastecard textarea{font-size:16px}}

@@ -1,7 +1,7 @@
 // Kyle 20 Dec (setting audit SG1-SG6): each setting changes what it says, and a state that is off does not show.
 // SG1 lb and st body weight (sheet stays kg); SG2 a rest day with cardio planned names the cardio on Today and
 // Train; SG3 the cardio plan uses the person's own step goal; SG5 the state checkers; SG6 wearable patch notes only with a wearable.
-const { open, check } = require("../lib.js"), F = require("../friends.js");
+const { open, check, until } = require("../lib.js"), F = require("../friends.js");
 const txt = `(document.querySelectorAll("details").forEach(d => d.open = true), document.getElementById("view").innerText)`;
 const go = async (h, r, w = 700) => { await h.page.evaluate(r => location.hash = "#" + r, r); await h.page.waitForTimeout(w); return h.ev(txt); };
 (async () => {
@@ -10,7 +10,7 @@ const go = async (h, r, w = 700) => { await h.page.evaluate(r => location.hash =
   await h.page.waitForTimeout(500); await F.onboard(h, { goals: ["fitness", "muscle"], wdays: [0, 2, 4] }); await h.page.waitForTimeout(1200); await F.importPlan(h, 0);
   await h.ev(`(settings.cardioPlan = true, saveSettings(), 1)`);
   await h.page.clock.setFixedTime(new Date("2027-01-05T09:30:00")); await h.ev(`(tDay = null, 1)`);
-  await go(h, "plan/cardio", 1200); let t = await go(h, "today");
+  await go(h, "plan/cardio", 1200); await go(h, "today"); await until(h, `restKind() === "rest-cardio" && /Cardio today/.test(document.getElementById("view").innerText)`); let t = await h.ev(txt);
   check("SG2: rest day with cardio planned: restKind is rest-cardio", await h.ev("restKind()") === "rest-cardio");
   check("SG2: Today names the planned cardio", /Cardio today: [a-z ]+, \d+ min/.test(t), (t.match(/Cardio today[^\n]*/) || [""])[0]);
   check("SG2: no sleeping Z on the Train tab on a cardio day", !(await h.ev(`document.querySelector('#tabs a[data-r="train"]').classList.contains("iced")`)));

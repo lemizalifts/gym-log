@@ -56,7 +56,8 @@ const fs = require('fs'), path = require('path'), { open, check } = require('../
   D.fail = 1; await h.ev('ls.del("gl.bak")'); D.files.forEach(f => f.trashed = true);
   await h.ev('backupSheet(false).catch(() => {})');
   await h.ev('render()'); await h.page.waitForTimeout(200);
-  check('a failed copy says so in Me', /did not work \(Drive copy: HTTP 500\)/.test(await h.page.evaluate(() => document.getElementById('bakLine').innerText)));
+  { const t = await h.page.evaluate(() => document.getElementById('bakLine').innerText);   // text audit 22 Dec: a reason and a next step, not "HTTP 500"
+    check('a failed copy says so in Me, with what to do', /did not work\. Google did not answer\. Try again in a few minutes\./.test(t) && !/HTTP/.test(t), t); }
   // practice mode never copies
   D.fail = 0; await h.ev('PRACTICE = true'); r = await h.ev('backupSheet(true)'); await h.ev('PRACTICE = false');
   check('practice mode makes no copy', r === 'skip' && D.copies === 3, r);

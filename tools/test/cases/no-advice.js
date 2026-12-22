@@ -17,7 +17,7 @@ const READ = `(async () => { const n = nutriApply(); render(); await new Promise
   check("Build muscle, adult: the gain target and the advice stay", r.lo === 0.1 && r.hi === 0.25 && /Target gain/.test(r.line) && r.adv && r.advW.length === 0, r); await h.browser.close();
   // under 18: the loss target main writes, "Take away 150 kcal" on screen, and the same words in the sheet cell
   for (const [name, s, adv, cells] of [["age 16, Lose fat", { goals: ["fatloss"] }, "Take away 150 kcal", null], ["age 16, Lose fat, sheet already holds the app's loss target", { goals: ["fatloss"] }, "Take away 150 kcal", ["-0.42", "-0.3"]], ["age 16, Build muscle, growing fast", { goals: ["muscle"] }, "Take away 150 kcal", null], ["age 16, Get fitter, flat weight", { goals: ["fitness"] }, "Add 150 kcal", null]]) {
-    h = await go(Object.assign({ age: 16, dob: "2010-03-01" }, s), 60, adv, cells); if (cells) await h.ev(`ls.set("gl.rateW", [-0.42, -0.3])`); r = await h.ev(READ);
+    h = await go(Object.assign({ age: 16, dob: "2010-03-01", ageOk: { band: "teen", guardian: true } }, s), 60, adv, cells); if (cells) await h.ev(`ls.set("gl.rateW", [-0.42, -0.3])`); r = await h.ev(READ);
     check(`${name}: the sheet holds no weekly loss target`, !(r.lo < 0) && !(r.hi < 0), r);
     check(`${name}: the screen shows no weekly target and no "150 kcal" advice (Body weight card open)`, r.card && !r.line && !r.adv, r);
     check(`${name}: the sheet's advice cell is emptied, once`, r.advW.length === 1 && r.advW[0] === "", r.advW);
@@ -29,9 +29,9 @@ const READ = `(async () => { const n = nutriApply(); render(); await new Promise
   check("adult who emptied the advice cell on their own: the app leaves it empty", r.advW.length === 0, r.advW); await h.browser.close();
   h = await go({ goals: ["muscle"], advOff: 1 }, 62, ""); r = await h.ev(READ);   // turned 18, or the hold ended: the app emptied the cell before
   check("adult whose cell the app emptied before: the sheet's formula comes back, once, and the mark is cleared", (await h.ev("settings.advOff")) == null && r.advW.length === 1 && /^=IF\(B\d+="","Wait for week 3",IF\(B\d+<B\d+,"Add 150 kcal",IF\(B\d+>B\d+\+0\.05,"Take away 150 kcal","Keep calories"\)\)\)$/.test(r.advW[0]), r.advW); await h.browser.close();
-  h = await go({ goals: ["fatloss"], age: 16, dob: "2010-03-01" }, 60, "Take away 150 kcal", ["-0.42", "-0.3"]); r = await h.ev(READ);
+  h = await go({ goals: ["fatloss"], age: 16, dob: "2010-03-01", ageOk: { band: "teen", guardian: true } }, 60, "Take away 150 kcal", ["-0.42", "-0.3"]); r = await h.ev(READ);
   check("age 16, loss target written from another phone: it still goes", r.lo === 0.1 && r.hi === 0.25 && r.advW[0] === "", r); await h.browser.close();
-  h = await go({ goals: ["fatloss"], age: 16, dob: "2010-03-01", nutri: "manual" }, 60, "Take away 150 kcal", ["-0.42", "-0.3"]);
+  h = await go({ goals: ["fatloss"], age: 16, dob: "2010-03-01", ageOk: { band: "teen", guardian: true }, nutri: "manual" }, 60, "Take away 150 kcal", ["-0.42", "-0.3"]);
   r = await h.ev(`(async () => { nutriApply(); render(); await new Promise(r => setTimeout(r, 900)); const a = "Targets!B" + tgtRow("Calorie advice"); return { lo: num(tgt("Target gain, low")), hi: num(tgt("Target gain, high")), advW: queue.flatMap(x => x.data || []).filter(x => x.range === a).map(x => x.values[0][0]), kcal: tgt("Calorie target, now") }; })()`);
   check("age 16 with own targets (I set them): the sheet's advice cell is emptied and the loss target goes", r.lo === 0.1 && r.hi === 0.25 && r.advW.length === 1 && r.advW[0] === "", r); await h.browser.close();
   h = await go({ goals: ["fitness"], nutri: "manual" }, 70, "Keep calories", ["0.1", "0.25"]);
@@ -47,7 +47,7 @@ const READ = `(async () => { const n = nutriApply(); render(); await new Promise
     const out = { cv: !!cv, before, inCv: String(ls.get("gl.rateW", null)), adv: nutriApply.adv || 0, lo: num(tgt("Target gain, low")), queued: queue.length - q0 }; ls.del("gl.cview"); return out; })()`);
   check("coach view: the lifter's sheet and the coach's own stored pair are left alone", r.cv && r.inCv === r.before && !r.adv && r.lo === 0.1 && r.queued === 0, r); await h.browser.close();
   // standard cases: no signal and a fast double call
-  h = await go({ goals: ["fatloss"], age: 16, dob: "2010-03-01" }, 60, "Take away 150 kcal", ["-0.42", "-0.3"], { token: true, mode: "offline" });
+  h = await go({ goals: ["fatloss"], age: 16, dob: "2010-03-01", ageOk: { band: "teen", guardian: true } }, 60, "Take away 150 kcal", ["-0.42", "-0.3"], { token: true, mode: "offline" });
   r = await h.ev(`(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), q = () => queue.flatMap(x => x.data || []), lo = "Targets!B" + tgtRow("Target gain, low"), a = "Targets!B" + tgtRow("Calorie advice");
     nutriApply(); nutriApply(); await wait(1200); nutriApply(); render(); await wait(1200); return { lo: q().filter(x => x.range === lo).map(x => x.values[0][0]), adv: q().filter(x => x.range === a).map(x => x.values[0][0]), now: num(tgt("Target gain, low")) }; })()`);
   check("no signal + double call, age 16: one template target and one emptied advice cell wait in the queue", r.lo.length === 1 && r.lo[0] === 0.1 && r.now === 0.1 && r.adv.length === 1 && r.adv[0] === "", r);
