@@ -450,6 +450,7 @@ window.GN_TT = A => {
     if (s.fmt === "emom") res = { plan: s.rounds, done: doneMain.length };
     if (s.fmt === "amrap") res = { plan: 0, rounds: T.plus };
     if (["ft", "lad", "chip"].includes(s.fmt)) { if (T.o.endMain && !T.fin) T.capHit = true; res = T.capHit ? { cap: true } : { time: Math.round(T.fin || T.work) }; }   // ended early: rounds and reps, never a finish time
+    if (T.o.done) { const t = T; t.res = res; tClose(); t.o.done(t); return; }   // AF123: the Cardio tools builder (cardio-tools.js) shows its own result form
     T.res = res; const el = $("tttimer"); el.dataset.k = "done";
     const legs = s.st.some(x => x.legs) && !s.easy;
     el.innerHTML = `<div class="tt-tm tt-res"><h2>${T.o.bench ? esc(BENCH[T.o.bench][0]) : "Session done"}</h2>
@@ -830,5 +831,5 @@ window.GN_TT = A => {
 .tt-plus{min-height:64px;font-size:20px}.tt-tb{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}.tt-tb .btn{height:auto;min-height:48px;padding:6px 8px;line-height:1.1}.tt-res{text-align:left}.tt-res h2{text-align:center}
 html.dsk .tt-wk{gap:8px}html.dsk .tt-d{font-size:12px;padding:10px 4px}`;
   document.head.append(css);
-  return { train, planWeek, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, weekPlan, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose };
+  return { train, planWeek, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, weekPlan, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose, addRow };
 };
