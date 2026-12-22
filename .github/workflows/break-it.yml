@@ -1,0 +1,49 @@
+# Break-it checks on every pull request (Kyle 22 Dec, slower and safer pace): a random-user monkey sample over all 9 app
+# areas and a year-run sample of made-up lifters, on top of the "test" check (which already runs the friend profiles,
+# silly-input and fake-sheet cases in tools/test/cases). The jobs run at the same time as Tests, so they add little wait.
+# One check named "break-it" is green only when every share passed. Sample sizes and how a seed is picked:
+# tools/test/break-it.js. The seed is the PR number, so a re-run repeats the same sample and each PR covers other lifters.
+name: Break-it
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: break-it-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sample:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["monkey 1/3", "monkey 2/3", "monkey 3/3", "year 1/2", "year 2/2"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Break-it ${{ matrix.part }}
+        run: node tools/test/break-it.js ${{ matrix.part }}
+        env:
+          SEED: ${{ github.event.pull_request.number }}
+          BREAKIT_OUT: /tmp/break-it
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: break-it-${{ strategy.job-index }}
+          path: /tmp/break-it/**/*.json
+          retention-days: 14
+  break-it:
+    needs: sample
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.sample.result }}" = success
