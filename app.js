@@ -189,6 +189,7 @@ async function api(method, path, body, ms) {
     r = await fetch("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(cvSid()) + path, {
       method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: ms && window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined });
   } catch (_) { throw { code: "offline" }; }
+  if (r.status === 511 || !portalFree(r)) throw { code: "offline" };   // T39: a Wi-Fi login page answered (any status), not Google
   if (r.status === 401) { ls.del(AUTH); throw { code: "auth" }; }
   if (r.status === 403) { const j = await r.json().catch(() => ({})), m = j?.error?.message || ""; if (/scope|insufficient/i.test(m)) throw { code: "auth" };
     throw { code: "noaccess", status: 403, msg: /quota|storage/i.test(m) ? "Your Google storage is full, so Google stopped changes to your sheet. Free up space in Google Drive (or Gmail or Photos), then tap Try again." : /permission/i.test(m) ? "This Google account can no longer change your sheet. Ask its owner to give you edit access again, then tap Try again." : m || "HTTP 403" }; }
@@ -200,6 +201,9 @@ async function api(method, path, body, ms) {
   if (!/json/i.test(r.headers.get("content-type") || "")) throw { code: "offline" };
   try { return await r.json(); } catch (_) { throw { code: "offline" }; }
 }
+/* T39 (network hunt 22 Dec): on a station or hotel Wi-Fi that is not logged in yet, every request gets the Wi-Fi's own HTML
+   login page with status 200. That is no signal, not Google refusing the change: the write stays waiting. */
+const portalFree = r => !(/text\/html/i.test(r.headers.get("content-type") || "") && (r.ok || [401, 403].includes(r.status) || (r.status >= 300 && r.status < 400)));   // only the statuses a login page uses: an HTML 400 or 413 from Google stays a refusal with Skip
 async function getRanges(ranges) {
   const q = ranges.map(r => "ranges=" + encodeURIComponent(r)).join("&");
   const j = await api("GET", "/values:batchGet?" + q + "&valueRenderOption=FORMATTED_VALUE");
@@ -266,6 +270,9 @@ addEventListener("storage", e => {
   if (e.key === "gl.settings" && e.newValue) { try { const nv = JSON.parse(e.newValue); for (const k of Object.keys(settings)) if (!(k in nv)) delete settings[k]; Object.assign(settings, nv); if (typeof render === "function" && D) render(); } catch (_) {} }   // SH9: the other window's settings, so this one does not write its old copy back
 });
 let flushing = null;
+/* T35 (network hunt 22 Dec): writes that reached the sheet lately. A read sent before such a write can come back after it
+   (slow or lost packets) with the old cells; the load puts these back on its copy, as it does with waiting writes. */
+let landed = [];
 let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a lost signal, not a sign-in), and the set saved last
 // sec 22 Dec: Google refuses a cell over 50,000 characters, and a refused write stays first in the queue and holds back every
 // later one (a pasted essay in Notes stopped every set after it from saving). Control characters such as a null byte are dropped.
@@ -273,7 +280,7 @@ let hardErr = false, lastSave = null;   // RW83: Google refused a write (not a l
 // control characters are gone ("\u0001=IMAGE(...)") is kept as text; the app's own formulas hold no control characters.
 const CELL_MAX = 50000, cellSafe = v => { if (typeof v !== "string") return v; const c = v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ""); return (c === v ? c : textSafe(c)).slice(0, CELL_MAX); };
 const dataSafe = data => (Array.isArray(data) ? data : []).map(d => d && Array.isArray(d.values) ? Object.assign({}, d, { values: d.values.map(r => Array.isArray(r) ? r.map(cellSafe) : r) }) : d);
-function enqueue(data) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); queue.push({ data, t: Date.now(), k: rowKeys(data), id: qid() }); qKeep(); syncBadge(); return flush(); }
+function enqueue(data, u) { if (CV()) return Promise.resolve(true); if (PRACTICE) { pracTick("log"); return Promise.resolve(true); } data = dataSafe(data); queue.push({ data, t: Date.now(), k: rowKeys(data), id: qid(), ...(u ? { u } : {}) }); qKeep(); syncBadge(); return flush(); }
 /* SH4: a phone with no free storage cannot keep the write queue. The app said "On this phone" while the change was only in
    memory, so closing the app lost it. Now the banner says so until the queue is kept again or sent. */
 let qFull = false;
@@ -319,19 +326,21 @@ async function rowsCheck() {
     const to = hits[0], re = new RegExp("^" + tab + "!([A-Z]+)" + r + "(?::([A-Z]+)" + r + ")?$");
     for (const w of b.q.data) { const g = re.exec(w.range || ""); if (g) w.range = `${tab}!${g[1]}${to}` + (g[2] ? `:${g[2]}${to}` : ""); }
     delete b.q.k[b.id]; b.q.k[tab + "!" + to] = b.key; rowsMoved = true;
+    if (tab === "Log" && b.q.u && b.q.u.r === +r) b.q.u.r = to;   // Skip takes the writes of this row
   }
   qKeep();
 }
 // no second copy of a waiting write (App settings, re-queued on each held refresh)
 const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stringify(data)) ? flush() : enqueue(data);
-/* SC2: Google answers 429 (over quota) or 5xx (busy). Its limits page asks for a retry with growing waits:
+/* SC2: Google answers 429 (over quota) or 5xx (busy), or (T36, T39) the request got no answer while the phone has a signal.
+   Its limits page asks for a retry with growing waits:
    1, 2, 4 ... seconds plus up to 1 second at random, at most 64 seconds. Writes go to fixed cells, so a repeat is harmless. */
 let retryN = 0, retryT = null;
-const retryable = e => e && e.code === "http" && (e.status === 429 || e.status >= 500);
+const retryable = e => e && ((e.code === "http" && (e.status === 429 || e.status >= 500)) || (e.code === "offline" && navigator.onLine));   // T36/T39: a lost answer or a Wi-Fi login page fires no "online" event
 function retryLater(e) {
   if (!retryable(e) || retryT) return;
   const ms = Math.min(64000, 1000 * 2 ** Math.min(retryN++, 6) + Math.random() * 1000);
-  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); }, ms);
+  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); if (fbWaiting()) fbFlush(); }, ms);
 }
 function flush() {
   if (CV()) return Promise.resolve(false);   // SC19: the coach's own waiting writes wait until "Back to my sheet"
@@ -341,7 +350,7 @@ function flush() {
     while (queue.length) {
       try { if (!qChecked.has(queue[0])) await rowsCheck(); } catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
-      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
+      try { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: Date.now() }); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
       catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = null; hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }   // checked again on the next try: the sheet can change meanwhile
     }
     retryN = 0; hardErr = false; syncBadge(); markPending();
@@ -413,7 +422,13 @@ function syncBadge(err) {
     b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${esc(err.msg || "Google Sheets refused the change.")}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button>${full}</div>`;
   }
 }
-addEventListener("online", () => flush());
+addEventListener("online", () => { flush(); if (fbWaiting()) fbFlush(); });
+/* T33/T39 (network hunt 22 Dec): a feedback note saved with no signal says "It sends when you are online". It is sent when
+   the signal is back or the login page is passed (the retry above), not only at the next app open. The owner's form copy
+   follows the sheet row, as at app start. */
+const fbWaiting = () => (ls.get("gl.fbq", []) || []).length > 0;
+const fbLost = () => !!ls.get("gl.fbTry");   // set before a send, kept only when it got no answer (a refusal clears it)
+const fbFlush = () => sendFeedback().then(ok => { if (ok || isOwnSheet()) formFeedback(); if (!ok && fbLost()) retryLater({ code: "offline" }); return ok; });
 
 /* ---------------- data ---------------- */
 const REPS = ["I","K","M","O","Q"], RIRC = ["J","L","N","P","R"];
@@ -833,9 +848,10 @@ async function sheetMod(sid) { if (CV()) return "";   // SC19: coach view always
 }
 // waiting writes go back onto a fresh sheet copy, so a held refresh keeps them on screen
 const Q_TABS = { Machines: ["mach", 2, 200], Log: ["log", 5, 700], Program: ["prog", 5, 45], Targets: ["targets", 1, 24], Daily: ["daily", 6, 177], Library: ["lib", 5, 400], Tape: ["tape", 5, 200], Cardio: ["cardio", 2, 1000] };
-function queueOnto(d) {
+function queueOnto(d, since) {
   if (CV()) return;
-  for (const q of queue) for (const w of q.data || []) {
+  if (since != null) landed = landed.filter(l => Date.now() - l.t < 6e5);   // 10 minutes is far longer than any read
+  for (const q of since != null ? [...landed.filter(l => l.t >= since), ...queue] : queue) for (const w of q.data || []) {
     const g = /^(?:'([^']+)'|(\w+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
     const tab = g[1] || g[2], r0 = +g[4], c0 = colIdx(g[3]);
     (w.values || []).forEach((vs, k) => { const r = r0 + k;
@@ -896,6 +912,7 @@ async function loadAll(maySkip) {
   }
   layoutP = null; await ensureGrid();
   await colAdders();
+  const sent = Date.now();   // T35: writes that land after this may be missing from what the read returns
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4"]);
   const has = rs => (rs || []).some(r => r && String(r[1] || "").trim() && String(r[26] || r[2] || "").trim()), hd = (lh || [])[0] || [];
   if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
@@ -904,7 +921,7 @@ async function loadAll(maySkip) {
   D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach, tape, sid: cvSid(), at: Date.now() };
   if (cardioWas !== undefined) D.cardio = cardioWas;
   if (histWas) D.hist = histWas;
-  queueOnto(D); tapeRepair();
+  queueOnto(D, sent); tapeRepair();
   setTimeout(() => loadBlocks(), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
@@ -912,7 +929,7 @@ async function loadAll(maySkip) {
   setTimeout(() => loadSettingsTab(), 0);   // BS3: settings follow the sheet too
   migCred();   // before digest, so this load already counts the new credits
   digest();
-  try { if (await syncReview()) { [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); queueOnto(D); } } catch (_) {}   // next load tries again
+  try { if (await syncReview()) { const t = Date.now(); [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); queueOnto(D, t); } } catch (_) {}   // next load tries again
   ls.set("gl.cache", D);
   // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
   // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
@@ -1255,6 +1272,20 @@ addEventListener("keydown", ev => {
   if (!f.length) return; const i = f.indexOf(document.activeElement);
   if (i < 0 || (ev.shiftKey && i === 0) || (!ev.shiftKey && i === f.length - 1)) { ev.preventDefault(); f[ev.shiftKey ? f.length - 1 : 0].focus(); }
 });
+/* iOS Home Screen app: after the keyboard closes, iOS can keep the window about 59 px shorter, so the tab bar floats above
+   white space (Kyle's note 22 Dec; https://dev.to/cederhook/fixing-the-ios-standalone-pwa-keyboard-bug-that-shrinks-your-viewport-for-good-63d).
+   It measures the window again only when something as tall as the full window is laid out, so a longer page cured it and a
+   short page did not. So the page is made that tall for a moment. navigator.standalone is true only in that kind of app. */
+if (navigator.standalone) {
+  const full = {}, note = () => { full[innerWidth] = Math.max(full[innerWidth] || 0, innerHeight); }, box = e => e?.matches?.("input, textarea, [contenteditable]"); let t = 0;
+  note(); addEventListener("resize", note);
+  const regrow = left => {
+    const short = innerHeight < full[innerWidth] - 4 && !box(document.activeElement);   // in the next box: the keyboard is still open
+    document.body.style.minHeight = short && left ? Math.max(full[innerWidth], document.documentElement.scrollHeight) + 100 + "px" : "";   // taller than now on each try, so each one is a new layout
+    if (short && left) t = setTimeout(regrow, 200, left - 1);
+  };
+  addEventListener("focusout", ev => { if (box(ev.target)) { clearTimeout(t); t = setTimeout(regrow, 200, 4); } });   // 200 ms: the keyboard has started to close
+}
 /* YU1 (lab 3): the initials stamp into the avatar circle with a small press-down, once each time they change
    (and once on the first open), never on an ordinary render. */
 function moIni() {
@@ -1418,8 +1449,9 @@ document.addEventListener("click", async ev => {
   // same row already in the owner's Feedback tab (only the owner can write there), so it fires at once and adds no row.
   const own = settings.sheetMode === "linked" && !ls.get("gl.preview");
   const ok = await sendFeedback(fr.slice());
-  if (own && !ok) ls.set("gl.formq", ls.get("gl.formq", []).concat([fr.concat(["Owner"])]));   // sent after the sheet write, at the next open
+  if (own && !ok) ls.set("gl.formq", ls.get("gl.formq", []).concat([fr.concat(["Owner"])]));   // sent after the sheet write
   else await formFeedback(fr, false, own);
+  if (!ok && fbLost()) retryLater({ code: "offline" });
   b.textContent = ok ? "Sent. Thank you." : "Saved. It sends when you are online.";
   setTimeout(() => { el.classList.remove("on"); delete b.dataset.busy; }, 900);
 });
@@ -2409,10 +2441,10 @@ function gapLoad(x, w, days) { const st = stepFor(x, w), W = snapFrom(w * (days 
 const painHi = y => /\bP([3-9]|10)\b/.test(y.flag || "");   // pain 3+ on the lift: it never feeds the readiness rules (R11)
 const illSess = y => { const il = settings.ill, k = y.week + "|" + y.day; return !!il && (il.s2 === k || il.s3 === k); };   // a step-back session (R10)
 function r3Calc(x) {
-  if (x.week < 3 || isDl(x.week) || painHi(x) || illSess(x) || gapOf(x)) return null;
+  if (x.week < 3 || isDlRow(x) || painHi(x) || illSess(x) || gapOf(x)) return null;
   const f = firstSet(x); if (!f) return null;
   // an earlier session that was itself under par is not part of "expected": without this a lasting drop flags only once
-  const prior0 = rows.filter(y => y !== x && y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && !isDl(y.week) && !painHi(y) && !illSess(y) && loggedSets(y) && dnum(x) - dnum(y) <= 21 && !r3Of(y))
+  const prior0 = rows.filter(y => y !== x && y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && !isDlRow(y) && !painHi(y) && !illSess(y) && loggedSets(y) && dnum(x) - dnum(y) <= 21 && !r3Of(y))
     .sort((a, b) => tkey(b) - tkey(a));
   // time-of-day match: with 2 or more stamped earlier sessions, their median hour is the usual time
   const hs = prior0.map(atHour).filter(h => h != null).sort((a, b) => a - b), usual = hs.length >= 2 ? (hs[(hs.length - 1) >> 1] + hs[hs.length >> 1]) / 2 : null, far = y => { const h = atHour(y); return usual != null && h != null && Math.abs(h - usual) > 3; };
@@ -2499,24 +2531,27 @@ function heldTag(why) {
   return `<i class="heldtag" title="${esc(why || "The coach holds the load")}">${zz}Held</i>`;
 }
 function coach(x) {
-  const [lo, hi] = range(x.reps), t = rirT(x.rir), p = prevDone(x);
+  const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), full = isDlRow(x) ? [] : sessionsOf(x).filter(y => !isDlRow(y));
+  /* Recovery 23.1: a deload session is left out of every baseline, and the first session after it repeats the loads from before
+     it: no added load. Before, the easy deload sets read as "more in the tank" or as an off day. */
+  const p = full[0] || p0, back = !!p0 && !isDlRow(x) && isDlRow(p0);
   if (!p) return { none: true, reps: lo, hi, t };
   const L = num(p.load), st = stepFor(x, L);
   const sets = p.s.filter(z => z.reps !== "" && !z.v).map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, w: sLoad(p, z) ?? L }));
   if (!sets.length) return { none: true, reps: lo, hi, t };
-  if (isDl(x.week)) return { load: Math.max(...sets.map(z => z.w)) || L, reps: lo, t: 3.5, why: "Deload · same load, stop at RIR 3–4, no finisher" };
+  if (isDlRow(x)) return { load: Math.max(...sets.map(z => z.w)) || L, reps: lo, t: 3.5, why: "Deload · same load, stop at RIR 3–4, no finisher" };
   // capacity: best set estimate; later sets are done tired, so they count a little more (about 1 rep per set)
   // lookback: the last 3 sessions. One bad day (3%+ below the session before) holds; two in a row lowers the target.
   /* Coach audit 22 Dec: on a bodyweight lift (pull-up, push-up, dip) the body is part of the load, as in the e1RM (rowSets).
      Without it a lift logged at 0 added kg had no capacity, and the card said "Find a load" every week. */
   const B = !assistK(x) && bwLift(x) ? bwNow() || bwAt() : 0, bw0 = B > 0 && !(L > 0);
-  const hist = sessionsOf(x).slice(0, 3).map(y => capOf(y, t, B)).filter(h => h.cap > 0);
+  const hist = (full.length ? full : sessionsOf(x)).slice(0, 3).map(y => capOf(y, t, B)).filter(h => h.cap > 0);
   if (!hist.length) return { none: true, reps: lo, hi, t };
   let cap = hist[0].cap, oneOff = false;
   if (hist[1] && cap < hist[1].cap * 0.97 && !(hist[2] && hist[1].cap < hist[2].cap * 0.97)) { cap = hist[1].cap * 0.985; oneOff = true; }
   cap *= 1.01;
   const Lw = hist[0].Lw;
-  const pain = /\bP([4-9]|10)\b/.test(p.flag || "");
+  const pain = /\bP([4-9]|10)\b/.test(p0.flag || "");
   // stalled: the best set AND load x reps (Hypertrophy Encyclopedia 1.4: the main overload signal) both flat over 3 sessions.
   // Coach audit 22 Dec: 16, 17, 18 reps at the same load read as "Stalled" because only the best set was compared.
   const stalled = hist.length >= 3 && Math.max(...hist.map(h => h.cap)) / Math.min(...hist.map(h => h.cap)) < 1.01 && !(hist[0].vl > hist[2].vl * 1.02);
@@ -2541,6 +2576,7 @@ function coach(x) {
   if (bigStep && (rpBig > hi || bw0)) rp = bw0 ? Math.min(rpBig, r1 >= lo ? 30 : lo) : rpBig;
   let why;
   if (pain) return { load: Lw, reps: Math.min(hi, sets[0].r), t, why: "Pain last time · hold, or use the first alternative" };
+  if (back && (up || W === Lw)) return { load: Lw, reps: Math.max(lo, sets[0].r), t, why: full.length ? "Back to your load from before the deload week" : "Hold · no added load in the first session after a deload week" };
   if (techOf(p.flag).length && up) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
   if (oneOff && !up) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · last time looks like an off day" };
   if (up && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); if (h6) return { load: Lw, reps: Math.max(lo, Math.min(hi, repsAt(Lw))), t, why: "Hold the load · " + h6, r6: true }; }
@@ -2601,7 +2637,7 @@ let evbT = null;
 function evKey(co, x) {
   if (!co) return ""; if (co.none) return "1.3";
   const w = String(co.why || "");
-  if (x && isDl(x.week) || /^Deload/.test(w) || /last trained \d+ days ago/.test(w)) return "7.2";
+  if (x && isDlRow(x) || /^Deload|the deload week|a deload week/.test(w) || /last trained \d+ days ago/.test(w)) return "7.2";
   if (co.top) return "1.4";
   if (/^Pain/.test(w)) return "6.5";
   if (/gave out last time/.test(w)) return "2.1";
@@ -2682,8 +2718,8 @@ function warmup(x, W) {   // full ramp on the first exercise of each muscle grou
 }
 /* failure-set calibration (plan): one set to failure per machine or isolation exercise every 3-4 weeks, from week 3 */
 function failDue(x) {
-  if (x.week < 3 || isDl(x.week) || x.gap || x.lpd || x.capped || x.r3cut || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
-  const past = sessionsOf(x); if (!past.length) return false;
+  if (x.week < 3 || isDlRow(x) || x.gap || x.lpd || x.capped || x.r3cut || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
+  const past = sessionsOf(x); if (!past.length || isDlRow(past[0])) return false;   // the first session after a deload repeats the load, no failure set
   const lastF = past.find(y => y.s.some(z => z.reps !== "" && num(z.rir) === 0));
   return !lastF || x.week - lastF.week >= 3;
 }
@@ -3587,6 +3623,9 @@ document.addEventListener("click", async ev => {
   el.classList.remove("on");
 });
 const isDl = w => w === 9 || (settings.deloadW || []).includes(w);   // week 9 of the plan, or a deload week the person accepted in the review (R7)
+/* one muscle group set to DELOAD in the last review: only its rows are a deload (Recovery 23.1). The sheet cuts the sets, not the reps in reserve. */
+const grpDl = y => { if (y.arch || !(y.week > 1)) return false; const k = reviewMuscles().indexOf(exInfo(y).group); return rv(y.week - 1, k < 0 ? "BO" : RV_SLOTS[k].dec) === "DELOAD"; };
+const isDlRow = y => isDl(y.week) || grpDl(y);
 function applyMode() {
   applyMode0();
   /* after the time / energy / low-priority modes: R3 (first set under par) and the R1 effort cap. The stricter rule wins. */
@@ -3609,6 +3648,8 @@ function applyMode() {
   const ill = illState(week, day);   // R10 return steps: fewer sets and more reps in reserve; logged sets always stay
   if (ill && (ill.stage === 2 || ill.stage === 3)) rs.forEach(x => { if (x.lpd === "skip") return; const n = Math.max(loggedSets(x), 1, Math.ceil(x.setsBase * (ill.stage === 2 ? 0.5 : 0.75)));
     if (n < x.sets) { x.sets = n; x.modeNote = "step back in"; } const need = ill.stage === 2 ? 4 : 2; if (rirT(x.rir) < need) { x.rir = String(need); x.rirNote = "step back in"; } x.capped = true; });
+  // Recovery 24.3 R1/R2: an effort cap also stops the drop set and partials of a short session
+  rs.forEach(x => { if (x.modeNote === SHORT_HARD && rirT(x.rir) >= 2) x.modeNote = "short session"; });
 }
 /* BS28 coach strictness (Kyle 17 Dec 22:11 ✅, "depend on their goals"): Careful plans 1 more rep in reserve, Push 1 fewer,
    Standard is the plan as written. Auto (the default) = Careful when the first goal is Health or Mobility, else Standard.
@@ -3622,23 +3663,29 @@ const heavySBD = n => (/squat/i.test(n) && (/back|barbell|low-?bar|high-?bar|com
   || (/dead ?lift/i.test(n) && !/romanian|\brdl\b|stiff|single|one[- ]leg|dumbbell|\bdb\b|kettlebell/i.test(n));
 const strictOf = () => STRICT[settings.strict] ? settings.strict : strictAuto();
 const shiftRir = (t, d, lo = 0) => { const v = String(t ?? "").replace(/\d+(\.\d+)?/g, n => String(Math.max(Math.min(lo, +n), +n + d))); const m = v.match(/^(\d+)\s*[-–]\s*(\d+)$/); return m && m[1] === m[2] ? m[1] : v; };
+const SHORT_HARD = "short session · last set: drop set (D) or partials (LP)";
 function applyMode0() {
   const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {};
   rs.forEach(x => { if (x.setsBase == null) x.setsBase = x.sets; if (x.rirBase == null) x.rirBase = x.rir; x.sets = x.setsBase; x.rir = x.rirBase; x.modeNote = ""; x.lpd = ""; x.rirNote = ""; x.capped = false; x.r3cut = false; });
   { const d = STRICT[strictOf()][1]; if (d) rs.forEach(x => { x.rir = shiftRir(x.rirBase, d, d < 0 && heavySBD(x.plain) ? 1 : 0); }); }   // BS28: Careful +1 / Push −1 reps in reserve
-  if ((settings.deloadW || []).includes(week)) rs.forEach(x => { x.sets = Math.max(1, Math.round(x.setsBase * 0.6)); x.rir = "3–4"; x.rirNote = x.modeNote = "deload week · fewer sets, same loads"; });
+  { const all = (settings.deloadW || []).includes(week); rs.forEach(x => { const g = grpDl(x); if (!all && !g) return;
+    // a group deload: the sheet's own formula already gives Program K (deload sets); a plan the app wrote has fixed numbers in the Log, so K is read here
+    const k = g ? num(((D.prog || []).find(v => v && v[0] === x.day && stripTags(v[3] || "") === (x.orig || x.plain)) || [])[10]) : null;
+    x.sets = Math.max(1, k ? Math.min(x.setsBase, k) : Math.round(x.setsBase * 0.6));
+    x.rir = "3–4"; x.rirNote = "deload week · fewer sets, same loads"; if (x.sets < x.setsBase) x.modeNote = x.rirNote; }); }
   if (m.lpd) {   // plan: first 2 exercises for the priority group, machines or cables, 2-3 sets at 0-1 RIR, drop set or partials on the last set; no heavy free weights, no RDL
     const pri = ["Chest", "Quads", "Back"], g0 = (rs.map(x => exInfo(x).group).find(g => pri.includes(g))) || exInfo(rs[0] || {}).group;
     const ok = x => ["machine", "cable"].includes(eqOf(x.plain)) && !/romanian|RDL/i.test(x.plain);
     const keep = rs.filter(x => exInfo(x).group === g0 && ok(x)).slice(0, 2);
-    rs.forEach(x => { if (keep.includes(x)) { x.sets = Math.min(3, Math.max(2, x.setsBase)); x.rir = "0–1"; x.lpd = "keep"; x.modeNote = "short session · last set: drop set (D) or partials (LP)"; }
+    rs.forEach(x => { if (keep.includes(x)) { x.lpd = "keep"; if (isDlRow(x)) { x.sets = Math.min(3, x.sets); x.modeNote = "short session"; return; }   // a deload week keeps its own sets and 3-4 in reserve (Recovery 23.1)
+        x.sets = Math.min(3, Math.max(2, x.setsBase)); x.rir = "0–1"; x.modeNote = SHORT_HARD; }
       else if (!loggedSets(x)) { x.sets = 0; x.lpd = "skip"; x.modeNote = "short session: skip"; } });
     return;
   }
   if (!m.energy && !m.time) return;
   const firstCompound = rs.find(x => exInfo(x).compound);
   const restMin = x => restSec((prog[x.plain] || {}).rest) / 60;
-  if (m.energy && m.energy < 100) rs.forEach(x => { if (x === firstCompound) return; const cut = m.energy <= 60 ? 1 : (exInfo(x).compound ? 0 : 1); x.sets = Math.max(1, x.setsBase - cut); if (cut) x.modeNote = "energy " + m.energy + "%"; });
+  if (m.energy && m.energy < 100) rs.forEach(x => { if (x === firstCompound) return; const cut = m.energy <= 60 ? 1 : (exInfo(x).compound ? 0 : 1); const n = Math.max(1, x.setsBase - cut); if (n >= x.sets) return; x.sets = n; x.modeNote = "energy " + m.energy + "%"; });
   if (m.time) {
     const est = () => rs.reduce((a, x) => a + x.sets * (restMin(x) + 0.75), 0) + 8;
     let guard = 50;
@@ -3776,11 +3823,12 @@ async function writeLog(x, kind) {
      after set 3 is in the queue (set 3 skips the read while a write of the row waits), so set 2's older copy of the row
      was written last and set 3 left the sheet, while the phone still showed it. */
   if (kind === "sets" && await mergeRemote(x)) return writeLog(x, "all");   // BS92: another device saved sets here first
+  const was = { r: x.r, v: (D.log[x.r - 5] || []).slice(), w: x.week, d: x.day, i: dailyIndexFor(today0()) };   // #463: the row before this change, for Skip
   const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), textSafe(vrJoin(x)), varStr(x), x.at ? "'" + x.at : ""]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => textSafe(z.part || ""))] }]
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AV${x.r}`, values: [[x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
-  const ok = await enqueue(data);
+  const ok = await enqueue(data, was);
   if (ok && !PRACTICE) {
     try { const [v] = await getRanges([`Log!U${x.r}:W${x.r}`]); const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); badgeSoon(); } catch (_) {}
   }
@@ -3812,6 +3860,42 @@ function unmarkSessionDone() {
   const p = planFor(today0()); if (!p || p.week !== week || p.code !== day || dayRows(week, day).some(loggedSets)) return;
   const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length || dval(i, "G") !== day) return;
   D.daily[i][6] = ""; enqueue([{ range: `Daily!G${D0 + i}`, values: [[""]] }]);
+}
+
+/* #463: Skip on a refused change. One saved set waits as two writes (the day's "Session done" and the Log row). Skip took
+   only the first, and the phone still showed the set as logged. Now a set goes as a whole, after a question that names what
+   is lost: every waiting write of its Log row that a save made (each holds the whole row), its day mark, and the phone's copy. */
+const dayMarkQ = q => (/^Daily!G(\d+)$/.exec(q.data.length === 1 && q.data[0].range || "") || [])[1];
+async function skipChange() {
+  if (CV()) { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; return; }   // the coach's own changes wait until "Back to my sheet"
+  if (flushing) await flushing;   // "Try again" may still be sending it
+  const head = () => queue.includes(movedQ) ? movedQ : queue[0], m = head() && dayMarkQ(head());
+  if (m && queue.some(q => q.u && D0 + q.u.i === +m)) {   // only the day mark may be refused: the sets go first, so Skip cannot take a set Google accepts
+    const marks = queue.filter(q => dayMarkQ(q) === m), rest = queue.filter(q => dayMarkQ(q) !== m); queue.splice(0, queue.length, ...rest, ...marks); await flush(); if (!hardErr) return; }
+  const q0 = head(); if (!q0) return; const u = q0.u, drop = u ? queue.filter(q => q.u && q.u.r === u.r) : [q0];
+  if (u) {
+    const { v, w, d, i } = drop[0].u, key = l => keyJoin((l || []).slice(0, 3)); let r = u.r;   // v = the row before the first of these changes
+    if (key(D.log[r - 5]) !== key(v)) { const hits = D.log.flatMap((l, k) => key(l) === key(v) ? [k + 5] : []); if (hits.length === 1) r = hits[0]; }   // the sheet was sorted, this phone has the old order
+    const x = rows.find(y => y.r === r && y.week === w && y.day === d);   // none = the exercise was removed since: nothing on the phone to put back
+    if (x) {
+      const l = D.log[r - 5], now = l.slice(), was = { s: x.s.map(z => ({ ...z })), load: x.load, flag: x.flag, notes: x.notes };
+      for (let k = 7; k < 48; k++) if (k < 26 || k > 28) l[k] = v[k] ?? "";   // A:G and AA:AC (name, place in the plan) are not part of a set
+      digest(); const y = rows.find(z => z.r === r), sig = (z, o) => [z.reps, z.rir, z.load || o.load, z.side, z.part].map(c => String(c ?? "")).join(), lost = [], back = [];
+      was.s.forEach((z, k) => { const o = y.s[k] || {}; if (z.reps === "") { if (o.reps) back.push(`set ${k + 1}`); } else if (sig(z, was) !== sig(o, y)) { const kg = num(z.load || was.load); lost.push(`set ${k + 1}, ${kg == null ? `${z.reps} reps` : `${fmtL(mk(y), kg)} × ${z.reps}`}`); } });
+      if (was.flag !== y.flag) lost.push("your flag"); if (was.notes !== y.notes) lost.push("your note");
+      if (!confirm(`Skip the change to ${nice(shortName(y))}? Your sheet does not get it.` + (lost.length ? ` This is removed from this phone: ${lost.join("; ")}.` : "") + (back.length ? ` This comes back on this phone: ${back.join("; ")}.` : ""))) { D.log[r - 5] = now; digest(); return; }
+      if (lastSave && lastSave.r === r) lastSave = null;
+      const left = dayRows(w, d).some(loggedSets), want = left ? d : "", p = planFor(dateForIndex(i)), marks = queue.filter(q => dayMarkQ(q) === String(D0 + i)), first = marks[0] && marks[0].data[0].values[0][0];
+      if (p && p.week === w && p.code === d && (left ? first === "" : dval(i, "G") === d)) {   // the day mark follows the sets that are left
+        drop.push(...marks); const has = !marks.length ? dval(i, "G") : first ? "" : d;   // what the sheet holds now
+        D.daily[i][6] = want; if (has !== want) queue.push({ data: [{ range: `Daily!G${D0 + i}`, values: [[want]] }], t: Date.now(), k: {}, id: qid() });
+      }
+      const at = [week, day]; [week, day] = [w, d]; unmarkSessionDone(); [week, day] = at;   // the session clock and Finish of that session
+      ls.set("gl.cache", D); if (tabBC) try { tabBC.postMessage({ sid: settings.sheetId, log: [r, l] }); } catch (_) {}
+    }
+  }
+  for (const q of drop) { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); } qSent(drop.map(q => q.id));
+  movedQ = null; qKeep(); syncBadge(); if (u) render(); if (await flush() && u) refresh(false);   // the phone shows what the sheet has
 }
 
 /* rest timer */
@@ -3931,7 +4015,7 @@ function soreAbove(w, g) {
 function liftTrend(w, thr) {
   const end = (w - 1) * 7 + 6, by = {};
   for (const y of rows) {
-    if (y.week < 1 || isDl(y.week) || !loggedSets(y) || painHi(y) || illSess(y) || gapOf(y)) continue;
+    if (y.week < 1 || isDlRow(y) || !loggedSets(y) || painHi(y) || illSess(y) || gapOf(y)) continue;
     const d = dnum(y); if (d > end || end - d > 21) continue;
     const f = firstSet(y); if (!f) continue;
     (by[y.plain + "|" + vk(y)] = by[y.plain + "|" + vk(y)] || []).push({ d, e: f.e, n: y.plain });
@@ -3943,11 +4027,11 @@ function liftTrend(w, thr) {
   return out;
 }
 const rvEndIdx = w => Math.min(dailyIndexFor(today0()), (w - 1) * 7 + 6 + 4, D.daily.length - 1);
-function r7Support(i) {
+function r7Support(i, subj = true) {
   let n = 0, auto = 0;
   for (let k = i - 13; k <= i; k++) { if (k < 0) continue;
     const b = baseOfSig(k, "ready"), hs = []; for (let j = k; j > k - 7 && j >= 0; j--) { const h = nightH(j); if (h != null) hs.push(h); }
-    if ((b.ready && b.cur != null && b.cur - b.centre <= -1) || (hs.length >= 4 && hs.reduce((a, v) => a + v, 0) / hs.length < 6)) n++;
+    if ((subj && b.ready && b.cur != null && b.cur - b.centre <= -1) || (hs.length >= 4 && hs.reduce((a, v) => a + v, 0) / hs.length < 6)) n++;
     if (autoFlag(k)) auto++; }
   return auto >= 14 ? 14 : n;
 }
@@ -3964,9 +4048,8 @@ function deloadSug(w) {
   if (lastDl && next - lastDl <= 3) return null;
   if (settings.deloadSkip && next - settings.deloadSkip < 2 && next >= settings.deloadSkip) return null;
   let chk = 0; for (let k = i - 13; k <= i; k++) if (k >= 0 && num(dval(k, "AZ")) != null) chk++;
-  if (chk < 10) return null;
   const lifts = liftTrend(w, cut ? 0.05 : 0.025); if (lifts.length < 2) return null;
-  if (r7Support(i) < 7) return null;
+  if (r7Support(i, chk >= 10) < 7) return null;   // 23.7: 10 check-in days are needed for the readiness support only, not for sleep
   return { lvl: 2, next, lifts, cut };
 }
 const hungerBase = i => baseStat(i, d => illOut(d) ? null : num(dval(d, "BL")), { floor: 0.5, need: 10, bad: 1 });
@@ -4033,9 +4116,11 @@ function sugOf(w, k) {
   // numbers are not a trend. Recovery 23.1: one deload week, then back to the normal plan = HOLD, never a second DELOAD.
   // joint pain 6+ (Weekly Review W) still cuts: pain is not a deload effect
   if (s && (isDl(w) || /^deload week/i.test(s) || (w > 1 && rv(w - 1, dec) === "DELOAD"))) return (num(rv(w, "W")) ?? 0) >= 6 ? "CUT" : "HOLD (back to your normal sets after the deload week)";
+  if (/^ADD/i.test(s) && isDl(w + 1)) return "HOLD (next week is a deload week, so keep your sets the same)";   // Recovery 23.1: back to the sets from before the deload
   if (!slot) return s;
   if (/^HOLD/i.test(s)) { const st = num(rv(w, "R")), so = num(rv(w, slot.savg)), v2 = pctNum(rv(w, slot.vs2)); if (!(st != null && st >= 4) && so != null && so >= 3 && !(v2 != null && v2 < 0.0105)) s = "ADD"; }
   if (/^ADD/i.test(s) && soreAbove(w, g) && r4For(w, g).length) s = "HOLD";
+  if (/^ADD/i.test(s) && isDl(w + 1)) s = "HOLD (next week is a deload week, so keep your sets the same)";   // a HOLD that the line above turned into ADD
   if (/^ADD/i.test(s) && goalMode() === "cut") s = "HOLD (fat loss goal: no added sets)";
   return s;
 }
@@ -4583,7 +4668,7 @@ const VAL_MIN = 6;
 const rowE1 = y => Math.max(0, ...y.s.filter(z => z.reps !== "" && +z.reps >= 1 && +z.reps <= 12).map(z => (trueLoad(y, sLoad(y, z)) || 0) * (1 + +z.reps / 30)));
 function valueList() {
   const by = new Map();
-  for (const y of rows) { if (!loggedSets(y) || isDl(y.week)) continue; const k = y.plain + "|" + vk(y); (by.get(k) || by.set(k, []).get(k)).push(y); }
+  for (const y of rows) { if (!loggedSets(y) || isDlRow(y)) continue; const k = y.plain + "|" + vk(y); (by.get(k) || by.set(k, []).get(k)).push(y); }
   const out = [];
   for (const [, ys] of by) {
     const ss = ys.filter(y => rowE1(y) > 0).sort((a, b) => tkey(a) - tkey(b)); if (ss.length < VAL_MIN) continue;
@@ -5718,7 +5803,7 @@ document.addEventListener("click", async ev => {
   if (act === "appupdate") { location.reload(); return; }
   if (act === "phonelay") { ls.set("gl.phonelay", b.dataset.v === "1"); const was = DSK; dskSet(); if (DSK === was) render(); return; }
   if (act === "flush") return flush();
-  if (act === "drop") { const i = movedQ ? queue.indexOf(movedQ) : -1; qSent(queue.splice(i >= 0 ? i : 0, 1).map(q => q.id)); movedQ = null; qKeep(); syncBadge(); flush(); return; }   // only the change Google refused; the sets behind it still save
+  if (act === "drop") return skipChange();
   if (act === "reload") { await refresh(true); return; }
   if (act === "intro") { showOnboarding(); return; }
   if (act === "update") {
@@ -5915,12 +6000,14 @@ document.addEventListener("click", async ev => {
   if (a === "oddno") { setEl.querySelector(".oddask")?.remove(); (document.getElementById(ld.id) || ld).focus(); return; }
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); return; }
   if (a === "reset") {
-    if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
+    if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
+    if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
     x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
     rerender(false); await writeLog(x, "all"); rerender(false); return;
   }
   if (a === "remove") {
-    if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
+    if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
+    if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
     const fx = crumbleCard(cardEl), r = x.r; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; unmarkSessionDone(); ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render(); if (fx) fx();
     enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AR${r}`, values: [Array(15).fill("")] }]);
     return;
@@ -6253,7 +6340,7 @@ function freshAsk(x) {
 }
 function liveCalibrate(x, k) {
   x._bump = null;
-  if (k >= x.sets - 1 || isDl(x.week) || x.gap) return;
+  if (k >= x.sets - 1 || isDlRow(x) || x.gap) return;
   if (x.s[k].v === "str") return;   // strength set: no "go lower / go higher" from a near-max single
   const z = x.s[k], q = +z.rir > 4 ? +z.rir : +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
   const K = assistK(x), ew = v => K ? K - v : v;   // assisted machine: work = K - stack, so "stronger" = less help
@@ -7062,7 +7149,7 @@ const OB_EXP = [["start", "Just starting", "new", "New to the gym"], ["lt1", "Un
    so each muscle 2-3x a week; at most ~11 sets per muscle per session; short sessions favour full body;
    new lifters need less volume, so 3 full-body days is the start point even when more days are free. */
 const SPLITS = {
-  fb1: { days: 1, name: "Full body ×1", code: "F", why: "One full session a week keeps what you have and still builds a little." },
+  fb1: { days: 1, name: "Full body ×1", code: "F", why: "One full session a week can keep the muscle you have. Over 60, you may need two." },
   fb2: { days: 2, name: "Full body ×2", code: "FF", why: "It trains every muscle twice a week." },
   fb3: { days: 3, name: "Full body ×3", code: "FFF", why: "It trains every muscle three times a week." },
   ul4: { days: 4, name: "Upper / Lower", code: "ULUL", why: "It alternates upper and lower days, so each muscle is trained twice a week." },
@@ -10010,9 +10097,10 @@ async function sheetMadeSince(t) {
 async function sheetsCall(method, url, body) {
   const t = token(20); if (!t) throw { code: "auth" };
   let r; try { r = await fetch(url, { method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); } catch (_) { throw { code: "offline" }; }
+  if (r.status === 511 || !portalFree(r)) throw { code: "offline" };   // T39: a Wi-Fi login page
   if (r.status === 401) { ls.del(AUTH); throw { code: "auth" }; }
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw { code: "http", status: r.status, msg: j?.error?.message || ("HTTP " + r.status) }; }
-  return r.json();
+  return r.json().catch(() => { throw { code: "offline" }; });
 }
 const SS = "https://sheets.googleapis.com/v4/spreadsheets";
 const sheetIdOf = v => (String(v || "").match(/\/d\/([-\w]{25,})/) || String(v || "").match(/^\s*([-\w]{25,})\s*$/) || [])[1] || "";
