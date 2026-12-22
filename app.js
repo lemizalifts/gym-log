@@ -2317,10 +2317,10 @@ function gapLoad(x, w, days) { const st = stepFor(x, w), W = snapFrom(w * (days 
 const painHi = y => /\bP([3-9]|10)\b/.test(y.flag || "");   // pain 3+ on the lift: it never feeds the readiness rules (R11)
 const illSess = y => { const il = settings.ill, k = y.week + "|" + y.day; return !!il && (il.s2 === k || il.s3 === k); };   // a step-back session (R10)
 function r3Calc(x) {
-  if (x.week < 3 || isDl(x.week) || painHi(x) || illSess(x) || gapOf(x)) return null;
+  if (x.week < 3 || isDlRow(x) || painHi(x) || illSess(x) || gapOf(x)) return null;
   const f = firstSet(x); if (!f) return null;
   // an earlier session that was itself under par is not part of "expected": without this a lasting drop flags only once
-  const prior0 = rows.filter(y => y !== x && y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && !isDl(y.week) && !painHi(y) && !illSess(y) && loggedSets(y) && dnum(x) - dnum(y) <= 21 && !r3Of(y))
+  const prior0 = rows.filter(y => y !== x && y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && !isDlRow(y) && !painHi(y) && !illSess(y) && loggedSets(y) && dnum(x) - dnum(y) <= 21 && !r3Of(y))
     .sort((a, b) => tkey(b) - tkey(a));
   // time-of-day match: with 2 or more stamped earlier sessions, their median hour is the usual time
   const hs = prior0.map(atHour).filter(h => h != null).sort((a, b) => a - b), usual = hs.length >= 2 ? (hs[(hs.length - 1) >> 1] + hs[hs.length >> 1]) / 2 : null, far = y => { const h = atHour(y); return usual != null && h != null && Math.abs(h - usual) > 3; };
@@ -2407,24 +2407,27 @@ function heldTag(why) {
   return `<i class="heldtag" title="${esc(why || "The coach holds the load")}">${zz}Held</i>`;
 }
 function coach(x) {
-  const [lo, hi] = range(x.reps), t = rirT(x.rir), p = prevDone(x);
+  const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), full = isDlRow(x) ? [] : sessionsOf(x).filter(y => !isDlRow(y));
+  /* Recovery 23.1: a deload session is left out of every baseline, and the first session after it repeats the loads from before
+     it: no added load. Before, the easy deload sets read as "more in the tank" or as an off day. */
+  const p = full[0] || p0, back = !!p0 && !isDlRow(x) && isDlRow(p0);
   if (!p) return { none: true, reps: lo, hi, t };
   const L = num(p.load), st = stepFor(x, L);
   const sets = p.s.filter(z => z.reps !== "" && !z.v).map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, w: sLoad(p, z) ?? L }));
   if (!sets.length) return { none: true, reps: lo, hi, t };
-  if (isDl(x.week)) return { load: Math.max(...sets.map(z => z.w)) || L, reps: lo, t: 3.5, why: "Deload · same load, stop at RIR 3–4, no finisher" };
+  if (isDlRow(x)) return { load: Math.max(...sets.map(z => z.w)) || L, reps: lo, t: 3.5, why: "Deload · same load, stop at RIR 3–4, no finisher" };
   // capacity: best set estimate; later sets are done tired, so they count a little more (about 1 rep per set)
   // lookback: the last 3 sessions. One bad day (3%+ below the session before) holds; two in a row lowers the target.
   /* Coach audit 22 Dec: on a bodyweight lift (pull-up, push-up, dip) the body is part of the load, as in the e1RM (rowSets).
      Without it a lift logged at 0 added kg had no capacity, and the card said "Find a load" every week. */
   const B = !assistK(x) && bwLift(x) ? bwNow() || bwAt() : 0, bw0 = B > 0 && !(L > 0);
-  const hist = sessionsOf(x).slice(0, 3).map(y => capOf(y, t, B)).filter(h => h.cap > 0);
+  const hist = (full.length ? full : sessionsOf(x)).slice(0, 3).map(y => capOf(y, t, B)).filter(h => h.cap > 0);
   if (!hist.length) return { none: true, reps: lo, hi, t };
   let cap = hist[0].cap, oneOff = false;
   if (hist[1] && cap < hist[1].cap * 0.97 && !(hist[2] && hist[1].cap < hist[2].cap * 0.97)) { cap = hist[1].cap * 0.985; oneOff = true; }
   cap *= 1.01;
   const Lw = hist[0].Lw;
-  const pain = /\bP([4-9]|10)\b/.test(p.flag || "");
+  const pain = /\bP([4-9]|10)\b/.test(p0.flag || "");
   // stalled: the best set AND load x reps (Hypertrophy Encyclopedia 1.4: the main overload signal) both flat over 3 sessions.
   // Coach audit 22 Dec: 16, 17, 18 reps at the same load read as "Stalled" because only the best set was compared.
   const stalled = hist.length >= 3 && Math.max(...hist.map(h => h.cap)) / Math.min(...hist.map(h => h.cap)) < 1.01 && !(hist[0].vl > hist[2].vl * 1.02);
@@ -2449,6 +2452,7 @@ function coach(x) {
   if (bigStep && (rpBig > hi || bw0)) rp = bw0 ? Math.min(rpBig, r1 >= lo ? 30 : lo) : rpBig;
   let why;
   if (pain) return { load: Lw, reps: Math.min(hi, sets[0].r), t, why: "Pain last time · hold, or use the first alternative" };
+  if (back && (up || W === Lw)) return { load: Lw, reps: Math.max(lo, sets[0].r), t, why: full.length ? "Back to your load from before the deload week" : "Hold · no added load in the first session after a deload week" };
   if (techOf(p.flag).length && up) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · " + (techOf(p.flag).includes("FM") ? "form" : "range") + " gave out last time. Own the full rep first" };
   if (oneOff && !up) return { load: Lw, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, why: "Hold · last time looks like an off day" };
   if (up && x.week === (planFor(today0()) || {}).week) { const h6 = r6Hold(); if (h6) return { load: Lw, reps: Math.max(lo, Math.min(hi, repsAt(Lw))), t, why: "Hold the load · " + h6, r6: true }; }
@@ -2507,7 +2511,7 @@ let evbT = null;
 function evKey(co, x) {
   if (!co) return ""; if (co.none) return "1.3";
   const w = String(co.why || "");
-  if (x && isDl(x.week) || /^Deload/.test(w) || /last trained \d+ days ago/.test(w)) return "7.2";
+  if (x && isDlRow(x) || /^Deload|the deload week|a deload week/.test(w) || /last trained \d+ days ago/.test(w)) return "7.2";
   if (co.top) return "1.4";
   if (/^Pain/.test(w)) return "6.5";
   if (/gave out last time/.test(w)) return "2.1";
@@ -2588,8 +2592,8 @@ function warmup(x, W) {   // full ramp on the first exercise of each muscle grou
 }
 /* failure-set calibration (plan): one set to failure per machine or isolation exercise every 3-4 weeks, from week 3 */
 function failDue(x) {
-  if (x.week < 3 || isDl(x.week) || x.gap || x.lpd || x.capped || x.r3cut || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
-  const past = sessionsOf(x); if (!past.length) return false;
+  if (x.week < 3 || isDlRow(x) || x.gap || x.lpd || x.capped || x.r3cut || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
+  const past = sessionsOf(x); if (!past.length || isDlRow(past[0])) return false;   // the first session after a deload repeats the load, no failure set
   const lastF = past.find(y => y.s.some(z => z.reps !== "" && num(z.rir) === 0));
   return !lastF || x.week - lastF.week >= 3;
 }
@@ -3492,6 +3496,9 @@ document.addEventListener("click", async ev => {
   el.classList.remove("on");
 });
 const isDl = w => w === 9 || (settings.deloadW || []).includes(w);   // week 9 of the plan, or a deload week the person accepted in the review (R7)
+/* one muscle group set to DELOAD in the last review: only its rows are a deload (Recovery 23.1). The sheet cuts the sets, not the reps in reserve. */
+const grpDl = y => { if (y.arch || !(y.week > 1)) return false; const k = reviewMuscles().indexOf(exInfo(y).group); return rv(y.week - 1, k < 0 ? "BO" : RV_SLOTS[k].dec) === "DELOAD"; };
+const isDlRow = y => isDl(y.week) || grpDl(y);
 function applyMode() {
   applyMode0();
   /* after the time / energy / low-priority modes: R3 (first set under par) and the R1 effort cap. The stricter rule wins. */
@@ -3514,6 +3521,8 @@ function applyMode() {
   const ill = illState(week, day);   // R10 return steps: fewer sets and more reps in reserve; logged sets always stay
   if (ill && (ill.stage === 2 || ill.stage === 3)) rs.forEach(x => { if (x.lpd === "skip") return; const n = Math.max(loggedSets(x), 1, Math.ceil(x.setsBase * (ill.stage === 2 ? 0.5 : 0.75)));
     if (n < x.sets) { x.sets = n; x.modeNote = "step back in"; } const need = ill.stage === 2 ? 4 : 2; if (rirT(x.rir) < need) { x.rir = String(need); x.rirNote = "step back in"; } x.capped = true; });
+  // Recovery 24.3 R1/R2: an effort cap also stops the drop set and partials of a short session
+  rs.forEach(x => { if (x.modeNote === SHORT_HARD && rirT(x.rir) >= 2) x.modeNote = "short session"; });
 }
 /* BS28 coach strictness (Kyle 17 Dec 22:11 ✅, "depend on their goals"): Careful plans 1 more rep in reserve, Push 1 fewer,
    Standard is the plan as written. Auto (the default) = Careful when the first goal is Health or Mobility, else Standard.
@@ -3527,23 +3536,29 @@ const heavySBD = n => (/squat/i.test(n) && (/back|barbell|low-?bar|high-?bar|com
   || (/dead ?lift/i.test(n) && !/romanian|\brdl\b|stiff|single|one[- ]leg|dumbbell|\bdb\b|kettlebell/i.test(n));
 const strictOf = () => STRICT[settings.strict] ? settings.strict : strictAuto();
 const shiftRir = (t, d, lo = 0) => { const v = String(t ?? "").replace(/\d+(\.\d+)?/g, n => String(Math.max(Math.min(lo, +n), +n + d))); const m = v.match(/^(\d+)\s*[-–]\s*(\d+)$/); return m && m[1] === m[2] ? m[1] : v; };
+const SHORT_HARD = "short session · last set: drop set (D) or partials (LP)";
 function applyMode0() {
   const rs = dayRows(week, day), m = ls.get("gl.mode", {})[week + "|" + day] || {};
   rs.forEach(x => { if (x.setsBase == null) x.setsBase = x.sets; if (x.rirBase == null) x.rirBase = x.rir; x.sets = x.setsBase; x.rir = x.rirBase; x.modeNote = ""; x.lpd = ""; x.rirNote = ""; x.capped = false; x.r3cut = false; });
   { const d = STRICT[strictOf()][1]; if (d) rs.forEach(x => { x.rir = shiftRir(x.rirBase, d, d < 0 && heavySBD(x.plain) ? 1 : 0); }); }   // BS28: Careful +1 / Push −1 reps in reserve
-  if ((settings.deloadW || []).includes(week)) rs.forEach(x => { x.sets = Math.max(1, Math.round(x.setsBase * 0.6)); x.rir = "3–4"; x.rirNote = x.modeNote = "deload week · fewer sets, same loads"; });
+  { const all = (settings.deloadW || []).includes(week); rs.forEach(x => { const g = grpDl(x); if (!all && !g) return;
+    // a group deload: the sheet's own formula already gives Program K (deload sets); a plan the app wrote has fixed numbers in the Log, so K is read here
+    const k = g ? num(((D.prog || []).find(v => v && v[0] === x.day && stripTags(v[3] || "") === (x.orig || x.plain)) || [])[10]) : null;
+    x.sets = Math.max(1, k ? Math.min(x.setsBase, k) : Math.round(x.setsBase * 0.6));
+    x.rir = "3–4"; x.rirNote = "deload week · fewer sets, same loads"; if (x.sets < x.setsBase) x.modeNote = x.rirNote; }); }
   if (m.lpd) {   // plan: first 2 exercises for the priority group, machines or cables, 2-3 sets at 0-1 RIR, drop set or partials on the last set; no heavy free weights, no RDL
     const pri = ["Chest", "Quads", "Back"], g0 = (rs.map(x => exInfo(x).group).find(g => pri.includes(g))) || exInfo(rs[0] || {}).group;
     const ok = x => ["machine", "cable"].includes(eqOf(x.plain)) && !/romanian|RDL/i.test(x.plain);
     const keep = rs.filter(x => exInfo(x).group === g0 && ok(x)).slice(0, 2);
-    rs.forEach(x => { if (keep.includes(x)) { x.sets = Math.min(3, Math.max(2, x.setsBase)); x.rir = "0–1"; x.lpd = "keep"; x.modeNote = "short session · last set: drop set (D) or partials (LP)"; }
+    rs.forEach(x => { if (keep.includes(x)) { x.lpd = "keep"; if (isDlRow(x)) { x.sets = Math.min(3, x.sets); x.modeNote = "short session"; return; }   // a deload week keeps its own sets and 3-4 in reserve (Recovery 23.1)
+        x.sets = Math.min(3, Math.max(2, x.setsBase)); x.rir = "0–1"; x.modeNote = SHORT_HARD; }
       else if (!loggedSets(x)) { x.sets = 0; x.lpd = "skip"; x.modeNote = "short session: skip"; } });
     return;
   }
   if (!m.energy && !m.time) return;
   const firstCompound = rs.find(x => exInfo(x).compound);
   const restMin = x => restSec((prog[x.plain] || {}).rest) / 60;
-  if (m.energy && m.energy < 100) rs.forEach(x => { if (x === firstCompound) return; const cut = m.energy <= 60 ? 1 : (exInfo(x).compound ? 0 : 1); x.sets = Math.max(1, x.setsBase - cut); if (cut) x.modeNote = "energy " + m.energy + "%"; });
+  if (m.energy && m.energy < 100) rs.forEach(x => { if (x === firstCompound) return; const cut = m.energy <= 60 ? 1 : (exInfo(x).compound ? 0 : 1); const n = Math.max(1, x.setsBase - cut); if (n >= x.sets) return; x.sets = n; x.modeNote = "energy " + m.energy + "%"; });
   if (m.time) {
     const est = () => rs.reduce((a, x) => a + x.sets * (restMin(x) + 0.75), 0) + 8;
     let guard = 50;
@@ -3833,7 +3848,7 @@ function soreAbove(w, g) {
 function liftTrend(w, thr) {
   const end = (w - 1) * 7 + 6, by = {};
   for (const y of rows) {
-    if (y.week < 1 || isDl(y.week) || !loggedSets(y) || painHi(y) || illSess(y) || gapOf(y)) continue;
+    if (y.week < 1 || isDlRow(y) || !loggedSets(y) || painHi(y) || illSess(y) || gapOf(y)) continue;
     const d = dnum(y); if (d > end || end - d > 21) continue;
     const f = firstSet(y); if (!f) continue;
     (by[y.plain + "|" + vk(y)] = by[y.plain + "|" + vk(y)] || []).push({ d, e: f.e, n: y.plain });
@@ -3845,11 +3860,11 @@ function liftTrend(w, thr) {
   return out;
 }
 const rvEndIdx = w => Math.min(dailyIndexFor(today0()), (w - 1) * 7 + 6 + 4, D.daily.length - 1);
-function r7Support(i) {
+function r7Support(i, subj = true) {
   let n = 0, auto = 0;
   for (let k = i - 13; k <= i; k++) { if (k < 0) continue;
     const b = baseOfSig(k, "ready"), hs = []; for (let j = k; j > k - 7 && j >= 0; j--) { const h = nightH(j); if (h != null) hs.push(h); }
-    if ((b.ready && b.cur != null && b.cur - b.centre <= -1) || (hs.length >= 4 && hs.reduce((a, v) => a + v, 0) / hs.length < 6)) n++;
+    if ((subj && b.ready && b.cur != null && b.cur - b.centre <= -1) || (hs.length >= 4 && hs.reduce((a, v) => a + v, 0) / hs.length < 6)) n++;
     if (autoFlag(k)) auto++; }
   return auto >= 14 ? 14 : n;
 }
@@ -3866,9 +3881,8 @@ function deloadSug(w) {
   if (lastDl && next - lastDl <= 3) return null;
   if (settings.deloadSkip && next - settings.deloadSkip < 2 && next >= settings.deloadSkip) return null;
   let chk = 0; for (let k = i - 13; k <= i; k++) if (k >= 0 && num(dval(k, "AZ")) != null) chk++;
-  if (chk < 10) return null;
   const lifts = liftTrend(w, cut ? 0.05 : 0.025); if (lifts.length < 2) return null;
-  if (r7Support(i) < 7) return null;
+  if (r7Support(i, chk >= 10) < 7) return null;   // 23.7: 10 check-in days are needed for the readiness support only, not for sleep
   return { lvl: 2, next, lifts, cut };
 }
 const hungerBase = i => baseStat(i, d => illOut(d) ? null : num(dval(d, "BL")), { floor: 0.5, need: 10, bad: 1 });
@@ -3935,9 +3949,11 @@ function sugOf(w, k) {
   // numbers are not a trend. Recovery 23.1: one deload week, then back to the normal plan = HOLD, never a second DELOAD.
   // joint pain 6+ (Weekly Review W) still cuts: pain is not a deload effect
   if (s && (isDl(w) || /^deload week/i.test(s) || (w > 1 && rv(w - 1, dec) === "DELOAD"))) return (num(rv(w, "W")) ?? 0) >= 6 ? "CUT" : "HOLD (back to your normal sets after the deload week)";
+  if (/^ADD/i.test(s) && isDl(w + 1)) return "HOLD (next week is a deload week, so keep your sets the same)";   // Recovery 23.1: back to the sets from before the deload
   if (!slot) return s;
   if (/^HOLD/i.test(s)) { const st = num(rv(w, "R")), so = num(rv(w, slot.savg)), v2 = pctNum(rv(w, slot.vs2)); if (!(st != null && st >= 4) && so != null && so >= 3 && !(v2 != null && v2 < 0.0105)) s = "ADD"; }
   if (/^ADD/i.test(s) && soreAbove(w, g) && r4For(w, g).length) s = "HOLD";
+  if (/^ADD/i.test(s) && isDl(w + 1)) s = "HOLD (next week is a deload week, so keep your sets the same)";   // a HOLD that the line above turned into ADD
   if (/^ADD/i.test(s) && goalMode() === "cut") s = "HOLD (fat loss goal: no added sets)";
   return s;
 }
@@ -4488,7 +4504,7 @@ const VAL_MIN = 6;
 const rowE1 = y => Math.max(0, ...y.s.filter(z => z.reps !== "" && +z.reps >= 1 && +z.reps <= 12).map(z => (trueLoad(y, sLoad(y, z)) || 0) * (1 + +z.reps / 30)));
 function valueList() {
   const by = new Map();
-  for (const y of rows) { if (!loggedSets(y) || isDl(y.week)) continue; const k = y.plain + "|" + vk(y); (by.get(k) || by.set(k, []).get(k)).push(y); }
+  for (const y of rows) { if (!loggedSets(y) || isDlRow(y)) continue; const k = y.plain + "|" + vk(y); (by.get(k) || by.set(k, []).get(k)).push(y); }
   const out = [];
   for (const [, ys] of by) {
     const ss = ys.filter(y => rowE1(y) > 0).sort((a, b) => tkey(a) - tkey(b)); if (ss.length < VAL_MIN) continue;
@@ -6152,7 +6168,7 @@ function freshAsk(x) {
 }
 function liveCalibrate(x, k) {
   x._bump = null;
-  if (k >= x.sets - 1 || isDl(x.week) || x.gap) return;
+  if (k >= x.sets - 1 || isDlRow(x) || x.gap) return;
   if (x.s[k].v === "str") return;   // strength set: no "go lower / go higher" from a near-max single
   const z = x.s[k], q = +z.rir > 4 ? +z.rir : +z.rir >= 4 ? 5 : +z.rir, r = +z.reps, t = rirT(x.rir), [lo, hi] = range(x.reps), w = sLoad(x, z); if (!w) return;
   const K = assistK(x), ew = v => K ? K - v : v;   // assisted machine: work = K - stack, so "stronger" = less help
