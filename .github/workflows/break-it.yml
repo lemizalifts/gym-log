@@ -3,6 +3,7 @@
 # silly-input and fake-sheet cases in tools/test/cases). The jobs run at the same time as Tests, so they add little wait.
 # One check named "break-it" is green only when every share passed. Sample sizes and how a seed is picked:
 # tools/test/break-it.js. The seed is the PR number, so a re-run repeats the same sample and each PR covers other lifters.
+# A red run that also fails on the base branch is a warning, not a red check: the fault is already on main.
 name: Break-it
 on:
   pull_request:
@@ -23,6 +24,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/checkout@v4
+        # the PR's base, with this branch's test tools copied in: a red run is replayed there to see if main fails the same way
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - run: rm -rf base/tools/test && cp -r tools/test base/tools/test
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -35,6 +43,7 @@ jobs:
         env:
           SEED: ${{ github.event.pull_request.number }}
           BREAKIT_OUT: /tmp/break-it
+          BASE_DIR: base
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
