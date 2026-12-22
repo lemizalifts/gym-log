@@ -176,10 +176,10 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   check("Rest 90 s with a short cue saves", (await pe(13, "90 s")) === "");
   await h.page.waitForTimeout(1500);
   check("sheet: Rest and Cue written", S4.D.prog[before][13] === "90 s" && S4.D.prog[before][14] === "Elbows in", S4.D.prog[before].slice(11, 15));
-  // ---------- 6. Film a demo ----------
+  // ---------- 6. Film a demo (video files start with an MP4 "ftyp" box, the photo with JPEG bytes) ----------
   const demo = (type, size) => h.ev(`(async () => { window.__up = 0; uploadClip = async () => { window.__up++; await new Promise(r => setTimeout(r, 400)); return "clip1"; };
     let lab = document.getElementById("demotest"); if (!lab) { lab = document.createElement("label"); lab.id = "demotest"; lab.innerHTML = "＋ Film a demo<input type=file data-demofile='Bench press'>"; document.body.append(lab); }
-    const inp = lab.querySelector("input"), f = new File([new Uint8Array(8)], "clip", { type: ${JSON.stringify(type)} }); Object.defineProperty(f, "size", { value: ${size} });
+    const inp = lab.querySelector("input"), f = new File([Uint8Array.from(${JSON.stringify(/^video/.test(type) ? [0, 0, 0, 24, 102, 116, 121, 112, 105, 115, 111, 109] : [0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1])})], "clip", { type: ${JSON.stringify(type)} }); Object.defineProperty(f, "size", { value: ${size} });
     const fire = () => { Object.defineProperty(inp, "files", { value: [f], configurable: true }); inp.dispatchEvent(new Event("change", { bubbles: true })); };
     fire(); fire(); fire(); await new Promise(r => setTimeout(r, 900)); return JSON.stringify({ up: window.__up, txt: lab.firstChild.textContent }); })()`).then(JSON.parse);
   const d1 = await demo("image/jpeg", 2e6), d2 = await demo("video/quicktime", 2.1e9), d3 = await demo("video/mp4", 40e6);
