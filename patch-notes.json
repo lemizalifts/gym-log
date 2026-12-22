@@ -1,4 +1,8 @@
 [
+  ["1.286.0", "2026-12-22", "Small coloured text is now dark with a coloured mark, the Sugar tab bar and small labels are easier to read, and Hybrid and the Today screen share a brighter yellow."],
+  ["1.286.0", "2026-12-22", "The Calisthenics icon is now solid in the training type menu and in the type bar on a PC, so it is easy to see at small sizes."],
+  ["1.285.3", "2026-12-22", "The bottom bar no longer jumps on a short Train page on iPhone, and the page is no longer moved by the app."],
+  ["1.285.2", "2026-12-22", "Machine settings and exercise renames now go to the right row after you sort the Google Sheet on a PC."],
   ["1.285.1", "2026-12-22", "Progress leaves out sets no one could lift, such as 9999 kg or 1000 reps, and lists them on Strength so you can fix them."],
   ["1.284.1", "2026-12-22", "Error messages now say what went wrong and what to do next, in plain sentences."],
   ["1.284.0", "2026-12-22", "The \"What stopped the set?\" flag now belongs to the set you tapped it on, the next set starts clear, and a set that still reached its reps and load counts as a full set."],

@@ -10,7 +10,7 @@ const cacheWrites = h => h.ev(`(() => { window.__w = [];
   const put = (tab, r0, c0, vals) => { const k = { Program: "prog", Log: "log", Daily: "daily" }[tab], off = { prog: 5, log: 5, daily: 6 }[k]; if (!k) return;
     vals.forEach((v, i) => { const row = D[k][r0 - off + i] || (D[k][r0 - off + i] = []); v.forEach((x, j) => { while (row.length <= c0 + j) row.push(""); row[c0 + j] = x === "" || x == null ? "" : String(x); }); }); };
   const col = s => [...s].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
-  api = async (m, p, b) => { if (m === "GET") throw { code: "offline" }; window.__w.push(b);
+  const realApi = api; api = async (m, p, b) => { if (m === "GET") return realApi(m, p, b); window.__w.push(b);
     for (const d of (b && b.data) || []) { const g = /^(\\w+)!([A-Z]+)(\\d+)/.exec(d.range); if (g) put(g[1], +g[3], col(g[2]), d.values); } ls.set("gl.cache", D); return {}; };
   loadAll = async () => { digest(); render(); }; return 1; })()`);
 
