@@ -17,6 +17,8 @@ const light = d => { d.daily.forEach(r => { if (r) r[8] = ""; }); const r = d.ta
   check("BMI 24.7, age 30 + Lose fat: 15% deficit kept", !n.hold && n.adj === -0.15 && Math.abs(n.kcal - n.maint * 0.85) <= 6, n);
   n = await plan({ goals: ["fatloss"], age: 65 }, 75);   // BMI 23.1
   check("age 65, BMI 23 + Lose fat: no deficit (2.10)", n.hold === "age60" && Math.abs(n.kcal - n.maint) <= 5, n);
+  n = await plan({ goals: ["fatloss"], age: 65, kcalAdj: -300 }, 75);
+  check("age 65, BMI 23 + Lose fat: an own change of -300 kcal does not bring a deficit back", n.kcal >= n.maint - 5, n);
   n = await plan({ goals: ["fatloss"], age: 65 }, 95);   // BMI 29.3
   check("age 65, BMI 29 + Lose fat: a deficit, at most 0.75% of body weight a week", n.kcal < n.maint && n.maint - n.kcal <= 95 * 0.0075 * 1100 + 6, n);
   n = await plan({ goals: ["fatloss", "muscle"], activity: "hard", exp: "lt1", days: 6, planDays: 6, split: "own" }, 110);
