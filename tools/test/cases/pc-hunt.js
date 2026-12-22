@@ -4,7 +4,8 @@
    3 Back while a sheet is open closes the sheet on the next page
    4 a long side bar list (Me at 1280 x 720) keeps the main links full height and scrolls instead
    5 the PC "new bests" line says Click, not Tap
-   6 PC setup at 1100-1280 px: the birth date boxes are full width and show the whole year (the year box showed "19") */
+   6 PC setup at 1100-1280 px: the birth date boxes are full width and show the whole year (the year box showed "19")
+   7 PC setup in a 1366 x 650 browser window (a laptop with its toolbars): the mouse wheel scrolls the setup, so Continue can be reached */
 const { open, check } = require("../lib");
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const mut = D => { D.log.forEach(r => { const w = +r[0]; if (w >= 1 && w <= 3) { while (r.length < 47) r.push(""); r[7] = "50"; [[10, 2], [9, 1], [8, 1]].forEach(([a, b], k) => { r[8 + 2 * k] = String(a); r[9 + 2 * k] = String(b); r[29 + k] = "50"; }); } }); };
@@ -75,4 +76,12 @@ const base = { now: "2027-01-06T09:00:00", token: true, mut };
     check(`6 PC setup at ${vp[0]} px: day, month and year boxes 92 px wide on one row`, bx.length === 3 && bx.every(b => b.w >= 90) && new Set(bx.map(b => b.top)).size === 1, bx);
     await h.browser.close();
   }
+  // 7 PC setup in a 1366 x 650 window, page 3 (goals) is taller than the window: the wheel brings Continue into view
+  h = await open({ ls: { "gl.onboarded": false }, vp: [1366, 650] }); await h.page.waitForSelector("#onboard.obpc .op-rail").catch(() => {});
+  const nx = async () => { await h.page.evaluate(() => document.querySelector("#onboard .op-page:not(.leaving) #obpGo").click()); await wait(600); };
+  await nx(); await h.page.fill("#obpName", "Sam"); await h.page.click('[data-pk=gender][data-v=male]'); await nx(); await h.page.click("[data-pk=act][data-v=desk]"); await nx();
+  await h.page.mouse.move(683, 300); for (let k = 0; k < 6; k++) { await h.page.mouse.wheel(0, 400); await wait(60); } await wait(400);
+  const gb = await h.page.evaluate(() => { const b = document.querySelector("#onboard .op-page:not(.leaving) #obpGo").getBoundingClientRect(); return { kick: document.querySelector("#onboard .op-page:not(.leaving) .op-kick")?.textContent, top: Math.round(b.top), bottom: Math.round(b.bottom), vh: innerHeight }; });
+  check("7 PC setup at 1366 x 650: the wheel brings Continue on page 3 into view", /Step 3/.test(gb.kick) && gb.top >= 0 && gb.bottom <= gb.vh, gb);
+  await h.browser.close();
 })();
