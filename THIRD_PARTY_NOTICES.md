@@ -48,3 +48,15 @@ The style badges are the card type logos Kyle picked in the Card Lab on 19 Dec 2
 - Calisthenics (Body): our own drawing.
 
 The MIT License text is above. The Apache License 2.0 text is at https://www.apache.org/licenses/LICENSE-2.0.
+
+## Card pieces (cards/, not on the live site yet)
+
+The card art, misprints, wears and effects were made for this app in the Card Lab. Fonts used inside cards/cards.css
+(embedded) and drawn into the pencil-card pictures:
+
+- Font: Dela Gothic One (SIL Open Font License 1.1, Google Fonts)
+- Font: Barlow Condensed (SIL Open Font License 1.1, Google Fonts)
+- Font: Space Mono (SIL Open Font License 1.1, Google Fonts)
+- Font: Nothing You Could Do (SIL Open Font License 1.1, Google Fonts)
+- Font: Architects Daughter (SIL Open Font License 1.1, Google Fonts), pencil lettering A
+- Font: Patrick Hand (SIL Open Font License 1.1, Google Fonts), pencil lettering B
