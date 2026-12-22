@@ -10131,6 +10131,7 @@ function showSheetSetup(msg) {
     <p class="hint pktip">${esc(PICK_TIP)}</p>
     <button class="linkbtn" type="button" data-act="newsheet">I don't have one. Start a new sheet</button></div>`;
 }
+const NEED_TABS = ["Machines", "Log", "Program", "Targets", "Daily", "Weekly Review", "Library", "Tape", "Stages"];   // every tab loadAll() reads, and Stages: the set counts in Log are formulas that read it
 async function setupSheet(from) {
   try {
     setupSay(from ? "Opening your sheet" : "Making your sheet");
@@ -10149,7 +10150,16 @@ async function setupSheet(from) {
       if (from && mk.from === from && Date.now() - mk.t < 3600000 && names.every(n => have.includes(n))
         && !((await sheetsCall("GET", SS + "/" + encodeURIComponent(from) + "/values/" + encodeURIComponent("Log!H5:L700"))).values || []).some(r => r.some(v => v !== ""))) {
         target = from; ids = names.map(n => ((m.sheets || []).find(s => s.properties.title === n) || {}).properties.sheetId); }
-      else if (from && names.every(n => have.includes(n))) { if (setupSteps) setupSteps.list = ["Opening your sheet", "Opening Today"]; settings.sheetId = from; settings.sheetReady = true; settings.sheetFrom = ""; saveSettings(); return "same"; }   // already a Gym Nut sheet: open it as it is
+      // Every tab the app needs is there: a Gym Nut sheet, so open it as it is. Start Here, Insights, Tape Summary and Feedback
+      // may be deleted: a new file here would hide every logged set (22 Dec).
+      else if (from && NEED_TABS.every(n => have.includes(n))) { if (setupSteps) setupSteps.list = ["Opening your sheet", "Opening Today"]; settings.sheetId = from; settings.sheetReady = true; settings.sheetFrom = ""; saveSettings(); return "same"; }
+      // A Gym Nut sheet with a needed tab deleted or renamed: stop and name it, and make no new file. The Log header tells
+      // a Gym Nut sheet from a person's own sheet with tabs of the same names (the test loadAll uses). No Log tab: most of the others are there.
+      const gone = from && !target ? NEED_TABS.filter(n => !have.includes(n)) : [];
+      if (gone.length) { const hd = have.includes("Log") ? (((await sheetsCall("GET", SS + "/" + encodeURIComponent(from) + "/values:batchGet?ranges=" + encodeURIComponent("Log!C4:H4"))).valueRanges || [])[0] || {}).values : null;
+        if (hd ? /exercise/i.test((hd[0] || [])[0]) && /load/i.test((hd[0] || [])[5]) : !have.includes("Log") && gone.length <= NEED_TABS.length / 2) { const one = gone.length === 1;
+          settings.sheetFrom = ""; saveSettings();   // the next pick may be another file
+          showSheetSetup(`This is your Gym Nut sheet, but ${one ? `the ${gone[0]} tab is missing or was renamed` : `these tabs are missing or were renamed: ${gone.join(", ")}`}. Nothing was changed. Give ${one ? `it the name ${gone[0]}` : "them those names"} again in Google Sheets, then pick the sheet again. If ${one ? "it was" : "they were"} deleted, File, Version history can bring ${one ? "it" : "them"} back, but sets logged after that version are removed.`); return false; } }
       if (from && !target) setupSay("Adding the app's tabs");
       if (!target && from && !names.some(n => have.includes(n))) { ls.set("gl.mkSheet", { from, t: Date.now() });
         const j = await sheetsCall("POST", SS + "/" + encodeURIComponent(from) + ":batchUpdate", { requests: tpl.sheets.map(s => ({ addSheet: { properties: s.properties } })) });
