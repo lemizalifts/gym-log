@@ -48,7 +48,8 @@ async function nextRows(h) {   // the rows the builder saves to the Next block t
   await h.browser.close();
 
   // 2. the full run
-  h = await open({ now: NOW, hash: "#plan/build", token: true, mut: logWeek1, ls: { "gl.mode": { "1|D1": { time: 30 } }, "gl.fin": { "1|D1": 1 } } }); S = await sheet(h, { tabs: ["Next block"], next });
+  h = await open({ now: NOW, hash: "#plan/build", token: true, mut: logWeek1, ls: { "gl.mode": { "1|D1": { time: 30 } }, "gl.fin": { "1|D1": 1 }, "gl.rvauto": { "8": { at: 1, got: [["Chest", "ADD"]] } }, "gl.rvsteps": { "8": { sets: 1 } } },
+    settings: { deloadW: [5], deloadAt: { 5: "2027-01-11" }, deloadSkip: 7, rvAutoW: 8, rvFocus: { 3: "sleep" }, rvMiss: { "3|D2": "work" } } }); S = await sheet(h, { tabs: ["Next block"], next });
   const before = await h.ev(`JSON.stringify({ start: tgt("Week 1 start"), logged: rows.filter(loggedSets).length, top: setsText(rows.find(loggedSets)), key: mk(rows.find(loggedSets)) })`).then(JSON.parse);
   await click(h, "nbcheck"); await wait(h, 600); c = await card(h);
   check("it reads the tab and shows the plan", c.go && /9 Weeks 6 Sessions \d+ Exercises/i.test(c.t), c.t.slice(0, 260));
@@ -77,6 +78,10 @@ async function nextRows(h) {   // the rows the builder saves to the Next block t
   check("the old block's copy holds the logged sets", S.copies["Block 1 Log"].filter(v => v && v[8] === "10").length === 12);
   check("the last sets of each lift are kept", after.lb.n === 1 && after.lb.tops[before.key] === before.top, [before.key, before.top, after.lb.tops && after.lb.tops[before.key]]);
   check("session state of the old block is gone from the phone", after.mode === null && after.fin === null, [after.mode, after.fin]);
+  // coach hunt 22 Dec: settings keyed by block week stayed, so the old block's week 5 deload came back in the new week 5
+  const wk = await h.ev(`JSON.stringify({ dl: settings.deloadW || null, skip: settings.deloadSkip ?? null, auto: settings.rvAutoW ?? null, foc: settings.rvFocus || null, miss: settings.rvMiss || null, isDl5: isDl(5), rva: ls.get("gl.rvauto", null), rvs: ls.get("gl.rvsteps", null), old: (settings.blocks || {})[1] })`).then(JSON.parse);
+  check("the old block's deload weeks, skips, 04:00 mark, missions and missed reasons do not carry into the new block", !wk.dl && wk.skip === null && wk.auto === null && !wk.foc && !wk.miss && !wk.isDl5 && wk.rva === null && wk.rvs === null, wk);
+  check("they are kept with the old block in settings.blocks", wk.old && wk.old.old && JSON.stringify(wk.old.old.deloadW) === "[5]" && wk.old.old.rvAutoW === 8, wk.old);
   check("no page errors", !h.errs.length, h.errs.slice(0, 3));
   // the first card of a lift done in the old block
   const hasOld = await h.ev(`(() => { const x = rows.find(y => y.week === 1 && lastBlockOf(y)); if (!x) return null; week = 1; day = x.day; location.hash = "#train"; curEx = slideIx(dayRows(week, day), x); render(); return x.plain; })()`);
