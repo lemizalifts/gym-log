@@ -151,5 +151,19 @@ const go = async (h, sub) => { await h.page.evaluate(s => { location.hash = "#pr
     const cut = await h.ev("rows.filter(x => x.week === 3 && loggedSets(x)).filter(x => { const v = r3Calc(x); return v && /cut|stop/.test(JSON.stringify(v)); }).length");
     check(`${tag} H8 a 9999 kg week before does not make week-3 lifts "cut"`, cut === 0, cut);
     await h.browser.close();
+
+    // H9 (checker, 22 Dec): honest sets are kept. "BW" pull-ups, 120 s planks and 120 push-ups lost their bests and check-ins and were called faults.
+    const only = (name, load, reps) => D => { let n = 0; D.log.forEach(r => { if (+r[0] === 3 && r[2] && n < 3) { n++; r[2] = name; fill(r, load, [[reps, "2"], [reps, "2"], [reps, "2"]]); r[26] = name; } }); };
+    for (const [name, load, reps] of [["Pull-up (bodyweight)", "BW", "8"], ["Pull-up (bodyweight)", "BW+10", "8"], ["Plank", "", "120"], ["Plank", "", "120s"], ["Dead hang", "0", "90"], ["Farmer carry", "40", "120"], ["Push-up", "", "120"], ["Pendulum squat", "Bar", "8"], ["Pendulum squat", "Pin 8", "8"], ["Pendulum squat", "20/side", "8+2"]]) {
+      h = await open({ now: NOW, token: true, hash: "#progress/strength", vp, mut: only(name, load, reps) }); await go(h, "strength"); t = await txt(h, true);
+      const n = JSON.parse(await h.ev("(() => { const f = typeof saneRow === 'function' ? saneRow : y => y, R = rows.filter(x => loggedSets(x)); return JSON.stringify([R.reduce((a, x) => a + loggedSets(x), 0), R.map(f).reduce((a, x) => a + loggedSets(x), 0), R.map(f).flatMap(x => x.s.filter(z => z.reps !== '').map(z => [sLoad(x, z), +z.reps]))[0]]); })()"));
+      const kg = { "BW+10": 10, "40": 40, "0": 0 }[load] ?? null;
+      check(`${tag} H9 ${name} "${load}" × ${reps}: all 9 sets count, no card, load read as ${kg} and reps as ${parseInt(reps)}`, n[0] === 9 && n[1] === 9 && !/left out/i.test(t) && n[2][0] === kg && n[2][1] === parseInt(reps), [n, (t.match(/.{0,20}left out.{0,60}/i) || [])[0]]);
+      check(`${tag} H9 ${name} "${load}": no NaN and no page errors`, !/NaN/.test(t) && !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
+    }
+    h = await open({ now: NOW, token: true, hash: "#progress", vp, mut: base });
+    const kinds = JSON.parse(await h.ev(`typeof setBad !== "function" ? "[]" : JSON.stringify([["Plank", "", "4000"], ["Hang clean", "80", "1000"], ["Pendulum squat", "80", "101"], ["Push-up", "", "501"], ["Pendulum squat", "80", "-5"], ["Pull-up", "BW", "2026-10-08"], ["Pendulum squat", "9999 kg", "5"], ["Pendulum squat", "-50", "5"], ["Pull-up", "BW-20", "5"], ["Pendulum squat", "2x20", "5"], ["Pendulum squat", "80 kg each", "8-10"], ["Plank", "", "1:30"], ["Plank", "", "2 min"]].map(([p, l, r]) => { const y = { plain: p, name: p, load: l, s: [{ reps: r, rir: "", load: "" }] }, c = saneRow(y); return [setBad(y, y.s[0]), sLoad(c, c.s[0]), c.s[0].reps]; }))`));
+    check(`${tag} H9 impossible sets are still left out, odd notes are read right`, JSON.stringify(kinds) === JSON.stringify([["reps", null, ""], ["reps", 80, ""], ["reps", 80, ""], ["reps", null, ""], ["reps", 80, ""], ["reps", null, ""], ["load", null, ""], ["load", null, ""], ["", null, "5"], ["", null, "5"], ["", 80, "8"], ["", null, "90"], ["", null, "120"]]), kinds);
+    await h.browser.close();
   }
 })();
