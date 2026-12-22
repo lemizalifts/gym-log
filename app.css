@@ -302,8 +302,8 @@ svg.chart polyline{stroke:var(--red)}
 .tabs a.on{color:#ECE8DF}.tabs a.on svg{stroke:var(--red)}
 /* timer: orange slab */
 .timer{background:var(--red);color:var(--onred);border-top:2px solid #0E0E0E}
-.timer button{border:2px solid #0E0E0E;color:#0E0E0E;border-radius:6px;font-family:"Barlow Condensed",sans-serif;font-size:18px}
-.timer.go{background:var(--grn)}.timer.go .t{color:#0E0E0E}
+.timer button{border:2px solid currentColor;color:inherit;border-radius:6px;font-family:"Barlow Condensed",sans-serif;font-size:18px}
+.timer.go{background:var(--grn);color:var(--ongrn)}.timer.go .t{color:inherit}
 /* banners */
 .msg{border:2px solid var(--line);border-radius:6px}
 .msg button{border-radius:6px}

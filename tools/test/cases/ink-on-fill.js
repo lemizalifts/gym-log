@@ -26,6 +26,13 @@ const probe = pairs => pairs.map(([bg, fg]) => {
       const h = await open({ hash: "#today", settings: { theme, skin } });
       const low = (await h.page.evaluate(probe, PAIRS)).filter(x => x[4] < 4.5);
       check(`${skin} ${theme}: ink on red, orange, cyan and green fills reaches 4.5:1`, !low.length, low);
+      const tm = await h.page.evaluate(() => { const t = document.createElement("div"); t.className = "timer"; t.innerHTML = '<span class="t">1:30</span><button>Skip</button>'; document.body.append(t);
+        const cv = document.createElement("canvas").getContext("2d"), L = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const v = [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3).map(x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+        const R = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }, out = [];
+        for (const go of [false, true]) { t.classList.toggle("go", go); t.querySelectorAll("*").forEach(e => e.style.transition = "none"); const bg = getComputedStyle(t).backgroundColor;
+          for (const e of t.children) { const r = R(getComputedStyle(e).color, bg); if (r < 4.5) out.push([go ? "go" : "run", e.tagName, +r.toFixed(2)]); } }
+        t.remove(); return out; });
+      check(`${skin} ${theme}: rest timer number and buttons reach 4.5:1, running and done`, !tm.length, tm);
       await h.browser.close();
     }
     for (const cv of ["protan", "deutan", "safe"]) {
