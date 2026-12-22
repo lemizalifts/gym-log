@@ -22,8 +22,6 @@ const page = async (h, n) => { await h.ev(`exPage = ${JSON.stringify(n)}; locati
   check("AF19: every reason line is 90 characters or less", !audit.long.length, audit.long);
   check("AF19: only the three labels exist", audit.tiers.every(t => ["Tested best", "Tested good", "No direct test"].includes(t)), audit.tiers);
   check("AF19: no reason line uses muscle activity (EMG)", !audit.emg);
-  const sorted = await h.ev(`catList().map(e => e.name).join("|") === CAT.map(e => e.name).join("|") || catList().length > 0`);
-  check("AF19: the exercise list is not re-sorted by label", sorted);
 
   // AF89
   check("AF89: private by default: a shared session link has no name", await h.ev(`isPriv() && workoutData(1, "D1").by === ""`));
@@ -48,6 +46,7 @@ const page = async (h, n) => { await h.ev(`exPage = ${JSON.stringify(n)}; locati
   check("AF87: no reward or count of invites anywhere", !/reward|points|bonus|unlock/i.test(got.text));
 
   // AF93
+  check("AF93: no numbers from an exercise name reach the card", await h.ev(`frApi.liftTxt("Incline DB press (30 deg)") === "Incline DB press" && !/\\d/.test(frApi.liftTxt("21s (barbell curl partials)"))`), await h.ev(`frApi.liftTxt("21s (barbell curl partials)")`));
   await h.ev(`frApi.sh.name = "Alex"; frApi.sh.lift = "Barbell bench press"; 1`);
   const shot = await h.ev(`frApi.shoutCanvas().then(c => ({ w: c.width, h: c.height, url: c.toDataURL().length }))`);
   check("AF93: the shout-out is a 1080 x 1350 picture", shot.w === 1080 && shot.h === 1350 && shot.url > 5000, shot);
@@ -58,6 +57,13 @@ const page = async (h, n) => { await h.ev(`exPage = ${JSON.stringify(n)}; locati
   check("AF93: private profile leaves the sender's name off", /Your name is left off/.test(sheet.text));
   await h.page.fill("#frName", "Alex<script>1"); await h.page.dispatchEvent("#frName", "change"); await h.page.waitForTimeout(500);
   check("AF93: the name keeps letters only", await h.ev(`frApi.sh.name === "Alexscript"`), await h.ev(`frApi.sh.name`));
+  await h.page.evaluate(() => { const i = document.getElementById("frName"); i.value = "Alex Smith"; i.dispatchEvent(new Event("change", { bubbles: true })); }); await h.page.waitForTimeout(500);
+  check("AF93: first name only", await h.ev(`frApi.sh.name === "Alex"`), await h.ev(`frApi.sh.name`));
+  await h.page.evaluate(() => document.querySelector("[data-fr=close]")?.click());
+  await h.ev(`imp = { plan: frApi.inviteRead(b64u(JSON.stringify(frApi.inviteData()))), msg: "", inv: 1 }; location.hash = "#plan/import"; 1`); await h.page.waitForTimeout(500);
+  check("AF87: a friend's plan has a Keep my own plan button", await h.ev(`!!document.querySelector("[data-act=invkeep]")`));
+  await h.page.click("[data-act=invkeep]"); await h.page.waitForTimeout(400);
+  check("AF87: Keep my own plan leaves the plan as it was", await h.ev(`location.hash === "#plan/week" && imp === null`));
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // teen: the switch stays on and is not offered

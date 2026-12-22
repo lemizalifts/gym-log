@@ -14,7 +14,7 @@ window.GN_FR = A => {
   const { $, esc, nice } = A;
 
   /* ================= AF19 exercise evidence ================= */
-  const V = "Close variant of the tested lift. Free weights and machines grew muscle the same (Grade A), so this is one grade lower.";
+  const V = "Close variant of the tested lift (same joint angles and muscle length), so this is one grade lower.";
   // [names, close variants, [[region, "best" | "good", reason, detail], ...]]
   const SEL = [
     [["Barbell bench press", "Paused bench press"], ["Smith machine bench press", "Machine chest press", "Plate-loaded chest press"], [
@@ -23,12 +23,12 @@ window.GN_FR = A => {
     [["Flat DB press"], ["Neutral-grip DB press"], [["chest", "good", "Matched dumbbell flyes for chest size (1 trial, trained).", "Dell'Avanzi 2026: 26 people with about 3 years of training, 10 weeks, 3 sites. Grade C."]]],
     [["DB fly"], [], [["chest", "good", "Matched dumbbell press for chest size (1 trial, trained).", "Dell'Avanzi 2026: 26 people with about 3 years of training, 10 weeks, 3 sites. Grade C."]]],
     [["Push-up"], ["Weighted push-up"], [["chest", "good", "Grew chest like bench press at a matched load (1 trial, 8 weeks).", "Kikuchi 2017: 18 people, 8 weeks, push-ups loaded to 40% of their bench max. Grade C."]]],
-    [["Incline barbell bench press (30 deg)", "Incline DB press (30 deg)"], ["Smith machine incline press", "Plate-loaded incline press", "Machine incline chest press"], [
+    [["Incline barbell bench press (30 deg)"], ["Incline DB press (30 deg)", "Smith machine incline press", "Plate-loaded incline press", "Machine incline chest press"], [
       ["upper chest", "best", "Grew upper chest more than flat bench at 1 of 3 sites (1 small trial, untrained).", "Chaves 2020: untrained men, 1 session a week, 8 weeks, ultrasound. Strength was the same. Grade C."]]],
     [["Standing DB lateral raise", "Seated DB lateral raise", "Single-arm DB lateral raise", "Two-arm cable lateral raise", "Single-arm cable lateral raise", "Cable lateral raise (pulley at hand height)"], [], [
       ["side delts", "good", "Dumbbell and cable lateral raises grew side delts the same (1 trial, trained).", "Larsen 2025: 24 trained men and women, 8 weeks, sets to failure, 3% to 5% growth. One author advises an equipment firm. Grade C."]]],
     [["Incline DB curl"], [], [["biceps", "best", "Grew biceps more than preacher curls. Total arm flexor growth was equal (1 trial).", "Kobayashi 2026: 21 untrained people, 12 weeks, MRI. Biceps +22% against +19%. Grade B-C."]]],
-    [["DB preacher curl", "Barbell preacher curl", "Cable preacher curl"], ["Single-arm machine preacher curl"], [
+    [["DB preacher curl"], ["Barbell preacher curl", "Cable preacher curl", "Single-arm machine preacher curl"], [
       ["brachialis", "best", "Grew brachialis more than incline curls. Total arm flexor growth was equal (1 trial).", "Kobayashi 2026: 21 untrained people, 12 weeks, MRI. Brachialis +21% against +17%. Grade B-C."],
       ["biceps", "good", "Matched Bayesian cable curls for growth and strength (1 trial, 10 weeks).", "Attarieh 2025: 15 people, 10 weeks, the same resistance profile. Grade C."]]],
     [["Bayesian cable curl"], [], [["biceps", "good", "Matched preacher curls for growth and strength (1 trial, 10 weeks).", "Attarieh 2025: 15 people, 10 weeks, the same resistance profile. Grade C."]]],
@@ -37,7 +37,7 @@ window.GN_FR = A => {
       ["triceps", "best", "Grew triceps about 1.4 times more than pushdowns (1 trial, 12 weeks).", "Maeo 2023: 21 people, 12 weeks, MRI. Whole triceps +19.9% against +13.9%, with lighter loads. Grade B."]]],
     [["Rope pushdown", "Straight-bar pushdown", "V-bar pushdown", "Single-arm cable pushdown", "Reverse-grip pushdown"], [], [
       ["triceps", "good", "Grew triceps, less than overhead extensions (1 trial, 12 weeks).", "Maeo 2023: 21 people, 12 weeks, MRI. Whole triceps +13.9% against +19.9%. Grade B."]]],
-    [["EZ-bar skull crusher"], ["DB skull crusher"], [["triceps long head", "good", "Grew the long head more than bench press alone (1 trial).", "Brandão 2020: 43 people, randomised. Grade B."]]],
+    [["EZ-bar skull crusher"], ["DB skull crusher"], [["triceps long head", "good", "Lying triceps extensions grew the long head more than bench press alone (1 trial).", "Brandão 2020: 43 people, randomised. Grade B."]]],
     [["Close-grip bench press"], [], [["triceps lateral head", "good", "Bench pressing grew the lateral head more than lying extensions (1 trial).", "Brandão 2020: 43 people, randomised. Grade B."]]],
     [["Leg extension", "Single-leg leg extension"], [], [
       ["rectus femoris", "best", "Grew rectus femoris 13% against 1% for leg press (1 trial, 12 weeks).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade B."],
@@ -55,7 +55,7 @@ window.GN_FR = A => {
       ["quads", "good", "Matched leg extensions for growth of the main quad heads (1 trial, 12 weeks).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade B."],
       ["glutes", "good", "Grew glute max 15% in 12 weeks (1 trial, MRI).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade B."],
       ["adductors", "good", "Grew adductor magnus 6% in 12 weeks (1 trial, MRI).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade B."]]],
-    [["Seated leg curl", "Single-leg seated leg curl"], ["Seated leg curl, torso leaned forward"], [
+    [["Seated leg curl", "Single-leg seated leg curl"], [], [
       ["hamstrings", "best", "Grew hamstrings 14% against 9% for lying curls (1 trial, 12 weeks).", "Maeo 2021: 20 people, 12 weeks, MRI. The long heads grew more; the short head grew the same. Grade B."]]],
     [["Lying leg curl", "Single-leg lying leg curl"], ["Dumbbell lying leg curl"], [["hamstrings", "good", "Grew hamstrings, less than seated curls (1 trial, 12 weeks).", "Maeo 2021: 20 people, 12 weeks, MRI. Grade B."]]],
     [["Nordic curl"], [], [["hamstrings", "good", "Grew semitendinosus most. Stiff-leg deadlifts grew semimembranosus (1 trial).", "Morin 2025: 36 people, 9 weeks. Grade B."]]],
@@ -124,14 +124,16 @@ window.GN_FR = A => {
     let d; try { d = JSON.parse(A.unb64u(t)); } catch (_) { return null; }
     if (!d || !Array.isArray(d.s)) return null;
     const list = d.s.filter(z => Array.isArray(z) && Array.isArray(z[1])).slice(0, 6).map((z, i) => ({ name: clean(z[0]).slice(0, 40) || "Day " + (i + 1), day: "",
-      ex: z[1].filter(e => Array.isArray(e) && clean(e[0])).slice(0, 10).map(e => ({ name: clean(e[0]).slice(0, 60), sets: Math.min(A.REPS.length, Math.max(1, Math.round(+e[1]) || 3)), reps: okR(e[2], A.PE_REPS) || "8-12", rir: okR(e[3], A.PE_RIR) || "1-2" })) }))
+      ex: z[1].filter(e => Array.isArray(e) && clean(e[0])).slice(0, 20).map(e => ({ name: clean(e[0]).slice(0, 60), sets: Math.min(A.REPS.length, Math.max(1, Math.round(+e[1]) || 3)), reps: okR(e[2], A.PE_REPS) || "8-12", rir: okR(e[3], A.PE_RIR) || "1-2" })) }))
       .filter(s => s.ex.length);
-    return list.length ? { weeks: Array.from({ length: 8 }, (_, i) => ({ w: i + 1, deload: false, sessions: list })) } : null;
+    return list.length ? { weeks: Array.from({ length: 9 }, (_, i) => ({ w: i + 1, deload: false, sessions: list })) } : null;
   }
 
   /* ================= AF93 shout-out card ================= */
   const WORDS = ["Huge lift", "New best", "Strong session", "Well earned"];
   const sh = { w: 0, name: "", lift: "" };
+  const liftTxt = n => nice(n).replace(/\s*\([^)]*\d[^)]*\)/g, "").replace(/\s*\S*\d\S*/g, "").trim();   // no numbers on the card: "(30°)" and the like go
+  const first = v => String(v || "").trim().split(/\s+/)[0] || "";
   async function shoutCanvas() {
     try { await document.fonts.ready; } catch (_) {}
     const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
@@ -143,8 +145,9 @@ window.GN_FR = A => {
     if (sh.name) fit("For " + sh.name, 70, 330, 64, "600 #px Inter, sans-serif", "#9D978C");
     const w = WORDS[sh.w].toUpperCase().split(" ");
     w.forEach((p, i) => fit(p, 70, 560 + i * 190, 190, "400 #px 'Dela Gothic One', sans-serif", i ? "#ECE8DF" : ac));
-    if (sh.lift) { g.fillStyle = ac; g.fillRect(70, 560 + w.length * 190 - 30, 10, 60); fit(nice(sh.lift), 100, 560 + w.length * 190 + 16, 52, "600 #px Inter, sans-serif", "#ECE8DF"); }
-    const from = A.shareName(); if (from) T("From " + from, 70, H - 150, "600 40px Inter, sans-serif", "#9D978C");
+    const lift = liftTxt(sh.lift);
+    if (lift) { g.fillStyle = ac; g.fillRect(70, 560 + w.length * 190 - 30, 10, 60); fit(lift, 100, 560 + w.length * 190 + 16, 52, "600 #px Inter, sans-serif", "#ECE8DF"); }
+    const from = first(A.shareName()); if (from) T("From " + from, 70, H - 150, "600 40px Inter, sans-serif", "#9D978C");
     g.fillStyle = ac; g.beginPath(); g.arc(84, H - 84, 14, 0, 7); g.fill(); T("GYM NUT", 110, H - 72, "700 30px 'Space Mono', monospace");
     return c;
   }
@@ -165,7 +168,7 @@ window.GN_FR = A => {
     if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
     const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = file.name; document.body.append(a); a.click(); a.remove();
   }
-  const nameOk = v => clean(v).replace(/[^\p{L}\p{M} '-]/gu, "").slice(0, 20);
+  const nameOk = v => first(clean(v).replace(/[^\p{L}\p{M} '-]/gu, "")).slice(0, 20);
   document.addEventListener("click", ev => {
     const b = ev.target.closest("[data-fr],[data-fr-w] button"); if (!b) return; ev.stopImmediatePropagation();
     const act = b.dataset.fr;
@@ -178,5 +181,5 @@ window.GN_FR = A => {
     if (ev.target.id === "frName") { sh.name = nameOk(ev.target.value); shoutOpen(true); }
     if (ev.target.id === "frLift") { sh.lift = ev.target.value; shoutOpen(true); }
   });
-  return { selRows, selCard, inviteOpen, inviteRead, inviteData, shoutOpen, shoutCanvas, WORDS, sh };
+  return { liftTxt, selRows, selCard, inviteOpen, inviteRead, inviteData, shoutOpen, shoutCanvas, WORDS, sh };
 };
