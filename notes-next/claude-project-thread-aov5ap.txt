@@ -1,1 +1,0 @@
-Removing a demo clip now also closes its public link.
