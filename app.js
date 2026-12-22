@@ -2082,7 +2082,7 @@ document.addEventListener("click", ev => { const a = ev.target.closest("[data-rv
   const all = ls.get("gl.rvsteps", {}), w = c.dataset.rvw; all[w] = Object.assign({}, all[w], { [a.dataset.rvstep]: 1 }); ls.set("gl.rvsteps", all); });
 // T25 / U18: back closes the app, or it is swiped away, inside the 0.5 s wait: the typed answers are saved first.
 // saveCells keeps them on the phone and in the write queue before its first wait, so this finishes before the page goes.
-const pendNow = () => { document.querySelectorAll("input,textarea").forEach(el => { if (el._t) { clearTimeout(el._t); el._t = 0; el.dispatchEvent(new Event("change", { bubbles: true })); } });
+const pendNow = () => { dateDone(); document.querySelectorAll("input,textarea").forEach(el => { if (el._t) { clearTimeout(el._t); el._t = 0; el.dispatchEvent(new Event("change", { bubbles: true })); } });
   if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } };
 addEventListener("pagehide", pendNow); document.addEventListener("visibilitychange", () => { if (document.hidden) pendNow(); });
 function queueCell(col, val, fEl) {
@@ -5329,6 +5329,33 @@ const privacyHtml = cls => `<div class="privline${cls || ""}"><span>${cls ? `Pri
 const privacyLine = () => privacyDue() && isDsk() ? privacyHtml() : "";
 /* SG8 (Kyle 20 Dec, card option B): an adult with no birth date is asked once on Today; closing it counts as the answer.
    13-17 answers are asked by the age check instead. */
+/* A date typed on a keyboard counts when the person leaves the box or presses Enter. The browser sends a change for every key
+   that makes a date (year 2 on the way to 2027), and a redraw or a refusal on that key took the focus or the typed part away.
+   Half a date, or a day that does not exist (29 Feb 2027), is refused: a saved setting keeps its old date, a form box is emptied
+   and the click on its button stops there. Left by a mouse press, the date counts at the click, or the redraw takes the pressed
+   button away. A pick in the calendar with no key before it counts at once. Test: cases/date-typing.js. */
+const dateBox = ev => ev.target instanceof HTMLInputElement && ev.target.type === "date" ? ev.target : null;
+let dateTyped = null, dateWas = "", datePress = false, dateLeft = false;
+function dateMsg(el, t) {
+  if (el.closest(".f")) return meMsg(el, t);
+  const at = el.closest("label") || el; at.parentElement?.querySelector(".datemsg")?.remove();
+  if (t) { const p = document.createElement("p"); p.className = "hint datemsg"; p.setAttribute("role", "status"); p.textContent = t; at.after(p); nope(el); }
+}
+function dateDone() {
+  const el = dateTyped; if (!el) return; dateTyped = null; dateLeft = false; dateMsg(el, "");
+  const bad = el.validity.badInput, keep = bad && dateWas && el.matches("[data-set],[data-act],[data-plf]"); if (bad) el.value = keep ? dateWas : "";
+  if (el.value !== dateWas) el.dispatchEvent(new Event("change", { bubbles: true }));
+  if (bad) dateMsg(el.isConnected ? el : $(el.id) || el, `That date is not complete or does not exist.${keep ? " The old date stays." : ""}`);
+  return bad && !keep;   // true = the click that left the box must not go on: Next block fills an empty date with its first free day
+}
+window.addEventListener("keydown", ev => { const el = dateBox(ev); if (!el || ev.altKey) return;
+  if (ev.key === "Enter") return dateDone();
+  if (dateTyped !== el && /^(\d|Arrow(Up|Down)|Backspace|Delete)$/.test(ev.key)) { dateTyped = el; dateWas = el.value; } }, true);
+window.addEventListener("change", ev => { if (dateTyped && ev.target === dateTyped) ev.stopImmediatePropagation(); }, true);
+window.addEventListener("focusout", ev => { if (!dateTyped || ev.target !== dateTyped) return; if (datePress) dateLeft = true; else dateDone(); }, true);
+window.addEventListener("pointerdown", () => { datePress = true; }, true);
+for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, () => { datePress = false; if (dateLeft) setTimeout(() => { if (dateLeft) dateDone(); }, 60); }, true);
+window.addEventListener("click", ev => { if (dateLeft && dateDone()) { ev.preventDefault(); ev.stopImmediatePropagation(); } }, true);
 /* Me hunt (Kyle 22 Dec): what a person types or pastes in Me is cleaned, or refused with the reason under the field, never
    saved as typed. */
 function meMsg(el, t) {
@@ -7732,7 +7759,7 @@ function ageGate() {
   if (!old) document.body.append(el);
 }
 document.addEventListener("click", ev => {
-  const b = ev.target.closest("#agegate [data-age]"); if (!b) return;
+  const b = ev.target.closest("[data-age]"); if (!b) return;   // no #agegate in front: a date typed just before this click has redrawn the box
   const v = b.dataset.age;
   if (v === "go") { const da = ageAt(ageDob), ok = ageAns === "adult" || (ageAns === "teen" && ageDob && (da >= AGE_ADULT ? da <= 110 : da >= AGE_MIN && ageGuard)); if (!ok) return;
     if (ageAns === "teen") { settings.dob = ageDob; settings.age = da; }
@@ -8849,7 +8876,7 @@ function plFatigue(o) {
 const plEase = (o, nowWk) => { const e = (plCfg().ease || {})[o.key]; return e && e.pick === "y" && nowWk <= e.wk + 1 ? 0.95 : 1; };   // a taken lighter week lasts until the week after the flag
 function plMeet() {
   const d = plCfg().date; if (!/^\d{4}-\d\d-\d\d$/.test(d)) return null;
-  const t = new Date(d + "T00:00:00"), days = Math.round((t - today0()) / 864e5); if (!(days >= 0)) return null;
+  const t = new Date(d + "T00:00:00"), days = Math.round((t - today0()) / 864e5); if (!(days >= 0) || isoDay(t) !== d) return null;   // 2027-02-29 typed in the sheet would count to 1 March
   return { days, weeks: Math.max(1, Math.ceil(days / 7)), date: t };
 }
 /* U5: this week's set of the block worked back from the meet (12 weeks with no date), 5% lighter in a taken lighter week.

@@ -1,0 +1,1 @@
+A date typed on a keyboard (meet, birth date, block start, race) is saved as you typed it.

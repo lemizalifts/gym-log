@@ -17,7 +17,7 @@ const banner = h => h.page.textContent('#banner');
   S.mode = 'offline'; await logSet(h, x.ci, 0, 8, 2, 50); await h.page.waitForTimeout(600);
   S.sort('Log', 5, 2); const other = S.get('Log', x.r).slice(); S.mode = 'ok';
   await h.ev('flush()'); await until(async () => !(await h.ev('queue.length')));
-  await h.page.waitForTimeout(800);
+  await until(async () => await h.ev(`rows[${x.ci}] && rows.find(y => y.name === ${JSON.stringify(x.name)} && String(y.week) === "${x.w}" && y.day === "${x.d}").r`) === rowOf(S, x));   // the re-read after the save takes longer than a fixed 800 ms on a slow machine
   check('SH1: a set saved offline lands on its own lift after the Log tab was sorted', S.get('Log', rowOf(S, x))[8] === '8', { at: rowOf(S, x) });
   check('SH1: the lift that now sits on the old row number is not changed', JSON.stringify(S.get('Log', x.r).slice(7, 19)) === JSON.stringify(other.slice(7, 19)));
   const rNow = () => h.ev(`rows[${x.ci}] && rows.find(y => y.name === ${JSON.stringify(x.name)} && String(y.week) === "${x.w}" && y.day === "${x.d}").r`);
@@ -121,7 +121,7 @@ const banner = h => h.page.textContent('#banner');
   check('SH1: the next set after the rename saves too', S.get('Log', x.r)[10] === '7' && await h.ev('queue.length') === 0, S.get('Log', x.r).slice(7, 12));
   // a row deleted above the waiting set (the verifier's case): the set follows its lift
   S.mode = 'offline'; await logSet(h, x.ci, 2, 6, 2, 50); await h.page.waitForTimeout(600);
-  S.deleteRows('Log', x.r - 1, 1); S.mode = 'ok'; await h.ev('flush()'); await until(async () => !(await h.ev('queue.length')));
+  S.deleteRows('Log', x.r - 1, 1); S.mode = 'ok'; await h.ev('flush()'); await until(async () => S.get('Log', x.r - 1)[12] === '6' && !(await h.ev('queue.length')));   // as two lines up: wait for the sheet and the queue, not the queue alone
   check('SH1: a row deleted above a waiting set: the set lands on its own lift, one row up', S.get('Log', x.r - 1)[12] === '6' && (S.get('Log', x.r)[12] || '') !== '6', [S.get('Log', x.r - 1).slice(0, 3), S.get('Log', x.r - 1)[12]]);
   errs.push(...h.errs); await h.browser.close();
   // SH9: two windows of the app on one PC share the phone storage
