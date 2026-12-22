@@ -325,7 +325,7 @@ async function rowsCheck() {
   const ids = [...new Set(todo.flatMap(q => keyed(q).map(([id]) => id)))]; if (!ids.length) return;
   const at = ids.map(id => { const [tab, r] = id.split("!"), t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${r}:${colName(t[3])}${r}`; });
   const colOf = tab => { const t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${t[0]}:${colName(t[3])}${t[1]}`; }, many = ids.length > 40 && [...new Set(ids.map(id => id.split("!")[0]))];   // a rename can name hundreds of rows: whole columns then, so the address does not get too long
-  let got; try { got = await getRanges(many ? many.map(colOf) : at, 20000); if (many) { const v = got; got = ids.map(id => { const [tab, r] = id.split("!"); return [(v[many.indexOf(tab)] || [])[r - ROWKEY[tab][0]]]; }); } } catch (e) { if (e && e.code === "offline") return; throw e; }   // no answer: send as before (the send fails too when the signal is gone)
+  let got = await getRanges(many ? many.map(colOf) : at, 20000); if (many) { const v = got; got = ids.map(id => { const [tab, r] = id.split("!"); return [(v[many.indexOf(tab)] || [])[r - ROWKEY[tab][0]]]; }); }   // no answer: the write waits for the next try. It was sent unchecked before, so one lost read put a note on another lift's row
   const now = {}; ids.forEach((id, i) => now[id] = keyJoin(((got[i] || [])[0] || [])));
   const bad = todo.flatMap(q => keyed(q).filter(([id, key]) => now[id] !== key && now[id] !== q.kn?.[id]).map(([id, key]) => ({ q, id, key }))); if (!bad.length) return;
   const tabs = [...new Set(bad.map(b => b.id.split("!")[0]))], all = {}, known = {};
