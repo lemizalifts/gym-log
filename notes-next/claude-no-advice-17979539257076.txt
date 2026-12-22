@@ -1,1 +1,0 @@
-The app and the sheet no longer give a weekly weight target or calorie advice to people under 18, or to people the app keeps at maintenance because of their height and weight.
