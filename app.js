@@ -2713,8 +2713,8 @@ async function gymSync() {
   for (const g of gyms()) snap[g.id] = gymSig(g);
   ls.set("gl.gymSnap", snap); ls.set("gl.settings", settings);
   // AF97: notes and stars go to column H, once the tab has one (tabs made before 22 Dec have 7 columns)
-  let h = false; if (gyms().some(g => g.nt)) { const k = ls.get("gl.gymH", {}); h = !!k[settings.sheetId];
-    if (!h) try { const sh = ((await layoutRead()).sheets || []).find(z => z.properties.title === "Gyms")?.properties, n = sh ? sh.gridProperties.columnCount : 8;
+  let h = false; if (gyms().some(g => g.nt && (g.nt.s || g.nt.n))) { const k = ls.get("gl.gymH", {}); h = !!k[settings.sheetId];
+    if (!h) try { const sh = ((await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)")).sheets || []).find(z => z.properties.title === "Gyms")?.properties, n = sh ? sh.gridProperties.columnCount : 8;
       if (n < 8) { await api("POST", ":batchUpdate", { requests: [{ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: 8 - n } }] }); sh.gridProperties.columnCount = 8; }
       k[settings.sheetId] = h = 1; ls.set("gl.gymH", k); } catch (e) {} }
   enqueue([{ range: `Gyms!A2:G${gyms().length + 1}`, values: gyms().map(g => gymRowOf(g).map(v => textSafe(String(v)))) }, ...h ? [{ range: `Gyms!H1:H${gyms().length + 1}`, values: [["Notes and stars (JSON)"], ...gyms().map(g => [textSafe(JSON.stringify(g.nt || {}))])] }] : []]);

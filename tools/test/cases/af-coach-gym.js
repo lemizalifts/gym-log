@@ -94,7 +94,7 @@ function png() {   // a 42 x 42 checker image as a stand-in QR
   // a Gyms tab made before 22 Dec has 7 columns: the app adds column H once, before the first note is written there
   h = await go({ settings: { gyms: [{ id: "g1", name: "Iron Works", pts: [], has: {}, swaps: {}, nt: { s: 3, n: "" } }] }, opt: { hash: "#today", ls: { "gl.gymAsk": "2027-01-21" } } });
   await h.page.context().route(/sheets\.googleapis\.com.*fields=sheets/, r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ sheets: [{ properties: { sheetId: 77, title: "Gyms", gridProperties: { rowCount: 60, columnCount: 7 } } }] }) }));
-  await h.ev(`(layoutP = null, gymTab = true, gymSync())`); await h.page.waitForTimeout(1500);
+  await h.ev(`(gymTab = true, gymSync())`); await h.page.waitForTimeout(1500);
   const mw = h.writes.join("\n");
   check("AF97: an old 7-column Gyms tab gets column H first, then the notes", /appendDimension/.test(mw) && /"sheetId":77/.test(mw) && /Gyms!H1:H2/.test(mw) && mw.indexOf("appendDimension") < mw.indexOf("Gyms!H1"), mw.slice(0, 200));
   await h.browser.close();
