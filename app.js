@@ -522,7 +522,7 @@ function nutriPlan(kgAt) {
   const teen = u18(), adj0 = Math.max(teen ? 0 : -1, { loss: -0.15, "recomp-new": -0.15, "recomp-lean": -0.05, "recomp-loss": -0.1, recomp: 0, gain: { new: 0.1, int: 0.075, adv: 0.05 }[lvl], "gain-slow": 0.05, "maint-high": 0, maintain: 0 }[goal]);   // Fuel 24A.19 (B) and 1.5
   const mwk = settings.maintWk, td = isoDay(today0()), race = adj0 < 0 && raceMaint(), mw = !!(mwk && adj0 < 0 && td >= mwk.from && td <= mwk.to) || !!race, hold = adj0 < 0 && holdOn(), adj = mw || hold ? 0 : adj0;   // R9: an accepted maintenance week; TT14 W6: no deficit in the taper and race week
   const floor = Math.max(rmr, sex === 1 ? 1500 : sex === 0 ? 1200 : 1350, teen ? maint : 0);
-  const want = maint * (1 + adj) + (mw || hold ? 0 : num(settings.kcalAdj) || 0), kcal = Math.round(Math.max(floor, want) / 10) * 10, low = floor > want;
+  const want = maint * (1 + adj) + (mw ? 0 : num(settings.kcalAdj) || 0), kcal = Math.round(Math.max(floor, want) / 10) * 10, low = floor > want;
   const cut = adj0 < 0, bmi = kg / (cm / 100) ** 2, pkg = bmi > 30 ? 27.5 * (cm / 100) ** 2 : kg;   // very heavy: protein from a BMI 27.5 weight
   const pPer = teen ? 1.6 : Math.min(2.4, { new: 1.6, int: 1.8, adv: 2 }[lvl] + (cut ? 0.4 : 0));   // under 18: top of Fuel 24A.19 / 4.12 1.2-1.6 g/kg, from food
   const prot = Math.round(pkg * pPer), fp = [25, 30, 35].includes(+settings.fatPct) ? +settings.fatPct / 100 : (cut ? 0.25 : 0.3), fat = Math.round(Math.max(kg * (cut ? 0.5 : 0.6), kcal * fp / 9));   // Kyle 16 Dec: fat share is his pick within Fuel Part 8 (25-35%)
@@ -2196,11 +2196,11 @@ function coach(x) {
   if (!K && top != null && W > top) return topCoach(x, top, hi);
   /* W4 big steps (Women's Strength Training 1.4, 7.1; Grade D): a step over 10% of the working load waits for reps above the
      top of the range (up to 4 more; last time's first set, its reps in reserve above the target count); every load step up
-     shows as a percent. */
-  const pc = !K && Lw > 0 ? Math.round((W - Lw) / Lw * 100) : 0, top4 = hi + 4;
-  if (up && W - Lw > Lw * 0.1 && r1 + Math.max(0, sets[0].q - t) < top4) return { load: Lw, reps: Math.min(top4, Math.max(hi + 1, r1 + 1)), t, big: pc, why: `Hold the load · the next step, +${fmtD(mk(x), W - Lw)}, is ${pc}%: reach ${top4} reps first` };
+     shows as a percent, to one decimal so the number shown and the 10% line agree (10.4% waits). No percent from 0 kg. */
+  const pc = !K && Lw > 0 ? Math.round((W - Lw) / Lw * 1000) / 10 : 0, top4 = hi + 4;
+  if (up && pc > 10 && r1 + Math.max(0, sets[0].q - t) < top4) return { load: Lw, reps: Math.min(top4, Math.max(hi + 1, r1 + 1)), t, big: pc, why: `Hold the load · the next step, +${fmtD(mk(x), W - Lw)}, is ${pc}%: reach ${top4} reps first` };
   if (K && W !== Lw) why = up ? "↑ −" + fmtD(mk(x), Lw - W) + " help · you had more in the tank" : "↓ +" + fmtD(mk(x), W - Lw) + " help · last time was too hard";
-  else if (W > Lw) why = "↑ +" + fmtD(mk(x), W - Lw) + " (" + pc + "%) · you had more in the tank";
+  else if (W > Lw) why = "↑ +" + fmtD(mk(x), W - Lw) + (pc ? " (" + pc + "%)" : "") + " · you had more in the tank";
   else if (W < Lw) why = "↓ −" + fmtD(mk(x), Lw - W) + " · last time was too heavy";
   else if (rp > r1) why = "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · same load";
   else why = "Hold · match last time";

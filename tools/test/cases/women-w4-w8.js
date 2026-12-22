@@ -16,25 +16,33 @@ const BAD = /period|cycle phase|pregnan|postpartum|contracep|ovulat|midwife|\bGP
 (async () => {
   // ---- W4 (book test 2): 30 kg with a 2.5 kg step is 8%: shown as a percent; under the 10% line, so the load goes up
   let h = await go(30, 10, 1), a = await h.ev(C);
-  check("W4: 30 kg, 2.5 kg step: the step shows as 8%", a.load === 32.5 && /\+2\.5 kg \(8%\)/.test(a.why), a);
-  check("W4: 8% is under the 10% line, so no reps-first hold", !a.big, a);
+  check("W4: 30 kg, 2.5 kg step: the step shows as 8.3%", a.load === 32.5 && /\+2\.5 kg \(8\.3%\)/.test(a.why), a);
+  check("W4: 8.3% is under the 10% line, so no reps-first hold", !a.big, a);
   // W1 (book test 1) on these rules: the same log gives the same coach line for every gender
   const g = []; for (const s of ["female", "male", "nb", ""]) { await h.ev(`settings.gender = ${JSON.stringify(s)}`); g.push(JSON.stringify(await h.ev(C))); }
   check("W1: female, male, non-binary and unset get the same coach output", new Set(g).size === 1, g);
   check("no page errors (W4 8%)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 
-  // ---- W4: 20 kg with a 2.5 kg step is 12.5%: reps above the range top first (10 + 4 = 14)
+  // ---- W4: 20 kg with a 2.5 kg step is 12.5% (shown to one decimal): reps above the range top first (10 + 4 = 14)
   h = await go(20, 10, 1); a = await h.ev(C);
-  check("W4: 13% step: the load holds and the reps go past the range top", a.load === 20 && a.reps === 11 && a.big === 13, a);
-  check("W4: the line names the step as a percent and the rep goal", /\+2\.5 kg, is 13%: reach 14 reps first/.test(a.why), a.why);
+  check("W4: 12.5% step: the load holds and the reps go past the range top", a.load === 20 && a.reps === 11 && a.big === 12.5, a);
+  check("W4: the line names the step as a percent and the rep goal", /\+2\.5 kg, is 12\.5%: reach 14 reps first/.test(a.why), a.why);
   await h.browser.close();
   h = await go(20, 14, 0); a = await h.ev(C);
-  check("W4: 14 reps reached: the load goes up and shows 13%", a.load === 22.5 && /\+2\.5 kg \(13%\)/.test(a.why), a); await h.browser.close();
+  check("W4: 14 reps reached: the load goes up and shows 12.5%", a.load === 22.5 && /\+2\.5 kg \(12\.5%\)/.test(a.why), a); await h.browser.close();
+  // review: 24 kg with a 2.5 kg step is 10.4%: over the line, so it waits, and the text says 10.4% (not "10%")
+  h = await go(24, 10, 1); a = await h.ev(C);
+  check("W4: 10.4% step: the load holds and the line says 10.4%", a.load === 24 && a.big === 10.4 && /\+2\.5 kg, is 10\.4%: reach 14 reps first/.test(a.why), a);
+  await h.browser.close();
+  // review: last load 0 kg (bodyweight, no added kg): no percent and no reps-first hold
+  h = await go(0, 10, 2); a = await h.ev(C);
+  check("W4: from 0 kg there is no percent and no big-step hold", !a.big && !/%/.test(a.why || ""), a);
+  check("no page errors (W4 0 kg)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
   // pin stack with 4 kg pins on a 30 kg setting = 13%: the card offers Machine setup for smaller steps
   h = await go(30, 10, 2);
   await h.ev(`(() => { const x = ${X}; saveMach(mk(x), { 10: "pin", 9: "kg", 3: "4" }); week = 2; day = x.day; curEx = slideIx(dayRows(week, day), x); render(); })()`); await h.page.waitForTimeout(250);
   a = await h.ev(C); const line = await h.page.evaluate(n => { const c = [...document.querySelectorAll(".card[data-i]")].find(c => c.innerText.includes(n.split(" (")[0])); return c ? c.querySelector(".coach").innerText : ""; }, NAME);
-  check("W4: 4 kg pins on 30 kg: reps-first hold at 13%", a.load === 30 && a.big === 13, a);
+  check("W4: 4 kg pins on 30 kg: reps-first hold at 13.3%", a.load === 30 && a.big === 13.3, a);
   check("W4: the card offers smaller steps in Machine setup", /Smaller plates or pin steps/.test(line) && /Machine setup/.test(line), line);
   check("no page errors (W4 pin)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 
@@ -46,6 +54,9 @@ const BAD = /period|cycle phase|pregnan|postpartum|contracep|ovulat|midwife|\bGP
   check("W8: no failure set is offered", a.f === false, a);
   a = await h.ev(`(() => { const n = nutriPlan(); settings.hold = ""; const m = nutriPlan(); settings.hold = "2026-12-20"; return { on: n && [n.adj, n.kcal, n.hold], off: m && [m.adj, m.kcal] }; })()`);
   check("W8: no calorie deficit while on (Lose fat goal is 15% under when off)", a.on && a.on[0] === 0 && a.on[2] && a.off && a.off[0] < 0 && a.on[1] > a.off[1], a);
+  // review: Hold removes only the goal deficit; the person's own +/- calorie changes still count, as the Me text says
+  a = await h.ev(`(() => { settings.kcalAdj = 200; const n = nutriPlan(); settings.kcalAdj = 0; const m = nutriPlan(); return [n.kcal, m.kcal, n.adj]; })()`);
+  check("W8: own calorie changes (+200 kcal) still count while on", a[2] === 0 && a[0] - a[1] >= 190 && a[0] - a[1] <= 210, a);
   a = await h.ev(`(() => { week = 2; day = ${X}.day; applyMode(); return dayRows(2, day).map(x => x.rir).filter(r => /F/.test(r) || rirT(r) < 1); })()`);
   check("W8: no set is planned to failure while on", !a.length, a);
   // every lift in the plan: no target above last time
