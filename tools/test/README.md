@@ -37,6 +37,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | baseline | shared baseline function (Recovery 24.2), Readiness against the own normal, autonomic second signal |
 | any-wearable | import from any wearable file by column headers, daily data export |
 | upload-files | bad files on every upload point (.exe renamed, empty, corrupt, PDF, 500-megapixel PNG): demo clips must be real video bytes before they reach Drive or the Machines tab; photos that are not images say so; data files and Me › Import refuse and write nothing |
+| r2-sleep | rule R2 after the Recovery audit (MR48): sleep alone gives the effort cap with the main lift first, never the short session; low readiness with a short night still gives it |
 | sleep-hold | rule R6: a week of short sleep or 2 weeks of raised stress holds the load |
 | pain-actions | rule R11: pain 3 to 5 offers a lower load, 6+ stops the lift and offers a swap |
 | feel-ill | rule R10: "I feel ill" on Today, effort cap or pause, steps back in, ill days leave the baselines |

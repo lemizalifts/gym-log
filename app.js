@@ -1724,8 +1724,9 @@ function celebrate(el, n = 40, big) {
 /* Recovery rules on Today (Recovery Encyclopedia 24.3; thresholds are Grade D choices). No wearable score makes a decision.
    R1 effort cap: Readiness 2 or less, or one night under 6 h (typed time in bed under 6.5 h when hours of sleep are blank).
       Train. Every set stops with 2+ reps in reserve; no failure or all-out sets.
-   R2 short session (low-priority day): Readiness 2 or less AND (that short night OR yesterday's stress 4-5);
-      or 2 short nights in a row; or one night under 4 h. One night or one stress rating alone never shortens the session.
+   R2 short session (low-priority day): Readiness 2 or less AND (that short night OR yesterday's stress 4-5).
+      Sleep alone never shortens the session (Recovery Part 26, audit 22 Dec; Kyle MR48 Yes): 2 short nights in a row or
+      one night under 4 h give the R1 effort cap with the main lift first. One stress rating alone never shortens it either.
    Soreness alone never changes the week (R5, see sugOf). Every message says train: none offers a day off. */
 /* The shared baseline function (1.67.0; Recovery Encyclopedia 24.2, build step 3 of 24.4). Every threshold is a Grade D choice.
    A signal is judged against the person's own recent normal, never against other people:
@@ -1888,22 +1889,26 @@ function recRules(i) {
   const bs = rd != null ? baseOfSig(i, "ready") : null, underR = !!bs && bs.ready && rd <= bs.centre - 1.5 && !lowR;
   const autoLedAt = k => { const r = num(dval(k, "AZ")), a = nightH(k), stp = k > 0 ? num(dval(k - 1, "BE")) : null; return r != null && r <= 2 && !(a != null && a < 6) && !(stp != null && stp >= 4) && autoFlag(k); };
   let auto = lowR && !s0 && !hiSt && autoFlag(i); if (auto) { let used = 0; for (let k = i - 1; k > i - 7 && k >= 0; k--) if (autoLedAt(k)) used++; if (used >= 2) auto = false; }
-  const lpd = (lowR && (s0 || hiSt)) || (s0 && s1) || s4 || auto;
+  const lpd = (lowR && (s0 || hiSt)) || auto;   // MR48: no sleep-only arm
   const why = [lowR ? "readiness " + rd : underR ? "readiness " + rd + ", your normal is " + fmtKg(Math.round(bs.centre * 2) / 2) : "", s4 ? "under 4 h sleep" : s0 && s1 ? "2 short nights" : s0 ? "under 6 h sleep" : "", lpd && lowR && hiSt ? "high stress yesterday" : "", auto ? "your wearable's 7-day trend is off your normal" : ""].filter(Boolean);
   const ill = (st => st && st.on && st.kind === "head")(i === dailyIndexFor(today0()) ? illState() : null); if (ill) why.unshift("you have a head cold");
-  return { lpd, cap: lpd || lowR || s0 || underR || ill, why, any: rd != null || h0 != null, auto, underR, building: bs && !bs.ready ? bs : null };
+  return { lpd, cap: lpd || lowR || s0 || underR || ill, slp: s0, why, any: rd != null || h0 != null, auto, underR, building: bs && !bs.ready ? bs : null };
 }
 /* the effort cap follows the session planned for today only (the check-in is today's) */
 // muscles of today's planned session with soreness 4 or more in today's check-in (the same rule as the Today card)
 function soreToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return []; const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return [];
   const sc = soreCol(); return dayMuscles(i).filter(g => { const v = num(dval(i, sc[g] || "s:" + g)); return v != null && v >= 4; }); }
 function capToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return false; const i = dailyIndexFor(today0()); return i >= 0 && i < D.daily.length && recRules(i).cap; }
+/* MR48: after a short night, name the day's main lift (its first compound in today's order) so the advice holds after a reorder;
+   once any set of the session is logged the line is dropped */
+const mainFirst = (w, code) => { if (w == null) return " Do your main lift first."; const rs = dayRows(w, code); if (rs.some(y => loggedSets(y))) return "";   // the session has started: the order advice is past
+  const x = rs.find(y => exInfo(y).compound); return x ? " Do " + x.plain + " first." : " Do your main lift first."; };
 function readiness(i, code, w) {
   if (!code) return null;
   const r = recRules(i), sore = Object.fromEntries(dayMuscles(i).map(g => [g, num(dval(i, soreCol()[g] || "s:" + g))]));
   const soreHi = Object.entries(sore).filter(([g, v]) => v != null && v >= 4).map(([g]) => g);
   if (r.lpd) return { lvl: "low", text: "Short session today (" + r.why.join(", ") + "): 25–35 min, 2 machine exercises, every set with 2+ reps in reserve. Start the session." };
-  if (r.cap) return { lvl: "mid", text: "Train as planned (" + r.why.join(", ") + "). Today every set stops with 2+ reps in reserve. No failure or all-out sets." };
+  if (r.cap) return { lvl: "mid", text: "Train as planned (" + r.why.join(", ") + "). Today every set stops with 2+ reps in reserve. No failure or all-out sets." + (r.slp ? mainFirst(w, code) : "") };
   if (soreHi.length) return { lvl: "mid", text: soreHi.join(", ") + " still sore. Train as planned. Stop those sets with 3 reps in reserve, or use the first alternative." };
   if (r.any) return { lvl: "mid", text: "Train as planned today." + (r.building ? " Your baseline needs about 3 weeks of check-ins." : "") };
   return null;
