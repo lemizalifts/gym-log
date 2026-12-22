@@ -9322,7 +9322,12 @@ document.addEventListener("click", ev => {
     // button goes back to Start when the phone has not started to listen after VOICE_WAIT.
     let base = ta.value.trim() ? ta.value.trim() + ". " : "", fin = "", shown = null, heard = false, why = "";
     const off = () => { clearTimeout(wait); r.onend = null; if (rec === r) rec = null; b.textContent = "● Start talking"; b.classList.remove("on", "hear"); };
-    const wait = setTimeout(() => { if (heard || rec !== r) return; why = "Speech did not start on this device. Type your note, or use the microphone on your keyboard."; say.innerHTML = `<span class="hint">${why}</span>`; r.onresult = null; try { r.abort ? r.abort() : r.stop(); } catch (_) {} off(); ta.focus(); }, VOICE_WAIT);
+    // While the phone still shows its "allow the microphone" question the wait starts again: a slow answer is not a dead microphone.
+    const giveUp = async () => { if (heard || rec !== r) return;
+      const asks = await navigator.permissions?.query({ name: "microphone" }).then(x => x.state === "prompt", () => false); if (heard || rec !== r) return;
+      if (asks && ++tries < 8) { wait = setTimeout(giveUp, VOICE_WAIT); return; }   // at most about 30 s, then the button is free again
+      why = "Speech did not start on this device. Type your note, or use the microphone on your keyboard."; say.innerHTML = `<span class="hint">${why}</span>`; r.onresult = null; try { r.abort ? r.abort() : r.stop(); } catch (_) {} off(); ta.focus(); };
+    let tries = 0, wait = setTimeout(giveUp, VOICE_WAIT);
     r.onstart = r.onaudiostart = () => { heard = true; ls.del("gl.micDenied"); };
     // AP10: the button pulses while the phone hears your voice, and bumps when words land
     r.onspeechstart = () => b.classList.add("hear"); r.onspeechend = () => b.classList.remove("hear");

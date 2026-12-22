@@ -14,7 +14,14 @@ const go = async fake => { const h = await op(fake); await h.ev('openVoice()'); 
   check('a refused microphone says where to allow it', /microphone is blocked/i.test(await say(h)), await say(h));
   check('no errors (refused)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   // 2. the phone takes start() and then does nothing (no start, no error, no end)
-  h = await go(SR('start() {} stop() {} abort() {}'));
+  // 2a. the phone still shows its "allow the microphone" question after the wait: that is not a dead microphone (review 22 Dec)
+  h = await op(SR('start() { setTimeout(() => { this.onstart && this.onstart(); this.onresult({ resultIndex: 0, results: [{ 0: { transcript: "late yes" }, isFinal: true, length: 1 }] }); }, 6000); } stop() {} abort() { window.__ab = 1; }'));
+  await h.page.evaluate(() => { navigator.permissions.query = async () => ({ state: "prompt" }); }); await h.ev('openVoice()'); await h.page.waitForTimeout(400); await h.page.click('#voice [data-act=mic]');
+  await h.page.waitForTimeout(6500);
+  check('a slow answer to the microphone question does not stop the note', /Stop/.test(await btn(h)) && !(await h.page.evaluate(() => window.__ab)) && /late yes/.test(await h.page.evaluate(() => document.getElementById('vtext').value)), [await btn(h), await say(h)]);
+  await h.browser.close();
+  h = await op(SR('start() {} stop() {} abort() {}')); await h.page.evaluate(() => { navigator.permissions.query = async () => ({ state: "granted" }); });
+  await h.ev('openVoice()'); await h.page.waitForTimeout(400); await h.page.click('#voice [data-act=mic]');
   await h.page.waitForTimeout(600);
   check('the button says Stop while the app waits for the microphone', /Stop/.test(await btn(h)));
   await h.page.waitForTimeout(4200);

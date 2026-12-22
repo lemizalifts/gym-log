@@ -4,21 +4,22 @@
    an editor there. Pinch zoom must stay allowed. A new small box that this walk does not reach is caught by the touch net. */
 const { open, check } = require("../lib.js"), F = require("../friends.js");
 const SKIP = /reload|signout|clear|delete|del$|reset|wipe|update|finish|export|backup|import|restore|share|copy|install/;
-const scan = p => p.evaluate(() => { const z = parseFloat(getComputedStyle(document.body).zoom) || 1, out = [];
+const again = async (p, f) => { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i > 3 || !/context was destroyed|navigation/i.test(String(e))) throw e; await p.waitForLoadState("load").catch(() => {}); await p.waitForTimeout(300); } };   // a button that reloads the page
+const scan = p => again(p, () => p.evaluate(() => { const z = parseFloat(getComputedStyle(document.body).zoom) || 1, out = [];
   document.querySelectorAll("details").forEach(d => d.open = true);
   for (const e of document.querySelectorAll("input, select, textarea")) { if (/checkbox|radio|file|hidden|range|button|submit|color/.test(e.type)) continue;
     const px = parseFloat(getComputedStyle(e).fontSize) * z; if (px < 16) out.push(`${e.tagName.toLowerCase()} "${(e.dataset.a || e.dataset.act || e.dataset.set || e.id || e.placeholder || e.className).slice(0, 30)}" ${Math.round(px * 10) / 10} px`); }
-  return out; });
+  return out; }));
 async function walk(hash, settings) {
   const h = await open({ hash, touch: true, token: true, settings }), p = h.page, bad = new Set(); let boxes = 0; await p.waitForTimeout(500);
-  const look = async where => { (await scan(p)).forEach(b => bad.add(`${where}: ${b}`)); boxes += await p.evaluate(() => document.querySelectorAll("input, select, textarea").length); };
+  const look = async where => { (await scan(p)).forEach(b => bad.add(`${where}: ${b}`)); boxes += await again(p, () => p.evaluate(() => document.querySelectorAll("input, select, textarea").length)); };
   await look(hash);
   const acts = (await p.evaluate(() => [...new Set([...document.querySelectorAll("#app [data-act], #app [data-a]")].map(b => b.dataset.act ? "act=" + b.dataset.act : "a=" + b.dataset.a))])).filter(a => !SKIP.test(a));
-  for (const a of acts) {
+  for (const a of acts) await again(p, async () => {
     await p.evaluate(a => { const [k, v] = a.split("="); document.querySelector(`#app [data-${k}="${v}"]`)?.click(); }, a); await p.waitForTimeout(200); await look(hash + " > " + a);
     await p.evaluate(() => document.querySelectorAll(".sheet.on").forEach(s => { const x = s.querySelector('.sheethead .iconbtn, [data-act$="close"]'); if (x) x.click(); else s.classList.remove("on"); })); await p.waitForTimeout(100);
     if (!(await p.evaluate(h => location.hash.startsWith(h.split("/")[0]), hash))) { await p.evaluate(h => { location.hash = h; }, hash); await p.waitForTimeout(250); }
-  }
+  });
   await h.browser.close(); return { bad: [...bad], boxes };
 }
 (async () => {
