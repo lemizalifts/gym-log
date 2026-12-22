@@ -9297,30 +9297,42 @@ function voicePlan(text) {
   for (const sn of text.split(/[.!?]+\s*|\n+/).map(t => t.trim()).filter(Boolean)) { const x = matchEx(sn, rs); if (x) out.set(x, [...(out.get(x) || []), sn]); else rest.push(sn); }
   return { out, rest };
 }
-let rec = null;
+let rec = null; const VOICE_WAIT = 4000;
+// closing the page ends the listening for good: a phone that never answered stop() left rec set, and the button was then dead until a reload (Kyle 22 Dec)
+function voiceOff() { const o = rec; rec = null; if (!o) return; o.onresult = null; try { o.stop(); } catch (_) {} o.onend?.(); }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=voice],[data-act=voiceclose],[data-act=voicesave],[data-act=mic]"); if (!b) return;
   const a = b.dataset.act;
   if (a === "voice") return openVoice();
-  if (a === "voiceclose") { rec?.stop(); return $("voice")?.classList.remove("on"); }
+  if (a === "voiceclose") { voiceOff(); return $("voice")?.classList.remove("on"); }
   if (a === "mic") {
-    if (rec) { rec.stop(); return; }
-    rec = new SR(); rec.lang = "en-GB"; rec.continuous = true; rec.interimResults = false; const ta = $("vtext");
+    if (rec) { const o = rec; try { o.stop(); } catch (_) {} setTimeout(() => { if (rec === o) o.onend?.(); }, 1000); return; }   // a phone that does not answer Stop must not leave the button stuck
+    const r = rec = new SR(); r.lang = navigator.language || "en-GB"; r.continuous = true; r.interimResults = true; const ta = $("vtext"), say = $("vprev");
+    // Kyle 22 Dec (phone script A1): the button said Stop, no microphone started and no words came. The words now show while
+    // you talk (a phone that gives no final result until Stop showed nothing), a refused or silent microphone says so, and the
+    // button goes back to Start when the phone has not started to listen after VOICE_WAIT.
+    let base = ta.value.trim() ? ta.value.trim() + ". " : "", fin = "", shown = null, heard = false, why = "";
+    const off = () => { clearTimeout(wait); r.onend = null; if (rec === r) rec = null; b.textContent = "● Start talking"; b.classList.remove("on", "hear"); };
+    const wait = setTimeout(() => { if (heard || rec !== r) return; why = "Speech did not start on this device. Type your note, or use the microphone on your keyboard."; say.innerHTML = `<span class="hint">${why}</span>`; r.onresult = null; try { r.abort ? r.abort() : r.stop(); } catch (_) {} off(); ta.focus(); }, VOICE_WAIT);
+    r.onstart = r.onaudiostart = () => { heard = true; ls.del("gl.micDenied"); };
     // AP10: the button pulses while the phone hears your voice, and bumps when words land
-    rec.onspeechstart = () => b.classList.add("hear"); rec.onspeechend = () => b.classList.remove("hear");
-    rec.addEventListener("result", () => { if (!reduceMotion && b.animate) b.animate([{ transform: "scale(1.08)" }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.3,1.3,.5,1)" }); });
-    rec.addEventListener("end", () => b.classList.remove("hear"));
-    rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) ta.value += (ta.value && !/\s$/.test(ta.value) ? ". " : "") + e.results[i][0].transcript.trim(); ta.dispatchEvent(new Event("input", { bubbles: true })); };
-    rec.onend = () => { rec = null; b.textContent = "● Start talking"; b.classList.remove("on"); };
-    rec.onerror = () => { $("vprev").innerHTML = `<span class="hint">The microphone is not available here. Use the keyboard microphone instead.</span>`; };
-    try { rec.start(); b.textContent = "■ Stop"; b.classList.add("on"); } catch (_) { rec = null; }
+    r.onspeechstart = () => b.classList.add("hear"); r.onspeechend = () => b.classList.remove("hear");
+    r.onresult = e => { heard = true; if (shown !== null && ta.value !== shown) { base = ta.value.trim() ? ta.value.trim() + ". " : ""; fin = ""; }   // words typed while it listens are kept
+      let mid = "", got = false; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript.trim(); if (!t) continue; if (e.results[i].isFinal) { fin += (fin ? ". " : "") + t; got = true; } else mid += (mid ? " " : "") + t; }
+      ta.value = base + fin + (mid ? (fin ? ". " : "") + mid : ""); shown = ta.value; ta.dispatchEvent(new Event("input", { bubbles: true }));
+      if (got && !reduceMotion && b.animate) b.animate([{ transform: "scale(1.08)" }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.3,1.3,.5,1)" }); };
+    r.onerror = e => { const blocked = e.error === "not-allowed" || e.error === "service-not-allowed"; if (blocked) ls.set("gl.micDenied", 1);
+      why = blocked ? MIC_HELP : e.error === "no-speech" ? `No speech heard. ${tapWord(1)} Start talking and try again.` : e.error === "aborted" || e.error === "audio-capture" ? `The microphone stopped, for example for a call. Your text is kept. ${tapWord(1)} Start talking to go on.` : "Speech did not work here. Type your note, or use the microphone on your keyboard.";
+      if (!/did not start/.test(say.textContent)) say.innerHTML = `<span class="hint">${why}</span>`; off(); };
+    r.onend = off;
+    try { r.start(); b.textContent = "■ Stop"; b.classList.add("on"); say.textContent = ""; } catch (_) { off(); }
     return;
   }
   if (a === "voicesave") {
     const { out, rest } = voicePlan($("vtext").value);
     for (const [x, ss] of out) { x.notes = [x.notes, "Voice: " + ss.join(". ")].filter(Boolean).join(" · "); writeLog(x, "flags"); }
     if (rest.length) { const i = dailyIndexFor(today0()); if (i >= 0 && i < D.daily.length) { const row = D.daily[i]; while (row.length <= colIdx("BK")) row.push(""); row[colIdx("BK")] = [row[colIdx("BK")], rest.join(". ")].filter(Boolean).join(" · "); enqueue([{ range: `Daily!BK${D0 + i}`, values: [[textSafe(row[colIdx("BK")])]] }]); } }
-    rec?.stop(); $("voice")?.classList.remove("on"); render();
+    voiceOff(); $("voice")?.classList.remove("on"); render();
   }
 });
 document.addEventListener("input", ev => {
