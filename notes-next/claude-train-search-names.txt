@@ -1,0 +1,1 @@
+Exercise search finds a lift when the pasted text has hidden characters, and a new exercise or machine can no longer be saved with an invisible name, a placeholder such as "none", or as a second copy of one that exists.
