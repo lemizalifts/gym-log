@@ -7,7 +7,7 @@
    repeats the same sample, and the next PR covers other lifters and seeds. A part whose tool is not on the branch yet is
    skipped with a note (monkey.js comes with PR 400, year/ with PR 424).
    BASE_DIR: a checkout of the PR's base with this branch's tools/test copied in. A failed run is replayed there with the
-   same seed; when main fails the same way, the fault is not the PR's, so it prints a warning and does not fail the PR.
+   same seed; when main fails the same way (same kinds at the same steps, or the same year-run fault), the fault is not the PR's, so it prints a warning and does not fail the PR.
    Run: node tools/test/break-it.js monkey 1/3     node tools/test/break-it.js year 2/2
         SEED=440 STEPS=200 WEEKS=20 LIFTERS=4 node tools/test/break-it.js year 1/1 */
 const { spawn } = require("child_process"), fs = require("fs"), path = require("path");
@@ -24,9 +24,12 @@ const run = (args, env) => new Promise(res => {
   p.stdout.on("data", d => out += d); p.stderr.on("data", d => out += d);
   p.on("close", code => res({ code, out, secs: Math.round((Date.now() - t0) / 1000) }));
 });
-// the same run on the base branch: null when there is no base to run, else true when it fails there too
+// the same run on the base branch: null when there is no base to run, else its result
 const onBase = async (rel, args, env) => { if (!BASE || !fs.existsSync(path.join(BASE, "tools/test", rel))) return null;
-  const r = await run([path.join(BASE, "tools/test", rel), ...args], env); return r.code !== 0; };
+  return run([path.join(BASE, "tools/test", rel), ...args], env); };
+// a failure without code line numbers, version tags or checkout folders, so the same fault on main and on the PR compares equal
+const sig = s => String(s).replace(/\?v=[^\s:)]+/g, "").replace(/:\d+:\d+/g, "").replace(/[^\s()]*\/tools\/test\//g, "tools/test/");
+const fsig = out => out.split("\n").filter(l => /^FAIL\b/.test(l)).map(sig);
 const skip = why => { console.log(`::notice::break-it ${part}: skipped, ${why}`); process.exit(0); };
 
 (async () => {
@@ -42,7 +45,9 @@ const skip = why => { console.log(`::notice::break-it ${part}: skipped, ${why}`)
       const r = await run([path.join(__dirname, "monkey.js"), String(seed), String(STEPS)], env), fails = r.out.split("\n").filter(l => /^FAIL\b/.test(l));
       let tag = r.code ? "FAIL" : "pass";
       if (r.code) { console.log(fails.slice(0, 8).join("\n") || r.out.split("\n").slice(-15).join("\n")); console.log(`  replay: AREA=${area} VP=${vp} node tools/test/monkey.js ${seed} ${STEPS}`);
-        if (await onBase("monkey.js", [String(seed), String(STEPS)], Object.assign({}, env, { MONKEY_OUT: OUT + "/base" }))) { tag = "MAIN"; console.log(`::warning::monkey ${area} seed ${seed} fails on main too: not this PR's fault, open an issue`); } else bad++; }
+        // excused only when main gives the same FAIL lines (kind, step, route and message; code line numbers left out)
+        const b = await onBase("monkey.js", [String(seed), String(STEPS)], Object.assign({}, env, { MONKEY_OUT: OUT + "/base" })), mine = fsig(r.out);
+        if (b && b.code && mine.length && mine.every(f => fsig(b.out).includes(f))) { tag = "MAIN"; console.log(`::warning::monkey ${area} seed ${seed} fails on main too: not this PR's fault, open an issue`); } else bad++; }
       console.log(`${tag} monkey ${area} ${vp} seed ${seed}, ${STEPS} steps (${r.secs} s)`);
     }
   } else if (part === "year") {
@@ -61,7 +66,9 @@ const skip = why => { console.log(`::notice::break-it ${part}: skipped, ${why}`)
       const why = yearBad(Y, name);
       let tag = r.code || why ? "FAIL" : "pass";
       if (tag === "FAIL") { console.log(r.out.split("\n").slice(-10).join("\n")); console.log(`  replay: node tools/test/year/run.js ${name} --weeks=${WEEKS}`);
-        if (await onBase("year/run.js", [name, `--weeks=${WEEKS}`], { YEAR_OUT: Y + "-base" }).then(f => f === null ? false : f || !!yearBad(Y + "-base", name))) { tag = "MAIN"; console.log(`::warning::year ${name} fails on main too: not this PR's fault, open an issue`); } else bad++; }
+        // excused only when main gives the same failure (same weeks reached, same first error, text and note)
+        const b = await onBase("year/run.js", [name, `--weeks=${WEEKS}`], { YEAR_OUT: Y + "-base" });
+        if (b && why && sig(yearBad(Y + "-base", name)) === sig(why)) { tag = "MAIN"; console.log(`::warning::year ${name} fails on main too: not this PR's fault, open an issue`); } else bad++; }
       console.log(`${tag} year ${name}, ${WEEKS} weeks (${r.secs} s)${why ? ": " + why.slice(0, 600) : ""}`);
     } }));
   } else { console.log("usage: node tools/test/break-it.js monkey|year k/n"); process.exit(2); }
