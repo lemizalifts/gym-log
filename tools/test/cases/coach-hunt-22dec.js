@@ -94,4 +94,13 @@ const coachAt = async (wk, now = '2026-12-30T09:00:00', ren) => {   // ren: the 
     await h.page.waitForTimeout(600); const t = await h.page.evaluate(() => document.body.innerText);
     check('no NaN in the Plan session headlines with junk reps', !/NaN/.test(t) && !h.errs.length, (t.match(/[^\n]*NaN[^\n]*/) || [''])[0]);
     await h.browser.close(); }
+  // U3: a coach code pasted with its message ("Coach code: gymbro123456789") lost its first letters to the box's 24-letter
+  // limit and kept the words ("coachcodegymbro12"), so no clip ever matched
+  { const h = await open({ now: '2026-12-20T18:00:00', hash: '#me/demos' }); await h.page.waitForTimeout(400);
+    await h.page.focus('#pCoach'); await h.page.keyboard.insertText('Coach code: gymbro123456789 '); await h.page.keyboard.press('Tab'); await h.page.waitForTimeout(300);
+    const r = await h.ev(`[settings.coach, JSON.parse(localStorage.getItem("gl.settings") || "{}").coach || null]`);
+    await h.page.reload(); await h.page.waitForTimeout(600);
+    const after = await h.ev(`settings.coach`);
+    check('a pasted "Coach code: gymbro123456789" saves gymbro123456789 on this phone and after a reload', r[0] === 'gymbro123456789' && after === 'gymbro123456789', { r, after });
+    await h.browser.close(); }
 })();
