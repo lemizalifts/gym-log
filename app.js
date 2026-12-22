@@ -357,9 +357,9 @@ function digest() {
   }
   start = parseDay(tgt("Week 1 start")) || new Date(2026, 11, 14);
   blockRulesMark();
-  hrows = histRowsOf(); vrMemo = null;
+  hrows = histRowsOf(); vrMemo = null; tagMemo = null;
   nutriApply();
-  setTimeout(badgeCheck, 0);
+  badgeSoon();
 }
 /* a sheet date as the app reads it: "2026-12-14" (the template's format), a sheet serial number ("46370", when the cell
    lost its date format), or "14/12/2026" (UK format typed by hand). Anything else = null, so Today never shows "Invalid Date". */
@@ -1958,7 +1958,13 @@ const relabel = (n, str) => { const u = unitOf(n); str = String(str); return u =
    bar). With no tags saved, they come from the name and the old fields, so nothing changes until the person edits them. */
 const EQTAGS = [["pin", "Pin-loaded"], ["plate", "Plate-loaded"], ["cable", "Cable"], ["smith", "Smith"], ["bar", "Barbell"], ["free", "Dumbbells / kettlebells"], ["uni", "One arm / leg at a time"], ["bw", "Bodyweight / assisted"], ["band", "Bands / chains"]];
 const baseOf = key => String(key).split(VSEP)[0];
+// memo for one task (like vrMemo): rows of 2 years ask for the same few keys thousands of times. saveMach and digest clear it.
+let tagMemo = null;
 function tagsOf(key) {
+  if (!tagMemo) { tagMemo = new Map(); queueMicrotask(() => { tagMemo = null; }); }
+  let t = tagMemo.get(key); if (!t) tagMemo.set(key, t = tagsRaw(key)); return t.slice();
+}
+function tagsRaw(key) {
   const m = machOf(key); if (m.tags) return m.tags.split(",").map(t => t.trim()).filter(Boolean);
   const n = baseOf(key), e = eqOf(n), t = new Set(), ce = catOf(n);
   if (ce && m.bar == null && !m.sides) return ce.tags.split(",");
@@ -3385,10 +3391,10 @@ async function writeLog(x, kind) {
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AV${x.r}`, values: [[x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   if (kind === "sets" && await mergeRemote(x)) return writeLog(x, "all");   // BS92: another device saved sets here first
-  x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x); badgeCheck();   // #349: right with no signal; the sheet's own value replaces it below
+  x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
   const ok = await enqueue(data);
   if (ok && !PRACTICE) {
-    try { const [v] = await getRanges([`Log!U${x.r}:W${x.r}`]); const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); badgeCheck(); } catch (_) {}
+    try { const [v] = await getRanges([`Log!U${x.r}:W${x.r}`]); const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); badgeSoon(); } catch (_) {}
   }
   return ok;
 }
@@ -4565,6 +4571,8 @@ function streaks() {
    records what is already earned, so old badges never pop up. */
 const BADGE_VER = 7;   // raise when badges are added, so ones already earned from old logs are recorded without a pop-up
 let bdQueue = [];
+// F3 (perf 21 Dec): the badge check takes seconds on a long history, so it runs after the next paint, not before the saved set shows
+function badgeSoon() { requestAnimationFrame(() => setTimeout(badgeCheck, 0)); }
 function badgeCheck() {
   if (!D || !rows.length || PRACTICE) return;
   // 1.123.0 (Kyle 16 Dec): strength scores were re-tuned, so Strength badges earned from the old scores are cleared once
@@ -7825,9 +7833,13 @@ const pctMain = r => { const R = E1R(), P = R.pct || [100, 15], M = (R.repsMain 
   if (lr >= M[M.length - 1]) return P[P.length - 1];
   for (let i = 0; i < M.length - 1; i++) if (lr >= M[i] && lr <= M[i + 1]) return P[i] + (lr - M[i]) / (M[i + 1] - M[i]) * (P[i + 1] - P[i]);
   return 100; };
+// pure in (R, fam) for one rules object; the strength maths asks for the same values thousands of times per set
+const pctMemo = new Map(); let pctE1 = null;
 function pctFor(R, fam) {
+  if (pctE1 !== E1R()) { pctE1 = E1R(); pctMemo.clear(); }
+  const ck = R + "|" + fam; let p = pctMemo.get(ck); if (p !== undefined) return p;
   const F = (E1R().fam || {})[fam] || [1, 1], kOf2 = p => { const kk = F[0] + (F[1] - F[0]) * Math.min(1, Math.max(0, (85 - p) / 30)); return 1 + (kk - 1) * Math.min(1, (R - 1) / 4); };
-  let p = pctMain(R); for (let i = 0; i < 25; i++) p = pctMain(R / kOf2(p)); return p;
+  p = pctMain(R); for (let i = 0; i < 25; i++) p = pctMain(R / kOf2(p)); pctMemo.set(ck, p); return p;
 }
 const countedReps = (r, q) => r + rirCredit(q);
 // spread of one set as a fraction of its e1RM: curve spread between people + RIR guess error (research model)
@@ -9216,7 +9228,7 @@ document.addEventListener("change", ev => { if (ev.target.id === "calTwo") $("ca
 function saveMach(n, vals) {
   let i = machRow(n); D.mach = D.mach || [];
   if (i < 0) { i = D.mach.findIndex(v => !v || !v[0]); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; }
-  const row = D.mach[i]; while (row.length < 14) row.push(""); Object.assign(row, vals); ls.set("gl.cache", D);
+  const row = D.mach[i]; while (row.length < 14) row.push(""); Object.assign(row, vals); tagMemo = null; ls.set("gl.cache", D);
   enqueue([{ range: `Machines!A${i + 2}:N${i + 2}`, values: [row.slice(0, 14).map(v => textSafe(String(v ?? "")))] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])]);
 }
 /* plate-loaded (Bar kg set): the step is the smallest plate the person can add. Per-side machines step by one plate, others by a pair.
