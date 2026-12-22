@@ -12,11 +12,15 @@
 # run none of Claude's files. Findings that could be security holes are encrypted to .github/claude/report-cert.pem.
 name: Claude nightly
 on:
+  # PAUSED 22 Dec (Kyle): the scheduled bug-finding jobs (qa, fuzz, deep) found more than the fix queue can take, so
+  # their three start times are switched off below. The weekly flaky-test repair still runs. A label on a pull
+  # request (run-qa, run-fuzz, run-deep) or a manual start still works. RESTART: when fewer than 5 fix pull
+  # requests are open, take the "#" away from the three lines. The job conditions below still name these times.
   schedule:
-    - cron: "23 2 * * *"
-    - cron: "41 3 * * 0"
-    - cron: "41 3 * * 3"
-    - cron: "7 4 * * *"
+    # - cron: "23 2 * * *"    # qa, every night
+    # - cron: "41 3 * * 0"    # fuzz, Sunday
+    - cron: "41 3 * * 3"      # flaky-test repair, Wednesday
+    # - cron: "7 4 * * *"     # deep, every night
   # One run now, from a pull request of this repository: add the label run-qa, run-fuzz, run-flaky, run-deep or run-deep-all (every deep area once) to it.
   # (Threads cannot start workflow_dispatch: GitHub answers 403 to their token.)
   pull_request:
