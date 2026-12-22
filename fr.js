@@ -10,68 +10,68 @@
    (no name, loads, history or body data) and gives nobody a reward. The shout-out is a picture made on the phone and sent
    with the phone's own share menu: preset words, a first name and an exercise name only; no numbers, health, weight or gym. */
 "use strict";
-window.GN_FR_V = "1.276.5";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_FR_V = "1.283.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_FR = A => {
   const { $, esc, nice } = A;
 
   /* ================= AF19 exercise evidence ================= */
-  const V = "Close variant of the tested lift (same joint angles and muscle length), so this is one grade lower.";
+  const V = "The trial did not test this exercise. It is a close variant of the tested lift (same joint angles and muscle length), so count it as one grade lower than that.";
   // [names, close variants, [[region, "best" | "good", reason, detail], ...]]
   const SEL = [
     [["Barbell bench press", "Paused bench press"], ["Smith machine bench press", "Machine chest press", "Plate-loaded chest press"], [
       ["chest", "good", "Grew chest, front delts and triceps on MRI (1 trial).", "Lanza 2024: bench press alone, MRI. The side delts grew least. Grade C."],
-      ["triceps lateral head", "good", "Grew the lateral head more than lying triceps extensions (1 trial).", "Brandão 2020: 43 people, randomised. Grade B."]]],
+      ["triceps lateral head", "good", "Grew the lateral head more than lying triceps extensions (1 trial).", "Brandão 2020: 43 people, randomised. Grade C."]]],
     [["Flat DB press"], ["Neutral-grip DB press"], [["chest", "good", "Matched dumbbell flyes for chest size (1 trial, trained).", "Dell'Avanzi 2026: 26 people with about 3 years of training, 10 weeks, 3 sites. Grade C."]]],
     [["DB fly"], [], [["chest", "good", "Matched dumbbell press for chest size (1 trial, trained).", "Dell'Avanzi 2026: 26 people with about 3 years of training, 10 weeks, 3 sites. Grade C."]]],
     [["Push-up"], ["Weighted push-up"], [["chest", "good", "Grew chest like bench press at a matched load (1 trial, 8 weeks).", "Kikuchi 2017: 18 people, 8 weeks, push-ups loaded to 40% of their bench max. Grade C."]]],
     [["Incline barbell bench press (30 deg)"], ["Incline DB press (30 deg)", "Smith machine incline press", "Plate-loaded incline press", "Machine incline chest press"], [
-      ["upper chest", "best", "Grew upper chest more than flat bench at 1 of 3 sites (1 small trial, untrained).", "Chaves 2020: untrained men, 1 session a week, 8 weeks, ultrasound. Strength was the same. Grade C."]]],
+      ["upper chest", "good", "Grew upper chest more than flat bench at 1 of 3 sites (1 small trial, untrained).", "Chaves 2020: untrained men, 1 session a week, 8 weeks, ultrasound. Strength gains were similar. Grade C."]]],
     [["Standing DB lateral raise", "Seated DB lateral raise", "Single-arm DB lateral raise", "Two-arm cable lateral raise", "Single-arm cable lateral raise", "Cable lateral raise (pulley at hand height)"], [], [
-      ["side delts", "good", "Dumbbell and cable lateral raises grew side delts the same (1 trial, trained).", "Larsen 2025: 24 trained men and women, 8 weeks, sets to failure, 3% to 5% growth. One author advises an equipment firm. Grade C."]]],
-    [["Incline DB curl"], [], [["biceps", "best", "Grew biceps more than preacher curls. Total arm flexor growth was equal (1 trial).", "Kobayashi 2026: 21 untrained people, 12 weeks, MRI. Biceps +22% against +19%. Grade B-C."]]],
+      ["side delts", "good", "Dumbbell and cable lateral raises grew side delts by similar amounts (1 trial, trained).", "Larsen 2025: 24 trained men and women, 8 weeks, sets to failure, 3% to 5% growth. One author advises an equipment firm. Grade C."]]],
+    [["Incline DB curl"], [], [["biceps", "best", "Grew biceps more than preacher curls. Total arm flexor growth was similar (1 trial).", "Kobayashi 2026: 21 untrained people, 12 weeks, MRI. Biceps +22% against +19%. Grade C."]]],
     [["DB preacher curl"], ["Barbell preacher curl", "Cable preacher curl", "Single-arm machine preacher curl"], [
-      ["brachialis", "best", "Grew brachialis more than incline curls. Total arm flexor growth was equal (1 trial).", "Kobayashi 2026: 21 untrained people, 12 weeks, MRI. Brachialis +21% against +17%. Grade B-C."],
+      ["brachialis", "best", "Grew brachialis more than incline curls. Total arm flexor growth was similar (1 trial).", "Kobayashi 2026: 21 untrained people, 12 weeks, MRI. Brachialis +21% against +17%. Grade C."],
       ["biceps", "good", "Matched Bayesian cable curls for growth and strength (1 trial, 10 weeks).", "Attarieh 2025: 15 people, 10 weeks, the same resistance profile. Grade C."]]],
     [["Bayesian cable curl"], [], [["biceps", "good", "Matched preacher curls for growth and strength (1 trial, 10 weeks).", "Attarieh 2025: 15 people, 10 weeks, the same resistance profile. Grade C."]]],
     [["Lengthened-partial preacher curl (bottom-half reps)"], [], [["biceps", "good", "Matched full-range preacher curls for arm growth (1 trial, trained).", "Havers 2025: 13 trained people, 8 weeks. Grade C."]]],
     [["Overhead rope extension", "Low-pulley overhead cable extension", "Single-arm overhead cable extension"], ["Seated EZ overhead extension", "Single-arm DB overhead extension", "Two-hand DB overhead extension", "Machine overhead triceps extension"], [
-      ["triceps", "best", "Grew triceps about 1.4 times more than pushdowns (1 trial, 12 weeks).", "Maeo 2023: 21 people, 12 weeks, MRI. Whole triceps +19.9% against +13.9%, with lighter loads. Grade B."]]],
+      ["triceps", "best", "Grew triceps about 1.4 times more than pushdowns (1 trial, 12 weeks).", "Maeo 2023: 21 people, 12 weeks, MRI. Whole triceps +19.9% against +13.9%, with lighter loads. Grade C."]]],
     [["Rope pushdown", "Straight-bar pushdown", "V-bar pushdown", "Single-arm cable pushdown", "Reverse-grip pushdown"], [], [
-      ["triceps", "good", "Grew triceps, less than overhead extensions (1 trial, 12 weeks).", "Maeo 2023: 21 people, 12 weeks, MRI. Whole triceps +13.9% against +19.9%. Grade B."]]],
-    [["EZ-bar skull crusher"], ["DB skull crusher"], [["triceps long head", "good", "Lying triceps extensions grew the long head more than bench press alone (1 trial).", "Brandão 2020: 43 people, randomised. Grade B."]]],
-    [["Close-grip bench press"], [], [["triceps lateral head", "good", "Bench pressing grew the lateral head more than lying extensions (1 trial).", "Brandão 2020: 43 people, randomised. Grade B."]]],
+      ["triceps", "good", "Grew triceps, less than overhead extensions (1 trial, 12 weeks).", "Maeo 2023: 21 people, 12 weeks, MRI. Whole triceps +13.9% against +19.9%. Grade C."]]],
+    [["EZ-bar skull crusher"], ["DB skull crusher"], [["triceps long head", "good", "Lying triceps extensions grew the long head more than bench press alone (1 trial).", "Brandão 2020: 43 people, randomised. Grade C."]]],
+    [["Close-grip bench press"], [], [["triceps lateral head", "good", "Bench pressing grew the lateral head more than lying extensions (1 trial).", "Brandão 2020: 43 people, randomised. Grade C."]]],
     [["Leg extension", "Single-leg leg extension"], [], [
-      ["rectus femoris", "best", "Grew rectus femoris 13% against 1% for leg press (1 trial, 12 weeks).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade B."],
-      ["quads", "good", "Matched leg press for growth of the other quad heads (1 trial, 12 weeks).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade B."]]],
+      ["rectus femoris", "best", "Grew rectus femoris 13% against 1% for leg press (1 trial, 12 weeks).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade C."],
+      ["quads", "good", "Matched leg press for growth of the other quad heads (1 trial, 12 weeks).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade C."]]],
     [["Leg extension (reclined seat)"], [], [
-      ["rectus femoris", "best", "A reclined seat grew rectus femoris more than upright (1 trial, untrained).", "Larsen 2025: 22 untrained people, 10 weeks. The outer quad grew the same. Grade B."],
-      ["quads", "good", "Matched leg press for growth of the other quad heads (1 trial, 12 weeks).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade B."]]],
+      ["rectus femoris", "best", "A reclined seat grew rectus femoris more than upright (1 trial, untrained).", "Larsen 2025: 22 untrained people, 10 weeks. Outer quad growth was similar. Ultrasound. Grade C."],
+      ["quads", "good", "Matched leg press for growth of the other quad heads (1 trial, 12 weeks).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade C."]]],
     [["High-bar back squat", "Low-bar back squat"], ["Safety bar squat"], [
-      ["quads", "good", "Grew the quads. Full and half squats grew them the same (1 trial, 10 weeks).", "Kubo 2019: 17 people, 10 weeks, MRI. Grade B."],
-      ["glutes", "best", "Full squats grew glutes 6.7% against 2.2% for half squats (1 trial, 10 weeks).", "Kubo 2019: 17 people, 10 weeks, MRI. Hip thrusts and squats grew glutes the same in another trial. Grade B-C."],
-      ["adductors", "best", "Full squats grew adductors 6.2% against 2.7% for half squats (1 trial).", "Kubo 2019: 17 people, 10 weeks, MRI. Grade B-C."]]],
-    [["Smith machine squat"], [], [["quads", "good", "Grew the quads the same as free-weight squats (1 trial, trained).", "Hernández-Belmonte 2023: 38 trained men, part of a whole program. Grade A for free against machine."]]],
-    [["Half squat (barbell)"], [], [["quads", "good", "Grew the quads as much as full squats (1 trial, 10 weeks).", "Kubo 2019: 17 people, 10 weeks, MRI. Glutes and adductors grew less. Grade B."]]],
+      ["quads", "good", "Grew the quads. Deep and shallower squats were similar in 1 trial, not in another.", "Kubo 2019: 17 men, 10 weeks, MRI: full and half squats gave similar quad growth. Bloomquist 2013: 17 men, 12 weeks: deep squats grew the front thigh more than shallow ones. Grade C."],
+      ["glutes", "best", "Full squats grew glutes 6.7% against 2.2% for half squats (1 trial, 10 weeks).", "Kubo 2019: 17 people, 10 weeks, MRI. Hip thrusts and squats grew the glutes by similar amounts in another trial. Grade C."],
+      ["adductors", "best", "Full squats grew adductors 6.2% against 2.7% for half squats (1 trial).", "Kubo 2019: 17 people, 10 weeks, MRI. Grade C."]]],
+    [["Smith machine squat"], [], [["quads", "good", "Grew the quads about as much as free-weight squats (1 trial, trained).", "Hernández-Belmonte 2023: 38 trained men, part of a whole program. Pooled trials found no clear difference between free weights and machines. Grade C."]]],
+    [["Half squat (barbell)"], [], [["quads", "good", "Similar quad growth to full squats in 1 trial. Deep squats grew more in another.", "Kubo 2019: 17 men, 10 weeks, MRI. Glutes and adductors grew less. Bloomquist 2013: 17 men, 12 weeks: deep squats grew the front thigh more than shallow ones. Grade C."]]],
     [["Leg press (feet mid)"], ["Horizontal leg press", "Vertical leg press"], [
-      ["quads", "good", "Matched leg extensions for growth of the main quad heads (1 trial, 12 weeks).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade B."],
-      ["glutes", "good", "Grew glute max 15% in 12 weeks (1 trial, MRI).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade B."],
-      ["adductors", "good", "Grew adductor magnus 6% in 12 weeks (1 trial, MRI).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade B."]]],
+      ["quads", "good", "Matched leg extensions for growth of the main quad heads (1 trial, 12 weeks).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade C."],
+      ["glutes", "good", "Grew glute max 15% in 12 weeks (1 trial, MRI).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade C."],
+      ["adductors", "good", "Grew adductor magnus 6% in 12 weeks (1 trial, MRI).", "Kinoshita 2026: 17 people, 12 weeks, MRI. Grade C."]]],
     [["Seated leg curl", "Single-leg seated leg curl"], [], [
-      ["hamstrings", "best", "Grew hamstrings 14% against 9% for lying curls (1 trial, 12 weeks).", "Maeo 2021: 20 people, 12 weeks, MRI. The long heads grew more; the short head grew the same. Grade B."]]],
-    [["Lying leg curl", "Single-leg lying leg curl"], ["Dumbbell lying leg curl"], [["hamstrings", "good", "Grew hamstrings, less than seated curls (1 trial, 12 weeks).", "Maeo 2021: 20 people, 12 weeks, MRI. Grade B."]]],
-    [["Nordic curl"], [], [["hamstrings", "good", "Grew semitendinosus most. Stiff-leg deadlifts grew semimembranosus (1 trial).", "Morin 2025: 36 people, 9 weeks. Grade B."]]],
+      ["hamstrings", "best", "Grew hamstrings 14% against 9% for lying curls (1 trial, 12 weeks).", "Maeo 2021: 20 people, 12 weeks, MRI. The long heads grew more; short head growth was similar. Grade C."]]],
+    [["Lying leg curl", "Single-leg lying leg curl"], ["Dumbbell lying leg curl"], [["hamstrings", "good", "Grew hamstrings, less than seated curls (1 trial, 12 weeks).", "Maeo 2021: 20 people, 12 weeks, MRI. Grade C."]]],
+    [["Nordic curl"], [], [["hamstrings", "good", "Grew semitendinosus most. Stiff-leg deadlifts grew semimembranosus (1 trial).", "Morin 2025: 36 people, 9 weeks. Grade C."]]],
     [["Stiff-leg deadlift", "Romanian deadlift"], ["Dumbbell Romanian deadlift", "Smith machine Romanian deadlift"], [
-      ["hamstrings", "good", "Grew semimembranosus. Nordics grew semitendinosus (1 trial, 9 weeks).", "Morin 2025: 36 people, 9 weeks. Grade B."]]],
+      ["hamstrings", "good", "Grew semimembranosus. Nordics grew semitendinosus (1 trial, 9 weeks).", "Morin 2025: 36 people, 9 weeks. Grade C."]]],
     [["Barbell hip thrust"], ["Hip thrust machine", "Smith machine hip thrust"], [
-      ["glutes", "good", "Matched back squats for glute growth (1 trial, untrained).", "Plotkin 2023: 34 untrained people, 9 weeks, MRI. Part-funded by a gift from two authors' businesses (declared). Grade B-C."]]],
+      ["glutes", "good", "Matched back squats for glute growth (1 trial, untrained).", "Plotkin 2023: 34 untrained people, 9 weeks, MRI. Part-funded by a gift from two authors' businesses. One author's company also gave the hip thrust machine, and the trial was registered after it was done. A 2026 correction added both facts. Grade C."]]],
     [["Cable straight-leg hip extension"], [], [["glutes", "good", "Grew glute max 9% against 5% for hip abduction, mostly the lower glute (1 trial).", "Attarieh 2026: 17 people, 10 weeks, MRI. Grade C."]]],
     [["Hip abduction machine"], ["Cable hip abduction"], [
       ["upper glute", "best", "Grew upper glute and glute medius more than hip extension (1 trial, 10 weeks).", "Attarieh 2026: 17 people, 10 weeks, MRI. Grade C."]]],
-    [["Standing calf raise (machine)", "Standing barbell calf raise", "Leg press calf raise"], ["Smith machine calf raise", "Donkey calf raise", "Single-leg DB calf raise", "Single-leg standing calf raise (machine)", "Single-leg leg press calf raise"], [
-      ["gastrocnemius", "best", "Grew gastrocnemius about 10% against 1% for seated raises (1 trial, 12 weeks).", "Kinoshita 2023: 14 people, 12 weeks, MRI. The soleus grew the same. Grade B-C."]]],
+    [["Standing calf raise (machine)", "Standing barbell calf raise"], ["Leg press calf raise", "Smith machine calf raise", "Donkey calf raise", "Single-leg DB calf raise", "Single-leg standing calf raise (machine)", "Single-leg leg press calf raise"], [
+      ["gastrocnemius", "best", "Grew gastrocnemius about 10% against 1% for seated raises (1 trial, 12 weeks).", "Kinoshita 2023: 14 people, 12 weeks, MRI. Soleus growth was similar. Grade C."]]],
     [["Seated calf raise"], ["Single-leg seated calf raise", "Seated Smith machine calf raise", "Seated dumbbell calf raise"], [
-      ["soleus", "good", "Grows soleus like standing raises; grew gastrocnemius little.", "Kinoshita 2023: 14 people, 12 weeks, MRI. Grade B-C."]]],
-    [["Calf raise lengthened partials (bottom-half reps)"], [], [["gastrocnemius", "good", "Bottom-half reps grew the inner calf more than full reps (1 trial, 8 weeks).", "Kassiano 2023: 42 women, 8 weeks. Grade B-C."]]]
+      ["soleus", "good", "Similar soleus growth to standing raises; little gastrocnemius growth (1 trial).", "Kinoshita 2023: 14 people, 12 weeks, MRI. Grade C."]]],
+    [["Calf raise lengthened partials (bottom-half reps)"], [], [["gastrocnemius", "good", "Bottom-half reps grew the inner calf more than full reps (1 trial, 8 weeks).", "Kassiano 2023: 42 women, 8 weeks. Grade C."]]]
   ];
   const MW = ["upper chest", "chest", "quads", "rectus femoris", "hamstrings", "adductors", "glutes", "gastrocnemius", "front delts", "side delts", "rear delts", "lats", "upper back", "traps", "biceps", "triceps long head", "triceps", "forearms", "abs", "lower back", "neck", "hip flexors", "shins", "soleus"];
   const byName = new Map();
