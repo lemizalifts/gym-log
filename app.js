@@ -1727,6 +1727,9 @@ function recRules(i) {
   return { lpd, cap: lpd || lowR || s0 || underR || ill, why, any: rd != null || h0 != null, auto, underR, building: bs && !bs.ready ? bs : null };
 }
 /* the effort cap follows the session planned for today only (the check-in is today's) */
+// muscles of today's planned session with soreness 4 or more in today's check-in (the same rule as the Today card)
+function soreToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return []; const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return [];
+  const sc = soreCol(); return dayMuscles(i).filter(g => { const v = num(dval(i, sc[g] || "s:" + g)); return v != null && v >= 4; }); }
 function capToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return false; const i = dailyIndexFor(today0()); return i >= 0 && i < D.daily.length && recRules(i).cap; }
 function readiness(i, code, w) {
   if (!code) return null;
@@ -3280,6 +3283,11 @@ function applyMode() {
     else { x.sets = Math.max(n, 1, x.sets - (x.sets === x.setsBase ? 1 : 0)); x.modeNote = "first set under par · 1 set fewer"; rir2(x, "first set under par"); x.r3cut = true; }
   }
   if (cap) rs.forEach(x => { x.capped = true; rir2(x, "effort cap today"); });
+  /* Recovery 24 (Soreness row, R5): soreness 4 or more today = 3 reps in reserve for that muscle (or the first alternative).
+     Today already says so; the Train targets follow it, and no failure set for that muscle. */
+  const sore = soreToday(week, day);
+  if (sore.length) { const lib = libList(); rs.forEach(x => { if (x.lpd === "skip") return; const e = lib.find(v => v.name === x.plain), gs = e ? Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 1) : [exInfo(x).group];
+    if (gs.some(g => sore.includes(g)) && rirT(x.rir) < 3) { x.rir = "3"; x.rirNote = "still sore"; x.capped = true; } }); }
   rs.forEach(x => { const d = gapOf(x); x.gap = d; if (!d || x.lpd === "skip") return; const n = loggedSets(x);   // R12
     x.sets = Math.max(n, 1, Math.min(x.sets, d >= 28 ? Math.round(x.setsBase * 0.5) : x.setsBase - 1)); if (!x.modeNote) x.modeNote = `back after ${d} days · ${d >= 28 ? "half the sets" : "1 set fewer"}`; });
   const ill = illState(week, day);   // R10 return steps: fewer sets and more reps in reserve; logged sets always stay
@@ -3698,7 +3706,11 @@ function goalMode() {
 }
 const r4For = (w, g) => { const lib = libList(); return r4Week(w).filter(y => { const e = lib.find(v => v.name === y.plain); return e && pbGcred(e.cred, g) >= 1; }); };
 function sugOf(w, k) {
-  const [g, sug] = reviewGroups()[k], slot = RV_SLOTS[k]; let s = String(rv(w, sug) || "");
+  const [g, sug, dec] = reviewGroups()[k], slot = RV_SLOTS[k]; let s = String(rv(w, sug) || "");
+  // the review of a deload week (week 9, an accepted R7 week, or a group set to DELOAD last review): the sheet writes "Deload week" (the week that ended, not advice), and that week's lower
+  // numbers are not a trend. Recovery 23.1: one deload week, then back to the normal plan = HOLD, never a second DELOAD.
+  // joint pain 6+ (Weekly Review W) still cuts: pain is not a deload effect
+  if (s && (isDl(w) || /^deload week/i.test(s) || (w > 1 && rv(w - 1, dec) === "DELOAD"))) return (num(rv(w, "W")) ?? 0) >= 6 ? "CUT" : "HOLD (back to your normal sets after the deload week)";
   if (!slot) return s;
   if (/^HOLD/i.test(s)) { const st = num(rv(w, "R")), so = num(rv(w, slot.savg)), v2 = pctNum(rv(w, slot.vs2)); if (!(st != null && st >= 4) && so != null && so >= 3 && !(v2 != null && v2 < 0.0105)) s = "ADD"; }
   if (/^ADD/i.test(s) && soreAbove(w, g) && r4For(w, g).length) s = "HOLD";
