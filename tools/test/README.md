@@ -61,10 +61,6 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | next-block | 1.103.0: Start the next block: copy tabs first, one write for the clear and the new plan, stop when the copy differs, second press after a failed write |
 | gap-return | 1.99.0: Log AV "Done at", rule R12 (back after a gap per muscle), time-of-day match of the first-set rule, Hunger moved to Daily BL |
 
-| net-faults | network hunt 22 Dec (T35, T36, T39): a Wi-Fi login page is "waiting for a signal" (no Skip, saves by itself after the login), no raw JSON error on opening behind one, a set saved during a slow read stays on the phone, a feedback note whose answer was lost is not added twice. Uses `net.js`, a fake sheet behind a network with faults |
-
-`net.js` is a fake Google Sheet behind a network whose faults a test changes while the app runs (offline, Wi-Fi login page, latency, kbps, packet loss, lost answers); two phones can open the same sheet. `node tools/test/net-hunt.js [T33|T34|T35|T36|T39] [flow]` runs the save flows and the app start under each fault and follows each through screen, phone copy, sheet, later use, reload and a second phone (about a minute a cell; not part of `all.js`).
-
 Add a file to `cases/` with each new feature. Run only that file while you work, and `all.js` once before the pull request.
 | warmup-ramp | 1.109.0: warm-up sets by rep range on the first exercise (Conditioning 17.3) |
 | research-catalogue | full exercise catalogue from the Equipment and Exercises Encyclopedia: no name twice, credits use app codes, search finds other names |
