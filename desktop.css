@@ -161,7 +161,7 @@ html.dsk[data-r=me] #view>details.msec[open] .secbody{columns:2;column-gap:28px}
 html.dsk[data-r=me] #view>details.msec[open] .secbody>*{break-inside:avoid}
 /* back to top: only on a page longer than 2.5 screens, after 1 screen of scrolling */
 #dtop{display:none}
-html.dsk #dtop{position:fixed;right:28px;bottom:28px;z-index:8;background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:12px 18px;font:700 14px/1 Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+html.dsk #dtop{position:fixed;right:28px;bottom:28px;z-index:8;background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:12px 18px;font:600 14px/1 Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 html.dsk #dtop.on{display:block}
 html.dsk .timer.on:not(.away)~#dtop{display:none}
 /* DC3: cardio plan full width, then three columns */
@@ -288,14 +288,14 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 .obpc .op-pill{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;border-radius:8px;background:var(--tint);box-shadow:inset 0 0 0 2px var(--o);transition:transform .32s var(--io),width .32s var(--io)}
 .obpc .op-tick{display:flex;gap:10px;align-items:flex-start;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;transition:border-color .18s ease}
 .obpc .op-tick i{flex:none;width:20px;height:20px;border-radius:6px;border:2px solid var(--hov);display:grid;place-items:center}
-.obpc .op-tick.on{border-color:var(--o)}.obpc .op-tick.on i{background:var(--o);border-color:var(--o)}.obpc .op-tick.on i:after{content:"✓";color:#111;font:800 13px/1 Inter;font-style:normal}
+.obpc .op-tick.on{border-color:var(--o)}.obpc .op-tick.on i{background:var(--o);border-color:var(--o)}.obpc .op-tick.on i:after{content:"✓";color:#111;font:600 13px/1 Inter;font-style:normal}
 #obpGuard{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 .obpc .op-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
 .obpc .op-tile{position:relative;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:16px 16px 30px;min-height:118px;display:flex;flex-direction:column;gap:2px;transition:border-color .18s ease,background-color .18s ease,transform .16s var(--out)}
 .obpc .op-tile svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-bottom:8px;color:var(--mut)}
 .obpc .op-tile b{font-size:17px}.obpc .op-tile span{color:var(--mut);font-size:13px}
 .obpc .op-tile.on{border-color:var(--o);background:var(--tint)}.obpc .op-tile.on svg{color:var(--o)}.obpc .op-tile:active{transform:scale(.97)}
-.obpc .op-tile em{position:absolute;right:12px;top:12px;width:24px;height:24px;border-radius:50%;background:var(--o);color:#111;font:700 13px/24px Inter;text-align:center;font-style:normal;transform:scale(.6);opacity:0;transition:transform .22s var(--out),opacity .22s ease}
+.obpc .op-tile em{position:absolute;right:12px;top:12px;width:24px;height:24px;border-radius:50%;background:var(--o);color:#111;font:600 13px/24px Inter;text-align:center;font-style:normal;transform:scale(.6);opacity:0;transition:transform .22s var(--out),opacity .22s ease}
 .obpc .op-tile.on em{transform:none;opacity:1}
 .obpc .op-tile kbd{position:absolute;right:12px;bottom:10px;font:600 11px/1 Inter;border:1.5px solid var(--hov);border-radius:4px;padding:3px 6px;color:var(--mut)}
 @media (hover:hover) and (pointer:fine){.obpc .op-opt:hover,.obpc .op-tile:hover{border-color:var(--hov)}.obpc .op-opt.on:hover,.obpc .op-tile.on:hover{border-color:var(--o)}}
@@ -311,7 +311,7 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 .obpc .op-split b{font-size:18px}.obpc .op-split span{grid-column:1;color:var(--mut);font-size:13px}
 .obpc .op-split em{font:600 11px Inter;letter-spacing:.1em;text-transform:uppercase;color:var(--o);font-style:normal}
 .obpc .op-strip{grid-row:1/span 3;grid-column:2;display:flex;gap:4px}
-.obpc .op-strip i{width:26px;height:34px;border-radius:6px;background:var(--soft);display:grid;place-items:center;font:700 12px Inter;font-style:normal;color:var(--mut)}
+.obpc .op-strip i{width:26px;height:34px;border-radius:6px;background:var(--soft);display:grid;place-items:center;font:600 12px Inter;font-style:normal;color:var(--mut)}
 .obpc .op-strip i.on{background:var(--o);color:#111}
 .obpc .op-why{border:1px solid var(--line);background:var(--pn);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:28px 1fr;gap:4px 10px}
 .obpc .op-why svg{grid-row:span 2;width:22px;height:22px;stroke:var(--o);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-top:2px}
@@ -325,7 +325,7 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 .obpc .op-rank{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .obpc .op-rk{display:flex;align-items:center;gap:10px;background:var(--rw);border:1px solid var(--line);border-radius:9px;padding:5px 6px 5px 10px;cursor:grab;user-select:none}
 .obpc .op-rk.top{border-color:var(--o);background:var(--tint)}.obpc .op-rk.drag{opacity:.55;outline:2px dashed var(--o)}
-.obpc .op-rk em{width:22px;font:700 13px/1 Inter;font-style:normal;color:var(--mut);text-align:right}.obpc .op-rk.top em{color:var(--o)}
+.obpc .op-rk em{width:22px;font:600 13px/1 Inter;font-style:normal;color:var(--mut);text-align:right}.obpc .op-rk.top em{color:var(--o)}
 .obpc .op-rk b{flex:1;font-size:14px}
 .obpc .op-arr{display:flex;gap:4px}.obpc .op-arr button{width:30px;height:28px;border-radius:7px;border:1px solid var(--line);background:var(--card);font-size:14px}
 .obpc .op-arr button[disabled]{opacity:.3;cursor:default}.obpc .op-arr button:focus-visible{outline:2px solid var(--o)}

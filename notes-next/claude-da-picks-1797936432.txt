@@ -1,0 +1,1 @@
+Small coloured text is now dark with a coloured mark, the Sugar tab bar is easier to read, small labels are a little larger, and bold text matches the font the app ships.
