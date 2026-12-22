@@ -1,0 +1,1 @@
+Keyboard and screen reader fixes: sheets close with Escape and keep focus inside, every button shows a focus ring, and button names match their words.
