@@ -1,1 +1,1 @@
-Fast repeated taps no longer send feedback twice or clear a set you just saved, and closed panels no longer keep the keyboard open.
+A fast double tap on Remove from this session no longer removes the exercise at once.

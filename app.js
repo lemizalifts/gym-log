@@ -1088,18 +1088,10 @@ function openFeedback() {
   requestAnimationFrame(() => { el.classList.add("on"); if (!sr) $("fbtext").focus(); });
   el.dataset.where = where;
 }
-/* T21 (22 Dec): one send at a time. Two sends at once each posted the whole queue (rows twice), and the first answer
-   emptied the queue under a note added meanwhile. */
-let fbChain = Promise.resolve(true);
-function sendFeedback(row) {
-  if (row) ls.set("gl.fbq", ls.get("gl.fbq", []).concat([row]));   // on the phone at once, so a force-close while an earlier send waits keeps it
-  const run = fbChain.then(sendFeedbackNow, sendFeedbackNow); fbChain = run; return run;
-}
-async function sendFeedbackNow() {
-  const q = ls.get("gl.fbq", []); if (!q.length) return true;
-  // 20 s cap: a write that never answers would hold every later note behind it
-  try { await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q }, 20000); ls.set("gl.fbq", ls.get("gl.fbq", []).slice(q.length)); return true; }
-  catch (_) { return false; }
+async function sendFeedback(row) {
+  const q = ls.get("gl.fbq", []); if (row) q.push(row); if (!q.length) return true;
+  try { await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q }); ls.set("gl.fbq", []); return true; }
+  catch (_) { ls.set("gl.fbq", q); return false; }
 }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=feedback],[data-act=fbclose],[data-act=fbsend],#fbsheet [data-a=fbk],#fbsheet [data-a=fbmic]"); if (!b) return;
@@ -1110,11 +1102,10 @@ document.addEventListener("click", async ev => {
   if (b.dataset.a === "fbmic") return fbListen(el);
   if (b.dataset.a === "fbk") { fbKindSet(el, el.dataset.kind === b.dataset.v ? "" : b.dataset.v); return; }
   fbStop();
-  if (b.dataset.sending) return;   // T21: more taps while it sends do nothing
   const t = $("fbtext").value.trim(); if (!t) { $("fbtext").focus(); return; }
   if (PRACTICE) { b.textContent = "Not sent: practice sends nothing. End practice, then send it."; return; }   // #332
   const kind = el.dataset.kind || (el.dataset.spoke ? "Voice note" : "Not sorted");
-  b.textContent = "Sending…"; b.dataset.sending = "1";
+  b.textContent = "Sending…";
   const fr = [new Date().toISOString().slice(0, 16).replace("T", " "), CFG.version || "", el.dataset.where || "", kind, t];
   // Kyle 19 Dec 18:42: the owner's note starts the same Claude check as a friend's. It is written to the sheet first (a
   // real, retried write), then sent to the form named "Owner". The form's script trusts "Owner" only when it finds the
@@ -5432,12 +5423,13 @@ document.addEventListener("click", async ev => {
   if (a === "oddno") { setEl.querySelector(".oddask")?.remove(); (document.getElementById(ld.id) || ld).focus(); return; }
   if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); return; }
   if (a === "reset") {
-    if (armSoon(b)) return; if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
+    if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
     x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
     rerender(false); await writeLog(x, "all"); rerender(false); return;
   }
   if (a === "remove") {
-    if (armSoon(b)) return; if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
+    if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
+    if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to remove"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Remove from this session"; } }, 4000); return; }
     const fx = crumbleCard(cardEl), r = x.r; rows.splice(rows.indexOf(x), 1); D.log[r - 5] = []; unmarkSessionDone(); ls.set("gl.cache", D); curEx = Math.max(0, curEx - 1); render(); if (fx) fx();
     enqueue([{ range: `Log!A${r}:F${r}`, values: [["", "", "", "", "", ""]] }, { range: `Log!H${r}:T${r}`, values: [Array(13).fill("")] }, { range: `Log!AA${r}`, values: [[""]] }, { range: `Log!AD${r}:AR${r}`, values: [Array(15).fill("")] }]);
     return;
@@ -5456,7 +5448,7 @@ document.addEventListener("click", async ev => {
     const sv = lrL ? [lrL.value.trim(), lrR.value.trim()] : null, side = sv && sv.some(Boolean) ? sv.join("/") : "";
     const reps = sv ? (sv.filter(Boolean).length ? String(Math.min(...sv.filter(Boolean).map(Number))) : "") : setEl.querySelector("[data-a=reps]").value.trim();   // one-side lifts: the weaker side counts (plan: match it)
     if (cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v)) {
-      if (armSoon(b)) return; if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Clear"; setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
+      if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Clear"; setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
       x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
@@ -5495,9 +5487,6 @@ document.addEventListener("click", async ev => {
     if ((a === "fat" && b.dataset.v === "OM" && fatKey(x.flag) === "OM") || a === "fom") { const fb2 = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fatbox`); if (fb2) fb2.hidden = false; }
     await writeLog(x, "flags"); return; }
 });
-/* T21/U15 (22 Dec): "tap again to confirm" buttons count the confirm tap only after a pause. A fast double or triple tap
-   (rage taps, a double-tap habit, a pocket) confirmed at once: three quick taps on a set's Save saved it, armed Clear and cleared it. */
-const ARM_MS = 450, armSoon = b => b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < ARM_MS;
 /* Recovery rule R11, training changes only (Kyle 13 Dec: the app adjusts when the lifter says it hurts; no card, no health words).
    Pain 0-2: nothing. 3-5: offer a load about 15% lower (the lifter can keep the load, or swap). 6+: stop this lift today;
    a swap is offered only while no set is logged, because a swap renames the whole row. Pain never feeds the readiness rules. */

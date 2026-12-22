@@ -439,9 +439,8 @@ body{min-height:100dvh}
 @keyframes inF{from{opacity:.3}to{opacity:1}}
 .rise{animation:rise .46s var(--ease) both;animation-delay:calc(var(--i,0) * 45ms)}
 @keyframes rise{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
-/* T26 (22 Dec): a closed sheet is hidden once it has slid away, so its fields cannot take focus and keep the keyboard open */
-.sheet{transition:transform .42s var(--ease),opacity .3s var(--ease),visibility 0s linear .42s;opacity:0;visibility:hidden}
-.sheet.on{opacity:1;visibility:visible;transition-delay:0s}
+.sheet{transition:transform .42s var(--ease),opacity .3s var(--ease);opacity:0}
+.sheet.on{opacity:1}
 .onboard{transition:opacity .4s var(--ease)}
 details.sec>summary{transition:background .2s}
 details.sec[open] .secbody{animation:inF .3s var(--ease)}
