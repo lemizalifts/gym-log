@@ -31,6 +31,12 @@ const bad = s => /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s);
   check("1. a 64,000-character note (and one queued by an older version) does not jam the queue: the set after it reaches the sheet", q1 === 0 && sent.some(b => /"8"/.test(b)), { waiting: q1, sent: sent.length });
   check("1. no cell sent is over 50,000 characters or holds a null byte", sent.every(b => !bad(JSON.parse(b).data.flatMap(d => d.values.flat()).join(""))), sent.length);
   check("1. no page errors", !h.errs.length, h.errs.slice(0, 3));
+  // the app's own formulas (hard-set count, weekly sums) and numbers reach the sheet unchanged
+  sent.length = 0;
+  const own = await h.ev(`[HARDW(301), "=SUMPRODUCT((A2:A9=\\"x\\")*1)", "=IF(B3>0,B3,\\"\\")", "-2.5", 82.5, "Line one\\nline two\\ttab"]`);
+  await h.ev(`enqueue([{ range: "Log!Z301:AE301", values: [${JSON.stringify(own)}] }])`); await W(h, 800);
+  const got = sent.map(b => JSON.parse(b).data.find(d => d.range === "Log!Z301:AE301")).find(Boolean);
+  check("1. the app's own formulas, numbers and line breaks are sent exactly as written", !!got && JSON.stringify(got.values[0]) === JSON.stringify(own), got && got.values[0]);
 
   // 2. CSV export
   await h.ev(`rows[${i0}].notes = "=HYPERLINK(\\"https://example.invalid\\",\\"x\\")"`);
