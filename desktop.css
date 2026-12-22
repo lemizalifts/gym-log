@@ -16,6 +16,7 @@ html.dsk #side a.nv.on{color:#ECE8DF;border-left-color:var(--red);background:#1A
 html.dsk #side a.nv svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 html.dsk #side a.nv.on svg{stroke:var(--red)}
 html.dsk #side .grow{flex:1}
+html.dsk #side>*{flex-shrink:0}
 html.dsk #side .foot{padding:0 22px;font-size:12px;color:#8C877D;line-height:1.5}
 html.dsk #side .foot b{display:block;color:#ECE8DF;font-weight:600}
 html.dsk #app{margin-left:var(--side)}
@@ -230,6 +231,7 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 
 /* ===== PC setup (D43, 19 Dec): rail of answers, question + notes, Today filling in on the right. Only #onboard.obpc,
    which app.js makes only on a PC (dskCan, website layout). Motion: transform and opacity only, one ease-out. ===== */
+#onboard.obpc{overflow-y:auto;overscroll-behavior:contain}   /* PC hunt 22 Dec: the phone rule (overflow hidden) cut Continue off on a 1366 x 650 browser window, and the wheel could not reach it */
 #onboard.obpc{--o:#FF5A1F;--c:#19D3DA;--pn:#151515;--rw:#1c1c1c;--tint:#2a1710;--rail:#141414;--rl:#262626;--dash:#2f2d2a;--hov:#5a5650;--out:cubic-bezier(.23,1,.32,1);--io:cubic-bezier(.645,.045,.355,1);font:400 15px/1.45 Inter,system-ui,sans-serif}
 :root[data-theme=light] #onboard.obpc{--pn:#FFFFFF;--rw:#F4F1EA;--tint:#FFE9DF;--rail:#ECE8DF;--rl:#D6D0C4;--dash:#CFC8BB;--hov:#A39C90}
 #onboard.obpc [hidden]{display:none!important}
@@ -269,6 +271,7 @@ html.dsk[data-r=progress][data-s=review] #view>.card:first-child{column-span:all
 @keyframes obpLeave{to{opacity:0;transform:translateY(-18px)}}
 @keyframes obpLeaveB{to{opacity:0;transform:translateY(18px)}}
 .obpc .op-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 28px;align-items:start}
+.obpc .op-row2:has([data-tn=by]){grid-template-columns:minmax(0,1fr)}   /* PC hunt 22 Dec: birth date got half the row and its year box was cut to "19" */
 .obpc .op-fld{display:flex;flex-direction:column;gap:10px}
 .obpc .op-fld>label{font:600 11px/1.4 Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
 .obpc .op-nudge{margin-left:8px;color:var(--o);letter-spacing:.04em;text-transform:none;font-size:12px}
