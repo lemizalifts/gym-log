@@ -7,6 +7,7 @@
    Storage: settings.ttBody, settings.ttIron, settings.ttGrind (small, synced to the "App settings" tab). Runs and
    conditioning sessions are rows of the Cardio tab, with the extra fields as JSON in column K ("More"). */
 "use strict";
+window.GN_TT_V = "1.276.5";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_TT = A => {
   const { $, esc, num, settings, dayMs, today0, isoDay, fmtDate } = A;
   const S = () => settings, save = () => A.saveSettings(), D = () => A.D(), go = () => A.render();
@@ -653,7 +654,7 @@ window.GN_TT = A => {
     const doneRuns = runs().filter(x => x.d === t), lift = td && td.lift, hrs = at => at ? (Date.now() - new Date(at)) / 36e5 : 99;
     // H1: the second session of a two-session day starts under 6 h after the first: a hard run turns easy (silently); heavy legs give way to upper body
     const liftAt = lift && lift.done ? lift.rows.map(x => x.at).filter(x => x && x.startsWith(t)).sort().pop() : "", runShort = hrs(liftAt) < 6;
-    const hardRunAt = cRows().filter(r => r[0] === t && r[1] === "Run" && r[6] && (r[3] === "hard" || /Tempo|Interval|Race|Time trial/.test(more(r).k || ""))).map(r => { const [h, m] = String(r[6]).split(":").map(Number); return new Date(day0(t).getTime() + ((h || 0) * 60 + (m || 0) + (r[10] ? 0 : num(r[2]) || 0)) * 6e4); }).sort((x, y) => y - x)[0];   // column G: the time the run was logged (its end) for runs logged here, the start for the cardio form
+    const hardRunAt = cRows().filter(r => r[0] === t && r[1] === "Run" && r[6] && (r[3] === "hard" || /Tempo|Interval|Race|Time trial/.test(more(r).k || ""))).map(r => { const mn = A.tMin(r[6]) || 0, h = Math.floor(mn / 60), m = mn % 60; return new Date(day0(t).getTime() + ((h || 0) * 60 + (m || 0) + (r[10] ? 0 : num(r[2]) || 0)) * 6e4); }).sort((x, y) => y - x)[0];   // column G: the time the run was logged (its end) for runs logged here, the start for the cardio form
     const liftShort = lift && lift.legs && !lift.done && hardRunAt && (Date.now() - hardRunAt) / 36e5 < 6;
     const runP = (td ? td.runs.filter(x => !x.done) : []).map(p => runShort && p.hard ? Object.assign({}, p, { kind: "Easy", hard: false, short: 1 }) : p);
     const liftFirst = ir.prio !== "run", items = [];
