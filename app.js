@@ -1551,10 +1551,11 @@ function dval(i, col) { if (i === pendDay && col in pending) return pending[col]
    (rule R5, see sugOf): it counts only beside a drop in logged performance.
    Order: the priority ranking first, then the session order. ("s:" columns: phone-only, not asked.) */
 const dayKey = i => { const d = dateForIndex(i); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-function dayMuscles(i) {
-  const p = planFor(dateForIndex(i)); if (!p || !p.code || !D) return [];
+function dayMuscles(i) { const p = planFor(dateForIndex(i)); return !p || !p.code ? [] : sessMuscles(p.week, p.code); }
+function sessMuscles(w, d) {
+  if (!D) return [];
   const lib = libList(), seen = [];
-  for (const x of dayRows(p.week, p.code)) {
+  for (const x of dayRows(w, d)) {
     const e = lib.find(v => v.name === x.plain);
     const gs = e ? Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 1) : [guessGroup(x.plain || x.name || "")];
     gs.forEach(g => { if (PB_GROUPS[g] && !seen.includes(g)) seen.push(g); });
@@ -2052,11 +2053,12 @@ function recRules(i) {
   const ill = (st => st && st.on && st.kind === "head")(i === dailyIndexFor(today0()) ? illState() : null); if (ill) why.unshift("you have a head cold");
   return { lpd, cap: lpd || lowR || s0 || underR || ill, slp: s0, why, any: rd != null || h0 != null, auto, underR, building: bs && !bs.ready ? bs : null };
 }
-/* the effort cap follows the session planned for today only (the check-in is today's) */
-// muscles of today's planned session with soreness 4 or more in today's check-in (the same rule as the Today card)
-function soreToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return []; const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return [];
-  const sc = soreCol(); return dayMuscles(i).filter(g => { const v = num(dval(i, sc[g] || "s:" + g)); return v != null && v >= 4; }); }
-function capToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return false; const i = dailyIndexFor(today0()); return i >= 0 && i < D.daily.length && recRules(i).cap; }
+/* the effort cap and soreness follow the session of today: the one planned for today, or another day's session once a set of it is saved today */
+const isTodays = (w, d) => { const p = planFor(today0()); return !!D && (!!p && p.week === w && p.code === d || trainedToday(w, d)); };
+// muscles of today's session with soreness 4 or more in today's check-in (the same rule as the Today card)
+function soreToday(w, d) { if (!isTodays(w, d)) return []; const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return [];
+  const sc = soreCol(); return sessMuscles(w, d).filter(g => { const v = num(dval(i, sc[g] || "s:" + g)); return v != null && v >= 4; }); }
+function capToday(w, d) { if (!isTodays(w, d)) return false; const i = dailyIndexFor(today0()); return i >= 0 && i < D.daily.length && recRules(i).cap; }
 /* MR48: after a short night, name the day's main lift (its first compound in today's order) so the advice holds after a reorder;
    once any set of the session is logged the line is dropped */
 const mainFirst = (w, code) => { if (w == null) return " Do your main lift first."; const rs = dayRows(w, code); if (rs.some(y => loggedSets(y))) return "";   // the session has started: the order advice is past
@@ -3997,8 +3999,8 @@ const tabBC = (() => { try { return new BroadcastChannel("gn-tabs"); } catch (_)
 if (tabBC) tabBC.onmessage = e => { const m = e.data || {}; if (!D || PRACTICE || CV() || m.sid !== settings.sheetId || !Array.isArray(m.log)) return; const [r, v] = m.log; if (!(r >= 5) || !Array.isArray(v)) return;
   D.log[r - 5] = v; digest(); if (route === "train" || route === "today") render(); };
 function markSessionDone() {
-  // first saved set of today's planned session -> Daily "Session done"
-  const p = planFor(today0()); if (!p || p.week !== week || p.code !== day) return;
+  // first set saved today -> Daily "Session done" of today, also for a session planned on another day (Weekly Review counts these cells)
+  if (!isTodays(week, day)) return;
   const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length || dval(i, "G")) return;
   const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 6) row.push(""); row[6] = day;
   enqueue([{ range: `Daily!G${D0 + i}`, values: [[day]] }]);
@@ -4007,7 +4009,7 @@ function unmarkSessionDone() {
   if (!dayRows(week, day).some(loggedSets)) { const f = ls.get("gl.fin", {}); if (f[sessKey()]) { delete f[sessKey()]; ls.set("gl.fin", f); }
     const ss = ls.get("gl.sess", {}) || {}; if (ss[sessKey()]) { delete ss[sessKey()]; ls.set("gl.sess", ss); document.querySelector(".pausebar")?.remove(); }   /* no set left: the session start, clock and pause go too */ sdOpen.delete(sessKey()); document.querySelector(".sdbackbar")?.remove(); }   // #335: no set left = not finished
   // QA r2: the last set of today's session was cleared -> Daily "Session done" is cleared again
-  const p = planFor(today0()); if (!p || p.week !== week || p.code !== day || dayRows(week, day).some(loggedSets)) return;
+  const p = planFor(today0()); if (dayRows(week, day).some(loggedSets) || (p && p.code === day && p.week !== week && dayRows(p.week, day).some(loggedSets))) return;   // the mark holds only "D2": last week's D2 cleared, this week's D2 trained today
   const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length || dval(i, "G") !== day) return;
   D.daily[i][6] = ""; enqueue([{ range: `Daily!G${D0 + i}`, values: [[""]] }]);
 }
@@ -4036,7 +4038,7 @@ async function skipChange() {
       if (!confirm(`Skip the change to ${nice(shortName(y))}? Your sheet does not get it.` + (lost.length ? ` This is removed from this phone: ${lost.join("; ")}.` : "") + (back.length ? ` This comes back on this phone: ${back.join("; ")}.` : ""))) { D.log[r - 5] = now; digest(); return; }
       if (lastSave && lastSave.r === r) lastSave = null;
       const left = dayRows(w, d).some(loggedSets), want = left ? d : "", p = planFor(dateForIndex(i)), marks = queue.filter(q => dayMarkQ(q) === String(D0 + i)), first = marks[0] && marks[0].data[0].values[0][0];
-      if (p && p.week === w && p.code === d && (left ? first === "" : dval(i, "G") === d)) {   // the day mark follows the sets that are left
+      if (((p && p.week === w) || (p && p.code) !== d) && (left ? first === "" : dval(i, "G") === d)) {   // the day mark follows the sets that are left
         drop.push(...marks); const has = !marks.length ? dval(i, "G") : first ? "" : d;   // what the sheet holds now
         D.daily[i][6] = want; if (has !== want) queue.push({ data: [{ range: `Daily!G${D0 + i}`, values: [[want]] }], t: Date.now(), k: {}, id: qid() });
       }
@@ -6433,7 +6435,15 @@ const strOK = x => !isTA(x) && (tagsOf(mk(x)).some(t => ["bar", "smith"].include
    exercise cards, so it no longer looks like you are still on exercise 5. Each exercise opens its card for edits.
    The week strip builds up: "That's 2 in the books". Finished = every planned set logged, or "Finish" tapped. */
 const sdOpen = new Set();
-const sessPast = (w, d) => { const i = sessIdx(w, d), dt = dateForIndex(i); return !!dt && dt < today0(); };
+/* A session trained on another day than its planned day (Kyle's friend, 22 Dec): one saved set of Monday's session on Tuesday
+   showed "Session done". A session with a set saved today is today's work, so its planned day is not over yet. The day comes
+   from the row's "Done at" stamp (it follows the sheet to a second phone), or from this phone's session clock. A stamp before
+   04:00 belongs to the evening before, as in lateShiftH. */
+const stampDay = t => { const d = new Date(t); return isoDay(d.getHours() < 4 ? new Date(t - 4 * 3600000) : d); };
+const trainedToday = (w, d) => { const t = isoDay(today0()), rs = dayRows(w, d).filter(loggedSets); if (!rs.length) return false;
+  if (rs.some(y => { const a = atMs(y); return a != null && stampDay(a) === t; })) return true;
+  const e = (ls.get("gl.sess", {}) || {})[w + "|" + d]; return !!(e && e.end && stampDay(e.end) === t); };
+const sessPast = (w, d) => { const i = sessIdx(w, d), dt = dateForIndex(i); return !!dt && dt < today0() && !trainedToday(w, d); };
 // finished = every planned set logged, or "Finish" tapped, or a past day with sets logged (it can't be carried on)
 const sessFinished = (w, d) => dayDone(w, d) || (dayRows(w, d).some(loggedSets) && (!!ls.get("gl.fin", {})[w + "|" + d] || sessPast(w, d)));
 // 15 Dec 20:31 (Kyle): the exercise list folds; no "in the books" card; the exercise bar goes once the session is done
