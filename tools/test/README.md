@@ -90,6 +90,15 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | qa-train-days | a new user who picks Mon, Wed, Fri in setup (phone and PC) gets D1, D2, D3 on Mon, Wed, Fri before and after Build the block > Use as my plan (Program B, Daily F, planFor, Train tabs); the owner's Program column B days are unchanged |
 | qa-sw-cache | service worker with a real worker on localhost: every file index.html loads (and the app's logo images) is in SHELL; a new user's second open with no signal runs body.js with no page error; switches.json?x= responses are not stored, so the cache does not grow per open |
 | qa-sw-version | service worker on a slow line after an update: a new index.html (?v=NEW) never runs the old cached app.js (?v=OLD); offline, the cached copy of the same version is used |
+| queue-safety | sets saved offline survive storage full (the sheet copy moves to IndexedDB) and no IndexedDB; a check-in answer typed, then the app closed, is kept |
+| dirty-upgrade | every stored gl.* key and gl.settings set to a value of the wrong kind (old version or damaged): every main page still opens |
+| sw-portal-old-tab | real service worker: offline start with the lazy files, a Wi-Fi login page never replaces the app's offline copy, an open older page reloads when tt.js is newer; a full phone that refuses to store big files still opens online on the new version and offline from its copy |
+| stamp-lazy | the deploy stamp writes the version into prog.js and tt.js, and the repo's lines match config.js |
+| plan-lost-answer | plan save or import when the answer is lost, broken, 429 or 500: saving again ends the same as one clean save, the phone keeps its plan days |
+| history-lost-answer | history import when the answer is lost, broken, 429 or 500: importing the same file again adds each set once |
+| profile-lost-answer | Me settings save when making the App settings tab or writing rows gets a lost, broken, 429 or 500 answer: the setting stays on the phone, reaches the sheet on the next start, one tab only |
+| back-during-save | Back during "Use this plan": the save finishes and the app does not pull the person back to Plan from the page they went to |
+| setup-lost-answer | setup when Google did the change but the answer was lost or broken: the own sheet still gets its plan, "Start a new sheet" makes one file, an old marker never refills a ready sheet |
 | qa-plan-queue | a new plan (writePlan) with writes still waiting in the queue: offline it is refused with "1 change is still saving to your sheet. Try again when you are online."; online the waiting Log write lands before the plan |
 | qa-old-days | a friend set up before 1.200.0 (picked Mon, Wed, Fri; Program B still Mon..Sat) gets their days in Program B once on load (settings.wdFix); days moved by hand and the owner's sheet are not touched |
 | qa-setup-reload | a reload at step 5 of the phone setup and page 5 of the PC setup reopens on the same step with the same answers (gl.obDraft); finish clears them |
