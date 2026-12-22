@@ -383,7 +383,7 @@ function markFailed() {
     c.querySelectorAll(".set").forEach(s => { const on = +s.dataset.k === fk, was = s.classList.contains("nosave"), b = s.querySelector(".save"); if (!b) return;
       if (on) { b.textContent = "Retry"; b.disabled = false; if (!was) { s.classList.add("nosave"); s.insertAdjacentHTML("afterend", NOSAVE); }
         if (!reduceMotion && b.animate) b.animate([{ transform: "none" }, { transform: "translateX(-6px) rotate(-3deg)" }, { transform: "translateX(5px) rotate(2deg)" }, { transform: "translateX(-3px)" }, { transform: "none" }], { duration: 420, easing: "ease-out" }); }
-      else if (was) { s.classList.remove("nosave"); b.disabled = false; b.textContent = s.classList.contains("saved") ? "✓" : "Save"; if (s.nextElementSibling && s.nextElementSibling.classList.contains("nosavemsg")) s.nextElementSibling.remove(); } });
+      else if (was) { s.classList.remove("nosave"); b.disabled = false; b.textContent = s.classList.contains("saved") ? "✓" : "Save"; setEdited(s); if (s.nextElementSibling && s.nextElementSibling.classList.contains("nosavemsg")) s.nextElementSibling.remove(); } });
     const p = c.querySelector(".pendline"); if (p && fk >= 0) p.hidden = true; });
 }
 function markPending() {
@@ -6283,7 +6283,7 @@ document.addEventListener("click", async ev => {
   const setEl = b.closest(".set");
   if (a === "oddyes" || a === "oddfix") { if (a === "oddfix") { ld.value = b.dataset.v; ld.dispatchEvent(new Event("change", { bubbles: true })); } const se = document.querySelector(`.card[data-i="${cardEl.dataset.i}"] .set[data-k="${setEl.dataset.k}"]`) || setEl; se.dataset.oddok = "1"; se.querySelector(".oddask")?.remove(); se.querySelector("[data-a=save]").click(); return; }
   if (a === "oddno") { setEl.querySelector(".oddask")?.remove(); (document.getElementById(ld.id) || ld).focus(); return; }
-  if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); return; }
+  if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); setEdited(setEl); return; }
   if (a === "reset") {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
@@ -6312,7 +6312,7 @@ document.addEventListener("click", async ev => {
     const reps = sv ? (sv.filter(Boolean).length ? String(Math.min(...sv.filter(Boolean).map(Number))) : "") : setNum(setEl.querySelector("[data-a=reps]").value);   // one-side lifts: the weaker side counts (plan: match it)
     if (cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v)) {
       if (lastSave && lastSave.r === x.r && lastSave.k === k && Date.now() - lastSave.at < 1000) return;   // taps within a second of Save (a slow phone tapped again and again) do not arm Clear
-      if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Clear"; setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
+      if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Clear"; b._armT = setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
       x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; trDraftDrop(x, k); flagDrop(x, k + 1); if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
@@ -6378,8 +6378,8 @@ function keepTyped(cardEl, redraw, x) {
 const typedSets = (cardEl, x) => [...cardEl.querySelectorAll(".set")].map(el => ({ k: el.dataset.k, saved: el.classList.contains("saved"), part: el.dataset.part,
   ins: [...el.querySelectorAll("input")].map(i => [i.dataset.a, i.value]), rir: (el.querySelector(".rir .on") || {}).dataset?.v }))
   .filter(o => { if (!o.saved) return true; const z = x.s[+o.k]; if (!z) return false; const r = (o.ins.find(([a]) => a === "reps") || [])[1];
-    const sd = z.side ? z.side.split("/") : [z.reps, ""], lr = [["repsL", sd[0]], ["repsR", sd[1]]].some(([a, v]) => { const t = (o.ins.find(([q]) => q === a) || [])[1]; return t != null && t.trim() !== String(v ?? ""); });   // one-side rows: L and R as in typedUnsaved
-    return lr || (r != null && r.trim() !== String(z.reps)) || (o.rir != null && o.rir !== (z.v === "str" ? "S" : String(Math.min(4, +z.rir)))); });
+    const sd = z.side ? z.side.split("/") : [z.reps, ""], lr = [["repsL", sd[0]], ["repsR", sd[1]]].some(([a, v]) => { const t = (o.ins.find(([q]) => q === a) || [])[1]; return t != null && setNum(t) !== String(v ?? ""); });   // one-side rows: L and R as in typedUnsaved
+    return lr || (r != null && setNum(r) !== String(z.reps)) || (o.rir != null && o.rir !== (z.v === "str" ? "S" : String(Math.min(4, +z.rir)))); });
 /* Typed but unsaved reps and RIR were wiped by any full redraw: + set, Pause, Later, a swap, Today and back, or the app
    closed mid-set. They are kept per Log row for today (gl.tdraft) and put back when Train draws; a set saved or cleared
    since is drawn from x.s (putTyped only fills a row in the same saved state). */
@@ -6393,15 +6393,24 @@ function trDraftTake() {
 function trDraftPut() { if (PRACTICE || CV()) return; const d = ls.get("gl.tdraft", null); if (!d || d.on !== isoDay(today0())) return; for (const r in d.r) { const x = rows.find(y => String(y.r) === r); if (x) putTyped(x, d.r[r]); } }
 const trDraftDrop = (x, k) => { const d = ls.get("gl.tdraft", null); if (!d || !d.r[x.r]) return; d.r[x.r] = d.r[x.r].filter(o => +o.k !== k); if (!d.r[x.r].length) delete d.r[x.r]; ls.set("gl.tdraft", d); };
 let trDraftT = 0;
-document.addEventListener("input", ev => { if (route === "train" && ev.target.closest?.(".card[data-i] .set")) { clearTimeout(trDraftT); trDraftT = setTimeout(trDraftTake, 300); } });
+document.addEventListener("input", ev => { const s = route === "train" && ev.target.closest?.(".card[data-i] .set"); if (s) { setEdited(s); clearTimeout(trDraftT); trDraftT = setTimeout(trDraftTake, 300); } });
 document.addEventListener("click", ev => { if (route === "train" && ev.target.closest?.(".card[data-i] .set .rir button")) { clearTimeout(trDraftT); trDraftT = setTimeout(trDraftTake, 300); } });
+/* Kyle 22 Dec: he tapped STR on bench sets that were saved with an RIR. The button lit up, the tick stayed, and nothing
+   was saved. A saved set whose reps or RIR on screen differ from what is saved shows "Save" in place of the tick. */
+function setEdited(setEl) {
+  const c = setEl.closest(".card[data-i]"), x = c && rows[+c.dataset.i], b = setEl.querySelector("[data-a=save]");
+  if (!x || !b || !setEl.classList.contains("saved") || setEl.classList.contains("nosave")) return;
+  const ed = typedSets(c, x).some(o => o.saved && o.k === setEl.dataset.k);
+  if (ed) { b.classList.remove("arm"); clearTimeout(b._armT); } else if (b.classList.contains("arm")) return;
+  setEl.classList.toggle("edited", ed); b.textContent = ed ? "Save" : "✓";
+}
 function putTyped(x, keep) {
   const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (!fresh) return;
   // a row goes back only into a row in the same state: an edit to a saved set stays, but the set just saved or just cleared is drawn from x.s
   keep.forEach(o => { const el = fresh.querySelector(`.set[data-k="${o.k}"]`); if (!el || el.classList.contains("saved") !== !!o.saved) return;
     if (o.part) { el.dataset.part = o.part; const n = el.querySelector("[data-a=part]"); if (n) n.innerHTML = (+o.k + 1) + `<small>+${o.part}<span class="pw">${+o.part === 1 ? "partial" : "partials"}</span></small>`; }
     o.ins.forEach(([a, v]) => { const i = el.querySelector(`input[data-a="${a}"]`); if (i && v !== "") i.value = v; });
-    if (o.rir != null) el.querySelectorAll(".rir button").forEach(q => q.classList.toggle("on", q.dataset.v === o.rir)); });
+    if (o.rir != null) el.querySelectorAll(".rir button").forEach(q => q.classList.toggle("on", q.dataset.v === o.rir)); setEdited(el); });
 }
 function sessKey() { return week + "|" + day; }
 /* BS82 split a session across the day (Kyle 17 Dec 22:11 ✅): "Pause" in Session tools keeps the session open and stops
