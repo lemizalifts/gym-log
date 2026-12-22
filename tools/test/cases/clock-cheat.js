@@ -22,6 +22,9 @@ const gap = async (now, stamp, wk = 5) => { const h = await open({ now, hash: "#
   check("a true 35-day break (week 4 to week 9) still counts", a.gap === 35, a);
   a = await gap("2027-06-01T18:10:00", w => (w === 3 ? "2026-12-28" : "2027-01-04") + "T18:00", 9);
   check("back 5 months after week 4 (review): the gap still counts", a.gap > 140, a);
+  { const h = await open({ now: "2027-05-25T18:10:00", hash: "#train", token: true, tz: "Europe/London", mut: D => { for (const n of LIFTS) [[4, "2027-01-04T18:00"], [5, "2027-05-24T18:00"]].forEach(([w, at]) => { const v = D.log.find(q => q[0] === String(w) && q[1] === "D1" && q[26] === n); while (v.length < 48) v.push(""); v[7] = "100"; v[8] = "12"; v[9] = "1"; v[29] = "100"; v[47] = at; }); } });
+    const g = await h.ev(`gapOf(rows.find(y => y.week === 6 && y.day === "D1" && y.plain === "Leg press (feet low)"))`); await h.browser.close();
+    check("back after 5 months, week 5 logged yesterday: week 6 is not 'back after a gap' (CI review)", g === 0, g); }
   a = await gap(NOW, w => (w === 3 ? "2026-12-28" : "2037-01-04") + "T18:00", 4);
   check("a logged session with a thrown-out stamp keeps its own gap from the week before (review)", a.gap === 0 || a.gap >= 7, a);
 })();

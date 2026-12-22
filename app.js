@@ -2052,11 +2052,11 @@ function r3Of(x) {
    Time-of-day match (Part 10): the first-set rule compares only sessions within 3 h of the usual start time. */
 /* T56/C40: a stamp (or today's clock) that cannot belong to the session is not used. A phone set years out, or moved
    forward to cheat and back again, read as "back after 3,650 days" and cut the sets in half. A stamp counts from 60 days
-   before the block's start to 60 days after the session's planned day, and never later than now. Old-block rows keep
+   before the block's start, and never later than now (a session done months late is real). Old-block rows keep
    their stamps. */
 const planAt = y => dateForIndex((y.week - 1) * 7 + 4 + DAYI[y.day]).getTime();
 const atOk = (y, t) => { if (y.arch || !(y.week >= 1) || DAYI[y.day] == null || !start) return true;
-  return t >= start.getTime() - 60 * dayMs && t <= planAt(y) + 60 * dayMs && t <= Date.now() + 36e5; };
+  return t >= start.getTime() - 60 * dayMs && t <= Date.now() + 36e5; };
 const atMs = y => { const t = y.at ? Date.parse(y.at) : NaN; return isFinite(t) && atOk(y, t) ? t : null; };
 // a logged session whose stamp was thrown out still happened: its planned day stands in for it
 const gapT = y => { const t = atMs(y); return t != null ? t : y.at && !y.arch && y.week >= 1 && DAYI[y.day] != null && start && loggedSets(y) ? Math.min(planAt(y), Date.now()) : null; };
