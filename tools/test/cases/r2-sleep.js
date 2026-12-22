@@ -17,5 +17,10 @@ const rules = async spec => { const h = await open({ now: NOW, hash: "#today", t
   check("readiness 2 + short night: short session stays", a.lpd && /Short session today/.test(a.txt), a.why);
   a = await rules({ AZ: k => k === I ? 2 : norm(k), AC: () => 7.5 });
   check("readiness 2, good sleep: cap with no main-lift line", a.cap && !a.lpd && !/ first\./.test(a.txt), a.why);
+  { const h = await open({ now: NOW, hash: "#today", token: true, mut: fill({ AZ: k => k === I ? 4 : norm(k), AC: k => k >= I - 1 ? 5.5 : 7.5 }) });
+    const before = await h.ev(`(() => { const p = planFor(today0()); return mainFirst(p.week, p.code); })()`);
+    const after = await h.ev(`(() => { const p = planFor(today0()); const x = dayRows(p.week, p.code)[0]; x.s[0].reps = "5"; x.s[0].w = "60"; return mainFirst(p.week, p.code); })()`);
+    await h.browser.close();
+    check("main-lift line names a lift before the session, and goes once a set is logged", /^ Do .+ first\.$/.test(before) && after === "", [before, after]); }
   check("no page errors", !a.errs.length, a.errs);
 })();

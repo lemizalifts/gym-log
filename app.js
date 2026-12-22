@@ -1701,8 +1701,10 @@ function recRules(i) {
 }
 /* the effort cap follows the session planned for today only (the check-in is today's) */
 function capToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return false; const i = dailyIndexFor(today0()); return i >= 0 && i < D.daily.length && recRules(i).cap; }
-/* MR48: after a short night, name the day's main lift (its first compound in today's order) so the advice holds after a reorder */
-const mainFirst = (w, code) => { const x = w != null ? dayRows(w, code).find(y => exInfo(y).compound) : null; return x ? " Do " + x.plain + " first." : " Do your main lift first."; };
+/* MR48: after a short night, name the day's main lift (its first compound in today's order) so the advice holds after a reorder;
+   once any set of the session is logged the line is dropped */
+const mainFirst = (w, code) => { if (w == null) return " Do your main lift first."; const rs = dayRows(w, code); if (rs.some(y => loggedSets(y))) return "";   // the session has started: the order advice is past
+  const x = rs.find(y => exInfo(y).compound); return x ? " Do " + x.plain + " first." : " Do your main lift first."; };
 function readiness(i, code, w) {
   if (!code) return null;
   const r = recRules(i), sore = Object.fromEntries(dayMuscles(i).map(g => [g, num(dval(i, soreCol()[g] || "s:" + g))]));
