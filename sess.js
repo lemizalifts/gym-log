@@ -27,9 +27,12 @@ window.GN_SESS = A => {
   const lift = x => A.nice(x.plain);
 
   /* ===== AF5: real rest per set, kept on this phone ===== */
-  // gl.rr0 = the rest running now {t0, p, k, plan, d}; gl.rr = {"date|lift": [[set, real s, plan s], ...]}, last 14 days
-  function restEnd() {
-    const c = ls.get("gl.rr0", null); ls.del("gl.rr0"); if (!c || c.d !== todayIso()) return;
+  // gl.rr0 = the rest running now {t0, p, k, plan, d}; gl.rr = {"date|lift": [[set, real s, plan s], ...]}, last 14 days.
+  // The rest ends when the next set starts: Done on the timer, the load box or its − / + (set before the lift), the back-off
+  // "Use" button or the hold timer. Reps and reps in reserve are typed after the set, so a rest that ends only at the next
+  // save would count that set's work as rest (90 s rest + a 45 s set = "2:15"): it is dropped, not shown.
+  function restEnd(ok) {
+    const c = ls.get("gl.rr0", null); ls.del("gl.rr0"); if (!ok || !c || c.d !== todayIso()) return;
     const real = Math.round((Date.now() - c.t0) / 1000); if (real < 15 || real > c.plan + 900) return;   // under 15 s = sets typed in after the session; plan + 15 min = walked away
     const all = ls.get("gl.rr", {}), key = c.d + "|" + c.p, cut = A.isoDay(new Date(A.today0().getTime() - 14 * 864e5));
     for (const k of Object.keys(all)) if (k < cut) delete all[k];
@@ -40,7 +43,9 @@ window.GN_SESS = A => {
     const r = restsOf(x); if (!r.length || A.week == null) return "";
     return `<div class="wu srest"><b>Rest taken</b> ${r.map(v => `${mmss(v[1])} after set ${v[0] + 1}`).join(", ")}. Your plan says ${mmss(r[r.length - 1][2])}.</div>`;
   }
-  $("tSkip").addEventListener("click", () => { restEnd(); nxLine(""); });
+  $("tSkip").addEventListener("click", () => { restEnd(1); nxLine(""); });
+  const START = "[data-a=load],[data-a='ld-'],[data-a='ld+'],[data-sess=bouse],[data-sess=hold]";
+  for (const t of ["focusin", "input", "click"]) document.addEventListener(t, ev => { if (ev.isTrusted && ev.target.closest && ev.target.closest(START) && ls.get("gl.rr0", null)) restEnd(1); }, true);
 
   /* ===== AF16: next lift on the rest timer ===== */
   function nxLine(t) { let el = $("tNx"); if (!t) { el && el.remove(); return; }
@@ -55,7 +60,7 @@ window.GN_SESS = A => {
     return v != null && v > 0 ? A.fmtL(A.mk(y), v) : "";
   }
   function rest(x, k, sec) {
-    restEnd(); ls.set("gl.rr0", { t0: Date.now(), p: x.plain, k, plan: sec, d: todayIso() });
+    restEnd(); if (sec > 0) ls.set("gl.rr0", { t0: Date.now(), p: x.plain, k, plan: sec, d: todayIso() });   // sec = the plan's rest; 0 = a superset walk, not a rest
     const y = A.loggedSets(x) >= x.sets && nextOf(x), w = y && firstLoad(y);
     nxLine(y ? `Next: ${A.shortName(y)}${w ? `, first set ${w}` : ""}.` : "");
   }

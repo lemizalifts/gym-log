@@ -85,6 +85,33 @@ const card = (h, i) => h.page.evaluate(i => (document.querySelector(`.card[data-
   check('Train works without sess.js: cards draw, a set saves, the rest timer runs', await h.ev(`loggedSets(rows[${li}]) === 1`) && await P.evaluate(() => document.querySelector('#timer').classList.contains('on') && !document.querySelector('#view [data-sess]')));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
+  // AF5 review fixes (PR 428): the rest ends when the next set starts, not at the next save; "Your plan says" is the plan's
+  // rest, not the smart-rest time; a superset walk (15 s) is not kept as a rest
+  h = await open({ now: NOW, hash: '#train', mut: mut(140), settings: POWER }); await h.page.waitForTimeout(900);
+  { const P = h.page, lp = await h.ev('rows.indexOf(dayRows(week, day)[1])'), rr = () => h.ev(`ls.get("gl.rr", {})["2027-01-11|" + rows[${lp}].plain] || null`);
+    // smart rest moves this rest off the plan's: a compound at RIR 1 gets 3 min against a 2 min plan, another lift at RIR 2 gets 2 min against 3 min
+    const cmp = await h.ev(`restIsComp(rows[${lp}])`), PL = cmp ? 120 : 180, SR = cmp ? 180 : 120, Q = cmp ? 1 : 2, mm = s => Math.floor(s / 60) + ':00';
+    await h.ev(`(prog[rows[${lp}].plain] = prog[rows[${lp}].plain] || {}).rest = "${PL / 60} min"; settings.smartRest = true; render()`); await P.waitForTimeout(200);
+    await logSet(h, lp, 0, 10, Q, 100); await P.waitForTimeout(200);
+    const r0 = await h.ev('JSON.stringify({ plan: (ls.get("gl.rr0", null) || {}).plan, tot: Math.round(tTot / 1000) })');
+    check('AF5 "Your plan says" uses the plan\'s rest, not the smart rest on the timer', r0 === `{"plan":${PL},"tot":${SR}}`, r0);
+    await P.clock.runFor(SR * 1000); await P.clock.runFor(45 * 1000);   // the full rest, then a 45 s set with no tap on the phone
+    await logSet(h, lp, 1, 10, Q, 100); await P.waitForTimeout(200);
+    check('AF5 a rest that ends only at the next save is not kept (it would count the 45 s set as rest)', (await rr()) === null, await rr());
+    await P.clock.runFor(100 * 1000); await P.focus(`.card[data-i="${lp}"] [data-a=load]`); await P.waitForTimeout(100);   // 1:40 rest, then the load box for the next set
+    await P.clock.runFor(45 * 1000); await P.evaluate(() => document.activeElement.blur());
+    await logSet(h, lp, 2, 10, Q, 100); await P.waitForTimeout(200);
+    const v = await rr();
+    check('AF5 the rest ends at the first touch on the next set\'s load box: 1:40, not 2:25', v && v.length === 1 && v[0][0] === 1 && v[0][1] >= 99 && v[0][1] <= 102 && v[0][2] === PL, v);
+    await h.ev('render()'); await P.waitForTimeout(200);
+    check('AF5 card: "Rest taken 1:40 after set 2. Your plan says <plan>."', new RegExp(`Rest taken 1:4[01] after set 2\\. Your plan says ${mm(PL)}\\.`, 'i').test(await card(h, lp)), await card(h, lp));
+    await P.evaluate(() => document.querySelector('#tSkip').click());
+    // a round of a superset: startRest gets "straight into" the partner (ssNext stands in for a seeded superset)
+    const ss = await h.ev('(() => { const a = dayRows(week, day).filter(x => loggedSets(x) === 0 && !/Plank|Squat/.test(x.plain)).slice(0, 2); const o = ssNext; ssNext = x => x === a[0] ? { y: a[1], round: false, n: 2 } : o(x); return a.map(x => rows.indexOf(x)); })()'); await logSet(h, ss[0], 0, 10, 2, 50); await P.waitForTimeout(200);
+    const g = await h.ev('JSON.stringify({ rr0: ls.get("gl.rr0", null), tot: Math.round(tTot / 1000) })');
+    check('AF5 the 15 s superset walk is not kept as a rest', g === '{"rr0":null,"tot":15}', [ss, g]);
+    check('no errors (rest end)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }
+
   // AF24 readiness: a top set 5%+ under the last sessions = one back-off set fewer at RIR 2+; off by default for the Muscle type
   h = await open({ now: NOW, hash: '#train', mut: mut(150), settings: { ...POWER, boff: { Squat: 1 } } }); await h.page.waitForTimeout(900);
   await logSet(h, sq, 0, 3, 1, 135); await h.page.waitForTimeout(400);
