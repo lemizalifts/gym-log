@@ -97,9 +97,9 @@ const { PROFILES } = require('../friends.js');
     (async () => {   // kg, pin, lb, back to kg
       const h = await start('kg'); await h.ev(`saveMach('Leg press', {9: 'pin'}); saveMach('Hip thrust', {9: 'lb'}); 1`);
       await swap(h, 'Leg press'); await logSet(h, await h.ev('rows.indexOf(X)'), 1, 8, 2, 12); await h.page.waitForTimeout(300);
-      await swap(h, 'Hip thrust'); await logSet(h, await h.ev('rows.indexOf(X)'), 2, 8, 2, 100); await h.page.waitForTimeout(300); await swap(h, RDL);
+      await swap(h, 'Hip thrust'); await logSet(h, await h.ev('rows.indexOf(X)'), 2, 8, 2, 30); await h.page.waitForTimeout(300); await swap(h, RDL);
       const a = await h.ev('[String(X.load), ...D.log[X.r - 5].slice(29, 32).map(String)]');
-      check('100 lb does not become 100 kg, and the first kg weight returns', is(a, ['7', '7', '0', '0']), a); await h.browser.close();
+      check('30 lb does not become 30 kg (it is 13.5 kg), and the first kg weight returns', is(a, ['7', '7', '0', '13.5']), a); await h.browser.close();
     })(),
     (async () => {   // a real 0 kg set
       const h = await start('kg'); await h.ev(`saveMach('Leg press', {9: 'pin'}); X.s[0].load = '0'; X.load = '0'; cacheLog(X); 1`); const was = await row(h);

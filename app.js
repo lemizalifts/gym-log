@@ -6312,26 +6312,32 @@ const pinKey = x => [x.week, x.day, x.orig, x.r].join("|");
 /* a set whose pin number was dropped (#450) does not take the weight of the next set. On an assisted machine 0 would mean no help, the hardest set, so there it does. */
 const pinZero = (x, k) => { if (ls.get("gl.pinswap", {})[pinKey(x)] && !isAssist(mk(x))) x.s.forEach((z, j) => { if (j !== k && z.reps !== "" && !z.load) z.load = "0"; }); };
 async function setPlain(x, plain, note) {
-  const all = ls.get("gl.pinswap", {}), mine = all[pinKey(x)] || {};   // a set whose load was dropped does not take the weight in the load box
-  const m0 = mk(x), u0 = unitOf(m0), was0 = { plain: x.plain, vr: x.vr, u: u0, load: x.load, s: x.s.map(z => z.reps === "" || all[pinKey(x)] ? z.load : z.load || x.load) }; if (plain === (x.orig || x.plain)) x._fwd = "";   // Kyle 21 Dec (Feedback row 5): a cancelled swap drops the "later weeks too?" question
+  const all = ls.get("gl.pinswap", {}), key = pinKey(x), had = all[key] && all[key].own ? all[key] : null, st = had || { own: {}, box: {}, vr: {} };
+  const ex0 = x.plain, vr0 = x.vr, u0 = unitOf(mk(x)), box0 = x.load; if (plain === (x.orig || x.plain)) x._fwd = "";   // Kyle 21 Dec (Feedback row 5): a cancelled swap drops the "later weeks too?" question
   { const g = gymNow(), o = x.orig || x.plain; if (g && g.id !== settings.gymMain && /^swap:/.test(note || "") && plain !== o) { g.has[o] = false; g.swaps[o] = plain; saveSettings(); } }
   { const t = $("tX"), was = shortName(x); x.plain = plain; if (tEnd && t.textContent.includes(was)) { t.textContent = t.textContent.replace(was, shortName(x)); tKept = 0; } }   // the rest bar names the exercise now done (#297)
   x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
   const vdrop = x.vr && !variantsOf(plain).some(m => m.name === x.vr); if (vdrop) x.vr = "";   // the old exercise's machine is not the new one's (#296)
-  /* A pin or level number is no weight (#450): loads do not follow the row to or from such a machine. Each exercise keeps its own loads in gl.pinswap
-     and gets them back on return; a kg load also comes back on another kg exercise. A set done on the other machine then has no load here (0). */
-  if (mine[plain]) x.vr = mine[plain].vr;   // its own machine first: the unit depends on it
-  const u1 = unitOf(mk(x)), bare = ![x.load, ...x.s.map(z => z.load)].some(t => t !== "" && t != null);
-  const pinU = !!mine[plain] || mk(x) !== m0 && [u0, u1].some(u => u === "pin" || u === "num"), pinny = pinU && !bare, src = (bare || pinU) && (mine[plain] || u1 === "kg" && Object.values(mine).find(q => q.u === "kg")) || null, home = !!src && src.plain === plain;
-  const toKg = !pinU && !src && vdrop && u0 === "lb" && u1 === "kg" && loggedSets(x), kgOf = t => num(t) == null ? t : String(Math.round(num(t) * 0.4536 * 2) / 2);
-  if (pinny) { mine[was0.plain] = was0; x.load = ""; x.s.forEach(z => { z.load = ""; }); }
-  if (src) {
-    delete mine[src.plain];
-    x.s.forEach((z, k) => { if (!(num(was0.s[k]) > 0)) z.load = src.s[k]; });
-    if (!loggedSets(x) || x.s.some(z => z.reps !== "" && num(z.load) != null)) x.load = src.load; else x.s.forEach(z => { z.load = ""; });
-  } else if (toKg) { x.load = kgOf(x.load); x.s.forEach(z => { if (z.load !== "" && z.load != null) z.load = kgOf(z.load); }); }   // sets logged in lb before the swap stay the same weight in kg
-  const vset = vdrop || home, lset = pinny || !!src || toKg; if (lset || pinU) draftLoad(x);
-  if (lset) { if (Object.keys(mine).length) all[pinKey(x)] = mine; else delete all[pinKey(x)]; ls.set("gl.pinswap", all); if (x.load) pinZero(x); cacheLog(x); }
+  if (had && plain in st.vr && (!st.vr[plain] || variantsOf(plain).some(m => m.name === st.vr[plain]))) x.vr = st.vr[plain];   // back on an exercise: its own machine, the unit depends on it
+  /* A pin or level number is no weight, and a lb number is no kg number (#450). Each set's load is kept in gl.pinswap under the exercise it was
+     logged on (own), with each exercise's load box and machine. On every swap a set shows its own load on its own exercise, the same weight in
+     the other unit between kg and lb, and no load when either side counts in pin or level numbers. */
+  const kind = u => u === "pin" || u === "num" ? "pin" : /^lb/i.test(u) ? "lb" : "kg", u1 = unitOf(mk(x)), k0 = kind(u0), k1 = kind(u1);
+  const bare = ![box0, ...x.s.map(z => z.load)].some(t => t !== "" && t != null), lset = ex0 !== plain && (!!had || !bare && (k0 !== k1 || k0 === "pin"));
+  if (lset) {
+    const here = (t, ex, u) => ex === plain || t === "" || t == null ? t || "" : kind(u) === "pin" || k1 === "pin" ? "" : kind(u) === k1 ? t : num(t) == null ? "" : String(Math.round((k1 === "kg" ? num(t) * 0.4536 : num(t) / 0.4536) * 2) / 2);
+    x.s.forEach((z, k) => { const o = st.own[k], zl = z.load == null ? "" : String(z.load);
+      if (z.reps === "") delete st.own[k];
+      else if (!o || o.ex === ex0) st.own[k] = { ex: ex0, u: u0, load: zl !== "" ? zl : o ? o.load : box0 };
+      else if (!(zl === o.shown || o.shown === "" && (zl === "0" || isAssist(mk({ plain: ex0, vr: vr0 })) && zl === String(box0)))) st.own[k] = { ex: ex0, u: u0, load: zl };   // done again on this exercise
+    });
+    st.box[ex0] = box0; st.vr[ex0] = vr0;
+    x.s.forEach((z, k) => { const o = st.own[k]; if (o) o.shown = z.load = here(o.load, o.ex, o.u); });
+    x.load = plain in st.box ? st.box[plain] : here(box0, ex0, u0) || [...x.s].reverse().map(z => z.reps === "" ? "" : z.load).find(t => t !== "" && t !== "0") || "";
+    if (loggedSets(x) && !x.s.some(z => z.reps !== "" && z.load !== "")) x.load = "";   // no set has a load here: the box does not lend them one
+    all[key] = st; ls.set("gl.pinswap", all); if (x.load) pinZero(x); draftLoad(x); cacheLog(x);
+  } else if (ex0 !== plain && (k0 === "pin" || k1 === "pin")) draftLoad(x);   // a pin number typed with no set leaves the box too
+  const vset = vdrop || x.vr !== vr0;
   const v = D.log[x.r - 5]; if (v) { while (v.length < (vset ? 46 : 27)) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; if (vset) v[45] = vrJoin(x); } ls.set("gl.cache", D);
   render();
   if (await enqueue([{ range: `Log!AA${x.r}`, values: [[textSafe(plain)]] }, { range: `Log!T${x.r}`, values: [[textSafe(note)]] }, ...(vset ? [{ range: `Log!AT${x.r}`, values: [[textSafe(vrJoin(x))]] }] : []), ...(lset ? [{ range: `Log!H${x.r}`, values: [[x.load]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }] : [])])) {
@@ -6602,7 +6608,7 @@ document.addEventListener("change", async ev => {
   const cardEl = el.closest(".card[data-i]"); if (!cardEl) return;
   const x = rows[+cardEl.dataset.i];
   if (el.dataset.a === "load" && Math.abs(num(el.value)) > LOAD_MAX) { flash(el.closest(".load") || el, `${el.value.trim().slice(0, 12)} is more than any real load. Type the number on the plates or the stack.`); el.value = x.load || ""; return; }   // a pasted 2147483648 gave 1-billion-kg warm-ups and a plate list that filled the memory
-  if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); { const o = cardEl.querySelector(".mo-asdn"); o?.remove(); el.insertAdjacentHTML("afterend", moAsDn(x, el.value, !o)); } const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(el.value)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(el.value)) || "<span data-wu></span>"; return; }
+  if (el.dataset.a === "load") { x.load = el.value.trim(); if (x.load) pinZero(x); draftLoad(x); { const o = cardEl.querySelector(".mo-asdn"); o?.remove(); el.insertAdjacentHTML("afterend", moAsDn(x, el.value, !o)); } const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(el.value)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(el.value)) || "<span data-wu></span>"; return; }
   if (el.dataset.a === "horn") return;
   if (el.dataset.a === "variant") { const c = el.closest(".card[data-i]"); eqOpen.add(x.plain); if (el.value === "__new") x._vnew = true; else { x._vnew = false; setVariant(x, el.value); } if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
   if (el.dataset.a === "sides") { const mp0 = minPlate(mk(x)); saveMach(mk(x), { 8: el.value }); if (mp0) saveMach(mk(x), { 3: plateStep(mk(x), mp0) }); x._sidehint = el.value === "uni"; const c = el.closest(".card[data-i]"); if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
