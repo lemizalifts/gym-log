@@ -2031,7 +2031,10 @@ function r3Of(x) {
    fewer; 28+ = half the sets and about 25% less load. (84+ in the research is a new novice block: not built, it
    gets the 28+ rule.) No failure set and no first-set rule in that session; it is left out of the lift trend (24.5).
    Time-of-day match (Part 10): the first-set rule compares only sessions within 3 h of the usual start time. */
-const atMs = y => { const t = y.at ? Date.parse(y.at) : NaN; return isFinite(t) ? t : null; };
+/* Coach hunt 22 Dec: rows with no stamp (logged in the sheet, imported, or from before 1.99.0) gave no gap at all, so 38 days
+   off still added load. A logged row with no stamp now counts on its planned day (noon), which is close enough for a 14-day rule. */
+const atMs = y => { const t = y.at ? Date.parse(y.at) : NaN; if (isFinite(t)) return t;
+  if (!start || !(y.week >= 1) || DAYI[y.day] == null || !loggedSets(y)) return null; const d = dateForIndex(sessIdx(y.week, y.day)); d.setHours(12, 0, 0, 0); return d.getTime(); };
 const atHour = y => { const m = /T(\d\d):(\d\d)/.exec(y.at || ""); return m ? +m[1] + +m[2] / 60 : null; };
 let gapMemo = null;
 function gapOf(x) {
@@ -2112,11 +2115,22 @@ function assistK(x) {
   const mx = Math.max(0, ...vrows().filter(y => mk(y) === mk(x)).flatMap(y => y.s.map(z => num(sLoad(y, z)) || 0)), num(x.load) || 0);
   return mx > 0 ? 2 * mx : 100;
 }
+/* Coach hunt 22 Dec: the sheet and imports can hold values the Train page never allows (reps 9999 or -5, RIR 99 or -3).
+   The coach read them as they were and offered 12,665 kg. A set's reps count only from 0 to 100; RIR is held between 0 and
+   the e1RM model's own top (rules.js rirMax, 5). Words or a blank RIR use the plan's target. */
+const repsOf = z => { const n = num(z.reps); return n != null && n >= 0 && n <= 100 ? Math.round(n) : null; };
+const RIR_MAX = (window.GN_RULES && GN_RULES.e1 && GN_RULES.e1.rirMax) || 5;
+const rirOf = (z, t) => { const n = z.rir === "" ? null : num(z.rir); return n == null ? t : Math.max(0, Math.min(RIR_MAX, n)); };
+/* A load far from the session before (the Train page's own "Are you sure?" limits: 1.5 times and 20 more, or half and
+   10 less) is most likely a typo that was saved anyway. The coach then works from the session before, until a second
+   session at the new load shows it was real. */
+const loadTypo = (a, b) => a != null && b != null && b > 0 && ((a > b * 1.5 && a - b >= 20) || (a < b * 0.5 && b - a >= 10));
 function capOf(p, t) {
   const L = num(p.load), K = assistK(p), ew = w => K ? Math.max(0.5, K - w) : w;
-  const sets = p.s.filter(z => z.reps !== "" && (p._real || !z.v)).map(z => ({ r: +z.reps, q: effQ(z.rir === "" ? t : +z.rir), w: sLoad(p, z) ?? L }));
+  const sets = p.s.filter(z => repsOf(z) != null && (p._real || !z.v)).map(z => ({ r: repsOf(z), q: effQ(rirOf(z, t)), w: sLoad(p, z) ?? L }));
   if (!sets.length) return { cap: 0, sets, Lw: L };
-  return { cap: Math.max(...sets.map((z, k) => ew(z.w) * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k))), sets,
+  const es = sets.map((z, k) => ew(z.w) * (1 + (z.r + z.q) / 30) * (1 + 0.025 * k)), cap = Math.max(...es);
+  return { cap, sets, rBest: sets[es.indexOf(cap)].r,
     Lw: K ? sets.reduce((a, z) => Math.min(a, z.w), Infinity) : sets.reduce((a, z) => Math.max(a, z.w), 0) || L };   // Lw = the hardest load of last time
 }
 /* R6, hold load progression (1.70.0; Recovery Encyclopedia 24.3, Grade D): the 7-day sleep mean is under 6 h (4 or more
@@ -2137,12 +2151,16 @@ function heldTag(why) {
   return `<i class="heldtag" title="${esc(why || "The coach holds the load")}">${zz}Held</i>`;
 }
 function coach(x) {
-  const [lo, hi] = range(x.reps), t = rirT(x.rir), p = prevDone(x);
+  const [lo, hi] = range(x.reps), t = rirT(x.rir); let p = prevDone(x);
   if (!p) return { none: true, reps: lo, hi, t };
+  const ses = sessionsOf(x), typo = !assistK(x) && ses.length >= 2 && loadTypo(num(ses[0].load), num(ses[1].load)), bad = typo ? p : null;
+  if (typo) p = ses[1];
   const L = num(p.load), st = stepFor(x, L);
-  const sets = p.s.filter(z => z.reps !== "" && !z.v).map(z => ({ r: +z.reps, q: z.rir === "" ? t : +z.rir, w: sLoad(p, z) ?? L }));
+  if (!(L > 0) || L > 2000) return { none: true, reps: lo, hi, t };   // 2147483648 kg from a pasted cell is no base for a load
+  const sets = p.s.filter(z => repsOf(z) != null && !z.v).map(z => ({ r: repsOf(z), q: rirOf(z, t), w: sLoad(p, z) ?? L }));
   if (!sets.length) return { none: true, reps: lo, hi, t };
   if (isDl(x.week)) return { load: Math.max(...sets.map(z => z.w)) || L, reps: lo, t: 3.5, why: "Deload · same load, stop at RIR 3–4, no finisher" };
+  if (typo) return { load: L, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, typo: true, why: `Hold · last time's ${fmtL(mk(x), num(bad.load))} is far from the session before (${fmtL(mk(x), L)}), so it looks like a typo. The coach uses ${fmtL(mk(x), L)} until a second session at the new load` };
   // capacity: best set estimate; later sets are done tired, so they count a little more (about 1 rep per set)
   // lookback: the last 3 sessions. One bad day (3%+ below the session before) holds; two in a row lowers the target.
   const hist = sessionsOf(x).slice(0, 3).map(y => capOf(y, t)).filter(h => h.cap > 0);
@@ -2158,6 +2176,10 @@ function coach(x) {
   let E = ew(Lw);
   while (repsE(E) > hi && (!K || E + st <= K)) E += st;
   while (repsE(E) < lo && E - st > 0) E -= st;
+  // estimates from sets over 15 reps run high (Hypertrophy Encyclopedia 1.4: RIR is judged best at 6-15 reps), so a load
+  // worked out from such a set goes up by at most about 10% in one session (our own Grade D limit, as R12's 10%)
+  let capped = false;
+  if (!K && hist[0].rBest > 15 && E > Lw * 1.1) { const E2 = Math.max(Lw + st, Lw + Math.floor(Lw * 0.1 / st) * st); if (E2 < E) { E = E2; capped = true; } }
   const W = K ? Math.round((K - E) * 100) / 100 : lbSnap(x, E, Lw), up = K ? W < Lw : W > Lw;   // up = harder than last time; a lb stack lands on its real kg label
   const rp = Math.max(lo, Math.min(hi, repsE(E))), r1 = sets[0].r;
   let why;
@@ -2171,7 +2193,7 @@ function coach(x) {
   const top = topOf(x);
   if (!K && top != null && W > top) return topCoach(x, top, hi);
   if (K && W !== Lw) why = up ? "↑ −" + fmtD(mk(x), Lw - W) + " help · you had more in the tank" : "↓ +" + fmtD(mk(x), W - Lw) + " help · last time was too hard";
-  else if (W > Lw) why = "↑ +" + fmtD(mk(x), W - Lw) + " · you had more in the tank";
+  else if (W > Lw) why = "↑ +" + fmtD(mk(x), W - Lw) + (capped ? " · held to about 10%, because high-rep sets overstate your max" : " · you had more in the tank");
   else if (W < Lw) why = "↓ −" + fmtD(mk(x), Lw - W) + " · last time was too heavy";
   else if (rp > r1) why = "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · same load";
   else why = "Hold · match last time";
@@ -2191,7 +2213,7 @@ function topCoach(x, top, hi) {
   const why = stage === 0 ? "Machine maxed · add reps, up to 30"
     : stage === 1 ? "Machine maxed · 30 reps reached: lower over 3 s and pause 2 s in the stretch"
     : "Machine maxed · slow reps reached 30 too: one leg or one arm at a time";
-  return { load: top, reps: stage === 0 ? Math.min(30, lo) : hi, t: 1, why, top: true };
+  return { load: top, reps: stage < 2 ? Math.min(30, lo) : hi, t: 1, why, top: true };   // stage 1 moves on when slow reps reach 30, so its target is up to 30 too (was the range top: 10 reps at RIR 1 after 30 to failure)
 }
 /* Feedback 21 Dec (look C, Kyle 19:44): the heaviest setting is typed in the machine setup. The coach line names it, with a link to change it. */
 const topLine = (x, co) => co.top ? `<div class="topline">Heaviest setting: ${esc(fmtL(mk(x), co.load))}. <button type="button" class="linkbtn" data-a="msetup">Change</button></div>` : "";
@@ -4421,7 +4443,7 @@ function rowGym(y) {
    plain sentence: a new best if there was one (the heaviest), else the heaviest set by estimated 1RM. */
 function sessHeadline(w, c) {
   const rs = dayRows(w, c).filter(loggedSets); if (!rs.length) return "";
-  const top = y => y.s.filter(z => z.reps !== "").reduce((a, z) => { const L = sLoad(y, z) || 0, e = (trueLoad(y, L) || 0) * (1 + +z.reps / 30); return !a || e > a.e ? { L, r: +z.reps, e } : a; }, null);
+  const top = y => y.s.filter(z => repsOf(z) != null).reduce((a, z) => { const L = sLoad(y, z) || 0, e = (trueLoad(y, L) || 0) * (1 + repsOf(z) / 30); return !a || e > a.e ? { L, r: repsOf(z), e } : a; }, null);
   const best = rs.filter(isPR).map(y => ({ y, t: top(y) })).filter(o => o.t && o.t.L).sort((a, b) => b.t.e - a.t.e)[0];
   if (best) return `${nice(shortName(best.y))} ${fmtL(mk(best.y), best.t.L)} × ${best.t.r}, a new best.`;
   const any = rs.map(y => ({ y, t: top(y) })).filter(o => o.t && o.t.L).sort((a, b) => b.t.e - a.t.e)[0];
@@ -10222,7 +10244,11 @@ async function nbGo() {
     await writePlan(plan, { force: true, extra, done: () => {
       written = true;
       for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest"]) ls.del(k);
-      delete settings.wdaysNext; settings.lastBlock = { n, at: isoOf(today0()), tops }; settings.blocks = Object.assign({}, settings.blocks, { [n]: { start: oldStart } }); saveSettings(); } });
+      /* Coach hunt 22 Dec: these are keyed by block week, so the old block's week 5 deload, skips, missions and 04:00 mark carried
+         into the new block's week 5 (and rvAutoW 8 kept the 04:00 apply off until week 9). They stay with the old block. */
+      const old = {}; for (const k of ["deloadW", "deloadAt", "deloadBase", "deloadSkip", "rvAutoW", "rvFocus", "rvMiss"]) if (settings[k] != null) { old[k] = settings[k]; delete settings[k]; }
+      for (const k of ["gl.rvauto", "gl.rvsteps"]) ls.del(k);
+      delete settings.wdaysNext; settings.lastBlock = { n, at: isoOf(today0()), tops }; settings.blocks = Object.assign({}, settings.blocks, { [n]: Object.keys(old).length ? { start: oldStart, old } : { start: oldStart } }); saveSettings(); } });
     nb.st = "done"; nb.n = n; nb.plan = null; nb.msg = `Week 1 starts ${fmtDate(parseDay(nb.date))}. Your last block is in the "Block ${n} ..." tabs of your sheet.`;
     const pf = planFor(today0()); week = pf && pf.week > 0 ? pf.week : 1; day = pf && pf.week > 0 && pf.code ? pf.code : null;   // 21 Dec: day kept the old block's pick, Train said "No session here"
   } catch (e) {
