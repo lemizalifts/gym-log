@@ -1,0 +1,91 @@
+# Build gym-log/cards/ from the exported pieces: pieces.json (templates), cards.css, images, effect pages, SVG filter defs.
+import json, os, re, shutil
+from bs4 import BeautifulSoup
+LAB = '/home/user/cardlab5'; APP = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'cards'))
+for _d in ('img', 'fx', 'art'):
+    if os.path.exists(APP + '/' + _d): shutil.rmtree(APP + '/' + _d)
+for _d in ('img', 'fx', 'art'): os.makedirs(APP + '/' + _d, exist_ok=True)
+frags = json.load(open('/tmp/exp/frags.json')); assets = json.load(open('/tmp/exp/assets.json'))
+arts = json.load(open('/tmp/exp/arts.json'))
+
+def tmpl(h):
+    h = h.replace('img/§ART§.webp', 'cards/art/{{art}}.webp')
+    for k in ('NAME', 'SESSION', 'SERIAL'): h = h.replace(f'§{k}§', '{{' + k.lower() + '}}')
+    h = re.sub(r'§M(\d)([NV])§', lambda m: '{{m' + m.group(1) + m.group(2).lower() + '}}', h)
+    h = re.sub(r'§N(\d)([KV])§', lambda m: '{{n' + m.group(1) + m.group(2).lower() + '}}', h)
+    h = h.replace('17 Dec 2026', '{{date}}')
+    h = re.sub(r'alt="Level \d" class="fin161ch" src="img/chalk161_\d\.webp"', 'alt="Level {{level}}" class="fin161ch" src="img/chalk161_{{level}}.webp"', h)
+    h = re.sub(r'img/chalk161_\d\.webp" alt="Level \d"', 'img/chalk161_{{level}}.webp" alt="Level {{level}}"', h)
+    h = re.sub(r'<span aria-label="Block \d+, week \d+ of \d+" class="fin136bw">.*?</em></span>', '{{bw}}', h)
+    h = re.sub(r'<span class="fin136bw" aria-label="Block \d+, week \d+ of \d+">.*?</em></span>', '{{bw}}', h)
+    h = re.sub(r'<div class="mods mc n\d">.*?</div>', '{{mods}}', h)
+    h = re.sub(r'(src|data-poster)="(img|fx)/', r'\1="cards/\2/', h)
+    h = re.sub(r'url\((["\']?)img/', r'url(\1cards/img/', h)
+    return h
+
+pieces = []
+for f in frags:
+    h = tmpl(f['html']); x = {k: f[k] for k in ('id', 'code', 'key', 'kind', 'name', 'type')} | {'html': h}
+    if f['code'] == 'CL200': x['fixedText'] = True   # the pencil card is a drawing of the lab sample card, text and all
+    elif f['kind'] in ('base', 'misprint', 'wear') and not all('{{' + k + '}}' in h for k in ('name', 'm1n', 'n1v')): x['fixedText'] = True
+    pieces.append(x)
+
+# CL208 B Raindrops (decided 21 Dec 12:16): the water bends the whole card, so the lab made it as finished pictures of the
+# sample cards (/tmp/wat184/wet3.py). Stored as pictures until the bend runs live on a real card.
+from PIL import Image as _I
+for i, t in enumerate(['power', 'pump', 'grind', 'engine', 'iron', 'body']):
+    L = 'ABCDEF'[i]; _I.open(f'/tmp/wat184/w3B_{L}.png').save(f'{APP}/img/wr208B_{t}.webp', quality=86)
+    pieces.append({'id': f'CL208~B{L}', 'code': 'CL208', 'key': 'B' + L, 'kind': 'wear', 'name': 'Raindrops (water)', 'type': t, 'fixedText': True,
+                   'html': f'<div class="wv fin136 gbaked" style="aspect-ratio:2/3;background:none"><img src="cards/img/wr208B_{t}.webp" alt="" style="width:100%;height:100%;object-fit:contain;display:block"></div>'})
+
+# SVG filters the pieces use (defined once on the lab page, outside the items)
+S = open(LAB + '/export.html').read(); soup = BeautifulSoup(S, 'html.parser')
+ids = sorted({u[1:] for u in assets if u.startswith('#')} | set(re.findall(r'url\(#([\w-]+)\)', open('/tmp/exp/cards.css').read()))
+                 | {i for p in pieces for i in re.findall(r'url\(#([\w-]+)\)', p['html'])})
+defs, seen = [], set()
+for i in ids:
+    el = soup.find(id=i)
+    if not el: continue
+    svg = el.find_parent('svg')
+    inside_piece = any(f'id="{i}"' in p['html'] for p in pieces)
+    if inside_piece or svg is None or id(svg) in seen: continue
+    seen.add(id(svg)); defs.append(str(svg))
+missing_ids = [i for i in ids if not soup.find(id=i)]
+
+# files
+need = set()
+for u in assets:
+    if u.startswith('#'): continue
+    need.add(u.split('?')[0].split('#')[0])
+for p in pieces:
+    for m in re.findall(r'(?:src|data-poster)="cards/((?:img|fx)/[^"?#]+)', p['html']): need.add(m)
+fxq = [u for u in assets if u.startswith('fx/')]
+for u in fxq:
+    a = re.search(r'[?&]a=([^&]+)', u)
+    if a: need.add('fx/' + a.group(1))
+need |= {f'img/mod_{m}.png' for m in ('RP', 'DS', 'SS', 'BFR', 'LP', 'SH', 'PS', 'TS', 'WG')}
+need |= {f'img/chalk161_{n}.webp' for n in range(1, 6)}
+copied, gone = 0, []
+for n in sorted(need):
+    s = os.path.join(LAB, n)
+    if not os.path.exists(s): gone.append(n); continue
+    d = os.path.join(APP, n); os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copy(s, d); copied += 1
+# liked arts, by art code
+for c, f in arts.items():
+    src = f and os.path.join(LAB, 'img', f + '.webp')
+    if src and os.path.exists(src): shutil.copy(src, f'{APP}/art/{c}.webp'); continue
+    z = [x for x in (f'/tmp/zipwork/cards/{d}/{c}_{v}.png' for d in os.listdir('/tmp/zipwork/cards') for v in (200, 100)) if os.path.exists(x)]
+    if z:
+        from PIL import Image
+        Image.open(z[0]).convert('RGB').save(f'{APP}/art/{c}.webp', quality=88); continue
+    gone.append('art ' + c)
+css = open('/tmp/exp/cards.css').read()
+open(APP + '/cards.css', 'w').write('/* Card pieces Kyle accepted in the Card Lab, scoped under .gcard. Made by the card thread from the lab build; not loaded by the app yet. */\n' + css + '\n/* the lab wrapped each card in a review tile; in the app the card stands alone */\n.gcard .it,.gcard .wvc{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;border-radius:0!important;min-height:0!important}\n')
+json.dump({'note': 'Every card piece Kyle accepted in the Card Lab (cards, misprints, wears, effects, back, binder, and older picks as reference). '
+                   'Hidden: nothing in the app loads this yet. {{x}} marks are filled from the locked session data at card time.',
+           'defs': ''.join(defs), 'arts': sorted(c for c in arts if os.path.exists(f'{APP}/art/{c}.webp')), 'pieces': pieces},
+          open(APP + '/pieces.json', 'w'), separators=(',', ':'))
+left = sorted({m for p in pieces for m in re.findall(r'§\w+§', p['html'])})
+print('pieces', len(pieces), 'files', copied, 'missing', gone[:20], 'defs', len(defs), 'missing ids', missing_ids[:10], 'markers left', left[:10])
+tot = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(APP) for f in fs)
+print('size MB', round(tot / 1e6, 2))
