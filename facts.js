@@ -84,7 +84,7 @@ lioness|lionesses|130|a
 red deer stag|red deer stags|190|a
 motorbike|motorbikes|200|o
 Bengal tiger|Bengal tigers|220|a
-Siberian tiger|Siberian tigers|250|a
+Siberian tiger|Siberian tigers|176|a
 black bear|black bears|150|a
 donkey|donkeys|250|a
 upright piano|upright pianos|250|o
@@ -284,7 +284,7 @@ Highland pony|Highland ponies|400|a|gb
 mule|mules|400|a
 pony|ponies|250|a
 miniature horse|miniature horses|90|a
-hammerhead shark|hammerhead sharks|450|a
+hammerhead shark|hammerhead sharks|230|a
 tiger shark|tiger sharks|500|a
 swordfish|swordfish|90|a
 Atlantic salmon|Atlantic salmon|5|a

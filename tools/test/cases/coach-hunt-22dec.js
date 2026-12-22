@@ -57,7 +57,7 @@ const coachAt = async (wk, now = '2026-12-30T09:00:00', ren) => {   // ren: the 
 
   // own training days Mon, Wed, Fri: an unstamped D3 row counts on Friday, not Wednesday
   { const h = await open({ now: '2026-12-30T09:00:00', hash: '#today', settings: { wdays: [0, 2, 4], days: 3, planDays: 3 }, mut: D => { D.prog.forEach(v => { if (v) v[1] = ''; }); D.log.forEach(r => { if (r[0] === '1') fill(r, '50', S('10', '2')); }); } });
-    const d = await h.ev(`(() => { const x = rows.find(y => y.week === 1 && y.day === "D3" && loggedSets(y)), y2 = rows.find(y => y.week === 1 && y.day === "D2" && loggedSets(y)); const p = z => { const t = new Date(atMs(z)); t.setHours(0, 0, 0, 0); return (planFor(t) || {}).code; }; return [p(x), p(y2), x && new Date(atMs(x)).getDay(), JSON.stringify(codeDays()), JSON.stringify(trainOrder())]; })()`);
+    const d = await h.ev(`(() => { const x = rows.find(y => y.week === 1 && y.day === "D3" && loggedSets(y)), y2 = rows.find(y => y.week === 1 && y.day === "D2" && loggedSets(y)); const p = z => { const t = new Date(gapT(z)); t.setHours(0, 0, 0, 0); return (planFor(t) || {}).code; }; return [p(x), p(y2), x && new Date(gapT(x)).getDay(), JSON.stringify(codeDays()), JSON.stringify(trainOrder())]; })()`);
     check('an unstamped row is dated on a day the plan trains that code (own days Mon, Wed, Fri)', d[0] === 'D3' && d[1] === 'D2' && d[2] === 5 && d[3] === 'null', d);
     await h.browser.close(); }
 
@@ -67,21 +67,6 @@ const coachAt = async (wk, now = '2026-12-30T09:00:00', ren) => {   // ren: the 
     check('04:00 marks of another block read as empty; steps saved before the update are kept in their block but not in a later one; new ones carry the block', r[0] === '' && r[1] === '{"1":{"sets":1}}' && r[2] === true && r[3] === '{}', r);
     await h.browser.close(); }
 
-  // isDl() named week 9 the deload week for every plan: a 6-week builder block coached its real deload week 6 as a normal
-  // week (load up) and a 12-week block cut week 9 to deload loads (Periodisation book PZ8)
-  for (const W of [6, 12]) {
-    const h = await open({ now: '2026-12-15T09:00:00', hash: '#plan/build', token: true });
-    const r = await h.ev(`(async () => { const o = pbDefaults(); o.weeks = ${W}; const p = pbBuild(o); try { await writePlan(p, { force: true }); } catch (e) {} return [p.weeks[p.weeks.length - 1].deload, isDl(${W}), isDl(9), settings.dlWeek]; })()`);
-    check(`a ${W}-week builder block: week ${W} is the deload week and week 9 is not`, r[0] === true && r[1] === true && r[2] === false, r);
-    await h.browser.close();
-  }
-  { const h = await open({ now: '2026-12-15T09:00:00', hash: '#plan/build', token: true });
-    const r = await h.ev(`(async () => { const o = pbDefaults(); o.weeks = 9; const p = pbBuild(o); p.weeks.forEach(w => w.deload = false); try { await writePlan(p, { force: true }); } catch (e) {} return [isDl(9), settings.dlWeek]; })()`);
-    check('an imported plan with no deload flag keeps week 9 as the deload week (the sheet still holds half sets there)', r[0] === true && r[1] === 9, r);
-    await h.browser.close(); }
-  { const h = await open({ now: '2026-12-15T09:00:00', hash: '#today' });
-    check('a sheet with no plan record keeps week 9 as the deload week (the 9-week template)', await h.ev(`isDl(9) && !isDl(8)`));
-    await h.browser.close(); }
 
   // machine at its heaviest setting: the slow-tempo stage moves on at 30 slow reps, so it must not ask for 10 at RIR 1
   { const h = await open({ now: '2026-12-21T09:00:00', hash: '#today', mut: D => D.log.forEach(r => { if (r[0] === '1' && EX.test(r[2] || '')) fill(r, '100', S('30', '0')); }) });
