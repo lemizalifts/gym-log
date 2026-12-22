@@ -6,6 +6,8 @@
 // H4 a block start date before 1970 put "Range 0 to Infinity kg" on the Strength page.
 // H5 a 9999 kg, 0 kg or -5 kg weigh-in and a 9999 cm tape reading were drawn and used for the change since start.
 // H6 SBD goal and best boxes: "182,5", "-5", "1,000" or "Infinity" emptied the box and deleted the saved number without a word; "l80" saved 80.
+// H8 (review): a best session with one typo set kept its "New best"; 9999 kg weigh-ins were used as body weight for
+//    bodyweight lifts; "22." and ".5" loads, which Train saves, were not left out; a 9999 kg first set made every later lift "cut".
 // H7 Measure sheet: "35 cm", "around 35" or "l5" was dropped without a word; "35 cm" is a reading. Followed to the phone copy, the sheet write and a reload.
 const { open, check } = require("../lib.js");
 const NOW = "2027-01-06T09:00:00", PHONE = [390, 844], PC = [1440, 900];
@@ -122,6 +124,25 @@ const go = async (h, sub) => { await h.page.evaluate(s => { location.hash = "#pr
     await h.page.reload(); await h.page.waitForTimeout(900);
     check(`${tag} H7 after a reload the phone copy still has 100, 101 and 80.5`, JSON.stringify(await h.ev(`[D.tape.find(t => t[2] === "Chest" && +t[0] === 0).slice(3, 5), D.tape.find(t => t[2] === "Waist at navel" && +t[0] === 0)[3]]`)) === '[["100","101"],"80.5"]', await h.ev(`[D.tape.find(t => t[2] === "Chest" && +t[0] === 0).slice(3, 5), D.tape.find(t => t[2] === "Waist at navel" && +t[0] === 0)[3]]`));
     check(`${tag} H7 no page errors`, !h.errs.length, h.errs.slice(0, 3));
+    await h.browser.close();
+
+    // H8 review fixes
+    const pb = D => { base(D); D.log.forEach(r => { if (+r[0] === 3 && r[2]) fill(r, "60", [["10", "2"], ["9", "1"]]); }); };
+    h = await open({ now: NOW, token: true, hash: "#progress", vp, mut: pb });
+    const pbClean = await h.ev("rows.filter(x => loggedSets(x) && isPR(x)).length"); await h.browser.close();
+    h = await open({ now: NOW, token: true, hash: "#progress", vp, mut: D => { pb(D); D.log.forEach(r => { if (+r[0] === 3 && r[2]) { r[12] = "1000"; r[13] = "1"; r[31] = "60"; } }); } });
+    // counted the way Progress counts it: on the log with the impossible sets left out (viewProgress)
+    const nb = await h.ev("(() => { const keep = rows; if (typeof saneRow === 'function') rows = keep.map(saneRow); try { return rows.filter(x => loggedSets(x) && isPR(x)).length; } finally { rows = keep; vrMemo = null; } })()");
+    check(`${tag} H8 a best week with one 1000-rep typo set keeps its New bests (${pbClean})`, pbClean > 0 && nb === pbClean, [nb, pbClean]);
+    check(`${tag} H8 "22." and ".5" loads that Train saves are not left out`, (await h.ev("typeof setBad !== 'function' ? 'none' : [setBad({ load: '' }, { reps: '8', load: '22.' }), setBad({ load: '' }, { reps: '8', load: '.5' }), setBad({ load: '' }, { reps: '8', load: '22,5' })].join('')")) === "");
+    await h.browser.close();
+    h = await open({ now: NOW, token: true, hash: "#progress", vp, mut: D => { base(D); D.daily.forEach((r, i) => { while (r.length < 12) r.push(""); if (i < 40) { r[8] = i % 2 ? "9999" : "-5"; r[9] = r[8]; } }); } });
+    const bw = JSON.parse(await h.ev("JSON.stringify([bwAt(dailyIndexFor(today0())), bwNow()])"));
+    check(`${tag} H8 9999 and -5 kg weigh-ins are not used as body weight`, bw.every(v => v == null || (v >= 20 && v <= 400)), bw);
+    await h.browser.close();
+    h = await open({ now: NOW, token: true, hash: "#train", vp, mut: D => { base(D); D.log.forEach(r => { if (+r[0] === 2 && r[2]) fill(r, "9999", [["10", "2"], ["9", "1"], ["8", "1"]]); }); } });
+    const cut = await h.ev("rows.filter(x => x.week === 3 && loggedSets(x)).filter(x => { const v = r3Calc(x); return v && /cut|stop/.test(JSON.stringify(v)); }).length");
+    check(`${tag} H8 a 9999 kg week before does not make week-3 lifts "cut"`, cut === 0, cut);
     await h.browser.close();
   }
 })();

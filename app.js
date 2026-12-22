@@ -387,7 +387,7 @@ function setTodayWeight(w) {   // Me › Weight today and onboarding: today's Da
   enqueue([{ range: `Daily!I${D0 + i}`, values: [[w]] }]);
 }
 function bwNow() {   // mean of the weights logged in the 7 days up to the latest one; then the sheet; then the profile
-  const ws = []; (D?.daily || []).forEach((r, i) => { const v = num(r && r[8]); if (v) ws.push([i, v]); });
+  const ws = []; (D?.daily || []).forEach((r, i) => { const v = bwKg(r && r[8]); if (v) ws.push([i, v]); });   // a 9999 or -5 weigh-in is not a body weight (Progress hunt)
   if (ws.length) { const last = ws[ws.length - 1][0], wk = ws.filter(([i]) => i > last - 7).map(w => w[1]); return Math.round(wk.reduce((a, b) => a + b, 0) / wk.length * 10) / 10; }
   return num(tgt("Start bodyweight")) || num(settings.weight) || null;
 }
@@ -2038,7 +2038,7 @@ function sessionsOf(x, before = true) {
    R4 = R3 on the same exercise in 2 sessions in a row: the lift goes to the weekly review. A good set never adds load. */
 const dnum = y => y.week === 0 ? (DAYI[y.day] ?? 0) - 4 : (y.week - 1) * 7 + (DAYI[y.day] ?? 0);
 function firstSet(y) {
-  const z = y.s.find(q => q.reps !== "" && !q.v); if (!z) return null;
+  const z = y.s.find(q => q.reps !== "" && !q.v); if (!z || setBad(y, z)) return null;   // an impossible set is no first set (Progress hunt)
   const r = num(z.reps), q = z.rir === "" ? rirT(y.rirBase ?? y.rir) : num(z.rir), w = sLoad(y, z);
   if (r == null || q == null || !w || r > 12 || q >= 4) return null;
   return { r, q, w, e: w * (1 + (r + q) / 30) };
@@ -3363,7 +3363,7 @@ function setBad(y, z) {
   if (z.reps === "") return "";
   if (!/^\d{1,3}$/.test(String(z.reps).trim()) || +z.reps > SANE_REPS) return "reps";
   const t = String(z.load !== "" && z.load != null ? z.load : y.load ?? "").trim(); if (t === "") return "";
-  if (!/^[£$€]?\s*\d+([.,]\d+)?\s*(kg|kgs|lb|lbs)?$/i.test(t) || /^\d{1,3},\d{3}$/.test(t)) return "load";
+  if (!/^[£$€]?\s*(\d+([.,]\d*)?|[.,]\d+)\s*(kg|kgs|lb|lbs)?$/i.test(t) || /^\d{1,3},\d{3}$/.test(t)) return "load";
   const w = trueLoad(y, num(t)); return w != null && w > SANE_KG ? "load" : "";
 }
 function saneRow(y) {   // the same row, or a copy with the impossible sets blanked (y._real points back at the row)
@@ -3376,7 +3376,7 @@ const badSets = () => hrows.concat(rows).map(y => y._real || y).flatMap(y => y.s
 function badCard() {   // Strength: which sets were left out, and where to fix them
   const B = badSets().sort((a, b) => tkey(b.y) - tkey(a.y) || a.k - b.k); if (!B.length) return "";   // newest first
   const wk = y => y.arch ? `Block ${y.arch} week ${y.bw}` : y.week === 0 ? "Intro" : "Week " + y.week;
-  const one = b => `${esc(nice(b.y.plain))}, ${wk(b.y)}, set ${b.k + 1}: ${esc(String(b.z.load !== "" ? b.z.load : b.y.load).trim().slice(0, 20) || "no load")}${/^[\d.]+$/.test(String(b.z.load !== "" ? b.z.load : b.y.load).trim()) ? " kg" : ""} × ${esc(String(b.z.reps).slice(0, 8))}`;
+  const one = b => { const t = String(b.z.load !== "" ? b.z.load : b.y.load ?? "").trim(); return `${esc(nice(b.y.plain))}, ${wk(b.y)}, set ${b.k + 1}: ${esc(t.slice(0, 20) || "no load")}${/^[\d.]+$/.test(t) ? " kg" : ""} × ${esc(String(b.z.reps).slice(0, 8))}`; };
   return `<section class="card badsets" role="note"><h2>${B.length} ${B.length === 1 ? "set is" : "sets are"} left out</h2><p class="sub">Your scores, bests, records, totals and the coach leave out a set with more than ${SANE_REPS} reps, more than ${fmtKg(SANE_KG)} kg, or a load that is not a number from 0 up. Fix ${B.length === 1 ? "it" : "them"} on Train or in the Log tab of your sheet.</p><ul class="sub">${B.slice(0, 5).map(b => `<li>${one(b)}</li>`).join("")}</ul>${B.length > 5 ? `<p class="sub">And ${B.length - 5} more.</p>` : ""}</section>`;
 }
 const nowStamp = () => { const d = new Date(); return isoDay(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
@@ -5707,9 +5707,10 @@ const setIdx = (L, s) => L * (1 + (+s.reps + (s.rir === "" ? 0 : +s.rir)) / 30);
 function isPR(x) {
   const L = num(x.load); if (L == null) return false;
   const V = vrows(), first = y => y.s.find(z => z.reps !== ""), K = assistK(x), ew = v => K ? Math.max(0.5, K - v) : v;   // assisted: less help = more
-  return V.filter(p => (p._real || p) === x && first(p)).some(p => {
+  const X = x._real || x;   // inside Progress, x can be a copy with impossible sets left out
+  return V.filter(p => (p._real || p) === X && first(p)).some(p => {
     const me = setIdx(ew(sLoad(p, first(p)) ?? L), first(p)); let best = 0, any = false;
-    for (const y of V) if ((y._real || y) !== x && keyOf(y) === keyOf(p) && vk(y) === vk(x) && tkey(y) < tkey(x) && first(y) && num(y.load) != null) { any = true; best = Math.max(best, setIdx(ew(sLoad(y, first(y)) ?? num(y.load)), first(y))); }
+    for (const y of V) if ((y._real || y) !== X && keyOf(y) === keyOf(p) && vk(y) === vk(x) && tkey(y) < tkey(x) && first(y) && num(y.load) != null) { any = true; best = Math.max(best, setIdx(ew(sLoad(y, first(y)) ?? num(y.load)), first(y))); }
     return any && me > best * 1.005; });
 }
 /* strength set (Kyle 15 Dec): a low-rep set near your best, logged with STR in place of an RIR. Its hard-set credit grows with
@@ -7751,7 +7752,7 @@ function curve(st, bw) {
 function scoreFor(st, e1, bw) { const c = curve(st, bw); if (e1 >= c[7][0]) return 100; for (let i = 1; i < c.length; i++) if (e1 <= c[i][0]) return c[i - 1][1] + (e1 - c[i - 1][0]) / (c[i][0] - c[i - 1][0]) * (c[i][1] - c[i - 1][1]); return 100; }
 function e1For(st, s, bw) { const c = curve(st, bw); if (s >= 100) return c[7][0]; for (let i = 1; i < c.length; i++) if (s <= c[i][1]) return c[i - 1][0] + (s - c[i - 1][1]) / (c[i][1] - c[i - 1][1]) * (c[i][0] - c[i - 1][0]); return c[7][0]; }
 function bwAt(i) {
-  for (let j = Math.min(i ?? 1e9, D.daily.length - 1); j >= 0; j--) { const v = num(dval(j, "J")) ?? num(dval(j, "I")); if (v) return v; }
+  for (let j = Math.min(i ?? 1e9, D.daily.length - 1); j >= 0; j--) { const v = bwKg(dval(j, "J")) ?? bwKg(dval(j, "I")); if (v) return v; }   // 9999 or -5 kg weigh-ins are skipped (Progress hunt)
   return num(tgt("Current bodyweight")) || num(tgt("Start bodyweight")) || 77;
 }
 /* Lift variants (1.39.0, feedback item 11, agreed 13 Dec). A variant (paused, close grip, Larsen ...) is a tag on a set, or
