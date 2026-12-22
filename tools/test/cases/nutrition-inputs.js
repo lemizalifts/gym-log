@@ -26,7 +26,7 @@ const cacheDay = (h, c) => h.ev(`String((JSON.parse(localStorage.getItem("gl.cac
     h.writes.length = 0; const r = await typeIn(h, '#view input[data-col="K"]', t); await h.page.waitForTimeout(900);
     check(`T1/T2/U1 Calories "${t}": refused with a message, nothing written`, r.bad && /Use 0|Numbers only/.test(r.fx) && (await day(h, "K")) === "2000" && !cells(h, /^Daily!K/).length, { r, day: await day(h, "K"), sheet: cells(h, /^Daily!K/) });
   }
-  for (const [c, t, want] of [["L", "150g", "150"], ["L", "-20", null], ["M", "2,500", "2500"], ["N", "1,000,000", null], ["P", "2,5 L", "2.5"]]) {
+  for (const [c, t, want] of [["L", "150g", "150"], ["L", "-20", null], ["M", "2,500", "2500"], ["N", "1,000,000", null], ["P", "2,5 L", "2.5"], ["P", ".5", "0.5"], ["P", ".75 l", "0.75"], ["P", "0,5", "0.5"], ["P", "7,,5", null]]) {
     h.writes.length = 0; const r = await typeIn(h, `#view input[data-col="${c}"]`, t); await h.page.waitForTimeout(900);
     if (want) check(`U2 ${c} "${t}" saved as ${want}`, (await day(h, c)) === want && cells(h, new RegExp(`^Daily!${c}\\d+$`)).map(String).includes(want), { day: await day(h, c), r });
     else check(`T1/T2 ${c} "${t}" refused`, r.bad && !cells(h, new RegExp(`^Daily!${c}\\d+$`)).length, r);
