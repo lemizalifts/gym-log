@@ -1,4 +1,6 @@
 // Today bug hunt (Kyle 22 Dec: break the app as an attacker and as a person who does not read the screen). Round 1:
+// The number parser numIn() and the food and weight limits come from PR 386 (nutrition hunt); this file checks them on the
+// Today check-in boxes and adds the wearable and recovery limits.
 // number boxes, limits, notes length, Paste stats, typing then switching day, closing the app, future days, clock change.
 const { open, check } = require("../lib.js");
 const NOW = "2026-12-22T09:00:00";
@@ -18,7 +20,7 @@ const clear = h => h.ev(`Object.keys(pending).forEach(k => delete pending[k]); c
     ["K", "12,345", "12345", "two thousands groups"],
     ["I", "82,5", "82.5", "a decimal comma still works (82,5 kg)"],
     ["I", "1.082,50", null, "1.082,50 kg is refused as out of range, not saved as 1"],
-    ["K", "I'm not sure, maybe around 45?", null, "a sentence is refused, not saved as 0.45"],
+    ["K", "I'm not sure, maybe around 45?", "45", "a sentence with one number keeps that number, not 0.45 (parser shared with PR 386)"],
     ["K", "5e3", null, "5e3 is refused, not saved as 53"],
     ["I", "1e308", null, "1e308 is refused, not saved as 1308"],
     ["L", "45-50", null, "a range (45-50) is refused, not saved as 45"],
@@ -37,9 +39,10 @@ const clear = h => h.ev(`Object.keys(pending).forEach(k => delete pending[k]); c
     ["Y", "-0.4", "-0.4", "skin temp can still be below zero"],
     ["K", "\u200b2\u200b000\u200b", "2000", "zero-width spaces pasted with the number are ignored"],
     ["K", "1 000", "1000", "C4: a space between thousands (1 000)"],
-    ["I", "8O", null, "C4: letter O for zero (8O) is refused, not saved as 8"],
-    ["I", "l80", null, "C4: letter l for one (l80) is refused"],
-    ["I", "180 lb", "81.65", "180 lb typed in the kg box is changed to kg"]
+    ["I", "8O", "80", "C4: letter O for zero (8O) is read as 80, not 8"],
+    ["I", "l80", "180", "C4: letter l for one (l80) is read as 180"],
+    ["I", "180 lb", "81.65", "180 lb typed in the kg box is changed to kg"],
+    ["U", "99999", null, "HRV 99999 ms is refused"], ["V", "0", null, "a resting heart rate of 0 is refused"], ["T", "150", null, "recovery 150% is refused"], ["AR", "-80", null, "a negative average heart rate is refused"]
   ];
   for (const [c, v, want, msg] of cases) {
     await clear(h); const r = await put(h, c, v);
@@ -137,7 +140,8 @@ const clear = h => h.ev(`Object.keys(pending).forEach(k => delete pending[k]); c
   // 12. double tap (the "elevator button"): the second tap lands on the Undo or the same chip that the first tap drew
   h = await open({ hash: "#today", now: NOW }); await h.page.waitForTimeout(700);
   const dbl = sel => h.ev(`(() => { ${openAll}; const b = document.querySelector(${JSON.stringify(sel)}); if (!b) return "none"; b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    b.click(); const b2 = document.elementFromPoint(x, y); b2 && b2.click(); return b2 ? (b2.dataset.act || b2.dataset.rec || b2.textContent) : "nothing"; })()`);
+    const tap = el => el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: y }));   // a finger tap, not a script click()
+    tap(b); const b2 = document.elementFromPoint(x, y); b2 && tap(b2); return b2 ? (b2.dataset.act || b2.dataset.rec || b2.textContent) : "nothing"; })()`);
   r = await dbl('details.sec[data-sec=morning] [data-act=skiprest]'); await h.page.waitForTimeout(300);
   check("a double tap on 'Not today' leaves the boxes counted as done (second tap hit: " + r + ")", (await h.ev(`(ls.get(skipKey(tDay), []) || []).length`)) > 0);
   check("the second tap does not open the 'Not up to it today?' choices", !(await h.ev(`!!document.querySelector("#view .illask")`)), r);

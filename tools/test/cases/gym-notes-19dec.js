@@ -9,7 +9,7 @@ const { open, check } = require('../lib.js');
   const before = await ringTxt();
   const inp = await h.page.$('details.sec[data-sec=morning] input[data-col][data-type]');
   check('Today has a Morning ring and a typed Morning field', !!before && !!inp, before);
-  if (inp) { await h.page.evaluate(el => { el.closest('details').open = true; }, inp); await inp.fill('7'); await inp.evaluate(el => el.dispatchEvent(new Event('change', { bubbles: true }))); }
+  if (inp) { await h.page.evaluate(el => { el.closest('details').open = true; }, inp); await inp.fill('70');   /* 70: the first Morning box is body weight, and 7 kg is now refused as a typo (25-350 kg) */ await inp.evaluate(el => el.dispatchEvent(new Event('change', { bubbles: true }))); }
   await h.page.waitForTimeout(150);
   const after = await ringTxt();
   check('the Morning ring counts the answer at once, while the save is still waiting', +after.split(' ')[0] === +before.split(' ')[0] + 1, before + ' -> ' + after);
