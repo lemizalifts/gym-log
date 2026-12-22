@@ -1,4 +1,12 @@
 [
+  ["1.289.0", "2026-12-22", "The Sunday review lets you plan next week's session times and add them to your phone calendar, and shows patterns from your own record."],
+  ["1.289.0", "2026-12-22", "Today's boxes read 2,500 as 2500, refuse typing mistakes, keep a number typed just before you switch day or close the app, and ignore a double tap."],
+  ["1.289.0", "2026-12-22", "A second device (such as Safari after the Home Screen app) now shows a finished session as finished and does not show every guide again."],
+  ["1.288.0", "2026-12-22", "Fast taps no longer delete two cardio sessions, and your Sunday review choice and note stay on the phone with no signal."],
+  ["1.287.1", "2026-12-22", "Progress opens faster on slow phones, its loads table fits small phones, machine units typed as LB or Pin now count right, and a blank or stalled body photo now says what went wrong."],
+  ["1.287.0", "2026-12-22", "Sets 2 and 3 now have their own rep targets, from how many reps you usually lose between sets."],
+  ["1.286.0", "2026-12-22", "Small coloured text is now dark with a coloured mark, the Sugar tab bar and small labels are easier to read, and Hybrid and the Today screen share a brighter yellow."],
+  ["1.286.0", "2026-12-22", "The Calisthenics icon is now solid in the training type menu and in the type bar on a PC, so it is easy to see at small sizes."],
   ["1.285.3", "2026-12-22", "The bottom bar no longer jumps on a short Train page on iPhone, and the page is no longer moved by the app."],
   ["1.285.2", "2026-12-22", "Machine settings and exercise renames now go to the right row after you sort the Google Sheet on a PC."],
   ["1.285.1", "2026-12-22", "Progress leaves out sets no one could lift, such as 9999 kg or 1000 reps, and lists them on Strength so you can fix them."],
