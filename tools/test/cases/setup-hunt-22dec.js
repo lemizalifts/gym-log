@@ -68,4 +68,13 @@ const fresh = o => open(Object.assign({ now: "2026-12-22T08:00:00", token: true,
     check("old session times move to their own day: Fri 18:40 52 min, Mon 19:45 61 min", mv[0].end === "18:40" && mv[0].mins === "52" && mv[1].end === "19:45" && mv[1].mins === "61", mv);
     check("Thu's row no longer holds Fri's session time", await h.ev(`String(D.daily[5][colIdx("BO")] || "") === ""`));
     check("no page errors (6)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }
+  // 7. A value typed on Today is still waiting to save when a sync brings a new Week 1 start. It saves to the row that was
+  //    on screen. Before the flush, the reset to today sent it to today's row, or to row 0 while no day was picked.
+  { const h = await open({ now: "2026-12-22T08:00:00" });
+    const r = await h.ev(`(() => { tDay = 10; queueCell("C", "80"); const t = D.targets.find(v => String(v[0] || "").startsWith("Week 1 start")); t[1] = "2026-12-21"; digest();
+      return { row: String((D.daily[10] || [])[colIdx("C")] ?? ""), left: Object.keys(pending).length, tDay, q: JSON.stringify(queue) }; })()`);
+    const w = r.q.match(/Daily!C\d+/g) || []; delete r.q;
+    check("a waiting Today value saves to the row on screen when Week 1 start changes", r.row === "80" && !r.left && r.tDay === null, r);
+    check("the sheet write goes to that row", w.includes("Daily!C" + (await h.ev("D0 + 10"))), w);
+    await h.browser.close(); }
 })();

@@ -344,7 +344,7 @@ function digest() {
     else if (!prog[plain].machine && v[15]) prog[plain].machine = v[15];
   }
   const was = start; start = parseDay(tgt("Week 1 start")) || new Date(2026, 11, 14);
-  if (was && +was !== +start) tDay = null;   // a new Week 1 start (setup, a new block, another phone) moves every Daily row: Today reopens on today
+  if (was && +was !== +start) { if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } tDay = null; }   // a typed answer saves to its own row first; a new Week 1 start (setup, a new block, another phone) moves every Daily row: Today reopens on today
   blockRulesMark();
   hrows = histRowsOf(); vrMemo = null;
   nutriApply();
