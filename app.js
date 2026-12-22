@@ -1336,7 +1336,8 @@ function viewToday() {
   let planH = h; if (tl && noteRows("session")) planH = planH.replace(/<\/section>$/, noteRows("session") + "</section>");
   const secH = {};
   if (!tl) planH += notes.card + notes.rows.map(([, k, t, d, href]) => `<a class="nudge n-${k}" href="${href}"><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></a>`).join("");
-  if (isToday && wk) planH += rvFocusLine(+wk);   // D37 RI10: the focus picked in the Sunday review
+  if (isToday && wk) planH += rvFocusLine(+wk);
+  if (isToday && noTrain) planH += pt("learn");   // AF203   // D37 RI10: the focus picked in the Sunday review
   for (const [key, title, sub0] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;
     const sub = key === "morning" && calmMode() ? (hasWearable() ? "Recovery, sleep, how you feel" : "Sleep, how you feel") : key === "day" && calmMode() ? "Protein, steps, check-out" : hasWearable() ? sub0 : key === "morning" ? "Weight, sleep, how you feel" : key === "training" ? "How the session went" : key === "day" ? "Food, steps, check-out" : sub0;   // nothing to train before the first session or on a rest day
@@ -2917,7 +2918,7 @@ function card(x, i) {
   <div class="meta"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(x.rir)}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) ? "" : "No previous session yet")(prevDone(x)))}</div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
   ${lastNote(x)}${lastVoice(x)}${ttStep(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${fmtRir(co.t)}${sw0 ? `. Your plan file says ${esc(fmtKg(sw0))} kg` : ""} ${evChip(co, x)}` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${co.reps} · RIR ${fmtRir(co.t)}</span><span class="why">${esc(co.why)}</span>${evChip(co, x)}${topLine(x, co)}${ntLine(x)}`}</div>
-  ${wuLine(x, num(loadVal))}${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${isUni(x) ? (() => `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}`)() : ""}
+  ${wuLine(x, num(loadVal))}${co.none ? pt("ww", x) : ""}${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${isUni(x) ? (() => `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}`)() : ""}
   ${setupLine(x, p)}
   ${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
@@ -2972,7 +2973,7 @@ function card(x, i) {
 }
 // Kyle 16 Dec 18:47: the last exercise of the day ends with Finish session, so finishing does not need the Add slide
 const lastFin = x => { const rs = dayRows(x.week, x.day), sl = slides(rs), g = sl[sl.length - 1] || [];
-  return g[g.length - 1] !== x ? "" : !sessFinished(x.week, x.day) ? `<button type="button" class="btn alt full lastfin" data-act="finish">Finish session</button>` : sdOpen.has(x.week + "|" + x.day) ? `<button type="button" class="btn alt full lastfin" data-act="sdback">Back to the recap</button>` : ""; };
+  return g[g.length - 1] !== x ? "" : (settings.ptFin || hasGoal("mobility") ? pt("end", rs) : "") + (!sessFinished(x.week, x.day) ? `<button type="button" class="btn alt full lastfin" data-act="finish">Finish session</button>` : sdOpen.has(x.week + "|" + x.day) ? `<button type="button" class="btn alt full lastfin" data-act="sdback">Back to the recap</button>` : ""); };   // AF28, AF29 above it
 function feedback(x) {
   const bits = [];
   if (loggedSets(x)) bits.push("Hard sets <b>" + esc(x.hard || "0") + "</b>");
@@ -3854,7 +3855,7 @@ function viewProgress() {
     </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [recStrip(recs, w), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
+  const pick = { overview: [recStrip(recs, w), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors || S.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), pt("body"), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:4" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ["compete", "Compete"], ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join("");
   if (sub === "strength") $("view").dataset.stt = stTab; else delete $("view").dataset.stt;
@@ -9980,8 +9981,8 @@ function viewBuilder() {
     <div class="pbq"><label>Priority muscles <span class="u">up to 3, in the order you pick them</span></label>${ch("pri", OB_MUSCLES.map(m => [m, o.pri.includes(m) ? `${o.pri.indexOf(m) + 1}. ${m}` : m]), true)}</div>
     <div class="pbq"><label>Any existing issues? <span class="u">Pick the kind of issue, then where. Active pain: the block leaves out lifts that load it. Change it any time in Me › Profile.</span></label>${issuesHTML()}</div>
     <div class="pbq"><label>Block length <span class="u">weeks, deload included</span></label>${ch("weeks", [[6, "6"], [8, "8"], [9, "9"], [12, "12"]])}</div>
-    <button type="button" class="btn full pbgo" data-act="pbbuild">Build the block</button></section>`;
-  h += nbCard() + sharePlanCard();
+    ${pt("bq")}<button type="button" class="btn full pbgo" data-act="pbbuild">Build the block</button></section>`;
+  h = pt("tpl") + h + pt("tools") + nbCard() + sharePlanCard();
   const p = pb.plan;
   if (p) {
     const w1 = pbWeekly(p, 1), wp = pbWeekly(p, Math.max(1, p.weeks.length - 1)), wd = pbWeekly(p, p.weeks.length);
@@ -10011,7 +10012,7 @@ async function pbSave(btn) {
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-pb] button,[data-act=pbbuild],[data-act=pbsave]"); if (!b || !pb) return;
   ev.stopImmediatePropagation();
-  if (b.dataset.act === "pbbuild") { ls.set("gl.pb", pb.o); pb.plan = pbBuild(pb.o); render(); setTimeout(() => document.querySelector(".pbvol")?.closest(".card")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); return; }
+  if (b.dataset.act === "pbbuild") { ls.set("gl.pb", pb.o); pb.plan = (ptApi ? ptApi.fix : p => p)(pbBuild(pb.o)); render(); setTimeout(() => document.querySelector(".pbvol")?.closest(".card")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); return; }
   if (b.dataset.act === "pbsave") return pbSave(b);
   const g = b.parentElement, key = g.dataset.pb, v = isNaN(+b.dataset.v) ? b.dataset.v : +b.dataset.v;
   if (g.dataset.multi) { const a = new Set(pb.o[key]); a.has(v) ? a.delete(v) : a.add(v); if (key === "pri" && a.size > 3) return; pb.o[key] = [...a]; if (key === "inj") { settings.issues = [...a]; saveSettings(); } }
@@ -10420,6 +10421,16 @@ const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p ||
     vrows, trueLoad, sLoad, setE1, effQ, e1Kind, cardioOn: () => { try { return !!cardioPlan(); } catch (e) { return false; } }, cardioDays: () => { try { const cp = cardioPlan(), m = new Date(today0().getTime() - ((today0().getDay() + 6) % 7) * dayMs), o = {}; if (cp) cardioDays(cp).ds.forEach(d => { if (d.plan) o[isoDay(new Date(m.getTime() + d.k * dayMs))] = 1; }); return o; } catch (e) { return {}; } }, hasGoal, nutriApply, raceKcal: () => { try { const n = nutriAuto() && nutriPlan(); return n && n.race ? n.race : ""; } catch (e) { return ""; } },
     openLift: (w, c) => { week = w; day = c; curEx = 0; settings.trMode = "lift"; saveSettings(); render(); } }); ttFail = 0; render(); } catch (e) { console.error(e); ttLoad.p = null; ttFail = Date.now(); render(); } res(); };
   s.onerror = () => { ttLoad.p = null; ttFail = Date.now(); s.remove(); res(); render(); }; document.head.append(s); }));
+/* Batch 5 (AF21, AF28-AF31, AF33, AF34, AF55, AF153, AF203, AF209): plan and coach tools in plan-tools.js, loaded the first
+   time one of their places opens (Plan › Build, the end of a session, a new lift, a rest day, Progress › Body). */
+let ptApi = null, ptFail = 0;
+const ptLoad = () => ptApi || Date.now() - ptFail < 1e4 ? Promise.resolve() : ptLoad.p || (ptLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "plan-tools.js?v=" + (CFG.version || "");
+  s.onload = () => { try { ptApi = window.GN_PT({ get rows() { return rows; }, get pb() { return pb; }, esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, expLevel, calmMode, PB_GROUPS, PB_LOW, PB_INJ, SPREAD, CAT,
+    pbGcred, saveSettings, render, haptic, libList, catOf, restSec, kitHas, eqOf, painIssues, pbBuild, trainOrder, loggedSets, sLoad, planFor, dayRows, isDl, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor }); render(); }
+    catch (e) { console.error(e); ptFail = Date.now(); } ptLoad.p = null; res(); };
+  s.onerror = () => { ptFail = Date.now(); ptLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
+const pt = (k, ...a) => ptApi ? ptApi[k](...a) || "" : (ptLoad(), "");
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-pt]"); if (b) ptLoad().then(() => ptApi && ptApi.click(b)); });
 const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
 function ttAfter() { if (route === "plan" && ((settings.styles || []).some(s => /iron|grind/.test(s)) || hasGoal("sport") || hasGoal("mobility"))) return ttApi ? ttApi.planWeek() : void ttLoad();
   if (route !== "train" || settings.trMode !== "body" || !trInPlan() || !$("view")) return; if (!ttApi) return void ttLoad();
