@@ -319,6 +319,9 @@ function syncBadge(err) {
     b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s" : ""} waiting.</b> A newer version of the app changed the layout of your sheet. Update the app to save them.<br><button type="button" data-act="appupdate">Update now</button></div>`;
   } else if (err?.code === "offline") {
     b.innerHTML = `<div class="msg warn"><b>${pendPill(n)} change${n > 1 ? "s are" : " is"} waiting for a signal.</b> They save when you are back online.<br><button type="button" data-act="flush">Try now</button></div>`;
+  } else if (err?.code === "noaccess") {   // the sheet is gone, not picked or read-only: to skip the change and enter it again cannot work
+    const again = `close the app and open it again, then ${tapWord()} Pick my sheet.`;
+    b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${err.status === 403 ? "This Google account cannot change your sheet." : "The app cannot open your sheet."} ${n > 1 ? "The changes stay" : "The change stays"} on this phone. ${err.status === 403 ? `If someone else owns the sheet, ask them for edit access, then try again. If it is yours, ${again}` : "To save, " + again}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`;
   } else if (err) {
     b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${err.status >= 500 ? "Google did not answer. Try again in a few minutes." : `Google Sheets refused ${n > 1 ? "them" : "it"}${err.msg && !/^HTTP \d+$/.test(err.msg) ? ` ("${esc(String(err.msg).replace(/\.$/, ""))}")` : ""}. Try again. If it fails again, skip the change and enter it again.`}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button></div>`;
   }

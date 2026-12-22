@@ -1,6 +1,6 @@
 // App text audit (22 Dec): an error message says what happened and what to do, in plain sentences. A user never reads a raw
 // code ("offline", "auth", "HTTP 500", "error") or advice that does not fit the error (sign in again when there is no signal).
-const fs = require("fs"), path = require("path"); const { open, check } = require("../lib.js");
+const fs = require("fs"), path = require("path"); const { open, check, logSet } = require("../lib.js");
 const RAW = /\bHTTP \d|\boffline\b|\bauth\b|\(error\)|: error\b|Google did not answer \(/;
 (async () => {
   const src = fs.readFileSync(path.join(__dirname, "..", "..", "..", "app.js"), "utf8");
@@ -47,4 +47,18 @@ const RAW = /\bHTTP \d|\boffline\b|\bauth\b|\(error\)|: error\b|Google did not a
   check("a set saved with no reps asks for them in a full sentence", /^Enter the reps you did\.$/.test(msg), msg);
   check("no page errors", !h.errs.length, h.errs.slice(0, 3));
   await h.browser.close();
+
+  // a set refused because the sheet cannot be opened (404) or changed (403): skip and enter again cannot work, so the banner does not say it
+  for (const [status, message] of [[404, "Requested entity was not found."], [403, "The caller does not have permission"]]) {
+    const g = await open({ now: "2026-12-14T18:00:00", hash: "#train", token: true }); await g.page.waitForTimeout(700);
+    await g.page.context().route(/sheets\.googleapis\.com/, r => r.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: { message } }) }));
+    await logSet(g, await g.page.evaluate(() => +document.querySelector(".card[data-i]").dataset.i), 0, 8, 2, 50); await g.page.waitForTimeout(1500);
+    const t = await g.page.innerText("#banner"), n = await g.ev("queue.length");
+    check(`${status} on a save: the banner does not say to skip and enter it again`, n > 0 && !/enter it again|skip the change/i.test(t), t);
+    check(`${status} on a save: it says the change stays on this phone and what to do`, /on this phone/.test(t) && (status === 404 ? /open it again/ : /edit access/).test(t) && /Pick my sheet/.test(t), t);
+    await g.page.reload(); await g.page.waitForTimeout(2500);
+    const after = await g.page.evaluate(() => [...document.querySelectorAll("#banner button")].map(b => b.dataset.act));
+    check(`${status} on a save: after the app opens again, Pick my sheet is there and the change is kept`, after.includes("repick") && await g.ev("queue.length") >= n, after);
+    await g.browser.close();
+  }
 })();
