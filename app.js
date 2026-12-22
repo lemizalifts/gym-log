@@ -187,7 +187,7 @@ async function api(method, path, body, ms) {
   let r;
   try {
     r = await fetch("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(cvSid()) + path, {
-      method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: ms && window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined });
+      method, headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: !ms ? undefined : window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(ms) : (c => (setTimeout(() => c.abort(), ms), c.signal))(new AbortController()) });   // the second form: iPhones before iOS 16
   } catch (_) { throw { code: "offline" }; }
   if (r.status === 511 || !portalFree(r)) throw { code: "offline" };   // T39: a Wi-Fi login page answered (any status), not Google
   if (r.status === 401) { ls.del(AUTH); throw { code: "auth" }; }
@@ -204,9 +204,9 @@ async function api(method, path, body, ms) {
 /* T39 (network hunt 22 Dec): on a station or hotel Wi-Fi that is not logged in yet, every request gets the Wi-Fi's own HTML
    login page with status 200. That is no signal, not Google refusing the change: the write stays waiting. */
 const portalFree = r => !(/text\/html/i.test(r.headers.get("content-type") || "") && (r.ok || [401, 403].includes(r.status) || (r.status >= 300 && r.status < 400)));   // only the statuses a login page uses: an HTML 400 or 413 from Google stays a refusal with Skip
-async function getRanges(ranges) {
+async function getRanges(ranges, ms) {
   const q = ranges.map(r => "ranges=" + encodeURIComponent(r)).join("&");
-  const j = await api("GET", "/values:batchGet?" + q + "&valueRenderOption=FORMATTED_VALUE");
+  const j = await api("GET", "/values:batchGet?" + q + "&valueRenderOption=FORMATTED_VALUE", null, ms);
   return (j.valueRanges || []).map(v => v.values || []);
 }
 /* SC19 coach view (Kyle 18 Dec, decisions page A with a change: 'Coach view Alex's sheet. This is all you need in the
@@ -312,11 +312,11 @@ async function rowsCheck() {
   const keyed = q => Object.entries(q.k || {}).filter(([id]) => id !== "_n" && !renamedBefore.get(q).has(id));
   const ids = [...new Set(todo.flatMap(q => keyed(q).map(([id]) => id)))]; if (!ids.length) return;
   const at = ids.map(id => { const [tab, r] = id.split("!"), t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${r}:${colName(t[3])}${r}`; });
-  let got; try { got = await getRanges(at); } catch (e) { if (e && e.code === "offline") return; throw e; }   // no answer: send as before (the send fails too when the signal is gone)
+  let got; try { got = await getRanges(at, 20000); } catch (e) { if (e && e.code === "offline") return; throw e; }   // no answer: send as before (the send fails too when the signal is gone)
   const now = {}; ids.forEach((id, i) => now[id] = keyJoin(((got[i] || [])[0] || [])));
   const bad = todo.flatMap(q => keyed(q).filter(([id, key]) => now[id] !== key).map(([id, key]) => ({ q, id, key }))); if (!bad.length) return;
   const tabs = [...new Set(bad.map(b => b.id.split("!")[0]))], all = {}, known = {};
-  (await getRanges(tabs.map(tab => { const t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${t[0]}:${colName(t[3])}${t[1]}`; }))).forEach((v, i) => all[tabs[i]] = (v || []).map(keyJoin));
+  (await getRanges(tabs.map(tab => { const t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${t[0]}:${colName(t[3])}${t[1]}`; }), 20000)).forEach((v, i) => all[tabs[i]] = (v || []).map(keyJoin));
   for (const b of bad) {
     const [tab, r] = b.id.split("!"), t = ROWKEY[tab], hits = []; all[tab].forEach((key, i) => { if (key === b.key) hits.push(t[0] + i); });
     if (!hits.length && now[b.id] === "") continue;   // the row reads back empty and the lift is nowhere else: no other lift's data is there, so it is written as before
@@ -488,7 +488,7 @@ function parseRow(v, i) {
 function digest() {
   if (!D) return;
   biasCache = null; cdCache = null;
-  rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain);
+  rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); saving.forEach((o, x) => rowNow(x, o));   // SH17
   prog = {}; sessNames = {};
   for (const v of (D.prog || [])) {
     const plain = v[16]; if (!plain) continue;
@@ -1333,6 +1333,7 @@ let sheetRoute = location.hash.split("/")[0];
 addEventListener("hashchange", () => { const r = location.hash.split("/")[0]; if (r !== sheetRoute) document.querySelectorAll("body > .sheet.on:not(#colsheet)").forEach(e => {
   // a sheet with typed, unsaved boxes (tape readings, a note) stays open so nothing typed is lost (offline hunt 22 Dec)
   if ([...e.querySelectorAll("input:not([type=hidden]), textarea")].some(i => /checkbox|radio/.test(i.type) ? i.checked !== i.defaultChecked : i.value !== i.defaultValue)) return;
+  if (e.id === "pled" && ped?.saving) return;   // it closes by itself when the plan is saved
   for (let k = 0; k < 3 && e.classList.contains("on"); k++) { const x = e.querySelector('.sheethead [data-act$="close"], .sheethead [data-act="pback"]'); if (!x) break; x.click(); }   // the picker's Back steps out one level at a time
   e.classList.remove("on"); }); sheetRoute = r; });
 /* D20 (Kyle 18 Dec 21:33, Yes): when the Sunday review of the week just ended is not done by 04:00 on the first day of the
@@ -2093,7 +2094,7 @@ document.addEventListener("click", ev => { const a = ev.target.closest("[data-rv
   const all = ls.get("gl.rvsteps", {}), w = c.dataset.rvw; all[w] = Object.assign({}, all[w], { [a.dataset.rvstep]: 1 }); ls.set("gl.rvsteps", all); });
 // T25 / U18: back closes the app, or it is swiped away, inside the 0.5 s wait: the typed answers are saved first.
 // saveCells keeps them on the phone and in the write queue before its first wait, so this finishes before the page goes.
-const pendNow = () => { document.querySelectorAll("input,textarea").forEach(el => { if (el._t) { clearTimeout(el._t); el._t = 0; el.dispatchEvent(new Event("change", { bubbles: true })); } });
+const pendNow = () => { dateDone(); document.querySelectorAll("input,textarea").forEach(el => { if (el._t) { clearTimeout(el._t); el._t = 0; el.dispatchEvent(new Event("change", { bubbles: true })); } });
   if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } };
 addEventListener("pagehide", pendNow); document.addEventListener("visibilitychange", () => { if (document.hidden) pendNow(); });
 function queueCell(col, val, fEl) {
@@ -3128,8 +3129,9 @@ let setTab, setTabFail = 0, setSyncT = 0;
 const setVal = k => JSON.stringify(settings[k] === undefined ? null : settings[k]);
 function setStamp() {   // which keys changed since the last look: they get the time now
   // first look on a phone: its values get time 1 (set up here) or 0 (not set up yet), so a sheet copy wins over a new phone's defaults
+  // T56: a change is always newer than the one before it, also when that one was made on a phone whose clock was years ahead
   const first = ls.get("gl.setT", null) === null, snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}), now = first ? (ls.get("gl.onboarded") ? 1 : 0) : Date.now(); let ch = first;
-  for (const k of Object.keys(settings)) { if (SET_SKIP.has(k)) continue; const v = setVal(k); if (snap[k] !== v) { snap[k] = v; t[k] = now; ch = true; } }
+  for (const k of Object.keys(settings)) { if (SET_SKIP.has(k)) continue; const v = setVal(k); if (snap[k] !== v) { snap[k] = v; t[k] = first ? now : Math.max(now, (t[k] || 0) + 1); ch = true; } }
   if (ch) { ls.set("gl.setSnap", snap); ls.set("gl.setT", t); }
   return ch;
 }
@@ -3144,7 +3146,8 @@ async function loadSettingsTab() {
   setStamp(); const snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}); let ch = false, up = setTab === null;
   const seen = new Set();
   for (const r of v || []) { const k = r && r[0]; if (!k || SET_SKIP.has(k)) continue; seen.add(k); const at = +r[2] || 0;
-    if (at > (t[k] || 0)) { let nv; try { nv = JSON.parse(r[1]); } catch (_) { up = true; continue; } if (!setKindOk(k, nv)) { up = true; continue; }   // SH5: a hand edit of the wrong kind ("Monday" for the training days) stopped every page; the phone's value goes back
+    if (at > (t[k] || 0) || (at > 1 && at === t[k] && r[1] !== snap[k])) { let nv;   // same stamp on two phones: the sheet's value counts, so both end the same
+      try { nv = JSON.parse(r[1]); } catch (_) { up = true; continue; } if (!setKindOk(k, nv)) { up = true; continue; }   // SH5: a hand edit of the wrong kind ("Monday" for the training days) stopped every page; the phone's value goes back
       settings[k] = nv; if (settings[k] === null) delete settings[k]; snap[k] = r[1]; t[k] = at; ch = true; }
     else if (at < (t[k] || 0)) up = true; }
   if (Object.keys(t).some(k => !seen.has(k))) up = true;
@@ -3171,7 +3174,7 @@ async function loadGyms() {
   let ch = false; const snap = ls.get("gl.gymSnap", {});
   for (const r of v || []) { if (!r || !r[0] || !r[1]) continue; const sh = gymOfRow(r), me = gymBy(sh.id);
     if (!me) { settings.gyms = [...gyms(), sh]; if (String(r[2]) === "1" && !settings.gymMain) settings.gymMain = sh.id; snap[sh.id] = gymSig(sh); ch = true; }
-    else if (sh.upd > (me.upd || "") && snap[me.id] === gymSig(me)) { Object.assign(me, sh); snap[me.id] = gymSig(me); ch = true; } }   // a change waiting on this phone is not overwritten
+    else if ((sh.upd > (me.upd || "") || (sh.upd && sh.upd === me.upd && gymSig(sh) !== gymSig(me))) && snap[me.id] === gymSig(me)) { Object.assign(me, sh); snap[me.id] = gymSig(me); ch = true; } }   // a change waiting on this phone is not overwritten
   if (ch) { ls.set("gl.gymSnap", snap); ls.set("gl.settings", settings); if (route === "me" || route === "train") render(); }
   gymSync();
 }
@@ -3180,7 +3183,7 @@ function gymSyncSoon() { if (gymTab === undefined) return; clearTimeout(gymSyncT
 async function gymSync() {
   if (gymTab === undefined || !settings.sheetId || CV() || !gyms().length) return;
   const snap = ls.get("gl.gymSnap", {}), now = new Date().toISOString(); let ch = gymTab === null;
-  for (const g of gyms()) if (snap[g.id] !== gymSig(g)) { g.upd = now; ch = true; }
+  for (const g of gyms()) if (snap[g.id] !== gymSig(g)) { g.upd = now > (g.upd || "") ? now : new Date((Date.parse(g.upd) || Date.now()) + 1).toISOString(); ch = true; }   // T56: always newer than the last change, as in setStamp
   if (!ch) return;
   if (gymTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "Gyms", gridProperties: { rowCount: 60, columnCount: GYM_HEAD.length, frozenRowCount: 1 } } } }] }); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) return; }
     gymTab = true; enqueue([{ range: "Gyms!A1:G1", values: [GYM_HEAD] }]); }
@@ -3848,13 +3851,30 @@ async function mergeRemote(x) {
   if (changed) { const bn = $("banner"); if (bn) bn.innerHTML = `<div class="msg">Another device saved sets on ${esc(nice(x.plain))}. Both are kept.</div>`; if (route === "train") render(); }
   return changed;
 }
+/* SH17: a save waits for the sheet (mergeRemote, the queue). If the sheet copy is read again in that time (a row was
+   sorted or renamed on a PC, another phone saved, the app came back to the front), digest() makes new row objects. The
+   save still held the old one: its row number could be another lift's row by then, so the sets went to that lift, and the
+   new object did not have the set just logged, so it left the screen. Now digest() puts each row that is being saved back
+   into `rows`: found by week, day and name, with the new row number and all that the sheet owns, and with the sets, load,
+   time and machine of the save. A set that is new in the sheet for a slot that was empty before the save is kept too. */
+const saving = new Map();   // row object -> { n: saves in flight, sid, base: reps per slot in the phone copy when the newest save began }
+function rowNow(x, o) {
+  if (rows.includes(x) || CV() || o.sid !== settings.sheetId) return;
+  const ys = rows.filter(y => y.week === x.week && y.day === x.day && y.name === x.name), y = ys.length === 1 ? ys[0] : ys.find(y => y.r === x.r); if (!y) return;
+  const keep = { s: x.s.map((z, k) => z.reps === "" && y.s[k].reps !== "" && o.base[k] === "" ? y.s[k] : z), load: x.load, at: x.at || y.at, vr: x.vr, ex: x.ex };
+  for (const k in x) delete x[k]; Object.assign(x, y, keep); rows[rows.indexOf(y)] = x;
+}
 async function writeLog(x, kind) {
+  const o = saving.get(x) || { n: 0 }; o.n++; o.sid = settings.sheetId; o.base = REPS.map((_, k) => String(((D && D.log[x.r - 5]) || [])[8 + 2 * k] ?? "")); saving.set(x, o);
+  try { return await writeLog1(x, kind); } finally { if (!--o.n) saving.delete(x); }
+}
+async function writeLog1(x, kind) {
   if (kind === "sets") pracTick("log");
   if (kind === "sets" || kind === "all") { if (!loggedSets(x)) x.at = ""; else if (!x.at) x.at = nowStamp(); }   // Done at: when the first set of the row was logged
   /* SH16: the row to write is built after the read below, not before it. On a slow signal the read of set 2 can come back
      after set 3 is in the queue (set 3 skips the read while a write of the row waits), so set 2's older copy of the row
      was written last and set 3 left the sheet, while the phone still showed it. */
-  if (kind === "sets" && await mergeRemote(x)) return writeLog(x, "all");   // BS92: another device saved sets here first
+  if (kind === "sets") { const r0 = x.r; let m = await mergeRemote(x); if (x.r !== r0 && await mergeRemote(x)) m = true; if (m) return writeLog(x, "all"); }   // BS92: another device saved sets here first
   const was = { r: x.r, v: (D.log[x.r - 5] || []).slice(), w: x.week, d: x.day, i: dailyIndexFor(today0()) };   // #463: the row before this change, for Skip
   const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), textSafe(vrJoin(x)), varStr(x), x.at ? "'" + x.at : ""]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => textSafe(z.part || ""))] }]
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AV${x.r}`, values: [[x.at ? "'" + x.at : ""]] }]
@@ -3862,7 +3882,7 @@ async function writeLog(x, kind) {
   x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
   const ok = await enqueue(data, was);
   if (ok && !PRACTICE) {
-    try { const [v] = await getRanges([`Log!U${x.r}:W${x.r}`]); const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); badgeSoon(); } catch (_) {}
+    try { const r1 = x.r, [v] = await getRanges([`Log!U${r1}:W${r1}`]); if (x.r !== r1) return ok; const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); badgeSoon(); } catch (_) {}
   }
   return ok;
 }
@@ -5323,6 +5343,33 @@ const privacyHtml = cls => `<div class="privline${cls || ""}"><span>${cls ? `Pri
 const privacyLine = () => privacyDue() && isDsk() ? privacyHtml() : "";
 /* SG8 (Kyle 20 Dec, card option B): an adult with no birth date is asked once on Today; closing it counts as the answer.
    13-17 answers are asked by the age check instead. */
+/* A date typed on a keyboard counts when the person leaves the box or presses Enter. The browser sends a change for every key
+   that makes a date (year 2 on the way to 2027), and a redraw or a refusal on that key took the focus or the typed part away.
+   Half a date, or a day that does not exist (29 Feb 2027), is refused: a saved setting keeps its old date, a form box is emptied
+   and the click on its button stops there. Left by a mouse press, the date counts at the click, or the redraw takes the pressed
+   button away. A pick in the calendar with no key before it counts at once. Test: cases/date-typing.js. */
+const dateBox = ev => ev.target instanceof HTMLInputElement && ev.target.type === "date" ? ev.target : null;
+let dateTyped = null, dateWas = "", datePress = false, dateLeft = false;
+function dateMsg(el, t) {
+  if (el.closest(".f")) return meMsg(el, t);
+  const at = el.closest("label") || el; at.parentElement?.querySelector(".datemsg")?.remove();
+  if (t) { const p = document.createElement("p"); p.className = "hint datemsg"; p.setAttribute("role", "status"); p.textContent = t; at.after(p); nope(el); }
+}
+function dateDone() {
+  const el = dateTyped; if (!el) return; dateTyped = null; dateLeft = false; dateMsg(el, "");
+  const bad = el.validity.badInput, keep = bad && dateWas && el.matches("[data-set],[data-act],[data-plf]"); if (bad) el.value = keep ? dateWas : "";
+  if (el.value !== dateWas) el.dispatchEvent(new Event("change", { bubbles: true }));
+  if (bad) dateMsg(el.isConnected ? el : $(el.id) || el, `That date is not complete or does not exist.${keep ? " The old date stays." : ""}`);
+  return bad && !keep;   // true = the click that left the box must not go on: Next block fills an empty date with its first free day
+}
+window.addEventListener("keydown", ev => { const el = dateBox(ev); if (!el || ev.altKey) return;
+  if (ev.key === "Enter") return dateDone();
+  if (dateTyped !== el && /^(\d|Arrow(Up|Down)|Backspace|Delete)$/.test(ev.key)) { dateTyped = el; dateWas = el.value; } }, true);
+window.addEventListener("change", ev => { if (dateTyped && ev.target === dateTyped) ev.stopImmediatePropagation(); }, true);
+window.addEventListener("focusout", ev => { if (!dateTyped || ev.target !== dateTyped) return; if (datePress) dateLeft = true; else dateDone(); }, true);
+window.addEventListener("pointerdown", () => { datePress = true; }, true);
+for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, () => { datePress = false; if (dateLeft) setTimeout(() => { if (dateLeft) dateDone(); }, 60); }, true);
+window.addEventListener("click", ev => { if (dateLeft && dateDone()) { ev.preventDefault(); ev.stopImmediatePropagation(); } }, true);
 /* Me hunt (Kyle 22 Dec): what a person types or pastes in Me is cleaned, or refused with the reason under the field, never
    saved as typed. */
 function meMsg(el, t) {
@@ -7726,7 +7773,7 @@ function ageGate() {
   if (!old) document.body.append(el);
 }
 document.addEventListener("click", ev => {
-  const b = ev.target.closest("#agegate [data-age]"); if (!b) return;
+  const b = ev.target.closest("[data-age]"); if (!b) return;   // no #agegate in front: a date typed just before this click has redrawn the box
   const v = b.dataset.age;
   if (v === "go") { const da = ageAt(ageDob), ok = ageAns === "adult" || (ageAns === "teen" && ageDob && (da >= AGE_ADULT ? da <= 110 : da >= AGE_MIN && ageGuard)); if (!ok) return;
     if (ageAns === "teen") { settings.dob = ageDob; settings.age = da; }
@@ -8843,7 +8890,7 @@ function plFatigue(o) {
 const plEase = (o, nowWk) => { const e = (plCfg().ease || {})[o.key]; return e && e.pick === "y" && nowWk <= e.wk + 1 ? 0.95 : 1; };   // a taken lighter week lasts until the week after the flag
 function plMeet() {
   const d = plCfg().date; if (!/^\d{4}-\d\d-\d\d$/.test(d)) return null;
-  const t = new Date(d + "T00:00:00"), days = Math.round((t - today0()) / 864e5); if (!(days >= 0)) return null;
+  const t = new Date(d + "T00:00:00"), days = Math.round((t - today0()) / 864e5); if (!(days >= 0) || isoDay(t) !== d) return null;   // 2027-02-29 typed in the sheet would count to 1 March
   return { days, weeks: Math.max(1, Math.ceil(days / 7)), date: t };
 }
 /* U5: this week's set of the block worked back from the meet (12 weeks with no date), 5% lighter in a taken lighter week.
@@ -9415,7 +9462,7 @@ document.addEventListener("click", async ev => {
    first week-1 row (intro rows stay). Once sets are logged, the block keeps its shape: days can move and exercises can
    be swapped from this week on; adding, removing or reordering waits for the next block (the coach compares like with
    like, and logged rows must keep their slots). Kept exercises keep their cue, alts, machine notes, anchor and credit. */
-let ped = null;
+let ped = null, planSaving = false, quickHeld = false;
 /* BS74R1 = A (Kyle 18 Dec, round 2 decisions page, no changes): on the phone, Plan > Program is a deck of day cards.
    One big card per training day (weekday, session, numbered exercises, then exercises, sets and about how long);
    swipe left and right between days; today's card comes first in view. Hold an exercise for half a second to move it to
@@ -9463,18 +9510,18 @@ function dkMoveOpen(r) {
   requestAnimationFrame(() => el.classList.add("on"));
 }
 async function dkMoveTo(to) {
-  if (!dkMove || pedLocked()) return; const { from, name } = dkMove;
+  if (!dkMove || dkMove.saving || pedLocked()) return; const { from, name } = dkMove;
   pedBuild();
   const A = ped.sessions.find(S => S.code === from), B = ped.sessions.find(S => S.code === to); if (!A || !B) { ped = null; return; }
   const i = A.ex.findIndex(e => stripTags(e.name) === name); if (i < 0) { ped = null; return; }
-  B.ex.push(A.ex.splice(i, 1)[0]);
+  B.ex.push(A.ex.splice(i, 1)[0]); dkMove.saving = true;   // the sheet stays open until the move is saved (T22)
   try { await savePlanEditor(); $("dkmove")?.classList.remove("on"); render(); }
   catch (e) { $("dkmove").querySelector(".dkmsh").insertAdjacentHTML("beforeend", `<div class="msg bad">${esc(e.msg || "Could not move it.")}</div>`); }
   ped = null; dkMove = null;
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-dkto],[data-act=dkmclose]"); if (!b) return; ev.stopImmediatePropagation();
-  if (b.dataset.dkto) { b.disabled = true; dkMoveTo(b.dataset.dkto); } else { $("dkmove")?.classList.remove("on"); dkMove = null; } });
-document.addEventListener("keydown", ev => { if (ev.key === "Escape" && $("dkmove")?.classList.contains("on")) { $("dkmove").classList.remove("on"); dkMove = null; } });
+  if (b.dataset.dkto) { b.disabled = true; dkMoveTo(b.dataset.dkto); } else if (!dkMove?.saving) { $("dkmove")?.classList.remove("on"); dkMove = null; } });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !dkMove?.saving && $("dkmove")?.classList.contains("on")) { $("dkmove").classList.remove("on"); dkMove = null; } });
 const pedLocked = () => rows.some(x => x.week > 0 && loggedSets(x));
 function openPlanEditor() {
   pedBuild();
@@ -9491,7 +9538,7 @@ function pedBuild() {   // the editor's model of the plan, without the sheet (BS
 function drawPlanEditor() {
   const el = $("pled"); if (!el || !ped) return; const L = ped.locked;
   const names = [...new Set([...libList(), ...catList()].map(e => e.name))].sort((a, b) => a.localeCompare(b));
-  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="pedclose" aria-label="Close">✕</button><h2>Edit plan</h2><span></span></div><div class="sheetbody">
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="pedclose" aria-label="Close">✕</button><h2>Edit plan</h2><span></span></div><p class="vh" role="status" id="pedSay"></p><div class="sheetbody">
     <p class="sub">${L ? "Your block has started. You can move days and swap exercises from this week on. Adding, removing or reordering exercises comes with your next block." : "Your block has not started, so you can change anything. Sets, reps and RIR per exercise: " + tapWord() + " Edit in Program."}</p>
     <datalist id="pedNames">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
     ${ped.sessions.map((S, si) => `<section class="card pedsess"><div class="pedhead"><b>${esc(S.name)}</b><select data-pedday="${si}" aria-label="Day for ${esc(S.name)}">${WDN3.map((d, k) => `<option value="${k}" ${S.day === k ? "selected" : ""}>${d}</option>`).join("")}</select></div>
@@ -9510,9 +9557,11 @@ document.addEventListener("click", async ev => {
   ev.stopImmediatePropagation();
   const a = b.dataset.act;
   if (a === "pled") return openPlanEditor();
+  // T22: Close during a save lost the edit. The editor stays until the save ends (every wait in it has a time limit), so no set or second edit can land on the old plan
+  if (a === "pedclose" && ped?.saving) { $("pled").querySelector("[data-act=pedsave]").textContent = "Saving… this closes when it is done"; $("pedSay").textContent = "Still saving. This closes when it is done."; return; }
   if (a === "pedclose") { $("pled")?.classList.remove("on"); ped = null; return; }
   if (!ped) return;
-  if (a === "pedsave") { if (ped.saving) return; ped.saving = true; b.disabled = true; b.textContent = "Saving…"; try { await savePlanEditor(); ped = null; await moSheetPrint(b); $("pled")?.classList.remove("on"); render(); } catch (e) { if (!ped) return; ped.saving = false; ped.err = e.msg || "Could not save the plan."; drawPlanEditor(); } return; }
+  if (a === "pedsave") { if (ped.saving) return; ped.saving = true; b.disabled = true; b.textContent = "Saving…"; $("pled").querySelectorAll(".sheetbody button, .sheetbody select, .sheetbody input").forEach(e => e.disabled = true); $("pedSay").textContent = "Saving the plan"; try { await savePlanEditor(); ped = null; await moSheetPrint(b); $("pled")?.classList.remove("on"); render(); } catch (e) { if (!ped) return; ped.saving = false; ped.err = e.msg || "Could not save the plan."; drawPlanEditor(); } return; }
   const k = b.dataset.ped, S = ped.sessions[+b.dataset.s], xi = +b.dataset.x; let fl = null;
   if (k === "up" || k === "dn") { const j = xi + (k === "up" ? -1 : 1); [S.ex[xi], S.ex[j]] = [S.ex[j], S.ex[xi]];
     fl = { s: +b.dataset.s, a: xi, b: j, top: [...b.closest(".pedsess").querySelectorAll(".pedex")].map(r => r.getBoundingClientRect().top) }; }
@@ -9541,14 +9590,20 @@ function moSheetPrint(b, txt = "Saved") {
   b.classList.add("mo-shpb"); b.innerHTML = `<span class="mo-shp" aria-hidden="true"><i></i><i></i><i></i><i></i><svg viewBox="0 0 12 12"><path d="M2.5 6.4l2.3 2.3 4.7-5"/></svg></span>${txt}`;
   return reduceMotion ? Promise.resolve() : new Promise(r => setTimeout(r, 950));
 }
-async function savePlanEditor() {
+async function savePlanEditor() {   // T22: a "+1 set" shortcut logs nothing while the plan's rows are rewritten; the set could land on the wrong exercise
+  planSaving = true; try { await savePlan0(); } finally { planSaving = false; if (quickHeld) { quickHeld = false; quickMsg("Your plan was saving, so the shortcut did not log a set. Use the shortcut again."); } }
+}
+async function savePlan0() {
+  const t0 = Date.now();
+  if (!ped.locked && pedLocked()) throw { msg: "A set was logged after you opened this, so your block has started. Close this and open Edit plan again." };   // a full rewrite now would move that set to another exercise
   const days = ped.sessions.map(S => S.day); if (new Set(days).size !== days.length) throw { msg: "Two sessions are on the same day. Give each its own day." };
   if (ped.sessions.some(S => !S.ex.length)) throw { msg: "Each session needs at least one exercise." };
   const slots = ped.sessions.reduce((a, S) => a + S.ex.length, 0); if (slots > PLAN_MAXROWS) throw { msg: `The plan holds up to ${PLAN_MAXROWS} exercises a week. This has ${slots}.` };
-  const [full] = await getRanges(["Program!A5:AM45"]), lib = [...libList(), ...catList()], data = [];
+  const [full] = await getRanges(["Program!A5:AM45"], 20000), lib = [...libList(), ...catList()], data = [];
   const order = ped.sessions.slice().sort((a, b) => a.day - b.day);
   const credOf = n => { const e = lib.find(v => v.name.toLowerCase() === n.toLowerCase()); return e ? e.cred : null; };
-  for (const S of order) for (const x of S.ex) { const pl = stripTags(x.name); if (!libList().some(e => e.name === pl)) { const c = credOf(pl); if (c) await ensureLibrary(pl, c); } }
+  for (const S of order) for (const x of S.ex) { const pl = stripTags(x.name); if (!libList().some(e => e.name === pl)) { const c = credOf(pl); if (c) { if (Date.now() - t0 > 30000) throw { msg: "Google is slow to answer, so the plan is not saved yet. Your changes are still here. Try again in a moment." };   // nothing of the plan is changed before this point
+      await ensureLibrary(pl, c); } } }
   if (ped.locked) {
     // same rows; new weekday in col B, swapped names in D/Q and in this and later weeks' unlogged Log rows
     const cw = Math.max(1, planFor(today0())?.week || 1);
@@ -9582,7 +9637,7 @@ async function savePlanEditor() {
   const i0 = Math.max(4, dailyIndexFor(today0())), daily = [];
   for (let i = i0; i < (D.daily || []).length; i++) { const q = planFor(dateForIndex(i)); daily.push([q && q.week > 0 && q.code ? q.code : "Rest"]); }
   if (daily.length) data.push({ range: `Daily!F${6 + i0}:F${5 + i0 + daily.length}`, values: daily });
-  await enqueue(data); await refresh(true);
+  await enqueue(data); await Promise.race([refresh(true), new Promise(r => setTimeout(r, 20000))]);   // the edit is saved or queued by now; a read that never answers must not hold the editor
 }
 /* ================= iPhone SHORTCUT "+1 set" =================
    A Shortcut opens …/gym-log/#quick. That logs the next set of today's current exercise with the same load,
@@ -9598,6 +9653,7 @@ function parseQuick(t) {
   return { load: String(w), reps: String(r), rir: q == null ? "" : String(q) };
 }
 function quickLog() {
+  if (planSaving) { quickHeld = true; ls.del("gl.quick"); ls.del("gl.quickv"); ls.del("gl.quickask"); return; }
   const p = planFor(today0()), qv = ls.get("gl.quickv", null), ask = qv && ls.get("gl.quickask", false); ls.del("gl.quick"); ls.del("gl.quickv"); ls.del("gl.quickask");
   if (!p || !p.code) return quickMsg(p && p.over ? "Your block is over, so no session is planned today. Start the next block in Plan › Build." : "No session planned today.");
   week = p.week; day = p.code;
