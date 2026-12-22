@@ -34,14 +34,10 @@ const friend = PROFILES.find(p => p.name === 'new-friend');
     const s = await h.ev(`rows[${i}].s.map(z => z.reps)`);
     check('two tabs: set 1 from tab A and set 2 from tab B are both kept', s[0] === '8' && s[1] === '7', s);
     await h.browser.close(); }
-  // 3. Train left open on Monday, back on Thursday: Thursday's session opens, not Monday's; a reload the next day too
+  // 3. Train used on Monday, the app opened again on Thursday: Thursday's session opens, not Monday's (left open for days: clock-chaos.js, PR 385)
   { const h = await open({ now: '2026-12-14T10:00:00', hash: '#train' }); await h.ev('curEx=0; render()');
     await logSet(h, await first(h), 0, 8, 2, 100); await h.page.waitForTimeout(500);
     await h.page.clock.fastForward(3 * 24 * 3600000);
-    await h.page.evaluate(() => { for (const v of ['hidden', 'visible']) { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); } });
-    await h.page.waitForTimeout(800);
-    const o = await h.ev('({ week, day, want: defaultPick() })');
-    check('back in the app 3 days later, Train shows today\'s session', o.week === o.want[0] && o.day === o.want[1] && o.day !== 'D1', o);
     await h.page.reload(); await h.page.waitForTimeout(800); await h.ev("location.hash = '#train'"); await h.page.waitForTimeout(400);
     const o2 = await h.ev('({ week, day, want: defaultPick() })');
     check('a reload on a new day opens that day\'s session', o2.week === o2.want[0] && o2.day === o2.want[1], o2);
@@ -86,7 +82,7 @@ const friend = PROFILES.find(p => p.name === 'new-friend');
     check('two taps on the tick later still clear the set', (await h.ev(`rows[${i}].s[0].reps`)) === '');
     await logSet(h, i, 0, 0, 2, 100); await h.page.waitForTimeout(300);
     check('0 reps asks before it saves', !!(await h.ev(`document.querySelector('.card[data-i="${i}"] .oddask')`)) && (await h.ev(`rows[${i}].s[0].reps`)) === '');
-    const nums = await h.ev(`[numIn("\u0661\u0660\u0660"), numIn("\u06f1\u06f0\u06f0"), numIn("\u0967\u0966\u0966"), numIn("1.000"), numIn("82.5"), numIn("80 lbs", "lb")]`);
+    const nums = await h.ev(`[setNum("\u0661\u0660\u0660"), setNum("\u06f1\u06f0\u06f0"), setNum("\u0967\u0966\u0966"), setNum("1.000"), setNum("82.5"), setNum("80 lbs", "lb")]`);
     check('digits from other scripts read as 100; "1.000" is left as typed (1 or 1000) so it is refused', JSON.stringify(nums) === '["100","100","100","1.000","82.5","80"]', nums);
     // one-side lift: L and R are cleaned too
     await goto(h, 1, 'D4'); await h.page.waitForTimeout(200); const j = await h.ev(`rows.findIndex(x => x.week === 1 && x.day === 'D4' && isUni(x))`);
