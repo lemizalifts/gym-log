@@ -98,6 +98,10 @@ jobs:
                makes no sense for that person, wrong numbers, broken layout, a step a new user would not understand.
             3. Check the code (app.js, app.css) only to confirm a finding and name where it happens.
             4. File or comment as the brief says. Rank by harm to a new user; file the worst 5.
+            Do steps 1 to 4 in full. The run is not finished until you have opened the pictures in step 2 with Read.
+            Shell rules (anything else is refused): the only commands are `gh issue create` and `gh issue comment`, one
+            per call, no cd, no &&, no pipes. Read files with Read (use offset and limit for a big file) and Grep,
+            and find pictures with Glob, all with full /tmp paths. A refused command is not a reason to stop.
       # Inline, so nothing the run changed can alter it; the certificate must match FP.
       - name: Encrypt private findings
         if: always()

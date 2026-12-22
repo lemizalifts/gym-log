@@ -56,7 +56,7 @@ const boxes = h => h.ev(`(() => { location.hash = "#today"; render(); document.q
   h = await open(Object.assign({}, nf, { vp: [1440, 900] }));
   await h.page.waitForSelector("#onboard.obpc .op-rail", { timeout: 8000 }).catch(() => {});
   await h.ev(`Object.assign(ob, { name: "Sam", gender: "female", age: 16, guard: true, act: "some", goals: ["muscle"], exp: "new", wdays: [0, 2, 4], mins: 60, split: "fb3", wear: "None" }); ob.pc = 10; obpApi.obpShow(true); 1`); await h.page.waitForTimeout(1200);
-  const pc = (await h.ev(`document.querySelector("#onboard").innerText`)).replace(/Under 18, the app sets your target at maintenance[^\n]*/g, "");
+  const pc = (await h.ev(`document.querySelector("#onboard").innerText`)).replace(/Under 18, the app never sets your target under maintenance[^\n]*/g, "");
   check("PC setup at 16: protein shows, calories and weight do not", /g protein/.test(pc) && !/kcal|\bweight\b/i.test(pc.replace(/Hide weight and calories/g, "")), (pc.match(/.*(kcal|weight).*/gi) || []).slice(0, 4));
   check("PC setup: no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();

@@ -65,9 +65,11 @@ const fresh = o => open(Object.assign({ now: "2026-12-22T08:00:00", token: true,
     await h.ev(`(() => { setTab = undefined; setTabFail = 1; delete settings.sessColFix; const C = ["BN", "BO", "BP"].map(colIdx), put = (i, v) => { const r = D.daily[i] || (D.daily[i] = []); while (r.length <= C[2]) r.push(""); C.forEach((c, k) => { r[c] = v[k]; }); };
       put(4 + 1, ["4", "18:40", "52"]); put(4 + 2, ["5", "19:45", "61"]); fixSessCols(); return 1; })()`);
     check("the move waits while the sheet's settings tab is not read yet", await h.ev(`!settings.sessColFix && String(D.daily[5][colIdx("BO")]) === "18:40"`));
-    await h.ev(`(() => { setTab = true; setTabFail = 0; const a = ls.get("gl.grid66", {}) || {}, b = ls.get("gl.grid68", {}) || {}; a[settings.sheetId] = 1; b[settings.sheetId] = 1; ls.set("gl.grid66", a); ls.set("gl.grid68", b); queue.length = 0; fixSessCols(); return 1; })()`);
-    const one = await h.ev(`queue.map(q => JSON.stringify(q.data)).filter(x => /Daily!BN/.test(x))`);
-    check("the moved cells and the done flag go to the sheet in one write", one.length === 1 && /'App settings'!A2/.test(one[0]) && /"sessColFix"/.test(one[0]), one.map(x => x.slice(0, 120)));
+    const w0 = h.writes.length, moved = x => /Daily!BN/.test(x), whole = x => moved(x) && /'App settings'!A2/.test(x) && /sessColFix/.test(x);
+    const one = await h.ev(`(() => { setTab = true; setTabFail = 0; const a = ls.get("gl.grid66", {}) || {}, b = ls.get("gl.grid68", {}) || {}; a[settings.sheetId] = 1; b[settings.sheetId] = 1; ls.set("gl.grid66", a); ls.set("gl.grid68", b); queue.length = 0; fixSessCols(); return queue.map(q => JSON.stringify(q.data)); })()`);   // read in the same step: the app sends a waiting write at once, and the queue was already empty on a busy runner (Deploy of #480)
+    const sent = () => h.writes.slice(w0).filter(moved); for (let k = 0; k < 30 && !sent().length; k++) await h.page.waitForTimeout(200);
+    await h.page.waitForTimeout(400);   // a second part would follow the first
+    check("the moved cells and the done flag go to the sheet in one write", one.filter(moved).length === 1 && one.filter(moved).every(whole) && sent().length === 1 && whole(sent()[0]), { queued: one.map(x => x.slice(0, 120)), sent: sent().map(x => x.slice(0, 120)) });
     const mv = await h.ev(`["D2", "D3"].map(d => ({ d, end: lastSetOf(1, d), mins: sessMinOf(1, d) }))`);
     check("old session times move to their own day: Fri 18:40 52 min, Mon 19:45 61 min", mv[0].end === "18:40" && mv[0].mins === "52" && mv[1].end === "19:45" && mv[1].mins === "61", mv);
     check("Thu's row no longer holds Fri's session time", await h.ev(`String(D.daily[5][colIdx("BO")] || "") === ""`));
