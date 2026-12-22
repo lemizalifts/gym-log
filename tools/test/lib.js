@@ -84,6 +84,7 @@ exports.settle = async (page, sel = "#view", ms = 8000) => { const end = Date.no
       return run + "|" + Math.round(scrollX) + "," + Math.round(scrollY) + "|" + [...document.querySelectorAll(sel)].map(e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round).join(); }).join(";"); }, sel).catch(() => null);
     if (sig !== null && sig === last && sig.startsWith("0|")) { if (++same >= 2) return true; } else same = 0;
     last = sig; await page.waitForTimeout(60); }
+  console.log("NOTE settle: \"" + sel + "\" was still moving after " + ms + " ms; measured as it was");
   return false; };
 exports.check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); if (!ok) process.exitCode = 1; };
 /* Log a set on the Train card of rows[i] by script. Use this, not a mouse click: the header and tab bar cover part of the card. */
