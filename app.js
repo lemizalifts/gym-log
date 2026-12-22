@@ -2750,7 +2750,7 @@ async function gymSync() {
 /* Location again after a "no" (Kyle 15 Dec): Me > Gyms shows the state and one button. A web page can ask only while the
    browser has not blocked it; after a block the person must allow it in the browser, so the row says where. */
 let geoSt = "", gymMsg = "";
-async function geoRead() { let st = !navigator.geolocation ? "none" : "ask"; try { const p = (await navigator.permissions.query({ name: "geolocation" })).state; st = p === "denied" ? "blocked" : p === "granted" && settings.gymGeo ? "on" : "ask"; } catch (_) { st = settings.gymGeo ? "on" : "ask"; } if (st !== geoSt) { geoSt = st; if (route === "me" && meOpen.has("gyms")) render(); } }
+async function geoRead() { let st = "none"; if (navigator.geolocation) { st = "ask"; try { const p = (await navigator.permissions.query({ name: "geolocation" })).state; st = p === "denied" ? "blocked" : p === "granted" && settings.gymGeo ? "on" : "ask"; } catch (_) { st = settings.gymGeo ? "on" : "ask"; } } if (st !== geoSt) { geoSt = st; if (route === "me" && meOpen.has("gyms")) render(); } }
 function gymRows() {
   if (!geoSt) geoRead();
   const mapUrl = p => "https://www.google.com/maps/search/?api=1&query=" + p.lat + "," + p.lon;
