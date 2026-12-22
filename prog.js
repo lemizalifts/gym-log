@@ -4,6 +4,7 @@
    its own names in G: constants and functions as they are, and app.js `let` values as getters (G.D, G.rows, G.plLift ...),
    so a value app.js changes later is read fresh. Write new Progress code here only if it uses no new app.js name,
    or add that name to progLoad in app.js. */
+window.GN_PROG_V = "1.276.6";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PROG = G => {
 "use strict";
 const { BENCH_TNG, COMP_LV, DAYI, illDay, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plN25, plOdds, plPeak, plStyleK, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, wUnit } = G;
@@ -122,7 +123,7 @@ function riCards(w) {
     const tab = wks.length > 1 && lw !== ow ? `<table class="ritab"><tr><th>Tape, cm</th><th>Week ${ow}</th><th>Week ${lw}</th><th>Change</th></tr>${sites.map(s => { const a = at(s, ow), z = at(s, lw); if (!a || !z) return ""; const d = tMean(z) - tMean(a); return `<tr><td>${esc(s)}</td><td>${fmtKg(tMean(a))}</td><td>${fmtKg(tMean(z))}</td><td>${riSign(d)}</td></tr>`; }).join("")}</table>` : `<p class="rif">${wks.length ? "One tape reading so far. The next one shows the change." : "No tape readings yet."} <a href="#progress/body">Measure</a></p>`;
     return riCard(12, "Photo and tape compare", wks.length > 1 && lw !== ow ? `Week ${lw} against week ${ow}.` : "", `${settings.drive ? `<div class="chips eq" style="--n:3" data-ppose>${["front", "side", "back"].map(p => `<button type="button" data-v="${p}" class="${G.ppose === p ? "on" : ""}">${p[0].toUpperCase() + p.slice(1)}</button>`).join("")}</div><div class="pcmp riphoto" id="pcmp"><div class="sk" style="height:220px"></div></div><p class="rif">First and latest photo.</p>` : ""}${tab}`); });
   // RI13 month review: on the last Sunday of the month
-  safe(13, () => { const sun = dateForIndex(i0 + 6), nx = new Date(sun.getTime() + 7 * dayMs); if (sun.getMonth() === nx.getMonth()) return "";
+  safe(13, () => { const sun = dateForIndex(i0 + 6), nx = new Date(sun.getFullYear(), sun.getMonth(), sun.getDate() + 7); if (sun.getMonth() === nx.getMonth()) return "";
     const ws = []; for (let v = w; v >= 1; v--) { if (dateForIndex(riI0(v) + 6).getMonth() !== sun.getMonth()) break; ws.unshift(v); }
     const S = ws.map(riWeekStats), sum = f => S.reduce((a, s) => a + f(s), 0), bws = ws.map(v => num(rv(v, RV.bw))), bv = bws.filter(v => v != null), mon = sun.toLocaleDateString("en-GB", { month: "long" });
     return riCard(13, "Month review", `${mon}: weeks ${ws[0]} to ${ws[ws.length - 1]}.`, riKpi([["Sessions", `${sum(s => s.done)} of ${sum(s => s.n)}`], ["New bests", sum(s => s.pr)], ["Hard sets", riNf(sum(s => s.hard))], ...(calmMode() ? [] : [["Bodyweight", bv.length > 1 ? riSign(bv[bv.length - 1] - bv[0]) + " kg" : bv.length ? fmtKg(bv[0]) + " kg" : "–"]])])

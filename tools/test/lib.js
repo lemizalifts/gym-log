@@ -4,7 +4,7 @@
      ev("code")        runs code inside the app's own scope (rows, settings, coach(x) ...) and returns the value
      errs              page errors and console errors
      writes            bodies of the writes the app sent to the Sheets API
-     state.mode        "ok" (writes succeed), "offline" (writes fail), "hang" (writes never answer), "refuse" (Google answers 400)
+     state.mode        "ok" (writes succeed), "offline" (writes fail), "hang" (writes never answer), "refuse" (Google answers 400), "reply" (writes are recorded and get state.reply, e.g. { status: 200, body: "<html>" })
    opt: hash ("#train"), now ("2026-12-14T09:00:00", fakes the clock), mut (D => {...} changes the seed first),
         settings ({...} merged into gl.settings), ls ({key: value} extra localStorage), token (true = signed in), mode,
         vp ([width, height] of the window from the start, default the phone 390 x 844),
@@ -16,7 +16,7 @@ const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "
 exports.open = async (opt = {}) => {
   if (!fs.existsSync(SEED)) throw new Error("Run: python3 tools/test/make-seed.py");
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: (opt.vp || [390])[0], height: (opt.vp || [0, 844])[1] }, deviceScaleFactor: opt.dsf || 1, hasTouch: !!opt.touch, serviceWorkers: "block" });
+  const ctx = await browser.newContext({ ...(opt.tz ? { timezoneId: opt.tz } : {}), viewport: { width: (opt.vp || [390])[0], height: (opt.vp || [0, 844])[1] }, deviceScaleFactor: opt.dsf || 1, hasTouch: !!opt.touch, serviceWorkers: "block" });
   const page = await ctx.newPage(), errs = [], writes = [], state = { mode: opt.mode || "ok" };
   page.on("pageerror", e => errs.push(String(e)));
   page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|net::/.test(m.text())) errs.push(m.text()); });
@@ -26,6 +26,7 @@ exports.open = async (opt = {}) => {
       if (/sheets\.googleapis/.test(u.hostname) && route.request().method() !== "GET") {
         if (state.mode === "offline") return route.abort(); if (state.mode === "hang") return;
         if (state.mode === "refuse") return route.fulfill({ status: 400, contentType: "application/json", body: '{"error":{"message":"Unable to parse range"}}' });
+        if (state.mode === "reply") { writes.push(route.request().postData()); return route.fulfill(state.reply); }   // a write that reached Google, with this answer (state.reply: status, body)
         writes.push(route.request().postData()); return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
       }
       return route.abort();
