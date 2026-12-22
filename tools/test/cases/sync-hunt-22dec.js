@@ -20,7 +20,9 @@ const banner = h => h.page.textContent('#banner');
   await until(async () => await h.ev(`rows[${x.ci}] && rows.find(y => y.name === ${JSON.stringify(x.name)} && String(y.week) === "${x.w}" && y.day === "${x.d}").r`) === rowOf(S, x));   // the re-read after the save takes longer than a fixed 800 ms on a slow machine
   check('SH1: a set saved offline lands on its own lift after the Log tab was sorted', S.get('Log', rowOf(S, x))[8] === '8', { at: rowOf(S, x) });
   check('SH1: the lift that now sits on the old row number is not changed', JSON.stringify(S.get('Log', x.r).slice(7, 19)) === JSON.stringify(other.slice(7, 19)));
-  check('SH1: the phone reads the sheet again, so the card has the new row number', await h.ev(`rows[${x.ci}] && rows.find(y => y.name === ${JSON.stringify(x.name)} && String(y.week) === "${x.w}" && y.day === "${x.d}").r`) === rowOf(S, x));
+  const rNow = () => h.ev(`rows[${x.ci}] && rows.find(y => y.name === ${JSON.stringify(x.name)} && String(y.week) === "${x.w}" && y.day === "${x.d}").r`);
+  await until(async () => (await rNow()) === rowOf(S, x), 6000);   // the re-read starts after the send; a fixed 800 ms was too short on a slow machine
+  check('SH1: the phone reads the sheet again, so the card has the new row number', await rNow() === rowOf(S, x));
   errs.push(...h.errs); await h.browser.close();
   // SH1: the app stays open while the PC sorts the tab (no offline step)
   S = F.make(seed()); h = await start(S); x = await first(h);

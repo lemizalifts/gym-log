@@ -1,4 +1,5 @@
 [
+  ["1.282.2", "2026-12-22", "Fix: sets saved while a row is sorted or edited on a PC stay on their own exercise (they could go to the next exercise or leave the screen)."],
   ["1.282.1", "2026-12-22", "Save plan keeps your edit if you close the editor while it saves."],
   ["1.282.0", "2026-12-22", "Calorie and protein targets follow the research more closely: training counts at 75%, and Lose fat keeps you at maintenance when your age, height and weight call for it."],
   ["1.281.4", "2026-12-22", "On a new phone, picking your Gym Nut sheet with a deleted or renamed tab now opens it or tells you which tab to put back, and no longer makes a new empty sheet."],
