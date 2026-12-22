@@ -1,4 +1,5 @@
 [
+  ["1.283.1", "2026-12-22", "The coach never asks for the same or a heavier load after a set that failed, such as 160 kg for 0 reps."],
   ["1.282.6", "2026-12-22", "The app and the sheet no longer give a weekly weight target or calorie advice to people under 18, or to people the app keeps at maintenance because of their height and weight."],
   ["1.282.5", "2026-12-22", "After your race date passes, Hybrid asks for your next race, and the round timer keeps going when the app is closed or reloaded."],
   ["1.282.3", "2026-12-22", "A date typed on a keyboard (meet, birth date, block start, race) is saved as you typed it."],
