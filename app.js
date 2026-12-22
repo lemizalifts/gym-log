@@ -2157,10 +2157,12 @@ function coach(x) {
   cap *= 1.01;
   const Lw = hist[0].Lw;
   const pain = /\bP([4-9]|10)\b/.test(p.flag || "");
-  /* Year run Y2: stalled = no gain for 3 weeks (Hypertrophy 2.4: keep an anchor lift for 4 to 8 weeks). The best session of
-     the last 3 weeks is no better than the sessions 3 to 5 weeks back. Was any 3 sessions within 1%: a lift trained 3 times a
-     week at the load the coach gave was "stalled" after 5 days. Deload, gap, pain and ill sessions are left out. */
-  const stalled = !gapOf(x) && (() => { const ss = sessionsOf(x).filter(y => dnum(x) - dnum(y) <= 35 && !isDl(y.week) && !painHi(y) && !illSess(y) && !gapOf(y)), c = y => capOf(y, t).cap,
+  /* Year run Y2: stalled = the last 3 sessions are flat (inside 1%) AND there is no gain for 3 weeks (Hypertrophy 2.4: keep an
+     anchor lift for 4 to 8 weeks): the best session of the last 3 weeks is no better than the sessions 3 to 5 weeks back.
+     Was the 3 flat sessions alone: a lift trained 3 times a week at the load the coach gave was "stalled" after 5 days.
+     The 3-week test alone is too wide: a trained lifter's normal slow trend gave the line on half of all cards in the year run
+     (Rulebook P19: a slower trend is not a stall). Deload, gap, pain and ill sessions are left out. */
+  const stalled = !gapOf(x) && hist.length >= 3 && Math.max(...hist.map(h => h.cap)) / Math.min(...hist.map(h => h.cap)) < 1.01 && (() => { const ss = sessionsOf(x).filter(y => dnum(x) - dnum(y) <= 35 && !isDl(y.week) && !painHi(y) && !illSess(y) && !gapOf(y)), c = y => capOf(y, t).cap,
     now = ss.filter(y => dnum(x) - dnum(y) < 21).map(c), old = ss.filter(y => dnum(x) - dnum(y) >= 21).map(c);
     return ss.length >= 3 && now.length >= 2 && old.length >= 1 && Math.max(...now) < Math.max(...old) * 1.01; })();
   // assisted machine: the search runs on the work (K - stack), so less help = more load; the answer goes back to a stack number

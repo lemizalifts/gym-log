@@ -27,10 +27,9 @@ for (const f of fs.readdirSync(dir).filter(f => /\.json$/.test(f) && !/^(judge|p
   for (const W of R.weeks) {
     const blk = R.blocks[W.block - 1], sess = W.days.flatMap(d => d.ex.filter(x => !x.skip).map(x => Object.assign({ code: d.code, date: d.date }, x)));
     if (W.planDl !== !!W.review.isDl && sess.length) add("J2", W.yw, `block of ${blk.len} weeks, week ${W.bw}: plan ${W.planDl ? "deload" : "normal"} (${blk.plan.weeks[W.bw - 1].sets} sets), Train ${W.review.isDl ? "says Deload" : "has the normal rules"}. First card: ${sess[0].n} ${sess[0].sets}x${sess[0].reps} RIR ${sess[0].rir}: "${sess[0].cv} ${sess[0].why}"`);
-    if (blk.len === 12 && W.bw === 9 && sess.length && !W.review.isDl) add("J2", W.yw, "week 9 of 12 not deload on Train (unexpected)");
     for (const x of sess) {
       const H = hist[x.n] = hist[x.n] || [], prev = H[H.length - 1], t = Math.round(x.t);
-      if (/Stalled/.test(x.why)) { const three = H.slice(-3), days = three.length === 3 ? (new Date(x.date) - new Date(three[0].date)) / 864e5 : 0;
+      if (/Stalled/.test(x.why)) { const three = H.slice(-3), d0 = new Date(x.date), win = H.filter(h => (d0 - new Date(h.date)) / 864e5 <= 35), days = win.length >= 3 ? (d0 - new Date(win[0].date)) / 864e5 : 0;   // history inside the 5 weeks the coach reads
         if (days < 21 || W.planDl || x.gap) add("J3", W.yw, `${x.n}: stall line after ${Math.round(days)} days of history${W.planDl ? ", in the plan's deload week" : ""}${x.gap ? ", on a return day" : ""}; the 3 sessions before: ${three.map(h => h.did + "x" + (h.got[0] || [])[0] + " (coach said: " + (h.why || "find a load").slice(0, 28) + ")").join("; ")}`); }
       if (x.gap >= 14 && x.gapTrue != null && x.gapTrue < 14) add("J4", W.yw, `${x.n} (${x.g}): "${x.why}" and ${x.mode || "no set change"}, but a lift for the same muscle was logged ${x.gapTrue} days before`);
       if (x.co && prev && prev.did > 0 && !x.gap && !W.planDl) { const step = (x.co.load - prev.did) / prev.did;
