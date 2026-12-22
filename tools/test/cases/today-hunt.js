@@ -40,6 +40,7 @@ const clear = h => h.ev(`Object.keys(pending).forEach(k => delete pending[k]); c
     ["K", "\u200b2\u200b000\u200b", "2000", "zero-width spaces pasted with the number are ignored"],
     ["K", "1 000", "1000", "C4: a space between thousands (1 000)"],
     ["I", "8O", "80", "C4: letter O for zero (8O) is read as 80, not 8"],
+    ["I", "82.5,", "82.5", "a stray comma after a weight (82.5,) is 82.5 kg, not 825"],
     ["I", "l80", "180", "C4: letter l for one (l80) is read as 180"],
     ["I", "180 lb", "81.65", "180 lb typed in the kg box is changed to kg"],
     ["U", "99999", null, "HRV 99999 ms is refused"], ["V", "0", null, "a resting heart rate of 0 is refused"], ["T", "150", null, "recovery 150% is refused"], ["AR", "-80", null, "a negative average heart rate is refused"]
