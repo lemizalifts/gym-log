@@ -2454,9 +2454,11 @@ const vrJoin = x => ((x.vr || "") + (x.ex ? EXSEP + x.ex : "")).trim();
 const vk = y => [y.vr, y.ex].filter(Boolean).join(" · ");
 const variantsOf = n => (D.mach || []).filter(v => v && String(v[0] || "").startsWith(n + VSEP)).map(v => ({ name: v[0].slice(n.length + VSEP.length), gym: v[11] || "" }));
 const machRow = n => (D.mach || []).findIndex(v => v && v[0] === n);
+// Progress hunt 22 Dec: Machines J typed by hand as "LB", "lbs" or "Pin" was read as kg, so lb stacks scored 2.2 times too high and pin stacks were scored
+const unitNorm = t => { const u = String(t ?? "").trim().toLowerCase().replace(/\.$/, ""); return /^(lbs?|pounds?)$/.test(u) ? "lb" : /^(kgs?|kilos?|kilograms?)$/.test(u) ? "kg" : /^pins?$/.test(u) ? "pin" : /^(num|numbers?|steps?|levels?)$/.test(u) ? "num" : ""; };
 // a step of -5 or 2147483648 typed before 22 Dec is still in some sheets: + went down, loads snapped to nonsense. Out of range = not set.
 const inR = (v, lo, hi) => v != null && v >= lo && v <= hi ? v : null;
-function machOf(n) { const v = (D.mach || [])[machRow(n)] || []; return { ratio: num(v[1]) ?? 1, start: num(v[2]) ?? 0, step: inR(num(v[3]), 0.1, 50), bar: inR(num(v[4]), 0, 300), demo: v[5] || "", cal: v[7] || "", sides: v[8] || "", unit: v[9] || "", tags: v[10] || "", gym: v[11] || "", setup: v[12] || "", pin: v[13] || "" }; }
+function machOf(n) { const v = (D.mach || [])[machRow(n)] || []; return { ratio: num(v[1]) ?? 1, start: num(v[2]) ?? 0, step: inR(num(v[3]), 0.1, 50), bar: inR(num(v[4]), 0, 300), demo: v[5] || "", cal: v[7] || "", sides: v[8] || "", unit: unitNorm(v[9]), tags: v[10] || "", gym: v[11] || "", setup: v[12] || "", pin: v[13] || "" }; }
 /* units: what the numbers on this machine mean. kg (default), lb, pin (pin or level number), num (a number, unit not known).
    You log the number the machine shows; the app converts only for strength scores. */
 const UNITS = [["kg", "kg"], ["lb", "lb"], ["pin", "Pin / level number"], ["num", "A number, unit not shown"]];
@@ -5375,7 +5377,7 @@ function lifeTags(y) {
   if (sleep != null && sleep < 6) tags.push(["sleep", "Slept " + fmtKg(Math.round(sleep * 10) / 10) + " h"]);
   if (rec != null && rec < 34) tags.push(["red", "Red recovery " + rec + "%"]);
   if (kcalPrev != null && tgtK != null && kcalPrev < tgtK - 300 && !calmMode()) tags.push(["deficit", "Deficit day"]);   // Hide weight and calories hides calorie-based tags too
-  const before = rows.filter(z => loggedSets(z) && tkey(z) < tkey(y)).sort((a, b) => tkey(b) - tkey(a))[0];
+  const ty = tkey(y); let before = null, tb = -Infinity; for (const z of rows) { const t = tkey(z); if (t < ty && t > tb && loggedSets(z)) { before = z; tb = t; } }   // the session just before y, in one pass (T52 hunt)
   if (before && dIndexOf(y) - dIndexOf(before) >= 7) tags.push(["comeback", "Comeback after " + (dIndexOf(y) - dIndexOf(before)) + " days"]);
   return tags;
 }
@@ -6952,9 +6954,11 @@ const libCredOf = v => MUSC.map((_, k) => num((v || [])[lcol(k)]) || 0);
 function libCredSet(v, cred) { while (v.length < LIBX + 5) v.push(""); cred.forEach((c, k) => v[lcol(k)] = String(c)); }
 const libCredRanges = (row, cred) => [{ range: `Library!B${row}:T${row}`, values: [cred.slice(0, 19)] }, { range: `Library!AH${row}:AL${row}`, values: [MUSC.slice(19).map((_, k) => cred[19 + k] || 0)] }];
 const CAT = (window.GN_EXERCISES || []).map(([name, c, tags, al]) => { const cred = CAT_K.map(() => 0); String(c).split(" ").forEach(t => { const [k, h] = t.split(":"), i = CAT_K.indexOf(k); if (i >= 0) cred[i] = h ? 0.5 : 1; }); return { name, cred, tags, al: al || "", cat: true }; });
-const catOf = n => CAT.find(e => e.name.toLowerCase() === String(n).toLowerCase());
+const CAT_BY = new Map(); CAT.forEach(e => { const k = e.name.toLowerCase(); if (!CAT_BY.has(k)) CAT_BY.set(k, e); });   // T52 hunt: a lookup, not a walk through 1,000 names on every call (Progress took 2-6 s on a slow phone)
+const catOf = n => CAT_BY.get(String(n).toLowerCase());
 /* name first, then the other names (aliases) */
-const catMatch = n => { const q = String(n).toLowerCase().trim(); return catOf(q) || CAT.find(e => e.al && e.al.toLowerCase().split(" · ").includes(q)); };
+const CAT_AL = new Map(); CAT.forEach(e => e.al && e.al.toLowerCase().split(" · ").forEach(a => { if (!CAT_AL.has(a)) CAT_AL.set(a, e); }));
+const catMatch = n => { const q = String(n).toLowerCase().trim(); return catOf(q) || CAT_AL.get(q); };
 const catList = () => { const have = new Set([...libList(), ...altList()].map(e => e.name.toLowerCase())); return CAT.filter(e => !have.has(e.name.toLowerCase())); };
 const libList = () => (D.lib || []).filter(v => v[0]).map(v => ({ name: v[0], cred: libCredOf(v) }));
 const credText = c => MUSC.map((m, k) => c[k] ? (c[k] === 1 ? m : m + " ½") : "").filter(Boolean).join(", ");
@@ -7233,11 +7237,14 @@ function pfxPlay(cv, name, o = {}, cfg = {}) {
     const g = cv.getContext("2d"), fr = P.createFrame(w, h), img = new ImageData(w, h), fx = P.createFx(mod, opts), dur = m.duration || 1;
     const paint = () => { P.clearFrame(fr); fx.draw(fr); P.composite(fr, img.data, null); g.putImageData(img, 0, 0); };
     if (reduceMotion) { fx.update(dur * 0.6); paint(); return; }   // one still frame
-    let last = performance.now();
-    const step = t => { if (stopped) return; if (!cv.isConnected) { stopped = true; return; }
+    let last = performance.now(), seen = true;
+    // T52 hunt: an effect scrolled off screen kept drawing every frame (Progress campfire: 114 ms of work per second on a fast PC, about 6 times that on a slow phone). Off screen it now waits.
+    const io = window.IntersectionObserver && new IntersectionObserver(es => { seen = es[es.length - 1].isIntersecting; }); io && io.observe(cv);
+    const step = t => { if (stopped) { io && io.disconnect(); return; } if (!cv.isConnected) { stopped = true; io && io.disconnect(); return; }
+      if (!seen) { last = t; raf = requestAnimationFrame(step); return; }
       try { const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t; fx.update(dt * (cfg.speed || 1)); paint();
-        if (!(m.loop || cfg.loop) && fx.t >= dur + 0.05) { stopped = true; cfg.onEnd && cfg.onEnd(); return; } raf = requestAnimationFrame(step);
-      } catch (e) { stopped = true; cfg.onEnd && cfg.onEnd(); } };
+        if (!(m.loop || cfg.loop) && fx.t >= dur + 0.05) { stopped = true; io && io.disconnect(); cfg.onEnd && cfg.onEnd(); return; } raf = requestAnimationFrame(step);
+      } catch (e) { stopped = true; io && io.disconnect(); cfg.onEnd && cfg.onEnd(); } };
     raf = requestAnimationFrame(step);
   }).catch(() => { cfg.onEnd && cfg.onEnd(); });
   return () => { stopped = true; cancelAnimationFrame(raf); };
@@ -8763,7 +8770,16 @@ function compCard() {
    Points: published DOTS, IPF GL and Wilks coefficients. Scores are only comparable inside one division. */
 let plLift = "bench", plWk = null, plReps = 3, plRpe = 8, plEdit = false, plDotsGoal = 0, plTool = "", plOver = 105, plTon = null;
 const PL_KEYS = ["squat", "bench", "deadlift"], PL_NAME = { squat: "Squat", bench: "Bench", deadlift: "Deadlift" };
-const plCfg = () => settings.pl || (settings.pl = { date: "", name: "", goal: {} });
+// Progress hunt 22 Dec (second device): App settings from another phone, an older app or a hand edit could hold "-5", "9999" or "abc".
+// Those showed "Road to -5 kg" and "8,982.5 kg x 3". Only values the boxes accept are kept (20-600 kg, class 30-200 kg, an ISO date).
+const plNum = (v, lo, hi) => { const t = String(v ?? "").replace(/\s+/g, "").replace(/kgs?$/i, "").replace(",", "."), n = /^\d+(\.\d+)?$/.test(t) ? +t : null; return n != null && n >= lo && n <= hi ? n : null; };
+const plCfg = () => { const obj = o => o && typeof o === "object" && !Array.isArray(o);
+  if (!obj(settings.pl)) settings.pl = { date: "", name: "", goal: {} };
+  const p = settings.pl; if (!obj(p.goal)) p.goal = {}; if (p.start != null && !obj(p.start)) delete p.start;
+  for (const o of [p.goal, p.start]) if (o) for (const k of Object.keys(o)) { const n = plNum(o[k], 20, 600); if (n == null) delete o[k]; else o[k] = n; }
+  if (p.cls != null && p.cls !== "") { const n = plNum(p.cls, 30, 200); if (n == null) delete p.cls; else p.cls = n; }
+  if (p.date && !/^\d{4}-\d\d-\d\d$/.test(p.date)) p.date = "";
+  return p; };
 const plN25 = v => Math.round(v / 2.5) * 2.5, plUp25 = v => Math.ceil(v / 2.5 - 1e-9) * 2.5;
 const plKg = v => (Math.round(v * 2) / 2).toLocaleString(undefined, { maximumFractionDigits: 1 });
 
@@ -9888,13 +9904,22 @@ async function photoFolder() {
 async function shrink(file) {   // max 1600 px, JPEG; drawing to a canvas also drops the photo's location data
   const img = await createImageBitmap(file).catch(() => { throw { code: "notimg" }; }), k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  return new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+  // U14 (Progress hunt 22 Dec): a covered lens or a black or white frame was saved and became the "Latest" photo in the compare
+  const t = document.createElement("canvas"); t.width = t.height = 32; const g = t.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, 32, 32);   // averaged, so sensor noise on a covered lens does not count as a picture
+  const px = g.getImageData(0, 0, 32, 32).data, L = []; for (let i = 0; i < px.length; i += 4) L.push(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
+  const mu = L.reduce((a, b) => a + b, 0) / L.length, sd = Math.sqrt(L.reduce((a, b) => a + (b - mu) ** 2, 0) / L.length); if (sd < 3) throw { code: "blank" };
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85)); if (!blob || !blob.size) throw { code: "notimg" }; return blob;
 }
+let PHOTO_WAIT = 90000, pBusy = false;   // C27: a stalled connection left "Uploading…" for ever; after this the upload stops and says so
 async function uploadPhoto(file, pose) {
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), PHOTO_WAIT);
+  try { await Promise.race([uploadPhoto0(file, pose, ac.signal), new Promise((_, no) => ac.signal.addEventListener("abort", () => no({ code: "slow" })))]); } finally { clearTimeout(tm); }
+}
+async function uploadPhoto0(file, pose, signal) {
   const blob = await shrink(file), parent = await photoFolder(), date = isoDay(today0()), w = (planFor(today0()) || {}).week ?? "";
   const meta = { name: `GN ${date} ${pose}.jpg`, parents: [parent], appProperties: { gn: "photo", pose, date, week: String(w) } };
   const fd = new FormData(); fd.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" })); fd.append("file", blob);
-  await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", { method: "POST", body: fd });
+  if (signal.aborted) return; await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", { method: "POST", body: fd, signal });
 }
 async function listPhotos() {
   const q = encodeURIComponent("appProperties has { key='gn' and value='photo' } and trashed=false");
@@ -9909,7 +9934,7 @@ function photoCard() {
   return `<section class="card photoc"><div class="ch"><div><h2>Progress photos</h2><div class="sub">Same light, same spot, morning. Saved to your Google Drive.</div></div></div>
     <div class="chips eq" style="--n:3" data-ppose>${["front", "side", "back"].map(p => `<button type="button" data-v="${p}" class="${ppose === p ? "on" : ""}">${p[0].toUpperCase() + p.slice(1)}</button>`).join("")}</div>
     <div class="pcmp" id="pcmp"><div class="sk" style="height:220px"></div></div>
-    <label class="btn full pbtn">Add ${ppose} photo<input type="file" accept="image/*" id="pfile" hidden></label></section>`;
+    <label class="btn full pbtn">${pBusy ? "Uploading…" : `Add ${ppose} photo`}<input type="file" accept="image/*" id="pfile" hidden${pBusy ? " disabled" : ""}></label></section>`;
 }
 async function drawPhotos() {
   const el = $("pcmp"); if (!el) return;
@@ -9928,9 +9953,12 @@ document.addEventListener("click", ev => {
 });
 document.addEventListener("change", async ev => {
   if (ev.target.id !== "pfile" || !ev.target.files[0]) return;
-  const l = ev.target.closest("label"), f = ev.target.files[0]; ev.target.value = ""; l.firstChild.textContent = "Uploading…";
-  try { await uploadPhoto(f, ppose); l.firstChild.textContent = "Saved"; drawPhotos(); }
-  catch (e) { l.firstChild.textContent = e.code === "auth" ? "Drive needs permission again. Reconnect it first." : e.code === "notimg" ? "That file is not a photo. Pick a JPG or PNG." : errSay(e, "The photo did not upload."); }
+  const i = ev.target, f = i.files[0]; i.value = ""; if (pBusy) return;   // C27: a second pick while one uploads made two photos (kept outside the page, so a redraw keeps it)
+  const say = t => { const l = document.querySelector(".pbtn"); if (l) l.firstChild.textContent = t; };
+  pBusy = true; i.disabled = true; say("Uploading…");
+  try { await uploadPhoto(f, ppose); pBusy = false; say("Saved"); drawPhotos(); }
+  catch (e) { pBusy = false; if (e.code === "slow") drawPhotos(); say(e.code === "auth" ? "Drive needs permission again. Reconnect it first." : e.code === "notimg" ? "That file is not a photo. Pick a JPG or PNG." : e.code === "blank" ? "That photo is all one colour, so it shows nothing. Take it again in good light." : e.code === "slow" ? `The upload stopped after ${Math.round(PHOTO_WAIT / 1000)} seconds. It may still have saved, so check the photos above before you try again.` : errSay(e, "The photo did not upload.")); }
+  finally { pBusy = false; const n = $("pfile"); if (n) n.disabled = false; }
 });
 
 /* ================= MACHINE CALIBRATION with a luggage scale =================
