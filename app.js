@@ -9869,9 +9869,9 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=impscan],[data-act=impuse],[data-act=pbuse]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "impscan") { imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); imp = null; return render(); }
   const plan = b.dataset.act === "pbuse" ? pb && pb.plan : imp && imp.plan, out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
-  b.disabled = true; b.textContent = "Saving…";
+  b.disabled = true; b.textContent = "Saving…"; const from = location.hash;   // T25: Back during the save leaves the person where they went
   try { const warn = await writePlan(plan);
-    { const add = b.dataset.act !== "pbuse" || !pb ? "" : pb.o.style === "body" ? "body" : settings.trMode === "str" ? "power" : "" /* #283: built from the Strength card */; if (b.dataset.act === "pbuse" && add && !(settings.styles || []).includes(add)) { settings.styles = [...(settings.styles || []), add]; saveSettings(); } } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { imp = null; location.hash = "#plan/week"; }, 900); }
+    { const add = b.dataset.act !== "pbuse" || !pb ? "" : pb.o.style === "body" ? "body" : settings.trMode === "str" ? "power" : "" /* #283: built from the Strength card */; if (b.dataset.act === "pbuse" && add && !(settings.styles || []).includes(add)) { settings.styles = [...(settings.styles || []), add]; saveSettings(); } } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { imp = null; if (location.hash === from) location.hash = "#plan/week"; }, 900); }
   catch (e) { out.textContent = e.msg || ("Could not save: " + (e.code || "error")); b.disabled = false; b.textContent = "Try again"; }
 }, true);
 /* ================= Block builder (roadmap 27 + 28) =================

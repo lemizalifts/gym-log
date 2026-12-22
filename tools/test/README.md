@@ -95,6 +95,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | plan-lost-answer | plan save or import when the answer is lost, broken, 429 or 500: saving again ends the same as one clean save, the phone keeps its plan days |
 | history-lost-answer | history import when the answer is lost, broken, 429 or 500: importing the same file again adds each set once |
 | profile-lost-answer | Me settings save when making the App settings tab or writing rows gets a lost, broken, 429 or 500 answer: the setting stays on the phone, reaches the sheet on the next start, one tab only |
+| back-during-save | Back during "Use this plan": the save finishes and the app does not pull the person back to Plan from the page they went to |
 | setup-lost-answer | setup when Google did the change but the answer was lost or broken: the own sheet still gets its plan, "Start a new sheet" makes one file, an old marker never refills a ready sheet |
 | qa-plan-queue | a new plan (writePlan) with writes still waiting in the queue: offline it is refused with "1 change is still saving to your sheet. Try again when you are online."; online the waiting Log write lands before the plan |
 | qa-old-days | a friend set up before 1.200.0 (picked Mon, Wed, Fri; Program B still Mon..Sat) gets their days in Program B once on load (settings.wdFix); days moved by hand and the owner's sheet are not touched |
