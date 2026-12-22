@@ -278,6 +278,7 @@ details.sec[open]>summary{border-bottom:2px solid var(--line)}
 .btn.alt{background:var(--card);color:var(--ink);border:2px solid var(--line)}
 .save{background:var(--red);color:var(--onred);border:2px solid var(--line);border-radius:6px;box-shadow:2px 2px 0 var(--shadow);font-family:"Barlow Condensed",sans-serif;font-size:19px;text-transform:uppercase}
 .set.saved .save{background:var(--grn);color:var(--ongrn)}
+.set.saved.edited .save{background:var(--red);color:var(--onred);animation:none}
 .set.saved input{border-color:var(--grn)}
 .step,.wk button,.iconbtn{border:2px solid var(--line);border-radius:6px;background:var(--card);box-shadow:2px 2px 0 var(--shadow)}
 .load input,.set input,.f input,.notes input,.notes select{border:2px solid var(--line);border-radius:6px}

@@ -420,7 +420,7 @@ function markFailed() {
     c.querySelectorAll(".set").forEach(s => { const on = +s.dataset.k === fk, was = s.classList.contains("nosave"), b = s.querySelector(".save"); if (!b) return;
       if (on) { b.textContent = "Retry"; b.disabled = false; if (!was) { s.classList.add("nosave"); s.insertAdjacentHTML("afterend", NOSAVE); }
         if (!reduceMotion && b.animate) b.animate([{ transform: "none" }, { transform: "translateX(-6px) rotate(-3deg)" }, { transform: "translateX(5px) rotate(2deg)" }, { transform: "translateX(-3px)" }, { transform: "none" }], { duration: 420, easing: "ease-out" }); }
-      else if (was) { s.classList.remove("nosave"); b.disabled = false; b.textContent = s.classList.contains("saved") ? "✓" : "Save"; if (s.nextElementSibling && s.nextElementSibling.classList.contains("nosavemsg")) s.nextElementSibling.remove(); } });
+      else if (was) { s.classList.remove("nosave"); b.disabled = false; b.textContent = s.classList.contains("saved") ? "✓" : "Save"; setEdited(s); if (s.nextElementSibling && s.nextElementSibling.classList.contains("nosavemsg")) s.nextElementSibling.remove(); } });
     const p = c.querySelector(".pendline"); if (p && fk >= 0) p.hidden = true; });
 }
 function markPending() {
@@ -2987,9 +2987,32 @@ function ntLine(x) {
 }
 const fatKey = fl => Object.keys(FATLOC).find(k => FATRX(k).test(fl)) || "";
 const omOf = fl => { const m = String(fl || "").match(/(?:^|\s)OM@(\d)/); return m ? FGRP[+m[1]]?.[0] || "" : ""; };
-function limiterLine(fl) { const k = fatKey(fl), bal = FATRX("S").test(fl), om = k === "OM" ? omOf(fl) : "";
-  const fix = [k ? (om ? `use Alt 1, or a version that takes your ${om.toLowerCase()} out` : FATLOC[k][1]) : "", bal ? "brace with a free hand or use a machine" : ""].filter(Boolean);
-  return (fix.length ? `<div class="limfix">Counts as ½ set. Next time: ${fix.join("; ")}.</div>` : "") + techOf(fl).map(t => `<div class="limfix">${TECH[t][1]}</div>`).join(""); }
+/* Kyle 22 Dec: the flag belongs to the set it was tapped on. "G#3" = grip stopped set 3. "ok-G#3" = the same, but the set
+   still reached its target reps and load, so it counts in full: FATRX and the sheet's hard-set formula (HARDW) both skip a
+   token that follows "-", so the app and the sheet agree with no formula change. A token with no "#" is an older flag for
+   the whole exercise and reads as before. The sheet takes off one half per exercise, not one per flagged set. */
+const LIMTOK = /^(ok-)?(G|LB|B|OM(?:@\d)?|S|FM|RM)(?:#(\d))?$/;
+const lastSet = x => x.s.reduce((n, z, k) => z.reps !== "" ? k + 1 : n, 0);
+const flagSet = x => { const L = lastSet(x); return L < 5 && new RegExp("#" + (L + 1) + "(\\s|$)").test(x.flag || "") ? L + 1 : Math.max(1, L); };   // the set the flag row is about: the last one logged, or the next one when a flag already waits on it (tapped while its reps were typed, not saved)
+const limBare = t => t.replace(/^ok-/, "").replace(/#\d$/, "");
+const limOf = (fl, k) => String(fl || "").split(/\s+/).filter(t => { const m = t.match(LIMTOK); return m && (!m[3] || +m[3] === k); });
+/* full set: the set reached the coach's reps and load, or the reps and load of the same set last time ("I still hit the same
+   weight and reps"). On a day the app itself cut the load (long gap, low first set) the reps alone decide. */
+const setHit = (x, k) => { const z = x.s[k - 1]; if (!z || z.reps === "" || z.v) return false; const c = coach(x), w = sLoad(x, z), K = assistK(x), ge = (a, t) => t == null || a == null || (K ? a <= t : a >= t);
+  if (+z.reps >= (c.reps || range(x.reps)[0]) && (c.none || x.gap || x.r3cut || ge(w, c.load))) return true;
+  const p = prevDone(x), ps = p && p.s.filter(q => q.reps !== "" && !q.v), q = ps && (ps[k - 1] || ps[ps.length - 1]);
+  return !!q && +z.reps >= +q.reps && sLoad(p, q) != null && w != null && ge(w, sLoad(p, q)); };
+const flagDrop = (x, k) => { x.flag = String(x.flag || "").split(/\s+/).filter(t => { const m = t.match(LIMTOK); return t && !(m && +m[3] === k); }).join(" "); };   // a cleared set takes its flag with it
+function flagFix(x) { const last = lastSet(x), was = x.flag;
+  x.flag = String(x.flag || "").split(/\s+/).filter(Boolean).flatMap(t => { const m = t.match(LIMTOK); if (!m || !m[3]) return [t]; if (+m[3] > last + 1 || (+m[3] < last && x.s[m[3] - 1].reps === "")) return [];
+    return [(/^(FM|RM)$/.test(m[2]) || !setHit(x, +m[3]) ? "" : "ok-") + m[2] + "#" + m[3]]; }).join(" ");
+  return x.flag !== was; }
+const FATTIP = { G: "try straps", LB: "try Alt 1 or a supported version", B: "rest longer first", OM: "try Alt 1" };   // Kyle 22 Dec 19:02: the card is too long, so one short line; the long advice stays in FATLOC for the Tired box
+function limiterLine(x) { const k = flagSet(x), mine = limOf(x.flag, k), fl = mine.map(limBare).join(" "), set = mine.some(t => t.includes("#")), ok = mine.some(t => /^ok-/.test(t)), half = mine.some(t => !/^ok-/.test(t) && !/^(FM|RM)/.test(limBare(t)));
+  const fk = fatKey(fl), fix = [fk ? FATTIP[fk] : "", FATRX("S").test(fl) ? "brace with a free hand" : ""].filter(Boolean), tech = techOf(fl);
+  const old = String(x.flag || "").split(/\s+/).map(t => t.match(LIMTOK)).filter(m => m && m[3] && +m[3] !== k).map(m => `set ${m[3]} ${(m[2] === "S" ? "balance" : m[2] === "FM" ? "form" : m[2] === "RM" ? "range" : FATLOC[m[2].split("@")[0]][0].toLowerCase())}${/^(FM|RM)$/.test(m[2]) ? "" : m[1] ? " (full set)" : " (½ set)"}`);
+  const t = [fix.length ? `${half ? (set ? `Set ${k} counts as ½ set.` : "Counts as ½ set.") : ok ? `Set ${k} counts in full.` : ""} Next time: ${fix.join("; ")}.` : "", tech.length ? `${tech.map(z => TECH[z][0]).join(" and ")} gave out: the coach holds the load next time.` : "", old.length ? `Earlier: ${old.join(", ")}.` : ""].filter(Boolean).join(" ");
+  return t ? `<div class="limfix">${t.trim()}</div>` : ""; }
 /* weaker side (plan): start with it and match its reps; if one side stays over 10% behind for 3 weeks, add 1 set for it */
 function sideGap(y) { let L = 0, R = 0; y.s.forEach(z => { const p = String(z.side || "").split("/"); if (p.length === 2 && p[0] !== "" && p[1] !== "") { L += +p[0]; R += +p[1]; } }); return L + R ? { L, R, weak: L < R ? "left" : L > R ? "right" : "", gap: Math.abs(L - R) / Math.max(L, R) } : null; }
 function sideInfo(x) {
@@ -3605,7 +3628,7 @@ async function fkCoach() {
 }
 function card(x, i) {
   const ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1], mods = modsOf(x.name), fin = mods.includes("LP") ? "LP" : mods.includes("SH") ? "SH" : null;
-  const p = prog[x.plain] || {}, rs = dayRows(week, day), inSS = ss && slides(rs).some(g => g.length > 1 && g.includes(x));
+  const p = planOf(x), rs = dayRows(week, day), inSS = ss && slides(rs).some(g => g.length > 1 && g.includes(x));
   const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
   // 3 or more modifier badges show as icon tiles; morph = the fold or unfold animation after a drawer change crossed 3
   const nb = mods.length + (ss && !inSS ? 1 : 0), morph = modMorph && modMorph.r === x.r ? modMorph.dir : "";
@@ -3657,16 +3680,16 @@ function card(x, i) {
   if (x._pain) h += `<div class="bump down painstop"><span>Pain ${x._pain}/10. Stop this lift for today.</span>${loggedSets(x) || x.added ? "" : `<button type="button" data-a="painswap">Swap</button>`}</div>`;
   if (x._kept) h += `<div class="bump keep"><span>${esc(x._kept)}</span></div>`;
   if (mods.length) h += finText(mods);
-  const fl = x.flag, pm = fl.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
-  h += `<div class="flaglbl">What stopped the set?</div><div class="chips flags">
+  const fk0 = flagSet(x), fl = limOf(x.flag, fk0).map(limBare).join(" "), pm = x.flag.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
+  h += `<div class="flaglbl">What stopped set ${fk0}?</div><div class="chips flags">
     <button type="button" data-a="fF" class="${fk ? "on" : ""}" aria-label="Something else tired first">${ico("F")}${fk ? esc(fk === "OM" && omOf(fl) ? omOf(fl) : FATLOC[fk][0]) : "Tired"}</button>
     ${Object.entries(TECH).map(([k, [l]]) => `<button type="button" data-a="fT" data-v="${k}" class="${FATRX(k).test(fl) ? "on" : ""}" aria-label="${k === "FM" ? "Form broke down" : "Range got shorter"}">${ico(k)}${l}</button>`).join("")}
     <button type="button" data-a="fS" class="${/\bS\b/.test(fl) ? "on" : ""}">${ico("S")}Balance</button>
     <button type="button" data-a="fP" class="${pv ? "on" : ""}">${ico("P")}Pain${pv ? ` ${pv}/10` : ""}</button>
-    </div>${pv ? `<div class="limfix">Pain ${pv}/10${ploc[0] ? " · " + esc(PAINLOC[ploc[0]] || ploc[0]) + (ploc[1] ? " (" + ({ l: "left", r: "right", b: "both sides" })[ploc[1]] + ")" : "") : ""}</div>` : ""}${limiterLine(fl)}
+    </div>${pv ? `<div class="limfix">Pain ${pv}/10${ploc[0] ? " · " + esc(PAINLOC[ploc[0]] || ploc[0]) + (ploc[1] ? " (" + ({ l: "left", r: "right", b: "both sides" })[ploc[1]] + ")" : "") : ""}</div>` : ""}${limiterLine(x)}
     <div class="painbox fatbox" hidden><div class="pq">What gave out before the muscle you are training?</div><div class="fatopts" data-grp="floc">${Object.entries(FATLOC).map(([k, [l, , d]]) => `<button type="button" data-a="fat" data-v="${k}" class="${fk === k ? "on" : ""}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>
       ${fk === "OM" ? `<div class="pq">Which muscle?</div><div class="chips sm">${FGRP.map(([g], j) => `<button type="button" data-a="fom" data-v="${j}" class="${omOf(fl) === g ? "on" : ""}">${esc(g)}</button>`).join("")}</div>` : ""}
-      <p class="sub">It counts as ½ set for the muscle you train, and the card shows the fix.</p>
+      <p class="sub">It counts as ½ set for the muscle you train, unless the set still reached its reps and load. The card shows the fix.</p>
       ${fk ? `<button type="button" class="linkbtn" data-a="fat" data-v="${fk}">Remove fatigue flag</button>` : ""}</div>
     <div class="painbox" hidden><div class="pq">Where?</div><div class="chips sm" data-grp="ploc">${Object.entries(PAINLOC).map(([k, l]) => `<button type="button" data-a="ploc" data-v="${k}" class="${ploc[0] === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="chips sm" data-grp="pside">${[["l", "Left"], ["r", "Right"], ["b", "Both"]].map(([k, l]) => `<button type="button" data-a="pside" data-v="${k}" class="${ploc[1] === k ? "on" : ""}">${l}</button>`).join("")}</div>
@@ -3863,7 +3886,7 @@ const isPriv = () => u18() || settings.privOff !== true;
 const shareName = () => isPriv() ? "" : String(settings.name || "").trim();
 function workoutData(w, d) {
   const rs = dayRows(w, d).filter(x => x.sets > 0);
-  return { v: 1, n: sessNames[d] || d, by: shareName(), ex: rs.map(x => { const e = libList().find(v => v.name === x.plain); return [x.plain, x.setsBase ?? x.sets, String(x.reps), String(x.rirBase ?? x.rir), (prog[x.plain] || {}).rest || "", e ? e.cred : []]; }) };
+  return { v: 1, n: sessNames[d] || d, by: shareName(), ex: rs.map(x => { const e = libList().find(v => v.name === x.plain); return [x.plain, x.setsBase ?? x.sets, String(x.reps), String(x.rirBase ?? x.rir), planOf(x).rest || "", e ? e.cred : []]; }) };
 }
 async function shareWorkout(btn) {
   const url = new URL("w.html", location.href.split("#")[0]).href + "#" + b64u(JSON.stringify(workoutData(week, day)));
@@ -3965,7 +3988,7 @@ function applyMode0() {
   }
   if (!m.energy && !m.time) return;
   const firstCompound = rs.find(x => exInfo(x).compound);
-  const restMin = x => restSec((prog[x.plain] || {}).rest) / 60;
+  const restMin = x => restSec(planOf(x).rest) / 60;
   if (m.energy && m.energy < 100) rs.forEach(x => { if (x === firstCompound) return; const cut = m.energy <= 60 ? 1 : (exInfo(x).compound ? 0 : 1); const n = Math.max(1, x.setsBase - cut); if (n >= x.sets) return; x.sets = n; x.modeNote = "energy " + m.energy + "%"; });
   if (m.time) {
     const est = () => rs.reduce((a, x) => a + x.sets * (restMin(x) + 0.75), 0) + 8;
@@ -4162,12 +4185,14 @@ async function writeLog1(x, kind) {
   /* SH16: the row to write is built after the read below, not before it. On a slow signal the read of set 2 can come back
      after set 3 is in the queue (set 3 skips the read while a write of the row waits), so set 2's older copy of the row
      was written last and set 3 left the sheet, while the phone still showed it. */
-  if (kind === "sets") { const r0 = x.r; let m = await mergeRemote(x); if (x.r !== r0 && await mergeRemote(x)) m = true; if (m) return writeLog(x, "all"); }   // BS92: another device saved sets here first
+  if (kind === "sets") { const r0 = x.r; let m = await mergeRemote(x); if (x.r !== r0 && await mergeRemote(x)) m = true; if (m) { flagFix(x); return writeLog(x, "all"); } }   // BS92: another device saved sets here first
+  if (kind === "sets") flagFix(x);   // a set flag follows its set: full or half is settled by the reps and load just saved
   const was = { r: x.r, v: (D.log[x.r - 5] || []).slice(), w: x.week, d: x.day, i: dailyIndexFor(today0()) };   // #463: the row before this change, for Skip
   const atv = vrJoin(x) === String(was.v[45] || "") ? null : textSafe(vrJoin(x));   // AT (machine variant): written only when this phone holds another value than its copy of the sheet; else left alone, because the other device can have set it since
   const data = kind === "sets" ? [{ range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), atv, varStr(x), x.at ? "'" + x.at : ""]] }, { range: `Log!H${x.r}:R${x.r}`, values: [rowVals(x)] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => textSafe(z.part || ""))] }]
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => textSafe(z.part || ""))] }, { range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), atv, varStr(x), x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
+  if (kind === "sets" && x.flag !== String(was.v[18] || "")) data.push({ range: `Log!S${x.r}`, values: [[textSafe(x.flag)]] });   // the flag cell only: a note typed on another device stays
   x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
   const ok = await enqueue(data, was);
   if (ok && !PRACTICE) {
@@ -4242,6 +4267,11 @@ async function skipChange() {
 /* rest timer */
 let tEnd = 0, tInt = null, ac = null;
 const fmtT = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+// The rest time belongs to the plan row of this day (a lift on two days can rest 2 min on one and 90 s on the other; a swapped lift keeps
+// the row's rest). The cue belongs to the lift: a cue for another lift must not show. Intro week rows are read by name, as before.
+const planOf = x => { const p = prog[x.plain] || {}; if (!(x.week >= 1)) return p;
+  const v = (D.prog || []).find(v => v && v[0] === x.day && v[16] === x.orig), o = x.orig !== x.plain && prog[x.orig], rest = v ? v[13] || "90 s" : o ? o.rest : p.rest;
+  return rest === p.rest ? p : { ...p, rest }; };
 function restSec(t) { const m = String(t).match(/([\d.]+)\s*(min|s)/); return m ? Math.round(+m[1] * (m[2] === "min" ? 60 : 1)) : 90; }
 function audioInit() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (_) {} }
 function beep() { if (!settings.sound) return; try { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + .35); } catch (_) {} }
@@ -4261,7 +4291,7 @@ function smartRest(x, k, base, inSuperset) {
   return { sec: base, why: "" };
 }
 function startRest(x, k) {
-  const p = prog[x.plain] || {}, rs = dayRows(week, day), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
+  const p = planOf(x), rs = dayRows(week, day), ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1];
   const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
   // short names: the full name ran past two lines on a phone and ended in "…"
   let txt = x.sets - loggedSets(x) > 0 ? "Set " + (loggedSets(x) + 1) + " next · " + shortName(x) : rs.some(y => y !== x && loggedSets(y) < y.sets) ? "Exercise done · next exercise" : "Last exercise done";
@@ -5149,14 +5179,14 @@ function viewPlan() {
     if (codes.length) h += `<div class="pgtools"><span class="sub"><b>Week ${w === 0 ? "Intro" : w}</b> · ${codes.length} training days · ${codes.reduce((a, c) => a + dayRows(w, c).reduce((q, x) => q + (x.sets || 0), 0), 0)} sets planned</span><button type="button" class="chip" data-pgall="open">Open all</button><button type="button" class="chip" data-pgall="shut">Close all</button><button type="button" class="chip" data-pgall="today">Open today only</button></div>`;
     for (const c of codes) {
       const rs = dayRows(w, c), key = w + "|" + c, isT = c === tc, shut = pgOpen.has(key) ? false : pgShutS.has(key) ? true : !(isT || (!tc && c === codes[0]));
-      const sets = rs.reduce((a, x) => a + (x.sets || 0), 0), mins = Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec((prog[x.plain] || {}).rest) / 60 + 0.75), 0)) / 5) * 5;
+      const sets = rs.reduce((a, x) => a + (x.sets || 0), 0), mins = Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec(planOf(x).rest) / 60 + 0.75), 0)) / 5) * 5;
       const musOf = x => { const e = lib.find(v => v.name === x.plain); return (e ? Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 1) : [guessGroup(x.plain || x.name || "")]).filter(Boolean); };
       const dmus = [...new Set(rs.flatMap(musOf))], done = rs.length && sessFinished(w, c), some = rs.some(loggedSets);
       h += `<section class="card pgday${isT ? " today" : ""}${shut ? " shut" : ""}" data-pg="${esc(key)}"><div class="pghead" data-pgtog="${esc(key)}" role="button" tabindex="0" aria-expanded="${!shut}"><span class="pgwd">${w === 0 ? INTRO[c][0] : wdName(c)}</span><h2>${esc(nameOf(c))}</h2><span class="pgsum">${rs.length} exercises · ${sets} sets · about ${mins} min</span><span class="pgmus">${dmus.map(m => `<i>${esc(m)}</i>`).join("")}</span><span class="pgst ${done ? "ok" : isT ? "now" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : "Planned"}</span></div>
         <table class="t pgt"><tr><th>Exercise</th><th class="w">Muscles</th><th>Sets × reps</th><th class="w">RIR</th><th class="w">Rest</th><th>Last time</th><th class="w">Best estimated max</th><th>Next target</th><th></th></tr>
         ${rs.map(x => { const q = prevDone(x), co = (() => { try { return coach(x); } catch (_) { return null; } })(), hs = sessionsOf(x).slice(0, 3), bw = bwAt(dIndexOf(x)), best = Math.max(0, ...hs.map(y => sessE1(y, { bw: false }, bw).e1 || 0));
           const last = q && num(q.load) != null ? fmtKg(num(q.load)) + " kg × " + q.s.filter(z => z.reps !== "").map(z => esc(z.reps)).join(", ") : "–", nx = co && !co.none && co.load != null ? fmtKg(co.load) + " kg × " + co.reps : "–";
-          return `<tr><td class="pn"><button type="button" class="linkbtn" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button></td><td class="w">${esc(musOf(x).join(", "))}</td><td class="sr">${x.sets} × ${esc(x.reps)}<span class="rirp"> · RIR ${esc(rirTxt(x.rir))}</span></td><td class="w">${esc(rirTxt(x.rir))}</td><td class="w">${esc((prog[x.plain] || {}).rest || "")}</td><td class="plst"><span class="lbl">Last </span>${last}</td><td class="w">${best ? fmtKg(Math.round(best * 2) / 2) + " kg" : "–"}</td><td class="px"><span class="lbl">Next </span>${nx}</td><td class="ed">${w > 0 && (D.prog || []).some(v => v && v[0] === c && v[16] === x.orig) ? `<button type="button" class="editbtn" data-pedit="${esc(c + "|" + x.orig)}" aria-label="Edit ${esc(nice(x.orig))}">Edit</button>` : ""}</td></tr>`; }).join("")}</table></section>`;
+          return `<tr><td class="pn"><button type="button" class="linkbtn" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button></td><td class="w">${esc(musOf(x).join(", "))}</td><td class="sr">${x.sets} × ${esc(x.reps)}<span class="rirp"> · RIR ${esc(rirTxt(x.rir))}</span></td><td class="w">${esc(rirTxt(x.rir))}</td><td class="w">${esc(planOf(x).rest || "")}</td><td class="plst"><span class="lbl">Last </span>${last}</td><td class="w">${best ? fmtKg(Math.round(best * 2) / 2) + " kg" : "–"}</td><td class="px"><span class="lbl">Next </span>${nx}</td><td class="ed">${w > 0 && (D.prog || []).some(v => v && v[0] === c && v[16] === x.orig) ? `<button type="button" class="editbtn" data-pedit="${esc(c + "|" + x.orig)}" aria-label="Edit ${esc(nice(x.orig))}">Edit</button>` : ""}</td></tr>`; }).join("")}</table></section>`;
     }
     h += `<p class="hint" style="text-align:center">${tapWord(1)} Edit to change sets, reps, RIR, rest or the cue. Sets still follow your Sunday review.</p>`;
     h = `<button type="button" class="btn full" data-act="pled" style="margin-bottom:12px">Edit plan: days and exercises</button>` + h;
@@ -6355,8 +6385,10 @@ document.addEventListener("click", async ev => {
   if (a === "eqtag") { const k = mk(x), plateOn = setTag(k, b.dataset.v); eqOpen.add(x.plain); if (plateOn) x._setup = true; if (b.dataset.v === "uni") x._sidehint = hasTag(k, "uni"); rerender(); return; }
   if (a === "eachtog") { const k = mk(x), on = b.dataset.v === "each", mp0 = minPlate(k); if ((machOf(k).sides === "each") === on) return; saveMach(k, { 8: on ? "each" : "" }); if (mp0) saveMach(k, { 3: plateStep(k, mp0) }); eqOpen.add(x.plain); rerender(); return; }
   if (a === "vcancel") { x._vnew = false; rerender(); return; }
-  if (a === "vsave") { const box = b.closest(".vnew"), nm = box.querySelector("[data-vn=name]").value.trim().replace(/@/g, ""), gym = box.querySelector("[data-vn=gym]").value.trim();
-    if (!nm) { box.querySelector("[data-vn=name]").focus(); return; }
+  if (a === "vsave") { const box = b.closest(".vnew"), nm = txtClean(box.querySelector("[data-vn=name]").value.replace(/@/g, ""), 40), gym = txtClean(box.querySelector("[data-vn=gym]").value, 30);
+    if (!nm || NOT_EX.test(nm)) { box.querySelector("[data-vn=name]").focus(); return; }
+    const had = variantsOf(x.plain).find(v => v.name.toLowerCase() === nm.toLowerCase());   // "hammer Strength" is the saved "Hammer strength", not a second machine
+    if (had) { x._vnew = false; setVariant(x, had.name); eqOpen.add(x.plain); rerender(); return; }
     const src = (D.mach || [])[machRow(mk(x))] || [], key = x.plain + VSEP + nm, row = src.slice(1, 11); while (row.length < 10) row.push("");
     const v = {}; row.forEach((val, j) => v[j + 1] = j === 4 ? "" : val); v[11] = gym; if (!src.length) v[1] = 1; saveMach(key, v);
     x._vnew = false; setVariant(x, nm); eqOpen.add(x.plain); rerender(); return; }
@@ -6383,7 +6415,7 @@ document.addEventListener("click", async ev => {
   const setEl = b.closest(".set");
   if (a === "oddyes" || a === "oddfix") { if (a === "oddfix") { ld.value = b.dataset.v; ld.dispatchEvent(new Event("change", { bubbles: true })); } const se = document.querySelector(`.card[data-i="${cardEl.dataset.i}"] .set[data-k="${setEl.dataset.k}"]`) || setEl; se.dataset.oddok = "1"; se.querySelector(".oddask")?.remove(); se.querySelector("[data-a=save]").click(); return; }
   if (a === "oddno") { setEl.querySelector(".oddask")?.remove(); (document.getElementById(ld.id) || ld).focus(); return; }
-  if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); return; }
+  if (a === "rir") { const was = setEl.querySelector(".rir button.on"), r0 = was && was !== b ? was.getBoundingClientRect() : null; setEl.querySelectorAll(".rir button").forEach(z => z.classList.toggle("on", z === b)); if (r0) rirSlide(b, r0); setEdited(setEl); return; }
   if (a === "reset") {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
@@ -6412,8 +6444,8 @@ document.addEventListener("click", async ev => {
     const reps = sv ? (sv.filter(Boolean).length ? String(Math.min(...sv.filter(Boolean).map(Number))) : "") : setNum(setEl.querySelector("[data-a=reps]").value);   // one-side lifts: the weaker side counts (plan: match it)
     if (cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v)) {
       if (lastSave && lastSave.r === x.r && lastSave.k === k && Date.now() - lastSave.at < 1000) return;   // taps within a second of Save (a slow phone tapped again and again) do not arm Clear
-      if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Clear"; setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
-      x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; trDraftDrop(x, k); if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
+      if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Clear"; b._armT = setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
+      x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; trDraftDrop(x, k); flagDrop(x, k + 1); if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
     if (x.week > Math.max(1, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1) + 1) { flash(setEl, `Week ${x.week} starts on ${fmtDate(dateForIndex(x.week * 7 - 3))}. You can log its sets from ${fmtDate(dateForIndex(x.week * 7 - 10))}.`); return; }   // this week and next week (a day early) are open
@@ -6448,8 +6480,11 @@ document.addEventListener("click", async ev => {
   if (a === "nt") { x._ntOpen = !x._ntOpen; keepTyped(cardEl, rerender, x); return; }
   if (a === "fF") { const fb = cardEl.querySelector(".fatbox"); fb.hidden = !fb.hidden; if (!fb.hidden) pbox.hidden = true; return; }
   if (a === "fP") { const fb = cardEl.querySelector(".fatbox"); if (fb) fb.hidden = true; pbox.hidden = !pbox.hidden; if (!pbox.hidden) pbox.classList.add("open"); return; }
-  if (flagActs[a]) { x.flag = flagActs[a](x.flag.split(/\s+/).filter(Boolean)).join(" "); if (a === "pv") painAct(x, +b.dataset.v, num(ld && ld.value)); keepTyped(cardEl, rerender, x);
-    if ((a === "fat" && b.dataset.v === "OM" && fatKey(x.flag) === "OM") || a === "fom") { const fb2 = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fatbox`); if (fb2) fb2.hidden = false; }
+  if (flagActs[a]) { const all = x.flag.split(/\s+/).filter(Boolean), L = lastSet(x), typed = L < x.s.length && [...cardEl.querySelectorAll(`[data-k="${L}"] :is([data-a=reps],[data-a=repsL])`)].some(e => e.value.trim()), k = typed ? L + 1 : flagSet(x);
+    const kind = t => a === "fS" ? t === "S" : a === "fT" ? t === b.dataset.v : t.replace(/@\d$/, "") === (a === "fom" ? "OM" : b.dataset.v), mine = t => { const m = t.match(LIMTOK); return m && (m[3] ? +m[3] === k : kind(limBare(t))); };   // an older flag with no set number changes only when its own chip is tapped
+    if (/^(fS|fat|fom|fT)$/.test(a)) { x.flag = [...all.filter(t => !mine(t)), ...flagActs[a](all.filter(mine).map(limBare)).map(t => t + "#" + k)].join(" "); flagFix(x); } else x.flag = flagActs[a](all).join(" ");
+    if (a === "pv") painAct(x, +b.dataset.v, num(ld && ld.value)); keepTyped(cardEl, rerender, x);
+    if ((a === "fat" && b.dataset.v === "OM" && fatKey(limOf(x.flag, flagSet(x)).map(limBare).join(" ")) === "OM") || a === "fom") { const fb2 = document.querySelector(`.card[data-i="${rows.indexOf(x)}"] .fatbox`); if (fb2) fb2.hidden = false; }
     await writeLog(x, "flags"); return; }
 });
 /* Recovery rule R11, training changes only (Kyle 13 Dec: the app adjusts when the lifter says it hurts; no card, no health words).
@@ -6475,8 +6510,8 @@ function keepTyped(cardEl, redraw, x) {
 const typedSets = (cardEl, x) => [...cardEl.querySelectorAll(".set")].map(el => ({ k: el.dataset.k, saved: el.classList.contains("saved"), part: el.dataset.part,
   ins: [...el.querySelectorAll("input")].map(i => [i.dataset.a, i.value]), rir: (el.querySelector(".rir .on") || {}).dataset?.v }))
   .filter(o => { if (!o.saved) return true; const z = x.s[+o.k]; if (!z) return false; const r = (o.ins.find(([a]) => a === "reps") || [])[1];
-    const sd = z.side ? z.side.split("/") : [z.reps, ""], lr = [["repsL", sd[0]], ["repsR", sd[1]]].some(([a, v]) => { const t = (o.ins.find(([q]) => q === a) || [])[1]; return t != null && t.trim() !== String(v ?? ""); });   // one-side rows: L and R as in typedUnsaved
-    return lr || (r != null && r.trim() !== String(z.reps)) || (o.rir != null && o.rir !== (z.v === "str" ? "S" : String(Math.min(4, +z.rir)))); });
+    const sd = z.side ? z.side.split("/") : [z.reps, ""], lr = [["repsL", sd[0]], ["repsR", sd[1]]].some(([a, v]) => { const t = (o.ins.find(([q]) => q === a) || [])[1]; return t != null && setNum(t) !== String(v ?? ""); });   // one-side rows: L and R as in typedUnsaved
+    return lr || (r != null && setNum(r) !== String(z.reps)) || (o.rir != null && o.rir !== (z.v === "str" ? "S" : String(Math.min(4, +z.rir)))); });
 /* Typed but unsaved reps and RIR were wiped by any full redraw: + set, Pause, Later, a swap, Today and back, or the app
    closed mid-set. They are kept per Log row for today (gl.tdraft) and put back when Train draws; a set saved or cleared
    since is drawn from x.s (putTyped only fills a row in the same saved state). */
@@ -6490,15 +6525,24 @@ function trDraftTake() {
 function trDraftPut() { if (PRACTICE || CV()) return; const d = ls.get("gl.tdraft", null); if (!d || d.on !== isoDay(today0())) return; for (const r in d.r) { const x = rows.find(y => String(y.r) === r); if (x) putTyped(x, d.r[r]); } }
 const trDraftDrop = (x, k) => { const d = ls.get("gl.tdraft", null); if (!d || !d.r[x.r]) return; d.r[x.r] = d.r[x.r].filter(o => +o.k !== k); if (!d.r[x.r].length) delete d.r[x.r]; ls.set("gl.tdraft", d); };
 let trDraftT = 0;
-document.addEventListener("input", ev => { if (route === "train" && ev.target.closest?.(".card[data-i] .set")) { clearTimeout(trDraftT); trDraftT = setTimeout(trDraftTake, 300); } });
+document.addEventListener("input", ev => { const s = route === "train" && ev.target.closest?.(".card[data-i] .set"); if (s) { setEdited(s); clearTimeout(trDraftT); trDraftT = setTimeout(trDraftTake, 300); } });
 document.addEventListener("click", ev => { if (route === "train" && ev.target.closest?.(".card[data-i] .set .rir button")) { clearTimeout(trDraftT); trDraftT = setTimeout(trDraftTake, 300); } });
+/* Kyle 22 Dec: he tapped STR on bench sets that were saved with an RIR. The button lit up, the tick stayed, and nothing
+   was saved. A saved set whose reps or RIR on screen differ from what is saved shows "Save" in place of the tick. */
+function setEdited(setEl) {
+  const c = setEl.closest(".card[data-i]"), x = c && rows[+c.dataset.i], b = setEl.querySelector("[data-a=save]");
+  if (!x || !b || !setEl.classList.contains("saved") || setEl.classList.contains("nosave")) return;
+  const ed = typedSets(c, x).some(o => o.saved && o.k === setEl.dataset.k);
+  if (ed) { b.classList.remove("arm"); clearTimeout(b._armT); } else if (b.classList.contains("arm")) return;
+  setEl.classList.toggle("edited", ed); b.textContent = ed ? "Save" : "✓";
+}
 function putTyped(x, keep) {
   const fresh = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (!fresh) return;
   // a row goes back only into a row in the same state: an edit to a saved set stays, but the set just saved or just cleared is drawn from x.s
   keep.forEach(o => { const el = fresh.querySelector(`.set[data-k="${o.k}"]`); if (!el || el.classList.contains("saved") !== !!o.saved) return;
     if (o.part) { el.dataset.part = o.part; const n = el.querySelector("[data-a=part]"); if (n) n.innerHTML = (+o.k + 1) + `<small>+${o.part}<span class="pw">${+o.part === 1 ? "partial" : "partials"}</span></small>`; }
     o.ins.forEach(([a, v]) => { const i = el.querySelector(`input[data-a="${a}"]`); if (i && v !== "") i.value = v; });
-    if (o.rir != null) el.querySelectorAll(".rir button").forEach(q => q.classList.toggle("on", q.dataset.v === o.rir)); });
+    if (o.rir != null) el.querySelectorAll(".rir button").forEach(q => q.classList.toggle("on", q.dataset.v === o.rir)); setEdited(el); });
 }
 function sessKey() { return week + "|" + day; }
 /* BS82 split a session across the day (Kyle 17 Dec 22:11 ✅): "Pause" in Session tools keeps the session open and stops
@@ -6591,7 +6635,7 @@ function finishEst(w, d, now = Date.now()) {
   if (hist.length >= 3) { lo = pctl(hist, 0.25); hi = pctl(hist, 0.75); basis = `your last ${hist.length} sessions`;
     if (today) { lo = (lo + today * 0.9) / 2; hi = (hi + today * 1.1) / 2; basis += " and today's pace"; } }
   else if (today) { lo = today * 0.9; hi = today * 1.1; basis = "today's pace so far"; }
-  else { const per = rs.filter(x => loggedSets(x) < x.sets).reduce((a, x) => a + (x.sets - loggedSets(x)) * (restSec((prog[x.plain] || {}).rest) / 60 + 0.75), 0) / left; lo = per; hi = per * 1.2; basis = "the plan's rest times. It gets closer after 3 sessions"; }
+  else { const per = rs.filter(x => loggedSets(x) < x.sets).reduce((a, x) => a + (x.sets - loggedSets(x)) * (restSec(planOf(x).rest) / 60 + 0.75), 0) / left; lo = per; hi = per * 1.2; basis = "the plan's rest times. It gets closer after 3 sessions"; }
   let a = left * lo, b = left * hi; if (b - a < 10) { const c = (a + b) / 2; a = Math.max(1, c - 5); b = c + 5; }
   const r5 = t => Math.round(t / 300000) * 300000, from = r5(now + a * 60000), to = Math.max(r5(now + b * 60000), from + 600000);
   const g = gymNow(), lb = settings.leaveBy && settings.leaveBy.day === isoDay(today0()) ? hhmmAt(settings.leaveBy.t) : null, gc = g ? hhmmAt((settings.gymClose || {})[g.id]) : null;
@@ -6911,7 +6955,7 @@ const FGRP = [["Chest", [0, 1]], ["Back", [11, 12, 13, 19, 20]], ["Shoulders", [
 const inGrp = (cred, g) => { const ix = (FGRP.find(f => f[0] === g) || [])[1]; if (!ix) return true; const mx = Math.max(...cred); return ix.some(k => cred[k] === 1 || (mx > 0 && cred[k] === mx)); };
 const fgrpChips = (cur, attr) => `<div class="chips fgrp" role="group" aria-label="Filter by muscle"><button type="button" data-${attr}="" class="${cur ? "" : "on"}">All</button>${FGRP.map(([g]) => `<button type="button" data-${attr}="${esc(g)}" class="${cur === g ? "on" : ""}">${esc(g)}</button>`).join("")}</div>`;
 // "bénch" (a keyboard that adds accents) found no exercise: accents are ignored
-const normQ = t => String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[()\-–,]/g, " ").replace(/\s+/g, " ").trim();
+const normQ = t => cleanTxt(t).replace(/[\u200c\u200d\u061c\u180e]/g, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[()\-–,]/g, " ").replace(/\s+/g, " ").trim();
 // Kyle 17 Dec 18:25: the name itself must contain every typed word (anywhere, any order). Other names (aliases) do not count.
 const qHit = (name, q) => { const n = normQ(name); return normQ(q).split(" ").every(w => !w || n.includes(w)); };
 /* the plan's Alt 1 / Alt 2 that are not in the Library yet: searchable too, with the muscle credit of the lift they replace */
@@ -6972,8 +7016,11 @@ document.addEventListener("click", async ev => {
   if (act === "pnew") { pick.custom = { name: pick.q, cred: MUSC.map(() => 0) }; return drawPicker(); }
   if (b.dataset.mc != null) { const k = +b.dataset.mc, c = pick.custom; c.name = $("cName").value; c.cred[k] = c.cred[k] === 0 ? 1 : c.cred[k] === 1 ? 0.5 : 0; return drawPicker(); }
   if (act === "pcustomok") {
-    const c = pick.custom; c.name = $("cName").value.trim();
-    if (!c.name) { $("cName").focus(); return; }
+    // 22 Dec: "none", an invisible name and 60,000 letters were saved as exercises, and "Leg  press" made a second Leg press with its own history
+    const c = pick.custom; c.name = exName($("cName").value); $("cName").value = c.name;
+    if (!c.name || NOT_EX.test(c.name)) { $("cName").focus(); b.textContent = "Type the name of the exercise"; return; }
+    const key = n => normQ(n).replace(/ /g, ""), same = key(c.name) && [...libList(), ...altList(), ...catList()].find(z => key(z.name) === key(c.name));   // case, spacing and hyphens only: "Curl 2" and "Prone Y raise" are their own lifts
+    if (same) { pick.custom = null; return choose(same.name, same.cred); }
     if (!c.cred.some(Boolean)) { b.textContent = "Pick at least one muscle"; return; }
     await ensureLibrary(c.name, c.cred); pick.custom = null; return choose(c.name, c.cred);
   }
@@ -9879,7 +9926,7 @@ function dayDeck(w, codes) {
      "and N more exercises" button (only for 2 or more: the button is as tall as one exercise) that opens the rest, so short days have no empty space under their last exercise. */
   const cut = Math.max(3, Math.min(...codes.map(c => dayRows(w, c).length).filter(n => n > 0)));
   const li = x => `<li><button type="button" class="dkx" data-dkx="${x.r}" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button><span>${x.sets} × ${esc(String(x.reps))}</span></li>`;
-  const card = (c, k) => { const rs = dayRows(w, c), sets = rs.reduce((a, x) => a + (x.sets || 0), 0), mins = Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec((prog[x.plain] || {}).rest) / 60 + 0.75), 0)) / 5) * 5, nm = (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(" - ")[0];
+  const card = (c, k) => { const rs = dayRows(w, c), sets = rs.reduce((a, x) => a + (x.sets || 0), 0), mins = Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec(planOf(x).rest) / 60 + 0.75), 0)) / 5) * 5, nm = (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(" - ")[0];
     return `<section class="dkc${c === tc ? " today" : ""}" data-dkc="${esc(c)}" aria-label="${esc(w === 0 ? INTRO[c][0] : wdName(c))}, ${esc(nm)}"><div class="dkn">${k + 1}/${codes.length}</div><div class="dkd">${w === 0 ? INTRO[c][0] : wdName(c)}</div><div class="dks">${esc(nm)}${c === tc ? " · today" : ""}</div>
       <ol>${rs.slice(0, rs.length > cut + 1 ? cut : rs.length).map(li).join("")}</ol>${rs.length > cut + 1 ? `<ol class="dkmore" start="${cut + 1}" hidden>${rs.slice(cut).map(li).join("")}</ol><button type="button" class="linkbtn dkmorebtn" data-act="dkmore" aria-expanded="false">and ${rs.length - cut} more exercise${rs.length - cut === 1 ? "" : "s"}</button>` : ""}
       <div class="dkf"><span>${rs.length} exercises</span><span>${sets} sets</span><span>about ${mins} min</span></div></section>`; };

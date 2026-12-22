@@ -1,0 +1,39 @@
+# Installs Playwright and Chromium for a job, with a cache, a 5-minute limit per step and one more try (install.sh).
+# A slow package mirror turned checks red with no code fault (22 Dec: 19 min on PR 418, 6 min in a break-it job).
+# The cache holds the browser and the system packages' .deb files. Its key changes each week and with the Playwright
+# version, so new package versions get saved. Use: "- uses: ./.github/actions/browser" after checkout and setup-node.
+name: Test browser
+description: Playwright and Chromium with a cache, a time limit and one retry
+inputs:
+  packages:
+    description: npm packages to install, each with an exact version
+    default: playwright@1.63.0
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      run: echo "key=browser-${ImageOS:-linux}-$(echo "$PACKAGES" | grep -o 'playwright@[0-9.]*')" >> "$GITHUB_OUTPUT"; echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      env:
+        PACKAGES: ${{ inputs.packages }}
+    # restore and save are two steps, so the cache is saved right after the install: a later step of the job (a test,
+    # an agent with a shell) cannot change what the next run restores
+    - id: cache
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/apt-debs
+        key: ${{ steps.key.outputs.key }}-${{ steps.key.outputs.week }}
+        restore-keys: ${{ steps.key.outputs.key }}-
+    - shell: bash
+      run: bash "$GITHUB_ACTION_PATH/install.sh"
+      env:
+        PACKAGES: ${{ inputs.packages }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: |
+          ~/.cache/ms-playwright
+          ~/.cache/apt-debs
+        key: ${{ steps.key.outputs.key }}-${{ steps.key.outputs.week }}
