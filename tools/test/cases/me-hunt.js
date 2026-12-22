@@ -68,6 +68,20 @@ const fbRows = h => h.writes.map(w => { try { return JSON.parse(w).values || [];
     const say = await h.page.evaluate(() => document.querySelector(".fbsay").textContent);
     check("a call that stops the mic says the text is kept", /kept/.test(say), say);
     await h.browser.close(); }
+  /* 7b. Phone in and out of the background while the mic listens (T43). A phone can cut the mic and never say so: the button
+     then stayed on "Listening" and no tap could start it again. */
+  { const h = await open({ hash: "#today", token: true });
+    await h.page.evaluate(() => { window.__all = []; class SR { constructor() { window.__all.push(this); } start() {} stop() {} } window.SpeechRecognition = SR; });
+    const tap = () => h.page.evaluate(() => document.querySelector("[data-a=fbmic]").click());
+    const talk = (i, t) => h.page.evaluate(([i, t]) => window.__all[i]?.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] }), [i, t]);
+    const on = () => h.page.evaluate(() => document.querySelector(".fbmic").classList.contains("on"));
+    await fbOpen(h); await tap(); await talk(0, "the timer is wrong");
+    await h.page.evaluate(() => { for (let i = 0; i < 60; i++) { const hid = i % 2 === 0; Object.defineProperty(document, "hidden", { configurable: true, get: () => hid }); Object.defineProperty(document, "visibilityState", { configurable: true, get: () => hid ? "hidden" : "visible" }); document.dispatchEvent(new Event("visibilitychange")); } });
+    const kept = await h.ev(`ls.get("gl.fbdraft", "")`); await tap(); const off = await on(); await tap(); const again = await on();
+    await h.page.evaluate(() => { window.__all[0].onerror({ error: "aborted" }); window.__all[0].onend(); }); const still = await on();   // the old mic reports late
+    await talk(1, "on squats"); const v = await h.page.evaluate(() => document.getElementById("fbtext").value.trim());
+    check("30 trips to the background keep the spoken text, and a mic the phone cut silently starts again", kept.trim() === "the timer is wrong" && !off && again && still && v === "the timer is wrong on squats", { kept, off, again, still, v });
+    await h.browser.close(); }
   /* 8. Name: no length limit (1 MB went to the App settings tab), invisible or reversing characters as the avatar letter. */
   for (const [inp, ini] of [["A".repeat(1 << 20), "A"], ["\u202Eevil\u202C Bob", "EB"], ["   \u200B  ", "M"], ["👨‍👩‍👧‍👦 Kyle", "👨‍👩‍👧‍👦K"], ["Z̸̢̛̛̝͍̺̟̗̬͍̗͓̹̥̟͖̤͓̥̝̫̼̏̓̈́ Smith", "Z̸̢S"]]) {
     const h = await open({ hash: "#me/profile" }); await set(h, "#pName", inp); await h.page.waitForTimeout(100);

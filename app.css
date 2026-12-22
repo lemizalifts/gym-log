@@ -1786,7 +1786,7 @@ body.practice .top{outline:3px dashed var(--amb);outline-offset:-3px}
 .hclist{margin:6px 0 10px 18px;display:grid;gap:6px;font-size:13px}
 /* BS97 privacy-changed line */
 .privline{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:8px 10px;border:1px solid var(--line,#ddd);border-radius:8px;font-size:13px;color:var(--mut)}
-.privline span,.dobline label{flex:1}.dobline{display:grid;grid-template-columns:1fr auto;row-gap:6px}.dobline label{grid-column:1/-1}.dobline input{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:inherit;min-height:44px}.privline a{font-weight:600;white-space:nowrap}.privline .x{background:none;border:0;font-size:18px;color:var(--mut);padding:0 4px}
+.privline span,.dobline label{flex:1}.dobline{display:grid;grid-template-columns:1fr auto;row-gap:6px}.dobline label{grid-column:1/-1}.dobline .datemsg{grid-column:1/-1;order:1;margin:0}.dobline input{font:inherit;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:inherit;min-height:44px}.privline a{font-weight:600;white-space:nowrap}.privline .x{background:none;border:0;font-size:18px;color:var(--mut);padding:0 4px}
 
 .agegate{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 20px 20px}
 .agebox{max-width:380px;width:100%;display:flex;flex-direction:column;gap:12px}
@@ -2562,7 +2562,7 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 @media (max-width:340px){html[data-ts=l] .set>.rir{grid-row:2;grid-column:1/-1;flex-wrap:wrap}html[data-ts=l] .set>.rir button{min-width:30px}html[data-ts=l] .set>.mo-gstc{grid-row:3}}
 .tscroll{overflow-x:auto;max-width:100%}
 /* Pinch zoom is on, so iOS zooms into a box under 16 px when it gets focus and stays zoomed: boxes on touch screens are 16 px. */
-@media (pointer:coarse){.notes select,.sides select,.pedhead select,.pastecard select,.cl-in.t{font-size:16px}}
+@media (pointer:coarse){.notes select,.sides select,.pedhead select,.pastecard select,.cl-in.t,.setupedit .sgrid input,.pastecard textarea{font-size:16px}}
 /* DA1 C (Kyle 22 Dec): small coloured labels were 2.8-3.2:1 on light and under 4.5:1 in most skins and accents. The words are ink; a dot, triangle or underline in the colour keeps the signal. */
 .nutlabel{color:var(--ink);text-decoration:underline 3px var(--pink,#FF2E7E);text-underline-offset:4px}
 td.n.up,td.n.down,.ssnext .up,.busyrow span.up,.rikpi i.up{color:var(--ink)}
