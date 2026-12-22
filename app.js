@@ -9590,12 +9590,24 @@ async function demoPublish(id, plain, vr, tier, again) {
     return "";
   } catch (e) { await demoClose(id); return e.code === "auth" ? "Drive needs permission again. Reconnect in Progress › Body." : e.code === "offline" ? "No connection." : (e.msg || "Could not share the clip."); }
 }
-// closes a clip's public link; 404 = it has no public link, which is what we want
-const demoShut = id => gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions/anyoneWithLink`, { method: "DELETE" }).catch(e => { if (!/ 404$/.test(e.msg || "")) throw e; });
-const demoShutErr = e => e.code === "auth" ? "The clip is still public. Drive needs permission again: reconnect in Progress › Body." : e.code === "http" ? "The clip is still public. Google did not close its link. Hold to try again." : "The clip is still public. No connection. Hold to try again.";
-// empties one library row; other rows keep their numbers
-async function demoRowOut(row) {
-  await gfetch(libUrl("/values/" + encodeURIComponent(`Demos!A${row}:F${row}`) + ":clear"), { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+// Closes a clip's public link. "Permission not found" = it has none, which is what we want. "File not found" = deleted in
+// Drive, or filmed with another Google account and maybe still public: only the person knows which.
+const demoShut = id => gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}/permissions/anyoneWithLink`, { method: "DELETE" }).catch(async e => {
+  if (e.res?.status !== 404) throw e;
+  if (!/permission not found/i.test(await e.res.text().catch(() => ""))) throw { code: "gone" };
+});
+// true = closed, or the person says to go on; otherwise the button says why nothing was removed
+async function demoShutOr(b, id) {
+  try { await demoShut(id); return true; } catch (e) {
+    if (e.code === "gone" && confirm("Google cannot find this clip with this account. If you filmed it with another Google account, it can still be public: sign in with that account first. Remove it here anyway?")) return true;
+    b.disabled = false; b.textContent = "Not removed. " + (e.code === "gone" ? "Hold to try again." : e.code === "auth" ? "Drive needs permission again: reconnect in Progress › Body." : e.code === "http" ? "Google did not close the clip's public link. Hold to try again." : "No connection, so the clip's public link could not be closed. Hold to try again.");
+    return false;
+  }
+}
+// Empties a clip's library row; other rows keep their numbers. The list can be 6 hours old, so the row is read first: it can hold another clip by now.
+async function demoRowOut(row, id) {
+  const v = await (await gfetch(libUrl("/values/" + encodeURIComponent(`Demos!E${row}`)))).json();
+  if (clipId(v.values?.[0]?.[0]) === id) await gfetch(libUrl("/values/" + encodeURIComponent(`Demos!A${row}:F${row}`) + ":clear"), { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
   demoLib.rows = demoLib.rows.filter(v => v.row !== row); ls.set("gl.demolib", demoLib);
 }
 // a clip the library did not take must not stay public, unless another library row already uses it
@@ -9614,9 +9626,8 @@ document.addEventListener("click", async ev => {
   if (b.dataset.act === "demounpub") {   // the public link closes first: if that fails the row stays, so it can be tried again
     const row = +b.dataset.row, id = b.dataset.id; if (!row) { demoLibLoad(true); return; }
     b.disabled = true;
-    try { if (!demoLib.rows.some(v => v.clip === id && v.row !== row)) await demoShut(id); }
-    catch (e) { b.disabled = false; b.textContent = demoShutErr(e); return; }
-    try { await demoRowOut(row); } catch (_) { b.disabled = false; b.textContent = "The library still lists this clip. Hold to try again."; return; }
+    if (!demoLib.rows.some(v => v.clip === id && v.row !== row) && !(await demoShutOr(b, id))) return;
+    try { await demoRowOut(row, id); } catch (_) { b.disabled = false; b.textContent = "The library still lists this clip. Hold to try again."; return; }
     render(); demoLibShow(b.dataset.n, b.dataset.vr, "");
   }
 });
@@ -9656,15 +9667,12 @@ document.addEventListener("click", async ev => {
   try { const src = await photoSrc(b.dataset.demoplay); el.querySelector(".vidwrap").innerHTML = `<video src="${src}" controls playsinline autoplay muted loop></video>`; }
   catch (e) { el.querySelector(".vidwrap").innerHTML = `<p class="sub">${e.code === "auth" ? "Drive needs permission again. Reconnect in Progress › Body." : esc(e.msg || "Could not load the clip.")}</p>`; }
 });
-// a clip that the library lists is public, so it is removed only once its public link is closed
+// the clip goes only once its public link is known to be closed: without the clip here, nobody could close it later
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=demoremove]"); if (!b) return;
-  const id = b.dataset.id, listed = demoLib.rows.filter(v => v.clip === id);
-  if (listed.length) {
-    b.disabled = true; b.textContent = "Removing…";
-    try { await demoShut(id); } catch (e) { b.disabled = false; b.textContent = demoShutErr(e); return; }
-    for (const v of listed) if (v.row) await demoRowOut(v.row).catch(() => {});   // a row that stays shows a clip nobody can open
-  } else demoShut(id).catch(() => {});   // another phone may have shared it since the list was read
+  const id = b.dataset.id; b.disabled = true; b.textContent = "Removing…";
+  if (!(await demoShutOr(b, id))) return;
+  for (const v of demoLib.rows.filter(v => v.clip === id)) if (v.row) await demoRowOut(v.row, id).catch(() => {});   // a row that stays shows a clip nobody can open
   saveMach(b.dataset.n, { 5: "" }); if (b.isConnected) $("demosheet")?.classList.remove("on"); render();
 });
 /* ================= PROGRESS PHOTOS in your own Google Drive (drive.file: the app sees only files it made) ================= */
@@ -9673,7 +9681,7 @@ async function gfetch(url, opt = {}) {
   const t = token(20); if (!t) throw { code: "auth" };
   const r = await fetch(url, { ...opt, headers: { Authorization: "Bearer " + t, ...(opt.headers || {}) } });
   if (r.status === 401 || r.status === 403) throw { code: "auth" };
-  if (!r.ok) throw { code: "http", msg: "Drive: HTTP " + r.status };
+  if (!r.ok) throw { code: "http", msg: "Drive: HTTP " + r.status, res: r };
   return r;
 }
 async function photoFolder() {
