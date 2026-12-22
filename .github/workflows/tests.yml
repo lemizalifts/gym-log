@@ -35,10 +35,9 @@ jobs:
           node-version: 22
       - id: tree
         run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
-      - name: Install Playwright and Chromium
-        run: |
-          npm install --no-save --no-package-lock playwright@1.63.0 axe-core@4.14.1 esbuild@0.24.0
-          npx playwright install --with-deps chromium
+      - uses: ./.github/actions/browser
+        with:
+          packages: playwright@1.63.0 axe-core@4.14.1 esbuild@0.24.0
       - name: Run tests (share ${{ matrix.shard }} of 6)
         run: node tools/test/all.js
         env:
