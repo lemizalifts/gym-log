@@ -5391,8 +5391,6 @@ function badges() {
   const lenSets = done.filter(x => modsOf(x.name).some(m => m === "LP" || m === "SH")).length;
   const ssN = new Set(done.filter(x => /\(SS-[A-Z]\)/.test(x.name) && ssLive(x)).map(x => x.week + "|" + x.day + "|" + x.name.match(/\(SS-([A-Z])\)/)[1])).size;
   const topKg = Math.max(0, ...done.flatMap(x => x.s.filter(z => +z.reps > 0).map(z => sLoad(x, z) || 0)));
-  // PX31 Night owl: the Daily tab holds the time of the last set of a session (BO), so a late session can be counted
-  const lateN = (D.daily || []).filter(r => { const m = tMin(r && r[colIdx("BO")]); return m != null && (m >= 22 * 60 || m < 4 * 60); }).length;
   const owl = !u18() && (ls.get("gl.badgesSeen", []) || []).includes("Night owl");   // Rewards book 3.4: no new Night owl badges (Recovery 10.4); people who hold it keep it; never under 18
   add("Milestones", [...(owl ? [["Night owl", true, 1, 0, "Earned before 22 Dec 2026. The app no longer gives badges for late sessions: hard sessions are best finished 2 hours or more before bed."]] : []), ["Comeback", gap >= 14, 1, 0, "Train again after 14 or more days off. Longest gap so far: " + gap + " days"],
     ...[[5, 0], [10, 1], [20, 2], [40, 3], [75, 4], [100, 5]].map(([n, r]) => [n === 20 ? "Deep end" : "Deep end " + n, lenSets >= n, r, ...of(lenSets, n, "Lengthened finishers (partials or stretch holds)")]),
