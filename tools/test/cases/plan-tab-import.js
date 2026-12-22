@@ -89,7 +89,8 @@ const fs = require('fs'), path = require('path');
   const logMsg = await h.ev(`(async () => { const real = xlsxTabs; xlsxTabs = async () => [{ name: "Log", rows: [["Date", "Exercise", "Weight"], ["1st Dec", "Bench", "80"], ["3rd Dec", "Bench", "82"]] }];
     location.hash = "#me"; await new Promise(r => setTimeout(r, 200)); await importHistory(new File([new Uint8Array([0x50, 0x4b, 3, 4])], "log.xlsx")); xlsxTabs = real; return histMsg + "|" + location.hash; })()`);
   check('a dated log with no Reps column is not opened as a plan', /No dated sets found/.test(logMsg) && !/plan\/import/.test(logMsg), logMsg);
-  await h.ev(`(async () => { await writePlan({ weeks: [{ w: 1, deload: false, sessions: [{ name: "A", ex: [{ name: "Bench", sets: 3, reps: "8-12", rir: "1-2" }] }] }] }); })()`);
+  // 9 weeks: a 1-week plan written in week 2 of a block is now refused (its weeks would already be over, plan-chaos-22dec)
+  await h.ev(`(async () => { await writePlan({ weeks: Array.from({ length: 9 }, (_, i) => ({ w: i + 1, deload: false, sessions: [{ name: "A", ex: [{ name: "Bench", sets: 3, reps: "8-12", rir: "1-2" }] }] })) }); })()`);
   check('any other plan written clears the file start loads', !(await h.ev('!!settings.startW')));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 

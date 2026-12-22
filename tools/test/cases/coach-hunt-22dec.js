@@ -42,7 +42,7 @@ const coachAt = async (wk, now = '2026-12-30T09:00:00', ren) => {   // ren: the 
   c = await coachAt({ 0: ['30', S('10', '3')], 1: ['60', S('10', '2')] });
   check('week 1 at twice the light intro load is not a typo', !c.typo && c.load >= 60, c);
   c = await coachAt({ 1: ['50', S('30', '0')] });
-  check('30 reps to failure in a 6-10 range: at most about 10% more in one session (was +27.5 kg)', c.load > 50 && c.load <= 55 && /high-rep sets/.test(c.why), c);
+  check('30 reps to failure in a 6-10 range: at most about 10% more in one session (was +27.5 kg)', c.load > 50 && c.load <= 55, c);   // main's load jump limit (PR 488) holds this now
   c = await coachAt({ 1: ['50', S('12', '1')] });
   check('a normal top-of-range session still adds load as before', c.load === 52.5 || c.load === 55, c);
 
