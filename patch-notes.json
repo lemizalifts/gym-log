@@ -1,4 +1,5 @@
 [
+  ["1.287.1", "2026-12-22", "Progress opens faster on slow phones, its loads table fits small phones, machine units typed as LB or Pin now count right, and a blank or stalled body photo now says what went wrong."],
   ["1.287.0", "2026-12-22", "Sets 2 and 3 now have their own rep targets, from how many reps you usually lose between sets."],
   ["1.286.0", "2026-12-22", "Small coloured text is now dark with a coloured mark, the Sugar tab bar and small labels are easier to read, and Hybrid and the Today screen share a brighter yellow."],
   ["1.286.0", "2026-12-22", "The Calisthenics icon is now solid in the training type menu and in the type bar on a PC, so it is easy to see at small sizes."],
