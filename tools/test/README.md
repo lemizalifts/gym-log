@@ -39,6 +39,7 @@ To test a change, copy `smoke.js` and use `open()` from `lib.js`. The options an
 | sleep-hold | rule R6: a week of short sleep or 2 weeks of raised stress holds the load |
 | pain-actions | rule R11: pain 3 to 5 offers a lower load, 6+ stops the lift and offers a swap |
 | feel-ill | rule R10: "I feel ill" on Today, effort cap or pause, steps back in, ill days leave the baselines |
+| language-safety | app text audit 22 Dec: no "missed" wording, no health words in issue hints, no lifespan claim, no body comments in goal lines, Recovery trends card, calm mode hides a weigh-in mission |
 | childrens-code | ICO Children's code, high privacy by default: no coach role or public clips under 18, no name in a teen's shared session link; a clip the demo library refused does not stay public |
 | gyms-tab | gyms kept in a Gyms tab of the sheet, Me > Gyms, location turned on again after a no |
 | xlsx-history | Excel files: Me › Import reads .xlsx tabs (dates, shared text, a title row above the headers); the setup picker can select every type Google Sheets imports and has an Upload tab |
@@ -69,6 +70,8 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | phone-layout-switch | D0 option A: on a PC, Me > Look and feel > "Layout on this computer" keeps the phone layout (kept on that computer only, survives a reload); no row on a phone |
 | setup-steps | D27 = L2: the sheet setup wait lists the real steps (current one spins, finished ones ticked, real % on the plan step); updates in place; an error shows Try again |
 | review-auto-apply | D20: a Sunday review not done by 04:00 on the first day of the next block week gets the suggestions for groups with no decision; once; decisions kept; untrained weeks skipped; the review says so |
+| review-deload-week | the review of a deload week (sheet "Deload week", an accepted R7 week, or a group set to DELOAD): HOLD, never a second DELOAD; CUT only for joint pain 6+ (Recovery 23.1) |
+| soreness-rir | Recovery 24 Soreness row: soreness 4+ today = 3 reps in reserve on Train for that muscle, matching the Today card |
 | meet-links | D34: SBD links to the British Powerlifting, BDFPA and IPF calendars (new tab, no referrer) while no meet is set; a typed meet keeps date, name and federation; card shows name · federation and the countdown; empty federation removed |
 | d36-review-web | D36: PC Today on a rest day: greeting headline above the practice card, privacy note at the bottom, review card beside the plan card with Continue in its header, logo in the side bar; phone unchanged |
 | d37-review-cards | D37: the 14 review cards (RI1-RI14) under the Sunday review from real data: numbers, saved reason for an open day and focus, focus on Today, month review on the last Sunday, PC 2 columns, no-data lines |
@@ -76,7 +79,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | strength-d16 | D16: Strength page with plateau finder, records calendar, forecast, lifetime totals, variants and gyms, anchor lifts from the log, competition place; phone tabs Lifts / Records / Compete / Totals; web shows every card |
 | exercise-page | D23 = DE3: exercise page at #plan/ex from the history sheet: key numbers, estimated max by week with sets, rep maxes, history, muscles, setup, swaps; web 2 columns |
 | review-day-card | D19 = DVD phone: Sunday review card on Today (6 steps, progress, next step), Continue full width at the bottom; opened steps count as done (gl.rvsteps) |
-| body-charts | D18 = DY1-DY6: Body charts in own SVG (weigh-in calendar, load vs HRV, sleep vs HRV, food vs target, tape change, goal band on the weight chart); hidden with no data; Health trends sleep average fixed (was NaN) |
+| body-charts | D18 = DY1-DY6: Body charts in own SVG (weigh-in calendar, load vs HRV, sleep vs HRV, food vs target, tape change, goal band on the weight chart); hidden with no data; Recovery trends (was Health trends) sleep average fixed (was NaN) |
 | credit-update | EQ1: catalogue credits follow the encyclopedia (EQ2-EQ4, EQ6), Kyle's Library names find their catalogue entry, once-per-sheet Library credit update |
 | eq5-muscles | EQ5: lower back, neck, hip flexors, shins and soleus as muscles (Library AH:AL, Weekly Review BQ:BU), catalogue split of the calves |
 | ob-pc-setup | D43 (1.196.0): PC setup in 10 pages with every phone question (5 genders + standards, guardian tick under 18, full muscle order by drag or arrows, days count first, own plan, gym name + Find it, coaches page, this-computer page with the browser's own install steps), Today preview uses nutriPlan, finish saves like the phone; phone unchanged |
