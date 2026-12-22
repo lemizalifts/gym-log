@@ -2730,7 +2730,7 @@ async function loadSettingsTab() {
   if (Object.keys(t).some(k => !seen.has(k))) up = true;
   if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); render(); }
   if (up) setSync(true);
-  rvAuto();
+  rvAuto(); fixSessCols();
 }
 function setSyncSoon() { if (setTab === undefined || !featOn("settingsSync")) return; clearTimeout(setSyncT); setSyncT = setTimeout(setSync, 1500); }
 async function setSync(force) {
@@ -7581,13 +7581,19 @@ async function obFinish(quick) {
 }
 /* Hunt 22 Dec: before dayOff(), a session's enjoyment, end time and minutes (Daily BN:BP) went to the row of day DAYI of the
    block week, not to the session's own day. Once per sheet, for their own days, move each value to the session's day.
-   Every old value is read before any write, because one session's old row can be another session's new row. */
+   Every old value is read before any write, because one session's old row can be another session's new row.
+   Safe to run twice: the flag follows the sheet (App settings), so the move waits until that tab has been read, and a
+   value never lands on a row that already holds a session time unless that row's own value moves on in the same pass. */
 function fixSessCols() {
-  if (settings.sessColFix || !start || !D || !D.daily || ob || !ls.get("gl.onboarded")) return;
+  if (settings.sessColFix || !start || !D || !D.daily || ob || !ls.get("gl.onboarded") || CV()) return;
+  if (featOn("settingsSync") && (setTab === undefined || setTabFail)) return;   // a second phone: read the sheet's flag first
   const C = ["BN", "BO", "BP"].map(colIdx), mv = [], at = new Map();
   for (let w = 1; w <= (maxWeek() || 0); w++) for (const d of ["D1", "D2", "D3", "D4", "D5", "D6"]) {
     if (!dayRows(w, d).length) continue; const a = (w - 1) * 7 + 4 + DAYI[d], b = sessIdx(w, d); if (a === b) continue;
     const v = C.map(c => String((D.daily[a] || [])[c] ?? "")); if (v.some(Boolean)) mv.push([a, b, v]); }
+  const full = i => C.some(c => String((D.daily[i] || [])[c] ?? "") !== "");
+  for (;;) {   // drop a move onto a filled row that is not itself moving, until none is left
+    const src = new Set(mv.map(m => m[0])), bad = mv.findIndex(([, b]) => full(b) && !src.has(b)); if (bad < 0) break; mv.splice(bad, 1); }
   if (mv.length) { mv.forEach(([a]) => at.set(a, ["", "", ""])); mv.forEach(([, b, v]) => at.set(b, v));
     const put = [], g = s => !!(ls.get(s, {}) || {})[settings.sheetId];
     at.forEach((v, i) => { if (i < 0 || i >= D.daily.length) return; const row = D.daily[i] || (D.daily[i] = []); while (row.length <= C[2]) row.push(""); C.forEach((c, k) => { row[c] = v[k]; });

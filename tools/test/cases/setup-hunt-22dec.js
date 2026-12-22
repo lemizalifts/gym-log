@@ -62,11 +62,17 @@ const fresh = o => open(Object.assign({ now: "2026-12-22T08:00:00", token: true,
     const csv = await h.ev("setsCsv().split('\\n').filter(l => / D2,/.test(l))[0] || ''"); check("the export dates Fri's sets 2026-12-25", /^2026-12-25/.test(csv), csv);
     check("a new person needs no move of old session times", await h.ev("settings.sessColFix === 1"));
     // a friend set up before this fix: enjoyment, end time and minutes of D2 (Fri) and D3 (Mon) sit on the old rows (Thu, Fri)
-    await h.ev(`(() => { delete settings.sessColFix; const C = ["BN", "BO", "BP"].map(colIdx), put = (i, v) => { const r = D.daily[i] || (D.daily[i] = []); while (r.length <= C[2]) r.push(""); C.forEach((c, k) => { r[c] = v[k]; }); };
+    await h.ev(`(() => { setTab = undefined; setTabFail = 1; delete settings.sessColFix; const C = ["BN", "BO", "BP"].map(colIdx), put = (i, v) => { const r = D.daily[i] || (D.daily[i] = []); while (r.length <= C[2]) r.push(""); C.forEach((c, k) => { r[c] = v[k]; }); };
       put(4 + 1, ["4", "18:40", "52"]); put(4 + 2, ["5", "19:45", "61"]); fixSessCols(); return 1; })()`);
+    check("the move waits while the sheet's settings tab is not read yet", await h.ev(`!settings.sessColFix && String(D.daily[5][colIdx("BO")]) === "18:40"`));
+    await h.ev(`(() => { setTab = true; setTabFail = 0; fixSessCols(); return 1; })()`);
     const mv = await h.ev(`["D2", "D3"].map(d => ({ d, end: lastSetOf(1, d), mins: sessMinOf(1, d) }))`);
     check("old session times move to their own day: Fri 18:40 52 min, Mon 19:45 61 min", mv[0].end === "18:40" && mv[0].mins === "52" && mv[1].end === "19:45" && mv[1].mins === "61", mv);
     check("Thu's row no longer holds Fri's session time", await h.ev(`String(D.daily[5][colIdx("BO")] || "") === ""`));
+    // a second phone whose flag did not arrive runs the move again: nothing moves a second time (verifier, 22 Dec 01:58)
+    await h.ev(`(() => { delete settings.sessColFix; fixSessCols(); return 1; })()`);
+    const mv2 = await h.ev(`["D2", "D3"].map(d => ({ d, end: lastSetOf(1, d), mins: sessMinOf(1, d) }))`);
+    check("a second run moves nothing: Fri 18:40 52 min, Mon 19:45 61 min", JSON.stringify(mv2) === JSON.stringify(mv), mv2);
     check("no page errors (6)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); }
   // 7. A value typed on Today is still waiting to save when a sync brings a new Week 1 start. It saves to the row that was
   //    on screen. Before the flush, the reset to today sent it to today's row, or to row 0 while no day was picked.
