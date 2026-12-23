@@ -2617,7 +2617,7 @@ const atOk = (y, t) => { if (y.arch || !(y.week >= 1) || DAYI[y.day] == null || 
 const atMs = y => { const t = y.at ? Date.parse(y.at) : NaN; return isFinite(t) && atOk(y, t) ? t : null; };
 // a logged session whose stamp was thrown out still happened: its planned day stands in for it. Coach hunt 22 Dec: the same for a
 // row with no stamp at all (typed in the sheet, imported, or from before 1.99.0), or 38 days off still added load
-const gapT = y => { const t = atMs(y); return t != null ? t : !y.arch && y.week >= 1 && DAYI[y.day] != null && start && loggedSets(y) ? Math.min(planAt(y), Date.now()) : null; };
+const gapT = y => { const t = atMs(y); return t != null ? t : (y.arch || y.week >= 1) && DAYI[y.day] != null && start && loggedSets(y) ? Math.min(planAt(y), Date.now()) : null; };   // an earlier block with no stamps (year run J6): its planned day too, or a year away gave no gap cut
 const atHour = y => { const m = /T(\d\d):(\d\d)/.exec(y.at || ""); return m ? +m[1] + +m[2] / 60 : null; };
 let gapMemo = null;
 function gapOf(x) {
@@ -2764,6 +2764,47 @@ function heldTag(why) {
   const zz = /sleep/.test(why || "") ? `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="z1" d="M3 13h6l-6 7h6"/><path class="z2" d="M12 7h5l-5 6h5"/><path class="z3" d="M18 2h4l-4 4.500h4"/></svg>` : "";
   return `<i class="heldtag" title="${esc(why || "The coach holds the load")}">${zz}Held</i>`;
 }
+/* Year run J6 (Kyle, morning review MR43, 22 Dec): the first session of a lift in a new block starts from the last block.
+   Was: "find a load" again for every lift, though the card printed "Last block: ...". The start is the best of the lift's
+   last 3 sessions in the newest earlier block (the last one is often the light deload week), at the same load, with the reps
+   that leave this card's reps in reserve (Periodisation Models PZ6: week 1 keeps its RIR). No push in week 1; the gap rule
+   (R12) cuts the load on the card when the muscle was away for 14 days or more. */
+function blockStart(x, lo, hi, t) {
+  if (x.week < 1 || !hrows.length || isDlRow(x) || bwLift(x) || (settings.startW || {})[x.plain] != null) return null;   // a deload week, a bodyweight lift and a start load from the person's own plan file keep their own rules
+  const n = hrows.reduce((a, y) => Math.max(a, y.arch), 0);   // only the block just before this one: an older block is not "last block"
+  const all = hrows.filter(y => y.arch === n && y.plain === x.plain && vk(y) === vk(x) && num(y.load) != null).sort((a, b) => tkey(b) - tkey(a));
+  if (!all.length || painHi(all[0])) return null;   // pain on the last session: the person finds a load that is fine today
+  /* The old block's last week is its deload (planDl) when the session has 75% of the sets or fewer, or only easy sets (3+ in
+     reserve) after a harder session: its light load is not a load cut on purpose, and not the start. A block that stopped early
+     has no deload week. bw = the week number inside the old block (week counts back from this block's start). */
+  const endW = hrows.reduce((a, y) => y.arch === n ? Math.max(a, y.bw) : a, -Infinity), nS = y => y.s.filter(z => repsOf(z) > 0).length, hard = y => y.s.some(z => repsOf(z) > 0 && rirOf(z, t) < 3);
+  const dl = all[1] && all[0].bw === endW && (nS(all[0]) <= nS(all[1]) * 0.75 || (!hard(all[0]) && hard(all[1])));
+  // a load typed wrong (1000 for 100) is not a base: the same test as inside a block (loadTypo), against the nearest other session
+  const typo = (y, i, A) => { const L = num(y.load), o = A[i + 1] || A[i - 1], o2 = A[i + 2]; return !K && !!o && !painHi(y) && loadTypo(L, num(o.load)) && !(A[i + 1] && o2 && !loadTypo(L, num(o2.load))); };
+  const K = assistK(x), ew = w => K ? K - w : w, real = all.filter((y, i, A) => !(dl && i === 0) && !painHi(y) && !typo(y, i, A));
+  const ses = (real.length ? real : all.filter(y => !painHi(y))).slice(0, 3);
+  if (!real.length && ses.some((y, i, A) => typo(y, i, A))) return null;
+  const H = ses.map(y => ({ ...capOf(y, t), y })).filter(h => h.cap > 0 && h.Lw > 0 && ew(h.Lw) > 0);
+  if (!H.length || H.some(h => h.Lw > 2000)) return null;   // a pasted 2147483648 kg is no base for a load
+  // the two coach rules of a normal week hold here too. A load cut by over 10% on purpose is the new start (load jump limit):
+  const eased = H[1] && H[0].y === ses[0] && ew(H[0].Lw) < ew(H[1].Lw) * 0.9 && range(H[0].y.reps)[0] <= range(H[1].y.reps)[0];
+  const best = eased ? H[0] : H.slice().sort((a, b) => b.cap - a.cap)[0];
+  const st = stepFor(x, best.Lw), repsE = E => Math.floor(30 * (best.cap / E - 1) - t + 1e-9);
+  // a failed set: at least 5% under that load, until that load or a heavier one goes up (missOf)
+  let lim = Infinity, up = 0;
+  ses.forEach((y, k) => { const m = missOf(y, k ? 1 : lo, t, ew); if (m && m.e > up) lim = Math.min(lim, Math.max(up, m.e * 0.95)); up = Math.max(up, ...y.s.filter(z => +z.reps > 0).map(z => ew(sLoad(y, z) ?? num(y.load)))); });
+  let E = ew(best.Lw);
+  while (repsE(E) > hi && (!K || E + st <= K)) E += st;   // this block's rep range is lower than the old one: a heavier start
+  // at most 10% or one step over the hardest load that went up last time, unless this block's rep range starts lower
+  const from = Math.max(0, ...H[0].sets.map(z => ew(z.w)));
+  if (from > 0 && lo >= range(H[0].y.reps)[0]) while (E - from > st + 1e-6 && E > from * 1.1 + 1e-6) E -= st;
+  while (repsE(E) < lo && E - st > 0) E -= st;            // or higher: a lighter start
+  const E1 = E; while (E > lim + 1e-6 && E - st > 0) E -= st;
+  const W = K ? Math.round((K - E) * 100) / 100 : lbSnap(x, E, best.Lw), top = topOf(x);
+  if (!K && top != null && W > top) return null;
+  const how = E < E1 ? "5% or more under the load of a failed set" : W === best.Lw ? "same load" : (K ? W < best.Lw : W > best.Lw) ? (K ? "less help" : "a heavier load") + " for this rep range" : (K ? "more help" : "a lighter load") + " for this rep range";
+  return { load: W, reps: Math.max(lo, Math.min(hi, repsE(E))), t, why: "Start from your last block · " + how, start: true };
+}
 /* Own targets for later sets (Kyle's card, 22 Dec: "Merge, start now", so it is not frozen per block: COACH_V stays 1).
    A lifter loses reps from set to set: 10, 8, 7 at one load is normal
    (Hypertrophy 6.2), and with enough rest a set loses 1 to 2 reps at the same reserve (Hypertrophy 1.8).
@@ -2797,7 +2838,7 @@ function coach(x) {
   /* Recovery 23.1: a deload session is left out of every baseline, and the first session after it repeats the loads from before
      it: no added load. Before, the easy deload sets read as "more in the tank" or as an off day. */
   let p = full[0] || p0; const back = !!p0 && !isDlRow(x) && isDlRow(p0);
-  if (!p) return { none: true, reps: lo, hi, t };
+  if (!p) return blockStart(x, lo, hi, t) || { none: true, reps: lo, hi, t };
   // not a typo: a load back near the one two sessions ago (the typo was the session before), a session with pain 3+ (a lighter
   // load is the pain rule's own advice), or a jump from the lighter intro week
   const ses = full, typo = !assistK(x) && ses.length >= 2 && ses[1].week >= 1 && !painHi(ses[0]) && loadTypo(num(ses[0].load), num(ses[1].load))
@@ -2943,7 +2984,7 @@ let evbT = null;
 function evKey(co, x) {
   if (!co) return ""; if (co.none) return "1.3";
   const w = String(co.why || "");
-  if (x && isDlRow(x) || /^Deload|the deload week|a deload week/.test(w) || /last trained \d+ days ago/.test(w)) return "7.2";
+  if (x && isDlRow(x) || /^Deload|the deload week|a deload week/.test(w) || /last trained \d+ days ago/.test(w) || co.start) return "7.2";
   if (co.top) return "1.4";
   if (/^Pain/.test(w)) return "6.5";
   if (/gave out last time/.test(w)) return "2.1";
@@ -3728,7 +3769,7 @@ function card(x, i) {
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta${/last set/.test(rirTxt(x.rir)) ? " long" : ""}"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(rirTxt(x.rir))}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="pr"><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "Modifiers"} for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : `<span aria-hidden="true" style="margin-right:.3em">＋</span>Modifiers`}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div>
-  ${lastNote(x)}${lastVoice(x)}${ttStep(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${esc(String(x.rir).replace(/, last set F$/, ""))}${sw0 ? `. Your plan file says ${esc(fmtKg(sw0))} kg` : ""} ${evChip(co, x)}` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${repsTxt(tg.slice(0, x.sets || 1))} · RIR ${fmtRir(co.t)}</span>${evChip(co, x)}<span class="why">${esc(co.why)}</span>${topLine(x, co)}${ntLine(x)}`}<div class="cprev"><div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) ? "" : "No previous session yet")(prevDone(x)))}</div>${wuLine(x, num(loadVal))}</div></div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
+  ${lastNote(x)}${lastVoice(x)}${ttStep(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${esc(String(x.rir).replace(/, last set F$/, ""))}${sw0 ? `. Your plan file says ${esc(fmtKg(sw0))} kg` : ""} ${evChip(co, x)}` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${repsTxt(tg.slice(0, x.sets || 1))} · RIR ${fmtRir(co.t)}</span>${evChip(co, x)}<span class="why">${esc(co.why)}</span>${topLine(x, co)}${ntLine(x)}`}<div class="cprev"><div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) || !co.none ? "" : "No previous session yet")(prevDone(x)))}</div>${wuLine(x, num(loadVal))}</div></div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
   ${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
     const tog = eqBox(x);
