@@ -68,7 +68,8 @@ exports.open = async (opt = {}) => {
     if (p === "/index.html" && !opt.csp) body = Buffer.from(body.toString().replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"));
     route.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body });
   });
-  const items = Object.assign({ "gl.cache": D, "gl.settings": Object.assign({ sheetId: "x", sheetMode: "linked", sound: false, haptics: false, ageOk: { band: "adult", guardian: false, at: "2026-12-18" } }, opt.settings || {}), "gl.onboarded": true, "gl.dobAsked": 1, "gl.guides": { today: 1, train: 1, "plan/week": 1, "plan/program": 1, "plan/machines": 1, "plan/cardio": 1, "plan/build": 1, "progress/overview": 1, "progress/strength": 1, "progress/pl": 1, "progress/body": 1, "progress/review": 1, me: 1 }, "gl.migW5": { x: 1 }, "gl.migVW": { x: 1 }, "gl.migCred1": { x: 1 }, "gl.migCred2": { x: 1 }, "gl.eq5cols": { x: 1 } }, opt.ls || {});
+  const GUIDES_SEEN = { today: 1, train: 1, "plan/week": 1, "plan/program": 1, "plan/machines": 1, "plan/cardio": 1, "plan/build": 1, "progress/overview": 1, "progress/strength": 1, "progress/pl": 1, "progress/body": 1, "progress/review": 1, me: 1 };   // every guide seen, on the phone and in its synced settings (as on a phone that has synced), so no guide opens over a test and no first upload of the list waits in the queue. A test that sets gl.guides itself gets no synced list
+  const items = Object.assign({ "gl.cache": D, "gl.settings": Object.assign({ sheetId: "x", sheetMode: "linked", sound: false, haptics: false, ageOk: { band: "adult", guardian: false, at: "2026-12-18" } }, opt.ls && "gl.guides" in opt.ls ? {} : { guides: GUIDES_SEEN }, opt.settings || {}), "gl.onboarded": true, "gl.dobAsked": 1, "gl.guides": GUIDES_SEEN, "gl.migW5": { x: 1 }, "gl.migVW": { x: 1 }, "gl.migCred1": { x: 1 }, "gl.migCred2": { x: 1 }, "gl.eq5cols": { x: 1 } }, opt.ls || {});
   if (opt.token) { items["gl.auth"] = { token: "t", exp: 4102444800000 }; items["gl.signedIn"] = true; }
   await page.addInitScript(o => { if (!sessionStorage.getItem("seeded")) { for (const k in o) localStorage.setItem(k, JSON.stringify(o[k])); sessionStorage.setItem("seeded", "1"); } }, items);
   if (opt.route) await opt.route(page, ctx);
@@ -79,6 +80,19 @@ exports.open = async (opt = {}) => {
 };
 /* Wait until an app expression is true, 20 s at most; the check after it decides. A fixed wait fails on a slow machine. */
 exports.until = async (h, expr, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await h.ev("!!(" + expr + ")")) return true; await h.page.waitForTimeout(50); } return false; };
+/* settle(page, sel): waits until the parts matched by sel stop moving, then returns true (false after ms).
+   A fixed wait is too short when CI is loaded: the browser gets little time, so a page slide-in or a row's entrance is
+   still running when the test measures (layout-fit.js read 29 px high Plan rows this way on 22 Dec). "Stopped" = the same
+   boxes and scroll place in 3 reads 60 ms apart, and no animation that ends still running (endless ones, like the glow
+   on today's row, do not count). A test still judges the settled page by its own rule, so this hides no fault. */
+exports.settle = async (page, sel = "#view", ms = 8000) => { const end = Date.now() + ms; let last = null, same = 0;
+  while (Date.now() < end) {
+    const sig = await page.evaluate(sel => { const run = document.getAnimations().filter(a => a.playState === "running" && a.effect && isFinite(a.effect.getComputedTiming().endTime)).length;
+      return run + "|" + Math.round(scrollX) + "," + Math.round(scrollY) + "|" + [...document.querySelectorAll(sel)].map(e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round).join(); }).join(";"); }, sel).catch(() => null);
+    if (sig !== null && sig === last && sig.startsWith("0|")) { if (++same >= 2) return true; } else same = 0;
+    last = sig; await page.waitForTimeout(60); }
+  console.log("NOTE settle: \"" + sel + "\" was still moving after " + ms + " ms; measured as it was");
+  return false; };
 exports.check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); if (!ok) process.exitCode = 1; };
 /* Log a set on the Train card of rows[i] by script. Use this, not a mouse click: the header and tab bar cover part of the card. */
 exports.logSet = (h, i, k, reps, rir, load) => h.page.evaluate(([i, k, reps, rir, load]) => {

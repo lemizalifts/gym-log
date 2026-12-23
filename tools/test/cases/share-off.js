@@ -53,10 +53,21 @@ const REPO = path.resolve(__dirname, '..', '..', '..'), rd = f => fs.readFileSyn
   check('file: Alex\'s rows copied into another file do not open', await pull(moved, A.pub, read(A.file)) === null);
 
   // ---- what travels ----
-  const plain = JSON.stringify(got.items[0]), raw = drive[A.file];
-  check('allow-list: body weight, sleep, soreness, note, gym, place, own lift name never travel', !/bodyWeight|81\.2|sleep|quads|ill|Iron|Leeds|53\.8|secret/i.test(plain), plain);
+  /* Two reads below used to fail by chance (1 run in 300 on 22 Dec). An item's id is 8 random characters and the file is
+     random-looking encrypted text, so "ill", "Alex" or "Beth" can turn up in them with no leak.
+     Id: the same session is posted 3 more times. Every id is new each time, so a word that is in all 4 ids was put there.
+     File: it is written 10 times, each save encrypted afresh. A name in 3 or more copies is a leak (chance: about 1 run in
+     300,000; a leak in half of the saves is caught 19 runs in 20). 102.5, the lift name and the friend key cannot turn up
+     by chance (a dot, spaces, 87 characters), so one copy with one of them fails, as before. */
+  const WORDS = /bodyWeight|81\.2|sleep|quads|ill|Iron|Leeds|53\.8|secret/i, rich = { bodyWeight: 81.2, sleep: 5, sore: 'quads', note: 'felt ill', gym: 'Iron Works Leeds', lat: 53.8 };
+  const I0 = await mk('sids'); I0.full = true; for (let n = 0; n < 3; n++) FS.post(I0, sess('2026-12-2' + n, rich), T);
+  const sids = [got.items[0].id, ...I0.items.map(x => x.id)], plain = JSON.stringify({ ...got.items[0], id: '' });
+  check('allow-list: the id of a shared session is 8 random characters, a new one each time, with no word in all of them', sids.length === 4 && new Set(sids).size === 4 && sids.every(x => /^[\w-]{8}$/.test(x)) && !sids.every(x => WORDS.test(x)), sids);
+  const raws = [drive[A.file]]; while (raws.length < 10) raws.push(FS.toCsv(await FS.fileRows(A, T)));
+  const some = f => raws.some(f), often = re => raws.filter(r => re.test(r.replace(A.pub, ''))).length >= 3;
+  check('allow-list: body weight, sleep, soreness, note, gym, place, own lift name never travel', !WORDS.test(plain), plain);
   check('allow-list: a lift outside the catalogue travels with no name', got.items[0].ex[2][0] === '');
-  check('file: Google holds no name, lift, number or friend key', !raw.replace(A.pub, '').includes(L1) && !/102\.5|Alex|Beth/.test(raw) && !raw.includes(B.pub));
+  check('file: Google holds no name, lift, number or friend key', new Set(raws).size === 10 && !some(r => r.replace(A.pub, '').includes(L1)) && !some(r => /102\.5/.test(r)) && !often(/Alex/) && !often(/Beth/) && !some(r => r.includes(B.pub)), raws.map(r => (r.match(/102\.5|Alex|Beth/g) || []).join()));
   const C0 = await mk('bests'); FS.post(C0, sess(T), T);
   check('FS3: bests only by default, with no sets, reps or load', C0.items[0].ex.length === 2 && C0.items[0].ex.every(e => e[1] === 0 && e[2] === 0 && e[3] === 0 && e[4] === 1), C0.items[0]);
   FS.post(C0, { date: T, kind: 'lift', lifts: [{ name: L1, sets: 3, reps: 5, kg: 50 }] }, T);
