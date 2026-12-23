@@ -58,6 +58,9 @@ const BAD = /period|cycle phase|pregnan|postpartum|contracep|ovulat|midwife|\bGP
   // adjV 2 = a change made with the − and + buttons on the formula of now, as a tap sets it
   a = await h.ev(`(() => { settings.kcalAdj = 200; settings.adjV = 2; const n = nutriPlan(); settings.kcalAdj = 0; const m = nutriPlan(); return [n.kcal, m.kcal, n.adj]; })()`);
   check("W8: own calorie changes (+200 kcal) still count while on", a[2] === 0 && a[0] - a[1] >= 190 && a[0] - a[1] <= 210, a);
+  // the same change from before the new formula has no adjV; 2640 and 2240 are the targets of 1.295.0 for this person
+  a = await h.ev(`(() => { const keep = [settings.kcalAdj, settings.adjV]; delete settings.adjV; const t = k => { settings.kcalAdj = k; return nutriPlan().kcal; }; const r = [t(200), t(-200)]; [settings.kcalAdj, settings.adjV] = keep; return r; })()`);
+  check("W8: an own change from before the new formula (+200, -200 kcal) keeps its target while on", Math.abs(a[0] - 2640) <= 10 && Math.abs(a[1] - 2240) <= 10, a);
   a = await h.ev(`(() => { week = 2; day = ${X}.day; applyMode(); return dayRows(2, day).map(x => x.rir).filter(r => /F/.test(r) || rirT(r) < 1); })()`);
   check("W8: no set is planned to failure while on", !a.length, a);
   // every lift in the plan: no target above last time
