@@ -1,1 +1,0 @@
-A fast double tap on Save in Measurements no longer closes the page over a reading that needs a correction.
