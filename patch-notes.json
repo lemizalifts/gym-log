@@ -1,4 +1,5 @@
 [
+  ["1.291.1", "2026-12-23", "A session you start after midnight stays on its own day."],
   ["1.290.1", "2026-12-23", "Week 1 of a new block now starts each known lift from the load of your last block."],
   ["1.290.0", "2026-12-23", "On Train, sets, reps, RIR and rest are under the exercise name, and the setup tools are under the sets, so you can start a set with less scrolling."],
   ["1.290.0", "2026-12-23", "Scale Scout now asks for 4 weigh-ins a week, and badges count only the sets in your plan."],
