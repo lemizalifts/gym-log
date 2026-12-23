@@ -8,7 +8,9 @@ const SHELL = ["./", "./index.html", "./app.css", "./desktop.css", "./app.js", "
 // working version stays, instead of a copy made of login pages.
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => fetch(new Request(u, { cache: "reload" }))
   .then(r => ours(new URL(u, location.href), r).then(ok => { if (!ok) throw new Error("not an app file: " + u); return c.put(u, r); }))))).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+// Only this app's own old copies go (every version named its copy gymnut-v<number>): another app on the same site
+// (lemizalifts.github.io/<other app>/) shares this cache storage and must keep its offline copy.
+self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && /^gymnut-v\d+$/.test(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 // SC1: on weak signal a request can hang for a long time before it fails. After 2.5 seconds the phone's copy is used;
 // the network request goes on in the background and updates the copy for the next open.
 // After one time-out the line counts as slow for 30 seconds: the next files come from the copy at once,

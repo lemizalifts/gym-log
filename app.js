@@ -6542,7 +6542,7 @@ document.addEventListener("click", async ev => {
   if (act === "intro") { showOnboarding(); return; }
   if (act === "update") {
     b.textContent = "…";
-    try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (_) {}
+    try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); const ks = await caches.keys(); await Promise.all(ks.filter(k => /^gymnut-v\d+$/.test(k)).map(k => caches.delete(k))); } catch (_) {}
     location.reload(); return;
   }
   if (act === "signoutall") { signOutAll(); return; }
