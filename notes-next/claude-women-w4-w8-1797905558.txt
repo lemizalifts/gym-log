@@ -1,1 +1,0 @@
-A Hold progress switch in Plan keeps your loads, reps and sets where they are for as long as you want, and a load jump of more than 10% now waits until you reach 4 reps above your range.
