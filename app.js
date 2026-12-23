@@ -7073,7 +7073,7 @@ function swSays(a, b, c, y) {
 /* Today: the Swap button in the plan card (SD3 A). swPicks = the sessions of this week that can be today's, each with the week text after the
    swap. An earlier session with no sets is in the list as "Open from Mon". */
 const swOff = p => !!(p && p.code && swCan(p.week) && !swHas(p.week, p.code));   // today's session can be skipped
-const swWait = p => { const l = swPicks().filter(([c]) => p.week && waits(p.week, c)); return l.length && !(p.code && swHas(p.week, p.code)) ? `<div class="ready swwait"><b>${esc(swNm(l[0][0]))}</b> waits for a day${l.length > 1 ? ` (${l.length - 1} more in Swap)` : ""}. <button type="button" class="linkbtn" data-act="swnow" data-c="${l[0][0]}">Do it today</button></div>` : ""; };
+const swWait = p => { const l = swPicks().filter(([c]) => p.week && waits(p.week, c)); return l.length && !(p.code && swHas(p.week, p.code)) ? `<div class="ready swwait"><b>${esc(swNm(l[0][0]))}</b> waits${l.length > 1 ? ` (${l.length - 1} more in Swap)` : ""}. <button type="button" class="linkbtn" data-act="swnow" data-c="${l[0][0]}">Do it today</button></div>` : ""; };
 const SW_ICO = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>`;
 function swPicks() {
   const p = planFor(today0()), w = p && p.week; if (!swCan(w)) return [];
