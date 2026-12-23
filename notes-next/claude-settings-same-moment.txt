@@ -1,1 +1,0 @@
-Two phones that save a setting in the same moment no longer undo each other's change.

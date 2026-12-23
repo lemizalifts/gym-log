@@ -1,1 +1,0 @@
-The round timer and hold timer screens now close after Save session, Do not save or End, so the app takes taps again.

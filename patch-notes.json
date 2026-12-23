@@ -1,4 +1,7 @@
 [
+  ["1.289.1", "2026-12-23", "A setting changed with no signal is no longer lost if you close the app before the signal is back."],
+  ["1.289.1", "2026-12-23", "Two phones that save a setting in the same moment no longer undo each other's change."],
+  ["1.289.1", "2026-12-23", "The round timer and hold timer screens now close after Save session, Do not save or End, so the app takes taps again."],
   ["1.289.0", "2026-12-22", "The Sunday review lets you plan next week's session times and add them to your phone calendar, and shows patterns from your own record."],
   ["1.289.0", "2026-12-22", "Today's boxes read 2,500 as 2500, refuse typing mistakes, keep a number typed just before you switch day or close the app, and ignore a double tap."],
   ["1.289.0", "2026-12-22", "A second device (such as Safari after the Home Screen app) now shows a finished session as finished and does not show every guide again."],
