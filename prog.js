@@ -7,7 +7,7 @@
 window.GN_PROG_V = "1.296.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PROG = G => {
 "use strict";
-const { BENCH_TNG, COMP_LV, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, heldDay, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit } = G;
+const { BENCH_TNG, COMP_LV, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, heldDay, offWhy, skipped, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit } = G;
 /* ===== D37 (Kyle 18 Dec 23:12: D30 v2 "Yes, build all 14"): 14 review cards under the Sunday review, phone and PC, from real data.
    RI1 week report, RI2 next week's loads (coach()), RI3 recovery trend (own normal = baseStat band), RI4 food week, RI5 planned
    sessions done (reason kept in settings.rvMiss; never a count of misses), RI6 pain check (log pain flags + Worst joint pain), RI7 deload check (the R7 signs, not a
@@ -33,7 +33,7 @@ const riRing = (p, t, s) => `<div class="riring"><svg viewBox="0 0 64 64" aria-h
 const riKpi = list => `<div class="rikpi">${list.map(([a, b, c, cl]) => `<div><span>${a}</span><b>${b}</b>${c ? `<i class="${cl || ""}">${c}</i>` : ""}</div>`).join("")}</div>`;
 const RI_DAYS = ["D1", "D2", "D3", "D4", "D5", "D6"];
 function riWeekStats(w) {
-  const ds = RI_DAYS.filter(d => dayRows(w, d).length), wr = G.rows.filter(x => x.week === w), per = [0, 0, 0, 0, 0, 0, 0];
+  const ds = RI_DAYS.filter(d => dayRows(w, d).length && !skipped(w, d)), wr = G.rows.filter(x => x.week === w), per = [0, 0, 0, 0, 0, 0, 0];
   ds.forEach(d => { per[dayOff(d, w)] += dayRows(w, d).reduce((a, x) => a + (num(x.hard) || 0), 0); });
   return { n: ds.length, done: ds.filter(d => dayRows(w, d).some(loggedSets)).length, hard: wr.reduce((a, x) => a + (num(x.hard) || 0), 0), pr: wr.filter(x => loggedSets(x) && isPR(x)).length, per, bw: num(rv(w, RV.bw)) };
 }
@@ -96,8 +96,8 @@ function riCards(w) {
   // done, never a count of misses and never the word "missed". An open past day keeps its reason chips (they feed A7); "Not well" and
   // an I feel ill day leave the target, as in the weeks-on-target run. No red: an open day is a plain dashed outline.
   safe(5, () => { const why = settings.rvMiss || {}, any = G.rows.some(x => x.week >= 1 && loggedSets(x)), planned = RI_DAYS.filter(d => dayRows(w, d).length);
-    const isDone = d => dayRows(w, d).some(loggedSets), open = !any ? [] : planned.filter(d => past(dayOff(d, w)) && dayIs(dayOff(d, w)) < t0 && !isDone(d) && !isDl(w) && !heldDay(dayIs(dayOff(d, w))));
-    const off = d => !isDone(d) && (why[w + "|" + d] === "ill" || illDay(dayIs(dayOff(d, w))) || heldDay(dayIs(dayOff(d, w)))), n = planned.filter(d => !off(d)).length, done = planned.filter(isDone).length;
+    const isDone = d => dayRows(w, d).some(loggedSets), open = !any ? [] : planned.filter(d => past(dayOff(d, w)) && dayIs(dayOff(d, w)) < t0 && !isDone(d) && !isDl(w) && !heldDay(dayIs(dayOff(d, w))) && !skipped(w, d));
+    const off = d => !isDone(d) && (offWhy(w, d) || illDay(dayIs(dayOff(d, w))) || heldDay(dayIs(dayOff(d, w)))), n = planned.filter(d => !off(d)).length, done = planned.filter(isDone).length;
     const st = k => { const d = RI_DAYS.find(z => dayOff(z, w) === k); if (!d || !dayRows(w, d).length) return "rest"; if (isDone(d)) return "done"; return open.includes(d) ? "open" : ""; };
     const strip = `<div class="riweek">${RI_WD.map((nm, k) => `<span class="${st(k)}">${nm}</span>`).join("")}</div>`;
     const head = !any ? "Your planned sessions show here once you log the first one." : `${done} of ${n} planned ${n === 1 ? "session" : "sessions"} done this week.`;
@@ -199,7 +199,7 @@ function attAct(act, ds) { if (attTap[0] === act && Date.now() - attTap[1] < 450
   if (act === "attkeep") settings.attKeep = ds.v === "1";
   if (act === "attcope") { const c = settings.attCope = Object.assign({}, settings.attCope); if (c[ds.v]) delete c[ds.v]; else c[ds.v] = 1; }
   if (act === "attics" && !u18()) { const e = v => String(v).replace(/[\\;,]/g, m => "\\" + m).replace(/\r\n|\r|\n/g, "\\n"), L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Gym Nut//EN"], stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
-    for (const [d, v] of Object.entries(P[w] || {})) { if (!v || !/^\d\d:\d\d$/.test(v.t || "") || !dayRows(w, d).length) continue; const st = isoDay(dateForIndex(riI0(w) + dayOff(d, w))).replace(/-/g, "") + "T" + v.t.replace(":", "") + "00", nm = String(G.sessNames[d] || d).split(" - ")[0], g = gyms().find(x => x.id === v.g);
+    for (const [d, v] of Object.entries(P[w] || {})) { if (!v || !/^\d\d:\d\d$/.test(v.t || "") || !dayRows(w, d).length || skipped(w, d)) continue; const st = isoDay(dateForIndex(riI0(w) + dayOff(d, w))).replace(/-/g, "") + "T" + v.t.replace(":", "") + "00", nm = String(G.sessNames[d] || d).split(" - ")[0], g = gyms().find(x => x.id === v.g);
       L.push("BEGIN:VEVENT", "UID:gn-" + w + "-" + d + "-" + st + "@gymnut", "DTSTAMP:" + stamp, "DTSTART:" + st, "DURATION:PT1H", "SUMMARY:" + e("Gym Nut: " + nm), ...(g ? ["LOCATION:" + e(g.name)] : []), "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + e(nm + " in 30 minutes. 25 minutes counts."), "TRIGGER:-PT30M", "END:VALARM", "END:VEVENT"); }
     L.push("END:VCALENDAR"); const f = document.createElement("a"); f.href = URL.createObjectURL(new Blob([L.join("\r\n") + "\r\n"], { type: "text/calendar" })); f.download = "gym-nut-week-" + w + ".ics"; document.body.append(f); f.click(); f.remove(); return; }
   saveSettings(); render(); attTap[1] = Date.now(); }   // the double-tap time starts after the redraw, which can take longer than 450 ms on a slow phone
