@@ -25,6 +25,7 @@ const on = h => h.page.evaluate(() => { const e = document.querySelector('#onboa
     await h.ev('settings.ageOk = { band: "adult", guardian: false, at: "2026-12-18" }; ageGate(); 1');
     cut = false; await h.page.click('#banner [data-act=intro]'); await until(h, 'ob && document.querySelector("#onboard button")');
     check(`${w}, signal back: Try again opens setup, no reload`, await on(h));
+    check(`${w}, signal back: the message goes away`, !(await h.page.innerText('#banner')).trim());
     check(`${w}: no page error`, !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
   }
 })().catch(e => { console.error(e); process.exit(1); });
