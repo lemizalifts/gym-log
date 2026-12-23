@@ -115,6 +115,7 @@ async function run({ seed, steps, profile, vp, replay, upto }) {
       case "pocket": { a.x = a.x ?? Math.floor(R() * W); a.y = a.y ?? Math.floor(R() * H); await tap(a.x, a.y); break; }
       case "type": { const f = await fields(); if (!f.length) return; const t = a.sig ? (f.find(e => e.sig === a.sig) || f[0]) : pick(f); a.sig = t.sig;
         if (a.v == null) { const r = R(); a.v = r < 0.03 ? BIG(1000000) : r < 0.08 ? BIG(100000) : r < 0.2 ? pick(HOSTILE) + pick(HOSTILE) : pick(HOSTILE); a.enter = R() < 0.3; a.blur = R() < 0.5; }
+        { const big = /^BIG:(\d+)$/.exec(a.v); if (big) a.v = BIG(+big[1]); }   // a replay types the big text again, not its saved short form "BIG:<n>"
         if (!isBigTyped(a.v)) typed.add(a.v.trim());
         await p.evaluate(([i, v]) => { const el = document.querySelector(`[data-mk="${i}"]`); if (!el) return; el.scrollIntoView({ block: "center" }); el.focus();
           if (el.isContentEditable) el.textContent = v; else { const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, "value").set.call(el, v); }

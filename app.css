@@ -85,9 +85,9 @@ details.cue{margin-top:8px;font-size:14px;color:var(--mut)}details.cue summary{c
 
 /* logger */
 .load{display:flex;align-items:center;gap:8px;margin:14px 0 8px}
-.load label{font-weight:600;font-size:14px;width:62px}
+.load .lbx>label{font-weight:600;font-size:14px;width:62px}
 .step{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-size:22px;font-weight:600;flex:none}
-.load input{width:110px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:center;font:700 24px "Barlow Condensed",sans-serif}
+.load>input{width:110px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:center;font:700 24px "Barlow Condensed",sans-serif}
 .set{display:grid;grid-template-columns:28px 60px 1fr 52px;gap:4px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .set .n{font:700 20px "Barlow Condensed",sans-serif;color:var(--mut)}
 .set input{height:48px;width:100%;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:center;font:700 24px "Barlow Condensed",sans-serif}
@@ -1149,7 +1149,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .eqbox>summary::after{content:"✎";margin-left:auto;flex:none}
 .eqbox[open]{padding-bottom:10px}
 .eqtags{gap:6px}.eqtags button{height:auto;min-height:34px;padding:5px 10px;font-size:13px;line-height:1.15;white-space:normal}
-.eqbox .vsel{margin-top:10px}.eqbox .vsel select{flex:1;min-width:0}
+.eqbox+.vsel{display:inline-flex;position:relative;z-index:1;margin:-2px 0 -26px;max-width:100%}.eqbox+.vsel::after{content:"▾" / "";position:absolute;right:0;top:3px;font-size:12px;line-height:16px;pointer-events:none}.eqbox+.vsel>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.card .eqbox+.vsel select{field-sizing:content;max-width:10.6em;height:44px;border:0;background:none;box-shadow:none;-webkit-appearance:none;appearance:none;padding:0 14px 22px 0;font-weight:700;font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-overflow:ellipsis}.histm{margin:8px 0}.eqbox .vsel{margin-top:10px}.eqbox .vsel select{flex:1;min-width:0}
 .vnew input{display:block;width:100%;box-sizing:border-box;margin-top:6px}
 .mrow .eqtags{margin:8px 0}
 /* plan editor */
@@ -2005,7 +2005,7 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 .ritab{width:100%;border-collapse:collapse;font-size:14px}.ritab th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;border-bottom:1.5px solid var(--ink);padding:6px 4px}.ritab td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}.ritab td.chg{color:var(--red-t);font-weight:600}
 .rig2{display:grid;grid-template-columns:1fr;gap:10px}html.dsk .rig2{grid-template-columns:1fr 1fr}.ril{font-size:12px}
 .rirings{display:flex;flex-wrap:wrap;gap:18px;margin-bottom:10px}.riring{display:grid;grid-template-columns:64px 1fr;column-gap:10px;align-items:center}.riring svg{grid-row:span 2;width:64px}.riring span{font-size:13px;color:var(--mut)}
-.rimiss{display:grid;gap:8px;margin-bottom:10px}.rimiss span{display:block;font-size:13px;color:var(--mut)}
+.rimiss{display:grid;gap:8px;margin-bottom:10px}.attplan{display:grid;gap:8px}.attrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.attrow b{flex:1 1 140px;min-width:0}.attrow input,.attrow select{font:inherit;font-size:16px;min-height:40px;padding:4px 8px;border:1.5px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);max-width:100%}.attbtns{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0}.attask{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.attcope{display:block;width:100%;text-align:left;margin-top:12px;border:1.5px dashed var(--line);background:none;color:var(--ink);border-radius:8px;padding:10px 12px;font:inherit;font-size:14px}.attcope.on{border-style:solid;border-color:var(--ink);font-weight:700}.attpat{margin:0;padding-left:18px;display:grid;gap:6px}.rimiss span{display:block;font-size:13px;color:var(--mut)}
 .richips{display:flex;flex-wrap:wrap;gap:6px}.richips button{border:1.5px solid var(--ink);background:none;color:var(--ink);border-radius:99px;padding:6px 12px;font:inherit;font-size:14px}.richips button.on{background:color-mix(in srgb,var(--ink) 14%,transparent);border-color:var(--ink);color:var(--ink);font-weight:700}
 .richips.big button{font-size:15px;padding:8px 14px}
 .riweek{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.riweek span{text-align:center;font-size:12px;padding:6px 0;border-radius:4px;border:1.5px solid var(--line)}.riweek .done{background:color-mix(in srgb,var(--ri-ok) 22%,transparent);border-color:var(--ri-ok)}.riweek .open{border-style:dashed;border-color:var(--mut)}.riweek .rest{color:var(--mut)}
@@ -2025,7 +2025,7 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 @media (max-width:340px){.rimsn{grid-template-columns:1fr}}
 .rvfocus{display:flex;gap:12px;align-items:center;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}.rvfocus i{width:48px;height:48px;border-radius:10px}.rvfocus span{display:block;font:700 11px "Space Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .rvfocus b{display:block;font:400 22px/1.05 "Dela Gothic One",sans-serif;text-transform:uppercase;overflow-wrap:anywhere}.rvfocus small,.riprev small{display:block;font-size:13px;color:var(--mut);margin-top:3px}
-.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:nowrap}
+.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:nowrap}.ritab td:nth-child(1),.ritab td:nth-child(4){overflow-wrap:anywhere}@media (max-width:360px){.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:normal}}
 html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:not(.dsk) .ribody,html:not(.dsk) .rigauge svg{max-width:220px;margin:0 auto}
 
 /* Progress 2: records strip */
@@ -2549,6 +2549,7 @@ html.mepg #top h1{font-size:clamp(20px,6vw,24px);line-height:1.05}
 .icbody{-webkit-mask:url(icons/body-type.svg) center/contain no-repeat;mask:url(icons/body-type.svg) center/contain no-repeat}
 /* solid below 26 px: the hold menu (20 px) and the PC type bar (16 px); setup and the Train card keep the detailed one (Kyle DS5 B, DS6 B, 22 Dec) */
 .holdm .icbody,.trsw .icbody{-webkit-mask-image:url(icons/body-solid.svg);mask-image:url(icons/body-solid.svg)}
+.daynav .iconbtn:disabled{opacity:.35;cursor:default;box-shadow:none}
 /* a11y hunt 22 Dec (WCAG 2.4.7): a focus ring on everything Tab reaches. Many buttons use all:unset, which took the
    browser's ring away. html :focus-visible outranks a one-class rule; a page's own :focus-visible rule still wins. */
 html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -2592,3 +2593,28 @@ html:not([data-skin],[data-cv]) .pill.warn{color:light-dark(var(--ink),var(--amb
 html:not([data-skin],[data-cv]) .stars button.on{-webkit-text-stroke:1px light-dark(var(--ink),transparent)}
 html:not([data-skin],[data-cv]) .mo-crown{fill:light-dark(var(--amb),var(--card));stroke:light-dark(var(--ink),var(--amb))}
 html:not([data-skin],[data-cv]) .cvprev i:nth-child(2){color:#121212}
+/* Train card (Kyle 22 Dec, TC3 C): name, plan line, tags, one coach box with last week and warm-up, load, sets; the tools are under the sets */
+.tc .ch>div{flex:1;min-width:0}
+.tc .meta{margin:6px 0 0;gap:2px 12px;font-size:14px}.tc .meta b{font-size:18px}.tc .meta span{white-space:nowrap}.tc .meta .modenote{white-space:normal}
+.tc .meta.long{gap:2px 8px;font-size:13px}.tc .meta.long b{font-size:17px}
+.tc .pr{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px}.tc .cpills,.tc .tags{display:contents}
+.tc .cpill{padding:0 6px;letter-spacing:.04em}
+.tc .coach{margin-top:8px;padding:6px 9px;gap:2px 8px}.tc .coach .cv{margin-right:auto}.tc .coach .evchip{margin:0}.tc .coach .why{flex:1 1 auto}.tc .coach .ntbtn{margin-left:0}
+/* the coach line can hold a target per set ("15, 14, 12"): the reason wraps, so Not today stays on its line */
+@media(min-width:360px){.tc .coach{column-gap:6px}.tc .coach .evchip{padding-left:6px;padding-right:6px;letter-spacing:0}.tc .coach .why{flex:1 1 72px}}
+.tc .cprev{flex-basis:100%;display:flex;flex-wrap:wrap;gap:0 14px;margin-top:2px;padding-top:3px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}.tc .cprev:not(:has(>:not(:empty))){display:none}
+.tc .cprev .last{margin:0;font-size:13px;line-height:1.4}.tc .cprev .wu{margin:0;padding:0;border:0;font-size:13px;line-height:1.4}.tc .cprev .wud[open]{flex-basis:100%}
+.tc .load{flex-wrap:wrap;margin:8px 0 4px;gap:7px}.tc .load.held{margin-top:20px}.tc .plates{margin-top:7px}
+.tc .lbx{flex:1;min-width:0;line-height:1.2}.tc .lbx>label,.tc .lbx .ldlbl{width:auto;text-align:left}.tc .lbx .eqbox.eqset:not([open]){margin-top:1px}.tc .lbx .eqbox.eqset:not([open])>summary{display:block;padding:0}.tc .lbx .eqbox.eqset:not([open])>summary span{white-space:normal;line-height:1.2}.tc .lbx .eqbox.eqset:not([open])>summary::after{margin-left:3px}
+.tc .lbx summary,.tc .coach .evchip{position:relative;z-index:1}
+/* 44 px taps for two close lines: "Load" reaches up into the gap, the equipment line reaches down over the column names */
+html:not(.dsk) .tc .lbx .ldlbl{padding-top:27px;margin-top:-27px}html:not(.dsk) .tc .lbx .eqset:not([open])>summary::before{content:"";position:absolute;inset:0 0 -25px}
+html:not(.dsk) .tc .tl summary{min-height:44px}html:not(.dsk) .tc .tl .mach{min-height:44px}.tc .heldtag{pointer-events:none}
+.tc .lbx:has(.eqbox[open]){flex-basis:100%}
+.tc .sh{padding-top:0}
+.tc .tools{margin:12px 0 4px;padding-top:6px;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent)}
+.tc .tl{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;font-size:13px}.tc .tl>*{margin:0}.tc .tl summary{min-height:0;padding:6px 0;font-size:13px}.tc .tl details[open]{flex-basis:100%}.tc .tl .mach{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}.tc .tl .mach>*{margin:0}.tc .tl .msetup{flex-basis:100%;margin:6px 0}
+.tc .sssplit{margin:6px 0 0}.tc .tools>.msetup{margin:8px 0 4px}
+@media(max-width:340px){.tc .load>input{width:84px}.tc .meta{gap:2px 9px;font-size:13px}.tc .meta.long{gap:2px 6px;font-size:12px}.tc .meta.long b{font-size:15px}.tc .cpill{padding:0 5px;letter-spacing:0}}
+/* narrow card (small phone, PC column): the load label, kit and machine name go on one line above the load, so the name is not cut */
+html.dsk .tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex-basis:100%}html.dsk .tc .lbx:not(:has(.eqbox[open]))>.vsel{margin:-26px 0 -2px}html.dsk .card.tc .lbx:not(:has(.eqbox[open]))>.vsel select{padding:22px 14px 0 0}html.dsk .tc .lbx:not(:has(.eqbox[open]))>.vsel::after{top:auto;bottom:3px}@media (max-width:360px){.tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;flex-basis:100%}.tc .lbx:not(:has(.eqbox[open]))>.vsel{margin:-26px 0 -2px}.card.tc .lbx:not(:has(.eqbox[open]))>.vsel select{padding:22px 14px 0 0}.tc .lbx:not(:has(.eqbox[open]))>.vsel::after{top:auto;bottom:3px}}

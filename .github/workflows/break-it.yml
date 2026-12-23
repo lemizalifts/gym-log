@@ -1,19 +1,28 @@
-# Break-it checks on every pull request (Kyle 22 Dec, slower and safer pace): a random-user monkey sample over all 9 app
-# areas and a year-run sample of made-up lifters, on top of the "test" check (which already runs the friend profiles,
-# silly-input and fake-sheet cases in tools/test/cases). The jobs run at the same time as Tests, so they add little wait.
+# Break-it checks (Kyle 22 Dec, slower and safer pace): a random-user monkey sample over all 9 app areas and a year-run
+# sample of made-up lifters, on top of the "test" check (which already runs the friend profiles, silly-input and
+# fake-sheet cases in tools/test/cases).
+# WHEN IT RUNS (from 22 Dec 22:30): only on a pull request that has the label "verified". A checker sets the label on a
+# head it has graded VERIFIED: gh api -X POST repos/OWNER/REPO/issues/N/labels -f 'labels[]=verified'
+# The label starts a run on that head, and each later push to a labelled PR starts a new run. Before this, every push
+# of every PR ran it: 23 machine-minutes each, and GitHub's machines became the queue.
+# MERGE RULE: a merge needs the check "break-it" with the result "success" on the exact head. "skipped" (no label) and
+# a missing run are NOT green.
 # One check named "break-it" is green only when every share passed. Sample sizes and how a seed is picked:
 # tools/test/break-it.js. The seed is the PR number, so a re-run repeats the same sample and each PR covers other lifters.
 # A red run that also fails on the base branch is a warning, not a red check: the fault is already on main.
 name: Break-it
 on:
   pull_request:
+    types: [labeled, synchronize, reopened]
 permissions:
   contents: read
 concurrency:
-  group: break-it-${{ github.ref }}
+  # another label put on the PR (for example "queued") gets its own group, so it cannot cancel a run in progress
+  group: break-it-${{ github.ref }}-${{ github.event.action != 'labeled' || github.event.label.name == 'verified' }}
   cancel-in-progress: true
 jobs:
   sample:
+    if: contains(github.event.pull_request.labels.*.name, 'verified') && (github.event.action != 'labeled' || github.event.label.name == 'verified')
     strategy:
       fail-fast: false
       matrix:
@@ -49,7 +58,8 @@ jobs:
           retention-days: 14
   break-it:
     needs: sample
-    if: always()
+    # no label: this job is skipped too, so the check shows "skipped", never a false green or a false red
+    if: always() && needs.sample.result != 'skipped'
     runs-on: ubuntu-latest
     steps:
       - run: test "${{ needs.sample.result }}" = success

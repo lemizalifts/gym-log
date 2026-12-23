@@ -5,7 +5,8 @@ const tiles = h => h.page.evaluate(() => [...document.querySelectorAll('[data-ri
 (async () => {
   let h = await open({ now: '2027-01-10T10:00:00', hash: '#progress/review', token: true, settings: { goals: ['muscle'] } }); await h.page.waitForTimeout(700);
   let t = await tiles(h);
-  check('muscle goal: Edge Runner, Volume Vault and Level Up show; Engine Builder and Stretch Seeker do not', ['Edge Runner', 'Volume Vault', 'Level Up'].every(n => t.includes(n)) && !t.includes('Engine Builder') && !t.includes('Stretch Seeker'), t);
+  check('muscle goal: Edge Runner and Level Up show; Engine Builder and Stretch Seeker do not', ['Edge Runner', 'Level Up'].every(n => t.includes(n)) && !t.includes('Engine Builder') && !t.includes('Stretch Seeker'), t);
+  check('Volume Vault shows only when the plan holds 12+ sets for each priority muscle (Rewards book RG2)', t.includes('Volume Vault') === await h.ev('rvVolOk(5)'), t);
   check('everyone sees Caffeine Curfew, Iron Clock, Sunrise Patrol, Early Finish and Clear Head', ['Caffeine Curfew', 'Iron Clock', 'Sunrise Patrol', 'Early Finish', 'Clear Head'].every(n => t.includes(n)), t);
   check('every tile has an icon and an exact line', await h.page.evaluate(() => [...document.querySelectorAll('[data-ri="10"] .rimsn button')].every(b => b.querySelector('i svg path, i svg circle, i svg rect') && /this week\.$/.test(b.querySelector('small').textContent))));
   await h.page.click('[data-ri="10"] [data-rifoc][data-v="mf:edge"]'); await h.page.waitForTimeout(200);
