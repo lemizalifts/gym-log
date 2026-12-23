@@ -24,6 +24,7 @@ exports.make = (D) => {
     while (out.length && !out[out.length - 1].length) out.pop(); return { range: rg, values: out }; };
   // a null value leaves the cell as it is, as in the real API
   const write = d => { const p = parse(d.range); if (!p || !tabs[p.tab]) throw d.range;
+    if (/:/.test(d.range) && (d.values || []).some(v => (v || []).length > p.c1 - p.c0 + 1)) throw d.range + " (more columns than the range)";   // as the real API
     (d.values || []).forEach((vs, i) => (vs || []).forEach((v, j) => { if (v != null) S.set(p.tab, p.r0 + i, p.c0 + j, String(v)); })); };
   const json = (route, status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   S.handler = (route, u) => {
