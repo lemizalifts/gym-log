@@ -384,7 +384,7 @@ async function machPlace(q) {
    behind it waited. A write that such a version kept (q.cdOld) gets the right range here. After such a wait another device can
    have a session on that row, so this one goes to the first free row. */
 async function cardioPlace(q) {
-  const h = (q.data || []).find(w => w?.range === "Cardio!G1:J1"); if (h) { h.range = "Cardio!G1:K1"; q.cdOld = 1; }
+  const h = (q.data || []).find(w => w?.range === "Cardio!G1:J1"); if (h) { h.range = "Cardio!G1:K1"; q.cdOld = 1; delete q.grew; }   // grew: the refusal was not about the size of the tab, so that repair may run now
   const w = q.cdOld && q.data.find(w => /^Cardio!A\d+:/.test(w?.range || "")); if (!w) return;
   const r = +/\d+/.exec(w.range)[0], rows = (await readPast((await getRanges(["Cardio!A2:K1000"], 20000))[0], "Cardio", "K", 1000)) || [];
   const key = v => (v || []).slice(0, 4).map(c => String(c ?? "").trim()).join("|"), has = rows[r - 2];
@@ -9028,7 +9028,7 @@ function tapeCard() {
     ${done.length ? `<table class="t"><tr><th>Site</th><th style="text-align:right">First</th><th style="text-align:right">Latest</th><th style="text-align:right">Change</th></tr>${sites.map(s => { const a = first(s), b = last(s); if (!b) return ""; const d = tMean(b) - tMean(a);
       return `<tr><td>${esc(s)}</td><td class="n">${fmtKg(tMean(a))}</td><td class="n">${fmtKg(tMean(b))}</td><td class="n ${d > 0.05 ? "up" : d < -0.05 ? "down" : ""}">${a === b ? "–" : (d >= 0 ? "+" : "") + fmtKg(d)}</td></tr>`; }).join("")}</table>` : `<p class="sub">No readings yet. ${tapWord(1)} Measure in the morning before food.</p>`}</section>`;
 }
-let tapeWeek = null;
+let tapeWeek = null, tapeBadAt = -600;
 function openTape() {
   const T = tapeRows(), weeks = [...new Set(T.map(t => t.week))].sort((a, b) => a - b);
   const cur = planFor(today0()), cw = cur ? cur.week : 0;
@@ -9043,12 +9043,13 @@ function openTape() {
 }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=tape],[data-act=tapeclose],[data-act=tapesave],[data-tapew] button"); if (!b) return;
-  if (b.closest("[data-tapew]")) { const data = saveTapeLocal(); if (data.length) enqueue(data); if (data.bad) return; tapeWeek = +b.dataset.v; openTape(); return; }   // a reading that is not a number stays in view with its message   // typed readings reach the sheet before the week changes
+  if (b.dataset.act !== "tape" && b.dataset.act !== "tapeclose" && performance.now() - tapeBadAt < 600) return;   // the box holds the saved reading again, so the second tap of a double tap passed and closed the sheet over the message
+  if (b.closest("[data-tapew]")) { const data = saveTapeLocal(); if (data.length) enqueue(data); if (data.bad) { tapeBadAt = performance.now(); return; } tapeWeek = +b.dataset.v; openTape(); return; }   // a reading that is not a number stays in view with its message   // typed readings reach the sheet before the week changes
   if (b.dataset.act === "tape") openTape();
   if (b.dataset.act === "tapeclose") $("tapesheet")?.classList.remove("on");
-  if (b.dataset.act === "tapesave") { const data = saveTapeLocal(); if (data.length) enqueue(data); if (data.bad) return; $("tapesheet")?.classList.remove("on"); if (route === "progress") render(); }
+  if (b.dataset.act === "tapesave") { const data = saveTapeLocal(); if (data.length) enqueue(data); if (data.bad) { tapeBadAt = performance.now(); return; } $("tapesheet")?.classList.remove("on"); if (route === "progress") render(); }
 });
-document.addEventListener("input", ev => { const row = ev.target.closest(".tape"); if (!row) return; const v = [...row.querySelectorAll("input")].map(i => tapeCm(i.value.trim().replace(/\s*cm$/i, ""))).filter(x => x != null); row.querySelector(".tm").textContent = v.length ? fmtKg(v.reduce((a, c) => a + c, 0) / v.length) : ""; });
+document.addEventListener("input", ev => { const row = ev.target.closest(".tape"); if (!row) return; tapeBadAt = -600; const v = [...row.querySelectorAll("input")].map(i => tapeCm(i.value.trim().replace(/\s*cm$/i, ""))).filter(x => x != null); row.querySelector(".tm").textContent = v.length ? fmtKg(v.reduce((a, c) => a + c, 0) / v.length) : ""; });
 function saveTapeLocal() {
   let bad = false; const data = [], iso = isoDay(today0());   // BS80 + BS93: local day, not UTC (00:00-01:00 BST landed on the day before)
   document.querySelectorAll("#tapesheet .tape").forEach(row => {

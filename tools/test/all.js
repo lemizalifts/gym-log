@@ -11,7 +11,7 @@ const all = [path.join(__dirname, "smoke.js"), ...fs.readdirSync(path.join(__dir
 const [k, n] = (process.env.SHARD || "1/1").split("/").map(Number);
 // times-auto.json is newer: Deploy writes it from the last green run (times-auto.sh). Do not edit it by hand.
 let times = {}; for (const f of ["times.json", "times-auto.json"]) try { Object.assign(times, JSON.parse(fs.readFileSync(path.join(__dirname, f), "utf8"))); } catch (_) {}
-const est = f => times[path.basename(f)] || 20;
+const est = f => +times[path.basename(f)] || 20;
 const load = Array(n).fill(0), mine = [];
 [...all].sort((a, b) => est(b) - est(a) || a.localeCompare(b)).forEach(f => { const i = load.indexOf(Math.min(...load)); load[i] += est(f); if (i === k - 1) mine.push(f); });
 const files = all.filter(f => mine.includes(f));
@@ -26,7 +26,7 @@ const run = f => new Promise(res => {
   p.on("close", code => {
     clearTimeout(kill); took[path.basename(f)] = Math.round((Date.now() - t0) / 1000);
     const pass = (out.match(/^(PASS|ok)\b/gim) || []).length, fail = (out.match(/^(FAIL|not ok)\b/gim) || []).length, crash = code !== 0 && !fail;
-    if (fail || crash) { bad++; console.log(out.split("\n").filter(l => /^(FAIL|not ok)\b/i.test(l) || (crash && /Error/.test(l))).slice(0, 8).join("\n")); }
+    if (fail || crash) { bad++; console.log(out.split("\n").filter(l => crash ? l.trim() && !/^(PASS|ok)\b/i.test(l) : /^(FAIL|not ok)\b/i.test(l)).slice(crash ? -20 : 0, crash ? undefined : 8).join("\n")); }
     console.log((fail || crash ? "FAIL " : "pass ") + path.basename(f) + "  " + pass + " passed, " + fail + " failed" + (crash ? ", stopped early" : "") + "  (" + took[path.basename(f)] + " s)");
     res();
   });
