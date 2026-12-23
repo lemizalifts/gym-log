@@ -2482,6 +2482,39 @@ const vrPart = (v, k) => { const t = String(v || ""), i = t.indexOf(EXSEP.trim()
 const vrJoin = x => ((x.vr || "") + (x.ex ? EXSEP + x.ex : "")).trim();
 const vk = y => [y.vr, y.ex].filter(Boolean).join(" · ");
 const variantsOf = n => (D.mach || []).filter(v => v && String(v[0] || "").startsWith(n + VSEP)).map(v => ({ name: v[0].slice(n.length + VSEP.length), gym: v[11] || "" }));
+/* One exercise, several machines (Kyle 22 Dec): the entry with no machine name is the first machine. Its name is the brand typed in
+   its setup, so the list says "Nautilus", not "Standard". */
+const machLbl = (n, vr) => vr || setupParse(machOf(n).setup).machine || "Standard";
+// logged earlier on another machine: the sheet's "Last week" cell can be that machine's, because the sheet knows only the exercise
+const otherMach = x => rows.some(y => y !== x && y.plain === x.plain && (y.vr || "") !== (x.vr || "") && tkey(y) < tkey(x) && loggedSets(y));
+const lastOf = x => x.last && otherMach(x) ? "" : x.last;
+const isMachLift = n => tagsOf(n).some(t => ["pin", "plate", "cable", "smith"].includes(t));
+/* the machine a card opens on: the one of the same day last time, else the last one used (earlier blocks count), else one saved for
+   this gym. A machine saved for another of the person's gyms does not count; a gym typed as free text says nothing. In a gym that is
+   not the main one a machine lift with none yet stands on an entry named after the gym (no home numbers), saved with the first set.
+   Free weights are the same in every gym. */
+const gymMach = g => txtClean(g.name.replace(/@|::/g, " "), 40), sameGym = (a, g) => normQ(String(a).slice(0, 30)) === normQ(g.name.slice(0, 30));   // the gym box of a machine holds 30 letters
+// a machine picked by hand before set 1. "The first machine" is an empty cell in the sheet, so without this the next sync chose again.
+const pickKey = x => [isoDay(today0()), x.week, x.day, x.plain].join("|");
+const pickSave = (x, v) => { const o = ls.get("gl.machpick", {}) || {}, t = isoDay(today0()); for (const k in o) if (!k.startsWith(t)) delete o[k]; o[pickKey(x)] = v; ls.set("gl.machpick", o); };
+function machDefault(x) {
+  const pk = (ls.get("gl.machpick", {}) || {})[pickKey(x)]; if (pk === "" || (pk && variantsOf(x.plain).some(v => v.name === pk))) return pk;
+  const now = CV() || PRACTICE ? null : gymNow(), p = planFor(today0()), vs = variantsOf(x.plain);
+  const away = !!now && now.id !== settings.gymMain && isMachLift(x.plain) && ((x.week === week && x.day === day) || (!!p && p.week === x.week && p.code === x.day)), g = away ? now : now && gymBy(settings.gymMain);
+  const here = vr => { const v = vs.find(v => v.name === vr); return !vr || !v ? !away : !g || (away ? !!v.gym && sameGym(v.gym, g) : !v.gym || !gyms().some(o => o.id !== g.id && sameGym(v.gym, o))); };
+  const past = hrows.concat(rows).filter(y => y.plain === x.plain && loggedSets(y) && tkey(y) < tkey(x) && here(y.vr || "")).sort((p, q) => tkey(q) - tkey(p)), y = past.find(y => y.day === x.day) || past[0];
+  if (y) return y.vr || "";
+  const v = vs.find(v => v.gym && g && sameGym(v.gym, g)); return v ? v.name : away ? gymMach(g) : "";
+}
+/* every reader of a target or a last time goes through here first, so the Plan, Today and #quick agree with the card. A machine
+   from the sheet or picked by hand stays; the app's own choice is made again on a new day, in another gym, or when its day opens. */
+function machSet(x) {
+  if (x.r == null || loggedSets(x) || (x.vr && !x._vdef)) return;
+  const k = [isoDay(today0()), (gymNow() || {}).id, x.week === week && x.day === day].join("|"); if (x._vdef === k) return;
+  const was = x.vr || ""; x.vr = machDefault(x); if (x._vdef && x.vr !== was) loadClear(x); x._vdef = k;
+}
+// a load typed for one machine is not the load of the next one
+function loadClear(x) { if (loggedSets(x)) return; x.load = ""; const d = ls.get("gl.loaddraft", {}) || {}; if (x.r in d) { delete d[x.r]; ls.set("gl.loaddraft", d); } }
 const machRow = n => (D.mach || []).findIndex(v => v && v[0] === n);
 // Progress hunt 22 Dec: Machines J typed by hand as "LB", "lbs" or "Pin" was read as kg, so lb stacks scored 2.2 times too high and pin stacks were scored
 const unitNorm = t => { const u = String(t ?? "").trim().toLowerCase().replace(/\.$/, ""); return /^(lbs?|pounds?)$/.test(u) ? "lb" : /^(kgs?|kilos?|kilograms?)$/.test(u) ? "kg" : /^pins?$/.test(u) ? "pin" : /^(num|numbers?|steps?|levels?)$/.test(u) ? "num" : ""; };
@@ -2536,6 +2569,7 @@ function setTag(key, tag) {
   const plates = ["plate", "smith", "bar"].some(z => t.has(z)), stack = t.has("pin") || t.has("cable"), v = { 10: [...t].join(",") };
   if (plates && m.bar == null) { v[4] = t.has("bar") ? "20" : "0"; v[3] = ""; if (!stack) v[9] = "kg"; }
   if (!plates && was) { v[4] = ""; v[3] = ""; }
+  if (!plates) { t.delete("ta"); t.delete("nota"); v[10] = [...t].join(","); }
   if (t.has("uni")) v[8] = "uni"; else if (m.sides === "uni") v[8] = "";
   saveMach(key, v); return plates && !was;
 }
@@ -2561,6 +2595,7 @@ const lbSnap = (x, v, W) => { const sl = lbStack(x); if (!sl || !(v > 0)) return
 const snapFrom = (v, W, st, x) => { if (lbStack(x)) return lbSnap(x, v, W); const out = W - Math.round((W - v) / st) * st; return out > 0 ? out : roundTo(v, st); };
 const fmtKg = v => (Math.round(v * 10) / 10).toString();
 function prevDone(x) {
+  machSet(x);
   let best = null;
   for (const y of rows) if (y !== x && y.plain === x.plain && vk(y) === vk(x) && tkey(y) < tkey(x) && loggedSets(y) && num(y.load) != null) if (!best || tkey(y) > tkey(best)) best = y;
   return best;
@@ -3132,7 +3167,9 @@ function sideInfo(x) {
 const isUni = x => machOf(mk(x)).sides === "uni" || hasTag(mk(x), "uni");
 /* ===== torque arm (Prime-style plate-loaded): plates on Beginning / Middle / End horns ===== */
 const libRowOf = name => (D.lib || []).findIndex(v => v && v[0] === name);
-const isTA = x => { const i = libRowOf(x.plain); return i >= 0 && String(D.lib[i][20] || "") === "TA"; };
+// torque arm: a switch of the exercise (Library U). A saved machine can have its own answer ("ta" / "nota" in its tags): one press has horns, the next has not.
+const isTA = x => { if (x.vr) { const t = tagsOf(mk(x)); if (t.includes("ta")) return true; if (t.includes("nota")) return false; }
+  const i = libRowOf(x.plain); return i >= 0 && String(D.lib[i][20] || "") === "TA"; };
 const parseSplit = t => { const m = String(t || "").split("/").map(v => num(v) || 0); return m.length === 3 ? m : null; };
 const splitTot = sp => sp ? sp[0] + sp[1] + sp[2] : null;
 const HORN = ["Begin", "Mid", "End"];
@@ -3146,8 +3183,12 @@ function taPrefill(x, co) {
 /* ===== exercise history ===== */
 function sessDate(y) { const i = y.week === 0 && !y.arch ? DAYI[y.day] : (y.week - 1) * 7 + 4 + (y.arch ? DAYI[y.day] : dayOff(y.day)); return fmtDate(dateForIndex(i)); }
 const histKey = n => { const v = varOfName(n); return v ? varKey(v.parent, v.code) : n; };
+let histX = null;
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-histm]"); if (b && histX) openHistory({ ...histX, _hm: b.dataset.histm }); });
 function openHistory(x) {
-  const hk = x.key || histKey(x.plain), V = vrows(), all = V.filter(y => keyOf(y) === hk && loggedSets(y)).sort((a, b) => tkey(b) - tkey(a));
+  const hk = x.key || histKey(x.plain), V = vrows(), every = V.filter(y => keyOf(y) === hk && loggedSets(y)).sort((a, b) => tkey(b) - tkey(a));
+  // one line per machine: 80 kg on one press and 50 kg on another is not a loss
+  const vr = y => y.vr || "", ms = [...new Set(every.map(vr))], mv = ms.length < 2 ? ms[0] : [x._hm, x.s && x.s.length ? vr(x) : null, vr(every[0])].find(v => v != null && ms.includes(v)), all = every.filter(y => vr(y) === mv); histX = x;
   const par = (vMeta[hk] || {}).parent || hk, sib = [...new Set(V.map(keyOf))].filter(k => k !== hk && (k === par || (vMeta[k] || {}).parent === par) && V.some(y => keyOf(y) === k && loggedSets(y)));
   const t = rirT(x.rir), caps = all.map(y => capOf(y, t).cap);
   const best = all.length ? Math.max(...caps) : 0;
@@ -3166,13 +3207,13 @@ function openHistory(x) {
   }).join("") || `<div class="empty mo-foot" data-drop="GROW"><svg viewBox="0 0 30 44" aria-hidden="true"><path d="M15 44c-4.5 0-7-3-7-7.5 0-3.5 1.5-5.5 1.5-9 0-3-2-5-2-9 0-4.5 4-7.5 9-7.5 5.5 0 9 3 9 8 0 4.5-3 7.5-3.5 11.5-.4 3 .5 4.5.5 7 0 4-3 6.5-7.5 6.5z"/><circle cx="10" cy="5.5" r="3.4"/><circle cx="16" cy="3.6" r="2.4"/><circle cx="20.6" cy="4.8" r="2.1"/><circle cx="24.2" cy="7.6" r="1.8"/><circle cx="26.6" cy="11.4" r="1.5"/></svg>No sessions logged yet.</div>`;
   let el = $("history"); if (!el) { el = document.createElement("div"); el.id = "history"; el.className = "sheet"; document.body.append(el); }
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="histclose" aria-label="Close">✕</button><h2>${esc(shortName(x))}</h2><span></span></div>
-    <div class="sheetbody"><button type="button" class="btn alt sm exopen" data-expage="${esc(x.plain)}">Open the exercise page</button><div class="sub">${all.length} session${all.length === 1 ? "" : "s"} · line = strength estimate (load × reps × effort)${vMeta[hk] ? ". Own PBs and score; does not count for " + esc(nice(par)) : ""}</div>${sib.length ? `<div class="chips sm vsib">${sib.map(k => `<button type="button" data-hist="${esc(k)}">${esc(k === par ? nice(par) + " (standard)" : varLabel(vMeta[k].code))}</button>`).join("")}</div>` : ""}${chart}${list}</div>`;
+    <div class="sheetbody"><button type="button" class="btn alt sm exopen" data-expage="${esc(x.plain)}">Open the exercise page</button><div class="sub">${all.length} session${all.length === 1 ? "" : "s"} · line = strength estimate (load × reps × effort)${vMeta[hk] ? ". Own PBs and score; does not count for " + esc(nice(par)) : ""}</div>${sib.length ? `<div class="chips sm vsib">${sib.map(k => `<button type="button" data-hist="${esc(k)}">${esc(k === par ? nice(par) + " (standard)" : varLabel(vMeta[k].code))}</button>`).join("")}</div>` : ""}${ms.length > 1 ? `<div class="chips sm histm" role="group" aria-label="Machine">${ms.map(v => `<button type="button" data-histm="${esc(v)}" class="${v === mv ? "on" : ""}" aria-pressed="${v === mv}">${esc(v || machLbl(baseOf(x.plain)))}</button>`).join("")}</div>` : ""}${chart}${list}</div>`;
   requestAnimationFrame(() => el.classList.add("on"));
 }
 document.addEventListener("click", ev => {
   if (ev.target.closest("[data-act=histclose]")) { $("history")?.classList.remove("on"); return; }
   const hl = ev.target.closest("[data-hist]");
-  if (hl) { const n = hl.dataset.hist.split(VSEP)[0]; const x = rows.find(y => y.plain === n) || { plain: n, key: n, rir: "2", reps: "8-12", week: 99, day: "D6", s: [] }; openHistory(x); return; }
+  if (hl) { const n = hl.dataset.hist.split(VSEP)[0]; const f = rows.find(y => y.plain === n), x = f ? { ...f, s: [] } : { plain: n, key: n, rir: "2", reps: "8-12", week: 99, day: "D6", s: [] }; openHistory(x); return; }
   const h = ev.target.closest("[data-a=hist]"); if (!h) return;
   const c = h.closest(".card[data-i]"); if (c) openHistory(rows[+c.dataset.i]);
 });
@@ -3321,22 +3362,27 @@ const sidesPick = (k, attr) => { const each = machOf(k).sides === "each";
     <p class="sub">${each ? "Type what is on one side, e.g. 40 kg per arm. The app doubles it for the strength score." : "Type all the plates on the machine. For 40 kg on each arm, type 80, or pick One side only and type 40."}</p></div>`; };
 /* the card's equipment box: closed by default, its summary says how the lift is done and on which machine */
 const eqOpen = new Set();
+/* Which machine: a machine lift with a known machine name has the list next to the load, where the name was; else it is in the Equipment box. */
+const pickTop = x => isMachLift(mk(x)) && (!!x.vr || variantsOf(x.plain).length > 0 || machLbl(x.plain) !== "Standard");
+const machPick = x => `<label class="sides vsel"><span>Machine</span><select data-a="variant" aria-label="Which machine">${(vs => [["", machLbl(x.plain)], ...vs.map(v => [v.name, v.name + (v.gym && v.gym !== v.name && gyms().length > 1 ? " · " + v.gym : "")]), ...(x.vr && !vs.some(v => v.name === x.vr) ? [[x.vr, x.vr]] : [])])(variantsOf(x.plain)).map(([v, l]) => `<option value="${esc(v)}" ${(x.vr || "") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}<option value="__new">＋ Save as a new machine…</option></select></label>`;
+const machNew = x => x._vnew ? `<div class="msetup vnew"><div class="mq">Save these settings as a machine</div><input type="text" class="txt" data-vn="name" placeholder="Name, e.g. Hammer Strength row" maxlength="40"><input type="text" class="txt" data-vn="gym" placeholder="Gym (optional)" maxlength="30" value="${esc((gymNow() || {}).name || "")}">
+      <p class="sub">Each machine keeps its own pulley, stack, plates and coach history, so a new machine does not change your other numbers.</p><div class="row2"><button type="button" class="linkbtn" data-a="vcancel">Cancel</button><button type="button" class="btn alt" data-a="vsave">Save</button></div></div>` : "";
 function eqBox(x) {
-  const k = mk(x), T = tagsOf(k), ta = isTA(x), sd = machOf(k).sides, vs = variantsOf(x.plain), plates = T.includes("plate");
-  return `<details class="eqbox${T.length ? " eqset" : ""}" data-eqbox ${eqOpen.has(x.plain) ? "open" : ""}><summary><b>Equipment</b><span>${esc(eqSummary(k))}${x.vr ? ` · <i>${esc(x.vr)}</i>` : ""}</span></summary>
+  const k = mk(x), T = tagsOf(k), ta = isTA(x), sd = machOf(k).sides, plates = T.includes("plate");
+  return `<details class="eqbox${T.length ? " eqset" : ""}" data-eqbox ${eqOpen.has(x.plain) ? "open" : ""}><summary><b>Equipment</b><span>${esc(eqSummary(k))}${x.vr && !pickTop(x) ? ` · <i>${esc(x.vr)}</i>` : ""}</span></summary>
     <div class="chips sm eqtags">${EQTAGS.map(([t, l]) => `<button type="button" data-a="eqtag" data-v="${t}" class="${T.includes(t) ? "on" : ""}" aria-pressed="${T.includes(t)}">${l}</button>`).join("")}</div>
     <p class="sub">Mix and match how you did it. The app works out the load from it.</p>
     ${T.includes("bw") || /assist/i.test(x.plain) || T.includes("assist") ? `<div class="togrow"><button type="button" class="tatog ${isAssist(k) ? "on" : ""}" data-a="assisttog" role="switch" aria-checked="${isAssist(k)}"><span class="trk"><i></i></span>The stack helps me</button></div>${isAssist(k) ? `<p class="sub">Type the number on the stack. Your strength score uses your bodyweight minus that number.</p>` : ""}` : ""}
     ${T.includes("band") ? `<p class="sub">Bands or chains: the sets are logged, but they give no strength score.</p>` : ""}
     ${plates ? `<div class="togrow"><button type="button" class="tatog ${ta ? "on" : ""}" data-a="tatoggle" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button></div>${T.includes("uni") ? `<p class="sub">One arm / one leg: you train one side at a time. Type what that one side lifts.</p>` : sidesPick(k, 'data-a="eachtog" data-k')}` : ""}
-    <label class="sides vsel"><span>Machine</span><select data-a="variant" aria-label="Which machine">${[["", "Standard"], ...vs.map(v => [v.name, v.name + (v.gym ? " · " + v.gym : "")])].map(([v, l]) => `<option value="${esc(v)}" ${(x.vr || "") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}<option value="__new">＋ Save as a new machine…</option></select></label>
+    ${pickTop(x) ? "" : machPick(x)}
     <button type="button" class="linkbtn machsharebtn" data-act="machshare" data-k="${esc(k)}">Share this machine (link or QR code)</button>
-    ${x._vnew ? `<div class="msetup vnew"><div class="mq">Save these settings as a machine</div><input type="text" class="txt" data-vn="name" placeholder="Name, e.g. Hammer Strength row" maxlength="40"><input type="text" class="txt" data-vn="gym" placeholder="Gym (optional)" maxlength="30" value="${esc((gymNow() || {}).name || "")}">
-      <p class="sub">Each machine keeps its own pulley, stack, plates and coach history, so a new machine does not change your other numbers.</p><div class="row2"><button type="button" class="linkbtn" data-a="vcancel">Cancel</button><button type="button" class="btn alt" data-a="vsave">Save</button></div></div>` : ""}
+    ${machNew(x)}
   </details>`;
 }
 function setVariant(x, v) {
-  x.vr = v; const row = D.log[x.r - 5]; if (row) { while (row.length < 46) row.push(""); row[45] = vrJoin(x); } ls.set("gl.cache", D);
+  if (v !== (x.vr || "")) loadClear(x);
+  x.vr = v; x._vdef = null; const row = D.log[x.r - 5]; if (row) { while (row.length < 46) row.push(""); row[45] = vrJoin(x); } ls.set("gl.cache", D);
   enqueue([{ range: `Log!AT${x.r}`, values: [[textSafe(vrJoin(x))]] }]);
 }
 function setupBox(x) {
@@ -3355,7 +3401,7 @@ function setupLine(x, p) {
   /* Pinned note (Kyle 15 Dec, B3): one note of 40 characters per machine that stays on the card every week (straps, a cue).
      Machines column N. It is edited and cleared in the same box as the set-up. */
   const m = machOf(mk(x)), su = m.setup, pin = m.pin, who = x.vr || "", has = tagsOf(mk(x)).some(t => ["pin", "plate", "cable", "smith"].includes(t));
-  const head = `<div class="mach">${who ? `<b>${esc(who)}</b>` : p.machine && !su ? `<b>Machine</b> ${esc(p.machine)}` : ""}${su ? `<span class="setup"><b>${who ? "Setup" : "Machine"}</b> ${esc(su.replace(/^Machine /, ""))}</span>` : ""}${pin ? `<span class="pinnote"><b>Note</b> ${esc(pin)}</span>` : ""}<button type="button" class="linkbtn" data-a="setupedit">${has || su ? (su ? "Edit setup" : "Add setup") : pin ? "Edit note" : "Add note"}</button>${demoBtn(x)}</div>`;
+  const head = `<div class="mach">${who ? `<b>${esc(who)}</b> ` : p.machine && !su ? `<b>Machine</b> ${esc(p.machine)}` : ""}${su ? `<span class="setup"><b>${who ? "Setup" : "Machine"}</b> ${esc(su.replace(/^Machine /, ""))}</span>` : ""}${pin ? `<span class="pinnote"><b>Note</b> ${esc(pin)}</span>` : ""}<button type="button" class="linkbtn" data-a="setupedit">${has || su ? (su ? "Edit setup" : "Add setup") : pin ? "Edit note" : "Add note"}</button>${demoBtn(x)}</div>`;
   if (!x._sedit) return head;
   const o = setupParse(su);
   return head + `<div class="msetup setupedit"><div class="mq">${esc(who || nice(x.plain))}: your ${has || su ? "setup" : "note"}</div><div class="sgrid${has || su ? "" : " noteonly"}">${SETUP_F.map(([k, l]) => `<label><span>${l || "Other"}</span><input type="text" class="txt" data-sf="${k}" value="${esc(o[k] || "")}" maxlength="${k === "other" || k === "machine" ? 60 : 24}" placeholder="${k === "other" ? "e.g. back rest 2" : k === "machine" ? "Brand and model" : "–"}"></label>`).join("")}<label class="pinf"><span>Pinned note</span><input type="text" class="txt" data-sf="pin" value="${esc(pin)}" maxlength="40" placeholder="Stays on the card, e.g. use straps"></label></div>
@@ -3742,6 +3788,7 @@ async function fkCoach() {
   await addExercise(x.plain, p.n, x.reps, x.rir);
 }
 function card(x, i) {
+  machSet(x);
   const ss = (x.name.match(/\(SS-([A-Z])\)/) || [])[1], mods = modsOf(x.name), fin = mods.includes("LP") ? "LP" : mods.includes("SH") ? "SH" : null;
   const p = planOf(x), rs = dayRows(week, day), inSS = ss && slides(rs).some(g => g.length > 1 && g.includes(x));
   const partner = ss ? rs.find(y => y !== x && y.name.includes("(SS-" + ss + ")")) : null;
@@ -3749,19 +3796,17 @@ function card(x, i) {
   const nb = mods.length + (ss && !inSS ? 1 : 0), morph = modMorph && modMorph.r === x.r ? modMorph.dir : "";
   const si = isUni(x) ? sideInfo(x) : null, xtra = si && si.extra && x.sets > 0 && x.sets < REPS.length ? 1 : 0;   // weaker side: one extra set row
   const n = Math.max(x.sets + xtra, loggedSets(x) ? x.s.reduce((a, s, k) => s.reps !== "" ? k + 1 : a, 0) : 0);
-  const lastReps = (x.last.split(" x ")[1] || "").split(",").map(t => t.trim());
+  const last = lastOf(x), lastReps = (last.split(" x ")[1] || "").split(",").map(t => t.trim());
   const done = x.sets && loggedSets(x) >= x.sets;
   const draft = ls.get("gl.loaddraft", {})[x.r];
-  if (!x.vr && !loggedSets(x) && x._vdef == null) { const last = rows.filter(y => y.plain === x.plain && loggedSets(y) && tkey(y) < tkey(x)).sort((p, q) => tkey(q) - tkey(p))[0]; x._vdef = 1; const gv = gymNow() && variantsOf(x.plain).find(v => v.gym && v.gym === gymNow().name);
-    if (gv) x.vr = gv.name; else if (last && last.vr && variantsOf(x.plain).some(v => v.name === last.vr)) x.vr = last.vr; }
   let co = coach(x); const [clo, chi] = range(x.reps);
   const r3own = x.r3cut && r3Mode(x.week, x.day).some(e => e.r === x.r) ? r3Of(x) : null;   // this exercise set the rule off: the rest of its sets go lighter
   if (r3own) co = { ...co, none: false, load: r3Load(x, r3own.w), reps: co.reps || clo, why: "↓ 5–10% for the rest of today · first set came in under your recent sessions" };
   else if (x.r3cut && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: r3Load(x, co.load), why: "↓ 5–10% today · an earlier first set came in under your recent sessions" };
   else if (x.gap && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: gapLoad(x, co.load, x.gap), why: `↓ about ${x.gap >= 28 ? 25 : 10}% today · ${exInfo(x).group ? exInfo(x).group.toLowerCase() : "this muscle"} last trained ${x.gap} days ago` };
   const tg = setReps(x, co, Math.max(1, n));
-  const sw0 = co.none && !["pin", "num", "lb"].includes(unitOf(mk(x))) ? (settings.startW || {})[x.plain] : null;
-  const loadVal = (r3own && loggedSets(x) === 1 && !isTA(x) ? fmtKg(co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : co.miss ? "" : (x.last.split(" kg")[0] || (sw0 ? fmtKg(sw0) : "")));
+  const sw0 = co.none && !["pin", "num", "lb"].includes(unitOf(mk(x))) && !otherMach(x) && !x.vr ? (settings.startW || {})[x.plain] : null;
+  const loadVal = (r3own && loggedSets(x) === 1 && !isTA(x) ? fmtKg(co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : co.miss ? "" : (last.split(" kg")[0] || (sw0 ? fmtKg(sw0) : "")));
   const wu = warmup(x, num(loadVal)), uni = isUni(x);
   // Kyle 22 Dec (TC3 C): what a set needs is above the sets, the tools are under them. A setup box opened from the load row stays there.
   const uniL = isUni(x) ? `<div class="wu"><b>One side at a time</b> ${si && si.weak ? `Start with your <b>${si.weak}</b> side (weaker). Match its reps on the other side.` : "Start with your weaker side. Match its reps on the other side."}</div>` : "";
@@ -3770,10 +3815,10 @@ function card(x, i) {
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta${/last set/.test(rirTxt(x.rir)) ? " long" : ""}"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(rirTxt(x.rir))}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="pr"><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "Modifiers"} for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : `<span aria-hidden="true" style="margin-right:.3em">＋</span>Modifiers`}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div>
-  ${lastNote(x)}${lastVoice(x)}${ttStep(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${esc(String(x.rir).replace(/, last set F$/, ""))}${sw0 ? `. Your plan file says ${esc(fmtKg(sw0))} kg` : ""} ${evChip(co, x)}` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${repsTxt(tg.slice(0, x.sets || 1))} · RIR ${fmtRir(co.t)}</span>${evChip(co, x)}<span class="why">${esc(co.why)}</span>${topLine(x, co)}${ntLine(x)}`}<div class="cprev"><div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) || !co.none ? "" : "No previous session yet")(prevDone(x)))}</div>${wuLine(x, num(loadVal))}</div></div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
+  ${lastNote(x)}${lastVoice(x)}${ttStep(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${esc(String(x.rir).replace(/, last set F$/, ""))}${sw0 ? `. Your plan file says ${esc(fmtKg(sw0))} kg` : ""} ${evChip(co, x)}` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${repsTxt(tg.slice(0, x.sets || 1))} · RIR ${fmtRir(co.t)}</span>${evChip(co, x)}<span class="why">${esc(co.why)}</span>${topLine(x, co)}${ntLine(x)}`}<div class="cprev"><div class="last">${relabel(mk(x), last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(last) : prevDone(x) && last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) || !co.none ? "" : "No previous session yet")(prevDone(x)))}</div>${wuLine(x, num(loadVal))}</div></div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
   ${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
-    const tog = eqBox(x);
+    const tog = eqBox(x) + (pickTop(x) ? machPick(x) : "");
     if (!ta) return platesLine(x, num(loadVal)) + `<div class="load${co && co.r6 ? " held" : ""}">${co && co.r6 ? heldTag(co.why) : ""}<div class="lbx">${needsSetup(x) ? `<button type="button" class="ldlbl" data-a="msetup">${unitOf(mk(x)) === "pin" ? "Pin" : "Load" + (uLbl(mk(x)) ? " " + uLbl(mk(x)) : "")}<span class="vh">: machine units and steps</span> <span aria-hidden="true">✎</span></button>` : (oneDB(x) ? `<label for="ld${i}" class="ldeach">Kg <small>per dumbbell</small></label>` : bwLift(x) ? `<label for="ld${i}" class="ldeach">Added kg <small>0 = bodyweight only</small></label>` : `<label for="ld${i}">Load kg</label>`)}${tog}</div><button class="step" type="button" data-a="ld-" aria-label="Less load">−</button><input id="ld${i}" inputmode="decimal" value="${esc(loadVal)}" data-a="load" aria-label="Load">${moAsDn(x, loadVal, "card")}<button class="step" type="button" data-a="ld+" aria-label="More load">+</button></div>`;
     return `<div class="horns">${HORN.map((h, k) => `<label class="horn"><span>${h}</span><input inputmode="decimal" data-a="horn" data-k="${k}" value="${sp[k] || ""}" placeholder="0"></label>`).join("")}<div class="htot"><span>Total</span><b class="num" data-tot>${fmtKg(splitTot(sp))}</b></div></div>
       <input type="hidden" id="ld${i}" data-a="load" value="${fmtKg(splitTot(sp))}">
@@ -3829,7 +3874,7 @@ const lastFin = x => { const rs = dayRows(x.week, x.day), sl = slides(rs), g = s
 function feedback(x) {
   const bits = [];
   if (loggedSets(x)) bits.push("Hard sets <b>" + esc(x.hard || "0") + "</b>");
-  if (x.vs) bits.push("Set 1 vs last week <b>" + esc(x.vs) + "</b>");
+  if (x.vs && !otherMach(x)) bits.push("Set 1 vs last week <b>" + esc(x.vs) + "</b>");
   return bits.join(" · ");
 }
 /* time / energy mode: compress today's session, keep the first compound lift intact */
@@ -3886,7 +3931,7 @@ function machParse(data) {
   const name = str(a[1], 60); if (!name) return null;
   const ratio = +a[3] > 0 && +a[3] <= 4 ? +a[3] : 1, start = Math.abs(+a[4]) <= 200 ? +a[4] || 0 : 0, step = nn(a[5]), bar = nn(a[6]);
   return { name, vr: str(a[2], 40).replace(/@/g, ""), ratio, start, step: step !== "" && step > 0 && step <= 50 ? step : "", bar: bar !== "" && bar >= 0 && bar <= 100 ? bar : "",
-    unit: UNITS.some(u => u[0] === a[7]) ? a[7] : "", tags: str(a[8], 60).split(",").filter(t => EQTAGS.some(e => e[0] === t)).join(","), sides: ["each", "uni"].includes(a[9]) ? a[9] : "",
+    unit: UNITS.some(u => u[0] === a[7]) ? a[7] : "", tags: str(a[8], 60).split(",").filter(t => t === "ta" || t === "nota" || EQTAGS.some(e => e[0] === t)).join(","), sides: ["each", "uni"].includes(a[9]) ? a[9] : "",
     setup: str(a[10], 120), demo: CLIP_OK.test(a[11] || "") && /^[^\s"'<>]{1,250}$/.test(a[11]) ? a[11] : "", /* sec 22 Dec: a QR sticker is anyone's text: Drive or YouTube clips only, as L1 */ cred: Array.isArray(a[12]) && (a[12].length === 19 || a[12].length === 24) && a[12].every(v => +v >= 0 && +v <= 1) ? a[12].map(Number) : null };
 }
 const machFacts = p => [p.tags && p.tags.split(",").map(t => (EQTAGS.find(e => e[0] === t) || [, t])[1]).join(" · "), p.unit && "Shows " + (UNITS.find(u => u[0] === p.unit) || [, p.unit])[1], p.ratio !== 1 && "Pulley ratio " + p.ratio, p.start ? "Start load " + fmtKg(p.start) + " kg" : "", p.step !== "" && "Step " + fmtKg(p.step), p.bar !== "" && "Bar or sled " + fmtKg(p.bar) + " kg", p.sides === "each" && "Load typed per side"].filter(Boolean);
@@ -3942,7 +3987,7 @@ document.addEventListener("click", async ev => {
     b.disabled = true;
     if (p.cred && !libList().some(e => e.name === p.name)) { try { await ensureLibrary(p.name, p.cred); } catch (_) {} }
     saveMach(key, { 1: p.ratio, 2: p.start || "", 3: p.step, 4: p.bar, 5: p.demo, 8: p.sides, 9: p.unit, 10: p.tags, 12: p.setup });
-    haptic("ok"); el.classList.remove("on"); $("banner").innerHTML = `<div class="msg ok">Saved "${esc(nm)}". Pick it on the lift's card: Equipment › Machine.</div>`; render();
+    haptic("ok"); el.classList.remove("on"); $("banner").innerHTML = `<div class="msg ok">Saved "${esc(nm)}". Pick it in the Machine list on the lift's card.</div>`; render();
   }
 }, true);
 /* QR code maker (byte mode, error level L, versions 1 to 20, up to 858 bytes). Returns rows of 0 / 1. */
@@ -4286,6 +4331,8 @@ async function mergeRemote(x) {
     } else if (mine.reps !== "") continue;
     x.s[k] = remote; changed = true;
   }
+  // the machine picked on the device that logged first wins: this one held only its own choice
+  if (R.some((c, q) => q % 2 && q < 10 && String(c ?? "") !== "") && String(X[11] || "") !== String(base[45] || "")) { x.vr = vrPart(X[11], 0); x.ex = vrPart(X[11], 1); x._vdef = null; const v = D.log[x.r - 5]; if (v) { while (v.length < 48) v.push(""); v[45] = String(X[11] || ""); } if (!changed && route === "train") render(); }
   if (changed) { const bn = $("banner"); if (bn) bn.innerHTML = `<div class="msg">Another device saved sets on ${esc(nice(x.plain))}. Both are kept.</div>`; if (route === "train") render(); }
   return changed;
 }
@@ -4308,6 +4355,7 @@ async function writeLog(x, kind) {
 }
 async function writeLog1(x, kind) {
   if (kind === "sets") pracTick("log");
+  if (x.vr && loggedSets(x) && gymNow() && x.vr === gymMach(gymNow()) && machRow(mk(x)) < 0) { const key = mk(x); freshRows("Machines", 2, 200, "N").then(() => { if (machRow(key) < 0) saveMach(key, { 1: 1 }); }); }   // the other device can have saved it already
   if (kind === "sets" || kind === "all") { if (!loggedSets(x)) x.at = ""; else if (!x.at) x.at = nowStamp(); }   // Done at: when the first set of the row was logged
   /* SH16: the row to write is built after the read below, not before it. On a slow signal the read of set 2 can come back
      after set 3 is in the queue (set 3 skips the read while a write of the row waits), so set 2's older copy of the row
@@ -4331,7 +4379,7 @@ function cacheLog(x, kind) {
   const v = D.log[x.r - 5] || (D.log[x.r - 5] = []); while (v.length < 23) v.push("");
   if (kind === "flags") [x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[18 + k] = val);
   else { [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
-  while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 48) v.push(""); v[46] = varStr(x); v[47] = x.at || ""; }
+  while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 48) v.push(""); v[46] = varStr(x); if (loggedSets(x)) v[45] = vrJoin(x); v[47] = x.at || ""; }
   ls.set("gl.cache", D); if (tabBC && !PRACTICE && !CV()) try { tabBC.postMessage({ sid: settings.sheetId, log: [x.r, v] }); } catch (_) {}
 }
 /* two tabs of the app (a phone browser tab and the home-screen app, or two PC tabs): a set saved in one tab was wiped when
@@ -5430,6 +5478,7 @@ async function renameLift(from, to, cred) {
   ls.set("gl.cache", D); digest();
   for (const id in k) kn[id] = key(...id.split("!"));   // each row's name before (k) and after (kn) the rename: the row is found by either (see rowsCheck)
   if (data.length) await enqueue(data, null, { k, q: { kn, ...(mi >= 0 ? { was: from, full: machFull(D.mach[mi]) } : {}) } });
+  if (to !== from) for (const [i, v] of (D.mach || []).entries()) if (v && String(v[0] || "").startsWith(from + VSEP)) { const was = v[0]; v[0] = to + was.slice(from.length); tagMemo = null; ls.set("gl.cache", D); await enqueue([{ range: `Machines!A${i + 2}`, values: [[textSafe(v[0])]] }], null, { q: { was, full: machFull(v) } }); }   // its other machines go with it
 }
 document.addEventListener("input", ev => { if (ev.target.id === "libSearch") $("libList").innerHTML = libHTML(ev.target.value); });
 document.addEventListener("change", ev => { if (ev.target.dataset?.act !== "issueother") return; settings.issueOther = Object.assign(issOther(), { [ev.target.dataset.k]: ev.target.value.trim() }); saveSettings(); });
@@ -6276,7 +6325,7 @@ function oddAsk(x, k, lv, reps) {
   if (r === 0) return { msg: "Are you sure? 0 reps saves a missed set. To remove a set, tap its tick twice." };
   const u = unitOf(mk(x)); if (u === "pin" || u === "num" || lv === "") return null;
   const v = num(lv); if (!(v > 0)) return null;
-  const prev = [...x.s].filter((z, j) => j !== k && z.reps !== "" && num(z.load) > 0).map(z => num(z.load)).pop() || num(String(x.last || "").split(" x ")[0]) || 0;
+  const prev = [...x.s].filter((z, j) => j !== k && z.reps !== "" && num(z.load) > 0).map(z => num(z.load)).pop() || num(String(lastOf(x) || "").split(" x ")[0]) || 0;
   const U = u === "lb" ? " lb" : " kg", f = n => fmtKg(n) + U;
   if (!prev) return v > 250 ? { msg: `Are you sure? ${f(v)} is a big first set on this lift.` } : null;
   if (v > prev * 1.5 && v - prev >= 20) { const d = v / 10; return { msg: `Are you sure? Your last set was ${f(prev)}.` + (Math.abs(d - prev) <= prev * .25 ? ` Did you mean ${f(d)}?` : ""), fix: Math.abs(d - prev) <= prev * .25 ? fmtKg(d) : null, fixL: f(d) }; }
@@ -6600,7 +6649,7 @@ document.addEventListener("click", async ev => {
   if (a === "eqtag") { const k = mk(x), plateOn = setTag(k, b.dataset.v); eqOpen.add(x.plain); if (plateOn) x._setup = "load"; if (b.dataset.v === "uni") x._sidehint = hasTag(k, "uni"); rerender(); return; }
   if (a === "eachtog") { const k = mk(x), on = b.dataset.v === "each", mp0 = minPlate(k); if ((machOf(k).sides === "each") === on) return; saveMach(k, { 8: on ? "each" : "" }); if (mp0) saveMach(k, { 3: plateStep(k, mp0) }); eqOpen.add(x.plain); rerender(); return; }
   if (a === "vcancel") { x._vnew = false; rerender(); return; }
-  if (a === "vsave") { const box = b.closest(".vnew"), nm = txtClean(box.querySelector("[data-vn=name]").value.replace(/@/g, ""), 40), gym = txtClean(box.querySelector("[data-vn=gym]").value, 30);
+  if (a === "vsave") { const box = b.closest(".vnew"), nm = txtClean(box.querySelector("[data-vn=name]").value.replace(/@|::+/g, ""), 40), gym = txtClean(box.querySelector("[data-vn=gym]").value, 30);
     if (!nm || NOT_EX.test(nm)) { box.querySelector("[data-vn=name]").focus(); return; }
     const had = variantsOf(x.plain).find(v => v.name.toLowerCase() === nm.toLowerCase());   // "hammer Strength" is the saved "Hammer strength", not a second machine
     if (had) { x._vnew = false; setVariant(x, had.name); eqOpen.add(x.plain); rerender(); return; }
@@ -6617,6 +6666,7 @@ document.addEventListener("click", async ev => {
   if (a === "minp") { saveMach(mk(x), { 3: plateStep(mk(x), +b.dataset.v) }); x._setup = false; rerender(); return; }
   if (a === "assisttog") { eqOpen.add(x.plain); setAssist(mk(x), !isAssist(mk(x))); rerender(); return; }
   if (a === "tatoggle") {
+    if (x.vr) { const on = !isTA(x), k = mk(x), t = tagsOf(k).filter(v => v !== "ta" && v !== "nota"); eqOpen.add(x.plain); saveMach(k, { 10: [...t, on ? "ta" : "nota"].join(",") }); rerender(); return; }
     const li = libRowOf(x.plain); if (li < 0) { alertMsg("This exercise is not in Plan › Exercises yet."); return; }
     const on = !isTA(x); const v = D.lib[li]; while (v.length < 21) v.push(""); v[20] = on ? "TA" : ""; ls.set("gl.cache", D);
     rerender(); enqueue([{ range: `Library!U${LIB0 + li}`, values: [[on ? "TA" : ""]] }]);
@@ -7064,7 +7114,7 @@ async function setPlain(x, plain, note) {
   { const g = gymNow(), o = x.orig || x.plain; if (g && g.id !== settings.gymMain && /^swap:/.test(note || "") && plain !== o) { g.has[o] = false; g.swaps[o] = plain; saveSettings(); } }
   { const t = $("tX"), was = shortName(x); x.plain = plain; if (tEnd && t.textContent.includes(was)) { t.textContent = t.textContent.replace(was, shortName(x)); tKept = 0; } }   // the rest bar names the exercise now done (#297)
   x.plain = plain; x.notes = note; x.last = ""; x.vs = "";
-  const vdrop = x.vr && !variantsOf(plain).some(m => m.name === x.vr); if (vdrop) x.vr = "";   // the old exercise's machine is not the new one's (#296)
+  const vdrop = x.vr && !variantsOf(plain).some(m => m.name === x.vr); if (vdrop) x.vr = ""; x._vdef = null;   // the old exercise's machine is not the new one's (#296)
   const toKg = vdrop && u0 === "lb" && unitOf(mk(x)) === "kg" && loggedSets(x), kgOf = t => num(t) == null ? t : String(Math.round(num(t) * 0.4536 * 2) / 2);
   if (toKg) { x.load = kgOf(x.load); x.s.forEach(z => { if (z.load !== "" && z.load != null) z.load = kgOf(z.load); }); cacheLog(x); }   // sets logged in lb before the swap stay the same weight in kg
   const v = D.log[x.r - 5]; if (v) { while (v.length < (vdrop ? 46 : 27)) v.push(""); v[26] = plain; v[19] = note; v[6] = ""; if (vdrop) v[45] = vrJoin(x); } ls.set("gl.cache", D);
@@ -7345,7 +7395,8 @@ document.addEventListener("change", async ev => {
   if (el.dataset.a === "load" && Math.abs(num(el.value)) > LOAD_MAX) { flash(el.closest(".load") || el, `${el.value.trim().slice(0, 12)} is more than any real load. Type the number on the plates or the stack.`); el.value = x.load || ""; return; }   // a pasted 2147483648 gave 1-billion-kg warm-ups and a plate list that filled the memory
   if (el.dataset.a === "load") { x.load = el.value.trim(); draftLoad(x); { const o = cardEl.querySelector(".mo-asdn"); o?.remove(); el.insertAdjacentHTML("afterend", moAsDn(x, el.value, !o)); } const pl = cardEl.querySelector("[data-plates]"), nh = platesLine(x, num(el.value)); if (pl) pl.outerHTML = nh || "<span data-plates></span>"; else if (nh) cardEl.querySelector(".load").insertAdjacentHTML("beforebegin", nh); const wl = cardEl.querySelector("[data-wu]"); if (wl) wl.outerHTML = wuLine(x, num(el.value)) || "<span data-wu></span>"; return; }
   if (el.dataset.a === "horn") return;
-  if (el.dataset.a === "variant") { const c = el.closest(".card[data-i]"); eqOpen.add(x.plain); if (el.value === "__new") x._vnew = true; else { x._vnew = false; setVariant(x, el.value); } if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
+  // blur: a load still in its box is taken in first, so that the switch clears it
+  if (el.dataset.a === "variant") { const c = el.closest(".card[data-i]"); if (el.value === "__new" || el.closest(".eqbox")) eqOpen.add(x.plain); if (el.value === "__new") x._vnew = true; else { x._vnew = false; document.activeElement?.blur(); if (!CV()) pickSave(x, el.value); setVariant(x, el.value); } if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
   if (el.dataset.a === "sides") { const mp0 = minPlate(mk(x)); saveMach(mk(x), { 8: el.value }); if (mp0) saveMach(mk(x), { 3: plateStep(mk(x), mp0) }); x._sidehint = el.value === "uni"; const c = el.closest(".card[data-i]"); if (c) c.outerHTML = card(x, rows.indexOf(x)); return; }
   if (el.dataset.a === "mstepin") { const v = num(el.value); if (v > 0 && v < 100) { saveMach(mk(x), { 3: String(v) }); x._setup = false; el.blur(); setTimeout(() => { const c = document.querySelector(`.card[data-i="${rows.indexOf(x)}"]`); if (c) c.outerHTML = card(x, rows.indexOf(x)); }, 0); } return; }
   if (el.dataset.a === "notes" || el.dataset.a === "swap") {
@@ -9687,7 +9738,7 @@ const machFull = row => Array.from({ length: 14 }, (_, c) => textSafe(String(row
 // sends the name and the changed cells only (null: Google leaves the cell as it is), so a change made on the PC in another cell stays
 function saveMach(n, vals, last = "N") {
   let i = machRow(n); D.mach = D.mach || [];
-  if (i < 0) { i = D.mach.findIndex(v => !v || !v.some(c => String(c ?? "").trim())); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; }
+  if (i < 0) { i = D.mach.findIndex(v => !v || !v.some(c => String(c ?? "").trim())); if (i < 0) i = D.mach.length; D.mach[i] = [n, 1, "", "", "", "", ""]; const g = gymNow(); if (g && g.id !== settings.gymMain && n.endsWith(VSEP + gymMach(g))) D.mach[i][11] = g.name; }
   const row = D.mach[i]; while (row.length < 14) row.push(""); Object.assign(row, vals); tagMemo = null; ls.set("gl.cache", D);
   enqueue([{ range: `Machines!A${i + 2}:${last}${i + 2}`, values: [row.slice(0, colIdx(last) + 1).map((v, c) => !c || c in vals ? textSafe(String(v ?? "")) : null)] }, ...(i === 0 || !ls.get("gl.unithdr") ? (ls.set("gl.unithdr", true), [{ range: "Machines!J1", values: [["Unit (kg, lb, pin, num = number with no unit)"]] }]) : [])], null, { q: { full: machFull(row) } });
 }
@@ -10687,7 +10738,7 @@ async function loadBlocks() {
   if (!got.length) return;
   D.hist = [...(D.hist || []), ...got].sort((a, b) => a.n - b.n); ls.set("gl.cache", D); digest(); render();
 }
-const lastBlockOf = x => ((settings.lastBlock || {}).tops || {})[mk(x)] || ((settings.lastBlock || {}).tops || {})[x.plain] || "";
+const lastBlockOf = x => ((settings.lastBlock || {}).tops || {})[mk(x)] || "";
 function nbFirstDay() { const t = today0(); return isoOf(new Date(t.getFullYear(), t.getMonth(), t.getDate() + (8 - t.getDay()) % 7)); }   // today when it is a Monday, else the next Monday
 function nbParse(v) {
   const hi = (v || []).findIndex(r => r && r[0] === "Week" && r[3] === "Exercise"); if (hi < 0) return null;
