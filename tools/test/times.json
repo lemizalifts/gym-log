@@ -224,6 +224,7 @@
  "strength-bodyweight.js": 5,
  "strength-d16.js": 5,
  "strip-live.js": 6,
+ "sw-other-app.js": 15,
  "sw-timeout.js": 5,
  "sw-update-return.js": 4,
  "swap-undo-fwd.js": 4,

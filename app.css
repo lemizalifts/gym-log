@@ -337,7 +337,7 @@ body:has(.splash){background:#0E0E0E}
 /* coach + warm-up lines on exercise cards */
 .coach{margin-top:8px;padding:8px 10px;border-radius:6px;background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card));font-size:14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
 .coach b,.wu b{font-family:"Space Mono",ui-monospace,monospace;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
-.coach .cv{font:700 20px/1.1 "Barlow Condensed",sans-serif}
+.coach .cv{font:700 20px/1.1 "Barlow Condensed",sans-serif;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline dotted 1px;text-underline-offset:4px}
 .coach .why{font-size:12px;color:var(--mut);flex-basis:100%}
 .wu{margin-top:6px;padding:6px 10px;border-radius:6px;border:1.5px dashed var(--line);font-size:14px}
 /* nutshell recaps */
@@ -2566,6 +2566,10 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .tscroll{overflow-x:auto;max-width:100%}
 /* Pinch zoom is on, so iOS zooms into a box under 16 px when it gets focus and stays zoomed: boxes on touch screens are 16 px. */
 @media (pointer:coarse){.notes select,.sides select,.pedhead select,.pastecard select,.cl-in.t,.setupedit .sgrid input,.pastecard textarea{font-size:16px}}
+
+/* AF build batch 1 (Progress › Strength cards) */
+.stx{overflow-x:auto}.stbsel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}.stbsel select{flex:1;min-width:120px}:is(.steff,.stmon,.stbal,.stbvs) th.n{text-align:right;padding-left:10px}.stbal th.n{font-size:11px}.stybest td .sub{font-size:12px}.stybest :is(td,th)+:is(td,th){padding-left:10px}.stbal td:first-child{white-space:nowrap}
+#holdcard .tatog{min-height:44px}
 /* DA1 C (Kyle 22 Dec): small coloured labels were 2.8-3.2:1 on light and under 4.5:1 in most skins and accents. The words are ink; a dot, triangle or underline in the colour keeps the signal. */
 .nutlabel{color:var(--ink);text-decoration:underline 3px var(--pink,#FF2E7E);text-underline-offset:4px}
 td.n.up,td.n.down,.ssnext .up,.busyrow span.up,.rikpi i.up{color:var(--ink)}

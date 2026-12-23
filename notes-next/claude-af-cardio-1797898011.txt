@@ -1,0 +1,1 @@
+One card under the cardio log now has an interval timer builder, incline walk presets, a rower split tool and GPX file import.

@@ -1,0 +1,387 @@
+/* Gym Nut: plan and coach tools (batch 5, built 22 Dec 2026 from Kyle's "yes" marks on the 200-features page).
+   app.js loads this file the first time one of its places opens (ptLoad): Plan › Build, the end of a session for a user
+   who turned on finishers or has the Mobility goal, a new lift's card, a rest day on Today, and Progress › Body.
+   app.js passes its own names in G (its `let` values as getters, so a value app.js changes later is read fresh).
+   AF21 ready plans, AF31 specialisation, AF30 fresh accessories and AF33 back-to-back check change the block builder's
+   result (fix); AF34 small plates and the AF28 finisher switch sit under the builder; AF28 finisher and AF29 stretch block
+   at the end of a session; AF209 working weight on a new lift's card; AF203 learn cards on a rest day; AF55 tape trend and
+   AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
+   settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
+"use strict";
+window.GN_PT_V = "1.276.6";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT = G => {
+  const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
+  const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
+  const andJ = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "";
+  const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+  const r1 = v => Math.round(v * 10) / 10;
+  const GROUPS = Object.keys(PB_GROUPS);
+  const credOf = n => { const e = G.libList().find(v => v.name === n) || G.catOf(n); return e ? e.cred : null; };
+  const groupsOf = n => { const c = credOf(n); return c ? GROUPS.filter(g => pbGcred(c, g) >= 1) : []; };
+  const restSec = G.restSec;
+
+  { const st = document.createElement("style"); st.textContent = `
+.ptt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.ptt button{all:unset;box-sizing:border-box;cursor:pointer;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);display:flex;flex-direction:column;gap:2px;min-height:64px}
+.ptt button b{font-size:15px}.ptt button span{font-size:12.5px;color:var(--mut);line-height:1.3}
+.ptt button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.ptt button:focus-visible,.ptrow button:focus-visible{outline:2px solid var(--blu);outline-offset:2px}
+.pttab{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}.pttab th,.pttab td{padding:6px 4px;border-top:1px solid var(--line);text-align:right;vertical-align:top}
+.pttab th:first-child,.pttab td:first-child{text-align:left}.ptnw td{white-space:nowrap}.pttab th{font-size:12px;color:var(--mut);font-weight:500}
+.ptrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.ptrow .btn{flex:1 1 140px}
+.ptin{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:6px 10px;align-items:center;margin-top:8px}
+.ptin input{height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;padding:0 10px;min-width:0;text-align:right}
+.ptin label{font-size:14px}
+.linkbtn.ptlk{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+.ptlearn h2{margin-bottom:4px}.ptlearn .nutlabel{margin-bottom:2px}
+.ptend{text-align:left;margin:16px 0 12px;padding-top:14px;border-top:1px solid var(--line)}
+.ptend h3{font-size:16px;margin:0 0 4px}.pttime{font-size:30px;font-weight:700;line-height:1.1;margin:8px 0 2px;font-variant-numeric:tabular-nums}
+`; document.head.append(st); }
+
+  // AF21 (Hypertrophy 1.6, 8.2; Training Types Strength): four ready plans. Each one is the block builder with set answers,
+  // so it follows every builder rule and uses the person's equipment, training age, priority muscles and issues.
+  const TPL = [["fb3", "Full body", "3 days. Each muscle 2 to 3 times a week.", { days: 3 }],
+    ["ul4", "Upper and lower", "4 days. Each muscle twice a week.", { days: 4 }],
+    ["ppl6", "Push, pull, legs", "6 days. Each muscle twice a week.", { days: 6 }],
+    ["str4", "Strength", "4 days. Main lifts at 5–8 reps, 3 min rest.", { days: 4, tpl: "str" }]];
+  const tplOf = o => (TPL.find(t => t[0] === o.tid && t[3].days === o.days) || [])[0];
+  function tplCard() {
+    const pb = G.pb, o = pb.o, on = tplOf(o);
+    return `<section class="card" id="pttpl"><h2>Ready plans</h2><p class="sub">Our own plans, made by the builder below for your equipment, training age and priority muscles. Pick one and it opens below. Change any answer and build again to make it yours.</p>
+      <div class="ptt">${TPL.map(([k, n, d]) => `<button type="button" data-pt="tpl" data-k="${k}" class="${on === k ? "on" : ""}" aria-pressed="${on === k}"><b>${n}</b><span>${d}</span></button>`).join("")}</div>
+      ${o.tpl === "str" ? `<p class="hint">Strength ranges are on: main lifts at 5–8 reps with 2.5–3 min rest. <button type="button" class="linkbtn ptlk" data-pt="tploff" style="font-size:12px">Use muscle-building ranges</button></p>` : ""}</section>`;
+  }
+  // builder questions: AF31 specialisation (Hypertrophy 7.3, 1.1: ADV 25-35 sets for 1-3 muscles in a specialisation block,
+  // others at a maintenance dose; NOV not a specialisation case) and AF30 fresh accessories (Hypertrophy 2.4; Attendance 3.10)
+  const curNames = () => new Set(G.rows.filter(x => x.plain).map(x => x.plain));
+  function bq() {
+    const o = G.pb.o, chip = (key, v, l) => { const on = String(o[key] || (key === "spec" ? "none" : "keep")) === v; return `<button type="button" data-v="${v}" class="${on ? "on" : ""}" aria-pressed="${on}">${l}</button>`; };
+    let h = "";
+    if (o.exp !== "new") h += `<div class="pbq"><label>Specialise one muscle <span class="u">optional. That muscle gets more sets this block; other muscles give up the same number, so the weekly total stays the same.</span></label><div class="chips" data-pb="spec">${chip("spec", "none", "None")}${GROUPS.map(g => chip("spec", g, g)).join("")}</div></div>`;
+    if (curNames().size) h += `<div class="pbq"><label>Accessories <span class="u">Main lifts stay the same, so their numbers carry on. Fresh accessories swap one isolation lift per muscle for a similar one you have not done this block.</span></label><div class="chips eq" style="--n:2" data-pb="rot">${chip("rot", "keep", "Keep them")}${chip("rot", "rot", "Fresh accessories")}</div></div>`;
+    return h;
+  }
+  const est = s => 8 + s.ex.reduce((a, x) => a + x.peak * (restSec(x.rest) / 60 + 0.75), 0);
+  const weeksOf = p => { const W = p.o.weeks, out = [];   // same ramp as pbBuild: 65% of the peak to the peak, last week deload
+    for (let w = 1; w <= W; w++) { const deload = w === W, f = deload ? 0.5 : W <= 2 ? 1 : 0.65 + 0.35 * Math.min(1, (w - 1) / Math.max(1, W - 2));
+      out.push({ w, deload, sessions: p.ses.map(s => ({ code: s.code, name: s.name, ex: s.ex.map(x => ({ name: x.name, group: x.group, sets: Math.max(deload ? 1 : 2, Math.round(x.peak * f)), reps: x.reps, rir: deload ? "3-4" : w === 1 ? "2" : x.rir, rest: x.rest, comp: x.comp })) })) }); }
+    return out; };
+  const fract = (p, g) => p.ses.reduce((a, s) => a + s.ex.reduce((b, x) => b + x.peak * pbGcred(x.cred, g), 0), 0);
+  // the builder's own filters: equipment, "never suggest", lifts that load an area with active pain
+  const okEx = (o, e) => G.kitHas(o.kit, G.eqOf(e.name)) && !(settings.avoid || []).includes(e.name) && !G.painIssues(o.inj).some(k => G.PB_INJ[k] && G.PB_INJ[k].test(e.name));
+  const mainG = e => GROUPS.reduce((m, g) => pbGcred(e.cred, g) > pbGcred(e.cred, m) ? g : m, "Abs");
+  const isComp = e => GROUPS.filter(g => pbGcred(e.cred, g) >= 0.5).length >= 2 && ["Chest", "Back", "Quads", "Hamstrings", "Glutes"].includes(mainG(e));
+  const patt = n => n.toLowerCase().replace(/\b(db|dumbbell|barbell|cable|machine|one-arm|single-leg|seated|standing|smith)\b/g, "").replace(/\(.*?\)|[^a-z]/g, "");
+  const stab = e => ({ machine: 0, cable: 0, bar: 1, db: 2, bw: 3 })[G.eqOf(e.name)] ?? 1;
+  const pool = (o, g) => { const lib = G.libList(), seen = new Set(lib.map(v => v.name.toLowerCase()));
+    return [...lib, ...G.CAT.filter(e => !seen.has(e.name.toLowerCase()))].filter(e => okEx(o, e) && pbGcred(e.cred, g) >= 1 && mainG(e) === g && !isComp(e)).sort((a, b) => stab(a) - stab(b)); };
+  const isoReps = g => PB_LOW.includes(g) ? "12-20" : "10-15";
+
+  function strTpl(p) {   // the app's own strength rule (goalMode "strength"; Hypertrophy 1.4, 1.8: heavy loads, longer rests)
+    p.ses.forEach(s => s.ex.forEach((x, k) => { if (!x.comp || x.sbd) return; x.reps = "5-8"; x.rest = k === 0 ? "3 min" : "2.5 min"; }));
+    p.notes.unshift("Strength plan: " + (p.ses.some(s => s.ex.some(x => x.sbd)) ? "squat, bench press and deadlift stay at their own low reps, other main lifts" : "main lifts") + " at 5–8 reps with 2.5–3 min rest, because heavy loads build strength best. Accessories keep the muscle-building ranges.");
+  }
+  function spec(p, g) {
+    const o = p.o, cap = o.exp === "adv" ? 30 : 24, before = fract(p, g);
+    const want = Math.max(0, Math.min(cap, Math.max(Math.round(before) + 4, Math.round(before * 1.4))) - Math.round(before));
+    if (!want) { p.notes.unshift(`Specialise ${g.toLowerCase()}: it already gets about ${Math.round(before)} sets a week, the top of the range for your training age, so nothing moved.`); return; }
+    const inS = s => s.ex.reduce((a, x) => a + x.peak * pbGcred(x.cred, g), 0);
+    let added = 0;
+    for (let n = 60; n-- && added < want;) {   // max 4 sets an exercise and 11 for one muscle in a session (Hypertrophy 1.7)
+      const s = p.ses.filter(s => inS(s) < 10.5).sort((a, b) => est(a) - est(b));
+      const sx = s.find(s => s.ex.some(x => x.group === g && x.peak < 4)); if (sx) { sx.ex.find(x => x.group === g && x.peak < 4).peak++; added++; continue; }
+      const tgt = s.find(s => s.ex.some(x => x.group === g)) || s[0]; if (!tgt) break;
+      const used = new Set(p.ses.flatMap(s => s.ex.map(x => patt(x.name)))), e = pool(o, g).find(e => !used.has(patt(e.name))) || pool(o, g).find(e => !tgt.ex.some(x => patt(x.name) === patt(e.name)));
+      if (!e) break;
+      tgt.ex.push({ name: e.name, group: g, comp: false, cred: e.cred, peak: 2, reps: isoReps(g), rir: "0-1", rest: "90 s" }); added += 2;
+      if (tgt.base && !tgt.base.has(g) && !tgt.ex.slice(0, -1).some(x => x.group === g)) tgt.name += (tgt.name.includes(" + ") ? " and " : " + ") + g.toLowerCase();   // the builder's own rule: the name says which muscle was added
+    }
+    // the same number of sets comes off other muscles: muscles outside the top 3 first, the one with the most sets first,
+    // never below 2 sets an exercise and never below 6 sets a week (Hypertrophy 7.3: ~4-8 sets keep a muscle)
+    const pri = new Set(p.priG), took = {};
+    let cut = 0;
+    for (let n = 200; n-- && cut < added;) {
+      // a compound credits more than its own group (a row also trains biceps), so every muscle it credits must stay at 6+
+      // and it must not credit the specialised muscle at all
+      const c = p.ses.flatMap(s => s.ex).filter(x => x.peak > 2 && GROUPS.every(h => { const v = pbGcred(x.cred, h); return !v || (h !== g && fract(p, h) - v >= 6); }))
+        .sort((a, b) => (pri.has(a.group) - pri.has(b.group)) || (a.comp - b.comp) || (fract(p, b.group) - fract(p, a.group)))[0];
+      if (!c) break; c.peak--; cut++; took[c.group] = (took[c.group] || 0) + 1;
+    }
+    p.ses.forEach(s => { s.ex.forEach(x => x.top = x.peak); s.mins = Math.round(est(s)); if (s.mins > o.mins + 5) p.warn.push(`${s.name} needs about ${s.mins} min at the peak with the extra ${g.toLowerCase()} sets, more than the ${o.mins} min you picked.`); });
+    if (!p.priG.includes(g)) p.priG.push(g);
+    const from = Object.entries(took).sort((a, b) => b[1] - a[1]).map(([h, n]) => `${h.toLowerCase()} ${n}`);
+    p.notes.unshift(`Specialise ${g.toLowerCase()}: ${Math.round(before)} → ${Math.round(fract(p, g))} sets a week at the peak.${cut ? ` The sets came from ${andJ(from)}.` : ""}${added > cut ? ` The other muscles are already near their 6-set floor, so the weekly total is ${added - cut} set${added - cut === 1 ? "" : "s"} higher.` : " The weekly total stays the same."} Run it for this block, then go back to an even plan.`);
+  }
+  function rotate(p) {
+    const cur = curNames(); if (!cur.size) return;
+    const done = new Set(), out = [];
+    p.ses.forEach(s => s.ex.forEach(x => {
+      if (x.comp || !cur.has(x.name) || done.has(x.group)) return;
+      // closest muscle credits first (a rear delt fly is swapped for another rear delt lift, not a lateral raise)
+      const used = new Set(p.ses.flatMap(s => s.ex.map(y => patt(y.name)))), dist = e => e.cred.reduce((a, v, k) => a + Math.abs(v - (x.cred[k] || 0)), 0);
+      const e = pool(p.o, x.group).filter(e => !cur.has(e.name) && !used.has(patt(e.name))).sort((a, b) => dist(a) - dist(b) || stab(a) - stab(b))[0];
+      if (!e) return; done.add(x.group);
+      const old = x.name; p.ses.forEach(t => t.ex.forEach(y => { if (y.name === old) { y.name = e.name; y.cred = e.cred; } }));
+      out.push(`${nice(e.name)} in place of ${nice(old)}`);
+    }));
+    p.notes.unshift(out.length ? `Fresh accessories: ${out.join("; ")}. Your main lifts stay the same, so their numbers carry on from this block.` : "Fresh accessories: no similar lift fits your equipment, so the accessories stay the same.");
+  }
+  // AF33 (Recovery 1.5): 48 h between hard sessions for the same muscle, 72 h after 8 or more sets. A "hard day" for a muscle
+  // here is 6 or more fractional sets in one session; two of them on days next to each other gets a note, not a stop.
+  const WD = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  function b2b(p) {
+    const n = p.ses.length; if (n < 2) return;
+    const to = (() => { try { return G.trainOrder(n); } catch (e) { return null; } })(), days = to && to.length >= n ? to.slice(0, n) : (G.SPREAD[Math.min(6, n)] || []).map(d => d - 1);
+    if (days.length < n) return;
+    const per = p.ses.map(s => Object.fromEntries(GROUPS.map(g => [g, s.ex.reduce((a, x) => a + x.peak * pbGcred(x.cred, g), 0)])));
+    const seen = new Set();
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      if (i === j || (days[j] - days[i] + 7) % 7 !== 1) continue;
+      const gs = GROUPS.filter(g => per[i][g] >= 6 && per[j][g] >= 6); if (!gs.length) continue;
+      const k = [i, j].sort().join(); if (seen.has(k)) continue; seen.add(k);
+      const pr = gs.filter(g => p.priG.includes(g));
+      p.warn.push(`${p.ses[i].name} (${WD[days[i]]}) and ${p.ses[j].name} (${WD[days[j]]}) both give your ${andJ(gs.map(g => g.toLowerCase()))} 6 or more sets, on days next to each other. A muscle needs about 48 hours between hard sessions, and 72 hours after 8 or more sets. Train on days with a rest day between these two${pr.length ? `, or pick fewer priority muscles (each one trains 3 times a week)` : ", or fewer days a week"}.`);
+    }
+  }
+  function fix(p) {
+    if (!p || !p.ses) return p;
+    const o = p.o;
+    if (o.tpl === "str") strTpl(p);
+    if (o.spec && PB_GROUPS[o.spec] && o.exp !== "new") spec(p, o.spec);
+    if (o.rot === "rot") rotate(p);
+    if (o.tpl === "str" || (o.spec && o.spec !== "none") || o.rot === "rot") { p.weeks = weeksOf(p); p.tot = Object.fromEntries(GROUPS.map(g => [g, fract(p, g)])); p.ses.forEach(s => s.mins = Math.round(est(s))); }
+    b2b(p);
+    return p;
+  }
+  const buildNow = () => { const pb = G.pb; ls.set("gl.pb", pb.o); pb.plan = fix(G.pbBuild(pb.o)); go(); setTimeout(() => document.querySelector(".pbvol")?.closest(".card")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
+
+  // AF34: small plates only change the size of each step. The forecast uses the lift's own e1RM trend (Epley with RIR,
+  // the app's coach formula), turned into a working load at the same reps, and counts the whole steps that fit.
+  let spLift = null;
+  const STEPS = [[2.5, "1.25 kg"], [2, "1 kg"], [1, "0.5 kg"]];
+  function barLifts() {
+    const by = {};
+    G.rows.filter(x => x.week > 0 && G.loggedSets(x) && G.eqOf(x.plain) === "bar").forEach(x => {
+      const e = x.s.filter(z => z.reps !== "" && +z.reps > 0 && +z.reps <= 12).map(z => { const w = G.sLoad(x, z), q = z.rir === "" ? 2 : Math.min(4, +z.rir); return w ? { w, r: +z.reps, e: w * (1 + (+z.reps + q) / 30) } : null; }).filter(Boolean);
+      if (!e.length) return; const b = e.sort((a, c) => c.e - a.e)[0], L = by[x.plain] || (by[x.plain] = { n: x.plain, wk: {}, last: null });
+      L.wk[x.week] = Math.max(L.wk[x.week] || 0, b.e); if (!L.last || x.week >= L.last.week) L.last = { week: x.week, w: Math.max(...e.map(z => z.w)), r: b.r, reps: x.reps };
+    });
+    return Object.values(by).sort((a, b) => Object.keys(b.wk).length - Object.keys(a.wk).length).slice(0, 4);
+  }
+  function plateCard() {
+    const L = barLifts(); if (!L.length) return "";
+    const l = L.find(v => v.n === spLift) || L[0], w = l.last.w, r = l.last.r, ws = Object.keys(l.wk).map(Number).filter(k => k >= 3).sort((a, b) => a - b);   // weeks 1-2 find loads (calibration): not a trend
+    let slope = null;
+    if (ws.length >= 3) { const xs = ws, ys = ws.map(k => l.wk[k]), mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+      slope = xs.reduce((a, x, k) => a + (x - mx) * (ys[k] - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0); }
+    const gain = slope > 0 ? slope * 12 / (1 + (r + 2) / 30) : 0;   // 12 weeks of the e1RM trend, as working load at the same reps and RIR 2
+    return `<section class="card" id="ptplates"><h2>Small plates</h2><p class="sub">Small plates let a lift go up in smaller steps, so each jump costs fewer reps. They do not make you stronger faster; they let the bar follow your strength more closely.</p>
+      ${L.length > 1 ? `<div class="chips sm" style="margin-top:8px">${L.map(v => `<button type="button" data-pt="sp" data-n="${esc(v.n)}" class="${v === l ? "on" : ""}" aria-pressed="${v === l}">${esc(nice(v.n))}</button>`).join("")}</div>` : ""}
+      <p class="sub" style="margin-top:8px"><b>${esc(nice(l.n))}</b>: your last top set was ${fmtKg(w)} kg × ${r}.${slope != null ? slope > 0 ? ` If your trend since week 3 holds, it adds about ${fmtKg(r1(gain))} kg to that working weight over 12 weeks.` : " Your trend since week 3 is flat, so the 12-week column assumes no gain." : " Log this lift in 3 weeks from week 3 on to see a 12-week forecast."}</p>
+      <table class="pttab ptnw"><tr><th>Plates a side</th><th>Step</th><th>Reps lost</th>${slope != null ? "<th>12 weeks</th>" : ""}</tr>
+      ${STEPS.map(([s, pl]) => { const cost = s / w * (30 + r), n = Math.floor(gain / s + 1e-9); return `<tr><td>${pl}</td><td>+${fmtKg(s)} kg<br><span class="hint">${fmtKg(r1(100 * s / w))}%</span></td><td>about ${fmtKg(Math.max(0.5, Math.round(cost * 2) / 2))}</td>${slope != null ? `<td>+${fmtKg(n * s)} kg<br><span class="hint">${plural(n, "step")}</span></td>` : ""}</tr>`; }).join("")}</table>
+      <p class="hint">A pair of 0.5 kg plates adds 1 kg; a pair of 1.25 kg plates adds 2.5 kg. Reps lost: how many fewer reps the heavier bar allows, from the same estimate the coach uses for your loads.</p></section>`;
+  }
+  // AF28 switch (App Feature Evidence 4.9, 4.V): opt-in; the switch only shows where the table lists a finisher for a goal
+  const finFits = () => ["muscle", "fitness", "fatloss", "cardio", "sport"].some(hasGoal) || (settings.styles || []).some(s => /iron|grind|body|pump/.test(s));
+  function extrasCard() {
+    if (!finFits() && !hasGoal("mobility")) return "";
+    return `<section class="card" id="ptextras"><h2>Session extras</h2>
+      ${finFits() ? `<p class="sub">An optional 5–10 min finisher at the end of a session, picked for your goals: a drop set for muscle, short intervals for fitness, or core work for sport. It never shows the day before the same muscles train again, or in a deload week.</p>
+      <div class="chips eq" style="--n:2;margin-top:8px">${[["0", "No finisher"], ["1", "Finisher on"]].map(([v, l]) => { const on = String(+!!settings.ptFin) === v; return `<button type="button" data-pt="fin" data-v="${v}" class="${on ? "on" : ""}" aria-pressed="${on}">${l}</button>`; }).join("")}</div>` : ""}
+      ${hasGoal("mobility") ? `<p class="sub" style="margin-top:10px">Mobility goal: a 4-minute stretch block shows at the end of each session, for one area you trained. About 10 minutes a week of holds for an area improves its range. Stretching after a session does not speed up recovery, so other goals do not get it.</p>` : ""}</section>`;
+  }
+
+  const dayOff = n => { const t = today0(); t.setDate(t.getDate() + n); return t; };
+  const rsGroups = rs => [...new Set(rs.flatMap(x => groupsOf(x.plain)))];
+  function finisher(rs) {
+    if (!settings.ptFin || settings.hold || !finFits() || !rs.length) return "";
+    const w = rs[0].week; if (w === 0 || rs.some(G.isDlRow)) return "";   // a deload for the week or for one muscle of the day
+    const hide = ls.get("gl.ptDay", {}); if (hide.fin === isoDay(today0())) return "";
+    const tm = (() => { const p = G.planFor(dayOff(1)); return p && p.code && p.week ? rsGroups(G.dayRows(p.week, p.code)) : []; })();
+    const legs = rsGroups(rs).some(g => ["Quads", "Hamstrings", "Glutes"].includes(g));
+    let t = "", h = "Finisher";
+    // 4.1, 4.2: set-extension for Muscle; not for under 18 (no failure methods), not for a new lifter's first 6 weeks,
+    // not when the same muscle trains tomorrow, machines, cables and dumbbells only
+    const iso = rs.slice().reverse().find(x => credOf(x.plain) && !isComp({ cred: credOf(x.plain) }) && G.eqOf(x.plain) !== "bar" && groupsOf(x.plain).length && !groupsOf(x.plain).some(g => tm.includes(g)));
+    if (hasGoal("muscle") && !u18() && !(expLevel() === "new" && w <= 6) && iso) { h = "Finisher: drop set";
+      t = `On your last set of ${esc(nice(iso.plain))}, when you reach the target, take about 20–25% off the weight and keep going to about 1 rep left. Do that twice. Log it as one set; each drop counts as about half a set.`; }
+    else if (["fitness", "fatloss", "cardio"].some(hasGoal) || (settings.styles || []).some(s => /iron|grind/.test(s))) {
+      // 4.4 rule 3: Strength goal, 1+ year of training, male or not given: no hard block after a lower-body day
+      const easy = hasGoal("strength") && expLevel() !== "new" && settings.gender !== "female" && legs;
+      h = "Finisher: intervals"; t = easy ? "5–10 min easy on a bike or rower, at a pace where you could talk in full sentences. After a leg day with a strength goal, hard intervals would cost leg strength." : "6 rounds on a bike or rower: 30 s hard, then 60 s easy (9 min). The minutes count toward your weekly cardio."; }
+    else if (hasGoal("sport") || (settings.styles || []).includes("body")) { h = "Finisher: core"; t = "3 rounds: a 30 s plank, then 8 slow dead bugs a side. Rest 30 s between rounds."; }
+    else return "";
+    return `<div class="ptend" id="ptfin"><h3>${h}</h3><p class="sub">${t} Optional: skip it any day.</p><div class="ptrow"><button type="button" class="btn alt" data-pt="finhide">Not today</button></div></div>`;
+  }
+  // AF29 (App Feature Evidence 4.7, 4.8): no cool-down for recovery. Mobility goal only: about 4 min of static holds for one
+  // area per session, after lifting (long holds before lifting cut strength), aiming at 10 min an area a week.
+  const AREAS = { quads: ["Front of the thighs", "Half-kneeling hip and thigh stretch", ["Quads"]], hams: ["Back of the thighs and hips", "Standing hamstring stretch, heel on a low bench", ["Hamstrings", "Glutes"]],
+    calves: ["Calves and ankles", "Wall calf stretch: 1 hold with the knee straight, 1 with it bent", ["Calves"]], chest: ["Chest and shoulders", "Doorway chest stretch, elbow at shoulder height", ["Chest", "Shoulders"]],
+    lats: ["Lats and upper back", "Kneeling lat stretch, hands on a bench", ["Back"]] };
+  const wkKey = () => { const t = today0(); t.setDate(t.getDate() - (t.getDay() + 6) % 7); return isoDay(t); };
+  const strWeek = () => { const s = ls.get("gl.ptStr", {}); return s.w === wkKey() ? s : { w: wkKey(), a: {}, s: {} }; };
+  let hold = null;
+  function stretch(rs) {
+    if (!hasGoal("mobility") || !rs.length) return "";
+    const gs = rsGroups(rs), wk = strWeek(), cand = Object.keys(AREAS).filter(k => AREAS[k][2].some(g => gs.includes(g)));
+    if (!cand.length) return "";
+    // one area a session: the one with the fewest minutes this week, kept for the whole session
+    const sk = rs[0].week + "|" + rs[0].day, pick = wk.s && wk.s[sk], k = cand.includes(pick) ? pick : cand.sort((a, b) => (wk.a[a] || 0) - (wk.a[b] || 0))[0], [nm, how] = AREAS[k];
+    if (pick !== k) { wk.s = Object.assign({}, wk.s, { [sk]: k }); ls.set("gl.ptStr", wk); }
+    const done = Math.floor((wk.a[k] || 0) / 60);
+    const run = hold && hold.k === k;
+    return `<div class="ptend" id="ptstr"><h3>Stretch block: ${esc(nm.toLowerCase())}</h3><p class="sub">${esc(how)}. 4 holds of 60 s (2 a side), easy tension, no bouncing. These holds are for range of motion; they do not speed up recovery.</p>
+      <div class="pttime" id="pthold" aria-live="polite">${run ? hold.left + " s" : "60 s"}</div><p class="hint">This week: ${done} of 10 min for this area.</p>
+      <div class="ptrow"><button type="button" class="btn" data-pt="hold" data-k="${k}">${run ? "Stop" : "Start a 60 s hold"}</button></div></div>`;
+  }
+  function holdTick() {
+    if (!hold) return; hold.left--; const el = $("pthold"); if (el) el.textContent = Math.max(0, hold.left) + " s";
+    if (hold.left > 0) return;
+    clearInterval(hold.t); const s = strWeek(); s.a[hold.k] = (s.a[hold.k] || 0) + 60; ls.set("gl.ptStr", s); hold = null; G.haptic && G.haptic("ok"); go();
+  }
+  const end = rs => { const h = finisher(rs) + stretch(rs); return h; };
+
+  // Recovery 13.2: RIR guesses are usable at 12 reps or fewer and 3 or fewer in reserve, so the last ramp set must be one of
+  // those. Load from it with the coach's formula (Epley with RIR). It is kept in settings.ptWW (not startW, which a
+  // new plan file replaces) and only fills the load box until the lift has logged sets; coach() then works from those sets.
+  function wwBtn(x) {
+    if (G.loggedSets(x) || x.last || G.lastBlockOf(x) || ["pin", "num", "lb"].includes(G.unitOf(G.mk(x))) || G.eqOf(x.plain) === "bw" || /assist/i.test(x.plain)) return "";   // bodyweight and assisted lifts have no working weight to find
+    const sw = (settings.ptWW || {})[G.mk(x)];
+    return `<div class="wu"><b>New lift</b> ${sw ? `Working weight found: ${fmtKg(sw)} kg. ` : "2 or 3 ramp sets find your working weight. "}<button type="button" class="linkbtn ptlk" data-pt="ww" data-r="${x.r}" data-n="${esc(x.plain)}" style="font-size:inherit">${sw ? "Find again" : "Find my working weight"}</button></div>`;
+  }
+  let wwX = null, wwQ = 2;
+  function wwOpen(x) {
+    wwX = x; wwQ = 2;
+    let el = $("ptsheet"); if (!el) { el = document.createElement("div"); el.id = "ptsheet"; el.className = "sheet"; document.body.append(el); }
+    const [lo, hi] = G.range(x.reps);
+    el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-pt="close" aria-label="Close">✕</button><h2>Find my working weight</h2><span></span></div><div class="sheetbody">
+      <section class="card"><h2>${esc(nice(x.plain))}</h2><p class="sub">Target: ${esc(x.reps)} reps at RIR ${esc(x.rir)}. These ramp sets are warm-ups; they are not logged.</p>
+      <ol class="sub" style="padding-left:18px;margin:10px 0 0;display:grid;gap:6px"><li>A light weight you could lift about 15 times. Do 8 reps.</li><li>Add weight. Do 5 reps, stopping with about 4 left.</li><li>Add weight again, to a weight you think you can lift ${lo} to ${Math.min(hi, 12)} times. Stop with 1 to 3 reps left, and enter it below.</li></ol>
+      <div class="ptin"><label for="ptwwW">Last ramp set, weight (kg)</label><input id="ptwwW" inputmode="decimal" autocomplete="off"><label for="ptwwR">Reps</label><input id="ptwwR" inputmode="numeric" autocomplete="off"></div>
+      <div class="pq" style="margin-top:10px">Reps left in reserve</div><div class="chips eq" style="--n:4" data-ptq>${[1, 2, 3, 4].map(v => `<button type="button" data-pt="wwq" data-v="${v}" class="${v === wwQ ? "on" : ""}" aria-pressed="${v === wwQ}">${v === 4 ? "4+" : v}</button>`).join("")}</div>
+      <div id="ptwwOut" class="sub" style="margin-top:12px" aria-live="polite"></div>
+      <button type="button" class="btn full" data-pt="wwgo" style="margin-top:12px">Work it out</button></section></div>`;
+    requestAnimationFrame(() => el.classList.add("on"));
+  }
+  function wwCalc() {
+    // the same number rules as a set on Train: "-20" is not read as 20, and no lift is over SANE_KG
+    const x = wwX, wt = G.setNum(($("ptwwW") || {}).value), rt = G.setNum(($("ptwwR") || {}).value), w = +wt, r = +rt, out = $("ptwwOut"); if (!x || !out) return;
+    if (wt && !/^\d*\.?\d+\.?$/.test(wt) || wt && !(w > 0) || w > G.SANE_KG || /^\d{1,3}\.\d{3}$/.test(wt)) { out.textContent = `Enter a weight between 1 and ${fmtKg(G.SANE_KG)} kg, for example 60 or 62.5.`; return; }
+    if (rt && !/^\d{1,3}$/.test(rt)) { out.textContent = "Enter the reps as a whole number, for example 8."; return; }
+    if (!w || !(r > 0)) { out.textContent = "Enter the weight and the reps of your last ramp set."; return; }
+    if (r > 12 || wwQ >= 4) { out.textContent = "That set was too light to read: more than 12 reps or 4 or more left. Add weight and do one more ramp set."; return; }
+    const [lo] = G.range(x.reps), t = G.rirT(x.rir), e1 = w * (1 + (r + G.effQ(wwQ)) / 30), st = G.stepFor(x, w), W = G.snapFrom(e1 / (1 + (lo + t) / 30), w, st, x);
+    out.innerHTML = `Your working weight: <b>${fmtKg(W)} kg</b> for ${lo} reps at RIR ${esc(x.rir)}. Saved as your starting weight: it fills the load box for your first session, and the coach works from your logged sets after that.`;
+    const b = document.querySelector("[data-pt=wwgo]"); b.textContent = `Use ${fmtKg(W)} kg`; b.dataset.pt = "wwuse"; b.dataset.w = W;
+  }
+
+  // One idea each, about 30 seconds to read, from the research books. One card on a rest day, the same card all day; none
+  // once every card is read; a switch turns them off (Attendance and Nudges: no repeats, no pressure, nothing outside the app).
+  const LEARN = [
+    ["Reps in reserve", "RIR is how many more reps you could have done. RIR 2 means you stopped with 2 left. Most lifters guess it within about 1 rep on sets of 12 reps or fewer; guesses get worse far from failure. That is why week 1 of a block runs at RIR 2: it finds your loads.", "Recovery 13.2"],
+    ["Why squats get longer rests", "Rest long enough that the next set loses only 1 or 2 reps. For big lifts like squats and rows that is 2 to 3 minutes; for curls and raises 60 to 90 seconds is enough. Cutting rest on big lifts mostly costs reps, not time well spent.", "Hypertrophy 1.8"],
+    ["Sets per muscle", "Weekly hard sets per muscle drive growth. In the first year about 8 to 12 a week works; after a few years, 15 to 25. Each extra set adds a little less than the one before.", "Hypertrophy 1.1"],
+    ["Muscles grow between sessions", "A muscle usually needs about 48 hours between hard sessions, and about 72 hours after 8 or more hard sets. That is why the plan spreads each muscle over 2 or 3 days a week.", "Recovery 1.5"],
+    ["Soreness is not a score", "Soreness fades as a lift gets familiar, while growth carries on. A session that leaves you sore did not work better. Your reps and loads over the weeks are the better sign.", "Hypertrophy 6.2"],
+    ["Stretching and recovery", "Stretching after a session does not reduce soreness or help the next session. It does improve range of motion over weeks, and so does lifting through a full range.", "App Feature Evidence 4.7, 4.8"],
+    ["Order of exercises", "Doing big lifts first or small lifts first builds about the same muscle. A lift gets stronger fastest when it comes first, so put the lift you care most about first.", "Hypertrophy 2.10"],
+    ["What a deload is", "A deload week keeps your loads but cuts the sets by about half and stops 3 to 4 reps short. A one-week break does not lose muscle; it lets fatigue clear before the next block.", "Hypertrophy 7.2"],
+    ["Main lifts and accessories", "Keep 1 or 2 main lifts per muscle for a whole block so you can see them progress. Swapping 1 or 2 accessories each block covers the muscle from other angles.", "Hypertrophy 2.4"],
+    ["Full range", "Lifting through a full range builds as much muscle as anything, and the stretched part of a rep matters most. Short half reps near the top add the least.", "Hypertrophy 2.1"],
+    ["Protein", "Most of the benefit comes at about 1.6 g of protein per kg of bodyweight a day, spread over 3 to 5 meals. The daily total matters more than the exact timing.", "Hypertrophy 5.2"],
+    ["Sleep", "One night without sleep cut muscle building after a meal by 18% in a study. Aim for 7 hours or more. After a short night, the coach keeps loads steady instead of pushing them.", "Hypertrophy 5.8"]];
+  function learn() {
+    if (settings.ptLearnOff) return "";
+    const L = ls.get("gl.ptLearn", { seen: [] }), t = isoDay(today0());
+    if (L.d === t && L.hide) return "";
+    let k = L.d === t ? L.k : LEARN.findIndex((_, i) => !L.seen.includes(i)); if (k == null || k < 0 || !LEARN[k]) return "";
+    if (L.d !== t) { if (L.k != null && !L.seen.includes(L.k)) { L.seen.push(L.k); k = LEARN.findIndex((_, i) => !L.seen.includes(i)); if (k < 0) return ""; }   // shown once is enough: a new rest day shows the next card
+      L.d = t; L.k = k; L.hide = 0; ls.set("gl.ptLearn", L); }
+    const [h, b] = LEARN[k];
+    return `<section class="card ptlearn"><div class="nutlabel">Learn · ${k + 1} of ${LEARN.length}</div><h2>${h}</h2><p class="sub">${b}</p>
+      <div class="ptrow"><button type="button" class="btn alt" data-pt="lgot">Got it</button><button type="button" class="linkbtn ptlk" data-pt="loff" style="flex:0 0 auto;align-self:center">Stop these cards</button></div></section>`;
+  }
+
+  // AF55 (App Feature Evidence 7.3-7.5): adults who switch it on, never in calm mode or under 18. Arm, thigh and calf only
+  // (chest girth mixes tissues); real change 1.0 / 1.5 / 1.0 cm; the first comparison from week 6 (early swelling); sets
+  // shown beside the tape, never as the cause; nothing changes sets or volume.
+  const SITES = [[/arm|bicep|tricep/i, "Arm", ["Biceps", "Triceps"], 1], [/thigh|quad|hamstring/i, "Thigh", ["Quads", "Hamstrings"], 1.5], [/calf|calves/i, "Calf", ["Calves"], 1]];
+  const weekSets = (w, gs) => G.rows.filter(x => x.week === w && G.loggedSets(x)).reduce((a, x) => { const c = credOf(x.plain); return a + (c ? G.loggedSets(x) * Math.max(...gs.map(g => pbGcred(c, g))) : 0); }, 0);
+  function tapeCard() {
+    if (calmMode() || u18()) return "";
+    const T = G.tapeRows().filter(t => G.tMean(t) != null);
+    if (!settings.ptTape) return T.length ? `<section class="card" id="pttape"><h2>Tape trend and sets</h2><p class="sub">Shows your arm, thigh and calf tape over the block, next to the weekly sets for that muscle. Off until you switch it on.</p><div class="ptrow"><button type="button" class="btn alt" data-pt="tape" data-v="1">Switch on</button></div></section>` : "";
+    const rowsH = [];
+    SITES.forEach(([re, lab, gs, mdc]) => {
+      const sites = [...new Set(T.filter(t => re.test(t.site) && !/flex/i.test(t.site)).map(t => t.site))];   // relaxed only (7.3)
+      sites.forEach(site => {
+        const r = T.filter(t => t.site === site).sort((a, b) => a.week - b.week); if (!r.length) return;
+        const a = r[0], z = r[r.length - 1], d = G.tMean(z) - G.tMean(a), ws = []; for (let w = Math.max(1, a.week); w <= z.week; w++) ws.push(weekSets(w, gs));
+        const avg = ws.length ? ws.reduce((p, q) => p + q, 0) / ws.length : 0;
+        const bw = t => t.date ? G.bwAt(G.dailyIndexFor(new Date(t.date + "T00:00:00"))) : null, b0 = bw(a), b1 = bw(z), fat = b0 && b1 && Math.abs(b1 - b0) / b0 >= 0.01 ? ` Your bodyweight changed by ${fmtKg(r1(100 * Math.abs(b1 - b0) / b0))}% in this time, so part of it may be fat or water.` : "";
+        const read = r.length < 2 || a === z ? "One reading so far." : z.week < 6 ? "The first comparison is from week 6: early weeks show swelling from new training, not growth." : Math.abs(d) >= mdc ? `${d > 0 ? "+" : "−"}${fmtKg(Math.abs(d))} cm: a real change (${fmtKg(mdc)} cm or more).` : `${d >= 0 ? "+" : "−"}${fmtKg(Math.abs(d))} cm: within normal measuring spread.`;
+        const readF = /cm:/.test(read) ? read + fat : read;
+        rowsH.push(`<tr><td><b>${esc(site)}</b><br><span class="hint">${esc(readF)}</span></td><td>${fmtKg(G.tMean(a))} → ${fmtKg(G.tMean(z))}</td><td>${fmtKg(r1(avg))}<br><span class="hint">${esc(andJ(gs.map(g => g.toLowerCase())))}</span></td></tr>`);
+      });
+    });
+    return `<section class="card" id="pttape"><h2>Tape trend and sets</h2><p class="sub">Your tape trend and your sets. One tape cannot show which sets caused a change: growth differs along a muscle, and sleep, food and bodyweight change too.</p>
+      ${rowsH.length ? `<table class="pttab"><tr><th>Site</th><th>First → latest, cm</th><th>Sets a week</th></tr>${rowsH.join("")}</table>` : `<p class="sub" style="margin-top:8px">No arm, thigh or calf readings yet. Measure in the morning, relaxed, at least 48 hours after training that muscle.</p>`}
+      <p class="hint">Chest and waist are left out: they mix muscle, fat and breathing. Flexed readings are left out too. <button type="button" class="linkbtn ptlk" data-pt="tape" data-v="0" style="font-size:12px">Switch off</button></p></section>`;
+  }
+  // AF153 (App Feature Evidence 6.1-6.3, 6.8): Mobility goal only. 3 self-run tests, best of 3; baseline = the mean of the
+  // test days in the first 7 days; then 1 test day every 4 weeks (entry locked between, so nobody chases noise). Real
+  // change: knee-to-wall 2 cm, toe-touch 5 cm, back-scratch 3 cm. A fall inside the band shows as "no change". Never read
+  // as an injury or health sign.
+  const MOB = [["kL", "Knee to wall, left", 2, "Face a wall, foot flat, knee over the toes. Slide the foot back until the knee only just touches the wall with the heel down. Toe-to-wall distance in cm."],
+    ["kR", "Knee to wall, right", 2, ""],
+    ["toe", "Toe-touch reach", 5, "Stand tall, knees straight, reach down slowly. cm past your toes (a minus number if you stop short)."],
+    ["sL", "Back reach, left hand down", 3, "One hand over the shoulder, the other up the back. Gap between fingertips in cm, as a minus number; overlap as a plus number."],
+    ["sR", "Back reach, right hand down", 3, ""]];
+  let mobOpen = false;
+  function mobCard() {
+    if (!hasGoal("mobility")) return "";
+    const E = (settings.ptMob || []).slice().sort((a, b) => a.d < b.d ? -1 : 1), t = isoDay(today0()), dd = (a, b) => Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / dayMs);
+    const base = E.filter(e => dd(E[0].d, e.d) < 7), late = E.filter(e => dd(E[0].d, e.d) >= 7), last = E[E.length - 1];
+    const today = last && last.d === t, open = !E.length || (dd(E[0].d, t) < 7 && base.length < 2 && !today) || (last && dd(last.d, t) >= 28);
+    const next = !E.length ? 0 : dd(E[0].d, t) < 7 && base.length < 2 ? 0 : 28 - dd(last.d, t);
+    const mean = (L, k) => { const v = L.map(e => e[k]).filter(v => v != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    const L = late[late.length - 1];
+    const rowsH = MOB.map(([k, n, mdc]) => { const b = mean(base, k), z = L ? L[k] : null; if (b == null) return "";
+      const d = z == null ? null : z - b, w = d == null ? "" : d >= mdc ? `+${fmtKg(r1(d))} cm, real change` : d <= -mdc ? `${fmtKg(r1(d))} cm` : "no change";
+      return `<tr><td>${n}</td><td>${fmtKg(r1(b))}</td><td>${z == null ? "–" : fmtKg(z)}</td><td>${w || "–"}</td></tr>`; }).join("");
+    return `<section class="card" id="ptmob"><h2>Mobility checks</h2><p class="sub">3 short tests every 4 weeks, to see if your range is changing. Same time of day, before training, no stretching in the 30 min before. Two warm-up tries, then enter your best of 3.</p>
+      ${rowsH ? `<table class="pttab"><tr><th>Test</th><th>Start</th><th>Latest</th><th>Change</th></tr>${rowsH}</table><p class="hint">Start = the mean of your test days in week 1. A change counts as real at 2 cm (knee to wall), 5 cm (toe-touch) or 3 cm (back reach); smaller changes are measuring noise.</p>` : ""}
+      ${open ? mobOpen ? `<div class="ptin">${MOB.map(([k, n, , how]) => `<label for="ptm${k}">${n}${how ? `<br><span class="hint">${how}</span>` : ""}</label><input id="ptm${k}" inputmode="decimal" autocomplete="off">`).join("")}</div>
+        <div class="ptrow"><button type="button" class="btn" data-pt="mobsave">Save today's tests</button><button type="button" class="btn alt" data-pt="mob0">Cancel</button></div><div class="hint" id="ptmmsg" aria-live="polite"></div>`
+        : `<div class="ptrow"><button type="button" class="btn" data-pt="mob1">${!E.length ? "Do the first tests" : base.length < 2 && dd(E[0].d, t) < 7 ? "Do the second start test" : "Do this month's tests"}</button></div>${!E.length ? `<p class="hint">Do the tests on 2 days in your first week; the app uses the mean as your start.</p>` : ""}`
+        : `<p class="hint">${today ? "Saved for today." : ""} Next tests in ${plural(Math.max(1, next), "day")}. Testing more often only measures noise.</p>`}</section>`;
+  }
+
+  function click(b) {
+    const a = b.dataset.pt, pb = G.pb;
+    if (a === "tpl" && pb) { const t = TPL.find(t => t[0] === b.dataset.k); if (!t) return; pb.o = Object.assign(pb.o, { tpl: "", tid: t[0], spec: "none", rot: "keep" }, t[3]); G.haptic && G.haptic("tap"); return buildNow(); }   // a ready plan is even: no specialisation or rotation left over from an earlier build
+    if (a === "tploff" && pb) { pb.o.tpl = ""; pb.o.tid = ""; return buildNow(); }
+    if (a === "sp") { spLift = b.dataset.n; return go(); }
+    if (a === "fin") { settings.ptFin = b.dataset.v === "1"; save(); return go(); }
+    if (a === "finhide") { const h = ls.get("gl.ptDay", {}); h.fin = isoDay(today0()); ls.set("gl.ptDay", h); return go(); }
+    if (a === "hold") { if (hold) { clearInterval(hold.t); hold = null; return go(); } hold = { k: b.dataset.k, left: 60 }; hold.t = setInterval(holdTick, 1000); G.haptic && G.haptic("tap"); return go(); }
+    if (a === "ww") { const x = G.rows.find(y => String(y.r) === b.dataset.r && y.plain === b.dataset.n); if (x) wwOpen(x); return; }
+    if (a === "wwq") { wwQ = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach(c => { c.classList.toggle("on", c === b); c.setAttribute("aria-pressed", c === b); }); const u = document.querySelector("[data-pt=wwuse]"); if (u) { u.dataset.pt = "wwgo"; u.textContent = "Work it out"; } return; }
+    if (a === "wwgo") return wwCalc();
+    if (a === "wwuse") { settings.ptWW = Object.assign({}, settings.ptWW, { [G.mk(wwX)]: +b.dataset.w }); save(); $("ptsheet")?.classList.remove("on"); return go(); }
+    if (a === "close") return $("ptsheet")?.classList.remove("on");
+    if (a === "lgot") { const L = ls.get("gl.ptLearn", { seen: [] }); if (!L.seen.includes(L.k)) L.seen.push(L.k); L.hide = 1; ls.set("gl.ptLearn", L); return go(); }
+    if (a === "loff") { settings.ptLearnOff = true; save(); return go(); }
+    if (a === "tape") { settings.ptTape = b.dataset.v === "1"; save(); return go(); }
+    if (a === "mob1" || a === "mob0") { mobOpen = a === "mob1"; return go(); }
+    if (a === "mobsave") {
+      const e = { d: isoDay(today0()) }; MOB.forEach(([k]) => { const v = num(($("ptm" + k) || {}).value); if (v != null && Math.abs(v) < 100) e[k] = v; });
+      if (Object.keys(e).length < 2) { const m = $("ptmmsg"); if (m) m.textContent = "Enter at least one test result, in cm."; return; }
+      settings.ptMob = [...(settings.ptMob || []).filter(x => x.d !== e.d), e]; save(); mobOpen = false; return go();
+    }
+  }
+  document.addEventListener("input", ev => { if (ev.target.closest("#ptsheet")) { const b = document.querySelector("[data-pt=wwuse]"); if (b) { b.dataset.pt = "wwgo"; b.textContent = "Work it out"; } } });
+
+  return { fix, click, tpl: () => G.pb ? tplCard() : "", bq: () => G.pb ? bq() : "", tools: () => plateCard() + extrasCard(), end, ww: wwBtn, learn, body: () => tapeCard() + mobCard() };
+};

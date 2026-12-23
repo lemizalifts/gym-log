@@ -425,9 +425,9 @@ window.GN_TT = A => {
   let T = null;   // the running timer
   function wake(on) { try { if (on && navigator.wakeLock) navigator.wakeLock.request("screen").then(l => { if (T) T.lock = l; }, () => {}); else if (T && T.lock) T.lock.release(); } catch (e) {} }
   // The running timer is kept on the phone, so a reload, a closed app or a phone that drops the app in the background goes on
-  // where it was, with the time it was away counted (hunt 22 Dec, U7 T44). Hold timers fill an input on the page, so they are not kept.
+  // where it was, with the time it was away counted (hunt 22 Dec, U7 T44). Hold timers fill an input on the page, and Cardio tools timers (o.done) hand their result to a form, so they are not kept.
   const KEEP = "gl.ttT";
-  const keep = () => { if (T && !T.o.hold) { T.sv = Date.now(); const { iv, lock, ...k } = T; A.ls.set(KEEP, k); } };   // A.ls: practice mode keeps it in memory only
+  const keep = () => { if (T && !T.o.hold && !T.o.done) { T.sv = Date.now(); const { iv, lock, ...k } = T; A.ls.set(KEEP, k); } };   // A.ls: practice mode keeps it in memory only
   const unkeep = () => A.ls.del(KEEP);
   function timerEl() { let el = $("tttimer"); if (!el) { el = document.createElement("div"); el.id = "tttimer"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Round timer"); document.body.append(el); }
     el.style.setProperty("--tc", T.tc); el.hidden = false; return el; }
@@ -488,6 +488,7 @@ window.GN_TT = A => {
     if (s.fmt === "emom") res = { plan: s.rounds, done: doneMain.length };
     if (s.fmt === "amrap") res = { plan: 0, rounds: T.plus };
     if (["ft", "lad", "chip"].includes(s.fmt)) { if (T.o.endMain && !T.fin) T.capHit = true; res = T.capHit ? { cap: true } : { time: Math.round(T.fin || T.work) }; }   // ended early: rounds and reps, never a finish time
+    if (T.o.done) { const t = T; t.res = res; tClose(); t.o.done(t); return; }   // AF123: the Cardio tools builder (cardio-tools.js) shows its own result form
     T.res = res; tResult();
   }
   function tResult() {
@@ -894,5 +895,5 @@ window.GN_TT = A => {
 html.dsk .tt-wk{gap:8px}html.dsk .tt-d{font-size:12px;padding:10px 4px}`;
   document.head.append(css);
   timerBack();
-  return { train, planWeek, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose };
+  return { train, planWeek, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose, addRow };
 };

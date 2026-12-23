@@ -1,0 +1,1 @@
+Train adds a rest clock that keeps counting past zero, a hold timer for planks and hangs, a big glance view, the next lift on the last rest, and back-off weights from today's top set.
