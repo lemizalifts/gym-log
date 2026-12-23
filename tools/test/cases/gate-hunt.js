@@ -119,7 +119,7 @@ const wait = h => h.page.waitForTimeout(800);
 
   // review 2: setup run again by an adult with the Off switch, answering 16
   h = await open(who({ dob: "1996-06-01", calm: false, ageOk: { band: "adult" } })); await wait(h);
-  await h.ev(`(showOnboarding(), Object.assign(ob, { age: 16, dob: "2010-06-01", guard: true, goals: ["muscle"], wdays: [0, 2, 4], mins: 60, exp: "new", act: "some", split: "own", wear: "None" }), obFinish(), 1)`); await h.page.waitForTimeout(3000);
+  await h.ob(`(obApi.showOnboarding(), Object.assign(ob, { age: 16, dob: "2010-06-01", guard: true, goals: ["muscle"], wdays: [0, 2, 4], mins: 60, exp: "new", act: "some", split: "own", wear: "None" }), obFinish(), 1)`); await h.page.waitForTimeout(3000);
   check("setup run again with age 16: Hide weight and calories is On", await h.ev(`isTeen() && calmMode()`), await h.ev(`[isTeen(), settings.calm]`));
   await h.browser.close();
 

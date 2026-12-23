@@ -4,6 +4,7 @@
      ev("code")        runs code inside the app's own scope (rows, settings, coach(x) ...) and returns the value
      imp("code")       the same inside import.js (importHistory, saveHistory, setsCsv ...), which it loads first. It gets app.js
                        functions once, at load: a test that replaces one later sets impApi = null and impApiLoad.p = null
+     ob("code")        the same as ev, with setup.js loaded first. After it has loaded, ev also knows its functions (obShow, obFoot ...)
      errs              page errors and console errors
      writes            bodies of the writes the app sent to the Sheets API
      state.mode        "ok" (writes succeed), "offline" (writes fail), "hang" (writes never answer), "refuse" (Google answers 400), "reply" (writes are recorded and get state.reply, e.g. { status: 200, body: "<html>" })
@@ -62,8 +63,10 @@ exports.open = async (opt = {}) => {
     let body = fs.readFileSync(f);
     if (p === "/app.js" && opt.strip) body = Buffer.from(require("../strip.js").strip(body.toString()));   // the live file: comments removed at deploy
     // the app is one closed function; this line lets a test reach inside it
-    if (p === "/app.js") body = Buffer.from(body.toString().replace('"use strict";', '"use strict"; window.__ev = s => eval(s);'));
+    if (p === "/app.js") body = Buffer.from(body.toString().replace('"use strict";', '"use strict"; window.__ev = s => eval((window.__obNames || "") + s);'));
     if (p === "/import.js") body = Buffer.from(body.toString().replace('"use strict";', '"use strict"; window.__imp = s => eval(s);'));
+    if (p === "/setup.js") { const n = [...body.toString().matchAll(/^(?:async )?function (\w+)|^const (\w+)/gm)].map(m => m[1] || m[2]).filter(x => x !== "showOnboarding").join();
+      body = Buffer.from(body.toString().replace('"use strict";', `"use strict"; window.__ob = s => eval(s); window.__obNames = "let {${n}} = window.__ob('({${n}})');";`)); }
     // the test hooks above need eval, so tests allow it; the rest of the page's security policy still applies (opt.csp: true keeps it as shipped)
     if (p === "/index.html" && !opt.csp) body = Buffer.from(body.toString().replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"));
     route.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body });
@@ -76,7 +79,8 @@ exports.open = async (opt = {}) => {
   if (opt.now) await page.clock.install({ time: new Date(opt.now) });
   await page.goto("http://gn.test/" + (opt.hash || "#today"), { timeout: 90000 }); await page.waitForTimeout(400);
   return { browser, page, errs, writes, state, sheet, ev: s => page.evaluate(x => window.__ev(x), s),
-    imp: s => page.evaluate(async x => { if (!await window.__ev("impApiLoad()")) throw new Error("import.js did not load"); return window.__imp(x); }, s) };
+    imp: s => page.evaluate(async x => { if (!await window.__ev("impApiLoad()")) throw new Error("import.js did not load"); return window.__imp(x); }, s),
+    ob: s => page.evaluate(async x => { if (!await window.__ev("obApiLoad()")) throw new Error("setup.js did not load"); return window.__ev(x); }, s) };
 };
 /* Wait until an app expression is true, 20 s at most; the check after it decides. A fixed wait fails on a slow machine. */
 exports.until = async (h, expr, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await h.ev("!!(" + expr + ")")) return true; await h.page.waitForTimeout(50); } return false; };

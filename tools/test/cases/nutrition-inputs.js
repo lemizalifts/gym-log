@@ -97,7 +97,7 @@ const cacheDay = (h, c) => h.ev(`String((JSON.parse(localStorage.getItem("gl.cac
   check('T49 a height kept as "1.8" is read as 180 cm', (await h.ev("nutriPlan().prot")) > 100, await h.ev("nutriPlan().prot"));
   await h.page.evaluate(() => location.hash = "#me/profile"); await h.page.waitForTimeout(400);
   check('review: Me shows a height kept as "1.8" as 180, not 2', (await h.page.evaluate(() => document.querySelector("#pH").value)) === "180");
-  check('review: setup starts from 180 cm for a height kept as "1.8"', Math.round(await h.ev("(showOnboarding(), ob.hcm)")) === 180, await h.ev("ob.hcm")); await h.browser.close();
+  check('review: setup starts from 180 cm for a height kept as "1.8"', Math.round(await h.ob("(obApi.showOnboarding(), ob.hcm)")) === 180, await h.ev("ob.hcm")); await h.browser.close();
   h = await open(who({ nutri: "", calm: false }, { hash: "#me/targets", mut: D => { const r = D.targets.find(v => String(v[0]).startsWith("Calorie target, now")); if (r) r[1] = "1100"; } })); await h.page.waitForTimeout(700);
   await h.page.evaluate(() => document.querySelector('[data-act="cal-"]')?.click()); await h.page.waitForTimeout(900);
   check("review: own target 1,100 kcal (under the lowest): − leaves it, it does not jump up", (await h.ev(`tgt("Calorie target, now")`)) === "1100", await h.ev(`tgt("Calorie target, now")`)); await h.browser.close();
