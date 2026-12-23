@@ -1,1 +1,0 @@
-Sets noted as "12/side" or "10 each" count in Progress again, and one wrong weigh-in no longer changes the 7-day average there.

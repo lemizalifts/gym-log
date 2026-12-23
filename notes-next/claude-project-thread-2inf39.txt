@@ -1,1 +1,0 @@
-One exercise can now have more than one machine: each training day opens on the machine you used that day, and the target, last time and history are for that machine only.

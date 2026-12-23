@@ -1,4 +1,6 @@
 [
+  ["1.293.0", "2026-12-23", "One exercise can now have more than one machine: each training day opens on the machine you used that day, and the target, last time and history are for that machine only."],
+  ["1.293.0", "2026-12-23", "Sets noted as \"12/side\" or \"10 each\" count in Progress again, and one wrong weigh-in no longer changes the 7-day average there."],
   ["1.292.0", "2026-12-23", "Year in Iron: a year recap story on Progress with your totals, best lifts, training type, a short quiz, the best five moments of each month and goals for next year."],
   ["1.292.0", "2026-12-23", "If the phone's clock is set back while the app is open, an older save no longer covers a newer one."],
   ["1.292.0", "2026-12-23", "A load that you typed but did not save no longer shows as saved on the phone after you add a note or a flag."],
