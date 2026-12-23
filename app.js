@@ -2903,7 +2903,7 @@ function coach(x) {
      Without it a lift logged at 0 added kg had no capacity, and the card said "Find a load" every week. */
   if (typo) return { load: L, reps: Math.max(lo, Math.min(hi, sets[0].r)), t, typo: true, why: `Hold · last time's ${fmtL(mk(x), num(bad.load))} is far from the session before (${fmtL(mk(x), L)}), so it looks like a typo. The coach uses ${fmtL(mk(x), L)} until a second session at the new load` };
   // a typo between two normal sessions (50, 150, 50) is left out of the lookback, or the 150 came back as an "off day" to beat
-  const nl = y => num(y.load), hs = full.length ? full : sessionsOf(x), hist = hs.filter((y, i) => !(i > 0 && hs[i + 1] && loadTypo(nl(y), nl(hs[i + 1])) && loadTypo(nl(y), nl(hs[i - 1])))).slice(0, 3).map(y => ({ ...capOf(y, t, B), rg: range(y.reps) })).filter(h => h.cap > 0);
+  const nl = y => num(y.load), hs = full.length ? full : sessionsOf(x), hist = hs.filter((y, i) => !(i > 0 && hs[i + 1] && loadTypo(nl(y), nl(hs[i + 1])) && loadTypo(nl(y), nl(hs[i - 1])))).slice(0, 3).map(y => ({ y, ...capOf(y, t, B), rg: range(y.reps) })).filter(h => h.cap > 0);
   if (!hist.length && !miss) return { none: true, reps: lo, hi, t };
   let cap = hist.length ? hist[0].cap : Infinity, oneOff = false;
   // a load taken down by over 10% with no change to higher reps is the new start, not an off day; a light day that comes back every other session (heavy, light, heavy, light) is not
@@ -2938,8 +2938,8 @@ function coach(x) {
   if (!bw0) while (repsE(E) > hi && E + st <= lim && (!K || E + st <= K)) E += st;   // 0 added kg: progress by reps (below)
   /* Load jump limit: at most 10% over the hardest load that went up last time, or one step where the step is bigger (Periodisation 3.3, ACSM 2009:
      add 2-10%). Not when every set had 4+ reps left (still finding the weight), or when today's rep range starts lower. A heavy day after a light one counts from the last heavy day. */
-  const from = Math.max(...sets.filter(z => z.r > 0).map(z => ew(z.w)), wave ? ew(hist[1].Lw) : 0) || E0;
-  if (sets.some(z => z.q < 4) && lo >= range(p.reps)[0]) while (E - from > st + 1e-6 && E - B > (from - B) * 1.1 + 1e-6) E -= st;
+  let cut = false; const from = Math.max(...sets.filter(z => z.r > 0).map(z => ew(z.w)), wave ? ew(hist[1].Lw) : 0) || E0;
+  if (sets.some(z => z.q < 4) && lo >= range(p.reps)[0]) while (E - from > st + 1e-6 && E - B > (from - B) * 1.1 + 1e-6) { E -= st; cut = true; }
   while (repsE(E) < lo && E - st > B) E -= st;
   while (E > lim + 1e-6 && (B > 0 ? E - st >= B : E - st > 0)) E -= st;
   const s1 = sets.find(z => z.w === Lw) || sets[0], r1 = s1.r;   // the first set AT that load: a lighter first set says nothing about reps here
@@ -2975,7 +2975,9 @@ function coach(x) {
   else if (rp > r1) why = "↑ +" + (rp - r1) + " rep" + (rp - r1 > 1 ? "s" : "") + " · same load";
   else why = "Hold · match last time";
   if (stalled) why += " · Stalled 3 weeks: try a swap or a new rep range";
-  return { load: W, reps: rp, t, why, stalled };
+  // tr: the numbers behind the answer, for "Why this weight?" (coach-gym.js). Only the plain path has it: a failed set, a body as load,
+  // a new lighter start, a deload before it or reps past the range each have their own reason in why
+  return { load: W, reps: rp, t, why, stalled, tr: !miss && lim === Infinity && !B && !eased && !wave && !back && !bigStep ? { hist, cap: cap / 1.01, off: oneOff, cut } : null };
 }
 /* top of a machine: the heaviest setting the person can load (settings.mtop, per machine key, in the machine's own unit).
    Kept in App settings, so it follows the person to a new phone. */
@@ -3433,8 +3435,8 @@ async function geoOK() { if (!settings.gymGeo || !navigator.geolocation) return 
 const GYM_HEAD = ["Id", "Name", "Main gym (1)", "Places (lat,lon; lat,lon)", "Kit (JSON)", "Swaps (JSON)", "Changed"];
 const gymJ = (t, d) => { try { const v = JSON.parse(t || ""); return v && typeof v === "object" ? v : d; } catch (_) { return d; } };
 const gymRowOf = g => [g.id, g.name, g.id === settings.gymMain ? "1" : "", (g.pts || []).map(p => p.lat + "," + p.lon).join("; "), JSON.stringify(g.has || {}), JSON.stringify(g.swaps || {}), g.upd || ""];
-const gymOfRow = r => ({ id: String(r[0]).replace(/[^\w-]/g, "").slice(0, 40), name: String(r[1]).slice(0, 40), pts: String(r[3] || "").split(";").map(t => t.split(",").map(Number)).filter(a => a.length === 2 && a.every(isFinite) && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180).map(([lat, lon]) => ({ lat, lon })).slice(-5), has: gymJ(r[4], {}), swaps: gymJ(r[5], {}), upd: String(r[6] || "") });
-const gymSig = g => JSON.stringify([g.name, g.pts || [], g.has || {}, g.swaps || {}, g.id === settings.gymMain]);
+const gymOfRow = r => ({ id: String(r[0]).replace(/[^\w-]/g, "").slice(0, 40), name: String(r[1]).slice(0, 40), pts: String(r[3] || "").split(";").map(t => t.split(",").map(Number)).filter(a => a.length === 2 && a.every(isFinite) && Math.abs(a[0]) <= 90 && Math.abs(a[1]) <= 180).map(([lat, lon]) => ({ lat, lon })).slice(-5), has: gymJ(r[4], {}), swaps: gymJ(r[5], {}), upd: String(r[6] || ""), nt: (n => ({ ...n, ...n.s != null && { s: Math.max(0, Math.min(5, Math.round(num(n.s)) || 0)) }, ...n.n != null && { n: String(n.n).slice(0, 500) } }))(gymJ(r[7], {})) });
+const gymSig = g => JSON.stringify([g.name, g.pts || [], g.has || {}, g.swaps || {}, g.id === settings.gymMain, ...g.nt && (g.nt.s || g.nt.n) ? [g.nt] : []]);
 let gymTab;   // undefined = not read yet (nothing is written before the first read), null = the sheet has no Gyms tab, true = it has
 /* BS90 sheet health check (Kyle 17 Dec 22:11 ✅). People edit their own sheets; one moved column makes the coach read the
    wrong numbers with no error. The check compares the header rows the app reads with template.json plus the columns the
@@ -3589,7 +3591,7 @@ function setRows(v) {
 }
 async function loadGyms() {
   if (!settings.sheetId || CV()) return; let v = [];
-  try { [v] = await getRanges(["Gyms!A2:G60"]); gymTab = true; tabOk("gym"); } catch (e) { if (e && e.code === "http" && e.status === 400) gymTab = null; else return; }
+  try { [v] = await getRanges(["Gyms!A2:H60"]); gymTab = true; tabOk("gym"); } catch (e) { if (e && e.code === "http" && e.status === 400) gymTab = null; else return; }
   let ch = false; const snap = ls.get("gl.gymSnap", {});
   for (const r of v || []) { if (!r || !r[0] || !r[1]) continue; const sh = gymOfRow(r), me = gymBy(sh.id);
     if (!me) { settings.gyms = [...gyms(), sh]; if (String(r[2]) === "1" && !settings.gymMain) settings.gymMain = sh.id; snap[sh.id] = gymSig(sh); ch = true; }
@@ -3604,11 +3606,18 @@ async function gymSync() {
   const snap = ls.get("gl.gymSnap", {}), now = new Date().toISOString(); let ch = gymTab === null;
   for (const g of gyms()) if (snap[g.id] !== gymSig(g)) { g.upd = now > (g.upd || "") ? now : new Date((Date.parse(g.upd) || Date.now()) + 1).toISOString(); ch = true; }   // T56: always newer than the last change, as in setStamp
   if (!ch) return;
-  if (gymTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "Gyms", gridProperties: { rowCount: 60, columnCount: GYM_HEAD.length, frozenRowCount: 1 } } } }] }); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) return; }
+  if (gymTab === null) { try { await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: "Gyms", gridProperties: { rowCount: 60, columnCount: 8, frozenRowCount: 1 } } } }] }); } catch (e) { if (!(e && e.code === "http" && e.status === 400)) return; }
     gymTab = true; enqueue([{ range: "Gyms!A1:G1", values: [GYM_HEAD] }]); }
-  for (const g of gyms()) snap[g.id] = gymSig(g);
-  ls.set("gl.gymSnap", snap); ls.set("gl.settings", settings);
-  enqueue([{ range: `Gyms!A2:G${gyms().length + 1}`, values: gyms().map(g => gymRowOf(g).map(v => textSafe(String(v)))) }]);
+  ls.set("gl.settings", settings);
+  // AF97: notes and stars go to column H, once the tab has one (tabs made before 22 Dec have 7 columns)
+  const noted = g => g.nt && (g.nt.s || g.nt.n);
+  let h = false; if (gyms().some(noted)) { const k = ls.get("gl.gymH", {}); h = !!k[settings.sheetId];
+    if (!h) try { const sh = ((await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)")).sheets || []).find(z => z.properties.title === "Gyms")?.properties, n = sh ? sh.gridProperties.columnCount : 8;
+      if (n < 8) { await api("POST", ":batchUpdate", { requests: [{ appendDimension: { sheetId: sh.sheetId, dimension: "COLUMNS", length: 8 - n } }] }); sh.gridProperties.columnCount = 8; }
+      k[settings.sheetId] = h = 1; ls.set("gl.gymH", k); } catch (e) { if (!(e && e.code === "http")) return; } }   // no signal: nothing is marked as sent, so the next read keeps the phone's note and sends it
+  for (const g of gyms()) if (h || !noted(g)) snap[g.id] = gymSig(g);
+  ls.set("gl.gymSnap", snap);
+  enqueue([{ range: `Gyms!A2:G${gyms().length + 1}`, values: gyms().map(g => gymRowOf(g).map(v => textSafe(String(v)))) }, ...h ? [{ range: `Gyms!H1:H${gyms().length + 1}`, values: [["Notes and stars (JSON)"], ...gyms().map(g => [textSafe(JSON.stringify(g.nt || {}))])] }] : []]);
 }
 /* Location again after a "no" (Kyle 15 Dec): Me > Gyms shows the state and one button. A web page can ask only while the
    browser has not blocked it; after a block the person must allow it in the browser, so the row says where. */
@@ -3620,9 +3629,9 @@ function gymRows() {
   const loc = geoSt === "on" ? ["On", "The app reads it only while it is open.", ""] : geoSt === "blocked" ? ["Blocked", meOS === "iphone" ? "Your browser blocks it. Open Settings › Apps › Safari › Location, choose Ask or Allow, then tap Try again." : `Your browser blocks it. ${tapWord(1)} the icon left of the address, open Permissions, allow Location, then ${tapWord()} Try again.`, "Try again"] : geoSt === "none" ? ["Not available", "This browser has no location.", ""] : ["Off", "Turn it on and the app notices when you train somewhere new.", "Turn on"];
   const msg = gymMsg; gymMsg = "";
   return (msg ? `<p class="sub gymmsg" role="status">${esc(msg)}</p>` : "") + `<div class="f wide" data-k="location gps find gym allow deny permission"><label>Location<span class="u">${loc[1]}</span></label><div class="row2"><div class="ro">${loc[0]}</div>${loc[2] ? `<button class="btn alt" type="button" data-act="gymloc">${loc[2]}</button>` : ""}</div></div>` +
-    (gyms().length ? gyms().map(g => `<div class="f wide gymrow" data-k="gym ${esc(g.name.toLowerCase())}"><label>${esc(g.name)}${g.id === settings.gymMain ? ` <em class="rk">Main</em>` : ""}<span class="u">${(g.pts || []).length ? `Place saved · <a href="${mapUrl(g.pts[g.pts.length - 1])}" target="_blank" rel="noopener">Show on map</a>` : "No place saved: the app cannot notice when you are here"}</span></label><div class="row2">${geoSt === "on" || geoSt === "ask" ? `<button class="btn alt" type="button" data-act="gymhere" data-id="${g.id}">I am here now</button>` : ""}${g.id === settings.gymMain ? "" : `<button class="linkbtn" type="button" data-act="gymmain" data-id="${g.id}">Make main</button>`}</div></div>`).join("")
+    (gyms().length ? gyms().map(g => `<div class="f wide gymrow" data-k="gym ${esc(g.name.toLowerCase())}"><label>${esc(g.name)}${g.id === settings.gymMain ? ` <em class="rk">Main</em>` : ""}<span class="u">${(g.pts || []).length ? `Place saved · <a href="${mapUrl(g.pts[g.pts.length - 1])}" target="_blank" rel="noopener">Show on map</a>` : "No place saved: the app cannot notice when you are here"}${g.nt && (g.nt.s || g.nt.n) ? `<br>${"★".repeat(g.nt.s || 0)} ${esc((g.nt.n || "").slice(0, 60))}` : ""}</span></label><div class="row2">${geoSt === "on" || geoSt === "ask" ? `<button class="btn alt" type="button" data-act="gymhere" data-id="${g.id}">I am here now</button>` : ""}${g.id === settings.gymMain ? "" : `<button class="linkbtn" type="button" data-act="gymmain" data-id="${g.id}">Make main</button>`}</div></div>`).join("")
       : `<p class="sub">No gym yet. The app asks at the start of your next session.</p>`) +
-    `<div class="f wide" data-k="gym add new name"><label for="meGym">Add a gym<span class="u">The name you use for it</span></label><div class="row2"><input id="meGym" type="text" class="txt" maxlength="40" placeholder="Gym name"><button class="btn alt" type="button" data-act="gymaddme">Add</button></div></div>`;
+    `<div class="f wide" data-k="gym notes stars pass qr home kit plates retest"><label>Gym and coach tools<span class="u">Notes and stars, entry pass, home gym, plates for 12 weeks, retest day</span></label><button class="btn alt" type="button" data-cg="me">Open</button></div><div class="f wide" data-k="gym add new name"><label for="meGym">Add a gym<span class="u">The name you use for it</span></label><div class="row2"><input id="meGym" type="text" class="txt" maxlength="40" placeholder="Gym name"><button class="btn alt" type="button" data-act="gymaddme">Add</button></div></div>`;
 }
 let gymQ = null, gymChecked = "";
 const gymDone = () => { ls.set("gl.gymAsk", isoDay(today0())); gymQ = null; };
@@ -3650,7 +3659,8 @@ function gymBar() {
   if (q && q.k === "name") return `<div class="gymq"><b>${q.first ? "Where do you train?" : "What's this gym called?"}</b>${q.first && q.pos === null ? `<span>Couldn't find you, so type the name.</span>` : ""}<div class="row2"><input type="text" class="txt" id="gymName" maxlength="40" placeholder="Gym name">${B("add", "Save")}</div>${list()}</div>`;
   if (q && q.k === "trip") return `<div class="gymq"><b>Just today, or for a trip until...?</b><div class="row2">${B("today", "Just today")}<input type="date" class="txt" id="gymUntil" min="${isoDay(today0())}">${B("trip", "Until then")}</div></div>`;
   const away = g && settings.gymAt && settings.gymAt.id !== settings.gymMain && gymBy(settings.gymAt.id) === g;
-  return g && (gyms().length > 1 || away) ? `<div class="gymat">At <b>${esc(g.name)}</b>${away && settings.gymAt.until ? " until " + esc(new Date(settings.gymAt.until + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })) : ""} · <button type="button" class="linkbtn" data-gym="pick">change</button></div>` : "";
+  const ep = g && ls.get("gl.cgpass", {})[g.id] ? ` · <button type="button" class="linkbtn" data-cg="pass" data-id="${esc(g.id)}">Entry pass</button>` : "";
+  return g && (gyms().length > 1 || away || ep) ? `<div class="gymat">At <b>${esc(g.name)}</b>${away && settings.gymAt.until ? " until " + esc(new Date(settings.gymAt.until + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })) : ""} · <button type="button" class="linkbtn" data-gym="pick">change</button>${ep}</div>` : "";
 }
 // after a gym is picked: a trip question for any gym but the main one, then the once-per-lift kit check
 function gymPicked(g) { setGymToday(g); gymQ = g.id !== settings.gymMain ? { k: "trip", g } : null; if (!gymQ) gymDone(); render(); }
@@ -3815,7 +3825,7 @@ function card(x, i) {
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta${/last set/.test(rirTxt(x.rir)) ? " long" : ""}"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(rirTxt(x.rir))}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="pr"><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "Modifiers"} for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : `<span aria-hidden="true" style="margin-right:.3em">＋</span>Modifiers`}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div>
-  ${lastNote(x)}${lastVoice(x)}${ttStep(x)}${sessApi ? sessApi.card(x) : ""}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${esc(String(x.rir).replace(/, last set F$/, ""))}${sw0 ? `. Your plan file says ${esc(fmtKg(sw0))} kg` : ""} ${evChip(co, x)}` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${repsTxt(tg.slice(0, x.sets || 1))} · RIR ${fmtRir(co.t)}</span>${evChip(co, x)}<span class="why">${esc(co.why)}</span>${topLine(x, co)}${ntLine(x)}`}<div class="cprev"><div class="last">${relabel(mk(x), last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(last) : prevDone(x) && last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) || !co.none ? "" : "No previous session yet")(prevDone(x)))}</div>${wuLine(x, num(loadVal))}</div></div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
+  ${lastNote(x)}${lastVoice(x)}${ttStep(x)}${sessApi ? sessApi.card(x) : ""}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${esc(String(x.rir).replace(/, last set F$/, ""))}${sw0 ? `. Your plan file says ${esc(fmtKg(sw0))} kg` : ""} ${evChip(co, x)}` : `<b>Coach</b> <button type="button" class="cv" data-cg="why">${esc(fmtL(mk(x), co.load))} × ${repsTxt(tg.slice(0, x.sets || 1))} · RIR ${fmtRir(co.t)}</button>${evChip(co, x)}<span class="why">${esc(co.why)}</span>${topLine(x, co)}${ntLine(x)}`}<div class="cprev"><div class="last">${relabel(mk(x), last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(last) : prevDone(x) && last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) || !co.none ? "" : "No previous session yet")(prevDone(x)))}</div>${wuLine(x, num(loadVal))}</div></div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
   ${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
     const tog = eqBox(x) + (pickTop(x) ? machPick(x) : "");
@@ -3843,7 +3853,8 @@ function card(x, i) {
   if (x._kept) h += `<div class="bump keep"><span>${esc(x._kept)}</span></div>`;
   // Kyle 22 Dec 23:05: what the packs add to the card goes under the sets, so the set row keeps its place
   if (sessApi) h += sessApi.under(x);
-  h += `<div class="tools"><div class="tl">${sessApi ? sessApi.pill(x) : ""}${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}${varPick(x)}${setupLine(x, p)}</div>${uniL}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}${boxTop ? "" : boxes}</div>`;
+  h += cgRt(x, co);
+  h += `<div class="tools"><div class="tl">${sessApi ? sessApi.pill(x) : ""}${co.none ? "" : `<button type="button" class="linkbtn" data-cg="why">Why this weight?</button>`}${p.cue ? `<details class="cue"><summary>Cue</summary>${esc(p.cue)}</details>` : ""}${varPick(x)}${setupLine(x, p)}</div>${uniL}${ss && !inSS && partner ? `<div class="sssplit">Superset with ${esc(shortName(partner))} is split${gymNow() ? " at " + esc(gymNow().name) : ""}: the kit is not side by side. <button type="button" class="linkbtn" data-ssx="keep" data-a1="${esc(x.plain)}" data-a2="${esc(partner.plain)}">Pair them anyway</button></div>` : ""}${boxTop ? "" : boxes}</div>`;
   if (mods.length) h += finText(mods);
   const fk0 = flagSet(x), fl = limOf(x.flag, fk0).map(limBare).join(" "), pm = x.flag.match(/\bP(\d+)(?:@([\w-]+))?/), pv = pm && pm[1], ploc = pm && pm[2] ? pm[2].split("-") : [], fk = fatKey(fl);
   h += `<div class="flaglbl">What stopped set ${fk0}?</div><div class="chips flags">
@@ -8262,9 +8273,10 @@ function blendE1(list, now) {
 function rowSets(y, st, bw, ref) {
   const out = [], fam = e1Fam(y.plain, st), T = tagsOf(mk(y)), assist = st.bw && isAssist(mk(y));
   if (T.includes("band")) return out;   // bands or chains: no score
+  const rt = +(/\bRT(\d+)\b/.exec(y.flag) || [])[1];   // AF20: the retest set (coach-gym.js) counts 4x in the blend
   for (const z of y.s) { if (z.reps === "" || !(+z.reps > 0)) continue;
     let w = trueLoad(y, sLoad(y, z)); if (w == null) continue; if (machOf(mk(y)).sides === "uni") w *= 0.9; if (st.bw) w = assist ? bw - w : w + bw; if (!(w > 0)) continue;
-    const q = z.v === "str" ? 1 : z.rir === "" ? null : effQ(+z.rir), x = setE1(w, +z.reps, q, fam, ref); x.top = { w: sLoad(y, z), r: +z.reps }; x.di = dIndexOf(y); x.sk = tkey(y); out.push(x); }
+    const q = z.v === "str" ? 1 : z.rir === "" ? null : effQ(+z.rir), x = setE1(w, +z.reps, q, fam, ref); if (y.s.indexOf(z) + 1 === rt) x.sd /= 2; x.top = { w: sLoad(y, z), r: +z.reps }; x.di = dIndexOf(y); x.sk = tkey(y); out.push(x); }
   return out;
 }
 // record 1RM for the soft ceiling: raw OPL record for squat / bench / deadlift at this bodyweight row, else Elite x factor
@@ -10913,7 +10925,7 @@ async function nbGo() {
     D.targets[tr - 1][1] = nb.date; D.prog = []; digest();
     await writePlan(plan, { force: true, extra, done: () => {
       written = true;
-      for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest"]) ls.del(k);
+      for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip"]) ls.del(k);
       /* Coach hunt 22 Dec: these are keyed by block week, so the old block's week 5 deload, skips, missions and 04:00 mark carried
          into the new block's week 5 (and rvAutoW 8 kept the 04:00 apply off until week 9). They stay with the old block. */
       // null, not delete: the settings sync only sends keys that still exist, so a deleted key never reached the other phones
@@ -11129,6 +11141,14 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-act=invk
   const b = ev.target.closest("[data-act=frinvite],[data-act=frshout]"); if (!b) return; ev.stopImmediatePropagation();
   frLoad().then(() => frApi && (b.dataset.act === "frinvite" ? frApi.inviteOpen() : frApi.shoutOpen())); });
 const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
+/* Batch 4 (AF20, AF26, AF97-AF99, AF103): "Why this weight?", retest day, gym notes and stars, home gym, plate check and
+   entry pass live in coach-gym.js, loaded the first time one of them is needed (app.js is at its size budget). */
+let cgApi = null;
+const cgLoad = () => cgApi ? Promise.resolve(cgApi) : cgLoad.p || (cgLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "coach-gym.js?v=" + (CFG.version || "");
+  s.onload = () => { if (lazyStale(window.GN_CG_V)) { cgLoad.p = null; s.remove(); return res(); } try { cgApi = window.GN_CG({ get rows() { return rows; }, settings, ls, esc, num, coach, setReps, repsTxt, prevDone, sessionsOf, rirT, range, stepFor, assistK, lbStack, isDlRow, topOf, fmtL, mk, fmtKg, fmtRir, rirBias, r3Load, gapLoad, r3Of, r3Mode, exInfo, nice, sessDate, planFor, today0, loggedSets, saveSettings, render, writeLog, quickMsg, gyms, gymBy, gymSyncSoon, bigDb, eqOf, tagsOf, isAssist, dayRows, u18, illState, nightH, dailyIndexFor, machOf }); } catch (e) { console.error(e); } cgLoad.p = null; res(cgApi); };
+  s.onerror = () => { cgLoad.p = null; cgLoad.f = Date.now(); s.remove(); res(null); }; document.head.append(s); }));
+const cgRt = (x, co) => cgApi ? cgApi.rt(x, co) : (settings.cgRT !== false && x.week > 3 && !cgLoad.p && Date.now() - (cgLoad.f || 0) > 6e4 && cgLoad().then(a => a && route === "train" && render()), "");
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-cg]"); if (!b) return; ev.stopImmediatePropagation(); cgLoad().then(a => a ? a.click(b) : quickMsg("This could not load. Check your connection.")); }, true);
 /* AF46/47/170/171/173 year recap (recap.js, loaded the first time Progress Overview opens): a card at the top from 1 Dec to 15 Jan, a strip at the bottom after that */
 let recApi = null;
 const recLoad = () => recLoad.p || (recLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "recap.js?v=" + (CFG.version || "");
