@@ -4,7 +4,7 @@
 window.GN_IMPORT_V = "1.295.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_IMPORT = G_ => {
 "use strict";
-const { $, CFG, D0, DAYI, F, HEAD_ROWS, MON, REPS, SCI, SS, WDAYS, api, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, formFeedback, getRanges, guessGroup, isoOf, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parseCSV, planFromTabs, qClear, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, textSafe, today0 } = G_;
+const { $, CFG, D0, DAYI, DRV, F, HEAD_ROWS, MON, REPS, SCI, SS, WDAYS, api, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, flush, formFeedback, getRanges, gfetch, guessGroup, isoOf, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFromTabs, qClear, qKeep, qSent, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, textSafe, today0 } = G_;
 /* ================= Whoop import (zip from Whoop's data export) ================= */
 function loadFflate() { return window.fflate ? Promise.resolve(window.fflate) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "vendor/fflate.min.js"; sc.onload = () => ok(window.fflate); sc.onerror = no; document.head.append(sc); }); }
 const dOnly = ts => String(ts).slice(0, 10), hm = ts => String(ts).slice(11, 16), h2 = m => m === "" || m == null ? "" : String(Math.round(+m / 60 * 100) / 100);
@@ -544,5 +544,51 @@ function planFromHistory(rows) {
   else list.sort((a, b) => WDN.indexOf(a.day) - WDN.indexOf(b.day));
   return { weeks: Array.from({ length: 9 }, (_, i) => ({ w: i + 1, deload: false, sessions: list })) };
 }
-return { dailyCsv, deleteAll, exportAll, importHistory, importOwnTabs, importWhoop, planFromHistory };
+/* The sheet is lost: the backup copies in the person's Drive, newest first. "Use" makes a NEW sheet from the chosen copy
+   (the copy stays as it is), points the app at it, then sends the changes that still wait on this phone. */
+const bakDay = f => new Date(f.createdTime).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) + ", " + new Date(f.createdTime).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });   // two copies can have the same day
+async function bakPick() {
+  const bn = $("banner"), tail = `<button type="button" data-act="repick">Pick my sheet</button> <button type="button" data-act="othersheet">Use another sheet</button>`;
+  bn.dataset.kind = "pick"; bn.innerHTML = `<div class="msg warn">Looking for backup copies in your Google Drive.</div>`;
+  try {
+    const q = encodeURIComponent("appProperties has { key='gn' and value='backup' } and trashed=false");
+    const all = ((await (await gfetch(`${DRV}?q=${q}&orderBy=createdTime desc&pageSize=200&fields=files(id,name,createdTime,appProperties)`)).json()).files || []).filter(f => f.id !== settings.sheetId);   // never the working sheet itself (a sheet made from a copy)
+    const mine = all.filter(f => (f.appProperties || {}).src === settings.sheetId), list = mine.length ? mine : all;   // a sheet restored before has copies under its old id
+    if (!list.length) { bn.innerHTML = `<div class="msg warn"><b>There is no backup copy in this Google account.</b> Restore your sheet from the Bin in Google Drive and pick it, or use another sheet.<br>${tail}</div>`; return; }
+    bn.innerHTML = `<div class="msg warn"><b>${mine.length ? "Backup copies of your sheet" : "Backup copies in your Google Drive"}, newest first.</b> The app makes a new sheet from the copy you choose. The copy stays in your Google Drive. Entries made after the date of the copy are not in it${G_.queue.length ? `, except the ${G_.queue.length} change${G_.queue.length > 1 ? "s" : ""} that still wait${G_.queue.length > 1 ? "" : "s"} on this phone` : ""}.<br>${list.map(f => `<button type="button" data-act="bakuse" data-id="${esc(f.id)}" data-day="${esc(bakDay(f))}" style="margin:4px 4px 0 0">${esc(bakDay(f))}</button>`).join("")}<br>${tail}</div>`;
+  } catch (e) { pickBanner(e && e.code === "auth" ? "Your Google sign-in ran out. Sign in again, then try again." : "The app could not read the list of backup copies. Check your connection and try again."); }
+}
+/* All that the app must know about the new sheet is read BEFORE the switch. The switch itself (parked changes, queue, sheet id)
+   is written in one go, so an app that closes at any moment is on the old sheet with every change, or on the new one with
+   every change in its place. A copy that stops before the switch leaves one spare sheet in Drive and changes nothing here. */
+let bakGo = false;
+async function bakUse(id, day) {
+  if (bakGo || !confirm(`Use the copy from ${day}? The app makes a new sheet from it and uses that sheet from now on.`)) return;
+  const bn = $("banner"); bn.innerHTML = `<div class="msg warn">Making a new sheet from the copy of ${esc(day)}.</div>`; bakGo = true;
+  try {
+    // its own marks and folder: a copy can take over those of the backup, and the clean-up of old copies must never see the working sheet
+    const r = await gfetch(`${DRV}/${encodeURIComponent(id)}/copy?fields=id`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: `Gym Nut training log (from the backup of ${day})`, parents: ["root"], appProperties: { gn: "log", src: "" } }) });
+    const nid = (await r.json()).id; if (!nid) throw 0;
+    const at = "https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(nid);
+    const tg = ((await (await gfetch(`${at}/values:batchGet?ranges=${encodeURIComponent("Targets!A1:B24")}`)).json()).valueRanges || [{}])[0].values || [];
+    const w1 = (tg.find(v => String((v || [])[0] || "").startsWith("Week 1 start")) || [])[1], d = parseDay(w1) || parseDayText(w1);
+    const last = Math.max(0, ...((await (await gfetch(at + "?fields=sheets.properties(title)")).json()).sheets || []).map(z => +(String(z.properties.title).match(/^Block (\d+) /) || [])[1] || 0));
+    /* The waiting changes are addressed by row. They fit the new sheet only when it holds the SAME block as the phone does. A
+       copy made before "Start the next block" holds the block before: the changes are parked (kept, not sent). */
+    const old = settings.sheetId, same = d && G_.start && isoOf(d) === isoOf(G_.start), pk = parked();
+    const mv = same ? [] : G_.queue.filter(it => (it.data || []).some(z => /^'?(Log|Daily|Program|Weekly Review|Targets)'?!/.test(z && z.range || ""))), n = mv.length;
+    pk.forEach(it => { if (it.sid === old) it.sid = nid; });
+    for (const it of mv) pk.push(parkOf([it], nid, "Made for another block than the one in the backup copy."));
+    ls.set("gl.parked", pk);
+    if (parked().length !== pk.length) { pickBanner("This phone's storage is full, so the app cannot keep the changes that wait. Free some storage, then try again."); return; }
+    settings.sheetId = nid; if (settings.lastBlock && settings.lastBlock.n > last) delete settings.lastBlock;   // the phone forgets archived blocks that the copy does not have
+    for (const k of Object.keys(settings.blocks || {})) if (+k > last) delete settings.blocks[k];
+    const keep = G_.queue.filter(it => !mv.includes(it)); G_.queue.length = 0; G_.queue.push(...keep); qSent(mv.map(it => it.id)); qKeep();   // qSent: another window of the app must not put them back
+    saveSettings(); ls.del("gl.nbPending"); bn.innerHTML = ""; bn.dataset.kind = "";
+    await refresh(true); await flush();
+    if (n) alert(`${n} change${n > 1 ? "s were" : " was"} not sent. The backup copy holds another block than the one ${n > 1 ? "they were" : "it was"} made for. ${n > 1 ? "They are" : "It is"} kept in Me › App.`);   // not in the banner: the "saving" messages of the new sheet cover it at once
+  } catch (e) { pickBanner(e && e.code === "auth" ? "Your Google sign-in ran out. Sign in again, then try again." : "The app could not make a sheet from that copy. Check your connection and try again."); }
+  finally { bakGo = false; }
+}
+return { bakPick, bakUse, dailyCsv, deleteAll, exportAll, importHistory, importOwnTabs, importWhoop, planFromHistory };
 };

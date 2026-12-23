@@ -4543,7 +4543,7 @@ async function skipChange() {
   for (const q of drop) { const i = queue.indexOf(q); if (i >= 0) queue.splice(i, 1); } qSent(drop.map(q => q.id));
   movedQ = null; qKeep(); syncBadge();
   { const bn = $("banner"); bn.dataset.kind = "park"; bn.innerHTML = `<div class="msg ok"><b>The change is kept, not deleted.</b> You can send it again or delete it in <a href="#me/app">Me › App</a>.</div>`; setTimeout(() => { if (bn.dataset.kind === "park") { bn.innerHTML = ""; bn.dataset.kind = ""; } }, 8000); }
-  if (u || location.hash.startsWith("#me")) render(); if (await flush() && u) refresh(false);   // the phone shows what the sheet has
+  if (u || location.hash.startsWith("#me")) render(); const mk1 = !u && dayMarkQ(q0); if (!mk1) ls.del("gl.mod"); if (await flush() && !mk1) refresh(false);   // the phone shows what the sheet has; gl.mod: with no signal now, the next open reads the sheet in full. A refused day mark stays on this phone, or each later set sends it again and waits behind it
 }
 
 /* rest timer */
@@ -7664,7 +7664,7 @@ function pbFx(i) {
 let impApi = null;
 const impApiLoad = () => impApi ? Promise.resolve(true) : impApiLoad.p || (impApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "import.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_IMPORT_V)) { impApiLoad.p = null; s.remove(); return res(false); } try { impApi = window.GN_IMPORT({ get queue() { return queue; }, get D() { return D; }, get rows() { return rows; }, get hrows() { return hrows; }, get start() { return start; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get whoopMsg() { return whoopMsg; }, set whoopMsg(v) { whoopMsg = v; }, get histMsg() { return histMsg; }, set histMsg(v) { histMsg = v; }, get histLast() { return histLast; }, set histLast(v) { histLast = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, $, CFG, D0, DAYI, F, HEAD_ROWS, MON, REPS, SCI, SS, WDAYS, api, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, formFeedback, getRanges, guessGroup, isoOf, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parseCSV, planFromTabs, qClear, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, textSafe, today0 }); res(true); } catch (e) { impApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_IMPORT_V)) { impApiLoad.p = null; s.remove(); return res(false); } try { impApi = window.GN_IMPORT({ get queue() { return queue; }, get D() { return D; }, get rows() { return rows; }, get hrows() { return hrows; }, get start() { return start; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get whoopMsg() { return whoopMsg; }, set whoopMsg(v) { whoopMsg = v; }, get histMsg() { return histMsg; }, set histMsg(v) { histMsg = v; }, get histLast() { return histLast; }, set histLast(v) { histLast = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, $, CFG, D0, DAYI, DRV, F, HEAD_ROWS, MON, REPS, SCI, SS, WDAYS, api, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, flush, formFeedback, getRanges, gfetch, guessGroup, isoOf, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFromTabs, qClear, qKeep, qSent, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, textSafe, today0 }); res(true); } catch (e) { impApiLoad.p = null; res(false); } };
   s.onerror = () => { impApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 const IMP_FAIL = "This part of the app did not load. Check your signal and try again.";
 const histSay = t => { histMsg = t; const el = $("histStatus"); if (el) el.textContent = t; };
@@ -10099,52 +10099,8 @@ function pickBanner(msg) {
   $("banner").dataset.kind = "pick";
   $("banner").innerHTML = `<div class="msg warn">${esc(msg || "The app cannot open your training sheet. It was deleted, or this Google account has not picked it yet. Restore it from the Bin in Google Drive and pick it, or use another sheet.")} <button type="button" data-act="repick">Pick my sheet</button> <button type="button" data-act="bakpick">Use a backup copy</button> <button type="button" data-act="othersheet">Use another sheet</button><br><span class="pktip">${esc(PICK_TIP)}</span></div>`;
 }
-/* The sheet is lost: the backup copies in the person's Drive, newest first. "Use" makes a NEW sheet from the chosen copy
-   (the copy stays as it is), points the app at it, then sends the changes that still wait on this phone. */
-const bakDay = f => new Date(f.createdTime).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) + ", " + new Date(f.createdTime).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });   // two copies can have the same day
-async function bakPick() {
-  const bn = $("banner"), tail = `<button type="button" data-act="repick">Pick my sheet</button> <button type="button" data-act="othersheet">Use another sheet</button>`;
-  bn.dataset.kind = "pick"; bn.innerHTML = `<div class="msg warn">Looking for backup copies in your Google Drive.</div>`;
-  try {
-    const q = encodeURIComponent("appProperties has { key='gn' and value='backup' } and trashed=false");
-    const all = ((await (await gfetch(`${DRV}?q=${q}&orderBy=createdTime desc&pageSize=200&fields=files(id,name,createdTime,appProperties)`)).json()).files || []).filter(f => f.id !== settings.sheetId);   // never the working sheet itself (a sheet made from a copy)
-    const mine = all.filter(f => (f.appProperties || {}).src === settings.sheetId), list = mine.length ? mine : all;   // a sheet restored before has copies under its old id
-    if (!list.length) { bn.innerHTML = `<div class="msg warn"><b>There is no backup copy in this Google account.</b> Restore your sheet from the Bin in Google Drive and pick it, or use another sheet.<br>${tail}</div>`; return; }
-    bn.innerHTML = `<div class="msg warn"><b>${mine.length ? "Backup copies of your sheet" : "Backup copies in your Google Drive"}, newest first.</b> The app makes a new sheet from the copy you choose. The copy stays in your Google Drive. Entries made after the date of the copy are not in it${queue.length ? `, except the ${queue.length} change${queue.length > 1 ? "s" : ""} that still wait${queue.length > 1 ? "" : "s"} on this phone` : ""}.<br>${list.map(f => `<button type="button" data-act="bakuse" data-id="${esc(f.id)}" data-day="${esc(bakDay(f))}" style="margin:4px 4px 0 0">${esc(bakDay(f))}</button>`).join("")}<br>${tail}</div>`;
-  } catch (e) { pickBanner(e && e.code === "auth" ? "Your Google sign-in ran out. Sign in again, then try again." : "The app could not read the list of backup copies. Check your connection and try again."); }
-}
-async function bakUse(id, day) {
-  if (!confirm(`Use the copy from ${day}? The app makes a new sheet from it and uses that sheet from now on.`)) return;
-  const bn = $("banner"); bn.innerHTML = `<div class="msg warn">Making a new sheet from the copy of ${esc(day)}.</div>`;
-  try {
-    // its own marks and folder: a copy can take over those of the backup, and the clean-up of old copies must never see the working sheet
-    const r = await gfetch(`${DRV}/${encodeURIComponent(id)}/copy?fields=id`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: `Gym Nut training log (from the backup of ${day})`, parents: ["root"], appProperties: { gn: "log", src: "" } }) });
-    const nid = (await r.json()).id; if (!nid) throw 0;
-    const old = settings.sheetId, was = start ? isoOf(start) : "", p = parked(); p.forEach(it => { if (it.sid === old) it.sid = nid; }); ls.set("gl.parked", p);
-    settings.sheetId = nid; saveSettings(); ls.del("gl.nbPending");
-    bn.innerHTML = ""; bn.dataset.kind = ""; upHold = true;   // nothing is sent until the app knows which block the copy holds
-    const waited = new Set(queue);   // what the read of the new sheet adds to the queue (its own formula repairs) belongs to the new sheet and is sent
-    try { await refresh(true); } finally { upHold = false; }
-    /* The waiting changes are addressed by row. They fit the new sheet only when it holds the SAME block as the phone did.
-       A copy made before "Start the next block" holds the block before: the changes are parked (kept, not sent), and the
-       phone forgets archived blocks that the copy does not have. */
-    let note = "";
-    if (queue.length && (!was || !start || isoOf(start) !== was)) {
-      const ofBlock = it => (it.data || []).some(d => /^'?(Log|Daily|Program|Weekly Review|Targets)'?!/.test(d && d.range || "")), mv = queue.filter(it => waited.has(it) && ofBlock(it)), pk = parked(), n = mv.length;
-      for (const it of mv) pk.push(parkOf([it], nid, "Made for another block than the one in the backup copy."));
-      if (n) { ls.set("gl.parked", pk);
-        if (parked().length !== pk.length) { bn.dataset.kind = "park"; bn.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not sent.</b> The backup copy holds another block, and this phone's storage is full, so the app cannot park ${n > 1 ? "them" : "it"}. Free some storage, then open the app again.</div>`; upHold = true; return; }
-        const keep = queue.filter(it => !mv.includes(it)); queue.length = 0; queue.push(...keep); qSent(mv.map(it => it.id)); qKeep();   // qSent: another window of the app must not put them back
-        note = `<div class="msg warn"><b>${n} change${n > 1 ? "s were" : " was"} not sent.</b> The backup copy holds another block than the one ${n > 1 ? "they were" : "it was"} made for. ${n > 1 ? "They are" : "It is"} kept in <a href="#me/app">Me › App</a>.</div>`; }
-    }
-    try { const { last } = await nbMeta(); let ch = false;
-      if (settings.lastBlock && settings.lastBlock.n > last) { delete settings.lastBlock; ch = true; }
-      for (const k of Object.keys(settings.blocks || {})) if (+k > last) { delete settings.blocks[k]; ch = true; }
-      if (ch) { saveSettings(); loadBlocks(true); } } catch (_) {}
-    await flush(); if (note) { bn.dataset.kind = "park"; bn.innerHTML = note; }
-  } catch (e) { pickBanner("The app could not make a sheet from that copy. Check your connection and try again."); }
-}
-document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=bakpick],[data-act=bakuse]"); if (!b) return; ev.stopImmediatePropagation(); if (b.dataset.act === "bakpick") bakPick(); else bakUse(b.dataset.id, b.dataset.day); }, true);
+// the list and the restore are in import.js
+document.addEventListener("click", async ev => { const b = ev.target.closest("[data-act=bakpick],[data-act=bakuse]"); if (!b) return; ev.stopImmediatePropagation(); if (!await impApiLoad()) return pickBanner(IMP_FAIL); if (b.dataset.act === "bakpick") impApi.bakPick(); else impApi.bakUse(b.dataset.id, b.dataset.day); }, true);
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=repick]"); if (!b) return; ev.stopImmediatePropagation();
   try {
