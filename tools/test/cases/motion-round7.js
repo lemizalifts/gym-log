@@ -71,7 +71,7 @@ const today = 'week = planFor(today0()).week; day = planFor(today0()).code; curE
   h = await open({ now: "2026-12-21T12:00:00", hash: "#today", settings: { gyms: [{ id: "ga", name: "Far Gym", pts: [{ lat: 51.53, lon: -0.1 }], has: {}, swaps: {} }, { id: "gb", name: "Near Gym", pts: [{ lat: 51.5011, lon: -0.1 }], has: {}, swaps: {} }, { id: "gc", name: "Mid Gym", pts: [{ lat: 51.51, lon: -0.1 }], has: {}, swaps: {} }], gymMain: "ga" } });
   // the test origin is not https, so the phone's location is stubbed: it answers after 400 ms
   await h.page.evaluate(() => { navigator.geolocation.getCurrentPosition = ok => setTimeout(() => ok({ coords: { latitude: 51.5, longitude: -0.1 } }), 400); });
-  await h.ev('showOnboarding(); ob.name = "Kyle"; ob.step = OB.indexOf("gym"); obShow(); 1'); await h.page.waitForTimeout(800);
+  await h.ob('obApi.showOnboarding(); ob.name = "Kyle"; ob.step = OB.indexOf("gym"); obShow(); 1'); await h.page.waitForTimeout(800);
   const sk = await h.page.evaluate(() => { document.querySelector('#onboard [data-ob="gymfind"]').click(); return document.querySelectorAll("#onboard .mo-gyl .mo-gyls").length; });
   check("RW97 grey placeholder rows show while the phone looks", sk === 3, sk);
   await h.page.waitForTimeout(550);
@@ -205,7 +205,7 @@ const today = 'week = planFor(today0()).week; day = planFor(today0()).code; curE
   const gymAt = async (lat, typed, pick) => {
     const hh = await open({ now: "2026-12-21T12:00:00", hash: "#today", settings: { gyms: [{ id: "ga", name: "Home Gym", pts: [{ lat: 51.5, lon: -0.1 }], has: {}, swaps: {} }], gymMain: "ga" } });
     await hh.page.evaluate(lat => { navigator.geolocation.getCurrentPosition = ok => setTimeout(() => ok({ coords: { latitude: lat, longitude: -0.1 } }), 300); }, lat);
-    await hh.ev('showOnboarding(); ob.name = "Kyle"; ob.step = OB.indexOf("gym"); obShow(); 1'); await hh.page.waitForTimeout(800);
+    await hh.ob('obApi.showOnboarding(); ob.name = "Kyle"; ob.step = OB.indexOf("gym"); obShow(); 1'); await hh.page.waitForTimeout(800);
     if (typed) await hh.page.fill("#obGym", typed);
     await hh.page.evaluate(() => { const b = document.querySelector('#onboard [data-ob="gymfind"]'); b.click(); b.click(); });   // a second tap while busy is ignored
     const busy = await hh.page.evaluate(() => ({ say: document.querySelector("#onboard .obrow span").textContent, rows: document.querySelectorAll("#onboard .mo-gyls").length }));

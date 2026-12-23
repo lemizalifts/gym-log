@@ -69,7 +69,7 @@ const { open, check } = require('../lib.js');
   h = await open({ now: '2026-12-18T09:00:00' });
   check('a kept answer skips the check', !(await h.page.evaluate(() => !!document.getElementById('agegate'))));
   // onboarding: birth date wheels (SG8); the year wheel ends at 13 years ago; under 18 needs the tick
-  await h.ev('ls.set("gl.onboarded", false); showOnboarding(); ob.step = OB.indexOf("age"); obShow(true); 1');
+  await h.ob('ls.set("gl.onboarded", false); obApi.showOnboarding(); ob.step = OB.indexOf("age"); obShow(true); 1');
   await h.page.waitForTimeout(300);
   await h.page.evaluate(() => { const w = document.getElementById("wh_by"), it = [...w.querySelectorAll(".wi")]; w.scrollTop = it.findIndex(x => x.textContent === "2011") * 44; });
   await h.page.waitForTimeout(300);

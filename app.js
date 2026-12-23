@@ -401,7 +401,7 @@ function flush() {
       const first = queue[0];
       try { if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
-      try { if (await setFresh(q0) === "later") continue; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: Date.now() }); setSent(q0); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
+      try { if (await setFresh(q0) === "later") continue; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
       catch (e) { queue.forEach(q => qChecked.delete(q));
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
           if (g !== null) { q0.grew = 1; qKeep(); } if (g && queue.includes(q0)) continue; }
@@ -979,7 +979,7 @@ const Q_TABS = { Machines: ["mach", 2, 5200], Log: ["log", 5, 700], Program: ["p
 const readPast = async (v, tab, lastCol, cap) => (v || []).length >= cap - 1 ? (await getRanges([`${tab}!A2:${lastCol}`]))[0] : v;
 function queueOnto(d, since) {
   if (CV()) return;
-  if (since != null) landed = landed.filter(l => Date.now() - l.t < 6e5);   // 10 minutes is far longer than any read
+  if (since != null) landed = landed.filter(l => performance.now() - l.t < 6e5);   // 10 minutes is far longer than any read. Not Date.now(): the phone's clock can be set back
   for (const q of since != null ? [...landed.filter(l => l.t >= since), ...queue] : queue) for (const w of q.data || []) {
     const g = /^(?:'([^']+)'|(\w+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
     const tab = g[1] || g[2], r0 = +g[4], c0 = colIdx(g[3]);
@@ -1042,7 +1042,7 @@ async function loadAll(maySkip) {
   }
   layoutP = null; await ensureGrid();
   await colAdders(); const s1 = set1Done();
-  const sent = Date.now();   // T35: writes that land after this may be missing from what the read returns
+  const sent = performance.now();   // T35: writes that land after this may be missing from what the read returns
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4"]);
   const has = rs => (rs || []).some(r => r && String(r[1] || "").trim() && String(r[26] || r[2] || "").trim()), hd = (lh || [])[0] || [];
   const machAll = await readPast(mach, "Machines", "N", 200);
@@ -1060,7 +1060,7 @@ async function loadAll(maySkip) {
   setTimeout(() => loadSettingsTab(), 0);   // BS3: settings follow the sheet too
   migCred();   // before digest, so this load already counts the new credits
   digest();
-  try { if (await syncReview()) { const t = Date.now(); [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); queueOnto(D, t); } } catch (_) {}   // next load tries again
+  try { if (await syncReview()) { const t = performance.now(); [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); queueOnto(D, t); } } catch (_) {}   // next load tries again
   ls.set("gl.cache", D);
   // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
   // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
@@ -1080,10 +1080,11 @@ let lateC = { at: 0, h: 0 };
 function lateShiftH() {
   const now = Date.now(); if (now - lateC.at < 30000) return lateC.h;
   let h = 0; const hr = new Date(now).getHours();
-  if (hr < 4) { try { const m = ls.get("gl.sess", {}); if (Object.values(m || {}).some(e => e && e.end && now - e.end < 4 * 3600000)) h = 4; } catch (e) {}
+  if (hr < 4) { try { const m = ls.get("gl.sess", {}), mid = new Date(now).setHours(0, 0, 0, 0), p = start && planFor(new Date(mid)), own = p && p.week + "|" + p.code;   // the new day's own session, started after midnight, is not a late finish
+    if (Object.entries(m || {}).some(([k, e]) => e && e.end && now - e.end < 4 * 3600000 && !(k === own && e.start >= mid))) h = 4; } catch (e) {}
     // Kyle 22 Dec 00:40 (Feedback): yesterday's check-in is complete and he has not slept yet: the day is still that day until 04:00
     if (!h) { const y = new Date(now); y.setDate(y.getDate() - 1); if (ls.get("gl.dayDone") === y.toDateString()) h = 4; } }
-  lateC = { at: now, h }; return h;
+  if (start) lateC = { at: now, h }; return h;   // before the block's start date is read, the answer is not kept
 }
 const today0 = () => { const t = new Date(Date.now() - Math.max(dayEndH(), lateShiftH()) * 3600000); t.setHours(0, 0, 0, 0); return t; };
 const dailyIndexFor = dt => Math.round((dt - start) / dayMs) + 4;              // Daily row 6 = 4 days before week 1
@@ -1301,7 +1302,7 @@ function guideAuto() {
   if (settings.sheetId && token() && !CV() && featOn("settingsSync") && setTab === undefined && !setTabFail && Date.now() - (guideWait = guideWait || Date.now()) < 15000) { clearTimeout(guideT); guideT = setTimeout(guideAuto, 1000); return; }   // the sheet's list of seen guides is not read yet: wait for it, 15 s at most
   if (setTab === true) guideUp();
   const r = guideKey(); if (!GUIDE_KEYS.includes(r) || guideSeen()[r] || guideOn || PRACTICE || !ls.get("gl.onboarded") || !D) return;
-  const ok = () => guideKey() === r && !guideOn && !PRACTICE && !guideSeen()[r] && !document.querySelector('#onboard:not([hidden]), #agegate, .sheet.on, dialog[open], [aria-modal="true"]:not(#guide)');
+  const ok = () => guideKey() === r && !guideOn && !PRACTICE && !guideSeen()[r] && !document.querySelector('#onboard:not([hidden]), #agegate, .sheet.on, dialog[open], [aria-modal="true"]:not(#guide, [hidden])');
   setTimeout(() => ok() && guideLoad().then(g => g && ok() && guideStart(r)), 700);   // checked again after a slow load
 }
 const guideVis = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
@@ -1378,7 +1379,7 @@ function fitTables() {
     if (t.getBoundingClientRect().right > edge(t) + 1) { const d = document.createElement("div"); d.className = "tscroll"; t.replaceWith(d); d.append(t); } });
 }
 const fitSoon = () => { if (!fitT) fitT = requestAnimationFrame(fitTitle); if (!fitQ) fitQ = requestAnimationFrame(fitTables); };
-if ($("top")) new MutationObserver(() => { if (!fitT) fitT = requestAnimationFrame(fitTitle); }).observe($("top"), { childList: true, subtree: true, characterData: true });
+if ($("top")) new MutationObserver(fitTitle).observe($("top"), { childList: true, subtree: true, characterData: true });
 if ($("view")) new MutationObserver(() => { if (!fitQ) fitQ = requestAnimationFrame(fitTables); }).observe($("view"), { childList: true });   // app.js loads last in the body, so both exist
 addEventListener("resize", () => { document.querySelectorAll("#view .tscroll").forEach(d => d.replaceWith(d.firstElementChild)); fitSoon(); }); document.fonts?.addEventListener?.("loadingdone", fitSoon);   // a title font that loads late is wider
 
@@ -2617,7 +2618,7 @@ const atOk = (y, t) => { if (y.arch || !(y.week >= 1) || DAYI[y.day] == null || 
 const atMs = y => { const t = y.at ? Date.parse(y.at) : NaN; return isFinite(t) && atOk(y, t) ? t : null; };
 // a logged session whose stamp was thrown out still happened: its planned day stands in for it. Coach hunt 22 Dec: the same for a
 // row with no stamp at all (typed in the sheet, imported, or from before 1.99.0), or 38 days off still added load
-const gapT = y => { const t = atMs(y); return t != null ? t : !y.arch && y.week >= 1 && DAYI[y.day] != null && start && loggedSets(y) ? Math.min(planAt(y), Date.now()) : null; };
+const gapT = y => { const t = atMs(y); return t != null ? t : (y.arch || y.week >= 1) && DAYI[y.day] != null && start && loggedSets(y) ? Math.min(planAt(y), Date.now()) : null; };   // an earlier block with no stamps (year run J6): its planned day too, or a year away gave no gap cut
 const atHour = y => { const m = /T(\d\d):(\d\d)/.exec(y.at || ""); return m ? +m[1] + +m[2] / 60 : null; };
 let gapMemo = null;
 function gapOf(x) {
@@ -2764,6 +2765,47 @@ function heldTag(why) {
   const zz = /sleep/.test(why || "") ? `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="z1" d="M3 13h6l-6 7h6"/><path class="z2" d="M12 7h5l-5 6h5"/><path class="z3" d="M18 2h4l-4 4.500h4"/></svg>` : "";
   return `<i class="heldtag" title="${esc(why || "The coach holds the load")}">${zz}Held</i>`;
 }
+/* Year run J6 (Kyle, morning review MR43, 22 Dec): the first session of a lift in a new block starts from the last block.
+   Was: "find a load" again for every lift, though the card printed "Last block: ...". The start is the best of the lift's
+   last 3 sessions in the newest earlier block (the last one is often the light deload week), at the same load, with the reps
+   that leave this card's reps in reserve (Periodisation Models PZ6: week 1 keeps its RIR). No push in week 1; the gap rule
+   (R12) cuts the load on the card when the muscle was away for 14 days or more. */
+function blockStart(x, lo, hi, t) {
+  if (x.week < 1 || !hrows.length || isDlRow(x) || bwLift(x) || (settings.startW || {})[x.plain] != null) return null;   // a deload week, a bodyweight lift and a start load from the person's own plan file keep their own rules
+  const n = hrows.reduce((a, y) => Math.max(a, y.arch), 0);   // only the block just before this one: an older block is not "last block"
+  const all = hrows.filter(y => y.arch === n && y.plain === x.plain && vk(y) === vk(x) && num(y.load) != null).sort((a, b) => tkey(b) - tkey(a));
+  if (!all.length || painHi(all[0])) return null;   // pain on the last session: the person finds a load that is fine today
+  /* The old block's last week is its deload (planDl) when the session has 75% of the sets or fewer, or only easy sets (3+ in
+     reserve) after a harder session: its light load is not a load cut on purpose, and not the start. A block that stopped early
+     has no deload week. bw = the week number inside the old block (week counts back from this block's start). */
+  const endW = hrows.reduce((a, y) => y.arch === n ? Math.max(a, y.bw) : a, -Infinity), nS = y => y.s.filter(z => repsOf(z) > 0).length, hard = y => y.s.some(z => repsOf(z) > 0 && rirOf(z, t) < 3);
+  const dl = all[1] && all[0].bw === endW && (nS(all[0]) <= nS(all[1]) * 0.75 || (!hard(all[0]) && hard(all[1])));
+  // a load typed wrong (1000 for 100) is not a base: the same test as inside a block (loadTypo), against the nearest other session
+  const typo = (y, i, A) => { const L = num(y.load), o = A[i + 1] || A[i - 1], o2 = A[i + 2]; return !K && !!o && !painHi(y) && loadTypo(L, num(o.load)) && !(A[i + 1] && o2 && !loadTypo(L, num(o2.load))); };
+  const K = assistK(x), ew = w => K ? K - w : w, real = all.filter((y, i, A) => !(dl && i === 0) && !painHi(y) && !typo(y, i, A));
+  const ses = (real.length ? real : all.filter(y => !painHi(y))).slice(0, 3);
+  if (!real.length && ses.some((y, i, A) => typo(y, i, A))) return null;
+  const H = ses.map(y => ({ ...capOf(y, t), y })).filter(h => h.cap > 0 && h.Lw > 0 && ew(h.Lw) > 0);
+  if (!H.length || H.some(h => h.Lw > 2000)) return null;   // a pasted 2147483648 kg is no base for a load
+  // the two coach rules of a normal week hold here too. A load cut by over 10% on purpose is the new start (load jump limit):
+  const eased = H[1] && H[0].y === ses[0] && ew(H[0].Lw) < ew(H[1].Lw) * 0.9 && range(H[0].y.reps)[0] <= range(H[1].y.reps)[0];
+  const best = eased ? H[0] : H.slice().sort((a, b) => b.cap - a.cap)[0];
+  const st = stepFor(x, best.Lw), repsE = E => Math.floor(30 * (best.cap / E - 1) - t + 1e-9);
+  // a failed set: at least 5% under that load, until that load or a heavier one goes up (missOf)
+  let lim = Infinity, up = 0;
+  ses.forEach((y, k) => { const m = missOf(y, k ? 1 : lo, t, ew); if (m && m.e > up) lim = Math.min(lim, Math.max(up, m.e * 0.95)); up = Math.max(up, ...y.s.filter(z => +z.reps > 0).map(z => ew(sLoad(y, z) ?? num(y.load)))); });
+  let E = ew(best.Lw);
+  while (repsE(E) > hi && (!K || E + st <= K)) E += st;   // this block's rep range is lower than the old one: a heavier start
+  // at most 10% or one step over the hardest load that went up last time, unless this block's rep range starts lower
+  const from = Math.max(0, ...H[0].sets.map(z => ew(z.w)));
+  if (from > 0 && lo >= range(H[0].y.reps)[0]) while (E - from > st + 1e-6 && E > from * 1.1 + 1e-6) E -= st;
+  while (repsE(E) < lo && E - st > 0) E -= st;            // or higher: a lighter start
+  const E1 = E; while (E > lim + 1e-6 && E - st > 0) E -= st;
+  const W = K ? Math.round((K - E) * 100) / 100 : lbSnap(x, E, best.Lw), top = topOf(x);
+  if (!K && top != null && W > top) return null;
+  const how = E < E1 ? "5% or more under the load of a failed set" : W === best.Lw ? "same load" : (K ? W < best.Lw : W > best.Lw) ? (K ? "less help" : "a heavier load") + " for this rep range" : (K ? "more help" : "a lighter load") + " for this rep range";
+  return { load: W, reps: Math.max(lo, Math.min(hi, repsE(E))), t, why: "Start from your last block · " + how, start: true };
+}
 /* Own targets for later sets (Kyle's card, 22 Dec: "Merge, start now", so it is not frozen per block: COACH_V stays 1).
    A lifter loses reps from set to set: 10, 8, 7 at one load is normal
    (Hypertrophy 6.2), and with enough rest a set loses 1 to 2 reps at the same reserve (Hypertrophy 1.8).
@@ -2797,7 +2839,7 @@ function coach(x) {
   /* Recovery 23.1: a deload session is left out of every baseline, and the first session after it repeats the loads from before
      it: no added load. Before, the easy deload sets read as "more in the tank" or as an off day. */
   let p = full[0] || p0; const back = !!p0 && !isDlRow(x) && isDlRow(p0);
-  if (!p) return { none: true, reps: lo, hi, t };
+  if (!p) return blockStart(x, lo, hi, t) || { none: true, reps: lo, hi, t };
   // not a typo: a load back near the one two sessions ago (the typo was the session before), a session with pain 3+ (a lighter
   // load is the pain rule's own advice), or a jump from the lighter intro week
   const ses = full, typo = !assistK(x) && ses.length >= 2 && ses[1].week >= 1 && !painHi(ses[0]) && loadTypo(num(ses[0].load), num(ses[1].load))
@@ -2943,7 +2985,7 @@ let evbT = null;
 function evKey(co, x) {
   if (!co) return ""; if (co.none) return "1.3";
   const w = String(co.why || "");
-  if (x && isDlRow(x) || /^Deload|the deload week|a deload week/.test(w) || /last trained \d+ days ago/.test(w)) return "7.2";
+  if (x && isDlRow(x) || /^Deload|the deload week|a deload week/.test(w) || /last trained \d+ days ago/.test(w) || co.start) return "7.2";
   if (co.top) return "1.4";
   if (/^Pain/.test(w)) return "6.5";
   if (/gave out last time/.test(w)) return "2.1";
@@ -3728,7 +3770,7 @@ function card(x, i) {
   <div class="ch"><div><h2><button type="button" class="h2btn" data-a="hist" aria-label="History of ${esc(nice(x.plain))}">${esc(nice(x.plain))}</button></h2></div><span class="tick">${done ? "✓" : loggedSets(x) + "/" + x.sets}</span></div>
   <div class="meta${/last set/.test(rirTxt(x.rir)) ? " long" : ""}"><span><b>${x.sets}</b> sets${x.modeNote ? ` <small class="modenote">was ${x.setsBase} · ${esc(x.modeNote)}</small>` : ""}</span><span><b>${esc(x.reps)}</b> reps</span><span>RIR <b>${esc(rirTxt(x.rir))}${x.rirNote ? "+" : ""}</b>${x.rirNote ? ` <small class="modenote">${esc(x.rirNote)}</small>` : ""}</span><span>Rest <b>${esc(p.rest || "90 s")}</b></span></div>
   <div class="pr"><div class="cpills"><button type="button" class="cpill cp-hist" data-a="hist">History ›</button><button type="button" class="cpill cp-mod" data-a="mods" aria-label="${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : "Modifiers"} for ${esc(nice(x.plain))}">${mods.length + (x.ex ? 1 : 0) ? "Modifiers · " + (mods.length + (x.ex ? 1 : 0)) : `<span aria-hidden="true" style="margin-right:.3em">＋</span>Modifiers`}</button>${hasLastNote(x) ? `<button type="button" class="cpill cp-note" data-a="lnote" aria-expanded="${noteOpen.has(x.plain)}">Last note</button>` : ""}</div><div class="tags${nb >= 3 && !(morph === "in" && !reduceMotion) ? " compact" : ""}">${x.added ? `<span class="tag g">Added</span>` : ""}${x.ex ? `<span class="tag extag"><b>Execution</b> ${esc(x.ex)}</span>` : ""}${!x.added && x.orig && x.plain !== x.orig ? `<span class="tag">Instead of ${esc(nice(x.orig))}</span>` : ""}${mods.map((k, j) => modBadge(k, null, j)).join("")}${/^swap:/.test(x.notes) && x.plain === x.orig ? `<span class="tag">${esc(x.notes.split("·")[0])}</span>` : ""}</div></div>
-  ${lastNote(x)}${lastVoice(x)}${ttStep(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${esc(String(x.rir).replace(/, last set F$/, ""))}${sw0 ? `. Your plan file says ${esc(fmtKg(sw0))} kg` : ""} ${evChip(co, x)}` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${repsTxt(tg.slice(0, x.sets || 1))} · RIR ${fmtRir(co.t)}</span>${evChip(co, x)}<span class="why">${esc(co.why)}</span>${topLine(x, co)}${ntLine(x)}`}<div class="cprev"><div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) ? "" : "No previous session yet")(prevDone(x)))}</div>${wuLine(x, num(loadVal))}</div></div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
+  ${lastNote(x)}${lastVoice(x)}${ttStep(x)}${cardioLegLine(x)}${travelLine(x)}${gymLine(x)}<div class="coach">${co.none ? `<b>Coach</b> Find a load for ${clo}–${chi} reps at RIR ${esc(String(x.rir).replace(/, last set F$/, ""))}${sw0 ? `. Your plan file says ${esc(fmtKg(sw0))} kg` : ""} ${evChip(co, x)}` : `<b>Coach</b> <span class="cv">${esc(fmtL(mk(x), co.load))} × ${repsTxt(tg.slice(0, x.sets || 1))} · RIR ${fmtRir(co.t)}</span>${evChip(co, x)}<span class="why">${esc(co.why)}</span>${topLine(x, co)}${ntLine(x)}`}<div class="cprev"><div class="last">${relabel(mk(x), x.last && !perSetDiff(prevDone(x)) ? "Last week: " + esc(x.last) : prevDone(x) && x.last ? "Last week: " + esc(setsText(prevDone(x))) : (pv => pv ? "Last time: " + esc(setsText(pv)) : lastBlockOf(x) ? "Last block: " + esc(lastBlockOf(x)) : prevNoLoad(x) || !co.none ? "" : "No previous session yet")(prevDone(x)))}</div>${wuLine(x, num(loadVal))}</div></div>${!prevDone(x) && prevNoLoad(x) ? (pv => `<div class="last pvfix">Last time: ${esc(pv.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))} reps, but no weight was saved. <label>What was it? <input inputmode="decimal" data-pvload="${rows.indexOf(pv)}" aria-label="Weight used last time" placeholder="${esc(unitOf(mk(x)) === "kg" ? "kg" : "weight")}"></label></div>`)(prevNoLoad(x)) : ""}
   ${failDue(x) ? `<div class="wu calib"><b>Calibrate</b> Take the last set to failure and log RIR 0. Your RIR guesses get checked against it.</div>` : ""}${si && si.extra ? `<div class="wu calib"><b>Weaker side</b> Your ${si.weak} side has been over 10% behind for 3 weeks. Add 1 set for the ${si.weak} side only, after the last set.</div>` : ""}
   ${(() => { const ta = isTA(x), sp = ta ? (taPrefill(x, co) || [0, 0, 0]) : null;
     const tog = eqBox(x);
@@ -4278,17 +4320,18 @@ async function writeLog1(x, kind) {
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => textSafe(z.part || ""))] }, { range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), atv, varStr(x), x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   if (kind === "sets" && x.flag !== String(was.v[18] || "")) data.push({ range: `Log!S${x.r}`, values: [[textSafe(x.flag)]] });   // the flag cell only: a note typed on another device stays
-  x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
+  x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x, kind); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
   const ok = await enqueue(data, was);
   if (ok && !PRACTICE) {
-    try { const r1 = x.r, [v] = await getRanges([`Log!U${r1}:W${r1}`]); if (x.r !== r1) return ok; const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); badgeSoon(); } catch (_) {}
+    try { const r1 = x.r, [v] = await getRanges([`Log!U${r1}:W${r1}`]); if (x.r !== r1) return ok; const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x, "flags"); badgeSoon(); } catch (_) {}
   }
   return ok;
 }
-function cacheLog(x) {
+function cacheLog(x, kind) {
   const v = D.log[x.r - 5] || (D.log[x.r - 5] = []); while (v.length < 23) v.push("");
-  [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
-  while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 48) v.push(""); v[46] = varStr(x); v[47] = x.at || "";
+  if (kind === "flags") [x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[18 + k] = val);
+  else { [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
+  while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 48) v.push(""); v[46] = varStr(x); v[47] = x.at || ""; }
   ls.set("gl.cache", D); if (tabBC && !PRACTICE && !CV()) try { tabBC.postMessage({ sid: settings.sheetId, log: [x.r, v] }); } catch (_) {}
 }
 /* two tabs of the app (a phone browser tab and the home-screen app, or two PC tabs): a set saved in one tab was wiped when
@@ -4861,7 +4904,7 @@ function viewProgress0() {
     </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [recStrip(recs, w), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [badCard(), stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
+  const pick = { overview: [recStrip(recs, w), statusCard(w), recEntry(0), strengthCard(), S.nut, S.streak, recEntry(1)], strength: (() => { const M = strengthMore(); return [badCard(), stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
   if (u18() && stTab === "compete") stTab = "lifts";   // U4: under 18, no comparison with other lifters, so no Compete tab
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:${u18() ? 3 : 4}" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ...(u18() ? [] : [["compete", "Compete"]]), ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join("");
@@ -7859,451 +7902,16 @@ document.addEventListener("click", ev => {
   ageGate();
 });
 document.addEventListener("change", ev => { if (ev.target.id !== "ageDob") return; ageDob = ev.target.value; ageGate(); });
-function showOnboarding() {
-  const us = /^en-US|^en-LR|^my/i.test(navigator.language || "");
-  const g = settings.gender || "", base = g === "female" ? [164, 65] : g === "male" ? [178, 80] : [171, 72];
-  const tw = num(D ? tgt("Current bodyweight") : "");
-  ob = { step: 0, dir: 1, name: settings.name || "", gender: g, std: settings.std || "",
-    hcm: hCm() || base[0], hu: settings.units?.h || (us ? "ftin" : "cm"),
-    wkg: tw || base[1], wu: settings.units?.w || (us ? "lb" : "kg"), wTouched: false,
-    goals: [...(settings.goals || [])], styles: (settings.styles || []).filter(styleOf), cardio: null, skin: settings.skin || "nut",
-    prio: (settings.priority || []).filter(m => OB_MUSCLES.includes(m)).concat(OB_MUSCLES.filter(m => !(settings.priority || []).includes(m))),
-    exp: settings.exp || "", days: settings.days || 0, mins: settings.mins || 0, split: settings.split || "",
-    act: settings.activity || "", age: Math.max(AGE_MIN, ageNow() || 30), dob: settings.dob || dobFromAge(Math.max(AGE_MIN, ageNow() || 30)), guard: !!settings.ageOk?.guardian, focus: settings.focus || "", wdays: (settings.wdays || []).slice(), start: "",
-    wear: settings.source || "", wearOther: settings.sourceName || "" };
-  if (!ob.wdays.length && ob.days) ob.wdays = (SPLIT_DAYS[ob.days] || []).slice();
-  if (!ls.get("gl.onboarded")) Object.assign(ob, ls.get("gl.obDraft", {}), { t: 0, building: false });   // a reload mid-setup keeps the answers and the step
-  if (ob.start && ob.start < isoDay(today0())) { const n = Array.isArray(ob.wdays) && ob.wdays.length ? obStarts()[0] : null; ob.start = n ? isoDay(n) : ""; }   // U11: setup left half done for weeks: a start day picked then is in the past now
-  let el = $("onboard"); if (!el) { el = document.createElement("div"); el.id = "onboard"; el.className = "onboard"; document.body.append(el); }
-  el.classList.remove("obpc");
-  if (!obpOn() || obpFail) delete ob.pc;   // a draft from the PC setup, reopened on a phone or a narrow window: the phone setup owns the buttons
-  if (obpOn() && !obpFail) { obpLoad().then(okPc => { if (!ob) return; if (okPc) { obpApi.obpStart(el); requestAnimationFrame(() => el.classList.add("on")); } else { obpFail = true; showOnboarding(); } }); return; }   // PC: the wide setup (D43); if obpc.js cannot load, the phone setup
-  el.innerHTML = `<div class="obwrap"><div class="obbar"><button type="button" class="obback" data-ob="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="obprog plates" aria-hidden="true">${OB.slice(1).map(() => "<i><b></b></i>").join("")}</div><div class="obans" id="obChips" aria-hidden="true"></div></div>
-    <div class="obdepth" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div class="obstage" id="obStage"></div>
-    <div class="obfoot"><button type="button" class="btn obgo" data-ob="next" id="obGo">Continue</button><button type="button" class="linkbtn obskip" data-ob="skip" id="obSkip">I have used it before</button></div></div>`;
-  obShow();
-  requestAnimationFrame(() => el.classList.add("on"));
-}
-function obValid() {
-  const k = OB[ob.step];
-  if (k === "name") return hasText(ob.name);
-  if (k === "age") return ob.age >= AGE_MIN && (ob.age >= AGE_ADULT || !!ob.guard);
-  if (k === "gender") return !!ob.gender && (["male", "female"].includes(ob.gender) || !!ob.std);
-  if (k === "goals") return ob.goals.some(g => !(ob.age < AGE_ADULT && g === "fatloss"));
-  if (k === "style") return ob.styles.length > 0;
+/* setup.js (app split plan): loaded on first use. obApi is null until then. */
+let obApi = null;
+const obApiLoad = () => obApi ? Promise.resolve(true) : obApiLoad.p || (obApiLoad.p = new Promise(res => {
+  const s = document.createElement("script"); s.src = "setup.js?v=" + (CFG.version || "");
+  s.onload = () => { if (lazyStale(window.GN_SETUP_V)) { obApiLoad.p = null; s.remove(); return res(false); } try { obApi = window.GN_SETUP({ get D() { return D; }, get rows() { return rows; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get DSK() { return DSK; }, get reduceMotion() { return reduceMotion; }, get ob() { return ob; }, set ob(v) { ob = v; }, get obInstall() { return obInstall; }, set obInstall(v) { obInstall = v; }, get obpFail() { return obpFail; }, set obpFail(v) { obpFail = v; }, get obpApi() { return obpApi; }, get pb() { return pb; }, set pb(v) { pb = v; }, $, AGE_ADULT, AGE_MIN, BW_KG, CFG, CPLAN, GENDERS, GOALS, GYM_R, H_CM, OB, OB_ACT, OB_AUTO, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, PB_GROUPS, PRIVACY_AT, SKINS, SPLITS, SPLIT_DAYS, START_OFF, STYLE_CARDIO, STYLE_ICON, WDN3, addD, addGym, ageAt, ageGate, ageNow, applyTheme, audioInit, beep, blankWord, bodySVG, bwNow, cardioKeyFor, cardioNeeded, celebrate, cleanName, cleanTxt, cmToFtIn, dayMs, digest, distM, dobFromAge, enqueue, esc, fmtDate, genderSet, getPos, gyms, hCm, hLabel, haptic, hasText, initialsOf, isoDay, isoOf, kgToStLb, loggedSets, ls, maxWeek, num, nutriApply, obFocusList, obGuardHtml, obKeep, obWearTip, obpLoad, obpOn, ownDays7, quickMsg, render, saveSettings, setTodayWeight, settings, sourceSet, splitRecs, styleFromGoals, styleList, styleMain, styleOf, tgt, tgtRow, themeFx, today0, trainOrder, wLabel }); res(true); } catch (e) { obApiLoad.p = null; res(false); } };
+  s.onerror = () => { obApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
+const showOnboarding = async () => { if (await obApiLoad()) { document.querySelector("#banner [data-act=intro]")?.parentNode.remove(); return obApi.showOnboarding(); } $("banner").innerHTML = `<div class="msg bad">${IMP_FAIL} <button type="button" data-act="intro">Try again</button></div>`; ageGate(); };
 
-  if (k === "exp") return !!ob.exp;
-  if (k === "sched") return ob.wdays.length > 0 && !!ob.mins;
-  if (k === "act") return !!ob.act;
-  if (k === "start") return !!ob.start;
-  if (k === "split") return !!ob.split;
-  if (k === "wear") return !!ob.wear;
-  return true;
-}
-function obFoot() {
-  const k = OB[ob.step], go = $("obGo"), el = $("onboard");
-  go.textContent = k === "hello" ? "Let's go" : k === "done" ? (ob.split && ob.split !== "own" ? "Build my plan" : "Start training") : "Continue";
-  go.disabled = !obValid();
-  go.hidden = OB_AUTO.includes(k);
-  $("obSkip").hidden = k !== "hello";
-  el.querySelector(".obback").style.visibility = ob.step ? "visible" : "hidden";
-  el.querySelectorAll(".obprog i").forEach((p, n) => p.classList.toggle("on", n < ob.step));
-  el.querySelector(".obbar").classList.toggle("hide", k === "hello");
-  el.style.setProperty("--obs", ob.step); obChips();
-}
-/* OB19: your answers pile up as small chips under the progress bar. OB26: on the last page they drop into the page.
-   OB23: three dim shapes behind the pages move slower than the page (CSS, from --obs). */
-/* OB9: the goals you pick stand in a row in pick order; a new one flies up from its tile. */
-function obGstack() {
-  return ob.goals.length ? ob.goals.map(g => `<span data-g="${g}"><em>✓</em><b>${esc((GOALS.find(x => x[0] === g) || [])[1] || g)}</b></span>`).join("") : "Pick all that fit. They count the same.";
-}
-/* when many goals are picked, the later ones show only their number (it matches the number on the tile), so every pick stays in view (Kyle 16 Dec) */
-/* last setup page: the themes open in a sheet at full size, 3 to a row, with their names */
-function obThemeSheet(on) {
-  const root = $("onboard"); let sh = root && root.querySelector(".obthsheet"); if (!root) return;
-  if (!on) { if (sh) { sh.classList.remove("on"); setTimeout(() => sh.remove(), 300); } return; }
-  if (sh) sh.remove();
-  root.insertAdjacentHTML("beforeend", `<div class="obthsheet" role="dialog" aria-label="Pick a theme"><div class="obthpanel"><div class="obthhead"><b>Pick a theme</b><button type="button" class="obsmall" data-obthx="1">Done</button></div><div class="themes">${Object.entries(SKINS).map(([s, [n]]) => `<button type="button" class="thtile th-${s} ${ob.skin === s ? "on" : ""}" data-obskin="${s}" aria-label="${n} theme"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span><span class="thname">${n}</span></button>`).join("")}</div><p class="obnote left">You can change it any time in Me › Look and feel.</p></div></div>`);
-  sh = root.querySelector(".obthsheet"); requestAnimationFrame(() => sh.classList.add("on"));
-  sh.addEventListener("click", e => { if (e.target === sh) obThemeSheet(false); });
-}
-function obGfit(box) {
-  box.querySelector(".obgmore")?.remove(); const ps = [...box.querySelectorAll("span[data-g]")]; ps.forEach(p => { p.hidden = false; });
-  // when the row is full, the later picks fold into one "+N more" chip; the tiles below still show every pick's number (Kyle 16 Dec)
-  for (let n = 1; n < ps.length && box.scrollWidth > box.clientWidth + 1; n++) {
-    ps.slice(ps.length - n).forEach(p => { p.hidden = true; }); box.querySelector(".obgmore")?.remove();
-    box.insertAdjacentHTML("beforeend", `<span class="obgmore">+${n} more</span>`);
-  }
-}
-function obGstackFx(btn, g, added) {
-  const box = $("obGstack"); if (!box) return;
-  box.innerHTML = obGstack(); obGfit(box); const pill = box.querySelector(`[data-g="${g}"]`);
-  if (!added || !pill || reduceMotion || !pill.animate) return;
-  const a = btn.getBoundingClientRect(), p = pill.getBoundingClientRect();
-  pill.animate([{ transform: `translate(${(a.left + a.width / 2 - p.left - p.width / 2).toFixed(0)}px,${(a.top + a.height / 2 - p.top).toFixed(0)}px) scale(1.5)`, opacity: .2 }, { transform: "translate(0,-4px) scale(1.06)", opacity: 1, offset: .75 }, { transform: "none", opacity: 1 }], { duration: 460, easing: "cubic-bezier(.3,.9,.4,1)" });
-}
-/* OB12: the experience answers stand as stairs; a marker hops to the step you pick. */
-function obHop(list) {
-  const hop = list && list.querySelector(".obhop"), on = list && list.querySelector(".obopt.on"); if (!hop || !on) return;
-  hop.hidden = false; hop.style.setProperty("--at", [...list.querySelectorAll(".obopt")].indexOf(on)); hop.style.setProperty("--oy", (on.offsetTop + on.offsetHeight / 2 - 7) + "px");
-}
-/* OB24: on the why page each reason types out, one after the other. The full text holds its place, so nothing moves. */
-function obType(pg) {
-  const els = [...pg.querySelectorAll("[data-obtype]")]; if (!els.length || reduceMotion) return;
-  let wait = 520;
-  els.forEach(el => { const txt = el.textContent, n = txt.length; el.setAttribute("aria-label", txt);
-    el.innerHTML = `<i class="tyon"></i><i class="tyoff">${esc(txt)}</i>`; const on = el.firstChild, off = el.lastChild; let k = 0;
-    setTimeout(() => { el.classList.add("typing"); const id = setInterval(() => { if (!el.isConnected) return clearInterval(id); k = Math.min(n, k + 2); on.textContent = txt.slice(0, k); off.textContent = txt.slice(k); if (k >= n) { clearInterval(id); el.classList.remove("typing"); } }, 26); }, wait);
-    wait += n * 13 + 260; });
-}
-function obChipList() {
-  const at = k => OB.indexOf(k), out = [], add = (k, t) => { if (ob.step > at(k) && t) out.push([k, String(t)]); };
-  add("name", ob.name.trim().split(/\s+/)[0]); add("age", ob.age ? ob.age + " y" : "");
-  add("height", ob.hu === "ftin" ? (f => f[0] + " ft " + f[1])(cmToFtIn(ob.hcm)) : Math.round(ob.hcm) + " cm");
-  add("weight", ob.wu === "lb" ? Math.round(ob.wkg / 0.45359237) + " lb" : ob.wu === "st" ? (v => v[0] + " st " + v[1])(kgToStLb(ob.wkg)) : Math.round(ob.wkg * 10) / 10 + " kg");
-  add("goals", ob.goals.length > 1 ? ob.goals.length + " goals" : (GOALS.find(g => g[0] === ob.goals[0]) || [])[1]); add("sched", ob.wdays.length ? ob.wdays.length + " days" : "");
-  return out;
-}
-function obChips() {
-  const box = $("obChips"); if (!box) return;
-  const k = OB[ob.step], list = k === "hello" ? [] : obChipList(), had = new Set([...box.children].map(c => c.dataset.k));
-  // the name chip always stays first and in view: when the row is full, the oldest answers after it fold into one "+N" chip (Kyle 16 Dec)
-  const draw = cut => { box.innerHTML = list.map(([c, t], n) => n && n <= cut ? (n === 1 ? `<span data-k="more" class="obmore">+${cut}</span>` : "") : `<span data-k="${c}">${esc(t)}</span>`).join(""); };
-  let cut = 0; draw(0); while (box.scrollWidth > box.clientWidth + 1 && cut < list.length - 2) draw(++cut);
-  if (reduceMotion) return;
-  [...box.children].forEach(c => { if (!had.has(c.dataset.k) && c.animate) c.animate([{ transform: "translateY(46px) scale(.4)", opacity: 0 }, { transform: "translateY(-3px) scale(1.08)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 420, delay: 160, easing: "cubic-bezier(.3,1.2,.5,1)", fill: "backwards" }); });
-  if (k === "done" && !box.dataset.fin) { box.dataset.fin = "1";
-    [...box.children].forEach((c, n) => c.animate && c.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${(box.clientWidth / 2 - c.offsetLeft - c.offsetWidth / 2).toFixed(0)}px,120px) scale(.5)`, opacity: 0 }], { duration: 520, delay: 250 + n * 80, easing: "cubic-bezier(.5,0,.8,.4)", fill: "forwards" }));
-    const pg = document.querySelector("#obStage .obpage:not(.out-f):not(.out-b)"); const d = 250 + box.children.length * 80 + 300;
-    if (pg && pg.animate) setTimeout(() => { haptic("ok"); pg.animate([{ transform: "scale(1)" }, { transform: "scale(1.035)" }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.3,1.3,.5,1)" }); }, d);
-  } else if (k !== "done") delete box.dataset.fin;
-}
-const obInitials = n => initialsOf(n, "?");   // the same rule as the header avatar
-// body map preview for a gender answer (male and female maps; everyone else the neutral one)
-function obFig(g) { const f = settings.figure; settings.figure = g === "female" ? "f" : g === "male" ? "m" : "n"; const svg = bodySVG(null, { front: true, nohit: true }); settings.figure = f; return svg; }
-// a name in a headline is shown at full size on one line, or the headline is used without it (never cut, never tiny)
-function obFit(root) {
-  root.querySelectorAll("h1[data-alt]").forEach(h => { const el = h.querySelector(".obnm"); if (el && el.scrollWidth > el.clientWidth + 1) h.innerHTML = h.dataset.alt; });
-  const i = root.querySelector("#obName"); if (i) obNameSize(i);
-}
-// the next dates on their training days, for "When do you want to start?"
-function obStarts() {
-  const out = [], t = today0(); for (let d = 0; d < 21 && out.length < 5; d++) { const x = addD(t, d); if (ob.wdays.includes((x.getDay() + 6) % 7)) out.push(x); }
-  return out;
-}
 const isoDay = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-const obSchedTxt = () => { const n = ob.wdays.length; if (!n) return "Tap your days"; const h = n * (ob.mins || 0) / 60; return `<b>${n}</b> day${n > 1 ? "s" : ""}${ob.mins ? ` · <b>${h % 1 ? h.toFixed(1) : h}</b> h a week` : ""}`; };
-const obNameSize = i => { i.style.fontSize = Math.max(18, Math.min(32, Math.round(32 * 13 / Math.max(13, i.value.length)))) + "px"; };
-const obRankRows = () => ob.prio.map((m, n) => `${n === 3 ? '<li class="obcut" aria-hidden="true"><span>The rest</span></li>' : ""}<li class="obrk ${n < 3 ? "top" : ""}" data-m="${m}"><em>${n + 1}</em><b>${m}</b><button type="button" class="rh" aria-label="Move ${m}. Use the arrow keys" data-rh="${m}"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></button></li>`).join("");
-/* drag to rank: the handle follows the finger, the other rows slide out of the way, a tick on each new position */
-function rankInit(root) {
-  const list = root.querySelector("#obRank"); if (!list) return;
-  const redraw = () => { list.innerHTML = obRankRows(); };
-  list.addEventListener("keydown", e => { const h = e.target.closest(".rh"); if (!h || !["ArrowUp", "ArrowDown"].includes(e.key)) return; e.preventDefault();
-    const m = h.dataset.rh, a = ob.prio.indexOf(m), b = Math.max(0, Math.min(ob.prio.length - 1, a + (e.key === "ArrowUp" ? -1 : 1))); if (a === b) return;
-    ob.prio.splice(a, 1); ob.prio.splice(b, 0, m); haptic("tick"); redraw(); list.querySelector(`[data-rh="${m}"]`).focus(); });
-  list.addEventListener("pointerdown", e => {
-    const h = e.target.closest(".rh"); if (!h) return; e.preventDefault();
-    const row = h.closest("li"), rows = [...list.querySelectorAll(".obrk")], from = rows.indexOf(row);
-    const tops = rows.map(r => r.offsetTop), y0 = e.clientY; let to = from;
-    row.classList.add("drag"); h.setPointerCapture(e.pointerId); haptic("tap");
-    const move = ev => {
-      const dy = ev.clientY - y0, y = tops[from] + dy; row.style.transform = `translateY(${dy}px) scale(1.03)`;
-      let t = 0; tops.forEach((tp, n) => { if (y > tp - rows[n].offsetHeight / 2) t = n; });
-      if (t !== to) { to = t; haptic("tick"); }
-      rows.forEach((r, n) => { if (r === row) return; const shift = (from < to && n > from && n <= to) ? tops[n - 1] - tops[n] : (from > to && n >= to && n < from) ? tops[n + 1] - tops[n] : 0; r.style.transform = shift ? `translateY(${shift}px)` : ""; });
-    };
-    const up = () => { h.removeEventListener("pointermove", move); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up);
-      const m = ob.prio.splice(from, 1)[0]; ob.prio.splice(to, 0, m); redraw(); const nr = list.querySelector(`[data-m="${m}"]`); if (nr) { nr.classList.add("tapped"); } };
-    h.addEventListener("pointermove", move); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
-  });
-}
-const st = (n, html, cls = "") => `<div class="st ${cls}" style="--i:${n}">${html}</div>`;
-/* The cardio page of setup (Kyle 19 Dec 19:16): a cardio style gets its plan; cardio goals get the plan as an offer that is not
-   required; other goals are told they do not need cardio, with the step rule for their goal (Conditioning 23.2, 12.15). */
-const obCardioKey = () => cardioKeyFor(ob.styles, ob.goals, true);
-function obCardioPage() {
-  const P = CPLAN[obCardioKey()], style = ob.styles.some(s => STYLE_CARDIO[s]), goal = cardioNeeded(ob.goals, []), on = style || (ob.cardio ?? goal);
-  const row = (l, v, d) => `<div class="obcrow"><span>${l}</span><b>${v}</b><small>${d}</small></div>`;
-  const plan = `<div class="obcplan">${row("Cardio a week", `${P.a} min, building to ${P.b}`, "Easy or Moderate. Moderate: you can talk, but only in short sentences.")}
-    ${P.hard ? row("Hard sessions", `${P.hard} a week`, "For example 4 × 4 min hard with 3 min easy between. They start once the minutes are in place.") : ""}
-    ${row("Daily steps", "Build to 7,000-8,000", "Add 1,000 every 2 weeks, from your own count.")}
-    ${P.test ? row("Fitness test", "Every 6 weeks", "The same session each time, as hard as you can hold.") : ""}</div>`;
-  const pick = (a, b) => `<div class="oblist" data-obcd="1"><button type="button" class="obopt ${on ? "on" : ""}" data-v="1">${a}<i></i></button><button type="button" class="obopt ${on ? "" : "on"}" data-v="0">${b}<i></i></button></div>`;
-  if (style) return `${st(0, `<h1>Your cardio plan</h1>`)}${st(1, `<p class="oblead">${esc((styleOf(ob.styles.find(s => STYLE_CARDIO[s])) || [])[1] || "Cardio")} comes with a cardio plan. Hold the Train tab to switch to Cardio.</p>`)}${st(2, plan)}
-    ${st(3, `<p class="obnote left">Planning numbers from the Conditioning research. The app never stops you doing more.</p>`)}`;
-  if (goal) return `${st(0, `<h1>Add the cardio for your goals?</h1>`)}${st(1, `<p class="oblead">It is not required. Your goals work best with it.</p>`)}${st(2, plan)}${st(3, pick("Add the cardio plan", "Not now"))}
-    ${st(4, `<p class="obnote left">You can add or remove it later in Plan › Cardio.</p>`)}`;
-  return `${st(0, `<h1>Cardio</h1>`)}${st(1, `<p class="oblead">Your goals do not need cardio.</p>`)}
-    ${st(2, `<div class="obcplan">${row("Cardio", "Not needed", "Cardio up to 150 min a week shows no cost to muscle size, so add it if you enjoy it.")}${row("Daily steps", "Keep your usual", "If you walk less than 5,000 steps a day, add 1,000 every 2 weeks until you reach 7,000. 1,000 steps take about 10 minutes.")}</div>`)}
-    ${st(3, pick("Add cardio anyway", "No cardio for now"))}${st(4, `<p class="obnote left">You can add a cardio plan later in Plan › Cardio.</p>`)}`;
-}
-function obPage() {
-  const k = OB[ob.step], nm = esc(ob.name.trim().split(/\s+/)[0] || "");
-  if (k === "hello") return `<div class="blocks" aria-hidden="true"><i style="right:-40px;top:4%;width:110px;height:150px;background:#FF5A1F"></i><i style="right:52px;top:calc(4% + 104px);width:36px;height:36px;background:#19D3DA"></i><i style="left:-24px;bottom:10%;width:70px;height:120px;background:#FF5A1F;opacity:.9"></i><i style="left:38px;bottom:5%;width:28px;height:28px;background:#FF2E7E"></i></div><div class="obhello">${st(0, `<img src="icons/mark.svg" class="obmark" alt="Gym Nut"><i class="obring" aria-hidden="true"></i>`)}
-    ${st(1, `<div class="wordmark obwm" role="img" aria-label="Training Log by Gym Nut"><span class="obwl" aria-hidden="true">Training</span> <span class="obwr" aria-hidden="true">Log</span><i class="obul" aria-hidden="true"></i><span class="k" aria-hidden="true">BY GYM NUT</span></div>`)}
-    ${st(2, `<p class="oblead">The app tells you what to lift next.</p>`)}</div>`;
-  if (k === "name") return `${st(0, `<h1>What should we call you?</h1>`)}${st(1, `<div class="obava" id="obAva" aria-hidden="true"><span>${esc(obInitials(ob.name))}</span></div>`)}
-    ${st(2, `<input id="obName" class="obbig" type="text" maxlength="60" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" placeholder="Your name" value="${esc(ob.name)}" aria-label="Your name">`)}
-    ${st(3, `<p class="obnote">Your coach uses it. Nobody else sees it.</p>`)}`;
-  if (k === "gender") return `${st(0, `<h1 data-alt="Nice to meet you.">${nm ? `Nice to meet you,<span class="obnm">${nm}.</span>` : "About you"}</h1>`)}${st(1, `<p class="oblead">How do you describe yourself?</p>`)}
-    ${st(2, `<div class="obgrow"><div class="oblist" data-obg="1">${GENDERS.map(([v, l]) => `<button type="button" class="obopt ${ob.gender === v ? "on" : ""}" data-v="${v}">${l}<i></i></button>`).join("")}</div><div class="obgfig" id="obGfig">${obFig(ob.gender)}</div></div>`)}
-    ${ob.gender && !["male", "female"].includes(ob.gender) ? st(3, `<div class="obfollow"><p>Strength scores compare you with men's or women's standards. Which fits your body better?</p><div class="obseg" data-obstd="1">${[["m", "Men's"], ["f", "Women's"]].map(([v, l]) => `<button type="button" class="${ob.std === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div></div>`, "pop") : ""}`;
-  if (k === "age") { const [y, m, d] = ob.dob.split("-").map(Number), Y = today0().getFullYear();
-    return `${st(0, `<h1>When were you born?</h1>`)}${st(1, `<div class="obread num" id="obRead">${ob.age}</div>${wheels([["bd", obRange(1, 31, 1), d, "day"], ["bm", obRange(1, 12, 1), m, "month"], ["by", obRange(Y - 90, Y - AGE_MIN, 1), y, "year"]])}`)}${st(2, `<p class="obnote" id="obYoung" ${ob.age >= AGE_MIN ? "hidden" : ""}>Gym Nut is for people aged 13 and over.</p>` + obGuardHtml())}
-    ${st(2, `<p class="obnote">The law sets extra rules for under-18s, and your age is part of your calorie target, so we ask your birth date. Nobody else sees it.</p>`)}`; }
-  if (k === "height") return `${st(0, `<h1>How tall are you?</h1>`)}${st(1, `<div class="obseg obunit" data-obu="hu">${[["cm", "cm"], ["ftin", "ft / in"]].map(([v, l]) => `<button type="button" class="${ob.hu === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}
-    ${st(2, `<div class="obread num" id="obRead">${hLabel(ob.hcm, ob.hu)}</div>${ob.hu === "cm" ? wheels([["hcm", obRange(H_CM[0], H_CM[1], 1), Math.round(ob.hcm), "cm"]]) : (([f, i]) => wheels([["hft", obRange(3, 8, 1), f, "ft"], ["hin", obRange(0, 11, 1), i, "in"]]))(cmToFtIn(ob.hcm))}`)}`;
-  if (k === "weight") return `${st(0, `<h1>What do you weigh?</h1>`)}${st(1, `<div class="obseg obunit" data-obu="wu">${[["kg", "kg"], ["lb", "lb"], ["st", "st / lb"]].map(([v, l]) => `<button type="button" class="${ob.wu === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}
-    ${st(2, `<div class="obread num" id="obRead">${wLabel(ob.wkg, ob.wu)}</div>${ob.wu === "kg" ? wheels([["wkg", obRange(BW_KG[0], BW_KG[1], 0.5), Math.round(ob.wkg * 2) / 2, "kg"]]) : ob.wu === "lb" ? wheels([["wlb", obRange(56, 771, 1), Math.round(ob.wkg / 0.45359237), "lb"]]) : (([s, l]) => wheels([["wst", obRange(4, 55, 1), s, "st"], ["wsl", obRange(0, 13, 1), l, "lb"]]))(kgToStLb(ob.wkg))}`)}
-    ${st(3, `<p class="obnote">It sets your strength score and food targets. Log it each morning to see the trend.</p>`)}`;
-  if (k === "act") return `${st(0, `<h1>How active are you outside the gym?</h1>`)}${st(1, `<p class="oblead">Your work and walking are part of your calorie target.</p>`)}
-    ${st(2, `<div class="oblist" data-obact="1">${OB_ACT.map(([v, l, d]) => `<button type="button" class="obopt two ${ob.act === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
-  if (k === "style") { if (!ob.styles.length || ob.styAuto) { ob.styles = [styleFromGoals(ob.goals)]; ob.styAuto = true; }
-    return `${st(0, `<h1>How do you like to train?</h1>`)}${st(1, `<p class="oblead">Pick 1 or 2. Your main pick sets your plan. You can change it later in Me.</p>`)}
-    ${st(2, `<div class="obstyles">${styleList().map(([v, l, , d]) => { const n = ob.styles.indexOf(v); return `<button type="button" class="obsty sty-${v} ${n >= 0 ? "on" : ""}" data-sty="${v}" aria-pressed="${n >= 0}"><i class="stband"></i><i class="stic">${STYLE_ICON[v]}</i><span><b>${l}</b><small>${d}</small></span><em>${n === 0 ? "Main" : n === 1 ? "Second" : ""}</em></button>`; }).join("")}</div>`)}
-    ${st(3, `<p class="obnote left">Mobility is not a style of its own: on average, full-range lifting improves range of motion as much as stretching does. Pick the Mobility goal to add short holds.</p>`)}`; }
-  if (k === "cardio") return obCardioPage();
-  if (k === "focus") return `${st(0, `<h1>What do you want most?</h1>`)}${st(1, `<p class="oblead">It sets your muscle order. Fine-tune it next.</p>`)}
-    ${st(2, `<div class="oblist" data-obfocus="1">${obFocusList().map(([v, l, d], n) => `<button type="button" class="obopt two tall ${ob.focus === v ? "on" : ""}" data-v="${v}">${n === 0 ? `<em>Suggested</em>` : ""}<span>${l}<small>${d}</small></span><i></i></button>`).join("")}
-      <button type="button" class="obopt ${ob.focus === "own" ? "on" : ""}" data-v="own">I will rank them myself<i></i></button></div>`)}`;
-  if (k === "goals") return `${st(0, `<h1>What are you training for?</h1>`)}${st(1, `<p class="oblead obgstack" id="obGstack">${obGstack()}</p>`)}
-    ${st(2, `<div class="obgoals">${GOALS.filter(g => !(ob.age < AGE_ADULT && g[0] === "fatloss")).map(([v, l, d, ic]) => { const n = ob.goals.indexOf(v); return `<button type="button" class="obgoal ${n >= 0 ? "on" : ""}" data-goal="${v}" aria-pressed="${n >= 0}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><b>${l}</b><span>${d}</span><em>${n >= 0 ? "✓" : ""}</em></button>`; }).join("")}</div>`)}`;
-  if (k === "prio") return `${st(0, `<h1>Your muscle order</h1>`)}${st(1, `<p class="oblead">Drag to reorder. Top 3 get the most work.</p>`)}
-    ${st(2, `<ol class="obrank" id="obRank">${obRankRows()}</ol>`)}`;
-  if (k === "exp") return `${st(0, `<h1>How long have you been lifting?</h1>`)}${st(1, `<p class="oblead">Count the time you trained regularly.</p>`)}
-    ${st(2, `<div class="oblist obstairs" data-obexp="1"><b class="obhop" aria-hidden="true" style="--at:${Math.max(0, OB_EXP.findIndex(e => e[0] === ob.exp))}" ${ob.exp ? "" : "hidden"}></b>${OB_EXP.map(([v, l, , d], n) => `<button type="button" style="--n:${n}" class="obopt two ${ob.exp === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
-  if (k === "sched") return `${st(0, `<h1>How often can you train?</h1>`)}${st(1, `<p class="oblead">Count only the days you can train every week.</p>`)}
-    ${st(2, `<div class="obnums n7" data-obn="days">${[1, 2, 3, 4, 5, 6, 7].map(d => `<button type="button" class="${ob.wdays.length === d ? "on" : ""}" data-v="${d}"><b>${d}</b></button>`).join("")}</div>
-      <p class="obnote left">Then tap the days you can train.</p><div class="obweek tap" data-obwd="1">${WDN3.map((l, n) => `<button type="button" class="${ob.wdays.includes(n) ? "on" : ""}" style="--n:${n}" data-v="${n}" aria-pressed="${ob.wdays.includes(n)}" aria-label="${l}">${l.slice(0, 2)}</button>`).join("")}</div>`)}
-    ${st(3, `<h3 class="obh3">Time per session</h3><div class="obseg" data-obn="mins">${[[45, "45 min"], [60, "1 h"], [75, "1 h 15"], [90, "1 h 30+"]].map(([v, l]) => `<button type="button" class="${ob.mins === v ? "on" : ""}" data-v="${v}">${l}</button>`).join("")}</div>`)}${st(4, `<div class="obsched" id="obSched">${obSchedTxt()}</div>`)}`;
-  if (k === "split") {
-    const recs = splitRecs(ob.exp, ob.wdays.length, ob.mins, ob.prio);
-    if (!ob.split || (ob.split !== "own" && !recs.some(r => r[0] === ob.split))) ob.split = recs[0][0];
-    const strip = id => { const use = ob.wdays.slice(0, SPLITS[id].days); return `<div class="obstrip">${"MTWTFSS".split("").map((l, n) => { const at = use.indexOf(n); return `<i class="${at >= 0 ? "on" : ""}"><small>${l}</small>${at >= 0 ? SPLITS[id].code[at] : ""}</i>`; }).join("")}</div>`; };
-    return `${st(0, `<h1>Plans that fit you</h1>`)}${st(1, `<p class="oblead">These fit your goals and week. Pick one.</p>`)}
-    ${recs.map(([id, note], n) => st(2 + n, `<button type="button" class="obsplit ${ob.split === id ? "on" : ""}" data-split="${id}">${n === 0 ? `<em>Best fit</em>` : ""}<b>${SPLITS[id].name}</b>${strip(id)}<span>${esc(note || SPLITS[id].why)}</span></button>`)).join("")}
-    ${st(5, `<button type="button" class="obsplit own ${ob.split === "own" ? "on" : ""}" data-split="own"><b>I have my own plan</b><span>Build it yourself in Plan, or bring it in from your spreadsheet.${ownDays7(ob.wdays.length)}</span></button>`)}`;
-  }
-  if (k === "start") {
-    const ds = obStarts(), t = today0(), lbl = d => { const n = Math.round((d - t) / dayMs); return n === 0 ? "Today" : n === 1 ? "Tomorrow" : d.toLocaleDateString("en-GB", { weekday: "long" }); };
-    return `${st(0, `<h1>When do you want to start?</h1>`)}${st(1, `<p class="oblead">Pick the day of your first session.</p>`)}
-    ${st(2, `<div class="oblist" data-obstart="1">${ds.map(d => `<button type="button" class="obopt two ${ob.start === isoDay(d) ? "on" : ""}" data-v="${isoDay(d)}"><span>${lbl(d)}<small>${d.toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</small></span><i></i></button>`).join("")}</div>`)}`;
-  }
-  if (k === "gym") return `${st(0, `<h1>Where do you train?</h1>`)}${st(1, `<p class="oblead">We'll notice when you're somewhere new, like on holiday, so your plan stays right.</p>`)}
-    ${st(2, `<input id="obGym" class="obbig" type="text" maxlength="40" autocapitalize="words" enterkeyhint="next" placeholder="Gym name" value="${esc(ob.gym || "")}" aria-label="Gym name">`)}
-    ${st(3, `<div class="obrow"><div><b>Find it for me</b><span>${moGylBusy ? "Looking for your saved gyms near you." : ob.gymList ? moGylSay(ob.gymList) : ob.gymPos ? "Got it. Only this gym's spot is saved, on your phone." : ob.gymPos === null ? "Couldn't find you. The name is enough." : "Uses your location once now, then only while the app is open."}</span></div><button type="button" class="obsmall" data-ob="gymfind">${ob.gymPos ? "✓" : "Find"}</button></div>${moGyl()}`)}
-    ${st(4, `<p class="obnote">Optional. Leave it empty to skip.</p>`)}`;
-  if (k === "wear") return `${st(0, `<h1>Do you use a wearable?</h1>`)}${st(1, `<p class="oblead">A watch, ring or band that tracks sleep or heart rate. The app then shows only the boxes that fit you.</p>`)}
-    ${st(2, `<div class="oblist" data-obwear="1">${OB_WEAR.map(([v, l, d]) => `<button type="button" class="obopt${d ? " two" : ""} ${ob.wear === v ? "on" : ""}" data-v="${v}" aria-pressed="${ob.wear === v}"><span>${l}${d ? `<small>${d}</small>` : ""}</span><i></i></button>`).join("")}</div>`)}
-    ${st(3, `<input id="obWearO" class="obbig${ob.wear === "Other" ? "" : " hide"}" type="text" maxlength="30" autocapitalize="words" placeholder="Name of your wearable (optional)" value="${esc(ob.wearOther || "")}" aria-label="Name of your wearable">`)}
-    ${st(4, `<p class="obtip${ob.wear ? "" : " hide"}" id="obWearTip" role="status"><b>Tip</b>${esc(obWearTip(ob.wear, ob.wearOther))}</p>`)}`;
-  if (k === "why") {
-    const how = (ic, t, d) => `<div class="obhow"><svg viewBox="0 0 24 24">${ic}</svg><div><b>${t}</b><span data-obtype>${d}</span></div></div>`;
-    return `${st(0, `<h1>How the app<br><span class="hl">coaches you</span></h1>`)}
-    ${st(1, how('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>', "Today", (ob.age < AGE_ADULT ? "Each morning, log your sleep and how you feel." : "Each morning, log your weight, sleep and how you feel.")))}
-    ${st(2, how('<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>', "Train", "Every set has a target load from your last session."))}
-    ${st(3, how('<path d="M3 20h18M5 16l4-5 4 3 6-8"/>', "Progress", "Each week it says which muscles get more sets, the same, or fewer."))}
-    ${st(4, `<p class="obnote">Your data stays in your own Google Sheet.</p>`)}`;
-  }
-  if (k === "phone") {
-    const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches, ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    const inst = standalone ? ""   // already installed: nothing to do, so no row
-      : obInstall ? `<div class="obrow mo-ins"><img class="mo-insic" src="icons/mark.svg" alt=""><div><b>Add to home screen</b><span>It then opens full screen.</span></div><button type="button" class="obsmall" data-ob="install">Add</button></div>`
-      : ios ? `<div class="obrow col"><div><b>Add to home screen</b><span>Tap <svg class="ishare" viewBox="0 0 24 24" aria-label="Share"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9"/></svg> then “Add to Home Screen”. It then opens full screen, like an app.</span></div></div>`
-      // no install prompt from the browser (yet): say where the menu item is, so the step is never missing (Kyle 16 Dec)
-      : `<div class="obrow col"><div><b>Add to home screen</b><span>Open your browser menu (⋮ or ⋯) and tap “Install app” or “Add to Home screen”. It then opens full screen, like an app.</span></div></div>`;
-    const tog = (key, l, d) => `<div class="obrow"><div><b>${l}</b><span>${d}</span></div><button type="button" class="obsw ${settings[key] !== false ? "on" : ""}" data-obsw="${key}" role="switch" aria-checked="${settings[key] !== false}" aria-label="${l}"><i></i></button></div>`;
-    return `${st(0, `<h1>Set up your phone</h1>`)}${st(1, `<p class="oblead">Change any of it later in Me.</p>`)}
-      ${inst ? st(2, inst) : ""}${st(3, tog("sound", "Rest timer sound", "A beep when rest is over."))}${st(4, tog("haptics", "Vibration", "A small buzz when you save a set or pick an answer."))}
-      ${st(5, `<div class="obrow"><div><b>Light or dark</b></div><div class="obseg sm" data-obtheme="1">${["auto", "light", "dark"].map(v => `<button type="button" class="${(settings.theme || "auto") === v ? "on" : ""}" data-v="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}</div></div>`)}`;
-  }
-  // done: a summary that can be tapped to change, plus what lives in Me
-  const gl = ob.goals.map(g => (GOALS.find(x => x[0] === g) || [])[1]).filter(Boolean);
-  const row = (to, l, v) => `<button type="button" class="obsum" data-jump="${to}"><span>${l}</span><b>${esc(v)}</b></button>`;
-  return `${st(0, `<h1 data-alt="You're set.">${nm ? `You're set,<span class="obnm">${nm}.</span>` : "You're set."}</h1>`)}<div class="obdone">${st(1, `<div class="obfig">${bodySVG(null, { front: true, nohit: true })}</div>`)}<div>
-    ${st(2, `<div class="obsums">${row("gender", "You", (GENDERS.find(g => g[0] === ob.gender) || ["", "–"])[1])}${row("age", "Age", ob.age + "")}${row("height", "Height", hLabel(ob.hcm, ob.hu))}${row("weight", "Weight", wLabel(ob.wkg, ob.wu))}${row("goals", "Goals", gl.join(", ") || "–")}${row("prio", "Focus", ob.prio.slice(0, 3).join(", "))}${row("split", "Plan", ob.split === "own" ? "My own" : (SPLITS[ob.split] || {}).name || "–")}${ob.start ? row("start", "Start", new Date(ob.start + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })) : ""}</div>`)}</div></div>
-    ${st(3, `<div class="obrow obthrow"><span class="obthsw th-${esc(ob.skin || "nut")}" aria-hidden="true"><span class="thbg"><span class="thcard"><b>Aa</b><i></i></span></span></span><div><b>Theme · <span id="obSkinN">${esc((SKINS[ob.skin] || SKINS.nut || [""])[0])}</span></b><span>Change it any time in Me › Look and feel.</span></div><button type="button" class="obsmall" data-obthemes="1">Change</button></div>`)}
-    ${st(4, `<p class="obnote left">Change any answer later in Me (tap your initials).</p>`)}`;
-}
-const obRange = (a, b, s) => { const o = []; for (let v = a; v <= b + 1e-9; v += s) o.push(Math.round(v * 10) / 10); return o; };
-/* scroll wheel: CSS scroll-snap does the physics; JS reads the centre item */
-const WH = 44;
-function wheels(cols) {
-  return `<div class="wheels">${cols.map(([id, vals, sel, unit]) => `<div class="wheelc"><div class="wheel" id="wh_${id}" data-wh="${id}" tabindex="0" role="spinbutton" aria-label="${unit}" aria-valuenow="${sel}" data-sel="${Math.max(0, vals.indexOf(sel))}"><div class="wl">${vals.map(v => `<div class="wi">${v}</div>`).join("")}</div></div><span class="whu">${unit}</span></div>`).join("")}</div>`;
-}
-function wheelInit(root) {
-  root.querySelectorAll(".wheel").forEach(w => {
-    const items = [...w.querySelectorAll(".wi")]; let cur = +w.dataset.sel, raf = 0;
-    w.scrollTop = cur * WH;
-    const paint = () => { raf = 0; const t = w.scrollTop / WH, k = Math.max(0, Math.min(items.length - 1, Math.round(t)));
-      items[cur].classList.toggle("on", cur === k);   // a jump of more than 5 items leaves the old one outside the loop below
-      for (let n = Math.max(0, k - 5); n <= Math.min(items.length - 1, k + 5); n++) { const d = n - t; items[n].style.transform = `rotateX(${(-d * 18).toFixed(1)}deg) scale(${(1 - Math.min(Math.abs(d), 3) * 0.06).toFixed(3)})`; items[n].style.opacity = String(Math.max(0.15, 1 - Math.abs(d) * 0.28).toFixed(2)); items[n].classList.toggle("on", n === k); }
-      if (k !== cur) { cur = k; w.setAttribute("aria-valuenow", items[k].textContent); haptic("tick"); obWheel(w.dataset.wh, +items[k].textContent); } };
-    paint();
-    w.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
-    w.addEventListener("click", e => { const it = e.target.closest(".wi"); if (it) w.scrollTo({ top: items.indexOf(it) * WH, behavior: "smooth" }); });
-    w.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); w.scrollTo({ top: Math.max(0, Math.min(items.length - 1, cur + (e.key === "ArrowDown" ? 1 : -1))) * WH, behavior: "smooth" }); } });
-  });
-}
-function obWheel(id, v) {
-  const g = i => { const w = $("wh_" + i); return w ? +w.querySelector(".wi.on")?.textContent || 0 : 0; };
-  if (id === "bd" || id === "bm" || id === "by") { const y = g("by"), m = g("bm"), d = Math.min(g("bd"), new Date(y, m, 0).getDate());   // 31 Feb counts as the last day of February
-    ob.dob = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`; v = ageAt(ob.dob); const yg = $("obYoung"); if (yg) yg.hidden = v >= AGE_MIN; }
-  if (id === "age" || id === "bd" || id === "bm" || id === "by") { ob.age = v; const r = $("obRead"); if (r) r.textContent = v; const g = $("obGuard"); if (g) g.hidden = v >= AGE_ADULT; obFoot(); return; }
-  if (id === "hcm") ob.hcm = v;
-  else if (id === "hft" || id === "hin") { const t = Math.max(40, Math.min(98, g("hft") * 12 + g("hin"))); ob.hcm = t * 2.54; obSnap("hft", "hin", t, 12); }   // 3′ 4″ to 8′ 2″ = the 100-250 cm of the cm wheel (H_CM)
-  else { ob.wTouched = true;
-    if (id === "wkg") ob.wkg = v; else if (id === "wlb") ob.wkg = v * 0.45359237;
-    else { const t = Math.max(56, Math.min(771, g("wst") * 14 + g("wsl"))); ob.wkg = t * 0.45359237; obSnap("wst", "wsl", t, 14); } }   // 56 to 771 lb = the 25 to 350 kg of the kg wheel (BW_KG)
-  const r = $("obRead"); if (r) r.textContent = OB[ob.step] === "height" ? hLabel(ob.hcm, ob.hu) : wLabel(ob.wkg, ob.wu);
-}
-function obSnap(a, b, t, n, go = 0) {   // a clamped two-wheel answer (ft/in, st/lb): turn the wheels back to it, so they agree with the readout
-  let off = 0; [[a, Math.floor(t / n)], [b, t % n]].forEach(([id, v]) => { const w = $("wh_" + id); if (!w) return; const k = [...w.querySelectorAll(".wi")].findIndex(x => +x.textContent === v); if (k >= 0 && !w.querySelectorAll(".wi")[k].classList.contains("on")) { off = 1; w.scrollTo({ top: k * WH, behavior: go < 2 ? "smooth" : "auto" }); } });
-  // a flick that is still settling can stop the smooth turn: look again, and on the last try jump without animation
-  clearTimeout(obSnap.t); if (off && go < 2) obSnap.t = setTimeout(() => obSnap(a, b, t, n, go + 1), 450);
-}
-/* RW97 (RW21, Kyle YES 18 Dec): setup, Where do you train? Find lists the gyms you already saved (a replayed setup), nearest
-   first, after short grey rows. The app has no search for gyms it does not know, so a first setup lists nothing. */
-let moGylBusy = 0, moGylGo = false;   // saved gyms being looked up: that many grey rows (at most 3); a Find still running
-const moGylSay = l => { const k = Math.max(0.1, Math.ceil(Math.max(...l.map(g => g.d)) / 100) / 10); return `${l.length} saved gym${l.length > 1 ? "s" : ""} within ${k} km. Tap ${l.length > 1 ? "one" : "it"} to pick it.`; };
-const moGyl = () => { const l = ob && ob.gymList;
-  if (moGylBusy) return `<div class="oblist mo-gyl" aria-busy="true">${"<div class=\"obopt two mo-gyls\"></div>".repeat(Math.min(3, moGylBusy))}</div>`;
-  if (!l || !l.length) return "";
-  return `<div class="oblist mo-gyl" role="list">${l.map((g, k) => `<button type="button" class="obopt two ${g.n === ob.gym ? "on" : ""}" data-ob="gympick" data-v="${k}" role="listitem"><span>${esc(g.n)}<small>${g.d < 1000 ? Math.round(g.d / 10) * 10 + " m" : (g.d / 1000).toFixed(1) + " km"} away</small></span><i></i></button>`).join("")}</div>`; };
-function obShow(swap) {
-  const stage = $("obStage"); if (!stage) return;
-  const old = stage.querySelector(".obpage:not(.out-f):not(.out-b)"), pg = document.createElement("div");
-  pg.className = "obpage " + (old ? (ob.dir > 0 ? "in-f" : "in-b") : "in-0") + " ob-" + OB[ob.step];
-  pg.innerHTML = obPage(); if (!swap) obWords(pg);
-  if (old && swap) { old.replaceWith(pg); pg.classList.remove("in-f", "in-b"); pg.classList.add("same"); }
-  else { if (old) { old.classList.add(ob.dir > 0 ? "out-f" : "out-b"); setTimeout(() => old.remove(), ob.dir > 0 ? 380 : 220); } stage.append(pg); stage.scrollTop = 0; }
-  obKeep();   // hunt 22 Dec: keep the answers on every page turn, not only when the app goes to the background (a crash or a flat battery lost them)
-  wheelInit(pg); rankInit(pg); obFit(pg); if ($("obGstack")) obGfit($("obGstack")); obFoot(); obHop(pg.querySelector(".obstairs")); if (!swap) obType(pg);
-  if (OB[ob.step] === "name" && !swap) { const i = $("obName"); i.addEventListener("input", () => { ob.name = i.value; obNameSize(i); const a = $("obAva"), t = esc(obInitials(i.value)); if (a && a.firstChild.textContent !== obInitials(i.value)) { a.innerHTML = `<span>${t}</span>`; a.classList.remove("tapped"); void a.offsetWidth; a.classList.add("tapped"); } obFoot(); }); setTimeout(() => i.focus({ preventScroll: true }), 60); }
-}
-/* OB25 (lab 2): the install box said yes: the app icon in the install row drops into place with a small bounce.
-   NV12 (the row folding out of the icon) is CSS: .mo-ins. Both sit on the real install row (beforeinstallprompt). */
-function moInsDrop(ic = document.querySelector(".mo-insic")) {
-  if (!ic || reduceMotion || !ic.animate) return;
-  return ic.animate([{ transform: "translateY(-48px) rotate(-20deg)", opacity: 0 }, { transform: "translateY(0) scale(1.15,.85)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: 640, easing: "ease-in" }).finished.catch(() => {});
-}
-/* ME3 (lab 2): switching the weight unit in setup, the number rolls from the old unit to the new one (80 kg -> 176 lb)
-   and the label flips. Units are per machine elsewhere in the app, and a machine's unit switch changes no number; this
-   is the one switch where the numbers change. st / lb has two numbers, so it only flips. */
-function moUnits(el, was) {
-  if (!el || reduceMotion || !el.animate) return;
-  const to = el.textContent, a = String(was).match(/^([\d.]+) (kg|lb)$/), z = to.match(/^([\d.]+) (kg|lb)$/);
-  el.animate([{ transform: "rotateX(80deg)", opacity: .3 }, { transform: "none", opacity: 1 }], { duration: 300, easing: "ease-out" });
-  if (!a || !z) return;
-  const v0 = +a[1], v1 = +z[1], t0 = performance.now(), f = v => (z[2] === "lb" ? Math.round(v) : Math.round(v * 2) / 2) + " " + z[2];
-  let last = f(v0); el.textContent = last;
-  const step = now => { if (el.textContent !== last) return; const k = Math.min(1, (now - t0) / 500), e = 1 - Math.pow(1 - k, 3);
-    last = k < 1 ? f(v0 + (v1 - v0) * e) : to; el.textContent = last; if (k < 1) requestAnimationFrame(step); };
-  requestAnimationFrame(step);
-}
-/* the headline of a setup page rises word by word (motion lab A3) */
-function obWords(pg) {
-  const h = pg.querySelector("h1"); if (reduceMotion || !h) return;
-  let n = 0; const tw = document.createTreeWalker(h, NodeFilter.SHOW_TEXT), nodes = []; while (tw.nextNode()) nodes.push(tw.currentNode);
-  for (const t of nodes) {
-    const f = document.createDocumentFragment();
-    for (const part of t.textContent.split(/(\s+)/)) {
-      if (!part) continue; if (/^\s+$/.test(part)) { f.append(" "); continue; }
-      const s = document.createElement("span"), i = document.createElement("i"); s.className = "obw"; s.style.setProperty("--w", n++); i.textContent = part; s.append(i); f.append(s);   // OB18: each word rises out of a slot
-    }
-    t.replaceWith(f);
-  }
-}
-function obGo(d) {
-  if (d > 0 && !obValid()) return;
-  if (Date.now() - (ob.t || 0) < 420) return; ob.t = Date.now();   // one page per tap, even when a tap lands mid-transition
-  document.activeElement?.blur?.();
-  ob.dir = d; ob.step = Math.max(0, Math.min(OB.length - 1, ob.step + d));
-  if (ob.age < AGE_ADULT) ob.goals = ob.goals.filter(g => g !== "fatloss");   // under 18: no fat-loss goal (Fuel 24A.19), also when the age changes after the goals page
-  haptic("tap"); obShow();
-  if (d > 0 && !reduceMotion) { const g = $("obGo"); if (g && !g.hidden) { g.classList.remove("ticked"); void g.offsetWidth; g.classList.add("ticked"); setTimeout(() => g.classList.remove("ticked"), 460); } }   // OB22: the button flashes a tick as the page turns
-}
-/* A2 (1.75.0): the wait at the end of setup. Plates slide onto a bar, one pair per step, each step ticks, then the bar
-   lifts and the plan is stamped ready. About 2.4 s; a tap anywhere skips it. */
-function planBuildFx(host) {
-  if (reduceMotion || !host || !host.animate) return Promise.resolve();
-  const steps = ["Reading your goals", "Picking your split", "Setting start loads"], P = [[64, "var(--red)"], [50, "var(--blu)"], [36, "var(--grn)"]];
-  const o = document.createElement("div"); o.className = "pbuild";
-  o.innerHTML = `<div class="pbin"><div class="pbb"><div class="pbbar"></div></div><ul>${steps.map(t => `<li><b></b>${t}</li>`).join("")}</ul><span class="pbstamp">Plan ready</span></div>`;
-  host.append(o);
-  const bar = o.querySelector(".pbbar"), li = [...o.querySelectorAll("li")], st = o.querySelector(".pbstamp"), E = "cubic-bezier(.34,1.4,.5,1)";
-  let done = false, tm = [];
-  return new Promise(res => {
-    const fin = () => { if (done) return; done = true; tm.forEach(clearTimeout); o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: "forwards" }).finished.then(() => { o.remove(); res(); }); };
-    o.addEventListener("pointerdown", fin);
-    const at = (ms, f) => tm.push(setTimeout(() => { if (!done) f(); }, ms));
-    P.forEach(([h, c], k) => {
-      at(250 + k * 520, () => {
-        [-1, 1].forEach(sd => { const p = document.createElement("i"); p.style.cssText = `height:${h}px;margin-top:${-h / 2}px;background:${c};${sd < 0 ? "left" : "right"}:${18 + (2 - k) * 13}px`; bar.append(p);
-          p.animate([{ transform: `translateX(${sd * -80}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 360, easing: E }); });
-      });
-      at(250 + k * 520 + 320, () => { bar.animate([{ transform: "translateY(2px)" }, { transform: "translateY(-1px)" }, { transform: "none" }], { duration: 180 }); haptic();
-        li[k].classList.add("on"); li[k].firstChild.textContent = "✓"; li[k].firstChild.animate([{ transform: "scale(1.9) rotate(-14deg)" }, { transform: "none" }], { duration: 300, easing: E }); });
-    });
-    at(1900, () => { bar.parentElement.animate([{ transform: "none" }, { transform: "translateY(-16px)" }], { duration: 380, easing: "cubic-bezier(.3,.7,.3,1)", fill: "forwards" });
-      st.animate([{ transform: "scale(2.2) rotate(-12deg)", opacity: 0 }, { transform: "rotate(-8deg)", opacity: 1 }], { duration: 300, easing: "cubic-bezier(.2,.9,.3,1.2)", fill: "forwards" }); haptic("ok"); });
-    at(2700, fin); at(6000, fin);
-  });
-}
-async function obFinish(quick) {
-  if (ob && ob.building) return;
-  if (!quick && ob) { ob.building = true; await planBuildFx($("onboard")); if (!ob) return; }
-  if (!quick && !blankWord(ob.gym)) { const gn = cleanTxt(ob.gym), far = (ob.gymList || []).find(x => x.n.toLowerCase() === gn.toLowerCase() && x.d > GYM_R), g = addGym(gn, far ? null : ob.gymPos || null); settings.gymMain = settings.gymMain || g.id; if (ob.gymPos) settings.gymGeo = true; saveSettings(); }   // a saved gym picked from afar keeps its own spot
-  else if (!quick && OB.includes("gym")) { settings.gymSkip = "2999-12-31"; saveSettings(); }   // SP1: setup already asked; no gym = no second ask on Train (Me › Gyms adds one)
-  if (!quick) {
-    settings.name = cleanName(ob.name) || settings.name; settings.height = String(Math.round(ob.hcm));
-    settings.units = { h: ob.hu, w: ob.wu }; settings.goals = ob.age < AGE_ADULT ? (ob.goals.filter(g => g !== "fatloss").length ? ob.goals.filter(g => g !== "fatloss") : ["fitness"]) : ob.goals;  settings.priority = ob.prio.slice();   // under 18: no fat-loss goal (Fuel 24A.19)
-    if (!(ob.styles || []).length) ob.styles = [styleFromGoals(ob.goals)];   // an old draft or a skipped page
-    settings.styles = ob.styles.filter(styleOf).slice(0, 2); if (ob.styles.some(s => STYLE_CARDIO[s]) || ob.cardio != null) settings.cardioPlan = ob.styles.some(s => STYLE_CARDIO[s]) || ob.cardio; else delete settings.cardioPlan;
-    settings.trMode = settings.styles[0] === "power" ? "str" : "lift";   // #288: Strength as the main pick is a lifting plan too, with the SBD card. SP10 (Kyle 20 Dec): setup always makes a lifting plan, so Train opens on it first; Cardio is second (the chip or a hold on Train)
-    const dob = ob.dob && ageAt(ob.dob) === ob.age ? ob.dob : dobFromAge(ob.age);
-    // #305: a block with logged sets keeps its own days (and food from them); new days wait for the next block
-    const keepWk = !!(D && rows.some(loggedSets) && ((settings.wdays || []).length ? ob.wdays.join() !== settings.wdays.join() : ob.wdays.length !== (+settings.days || (trainOrder() || []).length || 3)));
-    if (keepWk) settings.wdaysNext = ob.wdays.slice(); else delete settings.wdaysNext;
-    Object.assign(settings, { exp: ob.exp, days: keepWk ? settings.days : ob.wdays.length, mins: ob.mins, split: ob.split, activity: ob.act, focus: ob.focus, age: ageAt(dob), dob });
-    if (ob.age < AGE_ADULT && settings.ageOk?.band !== "teen") delete settings.calm;   // setup run again with an under-18 age: Hide weight and calories starts On
-    settings.ageOk = { band: ob.age >= AGE_ADULT ? "adult" : "teen", guardian: ob.age < AGE_ADULT, at: isoOf(new Date()) };
-    // their own week: training days and the first session date. Only for someone with nothing logged yet, so an
-    // existing log (the owner's) keeps its Monday-to-Saturday week
-    if (ob.start && D && !rows.some(loggedSets)) {
-      settings.wdays = ob.wdays.slice(); settings.startDate = ob.start; settings.wdFix = 1;
-      const tr = tgtRow("Week 1 start");
-      if (tr) { D.targets[tr - 1][1] = ob.start; ls.set("gl.cache", D); digest(); enqueue([{ range: `Targets!B${tr}`, values: [[ob.start]] }]); }
-      // the sheet template names Mon..Sat in Program col B, and codeDays() reads col B before their days: put their days there
-      const to = trainOrder(), put = [];
-      if (to) (D.prog || []).forEach((v, i) => { const c = String(v?.[0] || "").trim(); if (/^D[1-6]$/.test(c)) { v[1] = WDN3[to[c[1] - 1]] || ""; put.push({ range: `Program!B${i + 5}`, values: [[v[1]]] }); } });
-      if (put.length) { cdCache = null; ls.set("gl.cache", D); enqueue(put); }
-    }
-    if (ob.gender) genderSet(ob.gender); if (ob.std && !["male", "female"].includes(ob.gender)) settings.std = ob.std;
-    if (settings.nutri == null) settings.nutri = "auto";   // new people: calories and macros follow their answers
-  }
-  if (!quick && ob.wear) { sourceSet(ob.wear); settings.sourceName = ob.wear === "Other" ? String(ob.wearOther || "").trim().slice(0, 30) : ""; saveSettings(); }   // the setup answer (phone page "wear", PC page "Start and gym")
-  if (!settings.source && !ls.get("gl.onboarded")) sourceSet("None");   // new people only: an existing log keeps its fields
-  if (!ls.get("gl.onboarded")) settings.sessColFix = 1;   // new people save session times on the right day from the start: nothing to move
-  if (!ls.get("gl.onboarded")) { const hs = new Set(settings.hideF || []); START_OFF.forEach(c => hs.add(c)); settings.hideF = [...hs]; }   // NX4 C
-  // new people read the privacy page at sign-in and have no earlier coach rules to compare with, so neither shows as "changed" or "new"
-  if (!quick && !ls.get("gl.onboarded")) { ls.set("gl.privacySeen", PRIVACY_AT); ls.set("gl.notesSeen", CFG.version || "0"); }
-  ls.set("gl.onboarded", true); saveSettings(); setTimeout(ageGate, 0);
-  const w = quick || !(ob.wTouched || !bwNow()) ? null : Math.round(ob.wkg * 10) / 10,   // the weight on screen is the answer when none is logged yet
-    el = $("onboard"), sp = quick ? null : SPLITS[ob.split];
-  // a picked split opens the block builder with the answers filled in (it does not save anything by itself)
-  if (sp) { ls.set("gl.pb", Object.assign(ls.get("gl.pb", {}), { style: styleMain(), kit: styleMain() === "body" ? "bw" : ((k => k && k !== "bw" ? k : "full")(ls.get("gl.pb", {}).kit)), exp: (OB_EXP.find(e => e[0] === ob.exp) || [])[2] || "int", days: Math.min(sp.days, 6), lay: ob.split, mins: ob.mins || 60, pri: ob.prio.filter(m => PB_GROUPS[m]).slice(0, 3) })); pb = null; }
-  ob = null; ls.del("gl.obDraft"); haptic("ok");
-  el.classList.add("bye"); el.classList.remove("on"); setTimeout(() => el.remove(), 450);
-  if (w != null) setTodayWeight(w);
-  nutriApply();
-  if (sp) location.hash = "#plan/build"; else if (!quick && settings.split === "own") location.hash = "#plan/import"; else render();
-  if (!quick && settings.wdaysNext) { const n = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0], wn = d => d.map(i => WDN3[i]), mw = maxWeek();
-    quickMsg(`Your current block has logged sets, so it keeps ${(trainOrder() || settings.wdays || []).length ? "your days, " + n(wn(trainOrder() || settings.wdays)) : "its days"}${mw ? `, until it ends on ${fmtDate(new Date(start.getFullYear(), start.getMonth(), start.getDate() + mw * 7 - 1))}` : ""}. Your new days, ${n(wn(settings.wdaysNext))}, start with your next block.`, true); }
-  if (!quick && !sp) setTimeout(() => celebrate(document.querySelector(".plancard") || $("top"), 36, true), 380);
-}
+
 /* Hunt 22 Dec: before dayOff(), a session's enjoyment, end time and minutes (Daily BN:BP) went to the row of day DAYI of the
    block week, not to the session's own day. Once per sheet, for their own days, move each value to the session's day.
    Every old value is read before any write, because one session's old row can be another session's new row.
@@ -8351,72 +7959,17 @@ const obpLoad = () => obpApi ? Promise.resolve(true) : new Promise(res => {
   s.onload = () => { if (lazyStale(window.GN_OBPC_V)) { s.remove(); return res(false); } try {
     obpApi = window.GN_OBPC({ get ob() { return ob; }, get obInstall() { return obInstall; }, set obInstall(v) { obInstall = v; }, get reduceMotion() { return reduceMotion; },
       $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, hasText, GENDERS, GOALS, GUARD_TEXT, NGOAL, ngoalTxt, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3,
-      applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx, ageAt, isoOf, DOB_WHY });
+      applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish: obApi.obFinish, obFocusList, obStarts: obApi.obStarts, obThemeSheet: obApi.obThemeSheet, saveSettings, splitRecs, themeFx, ageAt, isoOf, DOB_WHY });
     res(true); } catch (e) { res(false); } };
   s.onerror = () => res(false); document.head.append(s); });
-document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.id === "obName" && ob) { ev.preventDefault(); obGo(1); } });
+document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.id === "obName" && ob) { ev.preventDefault(); obApi.obGo(1); } });
 document.addEventListener("input", ev => { if (ev.target.id === "obGym" && ob) ob.gym = ev.target.value;
   if (ev.target.id === "obWearO" && ob) { ob.wearOther = ev.target.value; const t = $("obWearTip"); if (t) t.innerHTML = "<b>Tip</b>" + esc(obWearTip(ob.wear, ob.wearOther)); } });
+
 document.addEventListener("click", ev => {
   const b = ev.target.closest("#onboard button"); if (!b || !ob) return;
   ev.stopImmediatePropagation();
-  if (ob.pc != null) return obpApi.obpClick(b);
-  const a = b.dataset.ob, pop = () => { b.classList.remove("tapped"); void b.offsetWidth; b.classList.add("tapped"); };
-  if (a === "next") { if (OB[ob.step] === "done") return obFinish(); return obGo(1); }
-  if (a === "back") return obGo(-1);
-  if (a === "skip") return obFinish(true);
-  if (a === "guard") { ob.guard = !ob.guard; b.setAttribute("aria-pressed", ob.guard); b.classList.toggle("on", ob.guard); haptic("tap"); return obFoot(); }
-  if (a === "gymfind") { if (moGylGo) return; moGylGo = true; b.textContent = "…"; const sv = gyms().filter(g => (g.pts || []).length); moGylBusy = sv.length; ob.gymList = null; b.closest(".obrow").parentElement.querySelector(".mo-gyl")?.remove();
-    if (sv.length) { b.closest(".obrow").insertAdjacentHTML("afterend", moGyl()); const t = b.closest(".obrow").querySelector("span"); if (t) t.textContent = "Looking for your saved gyms near you."; }   // RW97: grey rows while the phone looks
-    getPos().then(pos => { moGylBusy = 0; moGylGo = false; if (!ob) return; ob.gym = $("obGym") ? $("obGym").value : ob.gym || ""; ob.gymPos = pos;
-      ob.gymList = pos && sv.length ? sv.map(g => ({ n: g.name, d: Math.min(...g.pts.map(p => distM(p, pos))) })).sort((x, y) => x.d - y.d) : null;
-      if (ob.gymList && !ob.gym.trim() && ob.gymList[0].d <= GYM_R) ob.gym = ob.gymList[0].n;   // the nearest one is picked when the box is empty and you are at it
-      obShow(true); if (ob.gymList && !reduceMotion) document.querySelectorAll("#onboard .mo-gyl .obopt").forEach((r, k) => r.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: k * 160, easing: "ease-out", fill: "backwards" })); }); return; }
-  if (a === "gympick") { ob.gym = (ob.gymList || [])[+b.dataset.v]?.n || ob.gym; const i = $("obGym"); if (i) i.value = ob.gym; b.parentElement.querySelectorAll(".obopt").forEach(o => o.classList.toggle("on", o === b)); haptic("tap"); return; }
-  if (a === "install" && obInstall) { obInstall.prompt(); obInstall.userChoice.then(c => c && c.outcome === "accepted" ? moInsDrop() : 0).finally(() => { obInstall = null; obShow(true); }); return; }
-  if (b.closest("[data-obg]")) {
-    ob.gender = b.dataset.v; haptic("tap");
-    if (["male", "female"].includes(ob.gender)) { ob.std = ob.gender === "male" ? "m" : "f"; const gf = $("obGfig"); if (gf) { gf.innerHTML = obFig(ob.gender); gf.classList.remove("swap"); void gf.offsetWidth; gf.classList.add("swap"); } b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); setTimeout(() => ob && OB[ob.step] === "gender" && obGo(1), 280); return; }
-    ob.std = ""; return obShow(true);
-  }
-  // one-tap pages: pick, show it, move on (the same pick moves on too, so Back never leaves anyone stuck)
-  const one = [["obexp", "exp"], ["obact", "act"], ["obfocus", "focus"], ["obstart", "start"]].find(([a]) => b.closest(`[data-${a}]`));
-  if (one) { const [, key] = one, at = ob.step; ob[key] = b.dataset.v; haptic("tap");
-    if (key === "focus" && b.dataset.v !== "own") ob.prio = (OB_FOCUS.find(f => f[0] === b.dataset.v) || [])[3].slice();
-    b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); obHop(b.parentElement); setTimeout(() => ob && ob.step === at && obGo(1), key === "exp" && !reduceMotion ? 520 : 280); return; }
-  const syncDays = () => { const n = ob.wdays.length; ob.days = n; $("onboard").querySelectorAll("[data-obn=days] button").forEach(q => q.classList.toggle("on", +q.dataset.v === n));
-    $("onboard").querySelectorAll("[data-obwd] button").forEach(q => { const on = ob.wdays.includes(+q.dataset.v); q.classList.toggle("on", on); q.setAttribute("aria-pressed", String(on)); });
-    const ss = $("obSched"); if (ss) ss.innerHTML = obSchedTxt(); ob.start = ""; obFoot(); };
-  if (b.closest("[data-obwd]")) { const d = +b.dataset.v, k = ob.wdays.indexOf(d); k >= 0 ? ob.wdays.splice(k, 1) : ob.wdays.push(d); ob.wdays.sort((x, y) => x - y); haptic("tap"); return syncDays(); }
-  const nb = b.closest("[data-obn]"); if (nb) { haptic("tap");
-    if (nb.dataset.obn === "days") { ob.wdays = (SPLIT_DAYS[+b.dataset.v] || []).slice(); pop(); return syncDays(); }
-    ob[nb.dataset.obn] = +b.dataset.v; nb.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); const ss = $("obSched"); if (ss) ss.innerHTML = obSchedTxt(); obFoot(); return; }
-  if (b.closest("[data-obwear]")) { ob.wear = b.dataset.v; haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => { q.classList.toggle("on", q === b); q.setAttribute("aria-pressed", String(q === b)); }); pop();
-    const o = $("obWearO"), t = $("obWearTip"); if (o) o.classList.toggle("hide", ob.wear !== "Other"); if (t) { t.innerHTML = "<b>Tip</b>" + esc(obWearTip(ob.wear, ob.wearOther)); t.classList.remove("hide"); }
-    if (ob.wear === "Other" && o && !DSK) o.focus(); obFoot(); return; }
-  if (b.dataset.split) { ob.split = b.dataset.split; haptic("tap"); $("onboard").querySelectorAll(".obsplit").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); return; }
-  if (b.closest("[data-obstd]")) { ob.std = b.dataset.v; haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); obFoot(); setTimeout(() => ob && OB[ob.step] === "gender" && obGo(1), 280); return; }
-  const u = b.closest("[data-obu]"); if (u) { if (ob[u.dataset.obu] === b.dataset.v) return; const was = u.dataset.obu === "wu" && $("obRead")?.textContent; ob[u.dataset.obu] = b.dataset.v; haptic("tap"); obShow(true); if (was) moUnits($("obRead"), was); return; }
-  if (b.dataset.sty) {   // pick 1 or 2: a third pick replaces the older one
-    delete ob.styAuto;
-    const k = b.dataset.sty, n = ob.styles.indexOf(k); if (n >= 0) { if (ob.styles.length > 1) ob.styles.splice(n, 1); } else { if (ob.styles.length >= 2) ob.styles.shift(); ob.styles.push(k); } haptic("tap");
-    $("onboard").querySelectorAll(".obsty").forEach(q => { const j = ob.styles.indexOf(q.dataset.sty); q.classList.toggle("on", j >= 0); q.setAttribute("aria-pressed", String(j >= 0)); q.querySelector("em").textContent = j === 0 ? "Main" : j === 1 ? "Second" : ""; });
-    if (n < 0) pop(); obFoot(); return;
-  }
-  if (b.closest("[data-obcd]")) { ob.cardio = b.dataset.v === "1"; haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); pop(); obFoot(); return; }
-  if (b.dataset.goal) {
-    const g = b.dataset.goal, n = ob.goals.indexOf(g); n >= 0 ? ob.goals.splice(n, 1) : ob.goals.push(g); haptic("tap");
-    $("onboard").querySelectorAll(".obgoal").forEach(q => { const k = ob.goals.indexOf(q.dataset.goal); q.classList.toggle("on", k >= 0); q.setAttribute("aria-pressed", String(k >= 0)); q.querySelector("em").textContent = k >= 0 ? k + 1 : ""; });
-    obGstackFx(b, g, n < 0);
-    if (n < 0) pop(); obFoot(); return;
-  }
-  if (b.dataset.obsw) { const k = b.dataset.obsw, on = settings[k] === false; settings[k] = on; saveSettings(); b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); if (on) haptic("tap"); if (k === "sound" && on) { audioInit(); beep(); } return; }
-  if (b.closest("[data-obtheme]")) { settings.theme = b.dataset.v; saveSettings(); themeFx(b, applyTheme); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b)); return; }
-  if (b.dataset.obthemes) { obThemeSheet(true); return; }
-  if (b.dataset.obthx) { obThemeSheet(false); return; }
-  if (b.dataset.obskin) { ob.skin = settings.skin = b.dataset.obskin; saveSettings(); applyTheme(); haptic("tap"); b.parentElement.querySelectorAll("button").forEach(q => q.classList.toggle("on", q === b));
-    const sw = document.querySelector(".obthsw"); if (sw) sw.className = "obthsw th-" + ob.skin; if (b.closest(".obthsheet")) setTimeout(() => obThemeSheet(false), 380); if ($("obSkinN")) $("obSkinN").textContent = (SKINS[ob.skin] || [""])[0]; pop(); return; }
-  if (b.dataset.jump) { ob.dir = -1; ob.step = OB.indexOf(b.dataset.jump); haptic("tap"); obShow(); return; }
+  obApi.obClick(b);
 }, true);
 
 /* ================= STRENGTH SCORE (replaces the heatmap) =================
@@ -10556,6 +10109,7 @@ async function boot() {
   if (!token() && !D) { showSignIn(err ? "Please sign in again." : undefined); if (err && !err.silent && Date.now() - err.t < 60000) moSignNo(); return; }
   if (fresh && !D && !reduceMotion) { showSignIn(); const b = document.querySelector("[data-act=signin]"); if (b) { b.disabled = true; b.classList.add("mo-in"); moSay(b, "Signed in"); await new Promise(r => setTimeout(r, 800)); } }   // SI1: the tick, then on
   if (!settings.sheetId || settings.sheetReady === false) { if (!token()) return showSignIn(); return showSheetSetup(); }
+  if (!ls.get("gl.onboarded")) await obApiLoad();
   $("tabs").hidden = false;
   digest(); go(); restRestore();
   if (!ls.get("gl.onboarded")) showOnboarding(); else ageGate();
@@ -11513,6 +11067,13 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-act=invk
   const b = ev.target.closest("[data-act=frinvite],[data-act=frshout]"); if (!b) return; ev.stopImmediatePropagation();
   frLoad().then(() => frApi && (b.dataset.act === "frinvite" ? frApi.inviteOpen() : frApi.shoutOpen())); });
 const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
+/* AF46/47/170/171/173 year recap (recap.js, loaded the first time Progress Overview opens): a card at the top from 1 Dec to 15 Jan, a strip at the bottom after that */
+let recApi = null;
+const recLoad = () => recLoad.p || (recLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "recap.js?v=" + (CFG.version || "");
+  s.onload = () => { if (lazyStale(window.GN_RECAP_V)) { recLoad.p = null; s.remove(); return res(); } try { recApi = window.GN_RECAP({ get D() { return D; }, get reduceMotion() { return reduceMotion; }, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
+    records, rowGym, gyms, u18, hasWearable, badges, ls, fmtKg, fmtL, today0, isoDay, exInfo, sessMins, dval, rarityCol, RARITY_N, render, tapWord }); if (route === "progress" && (progSubs().some(x => x[0] === subRoute) ? subRoute : progSubs()[0][0]) === "overview") render(); } catch (e) { console.error(e); } res(); };
+  s.onerror = () => { recLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
+const recEntry = k => recApi ? recApi.entry(k) : (recLoad(), "");
 function ttAfter() { if (!ttApi && ls.get("gl.ttT")) ttLoad();   // a round timer that was running when the app closed opens again (tt.js: timerBack)
   if (route === "plan" && ((settings.styles || []).some(s => /iron|grind/.test(s)) || hasGoal("sport") || hasGoal("mobility"))) return ttApi ? ttApi.planWeek() : void ttLoad();
   if (route !== "train" || settings.trMode !== "body" || !trInPlan() || !$("view")) return; if (!ttApi) return void ttLoad();

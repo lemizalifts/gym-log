@@ -30,7 +30,7 @@ const startAt = d => D => { D.targets.find(r => String(r[0]).startsWith("Week 1 
 
   // 3. New York, start-date picker on 25 Oct 2027 (clocks go back on 7 Nov 2027): every day is offered once
   h = await open({ tz: "America/New_York", now: "2027-10-25T14:00:00Z" });
-  const r3 = JSON.parse(await h.ev(`JSON.stringify((() => { const o = ob; ob = { wdays: [6] }; const ds = obStarts().map(isoDay); ob = o; return ds; })())`));
+  const r3 = JSON.parse(await h.ob(`JSON.stringify((() => { const o = ob; ob = { wdays: [6] }; const ds = obStarts().map(isoDay); ob = o; return ds; })())`));
   check("start dates on Sundays across the clock change are all Sundays, each once", r3.length >= 3 && r3.every(d => new Date(d + "T12:00:00").getDay() === 0) && new Set(r3).size === r3.length, r3);
   await h.browser.close();
 })();
