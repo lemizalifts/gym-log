@@ -3,7 +3,7 @@ const CACHE = "gymnut-v375";
 const SHELL = ["./", "./index.html", "./app.css", "./desktop.css", "./app.js", "./body.js", "./exercises.js", "./standards.js", "./rules.js", "./comp.js", "./gem.js", "./pfx.js", "./facts.js", "./obpc.js", "./prog.js", "./tt.js", "./fr.js", "./config.js", "./patch-notes.json", "./guides.json", "./evb.json", "./icons/body-type.svg", "./manifest.webmanifest",
   "./icons/apple-touch-icon.png", "./icons/favicon-32.png", "./icons/mark.svg", "./icons/body-solid.svg", "./icons/lockup.svg", "./icons/icon-192.png", "./fonts/barlow-condensed-latin-600-normal.woff2",
   "./fonts/barlow-condensed-latin-700-normal.woff2", "./fonts/inter-latin-400-normal.woff2",
-  "./fonts/inter-latin-500-normal.woff2", "./fonts/inter-latin-600-normal.woff2", "./fonts/dela-gothic-one-latin-400-normal.woff2", "./fonts/space-mono-latin-700-normal.woff2", "./vendor/fflate.min.js", "./import.js", "./setup.js", "./recap.js", "./sess.js", "./coach-gym.js", "./plan-tools.js"];
+  "./fonts/inter-latin-500-normal.woff2", "./fonts/inter-latin-600-normal.woff2", "./fonts/dela-gothic-one-latin-400-normal.woff2", "./fonts/space-mono-latin-700-normal.woff2", "./vendor/fflate.min.js", "./import.js", "./setup.js", "./recap.js", "./sess.js", "./coach-gym.js", "./plan-tools.js", "./extras.js"];
 // install checks each file like a normal fetch (ours, below): a new version installed on a Wi-Fi login page fails and the
 // working version stays, instead of a copy made of login pages.
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => fetch(new Request(u, { cache: "reload" }))
@@ -41,3 +41,13 @@ self.addEventListener("fetch", e => {
     net.then(r => { slowUntil = 0; if (!over) { over = true; clearTimeout(t); done(r); } }, () => { if (!over) { over = true; clearTimeout(t); done(fromCache(e.request)); } });
   }));
 });
+// AF6 (extras.js): the app sends the rest timer's end time when it goes into the background and {at: 0} when it is back.
+// The worker shows "Rest done" at that time unless it was called off. A browser may stop an idle worker after a few
+// minutes, so a very long rest can end with no alert; the timer on Train still shows it.
+let restT = 0, restDone = null;
+self.addEventListener("message", e => { const d = e.data || {}; if (d.t !== "rest") return; clearTimeout(restT); if (restDone) { restDone(); restDone = null; }
+  const ms = d.at - Date.now(); if (!d.at || !(ms > 0) || ms > 15 * 60000) return;
+  e.waitUntil(new Promise(done => { restDone = done; restT = setTimeout(() => { restDone = null; self.registration.showNotification("Rest done", { body: String(d.body || "Time for your next set."), tag: "gn-rest", renotify: true, icon: "icons/icon-192.png", vibrate: [200, 100, 200] }).then(done, done); }, ms); }));
+});
+self.addEventListener("notificationclick", e => { e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => cs.length ? cs[0].focus() : self.clients.openWindow("./#train"))); });
