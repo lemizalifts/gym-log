@@ -40,7 +40,7 @@ const amrap = cap => `ttApi.timerOpen({ fmt: "amrap", cap: ${cap}, st: [{ id: "s
   await p.clock.setSystemTime(new Date((await h.ev('Date.now()')) - 3600000)); await p.clock.runFor(500);
   const big = await tx(h, '#tttimer [data-big]');
   check('B4 the clock set back 1 hour: the AMRAP still shows under 10 minutes left', /^\d:\d\d$/.test(big) && +big.split(':')[0] < 10, big);
-  await click(h, '[data-tt=pause]'); await p.clock.runFor(3 * 3600 * 1000); await click(h, '[data-tt=pause]'); await p.clock.runFor(2000);
+  await click(h, '[data-tt=pause]'); await p.clock.fastForward(3 * 3600 * 1000); await click(h, '[data-tt=pause]'); await p.clock.runFor(2000);
   // B6 + B7: a 3-hour pause is not training time; bad AMRAP results are refused
   await click(h, '[data-tt=tend]'); await p.waitForTimeout(100);
   for (const [rr, rx] of [['-5', '0'], ['3', '150'], ['lots', '0']]) {
