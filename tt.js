@@ -7,7 +7,7 @@
    Storage: settings.ttBody, settings.ttIron, settings.ttGrind (small, synced to the "App settings" tab). Runs and
    conditioning sessions are rows of the Cardio tab, with the extra fields as JSON in column K ("More"). */
 "use strict";
-window.GN_TT_V = "1.285.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_TT_V = "1.295.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_TT = A => {
   const { $, esc, num, settings, dayMs, today0, isoDay, fmtDate } = A;
   const S = () => settings, save = () => A.saveSettings(), D = () => A.D(), go = () => A.render();
@@ -425,9 +425,9 @@ window.GN_TT = A => {
   let T = null;   // the running timer
   function wake(on) { try { if (on && navigator.wakeLock) navigator.wakeLock.request("screen").then(l => { if (T) T.lock = l; }, () => {}); else if (T && T.lock) T.lock.release(); } catch (e) {} }
   // The running timer is kept on the phone, so a reload, a closed app or a phone that drops the app in the background goes on
-  // where it was, with the time it was away counted (hunt 22 Dec, U7 T44). Hold timers fill an input on the page, so they are not kept.
+  // where it was, with the time it was away counted (hunt 22 Dec, U7 T44). Hold timers fill an input on the page, and Cardio tools timers (o.done) hand their result to a form, so they are not kept.
   const KEEP = "gl.ttT";
-  const keep = () => { if (T && !T.o.hold) { T.sv = Date.now(); const { iv, lock, ...k } = T; A.ls.set(KEEP, k); } };   // A.ls: practice mode keeps it in memory only
+  const keep = () => { if (T && !T.o.hold && !T.o.done) { T.sv = Date.now(); const { iv, lock, ...k } = T; A.ls.set(KEEP, k); } };   // A.ls: practice mode keeps it in memory only
   const unkeep = () => A.ls.del(KEEP);
   function timerEl() { let el = $("tttimer"); if (!el) { el = document.createElement("div"); el.id = "tttimer"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Round timer"); document.body.append(el); }
     el.style.setProperty("--tc", T.tc); el.hidden = false; return el; }
@@ -488,6 +488,7 @@ window.GN_TT = A => {
     if (s.fmt === "emom") res = { plan: s.rounds, done: doneMain.length };
     if (s.fmt === "amrap") res = { plan: 0, rounds: T.plus };
     if (["ft", "lad", "chip"].includes(s.fmt)) { if (T.o.endMain && !T.fin) T.capHit = true; res = T.capHit ? { cap: true } : { time: Math.round(T.fin || T.work) }; }   // ended early: rounds and reps, never a finish time
+    if (T.o.done) { const t = T; t.res = res; tClose(); t.o.done(t); return; }   // AF123: the Cardio tools builder (cardio-tools.js) shows its own result form
     T.res = res; tResult();
   }
   function tResult() {
@@ -886,6 +887,7 @@ window.GN_TT = A => {
 .tt-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}.tt-list li{display:flex;flex-direction:column;gap:2px}.tt-list span{font-size:13px;color:var(--mut)}
 .tt-bars{--cc:var(--tc)}.tt-bars.w12{grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}.tt-h3{font-size:14px;margin:14px 0 4px}.tt-big{font-size:32px;font-weight:700;margin:6px 0}.tt-big small{font-size:14px;font-weight:500}.tt-bars span.best i{outline:2px solid var(--tc,var(--acc))}
 #tttimer{position:fixed;inset:0;z-index:300;background:var(--bg);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));overflow:auto}
+#tttimer[hidden]{display:none}
 #tttimer[data-k=work],#tttimer[data-k=amrap],#tttimer[data-k=ft],#tttimer[data-k=lad],#tttimer[data-k=chip]{background:color-mix(in srgb,var(--tc,var(--acc)) 26%,var(--bg))}
 .tt-tm{width:100%;max-width:520px;display:flex;flex-direction:column;gap:10px;text-align:center}.tt-tm .tt-big{font-size:clamp(64px,26vw,140px);line-height:1;margin:0}
 .tt-tl{font-size:18px;font-weight:600}.tt-st{font-size:22px;font-weight:600;overflow-wrap:anywhere}.tt-st small{display:block;font-size:15px;font-weight:500}.tt-nx,.tt-sub{font-size:15px;color:var(--mut)}
@@ -893,5 +895,5 @@ window.GN_TT = A => {
 html.dsk .tt-wk{gap:8px}html.dsk .tt-d{font-size:12px;padding:10px 4px}`;
   document.head.append(css);
   timerBack();
-  return { train, planWeek, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose };
+  return { train, planWeek, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose, addRow };
 };

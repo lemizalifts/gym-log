@@ -43,7 +43,7 @@ const REPO = path.resolve(__dirname, "..", "..", "..");
   check("first session ever: no 'No new bests' line", !/No new bests|above your best/.test(nut), nut.slice(0, 200));
 
   // 8a. phone setup chip shows 82.5 kg as typed
-  const ch = await h.ev(`(() => { const o = ob; ob = { step: OB.indexOf("act"), name: "Sam", age: 24, hcm: 180, hu: "cm", wkg: 82.5, wu: "kg", goals: [], wdays: [] }; const r = obChipList(); ob = o; return r.find(c => c[0] === "weight")[1]; })()`);
+  const ch = await h.ob(`(() => { const o = ob; ob = { step: OB.indexOf("act"), name: "Sam", age: 24, hcm: 180, hu: "cm", wkg: 82.5, wu: "kg", goals: [], wdays: [] }; const r = obChipList(); ob = o; return r.find(c => c[0] === "weight")[1]; })()`);
   check("setup chip shows 82.5 kg, not 83 kg", ch === "82.5 kg", ch);
 
   // 6. block builder for a user with no plan; page name in the builder

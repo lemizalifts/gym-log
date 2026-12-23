@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     outputs:
       sha: ${{ steps.st.outputs.sha }}
     steps:
@@ -31,6 +32,9 @@ jobs:
           ref: main
           fetch-depth: 200
       - id: st
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
         run: |
           set -eu
           # every lazy file has a version line (tools/stamp.js finds them the same way): a new one needs no edit here
@@ -51,8 +55,16 @@ jobs:
             git commit -q --allow-empty -m "chore(version): $v kept (set by hand) [skip ci]"
             for i in 1 2 3; do git push origin HEAD:main && break; sleep 5; git pull -q --rebase origin main; done
           else
-            kind=fix; git log --format=%s "$range" | grep -vqE '^fix' && kind=feat
+            # fix = every change since the last stamp is a fix. Titles read: each commit on main's own line, and for a
+            # batch (one merge commit that holds one merge commit per pull request, titled as that pull request) its
+            # members in place of its own title. A merge with no such members counts by its own title, so it is a feat.
+            subj=$(git log --first-parent --format='%H %P' "$range" | while read -r c p1 p2; do
+              m=""; [ -z "$p2" ] || m=$(git log --merges --format=%s "$p1..$p2" | grep -vE '^Merge (branch|pull request|remote-tracking branch|commit) ' || true)
+              if [ -n "$m" ]; then printf '%s\n' "$m"; else git log -1 --format=%s "$c"; fi; done)
+            kind=fix; printf '%s\n' "$subj" | grep -vqE '^fix' && kind=feat
             v=$(node tools/stamp.js $kind)
+            timeout 60 bash tools/test/times-auto.sh || true
+            git add tools/test/times-auto.json 2>/dev/null || true
             git add -A config.js index.html sw.js app.js $lazy patch-notes.json notes-next
             git commit -qm "chore(version): $v [skip ci]"
             for i in 1 2 3; do git push origin HEAD:main && break; sleep 5; git pull -q --rebase origin main; done
