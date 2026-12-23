@@ -1,0 +1,1 @@
+A setting changed with no signal is no longer lost if you close the app before the signal is back.
