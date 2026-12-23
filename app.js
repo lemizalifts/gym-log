@@ -1379,7 +1379,7 @@ function fitTables() {
     if (t.getBoundingClientRect().right > edge(t) + 1) { const d = document.createElement("div"); d.className = "tscroll"; t.replaceWith(d); d.append(t); } });
 }
 const fitSoon = () => { if (!fitT) fitT = requestAnimationFrame(fitTitle); if (!fitQ) fitQ = requestAnimationFrame(fitTables); };
-if ($("top")) new MutationObserver(() => { if (!fitT) fitT = requestAnimationFrame(fitTitle); }).observe($("top"), { childList: true, subtree: true, characterData: true });
+if ($("top")) new MutationObserver(fitTitle).observe($("top"), { childList: true, subtree: true, characterData: true });
 if ($("view")) new MutationObserver(() => { if (!fitQ) fitQ = requestAnimationFrame(fitTables); }).observe($("view"), { childList: true });   // app.js loads last in the body, so both exist
 addEventListener("resize", () => { document.querySelectorAll("#view .tscroll").forEach(d => d.replaceWith(d.firstElementChild)); fitSoon(); }); document.fonts?.addEventListener?.("loadingdone", fitSoon);   // a title font that loads late is wider
 
@@ -4901,7 +4901,7 @@ function viewProgress0() {
     </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [recStrip(recs, w), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [badCard(), stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
+  const pick = { overview: [recStrip(recs, w), statusCard(w), recEntry(0), strengthCard(), S.nut, S.streak, recEntry(1)], strength: (() => { const M = strengthMore(); return [badCard(), stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
   if (u18() && stTab === "compete") stTab = "lifts";   // U4: under 18, no comparison with other lifters, so no Compete tab
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:${u18() ? 3 : 4}" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ...(u18() ? [] : [["compete", "Compete"]]), ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join("");
@@ -11064,6 +11064,13 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-act=invk
   const b = ev.target.closest("[data-act=frinvite],[data-act=frshout]"); if (!b) return; ev.stopImmediatePropagation();
   frLoad().then(() => frApi && (b.dataset.act === "frinvite" ? frApi.inviteOpen() : frApi.shoutOpen())); });
 const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
+/* AF46/47/170/171/173 year recap (recap.js, loaded the first time Progress Overview opens): a card at the top from 1 Dec to 15 Jan, a strip at the bottom after that */
+let recApi = null;
+const recLoad = () => recLoad.p || (recLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "recap.js?v=" + (CFG.version || "");
+  s.onload = () => { if (lazyStale(window.GN_RECAP_V)) { recLoad.p = null; s.remove(); return res(); } try { recApi = window.GN_RECAP({ get D() { return D; }, get reduceMotion() { return reduceMotion; }, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
+    records, rowGym, gyms, u18, hasWearable, badges, ls, fmtKg, fmtL, today0, isoDay, exInfo, sessMins, dval, rarityCol, RARITY_N, render, tapWord }); if (route === "progress" && (progSubs().some(x => x[0] === subRoute) ? subRoute : progSubs()[0][0]) === "overview") render(); } catch (e) { console.error(e); } res(); };
+  s.onerror = () => { recLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
+const recEntry = k => recApi ? recApi.entry(k) : (recLoad(), "");
 function ttAfter() { if (!ttApi && ls.get("gl.ttT")) ttLoad();   // a round timer that was running when the app closed opens again (tt.js: timerBack)
   if (route === "plan" && ((settings.styles || []).some(s => /iron|grind/.test(s)) || hasGoal("sport") || hasGoal("mobility"))) return ttApi ? ttApi.planWeek() : void ttLoad();
   if (route !== "train" || settings.trMode !== "body" || !trInPlan() || !$("view")) return; if (!ttApi) return void ttLoad();
