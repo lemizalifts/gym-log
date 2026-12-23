@@ -1,4 +1,8 @@
 [
+  ["1.292.0", "2026-12-23", "Year in Iron: a year recap story on Progress with your totals, best lifts, training type, a short quiz, the best five moments of each month and goals for next year."],
+  ["1.292.0", "2026-12-23", "If the phone's clock is set back while the app is open, an older save no longer covers a newer one."],
+  ["1.292.0", "2026-12-23", "A load that you typed but did not save no longer shows as saved on the phone after you add a note or a flag."],
+  ["1.291.1", "2026-12-23", "A session you start after midnight stays on its own day."],
   ["1.290.1", "2026-12-23", "Week 1 of a new block now starts each known lift from the load of your last block."],
   ["1.290.0", "2026-12-23", "On Train, sets, reps, RIR and rest are under the exercise name, and the setup tools are under the sets, so you can start a set with less scrolling."],
   ["1.290.0", "2026-12-23", "Scale Scout now asks for 4 weigh-ins a week, and badges count only the sets in your plan."],

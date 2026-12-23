@@ -401,7 +401,7 @@ function flush() {
       const first = queue[0];
       try { if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
-      try { if (await setFresh(q0) === "later") continue; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: Date.now() }); setSent(q0); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
+      try { if (await setFresh(q0) === "later") continue; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
       catch (e) { queue.forEach(q => qChecked.delete(q));
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
           if (g !== null) { q0.grew = 1; qKeep(); } if (g && queue.includes(q0)) continue; }
@@ -979,7 +979,7 @@ const Q_TABS = { Machines: ["mach", 2, 5200], Log: ["log", 5, 700], Program: ["p
 const readPast = async (v, tab, lastCol, cap) => (v || []).length >= cap - 1 ? (await getRanges([`${tab}!A2:${lastCol}`]))[0] : v;
 function queueOnto(d, since) {
   if (CV()) return;
-  if (since != null) landed = landed.filter(l => Date.now() - l.t < 6e5);   // 10 minutes is far longer than any read
+  if (since != null) landed = landed.filter(l => performance.now() - l.t < 6e5);   // 10 minutes is far longer than any read. Not Date.now(): the phone's clock can be set back
   for (const q of since != null ? [...landed.filter(l => l.t >= since), ...queue] : queue) for (const w of q.data || []) {
     const g = /^(?:'([^']+)'|(\w+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
     const tab = g[1] || g[2], r0 = +g[4], c0 = colIdx(g[3]);
@@ -1042,7 +1042,7 @@ async function loadAll(maySkip) {
   }
   layoutP = null; await ensureGrid();
   await colAdders(); const s1 = set1Done();
-  const sent = Date.now();   // T35: writes that land after this may be missing from what the read returns
+  const sent = performance.now();   // T35: writes that land after this may be missing from what the read returns
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4"]);
   const has = rs => (rs || []).some(r => r && String(r[1] || "").trim() && String(r[26] || r[2] || "").trim()), hd = (lh || [])[0] || [];
   const machAll = await readPast(mach, "Machines", "N", 200);
@@ -1060,7 +1060,7 @@ async function loadAll(maySkip) {
   setTimeout(() => loadSettingsTab(), 0);   // BS3: settings follow the sheet too
   migCred();   // before digest, so this load already counts the new credits
   digest();
-  try { if (await syncReview()) { const t = Date.now(); [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); queueOnto(D, t); } } catch (_) {}   // next load tries again
+  try { if (await syncReview()) { const t = performance.now(); [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); queueOnto(D, t); } } catch (_) {}   // next load tries again
   ls.set("gl.cache", D);
   // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
   // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
@@ -1080,10 +1080,11 @@ let lateC = { at: 0, h: 0 };
 function lateShiftH() {
   const now = Date.now(); if (now - lateC.at < 30000) return lateC.h;
   let h = 0; const hr = new Date(now).getHours();
-  if (hr < 4) { try { const m = ls.get("gl.sess", {}); if (Object.values(m || {}).some(e => e && e.end && now - e.end < 4 * 3600000)) h = 4; } catch (e) {}
+  if (hr < 4) { try { const m = ls.get("gl.sess", {}), mid = new Date(now).setHours(0, 0, 0, 0), p = start && planFor(new Date(mid)), own = p && p.week + "|" + p.code;   // the new day's own session, started after midnight, is not a late finish
+    if (Object.entries(m || {}).some(([k, e]) => e && e.end && now - e.end < 4 * 3600000 && !(k === own && e.start >= mid))) h = 4; } catch (e) {}
     // Kyle 22 Dec 00:40 (Feedback): yesterday's check-in is complete and he has not slept yet: the day is still that day until 04:00
     if (!h) { const y = new Date(now); y.setDate(y.getDate() - 1); if (ls.get("gl.dayDone") === y.toDateString()) h = 4; } }
-  lateC = { at: now, h }; return h;
+  if (start) lateC = { at: now, h }; return h;   // before the block's start date is read, the answer is not kept
 }
 const today0 = () => { const t = new Date(Date.now() - Math.max(dayEndH(), lateShiftH()) * 3600000); t.setHours(0, 0, 0, 0); return t; };
 const dailyIndexFor = dt => Math.round((dt - start) / dayMs) + 4;              // Daily row 6 = 4 days before week 1
@@ -1301,7 +1302,7 @@ function guideAuto() {
   if (settings.sheetId && token() && !CV() && featOn("settingsSync") && setTab === undefined && !setTabFail && Date.now() - (guideWait = guideWait || Date.now()) < 15000) { clearTimeout(guideT); guideT = setTimeout(guideAuto, 1000); return; }   // the sheet's list of seen guides is not read yet: wait for it, 15 s at most
   if (setTab === true) guideUp();
   const r = guideKey(); if (!GUIDE_KEYS.includes(r) || guideSeen()[r] || guideOn || PRACTICE || !ls.get("gl.onboarded") || !D) return;
-  const ok = () => guideKey() === r && !guideOn && !PRACTICE && !guideSeen()[r] && !document.querySelector('#onboard:not([hidden]), #agegate, .sheet.on, dialog[open], [aria-modal="true"]:not(#guide)');
+  const ok = () => guideKey() === r && !guideOn && !PRACTICE && !guideSeen()[r] && !document.querySelector('#onboard:not([hidden]), #agegate, .sheet.on, dialog[open], [aria-modal="true"]:not(#guide, [hidden])');
   setTimeout(() => ok() && guideLoad().then(g => g && ok() && guideStart(r)), 700);   // checked again after a slow load
 }
 const guideVis = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
@@ -1378,7 +1379,7 @@ function fitTables() {
     if (t.getBoundingClientRect().right > edge(t) + 1) { const d = document.createElement("div"); d.className = "tscroll"; t.replaceWith(d); d.append(t); } });
 }
 const fitSoon = () => { if (!fitT) fitT = requestAnimationFrame(fitTitle); if (!fitQ) fitQ = requestAnimationFrame(fitTables); };
-if ($("top")) new MutationObserver(() => { if (!fitT) fitT = requestAnimationFrame(fitTitle); }).observe($("top"), { childList: true, subtree: true, characterData: true });
+if ($("top")) new MutationObserver(fitTitle).observe($("top"), { childList: true, subtree: true, characterData: true });
 if ($("view")) new MutationObserver(() => { if (!fitQ) fitQ = requestAnimationFrame(fitTables); }).observe($("view"), { childList: true });   // app.js loads last in the body, so both exist
 addEventListener("resize", () => { document.querySelectorAll("#view .tscroll").forEach(d => d.replaceWith(d.firstElementChild)); fitSoon(); }); document.fonts?.addEventListener?.("loadingdone", fitSoon);   // a title font that loads late is wider
 
@@ -4364,17 +4365,18 @@ async function writeLog1(x, kind) {
     : kind === "all" ? [{ range: `Log!H${x.r}:T${x.r}`, values: [[...rowVals(x), textSafe(x.flag), textSafe(x.notes)]] }, { range: `Log!AD${x.r}:AH${x.r}`, values: [setLoads(x).map(textSafe)] }, { range: `Log!AI${x.r}:AM${x.r}`, values: [x.s.map(z => z.split ? "'" + z.split : "")] }, { range: `Log!AN${x.r}:AR${x.r}`, values: [x.s.map(z => textSafe(z.part || ""))] }, { range: `Log!AS${x.r}:AV${x.r}`, values: [["'" + sideStr(x), atv, varStr(x), x.at ? "'" + x.at : ""]] }]
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   if (kind === "sets" && x.flag !== String(was.v[18] || "")) data.push({ range: `Log!S${x.r}`, values: [[textSafe(x.flag)]] });   // the flag cell only: a note typed on another device stays
-  x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
+  x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x, kind); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
   const ok = await enqueue(data, was);
   if (ok && !PRACTICE) {
-    try { const r1 = x.r, [v] = await getRanges([`Log!U${r1}:W${r1}`]); if (x.r !== r1) return ok; const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x); badgeSoon(); } catch (_) {}
+    try { const r1 = x.r, [v] = await getRanges([`Log!U${r1}:W${r1}`]); if (x.r !== r1) return ok; const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x, "flags"); badgeSoon(); } catch (_) {}
   }
   return ok;
 }
-function cacheLog(x) {
+function cacheLog(x, kind) {
   const v = D.log[x.r - 5] || (D.log[x.r - 5] = []); while (v.length < 23) v.push("");
-  [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
-  while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 48) v.push(""); v[46] = varStr(x); if (loggedSets(x)) v[45] = vrJoin(x); v[47] = x.at || "";
+  if (kind === "flags") [x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[18 + k] = val);
+  else { [x.load, ...x.s.flatMap(s => [s.reps, s.rir]), x.flag, x.notes, x.vs, v[21] || "", x.hard].forEach((val, k) => v[7 + k] = val);
+  while (v.length < 45) v.push(""); setLoads(x).forEach((val, k) => v[29 + k] = val); x.s.forEach((z, k) => { v[34 + k] = z.split || ""; v[39 + k] = z.part || ""; }); v[44] = sideStr(x); while (v.length < 48) v.push(""); v[46] = varStr(x); if (loggedSets(x)) v[45] = vrJoin(x); v[47] = x.at || ""; }
   ls.set("gl.cache", D); if (tabBC && !PRACTICE && !CV()) try { tabBC.postMessage({ sid: settings.sheetId, log: [x.r, v] }); } catch (_) {}
 }
 /* two tabs of the app (a phone browser tab and the home-screen app, or two PC tabs): a set saved in one tab was wiped when
@@ -4947,7 +4949,7 @@ function viewProgress0() {
     </details>
     <div class="rlegend">${RARITY.map((_, k) => `<span><i class="${rarityPat(k) ? "rp" : ""}" style="background:${rarityCol(k)}"></i>${RARITY_N[k]}</span>`).join("")}</div></section>`;
   S.prs = recCard();
-  const pick = { overview: [recStrip(recs, w), statusCard(w), strengthCard(), S.nut, S.streak], strength: (() => { const M = strengthMore(); return [badCard(), stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
+  const pick = { overview: [recStrip(recs, w), statusCard(w), recEntry(0), strengthCard(), S.nut, S.streak, recEntry(1)], strength: (() => { const M = strengthMore(); return [badCard(), stTag("compete", compCard()), stTag("compete", M.place), stTag("lifts", M.fore), stTag("lifts", M.plateau), stTag("lifts", M.anchors), stTag("lifts", M.vars), stTag("lifts", asymCard()), stTag("lifts", valueCard()), stTag("records", S.prs), stTag("records", M.cal), stTag("records", dexCard()), stTag("lifts", techCard()), stTag("totals", M.tot), stTag("lifts", S.exlist)]; })(), body: [S.weight, bodyCharts(tIdx), calmMode() ? "" : tapeCard(), calmMode() ? "" : photoCard(), healthCard(), S.recovery], review: [S.review, ...(progApi ? progApi.riCards(w) : [])] }[sub];
   if (u18() && stTab === "compete") stTab = "lifts";   // U4: under 18, no comparison with other lifters, so no Compete tab
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:${u18() ? 3 : 4}" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ...(u18() ? [] : [["compete", "Compete"]]), ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join("");
@@ -11113,6 +11115,13 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-act=invk
   const b = ev.target.closest("[data-act=frinvite],[data-act=frshout]"); if (!b) return; ev.stopImmediatePropagation();
   frLoad().then(() => frApi && (b.dataset.act === "frinvite" ? frApi.inviteOpen() : frApi.shoutOpen())); });
 const ttStep = x => settings.trMode === "body" && ttApi ? ttApi.rowStep(x) : "";
+/* AF46/47/170/171/173 year recap (recap.js, loaded the first time Progress Overview opens): a card at the top from 1 Dec to 15 Jan, a strip at the bottom after that */
+let recApi = null;
+const recLoad = () => recLoad.p || (recLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "recap.js?v=" + (CFG.version || "");
+  s.onload = () => { if (lazyStale(window.GN_RECAP_V)) { recLoad.p = null; s.remove(); return res(); } try { recApi = window.GN_RECAP({ get D() { return D; }, get reduceMotion() { return reduceMotion; }, $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
+    records, rowGym, gyms, u18, hasWearable, badges, ls, fmtKg, fmtL, today0, isoDay, exInfo, sessMins, dval, rarityCol, RARITY_N, render, tapWord }); if (route === "progress" && (progSubs().some(x => x[0] === subRoute) ? subRoute : progSubs()[0][0]) === "overview") render(); } catch (e) { console.error(e); } res(); };
+  s.onerror = () => { recLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
+const recEntry = k => recApi ? recApi.entry(k) : (recLoad(), "");
 function ttAfter() { if (!ttApi && ls.get("gl.ttT")) ttLoad();   // a round timer that was running when the app closed opens again (tt.js: timerBack)
   if (route === "plan" && ((settings.styles || []).some(s => /iron|grind/.test(s)) || hasGoal("sport") || hasGoal("mobility"))) return ttApi ? ttApi.planWeek() : void ttLoad();
   if (route !== "train" || settings.trMode !== "body" || !trInPlan() || !$("view")) return; if (!ttApi) return void ttLoad();
