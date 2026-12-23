@@ -18,7 +18,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: claude-build
+  # another label must not push a waiting build out of the line
+  group: claude-build${{ github.event_name == 'pull_request' && github.event.label.name != 'run-build' && format('-skip-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 jobs:
   build:
@@ -39,15 +40,16 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT" = schedule ]; then bash .github/actions/claude/night.sh || exit 0; fi
-          gh api "repos/$R/pulls?state=all&per_page=100" --jq '.[] | select(.head.ref | startswith("claude/build-")) | [.head.ref, .state] | @tsv' > /tmp/prs.tsv
           gh api "repos/$R/git/matching-refs/heads/claude/build-" --jq '.[].ref | sub("refs/heads/"; "") | select(test("^claude/build-[0-9]+$"))' > /tmp/branches.txt
+          pr() { gh api "repos/$R/pulls?state=all&head=${R%/*}:$1" --jq '.[0] | select(.) | [.head.ref, .state] | @tsv'; }
+          while read -r b; do pr "$b"; done < /tmp/branches.txt > /tmp/prs.tsv
           open=$(grep -cE '^claude/build-[0-9]+[[:space:]]open$' /tmp/prs.tsv || true)
           new=$(cut -f1 /tmp/prs.tsv | grep -vxFf - /tmp/branches.txt | wc -l || true)
           if [ $((open + new)) -ge 4 ]; then echo "$((open + new)) builds wait for a merge. Nothing new starts." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           gh api "repos/$R/issues?state=open&labels=build&creator=lemizalifts&sort=created&direction=asc&per_page=100" \
             --jq '.[] | select(.pull_request | not) | select(.user.login == "lemizalifts") | .number' > /tmp/queue.txt
           n=""; for i in $(cat /tmp/queue.txt); do
-            grep -qx "claude/build-$i" /tmp/branches.txt || cut -f1 /tmp/prs.tsv | grep -qx "claude/build-$i" || { n=$i; break; }; done
+            grep -qx "claude/build-$i" /tmp/branches.txt || [ -n "$(pr "claude/build-$i")" ] || { n=$i; break; }; done
           [ -n "$n" ] || { echo "The build queue is empty." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
           gh api "repos/$R/issues/$n" --jq '"# " + .title + "\n\n" + (.body // "")' > /tmp/item.md
           echo "Item: issue #$n" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -55,7 +57,7 @@ jobs:
           p=$(tr -d '\r' < /tmp/item.md | sed -nE 's/^Port-branch: (claude\/[a-z0-9-]+)$/\1/p' | head -1)
           if [ -n "$p" ]; then
             git fetch -q origin "refs/heads/$p"
-            git diff --binary "$(git merge-base HEAD FETCH_HEAD)" FETCH_HEAD -- . ':(exclude).github' > /tmp/port.diff
+            git diff --binary "$(git merge-base HEAD FETCH_HEAD)" FETCH_HEAD -- . ':(exclude).github' ':(exclude)notes-next' > /tmp/port.diff
             git apply --3way /tmp/port.diff > /tmp/port.log 2>&1 || true
             git reset -q
           fi
@@ -76,6 +78,7 @@ jobs:
           day_cap_usd: "16"
           month_cap_usd: "58"
           max_turns: "200"
+          minutes: "95"
           tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(ls:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*)"
           prompt: |
             Read .github/claude/nightly-brief.md (the app and its rules; its filing part does not apply), then
@@ -105,10 +108,12 @@ jobs:
           mkdir -p /tmp/handoff; [ -s /tmp/pr.md ] || printf 'NO FIX\n\nClaude stopped before it wrote a result.\n' > /tmp/pr.md
           cp /tmp/pr.md /tmp/handoff/
           g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }
+          find . -path ./node_modules -prune -o \( -name '*.rej' -o -name '*.orig' \) -type f -exec rm -f {} +
           g add -A && g diff --cached --no-renames --binary "$BASE" > /tmp/handoff/fix.patch
           g diff --cached --no-renames --name-only --diff-filter=AM "$BASE" -- tools/test/cases | grep '\.js$' > /tmp/cases.txt || true
           rm -rf /tmp/before; cp -a . /tmp/before
-          (cd /tmp/before && g checkout -q "$BASE" -- . ':(exclude)tools/test')
+          (cd /tmp/before && g checkout -q "$BASE" -- . ':(exclude)tools/test'
+           g diff --cached --no-renames --name-only --diff-filter=A -z "$BASE" -- . ':(exclude)tools/test' | xargs -0r rm -f --)
           t() { (cd "$1" && env -i PATH="$PATH" HOME="$HOME" CI=true timeout 300 node "tools/test/cases/$2" > /dev/null 2>&1) && echo pass || echo fail; }
           { echo "| Test | main | with the change |"; echo "|---|---|---|"
             while read -r f; do f=$(basename "$f"); echo "| $f | $(t /tmp/before "$f") | $(t "$PWD" "$f") |"; done < /tmp/cases.txt; } > /tmp/handoff/proof.md
@@ -119,7 +124,8 @@ jobs:
 
   push:
     needs: build
-    if: always() && needs.build.outputs.line != ''
+    # a run that cost nothing never reached Claude (an outage): the item stays in the queue
+    if: always() && needs.build.outputs.line != '' && !contains(needs.build.outputs.line, ',0.0000,')
     runs-on: ubuntu-latest
     permissions: { contents: write, issues: write }
     env: { N: "${{ needs.build.outputs.n }}", GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
@@ -131,13 +137,15 @@ jobs:
       - env: { RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" }
         run: |
           set -euo pipefail
+          # grep -c, not -q: -q stops early, git gets SIGPIPE, and pipefail turns a hit into a miss
+          d() { git -c core.quotePath=false diff --cached --no-renames "$@"; }
           cd "$GITHUB_WORKSPACE"; h=/tmp/handoff; b="claude/build-$N"; why=""
           title=$(head -1 "$h/pr.md" | tr -d '\r' | cut -c1-120)
           if grep -q 'NO FIX' <<< "$title" || [ ! -s "$h/fix.patch" ]; then why="Claude found no change that it trusts."
           elif ! git apply --index "$h/fix.patch"; then why="The patch does not apply."
-          elif git diff --cached --no-renames --name-only | grep -qE '^(\.github/|\.claude/|tools/test/README\.md$)'; then why="The change touches files that this job may not change."
-          elif git diff --cached --no-renames --diff-filter=D --name-only | grep -q '^tools/test/'; then why="The change deletes a test."
-          elif git diff --cached | grep -qE '^\+(<<<<<<<|>>>>>>>)'; then why="The change still holds a merge clash."
+          elif d --name-only | grep -cE '^(\.github/|\.claude/|tools/test/README\.md$)|\.(rej|orig)$' > /dev/null; then why="The change touches files that this job may not change."
+          elif d --diff-filter=D --name-only | grep -c '^tools/test/' > /dev/null; then why="The change deletes a test."
+          elif d | grep -cE '^\+(<<<<<<<|>>>>>>>)' > /dev/null; then why="The change still holds a merge clash."
           else
             git config user.name "claude[bot]"; git config user.email "41898282+claude[bot]@users.noreply.github.com"
             git checkout -q -b "$b"; git commit -q -m "$title" -m "Fixes #$N"; git push -q origin "HEAD:refs/heads/$b"

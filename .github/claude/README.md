@@ -11,7 +11,7 @@ Sign-in is workload identity: no API key is stored. The ids are in `.github/acti
 | 5 | Edge-case and stress scripts (`claude-nightly.yml` fuzz) | Saturday night | Sonnet 5.5 | $4 | $8 | issues labelled `fuzz` |
 | 6 | Flaky tests (`claude-nightly.yml` flaky) | Tuesday night | Sonnet 5.5 | $3 | $5 | a fix branch and pull request (Kyle merges) |
 | 12 | Deep feature test (`claude-nightly.yml` deep) | every night (label `run-deep-all` on a PR = every area once) | Sonnet 5.5 | $2 an area | $43 | issues labelled `deep-test`; 3 areas of `.github/claude/deep-areas.md` a night, in turn (about $0.35 an area) |
-| 14 | Build one owed item (`claude-build.yml`); queue = open issues by lemizalifts with the label `build` | at night, or label `run-build` on a PR; stops while 4 builds wait for a merge | Opus 5.5 | $8 | $58, at most $16 a day | branch `claude/build-<issue>` + a comment on the issue; a thread opens the pull request |
+| 14 | Build one owed item (`claude-build.yml`); queue = open issues by lemizalifts with the label `build` | at night, or label `run-build` on a PR; stops while 4 builds wait for a merge | Opus 5.5 | $8 | $58, at most $16 a UTC day (a night covers two) | branch `claude/build-<issue>` + a comment on the issue; a thread opens the pull request |
 | 8 | Live app check (`live-check.yml`) | after each deploy and nightly | none | $0 | $0 | issue labelled `live-check` |
 | 11 | Test-failure summary (`claude-ci-summary.yml`) | tests fail on a PR | Haiku 5.5 | $0.03 | $2 | a PR comment |
 
