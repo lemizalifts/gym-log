@@ -34,3 +34,5 @@ all=$(g diff --no-renames --name-only --diff-filter=AM "$BASE" "$SHA" -- tools/t
 [ "$all" -gt "$n" ] && echo "| ($((all - n)) more) | not run | not run | Only the first $n test files were run. |" >> "$OUT/redgreen.md"
 [ "$n" -eq 0 ] && echo "| (none) | | | The change adds or edits no test file. |" >> "$OUT/redgreen.md"
 echo "tests=$n red=$red notgreen=$bad"
+# the checkers' random tests (about 40 s, no cost)
+node "$(dirname "$0")/first-check-sweep.js" "$OUT" || echo "The sweep did not run." > "$OUT/sweep.md"

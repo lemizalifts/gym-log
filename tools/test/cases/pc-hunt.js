@@ -93,7 +93,7 @@ const base = { now: "2027-01-06T09:00:00", token: true, mut };
   const wide = [];
   for (const r of ["train", "progress", "progress/strength", "plan/program"]) {
     await h.page.evaluate(r => { location.hash = "#" + r; }, r); await wait(900);
-    wide.push(...(await h.page.evaluate(r => [...document.querySelectorAll("#view>*")].filter(e => e.offsetWidth > (document.querySelector("#view .card")?.offsetWidth || 640) + 2 && !/deck|dkpick|tline/.test(e.className)).map(e => r + " " + (e.id || e.className) + " " + e.offsetWidth), r)));
+    wide.push(...(await h.page.evaluate(r => [...document.querySelectorAll("#view>*")].filter(e => e.offsetWidth > (document.querySelector("#view .card:not(#exTab)")?.offsetWidth || 640) + 2 && !/deck|dkpick|tline/.test(e.className)).map(e => r + " " + (e.id || e.className) + " " + e.offsetWidth), r)));
   }
   check("8 a 1024 px window: Train, Progress and Program blocks are no wider than the cards", !wide.length, wide);
   check("no page errors", !h.errs.length, h.errs);

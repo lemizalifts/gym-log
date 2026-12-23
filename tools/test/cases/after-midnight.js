@@ -22,6 +22,10 @@ const night = async (now, name, go, want, extra = {}) => {
     night('2026-12-23T00:30:00', "Yesterday's session started late, at 00:30", prev, '2026-12-22'),
     night('2026-12-23T04:30:00', "Today's session at 04:30", '', '2026-12-23'),
   ]);
+  // a day picked by hand after a reload in that night stays: the start-up day was the day before, so dayRoll moved the pick once
+  const r = await open({ now: '2026-12-23T00:30:00', hash: '#train', token: true }); await wait(500); await first(r); await r.page.reload(); await wait(800);
+  await r.ev(prev.replace('today0()', 'new Date()')); await r.page.clock.runFor(125000); await wait(300);
+  check('after a reload, the session of the day before picked by hand stays on Train', (await state(r)).at === '2|D2', await state(r)); await r.browser.close();
   // the next session, begun at 23:40 the evening before, still counts for that evening
   const h = await open({ now: '2026-12-23T00:20:00', hash: '#train', token: true }); await wait(500);
   const own = (await state(h)).at, at = async s => { await h.ev(`(ls.set("gl.sess", ${s}), lateC = { at: 0, h: 0 }, 1)`); return (await state(h)).today; };

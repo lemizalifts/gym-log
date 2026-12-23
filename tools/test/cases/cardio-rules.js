@@ -76,7 +76,7 @@ const STALL = `(() => { const _c = coach; coach = x => Object.assign(_c(x), { st
   const nexts = await a.h.ev(`dayRows(week, day).filter(legLift).slice(1).map(cardioLegLine)`);
   check('CR2: no other leg lift gets the line, before or after the first is done', nexts.length >= 1 && nexts.every(v => v === ''), nexts.length); await a.h.browser.close();
 
-  // saving a session writes time, workload, conditions and the legs tick (columns G to J) and the header G1:J1
+  // saving a session writes time, workload, conditions and the legs tick (columns G to J) and the header G1:K1
   a = await run([], null); await a.h.page.evaluate(() => { location.hash = '#plan/cardio'; }); await a.h.page.waitForTimeout(300);
   const legsRow = () => a.h.page.evaluate(() => document.querySelector('#cdLegsRow').hidden);
   check('"Legs worked hard" is hidden until the type is Other', await legsRow());
@@ -85,7 +85,7 @@ const STALL = `(() => { const _c = coach; coach = x => Object.assign(_c(x), { st
   await a.h.page.evaluate(() => { const q = s => document.querySelector(s); q('#cdMin').value = '25'; q('#cdTime').value = '06:40'; q('#cdWork').value = '180'; q('#cdWorkU').value = 'W'; q('#cdHot').checked = true; q('#cdLegs').checked = true; q('[data-act=cdsave]').click(); }); await a.h.page.waitForTimeout(400);
   const saved = await a.h.ev(`D.cardio[D.cardio.length - 1]`), q = JSON.stringify(await a.h.ev(`ls.get("gl.queue", [])`)) + a.h.writes.join('');
   check('save: row has 10 cells: time, workload, Hot, legs', saved.length === 10 && saved[6] === '06:40' && saved[7] === '180 W' && saved[8] === 'Hot' && saved[9] === 'hard' && saved[0] === day(7), saved);
-  check('save: write goes to Cardio A:J and G1:J1', /Cardio!A\d+:J\d+/.test(q) && /Cardio!G1:J1/.test(q) && /Workload/.test(q), q.slice(0, 300));
+  check('save: write goes to Cardio A:J and G1:K1', /Cardio!A\d+:J\d+/.test(q) && /Cardio!G1:K1/.test(q) && /Workload/.test(q), q.slice(0, 300));
   const listed = await a.h.page.evaluate(() => (document.querySelector('.cditem') || {}).innerText || '');
   check('session list shows the workload and Hot', /180 W/.test(listed) && /Hot/.test(listed), listed);
   await a.h.page.evaluate(() => { [...document.querySelectorAll('[data-cd=t] button')].find(b => b.dataset.v === 'Bike').click(); const q = s => document.querySelector(s); q('#cdMin').value = '20'; q('#cdLegs').checked = true; q('[data-act=cdsave]').click(); }); await a.h.page.waitForTimeout(400);

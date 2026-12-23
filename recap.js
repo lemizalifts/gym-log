@@ -7,7 +7,7 @@
    for under-18s (ADOL: lifetime totals only); nothing counts or names sessions that did not happen; no loss words
    (lose, slip, fall behind, fail, should, must, missed). Under 18 (u18()): no body weight and no comparison with others.
    Wearable numbers only behind hasWearable(). Motion follows the app's reduced-motion setting. */
-window.GN_RECAP_V = "1.293.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_RECAP_V = "1.296.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_RECAP = G => {
 "use strict";
 const { $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,
@@ -31,7 +31,7 @@ const e1 = (w, r) => w * (1 + Math.min(r, 12) / 30);   // ranking only (Epley); 
 const FREE = ["bar", "free", "bw"], MACH = ["pin", "cable", "plate", "smith"];
 const LEGS = ["Quads", "Hamstrings", "Legs", "Glutes", "Calves"];
 const illSet = () => { const s = new Set(), il = settings.ill, add = (a, b) => { if (!a) return; for (let d = new Date(a + "T12:00:00"), e = new Date((b || isoDay(today0())) + "T12:00:00"), k = 0; d <= e && k < 400; d = new Date(d.getTime() + DAY), k++) s.add(isoDay(monday(d))); };
-  if (il) add(il.from, il.better); (settings.illLog || []).forEach(e => add(e[0], e[1])); return s; };
+  if (il) add(il.from, il.better); [...(settings.illLog || []), ...(settings.holdLog || [])].forEach(e => add(e[0], e[1])); add(settings.hold); return s; };   // weeks on Hold progress leave the run too, as on Today (app.js heldDay)
 
 /* ===== numbers for one date range [a, b) ===== */
 function stats(a, b, lite) {   // lite: totals only (the Progress card), no records()

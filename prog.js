@@ -4,10 +4,10 @@
    its own names in G: constants and functions as they are, and app.js `let` values as getters (G.D, G.rows, G.plLift ...),
    so a value app.js changes later is read fresh. Write new Progress code here only if it uses no new app.js name,
    or add that name to progLoad in app.js. */
-window.GN_PROG_V = "1.293.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PROG_V = "1.296.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PROG = G => {
 "use strict";
-const { BENCH_TNG, COMP_LV, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit } = G;
+const { BENCH_TNG, COMP_LV, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, heldDay, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit } = G;
 /* ===== D37 (Kyle 18 Dec 23:12: D30 v2 "Yes, build all 14"): 14 review cards under the Sunday review, phone and PC, from real data.
    RI1 week report, RI2 next week's loads (coach()), RI3 recovery trend (own normal = baseStat band), RI4 food week, RI5 planned
    sessions done (reason kept in settings.rvMiss; never a count of misses), RI6 pain check (log pain flags + Worst joint pain), RI7 deload check (the R7 signs, not a
@@ -34,7 +34,7 @@ const riKpi = list => `<div class="rikpi">${list.map(([a, b, c, cl]) => `<div><s
 const RI_DAYS = ["D1", "D2", "D3", "D4", "D5", "D6"];
 function riWeekStats(w) {
   const ds = RI_DAYS.filter(d => dayRows(w, d).length), wr = G.rows.filter(x => x.week === w), per = [0, 0, 0, 0, 0, 0, 0];
-  ds.forEach(d => { per[dayOff(d)] += dayRows(w, d).reduce((a, x) => a + (num(x.hard) || 0), 0); });
+  ds.forEach(d => { per[dayOff(d, w)] += dayRows(w, d).reduce((a, x) => a + (num(x.hard) || 0), 0); });
   return { n: ds.length, done: ds.filter(d => dayRows(w, d).some(loggedSets)).length, hard: wr.reduce((a, x) => a + (num(x.hard) || 0), 0), pr: wr.filter(x => loggedSets(x) && isPR(x)).length, per, bw: num(rv(w, RV.bw)) };
 }
 /* Patterns P2-P6 (Attendance and Nudges 5.2). Each must pass in the whole record and in both blocks of the guard (attGuard). */
@@ -96,16 +96,16 @@ function riCards(w) {
   // done, never a count of misses and never the word "missed". An open past day keeps its reason chips (they feed A7); "Not well" and
   // an I feel ill day leave the target, as in the weeks-on-target run. No red: an open day is a plain dashed outline.
   safe(5, () => { const why = settings.rvMiss || {}, any = G.rows.some(x => x.week >= 1 && loggedSets(x)), planned = RI_DAYS.filter(d => dayRows(w, d).length);
-    const isDone = d => dayRows(w, d).some(loggedSets), open = !any ? [] : planned.filter(d => past(dayOff(d)) && dayIs(dayOff(d)) < t0 && !isDone(d) && !isDl(w));
-    const off = d => !isDone(d) && (why[w + "|" + d] === "ill" || illDay(dayIs(dayOff(d)))), n = planned.filter(d => !off(d)).length, done = planned.filter(isDone).length;
-    const st = k => { const d = RI_DAYS.find(z => dayOff(z) === k); if (!d || !dayRows(w, d).length) return "rest"; if (isDone(d)) return "done"; return open.includes(d) ? "open" : ""; };
+    const isDone = d => dayRows(w, d).some(loggedSets), open = !any ? [] : planned.filter(d => past(dayOff(d, w)) && dayIs(dayOff(d, w)) < t0 && !isDone(d) && !isDl(w) && !heldDay(dayIs(dayOff(d, w))));
+    const off = d => !isDone(d) && (why[w + "|" + d] === "ill" || illDay(dayIs(dayOff(d, w))) || heldDay(dayIs(dayOff(d, w)))), n = planned.filter(d => !off(d)).length, done = planned.filter(isDone).length;
+    const st = k => { const d = RI_DAYS.find(z => dayOff(z, w) === k); if (!d || !dayRows(w, d).length) return "rest"; if (isDone(d)) return "done"; return open.includes(d) ? "open" : ""; };
     const strip = `<div class="riweek">${RI_WD.map((nm, k) => `<span class="${st(k)}">${nm}</span>`).join("")}</div>`;
     const head = !any ? "Your planned sessions show here once you log the first one." : `${done} of ${n} planned ${n === 1 ? "session" : "sessions"} done this week.`;
     return riCard(5, "Planned sessions", head, open.map(d => { const k = w + "|" + d, nm = String(G.sessNames[d] || d).split(" - ")[0];
-      return `<div class="rimiss"><div><b>${RI_WD[dayOff(d)]} · ${esc(nm)}</b><span>Not logged. Tap what got in the way. It is kept with this week's review.</span></div><div class="richips">${[["busy", "Busy"], ["tired", "Tired"], ["ill", "Not well"], ["travel", "Travel"], ["other", "Other"]].map(([v, l]) => `<button type="button" data-rimiss="${esc(k)}" data-v="${v}" class="${why[k] === v ? "on" : ""}" aria-pressed="${why[k] === v}">${l}</button>`).join("")}</div></div>`; }).join("") + strip); });
+      return `<div class="rimiss"><div><b>${RI_WD[dayOff(d, w)]} · ${esc(nm)}</b><span>Not logged. Tap what got in the way. It is kept with this week's review.</span></div><div class="richips">${[["busy", "Busy"], ["tired", "Tired"], ["ill", "Not well"], ["travel", "Travel"], ["other", "Other"]].map(([v, l]) => `<button type="button" data-rimiss="${esc(k)}" data-v="${v}" class="${why[k] === v ? "on" : ""}" aria-pressed="${why[k] === v}">${l}</button>`).join("")}</div></div>`; }).join("") + strip); });
   // RI6 pain check
   safe(6, () => { const hits = [], side = { l: "left", r: "right", b: "both sides" };
-    for (const d of RI_DAYS) for (const x of dayRows(w, d)) { const m = String(x.flag || "").match(/\bP(\d+)(?:@([\w-]+))?/); if (!m || +m[1] < 1) continue; const [loc, sd] = (m[2] || "").split("-"); hits.push({ v: +m[1], loc, sd, n: nice(x.plain), day: RI_WD[dayOff(d)] }); }
+    for (const d of RI_DAYS) for (const x of dayRows(w, d)) { const m = String(x.flag || "").match(/\bP(\d+)(?:@([\w-]+))?/); if (!m || +m[1] < 1) continue; const [loc, sd] = (m[2] || "").split("-"); hits.push({ v: +m[1], loc, sd, n: nice(x.plain), day: RI_WD[dayOff(d, w)] }); }
     let jp = null, jd = ""; for (let k = 0; k < 7; k++) { const v = past(k) ? num(dval(dayIs(k), "BF")) : null; if (v != null && v > 0 && (jp == null || v > jp)) { jp = v; jd = RI_WD[k]; } }
     if (!hits.length && jp == null) return riCard(6, "Pain check", "", `<p class="rif">No pain was logged this week.</p>`);
     hits.sort((a, b) => b.v - a.v); const top = hits[0], MAP = { shoulder: "Shoulders", elbow: "Triceps", wrist: "Forearms", neck: "Neck", back: "Lower back", hip: "Glutes", knee: "Quads" }, g = top && MAP[top.loc];
@@ -163,11 +163,11 @@ function riCards(w) {
   // N2 free route: a calendar file with an alarm 30 minutes before each session; the phone's own calendar reminds, the app sends
   // nothing (no push, no server). Under 18: no reminders outside the app (7.2), so no calendar file. N7: after 8 weeks on target in a
   // row or 26 weeks of training, ask once whether to keep the calendar button. Coping line: once a block (3.1).
-  safe(15, () => { if (!attOwn()) return ""; const nw = w + 1, codes = RI_DAYS.filter(d => dayRows(nw, d).length); if (!codes.length) return "";
+  safe(15, () => { if (!attOwn()) return ""; const nw = w + 1, codes = RI_DAYS.filter(d => dayRows(nw, d).length).sort((x, y) => dayOff(x, nw) - dayOff(y, nw)); if (!codes.length) return "";
     const P = settings.attPlan || {}, cur = P[nw] || {}, prev = P[w] || {}, gy = gyms(), p2 = attP2(attGuard()), blk = ((settings.lastBlock || {}).n || 0) + 1, cope = (settings.attCope || {})[blk];
     const st = runOff() ? {} : streaks(), a = settings.att, age = a && a.s.indexOf("1") >= 0 ? (a.s.length - a.s.indexOf("1")) / 7 : 0, ask = settings.attKeep == null && (st.weeks >= 8 || age >= 26);
     const rowsH = codes.map(d => { const v = cur[d] || {}, nm = String(G.sessNames[d] || d).split(" - ")[0];
-      return `<div class="attrow"><b>${RI_WD[dayOff(d)]} · ${esc(nm)}</b><input type="time" data-attt="${nw}|${d}" value="${esc(v.t || "")}" aria-label="Start time for ${RI_WD[dayOff(d)]}">${gy.length > 1 ? `<select data-attg="${nw}|${d}" aria-label="Gym for ${RI_WD[dayOff(d)]}"><option value="">Gym</option>${gy.map(g => `<option value="${esc(g.id)}"${v.g === g.id ? " selected" : ""}>${esc(g.name)}</option>`).join("")}</select>` : ""}</div>`; }).join("");
+      return `<div class="attrow"><b>${RI_WD[dayOff(d, nw)]} · ${esc(nm)}</b><input type="time" data-attt="${nw}|${d}" value="${esc(v.t || "")}" aria-label="Start time for ${RI_WD[dayOff(d, nw)]}">${gy.length > 1 ? `<select data-attg="${nw}|${d}" aria-label="Gym for ${RI_WD[dayOff(d, nw)]}"><option value="">Gym</option>${gy.map(g => `<option value="${esc(g.id)}"${v.g === g.id ? " selected" : ""}>${esc(g.name)}</option>`).join("")}</select>` : ""}</div>`; }).join("");
     const cal = u18() || settings.attKeep === false ? "" : `<button type="button" class="btn alt" data-act="attics" data-w="${nw}"${codes.some(d => (cur[d] || {}).t) ? "" : " disabled"}>Add to my calendar</button><p class="rif">Your phone's calendar reminds you 30 minutes before each session. Gym Nut sends nothing.</p>`;
     return riCard(15, "Plan next week", `When and where for each session in week ${nw}. A session counts whenever you do it.`, `<div class="attplan">${rowsH}</div>
       <div class="attbtns">${Object.keys(prev).length ? `<button type="button" class="linkbtn" data-act="attsame" data-w="${nw}">Same as week ${w}</button>` : ""}${p2 && codes.some(d => !(cur[d] || {}).t) ? `<button type="button" class="linkbtn" data-act="attp2" data-w="${nw}" data-v="${p2.a}">Use ${p2.a} for all</button>` : ""}</div>
@@ -199,10 +199,10 @@ function attAct(act, ds) { if (attTap[0] === act && Date.now() - attTap[1] < 450
   if (act === "attkeep") settings.attKeep = ds.v === "1";
   if (act === "attcope") { const c = settings.attCope = Object.assign({}, settings.attCope); if (c[ds.v]) delete c[ds.v]; else c[ds.v] = 1; }
   if (act === "attics" && !u18()) { const e = v => String(v).replace(/[\\;,]/g, m => "\\" + m).replace(/\r\n|\r|\n/g, "\\n"), L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Gym Nut//EN"], stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
-    for (const [d, v] of Object.entries(P[w] || {})) { if (!v || !/^\d\d:\d\d$/.test(v.t || "") || !dayRows(w, d).length) continue; const st = isoDay(dateForIndex(riI0(w) + dayOff(d))).replace(/-/g, "") + "T" + v.t.replace(":", "") + "00", nm = String(G.sessNames[d] || d).split(" - ")[0], g = gyms().find(x => x.id === v.g);
+    for (const [d, v] of Object.entries(P[w] || {})) { if (!v || !/^\d\d:\d\d$/.test(v.t || "") || !dayRows(w, d).length) continue; const st = isoDay(dateForIndex(riI0(w) + dayOff(d, w))).replace(/-/g, "") + "T" + v.t.replace(":", "") + "00", nm = String(G.sessNames[d] || d).split(" - ")[0], g = gyms().find(x => x.id === v.g);
       L.push("BEGIN:VEVENT", "UID:gn-" + w + "-" + d + "-" + st + "@gymnut", "DTSTAMP:" + stamp, "DTSTART:" + st, "DURATION:PT1H", "SUMMARY:" + e("Gym Nut: " + nm), ...(g ? ["LOCATION:" + e(g.name)] : []), "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + e(nm + " in 30 minutes. 25 minutes counts."), "TRIGGER:-PT30M", "END:VALARM", "END:VEVENT"); }
     L.push("END:VCALENDAR"); const f = document.createElement("a"); f.href = URL.createObjectURL(new Blob([L.join("\r\n") + "\r\n"], { type: "text/calendar" })); f.download = "gym-nut-week-" + w + ".ics"; document.body.append(f); f.click(); f.remove(); return; }
-  saveSettings(); render(); }
+  saveSettings(); render(); attTap[1] = Date.now(); }   // the double-tap time starts after the redraw, which can take longer than 450 ms on a slow phone
 const rvExtra = () => { const gs = settings.goals || []; return RV_MF.filter(m => rvOk(m[0]) && (!m[5] || m[5].some(g => gs.includes(g)))).map(m => "mf:" + m[0]); };
 const MO_CROWN = `<svg class="mo-crown" viewBox="0 0 24 16" aria-hidden="true"><path d="M3 13 L2 4 L8 8 L12 2 L16 8 L22 4 L21 13 Z M3 15.5 H21"/></svg>`;
 // PS9: the week up to this one with the most hard sets (the Week report's number); none until two weeks have hard sets
@@ -374,5 +374,91 @@ function plTrend(o, goal, nowWk, meetWk, F) {
   s += p.map((q, i) => `<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${i === p.length - 1 ? 4.5 : 3}" fill="${i === p.length - 1 ? "var(--red)" : "var(--card)"}" stroke="var(--ink)" stroke-width="2"/>`).join("");
   return s + `<text x="${L}" y="${H - 4}">${p.length} wk logged</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${plMeet() ? "MEET" : "+" + (meetWk - nowWk) + " WK"}</text></svg>`;
 }
-return { riCards, plView, attAct };
+/* ===== AF build batch 1 (Kyle's yes marks on the 200-features page; thread "Resume buildable roadmap items", 22 Dec):
+   cards for Progress › Strength. AF39 this year's bests + AF202 fresh start for bests (Records), AF56 effort trend (Lifts),
+   AF58 sets per muscle per month, AF43 push and pull sets, AF44 block against block (Totals). stCards() returns [tab, html]. */
+const { vrows, sLoad, trueLoad, keyOf, vk, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal } = G;
+const stMon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const stDd = i => { const d = dateForIndex(i); return d.getDate() + " " + stMon[d.getMonth()] + (d.getFullYear() !== today0().getFullYear() ? " " + d.getFullYear() : ""); };
+const stAll = () => [...G.hrows.map(y => G.saneRow(y)), ...G.rows].filter(y => y && y.s && loggedSets(y));   // real rows: one per exercise row, earlier blocks first
+const stHard = y => { const v = num(y.hard); return y.hard !== "" && v != null ? v : hardLocal(y); };
+let stCr = new Map();   // one look-up per lift per draw: the lists hold about 1,000 names (PR 434 made Progress fast)
+const stCred = n => { if (!stCr.has(n)) stCr.set(n, (libList().find(e => e.name === n) || catList().find(e => e.name === n) || catOf(n) || {}).cred || []); return stCr.get(n); };
+// best set of a row by estimated max; an assisted lift counts less help as more and a bodyweight lift counts the body (capOf's rules); a pin or step machine ranks by its own number
+const stUp = (e, r, a) => e > a.e || (e === a.e && r > a.r);   // the same estimate: more reps wins
+const stTop = y => { const K = G.assistK(y), B = !K && G.bwLift(y) ? bwAt(dIndexOf(y)) || 0 : 0; return y.s.reduce((a, z) => { if (z.reps === "" || !(+z.reps >= 1)) return a; const w = sLoad(y, z); if (w == null) return a;
+  const e = (K ? Math.max(0.5, K - w) : (trueLoad(y, w) ?? w) + B) * (1 + Math.min(B ? 30 : 12, +z.reps) / 30); return !a || stUp(e, +z.reps, a) ? { w, r: +z.reps, e } : a; }, null); };
+// AF39 + AF202: best set ever and best set this year, per lift (and variant); the bests-from date starts new bests
+function yearBest() {
+  const yr = today0().getFullYear(), bf = settings.bestFrom, by = new Map();
+  for (const y of vrows()) { if (!loggedSets(y) || num(y.load) == null) continue; const t = stTop(y); if (!t) continue;
+    const k = keyOf(y) + "|" + vk(y), i = dIndexOf(y), o = by.get(k) || { y, n: 0, all: null, yr: null }; o.n++;
+    if (!o.all || stUp(t.e, t.r, o.all)) o.all = Object.assign({ i }, t);
+    if (dateForIndex(i).getFullYear() === yr && (!o.yr || stUp(t.e, t.r, o.yr))) o.yr = Object.assign({ i }, t);
+    by.set(k, o); }
+  const L = [...by.values()].filter(o => o.yr).sort((a, b) => b.n - a.n), st = (t, o) => `<span style="white-space:nowrap">${esc(G.fmtL(G.mk(o.y), t.w))} × ${t.r}</span><br><span class="sub">${stDd(t.i)}</span>`;
+  const row = o => `<tr><td>${esc(nice(keyOf(o.y)))}${vk(o.y) ? ` <span class="sub">${esc(vk(o.y))}</span>` : ""}</td> <td>${st(o.yr, o)}</td> <td>${o.all.e > o.yr.e * 1.005 ? st(o.all, o) : `<b>This year</b>`}</td> </tr>`;
+  const head = `<tr><th>Lift</th> <th>Best in ${yr}</th> <th>Best ever</th> </tr>`;
+  return `<section class="card stybest"><h2>This year's bests</h2><p class="sub">Your best set of each lift in ${yr}, next to your best ever. Best = the set with the highest estimated max.</p>
+    ${L.length ? `<table class="t">${head}${L.slice(0, 8).map(row).join("")}</table>${L.length > 8 ? `<details class="more"><summary>${L.length - 8} more lifts</summary><table class="t">${head}${L.slice(8).map(row).join("")}</table></details>` : ""}` : `<p class="sub">Nothing logged in ${yr} yet.</p>`}
+    <div class="grp"><b>Start new bests</b><p class="sub">${bf ? `New bests count from ${stDd(G.dailyIndexFor(new Date(bf + "T00:00:00")))}. Sets before that date stay in your history, and they do not count when the app looks for a new best.` : "After a long break or a move to a new gym, new bests can count from today. Your old bests stay in your history."}</p>
+    <button type="button" class="btn alt" data-act="bestfrom" data-v="${bf ? "" : isoDay(today0())}">${bf ? "Count all bests again" : "Start new bests from today"}</button></div></section>`;
+}
+// AF56: average reps in reserve you typed per lift per week, the last 4 weeks of this block with a typed value (G.rows: this block only)
+function effort() {
+  const by = {}; for (const y of G.rows.filter(loggedSets)) { for (const z of y.s) { if (z.reps === "" || z.rir === "" || String(z.v || "").trim() === "str") continue; const v = num(z.rir); if (v == null || v < 0 || v > 10) continue;
+    const o = by[y.plain] = by[y.plain] || {}, w = o[y.week] = o[y.week] || [0, 0]; w[0] += v; w[1]++; } }
+  const wks = [...new Set(Object.values(by).flatMap(o => Object.keys(o).map(Number)))].sort((a, b) => a - b).slice(-4);
+  const L = Object.entries(by).map(([n, o]) => ({ n, o, c: wks.reduce((a, w) => a + (o[w] ? o[w][1] : 0), 0) })).filter(x => x.c && wks.filter(w => x.o[w]).length >= 2).sort((a, b) => b.c - a.c).slice(0, 8);
+  if (!L.length || wks.length < 2) return `<section class="card steff"><h2>How close to failure</h2><p class="sub">Shows once a lift has reps in reserve (RIR) typed in 2 different weeks.</p></section>`;
+  const wl = w => w === 0 ? "Intro" : "Wk " + w;
+  return `<section class="card steff"><h2>How close to failure</h2><p class="sub">The average reps in reserve (RIR) you typed for each lift, by week. A lower number means your sets were closer to failure.</p>
+    <div class="stx"><table class="t"><tr><th>Lift</th> ${wks.map(w => `<th class="n">${wl(w)}</th> `).join("")}</tr>${L.map(x => `<tr><td>${esc(nice(x.n))}</td> ${wks.map(w => `<td class="n">${x.o[w] ? (Math.round(x.o[w][0] / x.o[w][1] * 10) / 10).toLocaleString("en-GB") : "–"}</td> `).join("")}</tr>`).join("")}</table></div>
+    <p class="hint">Only the RIR you typed counts. A set saved with the plan's RIR does not.</p></section>`;
+}
+// AF58: hard sets per muscle group per calendar month, last 4 months; indirect work counts half (the plan builder's rule)
+function monthSets() {
+  const t0 = today0(), ms = [...Array(4)].map((_, k) => { const d = new Date(t0.getFullYear(), t0.getMonth() - 3 + k, 1); return d.getFullYear() * 12 + d.getMonth(); });
+  const gs = Object.keys(PB_GROUPS), S = {}; gs.forEach(g => S[g] = ms.map(() => 0));
+  for (const y of stAll()) { const d = dateForIndex(dIndexOf(y)), j = ms.indexOf(d.getFullYear() * 12 + d.getMonth()); if (j < 0) continue; const h = stHard(y); if (!h) continue; const c = stCred(y.plain); gs.forEach(g => { S[g][j] += h * pbGcred(c, g); }); }
+  if (!gs.some(g => S[g].some(Boolean))) return "";
+  return `<section class="card stmon"><h2>Sets per muscle by month</h2><p class="sub">Hard sets in each calendar month. A muscle that works without being the target counts half a set.</p>
+    <table class="t"><tr><th>Muscle</th> ${ms.map(m => `<th class="n">${stMon[m % 12]}</th> `).join("")}</tr>${gs.map(g => `<tr><td>${esc(g)}</td> ${S[g].map(v => `<td class="n">${v ? Math.round(v) : "–"}</td> `).join("")}</tr>`).join("")}</table>
+    <p class="hint">${stMon[ms[3] % 12]} is not over yet.</p></section>`;
+}
+/* AF43 (App Feature Evidence 8.4): weekly hard sets as plain counts, never a ratio, a score or a warning colour. A lift counts for
+   a group when it trains that group directly: push = chest or front delts, pull = lats or upper back, front of thigh = quads,
+   back of thigh and glutes = hamstrings or glutes with no quads. Shows after 2 logged weeks with a lift in each group. */
+function balance() {
+  const D1 = (c, ks) => ks.some(k => (c[k] || 0) >= 1), wk = {};
+  for (const y of G.rows.filter(loggedSets)) { const c = stCred(y.plain), h = stHard(y); if (!h) continue; const o = wk[y.week] = wk[y.week] || [0, 0, 0, 0], q = D1(c, [2, 3]);
+    if (D1(c, [0, 1, 8])) o[0] += h; if (D1(c, [11, 12])) o[1] += h; if (q) o[2] += h; else if (D1(c, [4, 6])) o[3] += h; }
+  const ws = Object.keys(wk).map(Number).sort((a, b) => a - b), tot = [0, 1, 2, 3].map(k => ws.reduce((a, w) => a + wk[w][k], 0));
+  if (ws.length < 2 || tot.some(v => !v)) return "";
+  const nm = ["Push", "Pull", "Front of thigh", "Back of thigh and glutes"];
+  return `<section class="card stbal"><h2>Balance of your week</h2><p class="sub">Hard sets for pushing and pulling lifts, and for the front and back of the thigh, in your last 4 weeks.</p>
+    <table class="t"><tr><th>Week</th> ${nm.map(n => `<th class="n">${n}</th> `).join("")}</tr>${ws.slice(-4).reverse().map(w => `<tr><td>${w === 0 ? "Intro" : "Week " + w}</td> ${wk[w].map(v => `<td class="n">${Math.round(v * 10) / 10}</td> `).join("")}</tr>`).join("")}</table>
+    <p class="hint">These are set counts, not targets. If a muscle is one of your goals and it gets few sets, add a lift for it.</p></section>`;
+}
+// AF44: any two blocks side by side: sessions, sets, hard sets and the best estimated max of each lift both blocks have
+let bvA = null, bvB = null;
+function blockVs() {
+  const all = stAll(), ns = [...new Set(all.map(y => y.arch || 0))].sort((a, b) => (a || 1e9) - (b || 1e9));   // 0 = this block
+  if (ns.length < 2) return `<section class="card stbvs"><h2>Block against block</h2><p class="sub">Shows once you have finished a block and started the next one.</p></section>`;
+  if (!ns.includes(bvA)) bvA = ns[ns.length - 2]; if (!ns.includes(bvB)) bvB = ns[ns.length - 1];
+  const nm = n => n ? "Block " + n : "This block", of = n => all.filter(y => (y.arch || 0) === n);
+  const sum = ys => { const e = {}; ys.forEach(y => { const t = stTop(y); if (t) e[y.plain] = Math.max(e[y.plain] || 0, t.e); });
+    return { ses: new Set(ys.map(y => y.week + y.day)).size, sets: ys.reduce((a, y) => a + loggedSets(y), 0), hard: ys.reduce((a, y) => a + stHard(y), 0), e, n: ys.reduce((o, y) => (o[y.plain] = (o[y.plain] || 0) + loggedSets(y), o), {}) }; };
+  const A = sum(of(bvA)), B = sum(of(bvB)), both = Object.keys(A.e).filter(n => B.e[n]).sort((a, b) => (B.n[b] + A.n[b]) - (B.n[a] + A.n[a])).slice(0, 8);
+  const sel = (k, v) => `<select data-bvs="${k}" aria-label="${k === "a" ? "First" : "Second"} block">${ns.map(n => `<option value="${n}"${n === v ? " selected" : ""}>${nm(n)}</option>`).join("")}</select>`;
+  const r = (l, a, b) => `<tr><td>${l}</td> <td class="n">${a}</td> <td class="n">${b}</td> </tr>`, pc = (a, b) => { const p = (b / a - 1) * 100; return `<span class="${p > 0 ? "up" : p < 0 ? "down" : ""}">${p > 0 ? "+" : ""}${p.toFixed(1)}%</span>`; };
+  return `<section class="card stbvs"><h2>Block against block</h2><div class="stbsel">${sel("a", bvA)}<span>against</span>${sel("b", bvB)}</div>
+    <table class="t"><tr><th></th> <th class="n">${nm(bvA)}</th> <th class="n">${nm(bvB)}</th> </tr>${r("Sessions", A.ses, B.ses)}${r("Sets logged", A.sets, B.sets)}${r("Hard sets", Math.round(A.hard), Math.round(B.hard))}</table>
+    ${both.length ? `<div class="nutlabel plgap">Best estimated max, kg</div><table class="t"><tr><th>Lift</th> <th class="n">${nm(bvA)}</th> <th class="n">${nm(bvB)}</th> <th class="n">Change</th> </tr>${both.map(n => `<tr><td>${esc(nice(n))}</td> <td class="n">${fmtKg(Math.round(A.e[n] * 2) / 2)}</td> <td class="n">${fmtKg(Math.round(B.e[n] * 2) / 2)}</td> <td class="n">${pc(A.e[n], B.e[n])}</td> </tr>`).join("")}</table>` : `<p class="sub">These blocks have no lift in common.</p>`}
+    ${bvB === 0 || bvA === 0 ? `<p class="hint">This block is not finished yet.</p>` : ""}</section>`;
+}
+document.addEventListener("change", ev => { const s = ev.target.closest("[data-bvs]"); if (!s) return; if (s.dataset.bvs === "a") bvA = +s.value; else bvB = +s.value; render(); });
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=bestfrom]"); if (!b) return; if (b.dataset.v) settings.bestFrom = b.dataset.v; else delete settings.bestFrom; saveSettings(); render(); });
+const stCards = () => (stCr = new Map(), 0) || [["records", yearBest()], ["lifts", effort()], ["totals", monthSets()], ["totals", balance()], ["totals", blockVs()]];
+return { riCards, plView, stCards, attAct };
 };

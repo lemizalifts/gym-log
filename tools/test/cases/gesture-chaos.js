@@ -30,13 +30,15 @@ const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(22);
       await h.page.evaluate(id => document.getElementById(id)?.classList.remove('on'), id); await h.page.waitForTimeout(500);
     }
   }
+  // A random tap can hit Connect Google or a button that reloads the app: the page stays (204), and after a reload the taps go on.
+  await h.page.route('https://accounts.google.com/**', r => r.fulfill({ status: 204 }));
   // U15: 150 pocket taps per screen at random spots; logged sets stay, no write blanks a logged set, no page error
   const before = await h.ev('JSON.stringify(rows.filter(loggedSets).map(x => [x.r, x.s.filter(z => z.reps !== "").length]))');
   for (const hash of ['#today', '#today', '#train', '#progress', '#progress/review', '#plan', '#plan/cardio', '#me']) {
     await h.page.evaluate(x => location.hash = x, hash); await h.page.waitForTimeout(400); const e0 = h.errs.length, w0 = h.writes.length;
     for (let k = 0; k < 150; k++) {
       const x = Math.floor(rnd() * 390), y = Math.floor(rnd() * 844);
-      await h.page.evaluate(([x, y]) => { const t = document.elementFromPoint(x, y); if (t && !t.closest('a[href^="http"],[data-act=signout],[data-act=deleteall],[download]')) t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y })); }, [x, y]);
+      await h.page.evaluate(([x, y]) => { const t = document.elementFromPoint(x, y); if (t && !t.closest('a[href^="http"],[data-act=signout],[data-act=deleteall],[download]')) t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y })); }, [x, y]).catch(async e => { if (!/context was destroyed/.test(e.message)) throw e; await h.page.waitForLoadState(); await h.page.waitForTimeout(800); });
       if (k % 25 === 0) await h.page.waitForTimeout(60);
     }
     await h.page.waitForTimeout(800);

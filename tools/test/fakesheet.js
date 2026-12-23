@@ -13,7 +13,7 @@ exports.make = (D) => {
   put("Machines", 2, D.mach); put("Log", 4, [LOGH, ...D.log]); put("Program", 5, D.prog); put("Targets", 1, D.targets); put("Daily", 6, D.daily);
   put("Weekly Review", 3, [...(D.rvHead || []), ...(D.review || [])]); put("Library", 5, D.lib); put("Tape", 5, D.tape); put("Cardio", 2, D.cardio || []);
   put("App settings", 1, []); put("Gyms", 1, []); put("Feedback", 1, [["Date", "Version", "Where", "Kind", "Note"]]);
-  const S = { tabs, mode: "ok", reads: [], writes: [], modified: "2026-12-21T08:00:00.000Z" };
+  const S = { tabs, mode: "ok", reads: [], writes: [], cols: {}, modified: "2026-12-21T08:00:00.000Z" };   // cols: { tab: number of columns }, 80 when not set
   S.get = (tab, r) => { const t = tabs[tab]; return t ? (t.rows[r - t.r0] || []) : null; };
   S.set = (tab, r, c, v) => { const t = tabs[tab]; while (t.rows.length <= r - t.r0) t.rows.push([]); const row = t.rows[r - t.r0] || (t.rows[r - t.r0] = []); while (row.length <= c) row.push(""); row[c] = v; };
   const parse = rg => { const m = /^(?:'((?:[^']|'')+)'|([^!]+))!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(rg); if (!m) return null;
@@ -24,6 +24,8 @@ exports.make = (D) => {
     while (out.length && !out[out.length - 1].length) out.pop(); return { range: rg, values: out }; };
   // a null value leaves the cell as it is, as in the real API
   const write = d => { const p = parse(d.range); if (!p || !tabs[p.tab]) throw d.range;
+    if (/:/.test(d.range) && (d.values || []).some(v => (v || []).length > p.c1 - p.c0 + 1)) throw d.range + " (more columns than the range)";   // as the real API
+    if (p.c1 >= (S.cols[p.tab] || 80)) throw d.range + " (exceeds grid limits)";
     (d.values || []).forEach((vs, i) => (vs || []).forEach((v, j) => { if (v != null) S.set(p.tab, p.r0 + i, p.c0 + j, String(v)); })); };
   const json = (route, status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   S.handler = (route, u) => {
@@ -36,12 +38,13 @@ exports.make = (D) => {
     const st = /^status:(\d+)$/.exec(S.mode); if (st) return json(route, +st[1], { error: { message: +st[1] === 403 ? "The caller does not have permission" : "Backend Error" } });
     try {
       if (m === "GET" && /values:batchGet/.test(u.pathname)) { const rs = u.searchParams.getAll("ranges"); S.reads.push(rs); return json(route, 200, { valueRanges: rs.map(read) }); }
-      if (m === "GET") return json(route, 200, { sheets: Object.keys(tabs).map((title, i) => ({ properties: { sheetId: i + 1, title, gridProperties: { rowCount: 1000, columnCount: 80 } } })) });
+      if (m === "GET") return json(route, 200, { sheets: Object.keys(tabs).map((title, i) => ({ properties: { sheetId: i + 1, title, gridProperties: { rowCount: 1000, columnCount: S.cols[title] || 80 } } })) });
       const b = JSON.parse(route.request().postData() || "{}");
       if (/values:batchUpdate/.test(u.pathname)) { S.writes.push(b.data); (b.data || []).forEach(write); S.modified = new Date(Date.now() + S.writes.length).toISOString(); return S.mode === "elevator" ? route.abort() : json(route, 200, {}); }
       const ap = /\/values\/([^/]+):append$/.exec(u.pathname);
       if (ap) { const tab = decodeURIComponent(ap[1]).split("!")[0], t = tabs[tab]; if (!t) throw decodeURIComponent(ap[1]); S.writes.push([{ range: tab + "!append", values: b.values }]);
         (b.values || []).forEach(v => t.rows.push(v.map(String))); return S.mode === "elevator" ? route.abort() : json(route, 200, {}); }
+      for (const q of b.requests || []) { const a = q.appendDimension, tab = a && a.dimension === "COLUMNS" && Object.keys(tabs)[a.sheetId - 1]; if (tab && S.cols[tab]) S.cols[tab] += a.length; }
       return json(route, 200, { replies: [] });
     } catch (bad) { return json(route, 400, { error: { message: "Unable to parse range: " + bad } }); }
   };
