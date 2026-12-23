@@ -3,7 +3,7 @@
 const { open, check, logSet } = require('../lib.js'), F = require('../fakesheet.js'), J = JSON.stringify;
 const HEAD = ['Time', 'Workload', 'Conditions', 'Legs', 'More'], ME = ['2026-12-21', 'Run', 25, 'easy', '', '', '07:05', '', '', ''], PC = ['2026-12-21', 'Bike', '40', 'moderate', 'PC', '', '08:00', '', '', '', 'km=12'];
 const old = (row, id, v = ME) => ({ data: [{ range: 'Cardio!G1:J1', values: [HEAD] }, { range: `Cardio!A${row}:J${row}`, values: [v] }], t: 1, k: {}, id, grew: 1 });
-const start = async (cardio, queue) => { const D = JSON.parse(J(require('../seed.json'))); D.cardio = cardio; const S = F.make(D);
+const start = async (cardio, queue, cols) => { const D = JSON.parse(J(require('../seed.json'))); D.cardio = cardio; const S = F.make(D); if (cols) S.cols.Cardio = cols;
   const h = await open({ now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, google: S.handler, settings: { goals: ['muscle'], days: 4, mins: 60 }, ls: queue ? { 'gl.queue': queue } : {} });
   h.S = S; h.left = async () => { for (let i = 0; i < 40 && await h.ev('queue.length'); i++) await h.page.waitForTimeout(200); return h.ev('queue.length'); };
   h.rows = () => S.tabs.Cardio.rows.filter(r => r && r.some(c => c !== '')).map(r => r.slice(0, 3).join(' ')); return h; };
@@ -28,4 +28,7 @@ const done = async h => { check('no page errors', !h.errs.length, h.errs.slice(0
 
   h = await start([ME.map(String)], [old(2, 'a')]); await h.left();
   check('a session that is in the sheet already (lost answer) is not doubled', J(h.rows()) === J(['2026-12-21 Run 25']), h.rows()); await done(h);
+
+  h = await start([], [old(2, 'a'), set], 10);
+  check('a Cardio tab with 10 columns gets the missing one, and the kept queue is sent', await h.left() === 0 && J(h.rows()) === J(['2026-12-21 Run 25']) && h.S.cols.Cardio > 10 && h.S.get('Log', 371)[19] === 'note behind it', [h.S.cols, h.rows()]); await done(h);
 })().catch(e => { console.log('CRASH', e); process.exit(1); });

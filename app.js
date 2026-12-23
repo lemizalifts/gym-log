@@ -384,7 +384,7 @@ async function machPlace(q) {
    behind it waited. A write that such a version kept (q.cdOld) gets the right range here. After such a wait another device can
    have a session on that row, so this one goes to the first free row. */
 async function cardioPlace(q) {
-  const h = (q.data || []).find(w => w?.range === "Cardio!G1:J1"); if (h) { h.range = "Cardio!G1:K1"; q.cdOld = 1; }
+  const h = (q.data || []).find(w => w?.range === "Cardio!G1:J1"); if (h) { h.range = "Cardio!G1:K1"; q.cdOld = 1; delete q.grew; }   // grew: the refusal was not about the size of the tab, so that repair may run now
   const w = q.cdOld && q.data.find(w => /^Cardio!A\d+:/.test(w?.range || "")); if (!w) return;
   const r = +/\d+/.exec(w.range)[0], rows = (await readPast((await getRanges(["Cardio!A2:K1000"], 20000))[0], "Cardio", "K", 1000)) || [];
   const key = v => (v || []).slice(0, 4).map(c => String(c ?? "").trim()).join("|"), has = rows[r - 2];
