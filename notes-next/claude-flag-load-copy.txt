@@ -1,1 +1,0 @@
-A load that you typed but did not save no longer shows as saved on the phone after you add a note or a flag.

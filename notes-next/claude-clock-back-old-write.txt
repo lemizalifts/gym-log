@@ -1,1 +1,0 @@
-If the phone's clock is set back while the app is open, an older save no longer covers a newer one.
