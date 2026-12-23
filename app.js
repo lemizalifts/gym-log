@@ -893,7 +893,7 @@ async function ensureEnjoyCol() {
   await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: "Daily!BN5", values: [["Enjoyment (1-5, app)"]] }] });
   g[sid] = 1; ls.set("gl.grid66", g);
 }
-const sessIdx = (w, d) => w === 0 ? DAYI[d] : (w - 1) * 7 + 4 + dayOff(d);
+const sessIdx = (w, d) => w === 0 ? DAYI[d] : (w - 1) * 7 + 4 + dayOff(d, w);
 function enjoyRow(w, d) {
   if (!featOn("enjoy")) return "";
   const i = sessIdx(w, d), v = i >= 0 && D.daily?.[i] ? String(D.daily[i][colIdx("BN")] || "") : "";
@@ -1135,21 +1135,47 @@ function codeDays() {
 /* the weekday name for a session of a NEW plan with n sessions: their own week (wdays) decides, not the old plan's col B
    (a 2-day plan written over a Mon..Sat plan kept Mon and Tue for Sat and Sun). The owner's sheet (no wdays) keeps wdName. */
 const newDayName = (c, n) => { const to = trainOrder(n); return to ? WDN3[to[+String(c).slice(1) - 1]] || "" : wdName(c); };
-const wdName = c => { const m = codeDays(); if (m && m[c] != null) return WDN3[m[c]]; const o = trainOrder(); if (!o) return WD[c] || ""; return WDN3[o[+String(c).slice(1) - 1]] || ""; };
+const wdName = (c, w) => { if (wkDays(w)) return wkDayNames()[dayOff(c, w)] || ""; const m = codeDays(); if (m && m[c] != null) return WDN3[m[c]]; const o = trainOrder(); if (!o) return WD[c] || ""; return WDN3[o[+String(c).slice(1) - 1]] || ""; };
 // A plan with fewer than 6 days (a friend's own 3-day plan) has no rows for D4-D6: those codes are left out, so Train shows
 // no blank day buttons and Program no empty days. A sheet with no plan rows at all keeps all 6, as before. With their own
 // week and no col B days, codes past their number of training days have no day and are left out too.
-const weekCodes = () => { const m = codeDays(), all = ["D1", "D2", "D3", "D4", "D5", "D6"], used = all.filter(c => (m && m[c] != null) || rows.some(x => x.day === c)), cs = used.length ? used : all, to = m ? null : trainOrder();
+const weekCodes = w => { if (wkDays(w)) return weekCodes().sort((a, b) => dayOff(a, w) - dayOff(b, w)); const m = codeDays(), all = ["D1", "D2", "D3", "D4", "D5", "D6"], used = all.filter(c => (m && m[c] != null) || rows.some(x => x.day === c)), cs = used.length ? used : all, to = m ? null : trainOrder();
   return m ? cs.filter(c => m[c] != null).sort((a, b) => m[a] - m[b]).concat(cs.filter(c => m[c] == null)) : to ? cs.filter(c => +c[1] <= to.length) : cs; };
 function planFor(dt) {
   const d = Math.round((dt - start) / dayMs), to = trainOrder(), map = codeDays();
   if (d < 0) { if (d < -4) return null; return to ? { week: 0, code: null, pre: true } : { week: 0, code: ["I1","I2","I3",null][d + 4] }; }
   const w = Math.floor(d / 7) + 1; if (w > 24) return null;
   const mw = maxWeek(); if (mw && w > mw) return { week: w, code: null, over: true };   // #346: the block's last week is over; nothing is planned until the next block
-  const wd = (dt.getDay() + 6) % 7;
-  if (map) return { week: w, code: Object.keys(map).find(k => map[k] === wd) || null };
-  if (to) { const k = to.indexOf(wd); return { week: w, code: k < 0 ? null : "D" + (k + 1) }; }
-  const dw = d % 7; return { week: w, code: dw === 6 ? null : "D" + (dw + 1) };
+  const k = (dt.getDay() - start.getDay() + 7) % 7, sw = wkDays(w);   // from the weekday, not d: a time after noon rounds d up
+  if (sw) return { week: w, code: sw[k] === "-" ? null : "D" + sw[k] };
+  return { week: w, code: planCode(k, map, to) };
+}
+// the plan's own session on day k (0-6) of a block week
+const planCode = (k, map = codeDays(), to = trainOrder()) => { const wd = ((start.getDay() + 6) % 7 + k) % 7;
+  if (map) return Object.keys(map).find(c => map[c] === wd) || null;
+  if (to) { const n = to.indexOf(wd); return n < 0 ? null : "D" + (n + 1); }
+  return k === 6 ? null : "D" + (k + 1); };
+/* Days changed for one week only (Kyle's friend, 22 Dec: "today I'm doing legs instead of back"). Setting days_w<week> holds
+   "<Week 1 start>|<7 characters>", one per day of the block week: the session number, or - for rest ("41-2356" = D4 on day 1).
+   One setting per week, so two phones that change two different weeks both keep their change; the newer change wins for
+   the same week. Log rows do not move: a set belongs to its week and session, not to a date. The value is used only
+   when its start date is this block's and it holds the same sessions as the plan; anything else shows the plan's own days. */
+const wkKey = w => "days_w" + w;
+// give every changed week a new value: fn(old) for a moved Week 1 start, nothing for a plan with new sessions. Returns the old values
+const wkReset = (fn = () => "") => { const o = {}; for (const k of Object.keys(settings)) if (/^days_w\d+$/.test(k) && settings[k]) { o[k] = settings[k]; settings[k] = fn(String(o[k])); } return o; };
+const planStr = () => [0, 1, 2, 3, 4, 5, 6].map(k => (planCode(k) || "D-")[1]).join("");
+/* What a session's day depends on, kept until the plan, the start or the days change. Progress asks for the day of every set
+   many times in one draw, so this only compares the parts. The plan is edited in place, and codeDays() gives a new
+   object then; wdays is always replaced. */
+let dcx = null;
+const dayCx = () => { const p = D?.prog, m = codeDays(), s = +start, c = dcx; if (c && c.p === p && c.m === m && c.s === s && c.wd === settings.wdays && c.pd === settings.planDays && c.sp === settings.split) return c;
+  return dcx = { p, m, s, wd: settings.wdays, pd: settings.planDays, sp: settings.split, map: null, own: null, v: new Map() }; };
+function wkDays(w) {
+  const v = w >= 1 && settings[wkKey(w)]; if (!v || typeof v !== "string" || !start) return null;
+  const c = dayCx(); if (c.v.has(v)) return c.v.get(v);
+  if (CV()) return null;   // coach view: the sheet is another person's, the settings are not
+  c.own ||= planStr(); const x = /^(\d{4}-\d\d-\d\d)\|([1-6-]{7})$/.exec(v), ok = x && x[1] === isoDay(start) && x[2] !== c.own && [...x[2]].sort().join() === [...c.own].sort().join();
+  c.v.set(v, ok ? x[2] : null); return c.v.get(v);
 }
 
 /* ---------------- router ---------------- */
@@ -1671,10 +1697,11 @@ function dval(i, col) { if (i === pendDay && col in pending) return pending[col]
    (rule R5, see sugOf): it counts only beside a drop in logged performance.
    Order: the priority ranking first, then the session order. ("s:" columns: phone-only, not asked.) */
 const dayKey = i => { const d = dateForIndex(i); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-function dayMuscles(i) {
-  const p = planFor(dateForIndex(i)); if (!p || !p.code || !D) return [];
+function dayMuscles(i) { const p = planFor(dateForIndex(i)); return !p || !p.code ? [] : sessMuscles(p.week, p.code); }
+function sessMuscles(w, d) {
+  if (!D) return [];
   const lib = libList(), seen = [];
-  for (const x of dayRows(p.week, p.code)) {
+  for (const x of dayRows(w, d)) {
     const e = lib.find(v => v.name === x.plain);
     const gs = e ? Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 1) : [guessGroup(x.plain || x.name || "")];
     gs.forEach(g => { if (PB_GROUPS[g] && !seen.includes(g)) seen.push(g); });
@@ -1855,7 +1882,8 @@ function viewToday() {
   const rd = sdone ? { lvl: "done", text: allDone ? "You logged everything today." : "Your session is done. Eat protein and sleep." } : readiness(i, pcode, p?.week);
   const tl = !document.documentElement.classList.contains("dsk");   // TL14 (Kyle 18 Dec): the phone Today is a ring row and a timeline; the desktop page keeps its own grid
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
-  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${isToday && !(p && p.pre) ? restCardioLine() : ""}${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Short session on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use a short session</button>`) : ""}</div>` : ""}${isToday && !ilS && pcode ? (() => { try { return attNudge(i, p, sdone, rd && rd.lvl === "low"); } catch (_) { return ""; } })() : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}</div>
+  const swp = isToday && swPicks().length ? `<button type="button" class="btn alt swgo" data-act="swgo" aria-label="Swap today's session">${SW_ICO}Swap</button>` : "";   // SD3 A (Kyle 22 Dec 19:54)
+  let h = `<section class="card plancard ${sdone ? "sdone" : ""} ${allDone ? "alldone" : ""}${ilS && ilS.on ? " illon" : ""}">${ilS && ilS.on ? illTag(ilS.kind) : ""}${allDone ? `<div class="dayok"><b>Day complete</b><span>${parts.length} of ${parts.length}</span></div>` : ""}<div class="plan${swp ? " two" : ""}"><div><div class="sub">${sdone ? "Done ✓" : "Plan"}</div><b>${esc(pname)}</b>${isToday && !(p && p.pre) ? restCardioLine() : ""}${rd && !ilS ? `<div class="ready r-${rd.lvl}">${esc(rd.text)}${rd.lvl === "low" && pcode ? ((ls.get("gl.mode", {})[p.week + "|" + pcode] || {}).lpd ? ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="0">Short session on · undo</button>` : ` <button type="button" class="linkbtn" data-act="shrink" data-w="${p.week}" data-d="${pcode}" data-v="1">Use a short session</button>`) : ""}</div>` : ""}${isToday && !ilS && pcode ? (() => { try { return attNudge(i, p, sdone, rd && rd.lvl === "low"); } catch (_) { return ""; } })() : ""}${isToday && !sdone ? illLine() : ""}</div>${pcode ? (sdone ? `<button type="button" class="btn alt" data-act="todayrecap" data-w="${p.week}" data-d="${pcode}">Recap</button>` : `<a class="btn" href="#train" data-act="totrain" data-w="${p.week}" data-d="${pcode}" style="display:grid;place-items:center;text-decoration:none">Train</a>`) : ""}${swp}</div>
     ${tl ? "" : `<div class="dayprog" aria-label="Today's progress">${parts.map(([l, ok]) => `<span class="${ok ? "ok" : ""}">${ok ? "✓ " : ""}${l}</span>`).join("")}</div>`}${isToday && pcode && !sdone ? illRow(p?.week ?? "", pcode) : ""}</section>`;
   const lead = (offEnd ? `<div class="ready">${tI > tClamp ? `Your block ended on ${esc(fmtDate(dt))}. These boxes are for that day. Start your next block in <a class="linkbtn" href="#plan/build">Plan › Build</a>.` : `Your block starts on ${esc(fmtDate(start))}. These boxes are for ${esc(fmtDate(dt))}.`}</div>` : "") + privacyLine() + (isToday ? dobLine() : "") + pracOffer() + (isToday && !(p && p.pre) ? (tl ? "" : greetLine()) + moGhost(i) : "");   // BS73: offered once, on first use. TD1 greeting; NX1 B (Kyle 21 Dec): not on the phone, Today was too busy there (the PC headline D36 stays)
   if (p && p.pre) h = `<section class="card plancard prestart"><div class="plan"><div><div class="sub">Plan</div><b>No session yet</b>
@@ -2194,11 +2222,12 @@ function recRules(i) {
   const ill = (st => st && st.on && st.kind === "head")(i === dailyIndexFor(today0()) ? illState() : null); if (ill) why.unshift("you have a head cold");
   return { lpd, cap: lpd || lowR || s0 || underR || ill, slp: s0, why, any: rd != null || h0 != null, auto, underR, building: bs && !bs.ready ? bs : null };
 }
-/* the effort cap follows the session planned for today only (the check-in is today's) */
-// muscles of today's planned session with soreness 4 or more in today's check-in (the same rule as the Today card)
-function soreToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return []; const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return [];
-  const sc = soreCol(); return dayMuscles(i).filter(g => { const v = num(dval(i, sc[g] || "s:" + g)); return v != null && v >= 4; }); }
-function capToday(w, d) { const p = planFor(today0()); if (!p || p.week !== w || p.code !== d || !D) return false; const i = dailyIndexFor(today0()); return i >= 0 && i < D.daily.length && recRules(i).cap; }
+/* the effort cap and soreness follow the session of today: the one planned for today, or another day's session once a set of it is saved today */
+const isTodays = (w, d) => { const p = planFor(today0()); return !!D && (!!p && p.week === w && p.code === d || trainedToday(w, d)); };
+// muscles of today's session with soreness 4 or more in today's check-in (the same rule as the Today card)
+function soreToday(w, d) { if (!isTodays(w, d)) return []; const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length) return [];
+  const sc = soreCol(); return sessMuscles(w, d).filter(g => { const v = num(dval(i, sc[g] || "s:" + g)); return v != null && v >= 4; }); }
+function capToday(w, d) { if (!isTodays(w, d)) return false; const i = dailyIndexFor(today0()); return i >= 0 && i < D.daily.length && recRules(i).cap; }
 /* MR48: after a short night, name the day's main lift (its first compound in today's order) so the advice holds after a reorder;
    once any set of the session is logged the line is dropped */
 const mainFirst = (w, code) => { if (w == null) return " Do your main lift first."; const rs = dayRows(w, code); if (rs.some(y => loggedSets(y))) return "";   // the session has started: the order advice is past
@@ -2372,14 +2401,14 @@ function weekVolLine(w) {
   return `<div class="wvol">${g.map(([n, rs]) => { const d = rs.reduce((a, r) => a + done[r], 0), pl = rs.reduce((a, r) => a + plan[r], 0); return `<span><b>${n}</b> ${fmtKg(Math.round(d))}/${fmtKg(Math.round(pl))}<i style="width:${pl ? Math.min(100, 100 * d / pl) : 0}%"></i></span>`; }).join("")}</div>`;
 }
 function trainHeader() {
-  const codes = week === 0 ? ["I1","I2","I3"] : weekCodes();
+  const codes = week === 0 ? ["I1","I2","I3"] : weekCodes(week);
   if (!codes.includes(day)) day = codes[0];
   const full = week === 0 ? INTRO[day][1] : (sessNames[day] || day), nm = week === 0 ? full : full.split(" - ")[0], focus = week === 0 ? "" : full.split(" - ").slice(1).join(" - ");
   const rs = dayRows(week, day), tot = rs.reduce((a, x) => a + x.sets, 0), done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0);
   if (!isDsk()) return trainHeaderPhone(codes, nm, focus, rs, tot, done);
   $("top").innerHTML = `<div class="wrap"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub">${focus ? `<b class="focus">${esc(focus)}</b>` : ""}${week === 0 ? "" : (isDl(week) ? "Deload · " : (week <= 2 ? "Calibration · " : ""))}${done} of ${tot} sets logged</div></div><div class="trr">${avatarBtn()}${trChipHtml()}</div></div>
     <div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}<button type="button" class="toolsbtn ${(ls.get("gl.mode", {})[week + "|" + day] || {}).time || ((ls.get("gl.mode", {})[week + "|" + day] || {}).energy || 100) < 100 ? "on" : ""}" data-act="tools">Session tools</button><button type="button" class="toolsbtn" data-act="voice" aria-label="Voice note">Voice</button>${moGstBtn()}</div>
-    <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${sessFinished(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div>
+    <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${sessFinished(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c, week)}</button>`).join("")}</div>
     <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${finishLine()}${gymBar()}${moGstBar()}${trSwitchHtml() + trSbdHtml()}
     ${weekVolLine(week)}
     ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
@@ -2393,11 +2422,11 @@ function trainHeader() {
    17:27). The PC keeps its wide top. */
 let trPick = false;
 function trainHeaderPhone(codes, nm, focus, rs, tot, done) {
-  const m = ls.get("gl.mode", {})[week + "|" + day] || {}, dl = week === 0 ? INTRO[day][0] : wdName(day);
+  const m = ls.get("gl.mode", {})[week + "|" + day] || {}, dl = week === 0 ? INTRO[day][0] : wdName(day, week);
   $("top").innerHTML = `<div class="wrap trtop"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub"><b>${done} of ${tot} sets</b>${week && isDl(week) ? " · Deload" : ""}${focus ? ` · <span class="focus">${esc(focus)}</span>` : ""}</div></div><div class="trr">${avatarBtn()}</div></div>
     <div class="trrow"><button type="button" class="trwk" data-act="trpick" aria-expanded="${trPick}">${week === 0 ? "Intro" : `<span class="wkf">Week</span><span class="wks">Wk</span> ${week}`} · ${esc(dl)} ▾</button>${trChipHtml()}<button type="button" class="toolsbtn trtools ${m.time || (m.energy || 100) < 100 ? "on" : ""}" data-act="tools">Tools ⋯</button></div>
     <div class="trpick"${trPick ? "" : " hidden"}><div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}</div>
-    <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${sessFinished(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c)}</button>`).join("")}</div></div>
+    <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${sessFinished(week, c) ? "done" : ""}">${week === 0 ? INTRO[c][0] : wdName(c, week)}</button>`).join("")}</div></div>
     <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${(e => e && e.warn ? `<div class="finline"><div class="finwarn" role="status">${e.warn}</div></div>` : "")(finishEst(week, day))}${moGstBar()}
     ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
   const av = $("top").querySelector(".tbtns .avatar"), gi = moGstIni(); if (av && gi) { const w = document.createElement("span"); w.className = "mo-avg"; av.before(w); w.innerHTML = gi; w.append(av); }
@@ -2466,18 +2495,16 @@ const DAYI = { I1: 0, I2: 1, I3: 2, D1: 0, D2: 1, D3: 2, D4: 3, D5: 4, D6: 5 };
 /* A session's day in its block week (0 = the weekday of Week 1 start), the same mapping planFor uses. Their own week puts
    D1..D6 on their training days from their first session day, so D2 is not always the day after D1: Mon, Wed and Fri
    from a Wednesday start give D1 = 0, D2 = 2, D3 = 5 (hunt 22 Dec). The owner's Mon..Sat sheet keeps DAYI. */
-let doMemo = null;
-const dayOff = d => {
-  if (!/^D[1-6]$/.test(d) || !start) return DAYI[d];
-  const m = codeDays(), k = +start + "|" + (settings.wdays || []).join() + "|" + (settings.planDays || "") + "|" + (settings.split || "");
-  if (!doMemo || doMemo.m !== m || doMemo.k !== k) { const s0 = (start.getDay() + 6) % 7, o = m ? null : trainOrder(), map = {};
-    for (let n = 1; n <= 6; n++) { const c = "D" + n, wd = m ? m[c] : o ? o[n - 1] : null; map[c] = wd == null ? DAYI[c] : (wd - s0 + 7) % 7; }
-    doMemo = { m, k, map }; }
-  return doMemo.map[d];
+const dayOff = (d, w) => {   // w = the block week, for a week with changed days
+  if (!(d in DAYI) || d[0] !== "D" || !start) return DAYI[d];
+  const sw = wkDays(w), k0 = sw ? sw.indexOf(d[1]) : -1; if (k0 >= 0) return k0;
+  const c = dayCx(); if (!c.map) { const m = c.m, s0 = (start.getDay() + 6) % 7, o = m ? null : trainOrder(); c.map = {};
+    for (let n = 1; n <= 6; n++) { const k = "D" + n, wd = m ? m[k] : o ? o[n - 1] : null; c.map[k] = wd == null ? DAYI[k] : (wd - s0 + 7) % 7; } }
+  return c.map[d];
 };
 // the weekday names of the block week, from its first day (Mon..Sun when Week 1 starts on a Monday)
 const wkDayNames = () => { const s0 = start ? (start.getDay() + 6) % 7 : 0; return WDN3.map((_, k) => WDN3[(s0 + k) % 7]); };
-const tkey = x => x.week * 10 + ((x.week && !x.arch ? dayOff(x.day) : DAYI[x.day]) ?? 0);
+const tkey = x => x.week * 10 + ((x.week && !x.arch ? dayOff(x.day, x.week) : DAYI[x.day]) ?? 0);
 function range(t) { const m = String(t).match(/(\d+)\s*[-–]\s*(\d+)/); if (m) return [+m[1], +m[2]]; const n = parseInt(t); return isFinite(n) ? [n, n] : [8, 12]; }
 function rirT(t) { const m = String(t).match(/(\d+)(?:\s*[-–]\s*(\d+))?/); if (!m) return 2; return m[2] ? (+m[1] + +m[2]) / 2 : +m[1]; }
 const PAINLOC = { shoulder: "Shoulder", elbow: "Elbow", wrist: "Wrist", neck: "Neck", back: "Lower back", hip: "Hip", knee: "Knee", other: "Other" };
@@ -2638,7 +2665,7 @@ function sessionsOf(x, before = true) {
    machine variant). Same load and RIR: 2+ reps short = "cut", 4+ short = "stop". Any load: e1RM 5% or more down = "cut".
    Needs 2 earlier sessions. Sets over 12 reps or RIR 4+ are left out, and so are deload and calibration weeks.
    R4 = R3 on the same exercise in 2 sessions in a row: the lift goes to the weekly review. A good set never adds load. */
-const dnum = y => y.week === 0 ? (DAYI[y.day] ?? 0) - 4 : (y.week - 1) * 7 + ((y.arch ? DAYI[y.day] : dayOff(y.day)) ?? 0);
+const dnum = y => y.week === 0 ? (DAYI[y.day] ?? 0) - 4 : (y.week - 1) * 7 + ((y.arch ? DAYI[y.day] : dayOff(y.day, y.week)) ?? 0);
 function firstSet(y) {
   const k = y.s.findIndex(q => q.reps !== "" && !q.v); if (k < 0 || setBad(y, y.s[k])) return null;   // an impossible set is no first set (Progress hunt)
   y = saneRow(y); const z = y.s[k];
@@ -2662,7 +2689,7 @@ function r3Of(x) {
    forward to cheat and back again, read as "back after 3,650 days" and cut the sets in half. A stamp counts from 60 days
    before the block's start, and never later than now (a session done months late is real). Old-block rows keep
    their stamps. */
-const planAt = y => dateForIndex((y.week - 1) * 7 + 4 + (dayOff(y.day) ?? DAYI[y.day])).getTime();   // the day the plan trains that code (own days too)
+const planAt = y => dateForIndex(dIndexOf(y)).getTime();
 const atOk = (y, t) => { if (y.arch || !(y.week >= 1) || DAYI[y.day] == null || !start) return true;
   return t >= start.getTime() - 60 * dayMs && t <= Date.now() + 36e5; };
 const atMs = y => { const t = y.at ? Date.parse(y.at) : NaN; return isFinite(t) && atOk(y, t) ? t : null; };
@@ -3204,7 +3231,7 @@ function taPrefill(x, co) {
   return sp;
 }
 /* ===== exercise history ===== */
-function sessDate(y) { const i = y.week === 0 && !y.arch ? DAYI[y.day] : (y.week - 1) * 7 + 4 + (y.arch ? DAYI[y.day] : dayOff(y.day)); return fmtDate(dateForIndex(i)); }
+function sessDate(y) { const i = y.week === 0 && !y.arch ? DAYI[y.day] : (y.week - 1) * 7 + 4 + (y.arch ? DAYI[y.day] : dayOff(y.day, y.week)); return fmtDate(dateForIndex(i)); }
 const histKey = n => { const v = varOfName(n); return v ? varKey(v.parent, v.code) : n; };
 let histX = null;
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-histm]"); if (b && histX) openHistory({ ...histX, _hm: b.dataset.histm }); });
@@ -4399,6 +4426,7 @@ async function writeLog(x, kind) {
   try { return await writeLog1(x, kind); } finally { if (!--o.n) saving.delete(x); }
 }
 async function writeLog1(x, kind) {
+  $("swtoast")?.remove();   // no Undo of a swap in the middle of a session
   if (kind === "sets") pracTick("log");
   if (x.vr && loggedSets(x) && gymNow() && x.vr === gymMach(gymNow()) && machRow(mk(x)) < 0) { const key = mk(x); freshRows("Machines", 2, 200, "N").then(() => { if (machRow(key) < 0) saveMach(key, { 1: 1 }); }); }   // the other device can have saved it already
   if (kind === "sets" || kind === "all") { if (!loggedSets(x)) x.at = ""; else if (!x.at) x.at = nowStamp(); }   // Done at: when the first set of the row was logged
@@ -4434,17 +4462,20 @@ const tabBC = (() => { try { return new BroadcastChannel("gn-tabs"); } catch (_)
 if (tabBC) tabBC.onmessage = e => { const m = e.data || {}; if (!D || PRACTICE || CV() || m.sid !== settings.sheetId || !Array.isArray(m.log)) return; const [r, v] = m.log; if (!(r >= 5) || !Array.isArray(v)) return;
   D.log[r - 5] = v; digest(); if (route === "train" || route === "today") render(); };
 function markSessionDone() {
-  // first saved set of today's planned session -> Daily "Session done"
-  const p = planFor(today0()); if (!p || p.week !== week || p.code !== day) return;
-  const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length || dval(i, "G")) return;
+  // first set saved today -> Daily "Session done" of today, also for a session planned on another day (Weekly Review counts these cells)
+  if (!isTodays(week, day)) return;
+  const p = planFor(today0()), r0 = riI0(week), i = dailyIndexFor(today0()); if (!(p && p.week === week && p.code === day) && [0, 1, 2, 3, 4, 5, 6].some(k => r0 + k !== i && dval(r0 + k, "G") === day)) return;   // a set added later to a session that has its mark on another day: today stays free
+  if (i < 0 || i >= D.daily.length || dval(i, "G")) return;
   const row = D.daily[i] || (D.daily[i] = []); while (row.length <= 6) row.push(""); row[6] = day;
   enqueue([{ range: `Daily!G${D0 + i}`, values: [[day]] }]);
 }
+// the day mark holds only "D2": true when the D2 of another week was trained on that day, so the mark is not of this one
+const markOther = (w, d, dt) => rows.some(y => y.day === d && y.week !== w && !y.arch && trainedToday(y.week, d, dt));
 function unmarkSessionDone() {
   if (!dayRows(week, day).some(loggedSets)) { const f = ls.get("gl.fin", {}); if (f[sessKey()]) { delete f[sessKey()]; ls.set("gl.fin", f); }
     const ss = ls.get("gl.sess", {}) || {}; if (ss[sessKey()]) { delete ss[sessKey()]; ls.set("gl.sess", ss); document.querySelector(".pausebar")?.remove(); }   /* no set left: the session start, clock and pause go too */ sdOpen.delete(sessKey()); document.querySelector(".sdbackbar")?.remove(); }   // #335: no set left = not finished
   // QA r2: the last set of today's session was cleared -> Daily "Session done" is cleared again
-  const p = planFor(today0()); if (!p || p.week !== week || p.code !== day || dayRows(week, day).some(loggedSets)) return;
+  const p = planFor(today0()); if (dayRows(week, day).some(loggedSets) || (p && p.code === day && p.week !== week && dayRows(p.week, day).some(loggedSets)) || markOther(week, day)) return;
   const i = dailyIndexFor(today0()); if (i < 0 || i >= D.daily.length || dval(i, "G") !== day) return;
   D.daily[i][6] = ""; enqueue([{ range: `Daily!G${D0 + i}`, values: [[""]] }]);
 }
@@ -4473,7 +4504,7 @@ async function skipChange() {
       if (!confirm(`Skip the change to ${nice(shortName(y))}? Your sheet does not get it.` + (lost.length ? ` This is removed from this phone: ${lost.join("; ")}.` : "") + (back.length ? ` This comes back on this phone: ${back.join("; ")}.` : ""))) { D.log[r - 5] = now; digest(); return; }
       if (lastSave && lastSave.r === r) lastSave = null;
       const left = dayRows(w, d).some(loggedSets), want = left ? d : "", p = planFor(dateForIndex(i)), marks = queue.filter(q => dayMarkQ(q) === String(D0 + i)), first = marks[0] && marks[0].data[0].values[0][0];
-      if (p && p.week === w && p.code === d && (left ? first === "" : dval(i, "G") === d)) {   // the day mark follows the sets that are left
+      if (((p && p.week === w) || (p && p.code) !== d) && (left ? first === "" : dval(i, "G") === d && !markOther(w, d, dateForIndex(i)))) {   // the day mark follows the sets that are left
         drop.push(...marks); const has = !marks.length ? dval(i, "G") : first ? "" : d;   // what the sheet holds now
         D.daily[i][6] = want; if (has !== want) queue.push({ data: [{ range: `Daily!G${D0 + i}`, values: [[want]] }], t: Date.now(), k: {}, id: qid() });
       }
@@ -5050,7 +5081,7 @@ function exPageHTML(n) {
   const setup = [M.setup && ["Setup", M.setup], M.pin && ["Pin", M.pin], M.gym && ["Gym", M.gym], pr.rest && ["Rest", pr.rest]].filter(Boolean);
   const swaps = [pr.alt1, pr.alt2].filter(Boolean);
   return `<div class="expage"><section class="card exmain"><div class="nutlabel">Exercise${mus.length ? " · " + esc(mus.slice(0, 2).map(m => m[0]).join(", ")) : ""}</div><h2>${esc(nice(n))}</h2>
-      <p class="sub">${px ? `In your plan on ${inPlan.map(wdName).join(", ")}: ${px.sets} × ${esc(px.reps)}, RIR ${esc(px.rir)}.` : "Not in this week's plan."}${pr.cue ? " Cue: " + esc(pr.cue) : ""}</p>
+      <p class="sub">${px ? `In your plan on ${inPlan.map(c => wdName(c)).join(", ")}: ${px.sets} × ${esc(px.reps)}, RIR ${esc(px.rir)}.` : "Not in this week's plan."}${pr.cue ? " Cue: " + esc(pr.cue) : ""}</p>
       <div class="kpis expk">${kpi(best ? fmtKg(Math.round(best * 2) / 2) : "–", "Best estimated max, kg")}${kpi(ch == null ? "–" : (ch > 0 ? "+" : "") + ch.toFixed(1) + "%", "Change in 4 weeks")}${kpi(all.reduce((a, y) => a + loggedSets(y), 0), "Sets logged")}${kpi(last ? esc(fmtKg(num(last.load))) : "–", "Last load, kg")}</div>
       ${chart || `<p class="hint">The chart shows once you have 2 weeks with this lift logged.</p>`}<button type="button" class="btn alt" data-hist="${esc(n)}">Every session</button></section>
     <div class="excol">${best ? `<section class="card"><div class="nutlabel">Rep maxes from your best estimate</div><table class="t"><tr><th>Reps</th>${reps.map(r => `<th class="n">${r}</th>`).join("")}</tr><tr><td>kg</td>${reps.map(r => `<td class="n">${plKg(rm(r))}</td>`).join("")}</tr></table><p class="hint">Estimates for a set taken close to failure. Your real numbers decide.</p><div class="nutlabel plgap">Percent of your best estimate</div><table class="t"><tr><th>%</th>${[50, 60, 70, 80, 90, 100].map(p => `<th class="n">${p}</th>`).join("")}</tr><tr><td>kg</td>${[50, 60, 70, 80, 90, 100].map(p => `<td class="n">${plKg(plN25(best * p / 100))}</td>`).join("")}</tr></table><p class="hint">Rounded to 2.5 kg.</p></section>` : ""}
@@ -5378,7 +5409,7 @@ function viewPlan() {
   $("top").innerHTML = head("Plan", sub === "week" || sub === "program" ? (w === 0 ? "Intro days" : "Week " + w) : (sub === "cardio" ? "Cardio and steps" : sub === "build" ? "Block builder" : sub === "import" ? "Your own plan" : sub === "ex" ? "Exercise" : "Exercises and machines"),
     `${sub === "week" || sub === "program" ? `<div class="row2">${stepper("plw-", "plw+", w === 0 ? "Intro" : "Week " + w)}</div>` : ""}${segs("plan", sub === "ex" ? "machines" : sub, planSubs())}`);
   let h = "";
-  const codes = w === 0 ? ["I1", "I2", "I3"] : weekCodes();
+  const codes = w === 0 ? ["I1", "I2", "I3"] : weekCodes(w);
   const nameOf = c => (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).replace(" - ", ": ");
   if (sub === "build") { $("view").innerHTML = viewBuilder(); return; }
   if (sub === "import") { $("view").innerHTML = viewImport(); return; }
@@ -5392,10 +5423,10 @@ function viewPlan() {
     for (let k = 0; k < days; k++) {
       const dt = addD(base, k), c = w === 0 ? codes[k] : planFor(dt)?.code, isT = dt.getTime() === today0().getTime();
       const rs = c ? dayRows(w, c) : [], done = c && rs.length && sessFinished(w, c), some = c && rs.some(loggedSets);
-      h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}${some ? (hl => hl ? `<small class="hl">${esc(hl)}</small>` : "")(sessHeadline(w, c)) : ""}${cdHl(dt)}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : ""}</span></a>`
+      h += c ? `<a class="dayrow ${isT ? "today" : ""}" href="#train" data-act="totrain" data-w="${w}" data-d="${c}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${esc(nameOf(c))}${some ? (hl => hl ? `<small class="hl">${esc(hl)}</small>` : "")(sessHeadline(w, c)) : ""}${swFrom(w, k)}${cdHl(dt)}</b><span class="st ${done ? "ok" : some ? "part" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : ""}</span></a>`
               : (x => `<${x ? `a href="#train" data-trsw="cardio"` : "div"} class="dayrow ${x ? "" : "rest"} ${isT ? "today" : ""}" data-dt="${isoDay(dt)}"><span class="dd">${esc(fmtDate(dt)).replace(" ", "<br>")}</span><b>${x ? "Cardio" : "Rest"}${cdHl(dt)}</b><span class="st">${isT ? "Today" : ""}</span></${x ? "a" : "div"}>`)(cdP[isoDay(dt)]);   // Kyle 20 Dec: a rest day today is a plain row with a Today tag, no glow; TT14: a planned cardio, run or conditioning day is a training day (tt.js adds runs and conditioning)
     }
-    h += `</div></section>` + holdCard();
+    h += `</div>${w ? swBtn(w) : ""}</section>` + holdCard();
   } else if (sub === "program" && !DSK && codes.length) {
     h = `<button type="button" class="btn full" data-act="pled" style="margin-bottom:12px">Edit plan: days and exercises</button>` + h + dayDeck(w, codes);
   } else if (sub === "program") {
@@ -5408,7 +5439,7 @@ function viewPlan() {
       const sets = rs.reduce((a, x) => a + (x.sets || 0), 0), mins = Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec(planOf(x).rest) / 60 + 0.75), 0)) / 5) * 5;
       const musOf = x => { const e = lib.find(v => v.name === x.plain); return (e ? Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 1) : [guessGroup(x.plain || x.name || "")]).filter(Boolean); };
       const dmus = [...new Set(rs.flatMap(musOf))], done = rs.length && sessFinished(w, c), some = rs.some(loggedSets);
-      h += `<section class="card pgday${isT ? " today" : ""}${shut ? " shut" : ""}" data-pg="${esc(key)}"><div class="pghead" data-pgtog="${esc(key)}" role="button" tabindex="0" aria-expanded="${!shut}"><span class="pgwd">${w === 0 ? INTRO[c][0] : wdName(c)}</span><h2>${esc(nameOf(c))}</h2><span class="pgsum">${rs.length} exercises · ${sets} sets · about ${mins} min</span><span class="pgmus">${dmus.map(m => `<i>${esc(m)}</i>`).join("")}</span><span class="pgst ${done ? "ok" : isT ? "now" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : "Planned"}</span></div>
+      h += `<section class="card pgday${isT ? " today" : ""}${shut ? " shut" : ""}" data-pg="${esc(key)}"><div class="pghead" data-pgtog="${esc(key)}" role="button" tabindex="0" aria-expanded="${!shut}"><span class="pgwd">${w === 0 ? INTRO[c][0] : wdName(c, w)}</span><h2>${esc(nameOf(c))}</h2><span class="pgsum">${rs.length} exercises · ${sets} sets · about ${mins} min</span><span class="pgmus">${dmus.map(m => `<i>${esc(m)}</i>`).join("")}</span><span class="pgst ${done ? "ok" : isT ? "now" : ""}">${done ? "Done" : some ? "Started" : isT ? "Today" : "Planned"}</span></div>
         <table class="t pgt"><tr><th>Exercise</th><th class="w">Muscles</th><th>Sets × reps</th><th class="w">RIR</th><th class="w">Rest</th><th>Last time</th><th class="w">Best estimated max</th><th>Next target</th><th></th></tr>
         ${rs.map(x => { const q = prevDone(x), co = (() => { try { return coach(x); } catch (_) { return null; } })(), hs = sessionsOf(x).slice(0, 3), bw = bwAt(dIndexOf(x)), best = Math.max(0, ...hs.map(y => sessE1(y, { bw: false }, bw).e1 || 0));
           const last = q && num(q.load) != null ? fmtKg(num(q.load)) + " kg × " + q.s.filter(z => z.reps !== "").map(z => esc(z.reps)).join(", ") : "–", nx = co && !co.none && co.load != null ? fmtKg(co.load) + " kg × " + repsTxt(setReps(x, co)) : "–";
@@ -5554,7 +5585,7 @@ document.addEventListener("click", ev => {
 });
 
 /* ================= PRs, life-adjusted records, streaks, badges, heatmap ================= */
-const dIndexOf = y => y.week === 0 ? (DAYI[y.day] ?? 0) : (y.week - 1) * 7 + 4 + ((y.arch ? DAYI[y.day] : dayOff(y.day)) ?? 0);
+const dIndexOf = y => y.week === 0 ? (DAYI[y.day] ?? 0) : (y.week - 1) * 7 + 4 + ((y.arch ? DAYI[y.day] : dayOff(y.day, y.week)) ?? 0);
 function lifeTags(y) {
   const i = dIndexOf(y), tags = [], sleep = num(dval(i, "AC")), rec = num(dval(i, "T"));
   const kcalPrev = num(dval(Math.max(0, i - 1), "K")), tgtK = num(tgt("Calorie target, now"));
@@ -7002,11 +7033,121 @@ const hardLocal = x => { const N = v => +v || 0; let h = 0;
   const f = String(x.flag || ""); h -= 0.5 * (/(^|[^A-Za-z@-])(G|LB|B|OM)([^A-Za-z]|$)/.test(f) + /(^|[^A-Za-z@-])S([^A-Za-z]|$)/.test(f));
   return Math.max(0, Math.round(h * 1000) / 1000); };
 const strOK = x => !isTA(x) && (tagsOf(mk(x)).some(t => ["bar", "smith"].includes(t)) || /bench|squat|deadlift|press|row|pull-?up|dip/i.test(x.plain));
+/* ===== Change days for one week (Kyle 22 Dec 17:17; storage: wkDays) =====
+   swMove works on the week as 7 characters and returns { s } or { err }. The rules:
+   - a session with logged sets stays, or moves to the day it was trained; no session goes to a day that is over
+   - today or later: the two days swap. A rest day is a plain move
+   - a session from a day that is over takes the picked day, and the open sessions after it each go to the next training day,
+     in the same order, so their rest days stay between them. One free day later in the week takes the last one. With no
+     free day, the last one takes the day that is over and stays open. */
+const swNm = c => String(sessNames[c] || c).split(" - ")[0], swHas = (w, c) => dayRows(w, c).some(loggedSets);
+const swToday = w => Math.round((today0() - start) / dayMs) - (w - 1) * 7;   // today as a day of week w: under 0 = a later week, over 6 = a past week
+const swTrained = (w, c) => { const a = dayRows(w, c).filter(loggedSets).map(atMs).filter(Boolean), t = a.length && Math.min(...a); return t ? Math.round((new Date(stampDay(t) + "T00:00:00") - start) / dayMs) - (w - 1) * 7 : null; };
+function swMove(w, s, c, k) {
+  const a = [...s], from = a.indexOf(c[1]), t = swToday(w), y = a[k] === "-" ? null : "D" + a[k], dn = wkDayNames(); if (from < 0 || from === k) return { s };
+  if (swHas(w, c)) { if (swTrained(w, c) !== k) return { err: `${swNm(c)} has logged sets. It can move only to the day you trained it.` }; }
+  else if (k < t) return { err: `${dn[k]} is over. Pick today or a later day.` };
+  const ly = y && swHas(w, y); if (ly && swTrained(w, y) !== from) return { err: `${swNm(y)} already has logged sets on ${dn[k]}.` };
+  if (!y || ly || from >= t) { a[from] = a[k]; a[k] = c[1]; return { s: a.join("") }; }
+  const later = [0, 1, 2, 3, 4, 5, 6].filter(i => i === k || i >= Math.max(k, t)), open = later.filter(i => a[i] !== "-" && !swHas(w, "D" + a[i])), free = later.filter(i => a[i] === "-"), line = [c[1], ...open.map(i => a[i])];
+  const days = free.length ? [...open, free[free.length - 1]].sort((p, q) => p - q) : [...open, from];
+  a[from] = "-"; open.forEach(i => { a[i] = "-"; }); line.forEach((z, i) => { a[days[i]] = z; }); return { s: a.join("") };
+}
+const swDiff = (a, b) => [...b].flatMap((z, k) => z !== "-" && a[k] !== z ? [["D" + z, a.indexOf(z), k]] : []);
+const swCan = w => !CV() && !PRACTICE && !!start && w >= 1 && w <= maxWeek() && swToday(w) <= 6;
+const swBtn = (w, t = "Change days this week", cl = "") => swCan(w) ? `<button type="button" class="linkbtn swbtn${cl}" data-act="swopen" data-w="${w}">${swToday(w) < 0 && !cl ? `Change days in week ${w}` : t}</button>` : "";
+const swFrom = (w, k) => { const s = wkDays(w); if (!s || s[k] === "-" || swToday(w) > 6) return ""; const o = planStr().indexOf(s[k]); return o === k ? "" : `<small class="hl">Moved from ${wkDayNames()[o]} this week</small>`; };
+// what happens to the other sessions, in words
+function swSays(a, b, c) {
+  const dn = wkDayNames(), o = swDiff(a, b).filter(x => x[0] !== c), to = ([z, , k]) => `${swNm(z)} moves to ${dn[k]}`; if (!o.length) return "No other session moves.";
+  return o.length < 3 ? o.map(to).join(" and ") + "." : `The other ${o.length} sessions each move to the next training day, and ${to(o[o.length - 1])}.`;
+}
+/* Today: the Swap button in the plan card (SD3 A). swPicks = the sessions of this week that can be today's, each with the week text after the
+   swap. An earlier session with no sets is in the list as "Open from Mon". */
+const SW_ICO = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>`;
+function swPicks() {
+  const p = planFor(today0()), w = p && p.week; if (!swCan(w)) return [];
+  const s = wkDays(w) || planStr(), t = swToday(w);
+  return [...s].map(z => "D" + z).filter(c => c !== "D-" && c !== p.code && dayRows(w, c).length).map(c => [c, swMove(w, s, c, t).s]).filter(([, r]) => r && r !== s);
+}
+function swPick() {
+  const l = swPicks(); if (!l.length) { $("swsheet")?.classList.remove("on"); sw = null; return render(); }
+  const p = planFor(today0()), w = p.week, s = wkDays(w) || planStr(), t = swToday(w), dn = wkDayNames(), log = weekCodes(w).filter(c => c !== p.code && swHas(w, c) && !l.some(x => x[0] === c)).map(swNm);
+  const row = (c, st, r) => { const [n, ...m] = String(sessNames[c] || c).split(" - "); return `<button type="button" class="swrow swp${r ? "" : " today"}" data-act="${r ? "swnow" : "swclose"}" data-c="${c}"><b>${esc(n)}${m.length ? `<small>${esc(m.join(" - "))}</small>` : ""}</b><i>${st}</i></button>`; };
+  const el = swEl(" swpick"); sw = { w, s, at: performance.now() };
+  el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="swclose" aria-label="Close">✕</button><h2>What do you want to train today?</h2><span></span></div><div class="sheetbody">
+    <div class="swlist">${p.code ? row(p.code, "Today's plan") : ""}${l.map(([c, r]) => { const k = s.indexOf(c[1]); return row(c, swHas(w, c) ? "Started today" : `${k < t ? "Open from" : "Planned"} ${dn[k]}`, r); }).join("")}</div>
+    <p class="hint">${log.length ? `Already logged: ${esc(log.join(", "))}. ` : ""}Only this week changes.</p></div>`;
+}
+/* Save the days of one week. In one write: the setting, Daily F (plan session of each day), and the stars, end time and minutes of a
+   session (Daily BN:BP), which sit on the session's day. */
+function swSet(w, s, c) {
+  const own = planStr(), was = wkDays(w) || own, C = ["BN", "BO", "BP"].map(colIdx), cs = swDiff(was, s).map(x => x[0]), i = dailyIndexFor(today0()), p0 = planFor(today0()), put = [], at = new Map();
+  const cell = (r, c) => String((D.daily[r] || [])[c] ?? ""), lpd = c => !!(ls.get("gl.mode", {})[w + "|" + c] || {}).lpd, set = (r, c, v) => { const row = D.daily[r] || (D.daily[r] = []); while (row.length <= c) row.push(""); row[c] = v; };
+  const mv = cs.map(c => [sessIdx(w, c), c]).map(([a, c]) => [a, c, C.map(k => cell(a, k))]).filter(m => m[2].some(Boolean));
+  settings[wkKey(w)] = s === own ? "" : isoDay(start) + "|" + s;   // "" and not a delete: a deleted setting comes back from the sheet
+  mv.forEach(([a]) => at.set(a, ["", "", ""])); mv.forEach(([, c, v]) => at.set(sessIdx(w, c), v));
+  const g = k => !!(ls.get(k, {}) || {})[settings.sheetId];
+  at.forEach((v, r) => { if (r < 0 || r >= D.daily.length) return; C.forEach((c, k) => set(r, c, v[k])); if (g("gl.grid66") && g("gl.grid68")) put.push({ range: `Daily!BN${D0 + r}:BP${D0 + r}`, values: [v] }); });
+  const r0 = riI0(w), F = [...s].slice(0, Math.max(0, D.daily.length - r0)).map(z => [z === "-" ? "Rest" : "D" + z]);
+  if (F.length) { F.forEach(([v], k) => set(r0 + k, colIdx("F"), v)); put.push({ range: `Daily!F${D0 + r0}:F${D0 + r0 + F.length - 1}`, values: F }); }
+  const p1 = planFor(today0());
+  if (p0 && p1 && p1.week === w && p0.code !== p1.code) {   // today has another session now: Train opens it, and "Short session" follows it
+    [week, day] = [w, p1.code || day]; curEx = 0; uiSave();
+    const il = settings.ill, k0 = w + "|" + p0.code; if (il && p0.code && !swHas(w, p0.code)) for (const q of ["s2", "s3"]) if (il[q] === k0) il[q] = p1.code ? w + "|" + p1.code : "";   // the step back after illness stays with today (R10)
+    const y = p1.code && lpd(p1.code) ? "Y" : ""; if (i >= 0 && i < D.daily.length && (y || (p0.code && lpd(p0.code))) && cell(i, 7) !== y) { set(i, 7, y); put.push({ range: `Daily!H${D0 + i}`, values: [[y]] }); } }
+  ls.set("gl.cache", D); setStamp();
+  enqueue(setTab === true && featOn("settingsSync") ? put.concat(setRows()) : put); saveSettings(); digest(); render();
+  $("swtoast")?.remove(); if (c === "undo" || !swDiff(was, s).length) return;
+  document.body.insertAdjacentHTML("beforeend", `<div id="swtoast" role="status"><span>${c ? `<b>${esc(swNm(c))} is today's session.</b> ${esc(swSays(was, s, c))}` : `<b>Week ${w} days changed.</b>`}</span><button type="button" data-act="swnow" data-w="${w}" data-s="${was}" data-now="${s}">Undo</button></div>`);
+  const el = $("swtoast"); setTimeout(() => el.remove(), 9000);
+}
+// the sheet with the 7 days: tap a session, then tap its new day. Nothing is saved before Save.
+let sw = null;
+function swEl(cl = "") { let el = $("swsheet"); if (!el) { el = document.createElement("div"); el.id = "swsheet"; document.body.append(el); } el.className = "sheet" + cl; requestAnimationFrame(() => el.classList.add("on")); return el; }
+function swSheet(w) { sw = { w, s: wkDays(w) || planStr(), pick: "", msg: "" }; swEl(); swDraw(); }
+function swDraw() {
+  const { w, s, pick } = sw, t = swToday(w), was = wkDays(w) || planStr(), own = planStr(), dn = wkDayNames(), i0 = riI0(w);
+  $("swsheet").innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="swclose" aria-label="Close">✕</button><h2>${t >= 0 ? "Change days this week" : "Change days in week " + w}</h2><span></span></div><div class="sheetbody">
+    <p class="sub" role="status">${esc(sw.msg || (pick ? `Now ${tapWord()} the new day for ${swNm(pick)}.` : `${tapWord(1)} a session, then ${tapWord()} its new day. The other weeks keep their days.`))}</p>
+    <div class="swlist">${[...s].map((z, k) => { const c = z === "-" ? "" : "D" + z, has = c && swHas(w, c), o = own.indexOf(z), dt = dateForIndex(i0 + k);
+      const st = has ? (sessFinished(w, c) ? "Done" : "Started") : k === t ? "Today" : k < t ? (c ? "Open" : "Over") : "";
+      return `<button type="button" class="swrow${c && c === pick ? " on" : ""}${k === t ? " today" : ""}${c && was[k] !== z ? " new" : ""}" data-swk="${k}" aria-pressed="${!!c && c === pick}"><span class="dd">${dn[k]}<br>${dt.getDate()} ${dt.toLocaleDateString("en-GB", { month: "short" })}</span><b>${c ? esc(swNm(c)) : "Rest"}${c && o !== k ? `<small>Plan day: ${dn[o]}</small>` : ""}</b><i>${st}</i></button>`; }).join("")}</div>
+    <button type="button" class="btn full" data-act="swsave"${s === was ? " disabled" : ""}>Save for ${t >= 0 ? "this week" : "week " + w}</button>
+    ${s !== own ? `<button type="button" class="btn alt full" data-act="swown">Back to the plan's days</button>` : ""}
+    <p class="hint">Logged sets stay with their session. Your plan does not change.</p></div>`;
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-swk],[data-act^=sw]"); if (!b || !/^sw(go|open|now|close|save|own)$/.test(b.dataset.act || "swnow")) return; const a = b.dataset.act; ev.stopImmediatePropagation(); ev.preventDefault();
+  if (a === "swopen") { if (ped && ped.saving) return; $("pled")?.classList.remove("on"); if ($("pled")) ped = null; return swSheet(+b.dataset.w); }
+  if (a === "swgo") return swPick();
+  if (b.dataset.now) {   // Undo: only while the week is still as this swap left it
+    const w = +b.dataset.w; $("swtoast").remove(); haptic("ok"); if ((wkDays(w) || planStr()) === b.dataset.now) swSet(w, b.dataset.s, "undo"); return; }
+  if (b.closest(".swp") && (!sw || performance.now() - sw.at < 500)) return;   // the second tap of a double tap on Swap lands on this list
+  if (a === "swnow") {   // worked out again now: midnight, a sync or a logged set can change the week while the list is open
+    const c = b.dataset.c, p = swPicks().find(x => x[0] === c); if (!p) return swPick();
+    haptic("ok"); $("swsheet").classList.remove("on"); sw = null; swSet(planFor(today0()).week, p[1], c); return document.querySelector(".swgo")?.focus({ preventScroll: true }); }
+  if (!sw) return;
+  if (a === "swclose" || a === "swsave") { const { w, s } = sw; sw = null; $("swsheet").classList.remove("on"); if (a === "swsave") { haptic("ok"); swSet(w, s); } return; }
+  if (a === "swown") { sw.s = planStr(); sw.pick = sw.msg = ""; return swDraw(); }
+  const k = +b.dataset.swk, c = sw.s[k] === "-" ? "" : "D" + sw.s[k]; sw.msg = "";
+  if (!sw.pick) { if (c) sw.pick = c; } else if (c === sw.pick) sw.pick = "";
+  else { const r = swMove(sw.w, sw.s, sw.pick, k); if (r.err) sw.msg = r.err; else sw.s = r.s; sw.pick = ""; }
+  haptic("tap"); swDraw(); $("swsheet").querySelector(`[data-swk="${k}"]`)?.focus();
+});
 /* session done (Kyle 15 Dec): once a session is finished, the Train tab shows a done screen for that day in place of the
    exercise cards, so it no longer looks like you are still on exercise 5. Each exercise opens its card for edits.
    The week strip builds up: "That's 2 in the books". Finished = every planned set logged, or "Finish" tapped. */
 const sdOpen = new Set();
-const sessPast = (w, d) => { const i = sessIdx(w, d), dt = dateForIndex(i); return !!dt && dt < today0(); };
+/* A session trained on another day than its planned day (Kyle's friend, 22 Dec): one saved set of Monday's session on Tuesday
+   showed "Session done". A session with a set saved today is today's work, so its planned day is not over yet. The day comes
+   from the row's "Done at" stamp (it follows the sheet to a second phone), or from this phone's session clock. A stamp before
+   04:00 belongs to the evening before, as in lateShiftH. */
+const stampDay = t => { const d = new Date(t); return isoDay(d.getHours() < 4 ? new Date(t - 4 * 3600000) : d); };
+const trainedToday = (w, d, dt = today0()) => { const t = isoDay(dt), rs = dayRows(w, d).filter(loggedSets); if (!rs.length) return false;
+  if (rs.some(y => { const a = atMs(y); return a != null && stampDay(a) === t; })) return true;
+  const e = (ls.get("gl.sess", {}) || {})[w + "|" + d]; return !!(e && e.end && stampDay(e.end) === t); };
+const sessPast = (w, d) => { const i = sessIdx(w, d), dt = dateForIndex(i); return !!dt && dt < today0() && !trainedToday(w, d); };
 // finished = every planned set logged, or "Finish" tapped, or a past day with sets logged (it can't be carried on)
 // "Finish" is kept on the device it was tapped on; another device, which did not run this session (no gl.sess entry of today for it), sees the end time in the sheet (Daily BO)
 const finElse = (w, d) => { const m = (ls.get("gl.sess", {}) || {})[w + "|" + d]; return !(m && m.start >= today0().getTime()) && !!lastSetOf(w, d); };   // an entry from an earlier day (or an earlier block) is not this session
@@ -7052,14 +7193,14 @@ function sessDone(rs, sl) {
   const m = ls.get("gl.sess", {})[sessKey()] || {}, done = rs.reduce((a, x) => a + Math.min(x.sets, loggedSets(x)), 0), plan = rs.reduce((a, x) => a + x.sets, 0);
   const hard = rs.reduce((a, x) => a + (num(x.hard) || 0), 0), prs = rs.filter(isPR), mins = sessMins(m);
   const vol = rs.reduce((a, x) => a + x.s.reduce((b, z) => b + (trueLoad(x, sLoad(x, z)) || 0) * (+z.reps || 0), 0), 0);
-  const codes = week === 0 ? ["I1", "I2", "I3"] : weekCodes(), fin = codes.filter(c => sessFinished(week, c));
+  const codes = week === 0 ? ["I1", "I2", "I3"] : weekCodes(week), fin = codes.filter(c => sessFinished(week, c));
   const nm = c => (week === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(/[:\-–]/)[0].trim();
   const left = codes.filter(c => !fin.includes(c) && !sessPast(week, c));
   return `<section class="card sdone"><div class="sdtop"><span class="sdtick" aria-hidden="true">✓</span><div><div class="nutlabel">Session done</div><h2>${esc(nm(day))}</h2></div></div>
     <div class="kpis"><div class="kpi"><div class="v">${done}<small>/${plan}</small></div><div class="l">Sets</div></div><div class="kpi"><div class="v">${Math.round(hard * 10) / 10}</div><div class="l">Hard sets</div></div><div class="kpi"><div class="v">${mins ?? "–"}</div><div class="l">Minutes</div></div><div class="kpi"><div class="v">${(vol / 1000).toFixed(1)}</div><div class="l">Tonnes</div></div></div>
     ${sdTime(m)}
     ${prs.length ? `<div class="prs"><b>${prs.length} new best${prs.length > 1 ? "s" : ""}</b>${prs.map(x => `<span>${esc(shortName(x))}</span>`).join("")}</div>` : ""}
-    <p class="sub sdnext">${left.length ? `Next: ${esc(nm(left[0]))}${week ? " on " + esc(wdName(left[0])) : ""}.` : (week === 0 ? "The intro is done." : `Every session this week is done.<canvas class="pfxstar" data-pfx="pickups/power-star|gold|.5" data-loop="1" aria-hidden="true"></canvas>`)}</p>
+    <p class="sub sdnext">${left.length ? `Next: ${esc(nm(left[0]))}${week ? " on " + esc(wdName(left[0], week)) : ""}.` : (week === 0 ? "The intro is done." : `Every session this week is done.<canvas class="pfxstar" data-pfx="pickups/power-star|gold|.5" data-loop="1" aria-hidden="true"></canvas>`)}</p>
     ${enjoyRow(week, day)}
     <div class="ssbtns"><button type="button" class="btn alt" data-act="sdrecap">Recap</button><button type="button" class="btn alt" data-act="shareSession">Share</button></div></section>
     ${setReview(rs)}
@@ -7445,7 +7586,9 @@ document.addEventListener("change", async ev => {
     if (el.dataset.set === "dob" && u18() && (settings.goals || []).includes("fatloss")) { settings.goals = settings.goals.filter(g => g !== "fatloss"); if (!settings.goals.length) settings.goals = ["fitness"]; }   // under 18: no fat-loss goal (Fuel 24A.19)
     saveSettings(); if (el.dataset.set === "sheetId") refresh(true); if (el.dataset.set === "dob") { nutriApply(); render(); return; } if (el.dataset.set === "height" && nutriApply()) render(); return; }
   if (el.dataset.act === "bwnow") { const v = bwFromIn(el.value); if (v == null || v < BW_KG[0] || v > BW_KG[1]) { if (el.value.trim()) nope(el); return; } setTodayWeight(v); if (nutriApply()) render(); return; }
-  if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; const se = startDateErr(el.value); if (se) { flash(el.closest(".f") || el, se); el.value = tgt("Week 1 start"); return; } D.targets[r - 1][1] = el.value; digest(); if (await enqueue([{ range: `Targets!B${r}`, values: [[el.value]] }])) refresh(false); return; }
+  if (el.dataset.act === "start") { const r = tgtRow("Week 1 start"); if (!el.value) return; const se = startDateErr(el.value); if (se) { flash(el.closest(".f") || el, se); el.value = tgt("Week 1 start"); return; } const s0 = start; D.targets[r - 1][1] = el.value; digest();
+    if (s0 && start) { wkReset(v => s0.getDay() === start.getDay() && v.startsWith(isoDay(s0)) ? isoDay(start) + v.slice(10) : ""); saveSettings(); digest(); }   // the changed weeks move with the block
+    if (await enqueue([{ range: `Targets!B${r}`, values: [[el.value]] }])) refresh(false); return; }
   if (el.dataset.act === "rnote") { const r = WR0 + pWeek, v = textSafe(el.value.trim()), rowv = D.review[pWeek] || (D.review[pWeek] = []); while (rowv.length <= colIdx("BP")) rowv.push(""); rowv[colIdx("BP")] = v; ls.set("gl.cache", D); enqueue([{ range: `'Weekly Review'!BP${r}`, values: [[v]] }]); return; }   // phone copy too, or a redraw showed the note as gone
   // train
   const cardEl = el.closest(".card[data-i]"); if (!cardEl) return;
@@ -8032,7 +8175,7 @@ function fixSessCols() {
   if (!featOn("settingsSync") || setTab !== true || setTabFail) return;   // read the sheet's flag first, and have a tab to write it to
   const C = ["BN", "BO", "BP"].map(colIdx), mv = [], at = new Map();
   for (let w = 1; w <= (maxWeek() || 0); w++) for (const d of ["D1", "D2", "D3", "D4", "D5", "D6"]) {
-    if (!dayRows(w, d).length) continue; const a = (w - 1) * 7 + 4 + DAYI[d], b = sessIdx(w, d); if (a === b) continue;
+    if (!dayRows(w, d).length) continue; const a = (w - 1) * 7 + 4 + DAYI[d], b = sessIdx(w, d); if (a === b || wkDays(w)) continue;
     const v = C.map(c => String((D.daily[a] || [])[c] ?? "")); if (v.some(Boolean)) mv.push([a, b, v]); }
   const full = i => C.some(c => String((D.daily[i] || [])[c] ?? "") !== "");
   for (;;) {   // drop a move onto a filled row that is not itself moving, until none is left
@@ -9261,11 +9404,11 @@ function dayDeck(w, codes) {
   const cut = Math.max(3, Math.min(...codes.map(c => dayRows(w, c).length).filter(n => n > 0)));
   const li = x => `<li><button type="button" class="dkx" data-dkx="${x.r}" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button><span>${x.sets} × ${esc(String(x.reps))}</span></li>`;
   const card = (c, k) => { const rs = dayRows(w, c), sets = rs.reduce((a, x) => a + (x.sets || 0), 0), mins = Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec(planOf(x).rest) / 60 + 0.75), 0)) / 5) * 5, nm = (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(" - ")[0];
-    return `<section class="dkc${c === tc ? " today" : ""}" data-dkc="${esc(c)}" aria-label="${esc(w === 0 ? INTRO[c][0] : wdName(c))}, ${esc(nm)}"><div class="dkn">${k + 1}/${codes.length}</div><div class="dkd">${w === 0 ? INTRO[c][0] : wdName(c)}</div><div class="dks">${esc(nm)}${c === tc ? " · today" : ""}</div>
+    return `<section class="dkc${c === tc ? " today" : ""}" data-dkc="${esc(c)}" aria-label="${esc(w === 0 ? INTRO[c][0] : wdName(c, w))}, ${esc(nm)}"><div class="dkn">${k + 1}/${codes.length}</div><div class="dkd">${w === 0 ? INTRO[c][0] : wdName(c, w)}</div><div class="dks">${esc(nm)}${c === tc ? " · today" : ""}</div>
       <ol>${rs.slice(0, rs.length > cut + 1 ? cut : rs.length).map(li).join("")}</ol>${rs.length > cut + 1 ? `<ol class="dkmore" start="${cut + 1}" hidden>${rs.slice(cut).map(li).join("")}</ol><button type="button" class="linkbtn dkmorebtn" data-act="dkmore" aria-expanded="false">and ${rs.length - cut} more exercise${rs.length - cut === 1 ? "" : "s"}</button>` : ""}
       <div class="dkf"><span>${rs.length} exercises</span><span>${sets} sets</span><span>about ${mins} min</span></div></section>`; };
   const on = tc || codes[0];
-  return `<div class="dkpick" id="dkpick" role="tablist" aria-label="Days">${codes.map((c, k) => `<button type="button" role="tab" data-dkgo="${k}" class="${c === on ? "on" : ""}" aria-selected="${c === on}">${w === 0 ? INTRO[c][0] : wdName(c)}<small>${esc((w === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(" - ")[0])}</small></button>`).join("")}</div>
+  return `<div class="dkpick" id="dkpick" role="tablist" aria-label="Days">${codes.map((c, k) => `<button type="button" role="tab" data-dkgo="${k}" class="${c === on ? "on" : ""}" aria-selected="${c === on}">${w === 0 ? INTRO[c][0] : wdName(c, w)}<small>${esc((w === 0 ? INTRO[c][1] : (sessNames[c] || c)).split(" - ")[0])}</small></button>`).join("")}</div>
     <div class="dkdeck" id="dkdeck">${codes.map(card).join("")}</div>`;
 }
 function dkAfter() {
@@ -9326,6 +9469,7 @@ function drawPlanEditor() {
   const el = $("pled"); if (!el || !ped) return; const L = ped.locked;
   const names = [...new Set([...libList(), ...catList()].map(e => e.name))].sort((a, b) => a.localeCompare(b));
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="pedclose" aria-label="Close">✕</button><h2>Edit plan</h2><span></span></div><p class="vh" role="status" id="pedSay"></p><div class="sheetbody">
+    <p class="sub"><b>A day you change here changes in every week.</b> A week with its own days keeps them.</p>${swBtn(Math.max(1, (planFor(today0()) || {}).week || 1), "Change this week only", " swfull")}
     <p class="sub">${L ? "Your block has started. You can move days and swap exercises from this week on. Adding, removing or reordering exercises comes with your next block." : "Your block has not started, so you can change anything. Sets, reps and RIR per exercise: " + tapWord() + " Edit in Program."}</p>
     <datalist id="pedNames">${names.map(n => `<option value="${esc(n)}">`).join("")}</datalist>
     ${ped.sessions.map((S, si) => `<section class="card pedsess"><div class="pedhead"><b>${esc(S.name)}</b><select data-pedday="${si}" aria-label="Day for ${esc(S.name)}">${WDN3.map((d, k) => `<option value="${k}" ${S.day === k ? "selected" : ""}>${d}</option>`).join("")}</select></div>
@@ -9406,7 +9550,8 @@ async function savePlan0() {
       await ensureLibrary(pl, c); } } }
   if (ped.locked) {
     // same rows; new weekday in col B, swapped names in D/Q and in this and later weeks' unlogged Log rows
-    const cw = Math.max(1, planFor(today0())?.week || 1);
+    const cw = Math.max(1, planFor(today0())?.week || 1), own = planStr(), moved = ped.sessions.some(S => S.day !== ((start.getDay() + 6) % 7 + dayOff(S.code)) % 7);
+    if (moved) { for (let w = 1; w < cw; w++) settings[wkKey(w)] = isoDay(start) + "|" + (wkDays(w) || own); saveSettings(); }   // past weeks keep the days they were trained on
     for (const S of order) for (const x of S.ex) { const v = D.prog[x.src]; if (!v) continue; const r = x.src + 5; v[1] = WDN3[S.day]; data.push({ range: `Program!B${r}`, values: [[v[1]]] });
       if (x.was) { const from = stripTags(v[3]), to = stripTags(x.name);
         v[3] = x.name; v[16] = to; data.push({ range: `Program!D${r}`, values: [[textSafe(x.name)]] }, { range: `Program!Q${r}`, values: [[textSafe(to)]] });
@@ -9429,6 +9574,7 @@ async function savePlan0() {
       log.push([w, codeOf.get(S), x.name, (o && o[0]) || v[ph], (o && o[1]) || v[11], (o && o[2]) || v[12]]); logX.push([stripTags(x.name), k, STAGE_G[v[17] || guessGroup(x.name)] || 4]); })); }
     const room = 398 - r0 + 1; if (log.length > room) throw { msg: `The sheet has room for ${room} rows of weeks; this plan needs ${log.length}. Remove some exercises.` };
     while (log.length < room) { log.push(Array(6).fill("")); logX.push(Array(3).fill("")); }
+    wkReset(); saveSettings();   // the sessions get new numbers, so the old day changes do not fit
     data.push({ range: "Program!A5:AM45", values: prog.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!A${r0}:F398`, values: log.map(v => v.map(c => textSafe(String(c ?? "")))) }, { range: `Log!AA${r0}:AC398`, values: logX.map(r => r.map(textSafe)) });
     D.prog = prog.map(v => v.slice(0, 17));
   }
@@ -10297,7 +10443,7 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   opt = opt || {}; const pbo = plan.o; plan = planClean(plan); const chk = planCheck(plan, opt.force); if (chk.err) throw { code: "plan", msg: chk.err };
   // waiting writes name Log rows by number: they go first, or they would land on the new plan's rows
   if (queue.length && (!(await flush()) || queue.length)) throw { code: "plan", msg: `${queue.length} change${queue.length > 1 ? "s are" : " is"} still saving to your sheet. Try again when you are online.` };
-  const base = plan.weeks[0], days = planDays(base.sessions), lib = libList(), pd0 = settings.planDays;
+  const base = plan.weeks[0], days = planDays(base.sessions), lib = libList(), pd0 = settings.planDays, wk0 = wkReset();
   settings.planDays = base.sessions.length;   // day names below (wdName) follow the new plan's session count
   const slots = []; base.sessions.forEach((s, si) => s.ex.forEach((x, xi) => slots.push({ si, xi, s, x, code: "D" + days[si] })));
   const order = slots.slice().sort((a, b) => days[a.si] - days[b.si] || a.xi - b.xi);
@@ -10336,7 +10482,7 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: [...(opt.extra || []),
     { range: "Program!A5:AM45", values: safe(prog) }, { range: "Log!A5:F398", values: safe(log) }, { range: "Log!AA5:AC398", values: safe(logX) }, { range: `Daily!F6:F${5 + daily.length}`, values: daily },
     ...libRows.flatMap(([i, n, c]) => [{ range: `Library!A${LIB0 + i}`, values: [[textSafe(n)]] }, ...libCredRanges(LIB0 + i, c)])] });
-  } catch (e) { settings.planDays = pd0; throw e; }
+  } catch (e) { settings.planDays = pd0; Object.assign(settings, wk0); throw e; }
   for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (D.lib = D.lib || [])[i] = v; }
   { const sw = {}; base.sessions.forEach(s => s.ex.forEach(x => { if (x.start) sw[stripTags(x.name)] = x.start; })); if (Object.keys(sw).length) settings.startW = sw; else delete settings.startW; if (settings.ptWW) Object.keys(sw).forEach(k => delete settings.ptWW[k]); }   // first loads from a plan file; any other plan clears them. Weights found with Find my working weight (ptWW) stay unless this file sets that lift
   settings.planDays = base.sessions.length; saveSettings(); if (opt.done) opt.done();

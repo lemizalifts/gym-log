@@ -80,6 +80,11 @@ const week = async () => {   // today's session is in the sheet; the refused set
   await log2(h, ids[0], 0, 8, 2, 60); await until(() => S.get('Daily', g)[6]); await sent(h); await h.ev('week = 1; curEx = 0; render(); 1'); await wait(300);
   const i = await h.ev('+document.querySelector(".card[data-i]").dataset.i'); S.mode = 'status:400'; await log2(h, i, 0, 6, 2, 50); await refused(h); await skip(h); await wait(300); S.mode = 'ok'; await h.ev('flush()'); await until(async () => !(await h.ev('queue.length'))); await wait(500);
   check('Skip on a set of another week leaves today done', !!S.get('Daily', g)[6] && S.get('Log', r[0])[8] === '8' && asked.length === 1, [S.get('Daily', g)[6], asked]); await end(h); };
+const weekMoved = async () => {   // the same, but today's session is one that the plan has on another day: the mark is still of that session
+  const { S, h, asked, g } = await start(), go = async w => { await h.ev(`week = ${w}; day = "D3"; curEx = 0; render(); 1`); await wait(400); return h.ev('+document.querySelector(".card[data-i]").dataset.i'); };
+  await log2(h, await go(2), 0, 8, 2, 60); await until(() => S.get('Daily', g)[6]); await wait(500); const had = S.get('Daily', g)[6];
+  const i = await go(1); S.mode = 'status:400'; await log2(h, i, 0, 6, 2, 50); await refused(h); await skip(h); await wait(300); S.mode = 'ok'; await h.ev('flush()'); await until(async () => !(await h.ev('queue.length'))); await wait(500);
+  check('and also when today\'s session is one of another day', had === 'D3' && S.get('Daily', g)[6] === 'D3' && asked.length === 1, [had, S.get('Daily', g)[6], asked]); await end(h); };
 const clear = (h, i) => h.ev(`(async () => { const x = rows[${i}]; x.s[0] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; unmarkSessionDone(); render(); await writeLog(x, "sets"); render(); })()`);
 const relog = async () => {
   const { S, h, asked, ids, r, g } = await start(); S.mode = 'status:400';
@@ -99,4 +104,4 @@ const coachV = async () => {
   const { S, h, asked, ids } = await start(); S.mode = 'status:400'; await log2(h, ids[0], 0, 8, 2, 60); await refused(h); const n = await h.ev('queue.length'); S.mode = 'ok';
   await h.ev('ls.set("gl.cview", { id: "lifter", name: "A", who: "Alex", at: 1 }); cvReload().then(() => 1)'); await wait(800); await h.page.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'drop'; document.getElementById('banner').append(b); b.click(); }); await wait(400);
   check('in coach view Skip leaves the coach\'s own waiting set alone', !asked.length && await h.ev('queue.length') === n, [asked, n]); await end(h); };
-(async () => { await Promise.all([one(), no(), two()]); await Promise.all([second(), signal(), landed()]); await Promise.all([markOnly(), note(), week(), relog()]); await Promise.all([cleared(), sorted(), coachV(), noLoad()]); check('no page errors', !errs.length, errs.slice(0, 3)); })();
+(async () => { await Promise.all([one(), no(), two()]); await Promise.all([second(), signal(), landed()]); await Promise.all([markOnly(), note(), week(), relog()]); await Promise.all([cleared(), sorted(), coachV()]); await Promise.all([noLoad(), weekMoved()]); check('no page errors', !errs.length, errs.slice(0, 3)); })();
