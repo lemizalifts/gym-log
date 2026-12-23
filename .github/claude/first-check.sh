@@ -5,6 +5,8 @@
 # over it, as the checkers do), runs every test file the change adds or edits in both, and writes <out>/redgreen.md.
 # Output lines hold file names and counts only: the logs of this public repository are public.
 set -u
+# The change's own tests run here: they get no GitHub sign-in variables (they could mint a token) and no GitHub token
+for v in $(compgen -e | grep -E '^(ACTIONS_|GH_TOKEN|GITHUB_TOKEN|ANTHROPIC_)'); do unset "$v"; done
 SHA=$1; OUT=$2; mkdir -p "$OUT/res"
 g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }
 BASE=$(g merge-base "$SHA" origin/main) || { echo "no merge base"; exit 1; }

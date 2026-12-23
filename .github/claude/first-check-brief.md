@@ -22,11 +22,13 @@ line must be something they can run again. You do not approve, merge, comment or
    `tools/test/README.md` in `/tmp/fc/fix` first. Run the same script in both folders and compare. For every
    handler the change touches, run at least these cases:
    - no signal: the save or tap with the network gone (replace `window.fetch` with one that rejects; setOffline
-     alone does not stop the test sheet), then signal back. Nothing lost, nothing sent twice.
+     alone does not stop the test sheet; open with `token: true`, or nothing is ever sent), then signal back. Nothing lost, nothing sent twice.
    - a fast double tap on each changed button.
    - three quick saves 0.5 s apart: count the rows in the test sheet, do not count requests.
    - when the change touches what is saved or read from the sheet: a second phone that still runs the old code
      (`/tmp/fc/base`) on the same data, and a reload on the first phone.
+   - a damaged copy of each stored value the change reads (settings, phone storage, sheet cell): cut off, wrong type,
+     an old date, an empty object. A good copy on the other side must not be lost.
    - the limits of each value the change reads: empty, 0, a negative number, a very large number, text for a number,
      kg and lb, a 13 to 17 year old profile, a person with no wearable.
    - what the change sits next to: the same number on Today, Train, Progress, Plan and Me after the step.
@@ -36,6 +38,9 @@ line must be something they can run again. You do not approve, merge, comment or
 4. Answer two questions with yes, no or unsure, each with the line of the change that decides it:
    does the change alter what a user sees (look, layout, wording)? does it alter the sheet's layout or what is saved?
 5. Re-run each fault once more before you report it.
+6. Do not stop at the first fault. Before you write the result, go through the cases in step 3 one by one: each is
+   run, or it does not apply (say why). "Left for time" is not a reason while you still have turns: a run may take
+   an hour.
 
 ## What counts as a fault
 Only what you can show: these steps on `/tmp/fc/fix` give this wrong result (and what `/tmp/fc/base` gives for the
