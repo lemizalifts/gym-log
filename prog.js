@@ -4,10 +4,10 @@
    its own names in G: constants and functions as they are, and app.js `let` values as getters (G.D, G.rows, G.plLift ...),
    so a value app.js changes later is read fresh. Write new Progress code here only if it uses no new app.js name,
    or add that name to progLoad in app.js. */
-window.GN_PROG_V = "1.286.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PROG_V = "1.291.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PROG = G => {
 "use strict";
-const { BENCH_TNG, COMP_LV, DAYI, dayOff, wkDayNames, illDay, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit } = G;
+const { BENCH_TNG, COMP_LV, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit } = G;
 /* ===== D37 (Kyle 18 Dec 23:12: D30 v2 "Yes, build all 14"): 14 review cards under the Sunday review, phone and PC, from real data.
    RI1 week report, RI2 next week's loads (coach()), RI3 recovery trend (own normal = baseStat band), RI4 food week, RI5 planned
    sessions done (reason kept in settings.rvMiss; never a count of misses), RI6 pain check (log pain flags + Worst joint pain), RI7 deload check (the R7 signs, not a
@@ -37,6 +37,31 @@ function riWeekStats(w) {
   ds.forEach(d => { per[dayOff(d)] += dayRows(w, d).reduce((a, x) => a + (num(x.hard) || 0), 0); });
   return { n: ds.length, done: ds.filter(d => dayRows(w, d).some(loggedSets)).length, hard: wr.reduce((a, x) => a + (num(x.hard) || 0), 0), pr: wr.filter(x => loggedSets(x) && isPR(x)).length, per, bw: num(rv(w, RV.bw)) };
 }
+/* Patterns P2-P6 (Attendance and Nudges 5.2). Each must pass in the whole record and in both blocks of the guard (attGuard). */
+const hm = m => String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+// P2 steady start time: 80%+ of done sessions start inside one 2-hour window, 20+ timed sessions (8+ in each block)
+function attP2(Gd) { if (!Gd || !Gd.ok) return null;
+  const win = (L, need) => { const m = L.filter(x => x.done && x.m != null).map(x => x.m).sort((a, b) => a - b); if (m.length < need) return null; let best = null;
+    for (const a of m) { const d = m.filter(v => v >= a && v <= a + 120).length; if (!best || d > best.d) best = { a, d, n: m.length }; } return best && best.d / best.n >= 0.8 ? best : null; };
+  const all = win(Gd.P, 20); if (!all || !Gd.segs.every(L => { const b = win(L, 8); return b && Math.abs(b.a - all.a) <= 60; })) return null;
+  return { a: hm(all.a), b: hm(all.a + 120), d: all.d, n: all.n }; }
+// P3 quick comeback: after an open planned day, a session within 2 days on 80%+ of 8+ occasions (4+ in each block)
+function attP3(Gd) { if (!Gd || !Gd.ok) return null;
+  const occ = L => { const o = []; L.forEach((x, j) => { if (!x.done && (j === 0 || L[j - 1].done) && x.k + 2 < settings.att.s.length) { const nx = L.slice(j + 1).find(y => y.done); o.push(!!nx && nx.k - x.k <= 2); } }); return o; };
+  const ok = (o, need) => o.length >= need && o.filter(Boolean).length / o.length >= 0.8, all = occ(Gd.P);
+  return ok(all, 8) && Gd.segs.every(L => ok(occ(L), 4)) ? { d: all.filter(Boolean).length, n: all.length } : null; }
+// P4 short sessions grow: of 6+ short sessions (Daily H "Y" on a planned day), 50%+ ran the full plan or past 45 minutes. Shown only
+// once the guard passes, but tested on this block's log alone: the session clock (gl.sess) starts again with each block.
+function attP4(Gd) { if (!Gd || !Gd.ok) return null; const sess = ls.get("gl.sess", {}) || {}; let n = 0, d = 0;
+  for (const x of [...new Set(G.rows.filter(y => y.week >= 1).map(y => y.week + "|" + y.day))]) { const [w, c] = x.split("|"), rs = dayRows(+w, c); if (!rs.some(loggedSets)) continue;
+    const i = Math.min(...rs.filter(loggedSets).map(y => dIndexOf(y))); if (!/^y/i.test(String(dval(i, "H")))) continue; n++;
+    const m = sess[x], full = rs.every(y => loggedSets(y) >= y.sets), long = m && m.end && m.start && (m.end - m.start) / 60000 > 45; if (full || long) d++; }
+  return n >= 6 && d / n >= 0.5 ? { d, n } : null; }
+// P6 own-behaviour link: planned days after 7+ hours in bed (Daily AB: typed, or filled by a sleep import; hidden when the person hides the box) against the rest, 15+ points higher, 8+ in each group
+function attP6(Gd) { if (!Gd || !Gd.ok || hiddenF("AB")) return null; const d0 = attD0(settings.att), t = (L, need) => { const A = [], B = [];
+    L.forEach(x => { const v = num(dval(dailyIndexFor(addD(d0, x.k)), "AB")); if (v == null) return; (v >= 7 ? A : B).push(x.done); });
+    if (A.length < need || B.length < need) return null; const ra = A.filter(Boolean).length / A.length, rb = B.filter(Boolean).length / B.length; return ra - rb >= 0.15 ? { d: A.filter(Boolean).length, n: A.length } : null; };
+  const all = t(Gd.P, 8); return all && Gd.segs.every(L => t(L, 4)) ? all : null; }
 function riCards(w) {
   if (!G.D || w < 1) return [];
   const out = [], t0 = dailyIndexFor(today0()), i0 = riI0(w), dayIs = k => i0 + k, past = k => dayIs(k) <= t0, RI_WD = wkDayNames();   // the block week starts on their first session day
@@ -108,7 +133,7 @@ function riCards(w) {
   // Kyle 21 Dec: each weekly goal is a mission name and one exact line. The saved value stays the old text (rvMission reads both). No own-goal box (Kyle 21 Dec, Feedback); an own goal saved before stays on Today until a tile is picked.
   safe(10, () => { const cur = (settings.rvFocus || {})[w], cp = rvShow(cur) ? rvMissionNow(cur, w) : "", now = cp ? `<p class="rif">Mission for week ${w}, ${esc(rvMission(cur)[0])}: ${esc(cp)}</p>` : "";
     if (riI0(w + 1) <= t0) return now ? riCard(10, "Mission", "", now) : "";   // #315: the next week has started, so no mission is picked for it here
-    const f = (settings.rvFocus || {})[w + 1] || "", pt = num(tgt("Protein target")), opts = [pt ? `Protein: ${riNf(pt)} g a day` : "Protein every day", "Sleep 7 hours or more", "Log every set", "8,000 steps a day", ...(calmMode() ? [] : ["Weigh in every morning"]), ...rvExtra()], fm = f && rvMission(f);
+    const f = (settings.rvFocus || {})[w + 1] || "", pt = num(tgt("Protein target")), opts = [pt ? `Protein: ${riNf(pt)} g a day` : "Protein every day", "Sleep 7 hours or more", "Log every set", "8,000 steps a day", ...(calmMode() ? [] : ["Weigh in every morning"]), ...rvExtra().filter(o => o !== "mf:volume" || rvVolOk(w + 1))], fm = f && rvMission(f);
     if (/^mf:/.test(f) && !opts.includes(f) && rvOk(f.slice(3))) opts.push(f);   // a saved mission stays a tile after a goal change
     return riCard(10, "Mission for next week", "Pick one. Today shows it every day next week.", `<div class="rimsn">${opts.map(o => { const m = rvMission(o); return `<button type="button" data-rifoc="${w + 1}" data-v="${esc(o)}" class="${f === o ? "on" : ""}" aria-pressed="${f === o}" style="--mc:${m[3]}">${rvmIcon(m[2])}<b>${esc(m[0])}</b><small>${esc(m[1])}</small></button>`; }).join("")}</div>${f ? `<div class="riprev"><span>On Today next week</span><b>Mission: ${esc(fm[0])}</b>${fm[1] ? `<small>${esc(fm[1])}</small>` : ""}</div>` : ""}${now}`); });
   // RI11 cardio week
@@ -133,8 +158,51 @@ function riCards(w) {
     for (let v = w - 1; v >= 1 && li.length < 6; v--) { const ds = G.map(([g, , dec]) => [g, rv(v, dec)]).filter(([, d]) => d), note = rv(v, "BP"); if (!ds.length && !note) continue;
       li.push(`<li><button type="button" data-riwk="${v}"><b>Week ${v}${rv(v, 1) ? " · " + esc(rv(v, 1)) : ""}</b><span>${ds.map(([g, d]) => esc(String(d).toUpperCase()) + " " + esc(g)).join(" · ")}${note ? (ds.length ? ". " : "") + esc(note) : ""}</span><i aria-hidden="true">›</i></button></li>`); }
     return li.length ? riCard(14, "Past reviews", "Earlier weeks, newest first.", `<ul class="rilist">${li.join("")}</ul>`) : ""; });
+  // RI15 plan next week (N1, N2, N7; Attendance and Nudges 3.1, 3.3, 3.11, 6.1). Each session gets a start time and, with 2+ gyms, a gym;
+  // one tap keeps last week's slots. The time only sets the calendar reminder; it never decides whether a session counts (3.3).
+  // N2 free route: a calendar file with an alarm 30 minutes before each session; the phone's own calendar reminds, the app sends
+  // nothing (no push, no server). Under 18: no reminders outside the app (7.2), so no calendar file. N7: after 8 weeks on target in a
+  // row or 26 weeks of training, ask once whether to keep the calendar button. Coping line: once a block (3.1).
+  safe(15, () => { if (!attOwn()) return ""; const nw = w + 1, codes = RI_DAYS.filter(d => dayRows(nw, d).length); if (!codes.length) return "";
+    const P = settings.attPlan || {}, cur = P[nw] || {}, prev = P[w] || {}, gy = gyms(), p2 = attP2(attGuard()), blk = ((settings.lastBlock || {}).n || 0) + 1, cope = (settings.attCope || {})[blk];
+    const st = runOff() ? {} : streaks(), a = settings.att, age = a && a.s.indexOf("1") >= 0 ? (a.s.length - a.s.indexOf("1")) / 7 : 0, ask = settings.attKeep == null && (st.weeks >= 8 || age >= 26);
+    const rowsH = codes.map(d => { const v = cur[d] || {}, nm = String(G.sessNames[d] || d).split(" - ")[0];
+      return `<div class="attrow"><b>${RI_WD[dayOff(d)]} · ${esc(nm)}</b><input type="time" data-attt="${nw}|${d}" value="${esc(v.t || "")}" aria-label="Start time for ${RI_WD[dayOff(d)]}">${gy.length > 1 ? `<select data-attg="${nw}|${d}" aria-label="Gym for ${RI_WD[dayOff(d)]}"><option value="">Gym</option>${gy.map(g => `<option value="${esc(g.id)}"${v.g === g.id ? " selected" : ""}>${esc(g.name)}</option>`).join("")}</select>` : ""}</div>`; }).join("");
+    const cal = u18() || settings.attKeep === false ? "" : `<button type="button" class="btn alt" data-act="attics" data-w="${nw}"${codes.some(d => (cur[d] || {}).t) ? "" : " disabled"}>Add to my calendar</button><p class="rif">Your phone's calendar reminds you 30 minutes before each session. Gym Nut sends nothing.</p>`;
+    return riCard(15, "Plan next week", `When and where for each session in week ${nw}. A session counts whenever you do it.`, `<div class="attplan">${rowsH}</div>
+      <div class="attbtns">${Object.keys(prev).length ? `<button type="button" class="linkbtn" data-act="attsame" data-w="${nw}">Same as week ${w}</button>` : ""}${p2 && codes.some(d => !(cur[d] || {}).t) ? `<button type="button" class="linkbtn" data-act="attp2" data-w="${nw}" data-v="${p2.a}">Use ${p2.a} for all</button>` : ""}</div>
+      ${cal}${ask && !u18() ? `<div class="attask"><span>You have trained steadily for a while. Keep the calendar button here?</span><button type="button" class="linkbtn" data-act="attkeep" data-v="1">Keep it</button><button type="button" class="linkbtn" data-act="attkeep" data-v="0">Hide it</button></div>` : settings.attKeep === false && !u18() ? `<button type="button" class="linkbtn" data-act="attkeep" data-v="1">Show the calendar button</button>` : ""}
+      <button type="button" class="attcope${cope ? " on" : ""}" data-act="attcope" data-v="${blk}" aria-pressed="${!!cope}">If something gets in the way, I will do the short session.</button>`); });
+  // RI16 patterns (P1-P6, Attendance and Nudges 5.1, 5.2; Recovery 24.9). Only positive patterns, at most 3, own history with counts,
+  // never a cause. The guard: 60 planned sessions over 12 weeks, and each pattern holds in the last two blocks. Under 18 or calm mode:
+  // P1-P4 only (no run, no body link). P6 uses only a field the person fills in themselves (time in bed), never a wearable field.
+  safe(16, () => { if (!attOwn()) return ""; const Gd = attGuard(), out2 = [];
+    if (!Gd.ok) return riCard(16, "Your patterns", "", `<p class="rif">Patterns from your own record show after 60 planned sessions over 12 weeks. So far: ${Gd.n} planned ${Gd.n === 1 ? "session" : "sessions"} over ${Gd.wk} ${Gd.wk === 1 ? "week" : "weeks"}.</p>`);
+    const p1 = attWd(1, Gd); if (p1) out2.push(`${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][p1.wd]}s are your most reliable day: ${p1.d} of ${p1.n} done.`);
+    const p2 = attP2(Gd); if (p2) out2.push(`Most of your sessions start between ${p2.a} and ${p2.b}: ${p2.d} of ${p2.n}.`);
+    const p3 = attP3(Gd); if (p3) out2.push(`After a day you did not train as planned, you were back within 2 days ${p3.d} of ${p3.n} times.`);
+    const p4 = attP4(Gd); if (p4) out2.push(`${p4.d} of ${p4.n} short sessions turned into a full session.`);
+    if (!runOff()) { const b = streaks().best; if (b >= 2) out2.push(`Your best run: ${b} weeks on target.`);
+      const p6 = attP6(Gd); if (p6) out2.push(`On days after 7 or more hours in bed you trained on ${p6.d} of ${p6.n} planned days.`); }
+    return riCard(16, "Your patterns", out2.length ? "From your own record. They describe what happened, not why." : "", out2.length ? `<ul class="attpat">${out2.slice(0, 3).map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="rif">No pattern is clear enough yet. Each one must show in your last two blocks.</p>`); });
   return out;
 }
+document.addEventListener("change", ev => { const t = ev.target, k = t.dataset && (t.dataset.attt || t.dataset.attg); if (!k) return;   // RI15 start time and gym per session
+  const [w, d] = k.split("|"), P = settings.attPlan = Object.assign({}, settings.attPlan); P[w] = Object.assign({}, P[w]); P[w][d] = Object.assign({}, P[w][d], { [t.dataset.attt ? "t" : "g"]: t.value });
+  saveSettings(); const ic = document.querySelector(`[data-act="attics"][data-w="${w}"]`); if (ic) ic.disabled = !Object.values(P[w]).some(x => x && x.t); });   // no redraw: it would take the focus off a time being typed
+/* the buttons of RI15 "Plan next week" (ds = the button's data-*) */
+let attTap = ["", 0];
+function attAct(act, ds) { if (attTap[0] === act && Date.now() - attTap[1] < 450) return; attTap = [act, Date.now()];   // a fast double tap is one tap
+  const w = +ds.w, P = settings.attPlan = Object.assign({}, settings.attPlan);
+  if (act === "attsame") P[w] = JSON.parse(JSON.stringify(P[w - 1] || {}));
+  if (act === "attp2") { P[w] = Object.assign({}, P[w]); weekCodes().filter(d => dayRows(w, d).length).forEach(d => { if (!(P[w][d] || {}).t) P[w][d] = Object.assign({}, P[w][d], { t: ds.v }); }); }
+  if (act === "attkeep") settings.attKeep = ds.v === "1";
+  if (act === "attcope") { const c = settings.attCope = Object.assign({}, settings.attCope); if (c[ds.v]) delete c[ds.v]; else c[ds.v] = 1; }
+  if (act === "attics" && !u18()) { const e = v => String(v).replace(/[\\;,]/g, m => "\\" + m).replace(/\r\n|\r|\n/g, "\\n"), L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Gym Nut//EN"], stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
+    for (const [d, v] of Object.entries(P[w] || {})) { if (!v || !/^\d\d:\d\d$/.test(v.t || "") || !dayRows(w, d).length) continue; const st = isoDay(dateForIndex(riI0(w) + dayOff(d))).replace(/-/g, "") + "T" + v.t.replace(":", "") + "00", nm = String(G.sessNames[d] || d).split(" - ")[0], g = gyms().find(x => x.id === v.g);
+      L.push("BEGIN:VEVENT", "UID:gn-" + w + "-" + d + "-" + st + "@gymnut", "DTSTAMP:" + stamp, "DTSTART:" + st, "DURATION:PT1H", "SUMMARY:" + e("Gym Nut: " + nm), ...(g ? ["LOCATION:" + e(g.name)] : []), "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + e(nm + " in 30 minutes. 25 minutes counts."), "TRIGGER:-PT30M", "END:VALARM", "END:VEVENT"); }
+    L.push("END:VCALENDAR"); const f = document.createElement("a"); f.href = URL.createObjectURL(new Blob([L.join("\r\n") + "\r\n"], { type: "text/calendar" })); f.download = "gym-nut-week-" + w + ".ics"; document.body.append(f); f.click(); f.remove(); return; }
+  saveSettings(); render(); }
 const rvExtra = () => { const gs = settings.goals || []; return RV_MF.filter(m => rvOk(m[0]) && (!m[5] || m[5].some(g => gs.includes(g)))).map(m => "mf:" + m[0]); };
 const MO_CROWN = `<svg class="mo-crown" viewBox="0 0 24 16" aria-hidden="true"><path d="M3 13 L2 4 L8 8 L12 2 L16 8 L22 4 L21 13 Z M3 15.5 H21"/></svg>`;
 // PS9: the week up to this one with the most hard sets (the Week report's number); none until two weeks have hard sets
@@ -306,5 +374,5 @@ function plTrend(o, goal, nowWk, meetWk, F) {
   s += p.map((q, i) => `<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${i === p.length - 1 ? 4.5 : 3}" fill="${i === p.length - 1 ? "var(--red)" : "var(--card)"}" stroke="var(--ink)" stroke-width="2"/>`).join("");
   return s + `<text x="${L}" y="${H - 4}">${p.length} wk logged</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${plMeet() ? "MEET" : "+" + (meetWk - nowWk) + " WK"}</text></svg>`;
 }
-return { riCards, plView };
+return { riCards, plView, attAct };
 };

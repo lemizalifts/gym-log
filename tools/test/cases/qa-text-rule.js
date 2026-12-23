@@ -16,7 +16,7 @@ const friend = PROFILES.find(p => p.name === "new-friend");
 // read the words as written: capitals from CSS (text-transform) are turned off first
 const body = h => h.page.evaluate(() => { if (!document.getElementById("qaNoCaps")) { const st = document.createElement("style"); st.id = "qaNoCaps"; st.textContent = "*{text-transform:none!important}"; document.head.append(st); } return document.body.innerText; });
 (async () => {
-  const src = ["app.js", "obpc.js", "prog.js"].map(f => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8")).join("\n");
+  const src = ["app.js", "setup.js", "obpc.js", "prog.js"].map(f => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8")).join("\n");
   check("source: none of the old lines is left in app.js or obpc.js", !found(src).length, found(src));
 
   // phone: walk the phone setup page by page (start tomorrow, so Today shows the before-the-first-session card)

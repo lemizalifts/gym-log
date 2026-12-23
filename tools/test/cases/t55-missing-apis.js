@@ -7,7 +7,8 @@ const STRIP = () => { delete window.SpeechRecognition; delete window.webkitSpeec
 const bare = async opt => { const h = await open(opt); await h.page.addInitScript(STRIP); await h.page.reload(); await h.page.waitForTimeout(500); return h; };
 (async () => {
   // 1) speech: Train voice note falls back to typing; the note lands on the exercise, in the log write, and after a reload
-  const h = await bare({ hash: '#train', token: true, settings: { haptics: true } });
+  // noon: from 00:00 to 04:00 a saved set moves today back a day (lateShiftH), so the reload would show another session
+  const h = await bare({ now: '2026-12-21T12:00:00', hash: '#train', token: true, settings: { haptics: true } });
   check('the browser really has no speech, location or vibration', await h.page.evaluate(() => !window.SpeechRecognition && !window.webkitSpeechRecognition && !navigator.geolocation && !navigator.vibrate));
   await h.ev('openVoice()'); await h.page.waitForTimeout(500);
   check('Train voice note: no Start talking button, the keyboard hint shows', await h.page.evaluate(() => !document.querySelector('#voice [data-act=mic]') && /keyboard/i.test(document.querySelector('#voice .hint')?.innerText || '')));
