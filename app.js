@@ -1032,7 +1032,7 @@ function logShift(hd) {
 async function loadAll(maySkip) {
   const sid = settings.sheetId, mod = await sheetMod(sid);
   if (maySkip && mod && D && D.at && D.s1 && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
-    D.chk = setReadAt = Date.now(); if (!setSeen) { Object.assign(setSeenT, ls.get("gl.setT", {})); setSeen = true; }   // the sheet did not change, so it holds the stamps this phone has
+    D.chk = Date.now(); if (!setSeen) { Object.assign(setSeenT, ls.get("gl.setT", {})); setSeen = true; }   // the sheet did not change, so it holds the stamps this phone has
     if (setTabFail) setTimeout(() => loadSettingsTab(), 0);   // the settings read failed earlier: try again
     const ok = (ls.get("gl.tabsOk", {}) || {})[sid] || {};   // #355: the sheet is unchanged, so the tabs read last time are still there; without this, settings
     if (ok.set && setTab === undefined) setTab = true; if (ok.gym && gymTab === undefined) gymTab = true;   // and gyms never sync this session and the 04:00 review stays off
@@ -3473,24 +3473,30 @@ async function setSync(force) {
 }
 /* SH12: a settings write holds every setting, so an older copy (another phone changed one since, or this write waited for a
    signal or a sign-in) put the newer values back. The tab is read just before the write goes, and the newer change wins per key. */
-let setReadAt = 0;   // when the app opened on a sheet that did not change since the last load: a write right after it needs no read
 const setSeenT = {}; let setSeen = false;   // setSeenT: the stamp each setting had in the sheet when this phone last read it (a setting not in the sheet then: 0)
 function setSent(q) {   // a settings write is in the sheet: its stamps are what the sheet holds now
-  for (const w of Array.isArray(q.data) ? q.data : []) if (w && /^'App settings'!A2/.test(w.range)) { for (const r of w.values || []) if (r && r[0]) setSeenT[r[0]] = +String(r[2]).replace(/^'/, "") || 0; setSeen = true; }
+  for (const w of Array.isArray(q.data) ? q.data : []) if (w && /^'App settings'!A(?!1:)/.test(w.range)) { for (const r of w.values || []) if (r && r[0]) setSeenT[r[0]] = +String(r[2]).replace(/^'/, "") || 0; setSeen = true; }
 }
 async function setFresh(q) {
-  if (Date.now() - setReadAt < 3000 || !Array.isArray(q.data) || !q.data.some(w => w && w.range === "'App settings'!A1:C1")) return;
+  if (!Array.isArray(q.data) || !q.data.some(w => w && w.range === "'App settings'!A1:C1")) return;
   const rest = q.data.filter(w => !(w && /^'App settings'!A/.test(w.range)));
-  try { const [v] = await Promise.race([getRanges(["'App settings'!A2:C300"]), new Promise((_, no) => setTimeout(no, 8000))]); setStamp(); setMerge(v); }
+  let v; try { [v] = await Promise.race([getRanges(["'App settings'!A2:C300"]), new Promise((_, no) => setTimeout(no, 8000))]); setStamp(); setMerge(v); }
   catch (e) { if (e && e.code === "http" && e.status === 400) return;   // the tab is not there yet: nothing to merge
     if (rest.length) return;
     const settingsOnly = x => Array.isArray(x.data) && x.data.length > 0 && x.data.every(w => w && /^'App settings'!A/.test(w.range));
     if (!(e && e.code === "auth") && queue.some(x => !settingsOnly(x))) { queue.sort((a, b) => settingsOnly(a) - settingsOnly(b)); qKeep(); return "later"; }
     throw e && e.code && e.code !== "http" ? e : { code: "offline" }; }
-  q.data = rest.concat(setRows());
+  q.data = rest.concat(setRows(v || []));
 }
-function setRows() {   // the whole App settings tab as writes
+/* Two phones that read the tab in the same moment and then write it both: a write of every setting put the other phone's new value back.
+   So after a read (v = the rows in the sheet) only the settings that differ go out, each to its own row, and a new setting goes below the last row.
+   shortcut: two phones that each add a new setting in the same moment pick the same row, and the lost one comes back when its phone opens again; use values:append if that is seen. */
+function setRows(v) {
   const t = ls.get("gl.setT", {}), keys = Object.keys(t).sort();
+  if (v && v.length) { const cells = k => [k, "'" + setVal(k), "'" + t[k]], left = new Set(keys), out = [];
+    v.forEach((r, i) => { const k = r && r[0]; if (!k || !(k in t)) return; left.delete(k); if (r[1] !== setVal(k) || +r[2] !== t[k]) out.push({ range: `'App settings'!A${i + 2}:C${i + 2}`, values: [cells(k)] }); });
+    if (left.size) out.push({ range: `'App settings'!A${v.length + 2}:C${v.length + 1 + left.size}`, values: [...left].map(cells) });
+    return [{ range: "'App settings'!A1:C1", values: [SET_HEAD] }, ...out]; }
   return [{ range: "'App settings'!A1:C1", values: [SET_HEAD] }, { range: `'App settings'!A2:C${keys.length + 1}`, values: keys.map(k => [k, "'" + setVal(k), "'" + t[k]]) }];   // ' keeps both as text, so Sheets does not turn them into numbers or TRUE
 }
 async function loadGyms() {
@@ -5540,6 +5546,7 @@ function attRec() {
         if (st) { const d = new Date(st); m = Math.floor((d.getHours() * 60 + d.getMinutes()) / 15).toString(36).padStart(2, "0"); } }
       else c = illDay(dailyIndexFor(dt)) || why[p.week + "|" + p.code] === "ill" ? "i" : "0"; }
     s[j] = c; if (m !== "--" || !t[j]) t[j] = m; }
+  if (s.length > ATT_MAX) return;   // a clock years ahead: attClean would drop this record at the next read
   const n = { d0: a.d0, s: s.join(""), t: t.join("") }; if (JSON.stringify(n) !== JSON.stringify(settings.att)) { settings.att = n; saveSettings(); }
 }
 /* a copy from the sheet or storage is kept only in the shape attRec writes: a real ISO d0, s of "1" "0" "i" "." (at most ATT_MAX days), t rebuilt as "--" pairs where unreadable */
