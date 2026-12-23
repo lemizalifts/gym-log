@@ -4218,16 +4218,19 @@ const sLoad = (x, z) => num(z.load) ?? num(x.load);
    so the person can fix it. Honest notes are not faults (checker, 22 Dec): "BW", "Bar" or "Pin 8" loses only its kg and keeps its reps, and a
    hold, carry or skip logged in seconds, metres or turns gets a far higher limit. */
 const SANE_KG = 1500, TIMED = /\bplanks?\b|side bridge|wall.?sit|\b[lv].?sit\b|\bholds?\b|\bcarr(y|ies)\b|\bwalks?\b|\bsleds?\b|\bprowler\b|\byoke\b|\bhangs?\b(?!\s+(power|muscle|squat|clean|snatch|high|pull))|isometric|jump.?rope|skipping/i;
-// reps as typed: "60s", "8 reps" and "1:30" are read; "8+2" (rest-pause) and "8-10" count the first number, the reps done in one go. null = not a count
+/* reps as typed: "60s", "8 reps" and "1:30" are read; "8+2" (rest-pause) and "8-10" count the first number, the reps done in one go.
+   A note after the count is fine ("12/side", "10 each", "8 paused"), so the set is not called impossible. A weight ("12 kg"), a percentage
+   or a date ("10-Aug", "10 Aug", 2026-10-08) is not a count: null. "40 m" stays: carries and sleds are logged in metres. */
 function repsTyped(v) {
   const t = String(v ?? "").trim(); let m;
-  if ((m = /^(\d{1,2}):([0-5]\d)$/.exec(t))) return m[1] * 60 + +m[2];
-  if ((m = /^(\d{1,2})\s*(m|mins?|minutes?)$/i.exec(t))) return m[1] * 60;
-  m = /^(\d{1,5})([.,]\d+)?\s*(s|secs?|seconds?|reps?|x)?\.?$/i.exec(t) || /^(\d{1,3})\s*[+/–-]\s*\d{1,3}$/.exec(t); return m ? +m[1] : null;
+  if ((m = /^(\d{1,2}):([0-5]\d)(?!\S)[^\d]*$/.exec(t))) return m[1] * 60 + +m[2];
+  if ((m = /^(\d{1,2})\s*(m|mins?|minutes?)\b[^\d]*$/i.exec(t))) return m[1] * 60;
+  if (/%|\d\s*(kgs?|kilos?|kilograms?|lbs?|pounds?|st|stones?|km|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\b/i.test(t)) return null;
+  m = /^(\d{1,5})([.,]\d{1,2})?(?!\s*[-–])[^\d]*$/.exec(t) || /^(\d{1,3})\s*(?:l|r|left|right)?\s*[+/–-]\s*\d{1,3}(?!\s*[-–/])[^\d]*$/i.exec(t); return m ? +m[1] : null;
 }
 // a typed load: "bad" = an impossible or misread number, "none" = words, or a number that is not the whole weight (pin 8, 20/side, 2x20), "kg" = num() reads it right
 function loadKind(t) {
-  if (/^[+-]?inf(inity)?$|^nan$|^[+-]?[\d.]+e[+-]?\d+$/i.test(t) || /^[£$€]?\s*-/.test(t) || /^\d{1,3}(,\d{3})+$/.test(t)) return "bad";
+  if (/^[+-]?inf(inity)?$|^nan$|^[+-]?[\d.]+e[+-]?\d+$/i.test(t) || /^[£$€]?\s*-\s*[\d.,]/.test(t) || /^\d{1,3}(,\d{3})+$/.test(t)) return "bad";
   const bw = /^(bw|body.?weight)\s*/i.exec(t), r = bw ? t.slice(bw[0].length) : t, n = r.match(/\d+([.,]\d*)?|[.,]\d+/g) || [];
   return n.length !== 1 || (bw && !/^\+/.test(r)) || /\b(pins?|level|setting|hole|plates?)\b|side/i.test(r) ? "none" : "kg";
 }
@@ -4812,7 +4815,7 @@ const progLoad = () => progApi ? Promise.resolve(true) : progLoad.p || (progLoad
   const s = document.createElement("script"); s.src = "prog.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_PROG_V)) { progLoad.p = null; progFail = true; s.remove(); return res(false); } try {
     progApi = window.GN_PROG({ get D() { return D; }, get rows() { return rows; }, get sessNames() { return sessNames; }, get plLift() { return plLift; }, set plLift(v) { plLift = v; }, get plWk() { return plWk; }, get plReps() { return plReps; }, get plRpe() { return plRpe; }, get plEdit() { return plEdit; }, get plDotsGoal() { return plDotsGoal; }, get plTool() { return plTool; }, get plOver() { return plOver; }, get plTon() { return plTon; }, get plGoalTot() { return plGoalTot; }, get plWuLift() { return plWuLift; }, get plDateOld() { return plDateOld; }, get ppose() { return ppose; },
-      BENCH_TNG, COMP_LV, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit });
+      BENCH_TNG, COMP_LV, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit });
     progFail = false; res(true); } catch (e) { progFail = true; progLoad.p = null; res(false); } };
   s.onerror = () => { progFail = true; progLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 function viewProgress() {   // Progress reads the log with the impossible sets left out (setBad); Train and the sheet keep them as typed
@@ -4865,7 +4868,7 @@ function viewProgress0() {
   const pts = [], avg = [];
   // only up to today: the sheet's 7-day average formula repeats the last value on days that have not happened yet
   const tIdx = dailyIndexFor(today0());
-  D.daily.forEach((r, i) => { if (i > tIdx) return; const a = bwKg(r[colIdx("I")]), b = bwKg(r[colIdx("J")]); if (a != null) pts.push([i, bwNum(a)]); if (b != null && pts.length) avg.push([i, bwNum(b)]); });   // SG1: in the person's unit; H5: 9999, 0, -5 or "around 80" is not a weigh-in
+  D.daily.forEach((r, i) => { if (i > tIdx) return; const a = bwKg(r[colIdx("I")]), b = wAvg(i); if (a != null) pts.push([i, bwNum(a)]); if (b != null && pts.length) avg.push([i, bwNum(b)]); });   // SG1: in the person's unit; H5: 9999, 0, -5 or "around 80" is not a weigh-in
   const lastAvg = avg.length ? avg[avg.length - 1][1] : null, sw = (v => v == null ? null : Math.round(bwNum(v) * 10) / 10)(num(tgt("Start bodyweight")));
   h += `<section class="card"><h2>Body weight</h2><div class="kpis">
     <div class="kpi"><div class="v">${lastAvg != null ? lastAvg.toFixed(1) : "–"}</div><div class="l">7-day avg ${bwU()}</div></div>
