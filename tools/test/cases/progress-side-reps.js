@@ -13,9 +13,9 @@ const text = h => h.page.evaluate(() => document.querySelector("#view").innerTex
 (async () => {
   for (const [tag, vp] of [["phone", [390, 844]], ["PC", [1440, 900]]]) {
     let h = await open({ now: NOW, token: true, hash: "#progress", vp, mut: base });
-    const read = JSON.parse(await h.ev(`JSON.stringify(["12/side", "12 / side", "10 each", "10 each leg", "10 ea", "12 per side", "12 e/s", "12L/12R", "10 (each arm)", "8-10 each", "2 min each side", "1:30 each", "8 paused"].map(repsTyped))`));
-    check(`${tag} S1 one-side and noted reps are read as the count`, JSON.stringify(read) === "[12,12,10,10,10,12,12,12,10,8,120,90,8]", read);
-    const not = JSON.parse(await h.ev(`JSON.stringify(["2026-10-08", "10-Aug", "8/10/2026", "1e308", "-5", "-5 each", "12 kg", "80kg each", "60%", "each", "AMRAP", "-", "1,000", "1,000 m"].map(repsTyped))`));
+    const read = JSON.parse(await h.ev(`JSON.stringify(["12/side", "12 / side", "10 each", "10 each leg", "10 ea", "12 per side", "12 e/s", "12L/12R", "10 (each arm)", "8-10 each", "2 min each side", "1:30 each", "8 paused", "12 strict", "10 secs", "400 m"].map(repsTyped))`));
+    check(`${tag} S1 one-side and noted reps are read as the count`, JSON.stringify(read) === "[12,12,10,10,10,12,12,12,10,8,120,90,8,12,10,400]", read);
+    const not = JSON.parse(await h.ev(`JSON.stringify(["2026-10-08", "10-Aug", "8/10/2026", "1e308", "-5", "-5 each", "12 kg", "80kg each", "60%", "each", "AMRAP", "-", "1,000", "1,000 m", "10 Aug", "10 August", "8 oct", "12 kilos", "12 pounds", "5 km"].map(repsTyped))`));
     check(`${tag} S1 dates, weights, percentages, thousands and words are still not a count`, not.every(v => v === null), not);
     const kind = JSON.parse(await h.ev(`JSON.stringify(["-", "–", "—", "- ", "-50", "- 50 kg", "£-5", "-.5"].map(loadKind))`));
     check(`${tag} S1 a lone dash is no load; a negative load is still impossible`, JSON.stringify(kind) === '["none","none","none","none","bad","bad","bad","bad"]', kind);

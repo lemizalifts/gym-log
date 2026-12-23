@@ -4178,12 +4178,12 @@ const sLoad = (x, z) => num(z.load) ?? num(x.load);
 const SANE_KG = 1500, TIMED = /\bplanks?\b|side bridge|wall.?sit|\b[lv].?sit\b|\bholds?\b|\bcarr(y|ies)\b|\bwalks?\b|\bsleds?\b|\bprowler\b|\byoke\b|\bhangs?\b(?!\s+(power|muscle|squat|clean|snatch|high|pull))|isometric|jump.?rope|skipping/i;
 /* reps as typed: "60s", "8 reps" and "1:30" are read; "8+2" (rest-pause) and "8-10" count the first number, the reps done in one go.
    A note after the count is fine ("12/side", "10 each", "8 paused"), so the set is not called impossible. A weight ("12 kg"), a percentage
-   or a date ("10-Aug", 2026-10-08) is not a count: null. */
+   or a date ("10-Aug", "10 Aug", 2026-10-08) is not a count: null. "40 m" stays: carries and sleds are logged in metres. */
 function repsTyped(v) {
   const t = String(v ?? "").trim(); let m;
   if ((m = /^(\d{1,2}):([0-5]\d)(?!\S)[^\d]*$/.exec(t))) return m[1] * 60 + +m[2];
   if ((m = /^(\d{1,2})\s*(m|mins?|minutes?)\b[^\d]*$/i.exec(t))) return m[1] * 60;
-  if (/%|\d\s*(kgs?|lbs?)\b/i.test(t)) return null;
+  if (/%|\d\s*(kgs?|kilos?|kilograms?|lbs?|pounds?|st|stones?|km|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\b/i.test(t)) return null;
   m = /^(\d{1,5})([.,]\d{1,2})?(?!\s*[-–])[^\d]*$/.exec(t) || /^(\d{1,3})\s*(?:l|r|left|right)?\s*[+/–-]\s*\d{1,3}(?!\s*[-–/])[^\d]*$/i.exec(t); return m ? +m[1] : null;
 }
 // a typed load: "bad" = an impossible or misread number, "none" = words, or a number that is not the whole weight (pin 8, 20/side, 2x20), "kg" = num() reads it right
