@@ -10990,6 +10990,12 @@ const CARDIO_HEAD = ["Date", "Type", "Minutes", "Effort", "Details", "Avg HR", "
 const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 const stepGoal = () => +settings.stepGoal || ({ desk: 7000, some: 8000, most: 10000, hard: 12000 })[settings.activity] || 8000;
 let cdLoading = false;
+let ctApi = null;   // AF batch 3: Cardio tools (cardio-tools.js), loaded on the first tap of "Cardio tools" under the cardio quick log
+const ctLoad = () => ctLoad.p || (ctLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "cardio-tools.js?v=" + (CFG.version || "");
+  s.onload = () => { if (lazyStale(window.GN_CT_V)) { ctLoad.p = null; s.remove(); return res(); } try { ctApi = window.GN_CT({ $, esc, num, settings, saveSettings, render, today0, isoDay, fmtDate, hhmm, textSafe, quickMsg, haptic, audioInit, hasWearable, tapWord, cdForm, D: () => D, tt: () => ttLoad().then(() => ttApi) }); render(); } catch (e) { console.error(e); ctLoad.p = null; } res(); };
+  s.onerror = () => { ctLoad.p = null; s.remove(); quickMsg("Cardio tools could not load. Try again when you are online."); res(); }; document.head.append(s); }));
+document.addEventListener("click", ev => { if (ev.target.closest("[data-ctl]")) ctLoad(); });
+const CT_STUB = `<section class="card ct" id="ctcard"><button type="button" class="btn alt full" data-ctl>Cardio tools</button><p class="hint">An interval timer, incline walk presets, a rower split tool and GPX file import.</p></section>`;
 function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
 async function loadCardio1() {
   try { const [v] = await getRanges(["Cardio!A2:K1000"]); D.cardio = (await readPast(v, "Cardio", "K", 1000)) || []; queueOnto(D); } catch (e) { D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
@@ -11274,7 +11280,7 @@ function viewCardio() {
         <div class="cl-g2"><label class="cl-f"><span class="cl-lab">Workload</span><input id="cdWork" inputmode="decimal" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Unit</span><select id="cdWorkU" class="cl-in t" style="height:48px">${CARDIO_WU.map(u => `<option>${u}</option>`).join("")}</select></label></div>
         <p class="hint" style="margin-top:6px">Watts, speed or machine level. The same machine and unit each time shows your progress.</p>
         <label class="calchk"><input type="checkbox" id="cdHot"> Hot day or hot room: keep this session out of comparisons</label>
-        <label class="calchk" id="cdLegsRow"${cdForm.t === "Other" ? "" : " hidden"}><input type="checkbox" id="cdLegs"> Legs worked hard</label></details>${save}</section>
+        <label class="calchk" id="cdLegsRow"${cdForm.t === "Other" ? "" : " hidden"}><input type="checkbox" id="cdLegs"> Legs worked hard</label></details>${save}</section>${ctApi ? ctApi.card() : CT_STUB}
 
     <section class="card"><div class="cl-row"><span class="nutlabel">Last 7 days</span><span class="cl-lab">Steps · cardio min</span></div>
       <div class="cl-week">${days.map((d, k) => `<button type="button" data-cdpick="${d.iso}" aria-pressed="${cdPick === d.iso}" class="${k === 6 ? "now" : ""} ${cdPick === d.iso ? "sel" : ""}" ><b>${dn(d.dt)}</b><span class="vh"> ${esc(fmtDate(d.dt))}: ${nf(d.v)} steps. </span><span class="col" aria-hidden="true">${d.v > g ? `<u>${d.v >= 2 * g ? Math.floor(d.v / g) + "×" : "▲"}</u>` : ""}<i class="${d.v >= g ? "hit" : ""}" style="height:${d.v ? Math.max(4, Math.min(100, 100 * d.v / g)) : 0}%"></i></span><small>${d.v ? (d.v / 1000).toFixed(1) + "k" : "–"}</small><em class="${byDay(d.iso) ? "c" : ""}">${byDay(d.iso) || ""}</em></button>`).join("")}</div>
