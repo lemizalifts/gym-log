@@ -27,14 +27,14 @@ const pcFood = async o => {   // the PC Done page, drawn by obpc.js from these a
   let p = await pcFood({ name: "Sam", gender: "female", age: 22, hcm: 175, wkg: 75, act: "desk", goals: ["fitness"], exp: "start", wdays: [0, 1, 2, 3, 4, 5, 6], days: 7, mins: 90, split: "fb3", start: "2026-12-14" });
   ok(/plus 90 kcal a day for 3 sessions of 90 min/.test(p.t), "PC Done: plus 90 kcal a day for 3 sessions of 90 min  [" + (p.t.match(/plus [^,]+/) || [""])[0] + "]");
   ok(!p.e.length, "no page errors " + p.e.join(" | "));
-  // 2. 90-year-old woman, 150 cm, 57 kg (BMI 25.3, so a deficit is allowed from 60), Lose fat: 15% under maintenance is under 1,200 kcal, so the floor sets the target
+  // 2. 90-year-old woman, 150 cm, 57 kg (BMI 25.3, so a deficit is allowed from 60), Lose fat: 15% under maintenance is under 1,500 kcal, so the floor sets the target
   r = await meText(OLD);
-  ok(r.n.kcal === 1200 && r.n.maint < 1200, `target ${r.n.kcal} kcal is the floor, over maintenance ${r.n.maint}`);
-  ok(r.t.includes("The lowest target the app sets is 1200 kcal, so your target is 1200 kcal."), "Me > Targets says the target is the lowest the app sets");
+  ok(r.n.kcal === 1500 && r.n.maint < 1500, `target ${r.n.kcal} kcal is the floor, over maintenance ${r.n.maint}`);
+  ok(r.t.includes("The lowest target the app sets is 1500 kcal, so your target is 1500 kcal. That is close to what you burn or above it"), "Me > Targets says the target is the lowest the app sets");
   ok(!/15% under maintenance \(-15%\)\./.test(r.t), "Me > Targets does not say the target is 15% under maintenance");
   p = await pcFood({ name: "Edna", gender: "female", age: 90, hcm: 150, wkg: 57, act: "desk", goals: ["fatloss"], exp: "start", wdays: [0], days: 1, mins: 45, split: "fb1", start: "2026-12-14" });
-  ok(p.t.includes("The lowest target the app sets is 1,200 kcal, so your target is 1,200 kcal."), "PC Done: the target is the lowest the app sets");
-  ok(!/\(−15%\), so your target/.test(p.t), "PC Done: does not claim a 15% cut gives 1,200 kcal  [" + (p.t.match(/Lose fat[^.]+\./) || [""])[0] + "]");
+  ok(p.t.includes("The lowest target the app sets is 1,500 kcal, so your target is 1,500 kcal. That is close to what you burn or above it"), "PC Done: the target is the lowest the app sets");
+  ok(!/\(−15%\), so your target/.test(p.t), "PC Done: does not claim a 15% cut gives 1,500 kcal  [" + (p.t.match(/Lose fat[^.]+\./) || [""])[0] + "]");
   ok(!p.e.length, "no page errors " + p.e.join(" | "));
   process.exitCode = fail ? 1 : 0;
 })().catch(e => { console.log("CRASH", e.stack); process.exit(1); });
