@@ -169,17 +169,17 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
   /* ===== AF185 odd number check, second test: far above your usual load on this lift (the median top set of your last 8
      sessions). A kg/lb mix-up (x 2.2) or a missed or extra digit (x 10) is offered as the likely fix. */
   const odd = (x, v, U) => { if (x.s.some(z => z.reps !== "" && sLoad(x, z) === v)) return null;   // you already said yes to this load on this lift today
-    const k = histKey(x.plain), tops = done().filter(y => keyOf(y) === k && !(y.week === x.week && y.day === x.day)).sort((a, b) => tkey(b) - tkey(a)).slice(0, 8).map(y => Math.max(0, ...good(y).map(o => o.w || 0))).filter(w => w > 0);
+    const k = histKey(x.plain), tops = done().filter(y => keyOf(y) === k && (y.vr || "") === (x.vr || "") && !(y.week === x.week && y.day === x.day)).sort((a, b) => tkey(b) - tkey(a)).slice(0, 8).map(y => Math.max(0, ...good(y).map(o => o.w || 0))).filter(w => w > 0);
     if (tops.length < 2) return null; const s = tops.slice().sort((a, b) => a - b), u = s[s.length >> 1];
     if (!(v > u * 1.8 && v - u >= 15)) return null;   // only too heavy: a light day (practice, technique, a deload) is normal and is not asked about
     const cands = [v / 10, v * 10, v * KG_LB, v / KG_LB].map(c => Math.round(c * 2) / 2).filter(c => Math.abs(c - u) <= u * 0.25).sort((a, b) => Math.abs(a - u) - Math.abs(b - u)), fix = cands[0];
     return { msg: `Are you sure? Your usual top set on this lift is about ${fmtKg(u)}${U}.` + (fix ? ` Did you mean ${fmtKg(fix)}${U}?` : ""), fix: fix ? fmtKg(fix) : null, fixL: fix ? fmtKg(fix) + U : "" }; };
   // the same test over the whole log: rows that look like typos, with Keep (remembered) or open the history to check
-  const oddRows = () => { const by = new Map(); for (const y of done()) { const k = keyOf(y); if (!by.has(k)) by.set(k, []); by.get(k).push(y); }
+  const oddRows = () => { const by = new Map(); for (const y of done()) { const k = keyOf(y) + "|" + (y.vr || ""); if (!by.has(k)) by.set(k, []); by.get(k).push(y); }
     const keep = new Set(X().oddok || []), out = [];
     for (const [k, L] of by) { const ws = L.flatMap(y => sets(y).map(o => o.w || 0)).filter(w => w > 0).sort((a, b) => a - b); const u = ws[ws.length >> 1];
       for (const y of L) for (const o of sets(y)) { const id = `${k}|${y.arch || 0}|${y.week}|${y.day}|${o.k}`; if (keep.has(id)) continue;
-        if (o.r > 50 || (ws.length >= 4 && o.w > 0 && ((o.w > u * 2.2 && o.w - u >= 20) || (o.w < u * 0.3 && u - o.w >= 20)))) out.push({ id, k, y, o, u }); } }
+        if (o.r > 50 || (ws.length >= 4 && o.w > 0 && ((o.w > u * 2.2 && o.w - u >= 20) || (o.w < u * 0.3 && u - o.w >= 20)))) out.push({ id, k: keyOf(y), y, o, u }); } }
     return out.slice(0, 12); };
 
   /* ===== AF52 ask your log: "when did I last bench 140?", "best squat", "how many sessions this month". A small parser

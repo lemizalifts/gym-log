@@ -247,8 +247,8 @@ window.GN_PT = G => {
   // new plan file replaces) and only fills the load box until the lift has logged sets; coach() then works from those sets.
   function wwBtn(x) {
     if (G.loggedSets(x) || x.last || G.lastBlockOf(x) || ["pin", "num", "lb"].includes(G.unitOf(G.mk(x))) || G.eqOf(x.plain) === "bw" || /assist/i.test(x.plain)) return "";   // bodyweight and assisted lifts have no working weight to find
-    const sw = (settings.ptWW || {})[x.plain];
-    return `<div class="wu"><b>New lift</b> ${sw ? `Working weight found: ${fmtKg(sw)} kg. ` : "2 or 3 ramp sets find your working weight. "}<button type="button" class="linkbtn ptlk" data-pt="ww" data-n="${esc(x.plain)}" style="font-size:inherit">${sw ? "Find again" : "Find my working weight"}</button></div>`;
+    const sw = (settings.ptWW || {})[G.mk(x)];
+    return `<div class="wu"><b>New lift</b> ${sw ? `Working weight found: ${fmtKg(sw)} kg. ` : "2 or 3 ramp sets find your working weight. "}<button type="button" class="linkbtn ptlk" data-pt="ww" data-r="${x.r}" data-n="${esc(x.plain)}" style="font-size:inherit">${sw ? "Find again" : "Find my working weight"}</button></div>`;
   }
   let wwX = null, wwQ = 2;
   function wwOpen(x) {
@@ -366,10 +366,10 @@ window.GN_PT = G => {
     if (a === "fin") { settings.ptFin = b.dataset.v === "1"; save(); return go(); }
     if (a === "finhide") { const h = ls.get("gl.ptDay", {}); h.fin = isoDay(today0()); ls.set("gl.ptDay", h); return go(); }
     if (a === "hold") { if (hold) { clearInterval(hold.t); hold = null; return go(); } hold = { k: b.dataset.k, left: 60 }; hold.t = setInterval(holdTick, 1000); G.haptic && G.haptic("tap"); return go(); }
-    if (a === "ww") { const x = G.rows.find(y => y.plain === b.dataset.n && !G.loggedSets(y)) || G.rows.find(y => y.plain === b.dataset.n); if (x) wwOpen(x); return; }
+    if (a === "ww") { const x = G.rows.find(y => String(y.r) === b.dataset.r && y.plain === b.dataset.n); if (x) wwOpen(x); return; }
     if (a === "wwq") { wwQ = +b.dataset.v; b.parentElement.querySelectorAll("button").forEach(c => { c.classList.toggle("on", c === b); c.setAttribute("aria-pressed", c === b); }); const u = document.querySelector("[data-pt=wwuse]"); if (u) { u.dataset.pt = "wwgo"; u.textContent = "Work it out"; } return; }
     if (a === "wwgo") return wwCalc();
-    if (a === "wwuse") { settings.ptWW = Object.assign({}, settings.ptWW, { [wwX.plain]: +b.dataset.w }); save(); $("ptsheet")?.classList.remove("on"); return go(); }
+    if (a === "wwuse") { settings.ptWW = Object.assign({}, settings.ptWW, { [G.mk(wwX)]: +b.dataset.w }); save(); $("ptsheet")?.classList.remove("on"); return go(); }
     if (a === "close") return $("ptsheet")?.classList.remove("on");
     if (a === "lgot") { const L = ls.get("gl.ptLearn", { seen: [] }); if (!L.seen.includes(L.k)) L.seen.push(L.k); L.hide = 1; ls.set("gl.ptLearn", L); return go(); }
     if (a === "loff") { settings.ptLearnOff = true; save(); return go(); }

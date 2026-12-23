@@ -57,7 +57,7 @@ window.GN_SESS = A => {
     let co = null; try { co = A.coach(y); } catch (e) { co = null; }
     // the card's own changes for today (app.js card()): a first set that came in low, or a muscle not trained for 14 days or more
     if (co && !co.none && co.load > 0 && !A.loggedSets(y) && (y.r3cut || y.gap)) co = { ...co, load: y.r3cut ? A.r3Load(y, co.load) : A.gapLoad(y, co.load, y.gap) };
-    const v = co && !co.none && co.load != null ? co.load : num(y.load) ?? num(String(y.last || "").split(" kg")[0]);
+    const v = co && !co.none && co.load != null ? co.load : num(y.load) ?? num(String(A.lastOf(y) || "").split(" kg")[0]);
     return v != null && v > 0 ? A.fmtL(A.mk(y), v) : "";
   }
   function rest(x, k, sec) {
@@ -131,7 +131,7 @@ window.GN_SESS = A => {
   function backoff(x) {
     const z = x.s[0], w = A.sLoad(x, z), r = +z.reps, e1 = e1Of(x, z), fam = A.e1Kind(x.plain);
     if (!e1) return { bad: 1 };   // 5.6.1: not a valid top set (1-10 reps, RIR 0-3)
-    const past = A.rows.filter(y => y !== x && y.plain === x.plain && A.tkey(y) < A.tkey(x) && A.loggedSets(y) && A.dIndexOf(x) - A.dIndexOf(y) <= 21)
+    const past = A.rows.filter(y => y !== x && A.mk(y) === A.mk(x) && A.tkey(y) < A.tkey(x) && A.loggedSets(y) && A.dIndexOf(x) - A.dIndexOf(y) <= 21)
       .sort((a, b) => A.tkey(b) - A.tkey(a)).slice(0, 3).map(y => e1Of(y, y.s[0])).filter(Boolean);
     const base = past.length ? past.reduce((a, v) => a + v, 0) / past.length : 0, down = base && e1 <= base * 0.95;
     const [, hi] = A.range(x.reps), bR = Math.max(hi, r), bQ = Math.max(down ? 2 : 0, A.rirT(x.rir), qOf(z) + 1);
