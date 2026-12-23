@@ -979,7 +979,7 @@ const Q_TABS = { Machines: ["mach", 2, 5200], Log: ["log", 5, 700], Program: ["p
 const readPast = async (v, tab, lastCol, cap) => (v || []).length >= cap - 1 ? (await getRanges([`${tab}!A2:${lastCol}`]))[0] : v;
 function queueOnto(d, since) {
   if (CV()) return;
-  if (since != null) landed = landed.filter(l => Date.now() - l.t < 6e5);   // 10 minutes is far longer than any read
+  if (since != null) landed = landed.filter(l => Date.now() - l.t >= 0 && Date.now() - l.t < 6e5);   // 10 minutes is far longer than any read; a time in the future = the clock was set back
   for (const q of since != null ? [...landed.filter(l => l.t >= since), ...queue] : queue) for (const w of q.data || []) {
     const g = /^(?:'([^']+)'|(\w+))!([A-Z]+)(\d+)/.exec(w.range || ""); if (!g) continue;
     const tab = g[1] || g[2], r0 = +g[4], c0 = colIdx(g[3]);
