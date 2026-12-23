@@ -1379,7 +1379,7 @@ function fitTables() {
     if (t.getBoundingClientRect().right > edge(t) + 1) { const d = document.createElement("div"); d.className = "tscroll"; t.replaceWith(d); d.append(t); } });
 }
 const fitSoon = () => { if (!fitT) fitT = requestAnimationFrame(fitTitle); if (!fitQ) fitQ = requestAnimationFrame(fitTables); };
-if ($("top")) new MutationObserver(() => { if (!fitT) fitT = requestAnimationFrame(fitTitle); }).observe($("top"), { childList: true, subtree: true, characterData: true });
+if ($("top")) new MutationObserver(fitTitle).observe($("top"), { childList: true, subtree: true, characterData: true });
 if ($("view")) new MutationObserver(() => { if (!fitQ) fitQ = requestAnimationFrame(fitTables); }).observe($("view"), { childList: true });   // app.js loads last in the body, so both exist
 addEventListener("resize", () => { document.querySelectorAll("#view .tscroll").forEach(d => d.replaceWith(d.firstElementChild)); fitSoon(); }); document.fonts?.addEventListener?.("loadingdone", fitSoon);   // a title font that loads late is wider
 
