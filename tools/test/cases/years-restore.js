@@ -28,7 +28,7 @@ const restore = async (at, how, other) => {
   if ((await h.ev("settings.sheetId")) === "x") {   // the restore did not finish: the person does it again
     await h.ev("refresh(true).catch(() => {})"); await until(h, () => h.page.$("#banner [data-act=bakpick]"), 5000);
     S.sid = "x"; S.gone = true; await tap(h, "#banner [data-act=bakpick]"); await until(h, () => h.page.$("#banner [data-act=bakuse]")); await tap(h, "#banner [data-act=bakuse]"); }
-  await until(h, async () => !(await h.ev("queue.length || !!flushing")) && (await h.ev("settings.sheetId")) !== "x"); await h.ev("flush()"); await wait(h, 500);
+  await until(h, async () => !(await h.ev("queue.length || !!flushing")) && (await h.ev("settings.sheetId")) !== "x"); await h.ev("flush()"); await wait(h, 500); await until(h, async () => !(await h.ev("queue.length")));   // the new sheet's own settings write can still be on its way
   const cell = (S.get("Log!I5:I5")[0] || [])[0], r = { hit, cell, queue: await h.ev("queue.length"), parked: await h.ev("parkedHere().length"), sid: await h.ev("settings.sheetId"), errs: h.errs.slice(0, 2) };
   await h.browser.close();
   return { ...r, ok: r.sid !== "x" && !r.errs.length && !r.queue && (other ? cell === "7" && r.parked === 1 : cell === "5" && !r.parked) };

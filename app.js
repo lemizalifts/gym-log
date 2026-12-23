@@ -5649,7 +5649,7 @@ const bestFromI = () => settings.bestFrom ? dailyIndexFor(new Date(settings.best
 /* One Progress draw asks for the records 3 to 4 times (records card, strength page, badges, Me). Each ask walks every logged
    row of every block, so the answer is kept for the length of one draw: render() and digest() drop it. */
 let recMemo = null;
-function records(gymId) { const k = gymId || ""; recMemo = recMemo || {}; return recMemo[k] || (recMemo[k] = records0(gymId)); }
+function records(gymId) { const k = (gymId || "") + "|" + (settings.bestFrom || ""); recMemo = recMemo || {}; return recMemo[k] || (recMemo[k] = records0(gymId)); }
 function records0(gymId) {
   // every logged session, newest first, with what it achieved
   const out = [], byEx = {}, bf = bestFromI();
