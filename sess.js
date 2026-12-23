@@ -123,7 +123,7 @@ window.GN_SESS = A => {
   }
   const pill = x => `<button type="button" class="cpill sgl" data-sess="glance" data-i="${A.rows.indexOf(x)}" aria-label="Glance view of ${esc(lift(x))}">Glance</button>`;
 
-  const boOk = x => x.sets >= 2 && A.strOK(x) && !A.isTA(x) && !A.bwLift(x) && !["pin", "num"].includes(A.unitOf(A.mk(x)));
+  const boOk = x => !S().hold && x.sets >= 2 && A.strOK(x) && !A.isTA(x) && !A.bwLift(x) && !["pin", "num"].includes(A.unitOf(A.mk(x)));
   const boFit = x => (S().styles || []).includes("power") && A.expLevel() !== "new" && ["squat", "bench", "deadlift"].includes((A.compOf(x.plain) || [])[0]);
   const boOn = x => !!(S().boff || {})[x.plain];   // opt-in only: no coach change, so no COACH_V bump
   const qOf = z => z.v === "str" ? 1 : z.rir === "" ? null : +z.rir;

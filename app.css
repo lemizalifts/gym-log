@@ -2569,6 +2569,7 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
 /* AF build batch 1 (Progress › Strength cards) */
 .stx{overflow-x:auto}.stbsel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}.stbsel select{flex:1;min-width:120px}:is(.steff,.stmon,.stbal,.stbvs) th.n{text-align:right;padding-left:10px}.stbal th.n{font-size:11px}.stybest td .sub{font-size:12px}.stybest :is(td,th)+:is(td,th){padding-left:10px}.stbal td:first-child{white-space:nowrap}
+#holdcard .tatog{min-height:44px}
 /* DA1 C (Kyle 22 Dec): small coloured labels were 2.8-3.2:1 on light and under 4.5:1 in most skins and accents. The words are ink; a dot, triangle or underline in the colour keeps the signal. */
 .nutlabel{color:var(--ink);text-decoration:underline 3px var(--pink,#FF2E7E);text-underline-offset:4px}
 td.n.up,td.n.down,.ssnext .up,.busyrow span.up,.rikpi i.up{color:var(--ink)}

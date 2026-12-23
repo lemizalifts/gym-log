@@ -137,7 +137,7 @@ window.GN_CG = A => {
   const teen = () => A.u18();
   const how = () => teen() ? "do as many clean reps as you can, and stop when you have 1 good rep left (log RIR 1)" : "do as many clean reps as you can, and stop when the next rep would not be clean (log RIR 0)";
   function rt(x, co) {
-    if (S().cgRT === false) return "";
+    if (S().cgRT === false || S().hold) return "";   // Hold progress (W8): no test sets
     const k = rtOf(x);
     if (k) { const z = x.s[k - 1]; return `<div class="wu cg-rt"><b>Retest</b> ${z && z.reps !== "" ? `Set ${k} is saved as your test set. Your estimated max for this lift now leans on it.` : `Set ${k} is your test set: ${how()}. It resets your estimated max for this lift.`} <button type="button" class="linkbtn" data-cg="rtundo">${z && z.reps !== "" ? "Not a test" : "Undo"}</button></div>`; }
     if (A.loggedSets(x) >= x.sets || rtPick(x) !== x) return "";

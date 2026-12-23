@@ -62,6 +62,8 @@ async function shots(h, kind, tag) {
   // ill week bridges the run (Attendance Part 4.1)
   const run2 = await h.ev(`(() => { settings.illLog = [["2026-07-27", "2026-07-29"]]; const r = recApi.stats(new Date(2026, 0, 1), new Date(2027, 0, 1)).run.n; settings.illLog = []; return r; })()`);
   ok(run2 === 21, "a week marked ill does not end the run (8 + 13 weeks)", run2);
+  const run3 = await h.ev(`(() => { settings.holdLog = [["2026-07-27", "2026-07-29"]]; const r = recApi.stats(new Date(2026, 0, 1), new Date(2027, 0, 1)).run.n; settings.holdLog = []; return r; })()`);
+  ok(run3 === 21, "a week on Hold progress does not end the run, as on Today", run3);
   // the story
   await h.ev(`document.querySelector("[data-recap=year]").click(); 1`); await h.page.waitForTimeout(300);
   const ids = await pageIds(h);

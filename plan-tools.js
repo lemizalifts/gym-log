@@ -195,7 +195,7 @@ window.GN_PT = G => {
   const dayOff = n => { const t = today0(); t.setDate(t.getDate() + n); return t; };
   const rsGroups = rs => [...new Set(rs.flatMap(x => groupsOf(x.plain)))];
   function finisher(rs) {
-    if (!settings.ptFin || !finFits() || !rs.length) return "";
+    if (!settings.ptFin || settings.hold || !finFits() || !rs.length) return "";
     const w = rs[0].week; if (w === 0 || rs.some(G.isDlRow)) return "";   // a deload for the week or for one muscle of the day
     const hide = ls.get("gl.ptDay", {}); if (hide.fin === isoDay(today0())) return "";
     const tm = (() => { const p = G.planFor(dayOff(1)); return p && p.code && p.week ? rsGroups(G.dayRows(p.week, p.code)) : []; })();
