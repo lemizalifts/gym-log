@@ -287,3 +287,4 @@ date,job,model,usd,run
 2026-12-23,flaky,claude-sonnet-5-5,0.3067,51313484689
 2026-12-23,review,claude-sonnet-5-5,0.2099,51415955478
 2026-12-23,review,claude-sonnet-5-5,0.0697,51416732970
+2026-12-23,build,claude-opus-5-5,1.7590,51416045092
