@@ -1,4 +1,6 @@
 [
+  ["1.290.0", "2026-12-23", "On Train, sets, reps, RIR and rest are under the exercise name, and the setup tools are under the sets, so you can start a set with less scrolling."],
+  ["1.290.0", "2026-12-23", "Scale Scout now asks for 4 weigh-ins a week, and badges count only the sets in your plan."],
   ["1.289.1", "2026-12-23", "A setting changed with no signal is no longer lost if you close the app before the signal is back."],
   ["1.289.1", "2026-12-23", "Two phones that save a setting in the same moment no longer undo each other's change."],
   ["1.289.1", "2026-12-23", "The round timer and hold timer screens now close after Save session, Do not save or End, so the app takes taps again."],
