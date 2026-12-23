@@ -1,12 +1,13 @@
 /* Layout fit (testers 19 Dec): no sideways scroll on a phone, PC check-in labels shown in full, the session summary
    heading not cut off on a 1280 x 720 PC, and phone tap targets at least 44 x 44 (hit area, measured by elementFromPoint). */
-const { open, check } = require("../lib");
+const { open, check, settle } = require("../lib");
 const { ROUTES, logWeeks } = require("../friends");
 const NOW = "2027-01-06T09:00:00";
 const go = async (h, hash, ms = 350) => { await h.page.evaluate(x => { location.hash = x; }, hash); await h.page.waitForTimeout(ms); };   // 350 ms: still inside the page slide-in
 // Every visible control whose hit area is under 44 x 44. Inline links inside a sentence are exempt (WCAG 2.5.8), and two more below.
-const small = page => page.evaluate(() => { const out = [];
-  for (const e of document.querySelectorAll("button,a,input,select,textarea,[data-act],[data-a]")) {
+const CONTROLS = "button,a,input,select,textarea,[data-act],[data-a]";
+const small = page => page.evaluate(CONTROLS => { const out = [];
+  for (const e of document.querySelectorAll(CONTROLS)) {
     let b = e.getBoundingClientRect(); if (!b.width || !b.height) continue;
     const own = (x, y) => { const t = document.elementFromPoint(x, y); return !!t && (t === e || e.contains(t) || t.contains(e) && t.closest("label") === t); };
     // a strip item scrolls into view; a Train card off to the side is skipped; the page scrolls so the control sits clear of the sticky top band and the tab bar
@@ -25,7 +26,7 @@ const small = page => page.evaluate(() => { const out = [];
     let l = 0, r = 0, u = 0, d = 0; while (l < 22 && own(cx - l - 1, cy)) l++; while (r < 22 && own(cx + r + 1, cy)) r++; while (u < 22 && own(cx, cy - u - 1)) u++; while (d < 22 && own(cx, cy + d + 1)) d++;
     if (l + r + 2 < 44 || u + d + 2 < 44) out.push(e.tagName + "." + String(e.className).trim().replace(/ +/g, ".") + (e.dataset.act ? "[act=" + e.dataset.act + "]" : "") + (e.dataset.a ? "[a=" + e.dataset.a + "]" : "") + " " + (l + r + 1) + "x" + (u + d + 1) + " '" + (e.textContent || e.placeholder || "").trim().slice(0, 16) + "'");
   }
-  window.scrollTo(0, 0); return [...new Set(out)]; });
+  window.scrollTo(0, 0); return [...new Set(out)]; }, CONTROLS);
 (async () => {
   // 1. no sideways scroll on a phone
   for (const w of [320, 360, 390]) {
@@ -49,9 +50,10 @@ const small = page => page.evaluate(() => { const out = [];
     check("1280x720: session summary heading is inside the sheet", o.label >= o.body, o); await h.browser.close(); }
   // 4. phone tap targets on every main page and in setup
   { const h = await open({ hash: "#today", now: NOW, token: true }), bad = {};
-    for (const r of ROUTES) { await go(h, "#" + r, 900); const s = await small(h.page); if (s.length) bad[r] = s; }
+    // settle(): on a loaded CI machine 900 ms was not enough for the Plan rows' entrance, and rows still moving read as 29 to 34 px high
+    for (const r of ROUTES) { await go(h, "#" + r, 900); await settle(h.page, CONTROLS); const s = await small(h.page); if (s.length) bad[r] = s; }
     await go(h, "#train", 900); const n = await h.page.evaluate(() => document.querySelectorAll(".deck>.card").length);   // each Train card in turn
-    for (let k = 1; k < n; k++) { await h.page.evaluate(k => { const c = document.querySelectorAll(".deck>.card")[k]; c.parentElement.scrollTo({ left: c.offsetLeft - c.parentElement.offsetLeft, behavior: "instant" }); }, k); await h.page.waitForTimeout(500);
+    for (let k = 1; k < n; k++) { await h.page.evaluate(k => { const c = document.querySelectorAll(".deck>.card")[k]; c.parentElement.scrollTo({ left: c.offsetLeft - c.parentElement.offsetLeft, behavior: "instant" }); }, k); await h.page.waitForTimeout(500); await settle(h.page, CONTROLS);
       const s = await small(h.page); if (s.length) bad["train card " + (k + 1)] = s; }
     check("390x844: every control on the main pages has a 44 x 44 hit area", !Object.keys(bad).length, bad);
     // review: the 44 px rule must not stretch checkboxes inside labels (.calchk, .gk, .pstrep)
@@ -61,6 +63,6 @@ const small = page => page.evaluate(() => { const out = [];
     for (let i = 0; i < 20; i++) { const k = await h.ev("typeof ob !== 'undefined' && ob ? OB[ob.step] : null"); if (!k || bad[k]) break;
       const s = await small(h.page); if (s.length) bad[k] = s;
       await h.ev(`Object.assign(ob, { name: ob.name || "Sam", gender: ob.gender || "male", age: 24, goals: ob.goals.length ? ob.goals : ["muscle"], exp: ob.exp || "new", wdays: ob.wdays.length ? ob.wdays : [1, 3, 5], mins: ob.mins || 60, act: ob.act || "light", hu: "cm", wu: "kg", start: ob.start || "2026-12-14", split: ob.split || "own", wear: ob.wear || "None" }); obFoot()`);
-      await h.page.evaluate(() => document.getElementById("obGo").click()); await h.page.waitForTimeout(500); }
+      await h.page.evaluate(() => document.getElementById("obGo").click()); await h.page.waitForTimeout(500); await settle(h.page, CONTROLS); }
     check("390x844: every control in setup has a 44 x 44 hit area", !Object.keys(bad).length, bad); await h.browser.close(); }
 })();

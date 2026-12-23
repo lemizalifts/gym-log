@@ -106,6 +106,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | qa-sw-version | service worker on a slow line after an update: a new index.html (?v=NEW) never runs the old cached app.js (?v=OLD); offline, the cached copy of the same version is used |
 | queue-safety | sets saved offline survive storage full (the sheet copy moves to IndexedDB) and no IndexedDB; a check-in answer typed, then the app closed, is kept |
 | dirty-upgrade | every stored gl.* key and gl.settings set to a value of the wrong kind (old version or damaged): every main page still opens |
+| sw-other-app | real service worker: an app update and the Update button delete only the gym app's own old copies (gymnut-v<number>), never another app's offline copy on the same site |
 | sw-portal-old-tab | real service worker: offline start with the lazy files, a Wi-Fi login page never replaces the app's offline copy, an open older page reloads when tt.js is newer; a full phone that refuses to store big files still opens online on the new version and offline from its copy |
 | stamp-lazy | the deploy stamp writes the version into prog.js and tt.js, and the repo's lines match config.js |
 | plan-lost-answer | plan save or import when the answer is lost, broken, 429 or 500: saving again ends the same as one clean save, the phone keeps its plan days |
@@ -133,6 +134,7 @@ Add a file to `cases/` with each new feature. Run only that file while you work,
 | settings-same-load | the app opens on an unchanged sheet (SC15 skip, no sheet read): settings and gyms still sync and the 04:00 Sunday review still runs in that session (#355); a newer app's layout lock (App settings E2) still holds after that open (#370) |
 | plan-chaos-22dec | plan hunt 22 Dec: CSV, TSV and .ods plan files, one tab per week, a Week column, Mon-Sat day names, "3 sets of 10", odd cells (sentences, 0, 999999, zero-width, 60,000 letters, 82,5kg, N/A, Rest); a photo, PDF or program picked; a plan into a block that started long ago starts a new block (screen, phone copy, sheet, reload, second phone); Edit plan names and muscle credit; Rest and Cue limits; demo clip type, size and triple tap; machine Step and Bar kg limits; a cell over 50,000 letters no longer stops the write queue |
 | year-run-coach | faults found by the 52-week run: the deload week is the plan's own last lighter week for 6, 8, 9 and 12 week blocks (Y1); "Stalled" needs 3 weeks with no gain and never shows in a deload week (Y2); "back after a gap" counts every lift with a direct credit for the muscle (Y3) and still knows the gap in week 1 of a new block (Y4) |
+| new-block-load | week 1 of a new block starts a known lift from the last block (best of its last 3 sessions, same load, reps for this card's RIR; gap rule on top); no prefill after pain, for a lift from an older block, a bodyweight lift, a deload week, a plan-file start load or a load over the machine's top |
 
 ## Friend profiles and the friend preview
 
@@ -157,6 +159,7 @@ Every other test opens the owner's phone. `friends.js` holds friend profiles (ne
 - `a11y-sweep.js`: axe-core, tap targets under 24 and 44 px, text under 12 px and sideways scroll, for 2 profiles at 320, 360, 390 and 1366 px (104 screens, about 80 s). Writes `/tmp/fr/a11y.json`.
 - `live-check.js`: opens the live app on a phone and a PC and checks the version, page errors and the first screen.
 - Both run in `.github/workflows/claude-nightly.yml` and `live-check.yml`; see `.github/claude/README.md`.
+| today-hunt | Today bug hunt 22 Dec: numbers as people type them (2,500, 82,5, £, units, sentences), box limits, notes length, Paste stats limits, typing then ‹ › or closing the app, › stops at today, dates after the clocks change |
 | a11y-keys | keyboard and screen reader: every sheet is a named modal dialog (focus in, Tab stays in, Escape closes but not while typing in a box, focus back to the opener), a focus ring on every Tab stop, Tab never stops in a closed sheet, button names hold the words they show (axe) |
 | a11y-zoom | zoom and small screens: pinch zoom allowed, short windows (phone on its side, PC at 200%) keep half the window to read, at 195-320 px and with Larger text titles break only between words, tables scroll in their card, set buttons 0-4+ stay 24 px wide |
 | ios-keyboard-gap | iPhone Home Screen app, tab bar on a short page: the document is one status bar taller than the window (CSS only), and the app never scrolls or resizes the page by itself; a browser tab is left alone |

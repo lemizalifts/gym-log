@@ -3,7 +3,7 @@
 const fs = require("fs"), path = require("path"); const { open, check, logSet } = require("../lib.js");
 const RAW = /\bHTTP \d|\boffline\b|\bauth\b|\(error\)|: error\b|Google did not answer \(/;
 (async () => {
-  const src = fs.readFileSync(path.join(__dirname, "..", "..", "..", "app.js"), "utf8");
+  const src = ["app.js", "setup.js"].map(f => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8")).join("\n");
   const old = ['(e.msg || e.code || "error")', '"Could not save: "', '"Upload failed ("', '"Drive: HTTP "', '"Drive copy: HTTP "', '"Google did not answer ("', '"No connection."', '"Setup stopped: "'].filter(s => src.includes(s));
   check("source: no message is built from a raw error code", !old.length, old);
 

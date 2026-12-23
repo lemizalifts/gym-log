@@ -6,9 +6,10 @@ const st = h => h.page.evaluate(() => { const H = document.documentElement, c = 
   let s = await st(h); check('Sunday rest day sets the rest-day class', s.rest, s);
   check('rest day: cards keep the hard 4px shadow', /4px 4px 0/.test(s.sh) && !/18px/.test(s.sh), s.sh);
   check('rest day: dot and wash background', /radial-gradient/.test(s.bg) && /linear-gradient/.test(s.bg), s.bg.slice(0, 80));
-  await h.page.evaluate(() => document.querySelector('[data-act=dnext]').click()); await h.page.waitForTimeout(500);
-  s = await st(h); check('Monday training day: no rest-day class, hard shadow back', !s.rest && /4px 4px 0/.test(s.sh), s);
+  // today-hunt (22 Dec): › stops at today, so the training day next to this Sunday is the Saturday before it
   await h.page.evaluate(() => document.querySelector('[data-act=dprev]').click()); await h.page.waitForTimeout(500);
+  s = await st(h); check('Saturday training day: no rest-day class, hard shadow back', !s.rest && /4px 4px 0/.test(s.sh), s);
+  await h.page.evaluate(() => document.querySelector('[data-act=dnext]').click()); await h.page.waitForTimeout(500);
   await h.page.evaluate(() => location.hash = '#plan'); await h.page.waitForTimeout(600);
   s = await st(h); check('other tabs keep the normal look', !s.rest, s);
   await h.page.evaluate(() => location.hash = '#today'); await h.page.waitForTimeout(600);
