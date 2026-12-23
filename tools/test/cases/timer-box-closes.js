@@ -18,6 +18,8 @@ const rows = h => h.ev('(D.cardio || []).filter(r => r && r[1] === "Conditioning
     check(`${name}: a tap in the middle of the screen reaches the page`, b.middle === 'page', b); check(`${name}: a tap at the bottom reaches the tab bar`, b.bottom === 'tab bar', b);
     const n1 = await rows(h); check(btn === 'gsave' ? 'Save session: one Conditioning session is on the phone' : 'Do not save: no session is added', n1 === n0 + (btn === 'gsave' ? 1 : 0), { n0, n1 });
     if (btn === 'gsave') check('Save session: the session went to the sheet', h.writes.some(w => /Conditioning/.test(w || '')));
+    if (btn === 'gdrop') { await h.ev('(ls.set("gl.guides", {}), delete settings.guides, location.hash = "#today", 1)'); await wait(500); await h.ev('(guideAuto(), 1)'); await h.page.clock.runFor(1500); await wait(1500);
+      check('Do not save: the first-visit guide of the next page opens by itself', await h.page.evaluate(() => !!document.querySelector('#guide'))); }
     await h.page.reload(); await wait(1500); const a = await box(h);
     check(`${name}: after the app is closed and opened, no timer box covers the app`, a.display === 'none' && a.middle === 'page', a);
     if (btn === 'gsave') check('Save session: the session is still there after the app is closed and opened', await rows(h) === n1);
