@@ -1,0 +1,1 @@
+A session you start after midnight stays on its own day.
