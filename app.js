@@ -1164,12 +1164,18 @@ const wkKey = w => "days_w" + w;
 // give every changed week a new value: fn(old) for a moved Week 1 start, nothing for a plan with new sessions. Returns the old values
 const wkReset = (fn = () => "") => { const o = {}; for (const k of Object.keys(settings)) if (/^days_w\d+$/.test(k) && settings[k]) { o[k] = settings[k]; settings[k] = fn(String(o[k])); } return o; };
 const planStr = () => [0, 1, 2, 3, 4, 5, 6].map(k => (planCode(k) || "D-")[1]).join("");
-let swC = null;   // the plan's own week and each week's checked value, until the plan, the start or the days change
+/* What a session's day depends on, kept until the plan, the start or the days change. Progress asks for the day of every set
+   many times in one draw, so this only compares the parts. The plan is edited in place, and codeDays() gives a new
+   object then; wdays is always replaced. */
+let dcx = null;
+const dayCx = () => { const p = D?.prog, m = codeDays(), s = +start, c = dcx; if (c && c.p === p && c.m === m && c.s === s && c.wd === settings.wdays && c.pd === settings.planDays && c.sp === settings.split) return c;
+  return dcx = { p, m, s, wd: settings.wdays, pd: settings.planDays, sp: settings.split, map: null, own: null, v: new Map() }; };
 function wkDays(w) {
-  const v = w >= 1 && settings[wkKey(w)]; if (!v || typeof v !== "string" || !start || CV()) return null;   // coach view: the sheet is another person's, the settings are not
-  const m = codeDays(), k = [+start, settings.wdays, settings.planDays, settings.split].join("|"); if (!swC || swC.m !== m || swC.k !== k) swC = { m, k, own: planStr(), v: new Map() };
-  if (!swC.v.has(v)) { const x = /^(\d{4}-\d\d-\d\d)\|([1-6-]{7})$/.exec(v), ok = x && x[1] === isoDay(start) && x[2] !== swC.own && [...x[2]].sort().join() === [...swC.own].sort().join(); swC.v.set(v, ok ? x[2] : null); }
-  return swC.v.get(v);
+  const v = w >= 1 && settings[wkKey(w)]; if (!v || typeof v !== "string" || !start) return null;
+  const c = dayCx(); if (c.v.has(v)) return c.v.get(v);
+  if (CV()) return null;   // coach view: the sheet is another person's, the settings are not
+  c.own ||= planStr(); const x = /^(\d{4}-\d\d-\d\d)\|([1-6-]{7})$/.exec(v), ok = x && x[1] === isoDay(start) && x[2] !== c.own && [...x[2]].sort().join() === [...c.own].sort().join();
+  c.v.set(v, ok ? x[2] : null); return c.v.get(v);
 }
 
 /* ---------------- router ---------------- */
@@ -2489,15 +2495,12 @@ const DAYI = { I1: 0, I2: 1, I3: 2, D1: 0, D2: 1, D3: 2, D4: 3, D5: 4, D6: 5 };
 /* A session's day in its block week (0 = the weekday of Week 1 start), the same mapping planFor uses. Their own week puts
    D1..D6 on their training days from their first session day, so D2 is not always the day after D1: Mon, Wed and Fri
    from a Wednesday start give D1 = 0, D2 = 2, D3 = 5 (hunt 22 Dec). The owner's Mon..Sat sheet keeps DAYI. */
-let doMemo = null;
 const dayOff = (d, w) => {   // w = the block week, for a week with changed days
-  if (!/^D[1-6]$/.test(d) || !start) return DAYI[d];
+  if (!(d in DAYI) || d[0] !== "D" || !start) return DAYI[d];
   const sw = wkDays(w), k0 = sw ? sw.indexOf(d[1]) : -1; if (k0 >= 0) return k0;
-  const m = codeDays(), k = +start + "|" + (settings.wdays || []).join() + "|" + (settings.planDays || "") + "|" + (settings.split || "");
-  if (!doMemo || doMemo.m !== m || doMemo.k !== k) { const s0 = (start.getDay() + 6) % 7, o = m ? null : trainOrder(), map = {};
-    for (let n = 1; n <= 6; n++) { const c = "D" + n, wd = m ? m[c] : o ? o[n - 1] : null; map[c] = wd == null ? DAYI[c] : (wd - s0 + 7) % 7; }
-    doMemo = { m, k, map }; }
-  return doMemo.map[d];
+  const c = dayCx(); if (!c.map) { const m = c.m, s0 = (start.getDay() + 6) % 7, o = m ? null : trainOrder(); c.map = {};
+    for (let n = 1; n <= 6; n++) { const k = "D" + n, wd = m ? m[k] : o ? o[n - 1] : null; c.map[k] = wd == null ? DAYI[k] : (wd - s0 + 7) % 7; } }
+  return c.map[d];
 };
 // the weekday names of the block week, from its first day (Mon..Sun when Week 1 starts on a Monday)
 const wkDayNames = () => { const s0 = start ? (start.getDay() + 6) % 7 : 0; return WDN3.map((_, k) => WDN3[(s0 + k) % 7]); };
