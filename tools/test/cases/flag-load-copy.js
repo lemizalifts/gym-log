@@ -23,6 +23,10 @@ const { open, check, logSet } = require('../lib.js'), F = require('../fakesheet.
   await type('77'); await h.ev('(() => { const g = getRanges; getRanges = async function (r) { if (String(r[0]).includes("!U")) await new Promise(z => setTimeout(z, 1500)); return g.apply(this, arguments); }; })(); 1');
   await logSet(h, i, 1, 8, 2, 77); await h.page.waitForTimeout(500); await type('99'); await h.page.waitForTimeout(2800); await idle();
   check('a load typed while the save finishes is not in the phone copy', await phone() === '77' && sheet() === '77', await phone() + ' / ' + sheet());
+
+  const j = await h.ev(`rows.findIndex(x => x.week === 2 && x.day === "D1" && !loggedSets(x) && x.r !== ${r})`), r2 = await h.ev(`rows[${j}].r`);
+  await h.ev(`(() => { const x = rows[${j}]; x.load = "66"; x.s[0].load = "66"; x.s[0].reps = "8"; x.notes = "note first"; writeLog(x, "flags"); })(); 1`); await idle();
+  check('a note save puts no unsaved set in the phone copy', await h.ev(`String(D.log[${r2} - 5][8] || "")`) === String(S.get('Log', r2)[8] || ''), await h.ev(`D.log[${r2} - 5].slice(7, 10)`));
   check('no page errors', !h.errs.length, h.errs.slice(0, 2).join(' | '));
   await h.browser.close();
 })().catch(e => { console.log('CRASH', e); process.exit(1); });
