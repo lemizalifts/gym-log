@@ -2570,7 +2570,7 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
 /* change days for one week */
 .plan.two{flex-wrap:wrap}.plan.two>div:first-child{flex:1 0 100%}.plan.two>.btn{flex:3 1 0;min-width:0;height:52px}.plan.two>.swgo{flex:2 1 0;display:flex;align-items:center;justify-content:center;gap:8px}.swgo svg{flex:none}@media (max-width:340px){.plan.two>.btn{padding:0 8px}}
-.swbtn{display:block;margin:6px 0 0;min-height:44px;text-align:left}.swfull{margin:0 0 6px}
+.swwait{margin-top:10px}.swwait .linkbtn{min-height:44px}.swbtn{display:block;margin:6px 0 0;min-height:44px;text-align:left}.swfull{margin:0 0 6px}
 .swlist{display:grid;gap:6px;margin:10px 0 14px}.swlist~.btn{margin-top:8px}
 .swrow{display:grid;grid-template-columns:58px 1fr auto;align-items:center;gap:10px;min-height:52px;padding:6px 10px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-align:left;font:inherit}
 .swrow .dd{font:700 12px/1.25 "Space Mono",ui-monospace,monospace;text-transform:uppercase;color:var(--mut)}.swrow b{font-weight:600;overflow-wrap:anywhere}.swrow small{display:block;font-weight:400;font-size:12px;color:var(--mut)}.swrow i{font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase}
