@@ -3,7 +3,10 @@
 const { open, check } = require('../lib.js');
 const LV = 99;   // above any LAYOUT_V this app has
 (async () => {
-  const h = await open({ now: '2026-12-21T09:00:00', hash: '#today', token: true, mut: D => { D.at = Date.parse('2026-12-21T08:00:00'); D.sid = 'x'; }, ls: { 'gl.mod': { x: 'M1' }, 'gl.tabsOk': { x: { set: 1, gym: 1 } } } });
+  const h = await open({ now: '2026-12-21T09:00:00', hash: '#today', token: true, settings: { sessColFix: 1 }, mut: D => { D.at = Date.parse('2026-12-21T08:00:00'); D.sid = 'x'; }, ls: { 'gl.mod': { x: 'M1' }, 'gl.tabsOk': { x: { set: 1, gym: 1 } } } });
+  // a phone that has synced before holds the snapshot of its settings, so the re-open below has no settings change of its own to send
+  // (that send reads the App settings tab first, SH12). The first open here has no sheet, so it never took the snapshot: take it now.
+  await h.ev('setStamp()');
   const reads = []; await h.page.route(/googleapis\.com/, route => { const u = decodeURIComponent(route.request().url()); if (/sheets.*spreadsheets\/x\//.test(u) && route.request().method() === 'GET') reads.push(u);
     if (/drive\/v3\/files\/x\?fields=modifiedTime/.test(u)) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"modifiedTime":"M1"}' });
     if (route.request().method() === 'GET' && /App settings/.test(u)) return route.fulfill({ status: 200, contentType: 'application/json', body: '{"valueRanges":[{},{}]}' });
