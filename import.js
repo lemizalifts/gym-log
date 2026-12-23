@@ -578,7 +578,7 @@ async function bakUse(id, day) {
     const old = settings.sheetId, same = d && G_.start && isoOf(d) === isoOf(G_.start), pk = parked();
     const mv = same ? [] : G_.queue.filter(it => (it.data || []).some(z => /^'?(Log|Daily|Program|Weekly Review|Targets)'?!/.test(z && z.range || ""))), n = mv.length;
     pk.forEach(it => { if (it.sid === old) it.sid = nid; });
-    for (const it of mv) pk.push(parkOf([it], nid, "Made for another block than the one in the backup copy."));
+    for (const it of mv) pk.push({ ...parkOf([it], nid, "It was made for another block than the one in the backup copy."), own: 1 });   // own: the app's reason, not Google's
     ls.set("gl.parked", pk);
     if (parked().length !== pk.length) { pickBanner("This phone's storage is full, so the app cannot keep the changes that wait. Free some storage, then try again."); return; }
     settings.sheetId = nid; if (settings.lastBlock && settings.lastBlock.n > last) delete settings.lastBlock;   // the phone forgets archived blocks that the copy does not have
