@@ -576,7 +576,7 @@ function digest() {
     if (!prog[plain]) prog[plain] = { alt1: v[4] || "", alt2: v[5] || "", rest: v[13] || "90 s", cue: v[14] || "", machine: v[15] || "" };
     else if (!prog[plain].machine && v[15]) prog[plain].machine = v[15];
   }
-  const was = start; start = parseDay(tgt("Week 1 start")) || new Date(2026, 11, 14);
+  const was = start; start = parseDay(tgt("Week 1 start")) || new Date(2026, 11, 14); if (!was) seenDay = today0().getTime();   // at start-up the night rule could not tell which session is today's
   if (was && +was !== +start) { if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } tDay = null; }   // a typed answer saves to its own row first; a new Week 1 start (setup, a new block, another phone) moves every Daily row: Today reopens on today
   blockRulesMark();
   hrows = histRowsOf(); vrMemo = null; tagMemo = null;
