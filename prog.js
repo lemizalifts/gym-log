@@ -202,7 +202,7 @@ function attAct(act, ds) { if (attTap[0] === act && Date.now() - attTap[1] < 450
     for (const [d, v] of Object.entries(P[w] || {})) { if (!v || !/^\d\d:\d\d$/.test(v.t || "") || !dayRows(w, d).length) continue; const st = isoDay(dateForIndex(riI0(w) + dayOff(d, w))).replace(/-/g, "") + "T" + v.t.replace(":", "") + "00", nm = String(G.sessNames[d] || d).split(" - ")[0], g = gyms().find(x => x.id === v.g);
       L.push("BEGIN:VEVENT", "UID:gn-" + w + "-" + d + "-" + st + "@gymnut", "DTSTAMP:" + stamp, "DTSTART:" + st, "DURATION:PT1H", "SUMMARY:" + e("Gym Nut: " + nm), ...(g ? ["LOCATION:" + e(g.name)] : []), "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + e(nm + " in 30 minutes. 25 minutes counts."), "TRIGGER:-PT30M", "END:VALARM", "END:VEVENT"); }
     L.push("END:VCALENDAR"); const f = document.createElement("a"); f.href = URL.createObjectURL(new Blob([L.join("\r\n") + "\r\n"], { type: "text/calendar" })); f.download = "gym-nut-week-" + w + ".ics"; document.body.append(f); f.click(); f.remove(); return; }
-  saveSettings(); render(); }
+  saveSettings(); render(); attTap[1] = Date.now(); }   // the double-tap time starts after the redraw, which can take longer than 450 ms on a slow phone
 const rvExtra = () => { const gs = settings.goals || []; return RV_MF.filter(m => rvOk(m[0]) && (!m[5] || m[5].some(g => gs.includes(g)))).map(m => "mf:" + m[0]); };
 const MO_CROWN = `<svg class="mo-crown" viewBox="0 0 24 16" aria-hidden="true"><path d="M3 13 L2 4 L8 8 L12 2 L16 8 L22 4 L21 13 Z M3 15.5 H21"/></svg>`;
 // PS9: the week up to this one with the most hard sets (the Week report's number); none until two weeks have hard sets
