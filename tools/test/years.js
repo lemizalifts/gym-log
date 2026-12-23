@@ -5,7 +5,7 @@
    fake(D, opt)  -> a sheet built from a phone copy D (seed.json shape). opt.blocks = [{n, start, log}] adds "Block n" tabs.
      .tabs[title] = { id, rows, cols, v: [[...]] }      v[r][c], r and c from 0
      .get("Log!A5:C6")                                  values, trailing empty cells and rows cut (as Google does)
-     .fail = req => "abort" | "lost" | 500 | undefined  "lost" = Google applies the write, the answer never arrives
+     .fail = req => "abort" | "lost" | "hang" | 500 | undefined  "lost" = Google applies the write, the answer never arrives
      .calls = [{ method, path, at }]                    every request the app sent
      .backups = [{ id, name, createdTime, src }]        Drive copies the app made
      .route(ctx)                                        plug it into a Playwright context (call before the app starts)
@@ -61,6 +61,7 @@ exports.fake = (D, opt = {}) => {
     const body = () => { try { return JSON.parse(req.postData() || "{}"); } catch (_) { return {}; } };
     S.calls.push({ method, path: p + u.search, at: Date.now() });
     const f = S.fail && S.fail({ method, path: p, url: req.url(), body: method === "GET" ? null : body() });
+    if (f === "hang") return;   // no answer ever: a test closes the app at this moment
     if (f === "abort") return route.abort(); if (typeof f === "number") return json({ error: { message: "HTTP " + f } }, f);
     const done = o => f === "lost" ? route.abort() : json(o);
     try {

@@ -23,9 +23,8 @@ const restore = async (at, how, other) => {
   await h.ev("refresh(true).catch(() => {})"); await until(h, () => h.page.$("#banner [data-act=bakpick]"));
   await tap(h, "#banner [data-act=bakpick]"); await until(h, () => h.page.$("#banner [data-act=bakuse]"));
   let n = 0, hit = null; const total = () => n;
-  S.fail = q => { if (n++ !== at) return; hit = q.method + " " + q.path.slice(-60); if (how === "close") { h.page.reload().catch(() => {}); return "abort"; } return how; };
-  await tap(h, "#banner [data-act=bakuse]"); await until(h, () => hit, 3000); await wait(h, how === "close" ? 1800 : 1200); S.fail = null;
-  await until(h, () => h.ev("true"));
+  S.fail = q => { if (n++ !== at) return; hit = q.method + " " + q.path.slice(-60); return how === "close" ? "hang" : how; };
+  await tap(h, "#banner [data-act=bakuse]"); await until(h, () => hit, 3000); S.fail = null; if (how === "close") await h.page.reload(); await wait(h, 1500);
   if ((await h.ev("settings.sheetId")) === "x") {   // the restore did not finish: the person does it again
     await h.ev("refresh(true).catch(() => {})"); await until(h, () => h.page.$("#banner [data-act=bakpick]"), 5000);
     S.sid = "x"; S.gone = true; await tap(h, "#banner [data-act=bakpick]"); await until(h, () => h.page.$("#banner [data-act=bakuse]")); await tap(h, "#banner [data-act=bakuse]"); }
