@@ -6647,14 +6647,6 @@ document.addEventListener("click", async ev => {
   if (act === "phonelay") { ls.set("gl.phonelay", b.dataset.v === "1"); const was = DSK; dskSet(); if (DSK === was) render(); return; }
   if (act === "flush") return flush();
   if (act === "drop") return skipChange();
-  if (act === "parksend" || act === "parkdel") { const p = parked(), i = p.findIndex(x => String(x.id) === b.dataset.i), it = p[i]; if (!it || it.sid !== settings.sheetId) return;
-    if (act === "parkdel" && !confirm(`Delete this change? It was for ${parkCells(it)} and it is not in your sheet.`)) return;
-    if (CV() || PRACTICE) return;
-    if (act === "parksend" && it.st && start && it.st !== isoOf(start) && !confirm(`This change was made when Week 1 started on ${fmtDate(parseDay(it.st))}. Week 1 now starts on ${fmtDate(start)}, so ${parkCells(it)} can belong to another session. Send the change and replace what these cells hold?`)) return;
-    if (act === "parksend") { const q = { ...(it.q || {}), data: it.data, t: Date.now(), id: qid() }; queue.push(q); qKeep(); if (qFull) { queue.splice(queue.indexOf(q), 1); qKeep(); return; } }
-    p.splice(i, 1); ls.set("gl.parked", p);
-    if (act === "parksend") { syncBadge(); flush().then(ok => { if (ok) refresh(false); }); }
-    render(); return; }
   if (act === "reload") { await refresh(true); return; }
   if (act === "intro") { showOnboarding(); return; }
   if (act === "update") {
@@ -7821,7 +7813,7 @@ function pbFx(i) {
 let impApi = null;
 const impApiLoad = () => impApi ? Promise.resolve(true) : impApiLoad.p || (impApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "import.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_IMPORT_V)) { impApiLoad.p = null; s.remove(); return res(false); } try { impApi = window.GN_IMPORT({ get queue() { return queue; }, get D() { return D; }, get rows() { return rows; }, get hrows() { return hrows; }, get start() { return start; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get whoopMsg() { return whoopMsg; }, set whoopMsg(v) { whoopMsg = v; }, get histMsg() { return histMsg; }, set histMsg(v) { histMsg = v; }, get histLast() { return histLast; }, set histLast(v) { histLast = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, $, CFG, D0, DAYI, DRV, F, HEAD_ROWS, MON, REPS, SCI, SS, WDAYS, api, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, flush, formFeedback, getRanges, gfetch, guessGroup, isoOf, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFromTabs, qClear, qKeep, qSent, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, textSafe, today0 }); res(true); } catch (e) { impApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_IMPORT_V)) { impApiLoad.p = null; s.remove(); return res(false); } try { impApi = window.GN_IMPORT({ get queue() { return queue; }, get PRACTICE() { return PRACTICE; }, get qFull() { return qFull; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get D() { return D; }, get rows() { return rows; }, get hrows() { return hrows; }, get start() { return start; }, get layoutP() { return layoutP; }, set layoutP(v) { layoutP = v; }, get route() { return route; }, get whoopMsg() { return whoopMsg; }, set whoopMsg(v) { whoopMsg = v; }, get histMsg() { return histMsg; }, set histMsg(v) { histMsg = v; }, get histLast() { return histLast; }, set histLast(v) { histLast = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, $, ADD0, ADDN, CFG, CV, D0, DAYI, DLAST, DRV, F, HEAD_ROWS, MON, NB_ARCH, REPS, SCI, SS, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, digest, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, guessGroup, isoOf, kgOf, layoutRead, libMatch, loadAll, loggedSets, ls, nb, nbBlank, nbDateErr, nbErr, nbFinish, nbMeta, nbSame, nbSettle, nbTops, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planFor, planFromTabs, qClear, qKeep, qSent, qid, refresh, render, retryable, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, syncBadge, textSafe, tgtRow, writePlan, today0 }); res(true); } catch (e) { impApiLoad.p = null; res(false); } };
   s.onerror = () => { impApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 const IMP_FAIL = "This part of the app did not load. Check your signal and try again.";
 const histSay = t => { histMsg = t; const el = $("histStatus"); if (el) el.textContent = t; };
@@ -10262,7 +10254,7 @@ function pickBanner(msg) {
   $("banner").dataset.kind = "pick";
   $("banner").innerHTML = `<div class="msg warn">${esc(msg || "The app cannot open your training sheet. It was deleted, or this Google account has not picked it yet. Restore it from the Bin in Google Drive and pick it, or use another sheet.")} <button type="button" data-act="repick">Pick my sheet</button> <button type="button" data-act="bakpick">Use a backup copy</button> <button type="button" data-act="othersheet">Use another sheet</button><br><span class="pktip">${esc(PICK_TIP)}</span></div>`;
 }
-document.addEventListener("click", async ev => { const b = ev.target.closest("[data-act=bakpick],[data-act=bakuse]"); if (!b) return; ev.stopImmediatePropagation(); if (!await impApiLoad()) return pickBanner(IMP_FAIL); if (b.dataset.act === "bakpick") impApi.bakPick(); else impApi.bakUse(b.dataset.id, b.dataset.day); }, true);
+document.addEventListener("click", async ev => { const b = ev.target.closest("[data-act=bakpick],[data-act=bakuse],[data-act=parksend],[data-act=parkdel]"); if (!b) return; ev.stopImmediatePropagation(); const pk = b.dataset.act.startsWith("park"); if (!await impApiLoad()) return pk ? alert(IMP_FAIL) : pickBanner(IMP_FAIL); if (pk) impApi.parkTap(b.dataset.act, b.dataset.i); else if (b.dataset.act === "bakpick") impApi.bakPick(); else impApi.bakUse(b.dataset.id, b.dataset.day); }, true);
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=repick]"); if (!b) return; ev.stopImmediatePropagation();
   try {
@@ -11214,62 +11206,7 @@ function nbSettle(tg, log, keep) {   // tg, log = the Targets and Log rows just 
   if (d && isoOf(d) === p.date && !logged) { if (p.wdays) { settings.wdays = p.wdays; settings.days = p.wdays.length; } nbFinish(p); return true; }
   ls.del("gl.nbPending"); return false;
 }
-async function nbGo() {
-  const plan = nb.plan; if (!plan || nb.st === "busy") return;
-  const de = nbDateErr(nb.date); if (de) { nb.msg = de; render(); return; }
-  nb.st = "busy"; nb.msg = ""; render();
-  let step = "check", written = false, pend = null; const keep = { prog: D.prog, targets: JSON.parse(JSON.stringify(D.targets || [])) }, wdK = [settings.wdays, settings.days];
-  try {
-    // a whole copy of the sheet in Drive before the largest write the app makes; a copy that fails does not stop the new block (Me > App says so)
-    await flush().catch(() => false);
-    try { await Promise.race([backupSheet(true), new Promise(ok => setTimeout(ok, 20000))]); } catch (_) {}
-    if (!(await flush()) || queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." };
-    const { sh, last } = await nbMeta();
-    let n = last + 1, have = false;
-    if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); if (nbSame(live, old)) { have = true; n = last; } }
-    if (!have) {
-      step = "archive";
-      const ids = new Set(sh.map(z => z.sheetId)), reqs = [], tail = [];
-      NB_ARCH.forEach((t, k) => { const src = sh.find(z => z.title === t); if (!src) return; let id; do { id = 100000000 + Math.floor(Math.random() * 1900000000); } while (ids.has(id)); ids.add(id);
-        reqs.push({ duplicateSheet: { sourceSheetId: src.sheetId, insertSheetIndex: sh.length + k, newSheetId: id, newSheetName: `Block ${n} ${t}` } });
-        tail.push({ copyPaste: { source: { sheetId: id }, destination: { sheetId: id }, pasteType: "PASTE_VALUES" } }); });
-      await api("POST", ":batchUpdate", { requests: [...reqs, ...tail] });
-      step = "compare";
-      const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${n} Log'!A5:AV700`]);
-      if (!nbSame(live, old)) throw { code: "plan", msg: `The copy in "Block ${n} Log" is not the same as your Log, so nothing was cleared. Your block is as it was. You can delete the "Block ${n} ..." tabs and try again.` };
-    }
-    step = "write";
-    const tr = tgtRow("Week 1 start"); if (!tr) throw { code: "plan", msg: 'The Targets tab has no "Week 1 start" row. Nothing was cleared.' };
-    const tops = nbTops(), oldStart = isoOf(start), extra = [
-      { range: "Log!H5:T700", values: nbBlank(696, 13) }, { range: "Log!AD5:AV700", values: nbBlank(696, 19) },
-      { range: `Log!A${ADD0}:F${ADDN}`, values: nbBlank(ADDN - ADD0 + 1, 6) }, { range: `Log!AA${ADD0}:AC${ADDN}`, values: nbBlank(ADDN - ADD0 + 1, 3) },
-      { range: `Daily!G${D0}:I${DLAST}`, values: nbBlank(DLAST - D0 + 1, 3) }, { range: `Daily!K${D0}:AD${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) },
-      { range: `Daily!AF${D0}:AK${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) }, { range: `Daily!AM${D0}:BF${DLAST}`, values: nbBlank(DLAST - D0 + 1, 20) }, { range: `Daily!BK${D0}:BP${DLAST}`, values: nbBlank(DLAST - D0 + 1, 6) },
-      ...["BC", "BH", "BM", "BO", "BP"].map(c => ({ range: `'Weekly Review'!${c}7:${c}31`, values: nbBlank(25, 1) })),
-      { range: `Targets!B${tr}`, values: [[nb.date]] }];
-    // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block
-    if (settings.wdaysNext) { settings.wdays = settings.wdaysNext; settings.days = settings.wdays.length; }   // #305: days picked in an Intro replay mid-block
-    D.targets[tr - 1][1] = nb.date; D.prog = []; digest();
-    pend = { sid: settings.sheetId, n, date: nb.date, at: isoOf(today0()), tops, oldStart, pd: plan.weeks[0].sessions.length, wdays: settings.wdaysNext ? settings.wdays : null };
-    ls.set("gl.nbPending", pend);
-    await writePlan(plan, { force: true, extra, done: () => { written = true; nbFinish(pend); } });
-    nb.st = "done"; nb.n = n; nb.plan = null; nb.msg = `Week 1 starts ${fmtDate(parseDay(nb.date))}. Your last block is in the "Block ${n} ..." tabs of your sheet.`;
-    const pf = planFor(today0()); week = pf && pf.week > 0 ? pf.week : 1; day = pf && pf.week > 0 && pf.code ? pf.code : null;   // 21 Dec: day kept the old block's pick, Train said "No session here"
-  } catch (e) {
-    if (written) { nb.st = "done"; nb.plan = null; nb.msg = `The new block is in your sheet, but the app could not read it back. Open the app again when you are online.`; }
-    else {
-      D.prog = keep.prog; D.targets = keep.targets; [settings.wdays, settings.days] = wdK; digest(); nb.st = "";
-      // no answer (signal lost, Google busy): the write may be in the sheet. Ask the sheet now; with no signal, the next read settles it.
-      const unsure = step === "write" && e && (e.code === "offline" || retryable(e)); let landed = null;
-      if (unsure) try { if (pend) ls.set("gl.nbPending", pend); const [tg, lg] = await Promise.race([getRanges(["Targets!A1:B24", "Log!A5:R700"]), new Promise((_, no) => setTimeout(no, 6000))]); landed = nbSettle(tg, lg, true); } catch (_) {}   // false here = not in the sheet now; the note stays for the next full read, in case Google applies the write late
-      else if (pend) ls.del("gl.nbPending");   // only a note this press wrote; a press that failed before the write leaves an earlier note for the next read
-      if (landed) { nb.st = "done"; nb.plan = null; nb.msg = `The new block is in your sheet. Your last block is in the "Block ${(settings.lastBlock || {}).n} ..." tabs of your sheet.`; try { await loadAll(); } catch (_) {} }
-      else nb.msg = unsure && landed === null ? "The connection dropped while the new block was written, so the app cannot tell yet if it is in your sheet. It checks the next time it reads your sheet. Do not start the block again before then."
-        : step === "write" && !(e && e.code === "plan") ? "The copy tabs are made, but the new block was not written. Your block is as it was. Try again when you are online." : nbErr(e);
-    }
-  }
-  render();
-}
+async function nbGo() { if (!await impApiLoad()) { nb.msg = IMP_FAIL; render(); return; } return impApi.nbGo(); }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=nbcheck],[data-act=nbgo],[data-act=nbcancel]"); if (!b || b.disabled) return;
   ev.stopImmediatePropagation();
