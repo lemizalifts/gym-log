@@ -52,7 +52,7 @@ async function nextRows(h) {   // the rows the builder saves to the Next block t
     settings: { deloadW: [5], deloadAt: { 5: "2027-01-11" }, deloadSkip: 7, rvAutoW: 8, rvFocus: { 3: "sleep" }, rvMiss: { "3|D2": "work" } } }); S = await sheet(h, { tabs: ["Next block"], next });
   const before = await h.ev(`JSON.stringify({ start: tgt("Week 1 start"), logged: rows.filter(loggedSets).length, top: setsText(rows.find(loggedSets)), key: mk(rows.find(loggedSets)) })`).then(JSON.parse);
   await click(h, "nbcheck"); await wait(h, 600); c = await card(h);
-  check("it reads the tab and shows the plan", c.go && /9 Weeks 6 Sessions \d+ Exercises/i.test(c.t), c.t.slice(0, 260));
+  check("it reads the tab and shows the plan", c.go && /8 Weeks 6 Sessions \d+ Exercises/i.test(c.t), c.t.slice(0, 260));
   check("the first day is the next Monday", c.date === "2027-02-22", c.date);
   check("it says what is kept and what starts again", /Kept New "Block 1" tabs/i.test(c.t) && /Resets Log and check-ins/i.test(c.t) && /12 logged exercise rows/.test(await h.page.evaluate(() => document.querySelector("#nbcard details.more").textContent)) && /cannot be undone/i.test(c.t));
   check("nothing is written before the second press", S.posts.length === 0);

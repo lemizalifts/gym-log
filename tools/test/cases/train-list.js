@@ -19,7 +19,7 @@ const st = h => h.page.evaluate(() => ({ open: [...document.querySelectorAll('.t
   const sets = await h.ev('slides(dayRows(week, day))[0][0].sets');
   for (let k = 0; k < sets; k++) { await P.fill('.tli.on [data-a=load]', '50'); await P.fill(`.tli.on [data-k="${k}"] [data-a=reps]`, String(9 - k)); await P.click(`.tli.on [data-k="${k}"] [data-a=rir][data-v="2"]`); await P.click(`.tli.on [data-k="${k}"] [data-a=save]`); await W(h, 500); }
   await W(h, 1500); b = await st(h);
-  check('after the last set the next lift opens and the finished lift shows its result', b.open.join() === '1' && /^✓.*50 × 9, 8/.test(b.lines[0]), b);
+  check('after the last set the next lift opens and the finished lift shows its result', b.open.join() === '1' && /^✓.*50 kg × 9, 8/.test(b.lines[0]), b);
   check('the next lift is under the top bar', Math.abs(b.y) <= 2, b.y);
   await h.ev(`(x => { x.s[1].load = '45'; trLines(); return 1; })(slides(dayRows(week, day))[0][0])`); b = await st(h);
   check('sets with different loads show each load', /45/.test(b.lines[0]) && /50/.test(b.lines[0]), b.lines[0]);
