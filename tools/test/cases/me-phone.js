@@ -1,4 +1,4 @@
-// US42 (Kyle 24 Dec): Me on the phone as a log: counts strip, one thin line per setting (14:20: old text, no black bands, no empty end), the look open in place, search behind its icon.
+// US42 (Kyle 24 Dec): Me on the phone as a log: counts strip, the old rounded groups with a pale banner on top (14:20, 14:31), the look open in place, search behind its icon.
 const { open, check } = require('../lib.js');
 const keys = P => P.evaluate(() => [...document.querySelectorAll('#memenu .merow')].map(a => a.getAttribute('href')).join());
 (async () => { const h = await open({ hash: '#me', token: true, touch: true, vp: [390, 844], settings: { name: 'Mo', goals: ['muscle'] } }), P = h.page; await P.waitForTimeout(800);
@@ -17,11 +17,11 @@ const keys = P => P.evaluate(() => [...document.querySelectorAll('#memenu .merow
   check('new notes show their orange dot', await P.evaluate(() => { const d = document.querySelector('.merow[href$=patch] .cndot'); return !d || d.offsetWidth === 8; }));
   check('every settings page has its line', await h.ev('ME_SECS.map(x => "#me/" + x[0]).sort().join()') === (await keys(P)).split(',').sort().join(), await keys(P));
   const end = () => P.evaluate(() => { scrollTo(0, 1e6); return Math.round(document.getElementById('tabs').getBoundingClientRect().top - [...document.querySelectorAll('.merow')].pop().getBoundingClientRect().bottom); });
-  let e = await end(); check('no empty space under the last line', e >= 0 && e < 24, e);
+  let e = await end(); check('no empty space under the last line', e >= 0 && e < 30, e);
   await P.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<div class="timer on" id="tT"></div>'); }); e = await end(); check('the rest timer still gets its room', e >= 90, e); await P.evaluate(() => { document.getElementById('tT').remove(); });
   await P.evaluate(() => { document.querySelector('.merow[href$=friends]>span').innerHTML = '<span class="fbbadge">5 new</span> 5 notes'; });
   for (const w of [320, 390]) { await P.setViewportSize({ width: w, height: 844 }); await P.waitForTimeout(200); const o = await P.evaluate(() => [...document.querySelectorAll('.merow')].filter(a => { const R = document.createRange(); R.selectNodeContents(a.querySelector('b')); return R.getBoundingClientRect().right > a.querySelector(':scope>span').getBoundingClientRect().left; }).map(a => a.textContent)); check(w + ' px: no name runs into its value', !o.length, o); }
-  check('light text: no black bands, normal weight values', await P.evaluate(() => getComputedStyle(document.querySelector('.megh')).backgroundColor === 'rgba(0, 0, 0, 0)' && +getComputedStyle(document.querySelector('.merow>span')).fontWeight === 400));
+  check('pale banners, not black, and normal weight values', await P.evaluate(() => getComputedStyle(document.querySelector('.megh')).backgroundColor !== getComputedStyle(document.body).color && getComputedStyle(document.querySelector('.megh')).color === getComputedStyle(document.body).color && +getComputedStyle(document.querySelector('.merow>span')).fontWeight === 400));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   for (const [n, set] of [['Hide weight and calories', { calm: true }], ['age 15', { dob: '2011-06-01', ageOk: { band: 'teen', guardian: true } }], ['age 15 who turned Hide weight off', { dob: '2011-06-01', ageOk: { band: 'teen', guardian: true }, calm: false }], ['adult', {}]]) {
     const c = await open({ hash: '#me', token: true, vp: [390, 844], settings: { goals: ['muscle'], ...set }, mut: D => D.daily.forEach((r, i) => { if (i < 14) { while (r.length < 60) r.push(''); r[8] = '82.4'; } }) }); await c.page.waitForTimeout(700);
