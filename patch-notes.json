@@ -1,4 +1,7 @@
 [
+  ["1.340.1", "2026-12-24", "At a new gym, the date now belongs to Or until, on its own line, apart from Just today."],
+  ["1.340.1", "2026-12-24", "On Train, a short exercise name no longer leaves a gap above its sets line, and the gym line joins the lift."],
+  ["1.340.0", "2026-12-24", "The rest alert outside the app is no longer offered on iPhone and iPad, because it did not arrive on time there."],
   ["1.339.0", "2026-12-24", "After setup, a new user sees their own plan on one page and puts it in use with one tap; until then Today and Train say so."],
   ["1.339.0", "2026-12-24", "A new plan can now use the app's full exercise list, with well-known lifts first."],
   ["1.338.1", "2026-12-24", "A finished lift on an assisted machine now shows the set with the least help as the top set."],

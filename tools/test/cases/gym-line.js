@@ -3,6 +3,17 @@
 const { open, check } = require("../lib.js");
 const SHORT = "MM, Penrhyndeudraeth", LONG = "Penrhyndeudraeth Leisure and Community Gy";
 (async () => {
+  await Promise.all([320, 390, 1366].map(async w => {   // a set is ticked or a save ends between the pick and Save
+    const h = await open({ hash: "#train", now: "2026-12-24T16:09:00", token: true, vp: [w, 844], settings: { gyms: [{ id: "g1", name: "Home gym", swaps: {}, has: {} }, { id: "g2", name: SHORT, swaps: {}, has: {} }], gymMain: "g1" }, ls: { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.holdHint": 1, "gl.gymAsk": "2026-12-24" } }), P = h.page; await P.waitForTimeout(700);
+    const date = () => P.evaluate(() => document.getElementById("gymUntil").value), out = [];
+    await h.ev("(gymPicked(gyms()[1]), 1)"); await P.waitForTimeout(300); out.push(await date());
+    await P.fill("#gymUntil", "2027-01-05"); for (const f of ["trainHeader", "render"]) { await h.ev(`(${f}(), 1)`); await P.waitForTimeout(300); out.push(await date()); }
+    await P.fill("#gymUntil", ""); await h.ev("(render(), 1)"); await P.waitForTimeout(300); out.push(await date());
+    await P.evaluate(() => document.querySelector("[data-gym=trip]").click()); await P.waitForTimeout(200); out.push(await h.ev("String(settings.gymAt.until)"));
+    await P.fill("#gymUntil", "2027-01-05"); await h.ev("(render(), 1)"); await P.waitForTimeout(300); await P.evaluate(() => document.querySelector("[data-gym=trip]").click()); await P.waitForTimeout(200); out.push(await h.ev("settings.gymAt.until"));
+    await h.ev("(gymPicked(gyms()[1]), 1)"); await P.waitForTimeout(300); out.push(await date());
+    check(`${w} px: a redraw keeps the picked date, an empty date saves nothing, the next question starts at tomorrow`, out.join() === "2026-12-25,2027-01-05,2027-01-05,,null,2027-01-05,2026-12-25", out); await h.browser.close();
+  }));
   await Promise.all([[390, "", SHORT], [320, "", SHORT], [390, "l", LONG], [320, "xl", LONG]].map(async ([w, ts, name]) => {
     const h = await open({ hash: "#train", now: "2026-12-24T16:09:00", token: true, vp: [w, 844], settings: { ts, gyms: [{ id: "g1", name: "Home gym", swaps: {}, has: {} }, { id: "g2", name, swaps: {}, has: {} }], gymMain: "g1", gymAt: { id: "g2", until: "2027-01-03", day: "2026-12-24" } }, ls: { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.holdHint": 1, "gl.gymAsk": "2026-12-24", "gl.cgpass": name === LONG ? { g2: "x" } : {} } }), P = h.page;
     await P.waitForTimeout(900); await P.evaluate(() => document.querySelectorAll(".sheet.on").forEach(e => { e.style.display = "none"; }));
@@ -20,6 +31,15 @@ const SHORT = "MM, Penrhyndeudraeth", LONG = "Penrhyndeudraeth Leisure and Commu
     for (const k of ["first", "back", "same", "new", "pick", "name", "trip"]) {
       await h.ev(`(gymQ = { k: "${k}", g: gyms()[1], pos: null }, trainHeader(), 1)`); await P.waitForTimeout(150);
       const q = await look(); check(`${tag}: the gym question "${k}" lines up and nothing is cut`, ok(q), q);
+    }
+    // Kyle 24 Dec 17:00: the date stood beside "Just today", but it belongs to the other choice
+    const t = await P.evaluate(() => { const b = s => document.querySelector("#gymslot " + s).getBoundingClientRect(), d = b("#gymUntil"), l = b("label[for=gymUntil]"), j = b("[data-gym=today]"), s = b("[data-gym=trip]"); return { under: d.top >= j.bottom, label: Math.abs(l.top + l.height / 2 - d.top - d.height / 2) < 4 && l.right <= d.left, save: Math.abs(s.top - d.top) < 6, date: document.getElementById("gymUntil").value }; });
+    check(`${tag}: the date has its own label and line, under Just today`, t.under && t.label && (ts || t.save) && t.date === "2026-12-25", t);
+    if (w === 390 && !ts) {
+      await P.fill("#gymUntil", "2027-01-05"); await P.evaluate(() => document.querySelector("#gymslot [data-gym=trip]").click()); await P.waitForTimeout(300);
+      check(`${tag}: Save keeps the date that was picked`, await h.ev('settings.gymAt.id === "g2" && settings.gymAt.until === "2027-01-05"'));
+      await h.ev('(gymPicked(gyms()[1]), 1)'); await P.waitForTimeout(300); await P.evaluate(() => document.querySelector("#gymslot [data-gym=today]").click()); await P.waitForTimeout(300);
+      check(`${tag}: Just today saves no date`, await h.ev('settings.gymAt.id === "g2" && settings.gymAt.until === null'));
     }
     check(`${tag}: no page errors`, !h.errs.length, h.errs); await h.browser.close();
   }));
