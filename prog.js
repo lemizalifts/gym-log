@@ -552,6 +552,37 @@ function ovPhone(V, w) {
   if (R) keep(stLine(R, /goals: (.+ done)/.exec(R.textContent)?.[1] || ""), "rc");
   V.replaceChildren(...[S, cols, rec, B, R].filter(Boolean));
 }
-const phone = (sub, V, tab, w) => sub === "overview" ? ovPhone(V, w) : stPhone(V, tab);
+/* US23 (Kyle 24 Dec): Body on the phone: the weight chart first, then a tape band, a food and recovery grid, and one line per card. */
+function boPhone(V, w) {
+  const T = s => (s.querySelector("h2") || {}).textContent, all = [...V.children], by = t => all.find(s => T(s) === t), txt = (s, q) => (s.querySelector(q) || {}).textContent || "";
+  const W = by("Body weight"), tape = V.querySelector(".tapec"), food = by("Recovery and food"), sites = n => n + (n === 1 ? " site" : " sites"), band = (t, r = "") => `<div class="bobar"><h2>${t}</h2>${r}</div>`;
+  if (W) {
+    const k = [...W.querySelectorAll(".kpi")].map(x => [x.querySelector(".v").textContent, x.querySelector(".l").textContent]);
+    W.classList.add("bowt"); W.querySelector("h2").className = "vh";
+    W.querySelector(".kpis").replaceWith(el("div", "bonow", `<b class="num">${k[0][0]}</b><div><span>${k[0][1].replace("7-day avg ", "")}, 7-day average</span><b>${k[1][0]} this week</b></div><div><span>${k[2][1]}</span><b>${k[2][0]}</b></div>`));
+    const how = W.querySelector(".hint"), d = keep(el("details", "bohow", "<summary>How to read this chart</summary>"), "how"); how.replaceWith(d); d.append(how);
+    const m = /Target (?:gain|loss).+$/.exec(how.lastChild.data || ""); if (m) { how.lastChild.data = how.lastChild.data.slice(0, m.index); d.before(el("p", "sub", esc(m[0]))); }
+  }
+  if (tape) {
+    const b = tape.querySelector("[data-act=tape]"), t = tape.querySelector("table"), sub = tape.querySelector(".ch .sub"); tape.classList.add("bosec");
+    tape.querySelector(".ch").replaceWith(el("div", "bobar", "<h2>Measurements</h2>")); b.className = "linkbtn"; b.textContent = "Measure ›"; tape.firstElementChild.append(b);
+    if (t) {
+      const tr = [...t.rows].slice(1), two = [tr.find(x => /waist/i.test(x.textContent)), tr.find(x => /^arm/i.test(x.textContent))].filter(Boolean), pick = two.length > 1 ? two : tr.slice(0, 2);
+      t.before(el("div", "bogrid two", pick.map(x => `<div><span>${x.cells[0].innerHTML}</span><b>${x.cells[2].textContent} cm <i class="${x.cells[3].className}">${x.cells[3].textContent}</i></b></div>`).join("")));
+      const d = keep(el("details", "stl", `<summary><h2>All measurements</h2><span>${sites(tr.length)}</span></summary><div class="stlb"></div>`), "tape"); t.replaceWith(d); d.lastChild.append(sub, t);
+    } else tape.append(sub);
+  }
+  if (food) {
+    const r = [...food.querySelectorAll("tr")].slice(1).map(x => [...x.cells].map(c => c.textContent)); food.classList.add("bosec");
+    food.innerHTML = band("Food and recovery", `<span>${wkHead(w)}</span>`) + `<div class="bogrid">${r.map(([l, a, b]) => `<div><b>${b}</b><span>${l}</span><small>${wkHead(w) === "This week" ? "last wk" : "wk before"} ${a}</small></div>`).join("")}</div><p class="sub">Weekly averages from your daily check-ins.</p>`;
+  }
+  const A = { "Weigh-in calendar": s => s.querySelectorAll("rect > title").length - (s.textContent.match(/no weigh-in/g) || []).length + 1 + " weigh-ins", "Sleep and HRV": s => (/About (\S+) ms/.exec(s.textContent) || [])[1] ? "+" + /About (\S+) ms/.exec(s.textContent)[1] + " ms an hour" : "no clear link",
+    "Food against target": s => (/(\d+ of \d+) logged/.exec(s.textContent) || ["", "14 days"])[1] + (/logged/.test(s.textContent) ? " days" : ""), "Training load and recovery": s => s.querySelectorAll("rect").length + " weeks", "Tape: change per site": s => sites(s.querySelectorAll("rect").length),
+    "Tape trend and sets": s => /Switch on/.test(s.textContent) ? "off" : "on", "Recovery trends": () => "14 days", "Progress photos": s => s.querySelector("[data-act=pconnect]") ? "not connected" : "", "Mobility checks": s => txt(s, ".btn") ? "test due" : "" };
+  const line = s => { const t = T(s); if (t && !s.matches(".bowt,.bosec,.stln")) keep(stLine(s, A[t] ? A[t](s) : ""), t); };
+  V.replaceChildren(...[W, tape, food, ...all.filter(s => ![W, tape, food].includes(s))].filter(Boolean)); [...V.children].forEach(line);
+  if (V.querySelector("#pt-body")) new MutationObserver((_, o) => { o.disconnect(); if (V.querySelector(".bosec")) V.querySelectorAll("#pttape,#ptmob").forEach(line); }).observe(V, { childList: true });   // plan-tools.js puts its cards in later
+}
+const phone = (sub, V, tab, w) => sub === "overview" ? ovPhone(V, w) : sub === "body" ? boPhone(V, w) : sub === "strength" && stPhone(V, tab);
 return { riCards, plView, plPhone, stCards, phone, attAct };
 };
