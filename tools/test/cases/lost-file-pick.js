@@ -7,7 +7,9 @@ const run = async (hash, sel, name, opt = {}) => {
   await h.page.evaluate(() => { window.got = []; document.addEventListener('change', e => { if (e.target.type === 'file') window.got.push([e.target.files.length, !!e.target.closest('label')]); }, true); });
   for (const redraw of [false, true]) {
     await h.page.evaluate(() => { window.got = []; });
-    const [fc] = await Promise.all([h.page.waitForEvent('filechooser'), h.page.evaluate(s => document.querySelector(s).click(), sel)]);
+    const box = s => Promise.all([h.page.waitForEvent('filechooser'), h.page.evaluate(s => document.querySelector(s).click(), s)]).then(r => r[0]);
+    if (redraw) { await h.page.evaluate(() => { const i = document.createElement('input'); i.type = 'file'; i.id = 'other'; document.body.append(i); }); await box(sel); await box('#other'); }   // open, cancel, open another box, cancel, open the first again
+    const fc = await box(sel);
     if (redraw) { await h.page.evaluate(s => { window.old = document.querySelector(s); }, sel); await h.ev('(render(), 0)'); await h.page.waitForTimeout(300);
       check(`${name}: the redraw took the file box away`, await h.page.evaluate(() => !window.old.isConnected)); }
     await fc.setFiles(csv); await h.page.waitForTimeout(1200);

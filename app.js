@@ -7867,7 +7867,7 @@ let whoopMsg = "";
 /* A redraw while the phone's file window is open takes the file box out of the page, so the pick never reached the
    listeners on document and was lost with no message. The box goes back, unseen, for that one event. */
 let fileBox = null;   // held, so the browser keeps a box that left the page
-document.addEventListener("click", ev => { const f = ev.target; if (f.type !== "file" || fileBox === f) return; fileBox = f;
+document.addEventListener("click", ev => { const f = ev.target; if (f.type !== "file") return; fileBox = f; if (f.gnPick) return; f.gnPick = 1;
   f.addEventListener("change", () => { if (f.isConnected) return; const d = document.createElement("div"); d.hidden = true; d.append(f.closest("label") || f); document.body.append(d); f.dispatchEvent(new Event("change", { bubbles: true })); d.remove(); }); }, true);
 document.addEventListener("change", ev => { if (ev.target.id === "whoopFile" && ev.target.files[0]) importWhoop(ev.target.files[0], $("whoopStatus")); });
 document.addEventListener("click", async ev => {
