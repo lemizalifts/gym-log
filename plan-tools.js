@@ -8,7 +8,7 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.340.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.342.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
   const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
