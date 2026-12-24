@@ -134,7 +134,7 @@ window.GN_CG = A => {
     const k = x.week + "|" + x.day, sk = rtSkip()[k] || [];
     return A.dayRows(x.week, x.day).find(y => !sk.includes(y.plain) && (() => { try { return rtOk(y, A.coach(y)); } catch (e) { return false; } })()) || null;
   }
-  const teen = () => A.u18();
+  const teen = () => A.noFail();   // under 18, from 60 and new lifters (Rulebook L7, OL5)
   const how = () => teen() ? "do as many clean reps as you can, and stop when you have 1 good rep left (log RIR 1)" : "do as many clean reps as you can, and stop when the next rep would not be clean (log RIR 0)";
   function rt(x, co) {
     if (S().cgRT === false || S().hold) return "";   // Hold progress (W8): no test sets
