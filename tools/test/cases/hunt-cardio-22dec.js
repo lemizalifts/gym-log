@@ -1,7 +1,7 @@
 // Hunt 22 Dec (Kyle's break-the-app playbooks), Cardio quick log on Train › Cardio and Plan › Cardio. Codes T1 T2 T60 U1 U2 C4
 // (minutes, heart rate, steps), T3 T5-T9 U3 C2 (detail text), C21 (sideways scroll) and C22 (taps on things that are not buttons).
 // Each input is followed to the screen, the sheet write, the phone copy, the Cardio numbers, a reload and a second phone.
-const { open, check } = require('../lib.js');
+const { open, check, lines } = require('../lib.js');
 const NOW = '2026-12-21T09:00:00';
 const setv = (h, id, v) => h.page.evaluate(([id, v]) => { const e = document.getElementById(id); if (!e) return; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, [id, v]);
 const click = (h, sel) => h.page.evaluate(s => document.querySelector(s)?.click(), sel);
@@ -45,8 +45,8 @@ const rowOf = w => { const m = w.match(/"range":"Cardio!A(\d+):J\d+","values":\[
   for (const w of [320, 390]) { await p.setViewportSize({ width: w, height: 800 }); await p.waitForTimeout(200);
     const sx = await p.evaluate(() => { scrollTo(400, 0); return [document.documentElement.scrollWidth, innerWidth, scrollX]; });
     check(`C21 Cardio at ${w} px: no sideways scroll`, sx[0] <= sx[1] && sx[2] === 0, sx); }
-  const n0 = h.writes.length, v0 = await h.ev('$("view").innerText');
-  for (const sel of ['#view h2', '.kpi .v', '.kpi .l', '.cditem b', '.cditem .sub', '.cl-lab', '.nutlabel', '#cdTalk']) await click(h, sel);
+  await lines(h); const n0 = h.writes.length, v0 = await h.ev('$("view").innerText');
+  for (const sel of ['#view .stlb h2, #view h2:not(.stl h2)', '.kpi .v', '.kpi .l', '.cditem b', '.cditem .sub', '.cl-lab', '.nutlabel', '#cdTalk']) await click(h, sel);
   check('C22 taps on headings, numbers, labels and the session text write nothing and change nothing', h.writes.length === n0 && (await h.ev('$("view").innerText')) === v0, h.writes.length - n0);
   check('no page errors', !h.errs.length, h.errs.slice(0, 2));
   // a reload keeps the saved rows; a second phone that reads the same rows shows the same numbers
@@ -58,7 +58,7 @@ const rowOf = w => { const m = w.match(/"range":"Cardio!A(\d+):J\d+","values":\[
   const wr = h.writes[h.writes.length - 1] || '';
   check(`after a reload with no sheet read, the next session is written to row ${nRows + 2}, not over row 2`, new RegExp(`Cardio!A${nRows + 2}:J`).test(wr), (wr.match(/Cardio!A\d+:J\d+/) || [])[0]);
   rows = await h.ev('JSON.stringify(D.cardio)'); await h.browser.close();
-  h = await open({ now: NOW, hash: '#train', token: true, settings: { trMode: 'cardio' }, mut: D => { D.cardio = JSON.parse(rows); } }); await h.page.waitForTimeout(1500);
+  h = await open({ now: NOW, hash: '#train', token: true, settings: { trMode: 'cardio' }, mut: D => { D.cardio = JSON.parse(rows); } }); await h.page.waitForTimeout(1500); await lines(h);
   const v2 = await h.ev('$("view").innerText');
   const kpi2 = JSON.parse(rows).filter(r => r[0] >= '2026-12-21').reduce((a, r) => a + (+r[2] || 0), 0);
   check('a second phone with the same Cardio rows shows 90 min sessions and the same week total', /Incline walk · 90 min/.test(v2) && kpi2 === kpi + 25 && new RegExp(`\\b${kpi2}/150`).test(v2.replace(/\n/g, ' ')), [kpi2, v2.match(/\d+\n?\/150/)]);

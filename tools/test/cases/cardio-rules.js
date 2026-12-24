@@ -1,10 +1,11 @@
-const { open, check } = require('../lib.js');
+const { open, check, lines } = require('../lib.js');
 // Rules: Conditioning Encyclopedia Part 23.1 (energy table, 75% credit, dose text, three-condition cut) and 23.4 (leg-day line).
 const day = n => { const d = new Date(2026, 11, 14 + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 // "now" = Mon 21 Dec 2026 09:00 (week 2, D1 = lower session); day(7) = today, day(6) = yesterday
 const run = async (cardio, settings, extra) => { const h = await open({ now: '2026-12-21T09:00:00', hash: '#plan/cardio', settings: Object.assign({ height: '180', age: '30', gender: 'male', weight: '80', days: 4, mins: 60, activity: 'desk', goals: ['muscle'] }, settings || {}),
     mut: D => { D.cardio = cardio; const r = D.targets.find(v => v[0] && v[0].startsWith('Start bodyweight')); if (r) r[1] = '80'; } });
   if (extra) await h.ev(extra);
+  await h.page.evaluate(() => document.querySelector('[data-cdw=e]')?.click());
   const o = await h.ev(`({ np: nutriPlan(), note: cardioNote(), kd: cardioKcalDay(80), stall: legStall() })`);
   o.page = await h.page.evaluate(() => (document.querySelector('#cdnote') || {}).innerText || '');
   o.label = await h.page.evaluate(() => [...document.querySelectorAll('[data-cd=e] button')].map(b => b.innerText.replace(/\s+/g, ' ').trim()));
