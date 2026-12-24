@@ -437,12 +437,12 @@ const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stri
 /* SC2: Google answers 429 (over quota) or 5xx (busy), or (T36, T39) the request got no answer while the phone has a signal.
    Its limits page asks for a retry with growing waits:
    1, 2, 4 ... seconds plus up to 1 second at random, at most 64 seconds. Writes go to fixed cells, so a repeat is harmless. */
-let retryN = 0, retryT = null;
+let retryN = 0, retryT = null, noRead = false;
 const retryable = e => e && ((e.code === "http" && (e.status === 429 || e.status >= 500)) || (e.code === "offline" && navigator.onLine));   // T36/T39: a lost answer or a Wi-Fi login page fires no "online" event
 function retryLater(e) {
   if (!retryable(e) || retryT) return;
   const ms = Math.min(64000, 1000 * 2 ** Math.min(retryN++, 6) + Math.random() * 1000);
-  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); if (fbWaiting()) fbFlush(); }, ms);
+  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); else if (noRead && token()) refresh(false); if (fbWaiting()) fbFlush(); }, ms);
 }
 function flush() {
   if (CV()) return Promise.resolve(false);   // SC19: the coach's own waiting writes wait until "Back to my sheet"
@@ -462,7 +462,7 @@ function flush() {
         movedQ = null; hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }   // checked again on the next try: the sheet can change meanwhile
     }
     retryN = 0; hardErr = false; syncBadge(); markPending();
-    if (rowsMoved) { rowsMoved = false; setTimeout(() => refresh(false), 0); }   // the phone copy still has the old row numbers
+    if (rowsMoved || (noRead && token())) { rowsMoved = noRead = false; setTimeout(() => refresh(false), 0); }   // the phone copy still has the old row numbers, or there is none yet (#537)
     return true;
   })().finally(() => { flushing = null; });
   return flushing;
@@ -9909,7 +9909,7 @@ function moSignNo() {   // back from Google with an error the person saw (not a 
 }
 async function refresh(full, maySkip) {
   try {
-    await loadAll(maySkip);
+    await loadAll(maySkip); noRead = false;
     backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
     if ($("banner").dataset.kind === "err") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
     if (document.activeElement && document.activeElement.matches("input,select,textarea")) return;  // do not re-render under the thumb
@@ -9917,7 +9917,7 @@ async function refresh(full, maySkip) {
   } catch (e) {
     if (e.code === "auth") { if (!queue.length) signInBanner(); }
     else if (e.code === "noaccess") { if (CV()) { ls.del("gl.cview"); cvMsg("You can no longer open that lifter's sheet. You are back on your own sheet."); return refresh(true); } pickBanner(e.status === 403 ? "This Google account can no longer open your training sheet. Ask its owner to share it again and pick it, or use another sheet." : ""); }
-    else if (e.code === "offline") { if (!D) $("view").innerHTML = `<div class="empty">No signal, and nothing is saved on this device yet. Connect to the internet, then open the app again.</div>`; }
+    else if (e.code === "offline") { noRead = !D; if (noRead) retryLater(e); if (!D) $("view").innerHTML = `<div class="empty">No signal, and nothing is saved on this device yet. Connect to the internet, then open the app again.</div>`; }
     else { const tab = e.status === 400 && (/Unable to parse range: '?([^'!]+)/.exec(e.msg || "") || [])[1];
       $("banner").innerHTML = `<div class="msg bad">${e.code === "empty" ? "Your sheet reads back empty. Your sets are still on this phone. To undo a clear, use File, Version history in Google Sheets, then try again."
         : e.code === "layout" ? "A column of the Log tab was added, removed or moved, so the app kept your sets on this phone. Undo that in Google Sheets (Edit, Undo or File, Version history), then try again."
