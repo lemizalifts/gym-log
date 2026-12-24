@@ -3,7 +3,7 @@
 const fs = require("fs"), path = require("path"); const { open, check, logSet } = require("../lib.js");
 const RAW = /\bHTTP \d|\boffline\b|\bauth\b|\(error\)|: error\b|Google did not answer \(/;
 (async () => {
-  const src = ["app.js", "setup.js"].map(f => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8")).join("\n");
+  const src = ["app.js", "setup.js", "plan.js", "cardio.js"].map(f => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8")).join("\n");
   const old = ['(e.msg || e.code || "error")', '"Could not save: "', '"Upload failed ("', '"Drive: HTTP "', '"Drive copy: HTTP "', '"Google did not answer ("', '"No connection."', '"Setup stopped: "'].filter(s => src.includes(s));
   check("source: no message is built from a raw error code", !old.length, old);
 
@@ -18,8 +18,8 @@ const RAW = /\bHTTP \d|\boffline\b|\bauth\b|\(error\)|: error\b|Google did not a
 
   // shared plan: a failed read gives advice that fits the error
   const shared = {};
-  for (const [k, e] of Object.entries(E)) shared[k] = await h.ev(`(async () => { sheetsCall = async () => { throw ${JSON.stringify(e)}; };
-    await useSharedPlan("https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg/edit"); return shp.msg; })()`);
+  for (const [k, e] of Object.entries(E)) { await h.ev(`sheetsCall = async () => { throw ${JSON.stringify(e)}; }; 1`);
+    shared[k] = await h.plan(`(async () => { await useSharedPlan("https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg/edit"); return shp.msg; })()`); }
   check("shared plan: no raw code in any error", Object.values(shared).every(t => !RAW.test(t)), shared);
   check("shared plan: an ended sign-in does not blame the signal", /Sign in again/.test(shared.auth) && !/signal/.test(shared.auth), shared.auth);
 
