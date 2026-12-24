@@ -56,6 +56,7 @@ const wide = h => h.page.evaluate(() => document.documentElement.scrollWidth - i
   ok(nar[1] < nar[0], "PS16 sets closer to failure with fewer reps give a narrower band (the app's own spread)", nar);
   // PS9
   await h.ev(`location.hash = "#progress/review"; pWeek = 3; render(); 1`); await h.page.waitForTimeout(50);
+  await h.page.evaluate(() => { document.querySelector('[data-ri="9"] details').open = true; });   // US26: the card is a line on the phone; the crown moves when it is opened
   await h.page.evaluate(() => document.querySelector(".riblock").scrollIntoView({ block: "center" })); await h.page.waitForTimeout(200);
   const c = await h.page.evaluate(() => { const s = document.querySelector(".riblock .mo-best"), cr = s && s.querySelector(".mo-crown"); return s && { wk: s.textContent.trim(), an: cr.getAnimations().length, note: s.closest("section").querySelector(".rif").textContent }; });
   ok(c && /^W3/.test(c.wk) && c.an === 1 && /The crown marks week 3, the week with the most hard sets so far\./.test(c.note), "PS9 the best week gets a crown that rises and settles", c);

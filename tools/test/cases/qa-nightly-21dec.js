@@ -21,7 +21,7 @@ const LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.holdHint": 1, "gl.privacy
   // #268: week 1 with no suggestion, index or decision
   h = await open({ hash: "#progress/review", now: "2026-12-20T10:00:00", ls: LS }); await h.page.waitForTimeout(800);
   await h.ev(`D.review[1] = []; pWeek = 1; render(); 1`); await h.page.waitForTimeout(400);
-  const e = await h.page.evaluate(() => ({ dec: document.querySelectorAll("#view .dec button").length, txt: (document.querySelector("#view .card")?.innerText || "").slice(0, 300) }));
+  const e = await h.page.evaluate(() => ({ dec: document.querySelectorAll("#view .dec button").length, txt: (document.querySelector("#view .sunrv")?.textContent || "").slice(0, 300) }));
   check("#268 empty week: one sentence and no ADD / HOLD / CUT / DELOAD buttons", e.dec === 0 && /No suggestions for week 1 yet/.test(e.txt), e);
   await h.ev(`D.review[1] = []; D.review[1][colIdx(RV_SLOTS[0].sug)] = "ADD"; render(); 1`); await h.page.waitForTimeout(400);
   check("#268 a suggestion brings the buttons back", await h.page.evaluate(() => document.querySelectorAll("#view .dec button").length >= 4));
