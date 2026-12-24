@@ -8,7 +8,7 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.300.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.302.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
   const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
@@ -93,7 +93,7 @@ window.GN_PT = G => {
       const tgt = s.find(s => s.ex.some(x => x.group === g)) || s[0]; if (!tgt) break;
       const used = new Set(p.ses.flatMap(s => s.ex.map(x => patt(x.name)))), e = pool(o, g).find(e => !used.has(patt(e.name))) || pool(o, g).find(e => !tgt.ex.some(x => patt(x.name) === patt(e.name)));
       if (!e) break;
-      tgt.ex.push({ name: e.name, group: g, comp: false, cred: e.cred, peak: 2, reps: isoReps(g), rir: "0-1", rest: "90 s" }); added += 2;
+      tgt.ex.push({ name: e.name, group: g, comp: false, cred: e.cred, peak: 2, reps: isoReps(g), rir: u18() ? "1" : "0-1", rest: "90 s" }); added += 2;
       if (tgt.base && !tgt.base.has(g) && !tgt.ex.slice(0, -1).some(x => x.group === g)) tgt.name += (tgt.name.includes(" + ") ? " and " : " + ") + g.toLowerCase();   // the builder's own rule: the name says which muscle was added
     }
     // the same number of sets comes off other muscles: muscles outside the top 3 first, the one with the most sets first,
@@ -206,7 +206,7 @@ window.GN_PT = G => {
     const iso = rs.slice().reverse().find(x => credOf(x.plain) && !isComp({ cred: credOf(x.plain) }) && G.eqOf(x.plain) !== "bar" && groupsOf(x.plain).length && !groupsOf(x.plain).some(g => tm.includes(g)));
     if (hasGoal("muscle") && !u18() && !(expLevel() === "new" && w <= 6) && iso) { h = "Finisher: drop set";
       t = `On your last set of ${esc(nice(iso.plain))}, when you reach the target, take about 20–25% off the weight and keep going to about 1 rep left. Do that twice. Log it as one set; each drop counts as about half a set.`; }
-    else if (["fitness", "fatloss", "cardio"].some(hasGoal) || (settings.styles || []).some(s => /iron|grind/.test(s))) {
+    else if (!u18() && (["fitness", "fatloss", "cardio"].some(hasGoal) || (settings.styles || []).some(s => /iron|grind/.test(s)))) {
       // 4.4 rule 3: Strength goal, 1+ year of training, male or not given: no hard block after a lower-body day
       const easy = hasGoal("strength") && expLevel() !== "new" && settings.gender !== "female" && legs;
       h = "Finisher: intervals"; t = easy ? "5–10 min easy on a bike or rower, at a pace where you could talk in full sentences. After a leg day with a strength goal, hard intervals would cost leg strength." : "6 rounds on a bike or rower: 30 s hard, then 60 s easy (9 min). The minutes count toward your weekly cardio."; }

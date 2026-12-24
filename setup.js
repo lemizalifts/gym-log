@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (obApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_SETUP_V = "1.300.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_SETUP_V = "1.302.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_SETUP = G_ => {
 "use strict";
 const { $, AGE_ADULT, AGE_MIN, BW_KG, CFG, CPLAN, GENDERS, GOALS, GYM_R, H_CM, OB, OB_ACT, OB_AUTO, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, PB_GROUPS, PRIVACY_AT, SKINS, SPLITS, SPLIT_DAYS, START_OFF, STYLE_CARDIO, STYLE_ICON, WDN3, addD, addGym, ageAt, ageGate, ageNow, applyTheme, audioInit, beep, blankWord, bodySVG, bwNow, cardioKeyFor, cardioNeeded, celebrate, cleanName, cleanTxt, cmToFtIn, dayMs, digest, distM, dobFromAge, enqueue, esc, fmtDate, genderSet, getPos, gyms, hCm, hLabel, haptic, hasText, initialsOf, isoDay, isoOf, kgToStLb, loggedSets, ls, maxWeek, num, nutriApply, obFocusList, obGuardHtml, obKeep, obWearTip, obpLoad, obpOn, ownDays7, quickMsg, render, saveSettings, setTodayWeight, settings, sourceSet, splitRecs, styleFromGoals, styleList, styleMain, styleOf, tgt, tgtRow, themeFx, today0, trainOrder, wLabel } = G_;
@@ -169,6 +169,7 @@ const st = (n, html, cls = "") => `<div class="st ${cls}" style="--i:${n}">${htm
    required; other goals are told they do not need cardio, with the step rule for their goal (Conditioning 23.2, 12.15). */
 const obCardioKey = () => cardioKeyFor(G_.ob.styles, G_.ob.goals, true);
 function obCardioPage() {
+  if (G_.ob.age < AGE_ADULT) return `${st(0, `<h1>Cardio</h1>`)}${st(1, `<p class="oblead">Do the sports and activities you enjoy. You can log them in the app.</p>`)}${st(2, `<p class="obnote left">The app sets no cardio plan, fitness test or score before you are 18.</p>`)}`;
   const P = CPLAN[obCardioKey()], style = G_.ob.styles.some(s => STYLE_CARDIO[s]), goal = cardioNeeded(G_.ob.goals, []), on = style || (G_.ob.cardio ?? goal);
   const row = (l, v, d) => `<div class="obcrow"><span>${l}</span><b>${v}</b><small>${d}</small></div>`;
   const plan = `<div class="obcplan">${row("Cardio a week", `${P.a} min, building to ${P.b}`, "Easy or Moderate. Moderate: you can talk, but only in short sentences.")}
@@ -205,9 +206,9 @@ function obPage() {
     ${st(3, `<p class="obnote">It sets your strength score and food targets. Log it each morning to see the trend.</p>`)}`;
   if (k === "act") return `${st(0, `<h1>How active are you outside the gym?</h1>`)}${st(1, `<p class="oblead">Your work and walking are part of your calorie target.</p>`)}
     ${st(2, `<div class="oblist" data-obact="1">${OB_ACT.map(([v, l, d]) => `<button type="button" class="obopt two ${G_.ob.act === v ? "on" : ""}" data-v="${v}"><span>${l}<small>${d}</small></span><i></i></button>`).join("")}</div>`)}`;
-  if (k === "style") { if (!G_.ob.styles.length || G_.ob.styAuto) { G_.ob.styles = [styleFromGoals(G_.ob.goals)]; G_.ob.styAuto = true; }
+  if (k === "style") { if (!G_.ob.styles.length || G_.ob.styAuto) { G_.ob.styles = [styleFromGoals(G_.ob.goals, G_.ob.age < AGE_ADULT)]; G_.ob.styAuto = true; }
     return `${st(0, `<h1>How do you like to train?</h1>`)}${st(1, `<p class="oblead">Pick 1 or 2. Your main pick sets your plan. You can change it later in Me.</p>`)}
-    ${st(2, `<div class="obstyles">${styleList().map(([v, l, , d]) => { const n = G_.ob.styles.indexOf(v); return `<button type="button" class="obsty sty-${v} ${n >= 0 ? "on" : ""}" data-sty="${v}" aria-pressed="${n >= 0}"><i class="stband"></i><i class="stic">${STYLE_ICON[v]}</i><span><b>${l}</b><small>${d}</small></span><em>${n === 0 ? "Main" : n === 1 ? "Second" : ""}</em></button>`; }).join("")}</div>`)}
+    ${st(2, `<div class="obstyles">${styleList(G_.ob.age < AGE_ADULT).map(([v, l, , d]) => { const n = G_.ob.styles.indexOf(v); return `<button type="button" class="obsty sty-${v} ${n >= 0 ? "on" : ""}" data-sty="${v}" aria-pressed="${n >= 0}"><i class="stband"></i><i class="stic">${STYLE_ICON[v]}</i><span><b>${l}</b><small>${d}</small></span><em>${n === 0 ? "Main" : n === 1 ? "Second" : ""}</em></button>`; }).join("")}</div>`)}
     ${st(3, `<p class="obnote left">Mobility is not a style of its own: on average, full-range lifting improves range of motion as much as stretching does. Pick the Mobility goal to add short holds.</p>`)}`; }
   if (k === "cardio") return obCardioPage();
   if (k === "focus") return `${st(0, `<h1>What do you want most?</h1>`)}${st(1, `<p class="oblead">It sets your muscle order. Fine-tune it next.</p>`)}
@@ -366,7 +367,7 @@ function obGo(d) {
   if (Date.now() - (G_.ob.t || 0) < 420) return; G_.ob.t = Date.now();   // one page per tap, even when a tap lands mid-transition
   document.activeElement?.blur?.();
   G_.ob.dir = d; G_.ob.step = Math.max(0, Math.min(OB.length - 1, G_.ob.step + d));
-  if (G_.ob.age < AGE_ADULT) G_.ob.goals = G_.ob.goals.filter(g => g !== "fatloss");   // under 18: no fat-loss goal (Fuel 24A.19), also when the age changes after the goals page
+  if (G_.ob.age < AGE_ADULT) { G_.ob.goals = G_.ob.goals.filter(g => g !== "fatloss"); G_.ob.styles = (G_.ob.styles || []).filter(s => !STYLE_CARDIO[s]); G_.ob.cardio = null; }   // under 18: no fat-loss goal (Fuel 24A.19), also when the age changes after the goals page
   haptic("tap"); obShow();
   if (d > 0 && !G_.reduceMotion) { const g = $("obGo"); if (g && !g.hidden) { g.classList.remove("ticked"); void g.offsetWidth; g.classList.add("ticked"); setTimeout(() => g.classList.remove("ticked"), 460); } }   // OB22: the button flashes a tick as the page turns
 }
@@ -405,7 +406,7 @@ async function obFinish(quick) {
   if (!quick) {
     settings.name = cleanName(G_.ob.name) || settings.name; settings.height = String(Math.round(G_.ob.hcm));
     settings.units = { h: G_.ob.hu, w: G_.ob.wu }; settings.goals = G_.ob.age < AGE_ADULT ? (G_.ob.goals.filter(g => g !== "fatloss").length ? G_.ob.goals.filter(g => g !== "fatloss") : ["fitness"]) : G_.ob.goals;  settings.priority = G_.ob.prio.slice();   // under 18: no fat-loss goal (Fuel 24A.19)
-    if (!(G_.ob.styles || []).length) G_.ob.styles = [styleFromGoals(G_.ob.goals)];   // an old draft or a skipped page
+    if (!(G_.ob.styles || []).length) G_.ob.styles = [styleFromGoals(G_.ob.goals, G_.ob.age < AGE_ADULT)];   // an old draft or a skipped page
     settings.styles = G_.ob.styles.filter(styleOf).slice(0, 2); if (G_.ob.styles.some(s => STYLE_CARDIO[s]) || G_.ob.cardio != null) settings.cardioPlan = G_.ob.styles.some(s => STYLE_CARDIO[s]) || G_.ob.cardio; else delete settings.cardioPlan;
     settings.trMode = settings.styles[0] === "power" ? "str" : "lift";   // #288: Strength as the main pick is a lifting plan too, with the SBD card. SP10 (Kyle 20 Dec): setup always makes a lifting plan, so Train opens on it first; Cardio is second (the chip or a hold on Train)
     const dob = G_.ob.dob && ageAt(G_.ob.dob) === G_.ob.age ? G_.ob.dob : dobFromAge(G_.ob.age);
