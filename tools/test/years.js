@@ -90,6 +90,7 @@ exports.fake = (D, opt = {}) => {
         if (method === "PATCH" && id) { const k = S.backups.findIndex(z => z.id === id); if (k >= 0 && body().trashed) S.backups.splice(k, 1); return done({}); }
         if (method === "GET" && !id) { const q = u.searchParams.get("q") || ""; const src = (/key='src' and value='([^']*)'/.exec(q) || [])[1];
           return json({ files: /bakfolder/.test(q) ? [] : S.backups.filter(z => src == null || z.src === src).sort((a, b) => a.createdTime < b.createdTime ? 1 : -1).map(({ id, name, createdTime, src }) => ({ id, name, createdTime, appProperties: { gn: "backup", src } })) }); }
+        const bk = method === "GET" && S.backups.find(z => z.id === id); if (bk) return json({ appProperties: { gn: "backup", src: bk.src } });
         if (method === "GET" && id === S.sid && !S.gone) return json({ modifiedTime: "t" + S.mod, name: "Training sheet" });
         return json({}, 404);
       }

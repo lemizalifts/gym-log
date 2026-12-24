@@ -4,7 +4,7 @@
 window.GN_PLAN_V = "1.308.2";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PLAN = G_ => {
 "use strict";
-const { $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words } = G_;
+const { $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words } = G_;
 const libEdBtn = n => libRowOf(n) >= 0 ? `<button type="button" class="linkbtn libedbtn" data-libedit="${esc(n)}">Edit name and muscles</button>` : "";
 function machRowHTML(n) {
   const p = G_.prog[n] || {}, base = baseOf(n), isV = base !== n;
@@ -304,7 +304,7 @@ async function savePlan0() {
   const i0 = Math.max(4, dailyIndexFor(today0())), daily = [];
   for (let i = i0; i < (G_.D.daily || []).length; i++) { const q = planFor(dateForIndex(i)); daily.push([q && q.week > 0 && q.code ? q.code : "Rest"]); }
   if (daily.length) data.push({ range: `Daily!F${6 + i0}:F${5 + i0 + daily.length}`, values: daily });
-  await enqueue(data); await Promise.race([refresh(true), new Promise(r => setTimeout(r, 20000))]);   // the edit is saved or queued by now; a read that never answers must not hold the editor
+  G_.rsApi?.again(); await enqueue(data); await Promise.race([refresh(true), new Promise(r => setTimeout(r, 20000))]);   // the edit is saved or queued by now; a read that never answers must not hold the editor
 }
 function planDays(sessions) {   // -> weekday number (1 = Mon) per session; with their own week: session order
   const to = trainOrder(sessions.length); if (to) return sessions.map((_, i) => Math.min(i, to.length - 1) + 1);
@@ -376,7 +376,9 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   } catch (e) { settings.planDays = pd0; Object.assign(settings, wk0); throw e; }
   for (const [i, n, c] of libRows) { const v = [n]; libCredSet(v, c); (G_.D.lib = G_.D.lib || [])[i] = v; }
   { const sw = {}; base.sessions.forEach(s => s.ex.forEach(x => { if (x.start) sw[stripTags(x.name)] = x.start; })); if (Object.keys(sw).length) settings.startW = sw; else delete settings.startW; if (settings.ptWW) Object.keys(sw).forEach(k => delete settings.ptWW[k]); }   // first loads from a plan file; any other plan clears them. Weights found with Find my working weight (ptWW) stay unless this file sets that lift
+  rvMark(!!opt.built, !!opt.force);
   settings.planDays = base.sessions.length; saveSettings(); if (opt.done) opt.done();
+  G_.rsApi?.again();   // the Log sets are plain numbers now: read which kind of sheet this is again
   await loadAll();
   return chk.warn;
 }
@@ -469,7 +471,7 @@ function planFold(plan, max) {
 }
 function viewImport() {
   const own = isOwnSheet();
-  { const k = ls.get("gl.impKeep"); if (k) { ls.del("gl.impKeep"); if (!G_.imp && k.plan && Date.now() - k.at < 864e5) G_.imp = { plan: k.plan, msg: "" }; } }   // SH7: back from the sign-in
+  { const k = ls.get("gl.impKeep"); if (k) { ls.del("gl.impKeep"); if (!G_.imp && k.plan && Date.now() - k.at < 864e5) G_.imp = { plan: k.plan, msg: "", built: k.built }; } }   // SH7: back from the sign-in
   if (!G_.imp && own && (settings.planTabs || []).length) { G_.imp = { msg: "Reading your plan…" }; readPlanTabs().then(p => { G_.imp = { plan: p, msg: p ? "" : "No exercises found in your plan tabs." }; if (G_.route === "plan" && G_.subRoute === "import") render(); }).catch(e => { G_.imp = { msg: errSay(e, "Could not read your sheet.") }; render(); }); }
   const p = G_.imp && G_.imp.plan, chk = p ? planCheck(p) : null;
   if (G_.imp && G_.imp.file) return `<section class="card"><h2>Your plan from ${esc(G_.imp.file)}</h2><p class="sub">Your days, exercises, sets and reps${p && p.weeks.length < 9 ? `, over the file's ${p.weeks.length} weeks` : ", the same every week"}.${p && p.weeks[0].sessions.some(s => s.ex.some(x => x.start)) ? " Your latest weights are each lift's first load." : ""} You can change anything later in Plan.</p></section>` + impPreview(p, chk);
@@ -501,18 +503,18 @@ const listAnd = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.le
 const impPreview = (p, chk) => p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(si >= planMax() ? "Extra day" : newDayName("D" + planDays(p.weeks[0].sessions)[si], p.weeks[0].sessions.length))} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b> <span>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}${x.start ? " · start " + fmtKg(x.start) + " kg" : ""}</span></div>`).join("")}</div></section>`).join("")}
       <section class="card">${chk.err ? `<p class="msg warn">${esc(impNewBlock(p) ? (impLogged() ? "You have logged sets in this block, so this plan starts a new block." : `Your block started on ${fmtDate(G_.start)}, so this plan starts a new block.`) + " Your current block is kept in your sheet." : chk.err)}</p>${(d => d ? `<button type="button" class="btn full" data-act="impdays" data-d="${d.join(",")}">Train on ${esc(listAnd(d.map(i => WDN3[i])))}</button><p class="sub">${impLogged() ? "These days start with the new block. Your current block keeps its days." : "Your training days change to fit this plan. Nothing is logged in this block yet, so nothing moves."}</p>` : "")(impDaysFix(p))}${impNewBlock(p) ? `<button type="button" class="btn full" data-act="impnb">Start a new block with this plan</button><p class="sub">Your current block is copied to "Block" tabs in your sheet first, so nothing is lost. You confirm on the next screen.</p>` : ""}${p.weeks[0].sessions.length > planMax() ? `<p class="sub">The app can add the exercises of the extra day${p.weeks[0].sessions.length - planMax() > 1 ? "s" : ""} to the day with the fewest exercises. Your weekly sets stay the same.</p><button type="button" class="btn full" data-act="impfold">Fit it into ${planMax()} day${planMax() > 1 ? "s" : ""}</button>` : ""}` : `${chk.warn.map(t => `<p class="msg warn">${esc(t)}</p>`).join("")}<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>`  : "";
 async function impClick(ev) {
-  const nbb = ev.target.closest("[data-act=impnb],[data-act=pbnb]"); if (nbb) { ev.stopImmediatePropagation(); const pl = nbb.dataset.act === "pbnb" ? G_.pb && G_.pb.plan : G_.imp && G_.imp.plan; if (pl) nbFromImport(pl); return; }
+  const nbb = ev.target.closest("[data-act=impnb],[data-act=pbnb]"); if (nbb) { ev.stopImmediatePropagation(); const pl = nbb.dataset.act === "pbnb" ? G_.pb && G_.pb.plan : G_.imp && G_.imp.plan; if (pl) nbFromImport(pl, nbb.dataset.act === "pbnb" || !!(G_.imp && G_.imp.built)); return; }
   const dd = ev.target.closest("[data-act=impdays]"); if (dd) { ev.stopImmediatePropagation(); const d = dd.dataset.d.split(",").map(Number); if (impLogged()) settings.wdaysNext = d; else { settings.wdays = d; settings.days = d.length; } saveSettings(); haptic("tap"); render(); return; }
   const f = ev.target.closest("[data-act=impfold]"); if (f) { ev.stopImmediatePropagation(); if (G_.imp && G_.imp.plan) { G_.imp.plan = planFold(G_.imp.plan, planMax()); haptic("tap"); render(); } return; }
   const b = ev.target.closest("[data-act=impscan],[data-act=impuse],[data-act=pbuse]"); if (!b) return; ev.stopImmediatePropagation();
   if (b.dataset.act === "impscan") { G_.imp = { msg: "Reading your sheet…" }; render(); await importOwnTabs(); G_.imp = G_.impApi ? null : { msg: IMP_FAIL }; return render(); }
-  const plan = b.dataset.act === "pbuse" ? G_.pb && G_.pb.plan : G_.imp && G_.imp.plan, out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
+  const plan = b.dataset.act === "pbuse" ? G_.pb && G_.pb.plan : G_.imp && G_.imp.plan, built = b.dataset.act === "pbuse" || !!(G_.imp && G_.imp.built), out = $(b.dataset.act === "pbuse" ? "pbmsg" : "impmsg"); if (!plan) return;
   b.disabled = true; b.textContent = "Saving…"; const from = location.hash;   // T25: Back during the save leaves the person where they went
-  try { const warn = await writePlan(plan);
+  try { const warn = await writePlan(plan, { built });
     { const add = b.dataset.act !== "pbuse" || !G_.pb ? "" : G_.pb.o.style === "body" ? "body" : settings.trMode === "str" ? "power" : "" /* #283: built from the Strength card */; if (b.dataset.act === "pbuse" && add && !(settings.styles || []).includes(add)) { settings.styles = [...(settings.styles || []), add]; saveSettings(); } } haptic && haptic("ok"); out.textContent = "Your plan is set. " + (warn || []).join(" "); b.textContent = "Saved ✓"; setTimeout(() => { G_.imp = null; if (location.hash === from) location.hash = "#plan/week"; }, 900); }
   catch (e) {
     if (e && e.code === "auth") {   // SH7: the sign-in ran out on this screen ("Could not save: auth", and Try again failed the same way). The plan is kept through the sign-in.
-      ls.set("gl.impKeep", { plan, at: Date.now() }); out.textContent = "Your Google sign-in ran out. Sign in again: your plan is kept, and you save it with one tap after."; b.disabled = false; b.textContent = "Sign in again";
+      ls.set("gl.impKeep", { plan, built, at: Date.now() }); out.textContent = "Your Google sign-in ran out. Sign in again: your plan is kept, and you save it with one tap after."; b.disabled = false; b.textContent = "Sign in again";
       b.dataset.act = "reauth"; history.replaceState(null, "", location.pathname + "#plan/import"); return; }
     out.textContent = errSay(e, "Could not save your plan."); b.disabled = false; b.textContent = "Try again"; }
 }
@@ -830,7 +832,7 @@ async function nbCheck() {
     if (!sh.some(z => z.title === NB_TAB)) throw { code: "plan", msg: `There is no "${NB_TAB}" tab yet. Build a block above and ${tapWord()} Save to my sheet.` };
     const [v] = await getRanges([`'${NB_TAB}'!A1:I2000`]), plan = nbParse(v);
     if (!plan) throw { code: "plan", msg: `The app could not read the "${NB_TAB}" tab. Build the block again and save it.` };
-    await nbReady(plan, last);
+    await nbReady(plan, last); nb.built = true;   // this tab holds only plans of the block builder (own or shared)
   } catch (e) { nb.st = ""; nb.plan = null; nb.msg = nbErr(e); }
   render();
 }
@@ -842,9 +844,9 @@ async function nbReady(plan, last) {
     if (last) { const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${last} Log'!A5:AV700`]); have = nbSame(live, old); }
     nb.plan = plan; nb.have = have; nb.n = have ? last : last + 1; nb.st = ""; nb.msg = (chk.warn || []).join(" ");
 }
-async function nbFromImport(plan) {
+async function nbFromImport(plan, built) {
   nb.st = "busy"; nb.msg = ""; nb.date = nbFirstDay(); if (location.hash !== "#plan/build") { location.hash = "#plan/build"; await new Promise(r => setTimeout(r, 0)); } render();
-  try { if (!(await flush()) || G_.queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." }; await nbReady(planClean(plan), (await nbMeta()).last); G_.imp = null; }
+  try { if (!(await flush()) || G_.queue.length) throw { code: "plan", msg: "Some of your entries are not in your sheet yet. Wait for them to save, then try again." }; await nbReady(planClean(plan), (await nbMeta()).last); nb.built = !!built; G_.imp = null; }
   catch (e) { nb.st = ""; nb.plan = null; nb.msg = nbErr(e); }
   render(); const c = document.getElementById("nbcard"); if (c) c.scrollIntoView({ block: "start" });
 }
@@ -884,9 +886,9 @@ async function nbGo() {
     // the new week 1 start and an empty Program, so that the plan writer works out days and dates for the new block
     if (settings.wdaysNext) { settings.wdays = settings.wdaysNext; settings.days = settings.wdays.length; }   // #305: days picked in an Intro replay mid-block
     G_.D.targets[tr - 1][1] = nb.date; G_.D.prog = []; digest();
-    pend = { sid: settings.sheetId, n, date: nb.date, at: isoOf(today0()), tops, oldStart, pd: plan.weeks[0].sessions.length, wdays: settings.wdaysNext ? settings.wdays : null };
+    pend = { sid: settings.sheetId, n, built: !!nb.built, date: nb.date, at: isoOf(today0()), tops, oldStart, pd: plan.weeks[0].sessions.length, wdays: settings.wdaysNext ? settings.wdays : null };
     ls.set("gl.nbPending", pend);
-    await writePlan(plan, { force: true, extra, done: () => { written = true; nbFinish(pend); } });
+    await writePlan(plan, { force: true, built: nb.built, extra, done: () => { written = true; nbFinish(pend); } });
     nb.st = "done"; nb.n = n; nb.plan = null; nb.msg = `Week 1 starts ${fmtDate(parseDay(nb.date))}. Your last block is in the "Block ${n} ..." tabs of your sheet.`;
     const pf = planFor(today0()); G_.week = pf && pf.week > 0 ? pf.week : 1; G_.day = pf && pf.week > 0 && pf.code ? pf.code : null;   // 21 Dec: day kept the old block's pick, Train said "No session here"
   } catch (e) {

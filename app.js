@@ -455,7 +455,7 @@ function flush() {
       const first = queue[0];
       try { if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
-      try { if (await setFresh(q0) === "later") continue; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
+      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
       catch (e) { queue.forEach(q => qChecked.delete(q));
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
           if (g !== null) { q0.grew = 1; qKeep(); } if (g && queue.includes(q0)) continue; }
@@ -641,6 +641,7 @@ function digest() {
   hrows = histRowsOf(); vrMemo = null; tagMemo = null;
   nutriApply();
   badgeSoon();
+  rvSets();
 }
 /* a sheet date as the app reads it: "2026-12-14" (the template's format), a sheet serial number ("46370", when the cell
    lost its date format), or "14/12/2026" (UK format typed by hand). Anything else = null, so Today never shows "Invalid Date". */
@@ -1128,12 +1129,13 @@ async function loadAll(maySkip) {
   queueOnto(D, sent); tapeRepair();
   setTimeout(() => loadBlocks(true), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
+  setTimeout(() => rsLoad().then(() => rsApi && rsApi.mode()), 0);
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
   setTimeout(() => loadGyms(), 0);     // gyms follow the sheet (Gyms tab), so a new phone has them
   setTimeout(() => loadSettingsTab(), 0);   // BS3: settings follow the sheet too
   migCred();   // before digest, so this load already counts the new credits
   digest();
-  try { if (await syncReview()) { const t = performance.now(); [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); queueOnto(D, t); } } catch (_) {}   // next load tries again
+  try { if (await syncReview()) { const t = performance.now(); [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); queueOnto(D, t); rvSets(); } } catch (_) {}   // next load tries again
   ls.set("gl.cache", D);
   // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
   // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
@@ -1568,6 +1570,7 @@ function rvAuto() {
     const had = decOf(rv(w, dec)), o = had || ["ADD", "HOLD", "CUT", "DELOAD"].find(z => String(sugOf(w, k)).toUpperCase().startsWith(z)); const raw = String(rv(w, dec)); if (!o || (had && (raw === had || /[a-z\d]/i.test(raw.trim().slice(had.length)))) || (!had && /[a-z]/i.test(raw))) continue;   // words the person typed are kept: only case, spaces and stray marks are cleaned, only cells with no letters get the suggestion
     while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); if (!had) got.push([g, o]);   // had: the person's own decision, written in the form the Program formulas read
   }
+  rvSets();
   done[w] = { at: Date.now(), got }; lsBlkSet("gl.rvauto", done); settings.rvAutoW = w; saveSettings();
   if (data.length) { rvAuto.busy = true; enqueue(data).then(ok => { rvAuto.busy = false; if (ok) refresh(false); }, () => { rvAuto.busy = false; }); }
 }
@@ -3617,7 +3620,7 @@ function hcBody() {
 /* SH5: a value typed by hand in the App settings tab is used only when it is the same kind as the one on this phone (a
    list, a table, a number, a word, yes/no), or the kind those settings always hold when this phone has none yet. */
 const SET_ARR = new Set(["styles", "priority", "goals", "deloadW", "issues", "illLog", "holdLog", "wdays", "wdaysNext", "days", "hideF", "avoid", "plates", "planTabs"]),
-  SET_OBJ = new Set(["deloadAt", "plateMix", "planSched", "issueType", "gymClose", "deloadBase", "colMap", "blocks", "startW", "mtop", "ageOk", "guides", "sport"]);
+  SET_OBJ = new Set(["deloadAt", "plateMix", "planSched", "issueType", "gymClose", "deloadBase", "colMap", "blocks", "startW", "mtop", "ageOk", "guides", "revSets", "sport"]);
 const setKind = v => v === null ? "null" : Array.isArray(v) ? "array" : typeof v;
 function setKindOk(k, v) {
   if (v === null) return true;
@@ -3648,7 +3651,8 @@ async function loadSettingsTab() {
   setStamp(); const up = setMerge(v) || setTab === null;
   fixSessCols();   // before the settings write below, so its done flag goes out with it
   if (up) setSync(true);
-  rvAuto();
+  await Promise.race([rsLoad(), new Promise(r => setTimeout(r, 3000))]);   // rvAuto saves decisions that must count
+  rvSets(); rvAuto();
 }
 // rvMiss as the sheet last had it, kept on the phone: what differs from it is this phone's own change, so two devices that each skip a session both keep theirs
 // shortcut: a skip whose write got no answer, or made offline before another device starts a new block, can come back once; keep a time per session if that is seen
@@ -3704,6 +3708,7 @@ async function setFresh(q) {
     if (!(e && e.code === "auth") && queue.some(x => !settingsOnly(x))) { queue.sort((a, b) => settingsOnly(a) - settingsOnly(b)); qKeep(); return "later"; }
     throw e && e.code && e.code !== "http" ? e : { code: "offline" }; }
   q.data = rest.concat(setRows(v || []));
+  if (v && v.length && q.data.length === 1) return "same";   // the sheet holds every setting already: no write, so the queue does not wait for one
 }
 /* Two phones that read the tab in the same moment and then write it both: a write of every setting put the other phone's new value back.
    So after a read (v = the rows in the sheet) only the settings that differ go out, each to its own row, and a new setting goes below the last row.
@@ -3843,7 +3848,7 @@ function varPick(x) {
    cannot be used (Remove at the saved sets or 1 set, Add at the most sets a row holds). */
 const S_SVG = p => `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">${p}</svg>`, S_PLUS = '<path d="M12 6v12M6 12h12"/>';
 const setMin = x => Math.max(1, loggedSets(x)), sBtn = (a, t, p, off) => `<button type="button" data-a="${a}"${off ? " disabled" : ""}><i class="ic">${S_SVG(p)}</i>${t}</button>`;
-const setAdj = x => x.lpd === "skip" ? "" : `<div class="mo-setab">${sBtn("setless", "Remove a set", '<path d="M6 12h12"/>', x.sets <= setMin(x))}${sBtn("setmore", "Add a set", S_PLUS, (x.setsBase ?? x.sets) >= REPS.length)}</div>`;
+const setAdj = x => x.lpd === "skip" ? "" : `<div class="mo-setab">${sBtn("setless", "Remove a set", '<path d="M6 12h12"/>', x.sets <= setMin(x) || (x.setsPlan != null && rsApi.of(x, 1) >= x.sets))}${sBtn("setmore", "Add a set", S_PLUS, (x.setsBase ?? x.sets) >= REPS.length || (x.setsPlan != null && rvSetsOf(x, REPS.length) <= x.sets))}</div>`;
 /* RW105 motion: change() runs the real add or remove and the card is drawn again, then the rows move. Add: the new row slides
    out from under the last one and the + flies from the button to the new set number, turning into it. Remove: a copy of the
    old last row slides back up under the one above and goes. Reduce motion: the plain redraw only. */
@@ -3875,7 +3880,11 @@ function setFx(x, more, change) {
     gone.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(-100%)", opacity: .4 }], { duration: 360, easing: E, fill: "forwards" });
   }
 }
-function setPlan(x, b) { x.setsBase = x.sets = b; dlC = null; const row = D.log[x.r - 5]; if (row) { row[3] = String(b); ls.set("gl.cache", D); } enqueue([{ range: `Log!D${x.r}`, values: [[b]] }]); }
+function setPlan(x, b) {
+  const lg = D.log[x.r - 5]; dlC = null;
+  if (lg && rsApi && rsApi.on() && x.week > 1 && !x.added) b = rsApi.fit(x, b);
+  else x.setsBase = x.sets = b;
+  const row = D.log[x.r - 5]; if (row) { row[3] = String(b); ls.set("gl.cache", D); } enqueue([{ range: `Log!D${x.r}`, values: [[b]] }]); }
 /* FK3 (Kyle 19 Dec 15:06): when every planned set is saved, Train stays open with a small bar instead of the recap.
    Coach pick = the muscle group most short of its weekly plan, after the hard sets done and the sets still planned on
    other days; Your own = the exercise list; Finish = the recap. The bar stays until one of them is tapped. */
@@ -4228,13 +4237,30 @@ let dlC = null;
 function planDl() {
   if (dlC && dlC.r === rows) return dlC.w;
   // Sets per lift, not the week's total: a last week with fewer days or fewer lifts at full sets is a short week, not a deload.
-  const mw = maxWeek(), avg = w => { let s = 0, n = 0; for (const x of rows) { const v = x.week === w ? (x.setsBase ?? x.sets) : 0; if (v > 0) { s += v; n++; } } return n ? s / n : 0; }, last = mw > 1 ? avg(mw) : 0;
+  const mw = maxWeek(), avg = w => { let s = 0, n = 0; for (const x of rows) { const v = x.week === w ? (x.setsPlan ?? x.setsBase ?? x.sets) : 0; if (v > 0) { s += v; n++; } } return n ? s / n : 0; }, last = mw > 1 ? avg(mw) : 0;
   dlC = { r: rows, w: last > 0 && last <= avg(mw - 1) * 0.75 ? mw : 0 }; return dlC.w;
 }
 const isDl = w => (w >= 1 && w === planDl()) || (settings.deloadW || []).includes(w);   // the plan's deload week, or a deload week the person accepted in the review (R7)
 /* one muscle group set to DELOAD in the last review: only its rows are a deload (Recovery 23.1). The sheet cuts the sets, not the reps in reserve. */
-const grpDl = y => { if (y.arch || !(y.week > 1)) return false; const k = reviewMuscles().indexOf(exInfo(y).group); return rv(y.week - 1, k < 0 ? "BO" : RV_SLOTS[k].dec) === "DELOAD"; };
+const grpDl = y => !y.arch && y.week > 1 && rv(y.week - 1, reviewGroups()[rvSlot(y)][2]) === "DELOAD";
 const isDlRow = y => isDl(y.week) || grpDl(y);
+// ADD and CUT for a plan from the block builder: review-sets.js works the sets out. Without that file the plan's own sets show.
+let rsApi = null;
+const rsLoad = () => rsLoad.p || (rsLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "review-sets.js?v=" + (CFG.version || "");
+  s.onload = () => { if (lazyStale(window.GN_RS_V)) { rsLoad.p = null; s.remove(); return res(); } try { rsApi = window.GN_RS({ get D() { return D; }, get rows() { return rows; }, plDirty() { dlC = null; }, CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey }); rsApi.sets(); if (rows.some(x => x.setsPlan != null) && !document.activeElement?.matches("input,select,textarea")) render(); } catch (e) { console.error(e); rsApi = rsLoad.p = null; } res(); };
+  s.onerror = () => { rsLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
+function rvSets() { if (rsApi) rsApi.sets(); else if (D && (ls.get("gl.setsfx", null) || {}).fixed) rsLoad(); }
+function rvMark(app, fresh) {
+  let from = fresh ? 1 : Math.max(1, ((planFor(today0()) || {}).week || 0) - 1);
+  if (!fresh) for (let w = from; w <= 25; w++) if (reviewGroups().some(g => String(rv(w, g[2]) ?? "").trim())) from = w + 1;
+  settings.revSets = { app, from, sid: settings.sheetId };   // sid: the mark counts only in the sheet that got this plan
+}
+// the review group of a Log row: the first of the person's 3 review muscles that the lift trains directly (or its main muscle group), else "Everything else" (3)
+function rvSlot(y) { const mus = reviewMuscles(), key = mus.join("|"); if (!rvSlot.lib || rvSlot.key !== key) { rvSlot.lib = new Map(); rvSlot.key = key; }
+  let k = rvSlot.lib.get(y.plain);
+  if (k == null) { const e = (D.lib || []).find(v => v && v[0] === y.plain), c = e ? libCredOf(e) : null, g = exInfo(y).group; k = c ? mus.findIndex(m => pbGcred(c, m) >= 1) : -1; if (k < 0) k = mus.indexOf(g); rvSlot.lib.set(y.plain, k = [k < 0 ? 3 : k, g]); }
+  return k[0]; }
+function setsFxKey() { return cvSid() + "|" + (start ? isoOf(start) : ""); }
 function applyMode() {
   applyMode0();
   /* after the time / energy / low-priority modes: R3 (first set under par) and the R1 effort cap. The stricter rule wins. */
@@ -5575,7 +5601,7 @@ const lazyPage = load => { const v = $("view"); v.innerHTML = '<section class="c
   load().then(ok => { if (!el.isConnected) return; if (ok) { render(); animateIn("fade"); } else el.outerHTML = `<div class="msg bad">${IMP_FAIL} <button type="button" data-act="redraw">Try again</button></div>`; }); };
 const plApiLoad = () => plApi ? Promise.resolve(true) : plApiLoad.p || (plApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "plan.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_PLAN_V)) { plApiLoad.p = null; s.remove(); return res(false); } try { plApi = window.GN_PLAN({ get queue() { return queue; }, get D() { return D; }, get rows() { return rows; }, get prog() { return prog; }, get sessNames() { return sessNames; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get tagMemo() { return tagMemo; }, set tagMemo(v) { tagMemo = v; }, get impApi() { return impApi; }, get ped() { return ped; }, set ped(v) { ped = v; }, get planSaving() { return planSaving; }, set planSaving(v) { planSaving = v; }, get quickHeld() { return quickHeld; }, set quickHeld(v) { quickHeld = v; }, get dkMove() { return dkMove; }, set dkMove(v) { dkMove = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, get pb() { return pb; }, set pb(v) { pb = v; }, get ptApi() { return ptApi; }, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words }); res(true); } catch (e) { plApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_PLAN_V)) { plApiLoad.p = null; s.remove(); return res(false); } try { plApi = window.GN_PLAN({ get queue() { return queue; }, get rsApi() { return rsApi; }, rvMark, get D() { return D; }, get rows() { return rows; }, get prog() { return prog; }, get sessNames() { return sessNames; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get route() { return route; }, get reduceMotion() { return reduceMotion; }, get subRoute() { return subRoute; }, get week() { return week; }, set week(v) { week = v; }, get day() { return day; }, set day(v) { day = v; }, get tagMemo() { return tagMemo; }, set tagMemo(v) { tagMemo = v; }, get impApi() { return impApi; }, get ped() { return ped; }, set ped(v) { ped = v; }, get planSaving() { return planSaving; }, set planSaving(v) { planSaving = v; }, get quickHeld() { return quickHeld; }, set quickHeld(v) { quickHeld = v; }, get dkMove() { return dkMove; }, set dkMove(v) { dkMove = v; }, get imp() { return imp; }, set imp(v) { imp = v; }, get pb() { return pb; }, set pb(v) { pb = v; }, get ptApi() { return ptApi; }, $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words }); res(true); } catch (e) { plApiLoad.p = null; res(false); } };
   s.onerror = () => { plApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 
 document.addEventListener("click", ev => {
@@ -6707,13 +6733,13 @@ document.addEventListener("click", async ev => {
   if (act === "acceptall") {
     const data = [], r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []);
     for (const [k, [, sug, dec]] of reviewGroups().entries()) { const sv = String(sugOf(pWeek, k)).toUpperCase(), o = ["ADD","HOLD","CUT","DELOAD"].find(z => sv.startsWith(z)); if (!o) continue; while (rowv.length <= colIdx(dec)) rowv.push(""); rowv[colIdx(dec)] = o; data.push({ range: `'Weekly Review'!${dec}${r}`, values: [[o]] }); }
-    render(); document.querySelectorAll("#view .dec button.on").forEach((z, n) => decStamp(z, n * 90)); if (data.length) ls.set("gl.cache", D); if (data.length && await enqueue(data)) refresh(false); return;
+    rvSets(); render(); document.querySelectorAll("#view .dec button.on").forEach((z, n) => decStamp(z, n * 90)); if (data.length) ls.set("gl.cache", D); if (data.length && await enqueue(data)) refresh(false); return;
   }
   const dc = b.closest(".dec[data-dec]");
   if (dc) {
     const was = b.classList.contains("on"), v = was ? "" : b.dataset.v;
     dc.querySelectorAll("button").forEach(z => z.classList.toggle("on", z === b && !was)); if (!was) decStamp(b, 0);
-    const r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []); while (rowv.length <= colIdx(dc.dataset.dec)) rowv.push(""); rowv[colIdx(dc.dataset.dec)] = v; ls.set("gl.cache", D);   // on the phone too: a reload with no signal showed no choice
+    const r = WR0 + pWeek, rowv = D.review[pWeek] || (D.review[pWeek] = []); while (rowv.length <= colIdx(dc.dataset.dec)) rowv.push(""); rowv[colIdx(dc.dataset.dec)] = v; ls.set("gl.cache", D); rvSets();   // on the phone too: a reload with no signal showed no choice
     if (await enqueue([{ range: `'Weekly Review'!${dc.dataset.dec}${r}`, values: [[v]] }])) refresh(false);
     return;
   }
@@ -10442,7 +10468,7 @@ function startDateErr(v) {
    old block's own start date). A read made at once after the lost answer can come before Google applies the write, so
    a "no" from that read keeps the note (keep = true); the next full read gives the final answer. */
 function nbFinish(p) {
-  settings.planDays = p.pd; wkReset();
+  settings.planDays = p.pd; wkReset(); if ("built" in p) rvMark(p.built, true);   // the answer was lost: the mark of writePlan was not set
   for (const k of ["gl.mode", "gl.order", "gl.fin", "gl.fkadd", "gl.sess", "gl.loaddraft", "gl.settimes", "gl.dayDone", "gl.rest", "gl.cgrtskip", "gl.nbPending"]) ls.del(k);
   /* Coach hunt 22 Dec: these are keyed by block week, so the old block's week 5 deload, skips, missions and 04:00 mark carried
      into the new block's week 5 (and rvAutoW 8 kept the 04:00 apply off until week 9). They stay with the old block. */
