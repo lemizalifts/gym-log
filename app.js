@@ -6415,7 +6415,7 @@ const cvMode = () => CV_MODES.some(m => m[0] && m[0] === settings.cv) ? settings
 const accSub = () => [cvMode() ? "Colour vision: " + CV_MODES.find(m => m[0] === cvMode())[1] : "", settings.ts === "l" ? "Large text" : settings.ts === "xl" ? "Larger text" : "", settings.motion === "less" ? "Less motion" : "", settings.contrast === "more" ? "More contrast" : ""].filter(Boolean).join(" · ") || "Standard";
 function accRows() {
   return `    <div class="f wide" data-k="colour blind color blind colourblind protanopia deuteranopia tritanopia achromatopsia red green blue yellow greyscale grayscale vision"><label>Colour vision<span class="u">Red-weak and green-weak: the two kinds of red-green colour blindness. Blue-yellow: the rare kind. All-round safe: one set for all three. Greyscale: for no colour vision.</span></label>${chipsRow("cv", CV_MODES, cvMode())}${cvPreview()}</div>
-    ${matchMedia("(display-mode: standalone)").matches ? `<div class="f wide" data-k="top gap header blur status bar iphone notch space"><label>Space above the header<span class="u">Moves the header down, clear of the iPhone status-bar blur. The change shows at once.</span></label>${chipsRow("topgap", [[0, "0"], [6, "6"], [12, "12"], [18, "18"], [24, "24"], [30, "30"]], settings.topgap ?? 12)}</div>` : ""}
+    ${matchMedia("(display-mode: standalone)").matches ? `<div class="f wide" data-k="top gap header blur status bar iphone notch space"><label>Space above the header<span class="u">Moves the header down, clear of the iPhone status-bar blur. The change shows at once.</span></label>${chipsRow("topgap", (navigator.standalone ? [0, 6, 18, 24, 28, 34] : [0, 6, 12, 18, 24, 30]).map(n => [n, "" + n]), topGap())}</div>` : ""}
     <div class="f wide" data-k="text size font size bigger larger zoom read"><label>Text size<span class="u">Makes everything in the app bigger.</span></label>${chipsRow("ts", [["", "Standard"], ["l", "Large"], ["xl", "Larger"]], settings.ts || "")}</div>
     <div class="f wide" data-k="contrast high contrast faint grey text readability"><label>Contrast<span class="u">Darker small text and lines.</span></label>${chipsRow("contrast", [["", "Standard"], ["more", "More"]], settings.contrast || "")}</div>
     <div class="f wide" data-k="motion animation reduce motion dizzy vestibular"><label>Motion<span class="u">Less stops slides and confetti. Auto follows your phone.</span></label>${chipsRow("motion", [["", "Auto"], ["less", "Less"]], settings.motion || "")}</div>
@@ -6751,6 +6751,8 @@ function themeFx(btn, go) {
   vt.ready.catch(() => {});   // Me hunt 22 Dec: a second tap skips the first wipe; its rejection went out as an error report
   vt.finished.finally(() => R.classList.remove("vtwipe")).catch(() => {});
 }
+// iPhone: 28 puts the title 1 px below the blur. A saved 12 is the old default, so it moves too.
+const topGap = () => { const g = settings.topgap ?? "", d = navigator.standalone ? 28 : 12; return g === "" || +g === 12 ? d : +g || 0; };
 function applyTheme() {
   applyAccent(); const R = document.documentElement, t = settings.theme || "auto"; if (t === "auto") delete R.dataset.theme; else R.dataset.theme = t;
   // accessibility: colour vision (safe / grey), text size (l / xl), motion (less), contrast (more)
@@ -6759,7 +6761,7 @@ function applyTheme() {
   put("motion", settings.motion === "less" ? "less" : ""); put("contrast", settings.contrast === "more" ? "more" : "");
   reduceMotion = motionMQ.matches || settings.motion === "less";
   // Kyle 16 Dec 18:12: the iOS status-bar blur height changes by phone and iOS version, so the top gap is his to set (Home Screen app only)
-  if (settings.topgap !== undefined && settings.topgap !== "") R.style.setProperty("--topgap", (+settings.topgap || 0) + "px"); else R.style.removeProperty("--topgap");
+  R.style.setProperty("--topgap", topGap() + "px");
 }
 
 /* RW121 look B (Kyle 20 Dec 19:39): a removed exercise card sinks 8 px and dissolves from its edges inward, with a little soft
