@@ -1362,7 +1362,7 @@ function go() {
   $("timer").classList.toggle("away", route !== "train"); if ($("timer").classList.contains("on")) restTab(Math.max(0, Math.round((tEnd - Date.now()) / 1000)));
   const order = ["today", "train", "progress", "plan", "me"], ni = order.indexOf(route), dir = lastRoute === route ? "fade" : (ni >= order.indexOf(lastRoute) ? "left" : "right");
   lastRoute = route;
-  render(); scrollTo(0, 0); animateIn(dir);
+  render(); scrollTo(0, 0); if (route === "train" && curEx) trTop(); animateIn(dir);
   const ti = ["today", "train", "progress", "plan"].indexOf(route), ti0 = +($("tabs").style.getPropertyValue("--ti") || 0); if (ti >= 0) { $("tabs").style.setProperty("--ti", ti); tabPill(); if (ti !== ti0) tabFx(ti0, ti); }
 }
 function render() {
@@ -1468,6 +1468,7 @@ function fitTitle() {
   fitT = 0; const h = document.querySelector("#top h1"); if (!h) return;
   const key = h.textContent + "|" + innerWidth + "|" + (document.documentElement.dataset.ts || "") + "|" + document.fonts?.status;
   if (h._fit === key) return;   // the session clock rewrites #top every second; the title has not changed
+  const tr = h.closest(".trrow"); if (tr) { tr.classList.remove("nar"); tr.classList.toggle("nar", h.scrollWidth > h.clientWidth || tr.querySelector(".trwk").scrollWidth > h.parentElement.clientWidth); }   // no room: the type chip goes to the second line
   h.style.fontSize = ""; const words = () => { const out = [], w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT); let n;
     while ((n = w.nextNode())) for (const m of n.textContent.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); out.push(r); } return out; };
   const broken = () => words().some(r => new Set([...r.getClientRects()].map(x => Math.round(x.top))).size > 1);
@@ -2487,21 +2488,27 @@ function trainHeader() {
   moClkPut();   // RW94 session clock
   gymSlot();
 }
-/* Train top A (Kyle 21 Dec 17:27, "more compact, more simple, less info"): on a phone, two short rows. Row 1: the session,
-   its sets and the clock. Row 2: one Week and day button (it opens the arrows and the day buttons), the type chip, and Tools
-   (Session tools, with Voice, Guest, the finish time and the muscle counts). It keeps one size: no fold when scrolling (Kyle
-   17:27). The PC keeps its wide top. */
+/* Train on the phone (US11, Kyle 24 Dec): one row (session with the Week and day button under it, type chip, Tools, round
+   buttons), then the sets, the bar and the session clock. Tools holds Session tools, Voice, Guest, the finish time and the
+   muscle counts. It keeps one size: no fold when scrolling (Kyle 21 Dec 17:27). The PC keeps its wide top. */
 let trPick = false;
 function trainHeaderPhone(codes, nm, focus, rs, tot, done) {
   const m = ls.get("gl.mode", {})[week + "|" + day] || {}, dl = week === 0 ? INTRO[day][0] : wdName(day, week);
-  $("top").innerHTML = `<div class="wrap trtop"><div class="tr"><div class="ttl"><h1>${esc(nm)}</h1><div class="sub"><b>${skipped(week, day) ? offTxt(week, day) : `${done} of ${tot} sets`}</b>${week && isDl(week) ? " · Deload" : ""}${focus ? ` · <span class="focus">${esc(focus)}</span>` : ""}</div></div><div class="trr">${avatarBtn()}</div></div>
-    <div class="trrow"><button type="button" class="trwk" data-act="trpick" aria-expanded="${trPick}">${week === 0 ? "Intro" : `<span class="wkf">Week</span><span class="wks">Wk</span> ${week}`} · ${esc(dl)} ▾</button>${trChipHtml()}<button type="button" class="toolsbtn trtools ${m.time || (m.energy || 100) < 100 ? "on" : ""}" data-act="tools">Tools ⋯</button></div>
+  $("top").innerHTML = `<div class="wrap trtop"><div class="trrow"><div class="ttl"><h1>${esc(nm)}</h1><button type="button" class="trwk" data-act="trpick" aria-expanded="${trPick}">${week === 0 ? "Intro" : `Wk ${week}`} · ${esc(dl)} ▾</button></div>${trChipHtml()}<div class="trr"><button type="button" class="toolsbtn trtools ${m.time || (m.energy || 100) < 100 ? "on" : ""}" data-act="tools">Tools ⋯</button>${avatarBtn()}</div>
+    <div class="trpl"><div class="sub"><b>${skipped(week, day) ? offTxt(week, day) : `${done} of ${tot} sets`}</b>${week && isDl(week) ? " · Deload" : ""}${focus ? ` · <span class="focus">${esc(focus)}</span>` : ""}</div><div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div></div></div>
     <div class="trpick"${trPick ? "" : " hidden"}><div class="row2">${stepper("wdown", "wup", week === 0 ? "Intro" : "Week " + week)}</div>
     <div class="days" style="--n:${codes.length}">${codes.map(c => `<button type="button" data-tday="${c}" class="${c === day ? "on" : ""} ${sessFinished(week, c) ? "done" : skipped(week, c) ? "skip" : ""}">${week === 0 ? INTRO[c][0] : wdName(c, week)}</button>`).join("")}</div></div>
-    <div class="prog"><i style="width:${tot ? 100 * done / tot : 0}%"></i></div>${(e => e && e.warn ? `<div class="finline"><div class="finwarn" role="status">${e.warn}</div></div>` : "")(finishEst(week, day))}${moGstBar()}
-    ${rs.length ? (sl => `<div class="exstrip" id="exstrip">${sl.map((g, k) => `<button type="button" data-ex="${k}" class="${k === curEx ? "on" : ""} ${g.every(x => x.sets && loggedSets(x) >= x.sets) ? "done" : ""}">${k + 1}. ${g.map(x => esc(shortName(x, g.length > 1 ? 2 : 3))).join(" + ")}${g.length > 1 ? " (SS)" : ""}</button>`).join("")}<button type="button" data-ex="${sl.length}" class="${curEx === sl.length ? "on" : ""}">＋ Add</button></div>`)(slides(rs)) : ""}</div>`;
+    ${(e => e && e.warn ? `<div class="finline"><div class="finwarn" role="status">${e.warn}</div></div>` : "")(finishEst(week, day))}${moGstBar()}</div>`;
   const av = $("top").querySelector(".tbtns .avatar"), gi = moGstIni(); if (av && gi) { const w = document.createElement("span"); w.className = "mo-avg"; av.before(w); w.innerHTML = gi; w.append(av); }
-  moClkPut(); gymSlot();
+  moClkPut(); gymSlot(); trLines();
+}
+// US11: every lift of the day is one line; the lift in work is open under its own place in the list
+function trLines() {
+  const deck = $("deck"); if (!deck || isDsk()) return;
+  slides(dayRows(week, day)).forEach((g, k) => { const t = deck.children[k], b = t && t.querySelector(".tll"); if (!b) return;
+    t.classList.toggle("on", k === curEx);
+    b.innerHTML = g.map((x, j) => { const n = loggedSets(x), dn = x.sets && n >= x.sets, ld = x.s.find(z => z.reps !== "");
+      return `<span class="tlr${dn ? " done" : ""}"><b class="tln">${dn ? "✓" : k + 1 + (g.length > 1 ? "ab"[j] || "" : "")}</b><span class="tlx">${esc(nice(x.plain))}</span><span class="tlv">${n ? perSetDiff(x) ? esc(setsText(x)) : `${esc(ld.load || x.load || "")}${ld.load || x.load ? " × " : ""}${esc(x.s.filter(z => z.reps !== "").map(z => z.reps).join(", "))}` : x.sets ? `${x.sets} × ${esc(x.reps)}` : "Skip today"}</span></span>`; }).join(""); });
 }
 /* SP1 (Kyle 20 Dec): the gym question and the "At <gym>" line sit at the top of the page, not in the top part that stays on
    screen: on a 320 x 568 phone the question made that part taller than the screen, so no exercise showed. */
@@ -4025,9 +4032,9 @@ function card(x, i) {
   ${x.added ? `<button type="button" class="reset" data-a="remove">Remove from this session</button>` : ""}${lastFin(x)}</section>`;
   return exApi ? exApi.card(x, i, h) : h;
 }
-// Kyle 16 Dec 18:47: the last exercise of the day ends with Finish session, so finishing does not need the Add slide
+// Kyle 16 Dec 18:47: the last exercise of the day ends with Finish session, so finishing does not need the Add slide (PC; the phone has it under the list)
 const lastFin = x => { const rs = dayRows(x.week, x.day), sl = slides(rs), g = sl[sl.length - 1] || [];
-  return g[g.length - 1] !== x ? "" : (settings.ptFin || hasGoal("mobility") ? pt("end", rs) : "") + (!sessFinished(x.week, x.day) ? `<button type="button" class="btn alt full lastfin" data-act="finish">Finish session</button>` : sdOpen.has(x.week + "|" + x.day) ? `<button type="button" class="btn alt full lastfin" data-act="sdback">Back to the recap</button>` : ""); };   // AF28, AF29 above it
+  return g[g.length - 1] !== x ? "" : (settings.ptFin || hasGoal("mobility") ? pt("end", rs) : "") + (!isDsk() ? "" : !sessFinished(x.week, x.day) ? `<button type="button" class="btn alt full lastfin" data-act="finish">Finish session</button>` : sdOpen.has(x.week + "|" + x.day) ? `<button type="button" class="btn alt full lastfin" data-act="sdback">Back to the recap</button>` : ""); };   // AF28, AF29 above it
 function feedback(x) {
   const bits = [];
   if (loggedSets(x)) bits.push("Hard sets <b>" + esc(x.hard || "0") + "</b>");
@@ -4362,35 +4369,18 @@ function viewTrain() {
   const rc = isRestDay(today0()) && cardioToday(), rcH = rc ? `<section class="card rcardio"><h2>Cardio today</h2><p class="sub">Today has no lifting in your plan. Your cardio plan has ${esc(rc.hard ? "hard intervals" : rc.easy.toLowerCase())}, ${rc.min} min.</p><button type="button" class="btn full" data-trsw="cardio">Log cardio</button></section>` : "";   // SG2
   const fk = rs.length && !sdOpen.has(sessKey()) && fkOn(week, day);
   if (rs.length && sessFinished(week, day) && !sdOpen.has(sessKey()) && !fk) { $("view").innerHTML = rcH + sessDone(rs, sl); $("exstrip")?.remove(); countUp($("view")); pfxScan($("view")); return; }
-  const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button>${sessFinished(week, day) && sdOpen.has(sessKey()) ? `<button type="button" class="btn alt full" data-act="sdback" style="margin-top:10px">Back to the recap</button>` : `<button type="button" class="btn alt full" data-act="finish" style="margin-top:10px">Finish session</button>`}</section>`;
+  const addCard = `<section class="card addcard"><h2>Add an exercise</h2><p class="sub">Extra work counts toward your weekly sets per muscle, like the plan's own exercises.</p><button type="button" class="btn full" data-act="addex">＋ Add exercise</button>${sessFinished(week, day) && sdOpen.has(sessKey()) ? `<button type="button" class="btn alt full" data-act="sdback" style="margin-top:10px">Back to the recap</button>` : `<button type="button" class="btn alt full${isDsk() ? "" : " lastfin"}" data-act="finish" style="margin-top:10px">Finish session</button>`}</section>`;
   // Kyle 18 Dec 19:20: a finished session opened again from the recap says so, and has a way back to the recap
   const sdBack = rs.length && sessFinished(week, day) && sdOpen.has(sessKey()) ? `<div class="sdbackbar"><span>This session is finished. You can still change sets.</span><button type="button" class="btn" data-act="sdback">Back to the recap</button></div>` : "";
-  $("view").innerHTML = rcH + (rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map(g => g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b><span>with ${g.slice(1).map(y => esc(shortName(y))).join(" and ")}</span>${g.length > 2 ? "" : `<button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`).join("")}${addCard}</div>${fk ? fkBar(week, day) : ""}` : `<div class="empty">No session here. Pick another day.</div>`);
+  $("view").innerHTML = rcH + (rs.length ? `${sdBack}${pauseBar()}<div class="deck" id="deck">${sl.map((g, k) => (h => isDsk() ? h : `<div class="tli${k === curEx ? " on" : ""}"><button type="button" class="tll" data-ex="${k}" aria-expanded="false"></button>${h}</div>`)(g.length === 1 ? card(g[0], rows.indexOf(g[0])) : `<div class="ssgroup"><div class="ssh"><b>${modBadge("SS", ssLabel(rs, ssOf(g[0])))}</b><span>with ${g.slice(1).map(y => esc(shortName(y))).join(" and ")}</span>${g.length > 2 ? "" : `<button type="button" class="linkbtn ssx" data-ssx="split" data-a1="${esc(g[0].plain)}" data-a2="${esc(g[1].plain)}">Too far apart</button>`}</div>${g.map(x => card(x, rows.indexOf(x))).join("")}</div>`)).join("")}${fk && !isDsk() ? "" : addCard}</div>${fk ? fkBar(week, day) : ""}` : `<div class="empty">No session here. Pick another day.</div>`);
   gymSlot(); if (fk) fkSlide();
   const deck = $("deck"); if (!deck) return;
-  deck.scrollLeft = curEx * deck.clientWidth;
-  requestAnimationFrame(() => $("exstrip")?.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
-  let t; deck.addEventListener("scroll", () => { fitDeck(); clearTimeout(t); t = setTimeout(() => { const k = Math.round(deck.scrollLeft / deck.clientWidth); if (k !== curEx) { curEx = k; markStrip(); } fitDeck(); }, 80); }, { passive: true });
-  new MutationObserver(() => fitDeck()).observe(deck, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open", "class"] });
-  deck.addEventListener("toggle", () => fitDeck(), true);
-  // any size change of a slide (a section closing, a box appearing, fonts loading) refits the deck: no dead scroll under the card
-  if (window.ResizeObserver) { const ro = new ResizeObserver(() => fitDeck()); [...deck.children].forEach(c => ro.observe(c)); }
-  fitDeck();
+  trLines();
   wake(true);
   gymCheck().then(() => gymKit());
 }
-/* the deck is as tall as the slide on screen (while swiping: the taller of the two in view), so a short card has no
-   empty scroll space under "Reset this exercise" left over from a taller card next to it */
-let fitRaf = 0;
-function fitDeck() {
-  cancelAnimationFrame(fitRaf);
-  if (DSK) { const d = $("deck"); if (d) d.style.height = ""; return; }   // PC: every card at its own height, no swiping
-  fitRaf = requestAnimationFrame(() => { const d = $("deck"); if (!d) return; const w = d.clientWidth || 1, a = d.scrollLeft / w, ch = d.children;
-    const h = Math.max(ch[Math.floor(a)]?.offsetHeight || 0, ch[Math.ceil(a)]?.offsetHeight || 0); if (h) d.style.height = h + "px"; });
-}
-addEventListener("resize", () => fitDeck());
 function markStrip() {
-  const st = $("exstrip"); if (!st) return;
+  const st = $("exstrip"); if (!st) { trLines(); return uiSave(); }
   st.querySelectorAll("button").forEach((b, k) => b.classList.toggle("on", k === curEx));
   st.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
   uiSave();
@@ -4398,8 +4388,14 @@ function markStrip() {
 }
 function goEx(k, smooth = true) {
   const deck = $("deck"); if (!deck) return;
-  curEx = k; deck.scrollTo({ left: k * deck.clientWidth, behavior: smooth ? "smooth" : "auto" }); markStrip();
+  const line = document.activeElement?.matches(".tll"); curEx = k; markStrip();
+  if (line) deck.children[k]?.querySelector(".h2btn")?.focus({ preventScroll: true });   // the tapped line hides: focus goes to the open lift
+  if (!isDsk()) { goEx.at = performance.now(); deck.dispatchEvent(new Event("scroll")); return trTop(smooth); }   // the tablet's history column listens for it
   const top = deck.getBoundingClientRect().top; if (top < 0) scrollBy({ top: top - 150, behavior: smooth ? "smooth" : "auto" });
+}
+// the open lift goes to the top, under the header, so the finished lines above it do not push its sets down
+function trTop(smooth) {
+  const t = $("deck")?.querySelector(":scope>.tli.on"); if (t) scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - $("top").offsetHeight), behavior: smooth && !reduceMotion ? "smooth" : "auto" });
 }
 /* keep the screen on while training */
 let wl = null;
@@ -6888,6 +6884,7 @@ document.addEventListener("click", async ev => {
     const sv = lrL ? [setNum(lrL.value), setNum(lrR.value)] : null, side = sv && sv.some(Boolean) ? sv.join("/") : "";
     const reps = sv ? (sv.filter(Boolean).length ? String(Math.min(...sv.filter(Boolean).map(Number))) : "") : setNum(setEl.querySelector("[data-a=reps]").value);   // one-side lifts: the weaker side counts (plan: match it)
     if (cur.reps !== "" && reps === String(cur.reps) && (cur.side || "") === (sv ? side : (cur.side || "")) && on && (on.dataset.v === "S" ? cur.v === "str" : cur.v !== "str" && String(Math.min(4, +cur.rir)) === on.dataset.v)) {
+      if (performance.now() - goEx.at < 1500 && b.closest(".tli.on")) return;   // the lift just opened under the finger: more fast taps on its line do not arm Clear
       if (lastSave && lastSave.r === x.r && lastSave.k === k && Date.now() - lastSave.at < 1000) return;   // taps within a second of Save (a slow phone tapped again and again) do not arm Clear
       if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) { b.dataset.armAt = Date.now(); return; }   // U15: like Reset, a fast double tap is not the confirm tap; each fast tap starts the wait again
       if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Clear"; b._armT = setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
@@ -7016,11 +7013,9 @@ const moClk = () => { const m = (ls.get("gl.sess", {}) || {})[sessKey()]; return
 // counted like stampSession/resumeSession: a pause or a gap over PAUSE_GAP keeps PAUSE_REST of rest after the last set
 const moClkT = m => fmtT(Math.max(0, Math.floor(((m.pausedAt ? Math.min(m.pausedAt, m.end + PAUSE_REST) : Date.now() - m.end > PAUSE_GAP ? m.end + PAUSE_REST : Date.now()) - m.start - (m.paused || 0)) / 1000)));
 let moClkI = 0, moClkHide = 0;
-const moClkHost = c => { const h = document.querySelector("#top .tbtns"); if (h && c.parentElement !== h) h.prepend(c); };   // Train top A: the clock sits beside the avatar at every width
 function moClkPut() {
-  const m = moClk(), tb = document.querySelector("#top .tbtns"); if (!m || !tb) return;
-  tb.insertAdjacentHTML("afterbegin", `<span class="mo-clk${m.pausedAt ? " paused" : ""}${Date.now() < moClkHide ? " hide" : ""}" role="timer" aria-label="Session time"><i aria-hidden="true"></i><b class="num">${moClkT(m)}</b></span>`);
-  moClkHost(tb.querySelector(".mo-clk"));
+  const m = moClk(), pl = document.querySelector("#top .trpl"), tb = pl || document.querySelector("#top .tbtns"); if (!m || !tb) return;
+  tb.insertAdjacentHTML(pl ? "beforeend" : "afterbegin", `<span class="mo-clk${m.pausedAt ? " paused" : ""}${Date.now() < moClkHide ? " hide" : ""}" role="timer" aria-label="Session time"><i aria-hidden="true"></i><b class="num">${moClkT(m)}</b></span>`);
   clearInterval(moClkI); moClkI = setInterval(() => { const e = document.querySelector("#top .mo-clk"), m = e && moClk(); if (!m) { e?.remove(); return clearInterval(moClkI); } e.querySelector("b").textContent = moClkT(m); e.classList.toggle("paused", !!m.pausedAt); }, 1000);
 }
 function moClkFly(r0) {   // the Save button (rect r0) flies to the clock's place in the header and rounds into it
@@ -10731,7 +10726,7 @@ function trStyleAfter() {
   if (!isDsk() && !$("view").querySelector(".sbdnow")) $("view").insertAdjacentHTML("afterbegin", trSbdHtml());   // phone: the header is sticky, so the SBD card scrolls with the page
   // PC: the side rail has no hold menu, so trainHeader draws the type bar under the header; phones get a one-time hint
   if (!isDsk() && !ls.get("gl.trHoldHint") && ls.get("gl.onboarded") && !PRACTICE && !$("view").querySelector(".sdone") && !document.querySelector(".holdn, body > .privline")) { ls.set("gl.trHoldHint", 1); holdNote("Hold Train to change your training type"); }
-  const h = $("top").querySelector(".ttl h1"), sb = $("top").querySelector(".ttl .sub");
+  const h = $("top").querySelector(".ttl h1"), sb = $("top").querySelector(".ttl .sub, .trpl .sub");
   if (cd) { if (h) h.textContent = "Cardio"; if (sb) sb.textContent = cardioGoal() ? `${(CPLAN[cardioGoal()] || {}).n || "Cardio"} plan · this week` : u18() ? "Your cardio log" : "No cardio plan yet"; }
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-trsw]"); if (!b || settings.trMode === b.dataset.trsw) return; settings.trMode = b.dataset.trsw; saveSettings(); haptic("tap"); render(); scrollTo(0, 0); });

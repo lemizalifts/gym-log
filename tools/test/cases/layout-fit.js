@@ -10,8 +10,8 @@ const small = page => page.evaluate(CONTROLS => { const out = [];
   for (const e of document.querySelectorAll(CONTROLS)) {
     let b = e.getBoundingClientRect(); if (!b.width || !b.height) continue;
     const own = (x, y) => { const t = document.elementFromPoint(x, y); return !!t && (t === e || e.contains(t) || t.contains(e) && t.closest("label") === t); };
-    // a strip item scrolls into view; a Train card off to the side is skipped; the page scrolls so the control sits clear of the sticky top band and the tab bar
-    if (!e.closest(".deck")) e.scrollIntoView({ block: "center", inline: "nearest" });
+    // the page scrolls so the control sits clear of the sticky top band and the tab bar
+    e.scrollIntoView({ block: "center", inline: "nearest" });
     // the first place where 22 px above and below the centre are clear wins, else the first where the centre is: a tall sticky top band can cut a control at one place only
     let cx, cy, seen = null;
     for (const f of [0.5, 0.85, 0.7]) { window.scrollTo(0, e.getBoundingClientRect().top + scrollY - innerHeight * f); b = e.getBoundingClientRect(); cx = b.left + b.width / 2; cy = b.top + b.height / 2;
@@ -52,8 +52,8 @@ const small = page => page.evaluate(CONTROLS => { const out = [];
   { const h = await open({ hash: "#today", now: NOW, token: true }), bad = {};
     // settle(): on a loaded CI machine 900 ms was not enough for the Plan rows' entrance, and rows still moving read as 29 to 34 px high
     for (const r of ROUTES) { await go(h, "#" + r, 900); await settle(h.page, CONTROLS); const s = await small(h.page); if (s.length) bad[r] = s; }
-    await go(h, "#train", 900); const n = await h.page.evaluate(() => document.querySelectorAll(".deck>.card").length);   // each Train card in turn
-    for (let k = 1; k < n; k++) { await h.page.evaluate(k => { const c = document.querySelectorAll(".deck>.card")[k]; c.parentElement.scrollTo({ left: c.offsetLeft - c.parentElement.offsetLeft, behavior: "instant" }); }, k); await h.page.waitForTimeout(500); await settle(h.page, CONTROLS);
+    await go(h, "#train", 900); const n = await h.page.evaluate(() => document.querySelectorAll(".deck .tll").length); check("Train has more than one lift to measure", n > 1, n);   // each Train card in turn
+    for (let k = 1; k < n; k++) { await h.ev(`goEx(${k}, false)`); await h.page.waitForTimeout(500); await settle(h.page, CONTROLS);
       const s = await small(h.page); if (s.length) bad["train card " + (k + 1)] = s; }
     check("390x844: every control on the main pages has a 44 x 44 hit area", !Object.keys(bad).length, bad);
     // review: the 44 px rule must not stretch checkboxes inside labels (.calchk, .gk, .pstrep)

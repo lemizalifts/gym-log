@@ -201,17 +201,8 @@ table.t td.n{text-align:right;font:700 18px "Barlow Condensed",sans-serif}
 @keyframes vin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .sk{height:16px;border-radius:4px;background:linear-gradient(90deg,var(--soft) 25%,color-mix(in srgb,var(--soft) 60%,var(--card)) 50%,var(--soft) 75%);background-size:300% 100%;animation:shim 1.2s infinite linear}
 @keyframes shim{from{background-position:100% 0}to{background-position:0 0}}
-.exstrip{display:flex;gap:6px;overflow-x:auto;padding:8px 0 0;scrollbar-width:none}
-.exstrip::-webkit-scrollbar,.days::-webkit-scrollbar{display:none}
-.exstrip button{flex:none;height:32px;padding:0 10px;border-radius:4px;border:1.5px solid var(--line);background:var(--card);font-size:12px;font-weight:600;white-space:nowrap}
-.exstrip button.done{color:var(--grn)}
-.exstrip button.done::before{content:"✓ "}
-.exstrip button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.days::-webkit-scrollbar{display:none}
 main:has(.deck){padding-left:0;padding-right:0}
-.deck{display:flex;gap:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;align-items:flex-start}
-.deck::-webkit-scrollbar{display:none}
-.deck>.card{flex:0 0 100%;max-width:none;margin:0;scroll-snap-align:center;scroll-snap-stop:always;border-left-width:0;border-right-width:0;border-radius:0}
-@media (min-width:700px){.deck>.card{flex-basis:640px;margin:0 calc((100% - 640px)/2)}}
 .addcard{text-align:center;padding:28px 16px}
 .addcard .btn{margin-top:12px}
 .sheet{position:fixed;inset:0;z-index:20;background:var(--bg);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;padding-top:calc(env(safe-area-inset-top) + var(--blurpad))}
@@ -276,7 +267,6 @@ details.sec[open]>summary{border-bottom:2px solid var(--line)}
 .card::after{content:"";position:absolute;right:-10px;top:-10px;width:90px;height:90px;pointer-events:none;
   background:radial-gradient(circle,color-mix(in srgb,var(--red) 55%,transparent) 1.2px,transparent 1.6px) 0 0/7px 7px;
   -webkit-mask:radial-gradient(circle at 100% 0,#000 0,transparent 70%);mask:radial-gradient(circle at 100% 0,#000 0,transparent 70%);opacity:.7}
-.deck>.card{box-shadow:none;border-left-width:0;border-right-width:0}
 /* buttons: tactile, hard shadow */
 .btn{background:var(--red);color:var(--onred);border:2px solid var(--line);border-radius:6px;box-shadow:3px 3px 0 var(--shadow);font-family:"Barlow Condensed",sans-serif;font-size:20px;letter-spacing:.04em;text-transform:uppercase;transition:transform .06s,box-shadow .06s}
 .btn:active,.save:active,.step:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
@@ -456,7 +446,7 @@ html.ioshome{min-height:calc(100% + var(--sat,env(safe-area-inset-top)))}   /* i
 .onboard{transition:opacity .4s var(--ease)}
 details.sec>summary{transition:background .2s}
 details.sec[open] .secbody{animation:inF .3s var(--ease)}
-button,.btn,.seg a,.chips button,.rir button,.dec button,.days button,.exstrip button,.nudge,.dayrow{transition:transform .16s var(--ease),background-color .2s,color .2s,border-color .2s,box-shadow .2s}
+button,.btn,.seg a,.chips button,.rir button,.dec button,.days button,.nudge,.dayrow{transition:transform .16s var(--ease),background-color .2s,color .2s,border-color .2s,box-shadow .2s}
 button:active,.seg a:active,.nudge:active,.dayrow:active{transform:scale(.96)}
 .btn:active,.save:active{transform:translate(2px,2px) scale(.98)}
 .rir button.on,.chips button.on,.dec button.on{animation:pop .22s var(--ease)}
@@ -813,8 +803,7 @@ html[data-skin] .pm{border-radius:inherit}
 .warnc{border-color:var(--amb,#F5A524)!important}.warnc p{margin:4px 0;font-size:14px}
 .seg a{padding-left:6px;padding-right:6px}
 /* superset: both exercises on one slide */
-.deck>.ssgroup{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;flex-direction:column}
-@media (min-width:700px){.deck>.ssgroup{flex-basis:640px;margin:0 calc((100% - 640px)/2)}}
+.ssgroup{display:flex;flex-direction:column}
 .ssgroup>.card{max-width:none;margin:0;border-radius:0;border-left-width:0;border-right-width:0;box-shadow:none}
 .ssgroup>.card+.card{border-top:3px solid var(--ink)}
 .ssgroup>.ssh{padding:10px 14px;font-size:14px;background:color-mix(in srgb,var(--orange,#FF5A1F) 12%,var(--card));border-bottom:1.5px solid var(--line)}
@@ -2192,10 +2181,10 @@ body:has(#view>.tline):has(.timer.on){padding-bottom:calc(var(--tabh) + 90px)}
 .nosavemsg{margin:10px 0 6px;padding:6px 10px;border-left:3px solid #C62828;font-size:13px;line-height:1.35}
 @media (prefers-reduced-motion:reduce){.set.nosave::after{animation:none}}
 /* Tap targets (testers 19 Dec): every control gets a 44 x 44 hit area on a phone; an invisible ::after grows it, the drawn size stays */
-html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.exstrip button,.dkpick button,.h2btn,.cpill,.evchip,.demo.add,.ldlbl){position:relative}
-html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.exstrip button,.dkpick button,.h2btn,.evchip,.demo.add,.ldlbl)::after,html:not(.dsk) .cpill::before{content:"";position:absolute;top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
+html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.dkpick button,.h2btn,.cpill,.evchip,.demo.add,.ldlbl){position:relative}
+html:not(.dsk) :is(.fbbtn,.avatar,.iconbtn,.wk button,.privline a,.illrow,.toolsbtn,.linkbtn,.set .n,.seg a,.chips button,.richips button,.obback,.obseg button,.obsw,.obsmall,.rh,.dkpick button,.h2btn,.evchip,.demo.add,.ldlbl)::after,html:not(.dsk) .cpill::before{content:"";position:absolute;top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 html:not(.dsk) .set>.n{margin-left:-16px;padding-left:16px}   /* the set number column is 28 px; the button reaches into the 16 px card padding, so it stays 44 px wide */
-html:not(.dsk) .exstrip{padding-bottom:6px;margin-bottom:-6px}html:not(.dsk) .msetup .chips{row-gap:10px}html:not(.dsk) .privline .x{min-width:44px;min-height:44px;margin:-8px -10px -8px -4px}
+html:not(.dsk) .msetup .chips{row-gap:10px}html:not(.dsk) .privline .x{min-width:44px;min-height:44px;margin:-8px -10px -8px -4px}
 html:not(.dsk) :is(.btn,.days button,.dayrow,.obsum,.msearch input,label>input:not([type=checkbox],[type=radio])){min-height:44px;box-sizing:border-box}
 /* GC14 fix (19 Dec): the Best value lifts heading and its line read as normal text, not the small typewriter "more" label */
 .valcard details.more>summary{font:inherit;text-transform:none;letter-spacing:0;color:var(--ink);padding:0}.valcard details.more>summary h2{margin:0}.valcard details.more>summary .sub{display:block;margin-top:2px}.valcard details.more>summary::after{display:none}
@@ -2398,7 +2387,7 @@ html[data-cv] .op-sty{border-left-color:transparent;background:linear-gradient(1
 .trsw button svg{width:16px;height:16px;color:inherit}
 .trsw button::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--sg);opacity:0}
 .trsw button.on{color:var(--ink)}.trsw button.on svg{color:var(--sc)}.trsw button.on::after{opacity:1}
-html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.trcardio #top #exstrip,html.trcardio #top .prog,html.trcardio #top .finline{display:none}
+html.trcardio #top .row2,html.trcardio #top .days,html.trcardio #top .wvol,html.trcardio #top .prog,html.trcardio #top .finline{display:none}
 @media (prefers-reduced-motion:no-preference){.trsw button::after{transition:opacity .2s}}
 .op-h2{font-size:18px;margin:22px 0 8px}.op-stys{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-bottom:12px}
 .op-sty{display:grid;grid-template-columns:30px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding:10px 12px;border:2px solid var(--line);border-left:8px solid var(--sc);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
@@ -2474,14 +2463,7 @@ svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;tran
 /* SP1: the gym question sits at the top of the Train page, under the top part */
 #gymslot{margin:0 0 10px}#gymslot .gymq{margin-top:0}
 /* Train top A (Kyle 21 Dec 17:27): two short rows on a phone, no fold */
-#top .trtop .tr{align-items:center}#top .trtop .ttl h1{font-size:clamp(22px,7vw,30px)}
-#top .trrow{display:flex;align-items:center;gap:8px;margin-top:8px}#top .trrow .trchip{margin:0}
-#top .trwk{border:2px solid var(--ink);border-radius:8px;background:var(--card);color:var(--ink);padding:8px 10px;font:600 14px/1 Inter,sans-serif;box-shadow:2px 2px 0 var(--ink);white-space:nowrap;min-height:44px}
-#top .trwk[aria-expanded=true]{background:var(--ink);color:var(--bg)}
-#top .trtools{margin-left:auto;white-space:nowrap;min-height:40px}
-#top .trtop .focus{display:inline}#top .trtop .ttl{min-width:0}#top .trtop .ttl .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .trwk .wks{display:none}@media (max-width:360px){#top .trwk .wkf{display:none}#top .trwk .wks{display:inline}#top .trwk{padding:8px 8px;font-size:13px}#top .trrow{gap:6px}#top .trrow .trchip>span.pill{padding:0 6px;gap:4px;font-size:11px}#top .trrow .trchip b{display:none}#top .trrow .trtools{padding:0 8px}}@media (max-width:340px){#top .trrow .trchip i{display:none}#top .trrow>*{flex-shrink:0}#top .trrow{gap:4px}}
 #top .trpick{margin-top:8px}#top .trpick .days{margin-top:6px}
-#top .trtop .prog{margin-top:10px}
 .trtx .tebtns2{display:flex;gap:8px;flex-wrap:wrap}.trtx .tebtns2 .btn{flex:1}.trtx .finline{margin-top:12px}.trtx .wvol{margin-top:12px}
 /* SP4 (Kyle 20 Dec, "shrink the text and see if it fits"): Progress muscle tiles on a 320-374 px phone */
 @media (max-width:374px){
@@ -2543,7 +2525,7 @@ html.mepg #top h1{font-size:clamp(20px,6vw,24px);line-height:1.05}
 @media (prefers-reduced-motion:reduce){#guide .gspot{transition:none}}
 .gdbtn{font:600 18px/1 Inter,sans-serif}
 /* NX3 A: while a session clock or a guest sits in the Train header, the ? button steps aside so the title keeps its room (RW94/95) */
-#top:has(.mo-clk,.mo-gstini) .gdbtn{display:none}
+#top:has(.tbtns .mo-clk,.mo-gstini) .gdbtn{display:none}
 .icbody{-webkit-mask:url(icons/body-type.svg) center/contain no-repeat;mask:url(icons/body-type.svg) center/contain no-repeat}
 /* solid below 26 px: the hold menu (20 px) and the PC type bar (16 px); setup and the Train card keep the detailed one (Kyle DS5 B, DS6 B, 22 Dec) */
 .holdm .icbody,.trsw .icbody{-webkit-mask-image:url(icons/body-solid.svg);mask-image:url(icons/body-solid.svg)}
@@ -2777,3 +2759,20 @@ html:not(.dsk):not(.mepg) .msearch:is(:focus-within,:has(input:not(:placeholder-
 @media (max-width:350px){html:not(.dsk) .mecard .kpis{gap:2px 6px}html:not(.dsk) .mecard .kpi{gap:3px}html:not(.dsk) .mecard .kpi .l{font-size:11px}}
 .megrp{container-type:inline-size}@container (max-width:290px){.merow:is([href$=quick],[href$=extra],[href$=patch],[href$=coachlog],[href$=demos],[href$=friends]){flex-basis:100%;border-left:0;padding-right:14px}}
 html:not(.dsk) .f:has(>.btn:is([data-act=pracgo],[data-act=cvopen])){display:block}html:not(.dsk) .f>.btn:is([data-act=pracgo],[data-act=cvopen]){width:100%;margin-top:10px}
+/* US11 (Kyle 24 Dec): Train on the phone: every lift is one line, the lift in work is open in its place */
+#top:has(>.trtop){container-type:inline-size;padding-bottom:6px;padding-right:max(3vw,10px)}#top .trtop{padding-right:0}
+#top .trrow{display:grid;grid-template:"t c r" "p p p"/minmax(0,1fr) auto auto;align-items:center;column-gap:5px}#top .trrow .ttl{grid-area:t;min-width:0;display:grid}#top .trrow .trchip{grid-area:c}
+#top .trrow h1{font-size:15px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#top .trwk{justify-self:start;max-width:100%;height:44px;margin:-20px 0 0;padding:20px 0 0;border:0;background:none;box-shadow:none;color:var(--ink);font:600 13px/24px Inter,sans-serif;white-space:nowrap;text-align:left}#top .trwk[aria-expanded=true]{text-decoration:underline;text-underline-offset:3px}
+#top .trrow .trr{grid-area:r;display:flex;flex-flow:row nowrap;align-items:center;gap:8px}#top .trrow .tbtns{gap:12px;flex-wrap:nowrap}#top .trrow :is(.fbbtn,.gdbtn,.avatar){width:32px;height:32px}#top .trrow .avatar{font-size:12px}#top .trrow .avcog{width:16px;height:16px;right:-5px;bottom:-5px}
+#top .trtools{min-height:30px;height:30px;margin:0;padding:0 6px;font-size:10px;white-space:nowrap}#top .trrow .trchip>span.pill{height:26px;padding:0 6px;gap:3px;font-size:10.5px;letter-spacing:.02em}#top .trrow .trchip i{display:none}
+#top .trpl{grid-area:p;min-width:0;min-height:24px;display:flex;align-items:center;gap:10px}#top .trpl .sub{margin:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .trpl .focus{display:inline}#top .trpl .prog{flex:1 1 60px;min-width:44px;margin:0}#top .trpl .mo-clk{height:24px;font-size:12px;padding:0 7px;flex:none}
+#top .trrow.nar{grid-template:"t t r" "c p p"/auto minmax(0,1fr) auto}#top .trrow.nar .gdbtn{display:none}#top .trrow.nar .trtools{flex:none}#top .trrow.nar h1{white-space:normal;overflow:visible}@container (max-width:300px){#top .trrow .trr{gap:4px}#top .trrow.nar .trpl .prog{display:none}}
+html:not(.dsk) #view:has(>.deck){padding-top:0}.tll{display:block;width:100%;margin:0;padding:0;border:0;border-bottom:2px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--ink);text-align:left;cursor:pointer}
+.tlr{display:flex;align-items:center;gap:10px;min-height:46px;padding:4px max(4vw,14px)}.tlr+.tlr{border-top:1px solid var(--rule)}
+.tln{flex:none;display:grid;place-items:center;width:24px;height:24px;font:700 18px/1 "Barlow Condensed",sans-serif;color:var(--mut)}.tlx{flex:1;min-width:0;font:700 19px/1.1 "Barlow Condensed",sans-serif}.tlv{flex:none;max-width:48%;font:700 17px/1.1 "Barlow Condensed",sans-serif;color:var(--mut);text-align:right}
+.tlr.done{background:color-mix(in srgb,var(--cyan,#19D3DA) 14%,var(--bg))}.tlr.done .tlv{color:var(--ink)}.tlr.done .tln{border-radius:50%;background:var(--ink);color:var(--bg);font:600 14px/1 Inter,sans-serif}
+.tli:not(.on)>:not(.tll),.tli.on>.tll{display:none}.tli.on{position:relative;border-bottom:3px solid var(--line)}.tli.on::before{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:var(--red);z-index:1;pointer-events:none}
+.tli .card{max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;padding-left:17px}.tli .ssh{padding-left:17px}.tli .ssgroup>.card+.card{border-top:3px solid var(--line)}
+html.dsk .deck>.card{box-shadow:none}html:not(.dsk) .deck>.addcard{max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;background:none;padding:14px max(4vw,14px) 18px}
+@media (min-width:700px){html:not(.dsk):not(.extab) .deck{max-width:640px;margin-inline:auto}}
