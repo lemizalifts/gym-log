@@ -3879,7 +3879,7 @@ function varPick(x) {
    cannot be used (Remove at the saved sets or 1 set, Add at the most sets a row holds). */
 const S_SVG = p => `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">${p}</svg>`, S_PLUS = '<path d="M12 6v12M6 12h12"/>';
 const setMin = x => Math.max(1, loggedSets(x)), sBtn = (a, t, p, off) => `<button type="button" data-a="${a}"${off ? " disabled" : ""}><i class="ic">${S_SVG(p)}</i>${t}</button>`;
-const setAdj = x => x.lpd === "skip" ? "" : `<div class="mo-setab">${sBtn("setless", "Remove a set", '<path d="M6 12h12"/>', x.sets <= setMin(x) || (x.setsPlan != null && rsApi.of(x, 1) >= x.sets))}${sBtn("setmore", "Add a set", S_PLUS, (x.setsBase ?? x.sets) >= REPS.length || (x.setsPlan != null && rvSetsOf(x, REPS.length) <= x.sets))}</div>`;
+const setAdj = x => x.lpd === "skip" ? "" : `<div class="mo-setab">${sBtn("setless", "Remove a set", '<path d="M6 12h12"/>', x.sets <= setMin(x) || (x.setsPlan != null && rsApi.of(x, 1) >= x.sets))}${sBtn("setmore", "Add a set", S_PLUS, (x.setsBase ?? x.sets) >= REPS.length || (x.setsPlan != null && rsApi.of(x, REPS.length) <= x.sets))}</div>`;
 /* RW105 motion: change() runs the real add or remove and the card is drawn again, then the rows move. Add: the new row slides
    out from under the last one and the + flies from the button to the new set number, turning into it. Remove: a copy of the
    old last row slides back up under the one above and goes. Reduce motion: the plain redraw only. */
