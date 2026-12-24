@@ -16,8 +16,7 @@ html.ioshome{--below:max(0px,calc(1px - env(safe-area-inset-top)*99));--blurpad:
 /* Page below the clock: the title is on the same pixel as in the Kitchen app (cap top 15.3px below the page top) */
 html.ioshome:not(.exone) #top{--tl:-1;padding-top:calc(10px + env(safe-area-inset-top) + var(--blurpad) + var(--below)*var(--tl))}
 html.ioshome:not(.exone) #top:has(.tbar){--tl:5;padding-top:calc(6px + env(safe-area-inset-top) + var(--blurpad) + var(--below)*var(--tl))}html.ioshome #top:has(.seg [href^="#progress/"]){--tl:4}html.ioshome #top:has(.trtop){--tl:0}html.ioshome.mepg #top{--tl:1}
-/* iOS gives the strip behind the clock the colour of the box 4px below the page top. So no orange line there, and one-hand mode (header at the bottom) gets a strip of its own. */
-html.ioshome:not(.dsk,.exone) #top::before{--edge:min(6px,calc(env(safe-area-inset-top)*99))!important;width:clamp(6px,calc(env(safe-area-inset-top)*99),100%)!important}
+/* iOS gives the strip behind the clock the colour of the box 4px below the page top, so a coloured line along the top of the header would colour the whole strip. One-hand mode (header at the bottom) gets a strip of its own. */
 html.ioshome.exone:not(.dsk) body::after{content:"";position:fixed;z-index:4;top:0;left:0;right:0;height:calc(var(--below)*12);background:var(--bg);pointer-events:none}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -262,8 +261,6 @@ h3{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spa
 /* header: bone paper with an orange tab and katakana tag */
 .top{border-bottom:2px solid var(--line);background:var(--bg)}
 .top::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--red)}
-/* Kyle 24 Dec: in the Home Screen app the same band goes round the top left corner and along the top edge to the right corner. --edge is the thickness of the top. An iPhone's corner radius is about its safe area. */
-@media (display-mode:standalone){html:not(.dsk,.exone) #top::before{--edge:6px;--r:env(safe-area-inset-top);width:100%;z-index:1;pointer-events:none;-webkit-mask:linear-gradient(#000,#000) 0 0/100% var(--edge) no-repeat,linear-gradient(#000,#000) 0 0/6px 100% no-repeat,radial-gradient(circle at 100% 100%,transparent calc(var(--r) - 6.5px),#000 calc(var(--r) - 6px)) 0 0/var(--r) var(--r) no-repeat;mask:linear-gradient(#000,#000) 0 0/100% var(--edge) no-repeat,linear-gradient(#000,#000) 0 0/6px 100% no-repeat,radial-gradient(circle at 100% 100%,transparent calc(var(--r) - 6.5px),#000 calc(var(--r) - 6px)) 0 0/var(--r) var(--r) no-repeat}}
 /* panels */
 .card,details.sec{border:2px solid var(--line);border-radius:6px;box-shadow:4px 4px 0 var(--shadow);background:var(--card)}
 .card.done{border-color:var(--grn);box-shadow:4px 4px 0 var(--grn)}
