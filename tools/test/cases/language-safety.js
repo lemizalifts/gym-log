@@ -1,7 +1,7 @@
 /* App text audit 22 Dec: training words only, no guilt words, no body comments, calm mode hides weigh-in missions.
    Each check failed on main before this change. */
 const { open, check } = require("../lib.js");
-const fs = require("fs"), src = ["app.js", "setup.js"].map(f => fs.readFileSync(require("path").join(__dirname, "../../..", f), "utf8")).join("\n");
+const fs = require("fs"), src = ["app.js", "setup.js", "plan.js", "cardio.js"].map(f => fs.readFileSync(require("path").join(__dirname, "../../..", f), "utf8")).join("\n");
 (async () => {
   for (const [bad, why] of [["Mission missed", "no missed wording (Attendance and Nudges 4.3)"], ["doctor or physio", "no health words in issue hints"], ["Live longer", "no lifespan claim on the Health goal"],
     ["more fat to lose", "no body comment in the goal line"], ["at your body size", "no body comment at maintenance"], ["not your full weight", "no body comment in the protein line"],
