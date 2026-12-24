@@ -437,12 +437,12 @@ const enqueueOnce = data => queue.some(q => JSON.stringify(q.data) === JSON.stri
 /* SC2: Google answers 429 (over quota) or 5xx (busy), or (T36, T39) the request got no answer while the phone has a signal.
    Its limits page asks for a retry with growing waits:
    1, 2, 4 ... seconds plus up to 1 second at random, at most 64 seconds. Writes go to fixed cells, so a repeat is harmless. */
-let retryN = 0, retryT = null;
+let retryN = 0, retryT = null, noRead = false;
 const retryable = e => e && ((e.code === "http" && (e.status === 429 || e.status >= 500)) || (e.code === "offline" && navigator.onLine));   // T36/T39: a lost answer or a Wi-Fi login page fires no "online" event
 function retryLater(e) {
   if (!retryable(e) || retryT) return;
   const ms = Math.min(64000, 1000 * 2 ** Math.min(retryN++, 6) + Math.random() * 1000);
-  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); if (fbWaiting()) fbFlush(); }, ms);
+  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); else if (noRead) refresh(false); if (fbWaiting()) fbFlush(); }, ms);
 }
 function flush() {
   if (CV()) return Promise.resolve(false);   // SC19: the coach's own waiting writes wait until "Back to my sheet"
@@ -462,7 +462,7 @@ function flush() {
         movedQ = null; hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }   // checked again on the next try: the sheet can change meanwhile
     }
     retryN = 0; hardErr = false; syncBadge(); markPending();
-    if (rowsMoved) { rowsMoved = false; setTimeout(() => refresh(false), 0); }   // the phone copy still has the old row numbers
+    if (rowsMoved || noRead) { rowsMoved = noRead = false; setTimeout(() => refresh(false), 0); }   // the phone copy still has the old row numbers, or there is none yet (#537)
     return true;
   })().finally(() => { flushing = null; });
   return flushing;
@@ -2773,16 +2773,20 @@ function gapOf(x) {
   if (!gapMemo) { gapMemo = new Map(); queueMicrotask(() => { gapMemo = null; }); }
   if (gapMemo.has(x)) return gapMemo.get(x);
   const now = Date.now(), nowOk = !start || !(x.week >= 1) || DAYI[x.day] == null || (now >= start.getTime() - 60 * dayMs && now <= planAt(x) + 400 * dayMs);   // a phone 10 years out is not a real break
-  const g = exInfo(x).group, ref = loggedSets(x) ? gapT(x) : nowOk ? now : null; let out = 0;
-  if (g && ref != null && x.week >= 1) { let last = null;
+  const g = exInfo(x).group, ref = loggedSets(x) ? gapT(x) : nowOk ? now : null; let out = 0, rw = false;
+  if (g && ref != null && x.week >= 1) {
     // Year run Y3: every lift with a direct credit for the muscle counts (a wide-elbow row leads with the rear delts and still trains the back).
     // Y4: the last block counts too (hrows), so the first week of a new block still knows how long the muscle was away.
     // The stamped rows and the answer per lift are built once per memo: with a year of earlier blocks this loop runs for every card.
-    const M = gapMemo, st = M.st || (M.st = hrows.concat(rows).map(y => [gapT(y), y]).filter(v => v[0] != null)), dir = M.dir || (M.dir = new Map());
+    const M = gapMemo, st = M.st || (M.st = hrows.concat(rows).map(y => [gapT(y), y]).filter(v => v[0] != null).sort((a, b) => b[0] - a[0])), dir = M.dir || (M.dir = new Map());
     const direct = y => { const k = g + "|" + y.plain; if (!dir.has(k)) { const e = (D.lib || []).find(v => v && v[0] === y.plain); dir.set(k, exInfo(y).group === g || (!!e && libCredOf(e).some((c, i) => c >= 1 && MGROUP[i] === g))); } return dir.get(k); };
-    for (const [t, y] of st) { if (!y.arch && y.week === x.week && y.day === x.day) continue; if (t >= ref || (last != null && t <= last) || !direct(y)) continue; last = t; }
-    if (last != null) { const d0 = new Date(last), d1 = new Date(ref); d0.setHours(0, 0, 0, 0); d1.setHours(0, 0, 0, 0); const days = Math.round((d1 - d0) / dayMs); if (days >= 14) out = days; } }
-  gapMemo.set(x, out); return out;
+    // P12: x.gapRw = still the return week, back for less than 7 days after 14 days or more away. Newest first: it stops as soon as it knows
+    const dd = (a, b) => Math.round((new Date(b).setHours(0, 0, 0, 0) - new Date(a).setHours(0, 0, 0, 0)) / dayMs);
+    let last = null;
+    for (const [t, y] of st) { if (t >= ref || t === last || (!y.arch && y.week === x.week && y.day === x.day) || !direct(y)) continue;
+      const days = dd(t, last ?? ref); if (days >= 14) { if (last == null) out = days; else rw = true; break; }
+      if (dd(last = t, ref) >= 7) break; } }
+  x.gapRw = rw; gapMemo.set(x, out); return out;
 }
 function gapLoad(x, w, days) { const st = stepFor(x, w), W = snapFrom(w * (days >= 28 ? 0.75 : 0.9), w, st, x); return W < w ? W : Math.max(st, w - st); }
 const painHi = y => /\bP([3-9]|10)\b/.test(y.flag || "");   // pain 3+ on the lift: it never feeds the readiness rules (R11)
@@ -4281,7 +4285,9 @@ function applyMode() {
   const sore = soreToday(week, day);
   if (sore.length) { const lib = libList(); rs.forEach(x => { if (x.lpd === "skip") return; const e = lib.find(v => v.name === x.plain), gs = e ? Object.keys(PB_GROUPS).filter(g => pbGcred(e.cred, g) >= 1) : [exInfo(x).group];
     if (gs.some(g => sore.includes(g)) && rirT(x.rir) < 3) { x.rir = "3"; x.rirNote = "still sore"; x.capped = true; } }); }
-  rs.forEach(x => { const d = gapOf(x); x.gap = d; if (!d || x.lpd === "skip") return; const n = loggedSets(x);   // R12
+  rs.forEach(x => { const d = gapOf(x); x.gap = d;   // R12; P12: the whole return week at 3+ reps in reserve, no failure set
+    if (d || x.gapRw) { x.capped = true; if (rirT(x.rir) < 3 || /F/.test(x.rir)) { x.rir = "3"; x.rirNote = "back after a break"; } }
+    if (!d || x.lpd === "skip") return; const n = loggedSets(x);
     x.sets = Math.max(n, 1, Math.min(x.sets, d >= 28 ? Math.round(x.setsBase * 0.5) : x.setsBase - 1)); if (!x.modeNote) x.modeNote = `back after ${d} days · ${d >= 28 ? "half the sets" : "1 set fewer"}`; });
   const ill = illState(week, day);   // R10 return steps: fewer sets and more reps in reserve; logged sets always stay
   if (ill && (ill.stage === 2 || ill.stage === 3)) rs.forEach(x => { if (x.lpd === "skip") return; const n = Math.max(loggedSets(x), 1, Math.ceil(x.setsBase * (ill.stage === 2 ? 0.5 : 0.75)));
@@ -9916,13 +9922,14 @@ async function refresh(full, maySkip) {
   try {
     await loadAll(maySkip);
     backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
+    noRead = false;
     if ($("banner").dataset.kind === "err") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
     if (document.activeElement && document.activeElement.matches("input,select,textarea")) return;  // do not re-render under the thumb
     render();
   } catch (e) {
     if (e.code === "auth") { if (!queue.length) signInBanner(); }
     else if (e.code === "noaccess") { if (CV()) { ls.del("gl.cview"); cvMsg("You can no longer open that lifter's sheet. You are back on your own sheet."); return refresh(true); } pickBanner(e.status === 403 ? "This Google account can no longer open your training sheet. Ask its owner to share it again and pick it, or use another sheet." : ""); }
-    else if (e.code === "offline") { if (!D) $("view").innerHTML = `<div class="empty">No signal, and nothing is saved on this device yet. Connect to the internet, then open the app again.</div>`; }
+    else if (e.code === "offline") { noRead = !D; if (noRead) retryLater(e); if (!D) $("view").innerHTML = `<div class="empty">No signal, and nothing is saved on this device yet. Connect to the internet, then open the app again.</div>`; }
     else { const tab = e.status === 400 && (/Unable to parse range: '?([^'!]+)/.exec(e.msg || "") || [])[1];
       $("banner").innerHTML = `<div class="msg bad">${e.code === "empty" ? "Your sheet reads back empty. Your sets are still on this phone. To undo a clear, use File, Version history in Google Sheets, then try again."
         : e.code === "layout" ? "A column of the Log tab was added, removed or moved, so the app kept your sets on this phone. Undo that in Google Sheets (Edit, Undo or File, Version history), then try again."
