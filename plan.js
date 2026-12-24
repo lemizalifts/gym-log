@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (plApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_PLAN_V = "1.309.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PLAN_V = "1.314.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PLAN = G_ => {
 "use strict";
 const { $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words } = G_;
@@ -500,7 +500,7 @@ const blockWeekNow = () => G_.start ? Math.max(0, Math.floor(Math.round((today0(
 const planOver = p => { const c = planCheck(p, true); return !c.err && blockWeekNow() > c.weeks; };   // the plan's weeks (as many as fit) are already behind today
 const impNewBlock = p => (impLogged() || planOver(p)) && !planCheck(p, true).err;
 const listAnd = a => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "";
-const impPreview = (p, chk) => p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(si >= planMax() ? "Extra day" : newDayName("D" + planDays(p.weeks[0].sessions)[si], p.weeks[0].sessions.length))} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b> <span>${x.sets} × ${esc(x.reps)} · RIR ${esc(x.rir)}${x.start ? " · start " + fmtKg(x.start) + " kg" : ""}</span></div>`).join("")}</div></section>`).join("")}
+const impPreview = (p, chk) => p ? `${p.weeks[0].sessions.map((s, si) => `<section class="card"><h3>${esc(si >= planMax() ? "Extra day" : newDayName("D" + planDays(p.weeks[0].sessions)[si], p.weeks[0].sessions.length))} · ${esc(s.name)}</h3><div class="plist">${s.ex.map(x => `<div><b>${esc(x.name)}</b> <span>${x.sets} × ${esc(x.reps)} · RIR ${esc(teenRir(x.rir))}${x.start ? " · start " + fmtKg(x.start) + " kg" : ""}</span></div>`).join("")}</div></section>`).join("")}
       <section class="card">${chk.err ? `<p class="msg warn">${esc(impNewBlock(p) ? (impLogged() ? "You have logged sets in this block, so this plan starts a new block." : `Your block started on ${fmtDate(G_.start)}, so this plan starts a new block.`) + " Your current block is kept in your sheet." : chk.err)}</p>${(d => d ? `<button type="button" class="btn full" data-act="impdays" data-d="${d.join(",")}">Train on ${esc(listAnd(d.map(i => WDN3[i])))}</button><p class="sub">${impLogged() ? "These days start with the new block. Your current block keeps its days." : "Your training days change to fit this plan. Nothing is logged in this block yet, so nothing moves."}</p>` : "")(impDaysFix(p))}${impNewBlock(p) ? `<button type="button" class="btn full" data-act="impnb">Start a new block with this plan</button><p class="sub">Your current block is copied to "Block" tabs in your sheet first, so nothing is lost. You confirm on the next screen.</p>` : ""}${p.weeks[0].sessions.length > planMax() ? `<p class="sub">The app can add the exercises of the extra day${p.weeks[0].sessions.length - planMax() > 1 ? "s" : ""} to the day with the fewest exercises. Your weekly sets stay the same.</p><button type="button" class="btn full" data-act="impfold">Fit it into ${planMax()} day${planMax() > 1 ? "s" : ""}</button>` : ""}` : `${chk.warn.map(t => `<p class="msg warn">${esc(t)}</p>`).join("")}<button type="button" class="btn full" data-act="impuse">Use this plan</button>`}<div class="fx" id="impmsg"></div></section>`  : "";
 async function impClick(ev) {
   const nbb = ev.target.closest("[data-act=impnb],[data-act=pbnb]"); if (nbb) { ev.stopImmediatePropagation(); const pl = nbb.dataset.act === "pbnb" ? G_.pb && G_.pb.plan : G_.imp && G_.imp.plan; if (pl) nbFromImport(pl, nbb.dataset.act === "pbnb" || !!(G_.imp && G_.imp.built)); return; }
@@ -817,6 +817,19 @@ function nbCard() {
   return h;
 }
 const nbErr = e => errSay(e, "Nothing was changed.");
+// deletes the empty rows and columns after the last value in the "Block n ..." copies: about 228,000 cells become about 52,000 (the Log keeps its 700 rows, because column Y has a formula in each), and Google allows 10 million in a sheet
+async function nbTrim(n) {
+  const tabs = ((await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)")).sheets || []).map(z => z.properties).filter(z => NB_ARCH.some(t => z.title === `Block ${n} ${t}`));
+  const read = async () => ((await api("GET", "/values:batchGet?" + tabs.map(z => "ranges=" + encodeURIComponent(`'${z.title}'`)).join("&") + "&valueRenderOption=UNFORMATTED_VALUE")).valueRanges || []).map(v => v.values || []);
+  const was = await read(), reqs = [];
+  tabs.forEach((z, k) => { const g = z.gridProperties, v = was[k]; if (!v || !v.length) return;
+    // Google refuses to delete every row or column that is not frozen, and refuses a read that starts below the last row (the app reads from A5 and A6)
+    for (const [dimension, all, used, ice] of [["ROWS", g.rowCount, v.length, g.frozenRowCount], ["COLUMNS", g.columnCount, Math.max(...v.map(r => r.length)), g.frozenColumnCount]]) {
+      const startIndex = Math.max(used, (ice || 0) + 1, dimension === "ROWS" ? 6 : 1); if (all > startIndex) reqs.push({ deleteDimension: { range: { sheetId: z.sheetId, dimension, startIndex, endIndex: all } } }); } });
+  if (!reqs.length) return;
+  await api("POST", ":batchUpdate", { requests: reqs });
+  if (JSON.stringify(await read()) !== JSON.stringify(was)) throw { code: "plan", msg: `The "Block ${n} ..." tabs changed while the app removed their empty rows, so nothing was cleared. Your block is as it was. Delete the "Block ${n} ..." tabs, then try again.` };
+}
 async function nbMeta() {
   const m = await api("GET", "?fields=sheets.properties(sheetId,title)"), sh = (m.sheets || []).map(z => z.properties);
   const ns = sh.map(z => (String(z.title).match(/^Block (\d+) Log$/) || [])[1]).filter(Boolean).map(Number), last = ns.length ? Math.max(...ns) : 0;
@@ -874,6 +887,7 @@ async function nbGo() {
       const [live, old] = await getRanges(["Log!A5:AV700", `'Block ${n} Log'!A5:AV700`]);
       if (!nbSame(live, old)) throw { code: "plan", msg: `The copy in "Block ${n} Log" is not the same as your Log, so nothing was cleared. Your block is as it was. You can delete the "Block ${n} ..." tabs and try again.` };
     }
+    try { await nbTrim(n); } catch (e) { if (e && e.code === "plan") throw e; }   // full-size copies are correct too, only larger
     step = "write";
     const tr = tgtRow("Week 1 start"); if (!tr) throw { code: "plan", msg: 'The Targets tab has no "Week 1 start" row. Nothing was cleared.' };
     const tops = nbTops(), oldStart = isoOf(G_.start), extra = [

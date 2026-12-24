@@ -5084,10 +5084,10 @@ function viewProgress0() {
   const PS = progSubs(), sub = PS.some(x => x[0] === subRoute) ? subRoute : PS[0][0]; guideSub = sub;
   $("top").innerHTML = head("Progress", isDsk() ? `Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}` : rv(w, 1) ? "from " + esc(rv(w, 1)) : "",
     `<div class="row2">${stepper("pdown", "pup", w === 0 ? "Intro" : "Week " + w)}</div>${segs("progress", sub, PS)}`);
-  if (!progApi) { const was = progFail; progLoad().then(ok => { if (route === "progress" && ["pl", "review", "strength"].includes(progSubs().some(x => x[0] === subRoute) ? subRoute : progSubs()[0][0]) && (ok || !was)) { render(); if (ok) animateIn("fade"); } }); }   // prog.js: once, the first time Progress opens; a failed load redraws once to say so
+  if (!progApi) { const was = progFail; progLoad().then(ok => { if (route === "progress" && !["cardio", "tt"].includes(progSubs().some(x => x[0] === subRoute) ? subRoute : progSubs()[0][0]) && (ok || !was)) { render(); if (ok) animateIn("fade"); } }); }   // prog.js: once, the first time Progress opens; a failed load redraws once to say so
   if (sub === "cardio") { if (cdApi) $("view").innerHTML = cdApi.progCardioView(); else lazyPage(cdApiLoad); moProg(); return; }
   if (sub === "tt") { $("view").innerHTML = ttApi ? ttApi.prog() : ttWait(); if (!ttApi) ttLoad(); return; }   // TT14: Skills, Hybrid or Work part (tt.js)
-  if ((sub === "pl" || (sub === "strength" && !isDsk() && !progFail)) && !progApi) { $("view").innerHTML = progFail ? `<p class="hint">This part of Progress could not load. Check your connection, then open it again.</p>` : `<div class="card"><div class="sk" style="width:60%;height:18px"></div></div>`; moProg(); return; }
+  if (!progApi && (sub === "pl" || (!isDsk() && !progFail))) { $("view").innerHTML = progFail ? `<p class="hint">This part of Progress could not load. Check your connection, then open it again.</p>` : `<div class="card"><div class="sk" style="width:60%;height:18px"></div></div>`; moProg(); return; }
   if (sub === "pl") { $("view").innerHTML = progApi.plView(); progApi.plPhone($("view")); gemsOn($("view")); moProg(); return; }   // powerlifting section, part 1
   let h = "";
   const S = {};
@@ -5165,7 +5165,7 @@ function viewProgress0() {
   if (u18() && stTab === "compete") stTab = "lifts";   // U4: under 18, no comparison with other lifters, so no Compete tab
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:${u18() ? 3 : 4}" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ...(u18() ? [] : [["compete", "Compete"]]), ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join("");
-  if (sub === "strength" && progApi && !isDsk()) progApi.stPhone($("view"), stTab);
+  if (progApi && !isDsk()) progApi.phone(sub, $("view"), stTab, w);
   if (sub === "strength") $("view").dataset.stt = stTab; else delete $("view").dataset.stt;
   if (sub === "strength") gemsOn($("view"));
   moProg();
@@ -5399,7 +5399,7 @@ function bodyCharts(tIdx) {
   // DY6 tape change per site
   if (!calmMode()) { const Tp = typeof tapeRows === "function" ? tapeRows().filter(t => tMean(t) != null) : [], sites = [...new Set(Tp.map(t => t.site))];
     const ch = sites.map(st => { const r = Tp.filter(t => t.site === st).sort((a, b) => a.week - b.week); return r.length > 1 ? [st, tMean(r[r.length - 1]) - tMean(r[0])] : null; }).filter(Boolean).sort((a, b) => b[1] - a[1]);
-    if (ch.length) { const m = Math.max(...ch.map(c => Math.abs(c[1])), 0.5), rh = 22, Hh = ch.length * rh + 8, mid = 200, sc = 120 / m;
+    if (ch.length) { const m = Math.max(...ch.map(c => Math.abs(c[1])), 0.5), rh = 22, Hh = ch.length * rh + 8, mid = 200, sc = 104 / m;
       let g = `<svg class="chart" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Tape change per site"><line x1="${mid}" x2="${mid}" y1="0" y2="${Hh}" stroke="var(--line)"/>`;
       ch.forEach(([st, d], k) => { const y = 4 + k * rh, w = Math.abs(d) * sc; g += `<text x="${mid - 6 - (d < 0 ? w : 0)}" y="${y + 14}" text-anchor="end">${esc(st)}</text><rect x="${d < 0 ? mid - w : mid}" y="${y + 3}" width="${Math.max(1, w)}" height="${rh - 8}" rx="3" fill="${d >= 0 ? "var(--red)" : "var(--grn)"}"/><text x="${(d < 0 ? mid : mid + w) + 4}" y="${y + 14}">${d >= 0 ? "+" : "−"}${fmtKg(Math.abs(d))}</text>`; });
       out += card("Tape: change per site", "Change since your first measurement, in cm. Largest gain first.", g + "</svg>", `<span class="dyk" style="--k:var(--red)"></span> bigger. <span class="dyk" style="--k:var(--grn)"></span> smaller.`); } }
@@ -6104,7 +6104,7 @@ function pracBar() {   // #331 (Kyle 21 Dec 15:49, Steps card at top of Train): 
 }
 /* BS97: when the privacy page changes, Today shows one quiet line until it is read or closed. A new user (not set up yet)
    reads the page at sign-in, so the line is only for people who were here before the change. */
-const PRIVACY_AT = "2026-12-22", PRIVACY_WHAT = "The page now says that feedback is read with an AI assistant, what a shared session link or demo clip shows, and that GitHub hosts the app.";
+const PRIVACY_AT = "2026-12-24", PRIVACY_WHAT = "The page now says that feedback is read with an AI assistant, what a shared session link or demo clip shows, that GitHub hosts the app, and an email address to write to.";
 const privacyDue = () => !!ls.get("gl.onboarded") && ls.get("gl.privacySeen", "") < PRIVACY_AT, isDsk = () => document.documentElement.classList.contains("dsk");
 // Kyle 21 Dec (look A): on a phone the card is one short line; the PC line in the page keeps the full sentence
 const privacyHtml = cls => `<div class="privline${cls || ""}"><span>${cls ? `Privacy page updated on ${new Date(PRIVACY_AT + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.` : `The privacy page changed on ${new Date(PRIVACY_AT + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. ${esc(PRIVACY_WHAT)}`}</span><a href="privacy.html" target="_blank" rel="noopener" data-act="privseen">Read it</a><button type="button" class="x" data-act="privseen" aria-label="Close">×</button></div>`;
@@ -7870,6 +7870,11 @@ const WEAR_HOW = {
 const isoOf = dt => dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
 let whoopMsg = "";
 
+/* A redraw while the phone's file window is open takes the file box out of the page, so the pick never reached the
+   listeners on document and was lost with no message. The box goes back, unseen, for that one event. */
+let fileBox = null;   // held, so the browser keeps a box that left the page
+document.addEventListener("click", ev => { const f = ev.target; if (f.type !== "file") return; fileBox = f; if (f.gnPick) return; f.gnPick = 1;
+  f.addEventListener("change", () => { if (f.isConnected) return; const d = document.createElement("div"); d.hidden = true; d.append(f.closest("label") || f); document.body.append(d); f.dispatchEvent(new Event("change", { bubbles: true })); d.remove(); }); }, true);
 document.addEventListener("change", ev => { if (ev.target.id === "whoopFile" && ev.target.files[0]) importWhoop(ev.target.files[0], $("whoopStatus")); });
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act=dailycsv]"); if (!b || !D) return; ev.stopImmediatePropagation(); if (!await impApiLoad()) return alertMsg(IMP_FAIL);
@@ -9058,7 +9063,7 @@ function sessionFacts(rs) {
     if (!tops[x.name] || w1 > tops[x.name].w) tops[x.name] = { x, w: w1 };
     if (!top || w1 > top.w) top = { x, w: w1, r };
     if (!bigSet || w * r > bigSet.v) bigSet = { x, w, r, v: w * r, uni: w1 !== w };
-    if (+z.rir === 0 && (!fail || r * w1 > fail.r * fail.w)) fail = { x, w: w1, r }; }
+    if (+z.rir === 0 && !u18() && (!fail || r * w1 > fail.r * fail.w)) fail = { x, w: w1, r }; }
   return { bw, ton, reps, sets, rirN, near, tops, top, bigSet, bigLift, fail, parts, prs: rs.filter(isPR) };
 }
 // everything logged up to and including this session (kg), and steps on this day and up to it

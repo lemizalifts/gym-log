@@ -21,10 +21,19 @@ const PLAN = /min this week|Your cardio plan|cardio plan has|Hard sessions|Fitne
         check(`teen, ${name}: the saved plan start is not touched, so the plan comes back at 18`, await h.ev(`(p => (settings.dob = "2009-01-20", render(), !p && settings.cplan.start === "2026-12-21"))(cardioPlan())`) && (name === "Sport" || await h.ev("!!cardioPlan()")));
         if (t["Train › " + name]) check(`teen: Train › ${name} says why, and opens the log`, /plans start at 18/i.test(t["Train › " + name]) && /Open your cardio log/i.test(t["Train › " + name]), t["Train › " + name].slice(0, 200));
       } else check(`${who}, ${name}: the plan is shown as before`, hit.length > 0, hit);
+      if (name === "Hybrid") check(`${who}: the saved race date ${who === "teen" ? "does not show, and is kept" : "shows"} on Plan › Week`, /Your race/.test(t["Plan › Week"]) === (who !== "teen") && await h.ev("settings.ttIron.race.d") === "2027-02-20");
       check(`${who}, ${name}: no page errors`, !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
     }
   }));
 
+  // Sport and Mobility together: the sport plan goes under 18, the mobility holds stay
+  for (const [who, age] of [["teen", teen], ["adult", { dob: "1995-06-01" }]]) {
+    const h = await open({ now: NOW, hash: "#plan/cardio", settings: { ...age, goals: ["sport", "mobility"] } }), see = async p => { await h.ev(`(location.hash = "#plan/${p}", render(), 1)`); await h.page.waitForTimeout(700); return h.page.evaluate(() => document.querySelector("#view").innerText); };
+    const c = await see("cardio"), w = await see("week"), t = who === "teen";
+    check(`${who}, Sport and Mobility: Plan › Cardio shows the ${t ? "mobility" : "sport"} plan`, /Your mobility plan/i.test(c) === t && /Your sport plan/i.test(c) === !t, c.slice(0, 200));
+    check(`${who}, Sport and Mobility: Plan › Week ${t ? "plans the mobility holds and no sport session" : "is as before"}`, /Mobility holds/i.test(w) === t && !(t && /Sport or game session|Sprints|Cardio, 20 min/i.test(w)), w.slice(0, 300));
+    check(`${who}, Sport and Mobility: no page errors`, !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
+  }
   // missions, the finisher and setup
   for (const [who, age, on] of [["teen", teen, false], ["adult", { dob: "1995-06-01" }, true]]) {
     const h = await open({ now: NOW, settings: { ...age, goals: ["cardio"] } });

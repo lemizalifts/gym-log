@@ -8,7 +8,7 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.309.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.314.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
   const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
@@ -187,11 +187,11 @@ window.GN_PT = G => {
       <p class="hint">A pair of 0.5 kg plates adds 1 kg; a pair of 1.25 kg plates adds 2.5 kg. Reps lost: how many fewer reps the heavier bar allows, from the same estimate the coach uses for your loads.</p></section>`;
   }
   // AF28 switch (App Feature Evidence 4.9, 4.V): opt-in; the switch only shows where the table lists a finisher for a goal
-  const finFits = () => ["muscle", "fitness", "fatloss", "cardio", "sport"].some(hasGoal) || (settings.styles || []).some(s => /iron|grind|body|pump/.test(s));
+  const finFits = () => u18() ? hasGoal("sport") || (settings.styles || []).includes("body") : ["muscle", "fitness", "fatloss", "cardio", "sport"].some(hasGoal) || (settings.styles || []).some(s => /iron|grind|body|pump/.test(s));
   function extrasCard() {
     if (!finFits() && !hasGoal("mobility")) return "";
     return `<section class="card" id="ptextras"><h2>Session extras</h2>
-      ${finFits() ? `<p class="sub">An optional 5–10 min finisher at the end of a session, picked for your goals: a drop set for muscle, short intervals for fitness, or core work for sport. It never shows the day before the same muscles train again, or in a deload week.</p>
+      ${finFits() ? `<p class="sub">An optional 5–10 min finisher at the end of a session, ${u18() ? "with core work" : "picked for your goals: a drop set for muscle, short intervals for fitness, or core work for sport"}. It never shows the day before the same muscles train again, or in a deload week.</p>
       <div class="chips eq" style="--n:2;margin-top:8px">${[["0", "No finisher"], ["1", "Finisher on"]].map(([v, l]) => { const on = String(+!!settings.ptFin) === v; return `<button type="button" data-pt="fin" data-v="${v}" class="${on ? "on" : ""}" aria-pressed="${on}">${l}</button>`; }).join("")}</div>` : ""}
       ${hasGoal("mobility") ? `<p class="sub" style="margin-top:10px">Mobility goal: a 4-minute stretch block shows at the end of each session, for one area you trained. About 10 minutes a week of holds for an area improves its range. Stretching after a session does not speed up recovery, so other goals do not get it.</p>` : ""}</section>`;
   }

@@ -132,7 +132,7 @@ const logRdl = `rows.filter(x => x.plain === "Romanian deadlift" && x.week >= 1 
   // AF55 tape trend and AF153 mobility checks in Progress › Body
   const tape = D => { const set = (site, w, v, d) => { const r = D.tape.find(x => x[2] === site && x[0] === String(w)); r[1] = d; r[3] = String(v); r[4] = String(v); r[5] = String(v); };
     set("Arm L relaxed", 0, 35, "2026-12-14"); set("Arm L relaxed", 8, 36.4, "2027-02-05"); set("Calf L", 0, 38, "2026-12-14"); set("Calf L", 8, 38.4, "2027-02-05"); set("Chest", 0, 100, "2026-12-14"); set("Chest", 8, 101, "2027-02-05"); };
-  h = await open({ now: "2027-02-08T09:00:00", token: true, hash: "#progress/body", mut: tape, settings: { goals: ["muscle", "mobility"] } }); await wait(h);
+  h = await open({ now: "2027-02-08T09:00:00", token: true, hash: "#progress/body", mut: tape, settings: { goals: ["muscle", "mobility"] } }); await wait(h); await h.ev(`document.querySelectorAll("#pttape details, #ptmob details").forEach(d => { d.open = true; })`); await h.page.waitForTimeout(100);   // US23: closed lines on the phone
   check("AF55: off by default, with a switch", /Off until you switch it on/.test(await txt(h, "#pttape")));
   await h.ev(`document.querySelector("[data-pt=tape][data-v='1']").click()`); await h.page.waitForTimeout(400);
   const tp = await txt(h, "#pttape");

@@ -65,6 +65,31 @@ const WALKS = 1.5, PAGE_MS = 400;
     check("N the archived block counts in the history", (await h.ev("(D.hist || []).length")) === 1);
     check("N no page errors", !h.errs.length, h.errs.slice(0, 3));
     await h.browser.close(); }
+  /* ---- T: the archived tabs lose their empty rows and columns, and no value ---- */
+  { const { h, S } = await openNb(), TABS = ["Log", "Program", "Daily", "Weekly Review"], size = n => TABS.reduce((a, t) => a + S.tabs[`Block ${n} ${t}`].rows * S.tabs[`Block ${n} ${t}`].cols, 0);
+    const old = TABS.map(t => [t, JSON.stringify(S.get(`'${t}'`))]), full = TABS.reduce((a, t) => a + S.tabs[t].rows * S.tabs[t].cols, 0);
+    await h.ev("nb.date = nbFirstDay(); nbGo()"); await wait(h, 3500);
+    check("T the new block starts", (await h.ev("nb.st")) === "done", await h.ev("nb.msg"));
+    check("T every value of the 4 old tabs is in the 'Block 1' tabs", old.every(([t, v]) => JSON.stringify(S.get(`'Block 1 ${t}'`)) === v), old.filter(([t, v]) => JSON.stringify(S.get(`'Block 1 ${t}'`)) !== v).map(z => z[0]));
+    check("T the 'Block 1' tabs have under 60,000 cells", size(1) < 60000, [full, size(1)]);
+    check("T the live tabs keep their size", TABS.reduce((a, t) => a + S.tabs[t].rows * S.tabs[t].cols, 0) === full);
+    await h.ev("D.hist = []; loadBlocks(true)"); await wait(h, 800);
+    check("T the app reads the smaller tab: the logged set is in the history", (await h.ev("(D.hist[0] || { log: [[]] }).log[0][8]")) === "9");
+    await h.browser.close(); }
+  { const { h, S } = await openNb(); S.tabs.Log.v.length = 4; S.tabs.Program.v.length = 4;   // a Log and a Program that a person emptied: the app still reads the copies from row 5
+    await h.ev("nb.date = nbFirstDay(); nbGo()"); await wait(h, 3500);
+    check("T an emptied Log: the new block starts and its copy keeps the rows that the app reads", (await h.ev("nb.st")) === "done" && S.tabs["Block 1 Log"].rows === 6 && S.tabs["Block 1 Program"].rows === 6, [await h.ev("nb.msg"), S.tabs["Block 1 Log"].rows]);
+    await h.browser.close(); }
+  const isTrim = q => q.method === "POST" && /:batchUpdate$/.test(q.path) && (q.body.requests || []).some(r => r.deleteDimension);
+  for (const how of ["abort", "lost", 500, 400]) { const { h, S } = await openNb(); S.fail = q => isTrim(q) ? how : undefined; const v = JSON.stringify(S.get("'Daily'"));
+    await h.ev("nb.date = nbFirstDay(); nbGo()"); await wait(h, 6000);
+    check(`T the request that removes the rows fails (${how}): the new block starts and the old values are there`, (await h.ev("nb.st")) === "done" && (S.get("'Block 1 Log'!I5:I5")[0] || [])[0] === "9" && JSON.stringify(S.get("'Block 1 Daily'")) === v, await h.ev("nb.msg"));
+    await h.browser.close(); }
+  { const { h, S } = await openNb(); let cut = false;   // a value is gone after the cut: the live block must stay
+    S.fail = q => { if (isTrim(q)) cut = true; else if (cut) { S.tabs["Block 1 Daily"].v.length = 3; } };
+    await h.ev("nb.date = nbFirstDay(); nbGo()"); await wait(h, 3500);
+    check("T a value lost in the cut: nothing is cleared, and the app says so", (S.get("Log!I5:I5")[0] || [])[0] === "9" && /nothing was cleared/.test(await h.ev("nb.msg")), await h.ev("nb.msg"));
+    await h.browser.close(); }
   { const { h, S } = await openNb();
     S.fail = q => isPlanWrite(q) ? "abort" : undefined;   // the write never reaches Google
     await h.ev("nb.date = nbFirstDay(); nbGo()"); await wait(h, 3500);
