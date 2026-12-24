@@ -6324,7 +6324,7 @@ const HOLD_IC = { play: '<path d="M8 5v14l11-7z"/>', scale: '<rect x="3" y="4" w
   tape: '<circle cx="10" cy="12" r="6"/><circle cx="10" cy="12" r="2"/><path d="M10 18h11v-3"/>', cmp: '<path d="M5 20V11M12 20V5M19 20v-7M3 20h18"/>',
   aim: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>', plus: '<path d="M12 5v14M5 12h14"/>', swap: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', pen: '<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>' };
 const holdSess = () => { const p = planFor(today0()); return p && p.code && !sessFinished(p.week, p.code) ? p : null; };   // today's session, not yet finished
-function holdFocus(el) { if (!el) return; el.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" }); el.querySelector("input, button")?.focus({ preventScroll: true }); }
+function holdFocus(el) { if (!el) return; const d = el.querySelector(".stl"); if (d) d.open = true; el.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" }); el.querySelector("input, button")?.focus({ preventScroll: true }); }
 const holdBox = (sec, col) => () => { const d = document.querySelector(`#view details.sec[data-sec="${sec}"]`); if (!d) return; d.open = true; holdFocus(d.querySelector(`.f[data-col="${col}"]`)); };
 const holdDay = () => { dayLeave(); tDay = null; };   // the Today boxes are for today, not the day last looked at
 const holdLift = () => { if (!trInPlan()) { settings.trMode = "lift"; saveSettings(); } };   // as the Train button on today's card: never a type the plan has none of

@@ -601,7 +601,7 @@ function rePhone(V, w) {
     6: s => s.querySelector(".ripain") ? (/\d+ of 10/.exec(big(s)) || [""])[0] : "none", 7: s => big(s, "svg text") + " of 2 signs", 8: s => big(s), 9: () => `${w} of ${N}`, 10: s => big(s, "[data-rifoc].on b") || (s.querySelector("[data-rifoc]") ? "pick one" : "this week"), 11: s => /Minutes(\d+)/.exec(s.textContent)?.[1] ? /Minutes(\d+)/.exec(s.textContent)[1] + " min" : "",
     12: s => s.querySelector("table") ? n(s.querySelectorAll("tr").length - 1, "site") : "", 13: s => txt(s, ".ris").split(":")[0], 14: s => n(s.querySelectorAll("li").length, "week"), 15: s => n(s.querySelectorAll(".attrow").length, "day"), 16: s => s.querySelector("li") ? n(s.querySelectorAll("li").length, "pattern") : "not yet" };
   const L = [2, 10, 15, 5, 1, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14, 16].map(card).filter(Boolean);
-  keep(stLine(sun, ask ? n(ask, "decision") + " to make" : grp.length ? "done" : "no suggestions"), "sun" + w, ask);
+  keep(stLine(sun, ask ? n(ask, "decision") + " to make" : grp.length ? "done" : sun.querySelector(".rvautol") ? `week ${w - 1} applied for you` : "no suggestions"), "sun" + w, ask);
   for (const s of L) { const k = s.dataset.ri; keep(stLine(s, A[k](s)), "ri" + k); }
   V.replaceChildren(sheet, two, sun, ...L);
 }
