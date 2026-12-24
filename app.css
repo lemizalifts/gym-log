@@ -271,7 +271,7 @@ details.sec[open]>summary{border-bottom:2px solid var(--line)}
 .grp,table.t td{border-color:var(--rule)}
 /* halftone corner on cards */
 .card{position:relative;overflow:hidden}
-.card>p:last-child{margin-bottom:0}
+.card:not(.stg)>p:last-child{margin-bottom:0}
 #holdcard .togrow{margin-top:0}
 .card::after{content:"";position:absolute;right:-10px;top:-10px;width:90px;height:90px;pointer-events:none;
   background:radial-gradient(circle,color-mix(in srgb,var(--red) 55%,transparent) 1.2px,transparent 1.6px) 0 0/7px 7px;
