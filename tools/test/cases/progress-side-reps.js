@@ -36,7 +36,7 @@ const text = h => h.page.evaluate(() => document.querySelector("#view").innerTex
       const me = await h.ev("String(bwNow())");
       check(`${tag} S2 a ${bad} kg weigh-in: Progress shows the same 7-day average as Me`, parseFloat(kpi) === 80 && parseFloat(me) === 80, { progress: kpi, me });
       await go(h, "pl");
-      const wc = await h.page.evaluate(() => { const c = [...document.querySelectorAll(".plwt")].find(c => c.querySelector(".plbig")); return c ? [c.querySelector(".plbig").innerText.trim(), c.innerHTML.includes("NaN")] : null; });
+      const wc = await h.page.evaluate(() => { const c = [...document.querySelectorAll(".plwt")].find(c => c.querySelector(".plbig")); return c ? [c.querySelector(".plbig").textContent.trim(), c.innerHTML.includes("NaN")] : null; });
       check(`${tag} S2 a ${bad} kg weigh-in: the weight-class card shows it too`, wc && parseFloat(wc[0]) === 80 && !wc[1], wc);
       check(`${tag} S2 ${bad}: no page errors`, !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
     }

@@ -36,7 +36,7 @@ const sbd = (bench = 'Competition bench press', w = [151, 100, 181]) => D => { [
   }
   if (part(290)) {
     const h = await open({ now: '2027-01-06T09:00:00', token: true, hash: '#progress/pl', mut: sbd(),
-      settings: { trMode: 'str', styles: ['power'], pl: { date: '2027-03-13', name: 'Spring Open', goal: { squat: 165, bench: 115, deadlift: 205 } } } }); await h.page.waitForTimeout(600);
+      settings: { trMode: 'str', styles: ['power'], pl: { date: '2027-03-13', name: 'Spring Open', goal: { squat: 165, bench: 115, deadlift: 205 } } } }); await h.page.waitForTimeout(600); await h.page.evaluate(() => document.querySelectorAll('.stl').forEach(d => { d.open = true; }));
     const r = await h.page.evaluate(() => [document.querySelector('.plhome .plright').innerText, ([...document.querySelectorAll('section.card')].find(s => /Goal total/.test((s.querySelector('h2') || {}).textContent)) || {}).innerText || '']);
     check('#290 one goal total: the Goal total card starts at the sum of the typed goals', /485 goal total/.test(r[0]) && /Goal 485 kg/.test(r[1]), [r[0], r[1].slice(0, 60)]);
     await h.browser.close();
