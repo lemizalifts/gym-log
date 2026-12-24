@@ -6224,8 +6224,9 @@ const pracOffer = () => !featOn("practice") || PRACTICE || ls.get("gl.practiceAs
 const mePhone = () => !document.documentElement.classList.contains("dsk");
 const mePage = () => mePhone() && ME_SECS.some(x => x[0] === subRoute) ? subRoute : "";   // NX5 A: one group on its own page
 function viewMe() {
-  const email = ls.get("gl.email", "");
-  $("top").innerHTML = `${auroraHead()}<div class="wrap"><div class="tr">${mePage() ? `<a class="iconbtn meup" href="#me" aria-label="Back to settings">‹</a>` : ""}<div class="ttl"><h1>${mePage() ? esc(meTitle(mePage())) : "Me"}</h1><div class="sub">${mePage() ? "Settings" : `${[settings.name, email || "Signed in with Google"].filter(Boolean).map(esc).join(" · ")}`}</div></div><div class="tbtns">${gdBtn()}<button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div></div>
+  // a redraw of the same page while the search box is in use (me.js, notes or feedback arrived) keeps the header, so the box keeps its focus and the keyboard stays
+  const email = ls.get("gl.email", ""), held = viewMe.on === subRoute && document.activeElement?.id === "meQ"; viewMe.on = subRoute;
+  if (!held) $("top").innerHTML = `${auroraHead()}<div class="wrap"><div class="tr">${mePage() ? `<a class="iconbtn meup" href="#me" aria-label="Back to settings">‹</a>` : ""}<div class="ttl"><h1>${mePage() ? esc(meTitle(mePage())) : "Me"}</h1><div class="sub">${mePage() ? "Settings" : `${[settings.name, email || "Signed in with Google"].filter(Boolean).map(esc).join(" · ")}`}</div></div><div class="tbtns">${gdBtn()}<button type="button" class="iconbtn" data-act="meback" aria-label="Close">✕</button></div></div>
     <div class="msearch"><input id="meQ" type="search" maxlength="100" class="txt" placeholder="Search settings" autocomplete="off" enterkeyhint="search" value="${esc(meQ)}" aria-label="Search settings"></div></div>`;
   if (meApi) return meApi.meBody();
   document.documentElement.classList.toggle("mepg", !meQ && !!mePage()); lazyPage(meApiLoad);

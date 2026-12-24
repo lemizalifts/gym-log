@@ -25,6 +25,13 @@ const rows = 'document.querySelectorAll("#view details.msec").length > 10';
     check(`${w}, ${r}: no page error, nothing written`, !h.errs.filter(e => !/ERR_FAILED/.test(e)).length && !h.writes.length, h.errs.slice(0, 2)); await h.browser.close();
   }
 
+  for (const vp of [[390, 844], [1440, 900]]) {
+    let free; const hold = new Promise(f => { free = f; });
+    h = await open({ vp, hash: '#today', route: p => p.route(/\/me\.js/, async x => { await hold; x.fallback(); }) });
+    await go(h, 'me'); await h.page.click('#meQ'); await h.page.keyboard.type('protein'); const early = await h.ev('!meApi'); free(); await until(h, rows); await h.page.keyboard.type(' target');
+    check(`${vp[0]}: words typed while me.js loads all arrive`, early && await h.ev('!!meApi') && await h.page.evaluate(() => document.activeElement.id === 'meQ' && document.querySelector('#meQ').value === 'protein target' && document.querySelector('#ms-access').hidden));
+    await go(h, 'me/targets'); check(`${vp[0]}: a later page still gets its own header`, vp[0] > 1000 || await h.page.evaluate(() => !!document.querySelector('#top .meup'))); await h.browser.close();
+  }
   h = await open({ hash: '#me', route: p => p.route(/\/me\.js/, async x => { await new Promise(f => setTimeout(f, 900)); x.fallback(); }) });
   await go(h, 'today'); await until(h, 'meApi'); await h.page.waitForTimeout(200);
   check('left Me while me.js loads: Today stays', await h.ev('route === "today"') && !await h.ev('!!document.querySelector("#view details.msec")')); await h.browser.close();
