@@ -205,6 +205,7 @@ check('18 columns, as in the plan (A to R)', R.HEAD.length === 18 && R.rowOf(ov)
     h.forEach((y, i) => put(y, ${JSON.stringify(before)}[i])); put(x, ${JSON.stringify(today)}); eqOf = () => "bw"; const o = cmApi.facts(week, day).text.lifts[0].own; eqOf = eq; x.plain = p; x.variant = w; return o; })()`);
   const typo = await reps('Push-up', 8, [8, 80, 8]), high = await reps('Push-up', 90, [120, 80, 80]), hold = await reps('Plank', '1:30', [120, 80, 80]);
   check('one old typing error in the reps is not the best before', typo && typo.now === 8 && typo.best === 8 && typo.n === 3, typo);
+  const lone = await reps('Plank', 70, [70, 120, 70]); check('one real best well above the others stays', lone && lone.best === 120, lone);
   check('over 100 push-ups and a long hold are real', high && high.now === 90 && high.best === 120 && hold && hold.now === 90 && hold.best === 120, [high, hold]);
   await h.ev('settings.deloadW = [week]'); const dl = await fx('50, 8, 17, 47'); await h.ev('settings.deloadW = []'); check('a deload week is marked on each lift', dl.text.lifts.every(l => l.deload === 1), dl.text.lifts);
   const heavy = await fx('55, 4, 17, 47'); check('fours where eights are normal: Power', heavy.type === 'power', heavy.type);
