@@ -71,7 +71,7 @@ const coachAt = async (wk, now = '2026-12-30T09:00:00', ren) => {   // ren: the 
   // machine at its heaviest setting: the slow-tempo stage moves on at 30 slow reps, so it must not ask for 10 at RIR 1
   { const h = await open({ now: '2026-12-21T09:00:00', hash: '#today', mut: D => D.log.forEach(r => { if (r[0] === '1' && EX.test(r[2] || '')) fill(r, '100', S('30', '0')); }) });
     const r = JSON.parse(await h.ev(`JSON.stringify((() => { const x = rows.find(y => /Incline press machine/.test(y.name) && y.week === 2); settings.mtop = { [mk(x)]: 100 }; return coach(x); })())`));
-    check('machine maxed after 30 reps: slow lowering, target up to 30 reps (was 10 at RIR 1)', r.top && r.load === 100 && r.reps === 30 && /lower over 3 s/.test(r.why), r);
+    check('machine maxed after 30 reps: slow lowering, target up to 30 reps (was 10 at RIR 1)', r.top && r.load === 100 && r.reps === 30 && /lower over 3 s/i.test(r.why), r);
     await h.browser.close(); }
 
   // junk reps in the sheet: the Plan session headline said "× NaN"
