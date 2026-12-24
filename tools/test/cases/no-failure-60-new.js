@@ -41,7 +41,7 @@ const who = { "age 65": { dob: dob(65), exp: "3plus" }, "age 82": { dob: dob(82)
   // the retest day (coach-gym.js): Romanian deadlift 3 x 9 at RIR 2 in weeks 1-4, so week 5 offers a retest
   const NAME = "Romanian deadlift";
   const mut = D => { const L = { 1: 60, 2: 62.5, 3: 65, 4: 67.5 }; D.log.filter(r => r[26] === NAME && L[r[0]]).forEach(v => { while (v.length < 34) v.push(""); v[7] = String(L[v[0]]); [8, 10, 12].forEach(k => { v[k] = "9"; v[k + 1] = "2"; }); for (let k = 29; k < 32; k++) v[k] = String(L[v[0]]); }); };
-  for (const [name, s] of [["age 65", { dob: dob(65) }], ["age 72", { dob: dob(72) }], ["new lifter of 35", { dob: dob(35), exp: "start" }], ["adult of 30", { dob: dob(30) }]]) {
+  for (const [name, s] of [["age 65", { dob: dob(65) }], ["age 68", { dob: dob(68) }], ["new lifter of 35", { dob: dob(35), exp: "start" }], ["adult of 30", { dob: dob(30) }]]) {
     const h = await open({ now: "2027-01-13T09:00:00", hash: "#train", settings: { gymSkip: "2099-01-01", ...s }, mut, dsf: 2, token: true, ls: { "gl.gymAsk": "2027-01-13", "gl.gymH": { x: 1 } } });
     await h.ev(`(week = 5, day = "D3", curEx = 0, render())`); await h.page.waitForTimeout(700);
     const rt = await h.ev(`document.querySelector(".cg-rt")?.textContent || ""`), adult = name.startsWith("adult");

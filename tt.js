@@ -317,7 +317,7 @@ window.GN_TT = A => {
     pull: ["Strict pull-up", "r", 5, 0, 0, "bar", "", ""], kip: ["Kipping pull-up", "r", 8, 0, 0, "bar", "pull", ""], dl: ["Barbell deadlift", "r", 8, 1, 0, "bb", "", ""], pc: ["Power clean", "r", 3, 1, 0, "bb", "", "", 1]
   };
   // loads from the person's own lifting log: 40-60% of the best estimated max (4.4); none logged = a load for 15-20 reps
-  const e1Find = re => A.vrows().filter(y => re.test(y.plain) && A.loggedSets(y)).reduce((m, y) => Math.max(m, ...y.s.filter(z => z.reps !== "" && +z.reps <= 12).map(z => { const w = A.trueLoad(y, A.sLoad(y, z)); return w ? A.setE1(w, +z.reps, z.rir === "" ? null : A.effQ(+z.rir), A.e1Kind(y.plain)).e : 0; })), 0);
+  const e1Find = re => A.vrows().filter(y => re.test(y.plain) && A.loggedSets(y)).reduce((m, y) => Math.max(m, ...y.s.filter(z => z.reps !== "" && +z.reps >= A.e1Min() && +z.reps <= 12).map(z => { const w = A.trueLoad(y, A.sLoad(y, z)); return w ? A.setE1(w, +z.reps, z.rir === "" ? null : A.effQ(+z.rir), A.e1Kind(y.plain)).e : 0; })), 0);
   const LOAD_RE = { dbt: /thruster|front squat/i, gob: /goblet|squat/i, kbs: /swing|deadlift/i, dbr: /row/i, dbp: /overhead press|shoulder press|push press/i, dl: /deadlift/i, pc: /clean/i };
   const G = () => S().ttGrind || {};
   const grindSet = () => !!G().set;
