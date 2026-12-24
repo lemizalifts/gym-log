@@ -17,5 +17,11 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   ok(a.markW > 100 && !a.over, "the mark shows and the page does not scroll sideways");
   ok(!h.errs.length, "no page errors " + h.errs.join(" | "));
   await h.page.screenshot({ path: "/tmp/ob-first.png" });
-  await h.browser.close(); process.exit(fail ? 1 : 0);
+  await h.browser.close();
+  // The name on the first page reads in a chosen light theme too. Before: cream letters on the cream page.
+  for (const theme of ["light", "dark"]) { const h = await open({ ls: { "gl.onboarded": false }, settings: { theme, sheetMode: "own" } }); await h.page.waitForSelector("#onboard .wordmark", { timeout: 8000 });
+    const c = await h.page.evaluate(() => { const lum = e => { const m = e.match(/[\d.]+/g).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
+      const a = lum(getComputedStyle(document.querySelector("#onboard .wordmark")).color), b = lum(getComputedStyle(document.getElementById("onboard")).backgroundColor); return +((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(1); });
+    ok(c >= 4.5, `${theme} theme: the name on the first setup page can be read (${c})`); await h.browser.close(); }
+  process.exit(fail ? 1 : 0);
 })();

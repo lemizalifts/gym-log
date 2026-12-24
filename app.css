@@ -311,6 +311,7 @@ svg.chart polyline{stroke:var(--red)}
 .splash,.onboard{--bg:#0E0E0E;--card:#181818;--ink:#ECE8DF;--mut:#9D978C;--line:#3A3833;--soft:#232220;--shadow:#000;color:#ECE8DF}
 /* setup follows a chosen Light theme (Kyle 16 Dec: the light/dark choice in setup did nothing, setup was always dark) */
 :root[data-theme=light] .onboard{--bg:#F4F1EA;--card:#FFFFFF;--ink:#161513;--mut:#6E685E;--line:#D6D0C4;--soft:#ECE8DF;--shadow:#A39C90;--o-l2:#E6E1D7;--o-c2:#EFEBE3;--o-dim:#A8A196;--o-lead:#4A463F;color:#161513}
+:root[data-theme=light] .onboard .wordmark{color:var(--ink)}
 .splash{position:relative;max-width:420px;margin:0 auto;padding:18vh 22px 0}
 body:has(.splash){background:#0E0E0E}
 .splash h1,.onboard h1{font-size:44px;line-height:.95}
@@ -480,8 +481,6 @@ svg.heat text{font:700 11px "Space Mono",monospace;fill:var(--mut);letter-spacin
 .busyrow .btn{height:38px;font-size:14px;padding:0 12px}
 .modenote{font:700 11px/1 "Space Mono",monospace;color:var(--orange,#FF5A1F);text-transform:uppercase}
 .set .n{all:unset;cursor:pointer;font:700 20px "Barlow Condensed",sans-serif;color:var(--mut);display:flex;flex-direction:column;align-items:flex-start;line-height:1}
-.set .n small{font:700 11px "Space Mono",monospace;color:var(--pink,#FF2E7E)}
-.set .n small .pw{display:block;font-size:11px;letter-spacing:-.02em}
 .plates{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:10px;font-size:13px}
 .plates b{font:700 11px "Space Mono",monospace;text-transform:uppercase;letter-spacing:.06em;margin-right:4px}
 .pl{font-style:normal;font:700 13px/1 "Barlow Condensed",sans-serif;padding:6px 5px;border-radius:3px;background:var(--ink);color:var(--bg);min-width:26px;text-align:center}
@@ -1269,7 +1268,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .pq .sub{font-weight:400;font-size:12px}
 .chips.issT~.pq,.issT~.pq,.f>.pq:first-of-type{font-size:14px;font-weight:600;margin:10px 0 6px}
 .vpick{margin:8px 0 4px;font-size:14px}.vpick summary{cursor:pointer;color:var(--mut)}.vpick summary b{color:var(--ink)}.vpick .chips{margin-top:6px;flex-wrap:wrap}.vpick .sub{margin:6px 0 0;font-size:12px}
-.set .n .vtag{display:block;font-size:9px;line-height:1.1;letter-spacing:.02em;text-transform:uppercase;color:var(--orange,#FF5A1F)}
+.set>.vtag{grid-column:2/-1;font:700 12px/1 "Space Mono",monospace;color:var(--ink)}.set>.vtag:empty{display:none}
 .vsib{margin:6px 0 10px;flex-wrap:wrap}
 .gymq{margin:8px 0 2px;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--card);display:flex;flex-direction:column;gap:6px;font-size:14px}
 .gymq>span{color:var(--mut);font-size:13px}.gymq .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gymq .txt{flex:1;min-width:120px}.gymq .chips{flex-wrap:wrap}
@@ -2796,7 +2795,7 @@ html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>:is(.repw,.rir){displa
 /* Kyle 24 Dec 15:48: finished sets are one joined block. Load, RIR and extras stand together, the tick is small with a 44 px tap area */
 html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave){padding:0 16px 0 10px;margin:0 -16px 0 -10px;background:color-mix(in srgb,var(--grn) 15%,var(--card))}html:not(.dsk) .tc .sh+.set.saved{margin-top:6px}
 html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>.fsl{all:unset;grid-column:2/4;box-sizing:border-box;display:grid;grid-template-columns:minmax(88px,auto) auto minmax(0,1fr);align-items:center;gap:10px;min-height:44px;cursor:pointer;font:700 20px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
-.fsl>span{color:var(--mut)}.fsl>small{font:600 13px/1.15 Inter,sans-serif;white-space:normal}html:not(.dsk) .tc .fsl:focus-visible{outline:2px solid var(--ink)!important}html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>.n small{display:none}
+.fsl>span{color:var(--mut)}.fsl>small{font:600 13px/1.15 Inter,sans-serif;white-space:normal}html:not(.dsk) .tc .fsl:focus-visible{outline:2px solid var(--ink)!important}html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>.vtag{display:none}
 html:not(.dsk) .tc .set.saved:not(.sopen,.edited,.nosave)>.save:not(.arm){justify-self:end;width:44px;border:0;box-shadow:none;background:radial-gradient(circle,var(--grn) 12.5px,transparent 13.5px);font-size:14px}
 html:not(.dsk) .tc .mo-setab{display:flex;flex-wrap:wrap;gap:0 8px;margin:2px 0 0;padding:8px 0}
 html:not(.dsk) .tc .mo-setab .ic{position:absolute;inset:0;margin:auto;visibility:hidden}
