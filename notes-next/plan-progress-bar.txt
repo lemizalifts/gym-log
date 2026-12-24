@@ -1,1 +1,0 @@
-feature: On Plan and Progress the section banners are grey in place of black, the lines are thinner, and the week sits between two arrows in the top bar, as on Today.
