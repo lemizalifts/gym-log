@@ -25,11 +25,51 @@ const light = d => { d.daily.forEach(r => { if (r) r[8] = ""; }); const r = d.ta
   check("Lose fat + Build muscle, big burn: the deficit stops at 500 kcal (2.1)", n.maint > 3400 && Math.abs(n.maint - n.kcal - 500) <= 6, n);
   check("... and this body really had more than 500 kcal at 15%", n.cap === true && n.maint * 0.15 > 500, n);
   n = await plan({ goals: ["fitness"], activity: "hard" }, 80);
-  check("training counts at 75% (1.2): 3 x 60 min at 80 kg = 103 kcal a day", n.train === 103, n.train);
+  check("training counts at 75% (1.2): 3 x 60 min at 80 kg = 64 kcal a day", n.train === 64, n.train);
   n = await plan({ goals: ["fitness"], activity: "desk" }, 80);
-  check("3 sessions a week and a desk job: maintenance starts at 1.4 x resting burn (1.2)", Math.abs(n.maint - 1.4 * n.rmr) <= 2 && n.seed14, n);
+  check("a desk job and 3 sessions: only the real training time counts, no minimum of 1.4 x resting burn", Math.abs(n.maint - 1.25 * n.rmr - 64) <= 2, n);
   n = await plan({ goals: ["fitness"], activity: "desk", days: 2, planDays: 2, split: "own" }, 80);
-  check("2 sessions a week: no 1.4 start", !n.seed14 && n.maint < 1.4 * n.rmr, n);
+  check("2 sessions a week add less than 3", Math.abs(n.maint - 1.25 * n.rmr - 43) <= 2, n);
+  n = await plan({ goals: ["fatloss", "muscle"], exp: "3plus" }, 80);
+  check("Lose fat + Build muscle, trained: 10% under the first guess, with the protein of maintenance", n.adj === -0.1 && Math.abs(n.kcal - n.maint * 0.9) <= 6 && n.pPer === 2, n);
+  const kit = { kcal: 2350, burn: null, day: "2026-12-22" }; n = await plan({ goals: ["fatloss", "muscle"], kitchenPlan: kit, kcalAdj: -700 }, 80);
+  check("the number of Gym Nut Kitchen wins over the formula and an older own change", n.kcal === 2350 && n.kit, n);
+  n = await plan({ goals: ["muscle"], kitchenPlan: { kcal: 2350, goal: "recomp" } }, 80); check("... until the goal changes here: a surplus is not held at the old number", !n.kit && n.kcal > n.maint, n);
+  n = await plan({ goals: ["fatloss", "muscle"], kitchenPlan: { kcal: 1100 } }, 80); check("... but never under the lowest target", n.kcal >= n.floor && n.low, n);
+  n = await plan({ goals: ["muscle"], age: 15, kitchenPlan: { kcal: 1500 } }, 60); check("... and never under 18", !n.kit && n.kcal > n.maint, n);
+  const wk = await h.ev(`(() => { const d = isoDay(today0()); Object.assign(settings, { goals: ["fatloss"], age: 30, dob: "1996-06-01", maintWk: { from: d, to: d }, kitchenPlan: { kcal: 2350, burn: null, rest: 2600 } }); const a = nutriPlan(80).kcal; delete settings.kitchenPlan.rest; const b = nutriPlan(80); settings.kitchenPlan.burn = 2700; const c = nutriPlan(80).kcal; delete settings.maintWk; delete settings.kitchenPlan; return [a, b.kcal === Math.round(b.maint / 10) * 10 && b.kcal > 2350, c]; })()`);
+  // an older Kitchen sends no number for that week; the plan number is a deficit, and the text says maintenance
+  check("maintenance week with a Kitchen number: its number for that week, else its burn, else the maintenance worked out here", String(wk) === "2600,true,2700", wk);
+  const OLD = { hold: 2580, big: 3680, teen: 2528 };   // what the app before this change (1.295.0) gives for the same people
+  const old = await h.ev(`(() => { const keep = JSON.parse(JSON.stringify(settings)), P = o => { for (const k of ["kcalAdj", "adjV", "hold", "maintWk", "kitchenPlan"]) delete settings[k]; Object.assign(settings, { gender: "male", height: "180", age: 30, dob: "1996-06-01", exp: "3plus", days: 5, planDays: 5, mins: 80, activity: "desk", split: "own", goals: ["fatloss", "muscle"] }, o); return nutriPlan(80); };
+    const r = { hold: P({ hold: isoDay(today0()), kcalAdj: -200 }).kcal, big: P({ kcalAdj: 900 }).kcal, text: P({ kitchenPlan: { kcal: "2350", burn: null } }).kcal, none: P({}).kcal };
+    P({ kcalAdj: 900 }); nutriApply(); route = "me"; location.hash = "#me/targets"; render(); const b = document.querySelector("[data-act='cal+']"); r.tap = !!b; if (b) b.click(); r.after = nutriPlan(80).kcal;
+    r.teen = P({ age: 13, dob: "2013-06-01", height: "170", exp: "start", days: 3, planDays: 3, mins: 60, goals: ["fitness"] }) && nutriPlan(58).maint;
+    for (const k of Object.keys(settings)) delete settings[k]; Object.assign(settings, keep); return r; })()`);
+  check("Hold progress with an own change of -200 from before: the target does not move", old.hold === OLD.hold, old);
+  check("an own change of +900 from before: the target does not move, and + does not lower it", old.big === OLD.big && old.tap && old.after >= old.big, old);
+  check("a Kitchen number saved as text is not used", old.text === old.none, old);
+  check("under 18 the first guess stays as it was", old.teen === OLD.teen, old);
+  const prG = await h.ev(`(() => { const keep = [settings.goals, settings.exp], r = {}; for (const exp of ["start", "1to3", "3plus"]) { settings.exp = exp; r[exp] = [["fatloss"], ["fatloss", "muscle"], ["muscle"], ["fitness"]].map(g => { settings.goals = g; return nutriPlan(80).pPer; }).join(); } [settings.goals, settings.exp] = keep; return r; })()`);
+  check("a change of goal does not move the protein target", prG.start === "1.6,1.6,1.6,1.6" && prG["1to3"] === "1.8,1.8,1.8,1.8" && prG["3plus"] === "2,2,2,2", prG);
+  // never under 1,500 kcal: every sex, goal and size, an own change of -1,000, a low Kitchen number, and the sheet's own advice
+  const min = await h.ev(`(() => { const keep = JSON.parse(JSON.stringify(settings)), xs = []; for (const gender of ["male", "female", ""]) for (const goals of [["fatloss"], ["fatloss", "muscle"], ["fitness"], ["muscle"]]) for (const kg of [40, 48, 60]) for (const [age, dob] of [[15, "2011-06-01"], [30, "1996-06-01"], [80, "1946-06-01"]]) for (const x of [{}, { kcalAdj: -1000, adjV: 2 }, { kitchenPlan: { kcal: 1100, burn: null } }]) { for (const k of ["kcalAdj", "adjV", "kitchenPlan", "hold", "maintWk"]) delete settings[k]; Object.assign(settings, { gender, goals, age, dob, height: "150", activity: "desk", days: 1, planDays: 1, mins: 30, exp: "start" }, x); xs.push(nutriPlan(kg).kcal); }
+    delete settings.kitchenPlan; delete settings.kcalAdj; Object.assign(settings, { gender: "female", goals: ["fatloss"], age: 30, dob: "1996-06-01", height: "165" }); const r = D.targets[tgtRow("Calorie advice") - 1], c = D.targets[tgtRow("Calorie target, now") - 1], was = [r[1], c[1]], say = k => { nutriPlan(60); planHold = ""; r[1] = "Take away 150 kcal"; c[1] = String(k); return calAdvice(); }, adv = [say(1600), say(1650)]; r[1] = was[0]; c[1] = was[1];
+    for (const k of Object.keys(settings)) delete settings[k]; Object.assign(settings, keep); return { min: Math.min(...xs), adv }; })()`);
+  check("never a target under 1,500 kcal, for anyone", min.min === 1500, min);
+  check("the advice does not take a target under 1,500 kcal", /never suggests less than 1,500/.test(min.adv[0]) && min.adv[1] === "Take away 150 kcal", min);
+  const hp = await h.ev(`(() => { Object.assign(settings, { goals: ["fatloss", "muscle"], age: 30, dob: "1996-06-01", exp: "3plus", hold: isoDay(today0()), kitchenPlan: { kcal: 2350, burn: null, rest: 2600 } }); const a = nutriPlan(80); settings.hold = ""; const b = nutriPlan(80).kcal; delete settings.kitchenPlan; return [a.kcal, a.hp, b]; })()`);
+  check("Hold progress: the Kitchen's number without the deficit, then the plan again", hp.join() === "2600,true,2350", hp);
+  const tap = await h.ev(`(() => { Object.assign(settings, { goals: ["fatloss", "muscle"], age: 30, dob: "1996-06-01", kitchenPlan: { kcal: 2350, burn: null, day: "2026-12-22" } }); delete settings.kitchenLink; nutriApply(); route = "me"; location.hash = "#me/targets"; render(); document.querySelector('[data-act="cal+"]').click(); return [settings.kitchenLink, settings.kitchenPlan.kcal, num(tgt("Calorie target, now"))]; })()`);
+  check("+ changes the shared number, and the app says that it reads it", String(tap) === "1,2400,2400", tap);
+  const move = await h.ev(`(() => { delete settings.kitchenPlan; delete settings.adjV; Object.assign(settings, { goals: ["muscle"], height: "182", activity: "desk", days: 5, planDays: 5, split: "own", mins: 120, exp: "3plus", kcalAdj: -700 }); const n = nutriPlan(80), old = Math.round(Math.max(1.4 * n.rmr, 1.25 * n.rmr + 0.75 * 4 * 80 * 10 / 7) * 1.05 - 700); nutriApply(); const kept = settings.kcalAdj, was = nutriPlan().kcal; document.querySelector('[data-act="cal+"]').click(); return [old, n.kcal, kept, nutriPlan().kcal - was, settings.adjV]; })()`);
+  check("a target set with + and - before the new formula stays, and + adds 50 to it", Math.abs(move[0] - move[1]) <= 40 && move[2] === -700 && Math.abs(move[3] - 50) <= 10 && move[4] === 2, move);
+  // Me > Targets, "How it is worked out": maintenance, the goal's percent and the own change on the screen add up to the target
+  for (const [who, s] of [["changed with − before the new formula", { kcalAdj: -400 }], ["changed with − on the new formula", { kcalAdj: -200, adjV: 2 }], ["no own change", { kcalAdj: 0 }], ["own change in a maintenance week", { kcalAdj: -200, adjV: 2, goals: ["fatloss"], week: 1 }]]) {
+    const r = await h.ev(`(() => { const s = ${JSON.stringify(s)}, d = isoDay(today0()); delete settings.kitchenPlan; delete settings.adjV; Object.assign(settings, { goals: ["muscle"], height: "182", weight: "95", age: 30, dob: "1996-06-01", exp: "3plus", days: 4, planDays: 4, mins: 60, maintWk: s.week ? { from: d, to: d } : null }, s); delete settings.week; nutriApply(); route = "me"; location.hash = "#me/targets"; render(); const t = document.getElementById("view").textContent, n = nutriPlan(); settings.maintWk = null; return { t: t.slice(t.indexOf("maintenance about"), t.indexOf("Protein " + n.pPer)), kcal: n.kcal, floor: n.floor }; })()`);
+    const m = +/maintenance about (\d+)/.exec(r.t)?.[1], pct = /\(([+−])([\d.]+)%/.exec(r.t), own = /, ([+−-]?)(\d+) kcal (?:from your own changes|to keep)/.exec(r.t), sum = m * (1 + (pct ? (pct[1] === "+" ? 1 : -1) * pct[2] / 100 : 0)) + (own ? (own[1] === "+" ? 1 : -1) * own[2] : 0);
+    check("the sum on Me > Targets is the target: " + who, Math.abs(sum - r.kcal) <= 15 && r.kcal > r.floor + 10 && !!own === (who.startsWith("changed")), [Math.round(sum), r]);
+  }
   const pr = []; for (const kg of [80, 89, 95, 97.2, 97.3, 120, 160]) pr.push((await plan({ goals: ["fatloss"] }, kg)).prot);
   check("protein never falls as body weight rises (4.6)", pr.every((p, i) => !i || p >= pr[i - 1]), pr);
   n = await plan({ goals: ["muscle"], age: 15 }, 60);

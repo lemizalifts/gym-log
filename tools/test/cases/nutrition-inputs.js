@@ -117,7 +117,7 @@ const cacheDay = (h, c) => h.ev(`String((JSON.parse(localStorage.getItem("gl.cac
   }
   h = await open(who({ nutri: "" }, { hash: "#me/targets" })); await h.page.waitForTimeout(700);
   await h.page.evaluate(() => { for (let i = 0; i < 80; i++) document.querySelector('[data-act="cal-"]')?.click(); }); await h.page.waitForTimeout(1200);
-  check("T1 own calories: 80 taps of − stop at the lowest target, never 0 or less", +(await h.ev(`tgt("Calorie target, now")`)) >= 1200, await h.ev(`tgt("Calorie target, now")`)); await h.browser.close();
+  check("T1 own calories: 80 taps of − stop at the lowest target, never 0 or less", +(await h.ev(`tgt("Calorie target, now")`)) >= 1500, await h.ev(`tgt("Calorie target, now")`)); await h.browser.close();
 
   // setup takes the extreme bodies the app is tested with
   h = await open({ ls: { "gl.onboarded": false } }); await h.page.waitForTimeout(800);
