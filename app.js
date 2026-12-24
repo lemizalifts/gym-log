@@ -1768,7 +1768,12 @@ const F = {
     ["Check-out"], ["BE","Stress","1 = calm, 5 = high","scale",{min:1,max:5}], ["BF","Worst joint pain","0 = none, 10 = worst","scale",{min:0,max:10}], ["BK","Notes","","text"]
   ]
 };
-const SECS = [["morning","Morning","Weight, recovery, sleep, how you feel"],["training","Training","Session and wearable data"],["day","Food and day","Food, steps, strain, check-out"]];
+const SECS = [["morning","Morning"],["training","Training"],["day","Food and day"]];
+// the line under each part names only what this person sees there
+const SEC_SUB = { morning: [["Weight", "I"], ["Recovery", "T U V W X Y"], ["Sleep", "Z AA AB AC AD AF AG AH AI AJ AK AM"], ["How you feel", ""]],
+  training: [["How the session went", "H BA"], ["Wearable data", "AP AQ AR AS AT AU AV"], ["From your log", "BG BH"]], day: [["Food", "K L M N O P Q R S"], ["Strain", "AO AW AY"], ["Check-out", "BE BF BK"]] };
+const secSub = (k, cols) => { const known = SEC_SUB[k].flatMap(x => x[1].split(" ")), seen = SEC_SUB[k].filter(([, c]) => cols.some(x => c ? c.split(" ").includes(x) : !known.includes(x)));
+  return seen.filter((x, n) => !n || x[0] !== "From your log").map(([w], n) => { if (w === "Food" && cols.includes("L") && !["K", "M", "N"].some(x => cols.includes(x))) w = "Protein"; return n ? w.toLowerCase() : w; }).join(", "); };
 let tDay = null;  // Daily index (0-based) being edited
 const pending = {};  // col -> value waiting to save
 let pendTimer = null, pendDay = null;   // pendDay = the Daily index the waiting answers were typed for
@@ -1977,7 +1982,7 @@ function viewToday() {
   const skp = !!(pcode && skipped(p.week, pcode)), noTrain = (!pcode || skp) && !secCount(i, "training")[0] && !/^(I|D)\d/.test(dval(i, "G"));
   document.documentElement.classList.toggle("restday", noTrain && !(p && p.pre));   // D13: a rest day changes only the background (DR4 dots, DR5 wash); DR6 and DR8 dropped (Kyle 20 Dec)
   const hr = new Date().getHours(), openKey = !isToday || hr < 4 ? "" : hr < 11 ? "morning" : hr < 19 && !noTrain ? "training" : "day";
-  const sdone = !!(pcode && sessFinished(p.week, pcode)), parts = dayParts(i), allDone = parts.every(q => q[1]);
+  const sdone = !!(pcode && sessFinished(p.week, pcode)), parts = dayParts(i), allDone = allIn(parts);
   const rd = sdone ? { lvl: "done", text: allDone ? "You logged everything today." : "Your session is done. Eat protein and sleep." } : readiness(i, pcode, p?.week);
   const tl = !document.documentElement.classList.contains("dsk");   // TL14 (Kyle 18 Dec): the phone Today is a ring row and a timeline; the desktop page keeps its own grid
   const ilS = isToday && !sdone ? illState() : null;   // while ill or on a step back, that line replaces the readiness line
@@ -1999,12 +2004,12 @@ function viewToday() {
   if (!tl) planH += notes.card + notes.rows.map(([, k, t, d, href]) => `<a class="nudge n-${k}" href="${href}"><b>${esc(t)}</b><span>${esc(d)}</span><i aria-hidden="true">›</i></a>`).join("");
   if (isToday && wk) planH += rvFocusLine(+wk);
   if (isToday && noTrain) planH += pt("learn");   // AF203   // D37 RI10: the focus picked in the Sunday review
-  for (const [key, title, sub0] of SECS) {
+  for (const [key, title] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;
-    const sub = key === "morning" && calmMode() ? (hasWearable() ? "Recovery, sleep, how you feel" : "Sleep, how you feel") : key === "day" && calmMode() ? (hasWearable() ? "Protein, steps, check-out" : "Protein, check-out") : hasWearable() ? sub0 : key === "morning" ? "Weight, sleep, how you feel" : key === "training" ? "How the session went" : key === "day" ? "Food, check-out" : sub0;   // nothing to train before the first session or on a rest day
+    const cols = fieldsOf(key, i).filter(f => f.length > 1 && !hiddenF(f[0])).map(f => f[0]); if (!cols.length && !(key === "day" ? nightFood(i) : hasWearable())) continue;   // every box is off: no empty part
     const [n, tot] = secCount(i, key);
     if (tl && key === "morning" && hr >= 4 && !nightAuto.has(dayKey(i)) && sigOff(i) && !markOf(i).none) { nightAuto.add(dayKey(i)); secOpened.add(dayKey(i) + "|morning"); }
-    h = `<details class="sec" data-sec="${key}" ${(!tl && (key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (tl && secOpened.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2><div class="sub">${sub}</div></div><span class="tick ${n === tot ? "ok" : ""}">${n}/${tot}</span>${noteRows(key)}</summary><div class="secbody">`;
+    h = `<details class="sec" data-sec="${key}" ${(!tl && (key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (tl && secOpened.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2>${cols.length ? `<div class="sub">${secSub(key, cols)}</div>` : ""}</div><span class="tick ${tot && n === tot ? "ok" : ""}">${tot ? n + "/" + tot : ""}</span>${noteRows(key)}</summary><div class="secbody">`;
     // Kyle 18 Dec: a clear button where the numbers go. 19 Dec: only for a person who picked a wearable (Me › Wearable), never for "None" or no answer
     if (key !== "day" && hasWearable()) h += pasteSec === key && pasteOpen ? pasteCard(i) : pasteTile(key);
     let buf = [];
@@ -2138,11 +2143,12 @@ document.addEventListener("click", ev => {
 document.addEventListener("change", ev => { const s = ev.target.closest("[data-pastecol]"); if (!s || !pasteRows) return; pasteRows[+s.dataset.pastecol].col = s.value; const t = $("pastebox")?.value || ""; render(); if ($("pastebox")) $("pastebox").value = t; });
 /* the day's checklist: the session (if one is planned) plus each check-in section (training section only on a training day) */
 const CORE_F = ["I", "AC", "K", "L"];   // weight, sleep, calories, protein
+const allIn = ps => ps.length > 0 && ps.every(q => q[1]);   // nothing to log is not a finished day
 function dayParts(i) {
   const p = planFor(dateForIndex(i)), out = [];
   const on = p && p.code && !skipped(p.week, p.code); if (on) out.push(["Session", sessFinished(p.week, p.code)]);
-  if (settings.dayCore) { const fs = CORE_F.filter(c => !hiddenF(c)); out.push(["Core check-in", fs.every(c => dval(i, c) !== "" || skippedF(i, c))]); return out; }
-  for (const [k, title] of SECS) { if (k === "training" && !on) continue; const [n, t] = secCount(i, k); out.push([title, n === t]); }
+  if (settings.dayCore) { const fs = CORE_F.filter(c => !hiddenF(c)); fs.length && out.push(["Core check-in", fs.every(c => dval(i, c) !== "" || skippedF(i, c))]); return out; }
+  for (const [k, title] of SECS) { if (k === "training" && !on) continue; const [n, t] = secCount(i, k); if (t) out.push([title, n === t]); }
   return out;
 }
 /* confetti burst from an element; shapes come from the theme (--cf) */
@@ -2422,7 +2428,7 @@ async function saveCells() {
   for (const c of cols) { const el = document.querySelector(`.f[data-col="${c}"]`); if (el) { el.classList.remove("saving"); el.classList.add(ok ? "saved" : "bad"); } }
   if (ok) refreshDailyRow(i);
   updateSecTicks();
-  if (route === "today" && dayParts(i).every(q => q[1]) && !document.querySelector(".plancard.alldone")) render();
+  if (route === "today" && allIn(dayParts(i)) && !document.querySelector(".plancard.alldone")) render();
 }
 async function refreshDailyRow(i) {
   try {
@@ -2440,7 +2446,7 @@ async function refreshDailyRow(i) {
 function updateSecTicks() {
   if (route !== "today") return; document.querySelector("#view .nwt")?.classList.toggle("has", dval(tDay, "I") !== "");   // a check-in answer can save after the person has gone to another page (the Me page also has details.sec)
   document.querySelectorAll(".tline > .tnode").forEach(nd => { const k = nd.dataset.node; if (k === "session") return; const [n, t] = secCount(tDay, k); nd.classList.toggle("done", t > 0 && n === t); });
-  document.querySelectorAll("details.sec[data-sec]").forEach(d => { const [n, t] = secCount(tDay, d.dataset.sec); const tk = d.querySelector(".tick"), was = tk.classList.contains("ok"); tk.textContent = n + "/" + t; tk.classList.toggle("ok", n === t); if (!was && n === t && t > 0) secFold(d); });
+  document.querySelectorAll("details.sec[data-sec]").forEach(d => { const [n, t] = secCount(tDay, d.dataset.sec); const tk = d.querySelector(".tick"), was = tk.classList.contains("ok"); tk.textContent = t ? n + "/" + t : ""; tk.classList.toggle("ok", t > 0 && n === t); if (!was && n === t && t > 0) secFold(d); });
 }
 /* D2: when the last field of an open check-in section is filled, the section folds shut and its tick is stamped, so the
    rest of the day moves up. It stays shut on this day until the person opens it again. */
@@ -5190,7 +5196,9 @@ function rvMission(f) {
     "Weigh in every morning": ["Scale Scout", "Weigh yourself on 4 mornings or more this week.", "scale", "#FF5A1F"] })[f] || [f, "", "flag", "#6E685E"];
 }
 const rvCounts = f => !/^mf:/.test(f) || ["fibre", "cardio", "hiit", "edge", "volume", "levelup"].includes(f.slice(3));   // #454: the picker says which missions the app cannot count
-const rvShow = f => !!f && !(/^mf:/.test(f) && !rvOk(f.slice(3))) && !(f === "Weigh in every morning" && calmMode());   // calm mode hides a weigh-in mission picked before it was on
+const rvNeed = f => /^Protein(:| every)/.test(f) ? ["L"] : ({ "Weigh in every morning": ["I"], "Sleep 7 hours or more": ["AC"], "mf:fibre": ["O"], "mf:caffeine": ["Q", "R"] })[f] || [];   // the boxes a mission reads
+const rvOff = f => rvNeed(f).some(hiddenF) && !(/^Sleep/.test(f) && !hiddenF("Z") && !hiddenF("AA"));   // bedtime and wake time also give the hours
+const rvShow = f => !!f && !(/^mf:/.test(f) && !rvOk(f.slice(3))) && !(f === "Weigh in every morning" && calmMode()) && !rvOff(f);   // a mission picked before calm mode, or before its box was turned off, is not shown
 const rvFocusLine = wk => { const f = (settings.rvFocus || {})[wk]; if (!rvShow(f)) return ""; const [n, t, ic, c] = rvMission(f), p = rvMissionNow(f, wk); return `<section class="card rvfocus" style="--mc:${c}">${rvmIcon(ic)}<div><span>Mission this week</span><b>${esc(n)}</b>${t ? `<small>${esc(t)}</small>` : ""}${p ? `<small>${esc(p)}</small>` : ""}</div></section>`; };
 // #314: how far the week's mission is, from the data the app has; the week after, done or missed
 function rvMissionNow(f, wk) {
@@ -5221,8 +5229,7 @@ document.addEventListener("click", ev => {
   const m = ev.target.closest("[data-rimiss]"), f = ev.target.closest("[data-rifoc]"), wb = ev.target.closest("[data-riwk]");
   if (m) { const o = settings.rvMiss = Object.assign({}, settings.rvMiss), k = m.dataset.rimiss; if (o[k] === m.dataset.v) delete o[k]; else o[k] = m.dataset.v; saveSettings(); render(); }
   else if (f) { const o = settings.rvFocus = Object.assign({}, settings.rvFocus), k = f.dataset.rifoc; if (o[k] === f.dataset.v) delete o[k]; else { o[k] = f.dataset.v;
-      const need = { "mf:fibre": ["O"], "mf:caffeine": ["Q", "R"] }[f.dataset.v];   // NX4 C: a mission turns on the boxes it reads
-      if (need) settings.hideF = (settings.hideF || []).filter(c => !need.includes(c)); }
+      if (rvOff(f.dataset.v)) { const need = rvNeed(f.dataset.v); settings.hideF = (settings.hideF || []).filter(c => !need.includes(c)); } }   // NX4 C: a mission turns on the boxes it reads
     saveSettings(); render(); }
   else if (wb) { pWeek = +wb.dataset.riwk; render(); scrollTo(0, 0); }
 });
@@ -10900,7 +10907,7 @@ const ttWait = () => `<section class="card"><p class="sub">${ttFail ? "This scre
 /* Batch 6 (AF6, AF11, AF17, AF52, AF57, AF106, AF108, AF154, AF160, AF165, AF172, AF177, AF184, AF185, AF189) lives in
    extras.js, loaded the first time Train or Me opens (or at once when one of its switches is on). */
 function exLoad() { return exLoad.p || (exLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "extras.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_EX_V)) { exLoad.p = null; s.remove(); return res(); } try { exApi = window.GN_EX({ $, esc, num, quickMsg, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, planFor, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, restAlert: () => restLive() || (route !== "train" && tRow && tAl && tAl.sig === restSig() ? { title: tAl.title, body: tAl.body } : null), G: () => ({ rows, D, week, day, route, hrows }) }); render(); } catch (e) { console.error(e); } res(); };
+  s.onload = () => { if (lazyStale(window.GN_EX_V)) { exLoad.p = null; s.remove(); return res(); } try { exApi = window.GN_EX({ $, esc, num, quickMsg, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, planFor, rowGym, gymBy, gyms, tapeRows, tMean, u18, calmMode, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, restAlert: () => restLive() || (route !== "train" && tRow && tAl && tAl.sig === restSig() ? { title: tAl.title, body: tAl.body } : null), G: () => ({ rows, D, week, day, route, hrows }) }); render(); } catch (e) { console.error(e); } res(); };
   s.onerror = () => { s.remove(); setTimeout(() => exLoad.p = null, 1e4); res(); }; document.head.append(s); })); }
 const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p || (ttLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "tt.js?v=" + (CFG.version || "");
   s.onload = () => { if (lazyStale(window.GN_TT_V)) { ttLoad.p = null; ttFail = Date.now(); s.remove(); return res(); } try { ttApi = window.GN_TT({ u18, noFail, e1Min, $, esc, num, tMin, settings, dayMs, today0, isoDay, fmtDate, saveSettings, render, D: () => D, planFor, dayRows, legLift, loggedSets, LEG_HEAVY, CARDIO_HEAD, STYLE_ICON,
