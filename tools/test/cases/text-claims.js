@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const { check } = require('../lib.js');
 const R = path.join(__dirname, '../../..'), rd = f => fs.readFileSync(path.join(R, f), 'utf8');
-const app = rd('app.js') + rd('setup.js'), evb = JSON.parse(rd('evb.json')), exev = JSON.parse(rd('exev.json')).r;
+const app = rd('app.js') + rd('setup.js') + rd('plan.js') + rd('cardio.js'), evb = JSON.parse(rd('evb.json')), exev = JSON.parse(rd('exev.json')).r;
 
 const grade = k => (app.match(new RegExp(`"${k.replace('.', '\\.')}": \\["[^"]+", "([A-D](?:-[A-D])?)"\\]`)) || [])[1];
 // grades as in the Hypertrophy Encyclopedia 2026.3: 1.3 A (failure vs not) / B (dose-response), 2.4 B / C (regional)

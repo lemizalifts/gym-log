@@ -1,9 +1,9 @@
 // Network first for the app files (so updates show at once), cache as the fallback when offline.
-const CACHE = "gymnut-v395";
+const CACHE = "gymnut-v398";
 const SHELL = ["./", "./index.html", "./app.css", "./desktop.css", "./app.js", "./body.js", "./exercises.js", "./standards.js", "./rules.js", "./comp.js", "./gem.js", "./pfx.js", "./facts.js", "./obpc.js", "./prog.js", "./tt.js", "./fr.js", "./config.js", "./patch-notes.json", "./guides.json", "./evb.json", "./icons/body-type.svg", "./manifest.webmanifest",
   "./icons/apple-touch-icon.png", "./icons/favicon-32.png", "./icons/mark.svg", "./icons/body-solid.svg", "./icons/lockup.svg", "./icons/icon-192.png", "./fonts/barlow-condensed-latin-600-normal.woff2",
   "./fonts/barlow-condensed-latin-700-normal.woff2", "./fonts/inter-latin-400-normal.woff2",
-  "./fonts/inter-latin-500-normal.woff2", "./fonts/inter-latin-600-normal.woff2", "./fonts/dela-gothic-one-latin-400-normal.woff2", "./fonts/space-mono-latin-700-normal.woff2", "./vendor/fflate.min.js", "./import.js", "./setup.js", "./recap.js", "./sess.js", "./coach-gym.js", "./plan-tools.js", "./extras.js", "./cardio-tools.js"];
+  "./fonts/inter-latin-500-normal.woff2", "./fonts/inter-latin-600-normal.woff2", "./fonts/dela-gothic-one-latin-400-normal.woff2", "./fonts/space-mono-latin-700-normal.woff2", "./vendor/fflate.min.js", "./import.js", "./setup.js", "./recap.js", "./sess.js", "./coach-gym.js", "./plan-tools.js", "./extras.js", "./cardio-tools.js", "./plan.js", "./cardio.js"];
 // install checks each file like a normal fetch (ours, below): a new version installed on a Wi-Fi login page fails and the
 // working version stays, instead of a copy made of login pages.
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => fetch(new Request(u, { cache: "reload" }))
