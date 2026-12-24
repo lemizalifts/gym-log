@@ -1,0 +1,27 @@
+// US23 (Kyle 24 Dec): Progress > Body on the phone: the weight chart first, a tape band, a food and recovery grid, one line per card; the PC keeps its cards.
+const { open, check } = require('../lib.js');
+const mut = D => { D.daily.forEach((r, i) => { if (i < 27) { while (r.length < 60) r.push(''); r[8] = (84.2 - i * 0.08 + (i % 3) * 0.2).toFixed(1); r[9] = (84.2 - i * 0.08).toFixed(2); r[10] = String(2000 + (i * 137) % 500); r[11] = String(140 + (i * 53) % 50); r[20] = String(56 + (i * 31) % 20); r[28] = String(6 + ((i * 7) % 25) / 10); } });
+  D.tape.forEach(v => { if (+v[0] <= 4) v[3] = (40 + v[2].length + +v[0] / 4).toFixed(1); }); };
+const fill = 'for (let w = 1; w <= 4; w++) { D.review[w] = D.review[w] || []; for (let k = 0; k < 19; k++) D.review[w][24 + k] = String(4 + w); D.review[w][10] = String(60 + w); D.review[w][RV.kcal] = String(2300 + w); D.review[w][RV.steps] = String(8100 + w); } render()';
+const names = P => P.evaluate(() => [...document.querySelectorAll('#view h2')].map(e => e.textContent).filter(t => t !== 'All measurements').map(t => ({ 'Recovery and food': 'Food and recovery' })[t] || t).sort());
+const nums = P => P.evaluate(() => [...document.querySelectorAll('#view svg.chart')].map(s => s.getAttribute('aria-label')).sort().concat([...document.querySelectorAll('.tapec table tr')].map(r => r.textContent)));
+(async () => { let h = await open({ now: '2027-01-06T09:00:00', hash: '#progress/body', token: true, mut, settings: { goals: ['mobility', 'muscle'] } }), P = h.page;
+  await P.setViewportSize({ width: 390, height: 844 }); await P.waitForTimeout(900); await h.ev(fill); await P.waitForTimeout(500);
+  const phone = await names(P), pn = await nums(P);
+  check('order: weight chart, tape, food and recovery, then lines', await P.evaluate(() => { const v = [...document.querySelector('#view').children]; return v[0].matches('.bowt') && v[1].matches('.tapec') && v[2].matches('.bosec') && v.slice(3).every(e => e.matches('.stln')); }), await P.evaluate(() => [...document.querySelector('#view').children].map(e => e.className)));
+  const want = await h.ev('[rv(pWeek, RV.kcal), rv(pWeek - 1, RV.kcal), rv(pWeek, RV.steps)]');
+  const cell = n => P.evaluate(n => { const d = [...document.querySelectorAll('.bogrid > div')].find(d => d.querySelector('span').textContent === n); return [d.querySelector('b').textContent, d.querySelector('small').textContent]; }, n);
+  check('the grid shows this week and last week', (await cell('Calories'))[0] === want[0] && (await cell('Calories'))[1].endsWith(want[1]) && (await cell('Steps'))[0] === want[2], [await cell('Calories'), want]);
+  const hd = () => P.evaluate(() => document.querySelector('.bosec:not(.tapec) .bobar span').textContent), n0 = +(await h.ev('pWeek')), h0 = await hd(); await h.ev('(pWeek--, render(), 1)'); await P.waitForTimeout(200);
+  check('an earlier week shows its number, not This week', h0 === 'This week' && await hd() === 'Week ' + (n0 - 1), [h0, await hd()]); await h.ev('(pWeek++, render(), 1)'); await P.waitForTimeout(200);
+  check('the weight target stays in sight', await P.evaluate(() => /Target (gain|loss) from week 3/.test(document.querySelector('.bowt').innerText)));
+  await P.click('.bohow summary'); await P.waitForTimeout(100); check('the chart text opens', await P.evaluate(() => /Dots = morning weigh-ins/.test(document.querySelector('.bowt').innerText)));
+  await P.click('[data-plo="Weigh-in calendar"] summary'); await P.waitForTimeout(100); await h.ev('(render(), 1)'); check('an opened line stays open after a redraw', await P.evaluate(() => document.querySelector('[data-plo="Weigh-in calendar"]').open && document.querySelector('.dycal').getBoundingClientRect().height > 50));
+  await P.click('[data-act=tape]'); await P.waitForTimeout(400); check('Measure opens the tape sheet', await P.evaluate(() => document.getElementById('tapesheet').classList.contains('on'))); await P.click('[data-act=tapeclose]'); await P.waitForTimeout(400);
+  for (const w of [320, 390]) { await P.setViewportSize({ width: w, height: 700 }); await P.waitForTimeout(300); check(w + ' px: nothing too wide or cut', await P.evaluate(() => document.documentElement.scrollWidth <= innerWidth && ![...document.querySelectorAll('.bogrid *,.bonow *,.bobar *')].some(e => e.getBoundingClientRect().right > innerWidth + .5))); }
+  await P.setViewportSize({ width: 1440, height: 900 }); await P.waitForTimeout(800);
+  const pc = await names(P), qn = await nums(P); check('PC keeps its cards, and the phone holds each of them with the same charts and tape numbers', pc.join() === phone.join() && qn.join() === pn.join() && !(await P.evaluate(() => document.querySelector('.stl,.bobar'))), { pc, phone });
+  check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
+  h = await open({ now: '2027-01-06T09:00:00', hash: '#progress/body', token: true, mut, settings: { calm: true } }); await h.page.setViewportSize({ width: 390, height: 844 }); await h.page.waitForTimeout(1200);
+  const c = await h.page.evaluate(() => ({ t: document.querySelector('#view').textContent, c: document.querySelector('#view').children[0].className }));
+  check('Hide weight and calories: no weight, no tape, no calories', !/Body weight|Measurements|Calories|7-day average/.test(c.t) && /bosec/.test(c.c), c.t.slice(0, 200)); check('no errors (calm)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close(); })();
