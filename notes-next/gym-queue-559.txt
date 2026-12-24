@@ -1,0 +1,1 @@
+A new gym or setting is saved again on the next load when Google refuses to add its sheet tab, and no longer blocks later saves.
