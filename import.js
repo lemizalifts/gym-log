@@ -1,7 +1,7 @@
 /* Gym Nut: code that the first screen does not need, moved out of app.js by tools/split/move.js (app split plan).
    app.js loads this file on first use (impApi) and passes its own names in one object: constants and functions as they are,
    and app.js `let` values as getters, so a value app.js changes later is read fresh. */
-window.GN_IMPORT_V = "1.305.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_IMPORT_V = "1.305.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_IMPORT = G_ => {
 "use strict";
 const { $, CFG, D0, DAYI, F, HEAD_ROWS, MON, REPS, SCI, SS, WDAYS, api, colName, dateForIndex, dayOff, dval, enqueue, errSay, esc, formFeedback, getRanges, guessGroup, isoOf, kgOf, layoutRead, libMatch, loggedSets, ls, nice, num, parseCSV, planFromTabs, qClear, refresh, render, sLoad, saveSettings, schedOf, settings, sheetsCall, signOutAll, stripTags, textSafe, today0 } = G_;
