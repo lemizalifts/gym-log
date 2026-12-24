@@ -1,0 +1,164 @@
+# Claude builds one owed item a run on the API credits (Kyle 23 Dec). Queue = open issues with the label "build" that
+# lemizalifts wrote, oldest first. The item is the issue's title and text; comments are never read.
+#   build  Claude (Opus 5.5) works on a copy of main with a read-only token. Its changes leave as a patch, with a table
+#          of the changed tests before and with the change (run without AI).
+#   push   runs none of Claude's files: puts the patch on a new branch claude/build-<issue> and comments on the issue.
+# No job here opens or merges a pull request, sets a label "verified" or pushes to main. A thread opens the pull request
+# in its queue slot (tests do not start on one that GitHub's own token opens), and a checker grades it.
+# Brakes: one build at a time, nothing new while 4 builds wait for a merge, $8 a run, $16 a day,
+# $58 in all.
+# An issue line "Port-branch: claude/<name>" puts that branch's change on today's main first; Claude repairs the clashes.
+name: Claude build
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # another label must not push a waiting build out of the line
+  group: claude-build${{ github.event_name == 'pull_request' && github.event.label.name != 'run-build' && format('-skip-{0}', github.run_id) || '' }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || (github.event.label.name == 'run-build' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions: { contents: read, issues: read, pull-requests: read, id-token: write }
+    outputs:
+      n: ${{ steps.pick.outputs.n }}
+      base: ${{ steps.pick.outputs.base }}
+      line: ${{ steps.c.outputs.line }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { ref: main, fetch-depth: 0, persist-credentials: false }
+      - name: Next item
+        id: pick
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        run: |
+          set -euo pipefail
+          gh api "repos/$R/git/matching-refs/heads/claude/build-" --jq '.[].ref | sub("refs/heads/"; "") | select(test("^claude/build-[0-9]+$"))' > /tmp/branches.txt
+          pr() { gh api "repos/$R/pulls?state=all&head=${R%/*}:$1" --jq '.[0] | select(.) | [.head.ref, .state] | @tsv'; }
+          while read -r b; do pr "$b"; done < /tmp/branches.txt > /tmp/prs.tsv
+          open=$(grep -cE '^claude/build-[0-9]+[[:space:]]open$' /tmp/prs.tsv || true)
+          new=$(cut -f1 /tmp/prs.tsv | grep -vxFf - /tmp/branches.txt | wc -l || true)
+          if [ $((open + new)) -ge 4 ]; then echo "$((open + new)) builds wait for a merge. Nothing new starts." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          gh api "repos/$R/issues?state=open&labels=build&creator=lemizalifts&sort=created&direction=asc&per_page=100" \
+            --jq '.[] | select(.pull_request | not) | select(.user.login == "lemizalifts") | .number' | sort -n > /tmp/queue.txt
+          n=""; for i in $(cat /tmp/queue.txt); do
+            grep -qx "claude/build-$i" /tmp/branches.txt || [ -n "$(pr "claude/build-$i")" ] || { n=$i; break; }; done
+          [ -n "$n" ] || { echo "The build queue is empty." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
+          gh api "repos/$R/issues/$n" --jq '"# " + .title + "\n\n" + (.body // "")' > /tmp/item.md
+          echo "Item: issue #$n" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "n=$n" >> "$GITHUB_OUTPUT"; echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          p=$(tr -d '\r' < /tmp/item.md | sed -nE 's/^Port-branch: (claude\/[a-z0-9-]+)$/\1/p' | head -1)
+          if [ -n "$p" ]; then
+            git fetch -q origin "refs/heads/$p"
+            git diff --binary "$(git merge-base HEAD FETCH_HEAD)" FETCH_HEAD -- . ':(exclude).github' ':(exclude)notes-next' > /tmp/port.diff
+            git apply --3way /tmp/port.diff > /tmp/port.log 2>&1 || true
+            git reset -q
+          fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.pick.outputs.n != ''
+        with: { node-version: 22 }
+      - uses: ./.github/actions/browser
+        if: steps.pick.outputs.n != ''
+        with:
+          packages: playwright@1.63.0 axe-core@4.14.1 esbuild@0.24.0
+      - id: c
+        if: steps.pick.outputs.n != ''
+        uses: ./.github/actions/claude
+        with:
+          job: build
+          model: claude-opus-5-5
+          budget_usd: "8"
+          day_cap_usd: "16"
+          month_cap_usd: "58"
+          max_turns: "200"
+          minutes: "95"
+          tools: "Read,Glob,Grep,Write,Edit,Bash(node:*),Bash(ls:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*)"
+          prompt: |
+            Read .github/claude/nightly-brief.md (the app and its rules; its filing part does not apply), then
+            CONTRIBUTING.md. Build the one item in /tmp/item.md in this checkout of main. It is all you build.
+            If /tmp/port.diff exists, the item was built on an older main: that change is already put on today's main
+            here, and /tmp/port.log names the files that clash (look for "<<<<<<<" and for *.rej). Read both sides of
+            each clash, keep what main has gained since, and check the parts that joined with no clash too.
+            1. Read the code and the tests around the item first. If main already does it, change nothing.
+            2. Write or keep a test in tools/test/cases/ that fails on main and passes with your change. Run it on the
+               code before you change the app, to see it fail.
+            3. Make the smallest change that does the item. Look for every other place that calls what you change.
+            4. Run the new test 3 times, then every test in tools/test/cases/ that touches the same code
+               (node tools/test/all.js <name> <name>). Try the change with no signal, and with a fast double tap.
+            Never: loosen, skip or delete a test; change the columns, tabs or stored values of the Google Sheet, or how a
+            screen looks, when the item does not ask for it; touch .github/; edit version lines in config.js, index.html or
+            sw.js; edit tools/test/README.md. An app change needs notes-next/claude-build-${{ steps.pick.outputs.n }}.txt
+            with one plain sentence for users.
+            Leave the changes in the working tree, do not commit. Write /tmp/pr.md: line 1 = the title, starting "fix:" or
+            "feat:"; then at most 12 short lines: what a user sees now, which test proves it, what you could not check,
+            and one line each: "Look change: yes/no", "Sheet or saved data change: yes/no". If you could not finish, or
+            main already does it, line 1 is "NO FIX" and the rest says why.
+            Shell rules (anything else is refused): one command per call, no cd, no &&, no pipes, no timeout.
+      - name: Patch, and its tests before and with the change
+        if: always() && steps.c.outputs.line != ''
+        env: { BASE: "${{ steps.pick.outputs.base }}" }
+        run: |
+          mkdir -p /tmp/handoff; [ -s /tmp/pr.md ] || printf 'NO FIX\n\nClaude stopped before it wrote a result.\n' > /tmp/pr.md
+          cp /tmp/pr.md /tmp/handoff/
+          g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"; }
+          find . -path ./node_modules -prune -o \( -name '*.rej' -o -name '*.orig' \) -type f -exec rm -f {} +
+          g add -A && g diff --cached --no-renames --binary "$BASE" > /tmp/handoff/fix.patch
+          g diff --cached --no-renames --name-only --diff-filter=AM "$BASE" -- tools/test/cases | grep '\.js$' > /tmp/cases.txt || true
+          rm -rf /tmp/before; cp -a . /tmp/before
+          (cd /tmp/before && g checkout -q "$BASE" -- . ':(exclude)tools/test'
+           g diff --cached --no-renames --name-only --diff-filter=A -z "$BASE" -- . ':(exclude)tools/test' | xargs -0r rm -f --)
+          t() { (cd "$1" && env -i PATH="$PATH" HOME="$HOME" CI=true timeout 300 node "tools/test/cases/$2" > /dev/null 2>&1) && echo pass || echo fail; }
+          { echo "| Test | main | with the change |"; echo "|---|---|---|"
+            while read -r f; do f=$(basename "$f"); echo "| $f | $(t /tmp/before "$f") | $(t "$PWD" "$f") |"; done < /tmp/cases.txt; } > /tmp/handoff/proof.md
+          cat /tmp/handoff/proof.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always() && steps.c.outputs.line != ''
+        with: { name: build, path: /tmp/handoff, if-no-files-found: ignore, retention-days: 30 }
+
+  push:
+    needs: build
+    # a run that cost nothing never reached Claude (an outage): the item stays in the queue
+    if: always() && needs.build.outputs.line != '' && !contains(needs.build.outputs.line, ',0.0000,')
+    runs-on: ubuntu-latest
+    permissions: { contents: write, issues: write }
+    env: { N: "${{ needs.build.outputs.n }}", GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { ref: "${{ needs.build.outputs.base }}" }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: build, path: /tmp/handoff }
+      - env: { RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" }
+        run: |
+          set -euo pipefail
+          # grep -c, not -q: -q stops early, git gets SIGPIPE, and pipefail turns a hit into a miss
+          d() { git -c core.quotePath=false diff --cached --no-renames "$@"; }
+          cd "$GITHUB_WORKSPACE"; h=/tmp/handoff; b="claude/build-$N"; why=""
+          title=$(head -1 "$h/pr.md" | tr -d '\r' | cut -c1-120)
+          if grep -q 'NO FIX' <<< "$title" || [ ! -s "$h/fix.patch" ]; then why="Claude found no change that it trusts."
+          elif ! git apply --index "$h/fix.patch"; then why="The patch does not apply."
+          elif d --name-only | grep -cE '^(\.github/|\.claude/|tools/test/README\.md$)|\.(rej|orig)$' > /dev/null; then why="The change touches files that this job may not change."
+          elif d --diff-filter=D --name-only | grep -c '^tools/test/' > /dev/null; then why="The change deletes a test."
+          elif d | grep -cE '^\+(<<<<<<<|>>>>>>>)' > /dev/null; then why="The change still holds a merge clash."
+          else
+            git config user.name "claude[bot]"; git config user.email "41898282+claude[bot]@users.noreply.github.com"
+            git checkout -q -b "$b"; git commit -q -m "$title" -m "Fixes #$N"; git push -q origin "HEAD:refs/heads/$b"
+          fi
+          { if [ -n "$why" ]; then echo "**No branch.** $why"; else echo "**Ready on branch \`$b\`.** A pull request is opened in its queue slot."; fi
+            echo; head -c 6000 "$h/pr.md"; printf '\n\n'; cat "$h/proof.md"
+            printf '\n[Run](%s)\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n' "$RUN_URL"; } > /tmp/body.md
+          gh api "repos/$R/issues/$N/comments" -F body=@/tmp/body.md --jq .html_url
+          # off the queue, so the next run takes the next item; put the label "build" back to try again
+          [ -z "$why" ] || gh api -X DELETE "repos/$R/issues/$N/labels/build" > /dev/null
+
+  spend:
+    needs: build
+    if: always() && needs.build.outputs.line != ''
+    permissions: { contents: write }
+    uses: ./.github/workflows/spend-record.yml
+    with: { lines: "${{ needs.build.outputs.line }}" }
