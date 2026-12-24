@@ -47,10 +47,11 @@ self.addEventListener("fetch", e => {
 // AF6 (extras.js): the app sends the rest timer's end time when it goes into the background and {at: 0} when it is back.
 // The worker shows "Rest over" and the next set at that time unless it was called off. A browser may stop an idle worker after a few
 // minutes, so a very long rest can end with no alert; the timer on Train still shows it.
+// An iPhone stops the worker with the app and lets the timer run on when the app opens: an alert over 10 s late is not shown.
 let restT = 0, restDone = null;
 self.addEventListener("message", e => { const d = e.data || {}; if (d.t !== "rest") return; clearTimeout(restT); if (restDone) { restDone(); restDone = null; }
   const ms = d.at - Date.now(); if (!d.at || !(ms > 0) || ms > 15 * 60000) return;
-  e.waitUntil(new Promise(done => { restDone = done; restT = setTimeout(() => { restDone = null; self.registration.showNotification(String(d.title || "Rest over"), { body: String(d.body || "Time for your next set."), tag: "gn-rest", renotify: true, icon: "icons/icon-192.png", vibrate: [200, 100, 200] }).then(done, done); }, ms); }));
+  e.waitUntil(new Promise(done => { restDone = done; restT = setTimeout(() => { restDone = null; if (Date.now() - d.at > 10000) return done(); self.registration.showNotification(String(d.title || "Rest over"), { body: String(d.body || "Time for your next set."), tag: "gn-rest", renotify: true, icon: "icons/icon-192.png", vibrate: [200, 100, 200] }).then(done, done); }, ms); }));
 });
 self.addEventListener("notificationclick", e => { e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => cs.length ? cs[0].focus() : self.clients.openWindow("./#train"))); });
