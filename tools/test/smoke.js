@@ -4,6 +4,7 @@ const { open, check, logSet } = require("./lib.js");
   const h = await open({ now: "2026-12-14T09:00:00", token: true });
   for (const r of ["today", "train", "progress", "progress/strength", "progress/body", "plan", "plan/program", "plan/machines", "plan/cardio", "plan/build", "me"]) {
     await h.page.evaluate(x => { location.hash = "#" + x; }, r); await h.page.waitForTimeout(250);
+    await h.page.waitForFunction(() => document.querySelector("#view").innerText.length > 40, null, { timeout: 8000 }).catch(() => {});   // plan.js and cardio.js load on first use
     check("page " + r, (await h.page.locator("#view").innerText()).length > 40);
   }
   check("plan rows read", (await h.ev("rows.length")) > 300, await h.ev("rows.length"));
