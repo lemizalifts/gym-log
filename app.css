@@ -13,11 +13,11 @@
 /* Without the black-translucent tag iOS starts the page below the clock (safe area 0, no blur). It reads that tag only when the icon is added, so an older icon still runs under the clock: safe area 47 or more, blur, gap. The safe area tells them apart: --below is 1px or 0. */
 @property --below{syntax:"<length>";inherits:true;initial-value:0px}
 html.ioshome{--below:max(0px,calc(1px - env(safe-area-inset-top)*99));--blurpad:min(var(--topgap,28px),calc(env(safe-area-inset-top)*99))}
-/* Page below the clock: the title is on the same pixel as in the Kitchen app (cap top 15.3px below the page top) */
+/* Page below the clock: the title is as high as in the Kitchen app, to half a pixel */
 html.ioshome:not(.exone) #top{--tl:-1;padding-top:calc(10px + env(safe-area-inset-top) + var(--blurpad) + var(--below)*var(--tl))}
 html.ioshome:not(.exone) #top:has(.tbar){--tl:5;padding-top:calc(6px + env(safe-area-inset-top) + var(--blurpad) + var(--below)*var(--tl))}html.ioshome #top:has(.seg [href^="#progress/"]){--tl:4}html.ioshome #top:has(.trtop){--tl:0}html.ioshome.mepg #top{--tl:1}
 /* iOS gives the strip behind the clock the colour of the box 4px below the page top, so a coloured line along the top of the header would colour the whole strip. One-hand mode (header at the bottom) gets a strip of its own. */
-html.ioshome.exone:not(.dsk) body::after{content:"";position:fixed;z-index:4;top:0;left:0;right:0;height:calc(var(--below)*12);background:var(--bg);pointer-events:none}
+html.ioshome.exone:not(.dsk) body::after{content:"";position:fixed;z-index:4;top:0;left:0;right:0;height:calc(var(--below)*12);background:var(--bg);pointer-events:none}html.ioshome.exone:not(.dsk) body{padding-top:calc(env(safe-area-inset-top) + var(--blurpad) + var(--below)*12)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;touch-action:manipulation}
