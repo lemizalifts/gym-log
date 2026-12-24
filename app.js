@@ -4908,7 +4908,7 @@ const RV_MF = [
   ["levelup", "Level Up", "Beat last week's load or reps on one main lift, at the same effort, this week.", "up", "#C77700", ["strength", "muscle"]],
   ["stretch", "Stretch Seeker", "Hold stretches for 10 minutes this week for each area you want to loosen.", "stretch", "#1F9AA8", ["mobility"]]];
 // Clear Head (alcohol) and Caffeine Curfew are for adults only (Fuel 24A.20: no caffeine prompts under 18); the others follow the goals picked in setup or Me
-const rvOk = k => !["alcohol", "caffeine"].includes(k) || !(u18() || (k === "caffeine" && calmMode()));   // #309: Hide weight and calories hides caffeine too
+const rvOk = k => !["alcohol", "caffeine", "cardio", "hiit"].includes(k) || !(u18() || (k === "caffeine" && calmMode()));   // #309: Hide weight and calories hides caffeine too
 /* Rewards book RG2: Volume Vault (12+ hard sets per priority muscle) is offered only when week w of the plan already holds 12 or more
    planned sets for every priority muscle, so the mission never asks for more work than the plan. */
 const rvVolOk = w => { const pri = pbPri(settings.priority).slice(0, 3), plan = regionPlan(w); if (!pri.length) return false;   // top 3 of the ranking, as the Sunday review groups
@@ -7860,10 +7860,10 @@ const STYLE_ICON = {
 };
 const styleOf = k => STYLES.find(s => s[0] === k);
 const STYLE_CV_ORDER = ["power", "pump", "iron", "body", "engine", "grind"];   // red, orange, gold, green, cyan, purple
-const styleList = () => cvMode() ? STYLE_CV_ORDER.map(styleOf) : STYLES;   // DOM order, so Tab and screen readers follow what is on screen
+const styleList = teen => (cvMode() ? STYLE_CV_ORDER.map(styleOf) : STYLES).filter(s => !teen || !STYLE_CARDIO[s[0]]);   // DOM order, so Tab and screen readers follow what is on screen
 const styleMain = () => ((settings.styles || []).find(styleOf)) || "";
 // a first pick from the goals, so the page opens with a sensible answer: strength alone = Strength; cardio goals = Cardio
-const styleFromGoals = gs => gs.includes("muscle") || gs.includes("fatloss") ? "pump" : gs.includes("strength") ? "power" : gs.includes("cardio") ? "engine" : gs.includes("sport") || gs.includes("fitness") ? "iron" : "pump";
+const styleFromGoals = (gs, teen) => gs.includes("muscle") || gs.includes("fatloss") ? "pump" : gs.includes("strength") ? "power" : teen ? "pump" : gs.includes("cardio") ? "engine" : gs.includes("sport") || gs.includes("fitness") ? "iron" : "pump";
 // styles that need a cardio plan; any other style gets the plan only when it is picked on the cardio page (Conditioning 23.2)
 const STYLE_CARDIO = { engine: "cardio", iron: "fitness", grind: "fitness" };
 // one order for setup and the app: Endurance style, then the cardio goals, then the other styles with a plan, then a plan the person added by hand
@@ -11250,7 +11250,8 @@ const CPLAN = { fitness: { n: "Get fitter", a: 60, b: 150, hard: 1, test: 1 }, c
 // C2 part 2 (Conditioning 23.2): with Mobility first, the cardio plan follows the second-ranked goal.
 // goals have no order (Kyle 19 Dec): the cardio plan follows the most demanding cardio goal picked
 // training styles (19 Dec): a cardio style sets the plan; "Not now" on the setup cardio page (cardioPlan false) means no plan
-const cardioGoal = () => settings.cardioPlan === false ? undefined : cardioKeyFor(settings.styles, settings.goals, settings.cardioPlan);
+// Rulebook G2 and C (Conditioning 19.11, 23.7): under 18 there is no cardio plan, test or score. Logging stays, and a saved plan comes back at 18.
+const cardioGoal = () => u18() || settings.cardioPlan === false ? undefined : cardioKeyFor(settings.styles, settings.goals, settings.cardioPlan);
 function cardioPlan() {
   const g = cardioGoal(), P = CPLAN[g]; if (!P || !D || !D.cardio) return null;
   let cp = settings.cplan;
@@ -11325,7 +11326,7 @@ function sportWait() {
   return Math.max(0, (slow ? 8 : 4) - Math.floor(Math.round((t - new Date(s.start + "T00:00:00")) / dayMs) / 7));
 }
 function goalPlanCard() {
-  const gs = settings.goals || [], g = gs.includes("sport") ? "sport" : gs.includes("mobility") ? "mobility" : ""; if (!D || !D.cardio || !g) return "";
+  const gs = settings.goals || [], g = gs.includes("sport") ? "sport" : gs.includes("mobility") ? "mobility" : ""; if (!D || !D.cardio || !g || (g === "sport" && u18())) return "";
   const row = (l, v, s) => `<div class="cpl-row"><span class="cl-lab">${l}</span><span class="cpl-v">${v}${s ? `<small>${s}</small>` : ""}</span></div>`, w = weekSoFar();
   const sw = g === "sport" && sportWait();
   if (g === "sport") return `<section class="card cpl"><div class="cl-row"><span class="nutlabel">Your sport plan</span><span class="cpl-goal">Sport · this week</span></div>
@@ -11343,8 +11344,7 @@ function goalPlanCard() {
     ${row("Long-position lifts", "5 a week", "Lifts that load the muscle when it is stretched, for example deep squats, Romanian deadlifts, incline curls and fly movements.")}
     ${row("Holds", "10 min a week", "For each tight area, in holds of 30 to 60 s.")}
     ${row("Reach test", testIn === 4 ? "This week" : `In ${testIn} week${testIn === 1 ? "" : "s"}`, "Every 4 weeks. Measure the same reach the same way each time.")}
-    ${row("Cardio", two ? `As ${esc(two)}` : "At least 2 × 20 min", two ? "Your other goal sets the cardio plan below." : settings.cardioPlan === false && cardioKeyFor(settings.styles, settings.goals) ? "Your cardio plan is off." : "Pick Get fitter, Better cardio or Health as well for a minutes plan.")}
-    ${row("Cardio sessions", `${Math.min(w.n20, 2)} of 2`, "At least 2 sessions of 20 min a week.")}</div>
+    ${u18() ? "" : row("Cardio", two ? `As ${esc(two)}` : "At least 2 × 20 min", two ? "Your other goal sets the cardio plan below." : settings.cardioPlan === false && cardioKeyFor(settings.styles, settings.goals) ? "Your cardio plan is off." : "Pick Get fitter, Better cardio or Health as well for a minutes plan.") + row("Cardio sessions", `${Math.min(w.n20, 2)} of 2`, "At least 2 sessions of 20 min a week.")}</div>
     <p class="hint">Planning numbers from the Conditioning research. The app never stops you doing more.</p></section>`;
 }
 function cardioPlanCard() {
@@ -11382,7 +11382,7 @@ const trCardio = () => settings.trMode === "cardio";
    in their plan, so Train says so and offers a way to build it, instead of showing their lifting session or its recap.
    Muscle is the lifting plan itself and Cardio is a log, so both always open as before. */
 const trInPlan = () => { const t = trType(), st = settings.styles || [];
-  return t[0] === "lift" || t[0] === "cardio" || st.includes(t[1]); };
+  return t[0] === "lift" || t[0] === "cardio" || (st.includes(t[1]) && !(u18() && STYLE_CARDIO[t[1]])); };
 /* TT14 (Kyle's TT14 marks 19 Dec 22:13; Training Types Encyclopedia Part 4): Calisthenics, Hybrid and Conditioning live in tt.js,
    loaded the first time one of them opens (app.js is at its gzip budget). Calisthenics in the plan keeps the lifting session:
    tt.js adds the setup or skill card above it (ttAfter) and the ladder step inside each exercise row (ttStep). */
@@ -11490,7 +11490,7 @@ function trStyleAfter() {
   // PC: the side rail has no hold menu, so trainHeader draws the type bar under the header; phones get a one-time hint
   if (!isDsk() && !ls.get("gl.trHoldHint") && ls.get("gl.onboarded") && !PRACTICE && !$("view").querySelector(".sdone") && !document.querySelector(".holdn, body > .privline")) { ls.set("gl.trHoldHint", 1); holdNote("Hold Train to change your training type"); }
   const h = $("top").querySelector(".ttl h1"), sb = $("top").querySelector(".ttl .sub");
-  if (cd) { if (h) h.textContent = "Cardio"; if (sb) sb.textContent = cardioGoal() ? `${(CPLAN[cardioGoal()] || {}).n || "Cardio"} plan · this week` : "No cardio plan yet"; }
+  if (cd) { if (h) h.textContent = "Cardio"; if (sb) sb.textContent = cardioGoal() ? `${(CPLAN[cardioGoal()] || {}).n || "Cardio"} plan · this week` : u18() ? "Your cardio log" : "No cardio plan yet"; }
 }
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-trsw]"); if (!b || settings.trMode === b.dataset.trsw) return; settings.trMode = b.dataset.trsw; saveSettings(); haptic("tap"); render(); scrollTo(0, 0); });
 function viewCardio() {
@@ -11509,9 +11509,9 @@ function viewCardio() {
   const stepForm = `<div class="cl-g3"><label class="cl-f"><span class="cl-lab">Today</span><input id="cdSteps" inputmode="numeric" class="cl-in" value="${stepsVal}" placeholder="0"></label><label class="cl-f"><span class="cl-lab">Daily goal</span><input id="cdGoal" inputmode="numeric" class="cl-in" value="${g}"></label><button type="button" class="btn" data-act="cdsteps" style="height:48px">Save</button></div>`;
   const save = `<button type="button" class="btn full" data-act="cdsave" style="margin-top:12px">Save session</button><p class="hint" id="cdmsg"></p>`;
   const byDay = iso => (D.cardio || []).filter(r => r[0] === iso).reduce((a, r) => a + (num(r[2]) || 0), 0);
-  return `${goalPlanCard()}${cardioPlanCard()}${cardioGoal() ? "" : `<section class="card"><h2>Cardio plan</h2><p class="sub">You have no cardio plan. A plan sets your weekly minutes and steps.</p><button type="button" class="btn" data-act="cdplan" data-v="1">Add a cardio plan</button></section>`}<section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
+  return `${goalPlanCard()}${cardioPlanCard()}${cardioGoal() ? "" : u18() ? `<section class="card" id="cdTeen"><h2>Your cardio log</h2><p class="sub">Do the sports and activities you enjoy, and log them here. The app sets no cardio plan, fitness test or score before you are 18.</p></section>` : `<section class="card"><h2>Cardio plan</h2><p class="sub">You have no cardio plan. A plan sets your weekly minutes and steps.</p><button type="button" class="btn" data-act="cdplan" data-v="1">Add a cardio plan</button></section>`}<section class="card"><h2>Quick log</h2><div class="cl-tiles" data-cd="t">${CARDIO_T.map(t => `<button type="button" data-v="${esc(t)}" class="${cdForm.t === t ? "on" : ""}">${esc(t)}</button>`).join("")}</div>
       <div class="cl-lab" style="margin-top:14px">Minutes</div><div class="cl-pre">${[15, 20, 30, 45, 60].map(v => `<button type="button" data-cdmin="${v}">${v}</button>`).join("")}<input id="cdMin" inputmode="numeric" class="cl-in" placeholder="other"></div>
-      <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}<p class="hint mo-talk" id="cdTalk" aria-live="polite">${MO_TALK[cdForm.e] || ""}</p>${legHeavyRecent() === "yesterday" ? `<p class="hint" id="cdLegHard"${cdForm.e === "hard" ? "" : " hidden"}>You did a heavy leg session yesterday. Sprints and hard bouts may be slower today. Do not use today for a fitness test.</p>` : ""}
+      <div class="cl-lab" style="margin-top:14px">How hard</div>${effSeg}<p class="hint mo-talk" id="cdTalk" aria-live="polite">${MO_TALK[cdForm.e] || ""}</p>${legHeavyRecent() === "yesterday" ? `<p class="hint" id="cdLegHard"${cdForm.e === "hard" ? "" : " hidden"}>You did a heavy leg session yesterday. Sprints and hard bouts may be slower today.${u18() ? "" : " Do not use today for a fitness test."}</p>` : ""}
       <details class="more"><summary>Time, workload and details</summary><label class="cl-f" style="margin-top:4px"><span class="cl-lab">Time of the session</span><input id="cdTime" type="time" class="cl-in" value="${hhmm(new Date())}"></label><div class="cl-g2" style="margin-top:8px"><label class="cl-f"><span class="cl-lab">Avg heart rate</span><input id="cdHr" inputmode="numeric" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Details</span><input id="cdDet" type="text" class="cl-in t" maxlength="80" placeholder="optional" style="height:48px"></label></div>
         <div class="cl-g2"><label class="cl-f"><span class="cl-lab">Workload</span><input id="cdWork" inputmode="decimal" class="cl-in" placeholder="–"></label><label class="cl-f"><span class="cl-lab">Unit</span><select id="cdWorkU" class="cl-in t" style="height:48px">${CARDIO_WU.map(u => `<option>${u}</option>`).join("")}</select></label></div>
         <p class="hint" style="margin-top:6px">Watts, speed or machine level. The same machine and unit each time shows your progress.</p>
@@ -11523,7 +11523,7 @@ function viewCardio() {
       ${(() => { const d = days.find(z => z.iso === cdPick); if (!d) return `<p class="hint cl-tip">${tapWord(1)} a day for its numbers. Bars stop at your goal; ▲ = over it, 2× = double.</p>`;
         const cs = (D.cardio || []).filter(r => r[0] === d.iso);
         return `<div class="cl-day"><b>${esc(fmtDate(d.dt))}</b><span>${d.v ? `${nf(d.v)} steps · ${Math.round(100 * d.v / g)}% of your ${nf(g)} goal` : "No steps logged"}</span><span>${cs.length ? cs.map(r => `${esc(r[1])} ${esc(r[2])} min, ${esc(eff(r[3]))}`).join(" · ") : "No cardio"}</span></div>`; })()}
-      <div class="kpis"><div class="kpi"><div class="v">${nf(td)}</div><div class="l">Steps today</div></div><div class="kpi"><div class="v">${nf(avg)}</div><div class="l">7-day average</div></div><div class="kpi"><div class="v">${tot}${(cardioPlan() || {}).lvl ? `<small>/${cardioPlan().lvl}</small>` : settings.cardioPlan === false || (settings.goals || []).some(g => g === "sport" || g === "mobility") ? "" : "<small>/150</small>"}</div><div class="l">Cardio min</div></div></div>${note}</section>
+      <div class="kpis"><div class="kpi"><div class="v">${nf(td)}</div><div class="l">Steps today</div></div><div class="kpi"><div class="v">${nf(avg)}</div><div class="l">7-day average</div></div><div class="kpi"><div class="v">${tot}${(cardioPlan() || {}).lvl ? `<small>/${cardioPlan().lvl}</small>` : u18() || settings.cardioPlan === false || (settings.goals || []).some(g => g === "sport" || g === "mobility") ? "" : "<small>/150</small>"}</div><div class="l">Cardio min</div></div></div>${note}</section>
     <section class="card"><div class="nutlabel">Sessions since Monday</div>${list}<details class="more"><summary>Type in steps or change the goal</summary>${stepForm}</details></section>${cardioGoal() ? `<p class="hint"><button type="button" class="btn alt" data-act="cdplan" data-v="0">Remove the cardio plan</button></p>` : ""}`;
 }
 document.addEventListener("input", ev => { if (ev.target.id === "cdMin") document.querySelectorAll("[data-cdmin].on").forEach(z => z.classList.remove("on")); });
