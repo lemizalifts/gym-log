@@ -67,13 +67,13 @@ window.GN_PT = G => {
     for (let w = 1; w <= W; w++) {
       const own = (settings.deloadW || []).includes(w), rir = {}; let n = 0;
       for (const x of G.rows) { if (x.week !== w || G.skipped(w, x.day)) continue; const b = x.setsBase ?? x.sets ?? 0, g = G.grpDl(x), cut = own || g, k = cut && b ? G.dlSets(x, b, g) : b; n += k;
-        const r = cut ? "3–4" : G.shiftRir(String(x.rirBase ?? x.rir ?? "").split(",")[0].replace("-", "–"), adj); rir[r] = (rir[r] || 0) + k; }
+        const r = cut ? "3–4" : G.shiftRir(String(x.rirBase ?? x.rir ?? "").split(",")[0].replace(/-/g, "–"), adj, adj < 0 && G.heavySBD(x.plain) ? 1 : 0); rir[r] = (rir[r] || 0) + k; }
       wks.push({ w, n, dl: G.isDl(w), rir: Object.keys(rir).sort((a, b) => rir[b] - rir[a])[0] || "" });
     }
     const top = Math.max(...wks.map(v => v.n)); if (!top) return "";
     const dl = wks.some(v => v.dl);
     return `<section class="${bare ? "" : "card "}ptblk">${bare ? "" : "<h2>Whole block</h2>"}<ol style="--n:${W};--m:${W > 9 ? Math.ceil(W / 2) : W}">${wks.map(v => `<li class="${v.w === now ? "now" : ""}${v.dl ? " dl" : ""}"><b>${v.n}<span class="vh"> hard sets</span></b><i style="height:${Math.round(110 * v.n / top)}px"></i><span${v.w === now ? ` aria-current="true"` : ""}><span class="vh">Week ${v.w}${v.dl ? ", deload" : ""}</span><span aria-hidden="true">W${v.w}</span></span><em>${v.rir ? `<span class="vh">Reps in reserve </span>${esc(v.rir)}` : "–"}</em></li>`).join("")}</ol>
-      <p class="sub">Bar = hard sets that week.${now >= 1 && now <= W ? ` <span><i class="now"></i> This week.</span>` : ""}${dl ? ` <span><i class="dl"></i> Deload.</span>` : ""} Bottom line = reps in reserve (RIR) on most sets.</p></section>`;
+      <p class="sub">Bar = hard sets that week.${now >= 1 && now <= W ? ` <span><i class="now"></i> This week.</span>` : ""}${dl ? ` <span><i class="dl"></i> Deload.</span>` : ""} Bottom line = the most common reps in reserve (RIR).</p></section>`;
   }
   // builder questions: AF31 specialisation (Hypertrophy 7.3, 1.1: ADV 25-35 sets for 1-3 muscles in a specialisation block,
   // others at a maintenance dose; NOV not a specialisation case) and AF30 fresh accessories (Hypertrophy 2.4; Attendance 3.10)

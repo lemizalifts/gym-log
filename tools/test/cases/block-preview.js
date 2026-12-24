@@ -19,6 +19,8 @@ const wait = async h => { await h.page.waitForSelector(".ptblk", { state: "attac
   await h.ev(`settings.deloadW = []; settings.strict = "careful"; render(); 1`);
   const c = await h.ev(`(() => { const s = strictOf(); render(); return [s, STRICT[s][1]]; })()`), cr = await read(h);
   check("the Careful setting adds its rep in reserve", c[1] === 1 ? cr[0].rir === "3" : false, [c, cr[0]]);
+  await h.ev(`rows.forEach(x => { if (x.week === 1) { x.plain = "Back squat"; x.rir = x.rirBase = "1"; } }); settings.strict = "push"; render(); 1`);
+  check("Push keeps 1 rep in reserve on the heavy lifts, as Train does", (await read(h))[0].rir === "1" && await h.ev(`STRICT[strictOf()][1] < 0 && heavySBD("Back squat")`), (await read(h))[0]); await h.ev(`settings.strict = "careful"; render(); 1`);
   const sk = await h.ev(`(() => { const f = () => +document.querySelectorAll(".ptblk li b")[4].firstChild.textContent; render(); const a = f(), n = dayRows(5, "D1").reduce((q, x) => q + (x.setsBase ?? x.sets ?? 0), 0); settings.rvMiss = { "5|D1": "skip" }; render(); const b = f(); settings.rvMiss = {}; render(); return [a, b, n, f()]; })()`);
   check("a skipped session is not counted, and counts again when it is brought back", sk[1] === sk[0] - sk[2] && sk[2] > 0 && sk[3] === sk[0], sk);
   await h.ev(`rows.splice(0, rows.length, ...rows.filter(x => x.week < 2)); mwC = dlC = null; render(); 1`);
