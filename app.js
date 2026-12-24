@@ -10554,18 +10554,18 @@ function cardioPlan() {
     cp = settings.cplan = { start: m0, goal: g, novice: (D.cardio || []).filter(r => r && r[0] >= b && r[0] < m0 && num(r[2]) > 0).length < 2 }; saveSettings(); }
   const mon = d => { const t = new Date(d); t.setHours(0, 0, 0, 0); return addD(t, -(((t.getDay() + 6) % 7))); };
   const start = mon(new Date(cp.start + "T00:00:00")), now = mon(today0()), wk = Math.max(0, Math.round((now - start) / (7 * dayMs)));
-  let novice = !!cp.novice, from = 0, back = 0;
+  let novice = !!cp.novice, from = 0, back = 0, gone = 0;
   const minsOf = k => { const a = isoDay(addD(start, (k * 7))), b = isoDay(addD(start, ((k + 1) * 7)));
     const rs = (D.cardio || []).filter(r => r && r[0] >= a && r[0] < b && num(r[2]) > 0);
     return { min: Math.round(rs.reduce((t, r) => t + (r[1] === "Conditioning" ? ttWm(r) * (novice && k - from < 12 ? 1 : 0.5) : num(r[2]) * (r[3] === "easy" ? (novice ? 1 : 0.5) : 1)), 0)), hard: rs.filter(r => r[3] === "hard").length }; };   // TT14C: Conditioning work minutes count half (in full for a person new to cardio, weeks 1-12; Training Types 3.4)
   // Rulebook C8, after a break: 14 to 27 days with no session = one step (15 min) under the last week trained, 28 to 83 = two, 84 or more = the plan starts again.
   // Worked out from the log, so two phones agree. C16: from 60 one step up in 4 weeks, not three.
-  const logged = D.cardio.filter(r => r && r[0] >= isoDay(start) && num(r[2]) > 0).map(r => r[0]).sort(), noon = d => new Date(d + "T12:00:00");
+  const s0 = isoDay(start), logged = D.cardio.filter(r => r && r[0] >= s0 && num(r[2]) > 0).map(r => r[0]).sort(), noon = d => new Date(d + "T12:00:00");
   const old = k => (settings.dob ? ageAt(settings.dob, addD(start, k * 7)) : ageNow()) >= 60;
   const stepUp = (k, l4) => { const m = (k - from + 1) % 4; return m !== 3 && !(m && old(k)) && l4.filter(Boolean).length >= 3; };
-  let lvl = P.a, top = lvl, last = isoDay(start), hit = [];
-  for (let k = 0; ; k++) { const sun = isoDay(addD(start, k * 7 + 6)), w = logged.filter(d => d >= isoDay(addD(start, k * 7)) && d <= sun);
-    const gap = Math.round((noon(w[0] || (k < wk ? sun : isoDay(today0()))) - noon(last)) / dayMs); back = gap >= 84 ? 3 : gap >= 28 ? 2 : gap >= 14 ? 1 : 0;
+  let lvl = P.a, top = lvl, last = s0, hit = [];
+  for (let k = 0; ; k++) { const m0 = isoDay(addD(start, k * 7)), sun = isoDay(addD(start, k * 7 + 6)), w = logged.filter(d => d >= m0 && d <= sun);
+    const gap = Math.round((noon(w[0] || (k < wk ? sun : isoDay(today0()))) - noon(last)) / dayMs); back = gone = gap >= 84 ? 3 : gap >= 28 ? 2 : gap >= 14 ? 1 : 0;
     if (back) { lvl = back === 3 ? P.a : Math.max(P.a, top - 15 * back); hit = []; if (back === 3) { from = k; novice = true; } else if (lvl === top) back = 0; }
     if (w.length) { last = w[w.length - 1]; top = lvl; }
     if (k >= wk) break;
@@ -10574,7 +10574,7 @@ function cardioPlan() {
   const cur = minsOf(wk), n = wk - from, hold = n % 4 === 3, nextHold = (n + 1) % 4 === 3, last4 = hit.slice(-3).concat([cur.min >= lvl]);
   const next = stepUp(wk, last4) ? Math.min(P.b, lvl + 15) : lvl, hardFrom = novice || ageNow() >= 60 || bmi30() ? 8 : 4;
   const hardOn = P.hard && n >= hardFrom && lvl >= P.b, hardN = hardOn ? (P.hard === 2 || hit.slice(-4).filter(Boolean).length >= 3 ? P.hard : 1) : 0;
-  const testIn = P.test && (n || !from) ? 6 - (n % 6) : null;   // no all-out test in the first week after a long break
+  const testIn = P.test && !(gone && n % 6 === 0) ? 6 - (n % 6) : null;   // no all-out test in the first week back
   return { P, wk: n + 1, back, slow: old(wk), lvl, cur, next, hold, nextHold, hardOn, hardN, hardFrom, testIn, novice, hit: hit.slice(-3).filter(Boolean).length + (cur.min >= lvl ? 1 : 0) };
 }
 // DC3: this week's cardio, day by day (done, planned, leg day), hard sessions kept off leg days and the day before.
