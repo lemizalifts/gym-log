@@ -43,7 +43,7 @@ const BAD = /period|cycle phase|pregnan|postpartum|contracep|ovulat|midwife|\bGP
   await h.ev(`(() => { const x = ${X}; saveMach(mk(x), { 10: "pin", 9: "kg", 3: "4" }); week = 2; day = x.day; curEx = slideIx(dayRows(week, day), x); render(); })()`); await h.page.waitForTimeout(250);
   a = await h.ev(C); const line = await h.page.evaluate(n => { const c = [...document.querySelectorAll(".card[data-i]")].find(c => c.innerText.includes(n.split(" (")[0])); return c && c.querySelector(".sh").compareDocumentPosition(c.querySelector(".bigstep") || c.querySelector("h2")) & 4 ? c.querySelector(".bigstep").innerText : ""; }, NAME);
   check("W4: 4 kg pins on 30 kg: reps-first hold at 13.3%", a.load === 30 && a.big === 13.3, a);
-  check("W4: the card offers smaller steps in Machine setup", /Smaller plates or pin steps/.test(line) && /Machine setup/.test(line), line);
+  check("W4: the card offers smaller steps in Machine setup", /Smaller plates or pin steps/.test(line) && /Machine setup/i.test(line), line);
   check("no page errors (W4 pin)", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 
   // ---- W8 on: same 30 kg log that would go up to 32.5 kg

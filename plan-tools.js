@@ -8,7 +8,7 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.330.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.333.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
   const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
@@ -66,10 +66,6 @@ window.GN_PT = G => {
     return h;
   }
   const est = s => 8 + s.ex.reduce((a, x) => a + x.peak * (restSec(x.rest) / 60 + 0.75), 0);
-  const weeksOf = p => { const W = p.o.weeks, out = [];   // same ramp as pbBuild: 65% of the peak to the peak, last week deload
-    for (let w = 1; w <= W; w++) { const deload = w === W, f = deload ? 0.5 : W <= 2 ? 1 : 0.65 + 0.35 * Math.min(1, (w - 1) / Math.max(1, W - 2));
-      out.push({ w, deload, sessions: p.ses.map(s => ({ code: s.code, name: s.name, ex: s.ex.map(x => ({ name: x.name, group: x.group, sets: Math.max(deload ? 1 : 2, Math.round(x.peak * f)), reps: x.reps, rir: deload ? "3-4" : w === 1 ? "2" : x.rir, rest: x.rest, comp: x.comp })) })) }); }
-    return out; };
   const fract = (p, g) => p.ses.reduce((a, s) => a + s.ex.reduce((b, x) => b + x.peak * pbGcred(x.cred, g), 0), 0);
   // the builder's own filters: equipment, "never suggest", lifts that load an area with active pain
   const okEx = (o, e) => G.kitHas(o.kit, G.eqOf(e.name)) && !(settings.avoid || []).includes(e.name) && !G.painIssues(o.inj).some(k => G.PB_INJ[k] && G.PB_INJ[k].test(e.name));
@@ -153,7 +149,7 @@ window.GN_PT = G => {
     if (o.tpl === "str") strTpl(p);
     if (o.spec && PB_GROUPS[o.spec] && o.exp !== "new") spec(p, o.spec);
     if (o.rot === "rot") rotate(p);
-    if (o.tpl === "str" || (o.spec && o.spec !== "none") || o.rot === "rot") { p.weeks = weeksOf(p); p.tot = Object.fromEntries(GROUPS.map(g => [g, fract(p, g)])); p.ses.forEach(s => s.mins = Math.round(est(s))); }
+    if (o.tpl === "str" || (o.spec && o.spec !== "none") || o.rot === "rot") { p.weeks = G.pbWeeks(p.o, p.ses); p.tot = Object.fromEntries(GROUPS.map(g => [g, fract(p, g)])); p.ses.forEach(s => s.mins = Math.round(est(s))); }
     b2b(p);
     return p;
   }

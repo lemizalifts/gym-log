@@ -1,5 +1,5 @@
 // Network first for the app files (so updates show at once), cache as the fallback when offline.
-const CACHE = "gymnut-v436";
+const CACHE = "gymnut-v444";
 const SHELL = ["./", "./index.html", "./app.css", "./desktop.css", "./app.js", "./body.js", "./exercises.js", "./standards.js", "./rules.js", "./comp.js", "./gem.js", "./pfx.js", "./facts.js", "./obpc.js", "./prog.js", "./tt.js", "./fr.js", "./config.js", "./patch-notes.json", "./guides.json", "./evb.json", "./icons/body-type.svg", "./manifest.webmanifest",
   "./icons/apple-touch-icon.png", "./icons/favicon-32.png", "./icons/mark.svg", "./icons/body-solid.svg", "./icons/lockup.svg", "./icons/icon-192.png", "./fonts/barlow-condensed-latin-600-normal.woff2",
   "./fonts/barlow-condensed-latin-700-normal.woff2", "./fonts/inter-latin-400-normal.woff2",
@@ -22,7 +22,8 @@ const ours = (u, r) => {
   if (!r.ok || r.redirected) return Promise.resolve(false);
   const html = /text\/html/.test(r.headers.get("content-type") || ""), p = u.pathname;
   if (/\/$|\/index\.html$/.test(p)) return html ? r.clone().text().then(t => /src="app\.js/.test(t), () => false) : Promise.resolve(false);
-  return Promise.resolve(!html || /\.html$/.test(p));
+  if (!html) return Promise.resolve(true);
+  return /\.html$/.test(p) ? r.clone().text().then(t => /<title>[^<]*(GN Training|Gym Nut)/.test(t), () => false) : Promise.resolve(false);
 };
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
