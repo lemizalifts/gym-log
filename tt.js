@@ -915,5 +915,5 @@ window.GN_TT = A => {
 html.dsk .tt-wk{gap:8px}html.dsk .tt-d{font-size:12px;padding:10px 4px}`;
   document.head.append(css);
   timerBack();
-  return { train, planWeek, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, hardKs, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose, addRow };
+  return { train, planWeek, todayGoal, bodyTop, rowStep, prog, totalSec, segs, session, baseSession, ladderMove, meets, countdown, predict, raceLegs, weekPlan, hardKs, painTap, testLine, bodyEval, RACE, SK, MV, grindLvl, capReps, timerOpen, tClose, addRow };
 };
