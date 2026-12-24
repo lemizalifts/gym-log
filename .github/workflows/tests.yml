@@ -16,7 +16,7 @@ permissions:
 jobs:
   shard:
     if: ${{ !github.event.pull_request.draft }}
-    # The suite runs on 6 machines at once, 4 files at a time on each (tools/test/all.js reads SHARD and JOBS).
+    # The suite runs on 8 machines at once on a pull request and 10 before a Deploy (40 jobs is the limit: 2 pull requests + 1 Deploy), 4 files at a time on each (tools/test/all.js reads SHARD and JOBS).
     # A newer push to the same pull request cancels the older run; a run called by Deploy is never cancelled.
     concurrency:
       group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}-${{ matrix.shard }}
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[1,2,3,4,5,6,7,8]' || '[1,2,3,4,5,6,7,8,9,10]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -41,10 +41,10 @@ jobs:
       - uses: ./.github/actions/browser
         with:
           packages: playwright@1.63.0 axe-core@4.14.1 esbuild@0.24.0
-      - name: Run tests (share ${{ matrix.shard }} of 6)
+      - name: Run tests (share ${{ matrix.shard }} of ${{ strategy.job-total }})
         run: node tools/test/all.js
         env:
-          SHARD: ${{ matrix.shard }}/6
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           JOBS: 4
           TIMES_OUT: ${{ runner.temp }}/times-${{ matrix.shard }}.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
