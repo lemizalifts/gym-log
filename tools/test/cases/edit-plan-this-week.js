@@ -15,6 +15,9 @@ async function run(now, w, done, to) {
   const before = await see(h, w); await h.page.evaluate(() => document.querySelector("[data-act=pled]").click()); await wait(h, "ped && ped.locked");
   for (const [c, d] of Object.entries(to)) await h.page.selectOption(`[data-pedday="${await h.ev(`ped.sessions.findIndex(s => s.code === "${c}")`)}"]`, String(d));
   await h.page.evaluate(() => document.querySelector("[data-act=pedsave]").click()); await wait(h, `!planSaving && !queue.length && planCode(${Object.values(to)[0]}) === "${Object.keys(to)[0]}"`);
+  // the kept days are a setting, written 1.5 s after the plan: the other phone opens only once the sheet has them
+  const inSheet = async () => { const r = S.tabs["App settings"].rows; return (await h.ev(`Object.keys(settings).filter(k => /^days_w/.test(k))`)).every(k => r.some(x => x && x[0] === k)); };
+  for (const t = Date.now(); Date.now() - t < 25000 && !await inSheet();) await h.page.waitForTimeout(150);
   const after = await see(h, w), days = await wk(h, w), next = await wk(h, 3), errs = h.errs.slice(0, 2); await h.browser.close();
   const b = await open({ now, hash: "#train", token: true, google: S.handler }); await ready(b); await wait(b, `!!sessDate(dayRows(${w}, "D2")[0])`); const two = await see(b, w), days2 = await wk(b, w); await b.browser.close();
   return { before, after, two, days, days2, next, errs };
