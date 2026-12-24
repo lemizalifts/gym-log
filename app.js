@@ -414,7 +414,7 @@ function flush() {
       const first = queue[0];
       try { if (!qChecked.has(first)) await rowsCheck(); await machPlace(first); await cardioPlace(first); if (queue[0] !== first) continue; } catch (e) { queue.forEach(q => qChecked.delete(q)); movedQ = e && e.code === "moved" ? e.q : null; hardErr = !!e && (e.code === "http" || e.code === "moved"); syncBadge(e); markPending(); retryLater(e); return false; }
       const q0 = queue[0];
-      try { if (await setFresh(q0) === "later") continue; await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
+      try { const f = await setFresh(q0); if (f === "later") continue; if (f !== "same") { await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data: dataSafe(q0.data) }, 20000); landed.push({ data: dataSafe(q0.data), t: performance.now() }); setSent(q0); } const i = queue.indexOf(q0); if (i >= 0) queue.splice(i, 1); qSent([q0.id]); qKeep(); markPending(); syncCount(); }
       catch (e) { queue.forEach(q => qChecked.delete(q));
         if (e && e.code === "http" && e.status === 400 && !q0.grew) { const g = await growFor(q0.data);   // true = the tab was full and has more rows now, false = the grid was not the reason, null = no answer (try again on the next flush)
           if (g !== null) { q0.grew = 1; qKeep(); } if (g && queue.includes(q0)) continue; }
@@ -3643,6 +3643,7 @@ async function setFresh(q) {
     if (!(e && e.code === "auth") && queue.some(x => !settingsOnly(x))) { queue.sort((a, b) => settingsOnly(a) - settingsOnly(b)); qKeep(); return "later"; }
     throw e && e.code && e.code !== "http" ? e : { code: "offline" }; }
   q.data = rest.concat(setRows(v || []));
+  if (v && v.length && q.data.length === 1) return "same";   // the sheet holds every setting already: no write, so the queue does not wait for one
 }
 /* Two phones that read the tab in the same moment and then write it both: a write of every setting put the other phone's new value back.
    So after a read (v = the rows in the sheet) only the settings that differ go out, each to its own row, and a new setting goes below the last row.
