@@ -695,6 +695,37 @@ function pbBuild(o) {
   return { o, ses, weeks, tot, peak, priG: [...priG], warn, notes };
 }
 function pbWeekly(plan, w) { const t = {}; Object.keys(PB_GROUPS).forEach(g => t[g] = 0); plan.weeks[w - 1].sessions.forEach(s => s.ex.forEach(x => { const e = libList().find(v => v.name === x.name) || catOf(x.name); Object.keys(PB_GROUPS).forEach(g => t[g] += x.sets * (e ? pbGcred(e.cred, g) : (x.group === g ? 1 : 0))); })); return t; }
+/* US40 (Kyle 24 Dec), phone: the week your answers make stays in view above them. It is the plan "Build the block" makes; nothing is kept until that tap. */
+const pbOpen = new Map();
+document.addEventListener("toggle", ev => { const d = ev.target; if (d.matches?.("[data-pbl]") && d.isConnected) pbOpen.set(d.dataset.pbl, d.open); }, true);
+const pbLine = (k, t, ans, body, open) => body ? `<details class="stl pbln" data-pbl="${k}"${open || pbOpen.get(k) ? " open" : ""}><summary><h2>${t}</h2><span>${ans}</span></summary><div class="stlb">${body}</div></details>` : "";
+function pbLive(o) {
+  const p = G_.pb.plan || (G_.ptApi ? G_.ptApi.fix : p => p)(pbBuild(o)), to = trainOrder(p.ses.length), days = planDays(p.weeks[0].sessions).map(d => WDN3[to ? to[d - 1] : d - 1]), all = p.ses.flatMap(s => s.ex), tot = g => all.reduce((a, x) => a + x.peak * pbGcred(x.cred || (catOf(x.name) || {}).cred || {}, g), 0);
+  const names = Object.keys(PB_GROUPS), pri = p.priG.slice(0, 3), rest = names.filter(g => !pri.includes(g)), rows = [...pri.map(g => [g, tot(g)]), [pri.length ? "Others, each" : "Each muscle", rest.reduce((a, g) => a + tot(g), 0) / rest.length]], top = Math.max(1, ...rows.map(r => r[1]));
+  const short = s => s.name.split(" + ")[0].replace("Full body", "Full");
+  return `<section class="pblive"><div class="cl-lab">Your next block, live</div>
+    <div class="pbwk">${WDN3.map(d => { const s = p.ses[days.indexOf(d)]; return `<div class="${s ? /leg|lower/i.test(short(s)) ? "on low" : "on" : ""}"><b>${s ? esc(short(s)) : "–"}</b><small>${d}</small></div>`; }).join("")}</div>
+    <div class="pbsum"><span><b>${all.reduce((a, x) => a + x.peak, 0)}</b> sets, top week</span><span><b>${new Set(all.map(x => x.name)).size}</b> lifts</span><span><b>${o.weeks}</b> weeks</span></div>
+    ${rows.map(([g, v]) => `<div class="pbmus"><span>${g}</span><i><u style="width:${Math.round(100 * v / top)}%"></u></i><b>${Math.round(v)}</b></div>`).join("")}</section>`;
+}
+function pbPhone(o, ch, res) {
+  const row = (t, h) => `<div class="pbrow"><span>${t}</span>${h}</div>`, bq = pt("bq"), [plates, extras] = pt("tools").split(/(?=<section class="card" id="ptextras")/).reduce((a, h) => { a[+h.includes('id="ptextras"')] = h; return a; }, ["", ""]), iss = (settings.issues || []).length;
+  return `${pbLive(o)}<section class="pbqs">
+    ${row("Days a week", ch("days", [1, 2, 3, 4, 5, 6].map(n => [n, n])))}
+    ${o.days === 5 ? row("Split", `<div class="chips eq" style="--n:3" data-pb="lay">${PB_LAYS.map(([v, l]) => `<button type="button" data-v="${v}" class="${pbLay(o) === v ? "on" : ""}" aria-pressed="${pbLay(o) === v}">${l}</button>`).join("")}</div>`) + `<p class="hint">${esc(SPLITS[pbLay(o)].name)}. ${esc(SPLITS[pbLay(o)].why)}</p>` : ""}
+    ${row("Minutes", ch("mins", [45, 60, 75, 90].map(n => [n, n])))}
+    ${row("Weeks", ch("weeks", [6, 8, 9, 12].map(n => [n, n])))}
+    ${u18() ? `<p class="hint">Under 18, each block uses the new-lifter plan: fewer sets a week, and no sets under 5 reps.</p>` : row("Training age", ch("exp", [["new", "Under 1 yr"], ["int", "1–3 yrs"], ["adv", "3+ yrs"]]))}</section>
+    ${pbLine("kit", "Equipment", KITS[o.kit], ch("kit", Object.entries(KITS), false, 2))}
+    ${pbLine("pri", "Priority muscles", o.pri.join(", ") || "none", `<p class="hint">Up to 3, in the order you pick them.</p>${ch("pri", OB_MUSCLES.map(m => [m, o.pri.includes(m) ? `${o.pri.indexOf(m) + 1}. ${m}` : m]), true)}`)}
+    ${pbLine("iss", "Existing issues", iss || "none", `<p class="hint">Pick the kind of issue, then where. Active pain: the block leaves out lifts that load it. Change it any time in Me › Profile.</p>${issuesHTML()}`)}
+    ${pbLine("spec", bq.includes('data-pb="spec"') ? bq.includes('data-pb="rot"') ? "Specialise, accessories" : "Specialise one muscle" : "Accessories", o.spec && o.spec !== "none" ? esc(o.spec) : o.rot === "rot" ? "fresh" : "no change", bq)}
+    <div class="pbgow"><button type="button" class="btn full pbgo" data-act="pbbuild">Build the block</button></div>${res}
+    ${pbLine("tpl", "Ready plans", "4", pt("tpl"))}
+    ${pbLine("nb", "Start the next block", nb.st === "done" ? "set" : nb.plan ? "check it" : "", nbCard(), nb.st || nb.plan || nb.msg)}
+    ${pbLine("shp", "Share a plan", "", sharePlanCard(), shp.msg)}
+    ${pbLine("plates", "Small plates", "", plates)}${pbLine("extras", "Session extras", settings.ptFin ? "on" : "", extras)}`;
+}
 function viewBuilder() {
   if (!G_.pb) G_.pb = { o: pbDefaults(), plan: null };
   const o = G_.pb.o, ch = (key, opts, multi, cols) => `<div class="chips ${multi ? "" : "eq"}" ${multi ? "" : `style="--n:${cols || opts.length}"`} data-pb="${key}" ${multi ? 'data-multi="1"' : ""}>${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${(multi ? o[key].includes(v) : String(o[key]) === String(v)) ? "on" : ""}">${l}</button>`).join("")}</div>`;
@@ -708,18 +739,17 @@ function viewBuilder() {
     <div class="pbq"><label>Any existing issues? <span class="u">Pick the kind of issue, then where. Active pain: the block leaves out lifts that load it. Change it any time in Me › Profile.</span></label>${issuesHTML()}</div>
     <div class="pbq"><label>Block length <span class="u">weeks, deload included</span></label>${ch("weeks", [[6, "6"], [8, "8"], [9, "9"], [12, "12"]])}</div>
     ${pt("bq")}<button type="button" class="btn full pbgo" data-act="pbbuild">Build the block</button></section>`;
-  h = pt("tpl") + h + pt("tools") + nbCard() + sharePlanCard();
-  const p = G_.pb.plan;
+  const p = G_.pb.plan; let res = "";
   if (p) {
     const w1 = pbWeekly(p, 1), wp = pbWeekly(p, Math.max(1, p.weeks.length - 1)), wd = pbWeekly(p, p.weeks.length);
     const gm = goalMode(), pbLogged = G_.rows.some(x => x.week > 0 && loggedSets(x)), pbOver = !pbLogged && planOver(p), pbUse = isOwnSheet() && !pbLogged && !pbOver;   // writePlan refuses while the block has logged sets, or when the plan's weeks are already over
-    h += `${gm ? `<section class="card" id="pbgoal"><h2>Your goal</h2><p class="sub">${gm === "strength" ? "You picked Get stronger without Build muscle, so compound lifts are at 5–8 reps with 2.5–3 min rest. Heavy loads build strength best. Accessory lifts keep the muscle-building ranges." : "You picked Lose fat without Build muscle. The plan keeps its sets and effort; in the Sunday review the coach will hold sets, not add them, while you are in a deficit. Your loads still go up when your reps allow."}</p></section>` : ""}${p.warn.length ? `<section class="card warnc">${p.warn.map(t => `<p>${esc(t)}</p>`).join("")}</section>` : ""}${(p.notes || []).length ? `<section class="card" id="pbnotes"><h2>Why these exercises</h2>${p.notes.map(t => `<p class="sub">${esc(t)}</p>`).join("")}</section>` : ""}
+    res = `${gm ? `<section class="card" id="pbgoal"><h2>Your goal</h2><p class="sub">${gm === "strength" ? "You picked Get stronger without Build muscle, so compound lifts are at 5–8 reps with 2.5–3 min rest. Heavy loads build strength best. Accessory lifts keep the muscle-building ranges." : "You picked Lose fat without Build muscle. The plan keeps its sets and effort; in the Sunday review the coach will hold sets, not add them, while you are in a deficit. Your loads still go up when your reps allow."}</p></section>` : ""}${p.warn.length ? `<section class="card warnc">${p.warn.map(t => `<p>${esc(t)}</p>`).join("")}</section>` : ""}${(p.notes || []).length ? `<section class="card" id="pbnotes"><h2>Why these exercises</h2>${p.notes.map(t => `<p class="sub">${esc(t)}</p>`).join("")}</section>` : ""}
       <section class="card"><h2>Weekly sets per muscle</h2><p class="sub">Fractional sets (indirect work counts half). Week 1 → peak → deload.</p><div class="pbvol">${Object.keys(PB_GROUPS).map(g => `<div class="${p.priG.includes(g) ? "pri" : ""}"><b>${g}</b><span>${Math.round(w1[g])} → ${Math.round(wp[g])} → ${Math.round(wd[g])}</span></div>`).join("")}</div></section>
       <section class="card"><h2>Sessions</h2><p class="sub">Sets shown as week 1 → peak. Week 1 is at RIR 2 to find your loads.</p>${p.ses.map((s, si) => `<details class="pbs"><summary><b>${esc(s.code)} · ${esc(s.name)}</b><span>${s.ex.length} exercises · ~${s.mins} min</span></summary><div class="plist">${s.ex.map((x, k) => `<div class="pbx"><b>${esc(nice(x.name))}</b><span>${p.weeks[0].sessions[si].ex[k].sets}→${x.peak} × ${esc(x.reps)} · RIR ${esc(x.rir)} · ${esc(x.rest)}</span></div>`).join("")}</div></details>`).join("")}</section>
       <section class="card"><h2>Use it</h2><p class="sub">${isOwnSheet() ? (pbLogged ? "Your current block has logged sets, so this block cannot replace it. " : pbOver ? `Your block started on ${fmtDate(G_.start)}, so this block's weeks would already be over. Start a new block with it instead. ` : G_.rows.length ? "Use as my plan puts this block in place of the plan you have now. Nothing is logged in that plan yet, so nothing is lost. " : "Use as my plan makes this block your plan now. ") : ""}Save to my sheet writes the whole block, week by week, to a \"Next block\" tab.${G_.rows.length ? " It does not touch your current plan." : ""} When this block is finished, \"Start the next block\" on this page puts that tab in place.</p>
       ${pbUse ? `<button type="button" class="btn full" data-act="pbuse">Use as my plan</button>` : isOwnSheet() && pbOver ? `<button type="button" class="btn full" data-act="pbnb">Start a new block with this plan</button>` : ""}<button type="button" class="btn ${pbUse ? "alt " : ""}full" data-act="pbsave"${pbUse ? ' style="margin-top:8px"' : ""}>Save to my sheet</button><div class="fx" id="pbmsg"></div></section>`;
   }
-  return h;
+  return document.documentElement.classList.contains("dsk") ? pt("tpl") + h + pt("tools") + nbCard() + sharePlanCard() + res : pbPhone(o, ch, res);
 }
 async function pbSave(btn) {
   const p = G_.pb.plan; if (!p) return;
@@ -810,7 +840,7 @@ async function useSharedPlan(link) {
       if (mine && nbParse(mine) && !confirm(`Your "${NB_TAB}" tab already has a plan. Replace it with the shared plan?`)) { shp = { msg: "Nothing changed.", url: "" }; return render(); } }
     else await api("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: NB_TAB, gridProperties: { rowCount: 2000, columnCount: 9 } } } }] });
     await api("POST", "/values:batchUpdate", { valueInputOption: "RAW", data: [{ range: `'${NB_TAB}'!A1:I2000`, values: Array.from({ length: 2000 }, (_, r) => Array.from({ length: 9 }, (_, c) => (v[r] || [])[c] ?? "")) }] });
-    const b = plan.weeks[0]; shp = { msg: `Copied: ${plan.weeks.length} weeks, ${b.sessions.length} sessions. It is now in your "${NB_TAB}" tab: check it below, then start it when your block ends.`, url: "" }; nb.plan = null; nb.msg = "";
+    const b = plan.weeks[0]; shp = { msg: `Copied: ${plan.weeks.length} weeks, ${b.sessions.length} sessions. It is now in your "${NB_TAB}" tab: check it in Start the next block, then start it when your block ends.`, url: "" }; nb.plan = null; nb.msg = "";
   } catch (e) { shp = { msg: e.status === 403 || e.status === 404 ? "The app cannot open that sheet. Ask its owner to share it as Anyone with the link: Viewer, then try again." : errSay(e, "Could not read the shared plan."), url: "" }; }
   render();
 }
