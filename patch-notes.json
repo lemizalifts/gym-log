@@ -1,6 +1,11 @@
 [
-  ["1.339.0", "2026-12-24", "After setup, a new user sees their own plan on one page and puts it in use with one tap; until then Today and Train say so"],
-  ["1.339.0", "2026-12-24", "A new plan can now use the app's full exercise list, with well-known lifts first"],
+  ["1.340.2", "2026-12-24", "On an iPhone, page titles now start below the blur under the status bar."],
+  ["1.340.2", "2026-12-24", "The Leave by card has two equal time boxes that say Set time when they are empty."],
+  ["1.340.1", "2026-12-24", "At a new gym, the date now belongs to Or until, on its own line, apart from Just today."],
+  ["1.340.1", "2026-12-24", "On Train, a short exercise name no longer leaves a gap above its sets line, and the gym line joins the lift."],
+  ["1.340.0", "2026-12-24", "The rest alert outside the app is no longer offered on iPhone and iPad, because it did not arrive on time there."],
+  ["1.339.0", "2026-12-24", "After setup, a new user sees their own plan on one page and puts it in use with one tap; until then Today and Train say so."],
+  ["1.339.0", "2026-12-24", "A new plan can now use the app's full exercise list, with well-known lifts first."],
   ["1.338.1", "2026-12-24", "A finished lift on an assisted machine now shows the set with the least help as the top set."],
   ["1.338.0", "2026-12-24", "Underlined words that you can tap are now tags on every page."],
   ["1.337.0", "2026-12-24", "If you set up the app on a second phone or computer, it now offers the training sheet you already have."],

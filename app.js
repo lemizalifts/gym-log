@@ -638,6 +638,7 @@ function digest() {
   const was = start; start = parseDay(tgt("Week 1 start")) || new Date(2026, 11, 14); if (!was) seenDay = today0().getTime();   // at start-up the night rule could not tell which session is today's
   if (was && +was !== +start) { if (Object.keys(pending).length) { clearTimeout(pendTimer); saveCells(); } tDay = null; }   // a typed answer saves to its own row first; a new Week 1 start (setup, a new block, another phone) moves every Daily row: Today reopens on today
   blockRulesMark();
+  stopPut();
   hrows = histRowsOf(); vrMemo = null; tagMemo = null;
   nutriApply();
   badgeSoon();
@@ -3889,12 +3890,13 @@ function gymBar() {
   if (q && q.k === "new") return `<div class="gymq"><b>Trying out a new gym?</b><div class="row2">${B("name", "Yes")}${g ? B("here", "No, I'm at " + g.name) : B("pick", "No")}</div></div>`;
   if (q && q.k === "pick") return `<div class="gymq"><b>Where are you training today?</b>${list()}<div class="row2"><input type="text" class="txt" id="gymName" maxlength="40" placeholder="New gym name">${B("add", "Add")}</div></div>`;
   if (q && q.k === "name") return `<div class="gymq"><b>${q.first ? "Where do you train?" : "What's this gym called?"}</b>${q.first && q.pos === null ? `<span>Couldn't find you, so type the name.</span>` : ""}<div class="row2"><input type="text" class="txt" id="gymName" maxlength="40" placeholder="Gym name">${B("add", "Save")}</div>${list()}</div>`;
-  if (q && q.k === "trip") return `<div class="gymq"><b>Just today, or for a trip until...?</b><div class="row2">${B("today", "Just today")}<input type="date" class="txt" id="gymUntil" min="${isoDay(today0())}">${B("trip", "Until then")}</div></div>`;
+  if (q && q.k === "trip") return `<div class="gymq"><b>How long are you at ${esc(q.g ? q.g.name : "this gym")}?</b><div class="row2">${B("today", "Just today")}</div><div class="row2 gytrip"><label for="gymUntil">Or until</label><input type="date" class="txt" id="gymUntil" min="${isoDay(today0())}" value="${esc(q.u ?? isoDay(addD(today0(), 1)))}">${B("trip", "Save")}</div></div>`;
   const away = g && settings.gymAt && settings.gymAt.id !== settings.gymMain && gymBy(settings.gymAt.id) === g;
   const ep = g && ls.get("gl.cgpass", {})[g.id] ? `<button type="button" class="linkbtn" data-cg="pass" data-id="${esc(g.id)}">Entry pass</button>` : "";
   return g && (gyms().length > 1 || away || ep) ? `<div class="gymat"><span>At <b>${esc(g.name)}</b>${away && settings.gymAt.until ? " until " + esc(new Date(settings.gymAt.until + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }).replace(" ", "\u00a0")) : ""}</span><span class="gybt">${ep}<button type="button" class="linkbtn" data-gym="pick">Change</button></span></div>` : "";
 }
 // after a gym is picked: a trip question for any gym but the main one, then the once-per-lift kit check
+document.addEventListener("input", ev => { if (ev.target.id === "gymUntil" && gymQ) gymQ.u = ev.target.value; });   // a redraw before Save keeps the picked date
 function gymPicked(g) { setGymToday(g); gymQ = g.id !== settings.gymMain ? { k: "trip", g } : null; if (!gymQ) gymDone(); render(); }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-gym]"); if (!b) return; const a = b.dataset.gym; haptic("tap");
@@ -4650,6 +4652,7 @@ function rowNow(x, o) {
   for (const k in x) delete x[k]; Object.assign(x, y, keep); rows[rows.indexOf(y)] = x;
 }
 async function writeLog(x, kind) {
+  { const d = ls.get("gl.tdraft", null); if (d && d.h && !PRACTICE && !CV()) { d.h.forEach(e => { const z = stopHeld.get(e.id); if (x.s.includes(z)) e.z = z; }); ls.set("gl.tdraft", d); } }   // partials or RIR changed after the tick
   const o = saving.get(x) || { n: 0 }; o.n++; o.sid = settings.sheetId; o.base = REPS.map((_, k) => String(((D && D.log[x.r - 5]) || [])[8 + 2 * k] ?? "")); saving.set(x, o);
   try { return await writeLog1(x, kind); } finally { if (!--o.n) saving.delete(x); }
 }
@@ -4670,11 +4673,40 @@ async function writeLog1(x, kind) {
     : [{ range: `Log!S${x.r}:T${x.r}`, values: [[textSafe(x.flag), textSafe(x.notes)]] }];
   if (kind === "sets" && x.flag !== String(was.v[18] || "")) data.push({ range: `Log!S${x.r}`, values: [[textSafe(x.flag)]] });   // the flag cell only: a note typed on another device stays
   x.hard = loggedSets(x) ? String(hardLocal(x)) : ""; cacheLog(x, kind); badgeSoon();   // #349: right with no signal; the sheet's own value replaces it below
-  const ok = await enqueue(data, was);
+  const inQ = x.s.slice(), kept = () => { if (kind !== "flags" && !PRACTICE && !CV()) stopDrop(e => inQ.includes(stopHeld.get(e.id))); };
+  const sent = enqueue(data, was); if (!qFull) kept();   // the row is in the stored queue now
+  const ok = await sent; if (ok) kept();
   if (ok && !PRACTICE) {
     try { const r1 = x.r, [v] = await getRanges([`Log!U${r1}:W${r1}`]); if (x.r !== r1) return ok; const r = v[0] || []; x.vs = r[0] || ""; x.hard = r[2] || ""; cacheLog(x, "flags"); badgeSoon(); } catch (_) {}
   }
   return ok;
+}
+/* A ticked set waits up to 4 s for mergeRemote before it is in the queue. A hard stop of the app in that time (a crash, an
+   empty battery) lost it: it was in no storage key. Now the tick keeps the whole set in gl.tdraft (h) until the queue has it.
+   After a new start digest() puts it back on the screen, and the first good read of the sheet saves it as any other set. */
+const stopHeld = new Map();   // id -> the set object this session put into its row
+const stopSig = z => z.reps === "" ? "" : [z.reps, z.rir, num(z.load) ?? "", z.v === "str" ? "str" : ""].join("|");
+const stopDrop = f => { const d = ls.get("gl.tdraft", null); if (!d || !d.h) return; d.h = d.h.filter(e => !f(e)); if (!d.h.length) delete d.h; if (d.h || Object.keys(d.r).length) ls.set("gl.tdraft", d); else ls.del("gl.tdraft"); };
+function stopKeep(x, k) {   // o = the slot as the sheet still has it (D.log changes only when a write is queued)
+  if (PRACTICE || CV()) return; const d = trDraftGet(), id = qid(), mine = e => e.sid === settings.sheetId && e.r === x.r && e.k === k, was = (d.h || []).find(mine);
+  d.h = [...(d.h || []).filter(e => !mine(e)), { id, sid: settings.sheetId, b: isoDay(start), r: x.r, w: x.week, d: x.day, n: x.name, k, o: was ? was.o : stopSig(parseRow(D.log[x.r - 5], x.r - 5).s[k]), at: x.at || nowStamp(), z: x.s[k] }]; stopHeld.set(id, x.s[k]); ls.set("gl.tdraft", d);
+}
+function stopPut() {   // -> [entry, row] pairs; no row = there is nothing left to save
+  const d = PRACTICE || CV() ? null : ls.get("gl.tdraft", null); if (!d || !d.h) return [];
+  return d.h.filter(e => e.sid === settings.sheetId).map(e => {
+    const ys = e.b === isoDay(start) ? rows.filter(y => y.week === e.w && y.day === e.d) : [], same = ys.filter(y => y.name === e.n);
+    const x = same.length === 1 ? same[0] : (same.length ? same : ys).find(y => y.r === e.r && stripTags(y.name) === stripTags(e.n)); if (!x) return [e];   // same place, other badge: still this lift
+    if (saving.has(x) || x.s.includes(stopHeld.get(e.id))) return [e, x];
+    const cur = x.s[e.k], now = stopSig(cur); let k = e.k;
+    if (now !== e.o && now !== stopSig(e.z)) {   // another phone saved this slot since: a new set takes the next free one, an edit gives way
+      const old = () => document.querySelector(`#view .card[data-r="${x.r}"] .set[data-k="${e.k}"]`)?.remove();   // drawn with the kept value: the next draw must not read it as typed
+      if (e.o) { old(); return [e]; } if (cur.reps === e.z.reps && cur.rir === e.z.rir) { stopHeld.set(e.id, cur); return [e, x]; }
+      k = x.s.findIndex((z, j) => j > e.k && z.reps === ""); old(); if (k < 0) return [e]; }
+    if (!x.s.some((z, j) => j !== k && z.reps !== "")) x.load = e.z.load; x.at = x.at || e.at; stopHeld.set(e.id, x.s[k] = { ...e.z }); return [e, x]; });
+}
+function stopSend() {   // after a good read of the sheet
+  const p = stopPut().filter(([, x]) => !saving.has(x)); if (!p.length) return;
+  stopDrop(e => p.some(([q, x]) => !x && q.id === e.id)); new Set(p.map(([, x]) => x).filter(Boolean)).forEach(x => writeLog(x, "sets"));
 }
 function cacheLog(x, kind) {
   recMemo = null;
@@ -6392,7 +6424,7 @@ const cvMode = () => CV_MODES.some(m => m[0] && m[0] === settings.cv) ? settings
 const accSub = () => [cvMode() ? "Colour vision: " + CV_MODES.find(m => m[0] === cvMode())[1] : "", settings.ts === "l" ? "Large text" : settings.ts === "xl" ? "Larger text" : "", settings.motion === "less" ? "Less motion" : "", settings.contrast === "more" ? "More contrast" : ""].filter(Boolean).join(" · ") || "Standard";
 function accRows() {
   return `    <div class="f wide" data-k="colour blind color blind colourblind protanopia deuteranopia tritanopia achromatopsia red green blue yellow greyscale grayscale vision"><label>Colour vision<span class="u">Red-weak and green-weak: the two kinds of red-green colour blindness. Blue-yellow: the rare kind. All-round safe: one set for all three. Greyscale: for no colour vision.</span></label>${chipsRow("cv", CV_MODES, cvMode())}${cvPreview()}</div>
-    ${matchMedia("(display-mode: standalone)").matches ? `<div class="f wide" data-k="top gap header blur status bar iphone notch space"><label>Space above the header<span class="u">Moves the header down, clear of the iPhone status-bar blur. The change shows at once.</span></label>${chipsRow("topgap", [[0, "0"], [6, "6"], [12, "12"], [18, "18"], [24, "24"], [30, "30"]], settings.topgap ?? 12)}</div>` : ""}
+    ${matchMedia("(display-mode: standalone)").matches ? `<div class="f wide" data-k="top gap header blur status bar iphone notch space"><label>Space above the header<span class="u">Moves the header down, clear of the iPhone status-bar blur. The change shows at once.</span></label>${chipsRow("topgap", (navigator.standalone ? [0, 6, 18, 24, 28, 34] : [0, 6, 12, 18, 24, 30]).map(n => [n, "" + n]), topGap())}</div>` : ""}
     <div class="f wide" data-k="text size font size bigger larger zoom read"><label>Text size<span class="u">Makes everything in the app bigger.</span></label>${chipsRow("ts", [["", "Standard"], ["l", "Large"], ["xl", "Larger"]], settings.ts || "")}</div>
     <div class="f wide" data-k="contrast high contrast faint grey text readability"><label>Contrast<span class="u">Darker small text and lines.</span></label>${chipsRow("contrast", [["", "Standard"], ["more", "More"]], settings.contrast || "")}</div>
     <div class="f wide" data-k="motion animation reduce motion dizzy vestibular"><label>Motion<span class="u">Less stops slides and confetti. Auto follows your phone.</span></label>${chipsRow("motion", [["", "Auto"], ["less", "Less"]], settings.motion || "")}</div>
@@ -6728,6 +6760,8 @@ function themeFx(btn, go) {
   vt.ready.catch(() => {});   // Me hunt 22 Dec: a second tap skips the first wipe; its rejection went out as an error report
   vt.finished.finally(() => R.classList.remove("vtwipe")).catch(() => {});
 }
+// iPhone: 28 puts the title 1 px below the blur. A saved 12 is the old default, so it moves too.
+const topGap = () => { const g = settings.topgap ?? "", d = navigator.standalone ? 28 : 12; return g === "" || +g === 12 ? d : +g || 0; };
 function applyTheme() {
   applyAccent(); const R = document.documentElement, t = settings.theme || "auto"; if (t === "auto") delete R.dataset.theme; else R.dataset.theme = t;
   // accessibility: colour vision (safe / grey), text size (l / xl), motion (less), contrast (more)
@@ -6736,7 +6770,7 @@ function applyTheme() {
   put("motion", settings.motion === "less" ? "less" : ""); put("contrast", settings.contrast === "more" ? "more" : "");
   reduceMotion = motionMQ.matches || settings.motion === "less";
   // Kyle 16 Dec 18:12: the iOS status-bar blur height changes by phone and iOS version, so the top gap is his to set (Home Screen app only)
-  if (settings.topgap !== undefined && settings.topgap !== "") R.style.setProperty("--topgap", (+settings.topgap || 0) + "px"); else R.style.removeProperty("--topgap");
+  R.style.setProperty("--topgap", topGap() + "px");
 }
 
 /* RW121 look B (Kyle 20 Dec 19:39): a removed exercise card sinks 8 px and dissolves from its edges inward, with a little soft
@@ -7002,7 +7036,7 @@ document.addEventListener("click", async ev => {
   if (a === "reset") {
     if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) return;   // T21/U15 (22 Dec): a fast double tap is not the confirm tap
     if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Tap again to clear load, sets, flags and notes"; setTimeout(() => { if (b.isConnected) { b.classList.remove("arm"); b.textContent = "Reset this exercise"; } }, 4000); return; }
-    x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
+    stopDrop(e => x.s.includes(stopHeld.get(e.id))); x.load = ""; x.s = x.s.map(() => ({ reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" })); x.flag = ""; x.notes = ""; x.vs = ""; x.hard = ""; b.textContent = "…"; unmarkSessionDone();
     rerender(false); await writeLog(x, "all"); rerender(false); return;
   }
   if (a === "remove") {
@@ -7030,7 +7064,7 @@ document.addEventListener("click", async ev => {
       if (lastSave && lastSave.r === x.r && lastSave.k === k && Date.now() - lastSave.at < 1000) return;   // taps within a second of Save (a slow phone tapped again and again) do not arm Clear
       if (b.classList.contains("arm") && Date.now() - (+b.dataset.armAt || 0) < 450) { b.dataset.armAt = Date.now(); return; }   // U15: like Reset, a fast double tap is not the confirm tap; each fast tap starts the wait again
       if (!b.classList.contains("arm")) { b.classList.add("arm"); b.dataset.armAt = Date.now(); b.textContent = "Clear"; b._armT = setTimeout(() => { if (b.isConnected && b.classList.contains("arm")) { b.classList.remove("arm"); b.textContent = "✓"; } }, 3000); return; }
-      x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; trDraftDrop(x, k); flagDrop(x, k + 1); if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
+      stopDrop(e => stopHeld.get(e.id) === cur); x.s[k] = { reps: "", rir: "", load: "", split: "", part: "", side: "", v: "" }; trDraftDrop(x, k); flagDrop(x, k + 1); if (!loggedSets(x)) { x.vs = ""; x.hard = ""; } unmarkSessionDone();
       rerender(); await writeLog(x, "sets"); rerender(); return;
     }
     if (x.week > Math.max(1, Math.floor(Math.round((today0() - start) / dayMs) / 7) + 1) + 1) { flash(setEl, `Week ${x.week} starts on ${fmtDate(dateForIndex(x.week * 7 - 3))}. You can log its sets from ${fmtDate(dateForIndex(x.week * 7 - 10))}.`); return; }   // this week and next week (a day early) are open
@@ -7044,7 +7078,7 @@ document.addEventListener("click", async ev => {
     const wasPR = isPR(x); trSetOpen = "";
     lastSave = { r: x.r, k, at: Date.now() };
     if (!x.load || k === 0 || !x.s.some((z, j) => j !== k && z.reps !== "")) x.load = lv; const str = on.dataset.v === "S"; x.s[k] = { reps, rir: str ? "" : on.dataset.v, load: lv, part: setEl.dataset.part || "", side, v: str ? "str" : x._var || "", split: isTA(x) ? [...cardEl.querySelectorAll("[data-a=horn]")].map(h => num(h.value) || 0).join("/") : "" };
-    trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
+    stopKeep(x, k); trDraftDrop(x, k); x._kept = null; x._fresh = on.dataset.v === "4" && !sessionsOf(x).length && !x.s.some((z, j) => j !== k && z.reps !== "" && +z.rir >= 4) ? k : null;
     const clkR = !moClk() && b.getBoundingClientRect();   // RW94: the first saved set of today's session starts the clock
     audioInit(); startRest(x, k); stampSession(cur.reps === ""); liveCalibrate(x, k); rerender(); if (clkR) moClkFly(clkR); const fx0 = Date.now(); savedFx(cardEl.dataset.i, k, fx0); if (!wasPR && isPR(x)) pbFx(cardEl.dataset.i); comboFx(x, cardEl.dataset.i); markSessionDone();
     if (dayDone(week, day)) { if (!fkOn(week, day)) setTimeout(nutshell, 600); } else autoAdvance(x);   // FK3: the nutshell waits for Finish on the Plan done bar
@@ -7100,12 +7134,12 @@ const typedSets = (cardEl, x) => [...cardEl.querySelectorAll(".set")].map(el => 
 /* Typed but unsaved reps and RIR were wiped by any full redraw: + set, Pause, Later, a swap, Today and back, or the app
    closed mid-set. They are kept per Log row for today (gl.tdraft) and put back when Train draws; a set saved or cleared
    since is drawn from x.s (putTyped only fills a row in the same saved state). */
-const trDraftGet = () => { const d = ls.get("gl.tdraft", null), t = isoDay(today0()); return d && d.on === t ? d : { on: t, r: {} }; };
+const trDraftGet = () => { const d = ls.get("gl.tdraft", null), t = isoDay(today0()); return d && d.on === t ? d : { on: t, r: {}, ...(d && d.h ? { h: d.h } : {}) }; };
 function trDraftTake() {
   if (PRACTICE || CV()) return; const cs = document.querySelectorAll("#view .card[data-i]"); if (!cs.length || !rows) return; const d = trDraftGet();
   cs.forEach(c => { const x = rows.find(y => String(y.r) === c.dataset.r); if (!x) return; const k = typedSets(c, x).filter(o => o.part || o.rir || o.ins.some(([a, v]) => a !== "load" && String(v).trim()));
     if (k.length) d.r[x.r] = k; else delete d.r[x.r]; });
-  if (Object.keys(d.r).length) ls.set("gl.tdraft", d); else ls.del("gl.tdraft");
+  if (d.h || Object.keys(d.r).length) ls.set("gl.tdraft", d); else ls.del("gl.tdraft");
 }
 function trDraftPut() { if (PRACTICE || CV()) return; const d = ls.get("gl.tdraft", null); if (!d || d.on !== isoDay(today0())) return; for (const r in d.r) { const x = rows.find(y => String(y.r) === r); if (x) putTyped(x, d.r[r]); } }
 const trDraftDrop = (x, k) => { const d = ls.get("gl.tdraft", null); if (!d || !d.r[x.r]) return; d.r[x.r] = d.r[x.r].filter(o => +o.k !== k); if (!d.r[x.r].length) delete d.r[x.r]; ls.set("gl.tdraft", d); };
@@ -7506,6 +7540,9 @@ function reorderFx(picked, redraw) {
   });
   if (picked != null) haptic("tap");
 }
+/* Kyle 24 Dec 19:06: an iPhone draws an empty time box with nothing in it, so the box says "Set time" until it has a time */
+const lbBox = (id, label, v) => `<label><span>${label}</span><span class="lbbox${v ? "" : " none"}"><input type="time" id="${id}" value="${esc(v)}"></span></label>`;
+document.addEventListener("input", ev => { const b = ev.target.closest(".lbbox"); if (b) b.classList.toggle("none", !ev.target.value); });
 document.addEventListener("change", ev => {   // GC15 D: leave-by (today only) and the closing time of the gym you are at
   const t = ev.target; if (t.id === "leaveBy") { settings.leaveBy = t.value ? { day: isoDay(today0()), t: t.value } : null; saveSettings(); trainHeader(); }
   else if (t.id === "gymClose" && gymNow()) { const c = Object.assign({}, settings.gymClose); if (t.value) c[gymNow().id] = t.value; else delete c[gymNow().id]; settings.gymClose = c; saveSettings(); trainHeader(); }
@@ -7516,7 +7553,7 @@ function openTools() {
   const ch = (key, opts) => `<div class="chips eq" style="--n:${opts.length}" data-mode="${key}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(m[key] || "") === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="toolsclose" aria-label="Close">✕</button><h2>Session tools</h2><span></span></div><div class="sheetbody">${isDsk() ? "" : `<section class="card trtx"><div class="tebtns2"><button type="button" class="btn alt" data-act="voice">Voice note</button>${moGstBtn().replace("toolsbtn ", "btn alt ")}</div>${finishLine()}${weekVolLine(week)}</section>`}
     <section class="card"><h2>Time</h2><p class="sub">Trims isolation sets first. The first big lift stays whole.</p>${ch("time", [["", "Full"], [60, "60 min"], [45, "45 min"], [35, "35 min"]])}</section>
-    <section class="card"><h2>Leave by</h2><p class="sub">Only used for a warning. When the late end of your finish time passes it, the Train tab says how many sets will not fit.</p><div class="lbrow"><label>Today I need to leave by <input type="time" id="leaveBy" value="${esc(settings.leaveBy && settings.leaveBy.day === isoDay(today0()) ? settings.leaveBy.t : "")}"></label>${gymNow() ? `<label>${esc(gymNow().name)} closes at <input type="time" id="gymClose" value="${esc((settings.gymClose || {})[gymNow().id] || "")}"></label>` : ""}</div></section>
+    <section class="card"><h2>Leave by</h2><p class="sub">Train warns you if your sets will not fit in time.</p><div class="lbrow">${lbBox("leaveBy", "Leave today at", settings.leaveBy && settings.leaveBy.day === isoDay(today0()) ? settings.leaveBy.t : "")}${gymNow() ? lbBox("gymClose", "Gym closes at", (settings.gymClose || {})[gymNow().id] || "") : ""}</div>${gymNow() ? `<p class="sub lbgym">Closing time for ${esc(gymNow().name)}</p>` : ""}</section>
     <section class="card"><h2>Short session</h2><p class="sub">For a rough day: less time, but each set is harder. 25–35 min: the first 2 machine exercises for the main muscle, 2–3 sets at ${noFail() ? "1 RIR" : "0–1 RIR, drop set or partials on the last set"}. On a day with the effort cap, sets stop with 2+ reps in reserve.</p><div class="chips eq" style="--n:2" data-lpd="1"><button type="button" data-v="0" class="${m.lpd ? "" : "on"}">Normal</button><button type="button" data-v="1" class="${m.lpd ? "on" : ""}">Short session</button></div></section>
     <section class="card"><h2>Energy</h2><p class="sub">80%: one set less on isolation. 60%: one set less on everything but the first big lift.</p>${ch("energy", [["", "100%"], [80, "80%"], [60, "60%"]])}</section>
     <section class="card"><h2>Away from your gym?</h2><p class="sub">Pick what the gym has. Each exercise you cannot do shows the closest swap for the same muscles.</p><div class="chips eq" style="--n:2" data-mode="kit">${Object.entries(KITS).map(([v, l]) => `<button type="button" data-v="${v}" class="${(m.kit || "full") === v ? "on" : ""}">${l}</button>`).join("")}</div></section>
@@ -9655,7 +9692,7 @@ function quickLog() {
   if (!load || !reps) return quickMsg("Log the first set of " + nice(shortName(x)) + " on the card. The shortcut copies it after that.");
   if (ask && !confirm(`Log ${load} × ${reps}${rir !== "" ? " at " + rir + " in reserve" : ""} on ${nice(shortName(x))}? This link has no key. Copy the log link again from Me › Shortcuts and it logs without asking.`)) return quickMsg("Nothing was logged.");
   if (!x.load) x.load = load;
-  x.s[k] = { reps, rir, load, part: "", split: prev ? prev.split || "" : "" };
+  x.s[k] = { reps, rir, load, part: "", split: prev ? prev.split || "" : "" }; stopKeep(x, k);
   stampSession(); markSessionDone(); writeLog(x, "sets");
   curEx = slideIx(rs, x); uiSave();
   quickMsg(`Logged set ${k + 1} of ${nice(shortName(x))}: ${fmtL(mk(x), num(load) || 0)} × ${reps}, RIR ${rir}. Wrong? Change it on the card.`, true);
@@ -10062,7 +10099,7 @@ function moSignNo() {   // back from Google with an error the person saw (not a 
 }
 async function refresh(full, maySkip) {
   try {
-    await loadAll(maySkip);
+    await loadAll(maySkip); stopSend();
     backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
     noRead = false;
     if ($("banner").dataset.kind === "err") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
