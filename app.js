@@ -1280,7 +1280,7 @@ function weekSlide(g, d) {
   const R = document.documentElement, end = () => { g.remove(); if (!document.querySelector(".wkghost")) R.classList.remove("wksl"); }; R.classList.add("wksl");
   g.animate([{ transform: "none", opacity: 1 }, { transform: `translateX(${-d * 100}%)`, opacity: .3 }], O).finished.then(end, end);
   v.animate([{ transform: `translateX(${d * 100}%)`, opacity: .3 }, { transform: "none", opacity: 1 }], O);
-  const lab = document.querySelector("#top .wk .num"); if (lab) lab.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "linear" });
+  const lab = document.querySelector("#top .num"); if (lab) lab.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "linear" });
 }
 function dealDays(root, from) {
   if (reduceMotion || !root || !root.animate) return;
@@ -1728,6 +1728,9 @@ function wkRing(wk) {
 }
 function head(title, sub, row2 = "") { return `<div class="wrap"><div class="tr"><div class="ttl"><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ""}</div>${avatarBtn()}</div>${row2}</div>`; }
 const stepper = (dn, up, label) => `<div class="wk"><button type="button" data-act="${dn}" aria-label="Previous">‹</button><span class="num">${label}</span><button type="button" data-act="${up}" aria-label="Next">›</button></div>`;
+/* the phone bar of Plan and Progress: the name and the week between two arrows, as on Today; a page with no week has no arrows */
+const weekTop = (title, sub, nav, dn, up) => { const btn = (act, label, d) => act ? `<button class="iconbtn" type="button" data-act="${act}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>` : "";
+  return `<div class="wrap tbar"><div class="tr"><div class="ttl">${btn(dn, "Previous week", "M15 5l-7 7 7 7")}<div class="tx"><h1>${title}</h1><div class="sub"><span>${sub}</span></div></div>${btn(up, "Next week", "M9 5l7 7-7 7")}</div>${avatarBtn()}</div>${nav}</div>`; };
 const segs = (tab, cur, items) => `<div class="seg" role="tablist">${items.map(([k, l]) => `<a href="#${tab}/${k}" role="tab" class="${k === cur ? "on" : ""}">${l}</a>`).join("")}</div>`;
 let subRoute = "";
 /* ================= TODAY ================= */
@@ -5185,8 +5188,8 @@ function viewProgress0() {
   if (pWeek == null || (pWeek === pAuto && subRoute !== "review")) pWeek = pAuto = progWeekDefault();
   const w = pWeek;
   const PS = progSubs(), sub = PS.some(x => x[0] === subRoute) ? subRoute : PS[0][0]; guideSub = sub;
-  $("top").innerHTML = head("Progress", isDsk() ? `Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}` : rv(w, 1) ? "from " + esc(rv(w, 1)) : "",
-    `<div class="row2">${stepper("pdown", "pup", w === 0 ? "Intro" : "Week " + w)}</div>${segs("progress", sub, PS)}`);
+  const from = rv(w, 1) ? " · from " + esc(rv(w, 1)) : "", wk = w === 0 ? "Intro" : "Week " + w, nav = segs("progress", sub, PS);
+  $("top").innerHTML = isDsk() ? head("Progress", `Week ${w === 0 ? "0 (intro)" : w}${from}`, `<div class="row2">${stepper("pdown", "pup", wk)}</div>${nav}`) : weekTop("Progress", `<b class="num">${wk}</b><i class="wkl">${from.replace("from ", "")}</i>`, nav, "pdown", "pup");
   if (!progApi) { const was = progFail; progLoad().then(ok => { if (route === "progress" && !["cardio", "tt"].includes(progSubs().some(x => x[0] === subRoute) ? subRoute : progSubs()[0][0]) && (ok || !was)) { render(); if (ok) animateIn("fade"); } }); }   // prog.js: once, the first time Progress opens; a failed load redraws once to say so
   if (sub === "cardio") { if (cdApi) $("view").innerHTML = cdApi.progCardioView(); else lazyPage(cdApiLoad); moProg(); return; }
   if (sub === "tt") { $("view").innerHTML = ttApi ? ttApi.prog() : ttWait(); if (!ttApi) ttLoad(); return; }   // TT14: Skills, Hybrid or Work part (tt.js)
@@ -5643,8 +5646,9 @@ function viewPlan() {
   if (planWeekDay !== t0) { planWeek = null; planWeekDay = t0; }   // #274: a new day opens on the week of today, not the week picked before the start date
   if (planWeek == null) planWeek = Math.max(planMinW(), cur ? (cur.over ? maxWeek() : cur.week) : 0);   // #346: after the block, its last week
   const w = planWeek;
-  $("top").innerHTML = head("Plan", sub === "week" || sub === "program" ? (w === 0 ? "Intro days" : "Week " + w) : (sub === "cardio" ? "Cardio and steps" : sub === "build" ? "Block builder" : sub === "import" ? "Your own plan" : sub === "ex" ? "Exercise" : "Exercises and machines"),
-    `${sub === "week" || sub === "program" ? `<div class="row2">${stepper("plw-", "plw+", w === 0 ? "Intro" : "Week " + w)}</div>` : ""}${segs("plan", sub === "ex" ? "machines" : sub, planSubs())}`);
+  const byWk = sub === "week" || sub === "program", wk = w === 0 ? "Intro" : "Week " + w, nav = segs("plan", sub === "ex" ? "machines" : sub, planSubs()),
+    what = byWk ? (w === 0 ? "Intro days" : "Week " + w) : sub === "cardio" ? "Cardio and steps" : sub === "build" ? "Block builder" : sub === "import" ? "Your own plan" : sub === "ex" ? "Exercise" : "Exercises and machines";
+  $("top").innerHTML = isDsk() ? head("Plan", what, `${byWk ? `<div class="row2">${stepper("plw-", "plw+", wk)}</div>` : ""}${nav}`) : byWk ? weekTop("Plan", `<b class="num">${wk}</b>`, nav, "plw-", "plw+") : weekTop("Plan", what, nav);
   let h = "";
   const codes = w === 0 ? ["I1", "I2", "I3"] : weekCodes(w);
   const nameOf = c => (w === 0 ? INTRO[c][1] : (sessNames[c] || c)).replace(" - ", ": ");
