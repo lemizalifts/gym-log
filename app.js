@@ -4207,9 +4207,9 @@ function applyMode0() {
     x.rir = "3–4"; x.rirNote = "deload week · fewer sets, same loads"; if (x.sets < x.setsBase) x.modeNote = x.rirNote; }); }
   if (m.up && Date.now() < m.upT) rs.forEach(x => { if (legLift(x) && !loggedSets(x)) { x.sets = 0; x.lpd = "skip"; x.upSkip = 1; x.modeNote = m.up + " · upper body only: skip"; } });   // TT 2.6 W3: the Hybrid day card said upper body only (race window, or a hard run under 6 h ago)
   if (m.lpd) {   // plan: first 2 exercises for the priority group, machines or cables, 2-3 sets at 0-1 RIR, drop set or partials on the last set; no heavy free weights, no RDL
-    const pri = ["Chest", "Quads", "Back"], g0 = (rs.map(x => exInfo(x).group).find(g => pri.includes(g))) || exInfo(rs[0] || {}).group;
+    const pri = ["Chest", "Quads", "Back"], up = rs.filter(x => !x.upSkip), g0 = (up.map(x => exInfo(x).group).find(g => pri.includes(g))) || exInfo(up[0] || rs[0] || {}).group;
     const ok = x => ["machine", "cable"].includes(eqOf(x.plain)) && !/romanian|RDL/i.test(x.plain);
-    const keep = rs.filter(x => exInfo(x).group === g0 && ok(x)).slice(0, 2);
+    const keep = up.filter(x => exInfo(x).group === g0 && ok(x)).slice(0, 2);
     rs.forEach(x => { if (keep.includes(x)) { x.lpd = "keep"; if (isDlRow(x)) { x.sets = Math.min(3, x.sets); x.modeNote = "short session"; return; }   // a deload week keeps its own sets and 3-4 in reserve (Recovery 23.1)
         x.sets = Math.min(3, Math.max(2, x.setsBase)); x.rir = "0–1"; x.modeNote = SHORT_HARD; }
       else if (!loggedSets(x)) { x.sets = 0; x.lpd = "skip"; x.modeNote = "short session: skip"; } });
@@ -11255,7 +11255,7 @@ function weekSoFar() {   // this week's cardio sessions and heavy lower-body day
 function sportWait() {
   if (!hasGoal("sport")) return 0;
   let s = settings.sport; const t = today0();
-  if (!s || !s.start) { s = { start: isoDay(t) }; if (D && D.cardio && !(featOn("settingsSync") && setTab === undefined)) { settings.sport = s; saveSettings(); } }   // not before the sheet's settings are read: another phone may hold the start
+  if (!s || !(new Date(s.start + "T00:00:00") <= t)) { s = { start: isoDay(t) }; if (D && D.cardio && !(featOn("settingsSync") && setTab === undefined)) { settings.sport = s; saveSettings(); } }   // not before the sheet's settings are read: another phone may hold the start
   const b = isoDay(addD(new Date(s.start + "T00:00:00"), -28));
   if ((D && D.cardio || []).some(r => r && r[0] >= b && r[3] === "hard")) return 0;   // used to Hard work, or a Hard session logged since
   const h = hCm(), w = bwNow(), slow = ageNow() >= 60 || (h > 100 && w && w / ((h / 100) ** 2) >= 30) || settings.exp === "start";

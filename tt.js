@@ -181,7 +181,7 @@ window.GN_TT = A => {
   function ladderMove(id, s, lg, todayIso) {
     const st = stepsOf(id)[s.i], on = lg.filter(e => e.i === s.i), last2 = on.slice(-2);
     if (!st) return "";
-    if (st[4] === "r" && !/k/.test(st[5]) && on.length && !on[on.length - 1].p && (!s.hold || todayIso >= s.hold) && on[on.length - 1].s.some(z => num(z[0]) > 30)) return s.i < stepsOf(id).length - 1 ? "up" : "";   // over 30 reps = step up (1.6)
+    if (st[4] === "r" && !/k/.test(st[5]) && on.length && !on[on.length - 1].p && (!s.hold || todayIso >= s.hold) && on[on.length - 1].s.some(z => num(z[0]) > 30 && (/b/.test(st[5]) || !z[4]))) return s.i < stepsOf(id).length - 1 ? "up" : "";   // over 30 reps = step up (1.6)
     if (last2.length === 2 && last2.every(e => !e.p) && last2.every(e => meets(st, e, st[3])) && daysBetween(s.since, todayIso) >= 7 * minWeeks(st) && (!s.hold || todayIso >= s.hold) && s.i < stepsOf(id).length - 1) return "up";
     if (last2.length === 2 && last2.every(e => below(st, e)) && s.i > 0 && (!s.hold || todayIso >= s.hold)) return "down";   // never a second step down inside the 1-week hold
     return "";

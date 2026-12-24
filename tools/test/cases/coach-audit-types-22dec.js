@@ -24,7 +24,10 @@ const DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 10), gap = (a, 
   // the state ends with its reason, and the other session tools keep it
   const lg = x => x.ev(`dayRows(week, day).filter(legLift).map(x => x.sets + (x.lpd || ""))`), start = x => x.page.evaluate(() => document.querySelector('[data-tt=lift]').click());
   h = await open({ now: '2026-12-21T09:00:00', hash: '#train', token: true, settings: IR('10k', '2026-12-24'), mut: D => { D.cardio = []; } }); await wait(h); await h.page.waitForTimeout(250); await start(h); await h.page.waitForTimeout(400);
-  const en0 = v => h.ev(`(() => { const a = ls.get("gl.mode", {}), k = week + "|" + day; a[k].energy = ${v}; ls.set("gl.mode", a); applyMode0(); })()`); await en0(80); const en = await lg(h); await en0(0); await h.ev(`settings.trMode = "iron", render()`); await h.page.waitForTimeout(300);
+  const en0 = v => h.ev(`(() => { const a = ls.get("gl.mode", {}), k = week + "|" + day; a[k].energy = ${v}; ls.set("gl.mode", a); applyMode0(); })()`); await en0(80); const en = await lg(h); await en0(0); await h.ev(`(() => { const a = ls.get("gl.mode", {}); a[week + "|" + day].lpd = 1; ls.set("gl.mode", a); applyMode0(); })()`);
+  const sh = await lg(h), shUp = await h.ev(`dayRows(week, day).filter(x => !legLift(x) && x.lpd === "keep" && x.sets > 0).length`); await h.ev(`(() => { const a = ls.get("gl.mode", {}); delete a[week + "|" + day].lpd; ls.set("gl.mode", a); applyMode0(); })()`);
+  check('Hybrid upper body only: Short session keeps upper body lifts and brings no leg lift back', sh.every(x => x === '0skip') && shUp > 0, { sh, shUp });
+  await h.ev(`settings.trMode = "iron", render()`); await h.page.waitForTimeout(300);
   const again = await h.ev(`(document.querySelector('[data-tt=lift]') || { dataset: {} }).dataset.up`); await start(h); await h.page.waitForTimeout(400); const two = await lg(h);
   await h.page.clock.setFixedTime(new Date('2026-12-22T09:00:00')); await h.ev(`applyMode0()`); const next = await lg(h);
   check('Hybrid upper body only: Energy 80% does not bring the leg lifts back, a second Start keeps them out, and the next day the session is whole again', en.every(x => x === '0skip') && again === 'race soon' && two.every(x => x === '0skip') && next.every(x => parseInt(x) > 0), { en, again, two, next }); await h.browser.close();
@@ -46,6 +49,10 @@ const DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 10), gap = (a, 
     check(`Sport, ${n}: no planned Hard session and no sprints for ${weeks} weeks, then both start (CE 14.2, 23.3)`, !w.some(x => /HARD|Sprints|Sport or game/.test(x)) && w.filter(x => /Cardio, 20 min/.test(x)).length === 2 && left === weeks && after[0] === 0 && after[1] === 2, { w, left, after }); await h.browser.close(); }
   h = await mk({}); await wait(h); await h.page.waitForTimeout(400); await h.ev(`setTab = true`); const w0 = await h.ev(`sportWait()`); await h.page.clock.setFixedTime(new Date('2026-12-28T09:00:00')); await h.ev(`D.cardio.push(["2026-12-23", "Other", 60, "hard", "Football", "", "18:00"])`);
   check('Sport: a Hard session logged during the wait ends the wait', w0 === 4 && await h.ev(`sportWait()`) === 0, [w0, await h.ev(`sportWait()`)]); await h.browser.close();
+  for (const [n, start] of [['damaged', 'abc'], ['in the future', '2027-12-01'], ['empty', '']]) {
+    h = await mk({ age: '64', sport: { start } }); await wait(h); await h.page.waitForTimeout(400); await h.ev(`setTab = true`); await legs(h, [3]); w = await wk(h); const left = await h.ev(`sportWait()`), kept = await h.ev(`settings.sport.start`);
+    await h.ev(`D.cardio.push(["2026-12-21", "Other", 60, "hard", "Football", "", "07:00"])`);
+    check(`Sport, 64 years, saved start date ${n}: it counts as no start (8 weeks from today, no sprints), and a logged Hard session ends the wait`, left === 8 && kept === '2026-12-21' && !w.some(x => /HARD|Sprints/.test(x)) && await h.ev(`sportWait()`) === 0, { left, kept, w }); await h.browser.close(); }
   h = await open({ now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, settings: { goals: ['sport', 'muscle'], age: '64' }, mut: D => { D.cardio = []; } }); await h.page.waitForTimeout(500);
   let t = await h.ev(`(document.querySelector('.cpl') || { innerText: "" }).innerText.replace(/\\s+/g, " ")`); check('Sport card in the first weeks: fast work "In 8 weeks", not "Sprints and jumps", and no "0 of 1" Hard session', /Fast work In 8 weeks/i.test(t) && !/Sprints and jumps Short/i.test(t) && !/of 1/.test(t), t.slice(0, 200)); await h.browser.close();
   for (const [n, row, span] of [['today', '2026-12-22', 3], ['yesterday', '2026-12-21', 2]]) {
@@ -84,6 +91,8 @@ const DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 10), gap = (a, 
   check('age 64: one more week on each step (TT 1.8, 1.9): still PU5 on day 17 (age 30: PU6), PU6 after 3 weeks, and the card says "at least 3"', r.b === 'PU5' && r30.b === 'PU6' && r64.b === 'PU6' && /at least 3/.test(r.card), [r.b, r30.b, r64.b, r.card.slice(0, 140)]);
   r = await run('push', 4, 12, 3, {}, { ill: { from: '2026-11-02' } }); check('ill: the card says the easier practice does not count toward moving up, and it does not', r.b === 'PU5' && /does not count/.test(r.card), r);
   r = await run('pull', 5, 8, 3, { band: '20 kg' }); check('pull-up PL6 with a band does not pass the step without a band, and the card says so (TT 1.7)', r.b === 'PL6' && /band does not count/.test(r.card), r);
+  r = await run('pull', 5, 31, 1, { band: '20 kg' }, {}, DS.slice(-1)); check('pull-up PL6: over 30 reps with a band is not a step up', r.b === 'PL6', [r.a, r.b]);
+  r = await run('pull', 5, 31, 1, {}, {}, DS.slice(-1)); check('CONTROL pull-up PL6: over 30 reps without a band is a step up (TT 1.6)', r.b === 'PL7', [r.a, r.b]);
   r = await run('pull', 4, 8, 3, { band: '20 kg' }); check('CONTROL band-assisted pull-up PL5 with a band passes', r.b === 'PL6', [r.a, r.b]);
   r = await run('pull', 7, 6, 3); check('weighted pull-up PL8 with no added kg does not pass', r.b === 'PL8' && /with added kg/.test(r.card), r);
   r = await run('pull', 7, 6, 3, { kg: '5' }); check('CONTROL weighted pull-up PL8 with 5 kg passes', r.b === 'PL9', [r.a, r.b]);
