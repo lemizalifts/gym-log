@@ -306,3 +306,4 @@ date,job,model,usd,run
 2026-12-24,build,claude-opus-5-5,0.4486,51476464840
 2026-12-24,ci-summary,claude-haiku-5-5,0.0079,51477380591
 2026-12-24,ci-summary,claude-haiku-5-5,0.0037,51477738444
+2026-12-24,first-check,claude-opus-5-5,0.7788,51476871066
