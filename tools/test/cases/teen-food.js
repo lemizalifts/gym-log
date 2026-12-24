@@ -19,7 +19,7 @@ const me = async (s, fn) => {
     const r = await me({ age: String(age), goals }), g = goals.join("+"), teen = age < 18;
     if (goals.length === 1 && goals[0] === "muscle") ok(r.n.adj > 0 && r.n.kcal > r.n.maint, `age ${age} ${g}: a small surplus stays (${r.n.kcal} over ${r.n.maint})`);
     else if (teen) ok(r.n.adj === 0 && r.n.kcal === m10(r.n.maint), `age ${age} ${g}: target at maintenance (${r.n.kcal} kcal, maintenance ${r.n.maint}, adj ${r.n.adj})`);
-    else if (goals.length === 2) ok(r.n.adj === 0 && r.n.kcal === m10(r.n.maint), `age ${age} ${g}: 1 to 3 years of training = maintenance (${r.n.kcal}, maintenance ${r.n.maint})`);   // "under" passed only by rounding
+    else if (goals.length === 2) ok(r.n.adj === -0.1 && Math.abs(r.n.kcal - r.n.maint * 0.9) <= 5, `age ${age} ${g}: 1 to 3 years of training = 10% under the first guess (${r.n.kcal}, maintenance ${r.n.maint})`);   // "under" passed only by rounding
     else ok(r.n.kcal < r.n.maint, `age ${age} ${g}: adult deficit stays (${r.n.kcal} under ${r.n.maint})`);
     if (teen) ok(r.n.pPer >= 1.2 && r.n.pPer <= 1.6, `age ${age} ${g}: protein ${r.n.pPer} g/kg is within 1.2-1.6`);
     else ok(r.n.pPer > 1.6, `age ${age} ${g}: adult protein stays (${r.n.pPer} g/kg)`);
