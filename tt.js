@@ -7,7 +7,7 @@
    Storage: settings.ttBody, settings.ttIron, settings.ttGrind (small, synced to the "App settings" tab). Runs and
    conditioning sessions are rows of the Cardio tab, with the extra fields as JSON in column K ("More"). */
 "use strict";
-window.GN_TT_V = "1.311.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_TT_V = "1.312.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_TT = A => {
   const { $, esc, num, settings, dayMs, today0, isoDay, fmtDate } = A;
   const S = () => settings, save = () => A.saveSettings(), D = () => A.D(), go = () => A.render();
@@ -90,7 +90,7 @@ window.GN_TT = A => {
      2 sessions of 20 min. Mobility: 1 holds session (10 min for each tight area), and 2 cardio sessions of 20 min. A cardio minutes plan, when
      there is one, places the cardio itself. Done sessions this week count first. */
   function goalPlace(days, P) {
-    const teen = A.u18(), sport = !teen && A.hasGoal("sport"), mob = !A.hasGoal("sport") && A.hasGoal("mobility"); if (!sport && !mob) return;
+    const teen = A.u18(), sport = !teen && A.hasGoal("sport"), mob = (teen || !A.hasGoal("sport")) && A.hasGoal("mobility"); if (!sport && !mob) return;
     const t = iso(today0()), wk = cRows().filter(r => r[0] >= days[0].iso && r[0] <= days[6].iso && num(r[2]) > 0);
     const n20 = wk.filter(r => num(r[2]) >= 20).length + days.reduce((a, d) => a + d.runs.filter(r => !r.done).length + (d.grind && !d.grind.done ? 1 : 0), 0);
     const hold = r => mob && r[3] !== "hard" && (r[1] === "Other" || /mobil|stretch/i.test(r[1] + " " + r[4])), did = {}; wk.forEach(r => { if (num(r[2]) >= 20 || r[3] === "hard" || hold(r)) did[r[0]] = 1; });   // a day with a logged goal session gets no second one
