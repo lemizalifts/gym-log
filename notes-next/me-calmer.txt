@@ -1,1 +1,0 @@
-feature: The Me page has its lighter text and rounded groups back, with pale banners in place of the black ones. The empty space at the end of the phone pages is gone, except while the rest timer runs.
