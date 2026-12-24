@@ -1,4 +1,5 @@
 [
+  ["1.308.0", "2026-12-24", "A change that Google Sheets refuses is now kept in Me › App, the app keeps a backup copy of your sheet for each of the last 12 months, and you can bring a lost sheet back from a backup copy."],
   ["1.307.1", "2026-12-24", "With a cardio plan and Conditioning, Sport or Hybrid, your week now has at most 2 Hard sessions, at least 2 days apart, and the cardio plan gives an easy session on the days the other type needs Hard."],
   ["1.307.0", "2026-12-24", "Weekly missions count your cardio, sets and fibre, the mission picker marks what the app cannot count, and Today names your sport or mobility session."],
   ["1.306.1", "2026-12-24", "Text and buttons no longer cut off or overlap on several pages, and the PC Progress page fills the screen again."],
