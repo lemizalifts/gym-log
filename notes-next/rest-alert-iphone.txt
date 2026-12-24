@@ -1,1 +1,0 @@
-The rest alert outside the app is no longer offered on iPhone and iPad, because it did not arrive on time there.
