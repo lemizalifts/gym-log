@@ -1,7 +1,7 @@
 // Coach audit 22 Dec, second pass (thread "Audit coach: cardio and training types"): the Hybrid race window, the Sport and
 // Mobility week and the Calisthenics ladders, run on simulated users and checked against the Training Types Encyclopedia (TT)
 // and the Conditioning Encyclopedia (CE). Every check failed on main 1.280.1 unless it says CONTROL.
-const { open, check } = require('../lib.js');
+const { open, check, lines } = require('../lib.js');
 const wait = h => h.page.waitForFunction(() => window.GN_TT && !/Loading…/.test(document.querySelector('#view')?.innerText || ''), null, { timeout: 8000 }).catch(() => {});
 const DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 10), gap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 (async () => {
@@ -53,7 +53,7 @@ const DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 10), gap = (a, 
     h = await mk({ age: '64', sport: { start } }); await wait(h); await h.page.waitForTimeout(400); await h.ev(`setTab = true`); await legs(h, [3]); w = await wk(h); const left = await h.ev(`sportWait()`), kept = await h.ev(`settings.sport.start`);
     await h.ev(`D.cardio.push(["2026-12-21", "Other", 60, "hard", "Football", "", "07:00"])`);
     check(`Sport, 64 years, saved start date ${n}: it counts as no start (8 weeks from today, no sprints), and a logged Hard session ends the wait`, left === 8 && kept === '2026-12-21' && !w.some(x => /HARD|Sprints/.test(x)) && await h.ev(`sportWait()`) === 0, { left, kept, w }); await h.browser.close(); }
-  h = await open({ now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, settings: { goals: ['sport', 'muscle'], age: '64' }, mut: D => { D.cardio = []; } }); await h.page.waitForTimeout(500);
+  h = await open({ now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, settings: { goals: ['sport', 'muscle'], age: '64' }, mut: D => { D.cardio = []; } }); await h.page.waitForTimeout(500); await lines(h);
   let t = await h.ev(`(document.querySelector('.cpl') || { innerText: "" }).innerText.replace(/\\s+/g, " ")`); check('Sport card in the first weeks: fast work "In 8 weeks", not "Sprints and jumps", and no "0 of 1" Hard session', /Fast work In 8 weeks/i.test(t) && !/Sprints and jumps Short/i.test(t) && !/of 1/.test(t), t.slice(0, 200)); await h.browser.close();
   for (const [n, row, span] of [['today', '2026-12-22', 3], ['yesterday', '2026-12-21', 2]]) {
     h = await mk({}, OLD.concat([[row, 'Other', 60, 'hard', 'Football', '', '18:00']]), '2026-12-22T19:00:00'); await wait(h); await h.page.waitForTimeout(400); await legs(h, []); w = await wk(h);
@@ -70,11 +70,11 @@ const DAY = 864e5, iso = t => new Date(t).toISOString().slice(0, 10), gap = (a, 
       if (g.fast && (x.legs || y.legs)) sw.push(['sprints on or after heavy legs', L, d, did]); if ((g.hard || g.fast) && (r.hard.includes(x.iso) || r.hard.includes(y.iso))) sw.push(['Hard or sprints within a day of a logged Hard session', L, d, did, g.lab]); })); }
   check('Sport, 105 simulated weeks: sprints never on or the day after heavy legs, nothing Hard on or the day after a logged Hard session', !sw.length, sw.slice(0, 3)); await h.browser.close();
   for (const goals of [['mobility', 'fitness'], ['fitness', 'mobility'], ['muscle', 'mobility', 'cardio']]) {
-    h = await open({ now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, settings: { goals, age: '34' }, mut: D => { D.cardio = []; } }); await h.page.waitForTimeout(500);
+    h = await open({ now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, settings: { goals, age: '34' }, mut: D => { D.cardio = []; } }); await h.page.waitForTimeout(500); await lines(h);
     const c = await h.ev(`[...document.querySelectorAll('.cpl')].map(c => c.innerText.replace(/\\s+/g, " "))`), m = c.find(x => /mobility plan/i.test(x)) || '', p = (c.find(x => /Your cardio plan/i.test(x)) || '').match(/plan (.*?) · week/i);
     check(`${goals[0] === 'mobility' ? 'CONTROL ' : ''}Mobility card, goals ${goals.join(' + ')}: names the cardio plan that shows below it, and does not ask for a goal that is picked`, p && new RegExp('Cardio As ' + p[1], 'i').test(m) && !/Pick Get fitter/.test(m), [(m.match(/Cardio (As|At)[^.]*\./i) || [''])[0], p && p[1]]); await h.browser.close(); }
 
-  h = await open({ now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, settings: { goals: ['mobility', 'fitness'], cardioPlan: false, age: '34' }, mut: D => { D.cardio = []; } }); await h.page.waitForTimeout(500);
+  h = await open({ now: '2026-12-21T09:00:00', hash: '#plan/cardio', token: true, settings: { goals: ['mobility', 'fitness'], cardioPlan: false, age: '34' }, mut: D => { D.cardio = []; } }); await h.page.waitForTimeout(500); await lines(h);
   t = await h.ev(`[...document.querySelectorAll('.cpl')].map(c => c.innerText.replace(/\\s+/g, " ")).find(x => /mobility plan/i.test(x)) || ""`); check('Mobility card with the cardio plan off: does not ask for a goal that is picked', /Your cardio plan is off/.test(t) && !/Pick Get fitter/.test(t), t.slice(0, 260)); await h.browser.close();
 
   // ---------- Calisthenics ladders (TT 1.3, 1.7, 1.8, 1.9, 4.2): sets typed into the real skill card ----------

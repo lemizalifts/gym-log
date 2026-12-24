@@ -12,7 +12,7 @@ T[281] = async () => {
   const out = [];
   for (const [goals, extra] of [[["sport", "muscle"], {}], [["mobility", "muscle"], {}], [["fitness", "muscle"], { cardioPlan: false }]]) {
     const h = await open({ now: "2027-01-30T10:00:00", hash: "#train", settings: Object.assign({ goals, age: "30", trMode: "cardio" }, extra), ls: { "gl.practiceAsked": 1 }, mut: D => { D.cardio = [["2027-01-30", "Other", "60", "hard", "", "", "07:30"]]; } });
-    await h.page.waitForTimeout(1500);   // the numbers count up
+    await lines(h); await h.page.waitForTimeout(1500);   // the numbers count up
     const kpi = await h.ev(`[...document.querySelectorAll("#view .kpi")].map(k => k.innerText.replace(/\\s+/g, " ")).find(t => /Cardio min/.test(t)) || ""`);
     await go(h, "#progress/cardio");
     out.push({ goals: goals[0], kpi, prog: (await txt(h)).slice(0, 1500) }); await h.browser.close();
