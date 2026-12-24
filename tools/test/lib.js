@@ -21,7 +21,7 @@
         sheet (true = a fake Google Sheet made from the seed answers the app's reads and writes, so a test can read back
                what reached the sheet: h.sheet.read("Log!A5:AV700"); pass the h.sheet of one phone to open a second phone
                on the same sheet; see monkey-sheet.js). Without it Google reads fail and the app runs from its phone copy. */
-const { chromium } = require("playwright"); const fs = require("fs"), path = require("path");
+const { chromium } = require("./no-net.js"); const fs = require("fs"), path = require("path");
 const REPO = path.resolve(__dirname, "..", ".."), SEED = path.join(__dirname, "seed.json");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
 const topNames = s => [...s.matchAll(/^(?:async )?function (\w+)|^const (\w+)/gm)].map(m => m[1] || m[2]);
@@ -108,11 +108,13 @@ exports.settle = async (page, sel = "#view", ms = 8000) => { const end = Date.no
   return false; };
 exports.check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); if (!ok) process.exitCode = 1; };
 /* Log a set on the Train card of rows[i] by script. Use this, not a mouse click: the header and tab bar cover part of the card. */
-exports.logSet = (h, i, k, reps, rir, load) => h.page.evaluate(([i, k, reps, rir, load]) => {
+exports.logSet = async (h, i, k, reps, rir, load) => { await exports.lift(h, i); return h.page.evaluate(([i, k, reps, rir, load]) => {
   const c = document.querySelector('.card[data-i="' + i + '"]'), set = [...c.querySelectorAll("[data-a=reps]")].map(r => r.closest("[data-k]"))[k], fire = (el, t) => el.dispatchEvent(new Event(t, { bubbles: true }));
   const ld = c.querySelector("[data-a=load]"); if (ld && load != null) { ld.value = String(load); fire(ld, "input"); fire(ld, "change"); }
   const r = set.querySelector("[data-a=reps]"); r.value = String(reps); fire(r, "input");
   set.querySelector('.rir button[data-v="' + rir + '"]').click(); set.querySelector("[data-a=save]").click();
-}, [i, k, reps, rir, load]);
+}, [i, k, reps, rir, load]); };
 // opens every closed line on a phone screen, so a test can read and tap what is inside
 exports.lines = async h => { await h.page.evaluate(() => document.querySelectorAll("#view .stl:not([open])").forEach(d => { d.open = true; })); await h.page.waitForTimeout(60); };
+// opens the lift of rows[i] on Train (a phone shows one lift open and the others as lines)
+exports.lift = (h, i) => h.page.evaluate(i => window.__ev(`(k => { if (k >= 0 && k !== curEx) goEx(k, false); return 1; })(slideIx(dayRows(week, day), rows[${i}]))`), i);   // h.page only: some tests pass { page }

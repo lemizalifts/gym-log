@@ -1,7 +1,7 @@
 // Kyle 20 Dec 23:51: every card piece he accepted in the Card Lab lives in the app now (cards/), hidden from users.
 // This test checks the pieces are all there, render with real card data, load every image, stay scoped under .gcard,
 // and that nothing in the app loads them yet.
-const { chromium } = require("playwright"); const fs = require("fs"), path = require("path");
+const { chromium } = require("../no-net.js"); const fs = require("fs"), path = require("path");
 const { check } = require("../lib.js");
 const REPO = path.resolve(__dirname, "..", "..", ".."), C = path.join(REPO, "cards");
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg" };

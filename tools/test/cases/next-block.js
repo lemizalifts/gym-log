@@ -30,7 +30,7 @@ function sheet(h, o = {}) {   // o.tabs: extra tab titles, o.next: rows of the N
     return S; });
 }
 const logWeek1 = D => { let n = 0; D.log.forEach(v => { if (v && String(v[0]) === "1" && v[26] && n < 12) { while (v.length < 34) v.push(""); v[7] = "60"; v[8] = "10"; v[9] = "2"; v[10] = "9"; v[11] = "1"; v[29] = "60"; v[30] = "60"; n++; } }); };
-const card = h => h.page.evaluate(() => { const c = document.querySelector("#nbcard"); return c ? { t: c.innerText.replace(/\s+/g, " "), go: !!c.querySelector("[data-act=nbgo]"), off: !!(c.querySelector("[data-act=nbgo]") || {}).disabled, date: (c.querySelector("#nbDays .on") || {}).dataset?.nbd || (c.querySelector("#nbDate") || {}).value || "" } : null; });
+const card = h => h.page.evaluate(() => { const c = document.querySelector("#nbcard"), d = c && c.closest("details"); if (d) d.open = true; return c ? { t: (d || c).innerText.replace(/\s+/g, " "), go: !!c.querySelector("[data-act=nbgo]"), off: !!(c.querySelector("[data-act=nbgo]") || {}).disabled, date: (c.querySelector("#nbDays .on") || {}).dataset?.nbd || (c.querySelector("#nbDate") || {}).value || "" } : null; });
 const click = (h, a) => h.page.evaluate(a => document.querySelector(`#nbcard [data-act=${a}]`).click(), a);
 const wait = (h, ms) => h.page.waitForTimeout(ms);
 const NOW = "2027-02-17T09:00:00";   // a Wednesday in week 10 of the seed block

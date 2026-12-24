@@ -1,11 +1,11 @@
 /* C2: cardio plan for Get fitter, Better cardio and Health (Conditioning 23.2-23.3), top of Plan > Cardio. */
-const { open, check } = require("../lib.js");
+const { open, check, lines } = require("../lib.js");
 const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const add = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return iso(d); };
 const cardio = (start, weeks) => { const out = []; weeks.forEach((w, k) => w.forEach(([o, t, m, e]) => out.push([add(start, k * 7 + o), t, String(m), e, "", "", "07:30"]))); return out; };
 const NOW = "2027-01-27T18:00:00";
 const run = async (goal, cplan, rows) => { const h = await open({ now: NOW, hash: "#plan/cardio", settings: Object.assign({ goals: [goal, "muscle"], age: "34" }, cplan ? { cplan } : {}), mut: D => { D.cardio = rows; } });
-  await h.page.waitForTimeout(400); const o = await h.ev(`({ c: cardioPlan(), cp: settings.cplan, card: !!document.querySelector(".cpl"), kpi: [...document.querySelectorAll(".kpi")].map(k => k.innerText).join("|") })`); o.errs = h.errs; await h.browser.close(); return o; };
+  await h.page.waitForTimeout(400); await lines(h); const o = await h.ev(`({ c: cardioPlan(), cp: settings.cplan, card: !!document.querySelector(".cpl"), kpi: [...document.querySelectorAll(".kpi")].map(k => k.innerText).join("|") })`); o.errs = h.errs; await h.browser.close(); return o; };
 (async () => {
   const fit = [[[1, "Bike", 35, "mod"], [4, "Run", 30, "mod"]], [[1, "Bike", 40, "mod"], [3, "Run", 30, "mod"]], [[0, "Incline walk", 40, "easy"], [2, "Bike", 45, "mod"], [5, "Run", 30, "mod"]],
     [[1, "Bike", 45, "mod"], [4, "Run", 35, "mod"]], [[1, "Bike", 45, "mod"], [3, "Run", 40, "mod"], [5, "Rower", 20, "mod"]], [[0, "Bike", 45, "mod"]]];

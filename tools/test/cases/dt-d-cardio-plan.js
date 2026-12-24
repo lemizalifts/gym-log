@@ -12,7 +12,7 @@ T[281] = async () => {
   const out = [];
   for (const [goals, extra] of [[["sport", "muscle"], {}], [["mobility", "muscle"], {}], [["fitness", "muscle"], { cardioPlan: false }]]) {
     const h = await open({ now: "2027-01-30T10:00:00", hash: "#train", settings: Object.assign({ goals, age: "30", trMode: "cardio" }, extra), ls: { "gl.practiceAsked": 1 }, mut: D => { D.cardio = [["2027-01-30", "Other", "60", "hard", "", "", "07:30"]]; } });
-    await h.page.waitForTimeout(1500);   // the numbers count up
+    await lines(h); await h.page.waitForTimeout(1500);   // the numbers count up
     const kpi = await h.ev(`[...document.querySelectorAll("#view .kpi")].map(k => k.innerText.replace(/\\s+/g, " ")).find(t => /Cardio min/.test(t)) || ""`);
     await go(h, "#progress/cardio");
     out.push({ goals: goals[0], kpi, prog: (await txt(h)).slice(0, 1500) }); await h.browser.close();
@@ -89,7 +89,7 @@ T[327] = async () => {
   for (const now of ["2026-12-14T09:00:00", "2026-12-16T09:00:00"]) {   // Sun 20 Dec has no week 1 session left: Train opens on the next one, Tue of week 2
     const h = await open(Object.assign({}, nf, { vp: [390, 844], now }));
     await onboard(h, { name: "Sam", gender: "female", age: 30, goals: ["muscle"], styles: ["pump"], exp: "start", act: "some", wdays: [1, 3], mins: 60, wear: "None", split: "fb2", start: "2026-12-14" });
-    await go(h, "#train"); out.push(now.slice(0, 10) + " " + await h.page.evaluate(() => (document.body.innerText.match(/Week \d+/g) || []).slice(0, 2).join(" ; ")));
+    await go(h, "#train"); out.push(now.slice(0, 10) + " " + await h.page.evaluate(() => (document.body.innerText.match(/W(?:ee)?k \d+/g) || []).slice(0, 2).join(" ; ").replace(/Wk/g, "Week")));
     await h.browser.close();
   }
   check("#327 Train shows Week 1 on the rest days of week 1 that have a week 1 session after them (Tue/Thu plan)", out.every(s => !/Week 2/.test(s) && /Week 1/.test(s)), out);

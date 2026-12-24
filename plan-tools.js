@@ -8,7 +8,7 @@
    AF153 mobility checks in Progress › Body. Storage: settings.ptFin, ptTape, ptMob, ptLearnOff (synced with the other
    settings) and three small localStorage keys (gl.ptLearn, gl.ptStr, gl.ptDay). */
 "use strict";
-window.GN_PT_V = "1.317.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PT_V = "1.324.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PT = G => {
   const { esc, num, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, pbGcred } = G;
   const save = () => G.saveSettings(), go = () => G.render(), $ = id => document.getElementById(id);
@@ -51,7 +51,7 @@ window.GN_PT = G => {
   const tplOf = o => (TPL.find(t => t[0] === o.tid && t[3].days === o.days) || [])[0];
   function tplCard() {
     const pb = G.pb, o = pb.o, on = tplOf(o);
-    return `<section class="card" id="pttpl"><h2>Ready plans</h2><p class="sub">Our own plans, made by the builder below for your equipment, training age and priority muscles. Pick one and it opens below. Change any answer and build again to make it yours.</p>
+    return `<section class="card" id="pttpl"><h2>Ready plans</h2><p class="sub">Our own plans, made by the builder on this page for your equipment, training age and priority muscles. Pick one and it opens on this page. Change any answer and build again to make it yours.</p>
       <div class="ptt">${TPL.map(([k, n, d]) => `<button type="button" data-pt="tpl" data-k="${k}" class="${on === k ? "on" : ""}" aria-pressed="${on === k}"><b>${n}</b><span>${d}</span></button>`).join("")}</div>
       ${o.tpl === "str" ? `<p class="hint">Strength ranges are on: main lifts at 5–8 reps with 2.5–3 min rest. <button type="button" class="linkbtn ptlk" data-pt="tploff" style="font-size:12px">Use muscle-building ranges</button></p>` : ""}</section>`;
   }
