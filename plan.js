@@ -815,15 +815,15 @@ function nbCard() {
   return h;
 }
 const nbErr = e => errSay(e, "Nothing was changed.");
-// deletes the empty rows and columns after the last value in the "Block n ..." copies: about 228,000 cells become about 40,000, and Google allows 10 million in a sheet
+// deletes the empty rows and columns after the last value in the "Block n ..." copies: about 228,000 cells become about 52,000 (the Log keeps its 700 rows, because column Y has a formula in each), and Google allows 10 million in a sheet
 async function nbTrim(n) {
   const tabs = ((await api("GET", "?fields=sheets.properties(sheetId,title,gridProperties)")).sheets || []).map(z => z.properties).filter(z => NB_ARCH.some(t => z.title === `Block ${n} ${t}`));
   const read = async () => ((await api("GET", "/values:batchGet?" + tabs.map(z => "ranges=" + encodeURIComponent(`'${z.title}'`)).join("&") + "&valueRenderOption=UNFORMATTED_VALUE")).valueRanges || []).map(v => v.values || []);
   const was = await read(), reqs = [];
   tabs.forEach((z, k) => { const g = z.gridProperties, v = was[k]; if (!v || !v.length) return;
-    // Google refuses to delete every row or column that is not frozen
+    // Google refuses to delete every row or column that is not frozen, and refuses a read that starts below the last row (the app reads from A5 and A6)
     for (const [dimension, all, used, ice] of [["ROWS", g.rowCount, v.length, g.frozenRowCount], ["COLUMNS", g.columnCount, Math.max(...v.map(r => r.length)), g.frozenColumnCount]]) {
-      const startIndex = Math.max(used, (ice || 0) + 1); if (all > startIndex) reqs.push({ deleteDimension: { range: { sheetId: z.sheetId, dimension, startIndex, endIndex: all } } }); } });
+      const startIndex = Math.max(used, (ice || 0) + 1, dimension === "ROWS" ? 6 : 1); if (all > startIndex) reqs.push({ deleteDimension: { range: { sheetId: z.sheetId, dimension, startIndex, endIndex: all } } }); } });
   if (!reqs.length) return;
   await api("POST", ":batchUpdate", { requests: reqs });
   if (JSON.stringify(await read()) !== JSON.stringify(was)) throw { code: "plan", msg: `The "Block ${n} ..." tabs changed while the app removed their empty rows, so nothing was cleared. Your block is as it was. Delete the "Block ${n} ..." tabs, then try again.` };

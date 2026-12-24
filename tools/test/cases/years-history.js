@@ -76,6 +76,10 @@ const WALKS = 1.5, PAGE_MS = 400;
     await h.ev("D.hist = []; loadBlocks(true)"); await wait(h, 800);
     check("T the app reads the smaller tab: the logged set is in the history", (await h.ev("(D.hist[0] || { log: [[]] }).log[0][8]")) === "9");
     await h.browser.close(); }
+  { const { h, S } = await openNb(); S.tabs.Log.v.length = 4; S.tabs.Program.v.length = 4;   // a Log and a Program that a person emptied: the app still reads the copies from row 5
+    await h.ev("nb.date = nbFirstDay(); nbGo()"); await wait(h, 3500);
+    check("T an emptied Log: the new block starts and its copy keeps the rows that the app reads", (await h.ev("nb.st")) === "done" && S.tabs["Block 1 Log"].rows === 6 && S.tabs["Block 1 Program"].rows === 6, [await h.ev("nb.msg"), S.tabs["Block 1 Log"].rows]);
+    await h.browser.close(); }
   const isTrim = q => q.method === "POST" && /:batchUpdate$/.test(q.path) && (q.body.requests || []).some(r => r.deleteDimension);
   for (const how of ["abort", "lost", 500, 400]) { const { h, S } = await openNb(); S.fail = q => isTrim(q) ? how : undefined; const v = JSON.stringify(S.get("'Daily'"));
     await h.ev("nb.date = nbFirstDay(); nbGo()"); await wait(h, 6000);
