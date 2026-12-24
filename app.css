@@ -565,7 +565,7 @@ td.n.up{color:var(--grn-t)}td.n.down{color:var(--red-t)}
 .pegrid2{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .pe{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}.pe.wide{margin-top:10px}
 .pe .row{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:6px}
-.pe input,.pe textarea{height:42px;font-size:16px;text-align:center;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%;padding:0 6px}
+.pe input,.pe textarea{height:48px;font-size:16px;text-align:center;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%;padding:0 6px}
 .pe textarea{height:auto;text-align:left;padding:8px;font-family:Inter,sans-serif}
 .pcmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .pcmp figure{margin:0}.pcmp img{width:100%;aspect-ratio:3/4;object-fit:cover;border:2px solid var(--line);border-radius:6px;background:var(--soft)}
@@ -2501,7 +2501,7 @@ svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;tran
 @media (max-width:374px){
   .sglist{gap:6px}.sglist button{padding:7px 7px;gap:3px 4px}
   .sgn{font-size:13px;overflow-wrap:anywhere}.sgv{font-size:15px}
-  .sgt{font-size:8px;letter-spacing:-.02em;white-space:normal}
+  .sgt{font-size:10px;letter-spacing:-.02em;white-space:normal}
 }
 /* SP5 (Kyle 20 Dec): a sheet title wraps to a second line rather than cutting a name ("Swap Romanian deadlift") */
 .sheethead h2{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.15;overflow-wrap:anywhere;text-wrap:balance}
@@ -2538,7 +2538,7 @@ body:has(.timer.on:not(.away)) .fpill{bottom:calc(var(--tabh) + 90px)}
 .merow{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 14px;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
 .merow:first-child{border-top:0}
 .merow b{flex:1 1 auto;font-size:17px;font-weight:600}
-.merow span{flex:0 1 auto;color:var(--mut);font-size:14px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50%}
+.merow span{flex:0 1 auto;color:var(--mut);font-size:14px;text-align:right;max-width:50%}
 .merow i{font-style:normal;color:var(--mut);font-size:20px}
 .merow:focus-visible{outline:3px solid var(--orange,#FF5A1F);outline-offset:-3px}
 html.mepg details.msec>summary{display:none}
