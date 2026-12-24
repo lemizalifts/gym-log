@@ -74,7 +74,7 @@ window.GN_TT = A => {
     const okHard = (k, grind) => (days[k].lift || days.some((d, j) => j !== k && !d.lift && !hardAt(j))) && !legsAt(k) && !legsAt(k - 1) && !hardAt(k) && !hardAt(k - 1) && !hardAt(k + 1) && hardN() < 2 && (!grind || (!legsAt(k + 1) && !legsAt(k + 2)));
     if (st.includes("iron") && ironSet() && !A.u18()) ironPlace(days, { legsAt, hardAt, okHard });
     if (st.includes("grind") && grindSet() && !A.u18()) grindPlace(days, { legsAt, hardAt, okHard });
-    goalPlace(days, { legsAt, hardAt, okHard });
+    hkIn++; try { goalPlace(days, { legsAt, hardAt, okHard }); } finally { hkIn--; }
     return days;
   }
   // C6, X26: the days (0 = Monday) this week where Hybrid, Conditioning or Sport plans a Hard session not done yet. The general cardio
@@ -83,7 +83,7 @@ window.GN_TT = A => {
   let hkIn = 0;
   function hardKs() {
     if (hkIn || !((S().styles || []).some(s => s === "iron" || s === "grind") || A.hasGoal("sport"))) return [];
-    hkIn = 1; try { return weekPlan().filter(d => d.runs.some(r => r.hard && !r.done) || (d.grind && d.grind.hard && !d.grind.done) || (d.goal || []).some(g => g.hard)).map(d => d.k); } catch (e) { return []; } finally { hkIn = 0; }
+    hkIn++; try { return weekPlan().filter(d => d.runs.some(r => r.hard && !r.done) || (d.grind && d.grind.hard && !d.grind.done) || (d.goal || []).some(g => g.hard)).map(d => d.k); } catch (e) { return []; } finally { hkIn--; }
   }
   /* Sport and Mobility goals (Conditioning 23.2): no minutes ladder, so the week gets the sessions the goal card counts.
      Sport: 1 sport or game session (Hard) and 1 sprints-and-jumps session, both kept by the hard-session rules; cardio to make
@@ -97,8 +97,9 @@ window.GN_TT = A => {
     if (sport && !A.sportWait()) { if (hardN < 1) want.push({ lab: "Sport or game session", hard: true, sw: "cardio" }); if (hardN < 2) want.unshift({ lab: "Sprints and jumps, 20 min", hard: true, fast: true, sw: "cardio" }); }   // sprints first: they have the fewest days that fit
     if (mob) want.push({ lab: "Mobility holds, 10 min", sw: "cardio" });
     const cplan = A.cardioOn && A.cardioOn(); if (!cplan && !teen) for (let k = n20; k < 2; k++) want.push({ lab: "Cardio, 20 min", sw: "cardio" });
+    const taken = want.length && cplan ? A.cardioDays() : {};   // once: it does not change inside the loop, and it is slow
     for (const g of want) {
-      const taken = cplan ? A.cardioDays() : {}, free = days.filter(d => d.iso >= t && !d.runs.length && !d.grind && !(d.goal || []).length && !taken[d.iso]);
+      const free = days.filter(d => d.iso >= t && !d.runs.length && !d.grind && !(d.goal || []).length && !taken[d.iso]);
       const score = d => { if (g.hard && !P.okHard(d.k)) return 99; if (g.fast && (P.legsAt(d.k) || P.legsAt(d.k - 1))) return 99; return (d.lift ? 1 : 0) + (days.some(z => (z.goal || []).length && Math.abs(z.k - d.k) === 1) ? 1 : 0); };
       const best = free.map(d => [score(d), d]).sort((x, y) => x[0] - y[0])[0];
       if (!best || best[0] >= 99) { if (!g.hard) continue; g.hard = false; const b2 = free.filter(d => !P.legsAt(d.k) && !(g.fast && (P.legsAt(d.k - 1) || P.hardAt(d.k) || P.hardAt(d.k - 1)))).sort((x, y) => (x.lift ? 1 : 0) - (y.lift ? 1 : 0))[0]; if (b2) (b2.goal = b2.goal || []).push(g); continue; }   // no day passes the hard rules: an easier session, still never on or the day after heavy legs or a Hard session for sprints
