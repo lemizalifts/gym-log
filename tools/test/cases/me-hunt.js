@@ -23,12 +23,12 @@ const fbRows = h => h.writes.map(w => { try { return JSON.parse(w).values || [];
     check("a note waiting on a slow send is already kept on the phone", q.includes("slow network note"), q);
     await h.browser.close(); }
   /* 4. 1 MB paste: Google refuses a cell over 50,000 characters, so the note stuck in the queue and blocked every later note. */
-  { const h = await open({ hash: "#today", token: true });
+  { const h = await open({ hash: "#today", token: true, sheet: true });
     await h.page.route(/sheets\.googleapis/, r => { const b = r.request().postData() || ""; if (r.request().method() !== "GET" && JSON.parse(b).values?.some(v => v.some(c => String(c).length > 50000))) return r.fulfill({ status: 400, contentType: "application/json", body: '{"error":{"message":"Your input contains more than the maximum of 50000 characters in a single cell."}}' }); return r.fallback(); });
     await fbOpen(h); await fbType(h, "W".repeat(1 << 20)); await h.page.evaluate(() => document.querySelector("[data-act=fbsend]").click()); await h.page.waitForTimeout(800);
     await fbOpen(h); await fbType(h, "short note after"); await h.page.evaluate(() => document.querySelector("[data-act=fbsend]").click()); await h.page.waitForTimeout(800);
     const rows = fbRows(h), q = await h.ev(`ls.get("gl.fbq", []).length`);
-    check("a 1 MB paste is cut to fit one cell, and the next note still sends", rows.some(r => r[4] === "short note after") && rows.every(r => r[4].length <= 5000) && q === 0, { sent: rows.map(r => r[4].length), queued: q });
+    check("a 1 MB paste is cut to fit one cell, and the next note still sends", rows.some(r => r[4] === "short note after") && rows.every(r => r[4].length <= 5000) && rows.filter(r => /^W/.test(r[4])).length === 1 && q === 0, { sent: rows.map(r => r[4].length), queued: q });
     await h.browser.close(); }
   /* 5. Invisible notes: zero-width and right-to-left marks only were sent as an empty-looking row. */
   for (const t of ["\u200B\u200B", "\u202E\u202C", " \u2060 \uFEFF "]) {
@@ -170,7 +170,7 @@ const fbRows = h => h.writes.map(w => { try { return JSON.parse(w).values || [];
     check("review: a note sent while the mic listens is not kept as a draft", v === "" && fbRows(h).filter(r => /timer froze/.test(r[4])).length === 1, { v, n: fbRows(h).length });
     await h.browser.close(); }
   { // a hung send ends after 15 s, so a later note is not stuck behind it
-    const h = await open({ hash: "#today", token: true }); h.state.mode = "hang";
+    const h = await open({ hash: "#today", token: true, sheet: true }); h.state.mode = "hang";   // the sheet answers reads: after a send with no answer the app reads the Feedback tab first
     await h.ev(`sendFeedback(["t", "v", "w", "k", "n1"]); 1`); await h.page.waitForTimeout(300); h.state.mode = "ok";
     await h.page.waitForTimeout(16000); await h.ev(`sendFeedback(["t", "v", "w", "k", "n2"]).then(ok => window.__ok = ok); 1`); await h.page.waitForTimeout(800);
     const r = await h.ev(`({ ok: window.__ok, q: ls.get("gl.fbq", []).length })`);

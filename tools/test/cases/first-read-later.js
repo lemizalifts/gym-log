@@ -1,7 +1,7 @@
 /* #537: sign out, sign in again with no signal, then the signal returns. The first sheet read failed, so the app must
    read again by itself: before, every page stayed on grey boxes until the app was closed. */
 const { open, check, logSet } = require('../lib.js');
-const until = async (h, js) => { for (const end = Date.now() + 20000; Date.now() < end;) { if (await h.ev(js).catch(() => false)) return; await h.page.waitForTimeout(50); } };   // lib's until stops at a page change, and the sign-in is one
+const until = async (h, js) => { for (const end = Date.now() + 20000; Date.now() < end;) { if (await h.ev(js).catch(() => false)) return true; await h.page.waitForTimeout(50); } return false; };   // lib's until stops at a page change, and the sign-in is one
 const tap = (h, act) => until(h, `(b => { if (b) b.click(); return !!b; })(document.querySelector('[data-act=${act}]'))`);
 const run = async (waiting, ranOut) => {
   const t = waiting ? 'one set waits' : ranOut ? 'the sign-in ran out' : 'nothing waits', G = { ok: false };
@@ -28,8 +28,7 @@ const run = async (waiting, ranOut) => {
     check(t + ': the bar to sign in again shows', await h.ev(`!!document.querySelector('#banner [data-act=reauth]')`));
     return h.browser.close(); }
   if (waiting) await tap(h, 'flush'); else await h.page.evaluate(() => dispatchEvent(new Event('online')));
-  await until(h, '!!D && !queue.length');
-  check(t + ': the app reads the sheet when the signal returns', await h.ev('!!D && !queue.length'));
+  check(t + ': the app reads the sheet when the signal returns', await until(h, '!!D && !queue.length'));   // one look: the app saves its settings right after
   for (const r of ['today', 'progress', 'me']) { await h.ev(`location.hash = '#${r}'`); await h.page.waitForTimeout(400);
     const n = await h.page.evaluate(() => document.querySelector('#view').innerText.trim().length); check(`${t}: ${r} shows its page`, n > 60, n); }
   await h.browser.close();

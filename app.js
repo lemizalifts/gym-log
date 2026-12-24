@@ -291,6 +291,7 @@ async function cvReload() {
   if (CV() && !cvKeep) cvKeep = D;
   try { await loadAll(false); }
   catch (e) {
+    if (signedOut()) { cvKeep = null; return; }
     if (CV()) { ls.del("gl.cview"); cvMsg("Could not open that sheet. Ask the lifter to share it with this Google account, then try again."); }
     if (!CV() && cvKeep) { D = cvKeep; digest(); }   // back with no signal: the own sets too, not the lifter's rows on the own sheet
   }
@@ -482,8 +483,10 @@ const retryable = e => e && ((e.code === "http" && (e.status === 429 || e.status
 function retryLater(e) {
   if (!retryable(e) || retryT) return;
   const ms = Math.min(64000, 1000 * 2 ** Math.min(retryN++, 6) + Math.random() * 1000);
-  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); else if (noRead) refresh(false); if (fbWaiting()) fbFlush(); }, ms);
+  retryT = setTimeout(() => { retryT = null; if (queue.length) flushRead(); else if (noRead) refresh(false); if (fbWaiting()) fbFlush(); }, ms);
 }
+// #537: a change that cannot go now (coach view, refused by Google) does not stop the first read
+const flushRead = () => flush().then(() => { if (noRead && !retryT) refresh(false); });
 function flush() {
   if (CV() || PRACTICE) return Promise.resolve(PRACTICE && !queue.length);   // SC19: the coach's own waiting writes wait until "Back to my sheet"; in practice api() sends nothing, so real changes wait until it ends
   if (upHold && !upPass) return Promise.resolve(false);
@@ -599,12 +602,13 @@ function syncBadge(err) {
     b.innerHTML = `<div class="msg bad"><b>${n} change${n > 1 ? "s" : ""} not saved.</b> ${err.own ? esc(err.msg) : err.status >= 500 ? "Google did not answer. Try again in a few minutes." : `Google Sheets refused ${n > 1 ? "them" : "it"}${err.msg && !/^HTTP \d+$/.test(err.msg) ? ` ("${esc(String(err.msg).replace(/\.$/, ""))}")` : ""}. Try again. If it fails again, skip the change and enter it again.`}<br><button type="button" data-act="flush">Try again</button> <button type="button" data-act="drop">Skip this one change</button>${full}</div>`;
   }
 }
-addEventListener("online", () => { flush(); if (fbWaiting()) fbFlush(); });
+addEventListener("online", () => { flushRead(); if (fbWaiting()) fbFlush(); });
 /* T33/T39 (network hunt 22 Dec): a feedback note saved with no signal says "It sends when you are online". It is sent when
    the signal is back or the login page is passed (the retry above), not only at the next app open. The owner's form copy
    follows the sheet row, as at app start. */
 const fbWaiting = () => (ls.get("gl.fbq", []) || []).length > 0;
-const fbLost = () => !!ls.get("gl.fbTry");   // set before a send, kept only when it got no answer (a refusal clears it)
+let fbAgain = false;   // the last send got no answer, or Google was busy: try again by itself (a refused note waits for the next app open)
+const fbLost = () => fbAgain;
 const fbFlush = () => sendFeedback().then(ok => { if (ok || isOwnSheet()) formFeedback(); if (!ok && fbLost()) retryLater({ code: "offline" }); return ok; });
 
 /* ---------------- data ---------------- */
@@ -1146,6 +1150,7 @@ function logShift(hd) {
   const h = (hd || []).map(v => String(v ?? "").trim().toLowerCase()), want = LOG_HEAD.map(v => v.toLowerCase());
   return [-3, -2, -1, 1, 2, 3].some(o => want.filter((v, c) => h[c + o] === v).length >= 3);
 }
+const signedOut = () => !D && !ls.get("gl.signedIn");   // Sign out was tapped while a read was open: nothing of it may be drawn or kept
 async function loadAll(maySkip) {
   const sid = settings.sheetId, mod = await sheetMod(sid);
   if (maySkip && mod && D && D.at && D.s1 && (ls.get("gl.mod", {}) || {})[sid] === mod && Date.now() - D.at < MOD_MAX && Date.now() - lastWrite > 60000 && !queue.length) {
@@ -1165,6 +1170,7 @@ async function loadAll(maySkip) {
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4"]);
   const has = rs => (rs || []).some(r => r && String(r[1] || "").trim() && String(r[26] || r[2] || "").trim()), hd = (lh || [])[0] || [];
   const machAll = await readPast(mach, "Machines", "N", 200);
+  if (signedOut()) throw { code: "out" };
   if (!CV() && D && (D.sid || cvSid()) === cvSid() && has(D.log) && !has(log)) throw { code: "empty" };   // a cleared or blank sheet never replaces the phone copy
   if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26])) || logShift(hd)) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   if (!CV()) nbSettle(tg, log);   // a "Start the next block" whose answer was lost: the sheet says whether it landed
@@ -1183,6 +1189,7 @@ async function loadAll(maySkip) {
   migCred();   // before digest, so this load already counts the new credits
   digest();
   try { if (await syncReview()) { const t = performance.now(); [D.review, D.rvHead] = await getRanges(["'Weekly Review'!A7:BU31", "'Weekly Review'!A3:BU6"]); queueOnto(D, t); rvSets(); } } catch (_) {}   // next load tries again
+  if (signedOut()) throw { code: "out" };
   ls.set("gl.cache", D);
   // one-time fix: Log row 5 (the first row) still had the old hard-set formula that halved only Grip (G). Rows 6-700 already
   // halve Grip, Lower back, Breathing, Other muscle and Balance; this gives row 5 the same formula. Once per sheet.
@@ -1411,6 +1418,7 @@ function go() {
   const ti = ["today", "train", "progress", "plan"].indexOf(route), ti0 = +($("tabs").style.getPropertyValue("--ti") || 0); if (ti >= 0) { $("tabs").style.setProperty("--ti", ti); tabPill(); if (ti !== ti0) tabFx(ti0, ti); }
 }
 function render() {
+  if (signedOut()) return;   // a late answer never draws over the sign-in page
   recMemo = null;
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   if (PRACTICE && pracD && D !== pracD[+(route === "train")]) { D = pracD[+(route === "train")]; digest(); }
@@ -1683,16 +1691,16 @@ async function sendFeedback(row) {
   if (row) ls.set("gl.fbq", arrOf("gl.fbq", Array.isArray).concat([row]));
   if (fbBusy) return fbBusy;
   if (CV() || PRACTICE) return false;   // coach view and practice send nothing, so the notes stay queued
-  fbBusy = (async () => { let q;
+  fbBusy = (async () => { let q; fbAgain = false;
     while ((q = arrOf("gl.fbq", Array.isArray)).length) {
       try {
-        let have = null; if (ls.get("gl.fbTry")) try { [have] = await getRanges(["Feedback!A1:E2000"]); } catch (_) { ls.del("gl.fbTry"); }   // no read: send anyway (a note twice is better than a note stuck)
+        let have = null; if (ls.get("gl.fbTry")) try { [have] = await getRanges(["Feedback!A1:E2000"], 15000); } catch (e) { if (e?.status !== 400) throw e; ls.del("gl.fbTry"); }   // no read: the note waits, because a send now could add it twice. 400 = no such tab, so it is not there
         if (have) { const n0 = q.length, seen = new Set((have || []).map(keyJoin)); q = q.filter(r => !seen.has(keyJoin(fbCut(r))));
           ls.set("gl.fbq", q.concat(arrOf("gl.fbq", Array.isArray).slice(n0))); ls.del("gl.fbTry"); if (!q.length) continue; }
         if (PRACTICE) return false; ls.set("gl.fbTry", 1);
         await api("POST", "/values/" + encodeURIComponent("Feedback!A:E") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", { values: q.map(fbCut) }, 15000);   // a hung send ends, so later notes are not stuck behind it
         ls.del("gl.fbTry");
-      } catch (e) { if (e && (e.code === "auth" || e.code === "noaccess" || (e.code === "http" && e.status < 500 && e.status !== 429))) ls.del("gl.fbTry"); return false; }   // refused = not added
+      } catch (e) { fbAgain = !!e && (e.code === "offline" || e.status === 429 || e.status >= 500); return false; }   // gl.fbTry stays, also after a refusal: an earlier try can have landed
       ls.set("gl.fbq", arrOf("gl.fbq", Array.isArray).slice(q.length));   // re-read: a note added during the send stays queued
     }
     return true; })().finally(() => { fbBusy = null; });
@@ -6634,7 +6642,8 @@ document.addEventListener("click", async ev => {
   if (act === "sheetchk") { meApi.sheetCheck(); return; }
   if (act === "sheetfix") { meApi.sheetFix(); return; }
   if (act === "signout") { const n = queue.length; if (n && !confirm(`${n} change${n === 1 ? " is" : "s are"} not in your sheet yet. ${n === 1 ? "It stays" : "They stay"} on this phone and ${n === 1 ? "is" : "are"} saved after you sign in again with this Google account. Sign out?`)) return;
-    revokeToken(); ls.set("gl.outEmail", ls.get("gl.email", "")); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSignIn(); return; }
+    const prac = PRACTICE; if (prac) { PRACTICE = false; PRAC.clear(); clearTimeout(setSyncT); clearTimeout(gymSyncT); }   // else the lines below clear only the practice layer, and the sheet copy stays on the phone
+    revokeToken(); ls.set("gl.outEmail", ls.get("gl.email", "")); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSignIn(); if (prac) location.reload(); return; }   // the settings of the practice are still in memory: a new start drops them, as in endPractice
   // today
   if (act === "me" && privMin && route === "today" && !isDsk() && privacyDue()) { privMin = false; privCard(); return; }
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
@@ -9413,13 +9422,14 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ac
 /* the owner (admin): the phone that uses the owner's linked sheet, not in new-user preview. Friends have sheetMode "own". */
 const isAdmin = () => !isOwnSheet() && !ls.get("gl.preview");
 const DEMO_MAX = 300e6;   // a 30 s phone clip in 1080p is about 60 MB, in 4K about 350 MB
+const demoUp = new Map();   // exercise -> { busy, say }: the words on its "Film a demo" box, kept here because a page redraw makes a new box
 function demoBtn(x) {
   const d = machOf(mk(x)).demo, lib = libDemos(x), has = Object.keys(lib).length, inLib = d && d.startsWith("drive:") && Object.values(lib).some(c => c.clip === d.slice(6));
   const libB = has ? ` <button type="button" class="demo" data-demolib="${esc(x.plain)}" data-vr="${esc(x.vr || "")}">▶ Demo</button>` : "";
   if (d && d.startsWith("drive:")) return libB + (inLib ? "" : ` <button type="button" class="demo" data-demoplay="${esc(d.slice(6))}" data-demoname="${esc(x.plain)}" data-vr="${esc(x.vr || "")}">▶ Your demo</button>`);
   if (d && /^https?:\/\//i.test(d)) return libB + ` <a class="demo" href="${esc(d)}" target="_blank" rel="noopener">▶ ${has ? "Link" : "Demo"}</a>`;
   if (!canFilm()) return libB;   // filming is for the owner and for coaches; everyone else only watches
-  return libB + (settings.drive ? ` <label class="demo add">＋ Film a demo<input type="file" accept="video/*" data-demofile="${esc(x.plain)}" hidden></label>` : ` <button type="button" class="demo add" data-act="democonnect">＋ Film a demo</button>`);
+  return libB + (settings.drive ? ` <label class="demo add">${esc(demoUp.get(x.plain)?.say || "＋ Film a demo")}<input type="file" accept="video/*" data-demofile="${esc(x.plain)}" hidden></label>` : ` <button type="button" class="demo add" data-act="democonnect">＋ Film a demo</button>`);
 }
 /* ================= DEMO LIBRARY: one central sheet (CFG.demoLib) lists every shared clip =================
    Roles: admin = the owner's phone (owner code "gymnut", the default for everyone); coach = settings.coachOwn is set AND Google
@@ -9543,13 +9553,19 @@ document.addEventListener("click", async ev => {
   }
 });
 
+let CLIP_WAIT = 90000;   // a clip can take many minutes, so this counts from the last sign of life, not from the start
 async function uploadClip(file, name) {
+  let t, end; const run = {}, dead = new Promise((_, no) => { end = no; }), live = () => { clearTimeout(t); t = setTimeout(() => { run.over = 1; run.q?.abort(); end({ code: "slow" }); }, CLIP_WAIT); };
+  live(); try { return await Promise.race([uploadClip0(file, name, run, live), dead]); } finally { clearTimeout(t); }
+}
+async function uploadClip0(file, name, run, live) {
   const parent = await photoFolder(), type = file.type || "video/quicktime", ext = (file.name.split(".").pop() || "mov").slice(0, 5);
   const r = await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(file.size) },
     body: JSON.stringify({ name: `GN demo - ${name}.${ext}`, parents: [parent], mimeType: type, appProperties: { gn: "demo" } }) });
   const loc = r.headers.get("Location"); if (!loc) throw { code: "http", msg: "Drive gave no upload link." };
-  const r2 = await fetch(loc, { method: "PUT", headers: { "Content-Type": type }, body: file }); if (!r2.ok) throw { code: "http", status: r2.status };
-  return (await r2.json()).id;
+  if (run.over) return; live();
+  return new Promise((ok, no) => { const q = run.q = new XMLHttpRequest(); q.open("PUT", loc); q.setRequestHeader("Content-Type", type); q.upload.onprogress = live; q.onerror = () => no({ code: "offline" });
+    q.onload = () => { try { q.status >= 200 && q.status < 300 ? ok(JSON.parse(q.responseText).id) : no({ code: "http", status: q.status }); } catch (e) { no(e); } }; q.send(file); });   // not fetch: only this one tells how far the upload is
 }
 // a demo clip must start like a video file (MP4/MOV/3GP "ftyp" box, WebM/MKV, AVI); the bytes decide, not the name or the picker
 async function isVideo(file) {
@@ -9558,15 +9574,15 @@ async function isVideo(file) {
 }
 document.addEventListener("change", async ev => {
   const inp = ev.target; if (!inp.dataset || !inp.dataset.demofile || !inp.files[0]) return;
-  const lab = inp.closest("label"), n = inp.dataset.demofile, f = inp.files[0]; inp.value = "";
+  const n = inp.dataset.demofile, f = inp.files[0]; inp.value = "";
+  const say = (t, busy) => { demoUp.set(n, { say: t + " ", busy }); document.querySelectorAll("[data-demofile]").forEach(e => { if (e.dataset.demofile === n) e.closest("label").firstChild.textContent = t + " "; }); };
   // 22 Dec: any file was sent to Drive (a photo, a 2 GB raw clip over mobile data), and each tap started another upload
-  if (lab.dataset.busy) return; lab.dataset.busy = 1;
-  if (!f.size || !(await isVideo(f))) { delete lab.dataset.busy; lab.firstChild.textContent = "That file is not a video. Pick a clip from your camera. "; return; }
-  if (f.size > DEMO_MAX) { delete lab.dataset.busy; lab.firstChild.textContent = `That clip is ${Math.round(f.size / 1e6)} MB. Trim it to a few reps (under ${DEMO_MAX / 1e6} MB) and pick it again `; return; }
-  lab.firstChild.textContent = "Uploading… ";
-  try { const id = await uploadClip(f, n); saveMach(n, { 5: "drive:" + id }); render(); }
-  catch (e) { lab.firstChild.textContent = (e.code === "auth" ? "Drive needs permission again. Reconnect it in Progress › Body." : errSay(e, "The clip did not upload.")) + " "; }
-  finally { delete lab.dataset.busy; }
+  if (demoUp.get(n)?.busy) return; demoUp.set(n, { busy: true });
+  if (!f.size || !(await isVideo(f).catch(() => false))) return say("That file is not a video. Pick a clip from your camera.");
+  if (f.size > DEMO_MAX) return say(`That clip is ${Math.round(f.size / 1e6)} MB. Trim it to a few reps (under ${DEMO_MAX / 1e6} MB) and pick it again`);
+  say("Uploading…", true);
+  try { const id = await uploadClip(f, n); saveMach(n, { 5: "drive:" + id }); demoUp.delete(n); render(); }
+  catch (e) { say(e.code === "auth" ? "Drive needs permission again. Reconnect it in Progress › Body." : e.code === "slow" ? "The upload stopped, because nothing was sent for a while. Try again on a better signal." : errSay(e, "The clip did not upload.")); }
 });
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-demoplay],[data-act=democonnect],[data-act=democlose]"); if (!b) return;
@@ -9781,17 +9797,20 @@ function moSignNo() {   // back from Google with an error the person saw (not a 
   moSay(b, "Google said no"); setTimeout(() => b.isConnected && moSay(b, "Sign in with Google"), 4000);
 }
 async function refresh(full, maySkip) {
+  const first = !D;
   try {
     await loadAll(maySkip); stopSend();
     backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
     noRead = false;
     if ($("banner").dataset.kind === "err") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
-    if (document.activeElement && document.activeElement.matches("input,select,textarea")) return;  // do not re-render under the thumb
+    if (!first && document.activeElement && document.activeElement.matches("input,select,textarea")) return;  // do not re-render under the thumb
     render();
   } catch (e) {
+    if (signedOut()) { if (!$("view").querySelector(".splash")) showSignIn(); return; }   // signed out in another window: this one has no sign-in page yet
+    if (!D && (e.code === "offline" || retryable(e))) { noRead = true; retryLater(e); }
     if (e.code === "auth") { if (!queue.length) signInBanner(); }
     else if (e.code === "noaccess") { if (CV()) { ls.del("gl.cview"); cvMsg("You can no longer open that lifter's sheet. You are back on your own sheet."); return refresh(true); } pickBanner(e.status === 403 ? "This Google account can no longer open your training sheet. Ask its owner to share it again and pick it, or use another sheet." : ""); }
-    else if (e.code === "offline") { noRead = !D; if (noRead) retryLater(e); if (!D) $("view").innerHTML = `<div class="empty">No signal, and nothing is saved on this device yet. Connect to the internet, then open the app again.</div>`; }
+    else if (e.code === "offline") { if (!D) $("view").innerHTML = `<div class="empty">No signal, and nothing is saved on this device yet. Connect to the internet, then open the app again.</div>`; }
     else { const tab = e.status === 400 && (/Unable to parse range: '?([^'!]+)/.exec(e.msg || "") || [])[1];
       $("banner").innerHTML = `<div class="msg bad">${e.code === "empty" ? "Your sheet reads back empty. Your sets are still on this phone. To undo a clear, use File, Version history in Google Sheets, then try again."
         : e.code === "layout" ? "A column of the Log tab was added, removed or moved, so the app kept your sets on this phone. Undo that in Google Sheets (Edit, Undo or File, Version history), then try again."
@@ -10451,7 +10470,7 @@ document.addEventListener("click", ev => { if (ev.target.closest("[data-ctl]")) 
 
 function loadCardio() { return cdLoading || (cdLoading = loadCardio1().finally(() => { cdLoading = false; })); }   // a second caller waits for the read that is running (#358: tt.js picks its row after it)
 async function loadCardio1() {
-  try { const [v] = await getRanges(["Cardio!A2:K1000"]); D.cardio = (await readPast(v, "Cardio", "K", 1000)) || []; cdBad = false; queueOnto(D); } catch (e) { cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
+  try { const [v] = await getRanges(["Cardio!A2:K1000"]), all = (await readPast(v, "Cardio", "K", 1000)) || []; if (!D) return; D.cardio = all; cdBad = false; queueOnto(D); } catch (e) { if (!D) return; cdBad = !(e && e.status === 400); D.cardio = e && e.code === "http" && e.status === 400 ? null : D.cardio || []; }
   ls.set("gl.cache", D); nutriApply(); if (route === "today" && Object.values(settings.rvFocus || {}).some(f => /^mf:(cardio|hiit)/.test(f)) && !(document.activeElement && document.activeElement.matches("input,textarea,select"))) render(); if (route === "plan" || route === "train" || (route === "progress" && trCardio() && (subRoute || "cardio") === "cardio")) render();
 }
 async function cardioTab() {   // make the tab once, the first time someone saves a session
