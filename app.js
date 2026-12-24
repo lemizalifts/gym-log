@@ -2778,8 +2778,7 @@ function r3Of(x) {
 /* R12, back after a gap (Recovery Encyclopedia 22.6, 23.3, 24.3; detraining is Grade B, the numbers are Grade D).
    The gap is counted per muscle group from the "Done at" stamps (Log AV), so it is known only for sessions logged
    since 1.99.0. Days since that muscle was last trained: under 14 = no change; 14-27 = about 10% less load and 1 set
-   fewer; 28+ = half the sets and about 25% less load. (84+ in the research is a new novice block: not built, it
-   gets the 28+ rule.) No failure set and no first-set rule in that session; it is left out of the lift trend (24.5).
+   fewer; 28+ = half the sets and about 25% less load. (84+: half the sets too, and the load rule of backOf below.) No failure set and no first-set rule in that session; it is left out of the lift trend (24.5).
    Time-of-day match (Part 10): the first-set rule compares only sessions within 3 h of the usual start time. */
 /* T56/C40: a stamp (or today's clock) that cannot belong to the session is not used. A phone set years out, or moved
    forward to cheat and back again, read as "back after 3,650 days" and cut the sets in half. A stamp counts from 60 days
@@ -2798,7 +2797,7 @@ function gapOf(x) {
   if (!gapMemo) { gapMemo = new Map(); queueMicrotask(() => { gapMemo = null; }); }
   if (gapMemo.has(x)) return gapMemo.get(x);
   const now = Date.now(), nowOk = !start || !(x.week >= 1) || DAYI[x.day] == null || (now >= start.getTime() - 60 * dayMs && now <= planAt(x) + 400 * dayMs);   // a phone 10 years out is not a real break
-  const g = exInfo(x).group, ref = loggedSets(x) ? gapT(x) : nowOk ? now : null; let out = 0, rw = false;
+  const g = exInfo(x).group, ref = loggedSets(x) ? gapT(x) : nowOk ? now : null; let out = 0, rw = false, away = null;
   if (g && ref != null && x.week >= 1) {
     // Year run Y3: every lift with a direct credit for the muscle counts (a wide-elbow row leads with the rear delts and still trains the back).
     // Y4: the last block counts too (hrows), so the first week of a new block still knows how long the muscle was away.
@@ -2809,9 +2808,32 @@ function gapOf(x) {
     const dd = (a, b) => Math.round((new Date(b).setHours(0, 0, 0, 0) - new Date(a).setHours(0, 0, 0, 0)) / dayMs);
     let last = null;
     for (const [t, y] of st) { if (t >= ref || t === last || (!y.arch && y.week === x.week && y.day === x.day) || !direct(y)) continue;
-      const days = dd(t, last ?? ref); if (days >= 14) { if (last == null) out = days; else rw = true; break; }
-      if (dd(last = t, ref) >= 7) break; } }
-  x.gapRw = rw; gapMemo.set(x, out); return out;
+      const days = dd(t, last ?? ref), on = last == null ? 0 : dd(last, ref);
+      if (days >= 14 && on < 7) { if (last == null) out = days; else rw = true; }
+      if (days >= 84) { away = { days, t }; break; }   // OL15: the way back takes up to 12 weeks
+      if (dd(last = t, ref) >= 84) break; } }
+  x.gapRw = rw; x.away = away; gapMemo.set(x, out); return out;
+}
+/* Rulebook OL15: a muscle not trained for 84 days or more. The first session back on a lift is half the last load; each week after it is at most
+   10% (or one step) heavier, until the load from before the break. Worked out from the log each time. null = the normal coach. */
+function backOf(x) {
+  gapOf(x); const a = x.away; if (!a || u18()) return null;
+  const M = gapMemo && (gapMemo.back || (gapMemo.back = new Map())); if (M && M.has(x)) return M.get(x);   // a year of rows: once for each card
+  const out = backCalc(x, a); if (M) M.set(x, out); return out;
+}
+function backCalc(x, a) {
+  const K = assistK(x), ew = w => K ? K - w : w, ref = loggedSets(x) ? gapT(x) : Date.now();
+  const all = hrows.concat(rows).filter(y => y !== x && y.plain === x.plain && vk(y) === vk(x) && loggedSets(y)).map(y => ({ t: gapT(y), y: saneRow(y, true) })).filter(v => v.t != null && v.t < ref).sort((p, q) => p.t - q.t);
+  const top = y => y.s.filter(z => repsOf(z) > 0 && cLoad(y, z) != null).map(z => ({ w: cLoad(y, z), r: repsOf(z) })).sort((p, q) => ew(q.w) * (1 + q.r / 30) - ew(p.w) * (1 + p.r / 30))[0];
+  const best = l => l.map(v => top(v.y)).filter(Boolean).sort((p, q) => ew(q.w) * (1 + q.r / 30) - ew(p.w) * (1 + p.r / 30))[0];
+  const was = all.filter(v => v.t <= a.t && top(v.y)), since = all.filter(v => v.t > a.t && top(v.y)); if (!was.length || (since.length && isDlRow(x))) return null;
+  const hard = was.filter(v => v.y.arch || !isDlRow(v.y)), used = (hard.length ? hard : was).filter((v, i, l) => K || !i || !loadTypo(top(v.y).w, top(l[i - 1].y).w)), L0 = top(used[used.length - 1].y).w, now = best(since), at = (E, W) => snapFrom(K ? K - E : E, W, stepFor(x, W), x);
+  if (!(ew(L0) > 0) || !(L0 > 0) || (now && ew(now.w) >= ew(L0))) return null;
+  const weeks = v => v ? Math.floor((new Date(ref).setHours(0, 0, 0, 0) - new Date(v.t).setHours(0, 0, 0, 0)) / dayMs / 7 + 0.01) : 0, up = w => { const st = stepFor(x, w), n = at(ew(w) * 1.1 - st / 2 + 1e-6, w); return ew(n) > ew(w) ? n : K ? w - st : snapFrom(w + st, w, st, x); };
+  let w = at(ew(L0) / 2, L0); const wk = weeks(since[0]);
+  for (let i = 0; i < wk; i++) w = up(w);
+  if (now && ew(now.w) > ew(w)) w = weeks(since[since.length - 1]) ? up(now.w) : now.w;   // the person already went faster: no step back
+  return ew(w) >= ew(L0) ? null : { load: w, days: a.days, wk, now, best: best(used), last: L0 };
 }
 function gapLoad(x, w, days) { const st = stepFor(x, w), W = snapFrom(w * (days >= 28 ? 0.75 : 0.9), w, st, x); return W < w ? W : Math.max(st, w - st); }
 const painHi = y => /\bP([3-9]|10)\b/.test(y.flag || "");   // pain 3+ on the lift: it never feeds the readiness rules (R11)
@@ -3015,6 +3037,13 @@ function setReps(x, co, n = Math.max(1, x.sets)) {
 }
 const repsTxt = t => new Set(t).size > 1 ? t.join(", ") : t[0];   // "10, 9, 8", or one number when every set has the same target
 function coach(x) {
+  const co = coach0(x), b = co.none || !(co.load > 0) ? null : backOf(x); if (!b) return co;
+  const u = mk(x), K = assistK(x), cut = K ? co.load < b.load : co.load > b.load, [lo, hi] = range(x.reps), txt = v => `${fmtL(u, v.w)} × ${v.r}`;
+  const way = !b.now ? `↓ half of your last ${fmtL(u, b.last)} · ${b.days} days away` : (cut ? `Week ${b.wk + 1} back, up a little each week` : co.why);
+  if (cut) for (const k of ["top", "big", "hold", "r6", "typo"]) delete co[k];   // reasons of the load that is not used
+  return { ...co, load: cut ? b.load : co.load, reps: cut ? Math.max(lo, Math.min(hi, b.now && b.now.w === b.load ? Math.max(co.reps, b.now.r) : co.reps)) : co.reps, back: b, stalled: false, tr: cut ? null : co.tr, why: way + (b.now ? ` · best since: ${txt(b.now)}, before: ${txt(b.best)}` : "") };
+}
+function coach0(x) {
   const [lo, hi] = range(x.reps), t = rirT(x.rir), p0 = prevDone(x), full = isDlRow(x) ? [] : sessionsOf(x).filter(y => !isDlRow(y));
   /* Recovery 23.1: a deload session is left out of every baseline, and the first session after it repeats the loads from before
      it: no added load. Before, the easy deload sets read as "more in the tank" or as an off day. */
@@ -3180,7 +3209,7 @@ let evbT = null;
 function evKey(co, x) {
   if (!co) return ""; if (co.none) return "1.3";
   const w = String(co.why || "");
-  if (x && isDlRow(x) || /^Deload|the deload week|a deload week/.test(w) || /last trained \d+ days ago/.test(w) || co.start) return "7.2";
+  if (x && isDlRow(x) || /^Deload|the deload week|a deload week/.test(w) || /last trained \d+ days ago/.test(w) || co.start || co.back) return "7.2";
   if (co.top) return "1.4";
   if (/^Pain/.test(w)) return "6.5";
   if (/gave out last time/.test(w)) return "2.1";
@@ -4005,7 +4034,7 @@ function card(x, i) {
   const r3own = x.r3cut && r3Mode(x.week, x.day).some(e => e.r === x.r) ? r3Of(x) : null;   // this exercise set the rule off: the rest of its sets go lighter
   if (r3own) co = { ...co, none: false, load: r3Load(x, r3own.w), reps: co.reps || clo, why: "↓ 5–10% for the rest of today · first set came in under your recent sessions" };
   else if (x.r3cut && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: r3Load(x, co.load), why: "↓ 5–10% today · an earlier first set came in under your recent sessions" };
-  else if (x.gap && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: gapLoad(x, co.load, x.gap), why: `↓ about ${x.gap >= 28 ? 25 : 10}% today · ${exInfo(x).group ? exInfo(x).group.toLowerCase() : "this muscle"} last trained ${x.gap} days ago${holdBack() ? ". Pick the start load you want" : ""}` };
+  else if (x.gap && !(co.back && !co.back.now) && !loggedSets(x) && co.load > 0 && !co.none) co = { ...co, load: gapLoad(x, co.load, x.gap), why: `↓ about ${x.gap >= 28 ? 25 : 10}% today · ${exInfo(x).group ? exInfo(x).group.toLowerCase() : "this muscle"} last trained ${x.gap} days ago${holdBack() ? ". Pick the start load you want" : ""}` };
   const tg = setReps(x, co, Math.max(1, n));
   const swW = (settings.ptWW || {})[mk(x)], sw0 = co.none && !["pin", "num", "lb"].includes(unitOf(mk(x))) ? swW || (otherMach(x) || x.vr ? null : (settings.startW || {})[x.plain]) : null;   // ptWW: found with Find my working weight
   const loadVal = (r3own && loggedSets(x) === 1 && !isTA(x) ? fmtKg(co.load) : "") || ([...x.s].reverse().find(z => z.reps !== "" && z.load) || {}).load || x.load || draft || (co.load != null ? fmtKg(co.load) : co.miss ? "" : (last.split(" kg")[0] || (sw0 ? fmtKg(sw0) : "")));
@@ -7407,7 +7436,7 @@ function liveCalibrate(x, k) {
   const c = ew(w) * (1 + (r + effQ(q)) / 30), st = stepFor(x, w), co = coach(x), t1 = Math.max(lo, Math.min(hi, co.reps || lo)), target = setReps(x, { ...co, reps: t1 })[k], low = Math.min(lo, target);   // the target of this set: a later set may be planned under the range
   let W = snapFrom(ew(c / (1 + (target + t) / 30)), w, st, x); if (!r && !K && W > w * 0.95) W = snapFrom(Math.max(st, w * 0.95 - st / 2), w, st, x);   // 0 reps: 5% less or more
   const harder = K ? W < w : W > w, easier = K ? W > w : W < w;
-  if (q >= t + 2 && harder && r >= e1Min() && !holdOn() && !(co.big && r + q - t < Math.min(30, hi + 4))) x._bump = { up: true, w: W, msg: K ? "Stronger than the plan today. Use less help." : "Stronger than the plan today." };
+  if (q >= t + 2 && harder && r >= e1Min() && !co.back && !holdOn() && !(co.big && r + q - t < Math.min(30, hi + 4))) x._bump = { up: true, w: W, msg: K ? "Stronger than the plan today. Use less help." : "Stronger than the plan today." };
   else if ((x.week <= 2 ? r < low : (q <= t - 2 || r < low)) && easier) x._bump = { up: false, w: W, msg: K ? "Harder than planned. Add a little help to stay on target." : "Heavier than planned. Drop a little to stay on target." };
 }
 /* G2 (1.75.0): a lift moved in Session tools is picked up (lifts on a bigger shadow) and the other rows slide under it (FLIP) */
