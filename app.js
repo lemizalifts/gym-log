@@ -442,7 +442,7 @@ const retryable = e => e && ((e.code === "http" && (e.status === 429 || e.status
 function retryLater(e) {
   if (!retryable(e) || retryT) return;
   const ms = Math.min(64000, 1000 * 2 ** Math.min(retryN++, 6) + Math.random() * 1000);
-  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); else if (noRead && token()) refresh(false); if (fbWaiting()) fbFlush(); }, ms);
+  retryT = setTimeout(() => { retryT = null; if (queue.length) flush(); else if (noRead) refresh(false); if (fbWaiting()) fbFlush(); }, ms);
 }
 function flush() {
   if (CV()) return Promise.resolve(false);   // SC19: the coach's own waiting writes wait until "Back to my sheet"
@@ -462,7 +462,7 @@ function flush() {
         movedQ = null; hardErr = !!e && e.code === "http"; syncBadge(e); markPending(); retryLater(e); return false; }   // checked again on the next try: the sheet can change meanwhile
     }
     retryN = 0; hardErr = false; syncBadge(); markPending();
-    if (rowsMoved || (noRead && token())) { rowsMoved = noRead = false; setTimeout(() => refresh(false), 0); }   // the phone copy still has the old row numbers, or there is none yet (#537)
+    if (rowsMoved || noRead) { rowsMoved = noRead = false; setTimeout(() => refresh(false), 0); }   // the phone copy still has the old row numbers, or there is none yet (#537)
     return true;
   })().finally(() => { flushing = null; });
   return flushing;
@@ -9909,8 +9909,9 @@ function moSignNo() {   // back from Google with an error the person saw (not a 
 }
 async function refresh(full, maySkip) {
   try {
-    await loadAll(maySkip); noRead = false;
+    await loadAll(maySkip);
     backupSheet(false).catch(() => {});   // SC14: weekly copy, quiet; errors show in Me > App and account
+    noRead = false;
     if ($("banner").dataset.kind === "err") { $("banner").innerHTML = ""; $("banner").dataset.kind = ""; }
     if (document.activeElement && document.activeElement.matches("input,select,textarea")) return;  // do not re-render under the thumb
     render();
