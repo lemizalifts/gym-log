@@ -152,26 +152,12 @@ async function peClick(ev) {
     if (await enqueue(data)) refresh(false);
   }
 }
-function dayDeck(w, codes) {
+function dayDeck(w, codes) {   // US31 (Kyle 24 Dec): the whole week on one page, two days side by side, today tinted
   const p0 = planFor(today0()), tc = codes.find(c => p0 && p0.code === c && p0.week === w);
-  /* Kyle 20 Dec: every day card is as short as the day with the fewest exercises. A longer day shows that many and an
-     "and N more exercises" button (only for 2 or more: the button is as tall as one exercise) that opens the rest, so short days have no empty space under their last exercise. */
-  const cut = Math.max(3, Math.min(...codes.map(c => dayRows(w, c).length).filter(n => n > 0)));
   const li = x => `<li><button type="button" class="dkx" data-dkx="${x.r}" data-hist="${esc(x.plain)}">${esc(nice(x.plain))}</button><span>${x.sets} × ${esc(String(x.reps))}</span></li>`;
-  const card = (c, k) => { const rs = dayRows(w, c), sets = rs.reduce((a, x) => a + (x.sets || 0), 0), mins = Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec(planOf(x).rest) / 60 + 0.75), 0)) / 5) * 5, nm = (w === 0 ? INTRO[c][1] : (G_.sessNames[c] || c)).split(" - ")[0];
-    return `<section class="dkc${c === tc ? " today" : ""}" data-dkc="${esc(c)}" aria-label="${esc(w === 0 ? INTRO[c][0] : wdName(c, w))}, ${esc(nm)}"><div class="dkn">${k + 1}/${codes.length}</div><div class="dkd">${w === 0 ? INTRO[c][0] : wdName(c, w)}</div><div class="dks">${esc(nm)}${skipped(w, c) ? " · " + offTxt(w, c).toLowerCase() : c === tc ? " · today" : ""}</div>
-      <ol>${rs.slice(0, rs.length > cut + 1 ? cut : rs.length).map(li).join("")}</ol>${rs.length > cut + 1 ? `<ol class="dkmore" start="${cut + 1}" hidden>${rs.slice(cut).map(li).join("")}</ol><button type="button" class="linkbtn dkmorebtn" data-act="dkmore" aria-expanded="false">and ${rs.length - cut} more exercise${rs.length - cut === 1 ? "" : "s"}</button>` : ""}
-      <div class="dkf"><span>${rs.length} exercises</span><span>${sets} sets</span><span>about ${mins} min</span></div></section>`; };
-  const on = tc || codes[0];
-  return `<div class="dkpick" id="dkpick" role="tablist" aria-label="Days">${codes.map((c, k) => `<button type="button" role="tab" data-dkgo="${k}" class="${c === on ? "on" : ""}" aria-selected="${c === on}">${w === 0 ? INTRO[c][0] : wdName(c, w)}<small>${esc((w === 0 ? INTRO[c][1] : (G_.sessNames[c] || c)).split(" - ")[0])}</small></button>`).join("")}</div>
-    <div class="dkdeck" id="dkdeck">${codes.map(card).join("")}</div>`;
-}
-function dkAfter() {
-  const d = $("dkdeck"); if (!d) return; const t = d.querySelector(".dkc.today"); if (t) d.scrollLeft = t.offsetLeft - d.offsetLeft - 16;
-  const bs = [...document.querySelectorAll("#dkpick [data-dkgo]")], at = () => { const cs = [...d.children]; return cs.reduce((b, c, i) => Math.abs(c.offsetLeft - d.offsetLeft - 16 - d.scrollLeft) < Math.abs(cs[b].offsetLeft - d.offsetLeft - 16 - d.scrollLeft) ? i : b, 0); };
-  const mark = k => bs.forEach((e, i) => { e.classList.toggle("on", i === k); e.setAttribute("aria-selected", i === k); if (i === k) { const p = e.parentElement; if (e.offsetLeft < p.scrollLeft || e.offsetLeft + e.offsetWidth > p.scrollLeft + p.clientWidth) p.scrollTo({ left: e.offsetLeft - 16, behavior: "smooth" }); } });
-  d.addEventListener("scroll", () => mark(at()), { passive: true });
-  bs.forEach((e, k) => e.addEventListener("click", () => { const c = d.children[k]; if (c) d.scrollTo({ left: c.offsetLeft - d.offsetLeft - 16, behavior: "smooth" }); mark(k); }));
+  return `<div class="dkwk">${codes.map(c => { const rs = dayRows(w, c), sets = rs.reduce((a, x) => a + (x.sets || 0), 0), mins = Math.round((8 + rs.reduce((a, x) => a + (x.sets || 0) * (restSec(planOf(x).rest) / 60 + 0.75), 0)) / 5) * 5, wd = w === 0 ? INTRO[c][0] : wdName(c, w), nm = (w === 0 ? INTRO[c][1] : (G_.sessNames[c] || c)).split(" - ")[0];
+    return `<section class="dkc${c === tc ? " today" : ""}" data-dkc="${esc(c)}" aria-label="${esc(wd)}, ${esc(nm)}"><div class="dkh"><b class="dkd">${wd}</b><span class="dks">${esc(nm)}${skipped(w, c) ? " · " + offTxt(w, c).toLowerCase() : c === tc ? " · today" : ""}</span></div>
+      <ol>${rs.map(li).join("")}</ol><p class="dkf">${rs.length} lifts · ${sets} sets · ~${mins} min</p></section>`; }).join("")}</div>`;
 }
 function dkMoveOpen(r) {
   const x = G_.rows.find(y => y.r === r); if (!x) return; G_.dkMove = { r, from: x.day, name: x.plain };
@@ -977,5 +963,5 @@ async function nbGo() {
   }
   render();
 }
-return { exForm, exPhone, dayDeck, dkAfter, dkMoveOpen, dkMoveTo, impClick, libClick, libHTML, machRowHTML, nbCheck, nbGo, openPlanEditor, pbBuild, pbClick, peClick, pedClick, planFromTabs, sharePlan, useSharedPlan, viewBuilder, viewImport };
+return { exForm, exPhone, dayDeck, dkMoveOpen, dkMoveTo, impClick, libClick, libHTML, machRowHTML, nbCheck, nbGo, openPlanEditor, pbBuild, pbClick, peClick, pedClick, planFromTabs, sharePlan, useSharedPlan, viewBuilder, viewImport };
 };
