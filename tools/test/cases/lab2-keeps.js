@@ -6,8 +6,8 @@ let pass = 0, fail = 0; const check = (n, ok, x) => { ok ? pass++ : fail++; cons
   await h.page.waitForTimeout(400);
   const p0 = await h.page.evaluate(() => { const p = document.querySelector("#tabs .tpill"); return p ? { l: Math.round(p.getBoundingClientRect().left), w: Math.round(p.getBoundingClientRect().width), n: document.querySelectorAll("#tabs .tpill").length } : null; });
   check("NV1: one pill sits behind the active tab", p0 && p0.n === 1 && p0.l === 0 && p0.w > 60, p0);
-  // widest pill seen over 700 ms of frames, not one sample at 200 ms: on a busy CI runner the 200 ms sample could land after the stretch (CI 21 Dec: 123 px)
-  const wide = h.page.evaluate(() => new Promise(res => { let m = 0; const t0 = performance.now(); const f = () => { const p = document.querySelector("#tabs .tpill"); if (p) m = Math.max(m, p.getBoundingClientRect().width); performance.now() - t0 < 700 ? requestAnimationFrame(f) : res(Math.round(m)); }; requestAnimationFrame(f); }));
+  // the move is held as it starts and stepped to 5 places, so a busy machine that draws no frame during it changes nothing (CI 21 and 24 Dec)
+  const wide = h.page.evaluate(() => new Promise(res => { const t0 = performance.now(), f = () => { const p = document.querySelector("#tabs .tpill"), a = p && p.getAnimations()[0]; if (!a) return performance.now() - t0 < 5000 ? setTimeout(f, 5) : res(0); a.pause(); const d = a.effect.getComputedTiming().duration; let m = 0; for (const k of [.1, .3, .5, .7, .9]) { a.currentTime = d * k; m = Math.max(m, p.getBoundingClientRect().width); } a.play(); res(Math.round(m)); }; f(); }));
   await h.page.click('#tabs a[href="#progress"]'); const mid = await wide;
   check("NV1: during the move the pill is wider than one tab", mid > p0.w * 1.3, [mid, p0.w]);
   await h.page.waitForTimeout(600);
@@ -21,8 +21,9 @@ let pass = 0, fail = 0; const check = (n, ok, x) => { ok ? pass++ : fail++; cons
   check("AP18: the exercise picker opens", has, { opened });
   if (has) {
     const n0 = await h.page.evaluate(() => document.querySelectorAll("#plist button[data-pick]").length);
-    await h.page.fill("#pSearch", "leg"); await h.page.waitForTimeout(60);
-    const a = await h.page.evaluate(() => ({ gone: document.querySelectorAll("#plist .foldgone").length, live: document.querySelectorAll("#plist button[data-pick]").length, tap: [...document.querySelectorAll("#plist .foldgone")].every(g => !g.dataset.pick && g.inert) }));
+    // looked at when the list changes, not 60 ms later: on a busy machine the fold had ended by then (CI 24 Dec)
+    const seen = h.page.evaluate(() => new Promise(res => { const o = new MutationObserver(() => { const g = [...document.querySelectorAll("#plist .foldgone")]; if (g.length) end({ gone: g.length, live: document.querySelectorAll("#plist button[data-pick]").length, tap: g.every(x => !x.dataset.pick && x.inert) }); }), end = v => { o.disconnect(); res(v); }; o.observe(document.body, { childList: true, subtree: true }); setTimeout(() => end({ gone: 0, live: 0, tap: false }), 5000); }));
+    await h.page.fill("#pSearch", "leg"); const a = await seen;
     check("AP18: rows that stop matching stay for a moment as folding rows", a.gone > 0 && a.gone <= 14 && a.live < n0, [n0, a]);
     check("AP18: a folding row cannot be tapped or picked", a.tap);
     await h.page.waitForTimeout(500);

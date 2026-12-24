@@ -50,7 +50,7 @@ const cases = {
     await h.ev(`renameLift("Mach 002", "New name", null)`).catch(() => {}); await settle(); sort(); await h.ev("flush()"); await settle();
     check("M7 a rename sent again after a lost answer (and a sort) makes no second row", n > 1 && row("New name").length === 1 && row("New name")[0][5] === "note 2" && names().split(",").length === 10, [n, names()]); return h; },
   async M8() { const { h, S, row, sort, names, settle } = await start(10);
-    S.fail = () => "abort"; for (const s of [`saveMach("Mach 002", { 3: "2.5" })`, `renameLift("Mach 002", "New name", null)`, `saveMach("New name", { 4: "20" })`, `saveMach("Added", { 3: "3" })`]) h.ev(s).catch(() => {});
+    await h.ev("plApiLoad()"); S.fail = () => "abort"; for (const s of [`saveMach("Mach 002", { 3: "2.5" })`, `renameLift("Mach 002", "New name", null)`, `saveMach("New name", { 4: "20" })`, `saveMach("Added", { 3: "3" })`]) h.ev(s).catch(() => {});
     await h.page.waitForTimeout(1500); const waits = await h.ev("queue.length"); sort(); S.write([{ range: "Machines!A12:F12", values: [["PC machine", "1", "", "7", "", "PC"]] }]); S.fail = null; await h.ev("flush()"); await settle();
     check("M8 changes made with no signal, then a sort: each goes to its own machine", waits >= 4 && await h.ev("queue.length") === 0 && row("New name").length === 1 && row("New name")[0].slice(3, 6).join() === "2.5,20,note 2" && row("Mach 009")[0]?.[5] === "note 9" && row("PC machine")[0]?.[5] === "PC" && row("Added")[0]?.[3] === "3" && row("Mach 002").length === 0, [waits, names(), row("New name")]); return h; },
   async M9() { const { h, S, row, names, settle } = await start(10);

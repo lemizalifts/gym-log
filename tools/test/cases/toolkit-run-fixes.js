@@ -2,7 +2,7 @@
 // Fuel 2.1 (U6), Hypertrophy 2.10 (U3, U8). Kyle's rule: under 18, no comparison with other lifters (U4).
 const { open, check } = require("../lib.js");
 const fs = require("fs"), path = require("path");
-const SRC = ["app.js", "setup.js"].map(f => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8")).join("\n");
+const SRC = ["app.js", "setup.js", "plan.js", "cardio.js"].map(f => fs.readFileSync(path.join(__dirname, "..", "..", "..", f), "utf8")).join("\n");
 const meet = "2027-03-01", bests = { squat: "200", bench: "140", deadlift: "240" };
 (async () => {
   // U3, U8: a Strength-style block from the builder
@@ -55,9 +55,9 @@ const meet = "2027-03-01", bests = { squat: "200", bench: "140", deadlift: "240"
   check("U4: under 18, Progress › SBD shows no clubs and no DOTS, IPF GL or Wilks points", st.u18 && !/\d+ club|DOTS|Wilks|IPF GL/i.test(pl), (pl.match(/[^\n]*(club|DOTS|Wilks)[^\n]*/i) || [""])[0]);
   check("U4: under 18, Strength has no Compete tab, no competition place and no meet levels", !st.chip && !st.place && !st.comp, st);
   await h.browser.close();
-  // U5: with a meet date, Train's line and Progress › SBD's This week give the same set
+  // U5: with a meet date, Train's line and Progress › SBD's Top set this week give the same set
   h = await open({ now: "2026-12-21T09:00:00", hash: "#progress/pl", settings: { trMode: "str", styles: ["power"], pl: { date: meet, name: "", goal: {}, start: bests } } }); await h.page.waitForTimeout(900);
-  const sbd = await h.ev(`(document.querySelector("#view .plnow") || {}).innerText || ""`), trl = await h.ev(`(() => { const d = document.createElement("div"); d.innerHTML = trSbdHtml(); return (d.querySelector(".tst") || {}).textContent || ""; })()`);
+  const sbd = await h.ev(`(document.querySelector("#view .pltri tr:nth-child(3) td.on") || {}).innerText || ""`), trl = await h.ev(`(() => { const d = document.createElement("div"); d.innerHTML = trSbdHtml(); return (d.querySelector(".tst") || {}).textContent || ""; })()`);
   const set = t => (t.replace(/\s+/g, " ").match(/(\d+(?:\.\d+)?)(?: kg)? × (\d+)/) || []).slice(1).join("×");
   check("U5: with a meet date, Train and Progress › SBD show the same set for this week", set(sbd) && set(sbd) === set(trl), { sbd: sbd.replace(/\s+/g, " "), train: trl });
   await h.browser.close();

@@ -5,7 +5,7 @@
    fake(D, opt)  -> a sheet built from a phone copy D (seed.json shape). opt.blocks = [{n, start, log}] adds "Block n" tabs.
      .tabs[title] = { id, rows, cols, v: [[...]] }      v[r][c], r and c from 0
      .get("Log!A5:C6")                                  values, trailing empty cells and rows cut (as Google does)
-     .fail = req => "abort" | "lost" | 500 | undefined  "lost" = Google applies the write, the answer never arrives
+     .fail = req => "abort" | "lost" | "hang" | 500 | undefined  "lost" = Google applies the write, the answer never arrives
      .calls = [{ method, path, at }]                    every request the app sent
      .backups = [{ id, name, createdTime, src }]        Drive copies the app made
      .route(ctx)                                        plug it into a Playwright context (call before the app starts)
@@ -21,7 +21,7 @@ function parseRange(a1) {
 }
 
 exports.fake = (D, opt = {}) => {
-  const S = { tabs: {}, calls: [], backups: [], fail: null, mod: 1, nextId: 1000 };
+  const S = { tabs: {}, calls: [], backups: [], fail: null, mod: 1, nextId: 1000, sid: SID, gone: false, clock: null, restored: [] };
   const add = (title, rows = 1000, cols = 26) => (S.tabs[title] = { id: S.nextId++, rows, cols, v: [] });
   const put = (title, r0, c0, vals) => { const t = S.tabs[title]; (vals || []).forEach((row, i) => { const R = t.v[r0 + i] || (t.v[r0 + i] = []); (row || []).forEach((x, j) => { if (x != null) R[c0 + j] = String(x); }); }); };   // null leaves the cell as it is, as in the real API
   // the template's own grid sizes (template.json): the app adds its later columns itself
@@ -61,11 +61,12 @@ exports.fake = (D, opt = {}) => {
     const body = () => { try { return JSON.parse(req.postData() || "{}"); } catch (_) { return {}; } };
     S.calls.push({ method, path: p + u.search, at: Date.now() });
     const f = S.fail && S.fail({ method, path: p, url: req.url(), body: method === "GET" ? null : body() });
+    if (f === "hang") return;   // no answer ever: a test closes the app at this moment
     if (f === "abort") return route.abort(); if (typeof f === "number") return json({ error: { message: "HTTP " + f } }, f);
     const done = o => f === "lost" ? route.abort() : json(o);
     try {
       if (u.hostname === "sheets.googleapis.com") {
-        const m = /^\/v4\/spreadsheets\/([^/:]+)(.*)$/.exec(p); if (!m || m[1] !== SID) return json({ error: { message: "Requested entity was not found." } }, 404);
+        const m = /^\/v4\/spreadsheets\/([^/:]+)(.*)$/.exec(p); if (!m || m[1] !== S.sid || S.gone) return json({ error: { message: "Requested entity was not found." } }, 404);
         const rest = m[2];
         if (method === "GET" && rest === "/values:batchGet") return json({ valueRanges: u.searchParams.getAll("ranges").map(r => ({ range: r, values: S.get(r) })) });
         if (method === "GET" && rest === "") return json(meta());
@@ -80,11 +81,17 @@ exports.fake = (D, opt = {}) => {
       }
       if (/\/drive\/v3\/files/.test(p)) {
         const id = (/\/files\/([^/]+)/.exec(p) || [])[1];
-        if (method === "POST" && /\/copy$/.test(p)) { const b = body(), f2 = { id: "bak" + (S.backups.length + 1), name: b.name, createdTime: new Date().toISOString(), src: (b.appProperties || {}).src, tabs: JSON.parse(JSON.stringify(S.tabs)) }; S.backups.unshift(f2); return done({ id: f2.id, createdTime: f2.createdTime }); }
+        if (method === "POST" && /\/copy$/.test(p)) { const b = body(), from = S.backups.find(z => z.id === id);
+          if (from) { if (!from.tabs) return json({ error: { message: "File not found." } }, 404);   // a copy of a backup = a restore: it becomes a new sheet, the backup stays
+            S.sid = "restored" + (S.restored.length + 1); S.tabs = JSON.parse(JSON.stringify(from.tabs)); S.gone = false; S.mod++; S.restored.push({ id: S.sid, from: from.id, name: b.name, appProperties: b.appProperties || null }); return done({ id: S.sid }); }
+          if (id !== S.sid || S.gone) return json({ error: { message: "File not found." } }, 404);
+          const f2 = { id: "bak" + (S.nextId++), name: b.name, createdTime: (S.clock ? new Date(S.clock) : new Date()).toISOString(), src: (b.appProperties || {}).src, tabs: JSON.parse(JSON.stringify(S.tabs)) }; S.backups.unshift(f2); return done({ id: f2.id, createdTime: f2.createdTime }); }
         if (method === "POST" && !id) return done({ id: "folder1" });
         if (method === "PATCH" && id) { const k = S.backups.findIndex(z => z.id === id); if (k >= 0 && body().trashed) S.backups.splice(k, 1); return done({}); }
-        if (method === "GET" && !id) { const q = u.searchParams.get("q") || ""; return json({ files: /bakfolder/.test(q) ? [] : S.backups.map(({ id, name, createdTime }) => ({ id, name, createdTime })) }); }
-        if (method === "GET" && id === SID) return json({ modifiedTime: "t" + S.mod, name: "Training sheet" });
+        if (method === "GET" && !id) { const q = u.searchParams.get("q") || ""; const src = (/key='src' and value='([^']*)'/.exec(q) || [])[1];
+          return json({ files: /bakfolder/.test(q) ? [] : S.backups.filter(z => src == null || z.src === src).sort((a, b) => a.createdTime < b.createdTime ? 1 : -1).map(({ id, name, createdTime, src }) => ({ id, name, createdTime, appProperties: { gn: "backup", src } })) }); }
+        const bk = method === "GET" && S.backups.find(z => z.id === id); if (bk) return json({ appProperties: { gn: "backup", src: bk.src } });
+        if (method === "GET" && id === S.sid && !S.gone) return json({ modifiedTime: "t" + S.mod, name: "Training sheet" });
         return json({}, 404);
       }
       return route.abort();

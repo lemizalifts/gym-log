@@ -12,10 +12,10 @@ const mut = D => { [['D1', 'Squat', 150], ['D2', 'Competition bench press', 100]
   check('no errors (empty)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/pl', mut, settings: { std: 'm' } });
-  await h.page.waitForTimeout(600);
+  await h.page.waitForTimeout(600); await h.page.evaluate(() => document.querySelectorAll('.stl').forEach(d => { d.open = true; })); await h.page.waitForTimeout(50);
   const P = h.page;
   check('SBD tab is in Progress', await P.evaluate(() => !!document.querySelector('#top .seg a.on[href="#progress/pl"]')));
-  check('sixteen cards (11 training + 5 meet day)', await P.evaluate(() => document.querySelectorAll('#view .plx').length === 16), await P.evaluate(() => document.querySelectorAll('#view .plx').length));
+  check('sixteen cards (11 training + 5 meet day) and the Find a meet line', await P.evaluate(() => document.querySelectorAll('#view .plx').length === 17), await P.evaluate(() => document.querySelectorAll('#view .plx').length));
   const d = JSON.parse(await h.ev('JSON.stringify((() => { const d = plData(), B = compBest(); return { keys: Object.keys(d), same: ["squat", "bench", "deadlift"].every(k => Math.abs(d[k].e1 - B[k].e1) < 1e-9), n: d.bench.series.length, rep3: d.bench.rep[3], up: d.bench.series[3][1] > d.bench.series[0][1] }; })())'));
   check('three lifts, same max as the scoreboard', d.keys.length === 3 && d.same, d);
   check('one best per week, heaviest triple found', d.n === 4 && d.rep3 === 110 && d.up, d);
@@ -58,14 +58,14 @@ const mut = D => { [['D1', 'Squat', 150], ['D2', 'Competition bench press', 100]
   await h.browser.close();
 
   h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/pl', settings: { std: 'm' }, mut: D => { mut(D); [['D1', 'Squat', 200], ['D2', 'Competition bench press', 130], ['D3', 'Deadlift', 230]].forEach(([d, n, w]) => { const r = D.log.find(r => r[0] === '5' && r[1] === d); if (r) fill(r, n, String(w), [['1', '1']]); }); } });
-  await h.page.waitForTimeout(600);
+  await h.page.waitForTimeout(600); await h.page.evaluate(() => document.querySelectorAll('.stl').forEach(d => { d.open = true; })); await h.page.waitForTimeout(50);
   check('logged singles earn the 500 club', await h.page.evaluate(() => { const g = [...document.querySelectorAll('.plbadges .got b')].map(b => b.textContent); return g.includes('500 club'); }), await h.page.evaluate(() => document.querySelector('.plbadges').innerText));
   check('proven total is the sum of the singles', await h.ev('(() => { const d = plData(); return d.squat.single + d.bench.single + d.deadlift.single === 560; })()'));
   check('no errors (singles)', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // part 3: meet day. A meet 10 days out puts the meet-day cards first.
   h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/pl', mut, settings: { std: 'm', pl: { date: '2027-01-24', name: 'Test open', goal: {} } } });
-  await h.page.waitForTimeout(600);
+  await h.page.waitForTimeout(600); await h.page.evaluate(() => document.querySelectorAll('.stl').forEach(d => { d.open = true; })); await h.page.waitForTimeout(50);
   const Q = h.page, card = t => `[...document.querySelectorAll('.plx')].find(c => (c.querySelector('h2') || {}).textContent === '${t}')`;
   check('meet 10 days out: meet-day cards come before training', await Q.evaluate(() => { const h = [...document.querySelectorAll('#view .plx h2')].map(x => x.textContent); return h.indexOf('Attempt plan') < h.indexOf("Today's top set") && /Meet day · 10 days out/i.test(document.querySelector('.plhead').textContent); }));
   const ap = JSON.parse(await h.ev('JSON.stringify(PL_KEYS.map(k => { const o = plData()[k], a = plAtt(o); return { a, e: o.e1, ok: a.every(w => w % 2.5 === 0) && a[0] < a[1] && a[1] < a[2] && a[2] <= o.e1 }; }))'));

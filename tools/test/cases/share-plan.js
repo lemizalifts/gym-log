@@ -13,13 +13,13 @@ const nextRows = h => h.ev(`(() => { const p = pbBuild(pbDefaults()); const rows
     return J({}); });
   check('Plan > Build shows the share card', await h.page.evaluate(() => !!document.querySelector('#shpcard')));
   await h.ev('sharePlan()'); await h.page.waitForTimeout(300);
-  const s = JSON.parse(await h.ev('JSON.stringify(shp)'));
+  const s = JSON.parse(await h.plan('JSON.stringify(shp)'));
   check('share makes a new sheet holding only the plan, and says how to share it', /NEWPLANSHEET/.test(s.url) && /Anyone with the link/.test(s.msg) && calls.some(c => /^PUT \/NEWPLANSHEET0123456789abcdefgh\/values\/'Next block'!A1/.test(c)), [s, calls.slice(-3)]);
   calls.length = 0;
   await h.ev('useSharedPlan("https://docs.google.com/spreadsheets/d/FRIENDSHEET0123456789abcdefghij/edit")'); await h.page.waitForTimeout(300);
-  const u = JSON.parse(await h.ev('JSON.stringify(shp)'));
+  const u = JSON.parse(await h.plan('JSON.stringify(shp)'));
   check('using a link copies the plan into your Next block tab (made first)', /^Copied: \d+ weeks/.test(u.msg) && calls.some(c => /addSheet|:batchUpdate/.test(c)) && calls.some(c => /values:batchUpdate/.test(c)), [u.msg, calls]);
   await h.ev('useSharedPlan("https://docs.google.com/spreadsheets/d/FRIENDSHEETNOPLAN0123456789abcdef/edit")'); await h.page.waitForTimeout(300);
-  check('a sheet with no plan is refused in plain words', /has no "Next block" tab with a plan/.test(JSON.parse(await h.ev('JSON.stringify(shp.msg)'))));
+  check('a sheet with no plan is refused in plain words', /has no "Next block" tab with a plan/.test(JSON.parse(await h.plan('JSON.stringify(shp.msg)'))));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 })();
