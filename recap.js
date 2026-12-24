@@ -7,7 +7,7 @@
    for under-18s (ADOL: lifetime totals only); nothing counts or names sessions that did not happen; no loss words
    (lose, slip, fall behind, fail, should, must, missed). Under 18 (u18()): no body weight and no comparison with others.
    Wearable numbers only behind hasWearable(). Motion follows the app's reduced-motion setting. */
-window.GN_RECAP_V = "1.296.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_RECAP_V = "1.299.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_RECAP = G => {
 "use strict";
 const { $, esc, num, settings, saveSettings, vrows, loggedSets, sLoad, trueLoad, dIndexOf, dateForIndex, atMs, atHour, tagsOf, mk, keyOf, nice,

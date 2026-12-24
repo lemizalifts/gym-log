@@ -9,9 +9,9 @@
    AF165 story pictures        AF172 block-week photo frame   AF177 belt size from the waist tape
    AF184 weight in your usual unit, and lb for one lift   AF185 odd numbers against your usual load
    AF189 tablet layout (768 to 1099 px: card left, history right) */
-window.GN_EX_V = "1.296.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_EX_V = "1.299.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_EX = A => {
-  const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, G } = A;
+  const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, G } = A;
   const X = () => settings.ex || {};   // read only: an empty settings.ex is never stored, so extras.js does not load on every page for nothing
   const setX = (k, v) => { const o = Object.assign({}, settings.ex); if (v == null || v === false) delete o[k]; else o[k] = v; if (Object.keys(o).length) settings.ex = o; else delete settings.ex; saveSettings(); };
   const KG_LB = 0.45359237;
@@ -114,13 +114,13 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
 
   /* ===== AF17 voice note per set: hold a set number (or use the link under the sets) and say a short note. It goes into
      the exercise's note column as "Set 3: left knee caved", the same column the voice note uses. */
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const SR = fbSR();
   let vn = null, rec = null;
   const vnOpen = (x, k) => { vn = { x, k };
     const ks = x.s.map((z, j) => z.reps !== "" ? j : -1).filter(j => j >= 0);
     sheet("exvoice", "Note on a set", `<section class="card"><p class="sub">Say a short note for one set, like “left knee caved”. It is saved with this exercise as “Set ${k + 1}: …” and shows next time.</p>
       <div class="chips" role="group" aria-label="Which set">${ks.map(j => `<button type="button" data-xa="vnset" data-v="${j}" class="${j === k ? "on" : ""}">Set ${j + 1}</button>`).join("")}</div>
-      ${SR ? `<button type="button" class="btn full" data-xa="vnmic" style="margin-top:12px">● Start talking</button>` : `<p class="hint">${tapWord(1)} the microphone on your keyboard to speak.</p>`}
+      ${SR ? `<button type="button" class="btn full" data-xa="vnmic" style="margin-top:12px">● Start talking</button>` : `<p class="hint">${NO_SPEECH_HOME || `${tapWord(1)} the microphone on your keyboard to speak.`}</p>`}
       <textarea id="exvtext" rows="3" maxlength="120" placeholder="e.g. Left knee caved on the last rep" style="width:100%;margin-top:10px"></textarea>
       <button type="button" class="btn full" data-xa="vnsave" style="margin-top:10px">Save note</button></section>`);
   };

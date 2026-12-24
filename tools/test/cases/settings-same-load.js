@@ -10,7 +10,9 @@ const LV = 99;   // above any LAYOUT_V this app has
     return route.fallback(); });
   await h.page.reload(); await h.page.waitForTimeout(1500);
   const s = await h.ev(`({ skipped: !!D.chk && D.at === ${Date.parse('2026-12-21T08:00:00')}, setTab: String(setTab), gymTab: String(gymTab) })`);
-  check('the full load was skipped (sheet unchanged), with no read of the person sheet', s.skipped && reads.length === 0, { s, reads });
+  // On a slow machine the app's own settings save starts in time to be seen here. It reads exactly this one range before it writes (setFresh); a load reads the tab with E2 too.
+  const load = reads.filter(u => (u.match(/ranges=/g) || []).length !== 1 || !/ranges='App settings'!A2:C300(&|$)/.test(u));
+  check('the full load was skipped (sheet unchanged), with no read of the person sheet', s.skipped && load.length === 0, { s, load });
   check('#355: settings and gyms count as read, so their sync and the 04:00 review are on', s.setTab === 'true' && s.gymTab === 'true', s);
   await h.ev(`(() => { settings.restDefault = 123; saveSettings(); })()`); await h.page.waitForTimeout(2500);
   check('#355: a setting changed in that session is written to the App settings tab', h.writes.some(w => /App settings/.test(w) && /restDefault/.test(w)), h.writes.length);

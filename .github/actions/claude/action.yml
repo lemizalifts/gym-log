@@ -16,6 +16,7 @@ inputs:
   budget_usd: { description: "Most one run may spend (the run stops at this estimate)", default: "1" }
   month_cap_usd: { description: "This job's share of the month of credits", default: "10" }
   day_cap_usd: { description: "This job's most per day (empty = no day limit)", default: "" }
+  minutes: { description: "Stop Claude after this many minutes and book the whole budget_usd (empty = no limit)", default: "" }
   max_turns: { description: Most agent turns in one run, default: "40" }
   tools: { description: "Allowed tools, comma list (anything else is refused)", default: "Read,Glob,Grep" }
   github_token: { description: Token for reading the ledger and for gh, default: "${{ github.token }}" }
@@ -42,6 +43,7 @@ runs:
         MODEL: ${{ inputs.model }}
         MAX_TURNS: ${{ inputs.max_turns }}
         BUDGET_USD: ${{ inputs.budget_usd }}
+        MINUTES: ${{ inputs.minutes }}
         TOOLS: ${{ inputs.tools }}
       run: |
         # Agent SDK, pinned. Its own Claude Code engine reads the workload identity variables above.
