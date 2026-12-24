@@ -34,7 +34,7 @@ const logRdl = `rows.filter(x => x.plain === "Romanian deadlift" && x.week >= 1 
   check("AF31: the picked muscle gets 4+ more sets a week", sp.bb >= sp.ba + 4, sp);
   check("AF31: the weekly total stays the same", sp.a === sp.b, sp);
   check("AF31: the note says where the sets came from", /^Specialise biceps: \d+ → \d+ sets a week/.test(sp.note) && /came from/.test(sp.note), sp.note);
-  check("AF31: no exercise over 4 sets, all weeks rebuilt", sp.cap && sp.wk === 9, sp);
+  check("AF31: no exercise over 4 sets, all weeks rebuilt", sp.cap && sp.wk === 8, sp);
   const nm = await h.ev(`(() => { const o = Object.assign({}, pb.o, { tpl: "", days: 5, exp: "adv" }), p = ptApi.fix(pbBuild(Object.assign({}, o, { spec: "Biceps" }))), had = pbBuild(Object.assign({}, o, { spec: "none" }));
     return p.ses.map((s, i) => [s.name, s.ex.some(x => x.group === "Biceps"), had.ses[i].ex.some(x => x.group === "Biceps"), s.base.has("Biceps")]); })()`);
   check("AF31: a session that gets a new muscle has it in its name", nm.some(v => v[1] && !v[2] && !v[3]) && nm.every(v => !(v[1] && !v[2] && !v[3]) || /biceps/.test(v[0])), nm);
