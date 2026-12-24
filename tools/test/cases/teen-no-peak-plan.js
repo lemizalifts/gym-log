@@ -7,7 +7,7 @@ const TEEN = { dob: '2011-06-01', ageOk: { band: 'teen', guardian: true } }, ADU
 const pl = { date: '2027-01-24', name: 'Spring open', goal: { bench: 70 }, start: {}, style: 'std' };
 const heads = h => h.page.evaluate(() => [...document.querySelectorAll('#view h2')].map(e => e.textContent));
 const text = h => h.page.evaluate(() => document.querySelector('#view').innerText);
-const go = async (o) => { const h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/pl', mut, ...o }); await h.page.waitForTimeout(600); return h; };
+const go = async (o) => { const h = await open({ now: '2027-01-14T19:00:00', hash: '#progress/pl', mut, ...o }); await h.page.waitForTimeout(600); await h.page.evaluate(() => document.querySelectorAll('.stl').forEach(d => { d.open = true; })); await h.page.waitForTimeout(50); return h; };
 const ADULT_ONLY = [/^Road to/, /^Next milestone/, /^Overload/, /^Attempt plan/, /^Goal total/, /^Warm-up room/, /^On the platform/, /^Kit list/];
 (async () => {
   let h = await go({ settings: { ...TEEN, std: 'm', pl, trMode: 'str' } }), H = await heads(h), t = await text(h);
