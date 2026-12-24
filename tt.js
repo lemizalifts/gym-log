@@ -456,7 +456,7 @@ window.GN_TT = A => {
     try { T = k; timerEl(); if (T.res) return tResult(); wake(true); tTick(); if (T && !T.res) { tDraw(); T.iv = setInterval(tTick, 250); } }
     catch (e) { if (T) clearInterval(T.iv); T = null; unkeep(); const el = $("tttimer"); if (el) { el.hidden = true; el.innerHTML = ""; } }   // a kept timer this version cannot draw is dropped, never a blank screen on every open
   }
-  const cue = (n) => { A.beep(); try { navigator.vibrate && navigator.vibrate(n ? 120 : 300); } catch (e) {} };
+  const cue = (n) => { A.beep(); if (A.settings.haptics !== false) try { navigator.vibrate && navigator.vibrate(n ? 120 : 300); } catch (e) {} };
   function tTick() {
     if (!T || T.res) return; const now = Date.now(); let dt = (now - T.last) / 1000; T.last = now;
     if (T.paused || !(dt > 0)) return;   // a clock set back (by hand, or a network time fix) gives a step below 0: the timer waits, it never adds time back
