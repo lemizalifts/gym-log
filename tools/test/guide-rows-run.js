@@ -9,7 +9,7 @@ const { open, check, settle } = require('./lib.js');
 const PART = +process.env.GR_PART || 0, PARTS = '#guide .gspot, #guide .gtip';
 (async () => {
   for (const vp of [[320, 568], [390, 844], [430, 932], [1440, 900]].filter((_, i) => i % 2 === PART)) for (const r of ['today', 'train', 'plan/week', 'plan/program', 'plan/machines', 'plan/cardio', 'plan/build', 'progress/overview', 'progress/strength', 'progress/body', 'progress/review', 'me']) {
-    const h = await open({ hash: '#' + r, now: '2026-12-16T09:00:00', ls: { 'gl.guides': {} }, vp });
+    const h = await open({ hash: '#' + r, now: '2026-12-16T09:00:00', ls: { 'gl.guides': {}, 'gl.guideNew': 1 }, vp });
     // the guide opens about 1 s after the page; under CI load a fixed 1600 ms was sometimes short
     await h.page.waitForSelector('#guide', { timeout: 8000 }).catch(() => {}); await settle(h.page, PARTS, 5000);
     const bad = [], texts = []; let n = 0, tall = null;

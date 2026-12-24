@@ -2,7 +2,7 @@
 // It shows once per page; the ? button next to settings plays it again.
 const { open, check } = require("../lib.js");
 (async () => {
-  const h = await open({ hash: "#today", ls: { "gl.guides": {} } }); await h.page.waitForTimeout(1400);
+  const h = await open({ hash: "#today", ls: { "gl.guides": {}, "gl.guideNew": 1 } }); await h.page.waitForTimeout(1400);
   const g = () => h.ev(`(() => { const d = document.getElementById("guide"); if (!d) return null; const s = d.querySelector(".gspot").getBoundingClientRect(), t = d.querySelector(".gtip").getBoundingClientRect();
     return { num: d.querySelector(".gnum").textContent, text: d.querySelector("p").textContent, next: d.querySelector("[data-g=next]").textContent, over: s.bottom > t.top && s.top < t.bottom, inView: t.top >= 0 && t.bottom <= innerHeight }; })()`);
   let a = await g();
@@ -36,10 +36,10 @@ const { open, check } = require("../lib.js");
   check("SBD with no bests: ? shows the opening line", a && a.num === "1 of 1" && /Type your current best/.test(a.text), a);
   await h.page.keyboard.press("Escape");
   check("no errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
-  const ag = await open({ hash: "#today", ls: { "gl.guides": {} }, settings: { ageOk: null } }); await ag.page.waitForTimeout(1400);
+  const ag = await open({ hash: "#today", ls: { "gl.guides": {}, "gl.guideNew": 1 }, settings: { ageOk: null } }); await ag.page.waitForTimeout(1400);
   check("the guide waits while the age question is open", await ag.ev(`!!document.getElementById("agegate") && !document.getElementById("guide") && !(ls.get("gl.guides", {}) || {}).today`));
   await ag.browser.close();
-  const p = await open({ hash: "#today", ls: { "gl.guides": {} }, vp: [320, 640] }); await p.page.waitForTimeout(1400);
+  const p = await open({ hash: "#today", ls: { "gl.guides": {}, "gl.guideNew": 1 }, vp: [320, 640] }); await p.page.waitForTimeout(1400);
   const w = await p.ev(`[document.documentElement.scrollWidth, !!document.getElementById("guide"), [...document.querySelectorAll("#top .tbtns > *")].map(e => Math.round(e.getBoundingClientRect().right)).pop()]`);
   check("320 px phone: no sideways scroll, the header buttons fit, the guide opens", w[0] <= 320 && w[2] <= 320 && w[1], w);
   await p.page.screenshot({ path: "/tmp/nx3-320.png" }); await p.browser.close();

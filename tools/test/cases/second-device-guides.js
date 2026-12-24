@@ -9,7 +9,7 @@ const quiet = async h => { await until(async () => !(await h.ev('queue.length'))
 const guideUpNow = h => h.page.evaluate(() => !!document.querySelector('#guide'));
 (async () => {
   // P: B is a phone that synced before (saw only Today). A then puts its 13 seen guides in the sheet. B opens with no signal, then the signal returns.
-  { const S = F.make(seed()), b = await phone(S, '#today', { ls: { 'gl.guides': { today: 1 } } }); await until(() => /today/.test(val(S, 'guides')), 12000); await quiet(b);
+  { const S = F.make(seed()), b = await phone(S, '#today', { ls: { 'gl.guides': { today: 1 }, 'gl.guideNew': 1 } }); await until(() => /today/.test(val(S, 'guides')), 12000); await quiet(b);
     console.log('P1 sheet after B', val(S, 'guides'));
     const a = await phone(S, '#today'); await until(() => /plan\/week/.test(val(S, 'guides')), 12000); await quiet(a); await a.browser.close();
     console.log('P2 sheet after A', val(S, 'guides'));
@@ -25,7 +25,7 @@ const guideUpNow = h => h.page.evaluate(() => !!document.querySelector('#guide')
   // Q: the settings read is slow (9 s) on a second device; several renders happen meanwhile
   { const S = F.make(seed()), a = await phone(S, '#today'); await until(() => /plan\/week/.test(val(S, 'guides')), 12000); await quiet(a); await a.browser.close();
     let landed = 0; const slow = (route, u) => { if (route.request().method() === 'GET' && /App settings/.test(decodeURIComponent(u.search))) return setTimeout(() => { landed = Date.now(); S.handler(route, u); }, 9000); return S.handler(route, u); };
-    const t0 = Date.now(), c = await open({ now: '2026-12-21T09:00:00', hash: '#today', token: true, google: slow, ls: { 'gl.guides': {} } });
+    const t0 = Date.now(), c = await open({ now: '2026-12-21T09:00:00', hash: '#today', token: true, google: slow, ls: { 'gl.guides': {}, 'gl.guideNew': 1 } });
     let at = 0; for (let k = 0; k < 6 && !at && !landed; k++) { await c.page.evaluate(h => { location.hash = h; }, ['#train', '#today', '#me', '#today', '#train', '#today'][k]); await wait(700); if (await guideUpNow(c)) at = Date.now(); }   // the person looks around
     if (!at) { await until(async () => (await guideUpNow(c)) && (at = Date.now()), 14000); }
     console.log('Q guide shown at ms', at ? at - t0 : null, 'settings read landed at ms', landed ? landed - t0 : null, 'guideWait', await c.ev('guideWait'), 'route', await c.ev('guideKey()'));

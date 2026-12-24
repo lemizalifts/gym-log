@@ -1,0 +1,2 @@
+The ? guides match the new page layouts, and open the parts that are folded.
+Guides open by themselves only for a new person who just finished setup. Everyone else opens them with the ? button.

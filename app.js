@@ -1442,8 +1442,13 @@ function render() {
 /* Kyle 21 Dec: a guide for each sub-tab (Plan, Progress) and the Me menu, not only each tab. The key is "plan/build" and so on. */
 const GUIDE_KEYS = ["today", "train", "plan/week", "plan/program", "plan/machines", "plan/cardio", "plan/build", "progress/overview", "progress/strength", "progress/pl", "progress/body", "progress/review", "me"];
 let GUIDES = null, guideSub = "";
-const guideKey = () => route === "plan" || route === "progress" ? route + "/" + guideSub : route === "me" && subRoute && !DSK ? "me/" + subRoute : route;   // on a PC the Me side list is always on screen
-const guideLoad = () => guideLoad.p || (guideLoad.p = fetch("guides.json").then(r => r.json()).then(g => (GUIDES = g), () => { guideLoad.p = null; }));
+// Train: the Cardio type is the Plan > Cardio screen, so it has that guide; Hybrid, Conditioning and a type the plan has none of show no exercise list, so no guide
+const guideKey = () => route === "train" ? trCardio() ? "plan/cardio" : !trInPlan() || /iron|grind/.test(settings.trMode) ? "" : route : route === "plan" || route === "progress" ? route + "/" + guideSub : route === "me" && subRoute && !DSK ? "me/" + subRoute : route;   // on a PC the Me side list is always on screen
+let gdApi = null;   // guide.js
+const guideJs = () => gdApi ? Promise.resolve() : new Promise((res, no) => { const s = document.createElement("script"); s.src = "guide.js?v=" + (CFG.version || "");
+  s.onload = () => { if (lazyStale(window.GN_GUIDE_V)) { s.remove(); return no(); } gdApi = window.GN_GUIDE({ get on() { return guideOn; }, set on(v) { guideOn = v; }, get guides() { return GUIDES; }, get DSK() { return DSK; }, $, ls, u18, calmMode, hasWearable, tapWord, guideUp }); res(); };
+  s.onerror = () => { s.remove(); no(); }; document.head.append(s); });
+const guideLoad = () => guideLoad.p || (guideLoad.p = Promise.all([fetch("guides.json").then(r => r.json()), guideJs()]).then(([g]) => (GUIDES = g), () => { guideLoad.p = null; }));
 let guideOn = null;
 // the guides already seen also go to the sheet's App settings ("guides"), so a second device does not show them all again
 const guideSeen = () => Object.assign({}, setKind(settings.guides) === "object" ? settings.guides : null, ls.get("gl.guides", {}) || {});
@@ -1452,57 +1457,13 @@ let guideWait = 0, guideT = 0;
 function guideAuto() {
   if (settings.sheetId && token() && !CV() && featOn("settingsSync") && setTab === undefined && !setTabFail && Date.now() - (guideWait = guideWait || Date.now()) < 15000) { clearTimeout(guideT); guideT = setTimeout(guideAuto, 1000); return; }   // the sheet's list of seen guides is not read yet: wait for it, 15 s at most
   if (setTab === true) guideUp();
-  const r = guideKey(); if (!GUIDE_KEYS.includes(r) || guideSeen()[r] || guideOn || PRACTICE || !ls.get("gl.onboarded") || !D) return;
+  const r = guideKey(); if (!GUIDE_KEYS.includes(r) || guideSeen()[r] || guideOn || PRACTICE || !ls.get("gl.onboarded") || !ls.get("gl.guideNew") || !D) return;   // gl.guideNew: a new person who did the setup on this phone (setup.js); everyone else has the ? button
   const ok = () => guideKey() === r && !guideOn && !PRACTICE && !guideSeen()[r] && !document.querySelector('#onboard:not([hidden]), #agegate, .sheet.on, dialog[open], [aria-modal="true"]:not(#guide, [hidden])');
   setTimeout(() => ok() && guideLoad().then(g => g && ok() && guideStart(r)), 700);   // checked again after a slow load
 }
-const guideVis = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden";
-// a part inside a closed fold (Today's Morning, an exercise group) still counts: guideShow opens the fold when its step comes.
-// A part in a side-scrolling row (the Train deck) counts only on the card on screen; a step with none there is left out.
-const guidePick = q => [...document.querySelectorAll(q)].find(e => guideVis(e) ? (b => b.right > 0 && b.left < innerWidth)(e.getBoundingClientRect()) : e.closest("details:not([open])")) || null;
-function guideStart(r, byHand) {
-  if (!GUIDES) { guideLoad().then(g => g && guideKey() === r && !guideOn && guideStart(r, byHand)); return; }
-  const pick = guidePick, steps = (GUIDES[r] || []).map(([q, t]) => [q && pick(q), (x => DSK ? x.replace(/\bTap\b/g, "Click").replace(/\btap\b/g, "click") : x)(u18() ? String(Array.isArray(t) ? t[hasWearable() ? 0 : 1] : t).replace(/ Compete puts[^.]*\./, "") : Array.isArray(t) ? t[hasWearable() ? 0 : 1] : t), q]).filter(([el, , q]) => !q || el); if (steps.length < (byHand ? 1 : 2)) return;   // the ? button shows even the opening line alone (SBD before any best is typed)
-  steps[steps.length - 1][1] += ` ${tapWord(1)} ? to see this guide again.`;   // on the last step shown, whichever steps this screen has
-  const all = ls.get("gl.guides", {}) || {}; all[r] = 1; ls.set("gl.guides", all); guideUp();   // seen once it opens, so it never traps anyone
-  const g = document.createElement("div"); g.id = "guide"; g.setAttribute("role", "dialog"); g.setAttribute("aria-modal", "true"); g.setAttribute("aria-label", "How this page works");
-  g.innerHTML = `<div class="gspot"></div><div class="gtip"><div class="gnum"></div><p></p><div class="grow"><button type="button" class="btn alt" data-g="skip">Skip</button><button type="button" class="btn" data-g="next">Next</button></div></div>`;
-  document.body.append(g); guideOn = { g, steps, k: 0, r };
-  g.addEventListener("click", ev => { const b = ev.target.closest("[data-g]"); if (!b) return; if (b.dataset.g === "skip" || guideOn.k >= guideOn.steps.length - 1) guideEnd(); else { guideOn.k++; guideShow(); } });
-  guideShow();
-}
-function guideShow() {
-  const { g, steps, k } = guideOn, q = steps[k][2], vis = el => el && el.getClientRects().length;
-  if (q && !(steps[k][0] && steps[k][0].isConnected)) steps[k][0] = guidePick(q);   // a redraw replaced it
-  if (q && !steps[k][0]) { guideEnd(); return; }
-  if (q) for (let d = steps[k][0].closest("details:not([open])"); d; d = d.parentElement.closest("details:not([open])")) d.open = true;   // an earlier step may have closed its fold
-  const sp = g.querySelector(".gspot"), tip = g.querySelector(".gtip");
-  g.querySelector(".gnum").textContent = `${k + 1} of ${steps.length}`; g.querySelector("p").textContent = steps[k][1];
-  g.querySelector("[data-g=next]").textContent = k === steps.length - 1 ? "Done" : "Next";
-  g.classList.toggle("nospot", !q); const th = tip.offsetHeight || 150;
-  if (!q) { tip.style.top = Math.max(8, (innerHeight - th) / 2) + "px"; g.querySelector("[data-g=next]").focus({ preventScroll: true }); return; }
-  const el0 = steps[k][0], el = el0.matches("details") && el0.querySelector("summary") || el0, tb = $("top");
-  // Kyle 21 Dec (Feedback row 2): a tall part (an exercise card) was centred, so its top went under the sticky header and
-  // the light covered the whole screen. Now the part's top sits just under the header, the light stops where the tip starts.
-  const hdr = () => tb && !tb.contains(el) && /sticky|fixed/.test(getComputedStyle(tb).position) ? Math.max(0, tb.getBoundingClientRect().bottom) : 0;
-  el.scrollIntoView({ block: "center", behavior: "instant" });
-  let b = el.getBoundingClientRect();
-  if (b.top < hdr() + 8 || b.height > (innerHeight - hdr()) * .5) { scrollBy({ top: b.top - hdr() - 12, behavior: "instant" }); b = el.getBoundingClientRect(); }
-  if ((b.top < 0 || !vis(el)) && tb && tb.contains(el)) { scrollTo({ top: 0, behavior: "instant" }); b = el.getBoundingClientRect(); }   // a part of the header that scrolled away
-  if (!vis(el) && tb && tb.contains(el) && guideOn.wait !== k) { guideOn.wait = k; setTimeout(() => guideOn && guideOn.k === k && guideShow(), 120); return; }   // the header opens again after its scroll event
-  if (!vis(el)) { if (k < steps.length - 1) { guideOn.k++; guideShow(); } else guideEnd(); return; }   // the compact header hid it: next step
-  // the whole part with the tip under it, else the whole part with the tip over it, else (a tall part on a small phone with
-  // a long tip) the top of the part lit and the tip under it, so the two never overlap
-  const pad = 6, roomB = innerHeight - 8 - th - 12; let top = Math.max(4, b.top - pad), h = Math.min(b.height + pad * 2, innerHeight - 8 - top), up = false;
-  if (top + h > roomB) { if (top - th - 12 >= 8) up = true; else { if (roomB - top < 40) { scrollBy({ top: top - Math.max(4, roomB - 40), behavior: "instant" }); b = el.getBoundingClientRect(); top = Math.max(4, b.top - pad); } h = Math.max(24, Math.min(b.height + pad * 2, roomB - top)); } }
-  Object.assign(sp.style, { left: Math.max(4, b.left - pad) + "px", top: top + "px", width: Math.min(innerWidth - 4 - Math.max(4, b.left - pad), b.width + pad * 2) + "px", height: h + "px" });
-  tip.style.top = (up ? top - th - 12 : Math.min(top + h + 12, innerHeight - th - 8)) + "px";
-  g.querySelector("[data-g=next]").focus({ preventScroll: true });
-}
-function guideEnd() { if (!guideOn) return; guideOn.g.remove(); guideOn = null; }
-addEventListener("keydown", ev => { if (guideOn && ev.key === "Escape") guideEnd(); });
-addEventListener("hashchange", guideEnd);
-addEventListener("resize", () => { if (guideOn) guideShow(); });
+function guideStart(r, byHand) { if (gdApi && GUIDES) return gdApi.start(r, byHand); guideLoad().then(g => g && guideKey() === r && !guideOn && guideStart(r, byHand)); }
+const guideEnd = () => gdApi && gdApi.end();
+addEventListener("hashchange", guideEnd);   // here, not in guide.js: it must run before the page change
 
 /* Narrow screens (a phone at 150-200% zoom is 195-260 px wide; Larger text makes 320 px act like 256): a page title
    never breaks inside a word, so its size steps down until every word fits on its line (to 18 px, then the buttons
@@ -6474,7 +6435,7 @@ const cvMode = () => CV_MODES.some(m => m[0] && m[0] === settings.cv) ? settings
 const accSub = () => [cvMode() ? "Colour vision: " + CV_MODES.find(m => m[0] === cvMode())[1] : "", settings.ts === "l" ? "Large text" : settings.ts === "xl" ? "Larger text" : "", settings.motion === "less" ? "Less motion" : "", settings.contrast === "more" ? "More contrast" : ""].filter(Boolean).join(" · ") || "Standard";
 function accRows() {
   return `    <div class="f wide" data-k="colour blind color blind colourblind protanopia deuteranopia tritanopia achromatopsia red green blue yellow greyscale grayscale vision"><label>Colour vision<span class="u">Red-weak and green-weak: the two kinds of red-green colour blindness. Blue-yellow: the rare kind. All-round safe: one set for all three. Greyscale: for no colour vision.</span></label>${chipsRow("cv", CV_MODES, cvMode())}${cvPreview()}</div>
-    ${matchMedia("(display-mode: standalone)").matches ? `<div class="f wide" data-k="top gap header blur status bar iphone notch space"><label>Space above the header<span class="u">Moves the header down, clear of the iPhone status-bar blur. The change shows at once.</span></label>${chipsRow("topgap", (navigator.standalone ? [0, 6, 18, 24, 28, 34] : [0, 6, 12, 18, 24, 30]).map(n => [n, "" + n]), topGap())}</div>` : ""}
+    ${matchMedia("(display-mode: standalone)").matches && getComputedStyle(document.documentElement).getPropertyValue("--below") !== "1px" ? `<div class="f wide" data-k="top gap header blur status bar iphone notch space"><label>Space above the header<span class="u">Moves the header down, clear of the iPhone status-bar blur. The change shows at once.</span></label>${chipsRow("topgap", (navigator.standalone ? [0, 6, 18, 24, 28, 34] : [0, 6, 12, 18, 24, 30]).map(n => [n, "" + n]), topGap())}</div>` : ""}
     <div class="f wide" data-k="text size font size bigger larger zoom read"><label>Text size<span class="u">Makes everything in the app bigger.</span></label>${chipsRow("ts", [["", "Standard"], ["l", "Large"], ["xl", "Larger"]], settings.ts || "")}</div>
     <div class="f wide" data-k="contrast high contrast faint grey text readability"><label>Contrast<span class="u">Darker small text and lines.</span></label>${chipsRow("contrast", [["", "Standard"], ["more", "More"]], settings.contrast || "")}</div>
     <div class="f wide" data-k="motion animation reduce motion dizzy vestibular"><label>Motion<span class="u">Less stops slides and confetti. Auto follows your phone.</span></label>${chipsRow("motion", [["", "Auto"], ["less", "Less"]], settings.motion || "")}</div>
@@ -10396,7 +10357,7 @@ async function mySheets() {
   return list;
 }
 function showSheetFound(list) {
-  const many = list.length > 1;
+  const many = list.length > 1; ls.set("gl.guideNew", 0);   // they used the app before: no guides by themselves, also after "Start a new sheet"
   $("view").innerHTML = `<div class="splash setup"><img src="icons/lockup.svg" class="lockup" alt="">
     <h1>You already have a sheet</h1>
     <p>${many ? `Your Google Drive has ${list.length} Gym Nut sheets. Open the one you use` : "Your Google Drive has a Gym Nut sheet. Open it"} to see the same plan and sets on this device.</p>

@@ -13,7 +13,7 @@ const PAGES = [['plan/program', 'plan', /sets/], ['plan/machines', 'plan', /Sear
   check('no page error', !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 
   let early = null;
-  h = await open({ hash: '#plan/build', ls: { 'gl.guides': {} }, route: p => p.route(/\/plan\.js/, async r => { await new Promise(f => setTimeout(f, 1500)); early = [await p.innerText('#view'), !!await p.$('#guide')]; r.fallback(); }) });
+  h = await open({ hash: '#plan/build', ls: { 'gl.guides': {}, 'gl.guideNew': 1 }, route: p => p.route(/\/plan\.js/, async r => { await new Promise(f => setTimeout(f, 1500)); early = [await p.innerText('#view'), !!await p.$('#guide')]; r.fallback(); }) });
   await until(h, 'document.querySelector("#nbcard")');
   check('slow signal: the page says Loading, with no guide over it, then opens', early && early[0].trim() === 'Loading…' && !early[1], early); await h.browser.close();
 

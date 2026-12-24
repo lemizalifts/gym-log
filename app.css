@@ -10,6 +10,14 @@
 :root{color-scheme:light dark;--bg:light-dark(#f6f5f2,#111214);--card:light-dark(#fff,#1b1c1f);--ink:light-dark(#141414,#f1f1f1);--mut:light-dark(#6b6b6b,#a3a3a3);--line:light-dark(#e4e2dc,#2c2d31);--red:#d7263d;--grn:#1f9d55;--blu:#2563eb;--amb:#c77700;--soft:light-dark(#f0efeb,#24252a);--tabh:calc(58px + env(safe-area-inset-bottom))}
 /* newer iOS puts a blur band under the status bar of Home Screen apps (WebKit bug 301994). It ends 37 px below the safe area, measured on an iOS 27.2 screenshot; app.js topGap() sets --topgap so that titles start below it. */
 :root{--blurpad:0px}@media (display-mode:standalone){:root{--blurpad:var(--topgap,12px)}}
+/* Without the black-translucent tag iOS starts the page below the clock (safe area 0, no blur). It reads that tag only when the icon is added, so an older icon still runs under the clock: safe area 47 or more, blur, gap. The safe area tells them apart: --below is 1px or 0. */
+@property --below{syntax:"<length>";inherits:true;initial-value:0px}
+html.ioshome{--below:max(0px,calc(1px - env(safe-area-inset-top)*99));--blurpad:min(var(--topgap,28px),calc(env(safe-area-inset-top)*99))}
+/* Page below the clock: the title is as high as in the Kitchen app, to half a pixel */
+html.ioshome:not(.exone) #top{--tl:-1;padding-top:calc(10px + env(safe-area-inset-top) + var(--blurpad) + var(--below)*var(--tl))}
+html.ioshome:not(.exone) #top:has(.tbar){--tl:5;padding-top:calc(6px + env(safe-area-inset-top) + var(--blurpad) + var(--below)*var(--tl))}html.ioshome #top:has(.seg [href^="#progress/"]){--tl:4}html.ioshome #top:has(.trtop){--tl:0}html.ioshome.mepg #top{--tl:1}
+/* iOS gives the strip behind the clock the colour of the box 4px below the page top, so a coloured line along the top of the header would colour the whole strip. One-hand mode (header at the bottom) gets a strip of its own. */
+html.ioshome.exone:not(.dsk) body::after{content:"";position:fixed;z-index:4;top:0;left:0;right:0;height:calc(var(--below)*12);background:var(--bg);pointer-events:none}@media (max-width:1099px){html.ioshome.exone:not(.dsk) body{padding-top:calc(env(safe-area-inset-top) + var(--blurpad) + var(--below)*12)}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;touch-action:manipulation}
@@ -254,8 +262,6 @@ h3{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spa
 /* header: bone paper with an orange tab and katakana tag */
 .top{border-bottom:2px solid var(--line);background:var(--bg)}
 .top::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--red)}
-/* Kyle 24 Dec: in the Home Screen app the same band goes round the top left corner and along the top edge to the right corner. --edge is the thickness of the top. An iPhone's corner radius is about its safe area. */
-@media (display-mode:standalone){html:not(.dsk,.exone) #top::before{--edge:6px;--r:env(safe-area-inset-top);width:100%;z-index:1;pointer-events:none;-webkit-mask:linear-gradient(#000,#000) 0 0/100% var(--edge) no-repeat,linear-gradient(#000,#000) 0 0/6px 100% no-repeat,radial-gradient(circle at 100% 100%,transparent calc(var(--r) - 6.5px),#000 calc(var(--r) - 6px)) 0 0/var(--r) var(--r) no-repeat;mask:linear-gradient(#000,#000) 0 0/100% var(--edge) no-repeat,linear-gradient(#000,#000) 0 0/6px 100% no-repeat,radial-gradient(circle at 100% 100%,transparent calc(var(--r) - 6.5px),#000 calc(var(--r) - 6px)) 0 0/var(--r) var(--r) no-repeat}}
 /* panels */
 .card,details.sec{border:2px solid var(--line);border-radius:6px;box-shadow:4px 4px 0 var(--shadow);background:var(--card)}
 .card.done{border-color:var(--grn);box-shadow:4px 4px 0 var(--grn)}
