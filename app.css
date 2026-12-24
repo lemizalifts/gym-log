@@ -1278,7 +1278,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .set>.vtag{grid-column:2/-1;font:700 12px/1 "Space Mono",monospace;color:var(--ink)}.set>.vtag:empty{display:none}
 .vsib{margin:6px 0 10px;flex-wrap:wrap}
 .gymq{margin:8px 0 2px;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--card);display:flex;flex-direction:column;gap:6px;font-size:14px}
-.gymq>span{color:var(--mut);font-size:13px}.gymq .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gymq .txt{flex:1;min-width:120px}.gymq .chips{flex-wrap:wrap}
+.gymq>span{color:var(--mut);font-size:13px}.gymq .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gymq .txt{flex:1;min-width:120px}.gytrip label{font-weight:600;white-space:nowrap}.gymq .chips{flex-wrap:wrap}
 .gymat{display:flex;align-items:center;gap:8px 10px;margin:6px 0 0;font-size:13px;line-height:1.3;color:var(--mut)}.gymat>span{min-width:0;overflow-wrap:anywhere}.gymat>.gybt{display:flex;flex:none;gap:10px}.gymat b{color:var(--ink)}
 .mach .setup{margin-right:8px}.mach .linkbtn{margin-right:8px}
 .setupedit .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.setupedit .sgrid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}.setupedit .sgrid label:last-child,.setupedit .sgrid label:first-child{grid-column:1/-1}
@@ -2467,10 +2467,10 @@ svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;tran
   #top .row2>.mo-clk+.mo-gstadd{margin-left:6px}
 }
 /* SP1: the gym question sits at the top of the Train page, under the top part */
-#gymslot{margin:0 0 10px}/* Kyle 24 Dec 16:51: the gym line and the gym questions are a strip between the top bar and the lifts: same left edge, same orange bar */
+#gymslot{margin:0}/* Kyle 24 Dec 16:51: the gym line and the gym questions are a strip between the top bar and the lifts: same left edge, same orange bar */
 #gymslot>:is(.gymat,.gymq){position:relative;box-sizing:border-box;max-width:none;margin:0;padding:8px 16px 8px 17px;border:0;border-bottom:3px solid var(--line);border-radius:0;background:none;font-size:14px}#gymslot>.gymq{padding-block:12px 14px}#gymslot>:is(.gymat,.gymq)::before{content:"";position:absolute;inset:0 auto 0 0;width:7px;background:var(--red)}
 #gymslot>.gymat{min-height:44px;flex-wrap:wrap}#gymslot>.gymat>span:first-child{flex:1 1 170px}
-#gymslot .row2{justify-content:flex-start}#gymslot .row2 .btn{height:auto;min-height:44px;padding:6px 14px;line-height:1.1}#gymslot .txt{height:44px;box-sizing:border-box;padding:0 10px;border:2px solid var(--line);border-radius:6px;background:light-dark(#fff,var(--card));color:var(--ink);font:600 16px Inter,sans-serif}
+#gymslot .row2{justify-content:flex-start}#gymslot .gytrip{border-top:1px solid var(--line);padding-top:12px;margin-top:6px}#gymslot .row2 .btn{height:auto;min-height:44px;padding:6px 14px;line-height:1.1}#gymslot .txt{height:44px;box-sizing:border-box;padding:0 10px;border:2px solid var(--line);border-radius:6px;background:light-dark(#fff,var(--card));color:var(--ink);font:600 16px Inter,sans-serif}
 /* Train top A (Kyle 21 Dec 17:27): two short rows on a phone, no fold */
 #top .trpick{margin-top:8px}#top .trpick .days{margin-top:6px}
 .trtx .tebtns2{display:flex;gap:8px;flex-wrap:wrap}.trtx .tebtns2 .btn{flex:1}.trtx .finline{margin-top:12px}.trtx .wvol{margin-top:12px}
@@ -2780,6 +2780,8 @@ html:not(.dsk) .f:has(>.btn:is([data-act=pracgo],[data-act=cvopen])){display:blo
 #top .trpl{grid-area:p;min-width:0;min-height:24px;display:flex;align-items:center;gap:10px}#top .trpl .sub{margin:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#top .trpl .focus{display:inline}#top .trpl .prog{flex:1 1 60px;min-width:44px;margin:0}#top .trpl .mo-clk{height:24px;font-size:12px;padding:0 7px;flex:none}
 #top .trrow.nar{grid-template:"t t r" "c p p"/auto minmax(0,1fr) auto}#top .trrow.nar .gdbtn{display:none}#top .trrow.nar .trtools{flex:none}#top .trrow.nar h1{white-space:normal;overflow:visible}@container (max-width:300px){#top .trrow .trr{gap:4px}#top .trrow.nar .trpl .prog{display:none}}
 html:not(.dsk) #view:has(>.deck){padding-top:0}.tll{display:block;width:100%;margin:0;padding:0;border:0;border-bottom:2px solid var(--line);border-radius:0;background:none;box-shadow:none;color:var(--ink);text-align:left;cursor:pointer}
+/* Kyle 24 Dec 18:55: the set box is taller than a one-line name and pushed the next line down. It now takes the height of one line of the name */
+html:not(.dsk) .tli .tc .tick{margin-block:-5px -6px}
 .tlr{display:flex;align-items:center;gap:10px;min-height:46px;padding:4px max(4vw,14px)}.tlr+.tlr{border-top:1px solid var(--rule)}
 .tln{flex:none;display:grid;place-items:center;width:24px;height:24px;font:700 18px/1 "Barlow Condensed",sans-serif;color:var(--mut)}.tlx{flex:1;min-width:0;font:700 19px/1.1 "Barlow Condensed",sans-serif}.tlv{flex:none;max-width:48%;font:700 17px/1.1 "Barlow Condensed",sans-serif;color:var(--mut);text-align:right}.tlv>span{display:block}.tlv>span+span{margin-top:3px}
 .tlr.done{background:color-mix(in srgb,var(--cyan,#19D3DA) 14%,var(--bg))}.tlr.done .tlv{color:var(--ink)}.tlr.done .tln{border-radius:50%;background:var(--ink);color:var(--bg);font:600 14px/1 Inter,sans-serif}

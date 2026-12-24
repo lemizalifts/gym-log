@@ -9,7 +9,7 @@
    AF165 story pictures        AF172 block-week photo frame   AF177 belt size from the waist tape
    AF184 weight in your usual unit, and lb for one lift   AF185 odd numbers against your usual load
    AF189 tablet layout (768 to 1099 px: card left, history right) */
-window.GN_EX_V = "1.339.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_EX_V = "1.340.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_EX = A => {
   const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, G } = A;
   const X = () => settings.ex || {};   // read only: an empty settings.ex is never stored, so extras.js does not load on every page for nothing
@@ -76,9 +76,11 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
 
   /* ===== AF6 rest alert while you are in another app. The app hands the end time to its service worker when it goes into
      the background; the worker shows the alert at that time unless the app came back first. Phones only allow this in
-     the installed app (iPhone iOS 16.4+, Android). Asked once on Train after a set; off switch in Me > Extra tools.
+     the installed app (Android). Asked once on Train after a set; off switch in Me > Extra tools.
      Under 18: no out-of-app reminders (house rule), so it is never offered. */
-  const canRest = () => "Notification" in window && "serviceWorker" in navigator && standalone() && !u18();
+  // An iPhone or iPad stops the worker with the app, so no alert comes on time: never offered there (Kyle 24 Dec).
+  const appleM = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  const canRest = () => !appleM() && "Notification" in window && "serviceWorker" in navigator && standalone() && !u18();
   const restOn = () => canRest() && ls.get("gl.exRest", false) && Notification.permission === "granted";
   const swPost = m => { try { navigator.serviceWorker.controller?.postMessage(m); } catch (_) {} };
   const restBody = () => { const r = ls.get("gl.rest", null); if (!r || !(r.end > Date.now() + 2000)) return null; const t = String(r.txt || "");
@@ -90,7 +92,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
   const restAsk = async yes => { ls.set("gl.exRestAsk", 1); if (!yes) { ls.set("gl.exRest", false); render(); return; }
     let p = Notification.permission; if (p === "default") { try { p = await Notification.requestPermission(); } catch (_) {} } ls.set("gl.exRest", p === "granted"); render(); };
   const restRow = () => {
-    if (u18()) return "";
+    if (u18() || appleM()) return "";
     const why = !("Notification" in window) || !("serviceWorker" in navigator) ? "This browser cannot show alerts." : !standalone() ? "Works only in the installed app (Add to Home Screen). Phones do not allow it in a browser tab." : Notification.permission === "denied" ? "Alerts are blocked for this app in your phone's settings. Allow them there, then turn this on." : "";
     const on = !why && restOn();
     return `<div class="f wide" data-k="rest alert notification closed background another app timer done"><label>Rest alert when the app is closed<span class="u">${why || "When the rest timer ends while you are in another app, your phone shows the next set, for example “Rest over: 70 kg × 8 to 10”. Only on this phone."}</span></label>${why ? "" : `<div class="chips eq" style="--n:2"><button type="button" data-xa="rest" data-v="0" class="${on ? "" : "on"}">Off</button><button type="button" data-xa="rest" data-v="1" class="${on ? "on" : ""}">On</button></div>`}</div>`;
