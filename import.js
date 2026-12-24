@@ -216,14 +216,15 @@ async function exportAll() {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([z], { type: "application/zip" })); a.download = "gym-nut-export-" + isoOf(new Date()) + ".zip"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 /* SC24 delete my data. A typed DELETE confirms it. An export is downloaded first (the backup). Then the tabs the app made
-   (App settings, Gyms) are deleted, access at Google is revoked and the phone is cleared. The training sheet itself is the
+   (App settings, Gyms, Cards) are deleted, access at Google is revoked and the phone is cleared. The training sheet itself is the
    person's own file: the app does not delete it, and the message says where to delete it. */
-const SC24_TABS = ["App settings", "Gyms"];
+const SC24_TABS = ["App settings", "Gyms", "Cards"];
 async function deleteAll() {
   const t = prompt("This deletes the app's tabs in your sheet, ends the app's access to your Google account and clears this phone. An export downloads first. Type DELETE to go on.");
   if ((t || "").trim().toUpperCase() !== "DELETE") return false;
   try { await exportAll(); } catch (_) { if (!confirm("The export did not work. Delete anyway?")) return false; }
-  try { G_.layoutP = null; const m = await layoutRead(), ids = (m.sheets || []).filter(z => SC24_TABS.includes(z.properties.title)).map(z => z.properties.sheetId);
+  try { G_.layoutP = null; const m = await layoutRead(), own = !(m.sheets || []).some(z => z.properties.title === "Cards") || await getRanges(["Cards!A1:C1"]).then(([v]) => (v[0] || []).join() === "Card,Locked at,Session date").catch(() => false),   // a person's own tab named Cards stays
+      ids = (m.sheets || []).filter(z => SC24_TABS.includes(z.properties.title) && (own || z.properties.title !== "Cards")).map(z => z.properties.sheetId);
     if (ids.length) await api("POST", ":batchUpdate", { requests: ids.map(sheetId => ({ deleteSheet: { sheetId } })) }); } catch (_) {}
   const sid = settings.sheetId;
   alert("Done. Your training sheet is still in your Google Drive" + (sid ? " (docs.google.com/spreadsheets/d/" + sid + ")" : "") + ". Delete it there if you want it gone too.");
@@ -423,7 +424,7 @@ async function saveHistory(rows, source, say) {
 }
 /* Read the user's own tabs (their old tracking sheet): every tab that is not one of the app's, where a header row in the
    first 15 rows has a date, an exercise and a reps column. Tabs without dates (plans, one tab per week) are listed, not guessed. */
-const APP_TABS = ["Start Here", "Log", "Daily", "Weekly Review", "Program", "Insights", "Tape", "Tape Summary", "Targets", "Library", "Stages", "Machines", "Feedback", HIST];
+const APP_TABS = ["Start Here", "Log", "Daily", "Weekly Review", "Program", "Insights", "Tape", "Tape Summary", "Targets", "Library", "Stages", "Machines", "Feedback", "Cardio", "App settings", "Gyms", "Cards", HIST];
 async function importOwnTabs() {
   const say = t => { G_.histMsg = t; const el = $("histStatus"); if (el) el.textContent = t; };
   const src = settings.sheetFrom || settings.sheetId;
