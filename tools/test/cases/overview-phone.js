@@ -12,6 +12,8 @@ const items = P => P.evaluate(() => { const t = (s, f = e => e.textContent) => [
   const want = await h.ev('(() => { const w = pWeek, r = rows.filter(x => x.week === w); return [String(Math.round(r.reduce((a, x) => a + (num(x.hard) || 0), 0))), String(r.filter(isPR).length)]; })()');
   const sum = await P.evaluate(() => Object.fromEntries([...document.querySelectorAll('.ovsum div')].map(d => [d.firstChild.textContent, d.lastChild.textContent])));
   check('This week holds sessions, hard sets and new bests of the week', sum['Hard sets'] === want[0] && sum['New bests'] === want[1] && /^\d\/\d$/.test(sum.Sessions) && /\/\d/.test(sum['All muscles']), [sum, want]);
+  const head = () => P.evaluate(() => document.querySelector('.ovc h2').textContent), now = +(await h.ev('pWeek')), was = await head(); await h.ev('(pWeek--, render(), 1)'); await P.waitForTimeout(200);
+  check('the column says This week only for the week of today, else its number', was === 'This week' && await head() === 'Week ' + (now - 1), [was, await head(), now]); await h.ev('(pWeek++, render(), 1)'); await P.waitForTimeout(200);
   await P.click('.ovall summary'); await P.waitForTimeout(100); await P.click('[data-stg]'); await P.waitForTimeout(250);
   check('a group opens to its muscles, and an opened list stays open after it', await P.evaluate(() => document.querySelectorAll('.stmus div').length > 0 && document.querySelector('.ovall').open));
   await P.click('[data-stg]'); await P.click('.ssn'); await P.waitForTimeout(200); check('a tap on the score shows the part of each lift', await P.evaluate(() => !!document.querySelector('.sscore .mo-split')));
