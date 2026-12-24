@@ -86,11 +86,12 @@ const today = 'week = planFor(today0()).week; day = planFor(today0()).code; curE
   check("RW97 no page errors", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   /* RW98 + RW99 */
-  h = await open({ now: "2027-01-06T09:00:00", hash: "#progress/body", mut: body, settings: { source: "Whoop" } });
-  /* the band animation starts when the chart scrolls into view (moSeen, an IntersectionObserver) and runs 1.2 s: wait for it to start, not a fixed 300 ms (failed under CI load, PR 382) */
-  await h.page.waitForFunction(() => { const b = document.querySelector('svg.chart[aria-label="Body weight chart"] .mo-wband'); return b && b.getAnimations().length > 0; }, null, { timeout: 5000 }).catch(() => {});
+  h = await open({ now: "2027-01-06T09:00:00", hash: "#progress/body", mut: body, settings: { source: "Whoop" },
+    /* the band animation lasts 0.9 s, so on a slow machine it can be over before the test looks (Deploy of PR 574): count its starts from the page load */
+    route: p => p.addInitScript(() => { window.__band = 0; const an = Element.prototype.animate; Element.prototype.animate = function (...a) { if (this.matches('svg.chart[aria-label="Body weight chart"] .mo-wband')) window.__band++; return an.apply(this, a); }; }) });
+  await h.page.waitForFunction(() => window.__band > 0, null, { timeout: 8000 }).catch(() => {});
   const bw = await h.page.evaluate(() => { const s = document.querySelector('svg.chart[aria-label="Body weight chart"]'), sec = s.closest("section");
-    return { lab: [...s.querySelectorAll(".mo-endl")].map(t => t.textContent), band: !!s.querySelector(".mo-wband"), bandA: s.querySelector(".mo-wband").getAnimations().length, hint: sec.querySelector(".hint").textContent,
+    return { lab: [...s.querySelectorAll(".mo-endl")].map(t => t.textContent), band: !!s.querySelector(".mo-wband"), bandA: window.__band, hint: sec.querySelector(".hint").textContent,
       sl: [...document.querySelectorAll('svg.chart[aria-label="Sleep against HRV"] .mo-endl')].map(t => t.textContent), slh: document.querySelector('svg.chart[aria-label="Sleep against HRV"]')?.closest("section").textContent || "",
       over: [...s.querySelectorAll(".mo-endl")].every(t => { const b = t.getBBox(); return b.x >= 0 && b.x + b.width <= s.viewBox.baseVal.width + 1; }),
       hit: (([a, b]) => !b || a.x + a.width < b.x || b.x + b.width < a.x || a.y + a.height < b.y || b.y + b.height < a.y)([...s.querySelectorAll(".mo-endl")].map(t => t.getBBox())) }; });
