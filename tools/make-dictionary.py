@@ -11,7 +11,7 @@ ADD = {"Log": {"AT": "Machine variant", "AU": "Set variants (paused, closegrip .
        "Library": {"AH": "Lower back", "AI": "Neck", "AJ": "Hip flexors", "AK": "Shins", "AL": "Calves - soleus"},
        "Weekly Review": {"BQ": "Sets: Lower back", "BR": "Sets: Neck", "BS": "Sets: Hip flexors", "BT": "Sets: Shins", "BU": "Sets: Calves - soleus"}}
 EXTRA = [("App settings", 1, [("A", "Setting (app)", "app"), ("B", "Value (JSON)", "app"), ("C", "Changed at", "app"), ("E", "Lowest app layout that may write", "app")]),
-         ("Gyms", 1, None)]
+         ("Gyms", 1, None), ("Cards", 1, None)]
 def col(i):
     s = ""; i += 1
     while i: i, r = divmod(i - 1, 26); s = chr(65 + r) + s
@@ -45,9 +45,10 @@ for name, row, cols in EXTRA:
     out += [f"## {name}", "", f"Made by the app. Header row {row}.", ""]
     if cols: out += ["| Column | Header | Kind |", "|---|---|---|"] + [f"| {a} | {b} | {k} |" for a, b, k in cols]
     else:
-        m = re.search(r"const GYM_HEAD = \[([^\]]*)\]", app)
+        m = re.search(r"const HEAD = \[([^\]]*)\]", open(os.path.join(ROOT, "cardmaker.js"), encoding="utf8").read()) if name == "Cards" else re.search(r"const GYM_HEAD = \[([^\]]*)\]", app)
         hs = re.findall(r'"([^"]*)"', m.group(1)) if m else []
         out += ["| Column | Header | Kind |", "|---|---|---|"] + [f"| {col(i)} | {h} | app |" for i, h in enumerate(hs)]
+        if name == "Cards": out.append("| U | Seed (row 1): fixes the order of the cards, do not change | app |")
     out.append("")
 open(os.path.join(ROOT, "SHEET.md"), "w").write("\n".join(out))
 print("SHEET.md:", sum(1 for l in out if l.startswith("| ") and not l.startswith("| Column")), "columns")

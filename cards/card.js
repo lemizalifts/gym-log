@@ -5,7 +5,7 @@
    after it is made) and returns HTML that cards.css styles (all of it scoped under .gcard).
    data: { name, session, date, serial, level 1-5, block, week, weeks, mods: ["RP", ...], art: "PW98",
            moves: [{ name, value } x3], nums: [{ label, value } x5] }
-   opts: { misprint: "CL140", lettering: "A"|"B" (pencil CL200), wear: "CL167", rarity: 1-6 }
+   opts: { misprint: "CL140", lettering: "A"|"B" (pencil CL200), doodle: "pirate"|"alien"|"pencil" (Doodled CL246), wear: "CL167", rarity: 1-6 }
    Pieces with fixedText keep the lab's sample text: Pied type (CL145) scrambles its letters, Raindrops (CL208) is a picture. */
 (function () {
   "use strict";
@@ -29,12 +29,18 @@
     const m = (list || []).filter(k => MODN[k] && k !== "BFR").concat((list || []).filter(k => k === "BFR"));
     return '<div class="mods mc n' + m.length + '">' + m.map(k => '<img src="cards/img/mod_' + k + '.png" alt="' + MODN[k] + '">').join("") + "</div>";
   }
-  function fill(html, d) {
+  // Doodled (CL246): wax scribbles placed for the face and body of this art. doodles[art][who] = [[image, left, top, width, height, turn], ...] in % of the card
+  function doodle(art, who) {
+    const a = (DATA.doodles || {})[art] || {};
+    return '<div class="dd246" aria-hidden="true">' + (Object.hasOwn(a, who) ? a[who] : []).map(([n, x, y, w, h, r]) =>
+      '<img alt="" src="cards/img/doodle/' + n + '.webp" style="left:' + x + "%;top:" + y + "%;width:" + w + "%;height:" + h + "%;transform:rotate(" + r + 'deg)">').join("") + "</div>";
+  }
+  function fill(html, d, opts) {
     const mv = d.moves || [], nm = d.nums || [];
     const v = { name: d.name, session: d.session, date: d.date, serial: d.serial, art: d.art, level: Math.max(1, Math.min(5, Math.round(+d.level) || 1)) };
     for (let i = 0; i < 3; i++) { v["m" + (i + 1) + "n"] = (mv[i] || {}).name; v["m" + (i + 1) + "v"] = (mv[i] || {}).value; }
     for (let i = 0; i < 5; i++) { v["n" + (i + 1) + "k"] = (nm[i] || {}).label; v["n" + (i + 1) + "v"] = (nm[i] || {}).value; }
-    return html.replace(/\{\{(\w+)\}\}/g, (_, k) => k === "bw" ? bw(d.block || 1, d.week || 1, d.weeks || 6) : k === "mods" ? mods(d.mods) : esc(v[k]));
+    return html.replace(/\{\{(\w+)\}\}/g, (_, k) => k === "bw" ? bw(d.block || 1, d.week || 1, d.weeks || 6) : k === "mods" ? mods(d.mods) : k === "doodle" ? doodle(d.art, opts.doodle) : esc(v[k]));
   }
   function piece(type, opts, d) {
     const L = "ABCDEF"[TYPES.indexOf(type)], find = (code, key) => byId.get(code + "~" + key);
@@ -55,7 +61,7 @@
   function render(type, d, opts) {
     opts = opts || {}; if (!DATA) throw new Error("GymCards.load() first");
     const p = piece(type, opts, d); if (!p) return "";
-    let h = fill(p.html, d);
+    let h = fill(p.html, d, opts);
     const r = RAR[opts.rarity]; if (r) h = h.replace(/\bfin136rp\b/, "fin136" + r[0]).replace('data-rarity="Paper"', 'data-rarity="' + r[1] + '"');
     defs();
     return '<div class="gcard" data-piece="' + p.id + '"><section class="it"><div class="wvc">' + h + "</div></section></div>";

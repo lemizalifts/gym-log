@@ -480,3 +480,9 @@
 .gcard .pc200c > .fin136r{display: none !important;}
 /* the lab wrapped each card in a review tile; in the app the card stands alone */
 .gcard .it,.gcard .wvc{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;border-radius:0!important;min-height:0!important}
+/* CL246 doodles: wax scribbles over the picture, under the type tab and the misprint label */
+.gcard .dd246{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none}
+.gcard .dd246 img{position:absolute;max-width:none;object-fit:fill}
+/* the band lies on the foot of the picture here: at the top, as on the other misprints, it would hide the hat, hair and antennae */
+.gcard .mp246 .mp137lb{margin-top:auto!important}
+.gcard .wv.fin136.mp246 .fin136bot{margin-top:0!important}
