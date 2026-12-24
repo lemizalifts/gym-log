@@ -46,7 +46,7 @@ jobs:
           new=$(cut -f1 /tmp/prs.tsv | grep -vxFf - /tmp/branches.txt | wc -l || true)
           if [ $((open + new)) -ge 4 ]; then echo "$((open + new)) builds wait for a merge. Nothing new starts." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           gh api "repos/$R/issues?state=open&labels=build&creator=lemizalifts&sort=created&direction=asc&per_page=100" \
-            --jq '.[] | select(.pull_request | not) | select(.user.login == "lemizalifts") | .number' > /tmp/queue.txt
+            --jq '.[] | select(.pull_request | not) | select(.user.login == "lemizalifts") | .number' | sort -n > /tmp/queue.txt
           n=""; for i in $(cat /tmp/queue.txt); do
             grep -qx "claude/build-$i" /tmp/branches.txt || [ -n "$(pr "claude/build-$i")" ] || { n=$i; break; }; done
           [ -n "$n" ] || { echo "The build queue is empty." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }

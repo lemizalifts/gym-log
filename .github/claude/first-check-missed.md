@@ -14,3 +14,10 @@ does not apply. When a checker finds a fault that the first check missed, one li
 - A full-screen layer after it ends: can every button under it be tapped (PR 390)?
 - Impossible input in each new box: -20, 0, 99999, text (PR 396).
 - A real training habit that looks like a mistake: warm-up sets, drop sets, one light day (PR 490).
+- Coach view (a coach opens another person's sheet): does it write into the coach's own record on the phone or in the
+  coach's own sheet (PR 401)?
+- The two days when the clock changes: count days and weeks over the last Sunday of October and of March (PR 401).
+- A friend's phone (not the owner's) with no signal: does each note, report or save arrive when the signal is back
+  (PR 426)?
+- A one-time move of saved data: is the move and its "done" mark one write? Stop the app between the two, open it again,
+  and look if the data moves a second time (PR 406).
