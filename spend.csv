@@ -299,3 +299,4 @@ date,job,model,usd,run
 2026-12-24,review,claude-sonnet-5-5,0.1119,51471700130
 2026-12-24,first-check,claude-opus-5-5,1.0933,51471700131
 2026-12-24,review,claude-sonnet-5-5,0.1008,51472599573
+2026-12-24,ci-summary,claude-haiku-5-5,0.0072,51472572216
