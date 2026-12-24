@@ -1,4 +1,5 @@
 [
+  ["1.306.1", "2026-12-24", "Text and buttons no longer cut off or overlap on several pages, and the PC Progress page fills the screen again."],
   ["1.306.0", "2026-12-24", "SBD on the phone shows squat, bench and deadlift side by side."],
   ["1.305.1", "2026-12-24", "Under 18, a new block uses the new-lifter plan, with fewer sets a week and no sets under 5 reps."],
   ["1.305.0", "2026-12-24", "A rest day on Today has a line \"Want something light?\": open it to log an easy walk, bike, swim or light sport in one tap."],
