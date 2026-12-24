@@ -32,7 +32,8 @@ Promise.all([run('lost'), run('late')]).then(() => Promise.all([
   later('coach view closes', 'Tape', async (h, hold) => { await h.ev(`(${VIEW}, cvReload().then(() => 1))`); await h.ev(`(location.hash = '#me', 0)`); await wait(500); hold(); await h.ev('(cvExit(), 0)'); }),
 ])).then(() => Promise.all([later('gyms', 'Gyms'), later('cardio', 'Cardio!A2')])).then(() => Promise.all([(async () => {
   const h = await open({ now: '2026-12-14T09:00:00', token: true, sheet: true, hash: '#train', ls: { 'gl.email': 'a@b.c' } }); h.page.on('dialog', d => d.accept()); await wait(2500);
-  await h.ev('startPractice()'); await h.ev(`(location.hash = '#me', 0)`); await wait(600); await h.page.evaluate(() => document.querySelector('[data-act=signout]').click()); await wait(600);
+  await h.ev('startPractice()'); await h.ev(`(location.hash = '#me', 0)`); await wait(600); await h.ev(`(settings.gyms = [{ id: 'g1', name: 'Practice gym' }], gymTab = true, saveSettings(), gymSyncSoon(), 0)`); await h.page.evaluate(() => document.querySelector('[data-act=signout]').click()); await wait(600);
+  check('sign out during practice: nothing of the practice reaches the phone or the queue', await (async () => { await wait(2500); return h.page.evaluate(() => !/Practice gym/.test(JSON.stringify({ ...localStorage }))); })());
   check('sign out during practice: no sheet copy stays on the phone', !await h.page.evaluate(() => localStorage['gl.cache']) && await h.page.evaluate(() => !!document.querySelector('#view [data-act=signin]'))); await h.browser.close();
 })(), (async () => {   // another window signed out while this one, with no copy yet, was reading
   const held = [], h = await open({ now: '2026-12-14T09:00:00', token: true, sheet: true, ls: { 'gl.cache': null, 'gl.email': 'a@b.c' }, route: (p, ctx) => ctx.route(/sheets\.googleapis\.com.*batchGet.*Tape/, async r => { await new Promise(x => held.push(x)); return r.fallback(); }) });

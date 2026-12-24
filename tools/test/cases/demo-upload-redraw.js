@@ -23,5 +23,8 @@ const MP4 = Buffer.concat([Buffer.from('\0\0\0\x18ftypmp42\0\0\0\0mp42isom', 'bi
   await pick('cloud.mp4', MP4); await h.page.waitForTimeout(400); check('a file the phone cannot read gets a message, and the box stays free', /not a video/.test(await says()), await says());
   held.length = 0; await pick('a.mp4', MP4); for (let k = 0; k < 100 && !held.length; k++) await h.page.waitForTimeout(50); held.forEach(go => go(true)); await h.page.waitForTimeout(1200);
   check('the next pick uploads and the clip is saved', /^drive:F1$/.test(await h.ev(`machOf(${JSON.stringify(n)}).demo`) || '') && !(await says()), await says());
+  await h.ev(`(saveMach(${JSON.stringify(n)}, { 5: '' }), CLIP_WAIT = 700, render(), 0)`); held.length = 0; const u0 = ups; await pick('a.mp4', MP4); for (let k = 0; k < 100 && !held.length; k++) await h.page.waitForTimeout(50); await h.page.waitForTimeout(1200); await redraw();
+  check('an upload that hangs stops and says so', /upload stopped/.test(await says()), await says()); await pick('a.mp4', MP4); for (let k = 0; k < 100 && held.length < 2; k++) await h.page.waitForTimeout(50); held.slice(1).forEach(go => go(true)); await h.page.waitForTimeout(1000);
+  check('then the clip can be sent again', ups === u0 + 2 && /^drive:F1$/.test(await h.ev(`machOf(${JSON.stringify(n)}).demo`) || ''), [ups - u0, await says()]); held.slice(0, 1).forEach(go => go(false));
   check('no page error', !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 })().catch(e => { check('the run ends', false, String(e)); process.exit(1); });

@@ -6642,8 +6642,8 @@ document.addEventListener("click", async ev => {
   if (act === "sheetchk") { meApi.sheetCheck(); return; }
   if (act === "sheetfix") { meApi.sheetFix(); return; }
   if (act === "signout") { const n = queue.length; if (n && !confirm(`${n} change${n === 1 ? " is" : "s are"} not in your sheet yet. ${n === 1 ? "It stays" : "They stay"} on this phone and ${n === 1 ? "is" : "are"} saved after you sign in again with this Google account. Sign out?`)) return;
-    if (PRACTICE) { PRACTICE = false; PRAC.clear(); document.body.classList.remove("practice"); pracBar(); }   // else the lines below clear only the practice layer, and the sheet copy stays on the phone
-    revokeToken(); ls.set("gl.outEmail", ls.get("gl.email", "")); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSignIn(); return; }
+    const prac = PRACTICE; if (prac) { PRACTICE = false; PRAC.clear(); clearTimeout(setSyncT); clearTimeout(gymSyncT); }   // else the lines below clear only the practice layer, and the sheet copy stays on the phone
+    revokeToken(); ls.set("gl.outEmail", ls.get("gl.email", "")); ls.del(AUTH); ls.del("gl.signedIn"); ls.del("gl.email"); ls.del("gl.cache"); D = null; $("banner").innerHTML = ""; $("banner").dataset.kind = ""; showSignIn(); if (prac) location.reload(); return; }   // the settings of the practice are still in memory: a new start drops them, as in endPractice
   // today
   if (act === "me" && privMin && route === "today" && !isDsk() && privacyDue()) { privMin = false; privCard(); return; }
   if (act === "me") { meBack = location.hash || "#today"; location.hash = "#me"; return; }
@@ -9553,13 +9553,19 @@ document.addEventListener("click", async ev => {
   }
 });
 
+let CLIP_WAIT = 90000;   // a clip can take many minutes, so this counts from the last sign of life, not from the start
 async function uploadClip(file, name) {
+  let t, end; const run = {}, dead = new Promise((_, no) => { end = no; }), live = () => { clearTimeout(t); t = setTimeout(() => { run.over = 1; run.q?.abort(); end({ code: "slow" }); }, CLIP_WAIT); };
+  live(); try { return await Promise.race([uploadClip0(file, name, run, live), dead]); } finally { clearTimeout(t); }
+}
+async function uploadClip0(file, name, run, live) {
   const parent = await photoFolder(), type = file.type || "video/quicktime", ext = (file.name.split(".").pop() || "mov").slice(0, 5);
   const r = await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id", { method: "POST", headers: { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(file.size) },
     body: JSON.stringify({ name: `GN demo - ${name}.${ext}`, parents: [parent], mimeType: type, appProperties: { gn: "demo" } }) });
   const loc = r.headers.get("Location"); if (!loc) throw { code: "http", msg: "Drive gave no upload link." };
-  const r2 = await fetch(loc, { method: "PUT", headers: { "Content-Type": type }, body: file }); if (!r2.ok) throw { code: "http", status: r2.status };
-  return (await r2.json()).id;
+  if (run.over) return; live();
+  return new Promise((ok, no) => { const q = run.q = new XMLHttpRequest(); q.open("PUT", loc); q.setRequestHeader("Content-Type", type); q.upload.onprogress = live; q.onerror = () => no({ code: "offline" });
+    q.onload = () => { try { q.status >= 200 && q.status < 300 ? ok(JSON.parse(q.responseText).id) : no({ code: "http", status: q.status }); } catch (e) { no(e); } }; q.send(file); });   // not fetch: only this one tells how far the upload is
 }
 // a demo clip must start like a video file (MP4/MOV/3GP "ftyp" box, WebM/MKV, AVI); the bytes decide, not the name or the picker
 async function isVideo(file) {
@@ -9576,7 +9582,7 @@ document.addEventListener("change", async ev => {
   if (f.size > DEMO_MAX) return say(`That clip is ${Math.round(f.size / 1e6)} MB. Trim it to a few reps (under ${DEMO_MAX / 1e6} MB) and pick it again`);
   say("Uploading…", true);
   try { const id = await uploadClip(f, n); saveMach(n, { 5: "drive:" + id }); demoUp.delete(n); render(); }
-  catch (e) { say(e.code === "auth" ? "Drive needs permission again. Reconnect it in Progress › Body." : errSay(e, "The clip did not upload.")); }
+  catch (e) { say(e.code === "auth" ? "Drive needs permission again. Reconnect it in Progress › Body." : e.code === "slow" ? "The upload stopped, because nothing was sent for a while. Try again on a better signal." : errSay(e, "The clip did not upload.")); }
 });
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-demoplay],[data-act=democonnect],[data-act=democlose]"); if (!b) return;
