@@ -1565,7 +1565,6 @@ function rvAuto() {
   const due = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7, 4); if (Date.now() < due) return;
   const done = lsBlk("gl.rvauto"); if (done[w] || +settings.rvAutoW >= w || !rows.some(x => x.week === w && loggedSets(x))) return;   // nothing trained that week = nothing to apply
   if (featOn("settingsSync") && setTab === undefined) return;   // another phone may have done it (settings.rvAutoW): wait for the sheet's settings
-  { const c = ls.get("gl.setsfx", null); if (rsApi && (!c || c.k !== setsFxKey() || c.fixed)) rsApi.markOld(); }   // before this step saves a decision, so that decision counts
   const r = WR0 + w, rowv = D.review[w] || (D.review[w] = []), data = [], got = [];
   for (const [k, [g, , dec]] of reviewGroups().entries()) {
     const had = decOf(rv(w, dec)), o = had || ["ADD", "HOLD", "CUT", "DELOAD"].find(z => String(sugOf(w, k)).toUpperCase().startsWith(z)); const raw = String(rv(w, dec)); if (!o || (had && (raw === had || /[a-z\d]/i.test(raw.trim().slice(had.length)))) || (!had && /[a-z]/i.test(raw))) continue;   // words the person typed are kept: only case, spaces and stray marks are cleaned, only cells with no letters get the suggestion
@@ -4247,7 +4246,7 @@ const isDlRow = y => isDl(y.week) || grpDl(y);
 // ADD and CUT for a plan from the block builder: review-sets.js works the sets out. Without that file the plan's own sets show.
 let rsApi = null;
 const rsLoad = () => rsLoad.p || (rsLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "review-sets.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_RS_V)) { rsLoad.p = null; s.remove(); return res(); } try { rsApi = window.GN_RS({ get D() { return D; }, get rows() { return rows; }, get start() { return start; }, get PRACTICE() { return PRACTICE; }, get setTab() { return setTab; }, plDirty() { dlC = null; }, CV, REPS, ls, settings, saveSettings, api, render, featOn, planFor, today0, maxWeek, isDl, loggedSets, rv, rvMark, rvSlot, reviewGroups, setsFxKey }); rsApi.sets(); if (rows.some(x => x.setsPlan != null) && !document.activeElement?.matches("input,select,textarea")) render(); } catch (e) { console.error(e); rsApi = rsLoad.p = null; } res(); };
+  s.onload = () => { if (lazyStale(window.GN_RS_V)) { rsLoad.p = null; s.remove(); return res(); } try { rsApi = window.GN_RS({ get D() { return D; }, get rows() { return rows; }, plDirty() { dlC = null; }, CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey }); rsApi.sets(); if (rows.some(x => x.setsPlan != null) && !document.activeElement?.matches("input,select,textarea")) render(); } catch (e) { console.error(e); rsApi = rsLoad.p = null; } res(); };
   s.onerror = () => { rsLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
 function rvSets() { if (rsApi) rsApi.sets(); else if (D && (ls.get("gl.setsfx", null) || {}).fixed) rsLoad(); }
 function rvMark(app, fresh) {

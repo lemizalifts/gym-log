@@ -105,12 +105,8 @@ const sum = (rs, k, c) => rs.filter(v => v[2] === k).reduce((a, v) => a + v[c], 
   const W4 = `rows.filter(x => x.week === 4 && !x.added && ${SLOT}(x) === 0).reduce((a, x) => a + x.sets - (parseInt(D.log[x.r - 5][3]) || 0), 0)`;
   h = await open({ now: '2027-01-04T09:00:00', hash: '#train', token: true, ls: FIXED, settings: { revSets: { app: false, from: 1 } } }); await h.ev(dec(3, 'BC', 'ADD'));
   check('an imported plan keeps its own sets', await h.ev(W4) === 0, await h.ev(W4)); await h.browser.close();
-  const old = async (name, mut, want) => { h = await open({ now: '2027-01-04T09:00:00', hash: '#train', token: true, ls: FIXED, mut }); await h.page.waitForTimeout(300); const wait0 = await h.ev('settings.revSets || null'); await h.ev('setTab = true; digest()');
-    const mark = await h.ev('settings.revSets || null'), before = await h.ev(W4); await h.ev(dec(3, 'BC', 'ADD')); const after = await h.ev(W4); check(name, wait0 === null && want(mark, before, after), { wait0, mark, before, after }); await h.browser.close(); };
-  const fill = (D, w, c, v) => { while (D.review.length <= w) D.review.push([]); const r = D.review[w]; while (r.length < 70) r.push(''); r[c] = v; };
-  await old('a builder plan from before the update: ADDs saved before it do not count, the next one does', D => { fill(D, 1, 54, 'ADD'); fill(D, 2, 54, 'ADD'); }, (m, b, a) => m && m.app && m.from === 2 + 1 && b === 0 && a === 2);
-  await old('the review of last week was saved before the update: it does not count', D => fill(D, 3, 54, 'ADD'), (m, b, a) => m && m.from === 4 && b === 0 && a === 0);
-  await old('an imported plan from before the update gets no mark and keeps its sets', D => D.log.forEach(r => { if (r[0]) r[5] = '2'; }), (m, b, a) => m === null && b === 0 && a === 0);
+  h = await open({ now: '2027-01-04T09:00:00', hash: '#train', token: true, ls: FIXED, settings: { rvAutoW: 0 } }); await h.page.waitForTimeout(300); await h.ev('setTab = true; digest(); rvAuto()'); await h.ev(dec(3, 'BC', 'ADD'));
+  { const got = { mark: await h.ev('settings.revSets || null'), adds: await h.ev(W4) }; check('a builder plan from before the update has no mark and keeps its sets until the next block', got.mark === null && got.adds === 0, got); await h.browser.close(); }
 
   // the real screens: a built plan and an imported plan, each saved with its own button; and a built plan that starts a new block
   const D1 = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'seed.json'))); const days = [['Push', ['Barbell bench press', 'Incline dumbbell press']], ['Pull', ['Pull-up', 'Seated cable row']], ['Legs', ['Leg press', 'Seated leg curl']]];
