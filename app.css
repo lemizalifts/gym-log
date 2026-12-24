@@ -2159,7 +2159,7 @@ body:has(#view>.tline){padding-bottom:var(--tabh)}
 body:has(#view>.tline) main{padding-bottom:0}
 #view>.tline{padding-bottom:14px}
 #view>.tline::before{bottom:0}
-body:has(#view>.tline):has(.timer.on){padding-bottom:calc(var(--tabh) + 90px)}
+body:has(#view>.tline):has(.timer.on:not(.away)){padding-bottom:calc(var(--tabh) + 90px)}
 /* Kyle 19 Dec (NB1, look C): the active tab is lit as a full block from the orange line down. The icon stays in place, so it is always inside the lit area. */
 .tabs .tpill{bottom:0}
 .tabs .tpill::before{inset:0;border-radius:0;background:linear-gradient(color-mix(in srgb,var(--orange,#FF5A1F) 30%,transparent),color-mix(in srgb,var(--orange,#FF5A1F) 6%,transparent))}
@@ -2768,7 +2768,7 @@ html:not(.dsk):not(.mepg) #top .wrap:has(>.msearch){position:relative}html:not(.
 html:not(.dsk):not(.mepg) .msearch:is(:focus-within,:has(input:not(:placeholder-shown))){left:0;width:auto}html:not(.dsk):not(.mepg) #top .wrap:has(>.msearch:is(:focus-within,:has(input:not(:placeholder-shown)))) .ttl{visibility:hidden}html:not(.dsk):not(.mepg) .msearch input:is(:focus,:not(:placeholder-shown)){border-radius:6px;padding:0 12px 0 40px;background-position:12px 50%}
 @media (max-width:350px){html:not(.dsk) .mecard .kpis{gap:2px 6px}html:not(.dsk) .mecard .kpi{gap:3px}html:not(.dsk) .mecard .kpi .l{font-size:11px}}
 /* Kyle 24 Dec 14:20: no empty end on any phone page; the 90px stay only while something floats above the tab bar */
-html:not(.dsk) body:not(:has(.timer.on,.fpill,.privline.pcard,#swtoast,#deck,#view>.tline)){padding-bottom:calc(var(--tabh) + 8px)}html:not(.dsk):not(.mepg) body:has(#view>.memenu:not([hidden])):not(:has(.timer.on,.fpill,.privline.pcard,#swtoast)){padding-bottom:var(--tabh)}
+html:not(.dsk) body:not(:has(.timer.on:not(.away),.fpill,.privline.pcard,#swtoast,#deck,#view>.tline)){padding-bottom:calc(var(--tabh) + 8px)}html:not(.dsk):not(.mepg) body:has(#view>.memenu:not([hidden])):not(:has(.timer.on:not(.away),.fpill,.privline.pcard,#swtoast)){padding-bottom:var(--tabh)}
 html:not(.dsk) .f:has(>.btn:is([data-act=pracgo],[data-act=cvopen])){display:block}html:not(.dsk) .f>.btn:is([data-act=pracgo],[data-act=cvopen]){width:100%;margin-top:10px}
 /* US11 (Kyle 24 Dec): Train on the phone: every lift is one line, the lift in work is open in its place */
 #top:has(>.trtop){container-type:inline-size;padding-bottom:6px;padding-right:max(3vw,10px)}#top .trtop{padding-right:0}
