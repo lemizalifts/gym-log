@@ -106,7 +106,7 @@ const BASES = {
 };
 // personas: the real setup with their answers (the same loop as personas.js), their own 3-day plan imported, then their settings as they are
 async function personaSetup(h, P) {
-  const ans = { name: P.n.split("-")[0], gender: P.gender, age: P.age, goals: P.goals, exp: P.exp, wdays: P.wd, mins: P.mins, act: P.act, hu: (P.units || ["cm"])[0], wu: (P.units || [0, "kg"])[1], hcm: P.h, wkg: P.w, wTouched: true, start: "", guard: P.age < 18, split: "", wear: "None", std: P.gender === "female" ? "f" : P.gender === "male" ? "m" : "m" };
+  const ans = { kit: "full", hurt: "no", name: P.n.split("-")[0], gender: P.gender, age: P.age, goals: P.goals, exp: P.exp, wdays: P.wd, mins: P.mins, act: P.act, hu: (P.units || ["cm"])[0], wu: (P.units || [0, "kg"])[1], hcm: P.h, wkg: P.w, wTouched: true, start: "", guard: P.age < 18, split: "", wear: "None", std: P.gender === "female" ? "f" : P.gender === "male" ? "m" : "m" };
   for (let i = 0; i < 45; i++) {
     const st = await h.ev("typeof ob !== 'undefined' && ob ? (ob.pc != null ? 'pc' + ob.pc : OB[ob.step]) : null"); if (!st) break;
     await h.ev(`Object.assign(ob, ${JSON.stringify(ans)}, { goals: ${JSON.stringify(P.goals)}, start: ob.start || (ob.wdays.length && obStarts()[0] ? isoDay(obStarts()[0]) : ""), split: ob.split || "" })`);

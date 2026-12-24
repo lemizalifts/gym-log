@@ -28,6 +28,7 @@ const rules = (tag, f, top) => {
   await h.page.waitForTimeout(3600);
   check("setup hands the ranking to the builder", JSON.stringify(await h.ev("pbDefaults().pri")) === '["Glutes","Quads","Hamstrings"]', await h.ev("pbDefaults().pri"));
   let f = await facts(h); rules("female, Glutes first, 3 days", f, ["Glutes", "Quads", "Hamstrings"]);
+  await h.page.evaluate(() => document.querySelector("[data-act=pbedit].btn")?.click()); await h.page.waitForTimeout(400);
   const chips = await h.page.evaluate(() => [...document.querySelectorAll('[data-pb="pri"] button')].map(b => b.textContent));
   check("the builder lists all 10 muscles, ranked ones numbered", chips.length === 10 && chips.includes("1. Glutes") && chips.includes("2. Quads") && chips.includes("Abs"), chips);
   check("female, Glutes first: a glute lift (a squat or hinge counts, Hypertrophy 1.2) opens a session", f.first.includes("Glutes"), f.names.map(s => s[0]));

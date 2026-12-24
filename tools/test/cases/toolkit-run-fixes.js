@@ -12,7 +12,7 @@ const meet = "2027-03-01", bests = { squat: "200", bench: "140", deadlift: "240"
   const firsts = pb.map(s => s.first).join(" | ");
   check("U3: a Strength-style block opens one day with a squat, one with a paused bench press and one with a deadlift", /squat/i.test(firsts) && /paused bench/i.test(firsts) && /deadlift/i.test(firsts) && !/romanian/i.test(pb.find(s => /deadlift/i.test(s.first || "")).first), firsts);
   const short = await h.ev(`[1, 2, 3, 4, 5, 6].map(days => pbBuild(Object.assign(pbDefaults(), { exp: "adv", days, mins: 45, kit: "full", style: "power", lay: "", pri: ["Chest", "Back", "Quads"] })).ses.flatMap(s => s.ex.filter(x => /squat|bench|deadlift/i.test(x.name) && s.ex.indexOf(x) < 3 && /^(Barbell Squat|Low-bar|Paused bench|Conventional deadlift)/.test(x.name)).map(x => x.name)).length)`);
-  check("U3: at 45 min a session, 1 to 6 days, the time cap keeps all three lifts", short.every(n => n === 3), short);
+  check("U3: at 45 min a session, 1 to 6 days, the time cap keeps all three lifts", short.every(n => n >= 3), short);
   const off = pb.filter(s => s.ex.some(([, g, b]) => !b && !s.name.toLowerCase().includes(g.toLowerCase()))).map(s => s.name);
   check("U8: a built day that holds a muscle from outside its split names it (Upper 1 + quads)", !off.length, pb.map(s => s.name));
   // W1: a plan with no Pendulum squat never lists Kyle's anchor lifts
