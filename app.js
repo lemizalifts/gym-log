@@ -625,7 +625,7 @@ function parseRow(v, i) {
 }
 let digD = null, digTeen = false;   // the sheet copy that rows and start were read from
 function digest() {
-  if (!D) return; digD = D; digTeen = u18();
+  if (!D) return; digD = D; digTeen = noFail();
   biasCache = null; cdCache = null; recMemo = null;
   rows = (D.log || []).map(parseRow).filter(x => x.day && x.plain); saving.forEach((o, x) => rowNow(x, o));   // SH17
   prog = {}; sessNames = {};
@@ -769,7 +769,8 @@ const isFemale = () => settings.gender === "female", isMale = () => settings.gen
 const stdF = () => settings.std === "f";   // women's strength standards and classes (asked in setup when sex is not male or female)
 /* Rulebook G2 and L7 (Periodisation 4.5, App Feature Evidence 4.1): ages 13 to 17 stop every set with 1 or more reps in reserve,
    with no set to failure and no method that starts after failure. The sheet keeps the plan as written. */
-const teenRir = r => !u18() || r == null || r === "" ? r : (v => /\d/.test(v) ? v.replace(/^1(?:\.\d+)?\s*[-–]\s*1$/, "1") : "1")(String(r).replace(/,?\s*(?:last set )?F$/i, "").replace(/\d+(?:\.\d+)?/g, n => String(Math.max(1, +n))));
+const noFail = () => u18() || ageNow() >= 60 || settings.exp === "start";   // Rulebook L7, OL5
+const teenRir = r => !noFail() || r == null || r === "" ? r : (v => /\d/.test(v) ? v.replace(/^1(?:\.\d+)?\s*[-–]\s*1$/, "1") : "1")(String(r).replace(/,?\s*(?:last set )?F$/i, "").replace(/\d+(?:\.\d+)?/g, n => String(Math.max(1, +n))));
 const isTeen = () => u18(), hasGuardian = () => !!settings.ageOk?.guardian;
 const hasGoal = g => (settings.goals || []).includes(g);
 const hasCardioPlan = () => !!cardioGoal();
@@ -1365,7 +1366,7 @@ function render() {
   recMemo = null;
   if (!D) { $("top").innerHTML = `<div class="wrap"><div class="sk" style="width:55%;height:34px"></div><div class="sk" style="width:35%;height:14px;margin-top:8px"></div></div>`; $("view").innerHTML = `<div class="card"><div class="sk" style="width:60%;height:26px"></div><div class="sk" style="height:14px;margin-top:12px"></div><div class="sk" style="height:48px;margin-top:16px"></div><div class="sk" style="height:48px;margin-top:10px"></div></div>`.repeat(2); return; }
   if (PRACTICE && pracD && D !== pracD[+(route === "train")]) { D = pracD[+(route === "train")]; digest(); }
-  if (digD && digTeen !== u18()) digest();
+  if (digD && digTeen !== noFail()) digest();
   holdSet();
   if (route !== "today") document.documentElement.classList.remove("restday");
   if (route !== "me") document.documentElement.classList.remove("mepg");   // NX5 A: the one-page Me style is for Me only
@@ -3217,7 +3218,7 @@ function warmup(x, W) {   // full ramp on the first exercise of each muscle grou
 }
 /* failure-set calibration (plan): one set to failure per machine or isolation exercise every 3-4 weeks, from week 3 */
 function failDue(x) {
-  if (u18() || holdOn() || x.week < 3 || isDlRow(x) || x.gap || x.lpd || x.capped || x.r3cut || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
+  if (noFail() || holdOn() || x.week < 3 || isDlRow(x) || x.gap || x.lpd || x.capped || x.r3cut || (exInfo(x).compound && !["machine", "cable"].includes(eqOf(x.plain))) || /romanian|RDL/i.test(x.plain)) return false;
   const past = sessionsOf(x); if (!past.length || isDlRow(past[0])) return false;   // the first session after a deload repeats the load, no failure set
   const lastF = past.find(y => y.s.some(z => z.reps !== "" && num(z.rir) === 0));
   return !lastF || x.week - lastF.week >= 3;
@@ -4258,7 +4259,7 @@ function applyMode() {
   if (ill && (ill.stage === 2 || ill.stage === 3)) rs.forEach(x => { if (x.lpd === "skip") return; const n = Math.max(loggedSets(x), 1, Math.ceil(x.setsBase * (ill.stage === 2 ? 0.5 : 0.75)));
     if (n < x.sets) { x.sets = n; x.modeNote = "step back in"; } const need = ill.stage === 2 ? 4 : 2; if (rirT(x.rir) < need) { x.rir = String(need); x.rirNote = "step back in"; } x.capped = true; });
   // Recovery 24.3 R1/R2: an effort cap also stops the drop set and partials of a short session
-  rs.forEach(x => { x.rir = teenRir(x.rir); if (x.modeNote === SHORT_HARD && (u18() || rirT(x.rir) >= 2)) x.modeNote = "short session"; });
+  rs.forEach(x => { x.rir = teenRir(x.rir); if (x.modeNote === SHORT_HARD && (noFail() || rirT(x.rir) >= 2)) x.modeNote = "short session"; });
 }
 /* BS28 coach strictness (Kyle 17 Dec 22:11 ✅, "depend on their goals"): Careful plans 1 more rep in reserve, Push 1 fewer,
    Standard is the plan as written. Auto (the default) = Careful when the first goal is Health or Mobility, else Standard.
@@ -7341,7 +7342,7 @@ function openTools() {
   el.innerHTML = `<div class="sheethead"><button type="button" class="iconbtn" data-act="toolsclose" aria-label="Close">✕</button><h2>Session tools</h2><span></span></div><div class="sheetbody">${isDsk() ? "" : `<section class="card trtx"><div class="tebtns2"><button type="button" class="btn alt" data-act="voice">Voice note</button>${moGstBtn().replace("toolsbtn ", "btn alt ")}</div>${finishLine()}${weekVolLine(week)}</section>`}
     <section class="card"><h2>Time</h2><p class="sub">Trims isolation sets first. The first big lift stays whole.</p>${ch("time", [["", "Full"], [60, "60 min"], [45, "45 min"], [35, "35 min"]])}</section>
     <section class="card"><h2>Leave by</h2><p class="sub">Only used for a warning. When the late end of your finish time passes it, the Train tab says how many sets will not fit.</p><div class="lbrow"><label>Today I need to leave by <input type="time" id="leaveBy" value="${esc(settings.leaveBy && settings.leaveBy.day === isoDay(today0()) ? settings.leaveBy.t : "")}"></label>${gymNow() ? `<label>${esc(gymNow().name)} closes at <input type="time" id="gymClose" value="${esc((settings.gymClose || {})[gymNow().id] || "")}"></label>` : ""}</div></section>
-    <section class="card"><h2>Short session</h2><p class="sub">For a rough day: less time, but each set is harder. 25–35 min: the first 2 machine exercises for the main muscle, 2–3 sets at ${u18() ? "1 RIR" : "0–1 RIR, drop set or partials on the last set"}. On a day with the effort cap, sets stop with 2+ reps in reserve.</p><div class="chips eq" style="--n:2" data-lpd="1"><button type="button" data-v="0" class="${m.lpd ? "" : "on"}">Normal</button><button type="button" data-v="1" class="${m.lpd ? "on" : ""}">Short session</button></div></section>
+    <section class="card"><h2>Short session</h2><p class="sub">For a rough day: less time, but each set is harder. 25–35 min: the first 2 machine exercises for the main muscle, 2–3 sets at ${noFail() ? "1 RIR" : "0–1 RIR, drop set or partials on the last set"}. On a day with the effort cap, sets stop with 2+ reps in reserve.</p><div class="chips eq" style="--n:2" data-lpd="1"><button type="button" data-v="0" class="${m.lpd ? "" : "on"}">Normal</button><button type="button" data-v="1" class="${m.lpd ? "on" : ""}">Short session</button></div></section>
     <section class="card"><h2>Energy</h2><p class="sub">80%: one set less on isolation. 60%: one set less on everything but the first big lift.</p>${ch("energy", [["", "100%"], [80, "80%"], [60, "60%"]])}</section>
     <section class="card"><h2>Away from your gym?</h2><p class="sub">Pick what the gym has. Each exercise you cannot do shows the closest swap for the same muscles.</p><div class="chips eq" style="--n:2" data-mode="kit">${Object.entries(KITS).map(([v, l]) => `<button type="button" data-v="${v}" class="${(m.kit || "full") === v ? "on" : ""}">${l}</button>`).join("")}</div></section>
     ${sessNow() && !sessFinished(week, day) ? (sessPaused() ? `<section class="card"><h2>Session paused</h2><p class="sub">Paused at ${esc(new Date(sessPaused()).toTimeString().slice(0, 5))}. The clock is stopped. Resume to carry on; both parts count as one session.</p><button type="button" class="btn alt full" data-act="resume">Resume now</button></section>`
@@ -10612,7 +10613,7 @@ const ttLoad = () => Date.now() - ttFail < 1e4 ? Promise.resolve() : ttLoad.p ||
    time one of their places opens (Plan › Build, the end of a session, a new lift, a rest day, Progress › Body). */
 let ptApi = null, ptFail = 0, ptQ = [];
 const ptLoad = () => ptApi || Date.now() - ptFail < 1e4 ? Promise.resolve() : ptLoad.p || (ptLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "plan-tools.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_PT_V)) { ptLoad.p = null; s.remove(); return res(); } try { ptApi = window.GN_PT({ get rows() { return rows; }, get pb() { return pb; }, esc, num, setNum, SANE_KG, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, expLevel, calmMode, PB_GROUPS, PB_LOW, PB_INJ, SPREAD, CAT,
+  s.onload = () => { if (lazyStale(window.GN_PT_V)) { ptLoad.p = null; s.remove(); return res(); } try { ptApi = window.GN_PT({ get rows() { return rows; }, get pb() { return pb; }, esc, num, setNum, SANE_KG, nice, settings, ls, isoDay, today0, dayMs, fmtKg, hasGoal, u18, noFail, expLevel, calmMode, PB_GROUPS, PB_LOW, PB_INJ, SPREAD, CAT,
     pbGcred, saveSettings, render, haptic, libList, catOf, restSec, kitHas, eqOf, painIssues, pbBuild: o => plApi.pbBuild(o), trainOrder, loggedSets, sLoad, planFor, dayRows, isDlRow, lastBlockOf, unitOf, mk, range, rirT, effQ, stepFor, snapFrom, tapeRows, tMean, bwAt, dailyIndexFor, quickMsg, addCardio: row => ttLoad().then(() => ttApi ? ttApi.addRow(row) : quickMsg("Could not save. Try again when you are online.")), hhmm });
       // a full render() would redraw Progress › Body and cut the weigh-in band's first-draw animation (RW99): put the Body
       // cards into their slot, and render only when another place asked for something that now has content
@@ -10643,7 +10644,7 @@ const recEntry = k => recApi ? recApi.entry(k) : (recLoad(), "");
    entry pass live in coach-gym.js, loaded the first time one of them is needed (app.js is at its size budget). */
 let cgApi = null;
 const cgLoad = () => cgApi ? Promise.resolve(cgApi) : cgLoad.p || (cgLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "coach-gym.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_CG_V)) { cgLoad.p = null; s.remove(); return res(); } try { cgApi = window.GN_CG({ get rows() { return rows; }, settings, ls, esc, num, coach, setReps, repsTxt, prevDone, sessionsOf, rirT, range, stepFor, assistK, lbStack, isDlRow, topOf, fmtL, mk, fmtKg, fmtRir, rirBias, r3Load, gapLoad, r3Of, r3Mode, exInfo, nice, sessDate, planFor, today0, loggedSets, saveSettings, render, writeLog, quickMsg, gyms, gymBy, gymSyncSoon, bigDb, eqOf, tagsOf, isAssist, dayRows, u18, illState, nightH, dailyIndexFor, machOf }); } catch (e) { console.error(e); } cgLoad.p = null; res(cgApi); };
+  s.onload = () => { if (lazyStale(window.GN_CG_V)) { cgLoad.p = null; s.remove(); return res(); } try { cgApi = window.GN_CG({ get rows() { return rows; }, noFail, settings, ls, esc, num, coach, setReps, repsTxt, prevDone, sessionsOf, rirT, range, stepFor, assistK, lbStack, isDlRow, topOf, fmtL, mk, fmtKg, fmtRir, rirBias, r3Load, gapLoad, r3Of, r3Mode, exInfo, nice, sessDate, planFor, today0, loggedSets, saveSettings, render, writeLog, quickMsg, gyms, gymBy, gymSyncSoon, bigDb, eqOf, tagsOf, isAssist, dayRows, u18, illState, nightH, dailyIndexFor, machOf }); } catch (e) { console.error(e); } cgLoad.p = null; res(cgApi); };
   s.onerror = () => { cgLoad.p = null; cgLoad.f = Date.now(); s.remove(); res(null); }; document.head.append(s); }));
 const cgRt = (x, co) => cgApi ? cgApi.rt(x, co) : (settings.cgRT !== false && x.week > 3 && !cgLoad.p && Date.now() - (cgLoad.f || 0) > 6e4 && cgLoad().then(a => a && route === "train" && render()), "");
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-cg]"); if (!b) return; ev.stopImmediatePropagation(); cgLoad().then(a => a ? a.click(b) : quickMsg("This could not load. Check your connection.")); }, true);
