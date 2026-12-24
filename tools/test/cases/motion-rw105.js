@@ -4,7 +4,7 @@
 const { open, check } = require("../lib.js");
 const NOW = "2026-12-19T10:00:00";   // a Saturday; the test sets week 1, D6 so Train shows an exercise card
 const st = h => h.ev(`(() => { const c = document.querySelector('.card[data-i]'), x = rows[+c.dataset.i], q = s => c.querySelector('.mo-setab [data-a=' + s + ']');
-  const box = b => b && (r => ({ w: Math.round(r.width), h: Math.round(r.height), l: Math.round(r.left), t: Math.round(r.top) }))(b.getBoundingClientRect());
+  const box = b => b && (r => ({ w: Math.round(r.width), h: Math.round(r.height), tap: Math.round(Math.max(r.height, parseFloat(getComputedStyle(b, "::after").height) || 0)), l: Math.round(r.left), t: Math.round(r.top) }))(b.getBoundingClientRect());
   return { sets: x.sets, base: x.setsBase, col: D.log[x.r - 5][3], r: x.r, rowsShown: c.querySelectorAll('.set[data-k]').length, oldCtl: !!c.querySelector('.setadj'),
     less: box(q('setless')), more: box(q('setmore')), lessOff: !!(q('setless') || {}).disabled, moreOff: !!(q('setmore') || {}).disabled,
     lessTxt: (q('setless') || {}).textContent, moreTxt: (q('setmore') || {}).textContent }; })()`);
@@ -13,7 +13,7 @@ const moving = h => h.page.evaluate(() => ({ wrap: document.querySelectorAll(".c
   numHidden: [...document.querySelectorAll(".card[data-i] .set .n")].some(n => n.style.color === "transparent") }));
 const two = (name, s) => {
   check(name + ": two buttons, Remove a set on the left and Add a set on the right", !s.oldCtl && s.less && s.more && /Remove a set/.test(s.lessTxt) && /Add a set/.test(s.moreTxt) && s.less.l < s.more.l && s.less.t === s.more.t, s);
-  if (name === "phone") check(name + ": both are links with a tap area of 44 px", s.less.h >= 44 && s.more.h >= 44, [s.less, s.more]);   // Kyle 24 Dec: one row of links
+  if (name === "phone") check(name + ": both are tags with a tap area of 44 px", s.less.h < 34 && s.less.tap >= 44 && s.more.tap >= 44, [s.less, s.more]);   // Kyle 24 Dec: tags like History
   else check(name + ": both buttons are 48 px high and the same width", s.less.h >= 48 && s.more.h >= 48 && Math.abs(s.less.w - s.more.w) <= 1, [s.less, s.more]);
 };
 (async () => {

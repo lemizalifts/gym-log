@@ -1,0 +1,1 @@
+On Train, underlined words are now tags like History, and a finished lift shows one load on each line.
