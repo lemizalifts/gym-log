@@ -24,9 +24,10 @@ const guides = async () => {
   await until(() => /today/.test(val(S, 'guides')), 12000);
   check('the guides seen on the first device are in the sheet\'s App settings', /today/.test(val(S, 'guides')) && /train/.test(val(S, 'guides')), val(S, 'guides'));
   const b = await phone(S, '#today', { ls: { 'gl.guides': {} }, settings: { guides: {} } }); await wait(3500);
-  check('the second device does not show the Today guide again', !(await b.page.evaluate(() => !!document.querySelector('#guide'))) && await b.ev('!!guideSeen().today'), await b.ev('JSON.stringify(guideSeen())'));
-  await b.page.evaluate(() => { location.hash = '#me'; }); const up = await until(() => b.page.evaluate(() => !!document.querySelector('#guide')), 6000);
-  check('a guide not seen on any device still shows on the second one', up, up);
+  check('the second device knows that the Today guide was seen', await b.ev('!!guideSeen().today'), await b.ev('JSON.stringify(guideSeen())'));
+  await b.page.evaluate(() => { location.hash = '#me'; }); await wait(3500);
+  check('no guide opens by itself on a second device (Kyle 24 Dec), also one not seen on any device', !(await b.page.evaluate(() => !!document.querySelector('#guide'))) && !(await b.ev('!!guideSeen().me')));
+  await b.page.click('#top .gdbtn'); check('the ? button opens it there', await until(() => b.page.evaluate(() => !!document.querySelector('#guide')), 6000));
   await until(() => /"me"/.test(val(S, 'guides')), 12000);
   check('and it joins the list in the sheet, with the first device\'s guides kept', /"me"/.test(val(S, 'guides')) && /today/.test(val(S, 'guides')), val(S, 'guides'));
   await a.browser.close(); await b.browser.close(); };
