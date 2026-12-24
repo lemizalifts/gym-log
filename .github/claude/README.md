@@ -11,11 +11,13 @@ Sign-in is workload identity: no API key is stored. The ids are in `.github/acti
 | 5 | Edge-case and stress scripts (`claude-nightly.yml` fuzz) | Saturday night | Sonnet 5.5 | $4 | $8 | issues labelled `fuzz` |
 | 6 | Flaky tests (`claude-nightly.yml` flaky) | Tuesday night | Sonnet 5.5 | $3 | $5 | a fix branch and pull request (Kyle merges) |
 | 12 | Deep feature test (`claude-nightly.yml` deep) | every night (label `run-deep-all` on a PR = every area once) | Sonnet 5.5 | $2 an area | $43 | issues labelled `deep-test`; 3 areas of `.github/claude/deep-areas.md` a night, in turn (about $0.35 an area) |
-| 14 | Build one owed item (`claude-build.yml`); queue = open issues by lemizalifts with the label `build` | at night, or label `run-build` on a PR; stops while 4 builds wait for a merge | Opus 5.5 | $8 | $58, at most $16 a UTC day (a night covers two) | branch `claude/build-<issue>` + a comment on the issue; a thread opens the pull request |
+| 13 | First check of each app pull request (`claude-first-check.yml`) | an app PR opens, or label `first-check` | Opus 5.5 | $5 | $25 | one PR comment for the checkers: steps to see each fault, red/green table, random coach and quick-save tests (no AI), faults with scripts; never a grade |
+| 14 | Build one owed item (`claude-build.yml`); queue = open issues by lemizalifts with the label `build` | every 3 hours, one at a time, or label `run-build` on a PR; stops while 4 builds wait for a merge | Opus 5.5 | $8 | $58, at most $16 a UTC day | branch `claude/build-<issue>` + a comment on the issue; a thread opens the pull request |
 | 8 | Live app check (`live-check.yml`) | after each deploy and nightly | none | $0 | $0 | issue labelled `live-check` |
 | 11 | Test-failure summary (`claude-ci-summary.yml`) | tests fail on a PR | Haiku 5.5 | $0.03 | $2 | a PR comment |
 
-Timed jobs start only from 23:00 to 04:30 London (`night.sh`), so the machines are free by day.
+Timed qa, fuzz, deep and flaky jobs start only from 23:00 to 04:30 London (`night.sh`), so the machines are free by day.
+A build uses one machine and opens no pull request, so it also runs by day.
 
 Spending plan: every run is written to `spend.csv` on the `ci-spend` branch, by a separate job (`spend-record.yml`).
 A run is skipped when it could pass its job's share or $185 in all, counted from `START` in
