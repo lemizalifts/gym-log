@@ -7,7 +7,7 @@ const { open, check } = require("../lib.js");
 // block week 1 starts Mon 14 Dec 2026; mark weeks as done, leaving out the [week, day] pairs in skip
 const done = (weeks, skip = []) => D => { for (const v of D.log.filter(r => weeks.includes(+r[0]) && /^D[1-6]$/.test(r[1]) && !skip.some(([w, d]) => +r[0] === w && r[1] === d))) { while (v.length < 32) v.push(""); v[7] = "50"; v[8] = "10"; v[9] = "2"; v[29] = "50"; } };
 const NOW = "2026-12-30T09:00:00";   // Wed of week 3: weeks 1 and 2 are over, week 3 is in progress
-const txt = h => h.ev(`document.getElementById("view").innerText`);
+const txt = h => h.ev(`(document.querySelectorAll("#view .stl").forEach(d => { d.open = true; }), document.getElementById("view").innerText)`);   // US46: the phone folds Badges into a line
 (async () => {
   // 1. weeks on target
   let h = await open({ now: NOW, token: true, mut: done([1, 2]) });
@@ -40,7 +40,7 @@ const txt = h => h.ev(`document.getElementById("view").innerText`);
 
   // 3. check-ins: lifetime count, no streak badges, for adults too
   h = await open({ hash: "#progress", now: NOW, token: true, mut: done([1, 2]) }); await h.page.waitForTimeout(700);
-  const r = await h.ev(`({ fam: badges().some(b => /check-in/i.test(b[0] + b[1])), t: document.getElementById("view").innerText })`);
+  const r = await h.ev(`({ fam: badges().some(b => /check-in/i.test(b[0] + b[1])), t: (document.querySelectorAll("#view .stl").forEach(d => { d.open = true; }), document.getElementById("view").innerText) })`);
   check("adult: no check-in streak badges; Check-ins shows as a lifetime count", !r.fam && /Check-ins/.test(r.t) && !/Check-in streak/.test(r.t), { fam: r.fam });
   check("no page errors", !h.errs.length, h.errs.slice(0, 2)); await h.browser.close();
 

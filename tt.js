@@ -7,7 +7,7 @@
    Storage: settings.ttBody, settings.ttIron, settings.ttGrind (small, synced to the "App settings" tab). Runs and
    conditioning sessions are rows of the Cardio tab, with the extra fields as JSON in column K ("More"). */
 "use strict";
-window.GN_TT_V = "1.310.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_TT_V = "1.311.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_TT = A => {
   const { $, esc, num, settings, dayMs, today0, isoDay, fmtDate } = A;
   const S = () => settings, save = () => A.saveSettings(), D = () => A.D(), go = () => A.render();
@@ -254,7 +254,7 @@ window.GN_TT = A => {
     const mv = b.moved && b.moved.d === t ? b.moved.m : [];
     const parts = ids.map(id => { const s = stOf(id), st = stepsOf(id)[s.i], lg = ((b.lg || {})[id] || []), on = lg.filter(e => e.i === s.i && e.d < t && e.d >= s.since && !e.n), okAt = k => on.length >= k && meets(st, on[on.length - k], st[3]) && !on[on.length - k].p, passed = okAt(1) ? okAt(2) ? 2 : 1 : 0;
       const td = lg.find(e => e.d === t && e.i === s.i) || { s: [] }, wk = Math.floor(daysBetween(s.since, t) / 7) + 1, m = mv.find(z => z[0] === id);
-      if (testDue(id) && !td.s.length && !ill()) return `<div class="tt-sk test"><div class="tt-skh"><b>${esc(skOf(id)[1])} · test day</b><span>${st[0]}</span></div><p class="sub">${A.u18() ? "One" : "One all-out"} set of ${esc(st[1].toLowerCase())} after a warm-up and 3 minutes of rest: ${st[4] === "s" ? "hold as long as you can with good form" : "as many clean reps as you can"}. ${A.u18() ? st[4] === "s" ? "Stop just before the form breaks" : "Stop with 1 good rep left" : "Stop when the form breaks"}.</p>
+      if (testDue(id) && !td.s.length && !ill()) return `<div class="tt-sk test"><div class="tt-skh"><b>${esc(skOf(id)[1])} · test day</b><span>${st[0]}</span></div><p class="sub">${A.noFail() ? "One" : "One all-out"} set of ${esc(st[1].toLowerCase())} after a warm-up and 3 minutes of rest: ${st[4] === "s" ? "hold as long as you can with good form" : "as many clean reps as you can"}. ${A.noFail() ? st[4] === "s" ? "Stop just before the form breaks" : "Stop with 1 good rep left" : "Stop when the form breaks"}.</p>
         <div class="tt-set"><label class="tt-f"><span>${st[4] === "s" ? "Seconds" : "Reps"}</span><input inputmode="numeric" id="tt-test-${id}" data-tt-test="${id}" aria-label="Test result"></label>${st[4] === "s" ? `<button type="button" class="btn alt" data-tt="hold" data-tgt="tt-test-${id}">Hold timer</button>` : ""}<button type="button" class="btn" data-tt="tsave" data-id="${id}">Save test</button><button type="button" class="linkbtn" data-tt="tskip" data-id="${id}">Not today</button></div></div>`;
       const down = ill() && s.i > 0 ? stepsOf(id)[s.i - 1] : null;
       return `<div class="tt-sk"><div class="tt-skh"><b>${esc(skOf(id)[1])} · ${st[0]} ${esc(st[1].toLowerCase())}</b><span>${passed}/2 sessions passed</span></div>
