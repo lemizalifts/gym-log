@@ -1,7 +1,7 @@
 /* dt-d: cardio on Today, Train, Plan and Progress; Train's week on a rest day; Sunday review applied at 04:00;
    Intro replay mid-block; setup goals after an age change; the hidden rest timer and the keyboard.
    One check per GitHub issue. Run one issue with: node tools/test/cases/dt-d-cardio-plan.js 281 */
-const { open, check, logSet } = require("../lib.js");
+const { open, check, logSet, lines } = require("../lib.js");
 const { PROFILES, onboard, logWeeks } = require("../friends.js");
 const nf = PROFILES.find(p => p.name === "new-friend").opt, f3 = PROFILES.find(p => p.name === "friend-3wk").opt;
 const only = process.argv[2], T = {};
@@ -12,7 +12,7 @@ T[281] = async () => {
   const out = [];
   for (const [goals, extra] of [[["sport", "muscle"], {}], [["mobility", "muscle"], {}], [["fitness", "muscle"], { cardioPlan: false }]]) {
     const h = await open({ now: "2027-01-30T10:00:00", hash: "#train", settings: Object.assign({ goals, age: "30", trMode: "cardio" }, extra), ls: { "gl.practiceAsked": 1 }, mut: D => { D.cardio = [["2027-01-30", "Other", "60", "hard", "", "", "07:30"]]; } });
-    await h.page.waitForTimeout(1500);   // the numbers count up
+    await lines(h); await h.page.waitForTimeout(1500);   // the numbers count up
     const kpi = await h.ev(`[...document.querySelectorAll("#view .kpi")].map(k => k.innerText.replace(/\\s+/g, " ")).find(t => /Cardio min/.test(t)) || ""`);
     await go(h, "#progress/cardio");
     out.push({ goals: goals[0], kpi, prog: (await txt(h)).slice(0, 1500) }); await h.browser.close();
@@ -55,9 +55,9 @@ T[299] = async () => {
 T[302] = async () => {
   const h = await open(Object.assign({}, f3, { now: "2026-12-21T05:00:00", hash: "#today", mut: D => { logWeeks(1)(D); while (D.review.length < 3) D.review.push([]); const r = D.review[1]; while (r.length < 60) r.push(""); r[0] = "1"; r[53] = "ADD"; r[58] = "HOLD"; } }));
   await h.ev("setTab = true; render(); 1"); await h.page.waitForTimeout(900);
-  await go(h, "#progress/review"); const t = await txt(h), w = await h.ev("pWeek");
+  await go(h, "#progress/review"); await lines(h); const t = await txt(h), w = await h.ev("pWeek");
   const btn = await h.ev(`(() => { const b = document.querySelector("#view [data-riwk='1']"); if (!b) return false; b.click(); return true; })()`); await h.page.waitForTimeout(400);
-  const w2 = await h.ev("pWeek"), t2 = await txt(h); await h.browser.close();
+  await lines(h); const w2 = await h.ev("pWeek"), t2 = await txt(h); await h.browser.close();
   check("#302 Progress > Review on the new week says the last review was applied for you and opens it", /applied for you at 04:00/i.test(t) && btn && w2 === 1 && /Applied for you at 04:00/.test(t2), { w, w2, t: t.slice(0, 300) });
 };
 
@@ -89,7 +89,7 @@ T[327] = async () => {
   for (const now of ["2026-12-14T09:00:00", "2026-12-16T09:00:00"]) {   // Sun 20 Dec has no week 1 session left: Train opens on the next one, Tue of week 2
     const h = await open(Object.assign({}, nf, { vp: [390, 844], now }));
     await onboard(h, { name: "Sam", gender: "female", age: 30, goals: ["muscle"], styles: ["pump"], exp: "start", act: "some", wdays: [1, 3], mins: 60, wear: "None", split: "fb2", start: "2026-12-14" });
-    await go(h, "#train"); out.push(now.slice(0, 10) + " " + await h.page.evaluate(() => (document.body.innerText.match(/Week \d+/g) || []).slice(0, 2).join(" ; ")));
+    await go(h, "#train"); out.push(now.slice(0, 10) + " " + await h.page.evaluate(() => (document.body.innerText.match(/W(?:ee)?k \d+/g) || []).slice(0, 2).join(" ; ").replace(/Wk/g, "Week")));
     await h.browser.close();
   }
   check("#327 Train shows Week 1 on the rest days of week 1 that have a week 1 session after them (Tue/Thu plan)", out.every(s => !/Week 2/.test(s) && /Week 1/.test(s)), out);

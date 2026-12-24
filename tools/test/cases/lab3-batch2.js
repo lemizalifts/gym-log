@@ -7,7 +7,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); i
   const ring = () => h.page.evaluate(() => { const r = document.querySelector("#top .wkring"); return r ? { p: +r.style.getPropertyValue("--p"), t: r.textContent, sub: document.querySelector("#top .sub").textContent, w: r.getBoundingClientRect().width } : null; });
   let r = await ring();
   ok(r && /Week \d+/.test(r.sub.replace(/\s+/g, " ")), "the header still reads Week and the number (" + (r && r.sub) + ")");
-  ok(r && r.p === 0 && r.w === 20, "the ring is empty when no day of the week is logged");
+  ok(r && r.p === 0 && r.w === 18, "the ring is empty when no day of the week is logged");
   await h.ev('rows.filter(x => x.week === 1 && x.day === "D1").forEach(x => { x.load = "60"; x.s.forEach(z => { z.reps = "10"; z.rir = "2"; }); }); render(); 1');
   await h.page.waitForTimeout(500);
   r = await ring(); const n = +(await h.ev('["D1","D2","D3","D4","D5","D6"].filter(d => dayRows(1, d).length).length'));

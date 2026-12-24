@@ -1,5 +1,5 @@
 /* Deep-test batch (22 Dec), look changes: missions the app can count (#454), and Today names the goal session that Plan lists (#459). */
-const { open, check } = require('../lib.js');
+const { open, check, lines } = require('../lib.js');
 const { PROFILES, fill } = require('../friends.js');
 const P = n => PROFILES.find(p => p.name === n), LS = { 'gl.onboarded': true, 'gl.dobAsked': 1 }, SHOT = process.env.SHOT;
 const text = h => h.page.evaluate(() => document.getElementById('view').innerText), wait = (h, ms) => h.page.waitForTimeout(ms);
@@ -25,7 +25,7 @@ const T = [
     check('#454 Level Up: more load or more reps at the same effort on a main lift, nothing else', JSON.stringify(l.slice(0, 7)) === '[true,true,false,false,false,true,false]', l);
     check('#454 a failed cardio read shows no false 0', l[7] === '' && /^0 of 150/.test(l[8]), l);
     await h.browser.close();
-    const g = await open({ now: '2027-01-10T10:00:00', hash: '#progress/review', token: true, settings: { goals: ['muscle'] } }); await wait(g, 700);
+    const g = await open({ now: '2027-01-10T10:00:00', hash: '#progress/review', token: true, settings: { goals: ['muscle'] } }); await wait(g, 700); await lines(g);
     const hint = await g.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.rimsn button')].map(b => [b.dataset.v, /cannot count/.test(b.innerText)])));
     check('#454 the picker marks only the missions the app cannot count', hint['mf:caffeine'] && hint['mf:wake'] && !hint['mf:edge'] && !hint['mf:volume'] && !hint['Log every set'], hint); await g.browser.close(); },
   async () => { for (const [goal, now] of [['mobility', '2026-12-14T09:00:00'], ['sport', '2026-12-14T09:00:00']]) {

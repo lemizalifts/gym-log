@@ -21,7 +21,7 @@ const LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.holdHint": 1, "gl.privacy
   // #268: week 1 with no suggestion, index or decision
   h = await open({ hash: "#progress/review", now: "2026-12-20T10:00:00", ls: LS }); await h.page.waitForTimeout(800);
   await h.ev(`D.review[1] = []; pWeek = 1; render(); 1`); await h.page.waitForTimeout(400);
-  const e = await h.page.evaluate(() => ({ dec: document.querySelectorAll("#view .dec button").length, txt: (document.querySelector("#view .card")?.innerText || "").slice(0, 300) }));
+  const e = await h.page.evaluate(() => ({ dec: document.querySelectorAll("#view .dec button").length, txt: (document.querySelector("#view .sunrv")?.textContent || "").slice(0, 300) }));
   check("#268 empty week: one sentence and no ADD / HOLD / CUT / DELOAD buttons", e.dec === 0 && /No suggestions for week 1 yet/.test(e.txt), e);
   await h.ev(`D.review[1] = []; D.review[1][colIdx(RV_SLOTS[0].sug)] = "ADD"; render(); 1`); await h.page.waitForTimeout(400);
   check("#268 a suggestion brings the buttons back", await h.page.evaluate(() => document.querySelectorAll("#view .dec button").length >= 4));
@@ -47,9 +47,9 @@ const LS = { "gl.holdDone": 1, "gl.trHoldHint": 1, "gl.holdHint": 1, "gl.privacy
     const ratio = (a, b) => { a = blend(a, b); const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     const c = document.querySelector(".dkc"); if (!c) return null; const bg = getComputedStyle(c).backgroundColor;
     const probe = el => { const d = document.createElement("i"); d.style.color = getComputedStyle(el).color; document.body.append(d); const v = getComputedStyle(d).color; d.remove(); return v; };
-    return { dkn: +ratio(probe(c.querySelector(".dkn")), bg).toFixed(2), dks: +ratio(probe(c.querySelector(".dks")), bg).toFixed(2), bg };
+    return { dkf: +ratio(probe(c.querySelector(".dkf")), bg).toFixed(2), dks: +ratio(probe(c.querySelector(".dks")), bg).toFixed(2), bg };
   });
-  check("#275 day counter and day line reach 4.5:1", cr && cr.dkn >= 4.5 && cr.dks >= 4.5, cr);
+  check("#275 day totals and session name reach 4.5:1", cr && cr.dkf >= 4.5 && cr.dks >= 4.5, cr);
   check("no page errors (Plan)", !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
 
   // #270: the setup wordmark has a role, so its label is read
