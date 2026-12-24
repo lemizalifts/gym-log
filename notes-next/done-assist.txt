@@ -1,1 +1,0 @@
-A finished lift on an assisted machine now shows the set with the least help as the top set.
