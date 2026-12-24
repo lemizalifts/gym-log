@@ -6,6 +6,12 @@ const tap = async (h, a) => { await h.ev(`document.querySelector("#view [data-ac
 const gap = (h, a, b) => h.page.evaluate(([a, b]) => { const y = s => document.querySelector("#view " + s).getBoundingClientRect().top; return Math.round(y(b) - y(a)); }, [a, b]);
 const has = (h, s) => h.page.evaluate(s => !!document.querySelector("#view " + s), s);
 (async () => {
+  // Kyle 24 Dec 19:04: "None · pre-workout: 228" broke over two lines. The words and the number stay on one line, level with the tag
+  for (const [w, ts, hideF] of [[320, ""], [390, ""], [320, "xl"], [390, "xl"], [320, "", ["P"]], [1440, ""]]) {
+    const h = await open({ hash: "#today", now: NOW, vp: [w, 844], ls: LS, settings: { ts, ...(hideF ? { hideF } : {}) }, mut: D => { D.targets.find(r => r[0] === "Caffeine dose")[1] = "228"; } }); await show(h); await settle(h.page, "#view .f");
+    const m = await h.page.evaluate(() => { const q = s => document.querySelector("#view " + s), fx = q(".f[data-col=Q] .fx"), b = fx.querySelector("button").getBoundingClientRect(), s = [...fx.querySelectorAll("span")].pop(), t = s && s.getBoundingClientRect(), r = q(".f[data-col=R] input").getBoundingClientRect(), i = q(".f[data-col=Q] input").getBoundingClientRect(), c = fx.closest(".secbody").getBoundingClientRect();
+      return { text: fx.textContent, one: !!s && s.getClientRects().length === 1, level: !!s && Math.abs((b.top + b.bottom) / 2 - (t.top + t.bottom) / 2) <= 3, inside: !!s && t.right <= c.right, free: !!s && (t.top >= r.bottom || t.right <= r.left || t.left >= r.right || t.bottom <= r.top), boxes: Math.abs(r.top - i.top) <= 1 }; });
+    check(`${w} ${ts || "standard"} text${hideF ? ", Water hidden" : ""}: the pre-workout number is on one line beside None`, m.one && m.inside && m.free && !/·/.test(m.text) && (hideF || m.level && (w > 700 || m.boxes)), m); await h.browser.close(); }
   for (const w of [320, 390, 1280, 1440]) {
     const h = await open({ hash: "#today", now: NOW, vp: [w, 844], token: true, sheet: true, ls: LS }), P = ".f[data-col=P]", S = ".f[data-col=S]", I = ".f[data-col=I]", T = ".f[data-col=Z]";
     await show(h); await settle(h.page, "#view .f");
@@ -44,6 +50,12 @@ const has = (h, s) => h.page.evaluate(s => !!document.querySelector("#view " + s
     check("Water hidden: the caffeine box stays in the right column", await gap(h, ".f[data-col=O]", ".f[data-col=Q]") === g && Math.abs(await gap(h, ".f[data-col=O]", ".f[data-col=S]") - s) <= 4 && await has(h, ".f[data-col=R].skipped"));
     await tap(h, "noweigh"); await h.ev(`D.daily[tDay][8] = "82"; render(); D.daily[tDay][8] = ""; render(); 1`); await show(h);
     check("a weight that came later ends Can't weigh", await has(h, ".f[data-col=I] input") && /Can't weigh/.test(await h.page.textContent("#view .nwt"))); await h.browser.close(); }
+  // the boxes of each two-column row stay level when a hidden box puts caffeine out of its pair
+  for (const [w, ts, hideF] of [[320, "", ["P"]], [390, "xl", ["P"]], [390, "", ["R"]], [390, "", ["Q"]], [390, "", ["P", "R"]]]) {
+    const h = await open({ hash: "#today", now: NOW, vp: [w, 844], ls: LS, settings: { ts, hideF } }); await show(h); await settle(h.page, "#view .f");
+    const off = await h.page.evaluate(() => { const f = [...document.querySelectorAll("#view .g2:has(>[data-col=Q],>[data-col=R]) > .f.tile")].map(e => ({ c: e.dataset.col, t: e.getBoundingClientRect(), i: e.querySelector("input,.seg") })).filter(x => x.i);
+      return f.flatMap((a, k) => f.slice(k + 1).filter(b => Math.abs(a.t.top - b.t.top) <= 1 && Math.abs(a.i.getBoundingClientRect().top - b.i.getBoundingClientRect().top) > 24).map(b => a.c + b.c)); });
+    check(`${w} ${ts || "standard"} text, ${hideF} hidden: the boxes in each row stay level`, !off.length, off); await h.browser.close(); }
   // "Not today" for a whole step: no label gets a third line
   const h = await open({ hash: "#today", now: NOW, vp: [320, 844], ls: LS }); await show(h); await settle(h.page, "#view .f");
   const hs = () => h.page.evaluate(() => [...document.querySelectorAll("#view details[data-sec=day] .f.tile label")].map(e => Math.round(e.getBoundingClientRect().height)).join());

@@ -1844,7 +1844,7 @@ function field(i, f) {
   }
   else ctl = `${o.signed ? `<div class="pmrow"><button type="button" class="pm" data-act="pm" data-for="${id}" aria-label="Change plus or minus">±</button>` : ""}<input id="${id}" inputmode="${im}" data-col="${col}" data-type="${type}" value="${esc(v)}" autocomplete="off">${o.signed ? "</div>" : ""}`;
   if (offQ && !hiddenF("R")) unit = "mg and last time";
-  return `<div class="f ${type === "text" ? "wide" : offQ && !hiddenF("R") ? "tile span2" : "tile"}" data-col="${col}"><label${offI || offQ ? "" : ` for="${id}"`}>${esc(label)}${col === "I" ? moWtArrow(i) : ""}${moGoalOn(col, v) ? MO_TICK : ""}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx">${extra.join(" · ")}</div></div>`;
+  return `<div class="f ${type === "text" ? "wide" : offQ && !hiddenF("R") ? "tile span2" : "tile"}" data-col="${col}"><label${offI || offQ ? "" : ` for="${id}"`}>${esc(label)}${col === "I" ? moWtArrow(i) : ""}${moGoalOn(col, v) ? MO_TICK : ""}${unit ? `<span class="u">${esc(unit)}</span>` : ""}</label>${ctl}<div class="fx${col === "Q" ? " cafx" : ""}">${col === "Q" ? extra.map(x => x.startsWith("<button") ? x : `<span>${x}</span>`).join("") : extra.join(" · ")}</div></div>`;
 }
 /* Friend feedback 21 Dec: with no wearable, bedtime and wake time fill time in bed and hours of sleep. Hours of sleep is
    time in bed minus 30 min (Recovery Encyclopedia 7.1: sleep is 30-60 min less than time in bed), so the short-night rule
@@ -2016,7 +2016,8 @@ function viewToday() {
       if (f.length === 1) { flushBuf(); if (key === "morning" && f[0] === "Sleep (last night)") h += nightAsk(i); if (key === "day" && /wearable|Check-out/.test(f[0]) && !h.includes("nightfood", h.lastIndexOf("<details"))) h += nightFood(i); h += `<h3>${esc(f[0])}</h3>`; continue; }
       if (f[0] === "R" && noCafDay(i) && !hiddenF("Q") && !cafR) continue;
       // caffeine in the right column (a hidden box): a wide box would move to the next row
-      let html = field(i, f); if (f[0] === "Q") { cafR = buf.length % 2 === 1; if (cafR) html = html.replace("tile span2", "tile").replace("mg and last time", "mg"); }
+      let html = field(i, f); if (f[0] === "Q") { cafR = buf.length % 2 === 1; if (cafR) html = html.replace("tile span2", "tile").replace("mg and last time", "mg").replace("fx cafx", "fx cafx cafcol"); }
+      if (/^[QR]$/.test(f[0]) && !cafR && !hiddenF("Q") && !hiddenF("R")) html = html.replace('class="f tile', 'class="f tile cafpair');
       if ((skippedF(i, f[0]) || noCaf(i, f[0])) && dval(i, f[0]) === "") html = /data-type="(num|int|text)"/.test(html) ? html.replace('class="f', 'class="f skipped').replace("<input ", '<input placeholder="Not today" ') : html.replace('class="f', `class="f skipped${html.includes("fghost") ? "" : " sktxt"}`);
       if (f[0] === "I") html += noWeigh(i);
       if (/class="f (wide)/.test(html)) { flushBuf(); h += html; } else buf.push(html);
