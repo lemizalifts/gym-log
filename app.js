@@ -3607,6 +3607,10 @@ async function loadSettingsTab() {
   await Promise.race([rsLoad(), new Promise(r => setTimeout(r, 3000))]);   // rvAuto saves decisions that must count
   rvSets(); rvAuto();
 }
+// rvMiss as the sheet last had it, kept on the phone: what differs from it is this phone's own change, so two devices that each skip a session both keep theirs
+// shortcut: a skip whose write got no answer, or made offline before another device starts a new block, can come back once; keep a time per session if that is seen
+const missBase = v => { const a = ls.get("gl.missB", null); if (v === undefined) return a && a[0] === settings.sheetId ? a[1] : null; try { ls.set("gl.missB", [settings.sheetId, JSON.parse(v) || {}]); } catch (_) {} };
+const key1 = o => JSON.stringify(Object.entries(o).sort((a, b) => a[0] < b[0] ? -1 : 1));
 // the newer change wins per key; true = this phone has something the sheet does not
 function setMerge(v) {
   const snap = ls.get("gl.setSnap", {}), t = ls.get("gl.setT", {}); let ch = false, up = false;
@@ -3615,12 +3619,19 @@ function setMerge(v) {
     if (k === "att") { let o = null, m; try { o = JSON.parse(r[1]); } catch (_) {} try { m = attMerge(settings.att, o); } catch (_) { m = attClean(settings.att); }   // Recovery 24.9 record: joined day by day, never replaced by a shorter copy
       if (!m) continue; const j = JSON.stringify(m); if (j !== JSON.stringify(settings.att || null)) { settings.att = m; ch = true; }
       if (j !== r[1]) up = true; else if (snap[k] !== j) { snap[k] = j; t[k] = Math.max(at, t[k] || 0); ch = true; } continue; }
+    if (k === "rvMiss" && !(at < was)) { let o; try { o = JSON.parse(r[1]) || {}; } catch (_) {}   // joined session by session (missBase); a read older than this phone's last write goes the normal way
+      const b = missBase(), my = settings.rvMiss || {}; missBase(r[1]);
+      if (b && o && setKindOk(k, o)) { const m = settings.rvMiss === null && at <= (t[k] || 0) ? {} : Object.assign({}, o);   // null: a new block started here
+        for (const c of new Set([...Object.keys(b), ...Object.keys(my)])) if (my[c] !== b[c] && (o[c] === b[c] || at <= (t[k] || 0))) { if (my[c]) m[c] = my[c]; else delete m[c]; }
+        if (key1(m) !== key1(o)) { const j = JSON.stringify(m); if (j !== setVal(k)) { settings.rvMiss = m; ch = true; } if (snap[k] !== j || at >= (t[k] || 0)) { snap[k] = j; t[k] = Math.max(t[k] || 0, at + 1); ch = true; } up = true; }
+        else if (snap[k] !== r[1] || t[k] !== at) { settings.rvMiss = JSON.parse(r[1]); if (settings.rvMiss === null) delete settings.rvMiss; snap[k] = r[1]; t[k] = at; ch = true; } continue; } }
     // SH12 + T56: this phone changed the setting after its last read of the sheet, and the sheet's stamp is in the future (the other phone's clock is ahead): this change is the newer one
     if (at > Date.now() + 60000 && was !== undefined && (t[k] || 0) > was && at !== was && r[1] !== snap[k]) { t[k] = at + 1; ls.set("gl.setT", t); up = true; continue; }
     if (at > (t[k] || 0) || (at > 1 && at === t[k] && r[1] !== snap[k])) { let nv;   // same stamp on two phones: the sheet's value counts, so both end the same
       try { nv = JSON.parse(r[1]); } catch (_) { up = true; continue; } if (!setKindOk(k, nv)) { up = true; continue; }   // SH5: a hand edit of the wrong kind ("Monday" for the training days) stopped every page; the phone's value goes back
       settings[k] = nv; if (settings[k] === null) delete settings[k]; snap[k] = r[1]; t[k] = at; ch = true; }
     else if (at < (t[k] || 0)) up = true; }
+  if (!seen.has("rvMiss")) missBase("{}");
   if (Object.keys(t).some(k => !seen.has(k))) up = true;
   if (ch) { ls.set("gl.settings", settings); ls.set("gl.setSnap", snap); ls.set("gl.setT", t); applyTheme(); if (typeof digest === "function") digest(); if (!document.activeElement?.closest("#agegate")) ageGate(); if (!document.activeElement?.matches("input,select,textarea")) render(); }   // not under the thumb; the age check runs at once on a birth date from another phone
   return up;
@@ -3637,7 +3648,7 @@ async function setSync(force) {
    signal or a sign-in) put the newer values back. The tab is read just before the write goes, and the newer change wins per key. */
 const setSeenT = {}; let setSeen = false;   // setSeenT: the stamp each setting had in the sheet when this phone last read it (a setting not in the sheet then: 0)
 function setSent(q) {   // a settings write is in the sheet: its stamps are what the sheet holds now
-  for (const w of Array.isArray(q.data) ? q.data : []) if (w && /^'App settings'!A(?!1:)/.test(w.range)) { for (const r of w.values || []) if (r && r[0]) setSeenT[r[0]] = +String(r[2]).replace(/^'/, "") || 0; setSeen = true; }
+  for (const w of Array.isArray(q.data) ? q.data : []) if (w && /^'App settings'!A(?!1:)/.test(w.range)) { for (const r of w.values || []) if (r && r[0]) { setSeenT[r[0]] = +String(r[2]).replace(/^'/, "") || 0; if (r[0] === "rvMiss") missBase(String(r[1]).replace(/^'/, "")); } setSeen = true; }
 }
 async function setFresh(q) {
   if (!Array.isArray(q.data) || !q.data.some(w => w && w.range === "'App settings'!A1:C1")) return;
@@ -5691,8 +5702,7 @@ function setHold(on) { const t = isoDay(today0()); if (on) settings.hold = t; el
 const holdCard = () => `<section class="card" id="holdcard"><div class="togrow"><button type="button" class="tatog ${holdOn() ? "on" : ""}" data-act="hold" role="switch" aria-checked="${holdOn()}"><span class="trk"><i></i></span>Hold progress</button></div><p class="sub">${holdOn() ? `On since ${esc(fmtDate(new Date(settings.hold + "T00:00:00")))}. Loads, reps and sets stay where they are, with no test or failure sets${u18() || calmMode() ? "" : " and no planned calorie deficit"}. Logging and your weekly run go on as normal. When you turn it off, a muscle you have not trained for 14 days or more starts lighter, and you pick the start load.` : "Keeps your loads, reps and sets where they are for as long as you like. No reason is needed."}</p></section>`;
 document.addEventListener("click", ev => { if (ev.target.closest("[data-act=hold]")) setHold(!holdOn()); });
 /* A session the person can't make (Kyle 23 Dec) is settings.rvMiss["week|day"] = "skip", or "wait" = later this week, no day chosen.
-   Both leave the week's count like an ill day; a logged set brings the session back. Coach view: the setting is the coach's own.
-   shortcut: rvMiss is one setting, so of two phones that each skip a session before they read the sheet again, the later one wins; one setting per week (as days_w) if that happens to people. */
+   Both leave the week's count like an ill day; a logged set brings the session back. Coach view: the setting is the coach's own. */
 const skipped = (w, c) => !CV() && /^(skip|wait)$/.test((settings.rvMiss || {})[w + "|" + c]) && !dayRows(w, c).some(loggedSets);
 const waits = (w, c) => skipped(w, c) && settings.rvMiss[w + "|" + c] === "wait" && swToday(w) <= 6, offTxt = (w, c) => waits(w, c) ? "Waiting" : "Skipped";   // the week is over: skipped
 const offWhy = (w, c) => (settings.rvMiss || {})[w + "|" + c] === "ill" || skipped(w, c);
