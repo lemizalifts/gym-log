@@ -55,7 +55,6 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
 @media (min-width:768px) and (max-width:1099px){
  html.extab:not(.dsk) #view{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,34%);column-gap:14px;align-items:start;padding-right:14px}
  html.extab:not(.dsk) #view>*{grid-column:1}
- html.extab:not(.dsk) #view .deck>.card,html.extab:not(.dsk) #view .deck>.ssgroup{flex-basis:100%;margin:0}
  html.extab:not(.dsk) #exTab{display:block;grid-column:2;grid-row:1/span 40;position:sticky;top:12px;max-height:calc(100vh - 160px);overflow:auto;margin:0}
  html.extab:not(.dsk) #exTab .hrow{padding:8px 0;border-top:1px solid var(--line)}
 }
