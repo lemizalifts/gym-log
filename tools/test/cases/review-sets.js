@@ -19,15 +19,20 @@ const sum = (rs, k, c) => rs.filter(v => v[2] === k).reduce((a, v) => a + v[c], 
   await h.ev(dec(3, 'BC', 'ADD'));
   let w4 = await h.ev(WEEK(4)), up = w4.filter(v => v[3] !== v[4]);
   check('ADD for Chest in the week 3 review: week 4 has 2 more Chest sets, 1 each on 2 lifts on different days', sum(w4, 0, 3) === sum(w4, 0, 4) + 2 && up.length === 2 && up.every(v => v[2] === 0 && v[3] === v[4] + 1) && up[0][1] !== up[1][1], up);
+  // Train itself, not only the numbers: a card with a moved lift must draw
+  const train = d => h.ev(`(() => { location.hash = "#train"; week = 4; day = ${JSON.stringify(d)}; curEx = slides(dayRows(week, day)).findIndex(s => [].concat(s).some(x => x.setsPlan != null)); try { render(); } catch (e) { return String(e); } return [document.querySelectorAll('#view [data-a=reps]').length > 0, document.querySelectorAll('#view [data-a=setmore]').length > 0]; })()`);
+  let tr;
   const later = await h.ev(`[3, 5, 8, 9].map(w => ${WEEK('w')}.filter(v => v[2] === 0).reduce((a, v) => a + v[3] - v[4], 0))`);
   check('the ADD stays for the later weeks, and does not touch week 3 or the deload week', JSON.stringify(later) === '[0,2,2,0]', later);
   await h.ev(dec(3, 'BC', '') + '; ' + dec(3, 'BH', 'CUT'));
   w4 = await h.ev(WEEK(4)); const w5 = await h.ev(WEEK(5));
   check('CUT for Quads: three quarters of the Quads sets in week 4, at most 1 off a lift, the other groups as planned', sum(w4, 1, 4) > 3 && sum(w4, 1, 3) === Math.round(sum(w4, 1, 4) * 0.75) && w4.every(v => v[2] === 1 ? v[4] - v[3] <= 1 && v[3] >= 1 : v[3] === v[4]), w4.filter(v => v[2] === 1));
+  tr = await train((w4.find(v => v[3] !== v[4]) || [])[1]); check('Train opens on a day where CUT moved a lift', String(tr) === 'true,true', tr);
   check('the CUT lasts one week', w5.every(v => v[3] === v[4]), w5.filter(v => v[3] !== v[4]));
   await h.ev(dec(3, 'BH', '') + '; ' + dec(3, 'BO', 'ADD'));
   const el = await h.ev(`(() => { const rs = rows.filter(x => x.week === 4 && !x.added && ${SLOT}(x) === 3), ms = [...new Set(rs.map(x => exInfo(x).group))]; return ms.map(m => rs.filter(x => exInfo(x).group === m).reduce((a, x) => a + x.sets - (parseInt(D.log[x.r - 5][3]) || 0), 0)); })()`);
   check('ADD for Everything else: 1 more set for each muscle in it', el.length > 1 && el.every(v => v === 1), el);
+  tr = await train(await h.ev(`rows.find(x => x.week === 4 && x.setsPlan != null && x.sets < REPS.length).day`)); check('Train opens on a day where ADD moved a lift, with its set rows and "Add a set"', String(tr) === 'true,true', tr);
   await h.ev(dec(3, 'BO', '') + '; ' + [2, 3, 4, 5, 6].map(w => dec(w, 'BC', 'ADD')).join('; '));
   const w8 = await h.ev(WEEK(8));
   check('5 ADDs count as 3 steps (6 sets), and no lift goes past 5 sets', sum(w8, 0, 3) - sum(w8, 0, 4) === 6 && w8.every(v => v[3] <= 5), [sum(w8, 0, 4), sum(w8, 0, 3)]);

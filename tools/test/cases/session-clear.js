@@ -14,8 +14,8 @@ const { open, check, logSet } = require('../lib.js');
     check(`${w} px: while paused, Session tools shows a "Session paused" card with Resume, not the pause offer`, t.h2 === 'Session paused' && !t.pause, t);
     await h.ev("document.querySelector('#tools [data-act=toolsclose]')?.click()"); await h.page.waitForTimeout(300);
     if (w === 390) {
-      await h.ev(`(() => { const c = document.querySelector('.card[data-i="${i}"]'); const s = () => c.isConnected ? c : document.querySelector('.card[data-i="${i}"]'); s().querySelector('.set[data-k="0"] [data-a=save]').click(); s().querySelector('.set[data-k="0"] [data-a=save]').click(); })()`);
-      await h.page.waitForTimeout(600);
+      await h.ev(`(() => { const c = document.querySelector('.card[data-i="${i}"]'); const s = () => c.isConnected ? c : document.querySelector('.card[data-i="${i}"]'); s().querySelector('.set[data-k="0"] [data-a=save]').click(); setTimeout(() => s().querySelector('.set[data-k="0"] [data-a=save]').click(), 600); })()`);
+      await h.page.waitForTimeout(1200);
       const o = await h.ev(`({ sets: dayRows(week, day).some(loggedSets), bar: !!document.querySelector('.pausebar'), sess: !!(ls.get('gl.sess', {}) || {})[sessKey()], clock: !!moClk() })`);
       check('clearing the only set drops the pause bar, the stored start and the clock', !o.sets && !o.bar && !o.sess && !o.clock, o);
     }

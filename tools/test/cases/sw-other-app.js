@@ -2,7 +2,7 @@
    A gym app update, and the "Update" button, must delete only the gym app's own old copies (every one was named
    gymnut-v<number>), never the other app's offline copy. Real sw.js on a real local server (lib.js blocks workers).
    Run: node tools/test/cases/sw-other-app.js */
-const { chromium } = require("playwright"); const http = require("http"), fs = require("fs"), path = require("path");
+const { chromium } = require("../no-net.js"); const http = require("http"), fs = require("fs"), path = require("path");
 const REPO = path.resolve(__dirname, "..", "..", ".."), SEED = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "seed.json")));
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/json" };
 const check = (name, ok, extra) => { console.log((ok ? "PASS " : "FAIL ") + name + (extra !== undefined ? "  " + JSON.stringify(extra) : "")); if (!ok) process.exitCode = 1; };
@@ -16,7 +16,7 @@ const server = http.createServer((q, r) => {
 const OTHER = ["kitchen-v1", "gymnut-kitchen-v3", "workbox-precache-v2", "gymnut-vfoo"], OLD = ["gymnut-v1", "gymnut-v291"];
 (async () => {
   await new Promise(ok => server.listen(0, ok)); const BASE = "http://localhost:" + server.address().port + "/";
-  const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const browser = await chromium.launch({ local: true }), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.route(u => !/^http:\/\/localhost/.test(u.href), r => r.abort());
   await ctx.addInitScript(o => { if (!localStorage.getItem("gl.settings")) for (const k in o) localStorage.setItem(k, JSON.stringify(o[k])); },
     { "gl.cache": SEED, "gl.settings": { sheetId: "x", sheetMode: "linked", sound: false, haptics: false, ageOk: { band: "adult", guardian: false, at: "2026-12-18" } }, "gl.onboarded": true, "gl.dobAsked": 1, "gl.guides": { today: 1, train: 1, progress: 1, plan: 1 } });

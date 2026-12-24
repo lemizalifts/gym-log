@@ -1,6 +1,6 @@
 /* Deep-test batch B (21 Dec): badges, weekly missions, practice session, finish flag and recap facts.
    One check per issue: #310 #307 #308 #309 #311 #314 #315 #333 #332 #331 #330 #335 #277. */
-const { open, check, logSet } = require('../lib.js');
+const { open, check, logSet, lines } = require('../lib.js');
 const { PROFILES, fill } = require('../friends.js');
 const pr = n => Object.assign({}, PROFILES.find(p => p.name === n).opt);
 const ADULT = { ageOk: { band: 'adult', guardian: false, at: '2026-12-14' } };
@@ -36,6 +36,7 @@ const covered = (h, sel) => h.page.evaluate(sel => { const b = [...document.quer
 
   // #309: an adult with Hide weight and calories on is not offered Caffeine Curfew, and a saved one is not shown
   h = await open({ hash: '#progress/review', now: '2027-01-10T10:00:00', token: true, settings: { calm: true, goals: ['muscle'], rvFocus: { 6: 'mf:caffeine' } } }); await sleep(h, 600);
+  await lines(h);
   { const r = JSON.parse(await h.ev('JSON.stringify({ calm: calmMode(), tile: /Caffeine Curfew/i.test(document.getElementById("view").innerText), line: rvFocusLine(6) })'));
     check('#309 calm mode adult: no Caffeine Curfew tile in the review and none on Today', r.calm && !r.tile && !r.line, r); }
   await h.browser.close();
@@ -50,7 +51,7 @@ const covered = (h, sel) => h.page.evaluate(sel => { const b = [...document.quer
   h = await open(Object.assign(friend('friend-3wk', { settings: { rvFocus: { 4: 'Log every set' } } }), { hash: '#today' })); await sleep(h, 600);
   { const t = await h.page.evaluate(() => (document.querySelector('#view .rvfocus') || {}).innerText || '');
     await go(h, 'progress/review'); await h.page.waitForSelector('[data-ri="10"]', { timeout: 8000 }).catch(() => {});   // the review builds after the hash change; under CI load 600 ms was too short (rv was empty)
-    const rv = await h.page.evaluate(() => (document.querySelector('[data-ri="10"]') || {}).innerText || '');
+    await lines(h); const rv = await h.page.evaluate(() => (document.querySelector('[data-ri="10"]') || {}).innerText || '');
     check('#314 Paper Trail: Today says "N of M sets logged" and Progress > Review of that week says it too', /\d+ of \d+ sets logged/.test(t) && /Paper Trail/.test(rv) && /\d+ of \d+ sets logged/.test(rv), { t, rv }); }
   await h.browser.close();
 
@@ -107,7 +108,7 @@ const covered = (h, sel) => h.page.evaluate(sel => { const b = [...document.quer
     await h.page.evaluate(() => { const s = document.querySelector('[data-sdex] summary'); if (s && !s.parentElement.open) s.click(); }); await sleep(h, 200);
     await h.page.evaluate(() => document.querySelectorAll('[data-act=sdopen]')[0].click()); await sleep(h, 400);
     const click = () => h.page.evaluate(i => document.querySelector(`.card[data-i="${i}"] .set [data-a=save]`).click(), i);
-    await click(); await sleep(h, 300); await click(); await sleep(h, 600);
+    await click(); await sleep(h, 600); await click(); await sleep(h, 600);
     const mid = JSON.parse(await h.ev('JSON.stringify({ fin: sessFinished(1,"D3"), gl: ls.get("gl.fin",{}), bar: !!document.querySelector(".sdbackbar") })'));
     await h.ev('week=1; day="D3"; curEx=0; sdOpen.clear(); render()'); await sleep(h, 400);
     await logSet(h, i, 0, 8, 2, 55); await sleep(h, 300);
