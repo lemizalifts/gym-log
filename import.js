@@ -544,14 +544,30 @@ function planFromHistory(rows) {
   else list.sort((a, b) => WDN.indexOf(a.day) - WDN.indexOf(b.day));
   return { weeks: Array.from({ length: 9 }, (_, i) => ({ w: i + 1, deload: false, sessions: list })) };
 }
-function parkTap(act, id) { const p = parked(), i = p.findIndex(x => String(x.id) === id), it = p[i]; if (!it || it.sid !== settings.sheetId) return;
+let parkBusy = false;
+async function parkTap(act, id) {
+  const find = () => { const p = parked(), i = p.findIndex(x => String(x.id) === id); return { p, i, it: p[i] }; }, it = find().it;
+  if (parkBusy || !it || it.sid !== settings.sheetId) return;
   if (act === "parkdel" && !confirm(`Delete this change? It was for ${parkCells(it)} and it is not in your sheet.`)) return;
   if (CV() || G_.PRACTICE) return;
-  if (act === "parksend" && it.st && G_.start && it.st !== isoOf(G_.start) && !confirm(`This change was made when Week 1 started on ${fmtDate(parseDay(it.st))}. Week 1 now starts on ${fmtDate(G_.start)}, so ${parkCells(it)} can belong to another session. Send the change and replace what these cells hold?`)) return;
+  if (act === "parksend") {
+    parkBusy = true; let ask = "";
+    try { ask = await parkAsk(it); } finally { parkBusy = false; }
+    if (ask && !confirm(ask)) return;
+  }
+  const { p, i } = find(); if (i < 0) return;   // another window has sent or deleted it
   if (act === "parksend") { const q = { ...(it.q || {}), data: it.data, t: Date.now(), id: qid() }; G_.queue.push(q); qKeep(); if (G_.qFull) { G_.queue.splice(G_.queue.indexOf(q), 1); qKeep(); return; } }
   p.splice(i, 1); ls.set("gl.parked", p);
   if (act === "parksend") { syncBadge(); flush().then(ok => { if (ok) refresh(false); }); }
   render(); }
+// the question before "Send again": "" = the cells are empty or already hold these values, in the same block
+async function parkAsk(it) {
+  const other = it.st && G_.start && it.st !== isoOf(G_.start), d = it.data.filter(w => w && w.range && Array.isArray(w.values)), say = v => v.map(c => String(c ?? "")).join(", ").replace(/(, )+$/, "") || "nothing";
+  let now = null; if (!G_.queue.length) try { now = await getRanges(d.map(w => w.range)); } catch (_) {}   // a waiting change can be for the same cells
+  const hit = []; if (now) d.forEach((w, k) => w.values.forEach((row, r) => { const has = ((now[k] || [])[r] || []); if ((row || []).some((c, n) => c != null && String(has[n] ?? "") !== "" && String(has[n]) !== String(c))) hit.push(`${w.range} holds ${say(has)}. The change writes ${say(row || [])}.`); }));
+  if (now && !hit.length && !other) return "";
+  return (other ? `This change was made when Week 1 started on ${fmtDate(parseDay(it.st))}. Week 1 now starts on ${fmtDate(G_.start)}, so ${parkCells(it)} can belong to another session. ` : "") + (now ? hit.slice(0, 3).join(" ") + (hit.length > 3 ? ` ${hit.length - 3} more rows change too.` : "") : `The app cannot check now what ${parkCells(it)} holds.`) + " Send the change and replace what these cells hold?";
+}
 // the steps of UPGRADES above layout number at; app.js runUpgrades() has sent the waiting changes and holds the new ones
 async function upSteps(at, stamp) {
   for (let v = at + 1; v <= LV(); v++) { const st = UPGRADES[v - LAYOUT_BASE - 1];

@@ -4569,7 +4569,7 @@ async function skipChange() {
       if (lastSave && lastSave.r === r) lastSave = null;
       const left = dayRows(w, d).some(loggedSets), want = left ? d : "", p = planFor(dateForIndex(i)), marks = queue.filter(q => dayMarkQ(q) === String(D0 + i)), first = marks[0] && marks[0].data[0].values[0][0];
       if (((p && p.week === w) || (p && p.code) !== d) && (left ? first === "" : dval(i, "G") === d && !markOther(w, d, dateForIndex(i)))) {   // the day mark follows the sets that are left
-        drop.push(...marks); if (marks.length) parkAdd({ ...parkOf(drop, it.sid, it.why), id: it.id }); const has = !marks.length ? dval(i, "G") : first ? "" : d;   // what the sheet holds now
+        drop.push(...marks); if (marks.length && !parkAdd({ ...parkOf(drop, it.sid, it.why), id: it.id })) alert("This phone's storage is full, so the day mark of this session was not kept."); const has = !marks.length ? dval(i, "G") : first ? "" : d;   // what the sheet holds now
         D.daily[i][6] = want; if (has !== want) queue.push({ data: [{ range: `Daily!G${D0 + i}`, values: [[want]] }], t: Date.now(), k: {}, id: qid() });
       }
       const at = [week, day]; [week, day] = [w, d]; unmarkSessionDone(); [week, day] = at;   // the session clock and Finish of that session

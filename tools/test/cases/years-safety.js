@@ -214,6 +214,22 @@ const tap = (h, sel) => h.page.evaluate(s => { const b = document.querySelector(
     check("R3 no page errors", !h.errs.length, h.errs.slice(0, 3));
     await h.browser.close(); }
 
+  { let S; const said = []; let yes = false;   // R8: "Send again" must not replace newer sets of the same row with no question
+    const h = await open({ token: true, hash: "#today", now: "2026-12-16T09:00:00", ls: { "gl.practiceAsked": 1 }, mut: D => { S = Y.fake(D); }, route: (page, ctx) => S.route(ctx) });
+    h.page.on("dialog", d => { said.push(d.message()); (yes ? d.accept() : d.dismiss()).catch(() => {}); });
+    await wait(h, 3000);
+    const old = ["40", "5", "1", "", "", "", "", "", "", "", ""], put = v => h.ev(`enqueue([{ range: "Log!H5:R5", values: [${JSON.stringify(v)}] }])`), row = () => (S.get("Log!H5:R5")[0] || []).map(String).join(",").replace(/,+$/, "");
+    await h.ev(`parkAdd(parkOf([{ data: [{ range: "Log!H5:R5", values: [${JSON.stringify(old)}] }], k: {} }], settings.sheetId, "refused"))`);
+    await put(["45", "10", "2", "11", "2", "12", "2", "", "", "", ""]); await wait(h, 1500);
+    await h.page.evaluate(() => { location.hash = "#me/app"; }); await wait(h, 800);
+    await tap(h, "[data-act=parksend]"); await wait(h, 1500);
+    check("R8 'Send again' over newer sets asks with both values; No keeps the newer sets and the parked change", said.length === 1 && /45, 10, 2, 11, 2, 12, 2/.test(said[0]) && /40, 5, 1/.test(said[0]) && row() === "45,10,2,11,2,12,2" && (await h.ev("parkedHere().length")) === 1, [said, row()]);
+    S.fail = () => "abort"; await tap(h, "[data-act=parksend]"); await wait(h, 1500);
+    check("R8 with no signal it asks too, and says that it cannot check", said.length === 2 && /cannot check now/.test(said[1]) && (await h.ev("parkedHere().length")) === 1, said[1]);
+    S.fail = null; yes = true; await tap(h, "[data-act=parksend]"); await wait(h, 2500);
+    check("R8 Yes sends the change", said.length === 3 && row() === "40,5,1" && (await h.ev("parkedHere().length")) === 0, [said.length, row()]);
+    await h.browser.close(); }
+
   { const { h, S } = await openU(1);   // R5: the app opens on an unchanged sheet (no settings read): the steps still run
     await h.page.evaluate(() => { const k = "__steps"; localStorage.setItem(k, "1"); });
     await h.ev(STEPS); await h.ev("sheetLayoutV = 1; refresh(false, true)"); await wait(h, 2500);
