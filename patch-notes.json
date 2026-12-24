@@ -1,4 +1,7 @@
 [
+  ["1.302.0", "2026-12-24", "The \"Window height check\" line is gone from the app settings on iPhone."],
+  ["1.301.0", "2026-12-24", "Under 18: the plan no longer asks for sets to failure, drop sets or partials."],
+  ["1.300.3", "2026-12-24", "A wrong year in one copy of your attendance record, such as 2016 instead of 2026, no longer wipes the record."],
   ["1.300.2", "2026-12-24", "Edit plan: a session you already did this week keeps its day, time and stars when you move its training day."],
   ["1.300.1", "2026-12-24", "The coach now follows the research books in Hybrid race week and in Sport, Calisthenics and Mobility plans."],
   ["1.300.0", "2026-12-24", "A voice note on a date outside your plan stays in the box and says why it is not saved."],
