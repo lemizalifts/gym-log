@@ -258,6 +258,7 @@ h1,h2,.brand{font-family:"Dela Gothic One","Barlow Condensed",sans-serif;font-we
 h1{font-size:28px;line-height:1.08;text-transform:uppercase}
 h2{font-size:21px;line-height:1.12}
 h3{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.08em;font-size:15px;color:var(--mut)}
+.top .wrap{padding-right:10px}
 /* header: bone paper with an orange tab and katakana tag */
 .top{border-bottom:2px solid var(--line);background:var(--bg)}
 .top::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--red)}
@@ -397,7 +398,6 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 .bump button{height:40px;padding:0 12px;border-radius:6px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:400 15px "Dela Gothic One",sans-serif;text-transform:uppercase;white-space:nowrap}
 /* ===== navigation 1.6 ===== */
 .top .tr{align-items:flex-start}
-.top .tr:not(:has(.sub)){align-items:center}
 .ttl{flex:1;min-width:0}
 .ttl h1{overflow-wrap:break-word;hyphens:none}
 .ttl .sub .focus{display:block;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -506,7 +506,7 @@ svg.heat text{font:700 11px "Space Mono",monospace;fill:var(--mut);letter-spacin
 .ready.r-high{border-color:var(--cyan,#19D3DA);background:color-mix(in srgb,var(--cyan,#19D3DA) 12%,var(--card))}
 .wvol{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .wvol span{position:relative;font:700 12px/1.2 "Space Mono",monospace;padding-bottom:6px}
-.wvol span b{display:block;font-size:11px;color:var(--mut);text-transform:uppercase}
+.wvol span b{display:block;font-size:10px;color:var(--mut);text-transform:uppercase}
 .wvol i{position:absolute;left:0;bottom:0;height:3px;background:var(--pink,#FF2E7E);border-radius:2px;transition:width .5s var(--ease)}
 /* ===== 1.8: strength score, equivalents, measurements, photos, voice, themes, plan edit ===== */
 .ssh{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
@@ -578,7 +578,7 @@ html[data-ts=xl] .cmprow{grid-template-columns:1fr 6px 1fr 24px}html[data-ts=xl]
 @media (max-width:374px){.cmprow{grid-template-columns:66px 1fr 6px 1fr 24px;gap:5px;font-size:12px}}
 .cmprow .tl{border-left:5px solid var(--tc);padding-left:4px;margin-left:-6px}
 .ch .btn{flex:none;height:42px;padding:0 14px;font-size:15px;white-space:nowrap}
-.calst{display:block;margin-top:4px;font:700 11px/1.3 "Space Mono",monospace;text-transform:uppercase;color:var(--mut)}.calst.warn{font:500 13px/1.4 Inter,sans-serif;text-transform:none;color:var(--ink)}.calst.ok{color:var(--grn)}
+.calst{display:block;margin-top:4px;font:700 11px/1.3 "Space Mono",monospace;text-transform:uppercase;color:var(--mut)}.calst.warn{color:var(--orange,#FF5A1F)}.calst.ok{color:var(--grn)}
 .calbtn{height:38px;font-size:15px;margin:-2px 0 6px}
 .plist button.btn{flex-direction:row;align-items:center;justify-content:center;text-align:center;height:auto;min-height:40px;padding:8px 12px;line-height:1.1;white-space:normal}
 .calrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin-top:8px;font-size:13px;color:var(--mut)}.calrow .btn{height:38px;font-size:15px}
@@ -1178,7 +1178,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .mlite>summary .sub{text-align:right;font-size:12px;min-width:0}
 .mlite[open]>summary{margin-bottom:6px}
 .mlite>.mrow{border:0;padding:0;margin:0}
-[data-cd] button small{display:block;font-size:11px;font-weight:400;opacity:.75}
+[data-cd] button small{display:block;font-size:10px;font-weight:400;opacity:.75}
 [data-cd=e] button{height:auto;min-height:40px;flex-direction:column;padding:4px 8px;line-height:1.15}
 .cditem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--line) 20%,transparent)}
 .cditem>span{display:flex;flex-direction:column;min-width:0}
@@ -1277,7 +1277,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .isslist{margin-top:10px;border-top:1px solid var(--line)}
 .issrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 .issrow b{margin-right:6px}.issrow .iconbtn{width:32px;height:32px;flex:none}
-.pq .sub{font-weight:400;font-size:12px}.pbq .pq{font-size:14px;font-weight:600}
+.pq .sub{font-weight:400;font-size:12px}
 .chips.issT~.pq,.issT~.pq,.f>.pq:first-of-type{font-size:14px;font-weight:600;margin:10px 0 6px}
 .vpick{margin:8px 0 4px;font-size:14px}.vpick summary{cursor:pointer;color:var(--mut)}.vpick summary b{color:var(--ink)}.vpick .chips{margin-top:6px;flex-wrap:wrap}.vpick .sub{margin:6px 0 0;font-size:12px}
 .set .n .vtag{display:block;font-size:9px;line-height:1.1;letter-spacing:.02em;text-transform:uppercase;color:var(--orange,#FF5A1F)}
@@ -1370,7 +1370,7 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .cl-g3{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-top:12px;align-items:end}
 .cl-seg{display:grid;grid-template-columns:repeat(var(--n,3),1fr);border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-top:6px}
 .cl-seg button{appearance:none;border:0;border-right:2px solid var(--ink);background:var(--card);color:var(--ink);min-height:46px;padding:6px 2px;font:600 13px/1.1 Inter,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.cl-seg button:last-child{border-right:0}.cl-seg button.on{background:var(--ink);color:var(--bg)}.cl-seg small{font-size:11px;font-weight:500;opacity:.8;margin-top:2px}
+.cl-seg button:last-child{border-right:0}.cl-seg button.on{background:var(--ink);color:var(--bg)}.cl-seg small{font-size:10px;font-weight:500;opacity:.7;margin-top:2px}
 .cl-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .cl-week{display:grid;grid-template-columns:repeat(7,1fr);border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-top:12px}
 .cl-week>div,.cl-week>button{border-right:1.5px solid var(--ink);padding:6px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;min-height:112px;justify-content:space-between}
@@ -1947,7 +1947,7 @@ td.n.up{color:var(--grn-t)}td.n.down{color:var(--red-t)}
 .dks{font:700 13px "Space Mono",monospace;text-transform:uppercase;color:color-mix(in srgb,var(--red,#FF5A1F) 60%,var(--ink))}   /* #275: plain orange was 2.8:1 on the card; 60% reaches 4.5:1 in every skin but arcade */
 html[data-skin=arcade] .dks{color:color-mix(in srgb,var(--red) 50%,var(--ink))}
 .dkn{position:absolute;top:14px;right:16px;font:800 28px "Barlow Condensed",sans-serif;color:var(--mut)}   /* #275: was 25% ink, under 4.5:1 */
-.dkc ol{margin:0;padding-left:22px;display:grid;gap:4px}.dkc li{font-size:15px}.dkc li span{color:var(--mut);font-size:13px;white-space:nowrap}
+.dkc ol{margin:0;padding-left:22px;display:grid;gap:4px}.dkc li{font-size:15px}.dkc li span{color:var(--mut);font-size:13px;margin-left:6px;white-space:nowrap}
 .dkx{all:unset;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:3px 0}.dkx:focus-visible{outline:2px solid var(--ink)}
 /* Kyle 20 Dec: each day card keeps its own height (no stretch to the longest day); extra exercises fold behind a button */
 .dkdeck{align-items:flex-start}.dkc{min-height:0}.dkc .dkmore{margin-top:-10px}.dkc ol[hidden]{display:none}.dkmorebtn{display:inline-flex;align-items:center;justify-self:start;font-size:14px;color:var(--mut);min-height:44px}
@@ -1978,7 +1978,7 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 .plfed b{display:block;font-size:14px}.plfed span{display:block;font-size:12px;color:var(--mut)}
 .plfed b::after{content:" ↗";color:var(--mut);font-weight:400}
 /* BS74R2 (Kyle 23:25): S1 day buttons above the cards + bottom move sheet */
-.dkpick{display:flex;gap:6px;overflow-x:auto;padding:2px max(4vw,14px,50vw - 320px) 10px;margin:0 calc(-1 * max(4vw,14px)) 2px;scrollbar-width:none}.dkpick::-webkit-scrollbar{display:none}
+.dkpick{display:flex;gap:6px;overflow-x:auto;padding:2px 16px 10px;margin:0 calc(-1 * max(4vw,14px)) 2px;scrollbar-width:none}.dkpick::-webkit-scrollbar{display:none}
 .dkpick button{all:unset;box-sizing:border-box;flex:0 0 auto;min-width:58px;text-align:center;padding:8px 6px;border:2px solid var(--ink);border-radius:12px;background:var(--card);box-shadow:3px 3px 0 var(--ink);font:800 15px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;cursor:pointer}
 .dkpick button small{display:block;font:500 11px/1.3 Inter,sans-serif;text-transform:none;color:var(--mut);margin-top:2px}
 .dkpick button.on{background:var(--red,#FF5A1F);color:var(--onred)}.dkpick button.on small{color:var(--onred)}.dkpick button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
@@ -2026,7 +2026,7 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 .rigoal>div{display:grid;grid-template-columns:90px 1fr auto;gap:10px;align-items:center;padding:5px 0;font-size:14px}.rigoal b{text-align:right}.rinb{font-size:13px;color:var(--mut)}
 .ribar{height:10px;background:var(--ri-c);border-radius:5px;overflow:hidden}.ribar i{display:block;height:100%;background:var(--red)}
 .rimeet{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;font-size:14px}
-.riblock{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}.riblock span{text-align:center;padding:10px 0;border:1.5px solid var(--line);border-radius:4px;font-size:13px}.riblock .done{background:var(--ri-a)}.riblock .now{border:2px solid var(--red);font-weight:600}
+.riblock{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}.riblock span{text-align:center;padding:10px 0;border:1.5px solid var(--line);border-radius:4px;font-size:13px}.riblock small{display:block;font-size:10px;color:var(--mut)}.riblock .done{background:var(--ri-a)}.riblock .now{border:2px solid var(--red);font-weight:600}
 .riprev{margin-top:12px;border-left:4px solid var(--red);padding:6px 10px;background:var(--ri-soft)}.riprev span{display:block;font-size:12px;color:var(--mut)}
 .rilist{list-style:none;margin:0;padding:0}.rilist button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:1fr auto;padding:9px 0;border-bottom:1px solid var(--line)}.rilist button:focus-visible{outline:2px solid var(--ink)}.rilist span{grid-column:1;font-size:13px;color:var(--mut)}.rilist i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-size:20px}
 /* weekly mission (Kyle 21 Dec, look G1): game tiles with a colour icon; the Today card uses the same parts */
@@ -2037,7 +2037,7 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 @media (max-width:340px){.rimsn{grid-template-columns:1fr}}
 .rvfocus{display:flex;gap:12px;align-items:center;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}.rvfocus i{width:48px;height:48px;border-radius:10px}.rvfocus span{display:block;font:700 11px "Space Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .rvfocus b{display:block;font:400 22px/1.05 "Dela Gothic One",sans-serif;text-transform:uppercase;overflow-wrap:anywhere}.rvfocus small,.riprev small{display:block;font-size:13px;color:var(--mut);margin-top:3px}
-.ritab :is(th,td):first-child{padding-left:0}.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:nowrap}.ritab td:nth-child(1),.ritab td:nth-child(4){overflow-wrap:anywhere}@media (max-width:360px){.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:normal}}
+.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:nowrap}.ritab td:nth-child(1),.ritab td:nth-child(4){overflow-wrap:anywhere}@media (max-width:360px){.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:normal}}
 html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:not(.dsk) .ribody,html:not(.dsk) .rigauge svg{max-width:220px;margin:0 auto}
 
 /* Progress 2: records strip */
@@ -2045,8 +2045,8 @@ html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:no
 .recstrip .lab{display:flex;align-items:center;gap:4px;font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
 .recstrip .lab svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .recstrip .c{display:flex;flex-direction:column;flex:1;min-width:0;padding-left:8px;border-left:1.5px solid var(--line)}
-.recstrip .c em{font-style:normal;font-size:11px;line-height:1.2;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.recstrip .c b{font-size:14px;line-height:1.2;white-space:nowrap}.recstrip .c small{font-weight:400;font-size:11px;color:var(--mut)}
+.recstrip .c em{font-style:normal;font-size:10.5px;line-height:1.2;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recstrip .c b{font-size:14px;line-height:1.2;white-space:nowrap}.recstrip .c small{font-weight:400;font-size:10.5px;color:var(--mut)}
 .recstrip>i{font-style:normal;color:var(--mut)}
 /* small phones: names wrap to 2 lines instead of being cut, 2 records instead of 3, the Records label keeps only its icon */
 .recstrip .c em{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -2502,7 +2502,7 @@ svg.chart .mo-wband{fill:var(--red);fill-opacity:.14;transform-box:fill-box;tran
 @media (max-width:374px){
   .sglist{gap:6px}.sglist button{padding:7px 7px;gap:3px 4px}
   .sgn{font-size:13px;overflow-wrap:anywhere}.sgv{font-size:15px}
-  .sgt{font-size:10px;letter-spacing:-.02em;white-space:normal}
+  .sgt{font-size:8px;letter-spacing:-.02em;white-space:normal}
 }
 /* SP5 (Kyle 20 Dec): a sheet title wraps to a second line rather than cutting a name ("Swap Romanian deadlift") */
 .sheethead h2{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.15;overflow-wrap:anywhere;text-wrap:balance}
@@ -2539,7 +2539,7 @@ body:has(.timer.on:not(.away)) .fpill{bottom:calc(var(--tabh) + 90px)}
 .merow{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 14px;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
 .merow:first-child{border-top:0}
 .merow b{flex:1 1 auto;font-size:17px;font-weight:600}
-.merow span{flex:0 1 auto;color:var(--mut);font-size:14px;text-align:right;max-width:50%}
+.merow span{flex:0 1 auto;color:var(--mut);font-size:14px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50%}
 .merow i{font-style:normal;color:var(--mut);font-size:20px}
 .merow:focus-visible{outline:3px solid var(--orange,#FF5A1F);outline-offset:-3px}
 html.mepg details.msec>summary{display:none}
@@ -2574,7 +2574,7 @@ html :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #top .tr.trwrap{flex-wrap:wrap}#top .tr.trwrap>.ttl{flex:1 1 100%}
 /* Narrow screens: the 0 1 2 3 4+ buttons get their own line under the set when they would be under 24 px wide. */
 @media (max-width:300px){.set>.rir{grid-row:2;grid-column:1/-1;flex-wrap:wrap}.set>.rir button{min-width:30px}.set>.mo-gstc{grid-row:3}}
-@media (max-width:400px){html[data-ts=xl] #top .trwk .wkf{display:none}html[data-ts=xl] #top .trwk .wks{display:inline}html[data-ts=xl] #top .trwk{padding:8px;font-size:13px}html[data-ts=xl] #top .trrow{gap:6px}html[data-ts=xl] .set>.rir{grid-row:2;grid-column:1/-1;flex-wrap:wrap}html[data-ts=xl] .set>.rir button{min-width:30px}html[data-ts=xl] .set>.mo-gstc{grid-row:3}}
+@media (max-width:400px){html[data-ts=xl] .set>.rir{grid-row:2;grid-column:1/-1;flex-wrap:wrap}html[data-ts=xl] .set>.rir button{min-width:30px}html[data-ts=xl] .set>.mo-gstc{grid-row:3}}
 @media (max-width:340px){html[data-ts=l] .set>.rir{grid-row:2;grid-column:1/-1;flex-wrap:wrap}html[data-ts=l] .set>.rir button{min-width:30px}html[data-ts=l] .set>.mo-gstc{grid-row:3}}
 .tscroll{overflow-x:auto;max-width:100%}
 /* Pinch zoom is on, so iOS zooms into a box under 16 px when it gets focus and stays zoomed: boxes on touch screens are 16 px. */
@@ -2637,7 +2637,7 @@ html:not([data-skin],[data-cv]) .cvprev i:nth-child(2){color:#121212}
 .tc .lbx summary,.tc .coach .evchip{position:relative;z-index:1}
 /* 44 px taps for two close lines: "Load" reaches up into the gap, the equipment line reaches down over the column names */
 html:not(.dsk) .tc .lbx .ldlbl{padding-top:27px;margin-top:-27px}html:not(.dsk) .tc .lbx .eqset:not([open])>summary::before{content:"";position:absolute;inset:0 0 -25px}
-html:not(.dsk) .tc .tl summary{min-height:44px;padding:13px 0}html:not(.dsk) .tc .tl .mach{min-height:44px}.tc .heldtag{pointer-events:none}
+html:not(.dsk) .tc .tl summary{min-height:44px}html:not(.dsk) .tc .tl .mach{min-height:44px}.tc .heldtag{pointer-events:none}
 .tc .lbx:has(.eqbox[open]){flex-basis:100%}
 .tc .sh{padding-top:0}
 .tc .tools{margin:12px 0 4px;padding-top:6px;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent)}

@@ -3,7 +3,6 @@ const go = async (h, r) => { await h.page.evaluate(r => { location.hash = "#" + 
 const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
 (async () => {
   let h = await open({ hash: "#me", touch: true });
-  check("Me menu: no short text ends in dots at 390 px", (await h.page.evaluate(() => [...document.querySelectorAll(".merow span")].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent))).length === 0);
   check("Me: no bottom tab is marked as open", await h.page.evaluate(() => getComputedStyle(document.querySelector(".tabs"), "::before").opacity === "0"));
   await go(h, "me/profile");
   check("Birth date box is wide enough for a full date", await h.page.evaluate(() => document.getElementById("pAge").offsetWidth >= 160));

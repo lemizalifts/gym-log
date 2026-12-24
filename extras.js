@@ -393,7 +393,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
       (X().tagsOn ? `<div class="f wide" data-k="tags own custom"><label>Your tags<span class="u">Up to 8. Training words only.</span></label><ul class="exlist">${t.map((w, i) => `<li><span>${esc(w)}</span><button type="button" class="linkbtn" data-xa="tagdel" data-v="${i}" aria-label="Remove tag ${esc(w)}">Remove</button></li>`).join("")}</ul>${t.length < 8 ? `<div class="exform"><input type="text" class="txt" id="exTagN" maxlength="20" placeholder="e.g. late coffee" aria-label="New tag"><button type="button" class="btn alt" data-xa="tagadd">Add</button></div>` : ""}<p class="sub" id="exTagMsg" role="status"></p></div>` : ""));
     const ts = X().tagsOn && t.length ? tagStats() : [];
     const odds = oddRows();
-    h += meSec("logq", "Ask, passport, dates", `
+    h += meSec("logq", "Ask your log, gym passport, dates", `
       <div class="exbox" data-k="ask your log question search when did i last best heaviest how many"><h3>Ask your log</h3><p class="sub">Ask in plain words, like “when did I last bench 100?”, “best squat”, “how many sessions this month?”. Answered on this phone from your log.</p>
         <form class="exask" data-xa="askf"><input type="text" class="txt" id="exAskQ" maxlength="80" placeholder="When did I last bench 100?" aria-label="Your question" enterkeyhint="search"><button type="submit" class="btn alt">Ask</button></form><div class="exans" id="exAskA" role="status" hidden></div></div>
       <div class="exbox" data-k="event countdown date holiday meet race wedding weeks left"><h3>Dates to count down to</h3><p class="sub">The next one shows on Plan with the days and weeks left.</p>${evRows()}</div>
