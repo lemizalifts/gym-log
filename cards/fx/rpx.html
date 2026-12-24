@@ -7,6 +7,7 @@ html,body{margin:0;background:transparent;overflow:hidden}
 #fin{position:absolute;opacity:0;pointer-events:none}
 </style></head><body>
 <div id="wrap" style="position:relative"><canvas id="c" width="768" height="1152"></canvas><img id="fin" alt=""></div>
+<script src="pics.js"></script>
 <script>
 {
 // Own code. Rest-pause ("Stop time") x10 variations, Card Lab CL112. Built on the CL66 relief engine (stop.html).
@@ -71,7 +72,7 @@ const cl=k=>Math.min(1,Math.max(0,k)),ease=k=>1-Math.pow(1-cl(k),3),eio=k=>{k=cl
 const NT=P.nt, TK0=0.9, TT=[];{let t=TK0,d=0.12*12/NT,f=Math.pow(2.6,1/NT);for(let i=0;i<NT;i++){TT.push(t);t+=d;d*=f;}}
 const STOP=TT[P.rw?NT-2:NT-1]+0.25, TL=P.tl??0.5, MVAT=P.mv?(P.pop?0.12:0.5)+5*(P.gi||0.6)+P.mv*P.shk:0, TP=P.mv?(MVAT-TL)/5:0.6, HOLD=STOP+(P.mv?MVAT:P.hold5?TL+5*TP:1.1), MV0=HOLD, MV1=MV0+(P.mvd??(P.rw?2.0:1.4)), SPIN0=MV1, SPIN1=SPIN0+(P.rw?0:0.5), DOME0=SPIN1-0.1, BADGE=SPIN1+0.25, LOOP=BADGE+2.3;
 const CX=192, CY=200, R0=P.draw?98:112, WX0=29,WX1=354,WY0=76,WY1=331;
-let base=null,GR; const img=new Image(); img.src=Q.get('a')||'card_pw.webp';
+let base=null,GR; const img=new Image(); img.src=cardPic(Q.get('a'),'card_pu.webp');
 const FF=new FontFace('Run','url(font/NotoSansRunic-Regular.ttf)');document.fonts.add(FF);const FL=FF.load().catch(()=>0);
 img.onload=async()=>{await FL;const o=document.createElement('canvas');o.width=W2;o.height=H2;const x=o.getContext('2d');x.drawImage(img,0,0,W2,H2);base=x.getImageData(0,0,W2,H2).data;
   GR=new Uint8ClampedArray(W2*H2);for(let i=0,j=0;i<W2*H2;i++,j+=4)GR[i]=0.3*base[j]+0.59*base[j+1]+0.11*base[j+2];start();};

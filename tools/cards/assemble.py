@@ -109,6 +109,7 @@ for n in sorted(need):
     d = os.path.join(APP, n); os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copy(s, d); copied += 1
 for n in ['flood9.html', 'card_fin_LP.webp', 'binder.html'] + ['bnd/' + f for f in sorted(os.listdir(FX2 + '/bnd'))]:
     d = os.path.join(APP, 'fx', n); os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copy(os.path.join(FX2, n), d); copied += 1
+import fxpics; fxpics.limit(APP)   # the effect pages open only the card pictures in cards/fx
 # liked arts, by art code
 for c, f in arts.items():
     src = f and os.path.join(LAB, 'img', f + '.webp')

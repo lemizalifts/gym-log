@@ -6,6 +6,7 @@ html,body{margin:0;height:100%;background:#0d0f0e;overflow:hidden}
 #fin{position:absolute;opacity:0;pointer-events:none;transform-origin:50% 50%}
 </style></head><body>
 <canvas id="c"></canvas><img id="fin" alt="">
+<script src="pics.js"></script>
 <script>
 {
 // Own code. Deep end (Lengthened partials), Card Lab CL175 (Kyle 20 Dec 21:42 + 21:43: photoreal water, but in our card art theme).
@@ -279,6 +280,6 @@ function init(){PF=prog(FS_FLUX);PD=prog(FS_DEPTH);PR=prog(FS_DRAW);
   if(RM||MANUAL){const tt=RM?LOOP-0.5:T0;advance(tt);render(tt);document.body.dataset.ready='1';return;}
   let t00=performance.now()-T0*1000,loopN=-1;
   loopN=0;const SA=T_D0-0.3,SB=T_D1,SL=0.25,warp=x=>x<SA?x:x<SA+(SB-SA)/SL?SA+(x-SA)*SL:SB+(x-SA-(SB-SA)/SL);const SA2=T_D1-0.3,SB2=T_D1+2.2,warp2=x=>{const sl=RISE.slow;if(!sl||x<SA2)return x;const end=SA2+(SB2-SA2)/sl;return x<end?SA2+(x-SA2)*sl:SB2+(x-end);};const tick=now=>{const rt=(now-t00)/1000,tt=Math.min(LOOP,D===2?warp(rt):warp2(rt));advance(tt);render(tt);if(tt<LOOP)requestAnimationFrame(tick);};requestAnimationFrame(tick);}
-const img=new Image();img.src=Q.get('a')||'card_fin_LP.webp';img.onload=()=>{try{init();}catch(e){document.body.dataset.err=e.message;console.error(e);}};
+const img=new Image();img.src=cardPic(Q.get('a'),'card_fin_LP.webp');img.onload=()=>{try{init();}catch(e){document.body.dataset.err=e.message;console.error(e);}};
 }
 </script></body></html>

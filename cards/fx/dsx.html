@@ -7,6 +7,7 @@ html,body{margin:0;background:transparent;overflow:hidden}
 #fin{position:absolute;opacity:0;pointer-events:none}
 </style></head><body>
 <div id="wrap"><canvas id="c" width="768" height="1152"></canvas><img id="fin" alt=""></div>
+<script src="pics.js"></script>
 <script>
 {
 // Own code. Drop set (Avalanche) modifier effect, 10 variations (?v=1..10). Card Lab CL94.
@@ -114,7 +115,7 @@ function crackRad(t){ // how far the crack has run
   if(CK.stages){let r=-1;CK.stages.forEach((ts,i)=>{if(t>=ts)r=Math.max(r,CK.R*[.14,.38,.68,1.05][i]*ease((t-ts)/0.14))});return r}
   if(CK.creak){const a=CK.R*0.72*ease((t-CK.t)/0.12),b=CK.R*1.05*ease((t-CK.t-0.38)/0.22);return Math.max(a,b)}
   const dur=CK.slow||0.16;return CK.R*1.05*(CK.slow?eio((t-CK.t)/dur):ease((t-CK.t)/dur));}
-let base=null;const img=new Image();img.src=Q.get('a')||'card_DS.webp';
+let base=null;const img=new Image();img.src=cardPic(Q.get('a'),'card_DS.webp');
 img.onload=()=>{const o=document.createElement('canvas');o.width=W2;o.height=H2;const x=o.getContext('2d');x.drawImage(img,0,0,W2,H2);base=x.getImageData(0,0,W2,H2).data;start();};
 const out=g.createImageData(W2,H2),od=out.data;
 function draw(t){

@@ -1,0 +1,14 @@
+/* Made by tools/cards/split.js from cards/cards.css */
+@font-face { font-family: "Card Inter"; font-weight: 500; src: url("../../fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Card Inter"; font-weight: 600; src: url("../../fonts/inter-latin-600-normal.woff2") format("woff2"); }
+.gcard.p-CL208{--bg: #121212; --card: #1B1A18; --ink: #F4F1EA; --line: #3A3833; --red: #FF5A1F;}
+.gcard.p-CL208 *{box-sizing: border-box;}
+.gcard.p-CL208{margin: 0px; background: var(--bg); color: var(--ink); font: 500 15px / 1.5 "Card Inter", system-ui, sans-serif;}
+.gcard.p-CL208 .it{border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); padding: 16px; margin: 0px 0px 18px;}
+.gcard.p-CL208 .wv{position: relative; aspect-ratio: 512 / 704; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; padding: 7% 6% 4%; gap: 2.2%; color: var(--dk); font-family: system-ui; container-type: inline-size;}
+@media (prefers-reduced-motion: reduce){.gcard.p-CL208 *,.gcard.p-CL208 ::before,.gcard.p-CL208 ::after{animation: auto ease 0s 1 normal none running none !important; transition: none !important;}}
+.gcard.p-CL208 .wv{overflow: visible;}
+.gcard.p-CL208,.gcard.p-CL208{overflow-x: hidden;}
+.gcard.p-CL208 section.it{overflow-x: clip;}
+.gcard.p-CL208 .wv.fin136{padding: 0px; gap: 0px; overflow: visible; background: var(--dk); display: flex; flex-direction: column; container-type: inline-size; --rw: 4.4cqw; --fin136ir: calc(18px - var(--rw));}
+.gcard.p-CL208 .it,.gcard.p-CL208 .wvc{background: none !important; border: 0px !important; box-shadow: none !important; padding: 0px !important; margin: 0px !important; border-radius: 0px !important; min-height: 0px !important;}

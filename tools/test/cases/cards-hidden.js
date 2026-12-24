@@ -4,14 +4,14 @@
 const { chromium } = require("../no-net.js"); const fs = require("fs"), path = require("path");
 const { check } = require("../lib.js");
 const REPO = path.resolve(__dirname, "..", "..", ".."), C = path.join(REPO, "cards");
-const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg" };
+const TYPES = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".woff2": "font/woff2" };
 const SAMPLE = { name: "IRON WILL", session: "Push A", date: "21 Dec 2026", serial: "IR-26-0001", level: 3, block: 2, week: 3, weeks: 6, mods: ["BFR", "RP"],
   moves: [{ name: "Top lift", value: "Bench 102.5 kg × 4" }, { name: "Long haul", value: "Bench, 4 × 6 paused" }, { name: "Finisher", value: "Flyes, 3 sets, +9 reps" }],
   nums: [{ label: "Top", value: "102.5 kg" }, { label: "Hard sets", value: "13" }, { label: "Work", value: "10.4 t" }, { label: "Recover", value: "48 h" }, { label: "Charge", value: "+9" }] };
 const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron: "IR218", body: "BO04" };
 (async () => {
   // 1. hidden: the app does not load the card files
-  for (const f of ["index.html", "sw.js", "app.js"]) check(`${f} does not load cards/`, !/cards\/(card\.js|cards\.css|pieces\.json)/.test(fs.readFileSync(path.join(REPO, f), "utf8")));
+  for (const f of ["index.html", "sw.js", "app.js"]) check(`${f} does not load cards/`, !/cards\/(card\.js|cards\.css|pieces\.json|p\/)/.test(fs.readFileSync(path.join(REPO, f), "utf8")));
   check("the Deploy step leaves cards/ out of the live site", /notes-next\/\|cards\/\)/.test(fs.readFileSync(path.join(REPO, ".github/workflows/deploy.yml"), "utf8")));
   check("the Rollback step leaves cards/ out of the live site too", /notes-next\/\|cards\/\)/.test(fs.readFileSync(path.join(REPO, ".github/workflows/rollback.yml"), "utf8")));
   check("a merge that only changes cards/ does not stamp a new app version", /grep -vE '\^\(tools\/\|\\\.github\/\|cards\/\|/.test(fs.readFileSync(path.join(REPO, ".github/workflows/deploy.yml"), "utf8")));
@@ -53,44 +53,73 @@ const ARTS = { power: "PW98", pump: "PU02", grind: "GR197", engine: "EN45", iron
   const sels = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?:^|})\s*([^{}@][^{}]*)\{/g)].map(m => m[1].trim()).filter(s => !/^(from|to|\d+%)/.test(s) && !/^@/.test(s));
   const loose = sels.flatMap(s => s.split(/,(?![^(]*\))/)).map(s => s.trim()).filter(s => s && !s.startsWith(".gcard"));
   check("cards.css rules are all scoped under .gcard", !loose.length, loose.slice(0, 5));
+  // 3b. the small files a phone loads: made from pieces.json and cards.css as they are now, and each one reaches only its own cards
+  const P = path.join(C, "p"), look = fs.readdirSync(P).filter(f => f.endsWith(".css")).map(f => f.slice(0, -4));
+  check("cards/p is up to date (if not: node tools/cards/split.js)", fs.readFileSync(path.join(P, "made-from.txt"), "utf8") === require("../../cards/split.js").madeFrom());
+  check("one look for the base card, each misprint and each wear", JSON.stringify(look.slice().sort()) === JSON.stringify(["CL165", ...codes("misprint"), ...codes("wear")].sort()), look);
+  const stray = look.flatMap(c => [...fs.readFileSync(path.join(P, c + ".css"), "utf8").matchAll(/\.gcard(\.p-CL\d+)?(?![\w-])/g)].filter(m => m[1] !== ".p-" + c).map(() => c));
+  check("the styles of one look cannot reach another look", !stray.length, stray.slice(0, 5));
   // 4. render with real card data in a browser
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 390, height: 844 } }), errs = [];
   page.on("pageerror", e => errs.push(String(e)));
-  const bad = [];
+  const bad = [], got = [];
   page.on("response", r => { if (r.status() >= 400) bad.push(r.url()); });
   await page.route("**/*", route => {
     const u = new URL(route.request().url());
-    if (u.hostname !== "gn.test") return route.abort();
-    if (u.pathname === "/t.html") return route.fulfill({ status: 200, contentType: "text/html", body: '<!doctype html><link rel="stylesheet" href="cards/cards.css"><script src="cards/card.js"></script><body style="margin:0;background:#111"><div id="out" style="width:320px"></div>' });
+    if (u.hostname !== "gn.test") return route.abort(); got.push(u.pathname.slice(1));
+    if (u.pathname === "/t.html") return route.fulfill({ status: 200, contentType: "text/html", body: '<!doctype html><link rel="stylesheet" href="app.css"><script src="cards/card.js"></script><body style="margin:0;background:#111"><div id="out" style="width:320px"></div>' });
     const f = path.join(REPO, decodeURIComponent(u.pathname));
     if (!f.startsWith(REPO) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: "" });
     route.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) });
   });
   await page.goto("http://gn.test/t.html");
-  const r = await page.evaluate(async ([S, ARTS]) => {
-    await GymCards.load(); const out = document.getElementById("out"), res = [];
-    const misprints = [...new Set(GymCards.list("misprint").map(p => p.code))], wears = [...new Set(GymCards.list("wear").map(p => p.code))];
+  const r = await page.evaluate(async ([S, ARTS, PC]) => {
+    const out = document.getElementById("out"), res = [];
+    const list = k => PC.filter(p => p.kind === k), misprints = [...new Set(list("misprint").map(p => p.code))], wears = [...new Set(list("wear").map(p => p.code))];
+    let early = ""; try { GymCards.render("iron", S); } catch (e) { early = e.message; } await GymCards.load(); const first = performance.getEntriesByType("resource").map(e => e.name).filter(n => /cards\/(p\/|pieces|cards\.css)/.test(n)).map(n => n.split("/").pop()).sort();
+    await Promise.all([...misprints.map(m => GymCards.load({ misprint: m })), ...wears.map(w => GymCards.load({ wear: w }))]); const wrong = await GymCards.load({ wear: "../card" }).then(() => "loaded", () => "refused");
     for (const t of GymCards.TYPES) {
       const d = Object.assign({}, S, { art: ARTS[t] });
       for (const o of [{}, { rarity: 5 }, ...misprints.map(m => ({ misprint: m, doodle: "alien" })), ...wears.map(w => ({ wear: w }))]) {
-        const h = GymCards.render(t, d, o), pc = o.misprint || o.wear, fixed = !!pc && GymCards.list().some(p => p.code === pc && p.type === t && p.fixedText); res.push({ t, o, fixed, empty: !h, marks: /\{\{|§/.test(h), name: h.includes("IRON WILL"), bench: h.includes("Bench 102.5 kg"), gold: /fin136rg/.test(h) });
+        const h = GymCards.render(t, d, o), pc = o.misprint || o.wear, fixed = !!pc && PC.some(p => p.code === pc && p.type === t && p.fixedText); res.push({ t, o, fixed, empty: !h, marks: /\{\{|§/.test(h), name: h.includes("IRON WILL"), bench: h.includes("Bench 102.5 kg"), gold: /fin136rg/.test(h) });
       }
     }
     out.innerHTML = GymCards.render("iron", Object.assign({}, S, { art: "IR218" })) + GymCards.render("power", Object.assign({}, S, { art: "PW98" }), { wear: "CL213" })
-      + GymCards.render("body", Object.assign({}, S, { art: "BO142" }), { misprint: "CL246", doodle: "alien" }) + GymCards.render("grind", Object.assign({}, S, { art: "GR197" }), { wear: "CL244" });
+      + GymCards.render("body", Object.assign({}, S, { art: "BO142" }), { misprint: "CL246", doodle: "alien" }) + GymCards.render("grind", Object.assign({}, S, { art: "GR197" }), { wear: "CL244" }) + GymCards.render("body", Object.assign({}, S, { art: "BO04" }), { wear: "CL169" });
     await new Promise(r => setTimeout(r, 800));
     const card = out.querySelector(".gcard .fin136").getBoundingClientRect(), imgs = [...out.querySelectorAll("img")];
-    return { res, ratio: card.height / card.width, broken: imgs.filter(i => !i.complete || !i.naturalWidth).map(i => i.getAttribute("src")),
+    const ticks = [...out.querySelector(".gcard .fin136bw").querySelectorAll("i")].map(i => getComputedStyle(i).backgroundColor), mask = getComputedStyle(out.querySelector(".wr167burn .wr167m")).maskImage;
+    return { res, early, first, wrong, ticks, mask, ratio: card.height / card.width, broken: imgs.filter(i => !i.complete || !i.naturalWidth).map(i => i.getAttribute("src")),
       text: out.innerText, defs: !!document.getElementById("gcard-defs"), fx: GymCards.effect("Rest-pause"),
       odd: GymCards.render("power", Object.assign({}, S, { art: "PW98", block: '"><img src=x onerror=alert(1)>', week: "<svg/onload=1>", weeks: 1e9, level: "abc" })),
       dood: ["pirate", "alien", "pencil", "constructor"].map(w => GymCards.render("body", Object.assign({}, S, { art: "BO142" }), { misprint: "CL246", doodle: w })),
       penNone: GymCards.render("body", Object.assign({}, S, { art: "BO10" }), { misprint: "CL200" }),
       penOther: GymCards.render("iron", Object.assign({}, S, { art: "PW98" }), { misprint: "CL200" }) };
-  }, [SAMPLE, ARTS]);
+  }, [SAMPLE, ARTS, D.pieces.map(({ code, kind, type, fixedText }) => ({ code, kind, type, fixedText }))]);
+  await page.waitForTimeout(300);
+  const fxOf = await page.evaluate(() => Object.fromEntries(["Rest-pause", "Superset", "Drop set", "Deep end"].map(n => [n, GymCards.effect(n)])));
   check("every piece renders on all six types", !r.res.some(x => x.empty), r.res.filter(x => x.empty).slice(0, 3));
   check("no {{ }} marks left after filling", !r.res.some(x => x.marks), r.res.filter(x => x.marks).slice(0, 3));
   check("the base card and the wears show the session's own text (Raindrops is a finished picture for now)", r.res.filter(x => !x.o.misprint && !x.fixed).every(x => x.name && x.bench));
   check("misprints show the session's text (Pied type scrambles it on purpose)", r.res.filter(x => x.o.misprint && !x.fixed).every(x => x.name && x.bench), r.res.filter(x => x.o.misprint && !x.fixed && !(x.name && x.bench)).map(x => x.o.misprint).slice(0, 4));
+  check("a plain card loads its own two files only, and asks for them first", JSON.stringify(r.first) === '["CL165.css","CL165.json"]' && /load/.test(r.early) && r.wrong === "refused", [r.first, r.early, r.wrong]);
+  check("the full lists are never loaded", !got.some(f => /pieces\.json|cards\.css/.test(f)), got.filter(f => /pieces\.json|cards\.css/.test(f)));
+  check("the week ticks show the weeks done", r.ticks.length === 6 && r.ticks[0] !== r.ticks[5], r.ticks);
+  check("the burned edge finds its mask, so the card is not blank", got.includes("cards/img/wr167_burn_body_m.png") && !bad.length, [r.mask, bad]);
+  // what a phone loads for one card, on top of the app's own files: files as they are, text as sent (zipped)
+  const zip = f => { const d = fs.readFileSync(path.join(REPO, f)); return /\.(js|css|json)$/.test(f) ? require("zlib").gzipSync(d).length : d.length; }, sizes = [];
+  for (const [c, o] of [["CL165"], ...codes("misprint").map(c => [c, "misprint"]), ...codes("wear").map(c => [c, "wear"])]) { const q = await browser.newPage(); let n = 0; await q.route("**/*", route => { const f = new URL(route.request().url()).pathname.slice(1); if (f === "t.html") return route.fulfill({ contentType: "text/html", body: '<!doctype html><script src="cards/card.js"></script><body><div id="out" style="width:320px"></div>' });
+      if (!fs.existsSync(path.join(REPO, f))) return route.fulfill({ status: 404, body: "" }); if (!f.startsWith("fonts/")) n += zip(f); route.fulfill({ contentType: TYPES[path.extname(f)], body: fs.readFileSync(path.join(REPO, f)) }); });
+    await q.goto("http://gn.test/t.html"); await q.evaluate(async ([S, o]) => { await GymCards.load(o); document.getElementById("out").innerHTML = GymCards.render("iron", Object.assign({}, S, { art: "IR218" }), o); await Promise.all([...document.images].map(i => i.decode().catch(() => 0))); }, [SAMPLE, c === "CL165" ? {} : { [o]: c, doodle: "alien" }]); await q.waitForTimeout(100); sizes.push([c, Math.round(n / 1000)]); await q.close(); }
+  check("a plain card is at most 110 KB, any card at most 450 KB", sizes[0][1] <= 110 && sizes.every(x => x[1] <= 450), sizes.map(x => x.join(" ")).join(", "));
+  // the effect pages: the picture in the address must be one of the card pictures
+  const pics = fs.readdirSync(path.join(C, "fx")).filter(f => /^card_\w+\.webp$/.test(f)), ownBad = [];
+  for (const [n, own] of [["dsx", "card_DS"], ["flood9", "card_fin_LP"], ["ghost3d", "card_fin_SS2"], ["rpx", "card_pu"], ["veins", "card_r1"]]) for (const a of ["https://evil.test/x.webp", "//evil.test/x.webp", "../../icon-192.png", "card_r2.webp"]) {
+    const q = await browser.newPage(), seen = []; await q.route("**/*", route => { const u = new URL(route.request().url()); seen.push(u.hostname === "gn.test" ? u.pathname.split("/").pop() : u.href); const f = path.join(REPO, u.pathname); u.hostname === "gn.test" && fs.existsSync(f) ? route.fulfill({ contentType: TYPES[path.extname(f)], body: fs.readFileSync(f) }) : route.abort(); });
+    await q.goto("http://gn.test/cards/fx/" + n + ".html?a=" + encodeURIComponent(a) + "&b=" + encodeURIComponent(a)); await q.waitForTimeout(150); await q.close();
+    const want = a === "card_r2.webp" ? a : own + ".webp"; if (!seen.includes(want) || seen.some(x => /evil|icon-192/.test(x)) || seen.filter(x => pics.includes(x)).length !== 1) ownBad.push(n + " " + a + ": " + seen.join(" ")); }
+  check("an effect page opens only a card picture, never one from another site or folder", !ownBad.length, ownBad.slice(0, 4));
+  check("the effects are the ones Kyle accepted", ["Rest-pause", "Superset", "Drop set", "Deep end"].every(n => { const m = D.pieces.find(p => p.kind === "effect" && p.name === n).html.match(/src="([^"]+)"/)[1].replace(/&amp;/g, "&"); return m === fxOf[n] && fs.existsSync(path.join(REPO, m.split("?")[0])); }), fxOf);
   check("rarity 5 is the gold border", r.res.filter(x => x.o.rarity === 5).every(x => x.gold));
   check("the card is 2:3", Math.abs(r.ratio - 1.5) < 0.03, r.ratio);
   check("every image on the rendered cards loads", !r.broken.length && !bad.length, { broken: r.broken.slice(0, 3), bad: bad.slice(0, 3) });

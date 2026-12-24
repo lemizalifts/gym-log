@@ -1,8 +1,9 @@
 /* Card pieces in the app, hidden (Kyle 20 Dec 23:51: move every accepted card, misprint and wear into the app now so nothing
    gets lost; do not show them to users yet). Nothing in index.html loads this file.
-   cards/pieces.json holds every piece Kyle accepted in the Card Lab, made from the lab build, as HTML with {{x}} marks.
-   GymCards.render(type, data, opts) fills a piece with the data a card is locked with (CARD DATA rule: a card never changes
-   after it is made) and returns HTML that cards.css styles (all of it scoped under .gcard).
+   cards/pieces.json holds every piece Kyle accepted in the Card Lab, made from the lab build, as HTML with {{x}} marks. A phone
+   never loads it: tools/cards/split.js cuts it and cards.css into one small json and css file per look (cards/p/).
+   await GymCards.load(opts) loads the two files of one look. Then GymCards.render(type, data, opts) fills a piece with the data a
+   card is locked with (CARD DATA rule: a card never changes after it is made) and returns HTML, scoped under .gcard.p-<look>.
    data: { name, session, date, serial, level 1-5, block, week, weeks, mods: ["RP", ...], art: "PW98",
            moves: [{ name, value } x3], nums: [{ label, value } x5] }
    opts: { misprint: "CL140", lettering: "A"|"B" (pencil CL200), doodle: "pirate"|"alien"|"pencil" (Doodled CL246), wear: "CL167", rarity: 1-6 }
@@ -13,10 +14,19 @@
   const RAR = { 1: ["rp", "Paper"], 2: ["rt", "Tone line"], 3: ["rs", "Silver"], 4: ["rh", "Holo"], 5: ["rg", "Gold"], 6: ["rb", "Black prism"] };
   const TYPES = ["power", "pump", "grind", "engine", "iron", "body"];
   const BASE = { power: "PW", pump: "PU", grind: "GR", engine: "EN", iron: "IR", body: "BO" };
-  let DATA = null, byId = null;
+  const FX = { "Drop set": "dsx.html?a=card_DS.webp&v=13&bx=334&by=361&bw=27", "Rest-pause": "rpx.html?a=card_pu.webp&v=33&bx=334&by=361&bw=27",
+    "Superset": "ghost3d.html?a=card_fin_SS2.webp&v=15&bx=342&by=369&bw=30", "Deep end": "flood9.html?a=card_fin_LP.webp&v=3&bx=342&by=367&bw=30" };
+  const LOOKS = {}, busy = {};   // look code -> its templates, filters and doodle places
+  const codeOf = o => (o && (o.misprint || o.wear)) || "CL165";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  function use(d) { DATA = d; byId = new Map(d.pieces.map(p => [p.id, p])); return d; }
-  async function load() { return DATA || use(await fetch("cards/pieces.json").then(r => r.json())); }
+  function use(code, d) { LOOKS[code] = Object.assign({ byId: new Map(d.pieces.map(p => [p.id, p])) }, d); }
+  const style = code => new Promise((ok, no) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "cards/p/" + code + ".css"; l.onload = ok; l.onerror = () => { l.remove(); no(new Error("cards: no styles for " + code)); }; document.head.append(l); });
+  // both files, once; after a failure the next call tries again
+  function load(opts) {
+    const code = codeOf(opts); if (!/^CL\d+$/.test(code)) return Promise.reject(new Error("cards: no such look")); if (LOOKS[code]) return Promise.resolve();
+    return busy[code] || (busy[code] = Promise.all([fetch("cards/p/" + code + ".json").then(r => { if (!r.ok) throw new Error("cards: no file for " + code); return r.json(); }), style(code)])
+      .then(([d]) => use(code, d)).finally(() => { delete busy[code]; }));
+  }
   // block and week mark: B3, one tick per week of the block (done = inked, this week = raised), W4
   function bw(b, w, n) {
     const num = (x, lo, hi, dflt) => Math.max(lo, Math.min(hi, Math.round(+x) || dflt));
@@ -31,7 +41,7 @@
   }
   // Doodled (CL246): wax scribbles placed for the face and body of this art. doodles[art][who] = [[image, left, top, width, height, turn], ...] in % of the card
   function doodle(art, who) {
-    const a = (DATA.doodles || {})[art] || {};
+    const a = (LOOKS.CL246.doodles || {})[art] || {};
     return '<div class="dd246" aria-hidden="true">' + (Object.hasOwn(a, who) ? a[who] : []).map(([n, x, y, w, h, r]) =>
       '<img alt="" src="cards/img/doodle/' + n + '.webp" style="left:' + x + "%;top:" + y + "%;width:" + w + "%;height:" + h + "%;transform:rotate(" + r + 'deg)">').join("") + "</div>";
   }
@@ -43,31 +53,31 @@
     return html.replace(/\{\{(\w+)\}\}/g, (_, k) => k === "bw" ? bw(d.block || 1, d.week || 1, d.weeks || 6) : k === "mods" ? mods(d.mods) : k === "doodle" ? doodle(d.art, opts.doodle) : esc(v[k]));
   }
   function piece(type, opts, d) {
-    const L = "ABCDEF"[TYPES.indexOf(type)], find = (code, key) => byId.get(code + "~" + key);
+    const L = "ABCDEF"[TYPES.indexOf(type)], S = LOOKS[codeOf(opts)], find = (code, key) => S.byId.get(code + "~" + key);
     if (opts.misprint === "CL200") {   // pencil: drawn per art; an art with no drawing (or another type's art) uses a drawing of this type
       const lt = opts.lettering === "B" ? "B" : "A", own = find("CL200", lt + d.art);
-      return own && own.type === type ? own : DATA.pieces.find(p => p.code === "CL200" && p.type === type && p.key[0] === lt);
+      return own && own.type === type ? own : S.pieces.find(p => p.type === type && p.key[0] === lt);
     }
     if (opts.misprint) return find(opts.misprint, L);
-    if (opts.wear) return find(opts.wear, L) || DATA.pieces.find(p => p.code === opts.wear && p.type === type);
+    if (opts.wear) return find(opts.wear, L) || S.pieces.find(p => p.type === type);
     return find("CL165", BASE[type]);
   }
-  // the SVG filters the pieces point at (ink, chalk, plates), added to the page once
-  function defs() {
-    if (typeof document === "undefined" || document.getElementById("gcard-defs")) return;
-    const s = document.createElement("div"); s.id = "gcard-defs"; s.setAttribute("aria-hidden", "true");
-    s.style.cssText = "position:absolute;width:0;height:0;overflow:hidden"; s.innerHTML = DATA.defs; document.body.appendChild(s);
+  // the SVG filters this look points at (ink, chalk, plates), each added to the page once
+  function defs(d) {
+    if (typeof document === "undefined") return; let s = document.getElementById("gcard-defs");
+    if (!s) { s = document.createElement("div"); s.id = "gcard-defs"; s.setAttribute("aria-hidden", "true"); s.style.cssText = "position:absolute;width:0;height:0;overflow:hidden"; document.body.appendChild(s); }
+    const add = Object.keys(d).filter(id => !document.getElementById(id)); if (add.length) s.insertAdjacentHTML("beforeend", '<svg width="0" height="0" style="position:absolute">' + add.map(id => d[id]).join("") + "</svg>");
   }
   function render(type, d, opts) {
-    opts = opts || {}; if (!DATA) throw new Error("GymCards.load() first");
+    opts = opts || {}; const code = codeOf(opts); if (!LOOKS[code]) throw new Error("GymCards.load(opts) first");
     const p = piece(type, opts, d); if (!p) return "";
-    let h = fill(p.html, d, opts);
+    // a mask picture kept in a style value (Burn) is looked up from the css file, not from the page: give it the full address
+    let h = fill(p.html.replace(/url\(cards\//g, "url(" + (typeof document === "undefined" ? "" : document.baseURI.replace(/[?#].*$/, "").replace(/[^/]*$/, "")) + "cards/"), d, opts);
     const r = RAR[opts.rarity]; if (r) h = h.replace(/\bfin136rp\b/, "fin136" + r[0]).replace('data-rarity="Paper"', 'data-rarity="' + r[1] + '"');
-    defs();
-    return '<div class="gcard" data-piece="' + p.id + '"><section class="it"><div class="wvc">' + h + "</div></section></div>";
+    defs(LOOKS[code].defs || {});
+    return '<div class="gcard p-' + code + '" data-piece="' + p.id + '"><section class="it"><div class="wvc">' + h + "</div></section></div>";
   }
   // effects play once when the card is revealed; each is its own page, shown in a frame
-  function effect(name) { const p = DATA.pieces.find(x => x.kind === "effect" && x.name === name), m = p && p.html.match(/src="(cards\/fx\/[^"]+)"/); return m ? m[1].replace(/&amp;/g, "&") : ""; }
-  const list = kind => DATA.pieces.filter(p => !kind || p.kind === kind).map(p => ({ id: p.id, code: p.code, kind: p.kind, name: p.name, type: p.type, fixedText: !!p.fixedText }));
-  (typeof window !== "undefined" ? window : globalThis).GymCards = { load, use, render, effect, list, TYPES };
+  const effect = name => Object.hasOwn(FX, name) ? "cards/fx/" + FX[name] : "";
+  (typeof window !== "undefined" ? window : globalThis).GymCards = { load, use, render, effect, TYPES };
 })();
