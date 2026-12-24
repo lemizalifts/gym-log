@@ -4,7 +4,7 @@
    its own names in G: constants and functions as they are, and app.js `let` values as getters (G.D, G.rows, G.plLift ...),
    so a value app.js changes later is read fresh. Write new Progress code here only if it uses no new app.js name,
    or add that name to progLoad in app.js. */
-window.GN_PROG_V = "1.311.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_PROG_V = "1.314.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PROG = G => {
 "use strict";
 const { plTop, BENCH_TNG, COMP_LV, bwKg, wAvg, DAYI, dayOff, wkDayNames, illDay, heldDay, offWhy, skipped, attGuard, attWd, attD0, attOwn, addD, dIndexOf, render, saveSettings, weekCodes, hiddenF, gyms, runOff, streaks, PAINLOC, PL_KEYS, PL_NAME, PL_STYLE, RV, RV_MF, baseStat, benchUnpaused, bodySVG, bwAt, calmMode, cardioPlan, coach, colIdx, compGem, compLadder, compPlace, dailyIndexFor, dateForIndex, dayMs, dayRows, deloadSug, dval, esc, fmtKg, goalMode, hasWearable, isDl, isPR, isoDay, liftTrend, loggedSets, ls, nice, nightH, num, plAtt, plCfg, plData, plDotsK, plEase, plFatigue, plForecast, plGlK, plGoal, plKg, plLoadFor, plMeet, plN25, plOdds, plPeak, plStyleK, plThisWk, plUp25, plWilksK, plWuLadder, platesFor, prevDone, r7Support, reviewGroups, riI0, rv, rvEndIdx, rvMission, rvMissionNow, rvCounts, rvOk, rvVolOk, rvShow, rvmIcon, settings, soreFields, stdF, tMean, tapWord, tapeRows, tgt, today0, u18, wUnit } = G;
@@ -121,11 +121,11 @@ function riCards(w) {
       <div><ul class="richk"><li class="${s1 ? "on" : ""}">Lifts down ${cut ? "5" : "2.5"}% or more: ${lifts.length} (2 needed)</li><li class="${s2 ? "on" : ""}">Low readiness or short sleep: ${sup} of 14 days (7 needed)</li><li class="${chk >= 10 ? "on" : ""}">Readiness check-ins: ${chk} of 14 days (10 needed)</li></ul>
       <p class="rif">${sug && sug.on ? `A deload is set for week ${sug.on}.` : sug ? `A deload is suggested for week ${sug.next}. Answer it in the Sunday review above.` : `No deload is suggested this week.`}${nxt && !(sug && (sug.on || sug.next) === nxt) ? ` Your next planned deload is week ${nxt}.` : ""}</p></div></div>`); });
   // RI8 goal progress
-  safe(8, () => { const P = plData(), M = plMeet(), cfg = plCfg(), sw = num(tgt("Start bodyweight")), bw = wAvg(Math.min(t0, i0 + 6)) ?? bwKg(rv(w, RV.bw)), list = [];
+  safe(8, () => { if (u18()) return ""; const P = plData(), M = plMeet(), cfg = plCfg(), sw = num(tgt("Start bodyweight")), bw = wAvg(Math.min(t0, i0 + 6)) ?? bwKg(rv(w, RV.bw)), list = [];
     if (bw != null && !calmMode()) list.push(`<div><span>Body weight</span><div class="rinb">${sw != null ? `Start ${fmtKg(sw)} kg · ${riSign(bw - sw)} kg` : ""}</div><b>${fmtKg(bw)} kg</b></div>`);
     for (const k of PL_KEYS) { const o = P[k]; if (!o) continue; const g = plGoal(o), p = Math.min(1, o.e1 / g); list.push(`<div><span>${PL_NAME[k]}</span><div class="ribar"><i style="width:${(p * 100).toFixed(1)}%"></i></div><b>${plKg(o.e1)} of ${plKg(g)} kg</b></div>`); }
     if (!list.length && !M) return "";
-    return riCard(8, "Goal progress", P.squat || P.bench || P.deadlift ? "Estimated max against your goal for each lift." : "", `<div class="rigoal">${list.join("")}</div>${M ? `<div class="rimeet"><b>${esc(cfg.name || "Your meet")}${cfg.fed ? " · " + esc(cfg.fed) : ""}</b><span>${M.date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · ${M.weeks} ${M.weeks === 1 ? "week" : "weeks"} left</span></div>` : u18() ? "" : `<p class="rif"><a href="#progress/pl">Add a meet in SBD</a></p>`}`); });
+    return riCard(8, "Goal progress", P.squat || P.bench || P.deadlift ? "Estimated max against your goal for each lift." : "", `<div class="rigoal">${list.join("")}</div>${M ? `<div class="rimeet"><b>${esc(cfg.name || "Your meet")}${cfg.fed ? " · " + esc(cfg.fed) : ""}</b><span>${M.date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · ${M.weeks} ${M.weeks === 1 ? "week" : "weeks"} left</span></div>` : `<p class="rif"><a href="#progress/pl">Add a meet in SBD</a></p>`}`); });
   // RI9 block progress
   safe(9, () => { const N = Math.max(0, ...G.rows.map(x => x.week).filter(v => v >= 1)); if (!N) return ""; const left = N - w, dls = [...Array(N)].map((_, k) => k + 1).filter(v => v > w && isDl(v));
     return riCard(9, "Block progress", `Week ${w} of ${N}.`, `<div class="riblock" style="--n:${N}">${(bw => [...Array(N)].map((_, k) => { const v = k + 1; return `<span class="${v < w ? "done" : v === w ? "now" : ""}${isDl(v) ? " dl" : ""}${v === bw ? " mo-best" : ""}">${v === bw ? MO_CROWN : ""}W${v}${isDl(v) ? "<small>deload</small>" : ""}</span>`; }).join(""))(moBestWk(w))}</div><p class="rif">${moBestWk(w) ? `The crown marks week ${moBestWk(w)}, the week with the most hard sets so far. ` : ""}${left > 0 ? `${left} ${left === 1 ? "week" : "weeks"} left in this block.` : "This is the last week of the block."}${dls.length ? ` Week ${dls[0]} is a deload week.` : ""}</p>`); });
@@ -347,9 +347,9 @@ function plView() {
     <p class="hint">Taper 1 week, peaking up to 3, then strength and volume share the rest. The split and the "realistic" mark are our estimate, not research.</p></section>`;
   // trend and forecast
   const meetWk = nowWk + n, F = plForecast(o, meetWk, nowWk);
-  h += `<section class="card plx plfore"><h2>Forecast</h2>${plTrend(o, goal, nowWk, meetWk, F)}
-    ${F ? `<div class="pl3"><div><span class="sub">Max now</span><b class="num">${plKg(o.e1)}</b></div><div><span class="sub">${meet ? "Meet day" : "In " + n + " weeks"}</span><b class="num">${plKg(F.at)}</b></div><div class="dk"><span class="sub">Goal</span><b class="num">${plKg(goal)}</b></div></div>
-      <p class="sub plgap">${F.at >= goal ? `On this trend you have <b>${plKg(F.at - goal)} kg</b> in hand.` : `On this trend you land <b>${plKg(goal - F.at)} kg</b> short of your goal.`}</p>` : `<p class="sub">Three weeks with a logged ${PL_NAME[G.plLift].toLowerCase()} set of 10 reps or fewer draw the forecast.</p>`}
+  h += `<section class="card plx plfore"><h2>Forecast</h2>${plTrend(o, teen ? null : goal, nowWk, meetWk, F)}
+    ${F ? `<div class="pl3"${teen ? ' style="grid-template-columns:1fr 1fr"' : ""}><div><span class="sub">Max now</span><b class="num">${plKg(o.e1)}</b></div><div><span class="sub">${meet ? "Meet day" : "In " + n + " weeks"}</span><b class="num">${plKg(F.at)}</b></div>${teen ? "" : `<div class="dk"><span class="sub">Goal</span><b class="num">${plKg(goal)}</b></div>`}</div>
+      ${teen ? "" : `<p class="sub plgap">${F.at >= goal ? `On this trend you have <b>${plKg(F.at - goal)} kg</b> in hand.` : `On this trend you land <b>${plKg(goal - F.at)} kg</b> short of your goal.`}</p>`}` : `<p class="sub">Three weeks with a logged ${PL_NAME[G.plLift].toLowerCase()} set of 10 reps or fewer draw the forecast.</p>`}
     <p class="hint">Each dot is the best estimated max of a week. The dashed line carries the rate of your last 8 weeks forward, held to 0.5% a week at most, because early jumps do not last. Our estimate, not research.</p></section>`;
   // milestones: the next one, and the ladder that fills itself
   const nx = plNext(o);
@@ -395,11 +395,11 @@ function plView() {
 }
 function plTrend(o, goal, nowWk, meetWk, F) {
   const p = o.series.slice(-10); if (!p.length) return "";
-  const W = 340, H = 150, L = 34, R = 10, T = 12, B = 22, ys = p.map(q => q[1]).concat([goal], F ? [F.at] : []), y0 = Math.floor((Math.min(...ys) - 2) / 5) * 5, y1 = Math.ceil((Math.max(...ys) + 2) / 5) * 5, x0 = p[0][0], x1 = Math.max(meetWk, x0 + 1);
+  const W = 340, H = 150, L = 34, R = 10, T = 12, B = 22, ys = p.map(q => q[1]).concat(goal ? [goal] : [], F ? [F.at] : []), y0 = Math.floor((Math.min(...ys) - 2) / 5) * 5, y1 = Math.ceil((Math.max(...ys) + 2) / 5) * 5, x0 = p[0][0], x1 = Math.max(meetWk, x0 + 1);
   const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
-  let s = `<svg class="chart pltrend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${PL_NAME[o.key]} estimated max by week, with your goal of ${plKg(goal)} kg">`;
+  let s = `<svg class="chart pltrend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${PL_NAME[o.key]} estimated max by week${goal ? `, with your goal of ${plKg(goal)} kg` : ""}">`;
   for (let g = 0; g <= 2; g++) { const yv = y0 + (y1 - y0) * g / 2; s += `<line x1="${L}" x2="${W - R}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="var(--line)" opacity=".35"/><text x="${L - 4}" y="${Y(yv) + 4}" text-anchor="end">${Math.round(yv)}</text>`; }
-  s += `<line x1="${L}" x2="${W - R}" y1="${Y(goal)}" y2="${Y(goal)}" stroke="var(--pink,#FF2E7E)" stroke-width="2" stroke-dasharray="5 4"/><text x="${L + 4}" y="${Y(goal) - 4}" fill="var(--pink,#FF2E7E)">GOAL ${plKg(goal)}</text>`;
+  if (goal) s += `<line x1="${L}" x2="${W - R}" y1="${Y(goal)}" y2="${Y(goal)}" stroke="var(--pink,#FF2E7E)" stroke-width="2" stroke-dasharray="5 4"/><text x="${L + 4}" y="${Y(goal) - 4}" fill="var(--pink,#FF2E7E)">GOAL ${plKg(goal)}</text>`;
   if (F) s += `<line x1="${X(F.from[0])}" y1="${Y(F.from[1])}" x2="${X(meetWk)}" y2="${Y(F.at)}" stroke="var(--red)" stroke-width="2.5" stroke-dasharray="2 5" stroke-linecap="round"/><circle cx="${X(meetWk)}" cy="${Y(F.at)}" r="4" fill="none" stroke="var(--red)" stroke-width="2"/>`;
   if (p.length > 1) s += `<polyline fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" points="${p.map(q => X(q[0]) + "," + Y(q[1])).join(" ")}"/>`;
   s += p.map((q, i) => `<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="${i === p.length - 1 ? 4.5 : 3}" fill="${i === p.length - 1 ? "var(--red)" : "var(--card)"}" stroke="var(--ink)" stroke-width="2"/>`).join("");
@@ -552,6 +552,37 @@ function ovPhone(V, w) {
   if (R) keep(stLine(R, /goals: (.+ done)/.exec(R.textContent)?.[1] || ""), "rc");
   V.replaceChildren(...[S, cols, rec, B, R].filter(Boolean));
 }
-const phone = (sub, V, tab, w) => sub === "overview" ? ovPhone(V, w) : stPhone(V, tab);
+/* US23 (Kyle 24 Dec): Body on the phone: the weight chart first, then a tape band, a food and recovery grid, and one line per card. */
+function boPhone(V, w) {
+  const T = s => (s.querySelector("h2") || {}).textContent, all = [...V.children], by = t => all.find(s => T(s) === t), txt = (s, q) => (s.querySelector(q) || {}).textContent || "";
+  const W = by("Body weight"), tape = V.querySelector(".tapec"), food = by("Recovery and food"), sites = n => n + (n === 1 ? " site" : " sites"), band = (t, r = "") => `<div class="bobar"><h2>${t}</h2>${r}</div>`;
+  if (W) {
+    const k = [...W.querySelectorAll(".kpi")].map(x => [x.querySelector(".v").textContent, x.querySelector(".l").textContent]);
+    W.classList.add("bowt"); W.querySelector("h2").className = "vh";
+    W.querySelector(".kpis").replaceWith(el("div", "bonow", `<b class="num">${k[0][0]}</b><div><span>${k[0][1].replace("7-day avg ", "")}, 7-day average</span><b>${k[1][0]} this week</b></div><div><span>${k[2][1]}</span><b>${k[2][0]}</b></div>`));
+    const how = W.querySelector(".hint"), d = keep(el("details", "bohow", "<summary>How to read this chart</summary>"), "how"); how.replaceWith(d); d.append(how);
+    const m = /Target (?:gain|loss).+$/.exec(how.lastChild.data || ""); if (m) { how.lastChild.data = how.lastChild.data.slice(0, m.index); d.before(el("p", "sub", esc(m[0]))); }
+  }
+  if (tape) {
+    const b = tape.querySelector("[data-act=tape]"), t = tape.querySelector("table"), sub = tape.querySelector(".ch .sub"); tape.classList.add("bosec");
+    tape.querySelector(".ch").replaceWith(el("div", "bobar", "<h2>Measurements</h2>")); b.className = "linkbtn"; b.textContent = "Measure ›"; tape.firstElementChild.append(b);
+    if (t) {
+      const tr = [...t.rows].slice(1), two = [tr.find(x => /waist/i.test(x.textContent)), tr.find(x => /^arm/i.test(x.textContent))].filter(Boolean), pick = two.length > 1 ? two : tr.slice(0, 2);
+      t.before(el("div", "bogrid two", pick.map(x => `<div><span>${x.cells[0].innerHTML}</span><b>${x.cells[2].textContent} cm <i class="${x.cells[3].className}">${x.cells[3].textContent}</i></b></div>`).join("")));
+      const d = keep(el("details", "stl", `<summary><h2>All measurements</h2><span>${sites(tr.length)}</span></summary><div class="stlb"></div>`), "tape"); t.replaceWith(d); d.lastChild.append(sub, t);
+    } else tape.append(sub);
+  }
+  if (food) {
+    const r = [...food.querySelectorAll("tr")].slice(1).map(x => [...x.cells].map(c => c.textContent)); food.classList.add("bosec");
+    food.innerHTML = band("Food and recovery", `<span>${wkHead(w)}</span>`) + `<div class="bogrid">${r.map(([l, a, b]) => `<div><b>${b}</b><span>${l}</span><small>${wkHead(w) === "This week" ? "last wk" : "wk before"} ${a}</small></div>`).join("")}</div><p class="sub">Weekly averages from your daily check-ins.</p>`;
+  }
+  const A = { "Weigh-in calendar": s => s.querySelectorAll("rect > title").length - (s.textContent.match(/no weigh-in/g) || []).length + 1 + " weigh-ins", "Sleep and HRV": s => (/About (\S+) ms/.exec(s.textContent) || [])[1] ? "+" + /About (\S+) ms/.exec(s.textContent)[1] + " ms an hour" : "no clear link",
+    "Food against target": s => (/(\d+ of \d+) logged/.exec(s.textContent) || ["", "14 days"])[1] + (/logged/.test(s.textContent) ? " days" : ""), "Training load and recovery": s => s.querySelectorAll("rect").length + " weeks", "Tape: change per site": s => sites(s.querySelectorAll("rect").length),
+    "Tape trend and sets": s => /Switch on/.test(s.textContent) ? "off" : "on", "Recovery trends": () => "14 days", "Progress photos": s => s.querySelector("[data-act=pconnect]") ? "not connected" : "", "Mobility checks": s => txt(s, ".btn") ? "test due" : "" };
+  const line = s => { const t = T(s); if (t && !s.matches(".bowt,.bosec,.stln")) keep(stLine(s, A[t] ? A[t](s) : ""), t); };
+  V.replaceChildren(...[W, tape, food, ...all.filter(s => ![W, tape, food].includes(s))].filter(Boolean)); [...V.children].forEach(line);
+  if (V.querySelector("#pt-body")) new MutationObserver((_, o) => { o.disconnect(); if (V.querySelector(".bosec")) V.querySelectorAll("#pttape,#ptmob").forEach(line); }).observe(V, { childList: true });   // plan-tools.js puts its cards in later
+}
+const phone = (sub, V, tab, w) => sub === "overview" ? ovPhone(V, w) : sub === "body" ? boPhone(V, w) : sub === "strength" && stPhone(V, tab);
 return { riCards, plView, plPhone, stCards, phone, attAct };
 };
