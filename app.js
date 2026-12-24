@@ -2998,6 +2998,9 @@ function setReps(x, co, n = Math.max(1, x.sets)) {
   const d = n > 1 && !co.none && !isDlRow(x) ? setDrops(x) : null, low = Math.min(co.reps, lo > 5 ? Math.max(5, lo - 2) : lo);
   const out = Array.from({ length: n }, (_, k) => d ? Math.max(low, co.reps - d[Math.min(k, 4)]) : co.reps), z = x.sets - 1;
   if (d && z > 0 && z < n && /set F$/.test(x.rir)) out[z] = Math.min(out[z - 1], out[z] + Math.round(co.t));   // "last set F": the reps in reserve are done too
+  if (holdOn() && !co.none && !isDlRow(x)) { const p = sessionsOf(x).find(y => !isDlRow(y));   // Hold progress: no later set asks for more than last time, and a set that was not there for more than the one before it
+    if (p && p.s.some((q, k) => k && !q.v && repsOf(q) > 0 && (cLoad(p, q) ?? num(p.load)) === co.load)) for (let k = 0; k < n; k++) { const q = p.s[k], r = q && !q.v && repsOf(q) > 0 && (cLoad(p, q) ?? num(p.load)) === co.load ? repsOf(q) : out[k - 1];
+      if (r) out[k] = Math.min(out[k], Math.max(ageNow() >= 70 ? 3 : 1, r)); } }
   return out;
 }
 const repsTxt = t => new Set(t).size > 1 ? t.join(", ") : t[0];   // "10, 9, 8", or one number when every set has the same target
