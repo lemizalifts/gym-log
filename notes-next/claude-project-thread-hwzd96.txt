@@ -1,1 +1,0 @@
-On an iPhone, page titles now start below the blur under the status bar.
