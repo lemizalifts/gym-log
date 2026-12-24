@@ -284,6 +284,36 @@ function plMeetDay(D0, have, meet) {
   return h;
 }
 
+// a milestone must beat the estimated max, not only the last load: the lightest load for 5, 3, 2 or 1 reps that does so, closest to a logged best first
+const plNext = o => [5, 3, 2, 1].map(r => { const cur = o.rep[r] || 0, t = Math.max(cur + 2.5, plUp25(plLoadFor(o, o.e1, r, 0) + 0.01)); return { r, cur, t, gap: cur ? t - cur : 1e3 + r }; }).sort((a, b) => a.gap - b.gap)[0];
+/* US19 (Kyle 24 Dec): the three lifts side by side, phone only. A tap on a column picks the lift for the cards below. */
+function plTri(D0, meet, n, nowWk) {
+  const t0 = dailyIndexFor(today0()), bw = bwAt(), day = {};
+  for (const y of G.rows) { const i = riI0(y.week) + dayOff(y.day, y.week); if (i < t0 || i > t0 + 13 || loggedSets(y) || skipped(y.week, y.day)) continue; const c = compOf(y.plain); if (c && !(day[c[0]] <= i)) day[c[0]] = i; }
+  const spark = o => { const p = o.series.slice(-10), v = p.map(q => q[1]), lo = Math.min(...v), hi = Math.max(...v); return p.length < 2 ? "–" : `<svg viewBox="0 0 60 24" role="img" aria-label="From ${plKg(v[0])} to ${plKg(v[v.length - 1])} kg"><polyline fill="none" stroke="var(--red)" stroke-width="2.5" points="${p.map((q, i) => (2 + i * 56 / (p.length - 1)).toFixed(1) + "," + (hi > lo ? 21 - (q[1] - lo) / (hi - lo) * 18 : 12).toFixed(1)).join(" ")}"/></svg>`; };
+  const at = meet ? meet.date : dateForIndex(t0 + n * 7), rows = [
+    ["Best now", o => plKg(o.e1)],
+    u18() ? ["Top set", o => { const [r, q] = plTop(); return plKg(plN25(plLoadFor(o, o.e1, r, 10 - q))) + " × " + r; }] : ["Top set this week", o => { const w = plThisWk(o, n); return `${plKg(w.kg)} × ${w.reps}<small>${w.sets} set${w.sets > 1 ? "s" : ""}, ${w.eased ? "lighter" : PL_BLK[w.b][0].toLowerCase()}</small>`; }],
+    ["Next day", (o, k) => day[k] == null ? "–" : day[k] === t0 ? "Today" : dateForIndex(day[k]).toLocaleDateString("en-GB", day[k] < t0 + 7 ? { weekday: "short" } : { day: "numeric", month: "short" })],
+    ...(u18() ? [] : [["Milestone", o => { const x = plNext(o); return `${plKg(x.t)} × ${x.r}`; }],
+    ["To go", o => { const x = plNext(o); return x.cur ? "+" + plKg(x.t - x.cur) : "–"; }]]),
+    ["Forecast " + at.toLocaleDateString("en-GB", { day: "numeric", month: "short" }), o => { const F = plForecast(o, nowWk + n, nowWk); return F ? plKg(F.at) : "–"; }],
+    ...(u18() || calmMode() || !bw ? [] : [["× body weight", o => (o.e1 / bw).toFixed(1)]]),
+    ["Trend", spark]];
+  return `<section class="card pltri"><table><tr><td>Estimated, kg</td>${PL_KEYS.map(k => `<th scope="col" class="${k === G.plLift ? "on" : ""}">${D0[k] ? `<button type="button" data-pl="lift" data-v="${k}" aria-pressed="${k === G.plLift}">${PL_NAME[k]}</button>` : PL_NAME[k]}</th>`).join("")}</tr>${rows.map(([l, f]) => `<tr><th scope="row">${l}</th>${PL_KEYS.map(k => `<td class="num${k === G.plLift ? " on" : ""}"${D0[k] ? ` data-pl="lift" data-v="${k}"` : ""}>${D0[k] ? f(D0[k], k) : "–"}</td>`).join("")}</tr>`).join("")}</table></section>`;
+}
+/* The cards under the table become lines with their answer. A redraw closes nothing: plOpen holds the opened lines. */
+const plOpen = new Set();
+function plPhone(V) {
+  if (!V.querySelector(".pltri")) return;
+  const T = (s, q) => { const e = s.querySelector(q); return e ? e.textContent.trim() : ""; }, big = s => `${T(s, ".plbig")} ${T(s, ".plunit")}`.trim();
+  const A = { "Today's top set": big, "Forecast": s => T(s, ".pl3>div:nth-child(2) b") && T(s, ".pl3>div:nth-child(2) b") + " kg", "Next milestone": big, "Fatigue check": s => s.querySelector(".plwarn") ? "1 flag" : s.querySelector("table") ? "no flag" : "", "Workload": s => T(s, ".plmid"), "Overload": big,
+    "Weight class": s => T(s, ".plchip") || (/open class/.test(s.textContent) ? "open class" : ""), "Clubs and badges": s => s.querySelectorAll(".got").length + " earned", "Points": s => T(s, ".dk b") && T(s, ".dk b") + " DOTS", "Attempt plan": s => T(s, ".plbig") && big(s), "Goal total": s => T(s, ".plrange b"), "Warm-up room": s => T(s, ".plbig") + " lifts out", "On the platform": () => { const a = plCfg().att; return (a ? a.res.length : 0) + " of 9"; }, "Kit list": s => T(s, ".plmid") };
+  const f = V.querySelector(".plhome>.plfind"), x = document.createElement("section");
+  if (f && !G.plEdit) { x.className = "card plx"; x.innerHTML = "<h2>Find a meet</h2>"; f.firstChild.remove(); x.append(f); V.querySelector(".plhome").after(x); A["Find a meet"] = () => "3 calendars"; }
+  for (const s of V.querySelectorAll(".plx:not(.plhome,.plroad)")) { const t = T(s, "h2"), d = stLine(s, A[t] ? A[t](s) || "not yet" : ""); d.dataset.plo = t; d.open = plOpen.has(t); }
+}
+document.addEventListener("toggle", ev => { const d = ev.target, t = d.dataset && d.dataset.plo; if (t && d.isConnected) plOpen[d.open ? "add" : "delete"](t); }, true);
 function plView() {
   // Rulebook G2 and P15: under 18 no meet, no peak plan, no 1-rep test and no load above the estimated max
   const D0 = plData(), have = PL_KEYS.filter(k => D0[k]), teen = u18();
@@ -294,12 +324,13 @@ function plView() {
   const liftChips = plChips("lift", have.map(k => [k, PL_NAME[k]]), G.plLift);
   let h = "";
   // home: the meet drives the page
-  const thisWk = plThisWk(o, n);
-  if (!teen) h += `<section class="card plx plhome"><div class="plrow"><div class="nutlabel">${meet ? esc(cfg.name || "Your meet") + (cfg.fed ? " · " + esc(cfg.fed) : "") : "No meet date yet"}</div><button type="button" class="btn alt sm" data-pl="edit">${G.plEdit ? "Close" : meet ? "Change" : "Set meet and goals"}</button></div>
+  const thisWk = plThisWk(o, n), dsk = document.documentElement.classList.contains("dsk");
+  if (!dsk) h += plTri(D0, meet, n, nowWk);
+  if (!teen) h += `<section class="card plx plhome"><div class="plrow"><div class="nutlabel">${meet ? esc(cfg.name || "Your meet") + (cfg.fed ? " · " + esc(cfg.fed) : "") : "No meet date yet"}</div><button type="button" class="btn alt sm" data-pl="edit">${G.plEdit ? "Close" : meet ? "Change" : "Set meet and goals"}</button></div>${!dsk && tot ? `<div class="plrow pltot"><span class="nutlabel">Total now</span><b class="num plmid">${plKg(tot)} kg</b></div>` : ""}
     ${meet ? `<div class="plrow"><div><span class="num plbig">${meet.days}</span> <span class="plunit">day${meet.days === 1 ? "" : "s"}</span></div><div class="plright"><div class="sub">${meet.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</div>${goalTot ? `<div><b class="num">${plKg(goalTot)}</b> <span class="sub">goal total</span></div>` : ""}</div></div>` : `<p class="sub">Add a meet date and the page counts back from it. With no date it plans a 12-week run-in.</p>`}
     ${G.plEdit ? `<div class="plform">${plLbHint()}<label>Meet date<input type="date" data-plf="date" value="${esc(cfg.date || "")}" min="${isoDay(today0())}"></label>${G.plDateOld ? `<p class="hint">That date has passed. Pick a date from today on.</p>` : ""}<label>Meet name<input type="text" data-plf="name" maxlength="40" value="${esc(cfg.name || "")}" placeholder="Optional"></label><label>Federation<input type="text" data-plf="fed" maxlength="40" list="plfeds" value="${esc(cfg.fed || "")}" placeholder="Optional"></label><datalist id="plfeds">${PL_FEDS.map(f => `<option value="${esc(f[0])}">`).join("")}</datalist>
       ${have.map(k => `<label>${PL_NAME[k]} goal, kg<input type="text" inputmode="decimal" autocomplete="off" data-plf="goal:${k}" value="${esc(cfg.goal[k] || "")}" placeholder="${plGoal(D0[k])}"></label>`).join("")}<label>Weight class limit, kg<input type="text" inputmode="decimal" autocomplete="off" data-plf="cls" value="${esc(cfg.cls || "")}" placeholder="From your body weight"></label><p class="hint">An empty goal means your estimated max plus 3%.</p></div>${PL_KEYS.some(k => D0[k] && D0[k].typed) ? `<div class="nutlabel plgap">Typed-in bests</div>${plStartForm(PL_KEYS.filter(k => D0[k] && D0[k].typed), D0)}` : ""}` : ""}${G.plEdit || !meet ? plFind() : ""}${PL_KEYS.some(k => !D0[k]) ? `<div class="nutlabel plgap">${!D0.bench && benchUnpaused() ? "Not counted yet" : "Not logged yet"}</div>${!D0.bench && benchUnpaused() ? `<p class="hint">${BENCH_TNG()}</p>` : ""}${plStartForm(PL_KEYS.filter(k => !D0[k]), D0)}` : ""}
-    <div class="plnow"><div class="nutlabel">This week · ${thisWk.eased ? "Lighter week" : PL_BLK[thisWk.b][0]}</div><div class="plrow"><span><b class="num plmid">${PL_NAME[G.plLift]} ${plKg(thisWk.kg)} × ${thisWk.reps}</b></span><span class="sub">${thisWk.sets > 1 ? thisWk.sets + " sets" : "1 set"}</span></div></div></section>`;
+    ${dsk ? `<div class="plnow"><div class="nutlabel">This week · ${thisWk.eased ? "Lighter week" : PL_BLK[thisWk.b][0]}</div><div class="plrow"><span><b class="num plmid">${PL_NAME[G.plLift]} ${plKg(thisWk.kg)} × ${thisWk.reps}</b></span><span class="sub">${thisWk.sets > 1 ? thisWk.sets + " sets" : "1 set"}</span></div></div>` : ""}</section>`;
   const close = meet && meet.days <= 14; if (close) h += plMeetDay(D0, have, meet) + `<h3 class="plhead">Training</h3>`;
   // today's top set
   const [reps, rpe] = plTop(), tw = plN25(plLoadFor(o, o.e1, reps, 10 - rpe));
@@ -321,8 +352,7 @@ function plView() {
       <p class="sub plgap">${F.at >= goal ? `On this trend you have <b>${plKg(F.at - goal)} kg</b> in hand.` : `On this trend you land <b>${plKg(goal - F.at)} kg</b> short of your goal.`}</p>` : `<p class="sub">Three weeks with a logged ${PL_NAME[G.plLift].toLowerCase()} set of 10 reps or fewer draw the forecast.</p>`}
     <p class="hint">Each dot is the best estimated max of a week. The dashed line carries the rate of your last 8 weeks forward, held to 0.5% a week at most, because early jumps do not last. Our estimate, not research.</p></section>`;
   // milestones: the next one, and the ladder that fills itself
-  // a milestone must beat the estimated max, not only the last load: the lightest load for 5, 3, 2 or 1 reps that does so, closest to a logged best first
-  const cand = [5, 3, 2, 1].map(r => { const cur = o.rep[r] || 0, t = Math.max(cur + 2.5, plUp25(plLoadFor(o, o.e1, r, 0) + 0.01)); return { r, cur, t, gap: cur ? t - cur : 1e3 + r }; }).sort((a, b) => a.gap - b.gap), nx = cand[0];
+  const nx = plNext(o);
   const rungs = [[5, 0.25], [3, 0.5], [2, 0.75], [1, 1]].map(([r, f]) => { const e = o.e1 + (goal - o.e1) * f, w = r === 1 ? goal : plUp25(plLoadFor(o, e, r, 0)); return { r, w, done: (o.rep[r] || 0) >= w }; });
   if (!teen) h += `<section class="card plx"><h2>Next milestone</h2><div class="plbox"><div class="plrow"><span><span class="num plbig">${plKg(nx.t)}</span> <span class="plunit">kg × ${nx.r}</span></span>${nx.cur ? `<span class="plchip ok">+${plKg(nx.t - nx.cur)} kg on your best</span>` : ""}</div><div class="sub">${nx.cur ? `Your heaviest set of ${nx.r === 1 ? "1 rep" : nx.r + " reps"} or more is ${plKg(nx.cur)} kg.` : `No set of ${nx.r} or more logged yet.`} This one beats your estimated max. The app ticks it when you log the set.</div></div>
     <details class="more"><summary>Ladder to ${plKg(goal)} kg</summary><div class="plrungs">${rungs.slice().reverse().map(g => `<div class="${g.done ? "done" : ""}"><i></i><b class="num">${plKg(g.w)} × ${g.r}</b><span class="sub">${g.done ? "Done" : g.r === 1 ? (meet ? "Meet day" : "The goal") : (o.rep[g.r] ? "Best so far " + plKg(o.rep[g.r]) : "Not logged yet")}</span></div>`).join("")}</div></details></section>`;
@@ -378,7 +408,7 @@ function plTrend(o, goal, nowWk, meetWk, F) {
 /* ===== AF build batch 1 (Kyle's yes marks on the 200-features page; thread "Resume buildable roadmap items", 22 Dec):
    cards for Progress › Strength. AF39 this year's bests + AF202 fresh start for bests (Records), AF56 effort trend (Lifts),
    AF58 sets per muscle per month, AF43 push and pull sets, AF44 block against block (Totals). stCards() returns [tab, html]. */
-const { vrows, sLoad, trueLoad, keyOf, vk, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal } = G;
+const { vrows, sLoad, trueLoad, keyOf, vk, libList, catList, catOf, PB_GROUPS, pbGcred, hardLocal, compOf } = G;
 const stMon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const stDd = i => { const d = dateForIndex(i); return d.getDate() + " " + stMon[d.getMonth()] + (d.getFullYear() !== today0().getFullYear() ? " " + d.getFullYear() : ""); };
 const stAll = () => [...G.hrows.map(y => G.saneRow(y)), ...G.rows].filter(y => y && y.s && loggedSets(y));   // real rows: one per exercise row, earlier blocks first
@@ -463,6 +493,8 @@ document.addEventListener("click", ev => { const b = ev.target.closest("[data-ac
 const stCards = () => (stCr = new Map(), 0) || [["records", yearBest()], ["lifts", effort()], ["totals", monthSets()], ["totals", balance()], ["totals", blockVs()]];
 /* US16 (Kyle 24 Dec): Strength on the phone. The two week tables become colour grids and every other Lifts card becomes one line
    with its answer, which opens to the same card. The PC keeps the cards. */
+const stLine = (s, ans, h = s.querySelector("h2")) => { const d = document.createElement("details"), b = document.createElement("div");
+  d.className = "stl"; d.innerHTML = `<summary><h2>${esc(h.textContent)}</h2><span>${esc(ans)}</span></summary>`; b.className = "stlb"; h.remove(); b.append(...s.childNodes); d.append(b); s.replaceChildren(d); s.classList.add("stln"); return d; };
 function stPhone(V, tab) {
   const lifts = [...V.querySelectorAll('[data-stt="lifts"]')], tabs = V.querySelector("[data-sttabs]");
   const val = td => parseFloat(td.textContent);
@@ -483,10 +515,8 @@ function stPhone(V, tab) {
     if (s.classList.contains("stg")) continue;
     const h = s.querySelector("h2"), sub = s.querySelector("summary .sub"), rows = n(s, ".dsrow, .plist button, .valrow"), nx = /^Next: (.+)\.$/.exec(sub ? sub.textContent : "");
     const ans = s.matches(".techcard") ? (nx ? nx[1] : "all used") : s.matches(".dsplat") ? (rows ? lift(rows) : "none") : s.matches(".dsfore") ? lift(n(s, "tr") - 1) : s.matches(".dsanch, .steff") ? "not yet" : s.querySelector(".exgrid") ? String(rows) : lift(rows);
-    const old = s.querySelector("details.more"), d = document.createElement("details"), b = document.createElement("div");
-    d.className = "stl"; d.innerHTML = `<summary><h2></h2><span>${esc(ans)}</span></summary>`; d.querySelector("h2").textContent = h.textContent; b.className = "stlb"; h.remove();
-    if (old) { if (sub && !s.querySelector(".exgrid")) b.append(sub); old.querySelector("summary").remove(); b.append(...old.childNodes); } else b.append(...s.childNodes);
-    d.append(b); d.open = s.matches(".dsanch"); s.replaceChildren(d); s.classList.add("stln");
+    const old = s.querySelector("details.more"); if (old) { if (s.querySelector(".exgrid")) sub.remove(); else old.before(sub); old.querySelector("summary").remove(); old.replaceWith(...old.childNodes); }
+    stLine(s, ans, h).open = s.matches(".dsanch");
   }
   const g = V.querySelector(".dsanch.stg"), e = V.querySelector(".steff");
   if (g) { g.querySelector(".hint").innerHTML = `<i class="up2"></i>Up <i class="dn"></i>Down <i></i>Same. Tap a row for its sets. The line under the newest number shows the estimate's range.`; }
@@ -496,5 +526,5 @@ function stPhone(V, tab) {
   if (tabs) V.append(tabs);
   const f = lifts.find(s => s.matches(".dsanch")); if (f) { (V.querySelector(".badsets") || { after: x => V.prepend(x) }).after(f); if (e) f.after(e); }
 }
-return { riCards, plView, stCards, stPhone, attAct };
+return { riCards, plView, plPhone, stCards, stPhone, attAct };
 };
