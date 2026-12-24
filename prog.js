@@ -528,16 +528,17 @@ function stPhone(V, tab) {
 }
 const el = (tag, cls, html = "") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
 const keep = (d, k, open) => { d.dataset.plo = k; d.open = open || plOpen.has(k); return d; };
+const wkHead = w => { const d = dailyIndexFor(today0()) - G.riI0(w); return d >= 0 && d < 7 ? "This week" : w === 0 ? "Intro" : "Week " + w; };
 /* US46 (Kyle 24 Dec): Overview on the phone: the score and a large muscle map, then This week beside All time, then lines.
    The cards are drawn first and their parts move here, so the PC keeps the cards. */
-function ovPhone(V) {
+function ovPhone(V, w) {
   const q = s => V.querySelector(s);
   const S = q(".sscore"), W = q(".stwin"), B = q(".strk"), R = q(".rc-entry"), rec = q(".recstrip"), nut = [...V.children].find(s => /in a nutshell/.test(s.firstElementChild?.textContent || "") && !s.matches(".sscore"));
   const share = q("[data-act=shareStrength]"), cmp = q("[data-act=compare]"), sg = q(".sglist"), all = [...sg.children], cols = el("div", "ovcols");
   if (share) { share.className = "linkbtn"; q(".ssh").append(share); q(".ssbtns").remove(); }
   const chips = q("[data-swin]"); if (chips) q(".bodywrap").after(chips);
   if (W || nut) {
-    const L = el("section", "ovc", "<h2>This week</h2>"), row = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`; let sum = "";
+    const L = el("section", "ovc", `<h2>${wkHead(w)}</h2>`), row = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`; let sum = "";
     if (W) { const hs = /· (.+) of (.+) hard/.exec(W.querySelector(".ststrip b").textContent); L.append(W.querySelector(".stgrp")); if (hs) sum = row("All muscles", hs[1] + "/" + hs[2]); }
     if (nut) sum += [...nut.querySelectorAll(".kpi")].map(k => row(k.querySelector(".l").textContent, k.querySelector(".v").textContent)).join("");
     L.append(el("div", "ovsum", sum)); if (W) L.append(el("p", "sub", W.querySelector(".ststrip span").innerHTML + ". " + W.lastElementChild.textContent)); cols.append(L);
@@ -582,6 +583,6 @@ function boPhone(V) {
   V.replaceChildren(...[W, tape, food, ...all.filter(s => ![W, tape, food].includes(s))].filter(Boolean)); [...V.children].forEach(line);
   if (V.querySelector("#pt-body")) new MutationObserver((_, o) => { o.disconnect(); if (V.querySelector(".bosec")) V.querySelectorAll("#pttape,#ptmob").forEach(line); }).observe(V, { childList: true });   // plan-tools.js puts its cards in later
 }
-const phone = (sub, V, tab) => sub === "overview" ? ovPhone(V) : sub === "body" ? boPhone(V) : sub === "strength" && stPhone(V, tab);
+const phone = (sub, V, tab, w) => sub === "overview" ? ovPhone(V, w) : sub === "body" ? boPhone(V) : sub === "strength" && stPhone(V, tab);
 return { riCards, plView, plPhone, stCards, phone, attAct };
 };
