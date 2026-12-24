@@ -9,7 +9,7 @@
    AF165 story pictures        AF172 block-week photo frame   AF177 belt size from the waist tape
    AF184 weight in your usual unit, and lb for one lift   AF185 odd numbers against your usual load
    AF189 tablet layout (768 to 1099 px: card left, history right) */
-window.GN_EX_V = "1.305.3";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_EX_V = "1.308.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_EX = A => {
   const { $, esc, num, settings, saveSettings, render, ls, fmtKg, fmtL, fmtDate, isoDay, today0, dayMs, dateForIndex, sessIdx, DAYI, vrows, keyOf, histKey, tkey, loggedSets, sLoad, mk, machOf, unitOf, needsSetup, saveMach, wUnit, nice, shortName, dayRows, maxWeek, rowGym, gymBy, gyms, tapeRows, tMean, u18, stickerFacts, cssCol, haptic, writeLog, openHistory, tapWord, plCfg, fbSR, NO_SPEECH_HOME, G } = A;
   const X = () => settings.ex || {};   // read only: an empty settings.ex is never stored, so extras.js does not load on every page for nothing
@@ -31,7 +31,7 @@ window.GN_EX = A => {
 
   const css = document.createElement("style"); css.id = "exCss";
   css.textContent = `
-.exrow{margin:10px 0 0}.exrow h3{font-size:16px;margin:0 0 6px}.exbox{border-top:1px solid var(--line);padding:12px 0}
+.exrow{margin:10px 0 0}.exrow h3{font-size:16px;margin:0 0 6px}.exbox{border-top:1px solid var(--line);padding:12px 0}.exbox:first-child{border-top:0}
 .exconv{font-size:13px;color:var(--mut);margin:4px 0 0}.exunit{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0 0;font-size:14px}
 .exstars{display:flex;align-items:center;gap:2px;margin:8px 0 0;font-size:14px}.exstars>span{margin-right:6px;color:var(--mut)}
 .exstars button{all:unset;cursor:pointer;font-size:24px;line-height:1;min-width:34px;min-height:34px;text-align:center;color:var(--mut)}.exstars button.on{color:var(--ink)}
