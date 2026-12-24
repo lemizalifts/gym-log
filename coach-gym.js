@@ -72,7 +72,8 @@ window.GN_CG = A => {
     const own = x.r3cut && A.r3Mode(x.week, x.day).some(e => e.r === x.r) ? A.r3Of(x) : null;
     if (!co.none && own) { fin = { ...co, load: A.r3Load(x, own.w), reps: co.reps || lo }; today = "Your first set today came in under your recent sessions, so the rest of today's sets go about 5 to 10% lighter."; }
     else if (!co.none && x.r3cut && !A.loggedSets(x) && co.load != null) { fin = { ...co, load: A.r3Load(x, co.load) }; today = "An earlier first set today came in under your recent sessions, so this exercise starts about 5 to 10% lighter."; }
-    else if (!co.none && x.gap && !A.loggedSets(x) && co.load != null) { fin = { ...co, load: A.gapLoad(x, co.load, x.gap) }; today = `You last trained this muscle ${x.gap} days ago, so today starts about ${x.gap >= 28 ? 25 : 10}% lighter while your body gets used to it again.`; }
+    else if (!co.none && x.gap && !(co.back && !co.back.now) && !A.loggedSets(x) && co.load != null) { fin = { ...co, load: A.gapLoad(x, co.load, x.gap) }; today = `You last trained this muscle ${x.gap} days ago, so today starts about ${x.gap >= 28 ? 25 : 10}% lighter while your body gets used to it again.`; }
+    if (co.back && !today) today = `You were away from this muscle for ${co.back.days} days. The first session back uses half of your last weight, and then the coach adds at most about 10% a week until you are back at ${L(co.back.last)}. Your old best stays in your history.`;
     const terms = `<p class="cg-term"><b>RIR</b> means reps in reserve: how many more clean reps you could have done when you stopped. RIR 2 means you stopped 2 reps before you could not do another.</p>`;
     const p = A.prevDone(x);
     if (co.none || !p) {
@@ -121,7 +122,7 @@ window.GN_CG = A => {
   const rtOf = y => +((String(y.flag || "").match(/\bRT(\d+)\b/) || [])[1]) || 0;
   const rtSkip = () => ls.get("gl.cgrtskip", {});
   function rtOk(x, co) {
-    if (x.week < 4 || A.isDlRow(x) || x.capped || x.gap || x.r3cut || x.lpd || co.none || co.load == null || co.r6 || co.top || /^(Pain|Hold|No reps)/.test(String(co.why || ""))) return false;
+    if (x.week < 4 || A.isDlRow(x) || x.capped || x.gap || x.r3cut || x.lpd || co.none || co.load == null || co.back || co.r6 || co.top || /^(Pain|Hold|No reps)/.test(String(co.why || ""))) return false;
     if (A.illState(x.week, x.day)) return false;
     const i = A.dailyIndexFor(A.today0()), h = i >= 0 ? A.nightH(i) : null; if (h != null && h < 6) return false;   // 23.2: not after a night under 6 h
     if (!A.exInfo(x).compound || A.eqOf(x.plain) === "bw" || A.isAssist(A.mk(x)) || A.tagsOf(A.mk(x)).includes("band") || A.range(x.reps)[0] > 10) return false;
