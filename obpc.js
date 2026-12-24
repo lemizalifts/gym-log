@@ -3,7 +3,7 @@
 window.GN_OBPC_V = "1.316.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_OBPC = G => {
 "use strict";
-const { $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, hasText, GENDERS, GOALS, GUARD_TEXT, NGOAL, LOWFAT, ngoalTxt, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx, ageAt, isoOf, DOB_WHY } = G;
+const { $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, hasText, obKeep, GENDERS, GOALS, GUARD_TEXT, NGOAL, LOWFAT, ngoalTxt, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx, ageAt, isoOf, DOB_WHY } = G;
 /* ================= PC SETUP (D43, Kyle 19 Dec) =================
    On a PC (html.dsk) setup uses the wide layout: a rail of answers on the left, the question in the middle, notes beside it,
    and the Today screen filling in on the right as you answer. It asks every question the phone setup asks (all 18 phone
@@ -242,7 +242,7 @@ function obpGo(d) {
   const n = G.ob.pc + d; if (n < 0 || n >= OBP.length) return;
   const t = performance.now(); if (t - obpBusy < 160) return; obpBusy = t;
   if (G.ob.age < AGE_ADULT) { G.ob.goals = G.ob.goals.filter(g => g !== "fatloss"); G.ob.styles = (G.ob.styles || []).filter(s => !STYLE_CARDIO[s]); G.ob.cardio = null; }   // under 18: no fat-loss goal, also when the age changes after the goals page
-  G.ob.pc = n; G.ob.dir = d; obpShow();
+  G.ob.pc = n; G.ob.dir = d; obKeep(); obpShow();   // keep the answers on every page turn: a browser crash fires no pagehide
 }
 function obpStart(el) {
   G.ob.pc = G.ob.pc || 0; G.ob.gym = G.ob.gym || "";
