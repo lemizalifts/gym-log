@@ -126,7 +126,8 @@ details.sec[open]>summary{border-bottom:1px solid var(--line)}
 .f label{font-size:15px;font-weight:500}
 .f .u{font-size:12px;color:var(--mut);display:block;font-weight:400}
 .f input{height:44px;width:100%;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:center;font:700 22px "Barlow Condensed",sans-serif;transition:border-color .3s,background .3s}
-.f input[type=text].txt{font:16px Inter,sans-serif;text-align:left;padding:0 10px}
+.f input.txt{font:16px Inter,sans-serif;text-align:left;padding:0 10px}
+.f:has(>input[type=date]){grid-template-columns:1fr 164px}
 .f.wide{grid-template-columns:1fr}
 .f.wide .chips{margin-top:4px}
 .f .chips button{min-width:44px;padding:0 10px}
@@ -251,6 +252,8 @@ main:has(.deck){padding-left:0;padding-right:0}
   --shadow:light-dark(#121212,#000);--onred:#121212;--oncyan:#121212;--ongrn:#121212;--onpink:#121212;
 }
 body{background:var(--bg)}
+a{color:inherit}
+:is(input:not([inputmode]),textarea)::placeholder{color:var(--mut);opacity:1}
 h1,h2,.brand{font-family:"Dela Gothic One","Barlow Condensed",sans-serif;font-weight:400;letter-spacing:.01em}
 h1{font-size:28px;line-height:1.08;text-transform:uppercase}
 h2{font-size:21px;line-height:1.12}
@@ -503,7 +506,7 @@ svg.heat text{font:700 11px "Space Mono",monospace;fill:var(--mut);letter-spacin
 .ready.r-high{border-color:var(--cyan,#19D3DA);background:color-mix(in srgb,var(--cyan,#19D3DA) 12%,var(--card))}
 .wvol{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .wvol span{position:relative;font:700 12px/1.2 "Space Mono",monospace;padding-bottom:6px}
-.wvol span b{display:block;font-size:10px;color:var(--mut);text-transform:uppercase}
+.wvol span b{display:block;font-size:11px;color:var(--mut);text-transform:uppercase}
 .wvol i{position:absolute;left:0;bottom:0;height:3px;background:var(--pink,#FF2E7E);border-radius:2px;transition:width .5s var(--ease)}
 /* ===== 1.8: strength score, equivalents, measurements, photos, voice, themes, plan edit ===== */
 .ssh{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
@@ -575,7 +578,7 @@ html[data-ts=xl] .cmprow{grid-template-columns:1fr 6px 1fr 24px}html[data-ts=xl]
 @media (max-width:374px){.cmprow{grid-template-columns:66px 1fr 6px 1fr 24px;gap:5px;font-size:12px}}
 .cmprow .tl{border-left:5px solid var(--tc);padding-left:4px;margin-left:-6px}
 .ch .btn{flex:none;height:42px;padding:0 14px;font-size:15px;white-space:nowrap}
-.calst{display:block;margin-top:4px;font:700 11px/1.3 "Space Mono",monospace;text-transform:uppercase;color:var(--mut)}.calst.warn{color:var(--orange,#FF5A1F)}.calst.ok{color:var(--grn)}
+.calst{display:block;margin-top:4px;font:700 11px/1.3 "Space Mono",monospace;text-transform:uppercase;color:var(--mut)}.calst.warn{font:500 13px/1.4 Inter,sans-serif;text-transform:none;color:var(--ink)}.calst.ok{color:var(--grn)}
 .calbtn{height:38px;font-size:15px;margin:-2px 0 6px}
 .plist button.btn{flex-direction:row;align-items:center;justify-content:center;text-align:center;height:auto;min-height:40px;padding:8px 12px;line-height:1.1;white-space:normal}
 .calrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin-top:8px;font-size:13px;color:var(--mut)}.calrow .btn{height:38px;font-size:15px}
@@ -1174,7 +1177,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .mlite>summary .sub{text-align:right;font-size:12px;min-width:0}
 .mlite[open]>summary{margin-bottom:6px}
 .mlite>.mrow{border:0;padding:0;margin:0}
-[data-cd] button small{display:block;font-size:10px;font-weight:400;opacity:.75}
+[data-cd] button small{display:block;font-size:11px;font-weight:400;opacity:.75}
 [data-cd=e] button{height:auto;min-height:40px;flex-direction:column;padding:4px 8px;line-height:1.15}
 .cditem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--line) 20%,transparent)}
 .cditem>span{display:flex;flex-direction:column;min-width:0}
@@ -1272,7 +1275,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .isslist{margin-top:10px;border-top:1px solid var(--line)}
 .issrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 .issrow b{margin-right:6px}.issrow .iconbtn{width:32px;height:32px;flex:none}
-.pq .sub{font-weight:400;font-size:12px}
+.pq .sub{font-weight:400;font-size:12px}.pbq .pq{font-size:14px;font-weight:600}
 .chips.issT~.pq,.issT~.pq,.f>.pq:first-of-type{font-size:14px;font-weight:600;margin:10px 0 6px}
 .vpick{margin:8px 0 4px;font-size:14px}.vpick summary{cursor:pointer;color:var(--mut)}.vpick summary b{color:var(--ink)}.vpick .chips{margin-top:6px;flex-wrap:wrap}.vpick .sub{margin:6px 0 0;font-size:12px}
 .set .n .vtag{display:block;font-size:9px;line-height:1.1;letter-spacing:.02em;text-transform:uppercase;color:var(--orange,#FF5A1F)}
@@ -1352,7 +1355,7 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .machsharebtn{display:block;margin:10px 0 2px}.machshare .txt{width:100%;margin:6px 0 10px}
 
 .exrow{display:flex;gap:8px;margin-top:10px}.exrow .txt{flex:1;min-width:0;height:44px;font-size:16px}.exrow .btn{height:44px;min-height:44px;padding:0 16px;flex:none}
-.exrow .txt{border:2px solid var(--ink);border-radius:6px;background:var(--card);color:var(--ink);padding:0 10px}
+:is(.exrow,.exask,.exform) .txt{border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);padding:0 10px}
 .exold{flex-wrap:wrap;gap:6px;margin-top:10px}
 .tag.extag{border:1.5px dashed var(--ink);background:var(--card);color:var(--ink)}.tag.extag b{font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;margin-right:5px;color:var(--mut)}
 .rollfx{position:fixed;z-index:60;pointer-events:none;overflow:hidden;text-align:center}
@@ -1365,7 +1368,7 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 .cl-g3{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-top:12px;align-items:end}
 .cl-seg{display:grid;grid-template-columns:repeat(var(--n,3),1fr);border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-top:6px}
 .cl-seg button{appearance:none;border:0;border-right:2px solid var(--ink);background:var(--card);color:var(--ink);min-height:46px;padding:6px 2px;font:600 13px/1.1 Inter,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.cl-seg button:last-child{border-right:0}.cl-seg button.on{background:var(--ink);color:var(--bg)}.cl-seg small{font-size:10px;font-weight:500;opacity:.7;margin-top:2px}
+.cl-seg button:last-child{border-right:0}.cl-seg button.on{background:var(--ink);color:var(--bg)}.cl-seg small{font-size:11px;font-weight:500;opacity:.8;margin-top:2px}
 .cl-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .cl-week{display:grid;grid-template-columns:repeat(7,1fr);border:2px solid var(--ink);border-radius:6px;overflow:hidden;margin-top:12px}
 .cl-week>div,.cl-week>button{border-right:1.5px solid var(--ink);padding:6px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;min-height:112px;justify-content:space-between}
@@ -2021,7 +2024,7 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 .rigoal>div{display:grid;grid-template-columns:90px 1fr auto;gap:10px;align-items:center;padding:5px 0;font-size:14px}.rigoal b{text-align:right}.rinb{font-size:13px;color:var(--mut)}
 .ribar{height:10px;background:var(--ri-c);border-radius:5px;overflow:hidden}.ribar i{display:block;height:100%;background:var(--red)}
 .rimeet{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;font-size:14px}
-.riblock{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}.riblock span{text-align:center;padding:10px 0;border:1.5px solid var(--line);border-radius:4px;font-size:13px}.riblock small{display:block;font-size:10px;color:var(--mut)}.riblock .done{background:var(--ri-a)}.riblock .now{border:2px solid var(--red);font-weight:600}
+.riblock{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}.riblock span{text-align:center;padding:10px 0;border:1.5px solid var(--line);border-radius:4px;font-size:13px}.riblock .done{background:var(--ri-a)}.riblock .now{border:2px solid var(--red);font-weight:600}
 .riprev{margin-top:12px;border-left:4px solid var(--red);padding:6px 10px;background:var(--ri-soft)}.riprev span{display:block;font-size:12px;color:var(--mut)}
 .rilist{list-style:none;margin:0;padding:0}.rilist button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:1fr auto;padding:9px 0;border-bottom:1px solid var(--line)}.rilist button:focus-visible{outline:2px solid var(--ink)}.rilist span{grid-column:1;font-size:13px;color:var(--mut)}.rilist i{grid-row:1/3;grid-column:2;align-self:center;font-style:normal;font-size:20px}
 /* weekly mission (Kyle 21 Dec, look G1): game tiles with a colour icon; the Today card uses the same parts */
@@ -2040,8 +2043,8 @@ html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:no
 .recstrip .lab{display:flex;align-items:center;gap:4px;font:700 11px/1 "Space Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
 .recstrip .lab svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .recstrip .c{display:flex;flex-direction:column;flex:1;min-width:0;padding-left:8px;border-left:1.5px solid var(--line)}
-.recstrip .c em{font-style:normal;font-size:10.5px;line-height:1.2;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.recstrip .c b{font-size:14px;line-height:1.2;white-space:nowrap}.recstrip .c small{font-weight:400;font-size:10.5px;color:var(--mut)}
+.recstrip .c em{font-style:normal;font-size:11px;line-height:1.2;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recstrip .c b{font-size:14px;line-height:1.2;white-space:nowrap}.recstrip .c small{font-weight:400;font-size:11px;color:var(--mut)}
 .recstrip>i{font-style:normal;color:var(--mut)}
 /* small phones: names wrap to 2 lines instead of being cut, 2 records instead of 3, the Records label keeps only its icon */
 .recstrip .c em{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -2103,7 +2106,7 @@ html.wksl{overflow-x:clip}
 #fbsheet .fbmic.on i{animation:fbpulse 1.2s ease-out infinite}
 @keyframes fbpulse{0%{box-shadow:0 0 0 0 rgba(255,90,31,.55)}100%{box-shadow:0 0 0 14px rgba(255,90,31,0)}}
 @media (prefers-reduced-motion:reduce){#fbsheet .fbmic.on i{animation:none}}
-#fbsheet .fbsay{margin:8px 2px 0;font-size:13px;color:var(--mut)}
+#fbsheet .fbsay{margin:8px 0 0;font-size:13px;color:var(--mut)}
 
 /* FB2 (19 Dec): kind buttons open, round mic in the corner of the text box */
 #fbsheet .fbopt{margin:-2px 0 6px;font-size:12px;color:var(--mut)}
