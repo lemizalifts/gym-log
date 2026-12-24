@@ -253,7 +253,7 @@ table.exbelt td,table.exbelt th{padding:4px 6px;text-align:left}
      against this block. */
   const events = () => { const out = (X().ev || []).map((e, i) => ({ n: e.n, d: new Date(e.d + "T00:00:00"), i }));
     const p = settings.pl; if (p && p.date && !u18()) out.push({ n: p.name || "Your meet", d: new Date(p.date + "T00:00:00"), src: "meet" });
-    const r = (settings.ttIron || {}).race; if (r && r.d) out.push({ n: "Your race", d: new Date(r.d + "T00:00:00"), src: "race" });
+    const r = (settings.ttIron || {}).race; if (r && r.d && !u18()) out.push({ n: "Your race", d: new Date(r.d + "T00:00:00"), src: "race" });
     return out.filter(e => !isNaN(e.d)).sort((a, b) => a.d - b.d); };
   const evLine = () => { const t = today0(), e = events().find(v => v.d >= t); if (!e) return "";
     const days = Math.round((e.d - t) / dayMs), wk = Math.floor(days / 7), mw = maxWeek(), end = mw >= 1 ? dateForIndex(mw * 7 + 3) : null;

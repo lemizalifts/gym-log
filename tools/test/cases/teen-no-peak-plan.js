@@ -23,6 +23,9 @@ const ADULT_ONLY = [/^Road to/, /^Next milestone/, /^Overload/, /^Attempt plan/,
   check('age 15: a rep chip still works', /kg × 8/.test(await text(h)));
   check('age 15: estimated max, trend and workload stay', H.includes('Forecast') && H.includes("Today's top set") && H.includes('Workload') && /MAX NOW/i.test(t), H);
   check('age 15: the workload table has no 90%+ zone', !/90%\+/.test(t));
+  check('age 15: the forecast shows no goal', /MAX NOW/i.test(t) && !/goal|in hand/i.test(t) && !(await h.page.$('#view .pltrend[aria-label*=goal]')) && !/NaN|undefined|null/.test(t), (t.match(/.*(goal|in hand).*/i) || [])[0]);
+  await h.ev('location.hash = "#progress/review"'); await h.page.waitForTimeout(900);
+  check('age 15: Review has no card with a lift goal', await h.page.evaluate(() => !!document.querySelector('#view .rix[data-ri="9"]') && !document.querySelector('#view .rix[data-ri="8"]')));
   check('age 15: the saved meet is kept', await h.ev('settings.pl.date') === '2027-01-24' && await h.ev('settings.pl.goal.bench') === 70);
   check('age 15: Train shows the same 6-rep set, no meet week', await h.ev('(() => { plReps = 3; settings.styles = ["power"]; settings.trMode = "str"; const s = trSbdHtml(); return /top set: [\\d.,]+ kg × 6/.test(s) && !/This week/.test(s); })()'), await h.ev('trSbdHtml().slice(-260)'));
   check('age 15: no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
@@ -33,5 +36,8 @@ const ADULT_ONLY = [/^Road to/, /^Next milestone/, /^Overload/, /^Attempt plan/,
   for (const [n, who] of [['age 30', ADULT], ['age not known', {}]]) {
     h = await go({ settings: { ...who, std: 'm', pl } }); H = await heads(h);
     for (const re of ADULT_ONLY) check(`${n}: card ${re.source.slice(1)} stays`, H.some(x => re.test(x)), H);
-    check(`${n}: reps 1 2 3 5 and meet countdown stay`, await h.page.evaluate(() => [...document.querySelectorAll('#view [data-pl=reps]')].map(b => b.textContent).join(' ') === '1 2 3 5' && /\b10\s+days/i.test(document.querySelector('#view').innerText))); await h.browser.close(); }
+    check(`${n}: the forecast goal stays`, /^GOAL$/im.test(await text(h)) && /in hand|short of your goal/.test(await text(h)));
+    check(`${n}: reps 1 2 3 5 and meet countdown stay`, await h.page.evaluate(() => [...document.querySelectorAll('#view [data-pl=reps]')].map(b => b.textContent).join(' ') === '1 2 3 5' && /\b10\s+days/i.test(document.querySelector('#view').innerText)));
+    await h.ev('location.hash = "#progress/review"'); await h.page.waitForTimeout(900);
+    check(`${n}: Review keeps the goal card`, await h.page.evaluate(() => /of 70 kg/.test((document.querySelector('#view .rix[data-ri="8"]') || {}).innerText || ''))); await h.browser.close(); }
 })();
