@@ -4,7 +4,7 @@
 window.GN_SETUP_V = "1.331.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_SETUP = G_ => {
 "use strict";
-const { $, AGE_ADULT, AGE_MIN, BW_KG, CFG, CPLAN, GENDERS, GOALS, GYM_R, H_CM, OB, OB_ACT, OB_AUTO, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, PB_GROUPS, PRIVACY_AT, SKINS, SPLITS, SPLIT_DAYS, START_OFF, STYLE_CARDIO, STYLE_ICON, WDN3, addD, addGym, ageAt, ageGate, ageNow, applyTheme, audioInit, beep, blankWord, bodySVG, bwNow, cardioKeyFor, cardioNeeded, celebrate, cleanName, cleanTxt, cmToFtIn, dayMs, digest, distM, dobFromAge, enqueue, esc, fmtDate, genderSet, getPos, gyms, hCm, hLabel, haptic, hasText, initialsOf, isoDay, isoOf, kgToStLb, loggedSets, ls, maxWeek, num, nutriApply, obFocusList, obGuardHtml, obKeep, obWearTip, obpLoad, obpOn, ownDays7, quickMsg, render, saveSettings, setTodayWeight, settings, sourceSet, splitRecs, styleFromGoals, styleList, styleMain, styleOf, tgt, tgtRow, themeFx, today0, trainOrder, wLabel } = G_;
+const { $, AGE_ADULT, AGE_MIN, BW_KG, CFG, CPLAN, GENDERS, GOALS, GYM_R, H_CM, OB, OB_ACT, OB_AUTO, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, PB_GROUPS, PRIVACY_AT, SKINS, SPLITS, SPLIT_DAYS, START_OFF, STYLE_CARDIO, STYLE_ICON, WDN3, addD, addGym, ageAt, ageGate, ageNow, applyTheme, audioInit, beep, blankWord, bodySVG, bwNow, cardioKeyFor, cardioNeeded, celebrate, cleanName, cleanTxt, cmToFtIn, dayMs, digest, distM, dobFromAge, enqueue, esc, fmtDate, genderSet, geoOn, getPos, gyms, hCm, hLabel, haptic, hasText, initialsOf, isoDay, isoOf, kgToStLb, loggedSets, ls, maxWeek, num, nutriApply, obFocusList, obGuardHtml, obKeep, obWearTip, obpLoad, obpOn, ownDays7, quickMsg, render, saveSettings, setTodayWeight, settings, sourceSet, splitRecs, styleFromGoals, styleList, styleMain, styleOf, tgt, tgtRow, themeFx, today0, trainOrder, wLabel } = G_;
 function showOnboarding() {
   const us = /^en-US|^en-LR|^my/i.test(navigator.language || "");
   const g = settings.gender || "", base = g === "female" ? [164, 65] : g === "male" ? [178, 80] : [171, 72];
@@ -401,7 +401,7 @@ function planBuildFx(host) {
 async function obFinish(quick) {
   if (G_.ob && G_.ob.building) return;
   if (!quick && G_.ob) { G_.ob.building = true; await planBuildFx($("onboard")); if (!G_.ob) return; }
-  if (!quick && !blankWord(G_.ob.gym)) { const gn = cleanTxt(G_.ob.gym), far = (G_.ob.gymList || []).find(x => x.n.toLowerCase() === gn.toLowerCase() && x.d > GYM_R), g = addGym(gn, far ? null : G_.ob.gymPos || null); settings.gymMain = settings.gymMain || g.id; if (G_.ob.gymPos) settings.gymGeo = true; saveSettings(); }   // a saved gym picked from afar keeps its own spot
+  if (!quick && !blankWord(G_.ob.gym)) { const gn = cleanTxt(G_.ob.gym), far = (G_.ob.gymList || []).find(x => x.n.toLowerCase() === gn.toLowerCase() && x.d > GYM_R), g = addGym(gn, far ? null : G_.ob.gymPos || null); settings.gymMain = settings.gymMain || g.id; if (G_.ob.gymPos) geoOn(true); saveSettings(); }   // a saved gym picked from afar keeps its own spot
   else if (!quick && OB.includes("gym")) { settings.gymSkip = "2999-12-31"; saveSettings(); }   // SP1: setup already asked; no gym = no second ask on Train (Me › Gyms adds one)
   if (!quick) {
     settings.name = cleanName(G_.ob.name) || settings.name; settings.height = String(Math.round(G_.ob.hcm));

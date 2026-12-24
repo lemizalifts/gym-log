@@ -33,7 +33,7 @@ const G1 = { id: "g1", name: "Iron Works", pts: [{ lat: 51.5, lon: -0.1 }], has:
   // the test origin is not https, so the browser gives no location: stand in for the phone's answer
   await h.page.evaluate(() => { Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: ok => ok({ coords: { latitude: 53.48, longitude: -2.24 } }) } }); Object.defineProperty(navigator, "permissions", { configurable: true, value: { query: async () => ({ state: "granted" }) } }); });
   await h.page.evaluate(() => document.querySelector("[data-act=gymloc]").click()); await h.page.waitForTimeout(900);
-  t = await h.page.evaluate(() => document.querySelector("#ms-gyms").innerText.replace(/\s+/g, " ")); check("after the tap location is on", await h.ev("settings.gymGeo") === true && /Location .*On/i.test(t), t.slice(0, 200));
+  t = await h.page.evaluate(() => document.querySelector("#ms-gyms").innerText.replace(/\s+/g, " ")); check("after the tap location is on", await h.ev("geoOn()") === true && /Location .*On/i.test(t), t.slice(0, 200));
   await h.page.evaluate(() => document.querySelector("[data-act=gymhere]").click()); await h.page.waitForTimeout(900);
   const p = await h.ev("gyms()[0].pts"); check("I am here now saves the place", p.length === 1 && p[0].lat === 53.48 && p[0].lon === -2.24, p);
   await h.ev(`geoSt = "blocked"; render()`); await h.page.waitForTimeout(200); t = await h.page.evaluate(() => document.querySelector("#ms-gyms").innerText.replace(/\s+/g, " "));

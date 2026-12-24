@@ -3627,7 +3627,9 @@ function addGym(name, pos) {
 const distM = (a, b) => { const r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r, h = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 12742000 * Math.asin(Math.sqrt(h)); };
 const nearGym = pos => (gyms().map(g => ({ g, d: Math.min(1e9, ...(g.pts || []).map(p => distM(p, pos))) })).filter(x => x.d <= GYM_R).sort((a, b) => a.d - b.d)[0] || {}).g || null;
 const getPos = () => new Promise(res => { if (!navigator.geolocation) return res(null); navigator.geolocation.getCurrentPosition(p => res({ lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5) }), () => res(null), { timeout: 9000, maximumAge: 600000 }); });
-async function geoOK() { if (!settings.gymGeo || !navigator.geolocation) return false; try { return (await navigator.permissions.query({ name: "geolocation" })).state === "granted"; } catch (_) { return true; } }
+// Location is allowed per phone, so its on/off stays on this phone: as a synced setting, a "no" on one phone turned it off on the other.
+const geoOn = v => v === undefined ? ls.get("gl.geoOn", !!settings.gymGeo) : ls.set("gl.geoOn", !!v);
+async function geoOK() { if (!geoOn() || !navigator.geolocation) return false; try { return (await navigator.permissions.query({ name: "geolocation" })).state === "granted"; } catch (_) { return true; } }
 /* Gyms tab (Kyle 15 Dec, B2): the gyms were kept on one phone only, so a new phone or a cleared browser started with none.
    Now each gym is one row of a "Gyms" tab in the person's own sheet: id, name, main mark, saved places, the kit it has,
    the swaps, and when it last changed. On load the newer of phone and sheet wins for each gym. The tab is made the first
@@ -3836,7 +3838,7 @@ async function gymSync() {
 /* Location again after a "no" (Kyle 15 Dec): Me > Gyms shows the state and one button. A web page can ask only while the
    browser has not blocked it; after a block the person must allow it in the browser, so the row says where. */
 let geoSt = "", gymMsg = "";
-async function geoRead() { let st = "none"; if (navigator.geolocation) { st = "ask"; try { const p = (await navigator.permissions.query({ name: "geolocation" })).state; st = p === "denied" ? "blocked" : p === "granted" && settings.gymGeo ? "on" : "ask"; } catch (_) { st = settings.gymGeo ? "on" : "ask"; } } if (st !== geoSt) { geoSt = st; if (route === "me" && meOpen.has("gyms")) render(); } }
+async function geoRead() { let st = "none"; if (navigator.geolocation) { st = "ask"; try { const p = (await navigator.permissions.query({ name: "geolocation" })).state; st = p === "denied" ? "blocked" : p === "granted" && geoOn() ? "on" : "ask"; } catch (_) { st = geoOn() ? "on" : "ask"; } } if (st !== geoSt) { geoSt = st; if (route === "me" && meOpen.has("gyms")) render(); } }
 function gymRows() {
   if (!geoSt) geoRead();
   const mapUrl = p => "https://www.google.com/maps/search/?api=1&query=" + p.lat + "," + p.lon;
@@ -3881,7 +3883,7 @@ function gymPicked(g) { setGymToday(g); gymQ = g.id !== settings.gymMain ? { k: 
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-gym]"); if (!b) return; const a = b.dataset.gym; haptic("tap");
   if (a === "later") { const d = today0(); d.setDate(d.getDate() + 7); settings.gymSkip = isoDay(d); saveSettings(); gymDone(); trainHeader(); return; }
-  if (a === "find") { b.textContent = "Finding…"; const pos = await getPos(); settings.gymGeo = !!pos; saveSettings(); gymQ = { k: "name", pos, first: true }; trainHeader(); return; }
+  if (a === "find") { b.textContent = "Finding…"; const pos = await getPos(); geoOn(pos); gymQ = { k: "name", pos, first: true }; trainHeader(); return; }
   if (a === "type") { gymQ = { k: "name", first: true }; trainHeader(); return; }
   if (a === "yes") { gymPicked(gymQ.g); return; }
   if (a === "pick") { gymQ = { k: "pick" }; trainHeader(); return; }
@@ -6876,8 +6878,8 @@ document.addEventListener("click", async ev => {
   if (act === "illset") { illSet(b.dataset.v); render(); return; }
   if (act === "illbetter") { illBetter(); render(); return; }
   if (act === "illclear") { illClear(); render(); return; }
-  if (act === "gymloc") { b.textContent = "Asking…"; const pos = await getPos(); settings.gymGeo = !!pos; saveSettings(); geoSt = ""; await geoRead(); if (!pos && geoSt !== "blocked") gymMsg = "No location yet. Try again outside, or allow it in the browser."; render(); return; }
-  if (act === "gymhere") { const g = gymBy(b.dataset.id); b.textContent = "Finding…"; const pos = await getPos(); if (pos && g) { g.pts = [...(g.pts || []), pos].slice(-5); settings.gymGeo = true; saveSettings(); gymMsg = "Saved this place for " + g.name + "."; } else gymMsg = "Could not find you. Check Location above."; geoSt = ""; await geoRead(); render(); return; }
+  if (act === "gymloc") { b.textContent = "Asking…"; const pos = await getPos(); geoOn(pos); geoSt = ""; await geoRead(); if (!pos && geoSt !== "blocked") gymMsg = "No location yet. Try again outside, or allow it in the browser."; render(); return; }
+  if (act === "gymhere") { const g = gymBy(b.dataset.id); b.textContent = "Finding…"; const pos = await getPos(); if (pos && g) { g.pts = [...(g.pts || []), pos].slice(-5); geoOn(true); saveSettings(); gymMsg = "Saved this place for " + g.name + "."; } else gymMsg = "Could not find you. Check Location above."; geoSt = ""; await geoRead(); render(); return; }
   if (act === "gymmain") { settings.gymMain = b.dataset.id; saveSettings(); render(); return; }
   if (act === "gymaddme") { const nm = cleanName(($("meGym") || {}).value); if (!nm) { $("meGym")?.focus(); return; } addGym(nm, null); render(); return; }
   if (act === "resume") { resumeSession(); render(); return; }
@@ -8368,7 +8370,7 @@ document.addEventListener("change", ev => { if (ev.target.id !== "ageDob") retur
 let obApi = null;
 const obApiLoad = () => obApi ? Promise.resolve(true) : obApiLoad.p || (obApiLoad.p = new Promise(res => {
   const s = document.createElement("script"); s.src = "setup.js?v=" + (CFG.version || "");
-  s.onload = () => { if (lazyStale(window.GN_SETUP_V)) { obApiLoad.p = null; s.remove(); return res(false); } try { obApi = window.GN_SETUP({ get D() { return D; }, get rows() { return rows; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get DSK() { return DSK; }, get reduceMotion() { return reduceMotion; }, get ob() { return ob; }, set ob(v) { ob = v; }, get obInstall() { return obInstall; }, set obInstall(v) { obInstall = v; }, get obpFail() { return obpFail; }, set obpFail(v) { obpFail = v; }, get obpApi() { return obpApi; }, get pb() { return pb; }, set pb(v) { pb = v; }, $, AGE_ADULT, AGE_MIN, BW_KG, CFG, CPLAN, GENDERS, GOALS, GYM_R, H_CM, OB, OB_ACT, OB_AUTO, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, PB_GROUPS, PRIVACY_AT, SKINS, SPLITS, SPLIT_DAYS, START_OFF, STYLE_CARDIO, STYLE_ICON, WDN3, addD, addGym, ageAt, ageGate, ageNow, applyTheme, audioInit, beep, blankWord, bodySVG, bwNow, cardioKeyFor, cardioNeeded, celebrate, cleanName, cleanTxt, cmToFtIn, dayMs, digest, distM, dobFromAge, enqueue, esc, fmtDate, genderSet, getPos, gyms, hCm, hLabel, haptic, hasText, initialsOf, isoDay, isoOf, kgToStLb, loggedSets, ls, maxWeek, num, nutriApply, obFocusList, obGuardHtml, obKeep, obWearTip, obpLoad, obpOn, ownDays7, quickMsg, render, saveSettings, setTodayWeight, settings, sourceSet, splitRecs, styleFromGoals, styleList, styleMain, styleOf, tgt, tgtRow, themeFx, today0, trainOrder, wLabel }); res(true); } catch (e) { obApiLoad.p = null; res(false); } };
+  s.onload = () => { if (lazyStale(window.GN_SETUP_V)) { obApiLoad.p = null; s.remove(); return res(false); } try { obApi = window.GN_SETUP({ get D() { return D; }, get rows() { return rows; }, get start() { return start; }, get cdCache() { return cdCache; }, set cdCache(v) { cdCache = v; }, get DSK() { return DSK; }, get reduceMotion() { return reduceMotion; }, get ob() { return ob; }, set ob(v) { ob = v; }, get obInstall() { return obInstall; }, set obInstall(v) { obInstall = v; }, get obpFail() { return obpFail; }, set obpFail(v) { obpFail = v; }, get obpApi() { return obpApi; }, get pb() { return pb; }, set pb(v) { pb = v; }, $, AGE_ADULT, AGE_MIN, BW_KG, CFG, CPLAN, GENDERS, GOALS, GYM_R, H_CM, OB, OB_ACT, OB_AUTO, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, PB_GROUPS, PRIVACY_AT, SKINS, SPLITS, SPLIT_DAYS, START_OFF, STYLE_CARDIO, STYLE_ICON, WDN3, addD, addGym, ageAt, ageGate, ageNow, applyTheme, audioInit, beep, blankWord, bodySVG, bwNow, cardioKeyFor, cardioNeeded, celebrate, cleanName, cleanTxt, cmToFtIn, dayMs, digest, distM, dobFromAge, enqueue, esc, fmtDate, genderSet, geoOn, getPos, gyms, hCm, hLabel, haptic, hasText, initialsOf, isoDay, isoOf, kgToStLb, loggedSets, ls, maxWeek, num, nutriApply, obFocusList, obGuardHtml, obKeep, obWearTip, obpLoad, obpOn, ownDays7, quickMsg, render, saveSettings, setTodayWeight, settings, sourceSet, splitRecs, styleFromGoals, styleList, styleMain, styleOf, tgt, tgtRow, themeFx, today0, trainOrder, wLabel }); res(true); } catch (e) { obApiLoad.p = null; res(false); } };
   s.onerror = () => { obApiLoad.p = null; s.remove(); res(false); }; document.head.append(s); }));
 const showOnboarding = async () => { if (await obApiLoad()) { document.querySelector("#banner [data-act=intro]")?.parentNode.remove(); return obApi.showOnboarding(); } $("banner").innerHTML = `<div class="msg bad">${IMP_FAIL} <button type="button" data-act="intro">Try again</button></div>`; ageGate(); };
 
