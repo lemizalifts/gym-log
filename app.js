@@ -2006,7 +2006,7 @@ function viewToday() {
   if (isToday && noTrain) planH += pt("learn");   // AF203   // D37 RI10: the focus picked in the Sunday review
   for (const [key, title] of SECS) {
     if (key === "training" && ((p && p.pre) || noTrain)) continue;
-    const cols = fieldsOf(key, i).filter(f => f.length > 1 && !hiddenF(f[0])).map(f => f[0]); if (!cols.length && !(key === "day" ? nightFood(i) : hasWearable())) continue;   // every box is off: no empty part
+    const cols = fieldsOf(key, i).filter(f => f.length > 1 && !hiddenF(f[0])).map(f => f[0]); if (!cols.length && !(key === "day" ? nightFood(i) : hasWearable()) && !noteRows(key)) continue;   // every box is off: no empty part, but a note keeps its place
     const [n, tot] = secCount(i, key);
     if (tl && key === "morning" && hr >= 4 && !nightAuto.has(dayKey(i)) && sigOff(i) && !markOf(i).none) { nightAuto.add(dayKey(i)); secOpened.add(dayKey(i) + "|morning"); }
     h = `<details class="sec" data-sec="${key}" ${(!tl && (key === openKey || (!openKey && key === "morning")) && !secFolded.has(dayKey(i) + "|" + key)) || (tl && secOpened.has(dayKey(i) + "|" + key)) || (pasteOpen && pasteSec === key) ? "open" : ""}><summary><div><h2>${title}</h2>${cols.length ? `<div class="sub">${secSub(key, cols)}</div>` : ""}</div><span class="tick ${tot && n === tot ? "ok" : ""}">${tot ? n + "/" + tot : ""}</span>${noteRows(key)}</summary><div class="secbody">`;
