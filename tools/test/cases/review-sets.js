@@ -116,7 +116,11 @@ const sum = (rs, k, c) => rs.filter(v => v[2] === k).reduce((a, v) => a + v[c], 
     if (built) await h.page.evaluate(() => document.querySelector('[data-act=pbbuild]').click());
     else await h.ev(`imp = { plan: { weeks: Array.from({ length: 6 }, (_, i) => ({ w: i + 1, deload: false, sessions: ${JSON.stringify(days)}.map(([name, ex]) => ({ name, ex: ex.map(n => ({ name: n, sets: 3, reps: "8-10", rir: "2" })) })) })) }, msg: "" }; render(); 1`);
     await h.page.waitForTimeout(500); await h.page.evaluate(a => document.querySelector(`[data-act=${a}]`).click(), built ? 'pbuse' : 'impuse'); await h.page.waitForTimeout(3500);
-    const m = await h.ev('settings.revSets'); await h.ev(['BC', 'BH', 'BM', 'BO'].map(c => dec(1, c, 'ADD')).join('; ')); const d = await h.ev('rows.filter(x => x.week === 2 && !x.added).reduce((a, x) => a + x.sets - rvRaw(x), 0)');
+    const m = await h.ev('settings.revSets'); await h.ev(['BC', 'BH', 'BM', 'BO'].map(c => dec(1, c, 'ADD')).join('; ')); const d = await h.ev('rows.filter(x => x.week === 2 && !x.added).reduce((a, x) => a + x.sets - (parseInt(D.log[x.r - 5][3]) || 0), 0)');
     check(built ? 'Use as my plan in the builder: marked as an app plan, ADD changes week 2' : 'an import: marked as not an app plan, ADD changes nothing', m && m.app === built && m.from === 1 && (built ? d >= 5 : d === 0) && !h.errs.length, { m, d, errs: h.errs.slice(0, 2) }); await h.browser.close();
   }
+  // review-sets.js does not load the first time: the plan's own sets show, no error, and the next digest gets the file and the ADD counts
+  let no = true; h = await open({ now: '2027-01-04T09:00:00', hash: '#train', token: true, ls: FIXED, settings: APP, route: page => page.route('**/review-sets.js*', r => no ? r.abort() : r.fallback()) }); await h.page.waitForTimeout(600); await h.ev(dec(3, 'BC', 'ADD')); await h.page.waitForTimeout(400);
+  const x4 = await h.ev(WEEK(4)); no = false; await h.ev('digest()'); await h.page.waitForTimeout(800); const y4 = await h.ev(WEEK(4));
+  check('the file fails once: plan sets show, then the ADD counts', x4.every(v => v[3] === v[4]) && sum(y4, 0, 3) === sum(y4, 0, 4) + 2 && !h.errs.length, { x: [sum(x4, 0, 3), sum(x4, 0, 4)], y: [sum(y4, 0, 3), sum(y4, 0, 4)], errs: h.errs.slice(0, 2) }); await h.browser.close();
 })();

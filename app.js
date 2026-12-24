@@ -1078,7 +1078,7 @@ async function loadAll(maySkip) {
   queueOnto(D, sent); tapeRepair();
   setTimeout(() => loadBlocks(), 0);   // earlier blocks ("Block N Log" tabs): records, scores and charts count across blocks
   setTimeout(() => demoLibLoad(), 0);
-  setTimeout(() => loadSetsMode(), 0);
+  setTimeout(() => rsLoad().then(() => rsApi && rsApi.mode()), 0);
   setTimeout(() => loadCardio(), 0);   // the coach reads cardio now (1.54.0), so it loads with the rest
   setTimeout(() => loadGyms(), 0);     // gyms follow the sheet (Gyms tab), so a new phone has them
   setTimeout(() => loadSettingsTab(), 0);   // BS3: settings follow the sheet too
@@ -1513,7 +1513,7 @@ function rvAuto() {
   const due = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7, 4); if (Date.now() < due) return;
   const done = lsBlk("gl.rvauto"); if (done[w] || +settings.rvAutoW >= w || !rows.some(x => x.week === w && loggedSets(x))) return;   // nothing trained that week = nothing to apply
   if (featOn("settingsSync") && setTab === undefined) return;   // another phone may have done it (settings.rvAutoW): wait for the sheet's settings
-  { const c = ls.get("gl.setsfx", null); if (!c || c.k !== setsFxKey() || c.fixed) rvMarkOld(); }   // before this step saves a decision, so that decision counts
+  { const c = ls.get("gl.setsfx", null); if (rsApi && (!c || c.k !== setsFxKey() || c.fixed)) rsApi.markOld(); }   // before this step saves a decision, so that decision counts
   const r = WR0 + w, rowv = D.review[w] || (D.review[w] = []), data = [], got = [];
   for (const [k, [g, , dec]] of reviewGroups().entries()) {
     const had = decOf(rv(w, dec)), o = had || ["ADD", "HOLD", "CUT", "DELOAD"].find(z => String(sugOf(w, k)).toUpperCase().startsWith(z)); const raw = String(rv(w, dec)); if (!o || (had && (raw === had || /[a-z\d]/i.test(raw.trim().slice(had.length)))) || (!had && /[a-z]/i.test(raw))) continue;   // words the person typed are kept: only case, spaces and stray marks are cleaned, only cells with no letters get the suggestion
@@ -3599,6 +3599,7 @@ async function loadSettingsTab() {
   setStamp(); const up = setMerge(v) || setTab === null;
   fixSessCols();   // before the settings write below, so its done flag goes out with it
   if (up) setSync(true);
+  await Promise.race([rsLoad(), new Promise(r => setTimeout(r, 3000))]);   // rvAuto saves decisions that must count
   rvSets(); rvAuto();
 }
 // the newer change wins per key; true = this phone has something the sheet does not
@@ -3783,7 +3784,7 @@ function varPick(x) {
    cannot be used (Remove at the saved sets or 1 set, Add at the most sets a row holds). */
 const S_SVG = p => `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">${p}</svg>`, S_PLUS = '<path d="M12 6v12M6 12h12"/>';
 const setMin = x => Math.max(1, loggedSets(x)), sBtn = (a, t, p, off) => `<button type="button" data-a="${a}"${off ? " disabled" : ""}><i class="ic">${S_SVG(p)}</i>${t}</button>`;
-const setAdj = x => x.lpd === "skip" ? "" : `<div class="mo-setab">${sBtn("setless", "Remove a set", '<path d="M6 12h12"/>', x.sets <= setMin(x) || (x.setsPlan != null && rvSetsOf(x, 1) >= x.sets))}${sBtn("setmore", "Add a set", S_PLUS, (x.setsBase ?? x.sets) >= REPS.length || (x.setsPlan != null && rvSetsOf(x, REPS.length) <= x.sets))}</div>`;
+const setAdj = x => x.lpd === "skip" ? "" : `<div class="mo-setab">${sBtn("setless", "Remove a set", '<path d="M6 12h12"/>', x.sets <= setMin(x) || (x.setsPlan != null && rsApi.of(x, 1) >= x.sets))}${sBtn("setmore", "Add a set", S_PLUS, (x.setsBase ?? x.sets) >= REPS.length || (x.setsPlan != null && rvSetsOf(x, REPS.length) <= x.sets))}</div>`;
 /* RW105 motion: change() runs the real add or remove and the card is drawn again, then the rows move. Add: the new row slides
    out from under the last one and the + flies from the button to the new set number, turning into it. Remove: a copy of the
    old last row slides back up under the one above and goes. Reduce motion: the plain redraw only. */
@@ -3817,9 +3818,7 @@ function setFx(x, more, change) {
 }
 function setPlan(x, b) {
   const lg = D.log[x.r - 5]; dlC = null;
-  if (lg && rvOn() && x.week > 1 && !x.added) {   // review decisions move the sets of this sheet: find the plan number that shows b sets (the ADD can move to another lift)
-    let best = b, d = 99; for (let raw = 1; raw <= REPS.length; raw++) { lg[3] = String(raw); x.setsPlan = raw; dlC = null; rvSets(); const e = Math.abs(x.sets - b); if (e < d) { d = e; best = raw; } }
-    lg[3] = String(best); x.setsPlan = best; dlC = null; rvSets(); b = best; }
+  if (lg && rsApi && rsApi.on() && x.week > 1 && !x.added) b = rsApi.fit(x, b);
   else x.setsBase = x.sets = b;
   const row = D.log[x.r - 5]; if (row) { row[3] = String(b); ls.set("gl.cache", D); } enqueue([{ range: `Log!D${x.r}`, values: [[b]] }]); }
 /* FK3 (Kyle 19 Dec 15:06): when every planned set is saved, Train stays open with a small bar instead of the recap.
@@ -4181,75 +4180,23 @@ const isDl = w => (w >= 1 && w === planDl()) || (settings.deloadW || []).include
 /* one muscle group set to DELOAD in the last review: only its rows are a deload (Recovery 23.1). The sheet cuts the sets, not the reps in reserve. */
 const grpDl = y => !y.arch && y.week > 1 && rv(y.week - 1, reviewGroups()[rvSlot(y)][2]) === "DELOAD";
 const isDlRow = y => isDl(y.week) || grpDl(y);
-/* ===== Sunday review decisions in a plan whose Log sets are plain numbers (coach audit 22 Dec, Kyle's pick) =====
-   The template's Log has a formula in every Sets cell that reads the decisions (Stages tab). A plan from the block builder has
-   plain numbers there, so ADD and CUT were saved and changed nothing. For those plans the
-   app now works the sets out itself, from the decisions, on every phone alike. Nothing is written to the sheet: Log D stays
-   the plan's number (x.setsPlan), so changing a decision back needs no undo.
-   ADD  = from the next week on, 2 more sets a week for that muscle: 1 each on 2 of its lifts, on different days when the plan
-          allows it, and other lifts at the next ADD. "Everything else": 1 more set for each muscle in it. At most 3 ADD steps
-          in a block (the template has 4 levels), never past 5 sets on a lift (the Log holds 5), not past 35 sets a week for a
-          muscle (the plan check's limit, Hypertrophy 1.1), and not in a deload week. The lifts are picked in plan order.
-          Hypertrophy Encyclopedia Part 6 (add 1-2 sets when the anchor sets hold).
-   CUT  = next week only (as in the template), the muscle goes to three quarters of its week's sets, to the nearest whole set.
-          Each set comes off the lift that has lost the smallest share so far, never the last set of a lift. Part 6: cut 20-30%.
-          Whole sets cannot give 25% when the muscle has few: 1 or 2 sets = no cut, 3 sets = 1 off (33%), 6 sets = 1 off (17%).
-   DELOAD = grpDl above. A week that is over keeps what was done: a decision changed later never makes a finished session
-   look unfinished. A sheet that has the formulas is left alone: setsFixed() says which kind this sheet is.
-   settings.revSets (synced) = { app: the plan came from the block builder, not from an import; from: the first week whose review
-   counts, so a decision saved before this rule existed changes nothing }. Off in coach view: those settings are the coach's. */
-const rvOn = () => !CV() && setsFixed() && !!settings.revSets && settings.revSets.app === true;
+// ADD and CUT for a plan from the block builder: review-sets.js works the sets out. Without that file the plan's own sets show.
+let rsApi = null;
+const rsLoad = () => rsLoad.p || (rsLoad.p = new Promise(res => { const s = document.createElement("script"); s.src = "review-sets.js?v=" + (CFG.version || "");
+  s.onload = () => { if (lazyStale(window.GN_RS_V)) { rsLoad.p = null; s.remove(); return res(); } try { rsApi = window.GN_RS({ get D() { return D; }, get rows() { return rows; }, get start() { return start; }, get PRACTICE() { return PRACTICE; }, get setTab() { return setTab; }, plDirty() { dlC = null; }, CV, REPS, ls, settings, saveSettings, api, render, featOn, planFor, today0, maxWeek, isDl, loggedSets, rv, rvMark, rvSlot, reviewGroups, setsFxKey }); rsApi.sets(); if (rows.some(x => x.setsPlan != null) && !document.activeElement?.matches("input,select,textarea")) render(); } catch (e) { console.error(e); rsApi = rsLoad.p = null; } res(); };
+  s.onerror = () => { rsLoad.p = null; s.remove(); res(); }; document.head.append(s); }));
+function rvSets() { if (rsApi) rsApi.sets(); else if (D && (ls.get("gl.setsfx", null) || {}).fixed) rsLoad(); }
 function rvMark(app, fresh) {
   let from = fresh ? 1 : Math.max(1, ((planFor(today0()) || {}).week || 0) - 1);
   if (!fresh) for (let w = from; w <= 25; w++) if (reviewGroups().some(g => String(rv(w, g[2]) ?? "").trim())) from = w + 1;
   settings.revSets = { app, from };
 }
-// a plan from before the mark: only the builder gives week 1 "2" and the last week "3-4" in reserve (an imported plan keeps its own numbers)
-function rvMarkOld() {
-  if (settings.revSets || CV() || PRACTICE || !start || (featOn("settingsSync") && setTab === undefined)) return;
-  const most = (w, v) => { const g = rows.filter(x => x.week === w && !x.added); return g.filter(x => String(x.rirBase ?? x.rir).replace("–", "-").trim() === v).length > g.length / 2; }, mw = maxWeek();
-  if (mw > 1 && most(1, "2") && most(mw, "3-4")) { rvMark(true); saveSettings(); }
-}
 // the review group of a Log row: the first of the person's 3 review muscles that the lift trains directly (or its main muscle group), else "Everything else" (3)
-function rvSlot(y) { const mus = reviewMuscles(), key = mus.join("|"); if (!rvSets.lib || rvSets.key !== key) { rvSets.lib = new Map(); rvSets.key = key; }
-  let k = rvSets.lib.get(y.plain);
-  if (k == null) { const e = (D.lib || []).find(v => v && v[0] === y.plain), c = e ? libCredOf(e) : null, g = exInfo(y).group; k = c ? mus.findIndex(m => pbGcred(c, m) >= 1) : -1; if (k < 0) k = mus.indexOf(g); rvSets.lib.set(y.plain, k = [k < 0 ? 3 : k, g]); }
+function rvSlot(y) { const mus = reviewMuscles(), key = mus.join("|"); if (!rvSlot.lib || rvSlot.key !== key) { rvSlot.lib = new Map(); rvSlot.key = key; }
+  let k = rvSlot.lib.get(y.plain);
+  if (k == null) { const e = (D.lib || []).find(v => v && v[0] === y.plain), c = e ? libCredOf(e) : null, g = exInfo(y).group; k = c ? mus.findIndex(m => pbGcred(c, m) >= 1) : -1; if (k < 0) k = mus.indexOf(g); rvSlot.lib.set(y.plain, k = [k < 0 ? 3 : k, g]); }
   return k[0]; }
 function setsFxKey() { return cvSid() + "|" + (start ? isoOf(start) : ""); }
-function setsFixed() { const c = ls.get("gl.setsfx", null); return !!c && c.k === setsFxKey() && c.fixed === true; }
-// which kind of sheet: one small read per session, after a full load (formulas do not show in the normal read). A skipped load
-// (sheet unchanged) reads nothing; saving a decision always does a full load, so the answer is there when it is needed.
-async function loadSetsMode() {
-  const k = setsFxKey(); if (loadSetsMode.seen === k || !rows.length) return; let j;
-  try { j = await api("GET", "/values:batchGet?ranges=" + encodeURIComponent("Log!D5:D398") + "&valueRenderOption=FORMULA"); } catch (_) { return; }
-  const vs = j && j.valueRanges && j.valueRanges[0] && j.valueRanges[0].values; if (!Array.isArray(vs) || !vs.length || k !== setsFxKey()) return;
-  loadSetsMode.seen = k; const fixed = !vs.some(v => /^=/.test(String((v || [])[0] ?? ""))), was = ls.get("gl.setsfx", null);
-  if (was && was.k === k && was.fixed === fixed) return;
-  ls.set("gl.setsfx", { k, fixed }); rvSets(); if (!(document.activeElement && document.activeElement.matches("input,select,textarea"))) render();
-}
-const rvRaw = x => Math.min(REPS.length, parseInt((D.log[x.r - 5] || [])[3]) || 0);   // the plan's own number, as the sheet holds it
-// the sets a moved row shows for a plan number: ADD first, then CUT; a week that is over keeps what was done
-function rvSetsOf(x, raw) { let v = Math.min(REPS.length, raw + (x.rvAdd || 0)); if (x.rvCut) v = Math.max(1, v - (x.rvOff || 0));
-  return x.rvPast ? Math.min(v, Math.max(raw, loggedSets(x))) : v; }
-function rvSets() {
-  rvSets.lib = null; if (D && setsFixed()) rvMarkOld(); const on = !!D && rvOn(), from = on ? Math.max(1, +settings.revSets.from || 1) : 1, byW = new Map();
-  for (const x of rows) { if (x.setsPlan != null) { x.setsBase = x.sets = rvRaw(x); x.setsPlan = null; }
-    if (on && x.week > 1 && !x.added && rvRaw(x) > 0) (byW.get(x.week) || byW.set(x.week, []).get(x.week)).push(x); }
-  if (!on) return;
-  const decs = reviewGroups().map(g => g[2]), now = (planFor(today0()) || {}).week || 0;
-  for (const [W, rs] of byW) { if (isDl(W)) continue;
-    decs.forEach((dec, k) => { const g = rs.filter(x => rvSlot(x) === k); if (!g.length) return;
-      let adds = 0; for (let w = from; w < W; w++) if (rv(w, dec) === "ADD") adds++;
-      const cut = W - 1 >= from && rv(W - 1, dec) === "CUT"; if (!adds && !cut) return;
-      const n = new Map(g.map(x => [x, 0])), tot = list => list.reduce((t, x) => t + Math.min(REPS.length, rvRaw(x) + n.get(x)), 0);
-      // one step: the lift with the fewest added sets so far, on a day not used in this step when there is one, in plan order
-      const step = (list, take) => { const days = new Set(); for (let i = 0; i < take && tot(list) < 35; i++) { const c = list.filter(x => rvRaw(x) + n.get(x) < REPS.length).sort((a, b) => n.get(a) - n.get(b) || days.has(a.day) - days.has(b.day) || a.r - b.r)[0]; if (!c) return; n.set(c, n.get(c) + 1); days.add(c.day); } };
-      for (let a = 0; a < Math.min(3, adds); a++) { if (k < 3) step(g, 2); else [...new Set(g.map(x => rvSets.lib.get(x.plain)[1]))].forEach(m => step(g.filter(x => rvSets.lib.get(x.plain)[1] === m), 1)); }
-      for (const x of g) { x.rvAdd = n.get(x); x.rvCut = cut; x.rvOff = 0; x.rvPast = false; }
-      if (cut) for (let left = tot(g) - Math.round(tot(g) * 0.75); left > 0; left--) {
-        const full = x => Math.min(REPS.length, rvRaw(x) + x.rvAdd), c = g.filter(x => full(x) - x.rvOff > 1).sort((a, b) => a.rvOff / full(a) - b.rvOff / full(b) || full(b) - full(a) || b.r - a.r)[0]; if (!c) break; c.rvOff++; }
-      for (const x of g) { x.rvPast = W < now; const raw = rvRaw(x), v = rvSetsOf(x, raw); if (v !== raw || x.rvAdd || x.rvCut) { x.setsPlan = raw; x.setsBase = x.sets = v; } } }); }
-}
 function applyMode() {
   applyMode0();
   /* after the time / energy / low-priority modes: R3 (first set under par) and the R1 effort cap. The stricter rule wins. */
@@ -9701,7 +9648,7 @@ async function savePlan0() {
   const i0 = Math.max(4, dailyIndexFor(today0())), daily = [];
   for (let i = i0; i < (D.daily || []).length; i++) { const q = planFor(dateForIndex(i)); daily.push([q && q.week > 0 && q.code ? q.code : "Rest"]); }
   if (daily.length) data.push({ range: `Daily!F${6 + i0}:F${5 + i0 + daily.length}`, values: daily });
-  loadSetsMode.seen = null; await enqueue(data); await Promise.race([refresh(true), new Promise(r => setTimeout(r, 20000))]);   // the edit is saved or queued by now; a read that never answers must not hold the editor
+  if (rsApi) rsApi.again(); await enqueue(data); await Promise.race([refresh(true), new Promise(r => setTimeout(r, 20000))]);   // the edit is saved or queued by now; a read that never answers must not hold the editor
 }
 /* ================= iPhone SHORTCUT "+1 set" =================
    A Shortcut opens …/gym-log/#quick. That logs the next set of today's current exercise with the same load,
@@ -10617,7 +10564,7 @@ async function writePlan(plan, opt) {   // opt (Start next block): force = sets 
   { const sw = {}; base.sessions.forEach(s => s.ex.forEach(x => { if (x.start) sw[stripTags(x.name)] = x.start; })); if (Object.keys(sw).length) settings.startW = sw; else delete settings.startW; if (settings.ptWW) Object.keys(sw).forEach(k => delete settings.ptWW[k]); }   // first loads from a plan file; any other plan clears them. Weights found with Find my working weight (ptWW) stay unless this file sets that lift
   rvMark(!!opt.built, !!opt.force);
   settings.planDays = base.sessions.length; saveSettings(); if (opt.done) opt.done();
-  loadSetsMode.seen = null;   // the Log sets are plain numbers now: read which kind of sheet this is again
+  if (rsApi) rsApi.again();   // the Log sets are plain numbers now: read which kind of sheet this is again
   await loadAll();
   return chk.warn;
 }
