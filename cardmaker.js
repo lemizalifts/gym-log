@@ -113,15 +113,17 @@ window.GN_CM = G => {
   /* This session against the person's own best of the last 30 sessions of the lift done the same way (machine and execution), raw,
      so a later rule can compare a person with themselves (Kyle, 24 Dec). n = the earlier sessions that count: 0 = a new lift.
      now and best = estimated max in kg. Where that is not possible (bodyweight, assistance, pin numbers, only sets of more than
-     15 reps): reps = 1 and both are the most reps, with reps in reserve, at this weight or a harder one; n without best = nothing to compare (harder than ever, or no earlier set of 15 reps or less).
-     Left out: sets of 0 or over 100 reps, sets with no load, and a past best that stands alone, 1.5 times and 20 kg over all others (a typo). */
+     15 reps): reps = 1 and both are the most reps (seconds for a timed lift), with reps in reserve, at this weight or a harder one.
+     n without best = nothing to compare: harder than ever, only earlier sets of over 15 reps, or only a past value that looks like a typo.
+     Left out: sets of 0 reps, sets with no load, sets the app calls impossible (setBad), and a past value that stands alone, 1.5 times
+     and 20 over all others with today's: most likely a typo, but one real best that is so far ahead goes too. */
   function ownBest(x, old) {
-    const r1 = v => Math.round(v * 10) / 10, ok = y => Object.assign({}, y, { s: done(y).filter(z => +z.reps > 0 && +z.reps <= 100 && (G.bwLift(y) || sLoad(y, z) != null)) });
-    const t = ok(x), last = old.filter(y => (y.ex || "") === (x.ex || "")).map(ok).filter(y => y.s.length).slice(0, 30), n = last.length, e = t.s.length ? e1(t) : null; if (!t.s.length) return null;
-    if (e != null) { const v = last.map(e1).filter(a => a > 0), real = v.filter((a, i) => [e, ...v.filter((_, j) => j !== i)].some(b => a <= b * 1.5 || a - b < 20)); return Object.assign({ now: r1(e), n }, real.length ? { best: r1(Math.max(...real)) } : {}); }
-    const less = G.isAssist(mk(x)), w = (y, z) => sLoad(y, z) || 0, top = (less ? Math.min : Math.max)(...t.s.map(z => w(t, z)));
-    const most = y => Math.max(0, ...y.s.filter(z => less ? w(y, z) <= top : w(y, z) >= top).map(z => +z.reps + Math.max(0, Math.min(4, parseFloat(z.rir) || 0)))), best = Math.max(0, ...last.map(most));
-    return Object.assign({ reps: 1, now: most(t), n }, best ? { best } : {});
+    const r1 = v => Math.round(v * 10) / 10, ok = y => Object.assign({}, y, { s: done(y).filter(z => !G.setBad(y, z) && G.repsTyped(z.reps) > 0 && (G.bwLift(y) || sLoad(y, z) != null)).map(z => Object.assign({}, z, { reps: String(G.repsTyped(z.reps)) })) });
+    const t = ok(x), last = old.filter(y => (y.ex || "") === (x.ex || "")).map(ok).filter(y => y.s.length).slice(0, 30); if (!t.s.length) return null;
+    const e = e1(t), less = G.isAssist(mk(x)), w = (y, z) => sLoad(y, z) || 0, top = (less ? Math.min : Math.max)(...t.s.map(z => w(t, z)));
+    const most = y => Math.max(0, ...y.s.filter(z => less ? w(y, z) <= top : w(y, z) >= top).map(z => +z.reps + Math.max(0, Math.min(4, parseFloat(z.rir) || 0))));
+    const f = e == null ? most : e1, now = f(t), v = last.map(f).filter(a => a > 0), real = v.filter((a, i) => [now, ...v.filter((_, j) => j !== i)].some(b => a <= b * 1.5 || a - b < 20));
+    return Object.assign(e == null ? { reps: 1 } : {}, { now: r1(now), n: last.length }, real.length ? { best: r1(Math.max(...real)) } : {});
   }
   function summary(rs, min) {
     const all = rs.flatMap(x => done(x).map(z => ({ x, r: +z.reps || 0 }))), n = all.length, part = f => n ? all.filter(f).length / n : null, bw = new Set(rs.filter(G.bwLift));
