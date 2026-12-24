@@ -4961,12 +4961,12 @@ function viewProgress0() {
   if (pWeek == null) pWeek = progWeekDefault();
   const w = pWeek;
   const PS = progSubs(), sub = PS.some(x => x[0] === subRoute) ? subRoute : PS[0][0]; guideSub = sub;
-  $("top").innerHTML = head("Progress", `Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}`,
+  $("top").innerHTML = head("Progress", isDsk() ? `Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}` : rv(w, 1) ? "from " + esc(rv(w, 1)) : "",
     `<div class="row2">${stepper("pdown", "pup", w === 0 ? "Intro" : "Week " + w)}</div>${segs("progress", sub, PS)}`);
   if (!progApi) { const was = progFail; progLoad().then(ok => { if (route === "progress" && ["pl", "review", "strength"].includes(progSubs().some(x => x[0] === subRoute) ? subRoute : progSubs()[0][0]) && (ok || !was)) { render(); if (ok) animateIn("fade"); } }); }   // prog.js: once, the first time Progress opens; a failed load redraws once to say so
   if (sub === "cardio") { $("view").innerHTML = progCardioView(); moProg(); return; }
   if (sub === "tt") { $("view").innerHTML = ttApi ? ttApi.prog() : ttWait(); if (!ttApi) ttLoad(); return; }   // TT14: Skills, Hybrid or Work part (tt.js)
-  if (sub === "pl" && !progApi) { $("view").innerHTML = progFail ? `<p class="hint">This part of Progress could not load. Check your connection, then open it again.</p>` : `<div class="card"><div class="sk" style="width:60%;height:18px"></div></div>`; moProg(); return; }
+  if ((sub === "pl" || (sub === "strength" && !isDsk() && !progFail)) && !progApi) { $("view").innerHTML = progFail ? `<p class="hint">This part of Progress could not load. Check your connection, then open it again.</p>` : `<div class="card"><div class="sk" style="width:60%;height:18px"></div></div>`; moProg(); return; }
   if (sub === "pl") { $("view").innerHTML = progApi.plView(); gemsOn($("view")); moProg(); return; }   // powerlifting section, part 1
   let h = "";
   const S = {};
@@ -5044,6 +5044,7 @@ function viewProgress0() {
   if (u18() && stTab === "compete") stTab = "lifts";   // U4: under 18, no comparison with other lifters, so no Compete tab
   const stTabs = sub === "strength" ? `<div class="chips eq sttabs" style="--n:${u18() ? 3 : 4}" data-sttabs>${[["lifts", "Lifts"], ["records", "Records"], ...(u18() ? [] : [["compete", "Compete"]]), ["totals", "Totals"]].map(([v, l]) => `<button type="button" data-v="${v}" class="${stTab === v ? "on" : ""}" aria-pressed="${stTab === v}">${l}</button>`).join("")}</div>` : "";
   $("view").innerHTML = stTabs + pick.join("");
+  if (sub === "strength" && progApi && !isDsk()) progApi.stPhone($("view"), stTab);
   if (sub === "strength") $("view").dataset.stt = stTab; else delete $("view").dataset.stt;
   if (sub === "strength") gemsOn($("view"));
   moProg();
@@ -5112,14 +5113,14 @@ function strengthMore() {
   const dOf = y => dateForIndex(dIndexOf(y)), dd = d => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const e1Row = y => { try { return sessE1(y, { bw: false }, bwAt(dIndexOf(y))).e1 || 0; } catch (e) { return rowE1(y); } };
   // DS16 anchor lifts: the first lift of each plan day, best estimated max per week from the log
-  { const w = Math.max(1, ...done.map(y => y.week)), codes = weekCodes(), wks = [...Array(4)].map((_, k) => w - 3 + k).filter(k => k >= 1);
+  { const w = Math.max(1, ...done.map(y => y.week)), codes = weekCodes(), wks = [...Array(isDsk() ? 4 : 6)].map((_, k, a) => w - a.length + 1 + k).filter(k => k >= 1);
     const lines = codes.map(c => { const x = dayRows(w, c)[0] || dayRows(1, c)[0]; if (!x) return null;
       const v = wks.map(k => { const ys = rows.filter(y => y.week === k && y.plain === x.plain && loggedSets(y) && num(y.load) != null); return ys.length ? Math.max(...ys.map(e1Row)) : null; });
       const f = v.find(n => n), l = [...v].reverse().find(n => n); return { n: nice(x.plain), p: x.plain, c, v, ch: f && l && f !== l ? (l / f - 1) * 100 : null }; }).filter(Boolean);
     const nm = [...new Set(lines.map(r => r.n))];   // W1: before any log, name the person's own anchor lifts, never a fixed list
     if (lines.length && !lines.some(r => r.v.some(Boolean))) out.anchors = `<section class="card dsanch"><h2>Anchor lifts</h2><p class="sub">Anchor lifts are the first lift of each plan day: ${esc(nm.length > 1 ? nm.slice(0, -1).join(", ") + " and " + nm[nm.length - 1] : nm[0])}. Their estimated max shows here by week once you have logged them.</p></section>`;
     else if (lines.length) out.anchors = `<section class="card dsanch"><h2>Anchor lifts</h2><div class="sub">Estimated max by week, from your log. The first lift of each plan day.</div><table class="t"><tr><th>Lift</th>${wks.map(k => `<th class="n">Wk ${k}</th>`).join("")}<th class="n">Change</th></tr>
-      ${lines.map(r => { const li = r.v.map(Boolean).lastIndexOf(true), B = li < 0 ? null : moBand(r.p, nowI); return `<tr><td>${esc(r.n)} <span class="sub">(${esc(r.c)})</span></td>${r.v.map((n, j) => `<td class="n">${n ? fmtKg(Math.round(n * 2) / 2) : "–"}${j === li && B ? `<i class="mo-band" style="--bw:${B.f.toFixed(3)}" title="Range ${fmtKg(Math.round(B.lo))} to ${fmtKg(Math.round(B.hi))} kg"></i>` : ""}</td>`).join("")}<td class="n ${r.ch > 0 ? "up" : r.ch < 0 ? "down" : ""}">${r.ch == null ? "–" : (r.ch > 0 ? "+" : "") + r.ch.toFixed(1) + "%"}</td></tr>`; }).join("")}</table><p class="hint">The bar under the newest number shows the estimate's range. It is narrower when your sets end close to failure with few reps.</p></section>`; }
+      ${lines.map(r => { const li = r.v.map(Boolean).lastIndexOf(true), B = li < 0 ? null : moBand(r.p, nowI); return `<tr data-p="${esc(r.p)}"><td>${esc(r.n)} <span class="sub">(${esc(r.c)})</span></td>${r.v.map((n, j) => `<td class="n">${n ? fmtKg(Math.round(n * 2) / 2) : "–"}${j === li && B ? `<i class="mo-band" style="--bw:${B.f.toFixed(3)}" title="Range ${fmtKg(Math.round(B.lo))} to ${fmtKg(Math.round(B.hi))} kg"></i>` : ""}</td>`).join("")}<td class="n ${r.ch > 0 ? "up" : r.ch < 0 ? "down" : ""}">${r.ch == null ? "–" : (r.ch > 0 ? "+" : "") + r.ch.toFixed(1) + "%"}</td></tr>`; }).join("")}</table><p class="hint">The bar under the newest number shows the estimate's range. It is narrower when your sets end close to failure with few reps.</p></section>`; }
   // DS4 plateau finder: no new best for 3 weeks or more, still trained in the last 14 days
   let recs = []; try { recs = records(); } catch (e) {}
   { const by = {}; for (const y of done.filter(y => num(y.load) != null)) { const k = keyOf(y) + "|" + vk(y); (by[k] = by[k] || { ys: [], best: null }).ys.push(y); }

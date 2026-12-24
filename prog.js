@@ -408,12 +408,12 @@ function yearBest() {
 function effort() {
   const by = {}; for (const y of G.rows.filter(loggedSets)) { for (const z of y.s) { if (z.reps === "" || z.rir === "" || String(z.v || "").trim() === "str") continue; const v = num(z.rir); if (v == null || v < 0 || v > 10) continue;
     const o = by[y.plain] = by[y.plain] || {}, w = o[y.week] = o[y.week] || [0, 0]; w[0] += v; w[1]++; } }
-  const wks = [...new Set(Object.values(by).flatMap(o => Object.keys(o).map(Number)))].sort((a, b) => a - b).slice(-4);
+  const wks = [...new Set(Object.values(by).flatMap(o => Object.keys(o).map(Number)))].sort((a, b) => a - b).slice(document.documentElement.classList.contains("dsk") ? -4 : -6);
   const L = Object.entries(by).map(([n, o]) => ({ n, o, c: wks.reduce((a, w) => a + (o[w] ? o[w][1] : 0), 0) })).filter(x => x.c && wks.filter(w => x.o[w]).length >= 2).sort((a, b) => b.c - a.c).slice(0, 8);
   if (!L.length || wks.length < 2) return `<section class="card steff"><h2>How close to failure</h2><p class="sub">Shows once a lift has reps in reserve (RIR) typed in 2 different weeks.</p></section>`;
   const wl = w => w === 0 ? "Intro" : "Wk " + w;
   return `<section class="card steff"><h2>How close to failure</h2><p class="sub">The average reps in reserve (RIR) you typed for each lift, by week. A lower number means your sets were closer to failure.</p>
-    <div class="stx"><table class="t"><tr><th>Lift</th> ${wks.map(w => `<th class="n">${wl(w)}</th> `).join("")}</tr>${L.map(x => `<tr><td>${esc(nice(x.n))}</td> ${wks.map(w => `<td class="n">${x.o[w] ? (Math.round(x.o[w][0] / x.o[w][1] * 10) / 10).toLocaleString("en-GB") : "–"}</td> `).join("")}</tr>`).join("")}</table></div>
+    <div class="stx"><table class="t"><tr><th>Lift</th> ${wks.map(w => `<th class="n">${wl(w)}</th> `).join("")}</tr>${L.map(x => `<tr data-p="${esc(x.n)}"><td>${esc(nice(x.n))}</td> ${wks.map(w => `<td class="n">${x.o[w] ? (Math.round(x.o[w][0] / x.o[w][1] * 10) / 10).toLocaleString("en-GB") : "–"}</td> `).join("")}</tr>`).join("")}</table></div>
     <p class="hint">Only the RIR you typed counts. A set saved with the plan's RIR does not.</p></section>`;
 }
 // AF58: hard sets per muscle group per calendar month, last 4 months; indirect work counts half (the plan builder's rule)
@@ -460,5 +460,40 @@ function blockVs() {
 document.addEventListener("change", ev => { const s = ev.target.closest("[data-bvs]"); if (!s) return; if (s.dataset.bvs === "a") bvA = +s.value; else bvB = +s.value; render(); });
 document.addEventListener("click", ev => { const b = ev.target.closest("[data-act=bestfrom]"); if (!b) return; if (b.dataset.v) settings.bestFrom = b.dataset.v; else delete settings.bestFrom; saveSettings(); render(); });
 const stCards = () => (stCr = new Map(), 0) || [["records", yearBest()], ["lifts", effort()], ["totals", monthSets()], ["totals", balance()], ["totals", blockVs()]];
-return { riCards, plView, stCards, attAct };
+/* US16 (Kyle 24 Dec): Strength on the phone. The two week tables become colour grids and every other Lifts card becomes one line
+   with its answer, which opens to the same card. The PC keeps the cards. */
+function stPhone(V, tab) {
+  const lifts = [...V.querySelectorAll('[data-stt="lifts"]')], tabs = V.querySelector("[data-sttabs]");
+  const val = td => parseFloat(td.textContent);
+  for (const t of V.querySelectorAll(".dsanch table.t, .steff table.t")) {
+    const rir = !!t.closest(".steff"); t.closest("section").classList.add("stg");
+    if (!rir) t.querySelector("tr").lastElementChild.remove();
+    for (const tr of [...t.rows].slice(1)) {
+      tr.dataset.hist = tr.dataset.p; tr.cells[0].insertAdjacentHTML("afterbegin", `<button type="button" data-hist="${esc(tr.dataset.p)}"></button>`); tr.cells[0].firstChild.append(tr.cells[0].childNodes[1]);
+      const c = [...tr.cells], td = c.slice(1, rir ? undefined : -1), nm = c[0]; let last = null;
+      if (!rir) { const ch = c[c.length - 1], cd = nm.querySelector(".sub"), g = ch.textContent; cd.textContent = cd.textContent.replace(/[()]/g, "") + (g === "–" ? "" : " · " + g); ch.remove(); }
+      for (const x of td) { const v = val(x); if (isNaN(v)) { x.classList.add("no"); continue; }
+        if (rir) x.style.setProperty("--k", Math.max(0, 1 - v / 3).toFixed(2)); else if (last != null && v !== last) x.classList.add(v < last ? "dn" : v / last > 1.01 ? "up2" : "up1");
+        last = v; }
+    }
+  }
+  const n = (s, q) => s.querySelectorAll(q).length, lift = k => k + (k === 1 ? " lift" : " lifts");
+  for (const s of lifts) {
+    if (s.classList.contains("stg")) continue;
+    const h = s.querySelector("h2"), sub = s.querySelector("summary .sub"), rows = n(s, ".dsrow, .plist button, .valrow"), nx = /^Next: (.+)\.$/.exec(sub ? sub.textContent : "");
+    const ans = s.matches(".techcard") ? (nx ? nx[1] : "all used") : s.matches(".dsplat") ? (rows ? lift(rows) : "none") : s.matches(".dsfore") ? lift(n(s, "tr") - 1) : s.matches(".dsanch, .steff") ? "not yet" : s.querySelector(".exgrid") ? String(rows) : lift(rows);
+    const old = s.querySelector("details.more"), d = document.createElement("details"), b = document.createElement("div");
+    d.className = "stl"; d.innerHTML = `<summary><h2></h2><span>${esc(ans)}</span></summary>`; d.querySelector("h2").textContent = h.textContent; b.className = "stlb"; h.remove();
+    if (old) { if (sub && !s.querySelector(".exgrid")) b.append(sub); old.querySelector("summary").remove(); b.append(...old.childNodes); } else b.append(...s.childNodes);
+    d.append(b); s.replaceChildren(d); s.classList.add("stln");
+  }
+  const g = V.querySelector(".dsanch.stg"), e = V.querySelector(".steff");
+  if (g) { g.querySelector(".hint").innerHTML = `<i class="up2"></i>Up <i class="dn"></i>Down <i></i>Same. Tap a row for its sets. The line under the newest number shows the estimate's range.`; }
+  if (g) g.querySelector(".sub").textContent = "Estimated max by week. The first lift of each plan day.";
+  if (e && e.matches(".stg")) e.querySelector(".sub").textContent = "Average reps in reserve (RIR) you typed. A lower number is closer to failure.";
+  if (tab !== "lifts") return;
+  if (tabs) V.append(tabs);
+  const f = lifts.find(s => s.matches(".dsanch")); if (f) { (V.querySelector(".badsets") || { after: x => V.prepend(x) }).after(f); if (e) f.after(e); }
+}
+return { riCards, plView, stCards, stPhone, attAct };
 };
