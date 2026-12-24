@@ -7,15 +7,16 @@ for _d in ('img', 'fx', 'art'):
 for _d in ('img', 'fx', 'art'): os.makedirs(APP + '/' + _d, exist_ok=True)
 frags = json.load(open('/tmp/exp/frags.json')); assets = json.load(open('/tmp/exp/assets.json'))
 arts = json.load(open('/tmp/exp/arts.json'))
-# The base art Kyle decided per type (Base Art Lab, 22 Dec 10:47-10:49, and Card Lab 2 CL234, 10:16): 8 to 10 per type.
+# The base art Kyle decided per type (Base Art Lab, 22 Dec 10:47-10:49, and Card Lab 2 CL234, 10:16, and CL236, CL237, 15:51, CL247, 20:30, and CL249, 21:06): 8 to 11 per type.
 # Any art not listed here is left out of cards/. IR250 and IR251 come from the CL234 round (image model, then 200 shapes).
+# BO14 came out on 22 Dec when BO205 went in (11 per type): its face is cut off and dark on the card. Its file is kept in the card thread's notes.
 DECIDED = {
-    'power': ['PW12a', 'PW45', 'PW64', 'PW67', 'PW77', 'PW81', 'PW82', 'PW98', 'PW101'],
+    'power': ['PW12a', 'PW45', 'PW64', 'PW67', 'PW77', 'PW81', 'PW82', 'PW98', 'PW101', 'PW121', 'PW123'],
     'pump': ['PU02', 'PU61', 'PU97', 'PU101', 'PU113', 'PU130', 'PU147', 'PU211'],
     'grind': ['GR81', 'GR88', 'GR112', 'GR130', 'GR141', 'GR164', 'GR184', 'GR197'],
     'engine': ['EN17', 'EN41', 'EN45', 'EN58', 'EN85', 'EN86', 'EN93', 'EN107', 'EN124'],
     'iron': ['IR64', 'IR110', 'IR163', 'IR218', 'IR231', 'IR235', 'IR237', 'IR241', 'IR250', 'IR251'],
-    'body': ['BO04', 'BO10', 'BO14', 'BO64', 'BO68', 'BO77', 'BO83', 'BO102'],
+    'body': ['BO04', 'BO10', 'BO64', 'BO68', 'BO77', 'BO83', 'BO102', 'BO142', 'BO180', 'BO184', 'BO205'],
 }
 NEW_ART = '/tmp/rw234/art'   # finished 512 x 704 webp files of arts made after the lab export
 keep = {c for cs in DECIDED.values() for c in cs}
@@ -51,6 +52,18 @@ for i, t in enumerate(['power', 'pump', 'grind', 'engine', 'iron', 'body']):
     L = 'ABCDEF'[i]; _I.open(f'/tmp/wat184/w3B_{L}.png').save(f'{APP}/img/wr208B_{t}.webp', quality=86)
     pieces.append({'id': f'CL208~B{L}', 'code': 'CL208', 'key': 'B' + L, 'kind': 'wear', 'name': 'Raindrops (water)', 'type': t, 'fixedText': True,
                    'html': f'<div class="wv fin136 gbaked" style="aspect-ratio:2/3;background:none"><img src="cards/img/wr208B_{t}.webp" alt="" style="width:100%;height:100%;object-fit:contain;display:block"></div>'})
+
+# CL244 B Early bird and CL246 Doodled, decided 22 Dec 20:12-20:13: the live card with frost over it, and the live card with
+# wax scribbles on the art ({{doodle}}: card.js puts pirate, alien or pencil there, placed for that art).
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import doodles, early
+early.build(APP); DOODLES = doodles.build(APP, keep)
+for L, k, t in zip('ABCDEF', ['PW', 'PU', 'GR', 'EN', 'IR', 'BO'], ['power', 'pump', 'grind', 'engine', 'iron', 'body']):
+    card = next(p['html'] for p in pieces if p['id'] == 'CL165~' + k)
+    pieces.append({'id': f'CL244~{L}', 'code': 'CL244', 'key': L, 'kind': 'wear', 'name': 'Early bird', 'type': t,
+                   'html': f'<div class="mp137one"><div class="wr167w"><div class="wr167c">{card}</div><img alt="" class="wr167o" src="cards/img/wr244_{t}.webp" style="mix-blend-mode:normal"/></div></div>'})
+    mis = card.replace('fin136rp', 'fin136rp mp137 mp246', 1).replace('<div class="tb">', '{{doodle}}<div class="tb">', 1).replace('<div class="fin136bot">', '<div class="mp137lb"><span>Misprint · Doodled</span></div><div class="fin136bot">', 1)
+    pieces.append({'id': f'CL246~{L}', 'code': 'CL246', 'key': L, 'kind': 'misprint', 'name': 'Doodled', 'type': t, 'html': f'<div class="mp137one">{mis}</div>'})
 
 # Pieces decided after the lab export, built in Card Lab 2 (/tmp/lab2/site/fx): their pages are copied as they are.
 FX2 = '/tmp/lab2/site/fx'
@@ -107,10 +120,12 @@ for c, f in arts.items():
         Image.open(z[0]).convert('RGB').save(f'{APP}/art/{c}.webp', quality=88); continue
     gone.append('art ' + c)
 css = open('/tmp/exp/cards.css').read()
-open(APP + '/cards.css', 'w').write('/* Card pieces Kyle accepted in the Card Lab, scoped under .gcard. Made by the card thread from the lab build; not loaded by the app yet. */\n' + css + '\n/* the lab wrapped each card in a review tile; in the app the card stands alone */\n.gcard .it,.gcard .wvc{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;border-radius:0!important;min-height:0!important}\n')
+open(APP + '/cards.css', 'w').write('/* Card pieces Kyle accepted in the Card Lab, scoped under .gcard. Made by the card thread from the lab build; not loaded by the app yet. */\n' + css + '\n/* the lab wrapped each card in a review tile; in the app the card stands alone */\n.gcard .it,.gcard .wvc{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;border-radius:0!important;min-height:0!important}\n'
+    '/* CL246 doodles: wax scribbles over the picture, under the type tab and the misprint label */\n.gcard .dd246{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none}\n.gcard .dd246 img{position:absolute;max-width:none;object-fit:fill}\n'
+    '/* the band lies on the foot of the picture here: at the top, as on the other misprints, it would hide the hat, hair and antennae */\n.gcard .mp246 .mp137lb{margin-top:auto!important}\n.gcard .wv.fin136.mp246 .fin136bot{margin-top:0!important}\n')
 json.dump({'note': 'Every card piece Kyle accepted in the Card Lab (cards, misprints, wears, effects, back, binder, and older picks as reference). '
                    'Hidden: nothing in the app loads this yet. {{x}} marks are filled from the locked session data at card time.',
-           'defs': ''.join(defs), 'arts': sorted(c for c in arts if os.path.exists(f'{APP}/art/{c}.webp')), 'pieces': pieces},
+           'defs': ''.join(defs), 'arts': sorted(c for c in arts if os.path.exists(f'{APP}/art/{c}.webp')), 'doodles': DOODLES, 'pieces': pieces},
           open(APP + '/pieces.json', 'w'), separators=(',', ':'))
 left = sorted({m for p in pieces for m in re.findall(r'§\w+§', p['html'])})
 print('pieces', len(pieces), 'files', copied, 'missing', gone[:20], 'defs', len(defs), 'missing ids', missing_ids[:10], 'markers left', left[:10])

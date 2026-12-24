@@ -11,4 +11,5 @@ cards/ holds every card piece Kyle accepted in the Card Lab. It is made from the
    The base arts it keeps are the `DECIDED` list at its top (8 to 10 per type, Kyle 22 Dec). Arts made after the lab export
    (IR250, IR251) are read from `/tmp/rw234/art`; Deep end and the binder idle are copied from Card Lab 2 (`/tmp/lab2/site/fx`).
    All of these are in the card backup `card-work-22-dec-1130.tgz`.
+   It also calls `early.py` (the Early bird frost, one see-through picture per type) and `doodles.py` (the Doodled misprint: small wax images, and the face and body points of each art). A new base art needs its points in `doodles.py` M, or the build stops.
 6. `node tools/test/cases/cards-hidden.js` checks the result.

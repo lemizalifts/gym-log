@@ -429,3 +429,29 @@ Made by the app. Header row 1.
 | E | Kit (JSON) | app |
 | F | Swaps (JSON) | app |
 | G | Changed | app |
+
+## Cards
+
+Made by the app. Header row 1.
+
+| Column | Header | Kind |
+|---|---|---|
+| A | Card | app |
+| B | Locked at | app |
+| C | Session date | app |
+| D | Plan day | app |
+| E | Type | app |
+| F | Art | app |
+| G | Rarity | app |
+| H | Modifiers | app |
+| I | Wear | app |
+| J | Misprint | app |
+| K | Signed | app |
+| L | Grade | app |
+| M | Edition | app |
+| N | Serial | app |
+| O | Card text (JSON) | app |
+| P | Flags | app |
+| Q | Rules version | app |
+| R | Pieces version | app |
+| U | Seed (row 1): fixes the order of the cards, do not change | app |
