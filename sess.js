@@ -109,17 +109,39 @@ window.GN_SESS = A => {
     el.hidden = false; glanceDraw(); G.iv = setInterval(glanceDraw, 250); el.focus();
   }
   function glanceShut() { if (!G) return; clearInterval(G.iv); G = null; const el = $("sglance"); if (el) el.hidden = true; }
+  // the weight in the box of this lift's card: null = empty, undefined = the card is not on the screen
+  const boxLoad = x => { const card = document.querySelector(`.card[data-i="${A.rows.indexOf(x)}"]`); return card ? num((card.querySelector("[data-a=load]") || {}).value) : undefined; };
   function glanceDraw() {
     const el = $("sglance"); if (!el || !G) return;
     let x = A.rows[G.i]; if (x && A.loggedSets(x) >= x.sets) { const y = nextOf(x); if (y) { x = y; G.i = A.rows.indexOf(y); } }
     if (!x) return glanceShut();
-    const card = document.querySelector(`.card[data-i="${G.i}"]`), ld = card && num((card.querySelector("[data-a=load]") || {}).value);
+    const ld = boxLoad(x);
     let co = null; try { co = A.coach(x); } catch (e) { co = null; }
     const w = ld != null && ld > 0 ? A.fmtL(A.mk(x), ld) : firstLoad(x) || "Your load", bo = boOk(x) && boOn(x) && x.s[0] && x.s[0].reps !== "" && A.loggedSets(x) < x.sets ? backoff(x) : null, reps = bo && !bo.bad ? bo.bR : co && !co.none && co.reps ? A.setReps(x, co)[Math.min(A.loggedSets(x), x.sets - 1)] || co.reps : x.reps;   // the target of the next set, as on the card
     const tm = $("timer"), on = tm.classList.contains("on"), n = Math.min(A.loggedSets(x) + 1, x.sets), done = A.loggedSets(x) >= x.sets;
     el.dataset.k = !on ? "" : tm.classList.contains("over") ? "over" : tm.classList.contains("go") ? "go" : "rest";
     [lift(x), w, `× ${reps}${hold(x) ? " s" : ""}`, on ? $("tT").textContent : "Go"].forEach((v, k) => put(el, `.sline span:nth-child(${k + 1})`, String(v)));
     put(el, ".ssub", `${done ? "Every set of this lift is done." : `Set ${n} of ${x.sets}.`} ${on ? (el.dataset.k === "rest" ? "Rest left." : "Rest is over.") : "No rest running."} Tap anywhere to close.`);
+  }
+  /* The rest alert (AF6, extras.js): the next set after row r, weight first. An iPhone cuts a title after about 34 characters,
+     so the words that explain the number are in the body. It reads the card on the screen. No card, another lift on the row (the
+     sheet was sorted), or rows read again and not drawn yet (no setsBase: today's changes are not on them): null. */
+  function restAlert({ r, k }) {
+    const x = A.rows.find(y => y.r === r); if (!x || A.restKey(x) !== k || x.setsBase == null) return null;
+    const nx = A.ssNext(x), y = nx ? nx.y : A.loggedSets(x) < x.sets ? x : nextOf(x);
+    if (!y) return { title: "Rest over", body: "Every set of this session is logged." };
+    const to = t => t.replace(/\s*[-–]\s*/, " to "), n = A.loggedSets(y), u = A.mk(y), box = boxLoad(y); if (box === undefined) return null;
+    const co = A.coach(y), was = num(([...y.s].reverse().find(z => z.reps !== "" && z.load) || {}).load);
+    let w = box;
+    const [lo, hi] = A.range(y.reps), aim = co.none ? null : A.setReps(y, co)[n]; let reps = to(String(y.reps).replace(/\s*(s|sec|secs|seconds)$/i, "")), rir = co.none ? A.rirT(y.rir) : co.t;
+    if (/\d/.test(reps) && aim > 0 && (A.isDlRow(y) || aim < lo || aim > hi)) reps = String(aim);
+    const b = n && boOk(y) && boOn(y) ? backoff(y) : null;
+    if (b && !b.bad && !(b.stop && n > b.stop + 1)) { if (w === was) w = b.W; reps = String(b.bR); rir = b.bQ; }
+    const bw = A.bwLift(y), unit = hold(y) || /\ds$|\d\s*sec/i.test(String(y.reps).replace(/\s+s$/i, "s")) ? " s" : "", load = w > 0 ? (bw ? "+" : A.unitOf(u) === "num" ? "number " : "") + A.fmtL(u, w) : bw && w === 0 ? "bodyweight" : "";
+    const name = lift(y).replace(/\s*\(.*?\)/g, ""), short = name.length > 40 ? name.slice(0, 41).replace(/\s+\S*$/, "") : name;
+    const fail = n === y.sets - 1 && !(b && !b.bad) && (/set F$/.test(y.rir) || A.failDue(y));
+    return { title: `Rest over: ${load ? `${load} × ${reps}${unit}` : reps + (unit || " reps")}`,
+      body: `${y === x ? "" : "Next: "}${short}, set ${n + 1} of ${y.sets}${bw && w > 0 ? ", added weight" : A.isAssist(u) && w > 0 ? ", assisted" : ""}${A.isUni(y) ? ", each side" : ""}${y === x ? `. ${fail ? "To failure" : "RIR " + (rir === A.rirT(y.rir) && /\d/.test(y.rir) ? to(String(y.rir).match(/\d+(\s*[-–]\s*\d+)?/)[0]) : A.fmtRir(rir))}` : ""}` };
   }
   const pill = x => `<button type="button" class="cpill sgl" data-sess="glance" data-i="${A.rows.indexOf(x)}" aria-label="Glance view of ${esc(lift(x))}">Glance</button>`;
 
@@ -198,5 +220,5 @@ window.GN_SESS = A => {
 @media (max-width:359px){.sline{font-size:52px}}
 .sx{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;width:48px;height:48px;border-radius:24px;border:2px solid var(--ink);background:transparent;color:var(--ink);font-size:20px}`;
   document.head.append(css);
-  return { card, under, pill: safe(pill), rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, glanceOpen };
+  return { card, under, pill: safe(pill), rest: (x, k, sec) => { try { rest(x, k, sec); } catch (e) { console.warn(e); } }, hold: safe(hold), backoff, holdOpen, glanceOpen, restAlert: safe(restAlert) };
 };
