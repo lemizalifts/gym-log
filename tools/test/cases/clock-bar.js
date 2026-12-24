@@ -1,17 +1,14 @@
 // Kyle 24 Dec 19:49 to 19:51: the titles are as high as in the Kitchen app. The black-translucent tag is gone, so an icon added now starts below the clock (safe area 0, no blur). An icon added before keeps its style: safe area 62, gap as in 1.340.2.
 const { open, check } = require('../lib.js'); const fs = require('fs'), path = require('path');
 const REPO = path.resolve(__dirname, '..', '..', '..');
-// the cap top of the same word in the Kitchen's header (10px, h1 24px), measured the same way at 402 px. The browser puts text on whole pixels, so half a pixel is the nearest that a title of another size can come.
-const KITCHEN = { today: 15.09, train: 15.09, 'progress/overview': 15.09, 'progress/body': 15.09, 'plan/week': 15.58, 'plan/program': 15.58, me: 15.58, 'me/access': 15.09 };
+// the same height in the Kitchen's header (10px, h1 24px), measured the same way at 402 px. Text lands on whole pixels, so half a pixel is the nearest that a title of another size can come.
+const KITCHEN = 15.38;
 const phone = safe => async (page, ctx) => {
   await ctx.route(u => u.hostname === 'gn.test' && u.pathname.endsWith('.css'), r => r.fulfill({ status: 200, contentType: 'text/css', body: fs.readFileSync(path.join(REPO, new URL(r.request().url()).pathname), 'utf8').replace(/env\(safe-area-inset-top(,0px)?\)/g, safe + 'px').replace(/\(display-mode:standalone\)/g, 'all') }));
   await page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); const mm = window.matchMedia.bind(window); window.matchMedia = q => /display-mode:\s*standalone/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : mm(q); }); };
-const px = async (P, clip) => 'data:image/png;base64,' + (await P.screenshot({ clip })).toString('base64');
-const capTop = async P => { const r = await P.evaluate(() => { const e = document.querySelector('#top h1'), c = document.createRange(); c.selectNodeContents(e); const b = c.getBoundingClientRect(); return { x: b.x, y: Math.max(0, Math.floor(b.y) - 4), width: Math.min(b.width, 110), height: Math.ceil(b.height) + 8, c: getComputedStyle(e).color }; });
-  const { c, ...clip } = r; return r.y + await P.evaluate(async ([u, c]) => { const i = new Image(); i.src = u; await i.decode(); const k = document.createElement('canvas'); k.width = i.width; k.height = i.height; const g = k.getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, i.width, i.height).data, m = c.match(/[\d.]+/g).map(Number);
-    // the soft edge row of a letter counts for the part that it covers, so a machine that draws edges darker gives the same height
-    const cov = y => { let v = 0; for (let x = 0; x < i.width; x++) { const o = (y * i.width + x) * 4; v = Math.max(v, 1 - (Math.abs(d[o] - m[0]) + Math.abs(d[o + 1] - m[1]) + Math.abs(d[o + 2] - m[2])) / (Math.abs(d[0] - m[0]) + Math.abs(d[1] - m[1]) + Math.abs(d[2] - m[2]))); } return v; };
-    for (let y = 1; y < i.height; y++) if (cov(y) > .95) return (y - cov(y - 1)) / 3; return -99; }, [await px(P, clip), c]); };
+// the top of a capital T in the title, from the layout: baseline minus the letter height. Pixels of a screenshot differ from run to run on GitHub by a third of a pixel.
+const capTop = P => P.evaluate(async () => { const e = document.querySelector('#top h1'), c = getComputedStyle(e), s = document.createElement('span'), g = document.createElement('canvas').getContext('2d'); await document.fonts.load('400 100px ' + c.fontFamily.split(',')[0]);
+  s.style.cssText = 'display:inline-block;width:0;height:0'; e.prepend(s); const y = s.getBoundingClientRect().bottom; s.remove(); g.font = `${c.fontWeight} 1000px ${c.fontFamily}`; return y - g.measureText('T').actualBoundingBoxAscent / 1000 * parseFloat(c.fontSize); });
 // WebKit's rule for the strip behind the clock: the fixed or sticky box at the top centre, 4 px down, at least 90% wide and over 10 px high, gives its background-color
 const strip = P => P.evaluate(() => { let e = document.elementsFromPoint(innerWidth / 2, 4)[0]; const seen = [...document.querySelectorAll('body, body *')].flatMap(n => [[n, ''], [n, '::after'], [n, '::before']]).filter(([n, p]) => { const c = getComputedStyle(n, p || null); return /fixed|sticky/.test(c.position) && (!p || c.content !== 'none') && c.visibility !== 'hidden' && +c.opacity >= .1; });
   while (e && !/fixed|sticky/.test(getComputedStyle(e).position)) e = e.parentElement; const one = document.documentElement.classList.contains('exone'), s = e ? getComputedStyle(e) : getComputedStyle(document.body, '::after'), w = e ? e.getBoundingClientRect() : { width: parseFloat(s.width), height: parseFloat(s.height), top: 0 };
@@ -22,7 +19,7 @@ const PAGES = ['today', 'train', 'progress/overview', 'progress/body', 'plan/wee
   const OLD = { today: 100.33, train: 105, 'progress/overview': 101, 'progress/body': 101, 'plan/week': 100.67, 'plan/program': 100.67, me: 106.67, 'me/access': 104.67 };   // measured on 1.340.2
   await Promise.all([[0, 812], [62, 874]].map(async ([safe, vh]) => { const h = await open({ hash: '#today', token: true, now: '2026-12-23T09:00:00', vp: [402, vh], dsf: 3, settings: { goals: ['muscle'], topgap: '12' }, route: phone(safe) }), P = h.page; await P.waitForTimeout(800); const n = safe ? 'old icon' : 'new icon';
     for (const th of ['light', 'dark']) { await h.ev(`(settings.theme = "${th}", applyTheme(), 1)`);
-      for (const x of PAGES) { await P.evaluate(v => { location.hash = v; }, '#' + x); await P.waitForTimeout(450); const y = await capTop(P), want = safe ? OLD[x] : KITCHEN[x];
+      for (const x of PAGES) { await P.evaluate(v => { location.hash = v; }, '#' + x); await P.waitForTimeout(450); const y = await capTop(P), want = safe ? OLD[x] : KITCHEN;
         check(`${n}, ${th}, ${x}: title ${safe ? 'as in 1.340.2' : 'at the height of the Kitchen'}`, Math.abs(y - want) < (safe ? .4 : .5), y);
         if (!safe) { const s = await strip(P); check(`${n}, ${th}, ${x}: the strip behind the clock has the page colour`, s.ok && s.bg === s.page, s); } } }
     const line = await P.evaluate(() => { const c = getComputedStyle(document.querySelector('#top'), '::before'); return parseFloat(c.width); }); check(`${n}: the orange band goes straight up the left side, no line along the top (Kyle 24 Dec 20:26)`, line === 6, line);
