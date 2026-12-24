@@ -1,4 +1,3 @@
-// 24 Dec layout pass: text that was cut off or overlapped, and the shared rules behind it, at 390 px, largest text and PC width.
 const { open, check } = require("../lib.js"), own = require("../friends.js").PROFILES.find(p => p.name === "owner").opt;
 const go = async (h, r) => { await h.page.evaluate(r => { location.hash = "#" + r; }, r); await h.page.waitForTimeout(900); };
 const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
