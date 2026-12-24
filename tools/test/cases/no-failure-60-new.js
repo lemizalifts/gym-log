@@ -13,8 +13,9 @@ const who = { "age 65": { dob: dob(65), exp: "3plus" }, "age 82": { dob: dob(82)
     check(`${name}: ${safe ? "no lift" : "lifts"} of week 3 ask for a set to failure`, safe ? due[1] === 0 : due[1] > 5, due);
     const low = await h.ev(`rows.filter(x => !isDlRow(x) && (rirT(x.rir) < 1 || /F$/.test(x.rir))).length`);
     check(`${name}: ${safe ? "no plan row is under 1 rep in reserve" : "the plan rows are as written"}`, safe ? low === 0 : low > 20, low);
-    const T = await h.ev(`(() => { const out = {}, d = rows.find(x => x.week === 3).day; week = 3; day = d; const lo = () => dayRows(3, d).filter(x => x.lpd !== "skip").map(x => [x.rir, x.modeNote]);
-      settings.strict = "push"; applyMode(); out.push = lo(); settings.strict = "std"; ls.set("gl.mode", { ["3|" + d]: { lpd: 1 } }); applyMode(); out.short = lo(); ls.set("gl.mode", {}); applyMode(); return out; })()`);
+    // P12: week 3 is a return week here (17 to 20 days after week 2), so the gap rule is off in this part, as in teen-no-failure.js
+    const T = await h.ev(`(() => { const out = {}, d = rows.find(x => x.week === 3).day, g0 = gapOf; gapOf = x => (x.gapRw = false, 0); week = 3; day = d; const lo = () => dayRows(3, d).filter(x => x.lpd !== "skip").map(x => [x.rir, x.modeNote]);
+      settings.strict = "push"; applyMode(); out.push = lo(); settings.strict = "std"; ls.set("gl.mode", { ["3|" + d]: { lpd: 1 } }); applyMode(); out.short = lo(); ls.set("gl.mode", {}); gapOf = g0; applyMode(); return out; })()`);
     const under = l => l.filter(([r]) => /F$/.test(r) || /^0/.test(r)).length;
     check(`${name}: Push ${safe ? "never goes under 1" : "goes to 0"}`, safe ? !under(T.push) : under(T.push) > 0, T.push);
     check(`${name}: a short session ${safe ? "has no 0 and no drop set" : "keeps its hard last set"}`, safe ? !under(T.short) && !/drop set/.test(JSON.stringify(T.short)) : /drop set/.test(JSON.stringify(T.short)), T.short);
