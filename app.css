@@ -258,7 +258,6 @@ h3{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;letter-spa
 /* header: bone paper with an orange tab and katakana tag */
 .top{border-bottom:2px solid var(--line);background:var(--bg)}
 .top::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--red)}
-.top .wrap{padding-right:10px}
 /* panels */
 .card,details.sec{border:2px solid var(--line);border-radius:6px;box-shadow:4px 4px 0 var(--shadow);background:var(--card)}
 .card.done{border-color:var(--grn);box-shadow:4px 4px 0 var(--grn)}
@@ -271,6 +270,8 @@ details.sec[open]>summary{border-bottom:2px solid var(--line)}
 .card::after{content:"";position:absolute;right:-10px;top:-10px;width:90px;height:90px;pointer-events:none;
   background:radial-gradient(circle,color-mix(in srgb,var(--red) 55%,transparent) 1.2px,transparent 1.6px) 0 0/7px 7px;
   -webkit-mask:radial-gradient(circle at 100% 0,#000 0,transparent 70%);mask:radial-gradient(circle at 100% 0,#000 0,transparent 70%);opacity:.7}
+.card>p:last-child{margin-bottom:0}
+#holdcard .togrow{margin-top:0}
 .deck>.card{box-shadow:none;border-left-width:0;border-right-width:0}
 /* buttons: tactile, hard shadow */
 .btn{background:var(--red);color:var(--onred);border:2px solid var(--line);border-radius:6px;box-shadow:3px 3px 0 var(--shadow);font-family:"Barlow Condensed",sans-serif;font-size:20px;letter-spacing:.04em;text-transform:uppercase;transition:transform .06s,box-shadow .06s}
@@ -396,6 +397,7 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{
 .ttl{flex:1;min-width:0}
 .ttl h1{overflow-wrap:break-word;hyphens:none}
 .ttl .sub .focus{display:block;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .tr:not(:has(.sub)){align-items:center}
 .row2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
 .avatar{flex:none;width:42px;height:42px;border-radius:50%;border:2px solid var(--ink);background:var(--orange,#FF5A1F);color:var(--onred);font:400 15px/1 "Dela Gothic One",sans-serif;box-shadow:2px 2px 0 var(--cyan,#19D3DA);padding:0;display:grid;place-items:center}
 .linkbtn{all:unset;cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:3px;font-size:14px}
@@ -465,6 +467,7 @@ button:active,.seg a:active,.nudge:active,.dayrow:active{transform:scale(.96)}
 .tabs a svg{transition:transform .25s var(--ease)}
 .tabs a.on svg{transform:translateY(-2px) scale(1.08)}
 .timer{transition:transform .38s var(--ease),background .3s}
+.tabs:not(:has(a.on))::before,.tabs:not(:has(a.on)) .tpill{opacity:0}
 .prog i{transition:width .5s var(--ease)}
 @media (prefers-reduced-motion:reduce){.in-left,.in-right,.in-fade,.rise{animation:none}}
 .badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
@@ -540,6 +543,7 @@ svg.body polygon[data-sg]{cursor:pointer}
 .tm{font:400 15px/1 "Dela Gothic One",sans-serif;text-align:right}
 td.n.up{color:var(--grn-t)}td.n.down{color:var(--red-t)}
 .vlast.push{border-left:3px solid var(--pink,#FF2E7E);margin-top:4px}
+#tapesheet .chips{margin-top:8px}
 .vlast{margin-top:8px;padding:8px 10px;border-radius:6px;background:color-mix(in srgb,var(--pink,#FF2E7E) 12%,var(--card));font-size:14px}.vlast b{font:700 11px/1 "Space Mono",monospace;text-transform:uppercase;letter-spacing:.08em;margin-right:6px;color:var(--pink,#FF2E7E)}
 #vtext{width:100%;margin-top:12px;font:16px/1.4 Inter,sans-serif;padding:10px;border:2px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);resize:vertical}
 .vprev{margin-top:10px;display:flex;flex-direction:column;gap:6px;font-size:14px}.vprev b{color:var(--orange,#FF5A1F);margin-right:6px}
@@ -775,7 +779,7 @@ html[data-skin] .pm{border-radius:inherit}
 .travel .btn{height:36px;font-size:15px;padding:0 12px}
 .demo.add{cursor:pointer;opacity:.85}button.demo{border:0;cursor:pointer}.demo.add{background:var(--soft);color:var(--ink);border:1.5px dashed var(--line)}
 .vidwrap video{width:100%;max-height:70vh;border:2px solid var(--line);border-radius:6px;background:#000}
-.ready .linkbtn{display:inline;margin-left:4px;font-size:14px}
+.ready .linkbtn{display:inline;font-size:14px}
 .travel{grid-template-columns:1fr auto auto}
 .travel .linkbtn{font-size:13px}
 .wu.calib{border-style:solid;border-color:color-mix(in srgb,var(--accent,#FF3D7F) 55%,var(--line))}
@@ -1400,8 +1404,8 @@ details.more.big>summary::after{display:none}details.more.big[open]>.plist{margi
 
 .flychip{position:fixed;z-index:60;pointer-events:none;padding:3px 9px;border-radius:999px;background:var(--grn);color:var(--ongrn);font:600 12px/1.4 system-ui,sans-serif;will-change:transform}
 .msg.ok{background:color-mix(in srgb,var(--grn) 16%,var(--card))}
-#tools .busyrow{position:relative;background:var(--card);border-radius:10px;transition:box-shadow .3s}
-#tools .busyrow.lift{z-index:2;box-shadow:0 12px 26px rgba(0,0,0,.28)}
+#tools .busyrow{position:relative;background:var(--card);transition:box-shadow .3s}
+#tools .busyrow.lift{z-index:2;border-radius:10px;box-shadow:0 12px 26px rgba(0,0,0,.28)}
 .pbuild{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:var(--bg)}
 .pbin{position:relative;width:min(320px,84vw)}
 .pbb{position:relative;height:80px}
@@ -2028,7 +2032,7 @@ main:has(.deck) .cvbar{margin:0 12px 12px}
 @media (max-width:340px){.rimsn{grid-template-columns:1fr}}
 .rvfocus{display:flex;gap:12px;align-items:center;border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}.rvfocus i{width:48px;height:48px;border-radius:10px}.rvfocus span{display:block;font:700 11px "Space Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .rvfocus b{display:block;font:400 22px/1.05 "Dela Gothic One",sans-serif;text-transform:uppercase;overflow-wrap:anywhere}.rvfocus small,.riprev small{display:block;font-size:13px;color:var(--mut);margin-top:3px}
-.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:nowrap}.ritab td:nth-child(1),.ritab td:nth-child(4){overflow-wrap:anywhere}@media (max-width:360px){.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:normal}}
+.ritab :is(th,td):first-child{padding-left:0}.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:nowrap}.ritab td:nth-child(1),.ritab td:nth-child(4){overflow-wrap:anywhere}@media (max-width:360px){.ritab td:nth-child(2),.ritab td:nth-child(3){white-space:normal}}
 html:not(.dsk) .ripain,html:not(.dsk) .rigauge{grid-template-columns:1fr}html:not(.dsk) .ribody,html:not(.dsk) .rigauge svg{max-width:220px;margin:0 auto}
 
 /* Progress 2: records strip */
@@ -2102,7 +2106,7 @@ html.wksl{overflow-x:clip}
 #fbsheet .fbsay{margin:8px 2px 0;font-size:13px;color:var(--mut)}
 
 /* FB2 (19 Dec): kind buttons open, round mic in the corner of the text box */
-#fbsheet .fbopt{margin:-2px 2px 6px;font-size:12px;color:var(--mut)}
+#fbsheet .fbopt{margin:-2px 0 6px;font-size:12px;color:var(--mut)}
 #fbsheet .fbta{position:relative}
 #fbsheet .fbta.in textarea{padding-right:64px}
 #fbsheet .fbmic.dot{position:absolute;right:10px;bottom:14px;width:auto;padding:0;border:0;background:none}
@@ -2148,7 +2152,7 @@ html.wksl{overflow-x:clip}
 .evx h2{margin:4px 0 8px}.evts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .evt{padding:4px 10px;border:1.5px solid var(--ink);border-radius:999px;font-size:13px;font-weight:600}.evt.h{border-style:dashed;font-weight:500}.evt.p{background:var(--ink);color:var(--bg)}
 .evxa{margin-top:12px}.evxr{padding:7px 0;border-top:1px solid var(--line)}.evxr>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.evxr b{font-weight:600;font-size:14.5px}.evxr .evgr{margin:0;white-space:nowrap}.evxr .sub{font-size:13.5px}.evwhy{color:var(--mut)}
+.evxr b{font-weight:600;font-size:14.5px}.evxr .evgr{margin:0;white-space:nowrap}.evxr .sub{font-size:13.5px}.evwhy{color:var(--mut)}#evsheet .evwhy{margin-bottom:10px}#evsheet .nutlabel+h2{margin-top:10px}
 /* FK3 bar after the last planned set (1.219.0) */
 .fkbar{position:sticky;margin:0 12px;bottom:calc(var(--tabh) + 10px);z-index:40;background:var(--ink);color:var(--bg);border-radius:16px;padding:12px 14px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
 .fkbar p{margin:0;font-size:14px;line-height:1.4}.fkb{display:flex;gap:8px;margin-top:8px}.fkb .btn{flex:1;margin:0;padding:9px 6px;font-size:12.5px}
@@ -2628,7 +2632,7 @@ html:not([data-skin],[data-cv]) .cvprev i:nth-child(2){color:#121212}
 .tc .lbx summary,.tc .coach .evchip{position:relative;z-index:1}
 /* 44 px taps for two close lines: "Load" reaches up into the gap, the equipment line reaches down over the column names */
 html:not(.dsk) .tc .lbx .ldlbl{padding-top:27px;margin-top:-27px}html:not(.dsk) .tc .lbx .eqset:not([open])>summary::before{content:"";position:absolute;inset:0 0 -25px}
-html:not(.dsk) .tc .tl summary{min-height:44px}html:not(.dsk) .tc .tl .mach{min-height:44px}.tc .heldtag{pointer-events:none}
+html:not(.dsk) .tc .tl summary{min-height:44px;padding:13px 0}html:not(.dsk) .tc .tl .mach{min-height:44px}.tc .heldtag{pointer-events:none}
 .tc .lbx:has(.eqbox[open]){flex-basis:100%}
 .tc .sh{padding-top:0}
 .tc .tools{margin:12px 0 4px;padding-top:6px;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent)}

@@ -31,7 +31,7 @@ window.GN_EX = A => {
 
   const css = document.createElement("style"); css.id = "exCss";
   css.textContent = `
-.exrow{margin:10px 0 0}.exrow h3{font-size:16px;margin:0 0 6px}.exbox{border-top:1px solid var(--line);padding:12px 0}
+.exrow{margin:10px 0 0}.exrow h3{font-size:16px;margin:0 0 6px}.exbox{border-top:1px solid var(--line);padding:12px 0}.exbox:first-child{border-top:0}
 .exconv{font-size:13px;color:var(--mut);margin:4px 0 0}.exunit{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0 0;font-size:14px}
 .exstars{display:flex;align-items:center;gap:2px;margin:8px 0 0;font-size:14px}.exstars>span{margin-right:6px;color:var(--mut)}
 .exstars button{all:unset;cursor:pointer;font-size:24px;line-height:1;min-width:34px;min-height:34px;text-align:center;color:var(--mut)}.exstars button.on{color:var(--ink)}
