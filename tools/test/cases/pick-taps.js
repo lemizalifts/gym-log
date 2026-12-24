@@ -4,7 +4,7 @@
    test closes it. */
 const { open, check } = require('../lib.js');
 const STUB = `window.__cbs = []; window.google = { picker: {
-  ViewId: { SPREADSHEETS: 'ss' }, DocsViewMode: { LIST: 'list' }, Action: { PICKED: 'picked', CANCEL: 'cancel' },
+  ViewId: { SPREADSHEETS: 'ss' }, DocsViewMode: { LIST: 'list' }, Action: { PICKED: 'picked', CANCEL: 'cancel', ERROR: 'error' },
   DocsView: class { setMode() { return this; } setFileIds() { return this; } setMimeTypes() { return this; } setOwnedByMe() { return this; } },
   DocsUploadView: class {},
   PickerBuilder: class { addView() { return this; } setSelectableMimeTypes() { return this; } setOAuthToken() { return this; } setDeveloperKey() { return this; }
@@ -49,6 +49,13 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   check('a failed pick says so', /could not convert/i.test(await h.page.evaluate(() => (document.querySelector('.splash .msg') || {}).innerText || '')));
   await tap5(); await h.page.waitForTimeout(300);
   check('after a failed pick, 5 fast taps open 1 more window', await wins() - n === 1, await wins() - n);
+  n = await wins(); await close({ action: 'error' }); await h.page.waitForTimeout(100);
+  check('Google reports an error: the app says so', /did not open/i.test(await h.page.evaluate(() => (document.querySelector('.splash .msg') || {}).innerText || '')));
+  await tap5(); await h.page.waitForTimeout(300);
+  check('after an error in the window, 5 fast taps open 1 more window', await wins() - n === 1, await wins() - n); n = await wins();
+  await h.page.waitForTimeout(2200); await tap5(); await h.page.waitForTimeout(300);
+  check('a window that never answers: 2 s later the button works again', await wins() - n === 1, await wins() - n);
+  // now 2 windows are open and both get the same file: the setup below must still run once
   await Promise.all([h.page.waitForNavigation({ timeout: 20000 }).catch(() => {}), close({ action: 'picked', docs: [{ id: 'part', mimeType: 'application/vnd.google-apps.spreadsheet' }] })]);
   await h.page.waitForTimeout(1500);
   await h.page.waitForTimeout(300);
