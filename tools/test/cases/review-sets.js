@@ -42,7 +42,10 @@ const sum = (rs, k, c) => rs.filter(v => v[2] === k).reduce((a, v) => a + v[c], 
   // "Add a set" and "Remove a set" on a row that a decision moved: the card shows what was asked, the sheet keeps the plan's number
   await h.ev(dec(3, 'BC', 'ADD'));
   const a = await h.ev(`(() => { const raw = y => parseInt(D.log[y.r - 5][3]), r = (rows.find(y => y.week === 4 && y.sets === raw(y) + 1) || {}).r; if (!r) return { now: [] }; let x = rows.find(y => y.r === r); const was = [x.sets, raw(x)]; setPlan(x, x.sets + 1 > 5 ? x.sets - 1 : x.sets + 1); digest(); x = rows.find(y => y.r === r); return { r: x.r, was, now: [x.sets, parseInt(D.log[x.r - 5][3])], want: was[0] + 1 > 5 ? was[0] - 1 : was[0] + 1 }; })()`); await h.page.waitForTimeout(300);
-  const wr = h.writes.map(w => { try { return JSON.parse(w); } catch (_) { return {}; } }).flatMap(j => j.data || []).filter(d => d.range === 'Log!D' + a.r).map(d => d.values[0][0]);
+  // the write leaves a little later than the tap: on a busy machine wait for it, not for the clock
+  const wrOf = () => h.writes.map(w => { try { return JSON.parse(w); } catch (_) { return {}; } }).flatMap(j => j.data || []).filter(d => d.range === 'Log!D' + a.r).map(d => d.values[0][0]);
+  for (let i = 0; i < 100 && !wrOf().length; i++) await h.page.waitForTimeout(100);
+  const wr = wrOf();
   check('a set added by hand on a row with an ADD: the card shows it, the sheet gets the plan number', a.now[0] === a.want && a.now[1] === a.want - 1 && wr[wr.length - 1] === a.want - 1, [a, wr]);
   // found in review: a set removed by hand from a 5-set lift must stay removed (the ADD may move to it, the card still shows 4)
   const hand = await h.ev(`(() => { const r = (rows.find(y => y.week === 4 && ${SLOT}(y) === 0 && y.sets === 5 && parseInt(D.log[y.r - 5][3]) === 5) || {}).r; if (!r) return null; setPlan(rows.find(y => y.r === r), 4); digest(); const t = y => rows.filter(z => z.week === 4 && !z.added && ${SLOT}(z) === 0).reduce((a, z) => a + y(z), 0); return [rows.find(y => y.r === r).sets, t(z => z.sets) - t(z => parseInt(D.log[z.r - 5][3]))]; })()`);
