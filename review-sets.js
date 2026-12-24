@@ -16,7 +16,7 @@
    settings.revSets (synced) = { app: the plan came from the block builder, not from an import; from: the first week whose review
    counts; sid: the sheet that got the plan }, written when a plan is saved. In another sheet the mark does not count. A plan from before this rule has no mark, so its sets stay until the next block. Off in coach view: those settings are the coach's. */
 "use strict";
-window.GN_RS_V = "1.324.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_RS_V = "1.324.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_RS = G => {
 const { CV, REPS, ls, settings, api, render, planFor, today0, isDl, loggedSets, rv, rvSlot, reviewGroups, setsFxKey, plDirty } = G;
 const rvOn = () => !CV() && setsFixed() && !!settings.revSets && settings.revSets.app === true && settings.revSets.sid === settings.sheetId;
