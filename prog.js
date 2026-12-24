@@ -526,12 +526,13 @@ function stPhone(V, tab) {
   if (tabs) V.append(tabs);
   const f = lifts.find(s => s.matches(".dsanch")); if (f) { (V.querySelector(".badsets") || { after: x => V.prepend(x) }).after(f); if (e) f.after(e); }
 }
+const el = (tag, cls, html = "") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
+const keep = (d, k, open) => { d.dataset.plo = k; d.open = open || plOpen.has(k); return d; };
 /* US46 (Kyle 24 Dec): Overview on the phone: the score and a large muscle map, then This week beside All time, then lines.
    The cards are drawn first and their parts move here, so the PC keeps the cards. */
 function ovPhone(V) {
-  const q = s => V.querySelector(s), el = (tag, cls, html = "") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
+  const q = s => V.querySelector(s);
   const S = q(".sscore"), W = q(".stwin"), B = q(".strk"), R = q(".rc-entry"), rec = q(".recstrip"), nut = [...V.children].find(s => /in a nutshell/.test(s.firstElementChild?.textContent || "") && !s.matches(".sscore"));
-  const keep = (d, k, open) => { d.dataset.plo = k; d.open = open || plOpen.has(k); return d; };
   const share = q("[data-act=shareStrength]"), cmp = q("[data-act=compare]"), sg = q(".sglist"), all = [...sg.children], cols = el("div", "ovcols");
   if (share) { share.className = "linkbtn"; q(".ssh").append(share); q(".ssbtns").remove(); }
   const chips = q("[data-swin]"); if (chips) q(".bodywrap").after(chips);
