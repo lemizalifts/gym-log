@@ -204,6 +204,7 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
     h.writes.push(rq.postData()); return route.fulfill({ status: 200, contentType: "application/json", body: "{}" }); });
   await h.page.waitForTimeout(500);
   const pf = (sel, v) => h.page.evaluate(([sel, v]) => { const i = document.querySelector(sel); i.value = v; i.dispatchEvent(new Event("change", { bubbles: true })); }, [sel, v]);
+  await h.page.evaluate(() => document.querySelectorAll(".exm .mlite").forEach(d => { d.open = true; })); await h.page.waitForTimeout(400);
   const nm = await h.page.evaluate(() => document.querySelector("#view [data-pf='3']").closest("[data-prof]").dataset.prof);
   const stepAt = () => h.ev(`JSON.stringify([machOf(${JSON.stringify(nm)}).step, (D.mach[machRow(${JSON.stringify(nm)})] || [])[3] ?? "", document.querySelector("#banner").innerText])`).then(JSON.parse);
   for (const v of ["-5", "2147483648", "NaN", "about 5 kg", "0"]) { await pf("#view [data-pf='3']", v); await h.page.waitForTimeout(200); const st = await stepAt();
@@ -250,8 +251,9 @@ const p = F.PROFILES.find(x => x.name === "new-friend");
   check("Edit plan: a name cut at 80 letters does not end in half an emoji", n2.length <= 80 && !half(n2) && S10.tabs.Program.rows.some(r => r && r[3] === n2), [n2.length, half(n2)]);
   // machine setup text
   await h.ev("location.hash = '#plan/machines'"); await w(700);
+  await h.page.evaluate(() => document.querySelectorAll(".exm .mlite").forEach(d => { d.open = true; })); await w(400);
   const mn = await h.page.evaluate(() => document.querySelector("#view [data-mach]").dataset.mach);
-  const mset = async v => { await h.page.evaluate(([n, v]) => { const i = [...document.querySelectorAll("[data-mach]")].find(e => e.dataset.mach === n); i.value = v; i.dispatchEvent(new Event("change", { bubbles: true })); }, [mn, v]); await w(700); return (S10.tabs.Program.rows.find(r => r && r[16] === mn) || [])[15]; };
+  const mset = async v => { await h.page.evaluate(n => { const d = [...document.querySelectorAll('.exm .mlite')].find(d => d.dataset.lite === n); if (d) d.open = true; }, mn); await w(150); await h.page.evaluate(([n, v]) => { const i = [...document.querySelectorAll("[data-mach]")].find(e => e.dataset.mach === n); i.value = v; i.dispatchEvent(new Event("change", { bubbles: true })); }, [mn, v]); await w(700); return (S10.tabs.Program.rows.find(r => r && r[16] === mn) || [])[15]; };
   check("machine setup text: a family emoji stays one emoji in the sheet", await mset("Seat 4 " + FAM) === "Seat 4 " + FAM);
   const m2 = await mset("y".repeat(199) + "💪🏽");
   check("machine setup text: the 200-letter cut does not leave half an emoji", m2.length <= 200 && !half(m2), [m2 && m2.length, half(m2 || "")]);
