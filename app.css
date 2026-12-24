@@ -1271,7 +1271,7 @@ html[data-cv] .proj{stroke:var(--ink)}
 .set>.vtag{grid-column:2/-1;font:700 12px/1 "Space Mono",monospace;color:var(--ink)}.set>.vtag:empty{display:none}
 .vsib{margin:6px 0 10px;flex-wrap:wrap}
 .gymq{margin:8px 0 2px;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--card);display:flex;flex-direction:column;gap:6px;font-size:14px}
-.gymq>span{color:var(--mut);font-size:13px}.gymq .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gymq .txt{flex:1;min-width:120px}.gymq .chips{flex-wrap:wrap}
+.gymq>b{overflow-wrap:anywhere}.gymq>span{color:var(--mut);font-size:13px}.gymq .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gymq .txt{flex:1;min-width:120px}.gymq .chips{flex-wrap:wrap}
 .gymat{display:flex;align-items:center;gap:8px 10px;margin:6px 0 0;font-size:13px;line-height:1.3;color:var(--mut)}.gymat>span{min-width:0;overflow-wrap:anywhere}.gymat>.gybt{display:flex;flex:none;gap:10px}.gymat b{color:var(--ink)}
 .mach .setup{margin-right:8px}.mach .linkbtn{margin-right:8px}
 .setupedit .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.setupedit .sgrid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut)}.setupedit .sgrid label:last-child,.setupedit .sgrid label:first-child{grid-column:1/-1}
