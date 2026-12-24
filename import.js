@@ -4,7 +4,7 @@
 window.GN_IMPORT_V = "1.299.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_IMPORT = G_ => {
 "use strict";
-const { $, ADD0, ADDN, CFG, CV, D0, DAYI, DLAST, DRV, F, HEAD_ROWS, LAYOUT_BASE, LV, MON, NB_ARCH, NB_TAB, REPS, SCI, SS, UPGRADES, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, digest, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, growFor, guessGroup, isoOf, kgOf, layoutRead, libMatch, loadAll, loggedSets, ls, mk, nb, nbDateErr, nbErr, nbFinish, nbFirstDay, nbParse, nbSame, nbSettle, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planCheck, planClean, planFor, planFromTabs, qClear, qKeep, qSent, qid, refresh, render, retryable, sLoad, saveSettings, schedOf, setsText, settings, sheetsCall, signOutAll, stripTags, syncBadge, tabOk, tapWord, textSafe, tgtRow, tkey, writePlan, today0 } = G_;
+const { $, ADD0, ADDN, CFG, CV, D0, DAYI, DLAST, DRV, F, HEAD_ROWS, LAYOUT_BASE, LV, MON, NB_ARCH, NB_TAB, REPS, ROWKEY, SCI, SS, UPGRADES, WDAYS, api, backupSheet, colName, dateForIndex, dayOff, digest, dval, enqueue, errSay, esc, flush, fmtDate, formFeedback, getRanges, gfetch, growFor, guessGroup, isoOf, keyJoin, kgOf, layoutRead, libMatch, loadAll, loggedSets, ls, mk, nb, nbDateErr, nbErr, nbFinish, nbFirstDay, nbParse, nbSame, nbSettle, nice, num, parkCells, parkOf, parked, parseCSV, parseDay, parseDayText, pickBanner, planCheck, planClean, planFor, planFromTabs, qClear, qKeep, qSent, qid, refresh, render, retryable, sLoad, saveSettings, schedOf, setsText, settings, sheetsCall, signOutAll, stripTags, syncBadge, tabOk, tapWord, textSafe, tgtRow, tkey, writePlan, today0 } = G_;
 /* ================= Whoop import (zip from Whoop's data export) ================= */
 function loadFflate() { return window.fflate ? Promise.resolve(window.fflate) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "vendor/fflate.min.js"; sc.onload = () => ok(window.fflate); sc.onerror = no; document.head.append(sc); }); }
 const dOnly = ts => String(ts).slice(0, 10), hm = ts => String(ts).slice(11, 16), h2 = m => m === "" || m == null ? "" : String(Math.round(+m / 60 * 100) / 100);
@@ -563,7 +563,11 @@ async function parkTap(act, id) {
 // the question before "Send again": "" = the cells are empty or already hold these values, in the same block
 async function parkAsk(it) {
   const other = it.st && G_.start && it.st !== isoOf(G_.start), d = it.data.filter(w => w && w.range && Array.isArray(w.values)), say = v => v.map(c => String(c ?? "")).join(", ").replace(/(, )+$/, "") || "nothing";
-  let now = null; if (!G_.queue.length) try { now = await getRanges(d.map(w => w.range)); } catch (_) {}   // a waiting change can be for the same cells
+  const ids = Object.entries((it.q || {}).k || {}).filter(([id]) => id !== "_n"), nameAt = id => { const [tab, r] = id.split("!"), t = ROWKEY[tab]; return `${tab}!${colName(t[2])}${r}:${colName(t[3])}${r}`; };
+  let now = null; if (!G_.queue.length) try {   // a waiting change can be for the same cells
+    const got = await getRanges([...d.map(w => w.range), ...ids.map(([id]) => nameAt(id))], 20000);
+    if (ids.every(([, key], n) => keyJoin((got[d.length + n] || [])[0] || []) === key)) now = got;   // else the exercise moved: these cells are another one's
+  } catch (_) {}
   const hit = []; if (now) d.forEach((w, k) => w.values.forEach((row, r) => { const has = ((now[k] || [])[r] || []); if ((row || []).some((c, n) => c != null && String(has[n] ?? "") !== "" && String(has[n]) !== String(c))) hit.push(`${w.range} holds ${say(has)}. The change writes ${say(row || [])}.`); }));
   if (now && !hit.length && !other) return "";
   return (other ? `This change was made when Week 1 started on ${fmtDate(parseDay(it.st))}. Week 1 now starts on ${fmtDate(G_.start)}, so ${parkCells(it)} can belong to another session. ` : "") + (now ? hit.slice(0, 3).join(" ") + (hit.length > 3 ? ` ${hit.length - 3} more rows change too.` : "") : `The app cannot check now what ${parkCells(it)} holds.`) + " Send the change and replace what these cells hold?";
