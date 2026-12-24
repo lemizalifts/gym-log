@@ -1,6 +1,6 @@
 /* Gym Nut: PC setup (D43, Kyle 19 Dec). Loaded by app.js only on a PC (obpOn), so phones never download it.
    It uses app.js globals (ob, settings, nutriPlan, splitRecs, obFinish ...). */
-window.GN_OBPC_V = "1.324.1";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
+window.GN_OBPC_V = "1.326.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_OBPC = G => {
 "use strict";
 const { $, esc, ls, settings, dayMs, STYLES, styleList, STYLE_ICON, STYLE_CARDIO, styleFromGoals, cardioNeeded, OB_ACT, AGE_ADULT, AGE_MIN, hasText, GENDERS, GOALS, GUARD_TEXT, NGOAL, LOWFAT, ngoalTxt, TEEN_FOOD, OB_EXP, OB_FOCUS, OB_MUSCLES, OB_WEAR, obWearTip, ownDays7, SKINS, SPLITS, SPLIT_DAYS, WDN3, applyTheme, audioInit, beep, cmToFtIn, kgToStLb, getPos, hLabel, wLabel, isoDay, today0, nutriPlan, obFinish, obFocusList, obStarts, obThemeSheet, saveSettings, splitRecs, themeFx, ageAt, isoOf, DOB_WHY } = G;
