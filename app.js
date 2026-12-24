@@ -5750,6 +5750,8 @@ function attClean(x) { if (!x || typeof x !== "object" || typeof x.d0 !== "strin
   return { d0: x.d0, s: x.s, t: m.join("") }; }
 function attMerge(a, b) { a = attClean(a); b = attClean(b); if (!a || !a.s) return b && b.s ? b : a || b; if (!b || !b.s) return a; const d0 = a.d0 < b.d0 ? a.d0 : b.d0, sh = x => Math.round((attD0(x) - new Date(d0 + "T00:00:00")) / dayMs);
   const pa = sh(a), pb = sh(b), n = Math.max(pa + a.s.length, pb + b.s.length), R = { ".": 0, "0": 1, "i": 2, "1": 3 }; let s = "", t = "";
+  if (n > ATT_MAX) { const dn = x => (x.s.match(/1/g) || []).length, gap = x => Math.abs(addD(attD0(x), x.s.length) - today0());   // a far-off date in one copy (2016 typed for 2026): the join would pass ATT_MAX and attClean would drop it all, so keep one copy
+    return dn(a) !== dn(b) ? (dn(a) > dn(b) ? a : b) : gap(b) < gap(a) ? b : a; }
   for (let k = 0; k < n; k++) { const ca = a.s[k - pa] || ".", cb = b.s[k - pb] || ".", ta = a.t.slice(2 * (k - pa), 2 * (k - pa) + 2), tb = b.t.slice(2 * (k - pb), 2 * (k - pb) + 2);
     s += R[ca] >= R[cb] ? ca : cb; t += ta && ta !== "--" && k >= pa ? ta : tb && tb !== "--" && k >= pb ? tb : "--"; }
   return { d0, s, t }; }

@@ -1,0 +1,1 @@
+A wrong year in one copy of your attendance record, such as 2016 instead of 2026, no longer wipes the record; the copy with more done days is kept.
