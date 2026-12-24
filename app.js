@@ -11187,7 +11187,8 @@ function nbSettle(tg, log, keep) {   // tg, log = the Targets and Log rows just 
   if (d && isoOf(d) === p.date && !logged) { if (p.wdays) { settings.wdays = p.wdays; settings.days = p.wdays.length; } nbFinish(p); return true; }
   ls.del("gl.nbPending"); return false;
 }
-const nbLazy = f => async p => await impApiLoad() ? impApi[f](p) : alert(IMP_FAIL), nbGo = nbLazy("nbGo"), nbCheck = nbLazy("nbCheck"), nbFromImport = nbLazy("nbFromImport");
+const nbLazy = f => async p => await impApiLoad() ? impApi[f](p) : alert(IMP_FAIL), nbCheck = nbLazy("nbCheck"), nbFromImport = nbLazy("nbFromImport");
+async function nbGo() { return nbLazy("nbGo")(); }
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-act=nbcheck],[data-act=nbgo],[data-act=nbcancel]"); if (!b || b.disabled) return;
   ev.stopImmediatePropagation();
