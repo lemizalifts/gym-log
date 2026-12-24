@@ -31,14 +31,12 @@ async function run({ standalone = true, tr, hash = "#train" }) {
       await r.p.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); }); await r.p.waitForTimeout(2800);
       const b = await r.read(); check("after the keyboard and on return the app still does not move the page", b.moves === 0 && b.y === 0, b);
       await r.p.evaluate(() => { location.hash = "#me"; }); await r.p.waitForTimeout(500);
-      const line = await r.p.evaluate(() => [...document.querySelectorAll("#view .f.wide label")].find(l => /Window height check/.test(l.textContent))?.innerText || "");
-      check("Me > App shows the phone's own window and screen height in one plain sentence", /The window is \d+ px high and the screen is 932 px high\./.test(line), line);
+      const me = await r.p.evaluate(() => [...document.querySelectorAll("#view .f label")].map(l => l.textContent).join("\n"));   // the setting rows only: the patch notes on this page name the line too; textContent, because the section is closed
+      check("Me > App no longer shows the Window height check line (Kyle, 24 Dec)", /App version/.test(me) && !/Window height check/.test(me), me.match(/Window height check.{0,60}/)?.[0] || me.length);
     }
     check(`${name}: no page errors`, !r.h.errs.length, r.h.errs.slice(0, 3)); await r.h.browser.close();
   }
   const t = await run({ standalone: false, tr: "body" });
   check("a browser tab is left alone: no taller document, nothing moved", !t.at.cls && t.at.doc <= t.at.win && t.at.moves === 0, t.at);
-  await t.p.evaluate(() => { location.hash = "#me"; }); await t.p.waitForTimeout(500);
-  check("a browser tab shows no Window height check line", !(await t.p.evaluate(() => /Window height check/.test(document.getElementById("view").innerText))));
   await t.h.browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

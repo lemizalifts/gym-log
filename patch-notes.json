@@ -1,4 +1,12 @@
 [
+  ["1.304.0", "2026-12-24", "Progress on the phone has a smaller top bar, and Strength shows six weeks as a colour grid."],
+  ["1.303.0", "2026-12-24", "Under 18, Progress SBD shows no meet plan or 1-rep targets, and top sets are 6 to 8 reps."],
+  ["1.302.2", "2026-12-24", "Under 18: the app no longer sets a cardio plan; your cardio log stays."],
+  ["1.302.1", "2026-12-24", "Shared pictures of an older session show the day you trained, and SBD hides body weight when weight is hidden."],
+  ["1.302.0", "2026-12-24", "The \"Window height check\" line is gone from the app settings on iPhone."],
+  ["1.301.0", "2026-12-24", "Under 18: the plan no longer asks for sets to failure, drop sets or partials."],
+  ["1.300.3", "2026-12-24", "A wrong year in one copy of your attendance record, such as 2016 instead of 2026, no longer wipes the record."],
+  ["1.300.2", "2026-12-24", "Edit plan: a session you already did this week keeps its day, time and stars when you move its training day."],
   ["1.300.1", "2026-12-24", "The coach now follows the research books in Hybrid race week and in Sport, Calisthenics and Mobility plans."],
   ["1.300.0", "2026-12-24", "A voice note on a date outside your plan stays in the box and says why it is not saved."],
   ["1.299.1", "2026-12-24", "Two fast taps on Save notes no longer save a voice note twice."],
