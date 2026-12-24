@@ -9,7 +9,7 @@ const st = h => h.page.evaluate(() => ({ open: [...document.querySelectorAll('.t
   check('the top bar is under 100 px', a.top < 100, a.top);
   await P.click('.tll[data-ex="2"]'); await W(h, 900); let b = await st(h);
   check('a tap opens that lift and closes the other', b.open.join() === '2' && b.cards === 1, b);
-  check('the open lift is under the top bar', Math.abs(b.y) <= 2, b.y);
+  check('the open lift is under the top bar and its 6 px line (TBAR29)', Math.abs(b.y - 6) <= 2, b.y);
   await P.fill('.tli.on [data-k="0"] [data-a=reps]', '7'); await P.click('.tll[data-ex="0"]'); await W(h, 700); await P.click('.tll[data-ex="2"]'); await W(h, 700);
   check('typed reps stay when another lift is opened', await P.inputValue('.tli.on [data-k="0"] [data-a=reps]') === '7');
   await P.click('.tll[data-ex="3"]');
@@ -20,11 +20,11 @@ const st = h => h.page.evaluate(() => ({ open: [...document.querySelectorAll('.t
   for (let k = 0; k < sets; k++) { await P.fill('.tli.on [data-a=load]', '50'); await P.fill(`.tli.on [data-k="${k}"] [data-a=reps]`, String(9 - k)); await P.click(`.tli.on [data-k="${k}"] [data-a=rir][data-v="2"]`); await P.click(`.tli.on [data-k="${k}"] [data-a=save]`); await W(h, 500); }
   await W(h, 1500); b = await st(h);
   check('after the last set the next lift opens and the finished lift shows its result', b.open.join() === '1' && /^✓.*50 kg × 9, 8/.test(b.lines[0]), b);
-  check('the next lift is under the top bar', Math.abs(b.y) <= 2, b.y);
+  check('the next lift is under the top bar', Math.abs(b.y - 6) <= 2, b.y);
   await h.ev(`(x => { x.s[1].load = '45'; trLines(); return 1; })(slides(dayRows(week, day))[0][0])`); b = await st(h);
   check('sets with different loads show each load', /45/.test(b.lines[0]) && /50/.test(b.lines[0]), b.lines[0]);
   await P.evaluate(() => { location.hash = '#today'; }); await W(h, 700); await P.evaluate(() => { location.hash = '#train'; }); await W(h, 900); b = await st(h);
-  check('back on Train: the lift in work is open under the top bar', b.open.join() === '1' && Math.abs(b.y) <= 2, b);
+  check('back on Train: the lift in work is open under the top bar', b.open.join() === '1' && Math.abs(b.y - 6) <= 2, b);
   await h.ev(`(ls.set("gl.mode", { [week + "|" + day]: { lpd: 1 } }), render(), 1)`); await W(h, 700); b = await st(h);
   check('a short session: a lift left out says Skip today, not 0 sets', b.lines.some(t => /Skip today/.test(t)) && !b.lines.some(t => /(^|\D)0 × /.test(t)), b.lines);
   await h.ev(`(ls.set("gl.mode", {}), render(), 1)`); await W(h, 700);

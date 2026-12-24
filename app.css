@@ -2853,3 +2853,6 @@ html:not(.dsk) .tc .lbx:has(>.vsel):not(:has(.eqbox[open])){display:block}html:n
 @media (max-width:359px){html[data-ts=xl]:not(.dsk) .tc .chips.flags{grid-template-columns:repeat(auto-fit,minmax(62px,1fr))}}
 html:not(.dsk) .tc .finall{border-top:0;padding:4px 0 2px}html:not(.dsk) .tc .finall input{height:44px;border:2px solid var(--ink);border-radius:6px;background:light-dark(#fff,var(--card))}
 @media (max-width:359px){.fsl>small{font-size:12px}html:not(.dsk) .tc .set.saved>.fsl{gap:7px!important}}
+/* TBAR29 (Kyle 24 Dec): on a phone the top is one card: card colour, black line, round corners and a colour line below. The Nut theme only: other themes keep their own look. iOS gives the strip behind the clock the background-color of this box, so the colour line is a shadow. */
+html:not(.dsk):not(.exone):not([data-skin]) #top:not(:empty){background:var(--card);border-bottom:2px solid var(--ink);border-radius:0 0 22px 22px;box-shadow:0 6px 0 var(--red);margin-bottom:6px;padding-bottom:10px}
+html:not(.dsk):not(.exone):not([data-skin]) #top:not(:empty)::before{display:none}html:not(.dsk):not(.exone):not([data-skin]) #top .avcog{color:var(--card);border-color:var(--card)}html:not(.dsk):not(.exone):not([data-skin]) .exr{top:calc(var(--extop,0px) + 6px)}

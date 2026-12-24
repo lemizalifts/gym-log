@@ -1297,7 +1297,7 @@ let reduceMotion = motionMQ.matches || settings.motion === "less";
 function animateIn(dir) {
   if (reduceMotion) return;
   const v = $("view"), t = $("top");
-  for (const el of [v, t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
+  for (const el of [v, t.querySelector(".wrap") || t]) { el.classList.remove("in-left", "in-right", "in-fade"); void el.offsetWidth; el.classList.add("in-" + dir); }
   [...v.children].slice(0, 10).forEach((c, k) => { c.style.setProperty("--i", k); c.classList.remove("rise"); void c.offsetWidth; c.classList.add("rise"); });
   countUp(v); drawCharts(v); growBars(v); flipHeat(v); dealDays(v); pfxScan(v); pfxScan($("top")); tabFrost(); if (route === "train") deloadFx();
 }
@@ -4525,7 +4525,7 @@ function goEx(k, smooth = true) {
 }
 // the open lift goes to the top, under the header, so the finished lines above it do not push its sets down
 function trTop(smooth) {
-  const t = $("deck")?.querySelector(":scope>.tli.on"); if (t) scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - $("top").offsetHeight), behavior: smooth && !reduceMotion ? "smooth" : "auto" });
+  const t = $("deck")?.querySelector(":scope>.tli.on"); if (t) scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - $("top").offsetHeight - parseFloat(getComputedStyle($("top")).marginBottom)), behavior: smooth && !reduceMotion ? "smooth" : "auto" });
 }
 /* keep the screen on while training */
 let wl = null;
