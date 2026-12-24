@@ -14,9 +14,10 @@ const TEXT = `(() => { document.querySelectorAll("#view details").forEach(d => d
     check(`${name}: ${teen ? "no lift" : "lifts"} of week 3 ask for a set to failure`, teen ? due[1] === 0 : due[1] > 5, due);
     const low = await h.ev(`rows.filter(x => !isDlRow(x) && (rirT(x.rir) < 1 || /F$/.test(x.rir))).length`);
     check(`${name}: ${teen ? "no plan row is under 1 rep in reserve" : "the plan rows are as written"}`, teen ? low === 0 : low > 20, low);
-    // Push and the short session lower the target; under 18 it stops at 1
-    const T = await h.ev(`(() => { const out = {}, d = rows.find(x => x.week === 3).day; week = 3; day = d; const lo = () => dayRows(3, d).filter(x => x.lpd !== "skip").map(x => [x.rir, x.modeNote]);
-      settings.strict = "push"; applyMode(); out.push = lo(); settings.strict = "std"; ls.set("gl.mode", { ["3|" + d]: { lpd: 1 } }); applyMode(); out.short = lo(); ls.set("gl.mode", {}); applyMode(); return out; })()`);
+    // Push and the short session lower the target; under 18 it stops at 1. The test data is 17 to 20 days after week 2, a return
+    // week (P12: 3 reps in reserve), so the gap rule is off here, as "gl.gapOff" above meant: this part is about Push, not about a gap.
+    const T = await h.ev(`(() => { const out = {}, d = rows.find(x => x.week === 3).day, g0 = gapOf; gapOf = x => (x.gapRw = false, 0); week = 3; day = d; const lo = () => dayRows(3, d).filter(x => x.lpd !== "skip").map(x => [x.rir, x.modeNote]);
+      settings.strict = "push"; applyMode(); out.push = lo(); settings.strict = "std"; ls.set("gl.mode", { ["3|" + d]: { lpd: 1 } }); applyMode(); out.short = lo(); ls.set("gl.mode", {}); gapOf = g0; applyMode(); return out; })()`);
     const under = l => l.filter(([r]) => /F$/.test(r) || /^0/.test(r)).length;
     check(`${name}: Push ${teen ? "never goes under 1" : "goes to 0"}`, teen ? !under(T.push) : under(T.push) > 0, T.push);
     check(`${name}: a short session ${teen ? "has no 0 and no drop set" : "keeps its hard last set"}`, teen ? !under(T.short) && !/drop set/.test(JSON.stringify(T.short)) : /drop set/.test(JSON.stringify(T.short)), T.short);
