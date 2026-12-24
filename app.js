@@ -2725,13 +2725,14 @@ function gapOf(x) {
     // Year run Y3: every lift with a direct credit for the muscle counts (a wide-elbow row leads with the rear delts and still trains the back).
     // Y4: the last block counts too (hrows), so the first week of a new block still knows how long the muscle was away.
     // The stamped rows and the answer per lift are built once per memo: with a year of earlier blocks this loop runs for every card.
-    const M = gapMemo, st = M.st || (M.st = hrows.concat(rows).map(y => [gapT(y), y]).filter(v => v[0] != null).sort((a, b) => a[0] - b[0])), dir = M.dir || (M.dir = new Map());
+    const M = gapMemo, st = M.st || (M.st = hrows.concat(rows).map(y => [gapT(y), y]).filter(v => v[0] != null).sort((a, b) => b[0] - a[0])), dir = M.dir || (M.dir = new Map());
     const direct = y => { const k = g + "|" + y.plain; if (!dir.has(k)) { const e = (D.lib || []).find(v => v && v[0] === y.plain); dir.set(k, exInfo(y).group === g || (!!e && libCredOf(e).some((c, i) => c >= 1 && MGROUP[i] === g))); } return dir.get(k); };
-    // P12: x.gapRw = still the return week, back for less than 7 days after 14 days or more away
-    const ts = st.filter(([t, y]) => t < ref && (y.arch || y.week !== x.week || y.day !== x.day) && direct(y)).map(v => v[0]);
+    // P12: x.gapRw = still the return week, back for less than 7 days after 14 days or more away. Newest first: it stops as soon as it knows
     const dd = (a, b) => Math.round((new Date(b).setHours(0, 0, 0, 0) - new Date(a).setHours(0, 0, 0, 0)) / dayMs);
-    let i = ts.length - 1; if (i >= 0) { const days = dd(ts[i], ref); if (days >= 14) out = days; }
-    for (; !out && !rw && i > 0 && dd(ts[i], ref) < 7; i--) rw = dd(ts[i - 1], ts[i]) >= 14; }
+    let last = null;
+    for (const [t, y] of st) { if (t >= ref || t === last || (!y.arch && y.week === x.week && y.day === x.day) || !direct(y)) continue;
+      const days = dd(t, last ?? ref); if (days >= 14) { if (last == null) out = days; else rw = true; break; }
+      if (dd(last = t, ref) >= 7) break; } }
   x.gapRw = rw; gapMemo.set(x, out); return out;
 }
 function gapLoad(x, w, days) { const st = stepFor(x, w), W = snapFrom(w * (days >= 28 ? 0.75 : 0.9), w, st, x); return W < w ? W : Math.max(st, w - st); }
