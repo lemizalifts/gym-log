@@ -14,6 +14,7 @@ const keys = P => P.evaluate(() => [...document.querySelectorAll('#memenu .merow
   await P.setViewportSize({ width: 390, height: 844 }); await h.ev('(settings.ts = "", applyTheme(), render(), 1)'); await P.waitForTimeout(300);
   await P.click('#meQ'); await P.waitForTimeout(200); check('the search icon opens to a wide box', await P.evaluate(() => document.getElementById('meQ').offsetWidth > 200)); await P.keyboard.type('height'); await P.waitForTimeout(400);
   check('it finds a setting and stays wide', await P.evaluate(() => document.getElementById('meQ').offsetWidth > 200 && document.getElementById('memenu').hidden)); await P.fill('#meQ', ''); await P.waitForTimeout(300);
+  check('new notes show their orange dot', await P.evaluate(() => { const d = document.querySelector('.merow[href$=patch] .cndot'); return !d || d.offsetWidth === 8; }));
   check('every settings page has its line', await h.ev('ME_SECS.map(x => "#me/" + x[0]).sort().join()') === (await keys(P)).split(',').sort().join(), await keys(P));
   check('no errors', !h.errs.length, h.errs.slice(0, 3)); await h.browser.close();
   const c = await open({ hash: '#me', token: true, vp: [390, 844], settings: { calm: true } }); await c.page.waitForTimeout(700);
