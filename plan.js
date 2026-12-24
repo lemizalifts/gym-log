@@ -4,7 +4,7 @@
 window.GN_PLAN_V = "1.319.0";   // set at deploy by tools/stamp.js; app.js reloads when this is newer than itself
 window.GN_PLAN = G_ => {
 "use strict";
-const { $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words } = G_;
+const { $, ADD0, ADDN, CAT, COMP_LIFTS, D0, DLAST, EQTAGS, HEAD_ROWS, IMP_FAIL, INTRO, KITS, LIB0, LIBN, LOADH, LOG_ROWS, MUSC, NOT_EX, OB_MUSCLES, PB_GROUPS, PB_INJ, PB_LOW, PE_REPS, PE_REST, PE_RIR, PLAN_MAXROWS, REPS, ROWKEY, SPLITS, SPREAD, SS, STAGE_G, UNITS, VSEP, WDAYS, WDN3, WEEKH, addD, api, backupSheet, baseOf, catList, catMatch, catOf, codeDays, colName, credText, dailyIndexFor, dateForIndex, dayMs, dayOff, dayRows, digest, enqueue, ensureLibrary, eqOf, errSay, esc, exName, flush, fmtDate, fmtKg, getRanges, goalMode, guessGroup, haptic, importOwnTabs, isAdmin, isOwnSheet, isoDay, isoOf, issuesHTML, keyJoin, kgOf, kitHas, libCredRanges, libCredSet, libList, libMatch, libRowOf, loadAll, loggedSets, lowerLead, ls, machFull, machOf, machRow, mk, nb, nbFinish, nbSettle, newDayName, nice, normQ, num, offTxt, painIssues, parseDay, pbDefaults, pbGcred, pbPri, pickSheet, planFor, planOf, planStr, pt, qHit, quickMsg, refresh, render, restSec, retryable, saveSettings, rvMark, setsText, settings, shareName, sheetIdOf, sheetsCall, sidesPick, simil, skipped, sqName, stripTags, swBtn, swHas, tagsOf, tapWord, teenRir, textSafe, tgtRow, tkey, today0, topField, trainOrder, u18, wdName, weekCodes, wkDays, wkKey, wkReset, words, fmtL, variantsOf } = G_;
 const libEdBtn = n => libRowOf(n) >= 0 ? `<button type="button" class="linkbtn libedbtn" data-libedit="${esc(n)}">Edit name and muscles</button>` : "";
 function machRowHTML(n) {
   const p = G_.prog[n] || {}, base = baseOf(n), isV = base !== n;
@@ -27,6 +27,33 @@ function machRowHTML(n) {
     ${!isV && isAdmin() ? `<input type="url" class="txt" data-pf="5" data-profurl="${esc(n)}" value="${esc(mp.demo)}" placeholder="Demo video link (YouTube)">` : ""}${!isV && has("plate") ? `<button type="button" class="tatog ${ta ? "on" : ""}" data-taplain="${esc(n)}" role="switch" aria-checked="${ta}"><span class="trk"><i></i></span>Torque arm</button>` : ""}
     ${stack ? `<div class="calrow"><span>${mp.cal === "scale" ? `Measured: stack × ${mp.ratio}${mp.start ? (mp.start > 0 ? " + " : " − ") + fmtKg(Math.abs(mp.start)) + " kg" : ""} at the handles` : "Not measured. The strength score uses the number on the stack."}</span><button type="button" class="btn alt" data-cal="${esc(n)}">${mp.cal === "scale" ? "Measure again" : "Measure"}</button></div>` : ""}</div>`;
 }
+const exForm = n => machRowHTML(n) + libEdBtn(n) + variantsOf(n).map(v => machRowHTML(n + VSEP + v.name)).join("");
+/* US34 (Kyle 24 Dec): Plan > Exercises on the phone: the groups in a column at the left, one group's lifts at the right. "Mine" = the lifts
+   in the plan or the log. A search looks through every group. The PC keeps its card. */
+let exGrp = "", exL = null;
+const exLine = n => { const inPlan = !!G_.prog[n], load = exL.last.get(n), mine = exL.used.has(n);
+  return `<details class="mrow mlite${mine ? " mine" : ""}" data-mname="${esc(normQ(n))}" data-lite="${esc(n)}"><summary><b>${esc(nice(n))}</b><span class="sub">${esc(mine ? [load != null ? fmtL(n, load) : "", inPlan ? "in your plan" : "in your log"].filter(Boolean).join(" · ") : exL.cred(n))}</span></summary></details>`; };
+function exListHTML(q) {
+  const { groups } = exL;
+  if (!q) return groups.get(exGrp).map(exLine).join("");
+  return [...groups].filter(([g]) => g !== "Mine").map(([g, ns]) => { const hit = ns.filter(n => qHit(n, q)); return hit.length ? `<h3 class="exh">${esc(g)} <span>${hit.length}</span></h3>${hit.map(exLine).join("")}` : ""; }).join("") || `<div class="empty">No match.</div>`;
+}
+function exPhone(names, used, cred, grpOf, q) {
+  const groups = new Map(), last = new Map(), mine = names.filter(n => used.has(n));
+  for (const y of G_.rows) if (loggedSets(y) && num(y.load) != null) last.set(y.plain, num(y.load));
+  if (mine.length) groups.set("Mine", mine);
+  for (const n of names) { const g = grpOf(n); groups.has(g) || groups.set(g, []); groups.get(g).push(n); }
+  const keys = [...groups.keys()].sort((a, b) => (b === "Mine") - (a === "Mine") || (a === "Other") - (b === "Other") || a.localeCompare(b));
+  exL = { groups: new Map(keys.map(k => [k, groups.get(k)])), last, used, cred }; if (!groups.has(exGrp)) exGrp = keys[0];
+  document.documentElement.style.setProperty("--extop", $("top").offsetHeight + "px");
+  return `<div class="exs"><input id="machSearch" type="search" maxlength="100" class="search" placeholder="Search ${names.length.toLocaleString("en-GB")} exercises" aria-label="Search exercises" autocomplete="off" value="${esc(q)}"></div>
+    <div class="exw${q ? " find" : ""}"><nav class="exr" aria-label="Muscle groups">${keys.map(k => `<button type="button" data-exg="${esc(k)}" aria-pressed="${k === exGrp}"><b>${esc(k)}</b><span>${groups.get(k).length}</span></button>`).join("")}</nav><div class="exm" id="exList">${exListHTML(q)}</div></div>
+    <p class="hint">${names.length.toLocaleString("en-GB")} exercises. ${tapWord(1)} one for its machine settings.</p>`;
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-exg]"); if (!b || !exL) return;
+  exGrp = b.dataset.exg; haptic("tap"); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  const w = b.closest(".exw"), l = $("exList"); l.innerHTML = exListHTML(""); const over = $("top").getBoundingClientRect().bottom - w.getBoundingClientRect().top; if (over > 0) scrollBy(0, -over); });
+document.addEventListener("input", ev => { const l = $("exList"); if (ev.target.id !== "machSearch" || !l || !exL) return; const q = ev.target.value.trim(); l.parentNode.classList.toggle("find", !!q); l.innerHTML = exListHTML(q); });
 function libHTML(q) {
   q = q.toLowerCase();
   return libList().filter(e => qHit(e.name, q)).map(e => `<button type="button" data-libedit="${esc(e.name)}"><b>${esc(nice(e.name))}</b><span>${esc(credText(e.cred))}</span></button>`).join("") || `<div class="empty">No match.</div>`;
@@ -920,5 +947,5 @@ async function nbGo() {
   }
   render();
 }
-return { dayDeck, dkAfter, dkMoveOpen, dkMoveTo, impClick, libClick, libEdBtn, libHTML, machRowHTML, nbCheck, nbGo, openPlanEditor, pbBuild, pbClick, peClick, pedClick, planFromTabs, sharePlan, useSharedPlan, viewBuilder, viewImport };
+return { exForm, exPhone, dayDeck, dkAfter, dkMoveOpen, dkMoveTo, impClick, libClick, libHTML, machRowHTML, nbCheck, nbGo, openPlanEditor, pbBuild, pbClick, peClick, pedClick, planFromTabs, sharePlan, useSharedPlan, viewBuilder, viewImport };
 };
