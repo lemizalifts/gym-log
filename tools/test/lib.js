@@ -114,3 +114,5 @@ exports.logSet = (h, i, k, reps, rir, load) => h.page.evaluate(([i, k, reps, rir
   const r = set.querySelector("[data-a=reps]"); r.value = String(reps); fire(r, "input");
   set.querySelector('.rir button[data-v="' + rir + '"]').click(); set.querySelector("[data-a=save]").click();
 }, [i, k, reps, rir, load]);
+// opens every closed line on a phone screen, so a test can read and tap what is inside
+exports.lines = async h => { await h.page.evaluate(() => document.querySelectorAll("#view .stl:not([open])").forEach(d => { d.open = true; })); await h.page.waitForTimeout(60); };

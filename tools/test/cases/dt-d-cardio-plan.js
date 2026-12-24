@@ -1,7 +1,7 @@
 /* dt-d: cardio on Today, Train, Plan and Progress; Train's week on a rest day; Sunday review applied at 04:00;
    Intro replay mid-block; setup goals after an age change; the hidden rest timer and the keyboard.
    One check per GitHub issue. Run one issue with: node tools/test/cases/dt-d-cardio-plan.js 281 */
-const { open, check, logSet } = require("../lib.js");
+const { open, check, logSet, lines } = require("../lib.js");
 const { PROFILES, onboard, logWeeks } = require("../friends.js");
 const nf = PROFILES.find(p => p.name === "new-friend").opt, f3 = PROFILES.find(p => p.name === "friend-3wk").opt;
 const only = process.argv[2], T = {};
@@ -55,9 +55,9 @@ T[299] = async () => {
 T[302] = async () => {
   const h = await open(Object.assign({}, f3, { now: "2026-12-21T05:00:00", hash: "#today", mut: D => { logWeeks(1)(D); while (D.review.length < 3) D.review.push([]); const r = D.review[1]; while (r.length < 60) r.push(""); r[0] = "1"; r[53] = "ADD"; r[58] = "HOLD"; } }));
   await h.ev("setTab = true; render(); 1"); await h.page.waitForTimeout(900);
-  await go(h, "#progress/review"); const t = await txt(h), w = await h.ev("pWeek");
+  await go(h, "#progress/review"); await lines(h); const t = await txt(h), w = await h.ev("pWeek");
   const btn = await h.ev(`(() => { const b = document.querySelector("#view [data-riwk='1']"); if (!b) return false; b.click(); return true; })()`); await h.page.waitForTimeout(400);
-  const w2 = await h.ev("pWeek"), t2 = await txt(h); await h.browser.close();
+  await lines(h); const w2 = await h.ev("pWeek"), t2 = await txt(h); await h.browser.close();
   check("#302 Progress > Review on the new week says the last review was applied for you and opens it", /applied for you at 04:00/i.test(t) && btn && w2 === 1 && /Applied for you at 04:00/.test(t2), { w, w2, t: t.slice(0, 300) });
 };
 

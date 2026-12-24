@@ -1,6 +1,6 @@
 /* Rulebook G2 and P15 for ages 13 to 17: Progress › SBD has no meet, no peak plan, no 1-rep target and no load above the estimated max.
    The estimated max, the trend and the saved meet stay, and an adult sees the page as before. */
-const { open, check } = require('../lib.js');
+const { open, check, lines } = require('../lib.js');
 const fill = (v, plain, load, sets) => { while (v.length < 47) v.push(''); v[26] = plain; v[7] = load; sets.forEach(([r, q], k) => { v[8 + 2 * k] = r; v[9 + 2 * k] = q; v[29 + k] = load; }); };
 const mut = D => { [['D1', 'Squat', 80], ['D2', 'Competition bench press', 50], ['D3', 'Deadlift', 100]].forEach(([d, n, w0]) => { for (let w = 1; w <= 4; w++) { const r = D.log.find(r => r[0] === String(w) && r[1] === d); if (r) fill(r, n, String(w0 + 2.5 * w), [['6', '2']]); } }); };
 const TEEN = { dob: '2011-06-01', ageOk: { band: 'teen', guardian: true } }, ADULT = { dob: '1996-06-01', ageOk: { band: 'adult' } };
@@ -38,6 +38,6 @@ const ADULT_ONLY = [/^Road to/, /^Next milestone/, /^Overload/, /^Attempt plan/,
     for (const re of ADULT_ONLY) check(`${n}: card ${re.source.slice(1)} stays`, H.some(x => re.test(x)), H);
     check(`${n}: the forecast goal stays`, /^GOAL$/im.test(await text(h)) && /in hand|short of your goal/.test(await text(h)));
     check(`${n}: reps 1 2 3 5 and meet countdown stay`, await h.page.evaluate(() => [...document.querySelectorAll('#view [data-pl=reps]')].map(b => b.textContent).join(' ') === '1 2 3 5' && /\b10\s+days/i.test(document.querySelector('#view').innerText)));
-    await h.ev('location.hash = "#progress/review"'); await h.page.waitForTimeout(900);
+    await h.ev('location.hash = "#progress/review"'); await h.page.waitForTimeout(900); await lines(h);
     check(`${n}: Review keeps the goal card`, await h.page.evaluate(() => /of 70 kg/.test((document.querySelector('#view .rix[data-ri="8"]') || {}).innerText || ''))); await h.browser.close(); }
 })();
