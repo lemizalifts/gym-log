@@ -2673,7 +2673,7 @@ html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .seg a
 #view:has(>.sttabs:last-child)>.stln,#view:has(>.sttabs:last-child)>.stg,#view:has(>.pltri)>.card{margin:0;padding:0;border:0;border-bottom:2px solid var(--line);border-radius:0;box-shadow:none;background:none}#view:has(>.sttabs:last-child)>:is(.stln,.stg)::after,#view:has(>.pltri)>.card::after{display:none}
 .stl>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:6px max(4vw,14px);cursor:pointer;list-style:none}.stl>summary::-webkit-details-marker{display:none}
 .stl>summary h2{margin:0;font:700 19px/1.1 "Barlow Condensed",sans-serif;text-transform:none;letter-spacing:0}
-.stl>summary span{font:700 17px/1.1 "Barlow Condensed",sans-serif;text-align:right}.stl>summary span::after{content:" ›";color:var(--mut)}.stl[open]>summary span::after{content:" ×"}
+.stl>summary span{font:700 17px/1.1 "Barlow Condensed",sans-serif;text-align:right}.stl>summary span::after{content:"\a0›";color:var(--mut)}.stl[open]>summary span::after{content:"\a0×"}
 .stlb{padding:0 max(4vw,14px) 14px}.stlb>:first-child{margin-top:0}
 #view:has(>.sttabs:last-child)>.stg{padding:12px 0 10px}.stg>:is(h2,.sub,.hint){padding-inline:max(4vw,14px)}.stg h2{font:700 19px/1.1 "Barlow Condensed",sans-serif;text-transform:none}
 .stg table.t{table-layout:fixed}.stg table.t th{font:700 11px/1 "Space Mono",ui-monospace,monospace;color:var(--ink);text-align:center;padding:6px 0}.stg table.t th:first-child{width:34%}
@@ -2688,6 +2688,17 @@ html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .seg a
 #view:has(>.sttabs:last-child)>.sttabs{margin:0;gap:0;grid-template-columns:repeat(calc(var(--n) - 1),1fr)}#view:has(>.sttabs:last-child)>.sttabs [data-v=lifts]{display:none}
 #view:has(>.sttabs:last-child)>.sttabs button{height:52px;border:0;border-bottom:2px solid var(--line);border-radius:0;box-shadow:none;background:none;font:700 19px/1 "Barlow Condensed",sans-serif}#view:has(>.sttabs:last-child)>.sttabs button::before{content:none}#view:has(>.sttabs:last-child)>.sttabs button+button+button{border-left:2px solid var(--line)}
 #view:has(>.sttabs:last-child)>.badsets{margin:12px max(4vw,14px)}
+/* US40 (Kyle 24 Dec): Plan > Build on the phone. The week it makes at the top, one row of answers each, the rest in lines */
+#view:has(>.pblive){padding-inline:0;padding-top:0;max-width:640px;margin-inline:auto}
+.pblive{container-type:inline-size;margin:0;padding:12px max(4vw,14px) 14px;background:var(--card);border-bottom:3px solid var(--line)}
+.pbwk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0 12px}.pbwk div{display:grid;align-content:space-between;justify-items:center;min-height:54px;padding:6px 1px 5px;border:2px dashed var(--line);border-radius:5px;box-sizing:border-box;text-align:center}.pbwk b{font:700 min(15px,4.6cqi)/1.05 "Barlow Condensed",sans-serif}.pbwk small{font:600 11px/1 Inter,sans-serif}
+.pbwk .on{border-style:solid;background:color-mix(in srgb,var(--red) 28%,var(--card))}.pbwk .low{background:var(--red);color:var(--onred)}
+.pbsum{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:14px;margin-bottom:6px}.pbsum b{font:700 21px/1 "Barlow Condensed",sans-serif}
+.pbmus{display:grid;grid-template-columns:minmax(0,28%) 1fr 26px;align-items:center;gap:10px;min-height:23px;font-size:14px}.pbmus i{height:9px;border:2px solid var(--line)}.pbmus u{display:block;height:100%;background:var(--red)}.pbmus b{font:700 17px/1 "Barlow Condensed",sans-serif;text-align:right}
+.pbqs{padding:12px max(4vw,14px);border-bottom:2px solid var(--line);display:grid;gap:8px}.pbrow{display:grid;grid-template-columns:max(64px,22%) minmax(0,1fr);align-items:center;gap:10px}.pbrow>span{font:700 18px/1.05 "Barlow Condensed",sans-serif}.pbrow .chips{margin:0}.pbqs .hint{margin:0}
+.pbln{border-bottom:2px solid var(--line)}.pbln .card{overflow:visible}.pbln .card>h2+*{margin-top:0}.pbln .card,#view:has(>.pblive)>.card{margin:0;border:0;border-radius:0;box-shadow:none;background:none}.pbln .card{padding:0}.pbln .card::after,#view:has(>.pblive)>.card::after{display:none}.pbln .card>h2:first-child{display:none}.pbln .pbq:first-child{margin-top:0}
+#view:has(>.pblive)>.card{padding:14px max(4vw,14px);border-bottom:2px solid var(--line);background:var(--card)}
+.pbgow{padding:14px max(4vw,14px) 18px;border-bottom:3px solid var(--line)}.pbgow .btn{margin:0}
 /* US19 (Kyle 24 Dec): SBD on the phone: three lifts side by side, then lines */
 #view:has(>.pltri)>:is(.plhome,.plroad){padding:12px max(4vw,14px)}.pltri table{width:100%;border-collapse:collapse;table-layout:fixed}
 .pltri tr>:first-child{width:27%;text-align:left;font:500 14px/1.15 Inter,sans-serif;padding:4px 6px 4px max(4vw,14px)}.pltri tr:first-child>td{font-size:11px;color:var(--mut)}
