@@ -16,6 +16,7 @@ const colName = i => { let s = ""; for (i++; i > 0; i = Math.floor((i - 1) / 26)
 const SID = "x";
 
 function parseRange(a1) {
+  const all = /^'([^'!]+)'$/.exec(a1); if (all) return { tab: all[1], c0: 0, r0: 0, c1: null, r1: null };   // a tab name alone = the whole tab
   const m = /^(?:'((?:[^']|'')+)'|([^!]+))!([A-Z]+)(\d+)?(?::([A-Z]+)(\d+)?)?$/.exec(a1); if (!m) return null;
   return { tab: (m[1] || m[2]).replace(/''/g, "'"), c0: colIdx(m[3]), r0: m[4] ? +m[4] - 1 : 0, c1: m[5] ? colIdx(m[5]) : (m[4] ? colIdx(m[3]) : null), r1: m[6] ? +m[6] - 1 : (m[5] ? null : (m[4] ? +m[4] - 1 : null)) };
 }
@@ -26,7 +27,7 @@ exports.fake = (D, opt = {}) => {
   const put = (title, r0, c0, vals) => { const t = S.tabs[title]; (vals || []).forEach((row, i) => { const R = t.v[r0 + i] || (t.v[r0 + i] = []); (row || []).forEach((x, j) => { if (x != null) R[c0 + j] = String(x); }); }); };   // null leaves the cell as it is, as in the real API
   // the template's own grid sizes (template.json): the app adds its later columns itself
   const tpl = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "template.json")));
-  for (const sh of tpl.sheets) { const p = sh.properties; add(p.title, p.gridProperties.rowCount, p.gridProperties.columnCount);
+  for (const sh of tpl.sheets) { const p = sh.properties; add(p.title, p.gridProperties.rowCount, p.gridProperties.columnCount).ice = [p.gridProperties.frozenRowCount || 0, p.gridProperties.frozenColumnCount || 0];
     for (const d of sh.data || []) (d.rowData || []).forEach((r, ri) => (r.values || []).forEach((c, ci) => { const u = c && c.userEnteredValue; if (u && typeof u.stringValue === "string") put(p.title, (d.startRow || 0) + ri, (d.startColumn || 0) + ci, [[u.stringValue]]); })); }
   const MAP = { mach: ["Machines", 1], log: ["Log", 4], prog: ["Program", 4], targets: ["Targets", 0], daily: ["Daily", 5], review: ["Weekly Review", 6], rvHead: ["Weekly Review", 2], lib: ["Library", 4], tape: ["Tape", 4] };
   const grow = (title, rows) => { const t = S.tabs[title]; for (const r of rows || []) t.cols = Math.max(t.cols, (r || []).length); };
@@ -50,10 +51,13 @@ exports.fake = (D, opt = {}) => {
   S.batch = reqs => { for (const q of reqs) {
       if (q.addSheet) { const p = q.addSheet.properties, g = p.gridProperties || {}; if (S.tabs[p.title]) throw { status: 400, message: `A sheet with the name "${p.title}" already exists.` }; add(p.title, g.rowCount || 1000, g.columnCount || 26); }
       else if (q.appendDimension) { const t = S.tabs[byId(q.appendDimension.sheetId)]; if (!t) throw { status: 400, message: "No grid with that id." }; if (q.appendDimension.dimension === "ROWS") t.rows += q.appendDimension.length; else t.cols += q.appendDimension.length; }
-      else if (q.duplicateSheet) { const src = S.tabs[byId(q.duplicateSheet.sourceSheetId)], n = q.duplicateSheet.newSheetName; if (!src || S.tabs[n]) throw { status: 400, message: "duplicateSheet: bad source or name." }; const t = add(n, src.rows, src.cols); t.id = q.duplicateSheet.newSheetId || t.id; t.v = src.v.map(r => (r || []).slice()); }
+      else if (q.deleteDimension) { const g = q.deleteDimension.range, t = S.tabs[byId(g.sheetId)], rows = g.dimension === "ROWS", all = t && (rows ? t.rows : t.cols); if (!t || g.startIndex < 0 || g.endIndex > all || g.startIndex >= g.endIndex) throw { status: 400, message: "deleteDimension: bad range." };
+        const ice = (t.ice || [0, 0])[rows ? 0 : 1]; if (g.startIndex <= ice && g.endIndex >= all) throw { status: 400, message: "You can't delete all the rows or columns that are not frozen." };
+        if (rows) { t.v.splice(g.startIndex, g.endIndex - g.startIndex); t.rows -= g.endIndex - g.startIndex; } else { t.v.forEach(r => r && r.splice(g.startIndex, g.endIndex - g.startIndex)); t.cols -= g.endIndex - g.startIndex; } }
+      else if (q.duplicateSheet) { const src = S.tabs[byId(q.duplicateSheet.sourceSheetId)], n = q.duplicateSheet.newSheetName; if (!src || S.tabs[n]) throw { status: 400, message: "duplicateSheet: bad source or name." }; const t = add(n, src.rows, src.cols); t.id = q.duplicateSheet.newSheetId || t.id; t.ice = src.ice; t.v = src.v.map(r => (r || []).slice()); }
       else if (q.deleteSheet) { const k = byId(q.deleteSheet.sheetId); if (!k) throw { status: 400, message: "No sheet with that id." }; delete S.tabs[k]; }
     } S.mod++; };
-  const meta = () => ({ sheets: Object.entries(S.tabs).map(([title, t]) => ({ properties: { sheetId: t.id, title, gridProperties: { rowCount: t.rows, columnCount: t.cols } } })) });
+  const meta = () => ({ sheets: Object.entries(S.tabs).map(([title, t]) => ({ properties: { sheetId: t.id, title, gridProperties: Object.assign({ rowCount: t.rows, columnCount: t.cols }, t.ice && t.ice[0] ? { frozenRowCount: t.ice[0] } : {}, t.ice && t.ice[1] ? { frozenColumnCount: t.ice[1] } : {}) } })) });
 
   S.route = ctx => ctx.route(/googleapis\.com/, async route => {
     const req = route.request(), u = new URL(req.url()), method = req.method(), p = decodeURIComponent(u.pathname);
