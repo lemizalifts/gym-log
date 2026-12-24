@@ -2673,6 +2673,8 @@ html:not(.dsk) #top:has(.seg>a:is([href^="#progress/"],[href^="#plan/"])) .seg a
 .pbqs{padding:12px max(4vw,14px);border-bottom:1px solid var(--line);display:grid;gap:8px}.pbrow{display:grid;grid-template-columns:max(64px,22%) minmax(0,1fr);align-items:center;gap:10px}.pbrow>span{font:700 18px/1.05 "Barlow Condensed",sans-serif}.pbrow .chips{margin:0}.pbqs .hint{margin:0}
 .pbln{border-bottom:1px solid var(--line)}.pbln .card{overflow:visible}.pbln .card>h2+*{margin-top:0}.pbln .card,#view:has(>.pblive)>.card{margin:0;border:0;border-radius:0;box-shadow:none;background:none}.pbln .card{padding:0}.pbln .card::after,#view:has(>.pblive)>.card::after{display:none}.pbln .card>h2:first-child{display:none}.pbln .pbq:first-child{margin-top:0}
 #view:has(>.pblive)>.card{padding:14px max(4vw,14px);border-bottom:1px solid var(--line);background:var(--card)}
+.pbuse1{position:sticky;bottom:calc(56px + env(safe-area-inset-bottom));z-index:5;padding:10px max(4vw,14px);background:var(--bg);border-top:1px solid var(--line)}.pbuse1 .btn{margin:0}.dsk .pbuse1{bottom:0}
+.pb1{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line)}.pb1 .linkbtn{min-height:44px;margin:0}
 .pbgow{padding:14px max(4vw,14px) 18px;border-bottom:1px solid var(--line)}.pbgow .btn{margin:0}
 /* US19 (Kyle 24 Dec): SBD on the phone: three lifts side by side, then lines */
 #view:has(>.pltri)>:is(.plhome,.plroad){padding:12px max(4vw,14px)}.pltri table{width:100%;border-collapse:collapse;table-layout:fixed}
