@@ -3107,14 +3107,19 @@ function coach(x) {
 const topOf = x => { const v = (settings.mtop || {})[mk(x)]; const n = v == null || v === "" ? null : num(v); return n > 0 ? n : null; };
 function setTop(k, v) { const m = Object.assign({}, settings.mtop || {}); if (!(v > 0)) delete m[k]; else m[k] = v; settings.mtop = m; saveSettings(); }
 document.addEventListener("change", ev => { const k = ev.target.dataset?.mtop; if (k == null) return; ev.stopImmediatePropagation(); setTop(k, num(ev.target.value)); const c = ev.target.closest(".card[data-i]"); if (c) c.outerHTML = card(rows[+c.dataset.i], +c.dataset.i); }, true);
+// the plan's own alternatives of a lift, the first one that is harder at the same weight by its name; "" = none
+const HARDER = /bulgarian|split squat|step-?up|lunge|pistol|deficit|paused?\b|feet[- ]elevated|nordic|archer|b-stance/i;
+const harderAlt = x => [prog[x.plain], prog[x.orig]].flatMap(p => p ? [p.alt1, p.alt2] : []).find(n => n && n !== x.plain && HARDER.test(n) && !HARDER.test(x.plain)) || "";
 function topCoach(x, top, hi) {
-  // stage = how many sessions at the top reached 30 reps on set 1: 0 add reps, 1 slow lowering + pause in the stretch, 2 one side at a time
+  // stage = how many sessions at the top reached 30 reps on set 1: 0 add reps, 1 slow reps, 2 one side at a time. Rulebook H4: 31 reps on one side = 3, a harder version
   const at = sessionsOf(x).filter(y => { const L = num(y.load); return L != null && L >= top; }),
-    r30 = at.filter(y => { const z = y.s.find(z => z.reps !== "" && !z.v); return z && repsOf(z) >= 30; }).length, stage = Math.min(2, r30),
+    first = y => { const z = y.s.find(z => z.reps !== "" && !z.v); return z ? repsOf(z) || 0 : 0; }, r30 = at.filter(y => first(y) >= 30), stage = Math.min(2, r30.length),
+    next = r30.length > 2 && r30.slice(0, -2).some(y => first(y) > 30) ? harderAlt(x) : "",
     z1 = at[0] && at[0].s.find(z => z.reps !== "" && !z.v), r1 = z1 ? repsOf(z1) || 0 : 0, lo = Math.max(hi, r1 + 1);
-  const why = stage === 0 ? "Machine maxed · add reps, up to 30"
-    : stage === 1 ? "Machine maxed · 30 reps reached: lower over 3 s and pause 2 s in the stretch"
-    : "Machine maxed · slow reps reached 30 too: one leg or one arm at a time";
+  const why = stage === 0 ? `Heaviest weight · add reps, up to 30, to ${noFail() ? "1-2" : "0-1"} reps in reserve`
+    : stage === 1 ? "Heaviest weight · 30 reps reached. Lower over 3 seconds, lift over 3 seconds, and do not rest at the top"
+    : next ? `Heaviest weight · Move to a harder version: ${nice(next)}`
+    : "Heaviest weight · slow reps reached 30 too: one leg or one arm at a time";
   return { load: top, reps: stage < 2 ? Math.min(30, lo) : hi, t: 1, why, top: true };   // stage 1 moves on when slow reps reach 30, so its target is up to 30 too (was the range top: 10 reps at RIR 1 after 30 to failure)
 }
 /* Feedback 21 Dec (look C, Kyle 19:44): the heaviest setting is typed in the machine setup. The coach line names it, with a link to change it. */
