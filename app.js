@@ -1117,6 +1117,7 @@ async function loadAll(maySkip) {
   }
   layoutP = null; await ensureGrid();
   await colAdders(); const s1 = set1Done();
+  const from = cvSid();   // the sheet these reads come from: coach view can close while they are on their way
   const sent = performance.now();   // T35: writes that land after this may be missing from what the read returns
   const [mach, log, pr, tg, dy, rv, lib, tape, rvh, lh] = await getRanges(["Machines!A2:N200", "Log!A5:AV700", "Program!A5:Q45", "Targets!A1:B24", "Daily!A6:BP177", "'Weekly Review'!A7:BU31", "Library!A5:AL400", "Tape!A5:H200", "'Weekly Review'!A3:BU6", "Log!A4:AV4"]);
   const has = rs => (rs || []).some(r => r && String(r[1] || "").trim() && String(r[26] || r[2] || "").trim()), hd = (lh || [])[0] || [];
@@ -1125,7 +1126,7 @@ async function loadAll(maySkip) {
   if ((hd[2] && !/exercise/i.test(hd[2])) || (hd[7] && !/load/i.test(hd[7])) || (hd[26] && !/plain|name/i.test(hd[26])) || logShift(hd)) throw { code: "layout" };   // a column was removed or moved: the rows would be read shifted
   if (!CV()) nbSettle(tg, log);   // a "Start the next block" whose answer was lost: the sheet says whether it landed
   const cardioWas = D ? D.cardio : undefined, histWas = D ? D.hist : undefined;
-  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: cvSid(), at: Date.now(), s1 };
+  D = { log, prog: pr, targets: tg, daily: dy, review: rv, rvHead: rvh, lib, mach: machAll, tape, sid: from, at: Date.now(), s1 };
   if (cardioWas !== undefined) D.cardio = cardioWas;
   if (histWas) D.hist = histWas;
   queueOnto(D, sent); tapeRepair();
@@ -1561,12 +1562,16 @@ const blkKey = () => start ? isoOf(start) : "";
 const BLK_TAGGED = "2026-12-22";   // stores written from this date on carry _b
 function lsBlk(k) { const o = ls.get(k, {}) || {}; return o._b ? (o._b === blkKey() ? o : {}) : blkKey() > BLK_TAGGED ? {} : o; }   // no _b = saved before the tags: kept for a block that began before them, stale for a later one (started on another phone)
 const lsBlkSet = (k, o) => ls.set(k, Object.assign(o, { _b: blkKey() }));
-function rvAuto() {
-  if (!D || !start || PRACTICE || ls.get("gl.preview") || rvAuto.busy || !D.s1) return;
+// The time from the app's own site, so a phone clock that is ahead cannot close a week early. null = offline or no answer in 8 s: the phone's clock is used.
+const siteTime = () => Promise.race([fetch("config.js", { method: "HEAD", cache: "no-store" }).then(r => Date.parse(r.headers.get("date")) || null, () => null), new Promise(r => setTimeout(r, 8000, null))]);
+function rvAuto(site) {
+  if (!D || !start || PRACTICE || !attOwn() || ls.get("gl.preview") || rvAuto.busy || !D.s1) return;
   const p = planFor(today0()), w = p && p.week ? p.week - 1 : 0; if (w < 1) return;
   const due = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7, 4); if (Date.now() < due) return;
   const done = lsBlk("gl.rvauto"); if (done[w] || +settings.rvAutoW >= w || !rows.some(x => x.week === w && loggedSets(x))) return;   // nothing trained that week = nothing to apply
   if (featOn("settingsSync") && setTab === undefined) return;   // another phone may have done it (settings.rvAutoW): wait for the sheet's settings
+  if (site === undefined) { if (performance.now() < rvAuto.next) return; rvAuto.busy = true;
+    siteTime().then(t => { rvAuto.busy = false; if (t ? t < due : rvAuto.next) rvAuto.next = performance.now() + 18e5; else rvAuto(t); }); return; }
   const r = WR0 + w, rowv = D.review[w] || (D.review[w] = []), data = [], got = [];
   for (const [k, [g, , dec]] of reviewGroups().entries()) {
     const had = decOf(rv(w, dec)), o = had || ["ADD", "HOLD", "CUT", "DELOAD"].find(z => String(sugOf(w, k)).toUpperCase().startsWith(z)); const raw = String(rv(w, dec)); if (!o || (had && (raw === had || /[a-z\d]/i.test(raw.trim().slice(had.length)))) || (!had && /[a-z]/i.test(raw))) continue;   // words the person typed are kept: only case, spaces and stray marks are cleaned, only cells with no letters get the suggestion
@@ -2344,7 +2349,9 @@ function reviewDayCard(rw) {
     <p class="sub">Next: ${esc(nx.k === "sets" ? "pick ADD, HOLD or CUT for each group. Accept all takes one tap." : nx.t + ".")}</p>
     <a class="btn full rvdgo" href="${nx.href}" data-rvstep="${nx.k}">Continue</a></section>`;
 }
-document.addEventListener("click", ev => { const a = ev.target.closest("[data-rvstep]"); if (!a) return; const c = a.closest("[data-rvw]"); if (!c || a.dataset.rvstep === "sets") return;
+document.addEventListener("click", ev => { const a = ev.target.closest("[data-rvstep]"); if (!a) return; const c = a.closest("[data-rvw]"); if (!c) return;
+  if (a.getAttribute("href") === "#progress/review") pWeek = pAuto = +c.dataset.rvw;   // on Monday the card is still about last week
+  if (a.dataset.rvstep === "sets") return;
   const all = lsBlk("gl.rvsteps"), w = c.dataset.rvw; all[w] = Object.assign({}, all[w], { [a.dataset.rvstep]: 1 }); lsBlkSet("gl.rvsteps", all); });
 // T25 / U18: back closes the app, or it is swiped away, inside the 0.5 s wait: the typed answers are saved first.
 // saveCells keeps them on the phone and in the write queue before its first wait, so this finishes before the page goes.
@@ -4433,6 +4440,7 @@ function dayRoll() {
   if (typedUnsaved() || Object.keys(pending).length || [...document.querySelectorAll(".sheet.on textarea, .sheet.on input[type=text]")].some(e => e.value.trim())) return;   // an open sheet with words in it (a voice note) stays on its session
   const f = document.activeElement; if (f && f.matches && f.matches("input,select,textarea")) return;
   const was = new Date(seenDay), wasPick = defaultPick(was), wasI = Math.min(Math.max(0, dailyIndexFor(was)), D.daily.length - 1); seenDay = t;
+  if (pWeek === pAuto && !(route === "progress" && subRoute === "review")) pWeek = null;   // Progress moves to the new week too; a week picked by hand, or a review being read, stays
   if (tDay === wasI) tDay = null;   // a day picked by hand (yesterday's check-in, an earlier session) stays where it is
   if (week != null && week === wasPick[0] && day === wasPick[1]) { [week, day] = defaultPick(); curEx = 0; } render();
 }
@@ -4905,7 +4913,7 @@ async function syncReview() {
   await api("POST", "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data });
   return true;
 }
-let pWeek = null;
+let pWeek = null, pAuto = null;   // pAuto: the week the app chose itself. A pWeek that differs was picked by hand
 const rv = (w, col) => (D.review[w] || [])[typeof col === "number" ? col : colIdx(col)] ?? "";
 /* Coach hunt 22 Dec: a decision typed in the sheet as "cut " or " Hold" lit no button and the 04:00 apply skipped it, but the
    Program formulas compare it exactly (BC7="CUT"), so the plan did not change. decOf reads it the way the person meant it. */
@@ -5079,7 +5087,7 @@ function viewProgress() {   // Progress reads the log with the impossible sets l
   const keep = rows; rows = keep.map(saneRow); try { viewProgress0(); } finally { rows = keep; vrMemo = null; }
 }
 function viewProgress0() {
-  if (pWeek == null) pWeek = progWeekDefault();
+  if (pWeek == null || (pWeek === pAuto && subRoute !== "review")) pWeek = pAuto = progWeekDefault();
   const w = pWeek;
   const PS = progSubs(), sub = PS.some(x => x[0] === subRoute) ? subRoute : PS[0][0]; guideSub = sub;
   $("top").innerHTML = head("Progress", isDsk() ? `Week ${w === 0 ? "0 (intro)" : w}${rv(w, 1) ? " · from " + esc(rv(w, 1)) : ""}` : rv(w, 1) ? "from " + esc(rv(w, 1)) : "",
@@ -5886,7 +5894,7 @@ let bdQueue = [];
 function badgeSoon() { requestAnimationFrame(() => setTimeout(badgeCheck, 0)); }
 function badgeCheck() {
   recMemo = null;
-  if (!D || !rows.length || PRACTICE) return;
+  if (!D || !rows.length || PRACTICE || !attOwn()) return;   // coach view, also on the way back: these are the lifter's badges
   // 1.123.0 (Kyle 16 Dec): strength scores were re-tuned, so Strength badges earned from the old scores are cleared once
   if (ls.get("gl.badgeVer", 0) < 5) { const strip = n => !/^(First muscle|Overall) /.test(n); ls.set("gl.badgesSeen", ls.get("gl.badgesSeen", []).filter(strip));
     ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(strip)); const w = ls.get("gl.badgeWhen", {}) || {}; Object.keys(w).forEach(n => { if (!strip(n)) delete w[n]; }); ls.set("gl.badgeWhen", w); }
@@ -5904,7 +5912,7 @@ function badgeCheck() {
 /* a badge that is new shows a NEW tag on Progress until it is tapped (no shake, no chest: Kyle 16 Dec) */
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-bnew]"); if (!b) return;
-  ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(n => n !== b.dataset.bnew));
+  if (attOwn()) ls.set("gl.badgesNew", (ls.get("gl.badgesNew", []) || []).filter(n => n !== b.dataset.bnew));
   b.classList.remove("bnew"); b.removeAttribute("data-bnew"); b.removeAttribute("role"); b.removeAttribute("tabindex"); b.removeAttribute("aria-label");
   if (b.querySelector(".bb")) { b.setAttribute("data-bflip", ""); b.setAttribute("role", "button"); b.setAttribute("tabindex", "0"); }
   b.classList.remove("bpulse");
@@ -5920,7 +5928,7 @@ document.addEventListener("click", ev => {
 const BD_LV = [["", 0], ["Bronze", 0.01], ["Silver", 0.4], ["Gold", 0.75], ["Prism", 1]];
 function bdLevel(f, fb) {
   const share = fb.filter(b => b[2]).length / fb.length; let k = 0; BD_LV.forEach(([, t], i) => { if (share >= t && t > 0) k = i; });
-  const seen = ls.get("gl.bdLv", {}) || {}, up = k > (seen[f] || 0) && f in seen; if (seen[f] !== k) { seen[f] = k; ls.set("gl.bdLv", seen); }
+  const seen = ls.get("gl.bdLv", {}) || {}, up = k > (seen[f] || 0) && f in seen; if (seen[f] !== k) { seen[f] = k; if (attOwn()) ls.set("gl.bdLv", seen); }
   return { k, n: BD_LV[k][0], up };
 }
 /* BD8: tap a badge and it flips to show how it is earned: the rule, your number, and the day (for badges earned from 1.107 on) */
@@ -6396,7 +6404,7 @@ const HOLD_T = {
   water: ["Water", "drop", "#today", () => !hiddenF("P"), holdBox("day", "P"), holdDay],
   tape: ["Measure", "tape", "#progress/body", () => !calmMode() && tapeRows().length > 0, () => openTape()],
   compare: ["Baseline vs now", "cmp", "#progress", () => strength("now")?.overall != null, () => openCompare()],   // as the Strength score card: its Baseline vs now button needs a score
-  focus: ["Pick a focus", "aim", "#progress/review", () => progWeekDefault() >= 1, () => holdFocus(document.querySelector('#view .rix[data-ri="10"]')), () => { pWeek = progWeekDefault(); }],
+  focus: ["Pick a focus", "aim", "#progress/review", () => progWeekDefault() >= 1, () => holdFocus(document.querySelector('#view .rix[data-ri="10"]')), () => { pWeek = pAuto = progWeekDefault(); }],
   addex: ["Add an exercise", "plus", "#train", () => !!holdSess(), () => openPicker("add"), () => { const p = holdSess(); week = p.week; day = p.code; curEx = 0; holdLift(); }],
   change: ["Change today", "swap", "#today", () => !!holdSess() && !illState(), () => { const b = document.querySelector('#view [data-act="illask"]'); if (!b) return; b.click(); holdFocus(document.querySelector("#view .illask")); }, holdDay],
   edit: ["Edit plan", "pen", "#plan", null, () => plApiLoad().then(ok => ok ? plApi.openPlanEditor() : alertMsg(IMP_FAIL))]
